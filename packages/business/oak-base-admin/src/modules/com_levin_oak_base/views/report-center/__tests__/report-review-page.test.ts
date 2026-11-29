@@ -1,0 +1,261 @@
+import { flushPromises, mount } from '@vue/test-utils';
+import { Modal } from 'ant-design-vue';
+import { reactive } from 'vue';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const state = vi.hoisted(() => ({ capabilities: vi.fn(), reviewPage: vi.fn(), reviewQuery: vi.fn(),
+  submitReview: vi.fn(), approveReview: vi.fn(), rejectReview: vi.fn(), deleteDraft: vi.fn(), history: vi.fn(), offline: vi.fn(), online: vi.fn(), getDraft: vi.fn() }));
+const accessState = reactive({ accessCodes: [] as string[], accessToken: 'session-one' });
+vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('@vben/runtime/stores', () => ({ useUserStore: () => ({ userInfo: { id: 'reviewer' } }), useAccessStore: () => accessState }));
+vi.mock('@levin/admin-framework/framework-commons/rbac-access', () => ({ useRbacAccess: () => ({ hasPermission: () => true }) }));
+vi.mock('@levin/admin-framework/framework-commons/shared/crud-permissions', () => ({ buildApiMethodPermissions: () => [] }));
+vi.mock('../../../api/report-definition-management-service', () => ({ ReportDefinitionManagementService: class { constructor() { return state; } } }));
+vi.mock('../../../api/report-preview-service', () => ({ ReportPreviewService: class { constructor() { return state; } } }));
+vi.mock('../../../api/report-menu-service', () => ({ ReportMenuService: class {} }));
+vi.mock('../report-crud-config', () => ({ createReportCrudConfig: () => ({ rowActions: [] }) }));
+
+import Page from '../index.vue';
+
+describe('报表审核预览', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    accessState.accessToken = 'session-one';
+    state.capabilities.mockResolvedValue({ writeEnabled: true, savedPreviewEnabled: true });
+    state.reviewPage.mockResolvedValue({ title: '待审报表', components: [], parameters: [], layout: 'GRID', background: {} });
+    state.history.mockResolvedValue([{ revision: 1, draftVersion: 2, baseline: true }]);
+    state.offline.mockResolvedValue(undefined);
+    state.getDraft.mockResolvedValue({ flowLogs: [{ occurTime: '2026-11-29 10:00', operator: '审核人', action: '审核通过', beforeStatus: 'AuditPending', afterStatus: 'Approved', remark: '同意' }] });
+  });
+
+  it('从列表固定待审版本加载预览，并以相同版本查询组件', async () => {
+    const wrapper = mount(Page, { global: { stubs: {
+      DynamicCrudPage: { name: 'DynamicCrudPage', props: ['config'], template: '<div />' },
+      ReportRuntimeView: { props: ['page', 'query'], template: '<button data-query @click="query(\'component\', {})">{{ page.title }}</button>' },
+      AAlert: true, AModal: { props: ['open'], template: '<div v-if="open"><slot /></div>' },
+      ATable: true, AButton: true, ATextarea: true,
+    } } });
+    await flushPromises();
+    const config = wrapper.findComponent({ name: 'DynamicCrudPage' }).props('config') as any;
+    const action = config.rowActions.find((item: any) => item.displayKey === 'report:review');
+    const record = { reportId: 'report-1', optimisticLock: 7, definitionVersion: 3, draftReviewStatus: 'AuditPending' };
+    expect(action.visible(record)).toBe(true);
+    expect(action.visible({ ...record, draftReviewStatus: 'Draft' })).toBe(false);
+    await action.handler(record); await flushPromises();
+    const version = { reportId: 'report-1', expectedLock: 7, expectedDefinitionVersion: 3 };
+    expect(state.reviewPage).toHaveBeenCalledWith(version);
+    await wrapper.get('[data-query]').trigger('click');
+    expect(state.reviewQuery).toHaveBeenCalledWith(version, 'component', {});
+    await expect(action.handler({ ...record, optimisticLock: undefined })).rejects.toThrow('版本不可用');
+    wrapper.unmount();
+  });
+
+  it('快速切换报表时旧审核预览不能覆盖最新选择', async () => {
+    let finishOld!: (value: object) => void;
+    state.reviewPage.mockReset()
+      .mockReturnValueOnce(new Promise((resolve) => { finishOld = resolve; }))
+      .mockResolvedValueOnce({ title: '新报表预览', components: [], parameters: [], layout: 'GRID', background: {} });
+    const wrapper = mount(Page, { global: { stubs: {
+      DynamicCrudPage: { name: 'DynamicCrudPage', props: ['config'], template: '<div />' },
+      ReportRuntimeView: { props: ['page', 'query'], template: '<button data-query @click="query(\'component\', {})">{{ page.title }}</button>' },
+      AAlert: true, AModal: { props: ['open'], template: '<div v-if="open"><slot /></div>' },
+      ATable: true, AButton: true, ATextarea: true,
+    } } });
+    await flushPromises();
+    const config = wrapper.findComponent({ name: 'DynamicCrudPage' }).props('config') as any;
+    const action = config.rowActions.find((item: any) => item.displayKey === 'report:review');
+    const first = action.handler({ reportId: 'report-1', optimisticLock: 1, definitionVersion: 2 });
+    await action.handler({ reportId: 'report-2', optimisticLock: 3, definitionVersion: 4 });
+    finishOld({ title: '旧报表预览', components: [], parameters: [], layout: 'GRID', background: {} });
+    await first; await flushPromises();
+    expect(wrapper.text()).toContain('新报表预览');
+    expect(wrapper.text()).not.toContain('旧报表预览');
+    await wrapper.get('[data-query]').trigger('click');
+    expect(state.reviewQuery).toHaveBeenCalledWith({ reportId: 'report-2', expectedLock: 3, expectedDefinitionVersion: 4 }, 'component', {});
+    wrapper.unmount();
+  });
+
+  it('切换到历史版本后忽略迟到的审核预览', async () => {
+    let finishOld!: (value: object) => void;
+    state.reviewPage.mockReturnValueOnce(new Promise((resolve) => { finishOld = resolve; }));
+    const wrapper = mount(Page, { global: { stubs: {
+      DynamicCrudPage: { name: 'DynamicCrudPage', props: ['config'], template: '<div />' },
+      ReportRuntimeView: { props: ['page'], template: '<div data-preview>{{ page.title }}</div>' },
+      AAlert: true, AModal: { props: ['open'], template: '<div v-if="open"><slot /></div>' },
+      ATable: { props: ['dataSource'], template: '<div data-history>{{ dataSource.length }}</div>' }, AButton: true, ATextarea: true,
+    } } });
+    await flushPromises();
+    const config = wrapper.findComponent({ name: 'DynamicCrudPage' }).props('config') as any;
+    const first = config.rowActions.find((item: any) => item.displayKey === 'report:review')
+      .handler({ reportId: 'report-1', optimisticLock: 1, definitionVersion: 2 });
+    await config.rowActions.find((item: any) => item.displayKey === 'report:history')
+      .handler({ reportId: 'report-2', optimisticLock: 3, definitionVersion: 4 });
+    finishOld({ title: '旧报表预览', components: [], parameters: [], layout: 'GRID', background: {} });
+    await first; await flushPromises();
+    expect(wrapper.get('[data-history]').text()).toBe('1');
+    expect(wrapper.find('[data-preview]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('旧审核完成时不会关闭后来打开的历史版本', async () => {
+    let finishApproval!: () => void;
+    state.approveReview.mockReturnValueOnce(new Promise<void>((resolve) => { finishApproval = resolve; }));
+    let confirmation: any;
+    const confirm = vi.spyOn(Modal, 'confirm').mockImplementation((options: any) => {
+      confirmation = options;
+      return { destroy: vi.fn(), update: vi.fn() } as any;
+    });
+    try {
+      const wrapper = mount(Page, { global: { stubs: {
+        DynamicCrudPage: { name: 'DynamicCrudPage', props: ['config'], template: '<div />' },
+        ReportRuntimeView: { props: ['page'], template: '<div>{{ page.title }}</div>' },
+        AAlert: true, AModal: { props: ['open'], template: '<div v-if="open"><slot /></div>' },
+        ATable: { props: ['dataSource'], template: '<div data-history>{{ dataSource.length }}</div>' },
+        AButton: { emits: ['click'], template: '<button @click="$emit(\'click\')"><slot /></button>' }, ATextarea: true,
+      } } });
+      await flushPromises();
+      const config = wrapper.findComponent({ name: 'DynamicCrudPage' }).props('config') as any;
+      await config.rowActions.find((item: any) => item.displayKey === 'report:review')
+        .handler({ reportId: 'report-1', optimisticLock: 1, definitionVersion: 2 });
+      await flushPromises();
+      await wrapper.findAll('button').find((item) => item.text() === '通过并发布')!.trigger('click');
+      const pending = confirmation.onOk();
+      await config.rowActions.find((item: any) => item.displayKey === 'report:history')
+        .handler({ reportId: 'report-2', optimisticLock: 3, definitionVersion: 4 });
+      finishApproval(); await pending; await flushPromises();
+      expect(wrapper.get('[data-history]').text()).toBe('1');
+      expect(state.approveReview).toHaveBeenCalledWith({ reportId: 'report-1', expectedLock: 1, expectedDefinitionVersion: 2 }, '');
+      wrapper.unmount();
+    } finally { confirm.mockRestore(); }
+  });
+
+  it('重复确认只发送一次审核请求', async () => {
+    let finish!: () => void;
+    state.approveReview.mockReset().mockReturnValue(new Promise<void>((resolve) => { finish = resolve; }));
+    const confirmations: any[] = [];
+    const confirm = vi.spyOn(Modal, 'confirm').mockImplementation((options: any) => {
+      confirmations.push(options); return { destroy: vi.fn(), update: vi.fn() } as any;
+    });
+    try {
+      const wrapper = mount(Page, { global: { stubs: {
+        DynamicCrudPage: { name: 'DynamicCrudPage', props: ['config'], template: '<div />' },
+        ReportRuntimeView: { props: ['page'], template: '<div>{{ page.title }}</div>' },
+        AAlert: true, AModal: { props: ['open'], template: '<div v-if="open"><slot /></div>' }, ATable: true,
+        AButton: { emits: ['click'], template: '<button @click="$emit(\'click\')"><slot /></button>' }, ATextarea: true,
+      } } });
+      await flushPromises();
+      const config = wrapper.findComponent({ name: 'DynamicCrudPage' }).props('config') as any;
+      await config.rowActions.find((item: any) => item.displayKey === 'report:review')
+        .handler({ reportId: 'report-1', optimisticLock: 1, definitionVersion: 2 });
+      await flushPromises();
+      const button = wrapper.findAll('button').find((item) => item.text() === '通过并发布')!;
+      await button.trigger('click'); await button.trigger('click');
+      expect(confirmations).toHaveLength(2);
+      const first = confirmations[0].onOk();
+      await confirmations[1].onOk();
+      expect(state.approveReview).toHaveBeenCalledTimes(1);
+      finish(); await first;
+      wrapper.unmount();
+    } finally { confirm.mockRestore(); }
+  });
+
+  it('普通状态动作进行中拒绝重复提交', async () => {
+    let finish!: () => void;
+    state.offline.mockReset().mockReturnValue(new Promise<void>((resolve) => { finish = resolve; }));
+    const wrapper = mount(Page, { global: { stubs: {
+      DynamicCrudPage: { name: 'DynamicCrudPage', props: ['config'], template: '<div />' },
+      AAlert: true, AModal: true, ATable: true, AButton: true, ATextarea: true,
+    } } });
+    await flushPromises();
+    const config = wrapper.findComponent({ name: 'DynamicCrudPage' }).props('config') as any;
+    const action = config.rowActions.find((item: any) => item.displayKey === 'report:offline');
+    const record = { reportId: 'report-1', optimisticLock: 1, definitionVersion: 2, publishedOnline: true };
+    const first = action.handler(record);
+    await action.handler(record);
+    expect(state.offline).toHaveBeenCalledTimes(1);
+    finish(); await first;
+    wrapper.unmount();
+  });
+
+  it('旧会话请求结束不会解除新会话的提交状态', async () => {
+    let finishOld!: () => void;
+    let finishNew!: () => void;
+    state.approveReview.mockReset()
+      .mockReturnValueOnce(new Promise<void>((resolve) => { finishOld = resolve; }))
+      .mockReturnValueOnce(new Promise<void>((resolve) => { finishNew = resolve; }));
+    const confirmations: any[] = [];
+    const confirm = vi.spyOn(Modal, 'confirm').mockImplementation((options: any) => {
+      confirmations.push(options); return { destroy: vi.fn(), update: vi.fn() } as any;
+    });
+    try {
+      const wrapper = mount(Page, { global: { stubs: {
+        DynamicCrudPage: { name: 'DynamicCrudPage', props: ['config'], template: '<div />' },
+        ReportRuntimeView: { props: ['page'], template: '<div>{{ page.title }}</div>' },
+        AAlert: true, AModal: { props: ['open'], template: '<div v-if="open"><slot /></div>' }, ATable: true,
+        AButton: { props: ['loading'], emits: ['click'], template: '<button :data-loading="loading" @click="$emit(\'click\')"><slot /></button>' }, ATextarea: true,
+      } } });
+      await flushPromises();
+      let config = wrapper.findComponent({ name: 'DynamicCrudPage' }).props('config') as any;
+      await config.rowActions.find((item: any) => item.displayKey === 'report:review')
+        .handler({ reportId: 'report-1', optimisticLock: 1, definitionVersion: 2 });
+      await flushPromises();
+      await wrapper.findAll('button').find((item) => item.text() === '通过并发布')!.trigger('click');
+      const oldRequest = confirmations[0].onOk();
+      accessState.accessToken = 'session-two'; await flushPromises();
+      config = wrapper.findComponent({ name: 'DynamicCrudPage' }).props('config') as any;
+      await config.rowActions.find((item: any) => item.displayKey === 'report:review')
+        .handler({ reportId: 'report-2', optimisticLock: 3, definitionVersion: 4 });
+      await flushPromises();
+      await wrapper.findAll('button').find((item) => item.text() === '通过并发布')!.trigger('click');
+      const newRequest = confirmations[1].onOk(); await flushPromises();
+      finishOld(); await oldRequest; await flushPromises();
+      expect(wrapper.findAll('button').find((item) => item.text() === '通过并发布')!.attributes('data-loading')).toBe('true');
+      finishNew(); await newRequest; wrapper.unmount();
+    } finally { confirm.mockRestore(); }
+  });
+
+  it('历史和下线动作携带列表读取的乐观锁和定义版本', async () => {
+    const wrapper = mount(Page, { global: { stubs: {
+      DynamicCrudPage: { name: 'DynamicCrudPage', props: ['config'], template: '<div />' },
+      AAlert: true, AModal: { props: ['open'], template: '<div v-if="open"><slot /></div>' },
+      ATable: true, AButton: true, ATextarea: true,
+    } } });
+    await flushPromises();
+    const config = wrapper.findComponent({ name: 'DynamicCrudPage' }).props('config') as any;
+    const record = { reportId: 'report-1', optimisticLock: 7, definitionVersion: 3, publishedVersion: 2, publishedOnline: true };
+    const history = config.rowActions.find((item: any) => item.displayKey === 'report:history');
+    const offline = config.rowActions.find((item: any) => item.displayKey === 'report:offline');
+    expect(history.visible(record)).toBe(true);
+    expect(offline.visible(record)).toBe(true);
+    expect(offline.flowFormFields).toEqual([]);
+    expect(config.rowActions.find((item: any) => item.displayKey === 'report:online').flowFormFields).toEqual([]);
+    expect(config.rowActions.find((item: any) => item.displayKey === 'report:submit-review').flowFormFields).toEqual([]);
+    const remove = config.rowActions.find((item: any) => item.displayKey === 'report:delete');
+    expect(remove.flowFormFields).toEqual([]);
+    expect(remove.visible({ ...record, draftReviewStatus: 'Draft' })).toBe(false);
+    expect(remove.visible({ ...record, draftReviewStatus: 'Draft', publishedVersion: null })).toBe(true);
+    expect(remove.visible({ ...record, draftReviewStatus: 'AuditPending', publishedVersion: null })).toBe(false);
+    await history.handler(record);
+    expect(state.history).toHaveBeenCalledWith('report-1');
+    await offline.handler(record);
+    expect(state.offline).toHaveBeenCalledWith({ reportId: 'report-1', expectedLock: 7, expectedDefinitionVersion: 3 });
+    wrapper.unmount();
+  });
+
+  it('操作日志按中文状态显示审核记录', async () => {
+    const wrapper = mount(Page, { global: { stubs: {
+      DynamicCrudPage: { name: 'DynamicCrudPage', props: ['config'], template: '<div />' },
+      AAlert: true, AModal: { props: ['open'], template: '<div v-if="open"><slot /></div>' },
+      ATimeline: { template: '<div><slot /></div>' }, ATimelineItem: { template: '<div><slot /></div>' },
+      ATable: true, AButton: true, ATextarea: true,
+    } } });
+    await flushPromises();
+    const config = wrapper.findComponent({ name: 'DynamicCrudPage' }).props('config') as any;
+    await config.rowActions.find((item: any) => item.displayKey === 'report:logs').handler({ reportId: 'report-1' });
+    await flushPromises();
+    expect(wrapper.text()).toContain('待审核 → [审核通过] → 审核通过');
+    expect(wrapper.text()).toContain('同意');
+    expect(wrapper.text()).not.toContain('AuditPending');
+    wrapper.unmount();
+  });
+});

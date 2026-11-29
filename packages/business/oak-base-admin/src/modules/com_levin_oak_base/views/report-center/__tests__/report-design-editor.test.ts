@@ -44,6 +44,16 @@ const stubs = {
 };
 
 describe('报表可视化设计器', () => {
+  it('目录不可用时展示已配置的数据源标识', () => {
+    const design = reactive(newReportDesign('只读'));
+    const dataset = addDataset(design, 'users');
+    addComponent(design, dataset.id);
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog: { sources: [], relations: [] }, disabled: true }, global: { stubs } });
+    expect(wrapper.get('.report-design-dataset-label').text()).toContain('users');
+    expect(wrapper.get('.report-design-dataset-label').text()).not.toContain('未选择数据源');
+    wrapper.unmount();
+  });
+
   it('数据集独立切换编辑步骤并在重用标识时恢复全部配置', async () => {
     const design = reactive(newReportDesign('分步'));
     const first = addDataset(design, 'users');
@@ -432,6 +442,40 @@ describe('报表可视化设计器', () => {
     expect(component.dataset).toBe(second.id);
     expect(component.bindings).toEqual({});
     confirm.mockRestore(); wrapper.unmount();
+  });
+
+  it('编辑权限失效后不应用此前打开的切换确认', async () => {
+    const design = reactive(newReportDesign('组件'));
+    const first = addDataset(design, 'users');
+    const second = addDataset(design, 'users');
+    const component = addComponent(design, first.id);
+    component.bindings.filter1 = 'parameter1';
+    const confirm = vi.spyOn(Modal, 'confirm').mockReturnValue({ destroy: vi.fn(), update: vi.fn() } as never);
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
+    try {
+      await wrapper.get(`[data-report-component-editor="${component.id}"]`).get('select[aria-label="组件数据集"]').setValue(second.id);
+      const options = confirm.mock.calls[0]![0] as { onOk: () => void };
+      await wrapper.setProps({ disabled: true });
+      options.onOk();
+      expect(component.dataset).toBe(first.id);
+      expect(component.bindings).toEqual({ filter1: 'parameter1' });
+    } finally { confirm.mockRestore(); wrapper.unmount(); }
+  });
+
+  it('拖动期间失去编辑权限后不改变布局', async () => {
+    const design = reactive(newReportDesign('布局'));
+    const first = addComponent(design, 'users');
+    const second = addComponent(design, 'users');
+    second.position.x = 6; second.position.y = 0;
+    const before = { ...first.position };
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
+    try {
+      await wrapper.get(`[data-report-component="${first.id}"]`).trigger('dragstart');
+      await wrapper.setProps({ disabled: true });
+      await wrapper.get(`[data-report-component="${second.id}"]`).trigger('drop');
+      expect(first.position).toEqual(before);
+      expect(second.position.x).toBe(6);
+    } finally { wrapper.unmount(); }
   });
 
   it('未绑定组件的数据集可以直接切换', async () => {

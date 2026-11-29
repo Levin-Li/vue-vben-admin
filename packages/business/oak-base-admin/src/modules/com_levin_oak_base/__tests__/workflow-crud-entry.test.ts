@@ -3,7 +3,7 @@ import type { WorkflowBusinessType } from '@levin/bpm-designer';
 import { flushPromises, mount } from '@vue/test-utils';
 import { h, reactive } from 'vue';
 
-import { Select } from 'ant-design-vue';
+import { Alert, Button, Empty, Tabs } from 'ant-design-vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import CrudPage from '../views/crud-page.vue';
@@ -19,6 +19,8 @@ const state = vi.hoisted(() => ({
   catalog: vi.fn(),
   objects: vi.fn(),
   manualStarts: vi.fn(),
+  hasBoundWorkflow: vi.fn(),
+  boundWorkflows: vi.fn(),
   permission: vi.fn(),
 }));
 vi.mock('@vben/runtime/stores', () => ({
@@ -43,6 +45,8 @@ vi.mock('../api/workflow-runtime-service', () => ({
   workflowRuntimeService: {
     catalog: state.catalog,
     manualStarts: state.manualStarts,
+    hasBoundWorkflow: state.hasBoundWorkflow,
+    boundWorkflows: state.boundWorkflows,
     boundBusinessTypes: state.objects,
   },
 }));
@@ -120,12 +124,34 @@ describe('原业务页通用流程入口', () => {
     state.access = reactive({ accessToken: 'token', accessCodes: [] });
     state.permission.mockReturnValue(true);
     state.catalog.mockResolvedValue([capability('Article')]);
-    state.objects.mockResolvedValue([]);
+    state.objects.mockResolvedValue(['com.example.Article']);
+    state.hasBoundWorkflow.mockResolvedValue(true);
+    state.boundWorkflows.mockResolvedValue([]);
     state.manualStarts.mockResolvedValue({
       items: [],
       hasMore: false,
       pageIndex: 1,
     });
+  });
+
+  it('实体没有关联流程时隐藏入口，列表不查询流程实例', async () => {
+    state.hasBoundWorkflow.mockResolvedValue(false);
+    const wrapper = mountEntry();
+    await flushPromises();
+    expect(state.hasBoundWorkflow).toHaveBeenCalledWith('com.example.Article');
+    expect(wrapper.text()).toContain('不支持');
+    expect(wrapper.find('button').attributes('disabled')).toBeDefined();
+    expect(state.manualStarts).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it('存在同名实体时不猜测关联', async () => {
+    state.objects.mockResolvedValue(['a.Article', 'b.Article']);
+    const wrapper = mountEntry();
+    await flushPromises();
+    expect(state.hasBoundWorkflow).not.toHaveBeenCalled();
+    expect(wrapper.find('button').attributes('disabled')).toBeDefined();
+    wrapper.unmount();
   });
 
   it('动态模型按明确实体键和模型详情授权显示流程入口', async () => {
@@ -161,37 +187,102 @@ describe('原业务页通用流程入口', () => {
     denied.unmount();
   });
 
-  it('状态流程按选中记录租户分页加载并选择定义', async () => {
+  it('按当前记录一次加载关联流程并使用标签切换', async () => {
     state.catalog.mockResolvedValue([]);
     state.objects.mockResolvedValue(['com.example.Address']);
-    state.manualStarts.mockResolvedValue({
-      items: [
-        {
-          businessType: 'com.example.Address',
-          contractVersion: 'task-graph-v5',
-          purposeKey: 'def1',
-          definitionName: '地址审批',
-        },
-      ],
-      hasMore: false,
-      pageIndex: 1,
-    });
+    state.boundWorkflows.mockResolvedValue([
+      {
+        businessType: 'com.example.Address',
+        contractVersion: 'task-graph-v5',
+        purposeKey: 'def1',
+        definitionName: '地址审批',
+      },
+      {
+        businessType: 'com.example.Address',
+        contractVersion: 'state-graph-v4',
+        purposeKey: 'def2',
+        definitionName: '地址复核',
+      },
+    ]);
     const wrapper = mountEntry('/Address');
     await flushPromises();
-    expect(wrapper.text()).toContain('业务流程');
+    expect(state.boundWorkflows).not.toHaveBeenCalled();
     await wrapper.get('button').trigger('click');
     await flushPromises();
-    expect(state.manualStarts).toHaveBeenCalledWith({
+    expect(state.boundWorkflows).toHaveBeenCalledOnce();
+    expect(state.boundWorkflows).toHaveBeenCalledWith({
+      businessId: 'a1',
       tenantId: 'tenant',
-      pageIndex: 1,
-      pageSize: 20,
+      orgId: 'org',
+      businessType: 'com.example.Address',
     });
-    const select = wrapper.findComponent(Select);
-    select.vm.$emit('update:value', 'def1');
+    const tabs = wrapper.findComponent(Tabs);
+    expect(tabs.exists()).toBe(true);
+    expect(
+      wrapper
+        .findComponent({ name: 'WorkflowBusinessPanel' })
+        .props('contractVersion'),
+    ).toBe('task-graph-v5');
+    tabs.vm.$emit('update:activeKey', 'def2');
     await flushPromises();
     expect(
-      wrapper.findComponent({ name: 'WorkflowBusinessPanel' }).exists(),
-    ).toBe(true);
+      wrapper
+        .findComponent({ name: 'WorkflowBusinessPanel' })
+        .props('contractVersion'),
+    ).toBe('state-graph-v4');
+    wrapper.unmount();
+  });
+
+  it('关联流程请求失败时显示重试而不是空结果', async () => {
+    state.catalog.mockResolvedValue([]);
+    state.objects.mockResolvedValue(['com.example.Address']);
+    state.boundWorkflows.mockRejectedValue(new Error('网络异常'));
+    const wrapper = mountEntry('/Address');
+    await flushPromises();
+    await wrapper.get('button').trigger('click');
+    await flushPromises();
+    expect(wrapper.findComponent(Alert).props('message')).toBe(
+      '流程加载失败，请重试',
+    );
+    expect(wrapper.findComponent(Empty).exists()).toBe(false);
+    state.boundWorkflows.mockResolvedValue([]);
+    const retry = wrapper
+      .findAllComponents(Button)
+      .find((button) => button.attributes('data-testid') === 'workflow-retry');
+    expect(retry).toBeDefined();
+    await retry!.trigger('click');
+    await flushPromises();
+    expect(state.boundWorkflows).toHaveBeenCalledTimes(2);
+    expect(wrapper.findComponent(Empty).props('description')).toBe(
+      '暂无可查看的已发布流程',
+    );
+    wrapper.unmount();
+  });
+
+  it('仅有历史权限时仍可加载关联流程，但不能发起', async () => {
+    state.catalog.mockResolvedValue([]);
+    state.objects.mockResolvedValue(['com.example.Address']);
+    state.permission.mockImplementation(
+      ([method]: string[]) =>
+        !['start', 'eligibility', 'manualStarts'].includes(method),
+    );
+    state.boundWorkflows.mockResolvedValue([
+      {
+        businessType: 'com.example.Address',
+        contractVersion: 'task-graph-v5',
+        purposeKey: 'def1',
+        definitionName: '地址审批',
+      },
+    ]);
+    const wrapper = mountEntry('/Address');
+    await flushPromises();
+    await wrapper.get('button').trigger('click');
+    await flushPromises();
+    expect(state.boundWorkflows).toHaveBeenCalledOnce();
+    const panel = wrapper.findComponent({ name: 'WorkflowBusinessPanel' });
+    expect(panel.props('showHistory')).toBe(true);
+    expect(panel.props('canStart')).toBe(false);
+    wrapper.unmount();
   });
 
   it('目录映射支持专用User/EContract和同名已登记资源，未知资源和专用样例不重复接入', () => {
@@ -320,11 +411,9 @@ describe('原业务页通用流程入口', () => {
     panel.vm.$emit('started', {});
     await flushPromises();
     expect(reload).toHaveBeenCalledOnce();
-    const selector = wrapper.findComponent(Select);
-    expect(selector.props('options')?.[0]?.label).toContain(
-      '业务条件与授权审批',
-    );
-    selector.vm.$emit('update:value', 'readonly-1');
+    const selector = wrapper.findComponent(Tabs);
+    expect(selector.exists()).toBe(true);
+    selector.vm.$emit('update:activeKey', 'readonly-1');
     await flushPromises();
     expect(
       wrapper

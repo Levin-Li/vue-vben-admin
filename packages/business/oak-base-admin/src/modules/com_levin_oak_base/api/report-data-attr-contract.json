@@ -1,0 +1,452 @@
+{
+  "version" : 1,
+  "policies" : [ {
+    "id" : "8cf04404-caa0-33ae-a8ce-b6fa5bcccec9",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::新增",
+    "methods" : [ "GET" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/copy/capabilities" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "338f6a1b-40da-3329-992c-d0c73a766a63",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::新增",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/copy/global" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "2f5e2523-5ff4-3d2b-a9cf-b9e2d5d12bb4",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::导出报表组件",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/use/export" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "d434935e-145b-30c4-a06e-9d282b1445b4",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::读取报表页面",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/use/page" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "52b3509a-5df0-3145-be0c-c63cf3bf631c",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::查询报表组件",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/use/query" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "26d18d32-391b-35cb-8ee2-be969bb2d3c4",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::审核通过",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/approveReview" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "23e488f8-5bd0-39d6-a48e-96032da53ab0",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::查询列表",
+    "methods" : [ "GET" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/capabilities" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "72c28a06-d977-35d4-a7e2-dae54924ad6f",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::查询列表",
+    "methods" : [ "GET" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/catalog" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "051b0cbc-0dda-33ac-9b2b-b3b7ff709dcf",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::新增",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/create" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "a6a56a49-1c0e-377a-9ce2-2a4c146d286d",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::新增",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/createBasic" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "f0fc7892-4a7b-3f52-9bac-7413f5f9a0f6",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::删除",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/deleteDraft" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "7a037fac-4cb9-3f03-aad5-66c729d1b9de",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::更新",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/editLease/acquire" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "b149ff0c-7746-3fd9-8a12-fd7e70d3e156",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::更新",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/editLease/release" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "7c0ebf33-d507-369f-88c7-9384171efbfc",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::更新",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/editLease/renew" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "4348e76b-63f9-3586-a998-182e36f6f878",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::更新",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/generateMenu" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "80fade51-7a31-3042-aab1-171fdfc394ca",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::查看详情",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/getDraft" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "797f04e4-c2ac-34d6-9362-320a970b72d5",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::查看详情",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/history" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "5b4696f8-d407-3576-b3ba-d107155b0a25",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::查询列表",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/list" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "c2351737-110c-3493-82a4-be6a87da1414",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::下线",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/offline" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "99eca63a-d7f4-3215-85bc-da8ebe1af03b",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::发布",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/online" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "ed1136bd-1c13-381b-9e41-225d0ff87167",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::查看详情",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/previewDatasetPage" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "a4c96ed1-9441-39e8-8bb3-d525836e67d8",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::查看详情",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/previewDatasetQuery" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "34dc011a-cb2c-3ece-b99d-ff08a01ea87e",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::查看详情",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/previewPage" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "411531d8-a4d4-3272-9eb0-9bcc41f75c66",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::查看详情",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/previewQuery" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "43d476f9-f2b8-3c15-aa1b-a67e6c0c532d",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::发布",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/publish" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "4503fb50-eb4f-39b8-92c0-af2ff6cf2c95",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::审核拒绝",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/rejectReview" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "49ea2e42-d96a-364a-ab27-10de3368ee05",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::审核通过",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/reviewPreviewPage" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "4b144a56-7904-3822-bea8-499ce86d5d28",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::审核通过",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/reviewPreviewQuery" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "9262255b-6a76-3288-8de8-44855950a366",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::发布",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/rollbackPublished" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "efe61df6-e561-3fa7-9b5c-9d1ae241e45e",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::更新",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/saveDraft" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "68f3e172-0782-3fd4-ab4c-470ded6978eb",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::提交审核",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/submitReview" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "1f8b98b8-bdaa-3d69-a14e-42a602f05d87",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::更新",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/updateBasic" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  } ]
+}

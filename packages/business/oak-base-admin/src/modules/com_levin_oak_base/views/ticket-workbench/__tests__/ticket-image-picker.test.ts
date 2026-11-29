@@ -1,5 +1,8 @@
 import { flushPromises, mount } from '@vue/test-utils';
+
+import { Image, ImagePreviewGroup } from 'ant-design-vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
 import TicketImagePicker from '../ticket-image-picker.vue';
 
 const convert = vi.hoisted(() => vi.fn(async (file: File) => file.name));
@@ -9,14 +12,9 @@ describe('工单图片选择', () => {
   afterEach(() => vi.clearAllMocks());
 
   it('添加多图、查看大图并单独移除', async () => {
-    const modal = {
-      name: 'AModal',
-      props: ['open'],
-      template: '<div v-if="open"><slot /></div>',
-    };
     const wrapper = mount(TicketImagePicker, {
       props: { modelValue: ['auto'], active: true },
-      global: { stubs: { AModal: modal } },
+      attachTo: document.body,
     });
     const input = wrapper.get('input[type="file"]');
     Object.defineProperty(input.element, 'files', {
@@ -34,13 +32,35 @@ describe('工单图片选择', () => {
       'two.png',
     ]);
     await wrapper.setProps({ modelValue: ['auto', 'one.png', 'two.png'] });
+    const group = wrapper.findComponent(ImagePreviewGroup);
+    expect(group.exists()).toBe(true);
+    expect(wrapper.findAllComponents(Image)).toHaveLength(3);
     await wrapper.get('button[aria-label="查看图片 2"]').trigger('click');
-    expect(wrapper.find('img[alt="图片大图预览"]').exists()).toBe(true);
+    await flushPromises();
+    expect(group.props('preview')).toMatchObject({ visible: true, current: 1 });
+    expect(
+      document.querySelector('.ant-image-preview-img')?.getAttribute('src'),
+    ).toBe('data:image/png;base64,one.png');
+    const next = document.querySelector<HTMLElement>(
+      '.ant-image-preview-switch-right',
+    );
+    expect(next).not.toBeNull();
+    if (!next) throw new Error('缺少下一张操作');
+    next.click();
+    await flushPromises();
+    expect(
+      document.querySelector('.ant-image-preview-img')?.getAttribute('src'),
+    ).toBe('data:image/png;base64,two.png');
     await wrapper.get('button[aria-label="移除图片 1"]').trigger('click');
     expect(wrapper.emitted('update:modelValue')?.at(-1)?.[0]).toEqual([
       'one.png',
       'two.png',
     ]);
+    await wrapper.setProps({ modelValue: ['one.png', 'two.png'] });
+    expect(group.props('preview')).toMatchObject({ visible: false });
+    await wrapper.get('button[aria-label="查看图片 1"]').trigger('click');
+    await wrapper.setProps({ active: false });
+    expect(wrapper.findComponent(ImagePreviewGroup).exists()).toBe(false);
     wrapper.unmount();
   });
 

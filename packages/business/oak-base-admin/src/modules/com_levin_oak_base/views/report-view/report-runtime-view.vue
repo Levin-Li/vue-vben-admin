@@ -38,6 +38,7 @@ const props = defineProps<{
   initialContextKey?: string;
   exportComponent?: (componentId: string, parameters: Readonly<Record<string, string>>) => Promise<{
     title: string; columns: string[];
+    snapshotId?: string;
     formats: NonNullable<ReportRuntimePage['components'][number]['formats']>;
     rows: unknown[][];
   }>;
@@ -81,6 +82,7 @@ async function exportReport() {
   try {
     const result = await props.exportComponent(component.id, parameters);
     if (serial !== exportGeneration || snapshot !== JSON.stringify(state.value.parameters)) return;
+    if (props.page.snapshotId && result.snapshotId !== props.page.snapshotId) throw new Error('报表已更新，请刷新后重新导出');
     if (JSON.stringify(result.columns) !== JSON.stringify(component.columns)
       || result.rows.some((row) => !Array.isArray(row) || row.length !== result.columns.length)) {
       throw new Error('报表已更新，请刷新后重新导出');
@@ -320,8 +322,9 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
       >
         <Spin :spinning="state.components[component.id]?.loading || false">
           <!-- 图表单独显示失败状态，不影响其他组件。 -->
+          <div v-if="state.components[component.id]?.versionMismatch" role="alert" class="text-destructive p-3">报表已更新，请重新打开报表。</div>
           <div
-            v-if="state.components[component.id]?.error"
+            v-else-if="state.components[component.id]?.error"
             role="alert"
             class="text-destructive p-3"
           >报表加载失败或无权访问</div>

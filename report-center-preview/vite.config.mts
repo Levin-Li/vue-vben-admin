@@ -3,8 +3,9 @@ import vue from '@vitejs/plugin-vue';
 import { fileURLToPath } from 'node:url';
 
 const isolatedPort = process.env.REPORT_TEST_BACKEND_PORT;
+const isolatedHost = process.env.REPORT_TEST_EIGHT_TABLES === 'true' ? 'localhost' : '127.0.0.1';
 const isolatedProxy = isolatedPort && /^\d{1,5}$/.test(isolatedPort)
-  ? { '/isolated-api': { target: `http://127.0.0.1:${isolatedPort}`, changeOrigin: true,
+  ? { '/isolated-api': { target: `http://${isolatedHost}:${isolatedPort}`, changeOrigin: true,
       rewrite: (path: string) => path.replace(/^\/isolated-api/, '') } }
   : undefined;
 

@@ -22,6 +22,7 @@ import { pageMeta as myHandlingTicketsPageMeta } from './views/my-handling-ticke
 import { pageMeta as robotNotifyGroupPageMeta } from './views/robot-notify-group/config';
 import { pageMeta as reportCenterPageMeta } from './views/report-center/config';
 import { pageMeta as reportViewPageMeta } from './views/report-view/config';
+import { pageMeta as reportDesignerPageMeta } from './views/report-designer/config';
 import { pageMeta as supportMailboxSettingPageMeta } from './views/support-mailbox-setting/config';
 import { pageMeta as ticketQueuePageMeta } from './views/ticket-queue/config';
 import { pageMeta as ticketPageMeta } from './views/ticket/config';
@@ -61,6 +62,7 @@ const pageMetaModules: Record<string, PageMeta> = {
   './views/robot-notify-group/config.ts': robotNotifyGroupPageMeta,
   './views/report-center/config.ts': reportCenterPageMeta,
   './views/report-view/config.ts': reportViewPageMeta,
+  './views/report-designer/config.ts': reportDesignerPageMeta,
   './views/support-mailbox-setting/config.ts': supportMailboxSettingPageMeta,
   './views/ticket-queue/config.ts': ticketQueuePageMeta,
   './views/ticket/config.ts': ticketPageMeta,
@@ -264,6 +266,19 @@ function createCrudBackendRouteMapping(
 }
 
 export const oakBaseAdminBackendRouteMappings: AdminBackendRouteMapping[] = [
+  {
+    description: reportDesignerPageMeta.description,
+    hideInMenu: true,
+    icon: 'lucide:chart-no-axes-combined',
+    menuGroup: oakReportCenterMenuGroup,
+    operations: buildAdminPageOperations(oakBaseApi.reportDefinitionManagementService),
+    path: '/clob/V1/ReportDesigner',
+    onlyRequireAuthenticated: true,
+    resource: 'ReportDefinition',
+    sourceFilePath: `${MODULE_SOURCE_PREFIX}/report-designer/index.vue`,
+    title: reportDesignerPageMeta.title,
+    viewPath: `${MODULE_VIEW_PREFIX}/report-designer/index.vue`,
+  },
   {
     description: reportViewPageMeta.description,
     hideInMenu: true,

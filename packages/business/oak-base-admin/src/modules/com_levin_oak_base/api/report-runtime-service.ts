@@ -26,7 +26,9 @@ export class ReportRuntimeService extends RequestService {
     onlyRequireAuthenticated: true,
   })
   async page(reportId: string): Promise<ReportRuntimePage> {
-    return this.post<ReportRuntimePage>('page', { ...(this.silentErrors ? { __silentError: true } : {}), data: { reportId } });
+    const page = await this.post<ReportRuntimePage>('page', { ...(this.silentErrors ? { __silentError: true } : {}), data: { reportId } });
+    if (!page.snapshotId || !/^[1-9][0-9]{0,18}$/.test(page.snapshotId)) throw new Error('报表版本不可用，请稍后重试');
+    return page;
   }
 
   @ResAuthorize({
@@ -52,7 +54,7 @@ export class ReportRuntimeService extends RequestService {
   })
   async exportComponent(reportId: string, componentId: string, parameters: Readonly<Record<string, string>>) {
     return this.post<{
-      title: string; columns: string[];
+      title: string; columns: string[]; snapshotId?: string;
       formats: NonNullable<ReportRuntimePage['components'][number]['formats']>;
       rows: unknown[][];
     }>('export', { ...(this.silentErrors ? { __silentError: true } : {}), data: { reportId, componentId, parameters } });

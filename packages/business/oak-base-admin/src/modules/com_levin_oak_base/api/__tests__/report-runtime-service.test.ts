@@ -19,7 +19,7 @@ describe('报表运行接口契约', () => {
         action, onlyRequireAuthenticated: true });
     }
     const request = vi.spyOn(service as unknown as { request: (options: unknown) => Promise<unknown> }, 'request')
-      .mockResolvedValue({});
+      .mockResolvedValue({ snapshotId: '7' });
     await service.page('report-1');
     expect(request).toHaveBeenLastCalledWith({ method: 'POST', path: 'page', __silentError: true, data: { reportId: 'report-1' } });
     const parameters = { organization: 'org-1' };
@@ -32,9 +32,17 @@ describe('报表运行接口契约', () => {
     request.mockRestore();
   });
   it('公开默认实例保留统一错误提示', async () => {
-    const request = vi.spyOn(defaultService as unknown as { request: (options: unknown) => Promise<unknown> }, 'request').mockResolvedValue({});
+    const request = vi.spyOn(defaultService as unknown as { request: (options: unknown) => Promise<unknown> }, 'request').mockResolvedValue({ snapshotId: '7' });
     await defaultService.page('report-1');
     expect(request).toHaveBeenCalledWith({ method: 'POST', path: 'page', data: { reportId: 'report-1' } });
+    request.mockRestore();
+  });
+  it('旧接口或无效版本不可用于运行页', async () => {
+    const request = vi.spyOn(service as unknown as { request: (options: unknown) => Promise<unknown> }, 'request');
+    for (const response of [{}, { snapshotId: '0' }, { snapshotId: 'other' }]) {
+      request.mockResolvedValueOnce(response);
+      await expect(service.page('report-1')).rejects.toThrow('报表版本不可用');
+    }
     request.mockRestore();
   });
 });

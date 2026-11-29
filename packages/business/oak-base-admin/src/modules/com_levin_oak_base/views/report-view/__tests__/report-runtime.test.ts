@@ -35,6 +35,20 @@ function deferred<T>() {
 }
 
 describe('报表运行时共享参数', () => {
+  it('页面和查询结果的设计快照不一致或缺失时不展示结果', async () => {
+    const versioned = { ...page, snapshotId: 'page-version' };
+    const query = vi.fn(async (id: string) => ({ rows: [[id]], hasMore: false,
+      snapshotId: id === 'first' ? 'page-version' : 'new-version' }));
+    const runtime = createReportRuntime(versioned, query);
+    await runtime.refresh({ org: 'org' });
+    expect(runtime.state.components.first?.result?.rows).toEqual([['first']]);
+    expect(runtime.state.components.second?.result).toBeNull();
+    expect(runtime.state.components.second?.versionMismatch).toBe(true);
+    const missing = createReportRuntime(versioned, async () => ({ rows: [['旧接口']], hasMore: false }));
+    await missing.refresh({ org: 'org' });
+    expect(missing.state.components.first?.result).toBeNull();
+    expect(missing.state.components.first?.versionMismatch).toBe(true);
+  });
   it('组织和时间范围变更时所有组件只展示对应条件的结果', async () => {
     const combinedPage = {
       ...page,
@@ -113,6 +127,7 @@ describe('报表运行时共享参数', () => {
     await runtime.refresh({ org: 'two' });
     expect(runtime.state.components.first).toEqual({
       error: true,
+      versionMismatch: false,
       loading: false,
       result: null,
     });
@@ -129,7 +144,7 @@ describe('报表运行时共享参数', () => {
     rejectOld(new Error('旧请求失败'));
     await previous;
     for (const id of ['first', 'second']) {
-      expect(runtime.state.components[id]).toEqual({ error: false, loading: false,
+      expect(runtime.state.components[id]).toEqual({ error: false, versionMismatch: false, loading: false,
         result: { rows: [[id, 'new']], hasMore: false } });
     }
   });

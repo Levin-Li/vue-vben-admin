@@ -171,6 +171,28 @@ describe('报表运行页面', () => {
     expect(errorMessage).toHaveBeenCalledWith('发生服务器异常');
     wrapper.unmount(); errorMessage.mockRestore();
   });
+  it('导出结果来自另一设计快照时不下载', async () => {
+    excel.download.mockClear();
+    const exportPage: ReportRuntimePage = { ...page, snapshotId: 'old', parameters: [], components: [page.components[0]!] };
+    const wrapper = mount(ReportRuntimeView, { props: { page: exportPage, contextKey: 'user',
+      query: async () => ({ rows: [['数据']], hasMore: false, snapshotId: 'old' }),
+      exportComponent: async () => ({ title: '报表', columns: ['名称'], formats: [{ kind: 'PLAIN' as const }], rows: [['新数据']], snapshotId: 'new' }) }, global: { stubs } });
+    await flushPromises();
+    await wrapper.findAll('button').find((button) => button.text() === '导出')!.trigger('click');
+    await wrapper.get('[data-export-confirm]').trigger('click');
+    await flushPromises();
+    expect(excel.download).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+  it('组件版本变化时提示重新打开报表', async () => {
+    const versioned: ReportRuntimePage = { ...page, snapshotId: '7', parameters: [], components: [page.components[0]!] };
+    const wrapper = mount(ReportRuntimeView, { props: { page: versioned, contextKey: 'user',
+      query: async () => ({ rows: [['新版本数据']], hasMore: false, snapshotId: '8' }) }, global: { stubs } });
+    await flushPromises();
+    expect(wrapper.text()).toContain('报表已更新，请重新打开报表');
+    expect(wrapper.text()).not.toContain('新版本数据');
+    wrapper.unmount();
+  });
   it('切换用户上下文后不下载旧导出请求的结果', async () => {
     excel.download.mockClear();
     let finish!: (value: { title: string; columns: string[]; formats: Array<{ kind: 'PLAIN' }>; rows: unknown[][] }) => void;

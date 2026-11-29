@@ -13,28 +13,28 @@ function run(command, args) {
   if (result.error) throw result.error;
   if (result.status !== 0) process.exit(result.status || 1);
 }
-const artifact = resolve(
-  frontendRoot,
-  'packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/data-attr-contract.json',
-);
-const contract = JSON.parse(readFileSync(artifact, 'utf8'));
-if (contract.version !== 1 || !contract.policies?.length) {
-  throw new Error(`静态字段契约为空或版本不支持：${artifact}`);
-}
 const identities = new Set();
-for (const policy of contract.policies) {
-  if (
-    !policy.id ||
-    identities.has(policy.id) ||
-    !Array.isArray(policy.pathPatterns) ||
-    policy.pathPatterns.length === 0 ||
-    !Array.isArray(policy.methods) ||
-    !Array.isArray(policy.groups) ||
-    policy.groups.some((group) => 'allowed' in group)
-  ) {
-    throw new Error(`静态字段契约标识、路由或分组非法：${policy.id}`);
+for (const filename of ['data-attr-contract.json', 'report-data-attr-contract.json']) {
+  const artifact = resolve(frontendRoot,
+    'packages/business/oak-base-admin/src/modules/com_levin_oak_base/api', filename);
+  const contract = JSON.parse(readFileSync(artifact, 'utf8'));
+  if (contract.version !== 1 || !contract.policies?.length) {
+    throw new Error(`静态字段契约为空或版本不支持：${artifact}`);
   }
-  identities.add(policy.id);
+  for (const policy of contract.policies) {
+    if (
+      !policy.id ||
+      identities.has(policy.id) ||
+      !Array.isArray(policy.pathPatterns) ||
+      policy.pathPatterns.length === 0 ||
+      !Array.isArray(policy.methods) ||
+      !Array.isArray(policy.groups) ||
+      policy.groups.some((group) => 'allowed' in group)
+    ) {
+      throw new Error(`静态字段契约标识、路由或分组非法：${policy.id}`);
+    }
+    identities.add(policy.id);
+  }
 }
 
 // 源码仓联动检查编译后的真实注解，纯前端消费工程只检查交付的静态结构。

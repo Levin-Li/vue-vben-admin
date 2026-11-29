@@ -7,6 +7,19 @@ import { oakBaseAdminPageMap } from '../page-map';
 import { omitReportMenu } from '../views/report-view/report-menu-visibility';
 
 describe('报表中心导航', () => {
+  it('独立设计页面归属报表中心且不作为普通菜单展示', () => {
+    const path = '/clob/V1/ReportDesigner';
+    const mapping = oakBaseAdminBackendRouteMappings.find((item) => item.path === path);
+    expect(mapping).toMatchObject({ hideInMenu: true, onlyRequireAuthenticated: true,
+      menuGroup: { title: '报表中心', path: '/clob/V1/index/groups/报表中心' },
+      sourceFilePath: 'modules/com_levin_oak_base/views/report-designer/index.vue',
+      viewPath: '/system/com_levin_oak_base/report-designer/index.vue' });
+    const group = createOakBaseAdminModule().routes?.[0]?.children?.find((item) => item.meta?.title === '报表中心');
+    const route = group?.children?.find((item) => item.path === path);
+    expect(route?.name).toBe(path.replaceAll('/', '_'));
+    expect(route?.meta?.hideInMenu).toBe(true);
+    expect(oakBaseAdminPageMap['/system/com_levin_oak_base/report-designer/index.vue']).toBeTypeOf('function');
+  });
   it('使用独立分组和准确的页面源码映射', () => {
     const path = '/clob/V1/ReportDefinitionManagement';
     const root = createOakBaseAdminModule().routes?.[0];

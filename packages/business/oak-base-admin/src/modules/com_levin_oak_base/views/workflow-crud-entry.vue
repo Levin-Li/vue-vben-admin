@@ -15,7 +15,17 @@ import { isDataAttrPolicyReady } from '@levin/admin-framework/framework-commons/
 import { useRbacAccess } from '@levin/admin-framework/framework-commons/rbac-access';
 import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
 import { WorkflowBusinessPanel } from '@levin/bpm-runtime-ui';
-import { Alert, Button, Drawer, message, Select } from 'ant-design-vue';
+import {
+  Alert,
+  Button,
+  Drawer,
+  Empty,
+  message,
+  Select,
+  Spin,
+  TabPane,
+  Tabs,
+} from 'ant-design-vue';
 
 import { getSessionWorkflowCatalog } from '../api/session-directories';
 import { workflowRuntimeService } from '../api/workflow-runtime-service';
@@ -42,6 +52,7 @@ const ready = computed(
 );
 const catalog = ref<WorkflowBusinessType[]>([]);
 const stateObjects = ref<string[]>([]);
+const hasBoundWorkflow = ref(false);
 const stateObject = computed(() => {
   // 动态模型没有实体控制器名，必须与授权目录中的稳定业务键精确匹配。
   if (props.stateBusinessType)
@@ -49,11 +60,16 @@ const stateObject = computed(() => {
   const resource = /^\/?([A-Z][A-Za-z0-9]*)\/?$/.exec(
     props.config.apiBase,
   )?.[1];
-  return stateObjects.value.find((item) => item.split('.').pop() === resource);
+  // 同名实体无法安全判定归属时关闭入口，不能任取第一个实体。
+  const matches = stateObjects.value.filter(
+    (item) => item.split('.').pop() === resource,
+  );
+  return matches.length === 1 ? matches[0] : undefined;
 });
 const statePage = ref(1);
 const stateMore = ref(false);
 const stateLoading = ref(false);
+const stateLoadFailed = ref(false);
 const stateChoices = ref<WorkflowManualStart[]>([]);
 const stateSelected = ref<string>();
 const stateChoice = computed(() =>
@@ -92,6 +108,7 @@ function close() {
   reload = undefined;
   stateSelected.value = undefined;
   stateChoices.value = [];
+  stateLoadFailed.value = false;
   stateMore.value = false;
 }
 
@@ -107,6 +124,7 @@ watch(
       globalOrgContextRevision.value,
       ready.value,
       permits('catalog'),
+      permits('hasBoundWorkflow'),
       canEligibility.value,
       canHistory.value,
     ]),
@@ -115,6 +133,7 @@ watch(
     close();
     catalog.value = [];
     stateObjects.value = [];
+    hasBoundWorkflow.value = false;
     if (
       !ready.value ||
       (!canEligibility.value && !canHistory.value) ||
@@ -137,6 +156,26 @@ watch(
         // 目录无权或不可用时不展示状态流程入口。
       }
     }
+    // 动态模型沿用既有独立入口；本次关联判断只作用于标准 CRUD。
+    if (request === generation && props.stateBusinessType) {
+      hasBoundWorkflow.value = Boolean(stateObject.value);
+      return;
+    }
+    // 实体关联结果由当前页面共享；空结果同样保留直到授权上下文变化。
+    if (
+      request === generation &&
+      stateObject.value &&
+      permits('hasBoundWorkflow')
+    ) {
+      try {
+        const result = await workflowRuntimeService.hasBoundWorkflow(
+          stateObject.value,
+        );
+        if (request === generation) hasBoundWorkflow.value = result;
+      } catch {
+        // 关联状态不可确认时关闭入口。
+      }
+    }
   },
   { immediate: true, flush: 'sync' },
 );
@@ -146,6 +185,7 @@ function rowReference(record: Record<string, unknown>) {
   const object = stateObject.value;
   if (
     (!current && !object) ||
+    !hasBoundWorkflow.value ||
     !ready.value ||
     (!canEligibility.value && !canHistory.value)
   )
@@ -176,8 +216,36 @@ function open(record: Record<string, unknown>, refresh: () => unknown) {
     ? String(contracts.value[0].contractVersion)
     : undefined;
   reload = refresh;
-  if (stateObject.value && permits('manualStarts')) void loadStatePage(1);
+  if (stateObject.value && props.stateBusinessType && permits('manualStarts'))
+    void loadStatePage(1);
+  else if (stateObject.value && permits('boundWorkflows'))
+    void loadBoundWorkflows();
 }
+// 标准 CRUD 按当前记录一次读取关联流程，避免翻页扫描整个流程目录。
+async function loadBoundWorkflows() {
+  const current = selected.value;
+  const object = stateObject.value;
+  if (!current || !object) return;
+  stateLoading.value = true;
+  stateLoadFailed.value = false;
+  try {
+    const result = await workflowRuntimeService.boundWorkflows({
+      ...current,
+      businessType: object,
+    });
+    if (selected.value !== current) return;
+    stateChoices.value = result;
+    stateSelected.value = result[0]?.purposeKey;
+  } catch (error) {
+    if (selected.value === current) {
+      stateLoadFailed.value = true;
+      showError(error);
+    }
+  } finally {
+    if (selected.value === current) stateLoading.value = false;
+  }
+}
+
 async function loadStatePage(pageIndex: number) {
   const current = selected.value;
   const object = stateObject.value;
@@ -219,7 +287,7 @@ onBeforeUnmount(() => {
 
 <template>
   <slot
-    :supported="contracts.length > 0 || !!stateObject"
+    :supported="hasBoundWorkflow"
     :can-open="rowReference"
     :open="open"
   ></slot>
@@ -230,19 +298,57 @@ onBeforeUnmount(() => {
     @close="close"
   >
     <template v-if="selected">
-      <Alert
-        class="mb-4"
-        type="info"
-        message="流程资格和业务读取权限由服务端实时校验。配置审批人不会自动授予业务数据权限。"
-      />
-      <Select
-        v-if="options.length > 1"
-        v-model:value="selectedContract"
-        :options="options"
-        aria-label="业务流程契约"
-        class="mb-4 w-full"
-      />
-      <template v-if="stateObject && permits('manualStarts')">
+      <!-- 不同专用契约通过标签切换。 -->
+      <Tabs v-if="options.length > 1" v-model:active-key="selectedContract">
+        <TabPane v-for="item in options" :key="item.value" :tab="item.label" />
+      </Tabs>
+      <!-- 标准 CRUD 每个关联流程对应一个标签，仅加载当前标签的资格与历史。 -->
+      <Spin
+        v-if="stateObject && !props.stateBusinessType"
+        :spinning="stateLoading"
+      >
+        <Alert
+          v-if="stateLoadFailed"
+          type="error"
+          message="流程加载失败，请重试"
+        >
+          <template #action>
+            <Button data-testid="workflow-retry" size="small" @click="loadBoundWorkflows">重试</Button>
+          </template>
+        </Alert>
+        <Tabs
+          v-else-if="stateChoices.length"
+          v-model:active-key="stateSelected"
+        >
+          <TabPane
+            v-for="item in stateChoices"
+            :key="item.purposeKey"
+            :tab="item.definitionName"
+          >
+            <WorkflowBusinessPanel
+              v-if="stateSelected === item.purposeKey"
+              :business-reference="{
+                ...selected,
+                businessType: item.businessType,
+                contractVersion: item.contractVersion,
+              }"
+              :contract-version="item.contractVersion"
+              :purpose-key="item.purposeKey"
+              :service="workflowRuntimeService"
+              :ready="ready"
+              :show-history="canHistory"
+              :show-eligibility="canEligibility"
+              :can-start="permits('start') && canEligibility"
+              @error="showError"
+              @started="changed"
+            />
+          </TabPane>
+        </Tabs>
+        <Empty v-else-if="!stateLoading" description="暂无可查看的已发布流程" />
+      </Spin>
+      <template
+        v-if="stateObject && props.stateBusinessType && permits('manualStarts')"
+      >
         <p>选择此记录适用的已发布流程（第 {{ statePage }} 页）</p>
         <Select
           v-model:value="stateSelected"

@@ -1,5 +1,8 @@
 import type { WorkflowBusinessType } from '@levin/bpm-designer';
-import type { WorkflowBusinessReference } from '@levin/bpm-runtime-ui';
+import type {
+  WorkflowBusinessReference,
+  WorkflowManualStart,
+} from '@levin/bpm-runtime-ui';
 
 import type { WorkflowRequestActor } from './workflow-request-service';
 
@@ -43,14 +46,26 @@ export class OakWorkflowRuntimeService extends WorkflowRuntimeService {
     return super.attachments(...args);
   }
   /** 仅加载当前账号有权发起流程的业务实体标识。 */
-  @ResAuthorize({
-    domain: 'WorkflowRuntime',
-    type: '业务数据-工作流运行时',
-    action: '发起业务流程',
-  })
+  @ResAuthorize({ onlyRequireAuthenticated: true })
   boundBusinessTypes() {
     return this.get<string[]>('workflow-runtime/bound-business-types');
   }
+  /** 查询当前实体在授权范围内是否关联流程。 */
+  @ResAuthorize({ onlyRequireAuthenticated: true })
+  hasBoundWorkflow(businessEntityKey: string) {
+    return this.get<boolean>('workflow-runtime/has-bound-workflow', {
+      params: this.selectionScope({ businessEntityKey, tenantId: undefined }),
+    });
+  }
+
+  /** 按单条业务记录读取已授权的关联流程。 */
+  @ResAuthorize({ onlyRequireAuthenticated: true })
+  boundWorkflows(reference: WorkflowBusinessReference) {
+    return this.get<WorkflowManualStart[]>('workflow-runtime/bound-workflows', {
+      params: this.selectionScope(reference),
+    });
+  }
+
   @ResAuthorize({
     domain: 'WorkflowRuntime',
     type: '业务数据-工作流运行时',

@@ -8,9 +8,21 @@ import { describe, expect, it, vi } from 'vitest';
 import { ownershipFieldAllowed } from '@levin/admin-framework/framework-commons/shared/party-ownership-policy';
 
 import contract from '../api/data-attr-contract.json';
+import reportContract from '../api/report-data-attr-contract.json';
 import { registerOakDataAttrContract } from '../api/register-data-attr-contract';
 
 describe('基础模块静态字段契约', () => {
+  it('默认关闭的报表控制器仍有真实静态字段声明', async () => {
+    registerOakDataAttrContract();
+    initializeDataAttrFieldGrants({ version: 1, allowed: [] });
+    for (const action of ['list', 'getDraft', 'createBasic', 'updateBasic']) {
+      const path = `/com.levin.oak.base/V1/api/ReportDefinitionManagement/${action}`;
+      const declared = reportContract.policies.find((policy) => policy.pathPatterns.includes(path) && policy.methods.includes('POST'));
+      expect(declared, action).toBeDefined();
+      const loaded = await loadDataAttrPolicy('POST', path);
+      expect(loaded.id).toBe(declared!.id);
+    }
+  });
   it.each([
     ['Customer', ['subject', 'business', 'presales', 'aftersales', 'finance']],
     ['SupplierPartner', ['subject', 'business', 'presales', 'aftersales', 'finance']],

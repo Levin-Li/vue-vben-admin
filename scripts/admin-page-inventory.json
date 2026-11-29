@@ -3,10 +3,10 @@
   "routes": [
     {
       "resource": "ReportDefinitionManagement",
-      "title": "报表设计",
+      "title": "报表管理",
       "view": "./views/report-center/index.vue",
-      "classification": "designer",
-      "reason": "报表数据集和页面布局设计；真实端到端验证仍待完成"
+      "classification": "shared-crud",
+      "reason": "报表基本信息使用公共 CRUD，复杂设计在独立页面进行"
     },
     {
       "resource": "AccessLog",
@@ -644,6 +644,11 @@
     "/system/com_levin_oak_base/data-permission-preview"
   ],
   "embedded": [
+    {
+      "view": "./views/report-designer/index.vue",
+      "parent": "ReportDefinitionManagement",
+      "reason": "报表管理记录进入的独立设计页面，沿用编辑租约与预览权限"
+    },
     {
       "view": "./views/report-view/index.vue",
       "parent": "ReportDefinitionManagement",

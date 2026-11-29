@@ -593,6 +593,19 @@ const focusedSchemaReady = ref(false);
 const focusedJsonValid = ref(true);
 const jsonEditSession = ref(0);
 const loading = ref(false);
+// 截图和跳转属于一次帮助操作，进行中禁止重复触发。
+const helpLoading = ref(false);
+async function openCrudHelp() {
+  const action = crudHelpAction.value;
+  if (helpLoading.value || !action || !hasPermission(action.permissions))
+    return;
+  helpLoading.value = true;
+  try {
+    await action.open({ path: route.path, title: props.config.title });
+  } finally {
+    helpLoading.value = false;
+  }
+}
 const modalOpen = ref(false);
 // 每次打开独立保存初始化后的业务值，展示模式和折叠状态不参与比较。
 let initialFormSnapshot = '';
@@ -9008,13 +9021,23 @@ watch(
               <Button
                 type="link"
                 aria-label="我要帮助"
-                @click="
-                  crudHelpAction.open({ path: route.path, title: config.title })
-                "
+                :aria-busy="helpLoading"
+                :loading="helpLoading"
+                :disabled="helpLoading"
+                @click="openCrudHelp"
               >
                 <IconifyIcon icon="lucide:circle-help" class="size-4" />
               </Button>
             </Tooltip>
+            <!-- 截图和跳转时显示不推测完成比例的加载条。 -->
+            <div
+              v-if="helpLoading"
+              class="crud-help-progress"
+              role="progressbar"
+              aria-label="正在准备工单截图"
+            >
+              <span class="crud-help-progress__bar"></span>
+            </div>
             <Button
               v-if="
                 config.createButtonVisible !== false &&
@@ -10816,6 +10839,38 @@ watch(
 </template>
 
 <style scoped>
+/* 帮助入口在截图期间显示持续活动的加载条。 */
+.crud-help-progress {
+  position: relative;
+  width: 96px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: hsl(var(--primary) / 0.15);
+}
+.crud-help-progress__bar {
+  position: absolute;
+  width: 40%;
+  height: 100%;
+  border-radius: inherit;
+  background: hsl(var(--primary));
+  animation: crud-help-progress 1.1s ease-in-out infinite;
+}
+@keyframes crud-help-progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .crud-help-progress__bar {
+    animation: none;
+    width: 100%;
+  }
+}
+
 .vben-crud-step-layout {
   display: flex;
   align-items: flex-start;

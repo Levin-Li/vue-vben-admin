@@ -7,9 +7,14 @@ import ReportPage from '../index.vue';
 
 const api = vi.hoisted(() => ({ page: vi.fn(), query: vi.fn(), exportComponent: vi.fn() }));
 const copyApi = vi.hoisted(() => ({ copy: vi.fn(), capabilities: vi.fn() }));
+const orgRevision = ref(0);
 vi.mock('../../../api/report-copy-service', () => ({ ReportCopyService: class { constructor() { return copyApi; } } }));
 vi.mock('../../../api/report-definition-management-service', () => ({ reportDefinitionManagementService: {} }));
 vi.mock('@levin/admin-framework/framework-commons/rbac-access', () => ({ useRbacAccess: () => ({ hasPermission: () => true }) }));
+vi.mock('@levin/admin-framework/framework-commons/app/global-org-context-state', async (original) => ({
+  ...(await original<typeof import('@levin/admin-framework/framework-commons/app/global-org-context-state')>()),
+  get globalOrgContextRevision() { return orgRevision; },
+}));
 vi.mock('@levin/admin-framework/framework-commons/shared/crud-permissions', () => ({ buildApiMethodPermissions: () => [] }));
 vi.mock('../../../api/report-runtime-service', () => ({
   ReportRuntimeService: class { constructor() { return api; } },
@@ -21,7 +26,7 @@ const route = reactive({
 });
 const user = reactive({ userInfo: { id: 'user-1', userId: '', tenantId: 'tenant-1', orgId: 'org-1' } });
 type Menu = { path: string; children?: Menu[] };
-const access = reactive({ accessCodes: ['one'], accessMenus: [] as Menu[],
+const access = reactive({ accessCodes: ['one'], accessToken: 'session-one', accessMenus: [] as Menu[],
   setAccessMenus(menus: Menu[]) { this.accessMenus = menus; } });
 vi.mock('vue-router', () => ({ useRoute: () => route }));
 vi.mock('@vben/runtime/stores', () => ({
@@ -57,10 +62,48 @@ describe('具体报表入口', () => {
     access.accessMenus = [{ path: '/reports', children: [{ path: '/menu/report-1' }, { path: '/menu/report-2' }] }];
     user.userInfo.id = 'user-1';
     user.userInfo.userId = '';
+    access.accessToken = 'session-one';
+    orgRevision.value = 0;
     api.page.mockResolvedValue(page);
     copyApi.capabilities.mockResolvedValue(true);
     api.query.mockReset();
     api.exportComponent.mockReset();
+  });
+
+  it('组织范围切换时清除旧报表并重新加载', async () => {
+    let resolve!: (value: typeof page) => void;
+    api.page.mockResolvedValueOnce(page).mockReturnValueOnce(new Promise<typeof page>((done) => { resolve = done; }));
+    const wrapper = mount(ReportPage, { global: { stubs } });
+    await flushPromises();
+    expect(wrapper.get('[data-report]').text()).toContain('销售报表');
+    orgRevision.value += 1;
+    await flushPromises();
+    expect(wrapper.find('[data-report]').exists()).toBe(false);
+    resolve({ ...page, title: '新组织报表' });
+    await flushPromises();
+    expect(wrapper.get('[data-report]').text()).toContain('新组织报表');
+    expect(api.page).toHaveBeenCalledTimes(2);
+    wrapper.unmount();
+  });
+
+  it('相同账号重新登录时丢弃旧结果且上下文不包含令牌', async () => {
+    let resolve!: (value: typeof page) => void;
+    (user.userInfo as Record<string, unknown>).token = 'user-info-secret';
+    api.page.mockResolvedValueOnce(page).mockReturnValueOnce(new Promise<typeof page>((done) => { resolve = done; }));
+    const wrapper = mount(ReportPage, { global: { stubs } });
+    await flushPromises();
+    expect(wrapper.get('[data-report]').text()).toContain('销售报表');
+    access.accessToken = 'session-two';
+    await flushPromises();
+    expect(wrapper.find('[data-report]').exists()).toBe(false);
+    resolve({ ...page, title: '新会话报表' });
+    await flushPromises();
+    expect(wrapper.get('[data-report]').text()).toContain('新会话报表');
+    expect(wrapper.html()).not.toContain('session-two');
+    expect(wrapper.html()).not.toContain('user-info-secret');
+    expect(api.page).toHaveBeenCalledTimes(2);
+    wrapper.unmount();
+    delete (user.userInfo as Record<string, unknown>).token;
   });
 
   it('复制能力关闭或请求失败时隐藏复制入口', async () => {
@@ -151,6 +194,7 @@ describe('具体报表入口', () => {
     const wrapper = mount(ReportPage, { global: { stubs } });
     await flushPromises();
     expect(wrapper.find('[data-report]').exists()).toBe(false);
+    expect(wrapper.text()).toContain('报表不可用');
     expect(access.accessMenus[0]?.children?.map((item) => item.path)).toEqual(['/menu/report-2']);
     wrapper.unmount();
   });

@@ -14,6 +14,8 @@ export const oakBaseAdminPageMap: AdminPageMap = {
   ...discoveredPageMap,
   '/system/com_levin_oak_base/report-center/index.vue': () =>
     import('./views/report-center/index.vue'),
+  '/system/com_levin_oak_base/report-designer/index.vue': () =>
+    import('./views/report-designer/index.vue'),
   '/system/com_levin_oak_base/report-view/index.vue': () =>
     import('./views/report-view/index.vue'),
   '/system/com_levin_oak_base/domain-data-dynamic-model/index.vue': () =>

@@ -158,6 +158,10 @@ function chooseBackground(event: Event) {
   };
   reader.onload = () => {
     if (revision !== imageRevision) return;
+    if (props.disabled) {
+      emit('image-pending', false);
+      return;
+    }
     if (typeof reader.result !== 'string' || !backgroundImage(reader.result)) {
       backgroundError.value = '图片格式不受支持';
       emit('image-pending', false);
@@ -311,7 +315,7 @@ function datasetName(id: string) {
   const index = design.value.datasets.findIndex((item) => item.id === id);
   if (index < 0) return '未选择数据集';
   const dataset = design.value.datasets[index];
-  const source = props.catalog.sources.find((item) => item.id === dataset?.root)?.title || '未选择数据源';
+  const source = props.catalog.sources.find((item) => item.id === dataset?.root)?.title || dataset?.root || '未选择数据源';
   return dataset?.title?.trim()
     ? `数据集 ${index + 1} · ${dataset.title.trim()}（${source}）`
     : `数据集 ${index + 1} · ${source}`;
@@ -545,7 +549,7 @@ function confirmRootChange(dataset: ReportDataset, root: string) {
   Modal.confirm({
     title: '更换数据源？',
     content: '当前数据集的关联、字段、筛选和组件绑定会被清除。',
-    onOk: () => resetRoot(dataset, root),
+    onOk: () => { if (!props.disabled) resetRoot(dataset, root); },
   });
 }
 
@@ -567,7 +571,7 @@ function confirmRemoveRelation(dataset: ReportDataset, index: number) {
   Modal.confirm({
     title: '移除关联？',
     content: '依赖该关联的后续关联及不再可用的字段和筛选项也会被移除；其他分支会保留。',
-    onOk: () => removeRelation(dataset, index),
+    onOk: () => { if (!props.disabled) removeRelation(dataset, index); },
   });
 }
 
@@ -615,6 +619,7 @@ function cleanBindings(dataset: ReportDataset) {
 }
 
 function removeDataset(index: number) {
+  if (props.disabled) return;
   const [removed] = design.value.datasets.splice(index, 1);
   if (removed) {
     delete bulkFields.value[removed.id];
@@ -634,6 +639,7 @@ function copyComponent(index: number) {
 }
 
 function removeParameter(index: number) {
+  if (props.disabled) return;
   const [removed] = design.value.parameters.splice(index, 1);
   if (!removed) return;
   for (const component of design.value.components) {
@@ -649,6 +655,7 @@ function parameterIsBound(key: string) {
 function setComponentDataset(component: ReportComponent, dataset: string) {
   if (component.dataset === dataset) return;
   const apply = () => {
+    if (props.disabled) return;
     component.dataset = dataset;
     component.bindings = {};
   };
@@ -695,6 +702,7 @@ function parameterOptions(
 
 // 保留抓取点，避免组件在拖放后跳到鼠标左上角。
 function startCanvasDrag(event: DragEvent, index: number) {
+  if (props.disabled) return;
   dragging.value = index;
   if (event.currentTarget) {
     const bounds = (event.currentTarget as HTMLElement).getBoundingClientRect();
@@ -705,6 +713,7 @@ function startCanvasDrag(event: DragEvent, index: number) {
 
 // 自由画布按拖放位置更新坐标，允许输入框继续进行精确调整。
 function onCanvasDrop(event: DragEvent) {
+  if (props.disabled) { dragging.value = undefined; return; }
   if (
     dragging.value === undefined ||
     !event.currentTarget
@@ -722,6 +731,7 @@ function onCanvasDrop(event: DragEvent) {
 }
 
 function onDrop(index: number) {
+  if (props.disabled) { dragging.value = undefined; return; }
   if (dragging.value !== undefined && dragging.value !== index
       && !swapGridComponents(design.value, dragging.value, index))
     message.warning('目标位置无法放置，请调整组件尺寸或选择空白区域');
@@ -729,6 +739,7 @@ function onDrop(index: number) {
 }
 
 function startGridDrag(event: DragEvent, index: number) {
+  if (props.disabled) return;
   dragging.value = index;
   if (event.currentTarget) {
     const bounds = (event.currentTarget as HTMLElement).getBoundingClientRect();
@@ -738,6 +749,7 @@ function startGridDrag(event: DragEvent, index: number) {
 }
 
 function onGridDrop(event: DragEvent) {
+  if (props.disabled) { dragging.value = undefined; return; }
   const index = dragging.value;
   if (index === undefined || !event.currentTarget) return;
   const grid = event.currentTarget as HTMLElement;

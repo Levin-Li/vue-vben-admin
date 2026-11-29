@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { Modal, message } from 'ant-design-vue';
+
+import { Image, ImagePreviewGroup, message } from 'ant-design-vue';
+
 import { ticketImageToPng } from './image-convert';
 
 const props = defineProps<{ modelValue: string[]; active: boolean }>();
@@ -9,7 +11,7 @@ const emit = defineEmits<{
   'busy-change': [boolean];
 }>();
 const input = ref<HTMLInputElement>();
-const preview = ref<string>();
+const previewIndex = ref<number>();
 const pasteTarget = ref<number | 'add' | null>(null);
 const hint = ref<{ x: number; y: number }>();
 const busy = ref(false);
@@ -20,10 +22,23 @@ watch(
     generation += 1;
     if (!active) {
       leave();
-      preview.value = undefined;
+      previewIndex.value = undefined;
     }
   },
 );
+
+// 图片增删或替换后关闭旧预览，避免继续展示已移除的私有截图。
+watch(
+  () => [...props.modelValue],
+  () => {
+    previewIndex.value = undefined;
+  },
+);
+
+// 由标准图片预览组控制遮罩层关闭，保留缩略图原有键盘操作。
+function previewVisibleChanged(visible: boolean) {
+  if (!visible) previewIndex.value = undefined;
+}
 
 function enter(target: number | 'add', event: MouseEvent) {
   pasteTarget.value = target;
@@ -125,7 +140,7 @@ onBeforeUnmount(() => {
         :aria-label="`查看图片 ${index + 1}`"
         @focus="pasteTarget = index"
         @blur="pasteTarget = null"
-        @click="preview = image"
+        @click="previewIndex = index"
       >
         <img
           :src="`data:image/png;base64,${image}`"
@@ -174,19 +189,24 @@ onBeforeUnmount(() => {
       >按 [Ctrl/⌘ + V] 粘贴截图到这里</span
     >
   </div>
-  <Modal
-    :open="Boolean(preview)"
-    title="图片预览"
-    :footer="null"
-    @cancel="preview = undefined"
+  <!-- 使用标准 CRUD 的图片预览组，支持多图大图切换。 -->
+  <ImagePreviewGroup
+    v-if="active && modelValue.length > 0"
+    :preview="{
+      visible: previewIndex !== undefined,
+      current: previewIndex ?? 0,
+      onVisibleChange: previewVisibleChanged,
+    }"
   >
-    <img
-      v-if="preview"
-      :src="`data:image/png;base64,${preview}`"
-      alt="图片大图预览"
-      class="ticket-image-picker__large"
-    />
-  </Modal>
+    <div class="ticket-image-picker__preview-sources" aria-hidden="true">
+      <Image
+        v-for="(image, index) in modelValue"
+        :key="`${index}-${image.slice(0, 32)}`"
+        :src="`data:image/png;base64,${image}`"
+        :alt="`图片 ${index + 1}`"
+      />
+    </div>
+  </ImagePreviewGroup>
 </template>
 
 <style scoped>
@@ -249,11 +269,7 @@ onBeforeUnmount(() => {
   font-size: 12px;
   pointer-events: none;
 }
-.ticket-image-picker__large {
-  display: block;
-  max-width: 100%;
-  max-height: 70vh;
-  margin: auto;
-  object-fit: contain;
+.ticket-image-picker__preview-sources {
+  display: none;
 }
 </style>

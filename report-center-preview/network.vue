@@ -15,6 +15,7 @@ import { setRoleFixtureSession } from './role-rbac';
 const parameters = new URLSearchParams(location.search);
 const reportId = parameters.get('reportId') || '';
 const tokenHeader = parameters.get('tokenHeader') || '';
+const eightTables = parameters.get('scenario') === 'eight';
 const page = ref<ReportRuntimePage>();
 const error = ref('');
 const notice = ref('');
@@ -54,7 +55,9 @@ async function get(path: string) {
 }
 async function login() {
   try {
-    const result = await post('rbac/login', { account: 'fixture-user', password: 'fixture-password' }, false);
+    const result = await post('rbac/login', eightTables
+      ? { account: 'tenant-preview-user', password: 'tenant-password', verifyCode: 'fixture-code', verifyCodeType: 'Captcha' }
+      : { account: 'fixture-user', password: 'fixture-password' }, false);
     token = result.accessToken;
     setRoleFixtureSession(tokenHeader, token);
     user.setUserInfo({ userId: 'actor', id: 'actor', username: 'fixture-user', realName: '虚构用户', avatar: '',
@@ -95,16 +98,16 @@ function exportComponent(componentId: string, params: Readonly<Record<string, st
   <ConfigProvider>
     <p>隔离认证验收 · 仅使用临时虚构数据</p>
     <Button v-if="!page" @click="login">登录并查看报表</Button>
-    <Button v-if="page && !design" @click="managing = !managing">{{ managing ? '返回运行页' : '打开报表管理' }}</Button>
-    <Button v-if="page" @click="roleOpen = true">配置虚构角色权限</Button>
-    <Button v-if="page && !design && !managing" @click="edit">设计报表</Button>
+    <Button v-if="page && !design && !eightTables" @click="managing = !managing">{{ managing ? '返回运行页' : '打开报表管理' }}</Button>
+    <Button v-if="page && !eightTables" @click="roleOpen = true">配置虚构角色权限</Button>
+    <Button v-if="page && !design && !managing && !eightTables" @click="edit">设计报表</Button>
     <Button v-if="design" @click="publish">保存并发布</Button>
     <p v-if="error">{{ error }}</p>
     <p v-if="notice">{{ notice }}</p>
     <ReportCenter v-if="managing" />
     <ReportDesignEditor v-else-if="design && catalog" v-model="design" :catalog="catalog" />
     <ReportRuntimeView v-else-if="page" :page="page" :query="query" :export-component="exportComponent"
-      :initial-parameters="{ org: 'org-1' }" initial-context-key="fixture" context-key="fixture" />
+      :initial-parameters="{ org: eightTables ? 'tenant-preview-child' : 'org-1' }" initial-context-key="fixture" context-key="fixture" />
     <ResourcePermissionDialog v-model:open="roleOpen" :load-target="loadRole" :save-target="saveRole"
       :auto-include-menu-ancestors="isGeneratedReportMenuPath" subject-label="角色" title="虚构角色资源权限" />
   </ConfigProvider>

@@ -19,6 +19,14 @@ export class ReportPreviewService extends RequestService {
   constructor(private readonly silentErrors = false) {
     super(OAK_BASE_API_MODULE);
   }
+  @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '审核通过' })
+  async reviewPage(data: ReportVersion): Promise<ReportRuntimePage> {
+    return this.post('reviewPreviewPage', { ...(this.silentErrors ? { __silentError: true } : {}), data });
+  }
+  @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '审核通过' })
+  async reviewQuery(data: ReportVersion, componentId: string, parameters: Readonly<Record<string, string>>): Promise<ReportRuntimeResult> {
+    return this.post('reviewPreviewQuery', { ...(this.silentErrors ? { __silentError: true } : {}), data: { ...data, componentId, parameters } });
+  }
   @ResAuthorize({
     domain: 'com.levin.oak.base',
     type: '平台数据-报表定义',

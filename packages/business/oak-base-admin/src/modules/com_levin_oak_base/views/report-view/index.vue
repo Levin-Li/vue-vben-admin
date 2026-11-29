@@ -6,6 +6,7 @@ import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, watch } fro
 import { useRoute } from 'vue-router';
 
 import { useAccessStore, useUserStore } from '@vben/runtime/stores';
+import { globalOrgContextRevision } from '@levin/admin-framework/framework-commons/app/global-org-context-state';
 
 import { UserOrgSelector } from '@levin/admin-framework';
 import { notifyApiErrorOnce } from '@levin/admin-framework/framework-commons/app/api';
@@ -38,8 +39,13 @@ const reportId = computed(() => {
     ? id
     : undefined;
 });
+const sessionEpoch = ref(0);
+const userEpoch = ref(0);
+watch(() => access.accessToken, () => { sessionEpoch.value += 1; }, { flush: 'sync' });
+watch(() => user.userInfo, () => { userEpoch.value += 1; }, { deep: true, flush: 'sync' });
 const context = computed(() =>
-  JSON.stringify({ user: user.userInfo, permissions: access.accessCodes }),
+  JSON.stringify({ userEpoch: userEpoch.value, permissions: access.accessCodes,
+    orgRevision: globalOrgContextRevision.value, sessionEpoch: sessionEpoch.value }),
 );
 const page = ref<ReportRuntimePage>();
 const error = ref('');

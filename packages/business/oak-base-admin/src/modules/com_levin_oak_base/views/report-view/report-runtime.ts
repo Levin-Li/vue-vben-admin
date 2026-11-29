@@ -8,6 +8,7 @@ import { reactive } from 'vue';
 
 /** 运行页只需要展示元数据，不能包含数据集关联或服务端查询配置。 */
 export interface ReportRuntimePage {
+  snapshotId?: string;
   global?: boolean;
   background: { color?: string; gradient?: ReportGradient; image?: string };
   components: Array<
@@ -22,6 +23,7 @@ export interface ReportRuntimePage {
 }
 
 export interface ReportRuntimeResult {
+  snapshotId?: string;
   hasMore: boolean;
   rows: unknown[][];
 }
@@ -33,6 +35,7 @@ export type ReportRuntimeQuery = (
 
 export interface ReportComponentState {
   error: boolean;
+  versionMismatch: boolean;
   loading: boolean;
   result: null | ReportRuntimeResult;
 }
@@ -65,7 +68,7 @@ export function createReportRuntime(
     state.components = Object.fromEntries(
       page.components.map(({ id }) => [
         id,
-        { error: false, loading: false, result: null },
+        { error: false, versionMismatch: false, loading: false, result: null },
       ]),
     );
   }
@@ -105,6 +108,10 @@ export function createReportRuntime(
         active += 1;
         try {
           const result = await query(component.id, frozen);
+          if (page.snapshotId && result.snapshotId !== page.snapshotId) {
+            if (!disposed && current === generation) target.versionMismatch = true;
+            continue;
+          }
           if (!disposed && current === generation) target.result = result;
         } catch {
           if (!disposed && current === generation) target.error = true;

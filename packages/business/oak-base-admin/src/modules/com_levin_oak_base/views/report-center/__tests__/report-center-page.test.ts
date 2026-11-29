@@ -10,6 +10,9 @@ const state = vi.hoisted(() => ({
   capabilities: vi.fn(),
   create: vi.fn(),
   getDraft: vi.fn(),
+  acquireEditLease: vi.fn(),
+  renewEditLease: vi.fn(),
+  releaseEditLease: vi.fn(),
   saveDraft: vi.fn(),
   publish: vi.fn(),
   generateMenu: vi.fn(),
@@ -50,7 +53,7 @@ vi.mock('@levin/admin-framework/framework-commons/app/api', () => ({
   notifyApiErrorOnce: vi.fn(),
 }));
 
-import ReportCenter from '../index.vue';
+import ReportCenter from '../legacy-management.vue';
 
 const catalog = {
   sources: [
@@ -147,6 +150,85 @@ describe('报表设计管理页', () => {
     state.catalog.mockResolvedValue(catalog);
     state.capabilities.mockResolvedValue({ menuGenerationEnabled: false, writeEnabled: true, savedPreviewEnabled: true });
     state.create.mockResolvedValue('report-1');
+    state.acquireEditLease.mockReset().mockResolvedValue('lease-1');
+    state.renewEditLease.mockReset().mockResolvedValue(true);
+    state.releaseEditLease.mockReset().mockResolvedValue(true);
+  });
+
+  it('编辑取得租约、保存携带租约并在关闭时释放', async () => {
+    const summary = { reportId: 'report-1', name: '用户分析', orgId: 'org-1', definitionVersion: 2, optimisticLock: 4, draft: validDesign };
+    state.list.mockResolvedValue({ items: [summary], totals: 1 });
+    state.getDraft.mockResolvedValue(summary);
+    state.saveDraft.mockResolvedValue(undefined);
+    const wrapper = mount(ReportCenter, { global: { stubs } });
+    await flushPromises();
+    await wrapper.findAll('button').find((item) => item.text() === '编辑')!.trigger('click');
+    await flushPromises();
+    expect(state.acquireEditLease).toHaveBeenCalledWith('report-1');
+    await wrapper.findAll('button').find((item) => item.text() === '保存草稿')!.trigger('click');
+    await flushPromises();
+    expect(state.saveDraft).toHaveBeenCalledWith(expect.objectContaining({ reportId: 'report-1', leaseId: 'lease-1' }));
+    expect(state.releaseEditLease).toHaveBeenCalledWith('report-1', 'lease-1');
+    wrapper.unmount();
+  });
+
+  it('获取租约失败时可查看草稿但不能保存', async () => {
+    const summary = { reportId: 'report-1', name: '用户分析', orgId: 'org-1', definitionVersion: 2, optimisticLock: 4, draft: validDesign };
+    state.list.mockResolvedValue({ items: [summary], totals: 1 });
+    state.getDraft.mockResolvedValue(summary);
+    state.acquireEditLease.mockRejectedValueOnce(new Error('已占用'));
+    const wrapper = mount(ReportCenter, { global: { stubs } });
+    await flushPromises();
+    await wrapper.findAll('button').find((item) => item.text() === '编辑')!.trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('当前仅供查看');
+    expect(wrapper.get('input[placeholder="请输入报表名称"]').element.getAttribute('disabled')).not.toBeNull();
+    expect(wrapper.findAll('button').find((item) => item.text() === '保存草稿')!.attributes('disabled')).toBeDefined();
+    expect(state.saveDraft).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it('编辑器关闭后迟到的租约立即释放', async () => {
+    let finishAcquire!: (value: string) => void;
+    const summary = { reportId: 'report-1', name: '用户分析', orgId: 'org-1', definitionVersion: 2, optimisticLock: 4, draft: validDesign };
+    state.list.mockResolvedValue({ items: [summary], totals: 1 });
+    state.acquireEditLease.mockImplementationOnce(() => new Promise<string>((resolve) => { finishAcquire = resolve; }));
+    const wrapper = mount(ReportCenter, { global: { stubs } });
+    await flushPromises();
+    await wrapper.findAll('button').find((item) => item.text() === '编辑')!.trigger('click');
+    await wrapper.findAll('button').find((item) => item.text() === '取消')!.trigger('click');
+    finishAcquire('late-lease');
+    await flushPromises();
+    expect(state.releaseEditLease).toHaveBeenCalledWith('report-1', 'late-lease');
+    expect(state.getDraft).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it('续期失败保留未保存内容并禁止保存', async () => {
+    let renew!: () => Promise<void>;
+    const timer = vi.spyOn(globalThis, 'setInterval').mockImplementation(((callback: () => Promise<void>) => {
+      renew = callback;
+      return 1;
+    }) as typeof setInterval);
+    const summary = { reportId: 'report-1', name: '用户分析', orgId: 'org-1', definitionVersion: 2, optimisticLock: 4, draft: validDesign };
+    state.list.mockResolvedValue({ items: [summary], totals: 1 });
+    state.getDraft.mockResolvedValue(summary);
+    state.renewEditLease.mockResolvedValue(false);
+    const wrapper = mount(ReportCenter, { global: { stubs } });
+    try {
+      await flushPromises();
+      await wrapper.findAll('button').find((item) => item.text() === '编辑')!.trigger('click');
+      await flushPromises();
+      await wrapper.get('input[placeholder="请输入报表名称"]').setValue('尚未保存');
+      await renew();
+      await flushPromises();
+      expect((wrapper.get('input[placeholder="请输入报表名称"]').element as HTMLInputElement).value).toBe('尚未保存');
+      expect(wrapper.findAll('button').find((item) => item.text() === '保存草稿')!.attributes('disabled')).toBeDefined();
+      expect(state.saveDraft).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+      timer.mockRestore();
+    }
   });
 
   it.each([false, true])('缓存页失活不加载或恢复旧主体列表（超管 %s）', async (superAdmin) => {

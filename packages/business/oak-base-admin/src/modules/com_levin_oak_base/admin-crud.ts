@@ -35,7 +35,7 @@ export const oakBaseAdminCrudResources: OakBaseAdminCrudResource[] = [
     permissionResource: 'ReportDefinition',
     sourceFilePath: 'modules/com_levin_oak_base/views/report-center/index.vue',
     viewPath: '/system/com_levin_oak_base/report-center/index.vue',
-    title: '报表设计',
+    title: '报表管理',
   },
   {
     icon: 'lucide:database-zap',
@@ -841,7 +841,7 @@ export function createOakBaseAdminCrudRoutes(
       name: toPathRouteName(rootPath),
       path: rootPath,
       children: menuGroups.map<RouteRecordRaw>(([title, icon, resources]) => ({
-        children: resources.flatMap((resource) => {
+        children: [...resources.flatMap((resource) => {
           const item = oakBaseAdminCrudResources.find(
             (candidate) => candidate.resource === resource,
           );
@@ -877,7 +877,13 @@ export function createOakBaseAdminCrudRoutes(
             name: toPathRouteName(path),
             path,
           };
-        }),
+        }), ...(title === oakReportCenterMenuGroup.title ? [{
+          path: '/clob/V1/ReportDesigner',
+          name: toPathRouteName('/clob/V1/ReportDesigner'),
+          component: () => import('./views/report-designer/index.vue'),
+          meta: { title: '报表设计', icon: 'lucide:chart-no-axes-combined', hideInMenu: true,
+            keepAlive: true, crudResource: 'ReportDefinition' },
+        }] : [])],
         meta: { icon, keepAlive: true, title },
         name: toPathRouteName(`${rootPath}/groups/${title}`),
         path: `groups/${title}`,
