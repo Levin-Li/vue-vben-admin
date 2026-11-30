@@ -3,9 +3,7 @@ import type { UserOrgSelectorModelValue } from '@levin/admin-framework';
 
 import type { ReportRuntimePage, ReportRuntimeQuery } from './report-runtime';
 
-import { computed, h, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
-
-import { AnalysisChartCard } from '@vben/common-ui';
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 
 import { UserOrgSelector } from '@levin/admin-framework';
 import { getApiErrorMessage } from '@levin/admin-framework/framework-commons/app/api';
@@ -19,14 +17,12 @@ import {
   Modal,
   Radio,
   Select,
-  Spin,
-  Table,
-  Tooltip,
   message,
 } from 'ant-design-vue';
 
 import { reportBackground } from './report-background';
-import ReportChart from './report-chart.vue';
+import ReportRuntimeCard from './report-runtime-card.vue';
+import ReportLayoutBranch from './report-layout-branch.vue';
 import { formatReportNumber } from './report-number-format';
 import { createReportRuntime } from './report-runtime';
 
@@ -46,19 +42,16 @@ const props = defineProps<{
 
 const runtime = shallowRef(createReportRuntime(props.page, props.query));
 const state = computed(() => runtime.value.state);
+const componentById = computed(() => Object.fromEntries(props.page.components.map((component) => [component.id, component])));
 defineExpose({ getParameters: () => ({ ...state.value.parameters }) });
 const exportTarget = ref<ReportRuntimePage['components'][number]>();
-const openData = ref<Record<string, boolean>>({});
-function isDataOpen(component: ReportRuntimePage['components'][number]) {
-  return openData.value[component.id] ?? Boolean(component.showTable);
-}
 const exportFields = ref<Array<{ index: number; title: string; selected: boolean }>>([]);
 const exporting = ref(false);
 let exportGeneration = 0;
 let initialized = false;
 
 function openExport(component: ReportRuntimePage['components'][number]) {
-  if (!props.exportComponent || state.value.missingRequired) return;
+  if (!props.exportComponent || state.value.missingRequired || state.value.components[component.id]?.missingRequired) return;
   exportTarget.value = component;
   exportFields.value = component.columns.map((title, index) => ({ index, title, selected: true }));
 }
@@ -79,13 +72,13 @@ async function exportReport() {
   const selected = exportFields.value.filter((field) => field.selected);
   if (!component || !props.exportComponent || exporting.value) return;
   if (!selected.length) return void message.warning('请选择至少一个导出字段');
-  const parameters = Object.freeze({ ...state.value.parameters });
+  const parameters = Object.freeze({ ...state.value.parameters, ...state.value.localParameters[component.id] });
   const snapshot = JSON.stringify(parameters);
   const serial = exportGeneration;
   exporting.value = true;
   try {
     const result = await props.exportComponent(component.id, parameters);
-    if (serial !== exportGeneration || snapshot !== JSON.stringify(state.value.parameters)) return;
+    if (serial !== exportGeneration || snapshot !== JSON.stringify({ ...state.value.parameters, ...state.value.localParameters[component.id] })) return;
     if (props.page.snapshotId && result.snapshotId !== props.page.snapshotId) throw new Error('报表已更新，请刷新后重新导出');
     if (JSON.stringify(result.columns) !== JSON.stringify(component.columns)
       || result.rows.some((row) => !Array.isArray(row) || row.length !== result.columns.length)) {
@@ -134,7 +127,12 @@ function refreshComponent(id: string) {
   void runtime.value.refreshComponent(id);
 }
 function change(key: string, value: string) {
-  refresh({ ...state.value.parameters, [key]: value });
+  exportGeneration += 1; exporting.value = false; exportTarget.value = undefined;
+  void runtime.value.changeParameter({ ...state.value.parameters, [key]: value }, key);
+}
+function changeLocal(id: string, key: string, value: string) {
+  exportGeneration += 1; exporting.value = false; exportTarget.value = undefined;
+  void runtime.value.changeLocalParameter(id, key, value);
 }
 function setOrg(key: string, value: UserOrgSelectorModelValue) {
   change(key, typeof value === 'string' ? value : '');
@@ -147,42 +145,8 @@ function setRange(key: string, value: unknown) {
   change(key, Array.isArray(value) && value.length === 2 && value.every((item) => typeof item === 'string' && item)
     ? `${value[0]}/${value[1]}` : '');
 }
-function columns(component: ReportRuntimePage['components'][number]) {
-  return component.columns.map((title, index) => ({
-    title,
-    dataIndex: `c${index}`,
-    key: `c${index}`,
-    customRender: ({ text }: { text: unknown }) => {
-      const display = formatReportNumber(text, component.formats?.[index]);
-      return display.hint
-        ? h(Tooltip, { title: display.hint }, () => h('span', display.text))
-        : display.text;
-    },
-  }));
-}
-function rows(values: unknown[][]) {
-  return values.map((row, index) => ({
-    key: index,
-    ...Object.fromEntries(
-      row.map((value, column) => [`c${column}`, value ?? '—']),
-    ),
-  }));
-}
-function metric(component: ReportRuntimePage['components'][number]) {
-  return formatReportNumber(
-    state.value.components[component.id]?.result?.rows[0]?.[0],
-    component.formats?.[0],
-  );
-}
-function chartHeight(component: ReportRuntimePage['components'][number]) {
-  if (props.page.layout === 'GRID' && component.heightMode !== 'FIXED') return '260px';
-  const total = pageHeight(component);
-  return `${Math.max(120, Math.min(360, total - 100))}px`;
-}
-function pageHeight(component: ReportRuntimePage['components'][number]) {
-  return props.page.layout === 'GRID'
-    ? component.position.height * 52 - 12
-    : component.position.height;
+function pagePadding(value: unknown) {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 64 ? value : 12;
 }
 function position(component: ReportRuntimePage['components'][number]) {
   const { x, y, width, height: h } = component.position;
@@ -207,7 +171,6 @@ watch(
   () => [props.page, props.query, props.contextKey] as const,
   () => {
     exportGeneration += 1;
-    openData.value = {};
     exporting.value = false;
     exportTarget.value = undefined;
     runtime.value.dispose();
@@ -228,7 +191,7 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
 <template>
   <section
     class="report-runtime"
-    :style="reportBackground(page.background)"
+    :style="{ ...reportBackground(page.background), padding: `${pagePadding(page.background.padding)}px` }"
   >
     <div v-if="page.parameters.length" class="report-parameters">
       <label v-for="parameter in page.parameters" :key="parameter.key">
@@ -319,97 +282,15 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
       message="请选择必填条件后查看报表"
       show-icon
     />
-    <div
-      class="report-layout"
-      :class="page.layout === 'GRID' ? 'report-grid' : 'report-canvas'"
-      :style="
-        page.layout === 'CANVAS' ? { minHeight: `${height}px` } : undefined
-      "
-    >
-      <AnalysisChartCard
-        v-for="component in page.components"
-        :key="component.id"
-        class="report-card"
-        :class="[`report-tone-${(component.tone || 'NEUTRAL').toLowerCase()}`, { 'report-card-auto': page.layout === 'GRID' && component.heightMode !== 'FIXED' }]"
-        :style="{ ...position(component), ...reportBackground(component.background, true), '--report-title-size': `${component.titleSize || 16}px` }"
-        :title="component.title"
-      >
-        <div class="report-card-actions">
-          <button v-if="component.type !== 'TABLE' && component.type !== 'METRIC'" type="button" class="report-icon-button" :title="isDataOpen(component) ? '收起数据' : '查看数据'" :aria-label="`${isDataOpen(component) ? '收起' : '查看'}${component.title}数据`" :aria-expanded="isDataOpen(component)" :disabled="!state.components[component.id]?.result" @click="openData[component.id] = !isDataOpen(component)">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M10 10v9" /></svg>
-          </button>
-          <button type="button" class="report-icon-button" title="刷新" :aria-label="`刷新${component.title}`" :disabled="state.missingRequired || state.components[component.id]?.loading" @click="refreshComponent(component.id)">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.6 9a7 7 0 0 1 11.7-2L20 12M4 12l2.7 5A7 7 0 0 0 18.4 15" /></svg>
-          </button>
-          <button v-if="exportComponent" type="button" class="report-icon-button" title="导出" :aria-label="`导出${component.title}`" :disabled="state.missingRequired" @click="openExport(component)">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 17v3h14v-3" /></svg>
-          </button>
-        </div>
-        <Spin :spinning="state.components[component.id]?.loading || false">
-          <!-- 图表单独显示失败状态，不影响其他组件。 -->
-          <div v-if="state.components[component.id]?.versionMismatch" role="alert" class="text-destructive p-3">报表已更新，请重新打开报表。</div>
-          <div
-            v-else-if="state.components[component.id]?.error"
-            role="alert"
-            class="text-destructive p-3"
-          >报表加载失败或无权访问</div>
-          <template v-else-if="state.components[component.id]?.result">
-            <div v-if="component.type === 'METRIC'" class="report-metric">
-              <Tooltip
-                v-if="metric(component).hint"
-                :title="metric(component).hint"
-              >
-                <span>{{ metric(component).text }}</span>
-              </Tooltip>
-              <span v-else>{{ metric(component).text }}</span>
-            </div>
-            <template v-else>
-              <ReportChart
-                v-if="
-                  component.type === 'BAR' ||
-                  component.type === 'LINE' ||
-                  component.type === 'PIE'
-                "
-                :type="component.type"
-                :columns="component.columns"
-                :formats="component.formats"
-                :rows="state.components[component.id]?.result?.rows || []"
-                :height="chartHeight(component)"
-              />
-              <div
-                v-if="component.type !== 'TABLE' && isDataOpen(component)"
-                class="report-data-details"
-              >
-                <Table
-                  :columns="columns(component)"
-                  :data-source="
-                    rows(state.components[component.id]?.result?.rows || [])
-                  "
-                  :pagination="false"
-                  size="small"
-                  :scroll="{ x: true }"
-                />
-              </div>
-              <Table
-                v-if="component.type === 'TABLE'"
-                :columns="columns(component)"
-                :data-source="
-                  rows(state.components[component.id]?.result?.rows || [])
-                "
-                :pagination="false"
-                size="small"
-                :scroll="{ x: true }"
-              />
-            </template>
-            <div
-              v-if="state.components[component.id]?.result?.hasMore"
-              class="report-hint"
-            >
-              结果已按配置限制显示数量
-            </div>
-          </template>
-        </Spin>
-      </AnalysisChartCard>
+    <div v-if="page.layoutRows?.length" class="report-layout-tree">
+      <ReportLayoutBranch v-for="row in page.layoutRows" :key="row.type === 'CHART' ? row.componentId : row.id" :node="row">
+        <template #chart="{ componentId }">
+          <ReportRuntimeCard v-if="componentById[componentId]" :key="`${contextKey}:${componentId}`" :component="componentById[componentId]!" :component-state="state.components[componentId]" :local-values="state.localParameters[componentId] || {}" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent" @refresh="refreshComponent" @export="openExport" @local-change="(key, value) => changeLocal(componentId, key, value)" />
+        </template>
+      </ReportLayoutBranch>
+    </div>
+    <div v-else class="report-layout" :class="page.layout === 'GRID' ? 'report-grid' : 'report-canvas'" :style="page.layout === 'CANVAS' ? { minHeight: `${height}px` } : undefined">
+      <ReportRuntimeCard v-for="component in page.components" :key="`${contextKey}:${component.id}`" :component="component" :component-state="state.components[component.id]" :local-values="state.localParameters[component.id] || {}" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent" :style="position(component)" @refresh="refreshComponent" @export="openExport" @local-change="(key, value) => changeLocal(component.id, key, value)" />
     </div>
     <Modal :open="Boolean(exportTarget)" title="选择导出字段" ok-text="导出"
       :confirm-loading="exporting" @ok="exportReport" @cancel="cancelExport">
@@ -464,61 +345,8 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
   position: relative;
   overflow: auto;
 }
-.report-card {
-  position: relative;
-  min-width: 0;
-  overflow: auto;
-}
-.report-card-auto { overflow: visible; }
-.report-card-actions { position: absolute; top: 18px; right: 18px; z-index: 1; display: flex; gap: 4px; }
-.report-icon-button { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 4px; background: transparent; color: #6258eb; cursor: pointer; opacity: 0; }
-.report-card:hover .report-icon-button, .report-card:focus-within .report-icon-button, .report-icon-button[aria-expanded='true'] { opacity: 1; }
-@media (hover: none) { .report-icon-button { opacity: 1; } }
-.report-icon-button:hover, .report-icon-button:focus-visible, .report-icon-button[aria-expanded='true'] { background: rgb(98 88 235 / 12%); }
-.report-icon-button:disabled { opacity: .45; cursor: default; }
-.report-icon-button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .report-export-field { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; }
-.report-card :deep(h3) {
-  border-left: 4px solid #7064f5;
-  padding-left: 12px;
-  color: #6258eb;
-  padding-right: 96px;
-  font-size: var(--report-title-size, 16px);
-}
-.report-tone-lavender {
-  background: linear-gradient(115deg, #eef5ff 0%, #fff 55%, #f5efff 100%);
-  border-color: #d7d0ff;
-}
-.report-tone-rose {
-  background: linear-gradient(115deg, #fff1f1 0%, #fff 64%, #f9f5ff 100%);
-  border-color: #f2dfe5;
-}
-.report-tone-amber {
-  background: linear-gradient(115deg, #fff7e6 0%, #fff 65%, #f6fbfb 100%);
-  border-color: #f4dfb7;
-}
-:global(.dark) .report-tone-lavender,
-:global(.dark) .report-tone-rose,
-:global(.dark) .report-tone-amber {
-  background: hsl(var(--card));
-  border-color: hsl(var(--border));
-}
-:global(.dark) .report-card :deep(h3) {
-  color: #b5acff;
-}
-.report-metric {
-  font-size: 36px;
-  font-weight: 600;
-  letter-spacing: -0.03em;
-}
-.report-data-details {
-  margin-top: 8px;
-}
-.report-hint {
-  color: hsl(var(--muted-foreground));
-  font-size: 12px;
-  margin-top: 8px;
-}
+.report-layout-tree { display: flex; flex-direction: column; gap: 12px; }
 @media (max-width: 700px) {
   .report-runtime {
     padding: 16px;

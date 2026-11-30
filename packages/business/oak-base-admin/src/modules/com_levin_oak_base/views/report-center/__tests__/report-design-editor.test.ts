@@ -7,6 +7,7 @@ import { message, Modal } from 'ant-design-vue';
 import { describe, expect, it, vi } from 'vitest';
 
 import { addComponent, addDataset, addParameter, newReportDesign, validateReportDesign } from '../report-design';
+import { bindDatasetParameter, datasetParameterChoices } from '../report-filter-bindings';
 import ReportDesignEditor from '../report-design-editor.vue';
 
 const catalog: ReportSourceCatalog = {
@@ -44,12 +45,63 @@ const stubs = {
 };
 
 describe('报表可视化设计器', () => {
+  it('页面背景可在渐变和图片模式间切换', async () => {
+    const design = reactive(newReportDesign('背景'));
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
+    await wrapper.get('select[aria-label="页面背景模式"]').setValue('IMAGE');
+    expect(wrapper.find('input[type="file"]').exists()).toBe(true);
+    await wrapper.get('select[aria-label="页面背景模式"]').setValue('GRADIENT');
+    expect(wrapper.find('input[aria-label="页面渐变起始色"]').exists()).toBe(true);
+    wrapper.unmount();
+  });
+  it('打开旧自由画布时按原位置展示图表且不改写设计', () => {
+    const design = reactive(newReportDesign('旧画布'));
+    design.layout = 'CANVAS';
+    const dataset = addDataset(design, 'users');
+    const chart = addComponent(design, dataset.id);
+    chart.position = { x: 80, y: 90, width: 300, height: 220 };
+    const original = JSON.stringify(design);
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
+    const chartElement = wrapper.get('[data-testid="legacy-design-canvas"] .legacy-canvas-chart');
+    expect(chartElement.attributes('style')).toContain('left: 80px');
+    expect(chartElement.text()).toContain(chart.title);
+    expect(JSON.stringify(design)).toBe(original);
+    wrapper.unmount();
+  });
+  it('编辑权限失效后迟到的容器确认不能修改画布', async () => {
+    const design = reactive(newReportDesign('只读'));
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
+    const editor = wrapper.vm as unknown as { beginAddContainer: () => void; confirmContainer: () => void };
+    editor.beginAddContainer();
+    await wrapper.setProps({ disabled: true });
+    editor.confirmContainer();
+    expect(design.layoutRows).toBeUndefined();
+    wrapper.unmount();
+  });
+  it('日期分组改变后图表不能继续引用原字段，重复选择不改变标识', () => {
+    const design = reactive(newReportDesign('分组'));
+    const dataset = addDataset(design, 'users');
+    const field = { source: 'users', name: 'name', aggregation: 'NONE' as const, fieldId: 'field1' };
+    dataset.fields.push(field);
+    const chart = addComponent(design, dataset.id);
+    chart.selectedFields = ['field1'];
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
+    const editor = wrapper.vm as unknown as { setGrain: (dataset: unknown, field: unknown, value: string) => void };
+    editor.setGrain(dataset, dataset.fields[0]!, 'DAY');
+    expect(dataset.fields[0]?.fieldId).not.toBe('field1');
+    expect(chart.selectedFields).toEqual(['field1']);
+    const nextId = dataset.fields[0]?.fieldId;
+    editor.setGrain(dataset, dataset.fields[0]!, 'DAY');
+    expect(dataset.fields[0]?.fieldId).toBe(nextId);
+    wrapper.unmount();
+  });
   it('新报表使用白色与渐变，旧背景未设置颜色时选择器显示白色', () => {
     const design = reactive(newReportDesign('背景'));
     expect(design.background).toMatchObject({ color: '#ffffff', gradient: { direction: 'DIAGONAL' } });
     design.background = {};
     const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
-    expect((wrapper.get('input[aria-label="背景颜色"]').element as HTMLInputElement).value).toBe('#ffffff');
+    expect((wrapper.get('input[aria-label="页面渐变起始色"]').element as HTMLInputElement).value).toBe('#ffffff');
+    expect((wrapper.get('input[aria-label="页面渐变结束色"]').element as HTMLInputElement).value).toBe('#ffffff');
     expect(design.background).toEqual({});
     wrapper.unmount();
   });
@@ -62,7 +114,7 @@ describe('报表可视化设计器', () => {
     addComponent(design, dataset.id); addComponent(design, dataset.id);
     const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
     expect(wrapper.get('[aria-label="页面筛选条件预览"]').text()).toContain('所属组织');
-    expect(wrapper.findAll('[data-report-component]')).toHaveLength(2);
+    expect(wrapper.get('[data-testid="report-grid-preview"]').findAll('[data-report-component]')).toHaveLength(2);
     expect(wrapper.text()).toContain('保存后可通过“预览已保存草稿”查看实际数据');
     wrapper.unmount();
   });
@@ -124,6 +176,25 @@ describe('报表可视化设计器', () => {
     expect(design.components).toHaveLength(2);
     expect(design.components[1]?.dataset).toBe(dataset.id);
     expect(wrapper.text()).toContain(`${component.title}（副本）`);
+    wrapper.unmount();
+  });
+
+  it('复制图表时为副本创建独立私有筛选，避免串用原图表的条件', async () => {
+    const design = reactive(newReportDesign('复制筛选'));
+    const dataset = addDataset(design, 'users');
+    dataset.fields.push({ source: 'users', name: 'name', aggregation: 'NONE' });
+    dataset.filters.push({ source: 'users', name: 'name', operator: 'EQ', parameter: 'condition1' });
+    const chart = addComponent(design, dataset.id);
+    const local = addParameter(design); local.owner = chart.id; local.title = '图表名称筛选';
+    chart.bindings.condition1 = local.key;
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
+    await wrapper.get('button[aria-label="复制报表 1"]').trigger('click');
+    const copied = design.components.find((item) => item.id !== chart.id)!;
+    const copiedKey = copied.bindings.condition1;
+    expect(copiedKey).toBeDefined();
+    expect(copiedKey).not.toBe(local.key);
+    expect(design.parameters.find((item) => item.key === copiedKey)).toMatchObject({ owner: copied.id, type: local.type, title: local.title });
+    expect(chart.bindings.condition1).toBe(local.key);
     wrapper.unmount();
   });
 
@@ -215,7 +286,7 @@ describe('报表可视化设计器', () => {
       { id: 'name', title: '姓名', type: 'STRING' }, { id: 'count', title: '数量', type: 'INTEGER' },
     ] }], relations: [] };
     const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog: fieldsCatalog }, global: { stubs } });
-    const preview = wrapper.get(`[data-report-component="${component.id}"]`);
+    const preview = wrapper.get(`[data-testid="report-grid-preview"] [data-report-component="${component.id}"]`);
     expect(preview.findAll('th').map((cell) => cell.text())).toEqual(['姓名', '数量（求和）']);
     await wrapper.get('button[aria-label="下移字段 1"]').trigger('click');
     expect(dataset.fields[0]).toMatchObject({ name: 'count', aggregation: 'SUM', sort: 'DESC', display: 'QUANTITY', unit: '件' });
@@ -249,7 +320,8 @@ describe('报表可视化设计器', () => {
       template: '<button @click="$emit(\'change\', !checked)"><slot /></button>' };
     const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog },
       global: { stubs: { ...stubs, ASwitch: switchStub } } });
-    await wrapper.get('[aria-label="页面背景渐变"]').trigger('click');
+    await wrapper.get('select[aria-label="页面背景模式"]').setValue('IMAGE');
+    await wrapper.get('select[aria-label="页面背景模式"]').setValue('GRADIENT');
     await wrapper.get('[aria-label="图表背景模式"]').setValue('GRADIENT');
     expect(design.background.gradient?.direction).toBe('DIAGONAL');
     expect(design.components[0]?.background?.gradient?.direction).toBe('DIAGONAL');
@@ -393,7 +465,7 @@ describe('报表可视化设计器', () => {
     const confirm = wrapper.findAllComponents(stubs.APopconfirm).find((item) => item.attributes('title') === '移除数据集及其所有组件？')!;
     confirm.vm.$emit('confirm');
     await flushPromises();
-    await wrapper.findAll('button').find((item) => item.text() === '添加数据集')!.trigger('click');
+    await wrapper.findAll('button').find((item) => item.text() === '＋ 数据集')!.trigger('click');
     expect(design.datasets[0]?.id).toBe('dataset1');
     const replacement = wrapper.findAllComponents(stubs.ASelect).find((item) => item.attributes('aria-label') === '批量选择数据集 1 的字段')!;
     expect(replacement.props('value')).toEqual([]);
@@ -417,7 +489,7 @@ describe('报表可视化设计器', () => {
     dataset.title = '<img src=x onerror=alert(1)>';
     const component = addComponent(design, dataset.id);
     const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
-    const preview = wrapper.get(`[data-report-component="${component.id}"]`);
+    const preview = wrapper.get(`[data-testid="report-grid-preview"] [data-report-component="${component.id}"]`);
     expect(preview.text()).toContain(dataset.title);
     expect(preview.find('img').exists()).toBe(false);
     expect(preview.html()).toContain('&lt;img');
@@ -529,7 +601,7 @@ describe('报表可视化设计器', () => {
       global: { stubs: { ...stubs, APopconfirm: confirmation } } });
     const area = wrapper.get(`[data-report-parameter="${parameter.key}"]`);
     expect(area.html()).toContain('解除组件绑定');
-    await area.findAll('button').find((item) => item.text() === '移除')!.trigger('click');
+    await area.findAll('button').find((item) => item.text() === '删除')!.trigger('click');
     expect(design.parameters).toHaveLength(1);
     expect(first.bindings.filter1).toBe(parameter.key);
     expect(second.bindings.filter2).toBe(parameter.key);
@@ -545,7 +617,7 @@ describe('报表可视化设计器', () => {
     const parameter = addParameter(design);
     const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
     const area = wrapper.get(`[data-report-parameter="${parameter.key}"]`);
-    await area.findAll('button').find((item) => item.text() === '移除')!.trigger('click');
+    await area.findAll('button').find((item) => item.text() === '删除')!.trigger('click');
     expect(design.parameters).toHaveLength(0);
     wrapper.unmount();
   });
@@ -583,11 +655,11 @@ describe('报表可视化设计器', () => {
   it('布局无法转换时提示并保留原布局', async () => {
     const warning = vi.spyOn(message, 'warning').mockReturnValue(undefined as never);
     const design = reactive(newReportDesign('布局'));
-    addComponent(design, 'users').position.y = 300;
+    design.layout = 'CANVAS';
+    addComponent(design, 'users').position.x = -40;
     const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
-    const selector = wrapper.findAll('select').find((item) => item.text().includes('自由画布'))!;
-    await selector.setValue('CANVAS');
-    expect(design.layout).toBe('GRID');
+    await wrapper.findAll('button').find((item) => item.text() === '转换为按行布局')!.trigger('click');
+    expect(design.layout).toBe('CANVAS');
     expect(warning).toHaveBeenCalledWith('布局超出可转换范围，请先调整组件位置或尺寸');
     warning.mockRestore();
     wrapper.unmount();
@@ -600,8 +672,8 @@ describe('报表可视化设计器', () => {
     const third = addComponent(design, 'users');
     const originalThird = { ...third.position };
     const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
-    await wrapper.get(`[data-report-component="${first.id}"]`).trigger('dragstart', { clientX: 20, clientY: 20 });
-    await wrapper.get(`[data-report-component="${second.id}"]`).trigger('drop', { clientX: 400, clientY: 20 });
+    await wrapper.get(`[data-testid="report-grid-preview"] [data-report-component="${first.id}"]`).trigger('dragstart', { clientX: 20, clientY: 20 });
+    await wrapper.get(`[data-testid="report-grid-preview"] [data-report-component="${second.id}"]`).trigger('drop', { clientX: 400, clientY: 20 });
     expect(first.position.x).toBe(6);
     expect(second.position.x).toBe(0);
     expect(third.position).toEqual(originalThird);
@@ -671,7 +743,7 @@ describe('报表可视化设计器', () => {
       { id: 'time', title: '时间', type: 'DATETIME' }, { id: 'id', title: '标识', type: 'STRING' },
     ] }], relations: [] };
     const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog: eventCatalog }, global: { stubs } });
-    expect(wrapper.text()).toContain('时间分组使用字段本身的本地时间，不自动转换时区。');
+    expect(wrapper.find('[aria-label="字段和时间分组说明"]').exists()).toBe(true);
     const selector = wrapper.get('select[aria-label="时间分组"]');
     await selector.setValue('MONTH');
     expect(dataset.fields[0]?.grain).toBe('MONTH');
@@ -680,9 +752,9 @@ describe('报表可视化设计器', () => {
     await selector.setValue('PARAMETER');
     const local = dataset.fields[0]?.grainParameter;
     expect(local).toBeDefined();
-    const binding = wrapper.findAll('select').find((item) => item.findAll('option').some((option) => option.attributes('value') === parameter.key));
-    expect(binding).toBeDefined();
-    await binding!.setValue(parameter.key);
+    const option = datasetParameterChoices(dataset, eventCatalog).find((item) => item.localKey === local);
+    expect(option?.type).toBe('TIME_GRAIN');
+    expect(bindDatasetParameter(design, option!, parameter, true)).toBe(true);
     expect(component.bindings[local!]).toBe(parameter.key);
     wrapper.unmount();
   });
@@ -776,7 +848,7 @@ describe('报表可视化设计器', () => {
     expect(component.bindings).toEqual({});
     wrapper.unmount();
   });
-  it('通过页面操作添加共享条件、数据集、字段和报表组件', async () => {
+  it('通过画布和弹窗添加数据集、筛选参数和图表', async () => {
     const design = reactive(newReportDesign('用户分析'));
     const wrapper = mount(ReportDesignEditor, {
       props: { modelValue: design, catalog },
@@ -790,16 +862,28 @@ describe('报表可视化设计器', () => {
       if (!target) throw new Error(`找不到按钮: ${label}`);
       await target.trigger('click');
     }
-    await click('添加条件');
-    await click('添加数据集');
+    await click('＋ 数据集');
     await click('添加字段');
-    await click('添加报表');
-    expect(design.parameters).toHaveLength(1);
-    expect(design.datasets[0]?.fields).toEqual([
-      { source: 'users', name: 'name', aggregation: 'NONE' },
-    ]);
+    await click('添加筛选');
+    (wrapper.vm as unknown as { closeDataset: (save: boolean) => void }).closeDataset(true);
+    await flushPromises();
+    await click('＋ 添加图表');
+    const warning = vi.spyOn(message, 'warning').mockImplementation(() => undefined as any);
+    (wrapper.vm as unknown as { closeChart: (save: boolean) => void }).closeChart(true);
+    expect(warning).toHaveBeenCalledWith('请选择有效的分类维度和统计指标');
+    expect(design.layoutRows).toBeUndefined();
+    await wrapper.get('.projection-options input[type="checkbox"]').setValue(true);
+    (wrapper.vm as unknown as { closeChart: (save: boolean) => void }).closeChart(true);
+    warning.mockRestore();
+    await flushPromises();
+    const choice = datasetParameterChoices(design.datasets[0]!, catalog)[0]!;
+    const parameter = addParameter(design); parameter.title = '姓名';
+    expect(bindDatasetParameter(design, choice, parameter, true)).toBe(true);
+    expect(design.datasets[0]?.fields[0]).toMatchObject({ source: 'users', name: 'name', aggregation: 'NONE' });
     expect(design.components[0]?.dataset).toBe(design.datasets[0]?.id);
-    expect(wrapper.text()).toContain('整张报表预览');
+    expect(design.components[0]?.bindings[choice.localKey]).toBe(parameter.key);
+    await flushPromises();
+    expect(wrapper.get('[aria-label="页面筛选条件预览"]').text()).toContain('姓名');
   });
 
   it('选择合规背景图片并可移除，处理期间通知父页面禁止保存', async () => {
@@ -829,6 +913,7 @@ describe('报表可视化设计器', () => {
     vi.stubGlobal('Image', Picture);
     try {
       const design = reactive(newReportDesign('用户分析'));
+      design.background.mode = 'IMAGE';
       const wrapper = mount(ReportDesignEditor, {
         props: { modelValue: design, catalog },
         global: { stubs },
@@ -848,7 +933,7 @@ describe('报表可视化设计器', () => {
       ]);
       await wrapper
         .findAll('button')
-        .find((item) => item.text() === '移除图片')
+        .find((item) => item.text() === '移除')
         ?.trigger('click');
       expect(design.background.image).toBeUndefined();
       wrapper.unmount();

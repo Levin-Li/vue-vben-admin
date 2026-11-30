@@ -25,10 +25,10 @@ export function isReportGradient(value: unknown): value is { from: string; to: s
 /** 仅允许十六进制颜色及预定义方向，不拼接任意 CSS。 */
 export function reportBackground(value: unknown, overridePreset = false) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
-  const input = value as { color?: unknown; image?: unknown; gradient?: unknown; imageFit?: unknown };
+  const input = value as { color?: unknown; image?: unknown; gradient?: unknown; imageFit?: unknown; mode?: unknown };
   const color = isReportColor(input.color) ? input.color : undefined;
-  const image = backgroundImage(input.image);
-  const gradient = isReportGradient(input.gradient) ? input.gradient : undefined;
+  const image = input.mode === 'GRADIENT' ? undefined : backgroundImage(input.image);
+  const gradient = input.mode === 'IMAGE' ? undefined : isReportGradient(input.gradient) ? input.gradient : undefined;
   const angle = gradient?.direction === 'HORIZONTAL' ? '90deg'
     : gradient?.direction === 'VERTICAL' ? '180deg' : gradient ? '135deg' : undefined;
   const linear = angle && gradient ? `linear-gradient(${angle}, ${gradient.from}, ${gradient.to})` : undefined;

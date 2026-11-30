@@ -191,6 +191,13 @@ export function verifyTarballModuleDevelopmentStandard(
         throw new Error(`${packageInfo.name} ${location}AGENTS 或 README 未引用报表文档：${reportGuide}`);
       }
     }
+    const contractGuide = 'docs/electronic-contract-template.md';
+    if (!entries.split(/\r?\n/).includes(`package/${contractGuide}`)) {
+      throw new Error(`${packageInfo.name} ${location}缺少电子合同使用指南`);
+    }
+    if (!agents.includes(contractGuide) || !readme.includes(contractGuide)) {
+      throw new Error(`${packageInfo.name} ${location}AGENTS 或 README 未引用电子合同使用指南`);
+    }
   }
 }
 

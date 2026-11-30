@@ -59,10 +59,12 @@ export interface ReportParameter {
   required: boolean;
   requiredForAll: boolean;
   title?: string;
+  owner?: string;
   type: ReportParameterType;
 }
 
 export interface ReportDatasetField {
+  fieldId?: string;
   aggregation: 'AVG' | 'COUNT' | 'MAX' | 'MIN' | 'NONE' | 'SUM';
   display?: 'MONEY' | 'PLAIN' | 'QUANTITY';
   grain?: 'DAY' | 'MONTH';
@@ -91,6 +93,8 @@ export interface ReportDataset {
   id: string;
   title?: null | string;
   limit?: number;
+  remark?: null | string;
+  parameterBindings?: Record<string, string>;
   relations: string[];
   leftRelations?: string[];
   root: string;
@@ -100,6 +104,7 @@ export interface ReportComponent {
   background?: { color?: string; gradient?: ReportGradient };
   bindings: Record<string, string>;
   dataset: string;
+  selectedFields?: string[];
   id: string;
   position: { height: number; width: number; x: number; y: number };
   title: string;
@@ -110,11 +115,16 @@ export interface ReportComponent {
   type: 'BAR' | 'LINE' | 'METRIC' | 'PIE' | 'TABLE';
 }
 
+export type ReportLayoutNode =
+  | { type: 'CHART'; componentId: string; weight?: number }
+  | { id: string; type: 'HORIZONTAL' | 'VERTICAL'; children: ReportLayoutNode[]; weight?: number };
+
 export interface ReportPageDesign {
-  background: { color?: string; gradient?: ReportGradient; image?: string; imageFit?: 'COVER' | 'CONTAIN' | 'STRETCH' | 'TILE' };
+  background: { color?: string; gradient?: ReportGradient; image?: string; imageFit?: 'COVER' | 'CONTAIN' | 'STRETCH' | 'TILE'; padding?: number; mode?: 'GRADIENT' | 'IMAGE' };
   components: ReportComponent[];
   datasets: ReportDataset[];
   layout: 'CANVAS' | 'GRID';
+  layoutRows?: ReportLayoutNode[];
   parameters: ReportParameter[];
   title: string;
   version: 1;

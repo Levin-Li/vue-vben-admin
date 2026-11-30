@@ -5,8 +5,8 @@ import type {
   ReportDatasetField,
   ReportDatasetFilter,
   ReportGradient,
+  ReportLayoutNode,
   ReportPageDesign,
-  ReportParameterType,
   ReportSourceCatalog,
 } from '../../api/report-definition-management-service';
 
@@ -25,6 +25,7 @@ import {
   Select,
   Switch,
   Tag,
+  Tooltip,
 } from 'ant-design-vue';
 
 import {
@@ -34,16 +35,21 @@ import {
   availableRelations,
   changeLayout,
   datasetFields,
-  duplicateComponent,
   duplicateDataset,
+  duplicateComponent,
   moveCanvasComponent,
   moveGridComponent,
-  setGridComponentColumns,
   swapGridComponents,
-  validateReportDesign,
 } from './report-design';
 import { backgroundImage, isReportColor, reportBackground } from '../report-view/report-background';
 import ReportDesignPreviewCard from './report-design-preview-card.vue';
+import ReportDesignBranch from './report-design-branch.vue';
+import ReportFilterManager from './report-filter-manager.vue';
+import ReportChartFilterEditor from './report-chart-filter-editor.vue';
+import ReportProjectionEditor from './report-projection-editor.vue';
+import ReportLayoutBranch from '../report-view/report-layout-branch.vue';
+import { appendLayoutItem, layoutRowsForDesign, nextContainerId, removeLayoutItem } from './report-layout';
+import { defaultProjection, ensureFieldIds, renewFieldId, validProjection } from './report-projection';
 
 const props = defineProps<{
   catalog: ReportSourceCatalog;
@@ -53,6 +59,110 @@ const props = defineProps<{
 const emit = defineEmits<{ 'image-pending': [boolean]; 'preview-saved-dataset': [string] }>();
 // 页面草稿只在本地编辑；保存与发布由上层统一调用后端服务。
 const design = defineModel<ReportPageDesign>({ required: true });
+const editingDataset = ref('');
+const editingChart = ref('');
+const editingFilter = ref(false);
+const filterSnapshot = ref<ReportPageDesign>();
+const datasetSnapshot = ref<ReportPageDesign>();
+const chartSnapshot = ref<ReportPageDesign>();
+const chartIsNew = ref(false);
+const chartParent = ref<string>();
+const nestedDataset = ref(false);
+const containerOpen = ref(false);
+const containerParent = ref<string>();
+const containerType = ref<'HORIZONTAL' | 'VERTICAL'>('HORIZONTAL');
+const visibleRows = computed(() => layoutRowsForDesign(design.value));
+const componentsById = computed(() => Object.fromEntries(design.value.components.map((item) => [item.id, item])));
+const pageParameters = computed(() => design.value.parameters.filter((item) => !item.owner));
+const copyDesign = () => JSON.parse(JSON.stringify(design.value)) as ReportPageDesign;
+function restoreDesign(value?: ReportPageDesign) {
+  if (!value) return;
+  const copy = JSON.parse(JSON.stringify(value)) as ReportPageDesign;
+  Object.assign(design.value, copy);
+  if (!copy.layoutRows) delete design.value.layoutRows;
+}
+function openDataset(index: number) {
+  const item = design.value.datasets[index]; if (!item) return;
+  datasetSnapshot.value = copyDesign(); nestedDataset.value = false; editingDataset.value = item.id;
+}
+function openFilters() { filterSnapshot.value = copyDesign(); editingFilter.value = true; }
+function closeFilters(save: boolean) { if (save && props.disabled) return; if (!save) restoreDesign(filterSnapshot.value); filterSnapshot.value = undefined; editingFilter.value = false; }
+function newDataset(fromChart = false) {
+  if (props.disabled || !sources.value.length) return;
+  datasetSnapshot.value = copyDesign(); nestedDataset.value = fromChart;
+  editingDataset.value = addDataset(design.value, sources.value[0]!.value).id;
+}
+function closeDataset(save: boolean) {
+  if (save && props.disabled) return;
+  const dataset = design.value.datasets.find((item) => item.id === editingDataset.value);
+  if (save && dataset && (!dataset.fields.length || (dataset.title != null && !dataset.title.trim()) || (dataset.remark != null && !dataset.remark.trim()))) {
+    message.warning('请填写数据集名称并选择展示字段'); return;
+  }
+  if (!save) restoreDesign(datasetSnapshot.value);
+  else if (nestedDataset.value && dataset) {
+    const chart = design.value.components.find((item) => item.id === editingChart.value);
+    if (chart) setComponentDataset(chart, dataset.id);
+  }
+  editingDataset.value = ''; datasetSnapshot.value = undefined; nestedDataset.value = false;
+}
+function openChart(id: string) {
+  const chart = design.value.components.find((item) => item.id === id); if (!chart) return;
+  chartSnapshot.value = copyDesign(); chartIsNew.value = false; editingChart.value = id;
+  const dataset = design.value.datasets.find((item) => item.id === chart.dataset);
+  if (dataset) ensureFieldIds(design.value, dataset);
+}
+function beginAddChart(parentId?: string) {
+  if (props.disabled) return;
+  if (design.value.layout !== 'GRID') { message.warning('请先将旧自由画布转换为按行布局'); return; }
+  chartSnapshot.value = copyDesign(); chartParent.value = parentId; chartIsNew.value = true;
+  const chart = addComponent(design.value, design.value.datasets[0]?.id || '');
+  // 新图表必须由设计者明确选择字段；旧图表未保存选择时仍沿用历史默认投影。
+  chart.selectedFields = [];
+  chart.bindings = { ...design.value.datasets[0]?.parameterBindings };
+  if (design.value.datasets[0]) ensureFieldIds(design.value, design.value.datasets[0]);
+  editingChart.value = chart.id;
+}
+function closeChart(save: boolean) {
+  if (save && props.disabled) return;
+  const chart = design.value.components.find((item) => item.id === editingChart.value);
+  if (save && chart && (!chart.title.trim() || !design.value.datasets.some((dataset) => dataset.id === chart.dataset))) {
+    message.warning('请填写图表名称并选择数据集'); return;
+  }
+  if (save && chart) {
+    const dataset = design.value.datasets.find((item) => item.id === chart.dataset)!;
+    ensureFieldIds(design.value, dataset);
+    if (!validProjection(chart, dataset, props.catalog)) { message.warning('请选择有效的分类维度和统计指标'); return; }
+    if (!chart.selectedFields) chart.selectedFields = defaultProjection(chart, dataset, props.catalog);
+  }
+  if (!save) restoreDesign(chartSnapshot.value);
+  else if (chart && chartIsNew.value) {
+    design.value.components = design.value.components.filter((item) => item.id !== chart.id);
+    if (!appendLayoutItem(design.value, { type: 'CHART', componentId: chart.id, weight: chart.position.width }, chartParent.value)) {
+      design.value.components.push(chart); message.warning('此位置无法添加更多图表或容器'); return;
+    }
+    design.value.components.push(chart);
+  }
+  editingChart.value = ''; chartSnapshot.value = undefined; chartIsNew.value = false; chartParent.value = undefined;
+}
+function beginAddContainer(parentId?: string) {
+  if (props.disabled || design.value.layout !== 'GRID') return;
+  containerParent.value = parentId; containerType.value = 'HORIZONTAL'; containerOpen.value = true;
+}
+function confirmContainer() {
+  if (props.disabled) return;
+  const node: ReportLayoutNode = { id: nextContainerId(design.value), type: containerType.value, children: [] };
+  if (!appendLayoutItem(design.value, node, containerParent.value)) { message.warning('容器数量或嵌套层数已达上限'); return; }
+  containerOpen.value = false; containerParent.value = undefined;
+}
+function removeNode(node: ReportLayoutNode) { if (!props.disabled) removeLayoutItem(design.value, node); }
+function setPageMode(value: unknown) {
+  const mode = value === 'IMAGE' ? 'IMAGE' : 'GRADIENT';
+  design.value.background.mode = mode;
+  if (mode === 'GRADIENT' && !design.value.background.gradient) {
+    const color = isReportColor(design.value.background.color) ? design.value.background.color : '#ffffff';
+    design.value.background.gradient = { from: color, to: color, direction: 'DIAGONAL' };
+  }
+}
 const dragging = ref<number>();
 const bulkFields = ref<Record<string, string[]>>({});
 // 步骤只影响当前编辑视图，不进入报表配置。
@@ -112,10 +222,6 @@ function clearBackground() {
 // 渐变只由两个颜色和固定方向组成，避免保存任意样式。
 function defaultGradient(): ReportGradient {
   return { from: '#ebf3ff', to: '#f4edff', direction: 'DIAGONAL' };
-}
-function setPageGradient(enabled: boolean) {
-  if (enabled) design.value.background.gradient = defaultGradient();
-  else delete design.value.background.gradient;
 }
 function setComponentBackground(component: ReportComponent, mode: string) {
   if (mode === 'PRESET') delete component.background;
@@ -199,24 +305,9 @@ function chooseBackground(event: Event) {
     emit('image-pending', false);
   }
 }
-const errors = computed(() =>
-  validateReportDesign(design.value, props.catalog),
-);
 const sources = computed(() =>
   props.catalog.sources.map((item) => ({ label: item.title, value: item.id })),
 );
-const parameterTypes: Array<{ label: string; value: ReportParameterType }> = [
-  { label: '文本', value: 'TEXT' },
-  { label: '日期', value: 'DATE' },
-  { label: '日期范围', value: 'DATE_RANGE' },
-  { label: '日期时间', value: 'DATETIME' },
-  { label: '日期时间范围', value: 'DATETIME_RANGE' },
-  { label: '数值', value: 'NUMBER' },
-  { label: '是 / 否', value: 'BOOLEAN' },
-  { label: '组织', value: 'ORGANIZATION' },
-  { label: '枚举', value: 'ENUM' },
-  { label: '时间粒度', value: 'TIME_GRAIN' },
-];
 const componentTypes = [
   { label: '明细表格', value: 'TABLE' },
   { label: '指标卡片', value: 'METRIC' },
@@ -339,7 +430,7 @@ function changeField(
 }
 
 function changeProjectionField(dataset: ReportDataset, field: ReportDatasetField, value: string) {
-  if (`${field.source}:${field.name}` !== value) delete field.title;
+  if (`${field.source}:${field.name}` !== value) { delete field.title; renewFieldId(design.value, dataset, field); }
   changeField(field, value);
   delete field.grainParameter;
   if (!aggregationOptions(dataset, field).some((option) => option.value === field.aggregation)) field.aggregation = 'NONE';
@@ -354,6 +445,10 @@ function isDateField(dataset: ReportDataset, field: ReportDatasetField) {
 }
 
 function setGrain(dataset: ReportDataset, field: ReportDatasetField, value: string) {
+  // 粒度改变会改变维度含义，不能让图表继续引用原字段标识。
+  const previous = field.grainParameter ? 'PARAMETER' : field.grain || 'NONE';
+  if (previous === value) return;
+  renewFieldId(design.value, dataset, field);
   if (value === 'PARAMETER') {
     delete field.grain;
     const used = new Set([...dataset.filters.map((item) => item.parameter), ...dataset.fields.map((item) => item.grainParameter)]);
@@ -430,6 +525,7 @@ function changeSort(field: ReportDatasetField, value: string) {
 }
 
 function aggregationChanged(dataset: ReportDataset, field: ReportDatasetField) {
+  renewFieldId(design.value, dataset, field);
   if (field.aggregation !== 'NONE') { delete field.grain; delete field.grainParameter; cleanBindings(dataset); }
   if (field.aggregation === 'COUNT' && field.display === 'MONEY') {
     delete field.display;
@@ -610,6 +706,9 @@ function setJoinMode(dataset: ReportDataset, relation: string, mode: string) {
 
 function cleanBindings(dataset: ReportDataset) {
   const keys = new Set([...dataset.filters.map((item) => item.parameter), ...dataset.fields.map((item) => item.grainParameter)]);
+  if (dataset.parameterBindings) {
+    for (const key of Object.keys(dataset.parameterBindings)) if (!keys.has(key)) delete dataset.parameterBindings[key];
+  }
   for (const component of design.value.components.filter(
     (item) => item.dataset === dataset.id,
   )) {
@@ -624,9 +723,10 @@ function removeDataset(index: number) {
   if (removed) {
     delete bulkFields.value[removed.id];
     delete datasetSteps.value[removed.id];
-    design.value.components = design.value.components.filter(
-      (item) => item.dataset !== removed.id,
-    );
+    const charts = design.value.components.filter((item) => item.dataset === removed.id).map((item) => item.id);
+    if (design.value.layoutRows) for (const componentId of charts) removeLayoutItem(design.value, { type: 'CHART', componentId });
+    design.value.components = design.value.components.filter((item) => item.dataset !== removed.id);
+    design.value.parameters = design.value.parameters.filter((item) => !item.owner || !charts.includes(item.owner));
   }
 }
 
@@ -634,33 +734,38 @@ function copyDataset(index: number) {
   if (!duplicateDataset(design.value, index)) message.warning('数据集数量已达上限');
 }
 
-function copyComponent(index: number) {
-  if (!duplicateComponent(design.value, index)) message.warning('组件数量已达上限或页面没有可用位置');
-}
-
-function removeParameter(index: number) {
-  if (props.disabled) return;
-  const [removed] = design.value.parameters.splice(index, 1);
-  if (!removed) return;
-  for (const component of design.value.components) {
-    for (const [key, value] of Object.entries(component.bindings))
-      if (value === removed.key) delete component.bindings[key];
+function copyChart(index: number) {
+  if (props.disabled || design.value.layout !== 'GRID') return;
+  const before = copyDesign();
+  const original = design.value.components[index];
+  const copy = duplicateComponent(design.value, index);
+  if (!copy) { message.warning('图表数量已达上限或没有可用位置'); return; }
+  const localKeys = [...new Set(Object.values(copy.bindings).filter((key) => design.value.parameters.some((item) => item.key === key && item.owner === original?.id)))];
+  if (design.value.parameters.length + localKeys.length > 32) { restoreDesign(before); message.warning('筛选条件数量已达上限'); return; }
+  for (const oldKey of localKeys) {
+    const source = design.value.parameters.find((item) => item.key === oldKey)!;
+    const fresh = addParameter(design.value); const freshKey = fresh.key;
+    Object.assign(fresh, JSON.parse(JSON.stringify(source)), { key: freshKey, owner: copy.id });
+    for (const [key, value] of Object.entries(copy.bindings)) if (value === oldKey) copy.bindings[key] = freshKey;
   }
+  design.value.components = design.value.components.filter((item) => item.id !== copy.id);
+  if (!appendLayoutItem(design.value, { type: 'CHART', componentId: copy.id, weight: copy.position.width })) {
+    restoreDesign(before); message.warning('无法复制图表，请检查布局'); return;
+  }
+  design.value.components.push(copy);
 }
 
-function parameterIsBound(key: string) {
-  return design.value.components.some((component) => Object.values(component.bindings).includes(key));
-}
-function parameterBindingCount(key: string) {
-  return design.value.components.filter((component) => Object.values(component.bindings).includes(key)).length;
-}
 
 function setComponentDataset(component: ReportComponent, dataset: string) {
   if (component.dataset === dataset) return;
   const apply = () => {
     if (props.disabled) return;
+    design.value.parameters = design.value.parameters.filter((item) => item.owner !== component.id);
     component.dataset = dataset;
-    component.bindings = {};
+    component.bindings = { ...design.value.datasets.find((item) => item.id === dataset)?.parameterBindings };
+    component.selectedFields = [];
+    const selected = design.value.datasets.find((item) => item.id === dataset);
+    if (selected) ensureFieldIds(design.value, selected);
   };
   if (Object.keys(component.bindings).length === 0) {
     apply();
@@ -671,36 +776,6 @@ function setComponentDataset(component: ReportComponent, dataset: string) {
     content: '切换后将清除该组件的共享条件绑定，需要重新配置。',
     onOk: apply,
   });
-}
-
-function parameterOptions(
-  component: ReportComponent,
-  filter: ReportDatasetFilter,
-) {
-  const dataset = design.value.datasets.find(
-    (item) => item.id === component.dataset,
-  );
-  const field =
-    dataset &&
-    datasetFields(dataset, props.catalog).find(
-      (item) => item.source === filter.source && item.id === filter.name,
-    );
-  const compatible: Record<string, ReportParameterType> = {
-    BOOLEAN: 'BOOLEAN',
-    DATE: 'DATE',
-    DATETIME: 'DATETIME',
-    DECIMAL: 'NUMBER',
-    ENUM: 'ENUM',
-    INTEGER: 'NUMBER',
-    ORGANIZATION: 'ORGANIZATION',
-    STRING: 'TEXT',
-  };
-  const expected = field && filter.boundary
-    ? (field.type === 'DATE' ? 'DATE_RANGE' : field.type === 'DATETIME' ? 'DATETIME_RANGE' : undefined)
-    : field && compatible[field.type];
-  return design.value.parameters
-    .filter((item) => item.type === expected)
-    .map((item) => ({ label: item.title || item.key, value: item.key }));
 }
 
 // 保留抓取点，避免组件在拖放后跳到鼠标左上角。
@@ -776,162 +851,46 @@ function onGridDrop(event: DragEvent) {
 <template>
   <div class="report-design-workspace" data-testid="report-design-editor">
     <div class="report-design-controls space-y-3">
-    <Alert
-      v-if="errors.length > 0"
-      type="warning"
-      show-icon
-      :message="errors[0]"
-    />
-    <!-- 图片随草稿和发布版本保存，后端再次验证内容及尺寸。 -->
+    <!-- 页面名称由报表管理维护；这里仅配置页面背景。 -->
     <section class="bg-card rounded-lg border p-3">
-      <h3 class="mb-3 font-semibold">页面样式</h3>
-      <div class="flex flex-wrap items-center gap-3">
-        <span>页面名称</span>
-        <Input
-          v-model:value="design.title"
-          :disabled="disabled"
-          class="w-44"
-          placeholder="页面名称"
-        />
-        <span>布局</span>
-        <Select
-          :value="design.layout"
-          :disabled="disabled"
-          @change="
-            (value) => selectLayout(value as ReportPageDesign['layout'])
-          "
-          class="w-36"
-          :options="[
-            { label: '网格布局', value: 'GRID' },
-            { label: '自由画布', value: 'CANVAS' },
-          ]"
-        />
-        <span>背景颜色</span>
-        <input
-          :value="isReportColor(design.background.color) ? design.background.color.slice(0, 7) : '#ffffff'"
-          :disabled="disabled"
-          aria-label="背景颜色"
-          type="color"
-          @input="design.background.color = ($event.target as HTMLInputElement).value"
-        />
-        <label class="flex items-center gap-1">
-          <Switch :checked="!!design.background.gradient" :disabled="disabled" aria-label="页面背景渐变" size="small" @change="(value) => setPageGradient(value === true)" />页面渐变
-        </label>
-        <template v-if="design.background.gradient">
-          <label>起始色 <input v-model="design.background.gradient.from" :disabled="disabled" aria-label="页面渐变起始色" type="color" /></label>
-          <label>结束色 <input v-model="design.background.gradient.to" :disabled="disabled" aria-label="页面渐变结束色" type="color" /></label>
-          <Select v-model:value="design.background.gradient.direction" :disabled="disabled" class="w-32" aria-label="页面渐变方向"
-            :options="[{ label: '从左到右', value: 'HORIZONTAL' }, { label: '从上到下', value: 'VERTICAL' }, { label: '斜向', value: 'DIAGONAL' }]" />
-        </template>
-        <label
-          >背景图片
-          <input
-            type="file"
-            accept="image/png,image/jpeg"
-            :disabled="disabled"
-            @change="chooseBackground"
-          />
-        </label>
-        <Button
-          v-if="design.background.image"
-          :disabled="disabled"
-          @click="clearBackground"
-          >移除图片</Button
-        >
-        <label v-if="design.background.image" class="flex items-center gap-2">
-          图片填充
-          <Select v-model:value="design.background.imageFit" :disabled="disabled" class="w-36" aria-label="背景图片填充方式"
-            :options="[{ label: '铺满（可能裁剪）', value: 'COVER' }, { label: '完整显示', value: 'CONTAIN' },
-              { label: '拉伸', value: 'STRETCH' }, { label: '平铺', value: 'TILE' }]" :placeholder="'铺满（默认）'" />
-        </label>
+      <div class="flex flex-wrap items-center gap-2">
+        <strong>页面样式</strong><span>背景</span>
+        <Select :value="design.background.mode || (design.background.image ? 'IMAGE' : 'GRADIENT')" :disabled="disabled" class="w-28" aria-label="页面背景模式" :options="[{ label: '渐变', value: 'GRADIENT' }, { label: '背景图片', value: 'IMAGE' }]" @change="setPageMode" />
+        <div v-if="(design.background.mode || (design.background.image ? 'IMAGE' : 'GRADIENT')) === 'GRADIENT'" class="flex flex-wrap items-center gap-2">
+          <label>起始色 <input :value="design.background.gradient?.from || '#ffffff'" :disabled="disabled" aria-label="页面渐变起始色" type="color" @input="setPageMode('GRADIENT'); design.background.gradient!.from = ($event.target as HTMLInputElement).value" /></label>
+          <label>结束色 <input :value="design.background.gradient?.to || '#ffffff'" :disabled="disabled" aria-label="页面渐变结束色" type="color" @input="setPageMode('GRADIENT'); design.background.gradient!.to = ($event.target as HTMLInputElement).value" /></label>
+          <Select :value="design.background.gradient?.direction || 'DIAGONAL'" :disabled="disabled" class="w-32" aria-label="页面渐变方向" :options="[{ label: '从左到右', value: 'HORIZONTAL' }, { label: '从上到下', value: 'VERTICAL' }, { label: '斜向', value: 'DIAGONAL' }]" @change="(value) => { setPageMode('GRADIENT'); design.background.gradient!.direction = value as ReportGradient['direction']; }" />
+        </div>
+        <div v-else class="flex flex-wrap items-center gap-2">
+          <Tooltip title="支持 PNG、JPEG；大小不超过 256 KiB，宽高均不超过 2048 像素">
+            <label class="report-background-upload" :class="{ 'is-disabled': disabled }"><span aria-hidden="true">＋</span><span class="sr-only">选择背景图片</span><input type="file" accept="image/png,image/jpeg" :disabled="disabled" aria-label="背景图片" @change="chooseBackground" /></label>
+          </Tooltip>
+          <span v-if="design.background.image" class="text-muted-foreground text-xs">已选择图片</span>
+          <Button v-if="design.background.image" size="small" :disabled="disabled" @click="clearBackground">移除</Button>
+          <Select :value="design.background.imageFit || 'COVER'" :disabled="disabled || !design.background.image" class="w-36" aria-label="背景图片填充方式" :options="[{ label: '铺满（可能裁剪）', value: 'COVER' }, { label: '完整显示', value: 'CONTAIN' }, { label: '拉伸', value: 'STRETCH' }, { label: '平铺', value: 'TILE' }]" @change="(value) => { design.background.imageFit = value as NonNullable<ReportPageDesign['background']['imageFit']>; }" />
+        </div>
+        <span>内边距</span><InputNumber :value="design.background.padding ?? 12" :min="0" :max="64" :precision="0" :disabled="disabled" aria-label="页面内边距" class="w-20" @change="(value) => { if (typeof value === 'number') design.background.padding = value; }" /><span>px</span>
       </div>
-      <p class="text-muted-foreground mt-2 text-xs">
-        PNG 或 JPEG，不超过 256 KiB，宽高均不超过 2048 像素。
-      </p>
-      <Alert
-        v-if="backgroundError"
-        type="warning"
-        show-icon
-        :message="backgroundError"
-      />
+      <Alert v-if="backgroundError" type="warning" show-icon :message="backgroundError" />
     </section>
 
-    <!-- 共享条件由页面定义，组件各自绑定到数据集筛选项。 -->
-    <section class="bg-card rounded-lg border p-3">
-      <div class="mb-3 flex items-center justify-between">
-        <h3 class="font-semibold">页面筛选条件</h3>
-        <Button :disabled="disabled" @click="addParameter(design)">
-          添加条件
-        </Button>
-      </div>
-      <p class="text-muted-foreground mb-3 text-xs">例如按时间或组织筛选：先在这里添加条件，再到各报表组件中选择要关联的筛选项。</p>
-      <div
-        v-for="(parameter, index) in design.parameters"
-        :key="parameter.key"
-        :data-report-parameter="parameter.key"
-        class="mb-2 flex flex-wrap items-center gap-2"
-      >
-        <Input
-          v-model:value="parameter.title"
-          :disabled="disabled"
-          class="w-44"
-          placeholder="条件名称"
-        />
-        <Select
-          v-model:value="parameter.type"
-          :disabled="disabled"
-          class="w-36"
-          :options="parameterTypes"
-          @change="(value) => { if (value === 'TIME_GRAIN') parameter.required = true; }"
-        />
-        <label class="flex items-center gap-1"
-          ><Switch
-            v-model:checked="parameter.required"
-            :disabled="disabled || parameter.type === 'TIME_GRAIN'"
-            size="small"
-          />必填</label
-        >
-        <label class="flex items-center gap-1"
-          ><Switch
-            v-model:checked="parameter.requiredForAll"
-            :disabled="disabled"
-            size="small"
-          />所有组件都要使用</label
-        >
-        <span class="text-muted-foreground text-xs">已关联 {{ parameterBindingCount(parameter.key) }} 个组件</span>
-        <Popconfirm
-          title="移除后将解除组件绑定，需要重新配置。确认移除？"
-          :disabled="disabled || !parameterIsBound(parameter.key)"
-          @confirm="removeParameter(index)"
-        >
-          <Button danger type="link" :disabled="disabled"
-            @click="!parameterIsBound(parameter.key) && removeParameter(index)">
-            移除
-          </Button>
-        </Popconfirm>
-      </div>
-      <p v-if="design.parameters.length === 0" class="text-muted-foreground">
-        尚未添加页面筛选条件。
-      </p>
-    </section>
+    <Modal :open="editingFilter" title="页面筛选条件" :get-container="false" ok-text="完成" cancel-text="取消" @ok="closeFilters(true)" @cancel="closeFilters(false)">
+      <ReportFilterManager :design="design" :catalog="catalog" :disabled="disabled" />
+    </Modal>
 
     <!-- 数据集按受信目录逐步选择主来源、多表关联、字段和筛选项。 -->
     <section class="bg-card rounded-lg border p-3">
-      <div class="mb-3 flex items-center justify-between">
-        <h3 class="font-semibold">数据集</h3>
-        <Button
-          :disabled="disabled || sources.length === 0"
-          @click="addDataset(design, sources[0]!.value)"
-        >
-          添加数据集
-        </Button>
+      <div class="dataset-strip">
+        <strong>数据集</strong>
+        <div v-for="(dataset, index) in design.datasets" :key="dataset.id" class="dataset-card" :title="`${dataset.title || `数据集 ${index + 1}`}\n${dataset.remark || '暂无备注'}`">
+          <div class="dataset-card-copy"><strong>{{ dataset.title || `数据集 ${index + 1}` }}</strong><span>{{ dataset.remark || '暂无备注' }}</span></div>
+          <Button size="small" :aria-label="`编辑数据集 ${index + 1}`" @click="openDataset(index)">{{ disabled ? '查看' : '编辑' }}</Button>
+          <Popconfirm title="删除数据集及使用它的图表？" @confirm="removeDataset(index)"><Button size="small" danger type="link" :disabled="disabled" :aria-label="`删除数据集 ${index + 1}`">删除</Button></Popconfirm>
+        </div>
+        <Button :disabled="disabled || sources.length === 0" @click="newDataset(false)">＋ 数据集</Button>
       </div>
-      <div
-        v-for="(dataset, index) in design.datasets"
-        :key="dataset.id"
-        :data-report-dataset="dataset.id"
-        class="mb-4 space-y-3 rounded-md border p-3"
-      >
+      <Modal v-for="(dataset, index) in design.datasets" :key="dataset.id" :open="editingDataset === dataset.id" :title="`编辑数据集 ${index + 1}`" :width="1000" :get-container="false" ok-text="完成" cancel-text="取消" @ok="closeDataset(true)" @cancel="closeDataset(false)">
+      <div :data-report-dataset="dataset.id" class="space-y-3 p-1">
         <div class="flex flex-wrap items-center gap-2">
           <Tag>数据集 {{ index + 1 }}</Tag
           ><Input
@@ -943,6 +902,7 @@ function onGridDrop(event: DragEvent) {
             placeholder="数据集名称（可选）"
             @update:value="(value) => setDatasetTitle(dataset, String(value))"
           />
+          <Input :value="dataset.remark || ''" :disabled="disabled" :maxlength="256" class="w-52" aria-label="数据集备注" placeholder="备注（可选）" @update:value="(value) => { if (String(value).trim()) dataset.remark = String(value); else delete dataset.remark; }" />
           <span>主数据源</span>
           <Select
             :value="dataset.root"
@@ -971,7 +931,6 @@ function onGridDrop(event: DragEvent) {
             </Button>
           </Popconfirm>
         </div>
-        <p class="text-muted-foreground text-xs">按顺序选择主数据源、添加关联表、选择展示字段与统计方式，最后设置筛选条件。</p>
         <!-- 每个数据集可独立切换编辑步骤；示例预览始终保留。 -->
         <nav class="flex flex-wrap gap-2" :aria-label="`数据集 ${index + 1} 编辑步骤`">
           <Button v-for="step in datasetStepOptions" :key="step.value" size="small"
@@ -982,7 +941,7 @@ function onGridDrop(event: DragEvent) {
         </nav>
         <div v-show="showDatasetStep(dataset.id, 'RELATIONS')" :data-report-step="'relations'">
         <div class="flex flex-wrap items-center gap-2">
-          <span>多表关联</span
+          <span>多表关联</span><Tooltip title="内连接只保留双方匹配的数据；左连接保留主表数据，没有匹配时关联字段为空。关联表的筛选可能排除空值。统计一对多数据时请以明细记录为准。"><button type="button" class="design-help" aria-label="多表关联说明">?</button></Tooltip
           ><span v-for="(relation, relationIndex) in dataset.relations" :key="relation" class="inline-flex items-center gap-1">
           <Tag
             :data-relation-id="relation"
@@ -1007,7 +966,6 @@ function onGridDrop(event: DragEvent) {
             @change="(value) => dataset.relations.push(String(value))"
           />
         </div>
-        <p class="text-muted-foreground text-xs">服务端自动对每个来源应用数据范围，无需重复配置。内连接仅保留可见的匹配记录；左连接保留左侧记录，右侧无匹配或不可见时显示空值，不计入明细统计。对右表设置筛选可能排除空值。一对多统计需以明细为指标。</p>
         </div>
         <div v-show="showDatasetStep(dataset.id, 'FIELDS')" :data-report-step="'fields'">
         <div class="flex flex-wrap items-center gap-2">
@@ -1020,11 +978,11 @@ function onGridDrop(event: DragEvent) {
             :options="[{ label: '普通汇总', value: 'STANDARD' }, { label: '按事实去重汇总', value: 'FACT_DISTINCT' }]"
             @change="(value) => { if (value === 'FACT_DISTINCT') dataset.aggregationMode = 'FACT_DISTINCT'; else delete dataset.aggregationMode; }"
           />
-          <span class="text-muted-foreground text-xs">多对多或多事实汇总可按每个来源的记录去重；同一记录进入不同分组时分别计算。</span>
+          <Tooltip title="按事实去重可避免同一条记录因多表关联被重复统计；不同分组分别计算。"><button type="button" class="design-help" aria-label="汇总方式说明">?</button></Tooltip>
         </div>
         <div>
           <div class="mb-2 flex items-center justify-between">
-            <span>展示字段与统计</span
+            <span>展示字段与统计 <Tooltip title="字段顺序就是展示顺序；多个排序依次生效。按日或按月分组使用记录原有时间，不自动换算时区。"><button type="button" class="design-help" aria-label="字段和时间分组说明">?</button></Tooltip></span
             ><Button
               size="small"
               :disabled="disabled || fieldOptions(dataset).length === 0"
@@ -1054,12 +1012,6 @@ function onGridDrop(event: DragEvent) {
               @click="appendSelectedFields(dataset)"
             >批量添加</Button>
           </div>
-        <p class="text-muted-foreground mb-2 text-xs">
-            字段顺序决定展示顺序；多个排序按字段从上到下依次生效。
-          </p>
-          <p v-if="dataset.fields.some((field) => isDateField(dataset, field))" class="text-muted-foreground mb-2 text-xs">
-            时间分组使用字段本身的本地时间，不自动转换时区。
-          </p>
           <div
             v-for="(field, fieldIndex) in dataset.fields"
             :key="fieldIndex"
@@ -1227,25 +1179,13 @@ function onGridDrop(event: DragEvent) {
             :component="{ id: `preview_${dataset.id}`, title: dataset.title || '数据集预览', type: 'TABLE', dataset: dataset.id, bindings: {}, position: { x: 0, y: 0, width: 12, height: 4 } }" />
         </details>
       </div>
+      </Modal>
     </section>
 
     <!-- 每个组件明确选择数据集并绑定页面共享参数。 -->
-    <section class="bg-card rounded-lg border p-3">
-      <div class="mb-3 flex items-center justify-between">
-        <h3 class="font-semibold">报表组件</h3>
-        <Button
-          :disabled="disabled || design.datasets.length === 0"
-          @click="addComponent(design, design.datasets[0]!.id)"
-        >
-          添加报表
-        </Button>
-      </div>
-      <div
-        v-for="(component, index) in design.components"
-        :key="component.id"
-        :data-report-component-editor="component.id"
-        class="mb-3 space-y-3 rounded-md border p-3"
-      >
+    <div>
+      <Modal v-for="(component, index) in design.components" :key="component.id" :open="editingChart === component.id && !editingDataset" :title="chartIsNew ? '添加图表' : '编辑图表'" :width="900" :get-container="false" ok-text="完成" cancel-text="取消" @ok="closeChart(true)" @cancel="closeChart(false)">
+      <div :data-report-component-editor="component.id" class="space-y-3 p-1">
         <div class="flex flex-wrap items-center gap-2">
           <Tag>报表 {{ index + 1 }}</Tag
           ><Input
@@ -1258,6 +1198,7 @@ function onGridDrop(event: DragEvent) {
             :disabled="disabled"
             class="w-36"
             :options="componentTypes"
+            @change="component.selectedFields = []"
           /><Select
             v-model:value="component.titleSize"
             :disabled="disabled"
@@ -1297,15 +1238,8 @@ function onGridDrop(event: DragEvent) {
               }))
             "
             @change="(value) => setComponentDataset(component, String(value))"
-          /><Button size="small" :disabled="disabled" :aria-label="`复制报表 ${index + 1}`"
-            @click="copyComponent(index)">复制报表</Button><Button
-            danger
-            type="link"
-            :disabled="disabled"
-            @click="design.components.splice(index, 1)"
-          >
-            移除
-          </Button>
+          /><Button size="small" :disabled="disabled || sources.length === 0" @click="newDataset(true)">＋ 新建数据集</Button>
+          <Button v-if="!chartIsNew" size="small" :disabled="disabled" :aria-label="`复制报表 ${index + 1}`" @click="copyChart(index)">复制图表</Button>
         </div>
         <!-- 自定义背景仅影响当前报表组件，不改变页面背景。 -->
         <div class="flex flex-wrap items-center gap-2">
@@ -1322,12 +1256,6 @@ function onGridDrop(event: DragEvent) {
               :options="[{ label: '从左到右', value: 'HORIZONTAL' }, { label: '从上到下', value: 'VERTICAL' }, { label: '斜向', value: 'DIAGONAL' }]" />
           </template>
         </div>
-        <p
-          v-if="['BAR', 'LINE', 'PIE'].includes(component.type)"
-          class="text-muted-foreground text-xs"
-        >
-          图表按数据集字段顺序展示：第一列为分类，后续列为数值；饼图可切换指标，数值需非负。
-        </p>
         <label
           v-if="['BAR', 'LINE', 'PIE'].includes(component.type)"
           class="flex items-center gap-2"
@@ -1338,85 +1266,54 @@ function onGridDrop(event: DragEvent) {
             size="small"
           />图表下方显示数据表
         </label>
-        <div
-          v-for="field in (design.datasets.find((item) => item.id === component.dataset)?.fields || []).filter((item) => !!item.grainParameter)"
-          :key="field.grainParameter"
-          class="flex flex-wrap items-center gap-2"
-        >
-          <span>时间粒度绑定</span>
-          <Select :value="component.bindings[field.grainParameter || ''] || undefined" :disabled="disabled"
-            class="w-44" placeholder="选择时间粒度条件"
-            :options="design.parameters.filter((item) => item.type === 'TIME_GRAIN').map((item) => ({ label: item.title || item.key, value: item.key }))"
-            @change="(value) => (component.bindings[field.grainParameter || ''] = String(value))" />
-        </div>
-        <div
-          v-for="(filter, filterIndex) in (
-            design.datasets.find((item) => item.id === component.dataset)
-              ?.filters || []
-          ).filter((item) => !!item.parameter)"
-          :key="filter.parameter"
-          class="flex flex-wrap items-center gap-2"
-        >
-          <span>筛选项 {{ filterIndex + 1 }} 绑定</span
-          ><Select
-            :value="component.bindings[filter.parameter || ''] || undefined"
-            :disabled="disabled"
-            class="w-44"
-            placeholder="选择共享条件"
-            :options="parameterOptions(component, filter)"
-            @change="
-              (value) =>
-                (component.bindings[filter.parameter || ''] = String(value))
-            "
-          />
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <!-- 宽度预设不会改变其他组件，空间不足时自动避让。 -->
-          <template v-if="design.layout === 'GRID'">
-            <span>图表宽度</span>
-            <Select
-              :value="component.position.width === 12 ? 1 : component.position.width === 6 ? 2 : component.position.width === 4 ? 3 : undefined"
-              :disabled="disabled"
-              class="w-32"
-              aria-label="图表宽度"
-              placeholder="自定义"
-              :options="[{ label: '一行一个', value: 1 }, { label: '一行两个', value: 2 }, { label: '一行三个', value: 3 }]"
-              @change="(value) => { if (!setGridComponentColumns(design, index, Number(value) as 1 | 2 | 3)) message.warning('无法调整图表宽度，请先调整布局'); }"
-            />
-          </template>
-          <span>位置与尺寸</span
-          ><label
-            v-for="dimension in ['x', 'y', 'width', 'height'] as const"
-            :key="dimension"
-            class="flex items-center gap-1"
-            >{{ { x: '横', y: '纵', width: '宽', height: '高' }[dimension]
-            }}<input
-              v-model.number="component.position[dimension]"
-              :disabled="disabled"
-              class="bg-background w-16 rounded border p-1"
-              :min="dimension === 'width' || dimension === 'height' ? 1 : 0"
-              max="10000"
-              type="number"
-          /></label>
+        <ReportProjectionEditor :design="design" :component="component" :dataset="design.datasets.find((item) => item.id === component.dataset)" :catalog="catalog" :disabled="disabled" />
+        <ReportChartFilterEditor :design="design" :component="component" :catalog="catalog" :disabled="disabled" />
+        <label v-if="component.heightMode === 'FIXED'" class="flex items-center gap-2">图表高度 <InputNumber v-model:value="component.position.height" :min="1" :max="100" :precision="0" :disabled="disabled" aria-label="图表固定高度" /><Tooltip title="固定高度按布局行数计算；高度不足时图表内可滚动。"><button type="button" class="design-help" aria-label="图表高度说明">?</button></Tooltip></label>
+      </div>
+      </Modal>
+    </div>
+
+    <section class="design-canvas bg-card rounded-lg border p-3" :style="{ ...backgroundStyle, padding: `${design.background.padding ?? 12}px` }">
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-2"><strong>报表内容</strong><Button size="small" @click="openFilters">筛选条件设置</Button></div>
+      <div v-if="pageParameters.length" class="report-preview-parameters" aria-label="页面筛选条件预览"><label v-for="parameter in pageParameters" :key="parameter.key"><span>{{ parameter.title || '未命名条件' }}</span><input disabled placeholder="保存后可使用" /></label></div>
+      <div v-if="design.layout === 'CANVAS'">
+        <div class="legacy-layout-note"><span>此报表使用旧自由画布，转换后可按行编辑。</span><Button size="small" :disabled="disabled" @click="selectLayout('GRID')">转换为按行布局</Button></div>
+        <!-- 历史自由画布按原坐标展示，打开时不转换或改写布局。 -->
+        <div class="legacy-canvas" data-testid="legacy-design-canvas">
+          <div class="legacy-canvas-content" :style="{ width: `${Math.max(800, ...design.components.map((item) => item.position.x + item.position.width))}px`, height: `${Math.max(384, ...design.components.map((item) => item.position.y + item.position.height))}px` }">
+            <div v-for="component in design.components" :key="component.id" class="legacy-canvas-chart" :style="{ left: `${component.position.x}px`, top: `${component.position.y}px`, width: `${component.position.width}px`, height: `${component.position.height}px` }">
+              <ReportDesignPreviewCard :component="component" :dataset="design.datasets.find((item) => item.id === component.dataset)" :catalog="catalog" />
+              <Button size="small" class="legacy-chart-edit" :disabled="disabled" @click="openChart(component.id)">编辑</Button>
+            </div>
+          </div>
         </div>
       </div>
+      <div v-else class="design-rows">
+        <ReportDesignBranch v-for="row in visibleRows" :key="row.id" :node="row" :components="design.components" :datasets="design.datasets" :parameters="design.parameters" :catalog="catalog" :disabled="disabled" root @edit="openChart" @remove="removeNode" @add-chart="beginAddChart" @add-container="beginAddContainer" />
+        <div v-if="!visibleRows.length" class="design-empty-page">从添加图表开始设计报表</div>
+        <div class="flex flex-wrap gap-2"><Button :disabled="disabled" @click="beginAddChart()">＋ 添加图表</Button><Button :disabled="disabled" @click="beginAddContainer()">＋ 添加容器</Button></div>
+      </div>
     </section>
-
+    <Modal v-model:open="containerOpen" title="添加布局容器" :get-container="false" ok-text="添加" cancel-text="取消" @ok="confirmContainer"><label>排列方式 <Select v-model:value="containerType" aria-label="容器排列方式" class="w-36" :options="[{ label: '横向排列', value: 'HORIZONTAL' }, { label: '纵向排列', value: 'VERTICAL' }]" /></label></Modal>
     </div>
     <!-- 预览只使用示例数据；拖动卡片直接更新草稿布局。 -->
     <Teleport :to="previewTarget || 'body'" :disabled="!previewTarget">
     <section v-show="previewTarget" class="report-design-preview bg-card rounded-lg border p-4">
       <h3 class="mb-2 font-semibold">整张报表预览</h3>
       <p class="text-muted-foreground mb-3 text-xs">当前未保存的布局使用示例数据；保存后可通过“预览已保存草稿”查看实际数据。</p>
-      <div class="mb-3 font-medium" data-testid="report-preview-title">{{ design.title || '未命名报表' }}</div>
-      <div v-if="design.parameters.length" class="report-preview-parameters" aria-label="页面筛选条件预览">
-        <label v-for="parameter in design.parameters" :key="parameter.key">
+      <div v-if="pageParameters.length" class="report-preview-parameters" aria-label="页面筛选条件预览">
+        <label v-for="parameter in pageParameters" :key="parameter.key">
           <span>{{ parameter.title || '未命名条件' }}{{ parameter.required ? '（必填）' : '' }}</span>
           <input disabled placeholder="保存后可使用" />
         </label>
       </div>
+      <div v-if="design.layoutRows?.length" class="design-rows" :style="backgroundStyle">
+        <ReportLayoutBranch v-for="row in design.layoutRows" :key="row.type === 'CHART' ? row.componentId : row.id" :node="row">
+          <template #chart="{ componentId }"><ReportDesignPreviewCard v-if="componentsById[componentId]" :component="componentsById[componentId]!" :dataset="design.datasets.find((item) => item.id === componentsById[componentId]?.dataset)" :local-parameters="design.parameters.filter((item) => item.owner === componentId)" :catalog="catalog" /></template>
+        </ReportLayoutBranch>
+      </div>
       <div
-        v-if="design.layout === 'GRID'"
+        v-else-if="design.layout === 'GRID'"
         data-testid="report-grid-preview"
         class="grid gap-3 rounded-md border border-dashed p-3"
         :style="{
@@ -1490,6 +1387,24 @@ function onGridDrop(event: DragEvent) {
 <style scoped>
 .report-design-workspace { display: grid; gap: 16px; align-items: start; }
 .report-design-controls, .report-design-preview { min-width: 0; }
+.report-background-upload { position: relative; display: inline-grid; place-items: center; width: 32px; height: 32px; border: 1px dashed #aebbd0; border-radius: 6px; color: #6258eb; cursor: pointer; }
+.report-background-upload input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.report-background-upload:focus-within { outline: 2px solid #7064f5; outline-offset: 2px; }
+.report-background-upload.is-disabled { opacity: .5; cursor: default; }
+.dataset-strip { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
+.dataset-strip > strong { align-self: center; }
+.dataset-card { display: flex; flex: 0 1 260px; align-items: center; min-width: 0; gap: 4px; padding: 8px; border: 1px solid #e1e7f0; border-radius: 8px; }
+.dataset-card-copy { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.dataset-card-copy strong, .dataset-card-copy span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dataset-card-copy span { color: #8190a5; font-size: 12px; }
+.design-canvas { min-width: 0; }
+.design-rows { display: flex; flex-direction: column; gap: 12px; }
+.design-empty-page, .legacy-layout-note { display: flex; align-items: center; gap: 12px; padding: 18px; color: #8190a5; }
+.legacy-canvas { overflow: auto; max-height: 700px; border: 1px dashed #d5ddef; }
+.legacy-canvas-content { position: relative; }
+.legacy-canvas-chart { position: absolute; overflow: hidden; }
+.legacy-chart-edit { position: absolute; top: 8px; right: 8px; }
+.design-help { display: inline-grid; place-items: center; width: 18px; height: 18px; border: 1px solid #aebbd0; border-radius: 50%; color: #70819a; font-size: 12px; }
 .report-design-controls > section { box-shadow: 0 1px 3px rgb(15 23 42 / 4%); }
 .report-design-controls h3 { margin-bottom: 8px; font-weight: 600; }
 .report-design-dataset-label { position: absolute; right: 8px; bottom: 4px; left: 8px; overflow: hidden; color: #8190a5; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }

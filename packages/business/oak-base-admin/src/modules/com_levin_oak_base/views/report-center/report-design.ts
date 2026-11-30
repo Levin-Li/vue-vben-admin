@@ -9,6 +9,8 @@ import type {
 } from '../../api/report-definition-management-service';
 
 import { backgroundImage, isReportColor, isReportGradient } from '../report-view/report-background';
+import { validateLayoutRows } from './report-layout';
+import { validProjection } from './report-projection';
 
 // 创建页面只记录布局和声明式数据，不包含身份、SQL 或脚本。
 export function newReportDesign(title: string): ReportPageDesign {
@@ -338,12 +340,18 @@ export function validateReportDesign(
     errors.push('背景图片格式不受支持');
   if (design.background.imageFit && (!design.background.image || !['COVER', 'CONTAIN', 'STRETCH', 'TILE'].includes(design.background.imageFit)))
     errors.push('背景图片填充方式不受支持');
+  if (design.background.padding != null && (!Number.isInteger(design.background.padding) || design.background.padding < 0 || design.background.padding > 64))
+    errors.push('页面内边距须为 0 至 64 的整数');
+  if (design.background.mode && !['GRADIENT', 'IMAGE'].includes(design.background.mode))
+    errors.push('页面背景模式不受支持');
   if (design.background.color && !isReportColor(design.background.color)) errors.push('页面背景颜色格式不受支持');
   if (design.background.gradient && !isReportGradient(design.background.gradient)) errors.push('页面渐变配置不受支持');
   if (design.components.some((component) => (component.background?.color && !isReportColor(component.background.color))
     || (component.background?.gradient && !isReportGradient(component.background.gradient)))) errors.push('图表背景配置不受支持');
   if (design.components.length === 0) errors.push('请至少添加一个报表组件');
-  if (design.layout === 'GRID' && design.components.some((component, index) =>
+  if (design.layoutRows && (design.layout !== 'GRID' || !validateLayoutRows(design.layoutRows, new Set(design.components.map((item) => item.id)))))
+    errors.push('图表布局无效，请检查容器和图表');
+  if (!design.layoutRows && design.layout === 'GRID' && design.components.some((component, index) =>
     design.components.slice(index + 1).some((other) => overlaps(component.position, other.position)))) {
     errors.push('网格组件位置重叠，请调整布局');
   }
@@ -377,6 +385,11 @@ export function validateReportDesign(
   for (const dataset of design.datasets) {
     if (dataset.title != null && (!dataset.title.trim() || dataset.title.length > 128))
       errors.push(`数据集 ${dataset.id} 的名称无效`);
+    if (dataset.remark != null && (!dataset.remark.trim() || dataset.remark.length > 256 || /[\x00-\x1f\x7f]/.test(dataset.remark)))
+      errors.push(`数据集 ${dataset.id} 的备注无效`);
+    const fieldIds = dataset.fields.map((field) => field.fieldId).filter((id): id is string => Boolean(id));
+    if (new Set(fieldIds).size !== fieldIds.length || fieldIds.some((id) => !keyPattern.test(id)))
+      errors.push(`数据集 ${dataset.id} 的字段标识无效或重复`);
     if (!keyPattern.test(dataset.id) || datasetKeys.has(dataset.id))
       errors.push('数据集标识无效或重复');
     datasetKeys.add(dataset.id);
@@ -527,6 +540,11 @@ export function validateReportDesign(
     componentKeys.add(component.id);
     if (!component.title.trim() || component.title.length > 128)
       errors.push('请填写有效的报表组件名称');
+    if (component.selectedFields) {
+      const dataset = design.datasets.find((item) => item.id === component.dataset);
+      if (!dataset || !validProjection(component, dataset, catalog))
+        errors.push(`图表 ${component.title} 的字段已变更或未选完整，请重新选择`);
+    }
     if (component.titleSize != null && (!Number.isInteger(component.titleSize) || component.titleSize < 12 || component.titleSize > 28))
       errors.push(`组件 ${component.title} 的标题字号无效`);
     if (component.heightMode != null && !['AUTO', 'FIXED'].includes(component.heightMode))
@@ -557,9 +575,15 @@ export function validateReportDesign(
         ...dataset.fields.flatMap((field) => field.grainParameter ? [field.grainParameter] : [])],
     );
     const bindingKeys = Object.keys(component.bindings);
+    // 新布局允许未启用的筛选项留空；旧布局继续保留历史完整绑定规则。
+    const explicitBindings = Boolean(design.layoutRows || dataset.parameterBindings);
+    const requiredKeys = explicitBindings
+      ? dataset.fields.flatMap((field) => field.grainParameter ? [field.grainParameter] : [])
+      : [...localKeys];
     if (
       bindingKeys.some((key) => !localKeys.has(key)) ||
-      [...localKeys].some(
+      bindingKeys.some((key) => !parameterKeys.has(component.bindings[key] || '')) ||
+      requiredKeys.some(
         (key) => !parameterKeys.has(component.bindings[key] || ''),
       )
     ) {

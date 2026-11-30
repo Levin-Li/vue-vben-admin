@@ -37,6 +37,15 @@ function design(): ReportPageDesign {
 }
 
 describe('隔离体验的示例数据集', () => {
+  it('按图表所选字段投影结果，缺失字段不得静默显示其他列', () => {
+    const page = design();
+    page.datasets[0]!.fields[0]!.fieldId = 'dimension';
+    page.datasets[0]!.fields[1]!.fieldId = 'amount';
+    page.components[0]!.selectedFields = ['amount'];
+    expect(queryDemoDataset(page, catalog, 'first', {}).rows).toEqual([[463000], [458000]]);
+    page.components[0]!.selectedFields = ['missing'];
+    expect(() => queryDemoDataset(page, catalog, 'first', {})).toThrow('示例图表字段不可用');
+  });
   it('多事实汇总按记录去重，同金额的不同目标仍分别计入', () => {
     const page = design();
     page.datasets[0]!.relations.push('organizationGoals');

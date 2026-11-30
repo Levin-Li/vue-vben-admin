@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { ReportComponent, ReportDataset, ReportSourceCatalog } from '../../api/report-definition-management-service';
+import type { ReportComponent, ReportDataset, ReportParameter, ReportSourceCatalog } from '../../api/report-definition-management-service';
 
 import { computed } from 'vue';
 
-import { AnalysisChartCard } from '@vben/common-ui';
+import { Card, CardContent, CardHeader, CardTitle } from '@vben-core/ui/shadcn';
 
 import ReportChart from '../report-view/report-chart.vue';
 import { formatReportNumber } from '../report-view/report-number-format';
@@ -13,10 +13,14 @@ const props = defineProps<{
   catalog: ReportSourceCatalog;
   component: ReportComponent;
   dataset?: ReportDataset;
+  localParameters?: ReportParameter[];
 }>();
 
 // 使用当前字段配置生成固定示例，不访问接口或执行未保存的查询。
-const fields = computed(() => props.dataset?.fields || []);
+const fields = computed(() => {
+  const all = props.dataset?.fields || [];
+  return props.component.selectedFields ? props.component.selectedFields.map((id) => all.find((field) => field.fieldId === id)).filter((field): field is NonNullable<typeof field> => Boolean(field)) : all;
+});
 const columns = computed(() => fields.value.map((field) => {
   const source = props.catalog.sources.find((item) => item.id === field.source);
   const title = source?.fields.find((item) => item.id === field.name)?.title || field.name || '字段';
@@ -51,7 +55,9 @@ const chartType = computed(() => ['BAR', 'LINE', 'PIE'].includes(props.component
 
 <template>
   <!-- 复用运行页面板和图表；示例值只用于说明样式。 -->
-  <AnalysisChartCard class="design-preview-card" :class="`design-tone-${(component.tone || 'NEUTRAL').toLowerCase()}`" :style="{ ...reportBackground(component.background, true), '--report-title-size': `${component.titleSize || 16}px` }" :title="component.title || '未命名报表'">
+  <Card class="design-preview-card" :class="`design-tone-${(component.tone || 'NEUTRAL').toLowerCase()}`" :style="{ ...reportBackground(component.background, true), '--report-title-size': `${component.titleSize || 16}px` }">
+    <CardHeader class="design-preview-header"><CardTitle class="design-preview-title">{{ component.title || '未命名报表' }}</CardTitle><div v-if="localParameters?.length" class="design-local-filters"><label v-for="item in localParameters" :key="item.key">{{ item.title || item.key }} <input disabled placeholder="保存后可使用" /></label></div></CardHeader>
+    <CardContent>
     <div v-if="!fields.length" class="design-preview-empty">请选择数据集和展示字段</div>
     <div v-else-if="component.type === 'METRIC'" class="design-preview-metric">{{ metric }}</div>
     <ReportChart v-else-if="component.type !== 'TABLE' && chartReady && chartType" :type="chartType" :columns="columns" :rows="rows" :formats="formats" height="180px" />
@@ -62,7 +68,8 @@ const chartType = computed(() => ['BAR', 'LINE', 'PIE'].includes(props.component
         <tbody><tr v-for="(row, rowIndex) in rows" :key="rowIndex"><td v-for="(value, index) in row" :key="index">{{ formatReportNumber(value, formats[index]).text }}</td></tr></tbody>
       </table>
     </div>
-  </AnalysisChartCard>
+    </CardContent>
+  </Card>
 </template>
 
 <style scoped>
@@ -71,7 +78,10 @@ const chartType = computed(() => ['BAR', 'LINE', 'PIE'].includes(props.component
 .design-tone-lavender { background: linear-gradient(115deg, #eef5ff 0%, #fff 55%, #f5efff 100%); border-color: #d7d0ff; }
 .design-tone-rose { background: linear-gradient(115deg, #fff1f1 0%, #fff 64%, #f9f5ff 100%); border-color: #f2dfe5; }
 .design-tone-amber { background: linear-gradient(115deg, #fff7e6 0%, #fff 65%, #f6fbfb 100%); border-color: #f4dfb7; }
-.design-preview-card :deep(h3) { border-left: 4px solid #7064f5; padding-left: 12px; color: #6258eb; font-size: var(--report-title-size, 16px); }
+.design-preview-header { display: flex; flex-flow: row wrap; align-items: center; gap: 10px; }
+.design-preview-title { border-left: 4px solid #7064f5; padding-left: 12px; color: #6258eb; font-size: var(--report-title-size, 16px); }
+.design-local-filters { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; }
+.design-local-filters input { width: 130px; border: 1px solid #d9d9d9; border-radius: 6px; padding: 4px; }
 :global(.dark) .design-tone-lavender, :global(.dark) .design-tone-rose, :global(.dark) .design-tone-amber { background: hsl(var(--card)); border-color: hsl(var(--border)); }
 .design-preview-metric { padding: 24px 0; font-size: 28px; font-weight: 600; }
 .design-preview-empty { padding: 24px 0; color: #8190a5; }

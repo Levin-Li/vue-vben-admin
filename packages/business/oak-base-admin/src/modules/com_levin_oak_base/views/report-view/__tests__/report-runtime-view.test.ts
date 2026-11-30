@@ -90,6 +90,31 @@ const stubs = {
 };
 
 describe('报表运行页面', () => {
+  it('图表必填的私有筛选缺失时仅禁用该图表导出', async () => {
+    const localPage: ReportRuntimePage = { ...page, parameters: [], components: [
+      { ...page.components[0]!, parameterKeys: [], localParameters: [{ key: 'local', type: 'TEXT', required: true, requiredForAll: false }] },
+      { ...page.components[1]!, parameterKeys: [], localParameters: [] },
+    ] };
+    const wrapper = mount(ReportRuntimeView, { props: { page: localPage, contextKey: 'user',
+      query: async () => ({ rows: [], hasMore: false }), exportComponent: vi.fn() }, global: { stubs } });
+    await flushPromises();
+    expect(wrapper.get('button[aria-label="导出one"]').attributes('disabled')).toBeDefined();
+    expect(wrapper.get('button[aria-label="导出two"]').attributes('disabled')).toBeUndefined();
+    wrapper.unmount();
+  });
+  it('按已发布的横向与纵向容器展示图表，仍使用各自的数据', async () => {
+    const nested: ReportRuntimePage = { ...page, parameters: [], layoutRows: [{ id: 'row1', type: 'HORIZONTAL', children: [
+      { type: 'CHART', componentId: 'one', weight: 2 },
+      { id: 'group1', type: 'VERTICAL', children: [{ type: 'CHART', componentId: 'two' }] },
+    ] }] };
+    const wrapper = mount(ReportRuntimeView, { props: { page: nested, query: async (id: string) => ({ rows: [[id]], hasMore: false }), contextKey: 'test' }, global: { stubs } });
+    await flushPromises();
+    expect(wrapper.find('.report-layout-tree .is-horizontal .is-vertical').exists()).toBe(true);
+    expect(wrapper.findAll('.report-layout-leaf')).toHaveLength(2);
+    expect(wrapper.text()).toContain('one');
+    expect(wrapper.text()).toContain('two');
+    wrapper.unmount();
+  });
   it('图表数据默认隐藏，可通过标题图标展开和收起；直接显示数据表配置仍生效', async () => {
     const chartPage: ReportRuntimePage = { ...page, parameters: [], components: [
       { ...page.components[0]!, type: 'BAR', showTable: false },
@@ -332,10 +357,10 @@ describe('报表运行页面', () => {
     })) };
     const wrapper = mount(ReportRuntimeView, { props: { page: arranged, query: async () => ({ rows: [], hasMore: false }), contextKey: 'user' }, global: { stubs } });
     await flushPromises();
-    const first = wrapper.findAll('h2').find((item) => item.text() === 'one');
-    const second = wrapper.findAll('h2').find((item) => item.text() === 'two');
-    expect(first?.element.parentElement?.getAttribute('style')).toContain('order: 6');
-    expect(second?.element.parentElement?.getAttribute('style')).toContain('order: 0');
+    const first = wrapper.findAll('.report-card').find((item) => item.text().includes('one'));
+    const second = wrapper.findAll('.report-card').find((item) => item.text().includes('two'));
+    expect(first?.attributes('style')).toContain('order: 6');
+    expect(second?.attributes('style')).toContain('order: 0');
     wrapper.unmount();
   });
   it('选择时间范围后以同一条件刷新多个报表', async () => {

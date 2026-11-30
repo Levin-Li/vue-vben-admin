@@ -98,6 +98,7 @@ describe('published reference documents', () => {
     ['@levin/oak-base-admin', 'communication-workbench.md'],
     ['@levin/oak-base-admin', 'internal-ticket-workbench-design.md'],
     ['@levin/oak-base-admin', 'internal-ticket-workbench-implementation.md'],
+    ['@levin/oak-base-admin', 'electronic-contract-template.md'],
     ['@levin/oak-base-admin', 'report-center.md'],
     ['@levin/oak-base-admin', 'report-center-design.md'],
     ['@levin/oak-base-admin', 'report-center-implementation.md'],

@@ -35,6 +35,51 @@ function deferred<T>() {
 }
 
 describe('报表运行时共享参数', () => {
+  it('必填页面条件只阻止绑定的图表，填写后只刷新该图表', async () => {
+    const selective: ReportRuntimePage = { ...page,
+      parameters: [{ key: 'name', type: 'TEXT', required: true, requiredForAll: false }],
+      components: [{ ...page.components[0]!, parameterKeys: ['name'] }, { ...page.components[1]!, parameterKeys: [] }] };
+    const query = vi.fn(async (id: string, params: Readonly<Record<string, string>>) => ({ rows: [[id, params.name || '']], hasMore: false }));
+    const runtime = createReportRuntime(selective, query);
+    await runtime.refresh({});
+    expect(runtime.state.components.first?.missingRequired).toBe(true);
+    expect(runtime.state.components.second?.result?.rows).toEqual([['second', '']]);
+    expect(query.mock.calls.map(([id]) => id)).toEqual(['second']);
+    query.mockClear();
+    await runtime.changeParameter({ name: '新值' }, 'name');
+    expect(query.mock.calls.map(([id]) => id)).toEqual(['first']);
+    expect(runtime.state.components.first?.result?.rows).toEqual([['first', '新值']]);
+  });
+  it('页面条件变化只刷新绑定图表，并丢弃旧请求结果', async () => {
+    const selective: ReportRuntimePage = { ...page, parameters: [{ key: 'name', type: 'TEXT', required: false, requiredForAll: false }],
+      components: [{ ...page.components[0]!, parameterKeys: ['name'] }, { ...page.components[1]!, parameterKeys: [] }] };
+    const pending = deferred<ReportRuntimeResult>();
+    const query = vi.fn((id: string, params: Readonly<Record<string, string>>) => params.name === '旧' ? pending.promise : Promise.resolve({ rows: [[id, params.name || '']], hasMore: false }));
+    const runtime = createReportRuntime(selective, query);
+    await runtime.refresh({}); query.mockClear();
+    const old = runtime.changeParameter({ name: '旧' }, 'name');
+    await runtime.changeParameter({ name: '新' }, 'name');
+    pending.resolve({ rows: [['过期']], hasMore: false }); await old;
+    expect(query.mock.calls.map(([id]) => id)).toEqual(['first', 'first']);
+    expect(runtime.state.components.first?.result?.rows).toEqual([['first', '新']]);
+    expect(runtime.state.components.second?.result?.rows).toEqual([['second', '']]);
+  });
+
+  it('图表独立条件只传给所属图表，且必填缺失不影响其他图表', async () => {
+    const local: ReportRuntimePage = { ...page, parameters: [], components: [
+      { ...page.components[0]!, parameterKeys: [], localParameters: [{ key: 'local1', type: 'TEXT', required: true, requiredForAll: false }] },
+      { ...page.components[1]!, parameterKeys: [], localParameters: [] },
+    ] };
+    const query = vi.fn(async (id: string, params: Readonly<Record<string, string>>) => ({ rows: [[id, params.local1 || '']], hasMore: false }));
+    const runtime = createReportRuntime(local, query);
+    await runtime.refresh({});
+    expect(runtime.state.components.first?.missingRequired).toBe(true);
+    expect(runtime.state.components.second?.result?.rows).toEqual([['second', '']]);
+    query.mockClear(); await runtime.changeLocalParameter('first', 'local1', '值');
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query).toHaveBeenCalledWith('first', { local1: '值' });
+    expect(runtime.state.components.second?.result?.rows).toEqual([['second', '']]);
+  });
   it('单组件刷新仅查询该组件，且旧参数结果不会覆盖新页面', async () => {
     let resolveOld!: (value: { rows: unknown[][]; hasMore: boolean }) => void;
     let delayed = false;

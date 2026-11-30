@@ -156,6 +156,12 @@ export function queryDemoDataset(design: ReportPageDesign, catalog: ReportSource
     if (!choice) throw new Error('示例枚举值不可用');
     return choice.label;
   }));
+  const indexes = component.selectedFields?.map((id) => {
+    const index = dataset.fields.findIndex((field) => field.fieldId === id);
+    if (index < 0) throw new Error('示例图表字段不可用');
+    return index;
+  });
   const limit = dataset.limit || 100;
-  return { rows: output.slice(0, limit), hasMore: output.length > limit };
+  const selected = output.slice(0, limit);
+  return { rows: indexes ? selected.map((row) => indexes.map((index) => row[index])) : selected, hasMore: output.length > limit };
 }

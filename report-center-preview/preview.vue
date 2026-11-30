@@ -126,20 +126,27 @@ function applyLayout() {
   savedParameters.value = retainCompatibleParameters(savedParameterDefinitions.value, design.value.parameters, savedParameters.value, savedParameterObjects, enumChoices);
   const components = design.value.components.map((item) => {
     const dataset = snapshot.datasets.find((candidate) => candidate.id === item.dataset)!;
-    const metadata = dataset.fields.map((field) => catalog.sources.find((source) => source.id === field.source)?.fields.find((candidate) => candidate.id === field.name));
+    const fields = item.selectedFields ? item.selectedFields.map((id) => dataset.fields.find((field) => field.fieldId === id)!) : dataset.fields;
+    const metadata = fields.map((field) => catalog.sources.find((source) => source.id === field.source)?.fields.find((candidate) => candidate.id === field.name));
+    const used = [...new Set(Object.values(item.bindings))];
+    const parameterKeys = used.filter((key) => !snapshot.parameters.find((parameter) => parameter.key === key)?.owner);
+    const localParameters = snapshot.parameters.filter((parameter) => parameter.owner === item.id && used.includes(parameter.key)).map((parameter) => ({ ...parameter,
+      ...(parameter.type === 'TIME_GRAIN' ? { choices: [{ value: 'DAY', label: '按日' }, { value: 'MONTH', label: '按月' }] } : {}),
+      ...(parameter.type === 'ENUM' ? { choices: enumChoices[parameter.key] || [] } : {}),
+    }));
     return {
       id: item.id, title: item.title, type: item.type, tone: item.tone, background: item.background,
-      showTable: item.showTable, position: { ...item.position },
-      columns: dataset.fields.map((field, index) => field.title || `${metadata[index]?.title || field.name}${field.aggregation === 'NONE' ? '' : `（${{ SUM: '求和', COUNT: '计数', AVG: '平均', MIN: '最小', MAX: '最大' }[field.aggregation]}）`}`),
-      formats: dataset.fields.map((field) => ({
+      showTable: item.showTable, position: { ...item.position }, titleSize: item.titleSize, heightMode: item.heightMode, parameterKeys, localParameters,
+      columns: fields.map((field, index) => field.title || `${metadata[index]?.title || field.name}${field.aggregation === 'NONE' ? '' : `（${{ SUM: '求和', COUNT: '计数', AVG: '平均', MIN: '最小', MAX: '最大' }[field.aggregation]}）`}`),
+      formats: fields.map((field) => ({
         kind: field.display || (field.aggregation === 'COUNT' ? 'QUANTITY' as const : /amount$/i.test(field.name) ? 'MONEY' as const : 'PLAIN' as const),
         unit: field.unit,
       })),
     };
   });
   appliedDesign.value = snapshot;
-  page.value = { title: snapshot.title, layout: snapshot.layout, background: { ...snapshot.background }, components,
-    parameters: snapshot.parameters.map((parameter) => ({ ...parameter,
+  page.value = { title: snapshot.title, layout: snapshot.layout, layoutRows: snapshot.layoutRows, background: { ...snapshot.background }, components,
+    parameters: snapshot.parameters.filter((parameter) => !parameter.owner).map((parameter) => ({ ...parameter,
       ...(parameter.type === 'TIME_GRAIN' ? { choices: [{ value: 'DAY', label: '按日' }, { value: 'MONTH', label: '按月' }] } : {}),
       ...(parameter.type === 'ENUM' ? { choices: enumChoices[parameter.key] || [] } : {}),
     })) };

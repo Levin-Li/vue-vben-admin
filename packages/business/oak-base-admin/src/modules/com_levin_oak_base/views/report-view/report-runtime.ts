@@ -1,6 +1,7 @@
 import type {
   ReportComponent,
   ReportGradient,
+  ReportLayoutNode,
   ReportParameter,
 } from '../../api/report-definition-management-service';
 
@@ -10,14 +11,17 @@ import { reactive } from 'vue';
 export interface ReportRuntimePage {
   snapshotId?: string;
   global?: boolean;
-  background: { color?: string; gradient?: ReportGradient; image?: string; imageFit?: 'COVER' | 'CONTAIN' | 'STRETCH' | 'TILE' };
+  background: { color?: string; gradient?: ReportGradient; image?: string; imageFit?: 'COVER' | 'CONTAIN' | 'STRETCH' | 'TILE'; padding?: number; mode?: 'GRADIENT' | 'IMAGE' };
   components: Array<
     Pick<ReportComponent, 'background' | 'heightMode' | 'id' | 'position' | 'title' | 'titleSize' | 'tone' | 'showTable' | 'type'> & {
       columns: string[];
       formats?: Array<{ kind: 'MONEY' | 'PLAIN' | 'QUANTITY'; unit?: null | string }>;
+      parameterKeys?: string[];
+      localParameters?: ReportParameter[];
     }
   >;
   layout: 'CANVAS' | 'GRID';
+  layoutRows?: ReportLayoutNode[];
   parameters: ReportParameter[];
   title: string;
 }
@@ -37,136 +41,96 @@ export interface ReportComponentState {
   error: boolean;
   versionMismatch: boolean;
   loading: boolean;
+  missingRequired?: boolean;
   result: null | ReportRuntimeResult;
 }
 
 /** 运行时状态仅管理展示；权限与参数范围由服务端每次查询检查。 */
-export function createReportRuntime(
-  page: ReportRuntimePage,
-  query: ReportRuntimeQuery,
-) {
+export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntimeQuery) {
   const state = reactive({
     components: {} as Record<string, ReportComponentState>,
     missingRequired: false,
     parameters: {} as Record<string, string>,
+    localParameters: {} as Record<string, Record<string, string>>,
   });
   const allowed = new Set(page.parameters.map((parameter) => parameter.key));
-  let generation = 0;
-  let disposed = false;
-  let active = 0;
+  const revisions = new Map<string, number>();
+  let generation = 0, active = 0, disposed = false;
   let waiters: Array<() => void> = [];
+  const wake = () => { const pending = waiters; waiters = []; pending.forEach((resolve) => resolve()); };
+  const empty = (): ReportComponentState => ({ error: false, versionMismatch: false, loading: false, result: null });
+  const sanitize = (parameters: Readonly<Record<string, string>>) => Object.fromEntries(Object.entries(parameters)
+    .filter(([key, value]) => allowed.has(key) && typeof value === 'string' && value.trim() !== ''));
+  // 旧接口没有组件依赖元数据时，保留整页必填检查。
+  const missing = (parameters: Record<string, string>) => page.parameters.some((item) => item.required
+    && (item.requiredForAll || page.components.some((component) => component.parameterKeys == null)) && !parameters[item.key]);
+  const reset = () => {
+    generation += 1; wake(); revisions.clear();
+    state.components = Object.fromEntries(page.components.map(({ id }) => [id, empty()]));
+  };
+  const defaults = () => Object.fromEntries(page.components.map((component) => [component.id, Object.fromEntries(
+    (component.localParameters || []).filter((item) => item.type === 'TIME_GRAIN').map((item) => [item.key, 'DAY']),
+  )]));
+  state.localParameters = defaults();
 
-  function wake() {
-    const pending = waiters;
-    waiters = [];
-    pending.forEach((resolve) => resolve());
-  }
-
-  function clear() {
-    generation += 1;
-    wake();
-    state.components = Object.fromEntries(
-      page.components.map(({ id }) => [
-        id,
-        { error: false, versionMismatch: false, loading: false, result: null },
-      ]),
-    );
-  }
-
-  /** 替换参数后立即清除旧数据，所有组件都使用同一份不可变参数快照。 */
-  async function refresh(parameters: Readonly<Record<string, string>>) {
-    if (disposed) return;
-    clear();
-    const current = generation;
-    const snapshot: Record<string, string> = {};
-    for (const [key, value] of Object.entries(parameters)) {
-      if (allowed.has(key) && typeof value === 'string' && value.trim() !== '')
-        snapshot[key] = value;
+  async function load(component: ReportRuntimePage['components'][number], parameters: Readonly<Record<string, string>>, current: number, ticket: number) {
+    const target = state.components[component.id]; if (!target) return;
+    const own = state.localParameters[component.id] || {};
+    if ((component.localParameters || []).some((item) => item.required && !own[item.key])
+      || page.parameters.some((item) => item.required && component.parameterKeys?.includes(item.key) && !parameters[item.key])) {
+      target.missingRequired = true; return;
     }
-    state.parameters = { ...snapshot };
-    state.missingRequired = page.parameters.some(
-      (parameter) => parameter.required && !snapshot[parameter.key],
-    );
-    if (state.missingRequired) return;
-    const frozen = Object.freeze(snapshot);
-    let next = 0;
-    // 限制并发，避免一个包含大量组件的页面同时打满服务。
-    async function worker() {
-      while (next < page.components.length) {
-        if (disposed || current !== generation) return;
-        const component = page.components[next++];
-        if (!component) return;
-        const target = state.components[component.id];
-        if (!target) return;
-        target.loading = true;
-        // 不同参数版本共用同一窗口，旧请求尚未结束时不能超过服务端用户配额。
-        while (true) {
-          if (disposed || current !== generation) return;
-          if (active < 4) break;
-          await new Promise<void>((resolve) => waiters.push(resolve));
-        }
-        active += 1;
-        try {
-          const result = await query(component.id, frozen);
-          if (page.snapshotId && result.snapshotId !== page.snapshotId) {
-            if (!disposed && current === generation) target.versionMismatch = true;
-            continue;
-          }
-          if (!disposed && current === generation) target.result = result;
-        } catch {
-          if (!disposed && current === generation) target.error = true;
-        } finally {
-          active -= 1;
-          wake();
-          if (!disposed && current === generation) target.loading = false;
-        }
-      }
-    }
-    await Promise.all(
-      Array.from({ length: Math.min(4, page.components.length) }, () =>
-        worker(),
-      ),
-    );
-  }
-
-  /** 单组件刷新共享并发上限，参数或页面变化时丢弃迟到结果。 */
-  async function refreshComponent(id: string) {
-    const target = state.components[id];
-    if (disposed || state.missingRequired || !target || target.loading) return;
-    const current = generation;
-    const snapshot = Object.freeze({ ...state.parameters });
+    const snapshot = Object.freeze({ ...parameters, ...own });
     target.loading = true;
-    target.error = false;
-    target.versionMismatch = false;
-    while (active >= 4) {
-      await new Promise<void>((resolve) => waiters.push(resolve));
-      if (disposed || current !== generation) return;
-    }
-    if (disposed || current !== generation) return;
+    const valid = () => !disposed && current === generation && revisions.get(component.id) === ticket;
+    while (active >= 4) { await new Promise<void>((resolve) => waiters.push(resolve)); if (!valid()) return; }
+    if (!valid()) return;
     active += 1;
     try {
-      const result = await query(id, snapshot);
-      if (disposed || current !== generation) return;
+      const result = await query(component.id, snapshot);
+      if (!valid()) return;
       if (page.snapshotId && result.snapshotId !== page.snapshotId) target.versionMismatch = true;
       else target.result = result;
-    } catch {
-      if (!disposed && current === generation) target.error = true;
-    } finally {
-      active -= 1;
-      wake();
-      if (!disposed && current === generation) target.loading = false;
-    }
+    } catch { if (valid()) target.error = true; }
+    finally { active -= 1; wake(); if (valid()) target.loading = false; }
   }
-
-  /** 上下文变化或页面销毁时调用，迟到的请求不再写入状态。 */
-  function dispose() {
-    clear();
-    disposed = true;
-    wake();
-    state.parameters = {};
-    state.missingRequired = false;
+  function replace(component: ReportRuntimePage['components'][number], parameters: Readonly<Record<string, string>>) {
+    const ticket = (revisions.get(component.id) || 0) + 1;
+    revisions.set(component.id, ticket); state.components[component.id] = empty(); wake();
+    return load(component, parameters, generation, ticket);
   }
-
-  clear();
-  return { state, refresh, refreshComponent, dispose };
+  /** 全页刷新保留同一条件快照、并发上限和过期响应保护。 */
+  async function refresh(parameters: Readonly<Record<string, string>>) {
+    if (disposed) return;
+    reset(); const snapshot = sanitize(parameters); state.parameters = { ...snapshot };
+    state.missingRequired = missing(snapshot);
+    if (state.missingRequired) return;
+    await Promise.all(page.components.map((component) => replace(component, snapshot)));
+  }
+  /** 仅刷新使用该页面条件的组件；旧版本缺少依赖元数据时安全回退为整页刷新。 */
+  async function changeParameter(parameters: Readonly<Record<string, string>>, key: string) {
+    if (disposed || !allowed.has(key)) return;
+    const snapshot = sanitize(parameters); const wasMissing = state.missingRequired; const nowMissing = missing(snapshot);
+    if (page.components.some((item) => item.parameterKeys == null) || wasMissing) return refresh(snapshot);
+    state.parameters = { ...snapshot }; state.missingRequired = nowMissing;
+    const affected = page.components.filter((item) => item.parameterKeys?.includes(key));
+    if (nowMissing) { for (const item of affected) { revisions.set(item.id, (revisions.get(item.id) || 0) + 1); state.components[item.id] = empty(); } wake(); return; }
+    await Promise.all(affected.map((component) => replace(component, snapshot)));
+  }
+  async function refreshComponent(id: string) {
+    const component = page.components.find((item) => item.id === id);
+    if (disposed || state.missingRequired || !component || state.components[id]?.loading) return;
+    await replace(component, state.parameters);
+  }
+  async function changeLocalParameter(id: string, key: string, value: string) {
+    const component = page.components.find((item) => item.id === id);
+    if (disposed || !component?.localParameters?.some((item) => item.key === key)) return;
+    const next = { ...state.localParameters[id] };
+    if (value.trim()) next[key] = value; else delete next[key];
+    state.localParameters[id] = next;
+    if (!state.missingRequired) await replace(component, state.parameters);
+  }
+  function dispose() { reset(); disposed = true; state.parameters = {}; state.localParameters = {}; state.missingRequired = false; }
+  reset();
+  return { state, refresh, changeParameter, refreshComponent, changeLocalParameter, dispose };
 }

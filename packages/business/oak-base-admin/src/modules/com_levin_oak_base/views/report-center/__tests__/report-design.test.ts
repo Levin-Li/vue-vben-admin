@@ -318,6 +318,19 @@ describe('报表设计草稿', () => {
     expect(validateReportDesign(design, catalog)).toEqual([]);
   });
 
+  it('显式筛选模式允许普通筛选不绑定，同时拒绝未知绑定', () => {
+    const design = newReportDesign('可选筛选');
+    const dataset = addDataset(design, 'users');
+    dataset.fields.push({ source: 'users', name: 'name', aggregation: 'NONE' });
+    dataset.filters.push({ source: 'users', name: 'orgId', operator: 'EQ', parameter: 'organization' });
+    const component = addComponent(design, dataset.id);
+    expect(validateReportDesign(design, catalog)).toContain('组件 新报表 的筛选条件尚未完整绑定');
+    dataset.parameterBindings = {};
+    expect(validateReportDesign(design, catalog)).toEqual([]);
+    component.bindings.organization = 'unknown';
+    expect(validateReportDesign(design, catalog)).toContain('组件 新报表 的筛选条件尚未完整绑定');
+  });
+
   it('网格组件交换位置时保留尺寸、其他布局和筛选绑定', () => {
     const design = newReportDesign('分析');
     const first = addComponent(design, 'dataset1');

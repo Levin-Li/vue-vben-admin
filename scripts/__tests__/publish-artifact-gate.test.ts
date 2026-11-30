@@ -370,8 +370,9 @@ describe('publish artifact gate', () => {
       'docs/report-center-design.md': '# 报表设计\n',
       'docs/report-center-implementation.md': '# 报表实现\n',
       'docs/report-center-development.md': '# 报表开发\n',
+      'docs/electronic-contract-template.md': '# 电子合同使用指南\n',
       'README.md':
-        '[模块规范](docs/MODULE-DEVELOPMENT-STANDARD.md)\n[邀请链接](docs/invitation-registration.md)\n[使用](docs/report-center.md)\n[设计](docs/report-center-design.md)\n[实现](docs/report-center-implementation.md)\n[开发](docs/report-center-development.md)\n',
+        '[模块规范](docs/MODULE-DEVELOPMENT-STANDARD.md)\n[邀请链接](docs/invitation-registration.md)\n[使用](docs/report-center.md)\n[设计](docs/report-center-design.md)\n[实现](docs/report-center-implementation.md)\n[开发](docs/report-center-development.md)\n[电子合同](docs/electronic-contract-template.md)\n',
     };
     expect(() =>
       verifyTarballModuleDevelopmentStandard(
@@ -393,7 +394,7 @@ describe('publish artifact gate', () => {
           {},
           {
             ...common,
-            'AGENTS.md': '[邀请链接](docs/invitation-registration.md)\n[使用](docs/report-center.md)\n[设计](docs/report-center-design.md)\n[实现](docs/report-center-implementation.md)\n[开发](docs/report-center-development.md)\n',
+            'AGENTS.md': '[邀请链接](docs/invitation-registration.md)\n[使用](docs/report-center.md)\n[设计](docs/report-center-design.md)\n[实现](docs/report-center-implementation.md)\n[开发](docs/report-center-development.md)\n[电子合同](docs/electronic-contract-template.md)\n',
           },
         ),
         '本地 tarball',
@@ -402,8 +403,17 @@ describe('publish artifact gate', () => {
     const { 'docs/report-center-design.md': _omitted, ...withoutDesign } = common;
     expect(() => verifyTarballModuleDevelopmentStandard(info, createTarball({}, {
       ...withoutDesign,
-      'AGENTS.md': '[邀请链接](docs/invitation-registration.md)\n[使用](docs/report-center.md)\n[设计](docs/report-center-design.md)\n[实现](docs/report-center-implementation.md)\n[开发](docs/report-center-development.md)\n',
+      'AGENTS.md': '[邀请链接](docs/invitation-registration.md)\n[使用](docs/report-center.md)\n[设计](docs/report-center-design.md)\n[实现](docs/report-center-implementation.md)\n[开发](docs/report-center-development.md)\n[电子合同](docs/electronic-contract-template.md)\n',
     }), '本地 tarball')).toThrow('缺少报表文档');
+    const { 'docs/electronic-contract-template.md': _missingContract, ...withoutContract } = common;
+    expect(() => verifyTarballModuleDevelopmentStandard(info, createTarball({}, {
+      ...withoutContract,
+      'AGENTS.md': '[邀请链接](docs/invitation-registration.md)\n[使用](docs/report-center.md)\n[设计](docs/report-center-design.md)\n[实现](docs/report-center-implementation.md)\n[开发](docs/report-center-development.md)\n[电子合同](docs/electronic-contract-template.md)\n',
+    }), '本地 tarball')).toThrow('缺少电子合同使用指南');
+    expect(() => verifyTarballModuleDevelopmentStandard(info, createTarball({}, {
+      ...common,
+      'AGENTS.md': '[邀请链接](docs/invitation-registration.md)\n[使用](docs/report-center.md)\n[设计](docs/report-center-design.md)\n[实现](docs/report-center-implementation.md)\n[开发](docs/report-center-development.md)\n',
+    }), '本地 tarball')).toThrow('未引用电子合同使用指南');
   });
 
   it('packs workspace dependencies as published versions', () => {
