@@ -89,6 +89,11 @@ describe('published reference documents', () => {
     expect(paths).not.toContain('openspec/changes/demo/verification.md');
     expect(isReferenceDocument('docs/credentials.yaml')).toBe(false);
     expect(isReferenceDocument('docs/.env')).toBe(false);
+    expect(isReferenceDocument('openspec/changes/c20261130-1933-branch-consolidation/design.md')).toBe(false);
+    expect(isReferenceDocument('openspec/changes/c20261103-2107-full-release-migration/specs/migration/spec.md')).toBe(false);
+    expect(isReferenceDocument('openspec/changes/archive/2026-09-21-c20260915-frontend-release-closure-gate/design.md')).toBe(false);
+    expect(isReferenceDocument('openspec/changes/c20261120-0118-dynamic-model-comprehensive-verification/design.md')).toBe(false);
+    expect(isReferenceDocument('openspec/changes/c20261121-1331-report-center/design.md')).toBe(true);
   });
   it.each([
     ['@levin/admin-framework', 'personal-message-integration.md'],

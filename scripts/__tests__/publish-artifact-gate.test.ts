@@ -639,6 +639,12 @@ it('逐文件校验发布设计资料并拒绝内容篡改', async () => {
   execFileSync('tar', ['-czf', tarball, '-C', root, 'package']);
   const info = { name: '@scope/docs', dir: join(root, 'package') };
   expect(() => verifyTarballProjectDocs(info, tarball, '测试包')).not.toThrow();
+  const internal = join(reference, 'openspec/changes/c20261130-1933-branch-consolidation');
+  mkdirSync(internal, { recursive: true });
+  writeFileSync(join(internal, 'design.md'), '内部执行资料');
+  execFileSync('tar', ['-czf', tarball, '-C', root, 'package']);
+  expect(() => verifyTarballProjectDocs(info, tarball, '测试包')).toThrow('内部执行资料');
+  rmSync(internal, { recursive: true });
   writeFileSync(join(reference, 'design.md'), '被修改');
   execFileSync('tar', ['-czf', tarball, '-C', root, 'package']);
   expect(() => verifyTarballProjectDocs(info, tarball, '测试包')).toThrow(

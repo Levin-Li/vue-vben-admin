@@ -13,6 +13,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
+import { isInternalProcessReference } from './sync-frontend-rule-docs.mjs';
 
 export function getDynamicRouteVueAssets(packageInfo) {
   const sourceRoot = resolve(packageInfo.dir, 'src');
@@ -203,6 +204,13 @@ export function verifyTarballModuleDevelopmentStandard(
 
 export function verifyTarballProjectDocs(packageInfo, tarballPath, location) {
   const referencePath = 'docs/project-reference';
+  const listed = execFileSync('tar', ['-tzf', tarballPath], { encoding: 'utf8' });
+  const prefix = `package/${referencePath}/`;
+  const forbidden = listed.split(/\r?\n/).find((entry) =>
+    entry.startsWith(prefix) && isInternalProcessReference(entry.slice(prefix.length)),
+  );
+  if (forbidden) throw new Error(`${packageInfo.name} ${location}包含内部执行资料: ${forbidden}`);
+
   const sourceManifest = resolve(
     packageInfo.dir,
     referencePath,

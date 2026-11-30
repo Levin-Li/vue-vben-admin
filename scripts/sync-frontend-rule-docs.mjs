@@ -24,7 +24,15 @@ const projectRoot = resolveProjectRoot(
 const excludedDirectory =
   /^(?:node_modules|target|dist|\.git|\.omx|\.cache|cache|logs|screenshots|project-reference|frontend-rules|migrations|release)$/i;
 
+// 这些 change 是发布或运维执行过程，不属于下游功能交付资料。
+export function isInternalProcessReference(path) {
+  const normalized = path.replaceAll('\\', '/');
+  if (normalized.startsWith('openspec/changes/archive/2026-09-21-c20260915-frontend-release-closure-gate/')) return true;
+  return /^openspec\/changes\/(?:20260525-1453-tighten-frontend-publish-rules|c20260831-1705-preserve-backend-release-version|c20260908-release-documentation|c20261009-1752-backend-release-clean-scope|c20261103-2107-full-release-migration|c20261109-1719-pin-vxe-core-consumer|c20261118-worktree-consolidation|c20261120-0118-dynamic-model-comprehensive-verification|c20261120-2358-release-batch|c20261125-1105-release-verification-fixes|c20261130-1933-branch-consolidation)\//.test(normalized);
+}
+
 export function isReferenceDocument(path) {
+  if (isInternalProcessReference(path)) return false;
   const segments = path.split(/[\\/]/);
   if (segments.some((part) => excludedDirectory.test(part))) return false;
   // 先排除凭据及过程记录，再选择与 Maven 相同的使用方文档白名单。
