@@ -44,8 +44,7 @@ const rows = computed(() => ['示例甲', '示例乙', '示例丙'].map((label, 
   }),
 ));
 const metric = computed(() => formatReportNumber(rows.value[0]?.[0], formats.value[0]).text);
-const chartReady = computed(() => columns.value.length >= 2
-  && (props.component.type !== 'PIE' || columns.value.length === 2));
+const chartReady = computed(() => columns.value.length >= 2);
 const chartType = computed(() => ['BAR', 'LINE', 'PIE'].includes(props.component.type)
   ? props.component.type as 'BAR' | 'LINE' | 'PIE' : undefined);
 </script>

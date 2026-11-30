@@ -19,6 +19,37 @@ describe('报表图表', () => {
     chart.renderEcharts.mockResolvedValue(null);
   });
 
+  it('饼图可切换数值指标，悬停使用所选指标的原始数据', async () => {
+    const wrapper = mount(ReportChart, { props: { type: 'PIE', columns: ['分类', '收入', '数量'], rows: [['甲', 12, 3], ['乙', 8, 5]] } });
+    await flushPromises();
+    expect(chart.renderEcharts.mock.calls.at(-1)?.[0].series[0].data).toEqual([{ name: '甲', value: 12 }, { name: '乙', value: 8 }]);
+    await wrapper.get('button:nth-child(2)').trigger('click');
+    await flushPromises();
+    const option = chart.renderEcharts.mock.calls.at(-1)?.[0];
+    expect(option.series[0].data).toEqual([{ name: '甲', value: 3 }, { name: '乙', value: 5 }]);
+    expect(option.tooltip.formatter({ dataIndex: 0, seriesIndex: 0, name: '甲' })).toContain('数量: 3');
+    expect(wrapper.get('button:nth-child(2)').attributes('aria-pressed')).toBe('true');
+    wrapper.unmount();
+  });
+
+  it('折线图同时展示多个指标并提供图例选择', async () => {
+    const wrapper = mount(ReportChart, { props: { type: 'LINE', columns: ['日期', '收入', '数量'], rows: [['今天', 12, 3]] } });
+    await flushPromises();
+    const option = chart.renderEcharts.mock.calls.at(-1)?.[0];
+    expect(option.series.map((item: { name: string }) => item.name)).toEqual(['收入', '数量']);
+    expect(option.legend.type).toBe('scroll');
+    expect(wrapper.find('.report-chart-metrics').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('多指标饼图拒绝列数不匹配的数据行', async () => {
+    const wrapper = mount(ReportChart, { props: { type: 'PIE', columns: ['分类', '收入', '数量'], rows: [['甲', 12]] } });
+    await flushPromises();
+    expect(wrapper.text()).toContain('分类数据不适合绘制图表');
+    expect(wrapper.find('[data-chart]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
   it('使用项目图表控件并禁用 HTML 提示', async () => {
     const wrapper = mount(ReportChart, {
       props: { type: 'BAR', columns: ['分类', '数值'], rows: [['甲', 12]] },

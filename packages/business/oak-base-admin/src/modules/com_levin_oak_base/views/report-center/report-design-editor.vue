@@ -1326,7 +1326,7 @@ function onGridDrop(event: DragEvent) {
           v-if="['BAR', 'LINE', 'PIE'].includes(component.type)"
           class="text-muted-foreground text-xs"
         >
-          图表按数据集字段顺序展示：第一列为分类，后续列为数值；饼图需且仅需一列非负数值。
+          图表按数据集字段顺序展示：第一列为分类，后续列为数值；饼图可切换指标，数值需非负。
         </p>
         <label
           v-if="['BAR', 'LINE', 'PIE'].includes(component.type)"

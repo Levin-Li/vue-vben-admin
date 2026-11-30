@@ -48,6 +48,7 @@ const runtime = shallowRef(createReportRuntime(props.page, props.query));
 const state = computed(() => runtime.value.state);
 defineExpose({ getParameters: () => ({ ...state.value.parameters }) });
 const exportTarget = ref<ReportRuntimePage['components'][number]>();
+const openData = ref<Record<string, boolean>>({});
 const exportFields = ref<Array<{ index: number; title: string; selected: boolean }>>([]);
 const exporting = ref(false);
 let exportGeneration = 0;
@@ -203,6 +204,7 @@ watch(
   () => [props.page, props.query, props.contextKey] as const,
   () => {
     exportGeneration += 1;
+    openData.value = {};
     exporting.value = false;
     exportTarget.value = undefined;
     runtime.value.dispose();
@@ -330,6 +332,9 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
         :title="component.title"
       >
         <div class="report-card-actions">
+          <button v-if="component.type !== 'TABLE' && component.type !== 'METRIC' && !component.showTable" type="button" class="report-icon-button" :title="openData[component.id] ? '收起数据' : '查看数据'" :aria-label="`${openData[component.id] ? '收起' : '查看'}${component.title}数据`" :aria-expanded="Boolean(openData[component.id])" :disabled="!state.components[component.id]?.result" @click="openData[component.id] = !openData[component.id]">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M10 10v9" /></svg>
+          </button>
           <button type="button" class="report-icon-button" title="刷新" :aria-label="`刷新${component.title}`" :disabled="state.missingRequired || state.components[component.id]?.loading" @click="refreshComponent(component.id)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.6 9a7 7 0 0 1 11.7-2L20 12M4 12l2.7 5A7 7 0 0 0 18.4 15" /></svg>
           </button>
@@ -368,11 +373,10 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
                 :rows="state.components[component.id]?.result?.rows || []"
                 :height="chartHeight(component)"
               />
-              <details
-                v-if="component.type !== 'TABLE' && !component.showTable"
+              <div
+                v-if="component.type !== 'TABLE' && !component.showTable && openData[component.id]"
                 class="report-data-details"
               >
-                <summary>查看数据</summary>
                 <Table
                   :columns="columns(component)"
                   :data-source="
@@ -382,9 +386,9 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
                   size="small"
                   :scroll="{ x: true }"
                 />
-              </details>
+              </div>
               <Table
-                v-else
+                v-if="component.type === 'TABLE' || component.showTable"
                 :columns="columns(component)"
                 :data-source="
                   rows(state.components[component.id]?.result?.rows || [])
@@ -475,7 +479,7 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
   border-left: 4px solid #7064f5;
   padding-left: 12px;
   color: #6258eb;
-  padding-right: 64px;
+  padding-right: 96px;
   font-size: var(--report-title-size, 16px);
 }
 .report-tone-lavender {
@@ -506,12 +510,6 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
 }
 .report-data-details {
   margin-top: 8px;
-}
-.report-data-details summary {
-  color: hsl(var(--muted-foreground));
-  cursor: pointer;
-  font-size: 12px;
-  margin-bottom: 8px;
 }
 .report-hint {
   color: hsl(var(--muted-foreground));

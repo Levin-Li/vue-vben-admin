@@ -22,7 +22,12 @@ const props = withDefaults(
 );
 const chartRef = ref<EchartsUIType>();
 const { renderEcharts, clearEcharts } = useEcharts(chartRef);
-const data = computed(() => chartData(props.type, props.columns, props.rows));
+const pieMetric = ref(1);
+watch(() => [props.type, props.columns] as const, () => { pieMetric.value = 1; });
+const data = computed(() => props.type === 'PIE'
+  ? chartData('PIE', [props.columns[0] || '', props.columns[pieMetric.value] || ''],
+      props.rows.map((row) => row.length === props.columns.length ? [row[0], row[pieMetric.value]] : []))
+  : chartData(props.type, props.columns, props.rows));
 const failed = ref(false);
 const colors = [
   '#6d5df5',
@@ -60,7 +65,7 @@ function tooltip(input: unknown) {
   if (!first) return '';
   const title = safeLabel(first.axisValueLabel ?? first.name);
   const lines = values.map((item) => {
-    const column = props.type === 'PIE' ? 1 : Number(item.seriesIndex) + 1;
+    const column = props.type === 'PIE' ? pieMetric.value : Number(item.seriesIndex) + 1;
     const value = props.rows[item.dataIndex]?.[column];
     const formatted = formatReportNumber(value, props.formats?.[column]);
     const label = safeLabel(
@@ -166,6 +171,9 @@ watch(
 </script>
 
 <template>
+  <div v-if="type === 'PIE' && columns.length > 2" class="report-chart-metrics" role="group" aria-label="饼图统计指标">
+    <button v-for="(column, index) in columns.slice(1)" :key="index" type="button" :aria-pressed="pieMetric === index + 1" @click="pieMetric = index + 1">{{ column }}</button>
+  </div>
   <div v-if="'error' in data" class="text-muted-foreground py-6 text-sm">
     {{ data.error }}
   </div>
@@ -174,3 +182,9 @@ watch(
   </div>
   <EchartsUI v-else ref="chartRef" :height="height" />
 </template>
+
+<style scoped>
+.report-chart-metrics { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.report-chart-metrics button { padding: 4px 9px; border: 1px solid hsl(var(--border)); border-radius: 6px; background: transparent; color: hsl(var(--muted-foreground)); cursor: pointer; }
+.report-chart-metrics button[aria-pressed='true'] { color: white; border-color: #7064f5; background: #7064f5; }
+</style>

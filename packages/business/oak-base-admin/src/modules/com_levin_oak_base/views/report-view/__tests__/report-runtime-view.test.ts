@@ -90,6 +90,24 @@ const stubs = {
 };
 
 describe('报表运行页面', () => {
+  it('图表数据默认隐藏，可通过标题图标展开和收起；直接显示数据表配置仍生效', async () => {
+    const chartPage: ReportRuntimePage = { ...page, parameters: [], components: [
+      { ...page.components[0]!, type: 'BAR', showTable: false },
+      { ...page.components[1]!, type: 'BAR', showTable: true },
+    ] };
+    const wrapper = mount(ReportRuntimeView, { props: { page: chartPage, query: async () => ({ rows: [['测试数据']], hasMore: false }), contextKey: 'test' }, global: { stubs: { ...stubs, ReportChart: true } } });
+    await flushPromises();
+    expect(wrapper.find('.report-data-details').exists()).toBe(false);
+    expect(wrapper.text().match(/测试数据/g)).toHaveLength(1);
+    const button = wrapper.get('[aria-label="查看one数据"]');
+    expect(button.attributes('aria-expanded')).toBe('false');
+    await button.trigger('click');
+    expect(wrapper.text().match(/测试数据/g)).toHaveLength(2);
+    expect(wrapper.get('[aria-label="收起one数据"]').attributes('aria-expanded')).toBe('true');
+    await wrapper.get('[aria-label="收起one数据"]').trigger('click');
+    expect(wrapper.find('.report-data-details').exists()).toBe(false);
+    wrapper.unmount();
+  });
   it('无筛选条件时隐藏空筛选栏，仍保留其他操作', async () => {
     const wrapper = mount(ReportRuntimeView, { props: { page: { ...page, parameters: [] }, query: async () => ({ rows: [], hasMore: false }), contextKey: 'test' }, slots: { actions: '<button>复制报表</button>' }, global: { stubs } });
     await flushPromises();
