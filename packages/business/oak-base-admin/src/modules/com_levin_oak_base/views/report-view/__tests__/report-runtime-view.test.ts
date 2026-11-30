@@ -97,14 +97,17 @@ describe('报表运行页面', () => {
     ] };
     const wrapper = mount(ReportRuntimeView, { props: { page: chartPage, query: async () => ({ rows: [['测试数据']], hasMore: false }), contextKey: 'test' }, global: { stubs: { ...stubs, ReportChart: true } } });
     await flushPromises();
-    expect(wrapper.find('.report-data-details').exists()).toBe(false);
+    expect(wrapper.findAll('.report-data-details')).toHaveLength(1);
     expect(wrapper.text().match(/测试数据/g)).toHaveLength(1);
+    expect(wrapper.get('[aria-label="收起two数据"]').attributes('aria-expanded')).toBe('true');
     const button = wrapper.get('[aria-label="查看one数据"]');
     expect(button.attributes('aria-expanded')).toBe('false');
     await button.trigger('click');
     expect(wrapper.text().match(/测试数据/g)).toHaveLength(2);
     expect(wrapper.get('[aria-label="收起one数据"]').attributes('aria-expanded')).toBe('true');
     await wrapper.get('[aria-label="收起one数据"]').trigger('click');
+    expect(wrapper.findAll('.report-data-details')).toHaveLength(1);
+    await wrapper.get('[aria-label="收起two数据"]').trigger('click');
     expect(wrapper.find('.report-data-details').exists()).toBe(false);
     wrapper.unmount();
   });

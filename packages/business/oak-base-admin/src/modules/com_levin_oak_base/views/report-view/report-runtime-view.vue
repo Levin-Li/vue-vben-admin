@@ -49,6 +49,9 @@ const state = computed(() => runtime.value.state);
 defineExpose({ getParameters: () => ({ ...state.value.parameters }) });
 const exportTarget = ref<ReportRuntimePage['components'][number]>();
 const openData = ref<Record<string, boolean>>({});
+function isDataOpen(component: ReportRuntimePage['components'][number]) {
+  return openData.value[component.id] ?? Boolean(component.showTable);
+}
 const exportFields = ref<Array<{ index: number; title: string; selected: boolean }>>([]);
 const exporting = ref(false);
 let exportGeneration = 0;
@@ -332,7 +335,7 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
         :title="component.title"
       >
         <div class="report-card-actions">
-          <button v-if="component.type !== 'TABLE' && component.type !== 'METRIC' && !component.showTable" type="button" class="report-icon-button" :title="openData[component.id] ? '收起数据' : '查看数据'" :aria-label="`${openData[component.id] ? '收起' : '查看'}${component.title}数据`" :aria-expanded="Boolean(openData[component.id])" :disabled="!state.components[component.id]?.result" @click="openData[component.id] = !openData[component.id]">
+          <button v-if="component.type !== 'TABLE' && component.type !== 'METRIC'" type="button" class="report-icon-button" :title="isDataOpen(component) ? '收起数据' : '查看数据'" :aria-label="`${isDataOpen(component) ? '收起' : '查看'}${component.title}数据`" :aria-expanded="isDataOpen(component)" :disabled="!state.components[component.id]?.result" @click="openData[component.id] = !isDataOpen(component)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M10 10v9" /></svg>
           </button>
           <button type="button" class="report-icon-button" title="刷新" :aria-label="`刷新${component.title}`" :disabled="state.missingRequired || state.components[component.id]?.loading" @click="refreshComponent(component.id)">
@@ -374,7 +377,7 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
                 :height="chartHeight(component)"
               />
               <div
-                v-if="component.type !== 'TABLE' && !component.showTable && openData[component.id]"
+                v-if="component.type !== 'TABLE' && isDataOpen(component)"
                 class="report-data-details"
               >
                 <Table
@@ -388,7 +391,7 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
                 />
               </div>
               <Table
-                v-if="component.type === 'TABLE' || component.showTable"
+                v-if="component.type === 'TABLE'"
                 :columns="columns(component)"
                 :data-source="
                   rows(state.components[component.id]?.result?.rows || [])
@@ -467,11 +470,11 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
   overflow: auto;
 }
 .report-card-auto { overflow: visible; }
-.report-card-actions { position: absolute; top: 18px; right: 18px; z-index: 1; display: flex; gap: 4px; opacity: 0; }
-.report-card:hover .report-card-actions, .report-card:focus-within .report-card-actions { opacity: 1; }
-@media (hover: none) { .report-card-actions { opacity: 1; } }
-.report-icon-button { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 4px; background: transparent; color: #6258eb; cursor: pointer; }
-.report-icon-button:hover, .report-icon-button:focus-visible { background: rgb(98 88 235 / 12%); }
+.report-card-actions { position: absolute; top: 18px; right: 18px; z-index: 1; display: flex; gap: 4px; }
+.report-icon-button { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 4px; background: transparent; color: #6258eb; cursor: pointer; opacity: 0; }
+.report-card:hover .report-icon-button, .report-card:focus-within .report-icon-button, .report-icon-button[aria-expanded='true'] { opacity: 1; }
+@media (hover: none) { .report-icon-button { opacity: 1; } }
+.report-icon-button:hover, .report-icon-button:focus-visible, .report-icon-button[aria-expanded='true'] { background: rgb(98 88 235 / 12%); }
 .report-icon-button:disabled { opacity: .45; cursor: default; }
 .report-icon-button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .report-export-field { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; }

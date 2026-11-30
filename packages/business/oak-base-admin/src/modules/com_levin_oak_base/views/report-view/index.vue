@@ -205,7 +205,9 @@ onBeforeUnmount(() => {
 <template>
   <div class="h-full">
     <Spin :spinning="loading" class="report-page-spin">
-      <Alert v-if="error" :message="error" type="warning" show-icon />
+      <div v-if="error" class="report-unavailable">
+        <Alert :message="error" type="warning" show-icon />
+      </div>
       <ReportRuntimeView
         v-else-if="page"
         :page="page"
@@ -245,5 +247,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .report-page-spin { height: 100%; }
-.report-page-spin :deep(.ant-spin-container) { min-height: 100%; }
+.report-page-spin :deep(.ant-spin-container) { position: relative; min-height: 100%; }
+.report-unavailable { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; }
+.report-unavailable :deep(.ant-alert) { width: min(100%, 480px); }
 </style>

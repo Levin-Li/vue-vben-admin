@@ -195,6 +195,7 @@ describe('具体报表入口', () => {
     await flushPromises();
     expect(wrapper.find('[data-report]').exists()).toBe(false);
     expect(wrapper.text()).toContain('报表不可用');
+    expect(wrapper.get('.report-unavailable').text()).toContain('报表不可用或当前账号无权访问');
     expect(access.accessMenus[0]?.children?.map((item) => item.path)).toEqual(['/menu/report-2']);
     wrapper.unmount();
   });
