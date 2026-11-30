@@ -45,6 +45,52 @@ const stubs = {
 };
 
 describe('报表可视化设计器', () => {
+  it('取消数据集编辑恢复名称、备注和字段配置', () => {
+    const design = reactive(newReportDesign('取消数据集'));
+    const dataset = addDataset(design, 'users');
+    dataset.title = '原名称'; dataset.remark = '原备注';
+    dataset.fields.push({ source: 'users', name: 'name', aggregation: 'NONE' });
+    const before = JSON.stringify(design);
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
+    const editor = wrapper.vm as unknown as { openDataset: (index: number) => void; closeDataset: (save: boolean) => void };
+    editor.openDataset(0);
+    dataset.title = '临时修改'; dataset.remark = '临时备注'; dataset.fields.splice(0, 1);
+    editor.closeDataset(false);
+    expect(JSON.stringify(design)).toBe(before);
+    wrapper.unmount();
+  });
+
+  it('取消新图表及其新建数据集不留下组件、行或数据集', () => {
+    const design = reactive(newReportDesign('取消图表'));
+    const before = JSON.stringify(design);
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
+    const editor = wrapper.vm as unknown as { beginAddChart: () => void; newDataset: (fromChart: boolean) => void;
+      closeDataset: (save: boolean) => void; closeChart: (save: boolean) => void };
+    editor.beginAddChart(); editor.newDataset(true);
+    design.datasets[0]!.fields.push({ source: 'users', name: 'name', aggregation: 'NONE' });
+    editor.closeDataset(true); editor.closeChart(false);
+    expect(JSON.stringify(design)).toBe(before);
+    wrapper.unmount();
+  });
+
+  it('删除数据集仅移除其嵌套图表和私有条件，保留其他图表及共享条件', () => {
+    const design = reactive(newReportDesign('删除数据集'));
+    const first = addDataset(design, 'users'); const second = addDataset(design, 'users');
+    const chart = addComponent(design, first.id); const remaining = addComponent(design, second.id);
+    const local = addParameter(design); local.owner = chart.id;
+    const shared = addParameter(design); chart.bindings.local = local.key; remaining.bindings.shared = shared.key;
+    design.layoutRows = [{ id: 'row1', type: 'HORIZONTAL', children: [
+      { id: 'group1', type: 'VERTICAL', children: [{ type: 'CHART', componentId: chart.id }] },
+      { type: 'CHART', componentId: remaining.id },
+    ] }];
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
+    (wrapper.vm as unknown as { removeDataset: (index: number) => void }).removeDataset(0);
+    expect(design.datasets.map((item) => item.id)).toEqual([second.id]);
+    expect(design.components.map((item) => item.id)).toEqual([remaining.id]);
+    expect(design.parameters.map((item) => item.key)).toEqual([shared.key]);
+    expect(remaining.bindings.shared).toBe(shared.key);
+    wrapper.unmount();
+  });
   it('页面背景可在渐变和图片模式间切换', async () => {
     const design = reactive(newReportDesign('背景'));
     const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
