@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue';
+import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAccessStore, useUserStore } from '@vben/runtime/stores';
 import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
@@ -39,7 +39,16 @@ const reviewPage = ref<ReportRuntimePage>();
 const reviewRemark = ref('');
 const historyTarget = ref<ReportVersion>();
 const historyVersions = ref<ReportPublicationVersion[]>([]);
+const historyColumns = [
+  { title: '发布序号', dataIndex: 'revision', key: 'revision', width: 90 },
+  { title: '草稿版本', dataIndex: 'draftVersion', key: 'draftVersion', width: 90 },
+  { title: '记录类型', key: 'kind', width: 110 },
+  { title: '记录时间', key: 'recordedAt', width: 180 },
+  { title: '操作人', key: 'operator', width: 150, ellipsis: true },
+  { title: '操作', key: 'action', width: 120 },
+];
 const reloadKey = ref(0);
+const crudPage = ref<{ reload: () => Promise<void> }>();
 const logsOpen = ref(false);
 const logs = ref<NonNullable<import('../../api/report-definition-management-service').ReportManagementInfo['flowLogs']>>([]);
 const busy = ref(false);
@@ -215,12 +224,20 @@ function statusLabel(status?: null | string) {
     Published: '已发布', Offline: '已下线', Archived: '已归档', Deleted: '已删除' } as Record<string, string>)[status || ''] || '未知';
 }
 function closeHistory() { closeDialogs(); }
+function formatHistoryTime(value?: null | string) {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(date);
+}
 function rollback(revision: number) {
   const target = historyTarget.value;
   if (!target || !writeEnabled.value || busy.value || !Number.isSafeInteger(revision) || revision < 1) return;
   const serial = generation;
   const request = dialogGeneration;
-  Modal.confirm({ title: `确认将历史版本 ${revision} 重新发布吗？`, onOk: async () => {
+  Modal.confirm({ title: `确认恢复历史版本 ${revision} 吗？`,
+    content: '恢复后将重新发布该版本，当前草稿不会被覆盖。', okText: '恢复并发布', cancelText: '取消', onOk: async () => {
     if (!writeEnabled.value || serial !== generation || request !== dialogGeneration || historyTarget.value !== target) return;
     const token = beginBusy();
     if (!token) return;
@@ -228,7 +245,7 @@ function rollback(revision: number) {
       await service.rollbackPublished(target, revision);
       if (serial !== generation || inactive) return;
       if (request === dialogGeneration && historyTarget.value === target) closeHistory();
-      reloadKey.value += 1; message.success('历史版本已重新发布');
+      reloadKey.value += 1; message.success('历史版本已恢复并发布');
     } finally { endBusy(token); }
   } });
 }
@@ -269,13 +286,20 @@ watch(context, () => {
 }, { immediate: true, flush: 'sync' });
 onDeactivated(() => { inactive = true; generation += 1; closeDialogs(); resetBusy(); writeEnabled.value = false; capabilityKnown.value = false; });
 onBeforeUnmount(() => { inactive = true; generation += 1; closeDialogs(); resetBusy(); });
-onActivated(() => { if (inactive) { inactive = false; void refreshCapabilities(); } });
+onActivated(() => {
+  if (!inactive) return;
+  inactive = false;
+  void refreshCapabilities();
+  // 保留现有表单和筛选状态，仅重新读取当前列表；身份切换已通过 key 清除旧组件。
+  const page = crudPage.value;
+  void nextTick(() => { if (!inactive && page === crudPage.value) void page?.reload(); });
+});
 </script>
 
 <template>
   <Alert v-if="!writeEnabled" type="info" show-icon
     :message="capabilityError ? '无法确认报表写入能力，当前只允许查看。' : capabilityKnown ? '当前报表写入暂不可用，可查看基本信息。' : '正在确认报表写入能力，确认前只允许查看。'" />
-  <DynamicCrudPage :key="reloadKey" :config="config" />
+  <DynamicCrudPage :key="reloadKey" ref="crudPage" :config="config" />
   <Modal :open="!!reviewPage" title="审核预览" width="90%" :footer="null" @cancel="closeReview">
     <ReportRuntimeView v-if="reviewPage && reviewTarget" :page="reviewPage" :context-key="JSON.stringify(reviewTarget)" :query="queryReview" />
     <Input.TextArea v-model:value="reviewRemark" :maxlength="512" placeholder="审核意见（可选）" />
@@ -284,22 +308,19 @@ onActivated(() => { if (inactive) { inactive = false; void refreshCapabilities()
       <Button v-if="hasPermission(buildApiMethodPermissions(service, 'approveReview'))" type="primary" :loading="busy" @click="decideReview(true)">通过并发布</Button>
     </div>
   </Modal>
-  <Modal :open="!!historyTarget" title="历史发布版本" :footer="null" @cancel="closeHistory">
-    <Table :data-source="historyVersions" row-key="revision" :pagination="false" :columns="[
-      { title: '发布序号', dataIndex: 'revision', key: 'revision' },
-      { title: '草稿版本', dataIndex: 'draftVersion', key: 'draftVersion' },
-      { title: '记录类型', key: 'kind' },
-      { title: '记录时间', dataIndex: 'recordedAt', key: 'recordedAt' },
-      { title: '操作人', dataIndex: 'operator', key: 'operator' },
-      { title: '操作', key: 'action' },
-    ]">
+  <Modal :open="!!historyTarget" title="历史发布版本" :footer="null" :width="880" @cancel="closeHistory">
+    <p class="history-hint">选择历史版本可恢复并重新发布，当前草稿不会被覆盖。</p>
+    <Table :data-source="historyVersions" row-key="revision" :pagination="false" :columns="historyColumns"
+      :scroll="{ x: 740 }" size="middle">
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'kind'">
           {{ record.baseline ? '历史基线' : record.rollbackFrom ? `回滚自 ${record.rollbackFrom}` : '发布' }}
         </template>
+        <template v-if="column.key === 'recordedAt'">{{ formatHistoryTime(record.recordedAt) }}</template>
+        <template v-if="column.key === 'operator'"><span :title="record.operator || '未知'">{{ record.operator || '—' }}</span></template>
         <template v-if="column.key === 'action'">
           <Button v-if="writeEnabled && hasPermission(buildApiMethodPermissions(service, 'rollbackPublished'))"
-            type="link" :loading="busy" @click="rollback(record.revision)">重新发布</Button>
+            type="link" :loading="busy" @click="rollback(record.revision)">恢复此版本</Button>
         </template>
       </template>
     </Table>
@@ -319,4 +340,5 @@ onActivated(() => { if (inactive) { inactive = false; void refreshCapabilities()
 
 <style scoped>
 .review-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.history-hint { color: var(--ant-color-text-secondary, #6b7280); margin-bottom: 12px; }
 </style>

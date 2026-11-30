@@ -1,6 +1,22 @@
 import type { CrudApiService } from '@levin/admin-framework/framework-commons/shared/types';
 import type { ReportDefinitionManagementService, ReportManagementInfo } from '../../api/report-definition-management-service';
 
+// 不同 JSON 转换器可能返回枚举名称或名称与中文描述的组合；未知值保留以便失败关闭。
+const reportStatusNames = new Map([
+  ['Draft-草稿', 'Draft'],
+  ['AuditPending-待审核', 'AuditPending'],
+  ['AuditRejected-审核拒绝', 'AuditRejected'],
+  ['Approved-审核通过', 'Approved'],
+  ['Published-已发布', 'Published'],
+  ['Offline-已下线', 'Offline'],
+  ['Archived-已存档', 'Archived'],
+  ['Deleted-已删除', 'Deleted'],
+]);
+
+function reportStatus(value?: string) {
+  return value ? reportStatusNames.get(value) ?? value : value;
+}
+
 // 标准 CRUD 只接触基本信息；设计内容和菜单绑定始终留在专用接口。
 function basicRecord(info: ReportManagementInfo) {
   return {
@@ -10,7 +26,7 @@ function basicRecord(info: ReportManagementInfo) {
     optimisticLock: info.optimisticLock,
     definitionVersion: info.definitionVersion,
     publishedVersion: info.publishedVersion,
-    draftReviewStatus: info.draftReviewStatus,
+    draftReviewStatus: reportStatus(info.draftReviewStatus),
     publishedOnline: info.publishedOnline,
   };
 }
@@ -25,7 +41,7 @@ export function createReportCrudAdapter(service: ReportDefinitionManagementServi
       return { ...page, items: (page.items || []).map((row) => ({
         reportId: row.reportId, name: row.name, orgId: row.orgId,
         definitionVersion: row.definitionVersion, publishedVersion: row.publishedVersion,
-        optimisticLock: row.optimisticLock, draftReviewStatus: row.draftReviewStatus,
+        optimisticLock: row.optimisticLock, draftReviewStatus: reportStatus(row.draftReviewStatus),
         publishedOnline: row.publishedOnline,
       })) };
     },

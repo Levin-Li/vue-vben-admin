@@ -13,7 +13,7 @@ import { backgroundImage, isReportColor, isReportGradient } from '../report-view
 // 创建页面只记录布局和声明式数据，不包含身份、SQL 或脚本。
 export function newReportDesign(title: string): ReportPageDesign {
   return {
-    background: {},
+    background: { color: '#ffffff', gradient: { from: '#ebf3ff', to: '#f4edff', direction: 'DIAGONAL' } },
     components: [],
     datasets: [],
     layout: 'GRID',
@@ -336,6 +336,8 @@ export function validateReportDesign(
     errors.push('请填写不超过 128 个字符的页面名称');
   if (design.background.image && !backgroundImage(design.background.image))
     errors.push('背景图片格式不受支持');
+  if (design.background.imageFit && (!design.background.image || !['COVER', 'CONTAIN', 'STRETCH', 'TILE'].includes(design.background.imageFit)))
+    errors.push('背景图片填充方式不受支持');
   if (design.background.color && !isReportColor(design.background.color)) errors.push('页面背景颜色格式不受支持');
   if (design.background.gradient && !isReportGradient(design.background.gradient)) errors.push('页面渐变配置不受支持');
   if (design.components.some((component) => (component.background?.color && !isReportColor(component.background.color))
@@ -525,6 +527,10 @@ export function validateReportDesign(
     componentKeys.add(component.id);
     if (!component.title.trim() || component.title.length > 128)
       errors.push('请填写有效的报表组件名称');
+    if (component.titleSize != null && (!Number.isInteger(component.titleSize) || component.titleSize < 12 || component.titleSize > 28))
+      errors.push(`组件 ${component.title} 的标题字号无效`);
+    if (component.heightMode != null && !['AUTO', 'FIXED'].includes(component.heightMode))
+      errors.push(`组件 ${component.title} 的高度模式无效`);
     const position = component.position;
     if (design.layout === 'GRID' && position.x + position.width > 12) {
       errors.push(`组件 ${component.title} 的横向位置超出 12 列`);

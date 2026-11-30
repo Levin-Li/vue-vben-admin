@@ -44,6 +44,28 @@ const stubs = {
 };
 
 describe('报表可视化设计器', () => {
+  it('新报表使用白色与渐变，旧背景未设置颜色时选择器显示白色', () => {
+    const design = reactive(newReportDesign('背景'));
+    expect(design.background).toMatchObject({ color: '#ffffff', gradient: { direction: 'DIAGONAL' } });
+    design.background = {};
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
+    expect((wrapper.get('input[aria-label="背景颜色"]').element as HTMLInputElement).value).toBe('#ffffff');
+    expect(design.background).toEqual({});
+    wrapper.unmount();
+  });
+
+  it('整页示例预览包含所有组件与页面筛选条件', () => {
+    const design = reactive(newReportDesign('整页'));
+    const parameter = addParameter(design); parameter.title = '所属组织';
+    const dataset = addDataset(design, 'users');
+    dataset.fields.push({ source: 'users', name: 'name', aggregation: 'NONE' });
+    addComponent(design, dataset.id); addComponent(design, dataset.id);
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
+    expect(wrapper.get('[aria-label="页面筛选条件预览"]').text()).toContain('所属组织');
+    expect(wrapper.findAll('[data-report-component]')).toHaveLength(2);
+    expect(wrapper.text()).toContain('保存后可通过“预览已保存草稿”查看实际数据');
+    wrapper.unmount();
+  });
   it('目录不可用时展示已配置的数据源标识', () => {
     const design = reactive(newReportDesign('只读'));
     const dataset = addDataset(design, 'users');
@@ -86,7 +108,7 @@ describe('报表可视化设计器', () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
     const warning = vi.spyOn(message, 'warning').mockImplementation(() => undefined as any);
     const wrapper = mount(ReportDesignEditor, { props: { modelValue: reactive(newReportDesign('预览')), catalog }, global: { stubs } });
-    await wrapper.findAll('button').find((item) => item.text() === '预览')!.trigger('click');
+    (wrapper.vm as unknown as { openDesignPreview: () => void }).openDesignPreview();
     expect(warning).toHaveBeenCalledWith('预览窗口被浏览器拦截，请允许弹出窗口后重试');
     wrapper.unmount(); open.mockRestore(); warning.mockRestore();
   });
@@ -209,7 +231,7 @@ describe('报表可视化设计器', () => {
     const component = addComponent(design, dataset.id);
     const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
     const preview = wrapper.get(`[data-report-component="${component.id}"]`);
-    expect(wrapper.text()).toContain('示例数据，仅用于预览样式');
+    expect(wrapper.text()).toContain('布局使用示例数据');
     expect(preview.text()).toContain('姓名');
     design.components[0]!.title = '实时标题';
     await flushPromises();
@@ -219,6 +241,7 @@ describe('报表可视化设计器', () => {
   });
   it('页面和图表可分别设置渐变并立即反映到预览', async () => {
     const design = reactive(newReportDesign('背景'));
+    delete design.background.gradient;
     const dataset = addDataset(design, 'users');
     dataset.fields.push({ source: 'users', name: 'name', aggregation: 'NONE' });
     const component = addComponent(design, dataset.id);
@@ -776,7 +799,7 @@ describe('报表可视化设计器', () => {
       { source: 'users', name: 'name', aggregation: 'NONE' },
     ]);
     expect(design.components[0]?.dataset).toBe(design.datasets[0]?.id);
-    expect(wrapper.text()).toContain('布局预览');
+    expect(wrapper.text()).toContain('整张报表预览');
   });
 
   it('选择合规背景图片并可移除，处理期间通知父页面禁止保存', async () => {

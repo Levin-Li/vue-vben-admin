@@ -126,13 +126,13 @@ async function acquireEditLease(reportId: string, generation: number) {
     if (!held) return;
     try {
       const renewed = await service.renewEditLease(held.reportId, held.leaseId);
-      if (editLease === held && !renewed) throw new Error('编辑租约已失效');
+      if (editLease === held && !renewed) throw new Error('设计占用已失效');
     } catch {
       if (editLease === held) {
         releaseEditLease();
         leaseUnavailable.value = true;
         refreshBlocked.value = true;
-        message.warning('编辑租约已失效，请保留内容并重新打开报表');
+        message.warning('设计占用已失效，请保留内容并重新打开设计页面');
       }
     }
   }, 30_000);
@@ -737,7 +737,7 @@ onBeforeUnmount(() => {
             @preview-saved-dataset="(id) => current && openPreview(current, id)"
           />
           <Alert v-if="refreshBlocked" type="warning" show-icon message="保存结果或草稿版本需要重新核对，请关闭后重新打开再保存。" />
-          <Alert v-if="leaseUnavailable" type="warning" show-icon message="无法取得或续期编辑锁，当前仅供查看；请稍后重新打开。" />
+          <Alert v-if="leaseUnavailable" type="warning" show-icon message="无法取得或续期设计占用，当前仅供查看；请稍后重新打开。" />
           <div class="flex justify-end gap-2">
             <Button
               v-if="canPreviewSaved"

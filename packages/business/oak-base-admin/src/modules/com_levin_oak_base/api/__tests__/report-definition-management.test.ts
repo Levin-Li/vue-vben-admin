@@ -50,6 +50,11 @@ describe('报表管理接口契约', () => {
       path: 'list',
       data: { pageIndex: 1, pageSize: 20 },
     });
+    await service.renewEditLease('report-1', 'lease-1');
+    expect(transport).toHaveBeenLastCalledWith({
+      method: 'POST', path: 'editLease/renew', timeout: 10_000,
+      data: { reportId: 'report-1', leaseId: 'lease-1' },
+    });
     await service.publish({
       reportId: 'report-1',
       expectedLock: 3,

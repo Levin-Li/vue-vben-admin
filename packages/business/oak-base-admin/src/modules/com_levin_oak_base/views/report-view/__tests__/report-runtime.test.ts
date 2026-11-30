@@ -35,6 +35,27 @@ function deferred<T>() {
 }
 
 describe('报表运行时共享参数', () => {
+  it('单组件刷新仅查询该组件，且旧参数结果不会覆盖新页面', async () => {
+    let resolveOld!: (value: { rows: unknown[][]; hasMore: boolean }) => void;
+    let delayed = false;
+    const query = vi.fn(async (id: string) => delayed && id === 'first'
+      ? await new Promise<{ rows: unknown[][]; hasMore: boolean }>((resolve) => { resolveOld = resolve; })
+      : { rows: [[id]], hasMore: false });
+    const runtime = createReportRuntime(page, query);
+    await runtime.refresh({ org: 'org-1' });
+    query.mockClear();
+    delayed = true;
+    const old = runtime.refreshComponent('first');
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query.mock.calls[0]?.[0]).toBe('first');
+    delayed = false;
+    await runtime.refresh({ org: 'org-2' });
+    resolveOld({ rows: [['旧结果']], hasMore: false });
+    await old;
+    expect(runtime.state.components.first?.result?.rows).toEqual([['first']]);
+    expect(runtime.state.components.second?.result?.rows).toEqual([['second']]);
+    runtime.dispose();
+  });
   it('页面和查询结果的设计快照不一致或缺失时不展示结果', async () => {
     const versioned = { ...page, snapshotId: 'page-version' };
     const query = vi.fn(async (id: string) => ({ rows: [[id]], hasMore: false,

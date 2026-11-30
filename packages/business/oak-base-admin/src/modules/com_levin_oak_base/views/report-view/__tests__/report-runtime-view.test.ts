@@ -90,6 +90,14 @@ const stubs = {
 };
 
 describe('报表运行页面', () => {
+  it('无筛选条件时隐藏空筛选栏，仍保留其他操作', async () => {
+    const wrapper = mount(ReportRuntimeView, { props: { page: { ...page, parameters: [] }, query: async () => ({ rows: [], hasMore: false }), contextKey: 'test' }, slots: { actions: '<button>复制报表</button>' }, global: { stubs } });
+    await flushPromises();
+    expect(wrapper.find('.report-parameters').exists()).toBe(false);
+    expect(wrapper.text()).toContain('复制报表');
+    expect(wrapper.text()).not.toContain('刷新');
+    wrapper.unmount();
+  });
   it('页面和图表分别显示配置的渐变背景', async () => {
     const gradientPage: ReportRuntimePage = { ...page, parameters: [],
       background: { gradient: { from: '#112233', to: '#ddeeff', direction: 'VERTICAL' } },
@@ -128,7 +136,7 @@ describe('报表运行页面', () => {
     const wrapper = mount(ReportRuntimeView, { props: { page: exportPage, query: async () => ({ rows: [['x', '1']], hasMore: false }),
       exportComponent, contextKey: 'user' }, global: { stubs } });
     await flushPromises();
-    await wrapper.findAll('button').find((button) => button.text() === '导出')!.trigger('click');
+    await wrapper.findAll('button').find((button) => button.attributes('title') === '导出')!.trigger('click');
     await wrapper.get('[aria-label="上移金额"]').trigger('click');
     await wrapper.get('[data-export-confirm]').trigger('click');
     await flushPromises();
@@ -151,7 +159,7 @@ describe('报表运行页面', () => {
       query: async () => ({ rows: [[null]], hasMore: false }), exportComponent, contextKey: 'user' }, global: { stubs } });
     await flushPromises();
     expect(wrapper.text()).toContain('—');
-    await wrapper.findAll('button').find((button) => button.text() === '导出')!.trigger('click');
+    await wrapper.findAll('button').find((button) => button.attributes('title') === '导出')!.trigger('click');
     await wrapper.get('[data-export-confirm]').trigger('click');
     await flushPromises();
     const options = excel.build.mock.calls[0]![0] as any;
@@ -166,7 +174,7 @@ describe('报表运行页面', () => {
       query: async () => ({ rows: [['数据']], hasMore: false }),
       exportComponent: async () => { throw new Error('内部堆栈和敏感路径'); } }, global: { stubs } });
     await flushPromises();
-    await wrapper.findAll('button').find((button) => button.text() === '导出')!.trigger('click');
+    await wrapper.findAll('button').find((button) => button.attributes('title') === '导出')!.trigger('click');
     await wrapper.get('[data-export-confirm]').trigger('click'); await flushPromises();
     expect(errorMessage).toHaveBeenCalledWith('发生服务器异常');
     wrapper.unmount(); errorMessage.mockRestore();
@@ -178,7 +186,7 @@ describe('报表运行页面', () => {
       query: async () => ({ rows: [['数据']], hasMore: false, snapshotId: 'old' }),
       exportComponent: async () => ({ title: '报表', columns: ['名称'], formats: [{ kind: 'PLAIN' as const }], rows: [['新数据']], snapshotId: 'new' }) }, global: { stubs } });
     await flushPromises();
-    await wrapper.findAll('button').find((button) => button.text() === '导出')!.trigger('click');
+    await wrapper.findAll('button').find((button) => button.attributes('title') === '导出')!.trigger('click');
     await wrapper.get('[data-export-confirm]').trigger('click');
     await flushPromises();
     expect(excel.download).not.toHaveBeenCalled();
@@ -201,7 +209,7 @@ describe('报表运行页面', () => {
     const wrapper = mount(ReportRuntimeView, { props: { page: exportPage, query: async () => ({ rows: [['x']], hasMore: false }),
       exportComponent: () => pending, contextKey: 'old-user' }, global: { stubs } });
     await flushPromises();
-    await wrapper.findAll('button').find((button) => button.text() === '导出')!.trigger('click');
+    await wrapper.findAll('button').find((button) => button.attributes('title') === '导出')!.trigger('click');
     await wrapper.get('[data-export-confirm]').trigger('click');
     await wrapper.setProps({ contextKey: 'new-user' });
     finish({ title: '报表', columns: ['名称'], formats: [{ kind: 'PLAIN' }], rows: [['旧数据']] });
@@ -218,10 +226,10 @@ describe('报表运行页面', () => {
     const wrapper = mount(ReportRuntimeView, { props: { page: exportPage, contextKey: 'user', exportComponent,
       query: async () => ({ rows: [['数据']], hasMore: false }) }, global: { stubs } });
     await wrapper.get('[data-org]').trigger('click'); await flushPromises();
-    await wrapper.findAll('button').find((button) => button.text() === '导出')!.trigger('click');
+    await wrapper.findAll('button').find((button) => button.attributes('title') === '导出')!.trigger('click');
     await wrapper.get('[data-export-confirm]').trigger('click');
     await wrapper.get('[data-org]').trigger('click'); await flushPromises();
-    await wrapper.findAll('button').find((button) => button.text() === '导出')!.trigger('click');
+    await wrapper.findAll('button').find((button) => button.attributes('title') === '导出')!.trigger('click');
     await wrapper.get('[data-export-confirm]').trigger('click');
     expect(exportComponent).toHaveBeenCalledTimes(2);
     pending[0]!({ title: '旧', columns: ['名称'], formats: [{ kind: 'PLAIN' }], rows: [['旧数据']] });
@@ -243,11 +251,11 @@ describe('报表运行页面', () => {
     const wrapper = mount(ReportRuntimeView, { props: { page: exportPage, contextKey: 'user', exportComponent,
       query: async () => ({ rows: [['数据']], hasMore: false }) }, global: { stubs } });
     await flushPromises();
-    await wrapper.findAll('button').find((button) => button.text() === '导出')!.trigger('click');
+    await wrapper.findAll('button').find((button) => button.attributes('title') === '导出')!.trigger('click');
     await wrapper.get('[data-export-confirm]').trigger('click');
     await wrapper.get('[data-export-cancel]').trigger('click');
     expect(wrapper.find('[data-export-confirm]').exists()).toBe(false);
-    await wrapper.findAll('button').find((button) => button.text() === '导出')!.trigger('click');
+    await wrapper.findAll('button').find((button) => button.attributes('title') === '导出')!.trigger('click');
     await wrapper.get('[data-export-confirm]').trigger('click');
     expect(exportComponent).toHaveBeenCalledTimes(2);
     pending[0]!({ title: '旧', columns: ['名称'], formats: [{ kind: 'PLAIN' }], rows: [['旧数据']] });
@@ -272,7 +280,7 @@ describe('报表运行页面', () => {
     await flushPromises();
     await wrapper.get('select[aria-label="状态"]').setValue('A');
     await flushPromises();
-    await wrapper.findAll('button').find((button) => button.text() === '导出')!.trigger('click');
+    await wrapper.findAll('button').find((button) => button.attributes('title') === '导出')!.trigger('click');
     await wrapper.get('[data-export-confirm]').trigger('click');
     await wrapper.get('select[aria-label="状态"]').setValue('B');
     await wrapper.get('select[aria-label="状态"]').setValue('A');
@@ -285,13 +293,13 @@ describe('报表运行页面', () => {
     excel.download.mockClear();
     let finish!: (value: { title: string; columns: string[]; formats: Array<{ kind: 'PLAIN' }>; rows: unknown[][] }) => void;
     const pending = new Promise<Parameters<typeof finish>[0]>((resolve) => { finish = resolve; });
-    const exportPage: ReportRuntimePage = { ...page, parameters: [], components: [page.components[0]!] };
+    const exportPage: ReportRuntimePage = { ...page, parameters: [page.parameters[1]!], components: [page.components[0]!] };
     const wrapper = mount(ReportRuntimeView, { props: { page: exportPage, query: async () => ({ rows: [['x']], hasMore: false }),
       exportComponent: () => pending, contextKey: 'user' }, global: { stubs } });
     await flushPromises();
-    await wrapper.findAll('button').find((button) => button.text() === '导出')!.trigger('click');
+    await wrapper.findAll('button').find((button) => button.attributes('title') === '导出')!.trigger('click');
     await wrapper.get('[data-export-confirm]').trigger('click');
-    await wrapper.findAll('button').find((button) => button.text() === '刷新报表')!.trigger('click');
+    await wrapper.findAll('button').find((button) => button.text() === '刷新')!.trigger('click');
     finish({ title: '报表', columns: ['名称'], formats: [{ kind: 'PLAIN' }], rows: [['旧数据']] });
     await flushPromises();
     expect(excel.download).not.toHaveBeenCalled();

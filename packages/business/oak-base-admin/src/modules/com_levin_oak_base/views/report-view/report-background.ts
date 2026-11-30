@@ -25,7 +25,7 @@ export function isReportGradient(value: unknown): value is { from: string; to: s
 /** 仅允许十六进制颜色及预定义方向，不拼接任意 CSS。 */
 export function reportBackground(value: unknown, overridePreset = false) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
-  const input = value as { color?: unknown; image?: unknown; gradient?: unknown };
+  const input = value as { color?: unknown; image?: unknown; gradient?: unknown; imageFit?: unknown };
   const color = isReportColor(input.color) ? input.color : undefined;
   const image = backgroundImage(input.image);
   const gradient = isReportGradient(input.gradient) ? input.gradient : undefined;
@@ -33,5 +33,14 @@ export function reportBackground(value: unknown, overridePreset = false) {
     : gradient?.direction === 'VERTICAL' ? '180deg' : gradient ? '135deg' : undefined;
   const linear = angle && gradient ? `linear-gradient(${angle}, ${gradient.from}, ${gradient.to})` : undefined;
   const layers = [image, linear].filter(Boolean).join(', ');
-  return { backgroundColor: color, backgroundImage: layers || (overridePreset && color ? 'none' : undefined) };
+  const result: { backgroundColor?: string; backgroundImage?: string; backgroundSize?: string; backgroundRepeat?: string; backgroundPosition?: string } =
+    { backgroundColor: color, backgroundImage: layers || (overridePreset && color ? 'none' : undefined) };
+  if (image) {
+    const fit = ['COVER', 'CONTAIN', 'STRETCH', 'TILE'].includes(String(input.imageFit)) ? input.imageFit : 'COVER';
+    const size = fit === 'CONTAIN' ? 'contain' : fit === 'STRETCH' ? '100% 100%' : fit === 'TILE' ? 'auto' : 'cover';
+    result.backgroundSize = linear ? `${size}, cover` : size;
+    result.backgroundRepeat = linear ? `${fit === 'TILE' ? 'repeat' : 'no-repeat'}, no-repeat` : fit === 'TILE' ? 'repeat' : 'no-repeat';
+    result.backgroundPosition = linear ? 'center, center' : 'center';
+  }
+  return result;
 }

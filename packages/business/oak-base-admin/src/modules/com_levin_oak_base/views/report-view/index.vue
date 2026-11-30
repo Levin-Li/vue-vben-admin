@@ -203,8 +203,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="p-4">
-    <Spin :spinning="loading">
+  <div class="h-full">
+    <Spin :spinning="loading" class="report-page-spin">
       <Alert v-if="error" :message="error" type="warning" show-icon />
       <ReportRuntimeView
         v-else-if="page"
@@ -242,3 +242,8 @@ onBeforeUnmount(() => {
     </Modal>
   </div>
 </template>
+
+<style scoped>
+.report-page-spin { height: 100%; }
+.report-page-spin :deep(.ant-spin-container) { min-height: 100%; }
+</style>

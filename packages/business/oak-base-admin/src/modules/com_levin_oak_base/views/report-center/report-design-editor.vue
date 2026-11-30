@@ -42,7 +42,7 @@ import {
   swapGridComponents,
   validateReportDesign,
 } from './report-design';
-import { backgroundImage, reportBackground } from '../report-view/report-background';
+import { backgroundImage, isReportColor, reportBackground } from '../report-view/report-background';
 import ReportDesignPreviewCard from './report-design-preview-card.vue';
 
 const props = defineProps<{
@@ -87,12 +87,11 @@ function openDesignPreview() {
     if (previewWindow === popup) { previewTarget.value = undefined; previewWindow = null; }
   }, { once: true });
 }
+defineExpose({ openDesignPreview });
 const backgroundError = ref('');
 let imageRevision = 0;
 const backgroundStyle = computed(() => ({
   ...reportBackground(design.value.background),
-  backgroundSize: 'cover',
-  backgroundPosition: 'center',
 }));
 onBeforeUnmount(() => {
   previewTarget.value = undefined;
@@ -106,12 +105,13 @@ function clearBackground() {
   imageRevision += 1;
   emit('image-pending', false);
   delete design.value.background.image;
+  delete design.value.background.imageFit;
   backgroundError.value = '';
 }
 
 // 渐变只由两个颜色和固定方向组成，避免保存任意样式。
 function defaultGradient(): ReportGradient {
-  return { from: '#eef5ff', to: '#f5efff', direction: 'DIAGONAL' };
+  return { from: '#ebf3ff', to: '#f4edff', direction: 'DIAGONAL' };
 }
 function setPageGradient(enabled: boolean) {
   if (enabled) design.value.background.gradient = defaultGradient();
@@ -651,6 +651,9 @@ function removeParameter(index: number) {
 function parameterIsBound(key: string) {
   return design.value.components.some((component) => Object.values(component.bindings).includes(key));
 }
+function parameterBindingCount(key: string) {
+  return design.value.components.filter((component) => Object.values(component.bindings).includes(key)).length;
+}
 
 function setComponentDataset(component: ReportComponent, dataset: string) {
   if (component.dataset === dataset) return;
@@ -772,8 +775,7 @@ function onGridDrop(event: DragEvent) {
 
 <template>
   <div class="report-design-workspace" data-testid="report-design-editor">
-    <Button type="primary" @click="openDesignPreview">预览</Button>
-    <div class="report-design-controls space-y-4">
+    <div class="report-design-controls space-y-3">
     <Alert
       v-if="errors.length > 0"
       type="warning"
@@ -781,7 +783,7 @@ function onGridDrop(event: DragEvent) {
       :message="errors[0]"
     />
     <!-- 图片随草稿和发布版本保存，后端再次验证内容及尺寸。 -->
-    <section class="bg-card rounded-lg border p-4">
+    <section class="bg-card rounded-lg border p-3">
       <h3 class="mb-3 font-semibold">页面样式</h3>
       <div class="flex flex-wrap items-center gap-3">
         <span>页面名称</span>
@@ -806,10 +808,11 @@ function onGridDrop(event: DragEvent) {
         />
         <span>背景颜色</span>
         <input
-          v-model="design.background.color"
+          :value="isReportColor(design.background.color) ? design.background.color.slice(0, 7) : '#ffffff'"
           :disabled="disabled"
           aria-label="背景颜色"
           type="color"
+          @input="design.background.color = ($event.target as HTMLInputElement).value"
         />
         <label class="flex items-center gap-1">
           <Switch :checked="!!design.background.gradient" :disabled="disabled" aria-label="页面背景渐变" size="small" @change="(value) => setPageGradient(value === true)" />页面渐变
@@ -835,6 +838,12 @@ function onGridDrop(event: DragEvent) {
           @click="clearBackground"
           >移除图片</Button
         >
+        <label v-if="design.background.image" class="flex items-center gap-2">
+          图片填充
+          <Select v-model:value="design.background.imageFit" :disabled="disabled" class="w-36" aria-label="背景图片填充方式"
+            :options="[{ label: '铺满（可能裁剪）', value: 'COVER' }, { label: '完整显示', value: 'CONTAIN' },
+              { label: '拉伸', value: 'STRETCH' }, { label: '平铺', value: 'TILE' }]" :placeholder="'铺满（默认）'" />
+        </label>
       </div>
       <p class="text-muted-foreground mt-2 text-xs">
         PNG 或 JPEG，不超过 256 KiB，宽高均不超过 2048 像素。
@@ -848,13 +857,14 @@ function onGridDrop(event: DragEvent) {
     </section>
 
     <!-- 共享条件由页面定义，组件各自绑定到数据集筛选项。 -->
-    <section class="bg-card rounded-lg border p-4">
+    <section class="bg-card rounded-lg border p-3">
       <div class="mb-3 flex items-center justify-between">
-        <h3 class="font-semibold">页面共享条件</h3>
+        <h3 class="font-semibold">页面筛选条件</h3>
         <Button :disabled="disabled" @click="addParameter(design)">
           添加条件
         </Button>
       </div>
+      <p class="text-muted-foreground mb-3 text-xs">例如按时间或组织筛选：先在这里添加条件，再到各报表组件中选择要关联的筛选项。</p>
       <div
         v-for="(parameter, index) in design.parameters"
         :key="parameter.key"
@@ -886,8 +896,9 @@ function onGridDrop(event: DragEvent) {
             v-model:checked="parameter.requiredForAll"
             :disabled="disabled"
             size="small"
-          />所有报表联动</label
+          />所有组件都要使用</label
         >
+        <span class="text-muted-foreground text-xs">已关联 {{ parameterBindingCount(parameter.key) }} 个组件</span>
         <Popconfirm
           title="移除后将解除组件绑定，需要重新配置。确认移除？"
           :disabled="disabled || !parameterIsBound(parameter.key)"
@@ -900,12 +911,12 @@ function onGridDrop(event: DragEvent) {
         </Popconfirm>
       </div>
       <p v-if="design.parameters.length === 0" class="text-muted-foreground">
-        可添加时间、组织等供多个报表共享的条件。
+        尚未添加页面筛选条件。
       </p>
     </section>
 
     <!-- 数据集按受信目录逐步选择主来源、多表关联、字段和筛选项。 -->
-    <section class="bg-card rounded-lg border p-4">
+    <section class="bg-card rounded-lg border p-3">
       <div class="mb-3 flex items-center justify-between">
         <h3 class="font-semibold">数据集</h3>
         <Button
@@ -1219,7 +1230,7 @@ function onGridDrop(event: DragEvent) {
     </section>
 
     <!-- 每个组件明确选择数据集并绑定页面共享参数。 -->
-    <section class="bg-card rounded-lg border p-4">
+    <section class="bg-card rounded-lg border p-3">
       <div class="mb-3 flex items-center justify-between">
         <h3 class="font-semibold">报表组件</h3>
         <Button
@@ -1247,6 +1258,21 @@ function onGridDrop(event: DragEvent) {
             :disabled="disabled"
             class="w-36"
             :options="componentTypes"
+          /><Select
+            v-model:value="component.titleSize"
+            :disabled="disabled"
+            class="w-28"
+            aria-label="标题字号"
+            placeholder="标题字号"
+            :options="[12, 14, 16, 18, 20, 24, 28].map((size) => ({ label: `${size}px`, value: size }))"
+          /><Select
+            v-if="design.layout === 'GRID'"
+            v-model:value="component.heightMode"
+            :disabled="disabled"
+            class="w-32"
+            aria-label="图表高度"
+            placeholder="高度自适应"
+            :options="[{ label: '高度自适应', value: 'AUTO' }, { label: '固定高度', value: 'FIXED' }]"
           /><Select
             :value="component.tone || 'NEUTRAL'"
             :disabled="disabled"
@@ -1380,9 +1406,15 @@ function onGridDrop(event: DragEvent) {
     <!-- 预览只使用示例数据；拖动卡片直接更新草稿布局。 -->
     <Teleport :to="previewTarget || 'body'" :disabled="!previewTarget">
     <section v-show="previewTarget" class="report-design-preview bg-card rounded-lg border p-4">
-      <h3 class="mb-2 font-semibold">实时预览（布局预览）</h3>
-      <p class="text-muted-foreground mb-3 text-xs">示例数据，仅用于预览样式；保存后可预览实际数据。</p>
+      <h3 class="mb-2 font-semibold">整张报表预览</h3>
+      <p class="text-muted-foreground mb-3 text-xs">当前未保存的布局使用示例数据；保存后可通过“预览已保存草稿”查看实际数据。</p>
       <div class="mb-3 font-medium" data-testid="report-preview-title">{{ design.title || '未命名报表' }}</div>
+      <div v-if="design.parameters.length" class="report-preview-parameters" aria-label="页面筛选条件预览">
+        <label v-for="parameter in design.parameters" :key="parameter.key">
+          <span>{{ parameter.title || '未命名条件' }}{{ parameter.required ? '（必填）' : '' }}</span>
+          <input disabled placeholder="保存后可使用" />
+        </label>
+      </div>
       <div
         v-if="design.layout === 'GRID'"
         data-testid="report-grid-preview"
@@ -1421,7 +1453,7 @@ function onGridDrop(event: DragEvent) {
         v-else
         data-testid="report-canvas-preview"
         class="relative min-h-96 overflow-auto rounded-md border border-dashed"
-        :style="{ ...backgroundStyle, height: '520px' }"
+        :style="backgroundStyle"
         @dragover.prevent
         @drop.prevent="onCanvasDrop"
       >
@@ -1458,5 +1490,10 @@ function onGridDrop(event: DragEvent) {
 <style scoped>
 .report-design-workspace { display: grid; gap: 16px; align-items: start; }
 .report-design-controls, .report-design-preview { min-width: 0; }
+.report-design-controls > section { box-shadow: 0 1px 3px rgb(15 23 42 / 4%); }
+.report-design-controls h3 { margin-bottom: 8px; font-weight: 600; }
 .report-design-dataset-label { position: absolute; right: 8px; bottom: 4px; left: 8px; overflow: hidden; color: #8190a5; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.report-preview-parameters { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+.report-preview-parameters label { display: flex; flex-direction: column; gap: 4px; }
+.report-preview-parameters input { min-width: 150px; padding: 6px 8px; border: 1px solid #d9d9d9; border-radius: 6px; background: #fff; }
 </style>

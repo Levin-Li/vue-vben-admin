@@ -6,6 +6,7 @@
     "paths": {
       "@report-role-dialog": ["./role-dialog.d.ts"],
       "pinia": ["../packages/runtime/node_modules/pinia"],
+      "vue-router": ["../packages/business/oak-base-admin/node_modules/vue-router"],
       "ant-design-vue": ["../packages/business/oak-base-admin/node_modules/ant-design-vue"],
       "ant-design-vue/*": ["../packages/business/oak-base-admin/node_modules/ant-design-vue/*"]
     }

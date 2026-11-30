@@ -1,4 +1,4 @@
-import type { AdminBackendRouteMapping } from '@levin/admin-framework';
+import type { AdminBackendRouteMapping } from '../../../module-contract';
 
 import type { RouteRecordStringComponent } from '@vben/runtime/types';
 
@@ -255,9 +255,18 @@ function convertLeafRoute(
     fixedQuery && Object.keys(fixedQuery).length > 0,
   );
   const independentEntry = hasFixedQuery || isSeparatePageEntry;
+  let instancePath: string | undefined;
+  if (!fixedQueryError && independentEntry && mapping?.menuInstancePath) {
+    const { prefix, parameter } = mapping.menuInstancePath;
+    const value = fixedQuery?.[parameter];
+    if (!/^\/menu\/[a-z][a-z0-9-]*$/.test(prefix) || !/^[A-Za-z][A-Za-z0-9_]*$/.test(parameter)
+      || typeof value !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(value)) {
+      fixedQueryError = '独立页面菜单标识无效';
+    } else instancePath = `${prefix}/${encodeURIComponent(value)}`;
+  }
   const routePath =
     independentEntry || fixedQueryError
-      ? `/menu/${encodeURIComponent(item.id || normalizedPath)}`
+      ? instancePath || `/menu/${encodeURIComponent(item.id || normalizedPath)}`
       : mapping?.path || finalPath;
   if (fixedQueryError) {
     return {
@@ -315,7 +324,7 @@ function convertLeafRoute(
       component: mapping.viewPath,
       meta: {
         ...(independentEntry
-          ? { fixedQuery, sourcePagePath: mapping.path }
+          ? { fixedQuery, sourcePagePath: mapping.path, ...(instancePath ? { menuInstanceId: item.id } : {}) }
           : {}),
         crudResource: mapping.resource,
         authority: toAuthority(item),
@@ -472,6 +481,24 @@ export function buildMenuRoutes(
   const routes = backendMenus
     .map((item) => convertMenuNode(item, lookup))
     .filter(Boolean) as RouteRecordStringComponent[];
+
+  // 不允许多个菜单占用同一业务实例地址，避免路由覆盖和身份混淆。
+  const instances = new Map<string, RouteRecordStringComponent[]>();
+  function collectInstances(items: RouteRecordStringComponent[]) {
+    for (const route of items) {
+      if (route.meta?.menuInstanceId) instances.set(route.path, [...(instances.get(route.path) || []), route]);
+      if (route.children) collectInstances(route.children as RouteRecordStringComponent[]);
+    }
+  }
+  collectInstances(routes);
+  for (const duplicates of instances.values()) if (duplicates.length > 1) {
+    duplicates.forEach((route, index) => {
+      route.path = `/menu/invalid-${encodeURIComponent(String(route.meta?.menuInstanceId))}-${index}`;
+      route.name = toRouteName(route.path);
+      route.component = NOT_FOUND_PAGE_COMPONENT;
+      route.meta = { ...route.meta, title: route.meta?.title || '无效菜单', hideInMenu: true, fixedQueryError: '多个菜单绑定同一业务实例' };
+    });
+  }
 
   const existingPaths = collectRoutePaths(routes);
 

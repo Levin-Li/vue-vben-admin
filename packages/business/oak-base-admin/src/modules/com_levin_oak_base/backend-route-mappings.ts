@@ -1,5 +1,9 @@
 import type { AdminBackendRouteMapping } from '@levin/admin-framework';
 
+type ReportAwareRouteMapping = AdminBackendRouteMapping & {
+  menuInstancePath?: { prefix: string; parameter: string };
+};
+
 import {
   buildAdminPageOperations,
   getServiceMeta,
@@ -9,6 +13,7 @@ import {
   oakBaseAdminCrudResources,
   oakPaymentMenuGroup,
   oakReportCenterMenuGroup,
+  oakReportViewMenuGroup,
   oakWorkflowMenuGroup,
   oakWorkflowResources,
 } from './admin-crud';
@@ -265,7 +270,7 @@ function createCrudBackendRouteMapping(
   };
 }
 
-export const oakBaseAdminBackendRouteMappings: AdminBackendRouteMapping[] = [
+export const oakBaseAdminBackendRouteMappings: ReportAwareRouteMapping[] = [
   {
     description: reportDesignerPageMeta.description,
     hideInMenu: true,
@@ -283,7 +288,8 @@ export const oakBaseAdminBackendRouteMappings: AdminBackendRouteMapping[] = [
     description: reportViewPageMeta.description,
     hideInMenu: true,
     icon: 'lucide:chart-no-axes-combined',
-    menuGroup: oakReportCenterMenuGroup,
+    menuGroup: oakReportViewMenuGroup,
+    menuInstancePath: { prefix: '/menu/report', parameter: 'reportId' },
     operations: buildAdminPageOperations(oakBaseApi.reportRuntimeService),
     path: '/clob/V1/ReportView',
     onlyRequireAuthenticated: true,

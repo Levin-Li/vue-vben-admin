@@ -749,6 +749,39 @@ describe('更新保留原记录的租户定位上下文', () => {
 });
 
 describe('标准 crud 的属性组策略', () => {
+  it.each(['本地版本检查', '服务端冲突'])('%s失败时保留编辑内容和窗口', async (kind) => {
+    const conflict = new Error('报表状态或版本已变化，请重新读取');
+    const update = vi.fn(async () => {
+      if (kind === '服务端冲突') showApiErrorMessage(conflict.message, conflict);
+      throw conflict;
+    });
+    const wrapper = shallowMount(CrudPage, {
+      global: { config: { errorHandler: () => {} } },
+      props: { config: config({
+        apiService: { update },
+        fields: [{ key: 'name', label: '名称', form: true }],
+        dataAttrPolicyProvider: () => ({ ...policy(), restricted: false, groups: [], nodes: {},
+          requestRoots: [], responseRoot: null, viewRoots: { request: [], response: [] } }),
+      }) },
+    });
+    await flushPromises();
+    const vm = setupState(wrapper);
+    await vm.handleEdit({ id: '1', name: '原名称', amount: 500 });
+    vm.formState.name = '尚未保存的名称';
+    mocks.error.mockClear();
+    await vm.handleSubmit();
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(vm.formState.name).toBe('尚未保存的名称');
+    expect(vm.modalOpen).toBe(true);
+    expect(vm.submitting).toBe(false);
+    expect(mocks.error).toHaveBeenCalledTimes(1);
+    if (kind === '服务端冲突') {
+      expect(mocks.error).toHaveBeenCalledWith(expect.objectContaining({ content: conflict.message }));
+    } else {
+      expect(mocks.error).toHaveBeenCalledWith(conflict.message);
+    }
+  });
+
   it('保存请求没有服务端提示时使用统一兜底', async () => {
     const create = vi.fn().mockRejectedValue({ response: { data: {} } });
     const wrapper = shallowMount(CrudPage, {

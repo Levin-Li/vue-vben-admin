@@ -27,4 +27,15 @@ describe('报表背景图片样式', () => {
       { from: '#123456', to: '#abcdef', direction: 'HORIZONTAL', extra: 'x' },
     ]) expect(reportBackground({ gradient }).backgroundImage).toBeUndefined();
   });
+
+  it('图片按所选方式填充，并保持旧配置默认铺满', () => {
+    const image = 'data:image/png;base64,YWJj';
+    expect(reportBackground({ image }).backgroundSize).toBe('cover');
+    expect(reportBackground({ image, imageFit: 'CONTAIN' }).backgroundSize).toBe('contain');
+    expect(reportBackground({ image, imageFit: 'STRETCH' }).backgroundSize).toBe('100% 100%');
+    expect(reportBackground({ image, imageFit: 'TILE' }).backgroundRepeat).toBe('repeat');
+    expect(reportBackground({ image, imageFit: 'toString' }).backgroundSize).toBe('cover');
+    expect(reportBackground({ image, imageFit: 'TILE', gradient: { from: '#eef5ff', to: '#f5efff', direction: 'DIAGONAL' } }).backgroundRepeat)
+      .toBe('repeat, no-repeat');
+  });
 });

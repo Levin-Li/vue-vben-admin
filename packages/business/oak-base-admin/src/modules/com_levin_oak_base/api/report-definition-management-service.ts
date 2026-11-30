@@ -104,12 +104,14 @@ export interface ReportComponent {
   position: { height: number; width: number; x: number; y: number };
   title: string;
   tone?: 'AMBER' | 'LAVENDER' | 'NEUTRAL' | 'ROSE';
+  titleSize?: number;
+  heightMode?: 'AUTO' | 'FIXED';
   showTable?: boolean;
   type: 'BAR' | 'LINE' | 'METRIC' | 'PIE' | 'TABLE';
 }
 
 export interface ReportPageDesign {
-  background: { color?: string; gradient?: ReportGradient; image?: string };
+  background: { color?: string; gradient?: ReportGradient; image?: string; imageFit?: 'COVER' | 'CONTAIN' | 'STRETCH' | 'TILE' };
   components: ReportComponent[];
   datasets: ReportDataset[];
   layout: 'CANVAS' | 'GRID';
@@ -241,7 +243,7 @@ export class ReportDefinitionManagementService extends RequestService {
 
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '更新' })
   async renewEditLease(reportId: string, leaseId: string): Promise<boolean> {
-    return this.post<boolean>('editLease/renew', { data: { reportId, leaseId }, ...(this.silentErrors ? { __silentError: true } : {}) });
+    return this.post<boolean>('editLease/renew', { data: { reportId, leaseId }, timeout: 10_000, ...(this.silentErrors ? { __silentError: true } : {}) });
   }
 
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '更新' })

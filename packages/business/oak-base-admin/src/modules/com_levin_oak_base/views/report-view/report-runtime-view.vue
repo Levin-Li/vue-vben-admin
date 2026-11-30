@@ -123,6 +123,12 @@ function refresh(parameters: Readonly<Record<string, string>>) {
   exportTarget.value = undefined;
   void runtime.value.refresh(parameters);
 }
+function refreshComponent(id: string) {
+  exportGeneration += 1;
+  exporting.value = false;
+  exportTarget.value = undefined;
+  void runtime.value.refreshComponent(id);
+}
 function change(key: string, value: string) {
   refresh({ ...state.value.parameters, [key]: value });
 }
@@ -165,6 +171,7 @@ function metric(component: ReportRuntimePage['components'][number]) {
   );
 }
 function chartHeight(component: ReportRuntimePage['components'][number]) {
+  if (props.page.layout === 'GRID' && component.heightMode !== 'FIXED') return '260px';
   const total = pageHeight(component);
   return `${Math.max(120, Math.min(360, total - 100))}px`;
 }
@@ -181,6 +188,7 @@ function position(component: ReportRuntimePage['components'][number]) {
         gridRow: `${y + 1} / span ${h}`,
         // 窄屏会变为纵向排列，保持与桌面网格一致的从上到下、从左到右顺序。
         order: y * 12 + x,
+        ...(component.heightMode === 'FIXED' ? { maxHeight: `${h * 52 - 12}px` } : {}),
       }
     : {
         position: 'absolute' as const,
@@ -217,7 +225,7 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
     class="report-runtime"
     :style="reportBackground(page.background)"
   >
-    <div class="report-parameters">
+    <div v-if="page.parameters.length" class="report-parameters">
       <label v-for="parameter in page.parameters" :key="parameter.key">
         <span
           v-text="
@@ -295,10 +303,11 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
         />
       </label>
       <Button class="report-refresh" @click="refresh(state.parameters)">
-        刷新报表
+        刷新
       </Button>
       <slot name="actions"></slot>
     </div>
+    <div v-else class="report-actions"><slot name="actions"></slot></div>
     <Alert
       v-if="state.missingRequired"
       type="info"
@@ -316,10 +325,18 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
         v-for="component in page.components"
         :key="component.id"
         class="report-card"
-        :class="`report-tone-${(component.tone || 'NEUTRAL').toLowerCase()}`"
-        :style="{ ...position(component), ...reportBackground(component.background, true) }"
+        :class="[`report-tone-${(component.tone || 'NEUTRAL').toLowerCase()}`, { 'report-card-auto': page.layout === 'GRID' && component.heightMode !== 'FIXED' }]"
+        :style="{ ...position(component), ...reportBackground(component.background, true), '--report-title-size': `${component.titleSize || 16}px` }"
         :title="component.title"
       >
+        <div class="report-card-actions">
+          <button type="button" class="report-icon-button" title="刷新" :aria-label="`刷新${component.title}`" :disabled="state.missingRequired || state.components[component.id]?.loading" @click="refreshComponent(component.id)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.6 9a7 7 0 0 1 11.7-2L20 12M4 12l2.7 5A7 7 0 0 0 18.4 15" /></svg>
+          </button>
+          <button v-if="exportComponent" type="button" class="report-icon-button" title="导出" :aria-label="`导出${component.title}`" :disabled="state.missingRequired" @click="openExport(component)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 17v3h14v-3" /></svg>
+          </button>
+        </div>
         <Spin :spinning="state.components[component.id]?.loading || false">
           <!-- 图表单独显示失败状态，不影响其他组件。 -->
           <div v-if="state.components[component.id]?.versionMismatch" role="alert" class="text-destructive p-3">报表已更新，请重新打开报表。</div>
@@ -329,9 +346,6 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
             class="text-destructive p-3"
           >报表加载失败或无权访问</div>
           <template v-else-if="state.components[component.id]?.result">
-            <div v-if="exportComponent" class="report-export">
-              <Button size="small" @click="openExport(component)">导出</Button>
-            </div>
             <div v-if="component.type === 'METRIC'" class="report-metric">
               <Tooltip
                 v-if="metric(component).hint"
@@ -407,7 +421,7 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
 <style scoped>
 .report-runtime {
   min-height: 100%;
-  padding: 24px;
+  padding: 12px;
   background-size: cover;
   background-position: center;
 }
@@ -431,10 +445,12 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
 .report-refresh {
   margin-left: auto;
 }
+.report-actions:empty { display: none; }
+.report-actions:not(:empty) { display: flex; justify-content: flex-end; margin-bottom: 12px; }
 .report-grid {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  grid-auto-rows: 40px;
+  grid-auto-rows: minmax(40px, auto);
   gap: 12px;
 }
 .report-canvas {
@@ -442,15 +458,25 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
   overflow: auto;
 }
 .report-card {
+  position: relative;
   min-width: 0;
   overflow: auto;
 }
-.report-export { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+.report-card-auto { overflow: visible; }
+.report-card-actions { position: absolute; top: 18px; right: 18px; z-index: 1; display: flex; gap: 4px; opacity: 0; }
+.report-card:hover .report-card-actions, .report-card:focus-within .report-card-actions { opacity: 1; }
+@media (hover: none) { .report-card-actions { opacity: 1; } }
+.report-icon-button { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 4px; background: transparent; color: #6258eb; cursor: pointer; }
+.report-icon-button:hover, .report-icon-button:focus-visible { background: rgb(98 88 235 / 12%); }
+.report-icon-button:disabled { opacity: .45; cursor: default; }
+.report-icon-button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .report-export-field { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; }
 .report-card :deep(h3) {
   border-left: 4px solid #7064f5;
   padding-left: 12px;
   color: #6258eb;
+  padding-right: 64px;
+  font-size: var(--report-title-size, 16px);
 }
 .report-tone-lavender {
   background: linear-gradient(115deg, #eef5ff 0%, #fff 55%, #f5efff 100%);

@@ -1,10 +1,10 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { Modal } from 'ant-design-vue';
-import { reactive } from 'vue';
+import { defineComponent, h, KeepAlive, onMounted, reactive, ref } from 'vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({ capabilities: vi.fn(), reviewPage: vi.fn(), reviewQuery: vi.fn(),
-  submitReview: vi.fn(), approveReview: vi.fn(), rejectReview: vi.fn(), deleteDraft: vi.fn(), history: vi.fn(), offline: vi.fn(), online: vi.fn(), getDraft: vi.fn() }));
+  submitReview: vi.fn(), approveReview: vi.fn(), rejectReview: vi.fn(), deleteDraft: vi.fn(), history: vi.fn(), rollbackPublished: vi.fn(), offline: vi.fn(), online: vi.fn(), getDraft: vi.fn() }));
 const accessState = reactive({ accessCodes: [] as string[], accessToken: 'session-one' });
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@vben/runtime/stores', () => ({ useUserStore: () => ({ userInfo: { id: 'reviewer' } }), useAccessStore: () => accessState }));
@@ -16,6 +16,7 @@ vi.mock('../../../api/report-menu-service', () => ({ ReportMenuService: class {}
 vi.mock('../report-crud-config', () => ({ createReportCrudConfig: () => ({ rowActions: [] }) }));
 
 import Page from '../index.vue';
+import { createReportCrudAdapter } from '../report-crud-adapter';
 
 describe('报表审核预览', () => {
   beforeEach(() => {
@@ -26,6 +27,83 @@ describe('报表审核预览', () => {
     state.history.mockResolvedValue([{ revision: 1, draftVersion: 2, baseline: true }]);
     state.offline.mockResolvedValue(undefined);
     state.getDraft.mockResolvedValue({ flowLogs: [{ occurTime: '2026-11-29 10:00', operator: '审核人', action: '审核通过', beforeStatus: 'AuditPending', afterStatus: 'Approved', remark: '同意' }] });
+  });
+
+  it('历史版本提供明确恢复动作并保留服务端版本校验', async () => {
+    state.history.mockResolvedValue([{ revision: 1, draftVersion: 2, recordedAt: '2026-11-30T08:23:45Z', operator: 'fixture-user', baseline: false }]);
+    state.rollbackPublished.mockResolvedValue(undefined);
+    let confirmation: any;
+    const confirm = vi.spyOn(Modal, 'confirm').mockImplementation((options: any) => {
+      confirmation = options; return { destroy: vi.fn(), update: vi.fn() } as any;
+    });
+    try {
+      const wrapper = mount(Page, { global: { stubs: {
+        DynamicCrudPage: { name: 'DynamicCrudPage', props: ['config'], template: '<div />' },
+        AAlert: true, AModal: { props: ['open'], template: '<div v-if="open"><slot /></div>' },
+        ATable: { props: ['dataSource', 'columns'], template: '<div><template v-for="column in columns" :key="column.key"><slot name="bodyCell" :column="column" :record="dataSource[0]" /></template></div>' },
+        AButton: { emits: ['click'], template: '<button @click="$emit(\'click\')"><slot /></button>' }, ATextarea: true,
+      } } });
+      await flushPromises();
+      const config = wrapper.findComponent({ name: 'DynamicCrudPage' }).props('config') as any;
+      await config.rowActions.find((item: any) => item.displayKey === 'report:history')
+        .handler({ reportId: 'report-1', optimisticLock: 7, definitionVersion: 3, publishedVersion: 2 });
+      await flushPromises();
+      expect(wrapper.text()).toContain('当前草稿不会被覆盖');
+      expect(wrapper.text()).not.toContain('2026-11-30T08:23:45Z');
+      await wrapper.findAll('button').find((item) => item.text() === '恢复此版本')!.trigger('click');
+      expect(confirmation.content).toContain('当前草稿不会被覆盖');
+      expect(state.rollbackPublished).not.toHaveBeenCalled();
+      await confirmation.onOk();
+      expect(state.rollbackPublished).toHaveBeenCalledWith({ reportId: 'report-1', expectedLock: 7, expectedDefinitionVersion: 3 }, 1);
+      wrapper.unmount();
+    } finally { confirm.mockRestore(); }
+  });
+
+  it('标准管理页从后台返回时重新加载列表，首次打开不重复加载', async () => {
+    let mounts = 0;
+    let reloads = 0;
+    const showing = ref(true);
+    const crud = defineComponent({ name: 'DynamicCrudPage', props: ['config'], setup(_props, { expose }) {
+      const formValue = ref('');
+      onMounted(() => { mounts += 1; });
+      expose({ reload: () => { reloads += 1; } });
+      return () => h('input', { value: formValue.value,
+        onInput: (event: Event) => { formValue.value = (event.target as HTMLInputElement).value; } });
+    } });
+    const host = defineComponent({ setup: () => () => h(KeepAlive, null, () => showing.value ? h(Page) : null) });
+    const wrapper = mount(host, { global: { stubs: {
+      DynamicCrudPage: crud, ReportRuntimeView: true, AAlert: true, AModal: true, ATable: true, AButton: true, ATextarea: true,
+    } } });
+    await flushPromises();
+    expect(mounts).toBe(1);
+    expect(reloads).toBe(0);
+    await wrapper.get('input').setValue('尚未提交');
+    showing.value = false;
+    await flushPromises();
+    showing.value = true;
+    await flushPromises();
+    expect(mounts).toBe(1);
+    expect(reloads).toBe(1);
+    expect((wrapper.get('input').element as HTMLInputElement).value).toBe('尚未提交');
+    wrapper.unmount();
+  });
+
+  it('列表收到名称与描述组合时显示审核入口，未知状态不显示', async () => {
+    const wrapper = mount(Page, { global: { stubs: {
+      DynamicCrudPage: { name: 'DynamicCrudPage', props: ['config'], template: '<div />' },
+      ReportRuntimeView: true, AAlert: true, AModal: true, ATable: true, AButton: true, ATextarea: true,
+    } } });
+    await flushPromises();
+    const adapter = createReportCrudAdapter({ list: vi.fn().mockResolvedValue({ items: [
+      { reportId: 'report-1', draftReviewStatus: 'AuditPending-待审核' },
+      { reportId: 'report-2', draftReviewStatus: 'AuditPending-错误' },
+    ] }) } as any);
+    const rows = (await adapter.list!({})).items;
+    const config = wrapper.findComponent({ name: 'DynamicCrudPage' }).props('config') as any;
+    const action = config.rowActions.find((item: any) => item.displayKey === 'report:review');
+    expect(action.visible(rows[0])).toBe(true);
+    expect(action.visible(rows[1])).toBe(false);
+    wrapper.unmount();
   });
 
   it('从列表固定待审版本加载预览，并以相同版本查询组件', async () => {

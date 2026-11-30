@@ -51,6 +51,16 @@ function grouped(
 }
 
 describe('authorized menu display groups', () => {
+  it('按来源页面归组已授权的动态实例，不移动未授权实例', () => {
+    const paths = ['/menu/report/a', '/menu/report/b'];
+    const mappingForReport = mapping('/clob/V1/ReportView');
+    const routes = [route(paths[0]!, { sourcePagePath: mappingForReport.path }),
+      route(paths[1]!, { sourcePagePath: mappingForReport.path, menuRouteForbidden: true })];
+    const output = groupAccessibleMenus([base(paths.map((path) => leaf(path)))], [mappingForReport], routes);
+    const target = output[0]!.children!.find((item) => item.path === group.path)!;
+    expect(target.children?.map((item) => item.path)).toEqual([paths[0]]);
+    expect(output[0]!.children!.some((item) => item.path === paths[1])).toBe(true);
+  });
   it('moves six existing leaves across groups, preserves their original order and removes emptied directories', () => {
     const paths = [
       '/definition',

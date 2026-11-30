@@ -54,7 +54,8 @@ describe('报表中心导航', () => {
       onlyRequireAuthenticated: true,
       sourceFilePath: 'modules/com_levin_oak_base/views/report-view/index.vue',
       viewPath: '/system/com_levin_oak_base/report-view/index.vue',
-      menuGroup: { path: '/clob/V1/index/groups/报表中心' },
+      menuGroup: { parentPath: '/clob/V1/index/groups/报表中心', path: '/clob/V1/index/groups/报表中心/报表', title: '报表' },
+      menuInstancePath: { prefix: '/menu/report', parameter: 'reportId' },
     });
     expect(oakBaseAdminPageMap['/system/com_levin_oak_base/report-view/index.vue']).toBeTypeOf('function');
   });
@@ -68,9 +69,21 @@ describe('报表中心导航', () => {
         viewPath: mapping.viewPath, params: { reportId: 'b' }, pageType: 'LocalPage', actionType: 'TabPanel' },
     ] }], [mapping]);
     const group = menus.find((item) => item.path === '/reports')!;
-    expect(group.children?.map((item) => item.path)).toEqual(['/menu/report-a', '/menu/report-b']);
+    expect(group.children?.map((item) => item.path)).toEqual(['/menu/report/a', '/menu/report/b']);
     type RouteNode = { path: string; children?: RouteNode[] };
-    const filtered = omitReportMenu<RouteNode>([{ path: '/reports', children: group.children!.map((item) => ({ path: item.path })) }], '/menu/report-a');
-    expect(filtered[0]?.children?.map((item) => item.path)).toEqual(['/menu/report-b']);
+    const filtered = omitReportMenu<RouteNode>([{ path: '/reports', children: group.children!.map((item) => ({ path: item.path })) }], '/menu/report/a');
+    expect(filtered[0]?.children?.map((item) => item.path)).toEqual(['/menu/report/b']);
+  });
+
+  it('同一报表被多个菜单绑定时不注册可访问的实例路由', () => {
+    const mapping = oakBaseAdminBackendRouteMappings.find((item) => item.path === '/clob/V1/ReportView')!;
+    const routes = buildMenuRoutes([{ id: 'reports', path: '/reports', children: [
+      { id: 'one', path: '/clob/V1/ReportView/0123456789abcdef0123456789abcdef', viewPath: mapping.viewPath,
+        params: { reportId: 'same' }, pageType: 'LocalPage', actionType: 'TabPanel' },
+      { id: 'two', path: '/clob/V1/ReportView/abcdef0123456789abcdef0123456789', viewPath: mapping.viewPath,
+        params: { reportId: 'same' }, pageType: 'LocalPage', actionType: 'TabPanel' },
+    ] }], [mapping]);
+    const children = routes.find((item) => item.path === '/reports')!.children!;
+    expect(children.every((item) => item.path !== '/menu/report/same' && item.meta?.hideInMenu === true)).toBe(true);
   });
 });

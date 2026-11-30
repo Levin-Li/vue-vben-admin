@@ -52,7 +52,7 @@ const chartType = computed(() => ['BAR', 'LINE', 'PIE'].includes(props.component
 
 <template>
   <!-- 复用运行页面板和图表；示例值只用于说明样式。 -->
-  <AnalysisChartCard class="design-preview-card" :class="`design-tone-${(component.tone || 'NEUTRAL').toLowerCase()}`" :style="reportBackground(component.background, true)" :title="component.title || '未命名报表'">
+  <AnalysisChartCard class="design-preview-card" :class="`design-tone-${(component.tone || 'NEUTRAL').toLowerCase()}`" :style="{ ...reportBackground(component.background, true), '--report-title-size': `${component.titleSize || 16}px` }" :title="component.title || '未命名报表'">
     <div v-if="!fields.length" class="design-preview-empty">请选择数据集和展示字段</div>
     <div v-else-if="component.type === 'METRIC'" class="design-preview-metric">{{ metric }}</div>
     <ReportChart v-else-if="component.type !== 'TABLE' && chartReady && chartType" :type="chartType" :columns="columns" :rows="rows" :formats="formats" height="180px" />
@@ -72,7 +72,7 @@ const chartType = computed(() => ['BAR', 'LINE', 'PIE'].includes(props.component
 .design-tone-lavender { background: linear-gradient(115deg, #eef5ff 0%, #fff 55%, #f5efff 100%); border-color: #d7d0ff; }
 .design-tone-rose { background: linear-gradient(115deg, #fff1f1 0%, #fff 64%, #f9f5ff 100%); border-color: #f2dfe5; }
 .design-tone-amber { background: linear-gradient(115deg, #fff7e6 0%, #fff 65%, #f6fbfb 100%); border-color: #f4dfb7; }
-.design-preview-card :deep(h3) { border-left: 4px solid #7064f5; padding-left: 12px; color: #6258eb; }
+.design-preview-card :deep(h3) { border-left: 4px solid #7064f5; padding-left: 12px; color: #6258eb; font-size: var(--report-title-size, 16px); }
 :global(.dark) .design-tone-lavender, :global(.dark) .design-tone-rose, :global(.dark) .design-tone-amber { background: hsl(var(--card)); border-color: hsl(var(--border)); }
 .design-preview-metric { padding: 24px 0; font-size: 28px; font-weight: 600; }
 .design-preview-empty { padding: 24px 0; color: #8190a5; }

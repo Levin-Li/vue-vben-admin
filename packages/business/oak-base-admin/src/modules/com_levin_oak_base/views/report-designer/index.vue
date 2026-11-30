@@ -36,10 +36,11 @@ const context = computed(() => JSON.stringify({ userEpoch: userEpoch.value, perm
 const current = ref<ReportManagementInfo>();
 const catalog = ref<ReportSourceCatalog>({ sources: [], relations: [] });
 const design = ref<ReportPageDesign>(newReportDesign('新报表'));
+const designEditor = ref<{ openDesignPreview: () => void }>();
 const loading = ref(false);
 const saving = ref(false);
 const readonly = ref(true);
-const readonlyNotice = ref('无法取得或续期编辑锁，当前仅供查看；请稍后重新打开。');
+const readonlyNotice = ref('无法取得或续期设计占用，当前仅供查看；请稍后重新打开。');
 const blocked = ref(false);
 const imagePending = ref(false);
 const error = ref('');
@@ -58,6 +59,10 @@ let previewGeneration = 0;
 let inactive = false;
 let lease: { reportId: string; id: string } | undefined;
 let timer: ReturnType<typeof setInterval> | undefined;
+let releasePending: Promise<void> = Promise.resolve();
+let loadedContext = '';
+let loadedReportId = '';
+let unresolvedSave = false;
 
 // 同一编辑页面只持有自己的租约；关闭和身份切换均尝试释放。
 function releaseLease() {
@@ -65,7 +70,13 @@ function releaseLease() {
   timer = undefined;
   const held = lease;
   lease = undefined;
-  if (held) void service.releaseEditLease(held.reportId, held.id).catch(() => {});
+  if (held) {
+    let deadline: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<void>((resolve) => { deadline = setTimeout(resolve, 3000); });
+    const release = service.releaseEditLease(held.reportId, held.id).then(() => {}).catch(() => {});
+    releasePending = Promise.race([release, timeout]).finally(() => { if (deadline) clearTimeout(deadline); });
+  }
+  return releasePending;
 }
 
 async function acquireLease(id: string, serial: number) {
@@ -79,14 +90,18 @@ async function acquireLease(id: string, serial: number) {
   timer = setInterval(async () => {
     const held = lease;
     if (!held) return;
+    let deadline: ReturnType<typeof setTimeout> | undefined;
     try {
-      if (!await service.renewEditLease(held.reportId, held.id)) throw new Error('租约已失效');
+      const timeout = new Promise<never>((_, reject) => {
+        deadline = setTimeout(() => reject(new Error('设计占用续期超时')), 10_000);
+      });
+      if (!await Promise.race([service.renewEditLease(held.reportId, held.id), timeout])) throw new Error('设计占用已失效');
     } catch {
       if (lease === held) {
         releaseLease(); readonly.value = true; blocked.value = true;
-        message.warning('编辑租约已失效，请保留内容并重新打开报表');
+        message.warning('设计占用已失效，请保留内容并重新打开设计页面');
       }
-    }
+    } finally { if (deadline) clearTimeout(deadline); }
   }, 30_000);
   return true;
 }
@@ -96,12 +111,13 @@ async function load() {
   const serial = ++generation;
   // 旧报表或旧身份下的预览及在途响应不能留在新上下文中。
   closePreview();
-  releaseLease();
+  const releasing = releaseLease();
   current.value = undefined;
+  unresolvedSave = false;
   saving.value = false;
   loading.value = false;
   readonly.value = true;
-  readonlyNotice.value = '无法取得或续期编辑锁，当前仅供查看；请稍后重新打开。';
+  readonlyNotice.value = '无法取得或续期设计占用，当前仅供查看；请稍后重新打开。';
   blocked.value = false;
   error.value = '';
   previewAvailable.value = false;
@@ -109,6 +125,9 @@ async function load() {
   if (!reportId.value || reportId.value.length > 64) { error.value = '请从报表管理进入设计页面'; return; }
   loading.value = true;
   try {
+    // 等待旧持有者释放，避免新请求与仍在途的释放互相竞争；等待有界。
+    await releasing;
+    if (serial !== generation || inactive) return;
     const capabilities = await service.capabilities().catch(() => ({ writeEnabled: false, savedPreviewEnabled: false }));
     if (serial !== generation || inactive) return;
     previewAvailable.value = capabilities.savedPreviewEnabled === true;
@@ -116,15 +135,15 @@ async function load() {
     const canReadCatalog = hasPermission(buildApiMethodPermissions(service, 'catalog'));
     catalogUnavailable.value = !canReadCatalog;
     if (!capabilities.writeEnabled) readonlyNotice.value = '当前报表写入暂不可用，设计仅供查看。';
-    else if (!canEdit) readonlyNotice.value = '当前账号没有报表编辑权限，设计仅供查看。';
+    else if (!canEdit) readonlyNotice.value = '当前账号无权修改报表设计，设计仅供查看。';
     else if (!canReadCatalog) readonlyNotice.value = '当前账号无法查看数据源目录，设计仅供查看。';
     if (capabilities.writeEnabled && canEdit && canReadCatalog) {
       try { if (!await acquireLease(reportId.value, serial)) return; }
       catch (cause) {
         if (serial !== generation) return;
         readonly.value = true;
-        if (getApiErrorMessage(cause) === '报表正在被其他人编辑，请稍后重试') {
-          readonlyNotice.value = '报表正在被其他人编辑，当前仅供查看；请稍后重新打开。';
+        if (getApiErrorMessage(cause) === '报表设计正在被其他人占用，请稍后重试') {
+          readonlyNotice.value = '报表设计正在被其他人占用，当前仅供查看；请稍后重新打开。';
         }
       }
     }
@@ -132,6 +151,8 @@ async function load() {
       canReadCatalog ? service.catalog() : Promise.resolve({ sources: [], relations: [] })]);
     if (serial !== generation || inactive) return;
     current.value = draft;
+    loadedContext = context.value;
+    loadedReportId = reportId.value;
     catalog.value = available;
     design.value = draft.draft ? structuredClone(draft.draft) : newReportDesign(draft.name);
     savedSnapshot.value = JSON.stringify(design.value);
@@ -210,29 +231,43 @@ function confirmLeave() {
 onBeforeRouteLeave(confirmLeave);
 onBeforeRouteUpdate((to, from) => to.query.reportId === from.query.reportId ? true : confirmLeave());
 watch([reportId, context], () => { if (!inactive) void load(); }, { immediate: true, flush: 'sync' });
-onDeactivated(() => { inactive = true; generation += 1; saving.value = false; releaseLease(); closePreview(); if (current.value) { readonly.value = true; blocked.value = true; } });
-onActivated(() => { if (inactive) { inactive = false; if (!current.value) void load(); } });
+onDeactivated(() => {
+  inactive = true; generation += 1;
+  if (saving.value) unresolvedSave = true;
+  saving.value = false; releaseLease(); closePreview();
+  if (current.value) { readonly.value = true; blocked.value = true; }
+});
+onActivated(() => {
+  if (!inactive) return;
+  inactive = false;
+  // 有未保存内容时保留画布；身份或范围变化时先清除旧上下文并重新授权。
+  if (!current.value || loadedContext !== context.value || loadedReportId !== reportId.value
+      || (!unresolvedSave && JSON.stringify(design.value) === savedSnapshot.value)) void load();
+});
 onBeforeUnmount(() => { inactive = true; generation += 1; releaseLease(); closePreview(); });
 </script>
 
 <template>
-  <Page title="报表设计" description="配置数据集、共享条件与报表布局。">
-    <div class="space-y-4 p-4">
-      <Button @click="router.push('/clob/V1/ReportDefinitionManagement')">返回报表管理</Button>
-      <Alert v-if="error" type="error" show-icon :message="error" />
-      <Alert v-if="current && readonly" type="warning" show-icon :message="readonlyNotice" />
-      <Alert v-if="current && catalogUnavailable" type="info" show-icon message="无数据源目录权限，部分名称将显示为标识。" />
-      <Alert v-if="blocked" type="warning" show-icon message="保存结果或租约需要重新核对，请保留内容并重新打开。" />
+  <Page>
+    <div class="report-designer-shell">
+      <div class="report-designer-toolbar">
+        <Button @click="router.push('/clob/V1/ReportDefinitionManagement')">返回报表管理</Button>
+        <strong v-if="current">{{ current.name }}</strong>
+        <Alert v-if="error" class="report-designer-notice" type="error" show-icon :message="error" />
+        <Alert v-if="current && readonly && !blocked" class="report-designer-notice" type="warning" show-icon :message="readonlyNotice" />
+        <Alert v-if="current && catalogUnavailable" class="report-designer-notice" type="info" show-icon message="无数据源目录权限，部分名称将显示为标识。" />
+        <Alert v-if="blocked" class="report-designer-notice" type="warning" show-icon message="保存结果或租约需要重新核对，请保留内容并重新打开。" />
+        <div v-if="current" class="report-designer-actions">
+          <Button @click="designEditor?.openDesignPreview()">预览整张报表（示例数据）</Button>
+          <Button v-if="canPreview" :disabled="saving" @click="preview()">预览已保存草稿</Button>
+          <Button type="primary" :loading="saving" :disabled="readonly || blocked || imagePending" @click="save">保存设计</Button>
+        </div>
+      </div>
       <Spin :spinning="loading || saving">
         <template v-if="current">
-          <h2 class="font-medium">{{ current.name }}</h2>
-          <ReportDesignEditor v-model="design" :catalog="catalog" :disabled="readonly || blocked || saving"
+          <ReportDesignEditor ref="designEditor" v-model="design" :catalog="catalog" :disabled="readonly || blocked || saving"
             :allow-saved-data-preview="canPreview" @image-pending="imagePending = $event"
             @preview-saved-dataset="preview" />
-          <div class="flex justify-end gap-2">
-            <Button v-if="canPreview" :disabled="saving" @click="preview()">预览已保存草稿</Button>
-            <Button type="primary" :loading="saving" :disabled="readonly || blocked || imagePending" @click="save">保存设计</Button>
-          </div>
         </template>
       </Spin>
     </div>
@@ -241,3 +276,11 @@ onBeforeUnmount(() => { inactive = true; generation += 1; releaseLease(); closeP
     </Modal>
   </Page>
 </template>
+
+<style scoped>
+.report-designer-shell { padding: 12px; }
+.report-designer-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; padding: 8px; border: 1px solid hsl(var(--border)); border-radius: 8px; background: hsl(var(--card)); }
+.report-designer-notice { flex: 1 1 220px; padding: 4px 10px; }
+.report-designer-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+@media (max-width: 640px) { .report-designer-actions { margin-left: 0; } }
+</style>

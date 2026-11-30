@@ -12,6 +12,7 @@ export function groupAccessibleMenus(
 ): MenuRecordRaw[] {
   // 只读授权后的路由索引，403、隐藏、禁用及其子页面均不参与搬移。
   const routeAccess = new Map<string, boolean>();
+  const routeSourcePages = new Map<string, string>();
   const pageParents = new Set<string>();
   function indexRoutes(items: RouteRecordRaw[], visible = true) {
     for (const route of items) {
@@ -25,6 +26,7 @@ export function groupAccessibleMenus(
         route.path,
         (routeAccess.get(route.path) ?? true) && allowed,
       );
+      if (typeof route.meta?.sourcePagePath === 'string') routeSourcePages.set(route.path, route.meta.sourcePagePath);
       if (
         route.component ||
         route.meta?.preserveComponentWhenChildren ||
@@ -81,7 +83,7 @@ export function groupAccessibleMenus(
         if (
           allowed &&
           !menu.children?.length &&
-          paths.has(menu.path) &&
+          (paths.has(menu.path) || paths.has(routeSourcePages.get(menu.path) || '')) &&
           routeAccess.get(menu.path) === true
         ) {
           if (!seen.has(menu.path)) {

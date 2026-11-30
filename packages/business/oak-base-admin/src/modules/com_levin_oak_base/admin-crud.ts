@@ -668,6 +668,14 @@ export const oakReportCenterMenuGroup = {
   title: '报表中心',
 };
 
+/** 已授权的具体报表在报表中心下按独立目录展示。 */
+export const oakReportViewMenuGroup = {
+  icon: 'lucide:chart-column',
+  parentPath: oakReportCenterMenuGroup.path,
+  path: `${oakReportCenterMenuGroup.path}/报表`,
+  title: '报表',
+};
+
 export const oakWorkflowMenuGroup = {
   icon: 'lucide:git-branch',
   parentPath: '/clob/V1/index',

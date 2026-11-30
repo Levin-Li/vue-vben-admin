@@ -3,6 +3,22 @@ import type { ReportDefinitionManagementService } from '../../../api/report-defi
 import { createReportCrudAdapter } from '../report-crud-adapter';
 
 describe('报表基本信息 CRUD 适配', () => {
+  it('兼容已知状态的名称与中文组合，未知状态不放开操作', async () => {
+    const values = ['Draft-草稿', 'AuditPending-待审核', 'AuditRejected-审核拒绝', 'Approved-审核通过',
+      'Published-已发布', 'Offline-已下线', 'Archived-已存档', 'Deleted-已删除', 'AuditPending-错误', 'Draft'];
+    const service = {
+      list: vi.fn().mockResolvedValue({ items: values.map((draftReviewStatus) => ({ draftReviewStatus })) }),
+      getDraft: vi.fn().mockResolvedValue({ draftReviewStatus: 'AuditRejected-审核拒绝' }),
+    };
+    const adapter = createReportCrudAdapter(service as unknown as ReportDefinitionManagementService);
+    const page = await adapter.list!({});
+    expect(page.items.map((item: { draftReviewStatus?: string }) => item.draftReviewStatus)).toEqual([
+      'Draft', 'AuditPending', 'AuditRejected', 'Approved', 'Published', 'Offline', 'Archived', 'Deleted',
+      'AuditPending-错误', 'Draft',
+    ]);
+    expect(await adapter.retrieve!({ reportId: 'report' })).toMatchObject({ draftReviewStatus: 'AuditRejected' });
+  });
+
   it('只转发业务允许的字段，并拒绝过期的编辑版本', async () => {
     const service = {
       list: vi.fn().mockResolvedValue({ items: [{ reportId: 'report', name: '原名称', menuId: 'menu', optimisticLock: 4,
@@ -29,5 +45,19 @@ describe('报表基本信息 CRUD 适配', () => {
     await expect(adapter.update!({ reportId: 'report', optimisticLock: 3, name: '旧版本' })).rejects.toThrow('已被修改');
     await expect(adapter.update!({ reportId: 'report', name: '缺少版本' })).rejects.toThrow('版本不可用');
     expect(service.updateBasic).toHaveBeenCalledTimes(1);
+  });
+
+  it('保存期间发生冲突时原样返回错误，不重试或替换用户版本', async () => {
+    const conflict = { response: { status: 409, data: { msg: '报表状态或版本已变化，请重新读取' } } };
+    const service = {
+      getDraft: vi.fn().mockResolvedValue({ reportId: 'report', optimisticLock: 4, definitionVersion: 3 }),
+      updateBasic: vi.fn().mockRejectedValue(conflict),
+    };
+    const adapter = createReportCrudAdapter(service as unknown as ReportDefinitionManagementService);
+    await expect(adapter.update!({ reportId: 'report', optimisticLock: 4, name: '尚未保存的名称' })).rejects.toBe(conflict);
+    expect(service.getDraft).toHaveBeenCalledTimes(1);
+    expect(service.updateBasic).toHaveBeenCalledTimes(1);
+    expect(service.updateBasic).toHaveBeenCalledWith({ reportId: 'report', expectedLock: 4,
+      expectedDefinitionVersion: 3, name: '尚未保存的名称' });
   });
 });

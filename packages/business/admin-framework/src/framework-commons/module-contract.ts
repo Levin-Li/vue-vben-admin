@@ -42,6 +42,8 @@ export interface AdminBackendRouteMapping {
   icon: string;
   /** 后端菜单映射后的本地页面是否保留标签实例状态。 */
   keepAlive?: boolean;
+  /** 为菜单固定参数创建独立地址；参数只取自已授权菜单，不从 URL 接受。 */
+  menuInstancePath?: { prefix: string; parameter: string };
   /** 仅在授权完成后调整菜单显示位置，不改变路由或后端菜单。 */
   menuGroup?: {
     icon?: string;

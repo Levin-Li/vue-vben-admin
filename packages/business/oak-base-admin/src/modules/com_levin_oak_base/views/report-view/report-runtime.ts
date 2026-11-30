@@ -10,9 +10,9 @@ import { reactive } from 'vue';
 export interface ReportRuntimePage {
   snapshotId?: string;
   global?: boolean;
-  background: { color?: string; gradient?: ReportGradient; image?: string };
+  background: { color?: string; gradient?: ReportGradient; image?: string; imageFit?: 'COVER' | 'CONTAIN' | 'STRETCH' | 'TILE' };
   components: Array<
-    Pick<ReportComponent, 'background' | 'id' | 'position' | 'title' | 'tone' | 'showTable' | 'type'> & {
+    Pick<ReportComponent, 'background' | 'heightMode' | 'id' | 'position' | 'title' | 'titleSize' | 'tone' | 'showTable' | 'type'> & {
       columns: string[];
       formats?: Array<{ kind: 'MONEY' | 'PLAIN' | 'QUANTITY'; unit?: null | string }>;
     }
@@ -129,6 +129,35 @@ export function createReportRuntime(
     );
   }
 
+  /** 单组件刷新共享并发上限，参数或页面变化时丢弃迟到结果。 */
+  async function refreshComponent(id: string) {
+    const target = state.components[id];
+    if (disposed || state.missingRequired || !target || target.loading) return;
+    const current = generation;
+    const snapshot = Object.freeze({ ...state.parameters });
+    target.loading = true;
+    target.error = false;
+    target.versionMismatch = false;
+    while (active >= 4) {
+      await new Promise<void>((resolve) => waiters.push(resolve));
+      if (disposed || current !== generation) return;
+    }
+    if (disposed || current !== generation) return;
+    active += 1;
+    try {
+      const result = await query(id, snapshot);
+      if (disposed || current !== generation) return;
+      if (page.snapshotId && result.snapshotId !== page.snapshotId) target.versionMismatch = true;
+      else target.result = result;
+    } catch {
+      if (!disposed && current === generation) target.error = true;
+    } finally {
+      active -= 1;
+      wake();
+      if (!disposed && current === generation) target.loading = false;
+    }
+  }
+
   /** 上下文变化或页面销毁时调用，迟到的请求不再写入状态。 */
   function dispose() {
     clear();
@@ -139,5 +168,5 @@ export function createReportRuntime(
   }
 
   clear();
-  return { state, refresh, dispose };
+  return { state, refresh, refreshComponent, dispose };
 }

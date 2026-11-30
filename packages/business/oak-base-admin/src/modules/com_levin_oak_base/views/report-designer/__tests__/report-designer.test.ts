@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import { reactive, ref } from 'vue';
+import { defineComponent, h, KeepAlive, nextTick, reactive, ref } from 'vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
@@ -87,7 +87,7 @@ describe('独立报表设计页面', () => {
     const wrapper = mount(Designer, { global: { stubs } });
     await flushPromises();
     expect(state.acquireEditLease).not.toHaveBeenCalled();
-    expect(wrapper.text()).toContain('当前账号没有报表编辑权限，设计仅供查看');
+    expect(wrapper.text()).toContain('当前账号无权修改报表设计，设计仅供查看');
     expect(wrapper.get('[data-editor]').attributes('disabled')).toBeDefined();
     expect(wrapper.findAll('button').find((item) => item.text() === '保存设计')!.attributes('disabled')).toBeDefined();
     wrapper.unmount();
@@ -106,10 +106,10 @@ describe('独立报表设计页面', () => {
   });
 
   it('明确区分编辑占用与写入能力关闭', async () => {
-    state.acquireEditLease.mockRejectedValueOnce({ msg: '报表正在被其他人编辑，请稍后重试' });
+    state.acquireEditLease.mockRejectedValueOnce({ msg: '报表设计正在被其他人占用，请稍后重试' });
     const occupied = mount(Designer, { global: { stubs } });
     await flushPromises();
-    expect(occupied.text()).toContain('报表正在被其他人编辑，当前仅供查看');
+    expect(occupied.text()).toContain('报表设计正在被其他人占用，当前仅供查看');
     occupied.unmount();
     state.capabilities.mockResolvedValueOnce({ writeEnabled: false, savedPreviewEnabled: false });
     const unavailable = mount(Designer, { global: { stubs } });
@@ -146,6 +146,185 @@ describe('独立报表设计页面', () => {
       expect((wrapper.getComponent(stubs.ReportDesignEditor).props('modelValue') as { title: string }).title).toBe('修改');
       wrapper.unmount();
     } finally { vi.useRealTimers(); }
+  });
+
+  it('续期请求超时后保留设计并停止编辑', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      state.renewEditLease.mockRejectedValueOnce(new Error('timeout'));
+      const wrapper = mount(Designer, { global: { stubs } });
+      await flushPromises();
+      await wrapper.get('[data-editor]').trigger('click');
+      await vi.advanceTimersByTimeAsync(30_000);
+      await flushPromises();
+      expect(wrapper.get('[data-editor]').attributes('disabled')).toBeDefined();
+      expect(wrapper.text()).toContain('请保留内容并重新打开');
+      expect((wrapper.getComponent(stubs.ReportDesignEditor).props('modelValue') as { title: string }).title).toBe('修改');
+      expect(state.saveDraft).not.toHaveBeenCalled();
+      wrapper.unmount();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('续期调用长时间没有结果时及时停止编辑，迟到的成功不会恢复编辑', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
+    try {
+      let completeRenew!: (value: boolean) => void;
+      state.renewEditLease.mockReturnValueOnce(new Promise<boolean>((resolve) => { completeRenew = resolve; }));
+      const wrapper = mount(Designer, { global: { stubs } });
+      await flushPromises();
+      await wrapper.get('[data-editor]').trigger('click');
+      await vi.advanceTimersByTimeAsync(40_000);
+      expect(wrapper.get('[data-editor]').attributes('disabled')).toBeDefined();
+      expect(wrapper.text()).toContain('请保留内容并重新打开');
+      expect((wrapper.getComponent(stubs.ReportDesignEditor).props('modelValue') as { title: string }).title).toBe('修改');
+      completeRenew(true);
+      await nextTick();
+      expect(wrapper.get('[data-editor]').attributes('disabled')).toBeDefined();
+      expect(state.saveDraft).not.toHaveBeenCalled();
+      wrapper.unmount();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('无未保存修改时返回缓存页面，等待旧租约释放后重新加载并获取租约', async () => {
+    const active = ref(true);
+    let finishRelease!: (value: boolean) => void;
+    state.releaseEditLease.mockReturnValueOnce(new Promise<boolean>((resolve) => { finishRelease = resolve; }));
+    state.acquireEditLease.mockResolvedValueOnce('lease-1').mockResolvedValue('lease-2');
+    const host = defineComponent({ setup: () => () => h(KeepAlive, null, () => active.value ? h(Designer) : null) });
+    const wrapper = mount(host, { global: { stubs } });
+    await flushPromises();
+    expect(state.acquireEditLease).toHaveBeenCalledTimes(1);
+    active.value = false;
+    await flushPromises();
+    expect(state.releaseEditLease).toHaveBeenCalledWith('report-1', 'lease-1');
+    active.value = true;
+    await flushPromises();
+    expect(state.acquireEditLease).toHaveBeenCalledTimes(1);
+    finishRelease(true);
+    await flushPromises();
+    expect(state.acquireEditLease).toHaveBeenCalledTimes(2);
+    expect(wrapper.get('[data-editor]').attributes('disabled')).toBeUndefined();
+    wrapper.unmount();
+  });
+
+  it('有未保存修改时返回缓存页面，保留画布并保持只读', async () => {
+    const active = ref(true);
+    const host = defineComponent({ setup: () => () => h(KeepAlive, null, () => active.value ? h(Designer) : null) });
+    const wrapper = mount(host, { global: { stubs } });
+    await flushPromises();
+    await wrapper.get('[data-editor]').trigger('click');
+    active.value = false;
+    await flushPromises();
+    active.value = true;
+    await flushPromises();
+    expect(state.acquireEditLease).toHaveBeenCalledTimes(1);
+    expect(wrapper.get('[data-editor]').attributes('disabled')).toBeDefined();
+    expect((wrapper.getComponent(stubs.ReportDesignEditor).props('modelValue') as { title: string }).title).toBe('修改');
+    expect(wrapper.text()).toContain('请保留内容并重新打开');
+    expect(wrapper.text()).not.toContain('无法取得或续期设计占用');
+    wrapper.unmount();
+  });
+
+  it('保存仍在途时切换标签，即使画布未改动也不得自动解锁', async () => {
+    const active = ref(true);
+    let finishSave!: () => void;
+    state.saveDraft.mockReturnValueOnce(new Promise<void>((resolve) => { finishSave = resolve; }));
+    const host = defineComponent({ setup: () => () => h(KeepAlive, null, () => active.value ? h(Designer) : null) });
+    const wrapper = mount(host, { global: { stubs } });
+    await flushPromises();
+    await wrapper.findAll('button').find((item) => item.text() === '保存设计')!.trigger('click');
+    expect(state.saveDraft).toHaveBeenCalledTimes(1);
+    active.value = false;
+    await flushPromises();
+    active.value = true;
+    await flushPromises();
+    expect(state.acquireEditLease).toHaveBeenCalledTimes(1);
+    expect(wrapper.get('[data-editor]').attributes('disabled')).toBeDefined();
+    finishSave();
+    await flushPromises();
+    expect(wrapper.get('[data-editor]').attributes('disabled')).toBeDefined();
+    expect(wrapper.text()).toContain('请保留内容并重新打开');
+    wrapper.unmount();
+  });
+
+  it('后台期间切换会话后返回，废弃旧画布并重新加载', async () => {
+    const active = ref(true);
+    const host = defineComponent({ setup: () => () => h(KeepAlive, null, () => active.value ? h(Designer) : null) });
+    const wrapper = mount(host, { global: { stubs } });
+    await flushPromises();
+    await wrapper.get('[data-editor]').trigger('click');
+    active.value = false;
+    await flushPromises();
+    state.getDraft.mockResolvedValue({ ...initial, name: '新会话报表', draft: { title: '新会话设计', components: [] } });
+    accessState.accessToken = 'session-two';
+    active.value = true;
+    await flushPromises();
+    expect(wrapper.text()).toContain('新会话报表');
+    expect((wrapper.getComponent(stubs.ReportDesignEditor).props('modelValue') as { title: string }).title).toBe('新会话设计');
+    expect(state.acquireEditLease).toHaveBeenCalledTimes(2);
+    wrapper.unmount();
+  });
+
+  it('后台期间切换组织范围后返回，不展示旧范围画布', async () => {
+    const active = ref(true);
+    const host = defineComponent({ setup: () => () => h(KeepAlive, null, () => active.value ? h(Designer) : null) });
+    const wrapper = mount(host, { global: { stubs } });
+    await flushPromises();
+    await wrapper.get('[data-editor]').trigger('click');
+    active.value = false;
+    await flushPromises();
+    state.getDraft.mockResolvedValue({ ...initial, name: '新组织报表', draft: { title: '新组织设计', components: [] } });
+    orgRevision.value += 1;
+    active.value = true;
+    await flushPromises();
+    expect(wrapper.text()).toContain('新组织报表');
+    expect((wrapper.getComponent(stubs.ReportDesignEditor).props('modelValue') as { title: string }).title).toBe('新组织设计');
+    expect(state.acquireEditLease).toHaveBeenCalledTimes(2);
+    wrapper.unmount();
+  });
+
+  it('释放请求迟迟未完成时，有限等待后继续加载', async () => {
+    const active = ref(true);
+    state.acquireEditLease.mockResolvedValueOnce('lease-1').mockRejectedValueOnce(new Error('设计占用尚未释放'));
+    const host = defineComponent({ setup: () => () => h(KeepAlive, null, () => active.value ? h(Designer) : null) });
+    const wrapper = mount(host, { global: { stubs } });
+    await flushPromises();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      state.releaseEditLease.mockReturnValueOnce(new Promise<boolean>(() => {}));
+      active.value = false;
+      await nextTick();
+      active.value = true;
+      await nextTick();
+      expect(state.acquireEditLease).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(3000);
+      await flushPromises();
+      expect(state.acquireEditLease).toHaveBeenCalledTimes(2);
+      expect(wrapper.get('[data-editor]').attributes('disabled')).toBeDefined();
+      expect(wrapper.text()).toContain('当前仅供查看');
+      wrapper.unmount();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('等待旧租约释放时切换报表，只加载最新报表', async () => {
+    const active = ref(true);
+    let finishRelease!: (value: boolean) => void;
+    state.releaseEditLease.mockReturnValueOnce(new Promise<boolean>((resolve) => { finishRelease = resolve; }));
+    state.getDraft.mockImplementation(async (id: string) => ({ ...initial, reportId: id, name: id }));
+    const host = defineComponent({ setup: () => () => h(KeepAlive, null, () => active.value ? h(Designer) : null) });
+    const wrapper = mount(host, { global: { stubs } });
+    await flushPromises();
+    active.value = false;
+    await flushPromises();
+    active.value = true;
+    await flushPromises();
+    route.query.reportId = 'report-2';
+    await flushPromises();
+    finishRelease(true);
+    await flushPromises();
+    expect(state.acquireEditLease.mock.calls.map(([id]) => id)).toEqual(['report-1', 'report-2']);
+    expect(wrapper.text()).toContain('report-2');
+    wrapper.unmount();
   });
 
   it('切换报表后释放迟到的旧租约且不覆盖新报表', async () => {
