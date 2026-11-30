@@ -36,6 +36,10 @@ describe('报表基本信息 CRUD 适配', () => {
     expect(page.items[0]).not.toHaveProperty('supportEventsByCurrentStatus');
     expect(service.list).toHaveBeenCalledWith({ pageIndex: 2, pageSize: 20, name: '报表' });
     const details = await adapter.retrieve!({ reportId: 'report' });
+    expect(Object.keys(details).sort()).toEqual([
+      'definitionVersion', 'draftReviewStatus', 'name', 'optimisticLock', 'orgId',
+      'publishedOnline', 'publishedVersion', 'reportId',
+    ]);
     expect(details).not.toHaveProperty('draft');
     expect(details).not.toHaveProperty('menuId');
     await adapter.create!({ name: '新报表', orgId: 'org', tenantId: 'forged', design: { invalid: true } });

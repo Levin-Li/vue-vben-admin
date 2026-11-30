@@ -41,6 +41,7 @@ const reviewedBoundaries = new Map([
   ],
   ['legal-subject', [unresolved.field, '法律主体字段按对象组和页面模式生成']],
   ['org-user', [unresolved.config, '组织侧栏按当前组织生成用户 CRUD 配置']],
+  ['report-center', [unresolved.config, '报表管理使用专用草稿接口及配置适配器，字段与权限由报表专用测试核对']],
   [
     'supplier-partner',
     [unresolved.field, '与合作伙伴公共页面共用动态字段构造'],
@@ -604,7 +605,13 @@ export function check({
         result.unsupported = error.message;
       }
       const [expected, reason] = reviewedBoundaries.get(result.page) || [];
-      if (expected && result.unsupported === expected) {
+      const reportBoundaryValid = result.page !== 'report-center' || (
+        existsSync(join(directory, 'report-crud-config.ts')) &&
+        /createReportCrudConfig/.test(readFileSync(entry, 'utf8')) &&
+        /createReportCrudAdapter/.test(readFileSync(join(directory, 'report-crud-config.ts'), 'utf8')) &&
+        /getDraft/.test(readFileSync(join(directory, 'report-crud-config.ts'), 'utf8'))
+      );
+      if (expected && result.unsupported === expected && reportBoundaryValid) {
         result.boundary = reason;
       }
     }

@@ -18,8 +18,12 @@ describe('报表标准 CRUD 配置', () => {
     expect(config.dataAttrTargets?.update).toMatchObject({ method: 'POST', path: expect.stringMatching(/\/updateBasic$/) });
     expect(config.createPermission?.length).toBeGreaterThan(0);
     expect(config.editPermission?.length).toBeGreaterThan(0);
-    expect(config.fields.map((field) => field.key)).not.toContain('draft');
-    expect(config.fields.map((field) => field.key)).not.toContain('menuId');
+    expect(config.fields.map((field) => field.key)).toEqual([
+      'reportId', 'name', 'orgId', 'definitionVersion', 'publishedVersion',
+      'publishedOnline', 'draftReviewStatus', 'optimisticLock',
+    ]);
+    expect(config.fields.find((field) => field.key === 'optimisticLock')?.detail).toBe(false);
+    expect(config.detailPermission).toEqual(buildApiMethodPermissions(service, 'getDraft'));
     const design = config.rowActions?.find((action) => action.displayKey === 'report:design');
     expect(design?.permission?.length).toBeGreaterThan(0);
     expect(design?.permission).toEqual(buildApiMethodPermissions(service, 'getDraft'));

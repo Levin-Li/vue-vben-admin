@@ -86,6 +86,14 @@ test('按实际 retrieve 返回类型核对继承字段、标题与显式排除'
       '<template><DynamicCrudPage :config="makeConfig()" /></template>',
     );
     write(
+      join(viewsRoot, 'report-center/index.vue'),
+      '<script>const config = createReportCrudConfig()</script><template><DynamicCrudPage :config="config" /></template>',
+    );
+    write(
+      join(viewsRoot, 'report-center/report-crud-config.ts'),
+      'const config = createReportCrudAdapter(); const permission = "getDraft";',
+    );
+    write(
       join(viewsRoot, 'fallback/config.ts'),
       `export const config = {
          apiBase: '/DifferentResource',
@@ -107,7 +115,7 @@ test('按实际 retrieve 返回类型核对继承字段、标题与显式排除'
          detailPath: '/Other/retrieve',
        };`,
     );
-    const [fallback, page, override, unsupported] = check({
+    const [fallback, page, override, report, unsupported] = check({
       frontendRoot: root,
       backendRoot: root,
       viewsRoot,
@@ -130,6 +138,10 @@ test('按实际 retrieve 返回类型核对继承字段、标题与显式排除'
     assert.match(override.unsupported, /GET retrieve/);
     assert.match(unsupported.unsupported, /config\.ts/);
     assert.equal(unsupported.boundary, undefined);
+    assert.match(report.boundary, /专用草稿接口/);
+    write(join(viewsRoot, 'report-center/report-crud-config.ts'), 'const config = otherAdapter();');
+    const changed = check({ frontendRoot: root, backendRoot: root, viewsRoot, controllerRoot, serviceRoot, apiRoot });
+    assert.equal(changed.find((item) => item.page === 'report-center').boundary, undefined);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
