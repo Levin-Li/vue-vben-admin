@@ -90,6 +90,22 @@ const stubs = {
 };
 
 describe('报表运行页面', () => {
+  it('嵌套布局的固定高度只约束对应图表，自适应图表不设置固定高度', async () => {
+    const nested: ReportRuntimePage = { ...page, parameters: [],
+      components: [{ ...page.components[0]!, heightMode: 'FIXED', position: { x: 0, y: 0, width: 6, height: 4 } },
+        { ...page.components[1]!, heightMode: 'AUTO' }],
+      layoutRows: [{ id: 'row1', type: 'HORIZONTAL', children: [
+        { type: 'CHART', componentId: 'one' }, { type: 'CHART', componentId: 'two' },
+      ] }] };
+    const wrapper = mount(ReportRuntimeView, { props: { page: nested, contextKey: 'user',
+      query: async () => ({ rows: [], hasMore: false }) }, global: { stubs } });
+    await flushPromises();
+    const cards = wrapper.findAll('.report-card');
+    expect(cards[0]!.attributes('style')).toContain('height: 196px');
+    expect(cards[1]!.attributes('style')).not.toContain('height: 196px');
+    expect(cards[1]!.classes()).toContain('report-card-auto');
+    wrapper.unmount();
+  });
   it('图表必填的私有筛选缺失时仅禁用该图表导出', async () => {
     const localPage: ReportRuntimePage = { ...page, parameters: [], components: [
       { ...page.components[0]!, parameterKeys: [], localParameters: [{ key: 'local', type: 'TEXT', required: true, requiredForAll: false }] },

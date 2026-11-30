@@ -30,6 +30,9 @@ const chartHeight = computed(() => {
   const total = props.layout === 'GRID' ? props.component.position.height * 52 - 12 : props.component.position.height;
   return `${Math.max(120, Math.min(360, total - 100))}px`;
 });
+// 固定高度在嵌套布局和历史网格中使用相同行高，内容超出时在卡片内滚动。
+const fixedHeight = computed(() => props.layout === 'GRID' && props.component.heightMode === 'FIXED'
+  ? `${Math.max(40, props.component.position.height * 52 - 12)}px` : undefined);
 function rangeValue(key: string): [string, string] | undefined {
   const values = props.localValues[key]?.split('/');
   return values?.length === 2 && values[0] && values[1] ? [values[0], values[1]] : undefined;
@@ -37,7 +40,7 @@ function rangeValue(key: string): [string, string] | undefined {
 </script>
 
 <template>
-  <Card class="report-card" :class="[`report-tone-${(component.tone || 'NEUTRAL').toLowerCase()}`, { 'report-card-auto': layout === 'GRID' && component.heightMode !== 'FIXED' }]" :style="{ ...reportBackground(component.background, true), '--report-title-size': `${component.titleSize || 16}px` }">
+  <Card class="report-card" :class="[`report-tone-${(component.tone || 'NEUTRAL').toLowerCase()}`, { 'report-card-auto': layout === 'GRID' && component.heightMode !== 'FIXED' }]" :style="{ ...reportBackground(component.background, true), height: fixedHeight, '--report-title-size': `${component.titleSize || 16}px` }">
     <CardHeader class="report-card-header">
       <CardTitle class="report-card-title">{{ component.title }}</CardTitle>
       <div v-if="component.localParameters?.length" class="report-local-parameters" aria-label="图表筛选条件">
