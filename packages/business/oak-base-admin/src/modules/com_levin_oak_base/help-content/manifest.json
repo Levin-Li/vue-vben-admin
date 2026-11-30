@@ -1,5 +1,5 @@
 {
-  "version": "6.0.51",
+  "version": "6.0.52",
   "documents": [
     {
       "id": "system-user-manual",
@@ -28,7 +28,7 @@
           "view": "support-mailbox-setting"
         }
       ],
-      "sha256": "2ea08666a36cc81f76b583ededda7545d072a93083e40aa034c3bd1ab1748698"
+      "sha256": "3da321b7c715f260fe08b3eb7e5c49bba0c07d9c4c82ed26f93a6048fdc06be1"
     },
     {
       "id": "mail-receiving-admin",
@@ -43,7 +43,7 @@
           "view": "domain"
         }
       ],
-      "sha256": "e6aa72e3798174418a67410b6b504b68af0d47c381e2e580e57cb710830be461"
+      "sha256": "718368e01026ca553343957b4afad37021674e28637aa3989050e69bd13d0345"
     },
     {
       "id": "local-smtp-admin",
@@ -53,7 +53,7 @@
       "type": "使用指南",
       "source": "docs/本地SMTP入站收件使用指南.md",
       "pages": [],
-      "sha256": "70607a8ee69bfa8262ea2c9bd4b9e21f13c784cc32dd1fac7d898c8ec8bd7a2c"
+      "sha256": "6a83ebc629e03a7114adb7cde51c3bb0662ee7119d1dfdc44e408a4b56bd071e"
     },
     {
       "id": "mail-relay-admin",
@@ -110,7 +110,7 @@
           "view": "my-workflow"
         }
       ],
-      "sha256": "0bbbaabe6fee5c9d8210282659b6d5f1d622321086a3acd298504dc0998bf495"
+      "sha256": "91b0d7fd714a3c99206fefc7ce78681defee0d21e6358c2c4e558f03193bbdb7"
     },
     {
       "id": "domain-provider-guide",
@@ -130,7 +130,7 @@
       "type": "开发指南",
       "source": "frontend/admin/packages/business/oak-base-admin/docs/communication-workbench.md",
       "pages": [],
-      "sha256": "717bc2dc63b717308432a2a6a5e57e0ae3c30d7762c87a43281be15e7ea64b75"
+      "sha256": "4f449865fb8452bb2a880ca8cf9538c4f4d58b2ab897f8eb8fbbf426ea797387"
     },
     {
       "id": "invitation-registration-admin",

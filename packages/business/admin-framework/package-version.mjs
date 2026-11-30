@@ -1,6 +1,6 @@
 // 由框架包元数据生成脚本生成，记录此包本次构建或打包时间。
 export const packageVersion = {
-  buildTime: '2026-11-25T03:34:37.594Z',
+  buildTime: '2026-11-30T20:41:58.075Z',
   name: '@levin/admin-framework',
-  version: '6.0.38',
+  version: '6.0.39',
 };

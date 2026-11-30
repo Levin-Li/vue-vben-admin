@@ -557,7 +557,7 @@
       "controllerClass": null,
       "method": "convertMenuNode",
       "action": null,
-      "line": 379,
+      "line": 388,
       "parameters": [
         {
           "name": "item",
@@ -586,7 +586,7 @@
       "controllerClass": null,
       "method": "buildMenuRoutes",
       "action": null,
-      "line": 467,
+      "line": 476,
       "parameters": [
         {
           "name": "backendMenus",
@@ -610,7 +610,7 @@
       "controllerClass": null,
       "method": "convertMenuNodeForTest",
       "action": null,
-      "line": 543,
+      "line": 570,
       "parameters": [
         {
           "name": "item",
@@ -15965,7 +15965,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "catalog",
       "action": "查询列表",
-      "line": 197,
+      "line": 209,
       "parameters": [],
       "permissionMetadata": true,
       "dynamic": false,
@@ -15978,7 +15978,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "capabilities",
       "action": "查询列表",
-      "line": 206,
+      "line": 218,
       "parameters": [],
       "permissionMetadata": true,
       "dynamic": false,
@@ -15991,7 +15991,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "list",
       "action": "查询列表",
-      "line": 215,
+      "line": 227,
       "parameters": [
         {
           "name": "data",
@@ -16010,7 +16010,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "getDraft",
       "action": "查看详情",
-      "line": 228,
+      "line": 240,
       "parameters": [
         {
           "name": "reportId",
@@ -16029,7 +16029,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "acquireEditLease",
       "action": "更新",
-      "line": 237,
+      "line": 249,
       "parameters": [
         {
           "name": "reportId",
@@ -16048,7 +16048,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "renewEditLease",
       "action": "更新",
-      "line": 242,
+      "line": 254,
       "parameters": [
         {
           "name": "reportId",
@@ -16072,7 +16072,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "releaseEditLease",
       "action": "更新",
-      "line": 247,
+      "line": 259,
       "parameters": [
         {
           "name": "reportId",
@@ -16096,7 +16096,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "create",
       "action": "新增",
-      "line": 252,
+      "line": 264,
       "parameters": [
         {
           "name": "data",
@@ -16115,7 +16115,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "createBasic",
       "action": "新增",
-      "line": 261,
+      "line": 273,
       "parameters": [
         {
           "name": "data",
@@ -16134,7 +16134,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "updateBasic",
       "action": "更新",
-      "line": 266,
+      "line": 278,
       "parameters": [
         {
           "name": "data",
@@ -16153,7 +16153,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "saveDraft",
       "action": "更新",
-      "line": 271,
+      "line": 283,
       "parameters": [
         {
           "name": "data",
@@ -16172,7 +16172,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "publish",
       "action": "发布",
-      "line": 280,
+      "line": 292,
       "parameters": [
         {
           "name": "data",
@@ -16191,7 +16191,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "submitReview",
       "action": "提交审核",
-      "line": 289,
+      "line": 301,
       "parameters": [
         {
           "name": "data",
@@ -16210,7 +16210,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "approveReview",
       "action": "审核通过",
-      "line": 294,
+      "line": 306,
       "parameters": [
         {
           "name": "data",
@@ -16234,7 +16234,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "rejectReview",
       "action": "审核拒绝",
-      "line": 299,
+      "line": 311,
       "parameters": [
         {
           "name": "data",
@@ -16258,7 +16258,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "deleteDraft",
       "action": "删除",
-      "line": 304,
+      "line": 316,
       "parameters": [
         {
           "name": "data",
@@ -16277,7 +16277,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "history",
       "action": "查看详情",
-      "line": 309,
+      "line": 321,
       "parameters": [
         {
           "name": "reportId",
@@ -16296,7 +16296,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "rollbackPublished",
       "action": "发布",
-      "line": 314,
+      "line": 326,
       "parameters": [
         {
           "name": "data",
@@ -16320,7 +16320,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "offline",
       "action": "下线",
-      "line": 319,
+      "line": 331,
       "parameters": [
         {
           "name": "data",
@@ -16339,7 +16339,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "online",
       "action": "发布",
-      "line": 324,
+      "line": 336,
       "parameters": [
         {
           "name": "data",
