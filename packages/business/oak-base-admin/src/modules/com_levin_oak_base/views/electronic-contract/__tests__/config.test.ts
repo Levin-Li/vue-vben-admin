@@ -2,6 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { electronicContractPageCrudConfig } from '../config';
 
+it('签署服务内部引用和摘要不在合同详情展示', () => {
+  for (const key of ['signingSettingId', 'signingAccountFingerprint', 'merchantAuthorizationId',
+    'signingRecoveryKey', 'signingProviderFileId', 'signingProviderFileHash']) {
+    expect(electronicContractPageCrudConfig.detailExtraFields?.find((field) => field.key === key)?.detail).toBe(false);
+  }
+});
+
 vi.mock('../../../api/electronic-contract-service', () => ({
   electronicContractService: {},
 }));

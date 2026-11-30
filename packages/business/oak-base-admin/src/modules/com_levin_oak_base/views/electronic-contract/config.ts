@@ -177,6 +177,13 @@ export const electronicContractPageCrudConfig: CrudPageConfig =
     editVisibleOn: "status == 'Draft' && !__record.templateId",
     // 单独声明详情字段，保留表格、查询和提交配置。
     detailExtraFields: [
+      // 服务端签署绑定和文件核对字段属于内部元数据，不在合同详情展示。
+      { key: 'signingSettingId', label: '签署服务配置引用', detail: false },
+      { key: 'signingAccountFingerprint', label: '签署账户身份摘要', detail: false },
+      { key: 'merchantAuthorizationId', label: '商户授权引用', detail: false },
+      { key: 'signingRecoveryKey', label: '签署发起关联号', detail: false },
+      { key: 'signingProviderFileId', label: '供应商上传文件标识', detail: false },
+      { key: 'signingProviderFileHash', label: '供应商上传文件摘要', detail: false },
       { key: 'ownerId', label: '所有者标识', detail: false },
       {
         key: 'tenantName',
