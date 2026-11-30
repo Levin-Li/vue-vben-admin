@@ -34,6 +34,10 @@ import { orgService } from '../../api/org-service';
 import { supplierPartnerService } from '../../api/supplier-partner-service';
 import { tenantService } from '../../api/tenant-service';
 import { tenantOptionsLoader } from '../api-module';
+import {
+  subjectTypeOptionsLoader,
+  toQuickAddSubjectTypeOptions,
+} from '../legal-subject/subject-type-options';
 import { buildOrgAssignmentOptionsLoader } from '../org-assignment-options';
 import { changeQuickAddTenant, matchesQuickAddOrg } from './quick-add-scope';
 
@@ -101,6 +105,9 @@ const tenantOptions = ref<ScopeOption[]>([]);
 const orgOptions = ref<ScopeOption[]>([]);
 const selectedOrg = ref<ScopeOption>();
 const tenantLoading = ref(false);
+const subjectTypeOptions = ref<SelectOption[]>([]);
+const subjectTypeLoading = ref(false);
+let subjectTypeRequest = 0;
 const form = reactive({
   tenantId: '',
   parentOrgId: '',
@@ -161,7 +168,27 @@ function openForm() {
     if (form.tenantId) void searchOrganizations().catch(() => undefined);
   }
   open.value = true;
+  void loadSubjectTypes();
   if (platformUser.value) void searchTenants();
+}
+
+// 加载失败时不使用硬编码选项，允许重新打开弹窗重试。
+async function loadSubjectTypes() {
+  const request = ++subjectTypeRequest;
+  subjectTypeOptions.value = [];
+  subjectTypeLoading.value = true;
+  try {
+    const options = await subjectTypeOptionsLoader('');
+    if (request !== subjectTypeRequest) return;
+    if (!options.length) throw new Error('主体类型枚举为空');
+    subjectTypeOptions.value = toQuickAddSubjectTypeOptions(options);
+  } catch (error) {
+    if (request !== subjectTypeRequest) return;
+    notifyApiErrorOnce(error);
+    message.warning('主体类型加载失败，请重新打开重试');
+  } finally {
+    if (request === subjectTypeRequest) subjectTypeLoading.value = false;
+  }
 }
 
 function closeForm() {
@@ -267,22 +294,6 @@ watch(
 );
 onBeforeUnmount(() => clearTimeout(searchTimer));
 
-// 手机号和邮箱可用验证码登录；普通登录名必须提供密码。
-const ordinaryLoginName = computed(() => {
-  const account = form.loginAccount.trim();
-  if (!account) return false;
-  const at = account.indexOf('@');
-  const domain = account.slice(at + 1);
-  const dot = domain.lastIndexOf('.');
-  const email =
-    at > 0 &&
-    at === account.lastIndexOf('@') &&
-    dot > 0 &&
-    dot < domain.length - 1 &&
-    !/\s/.test(account);
-  return !/^1[3-9]\d{9}$/.test(account) && !email;
-});
-
 // 搜索只返回候选；选定候选后才执行一次详情调用。
 async function search() {
   clearTimeout(searchTimer);
@@ -358,6 +369,14 @@ function payload(): QuickAddPayload | undefined {
   const creditCode = form.creditCode.trim().toUpperCase();
   const shortName = form.shortName.trim();
   const loginAccount = form.loginAccount.trim();
+  if (
+    !subjectTypeOptions.value.some(
+      (option) => option.value === form.subjectType && !option.disabled,
+    )
+  ) {
+    message.warning('请选择可用的主体类型');
+    return;
+  }
   if (!legalSubjectName || !/^[0-9A-Z]{18}$/.test(creditCode)) {
     message.warning('请填写主体名称和18位统一社会信用代码');
     return;
@@ -366,8 +385,8 @@ function payload(): QuickAddPayload | undefined {
     message.warning('请填写简称和登录账号');
     return;
   }
-  if (ordinaryLoginName.value && !form.password.trim()) {
-    message.warning('普通登录名必须设置密码');
+  if (!form.password.trim()) {
+    message.warning('请填写登录密码');
     return;
   }
   if (props.target === 'SupplierPartner' && !form.supplierType) {
@@ -463,8 +482,8 @@ const channelTypes = [
     :keyboard="!saving"
     :mask-closable="false"
     :ok-button-props="{ disabled: searching || lookingUp || !canCreate }"
-    :title="`快捷新增${targetTitle}`"
-    width="640px"
+    :title="`快捷新增-${targetTitle}`"
+    :width="'min(1080px, calc(100vw - 32px))'"
     ok-text="确认新增"
     @cancel="closeForm"
     @ok="submit"
@@ -472,10 +491,10 @@ const channelTypes = [
     <Form
       :id="`quick-onboarding-${target}`"
       :name="`quick-onboarding-${target}`"
-      class="mt-4"
+      class="quick-onboarding-form mt-4"
       data-form-id="quick-partner-onboarding"
       data-form-name="快捷新增客户与伙伴"
-      layout="vertical"
+      layout="horizontal"
     >
       <!-- 平台用户选择租户；所有用户选择可访问的主体方组织。 -->
       <div class="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
@@ -595,15 +614,8 @@ const channelTypes = [
           </template>
           <Select
             v-model:value="form.subjectType"
-            :options="[
-              { label: '法人（公司、机关事业单位）', value: 'Legal' },
-              { label: '个体户', value: 'Individual' },
-              {
-                label: '非法人组织',
-                title: NOT_LEGAL_SUBJECT_HELP,
-                value: 'NotLegal',
-              },
-            ]"
+            :options="subjectTypeOptions"
+            :loading="subjectTypeLoading"
             class="w-full"
           />
         </Form.Item>
@@ -638,29 +650,59 @@ const channelTypes = [
             placeholder="不填默认为管理员"
           />
         </Form.Item>
-        <Form.Item label="登录账号" required>
-          <Input
-            v-model:value="form.loginAccount"
-            :maxlength="128"
-            placeholder="手机号、邮箱或普通登录名"
-          />
-        </Form.Item>
-        <Form.Item
-          label="密码"
-          :required="ordinaryLoginName"
-          class="sm:col-span-2"
-        >
-          <Input.Password
-            v-model:value="form.password"
-            autocomplete="new-password"
-            :placeholder="
-              ordinaryLoginName
-                ? '普通登录名必须设置密码'
-                : '手机号或邮箱可不填，使用验证码登录'
-            "
-          />
-        </Form.Item>
+        <!-- 登录凭据在桌面同一行，窄屏按顺序换行。 -->
+        <div class="col-span-full grid grid-cols-1 gap-x-4 sm:grid-cols-2">
+          <Form.Item label="登录账号" required>
+            <Input
+              v-model:value="form.loginAccount"
+              :maxlength="128"
+              placeholder="手机号、邮箱或普通登录名"
+            />
+          </Form.Item>
+          <Form.Item label="密码" required>
+            <Input.Password
+              v-model:value="form.password"
+              autocomplete="new-password"
+              placeholder="请输入登录密码"
+            />
+          </Form.Item>
+        </div>
       </div>
     </Form>
   </Modal>
 </template>
+
+<style scoped>
+/* 桌面保留完整标签宽度，输入项占据剩余空间。 */
+.quick-onboarding-form :deep(.ant-form-item-row) {
+  flex-wrap: nowrap;
+}
+
+.quick-onboarding-form :deep(.ant-form-item-label) {
+  flex: 0 0 144px;
+  max-width: 144px;
+  white-space: normal;
+}
+
+.quick-onboarding-form :deep(.ant-form-item-control) {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* 窄屏纵向展示标签和控件，避免输入区域被挤压。 */
+@media (max-width: 639px) {
+  .quick-onboarding-form :deep(.ant-form-item-row) {
+    flex-wrap: wrap;
+  }
+
+  .quick-onboarding-form :deep(.ant-form-item-label) {
+    flex: 0 0 100%;
+    max-width: 100%;
+    text-align: left;
+  }
+
+  .quick-onboarding-form :deep(.ant-form-item-control) {
+    flex: 0 0 100%;
+  }
+}
+</style>
