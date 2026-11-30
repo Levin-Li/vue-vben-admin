@@ -17,6 +17,8 @@
 
 服务插件的单选/多选供应商配置与 OAuth 登录、绑定入口见 [供应商选择模式接入指南](docs/provider-selection-modes.md)。
 
+电子合同模板、商户服务开通与签署入口见 [电子合同使用指南](docs/electronic-contract-template.md)。
+
 标准 CRUD 标签状态保留见 [标签状态使用说明](docs/crud-tab-state.md)。
 
 领域模型定义、字段管理与动态记录使用见 [数据模型管理页面指南](docs/data-model.md)。

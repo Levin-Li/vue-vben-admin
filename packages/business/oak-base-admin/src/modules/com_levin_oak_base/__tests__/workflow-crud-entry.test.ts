@@ -250,7 +250,7 @@ describe('原业务页通用流程入口', () => {
       .findAllComponents(Button)
       .find((button) => button.attributes('data-testid') === 'workflow-retry');
     expect(retry).toBeDefined();
-    await retry!.trigger('click');
+    await retry?.trigger('click');
     await flushPromises();
     expect(state.boundWorkflows).toHaveBeenCalledTimes(2);
     expect(wrapper.findComponent(Empty).props('description')).toBe(
@@ -264,7 +264,7 @@ describe('原业务页通用流程入口', () => {
     state.objects.mockResolvedValue(['com.example.Address']);
     state.permission.mockImplementation(
       ([method]: string[]) =>
-        !['start', 'eligibility', 'manualStarts'].includes(method),
+        !['eligibility', 'manualStarts', 'start'].includes(method ?? ''),
     );
     state.boundWorkflows.mockResolvedValue([
       {

@@ -327,6 +327,22 @@ export const electronicContractPageCrudConfig: CrudPageConfig =
     ],
     fields: [
       {
+        key: 'serviceMode',
+        label: '签署服务模式',
+        form: false,
+        table: false,
+        detail: false,
+        search: false,
+      },
+      {
+        key: 'signingSubmissionPhase',
+        label: '签署准备状态',
+        form: false,
+        table: false,
+        detail: false,
+        search: false,
+      },
+      {
         key: 'tenantId',
         disabledOnEdit: true,
         label: '归属租户',
@@ -637,7 +653,7 @@ export const electronicContractPageCrudConfig: CrudPageConfig =
           electronicContractService,
           'submitSigning',
         ),
-        visibleOn: "status == 'Draft'",
+        visibleOn: "status == 'Draft' && !__record.signingSubmissionPhase",
         flowFormFields: [],
       },
       {

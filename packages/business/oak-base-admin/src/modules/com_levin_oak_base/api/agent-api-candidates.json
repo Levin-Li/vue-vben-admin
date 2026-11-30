@@ -9227,7 +9227,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "archive",
       "action": "归档合同",
-      "line": 46,
+      "line": 57,
       "parameters": [
         {
           "name": "data",
@@ -9251,7 +9251,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "cancelSigning",
       "action": "撤销签署",
-      "line": 56,
+      "line": 67,
       "parameters": [
         {
           "name": "data",
@@ -9275,7 +9275,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "copyForResign",
       "action": "复制重签草稿",
-      "line": 66,
+      "line": 77,
       "parameters": [
         {
           "name": "data",
@@ -9299,7 +9299,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "create",
       "action": "创建电子合同草稿",
-      "line": 76,
+      "line": 87,
       "parameters": [
         {
           "name": "data",
@@ -9323,7 +9323,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "createFromTemplate",
       "action": "创建电子合同草稿",
-      "line": 87,
+      "line": 98,
       "parameters": [
         {
           "name": "data",
@@ -9340,9 +9340,28 @@
       "owner": "ElectronicContractService",
       "title": "电子合同",
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
+      "method": "createOwnServiceSettings",
+      "action": "管理自有电子合同服务",
+      "line": 116,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "{\n    fields: Record<string, unknown>;\n    orgId?: string;\n    provider: string;\n    tenantId: string;\n  }",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/electronic-contract-service.ts",
+      "owner": "ElectronicContractService",
+      "title": "电子合同",
+      "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "delete",
       "action": "删除",
-      "line": 105,
+      "line": 131,
       "parameters": [
         {
           "name": "params",
@@ -9366,7 +9385,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "document",
       "action": "查看详情",
-      "line": 116,
+      "line": 142,
       "parameters": [
         {
           "name": "params",
@@ -9385,7 +9404,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "documentPage",
       "action": "查看详情",
-      "line": 153,
+      "line": 179,
       "parameters": [
         {
           "name": "params",
@@ -9404,7 +9423,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "documentReference",
       "action": "查看详情",
-      "line": 177,
+      "line": 203,
       "parameters": [
         {
           "name": "params",
@@ -9423,7 +9442,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "downloadSignedFile",
       "action": "下载已签文件",
-      "line": 223,
+      "line": 249,
       "parameters": [
         {
           "name": "params",
@@ -9447,7 +9466,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "list",
       "action": "查询列表",
-      "line": 233,
+      "line": 259,
       "parameters": [
         {
           "name": "params",
@@ -9469,9 +9488,66 @@
       "owner": "ElectronicContractService",
       "title": "电子合同",
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
+      "method": "openPlatformService",
+      "action": "开通电子合同服务",
+      "line": 269,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "{ orgId?: string; tenantId?: string }",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/electronic-contract-service.ts",
+      "owner": "ElectronicContractService",
+      "title": "电子合同",
+      "controllerClass": "com.levin.oak.base.controller.BizEContractController",
+      "method": "ownServiceSettings",
+      "action": "管理自有电子合同服务",
+      "line": 281,
+      "parameters": [
+        {
+          "name": "params",
+          "type": "{\n    orgId?: string;\n    provider: string;\n    tenantId: string;\n  }",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/electronic-contract-service.ts",
+      "owner": "ElectronicContractService",
+      "title": "电子合同",
+      "controllerClass": "com.levin.oak.base.controller.BizEContractController",
+      "method": "platformServiceStatus",
+      "action": "开通电子合同服务",
+      "line": 300,
+      "parameters": [
+        {
+          "name": "params",
+          "type": "{ orgId?: string; tenantId?: string }",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/electronic-contract-service.ts",
+      "owner": "ElectronicContractService",
+      "title": "电子合同",
+      "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "providerCallback",
       "action": "供应商回调",
-      "line": 243,
+      "line": 313,
       "parameters": [
         {
           "name": "data",
@@ -9493,9 +9569,28 @@
       "owner": "ElectronicContractService",
       "title": "电子合同",
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
+      "method": "refreshPlatformService",
+      "action": "开通电子合同服务",
+      "line": 323,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "{\n    authorizationId: string;\n    orgId?: string;\n    tenantId?: string;\n  }",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/electronic-contract-service.ts",
+      "owner": "ElectronicContractService",
+      "title": "电子合同",
+      "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "regenerateFromTemplate",
       "action": "重新生成模板合同草稿",
-      "line": 253,
+      "line": 337,
       "parameters": [
         {
           "name": "data",
@@ -9512,9 +9607,28 @@
       "owner": "ElectronicContractService",
       "title": "电子合同",
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
+      "method": "resumePlatformSigning",
+      "action": "继续签署申请",
+      "line": 350,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "{\n    id: string;\n    orgId?: string;\n    ownerId?: string;\n    tenantId?: string;\n  }",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/electronic-contract-service.ts",
+      "owner": "ElectronicContractService",
+      "title": "电子合同",
+      "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "retrieve",
       "action": "查看详情",
-      "line": 266,
+      "line": 365,
       "parameters": [
         {
           "name": "params",
@@ -9536,9 +9650,28 @@
       "owner": "ElectronicContractService",
       "title": "电子合同",
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
+      "method": "setOwnServiceEnabled",
+      "action": "管理自有电子合同服务",
+      "line": 375,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "{\n    enabled: boolean;\n    orgId?: string;\n    provider: string;\n    tenantId: string;\n    version: number;\n  }",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/electronic-contract-service.ts",
+      "owner": "ElectronicContractService",
+      "title": "电子合同",
+      "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "signingEntry",
       "action": "领取签署入口",
-      "line": 277,
+      "line": 392,
       "parameters": [
         {
           "name": "params",
@@ -9557,7 +9690,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "signingLog",
       "action": "查看签署日志",
-      "line": 293,
+      "line": 408,
       "parameters": [
         {
           "name": "params",
@@ -9581,7 +9714,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "submitSigning",
       "action": "提交签署",
-      "line": 303,
+      "line": 418,
       "parameters": [
         {
           "name": "data",
@@ -9603,9 +9736,28 @@
       "owner": "ElectronicContractService",
       "title": "电子合同",
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
+      "method": "syncSigningStatus",
+      "action": "查询签署状态",
+      "line": 428,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "{\n    id: string;\n    orgId?: string;\n    ownerId?: string;\n    tenantId?: string;\n  }",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/electronic-contract-service.ts",
+      "owner": "ElectronicContractService",
+      "title": "电子合同",
+      "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "update",
       "action": "更新电子合同草稿",
-      "line": 313,
+      "line": 443,
       "parameters": [
         {
           "name": "data",
@@ -9616,6 +9768,44 @@
           "name": "options",
           "type": "any",
           "optional": true
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/electronic-contract-service.ts",
+      "owner": "ElectronicContractService",
+      "title": "电子合同",
+      "controllerClass": "com.levin.oak.base.controller.BizEContractController",
+      "method": "updateOwnServiceSettings",
+      "action": "管理自有电子合同服务",
+      "line": 453,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "{\n    fields: Record<string, unknown>;\n    orgId?: string;\n    provider: string;\n    tenantId: string;\n    version: number;\n  }",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/electronic-contract-service.ts",
+      "owner": "ElectronicContractService",
+      "title": "电子合同",
+      "controllerClass": "com.levin.oak.base.controller.BizEContractController",
+      "method": "verifyUncertainSigning",
+      "action": "核对签署申请",
+      "line": 469,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "{\n    candidateFlowId: string;\n    id: string;\n    orgId?: string;\n    ownerId?: string;\n    tenantId?: string;\n  }",
+          "optional": false
         }
       ],
       "permissionMetadata": true,
@@ -15730,7 +15920,7 @@
       "controllerClass": null,
       "method": "registerOakDataAttrContract",
       "action": null,
-      "line": 8,
+      "line": 9,
       "parameters": [],
       "permissionMetadata": false,
       "dynamic": false,
@@ -15775,7 +15965,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "catalog",
       "action": "查询列表",
-      "line": 181,
+      "line": 197,
       "parameters": [],
       "permissionMetadata": true,
       "dynamic": false,
@@ -15788,7 +15978,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "capabilities",
       "action": "查询列表",
-      "line": 190,
+      "line": 206,
       "parameters": [],
       "permissionMetadata": true,
       "dynamic": false,
@@ -15801,11 +15991,11 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "list",
       "action": "查询列表",
-      "line": 199,
+      "line": 215,
       "parameters": [
         {
           "name": "data",
-          "type": "{\n    pageIndex: number;\n    pageSize: number;\n  }",
+          "type": "{\n    name?: string;\n    pageIndex: number;\n    pageSize: number;\n  }",
           "optional": false
         }
       ],
@@ -15820,7 +16010,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "getDraft",
       "action": "查看详情",
-      "line": 211,
+      "line": 228,
       "parameters": [
         {
           "name": "reportId",
@@ -15837,9 +16027,76 @@
       "owner": "ReportDefinitionManagementService",
       "title": "报表定义",
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
+      "method": "acquireEditLease",
+      "action": "更新",
+      "line": 237,
+      "parameters": [
+        {
+          "name": "reportId",
+          "type": "string",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-definition-management-service.ts",
+      "owner": "ReportDefinitionManagementService",
+      "title": "报表定义",
+      "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
+      "method": "renewEditLease",
+      "action": "更新",
+      "line": 242,
+      "parameters": [
+        {
+          "name": "reportId",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "leaseId",
+          "type": "string",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-definition-management-service.ts",
+      "owner": "ReportDefinitionManagementService",
+      "title": "报表定义",
+      "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
+      "method": "releaseEditLease",
+      "action": "更新",
+      "line": 247,
+      "parameters": [
+        {
+          "name": "reportId",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "leaseId",
+          "type": "string",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-definition-management-service.ts",
+      "owner": "ReportDefinitionManagementService",
+      "title": "报表定义",
+      "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "create",
       "action": "新增",
-      "line": 220,
+      "line": 252,
       "parameters": [
         {
           "name": "data",
@@ -15856,9 +16113,47 @@
       "owner": "ReportDefinitionManagementService",
       "title": "报表定义",
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
+      "method": "createBasic",
+      "action": "新增",
+      "line": 261,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "{ name: string; orgId?: null | string }",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-definition-management-service.ts",
+      "owner": "ReportDefinitionManagementService",
+      "title": "报表定义",
+      "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
+      "method": "updateBasic",
+      "action": "更新",
+      "line": 266,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "ReportVersion & { name: string }",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-definition-management-service.ts",
+      "owner": "ReportDefinitionManagementService",
+      "title": "报表定义",
+      "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "saveDraft",
       "action": "更新",
-      "line": 229,
+      "line": 271,
       "parameters": [
         {
           "name": "data",
@@ -15877,7 +16172,174 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "publish",
       "action": "发布",
-      "line": 238,
+      "line": 280,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "ReportVersion",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-definition-management-service.ts",
+      "owner": "ReportDefinitionManagementService",
+      "title": "报表定义",
+      "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
+      "method": "submitReview",
+      "action": "提交审核",
+      "line": 289,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "ReportVersion",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-definition-management-service.ts",
+      "owner": "ReportDefinitionManagementService",
+      "title": "报表定义",
+      "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
+      "method": "approveReview",
+      "action": "审核通过",
+      "line": 294,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "ReportVersion",
+          "optional": false
+        },
+        {
+          "name": "remark",
+          "type": "string",
+          "optional": true
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-definition-management-service.ts",
+      "owner": "ReportDefinitionManagementService",
+      "title": "报表定义",
+      "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
+      "method": "rejectReview",
+      "action": "审核拒绝",
+      "line": 299,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "ReportVersion",
+          "optional": false
+        },
+        {
+          "name": "remark",
+          "type": "string",
+          "optional": true
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-definition-management-service.ts",
+      "owner": "ReportDefinitionManagementService",
+      "title": "报表定义",
+      "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
+      "method": "deleteDraft",
+      "action": "删除",
+      "line": 304,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "ReportVersion",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-definition-management-service.ts",
+      "owner": "ReportDefinitionManagementService",
+      "title": "报表定义",
+      "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
+      "method": "history",
+      "action": "查看详情",
+      "line": 309,
+      "parameters": [
+        {
+          "name": "reportId",
+          "type": "string",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-definition-management-service.ts",
+      "owner": "ReportDefinitionManagementService",
+      "title": "报表定义",
+      "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
+      "method": "rollbackPublished",
+      "action": "发布",
+      "line": 314,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "ReportVersion",
+          "optional": false
+        },
+        {
+          "name": "historyRevision",
+          "type": "number",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-definition-management-service.ts",
+      "owner": "ReportDefinitionManagementService",
+      "title": "报表定义",
+      "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
+      "method": "offline",
+      "action": "下线",
+      "line": 319,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "ReportVersion",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-definition-management-service.ts",
+      "owner": "ReportDefinitionManagementService",
+      "title": "报表定义",
+      "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
+      "method": "online",
+      "action": "发布",
+      "line": 324,
       "parameters": [
         {
           "name": "data",
@@ -15913,9 +16375,57 @@
       "owner": "ReportPreviewService",
       "title": "报表定义",
       "controllerClass": "com.levin.oak.base.controller.BizReportPreviewController",
+      "method": "reviewPage",
+      "action": "审核通过",
+      "line": 22,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "ReportVersion",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-preview-service.ts",
+      "owner": "ReportPreviewService",
+      "title": "报表定义",
+      "controllerClass": "com.levin.oak.base.controller.BizReportPreviewController",
+      "method": "reviewQuery",
+      "action": "审核通过",
+      "line": 26,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "ReportVersion",
+          "optional": false
+        },
+        {
+          "name": "componentId",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "parameters",
+          "type": "Readonly<Record<string, string>>",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-preview-service.ts",
+      "owner": "ReportPreviewService",
+      "title": "报表定义",
+      "controllerClass": "com.levin.oak.base.controller.BizReportPreviewController",
       "method": "page",
       "action": "查看详情",
-      "line": 22,
+      "line": 30,
       "parameters": [
         {
           "name": "data",
@@ -15934,7 +16444,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizReportPreviewController",
       "method": "query",
       "action": "查看详情",
-      "line": 30,
+      "line": 38,
       "parameters": [
         {
           "name": "data",
@@ -15963,7 +16473,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizReportPreviewController",
       "method": "datasetPage",
       "action": "查看详情",
-      "line": 45,
+      "line": 53,
       "parameters": [
         {
           "name": "data",
@@ -15987,7 +16497,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizReportPreviewController",
       "method": "datasetQuery",
       "action": "查看详情",
-      "line": 53,
+      "line": 61,
       "parameters": [
         {
           "name": "data",
@@ -16054,7 +16564,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizReportRuntimeController",
       "method": "query",
       "action": "查询报表组件",
-      "line": 32,
+      "line": 34,
       "parameters": [
         {
           "name": "reportId",
@@ -16083,7 +16593,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizReportRuntimeController",
       "method": "exportComponent",
       "action": "导出报表组件",
-      "line": 49,
+      "line": 51,
       "parameters": [
         {
           "name": "reportId",
@@ -23788,7 +24298,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowRuntimeController",
       "method": "attachments",
       "action": "查询流程私有附件",
-      "line": 35,
+      "line": 38,
       "parameters": [
         {
           "name": "args",
@@ -23806,9 +24316,47 @@
       "title": "工作流运行时",
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowRuntimeController",
       "method": "boundBusinessTypes",
-      "action": "发起业务流程",
-      "line": 46,
+      "action": null,
+      "line": 49,
       "parameters": [],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/workflow-runtime-service.ts",
+      "owner": "OakWorkflowRuntimeService",
+      "title": "工作流运行时",
+      "controllerClass": "com.levin.oak.base.controller.BizWorkflowRuntimeController",
+      "method": "hasBoundWorkflow",
+      "action": null,
+      "line": 54,
+      "parameters": [
+        {
+          "name": "businessEntityKey",
+          "type": "string",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/workflow-runtime-service.ts",
+      "owner": "OakWorkflowRuntimeService",
+      "title": "工作流运行时",
+      "controllerClass": "com.levin.oak.base.controller.BizWorkflowRuntimeController",
+      "method": "boundWorkflows",
+      "action": null,
+      "line": 62,
+      "parameters": [
+        {
+          "name": "reference",
+          "type": "WorkflowBusinessReference",
+          "optional": false
+        }
+      ],
       "permissionMetadata": true,
       "dynamic": false,
       "executable": false
@@ -23820,7 +24368,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowRuntimeController",
       "method": "businessRecords",
       "action": "发起业务流程",
-      "line": 54,
+      "line": 69,
       "parameters": [
         {
           "name": "args",
@@ -23839,7 +24387,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowRuntimeController",
       "method": "catalog",
       "action": "查询流程业务能力目录",
-      "line": 65,
+      "line": 80,
       "parameters": [],
       "permissionMetadata": true,
       "dynamic": false,
@@ -23852,7 +24400,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowRuntimeController",
       "method": "complete",
       "action": "完成工作流待办",
-      "line": 74,
+      "line": 89,
       "parameters": [
         {
           "name": "args",
@@ -23871,7 +24419,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowRuntimeController",
       "method": "copied",
       "action": "查询我收到的流程抄送",
-      "line": 84,
+      "line": 99,
       "parameters": [
         {
           "name": "args",
@@ -23890,7 +24438,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowRuntimeController",
       "method": "copy",
       "action": "发送流程抄送",
-      "line": 93,
+      "line": 108,
       "parameters": [
         {
           "name": "args",
@@ -23909,7 +24457,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowRuntimeController",
       "method": "copyRecipients",
       "action": "查询流程抄送接收人",
-      "line": 103,
+      "line": 118,
       "parameters": [
         {
           "name": "args",
@@ -23928,7 +24476,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowRuntimeController",
       "method": "deletePendingAttachment",
       "action": "撤销本人待绑定任务附件",
-      "line": 114,
+      "line": 129,
       "parameters": [
         {
           "name": "args",
@@ -23947,7 +24495,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowRuntimeController",
       "method": "done",
       "action": "查询我的工作流已办",
-      "line": 125,
+      "line": 140,
       "parameters": [
         {
           "name": "args",
@@ -23966,7 +24514,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowRuntimeController",
       "method": "downloadAttachment",
       "action": "下载流程私有附件",
-      "line": 134,
+      "line": 149,
       "parameters": [
         {
           "name": "args",
@@ -23985,7 +24533,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowRuntimeController",
       "method": "eligibility",
       "action": "查询业务流程资格",
-      "line": 145,
+      "line": 160,
       "parameters": [
         {
           "name": "args",
@@ -24004,7 +24552,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowRuntimeController",
       "method": "history",
       "action": "查询业务流程历史",
-      "line": 156,
+      "line": 171,
       "parameters": [
         {
           "name": "args",
@@ -24023,7 +24571,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowRuntimeController",
       "method": "instance",
       "action": null,
-      "line": 166,
+      "line": 181,
       "parameters": [
         {
           "name": "args",
@@ -24042,7 +24590,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowRuntimeController",
       "method": "manualStarts",
       "action": "发起业务流程",
-      "line": 171,
+      "line": 186,
       "parameters": [
         {
           "name": "args",
@@ -24061,7 +24609,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowRuntimeController",
       "method": "newRound",
       "action": "开启业务流程新轮次",
-      "line": 182,
+      "line": 197,
       "parameters": [
         {
           "name": "args",
@@ -24080,7 +24628,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowRuntimeController",
       "method": "pendingAttachments",
       "action": "查询本人待绑定任务附件",
-      "line": 192,
+      "line": 207,
       "parameters": [
         {
           "name": "args",
@@ -24099,7 +24647,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowRuntimeController",
       "method": "prepareStepUpAuth",
       "action": "签发工作流节点二次验证挑战",
-      "line": 203,
+      "line": 218,
       "parameters": [
         {
           "name": "args",
@@ -24118,7 +24666,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowRuntimeController",
       "method": "recover",
       "action": null,
-      "line": 215,
+      "line": 230,
       "parameters": [
         {
           "name": "command",
@@ -24137,7 +24685,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowRuntimeController",
       "method": "resubmit",
       "action": "重提已结束业务流程",
-      "line": 220,
+      "line": 235,
       "parameters": [
         {
           "name": "args",
@@ -24156,7 +24704,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowRuntimeController",
       "method": "retry",
       "action": "重试业务流程交付",
-      "line": 230,
+      "line": 245,
       "parameters": [
         {
           "name": "args",
@@ -24175,7 +24723,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowRuntimeController",
       "method": "roundState",
       "action": "查询业务办理轮次状态",
-      "line": 240,
+      "line": 255,
       "parameters": [
         {
           "name": "args",
@@ -24194,7 +24742,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowRuntimeController",
       "method": "saveTask",
       "action": "完成工作流待办",
-      "line": 251,
+      "line": 266,
       "parameters": [
         {
           "name": "args",
@@ -24213,7 +24761,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowRuntimeController",
       "method": "start",
       "action": "发起业务流程",
-      "line": 261,
+      "line": 276,
       "parameters": [
         {
           "name": "args",
@@ -24232,7 +24780,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowRuntimeController",
       "method": "started",
       "action": "查询我发起的工作流",
-      "line": 271,
+      "line": 286,
       "parameters": [
         {
           "name": "args",
@@ -24251,7 +24799,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowRuntimeController",
       "method": "task",
       "action": null,
-      "line": 281,
+      "line": 296,
       "parameters": [
         {
           "name": "args",
@@ -24270,7 +24818,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowRuntimeController",
       "method": "terminate",
       "action": null,
-      "line": 286,
+      "line": 301,
       "parameters": [
         {
           "name": "command",
@@ -24289,7 +24837,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowRuntimeController",
       "method": "todo",
       "action": "查询我的工作流待办",
-      "line": 293,
+      "line": 308,
       "parameters": [
         {
           "name": "args",
@@ -24308,7 +24856,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowRuntimeController",
       "method": "uploadAttachment",
       "action": "上传私有任务附件",
-      "line": 302,
+      "line": 317,
       "parameters": [
         {
           "name": "args",
@@ -24327,7 +24875,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowRuntimeController",
       "method": "withdraw",
       "action": null,
-      "line": 313,
+      "line": 328,
       "parameters": [
         {
           "name": "command",

@@ -28,6 +28,17 @@ export interface ContractDocumentReference {
   tenantId?: string;
 }
 
+/** 商户开通平台电子合同服务的安全结果。 */
+export interface ContractPlatformServiceStatus {
+  authorizationId: string;
+  status: string;
+}
+
+export interface ContractPlatformServiceEntry {
+  authenticationUrl: string;
+  authorizationId: string;
+}
+
 @Service({
   basePath: '/EContract',
   controllerClass: 'com.levin.oak.base.controller.BizEContractController',
@@ -100,6 +111,21 @@ export class ElectronicContractService extends RequestService {
     templateValues: Record<string, string>;
   }) {
     return this.post('createFromTemplate', { data });
+  }
+
+  @ResAuthorize({
+    domain: 'com.levin.oak.base',
+    type: '业务数据-电子合同',
+    res: '电子合同',
+    action: '管理自有电子合同服务',
+  })
+  createOwnServiceSettings(data: {
+    fields: Record<string, unknown>;
+    orgId?: string;
+    provider: string;
+    tenantId: string;
+  }) {
+    return this.post('ownServiceSettings', { data });
   }
 
   @CRUD.Op()
@@ -240,6 +266,50 @@ export class ElectronicContractService extends RequestService {
     return this.get('list', { ...options, params });
   }
 
+  @ResAuthorize({
+    domain: 'com.levin.oak.base',
+    type: '业务数据-电子合同',
+    res: '电子合同',
+    action: '开通电子合同服务',
+  })
+  openPlatformService(data: { orgId?: string; tenantId?: string }) {
+    return this.post<ContractPlatformServiceEntry>('openPlatformService', {
+      data,
+    });
+  }
+
+  @ResAuthorize({
+    domain: 'com.levin.oak.base',
+    type: '业务数据-电子合同',
+    res: '电子合同',
+    action: '管理自有电子合同服务',
+  })
+  ownServiceSettings(params: {
+    orgId?: string;
+    provider: string;
+    tenantId: string;
+  }) {
+    return this.get<{
+      configured: boolean;
+      enabled: boolean;
+      fields: Record<string, any>;
+      version?: number;
+    }>('ownServiceSettings', { params });
+  }
+
+  @ResAuthorize({
+    domain: 'com.levin.oak.base',
+    type: '业务数据-电子合同',
+    res: '电子合同',
+    action: '开通电子合同服务',
+  })
+  platformServiceStatus(params: { orgId?: string; tenantId?: string }) {
+    return this.get<ContractPlatformServiceStatus | null>(
+      'platformServiceStatus',
+      { params },
+    );
+  }
+
   @CRUD.Op({ label: '模拟供应商回调' })
   @ResAuthorize({
     domain: 'com.levin.oak.base',
@@ -248,6 +318,20 @@ export class ElectronicContractService extends RequestService {
   })
   async providerCallback(data?: any, options?: any) {
     return this.post('providerCallback', { ...options, data });
+  }
+
+  @ResAuthorize({
+    domain: 'com.levin.oak.base',
+    type: '业务数据-电子合同',
+    res: '电子合同',
+    action: '开通电子合同服务',
+  })
+  refreshPlatformService(data: {
+    authorizationId: string;
+    orgId?: string;
+    tenantId?: string;
+  }) {
+    return this.post<string>('refreshPlatformService', { data });
   }
 
   @ResAuthorize({
@@ -263,6 +347,21 @@ export class ElectronicContractService extends RequestService {
     return this.post('regenerateFromTemplate', { data });
   }
 
+  @ResAuthorize({
+    domain: 'com.levin.oak.base',
+    type: '业务数据-电子合同',
+    res: '电子合同',
+    action: '继续签署申请',
+  })
+  resumePlatformSigning(data: {
+    id: string;
+    orgId?: string;
+    ownerId?: string;
+    tenantId?: string;
+  }) {
+    return this.post('resumePlatformSigning', { data });
+  }
+
   @CRUD.Op({ confirmText: 'None' })
   @ResAuthorize({
     domain: 'com.levin.oak.base',
@@ -271,6 +370,22 @@ export class ElectronicContractService extends RequestService {
   })
   async retrieve(params?: any, options?: any) {
     return this.get('retrieve', { ...options, params });
+  }
+
+  @ResAuthorize({
+    domain: 'com.levin.oak.base',
+    type: '业务数据-电子合同',
+    res: '电子合同',
+    action: '管理自有电子合同服务',
+  })
+  setOwnServiceEnabled(data: {
+    enabled: boolean;
+    orgId?: string;
+    provider: string;
+    tenantId: string;
+    version: number;
+  }) {
+    return this.post('setOwnServiceEnabled', { data });
   }
 
   // 签署地址只在明确领取时获取，避免将地址写入合同详情或列表。
@@ -310,6 +425,21 @@ export class ElectronicContractService extends RequestService {
     return this.post('submitSigning', { ...options, data });
   }
 
+  @ResAuthorize({
+    domain: 'com.levin.oak.base',
+    type: '业务数据-电子合同',
+    res: '电子合同',
+    action: '查询签署状态',
+  })
+  syncSigningStatus(data: {
+    id: string;
+    orgId?: string;
+    ownerId?: string;
+    tenantId?: string;
+  }) {
+    return this.post('syncSigningStatus', { data });
+  }
+
   @CRUD.Op({ label: '更新草稿' })
   @ResAuthorize({
     domain: 'com.levin.oak.base',
@@ -318,6 +448,38 @@ export class ElectronicContractService extends RequestService {
   })
   async update(data?: any, options?: any) {
     return this.put('updateDraft', { ...options, data });
+  }
+
+  @ResAuthorize({
+    domain: 'com.levin.oak.base',
+    type: '业务数据-电子合同',
+    res: '电子合同',
+    action: '管理自有电子合同服务',
+  })
+  updateOwnServiceSettings(data: {
+    fields: Record<string, unknown>;
+    orgId?: string;
+    provider: string;
+    tenantId: string;
+    version: number;
+  }) {
+    return this.put('ownServiceSettings', { data });
+  }
+
+  @ResAuthorize({
+    domain: 'com.levin.oak.base',
+    type: '业务数据-电子合同',
+    res: '电子合同',
+    action: '核对签署申请',
+  })
+  verifyUncertainSigning(data: {
+    candidateFlowId: string;
+    id: string;
+    orgId?: string;
+    ownerId?: string;
+    tenantId?: string;
+  }) {
+    return this.post('verifyUncertainSigning', { data });
   }
 }
 

@@ -112,7 +112,9 @@ const tenantOptions = ref<ScopeOption[]>([]);
 const orgOptions = ref<ScopeOption[]>([]);
 const selectedOrg = ref<ScopeOption>();
 const tenantLoading = ref(false);
-const subjectTypeOptions = ref<SelectOption[]>([]);
+const subjectTypeOptions = ref<ReturnType<typeof toQuickAddSubjectTypeOptions>>(
+  [],
+);
 const subjectTypeLoading = ref(false);
 let subjectTypeRequest = 0;
 const form = reactive({
