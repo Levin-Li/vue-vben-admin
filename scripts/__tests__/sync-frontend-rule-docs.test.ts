@@ -100,6 +100,7 @@ describe('published reference documents', () => {
     ['@levin/admin-framework', 'initial-password-change.md'],
     ['@levin/admin-framework', 'api-attribute-group-permissions.md'],
     ['@levin/admin-framework', 'crud-help-action.md'],
+    ['@levin/admin-framework', 'crud-delete-confirmation.md'],
     ['@levin/oak-base-admin', 'communication-workbench.md'],
     ['@levin/oak-base-admin', 'internal-ticket-workbench-design.md'],
     ['@levin/oak-base-admin', 'internal-ticket-workbench-implementation.md'],
