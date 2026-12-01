@@ -1,5 +1,5 @@
 import { getResAuthorizeMeta, getServiceMeta } from '@levin/admin-framework';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { customerService } from '../customer-service';
 import { electronicContractService } from '../electronic-contract-service';
@@ -77,6 +77,27 @@ describe('页面接口资源类型', () => {
           .action,
         method,
       ).toBe(action);
+    }
+  });
+
+  it('模板上传使用 multipart 并携带使用范围', async () => {
+    const request = vi
+      .spyOn(electronicContractTemplateService as any, 'post')
+      .mockResolvedValue({});
+    try {
+      const file = new File(['docx'], 'contract.docx');
+      await electronicContractTemplateService.uploadTemplateDocx(file, {
+        tenantId: 't',
+        orgId: 'o',
+      });
+      const [path, options] = request.mock.calls[0] as [string, any];
+      expect(path).toBe('uploadTemplateDocx');
+      expect(options.headers['Content-Type']).toBe('multipart/form-data');
+      expect(options.data.get('file')).toBe(file);
+      expect(options.data.get('tenantId')).toBe('t');
+      expect(options.data.get('orgId')).toBe('o');
+    } finally {
+      request.mockRestore();
     }
   });
 });

@@ -55,6 +55,7 @@
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/business-registry-service.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/channel-partner-service.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/client-app-service.ts",
+    "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/contract-simulation-service.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/customer-service.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/daily-access-stat-service.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/data-masking-setting-service.ts",
@@ -6967,6 +6968,25 @@
       "executable": false
     },
     {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/contract-simulation-service.ts",
+      "owner": "ContractSimulationService",
+      "title": "电子合同",
+      "controllerClass": "com.levin.oak.base.controller.EContractSimulationController",
+      "method": "complete",
+      "action": "提交签署",
+      "line": 19,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "{\n    id: string;\n    orgId?: string;\n    ownerId?: string;\n    tenantId?: string;\n  }",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
       "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/customer-service.ts",
       "owner": "CustomerService",
       "title": "客户",
@@ -9227,7 +9247,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "archive",
       "action": "归档合同",
-      "line": 57,
+      "line": 81,
       "parameters": [
         {
           "name": "data",
@@ -9251,7 +9271,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "cancelSigning",
       "action": "撤销签署",
-      "line": 67,
+      "line": 91,
       "parameters": [
         {
           "name": "data",
@@ -9275,7 +9295,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "copyForResign",
       "action": "复制重签草稿",
-      "line": 77,
+      "line": 101,
       "parameters": [
         {
           "name": "data",
@@ -9299,7 +9319,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "create",
       "action": "创建电子合同草稿",
-      "line": 87,
+      "line": 122,
       "parameters": [
         {
           "name": "data",
@@ -9323,11 +9343,11 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "createFromTemplate",
       "action": "创建电子合同草稿",
-      "line": 98,
+      "line": 144,
       "parameters": [
         {
           "name": "data",
-          "type": "{\n    contractNo: string;\n    counterpartyId: string;\n    counterpartyKind: 'ChannelPartner' | 'Customer' | 'SupplierPartner';\n    name: string;\n    partyALegalSubjectId: string;\n    providerCode?: string;\n    templateId: string;\n    templateValues: Record<string, string>;\n  }",
+          "type": "{\n    contractNo: string;\n    counterpartyId: string;\n    counterpartyKind: 'ChannelPartner' | 'Customer' | 'SupplierPartner';\n    name: string;\n    partyALegalSubjectId: string;\n    providerCode?: string;\n    requestNo?: string;\n    templateId: string;\n    templateValues: Record<string, string>;\n  }",
           "optional": false
         }
       ],
@@ -9342,7 +9362,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "createOwnServiceSettings",
       "action": "管理自有电子合同服务",
-      "line": 116,
+      "line": 174,
       "parameters": [
         {
           "name": "data",
@@ -9361,7 +9381,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "delete",
       "action": "删除",
-      "line": 131,
+      "line": 189,
       "parameters": [
         {
           "name": "params",
@@ -9385,7 +9405,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "document",
       "action": "查看详情",
-      "line": 142,
+      "line": 200,
       "parameters": [
         {
           "name": "params",
@@ -9404,7 +9424,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "documentPage",
       "action": "查看详情",
-      "line": 179,
+      "line": 237,
       "parameters": [
         {
           "name": "params",
@@ -9423,7 +9443,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "documentReference",
       "action": "查看详情",
-      "line": 203,
+      "line": 261,
       "parameters": [
         {
           "name": "params",
@@ -9442,7 +9462,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "downloadSignedFile",
       "action": "下载已签文件",
-      "line": 249,
+      "line": 307,
       "parameters": [
         {
           "name": "params",
@@ -9466,7 +9486,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "list",
       "action": "查询列表",
-      "line": 259,
+      "line": 330,
       "parameters": [
         {
           "name": "params",
@@ -9490,7 +9510,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "openPlatformService",
       "action": "开通电子合同服务",
-      "line": 269,
+      "line": 340,
       "parameters": [
         {
           "name": "data",
@@ -9509,7 +9529,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "ownServiceSettings",
       "action": "管理自有电子合同服务",
-      "line": 281,
+      "line": 352,
       "parameters": [
         {
           "name": "params",
@@ -9528,7 +9548,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "platformServiceStatus",
       "action": "开通电子合同服务",
-      "line": 300,
+      "line": 371,
       "parameters": [
         {
           "name": "params",
@@ -9545,9 +9565,66 @@
       "owner": "ElectronicContractService",
       "title": "电子合同",
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
+      "method": "prepareManualApplication",
+      "action": "创建电子合同草稿",
+      "line": 384,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "Record<string, unknown>",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/electronic-contract-service.ts",
+      "owner": "ElectronicContractService",
+      "title": "电子合同",
+      "controllerClass": "com.levin.oak.base.controller.BizEContractController",
+      "method": "prepareResignApplication",
+      "action": "复制重签草稿",
+      "line": 393,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "Record<string, unknown>",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/electronic-contract-service.ts",
+      "owner": "ElectronicContractService",
+      "title": "电子合同",
+      "controllerClass": "com.levin.oak.base.controller.BizEContractController",
+      "method": "prepareTemplateApplication",
+      "action": "创建电子合同草稿",
+      "line": 402,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "Parameters<ElectronicContractService['createFromTemplate']>[0]",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/electronic-contract-service.ts",
+      "owner": "ElectronicContractService",
+      "title": "电子合同",
+      "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "providerCallback",
       "action": "供应商回调",
-      "line": 313,
+      "line": 413,
       "parameters": [
         {
           "name": "data",
@@ -9571,7 +9648,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "refreshPlatformService",
       "action": "开通电子合同服务",
-      "line": 323,
+      "line": 423,
       "parameters": [
         {
           "name": "data",
@@ -9590,7 +9667,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "regenerateFromTemplate",
       "action": "重新生成模板合同草稿",
-      "line": 337,
+      "line": 437,
       "parameters": [
         {
           "name": "data",
@@ -9609,7 +9686,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "resumePlatformSigning",
       "action": "继续签署申请",
-      "line": 350,
+      "line": 450,
       "parameters": [
         {
           "name": "data",
@@ -9628,7 +9705,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "retrieve",
       "action": "查看详情",
-      "line": 365,
+      "line": 465,
       "parameters": [
         {
           "name": "params",
@@ -9652,7 +9729,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "setOwnServiceEnabled",
       "action": "管理自有电子合同服务",
-      "line": 375,
+      "line": 475,
       "parameters": [
         {
           "name": "data",
@@ -9671,7 +9748,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "signingEntry",
       "action": "领取签署入口",
-      "line": 392,
+      "line": 492,
       "parameters": [
         {
           "name": "params",
@@ -9690,7 +9767,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "signingLog",
       "action": "查看签署日志",
-      "line": 408,
+      "line": 508,
       "parameters": [
         {
           "name": "params",
@@ -9714,7 +9791,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "submitSigning",
       "action": "提交签署",
-      "line": 418,
+      "line": 518,
       "parameters": [
         {
           "name": "data",
@@ -9738,7 +9815,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "syncSigningStatus",
       "action": "查询签署状态",
-      "line": 428,
+      "line": 528,
       "parameters": [
         {
           "name": "data",
@@ -9757,7 +9834,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "update",
       "action": "更新电子合同草稿",
-      "line": 443,
+      "line": 543,
       "parameters": [
         {
           "name": "data",
@@ -9781,7 +9858,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "updateOwnServiceSettings",
       "action": "管理自有电子合同服务",
-      "line": 453,
+      "line": 553,
       "parameters": [
         {
           "name": "data",
@@ -9800,7 +9877,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "verifyUncertainSigning",
       "action": "核对签署申请",
-      "line": 469,
+      "line": 569,
       "parameters": [
         {
           "name": "data",

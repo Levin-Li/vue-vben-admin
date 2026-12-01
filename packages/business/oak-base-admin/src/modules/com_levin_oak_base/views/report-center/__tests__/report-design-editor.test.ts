@@ -358,7 +358,7 @@ describe('报表可视化设计器', () => {
   });
   it('页面和图表可分别设置渐变并立即反映到预览', async () => {
     const design = reactive(newReportDesign('背景'));
-    delete design.background.gradient;
+    Reflect.deleteProperty(design.background, 'gradient');
     const dataset = addDataset(design, 'users');
     dataset.fields.push({ source: 'users', name: 'name', aggregation: 'NONE' });
     const component = addComponent(design, dataset.id);

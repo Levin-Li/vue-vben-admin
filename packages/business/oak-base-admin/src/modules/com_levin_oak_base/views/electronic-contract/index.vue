@@ -6,16 +6,30 @@ import { useRbacAccess } from '@levin/admin-framework/framework-commons/rbac-acc
 import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
 import { Button, Input, message, Modal } from 'ant-design-vue';
 
+import { contractSimulationService } from '../../api/contract-simulation-service';
 import { electronicContractService } from '../../api/electronic-contract-service';
 import CrudPage from '../crud-page.vue';
 import { electronicContractPageCrudConfig } from './config';
 import ContractCounterpartyPicker from './contract-counterparty-picker.vue';
 import ContractPreviewPanel from './contract-preview-panel.vue';
 import ContractTemplateValues from './contract-template-values.vue';
+import {
+  isLocalSimulationEnabled,
+  trustedSimulationSigningUrl,
+} from './local-simulation';
 import OwnServiceSettings from './own-service-settings.vue';
 import PlatformServiceOnboarding from './platform-service-onboarding.vue';
 
 const { hasPermission } = useRbacAccess();
+const localSimulationEnabled = isLocalSimulationEnabled(
+  import.meta.env.DEV,
+  window.location.hostname,
+  window.location.search,
+);
+const simulationPermission = buildApiMethodPermissions(
+  contractSimulationService,
+  'complete',
+);
 const signingEntryPermission = buildApiMethodPermissions(
   electronicContractService,
   'signingEntry',
@@ -36,6 +50,10 @@ const detailPermission = buildApiMethodPermissions(
   electronicContractService,
   'retrieve',
 );
+const downloadPermission = buildApiMethodPermissions(
+  electronicContractService,
+  'downloadSignedFile',
+);
 const onboardingPermission = buildApiMethodPermissions(
   electronicContractService,
   'openPlatformService',
@@ -54,6 +72,30 @@ const candidateFlowId = ref('');
 const verifyContract = ref<Record<string, any>>();
 let verifyReload: (() => Promise<void>) | undefined;
 
+function completeLocalSimulation(
+  record: Record<string, any>,
+  reload: () => Promise<void>,
+) {
+  Modal.confirm({
+    title: '仅本机测试：模拟签署完成',
+    content: '该操作只用于本机模拟，不产生真实签署或法律效力。',
+    async onOk() {
+      try {
+        await contractSimulationService.complete({
+          id: String(record.id),
+          tenantId: record.tenantId,
+          orgId: record.orgId,
+          ownerId: record.ownerId,
+        });
+        message.success('本机模拟签署已完成');
+        await reload();
+      } catch (error) {
+        notifyApiErrorOnce(error);
+      }
+    },
+  });
+}
+
 // 预览只读取当前合同的受控正文，示例 Word 不再占据管理页。
 async function openPreview(record: Record<string, any>) {
   try {
@@ -71,6 +113,31 @@ async function openPreview(record: Record<string, any>) {
     previewOpen.value = true;
   } catch (error_) {
     notifyApiErrorOnce(error_);
+  }
+}
+
+async function downloadSignedContract(record: Record<string, any>) {
+  try {
+    const blob = await electronicContractService.downloadSignedFile({
+      id: String(record.id),
+      tenantId: record.tenantId,
+      orgId: record.orgId,
+      ownerId: record.ownerId,
+    });
+    const url = URL.createObjectURL(blob);
+    try {
+      const link = document.createElement('a');
+      const name = String(record.contractNo || '电子合同')
+        .replaceAll(/[^\p{L}\p{N}_.-]/gu, '_')
+        .slice(0, 100);
+      link.href = url;
+      link.download = `${name || '电子合同'}-已签署.pdf`;
+      link.click();
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  } catch (error) {
+    notifyApiErrorOnce(error);
   }
 }
 
@@ -102,11 +169,11 @@ async function openSigningEntry(
 
     // 仅允许 HTTPS、本站地址或受控本机模拟器地址进入可点击链接。
     const target = new URL(url, window.location.origin);
-    const localSimulation =
-      target.origin === 'http://127.0.0.1:8081' &&
-      target.pathname.startsWith(
-        '/com.levin.oak.base/V1/api/EContractSimulation/esign/',
-      );
+    const localSimulation = trustedSimulationSigningUrl(
+      url,
+      window.location.origin,
+      import.meta.env.DEV,
+    );
     if (
       target.protocol !== 'https:' &&
       target.origin !== window.location.origin &&
@@ -241,6 +308,30 @@ async function verifyUncertainSigning() {
         />
       </template>
       <template #row-actions="{ record, reload }">
+        <Button
+          v-if="
+            (record.status === 'Signed' ||
+              (record.status === 'Archived' && record.completedTime)) &&
+            hasPermission(downloadPermission)
+          "
+          size="small"
+          type="link"
+          @click="downloadSignedContract(record)"
+        >
+          下载已签合同
+        </Button>
+        <Button
+          v-if="
+            localSimulationEnabled &&
+            record.status === 'Signing' &&
+            hasPermission(simulationPermission)
+          "
+          size="small"
+          type="link"
+          @click="completeLocalSimulation(record, reload)"
+        >
+          本机模拟完成
+        </Button>
         <Button
           v-if="
             record.status === 'Draft' &&

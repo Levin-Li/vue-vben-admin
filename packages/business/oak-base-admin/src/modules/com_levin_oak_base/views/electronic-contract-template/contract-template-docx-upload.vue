@@ -1,9 +1,10 @@
 <script lang="ts" setup>
-import { ref, watch } from 'vue';
+import { nextTick, ref, watch } from 'vue';
 
 import { Alert, Button } from 'ant-design-vue';
 
 import { electronicContractTemplateService } from '../../api/electronic-contract-template-service';
+import { getContractServiceScope } from '../electronic-contract/contract-service-scope';
 
 type UploadedTemplate = {
   fileHash?: string;
@@ -78,13 +79,23 @@ async function uploadTemplate(event: Event) {
     return;
   }
 
+  const selected = getContractServiceScope();
+  const tenantId = props.formState.tenantId || selected.tenant;
+  const orgId =
+    props.formState.orgId || (tenantId === selected.tenant ? selected.org : '');
+  if (!tenantId || !orgId) {
+    error.value = '请先选择使用租户和使用组织，再上传 Word 文件';
+    return;
+  }
   const scope = {
-    tenantId: props.formState.tenantId || undefined,
-    orgId: props.formState.orgId || undefined,
+    tenantId,
+    orgId,
     ownerId: props.formState.ownerId || undefined,
   };
   busy.value = true;
   try {
+    emit('update', { tenantId, orgId });
+    await nextTick();
     const response = await electronicContractTemplateService.uploadTemplateDocx(
       file,
       scope,

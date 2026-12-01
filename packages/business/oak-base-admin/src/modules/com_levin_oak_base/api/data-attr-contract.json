@@ -102668,6 +102668,48 @@
     },
     "nodes" : { }
   }, {
+    "id" : "97e56b9b-3b86-32be-bd44-631b8b3183d0",
+    "operation" : "com.levin.oak.base:业务数据-电子合同:电子合同:创建电子合同草稿",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/EContract/prepareManualApplication" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "692ddff0-4361-398f-ae1e-76bad2564f61",
+    "operation" : "com.levin.oak.base:业务数据-电子合同:电子合同:复制重签草稿",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/EContract/prepareResignApplication" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "8c205882-183e-306a-92ad-fdd7944e2eb6",
+    "operation" : "com.levin.oak.base:业务数据-电子合同:电子合同:创建电子合同草稿",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/EContract/prepareTemplateApplication" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
     "id" : "75ad09e8-757f-3edb-acfc-58354152bdb5",
     "operation" : null,
     "methods" : [ "POST" ],
@@ -107992,7 +108034,7 @@
       }
     }
   }, {
-    "id" : "795248f5-4de0-3cf2-8692-0824d83eca51",
+    "id" : "5bde75c6-af85-380a-bf48-7782b855cc7e",
     "operation" : "com.levin.oak.base:业务数据-电子合同::查看详情",
     "methods" : [ "GET" ],
     "pathPatterns" : [ "/com.levin.oak.base/V1/api/EContract/retrieve" ],

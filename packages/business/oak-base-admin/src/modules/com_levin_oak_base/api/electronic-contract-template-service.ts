@@ -113,7 +113,10 @@ export class ElectronicContractTemplateService extends RequestService {
       fileResId: string;
       fileUrl: string;
       mimeType: string;
-    }>('uploadTemplateDocx', { data });
+    }>('uploadTemplateDocx', {
+      data,
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
   }
 }
 

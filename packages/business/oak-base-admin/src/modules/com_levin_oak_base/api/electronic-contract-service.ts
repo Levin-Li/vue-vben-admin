@@ -9,6 +9,10 @@ import {
   Service,
 } from '@levin/admin-framework';
 
+import {
+  applicationToken,
+  clearCompletedApplication,
+} from '../utils/contract-application-token';
 import { OAK_BASE_API_MODULE } from './_module';
 import { prepareWorkflowRequestScope } from './workflow-request-service';
 
@@ -37,6 +41,26 @@ export interface ContractPlatformServiceStatus {
 export interface ContractPlatformServiceEntry {
   authenticationUrl: string;
   authorizationId: string;
+}
+
+function applicationIdentity(action: string) {
+  const actor = useUserStore().userInfo;
+  return {
+    action,
+    id: actor?.id,
+    tenantId: actor?.tenantId,
+    orgId: actor?.orgId,
+  };
+}
+
+function clearAfterSuccess(token: string) {
+  try {
+    clearCompletedApplication(token);
+  } catch {
+    throw new Error(
+      '合同已创建，但本机记录未能清理，请先查看合同列表，勿重复操作',
+    );
+  }
 }
 
 @Service({
@@ -81,7 +105,18 @@ export class ElectronicContractService extends RequestService {
     action: '复制重签草稿',
   })
   async copyForResign(data?: any, options?: any) {
-    return this.post('copyForResign', { ...options, data });
+    if (!data) throw new Error('请选择需要重签的合同');
+    const newRequestNo =
+      data.newRequestNo ||
+      (await applicationToken(data, applicationIdentity('resign'), (request) =>
+        this.prepareResignApplication(request),
+      ));
+    const result = await this.post('copyForResign', {
+      ...options,
+      data: { ...data, newRequestNo },
+    });
+    clearAfterSuccess(newRequestNo);
+    return result;
   }
 
   @CRUD.Op({ label: '创建草稿', opRefTargetType: 'None' })
@@ -91,7 +126,18 @@ export class ElectronicContractService extends RequestService {
     action: '创建电子合同草稿',
   })
   async create(data?: any, options?: any) {
-    return this.post('saveDraft', { ...options, data });
+    if (!data) throw new Error('请填写合同资料');
+    const requestNo =
+      data.requestNo ||
+      (await applicationToken(data, applicationIdentity('manual'), (request) =>
+        this.prepareManualApplication(request),
+      ));
+    const result = await this.post('saveDraft', {
+      ...options,
+      data: { ...data, requestNo },
+    });
+    clearAfterSuccess(requestNo);
+    return result;
   }
 
   // 模板出约由服务端解析变量并冻结受控合同文件。
@@ -107,10 +153,22 @@ export class ElectronicContractService extends RequestService {
     name: string;
     partyALegalSubjectId: string;
     providerCode?: string;
+    requestNo?: string;
     templateId: string;
     templateValues: Record<string, string>;
   }) {
-    return this.post('createFromTemplate', { data });
+    const requestNo =
+      data.requestNo ||
+      (await applicationToken(
+        data,
+        applicationIdentity('template'),
+        (request) => this.prepareTemplateApplication(request),
+      ));
+    const result = await this.post('createFromTemplate', {
+      data: { ...data, requestNo },
+    });
+    clearAfterSuccess(requestNo);
+    return result;
   }
 
   @ResAuthorize({
@@ -252,8 +310,21 @@ export class ElectronicContractService extends RequestService {
     type: '业务数据-电子合同',
     action: '下载已签文件',
   })
-  async downloadSignedFile(params?: any, options?: any) {
-    return this.get('downloadSignedFile', { ...options, params });
+  async downloadSignedFile(params?: any, options?: any): Promise<Blob> {
+    const blob = await this.get<Blob>('downloadSignedFile', {
+      ...options,
+      params,
+      responseType: 'blob',
+    });
+    if (
+      !(blob instanceof Blob) ||
+      blob.size < 5 ||
+      blob.size > 50 * 1024 * 1024 ||
+      (await blob.slice(0, 5).text()) !== '%PDF-'
+    ) {
+      throw new Error('签后文件读取失败，请联系管理员核对');
+    }
+    return blob;
   }
 
   @CRUD.ListTable({ refEntityClass: 'com.levin.oak.base.entities.EContract' })
@@ -308,6 +379,35 @@ export class ElectronicContractService extends RequestService {
       'platformServiceStatus',
       { params },
     );
+  }
+
+  @ResAuthorize({
+    domain: 'com.levin.oak.base',
+    type: '业务数据-电子合同',
+    action: '创建电子合同草稿',
+  })
+  prepareManualApplication(data: Record<string, unknown>) {
+    return this.post<string>('prepareManualApplication', { data });
+  }
+
+  @ResAuthorize({
+    domain: 'com.levin.oak.base',
+    type: '业务数据-电子合同',
+    action: '复制重签草稿',
+  })
+  prepareResignApplication(data: Record<string, unknown>) {
+    return this.post<string>('prepareResignApplication', { data });
+  }
+
+  @ResAuthorize({
+    domain: 'com.levin.oak.base',
+    type: '业务数据-电子合同',
+    action: '创建电子合同草稿',
+  })
+  async prepareTemplateApplication(
+    data: Parameters<ElectronicContractService['createFromTemplate']>[0],
+  ) {
+    return this.post<string>('prepareTemplateApplication', { data });
   }
 
   @CRUD.Op({ label: '模拟供应商回调' })

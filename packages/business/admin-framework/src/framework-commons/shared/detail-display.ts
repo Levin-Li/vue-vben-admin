@@ -331,14 +331,19 @@ export function buildDetailDisplayEntries(
     )
     .map(([key, value], index) => {
       const field = fieldMap.get(key);
+      const displayValue = field?.detailFormatter
+        ? field.detailFormatter(value)
+        : value;
       return {
         field,
         index,
         key,
-        kind: getEntryKind(field, value),
+        kind: field?.detailFormatter
+          ? 'scalar'
+          : getEntryKind(field, displayValue),
         label: getEntryLabel(key, field),
         order: fieldOrderMap.get(key) ?? fields.length + index,
-        value,
+        value: displayValue,
       };
     })
     .filter((entry) =>

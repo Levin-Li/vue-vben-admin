@@ -7914,7 +7914,13 @@ function getDisplayRowButtons(record: GenericRecord) {
       key: CRUD_ROW_ACTION_DELETE_KEY,
       label: '删除',
       danger: true,
-      confirm: { enabled: true, title: '确认删除当前记录吗？' },
+      confirm: {
+        enabled: true,
+        title: '确认删除当前记录吗？',
+        ...(props.config.deleteConfirmText
+          ? { text: props.config.deleteConfirmText }
+          : {}),
+      },
       run: () => handleDelete(record),
     });
   for (const action of getRowActions(record))

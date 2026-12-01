@@ -216,7 +216,7 @@ describe('crud 写操作零影响结果', () => {
     };
   }
 
-  async function mountWithResult(result: unknown) {
+  async function mountWithResult(result: unknown, deleteConfirmText?: string) {
     const record = { id: '1', name: '原名称', enabled: true, editable: true };
     const list = vi.fn().mockResolvedValue({ items: [record], totals: 1 });
     const update = vi.fn().mockResolvedValue(result);
@@ -225,6 +225,7 @@ describe('crud 写操作零影响结果', () => {
       global: { config: { errorHandler: () => {} } },
       props: {
         config: config({
+          deleteConfirmText,
           fields: [
             { key: 'name', label: '名称', form: true },
             {
@@ -242,6 +243,29 @@ describe('crud 写操作零影响结果', () => {
     await flushPromises();
     return { record, list, update, remove, vm: setupState(wrapper) };
   }
+
+  it('标准删除确认显示页面业务说明并保持默认标题', async () => {
+    const { record, vm } = await mountWithResult(true, '删除前先核对申请结果');
+    const action = vm
+      .getDisplayRowButtons(record)
+      .find((item: any) => item.label === '删除');
+    expect(action?.confirm).toEqual({
+      enabled: true,
+      title: '确认删除当前记录吗？',
+      text: '删除前先核对申请结果',
+    });
+  });
+
+  it('未配置删除说明时保留原有确认提示', async () => {
+    const { record, vm } = await mountWithResult(true);
+    const action = vm
+      .getDisplayRowButtons(record)
+      .find((item: any) => item.label === '删除');
+    expect(action?.confirm).toEqual({
+      enabled: true,
+      title: '确认删除当前记录吗？',
+    });
+  });
 
   it('更新零影响时保留编辑表单并提示未生效', async () => {
     const { record, list, update, vm } = await mountWithResult({ affected: 0 });

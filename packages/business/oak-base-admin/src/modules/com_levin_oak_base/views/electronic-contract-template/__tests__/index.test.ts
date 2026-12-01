@@ -9,6 +9,9 @@ import ContractTemplateVariablesEditor from '../contract-template-variables-edit
 import TemplatePage from '../index.vue';
 
 const mocks = vi.hoisted(() => ({ uploadTemplateDocx: vi.fn() }));
+vi.mock('../../electronic-contract/contract-service-scope', () => ({
+  getContractServiceScope: () => ({ tenant: 'tenant-1', org: 'org-1' }),
+}));
 vi.mock('../../../api/electronic-contract-template-service', () => ({
   electronicContractTemplateService: {
     uploadTemplateDocx: mocks.uploadTemplateDocx,
@@ -108,6 +111,38 @@ describe('电子合同模板标准 CRUD 页面', () => {
     expect(wrapper.text()).toContain('请重新上传');
   });
 
+  it('快捷填写使用当前组织并将归属保留在模板表单中', async () => {
+    mocks.uploadTemplateDocx.mockResolvedValue({
+      fileResId: 'res-default',
+      fileName: 'contract.docx',
+      fileUrl: '/controlled/res-default',
+    });
+    const formState = reactive<Record<string, any>>({});
+    const wrapper = mount(ContractTemplateDocxUpload, {
+      props: {
+        formState,
+        onUpdate: (values: Record<string, any>) =>
+          Object.assign(formState, values),
+      },
+    });
+    await (wrapper.vm as any).uploadTemplate({
+      target: { files: [new File(['docx'], 'contract.docx')] },
+    } as unknown as Event);
+    expect(mocks.uploadTemplateDocx).toHaveBeenLastCalledWith(
+      expect.any(File),
+      {
+        tenantId: 'tenant-1',
+        orgId: 'org-1',
+        ownerId: undefined,
+      },
+    );
+    expect(formState).toMatchObject({
+      tenantId: 'tenant-1',
+      orgId: 'org-1',
+      fileName: 'contract.docx',
+    });
+  });
+
   it('上传进行中切换归属不会接收旧归属文件', async () => {
     mocks.uploadTemplateDocx.mockReset();
     let finishUpload: (value: unknown) => void = () => {};
@@ -128,6 +163,7 @@ describe('电子合同模板标准 CRUD 页面', () => {
     const upload = (wrapper.vm as any).uploadTemplate({
       target: { files: [new File(['docx'], 'contract.docx')] },
     } as unknown as Event);
+    await nextTick();
     formState.tenantId = 'tenant-2';
     finishUpload({
       data: {

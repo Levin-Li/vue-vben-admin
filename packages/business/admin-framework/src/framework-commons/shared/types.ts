@@ -113,6 +113,8 @@ export interface CrudFieldConfig {
   displayGroup?: CrudPageDisplayGroupConfig;
   /** 显式声明是否用于详情；仅查询字段默认不用于详情。 */
   detail?: boolean;
+  /** 将已授权的单个详情字段转换为只读文本，不影响原始值或表单提交。 */
+  detailFormatter?: (value: unknown) => string;
   disabledOnEdit?: boolean | ((context: { userInfo: unknown }) => boolean);
   /** 编辑请求中省略该字段；不影响创建请求。 */
   omitOnEdit?: boolean;
@@ -596,6 +598,8 @@ export interface CrudPageConfig {
   defaultQuery?: Record<string, any>;
   /** 未保存查询展示偏好时，是否默认随查询条件变化自动查询。 */
   defaultQueryAutoSearch?: boolean;
+  /** 标准删除确认框的附加说明，未配置时使用默认提示。 */
+  deleteConfirmText?: string;
   deletePath?: string;
   deletePermission?: string | string[];
   deleteVisibleOn?: string;

@@ -41,6 +41,9 @@ export const electronicContractTemplatePageCrudConfig: CrudPageConfig =
     editVisibleOn: "status == 'Draft'",
     defaultFormValues: { templateFieldSchema: [] },
     createSubmitKeys: [
+      'tenantId',
+      'orgId',
+      'ownerId',
       'templateNo',
       'fileName',
       'fileUrl',

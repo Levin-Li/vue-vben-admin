@@ -122,3 +122,7 @@ API 字段分组的开发期静态声明、登录有效许可、本地合并及�
 # MP4 JSON 元数据
 
 浏览器读写本地或可访问的网络 MP4 标记：[MP4 JSON 元数据使用指南](docs/mp4-json-metadata.md)。
+
+## 删除确认说明
+
+标准 CRUD 删除确认框可配置业务说明，详见 [CRUD 删除确认说明](docs/crud-delete-confirmation.md)。

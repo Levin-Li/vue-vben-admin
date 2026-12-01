@@ -1,8 +1,14 @@
 import type { CrudPageConfig } from '@levin/admin-framework/framework-commons/shared/types';
 
+import { useUserStore } from '@vben/runtime/stores';
+
 import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
 
 import { electronicContractService } from '../../api/electronic-contract-service';
+import {
+  applicationToken,
+  clearCompletedApplication,
+} from '../../utils/contract-application-token';
 import {
   buildEnumOptionsLoader,
   buildModuleOptionsLoader,
@@ -11,6 +17,44 @@ import {
   tenantOptionsLoader,
   withModuleCrudConfig,
 } from '../api-module';
+import { getContractServiceScope } from './contract-service-scope';
+
+let pendingTemplateApplication: string | undefined;
+
+export function formatContractParties(value: unknown): string {
+  if (!Array.isArray(value) || value.length === 0) return '';
+  return [value[0], value[1]]
+    .map((subject, index) => {
+      const name =
+        subject &&
+        typeof subject === 'object' &&
+        typeof subject.subjectName === 'string'
+          ? subject.subjectName.trim()
+          : '';
+      return `${index === 0 ? '甲方' : '乙方'}：${name || '未填写'}`;
+    })
+    .join('；');
+}
+
+export function formatContractLog(value: unknown): string {
+  if (!Array.isArray(value)) return '';
+  return value
+    .flatMap((item) => {
+      if (
+        !item ||
+        typeof item !== 'object' ||
+        typeof item.action !== 'string' ||
+        !item.action.trim()
+      )
+        return [];
+      const time =
+        typeof item.occurTime === 'string'
+          ? item.occurTime.replace('T', ' ')
+          : '';
+      return [[time, item.action.trim()].filter(Boolean).join(' ')];
+    })
+    .join('；');
+}
 
 const confidentialLevelOptionsLoader = buildEnumOptionsLoader(
   'com.levin.commons.rbac.ConfidentialLevel',
@@ -144,15 +188,18 @@ export const electronicContractPageCrudConfig: CrudPageConfig =
       'delete',
     ),
     deleteVisibleOn: "status == 'Draft'",
+    deleteConfirmText:
+      '请先确认该草稿没有等待结果的申请。删除后，重新提交之前的申请可能创建新草稿。',
     allowCreate: true,
     createPath: '/EContract/createFromTemplate',
+    createSubmitKeys: ['tenantId', 'orgId', 'requestNo'],
     createPermission: buildApiMethodPermissions(
       electronicContractService,
       'createFromTemplate',
     ),
     defaultFormValues: { counterpartyKind: 'Customer', templateValues: {} },
     // 新增只提交受控模板出约请求；编辑保留普通草稿字段。
-    transformSubmit: (values, record) => {
+    transformSubmit: async (values, record) => {
       if (record) return values;
       const keys = [
         'tenantId',
@@ -167,11 +214,44 @@ export const electronicContractPageCrudConfig: CrudPageConfig =
         'templateValues',
         'providerCode',
       ];
-      return Object.fromEntries(
+      const payload = Object.fromEntries(
         keys
           .filter((key) => values[key] !== undefined)
           .map((key) => [key, values[key]]),
       );
+      if (!payload.orgId) {
+        const scope = getContractServiceScope();
+        if (
+          !scope.tenant ||
+          !scope.org ||
+          (payload.tenantId && payload.tenantId !== scope.tenant)
+        ) {
+          throw new Error('请选择唯一的所属组织后再创建合同');
+        }
+        payload.orgId = scope.org;
+        payload.tenantId ||= scope.tenant;
+      }
+      const actor = useUserStore().userInfo;
+      const requestNo = await applicationToken(
+        payload,
+        {
+          action: 'template',
+          id: actor?.id,
+          tenantId: actor?.tenantId,
+          orgId: actor?.orgId,
+        },
+        (request) =>
+          electronicContractService.prepareTemplateApplication(request),
+      );
+      pendingTemplateApplication = requestNo;
+      return { ...payload, requestNo };
+    },
+    afterSave: async ({ created }) => {
+      if (created && pendingTemplateApplication) {
+        clearCompletedApplication(pendingTemplateApplication);
+        pendingTemplateApplication = undefined;
+      }
+      return undefined;
     },
     updatePath: '/EContract/updateDraft',
     editVisibleOn: "status == 'Draft' && !__record.templateId",
@@ -179,11 +259,23 @@ export const electronicContractPageCrudConfig: CrudPageConfig =
     detailExtraFields: [
       // 服务端签署绑定和文件核对字段属于内部元数据，不在合同详情展示。
       { key: 'signingSettingId', label: '签署服务配置引用', detail: false },
-      { key: 'signingAccountFingerprint', label: '签署账户身份摘要', detail: false },
+      {
+        key: 'signingAccountFingerprint',
+        label: '签署账户身份摘要',
+        detail: false,
+      },
       { key: 'merchantAuthorizationId', label: '商户授权引用', detail: false },
       { key: 'signingRecoveryKey', label: '签署发起关联号', detail: false },
-      { key: 'signingProviderFileId', label: '供应商上传文件标识', detail: false },
-      { key: 'signingProviderFileHash', label: '供应商上传文件摘要', detail: false },
+      {
+        key: 'signingProviderFileId',
+        label: '供应商上传文件标识',
+        detail: false,
+      },
+      {
+        key: 'signingProviderFileHash',
+        label: '供应商上传文件摘要',
+        detail: false,
+      },
       { key: 'ownerId', label: '所有者标识', detail: false },
       {
         key: 'tenantName',
@@ -207,6 +299,7 @@ export const electronicContractPageCrudConfig: CrudPageConfig =
       {
         key: 'fileResId',
         label: '合同文件资源ID',
+        detail: false,
       },
       {
         key: 'submittedTime',
@@ -424,6 +517,7 @@ export const electronicContractPageCrudConfig: CrudPageConfig =
       {
         key: 'requestNo',
         label: '合同申请号',
+        detail: false,
         layoutGroup: 'basic',
         layoutGroupOrder: -10,
         layoutGroupTitle: '基础信息',
@@ -571,14 +665,27 @@ export const electronicContractPageCrudConfig: CrudPageConfig =
         form: false,
         width: 220,
       },
-      { key: 'fileUrl', label: '合同文件链接', form: false, span: 2 },
+      {
+        key: 'fileUrl',
+        label: '合同文件链接',
+        form: false,
+        detail: false,
+        span: 2,
+      },
       {
         key: 'contentHash',
         label: '合同内容哈希值',
         form: false,
+        detail: false,
         width: 180,
       },
-      { key: 'mimeType', label: '合同文件类型', form: false, width: 180 },
+      {
+        key: 'mimeType',
+        label: '合同文件类型',
+        form: false,
+        detail: false,
+        width: 180,
+      },
       {
         key: 'expireTime',
         label: '签署截止时间',
@@ -593,14 +700,16 @@ export const electronicContractPageCrudConfig: CrudPageConfig =
       },
       {
         key: 'signingSubjectList',
-        label: '甲乙双方签约主体快照',
+        label: '签约双方',
         form: false,
+        detailFormatter: formatContractParties,
         help: '仅支持 PartyA（甲方，签署顺序 1）与 PartyB（乙方，签署顺序 2）各一方；不支持第三方或多方签署。',
         type: 'json',
       },
       {
         key: 'sealPositionRules',
         form: false,
+        detail: false,
         jsonSchema: sealPositionOverridesJsonSchema,
         jsonSchemaMode: 'popup',
         label: '签章位置覆盖',
@@ -624,15 +733,23 @@ export const electronicContractPageCrudConfig: CrudPageConfig =
         key: 'providerFlowId',
         label: '供应商流程号',
         form: false,
+        detail: false,
         width: 180,
       },
       {
         key: 'signedFileUrl',
         label: '已签文件链接',
         form: false,
+        detail: false,
         width: 220,
       },
-      { key: 'signingLog', label: '签署日志', form: false, type: 'json' },
+      {
+        key: 'signingLog',
+        label: '签署记录',
+        form: false,
+        type: 'json',
+        detailFormatter: formatContractLog,
+      },
       {
         key: 'remark',
         label: '备注',
