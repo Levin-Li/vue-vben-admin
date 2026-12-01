@@ -181,7 +181,7 @@ export function registerDataAttrStaticContract(
   });
   definitions.forEach((policy) => staticPolicies.set(policy.id, policy));
   RbacPermissionMatchUtils.registerApiOperations(
-    definitions.map((policy) => policy.operation).filter(Boolean),
+    definitions.map((policy) => policy.operation).filter((operation): operation is string => Boolean(operation)),
   );
   enabled = true;
   staticMode = true;

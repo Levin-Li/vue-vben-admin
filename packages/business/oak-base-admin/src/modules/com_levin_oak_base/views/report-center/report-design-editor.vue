@@ -10,9 +10,10 @@ import type {
   ReportSourceCatalog,
 } from '../../api/report-definition-management-service';
 
-import { computed, onBeforeUnmount, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import { matchesPinyinFuzzySearch } from '@levin/admin-framework';
+import { IconifyIcon } from '@vben/runtime/icons';
 
 import {
   Alert,
@@ -22,6 +23,7 @@ import {
   message,
   Modal,
   Popconfirm,
+  Popover,
   Select,
   Switch,
   Tag,
@@ -43,12 +45,14 @@ import {
 } from './report-design';
 import { backgroundImage, isReportColor, reportBackground } from '../report-view/report-background';
 import ReportDesignPreviewCard from './report-design-preview-card.vue';
+import ReportChartSpacingControl from './report-chart-spacing-control.vue';
+import ReportDecorationEditor from './report-decoration-editor.vue';
 import ReportDesignBranch from './report-design-branch.vue';
 import ReportFilterManager from './report-filter-manager.vue';
 import ReportChartFilterEditor from './report-chart-filter-editor.vue';
 import ReportProjectionEditor from './report-projection-editor.vue';
 import ReportLayoutBranch from '../report-view/report-layout-branch.vue';
-import { appendLayoutItem, layoutRowsForDesign, nextContainerId, removeLayoutItem } from './report-layout';
+import { appendLayoutItem, layoutRowsForDesign, nextContainerId, removeLayoutItem, setLayoutDirection, setLayoutPadding, setLayoutRadius } from './report-layout';
 import { defaultProjection, ensureFieldIds, renewFieldId, validProjection } from './report-projection';
 
 const props = defineProps<{
@@ -59,6 +63,30 @@ const props = defineProps<{
 const emit = defineEmits<{ 'image-pending': [boolean]; 'preview-saved-dataset': [string] }>();
 // 页面草稿只在本地编辑；保存与发布由上层统一调用后端服务。
 const design = defineModel<ReportPageDesign>({ required: true });
+const datasetScroll = ref<HTMLElement>();
+const datasetOverflow = ref(false);
+const datasetCanScrollLeft = ref(false);
+const datasetCanScrollRight = ref(false);
+let datasetResizeObserver: ResizeObserver | undefined;
+function updateDatasetScroll() {
+  const element = datasetScroll.value;
+  if (!element) return;
+  datasetOverflow.value = element.scrollWidth > element.clientWidth + 1;
+  datasetCanScrollLeft.value = element.scrollLeft > 1;
+  datasetCanScrollRight.value = element.scrollLeft + element.clientWidth < element.scrollWidth - 1;
+}
+function scrollDatasets(direction: number) {
+  datasetScroll.value?.scrollBy({ left: direction * 182, behavior: 'smooth' });
+}
+onMounted(() => {
+  if (datasetScroll.value && typeof ResizeObserver !== 'undefined') {
+    datasetResizeObserver = new ResizeObserver(updateDatasetScroll);
+    datasetResizeObserver.observe(datasetScroll.value);
+  }
+  updateDatasetScroll();
+});
+watch(() => design.value.datasets.length, () => { void nextTick(updateDatasetScroll); });
+onBeforeUnmount(() => datasetResizeObserver?.disconnect());
 const editingDataset = ref('');
 const editingChart = ref('');
 const editingFilter = ref(false);
@@ -68,9 +96,6 @@ const chartSnapshot = ref<ReportPageDesign>();
 const chartIsNew = ref(false);
 const chartParent = ref<string>();
 const nestedDataset = ref(false);
-const containerOpen = ref(false);
-const containerParent = ref<string>();
-const containerType = ref<'HORIZONTAL' | 'VERTICAL'>('HORIZONTAL');
 const visibleRows = computed(() => layoutRowsForDesign(design.value));
 const componentsById = computed(() => Object.fromEntries(design.value.components.map((item) => [item.id, item])));
 const pageParameters = computed(() => design.value.parameters.filter((item) => !item.owner));
@@ -80,6 +105,8 @@ function restoreDesign(value?: ReportPageDesign) {
   const copy = JSON.parse(JSON.stringify(value)) as ReportPageDesign;
   Object.assign(design.value, copy);
   if (!copy.layoutRows) delete design.value.layoutRows;
+  if (!copy.filterLayout) delete design.value.filterLayout;
+  if (!copy.styleDefaults) delete design.value.styleDefaults;
 }
 function openDataset(index: number) {
   const item = design.value.datasets[index]; if (!item) return;
@@ -125,10 +152,11 @@ function beginAddChart(parentId?: string) {
 function closeChart(save: boolean) {
   if (save && props.disabled) return;
   const chart = design.value.components.find((item) => item.id === editingChart.value);
-  if (save && chart && (!chart.title.trim() || !design.value.datasets.some((dataset) => dataset.id === chart.dataset))) {
+  if (save && chart && (!chart.title.trim() || (chart.type !== 'DECORATION' && !design.value.datasets.some((dataset) => dataset.id === chart.dataset)))) {
     message.warning('请填写图表名称并选择数据集'); return;
   }
-  if (save && chart) {
+  if (save && chart?.type === 'DECORATION' && (!chart.decoration?.items.length || chart.decoration.items.some((item) => !item.value.trim() || (item.type === 'IMAGE' && !backgroundImage(item.value))))) { message.warning('请添加并填写装饰内容'); return; }
+  if (save && chart && chart.type !== 'DECORATION') {
     const dataset = design.value.datasets.find((item) => item.id === chart.dataset)!;
     ensureFieldIds(design.value, dataset);
     if (!validProjection(chart, dataset, props.catalog)) { message.warning('请选择有效的分类维度和统计指标'); return; }
@@ -144,17 +172,36 @@ function closeChart(save: boolean) {
   }
   editingChart.value = ''; chartSnapshot.value = undefined; chartIsNew.value = false; chartParent.value = undefined;
 }
-function beginAddContainer(parentId?: string) {
+function addContainer(type: 'HORIZONTAL' | 'VERTICAL', parentId?: string) {
   if (props.disabled || design.value.layout !== 'GRID') return;
-  containerParent.value = parentId; containerType.value = 'HORIZONTAL'; containerOpen.value = true;
-}
-function confirmContainer() {
-  if (props.disabled) return;
-  const node: ReportLayoutNode = { id: nextContainerId(design.value), type: containerType.value, children: [] };
-  if (!appendLayoutItem(design.value, node, containerParent.value)) { message.warning('容器数量或嵌套层数已达上限'); return; }
-  containerOpen.value = false; containerParent.value = undefined;
+  const node: ReportLayoutNode = { id: nextContainerId(design.value), type, children: [] };
+  if (!appendLayoutItem(design.value, node, parentId)) message.warning('容器数量或嵌套层数已达上限');
 }
 function removeNode(node: ReportLayoutNode) { if (!props.disabled) removeLayoutItem(design.value, node); }
+function setChartSpacing(component: ReportComponent, side: 'top' | 'right' | 'bottom' | 'left' | 'radius', value: unknown) {
+  if (props.disabled || typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 64) return;
+  component.spacing ||= {};
+  if (side === 'radius') component.spacing.radius = value;
+  else {
+    component.spacing.padding ||= { top: 20, right: 24, bottom: 24, left: 24, ...design.value.styleDefaults?.chart?.padding };
+    component.spacing.padding[side] = value;
+  }
+}
+function changeChartSpacing(id: string, side: 'top' | 'right' | 'bottom' | 'left' | 'radius', value: number) {
+  const component = componentsById.value[id];
+  if (component) setChartSpacing(component, side, value);
+}
+function setDefaultSpacing(kind: 'layout' | 'chart', side: 'top' | 'right' | 'bottom' | 'left' | 'radius', value: unknown) {
+  if (props.disabled || typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 64) return;
+  design.value.styleDefaults ||= {};
+  if (!design.value.styleDefaults[kind]) design.value.styleDefaults[kind] = {};
+  const target = design.value.styleDefaults[kind]!;
+  if (side === 'radius') target.radius = value;
+  else {
+    target.padding ||= kind === 'layout' ? { top: 0, right: 0, bottom: 0, left: 0 } : { top: 20, right: 24, bottom: 24, left: 24 };
+    target.padding[side] = value;
+  }
+}
 function setPageMode(value: unknown) {
   const mode = value === 'IMAGE' ? 'IMAGE' : 'GRADIENT';
   design.value.background.mode = mode;
@@ -309,6 +356,7 @@ const sources = computed(() =>
   props.catalog.sources.map((item) => ({ label: item.title, value: item.id })),
 );
 const componentTypes = [
+  { label: '装饰性图表', value: 'DECORATION' },
   { label: '明细表格', value: 'TABLE' },
   { label: '指标卡片', value: 'METRIC' },
   { label: '折线图', value: 'LINE' },
@@ -855,11 +903,11 @@ function onGridDrop(event: DragEvent) {
     <section class="bg-card rounded-lg border p-3">
       <div class="flex flex-wrap items-center gap-2">
         <strong>页面样式</strong><span>背景</span>
-        <Select :value="design.background.mode || (design.background.image ? 'IMAGE' : 'GRADIENT')" :disabled="disabled" class="w-28" aria-label="页面背景模式" :options="[{ label: '渐变', value: 'GRADIENT' }, { label: '背景图片', value: 'IMAGE' }]" @change="setPageMode" />
+        <Select :value="design.background.mode || (design.background.image ? 'IMAGE' : 'GRADIENT')" :disabled="disabled" class="w-28" aria-label="页面背景模式" :options="[{ label: '渐变色', value: 'GRADIENT' }, { label: '图片填充', value: 'IMAGE' }]" @change="setPageMode" />
         <div v-if="(design.background.mode || (design.background.image ? 'IMAGE' : 'GRADIENT')) === 'GRADIENT'" class="flex flex-wrap items-center gap-2">
-          <label>起始色 <input :value="design.background.gradient?.from || '#ffffff'" :disabled="disabled" aria-label="页面渐变起始色" type="color" @input="setPageMode('GRADIENT'); design.background.gradient!.from = ($event.target as HTMLInputElement).value" /></label>
-          <label>结束色 <input :value="design.background.gradient?.to || '#ffffff'" :disabled="disabled" aria-label="页面渐变结束色" type="color" @input="setPageMode('GRADIENT'); design.background.gradient!.to = ($event.target as HTMLInputElement).value" /></label>
-          <Select :value="design.background.gradient?.direction || 'DIAGONAL'" :disabled="disabled" class="w-32" aria-label="页面渐变方向" :options="[{ label: '从左到右', value: 'HORIZONTAL' }, { label: '从上到下', value: 'VERTICAL' }, { label: '斜向', value: 'DIAGONAL' }]" @change="(value) => { setPageMode('GRADIENT'); design.background.gradient!.direction = value as ReportGradient['direction']; }" />
+          <label class="report-color-field">起始色 <input class="report-color-input" :value="design.background.gradient?.from || '#ffffff'" :disabled="disabled" aria-label="页面渐变起始色" type="color" @input="setPageMode('GRADIENT'); design.background.gradient!.from = ($event.target as HTMLInputElement).value" /></label>
+          <label class="report-color-field">结束色 <input class="report-color-input" :value="design.background.gradient?.to || '#ffffff'" :disabled="disabled" aria-label="页面渐变结束色" type="color" @input="setPageMode('GRADIENT'); design.background.gradient!.to = ($event.target as HTMLInputElement).value" /></label>
+          <Select :value="design.background.gradient?.direction || 'DIAGONAL'" :disabled="disabled" class="w-24" aria-label="页面渐变方向" :options="[{ label: '从左到右', value: 'HORIZONTAL' }, { label: '从上到下', value: 'VERTICAL' }, { label: '斜向', value: 'DIAGONAL' }]" @change="(value) => { setPageMode('GRADIENT'); design.background.gradient!.direction = value as ReportGradient['direction']; }" />
         </div>
         <div v-else class="flex flex-wrap items-center gap-2">
           <Tooltip title="支持 PNG、JPEG；大小不超过 256 KiB，宽高均不超过 2048 像素">
@@ -869,7 +917,11 @@ function onGridDrop(event: DragEvent) {
           <Button v-if="design.background.image" size="small" :disabled="disabled" @click="clearBackground">移除</Button>
           <Select :value="design.background.imageFit || 'COVER'" :disabled="disabled || !design.background.image" class="w-36" aria-label="背景图片填充方式" :options="[{ label: '铺满（可能裁剪）', value: 'COVER' }, { label: '完整显示', value: 'CONTAIN' }, { label: '拉伸', value: 'STRETCH' }, { label: '平铺', value: 'TILE' }]" @change="(value) => { design.background.imageFit = value as NonNullable<ReportPageDesign['background']['imageFit']>; }" />
         </div>
-        <span>内边距</span><InputNumber :value="design.background.padding ?? 12" :min="0" :max="64" :precision="0" :disabled="disabled" aria-label="页面内边距" class="w-20" @change="(value) => { if (typeof value === 'number') design.background.padding = value; }" /><span>px</span>
+        <span>内边距</span><InputNumber :value="design.background.padding ?? 12" :min="0" :max="999" :precision="0" :disabled="disabled" aria-label="页面内边距" class="w-16" @change="(value) => { if (typeof value === 'number') design.background.padding = value; }" /><span>px</span>
+        <Popover v-for="kind in [{ key: 'layout', label: '布局' }, { key: 'chart', label: '图表' }]" :key="kind.key" trigger="click" placement="bottomLeft">
+          <template #content><div class="chart-spacing-settings"><strong class="col-span-2">{{ kind.label }}默认内边距与圆角</strong><label v-for="side in [{ key: 'top', label: '上' }, { key: 'right', label: '右' }, { key: 'bottom', label: '下' }, { key: 'left', label: '左' }]" :key="side.key">{{ side.label }} <InputNumber :value="design.styleDefaults?.[kind.key as 'layout' | 'chart']?.padding?.[side.key as 'top' | 'right' | 'bottom' | 'left'] ?? (kind.key === 'chart' ? (side.key === 'top' ? 20 : 24) : 0)" :min="0" :max="64" :precision="0" :disabled="disabled" :aria-label="`${kind.label}默认${side.label}内边距`" @change="(value) => setDefaultSpacing(kind.key as 'layout' | 'chart', side.key as 'top' | 'right' | 'bottom' | 'left', value)" /></label><label>圆角 <InputNumber :value="design.styleDefaults?.[kind.key as 'layout' | 'chart']?.radius ?? (kind.key === 'chart' ? 12 : 0)" :min="0" :max="64" :precision="0" :disabled="disabled" :aria-label="`${kind.label}默认圆角`" @change="(value) => setDefaultSpacing(kind.key as 'layout' | 'chart', 'radius', value)" /></label></div></template>
+          <Tooltip :title="`${kind.label}默认内边距设置`"><Button type="text" size="small" :disabled="disabled" :aria-label="`${kind.label}默认内边距设置`"><IconifyIcon :icon="kind.key === 'layout' ? 'lucide:panels-top-left' : 'lucide:chart-no-axes-combined'" aria-hidden="true" /></Button></Tooltip>
+        </Popover>
       </div>
       <Alert v-if="backgroundError" type="warning" show-icon :message="backgroundError" />
     </section>
@@ -882,12 +934,18 @@ function onGridDrop(event: DragEvent) {
     <section class="bg-card rounded-lg border p-3">
       <div class="dataset-strip">
         <strong>数据集</strong>
+        <Tooltip title="添加数据集"><Button class="dataset-add-button" :disabled="disabled || sources.length === 0" aria-label="添加数据集" @click="newDataset(false)"><IconifyIcon icon="lucide:plus" aria-hidden="true" /></Button></Tooltip>
+        <Button v-if="datasetOverflow" class="dataset-scroll-arrow" type="text" :disabled="!datasetCanScrollLeft" aria-label="向左滚动数据集" @click="scrollDatasets(-1)"><IconifyIcon icon="lucide:chevron-left" aria-hidden="true" /></Button>
+        <div ref="datasetScroll" class="dataset-scroll" tabindex="0" aria-label="数据集列表" @scroll="updateDatasetScroll">
         <div v-for="(dataset, index) in design.datasets" :key="dataset.id" class="dataset-card" :title="`${dataset.title || `数据集 ${index + 1}`}\n${dataset.remark || '暂无备注'}`">
           <div class="dataset-card-copy"><strong>{{ dataset.title || `数据集 ${index + 1}` }}</strong><span>{{ dataset.remark || '暂无备注' }}</span></div>
-          <Button size="small" :aria-label="`编辑数据集 ${index + 1}`" @click="openDataset(index)">{{ disabled ? '查看' : '编辑' }}</Button>
-          <Popconfirm title="删除数据集及使用它的图表？" @confirm="removeDataset(index)"><Button size="small" danger type="link" :disabled="disabled" :aria-label="`删除数据集 ${index + 1}`">删除</Button></Popconfirm>
+          <div class="dataset-card-actions">
+            <Tooltip :title="disabled ? '查看' : '编辑'"><Button size="small" type="text" :aria-label="`${disabled ? '查看' : '编辑'}数据集 ${index + 1}`" @click="openDataset(index)"><IconifyIcon :icon="disabled ? 'lucide:eye' : 'lucide:pencil'" aria-hidden="true" /></Button></Tooltip>
+            <Popconfirm title="删除数据集及使用它的图表？" @confirm="removeDataset(index)"><Tooltip title="删除"><Button size="small" danger type="text" :disabled="disabled" :aria-label="`删除数据集 ${index + 1}`"><IconifyIcon icon="lucide:trash-2" aria-hidden="true" /></Button></Tooltip></Popconfirm>
+          </div>
         </div>
-        <Button :disabled="disabled || sources.length === 0" @click="newDataset(false)">＋ 数据集</Button>
+        <Button v-if="datasetOverflow" class="dataset-scroll-arrow" type="text" :disabled="!datasetCanScrollRight" aria-label="向右滚动数据集" @click="scrollDatasets(1)"><IconifyIcon icon="lucide:chevron-right" aria-hidden="true" /></Button>
+        </div>
       </div>
       <Modal v-for="(dataset, index) in design.datasets" :key="dataset.id" :open="editingDataset === dataset.id" :title="`编辑数据集 ${index + 1}`" :width="1000" :get-container="false" ok-text="完成" cancel-text="取消" @ok="closeDataset(true)" @cancel="closeDataset(false)">
       <div :data-report-dataset="dataset.id" class="space-y-3 p-1">
@@ -1198,7 +1256,7 @@ function onGridDrop(event: DragEvent) {
             :disabled="disabled"
             class="w-36"
             :options="componentTypes"
-            @change="component.selectedFields = []"
+            @change="() => { if (component.type === 'DECORATION') { component.decoration ||= { direction: 'HORIZONTAL', align: 'CENTER', gap: 8, items: [] }; component.dataset = ''; component.bindings = {}; delete component.selectedFields; } else { delete component.decoration; component.dataset = design.datasets[0]?.id || ''; component.selectedFields = []; } }"
           /><Select
             v-model:value="component.titleSize"
             :disabled="disabled"
@@ -1227,6 +1285,7 @@ function onGridDrop(event: DragEvent) {
             ]"
             @change="(value) => setComponentTone(component, value)"
           /><Select
+            v-if="component.type !== 'DECORATION'"
             :value="component.dataset"
             :disabled="disabled"
             aria-label="组件数据集"
@@ -1238,7 +1297,7 @@ function onGridDrop(event: DragEvent) {
               }))
             "
             @change="(value) => setComponentDataset(component, String(value))"
-          /><Button size="small" :disabled="disabled || sources.length === 0" @click="newDataset(true)">＋ 新建数据集</Button>
+          /><Button v-if="component.type !== 'DECORATION'" size="small" :disabled="disabled || sources.length === 0" @click="newDataset(true)">＋ 新建数据集</Button>
           <Button v-if="!chartIsNew" size="small" :disabled="disabled" :aria-label="`复制报表 ${index + 1}`" @click="copyChart(index)">复制图表</Button>
         </div>
         <!-- 自定义背景仅影响当前报表组件，不改变页面背景。 -->
@@ -1266,8 +1325,9 @@ function onGridDrop(event: DragEvent) {
             size="small"
           />图表下方显示数据表
         </label>
-        <ReportProjectionEditor :design="design" :component="component" :dataset="design.datasets.find((item) => item.id === component.dataset)" :catalog="catalog" :disabled="disabled" />
-        <ReportChartFilterEditor :design="design" :component="component" :catalog="catalog" :disabled="disabled" />
+        <ReportDecorationEditor v-if="component.type === 'DECORATION' && component.decoration" :value="component.decoration" :disabled="disabled" @image-pending="(value) => emit('image-pending', value)" />
+        <ReportProjectionEditor v-if="component.type !== 'DECORATION'" :design="design" :component="component" :dataset="design.datasets.find((item) => item.id === component.dataset)" :catalog="catalog" :disabled="disabled" />
+        <ReportChartFilterEditor v-if="component.type !== 'DECORATION'" :design="design" :component="component" :catalog="catalog" :disabled="disabled" />
         <label v-if="component.heightMode === 'FIXED'" class="flex items-center gap-2">图表高度 <InputNumber v-model:value="component.position.height" :min="1" :max="100" :precision="0" :disabled="disabled" aria-label="图表固定高度" /><Tooltip title="固定高度按布局行数计算；高度不足时图表内可滚动。"><button type="button" class="design-help" aria-label="图表高度说明">?</button></Tooltip></label>
       </div>
       </Modal>
@@ -1275,41 +1335,40 @@ function onGridDrop(event: DragEvent) {
 
     <section class="design-canvas bg-card rounded-lg border p-3" :style="{ ...backgroundStyle, padding: `${design.background.padding ?? 12}px` }">
       <div class="mb-3 flex flex-wrap items-center justify-between gap-2"><strong>报表内容</strong><Button size="small" @click="openFilters">筛选条件设置</Button></div>
-      <div v-if="pageParameters.length" class="report-preview-parameters" aria-label="页面筛选条件预览"><label v-for="parameter in pageParameters" :key="parameter.key"><span>{{ parameter.title || '未命名条件' }}</span><input disabled placeholder="保存后可使用" /></label></div>
+      <div v-if="pageParameters.length" class="report-preview-parameters" :class="{ 'is-scroll': design.filterLayout?.flow === 'SCROLL' }" aria-label="页面筛选条件预览"><label v-for="parameter in pageParameters" :key="parameter.key" :class="{ 'is-horizontal': design.filterLayout?.direction === 'HORIZONTAL' && design.filterLayout?.label !== 'PLACEHOLDER' }"><span v-if="design.filterLayout?.label !== 'PLACEHOLDER'">{{ parameter.title || '未命名条件' }}</span><input disabled :aria-label="parameter.title || parameter.key" :placeholder="design.filterLayout?.label === 'PLACEHOLDER' ? (parameter.title || parameter.key) : '保存后可使用'" /></label></div>
       <div v-if="design.layout === 'CANVAS'">
         <div class="legacy-layout-note"><span>此报表使用旧自由画布，转换后可按行编辑。</span><Button size="small" :disabled="disabled" @click="selectLayout('GRID')">转换为按行布局</Button></div>
         <!-- 历史自由画布按原坐标展示，打开时不转换或改写布局。 -->
         <div class="legacy-canvas" data-testid="legacy-design-canvas">
           <div class="legacy-canvas-content" :style="{ width: `${Math.max(800, ...design.components.map((item) => item.position.x + item.position.width))}px`, height: `${Math.max(384, ...design.components.map((item) => item.position.y + item.position.height))}px` }">
             <div v-for="component in design.components" :key="component.id" class="legacy-canvas-chart" :style="{ left: `${component.position.x}px`, top: `${component.position.y}px`, width: `${component.position.width}px`, height: `${component.position.height}px` }">
-              <ReportDesignPreviewCard :component="component" :dataset="design.datasets.find((item) => item.id === component.dataset)" :catalog="catalog" />
-              <Button size="small" class="legacy-chart-edit" :disabled="disabled" @click="openChart(component.id)">编辑</Button>
+              <ReportDesignPreviewCard :spacing-defaults="design.styleDefaults?.chart" :component="component" :dataset="design.datasets.find((item) => item.id === component.dataset)" :catalog="catalog" />
+              <div class="legacy-chart-actions"><ReportChartSpacingControl :value="component.spacing" :defaults="design.styleDefaults?.chart" :disabled="disabled" @change="(side, value) => setChartSpacing(component, side, value)" /><Button size="small" :disabled="disabled" @click="openChart(component.id)">编辑</Button></div>
             </div>
           </div>
         </div>
       </div>
       <div v-else class="design-rows">
-        <ReportDesignBranch v-for="row in visibleRows" :key="row.id" :node="row" :components="design.components" :datasets="design.datasets" :parameters="design.parameters" :catalog="catalog" :disabled="disabled" root @edit="openChart" @remove="removeNode" @add-chart="beginAddChart" @add-container="beginAddContainer" />
+        <ReportDesignBranch v-for="row in visibleRows" :key="row.id" :node="row" :components="design.components" :datasets="design.datasets" :parameters="design.parameters" :catalog="catalog" :disabled="disabled" :layout-defaults="design.styleDefaults?.layout" :chart-defaults="design.styleDefaults?.chart" root @edit="openChart" @remove="removeNode" @add-chart="beginAddChart" @add-container="(id, type) => addContainer(type, id)" @direction="(id, direction) => !disabled && setLayoutDirection(design, id, direction)" @padding="(id, side, value) => !disabled && setLayoutPadding(design, id, side, value)" @radius="(id, value) => !disabled && setLayoutRadius(design, id, value)" @chart-spacing="changeChartSpacing" @image-pending="(value) => emit('image-pending', value)" @prepare="(id, type) => !design.layoutRows && setLayoutDirection(design, id, type)" />
         <div v-if="!visibleRows.length" class="design-empty-page">从添加图表开始设计报表</div>
-        <div class="flex flex-wrap gap-2"><Button :disabled="disabled" @click="beginAddChart()">＋ 添加图表</Button><Button :disabled="disabled" @click="beginAddContainer()">＋ 添加容器</Button></div>
+        <div class="flex flex-wrap gap-2"><Tooltip title="新建一行横向布局并添加图表"><Button :disabled="disabled" @click="beginAddChart()">＋ 图表</Button></Tooltip><Button :disabled="disabled" @click="addContainer('HORIZONTAL')">＋ 布局</Button></div>
       </div>
     </section>
-    <Modal v-model:open="containerOpen" title="添加布局容器" :get-container="false" ok-text="添加" cancel-text="取消" @ok="confirmContainer"><label>排列方式 <Select v-model:value="containerType" aria-label="容器排列方式" class="w-36" :options="[{ label: '横向排列', value: 'HORIZONTAL' }, { label: '纵向排列', value: 'VERTICAL' }]" /></label></Modal>
     </div>
     <!-- 预览只使用示例数据；拖动卡片直接更新草稿布局。 -->
     <Teleport :to="previewTarget || 'body'" :disabled="!previewTarget">
     <section v-show="previewTarget" class="report-design-preview bg-card rounded-lg border p-4">
       <h3 class="mb-2 font-semibold">整张报表预览</h3>
       <p class="text-muted-foreground mb-3 text-xs">当前未保存的布局使用示例数据；保存后可通过“预览已保存草稿”查看实际数据。</p>
-      <div v-if="pageParameters.length" class="report-preview-parameters" aria-label="页面筛选条件预览">
-        <label v-for="parameter in pageParameters" :key="parameter.key">
-          <span>{{ parameter.title || '未命名条件' }}{{ parameter.required ? '（必填）' : '' }}</span>
-          <input disabled placeholder="保存后可使用" />
+      <div v-if="pageParameters.length" class="report-preview-parameters" :class="{ 'is-scroll': design.filterLayout?.flow === 'SCROLL' }" aria-label="页面筛选条件预览">
+        <label v-for="parameter in pageParameters" :key="parameter.key" :class="{ 'is-horizontal': design.filterLayout?.direction === 'HORIZONTAL' && design.filterLayout?.label !== 'PLACEHOLDER' }">
+          <span v-if="design.filterLayout?.label !== 'PLACEHOLDER'">{{ parameter.title || '未命名条件' }}{{ parameter.required ? '（必填）' : '' }}</span>
+          <input disabled :aria-label="parameter.title || parameter.key" :placeholder="design.filterLayout?.label === 'PLACEHOLDER' ? (parameter.title || parameter.key) : '保存后可使用'" />
         </label>
       </div>
       <div v-if="design.layoutRows?.length" class="design-rows" :style="backgroundStyle">
-        <ReportLayoutBranch v-for="row in design.layoutRows" :key="row.type === 'CHART' ? row.componentId : row.id" :node="row">
-          <template #chart="{ componentId }"><ReportDesignPreviewCard v-if="componentsById[componentId]" :component="componentsById[componentId]!" :dataset="design.datasets.find((item) => item.id === componentsById[componentId]?.dataset)" :local-parameters="design.parameters.filter((item) => item.owner === componentId)" :catalog="catalog" /></template>
+        <ReportLayoutBranch v-for="row in design.layoutRows" :key="row.type === 'CHART' ? row.componentId : row.id" :node="row" :layout-defaults="design.styleDefaults?.layout">
+          <template #chart="{ componentId }"><ReportDesignPreviewCard :spacing-defaults="design.styleDefaults?.chart" v-if="componentsById[componentId]" :component="componentsById[componentId]!" :dataset="design.datasets.find((item) => item.id === componentsById[componentId]?.dataset)" :local-parameters="design.parameters.filter((item) => item.owner === componentId)" :catalog="catalog" /></template>
         </ReportLayoutBranch>
       </div>
       <div
@@ -1339,7 +1398,7 @@ function onGridDrop(event: DragEvent) {
           @dragover.prevent
           @drop.stop.prevent="onDrop(index)"
         >
-          <ReportDesignPreviewCard :component="component" :dataset="design.datasets.find((item) => item.id === component.dataset)" :catalog="catalog" />
+          <ReportDesignPreviewCard :spacing-defaults="design.styleDefaults?.chart" :component="component" :dataset="design.datasets.find((item) => item.id === component.dataset)" :catalog="catalog" />
           <span class="report-design-dataset-label">{{ datasetName(component.dataset) }}</span>
         </div>
         <p v-if="design.components.length === 0" class="text-muted-foreground">
@@ -1369,7 +1428,7 @@ function onGridDrop(event: DragEvent) {
           @dragstart="startCanvasDrag($event, index)"
           @dragend="dragging = undefined"
         >
-          <ReportDesignPreviewCard :component="component" :dataset="design.datasets.find((item) => item.id === component.dataset)" :catalog="catalog" />
+          <ReportDesignPreviewCard :spacing-defaults="design.styleDefaults?.chart" :component="component" :dataset="design.datasets.find((item) => item.id === component.dataset)" :catalog="catalog" />
           <span class="report-design-dataset-label">{{ datasetName(component.dataset) }}</span>
         </div>
         <p
@@ -1391,24 +1450,44 @@ function onGridDrop(event: DragEvent) {
 .report-background-upload input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .report-background-upload:focus-within { outline: 2px solid #7064f5; outline-offset: 2px; }
 .report-background-upload.is-disabled { opacity: .5; cursor: default; }
-.dataset-strip { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
-.dataset-strip > strong { align-self: center; }
-.dataset-card { display: flex; flex: 0 1 260px; align-items: center; min-width: 0; gap: 4px; padding: 8px; border: 1px solid #e1e7f0; border-radius: 8px; }
+.dataset-strip { display: flex; align-items: center; min-width: 0; gap: 8px; }
+.dataset-strip > strong { flex: none; }
+.dataset-scroll { display: flex; flex: 1 1 0; min-width: 0; gap: 8px; overflow-x: auto; }
+.dataset-card { display: flex; flex: 0 0 174px; align-items: center; height: 50px; min-width: 0; gap: 4px; padding: 8px; border: 1px solid #e1e7f0; border-radius: 8px; }
 .dataset-card-copy { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 .dataset-card-copy strong, .dataset-card-copy span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dataset-card-copy span { color: #8190a5; font-size: 12px; }
+.dataset-add-button { display: inline-flex; align-items: center; justify-content: center; width: 50px; height: 50px; padding: 0; font-size: 22px; }
+.dataset-scroll-arrow { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 28px; padding: 0; font-size: 18px; }
+.report-color-field { display: inline-flex; align-items: center; gap: 6px; }
+.report-color-input { width: 44px; height: 30px; padding: 3px; border: 1px solid #d6deeb; border-radius: 7px; background: #fff; cursor: pointer; }
+.report-color-input::-webkit-color-swatch-wrapper { padding: 0; }
+.report-color-input::-webkit-color-swatch { border: 0; border-radius: 4px; }
+.report-color-input::-moz-color-swatch { border: 0; border-radius: 4px; }
+.report-color-input:disabled { cursor: not-allowed; opacity: .6; }
+.chart-spacing-settings { display: grid; grid-template-columns: repeat(2, auto); gap: 8px; }
+.chart-spacing-settings label { display: flex; align-items: center; gap: 4px; }
+.chart-spacing-settings :deep(.ant-input-number) { width: 80px; }
+.dataset-card-actions { display: flex; flex-shrink: 0; opacity: 0; transition: opacity .15s; }
+.dataset-card:hover .dataset-card-actions, .dataset-card:focus-within .dataset-card-actions { opacity: 1; }
+@media (hover: none) { .dataset-card-actions { opacity: 1; } }
 .design-canvas { min-width: 0; }
 .design-rows { display: flex; flex-direction: column; gap: 12px; }
 .design-empty-page, .legacy-layout-note { display: flex; align-items: center; gap: 12px; padding: 18px; color: #8190a5; }
 .legacy-canvas { overflow: auto; max-height: 700px; border: 1px dashed #d5ddef; }
 .legacy-canvas-content { position: relative; }
 .legacy-canvas-chart { position: absolute; overflow: hidden; }
-.legacy-chart-edit { position: absolute; top: 8px; right: 8px; }
+.legacy-chart-actions { position: absolute; top: 8px; right: 8px; display: flex; opacity: 0; }
+.legacy-canvas-chart:hover .legacy-chart-actions, .legacy-canvas-chart:focus-within .legacy-chart-actions { opacity: 1; }
+@media (hover: none) { .legacy-chart-actions { opacity: 1; } }
 .design-help { display: inline-grid; place-items: center; width: 18px; height: 18px; border: 1px solid #aebbd0; border-radius: 50%; color: #70819a; font-size: 12px; }
 .report-design-controls > section { box-shadow: 0 1px 3px rgb(15 23 42 / 4%); }
 .report-design-controls h3 { margin-bottom: 8px; font-weight: 600; }
 .report-design-dataset-label { position: absolute; right: 8px; bottom: 4px; left: 8px; overflow: hidden; color: #8190a5; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
 .report-preview-parameters { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+.report-preview-parameters.is-scroll { flex-wrap: nowrap; overflow-x: auto; }
+.report-preview-parameters.is-scroll label { flex: none; }
 .report-preview-parameters label { display: flex; flex-direction: column; gap: 4px; }
+.report-preview-parameters label.is-horizontal { flex-direction: row; align-items: center; }
 .report-preview-parameters input { min-width: 150px; padding: 6px 8px; border: 1px solid #d9d9d9; border-radius: 6px; background: #fff; }
 </style>

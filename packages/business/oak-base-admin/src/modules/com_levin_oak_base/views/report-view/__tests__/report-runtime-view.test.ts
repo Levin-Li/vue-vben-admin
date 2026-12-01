@@ -90,6 +90,20 @@ const stubs = {
 };
 
 describe('报表运行页面', () => {
+  it('图表与布局使用全局间距并允许单独覆盖', async () => {
+    const styled: ReportRuntimePage = { ...page, parameters: [],
+      styleDefaults: { layout: { padding: { top: 2, right: 3, bottom: 4, left: 5 }, radius: 6 }, chart: { radius: 10 } },
+      layoutRows: [{ id: 'row1', type: 'HORIZONTAL', children: [{ type: 'CHART', componentId: 'one' }, { type: 'CHART', componentId: 'two' }] }],
+      components: page.components.map((item, index) => index ? { ...item, spacing: { radius: 2 } } : item),
+    };
+    const wrapper = mount(ReportRuntimeView, { props: { page: styled, query: async () => ({ rows: [], hasMore: false }), contextKey: 'user' }, global: { stubs } });
+    await flushPromises();
+    expect(wrapper.get('.report-layout-group').attributes('style')).toContain('padding: 2px 3px 4px 5px');
+    const cards = wrapper.findAll('.report-card');
+    expect(cards[0]?.attributes('style')).toContain('border-radius: 10px');
+    expect(cards[1]?.attributes('style')).toContain('border-radius: 2px');
+    wrapper.unmount();
+  });
   it('嵌套布局的固定高度只约束对应图表，自适应图表不设置固定高度', async () => {
     const nested: ReportRuntimePage = { ...page, parameters: [],
       components: [{ ...page.components[0]!, heightMode: 'FIXED', position: { x: 0, y: 0, width: 6, height: 4 } },
@@ -373,10 +387,9 @@ describe('报表运行页面', () => {
     })) };
     const wrapper = mount(ReportRuntimeView, { props: { page: arranged, query: async () => ({ rows: [], hasMore: false }), contextKey: 'user' }, global: { stubs } });
     await flushPromises();
-    const first = wrapper.findAll('.report-card').find((item) => item.text().includes('one'));
-    const second = wrapper.findAll('.report-card').find((item) => item.text().includes('two'));
-    expect(first?.attributes('style')).toContain('order: 6');
-    expect(second?.attributes('style')).toContain('order: 0');
+    const cards = wrapper.findAll('.report-card');
+    expect(cards[0]?.text()).toContain('two');
+    expect(cards[1]?.text()).toContain('one');
     wrapper.unmount();
   });
   it('选择时间范围后以同一条件刷新多个报表', async () => {

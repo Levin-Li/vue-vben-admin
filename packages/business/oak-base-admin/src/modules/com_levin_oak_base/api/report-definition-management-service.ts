@@ -100,6 +100,15 @@ export interface ReportDataset {
   root: string;
 }
 
+export interface ReportSpacing { padding?: { top: number; right: number; bottom: number; left: number }; radius?: number }
+
+export interface ReportDecoration {
+  direction: 'HORIZONTAL' | 'VERTICAL';
+  align: 'START' | 'CENTER' | 'END';
+  gap: number;
+  items: Array<{ type: 'TEXT' | 'IMAGE' | 'ICON'; value: string; color?: string; size?: number }>;
+}
+
 export interface ReportComponent {
   background?: { color?: string; gradient?: ReportGradient };
   bindings: Record<string, string>;
@@ -111,18 +120,22 @@ export interface ReportComponent {
   tone?: 'AMBER' | 'LAVENDER' | 'NEUTRAL' | 'ROSE';
   titleSize?: number;
   heightMode?: 'AUTO' | 'FIXED';
+  spacing?: ReportSpacing;
   showTable?: boolean;
-  type: 'BAR' | 'LINE' | 'METRIC' | 'PIE' | 'TABLE';
+  type: 'BAR' | 'LINE' | 'METRIC' | 'PIE' | 'TABLE' | 'DECORATION';
+  decoration?: ReportDecoration;
 }
 
 export type ReportLayoutNode =
   | { type: 'CHART'; componentId: string; weight?: number }
-  | { id: string; type: 'HORIZONTAL' | 'VERTICAL'; children: ReportLayoutNode[]; weight?: number };
+  | { id: string; type: 'HORIZONTAL' | 'VERTICAL'; children: ReportLayoutNode[]; weight?: number; radius?: number; padding?: { top: number; right: number; bottom: number; left: number }; background?: ReportPageDesign['background']; width?: number; height?: number; title?: string; horizontalAlign?: 'START' | 'CENTER' | 'END'; verticalAlign?: 'START' | 'CENTER' | 'END'; gap?: number };
 
 export interface ReportPageDesign {
   background: { color?: string; gradient?: ReportGradient; image?: string; imageFit?: 'COVER' | 'CONTAIN' | 'STRETCH' | 'TILE'; padding?: number; mode?: 'GRADIENT' | 'IMAGE' };
   components: ReportComponent[];
   datasets: ReportDataset[];
+  filterLayout?: { label: 'TITLE' | 'PLACEHOLDER'; direction: 'VERTICAL' | 'HORIZONTAL'; flow?: 'WRAP' | 'SCROLL' };
+  styleDefaults?: { layout?: ReportSpacing; chart?: ReportSpacing };
   layout: 'CANVAS' | 'GRID';
   layoutRows?: ReportLayoutNode[];
   parameters: ReportParameter[];

@@ -35,6 +35,14 @@ function deferred<T>() {
 }
 
 describe('报表运行时共享参数', () => {
+  it('装饰性图表在刷新时不查询数据', async () => {
+    const decoration: ReportRuntimePage = { ...page, parameters: [], components: [{ id: 'decor', title: '标题', type: 'DECORATION', columns: [], position: { x: 0, y: 0, width: 6, height: 2 }, decoration: { direction: 'HORIZONTAL', align: 'CENTER', gap: 8, items: [{ type: 'TEXT', value: '标题' }] }, parameterKeys: [] }] };
+    const query = vi.fn(async () => ({ rows: [], hasMore: false }));
+    const runtime = createReportRuntime(decoration, query);
+    await runtime.refresh({});
+    await runtime.refreshComponent('decor');
+    expect(query).not.toHaveBeenCalled();
+  });
   it('必填页面条件只阻止绑定的图表，填写后只刷新该图表', async () => {
     const selective: ReportRuntimePage = { ...page,
       parameters: [{ key: 'name', type: 'TEXT', required: true, requiredForAll: false }],

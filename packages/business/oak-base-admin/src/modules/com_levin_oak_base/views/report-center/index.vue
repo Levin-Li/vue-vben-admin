@@ -246,6 +246,11 @@ function rollback(revision: number) {
       if (serial !== generation || inactive) return;
       if (request === dialogGeneration && historyTarget.value === target) closeHistory();
       reloadKey.value += 1; message.success('历史版本已恢复并发布');
+    } catch {
+      // 请求失败可能是版本冲突或响应中断，先刷新状态，不能自动重复发布。
+      if (serial !== generation || inactive) return;
+      if (request === dialogGeneration && historyTarget.value === target) closeHistory();
+      reloadKey.value += 1; message.error('恢复结果未确认，请刷新列表核对状态后重试');
     } finally { endBusy(token); }
   } });
 }

@@ -2,11 +2,19 @@
 import type { ReportPageDesign, ReportParameter, ReportSourceCatalog } from '../../api/report-definition-management-service';
 import type { DatasetParameterChoice } from './report-filter-bindings';
 import { computed, ref } from 'vue';
-import { Button, Checkbox, Input, message, Modal, Popconfirm, Switch } from 'ant-design-vue';
+import { Button, Checkbox, Input, message, Modal, Popconfirm, Select, Switch, Tooltip } from 'ant-design-vue';
+import { IconifyIcon } from '@vben/runtime/icons';
 import { addParameter } from './report-design';
 import { bindDatasetParameter, boundPageParameter, datasetParameterChoices } from './report-filter-bindings';
 
 const props = defineProps<{ design: ReportPageDesign; catalog: ReportSourceCatalog; disabled?: boolean }>();
+function setFilterLayout(key: 'label' | 'direction' | 'flow', value: string) {
+  const layout: NonNullable<ReportPageDesign['filterLayout']> = props.design.filterLayout || { label: 'TITLE', direction: 'VERTICAL' };
+  if (key === 'label' && (value === 'TITLE' || value === 'PLACEHOLDER')) layout.label = value;
+  if (key === 'direction' && (value === 'VERTICAL' || value === 'HORIZONTAL')) layout.direction = value;
+  if (key === 'flow' && (value === 'WRAP' || value === 'SCROLL')) layout.flow = value;
+  props.design.filterLayout = layout;
+}
 const selecting = ref(false);
 const selectedKey = ref<string>();
 const chosen = ref<string[]>([]);
@@ -71,11 +79,16 @@ function remove(parameter: ReportParameter) {
 </script>
 <template>
   <div class="filter-manager">
+    <div class="filter-display-settings">
+      <span>标题显示</span><Select :value="design.filterLayout?.label || 'TITLE'" :disabled="disabled" aria-label="筛选条件标题显示" style="width: 140px" :options="[{ label: '显示标题', value: 'TITLE' }, { label: '输入框提示', value: 'PLACEHOLDER' }]" @change="(value) => setFilterLayout('label', String(value))" />
+      <span>标题布局</span><Select :value="design.filterLayout?.direction || 'VERTICAL'" :disabled="disabled || design.filterLayout?.label === 'PLACEHOLDER'" aria-label="筛选条件标题布局" style="width: 120px" :options="[{ label: '上下排列', value: 'VERTICAL' }, { label: '左右排列', value: 'HORIZONTAL' }]" @change="(value) => setFilterLayout('direction', String(value))" />
+      <span>条件排列</span><Select :value="design.filterLayout?.flow || 'WRAP'" :disabled="disabled" aria-label="筛选条件排列方式" style="width: 120px" :options="[{ label: '自动换行', value: 'WRAP' }, { label: '横向滚动', value: 'SCROLL' }]" @change="(value) => setFilterLayout('flow', String(value))" />
+    </div>
     <div v-for="parameter in pageParameters" :key="parameter.key" :data-report-parameter="parameter.key" class="filter-item">
       <Input v-model:value="parameter.title" :disabled="disabled" :maxlength="128" aria-label="筛选条件名称" placeholder="筛选条件名称" />
-      <span>{{ typeLabels[parameter.type] || parameter.type }}</span><label><Switch v-model:checked="parameter.required" :disabled="disabled || parameter.type === 'TIME_GRAIN'" size="small" /> 必填</label><span>已绑定 {{ count(parameter) }} 个参数</span>
-      <Button size="small" :disabled="disabled" @click="openBinding(parameter)">绑定</Button>
-      <Popconfirm title="删除后将解除组件绑定，确定删除？" :disabled="disabled || !isBound(parameter)" @confirm="remove(parameter)"><Button danger type="link" :disabled="disabled" @click="!isBound(parameter) && remove(parameter)">删除</Button></Popconfirm>
+      <span class="filter-type">{{ typeLabels[parameter.type] || parameter.type }}</span><label class="filter-required"><Switch v-model:checked="parameter.required" :disabled="disabled || parameter.type === 'TIME_GRAIN'" size="small" /> 必填</label><span class="filter-count">已绑定 {{ count(parameter) }} 个参数</span>
+      <div class="filter-actions"><Button size="small" :disabled="disabled" @click="openBinding(parameter)">绑定</Button>
+      <Popconfirm title="删除后将解除组件绑定，确定删除？" :disabled="disabled || !isBound(parameter)" @confirm="remove(parameter)"><Tooltip title="删除"><Button danger type="text" size="small" :disabled="disabled" :aria-label="`删除${parameter.title || '筛选条件'}`" @click="!isBound(parameter) && remove(parameter)"><IconifyIcon icon="lucide:trash-2" aria-hidden="true" /></Button></Tooltip></Popconfirm></div>
     </div>
     <div v-if="!pageParameters.length" class="filter-empty">尚未添加筛选条件</div>
     <Button :disabled="disabled || !choices.length" @click="openBinding()">＋ 添加筛选</Button>
@@ -94,9 +107,14 @@ function remove(parameter: ReportParameter) {
 </template>
 <style scoped>
 .filter-manager { display: flex; flex-direction: column; gap: 10px; }
-.filter-item { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.filter-item :deep(input) { max-width: 200px; }
+.filter-display-settings { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 12px; border-radius: 8px; background: hsl(var(--muted) / 0.45); }
+.filter-display-settings > span { color: hsl(var(--muted-foreground)); font-size: 12px; }
+.filter-item { display: grid; grid-template-columns: minmax(110px, 1fr) 68px 64px 105px auto; align-items: center; gap: 8px; padding: 10px; border: 1px solid hsl(var(--border)); border-radius: 8px; }
+.filter-actions { display: flex; align-items: center; gap: 2px; white-space: nowrap; }
+.filter-required { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+.filter-count { white-space: nowrap; }
 .filter-item > span, .filter-empty { color: #8190a5; font-size: 12px; }
+@media (max-width: 680px) { .filter-item { grid-template-columns: minmax(110px, 1fr) auto auto; } .filter-count { grid-column: 1 / 3; } .filter-actions { justify-self: end; } }
 .filter-dataset { padding: 10px; margin-bottom: 8px; border: 1px solid #e2e8f2; border-radius: 8px; }
 .filter-choice { display: flex; justify-content: space-between; gap: 8px; padding-top: 8px; }
 .filter-choice > span { color: #8190a5; font-size: 12px; }

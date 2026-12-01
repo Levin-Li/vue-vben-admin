@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import { Modal } from 'ant-design-vue';
+import { message, Modal } from 'ant-design-vue';
 import { defineComponent, h, KeepAlive, onMounted, reactive, ref } from 'vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -27,6 +27,34 @@ describe('报表审核预览', () => {
     state.history.mockResolvedValue([{ revision: 1, draftVersion: 2, baseline: true }]);
     state.offline.mockResolvedValue(undefined);
     state.getDraft.mockResolvedValue({ flowLogs: [{ occurTime: '2026-11-29 10:00', operator: '审核人', action: '审核通过', beforeStatus: 'AuditPending', afterStatus: 'Approved', remark: '同意' }] });
+  });
+
+  it('恢复失败时关闭旧版本窗口并提示核对，不自动重试发布', async () => {
+    state.rollbackPublished.mockRejectedValueOnce(new Error('HTTP 409'));
+    const error = vi.spyOn(message, 'error').mockImplementation(() => ({}) as any);
+    let confirmation: any;
+    const confirm = vi.spyOn(Modal, 'confirm').mockImplementation((options: any) => {
+      confirmation = options; return { destroy: vi.fn(), update: vi.fn() } as any;
+    });
+    const wrapper = mount(Page, { global: { stubs: {
+      DynamicCrudPage: { name: 'DynamicCrudPage', props: ['config'], template: '<div />' },
+      AAlert: true, AModal: { props: ['open'], template: '<div v-if="open"><slot /></div>' },
+      ATable: { props: ['dataSource', 'columns'], template: '<div><template v-for="column in columns" :key="column.key"><slot name="bodyCell" :column="column" :record="dataSource[0]" /></template></div>' },
+      AButton: { emits: ['click'], template: '<button @click="$emit(\'click\')"><slot /></button>' }, ATextarea: true,
+    } } });
+    try {
+      await flushPromises();
+      const config = wrapper.findComponent({ name: 'DynamicCrudPage' }).props('config') as any;
+      await config.rowActions.find((item: any) => item.displayKey === 'report:history')
+        .handler({ reportId: 'report-1', optimisticLock: 7, definitionVersion: 3, publishedVersion: 2 });
+      await flushPromises();
+      await wrapper.findAll('button').find((item) => item.text() === '恢复此版本')!.trigger('click');
+      await confirmation.onOk();
+      await flushPromises();
+      expect(state.rollbackPublished).toHaveBeenCalledTimes(1);
+      expect(error).toHaveBeenCalledWith('恢复结果未确认，请刷新列表核对状态后重试');
+      expect(wrapper.text()).not.toContain('当前草稿不会被覆盖');
+    } finally { wrapper.unmount(); confirm.mockRestore(); error.mockRestore(); }
   });
 
   it('历史版本提供明确恢复动作并保留服务端版本校验', async () => {

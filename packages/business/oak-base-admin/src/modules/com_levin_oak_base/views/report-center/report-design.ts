@@ -340,15 +340,15 @@ export function validateReportDesign(
     errors.push('背景图片格式不受支持');
   if (design.background.imageFit && (!design.background.image || !['COVER', 'CONTAIN', 'STRETCH', 'TILE'].includes(design.background.imageFit)))
     errors.push('背景图片填充方式不受支持');
-  if (design.background.padding != null && (!Number.isInteger(design.background.padding) || design.background.padding < 0 || design.background.padding > 64))
-    errors.push('页面内边距须为 0 至 64 的整数');
+  if (design.background.padding != null && (!Number.isInteger(design.background.padding) || design.background.padding < 0 || design.background.padding > 999))
+    errors.push('页面内边距须为 0 至 999 的整数');
   if (design.background.mode && !['GRADIENT', 'IMAGE'].includes(design.background.mode))
     errors.push('页面背景模式不受支持');
   if (design.background.color && !isReportColor(design.background.color)) errors.push('页面背景颜色格式不受支持');
   if (design.background.gradient && !isReportGradient(design.background.gradient)) errors.push('页面渐变配置不受支持');
   if (design.components.some((component) => (component.background?.color && !isReportColor(component.background.color))
     || (component.background?.gradient && !isReportGradient(component.background.gradient)))) errors.push('图表背景配置不受支持');
-  if (design.components.length === 0) errors.push('请至少添加一个报表组件');
+  if (design.components.length === 0 && !design.layoutRows?.length) errors.push('请至少添加一个报表组件或布局');
   if (design.layoutRows && (design.layout !== 'GRID' || !validateLayoutRows(design.layoutRows, new Set(design.components.map((item) => item.id)))))
     errors.push('图表布局无效，请检查容器和图表');
   if (!design.layoutRows && design.layout === 'GRID' && design.components.some((component, index) =>
@@ -540,7 +540,7 @@ export function validateReportDesign(
     componentKeys.add(component.id);
     if (!component.title.trim() || component.title.length > 128)
       errors.push('请填写有效的报表组件名称');
-    if (component.selectedFields) {
+    if (component.type !== 'DECORATION' && component.selectedFields) {
       const dataset = design.datasets.find((item) => item.id === component.dataset);
       if (!dataset || !validProjection(component, dataset, catalog))
         errors.push(`图表 ${component.title} 的字段已变更或未选完整，请重新选择`);
@@ -562,6 +562,10 @@ export function validateReportDesign(
       )
     ) {
       errors.push(`组件 ${component.title} 的位置或尺寸无效`);
+    }
+    if (component.type === 'DECORATION') {
+      if (!component.decoration?.items.length || component.decoration.items.some((item) => !item.value.trim() || (item.type === 'IMAGE' && !backgroundImage(item.value)))) errors.push(`装饰 ${component.title} 的内容无效`);
+      continue;
     }
     const dataset = design.datasets.find(
       (item) => item.id === component.dataset,

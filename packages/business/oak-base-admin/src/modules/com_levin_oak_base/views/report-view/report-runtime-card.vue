@@ -2,14 +2,16 @@
 import type { ReportComponentState, ReportRuntimePage } from './report-runtime';
 import { computed, h, ref } from 'vue';
 import { Card, CardContent, CardHeader, CardTitle } from '@vben-core/ui/shadcn';
+import { effectiveSpacing, reportSpacing } from '../report-center/report-spacing';
 import { UserOrgSelector } from '@levin/admin-framework';
 import { DatePicker, Input, Select, Spin, Table, Tooltip } from 'ant-design-vue';
 import { reportBackground } from './report-background';
 import ReportChart from './report-chart.vue';
+import ReportDecoration from './report-decoration.vue';
 import { formatReportNumber } from './report-number-format';
 
 type Component = ReportRuntimePage['components'][number];
-const props = defineProps<{ component: Component; componentState?: ReportComponentState; localValues: Record<string, string>; layout: 'GRID' | 'CANVAS'; missingRequired: boolean; exportEnabled: boolean }>();
+const props = defineProps<{ component: Component; componentState?: ReportComponentState; localValues: Record<string, string>; layout: 'GRID' | 'CANVAS'; missingRequired: boolean; exportEnabled: boolean; spacingDefaults?: Component['spacing'] }>();
 const emit = defineEmits<{ refresh: [string]; export: [Component]; localChange: [string, string] }>();
 const openData = ref<boolean>();
 const isDataOpen = computed(() => openData.value ?? Boolean(props.component.showTable));
@@ -40,8 +42,8 @@ function rangeValue(key: string): [string, string] | undefined {
 </script>
 
 <template>
-  <Card class="report-card" :class="[`report-tone-${(component.tone || 'NEUTRAL').toLowerCase()}`, { 'report-card-auto': layout === 'GRID' && component.heightMode !== 'FIXED' }]" :style="{ ...reportBackground(component.background, true), height: fixedHeight, '--report-title-size': `${component.titleSize || 16}px` }">
-    <CardHeader class="report-card-header">
+  <Card class="report-card" :class="[`report-tone-${(component.tone || 'NEUTRAL').toLowerCase()}`, { 'report-card-auto': layout === 'GRID' && component.heightMode !== 'FIXED' }]" :style="{ ...reportBackground(component.background, true), ...reportSpacing(effectiveSpacing(spacingDefaults, component.spacing)), height: fixedHeight, '--report-title-size': `${component.titleSize || 16}px` }">
+    <CardHeader v-if="component.type !== 'DECORATION'" class="report-card-header" :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined">
       <CardTitle class="report-card-title">{{ component.title }}</CardTitle>
       <div v-if="component.localParameters?.length" class="report-local-parameters" aria-label="图表筛选条件">
         <label v-for="parameter in component.localParameters" :key="parameter.key"><span>{{ parameter.title || parameter.key }}{{ parameter.required ? ' *' : '' }}</span>
@@ -58,8 +60,9 @@ function rangeValue(key: string): [string, string] | undefined {
       <button v-if="exportEnabled" type="button" class="report-icon-button" title="导出" :aria-label="`导出${component.title}`" :disabled="missingRequired || componentState?.missingRequired" @click="emit('export', component)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 17v3h14v-3" /></svg></button>
     </div>
     </CardHeader>
-    <CardContent>
-    <Spin :spinning="componentState?.loading || false">
+    <CardContent :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined">
+    <ReportDecoration v-if="component.type === 'DECORATION'" :decoration="component.decoration" />
+    <Spin v-else :spinning="componentState?.loading || false">
       <div v-if="componentState?.versionMismatch" role="alert" class="text-destructive p-3">报表已更新，请重新打开报表。</div>
       <div v-else-if="componentState?.error" role="alert" class="text-destructive p-3">报表加载失败或无权访问</div>
       <div v-else-if="componentState?.missingRequired" role="status" class="text-muted-foreground p-3">请选择该图表的必填条件</div>

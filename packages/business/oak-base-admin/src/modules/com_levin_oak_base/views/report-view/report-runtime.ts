@@ -3,6 +3,7 @@ import type {
   ReportGradient,
   ReportLayoutNode,
   ReportParameter,
+  ReportSpacing,
 } from '../../api/report-definition-management-service';
 
 import { reactive } from 'vue';
@@ -13,7 +14,7 @@ export interface ReportRuntimePage {
   global?: boolean;
   background: { color?: string; gradient?: ReportGradient; image?: string; imageFit?: 'COVER' | 'CONTAIN' | 'STRETCH' | 'TILE'; padding?: number; mode?: 'GRADIENT' | 'IMAGE' };
   components: Array<
-    Pick<ReportComponent, 'background' | 'heightMode' | 'id' | 'position' | 'title' | 'titleSize' | 'tone' | 'showTable' | 'type'> & {
+    Pick<ReportComponent, 'background' | 'heightMode' | 'id' | 'position' | 'title' | 'titleSize' | 'tone' | 'showTable' | 'type' | 'spacing' | 'decoration'> & {
       columns: string[];
       formats?: Array<{ kind: 'MONEY' | 'PLAIN' | 'QUANTITY'; unit?: null | string }>;
       parameterKeys?: string[];
@@ -22,6 +23,8 @@ export interface ReportRuntimePage {
   >;
   layout: 'CANVAS' | 'GRID';
   layoutRows?: ReportLayoutNode[];
+  filterLayout?: { label: 'TITLE' | 'PLACEHOLDER'; direction: 'VERTICAL' | 'HORIZONTAL'; flow?: 'WRAP' | 'SCROLL' };
+  styleDefaults?: { layout?: ReportSpacing; chart?: ReportSpacing };
   parameters: ReportParameter[];
   title: string;
 }
@@ -74,7 +77,7 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
   state.localParameters = defaults();
 
   async function load(component: ReportRuntimePage['components'][number], parameters: Readonly<Record<string, string>>, current: number, ticket: number) {
-    const target = state.components[component.id]; if (!target) return;
+    const target = state.components[component.id]; if (!target || component.type === 'DECORATION') return;
     const own = state.localParameters[component.id] || {};
     if ((component.localParameters || []).some((item) => item.required && !own[item.key])
       || page.parameters.some((item) => item.required && component.parameterKeys?.includes(item.key) && !parameters[item.key])) {

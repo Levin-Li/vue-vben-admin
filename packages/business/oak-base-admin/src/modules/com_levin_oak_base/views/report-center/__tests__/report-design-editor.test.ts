@@ -45,6 +45,28 @@ const stubs = {
 };
 
 describe('报表可视化设计器', () => {
+  it('首次设置图表全局圆角立即更新设计预览', async () => {
+    const design = reactive(newReportDesign('样式'));
+    const dataset = addDataset(design, 'users');
+    dataset.fields.push({ source: 'users', name: 'name', aggregation: 'NONE' });
+    addComponent(design, dataset.id);
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
+    const editor = wrapper.vm as unknown as { setDefaultSpacing: (kind: 'chart', side: 'radius', value: number) => void };
+    editor.setDefaultSpacing('chart', 'radius', 13);
+    await flushPromises();
+    expect(wrapper.get('.design-canvas .design-preview-card').attributes('style')).toContain('border-radius: 13px');
+    wrapper.unmount();
+  });
+  it('取消筛选设置时恢复原有标题布局', () => {
+    const design = reactive(newReportDesign('筛选'));
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
+    const editor = wrapper.vm as unknown as { openFilters: () => void; closeFilters: (save: boolean) => void };
+    editor.openFilters();
+    design.filterLayout = { label: 'PLACEHOLDER', direction: 'HORIZONTAL' };
+    editor.closeFilters(false);
+    expect(design.filterLayout).toBeUndefined();
+    wrapper.unmount();
+  });
   it('取消数据集编辑恢复名称、备注和字段配置', () => {
     const design = reactive(newReportDesign('取消数据集'));
     const dataset = addDataset(design, 'users');
@@ -117,10 +139,9 @@ describe('报表可视化设计器', () => {
   it('编辑权限失效后迟到的容器确认不能修改画布', async () => {
     const design = reactive(newReportDesign('只读'));
     const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
-    const editor = wrapper.vm as unknown as { beginAddContainer: () => void; confirmContainer: () => void };
-    editor.beginAddContainer();
+    const editor = wrapper.vm as unknown as { addContainer: (type: 'HORIZONTAL') => void };
     await wrapper.setProps({ disabled: true });
-    editor.confirmContainer();
+    editor.addContainer('HORIZONTAL');
     expect(design.layoutRows).toBeUndefined();
     wrapper.unmount();
   });
@@ -511,7 +532,7 @@ describe('报表可视化设计器', () => {
     const confirm = wrapper.findAllComponents(stubs.APopconfirm).find((item) => item.attributes('title') === '移除数据集及其所有组件？')!;
     confirm.vm.$emit('confirm');
     await flushPromises();
-    await wrapper.findAll('button').find((item) => item.text() === '＋ 数据集')!.trigger('click');
+    await wrapper.get('button[aria-label="添加数据集"]').trigger('click');
     expect(design.datasets[0]?.id).toBe('dataset1');
     const replacement = wrapper.findAllComponents(stubs.ASelect).find((item) => item.attributes('aria-label') === '批量选择数据集 1 的字段')!;
     expect(replacement.props('value')).toEqual([]);
@@ -647,7 +668,7 @@ describe('报表可视化设计器', () => {
       global: { stubs: { ...stubs, APopconfirm: confirmation } } });
     const area = wrapper.get(`[data-report-parameter="${parameter.key}"]`);
     expect(area.html()).toContain('解除组件绑定');
-    await area.findAll('button').find((item) => item.text() === '删除')!.trigger('click');
+    await area.get('button[aria-label^="删除"]').trigger('click');
     expect(design.parameters).toHaveLength(1);
     expect(first.bindings.filter1).toBe(parameter.key);
     expect(second.bindings.filter2).toBe(parameter.key);
@@ -663,7 +684,7 @@ describe('报表可视化设计器', () => {
     const parameter = addParameter(design);
     const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
     const area = wrapper.get(`[data-report-parameter="${parameter.key}"]`);
-    await area.findAll('button').find((item) => item.text() === '删除')!.trigger('click');
+    await area.get('button[aria-label^="删除"]').trigger('click');
     expect(design.parameters).toHaveLength(0);
     wrapper.unmount();
   });
@@ -908,12 +929,12 @@ describe('报表可视化设计器', () => {
       if (!target) throw new Error(`找不到按钮: ${label}`);
       await target.trigger('click');
     }
-    await click('＋ 数据集');
+    await wrapper.get('button[aria-label="添加数据集"]').trigger('click');
     await click('添加字段');
     await click('添加筛选');
     (wrapper.vm as unknown as { closeDataset: (save: boolean) => void }).closeDataset(true);
     await flushPromises();
-    await click('＋ 添加图表');
+    await click('＋ 图表');
     const warning = vi.spyOn(message, 'warning').mockImplementation(() => undefined as any);
     (wrapper.vm as unknown as { closeChart: (save: boolean) => void }).closeChart(true);
     expect(warning).toHaveBeenCalledWith('请选择有效的分类维度和统计指标');

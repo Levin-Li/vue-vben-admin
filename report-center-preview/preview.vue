@@ -7,10 +7,10 @@ import { ref } from 'vue';
 import { Button, ConfigProvider, message } from 'ant-design-vue';
 import zhCN from 'ant-design-vue/es/locale/zh_CN';
 import { demoEnumChoices, queryDemoDataset, retainCompatibleParameters } from './demo-query';
-import { validateReportDesign } from '../packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design';
+import { newReportDesign, validateReportDesign } from '../packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design';
 
 const examplePage: ReportRuntimePage = {
-  title: '报表预览', layout: 'GRID', background: { color: '#ffffff' },
+  title: '报表预览', layout: 'GRID', background: newReportDesign('报表预览').background,
   parameters: [
     { key: 'org', title: '组织', type: 'ORGANIZATION', required: false, requiredForAll: false },
     { key: 'period', title: '时间粒度', type: 'TIME_GRAIN', required: true, requiredForAll: false,
@@ -89,7 +89,7 @@ const sharedFilters = (): ReportDatasetFilter[] => [
   { source: 'sales', name: 'day', operator: 'LE', parameter: 'to', boundary: 'END' },
 ];
 const design = ref<ReportPageDesign>({
-  version: 1, title: '示例报表', layout: 'GRID', background: { color: '#ffffff' }, parameters: [
+  version: 1, title: '示例报表', layout: 'GRID', background: newReportDesign('示例报表').background, parameters: [
     { key: 'org', title: '组织', type: 'ORGANIZATION', required: false, requiredForAll: true },
     { key: 'period', title: '时间粒度', type: 'TIME_GRAIN', required: true, requiredForAll: false },
     { key: 'window', title: '日期范围', type: 'DATE_RANGE', required: false, requiredForAll: true },
@@ -125,6 +125,9 @@ function applyLayout() {
   const enumChoices = demoEnumChoices(snapshot, catalog);
   savedParameters.value = retainCompatibleParameters(savedParameterDefinitions.value, design.value.parameters, savedParameters.value, savedParameterObjects, enumChoices);
   const components = design.value.components.map((item) => {
+    if (item.type === 'DECORATION') return { id: item.id, title: item.title, type: item.type, tone: item.tone,
+      background: item.background, spacing: item.spacing, position: { ...item.position }, titleSize: item.titleSize,
+      heightMode: item.heightMode, decoration: item.decoration, columns: [], formats: [], parameterKeys: [], localParameters: [] };
     const dataset = snapshot.datasets.find((candidate) => candidate.id === item.dataset)!;
     const fields = item.selectedFields ? item.selectedFields.map((id) => dataset.fields.find((field) => field.fieldId === id)!) : dataset.fields;
     const metadata = fields.map((field) => catalog.sources.find((source) => source.id === field.source)?.fields.find((candidate) => candidate.id === field.name));
@@ -135,7 +138,7 @@ function applyLayout() {
       ...(parameter.type === 'ENUM' ? { choices: enumChoices[parameter.key] || [] } : {}),
     }));
     return {
-      id: item.id, title: item.title, type: item.type, tone: item.tone, background: item.background,
+      id: item.id, title: item.title, type: item.type, tone: item.tone, background: item.background, spacing: item.spacing,
       showTable: item.showTable, position: { ...item.position }, titleSize: item.titleSize, heightMode: item.heightMode, parameterKeys, localParameters,
       columns: fields.map((field, index) => field.title || `${metadata[index]?.title || field.name}${field.aggregation === 'NONE' ? '' : `（${{ SUM: '求和', COUNT: '计数', AVG: '平均', MIN: '最小', MAX: '最大' }[field.aggregation]}）`}`),
       formats: fields.map((field) => ({
@@ -145,7 +148,7 @@ function applyLayout() {
     };
   });
   appliedDesign.value = snapshot;
-  page.value = { title: snapshot.title, layout: snapshot.layout, layoutRows: snapshot.layoutRows, background: { ...snapshot.background }, components,
+  page.value = { title: snapshot.title, layout: snapshot.layout, layoutRows: snapshot.layoutRows, filterLayout: snapshot.filterLayout, styleDefaults: snapshot.styleDefaults, background: { ...snapshot.background }, components,
     parameters: snapshot.parameters.filter((parameter) => !parameter.owner).map((parameter) => ({ ...parameter,
       ...(parameter.type === 'TIME_GRAIN' ? { choices: [{ value: 'DAY', label: '按日' }, { value: 'MONTH', label: '按月' }] } : {}),
       ...(parameter.type === 'ENUM' ? { choices: enumChoices[parameter.key] || [] } : {}),

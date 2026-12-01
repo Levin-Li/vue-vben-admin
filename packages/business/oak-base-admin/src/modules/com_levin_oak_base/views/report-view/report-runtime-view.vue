@@ -146,7 +146,7 @@ function setRange(key: string, value: unknown) {
     ? `${value[0]}/${value[1]}` : '');
 }
 function pagePadding(value: unknown) {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 64 ? value : 12;
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 999 ? value : 12;
 }
 function position(component: ReportRuntimePage['components'][number]) {
   const { x, y, width, height: h } = component.position;
@@ -154,6 +154,8 @@ function position(component: ReportRuntimePage['components'][number]) {
     ? {
         gridColumn: `${x + 1} / span ${width}`,
         gridRow: `${y + 1} / span ${h}`,
+        // 旧网格按坐标跨行定位；自适应卡片不应拉伸填满跨越的所有行。
+        ...(component.heightMode !== 'FIXED' ? { alignSelf: 'start' } : {}),
         // 窄屏会变为纵向排列，保持与桌面网格一致的从上到下、从左到右顺序。
         order: y * 12 + x,
         ...(component.heightMode === 'FIXED' ? { maxHeight: `${h * 52 - 12}px` } : {}),
@@ -166,6 +168,24 @@ function position(component: ReportRuntimePage['components'][number]) {
         height: `${h}px`,
       };
 }
+
+// 旧坐标只有在行间没有重叠且全部自适应时才可安全按内容收缩。
+const legacyAutoRows = computed(() => {
+  if (props.page.layout !== 'GRID' || props.page.layoutRows?.length || props.page.components.some((item) => item.heightMode === 'FIXED')) return undefined;
+  const grouped = new Map<number, ReportRuntimePage['components']>();
+  for (const component of props.page.components) {
+    const row = grouped.get(component.position.y) || [];
+    row.push(component);
+    grouped.set(component.position.y, row);
+  }
+  const rows = [...grouped.entries()].sort(([a], [b]) => a - b);
+  if (rows.some(([y, row], index) => index + 1 < rows.length && row.some((item) => y + item.position.height > rows[index + 1]![0]))) return undefined;
+  if (rows.some(([, row]) => {
+    const sorted = row.toSorted((a, b) => a.position.x - b.position.x);
+    return sorted.some((item, index) => index + 1 < sorted.length && item.position.x + item.position.width > sorted[index + 1]!.position.x);
+  })) return undefined;
+  return rows.map(([y, row]) => ({ y, components: row.toSorted((a, b) => a.position.x - b.position.x) }));
+});
 
 watch(
   () => [props.page, props.query, props.contextKey] as const,
@@ -193,9 +213,10 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
     class="report-runtime"
     :style="{ ...reportBackground(page.background), padding: `${pagePadding(page.background.padding)}px` }"
   >
-    <div v-if="page.parameters.length" class="report-parameters">
-      <label v-for="parameter in page.parameters" :key="parameter.key">
+    <div v-if="page.parameters.length" class="report-parameters" :class="{ 'is-scroll': page.filterLayout?.flow === 'SCROLL' }">
+      <label v-for="parameter in page.parameters" :key="parameter.key" :class="{ 'is-horizontal': page.filterLayout?.direction === 'HORIZONTAL' && page.filterLayout?.label !== 'PLACEHOLDER' }">
         <span
+          v-if="page.filterLayout?.label !== 'PLACEHOLDER'"
           v-text="
             (parameter.title || parameter.key) +
             (parameter.required ? ' *' : '')
@@ -206,6 +227,8 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
           :model-value="state.parameters[parameter.key] || undefined"
           :selectable-types="['org']"
           :max-select-count="1"
+          :placeholder="page.filterLayout?.label === 'PLACEHOLDER' ? (parameter.title || parameter.key) : undefined"
+          :aria-label="parameter.title || parameter.key"
           value-mode="id"
           @update:model-value="setOrg(parameter.key, $event)"
         />
@@ -220,14 +243,17 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
         />
         <Select
           v-else-if="parameter.type === 'ENUM'"
-          :value="state.parameters[parameter.key] || ''"
+          :value="state.parameters[parameter.key] || (page.filterLayout?.label === 'PLACEHOLDER' ? undefined : '')"
+          :placeholder="page.filterLayout?.label === 'PLACEHOLDER' ? (parameter.title || parameter.key) : undefined"
           :options="[{ label: '全部', value: '' }, ...(parameter.choices || [])]"
           :aria-label="parameter.title || parameter.key"
           @change="(value) => change(parameter.key, String(value))"
         />
         <Select
           v-else-if="parameter.type === 'BOOLEAN'"
-          :value="state.parameters[parameter.key] || ''"
+          :value="state.parameters[parameter.key] || (page.filterLayout?.label === 'PLACEHOLDER' ? undefined : '')"
+          :placeholder="page.filterLayout?.label === 'PLACEHOLDER' ? (parameter.title || parameter.key) : undefined"
+          :aria-label="parameter.title || parameter.key"
           :options="[
             { label: '全部', value: '' },
             { label: '是', value: 'true' },
@@ -241,6 +267,7 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
           :show-time="parameter.type === 'DATETIME_RANGE'"
           :value-format="parameter.type === 'DATE_RANGE' ? 'YYYY-MM-DD' : 'YYYY-MM-DDTHH:mm:ss'"
           :aria-label="parameter.title || parameter.key"
+          :placeholder="page.filterLayout?.label === 'PLACEHOLDER' ? [`${parameter.title || parameter.key}开始`, `${parameter.title || parameter.key}结束`] : undefined"
           @change="(value) => setRange(parameter.key, value)"
         />
         <DatePicker
@@ -251,7 +278,7 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
             parameter.type === 'DATE' ? 'YYYY-MM-DD' : 'YYYY-MM-DDTHH:mm:ss'
           "
           :placeholder="
-            parameter.type === 'DATE' ? '请选择日期' : '请选择日期时间'
+            page.filterLayout?.label === 'PLACEHOLDER' ? (parameter.title || parameter.key) : parameter.type === 'DATE' ? '请选择日期' : '请选择日期时间'
           "
           :aria-label="parameter.title || parameter.key"
           @change="
@@ -264,6 +291,7 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
           :type="parameter.type === 'NUMBER' ? 'number' : 'text'"
           :value="state.parameters[parameter.key] || ''"
           :maxlength="256"
+          :placeholder="page.filterLayout?.label === 'PLACEHOLDER' ? (parameter.title || parameter.key) : undefined"
           :aria-label="parameter.title || parameter.key"
           @change="
             change(parameter.key, ($event.target as HTMLInputElement).value)
@@ -283,14 +311,19 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
       show-icon
     />
     <div v-if="page.layoutRows?.length" class="report-layout-tree">
-      <ReportLayoutBranch v-for="row in page.layoutRows" :key="row.type === 'CHART' ? row.componentId : row.id" :node="row">
+      <ReportLayoutBranch v-for="row in page.layoutRows" :key="row.type === 'CHART' ? row.componentId : row.id" :node="row" :layout-defaults="page.styleDefaults?.layout">
         <template #chart="{ componentId }">
-          <ReportRuntimeCard v-if="componentById[componentId]" :key="`${contextKey}:${componentId}`" :component="componentById[componentId]!" :component-state="state.components[componentId]" :local-values="state.localParameters[componentId] || {}" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent" @refresh="refreshComponent" @export="openExport" @local-change="(key, value) => changeLocal(componentId, key, value)" />
+          <ReportRuntimeCard v-if="componentById[componentId]" :key="`${contextKey}:${componentId}`" :component="componentById[componentId]!" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[componentId]" :local-values="state.localParameters[componentId] || {}" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent" @refresh="refreshComponent" @export="openExport" @local-change="(key, value) => changeLocal(componentId, key, value)" />
         </template>
       </ReportLayoutBranch>
     </div>
+    <div v-else-if="legacyAutoRows" class="report-legacy-rows">
+      <div v-for="row in legacyAutoRows" :key="row.y" class="report-legacy-row">
+        <ReportRuntimeCard v-for="component in row.components" :key="`${contextKey}:${component.id}`" :component="component" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[component.id]" :local-values="state.localParameters[component.id] || {}" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent" :style="{ gridColumn: `${component.position.x + 1} / span ${component.position.width}` }" @refresh="refreshComponent" @export="openExport" @local-change="(key, value) => changeLocal(component.id, key, value)" />
+      </div>
+    </div>
     <div v-else class="report-layout" :class="page.layout === 'GRID' ? 'report-grid' : 'report-canvas'" :style="page.layout === 'CANVAS' ? { minHeight: `${height}px` } : undefined">
-      <ReportRuntimeCard v-for="component in page.components" :key="`${contextKey}:${component.id}`" :component="component" :component-state="state.components[component.id]" :local-values="state.localParameters[component.id] || {}" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent" :style="position(component)" @refresh="refreshComponent" @export="openExport" @local-change="(key, value) => changeLocal(component.id, key, value)" />
+      <ReportRuntimeCard v-for="component in page.components" :key="`${contextKey}:${component.id}`" :component="component" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[component.id]" :local-values="state.localParameters[component.id] || {}" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent" :style="position(component)" @refresh="refreshComponent" @export="openExport" @local-change="(key, value) => changeLocal(component.id, key, value)" />
     </div>
     <Modal :open="Boolean(exportTarget)" title="选择导出字段" ok-text="导出"
       :confirm-loading="exporting" @ok="exportReport" @cancel="cancelExport">
@@ -324,12 +357,15 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
   border-radius: var(--radius);
   background: hsl(var(--card));
 }
+.report-parameters.is-scroll { flex-wrap: nowrap; overflow-x: auto; }
+.report-parameters.is-scroll > * { flex-shrink: 0; }
 .report-parameters label {
   display: flex;
   flex-direction: column;
   gap: 5px;
   min-width: 160px;
 }
+.report-parameters label.is-horizontal { flex-direction: row; align-items: center; }
 .report-refresh {
   margin-left: auto;
 }
@@ -347,6 +383,8 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
 }
 .report-export-field { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; }
 .report-layout-tree { display: flex; flex-direction: column; gap: 12px; }
+.report-legacy-rows { display: flex; flex-direction: column; gap: 12px; }
+.report-legacy-row { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: start; gap: 12px; }
 @media (max-width: 700px) {
   .report-runtime {
     padding: 16px;
@@ -355,5 +393,6 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
     display: flex;
     flex-direction: column;
   }
+  .report-legacy-row { display: flex; flex-direction: column; }
 }
 </style>

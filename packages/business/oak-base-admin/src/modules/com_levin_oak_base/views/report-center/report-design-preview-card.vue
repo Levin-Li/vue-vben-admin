@@ -4,8 +4,10 @@ import type { ReportComponent, ReportDataset, ReportParameter, ReportSourceCatal
 import { computed } from 'vue';
 
 import { Card, CardContent, CardHeader, CardTitle } from '@vben-core/ui/shadcn';
+import { effectiveSpacing, reportSpacing } from './report-spacing';
 
 import ReportChart from '../report-view/report-chart.vue';
+import ReportDecoration from '../report-view/report-decoration.vue';
 import { formatReportNumber } from '../report-view/report-number-format';
 import { reportBackground } from '../report-view/report-background';
 
@@ -14,6 +16,7 @@ const props = defineProps<{
   component: ReportComponent;
   dataset?: ReportDataset;
   localParameters?: ReportParameter[];
+  spacingDefaults?: ReportComponent['spacing'];
 }>();
 
 // 使用当前字段配置生成固定示例，不访问接口或执行未保存的查询。
@@ -55,10 +58,11 @@ const chartType = computed(() => ['BAR', 'LINE', 'PIE'].includes(props.component
 
 <template>
   <!-- 复用运行页面板和图表；示例值只用于说明样式。 -->
-  <Card class="design-preview-card" :class="`design-tone-${(component.tone || 'NEUTRAL').toLowerCase()}`" :style="{ ...reportBackground(component.background, true), '--report-title-size': `${component.titleSize || 16}px` }">
-    <CardHeader class="design-preview-header"><CardTitle class="design-preview-title">{{ component.title || '未命名报表' }}</CardTitle><div v-if="localParameters?.length" class="design-local-filters"><label v-for="item in localParameters" :key="item.key">{{ item.title || item.key }} <input disabled placeholder="保存后可使用" /></label></div></CardHeader>
-    <CardContent>
-    <div v-if="!fields.length" class="design-preview-empty">请选择数据集和展示字段</div>
+  <Card class="design-preview-card" :class="`design-tone-${(component.tone || 'NEUTRAL').toLowerCase()}`" :style="{ ...reportBackground(component.background, true), ...reportSpacing(effectiveSpacing(spacingDefaults, component.spacing)), '--report-title-size': `${component.titleSize || 16}px` }">
+    <CardHeader v-if="component.type !== 'DECORATION'" class="design-preview-header" :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined"><CardTitle class="design-preview-title">{{ component.title || '未命名报表' }}</CardTitle><div v-if="localParameters?.length" class="design-local-filters"><label v-for="item in localParameters" :key="item.key">{{ item.title || item.key }} <input disabled placeholder="保存后可使用" /></label></div></CardHeader>
+    <CardContent :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined">
+    <ReportDecoration v-if="component.type === 'DECORATION'" :decoration="component.decoration" />
+    <div v-else-if="!fields.length" class="design-preview-empty">请选择数据集和展示字段</div>
     <div v-else-if="component.type === 'METRIC'" class="design-preview-metric">{{ metric }}</div>
     <ReportChart v-else-if="component.type !== 'TABLE' && chartReady && chartType" :type="chartType" :columns="columns" :rows="rows" :formats="formats" height="180px" />
     <div v-else-if="component.type !== 'TABLE'" class="design-preview-empty">请配置图表分类和数值字段</div>

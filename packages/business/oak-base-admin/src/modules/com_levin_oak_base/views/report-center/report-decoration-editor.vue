@@ -1,0 +1,55 @@
+<script setup lang="ts">
+import type { ReportDecoration } from '../../api/report-definition-management-service';
+import { Button, Input, InputNumber, message, Select } from 'ant-design-vue';
+import { backgroundImage } from '../report-view/report-background';
+
+const props = defineProps<{ value: ReportDecoration; disabled?: boolean }>();
+const emit = defineEmits<{ imagePending: [boolean] }>();
+
+// 图片只保留可解析的受限 PNG/JPEG 数据，读取中禁止上层保存。
+function chooseImage(event: Event, item: ReportDecoration['items'][number]) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0]; input.value = '';
+  if (!file || props.disabled) return;
+  if (!['image/png', 'image/jpeg'].includes(file.type) || file.size < 1 || file.size > 256 * 1024) { message.warning('请选择不超过 256 KiB 的 PNG 或 JPEG 图片'); return; }
+  emit('imagePending', true);
+  const reader = new FileReader();
+  reader.onerror = () => { message.warning('图片读取失败'); emit('imagePending', false); };
+  reader.onload = () => {
+    const value = reader.result;
+    if (typeof value !== 'string' || !backgroundImage(value)) { message.warning('图片格式不受支持'); emit('imagePending', false); return; }
+    const image = new Image();
+    image.onerror = () => { message.warning('图片无法解析'); emit('imagePending', false); };
+    image.onload = () => {
+      if (!props.disabled && image.naturalWidth > 0 && image.naturalHeight > 0 && image.naturalWidth <= 2048 && image.naturalHeight <= 2048) item.value = value;
+      else if (!props.disabled) message.warning('图片宽高均不能超过 2048 像素');
+      emit('imagePending', false);
+    };
+    image.src = value;
+  };
+  reader.readAsDataURL(file);
+}
+</script>
+<template>
+  <div class="decoration-editor">
+    <!-- 排列选项控制该图表内的静态元素。 -->
+    <div class="decoration-row"><span>排列</span><Select v-model:value="value.direction" :disabled="disabled" aria-label="装饰排列方向" :options="[{label:'横向',value:'HORIZONTAL'}, {label:'纵向',value:'VERTICAL'}]" /><span>对齐</span><Select v-model:value="value.align" :disabled="disabled" aria-label="装饰对齐方式" :options="[{label:'起始',value:'START'}, {label:'居中',value:'CENTER'}, {label:'末尾',value:'END'}]" /><span>间距</span><InputNumber v-model:value="value.gap" :disabled="disabled" :min="0" :max="64" :precision="0" aria-label="装饰元素间距" /></div>
+    <div v-for="(item, index) in value.items" :key="index" class="decoration-row">
+      <span>{{ item.type === 'TEXT' ? '文字' : item.type === 'IMAGE' ? '图片' : '图标' }}</span>
+      <Input v-if="item.type === 'TEXT'" v-model:value="item.value" :maxlength="512" :disabled="disabled" aria-label="装饰文字" placeholder="请输入文字" />
+      <input v-else-if="item.type === 'IMAGE'" type="file" accept="image/png,image/jpeg" :disabled="disabled" aria-label="装饰图片" @change="(event) => chooseImage(event, item)" />
+      <Select v-else v-model:value="item.value" :disabled="disabled" aria-label="装饰图标" :options="[{label:'星形',value:'star'}, {label:'图表',value:'chart'}, {label:'提示',value:'info'}, {label:'旗帜',value:'flag'}, {label:'闪光',value:'sparkles'}, {label:'圆形',value:'circle'}]" />
+      <label v-if="item.type !== 'IMAGE'">颜色 <input v-model="item.color" type="color" :disabled="disabled" aria-label="装饰颜色" /></label>
+      <label>大小 <InputNumber v-model:value="item.size" :min="8" :max="256" :precision="0" :disabled="disabled" aria-label="装饰大小" /></label>
+      <Button danger :disabled="disabled" :aria-label="`删除装饰 ${index + 1}`" @click="value.items.splice(index, 1)">删除</Button>
+    </div>
+    <div class="decoration-row"><Button :disabled="disabled || value.items.length >= 12" @click="value.items.push({type:'TEXT',value:'',color:'#333333',size:16})">＋ 文字</Button><Button :disabled="disabled || value.items.length >= 12" @click="value.items.push({type:'IMAGE',value:'',size:128})">＋ 图片</Button><Button :disabled="disabled || value.items.length >= 12" @click="value.items.push({type:'ICON',value:'star',color:'#7064f5',size:24})">＋ 图标</Button></div>
+  </div>
+</template>
+<style scoped>
+.decoration-editor { display: grid; gap: 10px; }
+.decoration-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.decoration-row :deep(.ant-select) { min-width: 110px; }
+.decoration-row :deep(.ant-input) { width: 200px; }
+.decoration-row :deep(.ant-input-number) { width: 75px; }
+</style>
