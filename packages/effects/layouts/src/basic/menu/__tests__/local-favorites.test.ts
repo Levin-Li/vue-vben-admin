@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import LocalFavorites from '../local-favorites.vue';
 
@@ -18,10 +18,55 @@ const menus = [
 describe('本地菜单收藏', () => {
   beforeEach(() => localStorage.clear());
 
+  it('跟随普通菜单项实际高度变化', async () => {
+    let resizeCallback: (() => void) | undefined;
+    const original = globalThis.ResizeObserver;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resizeCallback = callback;
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const sidebar = document.createElement('aside');
+    const container = document.createElement('div');
+    const menuItem = document.createElement('div');
+    let height = 42;
+    menuItem.className = 'vben-menu-item';
+    menuItem.getBoundingClientRect = () => ({ height }) as DOMRect;
+    sidebar.append(container, menuItem);
+    document.body.append(sidebar);
+    const wrapper = mount(LocalFavorites, {
+      attachTo: container,
+      props: { activePath: '/one', menus, tenantId: 't1', userId: 'u1' },
+    });
+    await wrapper.vm.$nextTick();
+    expect(wrapper.get('.local-favorites').attributes('style')).toContain(
+      '--favorite-menu-height: 42px',
+    );
+    height = 54;
+    resizeCallback?.();
+    await wrapper.vm.$nextTick();
+    expect(wrapper.get('.local-favorites').attributes('style')).toContain(
+      '--favorite-menu-height: 54px',
+    );
+    wrapper.unmount();
+    sidebar.remove();
+    vi.stubGlobal('ResizeObserver', original);
+  });
+
   it('保存、恢复及取消收藏，并隔离用户和租户', async () => {
     const props = { activePath: '/one', menus, tenantId: 't1', userId: 'u1' };
     const wrapper = mount(LocalFavorites, { props });
     await wrapper.get('[aria-label="收藏当前页"]').trigger('click');
+    expect(
+      wrapper.get('.local-favorites__item').attributes('draggable'),
+    ).toBeUndefined();
+    expect(wrapper.find('.local-favorites__grip').exists()).toBe(false);
     expect(wrapper.find('[aria-label="取消收藏页面一"]').exists()).toBe(true);
     expect(wrapper.get('.local-favorites__item').classes()).toContain(
       'is-active',

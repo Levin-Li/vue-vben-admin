@@ -165,7 +165,20 @@ describe('preferences', () => {
   });
 
   it('uses frontend fallback styles when footer shell overrides are unset', () => {
-    updateCSSVariables(defaultPreferences);
+    const preferences = structuredClone(defaultPreferences);
+    for (const key of [
+      'marginTop',
+      'marginRight',
+      'marginBottom',
+      'marginLeft',
+      'radiusTopLeft',
+      'radiusTopRight',
+      'radiusBottomRight',
+      'radiusBottomLeft',
+    ] as const) {
+      preferences.footer[key] = undefined;
+    }
+    updateCSSVariables(preferences);
 
     for (const name of [
       '--footer-margin-bottom',
@@ -179,6 +192,20 @@ describe('preferences', () => {
     ]) {
       expect(document.documentElement.style.getPropertyValue(name)).toBe('');
     }
+  });
+
+  it('applies footer geometry changes immediately', () => {
+    preferenceManager.updatePreferences({
+      footer: { radiusTopLeft: 8, marginBottom: 6 },
+    });
+    expect(
+      document.documentElement.style.getPropertyValue(
+        '--footer-radius-top-left',
+      ),
+    ).toBe('8px');
+    expect(
+      document.documentElement.style.getPropertyValue('--footer-margin-bottom'),
+    ).toBe('6px');
   });
 
   it('updates semi dark area colors correctly', () => {
@@ -516,9 +543,9 @@ describe('preferences', () => {
     );
   });
 
-  it('uses the minimal visual style as the default navigation theme', () => {
+  it('uses the floating visual style as the default navigation theme', () => {
     expect(preferenceManager.getPreferences().navigation.visualStyle).toBe(
-      'minimal',
+      'floating',
     );
   });
 

@@ -8592,7 +8592,7 @@ watch(
   >
     <div
       ref="crudPageRef"
-      class="vben-crud-page relative flex h-full flex-col gap-2"
+      class="vben-crud-page relative flex h-full flex-col gap-1.5"
       :class="{
         'vben-crud-page--all-page-rows': listHeightPolicy.showAllPageRows,
       }"

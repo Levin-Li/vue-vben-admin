@@ -9,7 +9,7 @@ import {
 } from '../sidebar-display-style';
 
 describe('侧边栏展示样式', () => {
-  it('来回切换时恢复各自配置，颜色和渐变不变', () => {
+  it('切换菜单样式时保留侧栏布局、颜色和交互', () => {
     const manager = new PreferenceManager();
     manager.updatePreferences({
       navigation: {
@@ -17,27 +17,34 @@ describe('侧边栏展示样式', () => {
         gradientEnabled: true,
         accordion: false,
       },
-      sidebar: { marginLeft: 19, expandOnHover: false },
+      sidebar: {
+        marginTop: 3,
+        marginLeft: 19,
+        radiusTopLeft: 11,
+        borderLeftWidth: 2,
+        menuItemGap: 9,
+        expandOnHover: false,
+      },
       theme: { colorPrimary: '#123456' },
     });
+    const before = JSON.parse(JSON.stringify(manager.getPreferences().sidebar));
     manager.updatePreferences(
       buildSidebarStyleUpdate(manager.getPreferences(), 'minimal')!,
     );
-    expect(manager.getPreferences().sidebar.marginLeft).toBe(0);
-    manager.updatePreferences({ sidebar: { marginLeft: 7 } });
-    expect(isSidebarStyleCustomized(manager.getPreferences())).toBe(true);
+    expect(manager.getPreferences().sidebar).toEqual(before);
+    expect(manager.getPreferences().navigation).toMatchObject({
+      visualStyle: 'minimal',
+      accordion: false,
+      gradientEnabled: true,
+    });
     manager.updatePreferences(
       buildSidebarStyleUpdate(manager.getPreferences(), 'floating')!,
     );
-    expect(manager.getPreferences().sidebar.marginLeft).toBe(19);
-    expect(manager.getPreferences().sidebar.expandOnHover).toBe(false);
-    expect(manager.getPreferences().navigation.accordion).toBe(false);
+    expect(manager.getPreferences().sidebar).toEqual(before);
     expect(manager.getPreferences().theme.colorPrimary).toBe('#123456');
-    expect(manager.getPreferences().navigation.gradientEnabled).toBe(true);
-    manager.updatePreferences(
-      buildSidebarStyleUpdate(manager.getPreferences(), 'minimal')!,
-    );
-    expect(manager.getPreferences().sidebar.marginLeft).toBe(7);
+    expect(
+      buildSidebarStyleUpdate(manager.getPreferences(), 'floating'),
+    ).toBeNull();
   });
 
   it('迁移旧渐变主题并保留区域开关', () => {

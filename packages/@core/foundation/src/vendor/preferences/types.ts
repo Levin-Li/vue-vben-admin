@@ -411,6 +411,8 @@ interface TabbarPreferences {
 }
 
 interface ThemePreferences {
+  /** 主题布局标准迁移版本。 */
+  layoutStandardVersion?: number;
   /** 当前系统主题与各主题上次应用的配置 */
   systemPreset: SystemThemePreset;
   systemSnapshots?: Partial<Record<SystemThemePreset, SystemThemeSnapshot>>;

@@ -7,6 +7,27 @@ import { resetStaticRoutes } from '../../utils/helpers/reset-routes';
 import { generateAccessible } from '../accessible';
 
 describe('generateAccessible', () => {
+  it('ignores invalid aliases in backend menu routes', async () => {
+    const page = defineComponent({ template: '<div>page</div>' });
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/', name: 'root', component: page, children: [] }],
+    });
+    await generateAccessible('backend', {
+      router,
+      routes: [],
+      pageMap: { '/page.vue': page },
+      fetchMenuListAsync: async () => [
+        {
+          path: '/example',
+          name: 'Example',
+          component: '/page.vue',
+          alias: null,
+        } as any,
+      ],
+    });
+    expect(router.resolve('/example').name).toBe('Example');
+  });
   it('registers declared aliases only for authorized backend routes', async () => {
     const page = defineComponent({ template: '<div>page</div>' });
     const makeRouter = () =>

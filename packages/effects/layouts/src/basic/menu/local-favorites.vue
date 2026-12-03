@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { MenuRecordRaw } from '@vben/runtime/types';
 
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 
 import { VbenIcon } from '@vben-core/ui/shadcn';
 
@@ -15,11 +15,54 @@ const props = defineProps<{
 const emit = defineEmits<{ select: [path: string] }>();
 const paths = ref<string[]>([]);
 const error = ref('');
-const draggedPath = ref('');
 const customNames = ref<Record<string, string>>({});
 const editingPath = ref('');
 const draftName = ref('');
 const editInputs = ref<HTMLInputElement[]>([]);
+const favoritesSection = ref<HTMLElement>();
+const menuItemHeight = ref(42);
+let menuResizeObserver: ResizeObserver | undefined;
+let menuMutationObserver: MutationObserver | undefined;
+let observedMenuItem: Element | undefined;
+
+// 直接跟随当前侧栏实际菜单项高度，配置变化时同步收藏项。
+function observeMenuItemHeight() {
+  const sidebar = favoritesSection.value?.closest('aside');
+  if (!sidebar) return;
+  const candidates = sidebar.querySelectorAll('.vben-menu-item');
+  const item = [...candidates].find((element) => {
+    const height = element.getBoundingClientRect().height;
+    return height > 0 && !element.closest('.local-favorites');
+  });
+  if (!item) return;
+  const height = item.getBoundingClientRect().height;
+  if (height > 0) menuItemHeight.value = height;
+  if (item !== observedMenuItem) {
+    if (observedMenuItem) menuResizeObserver?.unobserve(observedMenuItem);
+    observedMenuItem = item;
+    menuResizeObserver?.observe(item);
+  }
+}
+
+watch(
+  favoritesSection,
+  (section) => {
+    menuResizeObserver?.disconnect();
+    menuMutationObserver?.disconnect();
+    observedMenuItem = undefined;
+    const sidebar = section?.closest('aside');
+    if (!sidebar) return;
+    menuResizeObserver = new ResizeObserver(observeMenuItemHeight);
+    menuMutationObserver = new MutationObserver(observeMenuItemHeight);
+    menuMutationObserver.observe(sidebar, { childList: true, subtree: true });
+    observeMenuItemHeight();
+  },
+  { flush: 'post' },
+);
+onBeforeUnmount(() => {
+  menuResizeObserver?.disconnect();
+  menuMutationObserver?.disconnect();
+});
 const storageKey = computed(() =>
   props.userId
     ? `levin:menu-favorites:v1:${encodeURIComponent(props.tenantId)}:${encodeURIComponent(props.userId)}`
@@ -176,7 +219,13 @@ function reorder(path: string, target: string) {
 </script>
 
 <template>
-  <section v-if="userId" class="local-favorites" aria-label="我的收藏">
+  <section
+    v-if="userId"
+    ref="favoritesSection"
+    class="local-favorites"
+    aria-label="我的收藏"
+    :style="{ '--favorite-menu-height': `${menuItemHeight}px` }"
+  >
     <div class="local-favorites__heading">
       <span class="local-favorites__title"
         ><span class="local-favorites__title-icon" aria-hidden="true">☆</span
@@ -202,13 +251,7 @@ function reorder(path: string, target: string) {
         :key="item.path"
         class="local-favorites__item"
         :class="{ 'is-active': item.path === activePath }"
-        draggable="true"
-        @dragstart="draggedPath = item.path"
-        @dragend="draggedPath = ''"
-        @dragover.prevent
-        @drop.prevent="reorder(draggedPath, item.path)"
       >
-        <span class="local-favorites__grip" aria-hidden="true">⠿</span>
         <div v-if="editingPath === item.path" class="local-favorites__editor">
           <input
             ref="editInputs"
@@ -267,19 +310,19 @@ function reorder(path: string, target: string) {
           </button>
           <button
             type="button"
-            :aria-label="`编辑${displayName(item)}收藏名称`"
-            title="编辑名称"
-            @click="beginRename(item)"
-          >
-            ✎
-          </button>
-          <button
-            type="button"
             :aria-label="`取消收藏${displayName(item)}`"
             title="取消收藏"
             @click="remove(item.path)"
           >
             ×
+          </button>
+          <button
+            type="button"
+            :aria-label="`编辑${displayName(item)}收藏名称`"
+            title="编辑名称"
+            @click="beginRename(item)"
+          >
+            ✎
           </button>
         </div>
       </li>
@@ -290,7 +333,7 @@ function reorder(path: string, target: string) {
 <style scoped>
 /* 本地收藏采用独立卡片，操作可通过键盘聚焦。 */
 .local-favorites {
-  padding: 4px 8px 10px;
+  padding: 4px 8px 5px;
   color: hsl(var(--foreground));
   font-size: var(--font-size-sidebar-menu);
 }
@@ -323,6 +366,7 @@ function reorder(path: string, target: string) {
   border-radius: 8px;
   background: hsl(var(--foreground) / 12%);
   font-size: 19px;
+  font-weight: 400;
 }
 .local-favorites__heading button,
 .local-favorites__actions button {
@@ -331,7 +375,7 @@ function reorder(path: string, target: string) {
   padding: 2px 5px;
 }
 .local-favorites__heading button:hover,
-.local-favorites__actions button:hover {
+.local-favorites__actions button:hover:not(:disabled) {
   background: hsl(var(--accent));
 }
 .local-favorites__empty,
@@ -340,11 +384,21 @@ function reorder(path: string, target: string) {
   opacity: 0.7;
   font-size: 12px;
 }
+/* 空收藏提示与收藏项保持相同高度，并在两个方向居中。 */
+.local-favorites__empty {
+  display: flex;
+  min-height: calc(var(--favorite-menu-height, 42px) + 8px);
+  align-items: center;
+  justify-content: center;
+  margin: 7px 0 2px;
+  text-align: center;
+}
 .local-favorites__item {
   display: flex;
   align-items: center;
-  min-height: 40px;
-  margin: 2px 0 2px 14px;
+  /* 在普通菜单项当前实际高度基础上增加 8px。 */
+  min-height: calc(var(--favorite-menu-height, 42px) + 8px);
+  margin: 7px 0 2px 14px;
   border-radius: 8px;
   background: transparent;
 }
@@ -358,11 +412,6 @@ function reorder(path: string, target: string) {
     --sidebar-menu-active-background-color,
     hsl(var(--primary) / 15%)
   );
-}
-.local-favorites__grip {
-  padding: 0 7px;
-  cursor: grab;
-  opacity: 0.65;
 }
 .local-favorites__editor {
   display: flex;
@@ -393,6 +442,7 @@ function reorder(path: string, target: string) {
   min-width: 0;
   text-align: left;
   cursor: pointer;
+  padding-left: 8px;
 }
 .local-favorites__link span {
   overflow: hidden;
@@ -405,7 +455,10 @@ function reorder(path: string, target: string) {
   height: 16px;
 }
 .local-favorites__actions {
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(2, 22px);
+  grid-auto-columns: 22px;
   opacity: 0;
 }
 .local-favorites__item:hover .local-favorites__actions,

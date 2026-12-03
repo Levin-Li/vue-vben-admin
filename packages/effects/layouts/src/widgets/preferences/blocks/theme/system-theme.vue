@@ -61,10 +61,10 @@ const customized = computed(() => {
       { label: '默认', value: 'default' },
       { label: '经典', value: 'classic' },
       { label: '云海浅蓝', value: 'cloud-blue' },
-      { label: '晴空橙', value: 'sunny-orange' },
       { label: '冰川蓝', value: 'glacier-blue' },
-      { label: '暖杏橙', value: 'apricot-orange' },
       { label: '清澈蓝', value: 'clear-blue' },
+      { label: '晴空橙', value: 'sunny-orange' },
+      { label: '暖杏橙', value: 'apricot-orange' },
       { label: '晨光橙', value: 'morning-orange' },
     ]"
   >

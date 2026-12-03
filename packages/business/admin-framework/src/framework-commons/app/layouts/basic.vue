@@ -327,6 +327,9 @@ const userDropdownDescription = computed(() => {
 });
 const navigationThemeClass = computed(() => [
   getNavigationVisualThemeClass(preferences.navigation.visualStyle),
+  ...(preferences.theme.systemPreset !== 'classic'
+    ? ['admin-system-theme-card']
+    : ['admin-system-theme-classic']),
   ...getNavigationGradientClasses(preferences.navigation),
   ...(preferences.navigation.gradientEnabled &&
   preferences.navigation.gradientSidebarEnabled &&
@@ -339,6 +342,11 @@ const navigationGradientStyle = computed(() => {
   const endColor = navigation.gradientEndColor || '#fff4f5';
 
   return {
+    // CRUD 分区与内容区复用同一组可配置圆角。
+    '--admin-content-radius-top-left': `${preferences.app.contentRadiusTopLeft}px`,
+    '--admin-content-radius-top-right': `${preferences.app.contentRadiusTopRight}px`,
+    '--admin-content-radius-bottom-right': `${preferences.app.contentRadiusBottomRight}px`,
+    '--admin-content-radius-bottom-left': `${preferences.app.contentRadiusBottomLeft}px`,
     ...(navigation.gradientStartColorEnabled
       ? {
           '--navigation-gradient-start-color':
@@ -1543,6 +1551,18 @@ watch(
   border-radius: calc(var(--radius) + 0.15rem);
 }
 
+/* 卡片主题的查询区顶部不叠加边框，区域间距直接采用布局配置。 */
+.admin-system-theme-card :deep(.vben-crud-section) {
+  border-radius: var(--admin-content-radius-top-left)
+    var(--admin-content-radius-top-right)
+    var(--admin-content-radius-bottom-right)
+    var(--admin-content-radius-bottom-left);
+}
+.admin-system-theme-card
+  :deep(.vben-crud-page > .vben-crud-section:first-child) {
+  border-top-width: 0;
+}
+
 .admin-navigation-theme-gradient-crud-create-form
   :deep(.vben-crud-form-modal--create .ant-modal-content),
 .admin-navigation-theme-gradient-crud-edit-form
@@ -1701,12 +1721,11 @@ watch(
 }
 
 /* 极简留白主题仅保留边界与选中态，适合追求信息密度的后台。 */
-.admin-navigation-theme-minimal :deep(aside.light.bg-sidebar) {
+.admin-system-theme-classic :deep(aside.light.bg-sidebar) {
   background: hsl(var(--sidebar));
 }
 
-.admin-navigation-theme-minimal
-  :deep(aside.light div.layout-sidebar-brand.light) {
+.admin-system-theme-classic :deep(aside.light div.layout-sidebar-brand.light) {
   margin: 10px 10px 8px;
 }
 
@@ -1731,7 +1750,7 @@ watch(
   border-radius: var(--radius);
 }
 
-.admin-navigation-theme-minimal :deep(header.light.bg-header) {
+.admin-system-theme-classic :deep(header.light.bg-header) {
   background: hsl(var(--header));
 }
 
@@ -1740,9 +1759,8 @@ watch(
   :deep(aside.light div.layout-sidebar-brand.light),
 .admin-navigation-theme-brand-gradient
   :deep(aside.light div.layout-sidebar-brand.light > a.layout-sidebar-brand),
-.admin-navigation-theme-minimal
-  :deep(aside.light div.layout-sidebar-brand.light),
-.admin-navigation-theme-minimal
+.admin-system-theme-classic :deep(aside.light div.layout-sidebar-brand.light),
+.admin-system-theme-classic
   :deep(aside.light div.layout-sidebar-brand.light > a.layout-sidebar-brand) {
   font-size: 0.9375rem !important;
 }
@@ -1781,27 +1799,53 @@ watch(
   color: hsl(var(--foreground));
 }
 
-.admin-navigation-theme-floating :deep(aside.layout-sidebar) {
+.admin-system-theme-card :deep(aside.layout-sidebar) {
   box-shadow:
     0 12px 32px rgb(19 31 60 / 24%),
     0 2px 8px rgb(19 31 60 / 14%);
 }
 /* 双列右侧的顶层分组加边框，叶子页面保持轻量。 */
-:deep(aside.layout-sidebar .vben-normal-menu.is-header-mixed-icon-only .vben-normal-menu__item) {
+:deep(
+  aside.layout-sidebar
+    .vben-normal-menu.is-header-mixed-icon-only
+    .vben-normal-menu__item
+) {
   border: 1px solid hsl(var(--foreground) / 18%);
 }
 .admin-navigation-theme-floating
-  :deep(.layout-sidebar-extra .vben-menu.is-vertical > .vben-sub-menu > .vben-sub-menu-content),
+  :deep(
+    .layout-sidebar-extra
+      .vben-menu.is-vertical
+      > .vben-sub-menu
+      > .vben-sub-menu-content
+  ),
 .admin-navigation-theme-floating
-  :deep(.layout-sidebar-extra .vben-menu.is-vertical > .vben-sub-menu > [data-state] > .vben-sub-menu-content) {
+  :deep(
+    .layout-sidebar-extra
+      .vben-menu.is-vertical
+      > .vben-sub-menu
+      > [data-state]
+      > .vben-sub-menu-content
+  ) {
   background: hsl(var(--foreground) / 5%);
   border: 1px solid hsl(var(--foreground) / 18%);
   border-radius: 10px;
 }
 .admin-navigation-theme-floating
-  :deep(.layout-sidebar-extra .vben-menu.is-vertical:not(.is-collapse) > .vben-sub-menu > .vben-sub-menu-content),
+  :deep(
+    .layout-sidebar-extra
+      .vben-menu.is-vertical:not(.is-collapse)
+      > .vben-sub-menu
+      > .vben-sub-menu-content
+  ),
 .admin-navigation-theme-floating
-  :deep(.layout-sidebar-extra .vben-menu.is-vertical:not(.is-collapse) > .vben-sub-menu > [data-state] > .vben-sub-menu-content) {
+  :deep(
+    .layout-sidebar-extra
+      .vben-menu.is-vertical:not(.is-collapse)
+      > .vben-sub-menu
+      > [data-state]
+      > .vben-sub-menu-content
+  ) {
   min-height: 48px;
 }
 /* 仅为根级导航绘制独立卡片，嵌套菜单保持轻量列表。 */
@@ -1958,8 +2002,30 @@ watch(
 .admin-navigation-theme-floating
   :deep(aside.layout-sidebar .vben-menu-item.is-active),
 .admin-navigation-theme-floating
-  :deep(.layout-sidebar-extra .vben-menu-item.is-active) {
+  :deep(.layout-sidebar-extra .vben-menu-item.is-active),
+.admin-navigation-theme-floating
+  :deep(aside.layout-sidebar .local-favorites__item.is-active),
+.admin-navigation-theme-floating
+  :deep(aside.layout-sidebar .local-favorites__item.is-active button) {
   color: hsl(var(--primary-foreground)) !important;
+}
+
+/* 收藏操作与选中菜单使用同一前景色，悬停时保持可读。 */
+.admin-navigation-theme-floating
+  :deep(
+    aside.layout-sidebar
+      .local-favorites__item.is-active
+      .local-favorites__actions
+      button:not(:disabled):hover
+  ),
+.admin-navigation-theme-floating
+  :deep(
+    aside.layout-sidebar
+      .local-favorites__item.is-active
+      .local-favorites__actions
+      button:not(:disabled):focus-visible
+  ) {
+  background: hsl(var(--primary-foreground) / 20%);
 }
 
 /* 光晕分置两列内部，避免圆角裁切发光，也不拦截菜单点击。 */

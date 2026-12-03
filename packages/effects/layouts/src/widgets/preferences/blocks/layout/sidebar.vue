@@ -4,7 +4,6 @@ import type { LayoutType } from '@vben/runtime/types';
 import { computed, onMounted } from 'vue';
 import {
   buildSidebarStyleUpdate,
-  isSidebarStyleCustomized,
   preferences,
   updatePreferences,
 } from '@vben-core/foundation/preferences';
@@ -19,7 +18,7 @@ import ShellStyle from './shell-style.vue';
 
 defineProps<{ currentLayout?: LayoutType; disabled: boolean }>();
 
-// 展示样式只修改布局，并保存另一种样式上次的布局。
+// 展示样式只切换菜单视觉，不改动侧栏布局及交互。
 const displayStyle = computed({
   get: () =>
     preferences.navigation.visualStyle === 'floating' ? 'floating' : 'minimal',
@@ -29,7 +28,6 @@ const displayStyle = computed({
     if (update) updatePreferences(update);
   },
 });
-const displayCustomized = computed(() => isSidebarStyleCustomized(preferences));
 const sidebarEnable = defineModel<boolean>('sidebarEnable');
 const sidebarWidth = defineModel<number>('sidebarWidth');
 const sidebarMixedMenuGap = defineModel<number>('sidebarMixedMenuGap');
@@ -92,9 +90,6 @@ const handleCheckboxChange = () => {
     ]"
   >
     展示样式
-    <span v-if="displayCustomized" class="text-muted-foreground text-xs"
-      >（已自定义）</span
-    >
   </ToggleItem>
   <SwitchItem v-model="sidebarEnable" :disabled="disabled">
     {{ $t('preferences.sidebar.visible') }}

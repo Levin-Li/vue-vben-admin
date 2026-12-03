@@ -100,12 +100,12 @@ export function createSystemThemePreset(
 ): SystemThemeSnapshot {
   const snapshot = captureSystemTheme(initial);
   const card = target !== 'classic';
-  const outer = card ? 8 : 0;
-  const radius = card ? 14 : 0;
-  const gap = card ? 8 : 0;
+  const outer = card ? 6 : 0;
+  const radius = card ? 6 : 0;
+  const gap = card ? 6 : 0;
   snapshot.header = {
     ...snapshot.header,
-    marginTop: outer,
+    marginTop: gap,
     marginRight: outer,
     marginBottom: 0,
     marginLeft: 0,
@@ -116,7 +116,10 @@ export function createSystemThemePreset(
   };
   snapshot.tabbar = {
     ...snapshot.tabbar,
-    marginTop: gap,
+    ...(card
+      ? { height: 40, borderBottomWidth: 0 }
+      : { height: 38, borderBottomWidth: 1 }),
+    marginTop: 0,
     marginRight: outer,
     marginBottom: 0,
     marginLeft: 0,
@@ -129,7 +132,7 @@ export function createSystemThemePreset(
     ...snapshot.app,
     contentMarginTop: gap,
     contentMarginRight: outer,
-    contentMarginBottom: outer,
+    contentMarginBottom: gap,
     contentMarginLeft: 0,
     contentRadiusTopLeft: radius,
     contentRadiusTopRight: radius,
@@ -140,7 +143,7 @@ export function createSystemThemePreset(
     ...snapshot.footer,
     marginTop: 0,
     marginRight: outer,
-    marginBottom: outer,
+    marginBottom: gap,
     marginLeft: 0,
     radiusTopLeft: radius,
     radiusTopRight: radius,
@@ -159,6 +162,13 @@ export function createSystemThemePreset(
     snapshot.sidebar = {
       ...snapshot.sidebar,
       ...SIDEBAR_STYLE_PRESETS.floating,
+      marginTop: 6,
+      marginBottom: 6,
+      marginLeft: 6,
+      radiusTopLeft: 6,
+      radiusTopRight: 6,
+      radiusBottomRight: 6,
+      radiusBottomLeft: 6,
       styleSnapshots: {},
     };
     snapshot.navigation = {
@@ -233,6 +243,80 @@ export function createSystemThemePreset(
   return snapshot;
 }
 
+// 仅迁移布局间距和圆角，保留颜色、交互、尺寸和其他用户设置。
+export function migrateThemeLayoutStandard(
+  preferences: Preferences,
+): Preferences {
+  if (preferences.theme.layoutStandardVersion === 4) return preferences;
+  const standard = createSystemThemePreset(preferences, 'default');
+  const geometryKeys = [
+    'marginTop',
+    'marginRight',
+    'marginBottom',
+    'marginLeft',
+    'radiusTopLeft',
+    'radiusTopRight',
+    'radiusBottomRight',
+    'radiusBottomLeft',
+  ] as const;
+  const appKeys = [
+    'contentMarginTop',
+    'contentMarginRight',
+    'contentMarginBottom',
+    'contentMarginLeft',
+    'contentRadiusTopLeft',
+    'contentRadiusTopRight',
+    'contentRadiusBottomRight',
+    'contentRadiusBottomLeft',
+  ] as const;
+  const apply = (value: SystemThemeSnapshot): SystemThemeSnapshot => {
+    const result = structuredClone(value);
+    if (preferences.theme.layoutStandardVersion !== 3) {
+      for (const key of appKeys) result.app[key] = standard.app[key];
+      for (const section of [
+        'sidebar',
+        'header',
+        'tabbar',
+        'footer',
+      ] as const) {
+        for (const key of geometryKeys)
+          result[section][key] = standard[section][key];
+      }
+    }
+    if (preferences.theme.layoutStandardVersion !== 3) {
+      result.app.contentMarginTop = 6;
+      result.app.contentMarginRight = 6;
+      result.header.marginRight = 6;
+      result.tabbar.marginRight = 6;
+      result.footer.marginRight = 6;
+      result.tabbar.height = 40;
+      result.tabbar.borderBottomWidth = 0;
+    }
+    result.tabbar.marginTop = 0;
+    return result;
+  };
+  const snapshots = { ...preferences.theme.systemSnapshots };
+  for (const key of Object.keys(snapshots) as SystemThemePreset[]) {
+    if (key !== 'classic' && snapshots[key])
+      snapshots[key] = apply(snapshots[key]!);
+  }
+  const current =
+    preferences.theme.systemPreset === 'classic'
+      ? captureSystemTheme(preferences)
+      : apply(captureSystemTheme(preferences));
+  return {
+    ...preferences,
+    ...current,
+    app: { ...preferences.app, ...current.app },
+    theme: {
+      ...current.theme,
+      systemPreset: preferences.theme.systemPreset,
+      systemSnapshots: snapshots,
+      layoutStandardVersion: 4,
+    },
+  };
+}
+
 /** 先保存当前系统主题，再恢复目标主题上次的配置或其默认值。 */
 export function buildSystemThemeUpdate(
   preferences: Preferences,
@@ -250,7 +334,12 @@ export function buildSystemThemeUpdate(
   const next = snapshots[target] || createSystemThemePreset(initial, target);
   return {
     ...next,
-    theme: { ...next.theme, systemPreset: target, systemSnapshots: snapshots },
+    theme: {
+      ...next.theme,
+      layoutStandardVersion: preferences.theme.layoutStandardVersion,
+      systemPreset: target,
+      systemSnapshots: snapshots,
+    },
   };
 }
 
@@ -271,6 +360,7 @@ export function buildSystemThemeResetUpdate(
     ...preset,
     theme: {
       ...preset.theme,
+      layoutStandardVersion: preferences.theme.layoutStandardVersion,
       systemPreset: current,
       systemSnapshots: snapshots,
     },

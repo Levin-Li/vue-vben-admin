@@ -19,6 +19,7 @@ import {
   migrateSystemThemePreferences,
 } from './migrate-sidebar-preferences';
 import { updateCSSVariables } from './update-css-variables';
+import { migrateThemeLayoutStandard } from './system-theme';
 
 const STORAGE_KEYS = {
   MAIN: 'preferences',
@@ -87,11 +88,21 @@ class PreferenceManager {
     const cachedPreferences = migrateSystemThemePreferences(
       migrateSidebarPreferences(this.loadFromCache() || {}),
     );
-    const mergedPreference = merge(
+    let mergedPreference = merge(
       {},
       cachedPreferences,
       this.initialPreferences,
     );
+
+    // 老缓存一次性应用新的主题布局，之后保留用户的再次调整。
+    if (
+      cachedPreferences.theme &&
+      cachedPreferences.theme.layoutStandardVersion !== 4
+    ) {
+      mergedPreference.theme.layoutStandardVersion =
+        cachedPreferences.theme.layoutStandardVersion;
+      mergedPreference = migrateThemeLayoutStandard(mergedPreference);
+    }
 
     // 更新偏好设置
     this.updatePreferences(mergedPreference);
@@ -125,13 +136,20 @@ class PreferenceManager {
    */
   updatePreferences = (updates: DeepPartial<Preferences>) => {
     // 服务器保存的旧版完整偏好也需迁移；普通字段更新不触发迁移。
-    if (updates.app && updates.navigation && updates.sidebar && updates.theme) {
+    const completePreferences = Boolean(
+      updates.app && updates.navigation && updates.sidebar && updates.theme,
+    );
+    const migrateLayout =
+      completePreferences &&
+      updates.app?.accessMode !== undefined &&
+      updates.theme?.layoutStandardVersion !== 4;
+    if (completePreferences) {
       updates = migrateSystemThemePreferences(
         migrateSidebarPreferences(updates),
       );
     }
     // 深度合并更新内容和当前状态
-    const mergedState = merge({}, updates, markRaw(this.state));
+    let mergedState = merge({}, updates, markRaw(this.state));
     // 两层快照是完整值，不能把另一套主题的子键深度合并进来。
     if (updates.sidebar?.styleSnapshots !== undefined) {
       mergedState.sidebar.styleSnapshots = JSON.parse(
@@ -143,10 +161,15 @@ class PreferenceManager {
         JSON.stringify(updates.theme.systemSnapshots),
       );
     }
+    if (migrateLayout) {
+      mergedState.theme.layoutStandardVersion =
+        updates.theme?.layoutStandardVersion;
+      mergedState = migrateThemeLayoutStandard(mergedState);
+    }
     Object.assign(this.state, mergedState);
 
     // 根据更新的值执行更新
-    this.handleUpdates(updates);
+    this.handleUpdates(migrateLayout ? mergedState : updates);
 
     // 保存到缓存
     this.debouncedSave(this.state);
@@ -164,10 +187,7 @@ class PreferenceManager {
         (Object.keys(theme).length > 0 || Reflect.has(theme, 'fontSize'))) ||
       (sidebar && Reflect.has(sidebar, 'animationDuration')) ||
       (navigation && Reflect.has(navigation, 'visualStyle')) ||
-      (footer &&
-        (Reflect.has(footer, 'backgroundColor') ||
-          Reflect.has(footer, 'backgroundColorCustom') ||
-          Reflect.has(footer, 'backgroundTransparency')))
+      (footer && Object.keys(footer).length > 0)
     ) {
       updateCSSVariables(this.state);
     }

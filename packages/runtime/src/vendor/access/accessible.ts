@@ -31,12 +31,16 @@ async function generateAccessible(
   // Backend menus supply only authorized routes; carry declared frontend aliases
   // onto those routes rather than registering aliases for unauthorized pages.
   const aliases = new Map<string, string | string[]>();
+  // 菜单数据中的空值或非字符串别名不能交给 Vue Router 注册。
+  const validAlias = (value: unknown): value is string | string[] =>
+    typeof value === 'string' ||
+    (Array.isArray(value) && value.every((item) => typeof item === 'string'));
   const collectAliases = (routes: RouteRecordRaw[], parent = '') => {
     for (const route of routes) {
       const path = route.path.startsWith('/')
         ? route.path
         : `${parent}/${route.path}`.replaceAll(/\/{2,}/g, '/');
-      if (route.alias) aliases.set(path, route.alias);
+      if (validAlias(route.alias)) aliases.set(path, route.alias);
       if (route.children) collectAliases(route.children, path);
     }
   };
@@ -46,6 +50,7 @@ async function generateAccessible(
       const path = route.path.startsWith('/')
         ? route.path
         : `${parent}/${route.path}`.replaceAll(/\/{2,}/g, '/');
+      if (!validAlias(route.alias)) delete route.alias;
       if (aliases.has(path) && !route.alias) route.alias = aliases.get(path);
       if (route.children) applyAliases(route.children, path);
     }

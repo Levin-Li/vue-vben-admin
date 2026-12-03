@@ -27,13 +27,6 @@ export type SidebarStyleSnapshot = SidebarGeometry &
     'expandOnHover' | 'collapsedShowTitle' | 'autoActivateChild'
   > & { accordion: boolean };
 
-const DEFAULT_SIDEBAR_INTERACTION = {
-  expandOnHover: true,
-  collapsedShowTitle: false,
-  autoActivateChild: false,
-  accordion: true,
-};
-
 export const SIDEBAR_STYLE_PRESETS: Record<
   SidebarDisplayStyle,
   SidebarGeometry
@@ -78,7 +71,7 @@ export function getSidebarGeometry(
   ) as SidebarGeometry;
 }
 
-/** 切换前保存当前布局与菜单交互，不碰颜色和渐变。 */
+/** 菜单展示样式独立于侧栏几何、颜色及交互偏好。 */
 export function buildSidebarStyleUpdate(
   preferences: Preferences,
   target: SidebarDisplayStyle,
@@ -86,41 +79,10 @@ export function buildSidebarStyleUpdate(
   const current: SidebarDisplayStyle =
     preferences.navigation.visualStyle === 'floating' ? 'floating' : 'minimal';
   if (current === target) return null;
-  const snapshots = {
-    ...preferences.sidebar.styleSnapshots,
-    [current]: {
-      ...getSidebarGeometry(preferences.sidebar),
-      expandOnHover: preferences.sidebar.expandOnHover,
-      collapsedShowTitle: preferences.sidebar.collapsedShowTitle,
-      autoActivateChild: preferences.sidebar.autoActivateChild,
-      accordion: preferences.navigation.accordion,
-    },
-  };
-  const next = {
-    ...SIDEBAR_STYLE_PRESETS[target],
-    ...DEFAULT_SIDEBAR_INTERACTION,
-    ...snapshots[target],
-  };
-  const { accordion, ...sidebar } = next;
-  return {
-    navigation: { visualStyle: target, accordion },
-    sidebar: { ...sidebar, styleSnapshots: snapshots },
-  };
+  return { navigation: { visualStyle: target } };
 }
 
-export function isSidebarStyleCustomized(preferences: Preferences) {
-  const style: SidebarDisplayStyle =
-    preferences.navigation.visualStyle === 'floating' ? 'floating' : 'minimal';
-  return (
-    SIDEBAR_GEOMETRY_KEYS.some(
-      (key) => preferences.sidebar[key] !== SIDEBAR_STYLE_PRESETS[style][key],
-    ) ||
-    preferences.sidebar.expandOnHover !==
-      DEFAULT_SIDEBAR_INTERACTION.expandOnHover ||
-    preferences.sidebar.collapsedShowTitle !==
-      DEFAULT_SIDEBAR_INTERACTION.collapsedShowTitle ||
-    preferences.sidebar.autoActivateChild !==
-      DEFAULT_SIDEBAR_INTERACTION.autoActivateChild ||
-    preferences.navigation.accordion !== DEFAULT_SIDEBAR_INTERACTION.accordion
-  );
+/** @deprecated 展示样式不再包含侧栏的独立几何和交互参数。 */
+export function isSidebarStyleCustomized(_preferences: Preferences) {
+  return false;
 }
