@@ -255,6 +255,8 @@ const userLoadApi = async ({ org, orgId, userTypes }) => {
 
 归属管理选择器在已确定目标租户时，也对租户用户使用受组织范围约束的 `User/selectorCandidates`。服务端要求目标租户与当前租户一致，并仅返回已授权组织内的用户 ID 与名称；最终提交仍由业务服务重新读取并校验人员所属组织。
 
+租户节点使用地标图标，与公司的楼宇图标区分；该图标同时用于下拉树和内嵌树。
+
 ### 组织归属清空
 
 标准 CRUD 页面需要在实体实现 `OrganizedObject` 时显式配置 `organizedObject: true`。编辑时仅当本人信息中的 `canAccessAllOrg` 为 `true`、组织字段有权且实际参与提交，框架将 `orgId` 加入 `forceUpdateFields`，清空值提交为 `null`。新增、未声明和权限信息缺失时不自动加入；后端仍独立验证管理员、租户及组织范围。权限变更后应刷新本人信息再操作。可用有权限和无权限账号分别编辑并检查更新请求验证。

@@ -25,7 +25,7 @@ export function getUserOrgSelectorNodeIcon(
   }
 
   if (node.kind === 'tenant') {
-    return 'lucide:building-2';
+    return 'lucide:landmark';
   }
 
   return ORG_TYPE_ICON_MAP[String(node.type || '')] || 'lucide:network';

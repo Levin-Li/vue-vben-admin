@@ -71,6 +71,9 @@ describe('组织树重复节点', () => {
 
 describe('user-org-selector-utils', () => {
   it('maps users and organization types to stable node icons', () => {
+    expect(getUserOrgSelectorNodeIcon({ kind: 'tenant' })).toBe(
+      'lucide:landmark',
+    );
     expect(getUserOrgSelectorNodeIcon({ kind: 'user' })).toBe(
       'lucide:user-round',
     );
