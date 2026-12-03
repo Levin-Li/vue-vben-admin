@@ -138,7 +138,7 @@ const defaultPreferences: Preferences = {
     fixedButton: true,
     hidden: false,
     mixedWidth: 80,
-    mixedMenuGap: 2,
+    mixedMenuGap: 1,
     menuItemGap: 8,
     width: 224,
     marginTop: 12,

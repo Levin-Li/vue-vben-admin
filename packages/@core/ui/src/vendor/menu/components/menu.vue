@@ -449,6 +449,41 @@ function getActivePaths() {
 </template>
 
 <style lang="scss">
+/* 浮出层根据打开状态播放动画，时长由侧栏动效设置统一控制。 */
+.vben-menu__popup-container[data-state='open'] {
+  animation: sidebar-popup-enter var(--sidebar-animation-duration, 560ms)
+    cubic-bezier(0.22, 1, 0.36, 1) both !important;
+}
+.vben-menu__popup-container[data-state='closed'] {
+  animation: sidebar-popup-leave var(--sidebar-animation-duration, 560ms)
+    cubic-bezier(0.22, 1, 0.36, 1) both !important;
+  pointer-events: none;
+}
+@keyframes sidebar-popup-enter {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@keyframes sidebar-popup-leave {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vben-menu__popup-container[data-state] {
+    animation-duration: 1ms !important;
+  }
+}
 /* 活动背景位于内容之下，并在路径变化时滑动。 */
 .vben-menu.is-vertical > .menu-sliding-indicator {
   position: absolute;

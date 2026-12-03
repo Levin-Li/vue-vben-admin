@@ -5,6 +5,7 @@ import {
   buildSystemThemeUpdate,
   captureSystemTheme,
   createSystemThemePreset,
+  isSystemThemePreset,
   preferences,
   preferencesManager,
   updatePreferences,
@@ -16,7 +17,7 @@ import ToggleItem from '../toggle-item.vue';
 const systemTheme = computed({
   get: () => preferences.theme.systemPreset || 'default',
   set: (value: string) => {
-    if (value !== 'default' && value !== 'classic') return;
+    if (!isSystemThemePreset(value)) return;
     const update = buildSystemThemeUpdate(
       preferences,
       preferencesManager.getInitialPreferences(),
@@ -55,9 +56,14 @@ const customized = computed(() => {
 <template>
   <ToggleItem
     v-model="systemTheme"
+    class="system-theme-selector"
     :items="[
-      { label: '默认主题', value: 'default' },
-      { label: '经典主题', value: 'classic' },
+      { label: '默认', value: 'default' },
+      { label: '经典', value: 'classic' },
+      { label: '云海浅蓝', value: 'cloud-blue' },
+      { label: '晴空橙', value: 'sunny-orange' },
+      { label: '冰川蓝', value: 'glacier-blue' },
+      { label: '暖杏橙', value: 'apricot-orange' },
     ]"
   >
     系统主题
@@ -81,6 +87,15 @@ const customized = computed(() => {
 </template>
 
 <style scoped>
+.system-theme-selector {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.system-theme-selector :deep([role='group']) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+}
 .system-theme-custom {
   color: hsl(var(--muted-foreground));
   font-size: 12px;

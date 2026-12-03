@@ -78,7 +78,7 @@ const props = withDefaults(defineProps<Props>(), {
   sidebarFixedButton: true,
   sidebarHidden: false,
   sidebarMixedWidth: 80,
-  sidebarMixedMenuGap: 2,
+  sidebarMixedMenuGap: 1,
   sidebarMenuItemGap: 4,
   sidebarTheme: 'dark',
   sidebarThemeSub: 'dark',

@@ -12,7 +12,25 @@ import type {
 } from './types';
 import { SIDEBAR_STYLE_PRESETS } from './sidebar-display-style';
 
-export type SystemThemePreset = 'default' | 'classic';
+export type SystemThemePreset =
+  | 'default'
+  | 'classic'
+  | 'cloud-blue'
+  | 'sunny-orange'
+  | 'glacier-blue'
+  | 'apricot-orange';
+export function isSystemThemePreset(
+  value: unknown,
+): value is SystemThemePreset {
+  return (
+    value === 'default' ||
+    value === 'classic' ||
+    value === 'cloud-blue' ||
+    value === 'sunny-orange' ||
+    value === 'glacier-blue' ||
+    value === 'apricot-orange'
+  );
+}
 const APP_LAYOUT_KEYS = [
   'layout',
   'contentCompact',
@@ -77,6 +95,62 @@ export function createSystemThemePreset(
   target: SystemThemePreset,
 ): SystemThemeSnapshot {
   const snapshot = captureSystemTheme(initial);
+  const card = target !== 'classic';
+  const outer = card ? 12 : 0;
+  const radius = card ? 14 : 0;
+  const gap = card ? 8 : 0;
+  snapshot.header = {
+    ...snapshot.header,
+    marginTop: outer,
+    marginRight: outer,
+    marginBottom: 0,
+    marginLeft: 0,
+    radiusTopLeft: radius,
+    radiusTopRight: radius,
+    radiusBottomRight: radius,
+    radiusBottomLeft: radius,
+  };
+  snapshot.tabbar = {
+    ...snapshot.tabbar,
+    marginTop: gap,
+    marginRight: outer,
+    marginBottom: 0,
+    marginLeft: 0,
+    radiusTopLeft: radius,
+    radiusTopRight: radius,
+    radiusBottomRight: radius,
+    radiusBottomLeft: radius,
+  };
+  snapshot.app = {
+    ...snapshot.app,
+    contentMarginTop: gap,
+    contentMarginRight: outer,
+    contentMarginBottom: outer,
+    contentMarginLeft: 0,
+    contentRadiusTopLeft: radius,
+    contentRadiusTopRight: radius,
+    contentRadiusBottomRight: radius,
+    contentRadiusBottomLeft: radius,
+  };
+  if (card) {
+    snapshot.theme = {
+      ...snapshot.theme,
+      contentBackgroundColor: '#ffffff',
+      contentBackgroundColorCustom: true,
+      contentBackgroundTransparency: 0,
+    };
+  }
+  if (target !== 'classic') {
+    snapshot.sidebar = {
+      ...snapshot.sidebar,
+      ...SIDEBAR_STYLE_PRESETS.floating,
+      styleSnapshots: {},
+    };
+    snapshot.navigation = {
+      ...snapshot.navigation,
+      visualStyle: 'floating',
+    };
+  }
   if (target === 'classic') {
     snapshot.theme = {
       ...snapshot.theme,
@@ -95,6 +169,30 @@ export function createSystemThemePreset(
       gradientEnabled: false,
     };
   }
+  if (
+    target === 'cloud-blue' ||
+    target === 'sunny-orange' ||
+    target === 'glacier-blue' ||
+    target === 'apricot-orange'
+  ) {
+    const colors = {
+      'cloud-blue': { primary: '#4165bf', sidebar: '#e8eff9' },
+      'sunny-orange': { primary: '#f59a3d', sidebar: '#f5f8fc' },
+      'glacier-blue': { primary: '#2675c8', sidebar: '#eef5ff' },
+      'apricot-orange': { primary: '#db772f', sidebar: '#fff5ea' },
+    }[target];
+    snapshot.theme = {
+      ...snapshot.theme,
+      mode: 'light',
+      builtinType: 'custom',
+      colorPrimary: colors.primary,
+      semiDarkSidebar: false,
+      semiDarkSidebarSub: false,
+      sidebarMenuBackgroundColorCustom: true,
+      sidebarMenuBackgroundColor: colors.sidebar,
+      sidebarMenuBackgroundColorTransparency: 0,
+    };
+  }
   return snapshot;
 }
 
@@ -104,8 +202,9 @@ export function buildSystemThemeUpdate(
   initial: Preferences,
   target: SystemThemePreset,
 ) {
-  const current =
-    preferences.theme.systemPreset === 'classic' ? 'classic' : 'default';
+  const current = isSystemThemePreset(preferences.theme.systemPreset)
+    ? preferences.theme.systemPreset
+    : 'default';
   if (current === target) return null;
   const snapshots = {
     ...preferences.theme.systemSnapshots,
@@ -123,8 +222,11 @@ export function buildSystemThemeResetUpdate(
   preferences: Preferences,
   initial: Preferences,
 ) {
-  const current: SystemThemePreset =
-    preferences.theme.systemPreset === 'classic' ? 'classic' : 'default';
+  const current: SystemThemePreset = isSystemThemePreset(
+    preferences.theme.systemPreset,
+  )
+    ? preferences.theme.systemPreset
+    : 'default';
   const snapshots = { ...preferences.theme.systemSnapshots };
   delete snapshots[current];
   const preset = createSystemThemePreset(initial, current);

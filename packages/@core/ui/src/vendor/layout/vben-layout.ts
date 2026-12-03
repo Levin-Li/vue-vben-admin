@@ -229,7 +229,7 @@ interface VbenLayoutProps {
    */
   sidebarWidth?: number;
   /** 双列菜单一级栏与二级菜单面板的间隔
-   * @default 2
+   * @default 1
    */
   sidebarMixedMenuGap?: number;
   /** 侧边栏菜单项之间的纵向间隔

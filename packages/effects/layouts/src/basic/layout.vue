@@ -44,6 +44,12 @@ import {
 } from './menu';
 import { LayoutTabbar } from './tabbar';
 import LocalFavorites from './menu/local-favorites.vue';
+import { resolveSidebarMenuTheme } from './menu/sidebar-menu-theme';
+import {
+  mixedFavoritesEntry,
+  mixedFavoritesPath,
+  useMixedFavorites,
+} from './menu/use-mixed-favorites';
 
 defineOptions({ name: 'BasicLayout' });
 
@@ -78,8 +84,23 @@ const sidebarTheme = computed(() => {
 });
 
 const sidebarThemeSub = computed(() => {
-  const dark = isDark.value || preferences.theme.semiDarkSidebarSub;
-  return dark ? 'dark' : 'light';
+  const theme = preferences.theme;
+  const background = theme.sidebarMenuBackgroundColorCustom
+    ? resolveBackgroundColor(
+        theme.sidebarMenuBackgroundColor,
+        theme.sidebarMenuBackgroundColorTransparency,
+      )
+    : theme.semiDarkSidebar
+      ? resolveBackgroundColor(
+          theme.semiDarkSidebarColor,
+          theme.semiDarkSidebarColorTransparency,
+        )
+      : undefined;
+  return resolveSidebarMenuTheme(
+    isDark.value,
+    background,
+    theme.semiDarkSidebarSub,
+  );
 });
 
 const headerTheme = computed(() => {
@@ -154,7 +175,11 @@ const headerMenuStyle = computed((): CSSProperties => {
 });
 
 const sidebarMenuStyleColors = computed(() => {
-  if (sidebarTheme.value !== 'dark' || isDark.value) {
+  if (
+    isDark.value ||
+    (sidebarTheme.value !== 'dark' &&
+      !preferences.theme.sidebarMenuBackgroundColorCustom)
+  ) {
     return {};
   }
 
@@ -173,11 +198,13 @@ const sidebarMenuStyleColors = computed(() => {
     hoverBackground: convertToHslCssVar(
       new TinyColor(menuBackgroundColor).brighten(7).toHslString(),
     ),
+    darkBackground: new TinyColor(menuBackgroundColor).isDark(),
   };
 });
 
 const sidebarMenuPopupStyle = computed(() => {
-  const { background, hoverBackground } = sidebarMenuStyleColors.value;
+  const { background, hoverBackground, darkBackground } =
+    sidebarMenuStyleColors.value;
 
   return {
     ...(floatingSidebar.value
@@ -190,6 +217,19 @@ const sidebarMenuPopupStyle = computed(() => {
     ...(background ? { '--sidebar-menu-background-color': background } : {}),
     ...(hoverBackground
       ? { '--sidebar-menu-hover-background-color': hoverBackground }
+      : {}),
+    ...(background
+      ? {
+          '--menu-item-color': darkBackground
+            ? 'rgb(239 243 255)'
+            : 'rgb(30 41 59)',
+          '--menu-item-hover-color': darkBackground
+            ? 'rgb(255 255 255)'
+            : 'rgb(15 23 42)',
+          '--menu-submenu-hover-color': darkBackground
+            ? 'rgb(255 255 255)'
+            : 'rgb(15 23 42)',
+        }
       : {}),
     ...(sidebarTheme.value === 'dark'
       ? {
@@ -351,6 +391,19 @@ function autoCollapseMenuByRouteMeta(route: RouteLocationNormalizedLoaded) {
 }
 
 const route = useRoute();
+const {
+  mixedFavoritesOpen,
+  mixedSidebarExtraVisible,
+  selectMixedMenu,
+  enterMixedMenu,
+  leaveMixedMenu,
+} = useMixedFavorites(
+  sidebarExtraVisible,
+  () => route.path,
+  handleMixedMenuSelect,
+  handleMenuMouseEnter,
+  handleSideMouseLeave,
+);
 
 onMounted(() => {
   autoCollapseMenuByRouteMeta(route);
@@ -359,6 +412,7 @@ onMounted(() => {
 watch(
   () => preferences.app.layout,
   async (val) => {
+    mixedFavoritesOpen.value = false;
     if (val === 'sidebar-mixed-nav' && preferences.sidebar.hidden) {
       updatePreferences({
         sidebar: {
@@ -391,7 +445,7 @@ const headerSlots = computed(() => {
 
 <template>
   <VbenAdminLayout
-    v-model:sidebar-extra-visible="sidebarExtraVisible"
+    v-model:sidebar-extra-visible="mixedSidebarExtraVisible"
     :style="baseLayoutStyle"
     :base-background-color="baseBackgroundColor"
     :content-compact="preferences.app.contentCompact"
@@ -446,7 +500,7 @@ const headerSlots = computed(() => {
     :sidebar-expand-on-hover="preferences.sidebar.expandOnHover"
     :sidebar-extra-collapse="preferences.sidebar.extraCollapse"
     :sidebar-extra-collapsed-width="preferences.sidebar.extraCollapsedWidth"
-    :sidebar-extra-menu-visible="extraMenus.length > 0"
+    :sidebar-extra-menu-visible="mixedFavoritesOpen || extraMenus.length > 0"
     :sidebar-hidden="preferences.sidebar.hidden"
     :sidebar-mixed-width="preferences.sidebar.mixedWidth"
     :sidebar-mixed-menu-gap="preferences.sidebar.mixedMenuGap"
@@ -490,7 +544,7 @@ const headerSlots = computed(() => {
     :tabbar-border-bottom-width="preferences.tabbar.borderBottomWidth"
     :tabbar-border-left-width="preferences.tabbar.borderLeftWidth"
     :z-index="preferences.app.zIndex"
-    @side-mouse-leave="handleSideMouseLeave"
+    @side-mouse-leave="leaveMixedMenu"
     @toggle-sidebar="toggleSidebar"
     @resize-sidebar="
       (width: number) => updatePreferences({ sidebar: { width } })
@@ -603,18 +657,39 @@ const headerSlots = computed(() => {
     </template>
     <template #mixed-menu>
       <LayoutMixedMenu
-        :active-path="extraActiveMenu"
-        :menus="wrapperMenus(mixHeaderMenus, false)"
+        :active-path="mixedFavoritesOpen ? mixedFavoritesPath : extraActiveMenu"
+        :collapse="isHeaderMixedNav"
+        :class="{ 'is-header-mixed-icon-only': isHeaderMixedNav }"
+        :menus="
+          userStore.userInfo?.userId
+            ? [...wrapperMenus(mixHeaderMenus, false), mixedFavoritesEntry]
+            : wrapperMenus(mixHeaderMenus, false)
+        "
         :rounded="isMenuRounded"
         :theme="sidebarTheme"
         @default-select="handleDefaultSelect"
-        @enter="handleMenuMouseEnter"
-        @select="handleMixedMenuSelect"
+        @enter="enterMixedMenu"
+        @select="selectMixedMenu"
       />
     </template>
     <!-- 侧边额外区域 -->
     <template #side-extra>
+      <LocalFavorites
+        v-if="mixedFavoritesOpen"
+        :active-path="route.path"
+        :menus="wrapperMenus(accessStore.accessMenus)"
+        :user-id="String(userStore.userInfo?.userId || '')"
+        :tenant-id="
+          String(
+            userStore.userInfo?.tenantId ||
+              userStore.userInfo?.tenant?.id ||
+              'platform',
+          )
+        "
+        @select="(path) => handleMenuSelect(path, 'vertical')"
+      />
       <LayoutExtraMenu
+        v-else
         :accordion="preferences.navigation.accordion"
         :collapse="preferences.sidebar.extraCollapse"
         :menus="wrapperMenus(extraMenus)"

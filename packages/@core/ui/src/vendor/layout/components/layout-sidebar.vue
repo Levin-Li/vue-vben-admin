@@ -142,7 +142,7 @@ const props = withDefaults(defineProps<Props>(), {
   domVisible: true,
   fixedExtra: false,
   extraMenuVisible: true,
-  extraGap: 2,
+  extraGap: 1,
   isSidebarMixed: false,
   offsetTop: 0,
   mixedWidth: 70,
@@ -222,10 +222,6 @@ const shouldShowExtra = computed(
 );
 
 const menuBackgroundVariables = computed((): CSSProperties => {
-  if (props.theme !== 'dark') {
-    return {};
-  }
-
   return {
     ...(props.menuBackgroundColor
       ? { '--sidebar-menu-background-color': props.menuBackgroundColor }
@@ -236,7 +232,7 @@ const menuBackgroundVariables = computed((): CSSProperties => {
             props.menuHoverBackgroundColor,
         }
       : {}),
-    ...(props.menuUsePrimaryActiveColor
+    ...(props.theme === 'dark' && props.menuUsePrimaryActiveColor
       ? {
           '--sidebar-menu-active-background-color': 'hsl(var(--primary))',
           '--sidebar-menu-active-color': 'hsl(var(--primary-foreground))',

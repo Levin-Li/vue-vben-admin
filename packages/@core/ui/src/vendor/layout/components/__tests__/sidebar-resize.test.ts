@@ -57,11 +57,29 @@ describe('侧栏宽度调整', () => {
     });
     expect(wrapper.get('aside').classes()).toContain('is-sidebar-mixed');
     expect(wrapper.get('.layout-sidebar-extra').attributes('style')).toContain(
-      'left: 82px',
+      'left: 81px',
     );
     await wrapper.setProps({ extraGap: 0 });
     expect(wrapper.get('.layout-sidebar-extra').attributes('style')).toContain(
       'left: 80px',
+    );
+    wrapper.unmount();
+  });
+
+  it('浅色侧栏支持自定义菜单背景', () => {
+    const wrapper = mount(LayoutSidebar, {
+      props: {
+        extraWidth: 200,
+        headerHeight: 50,
+        menuBackgroundColor: '216 58% 94%',
+        theme: 'light',
+        themeSub: 'light',
+        width: 220,
+      },
+      global: { stubs: { VbenScrollbar: true } },
+    });
+    expect(wrapper.get('aside').attributes('style')).toContain(
+      '--sidebar-menu-background-color: 216 58% 94%',
     );
     wrapper.unmount();
   });

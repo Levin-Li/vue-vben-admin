@@ -1786,6 +1786,24 @@ watch(
     0 12px 32px rgb(19 31 60 / 24%),
     0 2px 8px rgb(19 31 60 / 14%);
 }
+/* 双列右侧的顶层分组加边框，叶子页面保持轻量。 */
+:deep(aside.layout-sidebar .vben-normal-menu.is-header-mixed-icon-only .vben-normal-menu__item) {
+  border: 1px solid hsl(var(--foreground) / 18%);
+}
+.admin-navigation-theme-floating
+  :deep(.layout-sidebar-extra .vben-menu.is-vertical > .vben-sub-menu > .vben-sub-menu-content),
+.admin-navigation-theme-floating
+  :deep(.layout-sidebar-extra .vben-menu.is-vertical > .vben-sub-menu > [data-state] > .vben-sub-menu-content) {
+  background: hsl(var(--foreground) / 5%);
+  border: 1px solid hsl(var(--foreground) / 18%);
+  border-radius: 10px;
+}
+.admin-navigation-theme-floating
+  :deep(.layout-sidebar-extra .vben-menu.is-vertical:not(.is-collapse) > .vben-sub-menu > .vben-sub-menu-content),
+.admin-navigation-theme-floating
+  :deep(.layout-sidebar-extra .vben-menu.is-vertical:not(.is-collapse) > .vben-sub-menu > [data-state] > .vben-sub-menu-content) {
+  min-height: 48px;
+}
 /* 仅为根级导航绘制独立卡片，嵌套菜单保持轻量列表。 */
 .admin-navigation-theme-floating
   :deep(
@@ -1845,6 +1863,23 @@ watch(
       > [data-state]
       > .vben-sub-menu-content
       .vben-menu__icon
+  ),
+.admin-navigation-theme-floating
+  :deep(
+    .layout-sidebar-extra
+      .vben-menu.is-vertical:not(.is-collapse)
+      > .vben-sub-menu
+      > .vben-sub-menu-content
+      .vben-menu__icon
+  ),
+.admin-navigation-theme-floating
+  :deep(
+    .layout-sidebar-extra
+      .vben-menu.is-vertical:not(.is-collapse)
+      > .vben-sub-menu
+      > [data-state]
+      > .vben-sub-menu-content
+      .vben-menu__icon
   ) {
   width: 32px;
   height: 32px;
@@ -1897,6 +1932,8 @@ watch(
 .admin-navigation-theme-floating
   :deep(aside.layout-sidebar .menu-sliding-indicator),
 .admin-navigation-theme-floating
+  :deep(.layout-sidebar-extra .menu-sliding-indicator),
+.admin-navigation-theme-floating
   :deep(aside.layout-sidebar .local-favorites__item.is-active),
 .admin-navigation-theme-floating
   :deep(
@@ -1918,29 +1955,52 @@ watch(
     0 6px 16px rgb(5 12 35 / 46%),
     0 2px 7px hsl(var(--primary) / 36%);
 }
-
-/* 细光线贴合现有侧栏边缘，不拦截菜单或宽度拖拽。 */
-:deep(aside.layout-sidebar.is-sidebar-mixed::after) {
-  position: absolute;
-  z-index: 10;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 2px;
-  pointer-events: none;
-  content: '';
-  background: linear-gradient(
-    180deg,
-    hsl(var(--primary) / 0%) 0%,
-    hsl(var(--primary) / 65%) 18%,
-    hsl(var(--primary) / 95%) 50%,
-    hsl(var(--primary) / 65%) 82%,
-    hsl(var(--primary) / 0%) 100%
-  );
-  box-shadow: 0 0 10px 2px hsl(var(--primary) / 45%);
+.admin-navigation-theme-floating
+  :deep(aside.layout-sidebar .vben-menu-item.is-active),
+.admin-navigation-theme-floating
+  :deep(.layout-sidebar-extra .vben-menu-item.is-active) {
+  color: hsl(var(--primary-foreground)) !important;
 }
 
-/* 一级菜单与收藏标题都按基础菜单字号的 1.15 倍显示。 */
+/* 光晕分置两列内部，避免圆角裁切发光，也不拦截菜单点击。 */
+:deep(aside.layout-sidebar.is-sidebar-mixed::after),
+:deep(.layout-sidebar-extra::before) {
+  position: absolute;
+  z-index: 15;
+  top: 0;
+  bottom: 0;
+  width: 11px;
+  pointer-events: none;
+  content: '';
+  mask-image: linear-gradient(
+    180deg,
+    transparent,
+    #000 3%,
+    #000 97%,
+    transparent
+  );
+}
+:deep(aside.layout-sidebar.is-sidebar-mixed::after) {
+  right: 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    hsl(var(--primary) / 20%) 70%,
+    hsl(var(--primary) / 72%) 96%,
+    hsl(var(--primary) / 82%)
+  );
+}
+:deep(.layout-sidebar-extra::before) {
+  left: 0;
+  background: linear-gradient(
+    90deg,
+    hsl(var(--primary) / 32%),
+    hsl(var(--primary) / 12%) 30%,
+    transparent
+  );
+}
+
+/* 一级菜单与收藏标题都按基础菜单字号的 1.1 倍显示。 */
 :deep(aside.layout-sidebar .vben-normal-menu__name),
 :deep(
   aside.layout-sidebar
@@ -1970,7 +2030,7 @@ watch(
     > .vben-sub-menu-content
     .vben-sub-menu-content__title
 ) {
-  font-size: calc(var(--font-size-sidebar-menu) * 1.15) !important;
+  font-size: calc(var(--font-size-sidebar-menu) * 1.1) !important;
   font-weight: 600;
 }
 </style>

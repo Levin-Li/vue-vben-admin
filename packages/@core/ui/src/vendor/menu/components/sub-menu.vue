@@ -69,7 +69,7 @@ const contentProps = computed((): HoverCardContentProps => {
   return {
     collisionPadding: { top: 20 },
     side,
-    sideOffset: isHorizontal ? 5 : 10,
+    sideOffset: isHorizontal ? 5 : 8,
   };
 });
 
@@ -214,14 +214,13 @@ onBeforeUnmount(() => {
           rootMenu.theme,
           nsMenu.e('popup-container'),
           is(rootMenu.theme, true),
-          opened ? '' : 'hidden',
           'overflow-auto',
           'max-h-[calc(var(--reka-hover-card-content-available-height)-20px)]',
           mode === 'horizontal' ? 'is-horizontal' : '',
         ]"
         :content-props="contentProps"
         :content-style="rootMenu.props.popupStyle"
-        :open="true"
+        :open="opened"
         :open-delay="0"
       >
         <template #trigger>

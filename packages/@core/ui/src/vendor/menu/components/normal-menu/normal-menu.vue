@@ -4,7 +4,7 @@ import type { MenuRecordRaw } from '@vben-core/foundation/typings';
 import type { NormalMenuProps } from './normal-menu';
 
 import { useNamespace } from '@vben-core/foundation/composables';
-import { VbenIcon } from '@vben-core/ui/shadcn';
+import { VbenIcon, VbenTooltip } from '@vben-core/ui/shadcn';
 
 interface Props extends NormalMenuProps {}
 
@@ -65,12 +65,22 @@ function handleEnter(menu: MenuRecordRaw) {
           is('active', activePath === menu.path),
           is('disabled', menu.disabled),
         ]"
+        :aria-label="menu.name"
         @click="() => handleSelect(menu)"
         @mouseenter="() => handleEnter(menu)"
       >
-        <VbenIcon :class="e('icon')" :icon="menuIcon(menu)" fallback />
-
-        <span :class="e('name')" class="truncate"> {{ menu.name }}</span>
+        <VbenTooltip v-if="collapse" :content-class="[theme]" side="right">
+          <template #trigger>
+            <div class="vben-normal-menu__collapsed-trigger">
+              <VbenIcon :class="e('icon')" :icon="menuIcon(menu)" fallback />
+            </div>
+          </template>
+          {{ menu.name }}
+        </VbenTooltip>
+        <template v-else>
+          <VbenIcon :class="e('icon')" :icon="menuIcon(menu)" fallback />
+          <span :class="e('name')" class="truncate"> {{ menu.name }}</span>
+        </template>
       </li>
     </template>
   </ul>
@@ -85,6 +95,8 @@ $namespace: vben;
   --menu-item-padding-x: 0px;
   --menu-item-radius: 0px;
 
+  /* 建立独立布局上下文，防止首项外边距塌陷造成虚假溢出。 */
+  display: flow-root;
   height: calc(100% - 4px);
 
   &.is-rounded {
@@ -159,7 +171,7 @@ $namespace: vben;
 
       .#{$namespace}-normal-menu__name,
       .#{$namespace}-normal-menu__icon {
-        @apply font-semibold text-primary-foreground;
+        @apply text-primary-foreground font-semibold;
       }
     }
 
@@ -183,6 +195,13 @@ $namespace: vben;
     max-height: 20px;
     font-size: calc(var(--font-size-base, 16px) * 1.25);
     transition: all 0.25s ease;
+  }
+
+  &__collapsed-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
   }
 
   &__name {

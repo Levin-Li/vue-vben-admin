@@ -8,9 +8,116 @@ import { PreferenceManager } from '../preferences';
 import {
   buildSystemThemeResetUpdate,
   buildSystemThemeUpdate,
+  createSystemThemePreset,
 } from '../system-theme';
 
 describe('系统主题配置', () => {
+  it('仅经典预设使用经典式侧栏，其他主题默认卡片式', () => {
+    const initial = structuredClone(defaultPreferences);
+    initial.navigation.visualStyle = 'minimal';
+    for (const preset of [
+      'default',
+      'cloud-blue',
+      'sunny-orange',
+      'glacier-blue',
+      'apricot-orange',
+    ] as const) {
+      const value = createSystemThemePreset(initial, preset);
+      expect(value.navigation.visualStyle).toBe('floating');
+      expect(value.sidebar.radiusTopLeft).toBe(14);
+      expect(value.theme.contentBackgroundColorCustom).toBe(true);
+      expect(value.theme.contentBackgroundColor).toBe('#ffffff');
+      expect(value.header).toMatchObject({
+        marginTop: 12,
+        marginRight: 12,
+        marginLeft: 0,
+        radiusTopLeft: 14,
+        radiusTopRight: 14,
+      });
+      expect(value.tabbar).toMatchObject({
+        marginTop: 8,
+        marginRight: 12,
+        marginLeft: 0,
+        radiusTopLeft: 14,
+      });
+      expect(value.app).toMatchObject({
+        contentMarginTop: 8,
+        contentMarginRight: 12,
+        contentMarginBottom: 12,
+        contentMarginLeft: 0,
+        contentRadiusTopLeft: 14,
+      });
+    }
+    const classic = createSystemThemePreset(initial, 'classic');
+    expect(classic.navigation.visualStyle).toBe('minimal');
+    expect(classic.sidebar.radiusTopLeft).toBe(0);
+    expect(classic.header).toMatchObject({
+      marginTop: 0,
+      marginRight: 0,
+      radiusTopLeft: 0,
+    });
+    expect(classic.app).toMatchObject({
+      contentMarginBottom: 0,
+      contentMarginRight: 0,
+      contentRadiusTopLeft: 0,
+    });
+    expect(
+      createSystemThemePreset(initial, 'glacier-blue').theme.colorPrimary,
+    ).toBe('#2675c8');
+    expect(
+      createSystemThemePreset(initial, 'apricot-orange').theme.colorPrimary,
+    ).toBe('#db772f');
+  });
+  it('浅蓝和晴空橙分别保存配色，重置不影响其他主题', () => {
+    const manager = new PreferenceManager();
+    manager.updatePreferences(
+      buildSystemThemeUpdate(
+        manager.getPreferences(),
+        defaultPreferences,
+        'cloud-blue',
+      )!,
+    );
+    expect(manager.getPreferences().theme).toMatchObject({
+      systemPreset: 'cloud-blue',
+      colorPrimary: '#4165bf',
+      sidebarMenuBackgroundColor: '#e8eff9',
+      semiDarkSidebar: false,
+    });
+    manager.updatePreferences({ theme: { colorPrimary: '#123456' } });
+    manager.updatePreferences(
+      buildSystemThemeUpdate(
+        manager.getPreferences(),
+        defaultPreferences,
+        'sunny-orange',
+      )!,
+    );
+    expect(manager.getPreferences().theme).toMatchObject({
+      systemPreset: 'sunny-orange',
+      colorPrimary: '#f59a3d',
+      sidebarMenuBackgroundColor: '#f5f8fc',
+    });
+    manager.updatePreferences({ theme: { colorPrimary: '#de7600' } });
+    manager.updatePreferences(
+      buildSystemThemeUpdate(
+        manager.getPreferences(),
+        defaultPreferences,
+        'cloud-blue',
+      )!,
+    );
+    expect(manager.getPreferences().theme.colorPrimary).toBe('#123456');
+    manager.updatePreferences(
+      buildSystemThemeResetUpdate(manager.getPreferences(), defaultPreferences),
+    );
+    expect(manager.getPreferences().theme.colorPrimary).toBe('#4165bf');
+    manager.updatePreferences(
+      buildSystemThemeUpdate(
+        manager.getPreferences(),
+        defaultPreferences,
+        'sunny-orange',
+      )!,
+    );
+    expect(manager.getPreferences().theme.colorPrimary).toBe('#de7600');
+  });
   it('在默认和经典主题之间保存并恢复完整的外观布局交互', () => {
     const manager = new PreferenceManager();
     manager.updatePreferences({

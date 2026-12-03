@@ -310,7 +310,7 @@ function reorder(path: string, target: string) {
   align-items: center;
   gap: 10px;
   min-width: 0;
-  font-size: calc(var(--font-size-sidebar-menu) * 1.15);
+  font-size: calc(var(--font-size-sidebar-menu) * 1.1);
   font-weight: 600;
   white-space: nowrap;
 }
