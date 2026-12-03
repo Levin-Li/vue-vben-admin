@@ -1,5 +1,7 @@
 # 后台前端模块发布说明
 
+[租户节点图标前端包发布记录](releases/20261204-tenant-selector-icon.md)记录本批四包版本、验证及交付范围。
+
 [主题与收藏前端包发布记录](releases/20261203-theme-favorites.md)记录本批九包版本、验证和隔离范围。
 
 [2026-11-15 管理前端全部可交付变更发布记录](releases/20261115-all-changes.md)记录本批四包版本、tarball 门禁与未部署边界。

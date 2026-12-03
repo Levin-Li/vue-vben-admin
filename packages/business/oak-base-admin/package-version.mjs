@@ -1,6 +1,6 @@
 // 由框架包元数据生成脚本生成，记录此包本次构建或打包时间。
 export const packageVersion = {
-  buildTime: '2026-12-03T15:37:26.642Z',
+  buildTime: '2026-12-03T23:31:09.986Z',
   name: '@levin/oak-base-admin',
-  version: '6.0.58',
+  version: '6.0.59',
 };
