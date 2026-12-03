@@ -21,6 +21,8 @@ describe('系统主题配置', () => {
       'sunny-orange',
       'glacier-blue',
       'apricot-orange',
+      'clear-blue',
+      'morning-orange',
     ] as const) {
       const value = createSystemThemePreset(initial, preset);
       expect(value.navigation.visualStyle).toBe('floating');
@@ -28,22 +30,29 @@ describe('系统主题配置', () => {
       expect(value.theme.contentBackgroundColorCustom).toBe(true);
       expect(value.theme.contentBackgroundColor).toBe('#ffffff');
       expect(value.header).toMatchObject({
-        marginTop: 12,
-        marginRight: 12,
+        marginTop: 8,
+        marginRight: 8,
         marginLeft: 0,
         radiusTopLeft: 14,
         radiusTopRight: 14,
       });
+      expect(value.footer).toMatchObject({
+        enable: false,
+        marginRight: 8,
+        marginBottom: 8,
+        radiusBottomLeft: 14,
+        radiusBottomRight: 14,
+      });
       expect(value.tabbar).toMatchObject({
         marginTop: 8,
-        marginRight: 12,
+        marginRight: 8,
         marginLeft: 0,
         radiusTopLeft: 14,
       });
       expect(value.app).toMatchObject({
         contentMarginTop: 8,
-        contentMarginRight: 12,
-        contentMarginBottom: 12,
+        contentMarginRight: 8,
+        contentMarginBottom: 8,
         contentMarginLeft: 0,
         contentRadiusTopLeft: 14,
       });

@@ -18,7 +18,9 @@ export type SystemThemePreset =
   | 'cloud-blue'
   | 'sunny-orange'
   | 'glacier-blue'
-  | 'apricot-orange';
+  | 'apricot-orange'
+  | 'clear-blue'
+  | 'morning-orange';
 export function isSystemThemePreset(
   value: unknown,
 ): value is SystemThemePreset {
@@ -28,7 +30,9 @@ export function isSystemThemePreset(
     value === 'cloud-blue' ||
     value === 'sunny-orange' ||
     value === 'glacier-blue' ||
-    value === 'apricot-orange'
+    value === 'apricot-orange' ||
+    value === 'clear-blue' ||
+    value === 'morning-orange'
   );
 }
 const APP_LAYOUT_KEYS = [
@@ -96,7 +100,7 @@ export function createSystemThemePreset(
 ): SystemThemeSnapshot {
   const snapshot = captureSystemTheme(initial);
   const card = target !== 'classic';
-  const outer = card ? 12 : 0;
+  const outer = card ? 8 : 0;
   const radius = card ? 14 : 0;
   const gap = card ? 8 : 0;
   snapshot.header = {
@@ -131,6 +135,17 @@ export function createSystemThemePreset(
     contentRadiusTopRight: radius,
     contentRadiusBottomRight: radius,
     contentRadiusBottomLeft: radius,
+  };
+  snapshot.footer = {
+    ...snapshot.footer,
+    marginTop: 0,
+    marginRight: outer,
+    marginBottom: outer,
+    marginLeft: 0,
+    radiusTopLeft: radius,
+    radiusTopRight: radius,
+    radiusBottomRight: radius,
+    radiusBottomLeft: radius,
   };
   if (card) {
     snapshot.theme = {
@@ -173,19 +188,41 @@ export function createSystemThemePreset(
     target === 'cloud-blue' ||
     target === 'sunny-orange' ||
     target === 'glacier-blue' ||
-    target === 'apricot-orange'
+    target === 'apricot-orange' ||
+    target === 'clear-blue' ||
+    target === 'morning-orange'
   ) {
     const colors = {
-      'cloud-blue': { primary: '#4165bf', sidebar: '#e8eff9' },
-      'sunny-orange': { primary: '#f59a3d', sidebar: '#f5f8fc' },
-      'glacier-blue': { primary: '#2675c8', sidebar: '#eef5ff' },
-      'apricot-orange': { primary: '#db772f', sidebar: '#fff5ea' },
+      'cloud-blue': { primary: '#4165bf', sidebar: '#e8eff9', base: '#f0f4fa' },
+      'sunny-orange': {
+        primary: '#f59a3d',
+        sidebar: '#f5f8fc',
+        base: '#f3f6fb',
+      },
+      'glacier-blue': {
+        primary: '#2675c8',
+        sidebar: '#eef5ff',
+        base: '#eaf3fc',
+      },
+      'apricot-orange': {
+        primary: '#db772f',
+        sidebar: '#fff5ea',
+        base: '#fcf4ec',
+      },
+      'clear-blue': { primary: '#1769e0', sidebar: '#f2f7ff', base: '#e8f1fc' },
+      'morning-orange': {
+        primary: '#ed7c1c',
+        sidebar: '#fffaf4',
+        base: '#fff2e5',
+      },
     }[target];
     snapshot.theme = {
       ...snapshot.theme,
       mode: 'light',
       builtinType: 'custom',
       colorPrimary: colors.primary,
+      baseBackgroundColor: colors.base,
+      baseBackgroundColorCustom: true,
       semiDarkSidebar: false,
       semiDarkSidebarSub: false,
       sidebarMenuBackgroundColorCustom: true,

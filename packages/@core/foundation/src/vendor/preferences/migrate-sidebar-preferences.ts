@@ -38,6 +38,10 @@ export function migrateSidebarPreferences(
       sidebar = {
         ...sidebar,
         ...SIDEBAR_STYLE_PRESETS.floating,
+        // 旧版悬浮几何固定为 12px；迁移应保留旧界面，而非套用新预设。
+        marginTop: 12,
+        marginBottom: 12,
+        marginLeft: 12,
         menuItemGap:
           sidebar.menuItemGap ?? SIDEBAR_STYLE_PRESETS.floating.menuItemGap,
       };

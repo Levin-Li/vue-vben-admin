@@ -39,10 +39,10 @@ export const SIDEBAR_STYLE_PRESETS: Record<
   SidebarGeometry
 > = {
   floating: {
-    marginTop: 12,
+    marginTop: 8,
     marginRight: 8,
-    marginBottom: 12,
-    marginLeft: 12,
+    marginBottom: 8,
+    marginLeft: 8,
     radiusTopLeft: 14,
     radiusTopRight: 14,
     radiusBottomRight: 14,

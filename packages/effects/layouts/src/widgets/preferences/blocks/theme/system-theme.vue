@@ -64,6 +64,8 @@ const customized = computed(() => {
       { label: '晴空橙', value: 'sunny-orange' },
       { label: '冰川蓝', value: 'glacier-blue' },
       { label: '暖杏橙', value: 'apricot-orange' },
+      { label: '清澈蓝', value: 'clear-blue' },
+      { label: '晨光橙', value: 'morning-orange' },
     ]"
   >
     系统主题
@@ -93,7 +95,7 @@ const customized = computed(() => {
 }
 .system-theme-selector :deep([role='group']) {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   width: 100%;
 }
 .system-theme-custom {
