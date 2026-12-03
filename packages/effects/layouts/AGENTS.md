@@ -5,7 +5,7 @@
 
 顶部通知计数、来源导航与显式已读事件：[通知组件使用说明](docs/notification.md)。
 
+侧栏、系统主题与本地收藏：[使用说明](docs/sidebar-interactions.md)。
+
 [项目设计和开发参考资料](docs/project-reference/INDEX.md) 为非规范性参考，不构成下游项目的强制要求。
 </INSTRUCTIONS>
-
-侧栏配色、动画时长与宽度调整：[使用说明](docs/sidebar-interactions.md)。

@@ -1576,7 +1576,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "authorizedControllerPathList",
       "action": "查询授权的控制器路径",
-      "line": 249,
+      "line": 251,
       "parameters": [
         {
           "name": "params",
@@ -1595,7 +1595,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "completeInitialPasswordChange",
       "action": "完成初始密码修改",
-      "line": 266,
+      "line": 268,
       "parameters": [
         {
           "name": "data",
@@ -1614,7 +1614,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "completePasswordLogin",
       "action": "完成密码登录验证码挑战",
-      "line": 281,
+      "line": 283,
       "parameters": [
         {
           "name": "data",
@@ -1633,7 +1633,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "fetchAuthorizedOrgOptions",
       "action": "获取授权的组织选项",
-      "line": 294,
+      "line": 296,
       "parameters": [
         {
           "name": "params",
@@ -1652,7 +1652,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "fetchAuthorizedOrgTree",
       "action": "获取授权的组织列表",
-      "line": 307,
+      "line": 309,
       "parameters": [
         {
           "name": "params",
@@ -1671,7 +1671,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "fetchAuthorizedOrgTreeByTenant",
       "action": "获取指定租户授权组织列表",
-      "line": 327,
+      "line": 329,
       "parameters": [
         {
           "name": "tenantId",
@@ -1690,7 +1690,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "fetchAuthorizedPermissionTree",
       "action": "获取授权的纯树形资源权限",
-      "line": 343,
+      "line": 345,
       "parameters": [
         {
           "name": "params",
@@ -1709,7 +1709,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "fetchAuthorizedPlatformDomainOptions",
       "action": "获取当前用户可选的平台领域",
-      "line": 360,
+      "line": 362,
       "parameters": [
         {
           "name": "keyword",
@@ -1728,7 +1728,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "fetchAuthorizedResourceModules",
       "action": "获取授权的树形资源权限",
-      "line": 380,
+      "line": 382,
       "parameters": [
         {
           "name": "params",
@@ -1747,7 +1747,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "getAccessCodes",
       "action": "获取授权的资源权限列表",
-      "line": 400,
+      "line": 402,
       "parameters": [],
       "permissionMetadata": true,
       "dynamic": false,
@@ -1760,7 +1760,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "getAuthorizedMenuList",
       "action": "获取授权的菜单列表",
-      "line": 412,
+      "line": 414,
       "parameters": [
         {
           "name": "params",
@@ -1779,7 +1779,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "getCaptchaUrl",
       "action": "验证码图片链接",
-      "line": 430,
+      "line": 432,
       "parameters": [
         {
           "name": "params",
@@ -1798,7 +1798,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "getLoginOptions",
       "action": "获取公开登录选项",
-      "line": 448,
+      "line": 450,
       "parameters": [],
       "permissionMetadata": true,
       "dynamic": false,
@@ -1811,7 +1811,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "getTenantInfo",
       "action": "获取租户信息",
-      "line": 460,
+      "line": 462,
       "parameters": [],
       "permissionMetadata": true,
       "dynamic": false,
@@ -1824,7 +1824,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "getTenantSiteInfo",
       "action": "获取租户站点信息",
-      "line": 475,
+      "line": 477,
       "parameters": [],
       "permissionMetadata": true,
       "dynamic": false,
@@ -1837,7 +1837,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "getUserInfo",
       "action": "用户信息",
-      "line": 490,
+      "line": 492,
       "parameters": [],
       "permissionMetadata": true,
       "dynamic": false,
@@ -1850,7 +1850,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "getVerifyCode",
       "action": "获取验证码",
-      "line": 503,
+      "line": 505,
       "parameters": [
         {
           "name": "params",
@@ -1869,7 +1869,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "login",
       "action": "用户登录",
-      "line": 516,
+      "line": 518,
       "parameters": [
         {
           "name": "data",
@@ -1888,7 +1888,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "logout",
       "action": "用户登出",
-      "line": 529,
+      "line": 531,
       "parameters": [],
       "permissionMetadata": true,
       "dynamic": false,
@@ -1901,7 +1901,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "register",
       "action": "用户注册并登录",
-      "line": 541,
+      "line": 543,
       "parameters": [
         {
           "name": "data",
@@ -1920,7 +1920,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "startPasswordLogin",
       "action": "创建密码登录验证码挑战",
-      "line": 554,
+      "line": 556,
       "parameters": [
         {
           "name": "data",
@@ -1939,7 +1939,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "updateLoginInfo",
       "action": "修改登录信息",
-      "line": 567,
+      "line": 569,
       "parameters": [
         {
           "name": "data",
