@@ -42,6 +42,72 @@ const BackgroundSettingsStub = defineComponent({
 });
 
 describe('ColorSettings', () => {
+  it('打开默认颜色时不改写配置，随后选择颜色会向上更新', async () => {
+    const BuiltinThemeStub = defineComponent({
+      name: 'BuiltinTheme',
+      props: ['modelValue', 'themeColorPrimary', 'isDark'],
+      emits: ['update:modelValue', 'update:themeColorPrimary'],
+      setup() {
+        return () => h('div');
+      },
+    });
+    const wrapper = mount(ColorSettings, {
+      global: {
+        stubs: {
+          BuiltinTheme: BuiltinThemeStub,
+          BackgroundSettings: true,
+          VbenButton: true,
+        },
+      },
+      props: {
+        isDark: false,
+        themeBuiltinType: 'default',
+        themeColorPrimary: 'hsl(212 100% 45%)',
+        effectivePrimaryColor: 'hsl(230 46% 55%)',
+      },
+    });
+    wrapper.vm.open('primary');
+    await nextTick();
+    expect(wrapper.emitted('update:themeBuiltinType')).toBeUndefined();
+    expect(wrapper.emitted('update:themeColorPrimary')).toBeUndefined();
+    const palette = wrapper.findComponent(BuiltinThemeStub);
+    expect(palette.props('modelValue')).toBe('default');
+    palette.vm.$emit('update:modelValue', 'classic-blue');
+    palette.vm.$emit('update:themeColorPrimary', 'hsl(211 91% 39%)');
+    await nextTick();
+    expect(wrapper.emitted('update:themeBuiltinType')).toEqual([
+      ['classic-blue'],
+    ]);
+    expect(wrapper.emitted('update:themeColorPrimary')).toEqual([
+      ['hsl(211 91% 39%)'],
+    ]);
+  });
+
+  it('起始色可独立设置并启用自定义起点', async () => {
+    const wrapper = mount(ColorSettings, {
+      global: {
+        stubs: {
+          BackgroundSettings: true,
+          BuiltinTheme: true,
+          VbenButton: true,
+        },
+      },
+      props: {
+        isDark: false,
+        navigationGradientStartColor: '#ffffff',
+        navigationGradientStartColorEnabled: false,
+      },
+    });
+    wrapper.vm.open('gradientStart');
+    await wrapper.find('input[type="color"]').setValue('#123456');
+    expect(wrapper.emitted('update:navigationGradientStartColor')).toEqual([
+      ['#123456'],
+    ]);
+    expect(
+      wrapper.emitted('update:navigationGradientStartColorEnabled'),
+    ).toEqual([[true]]);
+  });
+
   it('emits the selected footer color to its parent', async () => {
     const wrapper = mount(ColorSettings, {
       global: {
@@ -106,7 +172,7 @@ describe('ColorSettings', () => {
 
   it('forwards footer color updates through the preferences drawer', async () => {
     const ColorSettingsStub = defineComponent({
-      emits: ['update:footerBackgroundColor'],
+      emits: ['update:footerBackgroundColor', 'update:themeBuiltinType'],
       name: 'ColorSettings',
       props: {
         footerBackgroundColor: String,
@@ -153,6 +219,12 @@ describe('ColorSettings', () => {
 
     expect(wrapper.emitted('update:footerBackgroundColor')).toEqual([
       ['#0bd092'],
+    ]);
+
+    colorSettings.vm.$emit('update:themeBuiltinType', 'classic-blue');
+    await nextTick();
+    expect(wrapper.emitted('update:themeBuiltinType')).toEqual([
+      ['classic-blue'],
     ]);
   });
 });

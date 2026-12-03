@@ -14,6 +14,10 @@ import {
 } from '@vueuse/core';
 
 import { defaultPreferences } from './config';
+import {
+  migrateSidebarPreferences,
+  migrateSystemThemePreferences,
+} from './migrate-sidebar-preferences';
 import { updateCSSVariables } from './update-css-variables';
 
 const STORAGE_KEYS = {
@@ -80,7 +84,9 @@ class PreferenceManager {
     this.initialPreferences = merge({}, overrides, defaultPreferences);
 
     // 加载缓存的偏好设置并与初始配置合并
-    const cachedPreferences = this.loadFromCache() || {};
+    const cachedPreferences = migrateSystemThemePreferences(
+      migrateSidebarPreferences(this.loadFromCache() || {}),
+    );
     const mergedPreference = merge(
       {},
       cachedPreferences,
@@ -118,8 +124,25 @@ class PreferenceManager {
    * @param updates - 要更新的偏好设置
    */
   updatePreferences = (updates: DeepPartial<Preferences>) => {
+    // 服务器保存的旧版完整偏好也需迁移；普通字段更新不触发迁移。
+    if (updates.app && updates.navigation && updates.sidebar && updates.theme) {
+      updates = migrateSystemThemePreferences(
+        migrateSidebarPreferences(updates),
+      );
+    }
     // 深度合并更新内容和当前状态
     const mergedState = merge({}, updates, markRaw(this.state));
+    // 两层快照是完整值，不能把另一套主题的子键深度合并进来。
+    if (updates.sidebar?.styleSnapshots !== undefined) {
+      mergedState.sidebar.styleSnapshots = JSON.parse(
+        JSON.stringify(updates.sidebar.styleSnapshots),
+      );
+    }
+    if (updates.theme?.systemSnapshots !== undefined) {
+      mergedState.theme.systemSnapshots = JSON.parse(
+        JSON.stringify(updates.theme.systemSnapshots),
+      );
+    }
     Object.assign(this.state, mergedState);
 
     // 根据更新的值执行更新
@@ -134,11 +157,13 @@ class PreferenceManager {
    * @param updates - 更新的偏好设置
    */
   private handleUpdates(updates: DeepPartial<Preferences>) {
-    const { theme, app, footer } = updates;
+    const { theme, app, footer, sidebar, navigation } = updates;
 
     if (
       (theme &&
         (Object.keys(theme).length > 0 || Reflect.has(theme, 'fontSize'))) ||
+      (sidebar && Reflect.has(sidebar, 'animationDuration')) ||
+      (navigation && Reflect.has(navigation, 'visualStyle')) ||
       (footer &&
         (Reflect.has(footer, 'backgroundColor') ||
           Reflect.has(footer, 'backgroundColorCustom') ||

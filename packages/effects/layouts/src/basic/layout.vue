@@ -15,8 +15,18 @@ import {
   updatePreferences,
   usePreferences,
 } from '@vben-core/foundation/preferences';
-import { useAccessStore, useTabbarStore, useTimezoneStore } from '@vben/runtime/stores';
-import { cloneDeep, convertToHslCssVar, mapTree, TinyColor } from '@vben/runtime/utils';
+import {
+  useAccessStore,
+  useTabbarStore,
+  useUserStore,
+  useTimezoneStore,
+} from '@vben/runtime/stores';
+import {
+  cloneDeep,
+  convertToHslCssVar,
+  mapTree,
+  TinyColor,
+} from '@vben/runtime/utils';
 
 import { VbenAdminLayout } from '@vben-core/ui/layout';
 import { VbenBackTop, VbenLogo } from '@vben-core/ui/shadcn';
@@ -33,6 +43,7 @@ import {
   useMixedMenu,
 } from './menu';
 import { LayoutTabbar } from './tabbar';
+import LocalFavorites from './menu/local-favorites.vue';
 
 defineOptions({ name: 'BasicLayout' });
 
@@ -52,8 +63,14 @@ const {
   theme,
 } = usePreferences();
 const accessStore = useAccessStore();
+const userStore = useUserStore();
 const timezoneStore = useTimezoneStore();
 const { refresh } = useRefresh();
+
+// 展示样式只决定菜单结构，几何和颜色均读取各自的实际设置。
+const floatingSidebar = computed(
+  () => preferences.navigation.visualStyle === 'floating' && !isMobile.value,
+);
 
 const sidebarTheme = computed(() => {
   const dark = isDark.value || preferences.theme.semiDarkSidebar;
@@ -163,16 +180,25 @@ const sidebarMenuPopupStyle = computed(() => {
   const { background, hoverBackground } = sidebarMenuStyleColors.value;
 
   return {
+    ...(floatingSidebar.value
+      ? {
+          borderRadius: '12px',
+          boxShadow: '0 12px 28px rgb(13 23 46 / 28%)',
+          border: '1px solid hsl(var(--border))',
+        }
+      : {}),
     ...(background ? { '--sidebar-menu-background-color': background } : {}),
     ...(hoverBackground
       ? { '--sidebar-menu-hover-background-color': hoverBackground }
       : {}),
-    ...(isDark.value
-      ? {}
+    ...(sidebarTheme.value === 'dark'
+      ? {
+          '--sidebar-menu-active-background-color': 'hsl(var(--primary))',
+          '--sidebar-menu-active-color': 'hsl(var(--primary-foreground))',
+        }
       : {
           '--sidebar-menu-active-background-color': 'hsl(var(--primary) / 15%)',
           '--sidebar-menu-active-color': 'hsl(var(--primary))',
-          '--sidebar-menu-border-color': '#fff',
         }),
   } as CSSProperties;
 });
@@ -466,6 +492,9 @@ const headerSlots = computed(() => {
     :z-index="preferences.app.zIndex"
     @side-mouse-leave="handleSideMouseLeave"
     @toggle-sidebar="toggleSidebar"
+    @resize-sidebar="
+      (width: number) => updatePreferences({ sidebar: { width } })
+    "
     @update:sidebar-collapse="
       (value: boolean) => updatePreferences({ sidebar: { collapsed: value } })
     "
@@ -543,6 +572,21 @@ const headerSlots = computed(() => {
     </template>
     <!-- 侧边菜单区域 -->
     <template #menu>
+      <!-- 快捷收藏仅在展开状态显示，数据只保存在当前浏览器。 -->
+      <LocalFavorites
+        v-if="!preferences.sidebar.collapsed"
+        :active-path="route.path"
+        :menus="wrapperMenus(accessStore.accessMenus)"
+        :user-id="String(userStore.userInfo?.userId || '')"
+        :tenant-id="
+          String(
+            userStore.userInfo?.tenantId ||
+              userStore.userInfo?.tenant?.id ||
+              'platform',
+          )
+        "
+        @select="(path) => handleMenuSelect(path, 'vertical')"
+      />
       <LayoutMenu
         :accordion="preferences.navigation.accordion"
         :collapse="preferences.sidebar.collapsed"

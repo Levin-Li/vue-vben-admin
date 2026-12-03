@@ -5,7 +5,10 @@ import { computed, ref, watch } from 'vue';
 
 import { Palette, RotateCw } from '@vben/runtime/icons';
 import { $t } from '@vben/runtime/locales';
-import { BUILT_IN_THEME_PRESETS, preferencesManager } from '@vben-core/foundation/preferences';
+import {
+  BUILT_IN_THEME_PRESETS,
+  preferencesManager,
+} from '@vben-core/foundation/preferences';
 import { convertToHsl, TinyColor } from '@vben/runtime/utils';
 
 import { useVbenModal } from '@vben-core/ui/popup';
@@ -19,6 +22,7 @@ type ColorTarget =
   | 'contentBackground'
   | 'destructive'
   | 'footerBackground'
+  | 'gradientStart'
   | 'gradientEnd'
   | 'gradientTransition'
   | 'header'
@@ -37,7 +41,11 @@ defineOptions({
 });
 
 const props = withDefaults(
-  defineProps<{ hideEntries?: boolean; isDark: boolean }>(),
+  defineProps<{
+    effectivePrimaryColor?: string;
+    hideEntries?: boolean;
+    isDark: boolean;
+  }>(),
   { hideEntries: false },
 );
 
@@ -47,6 +55,12 @@ const themeColorSuccess = defineModel<string>('themeColorSuccess');
 const themeColorWarning = defineModel<string>('themeColorWarning');
 const themeBaseBackgroundColor = defineModel<string>(
   'themeBaseBackgroundColor',
+);
+const navigationGradientStartColor = defineModel<string>(
+  'navigationGradientStartColor',
+);
+const navigationGradientStartColorEnabled = defineModel<boolean>(
+  'navigationGradientStartColorEnabled',
 );
 const navigationGradientTransitionColor = defineModel<string>(
   'navigationGradientTransitionColor',
@@ -133,6 +147,9 @@ const activeColor = computed(() => {
     }
     case 'footerBackground': {
       return footerBackgroundColor.value;
+    }
+    case 'gradientStart': {
+      return navigationGradientStartColor.value;
     }
     case 'gradientEnd': {
       return navigationGradientEndColor.value;
@@ -313,6 +330,9 @@ function getColorTargetLabel(target: ColorTarget) {
     case 'footerBackground': {
       return $t('preferences.footer.backgroundColor');
     }
+    case 'gradientStart': {
+      return '起始色';
+    }
     case 'gradientEnd': {
       return '最终色';
     }
@@ -358,6 +378,9 @@ const currentThemeName = computed(() =>
 
 function getBuiltinThemeName(name: BuiltinThemeType) {
   switch (name) {
+    case 'classic-blue': {
+      return '经典蓝';
+    }
     case 'custom': {
       return $t('preferences.theme.builtin.custom');
     }
@@ -456,11 +479,21 @@ function getColorSummaryName(value?: string) {
   return color.toHexString();
 }
 
+let initializingEditor = false;
 function open(target: ColorTarget = 'primary') {
+  initializingEditor = true;
   activeTarget.value = target;
   editorBuiltinType.value =
-    target === 'primary' ? themeBuiltinType.value || 'default' : 'custom';
-  editorColor.value = activeColor.value || '';
+    target === 'primary' && props.effectivePrimaryColor
+      ? 'default'
+      : target === 'primary'
+        ? themeBuiltinType.value || 'default'
+        : 'custom';
+  editorColor.value =
+    (target === 'primary' && props.effectivePrimaryColor) ||
+    activeColor.value ||
+    '';
+  initializingEditor = false;
   modalApi.open();
 }
 
@@ -485,7 +518,14 @@ function applyColor(value: string, custom = false) {
     return;
   }
 
-  editorColor.value = normalizedColor;
+  // 渐变色保留精确 RGB，避免 HSL 整数化造成输入颜色偏移。
+  editorColor.value = [
+    'gradientStart',
+    'gradientTransition',
+    'gradientEnd',
+  ].includes(activeTarget.value)
+    ? new TinyColor(value).toHexString()
+    : normalizedColor;
   if (custom) {
     editorBuiltinType.value = 'custom';
   }
@@ -517,6 +557,12 @@ function resetThemeColors() {
 
   if (activeTarget.value === 'footerBackground') {
     editorColor.value = initialPreferences.footer.backgroundColor;
+    return;
+  }
+
+  if (activeTarget.value === 'gradientStart') {
+    editorColor.value = initialPreferences.navigation.gradientStartColor;
+    navigationGradientStartColorEnabled.value = false;
     return;
   }
 
@@ -582,95 +628,109 @@ function resetThemeColors() {
   editorColor.value = initialTheme.colorPrimary;
 }
 
-watch(editorBuiltinType, (value) => {
-  if (activeTarget.value === 'primary') {
-    themeBuiltinType.value = value;
-  }
-});
-
-watch(editorColor, (value) => {
-  switch (activeTarget.value) {
-    case 'baseBackground': {
-      themeBaseBackgroundColor.value = value;
-
-      break;
+watch(
+  editorBuiltinType,
+  (value) => {
+    if (!initializingEditor && activeTarget.value === 'primary') {
+      themeBuiltinType.value = value;
     }
-    case 'contentBackground': {
-      themeContentBackgroundColor.value = value;
+  },
+  { flush: 'sync' },
+);
 
-      break;
-    }
-    case 'footerBackground': {
-      footerBackgroundColor.value = value;
+watch(
+  editorColor,
+  (value) => {
+    if (initializingEditor) return;
+    switch (activeTarget.value) {
+      case 'baseBackground': {
+        themeBaseBackgroundColor.value = value;
 
-      break;
-    }
-    case 'gradientEnd': {
-      navigationGradientEndColor.value = value;
+        break;
+      }
+      case 'contentBackground': {
+        themeContentBackgroundColor.value = value;
 
-      break;
-    }
-    case 'gradientTransition': {
-      navigationGradientTransitionColor.value = value;
-      navigationGradientTransitionColorEnabled.value = true;
+        break;
+      }
+      case 'footerBackground': {
+        footerBackgroundColor.value = value;
 
-      break;
-    }
-    case 'destructive': {
-      themeColorDestructive.value = value;
+        break;
+      }
+      case 'gradientStart': {
+        navigationGradientStartColor.value = value;
+        navigationGradientStartColorEnabled.value = true;
+        break;
+      }
+      case 'gradientEnd': {
+        navigationGradientEndColor.value = value;
 
-      break;
-    }
-    case 'header': {
-      themeSemiDarkHeaderColor.value = value;
+        break;
+      }
+      case 'gradientTransition': {
+        navigationGradientTransitionColor.value = value;
+        navigationGradientTransitionColorEnabled.value = true;
 
-      break;
-    }
-    case 'headerMenuBackground': {
-      themeHeaderMenuBackgroundColor.value = value;
+        break;
+      }
+      case 'destructive': {
+        themeColorDestructive.value = value;
 
-      break;
-    }
-    case 'headerMenuTheme': {
-      themeHeaderMenuThemeColor.value = value;
+        break;
+      }
+      case 'header': {
+        themeSemiDarkHeaderColor.value = value;
 
-      break;
-    }
-    case 'menuBackground': {
-      themeSidebarMenuBackgroundColor.value = value;
+        break;
+      }
+      case 'headerMenuBackground': {
+        themeHeaderMenuBackgroundColor.value = value;
 
-      break;
-    }
-    case 'sidebar': {
-      themeSemiDarkSidebarColor.value = value;
+        break;
+      }
+      case 'headerMenuTheme': {
+        themeHeaderMenuThemeColor.value = value;
 
-      break;
-    }
-    case 'success': {
-      themeColorSuccess.value = value;
+        break;
+      }
+      case 'menuBackground': {
+        themeSidebarMenuBackgroundColor.value = value;
 
-      break;
-    }
-    case 'tabbarBackground': {
-      tabbarBackgroundColor.value = value;
+        break;
+      }
+      case 'sidebar': {
+        themeSemiDarkSidebarColor.value = value;
 
-      break;
-    }
-    case 'warning': {
-      themeColorWarning.value = value;
+        break;
+      }
+      case 'success': {
+        themeColorSuccess.value = value;
 
-      break;
-    }
-    case 'watermark': {
-      appWatermarkColor.value = value;
+        break;
+      }
+      case 'tabbarBackground': {
+        tabbarBackgroundColor.value = value;
 
-      break;
+        break;
+      }
+      case 'warning': {
+        themeColorWarning.value = value;
+
+        break;
+      }
+      case 'watermark': {
+        appWatermarkColor.value = value;
+
+        break;
+      }
+      default: {
+        themeColorPrimary.value = value;
+      }
     }
-    default: {
-      themeColorPrimary.value = value;
-    }
-  }
-});
+  },
+  { flush: 'sync' },
+);
 
 defineExpose({ open });
 </script>
@@ -689,10 +749,16 @@ defineExpose({ open });
         </span>
         <span class="color-settings-summary">
           <span
-            :style="{ backgroundColor: themeColorPrimary }"
+            :style="{
+              backgroundColor: props.effectivePrimaryColor || themeColorPrimary,
+            }"
             class="color-settings-preview"
           ></span>
-          <span class="min-w-0 truncate text-xs">{{ currentThemeName }}</span>
+          <span class="min-w-0 truncate text-xs">{{
+            props.effectivePrimaryColor
+              ? $t('preferences.theme.builtin.default')
+              : currentThemeName
+          }}</span>
         </span>
       </button>
 

@@ -7,3 +7,5 @@
 
 [项目设计和开发参考资料](docs/project-reference/INDEX.md) 为非规范性参考，不构成下游项目的强制要求。
 </INSTRUCTIONS>
+
+侧栏配色、动画时长与宽度调整：[使用说明](docs/sidebar-interactions.md)。

@@ -29,7 +29,10 @@ import {
 import { useWatermark } from '@vben/runtime/hooks';
 import { useAccessStore, useUserStore } from '@vben/runtime/stores';
 
-import { preferences } from '@vben-core/foundation/preferences';
+import {
+  preferences,
+  resolveBackgroundColor,
+} from '@vben-core/foundation/preferences';
 
 import {
   getAdminMenuSyncService,
@@ -86,7 +89,10 @@ import {
   clearPendingBindCallback,
   hasPendingBindCallback,
 } from '../views/_core/profile/oauth-bind-callback';
-import { getNavigationVisualThemeClass } from './navigation-visual-theme';
+import {
+  getNavigationGradientClasses,
+  getNavigationVisualThemeClass,
+} from './navigation-visual-theme';
 import SyncI18nLabelsModal from './sync-i18n-labels-modal.vue';
 import SyncMenuRoutesModal from './sync-menu-routes-modal.vue';
 
@@ -319,58 +325,43 @@ const userDropdownDescription = computed(() => {
     ''
   );
 });
-const navigationThemeClass = computed(() => {
-  const themeClass = getNavigationVisualThemeClass(
-    preferences.navigation.visualStyle,
-  );
-  const navigation = preferences.navigation;
-  const classes = [themeClass];
-
-  if (navigation.visualStyle !== 'brand-gradient') {
-    return classes;
-  }
-  if (navigation.gradientSidebarEnabled !== false) {
-    classes.push('admin-navigation-theme-gradient-sidebar');
-  }
-  if (navigation.gradientHeaderEnabled !== false) {
-    classes.push('admin-navigation-theme-gradient-header');
-  }
-  if (navigation.gradientTabbarEnabled) {
-    classes.push('admin-navigation-theme-gradient-tabbar');
-  }
-  if (navigation.gradientCrudHeaderEnabled !== false) {
-    classes.push('admin-navigation-theme-gradient-crud-header');
-  }
-  if (navigation.gradientCrudToolbarEnabled) {
-    classes.push('admin-navigation-theme-gradient-crud-toolbar');
-  }
-  if (navigation.gradientCrudTableEnabled) {
-    classes.push('admin-navigation-theme-gradient-crud-table');
-  }
-  if (navigation.gradientCrudRowsEnabled) {
-    classes.push('admin-navigation-theme-gradient-crud-rows');
-  }
-  if (navigation.gradientCrudQueryEnabled) {
-    classes.push('admin-navigation-theme-gradient-crud-query');
-  }
-  if (navigation.gradientCrudCreateFormEnabled) {
-    classes.push('admin-navigation-theme-gradient-crud-create-form');
-  }
-  if (navigation.gradientCrudEditFormEnabled) {
-    classes.push('admin-navigation-theme-gradient-crud-edit-form');
-  }
-  if (navigation.gradientCrudDetailFormEnabled) {
-    classes.push('admin-navigation-theme-gradient-crud-detail-form');
-  }
-
-  return classes;
-});
+const navigationThemeClass = computed(() => [
+  getNavigationVisualThemeClass(preferences.navigation.visualStyle),
+  ...getNavigationGradientClasses(preferences.navigation),
+  ...(preferences.navigation.gradientEnabled &&
+  preferences.navigation.gradientSidebarEnabled &&
+  preferences.theme.sidebarMenuBackgroundColorCustom
+    ? ['admin-navigation-theme-gradient-custom-menu']
+    : []),
+]);
 const navigationGradientStyle = computed(() => {
   const navigation = preferences.navigation;
   const endColor = navigation.gradientEndColor || '#fff4f5';
 
   return {
+    ...(navigation.gradientStartColorEnabled
+      ? {
+          '--navigation-gradient-start-color':
+            navigation.gradientStartColor || '#ffffff',
+        }
+      : {}),
     '--navigation-gradient-end-color': endColor,
+    '--navigation-gradient-transition-position':
+      navigation.gradientTransitionColorEnabled ? '52%' : '100%',
+    '--navigation-gradient-tabbar-base': preferences.tabbar
+      .backgroundColorCustom
+      ? resolveBackgroundColor(
+          preferences.tabbar.backgroundColor,
+          preferences.tabbar.backgroundTransparency,
+        )
+      : 'hsl(var(--background))',
+    '--navigation-gradient-content-base': preferences.theme
+      .contentBackgroundColorCustom
+      ? resolveBackgroundColor(
+          preferences.theme.contentBackgroundColor,
+          preferences.theme.contentBackgroundTransparency,
+        )
+      : 'hsl(var(--background))',
     '--navigation-gradient-transition-color':
       navigation.gradientTransitionColorEnabled
         ? navigation.gradientTransitionColor || endColor
@@ -1197,19 +1188,77 @@ watch(
 </template>
 
 <style scoped>
-/* 浅色侧栏以低饱和品牌渐变建立视觉锚点，不改变深色主题。 */
-.admin-navigation-theme-gradient-sidebar :deep(aside.layout-sidebar.light),
-.admin-navigation-theme-gradient-sidebar :deep(.layout-sidebar-extra.light) {
-  background: linear-gradient(
-      165deg,
-      hsl(var(--primary) / 18%) 0%,
-      var(--navigation-gradient-transition-color) 52%,
-      var(--navigation-gradient-end-color) 100%
-    )
-    fixed !important;
-  border: 0 !important;
-  outline: 0;
-  box-shadow: none;
+/* 渐变由当前侧栏纯色开始，不覆盖边距、边框或阴影。 */
+.admin-navigation-theme-gradient-sidebar :deep(aside.layout-sidebar),
+.admin-navigation-theme-gradient-sidebar :deep(.layout-sidebar-extra) {
+  background-image: linear-gradient(
+    165deg,
+    var(--navigation-gradient-start-color, hsl(var(--sidebar))) 0%,
+    var(--navigation-gradient-transition-color)
+      var(--navigation-gradient-transition-position),
+    var(--navigation-gradient-end-color) 100%
+  ) !important;
+}
+.admin-navigation-theme-gradient-sidebar
+  :deep(aside.layout-sidebar .layout-sidebar-scrollbar),
+.admin-navigation-theme-gradient-sidebar
+  :deep(.layout-sidebar-extra .layout-sidebar-scrollbar) {
+  background-color: transparent !important;
+}
+
+/* 单独配置菜单背景时，其滚动区域从菜单纯色开始渐变。 */
+.admin-navigation-theme-gradient-custom-menu
+  :deep(aside.layout-sidebar .layout-sidebar-scrollbar),
+.admin-navigation-theme-gradient-custom-menu
+  :deep(.layout-sidebar-extra .layout-sidebar-scrollbar) {
+  background-image: linear-gradient(
+    165deg,
+    var(
+        --navigation-gradient-start-color,
+        hsl(var(--sidebar-menu-background-color, var(--sidebar)))
+      )
+      0%,
+    var(--navigation-gradient-transition-color)
+      var(--navigation-gradient-transition-position),
+    var(--navigation-gradient-end-color) 100%
+  ) !important;
+}
+
+/* 渐变横跨明暗时，为文字提供随侧栏明暗适配的可读底面。 */
+.admin-navigation-theme-gradient-sidebar
+  :deep(aside.layout-sidebar.dark .vben-menu-item:not(.is-active)),
+.admin-navigation-theme-gradient-sidebar
+  :deep(aside.layout-sidebar.dark .vben-sub-menu-content),
+.admin-navigation-theme-gradient-sidebar
+  :deep(aside.layout-sidebar.dark .local-favorites__heading),
+.admin-navigation-theme-gradient-sidebar
+  :deep(aside.layout-sidebar.dark .local-favorites__item:not(.is-active)),
+.admin-navigation-theme-gradient-sidebar
+  :deep(aside.layout-sidebar.dark .layout-sidebar-brand) {
+  color: hsl(var(--foreground));
+  background-color: rgb(12 20 38 / 72%) !important;
+  border-radius: 8px;
+}
+.admin-navigation-theme-gradient-sidebar
+  :deep(aside.layout-sidebar.light .vben-menu-item:not(.is-active)),
+.admin-navigation-theme-gradient-sidebar
+  :deep(aside.layout-sidebar.light .vben-sub-menu-content),
+.admin-navigation-theme-gradient-sidebar
+  :deep(aside.layout-sidebar.light .local-favorites__heading),
+.admin-navigation-theme-gradient-sidebar
+  :deep(aside.layout-sidebar.light .local-favorites__item:not(.is-active)),
+.admin-navigation-theme-gradient-sidebar
+  :deep(aside.layout-sidebar.light .layout-sidebar-brand) {
+  color: hsl(var(--foreground));
+  background-color: rgb(255 255 255 / 85%) !important;
+  border-radius: 8px;
+}
+/* 深色侧栏品牌文字始终读取当前前景色。 */
+.admin-navigation-theme-minimal
+  :deep(aside.layout-sidebar.dark .layout-sidebar-brand),
+.admin-navigation-theme-floating
+  :deep(aside.layout-sidebar.dark .layout-sidebar-brand) {
+  color: hsl(var(--foreground));
 }
 
 /* 品牌区使用柔和渐变承接应用 Logo 与菜单主体。 */
@@ -1251,44 +1300,37 @@ watch(
   border-color: transparent !important;
 }
 
-/* 主题渐变下，顶栏与标签栏复用侧栏同一条三段渐变。 */
-.admin-navigation-theme-gradient-header :deep(header.light.bg-header),
-.admin-navigation-theme-gradient-tabbar :deep(.layout-tabbar) {
-  background: linear-gradient(
+/* 顶栏和标签栏各自使用当前纯色作为渐变起点。 */
+.admin-navigation-theme-gradient-header :deep(header.bg-header) {
+  background-image: linear-gradient(
     165deg,
-    hsl(var(--primary) / 18%) 0%,
-    var(--navigation-gradient-transition-color) 52%,
+    var(--navigation-gradient-start-color, hsl(var(--header))) 0%,
+    var(--navigation-gradient-transition-color)
+      var(--navigation-gradient-transition-position),
     var(--navigation-gradient-end-color) 100%
   ) !important;
-  border-color: transparent !important;
-  box-shadow: none;
 }
-
-/* 菜单组件保持透明，由连续的侧栏或顶栏容器承接渐变。 */
-.admin-navigation-theme-gradient-header :deep(.vben-menu),
-.admin-navigation-theme-gradient-header :deep(.vben-normal-menu),
-.admin-navigation-theme-gradient-sidebar :deep(.vben-menu),
-.admin-navigation-theme-gradient-sidebar :deep(.vben-normal-menu) {
-  --menu-background-color: transparent !important;
-  --sidebar-menu-background-color: transparent !important;
-  --sidebar-menu-hover-background-color: transparent !important;
-  background: transparent !important;
+.admin-navigation-theme-gradient-tabbar :deep(.layout-tabbar) {
+  background-image: linear-gradient(
+    165deg,
+    var(
+        --navigation-gradient-start-color,
+        var(--navigation-gradient-tabbar-base)
+      )
+      0%,
+    var(--navigation-gradient-transition-color)
+      var(--navigation-gradient-transition-position),
+    var(--navigation-gradient-end-color) 100%
+  ) !important;
 }
-
-.admin-navigation-theme-gradient-header
-  :deep(.vben-menu .vben-menu-item.is-active),
-.admin-navigation-theme-gradient-header
-  :deep(.vben-normal-menu__item.is-active),
+/* 菜单和滚动层透明，让实际侧栏渐变可见，选中项保留原样。 */
+.admin-navigation-theme-gradient-sidebar :deep(aside.layout-sidebar .vben-menu),
 .admin-navigation-theme-gradient-sidebar
-  :deep(.vben-menu .vben-menu-item.is-active),
+  :deep(aside.layout-sidebar .vben-sub-menu),
 .admin-navigation-theme-gradient-sidebar
-  :deep(.vben-normal-menu__item.is-active) {
-  background: hsl(var(--primary) / 14%) !important;
-  color: hsl(var(--primary));
-}
-
+  :deep(.layout-sidebar-extra .vben-menu),
 .admin-navigation-theme-gradient-sidebar
-  :deep(.layout-sidebar-extra .layout-sidebar-scrollbar) {
+  :deep(.layout-sidebar-extra .vben-sub-menu) {
   background: transparent !important;
 }
 
@@ -1355,8 +1397,13 @@ watch(
 .admin-navigation-theme-gradient-crud-header {
   --admin-crud-header-gradient: linear-gradient(
     125deg,
-    color-mix(in srgb, hsl(var(--primary)) 12%, hsl(var(--background))) 0%,
-    var(--navigation-gradient-transition-color) 52%,
+    var(
+        --navigation-gradient-start-color,
+        var(--navigation-gradient-content-base)
+      )
+      0%,
+    var(--navigation-gradient-transition-color)
+      var(--navigation-gradient-transition-position),
     var(--navigation-gradient-end-color) 100%
   );
 }
@@ -1424,8 +1471,13 @@ watch(
   :deep(.vben-crud-page > .vben-crud-section:nth-of-type(2) > .mb-3.flex) {
   background: linear-gradient(
     125deg,
-    hsl(var(--primary) / 8%) 0%,
-    var(--navigation-gradient-transition-color) 52%,
+    var(
+        --navigation-gradient-start-color,
+        var(--navigation-gradient-content-base)
+      )
+      0%,
+    var(--navigation-gradient-transition-color)
+      var(--navigation-gradient-transition-position),
     var(--navigation-gradient-end-color) 100%
   );
   border-radius: calc(var(--radius) + 0.15rem);
@@ -1435,8 +1487,13 @@ watch(
   :deep(.vben-crud-page > .vben-crud-section:nth-of-type(2)) {
   background: linear-gradient(
     125deg,
-    hsl(var(--primary) / 5%) 0%,
-    var(--navigation-gradient-transition-color) 52%,
+    var(
+        --navigation-gradient-start-color,
+        var(--navigation-gradient-content-base)
+      )
+      0%,
+    var(--navigation-gradient-transition-color)
+      var(--navigation-gradient-transition-position),
     var(--navigation-gradient-end-color) 100%
   );
   border-radius: calc(var(--radius) + 0.2rem);
@@ -1450,8 +1507,13 @@ watch(
   ) {
   background: linear-gradient(
     125deg,
-    hsl(var(--primary) / 4%) 0%,
-    var(--navigation-gradient-transition-color) 52%,
+    var(
+        --navigation-gradient-start-color,
+        var(--navigation-gradient-content-base)
+      )
+      0%,
+    var(--navigation-gradient-transition-color)
+      var(--navigation-gradient-transition-position),
     var(--navigation-gradient-end-color) 100%
   ) !important;
 }
@@ -1469,8 +1531,13 @@ watch(
   :deep(.vben-crud-page > .vben-crud-section:nth-of-type(1)) {
   background: linear-gradient(
     125deg,
-    hsl(var(--primary) / 6%) 0%,
-    var(--navigation-gradient-transition-color) 52%,
+    var(
+        --navigation-gradient-start-color,
+        var(--navigation-gradient-content-base)
+      )
+      0%,
+    var(--navigation-gradient-transition-color)
+      var(--navigation-gradient-transition-position),
     var(--navigation-gradient-end-color) 100%
   );
   border-radius: calc(var(--radius) + 0.15rem);
@@ -1484,8 +1551,13 @@ watch(
   :deep(.vben-crud-detail-form-modal .ant-modal-content) {
   background: linear-gradient(
     125deg,
-    hsl(var(--primary) / 7%) 0%,
-    var(--navigation-gradient-transition-color) 52%,
+    var(
+        --navigation-gradient-start-color,
+        var(--navigation-gradient-content-base)
+      )
+      0%,
+    var(--navigation-gradient-transition-color)
+      var(--navigation-gradient-transition-position),
     var(--navigation-gradient-end-color) 100%
   );
 }
@@ -1631,7 +1703,6 @@ watch(
 /* 极简留白主题仅保留边界与选中态，适合追求信息密度的后台。 */
 .admin-navigation-theme-minimal :deep(aside.light.bg-sidebar) {
   background: hsl(var(--sidebar));
-  border-right: 1px solid hsl(var(--border));
 }
 
 .admin-navigation-theme-minimal
@@ -1662,7 +1733,6 @@ watch(
 
 .admin-navigation-theme-minimal :deep(header.light.bg-header) {
   background: hsl(var(--header));
-  border-bottom: 1px solid hsl(var(--border));
 }
 
 /* 两种导航主题统一收紧租户名称，Logo 图标仍由组件独立尺寸控制。 */
@@ -1701,5 +1771,206 @@ watch(
   background: transparent !important;
   border-color: transparent;
   box-shadow: none;
+}
+</style>
+
+<style scoped>
+/* 悬浮侧栏与内容区分离，阴影只作用于当前导航主题。 */
+.admin-navigation-theme-floating
+  :deep(aside.layout-sidebar .layout-sidebar-brand) {
+  color: hsl(var(--foreground));
+}
+
+.admin-navigation-theme-floating :deep(aside.layout-sidebar) {
+  box-shadow:
+    0 12px 32px rgb(19 31 60 / 24%),
+    0 2px 8px rgb(19 31 60 / 14%);
+}
+/* 仅为根级导航绘制独立卡片，嵌套菜单保持轻量列表。 */
+.admin-navigation-theme-floating
+  :deep(
+    aside.layout-sidebar
+      .vben-menu.is-vertical
+      > .vben-menu-item:not(.is-active)
+  ),
+.admin-navigation-theme-floating
+  :deep(
+    aside.layout-sidebar
+      .vben-menu.is-vertical
+      > .vben-sub-menu
+      > .vben-sub-menu-content
+  ),
+.admin-navigation-theme-floating
+  :deep(
+    aside.layout-sidebar
+      .vben-menu.is-vertical
+      > .vben-sub-menu
+      > [data-state]
+      > .vben-sub-menu-content
+  ) {
+  min-height: 52px;
+  color: hsl(var(--foreground));
+  background: hsl(var(--foreground) / 8%);
+  border: 1px solid hsl(var(--foreground) / 16%);
+  border-radius: 10px;
+}
+.admin-navigation-theme-floating
+  :deep(
+    aside.layout-sidebar .vben-menu.is-vertical > .vben-menu-item.is-active
+  ) {
+  min-height: 52px;
+  border: 1px solid rgb(174 193 239 / 30%);
+  border-radius: 10px;
+}
+.admin-navigation-theme-floating
+  :deep(
+    aside.layout-sidebar
+      .vben-menu.is-vertical
+      > .vben-menu-item
+      .vben-menu__icon
+  ),
+.admin-navigation-theme-floating
+  :deep(
+    aside.layout-sidebar
+      .vben-menu.is-vertical
+      > .vben-sub-menu
+      > .vben-sub-menu-content
+      .vben-menu__icon
+  ),
+.admin-navigation-theme-floating
+  :deep(
+    aside.layout-sidebar
+      .vben-menu.is-vertical
+      > .vben-sub-menu
+      > [data-state]
+      > .vben-sub-menu-content
+      .vben-menu__icon
+  ) {
+  width: 32px;
+  height: 32px;
+  padding: 7px;
+  margin-right: 10px;
+  color: inherit;
+  background: hsl(var(--foreground) / 12%);
+  border: 1px solid hsl(var(--foreground) / 14%);
+  border-radius: 8px;
+}
+.admin-navigation-theme-floating
+  :deep(aside.layout-sidebar .vben-menu.is-vertical > .vben-menu-item:hover),
+.admin-navigation-theme-floating
+  :deep(
+    aside.layout-sidebar
+      .vben-menu.is-vertical
+      > .vben-sub-menu
+      > .vben-sub-menu-content:hover
+  ),
+.admin-navigation-theme-floating
+  :deep(
+    aside.layout-sidebar
+      .vben-menu.is-vertical
+      > .vben-sub-menu
+      > [data-state]
+      > .vben-sub-menu-content:hover
+  ) {
+  border-color: hsl(var(--foreground) / 40%);
+  box-shadow: 0 4px 12px rgb(8 16 40 / 16%);
+}
+.admin-navigation-theme-floating
+  :deep(
+    aside.layout-sidebar
+      .vben-menu.is-vertical.is-collapse
+      > .vben-menu-item
+      .vben-menu__icon
+  ),
+.admin-navigation-theme-floating
+  :deep(
+    aside.layout-sidebar
+      .vben-menu.is-vertical.is-collapse
+      > .vben-sub-menu
+      .vben-sub-menu-content
+      .vben-menu__icon
+  ) {
+  margin-right: 0;
+}
+
+/* 叶子选中层随菜单切换移动，描边与阴影一并移动。 */
+.admin-navigation-theme-floating
+  :deep(aside.layout-sidebar .menu-sliding-indicator),
+.admin-navigation-theme-floating
+  :deep(aside.layout-sidebar .local-favorites__item.is-active),
+.admin-navigation-theme-floating
+  :deep(
+    aside.layout-sidebar
+      .vben-menu.is-collapse
+      > .vben-sub-menu
+      .vben-sub-menu-content.is-active
+  ) {
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 12%), transparent 62%),
+    linear-gradient(
+      105deg,
+      hsl(var(--primary)),
+      color-mix(in srgb, hsl(var(--primary)) 78%, black)
+    );
+  box-shadow:
+    inset 3px 0 0 hsl(var(--primary-foreground) / 80%),
+    inset 0 0 0 1px hsl(var(--primary-foreground) / 50%),
+    0 6px 16px rgb(5 12 35 / 46%),
+    0 2px 7px hsl(var(--primary) / 36%);
+}
+
+/* 细光线贴合现有侧栏边缘，不拦截菜单或宽度拖拽。 */
+:deep(aside.layout-sidebar.is-sidebar-mixed::after) {
+  position: absolute;
+  z-index: 10;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 2px;
+  pointer-events: none;
+  content: '';
+  background: linear-gradient(
+    180deg,
+    hsl(var(--primary) / 0%) 0%,
+    hsl(var(--primary) / 65%) 18%,
+    hsl(var(--primary) / 95%) 50%,
+    hsl(var(--primary) / 65%) 82%,
+    hsl(var(--primary) / 0%) 100%
+  );
+  box-shadow: 0 0 10px 2px hsl(var(--primary) / 45%);
+}
+
+/* 一级菜单与收藏标题都按基础菜单字号的 1.15 倍显示。 */
+:deep(aside.layout-sidebar .vben-normal-menu__name),
+:deep(
+  aside.layout-sidebar
+    .vben-menu.is-vertical
+    > .vben-menu-item
+    .vben-menu-item__content
+    span
+),
+:deep(
+  aside.layout-sidebar
+    .vben-menu.is-vertical
+    > .vben-menu-item.is-collapse-show-title
+    .vben-menu__name
+),
+:deep(
+  aside.layout-sidebar
+    .vben-menu.is-vertical
+    > .vben-sub-menu
+    > .vben-sub-menu-content
+    .vben-sub-menu-content__title
+),
+:deep(
+  aside.layout-sidebar
+    .vben-menu.is-vertical
+    > .vben-sub-menu
+    > [data-state]
+    > .vben-sub-menu-content
+    .vben-sub-menu-content__title
+) {
+  font-size: calc(var(--font-size-sidebar-menu) * 1.15) !important;
+  font-weight: 600;
 }
 </style>

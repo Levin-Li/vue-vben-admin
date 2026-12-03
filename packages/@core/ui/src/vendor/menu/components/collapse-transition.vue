@@ -10,6 +10,8 @@ const reset = (el: RendererElement) => {
   el.style.overflow = el.dataset.oldOverflow;
   el.style.paddingTop = el.dataset.oldPaddingTop;
   el.style.paddingBottom = el.dataset.oldPaddingBottom;
+  el.style.marginTop = el.dataset.oldMarginTop;
+  el.style.marginBottom = el.dataset.oldMarginBottom;
 };
 
 const on = {

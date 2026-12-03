@@ -8,7 +8,6 @@ import type {
   LayoutHeaderModeType,
   LayoutType,
   NavigationStyleType,
-  NavigationVisualStyleType,
   PreferencesButtonPositionType,
   ThemeModeType,
 } from '@vben/runtime/types';
@@ -138,6 +137,7 @@ const themeContentBackgroundTransparency = defineModel<number>(
 );
 const themeBuiltinType = defineModel<BuiltinThemeType>('themeBuiltinType');
 const themeMode = defineModel<ThemeModeType>('themeMode');
+const themeAnimationEnabled = defineModel<boolean>('themeAnimationEnabled');
 const themeRadius = defineModel<string>('themeRadius');
 const themeFontSize = defineModel<number>('themeFontSize');
 const themeFontFamily = defineModel<string>('themeFontFamily');
@@ -201,6 +201,9 @@ const themeSidebarMenuBackgroundColorTransparency = defineModel<number>(
 
 const sidebarEnable = defineModel<boolean>('sidebarEnable');
 const sidebarWidth = defineModel<number>('sidebarWidth');
+const sidebarAnimationDuration = defineModel<number>(
+  'sidebarAnimationDuration',
+);
 const sidebarMixedMenuGap = defineModel<number>('sidebarMixedMenuGap');
 const sidebarMenuItemGap = defineModel<number>('sidebarMenuItemGap');
 const sidebarCollapsed = defineModel<boolean>('sidebarCollapsed');
@@ -292,8 +295,14 @@ const tabbarMiddleClickToClose = defineModel<boolean>(
 const navigationStyleType = defineModel<NavigationStyleType>(
   'navigationStyleType',
 );
-const navigationVisualStyle = defineModel<NavigationVisualStyleType>(
-  'navigationVisualStyle',
+const navigationGradientEnabled = defineModel<boolean>(
+  'navigationGradientEnabled',
+);
+const navigationGradientStartColor = defineModel<string>(
+  'navigationGradientStartColor',
+);
+const navigationGradientStartColorEnabled = defineModel<boolean>(
+  'navigationGradientStartColorEnabled',
 );
 const navigationGradientTransitionColor = defineModel<string>(
   'navigationGradientTransitionColor',
@@ -467,6 +476,7 @@ function openColorSettings(
     | 'baseBackground'
     | 'contentBackground'
     | 'footerBackground'
+    | 'gradientStart'
     | 'gradientEnd'
     | 'gradientTransition'
     | 'header'
@@ -565,6 +575,8 @@ function openColorSettings(
             <Block :title="$t('preferences.theme.title')">
               <Theme
                 v-model="themeMode"
+                v-model:theme-animation-enabled="themeAnimationEnabled"
+                v-model:sidebar-animation-duration="sidebarAnimationDuration"
                 v-model:theme-base-background-color="themeBaseBackgroundColor"
                 v-model:theme-base-background-color-custom="
                   themeBaseBackgroundColorCustom
@@ -608,7 +620,13 @@ function openColorSettings(
                 v-model:theme-sidebar-menu-background-color-custom="
                   themeSidebarMenuBackgroundColorCustom
                 "
-                v-model:navigation-visual-style="navigationVisualStyle"
+                v-model:navigation-gradient-enabled="navigationGradientEnabled"
+                v-model:navigation-gradient-start-color="
+                  navigationGradientStartColor
+                "
+                v-model:navigation-gradient-start-color-enabled="
+                  navigationGradientStartColorEnabled
+                "
                 v-model:navigation-gradient-transition-color="
                   navigationGradientTransitionColor
                 "
@@ -657,7 +675,7 @@ function openColorSettings(
             <Block :title="$t('preferences.theme.themeColor')">
               <ColorSettings
                 ref="colorSettingsRef"
-                v-model="themeBuiltinType"
+                v-model:theme-builtin-type="themeBuiltinType"
                 v-model:footer-background-color="footerBackgroundColor"
                 v-model:footer-background-transparency="
                   footerBackgroundTransparency
@@ -674,6 +692,12 @@ function openColorSettings(
                 v-model:theme-color-primary="themeColorPrimary"
                 v-model:theme-color-success="themeColorSuccess"
                 v-model:theme-color-warning="themeColorWarning"
+                v-model:navigation-gradient-start-color="
+                  navigationGradientStartColor
+                "
+                v-model:navigation-gradient-start-color-enabled="
+                  navigationGradientStartColorEnabled
+                "
                 v-model:navigation-gradient-transition-color="
                   navigationGradientTransitionColor
                 "

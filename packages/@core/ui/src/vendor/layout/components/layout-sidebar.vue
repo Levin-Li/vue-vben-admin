@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { CSSProperties } from 'vue';
 
-import { computed, shallowRef, useSlots } from 'vue';
+import { computed, onBeforeUnmount, ref, shallowRef, useSlots } from 'vue';
 
 import { VbenScrollbar } from '@vben-core/ui/shadcn';
 
@@ -127,6 +127,8 @@ interface Props {
    * 宽度
    */
   width: number;
+  /** 是否允许调整侧栏宽度 */
+  resizable?: boolean;
   /**
    * zIndex
    * @default 0
@@ -140,7 +142,7 @@ const props = withDefaults(defineProps<Props>(), {
   domVisible: true,
   fixedExtra: false,
   extraMenuVisible: true,
-  extraGap: 6,
+  extraGap: 2,
   isSidebarMixed: false,
   offsetTop: 0,
   mixedWidth: 70,
@@ -163,7 +165,44 @@ const props = withDefaults(defineProps<Props>(), {
   zIndex: 0,
 });
 
-const emit = defineEmits<{ leave: [] }>();
+const emit = defineEmits<{ leave: []; resize: [width: number] }>();
+const resizing = ref(false);
+
+// 通过统一边界约束指针和键盘调整，防止菜单挤占内容区。
+function resizeWidth(width: number) {
+  emit('resize', Math.max(160, Math.min(480, Math.round(width))));
+}
+
+function startResize(event: PointerEvent) {
+  if (event.button !== 0) return;
+  event.preventDefault();
+  resizing.value = true;
+  const startX = event.clientX;
+  const startWidth = props.width;
+  const move = (e: PointerEvent) =>
+    resizeWidth(startWidth + e.clientX - startX);
+  const stop = () => {
+    resizing.value = false;
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', stop);
+    window.removeEventListener('pointercancel', stop);
+    stopResize = undefined;
+  };
+  stopResize = stop;
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', stop);
+  window.addEventListener('pointercancel', stop);
+}
+
+let stopResize: (() => void) | undefined;
+onBeforeUnmount(() => stopResize?.());
+
+function resizeByKey(event: KeyboardEvent) {
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  event.preventDefault();
+  resizeWidth(props.width + (event.key === 'ArrowRight' ? 10 : -10));
+}
+
 const collapse = defineModel<boolean>('collapse');
 const extraCollapse = defineModel<boolean>('extraCollapse');
 const expandOnHovering = defineModel<boolean>('expandOnHovering');
@@ -199,8 +238,8 @@ const menuBackgroundVariables = computed((): CSSProperties => {
       : {}),
     ...(props.menuUsePrimaryActiveColor
       ? {
-          '--sidebar-menu-active-background-color': 'hsl(var(--primary) / 15%)',
-          '--sidebar-menu-active-color': 'hsl(var(--primary))',
+          '--sidebar-menu-active-background-color': 'hsl(var(--primary))',
+          '--sidebar-menu-active-color': 'hsl(var(--primary-foreground))',
         }
       : {}),
   } as CSSProperties;
@@ -426,6 +465,7 @@ function handleMouseenter(e: MouseEvent) {
 }
 
 function handleMouseleave() {
+  if (resizing.value) return;
   emit('leave');
   if (props.isSidebarMixed) {
     isLocked.value = false;
@@ -443,23 +483,39 @@ function handleMouseleave() {
 <template>
   <div
     v-if="domVisible"
-    :class="theme"
+    :class="[theme, { 'is-resizing': resizing }]"
     :style="hiddenSideStyle"
-    class="h-full transition-all duration-150"
+    class="sidebar-transition h-full"
   ></div>
   <aside
     :class="[
       theme,
+      { 'is-resizing': resizing },
+      { 'is-sidebar-mixed': isSidebarMixed },
       {
         'bg-sidebar-deep': isSidebarMixed,
         'bg-sidebar': !isSidebarMixed,
       },
     ]"
     :style="style"
-    class="layout-sidebar fixed left-0 top-0 h-full transition-all duration-150"
+    class="layout-sidebar sidebar-transition fixed left-0 top-0 h-full"
     @mouseenter="handleMouseenter"
     @mouseleave="handleMouseleave"
   >
+    <!-- 展开侧栏时提供可拖拽、可键盘操作的边缘。 -->
+    <div
+      v-if="resizable && !collapse && show"
+      class="sidebar-resize-handle"
+      role="separator"
+      tabindex="0"
+      aria-label="调整侧栏宽度"
+      aria-orientation="vertical"
+      :aria-valuenow="width"
+      aria-valuemin="160"
+      aria-valuemax="480"
+      @pointerdown="startResize"
+      @keydown="resizeByKey"
+    ></div>
     <SidebarFixedButton
       v-if="!collapse && !isSidebarMixed && showFixedButton"
       v-model:expand-on-hover="expandOnHover"
@@ -487,7 +543,7 @@ function handleMouseleave() {
     ref="asideRef"
     :class="[theme]"
     :style="extraStyle"
-    class="layout-sidebar-extra bg-sidebar fixed top-0 overflow-hidden transition-all duration-200"
+    class="layout-sidebar-extra sidebar-transition bg-sidebar fixed top-0 overflow-hidden"
   >
     <SidebarCollapseButton
       v-if="isSidebarMixed && expandOnHover"
@@ -513,6 +569,35 @@ function handleMouseleave() {
 </template>
 
 <style scoped>
+/* 收起使用舒缓动画，拖拽时立即跟随指针。 */
+.sidebar-transition {
+  transition: all var(--sidebar-animation-duration, 560ms)
+    cubic-bezier(0.22, 1, 0.36, 1);
+}
+.is-resizing {
+  transition: none;
+}
+.sidebar-resize-handle {
+  position: absolute;
+  z-index: 20;
+  top: 0;
+  right: -4px;
+  width: 8px;
+  height: 100%;
+  cursor: col-resize;
+  touch-action: none;
+}
+.sidebar-resize-handle:hover,
+.sidebar-resize-handle:focus-visible {
+  background: hsl(var(--primary) / 35%);
+  outline: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-transition {
+    transition-duration: 1ms;
+  }
+}
+
 .layout-sidebar-scrollbar :deep([data-reka-scroll-area-viewport]) {
   overscroll-behavior-y: none;
 }

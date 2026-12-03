@@ -78,7 +78,7 @@ const props = withDefaults(defineProps<Props>(), {
   sidebarFixedButton: true,
   sidebarHidden: false,
   sidebarMixedWidth: 80,
-  sidebarMixedMenuGap: 6,
+  sidebarMixedMenuGap: 2,
   sidebarMenuItemGap: 4,
   sidebarTheme: 'dark',
   sidebarThemeSub: 'dark',
@@ -114,7 +114,11 @@ const props = withDefaults(defineProps<Props>(), {
   zIndex: 200,
 });
 
-const emit = defineEmits<{ sideMouseLeave: []; toggleSidebar: [] }>();
+const emit = defineEmits<{
+  sideMouseLeave: [];
+  toggleSidebar: [];
+  resizeSidebar: [width: number];
+}>();
 const sidebarCollapse = defineModel<boolean>('sidebarCollapse', {
   default: false,
 });
@@ -591,9 +595,11 @@ const idMainContent = ELEMENT_ID_MAIN_CONTENT;
       :theme-color="sidebarThemeColor"
       :theme-sub="sidebarThemeSub"
       :theme-sub-color="sidebarThemeSubColor"
+      :resizable="!isMobile && !isSidebarMixedNav && !isHeaderMixedNav"
       :width="getSidebarWidth"
       :z-index="sidebarZIndex"
       @leave="() => emit('sideMouseLeave')"
+      @resize="(width) => emit('resizeSidebar', width)"
     >
       <template v-if="isSideMode && !isMixedNav" #logo>
         <slot name="logo"></slot>
@@ -748,7 +754,7 @@ const idMainContent = ELEMENT_ID_MAIN_CONTENT;
     <div
       v-if="maskVisible"
       :style="maskStyle"
-      class="fixed left-0 top-0 h-full w-full bg-overlay transition-[background-color] duration-200"
+      class="bg-overlay fixed left-0 top-0 h-full w-full transition-[background-color] duration-200"
       @click="handleClickMask"
     ></div>
   </div>

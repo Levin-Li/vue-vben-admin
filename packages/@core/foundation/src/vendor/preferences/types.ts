@@ -1,3 +1,9 @@
+import type { SystemThemePreset, SystemThemeSnapshot } from './system-theme';
+import type {
+  SidebarDisplayStyle,
+  SidebarStyleSnapshot,
+} from './sidebar-display-style';
+
 import type {
   AccessModeType,
   AuthPageLayoutType,
@@ -226,6 +232,8 @@ interface LogoPreferences {
 }
 
 interface NavigationPreferences {
+  /** 独立渐变总开关 */
+  gradientEnabled: boolean;
   /** 导航菜单手风琴模式 */
   accordion: boolean;
   /** 导航菜单是否切割，只在 layout=mixed-nav 生效 */
@@ -234,6 +242,9 @@ interface NavigationPreferences {
   styleType: NavigationStyleType;
   /** 导航视觉主题 */
   visualStyle: NavigationVisualStyleType;
+  /** 渐变自定义起始色及是否启用 */
+  gradientStartColor: string;
+  gradientStartColorEnabled: boolean;
   /** 主题渐变过渡色 */
   gradientTransitionColor: string;
   /** 是否启用主题渐变过渡色 */
@@ -265,6 +276,10 @@ interface NavigationPreferences {
 }
 
 interface SidebarPreferences {
+  /** 各展示样式上次使用的布局配置 */
+  styleSnapshots?: Partial<Record<SidebarDisplayStyle, SidebarStyleSnapshot>>;
+  /** 侧栏动画时长（毫秒） */
+  animationDuration: number;
   /** 点击目录时自动激活子菜单   */
   autoActivateChild: boolean;
   /** 侧边栏是否折叠 */
@@ -396,6 +411,11 @@ interface TabbarPreferences {
 }
 
 interface ThemePreferences {
+  /** 当前系统主题与各主题上次应用的配置 */
+  systemPreset: SystemThemePreset;
+  systemSnapshots?: Partial<Record<SystemThemePreset, SystemThemeSnapshot>>;
+  /** 是否开启动效 */
+  animationEnabled: boolean;
   /** 基础布局背景色 */
   baseBackgroundColor: string;
   /** 是否自定义基础布局背景色 */

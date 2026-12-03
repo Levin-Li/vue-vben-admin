@@ -1,6 +1,6 @@
 {
   "name": "@levin/admin-framework",
-  "version": "6.0.42",
+  "version": "6.0.43",
   "description": "Common admin application framework contracts for Levin frontend modules.",
   "license": "MIT",
   "type": "module",
@@ -115,11 +115,11 @@
     }
   },
   "peerDependencies": {
-    "@vben-core/foundation": "6.0.2",
-    "@vben-core/ui": "6.0.2",
-    "@vben/common-ui": "6.0.9",
-    "@vben/layouts": "6.0.9",
-    "@vben/runtime": "6.0.9",
+    "@vben-core/foundation": "6.0.3",
+    "@vben-core/ui": "6.0.3",
+    "@vben/common-ui": "6.0.10",
+    "@vben/layouts": "6.0.10",
+    "@vben/runtime": "6.0.10",
     "@vueuse/core": ">=12.0.0",
     "ant-design-vue": ">=4.0.0",
     "dayjs": ">=1.11.0",

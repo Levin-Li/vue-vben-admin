@@ -40,6 +40,9 @@ const builtinThemePresets = computed(() => {
 
 function typeView(name: BuiltinThemeType) {
   switch (name) {
+    case 'classic-blue': {
+      return '经典蓝';
+    }
     case 'custom': {
       return $t('preferences.theme.builtin.custom');
     }

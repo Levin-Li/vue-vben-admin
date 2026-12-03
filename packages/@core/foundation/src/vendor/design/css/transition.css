@@ -223,14 +223,30 @@
 .collapse-transition {
   transition:
     0.2s height ease-in-out,
-    0.2s padding-top ease-in-out,
+    var(--sidebar-animation-duration, 560ms) padding-top
+      cubic-bezier(0.22, 1, 0.36, 1),
     0.2s padding-bottom ease-in-out;
 }
 
 .collapse-transition-leave-active,
 .collapse-transition-enter-active {
   transition:
-    0.2s max-height ease-in-out,
-    0.2s padding-top ease-in-out,
-    0.2s margin-top ease-in-out;
+    var(--sidebar-animation-duration, 560ms) max-height
+      cubic-bezier(0.22, 1, 0.36, 1),
+    var(--sidebar-animation-duration, 560ms) padding-top
+      cubic-bezier(0.22, 1, 0.36, 1),
+    var(--sidebar-animation-duration, 560ms) margin-top
+      cubic-bezier(0.22, 1, 0.36, 1),
+    var(--sidebar-animation-duration, 560ms) padding-bottom
+      cubic-bezier(0.22, 1, 0.36, 1),
+    var(--sidebar-animation-duration, 560ms) margin-bottom
+      cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 尊重系统减少动态效果的设置。 */
+@media (prefers-reduced-motion: reduce) {
+  .collapse-transition-enter-active,
+  .collapse-transition-leave-active {
+    transition-duration: 1ms;
+  }
 }

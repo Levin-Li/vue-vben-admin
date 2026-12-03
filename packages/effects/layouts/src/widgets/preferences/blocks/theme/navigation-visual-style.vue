@@ -1,18 +1,22 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
-import type { NavigationVisualStyleType, SelectOption } from '@vben/runtime/types';
+import { Switch } from '@vben-core/ui/shadcn';
 
-import { Switch, VbenTooltip } from '@vben-core/ui/shadcn';
-
-import ToggleItem from '../toggle-item.vue';
+import SwitchItem from '../switch-item.vue';
 
 defineOptions({
   name: 'PreferenceNavigationVisualStyle',
 });
 
-const navigationVisualStyle = defineModel<NavigationVisualStyleType>(
-  'navigationVisualStyle',
+const navigationGradientEnabled = defineModel<boolean>(
+  'navigationGradientEnabled',
+);
+const navigationGradientStartColor = defineModel<string>(
+  'navigationGradientStartColor',
+);
+const navigationGradientStartColorEnabled = defineModel<boolean>(
+  'navigationGradientStartColorEnabled',
 );
 const navigationGradientTransitionColor = defineModel<string>(
   'navigationGradientTransitionColor',
@@ -57,18 +61,11 @@ const navigationGradientCrudDetailFormEnabled = defineModel<boolean>(
   'navigationGradientCrudDetailFormEnabled',
 );
 const emit = defineEmits<{
-  openColorSettings: [target: 'gradientEnd' | 'gradientTransition'];
+  openColorSettings: [
+    target: 'gradientStart' | 'gradientEnd' | 'gradientTransition',
+  ];
 }>();
 
-// 导航视觉主题紧跟明暗主题展示，避免与导航交互配置混在一起。
-const visualStyleItems: SelectOption[] = [
-  { label: '默认主题', value: 'minimal' },
-  { label: '主题渐变', value: 'brand-gradient' },
-];
-
-const isGradientTheme = computed(
-  () => navigationVisualStyle.value === 'brand-gradient',
-);
 const sidebarGradientEnabled = computed({
   get: () => navigationGradientSidebarEnabled.value !== false,
   set: (value: boolean) => {
@@ -96,57 +93,75 @@ const crudHeaderGradientEnabled = computed({
 </script>
 
 <template>
-  <ToggleItem v-model="navigationVisualStyle" :items="visualStyleItems">
-    导航主题
-  </ToggleItem>
-  <template v-if="isGradientTheme">
+  <SwitchItem v-model="navigationGradientEnabled">开启渐变</SwitchItem>
+  <template v-if="navigationGradientEnabled">
+    <!-- 起始色和过渡色可直接选取，点击即启用自定义颜色。 -->
     <div class="gradient-colors-row">
-      <span>渐变色</span>
+      <span>起始色</span>
       <div class="gradient-color-controls">
-        <VbenTooltip side="bottom">
-          <template #trigger>
-            <button
-              aria-label="过渡色"
-              :class="{
-                'gradient-color-preview--disabled':
-                  !navigationGradientTransitionColorEnabled,
-              }"
-              :disabled="!navigationGradientTransitionColorEnabled"
-              class="gradient-color-preview"
-              type="button"
-              @click="emit('openColorSettings', 'gradientTransition')"
-            >
-              <span
-                :style="{ backgroundColor: navigationGradientTransitionColor }"
-              ></span>
-            </button>
-          </template>
-          过渡色
-        </VbenTooltip>
-        <label class="gradient-transition-toggle">
-          <span>过渡色</span>
-          <Switch
-            v-model="navigationGradientTransitionColorEnabled"
-            aria-label="过渡色开关"
-          />
-        </label>
-        <VbenTooltip side="bottom">
-          <template #trigger>
-            <button
-              aria-label="最终色"
-              class="gradient-color-preview"
-              type="button"
-              @click="emit('openColorSettings', 'gradientEnd')"
-            >
-              <span
-                :style="{ backgroundColor: navigationGradientEndColor }"
-              ></span>
-            </button>
-          </template>
-          最终色
-        </VbenTooltip>
+        <button
+          v-if="navigationGradientStartColorEnabled"
+          type="button"
+          class="gradient-follow"
+          @click="navigationGradientStartColorEnabled = false"
+        >
+          跟随区域背景
+        </button>
+        <span v-else class="gradient-following">跟随区域背景</span>
+        <button
+          aria-label="起始色"
+          title="设置起始色"
+          class="gradient-color-preview"
+          type="button"
+          @click="
+            navigationGradientStartColorEnabled = true;
+            emit('openColorSettings', 'gradientStart');
+          "
+        >
+          <span
+            :style="{ backgroundColor: navigationGradientStartColor }"
+          ></span>
+        </button>
       </div>
     </div>
+    <div class="gradient-colors-row">
+      <span>过渡色</span>
+      <div class="gradient-color-controls">
+        <Switch
+          v-model="navigationGradientTransitionColorEnabled"
+          aria-label="过渡色开关"
+        />
+        <button
+          aria-label="过渡色"
+          title="设置过渡色"
+          class="gradient-color-preview"
+          type="button"
+          @click="
+            navigationGradientTransitionColorEnabled = true;
+            emit('openColorSettings', 'gradientTransition');
+          "
+        >
+          <span
+            :style="{ backgroundColor: navigationGradientTransitionColor }"
+          ></span>
+        </button>
+      </div>
+    </div>
+    <div class="gradient-colors-row">
+      <span>最终色</span>
+      <button
+        aria-label="最终色"
+        title="设置最终色"
+        class="gradient-color-preview"
+        type="button"
+        @click="emit('openColorSettings', 'gradientEnd')"
+      >
+        <span :style="{ backgroundColor: navigationGradientEndColor }"></span>
+      </button>
+    </div>
+    <p class="gradient-help">
+      从起始色经可选过渡色到最终色，大致由左上向右下渐变。
+    </p>
     <div class="gradient-colors-row">
       <span>表格</span>
       <div class="gradient-table-controls">
@@ -231,6 +246,21 @@ const crudHeaderGradientEnabled = computed({
 </template>
 
 <style scoped>
+.gradient-help {
+  width: 100%;
+  padding: 0 8px 8px;
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+}
+.gradient-follow,
+.gradient-following {
+  font-size: 12px;
+  color: hsl(var(--muted-foreground));
+}
+.gradient-follow {
+  cursor: pointer;
+  text-decoration: underline;
+}
 .gradient-colors-row {
   align-items: center;
   display: flex;

@@ -1,73 +1,38 @@
 import { mount } from '@vue/test-utils';
-import { defineComponent, h } from 'vue';
 
 import { describe, expect, it } from 'vitest';
 
 import NavigationVisualStyle from '../navigation-visual-style.vue';
 
-const ToggleItemStub = defineComponent({
-  name: 'ToggleItem',
-  props: {
-    items: {
-      default: () => [],
-      type: Array,
-    },
-    modelValue: {
-      default: '',
-      type: String,
-    },
-  },
-  emits: ['update:modelValue'],
-  setup(_, { slots }) {
-    return () => h('div', slots.default?.());
-  },
-});
-
-describe('preference navigation visual style', () => {
-  it('exposes all visual themes and persists the selected value', () => {
+describe('独立渐变设置', () => {
+  it('关闭时隐藏区域控件，开启时显示并保留原开关', async () => {
     const wrapper = mount(NavigationVisualStyle, {
-      global: {
-        stubs: {
-          ToggleItem: ToggleItemStub,
-        },
-      },
       props: {
-        navigationVisualStyle: 'brand-gradient',
+        navigationGradientEnabled: false,
+        navigationGradientSidebarEnabled: true,
         navigationGradientEndColor: '#fff4f5',
-        navigationGradientTransitionColor: '#f1efff',
-        navigationGradientTransitionColorEnabled: false,
       },
     });
-
-    const toggle = wrapper.findComponent(ToggleItemStub);
-    expect(toggle.text()).toBe('导航主题');
-    expect(toggle.props('items')).toEqual([
-      { label: '默认主题', value: 'minimal' },
-      { label: '主题渐变', value: 'brand-gradient' },
-    ]);
-
-    toggle.vm.$emit('update:modelValue', 'minimal');
-    expect(wrapper.emitted('update:navigationVisualStyle')).toEqual([
-      ['minimal'],
-    ]);
+    expect(wrapper.text()).toContain('开启渐变');
+    expect(wrapper.find('[aria-label="侧边栏渐变"]').exists()).toBe(false);
+    await wrapper.setProps({ navigationGradientEnabled: true });
+    expect(wrapper.find('[aria-label="侧边栏渐变"]').exists()).toBe(true);
+    await wrapper.setProps({ navigationGradientEnabled: false });
+    expect(wrapper.find('[aria-label="侧边栏渐变"]').exists()).toBe(false);
+    expect(wrapper.props('navigationGradientSidebarEnabled')).toBe(true);
   });
 
-  it('shows two color controls only for the gradient theme', async () => {
+  it('开启后显示颜色与区域设置', async () => {
     const wrapper = mount(NavigationVisualStyle, {
-      global: {
-        stubs: {
-          ToggleItem: ToggleItemStub,
-        },
-      },
       props: {
         navigationGradientEndColor: '#fff4f5',
         navigationGradientTransitionColor: '#f1efff',
         navigationGradientTransitionColorEnabled: false,
-        navigationVisualStyle: 'brand-gradient',
+        navigationGradientEnabled: true,
       },
     });
 
-    expect(wrapper.text()).toContain('渐变色');
+    expect(wrapper.text()).toContain('起始色');
     expect(wrapper.text()).toContain('表格');
     expect(wrapper.text()).toContain('过渡色');
     expect(wrapper.find('[aria-label="过渡色"]').exists()).toBe(true);
@@ -86,12 +51,18 @@ describe('preference navigation visual style', () => {
     expect(wrapper.text()).toContain('工具栏表头整表');
     expect(
       wrapper.find('[aria-label="过渡色"]').attributes('disabled'),
-    ).toBeDefined();
-
-    await wrapper.setProps({ navigationGradientTransitionColorEnabled: true });
+    ).toBeUndefined();
     await wrapper.find('[aria-label="过渡色"]').trigger('click');
+    await wrapper.find('[aria-label="起始色"]').trigger('click');
+    expect(
+      wrapper.emitted('update:navigationGradientTransitionColorEnabled'),
+    ).toEqual([[true]]);
+    expect(
+      wrapper.emitted('update:navigationGradientStartColorEnabled'),
+    ).toEqual([[true]]);
     expect(wrapper.emitted('openColorSettings')).toEqual([
       ['gradientTransition'],
+      ['gradientStart'],
     ]);
   });
 });

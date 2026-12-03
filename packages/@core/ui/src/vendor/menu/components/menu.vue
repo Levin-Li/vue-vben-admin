@@ -13,6 +13,8 @@ import type {
 import {
   computed,
   nextTick,
+  onBeforeUnmount,
+  onMounted,
   reactive,
   ref,
   toRef,
@@ -66,6 +68,77 @@ const activePath = ref<MenuProvider['activePath']>(props.defaultActive);
 const items = ref<MenuProvider['items']>({});
 const subMenus = ref<MenuProvider['subMenus']>({});
 const mouseInChild = ref(false);
+const indicatorStyle = ref<Record<string, string>>({ opacity: '0' });
+let indicatorFrame = 0;
+let indicatorObserver: MutationObserver | undefined;
+let indicatorResizeObserver: ResizeObserver | undefined;
+
+// 依据真实菜单布局定位指示器，展开和收起时持续跟随目标位置。
+function updateIndicator() {
+  const root = menu.value;
+  if (!root || props.mode !== 'vertical') return;
+  const target = root.querySelector<HTMLElement>(
+    'li[role="menuitem"].is-active',
+  );
+  if (!target || !target.getClientRects().length) {
+    indicatorStyle.value = { opacity: '0' };
+    return;
+  }
+  const bounds = root.getBoundingClientRect();
+  const item = target.getBoundingClientRect();
+  indicatorStyle.value = {
+    width: `${item.width}px`,
+    height: `${item.height}px`,
+    opacity: '1',
+    transform: `translate(${item.left - bounds.left}px, ${item.top - bounds.top}px)`,
+  };
+}
+
+function scheduleIndicator() {
+  cancelAnimationFrame(indicatorFrame);
+  const duration = Number.parseFloat(
+    getComputedStyle(document.documentElement).getPropertyValue(
+      '--sidebar-animation-duration',
+    ),
+  );
+  const until =
+    performance.now() + (Number.isFinite(duration) ? duration : 560) + 50;
+  const frame = () => {
+    updateIndicator();
+    if (performance.now() < until)
+      indicatorFrame = requestAnimationFrame(frame);
+  };
+  indicatorFrame = requestAnimationFrame(frame);
+}
+
+onMounted(() => {
+  if (!menu.value || props.mode !== 'vertical') return;
+  indicatorObserver = new MutationObserver((mutations) => {
+    if (
+      mutations.some(
+        (mutation) =>
+          !(mutation.target instanceof Element) ||
+          !mutation.target.classList.contains('menu-sliding-indicator'),
+      )
+    ) {
+      scheduleIndicator();
+    }
+  });
+  indicatorObserver.observe(menu.value, {
+    attributes: true,
+    childList: true,
+    subtree: true,
+    attributeFilter: ['class', 'style'],
+  });
+  indicatorResizeObserver = new ResizeObserver(scheduleIndicator);
+  indicatorResizeObserver.observe(menu.value);
+  scheduleIndicator();
+});
+onBeforeUnmount(() => {
+  cancelAnimationFrame(indicatorFrame);
+  indicatorObserver?.disconnect();
+  indicatorResizeObserver?.disconnect();
+});
 
 const isMenuPopup = computed<MenuProvider['isMenuPopup']>(() => {
   return (
@@ -349,6 +422,13 @@ function getActivePaths() {
     :style="menuStyle"
     role="menu"
   >
+    <!-- 选中背景在菜单项之间平滑移动，不拦截点击。 -->
+    <li
+      v-if="mode === 'vertical'"
+      class="menu-sliding-indicator"
+      :style="indicatorStyle"
+      aria-hidden="true"
+    ></li>
     <template v-if="mode === 'horizontal' && getSlot.showSlotMore">
       <template v-for="(item, index) in getSlot.slotDefault" :key="index">
         <component :is="item" />
@@ -369,6 +449,34 @@ function getActivePaths() {
 </template>
 
 <style lang="scss">
+/* 活动背景位于内容之下，并在路径变化时滑动。 */
+.vben-menu.is-vertical > .menu-sliding-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: var(--menu-item-radius);
+  background: var(--menu-item-active-background-color);
+  transition:
+    transform var(--sidebar-animation-duration, 560ms)
+      cubic-bezier(0.22, 1, 0.36, 1),
+    width var(--sidebar-animation-duration, 560ms) ease,
+    height var(--sidebar-animation-duration, 560ms) ease,
+    opacity 160ms ease;
+}
+.vben-menu.is-vertical .vben-sub-menu {
+  background: transparent;
+}
+.vben-menu.is-vertical .vben-menu-item.is-active {
+  background: transparent !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vben-menu.is-vertical > .menu-sliding-indicator {
+    transition-duration: 1ms;
+  }
+}
+
 $namespace: vben;
 
 @mixin menu-item-active {

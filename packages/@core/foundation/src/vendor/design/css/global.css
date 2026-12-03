@@ -162,3 +162,79 @@ html.invert-mode {
 html.grayscale-mode {
   @apply grayscale;
 }
+
+/* 开启动效时，公共按钮只反馈悬浮和按压，不推断业务结果。 */
+@media (prefers-reduced-motion: no-preference) {
+  html.interaction-motion-enabled
+    :is(.vben-motion-button, .ant-btn):not(:disabled):not(
+      [aria-disabled='true']
+    ):not(.ant-btn-loading) {
+    transition:
+      transform var(--sidebar-animation-duration, 560ms)
+        cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow var(--sidebar-animation-duration, 560ms) ease,
+      background-color var(--sidebar-animation-duration, 560ms) ease;
+  }
+  html.interaction-motion-enabled
+    :is(.vben-motion-button, .ant-btn):not(:disabled):not(
+      [aria-disabled='true']
+    ):not(.ant-btn-loading):active {
+    transform: scale(0.96);
+  }
+  @media (hover: hover) {
+    html.interaction-motion-enabled
+      :is(.vben-motion-button, .ant-btn):not(:disabled):not(
+        [aria-disabled='true']
+      ):not(.ant-btn-loading):hover {
+      transform: translateY(-1px);
+    }
+    html.interaction-motion-enabled
+      :is(.vben-motion-button, .ant-btn):not(:disabled):not(
+        [aria-disabled='true']
+      ):not(.ant-btn-loading):active {
+      transform: scale(0.96);
+    }
+  }
+}
+
+/* 关闭动效时停止侧栏内部的折叠和图标过渡。 */
+html:not(.interaction-motion-enabled) .layout-sidebar,
+html:not(.interaction-motion-enabled) .layout-sidebar-extra,
+html:not(.interaction-motion-enabled) .layout-sidebar-scrollbar * {
+  transition-duration: 1ms !important;
+  animation-duration: 1ms !important;
+}
+
+/* 系统要求减少动态效果时，侧栏内部过渡同样缩短。 */
+@media (prefers-reduced-motion: reduce) {
+  .layout-sidebar,
+  .layout-sidebar-extra,
+  .layout-sidebar-scrollbar * {
+    transition-duration: 1ms !important;
+    animation-duration: 1ms !important;
+  }
+}
+
+/* 总开关关闭时，按钮也不保留默认颜色过渡。 */
+html:not(.interaction-motion-enabled) .vben-motion-button,
+html:not(.interaction-motion-enabled) .ant-btn {
+  transition-duration: 0s !important;
+}
+
+/* 折叠菜单浮出时沿横向轻柔展开；无动画偏好或减少动态效果时不播放。 */
+@media (prefers-reduced-motion: no-preference) {
+  html.interaction-motion-enabled .vben-menu__popup-container:not(.hidden) {
+    animation: sidebar-popup-enter var(--sidebar-animation-duration, 560ms)
+      cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+@keyframes sidebar-popup-enter {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}

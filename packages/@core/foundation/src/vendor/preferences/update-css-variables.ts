@@ -21,6 +21,15 @@ function updateCSSVariables(preferences: Preferences) {
     return;
   }
 
+  // 侧栏的选中与折叠动画共享用户设置的时长。
+  const duration = Number(preferences.sidebar?.animationDuration);
+  const animationEnabled = preferences.theme?.animationEnabled !== false;
+  root.classList.toggle('interaction-motion-enabled', animationEnabled);
+  root.style.setProperty(
+    '--sidebar-animation-duration',
+    `${animationEnabled ? (Number.isFinite(duration) ? Math.max(100, Math.min(1500, duration)) : 560) : 1}ms`,
+  );
+
   const theme = preferences?.theme ?? {};
 
   const { builtinType, mode, radius } = theme;
@@ -117,7 +126,10 @@ function updateCSSVariables(preferences: Preferences) {
   }
 
   if (Reflect.has(theme, 'fontFamily')) {
-    root.style.setProperty('--font-family-custom', theme.fontFamily || 'inherit');
+    root.style.setProperty(
+      '--font-family-custom',
+      theme.fontFamily || 'inherit',
+    );
   }
 
   updateHeaderMenuThemeVariables(preferences);
@@ -239,8 +251,9 @@ function updateMainColorVariables(preference: Preferences) {
   if (!preference.theme) {
     return;
   }
-  const { colorDestructive, colorPrimary, colorSuccess, colorWarning } =
-    preference.theme;
+  const { colorDestructive, colorSuccess, colorWarning } = preference.theme;
+  // 主题色始终来自用户的颜色配置，展示样式不覆盖它。
+  const colorPrimary = preference.theme.colorPrimary;
 
   const colorVariables = generatorColorVariables([
     { color: colorPrimary, name: 'primary' },

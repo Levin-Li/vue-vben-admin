@@ -76,7 +76,7 @@ type NavigationStyleType = 'plain' | 'rounded';
  * brand-gradient 主题渐变
  * minimal 极简留白
  */
-type NavigationVisualStyleType = 'brand-gradient' | 'minimal';
+type NavigationVisualStyleType = 'brand-gradient' | 'floating' | 'minimal';
 
 /**
  * 标签栏风格

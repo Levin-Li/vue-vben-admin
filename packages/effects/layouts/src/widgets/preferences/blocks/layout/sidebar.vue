@@ -1,17 +1,35 @@
 <script setup lang="ts">
 import type { LayoutType } from '@vben/runtime/types';
 
-import { onMounted } from 'vue';
+import { computed, onMounted } from 'vue';
+import {
+  buildSidebarStyleUpdate,
+  isSidebarStyleCustomized,
+  preferences,
+  updatePreferences,
+} from '@vben-core/foundation/preferences';
 
 import { $t } from '@vben/runtime/locales';
 
 import CheckboxItem from '../checkbox-item.vue';
 import NumberFieldItem from '../number-field-item.vue';
 import SwitchItem from '../switch-item.vue';
+import ToggleItem from '../toggle-item.vue';
 import ShellStyle from './shell-style.vue';
 
 defineProps<{ currentLayout?: LayoutType; disabled: boolean }>();
 
+// 展示样式只修改布局，并保存另一种样式上次的布局。
+const displayStyle = computed({
+  get: () =>
+    preferences.navigation.visualStyle === 'floating' ? 'floating' : 'minimal',
+  set: (value: string) => {
+    if (value !== 'floating' && value !== 'minimal') return;
+    const update = buildSidebarStyleUpdate(preferences, value);
+    if (update) updatePreferences(update);
+  },
+});
+const displayCustomized = computed(() => isSidebarStyleCustomized(preferences));
 const sidebarEnable = defineModel<boolean>('sidebarEnable');
 const sidebarWidth = defineModel<number>('sidebarWidth');
 const sidebarMixedMenuGap = defineModel<number>('sidebarMixedMenuGap');
@@ -64,6 +82,20 @@ const handleCheckboxChange = () => {
 </script>
 
 <template>
+  <!-- 卡片式和经典式使用相同的颜色设置，几何参数可继续单独调整。 -->
+  <ToggleItem
+    v-model="displayStyle"
+    :disabled="disabled"
+    :items="[
+      { label: '卡片式', value: 'floating' },
+      { label: '经典式', value: 'minimal' },
+    ]"
+  >
+    展示样式
+    <span v-if="displayCustomized" class="text-muted-foreground text-xs"
+      >（已自定义）</span
+    >
+  </ToggleItem>
   <SwitchItem v-model="sidebarEnable" :disabled="disabled">
     {{ $t('preferences.sidebar.visible') }}
   </SwitchItem>
@@ -117,20 +149,24 @@ const handleCheckboxChange = () => {
     {{ $t('preferences.sidebar.width') }}
   </NumberFieldItem>
   <NumberFieldItem
-  v-model="sidebarMenuItemGap"
-  :disabled="!sidebarEnable || disabled"
-  :max="24"
-  :min="0"
+    v-model="sidebarMenuItemGap"
+    :disabled="!sidebarEnable || disabled"
+    :max="24"
+    :min="0"
     :step="1"
   >
     {{ $t('preferences.sidebar.menuItemGap') }}
   </NumberFieldItem>
   <NumberFieldItem
-    v-if="['sidebar-mixed-nav', 'header-mixed-nav'].includes(currentLayout as string)"
-  v-model="sidebarMixedMenuGap"
-  :disabled="!sidebarEnable || disabled"
-  :max="10"
-  :min="6"
+    v-if="
+      ['sidebar-mixed-nav', 'header-mixed-nav'].includes(
+        currentLayout as string,
+      )
+    "
+    v-model="sidebarMixedMenuGap"
+    :disabled="!sidebarEnable || disabled"
+    :max="10"
+    :min="0"
     :step="1"
   >
     {{ $t('preferences.sidebar.mixedMenuGap') }}

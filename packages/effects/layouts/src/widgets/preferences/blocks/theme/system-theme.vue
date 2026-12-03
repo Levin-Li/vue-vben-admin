@@ -1,0 +1,96 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import {
+  buildSystemThemeResetUpdate,
+  buildSystemThemeUpdate,
+  captureSystemTheme,
+  createSystemThemePreset,
+  preferences,
+  preferencesManager,
+  updatePreferences,
+} from '@vben-core/foundation/preferences';
+
+import ToggleItem from '../toggle-item.vue';
+
+// 系统主题应用的是颜色、布局和交互的一组实际配置。
+const systemTheme = computed({
+  get: () => preferences.theme.systemPreset || 'default',
+  set: (value: string) => {
+    if (value !== 'default' && value !== 'classic') return;
+    const update = buildSystemThemeUpdate(
+      preferences,
+      preferencesManager.getInitialPreferences(),
+      value,
+    );
+    if (update) updatePreferences(update);
+  },
+});
+
+// 递归排序键后比较，避免对象属性顺序产生误判。
+function stableValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(stableValue);
+  if (value && typeof value === 'object')
+    return Object.fromEntries(
+      Object.entries(value)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([key, item]) => [key, stableValue(item)]),
+    );
+  return value;
+}
+const customized = computed(() => {
+  const current = captureSystemTheme(preferences);
+  const preset = createSystemThemePreset(
+    preferencesManager.getInitialPreferences(),
+    systemTheme.value,
+  );
+  // 每种侧栏样式的历史快照只是恢复信息，不是当前展示值。
+  delete current.sidebar.styleSnapshots;
+  delete preset.sidebar.styleSnapshots;
+  return (
+    JSON.stringify(stableValue(current)) !== JSON.stringify(stableValue(preset))
+  );
+});
+</script>
+
+<template>
+  <ToggleItem
+    v-model="systemTheme"
+    :items="[
+      { label: '默认主题', value: 'default' },
+      { label: '经典主题', value: 'classic' },
+    ]"
+  >
+    系统主题
+    <span v-if="customized" class="system-theme-custom"
+      >（自定义
+      <button
+        type="button"
+        @click.stop="
+          updatePreferences(
+            buildSystemThemeResetUpdate(
+              preferences,
+              preferencesManager.getInitialPreferences(),
+            ),
+          )
+        "
+      >
+        清除</button
+      >）</span
+    >
+  </ToggleItem>
+</template>
+
+<style scoped>
+.system-theme-custom {
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+  white-space: nowrap;
+}
+.system-theme-custom button {
+  color: hsl(var(--primary));
+  cursor: pointer;
+}
+.system-theme-custom button:hover {
+  text-decoration: underline;
+}
+</style>

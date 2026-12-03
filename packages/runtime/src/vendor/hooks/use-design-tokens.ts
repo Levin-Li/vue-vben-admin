@@ -34,7 +34,7 @@ export function useAntdDesignTokens() {
   };
 
   watch(
-    () => preferences.theme,
+    () => [preferences.theme, preferences.navigation.visualStyle],
     () => {
       tokens.colorPrimary = getCssVariableValue('--primary');
 
@@ -66,7 +66,7 @@ export function useAntdDesignTokens() {
       tokens.colorBgLayout = getCssVariableValue('--background-deep');
       tokens.colorBgMask = getCssVariableValue('--overlay');
     },
-    { immediate: true },
+    { immediate: true, flush: 'post' },
   );
 
   return {

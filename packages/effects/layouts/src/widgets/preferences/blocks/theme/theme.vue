@@ -1,26 +1,28 @@
 <script setup lang="ts">
 import type { Component } from 'vue';
 
-import type {
-  BuiltinThemeType,
-  NavigationVisualStyleType,
-  ThemeModeType,
-} from '@vben/runtime/types';
+import type { BuiltinThemeType, ThemeModeType } from '@vben/runtime/types';
 
 import { computed, watch } from 'vue';
 
 import { MoonStar, Sun, SunMoon } from '@vben/runtime/icons';
 import { $t } from '@vben/runtime/locales';
-import { BUILT_IN_THEME_PRESETS, usePreferences } from '@vben-core/foundation/preferences';
+import {
+  BUILT_IN_THEME_PRESETS,
+  usePreferences,
+} from '@vben-core/foundation/preferences';
 import { TinyColor } from '@vben/runtime/utils';
 
 import SwitchItem from '../switch-item.vue';
+import NumberFieldItem from '../number-field-item.vue';
 import NavigationVisualStyle from './navigation-visual-style.vue';
+import SystemTheme from './system-theme.vue';
 
 type ThemeColorTarget =
   | 'baseBackground'
   | 'contentBackground'
   | 'footerBackground'
+  | 'gradientStart'
   | 'gradientEnd'
   | 'gradientTransition'
   | 'headerMenuBackground'
@@ -36,6 +38,10 @@ const emit = defineEmits<{
   openColorSettings: [target: 'header' | 'sidebar' | ThemeColorTarget];
 }>();
 const modelValue = defineModel<string>({ default: 'auto' });
+const themeAnimationEnabled = defineModel<boolean>('themeAnimationEnabled');
+const sidebarAnimationDuration = defineModel<number>(
+  'sidebarAnimationDuration',
+);
 const themeBaseBackgroundColor = defineModel<string>(
   'themeBaseBackgroundColor',
 );
@@ -83,8 +89,14 @@ const themeSidebarMenuBackgroundColor = defineModel<string>(
 const themeSidebarMenuBackgroundColorCustom = defineModel<boolean>(
   'themeSidebarMenuBackgroundColorCustom',
 );
-const navigationVisualStyle = defineModel<NavigationVisualStyleType>(
-  'navigationVisualStyle',
+const navigationGradientEnabled = defineModel<boolean>(
+  'navigationGradientEnabled',
+);
+const navigationGradientStartColor = defineModel<string>(
+  'navigationGradientStartColor',
+);
+const navigationGradientStartColorEnabled = defineModel<boolean>(
+  'navigationGradientStartColorEnabled',
 );
 const navigationGradientTransitionColor = defineModel<string>(
   'navigationGradientTransitionColor',
@@ -289,8 +301,25 @@ function openColorSettings(target: 'header' | 'sidebar' | ThemeColorTarget) {
       </div>
     </template>
 
+    <!-- 系统主题是一整套可编辑配置，与浅色或深色模式区分。 -->
+    <SystemTheme />
+    <!-- 动效开关和时长同时作用于侧栏及按钮。 -->
+    <SwitchItem v-model="themeAnimationEnabled">开启动效</SwitchItem>
+    <NumberFieldItem
+      v-model="sidebarAnimationDuration"
+      :disabled="!themeAnimationEnabled"
+      :min="100"
+      :max="1500"
+      :step="50"
+    >
+      动效时长（毫秒）
+    </NumberFieldItem>
     <NavigationVisualStyle
-      v-model:navigation-visual-style="navigationVisualStyle"
+      v-model:navigation-gradient-enabled="navigationGradientEnabled"
+      v-model:navigation-gradient-start-color="navigationGradientStartColor"
+      v-model:navigation-gradient-start-color-enabled="
+        navigationGradientStartColorEnabled
+      "
       v-model:navigation-gradient-transition-color="
         navigationGradientTransitionColor
       "

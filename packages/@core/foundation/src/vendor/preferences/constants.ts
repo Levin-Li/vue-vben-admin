@@ -1,4 +1,7 @@
-import type { BuiltinThemeType, TimezoneOption } from '@vben-core/foundation/typings';
+import type {
+  BuiltinThemeType,
+  TimezoneOption,
+} from '@vben-core/foundation/typings';
 
 interface BuiltinThemePreset {
   color: string;
@@ -9,8 +12,20 @@ interface BuiltinThemePreset {
 
 const BUILT_IN_THEME_PRESETS: BuiltinThemePreset[] = [
   {
-    color: 'hsl(212 100% 45%)',
+    color: 'hsl(230 46% 55%)',
     type: 'default',
+  },
+  {
+    color: 'hsl(212 100% 45%)',
+    type: 'classic-blue',
+  },
+  {
+    color: 'hsl(231 98% 65%)',
+    type: 'sky-blue',
+  },
+  {
+    color: 'hsl(211 91% 39%)',
+    type: 'deep-blue',
   },
   {
     color: 'hsl(245 82% 67%)',
@@ -25,10 +40,6 @@ const BUILT_IN_THEME_PRESETS: BuiltinThemePreset[] = [
     type: 'yellow',
   },
   {
-    color: 'hsl(231 98% 65%)',
-    type: 'sky-blue',
-  },
-  {
     color: 'hsl(161 90% 43%)',
     type: 'green',
   },
@@ -41,10 +52,6 @@ const BUILT_IN_THEME_PRESETS: BuiltinThemePreset[] = [
   {
     color: 'hsl(181 84% 32%)',
     type: 'deep-green',
-  },
-  {
-    color: 'hsl(211 91% 39%)',
-    type: 'deep-blue',
   },
   {
     color: 'hsl(18 89% 40%)',
