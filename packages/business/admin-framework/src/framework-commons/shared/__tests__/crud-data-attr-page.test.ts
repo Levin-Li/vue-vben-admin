@@ -1690,6 +1690,27 @@ describe('标准 crud 的属性组策略', () => {
     expect(batchCreate).not.toHaveBeenCalled();
   });
 
+  it('组织对象由全组织权限用户清空时提交空值与强制更新标记', async () => {
+    Object.assign(mocks.user.userInfo, { canAccessAllOrg: true, admin: true, roleList: ['R_ADMIN'] });
+    configureDataAttrPolicyLoader(async (query) => {
+      const result = policy('operation' in query ? query.operation : 'contract:合同::操作');
+      Object.assign(result, { restricted: false, groups: [], nodes: {}, requestRoots: [], viewRoots: { request: [], response: [] }, responseRoot: null });
+      return { version: 1, policies: [result] };
+    });
+    const update = vi.fn().mockResolvedValue(true);
+    const wrapper = shallowMount(CrudPage, {
+      global: { config: { errorHandler: () => {} } },
+      props: { config: config({ organizedObject: true, apiService: { update }, dataAttrTargets: { update: { method: 'PUT', path: '/Contract/update' } }, fields: [{ key: 'orgId', label: '组织', type: 'org-tree-select' }] }) },
+    });
+    await flushPromises();
+    const vm = setupState(wrapper);
+    await vm.handleEdit({ id: '1', orgId: 'org-1' });
+    vm.formState.orgId = undefined;
+    await vm.handleSubmit();
+    expect(mocks.error.mock.calls).toEqual([]);
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ orgId: null, forceUpdateFields: ['orgId'] }));
+  });
+
   it('查询组织字段通过通用选择器回填组织 ID', async () => {
     Object.assign(mocks.user.userInfo, { admin: true, roleList: ['R_ADMIN'] });
     configureDataAttrPolicyLoader(async (query) => {

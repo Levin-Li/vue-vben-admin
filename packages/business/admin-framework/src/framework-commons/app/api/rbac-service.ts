@@ -9,6 +9,7 @@ import { RequestService } from '../../request-service';
 import { baseRequestClient, requestClient } from './request';
 
 export type AuthorizedUserInfo = UserInfo & {
+  canAccessAllOrg?: boolean;
   fieldGroupGrants?: DataAttrFieldGrants;
   fieldValueGrants?: FieldValueGrants;
 };
@@ -79,6 +80,7 @@ export namespace RbacApi {
   export interface BackendUserInfo {
     [key: string]: any;
     avatar?: string;
+    canAccessAllOrg?: boolean;
     email?: string;
     fieldGroupGrants?: DataAttrFieldGrants;
     fieldValueGrants?: FieldValueGrants;

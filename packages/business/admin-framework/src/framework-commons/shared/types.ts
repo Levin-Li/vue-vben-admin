@@ -531,6 +531,8 @@ export interface CrudListTableConfig {
 }
 
 export interface CrudPageConfig {
+  /** 实体实现 OrganizedObject 时显式声明，不能仅按字段名推断。 */
+  organizedObject?: boolean;
   /** 主记录保存后执行独立业务操作；失败返回明确的部分成功提示。 */
   afterSave?: (context: {
     created: boolean;

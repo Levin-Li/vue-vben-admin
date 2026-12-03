@@ -18,6 +18,7 @@ export const pageMeta = {
 export const tenantSitePageCrudConfig: CrudPageConfig = {
   apiBase: '/TenantSite',
   domainObject: true,
+  organizedObject: true,
   apiService: tenantSiteService,
   dataAttrTargets: standardCrudDataAttrTargets(tenantSiteService),
   defaultFormValues: {

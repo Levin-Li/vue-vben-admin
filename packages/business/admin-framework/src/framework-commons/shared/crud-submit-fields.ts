@@ -72,3 +72,15 @@ export function omitExcludedCrudFields(
   }
   return result;
 }
+
+/** 全组织权限用户编辑组织对象时，显式更新参与提交的组织归属。 */
+export function forceOrganizedObjectOrgUpdate(
+  payload: Record<string, any>,
+  enabled: boolean,
+) {
+  if (!enabled || !Object.hasOwn(payload, 'orgId')) return payload;
+  const fields = Array.isArray(payload.forceUpdateFields)
+    ? payload.forceUpdateFields
+    : [];
+  return { ...payload, forceUpdateFields: [...new Set([...fields, 'orgId'])] };
+}

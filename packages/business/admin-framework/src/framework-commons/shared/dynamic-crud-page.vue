@@ -335,7 +335,10 @@ import {
   shouldApplyFieldOptionsRequest,
   shouldReloadRemoteOptionsOnDropdownOpen,
 } from './crud-select-options';
-import { omitExcludedCrudFields } from './crud-submit-fields';
+import {
+  forceOrganizedObjectOrgUpdate,
+  omitExcludedCrudFields,
+} from './crud-submit-fields';
 import {
   buildTableColumnPreference,
   getTableColumnPreferenceStorageKey,
@@ -6189,6 +6192,14 @@ async function handleSubmit() {
         editingRecord.value,
       );
 
+    // 只为明确声明的组织对象及可提交组织字段附加强制更新标记。
+    finalPayload = forceOrganizedObjectOrgUpdate(
+      finalPayload,
+      !isCreating &&
+        props.config.organizedObject === true &&
+        (userStore.userInfo as { canAccessAllOrg?: boolean } | null)
+          ?.canAccessAllOrg === true,
+    );
     dataAttrAccess.assertCheckpoint(assignmentCheckpoint);
     finalPayload = dataAttrAccess.prepareAssignment(
       isCreating ? 'create' : 'update',
