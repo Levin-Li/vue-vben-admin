@@ -25,6 +25,7 @@ const props = defineProps<{
   readOnlyReason?: string;
   userApiModuleBase?: string;
   tenantId?: string;
+  canClearOrg?: boolean;
   loadStatus: StatusLoader;
   save: Saver;
 }>();
@@ -140,7 +141,7 @@ onScopeDispose(() => { generation++; unsubscribe(); });
     <div v-if="readOnlyReason" class="party-ownership-read-only">{{ readOnlyReason }}</div>
     <div v-if="loading">正在加载归属权限...</div>
     <PartyOwnershipPanel v-show="!loading" ref="panel" :groups="groups" :saving="saving" :reset-key="`${identity}:${record.id}`"
-      :user-api-module-base="userApiModuleBase" :tenant-id="tenantId || (typeof current.tenantId === 'string' ? current.tenantId : undefined)" />
+      :can-clear-org="canClearOrg" :user-api-module-base="userApiModuleBase" :tenant-id="tenantId || (typeof current.tenantId === 'string' ? current.tenantId : undefined)" />
     <template #footer>
       <Button :disabled="saving" @click="cancel">取消</Button>
       <Button v-if="canSubmit" type="primary" :loading="saving" :disabled="loading" @click="submit">确定</Button>

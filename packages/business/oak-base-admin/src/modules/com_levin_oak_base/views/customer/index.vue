@@ -10,17 +10,14 @@ import { buildApiMethodPermissions } from '@levin/admin-framework/framework-comm
 import { useRbacAccess } from '@levin/admin-framework/framework-commons/rbac-access';
 import {
   Button,
-  Empty,
-  Modal,
   Select,
-  Timeline,
-  TimelineItem,
 } from 'ant-design-vue';
 
 import { customerService } from '../../api/customer-service';
 import { createModeFields } from '../create-mode-fields';
 import CrudPage from '../crud-page.vue';
 import { partnerCertificationActions } from '../partner/certification-actions';
+import CertificationLogModal from '../partner/certification-log-modal.vue';
 import {
   buildPartnerCertificationLog,
   buildPartnerCertificationLogAction,
@@ -152,17 +149,7 @@ function updateType(formState: Record<string, any>, type?: unknown) {
   </CrudPage>
 
   <!-- 客户认证日志按服务端记录的时间顺序展示。 -->
-  <Modal v-model:open="logOpen" title="流程日志" :footer="null">
-    <Timeline v-if="logItems.length > 0" class="pt-4">
-      <TimelineItem v-for="item in logItems" :key="item.key">
-        <div>{{ item.occurTime }}</div>
-        <div>{{ item.operator }}</div>
-        <div>{{ item.transition }}</div>
-        <div v-if="item.remark">{{ item.remark }}</div>
-      </TimelineItem>
-    </Timeline>
-    <Empty v-else description="暂无流程日志" />
-  </Modal>
+  <CertificationLogModal v-model:open="logOpen" :items="logItems" />
 </template>
 
 <style scoped>

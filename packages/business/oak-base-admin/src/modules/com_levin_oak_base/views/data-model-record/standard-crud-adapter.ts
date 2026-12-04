@@ -172,6 +172,8 @@ export function createDynamicCrudAdapter(
     return {
       ...base,
       ...(scope ? fieldFromParameter(scope) : {}),
+      ...(system && name === 'orgId' ? { userOrgSummary: 'org' as const } : {}),
+      ...(system && name === 'ownerId' ? { userOrgSummary: 'user' as const } : {}),
       valueType:
         business && ['BIG_INTEGER', 'DECIMAL', 'MONEY'].includes(business.type)
           ? 'string'

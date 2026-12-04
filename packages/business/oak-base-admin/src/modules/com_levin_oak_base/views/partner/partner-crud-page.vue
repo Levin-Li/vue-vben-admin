@@ -10,11 +10,12 @@ import { useUserStore } from '@vben/runtime/stores';
 import { isPlatformUser } from '@levin/admin-framework/framework-commons/shared/user-identity';
 import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
 import { useRbacAccess } from '@levin/admin-framework/framework-commons/rbac-access';
-import { Button, Empty, Modal, Timeline, TimelineItem } from 'ant-design-vue';
+import { Button } from 'ant-design-vue';
 
 import CrudPage from '../crud-page.vue';
 import { createModeFields } from '../create-mode-fields';
 import { partnerCertificationActions } from './certification-actions';
+import CertificationLogModal from './certification-log-modal.vue';
 import {
   buildPartnerCertificationLog,
   buildPartnerCertificationLogAction,
@@ -157,15 +158,5 @@ const pageConfig = computed<CrudPageConfig>(() => ({
   </CrudPage>
 
   <!-- 流程日志固定按时间、操作人、状态迁移、非空备注展示。 -->
-  <Modal v-model:open="logOpen" title="流程日志" :footer="null">
-    <Timeline v-if="logItems.length > 0" class="pt-4">
-      <TimelineItem v-for="item in logItems" :key="item.key">
-        <div>{{ item.occurTime }}</div>
-        <div>{{ item.operator }}</div>
-        <div>{{ item.transition }}</div>
-        <div v-if="item.remark">{{ item.remark }}</div>
-      </TimelineItem>
-    </Timeline>
-    <Empty v-else description="暂无流程日志" />
-  </Modal>
+  <CertificationLogModal v-model:open="logOpen" :items="logItems" />
 </template>

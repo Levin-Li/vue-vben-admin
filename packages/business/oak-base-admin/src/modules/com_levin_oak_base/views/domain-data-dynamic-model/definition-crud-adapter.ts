@@ -148,6 +148,7 @@ export function definitionCrudConfig(options: {
         },
         {
           key: 'orgId',
+          userOrgSummary: 'org',
           label: '归属组织',
           detail: true,
           fixed: 'left',

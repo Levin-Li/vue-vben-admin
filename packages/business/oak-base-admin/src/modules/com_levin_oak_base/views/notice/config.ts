@@ -113,6 +113,7 @@ export const noticePageCrudConfig: CrudPageConfig = {
     },
     {
       key: 'recipientUserIds',
+      userOrgSummary: 'user',
       label: '指定收件用户',
       layoutGroup: 'content',
       layoutGroupTitle: '通知内容',
@@ -120,6 +121,7 @@ export const noticePageCrudConfig: CrudPageConfig = {
     },
     {
       key: 'recipientOrgIds',
+      userOrgSummary: 'org',
       label: '指定收件组织',
       layoutGroup: 'content',
       layoutGroupTitle: '通知内容',

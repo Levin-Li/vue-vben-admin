@@ -29,6 +29,24 @@ vi.mock('@vben/common-ui', () => ({
 }));
 
 describe('公共详情展示', () => {
+  it('多个摘要只对明确禁用的名称添加删除线', () => {
+    const wrapper = mount(DetailDisplayPanel, { props: { entries: [{ key: 'users', label: '用户', kind: 'scalar', value: '甲, 乙, 未知', summaryId: '1, 2, 3', summaryParts: [{ id: '1', label: '甲', disabled: false }, { id: '2', label: '乙', disabled: true }, { id: '3', label: '未知', disabled: false }] }] } });
+    const value = wrapper.get('[data-test="detail-display-value"]');
+    expect(value.text()).toBe('甲, 乙, 未知');
+    expect(value.findAll('.line-through')).toHaveLength(1);
+    expect(value.get('.line-through').text()).toBe('乙');
+    wrapper.unmount();
+  });
+  it('组织用户详情只显示名称并在聚焦提示 ID', () => {
+    const wrapper = mount(DetailDisplayPanel, { props: { entries: [{ key: 'orgId', label: '组织', kind: 'scalar', value: '测试组织', summaryId: 'org-123', summaryParts: [{ id: 'org-123', label: '测试组织', disabled: true }] }] } });
+    const value = wrapper.get('[data-test="detail-display-value"]');
+    expect(value.text()).toBe('测试组织');
+    expect(value.get('.line-through').text()).toBe('测试组织');
+    expect(value.attributes('tabindex')).toBe('0');
+    expect(wrapper.getComponent(Tooltip).props('title')).toBe('org-123');
+    wrapper.unmount();
+  });
+
   it('金额详情显示四位分组和默认元单位，并提供中文数量级提示', () => {
     const wrapper = mount(DetailDisplayPanel, {
       props: {

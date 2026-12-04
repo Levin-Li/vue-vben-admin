@@ -76,7 +76,7 @@ export const workflowRequestPageConfig: CrudPageConfig = {
       label: '组织名称',
       layoutOrder: -10,
     },
-    { key: 'ownerId', label: '申请人标识' },
+    { key: 'ownerId', label: '申请人', userOrgSummary: 'user' },
     { key: 'owner', label: '所有者', detail: false },
     { key: 'domainId', label: '领域标识' },
     { key: 'creator', label: '创建者' },

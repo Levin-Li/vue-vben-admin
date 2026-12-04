@@ -22,6 +22,7 @@ import {
 } from '@levin/admin-framework/framework-commons/app/api';
 import { useRbacAccess } from '@levin/admin-framework/framework-commons/rbac-access';
 import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
+import { usePageOrgSummary } from '../use-page-org-summary';
 import CrudPage from '@levin/admin-framework/framework-commons/shared/dynamic-crud-page.vue';
 import { isPlatformUser } from '@levin/admin-framework/framework-commons/shared/user-identity';
 import {
@@ -36,6 +37,7 @@ import {
   Pagination,
   Select,
   Timeline,
+  Tooltip,
 } from 'ant-design-vue';
 
 import { ticketService } from '../../api/ticket-service';
@@ -81,6 +83,7 @@ const statuses = ref<{ label: string; value: string }[]>([]);
 const directions = ref<{ label: string; value: string }[]>([]);
 const error = ref('');
 const detail = ref<TicketRecord>();
+const organizationSummary = usePageOrgSummary(() => detail.value);
 const opened = ref(false);
 const messages = ref<TicketMessageRecord[]>([]);
 const messagePage = ref(1);
@@ -678,7 +681,7 @@ watch(() => route.query.id, deepLink);
               {{ detail.tenantId }}
             </Descriptions.Item>
             <Descriptions.Item v-if="detail.orgId" label="受理组织">
-              {{ detail.orgId }}
+              <Tooltip :title="detail.orgId"><span tabindex="0" :class="{ 'line-through': organizationSummary.disabled }">{{ organizationSummary.label }}</span></Tooltip>
             </Descriptions.Item>
             <Descriptions.Item label="客服邮箱">
               {{ detail.supportEmail }}

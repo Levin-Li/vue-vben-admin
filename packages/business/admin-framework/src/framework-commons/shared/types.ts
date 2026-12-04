@@ -84,6 +84,8 @@ export type CrudOptionLoader = ((
 };
 
 export interface CrudFieldConfig {
+  /** 将字段值作为组织或用户 ID 摘要展示，不改变表单类型。 */
+  userOrgSummary?: 'org' | 'user';
   '@JsonSchema'?: Record<string, any> | string;
   '@JsonSchemaInline'?: boolean;
   '@JsonSchemaMode'?: 'inline' | 'popup';

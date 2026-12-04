@@ -15,6 +15,7 @@ import { useUserStore } from '@vben/runtime/stores';
 import { UserOrgSelector } from '@levin/admin-framework';
 import { useRbacAccess } from '@levin/admin-framework/framework-commons/rbac-access';
 import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
+import { usePageOrgSummary } from '../use-page-org-summary';
 import CrudPage from '@levin/admin-framework/framework-commons/shared/dynamic-crud-page.vue';
 import {
   WorkflowInstanceOperations,
@@ -31,6 +32,7 @@ import {
   Spin,
   Timeline,
   TimelineItem,
+  Tooltip,
 } from 'ant-design-vue';
 
 import { workflowManagementService } from '../../api/workflow-management-service';
@@ -142,6 +144,7 @@ function changeRange(
 const crudPage = ref<InstanceType<typeof CrudPage>>();
 const definitions = ref<Array<{ label: string; value: string }>>([]);
 const selected = ref<WorkflowManagedInstance>();
+const organizationSummary = usePageOrgSummary(() => selected.value);
 const detailLoading = ref(false);
 const detailError = ref('');
 let listGeneration = 0;
@@ -319,7 +322,7 @@ onBeforeUnmount(() => {
               {{ selected.tenantId }}
             </DescriptionsItem>
             <DescriptionsItem v-if="selected.orgId" label="业务组织">
-              {{ selected.orgId }}
+              <Tooltip :title="selected.orgId"><span tabindex="0" :class="{ 'line-through': organizationSummary.disabled }">{{ organizationSummary.label }}</span></Tooltip>
             </DescriptionsItem>
             <DescriptionsItem label="执行状态">
               {{ statusLabel(selected.executionStatus || selected.status) }}

@@ -21,6 +21,10 @@ const mock = vi.hoisted(() => ({
   notify: vi.fn(),
 }));
 vi.mock('../../../api/ticket-service', () => ({ ticketService: mock }));
+vi.mock('@levin/admin-framework/framework-commons/shared/page-user-org-summary', async () => {
+  const { ref } = await import('vue');
+  return { usePageUserOrgSummaryCache: () => ({ contextRevision: ref(0), get: () => undefined, load: vi.fn().mockResolvedValue(undefined) }), formatUserOrgSummary: (item: { label: string }) => item.label };
+});
 vi.mock('@vben/runtime/stores', () => ({
   useUserStore: () => ({ userInfo: { id: 'me' } }),
 }));

@@ -271,8 +271,9 @@ function formatArrayItem(entry: DetailDisplayEntry, value: unknown) {
               <Tooltip
                 :mouse-enter-delay="CRUD_TOOLTIP_MOUSE_ENTER_DELAY"
                 overlay-class-name="crud-detail-display-tooltip"
+                :trigger="entry.summaryId ? ['hover', 'focus'] : ['hover']"
                 :title="
-                  getCrudMoneyUnitHint(entry.field, entry.value) ||
+                  entry.summaryId || getCrudMoneyUnitHint(entry.field, entry.value) ||
                   (overflowingEntries[entry.key]
                     ? '点击展开全文查看完整内容'
                     : undefined)
@@ -280,11 +281,17 @@ function formatArrayItem(entry: DetailDisplayEntry, value: unknown) {
               >
                 <div
                   class="detail-text"
-                  :class="{ 'line-clamp-2': !expandedEntries[entry.key] }"
+                  :class="{ 'line-clamp-2': !expandedEntries[entry.key], 'detail-text--summary': entry.summaryId }"
                   :data-detail-key="entry.key"
+                  :tabindex="entry.summaryId ? 0 : undefined"
                   data-test="detail-display-value"
                 >
-                  {{ formatDetailDisplayValue(entry) }}
+                  <template v-if="entry.summaryParts">
+                    <template v-for="(part, index) in entry.summaryParts" :key="part.id">
+                      <span v-if="index > 0">, </span><span :class="{ 'line-through': part.disabled }">{{ part.label }}</span>
+                    </template>
+                  </template>
+                  <template v-else>{{ formatDetailDisplayValue(entry) }}</template>
                 </div>
               </Tooltip>
               <Button
@@ -399,6 +406,11 @@ function formatArrayItem(entry: DetailDisplayEntry, value: unknown) {
   margin: 0;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+
+.detail-text--summary {
+  width: fit-content;
+  max-width: 100%;
 }
 
 .detail-json {

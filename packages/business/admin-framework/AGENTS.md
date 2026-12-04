@@ -39,3 +39,5 @@ API 属性组权限的轻量分配、后端元数据契约与保存语义见 [�
 
 [项目设计和开发参考资料](docs/project-reference/INDEX.md) 为非规范性参考，不构成下游项目的强制要求。
 </INSTRUCTIONS>
+
+页面组织和用户名称、状态及缓存接入见 [页面摘要指南](docs/page-user-org-summary.md)。

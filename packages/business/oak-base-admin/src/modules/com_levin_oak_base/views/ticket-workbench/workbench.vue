@@ -22,6 +22,7 @@ import { emitFrameworkEvent } from '@levin/admin-framework';
 import { notifyApiErrorOnce } from '@levin/admin-framework/framework-commons/app/api';
 import { useRbacAccess } from '@levin/admin-framework/framework-commons/rbac-access';
 import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
+import { formatUserOrgSummary, usePageUserOrgSummaryCache } from '@levin/admin-framework/framework-commons/shared/page-user-org-summary';
 import {
   Button,
   Empty,
@@ -57,6 +58,12 @@ const queryScope = computed(() =>
 const list = ref<TicketRecord[]>([]);
 const current = ref<TicketRecord>();
 const messages = ref<TicketMessageRecord[]>([]);
+const authorSummaries = usePageUserOrgSummaryCache();
+watch(() => [messages.value, current.value?.tenantId, authorSummaries.contextRevision.value] as const,
+  ([items, tenantId]) => {
+    const userIds = items.flatMap((item) => item.authorUserId ? [item.authorUserId] : []);
+    if (userIds.length) void authorSummaries.load({ tenantId: tenantId || undefined, userIds }).catch(() => {});
+  });
 const pageIndex = ref(1);
 const total = ref(0);
 const messagePage = ref(1);
@@ -108,9 +115,13 @@ const replyUnavailable = computed(() => {
 });
 const isMine = (item: TicketMessageRecord) =>
   Boolean(item.authorUserId && item.authorUserId === currentUserId.value);
-const senderName = (item: TicketMessageRecord) =>
-  item.authorName?.trim() ||
-  (item.authorUserId ? '未知用户' : item.externalSenderEmail || '外部发件人');
+const senderName = (item: TicketMessageRecord) => {
+  const author = item.authorUserId && authorSummaries.get('user', item.authorUserId, current.value?.tenantId || undefined);
+  return author ? formatUserOrgSummary(author) : item.authorName?.trim() || item.authorUserId || item.externalSenderEmail || '外部发件人';
+};
+const senderDisabled = (item: TicketMessageRecord) => Boolean(
+  item.authorUserId && authorSummaries.get('user', item.authorUserId, current.value?.tenantId || undefined)?.enable === false,
+);
 const senderAvatar = (item: TicketMessageRecord) =>
   Array.from(senderName(item))[0] || '用';
 const messageTime = (value?: string) =>
@@ -971,12 +982,11 @@ watch(
                 <div class="ticket-workbench__message-meta">
                   <Tooltip
                     v-if="item.authorUserId"
-                    :title="`租户：${item.authorTenantName || '不可用'}；组织：${item.authorOrgName || '未授权或不可用'}`"
+                    :title="`用户 ID：${item.authorUserId}；租户：${item.authorTenantName || '不可用'}；组织：${item.authorOrgName || '未授权或不可用'}`"
                   >
-                    <strong tabindex="0">{{ senderName(item) }}</strong>
+                    <strong tabindex="0" :class="{ 'line-through': senderDisabled(item) }">{{ senderName(item) }}</strong>
                   </Tooltip>
                   <strong v-else>{{ senderName(item) }}</strong>
-                  <span>用户 ID：{{ item.authorUserId || '—' }}</span>
                   <time>{{ messageTime(item.occurredTime) }}</time>
                   <span
                     v-if="item.direction === 'InternalNote'"

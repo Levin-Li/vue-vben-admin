@@ -145,6 +145,15 @@ beforeEach(() => {
 });
 
 describe('后端元数据适配公共CRUD', () => {
+  it('只为受控系统组织和所有者声明摘要类型', () => {
+    const definition = model();
+    definition.systemFields!.push({ key: 'RECORD_SYSTEM.creator', name: 'creator', title: '创建人', type: 'STRING', nullable: true, source: 'RECORD_SYSTEM' });
+    const fields = createDynamicCrudAdapter(definition, () => 'actor').config.fields;
+    expect(fields.find((item) => item.key === 'orgId')?.userOrgSummary).toBe('org');
+    expect(fields.find((item) => item.key === 'ownerId')?.userOrgSummary).toBe('user');
+    expect(fields.find((item) => item.key === 'creator')?.userOrgSummary).toBeUndefined();
+    expect(fields.find((item) => item.key === 'name')?.userOrgSummary).toBeUndefined();
+  });
   it('混合类型按接口顺序，金融数字始终text/string，默认金额完整保存', async () => {
     const adapter = createDynamicCrudAdapter(model(), () => 'actor');
     const amount = adapter.config.fields.find((item) => item.key === 'amount')!;

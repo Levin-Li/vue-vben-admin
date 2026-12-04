@@ -71,7 +71,7 @@ async function save(change: PartyOwnershipChange, record: Record<string, unknown
   <PartyOwnershipDialog v-if="open" v-model:open="open" :identity="identity" :record="record"
     :descriptors="descriptors" :read-policy="readPolicy" :bind-policy="bindPolicy" :adjust-policy="adjustPolicy"
     :user-api-module-base="OAK_BASE_API_MODULE"
-    :tenant-id="tenantId"
+    :tenant-id="tenantId" :can-clear-org="user.userInfo?.canAccessAllOrg === true && resource !== 'SettlementOrder'"
     :can-bind="hasBind" :can-adjust="hasAdjust" :read-only-reason="canMutate ? undefined : '此记录不可编辑'"
     :load-status="status" :save="save" @changed="reload" />
 </template>

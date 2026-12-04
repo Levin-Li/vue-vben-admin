@@ -126,3 +126,5 @@ API 字段分组的开发期静态声明、登录有效许可、本地合并及�
 ## 删除确认说明
 
 标准 CRUD 删除确认框可配置业务说明，详见 [CRUD 删除确认说明](docs/crud-delete-confirmation.md)。
+
+页面组织与用户摘要：[使用指南](docs/page-user-org-summary.md)。

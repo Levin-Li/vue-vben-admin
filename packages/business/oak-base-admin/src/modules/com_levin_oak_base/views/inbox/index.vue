@@ -16,6 +16,7 @@ import {
 } from '@levin/admin-framework/framework-commons/app/api';
 import { useRbacAccess } from '@levin/admin-framework/framework-commons/rbac-access';
 import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
+import { usePageOrgSummary } from '../use-page-org-summary';
 import { isPlatformUser } from '@levin/admin-framework/framework-commons/shared/user-identity';
 import {
   Alert,
@@ -24,6 +25,7 @@ import {
   message,
   Modal,
   Select,
+  Tooltip,
 } from 'ant-design-vue';
 
 import { inboxService } from '../../api/inbox-service';
@@ -44,6 +46,7 @@ const scope = ref<SupportScope>();
 const scopeVersion = ref(0);
 const error = ref('');
 const detail = ref<InboxRecord>();
+const organizationSummary = usePageOrgSummary(() => detail.value);
 const opened = ref(false);
 const mime = ref('');
 const showHtmlSource = ref(false);
@@ -250,7 +253,8 @@ watch(
           v-if="detail.orgName || detail.orgId"
           label="受理组织"
         >
-          {{ detail.orgName || detail.orgId }}
+          <Tooltip v-if="detail.orgId" :title="detail.orgId"><span tabindex="0" :class="{ 'line-through': organizationSummary.disabled }">{{ organizationSummary.label }}</span></Tooltip>
+          <span v-else>{{ detail.orgName }}</span>
         </Descriptions.Item>
         <Descriptions.Item label="发件人">
           {{ detail.fromEmail }}

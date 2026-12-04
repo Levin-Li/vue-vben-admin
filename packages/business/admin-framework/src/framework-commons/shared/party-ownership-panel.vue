@@ -9,7 +9,7 @@ import { getAuthorizedOrgTenantId, getCrudOrgLoadApi } from './crud-org-selector
 import type { CrudFieldConfig } from './types';
 import UserOrgSelector from './user-org-selector.vue';
 
-const props = defineProps<{ groups: PartyOwnershipGroup[]; saving?: boolean; resetKey?: string; userApiModuleBase?: string; tenantId?: string }>();
+const props = defineProps<{ groups: PartyOwnershipGroup[]; saving?: boolean; resetKey?: string; userApiModuleBase?: string; tenantId?: string; canClearOrg?: boolean }>();
 const visibleGroups = computed(() => visiblePartyGroups(props.groups));
 type PartyValues = { orgId?: null | string; userId?: null | string };
 const values = reactive<Record<string, PartyValues>>({});
@@ -101,7 +101,7 @@ defineExpose({ collectChanges, markCommitted });
             :org-categories="group.orgCategories || []"
             :only-show-type-match-node="Boolean(group.orgTypes?.length || group.orgCategories?.length)"
             :max-select-count="1"
-            :allow-clear="false"
+            :allow-clear="Boolean(canClearOrg && group.key !== 'subject')"
             :disabled="!partyOperation(group) || !group.canWriteOrg || saving || Boolean(values[group.key]?.userId) || (!group.canReadUser && group.bound)"
             load-on-initial-value
             :placeholder="`请选择${group.orgLabel}`"

@@ -40,6 +40,19 @@ describe('归属管理面板', () => {
     expect(selectors[0]!.props('modelValue')).toBe('org1');
   });
 
+  it('仅全组织权限可清除非主体组织，并收集空值变更', async () => {
+    const wrapper = mount(PartyOwnershipPanel, { props: { groups: [group({ bound: true, orgId: 'org1', canAdjust: true })] } });
+    const selector = wrapper.findAllComponents({ name: 'UserOrgSelector' })[0]!;
+    expect(selector.props('allowClear')).toBe(false);
+    await wrapper.setProps({ canClearOrg: true });
+    expect(selector.props('allowClear')).toBe(true);
+    selector.vm.$emit('update:modelValue', undefined);
+    await wrapper.vm.$nextTick();
+    expect(wrapper.vm.collectChanges()).toEqual([expect.objectContaining({ orgChanged: true, orgId: null, orgField: 'operationOrgId' })]);
+    await wrapper.setProps({ groups: [group({ key: 'subject', bound: true, orgId: 'org1', canAdjust: true })] });
+    expect(wrapper.findAllComponents({ name: 'UserOrgSelector' })[0]!.props('allowClear')).toBe(false);
+  });
+
   it('授权变化后立即更新操作', async () => {
     const wrapper = mount(PartyOwnershipPanel, { props: { groups: [group({ bound: true, orgId: 'org1' })] } });
     expect(wrapper.findAllComponents({ name: 'UserOrgSelector' })[0]!.props('disabled')).toBe(true);

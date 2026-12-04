@@ -386,6 +386,7 @@ export function createInvitationLinkCrudConfig(options: {
         : []),
       {
         key: 'targetOrgId',
+        userOrgSummary: 'org',
         label: '邀请到哪个组织',
         type: 'select',
         options: (options.targetOrganizations || []).map((org) => ({

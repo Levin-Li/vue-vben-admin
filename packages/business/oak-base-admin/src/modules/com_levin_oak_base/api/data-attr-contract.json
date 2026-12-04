@@ -379563,6 +379563,1549 @@
     },
     "nodes" : { }
   }, {
+    "id" : "f02ea695-b728-3017-888e-b3aee55eb228",
+    "operation" : "com.levin.oak.base:通用数据-权限控制::批量加载用户和组织摘要（大批量）",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/rbac/loadUserAndOrgById" ],
+    "restricted" : true,
+    "groups" : [ {
+      "id" : "com.levin.oak.base.entities.Org#组织业务归属",
+      "name" : "组织业务归属",
+      "permission" : null,
+      "entityPermission" : null,
+      "confidentialLevel" : 2147483647,
+      "authorizable" : false
+    }, {
+      "id" : "com.levin.oak.base.entities.Org#组织层级",
+      "name" : "组织层级",
+      "permission" : null,
+      "entityPermission" : null,
+      "confidentialLevel" : 2147483647,
+      "authorizable" : false
+    }, {
+      "id" : "com.levin.oak.base.entities.Org#组织机密等级",
+      "name" : "组织机密等级",
+      "permission" : null,
+      "entityPermission" : null,
+      "confidentialLevel" : 2147483647,
+      "authorizable" : false
+    }, {
+      "id" : "com.levin.oak.base.entities.Org#组织结算账户",
+      "name" : "组织结算账户",
+      "permission" : null,
+      "entityPermission" : null,
+      "confidentialLevel" : 2147483647,
+      "authorizable" : false
+    }, {
+      "id" : "com.levin.oak.base.entities.Org#组织联系资料",
+      "name" : "组织联系资料",
+      "permission" : null,
+      "entityPermission" : null,
+      "confidentialLevel" : 2147483647,
+      "authorizable" : false
+    }, {
+      "id" : "com.levin.oak.base.entities.User#用户数据权限范围",
+      "name" : "用户数据权限范围",
+      "permission" : "com.levin.oak.base:DataAttrGroup:33a665612804f33690d6ce628b0dce2c8008d3edc1ab90c9425423f44eabbac1:access",
+      "entityPermission" : "com.levin.oak.base:通用数据-权限控制:DataAttrGroup@f257faf7c0ed328a01714d6250cf2ea8b8e398e40f1650c74ca8c2542e2f25d9:access",
+      "confidentialLevel" : -2147483648,
+      "authorizable" : true
+    }, {
+      "id" : "com.levin.oak.base.entities.User#用户机密等级",
+      "name" : "用户机密等级",
+      "permission" : "com.levin.oak.base:DataAttrGroup:76cb857d6cbb584375dbeece1a70afc9a9e2a1c4913130ee951149f9951baa33:access",
+      "entityPermission" : "com.levin.oak.base:通用数据-权限控制:DataAttrGroup@a850e9e2bd4f4d1bb400e51e24d95e40c028f62757c6a363b79698dd5d79f538:access",
+      "confidentialLevel" : -2147483648,
+      "authorizable" : true
+    }, {
+      "id" : "com.levin.oak.base.entities.User#用户登录凭据",
+      "name" : "用户登录凭据",
+      "permission" : "com.levin.oak.base:DataAttrGroup:6275a39e3fea5e0eea87aa9b65e0449e07111f9fca6e4b980e5d91d2b85490fc:access",
+      "entityPermission" : "com.levin.oak.base:通用数据-权限控制:DataAttrGroup@9329929aef481a6d8ad7c61d410e575719870edbbbe6e2fe65def0b29c270f54:access",
+      "confidentialLevel" : -2147483648,
+      "authorizable" : true
+    }, {
+      "id" : "com.levin.oak.base.entities.User#用户登录标识",
+      "name" : "用户登录标识",
+      "permission" : "com.levin.oak.base:DataAttrGroup:408432bbd58ecfeb46dd6e312a8c7665d4b07109c664d983c98ae790d26e5663:access",
+      "entityPermission" : "com.levin.oak.base:通用数据-权限控制:DataAttrGroup@a578694fe967dd4e3e8f6342ecfc5384095d4f7bf26f0b257c2b74055eddb9fe:access",
+      "confidentialLevel" : -2147483648,
+      "authorizable" : true
+    }, {
+      "id" : "com.levin.oak.base.entities.User#用户组织归属",
+      "name" : "用户组织归属",
+      "permission" : "com.levin.oak.base:DataAttrGroup:a796795b4eb40f975dee7723ca1af9d6fefed170c8982201d6fb3b3e334ff0f5:access",
+      "entityPermission" : "com.levin.oak.base:通用数据-权限控制:DataAttrGroup@b30750c29198bf3f9a9b31e03241de2cd7bc659c45520c4b24e8bb8ff03c9082:access",
+      "confidentialLevel" : -2147483648,
+      "authorizable" : true
+    }, {
+      "id" : "com.levin.oak.base.entities.User#用户角色配置",
+      "name" : "用户角色配置",
+      "permission" : "com.levin.oak.base:DataAttrGroup:5518401f469d5925860242130329d1a6ac2f41cc946e1f907e001e528db2c3db:access",
+      "entityPermission" : "com.levin.oak.base:通用数据-权限控制:DataAttrGroup@2d92106c9589d2b72cf6dfa740586027afbd00f6d8e2bbc1c10d85efd92ab3e3:access",
+      "confidentialLevel" : -2147483648,
+      "authorizable" : true
+    } ],
+    "requestRoots" : [ {
+      "location" : "parameters",
+      "nodeId" : "n0",
+      "parameterIndex" : 1
+    } ],
+    "responseRoot" : "n11",
+    "viewRoots" : {
+      "request" : [ "n0" ],
+      "response" : [ "n13" ]
+    },
+    "nodes" : {
+      "n0" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "zh-Hans-CN",
+        "fields" : [ {
+          "name" : "_confidentialDataAccessLevel",
+          "wireName" : "_confidentialDataAccessLevel",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "_currentUserId",
+          "wireName" : "_currentUserId",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "_currentUserName",
+          "wireName" : "_currentUserName",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "_currentUserOrgId",
+          "wireName" : "_currentUserOrgId",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "_currentUserTenantId",
+          "wireName" : "_currentUserTenantId",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "_domain",
+          "wireName" : "_domain",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "_ipAddr",
+          "wireName" : "_ipAddr",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "_operatorAction",
+          "wireName" : "_operatorAction",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "_orgName",
+          "wireName" : "_orgName",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "_tenantName",
+          "wireName" : "_tenantName",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "_userAgent",
+          "wireName" : "_userAgent",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "admin",
+          "wireName" : "admin",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "canAccessAllOrg",
+          "wireName" : "canAccessAllOrg",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "canAccessAllPersonal",
+          "wireName" : "canAccessAllPersonal",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "confidentialObject",
+          "wireName" : "confidentialObject",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "containsOrgPublicData",
+          "wireName" : "containsOrgPublicData",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "containsPublicData",
+          "wireName" : "containsPublicData",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "domainId",
+          "wireName" : "domainId",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "domainObject",
+          "wireName" : "domainObject",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "enableDefaultOrderBy",
+          "wireName" : "enableDefaultOrderBy",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "multiTenantObject",
+          "wireName" : "multiTenantObject",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "orderBy",
+          "wireName" : "orderBy",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "orderDir",
+          "wireName" : "orderDir",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "orgId",
+          "wireName" : "orgId",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.User#用户组织归属" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "orgIdList",
+          "wireName" : "orgIdList",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n2",
+          "caseInsensitive" : null
+        }, {
+          "name" : "orgShared",
+          "wireName" : "orgShared",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "organizedObject",
+          "wireName" : "organizedObject",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "personalObject",
+          "wireName" : "personalObject",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "platformAdmin",
+          "wireName" : "platformAdmin",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "platformUser",
+          "wireName" : "platformUser",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "requestContext",
+          "wireName" : "requestContext",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n0",
+          "caseInsensitive" : null
+        }, {
+          "name" : "selectColumns",
+          "wireName" : "selectColumns",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        }, {
+          "name" : "superAdmin",
+          "wireName" : "superAdmin",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "targetOrgIdList",
+          "wireName" : "targetOrgIdList",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        }, {
+          "name" : "tenantAdmin",
+          "wireName" : "tenantAdmin",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "tenantId",
+          "wireName" : "tenantId",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.User#用户组织归属" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "tenantShared",
+          "wireName" : "tenantShared",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "tenantUser",
+          "wireName" : "tenantUser",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "topSuperAdmin",
+          "wireName" : "topSuperAdmin",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "traceId",
+          "wireName" : "traceId",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "unsafeContext",
+          "wireName" : "unsafeContext",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "userIdList",
+          "wireName" : "userIdList",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : "n5"
+      },
+      "n1" : {
+        "kind" : "value",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n10" : {
+        "kind" : "array",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : "n8",
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n11" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "bizError",
+          "wireName" : "bizError",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "code",
+          "wireName" : "code",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "data",
+          "wireName" : "data",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n13",
+          "caseInsensitive" : null
+        }, {
+          "name" : "detailMsg",
+          "wireName" : "detailMsg",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "errorType",
+          "wireName" : "errorType",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "httpStatusCode",
+          "wireName" : "httpStatusCode",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "interactions",
+          "wireName" : "interactions",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n16",
+          "caseInsensitive" : null
+        }, {
+          "name" : "msg",
+          "wireName" : "msg",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "sign",
+          "wireName" : "sign",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "status",
+          "wireName" : "status",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "successful",
+          "wireName" : "successful",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "traceId",
+          "wireName" : "traceId",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n12" : {
+        "kind" : "value",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n13" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "organizations",
+          "wireName" : "organizations",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n14",
+          "caseInsensitive" : null
+        }, {
+          "name" : "users",
+          "wireName" : "users",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n14",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n14" : {
+        "kind" : "array",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : "n15",
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n15" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "enable",
+          "wireName" : "enable",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "id",
+          "wireName" : "id",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "label",
+          "wireName" : "label",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "status",
+          "wireName" : "status",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n16" : {
+        "kind" : "array",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : "n17",
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n17" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "actions",
+          "wireName" : "actions",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n18",
+          "caseInsensitive" : null
+        }, {
+          "name" : "info",
+          "wireName" : "info",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "level",
+          "wireName" : "level",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "title",
+          "wireName" : "title",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n18" : {
+        "kind" : "array",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : "n19",
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n19" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "args",
+          "wireName" : "args",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "cmd",
+          "wireName" : "cmd",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "icon",
+          "wireName" : "icon",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "name",
+          "wireName" : "name",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n2" : {
+        "kind" : "array",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : "n1",
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n3" : {
+        "kind" : "array",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : "n1",
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n4" : {
+        "kind" : "array",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : "n1",
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n5" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "zh-Hans-CN",
+        "fields" : [ {
+          "name" : "admin",
+          "wireName" : "admin",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "aliOpenId",
+          "wireName" : "aliOpenId",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "areaCode",
+          "wireName" : "areaCode",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "avatar",
+          "wireName" : "avatar",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "birthday",
+          "wireName" : "birthday",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "category",
+          "wireName" : "category",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "confidentialDataAccessLevel",
+          "wireName" : "confidentialDataAccessLevel",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.User#用户机密等级" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "confidentialLevel",
+          "wireName" : "confidentialLevel",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.User#用户机密等级" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "createTime",
+          "wireName" : "createTime",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "creator",
+          "wireName" : "creator",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "deniedDomainScopeList",
+          "wireName" : "deniedDomainScopeList",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.User#用户数据权限范围" ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        }, {
+          "name" : "deniedOrgScopeList",
+          "wireName" : "deniedOrgScopeList",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.User#用户数据权限范围" ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        }, {
+          "name" : "deniedTenantScopeList",
+          "wireName" : "deniedTenantScopeList",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.User#用户数据权限范围" ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        }, {
+          "name" : "domainId",
+          "wireName" : "domainId",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "domainList",
+          "wireName" : "domainList",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        }, {
+          "name" : "domainScopeList",
+          "wireName" : "domainScopeList",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.User#用户数据权限范围" ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        }, {
+          "name" : "editable",
+          "wireName" : "editable",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "email",
+          "wireName" : "email",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.User#用户登录标识" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "enable",
+          "wireName" : "enable",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "exInfo",
+          "wireName" : "exInfo",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n6",
+          "caseInsensitive" : null
+        }, {
+          "name" : "expiredTime",
+          "wireName" : "expiredTime",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "id",
+          "wireName" : "id",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "jobPost",
+          "wireName" : "jobPost",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "jobPostCode",
+          "wireName" : "jobPostCode",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "joinDate",
+          "wireName" : "joinDate",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "lastLoginTime",
+          "wireName" : "lastLoginTime",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "lastUpdateTime",
+          "wireName" : "lastUpdateTime",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "level",
+          "wireName" : "level",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "lockExpiredTime",
+          "wireName" : "lockExpiredTime",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "loginName",
+          "wireName" : "loginName",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.User#用户登录标识" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "name",
+          "wireName" : "name",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "nickname",
+          "wireName" : "nickname",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "optimisticLock",
+          "wireName" : "optimisticLock",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "orderCode",
+          "wireName" : "orderCode",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "org",
+          "wireName" : "org",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n8",
+          "caseInsensitive" : null
+        }, {
+          "name" : "orgId",
+          "wireName" : "orgId",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.User#用户组织归属" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "orgScopeList",
+          "wireName" : "orgScopeList",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.User#用户数据权限范围" ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        }, {
+          "name" : "platformAdmin",
+          "wireName" : "platformAdmin",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "platformUser",
+          "wireName" : "platformUser",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "referrerId",
+          "wireName" : "referrerId",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "referrerName",
+          "wireName" : "referrerName",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "registerIp",
+          "wireName" : "registerIp",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "registerSource",
+          "wireName" : "registerSource",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "remark",
+          "wireName" : "remark",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "roleList",
+          "wireName" : "roleList",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.User#用户角色配置" ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        }, {
+          "name" : "sex",
+          "wireName" : "sex",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "signature",
+          "wireName" : "signature",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "staffNo",
+          "wireName" : "staffNo",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "state",
+          "wireName" : "state",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "superAdmin",
+          "wireName" : "superAdmin",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "tagList",
+          "wireName" : "tagList",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        }, {
+          "name" : "telephone",
+          "wireName" : "telephone",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.User#用户登录标识" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "tenantAdmin",
+          "wireName" : "tenantAdmin",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "tenantId",
+          "wireName" : "tenantId",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.User#用户组织归属" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "tenantScopeList",
+          "wireName" : "tenantScopeList",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.User#用户数据权限范围" ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        }, {
+          "name" : "tenantUser",
+          "wireName" : "tenantUser",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "topSuperAdmin",
+          "wireName" : "topSuperAdmin",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "type",
+          "wireName" : "type",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "wxOpenId",
+          "wireName" : "wxOpenId",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n6" : {
+        "kind" : "map",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : null,
+        "valueNodeId" : "n1",
+        "selectorNodeId" : null
+      },
+      "n7" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "zh-Hans-CN",
+        "fields" : [ {
+          "name" : "code",
+          "wireName" : "code",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "createTime",
+          "wireName" : "createTime",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "creator",
+          "wireName" : "creator",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "domainId",
+          "wireName" : "domainId",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "editable",
+          "wireName" : "editable",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "enable",
+          "wireName" : "enable",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "id",
+          "wireName" : "id",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "lastUpdateTime",
+          "wireName" : "lastUpdateTime",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "name",
+          "wireName" : "name",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "optimisticLock",
+          "wireName" : "optimisticLock",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "orderCode",
+          "wireName" : "orderCode",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "remark",
+          "wireName" : "remark",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "tenantId",
+          "wireName" : "tenantId",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "type",
+          "wireName" : "type",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n8" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "zh-Hans-CN",
+        "fields" : [ {
+          "name" : "bankAccount",
+          "wireName" : "bankAccount",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.Org#组织结算账户" ],
+          "nodeId" : "n9",
+          "caseInsensitive" : null
+        }, {
+          "name" : "bankAccountHash",
+          "wireName" : "bankAccountHash",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.Org#组织结算账户" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "category",
+          "wireName" : "category",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "children",
+          "wireName" : "children",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n10",
+          "caseInsensitive" : null
+        }, {
+          "name" : "code",
+          "wireName" : "code",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "confidentialLevel",
+          "wireName" : "confidentialLevel",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.Org#组织机密等级" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "contractEmail",
+          "wireName" : "contractEmail",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.Org#组织联系资料" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "contractPerson",
+          "wireName" : "contractPerson",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.Org#组织联系资料" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "contractPhone",
+          "wireName" : "contractPhone",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.Org#组织联系资料" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "createTime",
+          "wireName" : "createTime",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "creator",
+          "wireName" : "creator",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "domainId",
+          "wireName" : "domainId",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "editable",
+          "wireName" : "editable",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "enable",
+          "wireName" : "enable",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "exInfo",
+          "wireName" : "exInfo",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n6",
+          "caseInsensitive" : null
+        }, {
+          "name" : "expiredTime",
+          "wireName" : "expiredTime",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "id",
+          "wireName" : "id",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "lastUpdateTime",
+          "wireName" : "lastUpdateTime",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "level",
+          "wireName" : "level",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "logo",
+          "wireName" : "logo",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "name",
+          "wireName" : "name",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "nodeData",
+          "wireName" : "nodeData",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "nodePath",
+          "wireName" : "nodePath",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.Org#组织层级" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "optimisticLock",
+          "wireName" : "optimisticLock",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "orderCode",
+          "wireName" : "orderCode",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "parent",
+          "wireName" : "parent",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n8",
+          "caseInsensitive" : null
+        }, {
+          "name" : "parentId",
+          "wireName" : "parentId",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.Org#组织层级" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "remark",
+          "wireName" : "remark",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "responsibility",
+          "wireName" : "responsibility",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "responsibleUser",
+          "wireName" : "responsibleUser",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "responsibleUserId",
+          "wireName" : "responsibleUserId",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.Org#组织业务归属" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "shortName",
+          "wireName" : "shortName",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "state",
+          "wireName" : "state",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "tenantId",
+          "wireName" : "tenantId",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "type",
+          "wireName" : "type",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n9" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "zh-Hans-CN",
+        "fields" : [ {
+          "name" : "bankAccount",
+          "wireName" : "bankAccount",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "bankAccountName",
+          "wireName" : "bankAccountName",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "bankBranchCode",
+          "wireName" : "bankBranchCode",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "bankName",
+          "wireName" : "bankName",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "reservedPhone",
+          "wireName" : "reservedPhone",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      }
+    }
+  }, {
     "id" : "85dff317-8fbf-37f5-9ae2-4d10311f99ae",
     "operation" : "com.levin.oak.base:通用数据-权限控制::批量加载用户和组织摘要",
     "methods" : [ "GET" ],

@@ -2772,3 +2772,86 @@ describe('租户字段新增与编辑默认身份', () => {
     expect(vm.isPageDisplayRoleVisible('edit', 'tenantId')).toBe(true);
   });
 });
+
+describe('组织和用户摘要列表与详情', () => {
+  it('批量获取名称状态并在详情中复用列表缓存', async () => {
+    const record = { id: 'r1', businessOrgId: 'o1', businessUserId: 'u1' };
+    mocks.post.mockImplementation(async (path: string) => path.includes('loadUserAndOrgById')
+      ? { organizations: [{ id: 'o1', label: '商务组织', enable: true, status: 'Normal' }], users: [{ id: 'u1', label: '张三', enable: false, status: 'Freeze' }] }
+      : []);
+    const fields = [
+      { key: 'businessOrgId', label: '商务组织', type: 'org-tree-select' as const, table: true },
+      { key: 'businessUserId', label: '商务人员', type: 'user-tree-select' as const, table: true },
+    ];
+    const wrapper = shallowMount(CrudPage, { global: { config: { errorHandler: () => {} } }, props: { config: config({
+      fields, apiService: { list: vi.fn().mockResolvedValue({ items: [record], totals: 1 }), retrieve: vi.fn().mockResolvedValue(record) },
+      dataAttrPolicyProvider: () => ({ ...policy(), restricted: false, groups: [], nodes: {}, requestRoots: [], responseRoot: null, viewRoots: { request: [], response: [] } }),
+    }) } });
+    await flushPromises();
+    const vm = setupState(wrapper);
+    expect(vm.getTableCellValue(record, 'businessOrgId')).toBe('商务组织');
+    expect(vm.getTableCellValue(record, 'businessUserId')).toBe('张三');
+    await vm.handleRetrieve(record);
+    await flushPromises();
+    expect(vm.actionResultEntries.map((item: any) => item.value)).toEqual(expect.arrayContaining(['商务组织', '张三']));
+    expect(vm.actionResultEntries.find((item: any) => item.key === 'businessUserId').summaryParts[0].disabled).toBe(true);
+    expect(mocks.post.mock.calls.filter(([path]) => path.includes('loadUserAndOrgById'))).toHaveLength(1);
+  });
+});
+
+it('导出组织和用户时补查未缓存记录并拆分名称与 ID', async () => {
+  const first = { id: 'a', orgId: 'o1', ownerId: 'u1' };
+  const second = { id: 'b', orgId: 'o2', ownerId: 'u2' };
+  mocks.post.mockImplementation(async (path: string, data: any) => path.includes('loadUserAndOrgById')
+    ? { organizations: (data.targetOrgIdList || []).map((id: string) => ({ id, label: `组织${id}`, enable: true, status: 'Normal' })), users: (data.userIdList || []).map((id: string) => ({ id, label: `用户${id}`, enable: true, status: 'Normal' })) }
+    : []);
+  const list = vi.fn().mockResolvedValueOnce({ items: [first], totals: 1 }).mockResolvedValue({ items: [first, second], totals: 2 });
+  const wrapper = shallowMount(CrudPage, { global: { config: { errorHandler: () => {} } }, props: { config: config({
+    fields: [ { key: 'orgId', label: '组织', type: 'org-tree-select', table: true }, { key: 'ownerId', label: '用户', type: 'user-tree-select', table: true } ],
+    apiService: { list }, dataAttrPolicyProvider: () => ({ ...policy(), restricted: false, groups: [], nodes: {}, requestRoots: [], responseRoot: null, viewRoots: { request: [], response: [] } }),
+  }) } });
+  await flushPromises();
+  const vm = setupState(wrapper);
+  vm.exportSelectedFieldKeys = ['orgId', 'ownerId'];
+  await vm.handleExportConfirm();
+  expect(mocks.download).toHaveBeenCalledTimes(1);
+  const workbook = new TextDecoder().decode(mocks.download.mock.calls[0][0]);
+  expect(workbook).toContain('组织名称');
+  expect(workbook).toContain('组织 ID');
+  expect(workbook).toContain('用户名称');
+  expect(workbook).toContain('用户 ID');
+  expect(workbook).toContain('组织o2');
+  expect(workbook).toContain('用户u2');
+});
+
+it('详情单独声明仍识别组织类型，摘要缺失时保留原 ID', async () => {
+  const record = { id: 'a', orgId: 'original-org' };
+  mocks.post.mockImplementation(async (path: string) => path.includes('loadUserAndOrgById') ? { organizations: [], users: [] } : []);
+  const wrapper = shallowMount(CrudPage, { global: { config: { errorHandler: () => {} } }, props: { config: config({
+    fields: [{ key: 'orgId', label: '组织', type: 'org-tree-select', table: true }],
+    detailFields: [{ key: 'orgId', label: '所属组织' }],
+    apiService: { list: vi.fn().mockResolvedValue({ items: [record], totals: 1 }), retrieve: vi.fn().mockResolvedValue(record) },
+    dataAttrPolicyProvider: () => ({ ...policy(), restricted: false, groups: [], nodes: {}, requestRoots: [], responseRoot: null, viewRoots: { request: [], response: [] } }),
+  }) } });
+  await flushPromises();
+  const vm = setupState(wrapper);
+  expect(vm.getTableCellValue(record, 'orgId')).toBe('original-org');
+  await vm.handleRetrieve(record);
+  await flushPromises();
+  expect(vm.actionResultEntries.find((item: any) => item.key === 'orgId')).toMatchObject({ value: 'original-org', summaryId: 'original-org' });
+});
+
+it('摘要展示不预加载组织候选，选择控件仍可按需加载', async () => {
+  const loader = vi.fn().mockResolvedValue([{ label: '组织', value: 'org-a' }]);
+  const field = { key: 'businessOrgId', label: '组织', type: 'org-tree-select' as const, table: true, search: true, loadOptions: loader };
+  const wrapper = shallowMount(CrudPage, { global: { config: { errorHandler: () => {} } }, props: { config: config({
+    fields: [field], apiService: { list: vi.fn().mockResolvedValue({ items: [{ id: 'a', businessOrgId: 'org-a' }], totals: 1 }) },
+    dataAttrPolicyProvider: () => ({ ...policy(), restricted: false, groups: [], nodes: {}, requestRoots: [], responseRoot: null, viewRoots: { request: [], response: [] } }),
+  }) } });
+  await flushPromises();
+  const vm = setupState(wrapper);
+  await vm.loadTableDisplayOptions(field);
+  expect(loader).not.toHaveBeenCalled();
+  await vm.loadFieldOptions(field);
+  expect(loader).toHaveBeenCalledTimes(1);
+});

@@ -4,9 +4,11 @@ import type {
   DataModelScopeKind,
 } from '../../api/data-model-service';
 
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 
-import { Descriptions } from 'ant-design-vue';
+import { formatUserOrgSummary, usePageUserOrgSummaryCache } from '@levin/admin-framework/framework-commons/shared/page-user-org-summary';
+
+import { Descriptions, Tooltip } from 'ant-design-vue';
 
 import { scopeKindOf, scopeOptions } from './model-form';
 
@@ -14,6 +16,19 @@ const props = defineProps<{
   model?: DataModelDefinition;
   scopeKind?: DataModelScopeKind;
 }>();
+const summaries = usePageUserOrgSummaryCache();
+watch(() => [props.model?.orgId, props.model?.ownerId, props.model?.tenantId, summaries.contextRevision.value] as const,
+  ([orgId, ownerId, tenantId]) => {
+    const userIds = [ownerId].filter((id): id is string => typeof id === 'string' && Boolean(id));
+    if (orgId || userIds.length) void summaries.load({ tenantId: tenantId || undefined, orgIds: orgId ? [orgId] : [], userIds }).catch(() => {});
+  }, { immediate: true });
+function summary(kind: 'org' | 'user', id: string) {
+  const item = summaries.get(kind, id, props.model?.tenantId || undefined);
+  return item ? formatUserOrgSummary(item) : id;
+}
+function disabledSummary(kind: 'org' | 'user', id: string) {
+  return summaries.get(kind, id, props.model?.tenantId || undefined)?.enable === false;
+}
 const scope = computed(
   () => props.scopeKind || (props.model ? scopeKindOf(props.model) : 'PRIVATE'),
 );
@@ -48,10 +63,12 @@ function fixedValue(value?: boolean | number | string) {
       {{ model ? model.tenantId || '空（平台公开）' : '保存后由服务端确定' }}
     </Descriptions.Item>
     <Descriptions.Item :label="title('orgId', '归属组织 ID')">
-      {{ model ? model.orgId || '空（无组织归属）' : '保存后由服务端确定' }}
+      <Tooltip v-if="model?.orgId" :title="model.orgId"><span tabindex="0" :class="{ 'line-through': disabledSummary('org', model.orgId) }">{{ summary('org', model.orgId) }}</span></Tooltip>
+      <template v-else>{{ model ? '空（无组织归属）' : '保存后由服务端确定' }}</template>
     </Descriptions.Item>
     <Descriptions.Item :label="title('ownerId', '所有者 ID')">
-      {{ model ? model.ownerId || '空（非私人）' : '保存后由服务端确定' }}
+      <Tooltip v-if="model?.ownerId" :title="model.ownerId"><span tabindex="0" :class="{ 'line-through': disabledSummary('user', model.ownerId) }">{{ summary('user', model.ownerId) }}</span></Tooltip>
+      <template v-else>{{ model ? '空（非私人）' : '保存后由服务端确定' }}</template>
     </Descriptions.Item>
     <Descriptions.Item :label="title('tenantShared', '跨租户共享定义')">
       {{ fixedValue(model?.tenantShared) }}

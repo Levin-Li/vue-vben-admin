@@ -58,7 +58,8 @@ export const payOrderPageCrudConfig: CrudPageConfig = {
     },
     {
       key: 'ownerId',
-      label: '拥有者标识',
+      userOrgSummary: 'user',
+      label: '拥有者',
       layoutGroup: 'maintenance',
       layoutGroupOrder: 90,
       layoutGroupTitle: '补充与维护',

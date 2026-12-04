@@ -97,6 +97,8 @@ export function getUndeclaredDetailKeys(
 export type DetailDisplayEntryKind = 'array' | 'json' | 'qrcode' | 'scalar';
 
 export interface DetailDisplayEntry {
+  summaryId?: string;
+  summaryParts?: Array<{ disabled: boolean; id: string; label: string }>;
   field?: CrudFieldConfig;
   key: string;
   kind: DetailDisplayEntryKind;

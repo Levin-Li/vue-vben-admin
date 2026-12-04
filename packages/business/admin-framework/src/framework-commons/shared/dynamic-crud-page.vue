@@ -382,6 +382,7 @@ import {
   resolveDetailFields,
 } from './detail-display';
 import DetailDisplayPanel from './detail-display-panel.vue';
+import { usePageUserOrgSummaryCache, formatUserOrgSummary } from './page-user-org-summary';
 import { evaluateJavaScriptExpression } from './javascript-expression';
 import JsonEditorField from './json-editor-field.vue';
 import JsonSchemaEditorField from './json-schema-editor-field.vue';
@@ -4263,6 +4264,7 @@ async function hydrateInitialChoiceValue(
 }
 
 async function loadTableDisplayOptions(field: CrudFieldConfig) {
+  if (summaryKind(field)) return;
   // 仅为当前展示的列加载一次选项；表格缓存独立于下拉搜索结果。
   const loader = field.loadOptions || getDefaultOptionsLoader(field);
   const contextKey = JSON.stringify([
@@ -5514,11 +5516,49 @@ async function handleExportConfirm() {
   try {
     const exportCheckpoint = dataAttrAccess.checkpoint();
     const records = await fetchExportRecords();
+    const summaryContext = userOrgSummaries.contextRevision.value;
+    const batches = new Map<string, { tenantId?: string; orgIds: string[]; userIds: string[] }>();
+    for (const record of records) {
+      const tenantId = summaryTenant(record);
+      for (const field of fields) {
+        const kind = summaryKind(field);
+        if (!kind) continue;
+        const raw = getRecordValue(record, field.key);
+        const ids = (Array.isArray(raw) ? raw : [raw]).filter((id): id is string => typeof id === 'string' && Boolean(id.trim()));
+        if (!ids.length) continue;
+        const key = tenantId || '';
+        let batch = batches.get(key);
+        if (!batch) { batch = { tenantId, orgIds: [], userIds: [] }; batches.set(key, batch); }
+        (kind === 'org' ? batch.orgIds : batch.userIds).push(...ids);
+      }
+    }
+    await Promise.all([...batches.values()].map((batch) => userOrgSummaries.load(batch).catch(() => {})));
+    dataAttrAccess.assertCheckpoint(exportCheckpoint);
+    if (summaryContext !== userOrgSummaries.contextRevision.value) throw new Error('授权范围已变化，请重新导出');
+    const columns = fields.flatMap((field) => summaryKind(field)
+      ? [{ ...field, key: `__summary_name_${field.key}`, summaryOriginal: field, summaryColumn: 'name' },
+         { ...field, key: `__summary_id_${field.key}`, summaryOriginal: field, summaryColumn: 'id' }]
+      : [field]);
     const workbook = buildExcelXlsx({
-      fields,
-      formatCellValue: formatExportCellValue,
-      getFieldHeader: getExportFieldHeader,
-      getFieldWidth: getExportFieldWidth,
+      fields: columns,
+      formatCellValue: (field, record) => {
+        const column = field as CrudFieldConfig & { summaryOriginal?: CrudFieldConfig; summaryColumn?: string };
+        if (!column.summaryOriginal) return formatExportCellValue(field, record);
+        const original = column.summaryOriginal;
+        const raw = getRecordValue(record, original.key);
+        const ids = Array.isArray(raw) ? raw : raw == null || raw === '' ? [] : [raw];
+        if (column.summaryColumn === 'id') return ids.join(', ');
+        const kind = summaryKind(original)!;
+        return ids.map((id: unknown) => {
+          const item = userOrgSummaries.get(kind, id, summaryTenant(record));
+          return item ? formatUserOrgSummary(item) : '';
+        }).join(', ');
+      },
+      getFieldHeader: (field) => {
+        const column = field as CrudFieldConfig & { summaryOriginal?: CrudFieldConfig; summaryColumn?: string };
+        return column.summaryOriginal ? `${getExportFieldHeader(column.summaryOriginal)}${column.summaryColumn === 'id' ? ' ID' : '名称'}` : getExportFieldHeader(field);
+      },
+      getFieldWidth: (field) => getExportFieldWidth((field as CrudFieldConfig & { summaryOriginal?: CrudFieldConfig }).summaryOriginal || field),
       records,
       worksheetName: props.config.title,
     });
@@ -7653,6 +7693,12 @@ function getRecordValue(record: GenericRecord, key: unknown) {
 }
 
 function getTableFieldValue(field: CrudFieldConfig, record: GenericRecord) {
+  const kind = summaryKind(field);
+  if (kind) {
+    const id = getRecordValue(record, field.key);
+    if (id == null || id === '') return id;
+    return summaryDisplay(kind, id, summaryTenant(record));
+  }
   if (typeof field.tableValue === 'function') return field.tableValue(record);
   const direct = getRecordValue(record, field.key);
   return direct === undefined
@@ -8275,7 +8321,7 @@ const actionResultEntries = computed((): DetailDisplayEntry[] => {
     return [];
   }
 
-  return buildDetailDisplayEntries(
+  const entries = buildDetailDisplayEntries(
     data,
     getDetailDisplayFields(),
     [
@@ -8291,6 +8337,12 @@ const actionResultEntries = computed((): DetailDisplayEntry[] => {
     !actionResultUsesRetrievePolicy.value,
     actionResultUsesRetrievePolicy.value,
   ) as DetailDisplayEntry[];
+  return entries.map((entry) => {
+    const kind = entry.field && summaryKind(entry.field);
+    const id = getRecordValue(data, entry.key);
+    if (!kind || id == null || id === '') return entry;
+    return { ...entry, kind: 'scalar' as const, summaryId: (Array.isArray(id) ? id.join(', ') : String(id)), summaryParts: summaryParts(kind, id, summaryTenant(data)), value: summaryDisplay(kind, id, summaryTenant(data)) };
+  });
 });
 
 const actionResultQrValue = computed(() => {
@@ -8464,6 +8516,54 @@ onMounted(async () => {
   updateSearchPanelWidth();
   updateTableScrollY();
 });
+
+// 摘要只存在于当前页面实例，切换身份、权限或顶部范围后不可复用。
+const userOrgSummaries = usePageUserOrgSummaryCache();
+function summaryKind(field: CrudFieldConfig): 'org' | 'user' | undefined {
+  const base = effectiveFields.value.find((item) => item.key === field.key);
+  const type = field.type || base?.type;
+  return field.userOrgSummary || base?.userOrgSummary || (type === 'org-tree-select' ? 'org' : type === 'user-tree-select' ? 'user' : undefined);
+}
+function summaryParts(kind: 'org' | 'user', value: unknown, tenantId?: string) {
+  const ids = Array.isArray(value) ? value : [value];
+  return ids.map((id) => {
+    const item = userOrgSummaries.get(kind, id, tenantId);
+    return { id: String(id), label: item ? formatUserOrgSummary(item) : String(id), disabled: item?.enable === false };
+  });
+}
+function summaryDisplay(kind: 'org' | 'user', value: unknown, tenantId?: string): string {
+  return summaryParts(kind, value, tenantId).map((item) => item.label).join(', ');
+}
+function hasSummary(record: GenericRecord, field: CrudFieldConfig): boolean {
+  const kind = summaryKind(field);
+  if (!kind) return false;
+  const value = getRecordValue(record, field.key);
+  return (Array.isArray(value) ? value : [value]).some((id) => Boolean(userOrgSummaries.get(kind, id, summaryTenant(record))));
+}
+function summaryTenant(record: any): string | undefined {
+  return typeof record?.tenantId === 'string' && record.tenantId ? record.tenantId : undefined;
+}
+watch(() => [visibleDataSource.value, visibleTableFields.value, flattenedDetailData.value,
+  actionResultOpen.value, userOrgSummaries.contextRevision.value] as const,
+  ([rows, fields, detail, open]) => {
+    const groups = new Map<string, { tenantId?: string; orgIds: string[]; userIds: string[] }>();
+    function collect(record: any, candidates: CrudFieldConfig[]) {
+      if (!record || typeof record !== 'object' || Array.isArray(record)) return;
+      const tenantId = summaryTenant(record);
+      const k = tenantId || '';
+      let group = groups.get(k);
+      for (const field of candidates) {
+        const kind = summaryKind(field), id = getRecordValue(record, field.key);
+        const ids = (Array.isArray(id) ? id : [id]).filter((value): value is string => typeof value === 'string' && Boolean(value.trim()));
+        if (!kind || ids.length === 0) continue;
+        if (!group) { group = { tenantId, orgIds: [], userIds: [] }; groups.set(k, group); }
+        (kind === 'org' ? group.orgIds : group.userIds).push(...ids);
+      }
+    }
+    for (const row of rows) collect(row, fields);
+    if (open && actionResultMode.value === 'showForm') collect(detail, getDetailDisplayFields());
+    for (const group of groups.values()) void userOrgSummaries.load(group).catch(() => {});
+  }, { immediate: true });
 
 onUnmounted(() => {
   listUnmounted = true;
@@ -9627,6 +9727,17 @@ watch(
                   class="text-muted-foreground text-xs"
                 >
                   {{ getTenantDisplay(record).id }}
+                </div>
+              </div>
+              <div v-else-if="getTableField(column.key) && summaryKind(getTableField(column.key)!)" class="leading-5">
+                <div v-if="getRecordValue(record, column.key) != null && getRecordValue(record, column.key) !== ''">
+                  <template v-for="(part, index) in summaryParts(summaryKind(getTableField(column.key)!)!, getRecordValue(record, column.key), summaryTenant(record))" :key="part.id">
+                    <span v-if="index > 0">, </span><span :class="{ 'line-through': part.disabled }">{{ part.label }}</span>
+                  </template>
+                </div>
+                <div v-else>-</div>
+                <div v-if="getTableField(column.key) && hasSummary(record, getTableField(column.key)!)" class="text-muted-foreground text-xs">
+                  {{ Array.isArray(getRecordValue(record, column.key)) ? getRecordValue(record, column.key).join(', ') : getRecordValue(record, column.key) }}
                 </div>
               </div>
               <Tooltip
