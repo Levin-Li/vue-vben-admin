@@ -379563,9 +379563,9 @@
     },
     "nodes" : { }
   }, {
-    "id" : "f02ea695-b728-3017-888e-b3aee55eb228",
-    "operation" : "com.levin.oak.base:通用数据-权限控制::批量加载用户和组织摘要（大批量）",
-    "methods" : [ "POST" ],
+    "id" : "85dff317-8fbf-37f5-9ae2-4d10311f99ae",
+    "operation" : "com.levin.oak.base:通用数据-权限控制::批量加载用户和组织摘要",
+    "methods" : [ "GET" ],
     "pathPatterns" : [ "/com.levin.oak.base/V1/api/rbac/loadUserAndOrgById" ],
     "restricted" : true,
     "groups" : [ {
@@ -379606,42 +379606,42 @@
     }, {
       "id" : "com.levin.oak.base.entities.User#用户数据权限范围",
       "name" : "用户数据权限范围",
-      "permission" : "com.levin.oak.base:DataAttrGroup:33a665612804f33690d6ce628b0dce2c8008d3edc1ab90c9425423f44eabbac1:access",
+      "permission" : "com.levin.oak.base:DataAttrGroup:8ffc6178ce4c89394e2495ad158037b3dfe58ef9f5f701b62f84d8aecda45246:access",
       "entityPermission" : "com.levin.oak.base:通用数据-权限控制:DataAttrGroup@f257faf7c0ed328a01714d6250cf2ea8b8e398e40f1650c74ca8c2542e2f25d9:access",
       "confidentialLevel" : -2147483648,
       "authorizable" : true
     }, {
       "id" : "com.levin.oak.base.entities.User#用户机密等级",
       "name" : "用户机密等级",
-      "permission" : "com.levin.oak.base:DataAttrGroup:76cb857d6cbb584375dbeece1a70afc9a9e2a1c4913130ee951149f9951baa33:access",
+      "permission" : "com.levin.oak.base:DataAttrGroup:c66d29e47b6575bd691db2d464874610a7ebbb198126d0012ed1c44989667f2b:access",
       "entityPermission" : "com.levin.oak.base:通用数据-权限控制:DataAttrGroup@a850e9e2bd4f4d1bb400e51e24d95e40c028f62757c6a363b79698dd5d79f538:access",
       "confidentialLevel" : -2147483648,
       "authorizable" : true
     }, {
       "id" : "com.levin.oak.base.entities.User#用户登录凭据",
       "name" : "用户登录凭据",
-      "permission" : "com.levin.oak.base:DataAttrGroup:6275a39e3fea5e0eea87aa9b65e0449e07111f9fca6e4b980e5d91d2b85490fc:access",
+      "permission" : "com.levin.oak.base:DataAttrGroup:8c07c6d74131a699ffd0a4ae234330072adc90e71356db26664e56d207f699c3:access",
       "entityPermission" : "com.levin.oak.base:通用数据-权限控制:DataAttrGroup@9329929aef481a6d8ad7c61d410e575719870edbbbe6e2fe65def0b29c270f54:access",
       "confidentialLevel" : -2147483648,
       "authorizable" : true
     }, {
       "id" : "com.levin.oak.base.entities.User#用户登录标识",
       "name" : "用户登录标识",
-      "permission" : "com.levin.oak.base:DataAttrGroup:408432bbd58ecfeb46dd6e312a8c7665d4b07109c664d983c98ae790d26e5663:access",
+      "permission" : "com.levin.oak.base:DataAttrGroup:0045b7f2ae90d2b26caa248f6cf2272c1ace08b4cc3deab5d7c2a248bb1692ef:access",
       "entityPermission" : "com.levin.oak.base:通用数据-权限控制:DataAttrGroup@a578694fe967dd4e3e8f6342ecfc5384095d4f7bf26f0b257c2b74055eddb9fe:access",
       "confidentialLevel" : -2147483648,
       "authorizable" : true
     }, {
       "id" : "com.levin.oak.base.entities.User#用户组织归属",
       "name" : "用户组织归属",
-      "permission" : "com.levin.oak.base:DataAttrGroup:a796795b4eb40f975dee7723ca1af9d6fefed170c8982201d6fb3b3e334ff0f5:access",
+      "permission" : "com.levin.oak.base:DataAttrGroup:2c28e1a180c903713fddc001262aaec5bd9e9681a9c9b920bf3750ca1cc8a9fe:access",
       "entityPermission" : "com.levin.oak.base:通用数据-权限控制:DataAttrGroup@b30750c29198bf3f9a9b31e03241de2cd7bc659c45520c4b24e8bb8ff03c9082:access",
       "confidentialLevel" : -2147483648,
       "authorizable" : true
     }, {
       "id" : "com.levin.oak.base.entities.User#用户角色配置",
       "name" : "用户角色配置",
-      "permission" : "com.levin.oak.base:DataAttrGroup:5518401f469d5925860242130329d1a6ac2f41cc946e1f907e001e528db2c3db:access",
+      "permission" : "com.levin.oak.base:DataAttrGroup:ddcda27d47e15a48418468491cc06df3e583d0f5e006c6b24e704cf9086f7c94:access",
       "entityPermission" : "com.levin.oak.base:通用数据-权限控制:DataAttrGroup@2d92106c9589d2b72cf6dfa740586027afbd00f6d8e2bbc1c10d85efd92ab3e3:access",
       "confidentialLevel" : -2147483648,
       "authorizable" : true
@@ -379649,7 +379649,7 @@
     "requestRoots" : [ {
       "location" : "parameters",
       "nodeId" : "n0",
-      "parameterIndex" : 1
+      "parameterIndex" : 0
     } ],
     "responseRoot" : "n11",
     "viewRoots" : {
@@ -381106,9 +381106,9 @@
       }
     }
   }, {
-    "id" : "85dff317-8fbf-37f5-9ae2-4d10311f99ae",
-    "operation" : "com.levin.oak.base:通用数据-权限控制::批量加载用户和组织摘要",
-    "methods" : [ "GET" ],
+    "id" : "f02ea695-b728-3017-888e-b3aee55eb228",
+    "operation" : "com.levin.oak.base:通用数据-权限控制::批量加载用户和组织摘要（大批量）",
+    "methods" : [ "POST" ],
     "pathPatterns" : [ "/com.levin.oak.base/V1/api/rbac/loadUserAndOrgById" ],
     "restricted" : true,
     "groups" : [ {
@@ -381149,42 +381149,42 @@
     }, {
       "id" : "com.levin.oak.base.entities.User#用户数据权限范围",
       "name" : "用户数据权限范围",
-      "permission" : "com.levin.oak.base:DataAttrGroup:8ffc6178ce4c89394e2495ad158037b3dfe58ef9f5f701b62f84d8aecda45246:access",
+      "permission" : "com.levin.oak.base:DataAttrGroup:33a665612804f33690d6ce628b0dce2c8008d3edc1ab90c9425423f44eabbac1:access",
       "entityPermission" : "com.levin.oak.base:通用数据-权限控制:DataAttrGroup@f257faf7c0ed328a01714d6250cf2ea8b8e398e40f1650c74ca8c2542e2f25d9:access",
       "confidentialLevel" : -2147483648,
       "authorizable" : true
     }, {
       "id" : "com.levin.oak.base.entities.User#用户机密等级",
       "name" : "用户机密等级",
-      "permission" : "com.levin.oak.base:DataAttrGroup:c66d29e47b6575bd691db2d464874610a7ebbb198126d0012ed1c44989667f2b:access",
+      "permission" : "com.levin.oak.base:DataAttrGroup:76cb857d6cbb584375dbeece1a70afc9a9e2a1c4913130ee951149f9951baa33:access",
       "entityPermission" : "com.levin.oak.base:通用数据-权限控制:DataAttrGroup@a850e9e2bd4f4d1bb400e51e24d95e40c028f62757c6a363b79698dd5d79f538:access",
       "confidentialLevel" : -2147483648,
       "authorizable" : true
     }, {
       "id" : "com.levin.oak.base.entities.User#用户登录凭据",
       "name" : "用户登录凭据",
-      "permission" : "com.levin.oak.base:DataAttrGroup:8c07c6d74131a699ffd0a4ae234330072adc90e71356db26664e56d207f699c3:access",
+      "permission" : "com.levin.oak.base:DataAttrGroup:6275a39e3fea5e0eea87aa9b65e0449e07111f9fca6e4b980e5d91d2b85490fc:access",
       "entityPermission" : "com.levin.oak.base:通用数据-权限控制:DataAttrGroup@9329929aef481a6d8ad7c61d410e575719870edbbbe6e2fe65def0b29c270f54:access",
       "confidentialLevel" : -2147483648,
       "authorizable" : true
     }, {
       "id" : "com.levin.oak.base.entities.User#用户登录标识",
       "name" : "用户登录标识",
-      "permission" : "com.levin.oak.base:DataAttrGroup:0045b7f2ae90d2b26caa248f6cf2272c1ace08b4cc3deab5d7c2a248bb1692ef:access",
+      "permission" : "com.levin.oak.base:DataAttrGroup:408432bbd58ecfeb46dd6e312a8c7665d4b07109c664d983c98ae790d26e5663:access",
       "entityPermission" : "com.levin.oak.base:通用数据-权限控制:DataAttrGroup@a578694fe967dd4e3e8f6342ecfc5384095d4f7bf26f0b257c2b74055eddb9fe:access",
       "confidentialLevel" : -2147483648,
       "authorizable" : true
     }, {
       "id" : "com.levin.oak.base.entities.User#用户组织归属",
       "name" : "用户组织归属",
-      "permission" : "com.levin.oak.base:DataAttrGroup:2c28e1a180c903713fddc001262aaec5bd9e9681a9c9b920bf3750ca1cc8a9fe:access",
+      "permission" : "com.levin.oak.base:DataAttrGroup:a796795b4eb40f975dee7723ca1af9d6fefed170c8982201d6fb3b3e334ff0f5:access",
       "entityPermission" : "com.levin.oak.base:通用数据-权限控制:DataAttrGroup@b30750c29198bf3f9a9b31e03241de2cd7bc659c45520c4b24e8bb8ff03c9082:access",
       "confidentialLevel" : -2147483648,
       "authorizable" : true
     }, {
       "id" : "com.levin.oak.base.entities.User#用户角色配置",
       "name" : "用户角色配置",
-      "permission" : "com.levin.oak.base:DataAttrGroup:ddcda27d47e15a48418468491cc06df3e583d0f5e006c6b24e704cf9086f7c94:access",
+      "permission" : "com.levin.oak.base:DataAttrGroup:5518401f469d5925860242130329d1a6ac2f41cc946e1f907e001e528db2c3db:access",
       "entityPermission" : "com.levin.oak.base:通用数据-权限控制:DataAttrGroup@2d92106c9589d2b72cf6dfa740586027afbd00f6d8e2bbc1c10d85efd92ab3e3:access",
       "confidentialLevel" : -2147483648,
       "authorizable" : true
@@ -381192,7 +381192,7 @@
     "requestRoots" : [ {
       "location" : "parameters",
       "nodeId" : "n0",
-      "parameterIndex" : 0
+      "parameterIndex" : 1
     } ],
     "responseRoot" : "n11",
     "viewRoots" : {

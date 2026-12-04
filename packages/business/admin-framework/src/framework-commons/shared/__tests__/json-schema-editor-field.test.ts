@@ -99,4 +99,34 @@ describe('json schema editor field', () => {
       name: 'Bob',
     });
   });
+
+  it('jSON 内的对象形式 Schema 显示属性说明并在编辑后保留', async () => {
+    const embedded = {
+      type: 'object',
+      properties: {
+        partnerCode: {
+          type: 'string',
+          title: '伙伴编码',
+          description: '填写内部业务编码',
+        },
+      },
+      required: ['partnerCode'],
+    };
+    const wrapper = mount(JsonSchemaEditorField, {
+      props: {
+        inline: true,
+        modelValue: { '@JsonSchema': embedded, partnerCode: 'A001' },
+        title: '扩展信息',
+      },
+    });
+    await flushPromises();
+    expect(wrapper.text()).toContain('伙伴编码');
+    expect(wrapper.text()).toContain('填写内部业务编码');
+    await wrapper.find('input[value="A001"]').setValue('A002');
+    expect(wrapper.emitted('update:modelValue')?.at(-1)?.[0]).toEqual({
+      '@JsonSchema': embedded,
+      partnerCode: 'A002',
+    });
+    wrapper.unmount();
+  });
 });

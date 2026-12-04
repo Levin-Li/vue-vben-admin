@@ -96,7 +96,7 @@ describe('json schema source', () => {
     expect(hasCrudFieldJsonSchema(field, value)).toBe(true);
   });
 
-  it('uses json value schema metadata before field metadata', () => {
+  it('uses explicit field schema metadata before json value metadata', () => {
     const field: CrudFieldConfig = {
       '@JsonSchema': 'class:com.example.FieldConfig',
       key: 'exInfo',
@@ -108,7 +108,7 @@ describe('json schema source', () => {
       getJsonSchemaSourceInput(field, {
         JsonSchema: 'url:/schema/ex-info.json',
       }),
-    ).toBe('url:/schema/ex-info.json');
+    ).toBe('class:com.example.FieldConfig');
   });
 
   it('resolves object source shorthand formats', () => {
@@ -276,5 +276,59 @@ describe('json schema source', () => {
     expect(
       hasCrudFieldJsonSchema({ ...referenceField, jsonSchema: 'unknown' }),
     ).toBe(false);
+  });
+
+  it('显式类名、URL 和内联 Schema 优先于 JSON 中的编辑器', () => {
+    const embedded = {
+      '@JsonSchema': {
+        type: 'object',
+        properties: { fromData: { type: 'string' } },
+      },
+    };
+    for (const source of [
+      'class:com.example.TaskConfig',
+      'url:/schema/task-config.json',
+      { type: 'object', properties: { fromPage: { type: 'string' } } },
+    ]) {
+      const field = { ...referenceField, jsonSchema: source };
+      expect(getJsonSchemaSourceInput(field, embedded)).toEqual(source);
+      expect(getJsonSchemaSourceInput(field, JSON.stringify(embedded))).toEqual(
+        source,
+      );
+    }
+  });
+
+  it('非空无效显式来源不会被 JSON 元数据覆盖', () => {
+    const field = { ...referenceField, jsonSchema: 'unknown' };
+    const value = {
+      '@JsonSchema': {
+        type: 'object',
+        properties: { name: { type: 'string' } },
+      },
+    };
+    expect(hasCrudFieldJsonSchema(field, value)).toBe(false);
+  });
+
+  it('没有显式配置时使用 JSON 内的编辑器值', () => {
+    const field = {
+      key: 'extensionInfo',
+      label: '扩展信息',
+      type: 'json' as const,
+      jsonSchemaEditor: true,
+    };
+    const schema = {
+      type: 'object',
+      properties: { name: { title: '名称', type: 'string' } },
+    };
+    expect(getJsonSchemaSourceInput(field, { '@JsonSchema': schema })).toEqual(
+      schema,
+    );
+    expect(
+      getJsonSchemaSourceInput(
+        field,
+        JSON.stringify({ '@JsonSchema': schema }),
+      ),
+    ).toEqual(schema);
+    expect(hasCrudFieldJsonSchema(field, { '@JsonSchema': schema })).toBe(true);
   });
 });

@@ -37,7 +37,9 @@ API 属性组权限的轻量分配、后端元数据契约与保存语义见 [�
 
 标准 CRUD 租户与组织选择及查询联动见 [用户与组织选择器使用指南](docs/components/user-org-selector.md)。
 
+页面组织和用户摘要见 [页面摘要指南](docs/page-user-org-summary.md)。
+
+JSON Schema 编辑器见 [编辑器使用指南](docs/json-schema-editor-reference.md)。
+
 [项目设计和开发参考资料](docs/project-reference/INDEX.md) 为非规范性参考，不构成下游项目的强制要求。
 </INSTRUCTIONS>
-
-页面组织和用户名称、状态及缓存接入见 [页面摘要指南](docs/page-user-org-summary.md)。

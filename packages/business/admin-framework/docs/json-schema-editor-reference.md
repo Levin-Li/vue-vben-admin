@@ -12,7 +12,40 @@ Schema的根类型可以是`array`。对象数组复用集合编辑控件，点�
 
 实体文本字段或 JSON 字段标注 `@JsonSchemaEditor(jsonSchema = ":xxx")`。文本字段使用 `@JdbcTypeCode(SqlTypes.LONGVARCHAR)`，JSON 字段使用 `@JdbcTypeCode(SqlTypes.JSON)`。开发公共 CRUD 页面时，开发者查看后端注解，将 `jsonSchemaEditor: true` 与 `jsonSchema: ':xxx'` 写入静态字段配置。页面运行时不扫描 Java 注解，只根据字段配置解析当前记录的 Schema 来源。
 
+无参数的 `@JsonSchemaEditor` 仍有注解类型默认值 `:jsonSchemaEditor`。页面应核对具体业务契约：合作伙伴 `extensionInfo` 当前使用 JSON 内容中的 `@JsonSchema` / `JsonSchema` 自描述来源，页面配置启用编辑器但不机械复制默认引用；显式配置 `:xxx` 会改变来源优先级和回退行为。
+
+## 外层说明与内部属性说明
+
+`@JsonSchemaEditor` 声明编辑器及其 Schema 来源；字段的 `@Schema(title, description)` 描述外层业务字段。页面开发者应根据这些元数据显式配置字段 `label`、`help`、`jsonSchemaEditor` 和所需的 Schema 来源、布局，而不能假定浏览器会自动读取 Java 注解。
+
+编辑器内每个属性的标签和提示来自实际 JSON Schema 中该属性的 `title` 和 `description`。如果 Schema 由 Java 类型生成，应为对应模型字段提供中文 `@Schema(title, description)` 并核对生成结果；如果使用内嵌 Schema，则在 `properties` 中直接填写。外层 `help` 应说明字段用途、如何提供 Schema 及无 Schema 时的普通 JSON 回退，不能代替内部属性的说明。字段权限、提交校验及敏感信息保护仍由既有服务端规则控制。
+
+合作伙伴 `extensionInfo` 可使用以下虚构示例：
+
+```json
+{
+  "@JsonSchema": {
+    "type": "object",
+    "properties": {
+      "partnerCode": {
+        "type": "string",
+        "title": "伙伴编码",
+        "description": "填写本系统内部使用的伙伴业务编码。"
+      }
+    },
+    "required": ["partnerCode"]
+  },
+  "partnerCode": "DEMO-001"
+}
+```
+
+有扩展信息字段读写权限时，先在新增或编辑页面的“扩展信息”中保存示例 JSON，再重新打开，确认结构化表单显示“伙伴编码”及其说明，并确认值和 `@JsonSchema` 均保留。未提供有效 Schema 时回退普通 JSON 编辑器。不要将真实密钥或个人资料写入示例，接口仍会独立检查租户、记录和字段权限。
+
 ## 取值顺序
+
+页面显式配置的 Schema 来源优先于字段 JSON 内容中的 `@JsonSchema` / `JsonSchema`，包括类名、URL、内联 Schema 及 `:xxx` 引用。非空显式来源无法解析时使用普通 JSON 编辑器，不由数据中的其他来源静默覆盖；可解析的来源加载失败时显示错误并阻止提交。没有显式来源时，使用 JSON 内有效的自描述 Schema 值。
+
+显式来源为 `:xxx` 时按以下顺序解析：
 
 1. 读取当前记录中与目标字段同层的自有 `xxx` 属性。值可以是 `class:` Java 类型、`url:` 地址或内联 JSON Schema。
 2. 同层值缺失、为空或无效时，读取目标字段 JSON 对象内容中的自有 `xxx` 属性。目标字段为 JSON 文本时，先将文本解析为 JSON 对象。

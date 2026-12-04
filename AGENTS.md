@@ -1,3 +1,5 @@
+[2026-12-05 JSON 编辑器与组织用户摘要发布记录](docs/releases/20261205-json-org-summary.md)说明版本、验证与边界。
+
 [2026-12-04 主题悬停与深色模式发布记录](docs/releases/20261204-theme-hover.md)说明版本、验证与发布边界。
 
 [2026-12-01 报表布局与装饰图表发布记录](docs/releases/20261201-report-decoration.md)说明版本和验证边界。

@@ -14,7 +14,7 @@
 
 [标准 CRUD 填写模式接入指南](docs/crud-brief-form.md)说明简要、向导、快捷与普通模式、权限过滤和状态保留。
 
-JSON Schema 编辑器的 `:xxx` 属性引用见 [使用指南](docs/json-schema-editor-reference.md)。
+JSON Schema 编辑器的显式来源、自描述数据和 `:xxx` 属性引用见 [使用指南](docs/json-schema-editor-reference.md)。
 
 角色与用户数据权限分配的操作与继承语义见 [数据权限分配使用指南](docs/data-permission-checklist.md)。
 

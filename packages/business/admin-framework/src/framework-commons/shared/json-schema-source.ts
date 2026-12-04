@@ -113,13 +113,18 @@ export function getJsonSchemaSourceInput(
     return undefined;
   }
 
-  // 未声明显式属性引用的字段沿用 JSON 内容元数据的解析顺序。
+  // 显式配置的来源始终优先；非空但无效时保持失败关闭，不被数据覆盖。
+  if (hasJsonSchemaSourceInput(fieldInput)) {
+    return fieldInput;
+  }
+
+  // 未配置来源时使用 JSON 内容中的自描述编辑器。
   const valueInput = getJsonValueJsonSchemaInput(value);
   if (hasJsonSchemaSourceInput(valueInput)) {
     return valueInput;
   }
 
-  return hasJsonSchemaSourceInput(fieldInput) ? fieldInput : undefined;
+  return undefined;
 }
 
 export function hasCrudFieldJsonSchema(
