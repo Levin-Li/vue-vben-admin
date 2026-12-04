@@ -16,6 +16,7 @@ describe('系统主题配置', () => {
   it('仅经典预设使用经典式侧栏，其他主题默认卡片式', () => {
     const initial = structuredClone(defaultPreferences);
     initial.navigation.visualStyle = 'minimal';
+    initial.sidebar.width = 197;
     for (const preset of [
       'default',
       'cloud-blue',
@@ -28,6 +29,7 @@ describe('系统主题配置', () => {
       const value = createSystemThemePreset(initial, preset);
       expect(value.navigation.visualStyle).toBe('floating');
       expect(value.sidebar).toMatchObject({
+        width: 260,
         marginTop: 6,
         marginRight: 8,
         marginBottom: 6,
@@ -69,6 +71,7 @@ describe('系统主题配置', () => {
     const classic = createSystemThemePreset(initial, 'classic');
     expect(classic.navigation.visualStyle).toBe('minimal');
     expect(classic.sidebar.radiusTopLeft).toBe(0);
+    expect(classic.sidebar.width).toBe(260);
     expect(classic.header).toMatchObject({
       marginTop: 0,
       marginRight: 0,
@@ -123,7 +126,7 @@ describe('系统主题配置', () => {
     expect(
       buildSystemThemeUpdate(result, defaultPreferences, 'classic')?.theme
         .layoutStandardVersion,
-    ).toBe(4);
+    ).toBe(5);
   });
   it('只更新旧版非经典主题的标签栏上边距', () => {
     const old = structuredClone(defaultPreferences);
@@ -155,6 +158,31 @@ describe('系统主题配置', () => {
     const result = migrateThemeLayoutStandard(old);
     expect(result.tabbar.marginTop).toBe(9);
     expect(result.theme.systemPreset).toBe('classic');
+  });
+  it('所有已保存主题一次性设置宽度，保留其他值和后续自定义', () => {
+    const old = structuredClone(defaultPreferences);
+    old.theme.layoutStandardVersion = 4;
+    old.theme.systemPreset = 'classic';
+    old.sidebar.width = 301;
+    old.sidebar.marginLeft = 13;
+    const classic = createSystemThemePreset(old, 'classic');
+    classic.sidebar.width = 210;
+    classic.sidebar.marginLeft = 4;
+    const blue = createSystemThemePreset(old, 'cloud-blue');
+    blue.sidebar.width = 180;
+    blue.sidebar.marginLeft = 17;
+    old.theme.systemSnapshots = { classic, 'cloud-blue': blue };
+    const result = migrateThemeLayoutStandard(old);
+    expect(result.sidebar).toMatchObject({ width: 260, marginLeft: 13 });
+    expect(result.theme.systemSnapshots?.classic?.sidebar).toMatchObject({
+      width: 260,
+      marginLeft: 4,
+    });
+    expect(result.theme.systemSnapshots?.['cloud-blue']?.sidebar).toMatchObject(
+      { width: 260, marginLeft: 17 },
+    );
+    result.sidebar.width = 288;
+    expect(migrateThemeLayoutStandard(result).sidebar.width).toBe(288);
   });
   it('浅蓝和晴空橙分别保存配色，重置不影响其他主题', () => {
     const manager = new PreferenceManager();

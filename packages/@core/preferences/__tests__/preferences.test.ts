@@ -89,6 +89,35 @@ describe('preferences', () => {
     expect(preferenceManager.getPreferences()).toEqual(expected);
   });
 
+  it('表格悬停自定义开启和关闭时更新并清除样式', () => {
+    const current = structuredClone(defaultPreferences);
+    updateCSSVariables(current);
+    expect(
+      document.documentElement.classList.contains('custom-table-row-hover'),
+    ).toBe(false);
+    current.theme.tableRowHoverColorCustom = true;
+    current.theme.tableRowHoverColor = '#c0d0e0';
+    updateCSSVariables(current);
+    expect(
+      document.documentElement.classList.contains('custom-table-row-hover'),
+    ).toBe(true);
+    expect(
+      document.documentElement.style.getPropertyValue(
+        '--custom-table-row-hover-color',
+      ),
+    ).toBe('#c0d0e0');
+    current.theme.tableRowHoverColorCustom = false;
+    updateCSSVariables(current);
+    expect(
+      document.documentElement.classList.contains('custom-table-row-hover'),
+    ).toBe(false);
+    expect(
+      document.documentElement.style.getPropertyValue(
+        '--custom-table-row-hover-color',
+      ),
+    ).toBe('');
+  });
+
   it('updates theme mode correctly', () => {
     preferenceManager.updatePreferences({
       theme: {
@@ -162,6 +191,25 @@ describe('preferences', () => {
     expect(
       document.documentElement.style.getPropertyValue('--footer-background'),
     ).toBe('hsl(210, 65%, 20%)');
+  });
+
+  it('深色模式停用底栏自定义背景，浅色模式恢复', () => {
+    const current = structuredClone(defaultPreferences);
+    current.footer.backgroundColorCustom = true;
+    current.footer.backgroundColor = '#ffffff';
+    current.theme.mode = 'light';
+    updateCSSVariables(current);
+    expect(document.documentElement.style.getPropertyValue('--footer-background')).not.toBe('');
+    current.theme.mode = 'dark';
+    updateCSSVariables(current);
+    expect(document.documentElement.style.getPropertyValue('--footer-background')).toBe('');
+    expect(current.footer.backgroundColorCustom).toBe(true);
+    current.theme.mode = 'auto';
+    updateCSSVariables(current);
+    expect(document.documentElement.style.getPropertyValue('--footer-background')).toBe('');
+    current.theme.mode = 'light';
+    updateCSSVariables(current);
+    expect(document.documentElement.style.getPropertyValue('--footer-background')).not.toBe('');
   });
 
   it('uses frontend fallback styles when footer shell overrides are unset', () => {

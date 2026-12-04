@@ -45,6 +45,7 @@ import {
 import { LayoutTabbar } from './tabbar';
 import LocalFavorites from './menu/local-favorites.vue';
 import { resolveSidebarMenuTheme } from './menu/sidebar-menu-theme';
+import { automaticMenuHoverColor } from './menu/automatic-menu-hover-color';
 import {
   mixedFavoritesEntry,
   mixedFavoritesPath,
@@ -175,12 +176,39 @@ const headerMenuStyle = computed((): CSSProperties => {
 });
 
 const sidebarMenuStyleColors = computed(() => {
+  // 用户自定义优先，自动模式基于实际菜单底色与主题选中色。
+  // 显式订阅主题参数，确保主题色或模式变化后重新计算。
+  void preferences.theme.colorPrimary;
+  void preferences.theme.builtinType;
+  void preferences.theme.mode;
+  const rootColors = getComputedStyle(document.documentElement);
+  const automaticBackground =
+    !isDark.value && preferences.theme.sidebarMenuBackgroundColorCustom
+      ? resolveBackgroundColor(
+          preferences.theme.sidebarMenuBackgroundColor,
+          preferences.theme.sidebarMenuBackgroundColorTransparency,
+        )
+      : !isDark.value && sidebarTheme.value === 'dark'
+        ? resolveBackgroundColor(
+            preferences.theme.semiDarkSidebarColor,
+            preferences.theme.semiDarkSidebarColorTransparency,
+          )
+        : `hsl(${rootColors.getPropertyValue('--sidebar').trim()})`;
+  const effectivePrimary = `hsl(${rootColors.getPropertyValue('--primary').trim()})`;
+  // 侧栏的明暗和文字色独立于页面，浅色页面也可能使用深色侧栏。
+  const isDarkMenu = new TinyColor(automaticBackground.replace(/deg\b/g, '')).isDark();
+  const menuForeground = isDarkMenu
+    ? '#ffffff'
+    : `hsl(${rootColors.getPropertyValue('--foreground').trim()})`;
+  const hoverBackground = !isDark.value && preferences.theme.sidebarMenuHoverColorCustom
+    ? convertToHslCssVar(preferences.theme.sidebarMenuHoverColor)
+    : automaticMenuHoverColor(automaticBackground, effectivePrimary, isDarkMenu, menuForeground);
   if (
     isDark.value ||
     (sidebarTheme.value !== 'dark' &&
       !preferences.theme.sidebarMenuBackgroundColorCustom)
   ) {
-    return {};
+    return { hoverBackground };
   }
 
   const menuBackgroundColor = preferences.theme.sidebarMenuBackgroundColorCustom
@@ -195,9 +223,7 @@ const sidebarMenuStyleColors = computed(() => {
 
   return {
     background: convertToHslCssVar(menuBackgroundColor),
-    hoverBackground: convertToHslCssVar(
-      new TinyColor(menuBackgroundColor).brighten(7).toHslString(),
-    ),
+    hoverBackground,
     darkBackground: new TinyColor(menuBackgroundColor).isDark(),
   };
 });
@@ -257,7 +283,7 @@ const baseBackgroundColor = computed(() => {
 });
 
 const contentBackgroundColor = computed(() => {
-  if (!preferences.theme.contentBackgroundColorCustom) {
+  if (isDark.value || !preferences.theme.contentBackgroundColorCustom) {
     return 'transparent';
   }
 
@@ -268,7 +294,7 @@ const contentBackgroundColor = computed(() => {
 });
 
 const tabbarBackgroundColor = computed(() => {
-  if (!preferences.tabbar.backgroundColorCustom) {
+  if (isDark.value || !preferences.tabbar.backgroundColorCustom) {
     return 'hsl(var(--background))';
   }
 
@@ -279,7 +305,16 @@ const tabbarBackgroundColor = computed(() => {
 });
 
 const baseLayoutStyle = computed((): CSSProperties => {
-  return { backgroundColor: baseBackgroundColor.value };
+  void preferences.theme.builtinType;
+  void preferences.theme.mode;
+  const colors = getComputedStyle(document.documentElement);
+  const background = `hsl(${colors.getPropertyValue('--background').trim()})`;
+  const foreground = `hsl(${colors.getPropertyValue('--foreground').trim()})`;
+  // 表格自动色按与菜单一致的对比度规则计算，保留较低的提亮幅度。
+  return {
+    backgroundColor: baseBackgroundColor.value,
+    ...(isDark.value ? { '--dark-table-row-hover-color': `hsl(${automaticMenuHoverColor(background, background, true, foreground, 4)})` } : {}),
+  };
 });
 
 const logoClass = computed(() => {

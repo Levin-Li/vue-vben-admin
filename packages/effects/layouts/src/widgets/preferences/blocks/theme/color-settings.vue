@@ -8,6 +8,8 @@ import { $t } from '@vben/runtime/locales';
 import {
   BUILT_IN_THEME_PRESETS,
   preferencesManager,
+  preferences,
+  updatePreferences,
 } from '@vben-core/foundation/preferences';
 import { convertToHsl, TinyColor } from '@vben/runtime/utils';
 
@@ -29,6 +31,8 @@ type ColorTarget =
   | 'headerMenuBackground'
   | 'headerMenuTheme'
   | 'menuBackground'
+  | 'menuHover'
+  | 'tableHover'
   | 'primary'
   | 'sidebar'
   | 'success'
@@ -168,6 +172,12 @@ const activeColor = computed(() => {
     }
     case 'menuBackground': {
       return themeSidebarMenuBackgroundColor.value;
+    }
+    case 'menuHover': {
+      return preferences.theme.sidebarMenuHoverColor;
+    }
+    case 'tableHover': {
+      return preferences.theme.tableRowHoverColor;
     }
     case 'sidebar': {
       return themeSemiDarkSidebarColor.value;
@@ -350,6 +360,12 @@ function getColorTargetLabel(target: ColorTarget) {
     }
     case 'menuBackground': {
       return $t('preferences.theme.navigationMenuBackgroundColor');
+    }
+    case 'menuHover': {
+      return '菜单项悬停颜色';
+    }
+    case 'tableHover': {
+      return '表格行悬停颜色';
     }
     case 'sidebar': {
       return $t('preferences.theme.darkSidebarColor');
@@ -604,6 +620,15 @@ function resetThemeColors() {
     return;
   }
 
+  if (activeTarget.value === 'menuHover') {
+    editorColor.value = initialTheme.sidebarMenuHoverColor;
+    return;
+  }
+  if (activeTarget.value === 'tableHover') {
+    editorColor.value = initialTheme.tableRowHoverColor;
+    return;
+  }
+
   if (activeTarget.value === 'menuBackground') {
     editorColor.value = initialTheme.sidebarMenuBackgroundColor;
     return;
@@ -697,6 +722,14 @@ watch(
       case 'menuBackground': {
         themeSidebarMenuBackgroundColor.value = value;
 
+        break;
+      }
+      case 'menuHover': {
+        updatePreferences({ theme: { sidebarMenuHoverColor: value } });
+        break;
+      }
+      case 'tableHover': {
+        updatePreferences({ theme: { tableRowHoverColor: value } });
         break;
       }
       case 'sidebar': {

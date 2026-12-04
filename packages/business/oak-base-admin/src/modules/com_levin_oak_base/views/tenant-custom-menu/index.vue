@@ -1227,19 +1227,25 @@ function closeLayoutAdjuster() {
                     <span class="block min-w-0 flex-1 truncate">
                       {{ dataRef.title }}
                     </span>
-                    <Tooltip title="点击添加到右侧选中的节点">
-                      <Button
-                        class="absolute right-1 top-1/2 hidden !size-7 shrink-0 -translate-y-1/2 items-center justify-center !p-0 group-hover:inline-flex"
-                        size="small"
-                        type="text"
-                        @mouseenter="sourceAddActionHoverKey = dataRef.key"
-                        @mouseleave="sourceAddActionHoverKey = undefined"
-                        @mousedown.stop
-                        @click.stop="addMenu(dataRef)"
-                      >
-                        <IconifyIcon class="size-4" icon="lucide:arrow-right" />
-                      </Button>
-                    </Tooltip>
+                    <!-- 居中由外层负责，按钮自身的悬停动效不会覆盖定位。 -->
+                    <div class="absolute inset-y-0 right-1 flex items-center">
+                      <Tooltip title="点击添加到右侧选中的节点">
+                        <Button
+                          class="hidden !size-7 shrink-0 items-center justify-center !p-0 group-hover:inline-flex"
+                          size="small"
+                          type="text"
+                          @mouseenter="sourceAddActionHoverKey = dataRef.key"
+                          @mouseleave="sourceAddActionHoverKey = undefined"
+                          @mousedown.stop
+                          @click.stop="addMenu(dataRef)"
+                        >
+                          <IconifyIcon
+                            class="size-4"
+                            icon="lucide:arrow-right"
+                          />
+                        </Button>
+                      </Tooltip>
+                    </div>
                   </div>
                 </Tooltip>
               </template>

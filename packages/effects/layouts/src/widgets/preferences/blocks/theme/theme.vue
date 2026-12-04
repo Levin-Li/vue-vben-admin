@@ -9,6 +9,8 @@ import { MoonStar, Sun, SunMoon } from '@vben/runtime/icons';
 import { $t } from '@vben/runtime/locales';
 import {
   BUILT_IN_THEME_PRESETS,
+  preferences,
+  updatePreferences,
   usePreferences,
 } from '@vben-core/foundation/preferences';
 import { TinyColor } from '@vben/runtime/utils';
@@ -28,6 +30,8 @@ type ThemeColorTarget =
   | 'headerMenuBackground'
   | 'headerMenuTheme'
   | 'menuBackground'
+  | 'menuHover'
+  | 'tableHover'
   | 'tabbarBackground';
 
 defineOptions({
@@ -141,7 +145,49 @@ const navigationGradientCrudDetailFormEnabled = defineModel<boolean>(
   'navigationGradientCrudDetailFormEnabled',
 );
 
-const { layout } = usePreferences();
+// 悬停颜色属于当前主题，随主题快照保存和恢复。
+const menuHoverCustom = computed({
+  get: () => !isDark.value && preferences.theme.sidebarMenuHoverColorCustom === true,
+  set: (value: boolean) =>
+    !isDark.value && updatePreferences({ theme: { sidebarMenuHoverColorCustom: value } }),
+});
+const tableHoverCustom = computed({
+  get: () => !isDark.value && preferences.theme.tableRowHoverColorCustom === true,
+  set: (value: boolean) =>
+    !isDark.value && updatePreferences({ theme: { tableRowHoverColorCustom: value } }),
+});
+const menuHoverColor = computed({
+  get: () =>
+    new TinyColor(
+      preferences.theme.sidebarMenuHoverColor || '#dbeafe',
+    ).toHexString(),
+  set: (value: string) =>
+    updatePreferences({ theme: { sidebarMenuHoverColor: value } }),
+});
+const tableHoverColor = computed({
+  get: () =>
+    new TinyColor(
+      preferences.theme.tableRowHoverColor || '#f5f5f5',
+    ).toHexString(),
+  set: (value: string) =>
+    updatePreferences({ theme: { tableRowHoverColor: value } }),
+});
+
+const { layout, isDark } = usePreferences();
+
+// 深色模式暂停浅色背景，切回浅色时保留用户配置。
+function lightBackgroundSetting(setting: { value: boolean | undefined }) {
+  return computed({
+    get: () => !isDark.value && setting.value === true,
+    set: (value: boolean) => { if (!isDark.value) setting.value = value; },
+  });
+}
+const lightBaseBackground = lightBackgroundSetting(themeBaseBackgroundColorCustom);
+const lightContentBackground = lightBackgroundSetting(themeContentBackgroundColorCustom);
+const lightTabbarBackground = lightBackgroundSetting(tabbarBackgroundColorCustom);
+const lightFooterBackground = lightBackgroundSetting(footerBackgroundColorCustom);
+const lightMenuBackground = lightBackgroundSetting(themeSidebarMenuBackgroundColorCustom);
+const lightGradientEnabled = lightBackgroundSetting(navigationGradientEnabled);
 
 const semiDarkSidebarColorName = computed(() =>
   getColorPresetName(themeSemiDarkSidebarColor.value),
@@ -315,7 +361,8 @@ function openColorSettings(target: 'header' | 'sidebar' | ThemeColorTarget) {
       动效时长（毫秒）
     </NumberFieldItem>
     <NavigationVisualStyle
-      v-model:navigation-gradient-enabled="navigationGradientEnabled"
+      :disabled="isDark"
+      v-model:navigation-gradient-enabled="lightGradientEnabled"
       v-model:navigation-gradient-start-color="navigationGradientStartColor"
       v-model:navigation-gradient-start-color-enabled="
         navigationGradientStartColorEnabled
@@ -364,7 +411,8 @@ function openColorSettings(target: 'header' | 'sidebar' | ThemeColorTarget) {
     />
 
     <SwitchItem
-      v-model="themeBaseBackgroundColorCustom"
+      v-model="lightBaseBackground"
+      :disabled="isDark"
       shortcut-class="semi-dark-shortcut"
     >
       {{ $t('preferences.theme.baseBackgroundColor') }}
@@ -376,7 +424,7 @@ function openColorSettings(target: 'header' | 'sidebar' | ThemeColorTarget) {
       <template #shortcut>
         <button
           :aria-label="$t('preferences.theme.baseBackgroundColor')"
-          :disabled="!themeBaseBackgroundColorCustom"
+          :disabled="isDark || !themeBaseBackgroundColorCustom"
           class="navigation-menu-color-preview"
           type="button"
           @click.stop="openColorSettings('baseBackground')"
@@ -387,7 +435,8 @@ function openColorSettings(target: 'header' | 'sidebar' | ThemeColorTarget) {
     </SwitchItem>
 
     <SwitchItem
-      v-model="themeContentBackgroundColorCustom"
+      v-model="lightContentBackground"
+      :disabled="isDark"
       shortcut-class="semi-dark-shortcut"
     >
       {{ $t('preferences.theme.contentBackgroundColor') }}
@@ -399,7 +448,7 @@ function openColorSettings(target: 'header' | 'sidebar' | ThemeColorTarget) {
       <template #shortcut>
         <button
           :aria-label="$t('preferences.theme.contentBackgroundColor')"
-          :disabled="!themeContentBackgroundColorCustom"
+          :disabled="isDark || !themeContentBackgroundColorCustom"
           class="navigation-menu-color-preview"
           type="button"
           @click.stop="openColorSettings('contentBackground')"
@@ -412,7 +461,8 @@ function openColorSettings(target: 'header' | 'sidebar' | ThemeColorTarget) {
     </SwitchItem>
 
     <SwitchItem
-      v-model="tabbarBackgroundColorCustom"
+      v-model="lightTabbarBackground"
+      :disabled="isDark"
       shortcut-class="semi-dark-shortcut"
     >
       {{ $t('preferences.tabbar.backgroundColor') }}
@@ -424,7 +474,7 @@ function openColorSettings(target: 'header' | 'sidebar' | ThemeColorTarget) {
       <template #shortcut>
         <button
           :aria-label="$t('preferences.tabbar.backgroundColor')"
-          :disabled="!tabbarBackgroundColorCustom"
+          :disabled="isDark || !tabbarBackgroundColorCustom"
           class="navigation-menu-color-preview"
           type="button"
           @click.stop="openColorSettings('tabbarBackground')"
@@ -466,8 +516,44 @@ function openColorSettings(target: 'header' | 'sidebar' | ThemeColorTarget) {
         </button>
       </template>
     </SwitchItem>
+    <!-- 菜单默认跟随主题色；表格默认沿用原有悬停样式。 -->
+    <SwitchItem v-model="menuHoverCustom" :disabled="isDark" shortcut-class="semi-dark-shortcut">
+      菜单项悬停颜色
+      <template #before-switch
+        ><span class="semi-dark-color-name">自定义</span></template
+      >
+      <template #shortcut>
+        <button
+          type="button"
+          aria-label="菜单项悬停颜色"
+          :disabled="!menuHoverCustom"
+          class="navigation-menu-color-preview"
+          @click.stop="openColorSettings('menuHover')"
+        >
+          <span :style="{ backgroundColor: menuHoverColor }"></span>
+        </button>
+      </template>
+    </SwitchItem>
+    <SwitchItem v-model="tableHoverCustom" :disabled="isDark" shortcut-class="semi-dark-shortcut">
+      表格行悬停颜色
+      <template #before-switch
+        ><span class="semi-dark-color-name">自定义</span></template
+      >
+      <template #shortcut>
+        <button
+          type="button"
+          aria-label="表格行悬停颜色"
+          :disabled="!tableHoverCustom"
+          class="navigation-menu-color-preview"
+          @click.stop="openColorSettings('tableHover')"
+        >
+          <span :style="{ backgroundColor: tableHoverColor }"></span>
+        </button>
+      </template>
+    </SwitchItem>
     <SwitchItem
-      v-model="themeSidebarMenuBackgroundColorCustom"
+      v-model="lightMenuBackground"
+      :disabled="isDark"
       shortcut-class="semi-dark-shortcut"
     >
       {{ $t('preferences.theme.navigationMenuBackgroundColor') }}
@@ -479,7 +565,7 @@ function openColorSettings(target: 'header' | 'sidebar' | ThemeColorTarget) {
       <template #shortcut>
         <button
           :aria-label="$t('preferences.theme.navigationMenuBackgroundColor')"
-          :disabled="!themeSidebarMenuBackgroundColorCustom"
+          :disabled="isDark || !themeSidebarMenuBackgroundColorCustom"
           class="navigation-menu-color-preview"
           type="button"
           @click.stop="openColorSettings('menuBackground')"
@@ -591,7 +677,8 @@ function openColorSettings(target: 'header' | 'sidebar' | ThemeColorTarget) {
     </SwitchItem>
 
     <SwitchItem
-      v-model="footerBackgroundColorCustom"
+      v-model="lightFooterBackground"
+      :disabled="isDark"
       shortcut-class="semi-dark-shortcut"
     >
       {{ $t('preferences.footer.backgroundColor') }}
@@ -602,7 +689,7 @@ function openColorSettings(target: 'header' | 'sidebar' | ThemeColorTarget) {
       </template>
       <template #shortcut>
         <button
-          :disabled="!footerBackgroundColorCustom"
+          :disabled="isDark || !footerBackgroundColorCustom"
           class="navigation-menu-color-preview"
           type="button"
           @click.stop="openColorSettings('footerBackground')"

@@ -97,7 +97,7 @@ class PreferenceManager {
     // 老缓存一次性应用新的主题布局，之后保留用户的再次调整。
     if (
       cachedPreferences.theme &&
-      cachedPreferences.theme.layoutStandardVersion !== 4
+      cachedPreferences.theme.layoutStandardVersion !== 5
     ) {
       mergedPreference.theme.layoutStandardVersion =
         cachedPreferences.theme.layoutStandardVersion;
@@ -142,7 +142,7 @@ class PreferenceManager {
     const migrateLayout =
       completePreferences &&
       updates.app?.accessMode !== undefined &&
-      updates.theme?.layoutStandardVersion !== 4;
+      updates.theme?.layoutStandardVersion !== 5;
     if (completePreferences) {
       updates = migrateSystemThemePreferences(
         migrateSidebarPreferences(updates),

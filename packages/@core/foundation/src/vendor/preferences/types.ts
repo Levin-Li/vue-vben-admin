@@ -484,6 +484,12 @@ interface ThemePreferences {
   semiDarkSidebarColorTransparency: number;
   /** 是否开启半深色子菜单（只在theme='light'时生效） */
   semiDarkSidebarSub: boolean;
+  /** 菜单悬停自定义颜色及开关 */
+  sidebarMenuHoverColor: string;
+  sidebarMenuHoverColorCustom: boolean;
+  /** 表格行悬停自定义颜色及开关 */
+  tableRowHoverColor: string;
+  tableRowHoverColorCustom: boolean;
   /** 深色侧边栏菜单背景颜色 */
   sidebarMenuBackgroundColor: string;
   /** 是否自定义深色侧边栏菜单背景颜色 */

@@ -32,6 +32,7 @@ import { useAccessStore, useUserStore } from '@vben/runtime/stores';
 import {
   preferences,
   resolveBackgroundColor,
+  usePreferences,
 } from '@vben-core/foundation/preferences';
 
 import {
@@ -325,13 +326,15 @@ const userDropdownDescription = computed(() => {
     ''
   );
 });
+const { isDark } = usePreferences();
+
 const navigationThemeClass = computed(() => [
   getNavigationVisualThemeClass(preferences.navigation.visualStyle),
   ...(preferences.theme.systemPreset !== 'classic'
     ? ['admin-system-theme-card']
     : ['admin-system-theme-classic']),
-  ...getNavigationGradientClasses(preferences.navigation),
-  ...(preferences.navigation.gradientEnabled &&
+  ...(isDark.value ? [] : getNavigationGradientClasses(preferences.navigation)),
+  ...(!isDark.value && preferences.navigation.gradientEnabled &&
   preferences.navigation.gradientSidebarEnabled &&
   preferences.theme.sidebarMenuBackgroundColorCustom
     ? ['admin-navigation-theme-gradient-custom-menu']
@@ -1610,7 +1613,6 @@ watch(
   --menu-background-color: transparent !important;
   --sidebar-menu-active-background-color: transparent !important;
   --sidebar-menu-background-color: transparent !important;
-  --sidebar-menu-hover-background-color: transparent !important;
   background: transparent !important;
 }
 
@@ -1671,11 +1673,7 @@ watch(
       .vben-menu.is-vertical
       .vben-sub-menu-content:not(.is-active):hover
   ) {
-  background: linear-gradient(
-    125deg,
-    hsl(var(--primary) / 14%) 0%,
-    hsl(var(--primary) / 7%) 100%
-  ) !important;
+  background: hsl(var(--sidebar-menu-hover-background-color, var(--primary) / 7.5%)) !important;
   border-color: transparent;
   border-radius: 9999px;
 }

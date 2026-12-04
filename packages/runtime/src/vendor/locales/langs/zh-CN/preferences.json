@@ -152,7 +152,7 @@
   },
   "theme": {
     "title": "主题",
-    "radius": "圆角",
+    "radius": "圆角比例",
     "fontSize": "基础字号",
     "fontFamily": "字体",
     "fontFamilyTip": "例如：PingFang SC, Microsoft YaHei, sans-serif",

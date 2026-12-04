@@ -483,6 +483,8 @@ function openColorSettings(
     | 'headerMenuBackground'
     | 'headerMenuTheme'
     | 'menuBackground'
+    | 'menuHover'
+    | 'tableHover'
     | 'primary'
     | 'sidebar'
     | 'tabbarBackground'
@@ -743,6 +745,7 @@ function openColorSettings(
             </Block>
             <Block :title="$t('preferences.theme.radius')">
               <Radius v-model="themeRadius" />
+              <p class="text-muted-foreground mt-2 text-xs">影响按钮、选择器等控件的圆角。</p>
             </Block>
             <Block :title="$t('preferences.theme.fontSize')">
               <FontSize v-model="themeFontSize" />

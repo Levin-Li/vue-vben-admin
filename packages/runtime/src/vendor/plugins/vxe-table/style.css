@@ -32,9 +32,15 @@
   /* table */
   --vxe-ui-table-header-background-color: hsl(var(--accent));
   --vxe-ui-table-border-color: hsl(var(--border));
-  --vxe-ui-table-row-hover-background-color: hsl(var(--accent-hover));
+  --vxe-ui-table-row-hover-background-color: var(
+    --custom-table-row-hover-color,
+    hsl(var(--accent-hover))
+  );
   --vxe-ui-table-row-striped-background-color: hsl(var(--accent) / 60%);
-  --vxe-ui-table-row-hover-striped-background-color: hsl(var(--accent));
+  --vxe-ui-table-row-hover-striped-background-color: var(
+    --custom-table-row-hover-color,
+    hsl(var(--accent))
+  );
   --vxe-ui-table-row-radio-checked-background-color: hsl(var(--accent));
   --vxe-ui-table-row-hover-radio-checked-background-color: hsl(
     var(--accent-hover)
@@ -114,4 +120,31 @@
 
 .vxe-grid--layout-body-content-wrapper {
   overflow: hidden;
+}
+
+/* 仅自定义悬停色启用时覆盖 Ant 表格普通行，保持选中行状态。 */
+:root.custom-table-row-hover
+  .ant-table-tbody
+  > tr:not(.ant-table-row-selected):hover
+  > td,
+:root.custom-table-row-hover
+  .ant-table-tbody
+  > tr:not(.ant-table-row-selected)
+  > td.ant-table-cell-row-hover {
+  background-color: var(--custom-table-row-hover-color) !important;
+}
+
+/* 深色表格采用菜单相同的背景提亮方式，幅度稍低。 */
+:root.dark {
+  --dark-table-row-hover-color: hsl(from hsl(var(--background)) h s calc(l + 4));
+}
+
+:root.dark .ant-table-tbody > tr:not(.ant-table-row-selected):hover > td,
+:root.dark .ant-table-tbody > tr:not(.ant-table-row-selected) > td.ant-table-cell-row-hover {
+  background-color: var(--dark-table-row-hover-color) !important;
+}
+
+:root.dark .vxe-grid {
+  --vxe-ui-table-row-hover-background-color: var(--dark-table-row-hover-color);
+  --vxe-ui-table-row-hover-striped-background-color: var(--dark-table-row-hover-color);
 }

@@ -132,6 +132,20 @@ function updateCSSVariables(preferences: Preferences) {
     );
   }
 
+  // 表格悬停色仅在启用自定义时覆盖组件默认值。
+  root.classList.toggle(
+    'custom-table-row-hover',
+    !isDarkTheme(theme.mode) && theme.tableRowHoverColorCustom === true,
+  );
+  if (!isDarkTheme(theme.mode) && theme.tableRowHoverColorCustom && theme.tableRowHoverColor) {
+    root.style.setProperty(
+      '--custom-table-row-hover-color',
+      theme.tableRowHoverColor,
+    );
+  } else {
+    root.style.removeProperty('--custom-table-row-hover-color');
+  }
+
   updateHeaderMenuThemeVariables(preferences);
   updateFooterBackgroundVariable(preferences);
 }
@@ -165,7 +179,7 @@ function updateFooterBackgroundVariable(preferences: Preferences) {
     footer.radiusBottomLeft,
   );
 
-  if (!footer.backgroundColorCustom) {
+  if (isDarkTheme(preferences.theme.mode) || !footer.backgroundColorCustom) {
     root.style.removeProperty('--footer-background');
     return;
   }

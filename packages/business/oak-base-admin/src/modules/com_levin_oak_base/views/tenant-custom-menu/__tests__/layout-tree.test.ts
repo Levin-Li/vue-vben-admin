@@ -533,7 +533,7 @@ describe('menu display layout tree', () => {
     );
     expect(adjusterSource).toContain('block min-w-0 flex-1 truncate');
     expect(adjusterSource).toContain(
-      'absolute right-1 top-1/2 hidden !size-7 shrink-0 -translate-y-1/2',
+      'absolute inset-y-0 right-1 flex items-center',
     );
   });
 
@@ -690,7 +690,10 @@ describe('menu display layout tree', () => {
     );
     expect(adjusterSource).toMatch(/hidden[^"\n]*group-hover:inline-flex/);
     expect(adjusterSource).toContain(
-      '!size-7 shrink-0 -translate-y-1/2 items-center justify-center !p-0',
+      '!size-7 shrink-0 items-center justify-center !p-0',
+    );
+    expect(adjusterSource).toContain(
+      'absolute inset-y-0 right-1 flex items-center',
     );
     expect(adjusterSource).toContain('sourceAddActionHoverKey');
     expect(adjusterSource).toContain('点击添加到右侧选中的节点');

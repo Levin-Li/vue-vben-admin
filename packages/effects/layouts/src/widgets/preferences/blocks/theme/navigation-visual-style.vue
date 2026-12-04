@@ -9,6 +9,8 @@ defineOptions({
   name: 'PreferenceNavigationVisualStyle',
 });
 
+defineProps<{ disabled?: boolean }>();
+
 const navigationGradientEnabled = defineModel<boolean>(
   'navigationGradientEnabled',
 );
@@ -93,7 +95,7 @@ const crudHeaderGradientEnabled = computed({
 </script>
 
 <template>
-  <SwitchItem v-model="navigationGradientEnabled">开启渐变</SwitchItem>
+  <SwitchItem v-model="navigationGradientEnabled" :disabled="disabled">开启渐变</SwitchItem>
   <template v-if="navigationGradientEnabled">
     <!-- 起始色和过渡色可直接选取，点击即启用自定义颜色。 -->
     <div class="gradient-colors-row">

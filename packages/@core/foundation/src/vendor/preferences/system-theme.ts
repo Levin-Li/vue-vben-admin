@@ -240,14 +240,17 @@ export function createSystemThemePreset(
       sidebarMenuBackgroundColorTransparency: 0,
     };
   }
+  // 所有系统主题共享侧栏默认宽度，其他样式仍由各主题独立决定。
+  snapshot.sidebar.width = 260;
   return snapshot;
 }
 
-// 仅迁移布局间距和圆角，保留颜色、交互、尺寸和其他用户设置。
+// 按版本迁移主题布局，完成后保留用户的后续自定义。
 export function migrateThemeLayoutStandard(
   preferences: Preferences,
 ): Preferences {
-  if (preferences.theme.layoutStandardVersion === 4) return preferences;
+  const version = preferences.theme.layoutStandardVersion ?? 0;
+  if (version >= 5) return preferences;
   const standard = createSystemThemePreset(preferences, 'default');
   const geometryKeys = [
     'marginTop',
@@ -269,9 +272,12 @@ export function migrateThemeLayoutStandard(
     'contentRadiusBottomRight',
     'contentRadiusBottomLeft',
   ] as const;
-  const apply = (value: SystemThemeSnapshot): SystemThemeSnapshot => {
+  const apply = (
+    value: SystemThemeSnapshot,
+    classic: boolean,
+  ): SystemThemeSnapshot => {
     const result = structuredClone(value);
-    if (preferences.theme.layoutStandardVersion !== 3) {
+    if (!classic && version < 3) {
       for (const key of appKeys) result.app[key] = standard.app[key];
       for (const section of [
         'sidebar',
@@ -283,7 +289,7 @@ export function migrateThemeLayoutStandard(
           result[section][key] = standard[section][key];
       }
     }
-    if (preferences.theme.layoutStandardVersion !== 3) {
+    if (!classic && version < 3) {
       result.app.contentMarginTop = 6;
       result.app.contentMarginRight = 6;
       result.header.marginRight = 6;
@@ -292,18 +298,19 @@ export function migrateThemeLayoutStandard(
       result.tabbar.height = 40;
       result.tabbar.borderBottomWidth = 0;
     }
-    result.tabbar.marginTop = 0;
+    if (!classic && version < 4) result.tabbar.marginTop = 0;
+    result.sidebar.width = 260;
     return result;
   };
   const snapshots = { ...preferences.theme.systemSnapshots };
   for (const key of Object.keys(snapshots) as SystemThemePreset[]) {
-    if (key !== 'classic' && snapshots[key])
-      snapshots[key] = apply(snapshots[key]!);
+    if (snapshots[key])
+      snapshots[key] = apply(snapshots[key]!, key === 'classic');
   }
-  const current =
-    preferences.theme.systemPreset === 'classic'
-      ? captureSystemTheme(preferences)
-      : apply(captureSystemTheme(preferences));
+  const current = apply(
+    captureSystemTheme(preferences),
+    preferences.theme.systemPreset === 'classic',
+  );
   return {
     ...preferences,
     ...current,
@@ -312,7 +319,7 @@ export function migrateThemeLayoutStandard(
       ...current.theme,
       systemPreset: preferences.theme.systemPreset,
       systemSnapshots: snapshots,
-      layoutStandardVersion: 4,
+      layoutStandardVersion: 5,
     },
   };
 }
@@ -335,7 +342,12 @@ export function buildSystemThemeUpdate(
   return {
     ...next,
     theme: {
+      // 旧主题快照没有新增颜色字段时，使用默认值而非继承上一个主题。
       ...next.theme,
+      sidebarMenuHoverColor: next.theme.sidebarMenuHoverColor ?? initial.theme.sidebarMenuHoverColor,
+      sidebarMenuHoverColorCustom: next.theme.sidebarMenuHoverColorCustom ?? false,
+      tableRowHoverColor: next.theme.tableRowHoverColor ?? initial.theme.tableRowHoverColor,
+      tableRowHoverColorCustom: next.theme.tableRowHoverColorCustom ?? false,
       layoutStandardVersion: preferences.theme.layoutStandardVersion,
       systemPreset: target,
       systemSnapshots: snapshots,
