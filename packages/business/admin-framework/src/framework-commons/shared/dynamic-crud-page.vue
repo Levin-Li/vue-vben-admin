@@ -483,8 +483,8 @@ const EXPORT_TEMPLATE_SCOPE_OPTIONS = [
   { label: '组织共享', value: 'org' },
 ] as const;
 const TABLE_SECTION_HORIZONTAL_PADDING = 32;
-const TABLE_SECTION_VERTICAL_PADDING = 32;
-const TABLE_TOOLBAR_GAP = 12;
+const TABLE_SECTION_VERTICAL_PADDING = 28;
+const TABLE_TOOLBAR_GAP = 8;
 const TABLE_HEADER_HEIGHT = 56;
 const TABLE_PAGINATION_HEIGHT = 64;
 const LIST_TABLE_TABS_INITIAL_LEFT = 20;
@@ -9114,12 +9114,12 @@ watch(
 
       <div
         ref="listSectionRef"
-        class="vben-crud-section flex min-h-0 flex-1 flex-col overflow-hidden"
+        class="vben-crud-section vben-crud-list-section flex min-h-0 flex-1 flex-col overflow-hidden"
         :class="{ 'vben-crud-section--fullscreen': tableFullscreen }"
       >
         <div
           ref="listToolbarRef"
-          class="mb-3 flex flex-wrap items-center gap-2"
+          class="vben-crud-list-toolbar mb-3 flex flex-wrap items-center gap-2"
         >
           <div class="flex flex-wrap items-center gap-2">
             <slot

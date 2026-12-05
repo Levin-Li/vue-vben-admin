@@ -82,7 +82,7 @@ const customized = computed(() => {
           )
         "
       >
-        清除</button
+        恢复默认设置</button
       >）</span
     >
   </ToggleItem>

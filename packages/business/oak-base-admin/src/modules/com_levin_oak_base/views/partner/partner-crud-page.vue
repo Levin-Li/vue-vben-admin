@@ -52,6 +52,11 @@ function openCreateMode(mine: boolean, openCreate: () => void) {
 const pageConfig = computed<CrudPageConfig>(() => ({
   ...props.config,
   createButtonVisible: false,
+  // 仅个人供应伙伴建档标明自身信息，保留其他模式的原有标题。
+  createFormTitle:
+    mineMode.value && props.quickTarget === 'SupplierPartner'
+      ? '新增供应伙伴自身信息'
+      : props.config.createFormTitle,
   createPath: () =>
     mineMode.value && props.quickTarget
       ? `/${props.quickTarget}/saveMy${props.quickTarget}`

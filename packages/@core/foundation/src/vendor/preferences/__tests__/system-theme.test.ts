@@ -8,6 +8,7 @@ import { PreferenceManager } from '../preferences';
 import {
   buildSystemThemeResetUpdate,
   buildSystemThemeUpdate,
+  captureSystemTheme,
   createSystemThemePreset,
   migrateThemeLayoutStandard,
 } from '../system-theme';
@@ -343,6 +344,19 @@ describe('系统主题配置', () => {
     );
     expect(manager.getPreferences().theme.colorPrimary).toBe('#ee0000');
     expect(manager.getPreferences().sidebar.marginLeft).toBe(25);
+  });
+
+  it('恢复每个主题后当前设置与预设一致，自定义标记应消失', () => {
+    for (const preset of ['default', 'classic', 'cloud-blue', 'morning-orange'] as const) {
+      const manager = new PreferenceManager();
+      manager.updatePreferences({ theme: { systemPreset: preset, colorPrimary: '#123456' }, sidebar: { marginLeft: 31 } });
+      manager.updatePreferences(buildSystemThemeResetUpdate(manager.getPreferences(), defaultPreferences));
+      const current = captureSystemTheme(manager.getPreferences());
+      const expected = createSystemThemePreset(defaultPreferences, preset);
+      delete current.sidebar.styleSnapshots;
+      delete expected.sidebar.styleSnapshots;
+      expect(current).toEqual(expected);
+    }
   });
 
   it('旧偏好按既有导航风格归属系统主题，数值不丢失', () => {
