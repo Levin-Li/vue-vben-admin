@@ -66,7 +66,7 @@ export interface SystemThemeSnapshot {
   transition: TransitionPreferences;
 }
 
-// 只保存外观、布局和交互；账号、权限、语言、品牌和业务数据不属于主题。
+// 只保存外观、布局和交互；排除服务端序列化类型元数据及账号、权限等非主题数据。
 export function captureSystemTheme(
   preferences: Preferences,
 ): SystemThemeSnapshot {
@@ -89,7 +89,7 @@ export function captureSystemTheme(
       tabbar: preferences.tabbar,
       theme,
       transition: preferences.transition,
-    }),
+    }, (key, value) => key === '@type' ? undefined : value),
   ) as SystemThemeSnapshot;
 }
 

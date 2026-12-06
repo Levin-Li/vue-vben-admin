@@ -359,6 +359,26 @@ describe('系统主题配置', () => {
     }
   });
 
+  it('服务端序列化元数据不应让恢复后的主题被误判为自定义', () => {
+    const manager = new PreferenceManager();
+    manager.updatePreferences({
+      theme: { systemPreset: 'morning-orange', colorPrimary: '#123456', '@type': 'java.util.LinkedHashMap' },
+      sidebar: { marginLeft: 31, '@type': 'java.util.LinkedHashMap' },
+      header: { '@type': 'java.util.LinkedHashMap' },
+      footer: { '@type': 'java.util.LinkedHashMap' },
+      breadcrumb: { '@type': 'java.util.LinkedHashMap' },
+      navigation: { '@type': 'java.util.LinkedHashMap' },
+      tabbar: { '@type': 'java.util.LinkedHashMap' },
+      transition: { '@type': 'java.util.LinkedHashMap' },
+    } as any);
+    manager.updatePreferences(buildSystemThemeResetUpdate(manager.getPreferences(), defaultPreferences));
+    const current = captureSystemTheme(manager.getPreferences());
+    const expected = createSystemThemePreset(defaultPreferences, 'morning-orange');
+    delete current.sidebar.styleSnapshots;
+    delete expected.sidebar.styleSnapshots;
+    expect(current).toEqual(expected);
+  });
+
   it('旧偏好按既有导航风格归属系统主题，数值不丢失', () => {
     const legacy = {
       navigation: {
