@@ -11,6 +11,8 @@
 
 API 属性组权限的轻量分配、后端元数据契约与保存语义见 [属性组授权接入指南](docs/api-attribute-group-permissions.md)。
 
+字段契约按需加载见 [设计](docs/data-attr-shards-design.md)、[实现说明](docs/data-attr-shards-implementation.md) 和 [使用与二次开发指南](docs/data-attr-shards-usage.md)。
+
 公共 CRUD 新增时生成的隐藏必需字段见 [CRUD 隐藏字段提交指南](docs/crud-create-hidden-fields.md)。
 
 标准删除确认框的业务说明见 [CRUD 删除确认说明](docs/crud-delete-confirmation.md)。

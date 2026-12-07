@@ -1,0 +1,1 @@
+{"version":1,"policies":[{"id":"8c27f407-f52b-329a-9c44-53d406ee561d","operation":"com.levin.oak.base:业务数据-渠道伙伴引用候选::查询渠道伙伴引用候选","methods":["POST"],"pathPatterns":["/com.levin.oak.base/V1/api/ChannelPartnerCandidates/list"],"restricted":false,"groups":[],"requestRoots":[],"responseRoot":null,"viewRoots":{"request":[],"response":[]}}]}

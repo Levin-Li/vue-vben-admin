@@ -11,14 +11,14 @@ parser = argparse.ArgumentParser()
 parser.add_argument('--backend-port', type=int, required=True)
 parser.add_argument('--port', type=int, default=0)
 parser.add_argument('--port-file', required=True)
-parser.add_argument('--kind', choices=('group', 'value'), default='group')
+parser.add_argument('--kind', choices=('group', 'group-lazy', 'value'), default='group')
 args = parser.parse_args()
 port_file = Path(args.port_file)
 if not str(port_file).startswith('/tmp/field-group-ui-') or '..' in port_file.parts or port_file.exists():
     raise SystemExit('必须提供未存在的 /tmp/field-group-ui-* 端口文件')
 if not 1024 <= args.backend_port <= 65535 or not 0 <= args.port <= 65535:
     raise SystemExit('端口无效')
-module_name = 'field-group-crud.ts' if args.kind == 'group' else 'field-value-crud.ts'
+module_name = {'group': 'field-group-crud.ts', 'group-lazy': 'field-group-lazy-crud.ts', 'value': 'field-value-crud.ts'}[args.kind]
 module = Path(__file__).with_name(module_name).resolve().as_posix()
 module_url = 'http://localhost:5666/@fs' + module
 
@@ -44,7 +44,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def forward(self):
         path = urlsplit(self.path).path
-        business_prefix = '/fixture/' if args.kind == 'group' else '/enum-fixture/'
+        business_prefix = '/enum-fixture/' if args.kind == 'value' else '/fixture/'
         if not (path.startswith(business_prefix) or path == '/com.levin.oak.base/V1/api/UiSetting/use/resolve'):
             self.send_error(404)
             return

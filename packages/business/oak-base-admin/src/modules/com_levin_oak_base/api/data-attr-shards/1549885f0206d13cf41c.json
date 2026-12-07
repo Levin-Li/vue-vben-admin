@@ -1,0 +1,1 @@
+{"version":1,"policies":[{"id":"d880c15d-a6ce-3618-91d8-ab584ddecc76","operation":"com.levin.oak.base:系统数据-缓存管理::清除指定key的缓存","methods":["GET"],"pathPatterns":["/com.levin.oak.base/V1/api/cache/evict"],"restricted":false,"groups":[],"requestRoots":[],"responseRoot":null,"viewRoots":{"request":[],"response":[]}}]}

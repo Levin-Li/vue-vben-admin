@@ -1,5 +1,7 @@
 # 后台前端模块发布说明
 
+[2026-12-08 字段权限类型分片发布记录](releases/20261208-data-attr-shards.md)说明包版本、范围和验证。
+
 [租户节点图标前端包发布记录](releases/20261204-tenant-selector-icon.md)记录本批四包版本、验证及交付范围。
 
 [主题与收藏前端包发布记录](releases/20261203-theme-favorites.md)记录本批九包版本、验证和隔离范围。

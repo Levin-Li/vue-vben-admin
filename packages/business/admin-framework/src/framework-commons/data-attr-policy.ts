@@ -85,6 +85,249 @@ export interface DataAttrStaticContract {
   policies: DataAttrStaticPolicy[];
   version: number;
 }
+/** 完整索引只包含路由与操作，不包含用户授权或字段图。 */
+export interface DataAttrStaticIndexEntry {
+  id: string;
+  methods: string[];
+  operation: null | string;
+  pathPatterns: string[];
+  restricted: boolean;
+  shard: string;
+}
+export interface DataAttrStaticIndex {
+  policies: DataAttrStaticIndexEntry[];
+  version: 1;
+}
+export interface DataAttrTypeShard {
+  typeId: string;
+  variants: Record<string, { checksum: string; node: DataAttrNode }>;
+  version: 1;
+}
+export interface DataAttrTypedContract {
+  policies: Array<Omit<DataAttrStaticPolicy, 'nodes'>>;
+  version: 1;
+}
+type TypeShardLoader = () => Promise<DataAttrTypeShard>;
+const typeShardCaches = new WeakMap<
+  Record<string, TypeShardLoader>,
+  Map<string, Promise<DataAttrTypeShard>>
+>();
+const typeDigestCaches = new WeakMap<
+  Record<string, TypeShardLoader>,
+  Map<string, { checksum: string; data: DataAttrTypeShard }>
+>();
+
+// 不依赖安全上下文：本地 HTTP 宿主也必须验证类型版本，不能静默跳过。
+/* eslint-disable unicorn/number-literal-case, @typescript-eslint/no-non-null-assertion -- SHA-256 常量与固定长度数组遵循算法定义。 */
+function sha256Text(text: string) {
+  const constants = [
+    0x42_8a_2f_98, 0x71_37_44_91, 0xb5_c0_fb_cf, 0xe9_b5_db_a5, 0x39_56_c2_5b,
+    0x59_f1_11_f1, 0x92_3f_82_a4, 0xab_1c_5e_d5, 0xd8_07_aa_98, 0x12_83_5b_01,
+    0x24_31_85_be, 0x55_0c_7d_c3, 0x72_be_5d_74, 0x80_de_b1_fe, 0x9b_dc_06_a7,
+    0xc1_9b_f1_74, 0xe4_9b_69_c1, 0xef_be_47_86, 0x0f_c1_9d_c6, 0x24_0c_a1_cc,
+    0x2d_e9_2c_6f, 0x4a_74_84_aa, 0x5c_b0_a9_dc, 0x76_f9_88_da, 0x98_3e_51_52,
+    0xa8_31_c6_6d, 0xb0_03_27_c8, 0xbf_59_7f_c7, 0xc6_e0_0b_f3, 0xd5_a7_91_47,
+    0x06_ca_63_51, 0x14_29_29_67, 0x27_b7_0a_85, 0x2e_1b_21_38, 0x4d_2c_6d_fc,
+    0x53_38_0d_13, 0x65_0a_73_54, 0x76_6a_0a_bb, 0x81_c2_c9_2e, 0x92_72_2c_85,
+    0xa2_bf_e8_a1, 0xa8_1a_66_4b, 0xc2_4b_8b_70, 0xc7_6c_51_a3, 0xd1_92_e8_19,
+    0xd6_99_06_24, 0xf4_0e_35_85, 0x10_6a_a0_70, 0x19_a4_c1_16, 0x1e_37_6c_08,
+    0x27_48_77_4c, 0x34_b0_bc_b5, 0x39_1c_0c_b3, 0x4e_d8_aa_4a, 0x5b_9c_ca_4f,
+    0x68_2e_6f_f3, 0x74_8f_82_ee, 0x78_a5_63_6f, 0x84_c8_78_14, 0x8c_c7_02_08,
+    0x90_be_ff_fa, 0xa4_50_6c_eb, 0xbe_f9_a3_f7, 0xc6_71_78_f2,
+  ];
+  const input = new TextEncoder().encode(text);
+  const size = Math.ceil((input.length + 9) / 64) * 64;
+  const bytes = new Uint8Array(size);
+  bytes.set(input);
+  bytes[input.length] = 0x80;
+  const view = new DataView(bytes.buffer);
+  const bits = input.length * 8;
+  view.setUint32(size - 8, Math.floor(bits / 0x1_00_00_00_00));
+  view.setUint32(size - 4, bits >>> 0);
+  const hash = [
+    0x6a_09_e6_67, 0xbb_67_ae_85, 0x3c_6e_f3_72, 0xa5_4f_f5_3a, 0x51_0e_52_7f,
+    0x9b_05_68_8c, 0x1f_83_d9_ab, 0x5b_e0_cd_19,
+  ];
+  const words = new Uint32Array(64);
+  const rotate = (value: number, count: number) =>
+    (value >>> count) | (value << (32 - count));
+  for (let offset = 0; offset < size; offset += 64) {
+    for (let i = 0; i < 16; i++) words[i] = view.getUint32(offset + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const x = words[i - 15]!;
+      const y = words[i - 2]!;
+      words[i] =
+        (words[i - 16]! +
+          (rotate(x, 7) ^ rotate(x, 18) ^ (x >>> 3)) +
+          words[i - 7]! +
+          (rotate(y, 17) ^ rotate(y, 19) ^ (y >>> 10))) >>>
+        0;
+    }
+    let [a, b, c, d, e, f, g, h] = hash as [
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+    ];
+    for (let i = 0; i < 64; i++) {
+      const t1 =
+        (h +
+          (rotate(e, 6) ^ rotate(e, 11) ^ rotate(e, 25)) +
+          ((e & f) ^ (~e & g)) +
+          constants[i]! +
+          words[i]!) >>>
+        0;
+      const t2 =
+        ((rotate(a, 2) ^ rotate(a, 13) ^ rotate(a, 22)) +
+          ((a & b) ^ (a & c) ^ (b & c))) >>>
+        0;
+      h = g;
+      g = f;
+      f = e;
+      e = (d + t1) >>> 0;
+      d = c;
+      c = b;
+      b = a;
+      a = (t1 + t2) >>> 0;
+    }
+    [a, b, c, d, e, f, g, h].forEach((value, index) => {
+      hash[index] = (hash[index]! + value) >>> 0;
+    });
+  }
+  return hash.map((value) => value.toString(16).padStart(8, '0')).join('');
+}
+/* eslint-enable unicorn/number-literal-case, @typescript-eslint/no-non-null-assertion */
+
+/** 仅在接口分片被使用时加载其引用的类型，避免依类型名猜测字段。 */
+export async function materializeDataAttrTypeShard(
+  contract: DataAttrTypedContract,
+  loaders: Record<string, TypeShardLoader>,
+  checksums: Record<string, string>,
+): Promise<DataAttrStaticContract> {
+  if (contract.version !== 1 || !Array.isArray(contract.policies))
+    throw new Error('API字段类型分片无效');
+  let cache = typeShardCaches.get(loaders);
+  if (!cache) {
+    cache = new Map();
+    typeShardCaches.set(loaders, cache);
+  }
+  const stableCache = cache;
+  let verified = typeDigestCaches.get(loaders);
+  if (!verified) {
+    verified = new Map();
+    typeDigestCaches.set(loaders, verified);
+  }
+  const verifiedTypes = verified;
+  async function readNode(reference: string) {
+    if (
+      typeof reference !== 'string' ||
+      !/^[a-f\d]{32}:[a-f\d]{64}$/.test(reference)
+    )
+      throw new Error('API字段类型引用无效');
+    const [typeId, variantId] = reference.split(':') as [string, string];
+    let pending = stableCache.get(typeId);
+    if (!pending) {
+      const load = loaders[typeId];
+      if (!load) throw new Error('API字段类型加载器缺失');
+      pending = Promise.resolve()
+        .then(load)
+        .then((data) => {
+          if (
+            data.version !== 1 ||
+            data.typeId !== typeId ||
+            !data.variants ||
+            typeof data.variants !== 'object'
+          )
+            throw new Error('API字段类型分片不一致');
+          return structuredClone(data);
+        })
+        .catch((error) => {
+          stableCache.delete(typeId);
+          throw error;
+        });
+      stableCache.set(typeId, pending);
+    }
+    const type = await pending;
+    const expectedChecksum = checksums[typeId] || '';
+    const prior = verifiedTypes.get(typeId);
+    if (prior?.data !== type || prior.checksum !== expectedChecksum) {
+      if (
+        !/^[a-f\d]{64}$/.test(expectedChecksum) ||
+        sha256Text(JSON.stringify(type)) !== expectedChecksum
+      ) {
+        stableCache.delete(typeId);
+        verifiedTypes.delete(typeId);
+        throw new Error('API字段类型分片校验失败');
+      }
+      verifiedTypes.set(typeId, { data: type, checksum: expectedChecksum });
+    }
+    const variant = type.variants[variantId];
+    if (!variant?.node) {
+      stableCache.delete(typeId);
+      verifiedTypes.delete(typeId);
+      throw new Error('API字段类型版本缺失');
+    }
+    if (
+      !/^[a-f\d]{64}$/.test(variant.checksum) ||
+      sha256Text(JSON.stringify(variant.node)) !== variant.checksum
+    ) {
+      stableCache.delete(typeId);
+      verifiedTypes.delete(typeId);
+      throw new Error('API字段类型版本校验失败');
+    }
+    return structuredClone(variant.node);
+  }
+  const policies: DataAttrStaticPolicy[] = [];
+  for (const policy of contract.policies) {
+    const nodes: Record<string, DataAttrNode> = {};
+    if (
+      !Array.isArray(policy.requestRoots) ||
+      !policy.viewRoots ||
+      !Array.isArray(policy.viewRoots.request) ||
+      !Array.isArray(policy.viewRoots.response)
+    )
+      throw new Error('API字段类型根无效');
+    const pending = [
+      policy.responseRoot,
+      ...policy.requestRoots.map((root) => root.nodeId),
+      ...policy.viewRoots.request,
+      ...policy.viewRoots.response,
+    ].filter(Boolean);
+    const visited = new Set<string>();
+    while (pending.length > 0) {
+      const batch = [...new Set(pending.splice(0))].filter(
+        (ref) => !visited.has(ref),
+      );
+      batch.forEach((ref) => visited.add(ref));
+      const loaded = await Promise.all(batch.map((ref) => readNode(ref)));
+      batch.forEach((ref, index) => {
+        const node = loaded[index] as DataAttrNode;
+        nodes[ref] = node;
+        pending.push(
+          ...[
+            node.elementNodeId,
+            node.valueNodeId,
+            node.selectorNodeId,
+            ...(node.fields || []).map((field) => field.nodeId),
+          ].filter(Boolean),
+        );
+      });
+    }
+    policies.push({ ...policy, nodes });
+  }
+  return { version: 1, policies };
+}
+type StaticShardLoader = () => Promise<DataAttrStaticContract>;
+const lazyIndex = new Map<string, DataAttrStaticIndexEntry>();
+const lazyLoaders = new Map<string, StaticShardLoader>();
+const lazyPending = new Map<string, Promise<void>>();
+const lazyLoaded = new Set<string>();
+const staticPolicyOrder = new Map<string, number>();
+let nextStaticPolicyOrder = 0;
 export interface DataAttrFieldGrants {
   allowed: { groupKeys: string[]; operation: string }[];
   version: number;
@@ -121,6 +364,169 @@ export function subscribeDataAttrPolicyInvalidation(listener: () => void) {
   };
 }
 const cache = new Map<string, Promise<DataAttrPolicy>>();
+
+/** 同步登记完整路由目录，字段图按需通过受控加载器提供。 */
+export function registerDataAttrStaticIndex(
+  index: DataAttrStaticIndex,
+  loaders: Record<string, StaticShardLoader>,
+) {
+  if (index.version !== 1 || !Array.isArray(index.policies))
+    throw new Error('API字段索引无效');
+  const pending = new Map(lazyIndex);
+  for (const entry of index.policies) {
+    if (
+      !entry.id ||
+      !entry.shard ||
+      typeof loaders[entry.shard] !== 'function' ||
+      (entry.operation !== null && typeof entry.operation !== 'string') ||
+      typeof entry.restricted !== 'boolean' ||
+      !Array.isArray(entry.methods) ||
+      !Array.isArray(entry.pathPatterns) ||
+      entry.pathPatterns.length === 0 ||
+      entry.methods.some((method) => typeof method !== 'string') ||
+      entry.pathPatterns.some((path) => typeof path !== 'string')
+    )
+      throw new Error('API字段索引无效');
+    entry.pathPatterns.forEach((path) => pathSpecificity(path, ''));
+    const old = pending.get(entry.id);
+    if (old && JSON.stringify(old) !== JSON.stringify(entry))
+      throw new Error(`API字段索引标识冲突: ${entry.id}`);
+    if (!old && staticPolicies.has(entry.id))
+      throw new Error(`API字段索引与已有契约冲突: ${entry.id}`);
+    pending.set(entry.id, structuredClone(entry));
+  }
+  for (const [key, value] of Object.entries(loaders)) {
+    if (lazyLoaders.has(key) && lazyLoaders.get(key) !== value)
+      throw new Error(`API字段分片标识冲突: ${key}`);
+  }
+  for (const entry of index.policies) {
+    lazyIndex.set(entry.id, structuredClone(entry));
+    if (!staticPolicyOrder.has(entry.id))
+      staticPolicyOrder.set(entry.id, nextStaticPolicyOrder++);
+  }
+  Object.entries(loaders).forEach(([key, value]) =>
+    lazyLoaders.set(key, value),
+  );
+  RbacPermissionMatchUtils.registerApiOperations(
+    index.policies.map((entry) => entry.operation).filter(Boolean),
+  );
+  enabled = true;
+  staticMode = true;
+  snapshotMode = false;
+  loader = undefined;
+  cache.clear();
+}
+
+function indexedCandidates(query?: PolicyQuery) {
+  return [...lazyIndex.values()].filter((entry) => {
+    if (!query) return true;
+    if ('operation' in query) return entry.operation === query.operation;
+    const method = query.method.toUpperCase();
+    return (
+      (entry.methods.length === 0 ||
+        entry.methods.some(
+          (item) => item === '*' || item.toUpperCase() === method,
+        )) &&
+      entry.pathPatterns.some(
+        (pattern) =>
+          pathSpecificity(pattern, query.path.split('?')[0] || '') !==
+          undefined,
+      )
+    );
+  });
+}
+
+async function loadStaticShard(shard: string) {
+  if (lazyLoaded.has(shard)) return;
+  const current = lazyPending.get(shard);
+  if (current) return current;
+  const load = lazyLoaders.get(shard);
+  if (!load) throw new Error('API字段分片加载器缺失');
+  const promise = Promise.resolve()
+    .then(load)
+    .then((packed) => {
+      const contract = structuredClone(packed);
+      const expected = [...lazyIndex.values()].filter(
+        (entry) => entry.shard === shard,
+      );
+      if (
+        contract.version !== 1 ||
+        !Array.isArray(contract.policies) ||
+        contract.policies.length !== expected.length
+      )
+        throw new Error('API字段分片不完整');
+      const seen = new Set<string>();
+      for (const policy of contract.policies) {
+        const entry = lazyIndex.get(policy.id);
+        if (
+          !entry ||
+          entry.shard !== shard ||
+          seen.has(policy.id) ||
+          entry.operation !== policy.operation ||
+          entry.restricted !== policy.restricted ||
+          JSON.stringify(entry.methods) !== JSON.stringify(policy.methods) ||
+          JSON.stringify(entry.pathPatterns) !==
+            JSON.stringify(policy.pathPatterns)
+        )
+          throw new Error('API字段分片与索引不一致');
+        seen.add(policy.id);
+        for (const node of Object.values(policy.nodes || {})) {
+          const record = node as DataAttrNode & { wireNameRule?: string };
+          if (
+            record.wireNameRule !== undefined &&
+            !['identity', 'snake'].includes(record.wireNameRule)
+          )
+            throw new Error('API字段名称规则无效');
+          for (const field of node.fields || []) {
+            if (field.wireName === undefined) {
+              if (!record.wireNameRule) throw new Error('API字段名称规则缺失');
+              field.wireName =
+                record.wireNameRule === 'snake'
+                  ? snakeWireName(field.name)
+                  : field.name;
+            }
+          }
+          delete record.wireNameRule;
+        }
+      }
+      registerDataAttrStaticContract(contract);
+      lazyLoaded.add(shard);
+    })
+    .finally(() => {
+      if (lazyPending.get(shard) === promise) lazyPending.delete(shard);
+    });
+  lazyPending.set(shard, promise);
+  return promise;
+}
+
+/** 仅还原生成器逐字段验证过的名称，不扩展后端实际接受的别名。 */
+function snakeWireName(name: string) {
+  let result = '';
+  let previousUpper = false;
+  // 与生成器一致，按 UTF-16 编码单元处理。
+  // eslint-disable-next-line unicorn/prefer-spread
+  for (const [i, char] of name.split('').entries()) {
+    if (i === 0 && char === '_') continue;
+    const lower = char.toLowerCase();
+    const upper = char !== lower;
+    if (upper && !previousUpper && result && !result.endsWith('_'))
+      result += '_';
+    result += lower;
+    previousUpper = upper;
+  }
+  return result;
+}
+
+/** 加载全部匹配候选以保留路径优先级和跨分片歧义判定。 */
+export async function ensureDataAttrStaticPolicies(query?: PolicyQuery) {
+  if (!policyReady.value || !staticMode)
+    throw new CanceledError('字段权限尚未就绪，请完成登录');
+  const epoch = generation;
+  const shards = new Set(indexedCandidates(query).map((entry) => entry.shard));
+  await Promise.all([...shards].map((shard) => loadStaticShard(shard)));
+  if (generation !== epoch)
+    throw new CanceledError('登录身份或权限已变化，请重新操作');
+}
 
 /** 切换账号或刷新权限时废弃包括无组结果在内的会话缓存。 */
 export function clearDataAttrPolicies() {
@@ -179,9 +585,13 @@ export function registerDataAttrStaticContract(
     pending.set(policy.id, copy);
     return copy;
   });
-  definitions.forEach((policy) => staticPolicies.set(policy.id, policy));
+  definitions.forEach((policy) => {
+    staticPolicies.set(policy.id, policy);
+    if (!staticPolicyOrder.has(policy.id))
+      staticPolicyOrder.set(policy.id, nextStaticPolicyOrder++);
+  });
   RbacPermissionMatchUtils.registerApiOperations(
-    definitions.map((policy) => policy.operation).filter((operation): operation is string => Boolean(operation)),
+    definitions.map((policy) => policy.operation).filter(Boolean),
   );
   enabled = true;
   staticMode = true;
@@ -292,13 +702,19 @@ export function readDataAttrLocalPolicies(
 ): DataAttrPolicies {
   if (!policyReady.value || !staticMode)
     throw new CanceledError('字段权限尚未就绪，请完成登录');
+  if (indexedCandidates(query).some((entry) => !lazyLoaded.has(entry.shard)))
+    throw new CanceledError('字段权限声明尚未加载，请使用异步读取');
   if (query && !('operation' in query))
     query = {
       ...query,
       method: query.method.toUpperCase(),
       path: query.path.split('?')[0] || '',
     };
-  const policies = [...staticPolicies.values()];
+  const policies = [...staticPolicies.values()].toSorted(
+    (left, right) =>
+      (staticPolicyOrder.get(left.id) ?? 0) -
+      (staticPolicyOrder.get(right.id) ?? 0),
+  );
   if (!query)
     return {
       version: 1,
@@ -369,6 +785,12 @@ export function readDataAttrLocalPolicies(
   };
 }
 
+/** 旧异步服务可等待分片；不带目标时显式加载完整快照。 */
+export async function readDataAttrLocalPoliciesAsync(query?: PolicyQuery) {
+  await ensureDataAttrStaticPolicies(query);
+  return readDataAttrLocalPolicies(query);
+}
+
 /** 旧宿主显式注入快照的兼容入口；标准登录流程使用本地契约和字段授权。 */
 export function initializeDataAttrPolicySnapshot(
   load: () => Promise<DataAttrPolicies>,
@@ -417,7 +839,7 @@ export function assertDataAttrSessionReady() {
 function fetchPolicy(query: PolicyQuery): Promise<DataAttrPolicy> {
   if (staticMode) {
     const epoch = generation;
-    return Promise.resolve().then(() => {
+    return ensureDataAttrStaticPolicies(query).then(() => {
       if (generation !== epoch)
         throw new CanceledError('登录身份或权限已变化，请重新操作');
       return readDataAttrLocalPolicies(query).policies[0] as DataAttrPolicy;

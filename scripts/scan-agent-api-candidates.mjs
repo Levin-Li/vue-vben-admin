@@ -10,6 +10,11 @@ const target = path.join(
   root,
   'packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/agent-api-candidates.json',
 );
+// 字段契约索引和注册器是构建元数据，不是可调用业务接口。
+const nonApiMetadataFiles = new Set([
+  'generated-data-attr-shards.ts',
+  'register-lazy-data-attr-contract.ts',
+]);
 
 async function filesIn(directory) {
   const files = [];
@@ -26,6 +31,7 @@ async function filesIn(directory) {
       entry.isFile() &&
       !/\.d\.[cm]?[jt]sx?$/.test(entry.name) &&
       !/\.(?:test|spec)\.[cm]?[jt]sx?$/.test(entry.name) &&
+      !nonApiMetadataFiles.has(entry.name) &&
       /\.[cm]?[jt]sx?$/.test(entry.name) &&
       (/-service\.[cm]?[jt]sx?$/.test(entry.name) ||
         file.includes(`${path.sep}api${path.sep}`))

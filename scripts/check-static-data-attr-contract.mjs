@@ -14,6 +14,8 @@ function run(command, args) {
   if (result.status !== 0) process.exit(result.status || 1);
 }
 const identities = new Set();
+// 分片必须由已登记的完整契约和后端控制器归属确定性生成。
+run('node', ['./scripts/generate-data-attr-shards.mjs', '--check']);
 for (const filename of ['data-attr-contract.json', 'report-data-attr-contract.json']) {
   const artifact = resolve(frontendRoot,
     'packages/business/oak-base-admin/src/modules/com_levin_oak_base/api', filename);

@@ -1,0 +1,1 @@
+{"version":1,"policies":[{"id":"0b6ce0ac-e52d-36de-9f04-79e938a4ade7","operation":null,"methods":["POST"],"pathPatterns":["/com.levin.oak.base/V1/api/Inbox/webhook/forward-email"],"restricted":false,"groups":[],"requestRoots":[],"responseRoot":null,"viewRoots":{"request":[],"response":[]}}]}

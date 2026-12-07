@@ -1,7 +1,7 @@
 import type { DataAttrTarget } from '../../data-attr-policy';
 
 import { ResAuthorize, Service } from '../../api-authorize';
-import { readDataAttrLocalPolicies } from '../../data-attr-policy';
+import { readDataAttrLocalPoliciesAsync } from '../../data-attr-policy';
 import { RequestService } from '../../request-service';
 
 @Service({
@@ -20,7 +20,7 @@ export class DataAttrPolicyService extends RequestService {
     onlyRequireAuthenticated: true,
   })
   async resolve(query: DataAttrTarget | { operation: string }) {
-    return readDataAttrLocalPolicies(query);
+    return readDataAttrLocalPoliciesAsync(query);
   }
 
   @ResAuthorize({
@@ -30,7 +30,7 @@ export class DataAttrPolicyService extends RequestService {
     onlyRequireAuthenticated: true,
   })
   async snapshot() {
-    return readDataAttrLocalPolicies();
+    return readDataAttrLocalPoliciesAsync();
   }
 }
 export const dataAttrPolicyService = new DataAttrPolicyService();

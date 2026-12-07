@@ -7,7 +7,7 @@ import { expect, test } from '@playwright/test';
 /**
  * 本脚本只连接显式提供的回环隔离夹具，不访问业务数据库：
  * 1. 在独立后端副本运行 FieldGroupBrowserFixtureTest，指定 field.group.ui.fixture、portFile 与 stopFile。
- * 2. 用 field-group-proxy.py 指向该端口，并启动已按仓库规则刷新依赖的本地 Vite。
+ * 2. 用 field-group-proxy.py --kind group-lazy 指向该端口，并启动已按仓库规则刷新依赖的本地 Vite；group 为旧完整契约模式。
  * 3. 设置 FIELD_GROUP_UI_PORT 和 FIELD_GROUP_UI_PROXY 后运行本测试。
  * 账号通过测试请求头模拟；角色计算和字段契约由真实后端组件完成，记录保存在夹具内存。
  */
@@ -28,6 +28,7 @@ test.describe.serial('字段组的真实 HTTP 与公共 CRUD 闭环', () => {
     page,
     request,
   }) => {
+    await request.post(`${backend}/fixture/reset`);
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(`${proxy}/?port=${port}&actor=reader&proxy=1`);
@@ -38,19 +39,19 @@ test.describe.serial('字段组的真实 HTTP 与公共 CRUD 闭环', () => {
     await expect(page.getByText('合同详情')).toBeVisible();
     await expect(page.getByText('合同金额', { exact: true })).toHaveCount(0);
     await page
-      .getByRole('button', { name: /关闭|取消/ })
+      .getByRole('button', { name: /关闭|取消|Close/ })
       .last()
       .click();
     await page.getByRole('button', { name: '编辑', exact: true }).click();
     await expect(page.locator('[data-crud-form-field="amount"]')).toHaveCount(
       0,
     );
-    await page.getByRole('button', { name: '取 消' }).last().click();
+    await page.getByRole('button', { name: /取\s*消|Cancel/ }).last().click();
     await page.getByRole('button', { name: '新增' }).click();
     await expect(page.locator('[data-crud-form-field="amount"]')).toHaveCount(
       0,
     );
-    await page.getByRole('button', { name: '取 消' }).last().click();
+    await page.getByRole('button', { name: /取\s*消|Cancel/ }).last().click();
     const before = await fixtureState(request);
     for (const [method, path, data] of [
       ['GET', '/fixture/ui/contracts/list?amount=999', undefined],
@@ -92,13 +93,13 @@ test.describe.serial('字段组的真实 HTTP 与公共 CRUD 闭环', () => {
       page.getByText('合同金额', { exact: true }).last(),
     ).toBeVisible();
     await page
-      .getByRole('button', { name: /关闭|取消/ })
+      .getByRole('button', { name: /关闭|取消|Close/ })
       .last()
       .click();
     await page.getByRole('button', { name: '编辑', exact: true }).click();
     await expect(page.locator('[data-crud-form-field="amount"]')).toBeVisible();
     await page.locator('[data-crud-form-field="amount"] input').fill('150.00');
-    await page.getByRole('button', { name: '确 定' }).last().click();
+    await page.getByRole('button', { name: /确\s*定|保\s*存/ }).last().click();
     await expect
       .poll(async () => {
         const state = await fixtureState(request);
@@ -109,7 +110,7 @@ test.describe.serial('字段组的真实 HTTP 与公共 CRUD 闭环', () => {
     await expect(page.locator('[data-crud-form-field="amount"]')).toBeVisible();
     await page.locator('[data-crud-form-field="title"] input').fill('新增合同');
     await page.locator('[data-crud-form-field="amount"] input').fill('200.00');
-    await page.getByRole('button', { name: '确 定' }).last().click();
+    await page.getByRole('button', { name: /确\s*定|保\s*存/ }).last().click();
     await expect
       .poll(async () => {
         const state = await fixtureState(request);

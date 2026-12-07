@@ -9,7 +9,7 @@ vi.mock('../request', () => ({
   requestClient: { get: mocks.get, post: mocks.post },
 }));
 vi.mock('../../../data-attr-policy', () => ({
-  readDataAttrLocalPolicies: mocks.local,
+  readDataAttrLocalPoliciesAsync: mocks.local,
 }));
 import { dataAttrPolicyService } from '../data-attr-policy-service';
 

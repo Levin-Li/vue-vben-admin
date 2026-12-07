@@ -27,8 +27,15 @@ const excludedDirectory =
 // 这些 change 是发布或运维执行过程，不属于下游功能交付资料。
 export function isInternalProcessReference(path) {
   const normalized = path.replaceAll('\\', '/');
-  if (normalized.startsWith('openspec/changes/archive/2026-09-21-c20260915-frontend-release-closure-gate/')) return true;
-  return /^openspec\/changes\/(?:20260525-1453-tighten-frontend-publish-rules|c20260831-1705-preserve-backend-release-version|c20260908-release-documentation|c20261009-1752-backend-release-clean-scope|c20261103-2107-full-release-migration|c20261109-1719-pin-vxe-core-consumer|c20261118-worktree-consolidation|c20261120-0118-dynamic-model-comprehensive-verification|c20261120-2358-release-batch|c20261125-1105-release-verification-fixes|c20261130-1933-branch-consolidation)\//.test(normalized);
+  if (
+    normalized.startsWith(
+      'openspec/changes/archive/2026-09-21-c20260915-frontend-release-closure-gate/',
+    )
+  )
+    return true;
+  return /^openspec\/changes\/(?:20260525-1453-tighten-frontend-publish-rules|c20260831-1705-preserve-backend-release-version|c20260908-release-documentation|c20261009-1752-backend-release-clean-scope|c20261103-2107-full-release-migration|c20261109-1719-pin-vxe-core-consumer|c20261118-worktree-consolidation|c20261120-0118-dynamic-model-comprehensive-verification|c20261120-2358-release-batch|c20261125-1105-release-verification-fixes|c20261130-1933-branch-consolidation)\//.test(
+    normalized,
+  );
 }
 
 export function isReferenceDocument(path) {
@@ -162,6 +169,15 @@ export function syncPackageDocuments(
     (existsSync(resolve(docs, '聚合包使用与迁移指南.md'))
       ? '聚合包公开入口与升级步骤见 [使用与迁移指南](docs/聚合包使用与迁移指南.md)。'
       : '');
+  let indexedUsageDocument = usageDocument;
+  if (manifest.name === '@levin/admin-framework') {
+    indexedUsageDocument = usageDocument.replace(
+      'API 属性组权限的轻量分配、后端元数据契约与保存语义见 [属性组授权接入指南](docs/api-attribute-group-permissions.md)。',
+      'API 属性组权限的轻量分配、后端元数据契约与保存语义见 [属性组授权接入指南](docs/api-attribute-group-permissions.md)。\n\n字段契约按需加载见 [设计](docs/data-attr-shards-design.md)、[实现说明](docs/data-attr-shards-implementation.md) 和 [使用与二次开发指南](docs/data-attr-shards-usage.md)。',
+    );
+  } else if (manifest.name === '@levin/oak-base-admin') {
+    indexedUsageDocument = `字段契约分片的入口、使用和二次开发见 [字段契约按需加载指南](docs/data-attr-shards.md)。\n\n${usageDocument}`;
+  }
   const helpCenterDocument =
     manifest.name === '@levin/oak-base-admin'
       ? '\n\n右上角在线文档入口、文档命名和构建登记见 [文档中心使用指南](docs/文档中心使用指南.md)。'
@@ -224,7 +240,7 @@ export function syncPackageDocuments(
   );
   output(
     resolve(packageRoot, 'AGENTS.md'),
-    `# Published Package AGENTS.md\n\n<INSTRUCTIONS>\n本文件随 ${manifest.name} npm 发布包分发。使用本包进行二次开发、扩展、配置、升级或发布的子项目，必须先读取并遵循 [模块开发规范](docs/MODULE-DEVELOPMENT-STANDARD.md)。规范仅约束公开入口、兼容扩展、安全、测试和升级，不要求采用发布方代码包名、目录或业务实现。\n\n${usageDocument}${selectorDocument}${summaryEditorDocuments}${invitationDocument}${reportDocument}${helpCenterDocument}\n\n[项目设计和开发参考资料](docs/project-reference/INDEX.md) 为非规范性参考，不构成下游项目的强制要求。\n</INSTRUCTIONS>\n`,
+    `# Published Package AGENTS.md\n\n<INSTRUCTIONS>\n本文件随 ${manifest.name} npm 发布包分发。使用本包进行二次开发、扩展、配置、升级或发布的子项目，必须先读取并遵循 [模块开发规范](docs/MODULE-DEVELOPMENT-STANDARD.md)。规范仅约束公开入口、兼容扩展、安全、测试和升级，不要求采用发布方代码包名、目录或业务实现。\n\n${indexedUsageDocument}${selectorDocument}${summaryEditorDocuments}${invitationDocument}${reportDocument}${helpCenterDocument}\n\n[项目设计和开发参考资料](docs/project-reference/INDEX.md) 为非规范性参考，不构成下游项目的强制要求。\n</INSTRUCTIONS>\n`,
   );
   const readmePath = resolve(packageRoot, 'README.md');
   let readme = existsSync(readmePath)

@@ -1,0 +1,1 @@
+{"version":1,"policies":[{"id":"e0194174-52bd-38e4-9cc9-c68736617425","operation":"com.levin.oak.base:系统数据-JsonSchema::生成JsonSchema","methods":["POST"],"pathPatterns":["/com.levin.oak.base/V1/api/jsonSchema/genJsonSchema"],"restricted":false,"groups":[],"requestRoots":[],"responseRoot":null,"viewRoots":{"request":[],"response":[]}}]}

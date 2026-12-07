@@ -1,0 +1,1423 @@
+{
+  "version" : 1,
+  "policies" : [ {
+    "id" : "c7100e11-aa1e-3ef1-8839-ed2742b5bd7d",
+    "operation" : "fixture:contracts:contract:create",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/fixture/ui/contracts/create" ],
+    "restricted" : true,
+    "groups" : [ {
+      "id" : "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#记录标识",
+      "name" : "记录标识",
+      "permission" : "fixture:DataAttrGroup:96da9eb049e53912626933ceed76a5e1a43cfab44ebb3f2a4583c13fdf5373d2:access",
+      "entityPermission" : "fixture:contracts:DataAttrGroup@558639d6dcb4ca6b6ddad93f4327906e7c1fb1dd2e30a2b72d129cb103f60253:access",
+      "confidentialLevel" : -2147483648,
+      "authorizable" : true
+    }, {
+      "id" : "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#财务",
+      "name" : "财务",
+      "permission" : "fixture:DataAttrGroup:1b8d83b34e2d821d76fac86d2da2519210cbe1be82b27aecbaef0785bdb81c06:access",
+      "entityPermission" : "fixture:contracts:DataAttrGroup@abb6b83538aa2a9b33b96057f77234f3a8d2e784b18f46136a3fa6d11767acd3:access",
+      "confidentialLevel" : 2000,
+      "authorizable" : true
+    } ],
+    "requestRoots" : [ {
+      "location" : "body",
+      "nodeId" : "n0",
+      "parameterIndex" : 0
+    } ],
+    "responseRoot" : "n4",
+    "viewRoots" : {
+      "request" : [ "n0" ],
+      "response" : [ "n6" ]
+    },
+    "nodes" : {
+      "n0" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "zh-Hans-CN",
+        "fields" : [ {
+          "name" : "amount",
+          "wireName" : "amount",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#财务" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "forceUpdateFields",
+          "wireName" : "forceUpdateFields",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n2",
+          "caseInsensitive" : null
+        }, {
+          "name" : "id",
+          "wireName" : "id",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#记录标识" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "optimisticLock",
+          "wireName" : "optimisticLock",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#记录标识" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "title",
+          "wireName" : "title",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "version",
+          "wireName" : "version",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#记录标识" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : "n3"
+      },
+      "n1" : {
+        "kind" : "value",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n10" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "args",
+          "wireName" : "args",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "cmd",
+          "wireName" : "cmd",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "icon",
+          "wireName" : "icon",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "name",
+          "wireName" : "name",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n2" : {
+        "kind" : "array",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : "n1",
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n3" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "zh-Hans-CN",
+        "fields" : [ {
+          "name" : "amount",
+          "wireName" : "amount",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#财务" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "id",
+          "wireName" : "id",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#记录标识" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "optimisticLock",
+          "wireName" : "optimisticLock",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#记录标识" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "title",
+          "wireName" : "title",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "version",
+          "wireName" : "version",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#记录标识" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n4" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "bizError",
+          "wireName" : "bizError",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "code",
+          "wireName" : "code",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "data",
+          "wireName" : "data",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n6",
+          "caseInsensitive" : null
+        }, {
+          "name" : "detailMsg",
+          "wireName" : "detailMsg",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "errorType",
+          "wireName" : "errorType",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "httpStatusCode",
+          "wireName" : "httpStatusCode",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "interactions",
+          "wireName" : "interactions",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "msg",
+          "wireName" : "msg",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "sign",
+          "wireName" : "sign",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "status",
+          "wireName" : "status",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "successful",
+          "wireName" : "successful",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "traceId",
+          "wireName" : "traceId",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n5" : {
+        "kind" : "value",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n6" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "amount",
+          "wireName" : "amount",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#财务" ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "id",
+          "wireName" : "id",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#记录标识" ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "optimisticLock",
+          "wireName" : "optimisticLock",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#记录标识" ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "title",
+          "wireName" : "title",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "version",
+          "wireName" : "version",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#记录标识" ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n7" : {
+        "kind" : "array",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : "n8",
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n8" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "actions",
+          "wireName" : "actions",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n9",
+          "caseInsensitive" : null
+        }, {
+          "name" : "info",
+          "wireName" : "info",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "level",
+          "wireName" : "level",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "title",
+          "wireName" : "title",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n9" : {
+        "kind" : "array",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : "n10",
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      }
+    }
+  }, {
+    "id" : "6bfaf0f7-52fd-3900-abbe-a6b1cd664c6b",
+    "operation" : "fixture:contracts:contract:info",
+    "methods" : [ "GET" ],
+    "pathPatterns" : [ "/fixture/ui/contracts/info" ],
+    "restricted" : true,
+    "groups" : [ {
+      "id" : "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#记录标识",
+      "name" : "记录标识",
+      "permission" : "fixture:DataAttrGroup:4386a3102d1378101dbe57b0583e5a569e1e500574bd275223c196e94fb4731d:access",
+      "entityPermission" : "fixture:contracts:DataAttrGroup@558639d6dcb4ca6b6ddad93f4327906e7c1fb1dd2e30a2b72d129cb103f60253:access",
+      "confidentialLevel" : -2147483648,
+      "authorizable" : true
+    }, {
+      "id" : "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#财务",
+      "name" : "财务",
+      "permission" : "fixture:DataAttrGroup:838bc4cba62b83c6b15d6733d2f765ec8a0228981315e10bbe1b5290ea798fa8:access",
+      "entityPermission" : "fixture:contracts:DataAttrGroup@abb6b83538aa2a9b33b96057f77234f3a8d2e784b18f46136a3fa6d11767acd3:access",
+      "confidentialLevel" : 2000,
+      "authorizable" : true
+    } ],
+    "requestRoots" : [ ],
+    "responseRoot" : "n0",
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ "n2" ]
+    },
+    "nodes" : {
+      "n0" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "bizError",
+          "wireName" : "bizError",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "code",
+          "wireName" : "code",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "data",
+          "wireName" : "data",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n2",
+          "caseInsensitive" : null
+        }, {
+          "name" : "detailMsg",
+          "wireName" : "detailMsg",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "errorType",
+          "wireName" : "errorType",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "httpStatusCode",
+          "wireName" : "httpStatusCode",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "interactions",
+          "wireName" : "interactions",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        }, {
+          "name" : "msg",
+          "wireName" : "msg",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "sign",
+          "wireName" : "sign",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "status",
+          "wireName" : "status",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "successful",
+          "wireName" : "successful",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "traceId",
+          "wireName" : "traceId",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n1" : {
+        "kind" : "value",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n2" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "amount",
+          "wireName" : "amount",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#财务" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "id",
+          "wireName" : "id",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#记录标识" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "optimisticLock",
+          "wireName" : "optimisticLock",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#记录标识" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "title",
+          "wireName" : "title",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "version",
+          "wireName" : "version",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#记录标识" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n3" : {
+        "kind" : "array",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : "n4",
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n4" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "actions",
+          "wireName" : "actions",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "info",
+          "wireName" : "info",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "level",
+          "wireName" : "level",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "title",
+          "wireName" : "title",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n5" : {
+        "kind" : "array",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : "n6",
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n6" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "args",
+          "wireName" : "args",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "cmd",
+          "wireName" : "cmd",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "icon",
+          "wireName" : "icon",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "name",
+          "wireName" : "name",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      }
+    }
+  }, {
+    "id" : "f8896a45-7b0e-315f-9490-9c308c322094",
+    "operation" : "fixture:contracts:contract:query",
+    "methods" : [ "GET" ],
+    "pathPatterns" : [ "/fixture/ui/contracts/list" ],
+    "restricted" : true,
+    "groups" : [ {
+      "id" : "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#记录标识",
+      "name" : "记录标识",
+      "permission" : "fixture:DataAttrGroup:e9e030fbf740c9684d305349ddfbda393a0aef8ac35287437b509f6643f96171:access",
+      "entityPermission" : "fixture:contracts:DataAttrGroup@558639d6dcb4ca6b6ddad93f4327906e7c1fb1dd2e30a2b72d129cb103f60253:access",
+      "confidentialLevel" : -2147483648,
+      "authorizable" : true
+    }, {
+      "id" : "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#财务",
+      "name" : "财务",
+      "permission" : "fixture:DataAttrGroup:2dee20e2a262cefe83eed9fedface5755fd37fcf6de6976dffc81868b2b629a1:access",
+      "entityPermission" : "fixture:contracts:DataAttrGroup@abb6b83538aa2a9b33b96057f77234f3a8d2e784b18f46136a3fa6d11767acd3:access",
+      "confidentialLevel" : 2000,
+      "authorizable" : true
+    } ],
+    "requestRoots" : [ {
+      "location" : "parameters",
+      "nodeId" : "n0",
+      "parameterIndex" : 0
+    } ],
+    "responseRoot" : "n2",
+    "viewRoots" : {
+      "request" : [ "n0" ],
+      "response" : [ "n5" ]
+    },
+    "nodes" : {
+      "n0" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "zh-Hans-CN",
+        "fields" : [ {
+          "name" : "amount",
+          "wireName" : "amount",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#财务" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "id",
+          "wireName" : "id",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#记录标识" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "title",
+          "wireName" : "title",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n1" : {
+        "kind" : "value",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n10" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "args",
+          "wireName" : "args",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        }, {
+          "name" : "cmd",
+          "wireName" : "cmd",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        }, {
+          "name" : "icon",
+          "wireName" : "icon",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        }, {
+          "name" : "name",
+          "wireName" : "name",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n2" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "bizError",
+          "wireName" : "bizError",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        }, {
+          "name" : "code",
+          "wireName" : "code",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        }, {
+          "name" : "data",
+          "wireName" : "data",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        }, {
+          "name" : "detailMsg",
+          "wireName" : "detailMsg",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        }, {
+          "name" : "errorType",
+          "wireName" : "errorType",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        }, {
+          "name" : "httpStatusCode",
+          "wireName" : "httpStatusCode",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        }, {
+          "name" : "interactions",
+          "wireName" : "interactions",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "msg",
+          "wireName" : "msg",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        }, {
+          "name" : "sign",
+          "wireName" : "sign",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        }, {
+          "name" : "status",
+          "wireName" : "status",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        }, {
+          "name" : "successful",
+          "wireName" : "successful",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        }, {
+          "name" : "traceId",
+          "wireName" : "traceId",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n3" : {
+        "kind" : "value",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n4" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "empty",
+          "wireName" : "empty",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        }, {
+          "name" : "first",
+          "wireName" : "first",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "items",
+          "wireName" : "items",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n6",
+          "caseInsensitive" : null
+        }, {
+          "name" : "pageIndex",
+          "wireName" : "pageIndex",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        }, {
+          "name" : "pageSize",
+          "wireName" : "pageSize",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        }, {
+          "name" : "pageToken",
+          "wireName" : "pageToken",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        }, {
+          "name" : "total",
+          "wireName" : "total",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        }, {
+          "name" : "totals",
+          "wireName" : "totals",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n5" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "amount",
+          "wireName" : "amount",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#财务" ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        }, {
+          "name" : "id",
+          "wireName" : "id",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#记录标识" ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        }, {
+          "name" : "optimisticLock",
+          "wireName" : "optimisticLock",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#记录标识" ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        }, {
+          "name" : "title",
+          "wireName" : "title",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        }, {
+          "name" : "version",
+          "wireName" : "version",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#记录标识" ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n6" : {
+        "kind" : "array",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : "n5",
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n7" : {
+        "kind" : "array",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : "n8",
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n8" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "actions",
+          "wireName" : "actions",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n9",
+          "caseInsensitive" : null
+        }, {
+          "name" : "info",
+          "wireName" : "info",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        }, {
+          "name" : "level",
+          "wireName" : "level",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        }, {
+          "name" : "title",
+          "wireName" : "title",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n9" : {
+        "kind" : "array",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : "n10",
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      }
+    }
+  }, {
+    "id" : "2612104b-4f80-3c76-a6b9-5b8eadc3ef8b",
+    "operation" : "fixture:contracts:contract:update",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/fixture/ui/contracts/update" ],
+    "restricted" : true,
+    "groups" : [ {
+      "id" : "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#记录标识",
+      "name" : "记录标识",
+      "permission" : "fixture:DataAttrGroup:ceb1e1c50135a30e09973f7af1e697c443a0ddc788f663f7577ea8fe3afd521b:access",
+      "entityPermission" : "fixture:contracts:DataAttrGroup@558639d6dcb4ca6b6ddad93f4327906e7c1fb1dd2e30a2b72d129cb103f60253:access",
+      "confidentialLevel" : -2147483648,
+      "authorizable" : true
+    }, {
+      "id" : "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#财务",
+      "name" : "财务",
+      "permission" : "fixture:DataAttrGroup:4980f581beda365e26018a320fe2b91c2d9d8c028191714969328a383ad8b0eb:access",
+      "entityPermission" : "fixture:contracts:DataAttrGroup@abb6b83538aa2a9b33b96057f77234f3a8d2e784b18f46136a3fa6d11767acd3:access",
+      "confidentialLevel" : 2000,
+      "authorizable" : true
+    } ],
+    "requestRoots" : [ {
+      "location" : "body",
+      "nodeId" : "n0",
+      "parameterIndex" : 0
+    } ],
+    "responseRoot" : "n4",
+    "viewRoots" : {
+      "request" : [ "n0" ],
+      "response" : [ "n6" ]
+    },
+    "nodes" : {
+      "n0" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "zh-Hans-CN",
+        "fields" : [ {
+          "name" : "amount",
+          "wireName" : "amount",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#财务" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "forceUpdateFields",
+          "wireName" : "forceUpdateFields",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n2",
+          "caseInsensitive" : null
+        }, {
+          "name" : "id",
+          "wireName" : "id",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#记录标识" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "optimisticLock",
+          "wireName" : "optimisticLock",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#记录标识" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "title",
+          "wireName" : "title",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "version",
+          "wireName" : "version",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#记录标识" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : "n3"
+      },
+      "n1" : {
+        "kind" : "value",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n10" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "args",
+          "wireName" : "args",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "cmd",
+          "wireName" : "cmd",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "icon",
+          "wireName" : "icon",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "name",
+          "wireName" : "name",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n2" : {
+        "kind" : "array",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : "n1",
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n3" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "zh-Hans-CN",
+        "fields" : [ {
+          "name" : "amount",
+          "wireName" : "amount",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#财务" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "id",
+          "wireName" : "id",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#记录标识" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "optimisticLock",
+          "wireName" : "optimisticLock",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#记录标识" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "title",
+          "wireName" : "title",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "version",
+          "wireName" : "version",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#记录标识" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n4" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "bizError",
+          "wireName" : "bizError",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "code",
+          "wireName" : "code",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "data",
+          "wireName" : "data",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n6",
+          "caseInsensitive" : null
+        }, {
+          "name" : "detailMsg",
+          "wireName" : "detailMsg",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "errorType",
+          "wireName" : "errorType",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "httpStatusCode",
+          "wireName" : "httpStatusCode",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "interactions",
+          "wireName" : "interactions",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "msg",
+          "wireName" : "msg",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "sign",
+          "wireName" : "sign",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "status",
+          "wireName" : "status",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "successful",
+          "wireName" : "successful",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "traceId",
+          "wireName" : "traceId",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n5" : {
+        "kind" : "value",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n6" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "amount",
+          "wireName" : "amount",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#财务" ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "id",
+          "wireName" : "id",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#记录标识" ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "optimisticLock",
+          "wireName" : "optimisticLock",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#记录标识" ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "title",
+          "wireName" : "title",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "version",
+          "wireName" : "version",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.web.dataattr.DataAttrRealHttpTest$ContractSource#记录标识" ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n7" : {
+        "kind" : "array",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : "n8",
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n8" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "actions",
+          "wireName" : "actions",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n9",
+          "caseInsensitive" : null
+        }, {
+          "name" : "info",
+          "wireName" : "info",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "level",
+          "wireName" : "level",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "title",
+          "wireName" : "title",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n9" : {
+        "kind" : "array",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : "n10",
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      }
+    }
+  } ]
+}

@@ -81,6 +81,14 @@ it('继承、覆盖、计算名称与动态对象均不会静默遗漏', async (
       path.join(api, 'js-service.js'),
       'export function readItem(id) { return id; }',
     );
+    await writeFile(
+      path.join(api, 'generated-data-attr-shards.ts'),
+      'export const oakDataAttrLoaders = { fake: () => 1 };',
+    );
+    await writeFile(
+      path.join(api, 'register-lazy-data-attr-contract.ts'),
+      'export function registerLazyOakDataAttrContract() {}',
+    );
     const result = await scanAgentApiCandidates({
       repoRoot: dir,
       businessRoot: dir,
@@ -98,6 +106,16 @@ it('继承、覆盖、计算名称与动态对象均不会静默遗漏', async (
       result.unresolved.some((entry) => entry.owner === 'objectService'),
     );
     assert.ok(result.candidates.some((entry) => entry.method === 'readItem'));
+    assert.ok(
+      !result.files.some((file) =>
+        file.endsWith('generated-data-attr-shards.ts'),
+      ),
+    );
+    assert.ok(
+      !result.candidates.some(
+        (entry) => entry.method === 'registerLazyOakDataAttrContract',
+      ),
+    );
     assert.ok(result.candidates.every((entry) => entry.executable === false));
   } finally {
     await rm(dir, { recursive: true, force: true });

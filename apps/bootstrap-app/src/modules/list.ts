@@ -1,7 +1,7 @@
 import type { AdminFrontendModule } from '@levin/admin-framework';
 
-import { createOakBaseAdminModule } from '@levin/oak-base-admin';
+import { createLazyOakBaseAdminModule } from '@levin/oak-base-admin/lazy';
 
 export const enabledFrontendModules: AdminFrontendModule[] = [
-  createOakBaseAdminModule(),
+  createLazyOakBaseAdminModule(),
 ];

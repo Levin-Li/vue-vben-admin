@@ -1,0 +1,1 @@
+{"version":1,"policies":[{"id":"d62c66e7-7da4-38ad-b531-cd2b3b8a2744","operation":null,"methods":[],"pathPatterns":["/com.levin.oak.base/V1/api/simple-api/**","/simple-api/**"],"restricted":false,"groups":[],"requestRoots":[],"responseRoot":null,"viewRoots":{"request":[],"response":[]}}]}

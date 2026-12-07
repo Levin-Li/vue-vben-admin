@@ -1,0 +1,1 @@
+{"version":1,"policies":[{"id":"9903b5ea-3d4a-3eca-a619-2b29eba8d38f","operation":"com.levin.oak.base:平台数据-行政区划运行时::获取国家行政编码配置","methods":["GET"],"pathPatterns":["/com.levin.oak.base/V1/api/Setting/use/areaCodes"],"restricted":false,"groups":[],"requestRoots":[],"responseRoot":null,"viewRoots":{"request":[],"response":[]}}]}
