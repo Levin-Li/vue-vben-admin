@@ -2,7 +2,7 @@ import type { CrudPageConfig } from '../types';
 
 import { describe, expect, it, vi } from 'vitest';
 
-import { CRUD, ResAuthorize } from '../../api-authorize';
+import { CRUD, ResAuthorize, Service } from '../../api-authorize';
 import { matchRbacPermissionList } from '../../rbac-access';
 import {
   isCrudDataAttrOperationEnabled,
@@ -117,6 +117,22 @@ describe('crud 的实际接口策略定位', () => {
     expect(
       resolveCrudDataAttrOperationExpression(config({ apiService }), 'create'),
     ).toBeUndefined();
+  });
+  it('字段权限操作身份继承服务默认值且保留仅登录语义', () => {
+    @Service({ domain: 'contract', type: '合同' })
+    class ContractService {
+      @ResAuthorize({ action: '提交', onlyRequireAuthenticated: true })
+      create() {}
+      @ResAuthorize({ domain: '', type: '', action: '更新' })
+      update() {}
+    }
+    const apiService = new ContractService();
+    expect(
+      resolveCrudDataAttrOperationExpression(config({ apiService }), 'create'),
+    ).toBe('contract:合同::提交');
+    expect(
+      resolveCrudDataAttrOperationExpression(config({ apiService }), 'update'),
+    ).toBe('contract:合同::更新');
   });
   it('复杂展示别名还原为实际输入输出路径', () => {
     const options = config({

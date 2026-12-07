@@ -1,3 +1,5 @@
+[服务权限默认值发布记录](docs/releases/20261208-service-permission-defaults.md)说明本批范围与验证。
+
 [2026-12-06 系统主题恢复提示修复发布记录](docs/releases/20261206-theme-reset.md)说明版本、验证与交付边界。
 
 [2026-12-06 已完成前端改动发布记录](docs/releases/20261206-completed-ui.md)说明版本、验证与交付边界。

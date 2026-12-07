@@ -1,5 +1,7 @@
 # @levin/admin-framework
 
+API 方法权限的服务级默认值与覆盖规则见 [服务权限默认值使用指南](docs/service-permission-defaults.md)。
+
 [标准 CRUD 自动查询指南](docs/crud-auto-search.md)说明页面默认配置及已保存设置的优先级。
 
 [标准 CRUD 帮助入口接入指南](docs/crud-help-action.md)说明帮助链接注册及权限边界。

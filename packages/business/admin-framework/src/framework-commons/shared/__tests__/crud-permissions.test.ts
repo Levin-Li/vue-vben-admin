@@ -142,3 +142,108 @@ describe('资源权限不混入接口路径', () => {
     expect(buildApiMethodPermissions(null, 'delete')).toEqual([]);
   });
 });
+
+@Service({ domain: 'default-domain', type: '默认类型', title: '标题' })
+class DefaultPermissionService {
+  @CRUD.Op()
+  @ResAuthorize({ action: '查询' })
+  list() {}
+
+  @ResAuthorize({ domain: 'other-domain', action: '修改' })
+  update() {}
+
+  @ResAuthorize({ type: '其他类型', action: '查看' })
+  retrieve() {}
+
+  @ResAuthorize({ domain: '', type: '', action: '空值' })
+  explicitEmpty() {}
+
+  @ResAuthorize({ domain: undefined, type: '  ', action: '空白' })
+  explicitBlank() {}
+
+  @ResAuthorize({ domain: '  ', action: '无效域' })
+  whitespaceDomain() {}
+
+  @ResAuthorize({ type: '前缀-', action: '新增' })
+  create() {}
+
+  @ResAuthorize({ onlyRequireAuthenticated: true, action: '登录' })
+  authenticatedAction() {}
+
+  @ResAuthorize({ ignored: true, action: '忽略' })
+  ignoredAction() {}
+
+  @ResAuthorize({ anyRoles: ['ROLE'] })
+  roleOnly() {}
+
+  @ResAuthorize({})
+  empty() {}
+
+  undecorated() {}
+}
+
+describe('service permission defaults', () => {
+  const service = new DefaultPermissionService();
+  it.each([
+    ['list', 'default-domain:默认类型::查询'],
+    ['update', 'other-domain:默认类型::修改'],
+    ['retrieve', 'default-domain:其他类型::查看'],
+    ['explicitEmpty', 'default-domain:默认类型::空值'],
+    ['explicitBlank', 'default-domain:标题::空白'],
+    ['create', 'default-domain:前缀-标题::新增'],
+  ])('%s resolves each field independently', (method, expected) => {
+    expect(buildApiMethodPermissions(service, method)).toEqual([expected]);
+  });
+  it.each([
+    'authenticatedAction',
+    'ignoredAction',
+    'roleOnly',
+    'empty',
+    'undecorated',
+  ])('%s does not invent a button permission', (method) =>
+    expect(buildApiMethodPermissions(service, method)).toEqual([]),
+  );
+  it('rejects whitespace-only domain instead of inheriting or matching an empty domain', () => {
+    expect(() =>
+      buildApiMethodPermissions(service, 'whitespaceDomain'),
+    ).toThrow();
+  });
+  it('uses the same defaults for page operations', () => {
+    expect(buildAdminPageOperations(service)[0]?.requireAuthorizations).toEqual(
+      ['default-domain:默认类型::查询'],
+    );
+  });
+});
+
+@Service({ domain: 'default-domain', type: '默认类型' })
+class MissingControllerTitleService {
+  @ResAuthorize({ type: ' ', action: '查询' })
+  list() {}
+}
+
+it('rejects a blank type without a known controller tag', () => {
+  expect(() =>
+    buildApiMethodPermissions(new MissingControllerTitleService(), 'list'),
+  ).toThrow();
+});
+
+@Service({ domain: 'domain', type: ' ', title: '标签' })
+class BlankServiceType {
+  @ResAuthorize({ action: '查询' })
+  list() {}
+}
+
+@Service({ domain: 'domain', type: '前缀-', title: '标签' })
+class PrefixServiceType {
+  @ResAuthorize({ type: '', action: '查询' })
+  list() {}
+}
+
+it('resolves inherited whitespace and prefix types using the controller tag', () => {
+  expect(buildApiMethodPermissions(new BlankServiceType(), 'list')).toEqual([
+    'domain:标签::查询',
+  ]);
+  expect(buildApiMethodPermissions(new PrefixServiceType(), 'list')).toEqual([
+    'domain:前缀-标签::查询',
+  ]);
+});

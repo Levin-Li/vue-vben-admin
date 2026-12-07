@@ -37,6 +37,8 @@ API 属性组权限的轻量分配、后端元数据契约与保存语义见 [�
 
 本地长期与临时上传 API 见 [本地文件上传 API 使用指南](docs/local-file-storage-upload.md)。
 
+API 方法权限的服务级默认值与覆盖规则见 [服务权限默认值使用指南](docs/service-permission-defaults.md)。
+
 标准 CRUD 租户与组织选择及查询联动见 [用户与组织选择器使用指南](docs/components/user-org-selector.md)。
 
 页面组织和用户摘要见 [页面摘要指南](docs/page-user-org-summary.md)。

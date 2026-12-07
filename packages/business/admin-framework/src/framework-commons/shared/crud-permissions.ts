@@ -2,10 +2,41 @@ import type { ServiceMeta } from '../api-authorize';
 import type { CrudPageConfig } from './types';
 
 import {
+  getExplicitResAuthorizeMeta,
   getResAuthorizeMeta,
   getServiceMeta,
   hasResAuthorizeMeta,
 } from '../api-authorize';
+
+/** 只解析方法明确声明的资源权限，不从服务元数据猜测新的权限。 */
+export function resolveApiMethodResourceExpression(
+  service: null | object | undefined,
+  method: object | undefined,
+) {
+  if (!hasResAuthorizeMeta(method)) return undefined;
+  const meta = getResAuthorizeMeta(method);
+  if (meta.ignored) return undefined;
+  if (![meta.domain, meta.type, meta.res, meta.action].some((v) => v?.trim()))
+    return undefined;
+
+  const explicit = getExplicitResAuthorizeMeta(method);
+  const serviceMeta = getServiceMeta(service);
+  const methodDomain = explicit?.domain;
+  const domain = methodDomain || serviceMeta.domain || '';
+  if (domain.length > 0 && !domain.trim())
+    throw new Error('资源权限 domain 不能仅包含空白字符');
+  const methodType = explicit?.type;
+  const effectiveType = methodType || serviceMeta.type;
+  let type: string;
+  if (effectiveType && !effectiveType.trim()) {
+    type = serviceMeta.title || '';
+    if (!type.trim())
+      throw new Error('空白资源类型需要配置后端控制器标签 Service.title');
+  } else {
+    type = resolvePermissionType(effectiveType, serviceMeta);
+  }
+  return [domain, type, meta.res, meta.action].join(':');
+}
 
 type CrudOperation = 'create' | 'delete' | 'list' | 'retrieve' | 'update';
 
@@ -58,22 +89,6 @@ export function buildApiMethodPermissions(
     return [];
   }
 
-  if (
-    ![
-      authorizeMeta.domain,
-      authorizeMeta.type,
-      authorizeMeta.res,
-      authorizeMeta.action,
-    ].some((value) => value.trim())
-  )
-    return [];
-
-  const serviceMeta = getServiceMeta(service);
-  const domain = authorizeMeta.domain || '';
-  const type = resolvePermissionType(authorizeMeta.type, serviceMeta);
-  const res = authorizeMeta.res || '';
-  const action = authorizeMeta.action || '';
-  const expression =
-    domain || type || res || action ? `${domain}:${type}:${res}:${action}` : '';
+  const expression = resolveApiMethodResourceExpression(service, method);
   return expression ? [expression] : [];
 }

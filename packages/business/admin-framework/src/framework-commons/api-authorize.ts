@@ -115,6 +115,7 @@ export interface ServiceMeta {
   basePath?: string;
   controllerClass?: string;
   description?: string;
+  domain?: string;
   title?: string;
   type?: string;
 }
@@ -221,10 +222,7 @@ function createMethodMetaDecorator(metaKey: symbol, meta: unknown) {
 }
 
 export function ResAuthorize(meta: ResAuthorizeMeta = {}): MethodDecorator {
-  return createMethodMetaDecorator(
-    RES_AUTHORIZE_META,
-    resolveResAuthorizeMeta(meta),
-  );
+  return createMethodMetaDecorator(RES_AUTHORIZE_META, { ...meta });
 }
 
 export const CRUD = {
@@ -251,6 +249,13 @@ export function getResAuthorizeMeta(
   apiMethod: null | undefined | { [RES_AUTHORIZE_META]?: ResAuthorizeMeta },
 ) {
   return resolveResAuthorizeMeta(apiMethod?.[RES_AUTHORIZE_META]);
+}
+
+/** 保留调用方是否显式配置字段，供服务默认值逐项继承使用。 */
+export function getExplicitResAuthorizeMeta(
+  apiMethod: null | undefined | { [RES_AUTHORIZE_META]?: ResAuthorizeMeta },
+) {
+  return apiMethod?.[RES_AUTHORIZE_META];
 }
 
 export function hasResAuthorizeMeta(

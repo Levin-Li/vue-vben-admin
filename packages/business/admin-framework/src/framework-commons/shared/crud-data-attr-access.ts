@@ -10,12 +10,7 @@ import { onScopeDispose, reactive, watch } from 'vue';
 import { CanceledError } from '@vben/runtime/request';
 
 import { buildModuleRequestPath } from '../api';
-import {
-  getCrudListTableMeta,
-  getResAuthorizeMeta,
-  getServiceMeta,
-  hasResAuthorizeMeta,
-} from '../api-authorize';
+import { getCrudListTableMeta } from '../api-authorize';
 import {
   assertDataAttrInput,
   fieldAllowed,
@@ -35,7 +30,7 @@ import {
 import {
   buildApiMethodPermissions,
   buildCrudOperationPermissions,
-  resolvePermissionType,
+  resolveApiMethodResourceExpression,
 } from './crud-permissions';
 import { omitExcludedCrudFields } from './crud-submit-fields';
 
@@ -200,21 +195,7 @@ export function resolveCrudDataAttrOperationExpression(
   operation: CrudDataAttrOperation,
 ) {
   const method = config.apiService?.[operation] as object | undefined;
-  if (!hasResAuthorizeMeta(method)) return undefined;
-  const meta = getResAuthorizeMeta(method);
-  if (meta.ignored) return undefined;
-  if (
-    ![meta.domain, meta.type, meta.res, meta.action].some((value) =>
-      value.trim(),
-    )
-  )
-    return undefined;
-  return [
-    meta.domain,
-    resolvePermissionType(meta.type, getServiceMeta(config.apiService)),
-    meta.res,
-    meta.action,
-  ].join(':');
+  return resolveApiMethodResourceExpression(config.apiService, method);
 }
 
 export function useCrudDataAttrAccess(

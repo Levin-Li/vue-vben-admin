@@ -119,6 +119,7 @@ describe('published reference documents', () => {
     ['@levin/admin-framework', 'personal-message-integration.md'],
     ['@levin/admin-framework', 'initial-password-change.md'],
     ['@levin/admin-framework', 'api-attribute-group-permissions.md'],
+    ['@levin/admin-framework', 'service-permission-defaults.md'],
     ['@levin/admin-framework', 'page-user-org-summary.md'],
     ['@levin/admin-framework', 'json-schema-editor-reference.md'],
     ['@levin/admin-framework', 'crud-help-action.md'],
