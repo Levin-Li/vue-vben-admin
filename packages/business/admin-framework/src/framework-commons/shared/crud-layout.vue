@@ -32,6 +32,7 @@ onBeforeUnmount(() => observer?.disconnect());
     <section v-if="$slots.query" class="vben-crud-section">
       <div ref="queryPanel">
         <Form
+          :colon="false"
           :name="formId"
           :data-form-id="formId"
           :data-form-name="formName"

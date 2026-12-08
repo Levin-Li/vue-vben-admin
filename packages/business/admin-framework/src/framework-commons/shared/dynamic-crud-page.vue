@@ -8755,7 +8755,7 @@ watch(
         ref="searchPanelRef"
         class="vben-crud-section"
       >
-        <Form :label-col="{ style: { width: '88px' } }">
+        <Form :colon="false" :label-col="{ style: { width: '88px' } }">
           <div class="grid gap-x-4 gap-y-4" :style="searchGridStyle">
             <Form.Item
               v-for="item in visibleSearchFieldItems"

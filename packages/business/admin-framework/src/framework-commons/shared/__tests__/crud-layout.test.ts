@@ -48,6 +48,7 @@ describe('专用列表复用标准 CRUD 布局', () => {
     expect(grid()).toContain('repeat(1,');
     expect(wrapper.findAll('.vben-crud-section')).toHaveLength(2);
     expect(wrapper.get('form').attributes('data-form-id')).toBe('test-query');
+    expect(wrapper.get('form').attributes('colon')).toBe('false');
     expect(wrapper.text()).toContain('记录');
     wrapper.unmount();
     expect(disconnect).toHaveBeenCalledOnce();
