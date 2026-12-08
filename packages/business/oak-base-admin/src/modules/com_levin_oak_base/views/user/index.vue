@@ -27,6 +27,7 @@ import { usePageRolePermissionRecords } from '../load-role-permission-records';
 import { getUserDataPermissionBadgeItems } from '../permission-action-counts';
 import { roleOptionsLoader, userPageCrudConfig } from './config';
 import { canShowPasswordResetAction } from './password-reset-visibility';
+import { canInputResetPassword } from './password-reset-field-access';
 
 const pageKey = ref(0);
 const currentUser = useUserStore();
@@ -91,7 +92,7 @@ const userListConfig = computed(() => {
       ...(userPageCrudConfig.rowActions || []),
       {
         handler: async (record: Record<string, any>) => {
-          openPasswordModal(record);
+          await openPasswordModal(record);
         },
         label: '重置密码',
         permission: buildApiMethodPermissions(userService, 'resetPassword'),
@@ -175,21 +176,44 @@ async function submitRoleForm() {
   }
 }
 
+let passwordOpenGeneration = 0;
+
 function clearPasswordForm() {
+  passwordOpenGeneration++;
   passwordModalOpen.value = false;
   passwordTarget.value = null;
   passwordFormState.newPassword = '';
   passwordFormState.confirmPassword = '';
 }
 
-function openPasswordModal(record: Record<string, any>) {
-  // 每次打开都清空凭据，列表记录只保留目标 ID 和展示名称。
+async function openPasswordModal(record: Record<string, any>) {
+  // 等待字段策略时范围或身份变化，不得使用过期结果打开弹窗。
   clearPasswordForm();
-  passwordTarget.value = {
-    id: String(record.id),
-    name: String(record.name || record.loginName || record.id),
-  };
-  passwordModalOpen.value = true;
+  const generation = scopeGeneration;
+  const openGeneration = passwordOpenGeneration;
+  try {
+    const allowed = await canInputResetPassword(scopedUserService);
+    if (
+      generation !== scopeGeneration ||
+      openGeneration !== passwordOpenGeneration
+    )
+      return;
+    if (!allowed) {
+      message.warning('没有重置密码字段权限');
+      return;
+    }
+    passwordTarget.value = {
+      id: String(record.id),
+      name: String(record.name || record.loginName || record.id),
+    };
+    passwordModalOpen.value = true;
+  } catch {
+    if (
+      generation === scopeGeneration &&
+      openGeneration === passwordOpenGeneration
+    )
+      message.error('无法验证重置密码字段权限，请稍后重试');
+  }
 }
 
 function cancelPasswordModal() {
@@ -223,6 +247,20 @@ async function submitPasswordForm() {
   passwordSubmitting.value = true;
   const generation = scopeGeneration;
   try {
+    let allowed: boolean;
+    try {
+      allowed = await canInputResetPassword(scopedUserService);
+    } catch {
+      if (generation === scopeGeneration)
+        message.error('无法验证重置密码字段权限，请稍后重试');
+      return;
+    }
+    if (generation !== scopeGeneration || passwordTarget.value !== target)
+      return;
+    if (!allowed) {
+      message.warning('没有重置密码字段权限');
+      return;
+    }
     await scopedUserService.resetPassword({
       id: target.id,
       newPassword: passwordFormState.newPassword,

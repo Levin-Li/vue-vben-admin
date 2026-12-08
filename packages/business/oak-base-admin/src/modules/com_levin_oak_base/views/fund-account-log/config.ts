@@ -367,7 +367,7 @@ export const fundAccountLogPageCrudConfig: CrudPageConfig = {
       label: '交易过程信息',
       type: 'json',
     },
-    { key: 'extInfo', label: '交易扩展信息', type: 'json' },
+    { key: 'exInfo', label: '交易扩展信息', type: 'json' },
     {
       key: 'confidentialLevel',
       label: '机密等级',

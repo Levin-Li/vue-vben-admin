@@ -260,7 +260,8 @@ export const customerPageCrudConfig: CrudPageConfig = withModuleCrudConfig({
       (field) =>
         field.complexGroupKey === 'settlementBank' ||
         field.complexGroupKey === 'invoice' ||
-        field.key === 'extensionInfo',
+        field.key === 'exInfo' ||
+        field.key === 'exInfoEditor',
     ),
     {
       key: 'partyContactName',

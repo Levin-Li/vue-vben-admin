@@ -256,6 +256,25 @@ describe('json schema source', () => {
     }
   });
 
+  it('only falls back to embedded schema when explicitly enabled and no reference is configured', () => {
+    const field = { ...referenceField, jsonSchemaFallbackToEmbedded: true };
+    const value = { '@JsonSchema': 'class:com.example.EmbeddedConfig' };
+    expect(getJsonSchemaSourceInput(field, value, {})).toBe(
+      'class:com.example.EmbeddedConfig',
+    );
+    expect(
+      getJsonSchemaSourceInput(field, value, { configDataEditor: '' }),
+    ).toBe('class:com.example.EmbeddedConfig');
+    expect(
+      getJsonSchemaSourceInput(field, value, { configDataEditor: 'unknown' }),
+    ).toBeUndefined();
+    expect(
+      getJsonSchemaSourceInput(field, value, {
+        configDataEditor: 'class:com.example.Preferred',
+      }),
+    ).toBe('class:com.example.Preferred');
+  });
+
   it('does not replace an unresolved explicit reference with generic metadata', () => {
     const value = { '@JsonSchema': 'class:com.example.EmbeddedConfig' };
 
@@ -311,7 +330,7 @@ describe('json schema source', () => {
 
   it('没有显式配置时使用 JSON 内的编辑器值', () => {
     const field = {
-      key: 'extensionInfo',
+      key: 'exInfo',
       label: '扩展信息',
       type: 'json' as const,
       jsonSchemaEditor: true,

@@ -98,18 +98,23 @@ export function getJsonSchemaSourceInput(
 
     // 同层属性优先；无有效来源时才读取被注解字段的 JSON 内容。
     const valueRecord = parseObjectRecord(value);
+    let hasConfiguredReference = false;
     for (const sourceRecord of [record, valueRecord]) {
       if (
         sourceRecord &&
         Object.prototype.hasOwnProperty.call(sourceRecord, fieldKey)
       ) {
         const sourceInput = sourceRecord[fieldKey];
+        hasConfiguredReference ||= hasJsonSchemaSourceInput(sourceInput);
         if (resolveJsonSchemaSource(sourceInput)) {
           return sourceInput;
         }
       }
     }
 
+    if (field.jsonSchemaFallbackToEmbedded && !hasConfiguredReference) {
+      return getJsonValueJsonSchemaInput(value);
+    }
     return undefined;
   }
 

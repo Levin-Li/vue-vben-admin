@@ -12,7 +12,7 @@ Schema的根类型可以是`array`。对象数组复用集合编辑控件，点�
 
 实体文本字段或 JSON 字段标注 `@JsonSchemaEditor(jsonSchema = ":xxx")`。文本字段使用 `@JdbcTypeCode(SqlTypes.LONGVARCHAR)`，JSON 字段使用 `@JdbcTypeCode(SqlTypes.JSON)`。开发公共 CRUD 页面时，开发者查看后端注解，将 `jsonSchemaEditor: true` 与 `jsonSchema: ':xxx'` 写入静态字段配置。页面运行时不扫描 Java 注解，只根据字段配置解析当前记录的 Schema 来源。
 
-无参数的 `@JsonSchemaEditor` 仍有注解类型默认值 `:jsonSchemaEditor`。页面应核对具体业务契约：合作伙伴 `extensionInfo` 当前使用 JSON 内容中的 `@JsonSchema` / `JsonSchema` 自描述来源，页面配置启用编辑器但不机械复制默认引用；显式配置 `:xxx` 会改变来源优先级和回退行为。
+无参数的 `@JsonSchemaEditor` 仍有注解类型默认值 `:jsonSchemaEditor`。页面应核对具体业务契约：合作伙伴 `exInfo` 显式引用同层普通字符串 `exInfoEditor`；页面配置启用 `jsonSchemaFallbackToEmbedded`，只有引用值缺失时回退 JSON 内容中的 `@JsonSchema` / `JsonSchema`，非空无效配置不回退。
 
 ## 外层说明与内部属性说明
 
@@ -20,7 +20,7 @@ Schema的根类型可以是`array`。对象数组复用集合编辑控件，点�
 
 编辑器内每个属性的标签和提示来自实际 JSON Schema 中该属性的 `title` 和 `description`。如果 Schema 由 Java 类型生成，应为对应模型字段提供中文 `@Schema(title, description)` 并核对生成结果；如果使用内嵌 Schema，则在 `properties` 中直接填写。外层 `help` 应说明字段用途、如何提供 Schema 及无 Schema 时的普通 JSON 回退，不能代替内部属性的说明。字段权限、提交校验及敏感信息保护仍由既有服务端规则控制。
 
-合作伙伴 `extensionInfo` 可使用以下虚构示例：
+合作伙伴 `exInfo` 可使用以下虚构示例：
 
 ```json
 {
@@ -49,7 +49,7 @@ Schema的根类型可以是`array`。对象数组复用集合编辑控件，点�
 
 1. 读取当前记录中与目标字段同层的自有 `xxx` 属性。值可以是 `class:` Java 类型、`url:` 地址或内联 JSON Schema。
 2. 同层值缺失、为空或无效时，读取目标字段 JSON 对象内容中的自有 `xxx` 属性。目标字段为 JSON 文本时，先将文本解析为 JSON 对象。
-3. 两处均无有效来源时显示普通 JSON 编辑器。显式 `:xxx` 引用优先于字段内容中的通用 `@JsonSchema` / `JsonSchema` 元数据。
+3. 两处均无有效来源时默认显示普通 JSON 编辑器；若字段显式启用 `jsonSchemaFallbackToEmbedded` 且引用值均为空，则读取 JSON 中的自描述 Schema。显式 `:xxx` 引用优先于字段内容中的通用 `@JsonSchema` / `JsonSchema` 元数据。
 
 `xxx` 只能是安全的单层属性名；不支持 `:a.b`、方法调用或表达式。Schema 加载失败时，结构化编辑器不得提交未通过校验的数据。
 

@@ -18,7 +18,9 @@ const request = async (path: string, options?: RequestInit) => {
   if (!response.ok) throw new Error(`隔离夹具失败 ${response.status}`);
   return response.json();
 };
-const extensionField = partnerCommonFields.find((field) => field.key === 'extensionInfo');
+const extensionField = partnerCommonFields.find((field) => field.key === 'exInfo');
+const editorField = partnerCommonFields.find((field) => field.key === 'exInfoEditor');
+if (!editorField) throw new Error('伙伴编辑器配置字段缺失');
 if (!extensionField) throw new Error('伙伴扩展字段缺失');
 const config = {
   apiBase: '/FixturePartner', title: '伙伴扩展验收', allowCreate: false, allowDelete: false,
@@ -29,6 +31,7 @@ const config = {
   },
   fields: [
     { key: 'name', label: '伙伴名称', type: 'text', table: true, form: true },
+    editorField,
     extensionField,
   ],
 };

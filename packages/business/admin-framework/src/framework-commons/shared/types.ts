@@ -145,6 +145,8 @@ export interface CrudFieldConfig {
   jsonSchema?: Record<string, any> | string;
   /** 对应后端 @JsonSchemaEditor 的显式声明，允许默认行操作编辑此JSON字段。 */
   jsonSchemaEditor?: boolean;
+  /** 引用配置缺失时允许使用 JSON 内的自描述 Schema。 */
+  jsonSchemaFallbackToEmbedded?: boolean;
   jsonSchemaInline?: boolean;
   jsonSchemaMode?: 'inline' | 'popup';
   layoutGroup?: string;

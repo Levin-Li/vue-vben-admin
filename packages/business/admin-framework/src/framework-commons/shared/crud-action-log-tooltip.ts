@@ -2,7 +2,7 @@ interface ActionLogRecord {
   action?: unknown;
   afterStatus?: unknown;
   beforeStatus?: unknown;
-  extInfo?: unknown;
+  exInfo?: unknown;
   occurTime?: unknown;
   operator?: unknown;
   remark?: unknown;
