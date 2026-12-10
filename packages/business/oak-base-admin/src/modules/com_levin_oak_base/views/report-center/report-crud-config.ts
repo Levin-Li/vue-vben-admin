@@ -15,6 +15,7 @@ export function createReportCrudConfig(
   return {
     apiModuleBase: OAK_BASE_API_MODULE,
     apiBase: '/ReportDefinitionManagement',
+    tenantObject: true,
     apiService: adapter,
     dataAttrTargets: fixedCrudDataAttrTargets(service, {
       list: { method: 'POST', path: 'list' },

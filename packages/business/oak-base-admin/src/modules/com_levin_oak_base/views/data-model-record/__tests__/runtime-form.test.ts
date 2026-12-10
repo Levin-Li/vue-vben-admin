@@ -145,6 +145,9 @@ beforeEach(() => {
 });
 
 describe('后端元数据适配公共CRUD', () => {
+  it('按模型平台的租户系统字段契约声明租户对象', () => {
+    expect(createDynamicCrudAdapter(model(), () => 'actor').config.tenantObject).toBe(true);
+  });
   it('只为受控系统组织和所有者声明摘要类型', () => {
     const definition = model();
     definition.systemFields!.push({ key: 'RECORD_SYSTEM.creator', name: 'creator', title: '创建人', type: 'STRING', nullable: true, source: 'RECORD_SYSTEM' });

@@ -1,6 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { tenantOptionsLoader } from '../../api-module';
 import { useRolePageConfig } from '../config';
+
+vi.mock(
+  '@levin/admin-framework/framework-commons/app/api/rbac-service',
+  () => ({
+    rbacService: {
+      fetchAuthorizedOrgTree: vi.fn().mockResolvedValue([]),
+      fetchAuthorizedPlatformDomainOptions: vi.fn().mockResolvedValue([]),
+    },
+  }),
+);
 
 vi.mock('../../../api/role-service', () => ({
   roleService: {
@@ -14,7 +25,7 @@ vi.mock('../../api-module', () => ({
   DEFAULT_CRUD_MODAL_WIDTH: 'min(80vw, 1280px)',
   moduleFetchDictOptions: () => async () => [],
   roleOptionsLoader: async () => [],
-  tenantOptionsLoader: async () => [],
+  tenantOptionsLoader: vi.fn(async () => []),
 }));
 
 vi.mock(
@@ -25,6 +36,28 @@ vi.mock(
 );
 
 describe('role page config', () => {
+  it('formats both allowed and denied scope fields with readable names', () => {
+    const { config } = useRolePageConfig();
+    const format = (key: string, values: string[]) =>
+      config.value.detailExtraFields
+        ?.find((field) => field.key === key)
+        ?.detailFormatter?.(values);
+    expect(format('tenantScopeList', ['_DEFAULT_'])).toBe('用户默认租户');
+    expect(format('deniedTenantScopeList', ['_NONE_'])).toBe('无租户');
+    expect(format('domainScopeList', ['_ALL_'])).toBe('全部领域');
+    expect(format('deniedDomainScopeList', ['_NONE_'])).toBe('无领域');
+    expect(format('orgScopeList', ['_ALL_ROOT_|SelfAndAllChild'])).toBe(
+      '全部根组织（自身及全部下级）',
+    );
+    expect(format('deniedOrgScopeList', ['unknown|Self'])).toBe(
+      '未能解析的组织（仅自身）',
+    );
+  });
+  it('does not request platform tenant options for a tenant user', () => {
+    vi.mocked(tenantOptionsLoader).mockClear();
+    useRolePageConfig().loadScopeNames(false);
+    expect(tenantOptionsLoader).not.toHaveBeenCalled();
+  });
   it('queries field policies through the actual CRUD endpoints', () => {
     const { config } = useRolePageConfig();
     expect(config.value.dataAttrTargets).toMatchObject({

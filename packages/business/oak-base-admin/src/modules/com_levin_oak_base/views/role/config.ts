@@ -1,7 +1,10 @@
 import type { CrudPageConfig } from '@levin/admin-framework/framework-commons/shared/types';
 
+import type { ScopeKind } from './scope-display';
+
 import { computed, ref, watch } from 'vue';
 
+import { rbacService } from '@levin/admin-framework/framework-commons/app/api/rbac-service';
 import { buildCrudOperationPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
 
 import { roleService } from '../../api/role-service';
@@ -17,6 +20,7 @@ import {
   getDataPermissionBadgeItems,
   getResourcePermissionBadgeItems,
 } from '../permission-action-counts';
+import { formatScope } from './scope-display';
 
 const roleTypeOptionsLoader = () =>
   moduleFetchDictOptions('com.levin.oak.base.entities.Role.type');
@@ -63,6 +67,7 @@ export const pageMeta = {
 export const rolePageCrudConfig: CrudPageConfig = {
   apiBase: '/Role',
   domainObject: true,
+  tenantObject: true,
   apiService: roleService,
   dataAttrTargets: standardCrudDataAttrTargets(roleService),
   allowRetrieve: true,
@@ -448,6 +453,40 @@ export const rolePageCrudConfig: CrudPageConfig = {
 };
 
 export function useRolePageConfig() {
+  const scopeNames = ref<Record<ScopeKind, Record<string, string>>>({
+    tenant: {},
+    domain: {},
+    org: {},
+  });
+  function loadScopeNames(isPlatformUser: boolean) {
+    void Promise.allSettled([
+      ...(isPlatformUser
+        ? [
+            tenantOptionsLoader().then((items) => {
+              scopeNames.value.tenant = Object.fromEntries(
+                items.map((item) => [String(item.value), String(item.label)]),
+              );
+            }),
+          ]
+        : []),
+      rbacService.fetchAuthorizedPlatformDomainOptions().then((items) => {
+        scopeNames.value.domain = Object.fromEntries(
+          items.map((item) => [String(item.value), String(item.label)]),
+        );
+      }),
+      rbacService.fetchAuthorizedOrgTree().then((items) => {
+        const names: Record<string, string> = {};
+        const visit = (nodes: any[]) =>
+          nodes.forEach((node) => {
+            if (node.id && (node.name || node.title))
+              names[String(node.id)] = String(node.name || node.title);
+            visit(node.children || []);
+          });
+        visit(items || []);
+        scopeNames.value.org = names;
+      }),
+    ]);
+  }
   const dataPermissionDialogOpen = ref(false);
   const pageKey = ref(0);
   const resourcePermissionDialogOpen = ref(false);
@@ -458,6 +497,19 @@ export function useRolePageConfig() {
 
   const config = computed(() => ({
     ...rolePageCrudConfig,
+    detailExtraFields: rolePageCrudConfig.detailExtraFields?.map((field) => {
+      let kind: ScopeKind | undefined;
+      if (/^(?:denied)?tenantScopeList$/i.test(field.key)) kind = 'tenant';
+      if (/^(?:denied)?domainScopeList$/i.test(field.key)) kind = 'domain';
+      if (/^(?:denied)?orgScopeList$/i.test(field.key)) kind = 'org';
+      return kind
+        ? {
+            ...field,
+            detailFormatter: (value: unknown) =>
+              formatScope(kind, value, scopeNames.value[kind]),
+          }
+        : field;
+    }),
     rowActions: [
       ...(rolePageCrudConfig.rowActions || []),
       {
@@ -509,6 +561,7 @@ export function useRolePageConfig() {
     config,
     dataPermissionDialogOpen,
     handleSaved,
+    loadScopeNames,
     pageKey,
     resourcePermissionDialogOpen,
     selectedDataPermissionRecord,

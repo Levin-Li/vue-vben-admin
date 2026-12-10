@@ -74,6 +74,8 @@ configureAdminApplication({
 专用业务列表可复用[标准 CRUD 查询与列表布局](docs/crud-layout.md)，由页面保留实际 API、权限和分页契约。
 系统原生网页 Agent 的聊天入口和技能登记见[网页 Agent 使用与扩展指南](docs/ai-agent.md)。
 标准 CRUD 金额字段的四位分组、默认单位与页面覆盖见[金额展示使用说明](docs/crud-money-display.md)。
+
+租户公共记录的 CRUD 声明和权限边界见[使用指南](docs/crud-tenant-public-records.md)、[设计](docs/crud-tenant-public-records-design.md)、[实现说明](docs/crud-tenant-public-records-implementation.md)及[开发指南](docs/crud-tenant-public-records-development.md)。
 标准 CRUD 本地下拉的文本、拼音与首字母搜索见[本地选项搜索使用说明](docs/crud-local-search.md)。
 
 标准 CRUD 查询字段若以成对的起止前缀或 `After`/`Before` 后缀命名，且类型同为日期、日期时间或时间，将合并显示为一个范围选择器；查询请求仍分别使用原字段名。单独的时间字段仍使用单值组件。配置时须以列表接口实际接受的参数名为准，不能为了合并控件伪造查询参数。

@@ -182,6 +182,34 @@ function setupState(wrapper: ReturnType<typeof shallowMount>) {
   return (wrapper.vm.$ as unknown as { setupState: Record<string, any> })
     .setupState;
 }
+describe('租户公共记录操作', () => {
+  it('隐藏全部行操作并拦截陈旧事件', async () => {
+    const action = vi.fn();
+    const retrieve = vi.fn();
+    const remove = vi.fn();
+    const record = { id: 'public', tenantId: null, name: '公共角色' };
+    const wrapper = shallowMount(CrudPage, {
+      global: { config: { errorHandler: () => {} } },
+      props: { config: config({
+        fields: [{ key: 'tenantId', label: '租户' }, { key: 'name', label: '名称' }],
+        tenantObject: true,
+        allowRetrieve: true,
+        apiService: { list: vi.fn().mockResolvedValue({ items: [record], totals: 1 }), retrieve, delete: remove },
+        rowActions: [{ label: '数据权限分配', handler: action }],
+        dataAttrPolicyProvider: () => ({ ...policy(), restricted: false, groups: [], nodes: {}, requestRoots: [], responseRoot: null, viewRoots: { request: [], response: [] } }),
+      }) },
+    });
+    await flushPromises();
+    const vm = setupState(wrapper);
+    expect(vm.getDisplayRowButtons(record)).toEqual([]);
+    await vm.handleRetrieve(record);
+    await vm.handleDelete(record);
+    await vm.runRowAction({ label: '数据权限分配', handler: action }, record);
+    expect(retrieve).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
+    expect(action).not.toHaveBeenCalled();
+  });
+});
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.permissionAllowed = true;

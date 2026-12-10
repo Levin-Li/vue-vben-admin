@@ -491,6 +491,7 @@ export function createDynamicCrudAdapter(
     operation(code)?.permissionExpr || '__dynamic_operation_unavailable__';
   const config: CrudPageConfig = reactive({
     apiBase: `/DataModel/${model.key}`,
+    tenantObject: true,
     title: model.title,
     pageDisplaySettingCode: modelDisplayCode(model.key),
     recordKey: 'id',

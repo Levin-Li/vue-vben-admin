@@ -7,6 +7,7 @@ import DynamicCrudPage from '@levin/admin-framework/framework-commons/shared/dyn
 import { Button } from 'ant-design-vue';
 
 import { moduleExportTemplateService, OAK_BASE_API_MODULE } from './api-module';
+import { isDeclaredTenantObject } from './tenant-object-catalog';
 import WorkflowCrudEntry from './workflow-crud-entry.vue';
 
 const props = defineProps<{
@@ -17,6 +18,13 @@ defineSlots<Record<string, (slotProps: Record<string, any>) => any>>();
 
 const mergedConfig = computed<CrudPageConfig>(() => ({
   ...props.config,
+  tenantObject:
+    props.config.tenantObject ??
+    isDeclaredTenantObject(
+      props.config.apiBase,
+      props.config.apiModuleBase || OAK_BASE_API_MODULE,
+      OAK_BASE_API_MODULE,
+    ),
   apiModuleBase: props.config.apiModuleBase || OAK_BASE_API_MODULE,
   exportTemplateService:
     props.config.exportTemplateService || moduleExportTemplateService,

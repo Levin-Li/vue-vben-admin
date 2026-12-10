@@ -374,6 +374,7 @@ import {
   getCrudUserSearchApi,
 } from './crud-user-selector';
 import { formatCrudExportValue } from './crud-value-converter';
+import { canOperateTenantRecord as hasTenantRecordAccess } from './crud-tenant-record-access';
 import { evaluateCrudVisibleOn } from './crud-visible-on';
 import {
   buildDetailDisplayEntries,
@@ -5876,6 +5877,7 @@ async function handleJsonFieldEdit(
 }
 
 async function handleRetrieve(record: GenericRecord) {
+  if (!canOperateTenantRecord(record)) return;
   await dataAttrAccess.ensure('retrieve');
   const params = buildCrudRetrieveParams(record, recordKey.value);
 
@@ -5927,6 +5929,7 @@ async function handleRetrieve(record: GenericRecord) {
 }
 
 async function handleDelete(record: GenericRecord) {
+  if (!canOperateTenantRecord(record) || !canMutateCrudRecord(record)) return;
   try {
     await dataAttrAccess.ensure('delete');
     const deleteParams = buildCrudDeleteParams(record, recordKey.value);
@@ -8002,6 +8005,7 @@ function getDisplayRowButtons(record: GenericRecord) {
   );
 }
 function getRowActions(record: GenericRecord) {
+  if (!canOperateTenantRecord(record)) return [];
   return actionGroups.value.row.filter(
     (action) =>
       (!action.permission || hasPermission(action.permission)) &&
@@ -8155,11 +8159,15 @@ function canShowBuiltinEdit(record: GenericRecord) {
 }
 
 function canMutateCrudRecord(record: GenericRecord) {
-  return canMutateEditableCrudRecord(
+  return canOperateTenantRecord(record) && canMutateEditableCrudRecord(
     effectiveFields.value,
     record,
     userStore.userInfo,
   );
+}
+
+function canOperateTenantRecord(record: GenericRecord) {
+  return hasTenantRecordAccess(props.config.tenantObject === true, record, isPlatformUser.value);
 }
 
 function getQuickSwitchLoadingKey(record: GenericRecord, fieldKey: unknown) {
@@ -8218,6 +8226,7 @@ async function updateBooleanEnableField(
 function canShowBuiltinDetail(record: GenericRecord) {
   return (
     canRetrieve.value &&
+    canOperateTenantRecord(record) &&
     isPageDisplayActionVisible(CRUD_ROW_ACTION_DETAIL_KEY, record) &&
     (!props.config.detailVisibleOn ||
       evaluateCrudVisibleOn(
@@ -8391,6 +8400,9 @@ async function runRowAction(
   if (!action) {
     return;
   }
+
+  if (Array.isArray(record) ? record.some((item) => !canOperateTenantRecord(item))
+    : Object.keys(record).length > 0 && !canOperateTenantRecord(record)) return;
 
   if (action.permission && !hasPermission(action.permission)) {
     message.warning('没有权限执行该操作');
@@ -9554,6 +9566,7 @@ watch(
                   编辑{{ field.label }}
                 </Button>
                 <slot
+                  v-if="canOperateTenantRecord(record)"
                   name="row-actions"
                   :record="record"
                   :reload="loadList"

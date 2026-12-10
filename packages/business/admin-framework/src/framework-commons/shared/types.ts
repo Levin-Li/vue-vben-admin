@@ -615,6 +615,8 @@ export interface CrudPageConfig {
   description?: string;
   /** 实体实现 DomainObject；公共 CRUD 据此补入可由页面展示设置管理的领域标识字段。 */
   domainObject?: boolean;
+  /** 开发时明确声明实体具有租户归属，租户用户不得对公共记录执行行操作。 */
+  tenantObject?: boolean;
   editPermission?: string | string[];
   editVisibleOn?: string;
   exportTemplateService?: CrudExportTemplateService;

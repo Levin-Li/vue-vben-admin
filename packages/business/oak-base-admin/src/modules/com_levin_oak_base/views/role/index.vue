@@ -1,8 +1,13 @@
 <script lang="ts" setup>
 import type { ResourcePermissionChanges } from '@levin/admin-framework/framework-commons/shared/resource-permission-types';
 
+import { onMounted } from 'vue';
+
+import { useUserStore } from '@vben/runtime/stores';
+
 import DataPermissionDialog from '@levin/admin-framework/framework-commons/shared/data-permission-dialog.vue';
 import ResourcePermissionDialog from '@levin/admin-framework/framework-commons/shared/resource-permission-dialog.vue';
+import { isPlatformUser } from '@levin/admin-framework/framework-commons/shared/user-identity';
 
 import { roleService } from '../../api/role-service';
 import { createDataPermissionCallbacks } from '../../data-permission-adapter';
@@ -14,11 +19,15 @@ const {
   config,
   dataPermissionDialogOpen,
   handleSaved,
+  loadScopeNames,
   pageKey,
   resourcePermissionDialogOpen,
   selectedDataPermissionRecord,
   selectedResourcePermissionRecord,
 } = useRolePageConfig();
+
+const userStore = useUserStore();
+onMounted(() => loadScopeNames(isPlatformUser(userStore.userInfo)));
 
 // 目标定位留在角色页面，弹窗只通过回调取得归一化详情和提交变更。
 function dataPermissionCallbacks() {

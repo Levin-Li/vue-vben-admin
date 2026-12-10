@@ -84,6 +84,7 @@ export function definitionCrudConfig(options: {
   const api = `${OAK_BASE_API_MODULE}/DataModel`;
   return {
     apiBase: '/DataModel',
+    tenantObject: true,
     apiModuleBase: OAK_BASE_API_MODULE,
     queryPermission: buildApiMethodPermissions(dataModelService, 'queryModels'),
     createPermission: buildApiMethodPermissions(dataModelService, 'save'),
