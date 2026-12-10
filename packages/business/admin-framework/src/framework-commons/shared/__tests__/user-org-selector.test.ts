@@ -690,7 +690,7 @@ describe('userOrgSelector', () => {
     const treeSelect = wrapper.findComponent(treeSelectStub);
     expect(treeSelect.props()).toMatchObject({
       dropdownMatchSelectWidth: false,
-      popupClassName: 'user-org-selector__dropdown',
+      popupClassName: expect.stringContaining('user-org-selector__dropdown'),
       virtual: false,
     });
     expect(wrapper.html()).toContain('这是一个层级很深的组织名称');

@@ -188,6 +188,70 @@ const emit = defineEmits<{
   'update:selectedRecords': [records: UserOrgSelectorRecord[]];
 }>();
 
+const selectorRoot = ref<HTMLElement>();
+const dropdownClass = `user-org-selector-popup-${Math.random().toString(36).slice(2)}`;
+let popupObserver: MutationObserver | undefined;
+let popupResizeObserver: ResizeObserver | undefined;
+let popupFrame = 0;
+let popupOpen = false;
+
+function updatePopupPosition() {
+  cancelAnimationFrame(popupFrame);
+  popupFrame = requestAnimationFrame(() => {
+    const trigger = selectorRoot.value?.getBoundingClientRect();
+    const popup = document.querySelector<HTMLElement>(`.${dropdownClass}`);
+    if (!popupOpen || !trigger || !popup) return;
+    popupObserver?.disconnect();
+    if (!popupResizeObserver && typeof ResizeObserver !== 'undefined') {
+      popupResizeObserver = new ResizeObserver(updatePopupPosition);
+      popupResizeObserver.observe(popup);
+      if (selectorRoot.value) popupResizeObserver.observe(selectorRoot.value);
+    }
+    const margin = 60;
+    const gap = 4;
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    const above = Math.max(0, trigger.top - margin - gap);
+    const below = Math.max(0, height - margin - trigger.bottom - gap);
+    const up = below < 360 && above > below;
+    const available = up ? above : below;
+    popup.style.setProperty('position', 'fixed', 'important');
+    popup.style.setProperty(
+      'max-width',
+      `${Math.max(0, width - margin * 2)}px`,
+      'important',
+    );
+    popup.style.setProperty('max-height', `${available}px`, 'important');
+    popup.style.setProperty('overflow', 'auto');
+    const rect = popup.getBoundingClientRect();
+    const left = Math.max(
+      margin,
+      Math.min(trigger.left, width - margin - rect.width),
+    );
+    const top = up ? trigger.top - gap - rect.height : trigger.bottom + gap;
+    popup.style.setProperty('left', `${left}px`, 'important');
+    popup.style.setProperty('top', `${top}px`, 'important');
+    popup.style.setProperty('right', 'auto', 'important');
+    popup.style.setProperty('bottom', 'auto', 'important');
+  });
+}
+
+function setPopupTracking(visible: boolean) {
+  popupOpen = visible;
+  popupObserver?.disconnect();
+  popupResizeObserver?.disconnect();
+  popupResizeObserver = undefined;
+  window.removeEventListener('resize', updatePopupPosition);
+  window.removeEventListener('scroll', updatePopupPosition, true);
+  cancelAnimationFrame(popupFrame);
+  if (!visible) return;
+  popupObserver = new MutationObserver(updatePopupPosition);
+  popupObserver.observe(document.body, { childList: true, subtree: true });
+  window.addEventListener('resize', updatePopupPosition);
+  window.addEventListener('scroll', updatePopupPosition, true);
+  updatePopupPosition();
+}
+
 const loading = ref(false);
 const orgTreeData = ref<UserOrgTreeSelectNode[]>([]);
 const treeExpandedKeys = ref<string[]>([]);
@@ -297,6 +361,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  setPopupTracking(false);
   searchGeneration++;
   clearTimeout(searchTimer);
 });
@@ -378,6 +443,7 @@ watch(
 warnInvalidSelectorOptions();
 
 async function handleDropdownVisibleChange(visible: boolean) {
+  if (!props.inline) setPopupTracking(visible);
   // 候选树只在用户首次展开时请求，避免页面切换产生无效组织请求。
   if (visible && !hasLoadedOrgTree.value && !loading.value) {
     await loadOrgTree();
@@ -1090,8 +1156,8 @@ function handleInlineExpand(keys: Array<number | string>) {
       </Tree>
     </div>
   </div>
+  <div v-else ref="selectorRoot" class="w-full">
   <TreeSelect
-    v-else
     :allow-clear="allowClear"
     :disabled="disabled"
     :filter-tree-node="filterTreeNode"
@@ -1100,7 +1166,7 @@ function handleInlineExpand(keys: Array<number | string>) {
     :multiple="effectiveMultiple"
     :dropdown-match-select-width="false"
     :placeholder="placeholder"
-    popup-class-name="user-org-selector__dropdown"
+    :popup-class-name="`user-org-selector__dropdown ${dropdownClass}`"
     :show-search="showSearch"
     :tree-checkable="effectiveMultiple"
     :tree-data="displayTreeData"
@@ -1145,6 +1211,7 @@ function handleInlineExpand(keys: Array<number | string>) {
       </span>
     </template>
   </TreeSelect>
+  </div>
 </template>
 
 <style>
@@ -1257,7 +1324,7 @@ function handleInlineExpand(keys: Array<number | string>) {
 }
 
 .user-org-selector__dropdown .ant-select-tree-list-holder {
-  max-height: 80vh !important;
+  max-height: inherit !important;
   overflow: auto !important;
 }
 
