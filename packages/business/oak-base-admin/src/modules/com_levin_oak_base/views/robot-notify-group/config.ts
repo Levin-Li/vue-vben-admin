@@ -53,6 +53,7 @@ export const robotNotifyGroupPageCrudConfig: CrudPageConfig = {
     editable: true,
     enable: true,
     orgShared: false,
+    quietHours: '00:00-08:00',
   },
   defaultQuery: { pageIndex: 1, pageSize: 10 },
   description:
@@ -228,6 +229,19 @@ export const robotNotifyGroupPageCrudConfig: CrudPageConfig = {
       type: 'password',
     },
     {
+      key: 'quietHours',
+      label: '免打扰时间',
+      help: '每天此时间内不发送业务通知，清空后全天发送；支持跨午夜，例如 22:00-08:00。测试发送不受限制。',
+      layoutGroup: 'connection',
+      layoutGroupOrder: 20,
+      layoutGroupTitle: '机器人接入',
+      layoutOrder: 30,
+      maxLength: 11,
+      placeholder: '例如 00:00-08:00',
+      table: true,
+      width: 160,
+    },
+    {
       key: 'orgShared',
       label: '组织共享',
       layoutGroup: 'maintenance',
@@ -259,6 +273,26 @@ export const robotNotifyGroupPageCrudConfig: CrudPageConfig = {
     const next = { ...values };
     next.name = String(next.name ?? '').trim();
     next.bizType = String(next.bizType ?? '').trim();
+    if ('quietHours' in next) {
+      const quietHours = String(next.quietHours ?? '').trim();
+      if (
+        quietHours &&
+        (!/^(?:[01]\d|2[0-3]):[0-5]\d-(?:[01]\d|2[0-3]):[0-5]\d$/.test(
+          quietHours,
+        ) ||
+          quietHours.slice(0, 5) === quietHours.slice(6))
+      ) {
+        throw new TypeError(
+          '免打扰时间格式应为 HH:mm-HH:mm，开始和结束时间不能相同',
+        );
+      }
+      next.quietHours = quietHours || null;
+      if (editingRecord && !quietHours) {
+        next.forceUpdateFields = [
+          ...new Set(['quietHours', ...(next.forceUpdateFields || [])]),
+        ];
+      }
+    }
     if (!next.name || !next.bizType) {
       throw new TypeError('请填写名称和业务类型');
     }

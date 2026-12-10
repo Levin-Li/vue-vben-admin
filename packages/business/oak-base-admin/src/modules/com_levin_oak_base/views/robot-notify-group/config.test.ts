@@ -9,6 +9,28 @@ import {
 } from './config';
 
 describe('机器人通知群页面配置', () => {
+  it('新建默认免打扰，编辑可清空并强制更新', async () => {
+    expect(robotNotifyGroupPageCrudConfig.defaultFormValues?.quietHours).toBe(
+      '00:00-08:00',
+    );
+    const submit = robotNotifyGroupPageCrudConfig.transformSubmit;
+    if (!submit) throw new Error('缺少提交转换器');
+    const values = {
+      name: '告警',
+      bizType: 'alarm',
+      enable: false,
+      quietHours: '',
+    };
+    expect(await submit(values, { id: 'old' })).toMatchObject({
+      quietHours: null,
+      forceUpdateFields: ['quietHours'],
+    });
+    await expect(
+      Promise.resolve().then(() =>
+        submit({ ...values, quietHours: '25:00-08:00' }, null),
+      ),
+    ).rejects.toThrow('免打扰时间格式');
+  });
   it('测试发送仅对有地址且已启用的当前行可见', () => {
     const configured = {
       enable: true,
@@ -43,7 +65,7 @@ describe('机器人通知群页面配置', () => {
       'bizType',
       'platformType',
     ]);
-    expect(ordered('connection')).toEqual(['webhookUrl']);
+    expect(ordered('connection')).toEqual(['webhookUrl', 'quietHours']);
     for (const field of config.fields.filter((field) => field.layoutGroup)) {
       expect(field.layoutGroupTitle).toBeTruthy();
     }

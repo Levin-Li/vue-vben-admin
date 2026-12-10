@@ -23,6 +23,7 @@ export interface RobotNotifyGroupInput {
   orgId?: string;
   orgShared?: boolean;
   platformType?: RobotNotifyPlatform;
+  quietHours?: null | string;
   tenantId?: string;
   webhookUrl?: string;
 }

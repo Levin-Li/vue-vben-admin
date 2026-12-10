@@ -16699,7 +16699,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizRobotNotifyGroupController",
       "method": "clearCache",
       "action": "清除缓存",
-      "line": 60,
+      "line": 61,
       "parameters": [
         {
           "name": "params",
@@ -16718,7 +16718,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizRobotNotifyGroupController",
       "method": "create",
       "action": "新增",
-      "line": 72,
+      "line": 73,
       "parameters": [
         {
           "name": "data",
@@ -16737,7 +16737,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizRobotNotifyGroupController",
       "method": "delete",
       "action": "删除",
-      "line": 82,
+      "line": 83,
       "parameters": [
         {
           "name": "params",
@@ -16756,7 +16756,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizRobotNotifyGroupController",
       "method": "list",
       "action": "查询列表",
-      "line": 98,
+      "line": 99,
       "parameters": [
         {
           "name": "params",
@@ -16775,7 +16775,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizRobotNotifyGroupController",
       "method": "retrieve",
       "action": "查看详情",
-      "line": 112,
+      "line": 113,
       "parameters": [
         {
           "name": "params",
@@ -16794,7 +16794,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizRobotNotifyGroupController",
       "method": "sendTest",
       "action": "测试发送",
-      "line": 128,
+      "line": 129,
       "parameters": [
         {
           "name": "data",
@@ -16813,7 +16813,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizRobotNotifyGroupController",
       "method": "stat",
       "action": "统计",
-      "line": 143,
+      "line": 144,
       "parameters": [
         {
           "name": "params",
@@ -16832,7 +16832,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizRobotNotifyGroupController",
       "method": "update",
       "action": "更新",
-      "line": 152,
+      "line": 153,
       "parameters": [
         {
           "name": "data",
