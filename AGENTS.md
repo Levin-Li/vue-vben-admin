@@ -40,3 +40,5 @@
 [2026-11-25 工单弹窗增量发布记录](docs/releases/20261125-ticket-dialog.md)说明包版本和验证范围。
 
 [2026-11-25 组织用户与工单截图修复发布记录](docs/releases/20261125-orguser-ticket-capture.md)说明入口、截图兼容和验证范围。
+
+[机器人通知群免打扰发布记录](docs/releases/20261211-robot-notify-quiet-hours.md)记录版本和部署边界。
