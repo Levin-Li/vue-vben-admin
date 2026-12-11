@@ -177,6 +177,8 @@ export interface CrudFieldConfig {
     /** 金额单位；未指定时为“元”，显式空字符串可隐藏单位。 */
     unit?: string;
   };
+  /** 数值展示是否使用千分位；默认使用。 */
+  numberGrouping?: boolean;
   multiple?: boolean | ((formState: Record<string, any>) => boolean);
   maxUploadCount?: number | ((formState: Record<string, any>) => number);
   options?: SelectOption[];
@@ -192,6 +194,8 @@ export interface CrudFieldConfig {
   search?: boolean;
   searchOrder?: number;
   searchParamName?: string;
+  /** 成对时间控件提交的范围参数；仅在后端明确支持该参数时配置。 */
+  rangeQueryKey?: string;
   /** 后端排序字段；展示字段来自 join 或计算属性时显式声明。 */
   sortField?: string;
   showEmptyImage?: boolean;
@@ -447,6 +451,8 @@ export interface CrudApiService {
     record?: Record<string, any>,
   ) => Promise<any>;
   list?: (params?: any, options?: any) => Promise<any>;
+  /** 可选的导出读取入口；不提供时继续使用 list。 */
+  listForExport?: (params?: any) => Promise<any>;
   retrieve?: (params?: any, options?: any) => Promise<any>;
   update?: (data?: any, options?: any) => Promise<any>;
 }
@@ -613,6 +619,8 @@ export interface CrudPageConfig {
   description?: string;
   /** 实体实现 DomainObject；公共 CRUD 据此补入可由页面展示设置管理的领域标识字段。 */
   domainObject?: boolean;
+  /** 开发时明确声明实体具有租户归属，租户用户不得对公共记录执行行操作。 */
+  tenantObject?: boolean;
   editPermission?: string | string[];
   editVisibleOn?: string;
   exportTemplateService?: CrudExportTemplateService;

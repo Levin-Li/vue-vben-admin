@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildCrudQueryItems } from '../crud-query-items';
+import { buildCrudQueryItems, normalizeCrudBetweenParams, serializeCrudBetweenRange } from '../crud-query-items';
 
 describe('标准 CRUD 时间范围查询项', () => {
   it('将 After/Before 后缀的日期时间字段合并为一个范围', () => {
@@ -48,5 +48,28 @@ describe('标准 CRUD 时间范围查询项', () => {
       },
       { kind: 'field', key: 'createdAt', field: fields[2] },
     ]);
+  });
+
+  it('显式配置范围参数时保留单个控件并序列化开放端点', () => {
+    const items = buildCrudQueryItems([
+      { key: 'gteCreateTime', label: '创建时间起', type: 'datetime', rangeQueryKey: 'betweenCreateTime' },
+      { key: 'lteCreateTime', label: '创建时间止', type: 'datetime', rangeQueryKey: 'betweenCreateTime' },
+    ]);
+    expect(items).toEqual([expect.objectContaining({ kind: 'range', queryKey: 'betweenCreateTime' })]);
+    expect(serializeCrudBetweenRange(['2026-11-01T08:15:00', '2026-12-05T18:30:00']))
+      .toBe('2026-11-01T08:15:00,2026-12-05T18:30:00');
+    expect(serializeCrudBetweenRange([null, '2026-12-05T18:30:00'])).toBe(',2026-12-05T18:30:00');
+    expect(serializeCrudBetweenRange([null, null])).toBeUndefined();
+  });
+
+  it('拆开的范围端点仍使用控制器范围参数，拒绝与已有范围混用', () => {
+    const fields = [
+      { key: 'gteCreateTime', label: '创建时间起', type: 'datetime' as const, rangeQueryKey: 'betweenCreateTime' },
+      { key: 'lteCreateTime', label: '创建时间止', type: 'datetime' as const, rangeQueryKey: 'betweenCreateTime' },
+    ];
+    const params: Record<string, unknown> = { gteCreateTime: '2030-01-01T00:00:00' };
+    normalizeCrudBetweenParams(params, fields);
+    expect(params).toEqual({ betweenCreateTime: '2030-01-01T00:00:00,' });
+    expect(() => normalizeCrudBetweenParams({ ...params, lteCreateTime: '2030-12-31T23:59:59' }, fields)).toThrow();
   });
 });
