@@ -25,6 +25,8 @@ import { pageMeta as notificationAuditPageMeta } from './views/notification-audi
 import { pageMeta as myTicketsPageMeta } from './views/my-tickets/config';
 import { pageMeta as myHandlingTicketsPageMeta } from './views/my-handling-tickets/config';
 import { pageMeta as robotNotifyGroupPageMeta } from './views/robot-notify-group/config';
+import { pageMeta as reportDataSourcePageMeta } from './views/report-data-source/config';
+import { pageMeta as reportSharedDatasetPageMeta } from './views/report-shared-dataset/config';
 import { pageMeta as reportCenterPageMeta } from './views/report-center/config';
 import { pageMeta as reportViewPageMeta } from './views/report-view/config';
 import { pageMeta as reportDesignerPageMeta } from './views/report-designer/config';
@@ -66,6 +68,8 @@ const pageMetaModules: Record<string, PageMeta> = {
   './views/my-handling-tickets/config.ts': myHandlingTicketsPageMeta,
   './views/robot-notify-group/config.ts': robotNotifyGroupPageMeta,
   './views/report-center/config.ts': reportCenterPageMeta,
+  './views/report-data-source/config.ts': reportDataSourcePageMeta,
+  './views/report-shared-dataset/config.ts': reportSharedDatasetPageMeta,
   './views/report-view/config.ts': reportViewPageMeta,
   './views/report-designer/config.ts': reportDesignerPageMeta,
   './views/support-mailbox-setting/config.ts': supportMailboxSettingPageMeta,
@@ -110,6 +114,8 @@ function toKebabCase(value: string) {
 }
 
 function getPageOperations(resource: string) {
+  if (resource === 'ReportDataSource')
+    return buildAdminPageOperations(oakBaseApi.reportDataSourceService);
   if (resource === 'ReportDefinition')
     return buildAdminPageOperations(
       oakBaseApi.reportDefinitionManagementService,
@@ -213,7 +219,7 @@ function createCrudBackendRouteMapping(
     icon: item.icon,
     keepAlive: true,
     // 分组只供前端授权后导航使用，不修改后端授权菜单或页面路径。
-    ...(item.resource === 'ReportDefinitionManagement'
+    ...(['ReportDefinition', 'ReportDataSource', 'ReportDataset'].includes(item.resource)
       ? { menuGroup: oakReportCenterMenuGroup }
       : {}),
     ...(item.resource === 'SettlementOrder'

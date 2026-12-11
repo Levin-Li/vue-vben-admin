@@ -167,7 +167,7 @@ describe('报表审核预览', () => {
     const adapter = createReportCrudAdapter({ list: vi.fn().mockResolvedValue({ items: [
       { reportId: 'report-1', draftReviewStatus: 'AuditPending-待审核' },
       { reportId: 'report-2', draftReviewStatus: 'AuditPending-错误' },
-    ] }) } as any);
+    ], totals: 2 }) } as any);
     const rows = (await adapter.list!({})).items;
     const config = wrapper.findComponent({ name: 'DynamicCrudPage' }).props('config') as any;
     const action = config.rowActions.find((item: any) => item.displayKey === 'report:review');

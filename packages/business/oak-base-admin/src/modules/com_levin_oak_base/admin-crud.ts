@@ -28,10 +28,20 @@ export interface CreateOakBaseAdminCrudRoutesOptions {
 }
 
 export const oakBaseAdminCrudResources: OakBaseAdminCrudResource[] = [
+  { icon: 'lucide:database', name: 'ReportDataset', resource: 'ReportDataset',
+    permissionResource: 'ReportDataset', title: '数据集管理',
+    sourceFilePath: 'modules/com_levin_oak_base/views/report-shared-dataset/index.vue',
+    viewPath: '/system/com_levin_oak_base/report-shared-dataset/index.vue' },
+  {
+    icon: 'lucide:database', name: 'ReportDataSource', resource: 'ReportDataSource',
+    permissionResource: 'ReportDataSource', title: '数据源管理',
+    sourceFilePath: 'modules/com_levin_oak_base/views/report-data-source/index.vue',
+    viewPath: '/system/com_levin_oak_base/report-data-source/index.vue',
+  },
   {
     icon: 'lucide:chart-column',
-    name: 'ReportDefinitionManagement',
-    resource: 'ReportDefinitionManagement',
+    name: 'ReportDefinition',
+    resource: 'ReportDefinition',
     permissionResource: 'ReportDefinition',
     sourceFilePath: 'modules/com_levin_oak_base/views/report-center/index.vue',
     viewPath: '/system/com_levin_oak_base/report-center/index.vue',
@@ -555,7 +565,9 @@ export const oakBaseAdminResourceViewMap: Record<
 > = {
   DomainDataDynamicModel: () =>
     import('./views/domain-data-dynamic-model/index.vue'),
-  ReportDefinitionManagement: () => import('./views/report-center/index.vue'),
+  ReportDefinition: () => import('./views/report-center/index.vue'),
+  ReportDataset: () => import('./views/report-shared-dataset/index.vue'),
+  ReportDataSource: () => import('./views/report-data-source/index.vue'),
   RobotNotifyGroup: () => import('./views/robot-notify-group/index.vue'),
   WorkflowNotificationRoute: () =>
     import('./views/workflow-notification-route/index.vue'),
@@ -695,7 +707,7 @@ const menuGroups = [
   [
     oakReportCenterMenuGroup.title,
     oakReportCenterMenuGroup.icon,
-    ['ReportDefinitionManagement'],
+    ['ReportDefinition', 'ReportDataSource', 'ReportDataset'],
   ],
   [
     '用户&权限',
