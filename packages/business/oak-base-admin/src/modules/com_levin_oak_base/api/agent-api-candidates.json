@@ -2261,9 +2261,22 @@
       "owner": null,
       "title": null,
       "controllerClass": null,
+      "method": "createPageRoleOptionsLoader",
+      "action": null,
+      "line": 61,
+      "parameters": [],
+      "permissionMetadata": false,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/admin-framework/src/framework-commons/app/api/session-role-options.ts",
+      "owner": null,
+      "title": null,
+      "controllerClass": null,
       "method": "getSessionRoleOptions",
       "action": null,
-      "line": 63,
+      "line": 68,
       "parameters": [
         {
           "name": "keyword",
@@ -2272,12 +2285,12 @@
         },
         {
           "name": "pageKey",
-          "type": null,
+          "type": "string",
           "optional": true
         },
         {
           "name": "moduleBase",
-          "type": null,
+          "type": "string",
           "optional": true
         }
       ],
