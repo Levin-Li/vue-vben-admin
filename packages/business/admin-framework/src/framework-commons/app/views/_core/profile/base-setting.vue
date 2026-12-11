@@ -81,19 +81,19 @@ onMounted(refreshUserInfo);
       <div class="grid gap-3 md:grid-cols-3">
         <div>
           <div class="text-muted-foreground text-xs">登录名</div>
-          <Typography.Text class="text-foreground mt-1 block">
+          <Typography.Text class="text-foreground mt-1 block break-all">
             {{ displayLoginName }}
           </Typography.Text>
         </div>
         <div>
           <div class="text-muted-foreground text-xs">手机号</div>
-          <Typography.Text class="text-foreground mt-1 block">
+          <Typography.Text class="text-foreground mt-1 block break-all">
             {{ displayTelephone }}
           </Typography.Text>
         </div>
         <div>
           <div class="text-muted-foreground text-xs">邮箱</div>
-          <Typography.Text class="text-foreground mt-1 block">
+          <Typography.Text class="text-foreground mt-1 block break-all">
             {{ displayEmail }}
           </Typography.Text>
         </div>

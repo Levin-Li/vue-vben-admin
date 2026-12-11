@@ -5,5 +5,7 @@
 
 
 
+个人中心组件响应式布局与接入方式见 [组件指南](docs/profile-component.md)。
+
 [项目设计和开发参考资料](docs/project-reference/INDEX.md) 为非规范性参考，不构成下游项目的强制要求。
 </INSTRUCTIONS>

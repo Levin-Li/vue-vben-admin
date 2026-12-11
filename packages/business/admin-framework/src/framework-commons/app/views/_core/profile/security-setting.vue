@@ -344,7 +344,7 @@ onUnmounted(() => {
             </Form.Item>
 
             <Form.Item v-if="isTelephoneBound" label="当前手机号验证码">
-              <div class="flex gap-2">
+              <div class="flex flex-col gap-2 sm:flex-row">
                 <Input
                   v-model:value="phoneForm.verifyCode"
                   allow-clear
@@ -380,7 +380,7 @@ onUnmounted(() => {
             </Form.Item>
 
             <Form.Item label="新手机号验证码">
-              <div class="flex gap-2">
+              <div class="flex flex-col gap-2 sm:flex-row">
                 <Input
                   v-model:value="phoneForm.newTelephoneVerifyCode"
                   allow-clear
@@ -430,7 +430,7 @@ onUnmounted(() => {
             </Form.Item>
 
             <Form.Item v-if="isEmailBound" label="当前邮箱验证码">
-              <div class="flex gap-2">
+              <div class="flex flex-col gap-2 sm:flex-row">
                 <Input
                   v-model:value="emailForm.verifyCode"
                   allow-clear
@@ -465,7 +465,7 @@ onUnmounted(() => {
             </Form.Item>
 
             <Form.Item label="新邮箱验证码">
-              <div class="flex gap-2">
+              <div class="flex flex-col gap-2 sm:flex-row">
                 <Input
                   v-model:value="emailForm.newEmailVerifyCode"
                   allow-clear

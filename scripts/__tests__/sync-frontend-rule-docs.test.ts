@@ -116,6 +116,9 @@ describe('published reference documents', () => {
     ).toBe(true);
   });
   it.each([
+    ['@levin/oak-base-admin', 'role-assignment-refresh.md'],
+    ['@levin/admin-framework', 'profile-mobile.md'],
+    ['@vben/common-ui', 'profile-component.md'],
     ['@levin/admin-framework', 'personal-message-integration.md'],
     ['@levin/admin-framework', 'initial-password-change.md'],
     ['@levin/admin-framework', 'api-attribute-group-permissions.md'],

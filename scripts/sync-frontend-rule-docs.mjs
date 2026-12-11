@@ -175,11 +175,24 @@ export function syncPackageDocuments(
       'API 属性组权限的轻量分配、后端元数据契约与保存语义见 [属性组授权接入指南](docs/api-attribute-group-permissions.md)。',
       'API 属性组权限的轻量分配、后端元数据契约与保存语义见 [属性组授权接入指南](docs/api-attribute-group-permissions.md)。\n\n字段契约按需加载见 [设计](docs/data-attr-shards-design.md)、[实现说明](docs/data-attr-shards-implementation.md) 和 [使用与二次开发指南](docs/data-attr-shards-usage.md)。',
     );
-    indexedUsageDocument += '\n\nAPI 方法权限的服务级默认值与覆盖规则见 [服务权限默认值使用指南](docs/service-permission-defaults.md)。';
-    indexedUsageDocument += '\n\n租户公共记录：[使用指南](docs/crud-tenant-public-records.md)、[设计](docs/crud-tenant-public-records-design.md)、[实现说明](docs/crud-tenant-public-records-implementation.md)、[开发指南](docs/crud-tenant-public-records-development.md)。';
+    indexedUsageDocument +=
+      '\n\nAPI 方法权限的服务级默认值与覆盖规则见 [服务权限默认值使用指南](docs/service-permission-defaults.md)。';
+    indexedUsageDocument +=
+      '\n\n租户公共记录：[使用指南](docs/crud-tenant-public-records.md)、[设计](docs/crud-tenant-public-records-design.md)、[实现说明](docs/crud-tenant-public-records-implementation.md)、[开发指南](docs/crud-tenant-public-records-development.md)。';
   } else if (manifest.name === '@levin/oak-base-admin') {
     indexedUsageDocument = `字段契约分片的入口、使用和二次开发见 [字段契约按需加载指南](docs/data-attr-shards.md)。\n\n${usageDocument}`;
   }
+  const profileDocuments = {
+    '@levin/admin-framework':
+      '\n\n个人中心手机布局与操作见 [使用指南](docs/profile-mobile.md)。',
+    '@vben/common-ui':
+      '\n\n个人中心组件响应式布局与接入方式见 [组件指南](docs/profile-component.md)。',
+  };
+  const profileDocument = profileDocuments[manifest.name] || '';
+  const roleAssignmentDocument =
+    manifest.name === '@levin/oak-base-admin'
+      ? '\n\n用户角色分配和选项刷新见 [使用指南](docs/role-assignment-refresh.md)。'
+      : '';
   const helpCenterDocument =
     manifest.name === '@levin/oak-base-admin'
       ? '\n\n右上角在线文档入口、文档命名和构建登记见 [文档中心使用指南](docs/文档中心使用指南.md)。'
@@ -242,7 +255,7 @@ export function syncPackageDocuments(
   );
   output(
     resolve(packageRoot, 'AGENTS.md'),
-    `# Published Package AGENTS.md\n\n<INSTRUCTIONS>\n本文件随 ${manifest.name} npm 发布包分发。使用本包进行二次开发、扩展、配置、升级或发布的子项目，必须先读取并遵循 [模块开发规范](docs/MODULE-DEVELOPMENT-STANDARD.md)。规范仅约束公开入口、兼容扩展、安全、测试和升级，不要求采用发布方代码包名、目录或业务实现。\n\n${indexedUsageDocument}${selectorDocument}${summaryEditorDocuments}${invitationDocument}${reportDocument}${helpCenterDocument}\n\n[项目设计和开发参考资料](docs/project-reference/INDEX.md) 为非规范性参考，不构成下游项目的强制要求。\n</INSTRUCTIONS>\n`,
+    `# Published Package AGENTS.md\n\n<INSTRUCTIONS>\n本文件随 ${manifest.name} npm 发布包分发。使用本包进行二次开发、扩展、配置、升级或发布的子项目，必须先读取并遵循 [模块开发规范](docs/MODULE-DEVELOPMENT-STANDARD.md)。规范仅约束公开入口、兼容扩展、安全、测试和升级，不要求采用发布方代码包名、目录或业务实现。\n\n${indexedUsageDocument}${profileDocument}${roleAssignmentDocument}${selectorDocument}${summaryEditorDocuments}${invitationDocument}${reportDocument}${helpCenterDocument}\n\n[项目设计和开发参考资料](docs/project-reference/INDEX.md) 为非规范性参考，不构成下游项目的强制要求。\n</INSTRUCTIONS>\n`,
   );
   const readmePath = resolve(packageRoot, 'README.md');
   let readme = existsSync(readmePath)

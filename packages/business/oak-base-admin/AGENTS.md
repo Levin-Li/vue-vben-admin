@@ -1,7 +1,5 @@
 # Published Package AGENTS.md
 
-用户角色分配和选项刷新见 [使用指南](docs/role-assignment-refresh.md)。
-
 <INSTRUCTIONS>
 本文件随 @levin/oak-base-admin npm 发布包分发。使用本包进行二次开发、扩展、配置、升级或发布的子项目，必须先读取并遵循 [模块开发规范](docs/MODULE-DEVELOPMENT-STANDARD.md)。规范仅约束公开入口、兼容扩展、安全、测试和升级，不要求采用发布方代码包名、目录或业务实现。
 
@@ -32,6 +30,8 @@
 客户、供应伙伴与渠道伙伴的 [快捷添加使用指南](docs/快捷添加客户与伙伴使用指南.md) 说明主体查询、人工补录、管理员账号与失败回滚。
 
 快捷添加的 [设计](docs/快捷添加客户与伙伴设计.md)、[实现说明](docs/快捷添加客户与伙伴实现说明.md) 和 [开发指南](docs/快捷添加客户与伙伴开发指南.md) 说明界面决策、接口落点与扩展边界。
+
+用户角色分配和选项刷新见 [使用指南](docs/role-assignment-refresh.md)。
 
 邀请链接查看租户筛选与签发权限边界见 [邀请链接使用指南](docs/invitation-registration.md)。
 

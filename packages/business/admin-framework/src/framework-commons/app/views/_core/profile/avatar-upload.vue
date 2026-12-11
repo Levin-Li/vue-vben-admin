@@ -68,7 +68,7 @@ async function handleFileChange(event: Event) {
 <template>
   <button
     :disabled="uploading"
-    class="bg-muted text-muted-foreground ring-offset-background hover:ring-primary/50 focus-visible:ring-primary group relative flex size-20 items-center justify-center overflow-hidden rounded-full text-sm font-medium outline-none transition hover:ring-2 focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-70"
+    class="bg-muted text-muted-foreground ring-offset-background hover:ring-primary/50 focus-visible:ring-primary group relative flex size-16 items-center justify-center overflow-hidden rounded-full text-sm font-medium outline-none transition hover:ring-2 focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-70 md:size-20"
     title="点击上传头像"
     type="button"
     @click="openFilePicker"
