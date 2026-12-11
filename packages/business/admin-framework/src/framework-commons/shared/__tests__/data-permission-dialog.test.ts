@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   domainOptions: vi.fn().mockResolvedValue([]),
   get: vi.fn(),
   platformUser: false,
+  canAccessAllOrg: false,
+  explicitTenantUser: false,
   put: vi.fn(),
   superAdmin: true,
 }));
@@ -58,7 +60,14 @@ vi.mock('@vben/runtime/hooks', () => ({
   useAppConfig: () => ({ apiURL: '/com.levin.oak.base/V1/api' }),
 }));
 vi.mock('@vben/runtime/stores', () => ({
-  useUserStore: () => ({ userInfo: {} }),
+  useUserStore: () => ({
+    userInfo: {
+      canAccessAllOrg: mocks.canAccessAllOrg,
+      ...(mocks.explicitTenantUser
+        ? { tenantUser: true, platformUser: false }
+        : {}),
+    },
+  }),
 }));
 vi.mock('../user-identity', () => ({
   isPlatformUser: () => mocks.superAdmin || mocks.platformUser,
@@ -193,6 +202,8 @@ vi.mock('ant-design-vue', () => {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.platformUser = false;
+  mocks.canAccessAllOrg = true;
+  mocks.explicitTenantUser = false;
   mocks.superAdmin = true;
   mocks.put.mockResolvedValue({});
   mocks.domainOptions.mockResolvedValue([]);
@@ -230,6 +241,69 @@ async function openDialog(
 }
 
 describe('数据权限候选三档分配', () => {
+  it('拥有全部组织权限的非超管可配置全部根组织', async () => {
+    mocks.superAdmin = false;
+    mocks.platformUser = true;
+    mocks.canAccessAllOrg = true;
+    const wrapper = await openDialog('role', {
+      orgScopeList: [],
+      deniedOrgScopeList: [],
+    });
+    const allow = choice(wrapper, '全部根组织', '允许');
+    expect(allow?.exists()).toBe(true);
+    expect(allow?.attributes('disabled')).toBeUndefined();
+    await allow?.trigger('click');
+    await wrapper
+      .find('[data-testid="data-permission-footer"] button')
+      .trigger('click');
+    expect(mocks.put.mock.calls.at(-1)?.[1]).toMatchObject({
+      orgScopeList: ['_ALL_ROOT_|SelfAndAllChild'],
+    });
+    wrapper.unmount();
+  });
+
+  it('没有全部组织权限时不提供全部根组织入口', async () => {
+    mocks.superAdmin = false;
+    mocks.platformUser = true;
+    mocks.canAccessAllOrg = false;
+    const wrapper = await openDialog('role', {
+      orgScopeList: [],
+      deniedOrgScopeList: [],
+    });
+    expect(wrapper.find('[aria-label="全部根组织访问设置"]').exists()).toBe(
+      false,
+    );
+    wrapper.unmount();
+  });
+
+  it('租户用户隐藏租户页，保存组织范围时不提交租户字段', async () => {
+    mocks.superAdmin = false;
+    mocks.platformUser = false;
+    mocks.canAccessAllOrg = false;
+    const wrapper = await openDialog('user', {
+      orgScopeList: [],
+      deniedOrgScopeList: [],
+    });
+    expect(wrapper.find('[aria-label="自定义租户范围"]').exists()).toBe(false);
+    await choice(wrapper, '用户默认组织', '允许')?.trigger('click');
+    await wrapper
+      .find('[data-testid="data-permission-footer"] button')
+      .trigger('click');
+    const payload = mocks.put.mock.calls.at(-1)?.[1];
+    expect(payload.orgScopeList).toEqual(['_DEFAULT_|SelfAndAllChild']);
+    expect(payload).not.toHaveProperty('tenantScopeList');
+    expect(payload).not.toHaveProperty('deniedTenantScopeList');
+    expect(payload.forceUpdateFields).not.toContain('tenantScopeList');
+    wrapper.unmount();
+  });
+  it('明确为租户用户时管理员标志不显示租户页', async () => {
+    mocks.superAdmin = true;
+    mocks.explicitTenantUser = true;
+    const wrapper = await openDialog('user');
+    expect(wrapper.find('[aria-label="自定义租户范围"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
   it('预览模式只使用预览数据并模拟保存', async () => {
     const wrapper = mount(DataPermissionDialog, {
       props: {

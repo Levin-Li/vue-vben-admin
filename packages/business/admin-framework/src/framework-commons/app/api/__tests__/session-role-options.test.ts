@@ -12,7 +12,11 @@ async function setup() {
     clear: () => void;
     load: () => Promise<void>;
   };
-  return { ...module, task };
+  return {
+    ...module,
+    getSessionRoleOptions: module.createPageRoleOptionsLoader(),
+    task,
+  };
 }
 
 beforeEach(() => {
@@ -22,7 +26,43 @@ beforeEach(() => {
 });
 
 describe('页面角色目录', () => {
-  it('同页按实际启用的租户、领域和组织范围缓存，返回旧范围复用其已完成结果', async () => {
+  it('不同页面实例不会共用在途请求', async () => {
+    const { createPageRoleOptionsLoader } = await setup();
+    mocks.fetch.mockResolvedValue([{ label: '角色', value: 'A' }]);
+    const first = createPageRoleOptionsLoader();
+    const second = createPageRoleOptionsLoader();
+    await Promise.all([first(undefined, '/same'), second(undefined, '/same')]);
+    expect(mocks.fetch).toHaveBeenCalledTimes(2);
+  });
+  it('完成后重新请求，其他用户的新增、改名和删除立即反映', async () => {
+    const { getSessionRoleOptions } = await setup();
+    mocks.fetch.mockResolvedValueOnce([{ label: '旧角色', value: 'A' }]);
+    mocks.fetch.mockResolvedValueOnce([
+      { label: '新名称', value: 'A' },
+      { label: '新增角色', value: 'B' },
+    ]);
+    mocks.fetch.mockResolvedValueOnce([{ label: '新增角色', value: 'B' }]);
+    expect(await getSessionRoleOptions(undefined, '/user')).toEqual([
+      { label: '旧角色', value: 'A' },
+    ]);
+    expect(await getSessionRoleOptions(undefined, '/user')).toHaveLength(2);
+    expect(await getSessionRoleOptions(undefined, '/user')).toEqual([
+      { label: '新增角色', value: 'B' },
+    ]);
+    expect(mocks.fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it('失败后同页下次调用重试', async () => {
+    const { getSessionRoleOptions } = await setup();
+    mocks.fetch.mockRejectedValueOnce(new Error('network'));
+    mocks.fetch.mockResolvedValueOnce([{ label: '恢复', value: 'OK' }]);
+    expect(await getSessionRoleOptions(undefined, '/user')).toEqual([]);
+    expect(await getSessionRoleOptions(undefined, '/user')).toEqual([
+      { label: '恢复', value: 'OK' },
+    ]);
+    expect(mocks.fetch).toHaveBeenCalledTimes(2);
+  });
+  it('切换租户、领域和组织范围后重新查询', async () => {
     const { getSessionRoleOptions } = await setup();
     const org = await import('../../global-org-context-state');
     const domain = await import('../../global-domain-context-state');
@@ -31,20 +71,20 @@ describe('页面角色目录', () => {
     mocks.fetch.mockResolvedValue([{ label: '范围角色', value: 'ROLE' }]);
     await getSessionRoleOptions(undefined, '/scoped');
     await getSessionRoleOptions(undefined, '/scoped');
-    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+    expect(mocks.fetch).toHaveBeenCalledTimes(2);
 
     org.setCurrentGlobalUserOrgRecord({ id: 'tenant-b', kind: 'tenant' });
     await getSessionRoleOptions(undefined, '/scoped');
-    expect(mocks.fetch).toHaveBeenCalledTimes(2);
+    expect(mocks.fetch).toHaveBeenCalledTimes(3);
     org.setCurrentGlobalUserOrgRecord({ id: 'tenant-a', kind: 'tenant' });
     await getSessionRoleOptions(undefined, '/scoped');
-    expect(mocks.fetch).toHaveBeenCalledTimes(2);
+    expect(mocks.fetch).toHaveBeenCalledTimes(4);
 
     domain.setCurrentGlobalDomainIds(['domain-a']);
     await getSessionRoleOptions(undefined, '/scoped');
     domain.setCurrentGlobalDomainIds(['domain-a'], true);
     await getSessionRoleOptions(undefined, '/scoped');
-    expect(mocks.fetch).toHaveBeenCalledTimes(4);
+    expect(mocks.fetch).toHaveBeenCalledTimes(6);
 
     org.setCurrentGlobalUserOrgRecord({
       id: 'org-a',
@@ -59,7 +99,7 @@ describe('页面角色目录', () => {
       tenantId: 'tenant-a',
     });
     await getSessionRoleOptions(undefined, '/scoped');
-    expect(mocks.fetch).toHaveBeenCalledTimes(6);
+    expect(mocks.fetch).toHaveBeenCalledTimes(8);
   });
 
   it('组织范围关闭时不把不会发送的租户、组织选择纳入缓存键', async () => {
@@ -67,9 +107,9 @@ describe('页面角色目录', () => {
     const org = await import('../../global-org-context-state');
     mocks.fetch.mockResolvedValue([{ label: '角色', value: 'ROLE' }]);
     org.setCurrentGlobalUserOrgRecord({ id: 'tenant-a', kind: 'tenant' });
-    await getSessionRoleOptions(undefined, '/disabled');
+    const first = getSessionRoleOptions(undefined, '/disabled');
     org.setCurrentGlobalUserOrgRecord({ id: 'tenant-b', kind: 'tenant' });
-    await getSessionRoleOptions(undefined, '/disabled');
+    await Promise.all([first, getSessionRoleOptions(undefined, '/disabled')]);
     expect(mocks.fetch).toHaveBeenCalledTimes(1);
   });
 
@@ -148,8 +188,10 @@ describe('页面角色目录', () => {
   it('按实际模块地址隔离请求，等价地址共享缓存且空模块保留根路径语义', async () => {
     const { getSessionRoleOptions } = await setup();
     mocks.fetch.mockResolvedValue([{ label: '角色', value: 'ROLE' }]);
-    await getSessionRoleOptions(undefined, '/same-page', '/custom/V1/api');
-    await getSessionRoleOptions(undefined, '/same-page', ' /custom/V1/api/ ');
+    await Promise.all([
+      getSessionRoleOptions(undefined, '/same-page', '/custom/V1/api'),
+      getSessionRoleOptions(undefined, '/same-page', ' /custom/V1/api/ '),
+    ]);
     expect(mocks.fetch).toHaveBeenCalledTimes(1);
     expect(mocks.fetch.mock.calls[0]?.[4]).toBe('/custom/V1/api');
     await getSessionRoleOptions(undefined, '/same-page', '');
@@ -160,7 +202,7 @@ describe('页面角色目录', () => {
     expect(mocks.fetch.mock.calls[2]?.[4]).toBe('/com.levin.oak.base/V1/api');
   });
 
-  it('默认按页面路径缓存，分页筛选参数变化仍复用目录', async () => {
+  it('同页分页变化后不保留已完成角色目录', async () => {
     const { getSessionRoleOptions } = await setup();
     const previous = window.location.href;
     mocks.fetch.mockResolvedValue([{ label: '角色', value: 'ROLE' }]);
@@ -169,21 +211,21 @@ describe('页面角色目录', () => {
       await getSessionRoleOptions();
       window.history.replaceState(null, '', '/role-page?pageIndex=2&name=test');
       await getSessionRoleOptions();
-      expect(mocks.fetch).toHaveBeenCalledTimes(1);
+      expect(mocks.fetch).toHaveBeenCalledTimes(2);
     } finally {
       window.history.replaceState(null, '', previous);
     }
   });
 
   it.each([false, true])(
-    '空目录或失败在同页保留结果，不反复请求：%s',
+    '空目录或失败在同页结束后允许重新请求：%s',
     async (failure) => {
       const { getSessionRoleOptions } = await setup();
       if (failure) mocks.fetch.mockRejectedValue(new Error('unavailable'));
       else mocks.fetch.mockResolvedValue([]);
       expect(await getSessionRoleOptions(undefined, '/empty')).toEqual([]);
       expect(await getSessionRoleOptions(undefined, '/empty')).toEqual([]);
-      expect(mocks.fetch).toHaveBeenCalledTimes(1);
+      expect(mocks.fetch).toHaveBeenCalledTimes(2);
     },
   );
 
@@ -198,7 +240,7 @@ describe('页面角色目录', () => {
     const old = getSessionRoleOptions(undefined, '/same-page');
     await Promise.resolve();
     task.clear();
-    mocks.fetch.mockResolvedValueOnce([{ label: '新账号', value: 'NEW' }]);
+    mocks.fetch.mockResolvedValue([{ label: '新账号', value: 'NEW' }]);
     expect(await getSessionRoleOptions(undefined, '/same-page')).toEqual([
       { label: '新账号', value: 'NEW' },
     ]);
@@ -207,6 +249,6 @@ describe('页面角色目录', () => {
     expect(await getSessionRoleOptions(undefined, '/same-page')).toEqual([
       { label: '新账号', value: 'NEW' },
     ]);
-    expect(mocks.fetch).toHaveBeenCalledTimes(2);
+    expect(mocks.fetch).toHaveBeenCalledTimes(3);
   });
 });

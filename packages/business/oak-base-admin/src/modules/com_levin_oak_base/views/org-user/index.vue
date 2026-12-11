@@ -19,6 +19,7 @@ import {
 } from '@levin/admin-framework';
 import { rbacService } from '@levin/admin-framework/framework-commons/app/api/rbac-service';
 import { useRbacAccess } from '@levin/admin-framework/framework-commons/rbac-access';
+import { createPageRoleOptionsLoader } from '@levin/admin-framework/framework-commons/shared/config-helpers';
 import { filterCrudLocalSelectOption } from '@levin/admin-framework/framework-commons/shared/crud-local-search';
 import {
   buildApiMethodPermissions,
@@ -54,7 +55,7 @@ import {
 import CrudPage from '../crud-page.vue';
 import { usePageRolePermissionRecords } from '../load-role-permission-records';
 import { getUserDataPermissionBadgeItems } from '../permission-action-counts';
-import { roleOptionsLoader, userPageCrudConfig } from '../user/config';
+import { userPageCrudConfig } from '../user/config';
 import { canShowPasswordResetAction } from '../user/password-reset-visibility';
 import {
   BriefAccountConflictError,
@@ -151,7 +152,11 @@ const saveDataPermissionTarget = (changes: Record<string, any>) =>
 const roleModalOpen = ref(false);
 const roleSubmitting = ref(false);
 const roleOptionsLoading = ref(false);
+const roleRefreshLoading = ref(false);
+const roleSearchKeyword = ref('');
 const roleOptions = ref<StringSelectOption[]>([]);
+let loadPageRoleOptions = createPageRoleOptionsLoader();
+let roleOptionsRequest = 0;
 const roleFormState = reactive({
   id: '',
   roleList: [] as string[],
@@ -698,22 +703,45 @@ function resetOrgForm(values: Record<string, any> = {}) {
 }
 
 async function loadRoleOptions(keyword = '') {
+  const request = ++roleOptionsRequest;
   roleOptionsLoading.value = true;
 
   try {
-    roleOptions.value = toStringSelectOptions(await roleOptionsLoader(keyword));
+    const options = await loadPageRoleOptions(keyword);
+    if (request === roleOptionsRequest) {
+      roleOptions.value = toStringSelectOptions(options);
+    }
   } finally {
-    roleOptionsLoading.value = false;
+    if (request === roleOptionsRequest) roleOptionsLoading.value = false;
   }
 }
 
 async function openRoleModal(record: Record<string, any>) {
+  loadPageRoleOptions = createPageRoleOptionsLoader();
+  roleSearchKeyword.value = '';
+  roleOptions.value = [];
   roleFormState.id = String(record.id || '');
   roleFormState.roleList = Array.isArray(record.roleList)
     ? record.roleList.map(String)
     : [];
   roleModalOpen.value = true;
   await loadRoleOptions();
+}
+
+function searchRoleOptions(keyword: string) {
+  roleSearchKeyword.value = keyword;
+  void loadRoleOptions(keyword);
+}
+
+async function refreshRoleOptions() {
+  if (roleRefreshLoading.value) return;
+  roleRefreshLoading.value = true;
+  loadPageRoleOptions = createPageRoleOptionsLoader();
+  try {
+    await loadRoleOptions(roleSearchKeyword.value);
+  } finally {
+    roleRefreshLoading.value = false;
+  }
 }
 
 async function submitRoleForm() {
@@ -1179,6 +1207,7 @@ onMounted(async () => {
               :not-found-content="roleOptionsLoading ? '加载中...' : undefined"
               :options="roleOptions"
               placeholder="请选择角色"
+              :search-value="roleSearchKeyword"
               show-search
               @search="loadRoleOptions"
             />
@@ -1219,18 +1248,33 @@ onMounted(async () => {
         layout="vertical"
       >
         <Form.Item label="角色">
-          <Select
-            v-model:value="roleFormState.roleList"
-            allow-clear
-            class="w-full"
-            :filter-option="false"
-            mode="multiple"
-            :not-found-content="roleOptionsLoading ? '加载中...' : undefined"
-            :options="roleOptions"
-            placeholder="请选择角色"
-            show-search
-            @search="loadRoleOptions"
-          />
+          <div class="flex items-start gap-2">
+            <Select
+              v-model:value="roleFormState.roleList"
+              allow-clear
+              class="min-w-0 flex-1"
+              :filter-option="false"
+              mode="multiple"
+              :not-found-content="roleOptionsLoading ? '加载中...' : undefined"
+              :options="roleOptions"
+              placeholder="请选择角色"
+              show-search
+              @search="searchRoleOptions"
+            />
+            <Button
+              aria-label="刷新角色"
+              class="!w-8 shrink-0 !px-0"
+              title="刷新角色"
+              :loading="roleRefreshLoading"
+              @click="refreshRoleOptions"
+            >
+              <IconifyIcon
+                v-if="!roleRefreshLoading"
+                class="size-4"
+                icon="lucide:refresh-cw"
+              />
+            </Button>
+          </div>
         </Form.Item>
       </Form>
     </Modal>

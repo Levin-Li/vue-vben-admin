@@ -90,3 +90,7 @@ export const enabledFrontendModules: AdminFrontendModule[] = [
 [报表设计页面使用指南](docs/report-center.md)说明报表配置入口、权限及当前限制。
 
 报表中心另提供[设计](docs/report-center-design.md)、[实现说明](docs/report-center-implementation.md)及[开发指南](docs/report-center-development.md)。
+
+# 用户角色分配
+
+角色分配、刷新时机及权限边界见 [使用指南](docs/role-assignment-refresh.md)。

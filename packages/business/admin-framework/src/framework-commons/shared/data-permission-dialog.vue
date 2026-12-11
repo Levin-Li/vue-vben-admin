@@ -178,9 +178,24 @@ function visibleScopeValues(field: ScopeField): string[] {
 const modalTitle = computed(
   () => `${loadedTarget.value?.label || '目标'}数据权限分配`,
 );
-const isPlatformOperator = computed(() => isPlatformUser(userStore.userInfo));
+const isPlatformOperator = computed(() => {
+  const user = userStore.userInfo as Record<string, unknown> | null;
+  // 可信身份明确属于租户时，管理员标志不得让租户范围入口变成平台入口。
+  if (
+    user?.tenantUser === true ||
+    user?.isTenantUser === true ||
+    user?.platformUser === false ||
+    user?.isPlatformUser === false
+  )
+    return false;
+  return isPlatformUser(user);
+});
 // 全域预设和脚本规则沿用超级管理员专属边界，平台普通用户只获得平台页可见性。
 const isSuperAdmin = computed(() => isSuperAdminUser(userStore.userInfo));
+// 以服务端签发的实际权限为准；最终保存仍由服务端复核。
+const canAccessAllOrg = computed(
+  () => userStore.userInfo?.canAccessAllOrg === true,
+);
 const canConfigureDomainScope = computed(
   () => isPlatformOperator.value || isTenantAdminUser(userStore.userInfo),
 );
@@ -389,7 +404,7 @@ const advancedOrgTreeData = computed(() => [
     children: [
       { title: '用户默认组织', value: '_DEFAULT_' },
       { title: '无组织', value: '_NONE_' },
-      ...(isSuperAdmin.value
+      ...(canAccessAllOrg.value
         ? [{ title: '全部根组织', value: '_ALL_ROOT_' }]
         : []),
     ],
@@ -464,7 +479,8 @@ function builtinOptions(kind: ScopeKind): Option[] {
         visibleScopeValues('deniedDomainScopeList').includes('_ALL_'),
     );
   return orgOptions.value.filter(
-    (item) => item.value !== '_ALL_ROOT_|SelfAndAllChild' || isSuperAdmin.value,
+    (item) =>
+      item.value !== '_ALL_ROOT_|SelfAndAllChild' || canAccessAllOrg.value,
   );
 }
 function fieldFor(tab: ScopeTab, side: ScopeSide) {
@@ -1071,7 +1087,7 @@ function isAdvancedRuleReadOnly(tab: ScopeTab, value: string) {
   return (
     isTabReadOnly(tab) ||
     (tab.kind === 'org' &&
-      !isSuperAdmin.value &&
+      !canAccessAllOrg.value &&
       parseOrgRule(value).startValue === '_ALL_ROOT_')
   );
 }
@@ -1160,7 +1176,7 @@ function saveAdvancedCandidate(value: string) {
 }
 function saveAdvancedOrgRule() {
   if (!advancedOrgStart.value) return;
-  if (advancedOrgStart.value === '_ALL_ROOT_' && !isSuperAdmin.value) return;
+  if (advancedOrgStart.value === '_ALL_ROOT_' && !canAccessAllOrg.value) return;
   if (
     !advancedNoOrg.value &&
     advancedRequiresExpression.value &&
@@ -1487,7 +1503,9 @@ watch(
                               isTabReadOnly(tab) ||
                               !isTabCustom(tab) ||
                               (item.value === allTokens(tab)[0] &&
-                                !isSuperAdmin)
+                                !(tab.kind === 'org'
+                                  ? canAccessAllOrg
+                                  : isSuperAdmin))
                             "
                             :options="choiceOptions"
                             :value="fixedChoice(tab, item)"

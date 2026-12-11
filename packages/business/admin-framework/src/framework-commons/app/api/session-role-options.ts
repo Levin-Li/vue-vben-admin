@@ -16,8 +16,6 @@ import {
 } from '../global-org-context-state';
 import { registerAdminSessionInitializer } from '../session-resources';
 
-// 按页面和实际查询条件合并角色请求，保留远程关键词搜索和空结果。
-const pageOptions = new Map<string, Promise<SelectOption[]>>();
 let generation = 0;
 
 // 与 HTTP 注入规则一致：领域始终生效，租户、组织和个人范围只在开关启用时生效。
@@ -37,7 +35,7 @@ function contextKey() {
   ]);
 }
 
-// 范围变化只撤销在途结果，不触发请求；已完成的各范围缓存仍可安全复用。
+// 范围变化撤销在途结果，不触发请求。
 let context = contextKey();
 let contextGeneration = 0;
 function syncContext() {
@@ -56,14 +54,30 @@ registerAdminSessionInitializer('role-options', {
   load: () => Promise.resolve(),
   clear: () => {
     ++generation;
-    pageOptions.clear();
   },
 });
 
-export async function getSessionRoleOptions(
+/** 每个 Vue 页面实例创建独立加载器；仅合并本实例内相同的在途请求。 */
+export function createPageRoleOptionsLoader() {
+  const pendingOptions = new Map<string, Promise<SelectOption[]>>();
+  return (keyword?: string, pageKey?: string, moduleBase?: string) =>
+    loadRoleOptions(keyword, pageKey, moduleBase, pendingOptions);
+}
+
+/** 无页面实例的调用不跨调用保留角色结果。 */
+export function getSessionRoleOptions(
+  keyword?: string,
+  pageKey?: string,
+  moduleBase?: string,
+) {
+  return loadRoleOptions(keyword, pageKey, moduleBase, new Map());
+}
+
+async function loadRoleOptions(
   keyword?: string,
   pageKey = typeof window === 'undefined' ? '/' : window.location.pathname,
   moduleBase = '/com.levin.oak.base/V1/api',
+  pageOptions = new Map<string, Promise<SelectOption[]>>(),
 ) {
   const request = generation;
   const scope = syncContext();
@@ -81,6 +95,8 @@ export async function getSessionRoleOptions(
     normalizedModuleBase,
     params,
     scope,
+    request,
+    scopeGeneration,
   ]);
   let pending = pageOptions.get(cacheKey);
   if (!pending) {
@@ -110,7 +126,7 @@ export async function getSessionRoleOptions(
             pageOptions.delete(cacheKey);
           return [];
         },
-        // 可选目录失败保留空结果，不由同页多个选择器重复重试。
+        // 失败本次返回空值；结束后释放在途项，允许下次重试。
         () => {
           syncContext();
           if (
@@ -120,7 +136,10 @@ export async function getSessionRoleOptions(
             pageOptions.delete(cacheKey);
           return [];
         },
-      );
+      )
+      .finally(() => {
+        if (pageOptions.get(cacheKey) === pending) pageOptions.delete(cacheKey);
+      });
     pageOptions.set(cacheKey, pending);
   }
   const options = await pending;

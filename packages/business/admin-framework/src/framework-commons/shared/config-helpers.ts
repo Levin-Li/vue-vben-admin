@@ -213,3 +213,4 @@ export async function loadTenantSitePublicIp() {
 
 // 角色按页面和实际查询条件共享请求结果，关键词仍由服务端搜索。
 export { getSessionRoleOptions as roleOptionsLoader } from '../app/api/session-role-options';
+export { createPageRoleOptionsLoader } from '../app/api/session-role-options';
