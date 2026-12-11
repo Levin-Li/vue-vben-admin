@@ -3,6 +3,10 @@
   "include": [
     "src/modules/com_levin_oak_base/views/report-center/**/*.ts",
     "src/modules/com_levin_oak_base/views/report-center/**/*.vue",
+    "src/modules/com_levin_oak_base/views/report-data-source/**/*.ts",
+    "src/modules/com_levin_oak_base/views/report-data-source/**/*.vue",
+    "src/modules/com_levin_oak_base/views/report-shared-dataset/**/*.ts",
+    "src/modules/com_levin_oak_base/views/report-shared-dataset/**/*.vue",
     "src/modules/com_levin_oak_base/views/report-designer/**/*.vue",
     "src/modules/com_levin_oak_base/views/report-designer/**/*.ts",
     "src/modules/com_levin_oak_base/views/report-view/**/*.ts",

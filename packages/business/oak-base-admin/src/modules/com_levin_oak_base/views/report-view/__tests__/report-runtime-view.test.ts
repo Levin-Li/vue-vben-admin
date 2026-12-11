@@ -90,6 +90,79 @@ const stubs = {
 };
 
 describe('报表运行页面', () => {
+  it('占位提示模式为没有占位能力的时间粒度保留可见标题', () => {
+    const configured: ReportRuntimePage = { ...page, parameters: [{ key: 'grain', title: '统计周期', type: 'TIME_GRAIN',
+      required: true, requiredForAll: true, choices: [{ value: 'DAY', label: '按日' }] }],
+    filterLayout: { label: 'PLACEHOLDER', direction: 'HORIZONTAL' } };
+    const wrapper = mount(ReportRuntimeView, { props: { page: configured, query: async () => ({ rows: [], hasMore: false }), contextKey: 'user' }, global: { stubs } });
+    expect(wrapper.get('.report-parameters label').text()).toContain('统计周期 *');
+    expect(wrapper.get('[aria-label="统计周期"]').exists()).toBe(true);
+    wrapper.unmount();
+  });
+  it('饼图切换指标仅刷新当前图表并按选择展示列', async () => {
+    const format = { kind: 'PLAIN' as const };
+    const interactive: ReportRuntimePage = { ...page, parameters: [], components: [
+      { ...page.components[0]!, type: 'PIE', parameterKeys: [], columns: ['分类', '收入'], chartSelection: {
+        multiDimension: false, dimensions: [{ id: 'group', title: '分类', format }],
+        metrics: [{ id: 'income', title: '收入', format }, { id: 'cost', title: '成本', format }],
+        defaultDimensions: ['group'], defaultMetrics: ['income'],
+      } }, { ...page.components[1]!, parameterKeys: [] },
+    ] };
+    const query = vi.fn(async () => ({ rows: [['甲', 12]], hasMore: false }));
+    const wrapper = mount(ReportRuntimeView, { props: { page: interactive, query, contextKey: 'interactive' }, global: { stubs } });
+    await flushPromises(); query.mockClear();
+    await wrapper.get('select[aria-label="选择指标"]').setValue('cost');
+    await flushPromises();
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query).toHaveBeenCalledWith('one', {}, { dimensions: ['group'], metrics: ['cost'] });
+    wrapper.unmount();
+  });
+  it('排行排序指标不能移除并立即提示', async () => {
+    const format = { kind: 'PLAIN' as const };
+    const interactive: ReportRuntimePage = { ...page, parameters: [], components: [
+      { ...page.components[0]!, type: 'PIE', parameterKeys: [], columns: ['分类', '收入'], chartSelection: {
+        multiDimension: false, dimensions: [{ id: 'group', title: '分类', format }],
+        metrics: [{ id: 'income', title: '收入', format }, { id: 'cost', title: '成本', format }],
+        defaultDimensions: ['group'], defaultMetrics: ['income'], requiredFields: ['income'],
+      } },
+    ] };
+    const query = vi.fn(async () => ({ rows: [['甲', 12]], hasMore: false }));
+    const warning = vi.spyOn(message, 'warning').mockImplementation(() => undefined as never);
+    const wrapper = mount(ReportRuntimeView, { props: { page: interactive, query, contextKey: 'ranking' }, global: { stubs } });
+    await flushPromises(); query.mockClear();
+    await wrapper.get('select[aria-label="选择指标"]').setValue('cost');
+    await flushPromises();
+    expect(query).not.toHaveBeenCalled();
+    expect(warning).toHaveBeenCalledWith('排行排序字段必须保留');
+    expect(wrapper.text()).toContain('排行排序字段必须保留');
+    expect((wrapper.get('select[aria-label="选择指标"]').element as HTMLSelectElement).value).toBe('income');
+    wrapper.unmount(); warning.mockRestore();
+  });
+  it('页面筛选条件切换滚动与换行，旧配置默认换行', async () => {
+    const wrapper = mount(ReportRuntimeView, { props: { page, query: async () => ({ rows: [], hasMore: false }), contextKey: 'user' }, global: { stubs } });
+    expect(wrapper.get('.report-parameters').classes()).not.toContain('is-scroll');
+    await wrapper.setProps({ page: { ...page, filterLayout: { label: 'TITLE', direction: 'VERTICAL', flow: 'SCROLL' } } });
+    expect(wrapper.get('.report-parameters').classes()).toContain('is-scroll');
+    await wrapper.setProps({ page: { ...page, filterLayout: { label: 'TITLE', direction: 'VERTICAL', flow: 'WRAP' } } });
+    expect(wrapper.get('.report-parameters').classes()).not.toContain('is-scroll');
+    wrapper.unmount();
+  });
+  it('页面筛选条件使用服务端默认值并允许修改和清除', async () => {
+    const defaults: ReportRuntimePage = { ...page, parameters: [{ key: 'user', title: '用户', type: 'TEXT',
+      required: false, requiredForAll: false, defaultValue: 'actor-1' }] };
+    const query = vi.fn(async () => ({ rows: [], hasMore: false }));
+    const wrapper = mount(ReportRuntimeView, { props: { page: defaults, query, contextKey: 'user' }, global: { stubs } });
+    await flushPromises();
+    expect(query).toHaveBeenCalledWith('one', { user: 'actor-1' });
+    const input = wrapper.get('input[aria-label="用户"]');
+    await input.setValue('actor-2');
+    await flushPromises();
+    expect(query).toHaveBeenLastCalledWith('two', { user: 'actor-2' });
+    await input.setValue('');
+    await flushPromises();
+    expect(query).toHaveBeenLastCalledWith('two', {});
+    wrapper.unmount();
+  });
   it('图表与布局使用全局间距并允许单独覆盖', async () => {
     const styled: ReportRuntimePage = { ...page, parameters: [],
       styleDefaults: { layout: { padding: { top: 2, right: 3, bottom: 4, left: 5 }, radius: 6 }, chart: { radius: 10 } },
@@ -118,6 +191,27 @@ describe('报表运行页面', () => {
     expect(cards[0]!.attributes('style')).toContain('height: 196px');
     expect(cards[1]!.attributes('style')).not.toContain('height: 196px');
     expect(cards[1]!.classes()).toContain('report-card-auto');
+    wrapper.unmount();
+  });
+  it('旧网格按行收缩，复杂坐标和固定高度保留原定位', async () => {
+    const rows: ReportRuntimePage = { ...page, parameters: [], components: [
+      { ...page.components[1]!, position: { x: 6, y: 0, width: 6, height: 4 } },
+      { ...page.components[0]!, position: { x: 0, y: 0, width: 6, height: 4 } },
+      { ...page.components[0]!, id: 'three', position: { x: 0, y: 8, width: 12, height: 4 } },
+    ] };
+    const wrapper = mount(ReportRuntimeView, { props: { page: rows, contextKey: 'user',
+      query: async () => ({ rows: [], hasMore: false }) }, global: { stubs } });
+    await flushPromises();
+    expect(wrapper.findAll('.report-legacy-row')).toHaveLength(2);
+    expect(wrapper.findAll('.report-legacy-row')[0]!.text()).toMatch(/one[\s\S]*two/);
+    await wrapper.setProps({ page: { ...rows, components: rows.components.map((item) => item.id === 'three'
+      ? { ...item, position: { ...item.position, y: 2 } } : item) } });
+    expect(wrapper.find('.report-legacy-rows').exists()).toBe(false);
+    expect(wrapper.findAll('.report-card')[0]!.classes()).toContain('report-card-auto');
+    await wrapper.setProps({ page: { ...rows, components: rows.components.map((item) => item.id === 'three'
+      ? { ...item, heightMode: 'FIXED' as const } : item) } });
+    expect(wrapper.find('.report-legacy-rows').exists()).toBe(false);
+    expect(wrapper.findAll('.report-card')[2]!.attributes('style')).toContain('height: 196px');
     wrapper.unmount();
   });
   it('图表必填的私有筛选缺失时仅禁用该图表导出', async () => {

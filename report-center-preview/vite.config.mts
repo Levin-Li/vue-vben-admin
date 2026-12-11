@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 const isolatedPort = process.env.REPORT_TEST_BACKEND_PORT;
 const isolatedHost = process.env.REPORT_TEST_EIGHT_TABLES === 'true' ? 'localhost' : '127.0.0.1';
 const isolatedProxy = isolatedPort && /^\d{1,5}$/.test(isolatedPort)
-  ? { '/isolated-api': { target: `http://${isolatedHost}:${isolatedPort}`, changeOrigin: true,
+  ? { '/isolated-api': { target: `http://${isolatedHost}:${isolatedPort}`, changeOrigin: process.env.REPORT_TEST_PRESERVE_HOST !== 'true',
       rewrite: (path: string) => path.replace(/^\/isolated-api/, '') } }
   : undefined;
 
@@ -22,6 +22,7 @@ export default defineConfig({
   resolve: { alias: [
     { find: /^@report-role-dialog$/, replacement: fileURLToPath(new URL('../packages/business/admin-framework/src/framework-commons/shared/resource-permission-dialog.vue', import.meta.url)) },
     { find: /^pinia$/, replacement: fileURLToPath(new URL('../packages/runtime/node_modules/pinia', import.meta.url)) },
+    { find: /^vue-router$/, replacement: fileURLToPath(new URL('../packages/runtime/node_modules/vue-router', import.meta.url)) },
     { find: /^@levin\/admin-framework$/, replacement: fileURLToPath(new URL('./selector.ts', import.meta.url)) },
     { find: /^ant-design-vue(?=\/|$)/, replacement: fileURLToPath(new URL('../packages/business/oak-base-admin/node_modules/ant-design-vue', import.meta.url)) },
   ] },

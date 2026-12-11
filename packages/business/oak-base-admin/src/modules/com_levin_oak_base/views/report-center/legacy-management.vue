@@ -18,7 +18,6 @@ import { useRbacAccess } from '@levin/admin-framework/framework-commons/rbac-acc
 import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
 import {
   isPlatformUser,
-  isSuperAdminUser,
 } from '@levin/admin-framework/framework-commons/shared/user-identity';
 import {
   Alert,
@@ -94,7 +93,7 @@ const orgId = ref<null | string>(null);
 const design = ref<ReportPageDesign>(newReportDesign('新报表'));
 const catalog = ref<ReportSourceCatalog>({ sources: [], relations: [] });
 const canPreviewSaved = computed(() => Boolean(current.value && savedPreviewEnabled.value
-  && isSuperAdminUser(user.userInfo) && allowed('getDraft')
+  && allowed('getDraft') && allowed('saveDraft')
   && hasPermission(buildApiMethodPermissions(reportPreviewService, 'page'))));
 let listGeneration = 0;
 let editorGeneration = 0;
@@ -522,11 +521,12 @@ async function openPreview(row: ReportManagementSummary, datasetId?: string) {
 function queryPreview(
   componentId: string,
   parameters: Readonly<Record<string, string>>,
+  selection?: import('../report-view/report-runtime').ReportFieldSelection,
 ) {
   const version = previewVersion.value;
   if (!version) return Promise.reject(new Error('草稿预览不可用'));
   if (previewDatasetId.value) return reportPreviewService.datasetQuery(version, previewDatasetId.value, parameters);
-  return reportPreviewService.query(version, componentId, parameters);
+  return selection ? reportPreviewService.query(version, componentId, parameters, selection) : reportPreviewService.query(version, componentId, parameters);
 }
 
 function onPageChange(page: number, size: number) {
@@ -652,8 +652,8 @@ onBeforeUnmount(() => {
             ><Button
               v-if="
                 savedPreviewEnabled &&
-                isSuperAdminUser(user.userInfo) &&
                 allowed('getDraft') &&
+                allowed('saveDraft') &&
                 hasPermission(
                   buildApiMethodPermissions(reportPreviewService, 'page'),
                 )

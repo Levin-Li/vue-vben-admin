@@ -6,9 +6,11 @@ import { Button, Checkbox, Input, message, Modal, Popconfirm, Select, Switch, To
 import { IconifyIcon } from '@vben/runtime/icons';
 import { addParameter } from './report-design';
 import { bindDatasetParameter, boundPageParameter, datasetParameterChoices } from './report-filter-bindings';
+import { isReportTextContext, reportTextContextOptions } from './report-context-options';
 
-const props = defineProps<{ design: ReportPageDesign; catalog: ReportSourceCatalog; disabled?: boolean }>();
+const props = defineProps<{ design: ReportPageDesign; catalog: ReportSourceCatalog; catalogForDataset?: (dataset: ReportPageDesign['datasets'][number]) => ReportSourceCatalog; disabled?: boolean }>();
 function setFilterLayout(key: 'label' | 'direction' | 'flow', value: string) {
+  if (props.disabled) return;
   const layout: NonNullable<ReportPageDesign['filterLayout']> = props.design.filterLayout || { label: 'TITLE', direction: 'VERTICAL' };
   if (key === 'label' && (value === 'TITLE' || value === 'PLACEHOLDER')) layout.label = value;
   if (key === 'direction' && (value === 'VERTICAL' || value === 'HORIZONTAL')) layout.direction = value;
@@ -18,10 +20,18 @@ function setFilterLayout(key: 'label' | 'direction' | 'flow', value: string) {
 const selecting = ref(false);
 const selectedKey = ref<string>();
 const chosen = ref<string[]>([]);
-const choices = computed(() => props.design.datasets.flatMap((dataset) => datasetParameterChoices(dataset, props.catalog)));
+const choices = computed(() => props.design.datasets.flatMap((dataset) => datasetParameterChoices(dataset, props.catalogForDataset?.(dataset) || props.catalog)));
 const pageParameters = computed(() => props.design.parameters.filter((item) => !item.owner));
 const selectedParameter = computed(() => pageParameters.value.find((item) => item.key === selectedKey.value));
 const typeLabels: Record<string, string> = { TEXT: '文本', NUMBER: '数值', DATE: '日期', DATE_RANGE: '日期范围', DATETIME: '日期时间', DATETIME_RANGE: '日期时间范围', BOOLEAN: '是 / 否', ORGANIZATION: '组织', ENUM: '选项', TIME_GRAIN: '统计周期' };
+const defaultOptions = (type: string) => type === 'TEXT'
+  ? [{ label: '无默认值', value: '' }, ...reportTextContextOptions, { label: '当前组织 ID', value: 'CURRENT_ORG_ID' }]
+  : type === 'ORGANIZATION' ? [{ label: '无默认值', value: '' }, { label: '当前组织', value: 'CURRENT_ORG_ID' }] : [];
+function setDefault(parameter: ReportParameter, value: string) {
+  if (props.disabled) return;
+  if (!value) delete parameter.defaultContext;
+  else if (isReportTextContext(value) || value === 'CURRENT_ORG_ID') parameter.defaultContext = value;
+}
 const choiceId = (item: DatasetParameterChoice) => `${item.datasetId}:${item.localKey}`;
 const selectedOptions = computed(() => choices.value.filter((item) => chosen.value.includes(choiceId(item))));
 const effectiveType = computed(() => selectedParameter.value?.type || selectedOptions.value[0]?.type);
@@ -31,11 +41,13 @@ function isBound(parameter: ReportParameter) {
   return count(parameter) > 0 || props.design.components.some((item) => Object.values(item.bindings).includes(parameter.key));
 }
 function openBinding(parameter?: ReportParameter) {
+  if (props.disabled) return;
   selectedKey.value = parameter?.key;
   chosen.value = parameter ? choices.value.filter((item) => boundPageParameter(props.design, item) === parameter.key).map(choiceId) : [];
   selecting.value = true;
 }
 function toggle(item: DatasetParameterChoice, checked: boolean) {
+  if (props.disabled) return;
   const id = choiceId(item);
   chosen.value = checked ? [...chosen.value, id] : chosen.value.filter((value) => value !== id);
 }
@@ -44,6 +56,7 @@ function blocked(item: DatasetParameterChoice) {
   return Boolean((effectiveType.value && item.type !== effectiveType.value) || (current && current !== selectedKey.value));
 }
 function saveBinding() {
+  if (props.disabled) return;
   if (!selectedOptions.value.length) { message.warning('请至少选择一个数据集参数'); return; }
   const snapshot = JSON.parse(JSON.stringify(props.design)) as ReportPageDesign;
   let parameter = selectedParameter.value;
@@ -68,6 +81,7 @@ function saveBinding() {
   selecting.value = false;
 }
 function remove(parameter: ReportParameter) {
+  if (props.disabled) return;
   for (const choice of choices.value) if (boundPageParameter(props.design, choice) === parameter.key)
     bindDatasetParameter(props.design, choice, parameter, false);
   for (const dataset of props.design.datasets) for (const [key, value] of Object.entries(dataset.parameterBindings || {}))
@@ -87,6 +101,7 @@ function remove(parameter: ReportParameter) {
     <div v-for="parameter in pageParameters" :key="parameter.key" :data-report-parameter="parameter.key" class="filter-item">
       <Input v-model:value="parameter.title" :disabled="disabled" :maxlength="128" aria-label="筛选条件名称" placeholder="筛选条件名称" />
       <span class="filter-type">{{ typeLabels[parameter.type] || parameter.type }}</span><label class="filter-required"><Switch v-model:checked="parameter.required" :disabled="disabled || parameter.type === 'TIME_GRAIN'" size="small" /> 必填</label><span class="filter-count">已绑定 {{ count(parameter) }} 个参数</span>
+      <Select v-if="defaultOptions(parameter.type).length" :value="parameter.defaultContext || ''" :disabled="disabled" size="small" aria-label="筛选条件默认值" :options="defaultOptions(parameter.type)" @change="(value) => setDefault(parameter, String(value))" />
       <div class="filter-actions"><Button size="small" :disabled="disabled" @click="openBinding(parameter)">绑定</Button>
       <Popconfirm title="删除后将解除组件绑定，确定删除？" :disabled="disabled || !isBound(parameter)" @confirm="remove(parameter)"><Tooltip title="删除"><Button danger type="text" size="small" :disabled="disabled" :aria-label="`删除${parameter.title || '筛选条件'}`" @click="!isBound(parameter) && remove(parameter)"><IconifyIcon icon="lucide:trash-2" aria-hidden="true" /></Button></Tooltip></Popconfirm></div>
     </div>
@@ -109,7 +124,9 @@ function remove(parameter: ReportParameter) {
 .filter-manager { display: flex; flex-direction: column; gap: 10px; }
 .filter-display-settings { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 12px; border-radius: 8px; background: hsl(var(--muted) / 0.45); }
 .filter-display-settings > span { color: hsl(var(--muted-foreground)); font-size: 12px; }
-.filter-item { display: grid; grid-template-columns: minmax(110px, 1fr) 68px 64px 105px auto; align-items: center; gap: 8px; padding: 10px; border: 1px solid hsl(var(--border)); border-radius: 8px; }
+.filter-item { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; border: 1px solid hsl(var(--border)); border-radius: 8px; }
+.filter-item > :first-child { flex: 1 1 110px; }
+.filter-item > :nth-child(5) { min-width: 118px; }
 .filter-actions { display: flex; align-items: center; gap: 2px; white-space: nowrap; }
 .filter-required { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
 .filter-count { white-space: nowrap; }

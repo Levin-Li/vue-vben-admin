@@ -11,6 +11,44 @@ const catalog: ReportSourceCatalog = { relations: [], sources: [{ id: 'users', t
 ] }] };
 
 describe('页面筛选与数据集参数绑定', () => {
+  it('权限失效后的迟到显示设置事件不能修改设计', async () => {
+    const design = reactive(newReportDesign('只读筛选'));
+    const wrapper = mount(ReportFilterManager, { props: { design, catalog } });
+    const manager = wrapper.vm as unknown as { setFilterLayout: (key: 'label', value: string) => void };
+    await wrapper.setProps({ disabled: true });
+    manager.setFilterLayout('label', 'PLACEHOLDER');
+    expect(design.filterLayout).toBeUndefined();
+    wrapper.unmount();
+  });
+  it('权限失效后已打开的绑定确认和迟到的删除、默认值事件不能修改设计', async () => {
+    const design = reactive(newReportDesign('只读筛选')); const dataset = addDataset(design, 'users');
+    dataset.filters.push({ source: 'users', name: 'name', operator: 'EQ', parameter: 'condition1' });
+    const parameter = addParameter(design); parameter.type = 'TEXT';
+    const wrapper = mount(ReportFilterManager, { props: { design, catalog } });
+    const manager = wrapper.vm as unknown as { openBinding: (value: typeof parameter) => void; toggle: (item: unknown, checked: boolean) => void;
+      choices: unknown[]; saveBinding: () => void; remove: (value: typeof parameter) => void; setDefault: (value: typeof parameter, context: string) => void };
+    manager.openBinding(parameter); manager.toggle(manager.choices[0], true);
+    const before = JSON.stringify(design);
+    await wrapper.setProps({ disabled: true });
+    manager.saveBinding(); expect(JSON.stringify(design)).toBe(before);
+    manager.remove(parameter); expect(JSON.stringify(design)).toBe(before);
+    manager.setDefault(parameter, 'CURRENT_USER_NAME');
+    expect(JSON.stringify(design)).toBe(before);
+    wrapper.unmount();
+  });
+  it('按数据集独立目录识别同名字段，固定上下文不会成为页面输入', () => {
+    const design = reactive(newReportDesign('跨源筛选'));
+    const first = addDataset(design, 'users'); const second = addDataset(design, 'users'); second.dataSourceId = 'external';
+    first.filters.push({ source: 'users', name: 'name', operator: 'EQ', parameter: 'condition1' });
+    first.filters.push({ source: 'users', name: 'name', operator: 'EQ', context: 'CURRENT_USER_NAME' });
+    second.filters.push({ source: 'users', name: 'name', operator: 'EQ', parameter: 'condition1' });
+    const external: ReportSourceCatalog = { relations: [], sources: [{ id: 'users', title: '外部表', fields: [{ id: 'name', title: '数值列', type: 'INTEGER' }] }] };
+    const wrapper = mount(ReportFilterManager, { props: { design, catalog, catalogForDataset: (dataset) => dataset.dataSourceId ? external : catalog } });
+    const manager = wrapper.vm as unknown as { choices: Array<{ datasetId: string; localKey: string; type: string }> };
+    expect(manager.choices).toEqual([expect.objectContaining({ datasetId: first.id, localKey: 'condition1', type: 'TEXT' }),
+      expect.objectContaining({ datasetId: second.id, localKey: 'condition1', type: 'NUMBER' })]);
+    wrapper.unmount();
+  });
   it('修改一项历史绑定时仍回显其他已绑定参数', () => {
     const design = newReportDesign('筛选'); const dataset = addDataset(design, 'users');
     dataset.filters.push({ source: 'users', name: 'name', operator: 'EQ', parameter: 'name' });

@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { addComponent, addDataset, addParameter, newReportDesign, validateReportDesign } from '../report-design';
 import { bindDatasetParameter, datasetParameterChoices } from '../report-filter-bindings';
 import ReportDesignEditor from '../report-design-editor.vue';
+import { reportDefinitionManagementService } from '../../../api/report-definition-management-service';
 
 const catalog: ReportSourceCatalog = {
   sources: [
@@ -31,7 +32,7 @@ const button = {
 const stubs = {
   AAlert: { props: ['message'], template: '<div>{{ message }}</div>' },
   AButton: button,
-  AInput: { inheritAttrs: false, template: '<input />' },
+  AInput: { inheritAttrs: false, props: ["value", "disabled"], emits: ["update:value"], template: '<input v-bind="$attrs" :value="value" :disabled="disabled" @input="$emit(&quot;update:value&quot;, $event.target.value)" />' },
   AInputNumber: { props: ['value'], emits: ['change'], template: '<input type="number" :value="value" @change="$emit(\'change\', Number($event.target.value))" />' },
   ASelect: {
     props: ['value', 'options', 'filterOption'],
@@ -45,6 +46,400 @@ const stubs = {
 };
 
 describe('报表可视化设计器', () => {
+  it('图表下拉展开时 Escape 保留弹窗及输入，再按 Escape 交给弹窗处理', async () => {
+    const design = reactive(newReportDesign('键盘操作')); const dataset = addDataset(design, 'users');
+    const chart = addComponent(design, dataset.id); chart.title = '原图表';
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
+    (wrapper.vm as unknown as { openChart: (id: string) => void }).openChart(chart.id);
+    await flushPromises(); chart.title = '未保存图表';
+    const panel = wrapper.get(`[data-report-component-editor="${chart.id}"]`).element;
+    const select = document.createElement('div'); select.className = 'ant-select ant-select-open';
+    const input = document.createElement('input'); select.append(input); panel.append(select);
+    input.addEventListener('keydown', () => select.classList.remove('ant-select-open'), { once: true });
+    const modalKeydown = vi.fn(); panel.parentElement!.addEventListener('keydown', modalKeydown);
+    const openEvent = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    input.dispatchEvent(openEvent);
+    expect(openEvent.defaultPrevented).toBe(false);
+    expect(modalKeydown).not.toHaveBeenCalled();
+    expect(chart.title).toBe('未保存图表');
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(modalKeydown).toHaveBeenCalledTimes(1);
+    wrapper.unmount();
+  });
+  it('展开字段下拉时 Escape 不冒泡到数据集弹窗，关闭后仍允许弹窗处理', async () => {
+    const design = reactive(newReportDesign('键盘操作')); const dataset = addDataset(design, 'users');
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
+    (wrapper.vm as unknown as { openDataset: (index: number) => void }).openDataset(0);
+    await flushPromises();
+    const panel = wrapper.get(`[data-report-dataset="${dataset.id}"]`).element;
+    const select = document.createElement('div'); select.className = 'ant-select ant-select-open';
+    const input = document.createElement('input'); select.append(input); panel.append(select);
+    // 选择控件可能在事件继续冒泡前同步移除展开状态。
+    input.addEventListener('keydown', () => select.classList.remove('ant-select-open'), { once: true });
+    const modalKeydown = vi.fn(); panel.parentElement!.addEventListener('keydown', modalKeydown);
+    const openEvent = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    input.dispatchEvent(openEvent);
+    expect(openEvent.defaultPrevented).toBe(false);
+    expect(modalKeydown).not.toHaveBeenCalled();
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(modalKeydown).toHaveBeenCalledTimes(1);
+    wrapper.unmount();
+  });
+  it('共享外部草稿首次打开只读取一次目录并保留已有字段', async () => {
+    let finish!: (value: any) => void;
+    const metadata = vi.fn().mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    const design = reactive(newReportDesign('共享草稿'));
+    design.datasets.push({ id: 'd', dataSourceId: 'db', root: 'table', relations: [],
+      fields: [{ source: 'table', name: 'id', aggregation: 'NONE' }], filters: [] });
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog, datasetOnly: true,
+      allowExternalDataSources: true, externalContextKey: 'scope', externalDatabaseTypes: ['PostgreSQL'],
+      externalSourceProvider: { list: vi.fn(), metadata } }, global: { stubs } });
+    const editor = wrapper.vm as unknown as { openDataset: (index: number) => void; catalogFor: (value: typeof design.datasets[number]) => ReportSourceCatalog };
+    editor.openDataset(0);
+    await Promise.resolve();
+    expect(metadata).toHaveBeenCalledTimes(1);
+    finish({ dataSourceId: 'db', tables: [{ id: 'table', name: '用户表', fields: [{ id: 'id', name: '标识', type: 'STRING' }] }] });
+    await flushPromises();
+    expect(editor.catalogFor(design.datasets[0]!).sources[0]?.title).toBe('用户表');
+    expect(design.datasets[0]!.fields[0]?.name).toBe('id');
+    wrapper.unmount();
+  });
+  it('外部目录加载及排队刷新期间阻止已保存预览', async () => {
+    let finishOld!: (value: any) => void; let finishNew!: (value: any) => void;
+    const metadata = vi.fn().mockReturnValueOnce(new Promise((resolve) => { finishOld = resolve; }))
+      .mockReturnValueOnce(new Promise((resolve) => { finishNew = resolve; }));
+    const design = reactive(newReportDesign('目录加载'));
+    design.datasets.push({ id: 'd', dataSourceId: 'db', root: 'table', relations: [], fields: [], filters: [] });
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog, allowSavedDataPreview: true,
+      allowExternalDataSources: true, externalContextKey: 'scope', externalDatabaseTypes: ['PostgreSQL'],
+      externalSourceProvider: { list: vi.fn(), metadata } }, global: { stubs } });
+    (wrapper.vm as unknown as { openDataset: (index: number) => void }).openDataset(0);
+    await Promise.resolve(); await wrapper.vm.$nextTick();
+    const preview = wrapper.get('[aria-label="预览数据集 1 的已保存数据"]');
+    expect(metadata).toHaveBeenCalledTimes(1);
+    expect(preview.attributes('disabled')).toBeDefined();
+    await preview.trigger('click'); expect(wrapper.emitted('preview-saved-dataset')).toBeUndefined();
+    finishOld({ dataSourceId: 'db', tables: [] }); await flushPromises();
+    expect(metadata).toHaveBeenCalledTimes(2); expect(preview.attributes('disabled')).toBeDefined();
+    finishNew({ dataSourceId: 'db', tables: [] }); await flushPromises();
+    expect(preview.attributes('disabled')).toBeUndefined();
+    await preview.trigger('click'); expect(wrapper.emitted('preview-saved-dataset')?.[0]).toEqual(['d']);
+    expect(wrapper.emitted('external-loading')?.map((event) => event[0])).toEqual([true, false]);
+    wrapper.unmount();
+  });
+  it('显式系统来源显示本地名称与字段，不请求外部目录', async () => {
+    const metadata = vi.fn();
+    const design = reactive(newReportDesign('旧本地报表')); const dataset = addDataset(design, 'users');
+    dataset.dataSourceId = '__system__';
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog, allowExternalDataSources: true,
+      externalContextKey: 'scope', externalDatabaseTypes: ['PostgreSQL'], externalSourceProvider: { list: vi.fn(), metadata } }, global: { stubs } });
+    (wrapper.vm as unknown as { openDataset: (index: number) => void }).openDataset(0); await flushPromises();
+    expect(wrapper.text()).toContain('用户'); expect(wrapper.text()).not.toContain('外部数据源目录不可用');
+    expect(wrapper.text()).not.toContain('切换到本项目'); expect(metadata).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+  it('显式系统来源混入外部关联时提示错误并阻止保存', async () => {
+    const design = reactive(newReportDesign('错误来源')); const dataset = addDataset(design, 'users');
+    dataset.dataSourceId = '__system__'; dataset.externalRelations = [{ id: 'bad' } as any];
+    dataset.fields = [{ source: 'users', name: 'name', aggregation: 'NONE' }];
+    const warning = vi.spyOn(message, 'warning').mockImplementation(() => ({}) as any);
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
+    const vm = wrapper.vm as unknown as { openDataset: (index: number) => void; closeDataset: (save: boolean) => void };
+    vm.openDataset(0); await flushPromises(); expect(wrapper.text()).toContain('本地数据集不能包含外部关联');
+    vm.closeDataset(true); expect(warning).toHaveBeenCalledWith('本地数据集不能包含外部关联');
+    warning.mockRestore(); wrapper.unmount();
+  });
+  it('外部能力未验收时不展示外部数据源入口', async () => {
+    const design = reactive(newReportDesign('默认关闭')); addDataset(design, 'users');
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
+    (wrapper.vm as unknown as { openDataset: (index: number) => void }).openDataset(0); await flushPromises();
+    expect(wrapper.text()).not.toContain('选择外部数据源');
+    wrapper.unmount();
+  });
+  it('缺少身份上下文键时即使开关打开也不提供外部入口', async () => {
+    const design = reactive(newReportDesign('缺少上下文')); addDataset(design, 'users');
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog, allowExternalDataSources: true }, global: { stubs } });
+    (wrapper.vm as unknown as { openDataset: (index: number) => void }).openDataset(0); await flushPromises();
+    expect(wrapper.text()).not.toContain('选择外部数据源');
+    wrapper.unmount();
+  });
+  it('后端未给出已验收数据库类型时不提供外部入口', async () => {
+    const design = reactive(newReportDesign('缺少类型')); addDataset(design, 'users');
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog, allowExternalDataSources: true, externalContextKey: 'scope' }, global: { stubs } });
+    (wrapper.vm as unknown as { openDataset: (index: number) => void }).openDataset(0); await flushPromises();
+    expect(wrapper.text()).not.toContain('选择外部数据源');
+    wrapper.unmount();
+  });
+  it('正式门禁关闭时已有外部定义也不会读取外部目录', async () => {
+    const spy = vi.spyOn(reportDefinitionManagementService, 'designDataSourceMetadata');
+    const design = reactive(newReportDesign('门禁'));
+    design.datasets.push({ id: 'd', dataSourceId: 'db', root: 'external', relations: [], fields: [], filters: [] });
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog, allowExternalDataSources: false, externalContextKey: 'test' }, global: { stubs } });
+    await flushPromises(); expect(spy).not.toHaveBeenCalled();
+    const editor = wrapper.vm as unknown as { catalogFor: (value: typeof design.datasets[number]) => ReportSourceCatalog };
+    expect(editor.catalogFor(design.datasets[0]!).sources).toEqual([]);
+    wrapper.unmount(); spy.mockRestore();
+  });
+  it('明确区分页面可编辑筛选与当前用户固定条件', async () => {
+    const design = reactive(newReportDesign('筛选来源')); const dataset = addDataset(design, 'users');
+    dataset.filters.push({ source: 'users', name: 'name', operator: 'EQ', parameter: 'condition1' });
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
+    const editor = wrapper.vm as unknown as { openDataset: (index: number) => void; setFilterValue: (d: typeof dataset, f: typeof dataset.filters[number], value: string) => void };
+    editor.openDataset(0); await flushPromises();
+    expect(wrapper.text()).toContain('页面查询条件');
+    editor.setFilterValue(design.datasets[0]!, design.datasets[0]!.filters[0]!, 'CURRENT_USER_NAME'); await flushPromises();
+    expect(wrapper.text()).toContain('固定条件');
+    expect(dataset.filters[0]).toMatchObject({ context: 'CURRENT_USER_NAME', operator: 'EQ' });
+    expect(dataset.filters[0]?.parameter).toBeUndefined();
+    expect(wrapper.get('[aria-label="筛选操作符"]').attributes('disabled')).toBeDefined();
+    for (const context of ['CURRENT_USER_LOGIN_NAME', 'CURRENT_USER_NICKNAME', 'CURRENT_USER_EMAIL', 'CURRENT_USER_TELEPHONE']) {
+      editor.setFilterValue(design.datasets[0]!, design.datasets[0]!.filters[0]!, context);
+      expect(dataset.filters[0]?.context).toBe(context); expect(dataset.filters[0]?.parameter).toBeUndefined();
+    }
+    wrapper.unmount();
+  });
+  it('普通字段可配置固定值并按类型控制比较符', async () => {
+    const typed: ReportSourceCatalog = { sources: [{ id: 'users', title: '用户', fields: [
+      { id: 'name', title: '姓名', type: 'STRING' }, { id: 'age', title: '年龄', type: 'INTEGER' },
+      { id: 'enabled', title: '启用', type: 'BOOLEAN' },
+    ] }], relations: [] };
+    const design = reactive(newReportDesign('固定值')); const dataset = addDataset(design, 'users');
+    dataset.filters.push({ source: 'users', name: 'age', operator: 'GE', parameter: 'condition1' });
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog: typed }, global: { stubs } });
+    const editor = wrapper.vm as unknown as { openDataset: (index: number) => void };
+    editor.openDataset(0); await flushPromises();
+    await wrapper.get('select[aria-label="筛选值来源"]').setValue('FIXED');
+    expect(dataset.filters[0]).toMatchObject({ literal: '', operator: 'GE' });
+    expect(dataset.filters[0]?.parameter).toBeUndefined();
+    expect(wrapper.get('[aria-label="筛选固定值"]').exists()).toBe(true);
+    await wrapper.get('[aria-label="筛选固定值"]').setValue('42');
+    expect(dataset.filters[0]?.literal).toBe('42');
+    expect(wrapper.get('[aria-label="筛选操作符"]').attributes('disabled')).toBeUndefined();
+    wrapper.getComponent('[aria-label="筛选操作符"]').vm.$emit('update:value', 'LE');
+    expect(dataset.filters[0]?.operator).toBe('LE');
+    await wrapper.get('select[aria-label="筛选字段"]').setValue('users:name');
+    await wrapper.get('select[aria-label="筛选值来源"]').setValue('FIXED');
+    expect(dataset.filters[0]?.operator).toBe('EQ');
+    expect(wrapper.get('[aria-label="筛选操作符"]').attributes('disabled')).toBeDefined();
+    await wrapper.get('select[aria-label="筛选字段"]').setValue('users:enabled');
+    await wrapper.get('select[aria-label="筛选值来源"]').setValue('FIXED');
+    expect(wrapper.get('select[aria-label="筛选固定值"]').exists()).toBe(true);
+    await wrapper.setProps({ disabled: true });
+    expect(wrapper.get('[aria-label="筛选固定值"]').attributes('disabled')).toBeDefined();
+    wrapper.getComponent('[aria-label="筛选固定值"]').vm.$emit('update:value', 'true');
+    wrapper.getComponent('[aria-label="筛选值来源"]').vm.$emit('change', 'PARAMETER');
+    await flushPromises();
+    expect(dataset.filters[0]?.literal).toBe('');
+    expect(dataset.filters[0]?.parameter).toBeUndefined();
+    wrapper.unmount();
+  });
+  it('无范围关闭权限的设计者仍可添加普通字段条件并选择当前用户固定值', async () => {
+    const scoped: ReportSourceCatalog = { ...catalog, scopeConditionPermissions: { canDisableTenant: false, canDisableOrganization: false },
+      sources: [{ ...catalog.sources[0]!, scopeCapabilities: { tenant: true, organization: true } }] };
+    const design = reactive(newReportDesign('普通设计者')); addDataset(design, 'users');
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog: scoped }, global: { stubs } });
+    (wrapper.vm as unknown as { openDataset: (index: number) => void }).openDataset(0); await flushPromises();
+    await wrapper.findAll('button').find((item) => item.text() === '添加筛选')!.trigger('click');
+    await wrapper.get('select[aria-label="筛选值来源"]').setValue('CURRENT_USER_NAME');
+    expect(design.datasets[0]!.filters[0]).toMatchObject({ source: 'users', name: 'name', context: 'CURRENT_USER_NAME', operator: 'EQ' });
+    expect(wrapper.get('[aria-label="关闭租户条件 users"]').attributes('disabled')).toBeDefined();
+    expect(wrapper.get('[aria-label="关闭组织条件 users"]').attributes('disabled')).toBeDefined();
+    wrapper.unmount();
+  });
+  it('切换至布尔筛选字段时只允许等于并清理旧操作符', () => {
+    const typed: ReportSourceCatalog = { relations: [], sources: [{ id: 'users', title: '用户', fields: [
+      { id: 'name', title: '名称', type: 'STRING' }, { id: 'enabled', title: '启用', type: 'BOOLEAN' },
+    ] }] };
+    const design = reactive(newReportDesign('字段操作符')); const dataset = addDataset(design, 'users');
+    dataset.filters.push({ source: 'users', name: 'name', operator: 'GE', parameter: 'condition1' });
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog: typed }, global: { stubs } });
+    const editor = wrapper.vm as unknown as { changeFilterField: (d: typeof dataset, f: typeof dataset.filters[number], value: string) => void;
+      filterOperatorOptions: (d: typeof dataset, f: typeof dataset.filters[number]) => Array<{ value: string }> };
+    editor.changeFilterField(dataset, dataset.filters[0]!, 'users:enabled');
+    expect(dataset.filters[0]?.operator).toBe('EQ');
+    expect(editor.filterOperatorOptions(dataset, dataset.filters[0]!).map((item) => item.value)).toEqual(['EQ']);
+    wrapper.unmount();
+  });
+  it('切换本地来源时清除旧数据集参数映射与图表绑定', async () => {
+    const design = reactive(newReportDesign('切换来源')); const dataset = addDataset(design, 'users');
+    dataset.fields.push({ fieldId: 'field1', source: 'users', name: 'name', aggregation: 'NONE' });
+    dataset.filters.push({ source: 'users', name: 'name', operator: 'EQ', parameter: 'condition1' });
+    dataset.parameterBindings = { condition1: 'pageFilter' };
+    const chart = addComponent(design, dataset.id); chart.bindings = { condition1: 'pageFilter' }; chart.selectedFields = ['field1'];
+    const privateParameter = addParameter(design); privateParameter.owner = chart.id;
+    const sharedParameter = addParameter(design);
+    const confirm = vi.spyOn(Modal, 'confirm').mockImplementation(() => ({ destroy() {}, update() {} }));
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
+    const editor = wrapper.vm as unknown as { confirmRootChange: (value: typeof dataset, root: string) => void };
+    editor.confirmRootChange(dataset, 'other');
+    expect(dataset.parameterBindings).toEqual({ condition1: 'pageFilter' });
+    await confirm.mock.calls[0]![0].onOk?.(() => {});
+    expect(dataset.parameterBindings).toBeUndefined(); expect(dataset.filters).toEqual([]);
+    expect(chart.bindings).toEqual({}); expect(chart.selectedFields).toEqual([]);
+    expect(design.parameters.some((item) => item.key === privateParameter.key)).toBe(false);
+    expect(design.parameters.some((item) => item.key === sharedParameter.key)).toBe(true);
+    confirm.mockRestore(); wrapper.unmount();
+  });
+  it('外部目录按数据集隔离，即使关联标识重复也不串用', async () => {
+    const metadata = (id: string) => ({ dataSourceId: id, tables: [
+      { id: `${id}a`, name: '主表', fields: [{ id: 'id', name: '标识', type: 'STRING' as const }] },
+      { id: `${id}b`, name: '从表', fields: [{ id: 'id', name: '标识', type: 'STRING' as const }] },
+    ] });
+    const spy = vi.spyOn(reportDefinitionManagementService, 'designDataSourceMetadata').mockImplementation(async (id) => metadata(id));
+    const design = reactive(newReportDesign('独立目录'));
+    for (const id of ['one', 'two']) design.datasets.push({ id, dataSourceId: id, root: `${id}a`, fields: [], filters: [], relations: ['r1'],
+      externalRelations: [{ id: 'r1', leftSource: `${id}a`, leftField: 'id', rightSource: `${id}b`, rightField: 'id' }] });
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog, allowExternalDataSources: true, externalDatabaseTypes: ['PostgreSQL'], externalContextKey: 'test' }, global: { stubs: { ...stubs, ReportExternalDatasetPicker: true } } });
+    await flushPromises();
+    const editor = wrapper.vm as unknown as { catalogFor: (value: typeof design.datasets[number]) => ReportSourceCatalog;
+      filterValueOptions: (value: typeof design.datasets[number], filter: { source: string; name: string; operator: string }) => Array<{ value: string }> };
+    expect(editor.catalogFor(design.datasets[0]!).relations[0]?.rightSource).toBe('oneb');
+    expect(editor.catalogFor(design.datasets[1]!).relations[0]?.rightSource).toBe('twob');
+    const options = editor.filterValueOptions(design.datasets[0]!, { source: 'onea', name: 'id', operator: 'EQ' }).map((item) => item.value);
+    expect(options).toContain('CURRENT_ORG_ID'); expect(options).toContain('AUTHORIZED_ORG_IDS');
+    expect(options).toContain('CURRENT_USER_EMAIL');
+    wrapper.unmount(); spy.mockRestore();
+  });
+  it('重新打开外部数据集时旧元数据响应不能覆盖新目录', async () => {
+    let finishOld!: (value: Awaited<ReturnType<typeof reportDefinitionManagementService.designDataSourceMetadata>>) => void;
+    let finishNew!: (value: Awaited<ReturnType<typeof reportDefinitionManagementService.designDataSourceMetadata>>) => void;
+    const spy = vi.spyOn(reportDefinitionManagementService, 'designDataSourceMetadata')
+      .mockReturnValueOnce(new Promise((resolve) => { finishOld = resolve; }))
+      .mockReturnValueOnce(new Promise((resolve) => { finishNew = resolve; }));
+    const design = reactive(newReportDesign('外部目录'));
+    design.datasets.push({ id: 'd', dataSourceId: 'db', root: 'table', relations: [], fields: [], filters: [] });
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog, allowExternalDataSources: true, externalDatabaseTypes: ['PostgreSQL'], externalContextKey: 'one' }, global: { stubs: { ...stubs, ReportExternalDatasetPicker: true } } });
+    const editor = wrapper.vm as unknown as { openDataset: (index: number) => void; catalogFor: (value: typeof design.datasets[number]) => ReportSourceCatalog };
+    editor.openDataset(0);
+    await Promise.resolve();
+    finishOld({ dataSourceId: 'db', tables: [{ id: 'table', name: '旧名称', fields: [] }] }); await flushPromises();
+    finishNew({ dataSourceId: 'db', tables: [{ id: 'table', name: '新名称', fields: [] }] }); await flushPromises();
+    expect(editor.catalogFor(design.datasets[0]!).sources[0]?.title).toBe('新名称');
+    wrapper.unmount(); spy.mockRestore();
+  });
+  it('外部能力开启时为数据集单独选择来源并清理本地范围', async () => {
+    const design = reactive(newReportDesign('外部数据'));
+    addDataset(design, 'users');
+    const picker = { name: 'ReportExternalDatasetPicker', props: ['open'], emits: ['select', 'cancel'], template: '<div />' };
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog, allowExternalDataSources: true, externalDatabaseTypes: ['PostgreSQL'], externalContextKey: 'test' }, global: { stubs: { ...stubs, ReportExternalDatasetPicker: picker } } });
+    (wrapper.vm as unknown as { openDataset: (index: number) => void }).openDataset(0); await flushPromises();
+    // 使用第一个数据集中的外部入口，不依赖默认本地来源顺序。
+    const first = wrapper.findAll('button').find((item) => item.text() === '选择外部数据源');
+    expect(first).toBeDefined(); await first!.trigger('click');
+    const metadata = { dataSourceId: 'db', tables: [{ id: 'externalTable', name: '订单', description: '订单表', fields: [{ id: 'name', name: '名称', type: 'STRING' }] }] };
+    wrapper.findComponent(picker).vm.$emit('select', metadata, 'externalTable'); await flushPromises();
+    const dataset = design.datasets.find((item) => item.dataSourceId === 'db')!;
+    expect(dataset).toMatchObject({ root: 'externalTable', fields: [], filters: [], relations: [] });
+    expect(dataset.scopeConditions).toBeUndefined();
+    const editor = wrapper.vm as unknown as { catalogFor: (value: typeof dataset) => ReportSourceCatalog; closeDataset: (save: boolean) => void };
+    expect(editor.catalogFor(dataset).sources[0]).toMatchObject({ title: '订单', description: '订单表' });
+    await wrapper.findAll('button').find((item) => item.text() === '添加字段')!.trigger('click');
+    editor.closeDataset(true);
+    expect(dataset.fields[0]?.fieldId).toBe('field1');
+    wrapper.unmount();
+  });
+  it('更换外部数据源须确认，并清除旧字段及依赖图表绑定', async () => {
+    const design = reactive(newReportDesign('切换'));
+    const dataset = addDataset(design, 'users');
+    dataset.fields.push({ fieldId: 'field1', source: 'users', name: 'name', aggregation: 'NONE' });
+    const chart = addComponent(design, dataset.id); chart.bindings = { p: 'old' }; chart.selectedFields = ['field1'];
+    const confirm = vi.spyOn(Modal, 'confirm').mockImplementation(() => ({ destroy() {}, update() {} }));
+    const picker = { name: 'ReportExternalDatasetPicker', props: ['open'], emits: ['select', 'cancel'], template: '<div />' };
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog, allowExternalDataSources: true, externalDatabaseTypes: ['PostgreSQL'], externalContextKey: 'test' }, global: { stubs: { ...stubs, ReportExternalDatasetPicker: picker } } });
+    (wrapper.vm as unknown as { openDataset: (index: number) => void }).openDataset(0); await flushPromises();
+    await wrapper.findAll('button').find((item) => item.text() === '选择外部数据源')!.trigger('click');
+    wrapper.findComponent(picker).vm.$emit('select', { dataSourceId: 'db', tables: [{ id: 'externalTable', name: '订单', fields: [] }] }, 'externalTable');
+    expect(dataset.root).toBe('users');
+    await confirm.mock.calls[0]![0].onOk?.(() => {});
+    expect(dataset.root).toBe('externalTable'); expect(dataset.fields).toEqual([]);
+    expect(chart.selectedFields).toEqual([]); expect(chart.bindings).toEqual({});
+    confirm.mockRestore(); wrapper.unmount();
+  });
+  it('确认切换来源时若身份范围已变，不再修改原数据集', async () => {
+    const design = reactive(newReportDesign('切换'));
+    const dataset = addDataset(design, 'users'); dataset.fields.push({ source: 'users', name: 'name', aggregation: 'NONE' });
+    const confirm = vi.spyOn(Modal, 'confirm').mockImplementation(() => ({ destroy() {}, update() {} }));
+    const picker = { name: 'ReportExternalDatasetPicker', props: ['open'], emits: ['select', 'cancel'], template: '<div />' };
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog, allowExternalDataSources: true, externalDatabaseTypes: ['PostgreSQL'], externalContextKey: 'one' }, global: { stubs: { ...stubs, ReportExternalDatasetPicker: picker } } });
+    (wrapper.vm as unknown as { openDataset: (index: number) => void }).openDataset(0); await flushPromises();
+    await wrapper.findAll('button').find((item) => item.text() === '选择外部数据源')!.trigger('click');
+    wrapper.findComponent(picker).vm.$emit('select', { dataSourceId: 'db', tables: [{ id: 'externalTable', name: '订单', fields: [] }] }, 'externalTable');
+    await wrapper.setProps({ externalContextKey: 'two' });
+    await confirm.mock.calls[0]![0].onOk?.(() => {});
+    expect(dataset.root).toBe('users'); expect(dataset.dataSourceId).toBeUndefined();
+    confirm.mockRestore(); wrapper.unmount();
+  });
+  it('按服务端权限控制默认租户与组织条件的关闭和恢复', async () => {
+    const scoped: ReportSourceCatalog = { relations: [], scopeConditionPermissions: { canDisableTenant: false, canDisableOrganization: true },
+      sources: [{ ...catalog.sources[0]!, scopeCapabilities: { tenant: true, organization: true } }] };
+    const design = reactive(newReportDesign('范围'));
+    const dataset = addDataset(design, 'users');
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog: scoped }, global: { stubs } });
+    (wrapper.vm as unknown as { openDataset: (index: number) => void }).openDataset(0);
+    await flushPromises();
+    expect(dataset.scopeConditions).toEqual([{ source: 'users', kind: 'TENANT', enabled: true }, { source: 'users', kind: 'ORGANIZATION', enabled: true }]);
+    expect(wrapper.get('[aria-label="关闭租户条件 users"]').attributes('disabled')).toBeDefined();
+    design.datasets[0]!.scopeConditions![0]!.enabled = false;
+    await flushPromises();
+    expect(wrapper.get('[aria-label="恢复租户条件 users"]').attributes('disabled')).toBeUndefined();
+    await wrapper.get('[aria-label="恢复租户条件 users"]').trigger('click');
+    expect(dataset.scopeConditions?.[0]?.enabled).toBe(true);
+    await wrapper.get('[aria-label="关闭组织条件 users"]').trigger('click');
+    expect(dataset.scopeConditions?.[1]?.enabled).toBe(false);
+    await wrapper.get('[aria-label="恢复组织条件 users"]').trigger('click');
+    expect(dataset.scopeConditions?.[1]?.enabled).toBe(true);
+    wrapper.unmount();
+  });
+  it('共享数据集显示引用版本，可转换为本报表独立数据集', async () => {
+    const design = reactive(newReportDesign('引用'));
+    const dataset = addDataset(design, 'users');
+    dataset.sharedDatasetId = 'shared-id'; dataset.sharedDatasetVersion = 3;
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
+    expect(wrapper.text()).toContain('引用 · 版本 3');
+    expect(wrapper.find('[aria-label="编辑数据集 1"]').exists()).toBe(false);
+    await wrapper.get('[aria-label="转为本报表数据集 1"]').trigger('click');
+    expect(dataset.sharedDatasetId).toBeUndefined();
+    expect(dataset.sharedDatasetVersion).toBeUndefined();
+    expect(wrapper.find('[aria-label="编辑数据集 1"]').exists()).toBe(true);
+    wrapper.unmount();
+  });
+  it('共享数据集编辑模式只展示数据集并禁止增删其他数据集', () => {
+    const design = reactive(newReportDesign('共享数据集'));
+    addDataset(design, 'users');
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog, datasetOnly: true }, global: { stubs } });
+    expect(wrapper.find('.design-canvas').exists()).toBe(false);
+    expect(wrapper.find('[aria-label="添加数据集"]').exists()).toBe(false);
+    expect(wrapper.find('[aria-label="删除数据集 1"]').exists()).toBe(false);
+    const editor = wrapper.vm as unknown as { openDataset: (index: number) => void; isDatasetEditing: () => boolean };
+    editor.openDataset(0);
+    expect(editor.isDatasetEditing()).toBe(true);
+    wrapper.unmount();
+  });
+  it('共享数据集完成时通过 v-model 交付当前外部来源和字段', () => {
+    const design = reactive(newReportDesign('共享数据集'));
+    const dataset = addDataset(design, 'users');
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog, datasetOnly: true, 'onUpdate:modelValue': () => {} }, global: { stubs } });
+    const editor = wrapper.vm as unknown as { openDataset: (index: number) => void; closeDataset: (save: boolean) => void };
+    editor.openDataset(0);
+    dataset.dataSourceId = 'external-db'; dataset.root = 'base_user';
+    dataset.fields = [{ source: 'base_user', name: 'id', aggregation: 'NONE' }];
+    editor.closeDataset(true);
+    expect(wrapper.emitted('update:modelValue')?.[0]?.[0]).toMatchObject({ datasets: [{ dataSourceId: 'external-db', root: 'base_user', fields: [{ name: 'id' }] }] });
+    wrapper.unmount();
+  });
+  it('数据源与字段选项包含可用描述，缺省时保留名称', () => {
+    const described: ReportSourceCatalog = { relations: [], sources: [{ id: 'users', title: '用户', description: '内部用户', fields: [
+      { id: 'name', title: '姓名', description: '显示名称', type: 'STRING' },
+      { id: 'id', title: '标识', type: 'STRING' },
+    ] }] };
+    const design = reactive(newReportDesign('说明'));
+    const dataset = addDataset(design, 'users');
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog: described }, global: { stubs } });
+    const editor = wrapper.vm as unknown as { sources: Array<{ label: string }>; fieldOptions: (value: typeof dataset) => Array<{ label: string }> };
+    expect(editor.sources[0]?.label).toBe('用户（内部用户）');
+    expect(editor.fieldOptions(dataset).map((item) => item.label)).toEqual(['用户 / 姓名（显示名称）', '用户 / 标识']);
+    wrapper.unmount();
+  });
   it('首次设置图表全局圆角立即更新设计预览', async () => {
     const design = reactive(newReportDesign('样式'));
     const dataset = addDataset(design, 'users');
@@ -65,6 +460,16 @@ describe('报表可视化设计器', () => {
     design.filterLayout = { label: 'PLACEHOLDER', direction: 'HORIZONTAL' };
     editor.closeFilters(false);
     expect(design.filterLayout).toBeUndefined();
+    wrapper.unmount();
+  });
+  it('占位模式下设计预览仍展示必填时间粒度标题', () => {
+    const design = reactive(newReportDesign('筛选'));
+    design.parameters.push({ key: 'grain', title: '统计周期', type: 'TIME_GRAIN', required: true, requiredForAll: true });
+    design.filterLayout = { label: 'PLACEHOLDER', direction: 'HORIZONTAL' };
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
+    const preview = wrapper.findAll('[aria-label="页面筛选条件预览"]')[0]!;
+    expect(preview.text()).toContain('统计周期（必填）');
+    expect(preview.get('[aria-label="统计周期"]').attributes('placeholder')).toBe('保存后可使用');
     wrapper.unmount();
   });
   it('取消数据集编辑恢复名称、备注和字段配置', () => {
@@ -896,6 +1301,8 @@ describe('报表可视化设计器', () => {
     wrapper.unmount();
   });
   it.each([
+    ['name', 'STRING', 'CURRENT_USER_NAME', '当前用户名称'],
+    ['name', 'STRING', 'CURRENT_ORG_NAME', '当前组织名称'],
     ['name', 'STRING', 'CURRENT_TENANT_ID', '当前租户 ID'],
     ['org', 'ORGANIZATION', 'CURRENT_ORG_ID', '当前用户组织'],
   ] as const)('可信上下文 %s 只在兼容字段上提供并保存', async (name, type, value, label) => {

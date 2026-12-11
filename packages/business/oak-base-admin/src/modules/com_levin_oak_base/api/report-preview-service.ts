@@ -1,21 +1,23 @@
 import type {
   ReportRuntimePage,
   ReportRuntimeResult,
+  ReportFieldSelection,
 } from '../views/report-view/report-runtime';
 import type { ReportVersion } from './report-definition-management-service';
 
-import { RequestService, ResAuthorize, Service } from '@levin/admin-framework';
+import { ResAuthorize, Service } from '@levin/admin-framework';
+import { ReportRequestService } from './report-request-service';
 
 import { OAK_BASE_API_MODULE } from './_module';
 
 @Service({
-  basePath: '/ReportDefinitionManagement',
+  basePath: '/ReportDefinition',
   controllerClass: 'com.levin.oak.base.controller.BizReportPreviewController',
   description: '预览已保存的报表草稿。',
   title: '报表定义',
   type: '平台数据-报表定义',
 })
-export class ReportPreviewService extends RequestService {
+export class ReportPreviewService extends ReportRequestService {
   constructor(private readonly silentErrors = false) {
     super(OAK_BASE_API_MODULE);
   }
@@ -24,8 +26,8 @@ export class ReportPreviewService extends RequestService {
     return this.post('reviewPreviewPage', { ...(this.silentErrors ? { __silentError: true } : {}), data });
   }
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '审核通过' })
-  async reviewQuery(data: ReportVersion, componentId: string, parameters: Readonly<Record<string, string>>): Promise<ReportRuntimeResult> {
-    return this.post('reviewPreviewQuery', { ...(this.silentErrors ? { __silentError: true } : {}), data: { ...data, componentId, parameters } });
+  async reviewQuery(data: ReportVersion, componentId: string, parameters: Readonly<Record<string, string>>, selection?: ReportFieldSelection): Promise<ReportRuntimeResult> {
+    return this.post('reviewPreviewQuery', { ...(this.silentErrors ? { __silentError: true } : {}), data: { ...data, componentId, parameters, ...(selection ? { selection } : {}) } });
   }
   @ResAuthorize({
     domain: 'com.levin.oak.base',
@@ -44,10 +46,11 @@ export class ReportPreviewService extends RequestService {
     data: ReportVersion,
     componentId: string,
     parameters: Readonly<Record<string, string>>,
+    selection?: ReportFieldSelection,
   ): Promise<ReportRuntimeResult> {
     return this.post('previewQuery', {
       ...(this.silentErrors ? { __silentError: true } : {}),
-      data: { ...data, componentId, parameters },
+      data: { ...data, componentId, parameters, ...(selection ? { selection } : {}) },
     });
   }
   @ResAuthorize({

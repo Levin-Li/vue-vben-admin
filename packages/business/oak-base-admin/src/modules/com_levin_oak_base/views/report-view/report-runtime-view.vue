@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { UserOrgSelectorModelValue } from '@levin/admin-framework';
 
-import type { ReportRuntimePage, ReportRuntimeQuery } from './report-runtime';
+import type { ReportFieldSelection, ReportRuntimePage, ReportRuntimeQuery } from './report-runtime';
 
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 
@@ -32,7 +32,7 @@ const props = defineProps<{
   query: ReportRuntimeQuery;
   initialParameters?: Readonly<Record<string, string>>;
   initialContextKey?: string;
-  exportComponent?: (componentId: string, parameters: Readonly<Record<string, string>>) => Promise<{
+  exportComponent?: (componentId: string, parameters: Readonly<Record<string, string>>, selection?: ReportFieldSelection) => Promise<{
     title: string; columns: string[];
     snapshotId?: string;
     formats: NonNullable<ReportRuntimePage['components'][number]['formats']>;
@@ -52,8 +52,11 @@ let initialized = false;
 
 function openExport(component: ReportRuntimePage['components'][number]) {
   if (!props.exportComponent || state.value.missingRequired || state.value.components[component.id]?.missingRequired) return;
-  exportTarget.value = component;
-  exportFields.value = component.columns.map((title, index) => ({ index, title, selected: true }));
+  const selection = state.value.selections[component.id];
+  const candidates = component.chartSelection ? [...component.chartSelection.dimensions, ...component.chartSelection.metrics] : [];
+  const fields = selection ? [...selection.dimensions, ...selection.metrics].map((id) => candidates.find((field) => field.id === id)!) : undefined;
+  exportTarget.value = fields ? { ...component, columns: fields.map((field) => field.title), formats: fields.map((field) => field.format) } : component;
+  exportFields.value = exportTarget.value.columns.map((title, index) => ({ index, title, selected: true }));
 }
 function cancelExport() {
   exportGeneration += 1;
@@ -77,7 +80,8 @@ async function exportReport() {
   const serial = exportGeneration;
   exporting.value = true;
   try {
-    const result = await props.exportComponent(component.id, parameters);
+    const selection = state.value.selections[component.id];
+    const result = selection ? await props.exportComponent(component.id, parameters, selection) : await props.exportComponent(component.id, parameters);
     if (serial !== exportGeneration || snapshot !== JSON.stringify({ ...state.value.parameters, ...state.value.localParameters[component.id] })) return;
     if (props.page.snapshotId && result.snapshotId !== props.page.snapshotId) throw new Error('报表已更新，请刷新后重新导出');
     if (JSON.stringify(result.columns) !== JSON.stringify(component.columns)
@@ -134,6 +138,10 @@ function changeLocal(id: string, key: string, value: string) {
   exportGeneration += 1; exporting.value = false; exportTarget.value = undefined;
   void runtime.value.changeLocalParameter(id, key, value);
 }
+function changeSelection(id: string, selection: ReportFieldSelection) {
+  exportGeneration += 1; exporting.value = false; exportTarget.value = undefined;
+  void runtime.value.changeSelection(id, selection);
+}
 function setOrg(key: string, value: UserOrgSelectorModelValue) {
   change(key, typeof value === 'string' ? value : '');
 }
@@ -154,8 +162,6 @@ function position(component: ReportRuntimePage['components'][number]) {
     ? {
         gridColumn: `${x + 1} / span ${width}`,
         gridRow: `${y + 1} / span ${h}`,
-        // 旧网格按坐标跨行定位；自适应卡片不应拉伸填满跨越的所有行。
-        ...(component.heightMode !== 'FIXED' ? { alignSelf: 'start' } : {}),
         // 窄屏会变为纵向排列，保持与桌面网格一致的从上到下、从左到右顺序。
         order: y * 12 + x,
         ...(component.heightMode === 'FIXED' ? { maxHeight: `${h * 52 - 12}px` } : {}),
@@ -196,8 +202,8 @@ watch(
     runtime.value.dispose();
     runtime.value = createReportRuntime(props.page, props.query);
     const defaults = Object.fromEntries(props.page.parameters
-      .filter((parameter) => parameter.type === 'TIME_GRAIN')
-      .map((parameter) => [parameter.key, 'DAY']));
+      .filter((parameter) => parameter.defaultValue || parameter.type === 'TIME_GRAIN')
+      .map((parameter) => [parameter.key, parameter.defaultValue || 'DAY']));
     const initial = !initialized && props.initialContextKey === props.contextKey
       ? { ...defaults, ...props.initialParameters } : defaults;
     initialized = true;
@@ -216,7 +222,7 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
     <div v-if="page.parameters.length" class="report-parameters" :class="{ 'is-scroll': page.filterLayout?.flow === 'SCROLL' }">
       <label v-for="parameter in page.parameters" :key="parameter.key" :class="{ 'is-horizontal': page.filterLayout?.direction === 'HORIZONTAL' && page.filterLayout?.label !== 'PLACEHOLDER' }">
         <span
-          v-if="page.filterLayout?.label !== 'PLACEHOLDER'"
+          v-if="page.filterLayout?.label !== 'PLACEHOLDER' || parameter.type === 'TIME_GRAIN'"
           v-text="
             (parameter.title || parameter.key) +
             (parameter.required ? ' *' : '')
@@ -313,17 +319,17 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
     <div v-if="page.layoutRows?.length" class="report-layout-tree">
       <ReportLayoutBranch v-for="row in page.layoutRows" :key="row.type === 'CHART' ? row.componentId : row.id" :node="row" :layout-defaults="page.styleDefaults?.layout">
         <template #chart="{ componentId }">
-          <ReportRuntimeCard v-if="componentById[componentId]" :key="`${contextKey}:${componentId}`" :component="componentById[componentId]!" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[componentId]" :local-values="state.localParameters[componentId] || {}" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent" @refresh="refreshComponent" @export="openExport" @local-change="(key, value) => changeLocal(componentId, key, value)" />
+          <ReportRuntimeCard v-if="componentById[componentId]" :key="`${contextKey}:${componentId}`" :component="componentById[componentId]!" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[componentId]" :local-values="state.localParameters[componentId] || {}" :selection="state.selections[componentId]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent" @refresh="refreshComponent" @export="openExport" @local-change="(key, value) => changeLocal(componentId, key, value)" @selection-change="(value) => changeSelection(componentId, value)" />
         </template>
       </ReportLayoutBranch>
     </div>
     <div v-else-if="legacyAutoRows" class="report-legacy-rows">
       <div v-for="row in legacyAutoRows" :key="row.y" class="report-legacy-row">
-        <ReportRuntimeCard v-for="component in row.components" :key="`${contextKey}:${component.id}`" :component="component" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[component.id]" :local-values="state.localParameters[component.id] || {}" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent" :style="{ gridColumn: `${component.position.x + 1} / span ${component.position.width}` }" @refresh="refreshComponent" @export="openExport" @local-change="(key, value) => changeLocal(component.id, key, value)" />
+        <ReportRuntimeCard v-for="component in row.components" :key="`${contextKey}:${component.id}`" :component="component" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[component.id]" :local-values="state.localParameters[component.id] || {}" :selection="state.selections[component.id]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent" :style="{ gridColumn: `${component.position.x + 1} / span ${component.position.width}` }" @refresh="refreshComponent" @export="openExport" @local-change="(key, value) => changeLocal(component.id, key, value)" @selection-change="(value) => changeSelection(component.id, value)" />
       </div>
     </div>
     <div v-else class="report-layout" :class="page.layout === 'GRID' ? 'report-grid' : 'report-canvas'" :style="page.layout === 'CANVAS' ? { minHeight: `${height}px` } : undefined">
-      <ReportRuntimeCard v-for="component in page.components" :key="`${contextKey}:${component.id}`" :component="component" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[component.id]" :local-values="state.localParameters[component.id] || {}" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent" :style="position(component)" @refresh="refreshComponent" @export="openExport" @local-change="(key, value) => changeLocal(component.id, key, value)" />
+      <ReportRuntimeCard v-for="component in page.components" :key="`${contextKey}:${component.id}`" :component="component" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[component.id]" :local-values="state.localParameters[component.id] || {}" :selection="state.selections[component.id]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent" :style="position(component)" @refresh="refreshComponent" @export="openExport" @local-change="(key, value) => changeLocal(component.id, key, value)" @selection-change="(value) => changeSelection(component.id, value)" />
     </div>
     <Modal :open="Boolean(exportTarget)" title="选择导出字段" ok-text="导出"
       :confirm-loading="exporting" @ok="exportReport" @cancel="cancelExport">
@@ -377,6 +383,8 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
   grid-auto-rows: minmax(40px, auto);
   gap: 12px;
 }
+/* 桌面按坐标跨行定位时不拉伸自适应卡片；窄屏纵向排列时恢复铺满行宽。 */
+.report-grid > :deep(.report-card-auto) { align-self: start; }
 .report-canvas {
   position: relative;
   overflow: auto;
@@ -393,6 +401,7 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
     display: flex;
     flex-direction: column;
   }
-  .report-legacy-row { display: flex; flex-direction: column; }
+  .report-grid > :deep(.report-card-auto) { align-self: stretch; }
+  .report-legacy-row { display: flex; flex-direction: column; align-items: stretch; }
 }
 </style>

@@ -20,6 +20,19 @@ import {
 } from '../report-design';
 
 describe('复制数据集和报表组件', () => {
+  it('显式系统来源按本地规则验证，不能携带外部关联', () => {
+    const catalog = { sources: [{ id: 'events', title: '事件', fields: [
+      { id: 'time', title: '时间', type: 'DATETIME' as const }, { id: 'name', title: '名称', type: 'STRING' as const },
+    ] }], relations: [] };
+    const design = newReportDesign('旧本地报表'); const dataset = addDataset(design, 'events');
+    dataset.dataSourceId = '__system__';
+    dataset.fields.push({ source: 'events', name: 'time', aggregation: 'NONE', grain: 'DAY' },
+      { source: 'events', name: 'name', aggregation: 'COUNT' });
+    addComponent(design, dataset.id);
+    expect(validateReportDesign(design, catalog)).not.toContain(`外部数据集 ${dataset.id} 暂不支持时间粒度或按事实去重`);
+    dataset.externalRelations = [{ id: 'bad' } as any];
+    expect(validateReportDesign(design, catalog)).toContain(`本地数据集 ${dataset.id} 不能包含外部关联`);
+  });
   it('数据集副本保留多表配置且可以独立修改', () => {
     const design = newReportDesign('测试');
     const source = addDataset(design, 'users');
@@ -280,6 +293,10 @@ describe('报表设计草稿', () => {
     expect(validateReportDesign(design, catalog)).toEqual([]);
     const filter = dataset.filters[0];
     if (!filter) throw new Error('缺少筛选项');
+    for (const context of ['CURRENT_USER_LOGIN_NAME', 'CURRENT_USER_NICKNAME', 'CURRENT_USER_EMAIL', 'CURRENT_USER_TELEPHONE'] as const) {
+      filter.context = context;
+      expect(validateReportDesign(design, catalog)).toEqual([]);
+    }
     filter.parameter = 'forged';
     expect(validateReportDesign(design, catalog)).toContain(
       '数据集 dataset1 包含不可用筛选字段',

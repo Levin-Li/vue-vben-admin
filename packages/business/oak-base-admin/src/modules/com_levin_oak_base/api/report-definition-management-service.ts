@@ -1,6 +1,11 @@
-import { RequestService, ResAuthorize, Service } from '@levin/admin-framework';
+import { ResAuthorize, Service } from '@levin/admin-framework';
+import { ReportRequestService } from './report-request-service';
+import { reportTenantView } from './report-request-service';
 
 import { OAK_BASE_API_MODULE } from './_module';
+import type { ReportDatabaseType, ReportExternalMetadata } from './report-data-source-service';
+
+export interface ReportDesignDataSource { id: string; name: string; databaseType: ReportDatabaseType }
 
 // 页面参数、数据集及组件与后端声明式配置保持一致，不接受脚本或 SQL。
 export type ReportParameterType =
@@ -26,6 +31,7 @@ export type ReportFieldType =
   | 'STRING';
 
 export interface ReportSourceField {
+  description?: null | string;
   choices?: Array<{ label: string; value: string }>;
   id: string;
   title: string;
@@ -33,6 +39,8 @@ export interface ReportSourceField {
 }
 
 export interface ReportSource {
+  scopeCapabilities?: { tenant: boolean; organization: boolean };
+  description?: null | string;
   fields: ReportSourceField[];
   id: string;
   title: string;
@@ -49,12 +57,20 @@ export interface ReportRelation {
 }
 
 export interface ReportSourceCatalog {
+  scopeConditionPermissions?: { canDisableTenant: boolean; canDisableOrganization: boolean };
+  sharedExternalAvailable?: boolean;
+  sharedExternalTypes?: string[];
   relations: ReportRelation[];
   sources: ReportSource[];
 }
 
+export type ReportTextContext = 'CURRENT_USER_ID' | 'CURRENT_USER_NAME' | 'CURRENT_USER_LOGIN_NAME' | 'CURRENT_USER_NICKNAME'
+  | 'CURRENT_USER_EMAIL' | 'CURRENT_USER_TELEPHONE' | 'CURRENT_TENANT_ID' | 'CURRENT_ORG_NAME';
+
 export interface ReportParameter {
   choices?: Array<{ label: string; value: string }>;
+  defaultContext?: ReportTextContext | 'CURRENT_ORG_ID';
+  defaultValue?: string;
   key: string;
   required: boolean;
   requiredForAll: boolean;
@@ -78,7 +94,8 @@ export interface ReportDatasetField {
 
 export interface ReportDatasetFilter {
   boundary?: 'START' | 'END';
-  context?: 'AUTHORIZED_ORG_IDS' | 'CURRENT_ORG_ID' | 'CURRENT_TENANT_ID' | 'CURRENT_USER_ID';
+  context?: ReportTextContext | 'AUTHORIZED_ORG_IDS' | 'CURRENT_ORG_ID';
+  /** 固定常量以字符串传递，由服务端按字段类型解析，不能由页面参数覆盖。 */
   literal?: string;
   name: string;
   operator: 'EQ' | 'GE' | 'IN' | 'LE';
@@ -87,6 +104,11 @@ export interface ReportDatasetFilter {
 }
 
 export interface ReportDataset {
+  dataSourceId?: string;
+  externalRelations?: Array<{ id: string; leftSource: string; leftField: string; rightSource: string; rightField: string }>;
+  scopeConditions?: Array<{ source: string; kind: 'TENANT' | 'ORGANIZATION'; enabled: boolean }>;
+  sharedDatasetId?: string;
+  sharedDatasetVersion?: number;
   aggregationMode?: 'FACT_DISTINCT';
   fields: ReportDatasetField[];
   filters: ReportDatasetFilter[];
@@ -114,6 +136,7 @@ export interface ReportComponent {
   bindings: Record<string, string>;
   dataset: string;
   selectedFields?: string[];
+  chartSelection?: { multiDimension: boolean; dimensionCandidates: string[]; metricCandidates: string[]; defaultDimensions: string[]; defaultMetrics: string[] };
   id: string;
   position: { height: number; width: number; x: number; y: number };
   title: string;
@@ -150,6 +173,9 @@ export interface ReportGradient {
 }
 
 export interface ReportManagementSummary {
+  tenantId?: null | string;
+  enable?: boolean;
+  editable?: boolean;
   draftReviewStatus?: string;
   supportEventsByCurrentStatus?: string[];
   optimisticLock?: number;
@@ -190,6 +216,7 @@ export interface ReportVersion {
   expectedDefinitionVersion: number;
   expectedLock: number;
   reportId: string;
+  tenantId?: string;
 }
 
 export interface CreateReportInput {
@@ -199,6 +226,7 @@ export interface CreateReportInput {
 }
 
 export interface SaveReportDraftInput extends ReportVersion {
+  tenantId?: string;
   design: ReportPageDesign;
   leaseId: string;
   menuId?: null | string;
@@ -207,14 +235,15 @@ export interface SaveReportDraftInput extends ReportVersion {
 
 // 权限元数据对应报表定义管理控制器，后端仍独立校验租户、组织和菜单绑定。
 @Service({
-  basePath: '/ReportDefinitionManagement',
+  basePath: '/ReportDefinition',
   controllerClass:
     'com.levin.oak.base.controller.ReportDefinitionManagementController',
   description: '报表定义、草稿及发布管理。',
   title: '报表定义',
   type: '平台数据-报表定义',
 })
-export class ReportDefinitionManagementService extends RequestService {
+export class ReportDefinitionManagementService extends ReportRequestService {
+  private readonly leaseViews = new Map<string, boolean>();
   constructor(private readonly silentErrors = false) {
     super(OAK_BASE_API_MODULE);
   }
@@ -228,12 +257,28 @@ export class ReportDefinitionManagementService extends RequestService {
     return this.get<ReportSourceCatalog>('catalog', this.silentErrors ? { __silentError: true } : {});
   }
 
+  @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '更新' })
+  designCatalog(tenantId?: string): Promise<ReportSourceCatalog> {
+    return this.get('designCatalog', { ...(tenantId ? { params: { tenantId } } : {}), ...(this.silentErrors ? { __silentError: true } : {}) });
+  }
+
+  @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '更新' })
+  designCapabilities(tenantId?: string): ReturnType<ReportDefinitionManagementService['capabilities']> {
+    return this.get('designCapabilities', { ...(tenantId ? { params: { tenantId } } : {}), ...(this.silentErrors ? { __silentError: true } : {}) });
+  }
+
+  @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '更新' })
+  designDataSources(tenantId?: string): Promise<ReportDesignDataSource[]> { return this.get('designDataSources', tenantId ? { params: { tenantId } } : undefined); }
+
+  @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '更新' })
+  designDataSourceMetadata(id: string, tenantId?: string): Promise<ReportExternalMetadata> { return this.get('designDataSourceMetadata', { params: { id, ...(tenantId ? { tenantId } : {}) } }); }
+
   @ResAuthorize({
     domain: 'com.levin.oak.base',
     type: '平台数据-报表定义',
     action: '查询列表',
   })
-  async capabilities(): Promise<{ menuGenerationEnabled: boolean; writeEnabled?: boolean; savedPreviewEnabled?: boolean }> {
+  async capabilities(): Promise<{ menuGenerationEnabled: boolean; writeEnabled?: boolean; savedPreviewEnabled?: boolean; siteTenantViewAvailable?: boolean; siteLocalReviewEnabled?: boolean; siteLocalLifecycleEnabled?: boolean; siteLocalRestoreEnabled?: boolean; siteMenuGenerationEnabled?: boolean; siteLocalSharedEnabled?: boolean; externalDatasetAvailable?: boolean; externalDatasetTypes?: string[]; selectedTenantExternalAvailable?: boolean }> {
     return this.get('capabilities', this.silentErrors ? { __silentError: true } : {});
   }
 
@@ -242,7 +287,7 @@ export class ReportDefinitionManagementService extends RequestService {
     type: '平台数据-报表定义',
     action: '查询列表',
   })
-  async list(data: {
+  async list(data: Record<string, unknown> & {
     name?: string;
     pageIndex: number;
     pageSize: number;
@@ -255,23 +300,28 @@ export class ReportDefinitionManagementService extends RequestService {
     type: '平台数据-报表定义',
     action: '查看详情',
   })
-  async getDraft(reportId: string): Promise<ReportManagementInfo> {
-    return this.post<ReportManagementInfo>('getDraft', { data: { reportId }, ...(this.silentErrors ? { __silentError: true } : {}) });
+  async getDraft(reportId: string, tenantId?: null | string): Promise<ReportManagementInfo> {
+    return this.post<ReportManagementInfo>('getDraft', { data: { reportId, ...(tenantId ? { tenantId } : {}) }, ...(this.silentErrors ? { __silentError: true } : {}) });
   }
 
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '更新' })
-  async acquireEditLease(reportId: string): Promise<string> {
-    return this.post<string>('editLease/acquire', { data: { reportId }, ...(this.silentErrors ? { __silentError: true } : {}) });
+  async acquireEditLease(reportId: string, tenantId?: string): Promise<string> {
+    const site = reportTenantView.value;
+    const leaseId = await this.post<string>('editLease/acquire', { data: { reportId, ...(tenantId ? { tenantId } : {}) }, __reportSiteView: site, ...(this.silentErrors ? { __silentError: true } : {}) });
+    this.leaseViews.set(leaseId, site);
+    return leaseId;
   }
 
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '更新' })
-  async renewEditLease(reportId: string, leaseId: string): Promise<boolean> {
-    return this.post<boolean>('editLease/renew', { data: { reportId, leaseId }, timeout: 10_000, ...(this.silentErrors ? { __silentError: true } : {}) });
+  async renewEditLease(reportId: string, leaseId: string, tenantId?: string): Promise<boolean> {
+    return this.post<boolean>('editLease/renew', { data: { reportId, leaseId, ...(tenantId ? { tenantId } : {}) }, __reportSiteView: this.leaseViews.get(leaseId), timeout: 10_000, ...(this.silentErrors ? { __silentError: true } : {}) });
   }
 
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '更新' })
   async releaseEditLease(reportId: string, leaseId: string): Promise<boolean> {
-    return this.post<boolean>('editLease/release', { data: { reportId, leaseId }, ...(this.silentErrors ? { __silentError: true } : {}) });
+    const result = await this.post<boolean>('editLease/release', { data: { reportId, leaseId }, __reportSiteView: this.leaseViews.get(leaseId), ...(this.silentErrors ? { __silentError: true } : {}) });
+    if (result) this.leaseViews.delete(leaseId);
+    return result;
   }
 
   @ResAuthorize({
@@ -284,12 +334,12 @@ export class ReportDefinitionManagementService extends RequestService {
   }
 
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '新增' })
-  async createBasic(data: { name: string; orgId?: null | string }): Promise<string> {
+  async createBasic(data: { name: string; orgId?: null | string; tenantId?: null | string }): Promise<string> {
     return this.post<string>('createBasic', { data, ...(this.silentErrors ? { __silentError: true } : {}) });
   }
 
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '更新' })
-  async updateBasic(data: ReportVersion & { name: string }): Promise<void> {
+  async updateBasic(data: ReportVersion & { name: string; tenantId?: null | string }): Promise<void> {
     await this.post('updateBasic', { data, ...(this.silentErrors ? { __silentError: true } : {}) });
   }
 
@@ -313,42 +363,42 @@ export class ReportDefinitionManagementService extends RequestService {
 
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '提交审核' })
   async submitReview(data: ReportVersion): Promise<void> {
-    await this.post('submitReview', { data: { id: data.reportId, expectedLock: data.expectedLock, expectedDefinitionVersion: data.expectedDefinitionVersion }, ...(this.silentErrors ? { __silentError: true } : {}) });
+    await this.post('submitReview', { data: { id: data.reportId, expectedLock: data.expectedLock, expectedDefinitionVersion: data.expectedDefinitionVersion, ...(data.tenantId ? { targetTenantId: data.tenantId } : {}) }, ...(this.silentErrors ? { __silentError: true } : {}) });
   }
 
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '审核通过' })
   async approveReview(data: ReportVersion, remark?: string): Promise<void> {
-    await this.post('approveReview', { data: { id: data.reportId, expectedLock: data.expectedLock, expectedDefinitionVersion: data.expectedDefinitionVersion, remark }, ...(this.silentErrors ? { __silentError: true } : {}) });
+    await this.post('approveReview', { data: { id: data.reportId, expectedLock: data.expectedLock, expectedDefinitionVersion: data.expectedDefinitionVersion, remark, ...(data.tenantId ? { targetTenantId: data.tenantId } : {}) }, ...(this.silentErrors ? { __silentError: true } : {}) });
   }
 
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '审核拒绝' })
   async rejectReview(data: ReportVersion, remark?: string): Promise<void> {
-    await this.post('rejectReview', { data: { id: data.reportId, expectedLock: data.expectedLock, expectedDefinitionVersion: data.expectedDefinitionVersion, remark }, ...(this.silentErrors ? { __silentError: true } : {}) });
+    await this.post('rejectReview', { data: { id: data.reportId, expectedLock: data.expectedLock, expectedDefinitionVersion: data.expectedDefinitionVersion, remark, ...(data.tenantId ? { targetTenantId: data.tenantId } : {}) }, ...(this.silentErrors ? { __silentError: true } : {}) });
   }
 
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '删除' })
   async deleteDraft(data: ReportVersion): Promise<void> {
-    await this.post('deleteDraft', { data: { id: data.reportId, expectedLock: data.expectedLock, expectedDefinitionVersion: data.expectedDefinitionVersion }, ...(this.silentErrors ? { __silentError: true } : {}) });
+    await this.post('deleteDraft', { data: { id: data.reportId, expectedLock: data.expectedLock, expectedDefinitionVersion: data.expectedDefinitionVersion, ...(data.tenantId ? { targetTenantId: data.tenantId } : {}) }, ...(this.silentErrors ? { __silentError: true } : {}) });
   }
 
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '查看详情' })
-  async history(reportId: string): Promise<ReportPublicationVersion[]> {
-    return this.post('history', { data: { reportId }, ...(this.silentErrors ? { __silentError: true } : {}) });
+  async history(reportId: string, tenantId?: string): Promise<ReportPublicationVersion[]> {
+    return this.post('history', { data: { reportId, ...(tenantId ? { tenantId } : {}) }, ...(this.silentErrors ? { __silentError: true } : {}) });
   }
 
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '发布' })
   async rollbackPublished(data: ReportVersion, historyRevision: number): Promise<void> {
-    await this.post('rollbackPublished', { data: { id: data.reportId, expectedLock: data.expectedLock, expectedDefinitionVersion: data.expectedDefinitionVersion, historyRevision }, ...(this.silentErrors ? { __silentError: true } : {}) });
+    await this.post('rollbackPublished', { data: { id: data.reportId, expectedLock: data.expectedLock, expectedDefinitionVersion: data.expectedDefinitionVersion, historyRevision, ...(data.tenantId ? { targetTenantId: data.tenantId } : {}) }, ...(this.silentErrors ? { __silentError: true } : {}) });
   }
 
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '下线' })
   async offline(data: ReportVersion): Promise<void> {
-    await this.post('offline', { data: { id: data.reportId, expectedLock: data.expectedLock, expectedDefinitionVersion: data.expectedDefinitionVersion }, ...(this.silentErrors ? { __silentError: true } : {}) });
+    await this.post('offline', { data: { id: data.reportId, expectedLock: data.expectedLock, expectedDefinitionVersion: data.expectedDefinitionVersion, ...(data.tenantId ? { targetTenantId: data.tenantId } : {}) }, ...(this.silentErrors ? { __silentError: true } : {}) });
   }
 
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '发布' })
   async online(data: ReportVersion): Promise<void> {
-    await this.post('online', { data: { id: data.reportId, expectedLock: data.expectedLock, expectedDefinitionVersion: data.expectedDefinitionVersion }, ...(this.silentErrors ? { __silentError: true } : {}) });
+    await this.post('online', { data: { id: data.reportId, expectedLock: data.expectedLock, expectedDefinitionVersion: data.expectedDefinitionVersion, ...(data.tenantId ? { targetTenantId: data.tenantId } : {}) }, ...(this.silentErrors ? { __silentError: true } : {}) });
   }
 }
 

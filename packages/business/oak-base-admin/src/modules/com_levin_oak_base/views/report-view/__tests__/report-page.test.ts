@@ -4,6 +4,7 @@ import { defineComponent, h, KeepAlive, reactive, ref } from 'vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ReportPage from '../index.vue';
+import { resetReportTenantView, setReportTenantView } from '../../../api/report-request-service';
 
 const api = vi.hoisted(() => ({ page: vi.fn(), query: vi.fn(), exportComponent: vi.fn() }));
 const copyApi = vi.hoisted(() => ({ copy: vi.fn(), capabilities: vi.fn() }));
@@ -56,6 +57,7 @@ const stubs = {
 
 describe('具体报表入口', () => {
   beforeEach(() => {
+    resetReportTenantView();
     vi.clearAllMocks();
     route.meta.fixedQuery.reportId = 'report-1';
     route.path = '/menu/report-1';
@@ -68,6 +70,16 @@ describe('具体报表入口', () => {
     copyApi.capabilities.mockResolvedValue(true);
     api.query.mockReset();
     api.exportComponent.mockReset();
+  });
+
+  it('站点视角加载已授权报表但不开放复制', async () => {
+    expect(setReportTenantView(true, true)).toBe(true);
+    const wrapper = mount(ReportPage, { global: { stubs } }); await flushPromises();
+    expect(api.page).toHaveBeenCalledWith('report-1');
+    expect(wrapper.get('[data-report]').text()).toContain('销售报表');
+    expect(wrapper.text()).not.toContain('复制为租户报表');
+    expect(copyApi.capabilities).not.toHaveBeenCalled();
+    wrapper.unmount(); resetReportTenantView();
   });
 
   it('组织范围切换时清除旧报表并重新加载', async () => {

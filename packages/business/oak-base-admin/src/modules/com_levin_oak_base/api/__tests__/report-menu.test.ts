@@ -7,7 +7,7 @@ describe('报表菜单生成接口', () => {
   it('只发送版本和标识，使用报表更新权限', async () => {
     expect(getServiceMeta(reportMenuService)).toMatchObject({
       controllerClass: 'com.levin.oak.base.controller.BizReportMenuController',
-      basePath: '/ReportDefinitionManagement',
+      basePath: '/ReportDefinition',
     });
     expect(
       getResAuthorizeMeta(reportMenuService.generateMenu as unknown as object),

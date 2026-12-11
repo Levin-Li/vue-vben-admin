@@ -7,6 +7,26 @@ import { oakBaseAdminPageMap } from '../page-map';
 import { omitReportMenu } from '../views/report-view/report-menu-visibility';
 
 describe('报表中心导航', () => {
+  it('标准管理路由不注册旧页面地址', () => {
+    const group = createOakBaseAdminModule().routes?.[0]?.children?.find((item) => item.meta?.title === '报表中心');
+    for (const path of [
+      '/clob/V1/ReportDataSource',
+      '/clob/V1/ReportDataset',
+      '/clob/V1/ReportDefinition',
+    ]) {
+      expect(group?.children?.find((item) => item.path === path)?.alias).toBeUndefined();
+    }
+  });
+  it('共享数据集归属报表中心并使用独立页面', () => {
+    const mapping = oakBaseAdminBackendRouteMappings.find((item) => item.path === '/clob/V1/ReportDataset');
+    expect(mapping).toMatchObject({ resource: 'ReportDataset', title: '数据集管理', menuGroup: { title: '报表中心' }, viewPath: '/system/com_levin_oak_base/report-shared-dataset/index.vue' });
+    expect(oakBaseAdminPageMap['/system/com_levin_oak_base/report-shared-dataset/index.vue']).toBeTypeOf('function');
+  });
+  it('数据源管理作为独立页面归属报表中心', () => {
+    const mapping = oakBaseAdminBackendRouteMappings.find((item) => item.path === '/clob/V1/ReportDataSource');
+    expect(mapping).toMatchObject({ resource: 'ReportDataSource', title: '数据源管理', menuGroup: { title: '报表中心' }, viewPath: '/system/com_levin_oak_base/report-data-source/index.vue' });
+    expect(oakBaseAdminPageMap['/system/com_levin_oak_base/report-data-source/index.vue']).toBeTypeOf('function');
+  });
   it('独立设计页面归属报表中心且不作为普通菜单展示', () => {
     const path = '/clob/V1/ReportDesigner';
     const mapping = oakBaseAdminBackendRouteMappings.find((item) => item.path === path);
@@ -21,7 +41,7 @@ describe('报表中心导航', () => {
     expect(oakBaseAdminPageMap['/system/com_levin_oak_base/report-designer/index.vue']).toBeTypeOf('function');
   });
   it('使用独立分组和准确的页面源码映射', () => {
-    const path = '/clob/V1/ReportDefinitionManagement';
+    const path = '/clob/V1/ReportDefinition';
     const root = createOakBaseAdminModule().routes?.[0];
     const group = root?.children?.find(
       (item) => item.meta?.title === '报表中心',

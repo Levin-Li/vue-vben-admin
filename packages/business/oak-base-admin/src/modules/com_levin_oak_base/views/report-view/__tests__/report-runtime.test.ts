@@ -35,6 +35,40 @@ function deferred<T>() {
 }
 
 describe('报表运行时共享参数', () => {
+  it('切换维度和指标仅重新查询所属图表，并拒绝无效选择', async () => {
+    const format = { kind: 'PLAIN' as const };
+    const interactive: ReportRuntimePage = { ...page, parameters: [], components: [
+      { ...page.components[0]!, type: 'LINE', parameterKeys: [], chartSelection: {
+        multiDimension: true,
+        dimensions: [{ id: 'day', title: '日期', format }, { id: 'user', title: '用户', format }],
+        metrics: [{ id: 'sum', title: '金额', format }, { id: 'count', title: '数量', format }],
+        defaultDimensions: ['day'], defaultMetrics: ['sum'], requiredFields: ['sum'],
+      } },
+      { ...page.components[1]!, parameterKeys: [] },
+    ] };
+    const query = vi.fn(async () => ({ rows: [], hasMore: false }));
+    const runtime = createReportRuntime(interactive, query);
+    await runtime.refresh({}); query.mockClear();
+    await runtime.changeSelection('first', { dimensions: ['day', 'user'], metrics: ['sum', 'count'] });
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query).toHaveBeenCalledWith('first', {}, { dimensions: ['day', 'user'], metrics: ['sum', 'count'] });
+    await runtime.changeSelection('first', { dimensions: ['unknown'], metrics: ['sum'] });
+    await runtime.changeSelection('first', { dimensions: ['day'], metrics: ['count'] });
+    expect(query).toHaveBeenCalledTimes(1);
+  });
+  it('图表条件上下文默认值仅初始化一次，允许修改和清除', async () => {
+    const local: ReportRuntimePage = { ...page, parameters: [], components: [
+      { ...page.components[0]!, parameterKeys: [], localParameters: [{ key: 'user', type: 'TEXT', required: false, requiredForAll: false, defaultValue: 'actor-1' }] },
+    ] };
+    const query = vi.fn(async () => ({ rows: [], hasMore: false }));
+    const runtime = createReportRuntime(local, query);
+    await runtime.refresh({});
+    expect(query).toHaveBeenLastCalledWith('first', { user: 'actor-1' });
+    await runtime.changeLocalParameter('first', 'user', 'actor-2');
+    expect(query).toHaveBeenLastCalledWith('first', { user: 'actor-2' });
+    await runtime.changeLocalParameter('first', 'user', '');
+    expect(query).toHaveBeenLastCalledWith('first', {});
+  });
   it('装饰性图表在刷新时不查询数据', async () => {
     const decoration: ReportRuntimePage = { ...page, parameters: [], components: [{ id: 'decor', title: '标题', type: 'DECORATION', columns: [], position: { x: 0, y: 0, width: 6, height: 2 }, decoration: { direction: 'HORIZONTAL', align: 'CENTER', gap: 8, items: [{ type: 'TEXT', value: '标题' }] }, parameterKeys: [] }] };
     const query = vi.fn(async () => ({ rows: [], hasMore: false }));

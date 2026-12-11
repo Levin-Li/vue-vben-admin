@@ -15,6 +15,7 @@ import { buildApiMethodPermissions } from '@levin/admin-framework/framework-comm
 import { Alert, Button, Input, message, Modal, Spin } from 'ant-design-vue';
 
 import { ReportCopyService } from '../../api/report-copy-service';
+import { reportTenantView, reportTenantViewRevision, resetReportTenantView } from '../../api/report-request-service';
 import { isReportRateLimited } from '../../api/report-rate-limit';
 import { reportDefinitionManagementService } from '../../api/report-definition-management-service';
 import { ReportRuntimeService } from '../../api/report-runtime-service';
@@ -41,11 +42,11 @@ const reportId = computed(() => {
 });
 const sessionEpoch = ref(0);
 const userEpoch = ref(0);
-watch(() => access.accessToken, () => { sessionEpoch.value += 1; }, { flush: 'sync' });
-watch(() => user.userInfo, () => { userEpoch.value += 1; }, { deep: true, flush: 'sync' });
+watch(() => access.accessToken, () => { resetReportTenantView(); sessionEpoch.value += 1; }, { flush: 'sync' });
+watch(() => user.userInfo, () => { resetReportTenantView(); userEpoch.value += 1; }, { deep: true, flush: 'sync' });
 const context = computed(() =>
   JSON.stringify({ userEpoch: userEpoch.value, permissions: access.accessCodes,
-    orgRevision: globalOrgContextRevision.value, sessionEpoch: sessionEpoch.value }),
+    orgRevision: globalOrgContextRevision.value, sessionEpoch: sessionEpoch.value, reportTenantViewRevision: reportTenantViewRevision.value }),
 );
 const page = ref<ReportRuntimePage>();
 const error = ref('');
@@ -61,7 +62,7 @@ const uncertainCopies = ref<Record<string, { name: string; orgId: string }>>({})
 const copyKey = computed(() => JSON.stringify({ user: user.userInfo?.userId || user.userInfo?.id,
   tenant: user.userInfo?.tenantId, report: reportId.value }));
 const copyUncertain = computed(() => Boolean(uncertainCopies.value[copyKey.value]));
-const canCopy = computed(() => Boolean(copyAvailable.value && page.value?.global && user.userInfo?.tenantId
+const canCopy = computed(() => !reportTenantView.value && Boolean(copyAvailable.value && page.value?.global && user.userInfo?.tenantId
     && (user.userInfo?.userId || user.userInfo?.id))
   && hasPermission(buildApiMethodPermissions(reportCopyService, 'copy'))
   && hasPermission(buildApiMethodPermissions(reportDefinitionManagementService, 'catalog')));
@@ -121,7 +122,7 @@ async function load() {
     const result = await reportRuntimeService.page(id);
     if (serial === generation) {
       page.value = result;
-      if (result.global && user.userInfo?.tenantId && hasPermission(buildApiMethodPermissions(reportCopyService, 'copy'))) {
+      if (!reportTenantView.value && result.global && user.userInfo?.tenantId && hasPermission(buildApiMethodPermissions(reportCopyService, 'copy'))) {
         void reportCopyService.capabilities().then((available) => {
           if (serial === generation && !suspended) copyAvailable.value = available === true;
         }).catch(() => { /* 能力不可用时保持复制入口关闭，不影响报表读取。 */ });
@@ -165,12 +166,13 @@ async function withCurrentReport<T>(run: (id: string) => Promise<T>): Promise<T>
 function query(
   componentId: string,
   parameters: Readonly<Record<string, string>>,
+  selection?: import('./report-runtime').ReportFieldSelection,
 ) {
-  return withCurrentReport((id) => reportRuntimeService.query(id, componentId, parameters));
+  return withCurrentReport((id) => selection ? reportRuntimeService.query(id, componentId, parameters, selection) : reportRuntimeService.query(id, componentId, parameters));
 }
 
-function exportComponent(componentId: string, parameters: Readonly<Record<string, string>>) {
-  return withCurrentReport((id) => reportRuntimeService.exportComponent(id, componentId, parameters));
+function exportComponent(componentId: string, parameters: Readonly<Record<string, string>>, selection?: import('./report-runtime').ReportFieldSelection) {
+  return withCurrentReport((id) => selection ? reportRuntimeService.exportComponent(id, componentId, parameters, selection) : reportRuntimeService.exportComponent(id, componentId, parameters));
 }
 
 watch(

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import type { ReportManagementInfo, ReportPageDesign, ReportSourceCatalog, ReportVersion } from '../../api/report-definition-management-service';
+import type { ReportDataset, ReportManagementInfo, ReportPageDesign, ReportSourceCatalog, ReportVersion } from '../../api/report-definition-management-service';
 import type { ReportRuntimePage } from '../report-view/report-runtime';
+import { hasInvalidLocalExternalRelations, isExternalReportDataSource } from '../report-center/report-source-kind';
 
 import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue';
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router';
@@ -10,13 +11,19 @@ import { getApiErrorMessage, notifyApiErrorOnce } from '@levin/admin-framework/f
 import { globalOrgContextRevision } from '@levin/admin-framework/framework-commons/app/global-org-context-state';
 import { useRbacAccess } from '@levin/admin-framework/framework-commons/rbac-access';
 import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
-import { isSuperAdminUser } from '@levin/admin-framework/framework-commons/shared/user-identity';
-import { Alert, Button, message, Modal, Spin } from 'ant-design-vue';
+import { Alert, Button, Input, message, Modal, Spin } from 'ant-design-vue';
 
 import { ReportDefinitionManagementService } from '../../api/report-definition-management-service';
+import { registerReportTenantViewBlocker, REPORT_EXTERNAL_DATASET_UI_READY, reportTenantView, reportTenantViewRevision, resetReportTenantView } from '../../api/report-request-service';
 import { ReportPreviewService } from '../../api/report-preview-service';
+import { reportSharedDatasetService as sharedDatasets } from '../../api/report-shared-dataset-service';
+import { reportDataSourceService } from '../../api/report-data-source-service';
+import type { ReportDatabaseType } from '../../api/report-data-source-service';
+import type { SharedDatasetSummary } from '../../api/report-shared-dataset-service';
 import ReportDesignEditor from '../report-center/report-design-editor.vue';
 import { newReportDesign, validateReportDesign } from '../report-center/report-design';
+import { reconcileSavedScopeConditions } from '../report-center/report-scope-conditions';
+import { canCopyScopeConditions, copySharedDataset, referenceSharedDataset } from './shared-dataset-copy';
 import ReportRuntimeView from '../report-view/report-runtime-view.vue';
 
 const route = useRoute();
@@ -27,16 +34,18 @@ const { hasPermission } = useRbacAccess();
 const service = new ReportDefinitionManagementService(true);
 const previewService = new ReportPreviewService(true);
 const reportId = computed(() => typeof route.query.reportId === 'string' ? route.query.reportId : '');
+const tenantId = computed(() => typeof route.query.tenantId === 'string' ? route.query.tenantId : '');
 const sessionEpoch = ref(0);
 const userEpoch = ref(0);
-watch(() => access.accessToken, () => { sessionEpoch.value += 1; }, { flush: 'sync' });
-watch(() => user.userInfo, () => { userEpoch.value += 1; }, { deep: true, flush: 'sync' });
+watch(() => access.accessToken, () => { resetReportTenantView(); sessionEpoch.value += 1; }, { flush: 'sync' });
+watch(() => user.userInfo, () => { resetReportTenantView(); userEpoch.value += 1; }, { deep: true, flush: 'sync' });
 const context = computed(() => JSON.stringify({ userEpoch: userEpoch.value, permissions: access.accessCodes,
-  orgRevision: globalOrgContextRevision.value, sessionEpoch: sessionEpoch.value }));
+  orgRevision: globalOrgContextRevision.value, sessionEpoch: sessionEpoch.value, reportTenantViewRevision: reportTenantViewRevision.value, tenantId: tenantId.value }));
 const current = ref<ReportManagementInfo>();
+const unregisterViewBlocker = registerReportTenantViewBlocker(() => !!current.value);
 const catalog = ref<ReportSourceCatalog>({ sources: [], relations: [] });
 const design = ref<ReportPageDesign>(newReportDesign('新报表'));
-const designEditor = ref<{ openDesignPreview: () => void }>();
+const designEditor = ref<{ openDesignPreview: () => void; catalogFor: (dataset?: ReportDataset) => ReportSourceCatalog }>();
 const loading = ref(false);
 const saving = ref(false);
 const readonly = ref(true);
@@ -51,13 +60,98 @@ const previewPage = ref<ReportRuntimePage>();
 const previewVersion = ref<ReportVersion>();
 const previewDataset = ref<string>();
 const previewAvailable = ref(false);
+const siteLocalSharedEnabled = ref(false);
+const externalDatasetAvailable = ref(false);
+const selectedTenantExternalAvailable = ref(false);
+const externalMetadataLoading = ref(false);
+const externalDatasetTypes = ref<ReportDatabaseType[]>([]);
+const supportedExternalTypes = new Set<string>(['PostgreSQL', 'MySQL', 'MariaDB', 'Oracle', 'SQLServer', 'Dameng', 'Kingbase', 'ClickHouse', 'H2']);
 const catalogUnavailable = ref(false);
-const canPreview = computed(() => previewAvailable.value && isSuperAdminUser(user.userInfo)
+const sharedOpen = ref(false);
+const sharedList = ref<SharedDatasetSummary[]>([]);
+const sharedPage = ref(1);
+const sharedTotal = ref(0);
+const shareTarget = ref<string>();
+const shareName = ref('');
+const shareBusy = ref(false);
+let shareGeneration = 0;
+function closeShare() { shareGeneration += 1; shareTarget.value = undefined; shareName.value = ''; shareBusy.value = false; }
+function shareAllowed() {
+  return !tenantId.value && !inactive && !readonly.value && !blocked.value
+    && hasPermission(buildApiMethodPermissions(service, 'acquireEditLease'))
+    && hasPermission(buildApiMethodPermissions(sharedDatasets, 'copyFromReport'));
+}
+function useSharedAllowed() {
+  return !inactive && !readonly.value && !blocked.value && (!(reportTenantView.value || tenantId.value) || siteLocalSharedEnabled.value)
+    && hasPermission(buildApiMethodPermissions(service, 'acquireEditLease'))
+    && hasPermission(buildApiMethodPermissions(sharedDatasets, 'list'))
+    && hasPermission(buildApiMethodPermissions(sharedDatasets, 'published'));
+}
+function shareDataset(datasetId: string) {
+  const draft = current.value;
+  if (!shareAllowed() || shareBusy.value) return;
+  if (!draft || JSON.stringify(design.value) !== savedSnapshot.value) { message.warning('请先保存报表设计，再另存为数据集'); return; }
+  const item = design.value.datasets.find((value) => value.id === datasetId);
+  if (!item) return;
+  shareGeneration += 1; shareTarget.value = datasetId; shareName.value = item.title?.trim() || '数据集';
+}
+async function confirmShare() {
+  const draft = current.value; const datasetId = shareTarget.value; const name = shareName.value.trim();
+  if (!shareAllowed() || shareBusy.value || !draft || !datasetId) return;
+  if (!name || name.length > 128) { message.warning('请填写不超过 128 字的数据集名称'); return; }
+  if (JSON.stringify(design.value) !== savedSnapshot.value || !design.value.datasets.some((item) => item.id === datasetId)) {
+    message.warning('请先保存报表设计，再另存为数据集'); return;
+  }
+  const serial = generation; const dialog = shareGeneration; shareBusy.value = true;
+  try {
+    await sharedDatasets.copyFromReport({ reportId: draft.reportId, expectedLock: draft.optimisticLock,
+      expectedDefinitionVersion: draft.definitionVersion, datasetId, name });
+    if (serial !== generation || dialog !== shareGeneration || !shareAllowed()) return;
+    closeShare(); message.success('已另存为数据集');
+  } catch (cause) { if (serial === generation && dialog === shareGeneration && !inactive) notifyApiErrorOnce(cause); }
+  finally { if (serial === generation && dialog === shareGeneration) shareBusy.value = false; }
+}
+async function openShared(page = 1) {
+  if (!useSharedAllowed()) return;
+  const serial = generation;
+  try {
+    const result = await sharedDatasets.list({ pageIndex: page, pageSize: 20, publishedOnly: true, ...(tenantId.value ? { tenantId: tenantId.value } : {}) });
+    if (serial !== generation || !useSharedAllowed()) return;
+    sharedPage.value = page; sharedTotal.value = result.totals || 0; sharedList.value = result.items || []; sharedOpen.value = true;
+  }
+  catch (cause) { if (serial === generation && useSharedAllowed()) notifyApiErrorOnce(cause); }
+}
+async function copyShared(id: string, reference = false) {
+  if (!useSharedAllowed()) return;
+  const serial = generation;
+  try {
+    const published = tenantId.value ? await sharedDatasets.published(id, tenantId.value) : await sharedDatasets.published(id);
+    if (serial !== generation || !useSharedAllowed()) return;
+    if (!reference && !canCopyScopeConditions(published.definition, catalog.value)) {
+      message.warning('数据集关闭了部分范围条件，当前账号无权复制为本报表数据集'); return;
+    }
+    const dataset = reference ? referenceSharedDataset(published.definition, design.value.datasets, published.id, published.publishedVersion)
+      : copySharedDataset(published.definition, design.value.datasets);
+    if (!dataset.title?.trim()) dataset.title = published.name;
+    design.value.datasets.push(dataset);
+    sharedOpen.value = false; message.success(reference ? '已引用数据集，请保存设计' : '已复制到本报表，请保存设计');
+  } catch (cause) { if (serial === generation && useSharedAllowed()) notifyApiErrorOnce(cause); }
+}
+const canPreview = computed(() => previewAvailable.value
+  && hasPermission(buildApiMethodPermissions(service, 'getDraft'))
+  && hasPermission(buildApiMethodPermissions(service, 'acquireEditLease'))
   && hasPermission(buildApiMethodPermissions(previewService, 'page')));
+const canUseExternal = computed(() => !reportTenantView.value && (!tenantId.value || selectedTenantExternalAvailable.value) && externalDatasetAvailable.value && externalDatasetTypes.value.length > 0
+  && hasPermission(buildApiMethodPermissions(service, 'designDataSources'))
+  && hasPermission(buildApiMethodPermissions(service, 'designDataSourceMetadata')));
+const externalSourceProvider = computed(() => {
+  const target = tenantId.value || undefined;
+  return { list: () => service.designDataSources(target), metadata: (id: string) => service.designDataSourceMetadata(id, target) };
+});
 let generation = 0;
 let previewGeneration = 0;
 let inactive = false;
-let lease: { reportId: string; id: string } | undefined;
+let lease: { reportId: string; id: string; tenantId?: string } | undefined;
 let timer: ReturnType<typeof setInterval> | undefined;
 let releasePending: Promise<void> = Promise.resolve();
 let loadedContext = '';
@@ -80,12 +174,13 @@ function releaseLease() {
 }
 
 async function acquireLease(id: string, serial: number) {
-  const leaseId = await service.acquireEditLease(id);
+  const targetTenant = tenantId.value || undefined;
+  const leaseId = await (targetTenant ? service.acquireEditLease(id, targetTenant) : service.acquireEditLease(id));
   if (serial !== generation || inactive) {
     void service.releaseEditLease(id, leaseId).catch(() => {});
     return false;
   }
-  lease = { reportId: id, id: leaseId };
+  lease = { reportId: id, id: leaseId, tenantId: targetTenant };
   readonly.value = false;
   timer = setInterval(async () => {
     const held = lease;
@@ -95,7 +190,8 @@ async function acquireLease(id: string, serial: number) {
       const timeout = new Promise<never>((_, reject) => {
         deadline = setTimeout(() => reject(new Error('设计占用续期超时')), 10_000);
       });
-      if (!await Promise.race([service.renewEditLease(held.reportId, held.id), timeout])) throw new Error('设计占用已失效');
+      const renewal = held.tenantId ? service.renewEditLease(held.reportId, held.id, held.tenantId) : service.renewEditLease(held.reportId, held.id);
+      if (!await Promise.race([renewal, timeout])) throw new Error('设计占用已失效');
     } catch {
       if (lease === held) {
         releaseLease(); readonly.value = true; blocked.value = true;
@@ -111,6 +207,8 @@ async function load() {
   const serial = ++generation;
   // 旧报表或旧身份下的预览及在途响应不能留在新上下文中。
   closePreview();
+  closeShare();
+  sharedOpen.value = false; sharedList.value = []; sharedTotal.value = 0;
   const releasing = releaseLease();
   current.value = undefined;
   unresolvedSave = false;
@@ -121,18 +219,33 @@ async function load() {
   blocked.value = false;
   error.value = '';
   previewAvailable.value = false;
+  siteLocalSharedEnabled.value = false;
+  externalDatasetAvailable.value = false;
+  selectedTenantExternalAvailable.value = false;
+  externalDatasetTypes.value = [];
   catalogUnavailable.value = false;
-  if (!reportId.value || reportId.value.length > 64) { error.value = '请从报表管理进入设计页面'; return; }
+  if (!reportId.value || reportId.value.length > 64 || tenantId.value.length > 64) { error.value = '请从报表管理进入设计页面'; return; }
   loading.value = true;
   try {
     // 等待旧持有者释放，避免新请求与仍在途的释放互相竞争；等待有界。
     await releasing;
     if (serial !== generation || inactive) return;
-    const capabilities = await service.capabilities().catch(() => ({ writeEnabled: false, savedPreviewEnabled: false }));
+    const canEdit = hasPermission(buildApiMethodPermissions(service, 'acquireEditLease'));
+    const canReadDesignCatalog = canEdit && hasPermission(buildApiMethodPermissions(service, 'getDraft'))
+      && hasPermission(buildApiMethodPermissions(service, 'designCatalog'));
+    const canReadListCatalog = hasPermission(buildApiMethodPermissions(service, 'catalog'));
+    const capabilityRequest = canReadListCatalog ? service.capabilities()
+      : canReadDesignCatalog ? service.designCapabilities(tenantId.value || undefined) : Promise.reject(new Error('无设计权限'));
+    const capabilities = await capabilityRequest.catch(() => ({ writeEnabled: false, savedPreviewEnabled: false, siteLocalSharedEnabled: false, externalDatasetAvailable: false, externalDatasetTypes: [], selectedTenantExternalAvailable: false }));
     if (serial !== generation || inactive) return;
     previewAvailable.value = capabilities.savedPreviewEnabled === true;
-    const canEdit = hasPermission(buildApiMethodPermissions(service, 'acquireEditLease'));
-    const canReadCatalog = hasPermission(buildApiMethodPermissions(service, 'catalog'));
+    siteLocalSharedEnabled.value = capabilities.siteLocalSharedEnabled === true;
+    externalDatasetAvailable.value = REPORT_EXTERNAL_DATASET_UI_READY && capabilities.externalDatasetAvailable === true;
+    selectedTenantExternalAvailable.value = capabilities.selectedTenantExternalAvailable === true;
+    const rawExternalTypes: unknown = capabilities.externalDatasetTypes;
+    externalDatasetTypes.value = Array.isArray(rawExternalTypes)
+      ? [...new Set<ReportDatabaseType>(rawExternalTypes.filter((item: unknown): item is ReportDatabaseType => typeof item === 'string' && supportedExternalTypes.has(item)))] : [];
+    const canReadCatalog = canReadDesignCatalog || (!tenantId.value && canReadListCatalog);
     catalogUnavailable.value = !canReadCatalog;
     if (!capabilities.writeEnabled) readonlyNotice.value = '当前报表写入暂不可用，设计仅供查看。';
     else if (!canEdit) readonlyNotice.value = '当前账号无权修改报表设计，设计仅供查看。';
@@ -147,8 +260,10 @@ async function load() {
         }
       }
     }
-    const [draft, available] = await Promise.all([service.getDraft(reportId.value),
-      canReadCatalog ? service.catalog() : Promise.resolve({ sources: [], relations: [] })]);
+    const targetTenant = tenantId.value || undefined;
+    const [draft, available] = await Promise.all([targetTenant ? service.getDraft(reportId.value, targetTenant) : service.getDraft(reportId.value),
+      targetTenant ? (canReadDesignCatalog ? service.designCatalog(targetTenant) : Promise.resolve({ sources: [], relations: [] }))
+        : canReadListCatalog ? service.catalog() : canReadDesignCatalog ? service.designCatalog() : Promise.resolve({ sources: [], relations: [] })]);
     if (serial !== generation || inactive) return;
     current.value = draft;
     loadedContext = context.value;
@@ -165,9 +280,11 @@ async function load() {
 async function save() {
   const draft = current.value;
   const held = lease;
-  if (!draft || !held || held.reportId !== draft.reportId || readonly.value || blocked.value || saving.value) return;
+  if (!draft || !held || held.reportId !== draft.reportId || (held.tenantId || '') !== tenantId.value || readonly.value || blocked.value || saving.value) return;
   if (imagePending.value) { message.warning('图片仍在处理中，请稍候'); return; }
-  const issues = validateReportDesign(design.value, catalog.value);
+  const issues = validateReportDesign(design.value, catalog.value, (dataset) => designEditor.value?.catalogFor?.(dataset)
+    || (isExternalReportDataSource(dataset.dataSourceId) || hasInvalidLocalExternalRelations(dataset)
+      ? { sources: [], relations: [] } : catalog.value));
   if (issues.length) { message.warning(issues[0]); return; }
   const serial = generation;
   const snapshot = JSON.stringify(design.value);
@@ -175,13 +292,17 @@ async function save() {
   try {
     await service.saveDraft({ reportId: draft.reportId, leaseId: held.id, expectedLock: draft.optimisticLock,
       expectedDefinitionVersion: draft.definitionVersion, name: draft.name, menuId: draft.menuId || null,
-      design: JSON.parse(snapshot) as ReportPageDesign });
+      design: JSON.parse(snapshot) as ReportPageDesign, ...(held.tenantId ? { tenantId: held.tenantId } : {}) });
     if (serial !== generation || inactive) return;
-    savedSnapshot.value = snapshot;
-    const latest = await service.getDraft(draft.reportId);
+    const latest = await (held.tenantId ? service.getDraft(draft.reportId, held.tenantId) : service.getDraft(draft.reportId));
     if (serial !== generation || inactive) return;
     if (latest.optimisticLock !== draft.optimisticLock + 1 || latest.definitionVersion !== draft.definitionVersion + 1)
       throw new Error('报表版本已变化');
+    const submitted = JSON.parse(snapshot) as ReportPageDesign;
+    const confirmed = JSON.parse(snapshot) as ReportPageDesign;
+    reconcileSavedScopeConditions(confirmed, submitted, latest.draft);
+    reconcileSavedScopeConditions(design.value, submitted, latest.draft);
+    savedSnapshot.value = JSON.stringify(confirmed);
     current.value = latest;
     message.success('报表设计已保存');
   } catch (cause) {
@@ -192,12 +313,14 @@ async function save() {
 // 预览只读取已保存版本，未保存的画布修改不会进入查询。
 function closePreview() { previewGeneration += 1; previewOpen.value = false; previewPage.value = undefined; previewVersion.value = undefined; }
 async function preview(datasetId?: string) {
-  if (!current.value || !canPreview.value) return;
+  if (!current.value || !canPreview.value || externalMetadataLoading.value) return;
   const serial = ++previewGeneration;
   previewOpen.value = true; previewLoading.value = true; previewPage.value = undefined; previewDataset.value = undefined;
   try {
-    const draft = await service.getDraft(current.value.reportId);
-    const version: ReportVersion = { reportId: draft.reportId, expectedLock: draft.optimisticLock, expectedDefinitionVersion: draft.definitionVersion };
+    const targetTenant = tenantId.value || undefined;
+    const draft = targetTenant ? await service.getDraft(current.value.reportId, targetTenant) : await service.getDraft(current.value.reportId);
+    const version: ReportVersion = { reportId: draft.reportId, expectedLock: draft.optimisticLock, expectedDefinitionVersion: draft.definitionVersion,
+      ...(targetTenant ? { tenantId: targetTenant } : {}) };
     const components = datasetId ? (draft.draft?.components || []).filter((item) => item.dataset === datasetId) : undefined;
     const page = datasetId && !components?.length ? await previewService.datasetPage(version, datasetId) : await previewService.page(version);
     if (serial !== previewGeneration) return;
@@ -214,10 +337,10 @@ async function preview(datasetId?: string) {
   } catch (cause) { if (serial === previewGeneration) { closePreview(); notifyApiErrorOnce(cause); } }
   finally { if (serial === previewGeneration) previewLoading.value = false; }
 }
-function queryPreview(component: string, parameters: Readonly<Record<string, string>>) {
+function queryPreview(component: string, parameters: Readonly<Record<string, string>>, selection?: import('../report-view/report-runtime').ReportFieldSelection) {
   if (!previewVersion.value) return Promise.reject(new Error('草稿预览不可用'));
   return previewDataset.value ? previewService.datasetQuery(previewVersion.value, previewDataset.value, parameters)
-    : previewService.query(previewVersion.value, component, parameters);
+    : selection ? previewService.query(previewVersion.value, component, parameters, selection) : previewService.query(previewVersion.value, component, parameters);
 }
 
 // 离开或切换报表时确认未保存内容，避免无意丢失设计。
@@ -229,10 +352,11 @@ function confirmLeave() {
     onOk: () => resolve(true), onCancel: () => resolve(false) }));
 }
 onBeforeRouteLeave(confirmLeave);
-onBeforeRouteUpdate((to, from) => to.query.reportId === from.query.reportId ? true : confirmLeave());
+onBeforeRouteUpdate((to, from) => to.query.reportId === from.query.reportId && to.query.tenantId === from.query.tenantId ? true : confirmLeave());
 watch([reportId, context], () => { if (!inactive) void load(); }, { immediate: true, flush: 'sync' });
 onDeactivated(() => {
   inactive = true; generation += 1;
+  closeShare();
   if (saving.value) unresolvedSave = true;
   saving.value = false; releaseLease(); closePreview();
   if (current.value) { readonly.value = true; blocked.value = true; }
@@ -244,35 +368,50 @@ onActivated(() => {
   if (!current.value || loadedContext !== context.value || loadedReportId !== reportId.value
       || (!unresolvedSave && JSON.stringify(design.value) === savedSnapshot.value)) void load();
 });
-onBeforeUnmount(() => { inactive = true; generation += 1; releaseLease(); closePreview(); });
+onBeforeUnmount(() => { unregisterViewBlocker(); inactive = true; generation += 1; closeShare(); releaseLease(); closePreview(); });
 </script>
 
 <template>
   <Page>
     <div class="report-designer-shell">
       <div class="report-designer-toolbar">
-        <Button @click="router.push('/clob/V1/ReportDefinitionManagement')">返回报表管理</Button>
+        <Button @click="router.push('/clob/V1/ReportDefinition')">返回报表管理</Button>
         <strong v-if="current">{{ current.name }}</strong>
         <Alert v-if="error" class="report-designer-notice" type="error" show-icon :message="error" />
         <Alert v-if="current && readonly && !blocked" class="report-designer-notice" type="warning" show-icon :message="readonlyNotice" />
         <Alert v-if="current && catalogUnavailable" class="report-designer-notice" type="info" show-icon message="无数据源目录权限，部分名称将显示为标识。" />
+        <Alert v-if="reportTenantView" class="report-designer-notice" type="info" show-icon :message="siteLocalSharedEnabled ? '当前站点租户视角可引用目标租户已发布的本项目实体数据集。' : '当前站点租户视角可预览已保存的本项目实体草稿和数据集；数据集引用暂不可用。'" />
         <Alert v-if="blocked" class="report-designer-notice" type="warning" show-icon message="保存结果或租约需要重新核对，请保留内容并重新打开。" />
         <div v-if="current" class="report-designer-actions">
           <Button @click="designEditor?.openDesignPreview()">预览整张报表（示例数据）</Button>
-          <Button v-if="canPreview" :disabled="saving" @click="preview()">预览已保存草稿</Button>
+          <Button v-if="canPreview" :disabled="saving || externalMetadataLoading" @click="preview()">预览已保存草稿</Button>
           <Button type="primary" :loading="saving" :disabled="readonly || blocked || imagePending" @click="save">保存设计</Button>
         </div>
       </div>
       <Spin :spinning="loading || saving">
         <template v-if="current">
           <ReportDesignEditor ref="designEditor" v-model="design" :catalog="catalog" :disabled="readonly || blocked || saving"
-            :allow-saved-data-preview="canPreview" @image-pending="imagePending = $event"
-            @preview-saved-dataset="preview" />
+            :allow-external-data-sources="canUseExternal"
+            :external-database-types="externalDatasetTypes"
+            :external-source-provider="externalSourceProvider"
+            :external-context-key="context" :allow-create-data-source="hasPermission(buildApiMethodPermissions(reportDataSourceService, 'create'))"
+            :allow-saved-data-preview="canPreview" @image-pending="imagePending = $event" @external-loading="externalMetadataLoading = $event"
+            :allow-shared-datasets="(!(reportTenantView || tenantId) || siteLocalSharedEnabled) && hasPermission(buildApiMethodPermissions(sharedDatasets, 'list')) && hasPermission(buildApiMethodPermissions(sharedDatasets, 'published'))"
+            :allow-share-dataset="hasPermission(buildApiMethodPermissions(sharedDatasets, 'copyFromReport'))"
+            @share-dataset="shareDataset" @copy-shared-dataset="openShared" @preview-saved-dataset="preview" />
         </template>
       </Spin>
     </div>
     <Modal :open="previewOpen" title="已保存草稿预览" :footer="null" width="1200px" destroy-on-close @cancel="closePreview">
       <Spin :spinning="previewLoading"><ReportRuntimeView v-if="previewPage" :page="previewPage" :query="queryPreview" :context-key="context" /></Spin>
+    </Modal>
+    <Modal :open="sharedOpen" title="选择数据集" :footer="null" @cancel="sharedOpen = false">
+      <div v-for="item in sharedList" :key="item.id" class="flex items-center justify-between py-2"><span>{{ item.name }}</span><span class="flex gap-2"><Button @click="copyShared(item.id, true)">引用数据集</Button><Button @click="copyShared(item.id)">复制为本报表数据集</Button></span></div>
+      <p v-if="!sharedList.length">暂无可用的已发布数据集</p>
+      <div v-if="sharedTotal > 20" class="flex items-center justify-end gap-2 pt-3"><Button :disabled="sharedPage <= 1" @click="openShared(sharedPage - 1)">上一页</Button><span>{{ sharedPage }} / {{ Math.ceil(sharedTotal / 20) }}</span><Button :disabled="sharedPage * 20 >= sharedTotal" @click="openShared(sharedPage + 1)">下一页</Button></div>
+    </Modal>
+    <Modal :open="!!shareTarget" title="另存为数据集" :confirm-loading="shareBusy" ok-text="保存" cancel-text="取消" @ok="confirmShare" @cancel="closeShare">
+      <label>数据集名称<Input v-model:value="shareName" :maxlength="128" :disabled="shareBusy" aria-label="数据集名称" placeholder="请输入数据集名称" /></label>
     </Modal>
   </Page>
 </template>

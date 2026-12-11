@@ -1,26 +1,35 @@
 <script setup lang="ts">
-import type { ReportComponentState, ReportRuntimePage } from './report-runtime';
+import type { ReportComponentState, ReportRuntimePage, ReportFieldSelection } from './report-runtime';
 import { computed, h, ref } from 'vue';
 import { Card, CardContent, CardHeader, CardTitle } from '@vben-core/ui/shadcn';
 import { effectiveSpacing, reportSpacing } from '../report-center/report-spacing';
 import { UserOrgSelector } from '@levin/admin-framework';
-import { DatePicker, Input, Select, Spin, Table, Tooltip } from 'ant-design-vue';
+import { DatePicker, Input, Select, Spin, Table, Tooltip, message } from 'ant-design-vue';
 import { reportBackground } from './report-background';
 import ReportChart from './report-chart.vue';
+import ReportDimensionSelector from './report-dimension-selector.vue';
 import ReportDecoration from './report-decoration.vue';
 import { formatReportNumber } from './report-number-format';
 
 type Component = ReportRuntimePage['components'][number];
-const props = defineProps<{ component: Component; componentState?: ReportComponentState; localValues: Record<string, string>; layout: 'GRID' | 'CANVAS'; missingRequired: boolean; exportEnabled: boolean; spacingDefaults?: Component['spacing'] }>();
-const emit = defineEmits<{ refresh: [string]; export: [Component]; localChange: [string, string] }>();
+const props = defineProps<{ component: Component; componentState?: ReportComponentState; localValues: Record<string, string>; selection?: ReportFieldSelection; layout: 'GRID' | 'CANVAS'; missingRequired: boolean; exportEnabled: boolean; spacingDefaults?: Component['spacing'] }>();
+const emit = defineEmits<{ refresh: [string]; export: [Component]; localChange: [string, string]; selectionChange: [ReportFieldSelection] }>();
 const openData = ref<boolean>();
+const selectionRevision = ref(0);
 const isDataOpen = computed(() => openData.value ?? Boolean(props.component.showTable));
 const result = computed(() => props.componentState?.result);
-const metric = computed(() => formatReportNumber(result.value?.rows[0]?.[0], props.component.formats?.[0]));
-const columns = computed(() => props.component.columns.map((title, index) => ({
+const selectedFields = computed(() => {
+  if (!props.selection || !props.component.chartSelection) return undefined;
+  const candidates = [...props.component.chartSelection.dimensions, ...props.component.chartSelection.metrics];
+  return [...props.selection.dimensions, ...props.selection.metrics].map((id) => candidates.find((field) => field.id === id)).filter((field): field is NonNullable<typeof field> => !!field);
+});
+const titles = computed(() => selectedFields.value?.map((field) => field.title) ?? props.component.columns);
+const formats = computed(() => selectedFields.value?.map((field) => field.format) ?? props.component.formats);
+const metric = computed(() => formatReportNumber(result.value?.rows[0]?.[0], formats.value?.[0]));
+const columns = computed(() => titles.value.map((title, index) => ({
   title, dataIndex: `c${index}`, key: `c${index}`,
   customRender: ({ text }: { text: unknown }) => {
-    const display = formatReportNumber(text, props.component.formats?.[index]);
+    const display = formatReportNumber(text, formats.value?.[index]);
     return display.hint ? h(Tooltip, { title: display.hint }, () => h('span', display.text)) : display.text;
   },
 })));
@@ -39,12 +48,37 @@ function rangeValue(key: string): [string, string] | undefined {
   const values = props.localValues[key]?.split('/');
   return values?.length === 2 && values[0] && values[1] ? [values[0], values[1]] : undefined;
 }
+function changeDimensions(value: string | string[]) {
+  if (!props.selection) return;
+  const dimensions = Array.isArray(value) ? value : [value];
+  if (props.component.chartSelection?.requiredFields?.some((id) => props.selection!.dimensions.includes(id) && !dimensions.includes(id))) {
+    selectionRevision.value += 1; message.warning('排行排序字段必须保留'); return;
+  }
+  if (!dimensions.length) { selectionRevision.value += 1; message.warning('请至少选择一个维度'); return; }
+  if (dimensions.some((id) => props.selection!.metrics.includes(id))) return;
+  emit('selectionChange', { dimensions, metrics: [...props.selection.metrics] });
+}
+function changeMetrics(value: string | string[]) {
+  if (!props.selection) return;
+  const metrics = Array.isArray(value) ? value : [value];
+  if (props.component.chartSelection?.requiredFields?.some((id) => props.selection!.metrics.includes(id) && !metrics.includes(id))) {
+    selectionRevision.value += 1; message.warning('排行排序字段必须保留'); return;
+  }
+  if (!metrics.length) { selectionRevision.value += 1; message.warning('请至少选择一个指标'); return; }
+  if (metrics.some((id) => props.selection!.dimensions.includes(id))) return;
+  emit('selectionChange', { dimensions: [...props.selection.dimensions], metrics });
+}
 </script>
 
 <template>
   <Card class="report-card" :class="[`report-tone-${(component.tone || 'NEUTRAL').toLowerCase()}`, { 'report-card-auto': layout === 'GRID' && component.heightMode !== 'FIXED' }]" :style="{ ...reportBackground(component.background, true), ...reportSpacing(effectiveSpacing(spacingDefaults, component.spacing)), height: fixedHeight, '--report-title-size': `${component.titleSize || 16}px` }">
     <CardHeader v-if="component.type !== 'DECORATION'" class="report-card-header" :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined">
       <CardTitle class="report-card-title">{{ component.title }}</CardTitle>
+      <div v-if="component.chartSelection && selection" class="report-local-parameters" aria-label="图表维度和指标">
+        <div class="dimension-setting"><span>维度</span><ReportDimensionSelector :key="`dimension-${selectionRevision}`" :options="component.chartSelection.dimensions.filter((item) => !selection!.metrics.includes(item.id))" :selected="selection.dimensions" :multiple="component.chartSelection.multiDimension" :control-id="`report-dimensions-${component.id}`" @change="changeDimensions" /></div>
+        <label><span>指标</span><Select :key="`metric-${selectionRevision}`" :mode="component.type === 'PIE' ? undefined : 'multiple'" :value="component.type === 'PIE' ? selection.metrics[0] : selection.metrics" :options="component.chartSelection.metrics.filter((item) => !selection!.dimensions.includes(item.id)).map((item) => ({ value: item.id, label: item.title }))" aria-label="选择指标" @change="(value) => changeMetrics(value as string | string[])" /></label>
+        <span v-if="component.chartSelection.requiredFields?.length" class="report-ranking-hint">排行排序字段必须保留</span>
+      </div>
       <div v-if="component.localParameters?.length" class="report-local-parameters" aria-label="图表筛选条件">
         <label v-for="parameter in component.localParameters" :key="parameter.key"><span>{{ parameter.title || parameter.key }}{{ parameter.required ? ' *' : '' }}</span>
           <UserOrgSelector v-if="parameter.type === 'ORGANIZATION'" :model-value="localValues[parameter.key] || undefined" :selectable-types="['org']" :max-select-count="1" value-mode="id" @update:model-value="(value: unknown) => emit('localChange', parameter.key, typeof value === 'string' ? value : '')" />
@@ -69,7 +103,7 @@ function rangeValue(key: string): [string, string] | undefined {
       <template v-else-if="result">
         <div v-if="component.type === 'METRIC'" class="report-metric"><Tooltip v-if="metric.hint" :title="metric.hint"><span>{{ metric.text }}</span></Tooltip><span v-else>{{ metric.text }}</span></div>
         <template v-else>
-          <ReportChart v-if="component.type === 'BAR' || component.type === 'LINE' || component.type === 'PIE'" :type="component.type" :columns="component.columns" :formats="component.formats" :rows="result.rows" :height="chartHeight" />
+          <ReportChart v-if="component.type === 'BAR' || component.type === 'LINE' || component.type === 'PIE'" :type="component.type" :columns="titles" :formats="formats" :dimension-count="selection?.dimensions.length || 1" :rows="result.rows" :height="chartHeight" />
           <div v-if="component.type !== 'TABLE' && isDataOpen" class="report-data-details"><Table :columns="columns" :data-source="rows" :pagination="false" size="small" :scroll="{ x: true }" /></div>
           <Table v-if="component.type === 'TABLE'" :columns="columns" :data-source="rows" :pagination="false" size="small" :scroll="{ x: true }" />
         </template>
@@ -87,6 +121,8 @@ function rangeValue(key: string): [string, string] | undefined {
 .report-card-title { border-left: 4px solid #7064f5; padding-left: 12px; color: #6258eb; font-size: var(--report-title-size, 16px); }
 .report-local-parameters { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .report-local-parameters label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; }
+.dimension-setting { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12px; }
+.report-ranking-hint { color: hsl(var(--muted-foreground)); font-size: 12px; }
 .report-local-parameters :deep(.ant-select), .report-local-parameters :deep(.ant-picker), .report-local-parameters :deep(input) { min-width: 120px; }
 .report-card-actions { display: flex; gap: 4px; margin-left: auto; }
 .report-icon-button { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 4px; background: transparent; color: #6258eb; cursor: pointer; opacity: 0; }
@@ -98,8 +134,8 @@ function rangeValue(key: string): [string, string] | undefined {
 .report-tone-lavender { background: linear-gradient(115deg, #eef5ff 0%, #fff 55%, #f5efff 100%); border-color: #d7d0ff; }
 .report-tone-rose { background: linear-gradient(115deg, #fff1f1 0%, #fff 64%, #f9f5ff 100%); border-color: #f2dfe5; }
 .report-tone-amber { background: linear-gradient(115deg, #fff7e6 0%, #fff 65%, #f6fbfb 100%); border-color: #f4dfb7; }
-:global(.dark) .report-tone-lavender, :global(.dark) .report-tone-rose, :global(.dark) .report-tone-amber { background: hsl(var(--card)); border-color: hsl(var(--border)); }
-:global(.dark) .report-card-title { color: #b5acff; }
+.dark .report-tone-lavender, .dark .report-tone-rose, .dark .report-tone-amber { background: hsl(var(--card)); border-color: hsl(var(--border)); }
+.dark .report-card-title { color: #b5acff; }
 .report-metric { font-size: 36px; font-weight: 600; letter-spacing: -0.03em; }
 .report-data-details, .report-hint { margin-top: 8px; }
 .report-hint { color: hsl(var(--muted-foreground)); font-size: 12px; }

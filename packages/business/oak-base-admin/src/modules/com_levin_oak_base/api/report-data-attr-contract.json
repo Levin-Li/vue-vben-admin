@@ -1,6 +1,2339 @@
 {
   "version" : 1,
   "policies" : [ {
+    "id" : "71d9ea12-845f-3023-825c-ad430c8d3cbf",
+    "operation" : "com.levin.oak.base:平台数据-报表数据源::新增",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDataSource/create" ],
+    "restricted" : true,
+    "groups" : [ {
+      "id" : "com.levin.oak.base.entities.ReportDataSource#连接配置",
+      "name" : "连接配置",
+      "permission" : "com.levin.oak.base:DataAttrGroup:ccdad13b826f3d48e695162be816029a98c6723973b1c19a81b86c2966508efe:access",
+      "entityPermission" : "com.levin.oak.base:平台数据-报表数据源:DataAttrGroup@b7c3dc954e419c4ea89f929f339a633fb1061b4ddb87842cba93659b762f6240:access",
+      "confidentialLevel" : -2147483648,
+      "authorizable" : true
+    } ],
+    "requestRoots" : [ {
+      "location" : "body",
+      "nodeId" : "n0",
+      "parameterIndex" : 0
+    } ],
+    "responseRoot" : "n3",
+    "viewRoots" : {
+      "request" : [ "n0" ],
+      "response" : [ "n4" ]
+    },
+    "nodes" : {
+      "n0" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "zh-Hans-CN",
+        "fields" : [ {
+          "name" : "connectionProperties",
+          "wireName" : "connectionProperties",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "databaseName",
+          "wireName" : "databaseName",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n2",
+          "caseInsensitive" : null
+        }, {
+          "name" : "databaseType",
+          "wireName" : "databaseType",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n2",
+          "caseInsensitive" : null
+        }, {
+          "name" : "enable",
+          "wireName" : "enable",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n2",
+          "caseInsensitive" : null
+        }, {
+          "name" : "host",
+          "wireName" : "host",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n2",
+          "caseInsensitive" : null
+        }, {
+          "name" : "id",
+          "wireName" : "id",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n2",
+          "caseInsensitive" : null
+        }, {
+          "name" : "maxPoolSize",
+          "wireName" : "maxPoolSize",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n2",
+          "caseInsensitive" : null
+        }, {
+          "name" : "name",
+          "wireName" : "name",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n2",
+          "caseInsensitive" : null
+        }, {
+          "name" : "optimisticLock",
+          "wireName" : "optimisticLock",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n2",
+          "caseInsensitive" : null
+        }, {
+          "name" : "orgId",
+          "wireName" : "orgId",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n2",
+          "caseInsensitive" : null
+        }, {
+          "name" : "password",
+          "wireName" : "password",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n2",
+          "caseInsensitive" : null
+        }, {
+          "name" : "port",
+          "wireName" : "port",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n2",
+          "caseInsensitive" : null
+        }, {
+          "name" : "remark",
+          "wireName" : "remark",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n2",
+          "caseInsensitive" : null
+        }, {
+          "name" : "schemaName",
+          "wireName" : "schemaName",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n2",
+          "caseInsensitive" : null
+        }, {
+          "name" : "tenantId",
+          "wireName" : "tenantId",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n2",
+          "caseInsensitive" : null
+        }, {
+          "name" : "username",
+          "wireName" : "username",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n2",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n1" : {
+        "kind" : "map",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : null,
+        "valueNodeId" : "n2",
+        "selectorNodeId" : null
+      },
+      "n2" : {
+        "kind" : "value",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n3" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "bizError",
+          "wireName" : "bizError",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        }, {
+          "name" : "code",
+          "wireName" : "code",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        }, {
+          "name" : "data",
+          "wireName" : "data",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        }, {
+          "name" : "detailMsg",
+          "wireName" : "detailMsg",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        }, {
+          "name" : "errorType",
+          "wireName" : "errorType",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        }, {
+          "name" : "httpStatusCode",
+          "wireName" : "httpStatusCode",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        }, {
+          "name" : "interactions",
+          "wireName" : "interactions",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "msg",
+          "wireName" : "msg",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        }, {
+          "name" : "sign",
+          "wireName" : "sign",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        }, {
+          "name" : "status",
+          "wireName" : "status",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        }, {
+          "name" : "successful",
+          "wireName" : "successful",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        }, {
+          "name" : "traceId",
+          "wireName" : "traceId",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n4" : {
+        "kind" : "value",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n5" : {
+        "kind" : "array",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : "n6",
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n6" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "actions",
+          "wireName" : "actions",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "info",
+          "wireName" : "info",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        }, {
+          "name" : "level",
+          "wireName" : "level",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        }, {
+          "name" : "title",
+          "wireName" : "title",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n7" : {
+        "kind" : "array",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : "n8",
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n8" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "args",
+          "wireName" : "args",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        }, {
+          "name" : "cmd",
+          "wireName" : "cmd",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        }, {
+          "name" : "icon",
+          "wireName" : "icon",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        }, {
+          "name" : "name",
+          "wireName" : "name",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      }
+    }
+  }, {
+    "id" : "2bffadc8-6d77-3925-b979-58263472d406",
+    "operation" : "com.levin.oak.base:平台数据-报表数据源::删除",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDataSource/delete" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "01f6c8a0-ce6c-3e62-ae4a-a74bca10f3b2",
+    "operation" : "com.levin.oak.base:平台数据-报表数据源::查询列表",
+    "methods" : [ "GET" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDataSource/list" ],
+    "restricted" : true,
+    "groups" : [ {
+      "id" : "com.levin.oak.base.entities.ReportDataSource#连接配置",
+      "name" : "连接配置",
+      "permission" : "com.levin.oak.base:DataAttrGroup:94ee41efb99a094ab206516deb0b22b036116c7b66da851c90459f0c80769236:access",
+      "entityPermission" : "com.levin.oak.base:平台数据-报表数据源:DataAttrGroup@b7c3dc954e419c4ea89f929f339a633fb1061b4ddb87842cba93659b762f6240:access",
+      "confidentialLevel" : -2147483648,
+      "authorizable" : true
+    } ],
+    "requestRoots" : [ {
+      "location" : "parameters",
+      "nodeId" : "n0",
+      "parameterIndex" : 0
+    } ],
+    "responseRoot" : "n6",
+    "viewRoots" : {
+      "request" : [ "n0" ],
+      "response" : [ "n9" ]
+    },
+    "nodes" : {
+      "n0" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "zh-Hans-CN",
+        "fields" : [ {
+          "name" : "betweenCreateTime",
+          "wireName" : "betweenCreateTime",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "betweenLastUpdateTime",
+          "wireName" : "betweenLastUpdateTime",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "creator",
+          "wireName" : "creator",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "databaseName",
+          "wireName" : "databaseName",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "databaseType",
+          "wireName" : "databaseType",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "editable",
+          "wireName" : "editable",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "enable",
+          "wireName" : "enable",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "gteCreateTime",
+          "wireName" : "gteCreateTime",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "gteLastUpdateTime",
+          "wireName" : "gteLastUpdateTime",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "host",
+          "wireName" : "host",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "id",
+          "wireName" : "id",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "idList",
+          "wireName" : "idList",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n2",
+          "caseInsensitive" : null
+        }, {
+          "name" : "inDatabaseType",
+          "wireName" : "inDatabaseType",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        }, {
+          "name" : "lteCreateTime",
+          "wireName" : "lteCreateTime",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "lteLastUpdateTime",
+          "wireName" : "lteLastUpdateTime",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "maxPoolSize",
+          "wireName" : "maxPoolSize",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "name",
+          "wireName" : "name",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "notInDatabaseType",
+          "wireName" : "notInDatabaseType",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        }, {
+          "name" : "optimisticLock",
+          "wireName" : "optimisticLock",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "orderBy",
+          "wireName" : "orderBy",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "orderCode",
+          "wireName" : "orderCode",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "orderDir",
+          "wireName" : "orderDir",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "orgIdList",
+          "wireName" : "orgIdList",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n2",
+          "caseInsensitive" : null
+        }, {
+          "name" : "pageIndex",
+          "wireName" : "pageIndex",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "pageSize",
+          "wireName" : "pageSize",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "port",
+          "wireName" : "port",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "remark",
+          "wireName" : "remark",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "schemaName",
+          "wireName" : "schemaName",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "tenantId",
+          "wireName" : "tenantId",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "username",
+          "wireName" : "username",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : "n4"
+      },
+      "n1" : {
+        "kind" : "value",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n10" : {
+        "kind" : "map",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : null,
+        "valueNodeId" : "n7",
+        "selectorNodeId" : null
+      },
+      "n11" : {
+        "kind" : "array",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : "n9",
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n12" : {
+        "kind" : "array",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : "n13",
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n13" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "actions",
+          "wireName" : "actions",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n14",
+          "caseInsensitive" : null
+        }, {
+          "name" : "info",
+          "wireName" : "info",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "level",
+          "wireName" : "level",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "title",
+          "wireName" : "title",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n14" : {
+        "kind" : "array",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : "n15",
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n15" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "args",
+          "wireName" : "args",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "cmd",
+          "wireName" : "cmd",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "icon",
+          "wireName" : "icon",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "name",
+          "wireName" : "name",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n2" : {
+        "kind" : "array",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : "n1",
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n3" : {
+        "kind" : "array",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : "n1",
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n4" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "zh-Hans-CN",
+        "fields" : [ {
+          "name" : "connectionProperties",
+          "wireName" : "connectionProperties",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "createTime",
+          "wireName" : "createTime",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "creator",
+          "wireName" : "creator",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "databaseName",
+          "wireName" : "databaseName",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "databaseType",
+          "wireName" : "databaseType",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "domainId",
+          "wireName" : "domainId",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "editable",
+          "wireName" : "editable",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "enable",
+          "wireName" : "enable",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "host",
+          "wireName" : "host",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "id",
+          "wireName" : "id",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "lastUpdateTime",
+          "wireName" : "lastUpdateTime",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "maxPoolSize",
+          "wireName" : "maxPoolSize",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "name",
+          "wireName" : "name",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "optimisticLock",
+          "wireName" : "optimisticLock",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "orderCode",
+          "wireName" : "orderCode",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "orgId",
+          "wireName" : "orgId",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "port",
+          "wireName" : "port",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "remark",
+          "wireName" : "remark",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "schemaName",
+          "wireName" : "schemaName",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "tenantId",
+          "wireName" : "tenantId",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "username",
+          "wireName" : "username",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n5" : {
+        "kind" : "map",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : null,
+        "valueNodeId" : "n1",
+        "selectorNodeId" : null
+      },
+      "n6" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "bizError",
+          "wireName" : "bizError",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "code",
+          "wireName" : "code",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "data",
+          "wireName" : "data",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n8",
+          "caseInsensitive" : null
+        }, {
+          "name" : "detailMsg",
+          "wireName" : "detailMsg",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "errorType",
+          "wireName" : "errorType",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "httpStatusCode",
+          "wireName" : "httpStatusCode",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "interactions",
+          "wireName" : "interactions",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "msg",
+          "wireName" : "msg",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "sign",
+          "wireName" : "sign",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "status",
+          "wireName" : "status",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "successful",
+          "wireName" : "successful",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "traceId",
+          "wireName" : "traceId",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n7" : {
+        "kind" : "value",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n8" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "empty",
+          "wireName" : "empty",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "first",
+          "wireName" : "first",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n9",
+          "caseInsensitive" : null
+        }, {
+          "name" : "items",
+          "wireName" : "items",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n11",
+          "caseInsensitive" : null
+        }, {
+          "name" : "pageIndex",
+          "wireName" : "pageIndex",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "pageSize",
+          "wireName" : "pageSize",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "pageToken",
+          "wireName" : "pageToken",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "total",
+          "wireName" : "total",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "totals",
+          "wireName" : "totals",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n9" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "connectionProperties",
+          "wireName" : "connectionProperties",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n10",
+          "caseInsensitive" : null
+        }, {
+          "name" : "databaseName",
+          "wireName" : "databaseName",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "databaseType",
+          "wireName" : "databaseType",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "deleteCandidate",
+          "wireName" : "deleteCandidate",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "editable",
+          "wireName" : "editable",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "enable",
+          "wireName" : "enable",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "host",
+          "wireName" : "host",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "id",
+          "wireName" : "id",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "maxPoolSize",
+          "wireName" : "maxPoolSize",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "name",
+          "wireName" : "name",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "optimisticLock",
+          "wireName" : "optimisticLock",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "orgId",
+          "wireName" : "orgId",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "passwordConfigured",
+          "wireName" : "passwordConfigured",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "port",
+          "wireName" : "port",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "remark",
+          "wireName" : "remark",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "schemaName",
+          "wireName" : "schemaName",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "systemDefault",
+          "wireName" : "systemDefault",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "tenantId",
+          "wireName" : "tenantId",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "username",
+          "wireName" : "username",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      }
+    }
+  }, {
+    "id" : "ae417500-771d-3b61-9dd1-ca363a74592d",
+    "operation" : "com.levin.oak.base:平台数据-报表数据源::查询列表",
+    "methods" : [ "GET" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDataSource/metadata" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "f51991fe-afae-3c79-8f6f-898c755b30a6",
+    "operation" : "com.levin.oak.base:平台数据-报表数据源::查看详情",
+    "methods" : [ "GET" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDataSource/retrieve" ],
+    "restricted" : true,
+    "groups" : [ {
+      "id" : "com.levin.oak.base.entities.ReportDataSource#连接配置",
+      "name" : "连接配置",
+      "permission" : "com.levin.oak.base:DataAttrGroup:c19b50d6c545163bb24534a961db99a6e27f8bd6c6cca219309ea4f3c32caaa7:access",
+      "entityPermission" : "com.levin.oak.base:平台数据-报表数据源:DataAttrGroup@b7c3dc954e419c4ea89f929f339a633fb1061b4ddb87842cba93659b762f6240:access",
+      "confidentialLevel" : -2147483648,
+      "authorizable" : true
+    } ],
+    "requestRoots" : [ ],
+    "responseRoot" : "n0",
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ "n2" ]
+    },
+    "nodes" : {
+      "n0" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "bizError",
+          "wireName" : "bizError",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "code",
+          "wireName" : "code",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "data",
+          "wireName" : "data",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n2",
+          "caseInsensitive" : null
+        }, {
+          "name" : "detailMsg",
+          "wireName" : "detailMsg",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "errorType",
+          "wireName" : "errorType",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "httpStatusCode",
+          "wireName" : "httpStatusCode",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "interactions",
+          "wireName" : "interactions",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        }, {
+          "name" : "msg",
+          "wireName" : "msg",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "sign",
+          "wireName" : "sign",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "status",
+          "wireName" : "status",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "successful",
+          "wireName" : "successful",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "traceId",
+          "wireName" : "traceId",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n1" : {
+        "kind" : "value",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n2" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "connectionProperties",
+          "wireName" : "connectionProperties",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        }, {
+          "name" : "databaseName",
+          "wireName" : "databaseName",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "databaseType",
+          "wireName" : "databaseType",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "deleteCandidate",
+          "wireName" : "deleteCandidate",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "editable",
+          "wireName" : "editable",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "enable",
+          "wireName" : "enable",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "host",
+          "wireName" : "host",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "id",
+          "wireName" : "id",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "maxPoolSize",
+          "wireName" : "maxPoolSize",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "name",
+          "wireName" : "name",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "optimisticLock",
+          "wireName" : "optimisticLock",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "orgId",
+          "wireName" : "orgId",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "passwordConfigured",
+          "wireName" : "passwordConfigured",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "port",
+          "wireName" : "port",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "remark",
+          "wireName" : "remark",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "schemaName",
+          "wireName" : "schemaName",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "systemDefault",
+          "wireName" : "systemDefault",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "tenantId",
+          "wireName" : "tenantId",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "username",
+          "wireName" : "username",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n3" : {
+        "kind" : "map",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : null,
+        "valueNodeId" : "n1",
+        "selectorNodeId" : null
+      },
+      "n4" : {
+        "kind" : "array",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : "n5",
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n5" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "actions",
+          "wireName" : "actions",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n6",
+          "caseInsensitive" : null
+        }, {
+          "name" : "info",
+          "wireName" : "info",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "level",
+          "wireName" : "level",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "title",
+          "wireName" : "title",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n6" : {
+        "kind" : "array",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : "n7",
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n7" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "args",
+          "wireName" : "args",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "cmd",
+          "wireName" : "cmd",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "icon",
+          "wireName" : "icon",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "name",
+          "wireName" : "name",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      }
+    }
+  }, {
+    "id" : "1fb91920-a4ab-3e01-a5d4-9c706502b2a4",
+    "operation" : "com.levin.oak.base:平台数据-报表数据源::更新",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDataSource/update" ],
+    "restricted" : true,
+    "groups" : [ {
+      "id" : "com.levin.oak.base.entities.ReportDataSource#连接配置",
+      "name" : "连接配置",
+      "permission" : "com.levin.oak.base:DataAttrGroup:9fae64d4d968721cfc4b858b6a5b6b65e92cd647848f751a11987c58df307ce1:access",
+      "entityPermission" : "com.levin.oak.base:平台数据-报表数据源:DataAttrGroup@b7c3dc954e419c4ea89f929f339a633fb1061b4ddb87842cba93659b762f6240:access",
+      "confidentialLevel" : -2147483648,
+      "authorizable" : true
+    } ],
+    "requestRoots" : [ {
+      "location" : "body",
+      "nodeId" : "n0",
+      "parameterIndex" : 0
+    } ],
+    "responseRoot" : "n3",
+    "viewRoots" : {
+      "request" : [ "n0" ],
+      "response" : [ "n4" ]
+    },
+    "nodes" : {
+      "n0" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "zh-Hans-CN",
+        "fields" : [ {
+          "name" : "connectionProperties",
+          "wireName" : "connectionProperties",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "databaseName",
+          "wireName" : "databaseName",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n2",
+          "caseInsensitive" : null
+        }, {
+          "name" : "databaseType",
+          "wireName" : "databaseType",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n2",
+          "caseInsensitive" : null
+        }, {
+          "name" : "enable",
+          "wireName" : "enable",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n2",
+          "caseInsensitive" : null
+        }, {
+          "name" : "host",
+          "wireName" : "host",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n2",
+          "caseInsensitive" : null
+        }, {
+          "name" : "id",
+          "wireName" : "id",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n2",
+          "caseInsensitive" : null
+        }, {
+          "name" : "maxPoolSize",
+          "wireName" : "maxPoolSize",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n2",
+          "caseInsensitive" : null
+        }, {
+          "name" : "name",
+          "wireName" : "name",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n2",
+          "caseInsensitive" : null
+        }, {
+          "name" : "optimisticLock",
+          "wireName" : "optimisticLock",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n2",
+          "caseInsensitive" : null
+        }, {
+          "name" : "orgId",
+          "wireName" : "orgId",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n2",
+          "caseInsensitive" : null
+        }, {
+          "name" : "password",
+          "wireName" : "password",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n2",
+          "caseInsensitive" : null
+        }, {
+          "name" : "port",
+          "wireName" : "port",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n2",
+          "caseInsensitive" : null
+        }, {
+          "name" : "remark",
+          "wireName" : "remark",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n2",
+          "caseInsensitive" : null
+        }, {
+          "name" : "schemaName",
+          "wireName" : "schemaName",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n2",
+          "caseInsensitive" : null
+        }, {
+          "name" : "tenantId",
+          "wireName" : "tenantId",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n2",
+          "caseInsensitive" : null
+        }, {
+          "name" : "username",
+          "wireName" : "username",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.entities.ReportDataSource#连接配置" ],
+          "nodeId" : "n2",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n1" : {
+        "kind" : "map",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : null,
+        "valueNodeId" : "n2",
+        "selectorNodeId" : null
+      },
+      "n2" : {
+        "kind" : "value",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n3" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "bizError",
+          "wireName" : "bizError",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        }, {
+          "name" : "code",
+          "wireName" : "code",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        }, {
+          "name" : "data",
+          "wireName" : "data",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        }, {
+          "name" : "detailMsg",
+          "wireName" : "detailMsg",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        }, {
+          "name" : "errorType",
+          "wireName" : "errorType",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        }, {
+          "name" : "httpStatusCode",
+          "wireName" : "httpStatusCode",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        }, {
+          "name" : "interactions",
+          "wireName" : "interactions",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n5",
+          "caseInsensitive" : null
+        }, {
+          "name" : "msg",
+          "wireName" : "msg",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        }, {
+          "name" : "sign",
+          "wireName" : "sign",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        }, {
+          "name" : "status",
+          "wireName" : "status",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        }, {
+          "name" : "successful",
+          "wireName" : "successful",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        }, {
+          "name" : "traceId",
+          "wireName" : "traceId",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n4" : {
+        "kind" : "value",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n5" : {
+        "kind" : "array",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : "n6",
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n6" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "actions",
+          "wireName" : "actions",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "info",
+          "wireName" : "info",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        }, {
+          "name" : "level",
+          "wireName" : "level",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        }, {
+          "name" : "title",
+          "wireName" : "title",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n7" : {
+        "kind" : "array",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : "n8",
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n8" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "args",
+          "wireName" : "args",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        }, {
+          "name" : "cmd",
+          "wireName" : "cmd",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        }, {
+          "name" : "icon",
+          "wireName" : "icon",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        }, {
+          "name" : "name",
+          "wireName" : "name",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n4",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      }
+    }
+  }, {
+    "id" : "b168b9bb-d0f5-394f-87a3-628671358c79",
+    "operation" : "com.levin.oak.base:平台数据-报表数据集::审核通过",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDataset/approve" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "d69407ab-3c17-340c-8ac6-b698469479a7",
+    "operation" : "com.levin.oak.base:平台数据-报表数据集::新增",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDataset/copyFromReport" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "12d0c398-9ca7-327f-ba53-53487b3d940a",
+    "operation" : "com.levin.oak.base:平台数据-报表数据集::新增",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDataset/create" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "7fd6110a-dd78-3961-ba9f-ffd6126e54b4",
+    "operation" : "com.levin.oak.base:平台数据-报表数据集::新增",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDataset/createBasic" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "80fd5863-9992-3a5e-9d0e-7149f5b6ae63",
+    "operation" : "com.levin.oak.base:平台数据-报表数据集::新增",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDataset/createDesignMetadata" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "47b24aa4-822c-38de-88c7-618e777572eb",
+    "operation" : "com.levin.oak.base:平台数据-报表数据集::新增",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDataset/createDesignSources" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "e23fcdcd-0b14-3e4e-b0f7-7f09aab4d3b0",
+    "operation" : "com.levin.oak.base:平台数据-报表数据集::新增",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDataset/createLocalCatalog" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "df640978-60c9-3885-b733-da755d4eb81d",
+    "operation" : "com.levin.oak.base:平台数据-报表数据集::删除",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDataset/delete" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "5bf88a6c-1aef-370e-8c21-85572e4f3488",
+    "operation" : "com.levin.oak.base:平台数据-报表数据集::查看详情",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDataset/draft" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "eeaeebf0-3ea5-3c35-a457-9e7a172adcce",
+    "operation" : "com.levin.oak.base:平台数据-报表数据集::查看详情",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDataset/history" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "1d0b2db1-28ed-3a4f-8b31-506c0a4700d0",
+    "operation" : "com.levin.oak.base:平台数据-报表数据集::查询列表",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDataset/list" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "33b98bf1-79ce-3f74-ab35-0f0b3f744b6e",
+    "operation" : "com.levin.oak.base:平台数据-报表数据集::下线",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDataset/offline" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "e52d481b-4113-3f35-a253-9d105e860e9a",
+    "operation" : "com.levin.oak.base:平台数据-报表数据集::发布",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDataset/online" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "422acc0d-5273-3b54-ac38-31675fa72e3e",
+    "operation" : "com.levin.oak.base:平台数据-报表数据集::查看详情",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDataset/published" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "2728d918-c663-36bf-8ad5-6ec57d230124",
+    "operation" : "com.levin.oak.base:平台数据-报表数据集::审核拒绝",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDataset/reject" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "a2a330d3-08b2-3a0f-b7c2-30216056a84c",
+    "operation" : "com.levin.oak.base:平台数据-报表数据集::发布",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDataset/restore" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "d3cc8f34-407e-31a0-a3d2-b5aa9c889f49",
+    "operation" : "com.levin.oak.base:平台数据-报表数据集::更新",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDataset/save" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "a28731f9-baed-3a9a-a0dc-aa955fdd30cd",
+    "operation" : "com.levin.oak.base:平台数据-报表数据集::查询列表",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDataset/siteTenantViewAvailable" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "9e2ad360-2fc1-34e7-b331-831b3fd91c54",
+    "operation" : "com.levin.oak.base:平台数据-报表数据集::提交审核",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDataset/submit" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "a429a6ce-d605-36a3-af91-a5c3965f6830",
+    "operation" : "com.levin.oak.base:平台数据-报表数据集::更新",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDataset/updateBasic" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "a34b36fc-ae5f-37b0-8640-12eabbe04b68",
+    "operation" : "com.levin.oak.base:平台数据-报表数据集::更新",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDataset/updateDesignMetadata" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "0a39cd70-b34d-3199-ad6b-f4d7d8209568",
+    "operation" : "com.levin.oak.base:平台数据-报表数据集::更新",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDataset/updateDesignSources" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "9ef4555a-71df-3e9c-8c66-b18fb951aa2a",
+    "operation" : "com.levin.oak.base:平台数据-报表数据集::更新",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDataset/updateLocalCatalog" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "663a0ddb-0395-3eda-9fcf-a1949fbfb2e3",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::审核通过",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/approveReview" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "62c8061d-6154-37e7-8a69-c6a2e02deea4",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::查询列表",
+    "methods" : [ "GET" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/capabilities" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "4b95b254-5aa9-33da-8e43-2291be14d12f",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::查询列表",
+    "methods" : [ "GET" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/catalog" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
     "id" : "8cf04404-caa0-33ae-a8ce-b6fa5bcccec9",
     "operation" : "com.levin.oak.base:平台数据-报表定义::新增",
     "methods" : [ "GET" ],
@@ -19,6 +2352,384 @@
     "operation" : "com.levin.oak.base:平台数据-报表定义::新增",
     "methods" : [ "POST" ],
     "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/copy/global" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "afa6b518-5a01-3c36-afe4-4932cec3b04e",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::新增",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/create" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "255ab71d-67a6-3847-af21-0df8a6b862be",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::新增",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/createBasic" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "1bba1df3-b80e-39a6-809b-2b2e07053ad6",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::删除",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/deleteDraft" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "70c024b1-c31c-3326-8e0a-cf4c01d32773",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::更新",
+    "methods" : [ "GET" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/designCatalog" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "fa045e9b-b75c-3e98-831e-506285fe212a",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::更新",
+    "methods" : [ "GET" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/designDataSourceMetadata" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "7867fa90-3579-31c4-90b6-90f4fa2fb302",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::更新",
+    "methods" : [ "GET" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/designDataSources" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "f73bded9-d32e-301b-8019-b3667aace3f0",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::更新",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/editLease/acquire" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "a6bb3982-5fd0-3442-ac3f-cb058f30ad21",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::更新",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/editLease/release" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "a4965741-7686-3228-8939-55499c0ef929",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::更新",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/editLease/renew" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "d15a0bff-c02b-364e-8b5c-bcb3439612bb",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::更新",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/generateMenu" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "970ca026-37fe-3033-bc3d-12886aa5cba5",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::查看详情",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/getDraft" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "1a0f7a43-f4c7-334c-902e-452279bc9ee0",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::查看详情",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/history" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "87ffa596-0d1c-3030-8117-a8aaa98baa83",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::查询列表",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/list" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "ba3ba6ed-cf61-3105-8e82-493ef7a80d32",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::下线",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/offline" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "aa01ce23-7faa-3d42-b2b1-9a292b9d8877",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::发布",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/online" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "afa0bb89-d645-3b6e-ab13-fb4f67d62351",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::查看详情",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/previewDatasetPage" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "3dc7d7bb-df61-3658-ac5f-5d63db893dc8",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::查看详情",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/previewDatasetQuery" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "dbf5abd9-5c10-3059-858d-15fca4517308",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::查看详情",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/previewPage" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "57ac8252-1326-34a8-b152-f39a11e88500",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::查看详情",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/previewQuery" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "76b84e10-7d58-3241-b5e5-572ea965e8ac",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::发布",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/publish" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "1d636a43-dfcd-3577-9d9b-fb9c3694c4c2",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::审核拒绝",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/rejectReview" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "5b3c36bc-8104-3c1f-92b7-a69a7d582367",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::审核通过",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/reviewPreviewPage" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "82089fdb-d13f-3c94-a8e7-dae4769b8dcb",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::审核通过",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/reviewPreviewQuery" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "be1ba6ab-3cde-3dbe-8207-0b745c5921b0",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::发布",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/rollbackPublished" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "43552f10-090d-3336-93c6-1c06730ef9a0",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::更新",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/saveDraft" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "65046f66-ade3-3178-b5df-57d7afb61a25",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::提交审核",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/submitReview" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "99fa69de-931d-3117-a765-31c408302a35",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::更新",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/updateBasic" ],
     "restricted" : false,
     "groups" : [ ],
     "requestRoots" : [ ],
@@ -61,384 +2772,6 @@
     "operation" : "com.levin.oak.base:平台数据-报表定义::查询报表组件",
     "methods" : [ "POST" ],
     "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/use/query" ],
-    "restricted" : false,
-    "groups" : [ ],
-    "requestRoots" : [ ],
-    "responseRoot" : null,
-    "viewRoots" : {
-      "request" : [ ],
-      "response" : [ ]
-    },
-    "nodes" : { }
-  }, {
-    "id" : "26d18d32-391b-35cb-8ee2-be969bb2d3c4",
-    "operation" : "com.levin.oak.base:平台数据-报表定义::审核通过",
-    "methods" : [ "POST" ],
-    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/approveReview" ],
-    "restricted" : false,
-    "groups" : [ ],
-    "requestRoots" : [ ],
-    "responseRoot" : null,
-    "viewRoots" : {
-      "request" : [ ],
-      "response" : [ ]
-    },
-    "nodes" : { }
-  }, {
-    "id" : "23e488f8-5bd0-39d6-a48e-96032da53ab0",
-    "operation" : "com.levin.oak.base:平台数据-报表定义::查询列表",
-    "methods" : [ "GET" ],
-    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/capabilities" ],
-    "restricted" : false,
-    "groups" : [ ],
-    "requestRoots" : [ ],
-    "responseRoot" : null,
-    "viewRoots" : {
-      "request" : [ ],
-      "response" : [ ]
-    },
-    "nodes" : { }
-  }, {
-    "id" : "72c28a06-d977-35d4-a7e2-dae54924ad6f",
-    "operation" : "com.levin.oak.base:平台数据-报表定义::查询列表",
-    "methods" : [ "GET" ],
-    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/catalog" ],
-    "restricted" : false,
-    "groups" : [ ],
-    "requestRoots" : [ ],
-    "responseRoot" : null,
-    "viewRoots" : {
-      "request" : [ ],
-      "response" : [ ]
-    },
-    "nodes" : { }
-  }, {
-    "id" : "051b0cbc-0dda-33ac-9b2b-b3b7ff709dcf",
-    "operation" : "com.levin.oak.base:平台数据-报表定义::新增",
-    "methods" : [ "POST" ],
-    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/create" ],
-    "restricted" : false,
-    "groups" : [ ],
-    "requestRoots" : [ ],
-    "responseRoot" : null,
-    "viewRoots" : {
-      "request" : [ ],
-      "response" : [ ]
-    },
-    "nodes" : { }
-  }, {
-    "id" : "a6a56a49-1c0e-377a-9ce2-2a4c146d286d",
-    "operation" : "com.levin.oak.base:平台数据-报表定义::新增",
-    "methods" : [ "POST" ],
-    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/createBasic" ],
-    "restricted" : false,
-    "groups" : [ ],
-    "requestRoots" : [ ],
-    "responseRoot" : null,
-    "viewRoots" : {
-      "request" : [ ],
-      "response" : [ ]
-    },
-    "nodes" : { }
-  }, {
-    "id" : "f0fc7892-4a7b-3f52-9bac-7413f5f9a0f6",
-    "operation" : "com.levin.oak.base:平台数据-报表定义::删除",
-    "methods" : [ "POST" ],
-    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/deleteDraft" ],
-    "restricted" : false,
-    "groups" : [ ],
-    "requestRoots" : [ ],
-    "responseRoot" : null,
-    "viewRoots" : {
-      "request" : [ ],
-      "response" : [ ]
-    },
-    "nodes" : { }
-  }, {
-    "id" : "7a037fac-4cb9-3f03-aad5-66c729d1b9de",
-    "operation" : "com.levin.oak.base:平台数据-报表定义::更新",
-    "methods" : [ "POST" ],
-    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/editLease/acquire" ],
-    "restricted" : false,
-    "groups" : [ ],
-    "requestRoots" : [ ],
-    "responseRoot" : null,
-    "viewRoots" : {
-      "request" : [ ],
-      "response" : [ ]
-    },
-    "nodes" : { }
-  }, {
-    "id" : "b149ff0c-7746-3fd9-8a12-fd7e70d3e156",
-    "operation" : "com.levin.oak.base:平台数据-报表定义::更新",
-    "methods" : [ "POST" ],
-    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/editLease/release" ],
-    "restricted" : false,
-    "groups" : [ ],
-    "requestRoots" : [ ],
-    "responseRoot" : null,
-    "viewRoots" : {
-      "request" : [ ],
-      "response" : [ ]
-    },
-    "nodes" : { }
-  }, {
-    "id" : "7c0ebf33-d507-369f-88c7-9384171efbfc",
-    "operation" : "com.levin.oak.base:平台数据-报表定义::更新",
-    "methods" : [ "POST" ],
-    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/editLease/renew" ],
-    "restricted" : false,
-    "groups" : [ ],
-    "requestRoots" : [ ],
-    "responseRoot" : null,
-    "viewRoots" : {
-      "request" : [ ],
-      "response" : [ ]
-    },
-    "nodes" : { }
-  }, {
-    "id" : "4348e76b-63f9-3586-a998-182e36f6f878",
-    "operation" : "com.levin.oak.base:平台数据-报表定义::更新",
-    "methods" : [ "POST" ],
-    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/generateMenu" ],
-    "restricted" : false,
-    "groups" : [ ],
-    "requestRoots" : [ ],
-    "responseRoot" : null,
-    "viewRoots" : {
-      "request" : [ ],
-      "response" : [ ]
-    },
-    "nodes" : { }
-  }, {
-    "id" : "80fade51-7a31-3042-aab1-171fdfc394ca",
-    "operation" : "com.levin.oak.base:平台数据-报表定义::查看详情",
-    "methods" : [ "POST" ],
-    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/getDraft" ],
-    "restricted" : false,
-    "groups" : [ ],
-    "requestRoots" : [ ],
-    "responseRoot" : null,
-    "viewRoots" : {
-      "request" : [ ],
-      "response" : [ ]
-    },
-    "nodes" : { }
-  }, {
-    "id" : "797f04e4-c2ac-34d6-9362-320a970b72d5",
-    "operation" : "com.levin.oak.base:平台数据-报表定义::查看详情",
-    "methods" : [ "POST" ],
-    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/history" ],
-    "restricted" : false,
-    "groups" : [ ],
-    "requestRoots" : [ ],
-    "responseRoot" : null,
-    "viewRoots" : {
-      "request" : [ ],
-      "response" : [ ]
-    },
-    "nodes" : { }
-  }, {
-    "id" : "5b4696f8-d407-3576-b3ba-d107155b0a25",
-    "operation" : "com.levin.oak.base:平台数据-报表定义::查询列表",
-    "methods" : [ "POST" ],
-    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/list" ],
-    "restricted" : false,
-    "groups" : [ ],
-    "requestRoots" : [ ],
-    "responseRoot" : null,
-    "viewRoots" : {
-      "request" : [ ],
-      "response" : [ ]
-    },
-    "nodes" : { }
-  }, {
-    "id" : "c2351737-110c-3493-82a4-be6a87da1414",
-    "operation" : "com.levin.oak.base:平台数据-报表定义::下线",
-    "methods" : [ "POST" ],
-    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/offline" ],
-    "restricted" : false,
-    "groups" : [ ],
-    "requestRoots" : [ ],
-    "responseRoot" : null,
-    "viewRoots" : {
-      "request" : [ ],
-      "response" : [ ]
-    },
-    "nodes" : { }
-  }, {
-    "id" : "99eca63a-d7f4-3215-85bc-da8ebe1af03b",
-    "operation" : "com.levin.oak.base:平台数据-报表定义::发布",
-    "methods" : [ "POST" ],
-    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/online" ],
-    "restricted" : false,
-    "groups" : [ ],
-    "requestRoots" : [ ],
-    "responseRoot" : null,
-    "viewRoots" : {
-      "request" : [ ],
-      "response" : [ ]
-    },
-    "nodes" : { }
-  }, {
-    "id" : "ed1136bd-1c13-381b-9e41-225d0ff87167",
-    "operation" : "com.levin.oak.base:平台数据-报表定义::查看详情",
-    "methods" : [ "POST" ],
-    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/previewDatasetPage" ],
-    "restricted" : false,
-    "groups" : [ ],
-    "requestRoots" : [ ],
-    "responseRoot" : null,
-    "viewRoots" : {
-      "request" : [ ],
-      "response" : [ ]
-    },
-    "nodes" : { }
-  }, {
-    "id" : "a4c96ed1-9441-39e8-8bb3-d525836e67d8",
-    "operation" : "com.levin.oak.base:平台数据-报表定义::查看详情",
-    "methods" : [ "POST" ],
-    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/previewDatasetQuery" ],
-    "restricted" : false,
-    "groups" : [ ],
-    "requestRoots" : [ ],
-    "responseRoot" : null,
-    "viewRoots" : {
-      "request" : [ ],
-      "response" : [ ]
-    },
-    "nodes" : { }
-  }, {
-    "id" : "34dc011a-cb2c-3ece-b99d-ff08a01ea87e",
-    "operation" : "com.levin.oak.base:平台数据-报表定义::查看详情",
-    "methods" : [ "POST" ],
-    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/previewPage" ],
-    "restricted" : false,
-    "groups" : [ ],
-    "requestRoots" : [ ],
-    "responseRoot" : null,
-    "viewRoots" : {
-      "request" : [ ],
-      "response" : [ ]
-    },
-    "nodes" : { }
-  }, {
-    "id" : "411531d8-a4d4-3272-9eb0-9bcc41f75c66",
-    "operation" : "com.levin.oak.base:平台数据-报表定义::查看详情",
-    "methods" : [ "POST" ],
-    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/previewQuery" ],
-    "restricted" : false,
-    "groups" : [ ],
-    "requestRoots" : [ ],
-    "responseRoot" : null,
-    "viewRoots" : {
-      "request" : [ ],
-      "response" : [ ]
-    },
-    "nodes" : { }
-  }, {
-    "id" : "43d476f9-f2b8-3c15-aa1b-a67e6c0c532d",
-    "operation" : "com.levin.oak.base:平台数据-报表定义::发布",
-    "methods" : [ "POST" ],
-    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/publish" ],
-    "restricted" : false,
-    "groups" : [ ],
-    "requestRoots" : [ ],
-    "responseRoot" : null,
-    "viewRoots" : {
-      "request" : [ ],
-      "response" : [ ]
-    },
-    "nodes" : { }
-  }, {
-    "id" : "4503fb50-eb4f-39b8-92c0-af2ff6cf2c95",
-    "operation" : "com.levin.oak.base:平台数据-报表定义::审核拒绝",
-    "methods" : [ "POST" ],
-    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/rejectReview" ],
-    "restricted" : false,
-    "groups" : [ ],
-    "requestRoots" : [ ],
-    "responseRoot" : null,
-    "viewRoots" : {
-      "request" : [ ],
-      "response" : [ ]
-    },
-    "nodes" : { }
-  }, {
-    "id" : "49ea2e42-d96a-364a-ab27-10de3368ee05",
-    "operation" : "com.levin.oak.base:平台数据-报表定义::审核通过",
-    "methods" : [ "POST" ],
-    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/reviewPreviewPage" ],
-    "restricted" : false,
-    "groups" : [ ],
-    "requestRoots" : [ ],
-    "responseRoot" : null,
-    "viewRoots" : {
-      "request" : [ ],
-      "response" : [ ]
-    },
-    "nodes" : { }
-  }, {
-    "id" : "4b144a56-7904-3822-bea8-499ce86d5d28",
-    "operation" : "com.levin.oak.base:平台数据-报表定义::审核通过",
-    "methods" : [ "POST" ],
-    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/reviewPreviewQuery" ],
-    "restricted" : false,
-    "groups" : [ ],
-    "requestRoots" : [ ],
-    "responseRoot" : null,
-    "viewRoots" : {
-      "request" : [ ],
-      "response" : [ ]
-    },
-    "nodes" : { }
-  }, {
-    "id" : "9262255b-6a76-3288-8de8-44855950a366",
-    "operation" : "com.levin.oak.base:平台数据-报表定义::发布",
-    "methods" : [ "POST" ],
-    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/rollbackPublished" ],
-    "restricted" : false,
-    "groups" : [ ],
-    "requestRoots" : [ ],
-    "responseRoot" : null,
-    "viewRoots" : {
-      "request" : [ ],
-      "response" : [ ]
-    },
-    "nodes" : { }
-  }, {
-    "id" : "efe61df6-e561-3fa7-9b5c-9d1ae241e45e",
-    "operation" : "com.levin.oak.base:平台数据-报表定义::更新",
-    "methods" : [ "POST" ],
-    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/saveDraft" ],
-    "restricted" : false,
-    "groups" : [ ],
-    "requestRoots" : [ ],
-    "responseRoot" : null,
-    "viewRoots" : {
-      "request" : [ ],
-      "response" : [ ]
-    },
-    "nodes" : { }
-  }, {
-    "id" : "68f3e172-0782-3fd4-ab4c-470ded6978eb",
-    "operation" : "com.levin.oak.base:平台数据-报表定义::提交审核",
-    "methods" : [ "POST" ],
-    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/submitReview" ],
-    "restricted" : false,
-    "groups" : [ ],
-    "requestRoots" : [ ],
-    "responseRoot" : null,
-    "viewRoots" : {
-      "request" : [ ],
-      "response" : [ ]
-    },
-    "nodes" : { }
-  }, {
-    "id" : "1f8b98b8-bdaa-3d69-a14e-42a602f05d87",
-    "operation" : "com.levin.oak.base:平台数据-报表定义::更新",
-    "methods" : [ "POST" ],
-    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinitionManagement/updateBasic" ],
     "restricted" : false,
     "groups" : [ ],
     "requestRoots" : [ ],

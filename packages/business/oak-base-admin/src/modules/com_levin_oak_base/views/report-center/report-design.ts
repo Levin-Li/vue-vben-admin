@@ -11,6 +11,9 @@ import type {
 import { backgroundImage, isReportColor, isReportGradient } from '../report-view/report-background';
 import { validateLayoutRows } from './report-layout';
 import { validProjection } from './report-projection';
+import { isReportTextContext } from './report-context-options';
+import { validReportLiteral } from './report-literal';
+import { hasInvalidLocalExternalRelations, isExternalReportDataSource } from './report-source-kind';
 
 // 创建页面只记录布局和声明式数据，不包含身份、SQL 或脚本。
 export function newReportDesign(title: string): ReportPageDesign {
@@ -324,6 +327,7 @@ export function swapGridComponents(
 export function validateReportDesign(
   design: ReportPageDesign,
   catalog: ReportSourceCatalog,
+  catalogForDataset: (dataset: ReportDataset) => ReportSourceCatalog = () => catalog,
 ): string[] {
   const errors: string[] = [];
   const keyPattern = /^[A-Z]\w{0,63}$/i;
@@ -364,6 +368,9 @@ export function validateReportDesign(
   }
   const parameterKeys = new Set<string>();
   for (const parameter of design.parameters) {
+    if (parameter.defaultContext && !((parameter.type === 'TEXT' && (isReportTextContext(parameter.defaultContext) || parameter.defaultContext === 'CURRENT_ORG_ID'))
+      || (parameter.type === 'ORGANIZATION' && parameter.defaultContext === 'CURRENT_ORG_ID')))
+      errors.push(`筛选条件 ${parameter.title || parameter.key} 的默认值类型不匹配`);
     if (parameter.type === 'TIME_GRAIN' && !parameter.required)
       errors.push(`时间粒度条件 ${parameter.title || parameter.key} 必须为必填`);
     if (
@@ -383,6 +390,8 @@ export function validateReportDesign(
   }
   const datasetKeys = new Set<string>();
   for (const dataset of design.datasets) {
+    const datasetCatalog = catalogForDataset(dataset);
+    if (hasInvalidLocalExternalRelations(dataset)) errors.push(`本地数据集 ${dataset.id} 不能包含外部关联`);
     if (dataset.title != null && (!dataset.title.trim() || dataset.title.length > 128))
       errors.push(`数据集 ${dataset.id} 的名称无效`);
     if (dataset.remark != null && (!dataset.remark.trim() || dataset.remark.length > 256 || /[\x00-\x1f\x7f]/.test(dataset.remark)))
@@ -393,7 +402,7 @@ export function validateReportDesign(
     if (!keyPattern.test(dataset.id) || datasetKeys.has(dataset.id))
       errors.push('数据集标识无效或重复');
     datasetKeys.add(dataset.id);
-    if (!catalog.sources.some((source) => source.id === dataset.root)) {
+    if (!datasetCatalog.sources.some((source) => source.id === dataset.root)) {
       errors.push(`数据集 ${dataset.id} 的数据源不可用`);
     }
     const included = new Set([dataset.root]);
@@ -401,7 +410,7 @@ export function validateReportDesign(
       errors.push(`数据集 ${dataset.id} 的左连接配置无效`);
     const multiplying: ReportRelation[] = [];
     for (const relationId of dataset.relations) {
-      const relation = catalog.relations.find((item) => item.id === relationId);
+      const relation = datasetCatalog.relations.find((item) => item.id === relationId);
       if (
         !relation ||
         !included.has(relation.leftSource) ||
@@ -428,7 +437,7 @@ export function validateReportDesign(
     ) {
       errors.push(`数据集 ${dataset.id} 的关联、字段或筛选数量超出限制`);
     }
-    const fields = datasetFields(dataset, catalog);
+    const fields = datasetFields(dataset, datasetCatalog);
     for (const field of dataset.fields) {
       if (field.title != null && (typeof field.title !== 'string' || !field.title.trim()
           || field.title.length > 128 || /[\u0000-\u001F\u007F-\u009F]/.test(field.title)))
@@ -469,6 +478,11 @@ export function validateReportDesign(
       errors.push(`数据集 ${dataset.id} 的时间粒度与筛选项标识不能相同`);
     if (dataset.aggregationMode && dataset.aggregationMode !== 'FACT_DISTINCT')
       errors.push(`数据集 ${dataset.id} 的汇总方式无效`);
+    if (isExternalReportDataSource(dataset.dataSourceId) && (dataset.aggregationMode || dataset.fields.some((field) => field.grain || field.grainParameter)))
+      errors.push(`外部数据集 ${dataset.id} 暂不支持时间粒度或按事实去重`);
+    if (isExternalReportDataSource(dataset.dataSourceId) && dataset.fields.some((field) => field.aggregation !== 'NONE')
+        && (dataset.relations.length > 0 || dataset.fields.some((field) => field.aggregation !== 'NONE' && field.source !== dataset.root)))
+      errors.push(`外部数据集 ${dataset.id} 的汇总仅支持无关联时的主表字段`);
     if (dataset.aggregationMode === 'FACT_DISTINCT' && !dataset.fields.some((field) => field.aggregation !== 'NONE'))
       errors.push(`数据集 ${dataset.id} 按事实去重时需添加聚合指标`);
     if (dataset.aggregationMode !== 'FACT_DISTINCT' && multiplying.length > 0 && dataset.fields.some((field) => field.aggregation !== 'NONE')
@@ -484,19 +498,30 @@ export function validateReportDesign(
       );
       const contexts: Record<string, string> = {
         CURRENT_USER_ID: 'STRING',
+        CURRENT_USER_NAME: 'STRING',
+        CURRENT_USER_LOGIN_NAME: 'STRING',
+        CURRENT_USER_NICKNAME: 'STRING',
+        CURRENT_USER_EMAIL: 'STRING',
+        CURRENT_USER_TELEPHONE: 'STRING',
+        CURRENT_ORG_NAME: 'STRING',
         CURRENT_TENANT_ID: 'STRING',
         CURRENT_ORG_ID: 'ORGANIZATION',
         AUTHORIZED_ORG_IDS: 'ORGANIZATION',
       };
+      const expectedContextType = isExternalReportDataSource(dataset.dataSourceId) && ['CURRENT_ORG_ID', 'AUTHORIZED_ORG_IDS'].includes(filter.context || '')
+        ? 'STRING' : contexts[filter.context || ''];
       const contextValid =
         filter.context &&
         metadata &&
-        contexts[filter.context] === metadata.type &&
+        expectedContextType === metadata.type &&
         filter.operator === (filter.context === 'AUTHORIZED_ORG_IDS' ? 'IN' : 'EQ');
       const parameterValid =
         filter.parameter && keyPattern.test(filter.parameter);
-      const literalValid = filter.literal && metadata?.type === 'ENUM'
-        && filter.operator === 'EQ' && metadata.choices?.some((choice) => choice.value === filter.literal);
+      const literalValid = filter.literal != null && metadata && !filter.boundary && (
+        metadata.type === 'ENUM'
+          ? !isExternalReportDataSource(dataset.dataSourceId) && filter.operator === 'EQ' && metadata.choices?.some((choice) => choice.value === filter.literal)
+          : validReportLiteral(filter.literal, metadata.type) &&
+            (['STRING', 'BOOLEAN'].includes(metadata.type) ? filter.operator === 'EQ' : ['EQ', 'GE', 'LE'].includes(filter.operator)));
       const boundaryValid = !filter.boundary || (!!filter.parameter && !!metadata
         && ['DATE', 'DATETIME'].includes(metadata.type)
         && ((filter.boundary === 'START' && filter.operator === 'GE') || (filter.boundary === 'END' && filter.operator === 'LE')));
@@ -507,7 +532,7 @@ export function validateReportDesign(
         (filter.operator === 'IN' && filter.context !== 'AUTHORIZED_ORG_IDS') ||
         (metadata.type === 'ENUM' && !(literalValid || (parameterValid && filter.operator === 'EQ'))) ||
         !boundaryValid ||
-        (filter.literal && !literalValid) ||
+        (filter.literal != null && !literalValid) ||
         [filter.context, filter.parameter, filter.literal].filter((value) => value !== undefined).length !== 1
       )
         errors.push(`数据集 ${dataset.id} 包含不可用筛选字段`);
@@ -542,7 +567,7 @@ export function validateReportDesign(
       errors.push('请填写有效的报表组件名称');
     if (component.type !== 'DECORATION' && component.selectedFields) {
       const dataset = design.datasets.find((item) => item.id === component.dataset);
-      if (!dataset || !validProjection(component, dataset, catalog))
+      if (!dataset || !validProjection(component, dataset, catalogForDataset(dataset)))
         errors.push(`图表 ${component.title} 的字段已变更或未选完整，请重新选择`);
     }
     if (component.titleSize != null && (!Number.isInteger(component.titleSize) || component.titleSize < 12 || component.titleSize > 28))
@@ -593,7 +618,7 @@ export function validateReportDesign(
     ) {
       errors.push(`组件 ${component.title} 的筛选条件尚未完整绑定`);
     }
-    const fields = datasetFields(dataset, catalog);
+    const fields = datasetFields(dataset, catalogForDataset(dataset));
     const rangeBounds = new Map<string, Set<string>>();
     for (const field of dataset.fields) {
       if (!field.grainParameter) continue;

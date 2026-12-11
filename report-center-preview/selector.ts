@@ -6,6 +6,8 @@ export { RequestService } from '../packages/business/admin-framework/src/framewo
 export { getAdminMenuSyncService, getAdminRequestClient, getAdminUserSecurityService, requestClient, setAdminFrameworkRuntime } from '../packages/business/admin-framework/src/framework-commons/runtime';
 export { createAdminPageResolver, mergeAdminPageMaps, normalizeAdminGlobPageMap } from '../packages/business/admin-framework/src/framework-commons/page-registry';
 export { matchesPinyinFuzzySearch } from '../packages/business/admin-framework/src/framework-commons/shared/pinyin-fuzzy-search';
+export { registerDataAttrStaticContract } from '../packages/business/admin-framework/src/framework-commons/data-attr-policy';
+export { createCrudRecord, deleteCrudRecord, fetchCrudList, fetchDictOptions, fetchEnumOptions, fetchOptions, updateCrudRecord } from '../packages/business/admin-framework/src/framework-commons/api';
 export const adminFrameworkPageMap = {};
 
 // 预览替换组织选择器时保留菜单映射汇总，避免加载整个应用入口。

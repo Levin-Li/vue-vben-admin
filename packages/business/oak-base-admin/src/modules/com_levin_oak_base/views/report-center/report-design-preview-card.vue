@@ -46,7 +46,7 @@ const formats = computed(() => fields.value.map((field) => {
 const rows = computed(() => ['示例甲', '示例乙', '示例丙'].map((label, row) =>
   fields.value.map((field, index) => {
     const metadata = props.catalog.sources.find((source) => source.id === field.source)?.fields.find((item) => item.id === field.name);
-    if (index === 0 && field.aggregation === 'NONE' && !['INTEGER', 'DECIMAL'].includes(metadata?.type || '')) return label;
+    if (field.aggregation === 'NONE' && !['INTEGER', 'DECIMAL'].includes(metadata?.type || '')) return index === 0 ? label : `分组${row + 1}`;
     return (row + 1) * (index + 1) * 12000;
   }),
 ));
@@ -64,7 +64,7 @@ const chartType = computed(() => ['BAR', 'LINE', 'PIE'].includes(props.component
     <ReportDecoration v-if="component.type === 'DECORATION'" :decoration="component.decoration" />
     <div v-else-if="!fields.length" class="design-preview-empty">请选择数据集和展示字段</div>
     <div v-else-if="component.type === 'METRIC'" class="design-preview-metric">{{ metric }}</div>
-    <ReportChart v-else-if="component.type !== 'TABLE' && chartReady && chartType" :type="chartType" :columns="columns" :rows="rows" :formats="formats" height="180px" />
+    <ReportChart v-else-if="component.type !== 'TABLE' && chartReady && chartType" :type="chartType" :columns="columns" :rows="rows" :formats="formats" :dimension-count="component.chartSelection?.defaultDimensions.length || 1" height="180px" />
     <div v-else-if="component.type !== 'TABLE'" class="design-preview-empty">请配置图表分类和数值字段</div>
     <div v-if="fields.length && (component.type === 'TABLE' || (chartReady && component.showTable))" class="design-preview-table-wrap">
       <table class="design-preview-table">
@@ -86,7 +86,7 @@ const chartType = computed(() => ['BAR', 'LINE', 'PIE'].includes(props.component
 .design-preview-title { border-left: 4px solid #7064f5; padding-left: 12px; color: #6258eb; font-size: var(--report-title-size, 16px); }
 .design-local-filters { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; }
 .design-local-filters input { width: 130px; border: 1px solid #d9d9d9; border-radius: 6px; padding: 4px; }
-:global(.dark) .design-tone-lavender, :global(.dark) .design-tone-rose, :global(.dark) .design-tone-amber { background: hsl(var(--card)); border-color: hsl(var(--border)); }
+.dark .design-tone-lavender, .dark .design-tone-rose, .dark .design-tone-amber { background: hsl(var(--card)); border-color: hsl(var(--border)); }
 .design-preview-metric { padding: 24px 0; font-size: 28px; font-weight: 600; }
 .design-preview-empty { padding: 24px 0; color: #8190a5; }
 .design-preview-table-wrap { overflow: auto; }

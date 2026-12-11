@@ -704,6 +704,7 @@ describe('报表设计管理页', () => {
       .findAll('button')
       .find((item) => item.text() === '生成菜单');
     expect(button).toBeDefined();
+    state.list.mockResolvedValue({ items: [{ ...summary, menuId: 'menu-1' }], totals: 1 });
     await button?.trigger('click');
     await flushPromises();
     expect(state.generateMenu).toHaveBeenCalledWith({
@@ -712,6 +713,7 @@ describe('报表设计管理页', () => {
       expectedDefinitionVersion: 2,
     });
     expect(state.list).toHaveBeenCalledTimes(3);
+    expect(enabled.text()).not.toContain('生成菜单');
     enabled.unmount();
   });
 

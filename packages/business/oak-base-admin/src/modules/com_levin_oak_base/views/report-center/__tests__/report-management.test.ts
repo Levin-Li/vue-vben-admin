@@ -1,8 +1,9 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { reactive, ref } from 'vue';
 import { describe, expect, it, vi } from 'vitest';
+import { Modal } from 'ant-design-vue';
 
-const state = vi.hoisted(() => ({ capabilities: vi.fn(), push: vi.fn() }));
+const state = vi.hoisted(() => ({ capabilities: vi.fn(), push: vi.fn(), history: vi.fn(), rollbackPublished: vi.fn(), approveReview: vi.fn(), offline: vi.fn(), online: vi.fn(), getDraft: vi.fn(), generateMenu: vi.fn() }));
 const orgRevision = ref(0);
 const accessState = reactive({ accessCodes: [] as string[], accessToken: 'session-one' });
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: state.push }) }));
@@ -16,14 +17,184 @@ vi.mock('@levin/admin-framework/framework-commons/app/global-org-context-state',
 vi.mock('../../../api/report-definition-management-service', () => ({
   ReportDefinitionManagementService: class { constructor() { return state; } },
 }));
+vi.mock('../../../api/report-menu-service', () => ({ ReportMenuService: class { constructor() { return state; } } }));
 vi.mock('../report-crud-config', () => ({ createReportCrudConfig: (_service: unknown, options: unknown) => options }));
-
 import Management from '../index.vue';
+import { reportTenantView, resetReportTenantView, setReportTenantView } from '../../../api/report-request-service';
 
 const crud = { props: ['config'], template: '<div data-crud />' };
 const stubs = { DynamicCrudPage: crud, AAlert: { props: ['message'], template: '<div>{{ message }}</div>' } };
 
 describe('报表标准管理页能力控制', () => {
+  it('恢复所选租户历史版本时传递租户及版本', async () => {
+    resetReportTenantView(); state.rollbackPublished.mockReset().mockResolvedValue(undefined);
+    state.capabilities.mockReset().mockResolvedValue({ writeEnabled: true, siteLocalRestoreEnabled: true });
+    let confirmation: any;
+    const confirm = vi.spyOn(Modal, 'confirm').mockImplementation((options: any) => { confirmation = options; return { destroy: vi.fn(), update: vi.fn() } as any; });
+    const wrapper = mount(Management, { global: { stubs } });
+    try {
+      await flushPromises();
+      const vm = wrapper.vm as unknown as { historyTarget: unknown; rollback: (revision: number) => void };
+      vm.historyTarget = { reportId: 'report', expectedLock: 3, expectedDefinitionVersion: 2, tenantId: 'tenant' };
+      vm.rollback(1); await confirmation.onOk();
+      expect(state.rollbackPublished).toHaveBeenCalledWith({ reportId: 'report', expectedLock: 3, expectedDefinitionVersion: 2, tenantId: 'tenant' }, 1);
+    } finally { wrapper.unmount(); confirm.mockRestore(); }
+  });
+  it('所选租户的历史和上下线动作保留目标租户', async () => {
+    resetReportTenantView(); state.history.mockReset().mockResolvedValue([]); state.offline.mockReset().mockResolvedValue(undefined);
+    state.capabilities.mockReset().mockResolvedValue({ writeEnabled: true, siteLocalLifecycleEnabled: true });
+    const wrapper = mount(Management, { global: { stubs } });
+    try {
+      await flushPromises();
+      const actions = (wrapper.getComponent(crud).props('config') as { rowActions: Array<{ displayKey: string; visible: (record: any) => boolean; handler: (record: any) => Promise<void> }> }).rowActions;
+      const row = { reportId: 'report', __selectedTenant: 'tenant', optimisticLock: 3, definitionVersion: 2, publishedVersion: 1, publishedOnline: true };
+      const history = actions.find((action) => action.displayKey === 'report:history')!;
+      await history.handler(row);
+      expect(state.history).toHaveBeenCalledWith('report', 'tenant');
+      const offline = actions.find((action) => action.displayKey === 'report:offline')!;
+      expect(offline.visible(row)).toBe(true);
+      await offline.handler(row);
+      expect(state.offline).toHaveBeenCalledWith({ reportId: 'report', expectedLock: 3, expectedDefinitionVersion: 2, tenantId: 'tenant' });
+    } finally { wrapper.unmount(); }
+  });
+  it('目标租户菜单使用相同租户读取与创建，并遵守独立能力', async () => {
+    resetReportTenantView(); state.generateMenu.mockReset(); state.getDraft.mockReset();
+    state.capabilities.mockReset().mockResolvedValue({ writeEnabled: true, menuGenerationEnabled: true, siteMenuGenerationEnabled: true });
+    state.getDraft.mockResolvedValue({ reportId: 'report', optimisticLock: 3, definitionVersion: 2 });
+    state.generateMenu.mockResolvedValue('menu');
+    const wrapper = mount(Management, { global: { stubs } });
+    try {
+      await flushPromises();
+      const config = wrapper.getComponent(crud).props('config') as { rowActions: Array<{ displayKey: string; visible: (record: any) => boolean; handler: (record: any) => Promise<void> }> };
+      const menu = config.rowActions.find((action) => action.displayKey === 'report:menu')!;
+      const row = { reportId: 'report', __selectedTenant: 'tenant', menuBound: false, publishedVersion: null };
+      expect(menu.visible(row)).toBe(true);
+      await menu.handler(row);
+      expect(state.getDraft).toHaveBeenCalledWith('report', 'tenant');
+      expect(state.generateMenu).toHaveBeenCalledWith({ reportId: 'report', expectedLock: 3, expectedDefinitionVersion: 2, tenantId: 'tenant' });
+    } finally { wrapper.unmount(); }
+  });
+  it('仅未绑定菜单的未发布草稿显示生成菜单', async () => {
+    resetReportTenantView();
+    state.capabilities.mockReset().mockResolvedValue({ writeEnabled: true, menuGenerationEnabled: true });
+    const wrapper = mount(Management, { global: { stubs } });
+    try {
+      await flushPromises();
+      const config = wrapper.getComponent(crud).props('config') as { rowActions: Array<{ displayKey: string; visible: (record: unknown) => boolean }> };
+      const menu = config.rowActions.find((action) => action.displayKey === 'report:menu')!;
+      expect(menu.visible({ publishedVersion: null, menuBound: false })).toBe(true);
+      expect(menu.visible({ publishedVersion: null, menuBound: true })).toBe(false);
+      expect(menu.visible({ publishedVersion: 1, menuBound: true })).toBe(false);
+    } finally { wrapper.unmount(); }
+  });
+  it('站点菜单生成需要独立能力，能力失效后迟到详情不得生成菜单', async () => {
+    resetReportTenantView(); state.generateMenu.mockReset();
+    state.capabilities.mockReset().mockResolvedValue({ writeEnabled: true, menuGenerationEnabled: true, siteTenantViewAvailable: true, siteMenuGenerationEnabled: true });
+    let finish!: (value: unknown) => void;
+    state.getDraft.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const wrapper = mount(Management, { global: { stubs } });
+    try {
+      await flushPromises(); setReportTenantView(true, true); await flushPromises();
+      const config = wrapper.getComponent(crud).props('config') as { rowActions: Array<{ displayKey: string; handler: (record: unknown) => Promise<void> }> };
+      const menu = config.rowActions.find((action) => action.displayKey === 'report:menu'); expect(menu).toBeDefined();
+      const pending = menu!.handler({ reportId: 'report' });
+      state.capabilities.mockResolvedValue({ writeEnabled: true, menuGenerationEnabled: true, siteTenantViewAvailable: true });
+      orgRevision.value += 1; await flushPromises();
+      finish({ reportId: 'report', optimisticLock: 1, definitionVersion: 1 }); await pending;
+      expect(state.generateMenu).not.toHaveBeenCalled();
+    } finally { wrapper.unmount(); resetReportTenantView(); }
+  });
+  it('站点历史恢复需要独立能力，失效后的旧确认不发请求', async () => {
+    resetReportTenantView(); state.rollbackPublished.mockReset();
+    state.capabilities.mockReset().mockResolvedValue({ writeEnabled: true, siteTenantViewAvailable: true, siteLocalRestoreEnabled: true });
+    let confirmation: any;
+    const confirm = vi.spyOn(Modal, 'confirm').mockImplementation((options: any) => {
+      confirmation = options; return { destroy: vi.fn(), update: vi.fn() } as any;
+    });
+    const wrapper = mount(Management, { global: { stubs } });
+    try {
+      await flushPromises();
+      setReportTenantView(true, true);
+      await flushPromises();
+      const vm = wrapper.vm as unknown as { historyTarget: unknown; rollback: (revision: number) => void };
+      vm.historyTarget = { reportId: 'report', expectedLock: 1, expectedDefinitionVersion: 1 };
+      vm.rollback(1); expect(confirmation).toBeDefined();
+      state.capabilities.mockResolvedValue({ writeEnabled: true, siteTenantViewAvailable: true });
+      orgRevision.value += 1; await flushPromises();
+      await confirmation.onOk();
+      expect(state.rollbackPublished).not.toHaveBeenCalled();
+    } finally { wrapper.unmount(); resetReportTenantView(); confirm.mockRestore(); }
+  });
+  it('站点上下线仅在独立能力生效时显示，失效后的旧动作不发请求', async () => {
+    resetReportTenantView(); state.offline.mockReset(); state.online.mockReset();
+    state.capabilities.mockReset().mockResolvedValue({ writeEnabled: true, siteTenantViewAvailable: true, siteLocalLifecycleEnabled: true });
+    const wrapper = mount(Management, { global: { stubs } });
+    try {
+      await flushPromises();
+      setReportTenantView(true, true);
+      await flushPromises();
+      const config = wrapper.getComponent(crud).props('config') as { rowActions: Array<{ displayKey: string; handler: (record: unknown) => Promise<void> }> };
+      const offline = config.rowActions.find((action) => action.displayKey === 'report:offline');
+      expect(offline).toBeDefined();
+      expect(config.rowActions.some((action) => action.displayKey === 'report:online')).toBe(true);
+      state.capabilities.mockResolvedValue({ writeEnabled: true, siteTenantViewAvailable: true });
+      orgRevision.value += 1;
+      await flushPromises();
+      await offline!.handler({ reportId: 'report', optimisticLock: 1, definitionVersion: 1 });
+      expect(state.offline).not.toHaveBeenCalled();
+    } finally { wrapper.unmount(); resetReportTenantView(); }
+  });
+  it('只有明确返回本地审核能力时开放站点审核，能力失效后旧确认不得提交', async () => {
+    resetReportTenantView(); state.approveReview.mockReset();
+    state.capabilities.mockReset().mockResolvedValue({ writeEnabled: true, siteTenantViewAvailable: true, siteLocalReviewEnabled: true });
+    let confirmation: any;
+    const confirm = vi.spyOn(Modal, 'confirm').mockImplementation((options: any) => {
+      confirmation = options; return { destroy: vi.fn(), update: vi.fn() } as any;
+    });
+    const wrapper = mount(Management, { global: { stubs } });
+    try {
+      await flushPromises();
+      setReportTenantView(true, true);
+      await flushPromises();
+      const config = wrapper.getComponent(crud).props('config') as { rowActions: Array<{ displayKey: string }> };
+      expect(config.rowActions.some((action) => action.displayKey === 'report:submit-review')).toBe(true);
+      const vm = wrapper.vm as unknown as { reviewTarget: unknown; decideReview: (approve: boolean) => void };
+      vm.reviewTarget = { reportId: 'report', expectedLock: 1, expectedDefinitionVersion: 1 };
+      vm.decideReview(true);
+      expect(confirmation).toBeDefined();
+      state.capabilities.mockResolvedValue({ writeEnabled: true, siteTenantViewAvailable: true });
+      orgRevision.value += 1;
+      await flushPromises();
+      await confirmation.onOk();
+      expect(state.approveReview).not.toHaveBeenCalled();
+    } finally { wrapper.unmount(); resetReportTenantView(); confirm.mockRestore(); }
+  });
+  it('页面不展示独立视角切换，兼容协议仍限制未验收动作', async () => {
+    resetReportTenantView(); state.capabilities.mockReset().mockResolvedValue({ writeEnabled: true, siteTenantViewAvailable: true });
+    const wrapper = mount(Management, { global: { stubs } }); await flushPromises();
+    const button = wrapper.findAll('button').find((item) => item.text() === '当前站点租户');
+    expect(button).toBeUndefined(); setReportTenantView(true, true); await flushPromises();
+    expect(reportTenantView.value).toBe(true);
+    expect(wrapper.text()).not.toContain('报表视角');
+    const config = wrapper.getComponent(crud).props('config') as { rowActions: Array<{ displayKey: string }> };
+    expect(config.rowActions.every((action) => ['report:design', 'report:history', 'report:review'].includes(action.displayKey))).toBe(true);
+    const history = config.rowActions.find((action) => action.displayKey === 'report:history') as unknown as { handler: (record: unknown) => Promise<void> };
+    expect(history).toBeDefined(); state.history.mockResolvedValue([{ revision: 1, draftVersion: 1 }]);
+    await history.handler({ reportId: 'report', optimisticLock: 1, definitionVersion: 1, publishedVersion: 1 });
+    const confirm = vi.spyOn(Modal, 'confirm');
+    (wrapper.vm as unknown as { rollback: (revision: number) => void }).rollback(1);
+    const vm = wrapper.vm as unknown as { reviewTarget: unknown; decideReview: (approve: boolean) => void };
+    vm.reviewTarget = { reportId: 'report', expectedLock: 1, expectedDefinitionVersion: 1 };
+    vm.decideReview(true);
+    expect(confirm).not.toHaveBeenCalled(); expect(state.rollbackPublished).not.toHaveBeenCalled();
+    confirm.mockRestore(); wrapper.unmount(); resetReportTenantView();
+  });
+  it('能力缺失时不展示站点视角入口', async () => {
+    resetReportTenantView(); state.capabilities.mockReset().mockResolvedValue({ writeEnabled: true });
+    const wrapper = mount(Management, { global: { stubs } }); await flushPromises();
+    expect(wrapper.text()).not.toContain('当前站点租户');
+    wrapper.unmount();
+  });
   it('确认写入可用后开放设计入口', async () => {
     state.capabilities.mockResolvedValueOnce({ writeEnabled: true });
     const wrapper = mount(Management, { global: { stubs } });

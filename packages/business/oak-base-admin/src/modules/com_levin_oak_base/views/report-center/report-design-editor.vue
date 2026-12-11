@@ -9,6 +9,7 @@ import type {
   ReportPageDesign,
   ReportSourceCatalog,
 } from '../../api/report-definition-management-service';
+import type { ReportDatabaseType, ReportExternalMetadata } from '../../api/report-data-source-service';
 
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
@@ -54,15 +55,102 @@ import ReportProjectionEditor from './report-projection-editor.vue';
 import ReportLayoutBranch from '../report-view/report-layout-branch.vue';
 import { appendLayoutItem, layoutRowsForDesign, nextContainerId, removeLayoutItem, setLayoutDirection, setLayoutPadding, setLayoutRadius } from './report-layout';
 import { defaultProjection, ensureFieldIds, renewFieldId, validProjection } from './report-projection';
+import { syncScopeConditions } from './report-scope-conditions';
+import { canCopyScopeConditions } from '../report-designer/shared-dataset-copy';
+import { reportDatasetCatalog, setExternalDatasetSource } from './report-dataset-catalog';
+import { hasInvalidLocalExternalRelations, isExternalReportDataSource } from './report-source-kind';
+import ReportExternalDatasetPicker from './report-external-dataset-picker.vue';
+import ReportExternalRelationEditor from './report-external-relation-editor.vue';
+import { isReportTextContext, reportTextContextOptions } from './report-context-options';
+import { reportExternalDesignProvider } from './report-external-provider';
+import type { ReportExternalSourceProvider } from './report-external-provider';
 
 const props = defineProps<{
   catalog: ReportSourceCatalog;
   disabled?: boolean;
   allowSavedDataPreview?: boolean;
+  allowSharedDatasets?: boolean;
+  allowShareDataset?: boolean;
+  datasetOnly?: boolean;
+  allowExternalDataSources?: boolean;
+  allowCreateDataSource?: boolean;
+  externalContextKey?: string;
+  externalDatabaseTypes?: ReportDatabaseType[];
+  externalSourceProvider?: ReportExternalSourceProvider;
 }>();
-const emit = defineEmits<{ 'image-pending': [boolean]; 'preview-saved-dataset': [string] }>();
+const emit = defineEmits<{ 'image-pending': [boolean]; 'external-loading': [boolean]; 'preview-saved-dataset': [string]; 'share-dataset': [string]; 'copy-shared-dataset': [] }>();
 // 页面草稿只在本地编辑；保存与发布由上层统一调用后端服务。
 const design = defineModel<ReportPageDesign>({ required: true });
+// 未提供身份与组织上下文键时，即使调用方误开开关也不加载外部目录。
+const externalEnabled = computed(() => !!props.allowExternalDataSources && !!props.externalContextKey && !!props.externalDatabaseTypes?.length);
+const externalMetadata = ref<Record<string, ReportExternalMetadata>>({});
+const externalPickerDataset = ref('');
+let externalGeneration = 0;
+const externalRequests = new Map<string, number>();
+const externalPending = ref(0);
+const externalInFlight = new Map<string, { serial: number; promise: Promise<void> }>();
+let externalQueue: Promise<void> = Promise.resolve();
+let externalDisposed = false;
+let externalInitialized = false;
+const catalogFor = (dataset?: ReportDataset) => dataset
+  ? reportDatasetCatalog(dataset, props.catalog, externalMetadata.value) : props.catalog;
+async function loadExternalMetadata(id: string, refresh = false) {
+  if (!externalEnabled.value || (externalMetadata.value[id] && !refresh)) return;
+  const serial = externalGeneration;
+  const active = externalInFlight.get(id);
+  if (active?.serial === serial && !refresh) return active.promise;
+  if (refresh) { const next = { ...externalMetadata.value }; delete next[id]; externalMetadata.value = next; }
+  const request = (externalRequests.get(id) || 0) + 1;
+  externalRequests.set(id, request);
+  externalPending.value++;
+  if (!externalDisposed && externalPending.value === 1) emit('external-loading', true);
+  const operation = externalQueue.then(async () => {
+    if (serial !== externalGeneration || !externalEnabled.value || externalDisposed) return;
+    try {
+      const metadata = await (props.externalSourceProvider || reportExternalDesignProvider).metadata(id);
+      if (serial === externalGeneration && request === externalRequests.get(id) && externalEnabled.value && metadata.dataSourceId === id)
+        externalMetadata.value = { ...externalMetadata.value, [id]: metadata };
+    } catch { if (serial === externalGeneration && request === externalRequests.get(id) && !externalDisposed) message.warning('无法读取外部数据源表和字段'); }
+  });
+  externalQueue = operation.catch(() => {});
+  externalInFlight.set(id, { serial, promise: operation });
+  try {
+    await operation;
+  } finally {
+    if (externalInFlight.get(id)?.promise === operation) externalInFlight.delete(id);
+    externalPending.value--;
+    if (!externalDisposed && externalPending.value === 0) emit('external-loading', false);
+  }
+}
+watch(() => [props.externalContextKey, props.allowExternalDataSources, props.externalDatabaseTypes?.join('|'), props.externalSourceProvider] as const, () => {
+  externalGeneration++; externalRequests.clear(); externalMetadata.value = {}; externalPickerDataset.value = '';
+  // 数据集页面挂载后会立即打开数据集；避免初始化与打开操作并发请求同一主体的目录。
+  const waitForDatasetOpen = !externalInitialized && props.datasetOnly;
+  externalInitialized = true;
+  if (waitForDatasetOpen) return;
+  if (externalEnabled.value) for (const dataset of design.value.datasets)
+    if (isExternalReportDataSource(dataset.dataSourceId) && dataset.dataSourceId) void loadExternalMetadata(dataset.dataSourceId);
+}, { immediate: true });
+onBeforeUnmount(() => { externalGeneration++; externalMetadata.value = {}; if (externalPending.value) emit('external-loading', false); externalDisposed = true; });
+function applyExternalSource(metadata: ReportExternalMetadata, root: string) {
+  const dataset = design.value.datasets.find((item) => item.id === externalPickerDataset.value);
+  if (!dataset || dataset.sharedDatasetId || props.disabled || !externalEnabled.value) return;
+  const serial = externalGeneration;
+  const apply = () => {
+    if (props.disabled || !externalEnabled.value || serial !== externalGeneration
+        || design.value.datasets.find((item) => item.id === dataset.id) !== dataset) return;
+    externalRequests.set(metadata.dataSourceId, (externalRequests.get(metadata.dataSourceId) || 0) + 1);
+    externalMetadata.value = { ...externalMetadata.value, [metadata.dataSourceId]: metadata };
+    setExternalDatasetSource(dataset, metadata, root);
+    clearDatasetComponentBindings(dataset);
+    externalPickerDataset.value = '';
+  };
+  if (dataset.fields.length || dataset.filters.length || dataset.relations.length
+      || design.value.components.some((component) => component.dataset === dataset.id
+        && (Object.keys(component.bindings).length || design.value.parameters.some((parameter) => parameter.owner === component.id))))
+    Modal.confirm({ title: '更换数据源？', content: '现有字段、关联、筛选、图表绑定和图表私有条件将被清除。', onOk: apply });
+  else apply();
+}
 const datasetScroll = ref<HTMLElement>();
 const datasetOverflow = ref(false);
 const datasetCanScrollLeft = ref(false);
@@ -111,25 +199,52 @@ function restoreDesign(value?: ReportPageDesign) {
 function openDataset(index: number) {
   const item = design.value.datasets[index]; if (!item) return;
   datasetSnapshot.value = copyDesign(); nestedDataset.value = false; editingDataset.value = item.id;
+  if (isExternalReportDataSource(item.dataSourceId) && item.dataSourceId) void loadExternalMetadata(item.dataSourceId, true);
+  if (!props.disabled) syncScopeConditions(item, props.catalog);
+}
+function makeDatasetLocal(dataset: ReportDataset) {
+  if (props.disabled) return;
+  if (!canCopyScopeConditions(dataset, props.catalog)) {
+    message.warning('数据集关闭了部分范围条件，当前账号无权转为本报表数据集'); return;
+  }
+  delete dataset.sharedDatasetId; delete dataset.sharedDatasetVersion;
 }
 function openFilters() { filterSnapshot.value = copyDesign(); editingFilter.value = true; }
 function closeFilters(save: boolean) { if (save && props.disabled) return; if (!save) restoreDesign(filterSnapshot.value); filterSnapshot.value = undefined; editingFilter.value = false; }
+const openSelectEscapeEvents = new WeakSet<Event>();
+function rememberOpenSelectEscape(event: KeyboardEvent) {
+  // 捕获阶段记录展开状态，选择控件处理事件时可能立即移除展开标记。
+  if (event.key === 'Escape' && event.target instanceof Element && event.target.closest('.ant-select-open')) openSelectEscapeEvents.add(event);
+}
+function keepEditorOnOpenSelect(event: KeyboardEvent) {
+  // 先让选择控件处理 Escape，再阻止同一事件关闭外层编辑弹窗。
+  if (openSelectEscapeEvents.has(event)) event.stopPropagation();
+}
 function newDataset(fromChart = false) {
-  if (props.disabled || !sources.value.length) return;
+  if (props.disabled || (!sources.value.length && !externalEnabled.value)) return;
   datasetSnapshot.value = copyDesign(); nestedDataset.value = fromChart;
-  editingDataset.value = addDataset(design.value, sources.value[0]!.value).id;
+  const item = addDataset(design.value, sources.value[0]?.value || '');
+  syncScopeConditions(item, props.catalog);
+  editingDataset.value = item.id;
+  if (!item.root) externalPickerDataset.value = item.id;
 }
 function closeDataset(save: boolean) {
   if (save && props.disabled) return;
   const dataset = design.value.datasets.find((item) => item.id === editingDataset.value);
+  if (save && dataset && hasInvalidLocalExternalRelations(dataset)) {
+    message.warning('本地数据集不能包含外部关联'); return;
+  }
   if (save && dataset && (!dataset.fields.length || (dataset.title != null && !dataset.title.trim()) || (dataset.remark != null && !dataset.remark.trim()))) {
     message.warning('请填写数据集名称并选择展示字段'); return;
   }
+  if (save && dataset && isExternalReportDataSource(dataset.dataSourceId)) ensureFieldIds(design.value, dataset);
   if (!save) restoreDesign(datasetSnapshot.value);
   else if (nestedDataset.value && dataset) {
     const chart = design.value.components.find((item) => item.id === editingChart.value);
     if (chart) setComponentDataset(chart, dataset.id);
   }
+  // 数据集页面以 v-model 持有草稿；完成时显式提交最新快照。
+  if (save && props.datasetOnly) design.value = copyDesign();
   editingDataset.value = ''; datasetSnapshot.value = undefined; nestedDataset.value = false;
 }
 function openChart(id: string) {
@@ -159,8 +274,8 @@ function closeChart(save: boolean) {
   if (save && chart && chart.type !== 'DECORATION') {
     const dataset = design.value.datasets.find((item) => item.id === chart.dataset)!;
     ensureFieldIds(design.value, dataset);
-    if (!validProjection(chart, dataset, props.catalog)) { message.warning('请选择有效的分类维度和统计指标'); return; }
-    if (!chart.selectedFields) chart.selectedFields = defaultProjection(chart, dataset, props.catalog);
+    if (!validProjection(chart, dataset, catalogFor(dataset))) { message.warning('请选择有效的分类维度和统计指标'); return; }
+    if (!chart.selectedFields) chart.selectedFields = defaultProjection(chart, dataset, catalogFor(dataset));
   }
   if (!save) restoreDesign(chartSnapshot.value);
   else if (chart && chartIsNew.value) {
@@ -244,7 +359,7 @@ function openDesignPreview() {
     if (previewWindow === popup) { previewTarget.value = undefined; previewWindow = null; }
   }, { once: true });
 }
-defineExpose({ openDesignPreview });
+defineExpose({ openDesignPreview, openDataset, catalogFor, isDatasetEditing: () => !!editingDataset.value });
 const backgroundError = ref('');
 let imageRevision = 0;
 const backgroundStyle = computed(() => ({
@@ -353,7 +468,7 @@ function chooseBackground(event: Event) {
   }
 }
 const sources = computed(() =>
-  props.catalog.sources.map((item) => ({ label: item.title, value: item.id })),
+  props.catalog.sources.map((item) => ({ label: item.description ? `${item.title}（${item.description}）` : item.title, value: item.id })),
 );
 const componentTypes = [
   { label: '装饰性图表', value: 'DECORATION' },
@@ -376,11 +491,16 @@ const operators = [
   { label: '大于或等于', value: 'GE' },
   { label: '小于或等于', value: 'LE' },
 ];
+function filterOperatorOptions(dataset: ReportDataset, filter: ReportDatasetFilter) {
+  if (filter.context === 'AUTHORIZED_ORG_IDS') return [...operators, { label: '属于', value: 'IN' }];
+  const field = datasetFields(dataset, catalogFor(dataset)).find((item) => item.source === filter.source && item.id === filter.name);
+  return field?.type === 'BOOLEAN' || field?.type === 'ENUM' ? operators.filter((item) => item.value === 'EQ') : operators;
+}
 
 // 字段选项始终来自后端登记的受信目录。
 function fieldOptions(dataset: ReportDataset) {
-  return datasetFields(dataset, props.catalog).map((field) => ({
-    label: `${field.sourceTitle} / ${field.title}`,
+  return datasetFields(dataset, catalogFor(dataset)).map((field) => ({
+    label: `${field.sourceTitle} / ${field.title}${field.description ? `（${field.description}）` : ''}`,
     value: `${field.source}:${field.id}`,
   }));
 }
@@ -420,21 +540,22 @@ function appendSelectedFields(dataset: ReportDataset) {
 }
 
 function relationOptions(dataset: ReportDataset) {
-  return availableRelations(dataset, props.catalog).map((relation) => {
+  return availableRelations(dataset, catalogFor(dataset)).map((relation) => {
     return {
-      label: relationLabel(relation.id),
+      label: relationLabel(relation.id, false, dataset),
       value: relation.id,
     };
   });
 }
 
-function relationLabel(id: string, outer = false) {
-  const relation = props.catalog.relations.find((item) => item.id === id);
+function relationLabel(id: string, outer = false, dataset?: ReportDataset) {
+  const catalog = catalogFor(dataset);
+  const relation = catalog.relations.find((item) => item.id === id);
   if (!relation) return '关联不可用';
-  const left = props.catalog.sources.find(
+  const left = catalog.sources.find(
     (item) => item.id === relation.leftSource,
   );
-  const right = props.catalog.sources.find(
+  const right = catalog.sources.find(
     (item) => item.id === relation.rightSource,
   );
   const leftField = left?.fields.find(
@@ -454,7 +575,7 @@ function datasetName(id: string) {
   const index = design.value.datasets.findIndex((item) => item.id === id);
   if (index < 0) return '未选择数据集';
   const dataset = design.value.datasets[index];
-  const source = props.catalog.sources.find((item) => item.id === dataset?.root)?.title || dataset?.root || '未选择数据源';
+  const source = catalogFor(dataset).sources.find((item) => item.id === dataset?.root)?.title || dataset?.root || '未选择数据源';
   return dataset?.title?.trim()
     ? `数据集 ${index + 1} · ${dataset.title.trim()}（${source}）`
     : `数据集 ${index + 1} · ${source}`;
@@ -488,8 +609,8 @@ function changeProjectionField(dataset: ReportDataset, field: ReportDatasetField
 }
 
 function isDateField(dataset: ReportDataset, field: ReportDatasetField) {
-  const metadata = datasetFields(dataset, props.catalog).find((item) => item.source === field.source && item.id === field.name);
-  return field.aggregation === 'NONE' && (metadata?.type === 'DATE' || metadata?.type === 'DATETIME');
+  const metadata = datasetFields(dataset, catalogFor(dataset)).find((item) => item.source === field.source && item.id === field.name);
+  return !isExternalReportDataSource(dataset.dataSourceId) && field.aggregation === 'NONE' && (metadata?.type === 'DATE' || metadata?.type === 'DATETIME');
 }
 
 function setGrain(dataset: ReportDataset, field: ReportDatasetField, value: string) {
@@ -513,7 +634,7 @@ function setGrain(dataset: ReportDataset, field: ReportDatasetField, value: stri
 
 function appendField(dataset: ReportDataset) {
   // 优先选择尚未展示的字段；全部使用后仍允许重复以配置不同聚合。
-  const available = datasetFields(dataset, props.catalog);
+  const available = datasetFields(dataset, catalogFor(dataset));
   const first = available.find((candidate) => !dataset.fields.some((field) =>
     field.source === candidate.source && field.name === candidate.id)) || available[0];
   if (first) {
@@ -539,7 +660,7 @@ function setDatasetLimit(dataset: ReportDataset, value: number | string | null) 
 }
 
 function isNumericField(dataset: ReportDataset, field: ReportDatasetField) {
-  const metadata = datasetFields(dataset, props.catalog).find(
+  const metadata = datasetFields(dataset, catalogFor(dataset)).find(
     (item) => item.source === field.source && item.id === field.name,
   );
   return (
@@ -550,8 +671,10 @@ function isNumericField(dataset: ReportDataset, field: ReportDatasetField) {
 }
 
 function aggregationOptions(dataset: ReportDataset, field: ReportDatasetField) {
-  const type = datasetFields(dataset, props.catalog).find((item) => item.source === field.source && item.id === field.name)?.type;
+  const type = datasetFields(dataset, catalogFor(dataset)).find((item) => item.source === field.source && item.id === field.name)?.type;
   if (!type) return [];
+  if (isExternalReportDataSource(dataset.dataSourceId) && (dataset.relations.length > 0 || field.source !== dataset.root))
+    return aggregations.filter((option) => option.value === 'NONE');
   if (type === 'ENUM' || type === 'BOOLEAN') return aggregations.filter((option) => ['NONE', 'COUNT'].includes(option.value));
   if (type !== 'INTEGER' && type !== 'DECIMAL') return aggregations.filter((option) => !['SUM', 'AVG'].includes(option.value));
   return aggregations;
@@ -583,7 +706,7 @@ function aggregationChanged(dataset: ReportDataset, field: ReportDatasetField) {
 }
 
 function appendFilter(dataset: ReportDataset) {
-  const first = datasetFields(dataset, props.catalog)[0];
+  const first = datasetFields(dataset, catalogFor(dataset))[0];
   if (!first) return;
   const used = new Set(dataset.filters.map((item) => item.parameter));
   let index = 1;
@@ -602,7 +725,7 @@ function filterValueOptions(
   dataset: ReportDataset,
   filter: ReportDatasetFilter,
 ) {
-  const field = datasetFields(dataset, props.catalog).find(
+  const field = datasetFields(dataset, catalogFor(dataset)).find(
     (item) => item.source === filter.source && item.id === filter.name,
   );
   if (field?.type === 'ENUM') return [
@@ -611,10 +734,15 @@ function filterValueOptions(
   ];
   return [
     { label: '页面共享条件', value: 'PARAMETER' },
+    ...(['STRING', 'INTEGER', 'DECIMAL', 'DATE', 'DATETIME', 'BOOLEAN'].includes(field?.type || '')
+      ? [{ label: '固定值', value: 'FIXED' }] : []),
     ...(field?.type === 'STRING'
       ? [
-          { label: '当前用户 ID', value: 'CURRENT_USER_ID' },
-          { label: '当前租户 ID', value: 'CURRENT_TENANT_ID' },
+          ...reportTextContextOptions,
+          ...(isExternalReportDataSource(dataset.dataSourceId) ? [
+            { label: '当前用户组织', value: 'CURRENT_ORG_ID' },
+            { label: '当前授权组织列表', value: 'AUTHORIZED_ORG_IDS' },
+          ] : []),
         ]
       : []),
     ...(field?.type === 'ORGANIZATION'
@@ -631,6 +759,7 @@ function setFilterValue(
   filter: ReportDatasetFilter,
   value: string,
 ) {
+  if (props.disabled) return;
   if (value === 'PARAMETER') {
     delete filter.context;
     delete filter.literal;
@@ -640,13 +769,19 @@ function setFilterValue(
     while (used.has(`condition${index}`)) index += 1;
     filter.parameter = `condition${index}`;
   } else if (
-    ['CURRENT_USER_ID', 'CURRENT_TENANT_ID', 'CURRENT_ORG_ID', 'AUTHORIZED_ORG_IDS'].includes(value)
+    isReportTextContext(value) || ['CURRENT_ORG_ID', 'AUTHORIZED_ORG_IDS'].includes(value)
   ) {
     delete filter.parameter;
     delete filter.literal;
     delete filter.boundary;
     filter.context = value as NonNullable<ReportDatasetFilter['context']>;
     filter.operator = value === 'AUTHORIZED_ORG_IDS' ? 'IN' : 'EQ';
+  } else if (value === 'FIXED') {
+    delete filter.parameter;
+    delete filter.context;
+    delete filter.boundary;
+    filter.literal = '';
+    if (['STRING', 'BOOLEAN'].includes(filterFieldType(dataset, filter) || '') || filter.operator === 'IN') filter.operator = 'EQ';
   } else if (value.startsWith('LITERAL:')) {
     delete filter.parameter;
     delete filter.context;
@@ -658,15 +793,42 @@ function setFilterValue(
 }
 
 function changeFilterField(dataset: ReportDataset, filter: ReportDatasetFilter, value: string) {
+  if (props.disabled) return;
   changeField(filter, value);
   delete filter.boundary;
-  const field = datasetFields(dataset, props.catalog).find((item) => item.source === filter.source && item.id === filter.name);
+  const field = datasetFields(dataset, catalogFor(dataset)).find((item) => item.source === filter.source && item.id === filter.name);
   const first = field?.type === 'ENUM' ? field.choices?.[0] : undefined;
+  if (field?.type === 'BOOLEAN' || field?.type === 'ENUM') filter.operator = 'EQ';
   setFilterValue(dataset, filter, first ? `LITERAL:${first.value}` : 'PARAMETER');
 }
 
+function filterFieldType(dataset: ReportDataset, filter: ReportDatasetFilter) {
+  return datasetFields(dataset, catalogFor(dataset)).find((item) => item.source === filter.source && item.id === filter.name)?.type;
+}
+
+function setFilterLiteral(filter: ReportDatasetFilter, value: unknown) {
+  if (!props.disabled && filter.literal !== undefined && typeof value === 'string') filter.literal = value;
+}
+
+function setFilterOperator(dataset: ReportDataset, filter: ReportDatasetFilter, value: string) {
+  if (props.disabled || filter.context || filter.boundary ||
+      (filter.literal !== undefined && ['STRING', 'ENUM', 'BOOLEAN'].includes(filterFieldType(dataset, filter) || ''))) return;
+  if (filterOperatorOptions(dataset, filter).some((option) => option.value === value))
+    filter.operator = value as ReportDatasetFilter['operator'];
+}
+
+function literalPlaceholder(dataset: ReportDataset, filter: ReportDatasetFilter) {
+  switch (filterFieldType(dataset, filter)) {
+    case 'DATE': return 'YYYY-MM-DD';
+    case 'DATETIME': return 'YYYY-MM-DDTHH:mm[:ss]';
+    case 'INTEGER': return '输入整数';
+    case 'DECIMAL': return '输入小数';
+    default: return '输入固定值';
+  }
+}
+
 function isTimeFilter(dataset: ReportDataset, filter: ReportDatasetFilter) {
-  const field = datasetFields(dataset, props.catalog).find((item) => item.source === filter.source && item.id === filter.name);
+  const field = datasetFields(dataset, catalogFor(dataset)).find((item) => item.source === filter.source && item.id === filter.name);
   return field?.type === 'DATE' || field?.type === 'DATETIME';
 }
 
@@ -685,14 +847,16 @@ function confirmRootChange(dataset: ReportDataset, root: string) {
   if (
     dataset.relations.length === 0 &&
     dataset.fields.length === 0 &&
-    dataset.filters.length === 0
+    dataset.filters.length === 0 &&
+    !design.value.components.some((component) => component.dataset === dataset.id
+      && (Object.keys(component.bindings).length || design.value.parameters.some((parameter) => parameter.owner === component.id)))
   ) {
     resetRoot(dataset, root);
     return;
   }
   Modal.confirm({
     title: '更换数据源？',
-    content: '当前数据集的关联、字段、筛选和组件绑定会被清除。',
+    content: '当前数据集的关联、字段、筛选、组件绑定和图表私有条件会被清除。',
     onOk: () => { if (!props.disabled) resetRoot(dataset, root); },
   });
 }
@@ -700,15 +864,36 @@ function confirmRootChange(dataset: ReportDataset, root: string) {
 function resetRoot(dataset: ReportDataset, root: string) {
   delete bulkFields.value[dataset.id];
   delete dataset.leftRelations;
+  delete dataset.scopeConditions;
+  delete dataset.externalRelations;
+  delete dataset.parameterBindings;
+  delete dataset.limit;
+  delete dataset.aggregationMode;
   dataset.root = root;
   dataset.relations = [];
   dataset.fields = [];
   dataset.filters = [];
-  design.value.components
-    .filter((item) => item.dataset === dataset.id)
-    .forEach((item) => {
-      item.bindings = {};
-    });
+  syncScopeConditions(dataset, props.catalog);
+  clearDatasetComponentBindings(dataset);
+}
+
+function clearDatasetComponentBindings(dataset: ReportDataset) {
+  const charts = design.value.components.filter((item) => item.dataset === dataset.id);
+  const chartIds = new Set(charts.map((item) => item.id));
+  design.value.parameters = design.value.parameters.filter((item) => !item.owner || !chartIds.has(item.owner));
+  for (const item of charts) { item.bindings = {}; item.selectedFields = []; delete item.chartSelection; }
+}
+
+function useLocalSource(dataset: ReportDataset) {
+  const root = sources.value[0]?.value;
+  if (!root || props.disabled || !isExternalReportDataSource(dataset.dataSourceId)) return;
+  const serial = externalGeneration;
+  Modal.confirm({ title: '切换到本项目数据源？', content: '现有字段、关联、筛选、图表绑定和图表私有条件将被清除。', onOk: () => {
+    if (props.disabled || !isExternalReportDataSource(dataset.dataSourceId) || serial !== externalGeneration
+        || design.value.datasets.find((item) => item.id === dataset.id) !== dataset) return;
+    delete dataset.dataSourceId;
+    resetRoot(dataset, root);
+  } });
 }
 
 function confirmRemoveRelation(dataset: ReportDataset, index: number) {
@@ -723,14 +908,14 @@ function removeRelation(dataset: ReportDataset, index: number) {
   const included = new Set([dataset.root]);
   dataset.relations = dataset.relations.filter((id, relationIndex) => {
     if (relationIndex === index) return false;
-    const relation = props.catalog.relations.find((item) => item.id === id);
+    const relation = catalogFor(dataset).relations.find((item) => item.id === id);
     if (!relation || !included.has(relation.leftSource) || included.has(relation.rightSource)) return false;
     included.add(relation.rightSource);
     return true;
   });
   if (dataset.leftRelations) dataset.leftRelations = dataset.leftRelations.filter((id) => dataset.relations.includes(id));
   const valid = new Set(
-    datasetFields(dataset, props.catalog).map(
+    datasetFields(dataset, catalogFor(dataset)).map(
       (field) => `${field.source}:${field.id}`,
     ),
   );
@@ -741,6 +926,8 @@ function removeRelation(dataset: ReportDataset, index: number) {
   dataset.filters = dataset.filters.filter((filter) =>
     valid.has(`${filter.source}:${filter.name}`),
   );
+  if (dataset.externalRelations) dataset.externalRelations = dataset.externalRelations.filter((item) => dataset.relations.includes(item.id));
+  syncScopeConditions(dataset, props.catalog);
   cleanBindings(dataset);
 }
 
@@ -810,6 +997,7 @@ function setComponentDataset(component: ReportComponent, dataset: string) {
     if (props.disabled) return;
     design.value.parameters = design.value.parameters.filter((item) => item.owner !== component.id);
     component.dataset = dataset;
+    delete component.chartSelection;
     component.bindings = { ...design.value.datasets.find((item) => item.id === dataset)?.parameterBindings };
     component.selectedFields = [];
     const selected = design.value.datasets.find((item) => item.id === dataset);
@@ -900,7 +1088,7 @@ function onGridDrop(event: DragEvent) {
   <div class="report-design-workspace" data-testid="report-design-editor">
     <div class="report-design-controls space-y-3">
     <!-- 页面名称由报表管理维护；这里仅配置页面背景。 -->
-    <section class="bg-card rounded-lg border p-3">
+    <section v-if="!datasetOnly" class="bg-card rounded-lg border p-3">
       <div class="flex flex-wrap items-center gap-2">
         <strong>页面样式</strong><span>背景</span>
         <Select :value="design.background.mode || (design.background.image ? 'IMAGE' : 'GRADIENT')" :disabled="disabled" class="w-28" aria-label="页面背景模式" :options="[{ label: '渐变色', value: 'GRADIENT' }, { label: '图片填充', value: 'IMAGE' }]" @change="setPageMode" />
@@ -927,28 +1115,30 @@ function onGridDrop(event: DragEvent) {
     </section>
 
     <Modal :open="editingFilter" title="页面筛选条件" :get-container="false" ok-text="完成" cancel-text="取消" @ok="closeFilters(true)" @cancel="closeFilters(false)">
-      <ReportFilterManager :design="design" :catalog="catalog" :disabled="disabled" />
+      <ReportFilterManager :design="design" :catalog="catalog" :catalog-for-dataset="catalogFor" :disabled="disabled" />
     </Modal>
 
     <!-- 数据集按受信目录逐步选择主来源、多表关联、字段和筛选项。 -->
     <section class="bg-card rounded-lg border p-3">
       <div class="dataset-strip">
         <strong>数据集</strong>
-        <Tooltip title="添加数据集"><Button class="dataset-add-button" :disabled="disabled || sources.length === 0" aria-label="添加数据集" @click="newDataset(false)"><IconifyIcon icon="lucide:plus" aria-hidden="true" /></Button></Tooltip>
+        <Button v-if="allowSharedDatasets" size="small" :disabled="disabled" @click="emit('copy-shared-dataset')">使用数据集</Button>
+        <Tooltip v-if="!datasetOnly" title="添加数据集"><Button class="dataset-add-button" :disabled="disabled || (sources.length === 0 && !externalEnabled)" aria-label="添加数据集" @click="newDataset(false)"><IconifyIcon icon="lucide:plus" aria-hidden="true" /></Button></Tooltip>
         <Button v-if="datasetOverflow" class="dataset-scroll-arrow" type="text" :disabled="!datasetCanScrollLeft" aria-label="向左滚动数据集" @click="scrollDatasets(-1)"><IconifyIcon icon="lucide:chevron-left" aria-hidden="true" /></Button>
         <div ref="datasetScroll" class="dataset-scroll" tabindex="0" aria-label="数据集列表" @scroll="updateDatasetScroll">
         <div v-for="(dataset, index) in design.datasets" :key="dataset.id" class="dataset-card" :title="`${dataset.title || `数据集 ${index + 1}`}\n${dataset.remark || '暂无备注'}`">
-          <div class="dataset-card-copy"><strong>{{ dataset.title || `数据集 ${index + 1}` }}</strong><span>{{ dataset.remark || '暂无备注' }}</span></div>
+          <div class="dataset-card-copy"><strong>{{ dataset.title || `数据集 ${index + 1}` }}</strong><span>{{ dataset.sharedDatasetId ? `引用 · 版本 ${dataset.sharedDatasetVersion}` : (dataset.remark || '暂无备注') }}</span></div>
           <div class="dataset-card-actions">
-            <Tooltip :title="disabled ? '查看' : '编辑'"><Button size="small" type="text" :aria-label="`${disabled ? '查看' : '编辑'}数据集 ${index + 1}`" @click="openDataset(index)"><IconifyIcon :icon="disabled ? 'lucide:eye' : 'lucide:pencil'" aria-hidden="true" /></Button></Tooltip>
-            <Popconfirm title="删除数据集及使用它的图表？" @confirm="removeDataset(index)"><Tooltip title="删除"><Button size="small" danger type="text" :disabled="disabled" :aria-label="`删除数据集 ${index + 1}`"><IconifyIcon icon="lucide:trash-2" aria-hidden="true" /></Button></Tooltip></Popconfirm>
+            <Tooltip v-if="!dataset.sharedDatasetId" :title="disabled ? '查看' : '编辑'"><Button size="small" type="text" :aria-label="`${disabled ? '查看' : '编辑'}数据集 ${index + 1}`" @click="openDataset(index)"><IconifyIcon :icon="disabled ? 'lucide:eye' : 'lucide:pencil'" aria-hidden="true" /></Button></Tooltip>
+            <Tooltip v-if="dataset.sharedDatasetId" title="转为本报表数据集"><Button size="small" type="text" :disabled="disabled" :aria-label="`转为本报表数据集 ${index + 1}`" @click="makeDatasetLocal(dataset)"><IconifyIcon icon="lucide:copy" aria-hidden="true" /></Button></Tooltip>
+            <Popconfirm v-if="!datasetOnly" title="删除数据集及使用它的图表？" @confirm="removeDataset(index)"><Tooltip title="删除"><Button size="small" danger type="text" :disabled="disabled" :aria-label="`删除数据集 ${index + 1}`"><IconifyIcon icon="lucide:trash-2" aria-hidden="true" /></Button></Tooltip></Popconfirm>
           </div>
         </div>
         <Button v-if="datasetOverflow" class="dataset-scroll-arrow" type="text" :disabled="!datasetCanScrollRight" aria-label="向右滚动数据集" @click="scrollDatasets(1)"><IconifyIcon icon="lucide:chevron-right" aria-hidden="true" /></Button>
         </div>
       </div>
       <Modal v-for="(dataset, index) in design.datasets" :key="dataset.id" :open="editingDataset === dataset.id" :title="`编辑数据集 ${index + 1}`" :width="1000" :get-container="false" ok-text="完成" cancel-text="取消" @ok="closeDataset(true)" @cancel="closeDataset(false)">
-      <div :data-report-dataset="dataset.id" class="space-y-3 p-1">
+      <div :data-report-dataset="dataset.id" class="space-y-3 p-1" @keydown.capture="rememberOpenSelectEscape" @keydown="keepEditorOnOpenSelect">
         <div class="flex flex-wrap items-center gap-2">
           <Tag>数据集 {{ index + 1 }}</Tag
           ><Input
@@ -962,12 +1152,14 @@ function onGridDrop(event: DragEvent) {
           />
           <Input :value="dataset.remark || ''" :disabled="disabled" :maxlength="256" class="w-52" aria-label="数据集备注" placeholder="备注（可选）" @update:value="(value) => { if (String(value).trim()) dataset.remark = String(value); else delete dataset.remark; }" />
           <span>主数据源</span>
+          <Button v-if="externalEnabled" size="small" :disabled="disabled" @click="externalPickerDataset = dataset.id">选择外部数据源</Button>
+          <Button v-if="externalEnabled && isExternalReportDataSource(dataset.dataSourceId)" size="small" :disabled="disabled || !sources.length" @click="useLocalSource(dataset)">切换到本项目</Button>
           <Select
             :value="dataset.root"
             :disabled="disabled"
             aria-label="主数据源"
             class="w-44"
-            :options="sources"
+            :options="catalogFor(dataset).sources.map((item) => ({ value: item.id, label: item.description ? `${item.title}（${item.description}）` : item.title }))"
             @change="(value) => confirmRootChange(dataset, String(value))"
           />
           <span>显示前</span>
@@ -975,12 +1167,13 @@ function onGridDrop(event: DragEvent) {
             :disabled="disabled" class="w-24" aria-label="显示数量" placeholder="100"
             @change="(value) => setDatasetLimit(dataset, value)" />
           <span>条</span>
-          <Button size="small" :disabled="disabled" :aria-label="`复制数据集 ${index + 1}`"
+          <Button v-if="!datasetOnly" size="small" :disabled="disabled" :aria-label="`复制数据集 ${index + 1}`"
             @click="copyDataset(index)">复制数据集</Button>
-          <Button v-if="allowSavedDataPreview" size="small" :disabled="disabled"
+          <Button v-if="allowShareDataset" size="small" :disabled="disabled" @click="emit('share-dataset', dataset.id)">另存为数据集</Button>
+          <Button v-if="allowSavedDataPreview" size="small" :disabled="disabled || externalPending > 0"
             :aria-label="`预览数据集 ${index + 1} 的已保存数据`"
-            @click="emit('preview-saved-dataset', dataset.id)">预览已保存数据</Button>
-          <Popconfirm
+            @click="!disabled && externalPending === 0 && emit('preview-saved-dataset', dataset.id)">预览已保存数据</Button>
+          <Popconfirm v-if="!datasetOnly"
             title="移除数据集及其所有组件？"
             @confirm="removeDataset(index)"
           >
@@ -1006,7 +1199,7 @@ function onGridDrop(event: DragEvent) {
             :closable="!disabled"
             @close.prevent="confirmRemoveRelation(dataset, relationIndex)"
           >
-            {{ relationLabel(relation, dataset.leftRelations?.includes(relation)) }} </Tag>
+            {{ relationLabel(relation, dataset.leftRelations?.includes(relation), dataset) }} </Tag>
           <Select
             :value="dataset.leftRelations?.includes(relation) ? 'LEFT' : 'INNER'"
             :disabled="disabled"
@@ -1015,14 +1208,18 @@ function onGridDrop(event: DragEvent) {
             :options="[{ label: '内连接', value: 'INNER' }, { label: '左连接', value: 'LEFT' }]"
             @change="(value) => setJoinMode(dataset, relation, String(value))"
           />
-          </span><Select
+          </span><Select v-if="!isExternalReportDataSource(dataset.dataSourceId) && !hasInvalidLocalExternalRelations(dataset)"
             :disabled="disabled || relationOptions(dataset).length === 0"
             :dropdown-match-select-width="false"
             class="w-48"
             placeholder="选择关联表"
             :options="relationOptions(dataset)"
-            @change="(value) => dataset.relations.push(String(value))"
+            @change="(value) => { dataset.relations.push(String(value)); syncScopeConditions(dataset, catalog); }"
           />
+          <Alert v-if="hasInvalidLocalExternalRelations(dataset)" type="warning" show-icon message="本地数据集不能包含外部关联。" />
+          <ReportExternalRelationEditor v-else-if="isExternalReportDataSource(dataset.dataSourceId) && externalMetadata[dataset.dataSourceId || '']" :dataset="dataset" :metadata="externalMetadata[dataset.dataSourceId || '']!" :disabled="disabled || dataset.fields.some((field) => field.aggregation !== 'NONE')" />
+          <Alert v-else-if="isExternalReportDataSource(dataset.dataSourceId)" type="warning" show-icon message="外部数据源目录不可用，无法配置字段。" />
+          <span v-if="isExternalReportDataSource(dataset.dataSourceId) && dataset.fields.some((field) => field.aggregation !== 'NONE')" class="text-muted-foreground">外部数据集添加关联前请先移除汇总字段。</span>
         </div>
         </div>
         <div v-show="showDatasetStep(dataset.id, 'FIELDS')" :data-report-step="'fields'">
@@ -1033,7 +1230,7 @@ function onGridDrop(event: DragEvent) {
             :disabled="disabled"
             :aria-label="`数据集 ${index + 1} 的汇总方式`"
             class="w-44"
-            :options="[{ label: '普通汇总', value: 'STANDARD' }, { label: '按事实去重汇总', value: 'FACT_DISTINCT' }]"
+            :options="isExternalReportDataSource(dataset.dataSourceId) ? [{ label: '普通汇总', value: 'STANDARD' }] : [{ label: '普通汇总', value: 'STANDARD' }, { label: '按事实去重汇总', value: 'FACT_DISTINCT' }]"
             @change="(value) => { if (value === 'FACT_DISTINCT') dataset.aggregationMode = 'FACT_DISTINCT'; else delete dataset.aggregationMode; }"
           />
           <Tooltip title="按事实去重可避免同一条记录因多表关联被重复统计；不同分组分别计算。"><button type="button" class="design-help" aria-label="汇总方式说明">?</button></Tooltip>
@@ -1170,6 +1367,17 @@ function onGridDrop(event: DragEvent) {
         </div>
         </div>
         <div v-show="showDatasetStep(dataset.id, 'FILTERS')" :data-report-step="'filters'">
+          <div v-if="dataset.scopeConditions?.length" class="mb-3 rounded border p-2" aria-label="默认数据范围条件">
+            <div class="mb-2">默认数据范围条件</div>
+            <div v-for="condition in dataset.scopeConditions" :key="`${condition.source}:${condition.kind}`" class="flex items-center gap-2 py-1">
+              <span>{{ catalog.sources.find((source) => source.id === condition.source)?.title || condition.source }}</span>
+              <span>{{ condition.kind === 'TENANT' ? '当前租户' : '当前组织' }}</span>
+              <Tag :color="condition.enabled ? 'blue' : undefined">{{ condition.enabled ? '已启用' : '已关闭' }}</Tag>
+              <Button size="small" :disabled="disabled || (condition.enabled && !(condition.kind === 'TENANT' ? catalog.scopeConditionPermissions?.canDisableTenant : catalog.scopeConditionPermissions?.canDisableOrganization))"
+                :aria-label="`${condition.enabled ? '关闭' : '恢复'}${condition.kind === 'TENANT' ? '租户' : '组织'}条件 ${condition.source}`"
+                @click="condition.enabled = !condition.enabled">{{ condition.enabled ? '关闭' : '恢复' }}</Button>
+            </div>
+          </div>
           <div class="mb-2 flex items-center justify-between">
             <span>筛选条件</span
             ><Button
@@ -1193,10 +1401,12 @@ function onGridDrop(event: DragEvent) {
               :options="fieldOptions(dataset)"
               @change="(value) => changeFilterField(dataset, filter, String(value))"
             /><Select
-              v-model:value="filter.operator"
-              :disabled="disabled || !!filter.context || !!filter.literal || !!filter.boundary"
+              :value="filter.operator"
+              @update:value="(value) => setFilterOperator(dataset, filter, String(value))"
+              :disabled="disabled || !!filter.context || !!filter.boundary || (filter.literal !== undefined && ['STRING', 'ENUM', 'BOOLEAN'].includes(filterFieldType(dataset, filter) || ''))"
+              aria-label="筛选操作符"
               class="w-36"
-              :options="filter.context === 'AUTHORIZED_ORG_IDS' ? [...operators, { label: '属于', value: 'IN' }] : operators"
+              :options="filterOperatorOptions(dataset, filter)"
             /><Select
               v-if="isTimeFilter(dataset, filter)"
               :value="filter.boundary || 'NONE'"
@@ -1210,14 +1420,23 @@ function onGridDrop(event: DragEvent) {
               ]"
               @change="(value) => setBoundary(dataset, filter, String(value))"
             /><Select
-              :value="filter.literal ? `LITERAL:${filter.literal}` : filter.context || 'PARAMETER'"
+              :value="filter.literal !== undefined ? (filterFieldType(dataset, filter) === 'ENUM' ? `LITERAL:${filter.literal}` : 'FIXED') : filter.context || 'PARAMETER'"
               :disabled="disabled"
+              aria-label="筛选值来源"
               class="w-44"
               :options="filterValueOptions(dataset, filter)"
               @change="
                 (value) => setFilterValue(dataset, filter, String(value))
               "
-            /><Button
+            /><Select
+              v-if="filter.literal !== undefined && filterFieldType(dataset, filter) === 'BOOLEAN'"
+              :value="filter.literal" @update:value="(value) => setFilterLiteral(filter, value)" :disabled="disabled" aria-label="筛选固定值" class="w-36" placeholder="请选择"
+              :options="[{ label: '是', value: 'true' }, { label: '否', value: 'false' }]"
+            /><Input
+              v-else-if="filter.literal !== undefined && filterFieldType(dataset, filter) !== 'ENUM'"
+              :value="filter.literal" @update:value="(value) => setFilterLiteral(filter, value)" :disabled="disabled" aria-label="筛选固定值" class="w-48"
+              :maxlength="256" :placeholder="literalPlaceholder(dataset, filter)"
+            /><Tooltip :title="filter.parameter ? '在页面筛选条件中绑定此字段，访问者可输入或修改查询值。' : '由服务端根据当前登录上下文或固定选项决定，访问者无法覆盖。'"><Tag :color="filter.parameter ? 'blue' : 'purple'">{{ filter.parameter ? '页面查询条件' : '固定条件' }}</Tag></Tooltip><Button
               danger
               type="link"
               :disabled="disabled"
@@ -1233,17 +1452,18 @@ function onGridDrop(event: DragEvent) {
         <!-- 数据集预览只演示所选列，不运行未保存的查询。 -->
         <details class="rounded border p-2" :data-dataset-preview="dataset.id">
           <summary class="cursor-pointer text-sm">预览已选字段（示例数据）</summary>
-          <ReportDesignPreviewCard :catalog="catalog" :dataset="dataset"
+          <ReportDesignPreviewCard :catalog="catalogFor(dataset)" :dataset="dataset"
             :component="{ id: `preview_${dataset.id}`, title: dataset.title || '数据集预览', type: 'TABLE', dataset: dataset.id, bindings: {}, position: { x: 0, y: 0, width: 12, height: 4 } }" />
         </details>
       </div>
       </Modal>
+      <ReportExternalDatasetPicker v-if="externalEnabled" :open="!!externalPickerDataset" :allow-create="!!allowCreateDataSource" :context-key="externalContextKey || ''" :supported-types="externalDatabaseTypes || []" :provider="externalSourceProvider" @cancel="externalPickerDataset = ''" @select="applyExternalSource" />
     </section>
 
     <!-- 每个组件明确选择数据集并绑定页面共享参数。 -->
     <div>
       <Modal v-for="(component, index) in design.components" :key="component.id" :open="editingChart === component.id && !editingDataset" :title="chartIsNew ? '添加图表' : '编辑图表'" :width="900" :get-container="false" ok-text="完成" cancel-text="取消" @ok="closeChart(true)" @cancel="closeChart(false)">
-      <div :data-report-component-editor="component.id" class="space-y-3 p-1">
+      <div :data-report-component-editor="component.id" class="space-y-3 p-1" @keydown.capture="rememberOpenSelectEscape" @keydown="keepEditorOnOpenSelect">
         <div class="flex flex-wrap items-center gap-2">
           <Tag>报表 {{ index + 1 }}</Tag
           ><Input
@@ -1256,7 +1476,7 @@ function onGridDrop(event: DragEvent) {
             :disabled="disabled"
             class="w-36"
             :options="componentTypes"
-            @change="() => { if (component.type === 'DECORATION') { component.decoration ||= { direction: 'HORIZONTAL', align: 'CENTER', gap: 8, items: [] }; component.dataset = ''; component.bindings = {}; delete component.selectedFields; } else { delete component.decoration; component.dataset = design.datasets[0]?.id || ''; component.selectedFields = []; } }"
+            @change="() => { delete component.chartSelection; if (component.type === 'DECORATION') { component.decoration ||= { direction: 'HORIZONTAL', align: 'CENTER', gap: 8, items: [] }; component.dataset = ''; component.bindings = {}; delete component.selectedFields; } else { delete component.decoration; component.dataset = design.datasets[0]?.id || ''; component.selectedFields = []; } }"
           /><Select
             v-model:value="component.titleSize"
             :disabled="disabled"
@@ -1297,7 +1517,7 @@ function onGridDrop(event: DragEvent) {
               }))
             "
             @change="(value) => setComponentDataset(component, String(value))"
-          /><Button v-if="component.type !== 'DECORATION'" size="small" :disabled="disabled || sources.length === 0" @click="newDataset(true)">＋ 新建数据集</Button>
+          /><Button v-if="component.type !== 'DECORATION'" size="small" :disabled="disabled || (sources.length === 0 && !externalEnabled)" @click="newDataset(true)">＋ 新建数据集</Button>
           <Button v-if="!chartIsNew" size="small" :disabled="disabled" :aria-label="`复制报表 ${index + 1}`" @click="copyChart(index)">复制图表</Button>
         </div>
         <!-- 自定义背景仅影响当前报表组件，不改变页面背景。 -->
@@ -1326,30 +1546,30 @@ function onGridDrop(event: DragEvent) {
           />图表下方显示数据表
         </label>
         <ReportDecorationEditor v-if="component.type === 'DECORATION' && component.decoration" :value="component.decoration" :disabled="disabled" @image-pending="(value) => emit('image-pending', value)" />
-        <ReportProjectionEditor v-if="component.type !== 'DECORATION'" :design="design" :component="component" :dataset="design.datasets.find((item) => item.id === component.dataset)" :catalog="catalog" :disabled="disabled" />
-        <ReportChartFilterEditor v-if="component.type !== 'DECORATION'" :design="design" :component="component" :catalog="catalog" :disabled="disabled" />
+        <ReportProjectionEditor v-if="component.type !== 'DECORATION'" :design="design" :component="component" :dataset="design.datasets.find((item) => item.id === component.dataset)" :catalog="catalogFor(design.datasets.find((item) => item.id === component.dataset))" :disabled="disabled" />
+        <ReportChartFilterEditor v-if="component.type !== 'DECORATION'" :design="design" :component="component" :catalog="catalogFor(design.datasets.find((item) => item.id === component.dataset))" :disabled="disabled" />
         <label v-if="component.heightMode === 'FIXED'" class="flex items-center gap-2">图表高度 <InputNumber v-model:value="component.position.height" :min="1" :max="100" :precision="0" :disabled="disabled" aria-label="图表固定高度" /><Tooltip title="固定高度按布局行数计算；高度不足时图表内可滚动。"><button type="button" class="design-help" aria-label="图表高度说明">?</button></Tooltip></label>
       </div>
       </Modal>
     </div>
 
-    <section class="design-canvas bg-card rounded-lg border p-3" :style="{ ...backgroundStyle, padding: `${design.background.padding ?? 12}px` }">
+    <section v-if="!datasetOnly" class="design-canvas bg-card rounded-lg border p-3" :style="{ ...backgroundStyle, padding: `${design.background.padding ?? 12}px` }">
       <div class="mb-3 flex flex-wrap items-center justify-between gap-2"><strong>报表内容</strong><Button size="small" @click="openFilters">筛选条件设置</Button></div>
-      <div v-if="pageParameters.length" class="report-preview-parameters" :class="{ 'is-scroll': design.filterLayout?.flow === 'SCROLL' }" aria-label="页面筛选条件预览"><label v-for="parameter in pageParameters" :key="parameter.key" :class="{ 'is-horizontal': design.filterLayout?.direction === 'HORIZONTAL' && design.filterLayout?.label !== 'PLACEHOLDER' }"><span v-if="design.filterLayout?.label !== 'PLACEHOLDER'">{{ parameter.title || '未命名条件' }}</span><input disabled :aria-label="parameter.title || parameter.key" :placeholder="design.filterLayout?.label === 'PLACEHOLDER' ? (parameter.title || parameter.key) : '保存后可使用'" /></label></div>
+      <div v-if="pageParameters.length" class="report-preview-parameters" :class="{ 'is-scroll': design.filterLayout?.flow === 'SCROLL' }" aria-label="页面筛选条件预览"><label v-for="parameter in pageParameters" :key="parameter.key" :class="{ 'is-horizontal': design.filterLayout?.direction === 'HORIZONTAL' && design.filterLayout?.label !== 'PLACEHOLDER' }"><span v-if="design.filterLayout?.label !== 'PLACEHOLDER' || parameter.type === 'TIME_GRAIN'">{{ parameter.title || '未命名条件' }}{{ parameter.required ? '（必填）' : '' }}</span><input disabled :aria-label="parameter.title || parameter.key" :placeholder="design.filterLayout?.label === 'PLACEHOLDER' && parameter.type !== 'TIME_GRAIN' ? (parameter.title || parameter.key) : '保存后可使用'" /></label></div>
       <div v-if="design.layout === 'CANVAS'">
         <div class="legacy-layout-note"><span>此报表使用旧自由画布，转换后可按行编辑。</span><Button size="small" :disabled="disabled" @click="selectLayout('GRID')">转换为按行布局</Button></div>
         <!-- 历史自由画布按原坐标展示，打开时不转换或改写布局。 -->
         <div class="legacy-canvas" data-testid="legacy-design-canvas">
           <div class="legacy-canvas-content" :style="{ width: `${Math.max(800, ...design.components.map((item) => item.position.x + item.position.width))}px`, height: `${Math.max(384, ...design.components.map((item) => item.position.y + item.position.height))}px` }">
             <div v-for="component in design.components" :key="component.id" class="legacy-canvas-chart" :style="{ left: `${component.position.x}px`, top: `${component.position.y}px`, width: `${component.position.width}px`, height: `${component.position.height}px` }">
-              <ReportDesignPreviewCard :spacing-defaults="design.styleDefaults?.chart" :component="component" :dataset="design.datasets.find((item) => item.id === component.dataset)" :catalog="catalog" />
+              <ReportDesignPreviewCard :spacing-defaults="design.styleDefaults?.chart" :component="component" :dataset="design.datasets.find((item) => item.id === component.dataset)" :catalog="catalogFor(design.datasets.find((item) => item.id === component.dataset))" />
               <div class="legacy-chart-actions"><ReportChartSpacingControl :value="component.spacing" :defaults="design.styleDefaults?.chart" :disabled="disabled" @change="(side, value) => setChartSpacing(component, side, value)" /><Button size="small" :disabled="disabled" @click="openChart(component.id)">编辑</Button></div>
             </div>
           </div>
         </div>
       </div>
       <div v-else class="design-rows">
-        <ReportDesignBranch v-for="row in visibleRows" :key="row.id" :node="row" :components="design.components" :datasets="design.datasets" :parameters="design.parameters" :catalog="catalog" :disabled="disabled" :layout-defaults="design.styleDefaults?.layout" :chart-defaults="design.styleDefaults?.chart" root @edit="openChart" @remove="removeNode" @add-chart="beginAddChart" @add-container="(id, type) => addContainer(type, id)" @direction="(id, direction) => !disabled && setLayoutDirection(design, id, direction)" @padding="(id, side, value) => !disabled && setLayoutPadding(design, id, side, value)" @radius="(id, value) => !disabled && setLayoutRadius(design, id, value)" @chart-spacing="changeChartSpacing" @image-pending="(value) => emit('image-pending', value)" @prepare="(id, type) => !design.layoutRows && setLayoutDirection(design, id, type)" />
+        <ReportDesignBranch v-for="row in visibleRows" :key="row.id" :node="row" :components="design.components" :datasets="design.datasets" :parameters="design.parameters" :catalog="catalog" :catalog-for-dataset="catalogFor" :disabled="disabled" :layout-defaults="design.styleDefaults?.layout" :chart-defaults="design.styleDefaults?.chart" root @edit="openChart" @remove="removeNode" @add-chart="beginAddChart" @add-container="(id, type) => addContainer(type, id)" @direction="(id, direction) => !disabled && setLayoutDirection(design, id, direction)" @padding="(id, side, value) => !disabled && setLayoutPadding(design, id, side, value)" @radius="(id, value) => !disabled && setLayoutRadius(design, id, value)" @chart-spacing="changeChartSpacing" @image-pending="(value) => emit('image-pending', value)" @prepare="(id, type) => !design.layoutRows && setLayoutDirection(design, id, type)" />
         <div v-if="!visibleRows.length" class="design-empty-page">从添加图表开始设计报表</div>
         <div class="flex flex-wrap gap-2"><Tooltip title="新建一行横向布局并添加图表"><Button :disabled="disabled" @click="beginAddChart()">＋ 图表</Button></Tooltip><Button :disabled="disabled" @click="addContainer('HORIZONTAL')">＋ 布局</Button></div>
       </div>
@@ -1362,13 +1582,13 @@ function onGridDrop(event: DragEvent) {
       <p class="text-muted-foreground mb-3 text-xs">当前未保存的布局使用示例数据；保存后可通过“预览已保存草稿”查看实际数据。</p>
       <div v-if="pageParameters.length" class="report-preview-parameters" :class="{ 'is-scroll': design.filterLayout?.flow === 'SCROLL' }" aria-label="页面筛选条件预览">
         <label v-for="parameter in pageParameters" :key="parameter.key" :class="{ 'is-horizontal': design.filterLayout?.direction === 'HORIZONTAL' && design.filterLayout?.label !== 'PLACEHOLDER' }">
-          <span v-if="design.filterLayout?.label !== 'PLACEHOLDER'">{{ parameter.title || '未命名条件' }}{{ parameter.required ? '（必填）' : '' }}</span>
-          <input disabled :aria-label="parameter.title || parameter.key" :placeholder="design.filterLayout?.label === 'PLACEHOLDER' ? (parameter.title || parameter.key) : '保存后可使用'" />
+          <span v-if="design.filterLayout?.label !== 'PLACEHOLDER' || parameter.type === 'TIME_GRAIN'">{{ parameter.title || '未命名条件' }}{{ parameter.required ? '（必填）' : '' }}</span>
+          <input disabled :aria-label="parameter.title || parameter.key" :placeholder="design.filterLayout?.label === 'PLACEHOLDER' && parameter.type !== 'TIME_GRAIN' ? (parameter.title || parameter.key) : '保存后可使用'" />
         </label>
       </div>
       <div v-if="design.layoutRows?.length" class="design-rows" :style="backgroundStyle">
         <ReportLayoutBranch v-for="row in design.layoutRows" :key="row.type === 'CHART' ? row.componentId : row.id" :node="row" :layout-defaults="design.styleDefaults?.layout">
-          <template #chart="{ componentId }"><ReportDesignPreviewCard :spacing-defaults="design.styleDefaults?.chart" v-if="componentsById[componentId]" :component="componentsById[componentId]!" :dataset="design.datasets.find((item) => item.id === componentsById[componentId]?.dataset)" :local-parameters="design.parameters.filter((item) => item.owner === componentId)" :catalog="catalog" /></template>
+          <template #chart="{ componentId }"><ReportDesignPreviewCard :spacing-defaults="design.styleDefaults?.chart" v-if="componentsById[componentId]" :component="componentsById[componentId]!" :dataset="design.datasets.find((item) => item.id === componentsById[componentId]?.dataset)" :local-parameters="design.parameters.filter((item) => item.owner === componentId)" :catalog="catalogFor(design.datasets.find((item) => item.id === componentsById[componentId]?.dataset))" /></template>
         </ReportLayoutBranch>
       </div>
       <div
@@ -1398,7 +1618,7 @@ function onGridDrop(event: DragEvent) {
           @dragover.prevent
           @drop.stop.prevent="onDrop(index)"
         >
-          <ReportDesignPreviewCard :spacing-defaults="design.styleDefaults?.chart" :component="component" :dataset="design.datasets.find((item) => item.id === component.dataset)" :catalog="catalog" />
+          <ReportDesignPreviewCard :spacing-defaults="design.styleDefaults?.chart" :component="component" :dataset="design.datasets.find((item) => item.id === component.dataset)" :catalog="catalogFor(design.datasets.find((item) => item.id === component.dataset))" />
           <span class="report-design-dataset-label">{{ datasetName(component.dataset) }}</span>
         </div>
         <p v-if="design.components.length === 0" class="text-muted-foreground">
@@ -1428,7 +1648,7 @@ function onGridDrop(event: DragEvent) {
           @dragstart="startCanvasDrag($event, index)"
           @dragend="dragging = undefined"
         >
-          <ReportDesignPreviewCard :spacing-defaults="design.styleDefaults?.chart" :component="component" :dataset="design.datasets.find((item) => item.id === component.dataset)" :catalog="catalog" />
+          <ReportDesignPreviewCard :spacing-defaults="design.styleDefaults?.chart" :component="component" :dataset="design.datasets.find((item) => item.id === component.dataset)" :catalog="catalogFor(design.datasets.find((item) => item.id === component.dataset))" />
           <span class="report-design-dataset-label">{{ datasetName(component.dataset) }}</span>
         </div>
         <p

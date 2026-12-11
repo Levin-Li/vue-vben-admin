@@ -1,0 +1,150 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { Alert, message, Modal } from 'ant-design-vue';
+import { useAccessStore, useUserStore } from '@vben/runtime/stores';
+import { notifyApiErrorOnce } from '@levin/admin-framework/framework-commons/app/api';
+import { globalOrgContextRevision } from '@levin/admin-framework/framework-commons/app/global-org-context-state';
+import { useRbacAccess } from '@levin/admin-framework/framework-commons/rbac-access';
+import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
+import DynamicCrudPage from '@levin/admin-framework/framework-commons/shared/dynamic-crud-page.vue';
+import { reportDataSourceService as service } from '../../api/report-data-source-service';
+import type { ReportDataSourceItem } from '../../api/report-data-source-service';
+import { dataSourceCrudConfig } from './crud-config';
+import { registerReportTenantViewBlocker, reportTenantView, reportTenantViewRevision, resetReportTenantView } from '../../api/report-request-service';
+
+// 数据源表单可能含尚未保存的凭据；切换前要求先关闭该页面。
+const unregisterViewBlocker = registerReportTenantViewBlocker(() => true);
+onBeforeUnmount(unregisterViewBlocker);
+const access = useAccessStore();
+const user = useUserStore();
+const { hasPermission } = useRbacAccess();
+const crud = ref<{ reload: () => Promise<void> }>();
+const crudRevision = ref(0);
+const deleting = ref(false);
+const deletePermission = buildApiMethodPermissions(service, 'delete');
+// 未能解析删除动作时必须失败关闭，空权限列表不能代表有权。
+const hasDeletePermission = () =>
+  deletePermission.length > 0 && hasPermission(deletePermission);
+const currentRecords = new Map<string, ReportDataSourceItem>();
+let generation = 0;
+let listRevision = 0;
+let deleteSequence = 0;
+
+// 任何列表刷新都会使旧行及其确认失效，避免使用已更新的乐观版本。
+function beginList() {
+  listRevision += 1;
+  currentRecords.clear();
+  return listRevision;
+}
+
+function acceptList(records: ReportDataSourceItem[], revision: number) {
+  if (revision !== listRevision) return;
+  for (const record of records) currentRecords.set(record.id, record);
+}
+
+type DeleteTarget = {
+  id: string;
+  tenantId?: null | string;
+  optimisticLock: number;
+  generation: number;
+  listRevision: number;
+};
+
+function currentDeleteTarget(target: DeleteTarget) {
+  const record = currentRecords.get(target.id);
+  return target.generation === generation
+    && target.listRevision === listRevision
+    && !reportTenantView.value
+    && record?.deleteCandidate === true
+    && record.systemDefault === false
+    && record.optimisticLock === target.optimisticLock
+    && (record.tenantId || null) === (target.tenantId || null)
+    && hasDeletePermission();
+}
+
+async function executeDelete(target: DeleteTarget) {
+  if (deleting.value || !currentDeleteTarget(target)) return;
+  const operation = ++deleteSequence;
+  deleting.value = true;
+  try {
+    const applied = await service.delete({ id: target.id, optimisticLock: target.optimisticLock,
+      ...(target.tenantId ? { tenantId: target.tenantId } : {}) });
+    if (operation !== deleteSequence || !currentDeleteTarget(target)) return;
+    if (applied !== true) throw new Error('数据源删除未成功');
+    message.success('数据源已删除');
+    await crud.value?.reload();
+  } catch (error) {
+    if (operation === deleteSequence && currentDeleteTarget(target)) notifyApiErrorOnce(error);
+  } finally {
+    if (operation === deleteSequence) deleting.value = false;
+  }
+}
+
+function confirmDelete(record: ReportDataSourceItem) {
+  if (deleting.value || typeof record.id !== 'string' || !record.id
+      || !Number.isInteger(record.optimisticLock) || record.optimisticLock! < 0) return;
+  const target: DeleteTarget = {
+    id: record.id,
+    tenantId: record.tenantId,
+    optimisticLock: record.optimisticLock!,
+    generation,
+    listRevision,
+  };
+  if (!currentDeleteTarget(target)) return;
+  Modal.confirm({
+    title: '删除数据源？',
+    content: '如果任何数据集或报表版本仍引用此数据源，将无法删除。',
+    okText: '删除',
+    okType: 'danger',
+    onOk: () => executeDelete(target),
+  });
+}
+
+// 会话、用户、组织或视角变化后，既有确认和迟到响应均不能影响新范围。
+function invalidateDeleteContext() {
+  generation += 1;
+  listRevision += 1;
+  deleteSequence += 1;
+  currentRecords.clear();
+  deleting.value = false;
+  crudRevision.value += 1;
+}
+onBeforeUnmount(invalidateDeleteContext);
+watch(() => access.accessToken, () => resetReportTenantView(), { flush: 'sync' });
+watch(() => user.userInfo, () => resetReportTenantView(), { deep: true, flush: 'sync' });
+watch([
+  () => access.accessToken,
+  () => access.accessCodes,
+  () => user.userInfo,
+  () => globalOrgContextRevision.value,
+  () => reportTenantViewRevision.value,
+],
+  invalidateDeleteContext, { deep: true, flush: 'sync' });
+
+const config = computed(() => {
+  // 身份、授权或组织变化时重建配置，清除租户名称与记录归属缓存。
+  void crudRevision.value;
+  return dataSourceCrudConfig({
+  onListStart: beginList,
+  onListLoaded: acceptList,
+  deleteAction: {
+    displayKey: 'report-data-source:delete',
+    label: '删除',
+    danger: true,
+    permission: deletePermission,
+    visible: (record) => !deleting.value && hasDeletePermission()
+      && record.deleteCandidate === true && record.systemDefault === false,
+    successMessage: false,
+    reloadAfterAction: false,
+    handler: async (record) => {
+      confirmDelete(record as ReportDataSourceItem);
+    },
+  },
+  });
+});
+</script>
+
+<template>
+  <Alert v-if="reportTenantView" type="info" show-icon message="当前站点租户视角暂不支持数据源管理，请关闭本页面后切回平台公共视角。" />
+  <DynamicCrudPage v-else :key="crudRevision" ref="crud" :config="config" />
+</template>

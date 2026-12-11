@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import { externalCatalog } from '../report-external-catalog';
+import { addExternalRelation } from '../report-external-relation';
+import type { ReportDataset } from '../../../api/report-definition-management-service';
+import type { ReportExternalMetadata } from '../../../api/report-data-source-service';
+
+const metadata: ReportExternalMetadata = { dataSourceId: 'db', tables: [
+  { id: 'a', name: '订单', description: '订单表', fields: [{ id: 'id', name: '编号', description: '订单编号', type: 'STRING' }] },
+  { id: 'b', name: '明细', fields: [{ id: 'orderId', name: '订单编号', type: 'STRING' }] },
+] };
+const dataset: ReportDataset = { id: 'd', dataSourceId: 'db', root: 'a', relations: ['r'], fields: [], filters: [],
+  externalRelations: [{ id: 'r', leftSource: 'a', leftField: 'id', rightSource: 'b', rightField: 'orderId' }] };
+describe('外部数据源目录', () => {
+  it('展示服务端表与字段描述并保守处理关联基数', () => {
+    const result = externalCatalog(metadata, dataset);
+    expect(result.sources[0]).toMatchObject({ title: '订单', description: '订单表', fields: [{ title: '编号', description: '订单编号' }] });
+    expect(result.relations[0]).toMatchObject({ id: 'r', multipliesLeft: true });
+  });
+  it('拒绝跨数据源及不存在的关联端点', () => {
+    expect(() => externalCatalog(metadata, { ...dataset, dataSourceId: 'other' })).toThrow();
+    expect(() => externalCatalog(metadata, { ...dataset, externalRelations: [{ ...dataset.externalRelations![0]!, rightSource: 'unknown' }] })).toThrow();
+    expect(() => externalCatalog(metadata, { ...dataset, root: 'missing' })).toThrow();
+    expect(() => externalCatalog(metadata, { ...dataset, relations: ['missing'] })).toThrow();
+  });
+  it('拒绝未知字段类型，保留服务端声明的六种合法类型', () => {
+    for (const type of ['STRING', 'INTEGER', 'DECIMAL', 'DATE', 'DATETIME', 'BOOLEAN', 'UNKNOWN']) {
+      const input = { ...metadata, tables: [{ ...metadata.tables[0]!, fields: [{ id: 'id', name: '编号', type }] }] } as ReportExternalMetadata;
+      const draft = { ...dataset, relations: [], externalRelations: [] };
+      if (type === 'UNKNOWN') expect(() => externalCatalog(input, draft)).toThrow();
+      else expect(externalCatalog(input, draft).sources[0]?.fields[0]?.type).toBe(type);
+    }
+  });
+  it('只允许从已连接表添加同源兼容字段，并记录左连接', () => {
+    const draft: ReportDataset = { id: 'd', dataSourceId: 'db', root: 'a', relations: [], fields: [], filters: [] };
+    expect(() => addExternalRelation(draft, metadata, 'b', 'orderId', 'a', 'id', false)).toThrow();
+    addExternalRelation(draft, metadata, 'a', 'id', 'b', 'orderId', true);
+    expect(draft.relations).toEqual(['externalRelation1']);
+    expect(draft.leftRelations).toEqual(['externalRelation1']);
+    expect(externalCatalog(metadata, draft).relations).toHaveLength(1);
+  });
+  it('关联字段类型不同时提前拒绝，和后端规则一致', () => {
+    const draft: ReportDataset = { id: 'd', dataSourceId: 'db', root: 'a', relations: [], fields: [], filters: [] };
+    const mismatched: ReportExternalMetadata = { ...metadata, tables: [metadata.tables[0]!, { ...metadata.tables[1]!, fields: [{ id: 'orderId', name: '数量', type: 'INTEGER' }] }] };
+    expect(() => addExternalRelation(draft, mismatched, 'a', 'id', 'b', 'orderId', false)).toThrow();
+    expect(draft.relations).toEqual([]);
+  });
+});

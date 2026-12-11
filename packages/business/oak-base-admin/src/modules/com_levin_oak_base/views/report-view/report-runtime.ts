@@ -19,6 +19,7 @@ export interface ReportRuntimePage {
       formats?: Array<{ kind: 'MONEY' | 'PLAIN' | 'QUANTITY'; unit?: null | string }>;
       parameterKeys?: string[];
       localParameters?: ReportParameter[];
+      chartSelection?: { multiDimension: boolean; dimensions: Array<{ id: string; title: string; format: { kind: 'MONEY' | 'PLAIN' | 'QUANTITY'; unit?: null | string } }>; metrics: Array<{ id: string; title: string; format: { kind: 'MONEY' | 'PLAIN' | 'QUANTITY'; unit?: null | string } }>; defaultDimensions: string[]; defaultMetrics: string[]; requiredFields?: string[] };
     }
   >;
   layout: 'CANVAS' | 'GRID';
@@ -38,7 +39,10 @@ export interface ReportRuntimeResult {
 export type ReportRuntimeQuery = (
   componentId: string,
   parameters: Readonly<Record<string, string>>,
+  selection?: ReportFieldSelection,
 ) => Promise<ReportRuntimeResult>;
+
+export interface ReportFieldSelection { dimensions: string[]; metrics: string[] }
 
 export interface ReportComponentState {
   error: boolean;
@@ -55,6 +59,7 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     missingRequired: false,
     parameters: {} as Record<string, string>,
     localParameters: {} as Record<string, Record<string, string>>,
+    selections: {} as Record<string, ReportFieldSelection>,
   });
   const allowed = new Set(page.parameters.map((parameter) => parameter.key));
   const revisions = new Map<string, number>();
@@ -72,9 +77,12 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     state.components = Object.fromEntries(page.components.map(({ id }) => [id, empty()]));
   };
   const defaults = () => Object.fromEntries(page.components.map((component) => [component.id, Object.fromEntries(
-    (component.localParameters || []).filter((item) => item.type === 'TIME_GRAIN').map((item) => [item.key, 'DAY']),
+    (component.localParameters || []).filter((item) => item.defaultValue || item.type === 'TIME_GRAIN').map((item) => [item.key, item.defaultValue || 'DAY']),
   )]));
   state.localParameters = defaults();
+  state.selections = Object.fromEntries(page.components.filter((component) => component.chartSelection).map((component) => [component.id, {
+    dimensions: [...component.chartSelection!.defaultDimensions], metrics: [...component.chartSelection!.defaultMetrics],
+  }]));
 
   async function load(component: ReportRuntimePage['components'][number], parameters: Readonly<Record<string, string>>, current: number, ticket: number) {
     const target = state.components[component.id]; if (!target || component.type === 'DECORATION') return;
@@ -90,7 +98,10 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     if (!valid()) return;
     active += 1;
     try {
-      const result = await query(component.id, snapshot);
+      const selection = state.selections[component.id];
+      const result = selection
+        ? await query(component.id, snapshot, { dimensions: [...selection.dimensions], metrics: [...selection.metrics] })
+        : await query(component.id, snapshot);
       if (!valid()) return;
       if (page.snapshotId && result.snapshotId !== page.snapshotId) target.versionMismatch = true;
       else target.result = result;
@@ -133,7 +144,18 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     state.localParameters[id] = next;
     if (!state.missingRequired) await replace(component, state.parameters);
   }
-  function dispose() { reset(); disposed = true; state.parameters = {}; state.localParameters = {}; state.missingRequired = false; }
+  async function changeSelection(id: string, value: ReportFieldSelection) {
+    const component = page.components.find((item) => item.id === id); const config = component?.chartSelection;
+    if (disposed || !component || !config || !value.dimensions.length || !value.metrics.length
+      || (!config.multiDimension && value.dimensions.length !== 1) || (component.type === 'PIE' && value.metrics.length !== 1)
+      || new Set([...value.dimensions, ...value.metrics]).size !== value.dimensions.length + value.metrics.length
+      || config.requiredFields?.some((id) => !value.dimensions.includes(id) && !value.metrics.includes(id))
+      || value.dimensions.some((id) => !config.dimensions.some((field) => field.id === id))
+      || value.metrics.some((id) => !config.metrics.some((field) => field.id === id))) return;
+    state.selections[id] = { dimensions: [...value.dimensions], metrics: [...value.metrics] };
+    if (!state.missingRequired) await replace(component, state.parameters);
+  }
+  function dispose() { reset(); disposed = true; state.parameters = {}; state.localParameters = {}; state.selections = {}; state.missingRequired = false; }
   reset();
-  return { state, refresh, changeParameter, refreshComponent, changeLocalParameter, dispose };
+  return { state, refresh, changeParameter, refreshComponent, changeLocalParameter, changeSelection, dispose };
 }

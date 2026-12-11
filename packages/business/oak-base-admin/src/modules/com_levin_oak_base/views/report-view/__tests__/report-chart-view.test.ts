@@ -19,6 +19,16 @@ describe('报表图表', () => {
     chart.renderEcharts.mockResolvedValue(null);
   });
 
+  it('柱图保留空分类和普通分类的原始数量', async () => {
+    const wrapper = mount(ReportChart, { props: { type: 'BAR', columns: ['分组', '数量'], rows: [['甲', 3], [null, 2]] } });
+    await flushPromises();
+    const option = chart.renderEcharts.mock.calls.at(-1)?.[0];
+    expect(option.xAxis.data).toEqual(['甲', '（空）']);
+    expect(option.series[0].data).toEqual([3, 2]);
+    expect(wrapper.text()).not.toContain('分类数据不适合绘制图表');
+    wrapper.unmount();
+  });
+
   it('饼图可切换数值指标，悬停使用所选指标的原始数据', async () => {
     const wrapper = mount(ReportChart, { props: { type: 'PIE', columns: ['分类', '收入', '数量'], rows: [['甲', 12, 3], ['乙', 8, 5]] } });
     await flushPromises();
@@ -39,6 +49,19 @@ describe('报表图表', () => {
     expect(option.series.map((item: { name: string }) => item.name)).toEqual(['收入', '数量']);
     expect(option.legend.type).toBe('scroll');
     expect(wrapper.find('.report-chart-metrics').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('多维曲线按用户和指标分系列，悬停保留原始精度', async () => {
+    const wrapper = mount(ReportChart, { props: { type: 'LINE', dimensionCount: 2,
+      columns: ['日期', '用户', '收入', '数量'], rows: [['周一', '甲', '120000123.45', 2], ['周一', '乙', '8', 1], ['周二', '甲', '9', 3]],
+      formats: [{ kind: 'PLAIN' }, { kind: 'PLAIN' }, { kind: 'MONEY' }, { kind: 'QUANTITY' }] } });
+    await flushPromises();
+    const option = chart.renderEcharts.mock.calls.at(-1)?.[0];
+    expect(option.xAxis.data).toEqual(['周一', '周二']);
+    expect(option.series.map((item: { name: string }) => item.name)).toEqual(['甲 · 收入', '甲 · 数量', '乙 · 收入', '乙 · 数量']);
+    expect(option.series[2].data).toEqual([8, null]);
+    expect(option.tooltip.formatter([{ dataIndex: 0, seriesIndex: 0, axisValueLabel: '周一', seriesName: '甲 · 收入' }])).toContain('1亿2000万0123.45元');
     wrapper.unmount();
   });
 

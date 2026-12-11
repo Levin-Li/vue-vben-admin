@@ -2,15 +2,25 @@
 import type { ReportComponent, ReportPageDesign, ReportSourceCatalog } from '../../api/report-definition-management-service';
 import type { DatasetParameterChoice } from './report-filter-bindings';
 import { computed } from 'vue';
-import { Checkbox, Input, Switch } from 'ant-design-vue';
+import { Checkbox, Input, Select, Switch } from 'ant-design-vue';
 import { addParameter } from './report-design';
 import { datasetParameterChoices } from './report-filter-bindings';
+import { isReportTextContext, reportTextContextOptions } from './report-context-options';
 const props = defineProps<{ design: ReportPageDesign; component: ReportComponent; catalog: ReportSourceCatalog; disabled?: boolean }>();
 const dataset = computed(() => props.design.datasets.find((item) => item.id === props.component.dataset));
 const choices = computed(() => dataset.value ? datasetParameterChoices(dataset.value, props.catalog) : []);
 const parameter = (choice: DatasetParameterChoice) => props.design.parameters.find((item) => item.key === props.component.bindings[choice.localKey]);
 const isLocal = (choice: DatasetParameterChoice) => parameter(choice)?.owner === props.component.id;
 const isPage = (choice: DatasetParameterChoice) => Boolean(dataset.value?.parameterBindings?.[choice.localKey] || (parameter(choice) && !parameter(choice)?.owner));
+const defaultOptions = (type: string) => type === 'TEXT'
+  ? [{ label: '无默认值', value: '' }, ...reportTextContextOptions, { label: '当前组织 ID', value: 'CURRENT_ORG_ID' }]
+  : type === 'ORGANIZATION' ? [{ label: '无默认值', value: '' }, { label: '当前组织', value: 'CURRENT_ORG_ID' }] : [];
+function setDefault(choice: DatasetParameterChoice, value: string) {
+  const item = parameter(choice);
+  if (!item) return;
+  if (!value) delete item.defaultContext;
+  else if (isReportTextContext(value) || value === 'CURRENT_ORG_ID') item.defaultContext = value;
+}
 function toggle(choice: DatasetParameterChoice, checked: boolean) {
   if (props.disabled || isPage(choice)) return;
   if (dataset.value && !dataset.value.parameterBindings) dataset.value.parameterBindings = {};
@@ -34,6 +44,7 @@ function toggle(choice: DatasetParameterChoice, checked: boolean) {
       <template v-else-if="isLocal(choice) && parameter(choice)">
         <Input :value="parameter(choice)?.title" :disabled="disabled" :maxlength="128" aria-label="图表筛选名称" class="filter-title" @update:value="(value) => { const item = parameter(choice); if (item) item.title = String(value); }" />
         <label><Switch :checked="parameter(choice)?.required" :disabled="disabled || choice.type === 'TIME_GRAIN'" size="small" @change="(value) => { const item = parameter(choice); if (item) item.required = value === true; }" /> 必填</label>
+        <Select v-if="defaultOptions(choice.type).length" :value="parameter(choice)?.defaultContext || ''" :disabled="disabled" size="small" aria-label="图表筛选默认值" :options="defaultOptions(choice.type)" style="min-width: 118px" @change="(value) => setDefault(choice, String(value))" />
       </template>
     </div>
   </div>
