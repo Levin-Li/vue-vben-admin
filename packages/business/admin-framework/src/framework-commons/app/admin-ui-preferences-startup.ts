@@ -21,6 +21,7 @@ export function createAdminUiPreferencesStartupLoader(
   let applicationMounted = false;
   let latestRequestId = 0;
   let startupRequest: Promise<void> | undefined;
+  let pendingAccessToken: string | undefined;
 
   /**
    * 偏好设置属于增强能力，接口失败不能阻断应用或登录流程；旧请求不能覆盖新上下文结果。
@@ -55,6 +56,10 @@ export function createAdminUiPreferencesStartupLoader(
      */
     onApplicationMounted() {
       applicationMounted = true;
+      if (pendingAccessToken) {
+        pendingAccessToken = undefined;
+        void loadSafely();
+      }
     },
 
     prepareForMount,
@@ -64,7 +69,12 @@ export function createAdminUiPreferencesStartupLoader(
      */
     onAccessTokenChanged(accessToken?: string, previousAccessToken?: string) {
       if (!accessToken) {
+        pendingAccessToken = undefined;
         latestRequestId += 1;
+        return;
+      }
+      if (!applicationMounted && accessToken !== previousAccessToken) {
+        pendingAccessToken = accessToken;
         return;
       }
       if (

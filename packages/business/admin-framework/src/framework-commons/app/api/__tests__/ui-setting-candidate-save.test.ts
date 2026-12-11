@@ -29,9 +29,8 @@ describe('三套界面设置共用候选保存', () => {
   it('只查询第一页十条；没有候选时创建', async () => {
     get.mockResolvedValue({ items: [] });
     post.mockResolvedValue('new-setting');
-    const { saveUiSettingWithCandidates } = await import(
-      '../ui-setting-candidate-save'
-    );
+    const { saveUiSettingWithCandidates } =
+      await import('../ui-setting-candidate-save');
 
     await expect(saveUiSettingWithCandidates(data)).resolves.toMatchObject({
       id: 'new-setting',
@@ -49,13 +48,42 @@ describe('三套界面设置共用候选保存', () => {
     expect(put).not.toHaveBeenCalled();
   });
 
+  it('创建时六个范围字段都用于查询和写入', async () => {
+    const scoped = {
+      ...data,
+      tenantId: 'tenant-a',
+      domain: 'a.example',
+      userType: 'type-a',
+      userCategory: 'category-a',
+      orgCategory: 'org-a',
+      orgType: 'org-type-a',
+    };
+    get.mockResolvedValue({ items: [] });
+    post.mockResolvedValue('new-setting');
+    const { saveUiSettingWithCandidates } =
+      await import('../ui-setting-candidate-save');
+    await saveUiSettingWithCandidates(scoped);
+    expect(get).toHaveBeenCalledWith('/UiSetting/findCandidates', {
+      params: expect.objectContaining({
+        tenantId: scoped.tenantId,
+        domain: scoped.domain,
+        userType: scoped.userType,
+        userCategory: scoped.userCategory,
+        orgCategory: scoped.orgCategory,
+        orgType: scoped.orgType,
+      }),
+    });
+    expect(post).toHaveBeenCalledWith('/UiSetting/create', scoped);
+  });
+
   it('唯一候选仅用 ID、最新乐观锁和配置内容更新', async () => {
     get
-      .mockResolvedValueOnce({ items: [{ id: 'setting-1', optimisticLock: 2 }] })
+      .mockResolvedValueOnce({
+        items: [{ id: 'setting-1', optimisticLock: 2 }],
+      })
       .mockResolvedValueOnce({ id: 'setting-1', optimisticLock: 3 });
-    const { saveUiSettingWithCandidates } = await import(
-      '../ui-setting-candidate-save'
-    );
+    const { saveUiSettingWithCandidates } =
+      await import('../ui-setting-candidate-save');
 
     await saveUiSettingWithCandidates(data);
 
@@ -76,9 +104,8 @@ describe('三套界面设置共用候选保存', () => {
       .mockResolvedValueOnce({ items: candidates })
       .mockResolvedValueOnce({ id: 'setting-2', optimisticLock: 4 });
     const selectCandidate = vi.fn().mockResolvedValue(candidates[1]);
-    const { saveUiSettingWithCandidates } = await import(
-      '../ui-setting-candidate-save'
-    );
+    const { saveUiSettingWithCandidates } =
+      await import('../ui-setting-candidate-save');
 
     await saveUiSettingWithCandidates(data, selectCandidate);
 

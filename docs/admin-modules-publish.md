@@ -1,5 +1,7 @@
 # 后台前端模块发布说明
 
+[2026-12-11 界面设置范围和偏好加载发布记录](releases/20261211-ui-setting-scope.md)说明发布包、验证和限制。
+
 [租户公共记录与角色范围显示发布记录](releases/20261210-tenant-public-records.md)说明本批范围和验收边界。
 
 [2026-12-08 用户身份字段与扩展信息发布记录](releases/20261208-user-identity-exinfo.md)说明包版本、验证和迁移边界。

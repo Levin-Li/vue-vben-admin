@@ -3,6 +3,22 @@ import { describe, expect, it, vi } from 'vitest';
 import { createAdminUiPreferencesStartupLoader } from '../admin-ui-preferences-startup';
 
 describe('界面偏好启动加载', () => {
+  it('授权在挂载前就绪时，挂载后仍加载用户偏好', async () => {
+    const loadPreferences = vi
+      .fn()
+      .mockResolvedValue({ scope: {}, setting: null });
+    const applyPreferences = vi.fn();
+    const lifecycle = createAdminUiPreferencesStartupLoader(
+      loadPreferences,
+      applyPreferences,
+    );
+    await lifecycle.prepareForMount();
+    lifecycle.onAccessTokenChanged('token', undefined);
+    expect(loadPreferences).toHaveBeenCalledTimes(1);
+    lifecycle.onApplicationMounted();
+    await vi.waitFor(() => expect(loadPreferences).toHaveBeenCalledTimes(2));
+    expect(applyPreferences).toHaveBeenCalledTimes(2);
+  });
   it('启动期在挂载前请求并应用服务端偏好', async () => {
     const resolution = { scope: {}, setting: null };
     const loadPreferences = vi.fn().mockResolvedValue(resolution);
