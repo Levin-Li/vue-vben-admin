@@ -1757,6 +1757,51 @@ describe('标准 crud 的属性组策略', () => {
     expect(update).toHaveBeenCalledWith(expect.objectContaining({ orgId: null, forceUpdateFields: ['orgId'] }));
   });
 
+  it.each([
+    ['更换', 'tenant-new', 'tenant-new'],
+    ['清空', undefined, null],
+  ])('平台超管%s租户时检查真实组件提交载荷', async (_case, chosen, expected) => {
+    Object.assign(mocks.user.userInfo, { id: 'sa', roles: ['R_PLATFORM_SA'] });
+    configureDataAttrPolicyLoader(async (query) => {
+      const result = policy('operation' in query ? query.operation : 'contract:合同::操作');
+      Object.assign(result, { restricted: false, groups: [], nodes: {}, requestRoots: [], viewRoots: { request: [], response: [] }, responseRoot: null });
+      return { version: 1, policies: [result] };
+    });
+    const update = vi.fn().mockResolvedValue(true);
+    const wrapper = shallowMount(CrudPage, {
+      global: { config: { errorHandler: () => {} } },
+      props: { config: config({ apiService: { update }, dataAttrTargets: { update: { method: 'PUT', path: '/Contract/update' } }, fields: [{ key: 'tenantId', label: '租户', type: 'select' }, { key: 'name', label: '名称' }] }) },
+    });
+    await flushPromises();
+    const vm = setupState(wrapper);
+    await vm.handleEdit({ id: '1', tenantId: 'tenant-old', name: '旧名称' });
+    vm.pageDisplayConfig.edit.fields = [{ key: 'tenantId', hidden: false }];
+    vm.formState.tenantId = chosen;
+    vm.formState.name = '新名称';
+    await vm.handleSubmit();
+    expect(update).toHaveBeenCalledOnce();
+    expect(update.mock.calls[0]?.[0]).toMatchObject({ id: '1', tenantId: expected, name: '新名称' });
+  });
+
+  it('平台超管编辑默认隐藏租户但保留原记录定位上下文', async () => {
+    Object.assign(mocks.user.userInfo, { id: 'sa', roles: ['R_PLATFORM_SA'] });
+    const update = vi.fn().mockResolvedValue(true);
+    const wrapper = shallowMount(CrudPage, {
+      global: { config: { errorHandler: () => {} } },
+      props: { config: config({ apiService: { update }, dataAttrPolicyProvider: () => ({ ...policy(), restricted: false, groups: [], nodes: {}, requestRoots: [], responseRoot: null, viewRoots: { request: [], response: [] } }), fields: [{ key: 'tenantId', label: '租户', type: 'select' }, { key: 'name', label: '名称' }] }) },
+    });
+    await flushPromises();
+    const vm = setupState(wrapper);
+    expect(vm.getPageDisplayField('edit', 'tenantId').hidden).toBe(true);
+    expect(vm.getPageDisplayField('create', 'tenantId').hidden).toBe(false);
+    await vm.handleEdit({ id: '1', tenantId: 'tenant-old', name: '旧名称' });
+    vm.formState.tenantId = 'tenant-new';
+    vm.formState.name = '新名称';
+    await vm.handleSubmit();
+    expect(update).toHaveBeenCalledOnce();
+    expect(update.mock.calls[0]?.[0]).toMatchObject({ id: '1', tenantId: 'tenant-old', name: '新名称' });
+  });
+
   it('查询组织字段通过通用选择器回填组织 ID', async () => {
     Object.assign(mocks.user.userInfo, { admin: true, roleList: ['R_ADMIN'] });
     configureDataAttrPolicyLoader(async (query) => {

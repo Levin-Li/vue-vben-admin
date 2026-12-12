@@ -9149,14 +9149,6 @@ watch(
           class="vben-crud-list-toolbar mb-3 flex flex-wrap items-center gap-2"
         >
           <div class="flex flex-wrap items-center gap-2">
-            <slot
-              name="toolbar-before-create"
-              :is-list-operation-visible="isListOperationVisible"
-              :open-create="handleCreate"
-              :editing-record="editingRecord"
-              :form-state="formState"
-              :load-list="loadList"
-            ></slot>
             <Tooltip
               v-if="crudHelpAction && hasPermission(crudHelpAction.permissions)"
               title="我要帮助"
@@ -9182,6 +9174,14 @@ watch(
             >
               <span class="crud-help-progress__bar"></span>
             </div>
+            <slot
+              name="toolbar-before-create"
+              :is-list-operation-visible="isListOperationVisible"
+              :open-create="handleCreate"
+              :editing-record="editingRecord"
+              :form-state="formState"
+              :load-list="loadList"
+            ></slot>
             <Button
               v-if="
                 config.createButtonVisible !== false &&

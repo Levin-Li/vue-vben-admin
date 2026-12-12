@@ -182,6 +182,8 @@ describe('界面UI设置2', () => {
       expect(
         payload.config.edit?.fields.find((field) => field.key === 'tenantId'),
       ).not.toHaveProperty('visibleRoleCodes');
+      expect(payload.config.edit?.fields.find((field) => field.key === 'tenantId')?.hidden).toBe(true);
+      expect(payload.config.create?.fields.find((field) => field.key === 'tenantId')?.hidden).toBe(false);
     } finally {
       wrapper.unmount();
       document.body.innerHTML = '';

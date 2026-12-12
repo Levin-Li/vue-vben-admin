@@ -88,6 +88,11 @@ export class ChannelPartnerService extends RequestService {
     return this.post('saveMyChannelPartner', { ...options, data });
   }
 
+  @ResAuthorize({ domain: 'com.levin.oak.base', type: '业务数据-渠道伙伴', action: '新增我的渠道伙伴' })
+  async mineCreateAvailable() {
+    return this.get<boolean>('mineCreateAvailable');
+  }
+
   @CRUD.ListTable({
     refEntityClass: 'com.levin.oak.base.entities.ChannelPartner',
   })

@@ -15,6 +15,7 @@ import {
 
 import { customerService } from '../../api/customer-service';
 import { createModeFields } from '../create-mode-fields';
+import { useMineCreateAvailability } from '../use-mine-create-availability';
 import CrudPage from '../crud-page.vue';
 import { partnerCertificationActions } from '../partner/certification-actions';
 import CertificationLogModal from '../partner/certification-log-modal.vue';
@@ -35,13 +36,21 @@ import { customerPageCrudConfig } from './config';
 const userStore = useUserStore();
 const ownershipFields = ownershipSelectorFields(partnerOwnershipGroups);
 const { hasPermission } = useRbacAccess();
+const { available: mineAvailable, refresh: refreshMine } = useMineCreateAvailability(
+  () => hasPermission(buildApiMethodPermissions(customerService, 'createMine')),
+  () => customerService.mineCreateAvailable(),
+);
 const requireTenant = computed(() => isPlatformUser(userStore.userInfo));
 const mineMode = ref(false);
 const logOpen = ref(false);
 const logItems = ref<ReturnType<typeof buildPartnerCertificationLog>>([]);
 
 // 两种普通新增使用同一表单，但服务端写入的参与方不同。
-function openCreateMode(mine: boolean, openCreate: () => void) {
+async function openCreateMode(mine: boolean, openCreate: () => void) {
+  if (mine) {
+    await refreshMine();
+    if (!mineAvailable.value) return;
+  }
   mineMode.value = mine;
   openCreate();
 }
@@ -49,6 +58,10 @@ function openCreateMode(mine: boolean, openCreate: () => void) {
 // 客户复用伙伴认证事件与流程日志，普通编辑不直接提交状态。
 const pageConfig = computed<CrudPageConfig>(() => ({
   ...customerPageCrudConfig,
+  afterSave: async (context) => {
+    try { return await customerPageCrudConfig.afterSave?.(context); }
+    finally { void refreshMine(); }
+  },
   createButtonVisible: false,
   createPath: () =>
     mineMode.value ? '/Customer/saveMyCustomer' : '/Customer/saveCustomer',
@@ -56,7 +69,7 @@ const pageConfig = computed<CrudPageConfig>(() => ({
     requireTenant.value && isSuperAdminUser(userStore.userInfo)), partnerOwnershipGroups),
   listOperations: [
     ...(customerPageCrudConfig.listOperations || []),
-    { key: 'Customer:createMine', label: '新增我的客户', placement: 'left' },
+    { key: 'Customer:createMine', label: '新增我的', placement: 'left' },
     { key: 'Customer:createBusiness', label: '新增', placement: 'left' },
   ],
   rowActions: [
@@ -95,14 +108,14 @@ function updateType(formState: Record<string, any>, type?: unknown) {
       />
       <Button
         v-if="
-          isListOperationVisible('Customer:createMine') &&
+          mineAvailable && isListOperationVisible('Customer:createMine') &&
           hasPermission(
             buildApiMethodPermissions(customerService, 'createMine'),
           )
         "
         type="primary"
         @click="openCreateMode(true, openCreate)"
-        >新增我的客户</Button
+        >新增我的</Button
       >
       <Button
         v-if="

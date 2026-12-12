@@ -912,7 +912,7 @@ describe('页面展示设置抽屉', () => {
   });
 
   it.each([undefined, { fields: [{ key: 'tenantId' }] }])(
-    '租户编辑设置缺省或稀疏时选中展提，新增查询保持展提',
+    '租户编辑设置缺省或稀疏时选中不提，新增查询保持展提',
     async (edit) => {
       const wrapper = mount(PageDisplaySettingsDrawer, {
         attachTo: document.body,
@@ -938,7 +938,7 @@ describe('页面展示设置抽屉', () => {
         expect(
           (
             group.querySelector(
-              'input[value="display-submit"]',
+              'input[value="hidden-omit"]',
             ) as HTMLInputElement
           ).checked,
         ).toBe(true);
@@ -949,7 +949,7 @@ describe('页面展示设置抽屉', () => {
         };
         expect(payload.config.edit.fields[0]).toMatchObject({
           key: 'tenantId',
-          hidden: false,
+          hidden: true,
         });
         expect(payload.config.edit.fields[0].submitWhenHidden).not.toBe(true);
         expect(payload.config.edit.fields[0]).not.toHaveProperty(

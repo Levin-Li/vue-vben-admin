@@ -71,6 +71,11 @@ export class LegalSubjectService extends RequestService {
     return this.post('createMine', { ...options, data });
   }
 
+  @ResAuthorize({ domain: 'com.levin.oak.base', type: '业务数据-法律主体', action: '新增我的法律主体' })
+  async mineCreateAvailable() {
+    return this.get<boolean>('mineCreateAvailable');
+  }
+
   @CRUD.Op()
   @ResAuthorize({
     domain: 'com.levin.oak.base',

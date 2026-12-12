@@ -84,6 +84,11 @@ export class CustomerService extends RequestService {
     return this.post('saveMyCustomer', { ...options, data });
   }
 
+  @ResAuthorize({ domain: 'com.levin.oak.base', type: '业务数据-客户', action: '新增我的客户' })
+  async mineCreateAvailable() {
+    return this.get<boolean>('mineCreateAvailable');
+  }
+
   @CRUD.ListTable({ refEntityClass: 'com.levin.oak.base.entities.Customer' })
   @ResAuthorize({
     domain: 'com.levin.oak.base',

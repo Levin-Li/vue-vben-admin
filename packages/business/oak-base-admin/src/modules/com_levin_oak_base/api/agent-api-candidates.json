@@ -6659,9 +6659,22 @@
       "owner": "ChannelPartnerService",
       "title": "渠道伙伴",
       "controllerClass": "com.levin.oak.base.controller.BizChannelPartnerController",
+      "method": "mineCreateAvailable",
+      "action": "新增我的渠道伙伴",
+      "line": 91,
+      "parameters": [],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/channel-partner-service.ts",
+      "owner": "ChannelPartnerService",
+      "title": "渠道伙伴",
+      "controllerClass": "com.levin.oak.base.controller.BizChannelPartnerController",
       "method": "list",
       "action": "查询列表",
-      "line": 91,
+      "line": 96,
       "parameters": [
         {
           "name": "params",
@@ -6685,7 +6698,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizChannelPartnerController",
       "method": "quickAdd",
       "action": "快捷添加",
-      "line": 103,
+      "line": 108,
       "parameters": [
         {
           "name": "data",
@@ -6704,7 +6717,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizChannelPartnerController",
       "method": "quickAddMine",
       "action": "快捷添加",
-      "line": 112,
+      "line": 117,
       "parameters": [
         {
           "name": "data",
@@ -6723,7 +6736,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizChannelPartnerController",
       "method": "retrieve",
       "action": "查看详情",
-      "line": 121,
+      "line": 126,
       "parameters": [
         {
           "name": "params",
@@ -6747,7 +6760,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizChannelPartnerController",
       "method": "update",
       "action": "更新渠道伙伴",
-      "line": 133,
+      "line": 138,
       "parameters": [
         {
           "name": "data",
@@ -7176,9 +7189,22 @@
       "owner": "CustomerService",
       "title": "客户",
       "controllerClass": "com.levin.oak.base.controller.BizCustomerController",
+      "method": "mineCreateAvailable",
+      "action": "新增我的客户",
+      "line": 87,
+      "parameters": [],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/customer-service.ts",
+      "owner": "CustomerService",
+      "title": "客户",
+      "controllerClass": "com.levin.oak.base.controller.BizCustomerController",
       "method": "list",
       "action": "查询列表",
-      "line": 87,
+      "line": 92,
       "parameters": [
         {
           "name": "params",
@@ -7202,7 +7228,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizCustomerController",
       "method": "quickAdd",
       "action": "快捷添加",
-      "line": 97,
+      "line": 102,
       "parameters": [
         {
           "name": "data",
@@ -7221,7 +7247,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizCustomerController",
       "method": "quickAddMine",
       "action": "快捷添加",
-      "line": 106,
+      "line": 111,
       "parameters": [
         {
           "name": "data",
@@ -7240,7 +7266,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizCustomerController",
       "method": "retrieve",
       "action": "查看详情",
-      "line": 115,
+      "line": 120,
       "parameters": [
         {
           "name": "params",
@@ -7264,7 +7290,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizCustomerController",
       "method": "update",
       "action": "更新客户",
-      "line": 127,
+      "line": 132,
       "parameters": [
         {
           "name": "data",
@@ -12875,9 +12901,22 @@
       "owner": "LegalSubjectService",
       "title": "法律主体",
       "controllerClass": "com.levin.oak.base.controller.BizLegalSubjectController",
+      "method": "mineCreateAvailable",
+      "action": "新增我的法律主体",
+      "line": 74,
+      "parameters": [],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/legal-subject-service.ts",
+      "owner": "LegalSubjectService",
+      "title": "法律主体",
+      "controllerClass": "com.levin.oak.base.controller.BizLegalSubjectController",
       "method": "delete",
       "action": "删除",
-      "line": 74,
+      "line": 79,
       "parameters": [
         {
           "name": "params",
@@ -12901,7 +12940,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizLegalSubjectController",
       "method": "list",
       "action": "查询列表",
-      "line": 84,
+      "line": 89,
       "parameters": [
         {
           "name": "params",
@@ -12925,7 +12964,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizLegalSubjectController",
       "method": "rejectCertification",
       "action": "认证拒绝",
-      "line": 96,
+      "line": 101,
       "parameters": [
         {
           "name": "data",
@@ -12949,7 +12988,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizLegalSubjectController",
       "method": "retrieve",
       "action": "查看详情",
-      "line": 106,
+      "line": 111,
       "parameters": [
         {
           "name": "params",
@@ -12973,7 +13012,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizLegalSubjectController",
       "method": "revokeCertification",
       "action": "撤销认证",
-      "line": 116,
+      "line": 121,
       "parameters": [
         {
           "name": "data",
@@ -12997,7 +13036,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizLegalSubjectController",
       "method": "submitCertification",
       "action": "提交认证",
-      "line": 126,
+      "line": 131,
       "parameters": [
         {
           "name": "data",
@@ -13021,7 +13060,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizLegalSubjectController",
       "method": "update",
       "action": "更新",
-      "line": 136,
+      "line": 141,
       "parameters": [
         {
           "name": "data",
@@ -20518,9 +20557,22 @@
       "owner": "SupplierPartnerService",
       "title": "供应伙伴",
       "controllerClass": "com.levin.oak.base.controller.BizSupplierPartnerController",
+      "method": "mineCreateAvailable",
+      "action": "新增我的供应伙伴",
+      "line": 91,
+      "parameters": [],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/supplier-partner-service.ts",
+      "owner": "SupplierPartnerService",
+      "title": "供应伙伴",
+      "controllerClass": "com.levin.oak.base.controller.BizSupplierPartnerController",
       "method": "list",
       "action": "查询列表",
-      "line": 91,
+      "line": 96,
       "parameters": [
         {
           "name": "params",
@@ -20544,7 +20596,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizSupplierPartnerController",
       "method": "quickAdd",
       "action": "快捷添加",
-      "line": 103,
+      "line": 108,
       "parameters": [
         {
           "name": "data",
@@ -20563,7 +20615,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizSupplierPartnerController",
       "method": "quickAddMine",
       "action": "快捷添加",
-      "line": 112,
+      "line": 117,
       "parameters": [
         {
           "name": "data",
@@ -20582,7 +20634,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizSupplierPartnerController",
       "method": "retrieve",
       "action": "查看详情",
-      "line": 121,
+      "line": 126,
       "parameters": [
         {
           "name": "params",
@@ -20606,7 +20658,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizSupplierPartnerController",
       "method": "update",
       "action": "更新供应伙伴",
-      "line": 133,
+      "line": 138,
       "parameters": [
         {
           "name": "data",

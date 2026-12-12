@@ -9,6 +9,7 @@ import { Button } from 'ant-design-vue';
 
 import { legalSubjectService } from '../../api/legal-subject-service';
 import { createModeFields } from '../create-mode-fields';
+import { useMineCreateAvailability } from '../use-mine-create-availability';
 import CrudPage from '../crud-page.vue';
 import { buildCertificationActionPayload } from './certification-payload';
 import { legalSubjectPageCrudConfig } from './config';
@@ -18,11 +19,19 @@ import OwnershipCreateSelector from '../partner/ownership-create-selector.vue';
 
 type LegalSubjectRecord = Record<string, any>;
 const { hasPermission } = useRbacAccess();
+const { available: mineAvailable, refresh: refreshMine } = useMineCreateAvailability(
+  () => hasPermission(buildApiMethodPermissions(legalSubjectService, 'createMine')),
+  () => legalSubjectService.mineCreateAvailable(),
+);
 const ownershipFields = ownershipSelectorFields(legalSubjectOwnershipGroups);
 const mineMode = ref(false);
 
 // 两个普通建档按钮复用同一表单，但创建路径与可填写的参与方字段各自独立。
-function openCreateMode(mine: boolean, openCreate: () => void) {
+async function openCreateMode(mine: boolean, openCreate: () => void) {
+  if (mine) {
+    await refreshMine();
+    if (!mineAvailable.value) return;
+  }
   mineMode.value = mine;
   openCreate();
 }
@@ -37,6 +46,10 @@ function canFireCertificationEvent(record: LegalSubjectRecord, event: string) {
 
 const pageConfig = computed<CrudPageConfig>(() => ({
   ...legalSubjectPageCrudConfig,
+  afterSave: async (context) => {
+    try { return await legalSubjectPageCrudConfig.afterSave?.(context); }
+    finally { void refreshMine(); }
+  },
   createButtonVisible: false,
   createPath: () =>
     mineMode.value ? '/LegalSubject/createMine' : '/LegalSubject/create',
@@ -49,7 +62,7 @@ const pageConfig = computed<CrudPageConfig>(() => ({
     ...(legalSubjectPageCrudConfig.listOperations || []),
     {
       key: 'LegalSubject:createMine',
-      label: '新增我的法律主体',
+      label: '新增我的',
       placement: 'left',
     },
     { key: 'LegalSubject:createBusiness', label: '新增', placement: 'left' },
@@ -130,14 +143,14 @@ const pageConfig = computed<CrudPageConfig>(() => ({
       <!-- 主体方由服务端确认，商务对接方只在普通新增表单中选择。 -->
       <Button
         v-if="
-          isListOperationVisible('LegalSubject:createMine') &&
+          mineAvailable && isListOperationVisible('LegalSubject:createMine') &&
           hasPermission(
             buildApiMethodPermissions(legalSubjectService, 'createMine'),
           )
         "
         type="primary"
         @click="openCreateMode(true, openCreate)"
-        >新增我的法律主体</Button
+        >新增我的</Button
       >
       <Button
         v-if="

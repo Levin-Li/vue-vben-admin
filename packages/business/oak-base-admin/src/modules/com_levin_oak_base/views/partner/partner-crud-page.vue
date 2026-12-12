@@ -14,6 +14,7 @@ import { Button } from 'ant-design-vue';
 
 import CrudPage from '../crud-page.vue';
 import { createModeFields } from '../create-mode-fields';
+import { useMineCreateAvailability } from '../use-mine-create-availability';
 import { partnerCertificationActions } from './certification-actions';
 import CertificationLogModal from './certification-log-modal.vue';
 import {
@@ -37,13 +38,21 @@ const props = defineProps<{
 const ownershipFields = ownershipSelectorFields(partnerOwnershipGroups);
 const userStore = useUserStore();
 const { hasPermission } = useRbacAccess();
+const { available: mineAvailable, refresh: refreshMine } = useMineCreateAvailability(
+  () => Boolean(props.quickTarget) && hasPermission(buildApiMethodPermissions(props.config.apiService, 'createMine')),
+  () => (props.quickTarget === 'SupplierPartner' ? supplierPartnerService : channelPartnerService).mineCreateAvailable(),
+);
 const requireTenant = computed(() => isPlatformUser(userStore.userInfo));
 const mineMode = ref(false);
 const logOpen = ref(false);
 const logItems = ref<ReturnType<typeof buildPartnerCertificationLog>>([]);
 
 // 普通建档只选择商务对接方；“新增我的”主体方由服务端确认。
-function openCreateMode(mine: boolean, openCreate: () => void) {
+async function openCreateMode(mine: boolean, openCreate: () => void) {
+  if (mine) {
+    await refreshMine();
+    if (!mineAvailable.value) return;
+  }
   mineMode.value = mine;
   openCreate();
 }
@@ -51,6 +60,10 @@ function openCreateMode(mine: boolean, openCreate: () => void) {
 // 两类伙伴页面保留独立配置，共用认证事件与日志的局部交互。
 const pageConfig = computed<CrudPageConfig>(() => ({
   ...props.config,
+  afterSave: async (context) => {
+    try { return await props.config.afterSave?.(context); }
+    finally { void refreshMine(); }
+  },
   createButtonVisible: false,
   // 仅个人供应伙伴建档标明自身信息，保留其他模式的原有标题。
   createFormTitle:
@@ -64,11 +77,11 @@ const pageConfig = computed<CrudPageConfig>(() => ({
   fields: ownershipFieldsReadOnlyOnEdit(createModeFields(props.config.fields, mineMode.value), partnerOwnershipGroups),
   listOperations: [
     ...(props.config.listOperations || []),
-    ...(props.quickTarget === 'SupplierPartner'
+    ...(props.quickTarget
       ? [
           {
             key: `${props.quickTarget}:createMine`,
-            label: '新增我的供应伙伴',
+            label: '新增我的',
             placement: 'left' as const,
           },
         ]
@@ -129,7 +142,7 @@ const pageConfig = computed<CrudPageConfig>(() => ({
       />
       <Button
         v-if="
-          quickTarget === 'SupplierPartner' &&
+          quickTarget && mineAvailable &&
           isListOperationVisible(`${quickTarget}:createMine`) &&
           hasPermission(
             buildApiMethodPermissions(config.apiService, 'createMine'),
@@ -137,7 +150,7 @@ const pageConfig = computed<CrudPageConfig>(() => ({
         "
         type="primary"
         @click="openCreateMode(true, openCreate)"
-        >新增我的供应伙伴</Button
+        >新增我的</Button
       >
       <Button
         v-if="
