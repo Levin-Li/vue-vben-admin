@@ -21,17 +21,18 @@ export function useLayoutContentStyle() {
   let resizeObserver: null | ResizeObserver = null;
   const contentElement = ref<HTMLDivElement | null>(null);
   const visibleDomRect = ref<null | VisibleDomRect>(null);
+  const contentScale = ref({ x: 1, y: 1 });
   const contentHeight = useCssVar(CSS_VARIABLE_LAYOUT_CONTENT_HEIGHT);
   const contentWidth = useCssVar(CSS_VARIABLE_LAYOUT_CONTENT_WIDTH);
 
   const overlayStyle = computed((): CSSProperties => {
     const { height, left, top, width } = visibleDomRect.value ?? {};
     return {
-      height: `${height}px`,
-      left: `${left}px`,
+      height: `${(height || 0) / contentScale.value.y}px`,
+      left: `${(left || 0) / contentScale.value.x}px`,
       position: 'fixed',
-      top: `${top}px`,
-      width: `${width}px`,
+      top: `${(top || 0) / contentScale.value.y}px`,
+      width: `${(width || 0) / contentScale.value.x}px`,
       zIndex: 150,
     };
   });
@@ -40,6 +41,14 @@ export function useLayoutContentStyle() {
     (_entries: ResizeObserverEntry[]) => {
       const element = contentElement.value;
       visibleDomRect.value = getElementVisibleRect(element);
+      const rect = element?.getBoundingClientRect();
+      const scaleX =
+        element?.offsetWidth && rect ? rect.width / element.offsetWidth : 1;
+      const scaleY =
+        element?.offsetHeight && rect
+          ? rect.height / element.offsetHeight
+          : scaleX;
+      contentScale.value = { x: scaleX || 1, y: scaleY || 1 };
       const style = element ? getComputedStyle(element) : null;
       // 页面使用内容盒高度，遮罩继续覆盖包含内边距和边框的可见外框。
       const verticalInset = style
@@ -48,22 +57,25 @@ export function useLayoutContentStyle() {
           (Number.parseFloat(style.borderTopWidth) || 0) +
           (Number.parseFloat(style.borderBottomWidth) || 0)
         : 0;
-      contentHeight.value = `${Math.max(0, visibleDomRect.value.height - verticalInset)}px`;
-      contentWidth.value = `${visibleDomRect.value.width}px`;
+      contentHeight.value = `${Math.max(0, visibleDomRect.value.height / contentScale.value.y - verticalInset)}px`;
+      contentWidth.value = `${visibleDomRect.value.width / contentScale.value.x}px`;
     },
     16,
   );
+  const onScaleChange = () => debouncedCalcHeight([]);
 
   onMounted(() => {
     if (contentElement.value && !resizeObserver) {
       resizeObserver = new ResizeObserver(debouncedCalcHeight);
       resizeObserver.observe(contentElement.value);
     }
+    window.addEventListener('admin-interface-scale-change', onScaleChange);
   });
 
   onUnmounted(() => {
     resizeObserver?.disconnect();
     resizeObserver = null;
+    window.removeEventListener('admin-interface-scale-change', onScaleChange);
   });
 
   return { contentElement, overlayStyle, visibleDomRect };

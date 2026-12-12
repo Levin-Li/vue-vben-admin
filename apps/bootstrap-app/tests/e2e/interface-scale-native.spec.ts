@@ -43,7 +43,7 @@ test('浏览器自身缩放与应用倍率组合时不误判设备像素', async
     );
     await page.goto(fixtureUrl);
     await expect(page.locator('.ant-select-selection-item').first()).toHaveText(
-      '自动 100%',
+      '自动（当前 100%）',
     );
     await page.bringToFront();
     const factor = await worker.evaluate(async () => {
@@ -61,13 +61,23 @@ test('浏览器自身缩放与应用倍率组合时不误判设备像素', async
     await expect.poll(() => page.evaluate(() => innerWidth)).toBe(3072);
     await expect
       .poll(() => page.evaluate(() => document.documentElement.style.zoom))
-      .toBe('1.5');
-    await page.setViewportSize({ width: 1920, height: 1080 });
+      .toBe('1.6');
+    await page.setViewportSize({ width: 2880, height: 1620 });
     await expect
       .poll(() => page.evaluate(() => document.documentElement.style.zoom))
-      .toBe('1');
-    await page.locator('.ant-select').first().click();
-    await page.getByText('120%', { exact: true }).last().click();
+      .toBe('1.2');
+    await page.locator('.ant-select[aria-label="界面大小模式"]').click();
+    await page
+      .locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)')
+      .last()
+      .getByText('自定义', { exact: true })
+      .click();
+    await page.locator('.ant-select[aria-label="自定义比例"]').click();
+    await page
+      .locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)')
+      .last()
+      .getByText('120%', { exact: true })
+      .click();
     await expect
       .poll(() => page.evaluate(() => document.documentElement.style.zoom))
       .toBe('1.2');

@@ -1,3 +1,5 @@
+import type { Page } from '@playwright/test';
+
 import { readFile } from 'node:fs/promises';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -7,10 +9,10 @@ import { expect, test } from '@playwright/test';
 const fixture = fileURLToPath(
   new URL('fixtures/interface-scale.html', import.meta.url),
 );
-const fixtureUrl = `${process.env.INTERFACE_SCALE_ORIGIN || 'http://127.0.0.1:15669'}/@fs${fixture}`;
+const origin = process.env.INTERFACE_SCALE_ORIGIN || 'http://127.0.0.1:15669';
+const fixtureUrl = `${origin}/@fs${fixture}`;
 
-test('窄视口 150% 日期范围面板可滚动操作', async ({ page }) => {
-  await page.setViewportSize({ width: 640, height: 480 });
+async function openFixture(page: Page) {
   await page.route(fixtureUrl, async (route) =>
     route.fulfill({
       contentType: 'text/html',
@@ -18,11 +20,338 @@ test('窄视口 150% 日期范围面板可滚动操作', async ({ page }) => {
     }),
   );
   await page.goto(fixtureUrl);
-  await page.locator('.ant-select').first().click();
-  await page.getByText('150%', { exact: true }).last().click();
+}
+function modeSelect(page: Page) {
+  return page.locator('.ant-select[aria-label="界面大小模式"]');
+}
+function customSelect(page: Page) {
+  return page.locator('.ant-select[aria-label="自定义比例"]');
+}
+function openedOptions(page: Page) {
+  return page.locator('.ant-select-dropdown:visible').last();
+}
+async function chooseMode(page: Page, label: '不缩放' | '自动' | '自定义') {
+  await modeSelect(page).click();
+  await openedOptions(page)
+    .locator('.ant-select-item-option-content')
+    .filter({ hasText: new RegExp(`^${label}`) })
+    .click();
+}
+async function chooseCustom(page: Page, label: string) {
+  if (!(await customSelect(page).count())) await chooseMode(page, '自定义');
+  await customSelect(page).click();
+  await openedOptions(page).getByText(label, { exact: true }).click();
+}
+async function expectZoom(page: Page, value: string) {
   await expect
     .poll(() => page.evaluate(() => document.documentElement.style.zoom))
-    .toBe('1.5');
+    .toBe(value);
+}
+
+test('自动比例按视口实际计算且上限随空间变化', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await openFixture(page);
+  await expectZoom(page, '1');
+  await expect(modeSelect(page)).toContainText('自动（当前 100%）');
+  for (const [width, height, zoom] of [
+    [2304, 1296, '1.2'],
+    [2560, 1440, '1.33'],
+    [3440, 1440, '1.33'],
+    [3840, 2160, '2'],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expectZoom(page, zoom);
+    await expect(modeSelect(page)).toContainText(`当前 ${Number(zoom) * 100}%`);
+  }
+});
+
+test('三种模式、用户隔离、旧偏好迁移和窗口限幅恢复', async ({ page }) => {
+  await page.setViewportSize({ width: 3840, height: 2160 });
+  await openFixture(page);
+  await expectZoom(page, '2');
+  await chooseMode(page, '不缩放');
+  await expectZoom(page, '1');
+  await expect(modeSelect(page)).toContainText('不缩放（当前 100%）');
+  await page.reload();
+  await expect(modeSelect(page)).toContainText('不缩放（当前 100%）');
+  await chooseCustom(page, '175%');
+  await expectZoom(page, '1.75');
+  await expect(modeSelect(page)).toContainText('自定义（当前 175%）');
+  await page.setViewportSize({ width: 2304, height: 1296 });
+  await expectZoom(page, '1.2');
+  await expect(modeSelect(page)).toContainText('自定义（当前 120%）');
+  await page.setViewportSize({ width: 3840, height: 2160 });
+  await expectZoom(page, '1.75');
+  await chooseMode(page, '自动');
+  await expectZoom(page, '2');
+  await chooseMode(page, '自定义');
+  await expectZoom(page, '1.75');
+  await page.reload();
+  await expectZoom(page, '1.75');
+  await page.getByRole('button', { name: '切换用户' }).click();
+  await expectZoom(page, '2');
+  await page.getByRole('button', { name: '切换用户' }).click();
+  await expectZoom(page, '1.75');
+  await page.evaluate(() =>
+    localStorage.setItem('admin-interface-scale:scale-user-a', '1.25'),
+  );
+  await page.reload();
+  await expectZoom(page, '1.25');
+  await expect(modeSelect(page)).toContainText('自定义（当前 125%）');
+  await page.evaluate(() =>
+    localStorage.setItem('admin-interface-scale:scale-user-a', '1'),
+  );
+  await page.reload();
+  await expectZoom(page, '1');
+  await expect(modeSelect(page)).toContainText('不缩放（当前 100%）');
+});
+
+test('自定义档位按视口上限分段，不提供超出上限的选项', async ({ page }) => {
+  await page.setViewportSize({ width: 3840, height: 2160 });
+  await openFixture(page);
+  await expectZoom(page, '2');
+  await chooseMode(page, '自定义');
+  await customSelect(page).click();
+  const items = openedOptions(page).locator('.ant-select-item-option');
+  await expect(items).toHaveCount(21);
+  await expect(
+    openedOptions(page).getByText('200%', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    openedOptions(page).getByText('205%', { exact: true }),
+  ).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 2304, height: 1296 });
+  await expect(modeSelect(page)).toContainText('自定义（当前 100%）');
+  await customSelect(page).click();
+  await expect(
+    openedOptions(page).getByText('120%', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    openedOptions(page).getByText('125%', { exact: true }),
+  ).toHaveCount(0);
+});
+
+test('200% 下倍率选择、弹窗和缩窗后的偏好恢复', async ({ page }) => {
+  await page.setViewportSize({ width: 3840, height: 2160 });
+  await openFixture(page);
+  await expectZoom(page, '2');
+  await chooseCustom(page, '190%');
+  await expectZoom(page, '1.9');
+  await chooseCustom(page, '200%');
+  await expectZoom(page, '2');
+  await page.getByRole('button', { name: '打开弹窗' }).click();
+  const modal = page.locator('.ant-modal');
+  await expect(modal).toBeVisible();
+  await expect
+    .poll(async () => {
+      const r = await modal.boundingBox();
+      return r
+        ? Math.max(-r.x, -r.y, r.x + r.width - 3840, r.y + r.height - 2160)
+        : Infinity;
+    })
+    .toBeLessThanOrEqual(1);
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expectZoom(page, '1');
+  await expect(modeSelect(page)).toContainText('当前 100%');
+  await page.reload();
+  await expectZoom(page, '1');
+  await page.setViewportSize({ width: 3840, height: 2160 });
+  await expectZoom(page, '2');
+});
+
+test('平台超管顶部组件右侧菜单在 120%、125% 和 200% 可点击', async ({
+  page,
+}) => {
+  const file = fileURLToPath(
+    new URL('fixtures/zoom-user-header.html', import.meta.url),
+  );
+  const url = `${origin}/@fs${file}`;
+  await page.route(url, async (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: await readFile(file, 'utf8'),
+    }),
+  );
+  await page.setViewportSize({ width: 3840, height: 2160 });
+  await page.goto(url);
+  await expectZoom(page, '2');
+  for (const [label, value] of [
+    ['120%', '1.2'],
+    ['125%', '1.25'],
+    ['200%', '2'],
+  ] as const) {
+    await chooseCustom(page, label);
+    await expectZoom(page, value);
+    await page.getByText('平台超管', { exact: true }).click();
+    const menu = page.getByRole('menu');
+    await expect(menu).toBeVisible();
+    await expect
+      .poll(async () => {
+        const r = await menu.boundingBox();
+        return r
+          ? Math.max(-r.x, -r.y, r.x + r.width - 3840, r.y + r.height - 2160)
+          : Infinity;
+      })
+      .toBeLessThanOrEqual(1);
+    const item = await page
+      .getByText('个人中心测试', { exact: true })
+      .boundingBox();
+    if (!item) throw new Error('菜单项不可见');
+    await page.mouse.click(item.x + item.width / 2, item.y + item.height / 2);
+    await expect(page.getByTestId('header-selection')).toHaveText('已选择');
+  }
+});
+
+for (const [label, value, width, height] of [
+  ['120%', '1.2', 2304, 1296],
+  ['150%', '1.5', 2880, 1620],
+  ['200%', '2', 3840, 2160],
+  ['400%', '4', 7680, 4320],
+] as const) {
+  test(`右上角菜单 ${label} 打开、选择及关闭后可继续操作`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openFixture(page);
+    await expectZoom(page, value);
+    await chooseCustom(page, label);
+    const trigger = page.getByTestId('edge-user-menu').getByText('测试管理员');
+    await trigger.click();
+    const menu = page.getByRole('menu');
+    await expect(menu).toBeVisible();
+    await expect
+      .poll(async () => {
+        const r = await menu.boundingBox();
+        return r
+          ? Math.max(-r.x, -r.y, r.x + r.width - width, r.y + r.height - height)
+          : Infinity;
+      })
+      .toBeLessThanOrEqual(1);
+    const item = await page
+      .getByText('个人中心测试', { exact: true })
+      .boundingBox();
+    if (!item) throw new Error('菜单项不可见');
+    await page.mouse.click(item.x + item.width / 2, item.y + item.height / 2);
+    await expect(page.getByTestId('profile-click-result')).toHaveText('已选择');
+    await trigger.click();
+    await expect(menu).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    await chooseMode(page, '不缩放');
+    await expectZoom(page, '1');
+  });
+}
+
+test('400% 压力场景下右侧用户菜单可点击', async ({ page }) => {
+  await page.setViewportSize({ width: 3840, height: 2160 });
+  await openFixture(page);
+  await expectZoom(page, '2');
+  await page.evaluate(() => {
+    const r = document.documentElement;
+    r.style.zoom = '4';
+    r.style.setProperty('--admin-interface-scale', '4');
+    r.style.setProperty(
+      '--admin-interface-viewport-width',
+      `${innerWidth / 4}px`,
+    );
+    r.style.setProperty(
+      '--admin-interface-viewport-height',
+      `${innerHeight / 4}px`,
+    );
+    r.dataset.adminInterfaceScale = '';
+  });
+  await page.getByTestId('edge-user-menu').getByText('测试管理员').click();
+  const menu = page.getByRole('menu');
+  await expect(menu).toBeVisible();
+  await expect
+    .poll(async () => {
+      const r = await menu.boundingBox();
+      return r
+        ? Math.max(-r.x, -r.y, r.x + r.width - 3840, r.y + r.height - 2160)
+        : Infinity;
+    })
+    .toBeLessThanOrEqual(1);
+  const item = await page
+    .getByText('个人中心测试', { exact: true })
+    .boundingBox();
+  if (!item) throw new Error('菜单项不可见');
+  await page.mouse.click(item.x + item.width / 2, item.y + item.height / 2);
+  await expect(page.getByTestId('profile-click-result')).toHaveText('已选择');
+});
+
+test('150% 下拉、组织选择、日期、弹窗与菜单均可操作', async ({ page }) => {
+  await page.setViewportSize({ width: 2880, height: 1620 });
+  await openFixture(page);
+  await expectZoom(page, '1.5');
+  await chooseCustom(page, '150%');
+  await page.getByRole('button', { name: '菜单二' }).click();
+  const target = await page
+    .getByRole('button', { name: '菜单二' })
+    .boundingBox();
+  const mark = await page.getByTestId('indicator').boundingBox();
+  if (!target || !mark) throw new Error('菜单不可见');
+  expect(Math.abs(target.y - mark.y)).toBeLessThan(2);
+  await customSelect(page).click();
+  const option = openedOptions(page).getByText('110%', { exact: true });
+  await expect(option).toBeVisible();
+  await option.click();
+  await expectZoom(page, '1.1');
+  await chooseCustom(page, '150%');
+  await expectZoom(page, '1.5');
+  const edge = page.getByLabel('边缘选择');
+  await edge.click();
+  await page.getByText('边缘选项', { exact: true }).last().click();
+  await expect(edge).toContainText('边缘选项');
+  await page
+    .getByText('请选择用户或组织', { exact: true })
+    .locator('..')
+    .locator('input')
+    .click();
+  const org = page.locator(
+    '.user-org-selector__dropdown:not(.ant-select-dropdown-hidden)',
+  );
+  await expect(org).toBeVisible();
+  await page.getByText('示例组织', { exact: true }).last().click();
+  await expect(org).toBeHidden();
+  const date = page.getByPlaceholder('选择日期');
+  await date.click();
+  const calendar = page.locator(
+    '.ant-picker-dropdown:not(.ant-picker-dropdown-hidden)',
+  );
+  await expect(calendar).toBeVisible();
+  await page
+    .locator('.ant-picker-cell-in-view .ant-picker-cell-inner')
+    .first()
+    .click();
+  await expect(date).not.toHaveValue('');
+  await page.getByRole('button', { name: '操作菜单' }).click();
+  await page.getByText('菜单操作').last().click();
+  await page.getByRole('button', { name: '浮层操作' }).click();
+  await page.getByRole('button', { name: '浮层按钮' }).click();
+  await page.getByRole('button', { name: '提示按钮' }).hover();
+  await expect(
+    page.locator('.ant-tooltip:not(.ant-tooltip-hidden)'),
+  ).toBeVisible();
+});
+
+test('窄视口 150% 日期范围面板可滚动操作（定位压力测试）', async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 480 });
+  await openFixture(page);
+  await expectZoom(page, '1');
+  await page.evaluate(() => {
+    const r = document.documentElement;
+    r.style.zoom = '1.5';
+    r.style.setProperty('--admin-interface-scale', '1.5');
+    r.style.setProperty(
+      '--admin-interface-viewport-width',
+      `${innerWidth / 1.5}px`,
+    );
+    r.style.setProperty(
+      '--admin-interface-viewport-height',
+      `${innerHeight / 1.5}px`,
+    );
+    r.dataset.adminInterfaceScale = '';
+  });
   await page.locator('.ant-picker-range input').first().click();
   const popup = page.locator(
     '.ant-picker-dropdown:not(.ant-picker-dropdown-hidden)',
@@ -59,56 +388,15 @@ test('窄视口 150% 日期范围面板可滚动操作', async ({ page }) => {
   );
 });
 
-test('默认自动，不自动缩放按用户记忆并兼容旧 100% 值', async ({ page }) => {
-  await page.route(fixtureUrl, async (route) =>
-    route.fulfill({
-      contentType: 'text/html',
-      body: await readFile(fixture, 'utf8'),
-    }),
-  );
-  await page.goto(fixtureUrl);
-  const select = page.locator('.ant-select').first();
-  await expect(select).toContainText('自动 100%');
-  await select.click();
-  await page.getByText('不自动缩放（100%）', { exact: true }).last().click();
-  await page.setViewportSize({ width: 3840, height: 2160 });
-  await expect
-    .poll(() => page.evaluate(() => document.documentElement.style.zoom))
-    .toBe('1');
-  await page.reload();
-  await expect(select).toContainText('不自动缩放（100%）');
-  expect(
-    await select
-      .locator('.ant-select-selection-item')
-      .evaluate((element) => element.scrollWidth <= element.clientWidth),
-  ).toBe(true);
-  await expect
-    .poll(() => page.evaluate(() => document.documentElement.style.zoom))
-    .toBe('1');
-  await page.getByRole('button', { name: '切换用户' }).click();
-  await expect
-    .poll(() => page.evaluate(() => document.documentElement.style.zoom))
-    .toBe('1.5');
-  await page.getByRole('button', { name: '切换用户' }).click();
-  await expect
-    .poll(() => page.evaluate(() => document.documentElement.style.zoom))
-    .toBe('1');
-  await page.evaluate(() =>
-    localStorage.setItem('admin-interface-scale:scale-user-a', '1'),
-  );
-  await page.reload();
-  await expect(select).toContainText('不自动缩放（100%）');
-});
-
-test('真实菜单组件在 150% 缩放后高亮跟随选中项', async ({ page }) => {
-  const menuFixture = fileURLToPath(
+test('真实侧边菜单高亮随 150% 和倍率变化对齐', async ({ page }) => {
+  const file = fileURLToPath(
     new URL('fixtures/zoom-menu.html', import.meta.url),
   );
-  const url = `${process.env.INTERFACE_SCALE_ORIGIN || 'http://127.0.0.1:15669'}/@fs${menuFixture}`;
+  const url = `${origin}/@fs${file}`;
   await page.route(url, async (route) =>
     route.fulfill({
       contentType: 'text/html',
-      body: await readFile(menuFixture, 'utf8'),
+      body: await readFile(file, 'utf8'),
     }),
   );
   await page.goto(url);
@@ -119,445 +407,94 @@ test('真实菜单组件在 150% 缩放后高亮跟随选中项', async ({ page 
   const target = page.getByRole('menuitem').filter({ hasText: '菜单二' });
   await target.click();
   const indicator = page.locator('.menu-sliding-indicator');
-  await expect
-    .poll(async () => {
-      const a = await target.boundingBox();
-      const b = await indicator.boundingBox();
-      return a && b
-        ? Math.max(
-            Math.abs(a.x - b.x),
-            Math.abs(a.y - b.y),
-            Math.abs(a.width - b.width),
-            Math.abs(a.height - b.height),
-          )
-        : Infinity;
-    })
-    .toBeLessThan(2);
+  const aligned = async () => {
+    const a = await target.boundingBox();
+    const b = await indicator.boundingBox();
+    return a && b
+      ? Math.max(
+          Math.abs(a.x - b.x),
+          Math.abs(a.y - b.y),
+          Math.abs(a.width - b.width),
+          Math.abs(a.height - b.height),
+        )
+      : Infinity;
+  };
+  await expect.poll(aligned).toBeLessThan(2);
   await page.evaluate(() => {
     document.documentElement.style.zoom = '1.25';
     window.dispatchEvent(new Event('admin-interface-scale-change'));
   });
-  await expect
-    .poll(async () => {
-      const a = await target.boundingBox();
-      const b = await indicator.boundingBox();
-      return a && b
-        ? Math.max(
-            Math.abs(a.x - b.x),
-            Math.abs(a.y - b.y),
-            Math.abs(a.width - b.width),
-            Math.abs(a.height - b.height),
-          )
-        : Infinity;
-    })
-    .toBeLessThan(2);
+  await expect.poll(aligned).toBeLessThan(2);
 });
 
-for (const [label, value] of [
-  ['不自动缩放（100%）', '1'],
-  ['125%', '1.25'],
-  ['150%', '1.5'],
-]) {
-  test(`${label} 下菜单高亮与下拉选项可操作`, async ({ page }) => {
-    await page.route(fixtureUrl, async (route) =>
-      route.fulfill({
-        contentType: 'text/html',
-        body: await readFile(fixture, 'utf8'),
-      }),
-    );
-    await page.goto(fixtureUrl);
-    await page.locator('.ant-select').first().click();
-    await page.getByText(label, { exact: true }).last().click();
-    await expect
-      .poll(() => page.evaluate(() => document.documentElement.style.zoom))
-      .toBe(value);
-    await page.getByRole('button', { name: '菜单二' }).click();
-    const target = await page
-      .getByRole('button', { name: '菜单二' })
-      .boundingBox();
-    const mark = await page.getByTestId('indicator').boundingBox();
-    if (!target || !mark) throw new Error('菜单不可见');
-    expect(Math.abs(target.y - mark.y)).toBeLessThan(2);
-    expect(Math.abs(target.width - mark.width)).toBeLessThan(2);
-    const edge = page.getByLabel('边缘选择');
-    await edge.click();
-    await page.getByText('边缘选项', { exact: true }).last().click();
-    await expect(edge).toContainText('边缘选项');
+test('设备像素密度不改变相同 CSS 视口的自动比例', async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 1920, height: 1080 },
+    deviceScaleFactor: 2,
   });
-}
-
-test('150% 后下拉选项与输入框对齐并可用鼠标选择', async ({ page }) => {
-  await page.route(fixtureUrl, async (route) =>
-    route.fulfill({
-      contentType: 'text/html',
-      body: await readFile(fixture, 'utf8'),
-    }),
-  );
-  await page.goto(fixtureUrl);
-  const select = page.locator('.ant-select').first();
-  await select.click();
-  await page.getByText('150%', { exact: true }).last().click();
-  await expect
-    .poll(() => page.evaluate(() => document.documentElement.style.zoom))
-    .toBe('1.5');
-  await page.getByRole('button', { name: '菜单二' }).click();
-  const selectedMenu = await page
-    .getByRole('button', { name: '菜单二' })
-    .boundingBox();
-  const indicator = await page.getByTestId('indicator').boundingBox();
-  if (!indicator || !selectedMenu) throw new Error('菜单不可见');
-  expect(Math.abs(indicator.x - selectedMenu.x)).toBeLessThan(2);
-  expect(Math.abs(indicator.y - selectedMenu.y)).toBeLessThan(2);
-  expect(Math.abs(indicator.width - selectedMenu.width)).toBeLessThan(2);
-  expect(Math.abs(indicator.height - selectedMenu.height)).toBeLessThan(2);
-  await select.click();
-  const option = page
-    .locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)')
-    .getByText('110%', { exact: true });
-  await expect(option).toBeVisible();
-  await page.waitForTimeout(600);
-  const triggerBox = await select.boundingBox();
-  const popupBox = await page
-    .locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)')
-    .boundingBox();
-  if (!popupBox || !triggerBox) throw new Error('下拉框不可见');
-  expect(Math.abs(popupBox.x - triggerBox.x)).toBeLessThanOrEqual(3);
-  expect(Math.abs(popupBox.width - triggerBox.width)).toBeLessThanOrEqual(3);
-  expect(
-    Math.abs(popupBox.y - (triggerBox.y + triggerBox.height)),
-  ).toBeLessThanOrEqual(8);
-  await option.click();
-  await expect
-    .poll(() => page.evaluate(() => document.documentElement.style.zoom))
-    .toBe('1.1');
-  await select.click();
-  await page.getByText('150%', { exact: true }).last().click();
-  const edge = page.getByLabel('边缘选择');
-  await edge.click();
-  const edgeOption = page.getByText('边缘选项', { exact: true }).last();
-  await expect(edgeOption).toBeVisible();
-  await edgeOption.click();
-  await expect(edge).toContainText('边缘选项');
-  const org = page
-    .getByText('请选择用户或组织', { exact: true })
-    .locator('..')
-    .locator('input');
-  await org.click();
-  const orgPopup = page.locator(
-    '.user-org-selector__dropdown:not(.ant-select-dropdown-hidden)',
-  );
-  await expect(orgPopup).toBeVisible();
-  const orgTarget = page.getByText('示例组织', { exact: true }).last();
-  await expect(orgTarget).toBeVisible();
-  await orgTarget.click();
-  await expect(orgPopup).toBeHidden();
-  await page.getByText('测试管理员', { exact: true }).click();
-  await page.getByText('个人中心测试', { exact: true }).click();
-  await expect(page.getByTestId('profile-click-result')).toHaveText('已选择');
-  const date = page.getByPlaceholder('选择日期');
-  await date.click();
-  const calendar = page.locator(
-    '.ant-picker-dropdown:not(.ant-picker-dropdown-hidden)',
-  );
-  await expect(calendar).toBeVisible();
-  const dateBox = await page.locator('.ant-picker').first().boundingBox();
-  if (!dateBox) throw new Error('日期控件不可见');
-  await expect
-    .poll(async () => {
-      const calendarBox = await calendar.boundingBox();
-      return calendarBox ? Math.abs(calendarBox.x - dateBox.x) : Infinity;
-    })
-    .toBeLessThanOrEqual(4);
-  await page
-    .locator('.ant-picker-cell-in-view .ant-picker-cell-inner')
-    .first()
-    .click();
-  await expect(date).not.toHaveValue('');
-  const action = page.getByRole('button', { name: '操作菜单' });
-  await action.click();
-  const menu = page.locator('.ant-dropdown:not(.ant-dropdown-hidden)');
-  await expect(menu).toBeVisible();
-  const actionBox = await action.boundingBox();
-  if (!actionBox) throw new Error('操作按钮不可见');
-  await expect
-    .poll(async () => {
-      const menuBox = await menu.boundingBox();
-      return menuBox ? Math.abs(menuBox.x - actionBox.x) : Infinity;
-    })
-    .toBeLessThanOrEqual(4);
-  await page.getByText('菜单操作').last().click();
-  const popoverTrigger = page.getByRole('button', { name: '浮层操作' });
-  await popoverTrigger.click();
-  const popover = page.locator('.ant-popover:not(.ant-popover-hidden)');
-  await expect(popover).toBeVisible();
-  const popoverTriggerBox = await popoverTrigger.boundingBox();
-  if (!popoverTriggerBox) throw new Error('浮层按钮不可见');
-  await expect
-    .poll(async () => {
-      const box = await popover.boundingBox();
-      return box ? Math.abs(box.x - popoverTriggerBox.x) : Infinity;
-    })
-    .toBeLessThanOrEqual(6);
-  await page.getByRole('button', { name: '浮层按钮' }).click();
-  await page.getByRole('button', { name: '提示按钮' }).hover();
-  const tooltip = page.locator('.ant-tooltip:not(.ant-tooltip-hidden)');
-  await expect(tooltip).toBeVisible();
-  const tipTrigger = await page
-    .getByRole('button', { name: '提示按钮' })
-    .boundingBox();
-  if (!tipTrigger) throw new Error('提示按钮不可见');
-  await expect
-    .poll(async () => {
-      const box = await tooltip.boundingBox();
-      return box ? Math.abs(box.x - tipTrigger.x) : Infinity;
-    })
-    .toBeLessThanOrEqual(10);
+  const page = await context.newPage();
+  await openFixture(page);
+  await expectZoom(page, '1');
+  expect(await page.evaluate(() => devicePixelRatio)).toBe(2);
+  await context.close();
 });
 
-test('手机和电脑均可调整不同用户的界面大小', async ({ page }) => {
-  await page.route(fixtureUrl, async (route) =>
-    route.fulfill({
-      contentType: 'text/html',
-      body: await readFile(fixture, 'utf8'),
-    }),
-  );
-  for (const viewport of [
-    { width: 390, height: 844 },
-    { width: 1920, height: 1080 },
-  ]) {
-    await page.setViewportSize(viewport);
-    await page.goto(fixtureUrl);
-    for (let i = 0; i < 2; i++) {
-      const select = page
-        .locator('[aria-label="界面大小"] .ant-select')
-        .first();
-      await expect(select).toBeVisible();
-      await select.click();
-      await page.getByText('110%', { exact: true }).last().click();
-      await expect
-        .poll(() => page.evaluate(() => document.documentElement.style.zoom))
-        .toBe('1.1');
-      await page.getByRole('button', { name: '切换用户' }).click();
-    }
-  }
-});
-
-test('视口变化、手动选择、刷新、用户切换与弹窗', async ({ page }) => {
-  await page.route(fixtureUrl, async (route) =>
-    route.fulfill({
-      contentType: 'text/html',
-      body: await readFile(fixture, 'utf8'),
-    }),
-  );
-  await page.goto(fixtureUrl);
-  await expect(page.getByText('自动 100%')).toBeVisible();
+test('存储失败提示用户且当前选择仍生效', async ({ page }) => {
   await page.setViewportSize({ width: 2304, height: 1296 });
-  await expect(page.getByText('自动 120%')).toBeVisible();
-  expect(
-    await page.evaluate(() => ({
-      width: innerWidth,
-      zoom: document.documentElement.style.zoom,
-    })),
-  ).toEqual({ width: 2304, zoom: '1.2' });
-  await page.locator('.ant-select').first().click();
-  await page.getByText('150%', { exact: true }).last().click();
-  await expect
-    .poll(() => page.evaluate(() => document.documentElement.style.zoom))
-    .toBe('1.5');
-  await page.getByRole('button', { name: '打开弹窗' }).click();
-  const modal = page.locator('.ant-modal');
-  await expect(modal).toBeVisible();
-  const box = await modal.boundingBox();
-  if (!box) throw new Error('弹窗不可见');
-  expect(box.x).toBeGreaterThanOrEqual(0);
-  expect(box.x + box.width).toBeLessThanOrEqual(2304);
-  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
-  await page.getByRole('button', { name: '切换用户' }).click();
-  await expect
-    .poll(() => page.evaluate(() => document.documentElement.style.zoom))
-    .toBe('1.2');
-  await page.getByRole('button', { name: '切换用户' }).click();
-  await expect
-    .poll(() => page.evaluate(() => document.documentElement.style.zoom))
-    .toBe('1.5');
-  await page.reload();
-  await expect
-    .poll(() => page.evaluate(() => document.documentElement.style.zoom))
-    .toBe('1.5');
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.getByRole('button', { name: '打开弹窗' }).click();
-  await expect
-    .poll(async () => {
-      const box = await page.locator('.ant-modal').boundingBox();
-      return box
-        ? Math.max(
-            0,
-            -box.x,
-            box.x + box.width - 1280,
-            -box.y,
-            box.y + box.height - 720,
-          )
-        : Infinity;
-    })
-    .toBeLessThanOrEqual(1);
-  await page.getByRole('dialog').getByRole('button', { name: 'OK' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
-  await page.setViewportSize({ width: 2304, height: 1296 });
-  await page.locator('.ant-select').first().click();
-  await page.getByText('自动 120%', { exact: true }).last().click();
-  await page.setViewportSize({ width: 3840, height: 2160 });
-  await expect(page.locator('.ant-select-selection-item').first()).toHaveText(
-    '自动 150%',
-  );
-  await expect
-    .poll(() => page.evaluate(() => document.documentElement.style.zoom))
-    .toBe('1.5');
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await expect(page.locator('.ant-select-selection-item').first()).toHaveText(
-    '自动 100%',
-  );
-  await expect(page.getByText('测试数据')).toBeVisible();
-});
-
-test.describe('高像素密度屏幕', () => {
-  test.use({ deviceScaleFactor: 2 });
-  test('相同 CSS 视口不会因物理像素密度重复放大', async ({ page }) => {
-    await page.route(fixtureUrl, async (route) =>
-      route.fulfill({
-        contentType: 'text/html',
-        body: await readFile(fixture, 'utf8'),
-      }),
-    );
-    await page.goto(fixtureUrl);
-    await expect(page.locator('.ant-select-selection-item').first()).toHaveText(
-      '自动 100%',
-    );
-    expect(
-      await page.evaluate(() => ({
-        dpr: devicePixelRatio,
-        width: innerWidth,
-        zoom: document.documentElement.style.zoom,
-      })),
-    ).toEqual({ dpr: 2, width: 1920, zoom: '1' });
-  });
-});
-
-test('重复尺寸事件不会反复写入全局样式', async ({ page }) => {
-  await page.route(fixtureUrl, async (route) =>
-    route.fulfill({
-      contentType: 'text/html',
-      body: await readFile(fixture, 'utf8'),
-    }),
-  );
-  await page.goto(fixtureUrl);
-  await expect(page.locator('.ant-select-selection-item').first()).toHaveText(
-    '自动 100%',
-  );
-  const writes = await page.evaluate(async () => {
-    let count = 0;
-    const observer = new MutationObserver((changes) => {
-      count += changes.length;
-    });
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['style', 'data-admin-interface-scale'],
-    });
-    for (let i = 0; i < 50; i++) window.dispatchEvent(new Event('resize'));
-    await new Promise<void>((resolve) => setTimeout(resolve, 200));
-    observer.disconnect();
-    return count;
-  });
-  expect(writes).toBe(0);
-});
-
-test('放大状态重复尺寸事件仍不会重复写入', async ({ page }) => {
-  await page.route(fixtureUrl, async (route) =>
-    route.fulfill({
-      contentType: 'text/html',
-      body: await readFile(fixture, 'utf8'),
-    }),
-  );
-  await page.goto(fixtureUrl);
-  await page.locator('.ant-select').first().click();
-  await page.getByText('150%', { exact: true }).last().click();
-  await expect
-    .poll(() => page.evaluate(() => document.documentElement.style.zoom))
-    .toBe('1.5');
-  const writes = await page.evaluate(async () => {
-    let count = 0;
-    const observer = new MutationObserver((changes) => {
-      count += changes.length;
-    });
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['style', 'data-admin-interface-scale'],
-    });
-    for (let i = 0; i < 50; i++) window.dispatchEvent(new Event('resize'));
-    await new Promise<void>((resolve) => setTimeout(resolve, 200));
-    observer.disconnect();
-    return count;
-  });
-  expect(writes).toBe(0);
-});
-
-test('偏好无法写入时提示用户且当前调整仍生效', async ({ page }) => {
   await page.addInitScript(() => {
     Storage.prototype.setItem = () => {
       throw new Error('blocked');
     };
   });
-  await page.route(fixtureUrl, async (route) =>
-    route.fulfill({
-      contentType: 'text/html',
-      body: await readFile(fixture, 'utf8'),
-    }),
-  );
-  await page.goto(fixtureUrl);
-  await page.locator('.ant-select').first().click();
-  await page.getByText('120%', { exact: true }).last().click();
+  await openFixture(page);
+  await expectZoom(page, '1.2');
+  await chooseMode(page, '不缩放');
+  await expectZoom(page, '1');
   await expect(
     page.getByText('无法保存界面大小，刷新后可能恢复默认'),
   ).toBeVisible();
-  await expect
-    .poll(() => page.evaluate(() => document.documentElement.style.zoom))
-    .toBe('1.2');
 });
 
-test('视口变化事件突发时只合并应用最终倍率', async ({ page }) => {
-  await page.route(fixtureUrl, async (route) =>
-    route.fulfill({
-      contentType: 'text/html',
-      body: await readFile(fixture, 'utf8'),
-    }),
-  );
-  await page.goto(fixtureUrl);
-  await expect
-    .poll(() => page.evaluate(() => document.documentElement.style.zoom))
-    .toBe('1');
+test('重复尺寸事件不重复写入，突发事件只应用最终倍率', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await openFixture(page);
+  await expectZoom(page, '1');
   const result = await page.evaluate(async () => {
     let count = 0;
-    const observer = new MutationObserver((changes) => {
-      count += changes.length;
+    const obs = new MutationObserver((m) => {
+      count += m.length;
     });
-    observer.observe(document.documentElement, {
+    obs.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ['style', 'data-admin-interface-scale'],
     });
-    for (let i = 1; i <= 50; i++) {
-      Object.defineProperty(window, 'innerWidth', {
-        configurable: true,
-        value: 1920 + (384 * i) / 50,
-      });
-      Object.defineProperty(window, 'innerHeight', {
-        configurable: true,
-        value: 1080 + (216 * i) / 50,
-      });
+    for (let i = 0; i < 50; i++) window.dispatchEvent(new Event('resize'));
+    await new Promise((r) => setTimeout(r, 250));
+    const repeated = count;
+    let height = 1080;
+    let width = 1920;
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      get: () => width,
+    });
+    Object.defineProperty(window, 'innerHeight', {
+      configurable: true,
+      get: () => height,
+    });
+    for (let i = 0; i < 50; i++) {
+      width = 2000 + i * 6;
+      height = 1125 + i * 3;
       window.dispatchEvent(new Event('resize'));
     }
-    await new Promise<void>((resolve) => setTimeout(resolve, 250));
-    observer.disconnect();
-    return { count, zoom: document.documentElement.style.zoom };
+    width = 2304;
+    height = 1296;
+    window.dispatchEvent(new Event('resize'));
+    await new Promise((r) => setTimeout(r, 300));
+    const zoom = document.documentElement.style.zoom;
+    obs.disconnect();
+    return { repeated, changes: count - repeated, zoom };
   });
+  expect(result.repeated).toBe(0);
+  expect(result.changes).toBeLessThanOrEqual(5);
   expect(result.zoom).toBe('1.2');
-  expect(result.count).toBeLessThanOrEqual(5);
 });

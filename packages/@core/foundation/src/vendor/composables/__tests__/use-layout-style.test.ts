@@ -123,6 +123,58 @@ describe('布局可用内容高度', () => {
     expect(await resize()).toBe('0px');
   });
 
+  it('将视觉矩形换算为缩放前的内容尺寸与固定遮罩坐标', async () => {
+    const { element, layout } = mountLayout('padding: 2px');
+    Object.defineProperty(element, 'offsetWidth', {
+      configurable: true,
+      value: 600,
+    });
+    Object.defineProperty(element, 'offsetHeight', {
+      configurable: true,
+      value: 510,
+    });
+    expect(await resize()).toBe('506px');
+    expect(
+      document.documentElement.style.getPropertyValue('--vben-content-width'),
+    ).toBe('600px');
+    expect(layout.overlayStyle.value).toMatchObject({
+      width: '600px',
+      height: '510px',
+      left: `${20 / 1.5}px`,
+      top: `${100 / 1.5}px`,
+    });
+  });
+
+  it('界面倍率改变时主动更新并在卸载后移除监听', async () => {
+    const { element } = mountLayout('padding: 2px');
+    Object.defineProperty(element, 'offsetWidth', {
+      configurable: true,
+      value: 600,
+    });
+    Object.defineProperty(element, 'offsetHeight', {
+      configurable: true,
+      value: 510,
+    });
+    window.dispatchEvent(new Event('admin-interface-scale-change'));
+    await vi.advanceTimersByTimeAsync(20);
+    expect(
+      document.documentElement.style.getPropertyValue(
+        CSS_VARIABLE_LAYOUT_CONTENT_HEIGHT,
+      ),
+    ).toBe('506px');
+    dispose();
+    document.documentElement.style.removeProperty(
+      CSS_VARIABLE_LAYOUT_CONTENT_HEIGHT,
+    );
+    window.dispatchEvent(new Event('admin-interface-scale-change'));
+    await vi.advanceTimersByTimeAsync(20);
+    expect(
+      document.documentElement.style.getPropertyValue(
+        CSS_VARIABLE_LAYOUT_CONTENT_HEIGHT,
+      ),
+    ).toBe('');
+  });
+
   it('元素移除后待执行的尺寸通知输出零高度', async () => {
     const { layout } = mountLayout('padding: 2px');
     expect(await resize()).toBe('761px');

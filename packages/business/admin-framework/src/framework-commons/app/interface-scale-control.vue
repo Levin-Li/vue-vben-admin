@@ -1,21 +1,53 @@
 <script setup lang="ts">
-import type { InterfaceScale } from './interface-scale';
+import type {
+  InterfaceScale,
+  InterfaceScaleMode,
+  InterfaceScalePreference,
+} from './interface-scale';
 
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import { message, Select } from 'ant-design-vue';
 
 import {
+  availableInterfaceScales,
   interfaceScaleStorageKey,
-  readInterfaceScale,
+  readInterfaceScalePreference,
   resolveInterfaceScale,
-  saveInterfaceScale,
+  saveInterfaceScalePreference,
 } from './interface-scale';
 
 const props = defineProps<{ userId?: unknown }>();
-const choice = ref<InterfaceScale>('auto');
+const preference = ref<InterfaceScalePreference>({ mode: 'auto', custom: '1' });
 const autoScale = ref(1);
+const currentScale = ref(1);
 const userKey = computed(() => interfaceScaleStorageKey(props.userId));
+const scaleOptions = computed(() => {
+  const values = availableInterfaceScales(autoScale.value);
+  const selected = preference.value.custom;
+  if (!values.includes(selected)) {
+    values.push(selected);
+    values.sort((a, b) => Number(a) - Number(b));
+  }
+  return values.map((value) => {
+    const percent = Math.round(Number(value) * 100);
+    const limited = Number(value) > autoScale.value;
+    return {
+      value,
+      disabled: limited,
+      label:
+        limited && value === selected
+          ? `${percent}%（当前 ${Math.round(currentScale.value * 100)}%）`
+          : `${percent}%`,
+    };
+  });
+});
+const modeOptions = computed(() =>
+  (['auto', 'off', 'custom'] as const).map((mode) => ({
+    value: mode,
+    label: `${{ auto: '自动', off: '不缩放', custom: '自定义' }[mode]}${preference.value.mode === mode ? `（当前 ${Math.round(currentScale.value * 100)}%）` : ''}`,
+  })),
+);
 let pendingFrame: number | undefined;
 let resizeTimer: ReturnType<typeof setTimeout> | undefined;
 let lastScale: number | undefined;
@@ -28,7 +60,11 @@ function updateScale() {
   const height = window.innerHeight;
   const nextAuto = resolveInterfaceScale('auto', width, height);
   if (autoScale.value !== nextAuto) autoScale.value = nextAuto;
-  const scale = resolveInterfaceScale(choice.value, width, height);
+  let requested: InterfaceScale = 'auto';
+  if (preference.value.mode === 'off') requested = '1';
+  if (preference.value.mode === 'custom') requested = preference.value.custom;
+  const scale = resolveInterfaceScale(requested, width, height);
+  if (currentScale.value !== scale) currentScale.value = scale;
   const root = document.documentElement;
   if (scale !== lastScale) {
     lastScale = scale;
@@ -61,7 +97,7 @@ function scheduleUpdate() {
   pendingFrame = window.requestAnimationFrame(updateScale);
 }
 function onResize() {
-  if (choice.value !== 'auto') {
+  if (preference.value.mode !== 'auto') {
     scheduleUpdate();
     return;
   }
@@ -71,24 +107,35 @@ function onResize() {
     scheduleUpdate();
   }, 120);
 }
-function chooseScale(value: InterfaceScale) {
-  choice.value = value;
+function savePreference() {
   let saved = false;
   try {
-    saved = saveInterfaceScale(window.localStorage, userKey.value, value);
+    saved = saveInterfaceScalePreference(
+      window.localStorage,
+      userKey.value,
+      preference.value,
+    );
   } catch {
     /* storage may be unavailable */
   }
   if (!saved) message.warning('无法保存界面大小，刷新后可能恢复默认');
   scheduleUpdate();
 }
+function chooseMode(mode: InterfaceScaleMode) {
+  preference.value = { ...preference.value, mode };
+  savePreference();
+}
+function chooseScale(custom: InterfaceScale) {
+  preference.value = { mode: 'custom', custom };
+  savePreference();
+}
 watch(
   userKey,
   (key) => {
     try {
-      choice.value = readInterfaceScale(window.localStorage, key);
+      preference.value = readInterfaceScalePreference(window.localStorage, key);
     } catch {
-      choice.value = 'auto';
+      preference.value = { mode: 'auto', custom: '1' };
     }
     scheduleUpdate();
   },
@@ -115,17 +162,20 @@ onBeforeUnmount(() => {
   <span class="flex items-center gap-1" aria-label="界面大小">
     <span class="interface-scale-label">界面大小</span>
     <Select
-      :value="choice"
-      aria-label="界面大小"
+      :value="preference.mode"
+      aria-label="界面大小模式"
+      :virtual="false"
       style="width: 200px"
-      :options="[
-        { label: `自动 ${Math.round(autoScale * 100)}%`, value: 'auto' },
-        { label: '不自动缩放（100%）', value: '1' },
-        { label: '110%', value: '1.1' },
-        { label: '120%', value: '1.2' },
-        { label: '125%', value: '1.25' },
-        { label: '150%', value: '1.5' },
-      ]"
+      :options="modeOptions"
+      @change="chooseMode"
+    />
+    <Select
+      v-if="preference.mode === 'custom'"
+      :value="preference.custom"
+      aria-label="自定义比例"
+      :virtual="false"
+      style="width: 170px"
+      :options="scaleOptions"
       @change="chooseScale"
     />
   </span>
@@ -136,6 +186,13 @@ onBeforeUnmount(() => {
   .interface-scale-label {
     display: none;
   }
+}
+/* Reka 浮层的屏幕坐标由固定定位使用，先消除继承的页面缩放。 */
+html[data-admin-interface-scale] [data-reka-popper-content-wrapper] {
+  zoom: calc(1 / var(--admin-interface-scale));
+}
+html[data-admin-interface-scale] [data-reka-popper-content-wrapper] > * {
+  zoom: var(--admin-interface-scale);
 }
 /* 浮层定位库以屏幕像素定位；抵消继承缩放后再缩放浮层视觉。 */
 html[data-admin-interface-scale]

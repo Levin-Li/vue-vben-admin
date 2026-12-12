@@ -3293,7 +3293,8 @@ function getElementOuterHeight(element: Element | null) {
   const marginTop = Number.parseFloat(style.marginTop) || 0;
   const marginBottom = Number.parseFloat(style.marginBottom) || 0;
 
-  return element.getBoundingClientRect().height + marginTop + marginBottom;
+  // 列表容器使用布局像素，不能混入缩放后的视觉高度。
+  return element.offsetHeight + marginTop + marginBottom;
 }
 
 function updateTableScrollY() {
@@ -3305,8 +3306,12 @@ function updateTableScrollY() {
 
     const table = section.querySelector('.vben-crud-table');
     // 表格 max-content 可能把容器撑出视口，紧凑判断仍以实际可见宽度为准。
+    const sectionRect = section.getBoundingClientRect();
+    const scaleX = section.offsetWidth
+      ? sectionRect.width / section.offsetWidth
+      : 1;
     const viewportWidth =
-      window.innerWidth - Math.max(0, section.getBoundingClientRect().left);
+      (window.innerWidth - Math.max(0, sectionRect.left)) / (scaleX || 1);
     tableAvailableWidth.value = Math.max(
       Math.min(section.clientWidth, viewportWidth) -
         TABLE_SECTION_HORIZONTAL_PADDING,

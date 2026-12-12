@@ -24,7 +24,9 @@ const Fixture = defineComponent({
       h('div', { style: 'padding:16px' }, [
         h(InterfaceScaleControl, { userId: userId.value }),
         h(UserOrgSelector, { placeholder: '请选择用户或组织', selectableTypes: ['org'], orgLoadApi: async () => [{ id: 'org1', name: '示例组织' }] }),
-        h(UserDropdown, { text: '测试管理员', enableShortcutKey: false, profileMenu: { text: '个人中心测试', handler: () => { profileClicked.value = true; } } }),
+        h('div', { style: 'position:fixed;top:8px;right:8px;z-index:50', 'data-testid': 'edge-user-menu' }, [
+          h(UserDropdown, { text: '测试管理员', enableShortcutKey: false, profileMenu: { text: '个人中心测试', handler: () => { profileClicked.value = true; } } }),
+        ]),
         h('span', { 'data-testid': 'profile-click-result' }, profileClicked.value ? '已选择' : '未选择'),
         h('div', { ref: menu, style: 'position:relative;width:200px;padding:4px', 'data-testid': 'test-menu' }, [
           h('div', { style: { position: 'absolute', top: '0', left: '0', background: 'blue', ...indicator.value }, 'data-testid': 'indicator' }),
