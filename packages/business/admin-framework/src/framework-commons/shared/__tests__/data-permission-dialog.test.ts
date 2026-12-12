@@ -211,6 +211,20 @@ beforeEach(() => {
   tenantDataScopeOptionsLoader.mockResolvedValue([]);
 });
 
+it('只读数据权限只展示已配置选项，禁止修改且只有取消按钮', async () => {
+  mocks.get.mockResolvedValue({ id: 'role', name: '平台角色', domainScopeList: ['_NONE_'], deniedDomainScopeList: [], orgScopeList: [], deniedOrgScopeList: [] });
+  const saveTarget = vi.fn();
+  const wrapper = mount(DataPermissionDialog, { props: { open: true, readOnly: true, loadTarget: targetCallbacks({ id: 'role' }, 'role').loadTarget, saveTarget } });
+  await flushPromises();
+  expect(wrapper.text()).toContain('平台公共角色，不可编辑');
+  expect(wrapper.text()).toContain('无领域');
+  expect(wrapper.text()).not.toContain('全部领域');
+  expect(wrapper.get('[data-testid="data-permission-footer"]').text()).toBe('取消');
+  for (const control of wrapper.findAll('[role="radiogroup"] button')) expect((control.element as HTMLButtonElement).disabled).toBe(true);
+  expect(saveTarget).not.toHaveBeenCalled();
+  wrapper.unmount();
+});
+
 async function openDialog(
   subjectType: 'role' | 'user',
   detailOverrides: Record<string, unknown> = {},

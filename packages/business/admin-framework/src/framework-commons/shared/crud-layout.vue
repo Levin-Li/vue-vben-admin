@@ -36,7 +36,6 @@ onBeforeUnmount(() => observer?.disconnect());
           :name="formId"
           :data-form-id="formId"
           :data-form-name="formName"
-          :label-col="{ style: { width: '88px' } }"
           class="vben-crud-layout-query"
           layout="horizontal"
           @submit.prevent
@@ -98,7 +97,9 @@ onBeforeUnmount(() => observer?.disconnect());
 }
 
 .vben-crud-layout-query :deep(.ant-form-item-label) {
-  flex: 0 0 88px;
+  flex: 0 1 auto;
+  max-width: 50%;
+  white-space: normal;
   padding: 0;
 }
 

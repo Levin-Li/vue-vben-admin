@@ -7,6 +7,10 @@ export const MAX_SEARCH_COLUMN_COUNT = 7;
 export const MIN_FORM_COLUMN_WIDTH = 240;
 export const MIN_SEARCH_COLUMN_WIDTH = 280;
 export const SEARCH_GRID_COLUMN_GAP = 16;
+
+export function getSearchContentWidth(width: number, left: number, right: number) {
+  return Math.max(0, width - left - right);
+}
 export const FORM_MODAL_RECOMMENDED_MAX_WIDTH_BY_COLUMN = {
   1: 560,
   2: 960,

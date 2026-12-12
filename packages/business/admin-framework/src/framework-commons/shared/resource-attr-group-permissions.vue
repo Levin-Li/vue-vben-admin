@@ -13,6 +13,7 @@ const props = defineProps<{
   enabled: boolean;
   groups: RbacDataAttrGroup[];
   inline?: boolean;
+  readOnly?: boolean;
   selected: string[];
 }>();
 const emit = defineEmits<{
@@ -69,12 +70,12 @@ function groupDisplayName(group: RbacDataAttrGroup) {
       属性组
     </span>
     <Checkbox
-      v-for="group in groups"
+      v-for="group in (readOnly ? selectedGroups : groups)"
       :key="group.permissionExpr"
       :checked="
         RbacPermissionMatchUtils.simpleMatchList(group.permissionExpr, selected)
       "
-      :disabled="!enabled"
+      :disabled="readOnly || !enabled"
       :data-test="`entity-attr-group-${group.permissionExpr}`"
       @change="emit('toggle', group.permissionExpr, $event.target.checked)"
     >
@@ -96,7 +97,7 @@ function groupDisplayName(group: RbacDataAttrGroup) {
           <div v-if="!enabled" class="text-muted-foreground text-xs">
             请先勾选操作权限
           </div>
-          <div v-for="group in groups" :key="group.permissionExpr">
+          <div v-for="group in (readOnly ? selectedGroups : groups)" :key="group.permissionExpr">
             <Checkbox
               :checked="
                 RbacPermissionMatchUtils.simpleMatchList(
@@ -104,7 +105,7 @@ function groupDisplayName(group: RbacDataAttrGroup) {
                   selected,
                 )
               "
-              :disabled="!enabled"
+              :disabled="readOnly || !enabled"
               :data-test="`attr-group-${group.permissionExpr}`"
               @change="
                 emit('toggle', group.permissionExpr, $event.target.checked)

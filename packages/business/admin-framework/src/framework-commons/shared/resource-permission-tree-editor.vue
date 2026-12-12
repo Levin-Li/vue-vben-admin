@@ -37,6 +37,7 @@ const props = withDefaults(
     modules?: RbacModuleNode[];
     permissionTree?: PermissionTreeNode[];
     autoIncludeMenuAncestors?: (menuPath: string) => boolean;
+    readOnly?: boolean;
     selectionMode?: 'multiple' | 'single';
     value: string[];
   }>(),
@@ -57,7 +58,8 @@ const activePermissionRootId = ref('');
 const expandedPermissionNodeIds = ref<Set<string>>(new Set());
 const expandedMenuNodeIds = ref<Set<string>>(new Set());
 const keyword = ref('');
-const onlySelected = ref(false);
+const selectedOnlyToggle = ref(false);
+const onlySelected = computed(() => props.readOnly || selectedOnlyToggle.value);
 const MENU_MODULE_ID = '__menus__';
 const MENU_DISPLAY_ACTION = '展示';
 const MENU_PERMISSION_TYPE = '系统数据-系统菜单';
@@ -148,7 +150,7 @@ const filteredTypeList = computed(() => {
   }
 
   const normalizedKeyword = keyword.value.trim().toLowerCase();
-  if (!normalizedKeyword) {
+  if (!normalizedKeyword && !props.readOnly) {
     return sortTypeList(activeModule.value.typeList || []);
   }
 
@@ -158,6 +160,7 @@ const filteredTypeList = computed(() => {
         .map((resourceItem) => {
           const filteredActions = (resourceItem.actionList || []).filter(
             (actionItem) => {
+              if (props.readOnly && !isActionSelected(actionItem.permissionExpr)) return false;
               const haystacks = [
                 typeItem.name,
                 resourceItem.name,
@@ -225,7 +228,7 @@ const visibleMenuPermissionNodes = computed(() => {
 
   return flattenMenuPermissionTree(
     nodes,
-    Boolean(normalizedKeyword) || onlySelected.value,
+    Boolean(normalizedKeyword) || (onlySelected.value && !props.readOnly),
   );
 });
 
@@ -768,7 +771,7 @@ const LinkedResourceBadge = (badgeProps: {
             'data-test': `permission-linked-${badgeProps.id}`,
             'aria-label': `关联 ${resources.length} 个资源权限`,
             class:
-              'bg-destructive text-destructive-foreground relative -top-1.5 ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-medium leading-none',
+              'bg-primary text-primary-foreground relative -top-1.5 ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-medium leading-none',
             onClick(event: MouseEvent) {
               event.preventDefault();
               event.stopPropagation();
@@ -1056,10 +1059,14 @@ watch(
 
 const activePermissionRoot = computed(
   () =>
-    permissionViewTree.value.find(
+    visiblePermissionRoots.value.find(
       (node) => node.id === activePermissionRootId.value,
-    ) || permissionViewTree.value[0],
+    ) || visiblePermissionRoots.value[0],
 );
+
+const visiblePermissionRoots = computed(() => props.readOnly
+  ? permissionViewTree.value.filter((node) => filterSelectedPermissionViewTree([node]).length > 0)
+  : permissionViewTree.value);
 
 const activePermissionViewTree = computed(() => {
   const root = activePermissionRoot.value;
@@ -1086,7 +1093,7 @@ const visiblePermissionNodes = computed(() => {
 
   return flattenPermissionViewTree(
     nodes,
-    Boolean(normalizedKeyword) || onlySelected.value,
+    Boolean(normalizedKeyword) || (onlySelected.value && !props.readOnly),
   );
 });
 
@@ -1096,7 +1103,7 @@ const activeRootInlinePermissionNodes = computed(() => {
   );
 
   return onlySelected.value
-    ? nodes.filter((node) => isSelectionComplete(node.permissionExpr))
+    ? nodes.filter((node) => props.readOnly ? isActionSelected(node.permissionExpr) || isOperationIndeterminate(node.permissionExpr) : isSelectionComplete(node.permissionExpr))
     : nodes;
 });
 
@@ -1482,7 +1489,7 @@ function filterSelectedPermissionViewTree(
   return nodes.flatMap((node) => {
     const children = filterSelectedPermissionViewTree(node.children);
     const selfSelected = Boolean(
-      node.permissionExpr && isSelectionComplete(node.permissionExpr),
+      node.permissionExpr && (props.readOnly ? isActionSelected(node.permissionExpr) || isOperationIndeterminate(node.permissionExpr) : isSelectionComplete(node.permissionExpr)),
     );
 
     if (!selfSelected && children.length === 0) {
@@ -1859,7 +1866,7 @@ function filterSelectedMenuPermissionTree(
   return nodes.flatMap((node) => {
     const children = filterSelectedMenuPermissionTree(node.children);
     const selfSelected = Boolean(
-      node.selfPermission && isSelectionComplete(node.selfPermission),
+      node.selfPermission && (props.readOnly ? isActionSelected(node.selfPermission) || isOperationIndeterminate(node.selfPermission) : isSelectionComplete(node.selfPermission)),
     );
 
     if (!selfSelected && children.length === 0) {
@@ -2205,7 +2212,7 @@ function getPermissionCountText(permissions: string[]) {
     >
       <div v-if="hasPermissionTree" class="flex flex-wrap gap-2">
         <button
-          v-for="rootNode in permissionViewTree"
+          v-for="rootNode in visiblePermissionRoots"
           :key="rootNode.id"
           :class="
             activePermissionRoot?.id === rootNode.id
@@ -2242,6 +2249,7 @@ function getPermissionCountText(permissions: string[]) {
             class="flex flex-wrap items-center gap-3"
           >
             <Checkbox
+              :disabled="readOnly"
               v-if="!isSingleSelection"
               :checked="isAllSelected(activeTabPermissions)"
               :indeterminate="
@@ -2270,16 +2278,18 @@ function getPermissionCountText(permissions: string[]) {
               </span>
             </span>
             <Checkbox
+              :disabled="readOnly"
               :checked="onlySelected"
               data-test="permission-only-selected-toggle"
               @change="
-                onlySelected = ($event.target as HTMLInputElement).checked
+                selectedOnlyToggle = ($event.target as HTMLInputElement).checked
               "
             >
               只显示选中项
             </Checkbox>
           </div>
           <Checkbox
+              :disabled="readOnly"
             v-else-if="!isSingleSelection && activeModule"
             :checked="isAllSelected(activeModulePermissions)"
             :indeterminate="
@@ -2331,6 +2341,7 @@ function getPermissionCountText(permissions: string[]) {
         >
           <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
             <component
+              :disabled="readOnly"
               :is="isSingleSelection ? Radio : Checkbox"
               v-for="inlineNode in activeRootInlinePermissionNodes"
               :key="inlineNode.id"
@@ -2371,6 +2382,7 @@ function getPermissionCountText(permissions: string[]) {
                 :permission-expr="inlineNode.permissionExpr"
               />
               <AttrGroupPermissions
+                :read-only="readOnly"
                 v-if="
                   !isSingleSelection &&
                   attrGroups(inlineNode.permissionExpr).length > 0
@@ -2388,6 +2400,7 @@ function getPermissionCountText(permissions: string[]) {
                 "
               />
               <ApiScopedDataPermissions
+                :read-only="readOnly"
                 v-if="
                   !isSingleSelection &&
                   hasScopedControls(inlineNode.permissionExpr)
@@ -2470,6 +2483,7 @@ function getPermissionCountText(permissions: string[]) {
                 class="flex items-center gap-2 overflow-x-auto whitespace-nowrap"
               >
                 <Checkbox
+              :disabled="readOnly"
                   v-if="!isSingleSelection"
                   :checked="
                     isManualMenuPermissionNode(node)
@@ -2517,6 +2531,7 @@ function getPermissionCountText(permissions: string[]) {
                     :permission-expr="node.permissionExpr"
                   />
                   <AttrGroupPermissions
+                :read-only="readOnly"
                     v-if="
                       !isSingleSelection &&
                       attrGroups(node.permissionExpr).length > 0
@@ -2534,6 +2549,7 @@ function getPermissionCountText(permissions: string[]) {
                     "
                   />
                   <ApiScopedDataPermissions
+                :read-only="readOnly"
                     v-if="
                       !isSingleSelection &&
                       hasScopedControls(node.permissionExpr)
@@ -2565,6 +2581,7 @@ function getPermissionCountText(permissions: string[]) {
                   </span>
                 </Checkbox>
                 <component
+              :disabled="readOnly"
                   :is="Radio"
                   v-else-if="node.permissionExpr"
                   :checked="isActionSelected(node.permissionExpr)"
@@ -2585,6 +2602,7 @@ function getPermissionCountText(permissions: string[]) {
                     :permission-expr="node.permissionExpr"
                   />
                   <AttrGroupPermissions
+                :read-only="readOnly"
                     v-if="
                       !isSingleSelection &&
                       attrGroups(node.permissionExpr).length > 0
@@ -2602,6 +2620,7 @@ function getPermissionCountText(permissions: string[]) {
                     "
                   />
                   <ApiScopedDataPermissions
+                :read-only="readOnly"
                     v-if="
                       !isSingleSelection &&
                       hasScopedControls(node.permissionExpr)
@@ -2650,6 +2669,7 @@ function getPermissionCountText(permissions: string[]) {
                   data-test="permission-wildcard-inline"
                 >
                   <ApiScopedDataPermissions
+                :read-only="readOnly"
                     :attributes="entityScopedCatalog(node).attributes"
                     :disabled-fields="
                       entityScopedCatalog(node)
@@ -2690,6 +2710,7 @@ function getPermissionCountText(permissions: string[]) {
               </div>
 
               <AttrGroupPermissions
+                :read-only="readOnly"
                 v-if="
                   !isSingleSelection &&
                   entityAttrGroups(node).some((group) =>
@@ -2710,6 +2731,7 @@ function getPermissionCountText(permissions: string[]) {
               />
 
               <DataAttrPermissions
+                :read-only="readOnly"
                 v-if="!isSingleSelection && node.dataAttrs.length > 0"
                 :attributes="node.dataAttrs"
                 :selected="value"
@@ -2725,6 +2747,7 @@ function getPermissionCountText(permissions: string[]) {
               >
                 <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
                   <component
+              :disabled="readOnly"
                     :is="isSingleSelection ? Radio : Checkbox"
                     v-for="inlineNode in getPermissionInlineChildren(node)"
                     :key="inlineNode.id"
@@ -2768,6 +2791,7 @@ function getPermissionCountText(permissions: string[]) {
                       :permission-expr="inlineNode.permissionExpr"
                     />
                     <AttrGroupPermissions
+                :read-only="readOnly"
                       v-if="
                         !isSingleSelection &&
                         attrGroups(inlineNode.permissionExpr).length > 0
@@ -2785,6 +2809,7 @@ function getPermissionCountText(permissions: string[]) {
                       "
                     />
                     <ApiScopedDataPermissions
+                :read-only="readOnly"
                       v-if="
                         !isSingleSelection &&
                         hasScopedControls(inlineNode.permissionExpr)
@@ -2872,6 +2897,7 @@ function getPermissionCountText(permissions: string[]) {
 
             <div class="min-w-0 flex-1">
               <Checkbox
+              :disabled="readOnly"
                 :checked="isActionSelected(node.selfPermission)"
                 :data-test="`permission-${node.permissionExpr}`"
                 @change="
@@ -2909,6 +2935,7 @@ function getPermissionCountText(permissions: string[]) {
                 </span>
                 <SharedPermissionBadge :permission-expr="node.permissionExpr" />
                 <AttrGroupPermissions
+                :read-only="readOnly"
                   v-if="
                     !isSingleSelection &&
                     attrGroups(node.permissionExpr).length > 0
@@ -2926,6 +2953,7 @@ function getPermissionCountText(permissions: string[]) {
                   "
                 />
                 <ApiScopedDataPermissions
+                :read-only="readOnly"
                   v-if="
                     !isSingleSelection && hasScopedControls(node.permissionExpr)
                   "
@@ -2962,6 +2990,7 @@ function getPermissionCountText(permissions: string[]) {
               >
                 <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
                   <Checkbox
+              :disabled="readOnly"
                     v-for="operationNode in getMenuOperationChildren(node)"
                     :key="operationNode.id"
                     :checked="isOperationSelected(operationNode.permissionExpr)"
@@ -2996,6 +3025,7 @@ function getPermissionCountText(permissions: string[]) {
                       :permission-expr="operationNode.permissionExpr"
                     />
                     <AttrGroupPermissions
+                :read-only="readOnly"
                       v-if="
                         !isSingleSelection &&
                         attrGroups(operationNode.permissionExpr).length > 0
@@ -3013,6 +3043,7 @@ function getPermissionCountText(permissions: string[]) {
                       "
                     />
                     <ApiScopedDataPermissions
+                :read-only="readOnly"
                       v-if="
                         !isSingleSelection &&
                         hasScopedControls(operationNode.permissionExpr)
@@ -3060,6 +3091,7 @@ function getPermissionCountText(permissions: string[]) {
         >
           <div class="mb-3 flex items-center gap-2">
             <Checkbox
+              :disabled="readOnly"
               v-if="!isSingleSelection"
               :checked="isAllSelected(getTypePermissions(typeItem))"
               :indeterminate="
@@ -3097,6 +3129,7 @@ function getPermissionCountText(permissions: string[]) {
                 class="mb-2 flex items-center gap-2"
               >
                 <Checkbox
+              :disabled="readOnly"
                   v-if="!isSingleSelection"
                   :checked="isAllSelected(getResourcePermissions(resourceItem))"
                   :indeterminate="
@@ -3124,6 +3157,7 @@ function getPermissionCountText(permissions: string[]) {
                 :class="getResourceName(resourceItem) ? 'pl-6' : ''"
               >
                 <component
+              :disabled="readOnly"
                   :is="isSingleSelection ? Radio : Checkbox"
                   v-for="actionItem in resourceItem.actionList || []"
                   :key="getActionKey(actionItem)"
@@ -3147,6 +3181,7 @@ function getPermissionCountText(permissions: string[]) {
                     :permission-expr="actionItem.permissionExpr"
                   />
                   <AttrGroupPermissions
+                :read-only="readOnly"
                     v-if="
                       !isSingleSelection &&
                       attrGroups(actionItem.permissionExpr).length > 0
@@ -3164,6 +3199,7 @@ function getPermissionCountText(permissions: string[]) {
                     "
                   />
                   <ApiScopedDataPermissions
+                :read-only="readOnly"
                     v-if="
                       !isSingleSelection &&
                       hasScopedControls(actionItem.permissionExpr)

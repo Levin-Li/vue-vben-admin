@@ -232,6 +232,7 @@ import {
   getWizardNavigationWidth,
   MAX_SEARCH_COLUMN_COUNT,
   MIN_SEARCH_COLUMN_WIDTH,
+  getSearchContentWidth,
   resolveFormColumnCount,
   resolveFormModalMaxWidth,
   resolveWizardFormColumns,
@@ -3280,8 +3281,17 @@ let listSectionResizeObserver: null | ResizeObserver = null;
 let searchPanelResizeObserver: null | ResizeObserver = null;
 
 function updateSearchPanelWidth() {
-  searchPanelWidth.value =
-    searchPanelRef.value?.clientWidth || viewportWidth.value;
+  const panel = searchPanelRef.value;
+  if (!panel || !panel.clientWidth) {
+    searchPanelWidth.value = viewportWidth.value;
+    return;
+  }
+  const style = getComputedStyle(panel);
+  searchPanelWidth.value = getSearchContentWidth(
+    panel.clientWidth,
+    Number.parseFloat(style.paddingLeft) || 0,
+    Number.parseFloat(style.paddingRight) || 0,
+  );
 }
 
 function getElementOuterHeight(element: Element | null) {
@@ -8010,9 +8020,9 @@ function getDisplayRowButtons(record: GenericRecord) {
   );
 }
 function getRowActions(record: GenericRecord) {
-  if (!canOperateTenantRecord(record)) return [];
   return actionGroups.value.row.filter(
     (action) =>
+      (canOperateTenantRecord(record) || action.allowTenantPublicReadonly === true) &&
       (!action.permission || hasPermission(action.permission)) &&
       canUseCurrentStatusEvent(record, action.label) &&
       evaluateCrudVisibleOn(action.visibleOn, record, userStore.userInfo) &&
@@ -8407,7 +8417,7 @@ async function runRowAction(
   }
 
   if (Array.isArray(record) ? record.some((item) => !canOperateTenantRecord(item))
-    : Object.keys(record).length > 0 && !canOperateTenantRecord(record)) return;
+    : Object.keys(record).length > 0 && !canOperateTenantRecord(record) && !action.allowTenantPublicReadonly) return;
 
   if (action.permission && !hasPermission(action.permission)) {
     message.warning('没有权限执行该操作');
@@ -8772,7 +8782,7 @@ watch(
         ref="searchPanelRef"
         class="vben-crud-section"
       >
-        <Form :colon="false" :label-col="{ style: { width: '88px' } }">
+        <Form class="vben-crud-search-form" :colon="false">
           <div class="grid gap-x-4 gap-y-4" :style="searchGridStyle">
             <Form.Item
               v-for="item in visibleSearchFieldItems"
@@ -11314,6 +11324,21 @@ watch(
   flex: 1;
   overflow: hidden;
   min-height: 0;
+}
+
+.vben-crud-search-form :deep(.ant-form-item-row) {
+  flex-wrap: nowrap;
+}
+
+.vben-crud-search-form :deep(.ant-form-item-label) {
+  flex: 0 1 auto;
+  max-width: 50%;
+  white-space: normal;
+}
+
+.vben-crud-search-form :deep(.ant-form-item-control) {
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .vben-crud-table :deep(.ant-table-wrapper),

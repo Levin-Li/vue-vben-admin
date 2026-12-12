@@ -59,6 +59,26 @@ const settle = async () => {
 };
 
 describe('api 属性组授权', () => {
+  it('只读接口范围只展示已授权组及字段值', async () => {
+    const other = { ...group, name: '未授权组', permissionExpr: 'example:group:other' };
+    const wrapper = mount(ApiScopedDataPermissions, { attachTo: document.body, props: { operation: action, enabled: true, readOnly: true, groups: [group, other], selected: [`@${action}:@财务信息|enum#Example#kind@A`], attributes: [{ attribute: 'kind', name: '类型', entityClass: 'Contract', sourceKind: 'enum', sourceKey: 'Example', values: [{ name: 'A', label: '客户', permissionExpr: 'old:a' }, { name: 'B', label: '供应商', permissionExpr: 'old:b' }] }] } });
+    await wrapper.get(`[data-test="api-data-trigger-${action}"]`).trigger('click');
+    await flushPromises();
+    const body = new DOMWrapper(document.body);
+    expect(body.text()).toContain('财务信息');
+    expect(body.text()).toContain('客户');
+    expect(body.text()).not.toContain('未授权组');
+    expect(body.text()).not.toContain('供应商');
+    expect((body.get(`[data-test="api-group-${action}-财务信息"]`).element as HTMLInputElement).disabled).toBe(true);
+  });
+  it('只读时属性组只展示已授权项并禁用复选框', async () => {
+    const other = { ...group, name: '未授权组', permissionExpr: 'example:group:other' };
+    const wrapper = mount(AttrGroupPermissions, { attachTo: document.body, props: { inline: true, enabled: true, readOnly: true, groups: [group, other], selected: [expression] } });
+    expect(wrapper.text()).toContain('财务信息');
+    expect(wrapper.text()).not.toContain('未授权组');
+    expect((wrapper.get(`[data-test="entity-attr-group-${expression}"]`).element as HTMLInputElement).disabled).toBe(true);
+    expect(wrapper.emitted('toggle')).toBeUndefined();
+  });
   it('信息权限以绿色角标统计并延迟预览已选内容', () => {
     const wrapper = mount(ApiScopedDataPermissions, {
       props: {

@@ -45,6 +45,18 @@ const modules = [
 ];
 
 describe('资源权限树编辑器', () => {
+  it('只读时仅显示已授权操作且禁止取消', async () => {
+    const selected = 'framework-base:菜单:简单页面:查询列表';
+    const wrapper = mount(ResourcePermissionTreeEditor, {
+      props: { modules, readOnly: true, value: [selected] },
+    });
+    expect(wrapper.text()).toContain('查询列表');
+    expect(wrapper.text()).not.toContain('批量删除');
+    const checkbox = wrapper.get(`[data-test="permission-${selected}"]`);
+    expect((checkbox.element as HTMLInputElement).disabled).toBe(true);
+    expect(wrapper.emitted('update:value')).toBeUndefined();
+    expect(wrapper.find('[data-test="permission-search"]').exists()).toBe(true);
+  });
   it('selects only a filtered menu permission without its child operations', async () => {
     const wrapper = mount(ResourcePermissionTreeEditor, {
       props: {
@@ -1879,7 +1891,7 @@ describe('操作权限关联资源权限', () => {
       '[data-test="permission-linked-linked-operation"]',
     );
     expect(badge.text()).toBe('3');
-    expect(badge.classes()).toContain('bg-destructive');
+    expect(badge.classes()).toContain('bg-primary');
     expect(badge.attributes('aria-label')).toBe('关联 3 个资源权限');
     await badge.trigger('mouseenter');
     await expect

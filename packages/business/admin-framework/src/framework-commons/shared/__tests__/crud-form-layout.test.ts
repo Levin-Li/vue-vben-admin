@@ -10,6 +10,7 @@ import {
   getFormFieldColumnSpan,
   getFormGridContentMaxWidth,
   getFormModalRecommendedMaxWidth,
+  getSearchContentWidth,
   getWizardNavigationWidth,
   resolveFormColumnCount,
   resolveFormModalMaxWidth,
@@ -378,6 +379,7 @@ describe('crud form layout', () => {
     expect(getContainerColumnCount(576)).toBe(2);
     expect(getContainerColumnCount(872)).toBe(3);
     expect(getContainerColumnCount(2400)).toBe(7);
+    expect(getContainerColumnCount(getSearchContentWidth(1168, 16, 16))).toBe(3);
   });
 
   it('fills collapsed query fields before the action column', () => {

@@ -12,7 +12,7 @@ import type {
 
 import { computed, ref, watch } from 'vue';
 
-import { Alert, message, Modal, Spin } from 'ant-design-vue';
+import { Alert, Button, message, Modal, Spin } from 'ant-design-vue';
 
 import { rbacService } from '../app/api/rbac-service';
 import { parseApiScopedGrant } from './api-scoped-grant';
@@ -31,6 +31,7 @@ const props = withDefaults(
     open: boolean;
     saveTarget: ResourcePermissionSaveTarget;
     autoIncludeMenuAncestors?: (menuPath: string) => boolean;
+    readOnly?: boolean;
     subjectLabel?: string;
     title?: string;
   }>(),
@@ -63,7 +64,7 @@ const summaryText = computed(() => {
   return [detail.value.name, detail.value.code].filter(Boolean).join(' / ');
 });
 
-const dialogTitle = computed(() => props.title);
+const dialogTitle = computed(() => props.readOnly && detail.value?.name ? `${props.title}（${detail.value.name}）` : props.title);
 
 const saveDisabled = computed(
   () => loading.value || saving.value || !detail.value?.id,
@@ -118,7 +119,7 @@ async function loadData() {
 }
 
 async function handleSave() {
-  if (!detail.value?.id) {
+  if (props.readOnly || !detail.value?.id) {
     return;
   }
 
@@ -189,6 +190,10 @@ watch(
     @cancel="closeDialog"
     @ok="handleSave"
   >
+    <template v-if="readOnly" #footer>
+      <Button @click="closeDialog">取消</Button>
+    </template>
+    <Alert v-if="readOnly" class="mb-4" message="平台公共角色，不可编辑" show-icon type="info" />
     <div class="max-h-[calc(100vh-220px)] space-y-4 overflow-y-auto pr-2">
       <div class="rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600">
         {{ summaryText || `正在加载${subjectLabel}信息...` }}
@@ -203,11 +208,13 @@ watch(
 
       <Spin :spinning="loading">
         <ResourcePermissionTreeEditor
-          v-model:value="selectedPermissions"
+          :value="selectedPermissions"
+          @update:value="!readOnly && (selectedPermissions = $event)"
           :menu-tree="menuTree"
           :modules="modules"
           :permission-tree="permissionTree"
           :auto-include-menu-ancestors="autoIncludeMenuAncestors"
+          :read-only="readOnly"
         />
       </Spin>
     </div>

@@ -183,6 +183,24 @@ function setupState(wrapper: ReturnType<typeof shallowMount>) {
     .setupState;
 }
 describe('租户公共记录操作', () => {
+  it('只允许显式声明的公共记录只读入口，其他行操作仍被拦截', async () => {
+    const view = vi.fn().mockResolvedValue(undefined);
+    const mutate = vi.fn();
+    const record = { id: 'public', tenantId: null, name: '公共角色' };
+    const readonlyAction = { label: '资源权限查看', allowTenantPublicReadonly: true, handler: view, reloadAfterAction: false, successMessage: false as const };
+    const wrapper = shallowMount(CrudPage, {
+      global: { config: { errorHandler: () => {} } },
+      props: { config: config({ tenantObject: true, rowActions: [readonlyAction, { label: '修改', handler: mutate }], dataAttrPolicyProvider: () => ({ ...policy(), restricted: false, groups: [], nodes: {}, requestRoots: [], responseRoot: null, viewRoots: { request: [], response: [] } }) }) },
+    });
+    await flushPromises();
+    const vm = setupState(wrapper);
+    expect(vm.getRowActions(record).map((item: { label: string }) => item.label)).toEqual(['资源权限查看']);
+    await vm.runRowAction(readonlyAction, record);
+    await vm.runRowAction({ label: '修改', handler: mutate }, record);
+    expect(view).toHaveBeenCalledOnce();
+    expect(mutate).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
   it('隐藏全部行操作并拦截陈旧事件', async () => {
     const action = vi.fn();
     const retrieve = vi.fn();

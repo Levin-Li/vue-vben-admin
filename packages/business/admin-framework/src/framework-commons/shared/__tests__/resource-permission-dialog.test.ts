@@ -60,6 +60,7 @@ vi.mock('ant-design-vue', () => ({
     template: '<div>{{ message }}</div>',
   }),
   Spin: defineComponent({ template: '<div><slot /></div>' }),
+  Button: defineComponent({ template: '<button><slot /></button>' }),
   Modal: defineComponent({
     name: 'PermissionModal',
     props: { width: { type: String, default: '' } },
@@ -84,6 +85,16 @@ vi.mock('../resource-permission-tree-editor.vue', () => ({
 enableAutoUnmount(afterEach);
 
 describe('资源授权保存属性组', () => {
+  it('只读时禁止保存且显示平台角色提示', async () => {
+    mocks.tree.mockResolvedValue([]);
+    const saveTarget = vi.fn();
+    const wrapper = mount(ResourcePermissionDialog, { props: { open: true, readOnly: true, loadTarget: async () => ({ id: 'role', name: '平台角色', permissions: [] }), saveTarget } });
+    await flushPromises();
+    expect(wrapper.text()).toContain('平台公共角色，不可编辑');
+    wrapper.findComponent({ name: 'PermissionModal' }).vm.$emit('ok');
+    await flushPromises();
+    expect(saveTarget).not.toHaveBeenCalled();
+  });
   it('将可选父菜单策略传给编辑器，并保存自动补全的菜单权限', async () => {
     const root = 'module:系统数据-系统菜单:root:展示';
     const groupMenu = 'module:系统数据-系统菜单:root.reports:展示';

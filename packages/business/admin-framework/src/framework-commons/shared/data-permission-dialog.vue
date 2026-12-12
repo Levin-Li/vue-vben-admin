@@ -71,6 +71,7 @@ const props = defineProps<{
   open: boolean;
   previewPayload?: DataPermissionPreviewPayload;
   reloadKey?: unknown;
+  readOnly?: boolean;
   saveTarget?: DataPermissionSaveTarget;
 }>();
 const emit = defineEmits<{ saved: []; 'update:open': [boolean] }>();
@@ -480,7 +481,7 @@ function builtinOptions(kind: ScopeKind): Option[] {
     );
   return orgOptions.value.filter(
     (item) =>
-      item.value !== '_ALL_ROOT_|SelfAndAllChild' || canAccessAllOrg.value,
+      item.value !== '_ALL_ROOT_|SelfAndAllChild' || canAccessAllOrg.value || (props.readOnly && orgPresetChoice(scopeTabs[2]!, '_ALL_ROOT_') !== 'none'),
   );
 }
 function fieldFor(tab: ScopeTab, side: ScopeSide) {
@@ -622,10 +623,10 @@ function fixedOptions(tab: ScopeTab) {
     );
 }
 function visibleFixedOptions(tab: ScopeTab) {
-  if (tab.kind === 'org') return fixedOptions(tab);
-  return visibleScopeMode(tab) === 'denyAll'
+  const options = tab.kind === 'org' ? fixedOptions(tab) : visibleScopeMode(tab) === 'denyAll'
     ? fixedOptions(tab).filter((item) => item.value === allTokens(tab)[0])
     : fixedOptions(tab);
+  return props.readOnly ? options.filter((item) => fixedChoice(tab, item) !== 'none') : options;
 }
 // 固定项的组织起点与三档选择统一由规则起点解析，避免模板按具体模式判断。
 function fixedOrgPresetStart(tab: ScopeTab, value: string) {
@@ -660,6 +661,7 @@ function dynamicOptions(tab: ScopeTab) {
     (item) =>
       item.value !== allTokens(tab)[0] &&
       !fixed.has(item.value) &&
+      (!props.readOnly || selectedChoice(tab, item.value) !== 'none') &&
       (!keyword ||
         matchesPinyinFuzzySearch(keyword, item.label) ||
         item.value.toLowerCase().includes(keyword)),
@@ -793,9 +795,17 @@ function setOrgMode(tab: ScopeTab, id: unknown, mode: string) {
   setChoice(tab, oldRule, 'none');
   setChoice(tab, `${key}|${mode}`, choice);
 }
-const loadOrgTreeForSelector = async () => orgTree.value;
+const loadOrgTreeForSelector = async () => {
+  if (!props.readOnly) return orgTree.value;
+  const selected = new Set(configuredOrgIds.value);
+  const filter = (nodes: OrgTreeNode[]): OrgTreeNode[] => nodes.flatMap((node) => {
+    const children = filter(node.children || []);
+    return selected.has(String(node.id)) || children.length ? [{ ...node, children }] : [];
+  });
+  return filter(orgTree.value);
+};
 function isTabReadOnly(tab: ScopeTab) {
-  return tab.kind === 'org' && isOrgScopeReadOnly.value;
+  return Boolean(props.readOnly) || (tab.kind === 'org' && isOrgScopeReadOnly.value);
 }
 function isFieldUnset(field: ScopeField) {
   return scopeValues.value[field] === null;
@@ -1190,6 +1200,7 @@ function saveAdvancedOrgRule() {
   saveAdvancedCandidate(`${advancedOrgStart.value}|${mode}`);
 }
 async function saveChanges(closeAfterSave = false) {
+  if (props.readOnly) return;
   const changed = visibleScopeTabs.value.flatMap((tab) => fieldsChanged(tab));
   if (!detail.value?.id || saving.value || changed.length === 0) return;
   saving.value = true;
@@ -1285,7 +1296,9 @@ watch(
     </template>
     <template #footer>
       <div data-testid="data-permission-footer" class="flex justify-end gap-2">
+        <Button v-if="readOnly" @click="emit('update:open', false)">取消</Button>
         <Button
+          v-if="!readOnly"
           :disabled="!hasChanges"
           :loading="saving"
           type="primary"
@@ -1294,6 +1307,7 @@ watch(
           保存
         </Button>
         <Button
+          v-if="!readOnly"
           :disabled="!hasChanges"
           :loading="saving"
           @click="saveChanges(true)"
@@ -1303,6 +1317,7 @@ watch(
       </div>
     </template>
     <div class="flex h-full min-h-0 flex-col">
+      <Alert v-if="readOnly" class="mb-2" message="平台公共角色，不可编辑" show-icon type="info" />
       <Alert
         v-if="errorMessage"
         :message="errorMessage"
@@ -1550,7 +1565,7 @@ watch(
                   </tbody>
                 </table>
                 <div
-                  v-if="visibleScopeMode(tab) !== 'denyAll'"
+                  v-if="readOnly || visibleScopeMode(tab) !== 'denyAll'"
                   class="border-t border-slate-200 p-3"
                 >
                   <Input
@@ -1569,7 +1584,7 @@ watch(
                       :auto-expand-org-ids="configuredOrgIds"
                       :inline="true"
                       :selectable-types="['org']"
-                      :disabled="isTabReadOnly(tab) || !isTabCustom(tab)"
+                      :disabled="!readOnly && (isTabReadOnly(tab) || !isTabCustom(tab))"
                       :load-org-tree="loadOrgTreeForSelector"
                     >
                       <template #org-action="{ node }">

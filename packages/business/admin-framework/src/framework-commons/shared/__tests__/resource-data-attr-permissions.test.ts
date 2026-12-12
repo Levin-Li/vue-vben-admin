@@ -66,6 +66,15 @@ async function open(wrapper: ReturnType<typeof mount>) {
 }
 
 describe('枚举记录范围授权', () => {
+  it('只读时仅显示已授权的字段值且不可更改', async () => {
+    const wrapper = mount(DataAttrPermissions, { attachTo: document.body, props: { attributes, selected: [customer], readOnly: true } });
+    const body = await open(wrapper);
+    expect(body.text()).toContain('客户');
+    expect(body.text()).not.toContain('供应商');
+    expect(body.text()).not.toContain('所属区域');
+    expect((body.get(`[data-test="data-attr-value-${customer}"]`).element as HTMLInputElement).disabled).toBe(true);
+    expect(wrapper.emitted('toggle')).toBeUndefined();
+  });
   it('旧资源和无有效枚举元数据不显示入口', () => {
     const wrapper = mount(ResourcePermissionTreeEditor, {
       props: { permissionTree: [{ ...resource, dataAttrs: [] }], value: [] },

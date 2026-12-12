@@ -72,6 +72,7 @@ configureAdminApplication({
 标准 CRUD 工具栏支持 `toolbar-before-create` 插槽，内容显示在内置“新增”按钮前。插槽接收 `isListOperationVisible`、`editingRecord`、`formState`、`loadList`；调用方应结合列表操作权限判断是否显示按钮。原有 `toolbar-extra` 插槽仍显示在“新增”之后。
 
 专用业务列表可复用[标准 CRUD 查询与列表布局](docs/crud-layout.md)，由页面保留实际 API、权限和分页契约。
+平台公共角色的只读权限查看见 [使用指南](docs/platform-role-permission-readonly.md)。
 系统原生网页 Agent 的聊天入口和技能登记见[网页 Agent 使用与扩展指南](docs/ai-agent.md)。
 标准 CRUD 金额字段的四位分组、默认单位与页面覆盖见[金额展示使用说明](docs/crud-money-display.md)。
 

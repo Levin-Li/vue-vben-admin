@@ -513,6 +513,7 @@ export function useRolePageConfig() {
     rowActions: [
       ...(rolePageCrudConfig.rowActions || []),
       {
+        allowTenantPublicReadonly: true,
         badgeItems: getResourcePermissionBadgeItems,
         handler: async (record: Record<string, any>) => {
           selectedResourcePermissionRecord.value = record;
@@ -526,6 +527,7 @@ export function useRolePageConfig() {
         successMessage: false as const,
       },
       {
+        allowTenantPublicReadonly: true,
         badgeItems: getDataPermissionBadgeItems,
         handler: async (record: Record<string, any>) => {
           selectedDataPermissionRecord.value = record;

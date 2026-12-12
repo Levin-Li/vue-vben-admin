@@ -21,6 +21,7 @@ const props = defineProps<{
   operation: string;
   partialGroups?: string[];
   partialValues?: string[];
+  readOnly?: boolean;
   selected: string[];
 }>();
 
@@ -43,7 +44,8 @@ const supportedAttributes = computed(() =>
     (item) =>
       (item.sourceKind === 'enum' || item.sourceKind === 'dict') &&
       item.sourceKey &&
-      item.values.length > 0,
+      item.values.length > 0 &&
+      (!props.readOnly || item.values.some((value) => selectedValues(item).has(value.name))),
   ),
 );
 
@@ -118,9 +120,9 @@ function displayName(group: RbacDataAttrGroup) {
         <div v-if="!enabled" class="text-muted-foreground text-xs">
           请先勾选接口操作
         </div>
-        <div v-if="groups.length > 0" class="space-y-2">
+        <div v-if="(readOnly ? groups.some((group) => selectedGroups.has(displayName(group))) : groups.length > 0)" class="space-y-2">
           <div class="text-muted-foreground text-xs">信息组</div>
-          <div v-for="group in groups" :key="group.permissionExpr">
+          <div v-for="group in (readOnly ? groups.filter((item) => selectedGroups.has(displayName(item))) : groups)" :key="group.permissionExpr">
             <Checkbox
               :checked="
                 selectedGroups.has(displayName(group)) &&
@@ -128,7 +130,7 @@ function displayName(group: RbacDataAttrGroup) {
               "
               :indeterminate="partialGroups?.includes(displayName(group))"
               :disabled="
-                !enabled || disabledGroups?.includes(displayName(group))
+                readOnly || !enabled || disabledGroups?.includes(displayName(group))
               "
               :data-test="`api-group-${operation}-${group.name}`"
               @change="
@@ -151,7 +153,7 @@ function displayName(group: RbacDataAttrGroup) {
           </div>
           <div class="flex flex-wrap gap-x-3 gap-y-1">
             <Checkbox
-              v-for="value in attribute.values"
+              v-for="value in (readOnly ? attribute.values.filter((item) => selectedValues(attribute).has(item.name)) : attribute.values)"
               :key="value.name"
               :checked="
                 selectedValues(attribute).has(value.name) &&
@@ -161,7 +163,7 @@ function displayName(group: RbacDataAttrGroup) {
                 partialValues?.includes(`${fieldKey(attribute)}@${value.name}`)
               "
               :disabled="
-                !enabled || disabledFields?.includes(fieldKey(attribute))
+                readOnly || !enabled || disabledFields?.includes(fieldKey(attribute))
               "
               :data-test="`api-value-${operation}-${fieldKey(attribute)}-${value.name}`"
               @change="

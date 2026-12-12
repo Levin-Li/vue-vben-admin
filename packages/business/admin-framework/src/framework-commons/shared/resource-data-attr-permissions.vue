@@ -11,19 +11,20 @@ import { RbacPermissionMatchUtils } from '../rbac-permission-match';
 const props = defineProps<{
   attributes: DataAttrValuePermission[];
   disabled?: boolean;
+  readOnly?: boolean;
   selected: string[];
 }>();
 const emit = defineEmits<{
   toggle: [expressions: string[], checked: boolean];
 }>();
-const attributes = computed(() => mergeDataAttrs(props.attributes));
+const attributes = computed(() => mergeDataAttrs(props.attributes).map((attribute) => ({ ...attribute, values: props.readOnly ? attribute.values.filter((value) => checked(value.permissionExpr)) : attribute.values })).filter((attribute) => attribute.values.length));
 
 function checked(expression: string) {
   return RbacPermissionMatchUtils.simpleMatchList(expression, props.selected);
 }
 
 function toggle(expressions: string[], value: boolean) {
-  if (!props.disabled) emit('toggle', expressions, value);
+  if (!props.disabled && !props.readOnly) emit('toggle', expressions, value);
 }
 </script>
 
@@ -77,7 +78,7 @@ export function mergeDataAttrs(items: DataAttrValuePermission[]) {
                   checked(value.permissionExpr),
                 )
               "
-              :disabled="disabled"
+              :disabled="disabled || readOnly"
               :data-test="`data-attr-all-${attribute.attribute}`"
               @change="
                 toggle(
@@ -94,7 +95,7 @@ export function mergeDataAttrs(items: DataAttrValuePermission[]) {
               v-for="value in attribute.values"
               :key="value.permissionExpr"
               :checked="checked(value.permissionExpr)"
-              :disabled="disabled"
+              :disabled="disabled || readOnly"
               :data-test="`data-attr-value-${value.permissionExpr}`"
               @change="toggle([value.permissionExpr], $event.target.checked)"
             >
