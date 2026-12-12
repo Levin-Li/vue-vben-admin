@@ -24,6 +24,7 @@ import {
 import {
   cloneDeep,
   convertToHslCssVar,
+  isSuperAdminUser,
   mapTree,
   TinyColor,
 } from '@vben/runtime/utils';
@@ -781,7 +782,12 @@ const headerSlots = computed(() => {
         <slot v-if="accessStore.isLockScreen" name="lock-screen"></slot>
       </Transition>
 
-      <template v-if="preferencesButtonPosition.fixed">
+      <template
+        v-if="
+          preferencesButtonPosition.fixed &&
+          isSuperAdminUser(userStore.userInfo)
+        "
+      >
         <Preferences
           class="z-100 fixed right-0 top-1/2 -translate-y-1/2 transform"
         />
