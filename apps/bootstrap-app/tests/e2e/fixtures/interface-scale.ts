@@ -36,6 +36,7 @@ const Fixture = defineComponent({
           options: [{ label: '边缘选项', value: 'edge' }],
         }),
         h(DatePicker, { placeholder: '选择日期' }),
+        h(DatePicker.RangePicker, { 'aria-label': '选择日期范围' }),
         h(Dropdown, { trigger: ['click'] }, {
           default: () => h(Button, { 'aria-label': '操作菜单' }, () => '操作菜单'),
           overlay: () => h(Menu, { items: [{ key: 'action', label: '菜单操作' }] }),

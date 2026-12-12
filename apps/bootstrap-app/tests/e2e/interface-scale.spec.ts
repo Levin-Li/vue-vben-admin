@@ -9,6 +9,56 @@ const fixture = fileURLToPath(
 );
 const fixtureUrl = `${process.env.INTERFACE_SCALE_ORIGIN || 'http://127.0.0.1:15669'}/@fs${fixture}`;
 
+test('窄视口 150% 日期范围面板可滚动操作', async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 480 });
+  await page.route(fixtureUrl, async (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: await readFile(fixture, 'utf8'),
+    }),
+  );
+  await page.goto(fixtureUrl);
+  await page.locator('.ant-select').first().click();
+  await page.getByText('150%', { exact: true }).last().click();
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.style.zoom))
+    .toBe('1.5');
+  await page.locator('.ant-picker-range input').first().click();
+  const popup = page.locator(
+    '.ant-picker-dropdown:not(.ant-picker-dropdown-hidden)',
+  );
+  await expect(popup).toBeVisible();
+  await expect
+    .poll(async () => {
+      const r = await popup.boundingBox();
+      return r
+        ? Math.max(-r.x, -r.y, r.x + r.width - 640, r.y + r.height - 480)
+        : Infinity;
+    })
+    .toBeLessThanOrEqual(1);
+  const panel = popup.locator('.ant-picker-panel-container');
+  const sizes = await panel.evaluate((e) => ({
+    width: e.clientWidth,
+    scrollWidth: e.scrollWidth,
+  }));
+  if (sizes.scrollWidth > sizes.width) {
+    await panel.evaluate((e) => {
+      e.scrollLeft = e.scrollWidth;
+    });
+    expect(await panel.evaluate((e) => e.scrollLeft)).toBeGreaterThan(0);
+    await panel.evaluate((e) => {
+      e.scrollLeft = 0;
+    });
+  }
+  await popup
+    .locator('.ant-picker-cell-in-view .ant-picker-cell-inner')
+    .first()
+    .click();
+  await expect(page.locator('.ant-picker-range input').first()).not.toHaveValue(
+    '',
+  );
+});
+
 test('默认自动，不自动缩放按用户记忆并兼容旧 100% 值', async ({ page }) => {
   await page.route(fixtureUrl, async (route) =>
     route.fulfill({

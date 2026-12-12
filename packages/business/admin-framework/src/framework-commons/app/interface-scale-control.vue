@@ -180,6 +180,16 @@ html[data-admin-interface-scale]
   )[class*='-placement-bottomRight'] {
   transform-origin: top right;
 }
+/* 双月范围面板在窄视口允许滚动，而不是被屏幕边缘裁断。 */
+html[data-admin-interface-scale] .ant-picker-dropdown {
+  max-width: max(0px, calc(var(--admin-interface-viewport-width) - 32px));
+}
+html[data-admin-interface-scale]
+  .ant-picker-dropdown
+  .ant-picker-panel-container {
+  max-height: max(0px, calc(var(--admin-interface-viewport-height) - 96px));
+  overflow: auto !important;
+}
 /* CSS 缩放不会改变 vw/vh；仅对统一弹窗容器补偿视口，不修改业务组件。 */
 html[data-admin-interface-scale] .ant-modal {
   max-width: calc(var(--admin-interface-viewport-width) - 32px);
