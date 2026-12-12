@@ -74,7 +74,7 @@ vi.mock('@vben/runtime/stores', () => ({
 
 vi.mock('@vben/runtime/utils', () => ({
   isSuperAdminUser: (userInfo: unknown) =>
-    (userInfo as { superAdmin?: boolean } | null)?.superAdmin === true,
+    (userInfo as null | { superAdmin?: boolean })?.superAdmin === true,
 }));
 
 vi.mock('@vben-core/ui/shadcn', () => ({
@@ -175,8 +175,27 @@ describe('layout header extension area', () => {
 
     const wrapper = mount(LayoutHeader);
 
+    expect(wrapper.findComponent({ name: 'PreferencesButton' }).exists()).toBe(
+      false,
+    );
+  });
+
+  it('does not infer super administrator from the account name or roles', () => {
+    layoutPreferences.preferencesButtonPosition.header = true;
+    layoutUser.userInfo = {
+      superAdmin: false,
+      loginName: 'sa',
+      roles: ['R_PLATFORM_SA'],
+    };
+    const wrapper = mount(LayoutHeader);
+    expect(wrapper.findComponent({ name: 'PreferencesButton' }).exists()).toBe(
+      false,
+    );
+    wrapper.unmount();
+    layoutUser.userInfo = { loginName: 'sa' };
+    const missingFlag = mount(LayoutHeader);
     expect(
-      wrapper.findComponent({ name: 'PreferencesButton' }).exists(),
+      missingFlag.findComponent({ name: 'PreferencesButton' }).exists(),
     ).toBe(false);
   });
 

@@ -24,7 +24,6 @@ import {
 import {
   cloneDeep,
   convertToHslCssVar,
-  isSuperAdminUser,
   mapTree,
   TinyColor,
 } from '@vben/runtime/utils';
@@ -785,7 +784,7 @@ const headerSlots = computed(() => {
       <template
         v-if="
           preferencesButtonPosition.fixed &&
-          isSuperAdminUser(userStore.userInfo)
+          userStore.userInfo?.superAdmin === true
         "
       >
         <Preferences

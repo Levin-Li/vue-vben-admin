@@ -13,7 +13,6 @@ import {
 import { useRefresh } from '@vben/runtime/hooks';
 import { RotateCw } from '@vben/runtime/icons';
 import { $t } from '@vben/runtime/locales';
-import { isSuperAdminUser } from '@vben/runtime/utils';
 import { preferences, usePreferences } from '@vben-core/foundation/preferences';
 import { useAccessStore, useUserStore } from '@vben/runtime/stores';
 
@@ -111,7 +110,7 @@ const quickActionSlots = computed(() => {
   const list: string[] = [];
   if (
     preferencesButtonPosition.value.header &&
-    isSuperAdminUser(userStore.userInfo)
+    userStore.userInfo?.superAdmin === true
   ) {
     list.push('preferences');
   }
