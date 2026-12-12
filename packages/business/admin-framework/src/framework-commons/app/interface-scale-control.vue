@@ -7,7 +7,7 @@ import type {
 
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
-import { message, Select } from 'ant-design-vue';
+import { message, Popover, Select, Slider } from 'ant-design-vue';
 
 import {
   availableInterfaceScales,
@@ -22,31 +22,111 @@ const preference = ref<InterfaceScalePreference>({ mode: 'auto', custom: '1' });
 const autoScale = ref(1);
 const currentScale = ref(1);
 const userKey = computed(() => interfaceScaleStorageKey(props.userId));
-const scaleOptions = computed(() => {
+const sliderOpen = ref(false);
+const sliderIndex = ref(0);
+let sliderPointer = false;
+const scaleValues = computed(() => {
   const values = availableInterfaceScales(autoScale.value);
   const selected = preference.value.custom;
-  if (!values.includes(selected)) {
+  if (Number(selected) <= autoScale.value && !values.includes(selected)) {
     values.push(selected);
     values.sort((a, b) => Number(a) - Number(b));
   }
-  return values.map((value) => {
-    const percent = Math.round(Number(value) * 100);
-    const limited = Number(value) > autoScale.value;
-    return {
-      value,
-      disabled: limited,
-      label:
-        limited && value === selected
-          ? `${percent}%（当前 ${Math.round(currentScale.value * 100)}%）`
-          : `${percent}%`,
-    };
-  });
+  return values;
+});
+const sliderPercent = computed(() =>
+  Math.round(Number(scaleValues.value[sliderIndex.value] || '1') * 100),
+);
+function syncSlider() {
+  const effective = Math.min(Number(preference.value.custom), autoScale.value);
+  const index = scaleValues.value.findIndex(
+    (value) => Number(value) >= effective,
+  );
+  sliderIndex.value = index === -1 ? scaleValues.value.length - 1 : index;
+}
+function onModeSelect(mode: InterfaceScaleMode) {
+  if (mode === 'custom') {
+    sliderPointer = false;
+    syncSlider();
+    // Wait for the Select dropdown to close before opening its adjacent popover.
+    window.requestAnimationFrame(() => {
+      sliderOpen.value = true;
+    });
+  } else {
+    sliderOpen.value = false;
+  }
+}
+function startSliderPointer(event: Event) {
+  sliderPointer =
+    event.target instanceof Element && !!event.target.closest('.ant-slider');
+}
+function previewScale(value: number | number[]) {
+  if (typeof value === 'number') sliderIndex.value = value;
+}
+function commitScale(value: number | number[]) {
+  if (typeof value !== 'number' || !sliderPointer) return;
+  sliderIndex.value = value;
+  const custom = scaleValues.value[value];
+  if (custom) chooseScale(custom);
+  if (sliderPointer) sliderOpen.value = false;
+  sliderPointer = false;
+}
+function onSliderKey(event: KeyboardEvent) {
+  let next = sliderIndex.value;
+  switch (event.key) {
+    case 'ArrowDown':
+    case 'ArrowLeft': {
+      next--;
+      break;
+    }
+    case 'ArrowRight':
+    case 'ArrowUp': {
+      next++;
+      break;
+    }
+    case 'End': {
+      next = scaleValues.value.length - 1;
+      break;
+    }
+    case 'Escape': {
+      sliderOpen.value = false;
+      event.stopPropagation();
+      return;
+    }
+    case 'Home': {
+      next = 0;
+      break;
+    }
+    default: {
+      return;
+    }
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  sliderPointer = false;
+  sliderIndex.value = Math.max(0, Math.min(next, scaleValues.value.length - 1));
+  const custom = scaleValues.value[sliderIndex.value];
+  if (custom) chooseScale(custom);
+}
+watch(autoScale, () => {
+  if (sliderOpen.value) syncSlider();
 });
 const modeOptions = computed(() =>
-  (['auto', 'off', 'custom'] as const).map((mode) => ({
-    value: mode,
-    label: `${{ auto: '自动', off: '不缩放', custom: '自定义' }[mode]}${preference.value.mode === mode ? `（当前 ${Math.round(currentScale.value * 100)}%）` : ''}`,
-  })),
+  (['auto', 'off', 'custom'] as const).map((mode) => {
+    const selected = preference.value.mode === mode;
+    let value = 1;
+    if (mode === 'auto') value = autoScale.value;
+    else if (mode === 'custom')
+      value = Math.min(Number(preference.value.custom), autoScale.value);
+    const percent = selected ? currentScale.value : value;
+    let suffix = '';
+    if (selected) suffix = `（当前 ${Math.round(percent * 100)}%）`;
+    else if (mode !== 'off') suffix = `（${Math.round(percent * 100)}%）`;
+    return {
+      value: mode,
+      label: `${{ auto: '自动', off: '不缩放', custom: '自定义' }[mode]}${suffix}`,
+    };
+  }),
 );
 let pendingFrame: number | undefined;
 let resizeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -161,27 +241,62 @@ onBeforeUnmount(() => {
 <template>
   <span class="flex items-center gap-1" aria-label="界面大小">
     <span class="interface-scale-label">界面大小</span>
-    <Select
-      :value="preference.mode"
-      aria-label="界面大小模式"
-      :virtual="false"
-      style="width: 200px"
-      :options="modeOptions"
-      @change="chooseMode"
-    />
-    <Select
-      v-if="preference.mode === 'custom'"
-      :value="preference.custom"
-      aria-label="自定义比例"
-      :virtual="false"
-      style="width: 170px"
-      :options="scaleOptions"
-      @change="chooseScale"
-    />
+    <Popover
+      :open="sliderOpen"
+      trigger="click"
+      placement="bottomRight"
+      @open-change="!$event && (sliderOpen = false)"
+    >
+      <template #content>
+        <div
+          class="interface-scale-slider"
+          @mousedown.capture="startSliderPointer"
+          @touchstart.capture="startSliderPointer"
+          @keydown.capture="onSliderKey"
+        >
+          <div class="interface-scale-slider-heading">
+            <span>自定义比例</span>
+            <span>{{ sliderPercent }}%</span>
+          </div>
+          <Slider
+            :value="sliderIndex"
+            :min="0"
+            :max="Math.max(0, scaleValues.length - 1)"
+            :disabled="scaleValues.length <= 1"
+            :tooltip-open="false"
+            aria-label-for-handle="自定义比例"
+            @change="previewScale"
+            @after-change="commitScale"
+          />
+          <div class="interface-scale-slider-heading">
+            <span>100%</span>
+            <span>{{ Math.round(Number(scaleValues.at(-1)) * 100) }}%</span>
+          </div>
+        </div>
+      </template>
+      <Select
+        :value="preference.mode"
+        aria-label="界面大小模式"
+        :virtual="false"
+        style="width: 200px"
+        :options="modeOptions"
+        @change="chooseMode"
+        @select="onModeSelect"
+      />
+    </Popover>
   </span>
 </template>
 
 <style>
+.interface-scale-slider {
+  width: 220px;
+  max-width: calc(100vw - 64px);
+}
+.interface-scale-slider-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
 @media (max-width: 640px) {
   .interface-scale-label {
     display: none;

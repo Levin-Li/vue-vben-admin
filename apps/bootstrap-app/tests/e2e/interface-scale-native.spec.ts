@@ -70,14 +70,14 @@ test('浏览器自身缩放与应用倍率组合时不误判设备像素', async
     await page
       .locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)')
       .last()
-      .getByText('自定义', { exact: true })
+      .locator('.ant-select-item-option-content')
+      .filter({ hasText: /^自定义/ })
       .click();
-    await page.locator('.ant-select[aria-label="自定义比例"]').click();
-    await page
-      .locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)')
-      .last()
-      .getByText('120%', { exact: true })
-      .click();
+    const slider = page.getByRole('slider', { name: '自定义比例' });
+    await expect(slider).toBeVisible();
+    await slider.focus();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Escape');
     await expect
       .poll(() => page.evaluate(() => document.documentElement.style.zoom))
       .toBe('1.2');

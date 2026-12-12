@@ -14,15 +14,25 @@ async function chooseMode(page: Page, label: '不缩放' | '自动' | '自定义
     .click();
 }
 async function chooseCustom(page: Page, value: string) {
-  if (!(await page.locator('.ant-select[aria-label="自定义比例"]').count()))
-    await chooseMode(page, '自定义');
-  await page.locator('.ant-select[aria-label="自定义比例"]').click();
-  await page
-    .locator('.ant-select-dropdown:visible')
-    .last()
-    .getByText(value, { exact: true })
-    .click();
+  await chooseMode(page, '自定义');
+  const slider = page.getByRole('slider', { name: '自定义比例' });
+  await expect(slider).toBeVisible();
+  const viewport = page.viewportSize();
+  if (!viewport) throw new Error('无法读取测试视口');
+  const cap = Math.floor(
+    Math.max(1, Math.min(4, viewport.width / 1920, viewport.height / 1080)) *
+      100,
+  );
+  let step = 15;
+  if (cap <= 200) step = 5;
+  else if (cap <= 300) step = 10;
+  const count = Math.round((Number.parseInt(value, 10) - 100) / step);
+  await slider.focus();
+  await page.keyboard.press('Home');
+  for (let i = 0; i < count; i++) await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Escape');
 }
+
 async function zoom(page: Page, value: string) {
   await expect
     .poll(() => page.evaluate(() => document.documentElement.style.zoom))

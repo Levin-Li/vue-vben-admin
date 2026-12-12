@@ -24,9 +24,6 @@ async function openFixture(page: Page) {
 function modeSelect(page: Page) {
   return page.locator('.ant-select[aria-label="界面大小模式"]');
 }
-function customSelect(page: Page) {
-  return page.locator('.ant-select[aria-label="自定义比例"]');
-}
 function openedOptions(page: Page) {
   return page.locator('.ant-select-dropdown:visible').last();
 }
@@ -38,9 +35,33 @@ async function chooseMode(page: Page, label: '不缩放' | '自动' | '自定义
     .click();
 }
 async function chooseCustom(page: Page, label: string) {
-  if (!(await customSelect(page).count())) await chooseMode(page, '自定义');
-  await customSelect(page).click();
-  await openedOptions(page).getByText(label, { exact: true }).click();
+  await chooseMode(page, '自定义');
+  const slider = page.getByRole('slider', { name: '自定义比例' });
+  await expect(slider).toBeVisible();
+  const max = Number(await slider.getAttribute('aria-valuemax'));
+  const target = Number.parseInt(label, 10);
+  const viewport = page.viewportSize();
+  if (!viewport) throw new Error('无法读取测试视口');
+  const cap = Math.floor(
+    Math.min(
+      4,
+      Math.max(1, viewport.width / 1920),
+      Math.max(1, viewport.height / 1080),
+    ) * 100,
+  );
+  let step = 15;
+  if (cap <= 200) step = 5;
+  else if (cap <= 300) step = 10;
+  const index = Math.round((target - 100) / step);
+  expect(index).toBeLessThanOrEqual(max);
+  await slider.focus();
+  if (index === max) {
+    await page.keyboard.press('End');
+  } else {
+    await page.keyboard.press('Home');
+    for (let i = 0; i < index; i++) await page.keyboard.press('ArrowRight');
+  }
+  await page.keyboard.press('Escape');
 }
 async function expectZoom(page: Page, value: string) {
   await expect
@@ -63,6 +84,22 @@ test('自动比例按视口实际计算且上限随空间变化', async ({ page 
     await expectZoom(page, zoom);
     await expect(modeSelect(page)).toContainText(`当前 ${Number(zoom) * 100}%`);
   }
+});
+
+test('模式菜单同时显示自动计算值与自定义比例', async ({ page }) => {
+  await page.setViewportSize({ width: 2560, height: 1440 });
+  await openFixture(page);
+  await modeSelect(page).click();
+  await expect(openedOptions(page)).toContainText('自动（当前 133%）');
+  await expect(openedOptions(page)).toContainText('自定义（100%）');
+  await page.keyboard.press('Escape');
+  await chooseCustom(page, '120%');
+  await modeSelect(page).click();
+  await expect(openedOptions(page)).toContainText('自动（133%）');
+  await expect(openedOptions(page)).toContainText('自定义（当前 120%）');
+  await expect(
+    page.locator('.ant-select[aria-label="自定义比例"]'),
+  ).toHaveCount(0);
 });
 
 test('三种模式、用户隔离、旧偏好迁移和窗口限幅恢复', async ({ page }) => {
@@ -106,30 +143,83 @@ test('三种模式、用户隔离、旧偏好迁移和窗口限幅恢复', async
   await expect(modeSelect(page)).toContainText('不缩放（当前 100%）');
 });
 
-test('自定义档位按视口上限分段，不提供超出上限的选项', async ({ page }) => {
+test('自定义滑块按视口上限分段且不额外占用头部空间', async ({ page }) => {
   await page.setViewportSize({ width: 3840, height: 2160 });
   await openFixture(page);
-  await expectZoom(page, '2');
   await chooseMode(page, '自定义');
-  await customSelect(page).click();
-  const items = openedOptions(page).locator('.ant-select-item-option');
-  await expect(items).toHaveCount(21);
+  const slider = page.getByRole('slider', { name: '自定义比例' });
+  await expect(slider).toBeVisible();
+  await expect(slider).toHaveAttribute('aria-valuemax', '20');
   await expect(
-    openedOptions(page).getByText('200%', { exact: true }),
-  ).toBeVisible();
-  await expect(
-    openedOptions(page).getByText('205%', { exact: true }),
+    page.locator('.ant-select[aria-label="自定义比例"]'),
   ).toHaveCount(0);
   await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 2304, height: 1296 });
-  await expect(modeSelect(page)).toContainText('自定义（当前 100%）');
-  await customSelect(page).click();
+  await chooseMode(page, '自定义');
+  await expect(slider).toHaveAttribute('aria-valuemax', '4');
+});
+
+test('拖动时只预览，松开后应用并记住比例，滑块支持键盘', async ({ page }) => {
+  await page.setViewportSize({ width: 3840, height: 2160 });
+  await openFixture(page);
+  await chooseMode(page, '自定义');
+  await expectZoom(page, '1');
+  const slider = page.getByRole('slider', { name: '自定义比例' });
+  await expect(slider).toBeVisible();
+  await slider.hover();
+  const rail = await page
+    .locator('.interface-scale-slider .ant-slider-rail')
+    .boundingBox();
+  const handle = await slider.boundingBox();
+  if (!rail || !handle) throw new Error('滑块不可见');
+  await page.mouse.move(
+    handle.x + handle.width / 2,
+    handle.y + handle.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(rail.x + rail.width / 2, rail.y + rail.height / 2, {
+    steps: 6,
+  });
   await expect(
-    openedOptions(page).getByText('120%', { exact: true }),
-  ).toBeVisible();
-  await expect(
-    openedOptions(page).getByText('125%', { exact: true }),
-  ).toHaveCount(0);
+    page.locator('.interface-scale-slider-heading').first(),
+  ).toContainText('150%');
+  await expectZoom(page, '1');
+  await page.mouse.up();
+  await expectZoom(page, '1.5');
+  await page.reload();
+  await expectZoom(page, '1.5');
+  await chooseMode(page, '自定义');
+  await slider.focus();
+  await page.keyboard.press('ArrowRight');
+  await expectZoom(page, '1.55');
+});
+
+test('150% 时滑块可准确拖动并保存', async ({ page }) => {
+  await page.setViewportSize({ width: 2880, height: 1620 });
+  await openFixture(page);
+  await chooseCustom(page, '150%');
+  await expectZoom(page, '1.5');
+  await chooseMode(page, '自定义');
+  const slider = page.getByRole('slider', { name: '自定义比例' });
+  await expect(slider).toBeVisible();
+  await slider.hover();
+  const rail = await page
+    .locator('.interface-scale-slider .ant-slider-rail')
+    .boundingBox();
+  const handle = await slider.boundingBox();
+  if (!rail || !handle) throw new Error('滑块不可见');
+  await page.mouse.move(
+    handle.x + handle.width / 2,
+    handle.y + handle.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(rail.x + rail.width / 2, rail.y + rail.height / 2, {
+    steps: 5,
+  });
+  await page.mouse.up();
+  await expectZoom(page, '1.25');
+  await page.reload();
+  await expectZoom(page, '1.25');
 });
 
 test('200% 下倍率选择、弹窗和缩窗后的偏好恢复', async ({ page }) => {
@@ -216,7 +306,15 @@ for (const [label, value, width, height] of [
     await expectZoom(page, value);
     await chooseCustom(page, label);
     const trigger = page.getByTestId('edge-user-menu').getByText('测试管理员');
-    await trigger.click();
+    const clickTrigger = async () => {
+      const bounds = await trigger.boundingBox();
+      if (!bounds) throw new Error('用户菜单入口不可见');
+      await page.mouse.click(
+        bounds.x + bounds.width / 2,
+        bounds.y + bounds.height / 2,
+      );
+    };
+    await clickTrigger();
     const menu = page.getByRole('menu');
     await expect(menu).toBeVisible();
     await expect
@@ -233,7 +331,8 @@ for (const [label, value, width, height] of [
     if (!item) throw new Error('菜单项不可见');
     await page.mouse.click(item.x + item.width / 2, item.y + item.height / 2);
     await expect(page.getByTestId('profile-click-result')).toHaveText('已选择');
-    await trigger.click();
+    await expect(menu).toBeHidden();
+    await clickTrigger();
     await expect(menu).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(menu).toBeHidden();
@@ -291,10 +390,7 @@ test('150% 下拉、组织选择、日期、弹窗与菜单均可操作', async 
   const mark = await page.getByTestId('indicator').boundingBox();
   if (!target || !mark) throw new Error('菜单不可见');
   expect(Math.abs(target.y - mark.y)).toBeLessThan(2);
-  await customSelect(page).click();
-  const option = openedOptions(page).getByText('110%', { exact: true });
-  await expect(option).toBeVisible();
-  await option.click();
+  await chooseCustom(page, '110%');
   await expectZoom(page, '1.1');
   await chooseCustom(page, '150%');
   await expectZoom(page, '1.5');
