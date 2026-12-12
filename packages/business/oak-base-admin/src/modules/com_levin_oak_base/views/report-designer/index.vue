@@ -43,7 +43,7 @@ const context = computed(() => JSON.stringify({ userEpoch: userEpoch.value, perm
   orgRevision: globalOrgContextRevision.value, sessionEpoch: sessionEpoch.value, reportTenantViewRevision: reportTenantViewRevision.value, tenantId: tenantId.value }));
 const current = ref<ReportManagementInfo>();
 const unregisterViewBlocker = registerReportTenantViewBlocker(() => !!current.value);
-const catalog = ref<ReportSourceCatalog>({ sources: [], relations: [] });
+const catalog = ref<ReportSourceCatalog>({ sources: [], conditionSources: [], relations: [] });
 const design = ref<ReportPageDesign>(newReportDesign('新报表'));
 const designEditor = ref<{ openDesignPreview: () => void; catalogFor: (dataset?: ReportDataset) => ReportSourceCatalog }>();
 const loading = ref(false);
@@ -262,9 +262,12 @@ async function load() {
     }
     const targetTenant = tenantId.value || undefined;
     const [draft, available] = await Promise.all([targetTenant ? service.getDraft(reportId.value, targetTenant) : service.getDraft(reportId.value),
-      targetTenant ? (canReadDesignCatalog ? service.designCatalog(targetTenant) : Promise.resolve({ sources: [], relations: [] }))
-        : canReadListCatalog ? service.catalog() : canReadDesignCatalog ? service.designCatalog() : Promise.resolve({ sources: [], relations: [] })]);
+      targetTenant ? (canReadDesignCatalog ? service.designCatalog(targetTenant) : Promise.resolve({ sources: [], conditionSources: [], relations: [] }))
+        : canReadListCatalog ? service.catalog() : canReadDesignCatalog ? service.designCatalog() : Promise.resolve({ sources: [], conditionSources: [], relations: [] })]);
     if (serial !== generation || inactive) return;
+    // 目录缺失或格式无效时不能渲染设计器，更不能把空响应视为授权目录。
+    if (!available || !Array.isArray(available.sources) || !Array.isArray(available.conditionSources)
+      || !Array.isArray(available.relations)) throw new Error('报表数据源目录不可用');
     current.value = draft;
     loadedContext = context.value;
     loadedReportId = reportId.value;

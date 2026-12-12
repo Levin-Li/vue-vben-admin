@@ -108,6 +108,11 @@ export function datasetFields(
   );
 }
 
+/** 筛选与关联使用完整受信条件目录；外部目录本身即为其条件目录。 */
+export function datasetConditionFields(dataset: ReportDataset, catalog: ReportSourceCatalog) {
+  return datasetFields(dataset, { ...catalog, sources: catalog.conditionSources ?? catalog.sources });
+}
+
 // 参数与组件的绑定保留在页面配置中，具体值由运行时用户选择。
 export function addParameter(design: ReportPageDesign): ReportParameter {
   const parameter: ReportParameter = {
@@ -491,9 +496,10 @@ export function validateReportDesign(
           || dataset.fields.some((field) => field.aggregation !== 'NONE' && field.source !== multiplying[0]?.rightSource))) {
       errors.push(`数据集 ${dataset.id} 的关联可能导致重复统计`);
     }
+    const conditionFields = datasetConditionFields(dataset, datasetCatalog);
     const localBoundaries = new Map<string, string | undefined>();
     for (const filter of dataset.filters) {
-      const metadata = fields.find(
+      const metadata = conditionFields.find(
         (item) => item.source === filter.source && item.id === filter.name,
       );
       const contexts: Record<string, string> = {
@@ -618,7 +624,7 @@ export function validateReportDesign(
     ) {
       errors.push(`组件 ${component.title} 的筛选条件尚未完整绑定`);
     }
-    const fields = datasetFields(dataset, catalogForDataset(dataset));
+    const fields = datasetConditionFields(dataset, catalogForDataset(dataset));
     const rangeBounds = new Map<string, Set<string>>();
     for (const field of dataset.fields) {
       if (!field.grainParameter) continue;

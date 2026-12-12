@@ -64,7 +64,7 @@ describe('独立报表设计页面', () => {
     state.designCapabilities.mockResolvedValue({ writeEnabled: true, savedPreviewEnabled: true });
     state.acquireEditLease.mockResolvedValue('lease-1'); state.renewEditLease.mockResolvedValue(true);
     state.releaseEditLease.mockResolvedValue(true); state.getDraft.mockReset().mockResolvedValue(initial);
-    state.catalog.mockResolvedValue({ sources: [], relations: [] }); state.designCatalog.mockResolvedValue({ sources: [], relations: [] }); state.saveDraft.mockResolvedValue(undefined);
+    state.catalog.mockResolvedValue({ sources: [], conditionSources: [], relations: [] }); state.designCatalog.mockResolvedValue({ sources: [], conditionSources: [], relations: [] }); state.saveDraft.mockResolvedValue(undefined);
     state.sharedCopy.mockResolvedValue('shared-id'); state.sharedList.mockResolvedValue({ items: [], totals: 0 });
   });
 
@@ -390,6 +390,16 @@ describe('独立报表设计页面', () => {
     expect(state.catalog).not.toHaveBeenCalled();
     expect(state.acquireEditLease).toHaveBeenCalled();
     expect(wrapper.get('[data-editor]').attributes('disabled')).toBeUndefined();
+    wrapper.unmount();
+  });
+
+  it('目录响应为空时显示加载失败并释放租约，不渲染设计器', async () => {
+    state.catalog.mockResolvedValueOnce(null);
+    const wrapper = mount(Designer, { global: { stubs } });
+    await flushPromises();
+    expect(wrapper.text()).toContain('报表设计加载失败');
+    expect(wrapper.find('[data-editor]').exists()).toBe(false);
+    expect(state.releaseEditLease).toHaveBeenCalled();
     wrapper.unmount();
   });
 

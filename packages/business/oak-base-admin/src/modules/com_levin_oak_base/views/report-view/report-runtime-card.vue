@@ -74,12 +74,12 @@ function changeMetrics(value: string | string[]) {
   <Card class="report-card" :class="[`report-tone-${(component.tone || 'NEUTRAL').toLowerCase()}`, { 'report-card-auto': layout === 'GRID' && component.heightMode !== 'FIXED' }]" :style="{ ...reportBackground(component.background, true), ...reportSpacing(effectiveSpacing(spacingDefaults, component.spacing)), height: fixedHeight, '--report-title-size': `${component.titleSize || 16}px` }">
     <CardHeader v-if="component.type !== 'DECORATION'" class="report-card-header" :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined">
       <CardTitle class="report-card-title">{{ component.title }}</CardTitle>
-      <div v-if="component.chartSelection && selection" class="report-local-parameters" aria-label="图表维度和指标">
+      <div v-if="!component.outputRestricted && component.chartSelection && selection" class="report-local-parameters" aria-label="图表维度和指标">
         <div class="dimension-setting"><span>维度</span><ReportDimensionSelector :key="`dimension-${selectionRevision}`" :options="component.chartSelection.dimensions.filter((item) => !selection!.metrics.includes(item.id))" :selected="selection.dimensions" :multiple="component.chartSelection.multiDimension" :control-id="`report-dimensions-${component.id}`" @change="changeDimensions" /></div>
         <label><span>指标</span><Select :key="`metric-${selectionRevision}`" :mode="component.type === 'PIE' ? undefined : 'multiple'" :value="component.type === 'PIE' ? selection.metrics[0] : selection.metrics" :options="component.chartSelection.metrics.filter((item) => !selection!.dimensions.includes(item.id)).map((item) => ({ value: item.id, label: item.title }))" aria-label="选择指标" @change="(value) => changeMetrics(value as string | string[])" /></label>
         <span v-if="component.chartSelection.requiredFields?.length" class="report-ranking-hint">排行排序字段必须保留</span>
       </div>
-      <div v-if="component.localParameters?.length" class="report-local-parameters" aria-label="图表筛选条件">
+      <div v-if="!component.outputRestricted && component.localParameters?.length" class="report-local-parameters" aria-label="图表筛选条件">
         <label v-for="parameter in component.localParameters" :key="parameter.key"><span>{{ parameter.title || parameter.key }}{{ parameter.required ? ' *' : '' }}</span>
           <UserOrgSelector v-if="parameter.type === 'ORGANIZATION'" :model-value="localValues[parameter.key] || undefined" :selectable-types="['org']" :max-select-count="1" value-mode="id" @update:model-value="(value: unknown) => emit('localChange', parameter.key, typeof value === 'string' ? value : '')" />
           <Select v-else-if="parameter.type === 'ENUM' || parameter.type === 'TIME_GRAIN' || parameter.type === 'BOOLEAN'" :value="localValues[parameter.key] || (parameter.type === 'TIME_GRAIN' ? 'DAY' : '')" :options="parameter.type === 'BOOLEAN' ? [{ label: '全部', value: '' }, { label: '是', value: 'true' }, { label: '否', value: 'false' }] : parameter.type === 'ENUM' ? [{ label: '全部', value: '' }, ...(parameter.choices || [])] : parameter.choices || []" :aria-label="parameter.title || parameter.key" @change="(value) => emit('localChange', parameter.key, String(value))" />
@@ -88,7 +88,7 @@ function changeMetrics(value: string | string[]) {
           <Input v-else :type="parameter.type === 'NUMBER' ? 'number' : 'text'" :value="localValues[parameter.key] || ''" :maxlength="256" :aria-label="parameter.title || parameter.key" @change="emit('localChange', parameter.key, ($event.target as HTMLInputElement).value)" />
         </label>
       </div>
-    <div class="report-card-actions">
+    <div v-if="!component.outputRestricted" class="report-card-actions">
       <button v-if="component.type !== 'TABLE' && component.type !== 'METRIC'" type="button" class="report-icon-button" :title="isDataOpen ? '收起数据' : '查看数据'" :aria-label="`${isDataOpen ? '收起' : '查看'}${component.title}数据`" :aria-expanded="isDataOpen" :disabled="!result" @click="openData = !isDataOpen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M10 10v9" /></svg></button>
       <button type="button" class="report-icon-button" title="刷新" :aria-label="`刷新${component.title}`" :disabled="missingRequired || componentState?.loading" @click="emit('refresh', component.id)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.6 9a7 7 0 0 1 11.7-2L20 12M4 12l2.7 5A7 7 0 0 0 18.4 15" /></svg></button>
       <button v-if="exportEnabled" type="button" class="report-icon-button" title="导出" :aria-label="`导出${component.title}`" :disabled="missingRequired || componentState?.missingRequired" @click="emit('export', component)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 17v3h14v-3" /></svg></button>
@@ -96,6 +96,7 @@ function changeMetrics(value: string | string[]) {
     </CardHeader>
     <CardContent :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined">
     <ReportDecoration v-if="component.type === 'DECORATION'" :decoration="component.decoration" />
+    <div v-else-if="component.outputRestricted" role="status" class="text-muted-foreground p-3">无权查看此图表所需的字段</div>
     <Spin v-else :spinning="componentState?.loading || false">
       <div v-if="componentState?.versionMismatch" role="alert" class="text-destructive p-3">报表已更新，请重新打开报表。</div>
       <div v-else-if="componentState?.error" role="alert" class="text-destructive p-3">报表加载失败或无权访问</div>

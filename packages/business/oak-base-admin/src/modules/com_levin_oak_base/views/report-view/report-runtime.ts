@@ -16,6 +16,8 @@ export interface ReportRuntimePage {
   components: Array<
     Pick<ReportComponent, 'background' | 'heightMode' | 'id' | 'position' | 'title' | 'titleSize' | 'tone' | 'showTable' | 'type' | 'spacing' | 'decoration'> & {
       columns: string[];
+      outputRestricted?: boolean;
+      outputFieldIds?: null | string[];
       formats?: Array<{ kind: 'MONEY' | 'PLAIN' | 'QUANTITY'; unit?: null | string }>;
       parameterKeys?: string[];
       localParameters?: ReportParameter[];
@@ -32,6 +34,7 @@ export interface ReportRuntimePage {
 
 export interface ReportRuntimeResult {
   snapshotId?: string;
+  outputFieldIds?: null | string[];
   hasMore: boolean;
   rows: unknown[][];
 }
@@ -85,7 +88,9 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
   }]));
 
   async function load(component: ReportRuntimePage['components'][number], parameters: Readonly<Record<string, string>>, current: number, ticket: number) {
-    const target = state.components[component.id]; if (!target || component.type === 'DECORATION') return;
+    // 缺少图表必要输出权限时不发起查询，其他组件仍正常运行。
+    const target = state.components[component.id];
+    if (!target || component.type === 'DECORATION' || component.outputRestricted) return;
     const own = state.localParameters[component.id] || {};
     if ((component.localParameters || []).some((item) => item.required && !own[item.key])
       || page.parameters.some((item) => item.required && component.parameterKeys?.includes(item.key) && !parameters[item.key])) {
@@ -103,7 +108,12 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
         ? await query(component.id, snapshot, { dimensions: [...selection.dimensions], metrics: [...selection.metrics] })
         : await query(component.id, snapshot);
       if (!valid()) return;
-      if (page.snapshotId && result.snapshotId !== page.snapshotId) target.versionMismatch = true;
+      // 页面和查询间字段授权可能变化，列标识不一致时不能按旧标题展示新结果。
+      const expectedFields = selection ? [...selection.dimensions, ...selection.metrics] : component.outputFieldIds;
+      const fieldsChanged = component.outputFieldIds != null && (!Array.isArray(result.outputFieldIds)
+        || JSON.stringify(result.outputFieldIds) !== JSON.stringify(expectedFields)
+        || result.rows.some((row) => !Array.isArray(row) || row.length !== result.outputFieldIds!.length));
+      if ((page.snapshotId && result.snapshotId !== page.snapshotId) || fieldsChanged) target.versionMismatch = true;
       else target.result = result;
     } catch { if (valid()) target.error = true; }
     finally { active -= 1; wake(); if (valid()) target.loading = false; }

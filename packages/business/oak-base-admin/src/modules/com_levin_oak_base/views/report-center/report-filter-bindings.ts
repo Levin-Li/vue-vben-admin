@@ -11,7 +11,7 @@ export function datasetParameterChoices(dataset: ReportDataset, catalog: ReportS
   const invalid = new Set<string>();
   for (const filter of dataset.filters) {
     if (!filter.parameter || invalid.has(filter.parameter)) continue;
-    const source = catalog.sources.find((item) => item.id === filter.source);
+    const source = (catalog.conditionSources ?? catalog.sources).find((item) => item.id === filter.source);
     const field = source?.fields.find((item) => item.id === filter.name);
     let type = field && fieldTypes[field.type];
     if (filter.boundary && type === 'DATE') type = 'DATE_RANGE';

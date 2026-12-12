@@ -57,7 +57,7 @@ onBeforeUnmount(unregisterViewBlocker);
 const deleting = ref(false);
 const editName = ref('');
 const editDesign = ref<ReportPageDesign>();
-const editCatalog = ref<ReportSourceCatalog>({ sources: [], relations: [] });
+const editCatalog = ref<ReportSourceCatalog>({ sources: [], conditionSources: [], relations: [] });
 const editor = ref<{ openDataset: (index: number) => void; isDatasetEditing: () => boolean }>();
 let generation = 0;
 let editRequest = 0;
@@ -243,6 +243,9 @@ async function editDraft(draft: SharedDatasetDraft) {
   try {
     const catalog = await service.updateLocalCatalog(draft.tenantId);
     if (serial !== generation || request !== editRequest || revision !== selectionRevision || selected.value?.id !== draft.id || !hasSharedOperationPermission()) return;
+    // 条件目录缺失时不能以输出目录代替，否则已有筛选可能被错误裁剪。
+    if (!catalog || !Array.isArray(catalog.sources) || !Array.isArray(catalog.conditionSources)
+      || !Array.isArray(catalog.relations)) throw new Error('数据集目录不可用');
     editCatalog.value = catalog;
     const design = newReportDesign(draft.name);
     // 同时处理 Vue Proxy 和实体序列化产生的可选 null。
@@ -379,7 +382,7 @@ function confirmDelete(draft: SharedDatasetDraft) {
 // 关闭编辑器时废弃未完成的目录请求，避免旧能力污染下次打开。
 function closeEditor() {
   editRequest += 1; editing.value = false; editDesign.value = undefined;
-  editCatalog.value = { sources: [], relations: [] };
+  editCatalog.value = { sources: [], conditionSources: [], relations: [] };
 }
 async function refreshViewCapability() {
   const serial = generation;

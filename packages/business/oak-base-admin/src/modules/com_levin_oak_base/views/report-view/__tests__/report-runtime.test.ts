@@ -35,6 +35,27 @@ function deferred<T>() {
 }
 
 describe('报表运行时共享参数', () => {
+  it('查询期间字段授权变化时不按旧列标题展示结果', async () => {
+    const controlled: ReportRuntimePage = { ...page, parameters: [], components: [
+      { ...page.components[0]!, parameterKeys: [], outputFieldIds: ['field-0'] },
+    ] };
+    const query = vi.fn(async () => ({ rows: [['新列数据']], hasMore: false, outputFieldIds: ['field-1'] }));
+    const runtime = createReportRuntime(controlled, query);
+    await runtime.refresh({});
+    expect(runtime.state.components.first?.versionMismatch).toBe(true);
+    expect(runtime.state.components.first?.result).toBeNull();
+  });
+  it('图表输出权限不足时不查询该图表，其他组件仍可查询', async () => {
+    const restricted: ReportRuntimePage = { ...page, parameters: [], components: [
+      { ...page.components[0]!, type: 'LINE', outputRestricted: true, parameterKeys: [] },
+      { ...page.components[1]!, parameterKeys: [] },
+    ] };
+    const query = vi.fn(async () => ({ rows: [], hasMore: false }));
+    const runtime = createReportRuntime(restricted, query);
+    await runtime.refresh({});
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query).toHaveBeenCalledWith('second', {});
+  });
   it('切换维度和指标仅重新查询所属图表，并拒绝无效选择', async () => {
     const format = { kind: 'PLAIN' as const };
     const interactive: ReportRuntimePage = { ...page, parameters: [], components: [

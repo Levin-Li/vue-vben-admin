@@ -9,6 +9,7 @@ import {
   availableRelations,
   changeLayout,
   datasetFields,
+  datasetConditionFields,
   duplicateComponent,
   duplicateDataset,
   moveCanvasComponent,
@@ -20,6 +21,22 @@ import {
 } from '../report-design';
 
 describe('复制数据集和报表组件', () => {
+  it('无输出权限的字段仍可作为受信筛选条件', () => {
+    const name = { id: 'name', title: '名称', type: 'STRING' as const };
+    const org = { id: 'orgId', title: '组织', type: 'ORGANIZATION' as const };
+    const scoped: ReportSourceCatalog = { sources: [{ id: 'users', title: '用户', fields: [name] }],
+      conditionSources: [{ id: 'users', title: '用户', fields: [name, org] }], relations: [] };
+    const design = newReportDesign('条件与输出');
+    const dataset = addDataset(design, 'users');
+    dataset.fields = [{ source: 'users', name: 'name', aggregation: 'NONE' }];
+    dataset.filters = [{ source: 'users', name: 'orgId', operator: 'EQ', context: 'CURRENT_ORG_ID' }];
+    addComponent(design, dataset.id);
+    expect(datasetFields(dataset, scoped).map((item) => item.id)).toEqual(['name']);
+    expect(datasetConditionFields(dataset, scoped).map((item) => item.id)).toEqual(['name', 'orgId']);
+    expect(validateReportDesign(design, scoped)).not.toContain(`数据集 ${dataset.id} 包含不可用筛选字段`);
+    dataset.fields[0]!.name = 'orgId';
+    expect(validateReportDesign(design, scoped)).toContain(`数据集 ${dataset.id} 包含不可用字段`);
+  });
   it('显式系统来源按本地规则验证，不能携带外部关联', () => {
     const catalog = { sources: [{ id: 'events', title: '事件', fields: [
       { id: 'time', title: '时间', type: 'DATETIME' as const }, { id: 'name', title: '名称', type: 'STRING' as const },

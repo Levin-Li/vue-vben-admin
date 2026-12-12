@@ -57,7 +57,7 @@ export class ReportRuntimeService extends ReportRequestService {
   })
   async exportComponent(reportId: string, componentId: string, parameters: Readonly<Record<string, string>>, selection?: ReportFieldSelection) {
     return this.post<{
-      title: string; columns: string[]; snapshotId?: string;
+      title: string; columns: string[]; snapshotId?: string; outputFieldIds?: null | string[];
       formats: NonNullable<ReportRuntimePage['components'][number]['formats']>;
       rows: unknown[][];
     }>('export', { ...(this.silentErrors ? { __silentError: true } : {}), data: { reportId, componentId, parameters, ...(selection ? { selection } : {}) } });

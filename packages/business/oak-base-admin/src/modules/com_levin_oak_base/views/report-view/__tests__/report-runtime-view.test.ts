@@ -90,6 +90,20 @@ const stubs = {
 };
 
 describe('报表运行页面', () => {
+  it('只在缺少必要字段的图表中展示权限提示', async () => {
+    const restricted: ReportRuntimePage = { ...page, parameters: [], components: [
+      { ...page.components[0]!, type: 'LINE', outputRestricted: true, parameterKeys: [] },
+      { ...page.components[1]!, parameterKeys: [] },
+    ] };
+    const query = vi.fn(async () => ({ rows: [['正常数据']], hasMore: false }));
+    const wrapper = mount(ReportRuntimeView, { props: { page: restricted, query, contextKey: 'user' }, global: { stubs } });
+    await flushPromises();
+    expect(wrapper.text()).toContain('无权查看此图表所需的字段');
+    expect(wrapper.text()).toContain('正常数据');
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query).toHaveBeenCalledWith('two', {});
+    wrapper.unmount();
+  });
   it('占位提示模式为没有占位能力的时间粒度保留可见标题', () => {
     const configured: ReportRuntimePage = { ...page, parameters: [{ key: 'grain', title: '统计周期', type: 'TIME_GRAIN',
       required: true, requiredForAll: true, choices: [{ value: 'DAY', label: '按日' }] }],
@@ -316,6 +330,25 @@ describe('报表运行页面', () => {
     expect(options.formatCellValue(options.fields[0], options.records[0])).toBe('1,2000,0123元');
     expect(options.formatCellValue(options.fields[1], options.records[0])).toBe('=1+1');
     expect(excel.download).toHaveBeenCalledOnce();
+    wrapper.unmount();
+  });
+  it('导出期间字段授权变化时不生成错位文件', async () => {
+    excel.build.mockClear();
+    const exportPage: ReportRuntimePage = { ...page, parameters: [], components: [
+      { ...page.components[0]!, columns: ['名称'], outputFieldIds: ['field-0'] },
+    ] };
+    const error = vi.spyOn(message, 'error').mockImplementation(() => undefined as any);
+    const wrapper = mount(ReportRuntimeView, { props: { page: exportPage, contextKey: 'user',
+      query: async () => ({ rows: [['旧值']], hasMore: false, outputFieldIds: ['field-0'] }),
+      exportComponent: async () => ({ title: '报表', columns: ['名称'], formats: [], rows: [['新值']], outputFieldIds: ['field-1'] }),
+    }, global: { stubs } });
+    await flushPromises();
+    await wrapper.findAll('button').find((button) => button.attributes('title') === '导出')!.trigger('click');
+    await wrapper.get('[data-export-confirm]').trigger('click');
+    await flushPromises();
+    expect(excel.build).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledWith('报表已更新，请刷新后重新导出');
+    error.mockRestore();
     wrapper.unmount();
   });
   it('隐藏数值显示为缺失值且导出不会变成零', async () => {

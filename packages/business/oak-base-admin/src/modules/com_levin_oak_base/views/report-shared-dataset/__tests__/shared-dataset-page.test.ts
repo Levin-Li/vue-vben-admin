@@ -38,8 +38,8 @@ describe('共享数据集管理页面', () => {
   beforeEach(() => {
     vi.clearAllMocks(); listErrors.length = 0; resetReportTenantView(); access.accessToken = 'one'; access.accessCodes = []; access.denied = []; setCurrentGlobalOrgId(undefined); permissions.deleteAllowed = true; permissions.metadataPresent = true;
     api.list.mockResolvedValue({ items: [], totals: 0 });
-    api.createLocalCatalog.mockResolvedValue({ sources: [{ id: 'users', title: '用户', fields: [] }], relations: [] });
-    api.updateLocalCatalog.mockResolvedValue({ sources: [{ id: 'users', title: '用户', fields: [] }], relations: [] });
+    api.createLocalCatalog.mockResolvedValue({ sources: [{ id: 'users', title: '用户', fields: [] }], conditionSources: [], relations: [] });
+    api.updateLocalCatalog.mockResolvedValue({ sources: [{ id: 'users', title: '用户', fields: [] }], conditionSources: [], relations: [] });
     api.create.mockResolvedValue('new-id');
     api.delete.mockResolvedValue(undefined);
     api.siteTenantViewAvailable.mockResolvedValue(true);
@@ -274,12 +274,26 @@ describe('共享数据集管理页面', () => {
     for (const capability of [{}, { sharedExternalAvailable: false, sharedExternalTypes: ['PostgreSQL'] },
       { sharedExternalAvailable: true, sharedExternalTypes: ['MySQL'] },
       { sharedExternalAvailable: true, sharedExternalTypes: 'PostgreSQL' }]) {
-      api.updateLocalCatalog.mockResolvedValue({ sources: [{ id: 'users', title: '用户', fields: [] }], relations: [], ...capability });
+      api.updateLocalCatalog.mockResolvedValue({ sources: [{ id: 'users', title: '用户', fields: [] }], conditionSources: [], relations: [], ...capability });
       const wrapper = mount(Page, { global: { stubs } }); await flushPromises();
       await (wrapper.vm as unknown as { openDesign: (row: unknown) => Promise<void> }).openDesign({ id: 'd1' }); await flushPromises();
       expect(wrapper.findComponent({ name: 'ReportDesignEditor' }).props('allowExternalDataSources')).toBe(false);
       wrapper.unmount();
     }
+  });
+  it('条件目录缺失时不打开编辑器，避免丢弃既有条件', async () => {
+    api.draft.mockResolvedValue({ id: 'd1', name: '共享', optimisticLock: 1, definitionVersion: 1,
+      supportEvents: ['编辑'], definition: { id: 'dataset1', root: 'users', relations: [], fields: [], filters: [] } });
+    api.updateLocalCatalog.mockResolvedValue({ sources: [{ id: 'users', title: '用户', fields: [] }], relations: [] });
+    const error = vi.spyOn(message, 'error').mockImplementation(() => undefined as any);
+    const wrapper = mount(Page, { global: { stubs } });
+    await flushPromises();
+    await (wrapper.vm as unknown as { openDesign: (row: unknown) => Promise<void> }).openDesign({ id: 'd1' });
+    await flushPromises();
+    expect(wrapper.findComponent({ name: 'ReportDesignEditor' }).exists()).toBe(false);
+    expect(error).toHaveBeenCalledWith('无法打开数据集编辑器');
+    error.mockRestore();
+    wrapper.unmount();
   });
   it('切换组织后丢弃迟到的编辑目录', async () => {
     api.draft.mockResolvedValue({ id: 'd1', name: '共享', optimisticLock: 1, definitionVersion: 1,
@@ -295,7 +309,7 @@ describe('共享数据集管理页面', () => {
   it('编辑使用修改用途的能力和目录权限，撤权期间的迟到响应不能打开编辑器', async () => {
     api.draft.mockResolvedValue({ id: 'd1', name: '共享', optimisticLock: 1, definitionVersion: 1, supportEvents: ['编辑'],
       definition: { id: 'dataset1', root: 'users', relations: [], fields: [], filters: [] } });
-    api.updateLocalCatalog.mockResolvedValue({ sources: [{ id: 'users', title: '用户', fields: [] }], relations: [],
+    api.updateLocalCatalog.mockResolvedValue({ sources: [{ id: 'users', title: '用户', fields: [] }], conditionSources: [], relations: [],
       sharedExternalAvailable: true, sharedExternalTypes: ['PostgreSQL'] });
     const wrapper = mount(Page, { global: { stubs } }); await flushPromises();
     const vm = wrapper.vm as unknown as { detail: (row: unknown) => Promise<void>; editDraft: (draft: unknown) => Promise<void>; selected: unknown; editing: boolean };

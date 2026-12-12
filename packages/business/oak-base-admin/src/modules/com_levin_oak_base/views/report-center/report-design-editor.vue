@@ -37,6 +37,7 @@ import {
   addParameter,
   availableRelations,
   changeLayout,
+  datasetConditionFields,
   datasetFields,
   duplicateDataset,
   duplicateComponent,
@@ -493,13 +494,21 @@ const operators = [
 ];
 function filterOperatorOptions(dataset: ReportDataset, filter: ReportDatasetFilter) {
   if (filter.context === 'AUTHORIZED_ORG_IDS') return [...operators, { label: '属于', value: 'IN' }];
-  const field = datasetFields(dataset, catalogFor(dataset)).find((item) => item.source === filter.source && item.id === filter.name);
+  const field = datasetConditionFields(dataset, catalogFor(dataset)).find((item) => item.source === filter.source && item.id === filter.name);
   return field?.type === 'BOOLEAN' || field?.type === 'ENUM' ? operators.filter((item) => item.value === 'EQ') : operators;
 }
 
 // 字段选项始终来自后端登记的受信目录。
 function fieldOptions(dataset: ReportDataset) {
   return datasetFields(dataset, catalogFor(dataset)).map((field) => ({
+    label: `${field.sourceTitle} / ${field.title}${field.description ? `（${field.description}）` : ''}`,
+    value: `${field.source}:${field.id}`,
+  }));
+}
+
+// 条件字段不因输出权限裁剪，但仍只能来自服务端受信目录。
+function conditionFieldOptions(dataset: ReportDataset) {
+  return datasetConditionFields(dataset, catalogFor(dataset)).map((field) => ({
     label: `${field.sourceTitle} / ${field.title}${field.description ? `（${field.description}）` : ''}`,
     value: `${field.source}:${field.id}`,
   }));
@@ -552,10 +561,11 @@ function relationLabel(id: string, outer = false, dataset?: ReportDataset) {
   const catalog = catalogFor(dataset);
   const relation = catalog.relations.find((item) => item.id === id);
   if (!relation) return '关联不可用';
-  const left = catalog.sources.find(
+  const conditionSources = catalog.conditionSources ?? catalog.sources;
+  const left = conditionSources.find(
     (item) => item.id === relation.leftSource,
   );
-  const right = catalog.sources.find(
+  const right = conditionSources.find(
     (item) => item.id === relation.rightSource,
   );
   const leftField = left?.fields.find(
@@ -706,7 +716,7 @@ function aggregationChanged(dataset: ReportDataset, field: ReportDatasetField) {
 }
 
 function appendFilter(dataset: ReportDataset) {
-  const first = datasetFields(dataset, catalogFor(dataset))[0];
+  const first = datasetConditionFields(dataset, catalogFor(dataset))[0];
   if (!first) return;
   const used = new Set(dataset.filters.map((item) => item.parameter));
   let index = 1;
@@ -725,7 +735,7 @@ function filterValueOptions(
   dataset: ReportDataset,
   filter: ReportDatasetFilter,
 ) {
-  const field = datasetFields(dataset, catalogFor(dataset)).find(
+  const field = datasetConditionFields(dataset, catalogFor(dataset)).find(
     (item) => item.source === filter.source && item.id === filter.name,
   );
   if (field?.type === 'ENUM') return [
@@ -796,14 +806,14 @@ function changeFilterField(dataset: ReportDataset, filter: ReportDatasetFilter, 
   if (props.disabled) return;
   changeField(filter, value);
   delete filter.boundary;
-  const field = datasetFields(dataset, catalogFor(dataset)).find((item) => item.source === filter.source && item.id === filter.name);
+  const field = datasetConditionFields(dataset, catalogFor(dataset)).find((item) => item.source === filter.source && item.id === filter.name);
   const first = field?.type === 'ENUM' ? field.choices?.[0] : undefined;
   if (field?.type === 'BOOLEAN' || field?.type === 'ENUM') filter.operator = 'EQ';
   setFilterValue(dataset, filter, first ? `LITERAL:${first.value}` : 'PARAMETER');
 }
 
 function filterFieldType(dataset: ReportDataset, filter: ReportDatasetFilter) {
-  return datasetFields(dataset, catalogFor(dataset)).find((item) => item.source === filter.source && item.id === filter.name)?.type;
+  return datasetConditionFields(dataset, catalogFor(dataset)).find((item) => item.source === filter.source && item.id === filter.name)?.type;
 }
 
 function setFilterLiteral(filter: ReportDatasetFilter, value: unknown) {
@@ -828,7 +838,7 @@ function literalPlaceholder(dataset: ReportDataset, filter: ReportDatasetFilter)
 }
 
 function isTimeFilter(dataset: ReportDataset, filter: ReportDatasetFilter) {
-  const field = datasetFields(dataset, catalogFor(dataset)).find((item) => item.source === filter.source && item.id === filter.name);
+  const field = datasetConditionFields(dataset, catalogFor(dataset)).find((item) => item.source === filter.source && item.id === filter.name);
   return field?.type === 'DATE' || field?.type === 'DATETIME';
 }
 
@@ -915,11 +925,12 @@ function removeRelation(dataset: ReportDataset, index: number) {
   });
   if (dataset.leftRelations) dataset.leftRelations = dataset.leftRelations.filter((id) => dataset.relations.includes(id));
   const valid = new Set(
-    datasetFields(dataset, catalogFor(dataset)).map(
+    datasetConditionFields(dataset, catalogFor(dataset)).map(
       (field) => `${field.source}:${field.id}`,
     ),
   );
-  bulkFields.value[dataset.id] = (bulkFields.value[dataset.id] || []).filter((field) => valid.has(field));
+  const availableOutputs = new Set(fieldOptions(dataset).map((field) => field.value));
+  bulkFields.value[dataset.id] = (bulkFields.value[dataset.id] || []).filter((field) => availableOutputs.has(field));
   dataset.fields = dataset.fields.filter((field) =>
     valid.has(`${field.source}:${field.name}`),
   );
@@ -1382,7 +1393,7 @@ function onGridDrop(event: DragEvent) {
             <span>筛选条件</span
             ><Button
               size="small"
-              :disabled="disabled || fieldOptions(dataset).length === 0"
+              :disabled="disabled || conditionFieldOptions(dataset).length === 0"
               @click="appendFilter(dataset)"
             >
               添加筛选
@@ -1398,7 +1409,7 @@ function onGridDrop(event: DragEvent) {
               aria-label="筛选字段"
               :disabled="disabled"
               class="w-56"
-              :options="fieldOptions(dataset)"
+              :options="conditionFieldOptions(dataset)"
               @change="(value) => changeFilterField(dataset, filter, String(value))"
             /><Select
               :value="filter.operator"

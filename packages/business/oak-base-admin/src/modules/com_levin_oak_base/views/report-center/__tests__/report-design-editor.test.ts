@@ -46,6 +46,61 @@ const stubs = {
 };
 
 describe('报表可视化设计器', () => {
+  it('无权输出字段仍可选择为筛选条件', async () => {
+    const name = { id: 'name', title: '姓名', type: 'STRING' as const };
+    const org = { id: 'orgId', title: '组织', type: 'ORGANIZATION' as const };
+    const scoped: ReportSourceCatalog = { sources: [{ id: 'users', title: '用户', fields: [name] }],
+      conditionSources: [{ id: 'users', title: '用户', fields: [name, org] }], relations: [] };
+    const design = reactive(newReportDesign('字段权限'));
+    const dataset = addDataset(design, 'users');
+    dataset.fields.push({ source: 'users', name: 'name', aggregation: 'NONE' });
+    dataset.filters.push({ source: 'users', name: 'orgId', operator: 'EQ', context: 'CURRENT_ORG_ID' });
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog: scoped }, global: { stubs } });
+    (wrapper.vm as unknown as { openDataset: (index: number) => void }).openDataset(0);
+    await flushPromises();
+    expect(wrapper.get('select[aria-label="展示字段"]').text()).not.toContain('组织');
+    expect(wrapper.get('select[aria-label="筛选字段"]').text()).toContain('组织');
+    expect(dataset.filters[0]?.name).toBe('orgId');
+    dataset.filters[0] = { source: 'users', name: 'orgId', operator: 'EQ', parameter: 'organization' };
+    expect(datasetParameterChoices(dataset, scoped)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ localKey: 'organization', type: 'ORGANIZATION' }),
+    ]));
+    wrapper.unmount();
+  });
+  it('示例预览隐藏无权输出字段但不改写草稿', () => {
+    const name = { id: 'name', title: '姓名', type: 'STRING' as const };
+    const org = { id: 'orgId', title: '组织', type: 'ORGANIZATION' as const };
+    const scoped: ReportSourceCatalog = { sources: [{ id: 'users', title: '用户', fields: [name] }],
+      conditionSources: [{ id: 'users', title: '用户', fields: [name, org] }], relations: [] };
+    const design = reactive(newReportDesign('示例权限'));
+    const dataset = addDataset(design, 'users');
+    dataset.fields.push({ source: 'users', name: 'name', aggregation: 'NONE' },
+      { source: 'users', name: 'orgId', aggregation: 'NONE' });
+    addComponent(design, dataset.id);
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog: scoped }, global: { stubs } });
+    expect(wrapper.get('table').text()).toContain('姓名');
+    expect(wrapper.get('table').text()).not.toContain('orgId');
+    expect(dataset.fields).toHaveLength(2);
+    wrapper.unmount();
+  });
+  it('示例图表保留可见维度及指标时不因另一隐藏指标而禁用', () => {
+    const name = { id: 'name', title: '姓名', type: 'STRING' as const };
+    const id = { id: 'id', title: '标识', type: 'STRING' as const };
+    const org = { id: 'orgId', title: '组织', type: 'ORGANIZATION' as const };
+    const scoped: ReportSourceCatalog = { sources: [{ id: 'users', title: '用户', fields: [name, id] }],
+      conditionSources: [{ id: 'users', title: '用户', fields: [name, id, org] }], relations: [] };
+    const design = reactive(newReportDesign('图表权限'));
+    const dataset = addDataset(design, 'users');
+    dataset.fields.push({ source: 'users', name: 'name', aggregation: 'NONE' },
+      { source: 'users', name: 'id', aggregation: 'COUNT' },
+      { source: 'users', name: 'orgId', aggregation: 'COUNT' });
+    const chart = addComponent(design, dataset.id);
+    chart.type = 'BAR';
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog: scoped }, global: { stubs } });
+    expect(wrapper.text()).not.toContain('无权查看此图表所需的字段');
+    expect(dataset.fields).toHaveLength(3);
+    wrapper.unmount();
+  });
   it('图表下拉展开时 Escape 保留弹窗及输入，再按 Escape 交给弹窗处理', async () => {
     const design = reactive(newReportDesign('键盘操作')); const dataset = addDataset(design, 'users');
     const chart = addComponent(design, dataset.id); chart.title = '原图表';
@@ -744,6 +799,36 @@ describe('报表可视化设计器', () => {
     expect(dataset.fields.map((field) => field.source)).toEqual(['org', 'invoices']);
     expect(dataset.filters.map((filter) => filter.parameter)).toEqual(['invoiceFilter']);
     expect(component.bindings).toEqual({ invoiceFilter: 'invoice' });
+    confirm.mockRestore();
+    wrapper.unmount();
+  });
+
+  it('移除其他关联时保留仍有效的无权输出字段与筛选', async () => {
+    const design = reactive(newReportDesign('保留条件'));
+    const dataset = addDataset(design, 'org');
+    dataset.relations = ['orgUsers', 'orgTeam'];
+    dataset.fields = [{ source: 'org', name: 'name', aggregation: 'NONE' },
+      { source: 'users', name: 'orgId', aggregation: 'NONE' }];
+    dataset.filters = [{ source: 'users', name: 'orgId', operator: 'EQ', context: 'CURRENT_ORG_ID' }];
+    const name = { id: 'name', title: '名称', type: 'STRING' as const };
+    const orgId = { id: 'orgId', title: '组织', type: 'ORGANIZATION' as const };
+    const sources = ['org', 'users', 'team'].map((id) => ({ id, title: id, fields: [name] }));
+    const scoped: ReportSourceCatalog = { sources, conditionSources: sources.map((source) => source.id === 'users'
+      ? { ...source, fields: [name, orgId] } : source), relations: [
+      { id: 'orgUsers', leftSource: 'org', rightSource: 'users', leftField: 'name', rightField: 'name', multipliesLeft: false },
+      { id: 'orgTeam', leftSource: 'org', rightSource: 'team', leftField: 'name', rightField: 'name', multipliesLeft: false },
+    ] };
+    const confirm = vi.spyOn(Modal, 'confirm').mockImplementation((options) => {
+      options.onOk?.({} as never);
+      return { destroy: vi.fn(), update: vi.fn() } as never;
+    });
+    const tag = { emits: ['close'], template: '<button @click="$emit(\'close\', $event)"><slot /></button>' };
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog: scoped },
+      global: { stubs: { ...stubs, ATag: tag } } });
+    await wrapper.get('[data-relation-id="orgTeam"]').trigger('click');
+    expect(dataset.relations).toEqual(['orgUsers']);
+    expect(dataset.fields.map((field) => field.name)).toEqual(['name', 'orgId']);
+    expect(dataset.filters).toEqual([{ source: 'users', name: 'orgId', operator: 'EQ', context: 'CURRENT_ORG_ID' }]);
     confirm.mockRestore();
     wrapper.unmount();
   });

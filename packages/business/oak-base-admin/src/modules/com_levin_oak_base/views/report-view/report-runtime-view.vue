@@ -33,7 +33,7 @@ const props = defineProps<{
   initialParameters?: Readonly<Record<string, string>>;
   initialContextKey?: string;
   exportComponent?: (componentId: string, parameters: Readonly<Record<string, string>>, selection?: ReportFieldSelection) => Promise<{
-    title: string; columns: string[];
+    title: string; columns: string[]; outputFieldIds?: null | string[];
     snapshotId?: string;
     formats: NonNullable<ReportRuntimePage['components'][number]['formats']>;
     rows: unknown[][];
@@ -51,11 +51,12 @@ let exportGeneration = 0;
 let initialized = false;
 
 function openExport(component: ReportRuntimePage['components'][number]) {
-  if (!props.exportComponent || state.value.missingRequired || state.value.components[component.id]?.missingRequired) return;
+  if (!props.exportComponent || component.outputRestricted || state.value.missingRequired || state.value.components[component.id]?.missingRequired) return;
   const selection = state.value.selections[component.id];
   const candidates = component.chartSelection ? [...component.chartSelection.dimensions, ...component.chartSelection.metrics] : [];
   const fields = selection ? [...selection.dimensions, ...selection.metrics].map((id) => candidates.find((field) => field.id === id)!) : undefined;
-  exportTarget.value = fields ? { ...component, columns: fields.map((field) => field.title), formats: fields.map((field) => field.format) } : component;
+  exportTarget.value = fields ? { ...component, columns: fields.map((field) => field.title), formats: fields.map((field) => field.format),
+    outputFieldIds: component.outputFieldIds == null ? null : [...selection!.dimensions, ...selection!.metrics] } : component;
   exportFields.value = exportTarget.value.columns.map((title, index) => ({ index, title, selected: true }));
 }
 function cancelExport() {
@@ -84,7 +85,8 @@ async function exportReport() {
     const result = selection ? await props.exportComponent(component.id, parameters, selection) : await props.exportComponent(component.id, parameters);
     if (serial !== exportGeneration || snapshot !== JSON.stringify({ ...state.value.parameters, ...state.value.localParameters[component.id] })) return;
     if (props.page.snapshotId && result.snapshotId !== props.page.snapshotId) throw new Error('报表已更新，请刷新后重新导出');
-    if (JSON.stringify(result.columns) !== JSON.stringify(component.columns)
+    if ((component.outputFieldIds != null && JSON.stringify(result.outputFieldIds) !== JSON.stringify(component.outputFieldIds))
+      || JSON.stringify(result.columns) !== JSON.stringify(component.columns)
       || result.rows.some((row) => !Array.isArray(row) || row.length !== result.columns.length)) {
       throw new Error('报表已更新，请刷新后重新导出');
     }

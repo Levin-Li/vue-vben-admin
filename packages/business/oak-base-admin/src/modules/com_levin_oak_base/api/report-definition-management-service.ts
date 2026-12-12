@@ -57,6 +57,7 @@ export interface ReportRelation {
 }
 
 export interface ReportSourceCatalog {
+  conditionSources?: ReportSource[];
   scopeConditionPermissions?: { canDisableTenant: boolean; canDisableOrganization: boolean };
   sharedExternalAvailable?: boolean;
   sharedExternalTypes?: string[];

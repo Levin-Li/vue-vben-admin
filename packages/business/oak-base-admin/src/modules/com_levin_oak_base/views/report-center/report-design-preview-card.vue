@@ -20,9 +20,24 @@ const props = defineProps<{
 }>();
 
 // 使用当前字段配置生成固定示例，不访问接口或执行未保存的查询。
-const fields = computed(() => {
+const selectedFields = computed(() => {
   const all = props.dataset?.fields || [];
   return props.component.selectedFields ? props.component.selectedFields.map((id) => all.find((field) => field.fieldId === id)).filter((field): field is NonNullable<typeof field> => Boolean(field)) : all;
+});
+const fields = computed(() => {
+  // 示例预览也不展示当前设计者无输出权限的字段，但不改写已保存配置。
+  return selectedFields.value.filter((field) => props.catalog.sources.some((source) => source.id === field.source
+    && source.fields.some((item) => item.id === field.name)));
+});
+const visibleDimensionCount = computed(() => props.component.chartSelection?.defaultDimensions
+  .filter((id) => fields.value.some((field) => field.fieldId === id)).length || 1);
+const missingChartOutput = computed(() => {
+  if (selectedFields.value.length === fields.value.length || props.component.type === 'TABLE') return false;
+  const selection = props.component.chartSelection;
+  if (selection) return !selection.defaultDimensions.some((id) => fields.value.some((field) => field.fieldId === id))
+    || !selection.defaultMetrics.some((id) => fields.value.some((field) => field.fieldId === id));
+  if (!selectedFields.value[0] || !fields.value.includes(selectedFields.value[0])) return true;
+  return props.component.type !== 'METRIC' && fields.value.length < 2;
 });
 const columns = computed(() => fields.value.map((field) => {
   const source = props.catalog.sources.find((item) => item.id === field.source);
@@ -62,9 +77,10 @@ const chartType = computed(() => ['BAR', 'LINE', 'PIE'].includes(props.component
     <CardHeader v-if="component.type !== 'DECORATION'" class="design-preview-header" :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined"><CardTitle class="design-preview-title">{{ component.title || '未命名报表' }}</CardTitle><div v-if="localParameters?.length" class="design-local-filters"><label v-for="item in localParameters" :key="item.key">{{ item.title || item.key }} <input disabled placeholder="保存后可使用" /></label></div></CardHeader>
     <CardContent :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined">
     <ReportDecoration v-if="component.type === 'DECORATION'" :decoration="component.decoration" />
+    <div v-else-if="missingChartOutput" class="design-preview-empty">无权查看此图表所需的字段</div>
     <div v-else-if="!fields.length" class="design-preview-empty">请选择数据集和展示字段</div>
     <div v-else-if="component.type === 'METRIC'" class="design-preview-metric">{{ metric }}</div>
-    <ReportChart v-else-if="component.type !== 'TABLE' && chartReady && chartType" :type="chartType" :columns="columns" :rows="rows" :formats="formats" :dimension-count="component.chartSelection?.defaultDimensions.length || 1" height="180px" />
+    <ReportChart v-else-if="component.type !== 'TABLE' && chartReady && chartType" :type="chartType" :columns="columns" :rows="rows" :formats="formats" :dimension-count="visibleDimensionCount" height="180px" />
     <div v-else-if="component.type !== 'TABLE'" class="design-preview-empty">请配置图表分类和数值字段</div>
     <div v-if="fields.length && (component.type === 'TABLE' || (chartReady && component.showTable))" class="design-preview-table-wrap">
       <table class="design-preview-table">
