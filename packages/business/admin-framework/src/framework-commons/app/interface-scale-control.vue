@@ -113,14 +113,14 @@ onBeforeUnmount(() => {
 
 <template>
   <span class="flex items-center gap-1" aria-label="界面大小">
-    <span>界面大小</span>
+    <span class="interface-scale-label">界面大小</span>
     <Select
       :value="choice"
       aria-label="界面大小"
-      style="width: 120px"
+      style="width: 200px"
       :options="[
         { label: `自动 ${Math.round(autoScale * 100)}%`, value: 'auto' },
-        { label: '100%', value: '1' },
+        { label: '不自动缩放（100%）', value: '1' },
         { label: '110%', value: '1.1' },
         { label: '120%', value: '1.2' },
         { label: '125%', value: '1.25' },
@@ -132,6 +132,11 @@ onBeforeUnmount(() => {
 </template>
 
 <style>
+@media (max-width: 640px) {
+  .interface-scale-label {
+    display: none;
+  }
+}
 /* 浮层定位库以屏幕像素定位；抵消继承缩放后再缩放浮层视觉。 */
 html[data-admin-interface-scale]
   :is(

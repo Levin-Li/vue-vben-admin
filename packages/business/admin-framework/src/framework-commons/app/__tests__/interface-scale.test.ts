@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  interfaceScaleOptions,
   interfaceScaleStorageKey,
   parseInterfaceScale,
   readInterfaceScale,
@@ -53,6 +54,21 @@ describe('interface scale', () => {
         'a',
       ),
     ).toBe('auto');
+  });
+  it('remembers every available choice for each user', () => {
+    const values = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+    } as unknown as Storage;
+    const key = interfaceScaleStorageKey('a');
+    for (const choice of interfaceScaleOptions) {
+      expect(saveInterfaceScale(storage, key, choice)).toBe(true);
+      expect(readInterfaceScale(storage, key)).toBe(choice);
+      expect(readInterfaceScale(storage, interfaceScaleStorageKey('b'))).toBe(
+        'auto',
+      );
+    }
   });
   it('keeps manual choices independent of the viewport and rejects invalid storage', () => {
     expect(resolveInterfaceScale('1.25', 800, 600)).toBe(1.25);

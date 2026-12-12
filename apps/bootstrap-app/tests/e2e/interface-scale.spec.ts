@@ -9,6 +9,47 @@ const fixture = fileURLToPath(
 );
 const fixtureUrl = `${process.env.INTERFACE_SCALE_ORIGIN || 'http://127.0.0.1:15669'}/@fs${fixture}`;
 
+test('默认自动，不自动缩放按用户记忆并兼容旧 100% 值', async ({ page }) => {
+  await page.route(fixtureUrl, async (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: await readFile(fixture, 'utf8'),
+    }),
+  );
+  await page.goto(fixtureUrl);
+  const select = page.locator('.ant-select').first();
+  await expect(select).toContainText('自动 100%');
+  await select.click();
+  await page.getByText('不自动缩放（100%）', { exact: true }).last().click();
+  await page.setViewportSize({ width: 3840, height: 2160 });
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.style.zoom))
+    .toBe('1');
+  await page.reload();
+  await expect(select).toContainText('不自动缩放（100%）');
+  expect(
+    await select
+      .locator('.ant-select-selection-item')
+      .evaluate((element) => element.scrollWidth <= element.clientWidth),
+  ).toBe(true);
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.style.zoom))
+    .toBe('1');
+  await page.getByRole('button', { name: '切换用户' }).click();
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.style.zoom))
+    .toBe('1.5');
+  await page.getByRole('button', { name: '切换用户' }).click();
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.style.zoom))
+    .toBe('1');
+  await page.evaluate(() =>
+    localStorage.setItem('admin-interface-scale:scale-user-a', '1'),
+  );
+  await page.reload();
+  await expect(select).toContainText('不自动缩放（100%）');
+});
+
 test('真实菜单组件在 150% 缩放后高亮跟随选中项', async ({ page }) => {
   const menuFixture = fileURLToPath(
     new URL('fixtures/zoom-menu.html', import.meta.url),
@@ -63,7 +104,7 @@ test('真实菜单组件在 150% 缩放后高亮跟随选中项', async ({ page 
 });
 
 for (const [label, value] of [
-  ['100%', '1'],
+  ['不自动缩放（100%）', '1'],
   ['125%', '1.25'],
   ['150%', '1.5'],
 ]) {
