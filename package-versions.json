@@ -1,13 +1,13 @@
 {
   "packages": {
-    "@vben-core/foundation": "6.0.7",
-    "@vben-core/ui": "6.0.7",
-    "@levin/admin-framework": "6.0.62",
-    "@levin/bpm-designer": "6.0.62",
-    "@levin/bpm-runtime-ui": "6.0.62",
-    "@levin/oak-base-admin": "6.0.76",
-    "@vben/common-ui": "6.0.15",
-    "@vben/layouts": "6.0.17",
-    "@vben/runtime": "6.0.14"
+    "@vben-core/foundation": "6.0.8",
+    "@vben-core/ui": "6.0.8",
+    "@levin/admin-framework": "6.0.63",
+    "@levin/bpm-designer": "6.0.63",
+    "@levin/bpm-runtime-ui": "6.0.63",
+    "@levin/oak-base-admin": "6.0.77",
+    "@vben/common-ui": "6.0.16",
+    "@vben/layouts": "6.0.18",
+    "@vben/runtime": "6.0.15"
   }
 }

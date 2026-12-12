@@ -209,6 +209,7 @@
     }
   },
   "header": {
+    "globalOrgSelector": "全局组织与用户选择器",
     "title": "顶栏",
     "padding": "内边距",
     "border": "边框",

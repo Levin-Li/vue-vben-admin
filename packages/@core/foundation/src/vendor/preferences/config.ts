@@ -77,6 +77,7 @@ const defaultPreferences: Preferences = {
     radiusBottomLeft: 6,
   },
   header: {
+    globalOrgSelector: true,
     enable: true,
     height: 50,
     marginTop: 6,

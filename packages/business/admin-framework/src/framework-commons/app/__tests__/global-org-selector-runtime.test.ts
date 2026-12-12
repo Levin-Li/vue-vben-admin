@@ -1,5 +1,6 @@
 import { flushPromises } from '@vue/test-utils';
 import { reactive } from 'vue';
+import { updatePreferences } from '@vben-core/foundation/preferences';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -46,6 +47,7 @@ const enabled = { valueContent: { allowSelectOrg: true } };
 
 describe('全局选择器配置生命周期', () => {
   beforeEach(() => {
+    updatePreferences({ header: { globalOrgSelector: true } });
     mocks.resolve.mockReset();
     mocks.addHeader.mockClear();
     mocks.user = reactive({ id: 'user-a' });
@@ -53,6 +55,25 @@ describe('全局选择器配置生命周期', () => {
   });
   afterEach(() => {
     dispose?.();
+  });
+
+  it('界面偏好关闭时立即清除范围并丢弃迟到配置，重新开启后恢复', async () => {
+    let finish!: (value: any) => void;
+    mocks.resolve.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    dispose = registerGlobalOrgSelectorRuntime();
+    updatePreferences({ header: { globalOrgSelector: false } });
+    finish(enabled);
+    await flushPromises();
+    expect(state.enabled).toBe(false);
+    expect(getCurrentGlobalOrgId()).toBeUndefined();
+    mocks.resolve.mockResolvedValue(enabled);
+    updatePreferences({ header: { globalOrgSelector: true } });
+    await flushPromises();
+    expect(state.enabled).toBe(true);
+    setCurrentGlobalOrgId('org-a');
+    updatePreferences({ header: { globalOrgSelector: false } });
+    expect(state.enabled).toBe(false);
+    expect(getCurrentGlobalOrgId()).toBeUndefined();
   });
 
   it('本人信息已到但权限未就绪时不读取配置，退出暂停后不重新读取', async () => {

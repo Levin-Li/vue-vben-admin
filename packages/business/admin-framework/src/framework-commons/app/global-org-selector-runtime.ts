@@ -1,6 +1,7 @@
 import { reactive, watch } from 'vue';
 
 import { addLayoutHeaderExtensionAreaItem } from '@vben/layouts/basic/header-extension-area';
+import { preferences } from '@vben-core/foundation/preferences';
 import {
   useAccessStore,
   useTabbarStore,
@@ -54,7 +55,8 @@ function isNonEmptyRecord(value: unknown): value is Record<string, any> {
 }
 
 function getUserIdentity() {
-  if (!isDataAttrPolicyReady()) return '';
+  // 关闭界面偏好时同步停用请求上下文，并阻止异步配置恢复选择器。
+  if (!preferences.header.globalOrgSelector || !isDataAttrPolicyReady()) return '';
   const user = (useUserStore().userInfo || {}) as Record<string, any>;
   return String(user.userId || user.id || '').trim();
 }

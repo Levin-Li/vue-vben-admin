@@ -209,6 +209,7 @@
     }
   },
   "header": {
+    "globalOrgSelector": "Global organization and user selector",
     "title": "Header",
     "padding": "Padding",
     "border": "Border",

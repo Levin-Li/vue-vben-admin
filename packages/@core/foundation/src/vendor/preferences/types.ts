@@ -184,6 +184,8 @@ interface FooterPreferences {
 }
 
 interface HeaderPreferences {
+  /** 是否启用全局组织与用户选择器 */
+  globalOrgSelector: boolean;
   /** 顶栏是否启用 */
   enable: boolean;
   /** 顶栏高度 */

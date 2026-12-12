@@ -233,6 +233,7 @@ const sidebarBorderBottomWidth = defineModel<number>(
 );
 const sidebarBorderLeftWidth = defineModel<number>('sidebarBorderLeftWidth');
 const headerEnable = defineModel<boolean>('headerEnable');
+const headerGlobalOrgSelector = defineModel<boolean>('headerGlobalOrgSelector');
 const headerHeight = defineModel<number>('headerHeight');
 const headerMarginTop = defineModel<number>('headerMarginTop');
 const headerMarginRight = defineModel<number>('headerMarginRight');
@@ -865,6 +866,7 @@ function openColorSettings(
             <Block :title="$t('preferences.header.title')">
               <Header
                 v-model:header-enable="headerEnable"
+                v-model:header-global-org-selector="headerGlobalOrgSelector"
                 v-model:header-height="headerHeight"
                 v-model:header-menu-align="headerMenuAlign"
                 v-model:header-mode="headerMode"

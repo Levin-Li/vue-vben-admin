@@ -16,6 +16,7 @@ import ShellStyle from './shell-style.vue';
 defineProps<{ disabled: boolean }>();
 
 const headerEnable = defineModel<boolean>('headerEnable');
+const headerGlobalOrgSelector = defineModel<boolean>('headerGlobalOrgSelector');
 const headerHeight = defineModel<number>('headerHeight');
 const headerMode = defineModel<LayoutHeaderModeType>('headerMode');
 const headerMenuAlign =
@@ -71,6 +72,10 @@ const headerMenuAlignItems: SelectOption[] = [
 <template>
   <SwitchItem v-model="headerEnable" :disabled="disabled">
     {{ $t('preferences.header.visible') }}
+  </SwitchItem>
+  <!-- 关闭时同时停用全局组织及用户请求范围。 -->
+  <SwitchItem v-model="headerGlobalOrgSelector" :disabled="disabled">
+    {{ $t('preferences.header.globalOrgSelector') }}
   </SwitchItem>
   <NumberFieldItem
     v-model="headerHeight"
