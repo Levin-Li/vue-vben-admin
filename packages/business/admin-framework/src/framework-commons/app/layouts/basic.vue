@@ -86,6 +86,7 @@ import {
   currentGlobalOrgId,
   currentGlobalTenantId,
 } from '../global-org-context-state';
+import InterfaceScaleControl from '../interface-scale-control.vue';
 import {
   clearPendingBindCallback,
   hasPendingBindCallback,
@@ -113,9 +114,7 @@ const userStore = useUserStore();
 const authStore = useAuthStore();
 const slots = useSlots();
 const headerTopSlots = computed(() => {
-  return ['header-top-center', 'header-top-right'].filter((name) =>
-    Boolean(slots[name]),
-  );
+  return ['header-top-center'].filter((name) => Boolean(slots[name]));
 });
 const accessStore = useAccessStore();
 const router = useRouter();
@@ -1165,6 +1164,12 @@ watch(
         @make-all="handleMakeAll"
         @view-all="handleViewAllNotifications"
       />
+    </template>
+    <template #header-top-right>
+      <InterfaceScaleControl
+        :user-id="userStore.userInfo?.id || userStore.userInfo?.userId"
+      />
+      <slot name="header-top-right"></slot>
     </template>
     <template v-for="item in headerTopSlots" #[item]>
       <slot :name="item"></slot>

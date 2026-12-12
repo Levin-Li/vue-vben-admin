@@ -41,6 +41,8 @@ API 方法权限的服务级默认值与覆盖规则见 [服务权限默认值�
 
 租户公共记录：[使用指南](docs/crud-tenant-public-records.md)、[设计](docs/crud-tenant-public-records-design.md)、[实现说明](docs/crud-tenant-public-records-implementation.md)、[开发指南](docs/crud-tenant-public-records-development.md)。
 
+界面大小的自动倍率和本地偏好见 [使用指南](docs/interface-scale.md)。
+
 个人中心手机布局与操作见 [使用指南](docs/profile-mobile.md)。
 
 标准 CRUD 租户与组织选择及查询联动见 [用户与组织选择器使用指南](docs/components/user-org-selector.md)。

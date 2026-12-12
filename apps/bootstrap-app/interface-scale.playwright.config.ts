@@ -1,0 +1,18 @@
+import process from 'node:process';
+
+import { defineConfig } from '@playwright/test';
+
+export default defineConfig({
+  testDir: './tests/e2e',
+  testMatch: 'interface-scale.spec.ts',
+  workers: 1,
+  timeout: 90_000,
+  outputDir: '/tmp/levin-interface-scale-browser',
+  use: {
+    ...(process.env.LEVIN_EDGE_EXECUTABLE
+      ? { launchOptions: { executablePath: process.env.LEVIN_EDGE_EXECUTABLE } }
+      : { channel: 'chrome' }),
+    headless: true,
+    viewport: { width: 1920, height: 1080 },
+  },
+});

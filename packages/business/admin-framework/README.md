@@ -136,3 +136,5 @@ API 字段分组的开发期静态声明、登录有效许可、本地合并及�
 页面组织与用户摘要：[使用指南](docs/page-user-org-summary.md)。
 
 个人中心手机布局与操作见 [使用指南](docs/profile-mobile.md)。
+
+界面大小的自动倍率和本地偏好见 [使用指南](docs/interface-scale.md)。

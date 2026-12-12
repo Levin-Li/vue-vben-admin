@@ -1,0 +1,1 @@
+{"manifest_version":3,"name":"Temporary Native Zoom Test","version":"0.0.1","permissions":["tabs"],"background":{"service_worker":"worker.js"}}
