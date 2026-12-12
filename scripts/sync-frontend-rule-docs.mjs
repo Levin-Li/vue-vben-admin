@@ -179,6 +179,8 @@ export function syncPackageDocuments(
       '\n\nAPI 方法权限的服务级默认值与覆盖规则见 [服务权限默认值使用指南](docs/service-permission-defaults.md)。';
     indexedUsageDocument +=
       '\n\n租户公共记录：[使用指南](docs/crud-tenant-public-records.md)、[设计](docs/crud-tenant-public-records-design.md)、[实现说明](docs/crud-tenant-public-records-implementation.md)、[开发指南](docs/crud-tenant-public-records-development.md)。';
+    indexedUsageDocument +=
+      '\n\n平台公共角色只读权限查看见 [使用指南](docs/platform-role-permission-readonly.md)。';
   } else if (manifest.name === '@levin/oak-base-admin') {
     indexedUsageDocument = `字段契约分片的入口、使用和二次开发见 [字段契约按需加载指南](docs/data-attr-shards.md)。\n\n${usageDocument}`;
   }

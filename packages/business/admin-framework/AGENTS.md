@@ -1,7 +1,6 @@
 # Published Package AGENTS.md
 
 <INSTRUCTIONS>
-平台公共角色只读权限查看见 [使用指南](docs/platform-role-permission-readonly.md)。
 本文件随 @levin/admin-framework npm 发布包分发。使用本包进行二次开发、扩展、配置、升级或发布的子项目，必须先读取并遵循 [模块开发规范](docs/MODULE-DEVELOPMENT-STANDARD.md)。规范仅约束公开入口、兼容扩展、安全、测试和升级，不要求采用发布方代码包名、目录或业务实现。
 
 全局选择器 Header 与授权契约见 [docs/global-selector-header-contract.md](docs/global-selector-header-contract.md)；业务应用公共启动入口及界面偏好加载见 [docs/admin-bootstrap.md](docs/admin-bootstrap.md)。
@@ -41,6 +40,8 @@ API 属性组权限的轻量分配、后端元数据契约与保存语义见 [�
 API 方法权限的服务级默认值与覆盖规则见 [服务权限默认值使用指南](docs/service-permission-defaults.md)。
 
 租户公共记录：[使用指南](docs/crud-tenant-public-records.md)、[设计](docs/crud-tenant-public-records-design.md)、[实现说明](docs/crud-tenant-public-records-implementation.md)、[开发指南](docs/crud-tenant-public-records-development.md)。
+
+平台公共角色只读权限查看见 [使用指南](docs/platform-role-permission-readonly.md)。
 
 界面大小的自动倍率和本地偏好见 [使用指南](docs/interface-scale.md)。
 

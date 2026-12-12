@@ -46550,6 +46550,20 @@
       }
     }
   }, {
+    "id" : "e73e9940-01e8-3fd3-abfa-2c29eda5599a",
+    "operation" : "com.levin.oak.base:业务数据-渠道伙伴::新增我的渠道伙伴",
+    "methods" : [ "GET" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ChannelPartner/mineCreateAvailable" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
     "id" : "1dce321e-7864-3511-ae81-c0e4576ff82a",
     "operation" : "com.levin.oak.base:业务数据-渠道伙伴::快捷添加",
     "methods" : [ "POST" ],
@@ -79844,6 +79858,20 @@
         "selectorNodeId" : null
       }
     }
+  }, {
+    "id" : "ff06040f-cab9-3452-a62f-c8824117406c",
+    "operation" : "com.levin.oak.base:业务数据-客户::新增我的客户",
+    "methods" : [ "GET" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/Customer/mineCreateAvailable" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
   }, {
     "id" : "04738afc-2842-3cd3-a320-33ef16e62016",
     "operation" : "com.levin.oak.base:业务数据-客户::快捷添加",
@@ -180460,6 +180488,20 @@
         "selectorNodeId" : null
       }
     }
+  }, {
+    "id" : "f11f5e3d-6572-3cf3-b842-3a2f578da724",
+    "operation" : "com.levin.oak.base:业务数据-法律主体::新增我的法律主体",
+    "methods" : [ "GET" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/LegalSubject/mineCreateAvailable" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
   }, {
     "id" : "a57fb6f5-9f31-3579-977f-cb98741e2f2b",
     "operation" : "com.levin.oak.base:业务数据-法律主体::认证拒绝",
@@ -350384,6 +350426,20 @@
         "selectorNodeId" : null
       }
     }
+  }, {
+    "id" : "ad6b1a0a-d2d4-3771-82bb-a8839d872bd0",
+    "operation" : "com.levin.oak.base:业务数据-供应伙伴::新增我的供应伙伴",
+    "methods" : [ "GET" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/SupplierPartner/mineCreateAvailable" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
   }, {
     "id" : "68129579-4977-3384-bcdd-e68da0e2507f",
     "operation" : "com.levin.oak.base:业务数据-供应伙伴::快捷添加",

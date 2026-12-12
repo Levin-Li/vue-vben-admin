@@ -1,3 +1,5 @@
+[伙伴入口与 CRUD 发布记录](docs/releases/20261213-party-tenant-crud.md)说明本批范围及验证。
+
 [查询标签冒号修复发布记录](docs/releases/20261208-query-label-no-colon.md)说明本批范围与验证。
 
 [服务权限默认值发布记录](docs/releases/20261208-service-permission-defaults.md)说明本批范围与验证。

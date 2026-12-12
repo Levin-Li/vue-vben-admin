@@ -641,6 +641,7 @@
   "ace01f95-4006-3e3a-95e8-a90c422cc088" : "com.levin.oak.base.controller.BizDomainController",
   "ad4ed132-4c6d-34ff-9f3e-b0bcaa5aaadc" : "com.levin.oak.base.controller.BizDemoController",
   "ad5447e2-f03b-3651-9be6-526b6c8186c7" : "com.levin.oak.base.controller.BizEInvoiceProviderConnectionController",
+  "ad6b1a0a-d2d4-3771-82bb-a8839d872bd0" : "com.levin.oak.base.controller.BizSupplierPartnerController",
   "adad24cf-4c11-368f-880a-3cbef226f3fe" : "com.levin.oak.base.controller.BizNoticeController",
   "adafbbdd-1b32-3aa4-98a3-3e116440c7b1" : "com.levin.oak.base.controller.BizWorkflowNotificationRouteController",
   "adb113ea-d3db-3080-810d-2ccd335f1cd8" : "com.levin.oak.base.web.controller.commons.FileStorageController",
@@ -858,6 +859,7 @@
   "e6870695-99e9-3564-b2e0-da2400e42036" : "com.levin.oak.base.controller.BizArticleController",
   "e6a1c602-b96e-321c-ad69-d09fca6a66cc" : "com.levin.oak.base.controller.BizI18nResController",
   "e7031402-56c6-3fe4-83d5-28a78c8052ff" : "com.levin.oak.base.controller.BizLegalSubjectController",
+  "e73e9940-01e8-3fd3-abfa-2c29eda5599a" : "com.levin.oak.base.controller.BizChannelPartnerController",
   "e75032a3-7b92-3f4e-8361-c293e7d8a3bb" : "com.levin.oak.base.controller.BizUserPersonalSettingController",
   "e765a93a-f2ad-3dc7-a962-12e12865e763" : "com.levin.oak.base.controller.TicketQueueActionController",
   "e782bf60-4bd6-3074-9da6-2925f0699821" : "com.levin.oak.base.controller.BizMenuController",
@@ -905,6 +907,7 @@
   "f0c96fcf-6736-3007-9340-cecfa2be9eb7" : "com.levin.oak.base.web.controller.commons.DummyController",
   "f0d9efd4-a07d-3416-8bc3-111f94a6ef5c" : "com.levin.oak.base.controller.BizPlatformDomainController",
   "f0f42165-88a1-3a1d-a52e-d9462ed2345c" : "com.levin.oak.base.controller.BizTenantController",
+  "f11f5e3d-6572-3cf3-b842-3a2f578da724" : "com.levin.oak.base.controller.BizLegalSubjectController",
   "f153cd97-3de7-3c06-abdd-4aba4312797b" : "com.levin.oak.base.controller.BizDataModelController",
   "f166e8f2-d195-35f0-a071-e60bd7623caf" : "com.levin.oak.base.web.controller.rbac.RbacController",
   "f264ee72-ccf2-3f10-b25b-c7dfbf99a944" : "com.levin.oak.base.web.controller.commons.EnumController",
@@ -950,5 +953,6 @@
   "fe2abf90-b95b-3594-b2f2-04e12a7ebfb9" : "com.levin.oak.base.controller.BizSocialUserController",
   "fe6504f6-4600-351d-b6d3-1845b4151635" : "com.levin.oak.base.controller.BizArticleController",
   "fec219f6-f9db-3680-bdc6-269f65477bf9" : "com.levin.oak.base.controller.BizEInvoiceController",
+  "ff06040f-cab9-3452-a62f-c8824117406c" : "com.levin.oak.base.controller.BizCustomerController",
   "ffa1e67c-7649-3f28-bdc2-7f78d4ffff51" : "com.levin.oak.base.controller.BizDomainController"
 }
