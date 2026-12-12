@@ -36,6 +36,7 @@ import {
 import { useMenuScroll } from '../hooks/use-menu-scroll';
 import { flattedChildren } from '../utils';
 import SubMenu from './sub-menu.vue';
+import { menuIndicatorStyle } from './menu-indicator';
 
 interface Props extends MenuProps {}
 
@@ -84,14 +85,7 @@ function updateIndicator() {
     indicatorStyle.value = { opacity: '0' };
     return;
   }
-  const bounds = root.getBoundingClientRect();
-  const item = target.getBoundingClientRect();
-  indicatorStyle.value = {
-    width: `${item.width}px`,
-    height: `${item.height}px`,
-    opacity: '1',
-    transform: `translate(${item.left - bounds.left}px, ${item.top - bounds.top}px)`,
-  };
+  indicatorStyle.value = menuIndicatorStyle(root, target);
 }
 
 function scheduleIndicator() {
@@ -132,12 +126,14 @@ onMounted(() => {
   });
   indicatorResizeObserver = new ResizeObserver(scheduleIndicator);
   indicatorResizeObserver.observe(menu.value);
+  window.addEventListener('admin-interface-scale-change', scheduleIndicator);
   scheduleIndicator();
 });
 onBeforeUnmount(() => {
   cancelAnimationFrame(indicatorFrame);
   indicatorObserver?.disconnect();
   indicatorResizeObserver?.disconnect();
+  window.removeEventListener('admin-interface-scale-change', scheduleIndicator);
 });
 
 const isMenuPopup = computed<MenuProvider['isMenuPopup']>(() => {

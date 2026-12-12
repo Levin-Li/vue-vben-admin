@@ -33,7 +33,9 @@ function updateScale() {
   if (scale !== lastScale) {
     lastScale = scale;
     root.style.setProperty('zoom', String(scale));
+    root.style.setProperty('--admin-interface-scale', String(scale));
     root.toggleAttribute('data-admin-interface-scale', scale !== 1);
+    window.dispatchEvent(new Event('admin-interface-scale-change'));
   }
   if (scale !== 1) {
     const logicalWidth = Math.round((width / scale) * 100) / 100;
@@ -98,6 +100,7 @@ onBeforeUnmount(() => {
   if (resizeTimer !== undefined) clearTimeout(resizeTimer);
   if (pendingFrame !== undefined) window.cancelAnimationFrame(pendingFrame);
   document.documentElement.style.removeProperty('zoom');
+  document.documentElement.style.removeProperty('--admin-interface-scale');
   document.documentElement.style.removeProperty(
     '--admin-interface-viewport-width',
   );
@@ -129,6 +132,49 @@ onBeforeUnmount(() => {
 </template>
 
 <style>
+/* 浮层定位库以屏幕像素定位；抵消继承缩放后再缩放浮层视觉。 */
+html[data-admin-interface-scale]
+  :is(
+    .ant-select-dropdown,
+    .ant-picker-dropdown,
+    .ant-dropdown,
+    .ant-popover,
+    .ant-tooltip
+  ) {
+  zoom: calc(1 / var(--admin-interface-scale));
+  transform: scale(var(--admin-interface-scale));
+  transform-origin: top left;
+}
+html[data-admin-interface-scale]
+  :is(
+    .ant-select-dropdown,
+    .ant-picker-dropdown,
+    .ant-dropdown,
+    .ant-popover,
+    .ant-tooltip
+  )[class*='-placement-top'] {
+  transform-origin: bottom left;
+}
+html[data-admin-interface-scale]
+  :is(
+    .ant-select-dropdown,
+    .ant-picker-dropdown,
+    .ant-dropdown,
+    .ant-popover,
+    .ant-tooltip
+  )[class*='-placement-topRight'] {
+  transform-origin: bottom right;
+}
+html[data-admin-interface-scale]
+  :is(
+    .ant-select-dropdown,
+    .ant-picker-dropdown,
+    .ant-dropdown,
+    .ant-popover,
+    .ant-tooltip
+  )[class*='-placement-bottomRight'] {
+  transform-origin: top right;
+}
 /* CSS 缩放不会改变 vw/vh；仅对统一弹窗容器补偿视口，不修改业务组件。 */
 html[data-admin-interface-scale] .ant-modal {
   max-width: calc(var(--admin-interface-viewport-width) - 32px);

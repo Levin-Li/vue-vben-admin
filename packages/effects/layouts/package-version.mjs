@@ -1,6 +1,6 @@
 // 由框架包元数据生成脚本生成，记录此包本次构建或打包时间。
 export const packageVersion = {
-  buildTime: '2026-12-12T03:19:55.448Z',
+  buildTime: '2026-12-12T04:36:27.326Z',
   name: '@vben/layouts',
-  version: '6.0.18',
+  version: '6.0.19',
 };

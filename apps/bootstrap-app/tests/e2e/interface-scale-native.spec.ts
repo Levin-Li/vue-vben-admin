@@ -42,7 +42,7 @@ test('浏览器自身缩放与应用倍率组合时不误判设备像素', async
       }),
     );
     await page.goto(fixtureUrl);
-    await expect(page.locator('.ant-select-selection-item')).toHaveText(
+    await expect(page.locator('.ant-select-selection-item').first()).toHaveText(
       '自动 100%',
     );
     await page.bringToFront();
@@ -66,7 +66,7 @@ test('浏览器自身缩放与应用倍率组合时不误判设备像素', async
     await expect
       .poll(() => page.evaluate(() => document.documentElement.style.zoom))
       .toBe('1');
-    await page.locator('.ant-select').click();
+    await page.locator('.ant-select').first().click();
     await page.getByText('120%', { exact: true }).last().click();
     await expect
       .poll(() => page.evaluate(() => document.documentElement.style.zoom))
