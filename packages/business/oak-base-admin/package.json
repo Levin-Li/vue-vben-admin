@@ -1,6 +1,6 @@
 {
   "name": "@levin/oak-base-admin",
-  "version": "6.0.82",
+  "version": "6.0.83",
   "description": "Levin Oak base admin frontend module.",
   "license": "MIT",
   "type": "module",
@@ -78,7 +78,7 @@
     }
   },
   "peerDependencies": {
-    "@levin/admin-framework": "6.0.68",
+    "@levin/admin-framework": "6.0.69",
     "@vben-core/ui": "6.0.10",
     "@vben/common-ui": "6.0.18",
     "@vben/runtime": "6.0.17",
