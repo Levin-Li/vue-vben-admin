@@ -14,20 +14,28 @@ const EXCEL_COLUMN_WIDTH_MIN = 1;
 
 export function escapeExcelXmlValue(value: any) {
   let xmlText = '';
+  const input = String(value ?? '');
 
-  for (const character of String(value ?? '')) {
+  // 保留回车和看似 OOXML 转义的原始文本，避免 Excel 回读时改变内容。
+  for (let index = 0; index < input.length;) {
+    const character = String.fromCodePoint(input.codePointAt(index) ?? 0);
     const codePoint = character.codePointAt(0) ?? 0;
 
-    if (
+    if (character === '_' && /^_x[0-9a-f]{4}_/i.test(input.slice(index, index + 7))) {
+      xmlText += '_x005F_';
+    } else if (codePoint === 13 || (codePoint < 32 && codePoint !== 9 && codePoint !== 10)
+      || codePoint === 65_534 || codePoint === 65_535) {
+      xmlText += `_x${codePoint.toString(16).toUpperCase().padStart(4, '0')}_`;
+    } else if (
       codePoint === 9 ||
       codePoint === 10 ||
-      codePoint === 13 ||
       (codePoint >= 32 &&
         (codePoint < 55_296 || codePoint > 57_343) &&
         (codePoint & 65_535) < 65_534)
     ) {
       xmlText += character;
     }
+    index += character.length;
   }
 
   return xmlText

@@ -71,6 +71,21 @@ function moveExportField(index: number, step: number) {
   [fields[index], fields[target]] = [fields[target]!, fields[index]!];
   exportFields.value = fields;
 }
+
+// Excel 无法无损表示时拒绝下载，避免长文本或非法 Unicode 被静默修改。
+class ReportExportTextError extends Error {}
+function checkedExportText(value: string) {
+  if (value.length > 32_767) throw new ReportExportTextError('导出内容超过 Excel 单元格长度限制，请取消该列或缩小范围');
+  for (const character of value) {
+    const codePoint = character.codePointAt(0) ?? 0;
+    if ((codePoint >= 55_296 && codePoint <= 57_343)
+      || (codePoint > 65_535 && (codePoint & 65_535) >= 65_534)) {
+      throw new ReportExportTextError('导出内容包含 Excel 无法表示的字符，请取消该列或调整数据');
+    }
+  }
+  return value;
+}
+
 async function exportReport() {
   const component = exportTarget.value;
   const selected = exportFields.value.filter((field) => field.selected);
@@ -93,18 +108,18 @@ async function exportReport() {
     const fields = selected.map((field) => ({ key: `c${field.index}`, label: field.title, type: 'text' as const }));
     const records = result.rows.map((row) => Object.fromEntries(row.map((value, index) => [`c${index}`, value])));
     const bytes = buildExcelXlsx({ fields, records, worksheetName: result.title,
-      getFieldHeader: (field) => field.label,
+      getFieldHeader: (field) => checkedExportText(String(field.label ?? '')),
       formatCellValue: (field, record) => {
         const index = Number(field.key.slice(1));
         const value = record[field.key];
-        return typeof value === 'boolean' ? (value ? '是' : '否') : formatReportNumber(value, result.formats[index]).text;
+        return checkedExportText(typeof value === 'boolean' ? (value ? '是' : '否') : formatReportNumber(value, result.formats[index]).text);
       },
     });
     downloadExcelXlsx(bytes, `${result.title.replace(/[\\/:*?"<>|]/g, '_') || '报表'}.xlsx`);
     exportTarget.value = undefined;
     message.success('报表导出成功');
   } catch (error) {
-    if (serial === exportGeneration) message.error(error instanceof Error && error.message === '报表已更新，请刷新后重新导出'
+    if (serial === exportGeneration) message.error(error instanceof ReportExportTextError || error instanceof Error && error.message === '报表已更新，请刷新后重新导出'
       ? error.message : getApiErrorMessage(error));
   } finally {
     if (serial === exportGeneration) exporting.value = false;
