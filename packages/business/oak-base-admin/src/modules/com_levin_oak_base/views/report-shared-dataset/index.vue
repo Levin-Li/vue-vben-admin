@@ -230,19 +230,31 @@ const crudConfig = computed<CrudPageConfig>(() => ({
 async function load() {
   await crud.value?.reload();
 }
-async function detail(row: SharedDatasetSummary) {
+// 流程、设计和历史共用选择序号。点击新行时立即废弃旧请求及旧确认。
+function beginSelection() {
   const serial = generation;
-  try { const draft = await service.draft(row.id, row.tenantId); if (serial === generation) { selected.value = draft; actionRemark.value = ''; } } catch { if (serial === generation) message.error('读取数据集失败'); }
+  const revision = ++selectionRevision;
+  return () => serial === generation && revision === selectionRevision;
 }
-async function openDesign(row: SharedDatasetSummary) {
-  const serial = generation;
+function matchesRow(row: SharedDatasetSummary, draft: SharedDatasetDraft) {
+  return row.id === draft.id && (row.tenantId === undefined || (row.tenantId || null) === (draft.tenantId || null));
+}
+async function openRow(row: SharedDatasetSummary, design: boolean) {
+  const current = beginSelection();
   try {
     const draft = await service.draft(row.id, row.tenantId);
-    if (serial !== generation) return;
+    if (!current()) return;
+    if (!matchesRow(row, draft)) throw new Error('数据集归属已变化');
+    closeEditor();
+    historyOpen.value = false;
+    history.value = [];
     selected.value = draft;
-    await editDraft(draft);
-  } catch { if (serial === generation) message.error('读取数据集失败'); }
+    actionRemark.value = '';
+    if (design) await editDraft(draft);
+  } catch { if (current()) message.error('读取数据集失败'); }
 }
+function detail(row: SharedDatasetSummary) { return openRow(row, false); }
+function openDesign(row: SharedDatasetSummary) { return openRow(row, true); }
 async function editDraft(draft: SharedDatasetDraft) {
   if (reportTenantView.value && !draft.supportEvents?.includes('编辑')) return;
   if (!hasSharedOperationPermission()) return;
@@ -277,7 +289,7 @@ async function saveDraft() {
   if (!hasSharedOperationPermission()) return;
   const serial = generation;
   const draft = selected.value; const definition = editDesign.value?.datasets[0];
-  if (!definition || !draft) return;
+  if (!editing.value || !definition || !draft) return;
   let revision = selectionRevision;
   const request = editRequest;
   const current = () => serial === generation && revision === selectionRevision && request === editRequest
@@ -322,14 +334,17 @@ function confirmAction(action: 'approve' | 'reject' | 'offline' | 'online', draf
 }
 async function showHistory(row: SharedDatasetSummary) {
   if (reportTenantView.value && (selected.value?.id !== row.id || !selected.value?.supportEvents?.includes('查看历史'))) return;
-  const serial = generation; const revision = selectionRevision; const request = ++historyRequest;
   const permission = buildApiMethodPermissions(service, 'history');
-  const current = () => serial === generation && revision === selectionRevision && request === historyRequest
-    && permission.length > 0 && hasPermission(permission);
-  if (!current()) return;
+  if (!permission.length || !hasPermission(permission)) return;
+  const active = beginSelection();
+  const request = ++historyRequest;
+  const current = () => active() && request === historyRequest && hasPermission(permission);
   try {
     const draft = await service.draft(row.id, row.tenantId); if (!current()) return;
+    if (!matchesRow(row, draft)) throw new Error('数据集归属已变化');
     const records = await service.history(row.id, row.tenantId); if (!current()) return;
+    closeEditor();
+    actionRemark.value = '';
     selected.value = draft; history.value = records; historyOpen.value = true;
   } catch { if (current()) message.error('获取历史版本失败'); }
 }

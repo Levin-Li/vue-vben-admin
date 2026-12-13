@@ -332,6 +332,66 @@ describe('共享数据集管理页面', () => {
     expect(pendingVm.editing).toBe(false);
     pendingWrapper.unmount();
   });
+  it('先点流程再点设计，迟到的旧详情不能让新设计写入其他租户', async () => {
+    let finish!: (value: unknown) => void;
+    const latest = { id: 'new', tenantId: 'tenant-b', name: '新数据集', optimisticLock: 7, definitionVersion: 9,
+      definition: { id: 'dataset1', root: 'users', fields: [{ source: 'users', name: 'name', aggregation: 'NONE' }], relations: [], filters: [] } };
+    api.draft.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; })).mockResolvedValue(latest);
+    const wrapper = mount(Page, { global: { stubs } }); await flushPromises();
+    const vm = wrapper.vm as unknown as { detail: (row: unknown) => Promise<void>; openDesign: (row: unknown) => Promise<void>;
+      saveDraft: () => Promise<void>; editing: boolean; selected: { id: string } };
+    const old = vm.detail({ id: 'old', tenantId: 'tenant-a' });
+    await vm.openDesign(latest);
+    finish({ ...latest, id: 'old', tenantId: 'tenant-a', name: '旧数据集', optimisticLock: 1 }); await old;
+    expect(vm.editing).toBe(true);
+    expect(vm.selected.id).toBe('new');
+    await vm.saveDraft();
+    expect(api.save).toHaveBeenCalledWith(expect.objectContaining({ id: 'new', tenantId: 'tenant-b',
+      expectedLock: 7, expectedDefinitionVersion: 9, name: '新数据集' }));
+    wrapper.unmount();
+  });
+  it('设计请求晚于历史或流程返回时忽略旧草稿和旧错误', async () => {
+    const latest = { id: 'new', name: '新记录', optimisticLock: 2, definitionVersion: 3, supportEvents: ['删除'] };
+    api.history.mockResolvedValue([{ revision: 3 }]);
+    const errors = vi.spyOn(message, 'error').mockImplementation(() => undefined as never);
+    const wrapper = mount(Page, { global: { stubs } }); await flushPromises();
+    const vm = wrapper.vm as unknown as { detail: (row: unknown) => Promise<void>; openDesign: (row: unknown) => Promise<void>;
+      showHistory: (row: unknown) => Promise<void>; selected: { id: string }; historyOpen: boolean; editing: boolean };
+    try {
+      let finish!: (value: unknown) => void;
+      api.draft.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; })).mockResolvedValue(latest);
+      const old = vm.openDesign({ id: 'old' }); await vm.showHistory(latest);
+      finish({ ...latest, id: 'old' }); await old;
+      expect(vm.selected.id).toBe('new'); expect(vm.historyOpen).toBe(true); expect(vm.editing).toBe(false);
+      expect(api.updateLocalCatalog).not.toHaveBeenCalled();
+      let fail!: (reason: Error) => void;
+      api.draft.mockReturnValueOnce(new Promise((_resolve, reject) => { fail = reject; }));
+      const pending = vm.openDesign({ id: 'old' }); await vm.detail(latest);
+      fail(new Error('旧请求')); await pending;
+      expect(vm.historyOpen).toBe(false); expect(errors).not.toHaveBeenCalled();
+    } finally { wrapper.unmount(); errors.mockRestore(); }
+  });
+  it('选择另一租户时立即废弃删除确认，拒绝与列表归属不符的详情', async () => {
+    const old = { id: 'd1', tenantId: 'a', optimisticLock: 1, definitionVersion: 1, supportEvents: ['删除'] };
+    let finish!: (value: unknown) => void;
+    api.draft.mockResolvedValueOnce(old).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const confirm = vi.spyOn(Modal, 'confirm').mockImplementation(() => ({ destroy() {}, update() {} }));
+    const errors = vi.spyOn(message, 'error').mockImplementation(() => undefined as never);
+    const wrapper = mount(Page, { global: { stubs } }); await flushPromises();
+    const vm = wrapper.vm as unknown as { detail: (row: unknown) => Promise<void>; confirmDelete: (row: unknown) => void;
+      selected: { id: string }; openDesign: (row: unknown) => Promise<void> };
+    try {
+      await vm.detail(old);
+      vm.confirmDelete(vm.selected);
+      const pending = vm.openDesign({ id: 'd2', tenantId: 'b' });
+      await confirm.mock.calls[0]![0].onOk?.(() => {});
+      expect(api.delete).not.toHaveBeenCalled();
+      finish({ ...old, id: 'd2' }); await pending;
+      expect(vm.selected.id).toBe('d1');
+      expect(errors).toHaveBeenCalledWith('读取数据集失败');
+      expect(api.updateLocalCatalog).not.toHaveBeenCalled();
+    } finally { confirm.mockRestore(); errors.mockRestore(); wrapper.unmount(); }
+  });
   it('删除需服务端事件和权限，确认后只提交可信版本', async () => {
     api.draft.mockResolvedValue({ id: 'd1', name: '共享', optimisticLock: 4, definitionVersion: 7, supportEvents: ['删除'], definition: {} });
     const confirm = vi.spyOn(Modal, 'confirm').mockImplementation(() => ({ destroy() {}, update() {} }));
