@@ -83,8 +83,10 @@ try {
   await page.route('**/*', (route) => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.name));
-  await page.goto(origin + '/mixed.html');
-  await page.waitForFunction(() => typeof window.renderReport === 'function');
+  // 首次转换运行页依赖可能超过普通交互等待时间。仅启动阶段延长，后续仍按 12 秒执行。
+  step = '加载运行页';
+  await page.goto(origin + '/mixed.html', { waitUntil: 'commit' });
+  await page.waitForFunction(() => typeof window.renderReport === 'function', undefined, { timeout: 150_000 });
   for (const fixture of stages) {
     if (fields) {
       step = fixture.scenario;

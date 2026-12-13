@@ -5,7 +5,7 @@ import { computed, ref } from 'vue';
 import { Button, Checkbox, Input, message, Modal, Popconfirm, Select, Switch, Tooltip } from 'ant-design-vue';
 import { IconifyIcon } from '@vben/runtime/icons';
 import { addParameter } from './report-design';
-import { bindDatasetParameter, boundPageParameter, datasetParameterChoices } from './report-filter-bindings';
+import { acceptsParameter, bindDatasetParameter, boundPageParameter, datasetParameterChoices } from './report-filter-bindings';
 import { isReportTextContext, reportTextContextOptions } from './report-context-options';
 
 const props = defineProps<{ design: ReportPageDesign; catalog: ReportSourceCatalog; catalogForDataset?: (dataset: ReportPageDesign['datasets'][number]) => ReportSourceCatalog; disabled?: boolean }>();
@@ -34,7 +34,25 @@ function setDefault(parameter: ReportParameter, value: string) {
 }
 const choiceId = (item: DatasetParameterChoice) => `${item.datasetId}:${item.localKey}`;
 const selectedOptions = computed(() => choices.value.filter((item) => chosen.value.includes(choiceId(item))));
-const effectiveType = computed(() => selectedParameter.value?.type || selectedOptions.value[0]?.type);
+const useOrganization = ref(false);
+const atLimit = computed(() => props.design.parameters.length >= 32);
+const sourceId = (item: DatasetParameterChoice) => props.design.datasets.find(dataset => dataset.id === item.datasetId)?.dataSourceId;
+const externalText = (item: DatasetParameterChoice) => item.type === 'TEXT' && acceptsParameter(sourceId(item), item.type, 'ORGANIZATION');
+const canChooseOrganization = computed(() => !selectedKey.value && selectedOptions.value.length > 0 && selectedOptions.value.every(externalText));
+function bindingType(items: DatasetParameterChoice[]) {
+  if (selectedParameter.value) return selectedParameter.value.type;
+  if (items.some(item => item.type === 'ORGANIZATION') || (useOrganization.value && items.some(externalText))) return 'ORGANIZATION';
+  return items[0]?.type;
+}
+function compatible(items: DatasetParameterChoice[]) {
+  const type = bindingType(items);
+  return !!type && items.every(item => acceptsParameter(sourceId(item), item.type, type)
+    && (type !== 'ENUM' || item.enumKey === items[0]?.enumKey));
+}
+function choiceLabel(choice: DatasetParameterChoice) {
+  return choices.value.some(other => other.datasetId === choice.datasetId && other.localKey !== choice.localKey && other.label === choice.label)
+    ? choice.label + ' · ' + choice.localKey : choice.label;
+}
 const label = (id: string) => props.design.datasets.find((item) => item.id === id)?.title || id;
 function count(parameter: ReportParameter) { return choices.value.filter((item) => boundPageParameter(props.design, item) === parameter.key).length; }
 function isBound(parameter: ReportParameter) {
@@ -42,6 +60,8 @@ function isBound(parameter: ReportParameter) {
 }
 function openBinding(parameter?: ReportParameter) {
   if (props.disabled) return;
+  if (!parameter && atLimit.value) return;
+  useOrganization.value = false;
   selectedKey.value = parameter?.key;
   chosen.value = parameter ? choices.value.filter((item) => boundPageParameter(props.design, item) === parameter.key).map(choiceId) : [];
   selecting.value = true;
@@ -49,15 +69,22 @@ function openBinding(parameter?: ReportParameter) {
 function toggle(item: DatasetParameterChoice, checked: boolean) {
   if (props.disabled) return;
   const id = choiceId(item);
+  if (checked && (chosen.value.includes(id) || blocked(item))) return;
   chosen.value = checked ? [...chosen.value, id] : chosen.value.filter((value) => value !== id);
+  if (!selectedOptions.value.some(externalText)) useOrganization.value = false;
 }
 function blocked(item: DatasetParameterChoice) {
   const current = boundPageParameter(props.design, item);
-  return Boolean((effectiveType.value && item.type !== effectiveType.value) || (current && current !== selectedKey.value));
+  return Boolean((current && current !== selectedKey.value) || !compatible([...selectedOptions.value, item]));
 }
 function saveBinding() {
   if (props.disabled) return;
+  if (!selectedKey.value && atLimit.value) return void message.warning('筛选条件数量已达上限');
+  if ((selectedKey.value && !selectedParameter.value) || selectedOptions.value.length !== chosen.value.length)
+    return void message.warning('筛选项已变化，请重新选择');
   if (!selectedOptions.value.length) { message.warning('请至少选择一个数据集参数'); return; }
+  const type = bindingType(selectedOptions.value);
+  if (!type || !compatible(selectedOptions.value)) return void message.warning('请选择类型和枚举选项一致的参数');
   // 两端必须来自同一数据集，不能把不同数据集各一半的时间条件拼成一组。
   const ranges = new Map<string, Set<string>>();
   for (const option of selectedOptions.value) {
@@ -76,8 +103,10 @@ function saveBinding() {
   let parameter = selectedParameter.value;
   if (!parameter) {
     parameter = addParameter(props.design);
-    parameter.title = selectedOptions.value[0]!.label.split(' / ').at(-1)?.replace(/（范围(?:开始|结束)）$/, '范围') || '筛选条件';
-    parameter.type = selectedOptions.value[0]!.type;
+    const primary = selectedOptions.value.find(item => item.type === type) || selectedOptions.value[0]!;
+    parameter.title = primary.label.split(' / ').at(-1)?.replace(/（范围(?:开始|结束)）$/, '范围') || '筛选条件';
+    parameter.title = parameter.title.slice(0, 128);
+    parameter.type = type;
     parameter.required = parameter.type === 'TIME_GRAIN';
   }
   for (const candidate of choices.value) {
@@ -120,13 +149,17 @@ function remove(parameter: ReportParameter) {
       <Popconfirm title="删除后将解除组件绑定，确定删除？" :disabled="disabled || !isBound(parameter)" @confirm="remove(parameter)"><Tooltip title="删除"><Button danger type="text" size="small" :disabled="disabled" :aria-label="`删除${parameter.title || '筛选条件'}`" @click="!isBound(parameter) && remove(parameter)"><IconifyIcon icon="lucide:trash-2" aria-hidden="true" /></Button></Tooltip></Popconfirm></div>
     </div>
     <div v-if="!pageParameters.length" class="filter-empty">尚未添加筛选条件</div>
-    <Button :disabled="disabled || !choices.length" @click="openBinding()">＋ 添加筛选</Button>
-    <span v-if="!choices.length" class="filter-empty">请先在数据集中配置可筛选参数</span>
+    <Button :disabled="disabled || atLimit || !choices.length" @click="openBinding()">＋ 添加筛选</Button>
+    <span v-if="atLimit" class="filter-empty">已达 32 个筛选条件上限，可修改已有绑定</span>
+    <span v-else-if="!choices.length" class="filter-empty">请先在数据集中配置可筛选参数</span>
     <Modal v-model:open="selecting" title="选择数据集参数" :get-container="false" ok-text="完成" cancel-text="取消" @ok="saveBinding">
+      <Checkbox v-if="canChooseOrganization" v-model:checked="useOrganization" :disabled="disabled">使用组织选择器（外部字段须存储组织 ID）</Checkbox>
+      <p v-if="selectedOptions.some(item => item.type === 'ENUM')" class="filter-empty">枚举联动要求选项值和名称一致，顺序不限。</p>
+      <p v-if="bindingType(selectedOptions) === 'ORGANIZATION' && selectedOptions.some(externalText)" class="filter-empty">将按组织 ID 筛选外部文本字段。</p>
       <div v-for="dataset in design.datasets" :key="dataset.id" class="filter-dataset">
         <strong>{{ label(dataset.id) }}</strong>
         <div v-for="choice in choices.filter((item) => item.datasetId === dataset.id)" :key="choice.localKey" class="filter-choice">
-          <Checkbox :checked="chosen.includes(choiceId(choice))" :disabled="disabled || (!chosen.includes(choiceId(choice)) && blocked(choice))" @change="(event) => toggle(choice, event.target.checked)">{{ choice.label }}</Checkbox>
+          <Checkbox :checked="chosen.includes(choiceId(choice))" :disabled="disabled || (!chosen.includes(choiceId(choice)) && blocked(choice))" @change="(event) => toggle(choice, event.target.checked)">{{ choiceLabel(choice) }}</Checkbox>
           <span>{{ typeLabels[choice.type] || choice.type }}</span>
         </div>
         <span v-if="!choices.some((item) => item.datasetId === dataset.id)" class="filter-empty">没有可筛选参数</span>

@@ -9,6 +9,7 @@ import type {
 } from '../../api/report-definition-management-service';
 
 import { backgroundImage, isReportColor, isReportGradient } from '../report-view/report-background';
+import { acceptsParameter, enumSignature } from './report-filter-bindings';
 import { validateLayoutRows } from './report-layout';
 import { validProjection } from './report-projection';
 import { isReportTextContext } from './report-context-options';
@@ -616,12 +617,11 @@ export function validateReportDesign(
       const expected = field && filter.boundary
         ? (field.type === 'DATE' ? 'DATE_RANGE' : field.type === 'DATETIME' ? 'DATETIME_RANGE' : undefined)
         : field && parameterTypes[field.type];
-      if (field && parameter && parameter.type !== expected) {
+      if (field && parameter && !acceptsParameter(dataset.dataSourceId, expected, parameter.type)) {
         errors.push(`${label} 的共享条件类型不匹配`);
       }
       if (field?.type === 'ENUM' && parameter?.type === 'ENUM') {
-        const signature = JSON.stringify([...(field.choices || [])]
-          .sort((a, b) => a.value.localeCompare(b.value) || a.label.localeCompare(b.label)));
+        const signature = enumSignature(field.choices);
         const previous = enumChoices.get(parameter.key);
         if (previous && previous !== signature) errors.push(`共享条件 ${parameter.title || parameter.key} 的枚举选项不一致`);
         enumChoices.set(parameter.key, signature);

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { reactive } from 'vue';
 import type { ReportSourceCatalog } from '../../../api/report-definition-management-service';
-import { addComponent, addDataset, addParameter, newReportDesign } from '../report-design';
+import { addComponent, addDataset, addParameter, newReportDesign, validateReportDesign } from '../report-design';
 import { bindDatasetParameter, boundPageParameter, datasetParameterChoices } from '../report-filter-bindings';
 import ReportFilterManager from '../report-filter-manager.vue';
 
@@ -11,6 +11,97 @@ const catalog: ReportSourceCatalog = { relations: [], sources: [{ id: 'users', t
 ] }] };
 
 describe('页面筛选与数据集参数绑定', () => {
+  function managerFor(design: ReturnType<typeof newReportDesign>, source: ReportSourceCatalog) {
+    const wrapper = mount(ReportFilterManager, { props: { design, catalog: source } });
+    const manager = wrapper.vm as unknown as {
+      chosen: string[]; choices: ReturnType<typeof datasetParameterChoices>; saveBinding: () => void;
+      openBinding: (parameter?: typeof design.parameters[number]) => void;
+      blocked: (choice: ReturnType<typeof datasetParameterChoices>[number]) => boolean;
+      useOrganization: boolean;
+    };
+    return { wrapper, manager };
+  }
+
+  it.each([false, true])('本地组织和外部组织标识可在同一页面绑定，先勾选外部 %s', (externalFirst) => {
+    const design = reactive(newReportDesign('组织联动'));
+    const source: ReportSourceCatalog = { relations: [], sources: [{ id: 'users', title: '用户', fields: [
+      { id: 'org', title: '所属组织', type: 'ORGANIZATION' }, { id: 'name', title: '名称', type: 'STRING' },
+    ] }] };
+    const remote = addDataset(design, 'users'); remote.dataSourceId = 'db';
+    const local = addDataset(design, 'users'); local.dataSourceId = '__system__';
+    for (const dataset of [remote, local]) {
+      dataset.fields.push({ source: 'users', name: 'name', aggregation: 'NONE' });
+      dataset.filters.push({ source: 'users', name: dataset === remote ? 'name' : 'org', operator: 'EQ', parameter: 'department' });
+      addComponent(design, dataset.id);
+    }
+    const { manager, wrapper } = managerFor(design, source);
+    try {
+      const keys = [remote.id + ':department', local.id + ':department'];
+      manager.openBinding();
+      manager.chosen = [keys[externalFirst ? 0 : 1]!];
+      expect(manager.blocked(manager.choices[externalFirst ? 1 : 0]!)).toBe(false);
+      manager.chosen = keys;
+      manager.saveBinding();
+      expect(design.parameters[0]).toMatchObject({ type: 'ORGANIZATION', title: '所属组织' });
+      expect(design.components.map(item => item.bindings.department)).toEqual(['parameter1', 'parameter1']);
+      expect(validateReportDesign(design, source)).toEqual([]);
+      manager.openBinding(design.parameters[0]);
+      expect(manager.chosen).toEqual(keys);
+      manager.saveBinding();
+      expect(design.parameters).toHaveLength(1);
+      remote.dataSourceId = '__system__';
+      expect(validateReportDesign(design, source).some(issue => issue.includes('类型不匹配'))).toBe(true);
+    } finally { wrapper.unmount(); }
+  });
+
+  it.each([false, true])('外部文本字段是否明确使用组织选择器 %s', (organization) => {
+    const design = reactive(newReportDesign('外部筛选'));
+    const dataset = addDataset(design, 'users'); dataset.dataSourceId = 'db';
+    dataset.filters.push({ source: 'users', name: 'name', operator: 'EQ', parameter: 'orgId' });
+    const { manager, wrapper } = managerFor(design, catalog);
+    try {
+      manager.openBinding(); manager.chosen = [dataset.id + ':orgId'];
+      manager.useOrganization = organization;
+      manager.saveBinding();
+      expect(design.parameters[0]?.type).toBe(organization ? 'ORGANIZATION' : 'TEXT');
+    } finally { wrapper.unmount(); }
+  });
+
+  it('枚举选项忽略顺序但须核对值和名称，冲突时保留原设计', () => {
+    const design = reactive(newReportDesign('状态'));
+    const dataset = addDataset(design, 'users');
+    const list = [{ value: 'a', label: '草稿' }, { value: 'b', label: '发布' }];
+    const source: ReportSourceCatalog = { relations: [], sources: [{ id: 'users', title: '用户',
+      fields: [list, [...list].reverse(), [list[0]!, { value: 'b', label: '删除' }]].map((choices, index) =>
+        ({ id: 'status' + index, title: '状态', type: 'ENUM', choices })) }] };
+    for (const field of source.sources[0]!.fields)
+      dataset.filters.push({ source: 'users', name: field.id, operator: 'EQ', parameter: field.id });
+    const { manager, wrapper } = managerFor(design, source);
+    try {
+      manager.openBinding(); manager.chosen = [dataset.id + ':status0'];
+      expect(manager.blocked(manager.choices[1]!)).toBe(false);
+      expect(manager.blocked(manager.choices[2]!)).toBe(true);
+      const before = JSON.stringify(design);
+      manager.chosen.push(dataset.id + ':status2'); manager.saveBinding();
+      expect(JSON.stringify(design)).toBe(before);
+    } finally { wrapper.unmount(); }
+  });
+
+  it('达到 32 个条件后只允许修改已有绑定', () => {
+    const design = reactive(newReportDesign('上限'));
+    const dataset = addDataset(design, 'users');
+    dataset.filters.push({ source: 'users', name: 'name', operator: 'EQ', parameter: 'name' });
+    for (let index = 0; index < 32; index++) addParameter(design);
+    const { manager, wrapper } = managerFor(design, catalog);
+    try {
+      manager.chosen = [dataset.id + ':name']; manager.saveBinding();
+      expect(design.parameters).toHaveLength(32);
+      expect(dataset.parameterBindings).toBeUndefined();
+      manager.openBinding(design.parameters[0]); manager.chosen = [dataset.id + ':name']; manager.saveBinding();
+      expect(dataset.parameterBindings).toEqual({ name: 'parameter1' });
+    } finally { wrapper.unmount(); }
+  });
+
   it('权限失效后的迟到显示设置事件不能修改设计', async () => {
     const design = reactive(newReportDesign('只读筛选'));
     const wrapper = mount(ReportFilterManager, { props: { design, catalog } });
