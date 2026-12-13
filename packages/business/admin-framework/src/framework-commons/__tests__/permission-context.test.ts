@@ -6,6 +6,7 @@ import {
 } from '../data-attr-policy';
 import { initializeFieldValueGrants } from '../shared/crud-field-value-scope';
 import { usePermission } from '../permission';
+import { ResAuthorize } from '../api-authorize';
 
 const stores = vi.hoisted(() => ({
   access: { accessToken: 'a', accessCodes: [] as string[] },
@@ -90,6 +91,29 @@ beforeEach(() => {
 });
 
 describe('统一权限入口', () => {
+  it('方法入口只接受明确操作，已登录和空声明都不代表分配许可', async () => {
+    class Orders {
+      @ResAuthorize({domain: 'example', type: 'orders', action: 'edit'})
+      edit() {}
+      @ResAuthorize({onlyRequireAuthenticated: true})
+      loginOnly() {}
+      empty() {}
+    }
+    const permission = usePermission();
+    const service = new Orders();
+    expect(permission.canCall(service, 'edit')).toBe(true);
+    for (const name of ['empty', 'loginOnly', 'unknown']) {
+      expect(permission.canCall(service, name)).toBe(false);
+      await expect(permission.forMethod(service, name)).rejects.toThrow();
+    }
+    grant(edit);
+    const handle = await permission.forMethod(service, 'edit', {method: 'POST', path: '/edit'});
+    expect(handle.canWriteField('price')).toBe(true);
+    stores.access.accessCodes = [];
+    expect(handle.canWriteField('price')).toBe(false);
+    expect(permission.canCall(service, 'edit')).toBe(false);
+  });
+
   it('独立判断操作、角色及同模型不同操作的字段，权限刷新后旧句柄失效', async () => {
     const permission = usePermission();
     expect(permission.can(read)).toBe(true);

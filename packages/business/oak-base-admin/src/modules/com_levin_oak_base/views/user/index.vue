@@ -29,6 +29,7 @@ import { Button, Input, message, Modal, Select } from 'ant-design-vue';
 
 import { UserService, userService } from '../../api/user-service';
 import { workflowStaffService } from '../../api/workflow-staff-service';
+import { useAssignmentAccess } from '../../assignment-access';
 import { createDataPermissionCallbacks } from '../../data-permission-adapter';
 import CrudPage from '../crud-page.vue';
 import { roleSources } from './role-sources';
@@ -64,6 +65,7 @@ const scopeKey = computed(() =>
   ]),
 );
 let scopeGeneration = 0;
+const assignments = useAssignmentAccess(userService, ['roles', 'scope']);
 const dialogOpen = ref(false);
 const selectedRecord = ref<null | Record<string, any>>(null);
 function dataPermissionCallbacks() {
@@ -75,8 +77,12 @@ function dataPermissionCallbacks() {
   );
 }
 const loadDataPermissionTarget = () => dataPermissionCallbacks().loadTarget();
-const saveDataPermissionTarget = (changes: Record<string, any>) =>
-  dataPermissionCallbacks().saveTarget(changes);
+const saveDataPermissionTarget = async (changes: Record<string, any>) => {
+  await assignments.require('scope');
+  if (!selectedRecord.value?.id || String(selectedRecord.value.id) !== changes.id)
+    throw new Error('用户已变化，请重新选择');
+  return dataPermissionCallbacks().saveTarget(changes);
+};
 const roleModalOpen = ref(false);
 const roleSubmitting = ref(false);
 const roleOptionsLoading = ref(false);
@@ -149,6 +155,7 @@ const userListConfig = computed(() => {
           await openRoleModal(record);
         },
         label: '分配角色',
+        visible: () => assignments.canOpen('roles'),
         permission: buildApiMethodPermissions(userService, 'assignRoles'),
         reloadAfterAction: false,
         successMessage: false as const,
@@ -157,10 +164,12 @@ const userListConfig = computed(() => {
         badgeItems: (record: Record<string, any>) =>
           getUserDataPermissionBadgeItems(record, roleRecords),
         handler: async (record: Record<string, any>) => {
+          await assignments.require('scope');
           selectedRecord.value = record;
           dialogOpen.value = true;
         },
         label: '数据权限分配',
+        visible: () => assignments.canOpen('scope'),
         permission:
           userPageCrudConfig.editPermission ||
           buildCrudOperationPermissions(userPageCrudConfig, 'update'),
@@ -195,6 +204,10 @@ async function loadRoleOptions(keyword = '') {
 }
 
 async function openRoleModal(record: Record<string, any>) {
+  const generation = scopeGeneration;
+  await assignments.require('roles');
+  if (generation !== scopeGeneration) return;
+  if (!Object.hasOwn(record, 'roleList')) throw new Error('原角色列表不可见，无法分配角色');
   loadPageRoleOptions = createPageRoleOptionsLoader();
   roleSearchKeyword.value = '';
   roleOptions.value = [];
@@ -225,6 +238,14 @@ async function refreshRoleOptions() {
 }
 
 async function submitRoleForm() {
+  const target = roleFormState.id;
+  try {
+    await assignments.require('roles');
+  } catch {
+    message.warning('分配权限已变化，请重新打开角色分配');
+    return;
+  }
+  if (!roleModalOpen.value || target !== roleFormState.id || roleSubmitting.value) return;
   if (!roleFormState.id) {
     message.warning('用户ID不能为空');
     return;

@@ -10,6 +10,7 @@ import ResourcePermissionDialog from '@levin/admin-framework/framework-commons/s
 import { isPlatformUser } from '@levin/admin-framework/framework-commons/shared/user-identity';
 
 import { userService } from '../../api/user-service';
+import { useAssignmentAccess } from '../../assignment-access';
 import { roleService } from '../../api/role-service';
 import { createDataPermissionCallbacks } from '../../data-permission-adapter';
 import CrudPage from '../crud-page.vue';
@@ -17,6 +18,8 @@ import { isGeneratedReportMenuPath } from '../report-center/report-menu-permissi
 import { useRolePageConfig } from './config';
 import { createDataPermissionSnapshot, createResourcePermissionSnapshot } from './permission-snapshot';
 
+const assignments = useAssignmentAccess(roleService, ['resources', 'scope']);
+const userStore = useUserStore();
 const {
   config,
   dataPermissionDialogOpen,
@@ -27,9 +30,14 @@ const {
   selectedDataPermissionRecord,
   selectedResourcePermissionRecord,
   scopeNames,
-} = useRolePageConfig();
-
-const userStore = useUserStore();
+} = useRolePageConfig({
+  canOpen: (kind, record) => (!isPlatformUser(userStore.userInfo) && record.tenantId === null)
+    || assignments.canOpen(kind),
+  check: async (kind, record) => {
+    if (!isPlatformUser(userStore.userInfo) && record.tenantId === null) return;
+    await assignments.require(kind);
+  },
+});
 const resourceReadOnly = computed(() => !isPlatformUser(userStore.userInfo) && selectedResourcePermissionRecord.value?.tenantId === null);
 const dataReadOnly = computed(() => !isPlatformUser(userStore.userInfo) && selectedDataPermissionRecord.value?.tenantId === null);
 const resourceSnapshot = computed(() => {
@@ -54,13 +62,20 @@ function dataPermissionCallbacks() {
 }
 
 const loadDataPermissionTarget = () => dataPermissionCallbacks().loadTarget();
-const saveDataPermissionTarget = (changes: Record<string, any>) =>
-  dataPermissionCallbacks().saveTarget(changes);
+const saveDataPermissionTarget = async (changes: Record<string, any>) => {
+  await assignments.require('scope');
+  if (dataReadOnly.value || !selectedDataPermissionRecord.value?.id ||
+      String(selectedDataPermissionRecord.value.id) !== changes.id)
+    throw new Error('角色只读或已变化，请重新选择');
+  return dataPermissionCallbacks().saveTarget(changes);
+};
 
 async function loadResourcePermissionTarget() {
   const id = selectedResourcePermissionRecord.value?.id;
   if (!id) throw new Error('未选择角色');
   const detail = (await roleService.retrieve({ id })) as Record<string, any>;
+  if (String(detail.id) !== String(id) || !Object.hasOwn(detail, 'permissionList'))
+    throw new Error('原角色授权不可见，无法分配资源权限');
   return {
     code: detail.code,
     id: String(detail.id),
@@ -83,6 +98,10 @@ async function loadRoleImpact(code: string): Promise<number> {
 async function saveResourcePermissionTarget(
   changes: ResourcePermissionChanges,
 ) {
+  await assignments.require('resources');
+  if (resourceReadOnly.value || !selectedResourcePermissionRecord.value?.id ||
+      String(selectedResourcePermissionRecord.value.id) !== changes.id)
+    throw new Error('角色只读或已变化，请重新选择');
   return roleService.update({
     autoForceUpdateField: false,
     forceUpdateFields: ['permissionList'],

@@ -453,7 +453,10 @@ export const rolePageCrudConfig: CrudPageConfig = {
   transformSubmit: validateRoleConstraintSubmit,
 };
 
-export function useRolePageConfig() {
+export function useRolePageConfig(entry?: {
+  canOpen(kind: 'resources' | 'scope', record: Record<string, any>): boolean;
+  check(kind: 'resources' | 'scope', record: Record<string, any>): Promise<void>;
+}) {
   const scopeNames = ref<Record<ScopeKind, Record<string, string>>>({
     tenant: {},
     domain: {},
@@ -516,7 +519,10 @@ export function useRolePageConfig() {
       {
         allowTenantPublicReadonly: true,
         badgeItems: getResourcePermissionBadgeItems,
+        visible: (record: Record<string, any>) => entry?.canOpen('resources', record) ?? false,
         handler: async (record: Record<string, any>) => {
+          if (!entry) throw new Error('缺少分配入口权限配置');
+          await entry.check('resources', record);
           selectedResourcePermissionRecord.value = record;
           resourcePermissionDialogOpen.value = true;
         },
@@ -530,7 +536,10 @@ export function useRolePageConfig() {
       {
         allowTenantPublicReadonly: true,
         badgeItems: getDataPermissionBadgeItems,
+        visible: (record: Record<string, any>) => entry?.canOpen('scope', record) ?? false,
         handler: async (record: Record<string, any>) => {
+          if (!entry) throw new Error('缺少分配入口权限配置');
+          await entry.check('scope', record);
           selectedDataPermissionRecord.value = record;
           dataPermissionDialogOpen.value = true;
         },

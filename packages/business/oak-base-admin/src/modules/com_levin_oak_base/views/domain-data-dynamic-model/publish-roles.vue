@@ -2,20 +2,19 @@
 import { ref, computed } from 'vue';
 import { Alert, Button, Select } from 'ant-design-vue';
 import { useUserStore } from '@vben/runtime/stores';
-import { useRbacAccess } from '@levin/admin-framework/framework-commons/rbac-access';
-import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
+import { usePermission } from '@levin/admin-framework/framework-commons/permission';
+import { useAssignmentAccess } from '../../assignment-access';
 import { isPlatformUser } from '@levin/admin-framework/framework-commons/shared/user-identity';
 import ResourcePermissionDialog from '@levin/admin-framework/framework-commons/shared/resource-permission-dialog.vue';
 import type { ResourcePermissionChanges } from '@levin/admin-framework/framework-commons/shared/resource-permission-types';
 import { roleService } from '../../api/role-service';
 import { notifyApiErrorOnce } from '@levin/admin-framework/framework-commons/app/api';
 const props = defineProps<{ title: string; modelKey: string }>();
-const { hasPermission } = useRbacAccess();
+const permission = usePermission();
+const assignments = useAssignmentAccess(roleService, ['resources']);
 const user = useUserStore();
 const allowed = computed(() =>
-  ['list', 'retrieve', 'update'].every((method) =>
-    hasPermission(buildApiMethodPermissions(roleService, method)),
-  ),
+  permission.canCall(roleService, 'list') && assignments.canOpen('resources'),
 );
 type Role = {
   id: string;
@@ -57,6 +56,7 @@ async function search(keyword = '') {
   }
 }
 async function loadTarget() {
+  await assignments.require('resources');
   const row = (await roleService.retrieve({ id: selected.value })) as Role;
   if (
     !editable(row) ||
@@ -74,6 +74,7 @@ async function loadTarget() {
   };
 }
 async function saveTarget(changes: ResourcePermissionChanges) {
+  await assignments.require('resources');
   if (!allowed.value || changes.id !== selected.value)
     throw Error('请重新选择角色');
   return roleService.update({

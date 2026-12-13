@@ -22,3 +22,27 @@ const showPhone = list.canReadField('telephone');
 4. `await permission.getAllowedValues(operation, path, formValues, requireCompleteContext, target)` 返回可选编码集合。没有字段值限制时为 undefined，没有可选项或字段不可写时为空集合。编辑时传入当前表单及 true 校验完整上下文。受控字段值许可缺失或契约不一致会抛错，不可放宽为全部可选。使用已准备的句柄时可调用 `list.getAllowedValues(path, formValues, true)`，实际应使用对应新增或编辑操作的句柄。
 5. 静态字段分片继续在本地按需加载。授权变化、退出或换号后重新准备句柄，可使用已有的 `subscribeDataAttrPolicyInvalidation` 在页面重新初始化时刷新。前端判断不能替代服务端鉴权和 DAO 的操作范围校验。
 6. 最小验证为使用只具备列表授权的员工确认查询字段可见且写操作不可用，撤权后旧句柄返回拒绝。恢复权限并重新准备句柄后字段可见。
+
+## 新页面与分配入口
+
+标准 CRUD 的通用权限已由组件处理。自定义页面在 setup 中调用一次 `usePermission()`。例如在用户列表中给用户分配角色，使用服务已声明的操作和真实 HTTP 目标。
+
+```ts
+const permission = usePermission();
+const canAssign = () => permission.canCall(userService, 'assignRoles');
+
+async function checkAssignment() {
+  if (!canAssign()) return false;
+  const source = await permission.forMethod(userService, 'list', {
+    method: 'GET', path: userService.buildRequestPath('list'),
+  });
+  const target = await permission.forMethod(userService, 'assignRoles', {
+    method: 'PUT', path: userService.buildRequestPath('assignRoles'),
+  });
+  return source.canReadField('roleList') && target.canWriteField('roleList');
+}
+```
+
+1. 操作必须有明确方法授权元数据。缺失、仅登录和免鉴权声明不能充当分配许可。`canCall` 返回 false，`forMethod` 会拒绝。打开前与确认提交前都调用检查，失败时停止并提示重新加载。授权刷新后旧句柄不可继续使用。
+2. 必须确认当前目标仍是打开时的记录。未返回原角色列表时禁止将其视为空列表。明确清空同样需要写权限。实际操作必须调用专用分配接口，继续由服务端核对操作者、目标、可转授范围和版本。
+3. 新页面不直接使用旧权限入口。既有组件可以通过兼容层逐步迁移。对有字段限制的入口，单独调用 canCall 不能替代可读可写检查。

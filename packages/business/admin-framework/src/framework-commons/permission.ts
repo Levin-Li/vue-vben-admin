@@ -10,6 +10,7 @@ import {
   isDataAttrPolicyReady,
   loadDataAttrPolicyByOperation,
 } from './data-attr-policy';
+import { buildApiMethodPermissions } from './shared/crud-permissions';
 import { useRbacAccess } from './rbac-access';
 import {
   allowedFieldValues,
@@ -50,6 +51,18 @@ export function usePermission() {
       user.userInfo &&
       hasPermission(operation),
     );
+  }
+
+  // 分配等敏感入口必须有明确的操作声明。无元数据不能按空权限配置处理。
+  function canCall(service: object, method: string) {
+    const [operation] = buildApiMethodPermissions(service, method);
+    return !!operation && can(operation);
+  }
+
+  async function forMethod(service: object, method: string, target?: DataAttrTarget) {
+    const [operation] = buildApiMethodPermissions(service, method);
+    if (!operation || !can(operation)) throw new Error('当前操作未授权或缺少权限声明');
+    return forOperation(operation, target);
   }
 
   async function forOperation(
@@ -117,6 +130,8 @@ export function usePermission() {
 
   return {
     can,
+    canCall,
+    forMethod,
     hasRole,
     hasPermission,
     hasAllPermissions,

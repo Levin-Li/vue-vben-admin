@@ -18,7 +18,6 @@ import {
   UserOrgSelector,
 } from '@levin/admin-framework';
 import { rbacService } from '@levin/admin-framework/framework-commons/app/api/rbac-service';
-import { useRbacAccess } from '@levin/admin-framework/framework-commons/rbac-access';
 import { createPageRoleOptionsLoader } from '@levin/admin-framework/framework-commons/shared/config-helpers';
 import { filterCrudLocalSelectOption } from '@levin/admin-framework/framework-commons/shared/crud-local-search';
 import {
@@ -46,6 +45,7 @@ import {
 
 import { orgService } from '../../api/org-service';
 import { userService } from '../../api/user-service';
+import { useAssignmentAccess } from '../../assignment-access';
 import { createDataPermissionCallbacks } from '../../data-permission-adapter';
 import {
   orgCategoryOptionsLoader,
@@ -135,6 +135,7 @@ const ORG_TYPE_LABEL_MAP: Record<string, string> = {
   Vendor: '供应商',
 };
 
+const assignments = useAssignmentAccess(userService, ['roles', 'scope']);
 const dialogOpen = ref(false);
 const pageKey = ref(0);
 const selectedRecord = ref<null | Record<string, any>>(null);
@@ -147,8 +148,12 @@ function dataPermissionCallbacks() {
   );
 }
 const loadDataPermissionTarget = () => dataPermissionCallbacks().loadTarget();
-const saveDataPermissionTarget = (changes: Record<string, any>) =>
-  dataPermissionCallbacks().saveTarget(changes);
+const saveDataPermissionTarget = async (changes: Record<string, any>) => {
+  await assignments.require('scope');
+  if (!selectedRecord.value?.id || String(selectedRecord.value.id) !== changes.id)
+    throw new Error('用户已变化，请重新选择');
+  return dataPermissionCallbacks().saveTarget(changes);
+};
 const roleModalOpen = ref(false);
 const roleSubmitting = ref(false);
 const roleOptionsLoading = ref(false);
@@ -268,10 +273,7 @@ const {
   records: permissionRoleRecords,
   refresh: refreshRolePermissionRecords,
 } = usePageRolePermissionRecords(() => userStore.userInfo);
-const { hasPermission } = useRbacAccess();
-const canAssignRoles = computed(() =>
-  hasPermission(buildApiMethodPermissions(userService, 'assignRoles')),
-);
+const canAssignRoles = computed(() => assignments.canOpen('roles'));
 
 const orgModalOpen = ref(false);
 const orgBriefMode = ref(true);
@@ -368,6 +370,11 @@ const userConfig = computed(() => {
       record: null | Record<string, any>,
     ) => {
       state.loginName = preferredLoginAccount(state);
+      if (record && !Object.hasOwn(record, 'roleList')) {
+        // 不把服务端省略的角色清单解释成用户没有角色。
+        delete state.__briefRoleList;
+        return;
+      }
       if (!Array.isArray(state.__briefRoleList)) {
         state.__briefRoleList = Array.isArray(record?.roleList)
           ? record.roleList.map(String)
@@ -443,6 +450,8 @@ const userConfig = computed(() => {
       id: string;
     }) => {
       if (!Array.isArray(formState.__briefRoleList)) return undefined;
+      if (!created && (!editingRecord || !Object.hasOwn(editingRecord, 'roleList')))
+        return '用户资料已保存，原角色列表不可见，未修改角色';
       return assignBriefRolesAfterSave({
         canAssign: canAssignRoles.value,
         created,
@@ -451,11 +460,10 @@ const userConfig = computed(() => {
           ? editingRecord.roleList
           : [],
         roles: formState.__briefRoleList,
-        send: (userId, roles) =>
-          userService.assignRoles({
-            id: userId,
-            roleList: roles,
-          }),
+        send: async (userId, roles) => {
+          await assignments.require('roles');
+          return userService.assignRoles({ id: userId, roleList: roles });
+        },
       });
     },
     loadEditRecord: async (record: Record<string, any>) => {
@@ -506,6 +514,7 @@ const userConfig = computed(() => {
           await openRoleModal(record);
         },
         label: '分配角色',
+        visible: () => assignments.canOpen('roles'),
         permission: buildApiMethodPermissions(userService, 'assignRoles'),
         reloadAfterAction: false,
         successMessage: false as const,
@@ -514,10 +523,12 @@ const userConfig = computed(() => {
         badgeItems: (record: Record<string, any>) =>
           getUserDataPermissionBadgeItems(record, roleRecords),
         handler: async (record: Record<string, any>) => {
+          await assignments.require('scope');
           selectedRecord.value = record;
           dialogOpen.value = true;
         },
         label: '数据权限分配',
+        visible: () => assignments.canOpen('scope'),
         permission:
           userPageCrudConfig.editPermission ||
           buildCrudOperationPermissions(userPageCrudConfig, 'update'),
@@ -717,6 +728,10 @@ async function loadRoleOptions(keyword = '') {
 }
 
 async function openRoleModal(record: Record<string, any>) {
+  const generation = selectedOrgId.value;
+  await assignments.require('roles');
+  if (generation !== selectedOrgId.value) return;
+  if (!Object.hasOwn(record, 'roleList')) throw new Error('原角色列表不可见，无法分配角色');
   loadPageRoleOptions = createPageRoleOptionsLoader();
   roleSearchKeyword.value = '';
   roleOptions.value = [];
@@ -745,6 +760,14 @@ async function refreshRoleOptions() {
 }
 
 async function submitRoleForm() {
+  const target = roleFormState.id;
+  try {
+    await assignments.require('roles');
+  } catch {
+    message.warning('分配权限已变化，请重新打开角色分配');
+    return;
+  }
+  if (!roleModalOpen.value || target !== roleFormState.id || roleSubmitting.value) return;
   if (!roleFormState.id) {
     message.warning('用户ID不能为空');
     return;
@@ -1193,7 +1216,7 @@ onMounted(async () => {
         </template>
         <template #brief-extra="{ formState }">
           <Form.Item
-            v-if="canAssignRoles"
+            v-if="canAssignRoles && Array.isArray(formState.__briefRoleList)"
             class="mb-0 w-full"
             data-form-field="roleList"
             label="角色"
