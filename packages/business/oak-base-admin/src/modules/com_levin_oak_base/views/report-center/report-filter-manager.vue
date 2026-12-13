@@ -58,11 +58,25 @@ function blocked(item: DatasetParameterChoice) {
 function saveBinding() {
   if (props.disabled) return;
   if (!selectedOptions.value.length) { message.warning('请至少选择一个数据集参数'); return; }
+  // 两端必须来自同一数据集，不能把不同数据集各一半的时间条件拼成一组。
+  const ranges = new Map<string, Set<string>>();
+  for (const option of selectedOptions.value) {
+    if (!option.boundary) continue;
+    const bounds = ranges.get(option.datasetId) ?? new Set<string>();
+    bounds.add(option.boundary);
+    ranges.set(option.datasetId, bounds);
+  }
+  for (const [id, bounds] of ranges) {
+    if (bounds.size !== 2) {
+      message.warning(`请同时选择「${label(id)}」的范围开始和范围结束`);
+      return;
+    }
+  }
   const snapshot = JSON.parse(JSON.stringify(props.design)) as ReportPageDesign;
   let parameter = selectedParameter.value;
   if (!parameter) {
     parameter = addParameter(props.design);
-    parameter.title = selectedOptions.value[0]!.label.split(' / ').at(-1) || '筛选条件';
+    parameter.title = selectedOptions.value[0]!.label.split(' / ').at(-1)?.replace(/（范围(?:开始|结束)）$/, '范围') || '筛选条件';
     parameter.type = selectedOptions.value[0]!.type;
     parameter.required = parameter.type === 'TIME_GRAIN';
   }

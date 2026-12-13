@@ -245,6 +245,43 @@ describe('报表设计草稿', () => {
     dataset.fields[0]!.aggregation = 'SUM';
     expect(validateReportDesign(design, enumCatalog)).toContain('字段 状态 仅支持直接展示或计数');
   });
+  it('先保存未放入图表的范围、枚举和粒度绑定，再添加图表沿用全部绑定', () => {
+    const catalog: ReportSourceCatalog = { sources: [{ id: 'events', title: '事件', fields: [
+      { id: 'time', title: '时间', type: 'DATETIME' },
+      { id: 'status', title: '状态', type: 'ENUM', choices: [{ value: 'Done', label: '完成' }] },
+    ] }], relations: [] };
+    const design = newReportDesign('统计');
+    design.layoutRows = [{ id: 'row', type: 'HORIZONTAL', children: [] }];
+    const dataset = addDataset(design, 'events');
+    dataset.fields = [{ source: 'events', name: 'time', aggregation: 'NONE', grainParameter: 'bucket' },
+      { source: 'events', name: 'status', aggregation: 'COUNT' }];
+    dataset.filters = [
+      { source: 'events', name: 'time', operator: 'GE', parameter: 'start', boundary: 'START' },
+      { source: 'events', name: 'time', operator: 'LE', parameter: 'end', boundary: 'END' },
+      { source: 'events', name: 'status', operator: 'EQ', parameter: 'state' },
+    ];
+    const period = addParameter(design); period.type = 'DATETIME_RANGE';
+    const grain = addParameter(design); grain.type = 'TIME_GRAIN'; grain.required = true;
+    const status = addParameter(design); status.type = 'ENUM';
+    dataset.parameterBindings = { start: period.key, end: period.key, state: status.key, bucket: grain.key };
+    expect(validateReportDesign(design, catalog)).toEqual([]);
+    delete dataset.parameterBindings.end;
+    expect(validateReportDesign(design, catalog)).toContain('数据集 dataset1 的时间范围需同时绑定开始和结束');
+    dataset.parameterBindings.end = period.key;
+    status.owner = 'other';
+    expect(validateReportDesign(design, catalog)).toContain('数据集 dataset1 的筛选条件尚未完整绑定');
+    delete status.owner;
+    dataset.parameterBindings.stale = period.key;
+    expect(validateReportDesign(design, catalog)).toContain('数据集 dataset1 的筛选条件尚未完整绑定');
+    delete dataset.parameterBindings.stale;
+    delete design.layoutRows;
+    const chart = addComponent(design, dataset.id);
+    expect(chart.bindings).toEqual(dataset.parameterBindings);
+    expect(validateReportDesign(design, catalog)).toEqual([]);
+    delete chart.bindings.state;
+    expect(dataset.parameterBindings.state).toBe(status.key);
+    expect(validateReportDesign(design, catalog)).toContain('组件 新报表 的筛选条件尚未完整绑定');
+  });
   it('时间分组必须是日期字段且有聚合指标', () => {
     const timeCatalog: ReportSourceCatalog = { sources: [{ id: 'events', title: '事件', fields: [
       { id: 'time', title: '时间', type: 'DATETIME' }, { id: 'name', title: '名称', type: 'STRING' },

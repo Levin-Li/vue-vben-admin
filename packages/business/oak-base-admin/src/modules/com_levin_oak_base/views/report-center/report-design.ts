@@ -138,7 +138,7 @@ export function addComponent(
     bottom = Math.max(bottom, item.position.y + item.position.height);
   }
   const component: ReportComponent = {
-    bindings: {},
+    bindings: { ...design.datasets.find((item) => item.id === datasetId)?.parameterBindings },
     dataset: datasetId,
     id: nextKey(
       'component',
@@ -566,6 +566,74 @@ export function validateReportDesign(
     ORGANIZATION: 'ORGANIZATION',
     STRING: 'TEXT',
   };
+  // 数据集可以先绑定页面条件再添加图表，两处采用相同的类型、范围及枚举校验。
+  function validateBindings(dataset: ReportDataset, bindings: Record<string, string>, component?: ReportComponent) {
+    const label = component ? `组件 ${component.title}` : `数据集 ${dataset.id}`;
+    const localKeys = new Set(
+      [...dataset.filters.flatMap((filter) => filter.parameter ? [filter.parameter] : []),
+        ...dataset.fields.flatMap((field) => field.grainParameter ? [field.grainParameter] : [])],
+    );
+    const bindingKeys = Object.keys(bindings);
+    // 新布局允许未启用的筛选项留空；旧布局继续保留历史完整绑定规则。
+    const explicitBindings = Boolean(design.layoutRows || dataset.parameterBindings);
+    const requiredKeys = !component ? [] : explicitBindings
+      ? dataset.fields.flatMap((field) => field.grainParameter ? [field.grainParameter] : [])
+      : [...localKeys];
+    if (
+      bindingKeys.some((key) => !localKeys.has(key)) ||
+      Object.values(bindings).some((key) => {
+        const parameter = design.parameters.find((item) => item.key === key);
+        return !parameter || (parameter.owner != null && parameter.owner !== component?.id);
+      }) ||
+      (component && Object.entries(dataset.parameterBindings ?? {}).some(([key, value]) => bindings[key] !== value)) ||
+      requiredKeys.some(
+        (key) => !parameterKeys.has(bindings[key] || ''),
+      )
+    ) {
+      errors.push(`${label} 的筛选条件尚未完整绑定`);
+    }
+    const fields = datasetConditionFields(dataset, catalogForDataset(dataset));
+    const rangeBounds = new Map<string, Set<string>>();
+    for (const field of dataset.fields) {
+      if (!field.grainParameter) continue;
+      const parameter = design.parameters.find((item) => item.key === bindings[field.grainParameter!]);
+      if (parameter && parameter.type !== 'TIME_GRAIN') errors.push(`${label} 的时间粒度条件类型不匹配`);
+      if (parameter?.type === 'TIME_GRAIN') usedTimeGrains.add(parameter.key);
+    }
+    for (const filter of dataset.filters) {
+      const parameterKey = filter.parameter;
+      if (!parameterKey) continue;
+      const field = fields.find(
+        (item) => item.source === filter.source && item.id === filter.name,
+      );
+      const parameter = design.parameters.find(
+        (item) => item.key === bindings[parameterKey],
+      );
+      if (filter.boundary && parameter && ['DATE_RANGE', 'DATETIME_RANGE'].includes(parameter.type)) {
+        const bounds = rangeBounds.get(parameter.key) || new Set<string>();
+        bounds.add(filter.boundary); rangeBounds.set(parameter.key, bounds);
+      }
+      const expected = field && filter.boundary
+        ? (field.type === 'DATE' ? 'DATE_RANGE' : field.type === 'DATETIME' ? 'DATETIME_RANGE' : undefined)
+        : field && parameterTypes[field.type];
+      if (field && parameter && parameter.type !== expected) {
+        errors.push(`${label} 的共享条件类型不匹配`);
+      }
+      if (field?.type === 'ENUM' && parameter?.type === 'ENUM') {
+        const signature = JSON.stringify([...(field.choices || [])]
+          .sort((a, b) => a.value.localeCompare(b.value) || a.label.localeCompare(b.label)));
+        const previous = enumChoices.get(parameter.key);
+        if (previous && previous !== signature) errors.push(`共享条件 ${parameter.title || parameter.key} 的枚举选项不一致`);
+        enumChoices.set(parameter.key, signature);
+      }
+    }
+    if ([...rangeBounds.values()].some((bounds) => !bounds.has('START') || !bounds.has('END')))
+      errors.push(`${label} 的时间范围需同时绑定开始和结束`);
+    for (const key of rangeBounds.keys()) usedRanges.add(key);
+  }
+  for (const dataset of design.datasets) {
+    if (dataset.parameterBindings) validateBindings(dataset, dataset.parameterBindings);
+  }
   for (const component of design.components) {
     if (!keyPattern.test(component.id) || componentKeys.has(component.id))
       errors.push('组件标识无效或重复');
@@ -606,63 +674,7 @@ export function validateReportDesign(
       errors.push(`组件 ${component.title} 的数据集不可用`);
       continue;
     }
-    const localKeys = new Set(
-      [...dataset.filters.flatMap((filter) => filter.parameter ? [filter.parameter] : []),
-        ...dataset.fields.flatMap((field) => field.grainParameter ? [field.grainParameter] : [])],
-    );
-    const bindingKeys = Object.keys(component.bindings);
-    // 新布局允许未启用的筛选项留空；旧布局继续保留历史完整绑定规则。
-    const explicitBindings = Boolean(design.layoutRows || dataset.parameterBindings);
-    const requiredKeys = explicitBindings
-      ? dataset.fields.flatMap((field) => field.grainParameter ? [field.grainParameter] : [])
-      : [...localKeys];
-    if (
-      bindingKeys.some((key) => !localKeys.has(key)) ||
-      bindingKeys.some((key) => !parameterKeys.has(component.bindings[key] || '')) ||
-      requiredKeys.some(
-        (key) => !parameterKeys.has(component.bindings[key] || ''),
-      )
-    ) {
-      errors.push(`组件 ${component.title} 的筛选条件尚未完整绑定`);
-    }
-    const fields = datasetConditionFields(dataset, catalogForDataset(dataset));
-    const rangeBounds = new Map<string, Set<string>>();
-    for (const field of dataset.fields) {
-      if (!field.grainParameter) continue;
-      const parameter = design.parameters.find((item) => item.key === component.bindings[field.grainParameter!]);
-      if (parameter && parameter.type !== 'TIME_GRAIN') errors.push(`组件 ${component.title} 的时间粒度条件类型不匹配`);
-      if (parameter?.type === 'TIME_GRAIN') usedTimeGrains.add(parameter.key);
-    }
-    for (const filter of dataset.filters) {
-      const parameterKey = filter.parameter;
-      if (!parameterKey) continue;
-      const field = fields.find(
-        (item) => item.source === filter.source && item.id === filter.name,
-      );
-      const parameter = design.parameters.find(
-        (item) => item.key === component.bindings[parameterKey],
-      );
-      if (filter.boundary && parameter && ['DATE_RANGE', 'DATETIME_RANGE'].includes(parameter.type)) {
-        const bounds = rangeBounds.get(parameter.key) || new Set<string>();
-        bounds.add(filter.boundary); rangeBounds.set(parameter.key, bounds);
-      }
-      const expected = field && filter.boundary
-        ? (field.type === 'DATE' ? 'DATE_RANGE' : field.type === 'DATETIME' ? 'DATETIME_RANGE' : undefined)
-        : field && parameterTypes[field.type];
-      if (field && parameter && parameter.type !== expected) {
-        errors.push(`组件 ${component.title} 的共享条件类型不匹配`);
-      }
-      if (field?.type === 'ENUM' && parameter?.type === 'ENUM') {
-        const signature = JSON.stringify([...(field.choices || [])]
-          .sort((a, b) => a.value.localeCompare(b.value) || a.label.localeCompare(b.label)));
-        const previous = enumChoices.get(parameter.key);
-        if (previous && previous !== signature) errors.push(`共享条件 ${parameter.title || parameter.key} 的枚举选项不一致`);
-        enumChoices.set(parameter.key, signature);
-      }
-    }
-    if ([...rangeBounds.values()].some((bounds) => !bounds.has('START') || !bounds.has('END')))
-      errors.push(`组件 ${component.title} 的时间范围需同时绑定开始和结束`);
-    for (const key of rangeBounds.keys()) usedRanges.add(key);
+    validateBindings(dataset, component.bindings, component);
     const values = new Set(Object.values(component.bindings));
     if (
       design.parameters.some(

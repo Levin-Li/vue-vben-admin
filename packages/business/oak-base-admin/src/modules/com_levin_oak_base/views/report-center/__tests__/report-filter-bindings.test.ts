@@ -103,12 +103,34 @@ describe('页面筛选与数据集参数绑定', () => {
     expect(bindDatasetParameter(design, option, parameter, false)).toBe(true);
     expect(one.bindings.condition1).toBeUndefined();
   });
+  it('时间范围两端分别选择，不能跨数据集拼接，未加入组件时也能完成绑定', () => {
+    const design = reactive(newReportDesign('日期'));
+    for (const id of ['a', 'b']) {
+      const dataset = addDataset(design, 'users');
+      dataset.id = id;
+      dataset.filters.push({ source: 'users', name: 'created', operator: 'GE', parameter: 'from', boundary: 'START' },
+        { source: 'users', name: 'created', operator: 'LE', parameter: 'to', boundary: 'END' });
+    }
+    const wrapper = mount(ReportFilterManager, { props: { design, catalog } });
+    const manager = wrapper.vm as unknown as { chosen: string[]; saveBinding: () => void };
+    expect(datasetParameterChoices(design.datasets[0]!, catalog).map((item) => item.label))
+      .toEqual(['用户 / 创建时间（范围开始）', '用户 / 创建时间（范围结束）']);
+    manager.chosen = ['a:from', 'b:to'];
+    manager.saveBinding();
+    expect(design.parameters).toEqual([]);
+    manager.chosen = ['a:from', 'a:to'];
+    manager.saveBinding();
+    expect(design.parameters[0]).toMatchObject({ title: '创建时间范围', type: 'DATE_RANGE' });
+    expect(design.datasets[0]?.parameterBindings).toEqual({ from: 'parameter1', to: 'parameter1' });
+    expect(design.datasets[1]?.parameterBindings).toBeUndefined();
+    wrapper.unmount();
+  });
   it('日期范围识别并拒绝不兼容的页面条件', () => {
     const design = newReportDesign('筛选'); const dataset = addDataset(design, 'users');
     dataset.filters.push({ source: 'users', name: 'created', operator: 'GE', parameter: 'range1', boundary: 'START' });
-    dataset.filters.push({ source: 'users', name: 'created', operator: 'LE', parameter: 'range1', boundary: 'END' });
+    dataset.filters.push({ source: 'users', name: 'created', operator: 'LE', parameter: 'range2', boundary: 'END' });
     const options = datasetParameterChoices(dataset, catalog);
-    expect(options).toHaveLength(1); expect(options[0]?.type).toBe('DATE_RANGE');
+    expect(options).toHaveLength(2); expect(options[0]?.type).toBe('DATE_RANGE');
     expect(bindDatasetParameter(design, options[0]!, addParameter(design), true)).toBe(false);
   });
 });

@@ -1307,12 +1307,18 @@ describe('报表可视化设计器', () => {
     ] }], relations: [] };
     const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog: eventCatalog }, global: { stubs } });
     const selector = wrapper.get('select[aria-label="时间范围边界"]');
+    dataset.parameterBindings = { condition1: 'single', other: 'keep' };
     await selector.setValue('START');
+    expect(dataset.parameterBindings).toEqual({ other: 'keep' });
+    dataset.parameterBindings.condition1 = 'period';
     expect(dataset.filters[0]?.boundary).toBe('START');
     expect(dataset.filters[0]?.operator).toBe('GE');
     await selector.setValue('END');
     expect(dataset.filters[0]?.boundary).toBe('END');
     expect(dataset.filters[0]?.operator).toBe('LE');
+    expect(dataset.parameterBindings.condition1).toBe('period');
+    await selector.setValue('NONE');
+    expect(dataset.parameterBindings).toEqual({ other: 'keep' });
     wrapper.unmount();
   });
   it('更换为枚举维度后清除不支持的求和，并仅展示可用聚合', async () => {

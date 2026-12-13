@@ -872,10 +872,15 @@ function isTimeFilter(dataset: ReportDataset, filter: ReportDatasetFilter) {
 }
 
 function setBoundary(dataset: ReportDataset, filter: ReportDatasetFilter, value: string) {
+  if (props.disabled || !filter.parameter || !isTimeFilter(dataset, filter)
+    || !['START', 'END', 'NONE'].includes(value) || value === (filter.boundary || 'NONE')) return;
+  const typeChanged = Boolean(filter.boundary) !== (value !== 'NONE');
   if (value === 'START' || value === 'END') {
     filter.boundary = value;
     filter.operator = value === 'START' ? 'GE' : 'LE';
   } else delete filter.boundary;
+  if (!typeChanged) return;
+  if (dataset.parameterBindings) delete dataset.parameterBindings[filter.parameter];
   for (const component of design.value.components.filter((item) => item.dataset === dataset.id))
     if (filter.parameter) delete component.bindings[filter.parameter];
 }

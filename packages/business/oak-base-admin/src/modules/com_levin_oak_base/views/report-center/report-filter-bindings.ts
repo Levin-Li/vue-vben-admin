@@ -1,6 +1,6 @@
 import type { ReportDataset, ReportPageDesign, ReportParameter, ReportParameterType, ReportSourceCatalog } from '../../api/report-definition-management-service';
 
-export interface DatasetParameterChoice { datasetId: string; localKey: string; label: string; type: ReportParameterType }
+export interface DatasetParameterChoice { datasetId: string; localKey: string; label: string; type: ReportParameterType; boundary?: 'START' | 'END' }
 const fieldTypes: Record<string, ReportParameterType> = {
   STRING: 'TEXT', INTEGER: 'NUMBER', DECIMAL: 'NUMBER', BOOLEAN: 'BOOLEAN', DATE: 'DATE', DATETIME: 'DATETIME', ORGANIZATION: 'ORGANIZATION', ENUM: 'ENUM',
 };
@@ -19,8 +19,8 @@ export function datasetParameterChoices(dataset: ReportDataset, catalog: ReportS
     if (!type) continue;
     const previous = options.get(filter.parameter);
     if (previous && previous.type !== type) { options.delete(filter.parameter); invalid.add(filter.parameter); continue; }
-    options.set(filter.parameter, { datasetId: dataset.id, localKey: filter.parameter,
-      label: `${source?.title || filter.source} / ${field?.title || filter.name}${filter.boundary ? '范围' : ''}`, type });
+    options.set(filter.parameter, { datasetId: dataset.id, localKey: filter.parameter, boundary: filter.boundary,
+      label: `${source?.title || filter.source} / ${field?.title || filter.name}${filter.boundary === 'START' ? '（范围开始）' : filter.boundary === 'END' ? '（范围结束）' : ''}`, type });
   }
   for (const field of dataset.fields) {
     if (!field.grainParameter) continue;
