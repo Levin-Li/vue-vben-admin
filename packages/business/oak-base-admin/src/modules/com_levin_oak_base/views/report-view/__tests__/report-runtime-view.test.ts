@@ -457,6 +457,35 @@ describe('报表运行页面', () => {
     expect(wrapper.text()).not.toContain('新版本数据');
     wrapper.unmount();
   });
+  it.each([true, false])('外部查询未结束时导出排队，取消后不发请求，取消=%s', async (cancel) => {
+    excel.download.mockClear();
+    const exportPage: ReportRuntimePage = { ...page, parameters: [], components: [
+      { ...page.components[0]!, serialQuery: true }, { ...page.components[1]!, serialQuery: true },
+    ] };
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => { release = resolve; });
+    const order: string[] = [];
+    const query = async (id: string) => {
+      order.push(id);
+      if (id === 'two') await hold;
+      return { rows: [['数据']], hasMore: false };
+    };
+    const exportComponent = vi.fn(async () => {
+      order.push('export');
+      return { title: '报表', columns: ['名称'], formats: [{ kind: 'PLAIN' as const }], rows: [['数据']] };
+    });
+    const wrapper = mount(ReportRuntimeView, { props: { page: exportPage, contextKey: 'user', query, exportComponent }, global: { stubs } });
+    await flushPromises();
+    await wrapper.findAll('button').find((button) => button.attributes('title') === '导出')!.trigger('click');
+    await wrapper.get('[data-export-confirm]').trigger('click');
+    await flushPromises();
+    expect(order).toEqual(['one', 'two']);
+    if (cancel) await wrapper.get('[data-export-cancel]').trigger('click');
+    release(); await flushPromises();
+    expect(exportComponent).toHaveBeenCalledTimes(cancel ? 0 : 1);
+    expect(excel.download).toHaveBeenCalledTimes(cancel ? 0 : 1);
+    wrapper.unmount();
+  });
   it('切换用户上下文后不下载旧导出请求的结果', async () => {
     excel.download.mockClear();
     let finish!: (value: { title: string; columns: string[]; formats: Array<{ kind: 'PLAIN' }>; rows: unknown[][] }) => void;

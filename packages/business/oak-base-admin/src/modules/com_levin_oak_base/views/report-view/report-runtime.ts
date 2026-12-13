@@ -17,6 +17,7 @@ export interface ReportRuntimePage {
     Pick<ReportComponent, 'background' | 'heightMode' | 'id' | 'position' | 'title' | 'titleSize' | 'tone' | 'showTable' | 'type' | 'spacing' | 'decoration'> & {
       columns: string[];
       outputRestricted?: boolean;
+      serialQuery?: boolean;
       outputFieldIds?: null | string[];
       formats?: Array<{ kind: 'MONEY' | 'PLAIN' | 'QUANTITY'; unit?: null | string }>;
       parameterKeys?: string[];
@@ -106,6 +107,22 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
   let generation = 0, active = 0, disposed = false;
   let waiters: Array<() => void> = [];
   const wake = () => { const pending = waiters; waiters = []; pending.forEach((resolve) => resolve()); };
+  // 同页需要目录的组件共用一个执行位置。等待期间不占用本地查询的并发额度。
+  let serialActive = false;
+  async function schedule<T>(serial: boolean, valid: () => boolean, work: () => Promise<T>): Promise<T | undefined> {
+    while (!disposed && valid() && (active >= 4 || (serial && serialActive))) {
+      await new Promise<void>((resolve) => waiters.push(resolve));
+    }
+    if (disposed || !valid()) return;
+    active += 1;
+    if (serial) serialActive = true;
+    try { return await work(); }
+    finally {
+      active -= 1;
+      if (serial) serialActive = false;
+      wake();
+    }
+  }
   const empty = (): ReportComponentState => ({ error: false, versionMismatch: false, loading: false, result: null });
   const sanitize = (parameters: Readonly<Record<string, string>>) => Object.fromEntries(Object.entries(parameters)
     .filter(([key, value]) => allowed.has(key) && typeof value === 'string' && value.trim() !== ''));
@@ -136,15 +153,13 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     const snapshot = componentParameters(component, parameters);
     target.loading = true;
     const valid = () => !disposed && current === generation && revisions.get(component.id) === ticket;
-    while (active >= 4) { await new Promise<void>((resolve) => waiters.push(resolve)); if (!valid()) return; }
-    if (!valid()) return;
-    active += 1;
     try {
       const selection = state.selections[component.id];
-      const result = selection
-        ? await query(component.id, snapshot, { dimensions: [...selection.dimensions], metrics: [...selection.metrics] })
-        : await query(component.id, snapshot);
+      const result = await schedule(component.serialQuery === true, valid, () => selection
+        ? query(component.id, snapshot, { dimensions: [...selection.dimensions], metrics: [...selection.metrics] })
+        : query(component.id, snapshot));
       if (!valid()) return;
+      if (!result) throw new Error('报表结果不可用');
       // 页面和查询间字段授权可能变化，列标识不一致时不能按旧标题展示新结果。
       const expectedFields = selection ? [...selection.dimensions, ...selection.metrics] : component.outputFieldIds;
       const fieldsChanged = component.outputFieldIds != null && (!Array.isArray(result.outputFieldIds)
@@ -153,7 +168,7 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
       if ((page.snapshotId && result.snapshotId !== page.snapshotId) || fieldsChanged) target.versionMismatch = true;
       else target.result = result;
     } catch { if (valid()) target.error = true; }
-    finally { active -= 1; wake(); if (valid()) target.loading = false; }
+    finally { if (valid()) target.loading = false; }
   }
   function replace(component: ReportRuntimePage['components'][number], parameters: Readonly<Record<string, string>>) {
     const ticket = (revisions.get(component.id) || 0) + 1;
@@ -204,5 +219,5 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
   }
   function dispose() { reset(); disposed = true; state.parameters = {}; state.localParameters = {}; state.selections = {}; state.missingRequired = false; }
   reset();
-  return { state, componentParameters, refresh, changeParameter, refreshComponent, changeLocalParameter, changeSelection, dispose };
+  return { state, componentParameters, schedule, refresh, changeParameter, refreshComponent, changeLocalParameter, changeSelection, dispose };
 }

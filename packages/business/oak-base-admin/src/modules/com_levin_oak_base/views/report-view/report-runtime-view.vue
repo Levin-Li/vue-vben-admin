@@ -97,8 +97,11 @@ async function exportReport() {
   exporting.value = true;
   try {
     const selection = state.value.selections[component.id];
-    const result = selection ? await props.exportComponent(component.id, parameters, selection) : await props.exportComponent(component.id, parameters);
-    if (serial !== exportGeneration || snapshot !== JSON.stringify(runtime.value.componentParameters(component))) return;
+    const send = props.exportComponent;
+    const current = () => serial === exportGeneration && snapshot === JSON.stringify(runtime.value.componentParameters(component));
+    const result = await runtime.value.schedule(component.serialQuery === true, current, () =>
+      selection ? send(component.id, parameters, selection) : send(component.id, parameters));
+    if (!current() || !result) return;
     if (props.page.snapshotId && result.snapshotId !== props.page.snapshotId) throw new Error('报表已更新，请重新打开报表后再导出');
     if ((component.outputFieldIds != null && JSON.stringify(result.outputFieldIds) !== JSON.stringify(component.outputFieldIds))
       || JSON.stringify(result.columns) !== JSON.stringify(component.columns)

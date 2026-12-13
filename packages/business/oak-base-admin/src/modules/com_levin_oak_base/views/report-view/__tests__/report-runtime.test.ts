@@ -330,6 +330,29 @@ describe('报表运行时共享参数', () => {
     }
   });
 
+  it('两个外部组件不争用目录，本地组件无需等待，失败后继续且丢弃旧批次', async () => {
+    const mixed: ReportRuntimePage = { ...page, components: [
+      ...page.components.map((component) => ({ ...component, serialQuery: true })),
+      { ...page.components[0]!, id: 'local', serialQuery: false },
+    ] };
+    const pending = deferred<ReportRuntimeResult>();
+    const calls: string[] = [];
+    const runtime = createReportRuntime(mixed, async (id, input) => {
+      calls.push(id + input.org);
+      if (id === 'first' && input.org === 'old') return pending.promise;
+      if (id === 'first') throw new Error('目录不可用');
+      return { rows: [[id, input.org]], hasMore: false };
+    });
+    const old = runtime.refresh({ org: 'old' });
+    expect(calls).toEqual(['firstold', 'localold']);
+    const next = runtime.refresh({ org: 'new' });
+    expect(calls).toEqual(['firstold', 'localold', 'localnew']);
+    pending.resolve({ rows: [], hasMore: false });
+    await Promise.all([old, next]);
+    expect(calls).toEqual(['firstold', 'localold', 'localnew', 'firstnew', 'secondnew']);
+    expect(runtime.state.components.first?.error).toBe(true);
+    expect(runtime.state.components.second?.result?.rows).toEqual([['second', 'new']]);
+  });
   it('限制并发并在条件变化后停止旧批次尚未发出的请求', async () => {
     const many = {
       ...page,
