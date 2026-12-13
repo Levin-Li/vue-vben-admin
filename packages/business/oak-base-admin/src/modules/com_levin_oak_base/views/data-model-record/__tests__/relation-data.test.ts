@@ -52,13 +52,44 @@ describe('关联对象候选', () => {
       expect((await readLabels(link, ['2'])).get('2')).toBe('乙');
     },
   );
-  it('动态对象跨页查找名称且不展示无权限的数据', async () => {
-    fixtures.project
-      .mockResolvedValueOnce({ total: 101, items: [{ id: '1', title: '甲' }] })
-      .mockResolvedValueOnce({ total: 101, items: [{ id: '2', title: '乙' }] });
+  it('回显超过100项时先去重分批，搜索词与当前页传给目标列表', async () => {
+    fixtures.project.mockClear();
+    fixtures.project.mockResolvedValue({ items: [], total: 0 });
+    const link: Relation = {
+      target: 'MODEL',
+      model: 'orders',
+      label: 'subject',
+    };
+    const keys = Array.from({ length: 101 }, (_, i) => String(i));
+    await readLabels(link, [...keys, '1']);
+    expect(fixtures.project).toHaveBeenCalledTimes(2);
+    expect(fixtures.project.mock.calls[0]?.[1].ids).toHaveLength(100);
+    expect(fixtures.project.mock.calls[1]?.[1].ids).toEqual(['100']);
+    await pageOf(link, 2, '纸');
+    expect(fixtures.project).toHaveBeenLastCalledWith(
+      'orders',
+      expect.objectContaining({
+        keyword: '纸',
+        searchField: 'subject',
+        activeOnly: true,
+        pageIndex: 2,
+      }),
+    );
+    fixtures.project.mockReset();
+  });
+  it('按编号批量回显，不逐页查找或展示无权限的数据', async () => {
+    fixtures.project.mockResolvedValueOnce({
+      total: 101,
+      items: [{ id: '2', title: '乙' }],
+    });
     const names = await readLabels(
       { target: 'MODEL', model: 'project', label: 'title' },
       ['2', '3'],
+    );
+    expect(fixtures.project).toHaveBeenCalledTimes(1);
+    expect(fixtures.project).toHaveBeenCalledWith(
+      'project',
+      expect.objectContaining({ ids: ['2', '3'] }),
     );
     expect(names.get('2')).toBe('乙');
     expect(names.has('3')).toBe(false);

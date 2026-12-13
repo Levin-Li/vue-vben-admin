@@ -11,7 +11,7 @@ import type {
 } from '../../api/data-model-service';
 import type { FieldSourceFilter } from './field-table';
 
-import { computed, ref, watch } from 'vue';
+import { computed, ref, watch, defineAsyncComponent } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 
 import {
@@ -69,7 +69,12 @@ import { scopeOptions } from './model-form';
 import { useModelMetadataContext } from './model-metadata';
 import RelationEditor from './relation-editor.vue';
 import { checkRule, validLinks, sources } from '../data-model-record/relations';
+import { addOption } from './builder';
 import OperationsManager from './operations-manager.vue';
+
+const BuildGuide = defineAsyncComponent(() => import('./build-guide.vue'));
+const PagePreview = defineAsyncComponent(() => import('./page-preview.vue'));
+const PublishRoles = defineAsyncComponent(() => import('./publish-roles.vue'));
 
 const fieldTypes = [
   ['RELATION', '关联数据'],
@@ -115,6 +120,24 @@ const canGenerateMenu = () =>
   allowed('generateMenu') &&
   hasPermission(buildApiMethodPermissions(menuService, 'create'));
 const definitionList = ref<{ reload: () => Promise<void> }>();
+const guideOpen = ref(false);
+const guideSource = ref<DataModelDefinition>();
+const resumeGuide = ref(false);
+const revision = ref(0);
+const screen = ref<DataModelDefinition>();
+const menuReady = ref<DataModelDefinition>();
+const includeNew = ref(true);
+const newFields = computed(
+  () =>
+    fieldsDraft.value?.fields.filter(
+      (field) => !savedFieldKeys.value.has(field.key),
+    ) || [],
+);
+function startGuide(source?: DataModelDefinition, resume = false) {
+  guideSource.value = source;
+  resumeGuide.value = resume;
+  guideOpen.value = true;
+}
 const current = ref<DataModelDefinition>();
 const fieldsDraft = ref<SaveDataModelFieldsInput>();
 // 固定字段只用于服务端目录展示，不进入字段保存草稿。
@@ -239,6 +262,39 @@ const managementConfig = computed(() =>
     scopes: availableScopes.value,
     rowActions: [
       {
+        label: '页面预览',
+        displayKey: 'previewPage',
+        permission: buildApiMethodPermissions(
+          dataModelService,
+          'getDefinition',
+        ),
+        successMessage: false,
+        reloadAfterAction: false,
+        handler: async (row) => {
+          screen.value = await dataModelService.getDefinition(String(row.key));
+        },
+      },
+      {
+        label: '继续搭建',
+        displayKey: 'resumeBuilder',
+        permission: buildApiMethodPermissions(
+          dataModelService,
+          'getDefinition',
+        ),
+        successMessage: false,
+        reloadAfterAction: false,
+        handler: async (row) => startGuide(row as DataModelDefinition, true),
+      },
+      {
+        label: '复制',
+        displayKey: 'copyStructure',
+        permission: buildApiMethodPermissions(dataModelService, 'save'),
+        visible: () => allowed('getDefinition') && allowed('saveFields'),
+        successMessage: false,
+        reloadAfterAction: false,
+        handler: async (row) => startGuide(row as DataModelDefinition),
+      },
+      {
         label: '字段管理',
         displayKey: 'fields',
         successMessage: false,
@@ -286,6 +342,7 @@ const managementConfig = computed(() =>
       {
         label: '添加到菜单',
         displayKey: 'generate',
+        successMessage: false,
         visible: (row) =>
           !row.requiresNamingMigration &&
           row.enabled === true &&
@@ -370,6 +427,7 @@ async function openFields(model: DataModelDefinition) {
   try {
     const latest = await dataModelService.getDefinition(model.key);
     if (!Number.isInteger(latest.version)) throw new Error('缺少定义版本');
+    includeNew.value = true;
     savedFieldKeys.value = new Set(
       (latest.fields || []).map((field) => field.key),
     );
@@ -711,7 +769,10 @@ async function saveFields() {
   }
   fieldsSaving.value = true;
   try {
-    await dataModelService.saveFields(fieldSaveRequest(fieldsDraft.value));
+    const request = fieldSaveRequest(fieldsDraft.value);
+    if (newFields.value.length) request.includeNewFields = includeNew.value;
+    await dataModelService.saveFields(request);
+    revision.value++;
     fieldsOpen.value = false;
     message.success('业务字段已保存');
     await load();
@@ -739,11 +800,16 @@ async function generateMenu(model: DataModelDefinition) {
   generatingMenu.value = model.key;
   try {
     await dataModelService.generateMenu(model.key);
+    guideOpen.value = false;
+    menuReady.value = model;
   } catch (error_) {
     notifyApiErrorOnce(error_);
+  } finally {
     generatingMenu.value = undefined;
-    return;
   }
+}
+async function finishMenu() {
+  menuReady.value = undefined;
   try {
     useAccessStore().setIsAccessChecked(false);
     await router.replace(router.currentRoute.value.fullPath);
@@ -751,8 +817,6 @@ async function generateMenu(model: DataModelDefinition) {
     message.success('已添加到菜单，导航已刷新');
   } catch {
     message.warning('已添加到菜单，导航暂未刷新，请刷新当前页面');
-  } finally {
-    generatingMenu.value = undefined;
   }
 }
 
@@ -814,6 +878,7 @@ async function sync() {
       preview.value.fingerprint,
     );
     previewOpen.value = false;
+    revision.value++;
     message.success('变更已生效');
     await load();
   } catch (error_) {
@@ -845,6 +910,10 @@ async function migrateNaming() {
 
 // 真实身份与权限范围变化时清理弹窗内旧定义；同主体凭据续期不触发此上下文。
 watch(metadataContext, () => {
+  guideOpen.value = false;
+  guideSource.value = undefined;
+  screen.value = undefined;
+  menuReady.value = undefined;
   // 身份切换后旧租户的字典候选与在途响应均不可复用。
   dictionaryLoadVersion++;
   dictionaryCandidates.value = [];
@@ -870,6 +939,15 @@ watch(metadataContext, () => {
     ref="definitionList"
     :config="managementConfig"
   >
+    <template #toolbar-extra>
+      <Button
+        v-if="
+          allowed('save') && allowed('saveFields') && allowed('getDefinition')
+        "
+        @click="startGuide()"
+        >引导创建</Button
+      >
+    </template>
     <template #row-actions="{ record }">
       <RouterLink
         v-if="
@@ -886,6 +964,54 @@ watch(metadataContext, () => {
       </RouterLink>
     </template>
   </DynamicCrudPage>
+  <Modal
+    v-model:open="guideOpen"
+    title="搭建业务页面"
+    :width="920"
+    :footer="null"
+    :mask-closable="false"
+  >
+    <BuildGuide
+      v-if="guideOpen"
+      :revision="revision"
+      :source="guideSource"
+      :resume="resumeGuide"
+      :scopes="availableScopes"
+      :can-menu="canGenerateMenu()"
+      :can-publish="allowed('preview') && allowed('sync')"
+      :can-configure="allowed('saveOperations')"
+      @fields="openFields"
+      @operations="openOperations"
+      @sync="openPreview"
+      @menu="generateMenu"
+      @saved="load"
+      @close="guideOpen = false"
+    />
+  </Modal>
+  <Modal
+    :open="!!screen"
+    :title="screen?.title + ' · 页面预览'"
+    :width="960"
+    :footer="null"
+    @cancel="screen = undefined"
+  >
+    <PagePreview v-if="screen" :model="screen" />
+  </Modal>
+  <Modal
+    :open="!!menuReady"
+    title="菜单已添加"
+    :footer="null"
+    @cancel="finishMenu"
+  >
+    <PublishRoles
+      v-if="menuReady"
+      :model-key="menuReady.key"
+      :title="menuReady.title"
+    />
+    <div class="mt-4 text-right">
+      <Button @click="finishMenu">完成并刷新菜单</Button>
+    </div>
+  </Modal>
 
   <Modal
     v-model:open="namingOpen"
@@ -937,6 +1063,14 @@ watch(metadataContext, () => {
       <div class="mb-3 flex flex-wrap items-center gap-3">
         <Button type="primary" @click="editField()">新增字段</Button>
         <span>定义版本 {{ fieldsDraft.expectedVersion }}</span>
+      </div>
+      <div v-if="newFields.length" class="mb-3">
+        <Switch v-model:checked="includeNew" /> 按所选用途将新增字段加入标准操作
+        <p>
+          {{
+            newFields.map((f) => f.title).join('、')
+          }}。已有组合查询需要在操作设置中手动添加条件。自定义操作保持原样。
+        </p>
       </div>
       <Collapse class="mb-3">
         <Collapse.Panel key="permission-groups" header="数据权限组">
@@ -1268,15 +1402,70 @@ watch(metadataContext, () => {
           <Input v-model:value="rowDraft.name" :disabled="identifierLocked" />
         </Form.Item>
       </details>
-      <Form.Item
-        v-if="rowDraft.optionSource === 'FIXED'"
-        label="固定选项 JSON（value/label 数组）"
-      >
-        <Input.TextArea
-          :value="rowOptionText"
-          :rows="4"
-          @update:value="setFixedOptions"
-        />
+      <Form.Item v-if="rowDraft.optionSource === 'FIXED'" label="固定选项">
+        <p>
+          填写要显示的文字，保存值由系统生成。已有数据使用的值请勿随意更改。
+        </p>
+        <div
+          v-for="(item, i) in rowDraft.options"
+          :key="i"
+          class="my-2 flex flex-wrap gap-2"
+        >
+          <Input
+            v-model:value="item.label"
+            class="min-w-40 flex-1"
+            placeholder="显示名称，例如待审核"
+            :maxlength="128"
+          />
+          <Switch
+            v-if="rowDraft.type === 'BOOLEAN'"
+            :checked="item.value === true"
+            checked-children="是"
+            un-checked-children="否"
+            @update:checked="(v) => (item.value = Boolean(v))"
+          />
+          <InputNumber
+            v-else-if="rowDraft.type === 'INTEGER'"
+            :value="Number(item.value)"
+            :precision="0"
+            @change="(v) => (item.value = v == null ? '' : Number(v))"
+          />
+          <Input
+            v-else
+            class="w-36"
+            :value="String(item.value)"
+            placeholder="保存值"
+            @update:value="(v) => (item.value = v)"
+          />
+          <Button danger type="link" @click="rowDraft.options?.splice(i, 1)"
+            >移除</Button
+          >
+        </div>
+        <Button
+          :disabled="
+            (rowDraft.options?.length || 0) >=
+            (rowDraft.type === 'BOOLEAN' ? 2 : 100)
+          "
+          @click="addOption(rowDraft)"
+          >添加选项</Button
+        >
+        <details
+          class="mt-3"
+          @toggle="
+            rowOptionText = JSON.stringify(rowDraft?.options || [], null, 2)
+          "
+        >
+          <summary class="cursor-pointer">高级设置（批量编辑）</summary>
+          <Input.TextArea
+            :value="
+              rowOptionError
+                ? rowOptionText
+                : JSON.stringify(rowDraft.options || [], null, 2)
+            "
+            :rows="5"
+            @update:value="setFixedOptions"
+          />
+        </details>
         <div v-if="rowOptionError" class="text-red-600">
           {{ rowOptionError }}
         </div>
@@ -1378,6 +1567,7 @@ watch(metadataContext, () => {
         :editable="allowed('saveOperations')"
         @saved="
           (model) => {
+            revision++;
             operationModel = model;
             void load();
           }

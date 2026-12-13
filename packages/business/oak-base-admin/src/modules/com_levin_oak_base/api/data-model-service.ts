@@ -265,6 +265,7 @@ export interface SaveDataModelInput {
 }
 
 export interface SaveDataModelFieldsInput {
+  includeNewFields?: boolean;
   expectedVersion: number;
   fields: DataModelField[];
   key: string;
@@ -516,6 +517,10 @@ export class DataModelService extends RequestService {
     params: {
       pageIndex?: number;
       pageSize?: number;
+      ids?: string[];
+      keyword?: string;
+      searchField?: string;
+      activeOnly?: boolean;
       queryValues?: Record<string, boolean | number | string>;
       sortBy?: string;
       sortDirection?: 'ASC' | 'DESC';
@@ -527,6 +532,11 @@ export class DataModelService extends RequestService {
         page: Math.max(0, Number(params.pageIndex || 1) - 1),
         size: Number(params.pageSize || 20),
         queryValues: params.queryValues || {},
+        ...(params.ids ? { ids: params.ids } : {}),
+        ...(params.keyword
+          ? { keyword: params.keyword, searchField: params.searchField }
+          : {}),
+        ...(params.activeOnly ? { activeOnly: true } : {}),
         ...(params.sortBy
           ? { sortBy: params.sortBy, sortDirection: params.sortDirection }
           : {}),

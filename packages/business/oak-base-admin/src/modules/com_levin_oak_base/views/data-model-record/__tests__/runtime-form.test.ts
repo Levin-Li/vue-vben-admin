@@ -224,6 +224,7 @@ describe('后端元数据适配公共CRUD', () => {
     const original = {
       id: 'row',
       optimisticLock: 4,
+      tenantId: 'source-tenant',
       occurredAt: '2026-10-22T02:20:30.123456Z',
       amount: '88888888888888888888888.99',
       metadata: { a: 1 },
@@ -233,6 +234,8 @@ describe('后端元数据适配公共CRUD', () => {
     expect(await adapter.config.loadEditRecord!({ id: 'row' })).toMatchObject(
       original,
     );
+    expect(fieldAllowed(await adapter.config.dataAttrPolicyProvider!('retrieve'),'input','orgId')).toBe(true);
+    expect(fieldAllowed(await adapter.config.dataAttrPolicyProvider!('update'),'input','tenantId')).toBe(true);
     service.updateRecord.mockRejectedValue(new Error('版本冲突'));
     await expect(
       adapter.config.apiService!.update!({

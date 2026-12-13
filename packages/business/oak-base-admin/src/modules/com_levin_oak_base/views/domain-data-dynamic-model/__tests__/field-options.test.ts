@@ -63,12 +63,12 @@ describe('动态字段固定选项', () => {
       validateFixedOptions(
         field(
           'STRING',
-          Array.from({ length: 201 }, (_, n) => ({
+          Array.from({ length: 101 }, (_, n) => ({
             value: String(n),
             label: String(n),
           })),
         ),
       ),
-    ).toContain('200');
+    ).toContain('100');
   });
 });

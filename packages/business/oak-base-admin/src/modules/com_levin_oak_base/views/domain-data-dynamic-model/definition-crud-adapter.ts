@@ -10,6 +10,7 @@ import type {
   DataModelManagementQuery,
   DataModelScopeKind,
 } from '../../api/data-model-service';
+import { newModelKey } from './builder';
 import type { DataModelBaseDraft } from './model-form';
 
 import { formatDateTime } from '@vben/runtime/utils';
@@ -107,7 +108,7 @@ export function definitionCrudConfig(options: {
     createSubmitKeys: ['scopeKind', 'tenantShared', 'orgShared'],
     prepareCreate: async () => {
       editing = undefined;
-      return baseDraftOf();
+      return { ...baseDraftOf(), key: newModelKey() };
     },
     loadEditRecord: async (row) => {
       editing = await dataModelService.getDefinition(String(row.key));
@@ -164,7 +165,7 @@ export function definitionCrudConfig(options: {
         {
           key: 'key',
           label: '模型编号',
-          help: '保存后不能修改。请用小写字母开头，可包含数字和下划线，例如 purchase_request。',
+          help: '已自动生成。保存后不能修改。',
           layoutGroup: 'basic',
           layoutGroupOrder: -10,
           layoutGroupTitle: '基础信息',

@@ -23,13 +23,37 @@ export function flatten(rows: Row[]): Row[] {
     ...(Array.isArray(row.children) ? flatten(row.children) : []),
   ]);
 }
-export async function pageOf(link: Relation, pageIndex: number) {
-  const params = { pageIndex, pageSize: 100 };
+export async function pageOf(
+  link: Relation,
+  pageIndex: number,
+  keyword = '',
+  selectedIds?: string[],
+) {
+  const search = (
+    {
+      name: 'containsName',
+      shortName: 'containsShortName',
+      groupName: 'containsGroupName',
+    } as Record<string, string>
+  )[link.label];
+  const params = {
+    pageIndex,
+    pageSize: 100,
+    ...(selectedIds ? { idList: selectedIds } : { enable: true }),
+    ...(keyword && search ? { [search]: keyword } : {}),
+  };
   let response: unknown;
   switch (link.target) {
     case 'MODEL':
       if (!link.model) throw Error('请选择关联对象');
-      response = await dataModelService.queryRecords(link.model, params);
+      response = await dataModelService.queryRecords(link.model, {
+        pageIndex,
+        pageSize: 100,
+        ids: selectedIds,
+        activeOnly: !selectedIds,
+        keyword,
+        searchField: link.label,
+      });
       break;
     case 'CUSTOMER':
       response = await customerService.list(params);
@@ -92,14 +116,14 @@ export async function readLabels(
       }
     }
   } else {
-    for (let i = 1; need.size && i <= 50; i++) {
-      const page = await pageOf(link, i);
+    const unique = [...need];
+    for (let i = 0; i < unique.length; i += 100) {
+      const page = await pageOf(link, 1, '', unique.slice(i, i + 100));
       for (const row of page.items) {
         const id = String(row.id);
         if (need.delete(id) && labelOf(row, link))
           labels.set(id, labelOf(row, link));
       }
-      if (!page.more) break;
     }
   }
   return labels;

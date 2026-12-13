@@ -91,7 +91,7 @@ async function load() {
   error.value = '';
   try {
     for (let i = 0; i < 5; i++) {
-      const result = await pageOf(props.link, page);
+      const result = await pageOf(props.link, page, keyword.value);
       if (stamp !== generation) return;
       page++;
       more.value = result.more;

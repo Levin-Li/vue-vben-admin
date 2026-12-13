@@ -6,8 +6,8 @@ export function validateFixedOptions(
 ): string | undefined {
   if (field.optionSource !== 'FIXED') return undefined;
   const options = field.options || [];
-  if (options.length === 0 || options.length > 200)
-    return '固定选项需要 1～200 个候选值';
+  if (options.length === 0 || options.length > 100)
+    return '固定选项需要 1～100 个候选值';
   const seen = new Set<string>();
   for (const option of options) {
     if (!option || typeof option.label !== 'string' || !option.label.trim())

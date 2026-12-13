@@ -196,7 +196,7 @@ export function createDynamicCrudAdapter(
       ? toCrudField(business)
       : {
           key: name,
-          label: system?.title || name,
+          label: name === 'orgId' ? '所属组织' : system?.title || name,
           type: system?.type === 'DATETIME' ? 'datetime' : 'text',
         };
     return {
@@ -226,7 +226,8 @@ export function createDynamicCrudAdapter(
       readOnly: scope ? Boolean(scope.readOnly) : !business,
       table: listNames.has(name),
       detail:
-        detailNames.has(name) && !['optimisticLock', 'creator'].includes(name),
+        detailNames.has(name) &&
+        !['optimisticLock', 'creator', 'tenantId'].includes(name),
       ...(name === 'editable'
         ? {
             type: 'select' as const,
@@ -338,7 +339,8 @@ export function createDynamicCrudAdapter(
       if (parameter) {
         field.required = !parameter.nullable;
         field.readOnly = Boolean(parameter.readOnly);
-        field.formLabel = parameter.title;
+        field.formLabel =
+          parameter.name === 'orgId' ? '所属组织' : parameter.title;
         if (parameter.options) field.options = parameter.options;
         if (parameter.source === 'SCOPE') {
           field.defaultVisibleRoleCodes = [];
@@ -488,6 +490,9 @@ export function createDynamicCrudAdapter(
         )
         .map((field) => field.name);
     const inputNames = new Set(inputFields);
+    // 公共编辑表单携带原租户作为定位条件。实际赋值仍只取本次编辑允许的字段。
+    if (op === 'update') inputNames.add('tenantId');
+    if (op === 'retrieve') inputNames.add('orgId');
     if (op === 'list')
       for (const key of [
         'pageIndex',
