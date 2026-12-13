@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type {
   DataModelActionType,
+  DataModelContextVariable,
   DataModelDefinition,
   DataModelOperationDefinition,
   DataModelOperationParameter,
@@ -53,6 +54,77 @@ const editorOpen = ref(false);
 const draft = ref<DataModelOperationDefinition>();
 const conditionDraft = ref<EditableConditionNode>(newCondition('AND'));
 const conditionEnabled = ref(false);
+const hiddenRows = ref<
+  { field: string; variable?: DataModelContextVariable }[]
+>([]);
+const visibleInputs = computed(() =>
+  (draft.value?.queryInputs || []).filter(
+    (input) => !hiddenRows.value.some((row) => row.field === input.field),
+  ),
+);
+function queryIndex(index: number) {
+  return draft.value!.queryInputs!.indexOf(visibleInputs.value[index]!);
+}
+const hiddenOptions = computed(() => {
+  const options = [
+    { value: 'tenantId', label: '归属租户', kind: 'tenant' },
+    { value: 'orgId', label: '所属组织', kind: 'org' },
+    { value: 'ownerId', label: '归属人', kind: 'user' },
+    { value: 'creator', label: '创建人', kind: 'user' },
+  ];
+  for (const field of props.model.fields) {
+    if (
+      !field.queryEnabled ||
+      !['STRING', 'TEXT'].includes(field.type) ||
+      field.relation?.multiple
+    )
+      continue;
+    if (field.relation && !['ORG', 'USER'].includes(field.relation.target))
+      continue;
+    options.push({
+      value: field.name,
+      label: field.title,
+      kind: field.relation?.target.toLowerCase() || 'any',
+    });
+  }
+  return options;
+});
+function variableOptions(field: string) {
+  const kind = hiddenOptions.value.find((item) => item.value === field)?.kind;
+  return [
+    { value: 'authorizedOrgIds', label: '当前用户可访问的组织', kind: 'org' },
+    { value: 'currentOrgId', label: '当前用户所属组织', kind: 'org' },
+    { value: 'currentUserId', label: '当前用户', kind: 'user' },
+    { value: 'currentTenantId', label: '当前租户', kind: 'tenant' },
+  ].filter((option) => kind === 'any' || option.kind === kind);
+}
+function addHidden() {
+  const first = hiddenOptions.value.find(
+    (option) => !hiddenRows.value.some((row) => row.field === option.value),
+  );
+  if (first)
+    hiddenRows.value.push({
+      field: first.value,
+      variable: variableOptions(first.value)[0]
+        ?.value as DataModelContextVariable,
+    });
+}
+
+const showQueryCodes = ref(false);
+const hasCombination = ref(false);
+function chooseQueryMode(combined: boolean) {
+  if (combined && !hasCombination.value) {
+    conditionDraft.value = {
+      type: 'AND',
+      children: visibleInputs.value.map(({ key }) => ({
+        type: 'PARAM' as const,
+        key,
+      })),
+    };
+    hasCombination.value = true;
+  }
+  conditionEnabled.value = combined;
+}
 const editingIndex = ref(-1);
 const customKey = ref('');
 const assignments = ref<Array<{ field: string; value: unknown }>>([]);
@@ -71,23 +143,24 @@ const requestJson = ref('{}');
 const responseJson = ref('{}');
 const requestJsonTouched = ref(false);
 const responseJsonTouched = ref(false);
+const showIntegration = ref(false);
 const columns = [
-  { title: '接口名称', dataIndex: 'title' },
+  { title: '操作名称', dataIndex: 'title' },
   { title: '动作标识', dataIndex: 'code' },
   { title: '分类', key: 'kind' },
-  { title: '动作类型', key: 'actionType' },
+  { title: '操作类型', key: 'actionType' },
   { title: 'HTTP 方法', key: 'httpMethod' },
   { title: '请求路径', key: 'requestPath' },
-  { title: '级别', key: 'target' },
+  { title: '适用范围', key: 'target' },
   { title: '启用', key: 'enabled' },
   { title: '操作', key: 'actions' },
 ];
 const queryColumns = [
-  { title: '查询参数键', key: 'key', width: 180 },
-  { title: '目标字段', key: 'field' },
-  { title: '数据库列（派生）', key: 'column', width: 170 },
-  { title: '中文名称', key: 'title' },
-  { title: '固定操作符', key: 'operator' },
+  { title: '内部名称', key: 'key', width: 180 },
+  { title: '查询内容', key: 'field' },
+  { title: '对应数据列', key: 'column', width: 170 },
+  { title: '显示名称', key: 'title' },
+  { title: '匹配方式', key: 'operator' },
   { title: '默认显示', key: 'visible' },
   { title: '操作', key: 'actions' },
 ];
@@ -124,8 +197,8 @@ const actionTypeLabels: Record<DataModelActionType, string> = {
   UPDATE: '修改',
   DELETE: '删除',
   SET_ENABLED: '启停',
-  EXTENSION_CREATE: '扩展创建',
-  EXTENSION_UPDATE: '扩展修改',
+  EXTENSION_CREATE: '按预设新增',
+  EXTENSION_UPDATE: '按预设修改',
   EXECUTE: '旧扩展动作',
 };
 function actionType(
@@ -203,7 +276,11 @@ const requestCandidates = computed(() =>
 const responseCandidates = computed(
   () => draft.value?.responseFieldOptions || [],
 );
-const queryCandidates = computed(() => draft.value?.queryInputOptions || []);
+const queryCandidates = computed(() =>
+  (draft.value?.queryInputOptions || []).filter(
+    (input) => !hiddenRows.value.some((row) => row.field === input.field),
+  ),
+);
 const assignmentCandidates = computed(() =>
   requestCandidates.value.filter((field) => field.source === 'BUSINESS'),
 );
@@ -222,10 +299,15 @@ function edit(index: number) {
   if (!operation || !props.editable) return;
   editingIndex.value = index;
   draft.value = cloneDataModelDto(operation);
+  hiddenRows.value = Object.entries(operation.hiddenConditions || {}).map(
+    ([field, variable]) => ({ field, variable }),
+  );
   conditionDraft.value = operation.conditionTree
     ? cloneDataModelDto(operation.conditionTree)
     : newCondition('AND');
   conditionEnabled.value = Boolean(operation.conditionTree);
+  hasCombination.value = conditionEnabled.value;
+  showQueryCodes.value = false;
   requestJson.value = contractJson(
     operation.requestDefinition,
     operation.requestFields,
@@ -316,8 +398,11 @@ function addQuery() {
     (input) =>
       !draft.value?.queryInputs?.some((selected) => selected.key === input.key),
   );
-  if (candidate)
-    (draft.value.queryInputs ||= []).push(cloneDataModelDto(candidate));
+  if (!candidate) {
+    message.info('没有更多可用的条件，请先在字段管理中开启允许查询。');
+    return;
+  }
+  (draft.value.queryInputs ||= []).push(cloneDataModelDto(candidate));
 }
 function queryFields() {
   return [
@@ -425,7 +510,7 @@ function apply() {
   operation.classification = isCustom(operation) ? 'EXTENSION' : 'STANDARD';
   operation.actionType = actionType(operation);
   if (!operation.title.trim()) {
-    message.error('请填写接口名称');
+    message.error('请填写操作名称');
     return;
   }
   if (editingIndex.value < 0) {
@@ -442,16 +527,34 @@ function apply() {
     }
   }
   if (operation.code === 'QUERY') {
+    if (
+      hiddenRows.value.some(
+        (row) =>
+          !row.variable ||
+          !variableOptions(row.field).some(
+            (option) => option.value === row.variable,
+          ),
+      )
+    ) {
+      message.error('请检查隐藏条件的字段和取值');
+      return;
+    }
+    operation.hiddenConditions = Object.fromEntries(
+      hiddenRows.value.map((row) => [row.field, row.variable!]),
+    );
+    const ordinary = (operation.queryInputs || []).filter(
+      (input) => !Object.hasOwn(operation.hiddenConditions!, input.field),
+    );
     const mappingError = validateQueryInputMapping(operation.queryInputs || []);
     if (mappingError) {
       message.error(mappingError);
       return;
     }
-    if (conditionEnabled.value && operation.queryInputs?.length) {
+    if (conditionEnabled.value && ordinary.length) {
       try {
         operation.conditionTree = buildConditionDefinition(
           conditionDraft.value,
-          operation.queryInputs,
+          ordinary,
         );
         operation.requestDefinition.conditionTree = operation.conditionTree;
       } catch (error) {
@@ -465,7 +568,7 @@ function apply() {
   }
   if (isCustom(operation)) {
     if (assignments.value.length === 0) {
-      message.error('请至少定义一个固定赋值');
+      message.error('请至少选择一项要自动填写的内容');
       return;
     }
     if (Object.values(invalidJson.value).some(Boolean)) {
@@ -474,7 +577,7 @@ function apply() {
     }
     const names = assignments.value.map((assignment) => assignment.field);
     if (new Set(names).size !== names.length) {
-      message.error('固定赋值字段不能重复');
+      message.error('同一项内容只能设置一次');
       return;
     }
     try {
@@ -492,7 +595,7 @@ function apply() {
         }),
       );
     } catch {
-      message.error('固定赋值无效，请检查字段值');
+      message.error('请检查自动填写的内容是否正确');
       return;
     }
     operation.requestFields =
@@ -525,9 +628,9 @@ async function save() {
       ),
     );
     emit('saved', model);
-    message.success('接口定义已保存，同步模型后生效');
+    message.success('操作设置已保存，请检查变更并确认生效');
   } catch (error) {
-    recordFailure(error, '接口定义保存失败，请刷新模型后重试');
+    recordFailure(error, '操作设置保存失败，请刷新后重试');
     notifyApiErrorOnce(error);
   } finally {
     saving.value = false;
@@ -540,16 +643,27 @@ async function save() {
     class="mb-3"
     type="info"
     show-icon
-    message="接口决定请求和返回字段；界面展示设置只能在这些字段范围内调整显示。保存后需同步模型。"
+    message="设置每项操作可以填写和查看的内容。保存后，请回到列表点击“检查变更”，再确认生效。"
   />
   <div v-if="editable" class="mb-3 flex gap-2">
-    <Button @click="addCustom">新增自定义动作</Button>
+    <Button @click="addCustom">新增操作</Button>
     <Button type="primary" :loading="saving" @click="save">
-      保存接口定义
+      保存操作设置
     </Button>
   </div>
+  <Button type="link" @click="showIntegration = !showIntegration">{{
+    showIntegration ? '隐藏对接信息' : '显示对接信息'
+  }}</Button>
   <Table
-    :columns="columns"
+    :columns="
+      showIntegration
+        ? columns
+        : columns.filter(
+            (column) =>
+              column.dataIndex !== 'code' &&
+              !['httpMethod', 'requestPath'].includes(column.key || ''),
+          )
+    "
     :data-source="operations"
     row-key="code"
     :pagination="false"
@@ -565,7 +679,7 @@ async function save() {
         </Tag>
       </template>
       <template v-else-if="column.key === 'target'">
-        {{ record.target === 'OBJECT' ? '对象级' : '记录级' }}
+        {{ record.target === 'OBJECT' ? '整个列表' : '单条记录' }}
       </template>
       <template v-else-if="column.key === 'actionType'">
         {{
@@ -585,7 +699,7 @@ async function save() {
         <Button type="link" @click="edit(index)">配置</Button>
         <Popconfirm
           v-if="isCustom(record as DataModelOperationDefinition)"
-          title="删除后同步生效，已删除动作标识不可重用，确定继续？"
+          title="确认生效后，此操作将被删除，原编号不能再使用。确定继续吗？"
           @confirm="operations.splice(index, 1)"
         >
           <Button type="link" danger>删除</Button>
@@ -595,7 +709,7 @@ async function save() {
   </Table>
   <Modal
     v-model:open="editorOpen"
-    :title="editingIndex < 0 ? '新增自定义接口' : '配置接口'"
+    :title="editingIndex < 0 ? '新增操作' : '设置操作'"
     :width="1000"
     @ok="apply"
   >
@@ -608,12 +722,12 @@ async function save() {
       layout="vertical"
       class="grid grid-cols-1 gap-x-4 md:grid-cols-2"
     >
-      <Form.Item label="接口名称" required>
+      <Form.Item label="操作名称" required>
         <Input v-model:value="draft.title" />
       </Form.Item>
       <Form.Item
         v-if="isCustom(draft) || editingIndex < 0"
-        label="稳定动作标识"
+        label="操作编号"
         required
       >
         <Input
@@ -622,39 +736,15 @@ async function save() {
           addon-before="CUSTOM_"
         />
       </Form.Item>
-      <Form.Item label="操作级别">
+      <Form.Item v-if="isCustom(draft) || editingIndex < 0" label="执行方式">
         <Select
           :value="draft.target"
           :disabled="editingIndex >= 0 || !!draft.standardAction"
           :options="[
-            { value: 'RECORD', label: '记录级：固定更新业务字段' },
-            { value: 'OBJECT', label: '对象级：创建预设记录' },
+            { value: 'RECORD', label: '修改选中的记录' },
+            { value: 'OBJECT', label: '按预设内容新增记录' },
           ]"
           @update:value="changeTarget"
-        />
-      </Form.Item>
-      <Form.Item label="接口分类">
-        <Input :value="kindLabel(draft)" disabled />
-      </Form.Item>
-      <Form.Item label="动作类型">
-        <Input :value="actionTypeLabels[actionType(draft)]" disabled />
-      </Form.Item>
-      <Form.Item label="HTTP 方法">
-        <Input
-          :value="isCustom(draft) ? draft.httpMethod || '' : httpMethod(draft)"
-          :disabled="!isCustom(draft)"
-          placeholder="由服务端校验并生成"
-          @update:value="draft.httpMethod = String($event).toUpperCase()"
-        />
-      </Form.Item>
-      <Form.Item label="请求路径">
-        <Input
-          :value="
-            isCustom(draft) ? draft.requestPath || '' : requestPath(draft)
-          "
-          :disabled="!isCustom(draft)"
-          placeholder="由服务端校验并生成"
-          @update:value="draft.requestPath = String($event)"
         />
       </Form.Item>
       <Form.Item label="是否启用">
@@ -668,7 +758,7 @@ async function save() {
           draft.code !== 'QUERY' &&
           (!isCustom(draft) || draft.target === 'OBJECT')
         "
-        label="允许填写的请求字段"
+        label="可以填写的内容"
       >
         <Select
           v-model:value="draft.requestFields"
@@ -683,7 +773,7 @@ async function save() {
           "
         />
       </Form.Item>
-      <Form.Item label="返回字段">
+      <Form.Item label="可以查看的内容">
         <Select
           v-model:value="draft.responseFields"
           mode="multiple"
@@ -691,50 +781,139 @@ async function save() {
         />
       </Form.Item>
       <!-- 请求与响应使用 JSON 对象持久化；现有字段选择仍作为便捷编辑入口。 -->
-      <Form.Item class="col-span-full" label="请求定义 JSON">
-        <Input.TextArea
-          :value="
-            requestJsonTouched
-              ? requestJson
-              : contractJson(
-                  draft.requestDefinition,
-                  draft.requestFields,
-                  draft.queryInputs,
-                )
-          "
-          :rows="5"
-          @update:value="
-            requestJson = String($event);
-            requestJsonTouched = true;
-          "
-        />
-      </Form.Item>
-      <Form.Item class="col-span-full" label="响应定义 JSON">
-        <Input.TextArea
-          :value="
-            responseJsonTouched
-              ? responseJson
-              : contractJson(draft.responseDefinition, draft.responseFields)
-          "
-          :rows="4"
-          @update:value="
-            responseJson = String($event);
-            responseJsonTouched = true;
-          "
-        />
-      </Form.Item>
+      <details :key="editingIndex" class="col-span-full">
+        <summary class="cursor-pointer">高级设置（系统对接）</summary>
+        <p class="my-2">
+          一般只需选择字段。手动编辑以下内容后，将优先使用手动设置。
+        </p>
+        <Form.Item label="HTTP 方法">
+          <Input
+            :value="
+              isCustom(draft) ? draft.httpMethod || '' : httpMethod(draft)
+            "
+            :disabled="!isCustom(draft)"
+            placeholder="由服务端校验并生成"
+            @update:value="draft.httpMethod = String($event).toUpperCase()"
+          />
+        </Form.Item>
+        <Form.Item label="请求路径">
+          <Input
+            :value="
+              isCustom(draft) ? draft.requestPath || '' : requestPath(draft)
+            "
+            :disabled="!isCustom(draft)"
+            placeholder="由服务端校验并生成"
+            @update:value="draft.requestPath = String($event)"
+          />
+        </Form.Item>
+        <Form.Item class="col-span-full" label="请求定义 JSON">
+          <Input.TextArea
+            :value="
+              requestJsonTouched
+                ? requestJson
+                : contractJson(
+                    draft.requestDefinition,
+                    draft.requestFields,
+                    draft.queryInputs,
+                  )
+            "
+            :rows="5"
+            @update:value="
+              requestJson = String($event);
+              requestJsonTouched = true;
+            "
+          />
+        </Form.Item>
+        <Form.Item class="col-span-full" label="响应定义 JSON">
+          <Input.TextArea
+            :value="
+              responseJsonTouched
+                ? responseJson
+                : contractJson(draft.responseDefinition, draft.responseFields)
+            "
+            :rows="4"
+            @update:value="
+              responseJson = String($event);
+              responseJsonTouched = true;
+            "
+          />
+        </Form.Item>
+      </details>
       <template v-if="draft.code === 'QUERY'">
-        <div class="col-span-full mb-2 flex items-center justify-between">
-          <strong>查询参数映射：参数键 → 模型字段 → 比较符 → 数据库列</strong>
-          <Button @click="addQuery">添加查询参数</Button>
+        <section class="col-span-full my-3">
+          <strong>隐藏条件</strong>
+          <Button
+            type="link"
+            :disabled="hiddenRows.length >= Math.min(20, hiddenOptions.length)"
+            @click="addHidden"
+            >添加隐藏条件</Button
+          >
+          <p>
+            由系统按登录人自动筛选。查询页不显示这些字段，所有隐藏条件都必须满足。
+          </p>
+          <div
+            v-for="(row, i) in hiddenRows"
+            :key="i"
+            class="my-2 flex flex-wrap items-center gap-2"
+          >
+            <Select
+              class="w-48"
+              aria-label="隐藏字段"
+              :value="row.field"
+              :options="
+                hiddenOptions.filter(
+                  (o) =>
+                    !hiddenRows.some(
+                      (other) => other !== row && other.field === o.value,
+                    ),
+                )
+              "
+              @change="
+                (value) => {
+                  row.field = String(value);
+                  row.variable = variableOptions(row.field)[0]
+                    ?.value as DataModelContextVariable;
+                }
+              "
+            />
+            <Select
+              class="w-60"
+              aria-label="自动筛选范围"
+              v-model:value="row.variable"
+              :options="variableOptions(row.field)"
+            />
+            <Button type="link" danger @click="hiddenRows.splice(i, 1)"
+              >移除</Button
+            >
+          </div>
+          <p
+            v-if="hiddenRows.some((row) => row.variable === 'authorizedOrgIds')"
+          >
+            有全部组织权限时，不额外限制此字段。其余用户只看到有权访问的组织对应的记录。
+          </p>
+        </section>
+        <div
+          class="col-span-full mb-2 flex flex-wrap items-center justify-between gap-2"
+        >
+          <strong>查询条件</strong>
+          <Button type="link" @click="showQueryCodes = !showQueryCodes">{{
+            showQueryCodes ? '隐藏内部名称' : '显示内部名称'
+          }}</Button>
+          <Button @click="addQuery">添加条件</Button>
         </div>
         <Table
           class="col-span-full"
-          :columns="queryColumns"
-          :data-source="draft.queryInputs || []"
+          :columns="
+            showQueryCodes
+              ? queryColumns
+              : queryColumns.filter(
+                  (item) => !['key', 'column'].includes(item.key),
+                )
+          "
+          :data-source="visibleInputs"
           :row-key="draftRowKey"
           :pagination="false"
-          :scroll="{ x: 900 }"
+          :scroll="{ x: showQueryCodes ? 1000 : 680 }"
         >
           <template #bodyCell="{ column, record, index }">
             <Input
@@ -748,7 +927,7 @@ async function save() {
               :options="queryFields()"
               class="w-40"
               @update:value="
-                (value) => changeQueryField(index, value as string)
+                (value) => changeQueryField(queryIndex(index), value as string)
               "
             />
             <span v-else-if="column.key === 'column'" class="font-mono">
@@ -764,7 +943,8 @@ async function save() {
               :options="queryOperators(record.field)"
               class="w-32"
               @update:value="
-                (value) => changeQueryOperator(index, value as string)
+                (value) =>
+                  changeQueryOperator(queryIndex(index), value as string)
               "
             />
             <Switch
@@ -775,34 +955,55 @@ async function save() {
               v-else-if="column.key === 'actions'"
               type="link"
               danger
-              @click="draft.queryInputs?.splice(index, 1)"
+              @click="draft.queryInputs?.splice(queryIndex(index), 1)"
             >
               移除
             </Button>
           </template>
         </Table>
-        <div v-if="draft.queryInputs?.length" class="col-span-full mt-4">
-          <div class="flex items-center gap-3">
-            <strong>查询条件组合</strong>
-            <Switch v-model:checked="conditionEnabled" />
+        <div v-if="visibleInputs.length" class="col-span-full mt-4">
+          <div class="flex flex-wrap gap-2" role="group" aria-label="查询方式">
+            <Button
+              :type="conditionEnabled ? 'default' : 'primary'"
+              :aria-pressed="!conditionEnabled"
+              @click="chooseQueryMode(false)"
+              >简单查询</Button
+            >
+            <Button
+              :type="conditionEnabled ? 'primary' : 'default'"
+              :aria-pressed="conditionEnabled"
+              @click="chooseQueryMode(true)"
+              >组合查询</Button
+            >
           </div>
-          <p class="mt-1 text-sm text-gray-600">
-            在这里设置参数之间的“与、或、非”。使用者只填写参数值。
+          <p class="my-2" v-if="conditionEnabled">
+            可按组设置条件。例如，金额超过 1000 元，并且状态为待审核或已通过。
           </p>
+          <p class="my-2" v-else>
+            同时符合已填写的条件。例如，选了部门和日期，就只显示该部门在这段时间内的记录。
+          </p>
+          <Alert
+            v-if="!conditionEnabled && hasCombination"
+            type="warning"
+            show-icon
+            message="保存为简单查询会移除原组合规则，独立设置的隐藏条件仍生效。"
+          />
           <ConditionNodeEditor
             v-if="conditionEnabled"
             :node="conditionDraft"
             :root="conditionDraft"
             :depth="1"
-            :inputs="draft.queryInputs"
+            :inputs="visibleInputs"
             @update="conditionDraft = $event"
           />
         </div>
       </template>
       <template v-if="isCustom(draft) || editingIndex < 0">
-        <div class="col-span-full mb-2 flex items-center justify-between">
-          <strong>固定字段赋值</strong>
-          <Button @click="addAssignment">添加赋值</Button>
+        <div
+          class="col-span-full mb-2 flex flex-wrap items-center justify-between gap-2"
+        >
+          <strong>自动填写的内容</strong>
+          <Button @click="addAssignment">添加填写项</Button>
         </div>
         <Table
           class="col-span-full"

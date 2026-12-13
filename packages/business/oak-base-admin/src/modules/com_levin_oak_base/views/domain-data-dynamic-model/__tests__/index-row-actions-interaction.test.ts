@@ -126,7 +126,7 @@ const ModalStub = defineComponent({
     okButtonProps: { type: Object, default: () => ({}) },
   },
   emits: ['ok'],
-  setup(props, { emit }) {
+  setup(props, { emit, slots }) {
     return () =>
       props.open
         ? h('div', { 'data-modal': props.title }, [
@@ -140,6 +140,7 @@ const ModalStub = defineComponent({
               },
               '确认弹窗',
             ),
+            slots.default?.(),
           ])
         : null;
   },
@@ -147,7 +148,13 @@ const ModalStub = defineComponent({
 
 function mountPage() {
   return shallowMount(ModelPage, {
-    global: { stubs: { DynamicCrudPage: CrudStub, AModal: ModalStub } },
+    global: {
+      stubs: {
+        DynamicCrudPage: CrudStub,
+        AModal: ModalStub,
+        ASelect: { inheritAttrs: false, render: () => null },
+      },
+    },
   });
 }
 
@@ -171,6 +178,40 @@ beforeEach(() => {
 });
 
 describe('领域数据动态模型管理页行操作', () => {
+  it('仅填显示名称即可新增，自动生成的字段名在再次编辑时保持不变', async () => {
+    mocks.getDefinition.mockResolvedValue(record());
+    mocks.saveFields.mockResolvedValue({});
+    const wrapper = mountPage();
+    await clickRowAction(wrapper, '字段管理');
+    const vm = wrapper.vm as unknown as {
+      editField: (index?: number) => void;
+      rowDraft: { title: string; key: string; name: string };
+      saveFieldRow: () => void;
+    };
+    vm.editField();
+    vm.rowDraft.title = '采购物品';
+    const key = vm.rowDraft.key;
+    expect(key).toMatch(/^[a-z][a-z0-9_]{0,47}$/);
+    vm.saveFieldRow();
+    vm.editField(0);
+    expect(vm.rowDraft.key).toBe(key);
+    vm.saveFieldRow();
+    vm.editField();
+    vm.rowDraft.title = '采购数量';
+    expect(vm.rowDraft.key).not.toBe(key);
+    vm.saveFieldRow();
+    await wrapper.find('[data-modal="模型字段管理"] button').trigger('click');
+    await flushPromises();
+    expect(mocks.saveFields).toHaveBeenCalledWith(
+      expect.objectContaining({
+        fields: [
+          expect.objectContaining({ key, name: key, title: '采购物品' }),
+          expect.objectContaining({ title: '采购数量' }),
+        ],
+      }),
+    );
+  });
+
   it('结构预览有风险时禁用同步，且不会调用同步接口', async () => {
     mocks.preview.mockResolvedValue({
       definitionVersion: 4,
@@ -179,14 +220,17 @@ describe('领域数据动态模型管理页行操作', () => {
       sql: ['ALTER TABLE invoice DROP COLUMN amount'],
     });
     const wrapper = mountPage();
-    await clickRowAction(wrapper, '预览结构差异');
+    await clickRowAction(wrapper, '检查变更');
 
     expect(mocks.preview).toHaveBeenCalledWith('invoice');
-    const confirm = wrapper.find('[data-modal="数据库结构差异"] button');
+    const confirm = wrapper.find('[data-modal="检查变更"] button');
     expect(confirm.attributes('disabled')).toBeDefined();
+    expect(wrapper.get('details').element.hasAttribute('open')).toBe(false);
+    expect(wrapper.get('details').text()).toContain('ALTER TABLE');
+    expect(wrapper.get('li').text()).toContain('删除字段会丢失数据');
     const modal = wrapper
       .findAllComponents(ModalStub)
-      .find((item) => item.props('title') === '数据库结构差异');
+      .find((item) => item.props('title') === '检查变更');
     if (!modal) throw new Error('未打开结构预览弹窗');
     modal.vm.$emit('ok');
     await flushPromises();
@@ -202,13 +246,13 @@ describe('领域数据动态模型管理页行操作', () => {
     });
     mocks.sync.mockResolvedValue(undefined);
     const wrapper = mountPage();
-    await clickRowAction(wrapper, '预览结构差异');
-    await wrapper.find('[data-modal="数据库结构差异"] button').trigger('click');
+    await clickRowAction(wrapper, '检查变更');
+    await wrapper.find('[data-modal="检查变更"] button').trigger('click');
     await flushPromises();
 
     expect(mocks.sync).toHaveBeenCalledWith('invoice', 4, 'sha-safe');
     expect(mocks.reload).toHaveBeenCalled();
-    expect(mocks.success).toHaveBeenCalledWith('数据库结构同步完成');
+    expect(mocks.success).toHaveBeenCalledWith('变更已生效');
   });
 
   it('启停行操作仅翻转目标状态并刷新列表', async () => {

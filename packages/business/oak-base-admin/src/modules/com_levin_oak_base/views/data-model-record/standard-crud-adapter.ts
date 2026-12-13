@@ -15,6 +15,7 @@ import type {
 } from '../../api/data-model-service';
 
 import { reactive } from 'vue';
+import { ids } from './relations';
 
 import { dataModelService } from '../../api/data-model-service';
 import { modelMetadataCache } from '../domain-data-dynamic-model/model-metadata';
@@ -131,6 +132,35 @@ export function createDynamicCrudAdapter(
     operationFormFields(parameters(code), model.fields);
   const initialCreate = parameterFields('CREATE');
   const initialEdit = parameterFields('EDIT');
+  const labels = reactive(new Map<string, Map<string, string>>());
+  let listGeneration = 0;
+  async function displayRelations(
+    rows: Record<string, unknown>[],
+    detail = false,
+  ) {
+    const stamp = detail ? 0 : ++listGeneration;
+    const identity = context();
+    const links = model.fields.filter(
+      (field) => field.relation && rows.some((row) => row[field.name]),
+    );
+    if (!links.length) return;
+    const { readLabels, labelText } = await import('./relation-data');
+    await Promise.all(
+      links.map(async (field) => {
+        const values = rows.flatMap((row) => ids(row[field.name]));
+        const names = await readLabels(field.relation!, values).catch(
+          () => new Map<string, string>(),
+        );
+        if (context() !== identity)
+          throw new Error('当前身份已变化，请重新查询');
+        if (detail) {
+          for (const row of rows)
+            if (row[field.name])
+              row[field.name] = labelText(names, row[field.name]);
+        } else if (stamp === listGeneration) labels.set(field.name, names);
+      }),
+    );
+  }
   const listNames = new Set(model.operationFields?.LIST || []);
   const detailNames = new Set(model.operationFields?.DETAIL || []);
   const allNames = new Set([
@@ -173,7 +203,9 @@ export function createDynamicCrudAdapter(
       ...base,
       ...(scope ? fieldFromParameter(scope) : {}),
       ...(system && name === 'orgId' ? { userOrgSummary: 'org' as const } : {}),
-      ...(system && name === 'ownerId' ? { userOrgSummary: 'user' as const } : {}),
+      ...(system && name === 'ownerId'
+        ? { userOrgSummary: 'user' as const }
+        : {}),
       valueType:
         business && ['BIG_INTEGER', 'DECIMAL', 'MONEY'].includes(business.type)
           ? 'string'
@@ -193,7 +225,18 @@ export function createDynamicCrudAdapter(
       formEdit: Boolean(edit),
       readOnly: scope ? Boolean(scope.readOnly) : !business,
       table: listNames.has(name),
-      detail: detailNames.has(name),
+      detail:
+        detailNames.has(name) && !['optimisticLock', 'creator'].includes(name),
+      ...(name === 'editable'
+        ? {
+            type: 'select' as const,
+            valueType: 'boolean' as const,
+            options: [
+              { label: '是', value: true },
+              { label: '否', value: false },
+            ],
+          }
+        : {}),
       search: false,
       sortable: modelFieldSortable(
         business?.type || system?.type || '',
@@ -214,8 +257,14 @@ export function createDynamicCrudAdapter(
       cellSingleLine: true,
       cellTooltip: true,
       width: fieldWidth(business?.type, base.type),
-      tableValue:
-        business?.options?.length || business?.type === 'JSON'
+      tableValue: business?.relation
+        ? (record) =>
+            record[name]
+              ? ids(record[name])
+                  .map((id) => labels.get(name)?.get(id) || '原选项暂不可见')
+                  .join('、')
+              : '—'
+        : business?.options?.length || business?.type === 'JSON'
           ? (record) => recordDisplayValue(business, record[name])
           : undefined,
     };
@@ -497,6 +546,7 @@ export function createDynamicCrudAdapter(
     recordKey: 'id',
     domainObject: true,
     createButtonVisible: false,
+    autoQuickFill: false,
     fields,
     detailFields: fields.filter((field) => field.detail),
     allowCreate: allowed('CREATE'),
@@ -538,7 +588,7 @@ export function createDynamicCrudAdapter(
               String(input.orderDir).toUpperCase() === 'DESC' ? 'DESC' : 'ASC',
           };
         }
-        return loadModelCrudPage(
+        const result = await loadModelCrudPage(
           Number(input.pageIndex || 1),
           Number(input.pageSize || 20),
           (page, size) =>
@@ -550,10 +600,17 @@ export function createDynamicCrudAdapter(
             }),
           context,
         );
+        await displayRelations(result.items);
+        return result;
       },
-      retrieve: (input: Record<string, unknown>) => {
+      retrieve: async (input: Record<string, unknown>) => {
         assertOperation('DETAIL');
-        return dataModelService.record(model.key, String(input.id));
+        const result = await dataModelService.record(
+          model.key,
+          String(input.id),
+        );
+        await displayRelations([result], true);
+        return result;
       },
       create: (input: Record<string, unknown>) => {
         assertOperation(form.operation);
@@ -619,6 +676,11 @@ export function createDynamicCrudAdapter(
       .map((item) => ({
         label: item.title,
         displayKey: item.code,
+        rowLabel:
+          item.code === 'SET_ENABLED'
+            ? (row: Record<string, unknown>) =>
+                row.enable === true ? '停用' : '启用'
+            : undefined,
         permission: item.permissionExpr,
         confirmText: item.confirmText,
         visible: writable,

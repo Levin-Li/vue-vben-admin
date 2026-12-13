@@ -179,13 +179,13 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe('领域模型接口管理交互', () => {
+describe('领域模型操作设置交互', () => {
   it('保存时提交模型版本与完整 JSON 契约，剔除仅供界面使用的候选', async () => {
     const saved = { ...model(), version: 8 };
     mocks.saveOperations.mockResolvedValue(saved);
     const wrapper = mountManager();
 
-    await clickButton(wrapper, '保存接口定义');
+    await clickButton(wrapper, '保存操作设置');
     await flushPromises();
 
     expect(mocks.saveOperations).toHaveBeenCalledWith('invoice', 7, [
@@ -201,7 +201,7 @@ describe('领域模型接口管理交互', () => {
     expect(submitted).not.toHaveProperty('queryInputOptions');
     expect(wrapper.emitted('saved')?.[0]).toEqual([saved]);
     expect(mocks.success).toHaveBeenCalledWith(
-      '接口定义已保存，同步模型后生效',
+      '操作设置已保存，请检查变更并确认生效',
     );
   });
 
@@ -210,12 +210,12 @@ describe('领域模型接口管理交互', () => {
     mocks.saveOperations.mockRejectedValue(failure);
     const wrapper = mountManager();
 
-    await clickButton(wrapper, '保存接口定义');
+    await clickButton(wrapper, '保存操作设置');
     await flushPromises();
 
     expect(mocks.recordFailure).toHaveBeenCalledWith(
       failure,
-      '接口定义保存失败，请刷新模型后重试',
+      '操作设置保存失败，请刷新后重试',
     );
     expect(mocks.notifyError).toHaveBeenCalledWith(failure);
     expect(wrapper.emitted('saved')).toBeUndefined();
@@ -224,8 +224,8 @@ describe('领域模型接口管理交互', () => {
 
   it('只读模式不提供新增或保存入口', () => {
     const wrapper = mountManager(false);
-    expect(wrapper.text()).not.toContain('新增自定义动作');
-    expect(wrapper.text()).not.toContain('保存接口定义');
+    expect(wrapper.text()).not.toContain('新增操作');
+    expect(wrapper.text()).not.toContain('保存操作设置');
     expect(mocks.saveOperations).not.toHaveBeenCalled();
   });
 
@@ -249,7 +249,7 @@ describe('领域模型接口管理交互', () => {
         ],
       } as DataModelDefinition,
     });
-    await clickButton(wrapper, '保存接口定义');
+    await clickButton(wrapper, '保存操作设置');
     await flushPromises();
     expect(mocks.saveOperations).toHaveBeenCalledWith('invoice', 8, [
       expect.objectContaining({ code: 'DETAIL' }),
@@ -259,17 +259,17 @@ describe('领域模型接口管理交互', () => {
     await wrapper.setProps({
       model: { ...model(), version: undefined } as DataModelDefinition,
     });
-    await clickButton(wrapper, '保存接口定义');
+    await clickButton(wrapper, '保存操作设置');
     expect(mocks.saveOperations).not.toHaveBeenCalled();
   });
 
-  it('新增自定义动作未填写名称时拒绝放入待保存接口', async () => {
+  it('新增操作未填写名称时拒绝放入待保存接口', async () => {
     const wrapper = mountManager();
-    await clickButton(wrapper, '新增自定义动作');
+    await clickButton(wrapper, '新增操作');
     await clickButton(wrapper, '确认接口配置');
 
-    expect(mocks.error).toHaveBeenCalledWith('请填写接口名称');
-    await clickButton(wrapper, '保存接口定义');
+    expect(mocks.error).toHaveBeenCalledWith('请填写操作名称');
+    await clickButton(wrapper, '保存操作设置');
     await flushPromises();
     expect(submittedOperations()).toHaveLength(1);
   });
@@ -286,13 +286,76 @@ describe('领域模型接口管理交互', () => {
     expect(mocks.error).toHaveBeenCalledWith(
       '请求定义必须是包含字符串 fields 数组的 JSON 对象',
     );
-    await clickButton(wrapper, '保存接口定义');
+    await clickButton(wrapper, '保存操作设置');
     await flushPromises();
     expect(submittedOperation().requestDefinition).toEqual({
       fields: ['status'],
     });
   });
 
+  it.each([true, false])(
+    '简单查询与组合查询共用条件，保存组合为 %s',
+    async (combined) => {
+      const source = model();
+      const query = source.operationDefinitions![0]!;
+      query.queryInputs = ['申请人', '审核人'].map((title, i) => ({
+        key: 'person' + i,
+        field: 'user' + i,
+        operator: 'EQ',
+        title,
+        type: 'STRING',
+        defaultVisible: true,
+      }));
+      query.conditionTree = {
+        type: 'OR',
+        children: query.queryInputs.map(({ key }) => ({ type: 'PARAM', key })),
+      };
+      mocks.saveOperations.mockResolvedValue(source);
+      const wrapper = mountManager(true, source);
+      await clickButton(wrapper, '配置');
+      await clickButton(wrapper, '简单查询');
+      if (combined) await clickButton(wrapper, '组合查询');
+      await clickButton(wrapper, '确认接口配置');
+      await clickButton(wrapper, '保存操作设置');
+      await flushPromises();
+      const saved = submittedOperation();
+      expect(saved.queryInputs).toEqual(query.queryInputs);
+      expect(saved.conditionTree).toEqual(
+        combined ? query.conditionTree : undefined,
+      );
+      expect(saved.requestDefinition?.conditionTree).toEqual(
+        saved.conditionTree,
+      );
+    },
+  );
+
+  it('隐藏条件独立于简单查询，切换查询方式不移除组织限制', async () => {
+    const source = model();
+    const query = source.operationDefinitions![0]!;
+    query.hiddenConditions = { orgId: 'authorizedOrgIds' };
+    query.queryInputs = ['orgId', 'status'].map((field) => ({
+      key: field,
+      title: field,
+      field,
+      type: 'STRING',
+      operator: 'EQ',
+      defaultVisible: true,
+    }));
+    mocks.saveOperations.mockResolvedValue(source);
+    const wrapper = mountManager(true, source);
+    await clickButton(wrapper, '配置');
+    expect(
+      wrapper.findAllComponents(TableStub).at(-1)?.props('dataSource'),
+    ).toHaveLength(1);
+    await clickButton(wrapper, '组合查询');
+    await clickButton(wrapper, '简单查询');
+    await clickButton(wrapper, '确认接口配置');
+    await clickButton(wrapper, '保存操作设置');
+    expect(submittedOperation().hiddenConditions).toEqual({
+      orgId: 'authorizedOrgIds',
+    });
+    expect(submittedOperation().conditionTree).toBeUndefined();
+  });
   it('查询条件树引用未知参数时拒绝应用接口配置', async () => {
     const source = model();
     const query = source.operationDefinitions?.[0];
@@ -384,7 +447,7 @@ describe('领域模型接口管理交互', () => {
     await clickButton(wrapper, '配置');
     await clickButton(wrapper, '确认接口配置');
 
-    expect(mocks.error).toHaveBeenCalledWith('请至少定义一个固定赋值');
+    expect(mocks.error).toHaveBeenCalledWith('请至少选择一项要自动填写的内容');
     expect(mocks.saveOperations).not.toHaveBeenCalled();
   });
 
@@ -427,7 +490,7 @@ describe('领域模型接口管理交互', () => {
     const wrapper = mountManager(true, source);
     await clickButton(wrapper, '配置');
     await clickButton(wrapper, '确认接口配置');
-    await clickButton(wrapper, '保存接口定义');
+    await clickButton(wrapper, '保存操作设置');
     await flushPromises();
 
     expect(submittedOperation().assignments).toEqual({

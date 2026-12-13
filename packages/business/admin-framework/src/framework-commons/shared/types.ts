@@ -418,6 +418,8 @@ export interface CrudRowAction {
   opRefTargetType?: string;
   permission?: string | string[];
   reloadAfterAction?: boolean;
+  /** 按记录显示操作名称，固定 label 仍用于操作标识和配置。 */
+  rowLabel?: (record: Record<string, any>) => string;
   /** 执行前要求输入非空拒绝原因，并附加到操作载荷的 _operatorAction。 */
   reasonRequired?: boolean;
   resultActionData?: string;
@@ -596,6 +598,8 @@ export interface CrudPageConfig {
   complexGroups?: CrudComplexGroupConfig[];
   /** 仅隐藏内置新增按钮，供显式扩展入口复用标准表单；不影响操作授权。 */
   createButtonVisible?: boolean;
+  /** 自动模式下是否默认收起新增表单的非必填项。 */
+  autoQuickFill?: boolean;
   /** 多个专用新增入口共用页面时，可覆盖新增弹窗标题而不改变列表标题。 */
   createFormTitle?: string;
   createPath?: CrudPathConfig;

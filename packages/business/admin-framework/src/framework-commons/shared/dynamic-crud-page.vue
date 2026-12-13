@@ -1842,6 +1842,7 @@ function initializeFormMode(view: 'create' | 'edit') {
     view,
     brief: briefPlan.value.eligible,
     wizard: wizardSteps.value.length >= 3,
+    autoQuickFill: props.config.autoQuickFill,
     quick: quickFillPlan.value.eligible,
   });
   fullFormLayout.value = plan.layout;
@@ -8001,7 +8002,7 @@ function getDisplayRowButtons(record: GenericRecord) {
   for (const action of getRowActions(record))
     buttons.push({
       key: getCrudRowActionDisplayKey(action),
-      label: action.label,
+      label: action.rowLabel?.(record) || action.label,
       danger: action.danger,
       badge: getActionBadgeCount(action, record),
       badges: getActionBadgeItems(action, record),
@@ -8436,6 +8437,9 @@ async function runRowAction(
     const actionPayload = rejectReason
       ? appendOperatorAction(record, rejectReason)
       : record;
+    const operationLabel = Array.isArray(record)
+      ? action.label
+      : action.rowLabel?.(record) || action.label;
     const response = await action.handler(actionPayload);
     const resultAction = resolveCrudActionAfterSuccess(
       action.action,
@@ -8447,7 +8451,7 @@ async function runRowAction(
     );
 
     if (action.successMessage !== false) {
-      message.success(action.successMessage || `${action.label}成功`);
+      message.success(action.successMessage || `${operationLabel}成功`);
     }
 
     switch (resultAction) {

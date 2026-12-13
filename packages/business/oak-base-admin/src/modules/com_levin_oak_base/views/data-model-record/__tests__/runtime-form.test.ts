@@ -148,6 +148,16 @@ describe('后端元数据适配公共CRUD', () => {
   it('按模型平台的租户系统字段契约声明租户对象', () => {
     expect(createDynamicCrudAdapter(model(), () => 'actor').config.tenantObject).toBe(true);
   });
+  it('记录保留版本提交能力，详情隐藏内部版本，启停名称与当前状态相符', () => {
+    const definition = model();
+    definition.operationFields!.DETAIL!.push('optimisticLock');
+    const { config } = createDynamicCrudAdapter(definition, () => 'actor');
+    expect(config.autoQuickFill).toBe(false);
+    expect(config.detailFields!.map((field) => field.key)).not.toContain('optimisticLock');
+    const toggle = config.rowActions!.find((item) => item.displayKey === 'SET_ENABLED')!;
+    expect(toggle.rowLabel?.({ enable: true })).toBe('停用');
+    expect(toggle.rowLabel?.({ enable: false })).toBe('启用');
+  });
   it('只为受控系统组织和所有者声明摘要类型', () => {
     const definition = model();
     definition.systemFields!.push({ key: 'RECORD_SYSTEM.creator', name: 'creator', title: '创建人', type: 'STRING', nullable: true, source: 'RECORD_SYSTEM' });

@@ -17,7 +17,7 @@ test('移除通用模型目录，不展示选择表格或请求目录', async ({
     waitUntil: 'domcontentloaded',
   });
   await expect(page.getByRole('alert')).toContainText('通用模型目录入口已移除');
-  await expect(page.getByRole('columnheader', { name: '模型标识' })).toHaveCount(0);
+  await expect(page.getByRole('columnheader', { name: '模型编号' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '使用模型' })).toHaveCount(0);
   await expect(page.getByRole('menuitem', { name: '领域模型动态数据', exact: true })).toHaveCount(0);
   expect(catalogRequests).toEqual([]);

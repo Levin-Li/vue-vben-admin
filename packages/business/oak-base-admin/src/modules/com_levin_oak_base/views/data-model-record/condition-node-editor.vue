@@ -10,6 +10,7 @@ import { computed } from 'vue';
 import { filterCrudLocalSelectOption } from '@levin/admin-framework/framework-commons/shared/crud-local-search';
 import { Button, Select } from 'ant-design-vue';
 
+import { queryOperatorLabels } from '../domain-data-dynamic-model/field-usage';
 import { canAddCondition, newCondition } from './condition-tree';
 
 const props = defineProps<{
@@ -31,13 +32,13 @@ const inputOptions = computed(() =>
     )
     .map((input) => ({
       value: input.key,
-      label: `${input.title} · ${input.operator}`,
+      label: `${input.title} · ${queryOperatorLabels[input.operator]}`,
     })),
 );
 const variableOptions = [
-  { label: '当前用户 ID', value: 'currentUserId' },
-  { label: '当前租户 ID', value: 'currentTenantId' },
-  { label: '当前组织 ID', value: 'currentOrgId' },
+  { label: '当前用户', value: 'currentUserId' },
+  { label: '当前租户', value: 'currentTenantId' },
+  { label: '当前组织', value: 'currentOrgId' },
   { label: '当前用户可访问的组织', value: 'authorizedOrgIds' },
 ];
 function add(type: EditableConditionNode['type']) {
@@ -103,11 +104,12 @@ function setVariable(variable: unknown) {
     <template v-if="node.type === 'AND' || node.type === 'OR'">
       <div class="mb-2 flex flex-wrap items-center gap-2">
         <Select
+          aria-label="组内条件"
           :value="node.type"
           class="w-28"
           :options="[
-            { label: '满足全部（与）', value: 'AND' },
-            { label: '满足任一（或）', value: 'OR' },
+            { label: '全部满足', value: 'AND' },
+            { label: '满足任一', value: 'OR' },
           ]"
           @update:value="setGroupType"
         />
@@ -116,28 +118,28 @@ function setVariable(variable: unknown) {
           :disabled="!canAddCondition(root, depth)"
           @click="add('PARAM')"
         >
-          加条件
+          添加条件
         </Button>
         <Button
           size="small"
           :disabled="depth >= 5 || !canAddCondition(root, depth)"
           @click="add('AND')"
         >
-          加与组
+          添加分组（全部满足）
         </Button>
         <Button
           size="small"
           :disabled="depth >= 5 || !canAddCondition(root, depth)"
           @click="add('OR')"
         >
-          加或组
+          添加分组（满足任一）
         </Button>
         <Button
           size="small"
           :disabled="depth >= 5 || !canAddCondition(root, depth)"
           @click="add('NOT')"
         >
-          加非
+          添加排除条件
         </Button>
         <Button v-if="depth > 1" size="small" danger @click="emit('remove')">
           删除组
@@ -158,8 +160,8 @@ function setVariable(variable: unknown) {
     </template>
     <!-- 非节点只能包裹一项，服务端仍独立约束可信范围。 -->
     <template v-else-if="node.type === 'NOT'">
-      <div class="mb-2 flex items-center gap-2">
-        <strong>不满足（非）</strong>
+      <div class="mb-2 flex flex-wrap items-center gap-2">
+        <strong>排除以下情况</strong>
         <Button
           v-if="
             (node.child.type === 'PARAM' || node.child.type === 'VARIABLE') &&
@@ -168,7 +170,7 @@ function setVariable(variable: unknown) {
           size="small"
           @click="replaceNotChild({ type: 'AND', children: [node.child] })"
         >
-          包裹为与组
+          改为全部满足
         </Button>
         <Button
           v-if="
@@ -178,9 +180,11 @@ function setVariable(variable: unknown) {
           size="small"
           @click="replaceNotChild({ type: 'OR', children: [node.child] })"
         >
-          包裹为或组
+          改为满足任一
         </Button>
-        <Button size="small" danger @click="emit('remove')">删除非</Button>
+        <Button size="small" danger @click="emit('remove')"
+          >移除排除条件</Button
+        >
       </div>
       <ConditionNodeEditor
         :node="node.child"
@@ -198,7 +202,7 @@ function setVariable(variable: unknown) {
           class="min-w-52 flex-1"
           :value="node.key || undefined"
           :options="inputOptions"
-          placeholder="选择查询参数"
+          placeholder="选择查询条件"
           show-search
           :filter-option="filterCrudLocalSelectOption"
           @update:value="setKey"
@@ -209,7 +213,7 @@ function setVariable(variable: unknown) {
           aria-label="条件值来源"
           :options="[
             { label: '查询时填写', value: 'PARAM' },
-            { label: '当前用户变量', value: 'VARIABLE' },
+            { label: '按登录信息填写', value: 'VARIABLE' },
           ]"
           @update:value="setSource"
         />
@@ -217,7 +221,7 @@ function setVariable(variable: unknown) {
           v-if="node.type === 'VARIABLE'"
           :value="node.variable"
           class="min-w-44"
-          aria-label="当前用户变量"
+          aria-label="按登录信息填写"
           :options="variableOptions"
           @update:value="setVariable"
         />

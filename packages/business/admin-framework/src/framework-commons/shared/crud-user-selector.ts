@@ -13,6 +13,7 @@ export function getCrudUserLoadApi(
   field: CrudFieldConfig,
   apiModuleBase: string,
   tenantId?: string,
+  filters?: {inType?:string[]; inCategory?:string[]},
 ): UserOrgSelectorLoadUsers {
   const userLoadApi = field.userLoadApi;
   if (userLoadApi && !tenantId) return userLoadApi;
@@ -36,6 +37,7 @@ export function getCrudUserLoadApi(
           ...(tenantId ? { tenantId } : {}),
           orgId,
           loadOrg: true,
+          ...filters,
           enable: field.userEnable ?? true,
           pageIndex,
           pageSize: 500,
@@ -67,6 +69,7 @@ export function getCrudUserSearchApi(
   field: CrudFieldConfig,
   apiModuleBase: string,
   tenantId?: string,
+  filters?: {inType?:string[]; inCategory?:string[]},
 ) {
   if (field.userLoadApi) return undefined;
   return async ({ orgId, keyword }: { keyword: string; orgId: string }) => {
@@ -79,6 +82,7 @@ export function getCrudUserSearchApi(
         {
           ...(tenantId ? { tenantId, keyword } : { containsName: keyword }),
           orgId,
+          ...filters,
           enable: field.userEnable ?? true,
           pageIndex,
           pageSize: 500,

@@ -6,6 +6,26 @@ import {
 } from '../crud-form-initial-mode';
 
 describe('首次填写模式兼容', () => {
+  it('关闭自动快捷后仍能手动选择快捷或分步填写', () => {
+    const options = {
+      view: 'create' as const,
+      brief: false,
+      quick: true,
+      wizard: false,
+      autoQuickFill: false,
+    };
+    expect(resolveCrudFormMode(undefined, options).compact).toBeUndefined();
+    expect(resolveCrudFormMode({ initialMode: 'quick' }, options).compact).toBe(
+      'quick',
+    );
+    expect(
+      resolveCrudFormMode(
+        { initialMode: 'wizard' },
+        { ...options, wizard: true },
+      ).layout,
+    ).toBe('wizard');
+  });
+
   it('区分缺省、旧开启和旧关闭', () => {
     expect(resolveCrudInitialMode()).toBe('auto');
     expect(resolveCrudInitialMode({})).toBe('auto');

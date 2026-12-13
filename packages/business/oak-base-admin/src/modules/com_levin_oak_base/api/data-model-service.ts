@@ -23,6 +23,7 @@ export type DataModelFieldType =
   | 'UUID';
 
 export interface DataModelField {
+  relation?: import('../views/data-model-record/relations').Relation;
   createEnabled?: boolean;
   defaultValue?: boolean | number | string;
   description?: string;
@@ -185,6 +186,7 @@ export interface DataModelQueryInput {
 }
 
 export interface DataModelOperationDefinition {
+  hiddenConditions?: Record<string, DataModelContextVariable>;
   actionType?: DataModelActionType;
   assignments?: Record<string, unknown>;
   classification?: DataModelOperationClassification;

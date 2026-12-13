@@ -19,6 +19,7 @@ export function resolveCrudFormMode(
     | Pick<CrudPageDisplayFormViewConfig, 'initialMode' | 'quickFill'>
     | undefined,
   options: {
+    autoQuickFill?: boolean;
     brief: boolean;
     quick: boolean;
     view: 'create' | 'edit';
@@ -40,7 +41,12 @@ export function resolveCrudFormMode(
   } else if (mode === 'quick') {
     if (options.quick) compact = 'quick';
     else reason = '没有可填写的必填字段，已显示完整表单';
-  } else if (mode === 'auto' && options.view === 'create' && options.quick) {
+  } else if (
+    mode === 'auto' &&
+    options.view === 'create' &&
+    options.quick &&
+    options.autoQuickFill !== false
+  ) {
     compact = 'quick';
   }
   return { layout, compact, reason } as const;

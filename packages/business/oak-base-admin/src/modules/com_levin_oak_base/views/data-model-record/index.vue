@@ -13,6 +13,8 @@ import { Alert, Button } from 'ant-design-vue';
 
 import { useModelMetadataContext } from '../domain-data-dynamic-model/model-metadata';
 import WorkflowCrudEntry from '../workflow-crud-entry.vue';
+import RelationSelect from './relation-select.vue';
+import { clearRelated } from './relations';
 import ScopeFields from './scope-fields.vue';
 import { createDynamicCrudAdapter } from './standard-crud-adapter';
 
@@ -26,6 +28,32 @@ const page = ref<{
   openCreate: () => Promise<void>;
   reload: () => Promise<void>;
 }>();
+const related = computed(() =>
+  props.model.fields.filter((field) => field.relation),
+);
+const queryRelated = computed(() =>
+  (props.model.queryInputs || []).flatMap((input) => {
+    const field = related.value.find((item) => item.name === input.field);
+    return field?.relation ? [{ ...input, link: field.relation }] : [];
+  }),
+);
+function querySource(state: Record<string, unknown>) {
+  return Object.fromEntries(
+    (props.model.queryInputs || []).map((input) => [
+      input.field,
+      state[input.key],
+    ]),
+  );
+}
+function setLinked(
+  state: Record<string, unknown>,
+  key: string,
+  value: unknown,
+) {
+  if (state[key] === value) return;
+  state[key] = value;
+  clearRelated(props.model.fields, state, key);
+}
 const formReferences = computed(() => {
   const candidates = [
     ...(props.model.operations || []).flatMap(
@@ -124,6 +152,33 @@ async function openCreate(code: 'CREATE' | `CUSTOM_${string}`) {
         >
           {{ operation.title }}
         </Button>
+      </template>
+      <template
+        v-for="item in related"
+        :key="item.name"
+        #[`form-field-${item.name}`]="{ formState, disabled }"
+      >
+        <RelationSelect
+          :link="item.relation!"
+          :state="formState"
+          :disabled="disabled"
+          :value="formState[item.name]"
+          @select="setLinked(formState, item.name, $event)"
+        />
+      </template>
+      <template
+        v-for="item in queryRelated"
+        :key="item.key"
+        #[`search-field-${item.key}`]="slot"
+      >
+        <RelationSelect
+          query
+          :link="item.link"
+          :state="querySource(queryState(slot))"
+          :disabled="slot.disabled"
+          :value="queryState(slot)[item.key]"
+          @select="queryState(slot)[item.key] = $event"
+        />
       </template>
       <template
         v-for="parameter in formReferences"

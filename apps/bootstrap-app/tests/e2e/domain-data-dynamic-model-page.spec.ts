@@ -67,7 +67,7 @@ test('实体名页面使用公共CRUD查询和新增表单', async ({ page }, te
   const result = await response.json();
   expect(result.code).toBe(0);
   await expect(
-    page.getByRole('columnheader', { name: '模型标识' }),
+    page.getByRole('columnheader', { name: '模型编号' }),
   ).toBeVisible();
   await testInfo.attach('page-api-requests', {
     body: JSON.stringify(requests),
@@ -77,7 +77,7 @@ test('实体名页面使用公共CRUD查询和新增表单', async ({ page }, te
   await page.getByRole('button', { name: '新增', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('领域数据动态模型');
-  await expect(dialog).toContainText('模型标识');
+  await expect(dialog).toContainText('模型编号');
   await expect(dialog).toContainText('归属范围');
   await dialog.getByRole('button', { name: /取\s*消|Cancel/ }).click();
   await expect(dialog).toBeHidden();

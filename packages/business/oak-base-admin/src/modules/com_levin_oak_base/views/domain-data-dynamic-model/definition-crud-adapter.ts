@@ -163,7 +163,8 @@ export function definitionCrudConfig(options: {
         },
         {
           key: 'key',
-          label: '模型标识',
+          label: '模型编号',
+          help: '保存后不能修改。请用小写字母开头，可包含数字和下划线，例如 purchase_request。',
           layoutGroup: 'basic',
           layoutGroupOrder: -10,
           layoutGroupTitle: '基础信息',
@@ -182,6 +183,7 @@ export function definitionCrudConfig(options: {
         {
           key: 'name',
           label: '名称',
+          help: '填写业务名称，例如采购申请。',
           layoutGroup: 'basic',
           layoutGroupOrder: -10,
           layoutGroupTitle: '基础信息',
@@ -194,7 +196,8 @@ export function definitionCrudConfig(options: {
         },
         {
           key: 'title',
-          label: '中文标题',
+          label: '菜单名称',
+          help: '用于菜单显示，例如采购申请管理。',
           layoutGroup: 'basic',
           layoutGroupOrder: -10,
           layoutGroupTitle: '基础信息',
@@ -231,14 +234,14 @@ export function definitionCrudConfig(options: {
         },
         {
           key: 'tenantShared',
-          label: '跨租户共享定义',
+          label: '与其他租户共享设置',
           layoutOrder: 910,
           type: 'switch',
           table: false,
         },
         {
           key: 'orgShared',
-          label: '跨组织共享定义',
+          label: '与其他组织共享设置',
           layoutOrder: 915,
           type: 'switch',
           table: false,
@@ -301,7 +304,7 @@ export function definitionCrudConfig(options: {
         },
         {
           key: 'version',
-          label: '定义版本',
+          label: '当前版本',
           layoutOrder: 900,
           type: 'text',
           form: false,
@@ -311,7 +314,7 @@ export function definitionCrudConfig(options: {
         },
         {
           key: 'syncedVersion',
-          label: '同步版本',
+          label: '已生效版本',
           layoutOrder: 905,
           type: 'text',
           form: false,
@@ -321,7 +324,7 @@ export function definitionCrudConfig(options: {
         },
         {
           key: 'syncState',
-          label: '同步状态',
+          label: '生效状态',
           layoutGroup: 'basic',
           layoutGroupOrder: -10,
           layoutGroupTitle: '基础信息',
@@ -333,8 +336,8 @@ export function definitionCrudConfig(options: {
           tableValue: (row) => {
             if (row.requiresNamingMigration) return '需升级字段命名';
             return row.syncedVersion > 0 && row.syncedVersion === row.version
-              ? '已同步'
-              : '待同步';
+              ? '已生效'
+              : '待生效';
           },
         },
       ] satisfies CrudFieldConfig[]

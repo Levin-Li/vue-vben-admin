@@ -67,21 +67,24 @@ import {
 } from './field-usage';
 import { scopeOptions } from './model-form';
 import { useModelMetadataContext } from './model-metadata';
+import RelationEditor from './relation-editor.vue';
+import { checkRule, validLinks, sources } from '../data-model-record/relations';
 import OperationsManager from './operations-manager.vue';
 
 const fieldTypes = [
-  ['STRING', '字符串'],
+  ['RELATION', '关联数据'],
+  ['STRING', '单行文本'],
   ['TEXT', '长文本'],
   ['INTEGER', '整数'],
   ['BIG_INTEGER', '大整数'],
   ['DECIMAL', '精确小数'],
-  ['MONEY', '金融金额'],
-  ['BOOLEAN', '布尔值'],
+  ['MONEY', '金额'],
+  ['BOOLEAN', '是或否'],
   ['DATE', '日期'],
   ['TIME', '时间'],
   ['DATETIME', '日期时间'],
-  ['UUID', 'UUID'],
-  ['JSON', 'JSON'],
+  ['UUID', '唯一编号（UUID）'],
+  ['JSON', '结构化数据（JSON）'],
 ].map(([value, label]) => ({ value, label }));
 const { hasPermission } = useRbacAccess();
 const router = useRouter();
@@ -122,6 +125,8 @@ const fieldsSaving = ref(false);
 const rowEditorOpen = ref(false);
 const rowDraft = ref<DataModelField>();
 const rowIndex = ref(-1);
+const savedFieldKeys = ref(new Set<string>());
+const identifierLocked = ref(false);
 const rowOptionText = ref('[]');
 const rowOptionError = ref('');
 const dictionaryCandidates = ref<Array<{ label: string; value: string }>>([]);
@@ -149,14 +154,7 @@ const operationsLoading = ref(false);
 const fieldColumns = [
   { title: '来源', key: 'source', width: 118, ellipsis: true },
   {
-    title: '属性名',
-    dataIndex: 'name',
-    key: 'name',
-    width: 205,
-    ellipsis: true,
-  },
-  {
-    title: '中文标题',
+    title: '显示名称',
     dataIndex: 'title',
     key: 'title',
     width: 160,
@@ -164,7 +162,7 @@ const fieldColumns = [
   },
   { title: '类型', dataIndex: 'type', key: 'type', width: 112, ellipsis: true },
   { title: '数据权限组', key: 'permissionGroup', width: 160, ellipsis: true },
-  { title: '用途', key: 'usage', width: 210 },
+  { title: '用途', key: 'usage', width: 260 },
   { title: '操作', key: 'fieldActions', width: 168, fixed: 'right' as const },
 ];
 const parameterColumns = [
@@ -199,11 +197,11 @@ const fieldRows = computed(() =>
 function fieldUsageSummary(field: DataModelField) {
   return (
     [
-      field.queryEnabled && '查',
-      field.listEnabled !== false && '列',
-      field.createEnabled !== false && '新',
-      field.editEnabled !== false && '改',
-      field.detailEnabled !== false && '详',
+      field.queryEnabled && '查询',
+      field.listEnabled !== false && '列表',
+      field.createEnabled !== false && '新增',
+      field.editEnabled !== false && '编辑',
+      field.detailEnabled !== false && '详情',
     ]
       .filter(Boolean)
       .join(' · ') || '—'
@@ -225,8 +223,8 @@ function fieldUsageDescription(field: DataModelField) {
 }
 
 function fieldSourceLabel(source: string) {
-  if (source === 'MODEL_ATTRIBUTE') return '模型属性';
-  if (source === 'RECORD_SYSTEM') return '记录系统列';
+  if (source === 'MODEL_ATTRIBUTE') return '基本信息';
+  if (source === 'RECORD_SYSTEM') return '系统信息';
   return '业务字段';
 }
 
@@ -243,12 +241,16 @@ const managementConfig = computed(() =>
       {
         label: '字段管理',
         displayKey: 'fields',
+        successMessage: false,
+        reloadAfterAction: false,
         permission: buildApiMethodPermissions(dataModelService, 'saveFields'),
         handler: (row) => openFields(row as DataModelDefinition),
       },
       {
-        label: '接口管理',
+        label: '操作设置',
         displayKey: 'operations',
+        successMessage: false,
+        reloadAfterAction: false,
         permission: buildApiMethodPermissions(
           dataModelService,
           'getDefinition',
@@ -256,14 +258,18 @@ const managementConfig = computed(() =>
         handler: (row) => openOperations(row as DataModelDefinition),
       },
       {
-        label: '预览结构差异',
+        label: '检查变更',
         displayKey: 'structure',
+        successMessage: false,
+        reloadAfterAction: false,
         permission: buildApiMethodPermissions(dataModelService, 'preview'),
         handler: (row) => openPreview(row as DataModelDefinition),
       },
       {
         label: '升级字段命名',
         displayKey: 'migrateNaming',
+        successMessage: false,
+        reloadAfterAction: false,
         permission: buildApiMethodPermissions(
           dataModelService,
           'migrateNaming',
@@ -298,6 +304,7 @@ const managementConfig = computed(() =>
       {
         label: '启用/禁用',
         displayKey: 'enabled',
+        rowLabel: (row) => (row.enabled ? '停用模型' : '启用模型'),
         permission: buildApiMethodPermissions(
           dataModelService,
           'setModelEnabled',
@@ -310,9 +317,17 @@ const managementConfig = computed(() =>
 );
 
 function newField(): DataModelField {
+  const used = new Set(
+    fieldsDraft.value?.fields.flatMap(({ key, name }) => [key, name]),
+  );
+  let identifier: string;
+  do {
+    const bytes = crypto.getRandomValues(new Uint32Array(2));
+    identifier = 'field_' + Array.from(bytes, (n) => n.toString(36)).join('');
+  } while (used.has(identifier));
   return withFieldUsageDefaults({
-    key: '',
-    name: '',
+    key: identifier,
+    name: identifier,
     title: '',
     type: 'STRING',
     nullable: true,
@@ -322,7 +337,22 @@ function newField(): DataModelField {
   });
 }
 
-function setFieldType(field: DataModelField, type: DataModelField['type']) {
+function setFieldType(
+  field: DataModelField,
+  type: DataModelField['type'] | 'RELATION',
+) {
+  if (type === 'RELATION') {
+    field.type = 'TEXT';
+    field.relation = { target: 'USER', label: 'name' };
+    field.defaultValue = undefined;
+    field.optionSource = undefined;
+    field.optionRef = undefined;
+    field.options = undefined;
+    field.queryOperators = ['EQ'];
+    rowOptionError.value = '';
+    return;
+  }
+  field.relation = undefined;
   field.type = type;
   if (type === 'STRING') field.length ??= 255;
   if (type === 'DECIMAL' || type === 'MONEY') {
@@ -340,6 +370,9 @@ async function openFields(model: DataModelDefinition) {
   try {
     const latest = await dataModelService.getDefinition(model.key);
     if (!Number.isInteger(latest.version)) throw new Error('缺少定义版本');
+    savedFieldKeys.value = new Set(
+      (latest.fields || []).map((field) => field.key),
+    );
     fieldsDraft.value = {
       key: latest.key,
       expectedVersion: Number(latest.version),
@@ -398,7 +431,17 @@ function validateFields(model: SaveDataModelFieldsInput): string | undefined {
   }
   const names = new Set<string>();
   const keys = new Set<string>();
+  if (!validLinks(model.fields))
+    return '关联条件引用了已移除的字段，或字段之间互相依赖';
   for (const field of model.fields) {
+    const link = field.relation;
+    if (
+      link &&
+      (!link.label ||
+        (link.target === 'MODEL' && !link.model) ||
+        !checkRule(link.rule))
+    )
+      return '请补全关联对象、显示内容和筛选条件';
     if (!/^[a-z][a-z0-9_]{0,47}$/.test(field.key))
       return `字段 ${field.title || field.name || '未命名'} 的稳定标识不合法`;
     if (!/^[a-z]\w{0,47}$/.test(field.name))
@@ -504,6 +547,7 @@ function editField(index = -1) {
   if (!fieldsDraft.value) return;
   const candidate = index < 0 ? newField() : fieldsDraft.value.fields[index];
   if (!candidate) return;
+  identifierLocked.value = savedFieldKeys.value.has(candidate.key);
   rowIndex.value = index;
   rowDraft.value = cloneDataModelDto(candidate);
   rowOptionText.value = JSON.stringify(rowDraft.value.options || [], null, 2);
@@ -630,6 +674,10 @@ function saveFieldRow() {
   }
   if (rowOptionError.value) {
     message.error(rowOptionError.value);
+    return;
+  }
+  if (!rowDraft.value.title.trim()) {
+    message.error('请填写显示名称，例如采购物品');
     return;
   }
   const nextFields = upsertBusinessField(
@@ -766,7 +814,7 @@ async function sync() {
       preview.value.fingerprint,
     );
     previewOpen.value = false;
-    message.success('数据库结构同步完成');
+    message.success('变更已生效');
     await load();
   } catch (error_) {
     notifyApiErrorOnce(error_);
@@ -884,12 +932,11 @@ watch(metadataContext, () => {
         type="info"
         show-icon
         class="mb-3"
-        message="系统字段由服务端基础实体描述生成，仅供查看；业务字段可新增、编辑和删除。"
+        message="先添加需要填写的内容，例如采购物品、数量和金额。系统字段仅供查看。"
       />
-      <div class="mb-3 flex items-center gap-3">
+      <div class="mb-3 flex flex-wrap items-center gap-3">
         <Button type="primary" @click="editField()">新增字段</Button>
         <span>定义版本 {{ fieldsDraft.expectedVersion }}</span>
-        <span>保存时一次提交完整业务字段与数据权限组。</span>
       </div>
       <Collapse class="mb-3">
         <Collapse.Panel key="permission-groups" header="数据权限组">
@@ -926,15 +973,17 @@ watch(metadataContext, () => {
             :options="[
               { label: '业务字段', value: 'BUSINESS' },
               { label: '全部字段', value: 'ALL' },
-              { label: '模型属性', value: 'MODEL_ATTRIBUTE' },
-              { label: '记录系统列', value: 'RECORD_SYSTEM' },
+              { label: '基本信息', value: 'MODEL_ATTRIBUTE' },
+              { label: '系统信息', value: 'RECORD_SYSTEM' },
             ]"
           />
           <span class="text-gray-500">
             业务字段 {{ fieldsDraft.fields.length }} 项
           </span>
         </div>
-        <span class="text-gray-500">用途：查 / 列 / 新 / 改 / 详</span>
+        <span
+          >保存后请检查“操作设置”中各项操作是否包含新增字段，再点“检查变更”确认生效。</span
+        >
       </div>
       <Table
         :columns="fieldColumns"
@@ -942,13 +991,21 @@ watch(metadataContext, () => {
         row-key="key"
         class="data-model-field-table"
         :pagination="{ pageSize: 10, showSizeChanger: false }"
-        :scroll="{ x: 1300 }"
+        :scroll="{ x: 1000 }"
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'source'">
             <Tag :color="record.source === 'BUSINESS' ? 'blue' : 'default'">
               {{ fieldSourceLabel(record.source) }}
             </Tag>
+          </template>
+          <template v-else-if="column.key === 'type'">
+            {{
+              record.relation
+                ? sources[record.relation.target as keyof typeof sources]
+                : fieldTypes.find((item) => item.value === record.type)
+                    ?.label || record.type
+            }}
           </template>
           <template v-else-if="column.key === 'permissionGroup'">
             {{
@@ -983,7 +1040,7 @@ watch(metadataContext, () => {
             <span v-else class="text-gray-500">只读</span>
             <Popconfirm
               v-if="record.source === 'BUSINESS'"
-              title="从业务字段定义中移除？已同步物理列不会由普通同步自动删除。"
+              title="确定移除此字段吗？已保存的历史数据仍会保留。"
               @confirm="removeField(Number(record.businessIndex))"
             >
               <Button type="link" danger>删除</Button>
@@ -1009,19 +1066,21 @@ watch(metadataContext, () => {
       data-form-name="编辑业务字段"
       layout="vertical"
     >
-      <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
-        <Form.Item label="稳定字段标识">
-          <Input v-model:value="rowDraft.key" :disabled="rowIndex >= 0" />
-        </Form.Item>
-        <Form.Item label="字段名">
-          <Input v-model:value="rowDraft.name" />
-        </Form.Item>
-        <Form.Item label="标题">
-          <Input v-model:value="rowDraft.title" />
+      <div
+        class="grid gap-2"
+        style="
+          grid-template-columns: repeat(
+            auto-fit,
+            minmax(min(100%, 200px), 1fr)
+          );
+        "
+      >
+        <Form.Item label="显示名称" required>
+          <Input v-model:value="rowDraft.title" placeholder="例如采购物品" />
         </Form.Item>
         <Form.Item label="类型">
           <Select
-            :value="rowDraft.type"
+            :value="rowDraft.relation ? 'RELATION' : rowDraft.type"
             :options="fieldTypes"
             @change="
               (value) =>
@@ -1029,7 +1088,14 @@ watch(metadataContext, () => {
             "
           />
         </Form.Item>
-        <Form.Item label="允许为空">
+        <RelationEditor
+          v-if="rowDraft.relation && fieldsDraft"
+          :relation="rowDraft.relation"
+          :model-key="fieldsDraft.key"
+          :fields="fieldsDraft.fields.filter((_, i) => i !== rowIndex)"
+          @change="rowDraft!.relation = $event"
+        />
+        <Form.Item label="允许留空">
           <Switch v-model:checked="rowDraft.nullable" />
         </Form.Item>
         <Form.Item label="数据权限组">
@@ -1048,7 +1114,7 @@ watch(metadataContext, () => {
                   value: group.key,
                 }))
               "
-              placeholder="未分组：仅受模型操作权限"
+              placeholder="未分组，沿用当前操作权限"
               class="min-w-0 flex-1"
             />
             <Button @click="editGroup()">新建组</Button>
@@ -1078,7 +1144,10 @@ watch(metadataContext, () => {
             "
           />
         </Form.Item>
-        <Form.Item v-if="rowDraft.queryEnabled" label="查询操作符">
+        <Form.Item
+          v-if="rowDraft.queryEnabled && !rowDraft.relation"
+          label="匹配方式"
+        >
           <Select
             v-model:value="rowDraft.queryOperators"
             mode="multiple"
@@ -1095,7 +1164,7 @@ watch(metadataContext, () => {
         </Form.Item>
         <Form.Item
           v-if="rowDraft.type === 'DECIMAL' || rowDraft.type === 'MONEY'"
-          label="精度"
+          label="总位数"
         >
           <InputNumber
             v-model:value="rowDraft.precision"
@@ -1109,7 +1178,7 @@ watch(metadataContext, () => {
         >
           <InputNumber v-model:value="rowDraft.scale" :min="0" />
         </Form.Item>
-        <Form.Item label="默认值">
+        <Form.Item v-if="!rowDraft.relation" label="默认值">
           <Switch
             v-if="rowDraft.type === 'BOOLEAN'"
             :checked="rowDraft.defaultValue === true"
@@ -1132,7 +1201,7 @@ watch(metadataContext, () => {
             @update:value="rowDraft.defaultValue = $event || undefined"
           />
         </Form.Item>
-        <Form.Item label="选项来源">
+        <Form.Item v-if="!rowDraft.relation" label="选项来源">
           <Select
             :value="rowDraft.optionSource"
             allow-clear
@@ -1179,10 +1248,26 @@ watch(metadataContext, () => {
         <Form.Item v-if="rowDraft.optionSource === 'ENUM'" label="枚举引用">
           <Input v-model:value="rowDraft.optionRef" />
         </Form.Item>
-        <Form.Item class="col-span-2" label="描述">
+        <Form.Item class="col-span-full" label="描述">
           <Input v-model:value="rowDraft.description" />
         </Form.Item>
       </div>
+      <details :key="rowIndex" class="mb-3">
+        <summary class="cursor-pointer">高级设置（系统对接）</summary>
+        <p class="my-2">系统自动填写，保存字段清单后两项均不能修改。</p>
+        <Form.Item
+          label="稳定字段标识"
+          extra="小写字母开头，可包含小写字母、数字和下划线，最多 48 位"
+        >
+          <Input v-model:value="rowDraft.key" :disabled="identifierLocked" />
+        </Form.Item>
+        <Form.Item
+          label="字段名"
+          extra="小写字母开头，可包含字母、数字和下划线，最多 48 位"
+        >
+          <Input v-model:value="rowDraft.name" :disabled="identifierLocked" />
+        </Form.Item>
+      </details>
       <Form.Item
         v-if="rowDraft.optionSource === 'FIXED'"
         label="固定选项 JSON（value/label 数组）"
@@ -1235,10 +1320,10 @@ watch(metadataContext, () => {
 
   <Modal
     v-model:open="previewOpen"
-    title="数据库结构差异"
+    title="检查变更"
     :width="900"
     :confirm-loading="syncing"
-    ok-text="同步安全变更"
+    ok-text="确认生效"
     :ok-button-props="{
       disabled: !preview || preview.risks.length > 0 || !allowed('sync'),
     }"
@@ -1250,18 +1335,31 @@ watch(metadataContext, () => {
         show-icon
         :message="
           preview.risks.length > 0
-            ? '存在高风险差异，需另行人工迁移'
-            : '可同步的安全变更'
+            ? '这些变更可能影响已有数据，暂时无法生效。请联系管理员处理下方问题。'
+            : '检查变更后，点击下方按钮使新设置生效'
         "
       />
-      <p class="mt-3">
-        定义版本：{{ preview.definitionVersion }}；指纹：{{
-          preview.fingerprint
+      <p class="my-3">
+        {{ current?.title }} ·
+        {{
+          preview.sql.length
+            ? current?.syncedVersion
+              ? '将调整已有表单的数据存储方式'
+              : '首次生效后即可保存业务记录'
+            : '无需调整数据存储方式'
         }}
+        （共 {{ preview.sql.length }} 项变更）
       </p>
-      <pre class="max-h-80 overflow-auto rounded bg-gray-100 p-3">{{
-        preview.sql.join('\n') || '无结构变化'
-      }}</pre>
+      <details class="mb-3">
+        <summary class="cursor-pointer">查看技术详情</summary>
+        <p class="break-all">
+          定义版本 {{ preview.definitionVersion }} · 指纹
+          {{ preview.fingerprint }}
+        </p>
+        <pre class="max-h-80 overflow-auto rounded bg-gray-100 p-3">{{
+          preview.sql.join('\n') || '无结构变化'
+        }}</pre>
+      </details>
       <ul>
         <li v-for="risk in preview.risks" :key="risk">{{ risk }}</li>
       </ul>
@@ -1269,7 +1367,7 @@ watch(metadataContext, () => {
   </Modal>
   <Modal
     v-model:open="operationsOpen"
-    title="模型接口管理"
+    title="操作设置"
     :width="1150"
     :footer="null"
   >
@@ -1285,124 +1383,130 @@ watch(metadataContext, () => {
           }
         "
       />
-      <h3 class="mb-3 mt-5">已同步执行契约</h3>
-      <Alert
-        type="info"
-        show-icon
-        class="mb-3"
-        message="操作权限表达式由后端提供，页面只展示当前模型的生成契约；接口执行仍以服务端实时授权为准。"
-      />
-      <Collapse v-if="operationModel?.operations?.length">
-        <Collapse.Panel
-          v-for="operation in operationModel.operations"
-          :key="operation.code"
-          :header="`${operation.title}（${operation.code}）`"
-        >
-          <Descriptions bordered :column="2" size="small">
-            <Descriptions.Item label="状态">
-              {{ operation.available ? '可用' : '不可用' }}
-            </Descriptions.Item>
-            <Descriptions.Item label="当前授权">
-              {{ operation.authorized ? '已授权' : '未授权' }}
-            </Descriptions.Item>
-            <Descriptions.Item label="HTTP 方法">
-              {{ operation.method }}
-            </Descriptions.Item>
-            <Descriptions.Item label="通用接口">
-              {{ operation.path }}
-            </Descriptions.Item>
-            <Descriptions.Item label="权限表达式" :span="2">
-              {{ operation.permissionExpr }}
-            </Descriptions.Item>
-          </Descriptions>
-          <h4 class="my-3">请求参数</h4>
-          <p v-if="operation.code === 'QUERY'" class="mb-2 text-gray-500">
-            查询值通过固定参数名写入 queryValues，查询语义已在接口定义中固定。
-          </p>
-          <Table
-            :columns="parameterColumns"
-            :data-source="operation.requestParams"
-            row-key="name"
-            size="small"
-            :pagination="false"
-            :scroll="{ x: 1450 }"
+      <details class="mt-5">
+        <summary class="cursor-pointer">查看已生效的操作和对接信息</summary>
+        <Alert
+          type="info"
+          show-icon
+          class="mb-3"
+          message="展开操作可查看对接信息。实际可用的操作取决于当前账号的权限。"
+        />
+        <Collapse v-if="operationModel?.operations?.length">
+          <Collapse.Panel
+            v-for="operation in operationModel.operations"
+            :key="operation.code"
+            :header="`${operation.title}（${operation.code}）`"
           >
-            <template #bodyCell="{ column, record }">
-              <template v-if="column.key === 'nullable'">
-                {{ record.nullable ? '是' : '否' }}
+            <Descriptions bordered :column="2" size="small">
+              <Descriptions.Item label="状态">
+                {{ operation.available ? '可用' : '不可用' }}
+              </Descriptions.Item>
+              <Descriptions.Item label="当前授权">
+                {{ operation.authorized ? '已授权' : '未授权' }}
+              </Descriptions.Item>
+              <Descriptions.Item label="HTTP 方法">
+                {{ operation.method }}
+              </Descriptions.Item>
+              <Descriptions.Item label="通用接口">
+                {{ operation.path }}
+              </Descriptions.Item>
+              <Descriptions.Item label="权限表达式" :span="2">
+                {{ operation.permissionExpr }}
+              </Descriptions.Item>
+            </Descriptions>
+            <h4 class="my-3">请求参数</h4>
+            <p v-if="operation.code === 'QUERY'" class="mb-2 text-gray-500">
+              查询值通过固定参数名写入 queryValues，查询语义已在接口定义中固定。
+            </p>
+            <Table
+              :columns="parameterColumns"
+              :data-source="operation.requestParams"
+              row-key="name"
+              size="small"
+              :pagination="false"
+              :scroll="{ x: 1450 }"
+            >
+              <template #bodyCell="{ column, record }">
+                <template v-if="column.key === 'nullable'">
+                  {{ record.nullable ? '是' : '否' }}
+                </template>
+                <template v-else-if="column.key === 'wirePath'">
+                  {{ record.wirePath || record.name }}
+                </template>
+                <template v-else-if="column.key === 'serverManaged'">
+                  {{ record.serverManaged ? '是' : '否' }}
+                </template>
+                <template v-else-if="column.key === 'controlledFilter'">
+                  {{ record.controlledFilter ? '是' : '否' }}
+                </template>
+                <template v-else-if="column.key === 'operators'">
+                  {{ record.operators?.join('、') || '—' }}
+                </template>
+                <template v-else-if="column.key === 'defaultValue'">
+                  {{
+                    record.defaultValue === undefined
+                      ? '—'
+                      : JSON.stringify(record.defaultValue)
+                  }}
+                </template>
+                <template v-else-if="column.key === 'options'">
+                  {{
+                    record.options?.length
+                      ? JSON.stringify(record.options)
+                      : '—'
+                  }}
+                </template>
               </template>
-              <template v-else-if="column.key === 'wirePath'">
-                {{ record.wirePath || record.name }}
+            </Table>
+            <h4 class="my-3">响应参数</h4>
+            <Table
+              :columns="parameterColumns"
+              :data-source="operation.responseParams"
+              row-key="name"
+              size="small"
+              :pagination="false"
+              :scroll="{ x: 1450 }"
+            >
+              <template #bodyCell="{ column, record }">
+                <template v-if="column.key === 'nullable'">
+                  {{ record.nullable ? '是' : '否' }}
+                </template>
+                <template v-else-if="column.key === 'wirePath'">
+                  {{ record.wirePath || record.name }}
+                </template>
+                <template v-else-if="column.key === 'serverManaged'">
+                  {{ record.serverManaged ? '是' : '否' }}
+                </template>
+                <template v-else-if="column.key === 'controlledFilter'">
+                  {{ record.controlledFilter ? '是' : '否' }}
+                </template>
+                <template v-else-if="column.key === 'operators'">
+                  {{ record.operators?.join('、') || '—' }}
+                </template>
+                <template v-else-if="column.key === 'defaultValue'">
+                  {{
+                    record.defaultValue === undefined
+                      ? '—'
+                      : JSON.stringify(record.defaultValue)
+                  }}
+                </template>
+                <template v-else-if="column.key === 'options'">
+                  {{
+                    record.options?.length
+                      ? JSON.stringify(record.options)
+                      : '—'
+                  }}
+                </template>
               </template>
-              <template v-else-if="column.key === 'serverManaged'">
-                {{ record.serverManaged ? '是' : '否' }}
-              </template>
-              <template v-else-if="column.key === 'controlledFilter'">
-                {{ record.controlledFilter ? '是' : '否' }}
-              </template>
-              <template v-else-if="column.key === 'operators'">
-                {{ record.operators?.join('、') || '—' }}
-              </template>
-              <template v-else-if="column.key === 'defaultValue'">
-                {{
-                  record.defaultValue === undefined
-                    ? '—'
-                    : JSON.stringify(record.defaultValue)
-                }}
-              </template>
-              <template v-else-if="column.key === 'options'">
-                {{
-                  record.options?.length ? JSON.stringify(record.options) : '—'
-                }}
-              </template>
-            </template>
-          </Table>
-          <h4 class="my-3">响应参数</h4>
-          <Table
-            :columns="parameterColumns"
-            :data-source="operation.responseParams"
-            row-key="name"
-            size="small"
-            :pagination="false"
-            :scroll="{ x: 1450 }"
-          >
-            <template #bodyCell="{ column, record }">
-              <template v-if="column.key === 'nullable'">
-                {{ record.nullable ? '是' : '否' }}
-              </template>
-              <template v-else-if="column.key === 'wirePath'">
-                {{ record.wirePath || record.name }}
-              </template>
-              <template v-else-if="column.key === 'serverManaged'">
-                {{ record.serverManaged ? '是' : '否' }}
-              </template>
-              <template v-else-if="column.key === 'controlledFilter'">
-                {{ record.controlledFilter ? '是' : '否' }}
-              </template>
-              <template v-else-if="column.key === 'operators'">
-                {{ record.operators?.join('、') || '—' }}
-              </template>
-              <template v-else-if="column.key === 'defaultValue'">
-                {{
-                  record.defaultValue === undefined
-                    ? '—'
-                    : JSON.stringify(record.defaultValue)
-                }}
-              </template>
-              <template v-else-if="column.key === 'options'">
-                {{
-                  record.options?.length ? JSON.stringify(record.options) : '—'
-                }}
-              </template>
-            </template>
-          </Table>
-        </Collapse.Panel>
-      </Collapse>
-      <Alert
-        v-else-if="!operationsLoading"
-        type="info"
-        message="该模型尚无已同步的标准操作"
-      />
+            </Table>
+          </Collapse.Panel>
+        </Collapse>
+        <Alert
+          v-else-if="!operationsLoading"
+          type="info"
+          message="还没有生效的操作，请先检查变更并确认生效。"
+        />
+      </details>
     </Spin>
   </Modal>
 </template>
