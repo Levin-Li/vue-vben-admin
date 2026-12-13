@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { matchesPinyinFuzzySearch } from '@levin/admin-framework';
 import { Button, Modal, Select, message } from 'ant-design-vue';
 import type { ReportDesignDataSource } from '../../api/report-definition-management-service';
 import type { ReportDatabaseType, ReportExternalMetadata } from '../../api/report-data-source-service';
@@ -22,15 +23,43 @@ const sourceOptions = computed(() => sources.value.map((item) => ({
   value: item.id, label: supportedSource(item) ? item.name : `${item.name}（暂不支持）`, disabled: !supportedSource(item),
 })));
 const tableOptions = computed(() => (metadata.value?.tables || []).map((item) => ({ value: item.id, label: `${item.name}${item.description ? `（${item.description}）` : ''}` })));
+const retry = ref<'sources' | 'tables'>();
+function matchLabel(input: string, option?: { label?: unknown }) {
+  return matchesPinyinFuzzySearch(input, String(option?.label ?? ''));
+}
+function resetSources() {
+  sources.value = [];
+  selected.value = undefined;
+  metadata.value = undefined;
+  root.value = undefined;
+  retry.value = undefined;
+}
 async function loadSources() {
-  const serial = ++generation; loading.value = true;
-  try { const result = await (props.provider || reportExternalDesignProvider).list(); if (serial === generation && props.open) sources.value = result; }
-  catch { if (serial === generation) message.error('无法读取数据源'); } finally { if (serial === generation) loading.value = false; }
+  const serial = ++generation;
+  resetSources();
+  loading.value = true;
+  try {
+    const result = await (props.provider || reportExternalDesignProvider).list();
+    if (serial !== generation || !props.open) return;
+    if (!Array.isArray(result)) throw new Error('来源目录不可用');
+    sources.value = result;
+  } catch {
+    if (serial === generation && props.open) {
+      retry.value = 'sources';
+      message.error('无法读取数据源');
+    }
+  } finally { if (serial === generation) loading.value = false; }
+}
+function retryLoad() {
+  if (!props.open || loading.value || creating.value) return;
+  if (retry.value === 'sources') void loadSources();
+  else if (retry.value === 'tables' && selected.value) void selectSource(selected.value);
 }
 async function selectSource(id: string) {
   if (!sources.value.some((source) => source.id === id && supportedSource(source))) {
     message.warning('该数据源当前不可用于数据集'); return;
   }
+  retry.value = undefined;
   const serial = ++generation; selected.value = id; root.value = undefined; metadata.value = undefined; loading.value = true;
   const current = () => serial === generation && props.open && selected.value === id;
   const read = async () => {
@@ -41,7 +70,12 @@ async function selectSource(id: string) {
     metadata.value = result;
   };
   try { await (props.queueMetadata ? props.queueMetadata(read) : read()); }
-  catch { if (current()) message.error('无法读取数据源的表和字段'); }
+  catch {
+    if (current()) {
+      retry.value = 'tables';
+      message.error('无法读取数据源的表和字段');
+    }
+  }
   finally { if (serial === generation) loading.value = false; }
 }
 onBeforeUnmount(() => { generation++; createSession = undefined; });
@@ -62,7 +96,7 @@ async function created(id: string) {
   const refresh = loadSources();
   const serial = generation;
   await refresh;
-  if (serial !== generation || !props.open || !props.allowCreate || props.contextKey !== context
+  if (retry.value || serial !== generation || !props.open || !props.allowCreate || props.contextKey !== context
       || props.provider !== provider || props.supportedTypes.join('|') !== types) return;
   const source = sources.value.find((item) => item.id === id);
   if (!source) { message.warning('数据源已添加，但当前报表无法访问该数据源。'); return; }
@@ -71,16 +105,29 @@ async function created(id: string) {
 }
 function close() { generation++; createSession = undefined; creating.value = false; emit('cancel'); }
 function confirm() {
-  if (!props.open || loading.value || !metadata.value || metadata.value.dataSourceId !== selected.value || !root.value || !metadata.value.tables.some((table) => table.id === root.value)) { message.warning('请选择数据源和主表'); return; }
+  if (!props.open || loading.value || creating.value || retry.value || !metadata.value || metadata.value.dataSourceId !== selected.value || !root.value || !metadata.value.tables.some((table) => table.id === root.value)) { message.warning('请选择数据源和主表'); return; }
   emit('select', metadata.value, root.value);
 }
-watch([() => props.open, () => props.contextKey, () => props.supportedTypes.join('|'), () => props.provider, () => props.allowCreate], ([open]) => { generation++; createSession = undefined; sources.value = []; selected.value = undefined; metadata.value = undefined; root.value = undefined; creating.value = false; if (open) void loadSources(); }, { immediate: true, flush: 'sync' });
+watch([() => props.open, () => props.contextKey, () => props.supportedTypes.join('|'), () => props.provider, () => props.allowCreate], ([open]) => { generation++; createSession = undefined; creating.value = false; if (open) void loadSources(); else resetSources(); }, { immediate: true, flush: 'sync' });
 </script>
 <template>
-  <Modal :open="open" title="选择外部数据源" :confirm-loading="loading" ok-text="使用" cancel-text="取消" @ok="confirm" @cancel="close">
+  <Modal :open="open" title="选择外部数据源" :confirm-loading="loading" :ok-button-props="{ disabled: !metadata || !root || loading || creating }" ok-text="使用" cancel-text="取消" @ok="confirm" @cancel="close">
     <div class="space-y-3">
-      <div class="flex items-center gap-2"><span>数据源</span><Select :value="selected" :loading="loading" class="flex-1" aria-label="外部数据源" :options="sourceOptions" placeholder="请选择数据源" @change="(value) => selectSource(String(value))" /><Button v-if="allowCreate" @click="openCreate">新增数据源</Button></div>
-      <div class="flex items-center gap-2"><span>主表</span><Select v-model:value="root" :disabled="!metadata" class="flex-1" aria-label="外部主表" :options="tableOptions" placeholder="请选择主表" /></div>
+      <div class="flex items-center gap-2">
+        <span>数据源</span>
+        <Select :value="selected" :loading="loading" class="min-w-0 flex-1" aria-label="外部数据源"
+          show-search :filter-option="matchLabel" :options="sourceOptions" placeholder="搜索并选择数据源"
+          @change="(value) => selectSource(String(value))" />
+        <Button v-if="allowCreate" @click="openCreate">新增数据源</Button>
+      </div>
+      <div class="flex items-center gap-2">
+        <span>主表</span>
+        <Select v-model:value="root" :disabled="!metadata" class="min-w-0 flex-1" aria-label="外部主表"
+          show-search :filter-option="matchLabel" :options="tableOptions" placeholder="搜索表名或描述" />
+      </div>
+      <Button v-if="retry" type="link" :disabled="loading || creating" @click="retryLoad">
+        {{ retry === 'sources' ? '重新读取数据源' : '重新读取表和字段' }}
+      </Button>
     </div>
     <QuickCreate :open="creating" :allowed-types="supportedTypes" :context-key="contextKey" @cancel="createSession = undefined; creating = false" @created="created" />
   </Modal>

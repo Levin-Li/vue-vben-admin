@@ -12,6 +12,54 @@ const stubs = {
   QuickCreate: { props: ['open'], emits: ['created', 'cancel'], template: '<span/>' },
 };
 describe('外部数据源选择', () => {
+  it('列表和表目录失败均可重试，重复点击不重复发起请求', async () => {
+    const provider = { list: vi.fn().mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue([{ id: 'db', name: '销售数据', databaseType: 'PostgreSQL' }]),
+      metadata: vi.fn().mockRejectedValueOnce(new Error('busy'))
+        .mockResolvedValue({ dataSourceId: 'db', tables: [{ id: 't', name: '订单', fields: [] }] }) };
+    const wrapper = mount(Picker, { props: { open: true, allowCreate: false, supportedTypes: ['PostgreSQL'], contextKey: 'scope', provider }, global: { stubs } });
+    try {
+      async function retry(text: string) {
+        await flushPromises();
+        const button = wrapper.findAll('button').find((item) => item.text() === text)!;
+        await Promise.all([button.trigger('click'), button.trigger('click')]);
+        await flushPromises();
+      }
+      await retry('重新读取数据源');
+      await wrapper.get('select[aria-label="外部数据源"]').setValue('db');
+      await retry('重新读取表和字段');
+      expect(provider.list).toHaveBeenCalledTimes(2);
+      expect(provider.metadata).toHaveBeenCalledTimes(2);
+      expect(wrapper.text()).not.toContain('重新读取');
+      await wrapper.get('select[aria-label="外部主表"]').setValue('t');
+      await wrapper.get('[data-ok]').trigger('click');
+      expect(wrapper.emitted('select')?.[0]?.[1]).toBe('t');
+    } finally { wrapper.unmount(); }
+  });
+
+  it('已有主表时新建来源，刷新失败或新来源不可见均不允许提交旧表', async () => {
+    for (const fail of [true, false]) {
+      const list = vi.fn().mockResolvedValueOnce([{ id: 'old', name: '原来源', databaseType: 'PostgreSQL' }]);
+      if (fail) list.mockRejectedValueOnce(new Error('offline'));
+      else list.mockResolvedValueOnce([]);
+      const provider = { list, metadata: vi.fn().mockResolvedValue({ dataSourceId: 'old',
+        tables: [{ id: 't', name: '历史订单', fields: [] }] }) };
+      const wrapper = mount(Picker, { props: { open: true, allowCreate: true, supportedTypes: ['PostgreSQL'], contextKey: 'scope', provider }, global: { stubs } });
+      try {
+        await flushPromises();
+        await wrapper.get('select[aria-label="外部数据源"]').setValue('old');
+        await flushPromises();
+        await wrapper.get('select[aria-label="外部主表"]').setValue('t');
+        const vm = wrapper.vm as unknown as { openCreate: () => void; created: (id: string) => Promise<void> };
+        vm.openCreate(); await vm.created('new'); await flushPromises();
+        await wrapper.get('[data-ok]').trigger('click');
+        expect(wrapper.emitted('select')).toBeUndefined();
+        expect(wrapper.text()).not.toContain('历史订单');
+        expect(wrapper.text().includes('重新读取数据源')).toBe(fail);
+      } finally { wrapper.unmount(); }
+    }
+  });
+
   it('主表选择显示可用描述，无描述时保留表名', async () => {
     const provider = { list: vi.fn().mockResolvedValue([{ id: 'db', name: '来源', databaseType: 'PostgreSQL' }]),
       metadata: vi.fn().mockResolvedValue({ dataSourceId: 'db', tables: [
