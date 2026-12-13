@@ -10,8 +10,8 @@ import {
   watch,
 } from 'vue';
 
-import { useUserStore } from '@vben/runtime/stores';
 import { IconifyIcon } from '@vben/runtime/icons';
+import { useUserStore } from '@vben/runtime/stores';
 
 import { rbacService, UserOrgSelector } from '@levin/admin-framework';
 import { createPageRoleOptionsLoader } from '@levin/admin-framework/framework-commons/shared/config-helpers';
@@ -20,17 +20,25 @@ import {
   buildCrudOperationPermissions,
 } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
 import DataPermissionDialog from '@levin/admin-framework/framework-commons/shared/data-permission-dialog.vue';
+import {
+  isPlatformUser,
+  isSuperAdminUser,
+  isTenantAdminUser,
+} from '@levin/admin-framework/framework-commons/shared/user-identity';
 import { Button, Input, message, Modal, Select } from 'ant-design-vue';
 
 import { UserService, userService } from '../../api/user-service';
+import { workflowStaffService } from '../../api/workflow-staff-service';
 import { createDataPermissionCallbacks } from '../../data-permission-adapter';
 import CrudPage from '../crud-page.vue';
 import { usePageRolePermissionRecords } from '../load-role-permission-records';
 import { getUserDataPermissionBadgeItems } from '../permission-action-counts';
+import ApprovalArrangements from './approval-arrangements.vue';
 import { userPageCrudConfig } from './config';
-import { canShowPasswordResetAction } from './password-reset-visibility';
 import { canInputResetPassword } from './password-reset-field-access';
+import { canShowPasswordResetAction } from './password-reset-visibility';
 
+const staffTarget = ref<string>();
 const pageKey = ref(0);
 const currentUser = useUserStore();
 const {
@@ -88,6 +96,19 @@ const passwordFormState = reactive({
   confirmPassword: '',
 });
 
+function mayViewArrangements(record: Record<string, any>) {
+  const actor = currentUser.userInfo;
+  if (!actor?.id || !record.id || String(actor.id) === String(record.id))
+    return false;
+  if (isPlatformUser(actor))
+    return (
+      !!record.tenantId &&
+      (isSuperAdminUser(actor) ||
+        actor.platformAdmin === true ||
+        actor.isPlatformAdmin === true)
+    );
+  return isTenantAdminUser(actor);
+}
 const userListConfig = computed(() => {
   const roleRecords = permissionRoleRecords.value;
   return {
@@ -96,6 +117,16 @@ const userListConfig = computed(() => {
     initialQuery: initialQuery.value,
     rowActions: [
       ...(userPageCrudConfig.rowActions || []),
+      {
+        label: '审批安排',
+        permission: buildApiMethodPermissions(workflowStaffService, 'employee'),
+        visible: mayViewArrangements,
+        handler: async (record: Record<string, any>) => {
+          staffTarget.value = String(record.id);
+        },
+        reloadAfterAction: false,
+        successMessage: false as const,
+      },
       {
         handler: async (record: Record<string, any>) => {
           await openPasswordModal(record);
@@ -145,7 +176,8 @@ async function loadRoleOptions(keyword = '') {
       generation !== scopeGeneration ||
       request !== roleOptionsRequest ||
       !roleModalOpen.value
-    ) return;
+    )
+      return;
     roleOptions.value = options.map((option) => ({
       label: String(option.label),
       value: String(option.value),
@@ -334,6 +366,7 @@ function changeOrganization(
     return;
 
   scopeGeneration++;
+  staffTarget.value = undefined;
   selectedRecord.value = null;
   dialogOpen.value = false;
   roleModalOpen.value = false;
@@ -416,6 +449,18 @@ watch(dialogOpen, (open) => {
     </template>
   </CrudPage>
 
+  <Modal
+    :open="!!staffTarget"
+    title="审批安排"
+    :footer="null"
+    @cancel="staffTarget = undefined"
+  >
+    <ApprovalArrangements
+      v-if="staffTarget"
+      :key="staffTarget"
+      :employee-id="staffTarget"
+    />
+  </Modal>
   <DataPermissionDialog
     v-if="selectedRecord"
     :key="selectedRecord.id"

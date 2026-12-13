@@ -5,6 +5,8 @@ import { useRoute } from 'vue-router';
 import { Profile } from '@vben/common-ui';
 import { useUserStore } from '@vben/runtime/stores';
 
+import { profileArrangements } from '../../../../shared/profile-arrangements';
+import { isPlatformUser } from '../../../../shared/user-identity';
 import { mustChangeInitialPassword } from '../../../initial-password';
 import ProfileAvatarUpload from './avatar-upload.vue';
 import ProfileBase from './base-setting.vue';
@@ -32,6 +34,12 @@ const tabsValue = ref<string>(
         (hasPendingBindCallback() ? 'social-account' : 'basic'),
 );
 
+const showArrangements = computed(
+  () =>
+    !!profileArrangements.value &&
+    !!userStore.userInfo?.id &&
+    !isPlatformUser(userStore.userInfo),
+);
 const normalTabs = [
   {
     label: '基本设置',
@@ -54,11 +62,14 @@ const normalTabs = [
     value: 'notice',
   },
 ];
-const tabs = computed(() =>
-  initialPasswordRequired.value
-    ? normalTabs.filter((item) => item.value === 'password')
-    : normalTabs,
-);
+const tabs = computed(() => {
+  if (initialPasswordRequired.value) {
+    return normalTabs.filter((item) => item.value === 'password');
+  }
+  return showArrangements.value
+    ? [...normalTabs, { label: '我的审批安排', value: 'arrangements' }]
+    : normalTabs;
+});
 </script>
 <template>
   <Profile
@@ -71,6 +82,14 @@ const tabs = computed(() =>
       <ProfileAvatarUpload />
     </template>
     <template #content>
+      <component
+        v-if="
+          tabsValue === 'arrangements' &&
+          showArrangements &&
+          !initialPasswordRequired
+        "
+        :is="profileArrangements"
+      />
       <ProfileBase v-if="tabsValue === 'basic'" />
       <ProfileSecuritySetting v-if="tabsValue === 'security'" />
       <ProfileSocialAccountSetting v-if="tabsValue === 'social-account'" />

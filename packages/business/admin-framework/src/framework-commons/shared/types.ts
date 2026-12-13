@@ -594,6 +594,11 @@ export interface CrudPageConfig {
   allowQuery?: boolean;
   allowRetrieve?: boolean;
   complexGroups?: CrudComplexGroupConfig[];
+  /** 编辑及行内开关在提交前共用，取消时保持原记录。 */
+  confirmUpdate?: (
+    values: Record<string, unknown>,
+    original: Record<string, unknown>,
+  ) => Promise<boolean>;
   /** 仅隐藏内置新增按钮，供显式扩展入口复用标准表单；不影响操作授权。 */
   createButtonVisible?: boolean;
   /** 多个专用新增入口共用页面时，可覆盖新增弹窗标题而不改变列表标题。 */
