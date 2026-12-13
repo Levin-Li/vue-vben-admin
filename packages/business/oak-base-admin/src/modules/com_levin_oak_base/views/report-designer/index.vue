@@ -62,6 +62,10 @@ const previewVersion = ref<ReportVersion>();
 const previewDataset = ref<string>();
 const previewAvailable = ref(false);
 const siteLocalSharedEnabled = ref(false);
+const selectedTenantSharedEnabled = ref(false);
+const sharedAvailable = computed(() => reportTenantView.value
+  ? !tenantId.value && siteLocalSharedEnabled.value
+  : !tenantId.value || selectedTenantSharedEnabled.value);
 const externalDatasetAvailable = ref(false);
 const selectedTenantExternalAvailable = ref(false);
 const externalMetadataLoading = ref(false);
@@ -87,7 +91,7 @@ function shareAllowed() {
     && hasPermission(buildApiMethodPermissions(sharedDatasets, 'copyFromReport'));
 }
 function useSharedAllowed() {
-  return !inactive && !readonly.value && !blocked.value && (!(reportTenantView.value || tenantId.value) || siteLocalSharedEnabled.value)
+  return !inactive && !readonly.value && !blocked.value && sharedAvailable.value
     && hasPermission(buildApiMethodPermissions(service, 'acquireEditLease'))
     && hasPermission(buildApiMethodPermissions(sharedDatasets, 'list'))
     && hasPermission(buildApiMethodPermissions(sharedDatasets, 'published'));
@@ -239,6 +243,7 @@ async function load() {
   error.value = '';
   previewAvailable.value = false;
   siteLocalSharedEnabled.value = false;
+  selectedTenantSharedEnabled.value = false;
   externalDatasetAvailable.value = false;
   selectedTenantExternalAvailable.value = false;
   externalDatasetTypes.value = [];
@@ -255,10 +260,11 @@ async function load() {
     const canReadListCatalog = hasPermission(buildApiMethodPermissions(service, 'catalog'));
     const capabilityRequest = canReadListCatalog ? service.capabilities()
       : canReadDesignCatalog ? service.designCapabilities(tenantId.value || undefined) : Promise.reject(new Error('无设计权限'));
-    const capabilities = await capabilityRequest.catch(() => ({ writeEnabled: false, savedPreviewEnabled: false, siteLocalSharedEnabled: false, externalDatasetAvailable: false, externalDatasetTypes: [], selectedTenantExternalAvailable: false }));
+    const capabilities = await capabilityRequest.catch(() => ({ writeEnabled: false, savedPreviewEnabled: false, selectedTenantOperations: undefined, siteLocalSharedEnabled: false, externalDatasetAvailable: false, externalDatasetTypes: [], selectedTenantExternalAvailable: false }));
     if (serial !== generation || inactive) return;
     previewAvailable.value = capabilities.savedPreviewEnabled === true;
     siteLocalSharedEnabled.value = capabilities.siteLocalSharedEnabled === true;
+    selectedTenantSharedEnabled.value = capabilities.selectedTenantOperations?.shared === true;
     // 以服务端能力为入口；来源目录、保存与查询仍由后端逐次授权。
     externalDatasetAvailable.value = capabilities.externalDatasetAvailable === true;
     selectedTenantExternalAvailable.value = capabilities.selectedTenantExternalAvailable === true;
@@ -421,7 +427,7 @@ onBeforeUnmount(() => { unregisterViewBlocker(); inactive = true; generation += 
             :external-source-provider="externalSourceProvider"
             :external-context-key="context" :allow-create-data-source="hasPermission(buildApiMethodPermissions(reportDataSourceService, 'create'))"
             :allow-saved-data-preview="canPreview" @image-pending="imagePending = $event" @external-loading="externalMetadataLoading = $event"
-            :allow-shared-datasets="(!(reportTenantView || tenantId) || siteLocalSharedEnabled) && hasPermission(buildApiMethodPermissions(sharedDatasets, 'list')) && hasPermission(buildApiMethodPermissions(sharedDatasets, 'published'))"
+            :allow-shared-datasets="sharedAvailable && hasPermission(buildApiMethodPermissions(sharedDatasets, 'list')) && hasPermission(buildApiMethodPermissions(sharedDatasets, 'published'))"
             :allow-share-dataset="hasPermission(buildApiMethodPermissions(sharedDatasets, 'copyFromReport'))"
             @share-dataset="shareDataset" @copy-shared-dataset="openShared" @preview-saved-dataset="preview" />
         </template>

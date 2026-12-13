@@ -10,7 +10,7 @@ import { useRbacAccess } from '@levin/admin-framework/framework-commons/rbac-acc
 import { ReportDefinitionManagementService } from '../../api/report-definition-management-service';
 import { registerReportTenantViewBlocker, reportTenantView, reportTenantViewRevision, resetReportTenantView } from '../../api/report-request-service';
 
-import type { ReportPublicationVersion, ReportVersion } from '../../api/report-definition-management-service';
+import type { ReportPublicationVersion, ReportVersion, SelectedTenantOperations } from '../../api/report-definition-management-service';
 import type { ReportRuntimePage } from '../report-view/report-runtime';
 import { ReportPreviewService } from '../../api/report-preview-service';
 import { ReportMenuService } from '../../api/report-menu-service';
@@ -40,7 +40,14 @@ const siteLocalLifecycleEnabled = ref(false);
 const siteLocalRestoreEnabled = ref(false);
 const capabilityError = ref(false);
 const menuEnabled = ref(false);
-const siteMenuEnabled = ref(false);
+const selectedOperations = ref<SelectedTenantOperations>({});
+// 站点请求不能再叠加目标租户。无目标租户的普通请求沿用原功能状态和操作权限。
+function targetAllows(tenant: unknown, operation: 'review' | 'restore' | 'lifecycle' | 'menu') {
+  if (tenant) return !reportTenantView.value && selectedOperations.value[operation] === true;
+  if (!reportTenantView.value) return true;
+  return { review: siteLocalReviewEnabled.value, lifecycle: siteLocalLifecycleEnabled.value,
+    restore: siteLocalRestoreEnabled.value, menu: menuEnabled.value }[operation];
+}
 const reviewPreviewEnabled = ref(false);
 const reviewTarget = ref<ReportVersion>();
 const reviewPage = ref<ReportRuntimePage>();
@@ -91,7 +98,7 @@ async function refreshCapabilities() {
   const serial = ++generation;
   writeEnabled.value = false;
   menuEnabled.value = false;
-  siteMenuEnabled.value = false;
+  selectedOperations.value = {};
   reviewPreviewEnabled.value = false;
   capabilityKnown.value = false;
   siteTenantViewAvailable.value = false;
@@ -104,7 +111,7 @@ async function refreshCapabilities() {
     if (serial === generation && !inactive) {
       writeEnabled.value = capabilities.writeEnabled === true;
       menuEnabled.value = capabilities.menuGenerationEnabled === true && (!reportTenantView.value || capabilities.siteMenuGenerationEnabled === true);
-      siteMenuEnabled.value = capabilities.siteMenuGenerationEnabled === true;
+      selectedOperations.value = capabilities.selectedTenantOperations ?? {};
       reviewPreviewEnabled.value = capabilities.savedPreviewEnabled === true;
       siteTenantViewAvailable.value = capabilities.siteTenantViewAvailable === true;
       siteLocalReviewEnabled.value = capabilities.siteLocalReviewEnabled === true;
@@ -130,10 +137,10 @@ const config = computed(() => {
   });
   const rowActions = [...(base.rowActions || []), {
     displayKey: 'report:submit-review', label: '提交审核', permission: buildApiMethodPermissions(service, 'submitReview'),
-    visible: (record: Record<string, any>) => writeEnabled.value && (!record.__selectedTenant || siteLocalReviewEnabled.value) && ['Draft', 'AuditRejected'].includes(record.draftReviewStatus),
+    visible: (record: Record<string, any>) => writeEnabled.value && targetAllows(record.__selectedTenant, 'review') && ['Draft', 'AuditRejected'].includes(record.draftReviewStatus),
     flowFormFields: [], reloadAfterAction: true, successMessage: false as const,
     handler: async (record: Record<string, any>) => {
-      if ((reportTenantView.value || record.__selectedTenant) && !siteLocalReviewEnabled.value) return;
+      if (!targetAllows(record.__selectedTenant, 'review')) return;
       await runSimpleWrite(() => service.submitReview(versionOf(record)), '已提交审核');
     },
   }, {
@@ -146,11 +153,12 @@ const config = computed(() => {
     },
   }, {
     displayKey: 'report:review', label: '审核预览', permission: buildApiMethodPermissions(previewService, 'reviewPage'),
-    visible: (record: Record<string, any>) => reviewPreviewEnabled.value && (!record.__selectedTenant || siteLocalReviewEnabled.value) && record.draftReviewStatus === 'AuditPending',
+    visible: (record: Record<string, any>) => reviewPreviewEnabled.value && (!record.__selectedTenant || targetAllows(record.__selectedTenant, 'review')) && record.draftReviewStatus === 'AuditPending',
     reloadAfterAction: false, successMessage: false as const,
     handler: async (record: Record<string, any>) => {
       const serial = generation;
       const target = versionOf(record);
+      if (target.tenantId && !targetAllows(target.tenantId, 'review')) return;
       closeDialogs();
       const request = dialogGeneration;
       try {
@@ -182,18 +190,18 @@ const config = computed(() => {
     },
   }, {
     displayKey: 'report:offline', label: '下线', permission: buildApiMethodPermissions(service, 'offline'),
-    visible: (record: Record<string, any>) => writeEnabled.value && (!record.__selectedTenant || siteLocalLifecycleEnabled.value) && record.publishedOnline === true,
+    visible: (record: Record<string, any>) => writeEnabled.value && targetAllows(record.__selectedTenant, 'lifecycle') && record.publishedOnline === true,
     flowFormFields: [], reloadAfterAction: true, successMessage: false as const,
     handler: async (record: Record<string, any>) => {
-      if ((reportTenantView.value || record.__selectedTenant) && !siteLocalLifecycleEnabled.value) return;
+      if (!targetAllows(record.__selectedTenant, 'lifecycle')) return;
       await runSimpleWrite(() => service.offline(versionOf(record)), '报表已下线');
     },
   }, {
     displayKey: 'report:online', label: '重新上线', permission: buildApiMethodPermissions(service, 'online'),
-    visible: (record: Record<string, any>) => writeEnabled.value && (!record.__selectedTenant || siteLocalLifecycleEnabled.value) && record.publishedOnline === false && !!record.publishedVersion,
+    visible: (record: Record<string, any>) => writeEnabled.value && targetAllows(record.__selectedTenant, 'lifecycle') && record.publishedOnline === false && !!record.publishedVersion,
     flowFormFields: [], reloadAfterAction: true, successMessage: false as const,
     handler: async (record: Record<string, any>) => {
-      if ((reportTenantView.value || record.__selectedTenant) && !siteLocalLifecycleEnabled.value) return;
+      if (!targetAllows(record.__selectedTenant, 'lifecycle')) return;
       await runSimpleWrite(() => service.online(versionOf(record)), '报表已上线');
     },
   }, {
@@ -204,7 +212,9 @@ const config = computed(() => {
       closeDialogs();
       const request = dialogGeneration;
       try {
-        const detail = await service.getDraft(String(record.reportId));
+        const detail = record.__selectedTenant
+          ? await service.getDraft(String(record.reportId), String(record.__selectedTenant))
+          : await service.getDraft(String(record.reportId));
         if (serial !== generation || request !== dialogGeneration || inactive) return;
         logs.value = detail.flowLogs || [];
         logsOpen.value = true;
@@ -215,17 +225,17 @@ const config = computed(() => {
     },
   }, {
     displayKey: 'report:menu', label: '生成菜单', permission: buildApiMethodPermissions(menuService, 'generateMenu'),
-    visible: (record: Record<string, any>) => writeEnabled.value && menuEnabled.value && (!record.__selectedTenant || siteMenuEnabled.value) && !record.publishedVersion && !record.menuBound,
+    visible: (record: Record<string, any>) => writeEnabled.value && menuEnabled.value && targetAllows(record.__selectedTenant, 'menu') && !record.publishedVersion && !record.menuBound,
     confirmText: '确认生成访问菜单吗？', reloadAfterAction: true, successMessage: false as const,
     handler: async (record: Record<string, any>) => {
-      if (!writeEnabled.value || !menuEnabled.value || (record.__selectedTenant && !siteMenuEnabled.value)) return;
+      if (!writeEnabled.value || !menuEnabled.value || !targetAllows(record.__selectedTenant, 'menu')) return;
       const token = beginBusy();
       if (!token) return;
       const serial = generation;
       try {
         const detail = record.__selectedTenant ? await service.getDraft(String(record.reportId), String(record.__selectedTenant))
           : await service.getDraft(String(record.reportId));
-        if (serial !== generation || inactive || !menuEnabled.value || !writeEnabled.value || (record.__selectedTenant && !siteMenuEnabled.value)) return;
+        if (serial !== generation || inactive || !menuEnabled.value || !writeEnabled.value || !targetAllows(record.__selectedTenant, 'menu')) return;
         if (detail.menuId || detail.publishedVersion) throw new Error('报表状态已变化，请刷新后重试');
         await menuService.generateMenu({ reportId: detail.reportId, expectedLock: detail.optimisticLock,
           expectedDefinitionVersion: detail.definitionVersion, ...(record.__selectedTenant ? { tenantId: String(record.__selectedTenant) } : {}) });
@@ -233,7 +243,7 @@ const config = computed(() => {
       } finally { endBusy(token); }
     },
   }];
-  const scopedActions = rowActions.map((action) => ['report:design', 'report:menu', 'report:submit-review', 'report:delete', 'report:review', 'report:history', 'report:offline', 'report:online'].includes(action.displayKey || '') ? action : {
+  const scopedActions = rowActions.map((action) => ['report:design', 'report:menu', 'report:submit-review', 'report:delete', 'report:review', 'report:history', 'report:offline', 'report:online', 'report:logs'].includes(action.displayKey || '') ? action : {
     ...action, visible: (record: Record<string, any>) => !record.__selectedTenant
       && (!('visible' in action) || !action.visible || action.visible(record)),
   });
@@ -287,12 +297,12 @@ function restoreFailureMessage(error: unknown) {
 }
 function rollback(revision: number) {
   const target = historyTarget.value;
-  if (((reportTenantView.value || target?.tenantId) && !siteLocalRestoreEnabled.value) || !target || !writeEnabled.value || busy.value || !Number.isSafeInteger(revision) || revision < 1) return;
+  if (!targetAllows(target?.tenantId, 'restore') || !target || !writeEnabled.value || busy.value || !Number.isSafeInteger(revision) || revision < 1) return;
   const serial = generation;
   const request = dialogGeneration;
   Modal.confirm({ title: `确认恢复历史版本 ${revision} 吗？`,
     content: '恢复后将重新发布该版本，当前草稿不会被覆盖。', okText: '恢复并发布', cancelText: '取消', onOk: async () => {
-    if (((reportTenantView.value || target.tenantId) && !siteLocalRestoreEnabled.value) || !writeEnabled.value || serial !== generation || request !== dialogGeneration || historyTarget.value !== target) return;
+    if (!targetAllows(target.tenantId, 'restore') || !writeEnabled.value || serial !== generation || request !== dialogGeneration || historyTarget.value !== target) return;
     const token = beginBusy();
     if (!token) return;
     try {
@@ -317,13 +327,13 @@ async function queryReview(component: string, parameters: Readonly<Record<string
 }
 function decideReview(approve: boolean) {
   const target = reviewTarget.value;
-  if (((reportTenantView.value || target?.tenantId) && !siteLocalReviewEnabled.value) || !target || !writeEnabled.value || busy.value) return;
+  if (!targetAllows(target?.tenantId, 'review') || !target || !writeEnabled.value || busy.value) return;
   const remark = reviewRemark.value;
   const serial = generation;
   const request = dialogGeneration;
   Modal.confirm({ title: approve ? '确认审核通过并发布吗？' : '确认「审核拒绝」吗？',
     onOk: async () => {
-      if (((reportTenantView.value || target.tenantId) && !siteLocalReviewEnabled.value) || !writeEnabled.value || serial !== generation || request !== dialogGeneration || reviewTarget.value !== target) return;
+      if (!targetAllows(target.tenantId, 'review') || !writeEnabled.value || serial !== generation || request !== dialogGeneration || reviewTarget.value !== target) return;
       const token = beginBusy();
       if (!token) return;
       try {
@@ -372,15 +382,15 @@ onActivated(() => {
   <Modal :open="!!reviewPage" title="审核预览" width="90%" :footer="null" @cancel="closeReview">
     <Alert v-if="reportTenantView && !siteLocalReviewEnabled" type="info" show-icon message="当前站点租户视角仅可预览，审核操作暂不可用。" />
     <ReportRuntimeView v-if="reviewPage && reviewTarget" :page="reviewPage" :context-key="JSON.stringify(reviewTarget)" :query="queryReview" />
-    <Input.TextArea v-if="!reportTenantView || siteLocalReviewEnabled" v-model:value="reviewRemark" :maxlength="512" placeholder="审核意见（可选）" />
-    <div v-if="(!reportTenantView || siteLocalReviewEnabled) && writeEnabled" class="review-actions">
+    <Input.TextArea v-if="targetAllows(reviewTarget?.tenantId, 'review')" v-model:value="reviewRemark" :maxlength="512" placeholder="审核意见（可选）" />
+    <div v-if="targetAllows(reviewTarget?.tenantId, 'review') && writeEnabled" class="review-actions">
       <Button v-if="hasPermission(buildApiMethodPermissions(service, 'rejectReview'))" :loading="busy" @click="decideReview(false)">拒绝</Button>
       <Button v-if="hasPermission(buildApiMethodPermissions(service, 'approveReview'))" type="primary" :loading="busy" @click="decideReview(true)">通过并发布</Button>
     </div>
   </Modal>
   <Modal :open="!!historyTarget" title="历史发布版本" :footer="null" :width="880" @cancel="closeHistory">
-    <p class="history-hint">{{ (historyTarget?.tenantId || reportTenantView) && !siteLocalRestoreEnabled ? '当前仅可查看历史版本。' : '选择历史版本可恢复并重新发布，当前草稿不会被覆盖。' }}</p>
-    <Table :data-source="historyVersions" row-key="revision" :pagination="false" :columns="(historyTarget?.tenantId || reportTenantView) && !siteLocalRestoreEnabled ? historyColumns.filter((column) => column.key !== 'action') : historyColumns"
+    <p class="history-hint">{{ !targetAllows(historyTarget?.tenantId, 'restore') ? '当前仅可查看历史版本。' : '选择历史版本可恢复并重新发布，当前草稿不会被覆盖。' }}</p>
+    <Table :data-source="historyVersions" row-key="revision" :pagination="false" :columns="!targetAllows(historyTarget?.tenantId, 'restore') ? historyColumns.filter((column) => column.key !== 'action') : historyColumns"
       :scroll="{ x: 740 }" size="middle">
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'kind'">
@@ -389,7 +399,7 @@ onActivated(() => {
         <template v-if="column.key === 'recordedAt'">{{ formatHistoryTime(record.recordedAt) }}</template>
         <template v-if="column.key === 'operator'"><span :title="record.operator || '未知'">{{ record.operator || '—' }}</span></template>
         <template v-if="column.key === 'action'">
-          <Button v-if="(!(historyTarget?.tenantId || reportTenantView) || siteLocalRestoreEnabled) && writeEnabled && hasPermission(buildApiMethodPermissions(service, 'rollbackPublished'))"
+          <Button v-if="targetAllows(historyTarget?.tenantId, 'restore') && writeEnabled && hasPermission(buildApiMethodPermissions(service, 'rollbackPublished'))"
             type="link" :loading="busy" @click="rollback(record.revision)">恢复此版本</Button>
         </template>
       </template>

@@ -105,9 +105,22 @@ describe('独立报表设计页面', () => {
     } finally { wrapper.unmount(); }
   });
 
-  it('所选租户的共享引用读取带目标租户', async () => {
+  it('所选租户缺少共享能力时不能使用站点权限替代', async () => {
     route.query.tenantId = 'tenant-1';
     state.capabilities.mockResolvedValue({ writeEnabled: true, siteLocalSharedEnabled: true });
+    const wrapper = mount(Designer, { global: { stubs } });
+    try {
+      await flushPromises();
+      const editor = wrapper.getComponent(stubs.ReportDesignEditor);
+      expect(editor.props('allowSharedDatasets')).toBe(false);
+      editor.vm.$emit('copy-shared-dataset'); await flushPromises();
+      expect(state.sharedList).not.toHaveBeenCalled();
+    } finally { wrapper.unmount(); }
+  });
+
+  it('所选租户的共享引用读取带目标租户', async () => {
+    route.query.tenantId = 'tenant-1';
+    state.capabilities.mockResolvedValue({ writeEnabled: true, siteLocalSharedEnabled: false, selectedTenantOperations: { shared: true } });
     state.getDraft.mockResolvedValue({ ...initial, draft: { title: '原设计', components: [], datasets: [] } });
     state.sharedList.mockResolvedValue({ items: [{ id: 'shared', name: '用户数据' }], totals: 1 });
     state.sharedPublished.mockResolvedValue({ id: 'shared', name: '用户数据', publishedVersion: 2,

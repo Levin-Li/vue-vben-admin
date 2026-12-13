@@ -56,6 +56,14 @@ export interface ReportRelation {
   rightSource: string;
 }
 
+export interface SelectedTenantOperations {
+  shared?: boolean;
+  menu?: boolean;
+  review?: boolean;
+  lifecycle?: boolean;
+  restore?: boolean;
+}
+
 export interface ReportSourceCatalog {
   conditionSources?: ReportSource[];
   scopeConditionPermissions?: { canDisableTenant: boolean; canDisableOrganization: boolean };
@@ -279,7 +287,7 @@ export class ReportDefinitionManagementService extends ReportRequestService {
     type: '平台数据-报表定义',
     action: '查询列表',
   })
-  async capabilities(): Promise<{ menuGenerationEnabled: boolean; writeEnabled?: boolean; savedPreviewEnabled?: boolean; siteTenantViewAvailable?: boolean; siteLocalReviewEnabled?: boolean; siteLocalLifecycleEnabled?: boolean; siteLocalRestoreEnabled?: boolean; siteMenuGenerationEnabled?: boolean; siteLocalSharedEnabled?: boolean; externalDatasetAvailable?: boolean; externalDatasetTypes?: string[]; selectedTenantExternalAvailable?: boolean }> {
+  async capabilities(): Promise<{ menuGenerationEnabled: boolean; writeEnabled?: boolean; savedPreviewEnabled?: boolean; siteTenantViewAvailable?: boolean; siteLocalReviewEnabled?: boolean; siteLocalLifecycleEnabled?: boolean; siteLocalRestoreEnabled?: boolean; siteMenuGenerationEnabled?: boolean; siteLocalSharedEnabled?: boolean; externalDatasetAvailable?: boolean; externalDatasetTypes?: string[]; selectedTenantExternalAvailable?: boolean; selectedTenantOperations?: SelectedTenantOperations }> {
     return this.get('capabilities', this.silentErrors ? { __silentError: true } : {});
   }
 

@@ -26,9 +26,33 @@ const crud = { props: ['config'], template: '<div data-crud />' };
 const stubs = { DynamicCrudPage: crud, AAlert: { props: ['message'], template: '<div>{{ message }}</div>' } };
 
 describe('报表标准管理页能力控制', () => {
+  it.each([true, false])('所选租户管理操作只使用对应能力，选定能力 %s', async (enabled) => {
+    resetReportTenantView();
+    state.getDraft.mockReset().mockResolvedValue({ reportId: 'r', tenantId: 'tenant', flowLogs: [] });
+    state.capabilities.mockReset().mockResolvedValue({
+      writeEnabled: true, savedPreviewEnabled: true, menuGenerationEnabled: true,
+      siteMenuGenerationEnabled: !enabled, siteLocalReviewEnabled: !enabled, siteLocalLifecycleEnabled: !enabled,
+      selectedTenantOperations: enabled ? { menu: true, review: true, lifecycle: true } : undefined,
+    });
+    const wrapper = mount(Management, { global: { stubs } });
+    try {
+      await flushPromises();
+      const actions = wrapper.getComponent(crud).props('config').rowActions;
+      const action = (key: string) => actions.find((item: { displayKey: string }) => item.displayKey === 'report:' + key);
+      const target = { reportId: 'r', __selectedTenant: 'tenant', draftReviewStatus: 'Draft' };
+      expect(action('menu').visible(target)).toBe(enabled);
+      expect(action('submit-review').visible(target)).toBe(enabled);
+      expect(action('review').visible({ ...target, draftReviewStatus: 'AuditPending' })).toBe(enabled);
+      expect(action('offline').visible({ ...target, publishedOnline: true })).toBe(enabled);
+      expect(action('online').visible({ ...target, publishedOnline: false, publishedVersion: 1 })).toBe(enabled);
+      await action('logs').handler(target);
+      expect(state.getDraft).toHaveBeenCalledWith('r', 'tenant');
+    } finally { wrapper.unmount(); }
+  });
+
   it('恢复所选租户历史版本时传递租户及版本', async () => {
     resetReportTenantView(); state.rollbackPublished.mockReset().mockResolvedValue(undefined);
-    state.capabilities.mockReset().mockResolvedValue({ writeEnabled: true, siteLocalRestoreEnabled: true });
+    state.capabilities.mockReset().mockResolvedValue({ writeEnabled: true, siteLocalRestoreEnabled: false, selectedTenantOperations: { restore: true } });
     let confirmation: any;
     const confirm = vi.spyOn(Modal, 'confirm').mockImplementation((options: any) => { confirmation = options; return { destroy: vi.fn(), update: vi.fn() } as any; });
     const wrapper = mount(Management, { global: { stubs } });
@@ -42,7 +66,7 @@ describe('报表标准管理页能力控制', () => {
   });
   it('所选租户的历史和上下线动作保留目标租户', async () => {
     resetReportTenantView(); state.history.mockReset().mockResolvedValue([]); state.offline.mockReset().mockResolvedValue(undefined);
-    state.capabilities.mockReset().mockResolvedValue({ writeEnabled: true, siteLocalLifecycleEnabled: true });
+    state.capabilities.mockReset().mockResolvedValue({ writeEnabled: true, siteLocalLifecycleEnabled: false, selectedTenantOperations: { lifecycle: true } });
     const wrapper = mount(Management, { global: { stubs } });
     try {
       await flushPromises();
@@ -59,7 +83,7 @@ describe('报表标准管理页能力控制', () => {
   });
   it('目标租户菜单使用相同租户读取与创建，并遵守独立能力', async () => {
     resetReportTenantView(); state.generateMenu.mockReset(); state.getDraft.mockReset();
-    state.capabilities.mockReset().mockResolvedValue({ writeEnabled: true, menuGenerationEnabled: true, siteMenuGenerationEnabled: true });
+    state.capabilities.mockReset().mockResolvedValue({ writeEnabled: true, menuGenerationEnabled: true, siteMenuGenerationEnabled: false, selectedTenantOperations: { menu: true } });
     state.getDraft.mockResolvedValue({ reportId: 'report', optimisticLock: 3, definitionVersion: 2 });
     state.generateMenu.mockResolvedValue('menu');
     const wrapper = mount(Management, { global: { stubs } });
