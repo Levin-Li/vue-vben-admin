@@ -44,6 +44,51 @@ vi.mock('@levin/admin-framework', () => ({
 }));
 
 describe('运行时公开组件独立挂载', () => {
+  it('待办只使用新读到的详情，切换时忽略旧响应，失权后清空', async () => {
+    const rows = [
+      { taskId: 'a', taskName: '甲申请' },
+      { taskId: 'b', taskName: '乙申请' },
+    ];
+    let resolveA!: (value: unknown) => void;
+    const task = vi
+      .fn()
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveA = resolve;
+        }),
+      )
+      .mockResolvedValueOnce({
+        taskId: 'b',
+        taskName: '最新乙详情',
+        status: 'Todo',
+      })
+      .mockRejectedValueOnce(new Error('denied'));
+    const wrapper = mount(WorkflowRuntimeWorkbench, {
+      props: {
+        service: {
+          todo: vi.fn().mockResolvedValue({ items: rows, hasMore: false }),
+          task,
+        } as unknown as WorkflowRuntimeService,
+      },
+    });
+    await flushPromises();
+    const open = (name: string) =>
+      wrapper.get(`[aria-label="查看${name}申请"]`).trigger('click');
+    expect(task).not.toHaveBeenCalled();
+    await open('甲');
+    await open('乙');
+    await flushPromises();
+    resolveA({ taskId: 'a', taskName: '过期甲详情', status: 'Todo' });
+    await flushPromises();
+    expect(wrapper.text()).toContain('最新乙详情');
+    expect(wrapper.text()).not.toContain('过期甲详情');
+    await open('甲');
+    await flushPromises();
+    expect(wrapper.find('.levin-workflow-task-panel').exists()).toBe(false);
+    expect(wrapper.text()).toContain('请刷新待办');
+    wrapper.unmount();
+  });
+
   it('搜索条件提交给服务端并重置游标，流程选项空页可继续读取', async () => {
     const api = {
       todo: vi.fn().mockResolvedValue({ items: [], hasMore: false }),
@@ -196,6 +241,11 @@ describe('运行时公开组件独立挂载', () => {
 
   it('分栏游标互不混用，刷新后回到第一页并清除详情', async () => {
     const api = {
+      task: vi.fn().mockResolvedValue({
+        taskId: 'old',
+        taskName: '旧任务',
+        status: 'Todo',
+      }),
       todo: vi
         .fn()
         .mockResolvedValueOnce({
@@ -226,6 +276,7 @@ describe('运行时公开组件独立挂载', () => {
     });
     await flushPromises();
     await wrapper.get('[aria-label="查看旧任务"]').trigger('click');
+    await flushPromises();
     expect(wrapper.findComponent(WorkflowTaskPanel).exists()).toBe(true);
     await wrapper.get('.ant-space-item:last-child button').trigger('click');
     await flushPromises();
@@ -416,7 +467,12 @@ describe('运行时公开组件独立挂载', () => {
     ];
     const api = {
       copied: vi.fn().mockResolvedValue([]),
-      todo: vi.fn().mockResolvedValue(tasks),
+      todo: vi
+        .fn()
+        .mockResolvedValue(
+          tasks.map(({ taskId, taskName }) => ({ taskId, taskName })),
+        ),
+      task: vi.fn(async (id: string) => tasks.find((t) => t.taskId === id)),
       done: vi.fn().mockResolvedValue([]),
       started: vi.fn().mockResolvedValue([]),
       attachments: vi.fn().mockResolvedValue([]),
@@ -463,7 +519,14 @@ describe('运行时公开组件独立挂载', () => {
     };
     const api = {
       copied: vi.fn().mockResolvedValue([]),
-      todo: vi.fn().mockResolvedValue([task]),
+      todo: vi.fn().mockResolvedValue([
+        {
+          taskId: task.taskId,
+          taskName: task.taskName,
+          businessTitle: task.businessTitle,
+        },
+      ]),
+      task: vi.fn().mockResolvedValue(task),
       done: vi.fn().mockRejectedValue(new Error('403')),
       started: vi.fn().mockRejectedValue(new Error('403')),
     };
@@ -731,7 +794,14 @@ describe('运行时公开组件独立挂载', () => {
     };
     const api = {
       copied: vi.fn().mockResolvedValue([]),
-      todo: vi.fn().mockResolvedValue([task]),
+      todo: vi.fn().mockResolvedValue([
+        {
+          taskId: task.taskId,
+          taskName: task.taskName,
+          businessTitle: task.businessTitle,
+        },
+      ]),
+      task: vi.fn().mockResolvedValue(task),
       done: vi.fn().mockResolvedValue([]),
       started: vi.fn().mockResolvedValue([]),
       complete: vi.fn().mockResolvedValue({ ...task, status: 'Completed' }),
@@ -787,7 +857,9 @@ describe('运行时公开组件独立挂载', () => {
       copied: vi.fn().mockResolvedValue([]),
       todo: vi
         .fn()
-        .mockResolvedValueOnce([task])
+        .mockResolvedValueOnce([
+          { taskId: task.taskId, taskName: task.taskName },
+        ])
         .mockImplementationOnce(
           () =>
             new Promise<(typeof task)[]>((resolve) => {
@@ -806,6 +878,7 @@ describe('运行时公开组件独立挂载', () => {
           rejectPending = reject;
         }),
       ),
+      task: vi.fn().mockResolvedValue(task),
       complete: vi.fn().mockResolvedValue({ ...task, status: 'Completed' }),
     };
     const wrapper = mount(WorkflowRuntimeWorkbench, {
@@ -856,7 +929,12 @@ describe('运行时公开组件独立挂载', () => {
     let rejectOldAttachments!: (error: Error) => void;
     const api = {
       copied: vi.fn().mockResolvedValue([]),
-      todo: vi.fn().mockResolvedValue(tasks),
+      todo: vi
+        .fn()
+        .mockResolvedValue(
+          tasks.map(({ taskId, taskName }) => ({ taskId, taskName })),
+        ),
+      task: vi.fn(async (id: string) => tasks.find((t) => t.taskId === id)),
       done: vi.fn().mockResolvedValue([]),
       started: vi.fn().mockResolvedValue([]),
       attachments: vi.fn().mockReturnValue(
@@ -895,7 +973,12 @@ describe('运行时公开组件独立挂载', () => {
     let rejectOld!: (error: Error) => void;
     const api = {
       copied: vi.fn().mockResolvedValue([]),
-      todo: vi.fn().mockResolvedValue(tasks),
+      todo: vi
+        .fn()
+        .mockResolvedValue(
+          tasks.map(({ taskId, taskName }) => ({ taskId, taskName })),
+        ),
+      task: vi.fn(async (id: string) => tasks.find((t) => t.taskId === id)),
       done: vi.fn().mockResolvedValue([]),
       started: vi.fn().mockResolvedValue([]),
       prepareStepUpAuth: vi
@@ -972,7 +1055,10 @@ describe('运行时公开组件独立挂载', () => {
     let finishOld!: (result: { message: string; successful: boolean }) => void;
     const api = {
       copied: vi.fn().mockResolvedValue([]),
-      todo: vi.fn().mockResolvedValue([task]),
+      todo: vi
+        .fn()
+        .mockResolvedValue([{ taskId: task.taskId, taskName: task.taskName }]),
+      task: vi.fn().mockResolvedValue(task),
       done: vi.fn().mockResolvedValue([]),
       started: vi.fn().mockResolvedValue([]),
       prepareStepUpAuth: vi

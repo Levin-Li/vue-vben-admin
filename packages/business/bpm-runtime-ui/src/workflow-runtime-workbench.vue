@@ -638,7 +638,8 @@ watch(
 // 公共CRUD的通用行记录必须先核验真实DTO必需字段，不强制断言缺失标识的记录。
 function openListRecord(key: TabKey, record: unknown) {
   if (key === 'todo' || key === 'done') {
-    if (isPersonalWorkflowTask(record)) selectTask(record);
+    if (key === activeKey.value && isPersonalWorkflowTask(record))
+      void selectTask(record);
   } else if (isPersonalWorkflowInstance(record)) selectInstance(record);
 }
 function retryListRecord(record: unknown) {
@@ -646,12 +647,53 @@ function retryListRecord(record: unknown) {
 }
 
 async function selectTask(task: WorkflowTaskView) {
-  ++targetVersion;
-  targetSelected.value = false;
-  targetMessage.value = '';
-  selectedTask.value = task;
+  clearSelection();
+  const version = targetVersion;
+  if (activeKey.value === 'todo') {
+    if (
+      !canViewTodo.value ||
+      (props.loadTargetTask && !props.canViewTargetTask)
+    ) {
+      targetMessage.value = '当前账号没有查看任务详情的权限。';
+      return;
+    }
+    targetMessage.value = '正在读取最新办理内容…';
+    try {
+      const detail = props.loadTargetTask
+        ? await props.loadTargetTask(task.taskId)
+        : await service.value.task(task.taskId);
+      if (
+        version !== targetVersion ||
+        activeKey.value !== 'todo' ||
+        !canViewTodo.value
+      )
+        return;
+      if (
+        detail.taskId !== task.taskId ||
+        (task.processInstanceId &&
+          detail.processInstanceId !== task.processInstanceId)
+      ) {
+        throw new Error('任务与当前申请不一致');
+      }
+      if (detail.status !== 'Todo') {
+        targetMessage.value = '该任务已结束或转交，请刷新待办。';
+        return;
+      }
+      selectedTask.value = detail;
+      targetMessage.value = '';
+    } catch (error) {
+      if (version !== targetVersion) return;
+      targetMessage.value =
+        '无法读取最新办理内容，请刷新待办。若任务仍在，请联系管理员核对权限。';
+      emit('error', error);
+      return;
+    }
+  } else {
+    selectedTask.value = task;
+  }
   await nextTick();
-  taskDetail.value?.scrollIntoView?.({ block: 'start' });
+  if (version === targetVersion)
+    taskDetail.value?.scrollIntoView?.({ block: 'start' });
 }
 
 async function selectInstance(instance: WorkflowInstanceView) {
