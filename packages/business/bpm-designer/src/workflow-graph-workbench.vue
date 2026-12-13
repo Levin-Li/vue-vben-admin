@@ -6,7 +6,7 @@ import type {
 import type { WorkflowStateGraph } from './workflow-state-graph';
 import type { WorkflowTaskGraph } from './workflow-task-graph';
 
-import { computed, ref, toRaw } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, toRaw, watch } from 'vue';
 
 import { UserOrgSelector } from '@levin/admin-framework';
 import {
@@ -24,8 +24,11 @@ import {
 } from 'ant-design-vue';
 
 import { definitionFingerprint } from './definition-model';
+import { describeWorkflow } from './workflow-description';
 import { WorkflowDesignerService } from './workflow-designer-service';
 import WorkflowGraphDesigner from './workflow-graph-designer.vue';
+import { quickApprovalSettings } from './workflow-quick-approval';
+import WorkflowQuickApproval from './workflow-quick-approval.vue';
 import WorkflowSimulationForm from './workflow-simulation-form.vue';
 import { validateStateGraph } from './workflow-state-graph';
 import WorkflowTaskDesigner from './workflow-task-designer.vue';
@@ -95,10 +98,42 @@ const editable = computed(
     ['Draft', 'Testing'].includes(props.version.lifecycle) &&
     props.permissions.save !== false,
 );
+// 同一份草稿共享保存和检查，未应用的简易设置不得复用已有发布证明。
+const quickForm = ref<{ build: () => WorkflowTaskGraph }>();
+const diagram = ref(false);
+const pending = ref(false);
+const resetKey = ref(0);
+function discardQuickChanges() {
+  pending.value = false;
+  resetKey.value++;
+}
+const quickKey = computed(() =>
+  editable.value &&
+  props.definition.schemaVersion === 5 &&
+  quickApprovalSettings(props.definition)
+    ? props.version.id + definitionFingerprint(props.definition)
+    : '',
+);
+const simple = computed(() => !!quickKey.value && !diagram.value);
+const definitionValid = computed(() =>
+  simple.value && props.definition.schemaVersion === 5
+    ? validateTaskGraph(props.definition).length === 0
+    : valid.value,
+);
+watch(quickKey, () => {
+  pending.value = false;
+});
+watch(
+  () => props.version.id,
+  () => {
+    diagram.value = false;
+  },
+);
 const canSimulate = computed(
   () =>
     editable.value &&
-    valid.value &&
+    !pending.value &&
+    definitionValid.value &&
     simulationFormErrors.value.length === 0 &&
     !dirty.value &&
     props.permissions.simulate !== false &&
@@ -110,7 +145,8 @@ const canPublish = computed(
     props.version.lifecycle === 'Testing' &&
     props.version.simulationReport?.successful &&
     !dirty.value &&
-    valid.value,
+    !pending.value &&
+    definitionValid.value,
 );
 const cases = computed(() => props.definition.simulationPolicy?.cases ?? []);
 const simulationFields = computed(() =>
@@ -278,33 +314,105 @@ function selectStep(index: number, stepIndex: number, value: unknown) {
     }
   });
 }
+// 切换版本、退出设计时废弃未完成的操作，不能将旧回包应用到新草稿。
+let generation = 0;
+function resetOperation() {
+  generation++;
+  busy.value = false;
+  actionError.value = '';
+  actionMessage.value = '';
+}
+watch(() => props.version.id, resetOperation, { flush: 'sync' });
+onBeforeUnmount(resetOperation);
+
+function applyVersion(value: WorkflowDefinitionVersion) {
+  const graph = value.lowflowDefinition;
+  if (
+    value.id !== props.version.id ||
+    !graph ||
+    (graph.schemaVersion !== 4 && graph.schemaVersion !== 5) ||
+    graph.schemaVersion !== props.definition.schemaVersion
+  )
+    throw new Error('返回的流程版本与当前设计不一致，请重新打开流程。');
+  const messages =
+    graph.schemaVersion === 5
+      ? validateTaskGraph(graph, true)
+      : validateStateGraph(graph, true);
+  if (messages.length > 0) throw new Error(messages.join('；'));
+  emit('refreshed', value);
+  emit('update:definition', structuredClone(toRaw(graph)));
+}
+
+function saveSimple(check: boolean) {
+  if (
+    !simple.value ||
+    !editable.value ||
+    busy.value ||
+    (check && props.permissions.simulate === false)
+  )
+    return;
+  const id = props.version.id;
+  const token = generation;
+  return run(
+    async () => {
+      const graph = quickForm.value?.build();
+      if (!graph) throw new Error('请先设置审批人。');
+      const errors = validateTaskGraph(graph);
+      if (errors.length > 0) throw new Error(errors.join('；'));
+      const fingerprint = definitionFingerprint(graph);
+      if (
+        !check ||
+        fingerprint !== definitionFingerprint(props.version.lowflowDefinition)
+      ) {
+        const saved = await service.value.saveDraft(
+          id,
+          graph,
+          props.version.optimisticLock,
+        );
+        if (!check || token !== generation) return saved;
+        // 先同步修订号。检查失败后可复用已保存的版本，不覆盖其他人的修改。
+        applyVersion(saved);
+        await nextTick();
+        if (token !== generation) return saved;
+        if (
+          !canSimulate.value ||
+          !simple.value ||
+          definitionFingerprint(props.definition) !== fingerprint
+        )
+          throw new Error('草稿已保存，请核对版本及检查权限后重试。');
+      }
+      if (props.permissions.simulate === false)
+        throw new Error('当前没有试跑权限。');
+      const tested = await service.value.startSimulation(id);
+      if (definitionFingerprint(tested.lowflowDefinition) !== fingerprint)
+        throw new Error('流程已被修改，请重新打开后核对审批安排。');
+      return tested;
+    },
+    check ? '已完成检查，请核对结果。' : '草稿已保存。',
+  );
+}
+
+function continueInDiagram(graph: WorkflowTaskGraph) {
+  emit('update:definition', graph);
+  diagram.value = true;
+}
+
 async function run(
   action: () => Promise<WorkflowDefinitionVersion>,
   message: string,
 ) {
   if (busy.value) return;
+  const token = generation;
   busy.value = true;
   actionError.value = '';
   actionMessage.value = '';
   try {
     const value = await action();
-    if (
-      value.lowflowDefinition?.schemaVersion !==
-        props.definition.schemaVersion ||
-      ![4, 5].includes(value.lowflowDefinition?.schemaVersion ?? 0)
-    )
-      throw new Error('服务端返回的设计格式不匹配，当前设计已保留。');
-    const graph = value.lowflowDefinition as EditableGraph;
-    const messages =
-      graph.schemaVersion === 5
-        ? validateTaskGraph(graph, true)
-        : validateStateGraph(graph, true);
-    if (messages.length > 0) throw new Error(messages.join('；'));
-    emit('refreshed', value);
-    // 编辑缓冲与已通过检查的固定版本快照分开，真实后续编辑不能污染证明基线。
-    emit('update:definition', structuredClone(toRaw(graph)));
+    if (token !== generation) return;
+    applyVersion(value);
     actionMessage.value = message;
   } catch (error) {
+    if (token !== generation) return;
     // 请求层可能抛出结构化业务错误；只展示已脱敏的消息，不展开响应正文。
     if (error instanceof Error) actionError.value = error.message;
     else if (typeof error === 'string') actionError.value = error;
@@ -317,7 +425,7 @@ async function run(
       actionError.value = error.msg;
     else actionError.value = '操作失败，请重试。';
   } finally {
-    busy.value = false;
+    if (token === generation) busy.value = false;
   }
 }
 </script>
@@ -325,12 +433,48 @@ async function run(
 <template>
   <section class="state-workbench">
     <!-- 发布与模拟使用服务端真实版本生命周期，任何编辑都撤销旧证明资格。 -->
+    <Space v-if="quickKey" class="mb-3" wrap>
+      <Button
+        :type="simple ? 'primary' : 'default'"
+        :disabled="busy"
+        @click="diagram = false"
+      >
+        简易审批
+      </Button>
+      <Button
+        :type="simple ? 'default' : 'primary'"
+        :disabled="busy || pending"
+        @click="diagram = true"
+      >
+        复杂流程设计
+      </Button>
+      <Button v-if="pending" :disabled="busy" @click="discardQuickChanges">
+        取消本次设置
+      </Button>
+      <span v-if="pending">需要调整路线时，请点击“生成后继续设计”。</span>
+    </Space>
     <div class="workbench-toolbar">
       <Space wrap>
+        <template v-if="simple">
+          <Button
+            :disabled="busy || (!dirty && !pending)"
+            @click="saveSimple(false)"
+          >
+            保存草稿
+          </Button>
+          <Button
+            v-if="permissions.simulate !== false"
+            type="primary"
+            :loading="busy"
+            @click="saveSimple(true)"
+          >
+            保存并检查
+          </Button>
+        </template>
         <Button
-          v-if="permissions.save !== false"
+          v-if="!simple && permissions.save !== false"
           :loading="busy"
-          :disabled="!editable || !dirty"
+          :disabled="!editable || !dirty || pending"
           @click="
             run(
               () =>
@@ -339,29 +483,31 @@ async function run(
                   definition,
                   version.optimisticLock,
                 ),
-              '草稿已保存，完成设计后执行检查。',
+              '草稿已保存，完成设计后试跑流程。',
             )
           "
         >
           保存草稿
         </Button>
         <Button
-          v-if="permissions.simulate !== false"
+          v-if="!simple && permissions.simulate !== false"
           :loading="busy"
           :disabled="!canSimulate"
           type="primary"
           @click="
             run(
               () => service.startSimulation(version.id),
-              '检查已执行，请查看服务端报告。',
+              '已完成试跑，请查看检查结果。',
             )
           "
         >
-          执行检查
+          试跑流程
         </Button>
         <Popconfirm
           v-if="permissions.publish !== false"
-          title="发布已通过模拟检查的流程版本？"
+          title="确认发布这版流程？新申请将使用这版安排。"
+          ok-text="确认发布"
+          cancel-text="再看看"
           :disabled="!canPublish || busy"
           @confirm="
             run(
@@ -373,7 +519,12 @@ async function run(
           <Button type="primary" :disabled="!canPublish || busy">发布</Button>
         </Popconfirm>
       </Space>
-      <span>修改设计 → 保存草稿 → 执行检查 → 发布</span>
+      <span v-if="simple">{{
+        permissions.simulate === false
+          ? '保存后请有权限的同事检查流程。'
+          : '检查会自动保存并试跑，不会正式发起审批。检查通过后再确认发布。'
+      }}</span>
+      <span v-else>修改设计 → 保存草稿 → 试跑流程 → 发布</span>
     </div>
     <Alert
       v-if="actionError"
@@ -396,8 +547,41 @@ async function run(
       show-icon
       class="mb-3"
     />
+    <WorkflowQuickApproval
+      v-if="simple && definition.schemaVersion === 5"
+      :key="resetKey + quickKey"
+      ref="quickForm"
+      :defaults="
+        businessFields.find(
+          (field) => field.key === definition.businessBinding.stateField,
+        )?.approvalDefaults
+      "
+      :candidates="options.users"
+      :groups="options.groups"
+      :fields="businessFields"
+      @pending="pending = $event"
+      :graph="definition"
+      :disabled="busy"
+      @generated="continueInDiagram"
+    />
+    <p v-if="simple && !pending && cases.length > 0">
+      已生成
+      {{ cases.length }}
+      个试跑场景，包括全部通过和每一步驳回。实际审批人仍须有权查看这张单据。
+    </p>
+    <details v-if="!simple && definition.schemaVersion === 5" class="mb-3">
+      <summary>流程说明</summary>
+      <ol>
+        <li
+          v-for="(line, index) in describeWorkflow(definition, options)"
+          :key="index"
+        >
+          {{ line }}
+        </li>
+      </ol>
+    </details>
     <WorkflowTaskDesigner
-      v-if="definition.schemaVersion === 5"
+      v-if="!simple && definition.schemaVersion === 5"
       :model-value="definition"
       :options="options"
       :readonly="!editable || busy"
@@ -410,7 +594,7 @@ async function run(
       "
     />
     <WorkflowGraphDesigner
-      v-else
+      v-else-if="definition.schemaVersion === 4"
       :model-value="definition"
       :options="options"
       :readonly="!editable || busy"
@@ -422,8 +606,8 @@ async function run(
         }
       "
     />
-    <Collapse class="mt-4">
-      <CollapsePanel key="cases" header="检查用例：验证办理与流转路线">
+    <Collapse v-if="!simple" class="mt-4">
+      <CollapsePanel key="cases" header="试跑场景：看看不同情况下怎么走">
         <p>
           为每条路线配置业务条件值和操作步骤。检查使用服务端隔离引擎，不写正式业务或发送通知。
         </p>
@@ -635,7 +819,7 @@ async function run(
           :message="simulationFormErrors.join('；')"
         />
         <Button :disabled="!editable || busy" @click="addCase">
-          添加检查用例
+          添加试跑场景
         </Button>
       </CollapsePanel>
       <CollapsePanel
@@ -645,13 +829,11 @@ async function run(
         <ul>
           <li v-for="error in errors" :key="error">{{ error }}</li>
         </ul>
-        <p v-if="errors.length === 0">
-          图形设计校验通过，请保存并执行真实引擎检查。
-        </p>
+        <p v-if="errors.length === 0">设计检查通过，请保存草稿并试跑流程。</p>
       </CollapsePanel>
     </Collapse>
     <Alert
-      v-if="version.simulationReport"
+      v-if="version.simulationReport && !pending && !dirty"
       class="mt-4"
       :type="version.simulationReport.successful ? 'success' : 'warning'"
       :message="
@@ -659,7 +841,7 @@ async function run(
       "
       :description="
         version.simulationReport.message ||
-        `覆盖路线 ${version.simulationReport.coveredBranches?.length ?? 0} 条；未覆盖 ${version.simulationReport.uncoveredBranches?.length ?? 0} 条。`
+        `已检查 ${version.simulationReport.coveredBranches?.length ?? 0} 条办理路径，尚未检查 ${version.simulationReport.uncoveredBranches?.length ?? 0} 条。`
       "
       show-icon
     />

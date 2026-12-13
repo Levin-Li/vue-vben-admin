@@ -91,9 +91,9 @@ export function createWorkflowDefinitionCrudConfig(options: {
       },
       {
         key: 'businessObject',
-        label: '业务对象',
+        label: '适用业务',
         type: 'select',
-        placeholder: '全部业务对象',
+        placeholder: '全部适用业务',
         options: options.businessOptions,
         search: true,
         table: false,
@@ -135,7 +135,7 @@ export function createWorkflowDefinitionCrudConfig(options: {
       },
       {
         key: 'businessType',
-        label: '业务对象',
+        label: '适用业务',
         table: true,
         form: false,
         sortable: false,

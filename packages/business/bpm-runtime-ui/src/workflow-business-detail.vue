@@ -12,6 +12,8 @@ import {
   DescriptionsItem as ADescriptionsItem,
 } from 'ant-design-vue';
 
+import { workflowTitle } from './workflow-display';
+
 // 宿主显式注册本地组件；服务端只能返回键，不能下发组件源码或任意地址。
 const props = defineProps<{
   components?: Record<string, Component>;
@@ -36,7 +38,7 @@ function displayValue(value: unknown) {
     <!-- 默认提供具体业务引用和授权摘要，宿主详情用于呈现业务专用布局。 -->
     <ADescriptions :column="1" size="small" bordered>
       <ADescriptionsItem label="业务标题">
-        {{ detail.businessTitle || '—' }}
+        {{ workflowTitle(detail) }}
       </ADescriptionsItem>
       <ADescriptionsItem label="业务类型">
         {{ detail.businessType }}

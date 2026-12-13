@@ -790,7 +790,7 @@ function addOutcomeAction() {
         class="technical-details"
         :open="modelValue.startPolicy?.mode === 'event'"
       >
-        <summary>高级发起设置（由管理员维护）</summary>
+        <summary>更多发起条件（由管理员维护）</summary>
         <label>
           同一事项匹配顺序
           <input

@@ -44,6 +44,7 @@ import {
 } from 'ant-design-vue';
 
 import WorkflowBusinessDetail from './workflow-business-detail.vue';
+import { workflowTitle } from './workflow-display';
 import {
   isWorkflowEmpty,
   validateWorkflowAction,
@@ -462,10 +463,7 @@ function submit() {
 
 <template>
   <section class="levin-workflow-task-panel">
-    <ACard
-      :title="task.businessTitle || task.taskName || '流程待办'"
-      size="small"
-    >
+    <ACard :title="workflowTitle(task)" size="small">
       <template #extra>
         <ATag>
           {{
@@ -485,11 +483,7 @@ function submit() {
         }"
         :components="detailComponents"
       />
-      <AAlert
-        v-else
-        type="info"
-        message="此任务尚未提供可授权查看的业务引用。"
-      />
+      <AAlert v-else type="info" message="暂时无法查看这笔申请的业务详情。" />
       <AAlert
         v-if="task.operationBlockedReason"
         class="mt-3"
@@ -501,13 +495,13 @@ function submit() {
         v-if="task.status === 'Todo' && canComplete === false"
         class="mt-3"
         type="warning"
-        message="当前账号没有办理此任务的API权限；查看业务数据与办理流程分别授权，请联系业务管理员。"
+        message="您暂时没有办理这项审批的权限，请联系业务管理员。"
       />
       <ADescriptions class="mt-3" :column="1" size="small">
-        <ADescriptionsItem label="流程实例">
+        <ADescriptionsItem label="办理编号">
           {{ task.processInstanceId || '—' }}
         </ADescriptionsItem>
-        <ADescriptionsItem label="节点">
+        <ADescriptionsItem label="办理步骤">
           {{ task.taskName || task.taskDefinitionKey || '—' }}
         </ADescriptionsItem>
         <ADescriptionsItem v-if="task.executionStatus" label="执行状态">
@@ -558,7 +552,7 @@ function submit() {
           id="workflow-task-node-fields"
           name="workflowTaskNodeFields"
           data-form-id="workflow-task-node-fields"
-          data-form-name="填写工作流节点字段"
+          data-form-name="填写办理资料"
           layout="vertical"
           @submit.prevent
         >
@@ -723,7 +717,7 @@ function submit() {
           </AFormItem>
           <AFormItem
             v-if="selectedAction.code === 'return'"
-            label="退回节点"
+            label="退回到哪一步"
             required
           >
             <ASelect

@@ -109,11 +109,11 @@ describe('独立发起流程与业务对象启动命令共用', () => {
       expect.objectContaining({ pageIndex: 2 }),
     );
     expect(button('下一页记录')?.attributes('disabled')).toBeUndefined();
-    expect(wrapper.text()).toContain('当前页没有有权查看的业务记录');
+    expect(wrapper.text()).toContain('本页没有可查看的单据');
     wrapper.unmount();
   });
 
-  it('状态图选择业务记录绑定具体定义，平台全局目录不伪造租户', async () => {
+  it('状态图选择对应的单据绑定具体定义，平台全局目录不伪造租户', async () => {
     const { wrapper, api } = setup();
     await flushPromises();
     api.manualStarts.mockResolvedValue({
@@ -211,7 +211,7 @@ describe('独立发起流程与业务对象启动命令共用', () => {
     ]);
     await choose(second.wrapper);
     expect(second.button('发起流程')).toBeUndefined();
-    expect(second.wrapper.text()).toContain('由事件触发');
+    expect(second.wrapper.text()).toContain('系统自动发起');
     expect(second.api.start).not.toHaveBeenCalled();
     second.wrapper.unmount();
   });
@@ -238,10 +238,8 @@ describe('独立发起流程与业务对象启动命令共用', () => {
     expect(api.eligibility).not.toHaveBeenCalled();
     await wrapper.setProps({ canStart: false });
     await flushPromises();
-    expect(wrapper.text()).toContain(
-      '当前没有查询手动流程目录或发起流程的权限',
-    );
-    expect(wrapper.find('[aria-label="选择手动流程"]').exists()).toBe(false);
+    expect(wrapper.text()).toContain('你没有查看可办事项或发起申请的权限');
+    expect(wrapper.find('[aria-label="选择要办的事项"]').exists()).toBe(false);
     wrapper.unmount();
   });
 
@@ -296,7 +294,7 @@ describe('独立发起流程与业务对象启动命令共用', () => {
     wrapper.getComponent(Select).vm.$emit('search', '中');
     wrapper.getComponent(Select).vm.$emit('search', '旧');
     await nextTick();
-    expect(wrapper.text()).not.toContain('2. 选择业务记录');
+    expect(wrapper.text()).not.toContain('2. 选择对应的单据');
     expect(api.manualStarts).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(250);
     api.manualStarts.mockResolvedValueOnce({

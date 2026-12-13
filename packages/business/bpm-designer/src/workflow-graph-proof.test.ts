@@ -22,7 +22,13 @@ vi.mock('@levin/admin-framework', () => ({
   },
   UserOrgSelector: {
     name: 'UserOrgSelector',
-    props: ['modelValue', 'disabled', 'selectedRecords'],
+    props: [
+      'modelValue',
+      'disabled',
+      'selectedRecords',
+      'userSearchApi',
+      'resolveRecords',
+    ],
     template: '<div />',
   },
 }));
@@ -162,7 +168,7 @@ describe('固定版本模拟证明与查看状态', () => {
         .findAllComponents(Button)
         .find((item) => item.text().replaceAll(/\s/g, '') === text);
     expect(button('保存草稿')?.props('disabled')).toBe(true);
-    await button('执行检查')?.trigger('click');
+    await button('试跑流程')?.trigger('click');
     await flushPromises();
     expect(button('发布')?.props('disabled')).toBe(false);
     expect(model.value).not.toBe(current.value.lowflowDefinition);
@@ -234,6 +240,9 @@ describe('任务图工作台证明边界', () => {
       lowflowDefinition: structuredClone(graph),
       simulationReport: { successful: true },
     });
+    const staff = ref([
+      { id: 'alice', label: '部门经理', kind: 'user' as const },
+    ]);
     const model = ref<WorkflowTaskGraph>(structuredClone(graph));
     const service = new WorkflowDesignerService();
     vi.spyOn(service, 'saveDraft').mockRejectedValue({
@@ -246,6 +255,7 @@ describe('任务图工作台证明边界', () => {
           version: current.value,
           service,
           options: {
+            users: staff.value,
             stateBusinessObjects: [
               {
                 entityKey: 'example.Order',
@@ -279,6 +289,33 @@ describe('任务图工作台证明边界', () => {
     expect(button('保存草稿')?.props('disabled')).toBe(true);
     expect(button('发布')?.props('disabled')).toBe(false);
     expect(model.value.variables).toEqual({});
+    expect(wrapper.text()).toContain('简易审批');
+    const picker = wrapper.findComponent({ name: 'UserOrgSelector' });
+    const search = picker.props('userSearchApi');
+    expect(await search({ keyword: '经理' })).toEqual([
+      { id: 'alice', name: '部门经理' },
+    ]);
+    expect(await search({ keyword: '其他' })).toEqual([]);
+    staff.value = [];
+    await flushPromises();
+    expect(
+      await wrapper
+        .findComponent({ name: 'UserOrgSelector' })
+        .props('userSearchApi')({ keyword: '经理' }),
+    ).toEqual([]);
+    staff.value = [{ id: 'alice', label: '部门经理', kind: 'user' }];
+    await flushPromises();
+    wrapper
+      .findComponent({ name: 'UserOrgSelector' })
+      .vm.$emit('update:modelValue', 'alice');
+    await flushPromises();
+    expect(button('发布')?.props('disabled')).toBe(true);
+    expect(button('复杂流程设计')?.props('disabled')).toBe(true);
+    await button('取消本次设置')?.trigger('click');
+    await flushPromises();
+    await button('复杂流程设计')?.trigger('click');
+    await flushPromises();
+    expect(button('发布')?.props('disabled')).toBe(false);
     wrapper
       .findAllComponents(Input)
       .find((input) => input.props('value') === '开始')
@@ -295,6 +332,181 @@ describe('任务图工作台证明边界', () => {
     expect(wrapper.text()).toContain('草稿修订已改变，请刷新后重试。');
     expect(model.value.nodes[0]?.name).toBe('开始申请');
     expect(button('保存草稿')?.props('disabled')).toBe(false);
+    wrapper.unmount();
+  });
+});
+
+describe('简易审批连续检查', () => {
+  function setup() {
+    const graph = createTaskGraph(
+      definition().businessBinding,
+      'quick',
+      '请假',
+    );
+    const model = ref(graph);
+    const version = ref<WorkflowDefinitionVersion>({
+      id: 'v1',
+      lifecycle: 'Draft',
+      optimisticLock: 7,
+      lowflowDefinition: structuredClone(graph),
+    });
+    const service = new WorkflowDesignerService();
+    const save = vi
+      .spyOn(service, 'saveDraft')
+      .mockImplementation(async (id, body) => ({
+        id,
+        lifecycle: 'Draft' as const,
+        optimisticLock: 8,
+        lowflowDefinition: structuredClone(body),
+      }));
+    const check = vi
+      .spyOn(service, 'startSimulation')
+      .mockImplementation(async () => ({
+        ...version.value,
+        lifecycle: 'Testing' as const,
+        simulationReport: { successful: true },
+      }));
+    const publish = vi.spyOn(service, 'publishAfterSimulation');
+    const simulate = ref(true);
+    const wrapper = mount(
+      defineComponent({
+        setup: () => () =>
+          h(WorkflowDefinitionWorkbench, {
+            definition: model.value,
+            version: version.value,
+            service,
+            permissions: { simulate: simulate.value },
+            options: {
+              users: [{ id: 'alice', kind: 'user', label: '李经理' }],
+              stateBusinessObjects: [
+                {
+                  entityKey: 'example.Order',
+                  title: '请假单',
+                  provider: 'demo',
+                  selectable: true,
+                  fields: [
+                    {
+                      key: 'state',
+                      title: '状态',
+                      type: 'string',
+                      stateFieldAllowed: true,
+                      nullable: false,
+                      approvalDefaults: {
+                        approved: 'Done',
+                        rejected: 'Draft',
+                        readableFields: ['reason', 'secret'],
+                      },
+                    },
+                    {
+                      key: 'reason',
+                      title: '申请事由',
+                      type: 'string',
+                      stateFieldAllowed: false,
+                      nullable: true,
+                    },
+                  ],
+                },
+              ],
+            },
+            onRefreshed: (value: WorkflowDefinitionVersion) => {
+              version.value = value;
+            },
+            'onUpdate:definition': (value) => {
+              if (value.schemaVersion === 5) model.value = value;
+            },
+          }),
+      }),
+    );
+    const button = (name: string) =>
+      wrapper
+        .findAllComponents(Button)
+        .find((item) => item.text().replaceAll(/\s/g, '') === name);
+    wrapper
+      .findComponent({ name: 'UserOrgSelector' })
+      .vm.$emit('update:modelValue', 'alice');
+    return { button, wrapper, save, check, publish, version, simulate };
+  }
+  it('只带入可选内容，按修订号保存再试跑，发布仍须确认', async () => {
+    const { button, wrapper, save, check, publish } = setup();
+    await flushPromises();
+    expect(wrapper.text()).toContain('申请事由');
+    await button('保存并检查')?.trigger('click');
+    await flushPromises();
+    expect(save).toHaveBeenCalledWith(
+      'v1',
+      expect.objectContaining({
+        nodes: expect.arrayContaining([
+          expect.objectContaining({ readableFields: ['reason'] }),
+        ]),
+      }),
+      7,
+    );
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(button('发布')?.props('disabled')).toBe(false);
+    expect(publish).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+  it('试跑失败保留草稿，可单独重试，不重复保存', async () => {
+    const { button, wrapper, save, check, version } = setup();
+    check.mockRejectedValueOnce(new Error('暂时无法检查'));
+    await flushPromises();
+    await button('保存并检查')?.trigger('click');
+    await flushPromises();
+    expect(version.value.optimisticLock).toBe(8);
+    expect(wrapper.text()).toContain('暂时无法检查');
+    expect(button('发布')?.props('disabled')).toBe(true);
+    await button('保存并检查')?.trigger('click');
+    await flushPromises();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(check).toHaveBeenCalledTimes(2);
+    wrapper.unmount();
+  });
+  it('保存冲突不试跑，无试跑权限仍可独立保存', async () => {
+    const { button, wrapper, save, check, simulate } = setup();
+    save.mockRejectedValueOnce(new Error('草稿已变化'));
+    await flushPromises();
+    await button('保存并检查')?.trigger('click');
+    await flushPromises();
+    expect(check).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain('草稿已变化');
+    simulate.value = false;
+    await flushPromises();
+    expect(button('保存并检查')).toBeUndefined();
+    await button('保存草稿')?.trigger('click');
+    await flushPromises();
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(check).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+  it('切换后丢弃原版本的保存结果，不为新版本发起试跑', async () => {
+    const { button, wrapper, save, check, version } = setup();
+    let finish!: (value: WorkflowDefinitionVersion) => void;
+    save.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    await flushPromises();
+    await button('保存并检查')?.trigger('click');
+    const prior = version.value;
+    version.value = { ...prior, id: 'another' };
+    await flushPromises();
+    finish(prior);
+    await flushPromises();
+    expect(version.value.id).toBe('another');
+    expect(check).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+  it('准备复杂流程时沿用生成的步骤，不保存、不试跑', async () => {
+    const { button, wrapper, save, check } = setup();
+    await flushPromises();
+    await button('生成后继续设计')?.trigger('click');
+    await flushPromises();
+    expect(button('试跑流程')).toBeDefined();
+    expect(button('保存并检查')).toBeUndefined();
+    expect(save).not.toHaveBeenCalled();
+    expect(check).not.toHaveBeenCalled();
     wrapper.unmount();
   });
 });

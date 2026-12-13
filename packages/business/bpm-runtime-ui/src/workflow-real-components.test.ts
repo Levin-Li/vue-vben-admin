@@ -71,7 +71,7 @@ describe('运行时公开组件独立挂载', () => {
     expect(api.todo).toHaveBeenLastCalledWith(
       expect.objectContaining({
         cursor: undefined,
-        timeFrom: expect.any(String),
+        timeFrom: undefined,
       }),
     );
 
@@ -87,7 +87,7 @@ describe('运行时公开组件独立挂载', () => {
       expect.objectContaining({
         cursor: undefined,
         keyword: '合同',
-        timeFrom: expect.any(String),
+        timeFrom: undefined,
       }),
     );
 
@@ -131,7 +131,7 @@ describe('运行时公开组件独立挂载', () => {
       expect.objectContaining({
         cursor: undefined,
         keyword: undefined,
-        timeFrom: expect.any(String),
+        timeFrom: undefined,
       }),
     );
     wrapper.unmount();
@@ -176,7 +176,7 @@ describe('运行时公开组件独立挂载', () => {
       expect.objectContaining({
         cursor: 'next-1',
         size: 20,
-        timeFrom: expect.any(String),
+        timeFrom: undefined,
       }),
     );
     expect(wrapper.text()).toContain('后续任务');
@@ -187,7 +187,7 @@ describe('运行时公开组件独立挂载', () => {
       expect.objectContaining({
         cursor: undefined,
         size: 20,
-        timeFrom: expect.any(String),
+        timeFrom: undefined,
       }),
     );
     expect(wrapper.text()).toContain('第 1 页 · 本页 0 条');
@@ -246,7 +246,7 @@ describe('运行时公开组件独立挂载', () => {
       expect.objectContaining({
         cursor: undefined,
         size: 20,
-        timeFrom: expect.any(String),
+        timeFrom: undefined,
       }),
     );
     wrapper.vm.refresh();
@@ -256,7 +256,7 @@ describe('运行时公开组件独立挂载', () => {
       expect.objectContaining({
         cursor: undefined,
         size: 20,
-        timeFrom: expect.any(String),
+        timeFrom: undefined,
       }),
     );
     expect(wrapper.text()).toContain('第 1 页');

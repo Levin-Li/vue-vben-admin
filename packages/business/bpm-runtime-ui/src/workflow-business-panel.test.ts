@@ -223,9 +223,9 @@ describe('业务流程资格与发起', () => {
     await flushPromises();
     const button = wrapper
       .findAll('button')
-      .find((item) => item.text() === '由事件触发');
+      .find((item) => item.text() === '系统自动发起');
     expect(button).toBeUndefined();
-    expect(wrapper.text()).toContain('由事件触发');
+    expect(wrapper.text()).toContain('系统自动发起');
     expect(api.start).not.toHaveBeenCalled();
   });
 
@@ -593,6 +593,75 @@ describe('业务对象发起权限', () => {
       wrapper.findAll('button').some((button) => button.text() === '发起流程'),
     ).toBe(false);
     expect(api.start).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+});
+
+describe('业务记录的拒绝意见', () => {
+  it('仅在有实例权限且点击时读取，换单后忽略旧响应', async () => {
+    let finish: (value: unknown) => void = () => {};
+    const instance = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      )
+      .mockResolvedValue({
+        instanceId: 'p2',
+        timeline: [{ action: 'reject', comment: '补比价单' }],
+      });
+    const api = {
+      history: vi.fn().mockImplementation(async ({ businessId }) => [
+        {
+          instanceId: `p${businessId}`,
+          businessId,
+          definitionName: '采购审批',
+          outcome: 'Rejected',
+          status: 'Completed',
+        },
+      ]),
+      instance,
+    };
+    const wrapper = shallowMount(WorkflowBusinessPanel, {
+      props: {
+        businessReference: { businessId: '1', businessType: 'purchase' },
+        showEligibility: false,
+        service: api as unknown as WorkflowRuntimeService,
+      },
+      global: { stubs },
+    });
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('查看拒绝意见');
+    await wrapper.setProps({ canReadInstance: true });
+    await flushPromises();
+    expect(instance).not.toHaveBeenCalled();
+    const read = async () => {
+      const button = wrapper
+        .findAll('button')
+        .find((b) => b.text() === '查看拒绝意见');
+      expect(button).toBeDefined();
+      await button?.trigger('click');
+    };
+    await read();
+    expect(instance).toHaveBeenCalledWith('p1');
+    await wrapper.setProps({
+      businessReference: { businessId: '2', businessType: 'purchase' },
+    });
+    await flushPromises();
+    finish({
+      instanceId: 'p1',
+      timeline: [{ action: 'reject', comment: '前单意见' }],
+    });
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('前单意见');
+    await read();
+    await flushPromises();
+    expect(wrapper.text()).toContain('补比价单');
+    await wrapper.setProps({ canReadInstance: false });
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('补比价单');
     wrapper.unmount();
   });
 });

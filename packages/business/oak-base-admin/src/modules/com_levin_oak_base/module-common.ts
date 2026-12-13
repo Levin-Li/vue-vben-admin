@@ -3,8 +3,8 @@ import type { AdminFrontendModule } from '@levin/admin-framework';
 import type { RouteRecordRaw } from 'vue-router';
 
 import type { CreateOakBaseAdminCrudRoutesOptions } from './admin-crud';
-import { registerCrudHelpAction } from '@levin/admin-framework/framework-commons/shared/crud-help-action';
-import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
+
+import { defineAsyncComponent } from 'vue';
 
 import {
   addLayoutHeaderExtensionAreaItem,
@@ -12,29 +12,30 @@ import {
   registerAdminAgentModelTransport,
   registerAdminAgentSkills,
 } from '@levin/admin-framework';
+import { registerCrudHelpAction } from '@levin/admin-framework/framework-commons/shared/crud-help-action';
+import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
+import { registerProfileArrangements } from '@levin/admin-framework/framework-commons/shared/profile-arrangements';
 
 import { packageVersion } from '../../../package-version.mjs';
 import { createOakBaseAdminCrudRoutes } from './admin-crud';
 import { adminAgentSkills } from './agent-admin-skills';
 import { agentApiCatalogSkill } from './agent-api-catalog-skill';
-import { generatedBusinessSkills } from './agent-generated-business-skills';
 import { contentAgentSkills } from './agent-content-skills';
 import { customerAgentSkills } from './agent-customer-skills';
 import { financeAgentSkills } from './agent-finance-skills';
+import { generatedBusinessSkills } from './agent-generated-business-skills';
 import { messageAgentSkills } from './agent-message-skills';
 import { oakBaseAgentSkills } from './agent-skills';
 import { workflowAgentSkills } from './agent-workflow-skills';
 import { OAK_BASE_API_MODULE, OAK_BASE_MODULE_NAME } from './api-module';
 import { oakBrowserAgentTransport } from './api/ai-browser-agent-service';
-import { ticketService } from './api/ticket-service';
 import { registerOakSessionDirectories } from './api/session-directories';
+import { ticketService } from './api/ticket-service';
 import { oakBaseAdminBackendRouteMappings } from './backend-route-mappings';
 import GlobalPlatformDomainSelector from './global-platform-domain-selector.vue';
 import { oakBaseAdminLocales } from './locales';
 import { oakBaseAdminPageMap } from './page-map';
 import { oakBaseQueryConfigLoaders } from './query-config-loaders';
-import { ticketHelpContext } from './views/ticket-workbench/help-context';
-import { captureVisiblePage } from './views/ticket-workbench/capture-page';
 import {
   aclTestRoute,
   helpCenterRoute,
@@ -42,6 +43,8 @@ import {
   oakBaseAdminHomeRoute,
   oakBaseAdminRoutes,
 } from './routes';
+import { captureVisiblePage } from './views/ticket-workbench/capture-page';
+import { ticketHelpContext } from './views/ticket-workbench/help-context';
 
 export interface CreateOakBaseAdminModuleOptions {
   crud?: CreateOakBaseAdminCrudRoutesOptions | false;
@@ -69,6 +72,11 @@ export function createOakBaseAdminModuleWithContract(
     queryConfigLoaders: oakBaseQueryConfigLoaders,
     routes,
     setup: (context) => {
+      registerProfileArrangements(
+        defineAsyncComponent(
+          () => import('./views/user/approval-arrangements.vue'),
+        ),
+      );
       // 标准 CRUD 的帮助动作由业务模块注册，框架不依赖工单实现。
       let captureInFlight = false;
       registerCrudHelpAction({
@@ -166,4 +174,3 @@ function withOakBaseAdminHomeRoute(routes: RouteRecordRaw[]) {
       : route,
   );
 }
-

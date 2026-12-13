@@ -174,7 +174,7 @@ describe('workflowTaskPanel', () => {
       },
       global: { stubs: actionStubs },
     });
-    expect(wrapper.text()).toContain('没有办理此任务的API权限');
+    expect(wrapper.text()).toContain('没有办理这项审批的权限');
     expect(
       wrapper.findAll('button').some((item) => item.text() === '通过'),
     ).toBe(false);

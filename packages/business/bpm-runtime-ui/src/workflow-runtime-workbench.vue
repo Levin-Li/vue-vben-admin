@@ -39,6 +39,7 @@ import {
   TimelineItem as ATimelineItem,
 } from 'ant-design-vue';
 
+import { workflowTitle } from './workflow-display';
 import WorkflowInstanceOperations from './workflow-instance-operations.vue';
 import {
   createPersonalWorkflowCrudConfig,
@@ -145,9 +146,13 @@ const loading = ref(false);
 type TabKey = 'copied' | 'done' | 'started' | 'todo';
 const searchText = ref('');
 const selectedFlow = ref<string>();
-const period = ref<WorkflowPersonalPeriod>('halfYear');
+// 未办结任务按原始创建日期查询，今天交接的旧任务也必须能在默认列表找到。
+function defaultPeriod(): WorkflowPersonalPeriod {
+  return activeKey.value === 'todo' ? 'all' : 'halfYear';
+}
+const period = ref<WorkflowPersonalPeriod>(defaultPeriod());
 const filters = ref<WorkflowRuntimePageQuery>({
-  timeFrom: personalPeriodStart('halfYear'),
+  timeFrom: personalPeriodStart(period.value),
 });
 const flowOptions = ref<WorkflowOption[]>([]);
 const flowKeyword = ref('');
@@ -226,7 +231,7 @@ watch(activeKey, () => {
   ++refreshVersion;
   loading.value = false;
   clearSelection();
-  // 切换分栏时重新按默认半年查询，旧页、候选和迟到响应不能进入当前分栏。
+  // 切换分栏时恢复各自的时间范围，旧页、候选和迟到响应不能进入当前分栏。
   resetFilters();
   void loadTarget();
 });
@@ -234,7 +239,7 @@ watch(activeKey, () => {
 function resetFilters() {
   searchText.value = '';
   selectedFlow.value = undefined;
-  period.value = 'halfYear';
+  period.value = defaultPeriod();
   flowOptions.value = [];
   flowCursor.value = undefined;
   flowHasMore.value = false;
@@ -740,7 +745,7 @@ async function sendCopy() {
     copyRecipients.value = [];
     await refresh();
   } catch (error) {
-    errorMessage.value = '发送抄送失败，请检查当前实例及接收人权限。';
+    errorMessage.value = '抄送失败，请检查这次申请和收件人的权限。';
     emit('error', error);
   } finally {
     sendingCopy.value = false;
@@ -968,9 +973,13 @@ defineExpose({ refresh });
     />
     <!-- 搜索只传给服务端，候选继续读取不会仅局限于当前结果页。 -->
     <div class="vben-crud-section workflow-workbench-search">
-      <AForm id="workflow-workbench-search" name="workflow-workbench-search"
-        data-form-id="workflow-workbench-search" data-form-name="工作流工作台查询"
-        :label-col="{ style: { width: '88px' } }">
+      <AForm
+        id="workflow-workbench-search"
+        name="workflow-workbench-search"
+        data-form-id="workflow-workbench-search"
+        data-form-name="工作流工作台查询"
+        :label-col="{ style: { width: '88px' } }"
+      >
         <div class="workflow-workbench-search-grid">
           <AForm.Item label="关键词" class="mb-0 min-w-0">
             <AInput
@@ -1033,7 +1042,7 @@ defineExpose({ refresh });
         >
           <template #row-actions="{ record }">
             <AButton
-              :aria-label="`查看${record.businessTitle || record.taskName || record.taskId || record.purposeKey || '流程'}${tab.key === 'started' ? '实例' : tab.key === 'copied' ? '抄送实例' : ''}`"
+              :aria-label="`查看${workflowTitle(record)}${tab.key === 'started' ? '实例' : tab.key === 'copied' ? '抄送实例' : ''}`"
               size="small"
               type="link"
               @click="openListRecord(tab.key, record)"
@@ -1194,13 +1203,11 @@ defineExpose({ refresh });
         <ACol :span="24" class="mt-4">
           <ACard
             size="small"
-            :title="activeKey === 'copied' ? '抄送实例详情' : '流程实例详情'"
+            :title="activeKey === 'copied' ? '抄送详情' : '办理详情'"
           >
             <!-- 实例只读详情只呈现服务端授权的固定事实，不补造任务动作。 -->
             <h3>
-              {{
-                selectedInstance.businessTitle || selectedInstance.purposeKey
-              }}
+              {{ workflowTitle(selectedInstance) }}
             </h3>
             <AAlert
               v-if="selectedInstance.operationBlockedReason"
@@ -1239,7 +1246,10 @@ defineExpose({ refresh });
               @completed="operationCompleted"
               @error="emit('error', $event)"
             />
-            <p>实例：{{ selectedInstance.instanceId }}</p>
+            <details>
+              <summary>办理编号</summary>
+              {{ selectedInstance.instanceId }}
+            </details>
             <p>
               执行：{{
                 workflowStatusLabel(

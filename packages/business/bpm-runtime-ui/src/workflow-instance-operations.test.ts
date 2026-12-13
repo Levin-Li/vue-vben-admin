@@ -71,7 +71,7 @@ describe('实例撤回终止与接管操作', () => {
     await flushPromises();
     expect(wrapper.text()).toContain('网络提交结果未知');
     expect(wrapper.get('textarea').attributes('disabled')).toBeDefined();
-    await button(wrapper, '重试原命令').trigger('click');
+    await button(wrapper, '重新提交').trigger('click');
     await flushPromises();
     expect(value.execute).toHaveBeenNthCalledWith(
       1,

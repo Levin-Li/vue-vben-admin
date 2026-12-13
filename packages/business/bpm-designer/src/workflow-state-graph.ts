@@ -228,6 +228,13 @@ export function validateStateGraph(
 
 /** 已部署业务目录由服务端按真实 CRUD 权限筛选，动态来源保留统一标识。 */
 export interface WorkflowBusinessObjectField {
+  /** 业务方对该状态字段明示的建议，只用于新建简易审批。 */
+  approvalDefaults?: {
+    approved?: WorkflowStateValue;
+    readableFields?: string[];
+    rejected?: WorkflowStateValue;
+    submitted?: WorkflowStateValue;
+  };
   bound?: boolean;
   boundDefinitionId?: string;
   boundDefinitionName?: string;

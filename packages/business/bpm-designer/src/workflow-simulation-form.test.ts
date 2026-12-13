@@ -228,7 +228,7 @@ describe('模拟办理步骤表单', () => {
     expect(
       wrapper
         .findAllComponents(Button)
-        .find((button) => button.text() === '执行检查')
+        .find((button) => button.text() === '试跑流程')
         ?.props('disabled'),
     ).toBe(true);
     form.findComponent(InputNumber).vm.$emit('update:value', 0);
@@ -264,7 +264,7 @@ describe('模拟办理步骤表单', () => {
     expect(
       wrapper
         .findAllComponents(Button)
-        .find((button) => button.text() === '执行检查')
+        .find((button) => button.text() === '试跑流程')
         ?.props('disabled'),
     ).toBe(false);
   });
@@ -325,7 +325,7 @@ describe('模拟办理步骤表单', () => {
       expect(
         wrapper
           .findAllComponents(Button)
-          .find((button) => button.text() === '执行检查')
+          .find((button) => button.text() === '试跑流程')
           ?.props('disabled'),
       ).toBe(!allowed);
       expect(wrapper.text().includes('第 1 步请选择办理状态')).toBe(!allowed);

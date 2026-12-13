@@ -11,6 +11,7 @@ import {
   moduleFetchEnumOptions,
   moduleFetchOptions,
 } from '../api-module';
+import { askBeforeDisabling, confirmDisableReview } from './disable-review';
 
 function withOptionSearchParams(
   defaultParams: Record<string, any>,
@@ -94,6 +95,9 @@ const userIdentityGetterField = {
 };
 
 export const userPageCrudConfig: CrudPageConfig = {
+  confirmUpdate: async (values, original) =>
+    original.enable === false ||
+    confirmDisableReview(values, askBeforeDisabling),
   apiBase: '/User',
   domainObject: true,
   apiModuleBase: OAK_BASE_API_MODULE,

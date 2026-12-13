@@ -6299,6 +6299,16 @@ async function handleSubmit() {
           : (created ?? ''),
       );
     } else {
+      if (props.config.confirmUpdate) {
+        const original = editingRecord.value;
+        if (
+          !original ||
+          !(await props.config.confirmUpdate(finalPayload, original))
+        )
+          return;
+        dataAttrAccess.assertCheckpoint(assignmentCheckpoint);
+        if (editingRecord.value !== original) return;
+      }
       const result = await (props.config.apiService?.update &&
       !props.config.updatePath
         ? props.config.apiService.update(finalPayload)
@@ -8218,6 +8228,17 @@ async function updateBooleanEnableField(
       record,
     );
 
+    if (props.config.confirmUpdate) {
+      const confirmed = await props.config.confirmUpdate(payload, {
+        ...record,
+        [fieldKey]: previousValue,
+      });
+      if (!confirmed) {
+        record[fieldKey] = previousValue;
+        return;
+      }
+      await dataAttrAccess.ensure('update');
+    }
     dataAttrAccess.assertInput('update', payload);
     const result = await (props.config.apiService?.update &&
     !props.config.updatePath

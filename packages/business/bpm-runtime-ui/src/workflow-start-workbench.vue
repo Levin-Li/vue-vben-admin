@@ -239,16 +239,16 @@ onBeforeUnmount(() => {
     <AAlert
       v-if="!canReadCatalog || !canStart"
       type="info"
-      message="当前没有查询手动流程目录或发起流程的权限。"
+      message="你没有查看可办事项或发起申请的权限。"
     />
     <!-- 下拉选项由服务端按关键词和授权范围分页提供。 -->
     <CrudLayout
       v-else
       form-id="workflow-start-catalog"
-      form-name="选择手动流程"
+      form-name="选择要办的事项"
     >
       <template #toolbar>
-        <h2 class="mr-auto font-medium">1. 选择手动流程</h2>
+        <h2 class="mr-auto font-medium">1. 选择要办的事项</h2>
         <AButton :loading="catalogLoading" @click="loadCatalog()">
           刷新流程
         </AButton>
@@ -258,8 +258,8 @@ onBeforeUnmount(() => {
         :loading="catalogLoading"
         :options="catalogOptions"
         :filter-option="false"
-        aria-label="选择手动流程"
-        placeholder="搜索并选择流程"
+        aria-label="选择要办的事项"
+        placeholder="按名称查找要办的事项"
         class="w-full"
         show-search
         allow-clear
@@ -271,7 +271,7 @@ onBeforeUnmount(() => {
             :description="
               catalogError
                 ? '流程加载失败，请刷新重试。'
-                : '当前没有有权发起的手动流程。'
+                : '暂时没有可以发起的申请。'
             "
           >
             <AButton v-if="catalogError" size="small" @click="loadCatalog()">
@@ -304,10 +304,10 @@ onBeforeUnmount(() => {
     <CrudLayout
       v-if="selectedPurpose"
       form-id="workflow-start-records"
-      form-name="选择业务记录"
+      form-name="选择对应的单据"
     >
       <template #toolbar>
-        <h2 class="mr-auto font-medium">2. 选择业务记录</h2>
+        <h2 class="mr-auto font-medium">2. 选择对应的单据</h2>
         <AButton
           v-if="canReadRecords"
           :loading="recordsLoading"
@@ -319,7 +319,7 @@ onBeforeUnmount(() => {
       <AAlert
         v-if="!canReadRecords"
         type="info"
-        message="当前没有查询流程业务记录的权限。"
+        message="你没有查看相关单据的权限。"
       />
       <template v-else>
         <ATable
@@ -332,15 +332,15 @@ onBeforeUnmount(() => {
               `${item.businessType}:${item.businessId}`
           "
         >
-          <ATable.Column title="业务记录" key="businessTitle">
+          <ATable.Column title="单据名称" key="businessTitle">
             <template #default="{ record: item }">
-              {{ item.businessTitle || '未命名业务记录' }}
+              {{ item.businessTitle || '未命名单据' }}
             </template>
           </ATable.Column>
           <ATable.Column title="操作" key="actions" fixed="right" :width="160">
             <template #default="{ record: item }">
               <AButton
-                :aria-label="`选择记录${item.businessTitle || '未命名业务记录'}`"
+                :aria-label="`选择记录${item.businessTitle || '未命名单据'}`"
                 :disabled="!canReadEligibility"
                 :type="selectedRecord === item ? 'primary' : 'link'"
                 @click="selectRecord(item)"
@@ -353,8 +353,8 @@ onBeforeUnmount(() => {
             <AEmpty
               :description="
                 recordsError
-                  ? '业务记录加载失败，请刷新重试。'
-                  : '当前页没有有权查看的业务记录。'
+                  ? '未能加载单据，请刷新重试。'
+                  : '本页没有可查看的单据。'
               "
             >
               <AButton v-if="recordsError" size="small" @click="loadRecords()">

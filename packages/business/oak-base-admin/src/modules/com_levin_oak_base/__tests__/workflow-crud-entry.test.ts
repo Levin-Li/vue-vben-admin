@@ -187,6 +187,47 @@ describe('原业务页通用流程入口', () => {
     denied.unmount();
   });
 
+  it.each([
+    [1, false, true],
+    [1, true, false],
+    [2, false, false],
+  ] as const)(
+    '单据有 %i 个事项、还有下一页 %s 时仅在确定唯一时预选',
+    async (count, hasMore, selected) => {
+      state.catalog.mockResolvedValue([]);
+      state.objects.mockResolvedValue(['data-model:expense']);
+      state.manualStarts.mockResolvedValue({
+        items: Array.from({ length: count }, (_, i) => ({
+          purposeKey: `apply${i}`,
+          definitionName: `报销申请${i}`,
+          businessType: 'data-model:expense',
+          contractVersion: 'task-graph-v5',
+        })),
+        hasMore,
+        pageIndex: 1,
+      });
+      const wrapper = mount(WorkflowCrudEntry, {
+        props: {
+          config: { title: '报销', apiBase: '/DataModel/expense', fields: [] },
+          stateBusinessType: 'data-model:expense',
+          canReadRecord: true,
+        },
+        slots: {
+          default: ({ open }: any) =>
+            h('button', { onClick: () => open(record, reload) }, '查看'),
+        },
+      });
+      await flushPromises();
+      await wrapper.get('button').trigger('click');
+      await flushPromises();
+      expect(
+        wrapper.findComponent({ name: 'WorkflowBusinessPanel' }).exists(),
+      ).toBe(selected);
+      expect(reload).not.toHaveBeenCalled();
+      wrapper.unmount();
+    },
+  );
+
   it('按当前记录一次加载关联流程并使用标签切换', async () => {
     state.catalog.mockResolvedValue([]);
     state.objects.mockResolvedValue(['com.example.Address']);
