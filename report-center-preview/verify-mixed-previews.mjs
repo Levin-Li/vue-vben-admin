@@ -10,7 +10,11 @@ const stages = JSON.parse(Buffer.concat(chunks).toString('utf8'));
 const files = process.argv[2] === '--files';
 const marker = stages[0].orgName;
 const daily = process.argv[2] === '--daily';
-if (daily) {
+const fields = process.argv[2] === '--fields';
+if (fields) {
+  assert.deepEqual(stages.map((item) => item.scenario), ['full', 'limited', 'ordinary-all',
+    'ordinary-rank', 'distinct-all', 'distinct-rank', 'granted', 'revoked']);
+} else if (daily) {
   assert.deepEqual(stages.map((item) => item.scenario), ['today', 'missing']);
 } else if (files) {
   assert.ok([2, 4].includes(stages.length));
@@ -82,6 +86,38 @@ try {
   await page.goto(origin + '/mixed.html');
   await page.waitForFunction(() => typeof window.renderReport === 'function');
   for (const fixture of stages) {
+    if (fields) {
+      step = fixture.scenario;
+      const grouped = /^(ordinary|distinct)-/.test(step);
+      const full = step === 'full' || step === 'granted';
+      const original = stages[0].table.rows[0];
+      assert.equal(original.length, 3);
+      const columns = grouped ? ['组织类型', '组织简称（计数）']
+        : ['组织标识', '组织名称', '负责人用户标识'].slice(0, full ? 3 : 2);
+      const expected = grouped ? [['公司', '1'], ['公司', '0']] : [original.slice(0, columns.length)];
+      assert.deepEqual(fixture.page.components[0].columns, columns);
+      assert.deepEqual(fixture.tableExport.columns, columns);
+      assert.deepEqual(fixture.table.rows, expected);
+      assert.deepEqual(fixture.tableExport.rows, expected);
+      if (!full) {
+        assert.ok(!JSON.stringify(fixture).includes('负责人用户标识'));
+        assert.ok(!JSON.stringify(fixture).includes(original[2]));
+      }
+      await page.evaluate((data) => window.renderReport(data, null), fixture);
+      const card = page.locator('.report-card').first();
+      await expect.poll(() => visibleRows(card)).toEqual(expected);
+      if (grouped) {
+        await expect(card.locator('canvas, [_echarts_instance_] svg').first()).toBeVisible();
+        const restricted = page.locator('.report-card').nth(1);
+        await expect(restricted.getByText('无权查看此图表所需的字段')).toBeVisible();
+        await expect(restricted.locator('button[title="导出"]')).toHaveCount(0);
+      }
+      const sheet = await downloadRows(card, columns);
+      assert.deepEqual(sheet, [columns, ...expected]);
+      assert.deepEqual(await page.evaluate(() => window.calls.map((call) => call.id)), ['table', 'tableExport']);
+      console.log('MIXED_BROWSER PASS', step, expected.length, columns.length);
+      continue;
+    }
     if (daily) {
       step = '每日访问/' + fixture.scenario;
       const expected = fixture.scenario === 'today'

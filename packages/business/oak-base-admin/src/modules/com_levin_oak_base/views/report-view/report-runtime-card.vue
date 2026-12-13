@@ -18,6 +18,18 @@ const openData = ref<boolean>();
 const selectionRevision = ref(0);
 const isDataOpen = computed(() => openData.value ?? Boolean(props.component.showTable));
 const result = computed(() => props.componentState?.result);
+// 缺少可区分各组的维度时，同一横轴和系列无法对应多个数值，直接显示当前可见的原始行。
+const repeatedGroups = computed(() => {
+  const count = props.selection?.dimensions.length ?? 0;
+  if (count < 2 || !result.value) return false;
+  const seen = new Set<string>();
+  for (const row of result.value.rows) {
+    const key = JSON.stringify(row.slice(0, count));
+    if (seen.has(key)) return true;
+    seen.add(key);
+  }
+  return false;
+});
 const selectedFields = computed(() => {
   if (!props.selection || !props.component.chartSelection) return undefined;
   const candidates = [...props.component.chartSelection.dimensions, ...props.component.chartSelection.metrics];
@@ -90,7 +102,7 @@ function changeMetrics(value: string | string[]) {
         </label>
       </div>
     <div v-if="!component.outputRestricted" class="report-card-actions">
-      <button v-if="component.type !== 'TABLE' && component.type !== 'METRIC'" type="button" class="report-icon-button" :title="isDataOpen ? '收起数据' : '查看数据'" :aria-label="`${isDataOpen ? '收起' : '查看'}${component.title}数据`" :aria-expanded="isDataOpen" :disabled="!result" @click="openData = !isDataOpen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M10 10v9" /></svg></button>
+      <button v-if="!repeatedGroups && component.type !== 'TABLE' && component.type !== 'METRIC'" type="button" class="report-icon-button" :title="isDataOpen ? '收起数据' : '查看数据'" :aria-label="`${isDataOpen ? '收起' : '查看'}${component.title}数据`" :aria-expanded="isDataOpen" :disabled="!result" @click="openData = !isDataOpen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M10 10v9" /></svg></button>
       <button type="button" class="report-icon-button" title="刷新" :aria-label="`刷新${component.title}`" :disabled="missingRequired || componentState?.loading" @click="emit('refresh', component.id)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.6 9a7 7 0 0 1 11.7-2L20 12M4 12l2.7 5A7 7 0 0 0 18.4 15" /></svg></button>
       <button v-if="exportEnabled" type="button" class="report-icon-button" title="导出" :aria-label="`导出${component.title}`" :disabled="missingRequired || componentState?.missingRequired" @click="emit('export', component)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 17v3h14v-3" /></svg></button>
     </div>
@@ -105,8 +117,9 @@ function changeMetrics(value: string | string[]) {
       <template v-else-if="result">
         <div v-if="component.type === 'METRIC'" class="report-metric"><Tooltip v-if="metric.hint" :title="metric.hint"><span>{{ metric.text }}</span></Tooltip><span v-else>{{ metric.text }}</span></div>
         <template v-else>
-          <ReportChart v-if="component.type === 'BAR' || component.type === 'LINE' || component.type === 'PIE'" :type="component.type" :columns="titles" :formats="formats" :dimension-count="selection?.dimensions.length || 1" :rows="result.rows" :height="chartHeight" />
-          <div v-if="component.type !== 'TABLE' && isDataOpen" class="report-data-details"><Table :columns="columns" :data-source="rows" :pagination="false" size="small" :scroll="{ x: true }" /></div>
+          <div v-if="repeatedGroups" role="status" class="report-hint">当前维度组合有重复，已按原分组显示数据。</div>
+          <ReportChart v-else-if="component.type === 'BAR' || component.type === 'LINE' || component.type === 'PIE'" :type="component.type" :columns="titles" :formats="formats" :dimension-count="selection?.dimensions.length || 1" :rows="result.rows" :height="chartHeight" />
+          <div v-if="component.type !== 'TABLE' && (repeatedGroups || isDataOpen)" class="report-data-details"><Table :columns="columns" :data-source="rows" :pagination="false" size="small" :scroll="{ x: true }" /></div>
           <Table v-if="component.type === 'TABLE'" :columns="columns" :data-source="rows" :pagination="false" size="small" :scroll="{ x: true }" />
         </template>
         <div v-if="result.hasMore" class="report-hint">结果已按配置限制显示数量</div>

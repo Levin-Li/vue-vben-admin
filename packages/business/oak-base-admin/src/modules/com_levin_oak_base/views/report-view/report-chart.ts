@@ -68,5 +68,9 @@ export function chartData(
       series[0] = scaled;
     }
   }
+  // 不同分组可能只剩同一可见分类。用结果行号区分图例，绝不把原始值相加或写回表格。
+  if (new Set(categories).size !== categories.length) {
+    return { categories: categories.map((name, index) => `第${index + 1}行 · ${name}`), series } as const;
+  }
   return { categories, series } as const;
 }

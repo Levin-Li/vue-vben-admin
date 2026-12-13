@@ -274,6 +274,29 @@ describe('报表运行页面', () => {
     expect(wrapper.find('.report-data-details').exists()).toBe(false);
     wrapper.unmount();
   });
+  it('可见的多维组合重复时自动展示各组数据，切换到唯一组合后恢复图表', async () => {
+    const format = { kind: 'PLAIN' as const };
+    const chartPage: ReportRuntimePage = { ...page, parameters: [], components: [{
+      ...page.components[0]!, type: 'BAR', columns: ['组织类型', '状态', '数量'], showTable: false,
+      chartSelection: { multiDimension: true,
+        dimensions: [{ id: 'type', title: '组织类型', format }, { id: 'state', title: '状态', format }],
+        metrics: [{ id: 'count', title: '数量', format }], defaultDimensions: ['type', 'state'], defaultMetrics: ['count'] },
+    }] };
+    const wrapper = mount(ReportRuntimeView, { props: { page: chartPage, contextKey: 'first',
+      query: async () => ({ rows: [['公司', '正常', '2'], ['公司', '正常', '1']], hasMore: false }) },
+      global: { stubs: { ...stubs, ReportChart: { template: '<div data-plotted />' } } } });
+    await flushPromises();
+    expect(wrapper.text()).toContain('当前维度组合有重复');
+    expect(wrapper.find('[data-plotted]').exists()).toBe(false);
+    expect(wrapper.get('.report-data-details').text().match(/公司/g)).toHaveLength(2);
+    await wrapper.setProps({ contextKey: 'second',
+      query: async () => ({ rows: [['公司', '正常', '2'], ['公司', '冻结', '1']], hasMore: false }) });
+    await flushPromises();
+    expect(wrapper.find('[data-plotted]').exists()).toBe(true);
+    expect(wrapper.find('.report-data-details').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
   it('无筛选条件时隐藏空筛选栏，仍保留其他操作', async () => {
     const wrapper = mount(ReportRuntimeView, { props: { page: { ...page, parameters: [] }, query: async () => ({ rows: [], hasMore: false }), contextKey: 'test' }, slots: { actions: '<button>复制报表</button>' }, global: { stubs } });
     await flushPromises();
