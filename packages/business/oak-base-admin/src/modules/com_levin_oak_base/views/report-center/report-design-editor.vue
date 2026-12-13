@@ -58,7 +58,7 @@ import { appendLayoutItem, layoutRowsForDesign, nextContainerId, removeLayoutIte
 import { defaultProjection, ensureFieldIds, renewFieldId, validProjection } from './report-projection';
 import { syncScopeConditions } from './report-scope-conditions';
 import { canCopyScopeConditions } from '../report-designer/shared-dataset-copy';
-import { reportDatasetCatalog, setExternalDatasetSource } from './report-dataset-catalog';
+import { removeDatasetBranch, reportDatasetCatalog, setExternalDatasetSource } from './report-dataset-catalog';
 import { hasInvalidLocalExternalRelations, isExternalReportDataSource } from './report-source-kind';
 import ReportExternalDatasetPicker from './report-external-dataset-picker.vue';
 import ReportExternalRelationEditor from './report-external-relation-editor.vue';
@@ -580,7 +580,13 @@ function relationOptions(dataset: ReportDataset) {
 function relationLabel(id: string, outer = false, dataset?: ReportDataset) {
   const catalog = catalogFor(dataset);
   const relation = catalog.relations.find((item) => item.id === id);
-  if (!relation) return '关联不可用';
+  if (!relation) {
+    const edge = dataset?.externalRelations?.find((item) => item.id === id);
+    const metadata = dataset?.dataSourceId && externalMetadata.value[dataset.dataSourceId];
+    if (!edge || !metadata) return '关联不可用';
+    const title = (source: string) => metadata.tables.find((item) => item.id === source)?.name ?? '表不可用';
+    return `${title(edge.leftSource)} → ${title(edge.rightSource)}（请检查关联）`;
+  }
   const conditionSources = catalog.conditionSources ?? catalog.sources;
   const left = conditionSources.find(
     (item) => item.id === relation.leftSource,
@@ -930,37 +936,27 @@ function useLocalSource(dataset: ReportDataset) {
 }
 
 function confirmRemoveRelation(dataset: ReportDataset, index: number) {
+  const target = dataset.relations[index];
+  const serial = externalGeneration;
+  if (!target || props.disabled) return;
   Modal.confirm({
     title: '移除关联？',
-    content: '依赖该关联的后续关联及不再可用的字段和筛选项也会被移除；其他分支会保留。',
-    onOk: () => { if (!props.disabled) removeRelation(dataset, index); },
+    content: '依赖该关联的后续关联、字段和筛选项也会被移除。其他分支会保留。',
+    onOk: () => {
+      if (props.disabled || serial !== externalGeneration || dataset.relations[index] !== target
+          || !design.value.datasets.includes(dataset)) return;
+      if (!removeDatasetBranch(dataset, props.catalog, target)) {
+        message.warning('无法确认关联依赖，已保留草稿。请重新加载目录后再试。');
+        return;
+      }
+      syncAfterRemovingRelation(dataset);
+    },
   });
 }
 
-function removeRelation(dataset: ReportDataset, index: number) {
-  const included = new Set([dataset.root]);
-  dataset.relations = dataset.relations.filter((id, relationIndex) => {
-    if (relationIndex === index) return false;
-    const relation = catalogFor(dataset).relations.find((item) => item.id === id);
-    if (!relation || !included.has(relation.leftSource) || included.has(relation.rightSource)) return false;
-    included.add(relation.rightSource);
-    return true;
-  });
-  if (dataset.leftRelations) dataset.leftRelations = dataset.leftRelations.filter((id) => dataset.relations.includes(id));
-  const valid = new Set(
-    datasetConditionFields(dataset, catalogFor(dataset)).map(
-      (field) => `${field.source}:${field.id}`,
-    ),
-  );
+function syncAfterRemovingRelation(dataset: ReportDataset) {
   const availableOutputs = new Set(fieldOptions(dataset).map((field) => field.value));
   bulkFields.value[dataset.id] = (bulkFields.value[dataset.id] || []).filter((field) => availableOutputs.has(field));
-  dataset.fields = dataset.fields.filter((field) =>
-    valid.has(`${field.source}:${field.name}`),
-  );
-  dataset.filters = dataset.filters.filter((filter) =>
-    valid.has(`${filter.source}:${filter.name}`),
-  );
-  if (dataset.externalRelations) dataset.externalRelations = dataset.externalRelations.filter((item) => dataset.relations.includes(item.id));
   syncScopeConditions(dataset, props.catalog);
   cleanBindings(dataset);
 }

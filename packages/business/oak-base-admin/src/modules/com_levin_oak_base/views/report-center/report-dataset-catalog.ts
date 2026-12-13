@@ -28,3 +28,30 @@ export function reportDatasetCatalog(dataset: ReportDataset, local: ReportSource
   if (!source) return { sources: [], relations: [] };
   try { return externalCatalog(source, dataset); } catch { return { sources: [], relations: [] }; }
 }
+
+/** 草稿只用于确定编辑依赖。外部目录失效时仍能移除损坏分支，不据此授权查询。 */
+export function removeDatasetBranch(dataset: ReportDataset, local: ReportSourceCatalog, target: string): boolean {
+  const external = isExternalReportDataSource(dataset.dataSourceId);
+  const edges = external ? dataset.externalRelations : local.relations;
+  if (!edges || !dataset.relations.includes(target) || hasInvalidLocalExternalRelations(dataset)) return false;
+  const byId = new Map(edges.map((edge) => [edge.id, edge] as const));
+  if (edges.length !== byId.size || (external && edges.length !== dataset.relations.length)) return false;
+
+  // 先核对整棵关联树。不能确认依赖时不修改草稿，尤其不能清空主表筛选。
+  const connected = new Set([dataset.root]);
+  const removed = new Set<string>();
+  const retained: string[] = [];
+  for (const id of dataset.relations) {
+    const edge = byId.get(id);
+    if (!edge || !connected.has(edge.leftSource) || !edge.rightSource || connected.has(edge.rightSource)) return false;
+    connected.add(edge.rightSource);
+    if (id === target || removed.has(edge.leftSource)) removed.add(edge.rightSource);
+    else retained.push(id);
+  }
+  dataset.relations = retained;
+  if (dataset.leftRelations) dataset.leftRelations = dataset.leftRelations.filter((id) => retained.includes(id));
+  if (dataset.externalRelations) dataset.externalRelations = dataset.externalRelations.filter((edge) => retained.includes(edge.id));
+  dataset.fields = dataset.fields.filter((field) => !removed.has(field.source));
+  dataset.filters = dataset.filters.filter((filter) => !removed.has(filter.source));
+  return true;
+}

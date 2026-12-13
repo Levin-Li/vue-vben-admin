@@ -1,10 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { reportDatasetCatalog, setExternalDatasetSource } from '../report-dataset-catalog';
+import { removeDatasetBranch, reportDatasetCatalog, setExternalDatasetSource } from '../report-dataset-catalog';
 import { addComponent, newReportDesign, validateReportDesign } from '../report-design';
 import type { ReportDataset, ReportSourceCatalog } from '../../../api/report-definition-management-service';
 import type { ReportExternalMetadata } from '../../../api/report-data-source-service';
 
 describe('数据集独立目录', () => {
+  it('依赖缺失、重复或不连通时不改写草稿', () => {
+    const local: ReportSourceCatalog = { sources: [], relations: [] };
+    const edge = { id: 'r', leftSource: 'a', leftField: 'key', rightSource: 'b', rightField: 'key' };
+    for (const edges of [[], [edge, edge], [{ ...edge, leftSource: 'other' }], [{ ...edge, rightSource: 'a' }]]) {
+      const draft: ReportDataset = { id: 'd', root: 'a', dataSourceId: 'db', relations: ['r'], leftRelations: ['r'],
+        externalRelations: edges, fields: [{ source: 'a', name: 'id', aggregation: 'NONE' }],
+        filters: [{ source: 'b', name: 'id', operator: 'EQ', parameter: 'scope' }] };
+      const original = structuredClone(draft);
+      expect(removeDatasetBranch(draft, local, 'r')).toBe(false);
+      expect(draft).toEqual(original);
+    }
+  });
   it('显式系统来源使用本地目录，含外部关联的本地配置拒绝展示', () => {
     const local: ReportSourceCatalog = { sources: [{ id: 'local', title: '本地实体', fields: [] }], relations: [] };
     const dataset: ReportDataset = { id: 'd', dataSourceId: '__system__', root: 'local', fields: [], filters: [], relations: [] };

@@ -803,6 +803,50 @@ describe('报表可视化设计器', () => {
     wrapper.unmount();
   });
 
+  it('外部表消失后仅移除指定分支，保留其他筛选及左连接', async () => {
+    const design = reactive(newReportDesign('修复外部关联'));
+    const dataset = addDataset(design, 'orders');
+    dataset.dataSourceId = 'db';
+    dataset.relations = ['bad', 'keep', 'child'];
+    dataset.leftRelations = ['bad', 'keep'];
+    dataset.externalRelations = [
+      { id: 'bad', leftSource: 'orders', rightSource: 'missing', leftField: 'id', rightField: 'id' },
+      { id: 'keep', leftSource: 'orders', rightSource: 'customer', leftField: 'id', rightField: 'id' },
+      { id: 'child', leftSource: 'missing', rightSource: 'items', leftField: 'id', rightField: 'id' },
+    ];
+    const sources = ['orders', 'missing', 'customer', 'items'];
+    dataset.fields = sources.map((source) => ({ source, name: 'id', aggregation: 'NONE' }));
+    dataset.filters = sources.map((source) => ({ source, name: 'id', operator: 'EQ', parameter: source }));
+    const component = addComponent(design, dataset.id);
+    component.bindings = { orders: 'a', customer: 'b', missing: 'c', items: 'd' };
+    dataset.parameterBindings = { ...component.bindings };
+    const metadata = vi.fn().mockResolvedValue({ dataSourceId: 'db', tables: ['orders', 'customer', 'items'].map((id) =>
+      ({ id, name: id, fields: [{ id: 'id', name: '编号', type: 'STRING' }] })) });
+    const confirm = vi.spyOn(Modal, 'confirm').mockImplementation((options) => {
+      options.onOk?.({} as never);
+      return { destroy: vi.fn(), update: vi.fn() } as never;
+    });
+    const tag = { emits: ['close'], template: '<button @click="$emit(\'close\', $event)"><slot /></button>' };
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog,
+      allowExternalDataSources: true, externalContextKey: 'scope', externalDatabaseTypes: ['PostgreSQL'],
+      externalSourceProvider: { list: vi.fn(), metadata } }, global: { stubs: { ...stubs, ATag: tag } } });
+    try {
+      await flushPromises();
+      await wrapper.get('[data-relation-id="bad"]').trigger('click');
+      expect(dataset.relations).toEqual(['keep']);
+      expect(dataset.leftRelations).toEqual(['keep']);
+      expect(dataset.externalRelations?.map((item) => item.id)).toEqual(['keep']);
+      expect(dataset.fields.map((field) => field.source)).toEqual(['orders', 'customer']);
+      expect(dataset.filters.map((filter) => filter.parameter)).toEqual(['orders', 'customer']);
+      expect(component.bindings).toEqual({ orders: 'a', customer: 'b' });
+      expect(dataset.parameterBindings).toEqual(component.bindings);
+      expect(wrapper.get('[data-relation-id="keep"]').text()).toContain('customer');
+    } finally {
+      confirm.mockRestore();
+      wrapper.unmount();
+    }
+  });
+
   it('移除其他关联时保留仍有效的无权输出字段与筛选', async () => {
     const design = reactive(newReportDesign('保留条件'));
     const dataset = addDataset(design, 'org');

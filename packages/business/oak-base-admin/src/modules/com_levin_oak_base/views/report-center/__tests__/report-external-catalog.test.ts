@@ -22,6 +22,14 @@ describe('外部数据源目录', () => {
     expect(() => externalCatalog(metadata, { ...dataset, root: 'missing' })).toThrow();
     expect(() => externalCatalog(metadata, { ...dataset, relations: ['missing'] })).toThrow();
   });
+  it('重新读取目录时拦截已变更的连接类型与不一致的关联标记', () => {
+    const changed = structuredClone(metadata);
+    changed.tables[1]!.fields[0]!.type = 'INTEGER';
+    expect(() => externalCatalog(changed, dataset)).toThrow();
+    expect(() => externalCatalog(metadata, { ...dataset, relations: [] })).toThrow();
+    expect(() => externalCatalog(metadata, { ...dataset, leftRelations: ['missing'] })).toThrow();
+    expect(() => externalCatalog(metadata, { ...dataset, leftRelations: ['r', 'r'] })).toThrow();
+  });
   it('拒绝未知字段类型，保留服务端声明的六种合法类型', () => {
     for (const type of ['STRING', 'INTEGER', 'DECIMAL', 'DATE', 'DATETIME', 'BOOLEAN', 'UNKNOWN']) {
       const input = { ...metadata, tables: [{ ...metadata.tables[0]!, fields: [{ id: 'id', name: '编号', type }] }] } as ReportExternalMetadata;
