@@ -352,8 +352,13 @@ const bindFieldOptions = computed(
 watch(
   () => form.businessEntityKey,
   () => {
-    form.stateField = '';
-    form.stateMapping = [];
+    const available = bindFieldOptions.value.filter((item) => !item.disabled);
+    const only = available.length === 1 ? available[0]?.value : undefined;
+    // 两项业务的状态字段可能同名，切换业务时必须同时重读状态选项。
+    form.stateField = only ?? '';
+    form.stateMapping = structuredClone(
+      toRaw(selectedStateField.value?.options ?? []),
+    );
   },
 );
 watch(

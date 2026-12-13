@@ -483,11 +483,7 @@ function submit() {
         }"
         :components="detailComponents"
       />
-      <AAlert
-        v-else
-        type="info"
-        message="此任务尚未提供可授权查看的业务引用。"
-      />
+      <AAlert v-else type="info" message="暂时无法查看这笔申请的业务详情。" />
       <AAlert
         v-if="task.operationBlockedReason"
         class="mt-3"
@@ -499,7 +495,7 @@ function submit() {
         v-if="task.status === 'Todo' && canComplete === false"
         class="mt-3"
         type="warning"
-        message="当前账号没有办理此任务的API权限；查看业务数据与办理流程分别授权，请联系业务管理员。"
+        message="您暂时没有办理这项审批的权限，请联系业务管理员。"
       />
       <ADescriptions class="mt-3" :column="1" size="small">
         <ADescriptionsItem label="办理编号">

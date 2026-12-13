@@ -369,7 +369,7 @@ function changeOrganization(records: UserOrgSelectorRecord[]) {
         <Space class="mb-4">
           <Button @click="refreshRecord">刷新业务结果</Button>
           <Button :loading="catalogLoading" @click="loadContractVersions">
-            刷新契约版本
+            刷新可用流程
           </Button>
           <Button @click="router.push('/clob/V1/MyWorkflow')">
             前往我的流程办理
@@ -382,7 +382,7 @@ function changeOrganization(records: UserOrgSelectorRecord[]) {
           "
           type="info"
           show-icon
-          message="当前没有可用的申请流程契约版本。"
+          message="当前没有可用的申请流程。"
           class="mb-4"
         />
         <Space v-if="contractVersions.length > 1" class="mb-4">

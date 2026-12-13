@@ -146,9 +146,13 @@ const loading = ref(false);
 type TabKey = 'copied' | 'done' | 'started' | 'todo';
 const searchText = ref('');
 const selectedFlow = ref<string>();
-const period = ref<WorkflowPersonalPeriod>('halfYear');
+// 未办结任务按原始创建日期查询，今天交接的旧任务也必须能在默认列表找到。
+function defaultPeriod(): WorkflowPersonalPeriod {
+  return activeKey.value === 'todo' ? 'all' : 'halfYear';
+}
+const period = ref<WorkflowPersonalPeriod>(defaultPeriod());
 const filters = ref<WorkflowRuntimePageQuery>({
-  timeFrom: personalPeriodStart('halfYear'),
+  timeFrom: personalPeriodStart(period.value),
 });
 const flowOptions = ref<WorkflowOption[]>([]);
 const flowKeyword = ref('');
@@ -227,7 +231,7 @@ watch(activeKey, () => {
   ++refreshVersion;
   loading.value = false;
   clearSelection();
-  // 切换分栏时重新按默认半年查询，旧页、候选和迟到响应不能进入当前分栏。
+  // 切换分栏时恢复各自的时间范围，旧页、候选和迟到响应不能进入当前分栏。
   resetFilters();
   void loadTarget();
 });
@@ -235,7 +239,7 @@ watch(activeKey, () => {
 function resetFilters() {
   searchText.value = '';
   selectedFlow.value = undefined;
-  period.value = 'halfYear';
+  period.value = defaultPeriod();
   flowOptions.value = [];
   flowCursor.value = undefined;
   flowHasMore.value = false;

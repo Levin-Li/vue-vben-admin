@@ -18,14 +18,19 @@ export function describeApprovalStep(
 ) {
   if (step.kind === 'manager' || step.kind === 'departmentHead') {
     const level = step.level ?? 1;
+    const cover = '，有生效的请假代办或离职交接时由有权办理的接手人审批';
     if (step.kind === 'manager')
-      return level === 1
-        ? '由申请人的直属上级审批'
-        : `由申请人的第${level}级上级审批`;
-    if (level === 1) return '由申请人所在部门负责人审批';
-    return level === 2
-      ? '由申请人的上一级部门负责人审批'
-      : `由申请人所在部门往上${level - 1}级的负责人审批`;
+      return (
+        (level === 1
+          ? '由申请人的直属上级审批'
+          : `由申请人的第${level}级上级审批`) + cover
+      );
+    if (level === 1) return `由申请人所在部门负责人审批${cover}`;
+    return (
+      (level === 2
+        ? '由申请人的上一级部门负责人审批'
+        : `由申请人所在部门往上${level - 1}级的负责人审批`) + cover
+    );
   }
   const group = step.kind === 'org' || step.kind === 'role';
   const names = step.ids.map(

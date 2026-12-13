@@ -114,7 +114,7 @@ async function submit() {
     error.value =
       error_ instanceof Error
         ? error_.message
-        : '流程操作失败，请重试原命令或刷新实例确认结果。';
+        : '流程操作失败，请重新提交或刷新实例确认结果。';
     emit('error', error_);
   } finally {
     if (current === generation) busy.value = false;
@@ -149,7 +149,7 @@ async function submit() {
         show-icon
         :message="
           action === 'recover'
-            ? '将以当前授权主体接管并恢复原失败处理，保持固定版本和参数；不重发结果待核验的外部操作。'
+            ? '将由您接管，沿用原来的流程版本和设置继续处理。结果尚未确认的外部操作不会重复发送。'
             : '将关闭该实例的全部活动任务并记录审计，不执行通过结果。请确认业务对象和操作原因。'
         "
       />
@@ -169,7 +169,7 @@ async function submit() {
         show-icon
       />
       <p v-if="pending && !busy" class="my-2">
-        重试将提交同一原命令；也可刷新实例确认当前结果。
+        重新提交会沿用上次的操作和原因。您也可以刷新流程查看结果。
       </p>
       <div class="workflow-instance-operations__buttons mt-3">
         <Button
@@ -178,7 +178,7 @@ async function submit() {
           :disabled="busy || !reason.trim() || !available.includes(action)"
           @click="submit"
         >
-          {{ pending && !busy ? '重试原命令' : `确认${labels[action]}` }}
+          {{ pending && !busy ? '重新提交' : `确认${labels[action]}` }}
         </Button>
         <Button :disabled="busy" @click="action = undefined">关闭</Button>
       </div>

@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import type { WorkflowDesignerOptions } from './types';
 import type { ApprovalStep } from './workflow-quick-approval';
-import type { WorkflowStateValue } from './workflow-state-graph';
+import type {
+  WorkflowBusinessObjectField,
+  WorkflowStateValue,
+} from './workflow-state-graph';
 import type { WorkflowTaskGraph } from './workflow-task-graph';
 
 import { computed, ref, watch } from 'vue';
@@ -17,6 +20,7 @@ import {
 
 const props = defineProps<{
   candidates?: WorkflowDesignerOptions['users'];
+  defaults?: WorkflowBusinessObjectField['approvalDefaults'];
   disabled: boolean;
   fields: { key: string; title?: string }[];
   graph: WorkflowTaskGraph;
@@ -112,10 +116,29 @@ function appendSuperior(index: number) {
     level: (step.level ?? 1) + 1,
   });
 }
-const submitted = ref(initial.submitted);
-const approved = ref<undefined | WorkflowStateValue>(initial.approved);
-const rejected = ref<undefined | WorkflowStateValue>(initial.rejected);
-const readableFields = ref([...initial.readableFields]);
+// 只使用业务显式声明且仍属于当前状态目录的值。保留数字 0，拒绝字符串代替数字。
+const defaults = initial.steps.length === 0 ? props.defaults : undefined;
+function suggested(value?: WorkflowStateValue) {
+  return props.graph.businessBinding.stateMapping.some(
+    (item) => item.value === value,
+  )
+    ? value
+    : undefined;
+}
+const submitted = ref(initial.submitted ?? suggested(defaults?.submitted));
+const approved = ref<undefined | WorkflowStateValue>(
+  initial.approved ?? suggested(defaults?.approved),
+);
+const rejected = ref<undefined | WorkflowStateValue>(
+  initial.rejected ?? suggested(defaults?.rejected),
+);
+const readableFields = ref(
+  defaults?.readableFields
+    ? props.fields
+        .filter((field) => defaults.readableFields?.includes(field.key))
+        .map((field) => field.key)
+    : [...initial.readableFields],
+);
 const fieldOptions = computed(() =>
   props.fields.map((field) => ({
     value: field.key,
@@ -180,6 +203,7 @@ const preview = computed(() => {
     );
   }
 });
+defineExpose({ build });
 function generate() {
   if (props.disabled) return;
   try {
@@ -301,7 +325,7 @@ function generate() {
             >
               再加上一级
             </Button>
-            从申请人开始查找。每步只由选定层级的一人审批，逐级审批请依次添加。找不到负责人时不会跳过。
+            从申请人开始查找。每步只由选定层级的一人审批，逐级审批请依次添加。找不到负责人时不会跳过。请假代办或离职交接生效时，由有权办理的接手人审批。
           </small>
           <small v-else-if="step.kind === 'staffCover'">
             请假期间由代办人办理。离职后需要先指定接手人。
@@ -356,19 +380,34 @@ function generate() {
           placeholder="选择各级审批人需要查看的业务信息（只读）"
         />
       </Form.Item>
+      <section aria-label="审批内容预览" class="quick-readable">
+        <strong>审批内容预览</strong>
+        <p v-if="readableFields.length > 0">
+          {{
+            readableFields
+              .map(
+                (key) =>
+                  props.fields.find((field) => field.key === key)?.title ||
+                  '未命名内容',
+              )
+              .join('、')
+          }}
+        </p>
+        <p v-else>暂未选择业务内容，审批人可能只能看到单据编号等基本信息。</p>
+        <small>各级审批人只能查看自己有权查看的内容。</small>
+      </section>
       <section class="plan-summary" aria-label="流程说明">
         <strong>流程说明</strong>
         <p v-for="(line, i) in preview" :key="i">{{ line }}</p>
       </section>
       <Button
-        type="primary"
         :disabled="
           disabled ||
           (!linked && (approved === undefined || rejected === undefined))
         "
         @click="generate"
       >
-        生成审批流程
+        生成后继续设计
       </Button>
     </Form>
     <Alert v-if="error" type="warning" :message="error" show-icon />
