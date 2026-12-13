@@ -49,6 +49,9 @@ const steps = ref(
 );
 const methods = [
   { label: '指定一人', value: 'person' },
+  { label: '直属上级', value: 'manager' },
+  { label: '部门负责人', value: 'departmentHead' },
+  { label: '指定人员（允许代办）', value: 'staffCover' },
   { label: '按角色选人', value: 'role' },
   { label: '按部门选人', value: 'org' },
   { label: '会签 · 全部同意', value: 'all' },
@@ -78,6 +81,36 @@ function choose(step: ApprovalStep, kind: ApprovalStep['kind']) {
   if (!(['all', 'any'].includes(kind) && ['all', 'any'].includes(step.kind)))
     step.ids = [];
   step.kind = kind;
+  if (kind === 'manager' || kind === 'departmentHead') step.level = 1;
+  else delete step.level;
+}
+function hierarchyOptions(kind: ApprovalStep['kind']) {
+  return Array.from({ length: 10 }, (_, i) => {
+    if (kind === 'manager')
+      return {
+        value: i + 1,
+        label: i === 0 ? '申请人的直属上级' : `申请人的第${i + 1}级上级`,
+      };
+    return {
+      value: i + 1,
+      label: i === 0 ? '申请人所在部门负责人' : `向上${i}级的部门负责人`,
+    };
+  });
+}
+function appendSuperior(index: number) {
+  const step = steps.value[index];
+  if (
+    props.disabled ||
+    !step ||
+    steps.value.length >= 10 ||
+    (step.level ?? 1) >= 10
+  )
+    return;
+  steps.value.splice(index + 1, 0, {
+    kind: step.kind,
+    ids: [],
+    level: (step.level ?? 1) + 1,
+  });
 }
 const submitted = ref(initial.submitted);
 const approved = ref<undefined | WorkflowStateValue>(initial.approved);
@@ -188,7 +221,14 @@ function generate() {
             @update:value="choose(step, $event as ApprovalStep['kind'])"
           />
           <Select
-            v-if="step.kind === 'org' || step.kind === 'role'"
+            v-if="step.kind === 'manager' || step.kind === 'departmentHead'"
+            v-model:value="step.level"
+            :options="hierarchyOptions(step.kind)"
+            :disabled="disabled"
+            :aria-label="`第${index + 1}步查找范围`"
+          />
+          <Select
+            v-else-if="step.kind === 'org' || step.kind === 'role'"
             :key="step.kind"
             show-search
             option-filter-prop="label"
@@ -207,14 +247,22 @@ function generate() {
             :user-load-api="candidates ? loadPeople : undefined"
             :user-search-api="candidates ? searchPeople : undefined"
             :resolve-records="candidates ? resolvePeople : undefined"
-            :model-value="step.kind === 'person' ? step.ids[0] : step.ids"
+            :model-value="
+              ['person', 'staffCover'].includes(step.kind)
+                ? step.ids[0]
+                : step.ids
+            "
             :selectable-types="['user']"
             value-mode="id"
-            :max-select-count="step.kind === 'person' ? 1 : 10"
+            :max-select-count="
+              ['person', 'staffCover'].includes(step.kind) ? 1 : 10
+            "
             multiple
             :disabled="disabled"
             :placeholder="
-              step.kind === 'person' ? '选择审批人' : '选择 2 至 10 位审批人'
+              ['person', 'staffCover'].includes(step.kind)
+                ? '选择审批人'
+                : '选择 2 至 10 位审批人'
             "
             @update:model-value="step.ids = selectedIds($event)"
           />
@@ -241,6 +289,23 @@ function generate() {
               移除
             </Button>
           </div>
+          <small
+            v-if="step.kind === 'manager' || step.kind === 'departmentHead'"
+          >
+            <Button
+              size="small"
+              :disabled="
+                disabled || steps.length >= 10 || (step.level ?? 1) >= 10
+              "
+              @click="appendSuperior(index)"
+            >
+              再加上一级
+            </Button>
+            从申请人开始查找。每步只由选定层级的一人审批，逐级审批请依次添加。找不到负责人时不会跳过。
+          </small>
+          <small v-else-if="step.kind === 'staffCover'">
+            请假期间由代办人办理。离职后需要先指定接手人。
+          </small>
           <small v-if="step.kind === 'org' || step.kind === 'role'">
             由符合条件的一人办理，提交后按实际人员名单确定。
           </small>

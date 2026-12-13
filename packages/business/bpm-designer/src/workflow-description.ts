@@ -16,6 +16,17 @@ export function describeApprovalStep(
   step: ApprovalStep,
   options: WorkflowDesignerOptions,
 ) {
+  if (step.kind === 'manager' || step.kind === 'departmentHead') {
+    const level = step.level ?? 1;
+    if (step.kind === 'manager')
+      return level === 1
+        ? '由申请人的直属上级审批'
+        : `由申请人的第${level}级上级审批`;
+    if (level === 1) return '由申请人所在部门负责人审批';
+    return level === 2
+      ? '由申请人的上一级部门负责人审批'
+      : `由申请人所在部门往上${level - 1}级的负责人审批`;
+  }
   const group = step.kind === 'org' || step.kind === 'role';
   const names = step.ids.map(
     (id) =>
@@ -31,6 +42,8 @@ export function describeApprovalStep(
     }中有权办理的一人审批`;
   }
   const who = names.map((name) => name || '指定人员').join('、');
+  if (step.kind === 'staffCover')
+    return `由${who}审批，有生效的请假代办或离职交接时由接手人办理`;
   if (step.kind === 'all') return `${who}会签，所有人同意才通过`;
   if (step.kind === 'any') return `${who}或签，以最先办理的意见为准`;
   return `由${who}审批`;
@@ -156,6 +169,15 @@ export function describeWorkflow(
     SEQUENTIAL: '按顺序办理',
   };
   function task(node: WorkflowTaskNode) {
+    if (node.approverResolver) {
+      const rule = node.approverResolver;
+      return describeApprovalStep(
+        rule.key === 'staffCover'
+          ? { kind: rule.key, ids: [rule.parameters.userId] }
+          : { kind: rule.key, level: rule.parameters.level, ids: [] },
+        options,
+      );
+    }
     const people = (node.candidateUsers ?? []).map(
       (id) =>
         options.users?.find((user) => user.id === id || user.value === id)

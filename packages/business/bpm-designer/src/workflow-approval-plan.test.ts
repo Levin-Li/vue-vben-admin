@@ -106,3 +106,29 @@ describe('审批安排与流程说明', () => {
     ).toContain('同时办理');
   });
 });
+
+it('直属上级、部门负责人和交接安排由服务端确定，试跑不冒用真实员工', () => {
+  const steps = [
+    { kind: 'manager' as const, level: 1, ids: [] },
+    { kind: 'departmentHead' as const, level: 2, ids: [] },
+    { kind: 'staffCover' as const, ids: ['reviewer'] },
+  ];
+  const graph = buildApprovalPlan(source, { steps, mode: 'linked' });
+  expect(validateTaskGraph(graph)).toEqual([]);
+  expect(quickApprovalSettings(graph)?.steps).toEqual(steps);
+  expect(graph.simulationPolicy?.cases[0]?.steps).toHaveLength(3);
+  expect(
+    graph.simulationPolicy?.cases[0]?.steps.some((item) => item.userId),
+  ).toBe(false);
+  const lines = describeWorkflow(graph).join('');
+  expect(lines).toContain('直属上级');
+  expect(lines).toContain('上一级部门负责人');
+  expect(lines).toContain('代办');
+  expect(lines).not.toContain('reviewer');
+  expect(() =>
+    buildApprovalPlan(source, {
+      steps: [{ kind: 'manager', ids: [], level: 0 }],
+      mode: 'linked',
+    }),
+  ).toThrow();
+});

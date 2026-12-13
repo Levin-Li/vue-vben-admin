@@ -17,6 +17,9 @@ export type WorkflowTaskNodeType =
   | 'serviceTask'
   | 'start'
   | 'userTask';
+export type StaffRule =
+  | { key: 'departmentHead' | 'manager'; parameters: { level: number } }
+  | { key: 'staffCover'; parameters: { userId: string } };
 export interface WorkflowTaskNode {
   actionForms?: Record<
     string,
@@ -24,6 +27,7 @@ export interface WorkflowTaskNode {
   >;
   actions?: string[];
   allowSelfApproval?: boolean;
+  approverResolver?: StaffRule;
   candidateGroups?: string[];
   candidateUsers?: string[];
   copies?: {
@@ -425,6 +429,11 @@ export function taskNodeSummary(
   if (node.type === 'serviceTask')
     return `${graph.businessBinding.stateField} → ${graph.businessBinding.stateMapping.find((item) => typeof item.value === typeof node.targetState && item.value === node.targetState)?.label ?? '请选择目标状态'}`;
   if (node.type === 'userTask') {
+    if (node.approverResolver) {
+      const rule = node.approverResolver;
+      if (rule.key === 'staffCover') return '按人员代办和交接安排';
+      return `${rule.key === 'manager' ? '申请人的上级' : '部门负责人'} · 第${rule.parameters.level}级`;
+    }
     const mode = {
       NONE: '单人办理',
       ALL: '全部会签',
@@ -495,6 +504,7 @@ export function validateTaskGraph(
       errors.push('结束节点不能有离开路线。');
     if (
       node.type === 'userTask' &&
+      !node.approverResolver &&
       !node.candidateUsers?.length &&
       !node.candidateGroups?.length
     )

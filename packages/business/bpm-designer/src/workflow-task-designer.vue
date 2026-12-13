@@ -653,84 +653,94 @@ function deleteNode() {
             />
           </section>
           <template v-if="node.type === 'userTask'">
-            <Form.Item label="办理人">
-              <UserOrgSelector
-                :model-value="node.candidateUsers ?? []"
-                :selected-records="selectedRecords(node.candidateUsers)"
-                :selectable-types="['user']"
-                multiple
-                :disabled="readonly"
-                placeholder="选择办理人"
-                @update:model-value="patchNode({ candidateUsers: ids($event) })"
-              />
-            </Form.Item>
-            <Form.Item label="可办理的角色或部门">
-              <Select
-                mode="multiple"
-                :value="node.candidateGroups"
-                :disabled="readonly"
-                :options="
-                  options.groups?.map((group) => ({
-                    label: group.label,
-                    value: group.value || group.id,
-                  }))
-                "
-                placeholder="选择角色或部门"
-                @update:value="patchNode({ candidateGroups: ids($event) })"
-              />
-            </Form.Item>
-            <Form.Item label="审批方式">
-              <Select
-                :value="node.multiApprovalMode"
-                :disabled="readonly"
-                :options="approvalOptions"
-                @update:value="
-                  patchNode({
-                    multiApprovalMode:
-                      $event as WorkflowTaskNode['multiApprovalMode'],
-                  })
-                "
-              />
-            </Form.Item>
-            <p v-if="node.multiApprovalMode === 'ALL'" class="task-hint">
-              每人分别收到待办，全部通过才完成此任务；一人驳回产生驳回结果。后续路线可按审批结果分路。
+            <p v-if="node.approverResolver" class="task-hint">
+              此步按组织或交接安排确定审批人。请在简易审批中调整人选，或重新添加办理步骤。
             </p>
-            <p v-if="node.multiApprovalMode === 'ANY'" class="task-hint">
-              任意一人通过即可完成；其余人的待办随之结束。
-            </p>
-            <div
-              v-if="node.multiApprovalMode === 'SEQUENTIAL'"
-              class="task-sequence"
-            >
-              <div v-for="(user, index) in node.candidateUsers" :key="user">
-                <div class="task-sequence-name">
-                  {{ index + 1 }}. {{ userLabel(user) }}
-                </div>
-                <Button
-                  size="small"
-                  :disabled="readonly || index === 0"
-                  @click="moveUser(index, -1)"
-                >
-                  上移
-                </Button>
-                <Button
-                  size="small"
-                  :disabled="
-                    readonly || index === (node.candidateUsers?.length ?? 0) - 1
+            <template v-else>
+              <Form.Item label="办理人">
+                <UserOrgSelector
+                  :model-value="node.candidateUsers ?? []"
+                  :selected-records="selectedRecords(node.candidateUsers)"
+                  :selectable-types="['user']"
+                  multiple
+                  :disabled="readonly"
+                  placeholder="选择办理人"
+                  @update:model-value="
+                    patchNode({ candidateUsers: ids($event) })
                   "
-                  @click="moveUser(index, 1)"
-                >
-                  下移
-                </Button>
+                />
+              </Form.Item>
+              <Form.Item label="可办理的角色或部门">
+                <Select
+                  mode="multiple"
+                  :value="node.candidateGroups"
+                  :disabled="readonly"
+                  :options="
+                    options.groups?.map((group) => ({
+                      label: group.label,
+                      value: group.value || group.id,
+                    }))
+                  "
+                  placeholder="选择角色或部门"
+                  @update:value="patchNode({ candidateGroups: ids($event) })"
+                />
+              </Form.Item>
+              <Form.Item label="审批方式">
+                <Select
+                  :value="node.multiApprovalMode"
+                  :disabled="readonly"
+                  :options="approvalOptions"
+                  @update:value="
+                    patchNode({
+                      multiApprovalMode:
+                        $event as WorkflowTaskNode['multiApprovalMode'],
+                    })
+                  "
+                />
+              </Form.Item>
+              <p v-if="node.multiApprovalMode === 'ALL'" class="task-hint">
+                每人分别收到待办，全部通过才完成此任务；一人驳回产生驳回结果。后续路线可按审批结果分路。
+              </p>
+              <p v-if="node.multiApprovalMode === 'ANY'" class="task-hint">
+                任意一人通过即可完成；其余人的待办随之结束。
+              </p>
+              <div
+                v-if="node.multiApprovalMode === 'SEQUENTIAL'"
+                class="task-sequence"
+              >
+                <div v-for="(user, index) in node.candidateUsers" :key="user">
+                  <div class="task-sequence-name">
+                    {{ index + 1 }}. {{ userLabel(user) }}
+                  </div>
+                  <Button
+                    size="small"
+                    :disabled="readonly || index === 0"
+                    @click="moveUser(index, -1)"
+                  >
+                    上移
+                  </Button>
+                  <Button
+                    size="small"
+                    :disabled="
+                      readonly ||
+                      index === (node.candidateUsers?.length ?? 0) - 1
+                    "
+                    @click="moveUser(index, 1)"
+                  >
+                    下移
+                  </Button>
+                </div>
               </div>
-            </div>
-            <Checkbox
-              :checked="node.allowSelfApproval"
-              :disabled="readonly"
-              @change="patchNode({ allowSelfApproval: $event.target.checked })"
-            >
-              允许申请人办理此步骤
-            </Checkbox>
+              <Checkbox
+                :checked="node.allowSelfApproval"
+                :disabled="readonly"
+                @change="
+                  patchNode({ allowSelfApproval: $event.target.checked })
+                "
+              >
+                允许申请人办理此步骤
+              </Checkbox>
+            </template>
             <div v-if="node.actions?.includes('reject')" class="task-settings">
               <p class="task-hint">
                 驳回必须配置结果分路，避免继续走通过路线。可以先生成通过 /
@@ -771,7 +781,7 @@ function deleteNode() {
                   <Select
                     mode="multiple"
                     :value="node.actions"
-                    :disabled="readonly"
+                    :disabled="readonly || !!node.approverResolver"
                     :options="[
                       { value: 'approve', label: '通过 / 提交' },
                       { value: 'reject', label: '驳回（产生审批结果）' },

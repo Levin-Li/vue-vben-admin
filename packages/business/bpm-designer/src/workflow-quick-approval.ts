@@ -1,5 +1,8 @@
 import type { WorkflowStateValue } from './workflow-state-graph';
-import type { WorkflowTaskGraph } from './workflow-task-graph';
+import type {
+  WorkflowTaskGraph,
+  WorkflowTaskNode,
+} from './workflow-task-graph';
 
 import { definitionFingerprint } from './definition-model';
 import { cloneTaskGraph, layoutTaskGraph } from './workflow-task-graph';
@@ -45,7 +48,16 @@ export function buildQuickApproval(
 
 export interface ApprovalStep {
   ids: string[];
-  kind: 'all' | 'any' | 'org' | 'person' | 'role';
+  kind:
+    | 'all'
+    | 'any'
+    | 'departmentHead'
+    | 'manager'
+    | 'org'
+    | 'person'
+    | 'role'
+    | 'staffCover';
+  level?: number;
 }
 export interface ApprovalPlan {
   approved?: WorkflowStateValue;
@@ -78,10 +90,25 @@ export function buildApprovalPlan(
     const { kind, ids } = step;
     const label = `第${index + 1}步`;
     if (
-      !['all', 'any', 'org', 'person', 'role'].includes(kind) ||
+      ![
+        'all',
+        'any',
+        'departmentHead',
+        'manager',
+        'org',
+        'person',
+        'role',
+        'staffCover',
+      ].includes(kind) ||
       ids.some((id) => !id.trim())
     )
       throw new Error(`${label}请重新选择审批人。`);
+    if (kind === 'manager' || kind === 'departmentHead') {
+      const level = step.level ?? 1;
+      if (ids.length > 0 || !Number.isInteger(level) || level < 1 || level > 10)
+        throw new Error(`${label}请指定一到十级的审批层级，不需要另外选人。`);
+      continue;
+    }
     if (kind === 'role' || kind === 'org') {
       const prefix = `${kind}:`;
       if (
@@ -95,11 +122,13 @@ export function buildApprovalPlan(
       continue;
     }
     if (
-      kind === 'person' ? ids.length !== 1 : ids.length < 2 || ids.length > 10
+      kind === 'person' || kind === 'staffCover'
+        ? ids.length !== 1
+        : ids.length < 2 || ids.length > 10
     )
       throw new Error(
         label +
-          (kind === 'person'
+          (kind === 'person' || kind === 'staffCover'
             ? '请选择一位审批人。'
             : '请选择 2 至 10 位不同的审批人。'),
       );
@@ -133,16 +162,22 @@ export function buildApprovalPlan(
     return edge;
   };
   // 串行每级各自分路，任一级驳回都汇入同一个状态更新任务。
-  const approvals = steps.map(({ kind, ids }, index) => {
+  const approvals = steps.map(({ kind, ids, level }, index) => {
+    // 只提交查找方式。上级、负责人及接手人在实际办理时由服务端核验。
+    let rule: WorkflowTaskNode['approverResolver'];
+    if (kind === 'manager' || kind === 'departmentHead')
+      rule = { key: kind, parameters: { level: level ?? 1 } };
+    if (kind === 'staffCover')
+      rule = { key: kind, parameters: { userId: ids[0] ?? '' } };
     const nodeId = `review_${index + 1}`;
     const group = kind === 'org' || kind === 'role';
     const voters = kind === 'all' ? ids : ids.slice(0, 1);
-    const votes = voters.map((userId) => ({
+    const votes = (rule ? [''] : voters).map((userId) => ({
       nodeId,
-      ...(group ? {} : { userId }),
+      ...(group || rule ? {} : { userId }),
       action: 'approve' as const,
     }));
-    return { nodeId, votes, group, kind, ids };
+    return { nodeId, votes, group, kind, ids, rule };
   });
   // 送审是独立业务动作，不把任何人工节点隐式映射成业务状态。
   if (submitted === undefined) {
@@ -167,17 +202,21 @@ export function buildApprovalPlan(
     connect('start', 'submitted', '提交审批');
     connect('submitted', 'review_1', '开始办理');
   }
-  approvals.forEach(({ nodeId, group, kind, ids }, i) => {
+  approvals.forEach(({ nodeId, group, kind, ids, rule }, i) => {
     const gateway = `decision_${i + 1}`;
     graph.nodes.push(
       {
         id: nodeId,
         name: `第${i + 1}级审批`,
         type: 'userTask',
-        candidateUsers: group ? [] : [...ids],
+        candidateUsers: group || rule ? [] : [...ids],
+        ...(rule ? { approverResolver: rule } : {}),
         candidateGroups: group ? [...ids] : [],
         multiApprovalMode: (
           {
+            manager: 'NONE',
+            departmentHead: 'NONE',
+            staffCover: 'NONE',
             all: 'ALL',
             any: 'ANY',
             person: 'NONE',
@@ -289,6 +328,11 @@ export function quickApprovalSettings(graph: WorkflowTaskGraph) {
   const steps = graph.nodes
     .filter((n) => n.type === 'userTask')
     .map((node): ApprovalStep => {
+      const rule = node.approverResolver;
+      if (rule?.key === 'staffCover')
+        return { kind: rule.key, ids: [rule.parameters.userId] };
+      if (rule)
+        return { kind: rule.key, ids: [], level: rule.parameters.level };
       const groups = node.candidateGroups ?? [];
       if (groups.length > 0)
         return {
@@ -301,7 +345,7 @@ export function quickApprovalSettings(graph: WorkflowTaskGraph) {
       return { kind, ids: [...(node.candidateUsers ?? [])] };
     });
   const users = steps.flatMap((step) =>
-    step.kind === 'person' ? step.ids : [],
+    step.kind === 'person' || step.kind === 'staffCover' ? step.ids : [],
   );
   if (
     steps.length === 0 ||
