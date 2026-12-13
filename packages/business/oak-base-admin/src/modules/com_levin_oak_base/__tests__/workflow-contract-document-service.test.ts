@@ -18,7 +18,38 @@ vi.mock('@vben/runtime/stores', () => ({
 
 // 业务拒绝可能以HTTP200 JSON返回，必须在转换成预览URL前拒绝。
 describe('合同文档认证接口', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    calls.get.mockReset();
+  });
+  it('普通会话隐藏租户时，引用和原文按登录身份核验，保留组织、修订和页码', async () => {
+    const service = new ElectronicContractService(() => ({ tenantId: null }));
+    const target = { id: 'contract-1', tenantId: 'tenant-a', orgId: 'org-a' };
+    const expected = { id: target.id, orgId: target.orgId };
+    calls.get.mockResolvedValueOnce({
+      ...target,
+      optimisticLock: 3,
+      hasOriginal: true,
+      hasSigned: false,
+    });
+    await service.documentReference(target);
+    expect(calls.get).toHaveBeenLastCalledWith('use/document-reference', {
+      params: expected,
+    });
+    const meta = { kind: 'original' as const, revision: 3 };
+    calls.get.mockResolvedValueOnce({});
+    await service.documentPage({ ...target, ...meta, page: 1 });
+    expect(calls.get).toHaveBeenLastCalledWith('use/document-page', {
+      params: { ...expected, ...meta, page: 1 },
+    });
+    calls.get.mockResolvedValueOnce(
+      new Blob(['%PDF'], { type: 'application/pdf' }),
+    );
+    await service.document({ ...target, ...meta, representation: 'pdf' });
+    expect(calls.get).toHaveBeenLastCalledWith('use/document', {
+      params: { ...expected, ...meta, representation: 'pdf' },
+      responseType: 'blob',
+    });
+  });
   it('同租户读取保留合同种类与修订，省略受保护租户字段', async () => {
     const service = new ElectronicContractService(() => ({
       tenantId: 'tenant-a',

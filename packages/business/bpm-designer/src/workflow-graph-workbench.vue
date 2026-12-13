@@ -139,8 +139,11 @@ const canSimulate = computed(
     props.permissions.simulate !== false &&
     (props.definition.simulationPolicy?.cases.length ?? 0) > 0,
 );
+// 再次检查期间或版本不一致时，不能继续用上一次的检查结果发布。
+const proofStale = ref(false);
 const canPublish = computed(
   () =>
+    !proofStale.value &&
     props.permissions.publish !== false &&
     props.version.lifecycle === 'Testing' &&
     props.version.simulationReport?.successful &&
@@ -318,6 +321,7 @@ function selectStep(index: number, stepIndex: number, value: unknown) {
 let generation = 0;
 function resetOperation() {
   generation++;
+  proofStale.value = false;
   busy.value = false;
   actionError.value = '';
   actionMessage.value = '';
@@ -341,6 +345,32 @@ function applyVersion(value: WorkflowDefinitionVersion) {
   if (messages.length > 0) throw new Error(messages.join('；'));
   emit('refreshed', value);
   emit('update:definition', structuredClone(toRaw(graph)));
+}
+
+// 首次试跑时，服务端会把校验后的业务绑定摘要写入版本。仅比较时补齐这一项，
+// 不删改回包，不忽略已有摘要变化或审批步骤、状态和业务字段的差异。
+function matchesSimulation(
+  graph: WorkflowTaskGraph,
+  tested: WorkflowDefinitionVersion,
+) {
+  const actual = tested.lowflowDefinition;
+  if (actual?.schemaVersion !== 5 || !actual.businessBinding) return false;
+  const binding = actual.businessBinding;
+  const added =
+    !Object.hasOwn(graph.businessBinding, 'contractDigest') &&
+    'contractDigest' in binding &&
+    typeof binding.contractDigest === 'string' &&
+    /^[a-f0-9]{64}$/i.test(binding.contractDigest);
+  const expected = added
+    ? {
+        ...graph,
+        businessBinding: {
+          ...graph.businessBinding,
+          contractDigest: binding.contractDigest,
+        },
+      }
+    : graph;
+  return definitionFingerprint(actual) === definitionFingerprint(expected);
 }
 
 function saveSimple(check: boolean) {
@@ -383,8 +413,9 @@ function saveSimple(check: boolean) {
       }
       if (props.permissions.simulate === false)
         throw new Error('当前没有试跑权限。');
+      proofStale.value = true;
       const tested = await service.value.startSimulation(id);
-      if (definitionFingerprint(tested.lowflowDefinition) !== fingerprint)
+      if (!matchesSimulation(graph, tested))
         throw new Error('流程已被修改，请重新打开后核对审批安排。');
       return tested;
     },
@@ -410,6 +441,8 @@ async function run(
     const value = await action();
     if (token !== generation) return;
     applyVersion(value);
+    // 当前回包通过版本和内容核验后，失败报告同样需要展示给设计者。
+    if (value.simulationReport) proofStale.value = false;
     actionMessage.value = message;
   } catch (error) {
     if (token !== generation) return;
@@ -833,7 +866,7 @@ async function run(
       </CollapsePanel>
     </Collapse>
     <Alert
-      v-if="version.simulationReport && !pending && !dirty"
+      v-if="version.simulationReport && !proofStale && !pending && !dirty"
       class="mt-4"
       :type="version.simulationReport.successful ? 'success' : 'warning'"
       :message="

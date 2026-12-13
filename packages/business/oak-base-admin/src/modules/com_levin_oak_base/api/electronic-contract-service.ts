@@ -214,6 +214,7 @@ export class ElectronicContractService extends RequestService {
     const scope = prepareWorkflowRequestScope(
       { tenantId, orgId },
       tenantId ? this.currentActor() : {},
+      true,
     );
     const blob = await this.get<Blob>('use/document', {
       params: { ...reference, ...scope },
@@ -251,6 +252,7 @@ export class ElectronicContractService extends RequestService {
     const scope = prepareWorkflowRequestScope(
       { tenantId, orgId },
       tenantId ? this.currentActor() : {},
+      true,
     );
     return this.get<unknown>('use/document-page', {
       params: { ...reference, ...scope },
@@ -272,6 +274,7 @@ export class ElectronicContractService extends RequestService {
     const scope = prepareWorkflowRequestScope(
       { tenantId, orgId },
       tenantId ? this.currentActor() : {},
+      true,
     );
     const reference = await this.get<ContractDocumentReference>(
       'use/document-reference',

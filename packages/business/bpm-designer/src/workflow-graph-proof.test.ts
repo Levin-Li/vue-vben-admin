@@ -6,7 +6,7 @@ import type { WorkflowStateGraph } from './workflow-state-graph';
 import type { WorkflowTaskGraph } from './workflow-task-graph';
 
 import { flushPromises, mount } from '@vue/test-utils';
-import { defineComponent, h, ref } from 'vue';
+import { defineComponent, h, ref, toRaw } from 'vue';
 
 import { Button, Input } from 'ant-design-vue';
 import { describe, expect, it, vi } from 'vitest';
@@ -444,6 +444,104 @@ describe('简易审批连续检查', () => {
     expect(check).toHaveBeenCalledTimes(1);
     expect(button('发布')?.props('disabled')).toBe(false);
     expect(publish).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+  it.each([false, true])(
+    '首次试跑补齐摘要，其他设计变更仍阻断 %s',
+    async (changed) => {
+      const { button, wrapper, check, version } = setup();
+      const contractDigest = 'a'.repeat(64);
+      check.mockImplementationOnce(async () => {
+        const graph = structuredClone(toRaw(version.value.lowflowDefinition));
+        if (graph?.schemaVersion !== 5) throw new Error('缺少审批设计');
+        return {
+          ...version.value,
+          lifecycle: 'Testing',
+          simulationReport: { successful: true },
+          lowflowDefinition: {
+            ...graph,
+            name: changed ? '其他人改过的流程' : graph.name,
+            businessBinding: { ...graph.businessBinding, contractDigest },
+          },
+        };
+      });
+      await flushPromises();
+      await button('保存并检查')?.trigger('click');
+      await flushPromises();
+      expect(button('发布')?.props('disabled')).toBe(changed);
+      if (changed) expect(wrapper.text()).toContain('流程已被修改');
+      else
+        expect(version.value.lowflowDefinition).toHaveProperty(
+          'businessBinding.contractDigest',
+          contractDigest,
+        );
+      wrapper.unmount();
+    },
+  );
+  it('首次试跑不能接受格式错误的摘要', async () => {
+    const { button, wrapper, check, version } = setup();
+    check.mockImplementationOnce(async () => {
+      const graph = structuredClone(toRaw(version.value.lowflowDefinition));
+      if (graph?.schemaVersion !== 5) throw new Error('缺少审批设计');
+      return {
+        ...version.value,
+        lifecycle: 'Testing',
+        simulationReport: { successful: true },
+        lowflowDefinition: {
+          ...graph,
+          businessBinding: {
+            ...graph.businessBinding,
+            contractDigest: 'invalid',
+          },
+        },
+      };
+    });
+    await flushPromises();
+    await button('保存并检查')?.trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('流程已被修改');
+    expect(button('发布')?.props('disabled')).toBe(true);
+    wrapper.unmount();
+  });
+  it('已有摘要变化时不可沿用上次通过的发布资格', async () => {
+    const { button, wrapper, check, version } = setup();
+    for (const digest of ['a'.repeat(64), 'b'.repeat(64)]) {
+      check.mockImplementationOnce(async () => {
+        const graph = structuredClone(toRaw(version.value.lowflowDefinition));
+        if (graph?.schemaVersion !== 5) throw new Error('缺少审批设计');
+        return {
+          ...version.value,
+          lifecycle: 'Testing',
+          simulationReport: { successful: true },
+          lowflowDefinition: {
+            ...graph,
+            businessBinding: {
+              ...graph.businessBinding,
+              contractDigest: digest,
+            },
+          },
+        };
+      });
+      await flushPromises();
+      await button('保存并检查')?.trigger('click');
+      await flushPromises();
+      expect(button('发布')?.props('disabled')).toBe(digest.startsWith('b'));
+    }
+    expect(wrapper.text()).toContain('流程已被修改');
+    wrapper.unmount();
+  });
+  it('当前版本返回检查失败时仍展示具体原因，不允许发布', async () => {
+    const { button, wrapper, check, version } = setup();
+    check.mockImplementationOnce(async () => ({
+      ...version.value,
+      lifecycle: 'Draft',
+      simulationReport: { successful: false, message: '请补充驳回场景' },
+    }));
+    await flushPromises();
+    await button('保存并检查')?.trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('请补充驳回场景');
+    expect(button('发布')?.props('disabled')).toBe(true);
     wrapper.unmount();
   });
   it('试跑失败保留草稿，可单独重试，不重复保存', async () => {
