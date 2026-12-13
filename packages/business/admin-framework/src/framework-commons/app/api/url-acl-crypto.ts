@@ -8,6 +8,16 @@ const RBAC_BINARY_RESOURCE_PATH_PATTERN = /(?:^|\/)rbac\/captcha$/;
 const OAK_USER_ORG_API_PATH_PATTERN =
   /(?:^|\/)com\.levin\.oak\.base\/v1\/api\/(?:user|org)(?:\/|$)/;
 
+const OAK_EXPLICIT_CRYPTO_PATH_PATTERN =
+  /(?:^|\/)com\.levin\.oak\.base\/v1\/api\/([^/]+\/[^/]+)$/;
+
+const OAK_EXPLICIT_CRYPTO_PATHS = new Set([
+  ...['role', 'legalsubject', 'memberuser', 'trafficcontrolrule', 'urlexacl', 'datamaskingsetting', 'dict', 'paychannel']
+    .flatMap((name) => ['list', 'retrieve', 'update'].map((action) => `${name}/${action}`)),
+  ...['customer', 'channelpartner', 'supplierpartner']
+    .flatMap((name) => [`${name}/list`, `${name}/retrieve`, `${name}/update${name}`]),
+]);
+
 // 这些入口在未登录前建立租户界面和登录会话，必须始终用浏览器 User-Agent 作为加密来源。
 const ANONYMOUS_RBAC_CRYPTO_PATH_PATTERN =
   /(?:^|\/)rbac\/(?:login|loginoptions|loginverifychallenge(?:\/complete)?|tenantinfo|tenantsiteinfo|getverifycode|register)$/;
@@ -37,6 +47,8 @@ export function isClientCryptoPath(url: unknown) {
   if (ENUM_API_PATH_PATTERN.test(path)) return true;
 
   if (OAK_USER_ORG_API_PATH_PATTERN.test(path)) return true;
+  const oakPath = path.match(OAK_EXPLICIT_CRYPTO_PATH_PATTERN)?.[1];
+  if (oakPath && OAK_EXPLICIT_CRYPTO_PATHS.has(oakPath)) return true;
 
   if (/(?:^|\/)com\.levin\.oak\.base\/v1\/api\/aimodelsetting\/modelconfig$/.test(path)) return true;
 

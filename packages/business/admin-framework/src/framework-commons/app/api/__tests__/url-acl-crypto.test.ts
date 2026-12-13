@@ -126,6 +126,7 @@ describe('uRL ACL 前端加密协议', () => {
     for (const path of [
       '/User/create',
       '/User/list',
+      '/User/retrieve',
       '/User/resetPassword',
       '/User/update',
       '/Org/retrieve',
@@ -136,6 +137,22 @@ describe('uRL ACL 前端加密协议', () => {
     }
     expect(isClientCryptoPath('/other.module/V1/api/User/update')).toBe(false);
     expect(isClientCryptoPath(`${prefix}/Customer/update`)).toBe(false);
+  });
+
+  it('指定页面列表、详情、编辑主动加密，邻近接口保持原有策略', () => {
+    const prefix = '/com.levin.oak.base/V1/api';
+    const common = ['Role', 'LegalSubject', 'MemberUser', 'TrafficControlRule', 'UrlExAcl', 'DataMaskingSetting', 'Dict', 'PayChannel'];
+    const paths = common.flatMap((name) => ['list', 'retrieve', 'update'].map((action) => `/${name}/${action}`));
+    for (const name of ['Customer', 'ChannelPartner', 'SupplierPartner']) {
+      paths.push(`/${name}/list`, `/${name}/retrieve`, `/${name}/update${name}`);
+    }
+    for (const path of paths) {
+      expect(isClientCryptoPath(`${prefix}${path}?x=1`)).toBe(true);
+      expect(shouldEncryptClientRequest(`${prefix}${path}`, domain)).toBe(true);
+    }
+    for (const path of ['/Role/create', '/Role/listUserRoleCode', '/Role/list/extra', '/Roles/list', '/Customer/update', '/Dict/retrieveByCode']) {
+      expect(isClientCryptoPath(`${prefix}${path}`)).toBe(false);
+    }
   });
 
   it('使用域名、来源和分钟派生相同 AES 密钥并可往返加解密', async () => {

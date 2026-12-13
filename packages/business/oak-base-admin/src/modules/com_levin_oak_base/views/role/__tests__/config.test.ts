@@ -36,6 +36,11 @@ vi.mock(
 );
 
 describe('role page config', () => {
+  it('资源权限保留列表展示但不进入角色详情', () => {
+    const { config } = useRolePageConfig();
+    const field = config.value.fields.find((item) => item.key === 'permissionList');
+    expect(field).toMatchObject({ table: true, detail: false });
+  });
   it('formats both allowed and denied scope fields with readable names', () => {
     const { config } = useRolePageConfig();
     const format = (key: string, values: string[]) =>

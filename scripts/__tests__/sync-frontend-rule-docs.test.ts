@@ -124,6 +124,7 @@ describe('published reference documents', () => {
     ['@levin/admin-framework', 'initial-password-change.md'],
     ['@levin/admin-framework', 'api-attribute-group-permissions.md'],
     ['@levin/admin-framework', 'service-permission-defaults.md'],
+    ['@levin/admin-framework', 'url-acl-default-crypto-paths.md'],
     ['@levin/admin-framework', 'crud-tenant-public-records.md'],
     ['@levin/admin-framework', 'platform-role-permission-readonly.md'],
     ['@levin/admin-framework', 'crud-tenant-public-records-design.md'],

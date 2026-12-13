@@ -339,6 +339,7 @@ export const rolePageCrudConfig: CrudPageConfig = {
     {
       key: 'permissionList',
       label: '资源权限列表',
+      detail: false,
       cellTooltip: false,
       fullRow: true,
       form: false,

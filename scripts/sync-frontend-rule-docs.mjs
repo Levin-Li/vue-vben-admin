@@ -178,6 +178,8 @@ export function syncPackageDocuments(
     indexedUsageDocument +=
       '\n\nAPI 方法权限的服务级默认值与覆盖规则见 [服务权限默认值使用指南](docs/service-permission-defaults.md)。';
     indexedUsageDocument +=
+      '\n\n默认主动加密路径及协议边界见 [使用指南](docs/url-acl-default-crypto-paths.md)。';
+    indexedUsageDocument +=
       '\n\n租户公共记录：[使用指南](docs/crud-tenant-public-records.md)、[设计](docs/crud-tenant-public-records-design.md)、[实现说明](docs/crud-tenant-public-records-implementation.md)、[开发指南](docs/crud-tenant-public-records-development.md)。';
     indexedUsageDocument +=
       '\n\n平台公共角色只读权限查看见 [使用指南](docs/platform-role-permission-readonly.md)。';
