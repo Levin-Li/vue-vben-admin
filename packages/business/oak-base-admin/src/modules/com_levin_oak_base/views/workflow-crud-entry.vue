@@ -313,11 +313,17 @@ onBeforeUnmount(() => {
           message="流程加载失败，请重试"
         >
           <template #action>
-            <Button data-testid="workflow-retry" size="small" @click="loadBoundWorkflows">重试</Button>
+            <Button
+              data-testid="workflow-retry"
+              size="small"
+              @click="loadBoundWorkflows"
+            >
+              重试
+            </Button>
           </template>
         </Alert>
         <Tabs
-          v-else-if="stateChoices.length"
+          v-else-if="stateChoices.length > 0"
           v-model:active-key="stateSelected"
         >
           <TabPane
@@ -338,6 +344,7 @@ onBeforeUnmount(() => {
               :ready="ready"
               :show-history="canHistory"
               :show-eligibility="canEligibility"
+              :can-read-instance="permits('instance')"
               :can-start="permits('start') && canEligibility"
               @error="showError"
               @started="changed"
@@ -390,6 +397,7 @@ onBeforeUnmount(() => {
           :ready="ready"
           :show-history="canHistory"
           :show-eligibility="canEligibility"
+          :can-read-instance="permits('instance')"
           :can-start="permits('start') && canEligibility"
           @error="showError"
           @started="changed"
@@ -404,6 +412,7 @@ onBeforeUnmount(() => {
         :ready="ready"
         :show-eligibility="canEligibility"
         :show-history="canHistory"
+        :can-read-instance="permits('instance')"
         :can-start="permits('start') && canEligibility"
         :can-retry="permits('retry')"
         :can-new-round="permits('newRound') && permits('roundState')"

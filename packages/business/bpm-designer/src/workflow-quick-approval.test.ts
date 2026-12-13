@@ -118,3 +118,26 @@ it('仅展示勾选字段，各级可见范围不一致时保留复杂图', () =
   first.readableFields = [];
   expect(quickApprovalSettings(graph)).toBeUndefined();
 });
+
+it('送审状态在首个审批任务前显式更新，且可无损还原', () => {
+  const source = blank();
+  source.businessBinding.stateMapping.push({ value: 2, label: '审核中' });
+  const graph = buildQuickApproval(source, ['alice'], 1, 0, 'update', [], 2);
+  expect(graph.nodes.find((n) => n.id === 'submitted')).toMatchObject({
+    type: 'serviceTask',
+    targetState: 2,
+  });
+  expect(graph.edges.find((e) => e.source === 'start')?.target).toBe(
+    'submitted',
+  );
+  expect(graph.edges.find((e) => e.source === 'submitted')?.target).toBe(
+    'review_1',
+  );
+  expect(quickApprovalSettings(graph)?.submitted).toBe(2);
+  expect(() =>
+    buildQuickApproval(source, ['alice'], 1, 0, 'linked', [], 2),
+  ).toThrow();
+  expect(() =>
+    buildQuickApproval(source, ['alice'], 1, 0, 'update', [], 1),
+  ).toThrow();
+});

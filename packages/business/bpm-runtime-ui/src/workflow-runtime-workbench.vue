@@ -39,6 +39,7 @@ import {
   TimelineItem as ATimelineItem,
 } from 'ant-design-vue';
 
+import { workflowTitle } from './workflow-display';
 import WorkflowInstanceOperations from './workflow-instance-operations.vue';
 import {
   createPersonalWorkflowCrudConfig,
@@ -968,9 +969,13 @@ defineExpose({ refresh });
     />
     <!-- 搜索只传给服务端，候选继续读取不会仅局限于当前结果页。 -->
     <div class="vben-crud-section workflow-workbench-search">
-      <AForm id="workflow-workbench-search" name="workflow-workbench-search"
-        data-form-id="workflow-workbench-search" data-form-name="工作流工作台查询"
-        :label-col="{ style: { width: '88px' } }">
+      <AForm
+        id="workflow-workbench-search"
+        name="workflow-workbench-search"
+        data-form-id="workflow-workbench-search"
+        data-form-name="工作流工作台查询"
+        :label-col="{ style: { width: '88px' } }"
+      >
         <div class="workflow-workbench-search-grid">
           <AForm.Item label="关键词" class="mb-0 min-w-0">
             <AInput
@@ -1033,7 +1038,7 @@ defineExpose({ refresh });
         >
           <template #row-actions="{ record }">
             <AButton
-              :aria-label="`查看${record.businessTitle || record.taskName || record.taskId || record.purposeKey || '流程'}${tab.key === 'started' ? '实例' : tab.key === 'copied' ? '抄送实例' : ''}`"
+              :aria-label="`查看${workflowTitle(record)}${tab.key === 'started' ? '实例' : tab.key === 'copied' ? '抄送实例' : ''}`"
               size="small"
               type="link"
               @click="openListRecord(tab.key, record)"
@@ -1198,9 +1203,7 @@ defineExpose({ refresh });
           >
             <!-- 实例只读详情只呈现服务端授权的固定事实，不补造任务动作。 -->
             <h3>
-              {{
-                selectedInstance.businessTitle || selectedInstance.purposeKey
-              }}
+              {{ workflowTitle(selectedInstance) }}
             </h3>
             <AAlert
               v-if="selectedInstance.operationBlockedReason"

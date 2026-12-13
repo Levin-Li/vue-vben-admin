@@ -44,6 +44,7 @@ import {
 } from 'ant-design-vue';
 
 import WorkflowBusinessDetail from './workflow-business-detail.vue';
+import { workflowTitle } from './workflow-display';
 import {
   isWorkflowEmpty,
   validateWorkflowAction,
@@ -462,10 +463,7 @@ function submit() {
 
 <template>
   <section class="levin-workflow-task-panel">
-    <ACard
-      :title="task.businessTitle || task.taskName || '流程待办'"
-      size="small"
-    >
+    <ACard :title="workflowTitle(task)" size="small">
       <template #extra>
         <ATag>
           {{

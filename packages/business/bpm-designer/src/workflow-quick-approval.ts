@@ -31,6 +31,7 @@ export function buildQuickApproval(
   rejected: undefined | WorkflowStateValue,
   mode: 'linked' | 'update' = 'update',
   readableFields: string[] = [],
+  submitted?: WorkflowStateValue,
 ): WorkflowTaskGraph {
   if (!canBuildQuickApproval(source))
     throw new Error('只能在空白任务图上生成审批。');
@@ -70,7 +71,29 @@ export function buildQuickApproval(
     userId,
     action: 'approve' as const,
   }));
-  connect('start', 'review_1', '提交审批');
+  // 送审是独立业务动作，不把任何人工节点隐式映射成业务状态。
+  if (submitted === undefined) {
+    connect('start', 'review_1', '提交审批');
+  } else {
+    if (
+      linked ||
+      submitted === approved ||
+      submitted === rejected ||
+      !mapping.some((option) => option.value === submitted)
+    )
+      throw new Error(
+        '送审状态必须为独立的已声明状态，且不能用于仅记录结果的流程。',
+      );
+    graph.nodes.push({
+      id: 'submitted',
+      name: '更新送审状态',
+      type: 'serviceTask',
+      operation: 'updateBoundState',
+      targetState: submitted,
+    });
+    connect('start', 'submitted', '提交审批');
+    connect('submitted', 'review_1', '开始办理');
+  }
   approvals.forEach(({ nodeId, userId }, i) => {
     const gateway = `decision_${i + 1}`;
     graph.nodes.push(
@@ -174,6 +197,7 @@ export function quickApprovalSettings(graph: WorkflowTaskGraph) {
     users: [] as string[],
     readableFields: [] as string[],
     linked: false,
+    submitted: undefined as undefined | WorkflowStateValue,
     approved: undefined as undefined | WorkflowStateValue,
     rejected: undefined as undefined | WorkflowStateValue,
   };
@@ -196,6 +220,7 @@ export function quickApprovalSettings(graph: WorkflowTaskGraph) {
     { id: 'flow_1', source: 'start', target: 'end', name: '开始办理' },
   ];
   source.simulationPolicy = { cases: [] };
+  const submitted = graph.nodes.find((n) => n.id === 'submitted')?.targetState;
   const approved = graph.nodes.find((n) => n.id === 'accepted')?.targetState;
   const rejected = graph.nodes.find((n) => n.id === 'declined')?.targetState;
   const linked = !graph.nodes.some((n) => n.type === 'serviceTask');
@@ -207,9 +232,18 @@ export function quickApprovalSettings(graph: WorkflowTaskGraph) {
       rejected,
       linked ? 'linked' : 'update',
       readableFields,
+      submitted,
     );
     if (definitionFingerprint(rebuilt) === definitionFingerprint(graph))
-      return { users, approved, rejected, linked, source, readableFields };
+      return {
+        users,
+        approved,
+        rejected,
+        linked,
+        source,
+        readableFields,
+        submitted,
+      };
   } catch {
     // 不完整或手工编辑中的复杂草稿继续使用复杂流程设计。
   }

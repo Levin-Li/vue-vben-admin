@@ -40,6 +40,7 @@ const resolvePeople = async (ids: string[]) =>
 const initial = quickApprovalSettings(props.graph)!;
 const linked = ref(initial.linked);
 const users = ref([...initial.users]);
+const submitted = ref(initial.submitted);
 const approved = ref<undefined | WorkflowStateValue>(initial.approved);
 const rejected = ref<undefined | WorkflowStateValue>(initial.rejected);
 const readableFields = ref([...initial.readableFields]);
@@ -49,11 +50,12 @@ const fieldOptions = computed(() =>
     label: field.title || field.key,
   })),
 );
-watch([users, approved, rejected, linked, readableFields], () => {
+watch([submitted, users, approved, rejected, linked, readableFields], () => {
   error.value = '';
   emit(
     'pending',
     JSON.stringify([
+      submitted.value,
       users.value,
       approved.value,
       rejected.value,
@@ -61,6 +63,7 @@ watch([users, approved, rejected, linked, readableFields], () => {
       readableFields.value,
     ]) !==
       JSON.stringify([
+        initial.submitted,
         initial.users,
         initial.approved,
         initial.rejected,
@@ -93,6 +96,7 @@ function generate() {
       rejected.value,
       linked.value ? 'linked' : 'update',
       readableFields.value,
+      linked.value ? undefined : submitted.value,
     );
     emit('pending', false);
     emit('generated', graph);
@@ -137,6 +141,15 @@ function generate() {
           @update:model-value="
             users = Array.isArray($event) ? $event.map(String) : []
           "
+        />
+      </Form.Item>
+      <Form.Item v-if="!linked" label="送审后">
+        <Select
+          v-model:value="submitted"
+          allow-clear
+          :disabled="disabled"
+          :options="graph.businessBinding.stateMapping"
+          placeholder="保持当前业务状态"
         />
       </Form.Item>
       <Form.Item v-if="!linked" label="全部通过后" required>
@@ -196,7 +209,7 @@ function generate() {
 }
 .quick-fields {
   display: grid;
-  grid-template-columns: minmax(240px, 2fr) repeat(2, minmax(140px, 1fr));
+  grid-template-columns: minmax(240px, 2fr) repeat(3, minmax(140px, 1fr));
   gap: 12px;
   align-items: end;
   margin-top: 12px;

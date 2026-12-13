@@ -6,6 +6,7 @@ import type {
   WorkflowTaskView,
 } from './types';
 
+import { workflowTitle } from './workflow-display';
 import { workflowStatusLabel } from './workflow-task-form';
 
 type PersonalTab = 'copied' | 'done' | 'started' | 'todo';
@@ -101,6 +102,7 @@ export function createPersonalWorkflowCrudConfig(
       {
         key: 'businessTitle',
         label: '业务事项',
+        tableValue: (record) => workflowTitle(record),
         table: true,
         form: false,
         sortable: false,

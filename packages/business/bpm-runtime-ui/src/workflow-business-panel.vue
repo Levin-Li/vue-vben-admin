@@ -23,6 +23,7 @@ import {
   Tag as ATag,
 } from 'ant-design-vue';
 
+import { rejectionComments, workflowTitle } from './workflow-display';
 import { WorkflowRuntimeService } from './workflow-runtime-service';
 import { workflowStatusLabel } from './workflow-task-form';
 
@@ -31,6 +32,7 @@ const props = withDefaults(
   defineProps<{
     businessReference: WorkflowBusinessReference;
     canNewRound?: boolean;
+    canReadInstance?: boolean;
     canResubmit?: boolean;
     canRetry?: boolean;
     /** 宿主按实际启动方法权限传入；资格快照不代替动作授权。 */
@@ -113,9 +115,37 @@ let requestVersion = 0;
 let referenceVersion = 0;
 let roundVersion = 0;
 
+// 仅在用户点击时读取本人获准查看的实例；切换记录、权限或刷新立即清空。
+const opinions = ref(new Map<string, string[]>());
+async function loadOpinions(id: string) {
+  if (!props.canReadInstance || !props.ready || !id || opinions.value.has(id))
+    return;
+  const version = requestVersion;
+  opinions.value.set(id, ['正在读取意见…']);
+  try {
+    const result = await service.value.instance(id);
+    if (version !== requestVersion) return;
+    const comments = rejectionComments(result, id);
+    opinions.value.set(
+      id,
+      comments.length > 0
+        ? comments
+        : [
+            result.timelineTruncated
+              ? '当前轨迹未包含拒绝意见'
+              : '未填写拒绝意见',
+          ],
+    );
+  } catch {
+    if (version === requestVersion)
+      opinions.value.set(id, ['无法读取意见，请确认实例查看权限后刷新']);
+  }
+}
+
 async function refresh() {
   if (!props.ready || roundInteraction.value) return;
   // 防止切换业务对象后的迟到响应覆盖当前对象，也不把失败当成空列表。
+  opinions.value.clear();
   const version = ++requestVersion;
   loading.value = true;
   loadError.value = false;
@@ -434,11 +464,13 @@ watch(
     props.service,
     props.showEligibility,
     props.showHistory,
+    props.canReadInstance,
     props.ready,
     props.purposeKey,
   ],
   () => {
     // 作用域切换创建新的请求世代；旧成功、失败及finally均不能影响当前对象。
+    opinions.value.clear();
     referenceVersion++;
     requestVersion++;
     roundVersion++;
@@ -473,6 +505,7 @@ watch(
   () => props.canStart,
   (allowed) => {
     if (allowed) return;
+    opinions.value.clear();
     referenceVersion++;
     starting.value = undefined;
     retrying.value = undefined;
@@ -661,14 +694,37 @@ defineExpose({ refresh });
       <AList v-if="showHistory !== false" :data-source="visibleHistory">
         <template #renderItem="{ item }">
           <AListItem>
-            <AListItemMeta
-              :title="item.businessTitle || item.purposeKey || item.instanceId"
-            >
+            <AListItemMeta :title="workflowTitle(item)">
               <template #description>
-                <div>{{ item.purposeKey }} · {{ item.instanceId }}</div>
-                <div v-if="item.roundId">
-                  办理轮次 {{ item.roundId }} · 第 {{ item.attemptNo || 1 }} 次
+                <div>第 {{ item.attemptNo || 1 }} 次提交</div>
+                <div v-if="item.executionStatus === 'Running'">
+                  审批进行中，业务状态按流程配置更新
                 </div>
+                <template
+                  v-if="
+                    item.outcome === 'Rejected' &&
+                    canReadInstance &&
+                    item.instanceId
+                  "
+                >
+                  <AButton
+                    v-if="!opinions.has(item.instanceId)"
+                    @click="loadOpinions(item.instanceId)"
+                  >
+                    查看拒绝意见
+                  </AButton>
+                  <p
+                    v-for="(opinion, index) in opinions.get(item.instanceId)"
+                    :key="index"
+                  >
+                    拒绝意见 · {{ opinion }}
+                  </p>
+                </template>
+                <details>
+                  <summary>流程编号</summary>
+                  实例 {{ item.instanceId }}
+                  <span v-if="item.roundId">· 轮次 {{ item.roundId }}</span>
+                </details>
                 <div v-if="item.lastError" class="text-destructive">
                   {{ item.lastError }}
                 </div>
