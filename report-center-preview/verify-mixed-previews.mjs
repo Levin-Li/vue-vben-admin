@@ -1,0 +1,107 @@
+// 只从专用库混合报表测试的标准输入接收已断言的虚构展示结果。
+import assert from 'node:assert/strict';
+import { chromium, expect } from '@playwright/test';
+import { createServer } from 'vite';
+import { downloadRows, visibleRows } from './report-browser-table.mjs';
+
+const chunks = [];
+for await (const chunk of process.stdin) chunks.push(chunk);
+const stages = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+assert.deepEqual(stages.map((item) => item.stage), ['PREVIEW', 'REVIEW_PREVIEW', 'RUNTIME']);
+const marker = stages[0].orgName;
+assert.match(marker, /^report-ext-[0-9a-f]{32}$/);
+const base = '/packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view';
+const entry = `
+  import { createApp, h } from 'vue';
+  import View from '${base}/report-runtime-view.vue';
+  import { datasetPreviewPage } from '${base}/report-runtime.ts';
+  let app;
+  window.renderReport = (fixture, dataset) => {
+    app?.unmount();
+    window.calls = [];
+    const saved = fixture.saved.filter((item) => item.dataset === dataset);
+    const page = dataset ? datasetPreviewPage(fixture.page, saved) : fixture.page;
+    const query = async (id, parameters) => {
+      window.calls.push({ id, parameters });
+      return fixture[id];
+    };
+    const exportComponent = fixture.stage !== 'RUNTIME' ? undefined : async (id, parameters) => {
+      window.calls.push({ id: id + 'Export', parameters });
+      const component = page.components.find((item) => item.id === id);
+      return { title: component.title, columns: component.columns, formats: component.formats, ...fixture[id + 'Export'] };
+    };
+    app = createApp({ render: () => h(View, { page, query, exportComponent, contextKey: fixture.stage }) });
+    app.mount('#app');
+  };
+`;
+const server = await createServer({
+  configFile: 'report-center-preview/vite.config.mts',
+  logLevel: 'error',
+  server: { host: '127.0.0.1', port: 5197, strictPort: true, open: false },
+  plugins: [{
+    name: 'report-mixed-browser',
+    configureServer(vite) {
+      vite.middlewares.use('/mixed.html', (_req, res) => {
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.end('<div id="app"></div><script type="module" src="/mixed-check.js"></script>');
+      });
+    },
+    resolveId(id) { if (id === '/mixed-check.js') return id; },
+    load(id) { if (id === '/mixed-check.js') return entry; },
+  }],
+});
+
+let browser;
+let step = '启动浏览器';
+try {
+  await server.listen();
+  browser = await chromium.launch({
+    ...(process.env.REPORT_CHROME_PATH ? { executablePath: process.env.REPORT_CHROME_PATH } : {}),
+    args: ['--disable-background-networking', '--disable-component-update'],
+  });
+  const page = await browser.newPage({ viewport: { width: 1550, height: 1050 } });
+  page.setDefaultTimeout(12_000);
+  const origin = 'http://127.0.0.1:5197';
+  await page.route('**/*', (route) => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.name));
+  await page.goto(origin + '/mixed.html');
+  await page.waitForFunction(() => typeof window.renderReport === 'function');
+  for (const fixture of stages) {
+    assert.equal(fixture.orgName, marker);
+    for (const dataset of fixture.stage === 'PREVIEW' ? ['localOrg', 'managed', null] : [null]) {
+      step = fixture.stage + '/' + (dataset ?? '完整页面');
+      await page.evaluate(([data, target]) => window.renderReport(data, target), [fixture, dataset]);
+      const ids = dataset === 'managed' ? ['stats'] : dataset === 'localOrg' ? ['detail'] : ['detail', 'stats'];
+      assert.equal(await page.locator('.report-card').count(), ids.length);
+      assert.equal(await page.locator('.report-layout-group').count(), dataset === 'managed' ? 1 : 3);
+      assert.equal(await page.locator('.report-local-parameters').count(), ids.includes('detail') ? 1 : 0);
+      assert.equal(await page.locator('.report-parameters .ant-picker-range').count(), ids.includes('stats') ? 1 : 0);
+      assert.deepEqual(await page.evaluate(() => window.calls), []);
+      await page.getByLabel('组织名称', { exact: true }).fill(marker);
+      for (const id of ids) {
+        step = fixture.stage + '/' + (dataset ?? '完整页面') + '/' + id;
+        const component = fixture.page.components.find((item) => item.id === id);
+        const card = page.locator('.report-card').filter({ has: page.getByText(component.title, { exact: true }) });
+        const expected = id === 'detail' ? [[marker]] : [['2.333333333333333333333333333333333', marker, '7']];
+        await expect.poll(() => visibleRows(card)).toEqual(expected);
+        if (fixture.stage === 'RUNTIME') {
+          const sheet = await downloadRows(card, component.columns);
+          assert.deepEqual(sheet, [component.columns, ...expected]);
+        }
+      }
+      const calls = await page.evaluate(() => window.calls);
+      const expectedCalls = fixture.stage === 'RUNTIME' ? [...ids, ...ids.map((id) => id + 'Export')] : ids;
+      assert.deepEqual(calls.map(({ id }) => id).sort(), [...expectedCalls].sort());
+      for (const call of calls) assert.deepEqual(call.parameters, { orgName: marker });
+      console.log('MIXED_BROWSER PASS', fixture.stage, dataset ?? '完整页面');
+    }
+  }
+  assert.deepEqual(errors, []);
+} catch (error) {
+  console.error('MIXED_BROWSER FAIL', step, error.name, error.stack?.split('\n').find((line) => line.includes('verify-mixed-previews.mjs:')));
+  process.exitCode = 1;
+} finally {
+  await browser?.close();
+  await server.close();
+}
