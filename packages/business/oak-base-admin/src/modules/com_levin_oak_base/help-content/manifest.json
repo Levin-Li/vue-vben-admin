@@ -1,5 +1,5 @@
 {
-  "version": "6.0.83",
+  "version": "6.0.84",
   "documents": [
     {
       "id": "system-user-manual",
@@ -110,7 +110,7 @@
           "view": "my-workflow"
         }
       ],
-      "sha256": "91b0d7fd714a3c99206fefc7ce78681defee0d21e6358c2c4e558f03193bbdb7"
+      "sha256": "387bbb89b5aa593e2bf4804c3593b620434078c3289e9ad35358832d1f6baf87"
     },
     {
       "id": "domain-provider-guide",

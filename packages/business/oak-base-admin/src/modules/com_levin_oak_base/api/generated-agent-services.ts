@@ -88,6 +88,7 @@ import { workflowManagementService as service85 } from './workflow-management-se
 import { workflowNotificationRouteService as service86 } from './workflow-notification-route-service';
 import { workflowRequestService as service87 } from './workflow-request-service';
 import { workflowRuntimeService as service88 } from './workflow-runtime-service';
+import { workflowStaffService as service89 } from './workflow-staff-service';
 
 export const generatedAgentServices: Record<string, object> = {
   "AccessLogService": service0,
@@ -179,4 +180,5 @@ export const generatedAgentServices: Record<string, object> = {
   "WorkflowNotificationRouteService": service86,
   "WorkflowRequestService": service87,
   "OakWorkflowRuntimeService": service88,
+  "WorkflowStaffService": service89,
 };

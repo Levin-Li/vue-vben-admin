@@ -46,3 +46,5 @@
 [2026-11-25 组织用户与工单截图修复发布记录](docs/releases/20261125-orguser-ticket-capture.md)说明入口、截图兼容和验证范围。
 
 [机器人通知群免打扰发布记录](docs/releases/20261211-robot-notify-quiet-hours.md)记录版本和部署边界。
+
+[工作流待办配套发布说明](docs/releases/20261213-workflow-todo.md)

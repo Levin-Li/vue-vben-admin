@@ -1,6 +1,6 @@
 // 由框架包元数据生成脚本生成，记录此包本次构建或打包时间。
 export const packageVersion = {
-  buildTime: '2026-12-12T17:54:28.694Z',
+  buildTime: '2026-12-13T15:51:21.681Z',
   name: '@levin/bpm-runtime-ui',
-  version: '6.0.69',
+  version: '6.0.70',
 };

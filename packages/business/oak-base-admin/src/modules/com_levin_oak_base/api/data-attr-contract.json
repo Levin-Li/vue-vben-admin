@@ -387642,6 +387642,34 @@
     },
     "nodes" : { }
   }, {
+    "id" : "b0c3caae-8e78-31c8-9e13-fe2ed55eeb62",
+    "operation" : "com.levin.oak.base:系统数据-用户::查看详情",
+    "methods" : [ "GET" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/workflow-staff/employee" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "9764271f-d22e-3f9a-9e51-4a5c7196f22c",
+    "operation" : "WorkflowStaff:业务数据-审批安排::我的审批安排",
+    "methods" : [ "GET" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/workflow-staff/mine" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
     "id" : "fc48abd5-146a-3f18-9f2c-2d8fca85267f",
     "operation" : null,
     "methods" : [ "GET" ],

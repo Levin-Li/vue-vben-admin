@@ -145,7 +145,8 @@
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/workflow-management-service.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/workflow-notification-route-service.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/workflow-request-service.ts",
-    "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/workflow-runtime-service.ts"
+    "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/workflow-runtime-service.ts",
+    "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/workflow-staff-service.ts"
   ],
   "candidates": [
     {
@@ -2472,7 +2473,7 @@
       "controllerClass": null,
       "method": "isClientCryptoPath",
       "action": null,
-      "line": 32,
+      "line": 55,
       "parameters": [
         {
           "name": "url",
@@ -2491,7 +2492,7 @@
       "controllerClass": null,
       "method": "isAnonymousRbacCryptoPath",
       "action": null,
-      "line": 55,
+      "line": 80,
       "parameters": [
         {
           "name": "url",
@@ -2510,7 +2511,7 @@
       "controllerClass": null,
       "method": "rememberNegotiatedCryptoPath",
       "action": null,
-      "line": 60,
+      "line": 85,
       "parameters": [
         {
           "name": "url",
@@ -2534,7 +2535,7 @@
       "controllerClass": null,
       "method": "hasNegotiatedCryptoPath",
       "action": null,
-      "line": 64,
+      "line": 89,
       "parameters": [
         {
           "name": "url",
@@ -2558,7 +2559,7 @@
       "controllerClass": null,
       "method": "shouldEncryptClientRequest",
       "action": null,
-      "line": 69,
+      "line": 94,
       "parameters": [
         {
           "name": "url",
@@ -2582,7 +2583,7 @@
       "controllerClass": null,
       "method": "shouldRetryCryptoNegotiation",
       "action": null,
-      "line": 73,
+      "line": 98,
       "parameters": [
         {
           "name": "requiredAlgorithm",
@@ -2611,7 +2612,7 @@
       "controllerClass": null,
       "method": "rememberNegotiatedSignaturePath",
       "action": null,
-      "line": 82,
+      "line": 107,
       "parameters": [
         {
           "name": "url",
@@ -2635,7 +2636,7 @@
       "controllerClass": null,
       "method": "hasNegotiatedSignaturePath",
       "action": null,
-      "line": 86,
+      "line": 111,
       "parameters": [
         {
           "name": "url",
@@ -2659,7 +2660,7 @@
       "controllerClass": null,
       "method": "shouldSignClientRequest",
       "action": null,
-      "line": 91,
+      "line": 116,
       "parameters": [
         {
           "name": "url",
@@ -2683,7 +2684,7 @@
       "controllerClass": null,
       "method": "shouldRetrySignatureNegotiation",
       "action": null,
-      "line": 96,
+      "line": 121,
       "parameters": [
         {
           "name": "requiredAlgorithm",
@@ -2712,7 +2713,7 @@
       "controllerClass": null,
       "method": "hex",
       "action": null,
-      "line": 104,
+      "line": 129,
       "parameters": [
         {
           "name": "bytes",
@@ -2731,7 +2732,7 @@
       "controllerClass": null,
       "method": "sha256",
       "action": null,
-      "line": 110,
+      "line": 135,
       "parameters": [
         {
           "name": "bytes",
@@ -2750,7 +2751,7 @@
       "controllerClass": null,
       "method": "resolveMinuteByNonce",
       "action": null,
-      "line": 116,
+      "line": 141,
       "parameters": [
         {
           "name": "nonce",
@@ -2779,7 +2780,7 @@
       "controllerClass": null,
       "method": "importCryptoKey",
       "action": null,
-      "line": 131,
+      "line": 156,
       "parameters": [
         {
           "name": "domain",
@@ -7485,7 +7486,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "catalog",
       "action": null,
-      "line": 342,
+      "line": 345,
       "parameters": [],
       "permissionMetadata": true,
       "dynamic": false,
@@ -7498,7 +7499,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "createRecord",
       "action": null,
-      "line": 347,
+      "line": 350,
       "parameters": [
         {
           "name": "key",
@@ -7532,7 +7533,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "deleteModel",
       "action": "删除定义",
-      "line": 361,
+      "line": 364,
       "parameters": [
         {
           "name": "key",
@@ -7556,7 +7557,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "deleteRecord",
       "action": null,
-      "line": 377,
+      "line": 380,
       "parameters": [
         {
           "name": "key",
@@ -7585,7 +7586,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "editRecord",
       "action": null,
-      "line": 394,
+      "line": 397,
       "parameters": [
         {
           "name": "key",
@@ -7609,7 +7610,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "executeOperation",
       "action": null,
-      "line": 399,
+      "line": 402,
       "parameters": [
         {
           "name": "key",
@@ -7658,7 +7659,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "formContext",
       "action": null,
-      "line": 423,
+      "line": 426,
       "parameters": [
         {
           "name": "key",
@@ -7692,7 +7693,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "generateMenu",
       "action": "生成菜单",
-      "line": 435,
+      "line": 438,
       "parameters": [
         {
           "name": "key",
@@ -7711,7 +7712,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "getDefinition",
       "action": "查询",
-      "line": 445,
+      "line": 448,
       "parameters": [
         {
           "name": "key",
@@ -7730,7 +7731,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "list",
       "action": "查询",
-      "line": 454,
+      "line": 457,
       "parameters": [],
       "permissionMetadata": true,
       "dynamic": false,
@@ -7743,7 +7744,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "migrateNaming",
       "action": "同步结构",
-      "line": 463,
+      "line": 466,
       "parameters": [
         {
           "name": "key",
@@ -7772,7 +7773,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "preview",
       "action": "预览结构",
-      "line": 479,
+      "line": 482,
       "parameters": [
         {
           "name": "key",
@@ -7791,7 +7792,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "previewNamingMigration",
       "action": "同步结构",
-      "line": 489,
+      "line": 492,
       "parameters": [
         {
           "name": "key",
@@ -7810,7 +7811,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "queryModels",
       "action": "查询",
-      "line": 498,
+      "line": 501,
       "parameters": [
         {
           "name": "params",
@@ -7829,7 +7830,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "queryRecords",
       "action": null,
-      "line": 510,
+      "line": 513,
       "parameters": [
         {
           "name": "key",
@@ -7838,7 +7839,7 @@
         },
         {
           "name": "params",
-          "type": "{\n      pageIndex?: number;\n      pageSize?: number;\n      queryValues?: Record<string, boolean | number | string>;\n      sortBy?: string;\n      sortDirection?: 'ASC' | 'DESC';\n    }",
+          "type": "{\n      pageIndex?: number;\n      pageSize?: number;\n      ids?: string[];\n      keyword?: string;\n      searchField?: string;\n      activeOnly?: boolean;\n      queryValues?: Record<string, boolean | number | string>;\n      sortBy?: string;\n      sortDirection?: 'ASC' | 'DESC';\n    }",
           "optional": false
         }
       ],
@@ -7853,7 +7854,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "record",
       "action": null,
-      "line": 535,
+      "line": 547,
       "parameters": [
         {
           "name": "key",
@@ -7877,7 +7878,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "records",
       "action": null,
-      "line": 540,
+      "line": 552,
       "parameters": [
         {
           "name": "key",
@@ -7901,7 +7902,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "save",
       "action": "维护",
-      "line": 553,
+      "line": 565,
       "parameters": [
         {
           "name": "data",
@@ -7920,7 +7921,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "saveFields",
       "action": "维护字段",
-      "line": 566,
+      "line": 578,
       "parameters": [
         {
           "name": "data",
@@ -7939,7 +7940,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "saveOperations",
       "action": "维护字段",
-      "line": 580,
+      "line": 592,
       "parameters": [
         {
           "name": "key",
@@ -7968,7 +7969,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "setEnabled",
       "action": null,
-      "line": 596,
+      "line": 608,
       "parameters": [
         {
           "name": "key",
@@ -8002,7 +8003,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "setModelEnabled",
       "action": "启停模型",
-      "line": 610,
+      "line": 622,
       "parameters": [
         {
           "name": "key",
@@ -8026,7 +8027,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "sync",
       "action": "同步结构",
-      "line": 626,
+      "line": 638,
       "parameters": [
         {
           "name": "key",
@@ -8055,7 +8056,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "updateRecord",
       "action": null,
-      "line": 643,
+      "line": 655,
       "parameters": [
         {
           "name": "key",
@@ -9463,7 +9464,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "documentPage",
       "action": "查看详情",
-      "line": 237,
+      "line": 238,
       "parameters": [
         {
           "name": "params",
@@ -9482,7 +9483,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "documentReference",
       "action": "查看详情",
-      "line": 261,
+      "line": 263,
       "parameters": [
         {
           "name": "params",
@@ -9501,7 +9502,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "downloadSignedFile",
       "action": "下载已签文件",
-      "line": 307,
+      "line": 310,
       "parameters": [
         {
           "name": "params",
@@ -9525,7 +9526,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "list",
       "action": "查询列表",
-      "line": 330,
+      "line": 333,
       "parameters": [
         {
           "name": "params",
@@ -9549,7 +9550,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "openPlatformService",
       "action": "开通电子合同服务",
-      "line": 340,
+      "line": 343,
       "parameters": [
         {
           "name": "data",
@@ -9568,7 +9569,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "ownServiceSettings",
       "action": "管理自有电子合同服务",
-      "line": 352,
+      "line": 355,
       "parameters": [
         {
           "name": "params",
@@ -9587,7 +9588,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "platformServiceStatus",
       "action": "开通电子合同服务",
-      "line": 371,
+      "line": 374,
       "parameters": [
         {
           "name": "params",
@@ -9606,7 +9607,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "prepareManualApplication",
       "action": "创建电子合同草稿",
-      "line": 384,
+      "line": 387,
       "parameters": [
         {
           "name": "data",
@@ -9625,7 +9626,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "prepareResignApplication",
       "action": "复制重签草稿",
-      "line": 393,
+      "line": 396,
       "parameters": [
         {
           "name": "data",
@@ -9644,7 +9645,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "prepareTemplateApplication",
       "action": "创建电子合同草稿",
-      "line": 402,
+      "line": 405,
       "parameters": [
         {
           "name": "data",
@@ -9663,7 +9664,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "providerCallback",
       "action": "供应商回调",
-      "line": 413,
+      "line": 416,
       "parameters": [
         {
           "name": "data",
@@ -9687,7 +9688,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "refreshPlatformService",
       "action": "开通电子合同服务",
-      "line": 423,
+      "line": 426,
       "parameters": [
         {
           "name": "data",
@@ -9706,7 +9707,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "regenerateFromTemplate",
       "action": "重新生成模板合同草稿",
-      "line": 437,
+      "line": 440,
       "parameters": [
         {
           "name": "data",
@@ -9725,7 +9726,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "resumePlatformSigning",
       "action": "继续签署申请",
-      "line": 450,
+      "line": 453,
       "parameters": [
         {
           "name": "data",
@@ -9744,7 +9745,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "retrieve",
       "action": "查看详情",
-      "line": 465,
+      "line": 468,
       "parameters": [
         {
           "name": "params",
@@ -9768,7 +9769,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "setOwnServiceEnabled",
       "action": "管理自有电子合同服务",
-      "line": 475,
+      "line": 478,
       "parameters": [
         {
           "name": "data",
@@ -9787,7 +9788,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "signingEntry",
       "action": "领取签署入口",
-      "line": 492,
+      "line": 495,
       "parameters": [
         {
           "name": "params",
@@ -9806,7 +9807,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "signingLog",
       "action": "查看签署日志",
-      "line": 508,
+      "line": 511,
       "parameters": [
         {
           "name": "params",
@@ -9830,7 +9831,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "submitSigning",
       "action": "提交签署",
-      "line": 518,
+      "line": 521,
       "parameters": [
         {
           "name": "data",
@@ -9854,7 +9855,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "syncSigningStatus",
       "action": "查询签署状态",
-      "line": 528,
+      "line": 531,
       "parameters": [
         {
           "name": "data",
@@ -9873,7 +9874,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "update",
       "action": "更新电子合同草稿",
-      "line": 543,
+      "line": 546,
       "parameters": [
         {
           "name": "data",
@@ -9897,7 +9898,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "updateOwnServiceSettings",
       "action": "管理自有电子合同服务",
-      "line": 553,
+      "line": 556,
       "parameters": [
         {
           "name": "data",
@@ -9916,7 +9917,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizEContractController",
       "method": "verifyUncertainSigning",
       "action": "核对签署申请",
-      "line": 569,
+      "line": 572,
       "parameters": [
         {
           "name": "data",
@@ -24132,7 +24133,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowManagementController",
       "method": "instance",
       "action": "查看运行实例",
-      "line": 43,
+      "line": 45,
       "parameters": [
         {
           "name": "params",
@@ -24151,7 +24152,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowManagementController",
       "method": "instances",
       "action": "查询运行实例",
-      "line": 61,
+      "line": 63,
       "parameters": [
         {
           "name": "params",
@@ -25025,6 +25026,38 @@
           "optional": false
         }
       ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/workflow-staff-service.ts",
+      "owner": "WorkflowStaffService",
+      "title": "审批安排",
+      "controllerClass": "com.levin.oak.base.controller.BizWorkflowStaffController",
+      "method": "employee",
+      "action": "查看详情",
+      "line": 28,
+      "parameters": [
+        {
+          "name": "employeeId",
+          "type": "string",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/workflow-staff-service.ts",
+      "owner": "WorkflowStaffService",
+      "title": "审批安排",
+      "controllerClass": "com.levin.oak.base.controller.BizWorkflowStaffController",
+      "method": "mine",
+      "action": null,
+      "line": 36,
+      "parameters": [],
       "permissionMetadata": true,
       "dynamic": false,
       "executable": false
