@@ -90,11 +90,13 @@ function hasSharedDesignPermission() {
     return required.length > 0 && hasPermission(required);
   });
 }
-const canUseExternal = computed(() => editing.value && !reportTenantView.value
+// 打开编辑器前也要判断外部能力，避免仅有外部目录时被空本地列表阻断。
+const externalCatalogAvailable = computed(() => !reportTenantView.value
   && editCatalog.value.sharedExternalAvailable === true
   && Array.isArray(editCatalog.value.sharedExternalTypes)
   && editCatalog.value.sharedExternalTypes.includes('PostgreSQL')
   && hasSharedDesignPermission());
+const canUseExternal = computed(() => editing.value && externalCatalogAvailable.value);
 const externalDatabaseTypes = computed(() => canUseExternal.value ? ['PostgreSQL' as const] : []);
 
 const aggregationLabels: Record<string, string> = { NONE: '直接显示', COUNT: '计数', SUM: '求和', AVG: '平均值', MIN: '最小值', MAX: '最大值' };
@@ -252,8 +254,11 @@ async function editDraft(draft: SharedDatasetDraft) {
     if (draft.definition) design.datasets = [cloneReportDatasetDefinition(draft.definition)];
     else {
       const root = catalog.sources[0]?.id;
-      if (!root) { message.warning('没有可用的本项目实体'); return; }
-      addDataset(design, root);
+      if (!root && !externalCatalogAvailable.value) {
+        message.warning('没有可用的数据源');
+        return;
+      }
+      addDataset(design, root ?? '');
     }
     editDesign.value = design; editName.value = draft.name; editing.value = true;
     await nextTick();

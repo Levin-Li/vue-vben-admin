@@ -200,6 +200,10 @@ function restoreDesign(value?: ReportPageDesign) {
 function openDataset(index: number) {
   const item = design.value.datasets[index]; if (!item) return;
   datasetSnapshot.value = copyDesign(); nestedDataset.value = false; editingDataset.value = item.id;
+  // 只有外部数据源的空草稿直接打开选择器，取消后仍可重新选择。
+  if (!props.disabled && !item.root && !item.dataSourceId && externalEnabled.value) {
+    externalPickerDataset.value = item.id;
+  }
   if (isExternalReportDataSource(item.dataSourceId) && item.dataSourceId) void loadExternalMetadata(item.dataSourceId, true);
   if (!props.disabled) syncScopeConditions(item, props.catalog);
 }
