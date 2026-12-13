@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import { Alert, Button, Select, message } from 'ant-design-vue';
+import { computed, ref, watch } from 'vue';
+import { matchesPinyinFuzzySearch } from '@levin/admin-framework';
+import { Alert, Button, Modal, Select, message } from 'ant-design-vue';
 import type { ReportDataset } from '../../api/report-definition-management-service';
 import type { ReportExternalMetadata } from '../../api/report-data-source-service';
 import { externalCatalog } from './report-external-catalog';
-import { addExternalRelation } from './report-external-relation';
+import { addExternalRelation, replaceExternalKeys } from './report-external-relation';
 
 const props = defineProps<{ dataset: ReportDataset; metadata: ReportExternalMetadata; disabled?: boolean }>();
 const leftSource = ref<string>(); const leftField = ref<string>(); const rightSource = ref<string>(); const rightField = ref<string>(); const mode = ref('INNER');
@@ -31,6 +32,42 @@ function fieldOptions(source?: string, right = false) {
   }));
 }
 
+const edits = ref<ReportDataset['externalRelations']>();
+const tableFor = (id: string) => props.metadata.tables.find((table) => table.id === id);
+const editable = computed(() => !props.disabled && !props.dataset.sharedDatasetId
+  && props.dataset.dataSourceId === props.metadata.dataSourceId
+  && !!props.dataset.externalRelations?.length && props.dataset.externalRelations.every((edge) =>
+    tableFor(edge.leftSource) && tableFor(edge.rightSource)));
+// 仅编辑期间跟踪原关联和目录，防止旧弹窗覆盖后来切换的数据集。
+watch(() => edits.value ? [props.metadata, editable.value, props.dataset.externalRelations,
+  props.dataset.relations, props.dataset.leftRelations, props.dataset.root, aggregated.value] : null,
+  (current, previous) => { if (current && previous) edits.value = undefined; }, { deep: true });
+watch(() => props.dataset, () => { edits.value = undefined; });
+
+function startEdit() {
+  if (!editable.value) return;
+  // 已失效的字段留空，避免将内部标识当作选项展示。
+  edits.value = props.dataset.externalRelations?.map((edge) => ({
+    ...edge,
+    leftField: fieldOptions(edge.leftSource).some((field) => field.value === edge.leftField) ? edge.leftField : '',
+    rightField: fieldOptions(edge.rightSource, true).some((field) => !field.disabled && field.value === edge.rightField) ? edge.rightField : '',
+  }));
+}
+function applyEdit() {
+  if (!editable.value || !edits.value) return;
+  try {
+    replaceExternalKeys(props.dataset, props.metadata, edits.value);
+    edits.value = undefined;
+  } catch {
+    message.warning(aggregated.value
+      ? '请检查每组字段类型是否相同，并为右表选择关联汇总键'
+      : '请为每条关联选择类型相同的左右字段，并检查关联路径');
+  }
+}
+function filterField(input: string, option?: { label?: unknown }) {
+  return matchesPinyinFuzzySearch(input, String(option?.label ?? ''));
+}
+
 function add() {
   try { addExternalRelation(props.dataset, props.metadata, leftSource.value || '', leftField.value || '', rightSource.value || '', rightField.value || '', mode.value === 'LEFT');
     leftSource.value = undefined; leftField.value = undefined; rightSource.value = undefined; rightField.value = undefined; }
@@ -40,6 +77,26 @@ function add() {
 <template>
   <div class="flex flex-wrap items-center gap-2">
     <Alert v-if="!resolved" type="warning" show-icon message="表或字段已变化，请重新检查关联。" />
+    <Button v-if="editable" @click="startEdit">修改关联字段</Button>
+    <Modal :open="!!edits" title="修改关联字段" :width="620" ok-text="应用修改" cancel-text="取消"
+      :mask-closable="false" :destroy-on-close="true" @ok="applyEdit" @cancel="edits = undefined">
+      <p>只更换连接字段，保留原有连接方式、统计、筛选和下级关联。</p>
+      <p v-if="aggregated">汇总时右表只能选择标有“关联汇总键”的字段。</p>
+      <div v-for="(edge, index) in edits" :key="edge.id" class="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <label class="flex min-w-0 flex-col gap-1">
+          <span>{{ index + 1 }}. {{ tableFor(edge.leftSource)?.name }}（左表）</span>
+          <Select :value="edge.leftField || undefined" :aria-label="`关联 ${index + 1} 左字段`" show-search
+            :filter-option="filterField" placeholder="请选择左表字段" :options="fieldOptions(edge.leftSource)"
+            @change="(value) => edge.leftField = String(value)" />
+        </label>
+        <label class="flex min-w-0 flex-col gap-1">
+          <span>{{ tableFor(edge.rightSource)?.name }}（右表）</span>
+          <Select :value="edge.rightField || undefined" :aria-label="`关联 ${index + 1} 右字段`" show-search
+            :filter-option="filterField" placeholder="请选择右表字段" :options="fieldOptions(edge.rightSource, true)"
+            @change="(value) => edge.rightField = String(value)" />
+        </label>
+      </div>
+    </Modal>
     <span v-if="aggregated" class="text-muted-foreground">汇总主表字段时，每个右表都需选择标有“关联汇总键”的字段。没有可选键时可移除汇总，改查明细。</span>
     <Select v-model:value="leftSource" :disabled="disabled || !resolved" aria-label="关联左表" class="w-40" placeholder="已连接表" :options="tableOptions(true)" @change="leftField = undefined" />
     <Select v-model:value="leftField" :disabled="disabled || !resolved || !leftSource" aria-label="关联左字段" class="w-40" placeholder="关联字段" :options="fieldOptions(leftSource)" />

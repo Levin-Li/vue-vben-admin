@@ -2,7 +2,21 @@
   "version": 1,
   "routes": [
     {
-      "resource": "ReportDefinitionManagement",
+      "resource": "ReportDataSource",
+      "title": "数据源管理",
+      "view": "./views/report-data-source/index.vue",
+      "classification": "shared-crud",
+      "reason": "数据源基本信息通过公共动态 CRUD 维护，连接与目录验证使用专用动作"
+    },
+    {
+      "resource": "ReportDataset",
+      "title": "数据集管理",
+      "view": "./views/report-shared-dataset/index.vue",
+      "classification": "shared-crud",
+      "reason": "共享数据集基本信息通过公共动态 CRUD 维护，字段和关联使用报表设计器"
+    },
+    {
+      "resource": "ReportDefinition",
       "title": "报表管理",
       "view": "./views/report-center/index.vue",
       "classification": "shared-crud",
@@ -646,12 +660,12 @@
   "embedded": [
     {
       "view": "./views/report-designer/index.vue",
-      "parent": "ReportDefinitionManagement",
+      "parent": "ReportDefinition",
       "reason": "报表管理记录进入的独立设计页面，沿用编辑租约与预览权限"
     },
     {
       "view": "./views/report-view/index.vue",
-      "parent": "ReportDefinitionManagement",
+      "parent": "ReportDefinition",
       "reason": "具体报表菜单的运行页，运行接口默认关闭，真实认证和数据范围仍待验收"
     },
     {

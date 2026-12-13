@@ -7,6 +7,24 @@ import { oakBaseAdminPageMap } from '../page-map';
 import { omitReportMenu } from '../views/report-view/report-menu-visibility';
 
 describe('报表中心导航', () => {
+  it.each([
+    ['ReportDataSource', '报表数据源', { create: '新增', update: '更新', delete: '删除' }],
+    ['ReportDataset', '报表数据集', { createBasic: '新增', updateBasic: '更新', save: '更新', delete: '删除',
+      submit: '提交审核', approve: '审核通过', reject: '审核拒绝', offline: '下线', online: '发布', restore: '发布' }],
+    ['ReportDefinition', '报表定义', { createBasic: '新增', updateBasic: '更新', saveDraft: '更新', deleteDraft: '删除',
+      submitReview: '提交审核', approveReview: '审核通过', rejectReview: '审核拒绝', offline: '下线', online: '发布', rollbackPublished: '发布' }],
+  ] as const)('%s 路由从真实服务登记写操作和对应权限', (resource, type, actions) => {
+    const mapping = oakBaseAdminBackendRouteMappings.find((item) => item.path === `/clob/V1/${resource}`);
+    const ops = mapping?.operations ?? [];
+    expect(ops.map((op) => op.opName).sort()).toEqual(Object.keys(actions).sort());
+    for (const [method, action] of Object.entries(actions)) {
+      expect(ops.find((op) => op.opName === method)).toMatchObject({
+        apiMethods: [method],
+        requireAuthorizations: [`com.levin.oak.base:平台数据-${type}::${action}`],
+      });
+    }
+  });
+
   it('标准管理路由不注册旧页面地址', () => {
     const group = createOakBaseAdminModule().routes?.[0]?.children?.find((item) => item.meta?.title === '报表中心');
     for (const path of [

@@ -1,4 +1,4 @@
-import { ResAuthorize, Service } from '@levin/admin-framework';
+import { CRUD, ResAuthorize, Service } from '@levin/admin-framework';
 import { ReportRequestService } from './report-request-service';
 import { OAK_BASE_API_MODULE } from './_module';
 
@@ -47,12 +47,15 @@ export class ReportDataSourceService extends ReportRequestService {
   metadata(id: string): Promise<ReportExternalMetadata> { return this.get('metadata', { params: { id } }); }
 
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表数据源', action: '新增' })
+  @CRUD.Op({ label: '新增数据源' })
   create(data: Omit<ReportDataSourceSave, 'id'>): Promise<string> { return this.post('create', { data }); }
 
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表数据源', action: '更新' })
+  @CRUD.Op({ label: '修改数据源' })
   update(data: ReportDataSourceSave): Promise<string> { return this.post('update', { data }); }
 
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表数据源', action: '删除' })
+  @CRUD.Op({ label: '删除数据源' })
   delete(data: { id: string; optimisticLock: number; tenantId?: null | string }): Promise<boolean> {
     // 页面在确认当前身份和选择后统一提示，避免旧请求的全局错误污染新范围。
     return this.post('delete', { data, __silentError: true });

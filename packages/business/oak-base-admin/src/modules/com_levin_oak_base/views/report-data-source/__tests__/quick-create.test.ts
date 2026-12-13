@@ -124,9 +124,9 @@ describe('数据源快捷添加', () => {
       databaseName: 'orders', tenantId: 't1', orgIdList: ['o1'], pageIndex: 1, pageSize: 1 });
     expect(api.list).toHaveBeenCalledWith({ name: '生产库', host: 'db-a', databaseType: 'PostgreSQL',
       databaseName: 'orders', tenantId: 't1', orgIdList: ['o1'], pageIndex: 1, pageSize: 1 });
-    expect(result.items.map((item) => item.id)).toEqual(['a']); expect(result.totals).toBe(1);
-    expect((await config.apiService!.listForExport!({ orgIdList: ['o2'], pageIndex: 1, pageSize: 2000 })).items.map((item) => item.id)).toEqual(['b']);
-    expect((await config.apiService!.list!({ tenantId: 't2' })).items.map((item) => item.id)).toEqual(['c']);
+    expect(result.items.map((item: { id: string }) => item.id)).toEqual(['a']); expect(result.totals).toBe(1);
+    expect((await config.apiService!.listForExport!({ orgIdList: ['o2'], pageIndex: 1, pageSize: 2000 })).items.map((item: { id: string }) => item.id)).toEqual(['b']);
+    expect((await config.apiService!.list!({ tenantId: 't2' })).items.map((item: { id: string }) => item.id)).toEqual(['c']);
   });
   it('管理列表使用原始字段和标准导出，不额外生成展示列', async () => {
     const records = [
@@ -150,11 +150,11 @@ describe('数据源快捷添加', () => {
     expect(result.items).toEqual([{ id: 'b', name: '来源乙', enable: false }]);
     expect(result.totals).toBe(1);
     const sorted = await config.apiService!.list!({ orderBy: 'port', orderDir: 'Desc', pageIndex: 2, pageSize: 1 });
-    expect(sorted.items.map((item) => item.id)).toEqual(['c']);
+    expect(sorted.items.map((item: { id: string }) => item.id)).toEqual(['c']);
     const exportPage = await config.apiService!.listForExport!({ orderBy: 'port', orderDir: 'Desc', pageIndex: 1, pageSize: 2000 });
-    expect(exportPage.items.map((item) => item.id)).toEqual(['a', 'c', 'b']);
+    expect(exportPage.items.map((item: { id: string }) => item.id)).toEqual(['a', 'c', 'b']);
     const byDatabase = await config.apiService!.listForExport!({ orderBy: 'databaseName', orderDir: 'Asc', pageIndex: 1, pageSize: 2000 });
-    expect(byDatabase.items.map((item) => item.id)).toEqual(['c', 'a', 'b']);
+    expect(byDatabase.items.map((item: { id: string }) => item.id)).toEqual(['c', 'a', 'b']);
   });
   it('使用与管理页相同的字段、实际创建接口和属性权限目标', async () => {
     api.create.mockReset().mockResolvedValue('source-id'); api.list.mockReset();

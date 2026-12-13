@@ -31,3 +31,24 @@ export function addExternalRelation(dataset: ReportDataset, metadata: ReportExte
   dataset.relations.push(id);
   if (leftJoin) { dataset.leftRelations ||= []; dataset.leftRelations.push(id); }
 }
+
+type Relation = NonNullable<ReportDataset['externalRelations']>[number];
+
+/** 只替换两端字段。整棵关联树通过当前目录后再写回，允许同时修复多条失效关联。 */
+export function replaceExternalKeys(dataset: ReportDataset, metadata: ReportExternalMetadata,
+    edits: readonly Relation[]): void {
+  const original = dataset.externalRelations;
+  if (dataset.sharedDatasetId || !original?.length || original.length > 7 || original.length !== edits.length)
+    throw new Error('关联已变化，请重新打开');
+  const next = original.map((edge, index) => {
+    const edit = edits[index];
+    if (!edit || edge.id !== edit.id || edge.leftSource !== edit.leftSource || edge.rightSource !== edit.rightSource)
+      throw new Error('关联已变化，请重新打开');
+    return { ...edge, leftField: edit.leftField, rightField: edit.rightField };
+  });
+  const catalog = externalCatalog(metadata, { ...dataset, externalRelations: next });
+  if (dataset.fields.some((field) => field.aggregation !== 'NONE')
+      && catalog.relations.some((edge) => edge.multipliesLeft !== false))
+    throw new Error('汇总时请选择右表的关联汇总键');
+  dataset.externalRelations = next;
+}

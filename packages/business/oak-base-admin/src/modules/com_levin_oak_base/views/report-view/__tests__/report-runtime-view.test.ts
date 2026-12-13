@@ -110,7 +110,7 @@ describe('报表运行页面', () => {
     filterLayout: { label: 'PLACEHOLDER', direction: 'HORIZONTAL' } };
     const wrapper = mount(ReportRuntimeView, { props: { page: configured, query: async () => ({ rows: [], hasMore: false }), contextKey: 'user' }, global: { stubs } });
     expect(wrapper.get('.report-parameters label').text()).toContain('统计周期 *');
-    expect(wrapper.get('[aria-label="统计周期"]').exists()).toBe(true);
+    expect(wrapper.find('[aria-label="统计周期"]').exists()).toBe(true);
     wrapper.unmount();
   });
   it('饼图切换指标仅刷新当前图表并按选择展示列', async () => {

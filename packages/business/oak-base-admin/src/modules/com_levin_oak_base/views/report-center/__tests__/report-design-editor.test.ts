@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { addComponent, addDataset, addParameter, newReportDesign, validateReportDesign } from '../report-design';
 import { bindDatasetParameter, datasetParameterChoices } from '../report-filter-bindings';
+import ReportExternalRelationEditor from '../report-external-relation-editor.vue';
 import ReportDesignEditor from '../report-design-editor.vue';
 import { reportDefinitionManagementService } from '../../../api/report-definition-management-service';
 
@@ -46,6 +47,40 @@ const stubs = {
 };
 
 describe('报表可视化设计器', () => {
+  it('关联修改弹窗不接受过期上下文，取消或只读时不更改字段', async () => {
+    const design = reactive(newReportDesign('修改关联'));
+    const dataset = addDataset(design, 'a');
+    dataset.dataSourceId = 'db';
+    dataset.relations = ['r'];
+    dataset.externalRelations = [{ id: 'r', leftSource: 'a', rightSource: 'b', leftField: 'old', rightField: 'id' }];
+    const metadata = { dataSourceId: 'db', tables: ['a', 'b'].map((id) =>
+      ({ id, name: id, fields: [{ id: 'id', name: '编号', type: 'STRING' as const }] })) };
+    const dialog = { props: ['open'], emits: ['ok', 'cancel'],
+      template: '<div v-if="open" class="edit-keys"><slot/><button class="apply" @click="$emit(\'ok\')"/><button class="cancel" @click="$emit(\'cancel\')"/></div>' };
+    const wrapper = mount(ReportExternalRelationEditor, { props: { dataset, metadata },
+      global: { stubs: { ...stubs, AModal: dialog } } });
+    async function edit() {
+      await wrapper.findAll('button').find((b) => b.text() === '修改关联字段')!.trigger('click');
+      await wrapper.get('.edit-keys select').setValue('id');
+    }
+    await edit();
+    await wrapper.get('.cancel').trigger('click');
+    expect(dataset.externalRelations[0]?.leftField).toBe('old');
+    await edit();
+    await wrapper.setProps({ metadata: structuredClone(metadata) });
+    expect(wrapper.find('.edit-keys').exists()).toBe(false);
+    await edit();
+    await wrapper.setProps({ disabled: true });
+    expect(wrapper.text()).not.toContain('修改关联字段');
+    expect(wrapper.find('.edit-keys').exists()).toBe(false);
+    expect(dataset.externalRelations[0]?.leftField).toBe('old');
+    await wrapper.setProps({ disabled: false });
+    await edit();
+    await wrapper.get('.apply').trigger('click');
+    expect(dataset.externalRelations[0]?.leftField).toBe('id');
+    wrapper.unmount();
+  });
+
   it('无权输出字段仍可选择为筛选条件', async () => {
     const name = { id: 'name', title: '姓名', type: 'STRING' as const };
     const org = { id: 'orgId', title: '组织', type: 'ORGANIZATION' as const };
@@ -303,11 +338,11 @@ describe('报表可视化设计器', () => {
     await wrapper.get('select[aria-label="筛选值来源"]').setValue('FIXED');
     expect(dataset.filters[0]).toMatchObject({ literal: '', operator: 'GE' });
     expect(dataset.filters[0]?.parameter).toBeUndefined();
-    expect(wrapper.get('[aria-label="筛选固定值"]').exists()).toBe(true);
+    expect(wrapper.find('[aria-label="筛选固定值"]').exists()).toBe(true);
     await wrapper.get('[aria-label="筛选固定值"]').setValue('42');
     expect(dataset.filters[0]?.literal).toBe('42');
     expect(wrapper.get('[aria-label="筛选操作符"]').attributes('disabled')).toBeUndefined();
-    wrapper.getComponent('[aria-label="筛选操作符"]').vm.$emit('update:value', 'LE');
+    wrapper.getComponent<typeof import('ant-design-vue').Select>('[aria-label="筛选操作符"]').vm.$emit('update:value', 'LE');
     expect(dataset.filters[0]?.operator).toBe('LE');
     await wrapper.get('select[aria-label="筛选字段"]').setValue('users:name');
     await wrapper.get('select[aria-label="筛选值来源"]').setValue('FIXED');
@@ -315,11 +350,11 @@ describe('报表可视化设计器', () => {
     expect(wrapper.get('[aria-label="筛选操作符"]').attributes('disabled')).toBeDefined();
     await wrapper.get('select[aria-label="筛选字段"]').setValue('users:enabled');
     await wrapper.get('select[aria-label="筛选值来源"]').setValue('FIXED');
-    expect(wrapper.get('select[aria-label="筛选固定值"]').exists()).toBe(true);
+    expect(wrapper.find('select[aria-label="筛选固定值"]').exists()).toBe(true);
     await wrapper.setProps({ disabled: true });
     expect(wrapper.get('[aria-label="筛选固定值"]').attributes('disabled')).toBeDefined();
-    wrapper.getComponent('[aria-label="筛选固定值"]').vm.$emit('update:value', 'true');
-    wrapper.getComponent('[aria-label="筛选值来源"]').vm.$emit('change', 'PARAMETER');
+    wrapper.getComponent<typeof import('ant-design-vue').Select>('[aria-label="筛选固定值"]').vm.$emit('update:value', 'true');
+    wrapper.getComponent<typeof import('ant-design-vue').Select>('[aria-label="筛选值来源"]').vm.$emit('change', 'PARAMETER');
     await flushPromises();
     expect(dataset.filters[0]?.literal).toBe('');
     expect(dataset.filters[0]?.parameter).toBeUndefined();

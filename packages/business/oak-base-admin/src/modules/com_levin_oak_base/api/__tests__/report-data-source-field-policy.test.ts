@@ -9,12 +9,14 @@ import {
   registerDataAttrStaticContract,
 } from '@levin/admin-framework';
 
-import contract from '../report-data-attr-contract.json';
+import contractJson from '../report-data-attr-contract.json?raw';
+
+const contract = JSON.parse(contractJson) as DataAttrStaticContract;
 
 describe('数据源连接配置静态字段契约', () => {
   it('无连接配置字段组时仍可获得删除候选和乐观版本', async () => {
     clearDataAttrPolicies();
-    registerDataAttrStaticContract(contract as DataAttrStaticContract);
+    registerDataAttrStaticContract(contract);
     initializeDataAttrFieldGrants({ version: 1, allowed: [] });
     try {
       const policy = await loadDataAttrPolicy('GET', '/com.levin.oak.base/V1/api/ReportDataSource/list');
@@ -27,7 +29,7 @@ describe('数据源连接配置静态字段契约', () => {
 
   it('按接口动作和字段组显示字段，撤权后立即拒绝', async () => {
     clearDataAttrPolicies();
-    registerDataAttrStaticContract(contract as DataAttrStaticContract);
+    registerDataAttrStaticContract(contract);
     const base = '/com.levin.oak.base/V1/api/ReportDataSource/';
     const create = contract.policies.find((item) => item.pathPatterns.includes(`${base}create`))!;
     const list = contract.policies.find((item) => item.pathPatterns.includes(`${base}list`))!;

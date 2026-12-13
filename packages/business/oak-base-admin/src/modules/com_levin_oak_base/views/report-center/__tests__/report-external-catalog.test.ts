@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { externalCatalog } from '../report-external-catalog';
-import { addExternalRelation } from '../report-external-relation';
+import { addExternalRelation, replaceExternalKeys } from '../report-external-relation';
 import type { ReportDataset } from '../../../api/report-definition-management-service';
 import type { ReportExternalMetadata } from '../../../api/report-data-source-service';
 
@@ -38,6 +38,48 @@ describe('外部数据源目录', () => {
       else expect(externalCatalog(input, draft).sources[0]?.fields[0]?.type).toBe(type);
     }
   });
+  it('同时修复两级关联，保留主表统计、下级条件、连接方式和参数映射', () => {
+    const meta = structuredClone(metadata);
+    meta.tables[1]!.aggregateJoinFieldId = 'orderId';
+    meta.tables.push({ id: 'c', name: '区域', aggregateJoinFieldId: 'id',
+      fields: [{ id: 'id', name: '区域编号', type: 'STRING' }] });
+    const draft: ReportDataset = { ...dataset, relations: ['r', 'next'], leftRelations: ['r'],
+      externalRelations: [
+        { ...dataset.externalRelations![0]!, leftField: 'gone' },
+        { id: 'next', leftSource: 'b', leftField: 'orderId', rightSource: 'c', rightField: 'gone' },
+      ],
+      fields: [{ source: 'a', name: 'id', aggregation: 'COUNT' }],
+      filters: [{ source: 'c', name: 'id', operator: 'EQ', parameter: 'region' }],
+      parameterBindings: { region: 'area' } };
+    const before = structuredClone(draft);
+    const edits = structuredClone(draft.externalRelations!);
+    edits[0]!.leftField = 'id';
+    expect(() => replaceExternalKeys(draft, meta, edits)).toThrow();
+    expect(draft).toEqual(before);
+    edits[1]!.rightField = 'id';
+    replaceExternalKeys(draft, meta, edits);
+    expect(draft).toEqual({ ...before, externalRelations: edits });
+    edits[0]!.leftField = '';
+    expect(draft.externalRelations![0]!.leftField).toBe('id');
+  });
+
+  it('拒绝切换端点、失效字段、非汇总键、跨源和冻结引用，失败不改写原定义', () => {
+    const draft: ReportDataset = structuredClone(dataset);
+    draft.fields = [{ source: 'a', name: 'id', aggregation: 'COUNT' }];
+    const before = structuredClone(draft);
+    const edge = dataset.externalRelations![0]!;
+    expect(() => replaceExternalKeys(draft, metadata, [edge])).toThrow('关联汇总键');
+    const meta = structuredClone(metadata);
+    meta.tables[1]!.aggregateJoinFieldId = 'orderId';
+    for (const patch of [{ rightSource: 'a' }, { leftField: 'missing' }, { id: 'other' }])
+      expect(() => replaceExternalKeys(draft, meta, [{ ...edge, ...patch }])).toThrow();
+    expect(() => replaceExternalKeys(draft, { ...meta, dataSourceId: 'other' }, [edge])).toThrow();
+    expect(() => replaceExternalKeys({ ...draft, sharedDatasetId: 'shared' }, meta, [edge])).toThrow();
+    meta.tables[1]!.fields[0]!.type = 'INTEGER';
+    expect(() => replaceExternalKeys(draft, meta, [edge])).toThrow();
+    expect(draft).toEqual(before);
+  });
+
   it('只允许从已连接表添加同源兼容字段，并记录左连接', () => {
     const draft: ReportDataset = { id: 'd', dataSourceId: 'db', root: 'a', relations: [], fields: [], filters: [] };
     expect(() => addExternalRelation(draft, metadata, 'b', 'orderId', 'a', 'id', false)).toThrow();

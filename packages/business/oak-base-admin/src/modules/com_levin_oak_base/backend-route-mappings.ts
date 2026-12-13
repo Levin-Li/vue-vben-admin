@@ -18,6 +18,8 @@ import {
   oakWorkflowResources,
 } from './admin-crud';
 import * as oakBaseApi from './api';
+import { reportDataSourceService } from './api/report-data-source-service';
+import { reportSharedDatasetService } from './api/report-shared-dataset-service';
 import { pageMeta as dailyAccessStatPageMeta } from './views/daily-access-stat/config';
 import { pageMeta as dataModelRecordPageMeta } from './views/data-model-record-page/config';
 import { pageMeta as dataModelPageMeta } from './views/domain-data-dynamic-model/config';
@@ -115,7 +117,9 @@ function toKebabCase(value: string) {
 
 function getPageOperations(resource: string) {
   if (resource === 'ReportDataSource')
-    return buildAdminPageOperations(oakBaseApi.reportDataSourceService);
+    return buildAdminPageOperations(reportDataSourceService);
+  if (resource === 'ReportDataset')
+    return buildAdminPageOperations(reportSharedDatasetService);
   if (resource === 'ReportDefinition')
     return buildAdminPageOperations(
       oakBaseApi.reportDefinitionManagementService,
