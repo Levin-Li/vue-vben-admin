@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue';
 import { Alert, message, Modal } from 'ant-design-vue';
 import { useAccessStore, useUserStore } from '@vben/runtime/stores';
 import { notifyApiErrorOnce } from '@levin/admin-framework/framework-commons/app/api';
@@ -29,9 +29,26 @@ const currentRecords = new Map<string, ReportDataSourceItem>();
 let generation = 0;
 let listRevision = 0;
 let deleteSequence = 0;
+let active = true;
+let deleteDialog: ReturnType<typeof Modal.confirm> | undefined;
+
+function closeDeleteDialog() {
+  const dialog = deleteDialog;
+  deleteDialog = undefined;
+  dialog?.destroy();
+}
+
+// 缓存页面离开时废弃旧确认，保留未保存的表单。已提交的请求完成后再刷新列表。
+onDeactivated(() => {
+  active = false;
+  generation += 1;
+  closeDeleteDialog();
+});
+onActivated(() => { active = true; });
 
 // 任何列表刷新都会使旧行及其确认失效，避免使用已更新的乐观版本。
 function beginList() {
+  closeDeleteDialog();
   listRevision += 1;
   currentRecords.clear();
   return listRevision;
@@ -52,7 +69,7 @@ type DeleteTarget = {
 
 function currentDeleteTarget(target: DeleteTarget) {
   const record = currentRecords.get(target.id);
-  return target.generation === generation
+  return active && target.generation === generation
     && target.listRevision === listRevision
     && !reportTenantView.value
     && record?.deleteCandidate === true
@@ -69,7 +86,13 @@ async function executeDelete(target: DeleteTarget) {
   try {
     const applied = await service.delete({ id: target.id, optimisticLock: target.optimisticLock,
       ...(target.tenantId ? { tenantId: target.tenantId } : {}) });
-    if (operation !== deleteSequence || !currentDeleteTarget(target)) return;
+    if (operation !== deleteSequence) return;
+    if (target.generation !== generation) {
+      // 公共 CRUD 在页面失活时将刷新延迟至重新激活。
+      if (applied === true) await crud.value?.reload();
+      return;
+    }
+    if (!currentDeleteTarget(target)) return;
     if (applied !== true) throw new Error('数据源删除未成功');
     message.success('数据源已删除');
     await crud.value?.reload();
@@ -91,17 +114,24 @@ function confirmDelete(record: ReportDataSourceItem) {
     listRevision,
   };
   if (!currentDeleteTarget(target)) return;
-  Modal.confirm({
-    title: '删除数据源？',
-    content: '如果任何数据集或报表版本仍引用此数据源，将无法删除。',
+  const current = currentRecords.get(target.id);
+  if (!current) return;
+  closeDeleteDialog();
+  const dialog = Modal.confirm({
+    title: `删除数据源“${current.name}”？`,
+    content: `所属租户：${current.tenantId || '平台公共'}。版本：${target.optimisticLock}。如果任何数据集或报表版本仍引用此数据源，将无法删除。`,
+    cancelText: '取消',
     okText: '删除',
     okType: 'danger',
     onOk: () => executeDelete(target),
+    afterClose: () => { if (deleteDialog === dialog) deleteDialog = undefined; },
   });
+  deleteDialog = dialog;
 }
 
 // 会话、用户、组织或视角变化后，既有确认和迟到响应均不能影响新范围。
 function invalidateDeleteContext() {
+  closeDeleteDialog();
   generation += 1;
   listRevision += 1;
   deleteSequence += 1;
