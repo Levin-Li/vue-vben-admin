@@ -94,6 +94,14 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     selections: {} as Record<string, ReportFieldSelection>,
   });
   const allowed = new Set(page.parameters.map((parameter) => parameter.key));
+  const globalKeys = new Set(page.parameters.filter((item) => item.requiredForAll).map((item) => item.key));
+  // 查询与导出只提交当前组件使用的值。旧页面缺少依赖清单时继续传递整页输入。
+  function componentParameters(component: ReportRuntimePage['components'][number], parameters = state.parameters) {
+    const keys = component.parameterKeys;
+    const shared = keys == null ? parameters : Object.fromEntries(Object.entries(parameters)
+      .filter(([key]) => globalKeys.has(key) || keys.includes(key)));
+    return Object.freeze({ ...shared, ...state.localParameters[component.id] });
+  }
   const revisions = new Map<string, number>();
   let generation = 0, active = 0, disposed = false;
   let waiters: Array<() => void> = [];
@@ -125,7 +133,7 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
       || page.parameters.some((item) => item.required && component.parameterKeys?.includes(item.key) && !parameters[item.key])) {
       target.missingRequired = true; return;
     }
-    const snapshot = Object.freeze({ ...parameters, ...own });
+    const snapshot = componentParameters(component, parameters);
     target.loading = true;
     const valid = () => !disposed && current === generation && revisions.get(component.id) === ticket;
     while (active >= 4) { await new Promise<void>((resolve) => waiters.push(resolve)); if (!valid()) return; }
@@ -163,11 +171,11 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
   /** 仅刷新使用该页面条件的组件；旧版本缺少依赖元数据时安全回退为整页刷新。 */
   async function changeParameter(parameters: Readonly<Record<string, string>>, key: string) {
     if (disposed || !allowed.has(key)) return;
-    const snapshot = sanitize(parameters); const wasMissing = state.missingRequired; const nowMissing = missing(snapshot);
-    if (page.components.some((item) => item.parameterKeys == null) || wasMissing) return refresh(snapshot);
-    state.parameters = { ...snapshot }; state.missingRequired = nowMissing;
+    const snapshot = sanitize(parameters);
+    if (globalKeys.has(key) || state.missingRequired || missing(snapshot)
+      || page.components.some((item) => item.parameterKeys == null)) return refresh(snapshot);
+    state.parameters = { ...snapshot };
     const affected = page.components.filter((item) => item.parameterKeys?.includes(key));
-    if (nowMissing) { for (const item of affected) { revisions.set(item.id, (revisions.get(item.id) || 0) + 1); state.components[item.id] = empty(); } wake(); return; }
     await Promise.all(affected.map((component) => replace(component, snapshot)));
   }
   async function refreshComponent(id: string) {
@@ -196,5 +204,5 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
   }
   function dispose() { reset(); disposed = true; state.parameters = {}; state.localParameters = {}; state.selections = {}; state.missingRequired = false; }
   reset();
-  return { state, refresh, changeParameter, refreshComponent, changeLocalParameter, changeSelection, dispose };
+  return { state, componentParameters, refresh, changeParameter, refreshComponent, changeLocalParameter, changeSelection, dispose };
 }

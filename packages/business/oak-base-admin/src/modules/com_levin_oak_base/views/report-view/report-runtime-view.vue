@@ -91,14 +91,14 @@ async function exportReport() {
   const selected = exportFields.value.filter((field) => field.selected);
   if (!component || !props.exportComponent || exporting.value) return;
   if (!selected.length) return void message.warning('请选择至少一个导出字段');
-  const parameters = Object.freeze({ ...state.value.parameters, ...state.value.localParameters[component.id] });
+  const parameters = runtime.value.componentParameters(component);
   const snapshot = JSON.stringify(parameters);
   const serial = exportGeneration;
   exporting.value = true;
   try {
     const selection = state.value.selections[component.id];
     const result = selection ? await props.exportComponent(component.id, parameters, selection) : await props.exportComponent(component.id, parameters);
-    if (serial !== exportGeneration || snapshot !== JSON.stringify({ ...state.value.parameters, ...state.value.localParameters[component.id] })) return;
+    if (serial !== exportGeneration || snapshot !== JSON.stringify(runtime.value.componentParameters(component))) return;
     if (props.page.snapshotId && result.snapshotId !== props.page.snapshotId) throw new Error('报表已更新，请重新打开报表后再导出');
     if ((component.outputFieldIds != null && JSON.stringify(result.outputFieldIds) !== JSON.stringify(component.outputFieldIds))
       || JSON.stringify(result.columns) !== JSON.stringify(component.columns)

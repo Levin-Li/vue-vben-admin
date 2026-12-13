@@ -312,6 +312,37 @@ describe('报表运行页面', () => {
     expect(query).toHaveBeenCalledTimes(2);
     remounted.unmount();
   });
+  it('共享组织下日期表格查询和导出均不提交另一张表的无效金额', async () => {
+    excel.build.mockClear(); excel.download.mockClear();
+    const mixed: ReportRuntimePage = { ...page,
+      parameters: [...page.parameters, { key: 'amount', type: 'NUMBER', required: false, requiredForAll: false }],
+      components: [
+        { ...page.components[0]!, parameterKeys: ['start'], localParameters: [
+          { key: 'mode', type: 'TEXT', required: false, requiredForAll: false, defaultValue: 'active' }] },
+        { ...page.components[1]!, parameterKeys: ['amount'] },
+      ],
+    };
+    const query = vi.fn(async (_id: string, values: Readonly<Record<string, string>>) => {
+      if (values.amount === '1e9999') throw new Error('金额超出范围');
+      return { rows: [['日期结果']], hasMore: false };
+    });
+    const exportComponent = vi.fn(async () => ({ title: '报表', columns: ['名称'],
+      formats: [{ kind: 'PLAIN' as const }], rows: [['日期结果']] }));
+    const wrapper = mount(ReportRuntimeView, { props: { page: mixed, query, exportComponent,
+      contextKey: 'user', initialContextKey: 'user', initialParameters: { org: 'org1', start: '2026-12-01', amount: '1e9999' } },
+      global: { stubs } });
+    await flushPromises();
+    const expected = { org: 'org1', start: '2026-12-01', mode: 'active' };
+    expect(query).toHaveBeenCalledWith('one', expected);
+    expect(query).toHaveBeenCalledWith('two', { org: 'org1', amount: '1e9999' });
+    expect(wrapper.text()).toContain('日期结果');
+    await wrapper.findAll('button').find((button) => button.attributes('title') === '导出')!.trigger('click');
+    await wrapper.get('[data-export-confirm]').trigger('click');
+    await flushPromises();
+    expect(exportComponent).toHaveBeenCalledWith('one', expected);
+    expect(excel.download).toHaveBeenCalledOnce();
+    wrapper.unmount();
+  });
   it('导出时重新查询并支持选择及调整字段顺序', async () => {
     excel.build.mockClear(); excel.download.mockClear();
     const exportPage: ReportRuntimePage = { ...page, parameters: [], components: [{ ...page.components[0]!, columns: ['名称', '金额'] }] };

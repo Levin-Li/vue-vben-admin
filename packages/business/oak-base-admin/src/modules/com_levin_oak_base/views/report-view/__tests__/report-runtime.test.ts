@@ -118,6 +118,38 @@ describe('报表运行时共享参数', () => {
     await runtime.refreshComponent('decor');
     expect(query).not.toHaveBeenCalled();
   });
+  it('清空整页强制值时清除全部结果，恢复后继续按各自绑定刷新', async () => {
+    const scoped: ReportRuntimePage = { ...page,
+      parameters: [...page.parameters, { key: 'region', type: 'TEXT', required: false, requiredForAll: false }],
+      components: [{ ...page.components[0]!, parameterKeys: ['region'] }, { ...page.components[1]!, parameterKeys: [] }],
+    };
+    const query = vi.fn(async (id: string, values: Readonly<Record<string, string>>) => ({ rows: [[id, values.org || '']], hasMore: false }));
+    const runtime = createReportRuntime(scoped, query);
+    await runtime.refresh({ org: 'a', region: '东' });
+    await runtime.changeParameter({ region: '东' }, 'org');
+    expect(runtime.state.missingRequired).toBe(true);
+    expect(runtime.state.components.first?.result).toBeNull();
+    expect(runtime.state.components.second?.result).toBeNull();
+    query.mockClear();
+    await runtime.changeParameter({ org: 'b', region: '东' }, 'org');
+    await runtime.refreshComponent('second');
+    await runtime.changeParameter({ org: 'b', region: '西' }, 'region');
+    expect(query.mock.calls).toEqual([
+      ['first', { org: 'b', region: '东' }], ['second', { org: 'b' }],
+      ['second', { org: 'b' }], ['first', { org: 'b', region: '西' }],
+    ]);
+  });
+  it('旧组件无依赖清单时保留全部页面条件，同页新组件仍按绑定提交', async () => {
+    const mixed: ReportRuntimePage = { ...page,
+      parameters: [...page.parameters, { key: 'region', type: 'TEXT', required: false, requiredForAll: false }],
+      components: [page.components[0]!, { ...page.components[1]!, parameterKeys: [] }],
+    };
+    const query = vi.fn(async () => ({ rows: [], hasMore: false }));
+    const runtime = createReportRuntime(mixed, query);
+    await runtime.refresh({ org: 'a', region: '北' });
+    expect(query).toHaveBeenCalledWith('first', { org: 'a', region: '北' });
+    expect(query).toHaveBeenCalledWith('second', { org: 'a' });
+  });
   it('必填页面条件只阻止绑定的图表，填写后只刷新该图表', async () => {
     const selective: ReportRuntimePage = { ...page,
       parameters: [{ key: 'name', type: 'TEXT', required: true, requiredForAll: false }],
