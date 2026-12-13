@@ -9,13 +9,26 @@ const OAK_USER_ORG_API_PATH_PATTERN =
   /(?:^|\/)com\.levin\.oak\.base\/v1\/api\/(?:user|org)(?:\/|$)/;
 
 const OAK_EXPLICIT_CRYPTO_PATH_PATTERN =
-  /(?:^|\/)com\.levin\.oak\.base\/v1\/api\/([^/]+\/[^/]+)$/;
+  /(?:^|\/)com\.levin\.oak\.base\/v1\/api\/(.+)$/;
 
 const OAK_EXPLICIT_CRYPTO_PATHS = new Set([
   ...['role', 'legalsubject', 'memberuser', 'trafficcontrolrule', 'urlexacl', 'datamaskingsetting', 'dict', 'paychannel']
     .flatMap((name) => ['list', 'retrieve', 'update'].map((action) => `${name}/${action}`)),
   ...['customer', 'channelpartner', 'supplierpartner']
     .flatMap((name) => [`${name}/list`, `${name}/retrieve`, `${name}/update${name}`]),
+  ...['list', 'retrieve', 'create', 'exlist', 'gift', 'qrcoderecharge', 'qrcoderechargeexchange', 'getmatchedfundexchangerulelist', 'getmatchedpaychannellist']
+    .map((action) => `fundaccount/${action}`),
+  ...['list', 'retrieve'].map((action) => `fundaccountlog/${action}`),
+  ...['list', 'retrieve', 'create', 'pay', 'applyrefund', 'refund', 'payquery', 'refundquery']
+    .map((action) => `payorder/${action}`),
+  ...['list', 'retrieve', 'savedraft', 'updatedraft', 'createfromtemplate', 'preparemanualapplication', 'prepareresignapplication', 'preparetemplateapplication', 'regeneratefromtemplate', 'copyforresign', 'submitsigning', 'cancelsigning', 'archive', 'signingentry', 'signinglog', 'syncsigningstatus', 'resumeplatformsigning', 'verifyuncertainsigning', 'ownservicesettings', 'setownserviceenabled', 'platformservicestatus', 'openplatformservice', 'refreshplatformservice', 'use/document-page', 'use/document-reference']
+    .map((action) => `econtract/${action}`),
+  ...['list', 'retrieve', 'create', 'update', 'publish', 'archive']
+    .map((action) => `econtracttemplate/${action}`),
+  ...['list', 'retrieve', 'issue', 'redissue', 'reconcile']
+    .map((action) => `einvoice/${action}`),
+  ...['availablelegalsubjects', 'completeauthorization', 'activate', 'list']
+    .map((action) => `einvoiceproviderconnection/${action}`),
 ]);
 
 // 这些入口在未登录前建立租户界面和登录会话，必须始终用浏览器 User-Agent 作为加密来源。

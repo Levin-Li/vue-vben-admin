@@ -155,6 +155,27 @@ describe('uRL ACL 前端加密协议', () => {
     }
   });
 
+  it('资金、交易、合同和发票 JSON 端点主动加密，二进制和回调不纳入', () => {
+    const prefix = '/com.levin.oak.base/V1/api/';
+    const groups: Record<string, string[]> = {
+      FundAccount: ['list', 'retrieve', 'create', 'exList', 'gift', 'qrCodeRecharge', 'qrCodeRechargeExchange', 'getMatchedFundExchangeRuleList', 'getMatchedPayChannelList'],
+      FundAccountLog: ['list', 'retrieve'],
+      PayOrder: ['list', 'retrieve', 'create', 'pay', 'applyRefund', 'refund', 'payQuery', 'refundQuery'],
+      EContract: ['list', 'retrieve', 'saveDraft', 'updateDraft', 'createFromTemplate', 'prepareManualApplication', 'prepareResignApplication', 'prepareTemplateApplication', 'regenerateFromTemplate', 'copyForResign', 'submitSigning', 'cancelSigning', 'archive', 'signingEntry', 'signingLog', 'syncSigningStatus', 'resumePlatformSigning', 'verifyUncertainSigning', 'ownServiceSettings', 'setOwnServiceEnabled', 'platformServiceStatus', 'openPlatformService', 'refreshPlatformService', 'use/document-page', 'use/document-reference'],
+      EContractTemplate: ['list', 'retrieve', 'create', 'update', 'publish', 'archive'],
+      EInvoice: ['list', 'retrieve', 'issue', 'redIssue', 'reconcile'],
+      EInvoiceProviderConnection: ['availableLegalSubjects', 'completeAuthorization', 'activate', 'list'],
+    };
+    for (const [resource, actions] of Object.entries(groups))
+      for (const action of actions) {
+        const path = `${prefix}${resource}/${action}`;
+        expect(isClientCryptoPath(`${path}?check=1`), path).toBe(true);
+        expect(shouldEncryptClientRequest(path, domain), path).toBe(true);
+      }
+    for (const path of ['EContract/use/document', 'EContract/downloadSignedFile', 'EContract/providerCallback', 'EContractTemplate/uploadTemplateDocx', 'PayOrder/payCallback/test', 'EInvoice/providerCallback', 'EContract/list/extra'])
+      expect(isClientCryptoPath(`${prefix}${path}`), path).toBe(false);
+  });
+
   it('使用域名、来源和分钟派生相同 AES 密钥并可往返加解密', async () => {
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const plain = encoder.encode('{"account":"demo","password":"secret"}');
