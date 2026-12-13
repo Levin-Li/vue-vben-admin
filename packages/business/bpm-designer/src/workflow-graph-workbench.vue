@@ -6,7 +6,7 @@ import type {
 import type { WorkflowStateGraph } from './workflow-state-graph';
 import type { WorkflowTaskGraph } from './workflow-task-graph';
 
-import { computed, ref, toRaw } from 'vue';
+import { computed, ref, toRaw, watch } from 'vue';
 
 import { UserOrgSelector } from '@levin/admin-framework';
 import {
@@ -26,6 +26,8 @@ import {
 import { definitionFingerprint } from './definition-model';
 import { WorkflowDesignerService } from './workflow-designer-service';
 import WorkflowGraphDesigner from './workflow-graph-designer.vue';
+import { quickApprovalSettings } from './workflow-quick-approval';
+import WorkflowQuickApproval from './workflow-quick-approval.vue';
 import WorkflowSimulationForm from './workflow-simulation-form.vue';
 import { validateStateGraph } from './workflow-state-graph';
 import WorkflowTaskDesigner from './workflow-task-designer.vue';
@@ -95,10 +97,41 @@ const editable = computed(
     ['Draft', 'Testing'].includes(props.version.lifecycle) &&
     props.permissions.save !== false,
 );
+// 同一份草稿共享保存和检查，未应用的简易设置不得复用已有发布证明。
+const diagram = ref(false);
+const pending = ref(false);
+const resetKey = ref(0);
+function discardQuickChanges() {
+  pending.value = false;
+  resetKey.value++;
+}
+const quickKey = computed(() =>
+  editable.value &&
+  props.definition.schemaVersion === 5 &&
+  quickApprovalSettings(props.definition)
+    ? props.version.id + definitionFingerprint(props.definition)
+    : '',
+);
+const simple = computed(() => !!quickKey.value && !diagram.value);
+const definitionValid = computed(() =>
+  simple.value && props.definition.schemaVersion === 5
+    ? validateTaskGraph(props.definition).length === 0
+    : valid.value,
+);
+watch(quickKey, () => {
+  pending.value = false;
+});
+watch(
+  () => props.version.id,
+  () => {
+    diagram.value = false;
+  },
+);
 const canSimulate = computed(
   () =>
     editable.value &&
-    valid.value &&
+    !pending.value &&
+    definitionValid.value &&
     simulationFormErrors.value.length === 0 &&
     !dirty.value &&
     props.permissions.simulate !== false &&
@@ -110,7 +143,8 @@ const canPublish = computed(
     props.version.lifecycle === 'Testing' &&
     props.version.simulationReport?.successful &&
     !dirty.value &&
-    valid.value,
+    !pending.value &&
+    definitionValid.value,
 );
 const cases = computed(() => props.definition.simulationPolicy?.cases ?? []);
 const simulationFields = computed(() =>
@@ -325,12 +359,30 @@ async function run(
 <template>
   <section class="state-workbench">
     <!-- 发布与模拟使用服务端真实版本生命周期，任何编辑都撤销旧证明资格。 -->
+    <Space v-if="quickKey" class="mb-3" wrap>
+      <Button
+        :type="simple ? 'primary' : 'default'"
+        :disabled="busy"
+        @click="diagram = false"
+      >
+        简易审批
+      </Button>
+      <Button
+        :type="simple ? 'default' : 'primary'"
+        :disabled="busy || pending"
+        @click="diagram = true"
+      >
+        复杂流程设计
+      </Button>
+      <Button v-if="pending" @click="discardQuickChanges">取消本次设置</Button>
+      <span v-if="pending">请先生成审批和检查用例，再保存或切换。</span>
+    </Space>
     <div class="workbench-toolbar">
       <Space wrap>
         <Button
           v-if="permissions.save !== false"
           :loading="busy"
-          :disabled="!editable || !dirty"
+          :disabled="!editable || !dirty || pending"
           @click="
             run(
               () =>
@@ -396,8 +448,21 @@ async function run(
       show-icon
       class="mb-3"
     />
+    <WorkflowQuickApproval
+      v-if="simple && definition.schemaVersion === 5"
+      :key="resetKey + quickKey"
+      @pending="pending = $event"
+      :graph="definition"
+      :disabled="busy"
+      @generated="emit('update:definition', $event)"
+    />
+    <p v-if="simple && cases.length > 0">
+      已生成
+      {{ cases.length }}
+      个检查用例，覆盖全部通过和各级驳回。保存后请执行检查，真实办理资格仍由服务端核验。
+    </p>
     <WorkflowTaskDesigner
-      v-if="definition.schemaVersion === 5"
+      v-if="!simple && definition.schemaVersion === 5"
       :model-value="definition"
       :options="options"
       :readonly="!editable || busy"
@@ -410,7 +475,7 @@ async function run(
       "
     />
     <WorkflowGraphDesigner
-      v-else
+      v-else-if="definition.schemaVersion === 4"
       :model-value="definition"
       :options="options"
       :readonly="!editable || busy"
@@ -422,7 +487,7 @@ async function run(
         }
       "
     />
-    <Collapse class="mt-4">
+    <Collapse v-if="!simple" class="mt-4">
       <CollapsePanel key="cases" header="检查用例：验证办理与流转路线">
         <p>
           为每条路线配置业务条件值和操作步骤。检查使用服务端隔离引擎，不写正式业务或发送通知。

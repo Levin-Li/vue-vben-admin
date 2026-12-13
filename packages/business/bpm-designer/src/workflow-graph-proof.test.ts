@@ -279,6 +279,17 @@ describe('任务图工作台证明边界', () => {
     expect(button('保存草稿')?.props('disabled')).toBe(true);
     expect(button('发布')?.props('disabled')).toBe(false);
     expect(model.value.variables).toEqual({});
+    expect(wrapper.text()).toContain('简易审批');
+    const picker = wrapper.findComponent({ name: 'UserOrgSelector' });
+    picker.vm.$emit('update:modelValue', ['alice', 'bob']);
+    await flushPromises();
+    expect(button('发布')?.props('disabled')).toBe(true);
+    expect(button('复杂流程设计')?.props('disabled')).toBe(true);
+    await button('取消本次设置')?.trigger('click');
+    await flushPromises();
+    await button('复杂流程设计')?.trigger('click');
+    await flushPromises();
+    expect(button('发布')?.props('disabled')).toBe(false);
     wrapper
       .findAllComponents(Input)
       .find((input) => input.props('value') === '开始')

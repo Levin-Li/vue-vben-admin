@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  buildQuickApproval,
+  canBuildQuickApproval,
+  quickApprovalSettings,
+} from './workflow-quick-approval';
+import {
+  createTaskGraph,
+  insertTaskStep,
+  validateTaskGraph,
+} from './workflow-task-graph';
+
+function blank() {
+  return createTaskGraph(
+    {
+      businessEntityKey: 'example.Leave',
+      stateField: 'state',
+      stateType: 'integer',
+      stateMapping: [
+        { value: 0, label: '草稿' },
+        { value: 1, label: '通过' },
+      ],
+    },
+    'leave',
+    '请假',
+  );
+}
+
+describe('简易审批', () => {
+  it.each([1, 2, 10])('生成 %i 级审批、逐级驳回和完整通过路径', (count) => {
+    const source = blank();
+    const users = Array.from({ length: count }, (_, i) => `u${i}`);
+    const graph = buildQuickApproval(source, users, 1, 0);
+    expect(source).toEqual(blank());
+    expect(validateTaskGraph(graph)).toEqual([]);
+    expect(
+      graph.nodes
+        .filter((n) => n.type === 'userTask')
+        .flatMap((n) => n.candidateUsers),
+    ).toEqual(users);
+    expect(
+      graph.nodes
+        .filter((n) => n.type === 'serviceTask')
+        .map((n) => n.targetState),
+    ).toEqual([1, 0]);
+    const cases = graph.simulationPolicy?.cases ?? [];
+    expect(cases).toHaveLength(count + 1);
+    for (const sample of cases) {
+      const steps = sample.steps;
+      expect(steps.map((s) => s.userId)).toEqual(users.slice(0, steps.length));
+      expect(steps.at(-1)?.action).toBe(
+        sample.expectNodeId === 'end' ? 'approve' : 'reject',
+      );
+    }
+    expect(canBuildQuickApproval(graph)).toBe(false);
+  });
+  it('拒绝覆盖并行、手工用例和错类型映射', () => {
+    const source = blank();
+    expect(() => buildQuickApproval(source, ['a'], '1', 0)).toThrow();
+    expect(() => buildQuickApproval(source, [], 1, 0)).toThrow();
+    expect(() =>
+      buildQuickApproval(
+        insertTaskStep(source, 'flow_1', 'parallel'),
+        ['a'],
+        1,
+        0,
+      ),
+    ).toThrow();
+    source.simulationPolicy?.cases.push({ steps: [], variables: {} });
+    expect(canBuildQuickApproval(source)).toBe(false);
+  });
+});
+
+it('仅关联时保留绑定但不写业务状态', () => {
+  const graph = buildQuickApproval(
+    blank(),
+    ['a', 'b'],
+    undefined,
+    undefined,
+    'linked',
+  );
+  expect(validateTaskGraph(graph)).toEqual([]);
+  expect(
+    graph.nodes.some(
+      (node) => node.type === 'serviceTask' || node.editableFields?.length,
+    ),
+  ).toBe(false);
+  expect(graph.simulationPolicy?.cases).toHaveLength(3);
+});
+it('完整模板可无损返回，手工改过节点、坐标或用例时只开放复杂流程设计', () => {
+  const graph = buildQuickApproval(blank(), ['a', 'b'], 1, 0);
+  expect(quickApprovalSettings(graph)).toMatchObject({
+    users: ['a', 'b'],
+    approved: 1,
+    rejected: 0,
+  });
+  const task = graph.nodes[2];
+  const sample = graph.simulationPolicy?.cases[0];
+  if (!task || !sample) throw new Error('缺少审批或用例');
+  task.name = '会审';
+  expect(quickApprovalSettings(graph)).toBeUndefined();
+  task.name = '第1级审批';
+  sample.name = '定制';
+  expect(quickApprovalSettings(graph)).toBeUndefined();
+});

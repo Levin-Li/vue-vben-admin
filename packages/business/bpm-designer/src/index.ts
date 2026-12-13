@@ -29,3 +29,4 @@ export { default as WorkflowTaskDesigner } from './workflow-task-designer.vue';
 
 export * from './workflow-task-graph';
 export type { WorkflowTreeVersion } from './workflow-tree-version';
+export * from './workflow-quick-approval';
