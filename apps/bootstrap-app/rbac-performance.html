@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>权限树性能基线</title>
+<style>
+body{font:15px system-ui;margin:24px;color:#202c40}
+button{padding:6px 14px;margin-right:10px}
+pre{background:#eff5fb;padding:14px;white-space:pre-wrap}
+#editor{max-height:70vh;overflow:auto}
+</style>
+<h1>权限树性能基线</h1>
+<p>使用虚构操作和实际编辑器，不访问业务接口。前台运行，单位为毫秒。每档预热一次，测量五次。</p>
+<button disabled>1000 个操作</button><button disabled>5000 个操作</button>
+<pre id="status">准备编辑器</pre>
+<div id="editor"></div>
+<script type="module" src="./src/__tests__/rbac-performance.ts"></script>
+</html>

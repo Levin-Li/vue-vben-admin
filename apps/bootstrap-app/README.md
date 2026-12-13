@@ -44,3 +44,10 @@ pnpm exec playwright test --config apps/bootstrap-app/platform-name.playwright.c
 ```
 
 截图保存至/tmp/enterprise-platform-name-browser/platform-names.png。
+
+## 权限树性能基线
+
+1. 在独立前端工作树的仓库根按前端规则同步依赖。进入 apps/bootstrap-app 后执行 `../../node_modules/.bin/vite --config rbac-performance.vite.mts`，打开 [本地测量入口](./rbac-performance.html) 对应的 `http://127.0.0.1:15673/rbac-performance.html`。
+2. 分别选择 1000 和 5000 个操作。页面从本地构造资源与操作，在实际 Vue 资源权限树编辑器中依次挂载、勾选首项、搜索最后一项。测试只在开发服务器运行，不注册业务路由，不需要真实账号或业务数据。
+3. 保持窗口前台，勿使用浏览器节能或后台标签页。每档预热一次并记录五轮。每轮显示三个毫秒值，均包含 Vue 更新与两个动画帧等待。检验实际操作数、选中表达式与搜索结果。若页面报告错误，不能将未完成的轮次记作通过。
+4. 只衡量独立编辑器的主线程与帧调度成本，不能替代真实角色详情请求、权限目录请求和完整页面验收。没有加载字段组或字典菜单，真实复杂树可能更慢。
