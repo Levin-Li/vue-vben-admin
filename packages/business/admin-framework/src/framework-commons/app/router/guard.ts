@@ -11,7 +11,6 @@ import { startProgress, stopProgress } from '@vben/runtime/utils';
 import { preferences } from '@vben-core/foundation/preferences';
 
 import {
-  accessRoutes,
   coreRouteNames,
   rememberLastVisitedPath,
   resolveRestorablePath,
@@ -23,9 +22,12 @@ import {
   INITIAL_PASSWORD_CHANGE_PATH,
   mustChangeInitialPassword,
 } from '../initial-password';
-import { generateAccess } from './access';
 import { resolveLoginRedirect } from './login-redirect';
-import { keepSessionWithoutMenus } from './menu-load-failure';
+import {
+  keepSessionWithoutMenus,
+  prepareSessionMenus,
+} from './menu-load-failure';
+import { prepareAccessRefresh } from './refresh-access';
 
 /**
  * 通用守卫配置
@@ -63,7 +65,9 @@ function setupCommonGuard(router: Router) {
  * @param router
  */
 function setupAccessGuard(router: Router, resetRoutes: () => void) {
+  let navigation = 0;
   router.beforeEach(async (to, from) => {
+    const attempt = ++navigation;
     const accessStore = useAccessStore();
     const tabbarStore = useTabbarStore();
     const userStore = useUserStore();
@@ -118,9 +122,13 @@ function setupAccessGuard(router: Router, resetRoutes: () => void) {
       return to;
     }
 
+    const identity = accessStore.accessToken;
+    const current = () =>
+      attempt === navigation && accessStore.accessToken === identity;
     try {
       // 首先读取服务端首次改密事实；待改密会话不能进入权限/菜单请求。
       const userInfo = userStore.userInfo || (await authStore.fetchUserInfo());
+      if (!current()) return false;
       if (mustChangeInitialPassword(userInfo)) {
         return to.path === INITIAL_PASSWORD_CHANGE_PATH &&
           to.query.tab === 'password'
@@ -138,21 +146,15 @@ function setupAccessGuard(router: Router, resetRoutes: () => void) {
       }
       await authStore.ensureAccessCodesLoaded();
 
-      // 生成路由表
-      // 当前登录用户拥有的角色标识列表
-      const userRoles = userInfo.roles ?? [];
-
-      // 生成菜单和路由
-      const { accessibleMenus, accessibleRoutes } = await generateAccess({
-        roles: userRoles,
-        router,
-        // 则会在菜单中显示，但是访问会被重定向到403
-        routes: accessRoutes,
-      });
-
-      // 保存菜单信息和路由信息
-      accessStore.setAccessMenus(accessibleMenus);
-      accessStore.setAccessRoutes(accessibleRoutes);
+      // 在独立路由中准备授权菜单。只有当前导航和会话可以安装，迟到结果不能覆盖新账号。
+      const next = await prepareSessionMenus(
+        () => prepareAccessRefresh(userInfo.roles ?? []),
+        current,
+      );
+      if (!next || !current()) return false;
+      next.install(router, resetRoutes);
+      accessStore.setAccessMenus(next.accessibleMenus);
+      accessStore.setAccessRoutes(next.accessibleRoutes);
       accessStore.setIsAccessChecked(true);
       const redirectPath = resolveRestorablePath(
         resolveLoginRedirect(
@@ -169,6 +171,7 @@ function setupAccessGuard(router: Router, resetRoutes: () => void) {
         replace: true,
       };
     } catch (error) {
+      if (!current()) return false;
       console.error(error);
       keepSessionWithoutMenus(accessStore);
       return true;

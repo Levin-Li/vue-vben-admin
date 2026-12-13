@@ -14,6 +14,6 @@ describe('keepSessionWithoutMenus', () => {
 
     expect(accessStore.setAccessMenus).toHaveBeenCalledWith([]);
     expect(accessStore.setAccessRoutes).toHaveBeenCalledWith([]);
-    expect(accessStore.setIsAccessChecked).toHaveBeenCalledWith(true);
+    expect(accessStore.setIsAccessChecked).toHaveBeenCalledWith(false);
   });
 });

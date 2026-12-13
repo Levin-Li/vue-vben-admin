@@ -73,12 +73,16 @@ vi.mock('../access', () => ({
   }: {
     router: ReturnType<typeof createRouter>;
   }) => {
-    router.addRoute({
+    const route = {
       name: '_clob_V1_MyWorkflow',
       path: '/clob/V1/MyWorkflow',
       component: { template: '<div />' },
-    });
-    return { accessibleMenus: [], accessibleRoutes: [] };
+    };
+    router.addRoute(route);
+    return {
+      accessibleMenus: [{ path: route.path }],
+      accessibleRoutes: [route],
+    };
   },
 }));
 
