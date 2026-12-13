@@ -30,6 +30,7 @@ const props = defineProps<{
   value: unknown;
   disabled?: boolean;
   query?: boolean;
+  refreshVersion?: number;
 }>();
 const emit = defineEmits<{ select: [value: string | null] }>();
 const store = useUserStore();
@@ -165,6 +166,14 @@ watch(
   },
   { immediate: true },
 );
+// 保存失败仅使候选失效。已选值仍保留在草稿中，未返回的选项保持禁用。
+watch(() => props.refreshVersion, () => {
+  const wasLoaded = busy.value || page > 1;
+  reset();
+  revision.value++;
+  keyword.value = '';
+  if (wasLoaded || selected.value.length) void load();
+}, { flush: 'post' });
 watch(context, (next, prior) => {
   revision.value++;
   reset();
@@ -291,6 +300,7 @@ function update(raw: unknown) {
     />
     <Select
       v-else
+      :key="revision"
       class="w-full"
       show-search
       allow-clear

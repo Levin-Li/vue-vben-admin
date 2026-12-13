@@ -15,6 +15,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createDynamicCrudAdapter } from '../standard-crud-adapter';
 
+const notified = vi.hoisted(() => new WeakSet<object>());
+vi.mock('@levin/admin-framework/framework-commons/app/api', () => ({
+  isApiErrorNotified: (failure: object) => notified.has(failure),
+}));
 const service = vi.hoisted(() => ({
   queryRecords: vi.fn(),
   formContext: vi.fn(),
@@ -219,6 +223,21 @@ describe('后端元数据适配公共CRUD', () => {
     expect(result.totals).toBe(12);
   });
 
+  it('新增及编辑保留已提示的错误对象，通知当前表单刷新候选',async()=>{
+    const adapter=createDynamicCrudAdapter(model(),()=> 'actor');
+    const failure={msg:'所选“供应伙伴”已不可用，请重新选择。'};
+    notified.add(failure);
+    await adapter.config.prepareCreate!();
+    service.createRecord.mockRejectedValueOnce(failure);
+    await expect(adapter.config.apiService!.create!({name:'会议'})).rejects.toBe(failure);
+    expect(adapter.relationRevision.value).toBe(1);
+    const original={id:'row',optimisticLock:1,name:'原值'};
+    service.editRecord.mockResolvedValueOnce(original);
+    await adapter.config.loadEditRecord!(original);
+    service.updateRecord.mockRejectedValueOnce(failure);
+    await expect(adapter.config.apiService!.update!({...original,name:'改名'})).rejects.toBe(failure);
+    expect(adapter.relationRevision.value).toBe(2);
+  });
   it('编辑先读完整EDIT对象，未改日期微秒原样提交，冲突不重试', async () => {
     const adapter = createDynamicCrudAdapter(model(), () => 'actor');
     const original = {

@@ -160,6 +160,7 @@ async function openCreate(code: 'CREATE' | `CUSTOM_${string}`) {
       >
         <RelationSelect
           :link="item.relation!"
+          :refresh-version="adapter.relationRevision.value"
           :state="formState"
           :disabled="disabled"
           :value="formState[item.name]"

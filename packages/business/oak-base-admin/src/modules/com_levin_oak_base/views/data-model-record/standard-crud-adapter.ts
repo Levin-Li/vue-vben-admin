@@ -14,7 +14,8 @@ import type {
   DataModelRecordScope,
 } from '../../api/data-model-service';
 
-import { reactive } from 'vue';
+import { reactive, ref } from 'vue';
+import { isApiErrorNotified } from '@levin/admin-framework/framework-commons/app/api';
 import { ids } from './relations';
 
 import { dataModelService } from '../../api/data-model-service';
@@ -72,8 +73,11 @@ function modelFieldSortable(
   return undefined;
 }
 
-function recordRequest<T>(request: Promise<T>, fallback: string): Promise<T> {
+function recordRequest<T>(request: Promise<T>, fallback: string, onFailure?: () => void): Promise<T> {
   return request.catch((error: unknown) => {
+    onFailure?.();
+    // 保持请求层已通知的错误对象身份，让公共表单识别同一次失败。
+    if (isApiErrorNotified(error)) throw error;
     throw new Error(recordFailure(error, fallback));
   });
 }
@@ -112,6 +116,13 @@ export function createDynamicCrudAdapter(
   let pendingCreate: DataModelOperationCode = 'CREATE';
   let requestKey = '';
   let formGeneration = 0;
+  const relationRevision = ref(0);
+  function saveRequest<T>(request: Promise<T>, fallback: string) {
+    const current = formGeneration;
+    return recordRequest(request, fallback, () => {
+      if (current === formGeneration) relationRevision.value++;
+    });
+  }
   const allowed = (code: DataModelOperationCode) =>
     isModelActionAllowed(model, code);
   const operation = (code: DataModelOperationCode) =>
@@ -637,22 +648,21 @@ export function createDynamicCrudAdapter(
                 data.scope,
                 requestKey,
               );
-        return recordRequest(request, '创建失败，请重新读取后重试');
+        return saveRequest(request, '创建失败，请重新读取后重试');
       },
       update: (input: Record<string, unknown>) => {
         assertOperation('EDIT', form.original);
         const data = payload(input);
-        return dataModelService
-          .updateRecord(
+        return saveRequest(
+          dataModelService.updateRecord(
             model.key,
             String(input.id),
             data.values,
             recordExpectedVersion(input),
             data.scope,
-          )
-          .catch((error: unknown) => {
-            throw new Error(recordFailure(error, '保存失败，请重新读取后重试'));
-          });
+          ),
+          '保存失败，请重新读取后重试',
+        );
       },
       delete: (
         input: Record<string, unknown>,
@@ -712,6 +722,7 @@ export function createDynamicCrudAdapter(
   return {
     config,
     form,
+    relationRevision,
     queryContext,
     allowed,
     customCreates: (model.operations || []).filter(
