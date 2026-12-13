@@ -49,7 +49,7 @@ export class ReportSharedDatasetService extends ReportRequestService {
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表数据集', action: '查看详情' })
   published(id: string, tenantId?: null | string): Promise<{ id: string; name: string; publishedVersion: number; definition: ReportDataset }> { return this.post('published', { data: { id, ...(tenantId ? { tenantId } : {}) } }); }
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表数据集', action: '新增' })
-  copyFromReport(data: { reportId: string; expectedLock: number; expectedDefinitionVersion: number; datasetId: string; name: string }): Promise<string> { return this.post('copyFromReport', { data }); }
+  copyFromReport(data: { reportId: string; expectedLock: number; expectedDefinitionVersion: number; datasetId: string; name: string; tenantId?: string }): Promise<string> { return this.post('copyFromReport', { data }); }
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表数据集', action: '查看详情' })
   draft(id: string, tenantId?: null | string): Promise<SharedDatasetDraft> { return this.post('draft', { data: { id, ...(tenantId ? { tenantId } : {}) } }); }
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表数据集', action: '新增' })

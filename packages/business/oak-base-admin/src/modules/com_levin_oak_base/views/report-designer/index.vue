@@ -45,7 +45,7 @@ const current = ref<ReportManagementInfo>();
 const unregisterViewBlocker = registerReportTenantViewBlocker(() => !!current.value);
 const catalog = ref<ReportSourceCatalog>({ sources: [], conditionSources: [], relations: [] });
 const design = ref<ReportPageDesign>(newReportDesign('新报表'));
-const designEditor = ref<{ openDesignPreview: () => void; catalogFor: (dataset?: ReportDataset) => ReportSourceCatalog }>();
+const designEditor = ref<{ prepareSharedSource: (dataset: ReportDataset) => Promise<boolean>; openDesignPreview: () => void; catalogFor: (dataset?: ReportDataset) => ReportSourceCatalog }>();
 const loading = ref(false);
 const saving = ref(false);
 const readonly = ref(true);
@@ -68,6 +68,10 @@ const externalDatasetTypes = ref<ReportDatabaseType[]>([]);
 const supportedExternalTypes = new Set<string>(['PostgreSQL', 'MySQL', 'MariaDB', 'Oracle', 'SQLServer', 'Dameng', 'Kingbase', 'ClickHouse', 'H2']);
 const catalogUnavailable = ref(false);
 const sharedOpen = ref(false);
+let sharedRequest = 0;
+
+// 取消、翻页或重新打开弹窗后，旧目录请求不能覆盖新选择。
+watch(sharedOpen, () => { sharedRequest++; }, { flush: 'sync' });
 const sharedList = ref<SharedDatasetSummary[]>([]);
 const sharedPage = ref(1);
 const sharedTotal = ref(0);
@@ -77,7 +81,7 @@ const shareBusy = ref(false);
 let shareGeneration = 0;
 function closeShare() { shareGeneration += 1; shareTarget.value = undefined; shareName.value = ''; shareBusy.value = false; }
 function shareAllowed() {
-  return !tenantId.value && !inactive && !readonly.value && !blocked.value
+  return !inactive && !readonly.value && !blocked.value
     && hasPermission(buildApiMethodPermissions(service, 'acquireEditLease'))
     && hasPermission(buildApiMethodPermissions(sharedDatasets, 'copyFromReport'));
 }
@@ -105,7 +109,8 @@ async function confirmShare() {
   const serial = generation; const dialog = shareGeneration; shareBusy.value = true;
   try {
     await sharedDatasets.copyFromReport({ reportId: draft.reportId, expectedLock: draft.optimisticLock,
-      expectedDefinitionVersion: draft.definitionVersion, datasetId, name });
+      expectedDefinitionVersion: draft.definitionVersion, datasetId, name,
+      ...(tenantId.value ? { tenantId: tenantId.value } : {}) });
     if (serial !== generation || dialog !== shareGeneration || !shareAllowed()) return;
     closeShare(); message.success('已另存为数据集');
   } catch (cause) { if (serial === generation && dialog === shareGeneration && !inactive) notifyApiErrorOnce(cause); }
@@ -114,9 +119,10 @@ async function confirmShare() {
 async function openShared(page = 1) {
   if (!useSharedAllowed()) return;
   const serial = generation;
+  const request = ++sharedRequest;
   try {
     const result = await sharedDatasets.list({ pageIndex: page, pageSize: 20, publishedOnly: true, ...(tenantId.value ? { tenantId: tenantId.value } : {}) });
-    if (serial !== generation || !useSharedAllowed()) return;
+    if (serial !== generation || request !== sharedRequest || !useSharedAllowed()) return;
     sharedPage.value = page; sharedTotal.value = result.totals || 0; sharedList.value = result.items || []; sharedOpen.value = true;
   }
   catch (cause) { if (serial === generation && useSharedAllowed()) notifyApiErrorOnce(cause); }
@@ -124,9 +130,21 @@ async function openShared(page = 1) {
 async function copyShared(id: string, reference = false) {
   if (!useSharedAllowed()) return;
   const serial = generation;
+  const request = ++sharedRequest;
+  const currentSelection = () => serial === generation && request === sharedRequest && sharedOpen.value && useSharedAllowed();
   try {
     const published = tenantId.value ? await sharedDatasets.published(id, tenantId.value) : await sharedDatasets.published(id);
-    if (serial !== generation || !useSharedAllowed()) return;
+    if (!currentSelection()) return;
+
+    // 用报表目录复核外部定义，避免刚插入的共享数据集没有可选字段。
+    if (isExternalReportDataSource(published.definition.dataSourceId)) {
+      const ready = canUseExternal.value && await designEditor.value?.prepareSharedSource(published.definition);
+      if (!currentSelection()) return;
+      if (!ready) {
+        message.warning('当前报表无法读取该数据集的来源或字段，请重新选择');
+        return;
+      }
+    }
     if (!reference && !canCopyScopeConditions(published.definition, catalog.value)) {
       message.warning('数据集关闭了部分范围条件，当前账号无权复制为本报表数据集'); return;
     }
@@ -135,7 +153,7 @@ async function copyShared(id: string, reference = false) {
     if (!dataset.title?.trim()) dataset.title = published.name;
     design.value.datasets.push(dataset);
     sharedOpen.value = false; message.success(reference ? '已引用数据集，请保存设计' : '已复制到本报表，请保存设计');
-  } catch (cause) { if (serial === generation && useSharedAllowed()) notifyApiErrorOnce(cause); }
+  } catch (cause) { if (currentSelection()) notifyApiErrorOnce(cause); }
 }
 const canPreview = computed(() => previewAvailable.value
   && hasPermission(buildApiMethodPermissions(service, 'getDraft'))

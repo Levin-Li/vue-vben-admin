@@ -200,6 +200,23 @@ describe('独立报表设计页面', () => {
     wrapper.unmount();
   });
 
+  it('平台选择租户后可将已保存的数据集另存到原报表范围', async () => {
+    route.query.tenantId = 'tenant-1';
+    const dataset = { id: 'dataset1', title: '订单', root: 'orders', relations: [], fields: [], filters: [] };
+    state.getDraft.mockResolvedValue({ ...initial, draft: { title: '原设计', components: [], datasets: [dataset] } });
+    const wrapper = mount(Designer, { global: { stubs } });
+    try {
+      await flushPromises();
+      wrapper.getComponent(stubs.ReportDesignEditor).vm.$emit('share-dataset', 'dataset1');
+      await flushPromises();
+      await (wrapper.vm as unknown as { confirmShare: () => Promise<void> }).confirmShare();
+      expect(state.sharedCopy).toHaveBeenCalledWith({
+        reportId: 'report-1', datasetId: 'dataset1', name: '订单', tenantId: 'tenant-1',
+        expectedLock: 1, expectedDefinitionVersion: 2,
+      });
+    } finally { wrapper.unmount(); }
+  });
+
   it('站点视角另存共享仍提交已保存的报表版本', async () => {
     expect(setReportTenantView(true, true)).toBe(true);
     const dataset = { id: 'dataset1', title: '用户', root: 'users', relations: [], fields: [], filters: [] };

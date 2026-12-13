@@ -364,7 +364,23 @@ function openDesignPreview() {
     if (previewWindow === popup) { previewTarget.value = undefined; previewWindow = null; }
   }, { once: true });
 }
-defineExpose({ openDesignPreview, openDataset, catalogFor, isDatasetEditing: () => !!editingDataset.value });
+// 外部共享定义没有经过来源选择器，加入画布前按当前报表身份重新读取目录。
+async function prepareSharedSource(dataset: ReportDataset) {
+  const id = dataset.dataSourceId;
+  if (!id || !isExternalReportDataSource(id) || !externalEnabled.value || props.disabled) return false;
+  const serial = externalGeneration;
+  await loadExternalMetadata(id, true);
+  if (serial !== externalGeneration || externalDisposed || props.disabled || !externalEnabled.value) return false;
+
+  // 已删除的列或变更后的关联不能留到用户保存时才发现。
+  const current = catalogFor(dataset);
+  const fields = datasetFields(dataset, current);
+  return current.sources.some((source) => source.id === dataset.root)
+    && [...dataset.fields, ...dataset.filters].every((field) =>
+      fields.some((candidate) => candidate.source === field.source && candidate.id === field.name));
+}
+
+defineExpose({ openDesignPreview, openDataset, catalogFor, prepareSharedSource, isDatasetEditing: () => !!editingDataset.value });
 const backgroundError = ref('');
 let imageRevision = 0;
 const backgroundStyle = computed(() => ({
