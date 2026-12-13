@@ -95,6 +95,17 @@ let externalDisposed = false;
 let externalInitialized = false;
 const catalogFor = (dataset?: ReportDataset) => dataset
   ? reportDatasetCatalog(dataset, props.catalog, externalMetadata.value) : props.catalog;
+// 自动加载、重新打开和手动选择共用队列，避免并发占用同一用户的目录读取额度。
+function queueMetadata(read: () => Promise<void>) {
+  externalPending.value++;
+  if (!externalDisposed && externalPending.value === 1) emit('external-loading', true);
+  const operation = externalQueue.then(read).finally(() => {
+    externalPending.value--;
+    if (!externalDisposed && externalPending.value === 0) emit('external-loading', false);
+  });
+  externalQueue = operation.catch(() => {});
+  return operation;
+}
 async function loadExternalMetadata(id: string, refresh = false) {
   if (!externalEnabled.value || (externalMetadata.value[id] && !refresh)) return;
   const serial = externalGeneration;
@@ -103,9 +114,7 @@ async function loadExternalMetadata(id: string, refresh = false) {
   if (refresh) { const next = { ...externalMetadata.value }; delete next[id]; externalMetadata.value = next; }
   const request = (externalRequests.get(id) || 0) + 1;
   externalRequests.set(id, request);
-  externalPending.value++;
-  if (!externalDisposed && externalPending.value === 1) emit('external-loading', true);
-  const operation = externalQueue.then(async () => {
+  const operation = queueMetadata(async () => {
     if (serial !== externalGeneration || !externalEnabled.value || externalDisposed) return;
     try {
       const metadata = await (props.externalSourceProvider || reportExternalDesignProvider).metadata(id);
@@ -113,14 +122,11 @@ async function loadExternalMetadata(id: string, refresh = false) {
         externalMetadata.value = { ...externalMetadata.value, [id]: metadata };
     } catch { if (serial === externalGeneration && request === externalRequests.get(id) && !externalDisposed) message.warning('无法读取外部数据源表和字段'); }
   });
-  externalQueue = operation.catch(() => {});
   externalInFlight.set(id, { serial, promise: operation });
   try {
     await operation;
   } finally {
     if (externalInFlight.get(id)?.promise === operation) externalInFlight.delete(id);
-    externalPending.value--;
-    if (!externalDisposed && externalPending.value === 0) emit('external-loading', false);
   }
 }
 watch(() => [props.externalContextKey, props.allowExternalDataSources, props.externalDatabaseTypes?.join('|'), props.externalSourceProvider] as const, () => {
@@ -1171,7 +1177,7 @@ function onGridDrop(event: DragEvent) {
     <section class="bg-card rounded-lg border p-3">
       <div class="dataset-strip">
         <strong>数据集</strong>
-        <Button v-if="allowSharedDatasets" size="small" :disabled="disabled" @click="emit('copy-shared-dataset')">使用数据集</Button>
+        <Button v-if="allowSharedDatasets" size="small" :disabled="disabled || externalPending > 0" @click="emit('copy-shared-dataset')">使用数据集</Button>
         <Tooltip v-if="!datasetOnly" title="添加数据集"><Button class="dataset-add-button" :disabled="disabled || (sources.length === 0 && !externalEnabled)" aria-label="添加数据集" @click="newDataset(false)"><IconifyIcon icon="lucide:plus" aria-hidden="true" /></Button></Tooltip>
         <Button v-if="datasetOverflow" class="dataset-scroll-arrow" type="text" :disabled="!datasetCanScrollLeft" aria-label="向左滚动数据集" @click="scrollDatasets(-1)"><IconifyIcon icon="lucide:chevron-left" aria-hidden="true" /></Button>
         <div ref="datasetScroll" class="dataset-scroll" tabindex="0" aria-label="数据集列表" @scroll="updateDatasetScroll">
@@ -1218,7 +1224,7 @@ function onGridDrop(event: DragEvent) {
           <span>条</span>
           <Button v-if="!datasetOnly" size="small" :disabled="disabled" :aria-label="`复制数据集 ${index + 1}`"
             @click="copyDataset(index)">复制数据集</Button>
-          <Button v-if="allowShareDataset" size="small" :disabled="disabled" @click="emit('share-dataset', dataset.id)">另存为数据集</Button>
+          <Button v-if="allowShareDataset" size="small" :disabled="disabled || externalPending > 0" @click="emit('share-dataset', dataset.id)">另存为数据集</Button>
           <Button v-if="allowSavedDataPreview" size="small" :disabled="disabled || externalPending > 0"
             :aria-label="`预览数据集 ${index + 1} 的已保存数据`"
             @click="!disabled && externalPending === 0 && emit('preview-saved-dataset', dataset.id)">预览已保存数据</Button>
@@ -1506,7 +1512,7 @@ function onGridDrop(event: DragEvent) {
         </details>
       </div>
       </Modal>
-      <ReportExternalDatasetPicker v-if="externalEnabled" :open="!!externalPickerDataset" :allow-create="!!allowCreateDataSource" :context-key="externalContextKey || ''" :supported-types="externalDatabaseTypes || []" :provider="externalSourceProvider" @cancel="externalPickerDataset = ''" @select="applyExternalSource" />
+      <ReportExternalDatasetPicker v-if="externalEnabled" :open="!!externalPickerDataset" :allow-create="!!allowCreateDataSource" :context-key="externalContextKey || ''" :supported-types="externalDatabaseTypes || []" :provider="externalSourceProvider" :queue-metadata="queueMetadata" @cancel="externalPickerDataset = ''" @select="applyExternalSource" />
     </section>
 
     <!-- 每个组件明确选择数据集并绑定页面共享参数。 -->

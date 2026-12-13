@@ -159,6 +159,43 @@ describe('报表可视化设计器', () => {
     expect(design.datasets[0]!.fields[0]?.name).toBe('id');
     wrapper.unmount();
   });
+  it('选择器与已有目录共用队列，切换或取消后跳过旧来源，失败后仍能重选', async () => {
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => { release = resolve; });
+    const metadata = vi.fn(async (id: string) => {
+      if (id === 'existing') await hold;
+      if (id === 'broken') throw new Error('目录不可用');
+      return { dataSourceId: id, tables: [{ id: 'table', name: id + '表', fields: [] }] };
+    });
+    const list = vi.fn(async () => ['first', 'broken', 'latest'].map((id) => ({ id, name: id, databaseType: 'PostgreSQL' as const })));
+    const design = reactive(newReportDesign('选择来源'));
+    addDataset(design, 'users');
+    design.datasets.push({ id: 'd2', dataSourceId: 'existing', root: 'table', relations: [], fields: [], filters: [] });
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog, allowExternalDataSources: true,
+      externalContextKey: 'one', externalDatabaseTypes: ['PostgreSQL'], externalSourceProvider: { list, metadata } },
+      global: { stubs: { ...stubs, QuickCreate: true, AModal: { props: ['open'], emits: ['cancel'],
+        template: '<div><slot/><button v-if="open" data-picker-cancel @click="$emit(&quot;cancel&quot;)">取消</button></div>' } } } });
+    const editor = wrapper.vm as unknown as { openDataset: (index: number) => void };
+    editor.openDataset(0); await flushPromises();
+    const open = async () => {
+      await wrapper.findAll('button').find((item) => item.text() === '选择外部数据源')!.trigger('click');
+      await flushPromises();
+    };
+    await open();
+    const choose = (id: string) => wrapper.get('select[aria-label="外部数据源"]').setValue(id);
+    await choose('first');
+    await wrapper.findAll('[data-picker-cancel]').at(-1)!.trigger('click');
+    await open();
+    await choose('first'); await choose('broken'); await flushPromises();
+    expect(metadata.mock.calls).toEqual([['existing']]);
+    release(); await flushPromises();
+    expect(metadata.mock.calls).toEqual([['existing'], ['broken']]);
+    await choose('latest'); await flushPromises();
+    expect(wrapper.get('select[aria-label="外部主表"]').text()).toContain('latest表');
+    expect(design.datasets[0]!.root).toBe('users');
+    expect(wrapper.emitted('external-loading')?.map((event) => event[0])).toEqual([true, false, true, false]);
+    wrapper.unmount();
+  });
   it('外部目录加载及排队刷新期间阻止已保存预览', async () => {
     let finishOld!: (value: any) => void; let finishNew!: (value: any) => void;
     const metadata = vi.fn().mockReturnValueOnce(new Promise((resolve) => { finishOld = resolve; }))

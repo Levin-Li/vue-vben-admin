@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { Button, Modal, Select, message } from 'ant-design-vue';
 import type { ReportDesignDataSource } from '../../api/report-definition-management-service';
 import type { ReportDatabaseType, ReportExternalMetadata } from '../../api/report-data-source-service';
@@ -7,7 +7,8 @@ import QuickCreate from '../report-data-source/quick-create.vue';
 import { reportExternalDesignProvider } from './report-external-provider';
 import type { ReportExternalSourceProvider } from './report-external-provider';
 
-const props = defineProps<{ open: boolean; allowCreate: boolean; contextKey: string; supportedTypes: ReportDatabaseType[]; provider?: ReportExternalSourceProvider }>();
+const props = defineProps<{ open: boolean; allowCreate: boolean; contextKey: string; supportedTypes: ReportDatabaseType[]; provider?: ReportExternalSourceProvider;
+  queueMetadata?: (read: () => Promise<void>) => Promise<void> }>();
 const emit = defineEmits<{ cancel: []; select: [ReportExternalMetadata, string] }>();
 const sources = ref<ReportDesignDataSource[]>([]); const selected = ref<string>(); const metadata = ref<ReportExternalMetadata>();
 const root = ref<string>(); const loading = ref(false); const creating = ref(false); let generation = 0;
@@ -31,9 +32,19 @@ async function selectSource(id: string) {
     message.warning('该数据源当前不可用于数据集'); return;
   }
   const serial = ++generation; selected.value = id; root.value = undefined; metadata.value = undefined; loading.value = true;
-  try { const result = await (props.provider || reportExternalDesignProvider).metadata(id); if (serial === generation && props.open && result.dataSourceId === id) metadata.value = result; }
-  catch { if (serial === generation) message.error('无法读取数据源的表和字段'); } finally { if (serial === generation) loading.value = false; }
+  const current = () => serial === generation && props.open && selected.value === id;
+  const read = async () => {
+    if (!current()) return;
+    const result = await (props.provider || reportExternalDesignProvider).metadata(id);
+    if (!current()) return;
+    if (result.dataSourceId !== id || !Array.isArray(result.tables)) throw new Error('目录不匹配');
+    metadata.value = result;
+  };
+  try { await (props.queueMetadata ? props.queueMetadata(read) : read()); }
+  catch { if (current()) message.error('无法读取数据源的表和字段'); }
+  finally { if (serial === generation) loading.value = false; }
 }
+onBeforeUnmount(() => { generation++; createSession = undefined; });
 function openCreate() {
   if (!props.open || !props.allowCreate) return;
   createSession = { serial: generation, context: props.contextKey, provider: props.provider, types: props.supportedTypes.join('|') };
@@ -60,7 +71,7 @@ async function created(id: string) {
 }
 function close() { generation++; createSession = undefined; creating.value = false; emit('cancel'); }
 function confirm() {
-  if (!metadata.value || !root.value || !metadata.value.tables.some((table) => table.id === root.value)) { message.warning('请选择数据源和主表'); return; }
+  if (!props.open || loading.value || !metadata.value || metadata.value.dataSourceId !== selected.value || !root.value || !metadata.value.tables.some((table) => table.id === root.value)) { message.warning('请选择数据源和主表'); return; }
   emit('select', metadata.value, root.value);
 }
 watch([() => props.open, () => props.contextKey, () => props.supportedTypes.join('|'), () => props.provider, () => props.allowCreate], ([open]) => { generation++; createSession = undefined; sources.value = []; selected.value = undefined; metadata.value = undefined; root.value = undefined; creating.value = false; if (open) void loadSources(); }, { immediate: true, flush: 'sync' });

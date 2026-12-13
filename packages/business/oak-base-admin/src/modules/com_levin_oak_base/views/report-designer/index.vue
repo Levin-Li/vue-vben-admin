@@ -94,7 +94,7 @@ function useSharedAllowed() {
 }
 function shareDataset(datasetId: string) {
   const draft = current.value;
-  if (!shareAllowed() || shareBusy.value) return;
+  if (!shareAllowed() || shareBusy.value || externalMetadataLoading.value) return;
   if (!draft || JSON.stringify(design.value) !== savedSnapshot.value) { message.warning('请先保存报表设计，再另存为数据集'); return; }
   const item = design.value.datasets.find((value) => value.id === datasetId);
   if (!item) return;
@@ -102,7 +102,7 @@ function shareDataset(datasetId: string) {
 }
 async function confirmShare() {
   const draft = current.value; const datasetId = shareTarget.value; const name = shareName.value.trim();
-  if (!shareAllowed() || shareBusy.value || !draft || !datasetId) return;
+  if (!shareAllowed() || shareBusy.value || externalMetadataLoading.value || !draft || !datasetId) return;
   if (!name || name.length > 128) { message.warning('请填写不超过 128 字的数据集名称'); return; }
   if (JSON.stringify(design.value) !== savedSnapshot.value || !design.value.datasets.some((item) => item.id === datasetId)) {
     message.warning('请先保存报表设计，再另存为数据集'); return;
@@ -118,7 +118,7 @@ async function confirmShare() {
   finally { if (serial === generation && dialog === shareGeneration) shareBusy.value = false; }
 }
 async function openShared(page = 1) {
-  if (!useSharedAllowed()) return;
+  if (!useSharedAllowed() || externalMetadataLoading.value) return;
   const serial = generation;
   const request = ++sharedRequest;
   try {
@@ -129,7 +129,7 @@ async function openShared(page = 1) {
   catch (cause) { if (serial === generation && useSharedAllowed()) notifyApiErrorOnce(cause); }
 }
 async function copyShared(id: string, reference = false) {
-  if (!useSharedAllowed()) return;
+  if (!useSharedAllowed() || externalMetadataLoading.value) return;
   const serial = generation;
   const request = ++sharedRequest;
   const currentSelection = () => serial === generation && request === sharedRequest && sharedOpen.value && useSharedAllowed();
@@ -304,6 +304,7 @@ async function save() {
   const draft = current.value;
   const held = lease;
   if (!draft || !held || held.reportId !== draft.reportId || (held.tenantId || '') !== tenantId.value || readonly.value || blocked.value || saving.value) return;
+  if (externalMetadataLoading.value) return;
   if (imagePending.value) { message.warning('图片仍在处理中，请稍候'); return; }
   const issues = validateReportDesign(design.value, catalog.value, (dataset) => designEditor.value?.catalogFor?.(dataset)
     || (isExternalReportDataSource(dataset.dataSourceId) || hasInvalidLocalExternalRelations(dataset)
@@ -409,7 +410,7 @@ onBeforeUnmount(() => { unregisterViewBlocker(); inactive = true; generation += 
         <div v-if="current" class="report-designer-actions">
           <Button @click="designEditor?.openDesignPreview()">预览整张报表（示例数据）</Button>
           <Button v-if="canPreview" :disabled="saving || externalMetadataLoading" @click="preview()">预览已保存草稿</Button>
-          <Button type="primary" :loading="saving" :disabled="readonly || blocked || imagePending" @click="save">保存设计</Button>
+          <Button type="primary" :loading="saving" :disabled="readonly || blocked || imagePending || externalMetadataLoading" @click="save">{{ externalMetadataLoading ? '正在读取外部目录' : '保存设计' }}</Button>
         </div>
       </div>
       <Spin :spinning="loading || saving">
@@ -430,7 +431,7 @@ onBeforeUnmount(() => { unregisterViewBlocker(); inactive = true; generation += 
       <Spin :spinning="previewLoading"><ReportRuntimeView v-if="previewPage" :page="previewPage" :query="queryPreview" :context-key="context" /></Spin>
     </Modal>
     <Modal :open="sharedOpen" title="选择数据集" :footer="null" @cancel="sharedOpen = false">
-      <div v-for="item in sharedList" :key="item.id" class="flex items-center justify-between py-2"><span>{{ item.name }}</span><span class="flex gap-2"><Button @click="copyShared(item.id, true)">引用数据集</Button><Button @click="copyShared(item.id)">复制为本报表数据集</Button></span></div>
+      <div v-for="item in sharedList" :key="item.id" class="flex items-center justify-between py-2"><span>{{ item.name }}</span><span class="flex gap-2"><Button :disabled="externalMetadataLoading" @click="copyShared(item.id, true)">引用数据集</Button><Button :disabled="externalMetadataLoading" @click="copyShared(item.id)">复制为本报表数据集</Button></span></div>
       <p v-if="!sharedList.length">暂无可用的已发布数据集</p>
       <div v-if="sharedTotal > 20" class="flex items-center justify-end gap-2 pt-3"><Button :disabled="sharedPage <= 1" @click="openShared(sharedPage - 1)">上一页</Button><span>{{ sharedPage }} / {{ Math.ceil(sharedTotal / 20) }}</span><Button :disabled="sharedPage * 20 >= sharedTotal" @click="openShared(sharedPage + 1)">下一页</Button></div>
     </Modal>

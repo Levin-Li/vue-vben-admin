@@ -256,6 +256,21 @@ describe('共享数据集管理页面', () => {
     expect(vm.selected.id).toBe('d2'); expect(success).not.toHaveBeenCalled();
     wrapper.unmount(); success.mockRestore();
   });
+  it('数据集设计弹窗等待外部目录结束后再允许保存', async () => {
+    const draft = { id: 'd1', name: '共享', optimisticLock: 1, definitionVersion: 2,
+      supportEvents: ['编辑'], definition: { id: 'dataset1', root: 'users', relations: [],
+        fields: [{ source: 'users', name: 'name', aggregation: 'NONE' }], filters: [] } };
+    api.draft.mockResolvedValue(draft);
+    const wrapper = mount(Page, { global: { stubs } }); await flushPromises();
+    const vm = wrapper.vm as unknown as { openDesign: (row: unknown) => Promise<void>; saveDraft: () => Promise<void> };
+    await vm.openDesign(draft); await flushPromises();
+    const editor = wrapper.getComponent(stubs.ReportDesignEditor);
+    editor.vm.$emit('external-loading', true);
+    await vm.saveDraft(); expect(api.save).not.toHaveBeenCalled();
+    editor.vm.$emit('external-loading', false);
+    await vm.saveDraft(); expect(api.save).toHaveBeenCalledWith(expect.objectContaining({ id: 'd1', expectedDefinitionVersion: 2 }));
+    wrapper.unmount();
+  });
   it('编辑草稿缺少展示字段时不提交，并在权限变化时关闭编辑器', async () => {
     api.draft.mockResolvedValue({ id: 'd1', name: '共享', optimisticLock: 1, definitionVersion: 1,
       supportEvents: ['编辑'], definition: { id: 'dataset1', root: 'users', relations: [], fields: [], filters: [] } });

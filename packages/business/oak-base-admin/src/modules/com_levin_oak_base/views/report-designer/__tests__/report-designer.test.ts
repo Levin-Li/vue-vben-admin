@@ -50,7 +50,7 @@ const stubs = {
   AAlert: { props: ['message'], template: '<div>{{ message }}</div>' },
   ASpin: { props: ['spinning'], template: '<div><slot /></div>' },
   AModal: { props: ['open'], template: '<div v-if="open"><slot /></div>' },
-  ReportDesignEditor: { props: ['modelValue', 'disabled', 'allowSharedDatasets', 'allowShareDataset', 'allowSavedDataPreview', 'allowExternalDataSources', 'externalSourceProvider'], emits: ['update:modelValue', 'preview-saved-dataset', 'share-dataset', 'copy-shared-dataset'],
+  ReportDesignEditor: { props: ['modelValue', 'disabled', 'allowSharedDatasets', 'allowShareDataset', 'allowSavedDataPreview', 'allowExternalDataSources', 'externalSourceProvider'], emits: ['external-loading', 'update:modelValue', 'preview-saved-dataset', 'share-dataset', 'copy-shared-dataset'],
     template: '<button data-editor :disabled="disabled" @click="$emit(\'update:modelValue\', { title: \'修改\', components: [] })">设计</button>' },
   ReportRuntimeView: { props: ['page', 'query'], template: '<div data-preview>{{ page.title }}</div>' },
 };
@@ -305,6 +305,23 @@ describe('独立报表设计页面', () => {
     await flushPromises(); expect(wrapper.text()).not.toContain('迟到的共享数据'); wrapper.unmount();
   });
 
+  it('外部目录未返回时不触发保存或预览，加载结束后仍可保存原版本', async () => {
+    state.getDraft.mockResolvedValueOnce(initial).mockResolvedValue({ ...initial, optimisticLock: 2, definitionVersion: 3 });
+    const wrapper = mount(Designer, { global: { stubs } });
+    await flushPromises();
+    const editor = wrapper.getComponent(stubs.ReportDesignEditor);
+    editor.vm.$emit('external-loading', true); await flushPromises();
+    expect(wrapper.findAll('button').find((item) => item.text() === '正在读取外部目录')!.attributes('disabled')).toBeDefined();
+    const vm = wrapper.vm as unknown as { save: () => Promise<void>; preview: () => Promise<void> };
+    await vm.save(); await vm.preview();
+    expect(state.saveDraft).not.toHaveBeenCalled();
+    expect(state.previewPage).not.toHaveBeenCalled();
+    editor.vm.$emit('external-loading', false); await flushPromises();
+    await wrapper.findAll('button').find((item) => item.text() === '保存设计')!.trigger('click');
+    await flushPromises();
+    expect(state.saveDraft).toHaveBeenCalledWith(expect.objectContaining({ expectedLock: 1, expectedDefinitionVersion: 2 }));
+    wrapper.unmount();
+  });
   it('打开时获取租约，保存设计时提交原版本并在离开时释放', async () => {
     state.getDraft.mockResolvedValueOnce(initial).mockResolvedValue({ ...initial, optimisticLock: 2, definitionVersion: 3 });
     const wrapper = mount(Designer, { global: { stubs } });

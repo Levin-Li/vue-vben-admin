@@ -51,6 +51,7 @@ const historyOpen = ref(false);
 const page = ref(1);
 const totals = ref(0);
 const editing = ref(false);
+const externalMetadataLoading = ref(false);
 let inactive = false;
 const unregisterViewBlocker = registerReportTenantViewBlocker(() => !inactive && (editing.value || !!selected.value || historyOpen.value));
 onBeforeUnmount(unregisterViewBlocker);
@@ -285,6 +286,7 @@ async function editDraft(draft: SharedDatasetDraft) {
   } catch { if (serial === generation && request === editRequest && revision === selectionRevision) message.error('无法打开数据集编辑器'); }
 }
 async function saveDraft() {
+  if (externalMetadataLoading.value) return;
   if (reportTenantView.value && !selected.value?.supportEvents?.includes('编辑')) return;
   if (!hasSharedOperationPermission()) return;
   const serial = generation;
@@ -484,9 +486,9 @@ watch([() => access.accessToken, () => access.accessCodes, () => user.userInfo, 
         </Space>
       </template>
     </Modal>
-    <Modal :open="editing" title="设计数据集" width="1100px" ok-text="保存草稿" cancel-text="取消" @ok="saveDraft" @cancel="closeEditor">
+    <Modal :open="editing" title="设计数据集" width="1100px" :ok-button-props="{ disabled: externalMetadataLoading }" :ok-text="externalMetadataLoading ? '正在读取外部目录' : '保存草稿'" cancel-text="取消" @ok="saveDraft" @cancel="closeEditor">
       <p class="pb-3">数据集：{{ editName }}</p>
-      <ReportDesignEditor v-if="editing && editDesign" ref="editor" v-model="editDesign" :catalog="editCatalog" dataset-only
+      <ReportDesignEditor v-if="editing && editDesign" ref="editor" v-model="editDesign" :catalog="editCatalog" dataset-only @external-loading="externalMetadataLoading = $event"
         :external-context-key="externalContextKey" :external-source-provider="reportTenantView ? undefined : updateExternalProvider"
         :allow-external-data-sources="canUseExternal" :external-database-types="externalDatabaseTypes"
         :allow-create-data-source="!reportTenantView && hasPermission(buildApiMethodPermissions(reportDataSourceService, 'create'))" />
