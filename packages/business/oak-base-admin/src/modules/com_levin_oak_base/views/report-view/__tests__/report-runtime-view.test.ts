@@ -492,6 +492,46 @@ describe('报表运行页面', () => {
     expect(excel.download).not.toHaveBeenCalled();
     wrapper.unmount();
   });
+  it('同一用户重新打开时丢弃旧查询和导出，筛选重置且新页面可继续下载', async () => {
+    excel.download.mockClear();
+    let finishQuery!: (result: Awaited<ReturnType<ReportRuntimeQuery>>) => void;
+    const pendingQuery = new Promise<Awaited<ReturnType<ReportRuntimeQuery>>>((resolve) => { finishQuery = resolve; });
+    const previous = { title: '报表', columns: ['名称'], formats: [{ kind: 'PLAIN' as const }], rows: [['旧数据']] };
+    let finishExport!: (result: typeof previous) => void;
+    const pendingExport = new Promise<typeof previous>((resolve) => { finishExport = resolve; });
+    const report: ReportRuntimePage = { ...page, components: [page.components[0]!] };
+    const oldQuery = vi.fn(() => pendingQuery);
+    const oldExport = vi.fn(() => pendingExport);
+    const old = mount(ReportRuntimeView, { props: { page: report, contextKey: 'same-user',
+      query: oldQuery, exportComponent: oldExport }, global: { stubs } });
+    await old.get('[data-org]').trigger('click');
+    await flushPromises();
+    await old.get('button[title="导出"]').trigger('click');
+    await old.get('[data-export-confirm]').trigger('click');
+    expect(oldQuery).toHaveBeenCalledTimes(1);
+    expect(oldExport).toHaveBeenCalledTimes(1);
+    old.unmount();
+
+    const query = vi.fn(async () => ({ rows: [['新数据']], hasMore: false }));
+    const current = mount(ReportRuntimeView, { props: { page: report, contextKey: 'same-user', query,
+      exportComponent: async () => ({ ...previous, rows: [['新数据']] }) }, global: { stubs } });
+    await flushPromises();
+    expect(query).not.toHaveBeenCalled();
+    await current.get('[data-org]').trigger('click');
+    await flushPromises();
+    finishQuery({ rows: [['旧数据']], hasMore: false });
+    finishExport(previous);
+    await flushPromises();
+    expect(current.text()).toContain('新数据');
+    expect(current.text()).not.toContain('旧数据');
+    expect(excel.download).not.toHaveBeenCalled();
+    await current.get('button[title="导出"]').trigger('click');
+    await current.get('[data-export-confirm]').trigger('click');
+    await flushPromises();
+    expect(excel.download).toHaveBeenCalledTimes(1);
+    current.unmount();
+  });
+
   it('手动刷新后不下载之前的导出结果', async () => {
     excel.download.mockClear();
     let finish!: (value: { title: string; columns: string[]; formats: Array<{ kind: 'PLAIN' }>; rows: unknown[][] }) => void;
