@@ -112,7 +112,7 @@ import {
   uploadFileByFileStorageController,
 } from '../app/api/file-storage-service';
 import { rbacService } from '../app/api/rbac-service';
-import { getSessionRoleOptions } from '../app/api/session-role-options';
+import { createPageRoleOptionsLoader } from '../app/api/session-role-options';
 import { saveUiSettingWithCandidates } from '../app/api/ui-setting-candidate-save';
 import { resolveUiSettingRecordScope } from '../app/api/ui-setting-record-scope';
 import {
@@ -122,7 +122,7 @@ import {
 import { getCurrentTenantSiteInfo } from '../app/tenant-site-admin-ui-base-setting';
 import { getDataAttrPolicyEpoch } from '../data-attr-policy';
 import { mergeFixedQuery, parseMenuFixedQuery } from '../menu-fixed-query';
-import { useRbacAccess } from '../rbac-access';
+import { usePermission } from '../permission';
 import { requestClient } from '../runtime';
 import {
   filterAdministrativeAreaOptions,
@@ -494,7 +494,8 @@ const LIST_TABLE_TABS_INITIAL_TOP = 20;
 const LIST_TABLE_TABS_DRAG_THRESHOLD = 4;
 const LIST_TABLE_TABS_EDGE_PADDING = 8;
 
-const { hasPermission } = useRbacAccess();
+const { hasPermission } = usePermission();
+const loadPageRoleOptions = createPageRoleOptionsLoader();
 // 缓存页离开前台后停止策略预取和辅助元数据加载，避免后台错误持续扰动当前页。
 const pageActive = ref(true);
 onActivated(() => {
@@ -3686,7 +3687,7 @@ function getDefaultOptionsLoader(field: CrudFieldConfig) {
 
   if (field.type === 'role-select') {
     return (keyword?: string) =>
-      getSessionRoleOptions(
+      loadPageRoleOptions(
         keyword,
         pageEntryPath,
         props.config.apiModuleBase ?? '',

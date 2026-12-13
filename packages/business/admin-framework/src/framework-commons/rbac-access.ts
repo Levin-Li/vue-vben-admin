@@ -53,6 +53,20 @@ export function useRbacAccess() {
   const accessStore = useAccessStore();
   const userStore = useUserStore();
 
+  function hasRole(code: string) {
+    if (!code?.trim()) return false;
+    const user = userStore.userInfo;
+    return [user?.roles, user?.roleList].some(
+      (roles) =>
+        Array.isArray(roles) &&
+        roles.some((role) =>
+          typeof role === 'string'
+            ? role === code
+            : (role?.code ?? role?.roleCode) === code,
+        ),
+    );
+  }
+
   function hasPermission(permission: PermissionValue) {
     const permissions = deduplicate(normalizePermissionValue(permission));
 
@@ -64,7 +78,7 @@ export function useRbacAccess() {
       return true;
     }
 
-    const ownerPermissions = deduplicate(accessStore.accessCodes || []);
+    const ownerPermissions = accessStore.accessCodes || [];
 
     return permissions.some((item) => {
       return matchRbacPermissionList(item, ownerPermissions);
@@ -84,5 +98,6 @@ export function useRbacAccess() {
   return {
     hasAllPermissions,
     hasPermission,
+    hasRole,
   };
 }

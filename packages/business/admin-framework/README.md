@@ -139,3 +139,5 @@ API 字段分组的开发期静态声明、登录有效许可、本地合并及�
 个人中心手机布局与操作见 [使用指南](docs/profile-mobile.md)。
 
 界面大小的自动倍率和本地偏好见 [使用指南](docs/interface-scale.md)。
+
+- [统一权限入口与操作字段判断](docs/authorization-context.md)

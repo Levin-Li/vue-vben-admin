@@ -30,6 +30,8 @@ export * from './framework-commons/locale-utils';
 export * from './framework-commons/menu-fixed-query';
 export * from './framework-commons/module-contract';
 export * from './framework-commons/page-map';
+export { usePermission, type OperationPermission } from './framework-commons/permission';
+export { useRbacAccess } from './framework-commons/rbac-access';
 export * from './framework-commons/page-operation-metadata';
 export * from './framework-commons/page-registry';
 export { default as RbacPermissionMatchUtils } from './framework-commons/rbac-permission-match';

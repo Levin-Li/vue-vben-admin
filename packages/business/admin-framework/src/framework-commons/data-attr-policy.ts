@@ -1046,6 +1046,7 @@ function allowedAt(
   path: string[],
   insensitive?: boolean,
   visited = new Set<string>(),
+  match?: { declared: boolean },
 ): boolean {
   const node = policy.nodes[id];
   if (!node) throw new Error('API属性组策略节点缺失');
@@ -1064,6 +1065,7 @@ function allowedAt(
           : path,
         insensitive,
         visited,
+        match,
       )
     );
   }
@@ -1073,7 +1075,9 @@ function allowedAt(
     candidates(node, path.join('.'), insensitive).length > 0
   )
     path = [path.join('.')];
-  return candidates(node, path[0] || '', insensitive).every(
+  const fields = candidates(node, path[0] || '', insensitive);
+  if (match && path.length === 1 && fields.length > 0) match.declared = true;
+  return fields.every(
     (field) =>
       member(policy, field) &&
       allowedAt(
@@ -1082,6 +1086,7 @@ function allowedAt(
         path.slice(1),
         field.caseInsensitive ?? undefined,
         new Set(visited),
+        match,
       ),
   );
 }
@@ -1090,13 +1095,17 @@ export function fieldAllowed(
   policy: DataAttrPolicy,
   direction: 'input' | 'output',
   path: string,
+  requireDeclared = false,
 ) {
-  if (!policy.restricted) return true;
+  if (!policy.restricted && !requireDeclared) return true;
   const roots =
     direction === 'input'
       ? policy.viewRoots.request
       : policy.viewRoots.response;
-  return roots.every((id) => allowedAt(policy, id, tokens(path)));
+  const match = requireDeclared ? { declared: false } : undefined;
+  const parts = tokens(path);
+  return roots.every(id => allowedAt(policy, id, parts, undefined, new Set(), match))
+    && (!match || match.declared);
 }
 function requireAllowed(policy: DataAttrPolicy, id: string, path: string) {
   if (!allowedAt(policy, id, tokens(path)))

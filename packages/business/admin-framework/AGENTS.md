@@ -58,3 +58,5 @@ JSON Schema 编辑器见 [编辑器使用指南](docs/json-schema-editor-referen
 </INSTRUCTIONS>
 
 [权限变化、角色来源与刷新说明](docs/api-scoped-attribute-grants.md)
+
+- [统一权限入口与操作字段判断](docs/authorization-context.md)
