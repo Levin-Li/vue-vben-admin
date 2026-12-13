@@ -741,7 +741,7 @@ async function sendCopy() {
     copyRecipients.value = [];
     await refresh();
   } catch (error) {
-    errorMessage.value = '发送抄送失败，请检查当前实例及接收人权限。';
+    errorMessage.value = '抄送失败，请检查这次申请和收件人的权限。';
     emit('error', error);
   } finally {
     sendingCopy.value = false;
@@ -1199,7 +1199,7 @@ defineExpose({ refresh });
         <ACol :span="24" class="mt-4">
           <ACard
             size="small"
-            :title="activeKey === 'copied' ? '抄送实例详情' : '流程实例详情'"
+            :title="activeKey === 'copied' ? '抄送详情' : '办理详情'"
           >
             <!-- 实例只读详情只呈现服务端授权的固定事实，不补造任务动作。 -->
             <h3>
@@ -1242,7 +1242,10 @@ defineExpose({ refresh });
               @completed="operationCompleted"
               @error="emit('error', $event)"
             />
-            <p>实例：{{ selectedInstance.instanceId }}</p>
+            <details>
+              <summary>办理编号</summary>
+              {{ selectedInstance.instanceId }}
+            </details>
             <p>
               执行：{{
                 workflowStatusLabel(

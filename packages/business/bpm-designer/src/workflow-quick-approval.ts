@@ -33,15 +33,82 @@ export function buildQuickApproval(
   readableFields: string[] = [],
   submitted?: WorkflowStateValue,
 ): WorkflowTaskGraph {
+  return buildApprovalPlan(source, {
+    steps: users.map((id) => ({ kind: 'person', ids: [id] })),
+    approved,
+    rejected,
+    mode,
+    readableFields,
+    submitted,
+  });
+}
+
+export interface ApprovalStep {
+  ids: string[];
+  kind: 'all' | 'any' | 'org' | 'person' | 'role';
+}
+export interface ApprovalPlan {
+  approved?: WorkflowStateValue;
+  mode?: 'linked' | 'update';
+  readableFields?: string[];
+  rejected?: WorkflowStateValue;
+  steps: ApprovalStep[];
+  submitted?: WorkflowStateValue;
+}
+
+// 部门和角色只保存授权目录提供的稳定标识。实际成员由服务端在办理时确定。
+export function buildApprovalPlan(
+  source: WorkflowTaskGraph,
+  plan: ApprovalPlan,
+): WorkflowTaskGraph {
+  const {
+    steps,
+    approved,
+    rejected,
+    submitted,
+    mode = 'update',
+    readableFields = [],
+  } = plan;
   if (!canBuildQuickApproval(source))
-    throw new Error('只能在空白任务图上生成审批。');
-  if (
-    users.length === 0 ||
-    users.length > 10 ||
-    users.some((id) => !id.trim()) ||
-    new Set(users).size !== users.length
-  )
-    throw new Error('请选择 1 至 10 位不同审批人。');
+    throw new Error('已有流程不能直接覆盖，请在复杂流程设计中修改。');
+  if (steps.length === 0 || steps.length > 10)
+    throw new Error('请安排 1 至 10 个审批步骤。');
+  const people = new Set<string>();
+  for (const [index, step] of steps.entries()) {
+    const { kind, ids } = step;
+    const label = `第${index + 1}步`;
+    if (
+      !['all', 'any', 'org', 'person', 'role'].includes(kind) ||
+      ids.some((id) => !id.trim())
+    )
+      throw new Error(`${label}请重新选择审批人。`);
+    if (kind === 'role' || kind === 'org') {
+      const prefix = `${kind}:`;
+      if (
+        ids.length !== 1 ||
+        !ids[0]?.startsWith(prefix) ||
+        !ids[0].slice(prefix.length).trim()
+      )
+        throw new Error(
+          `${label}请选择一个${kind === 'role' ? '角色' : '部门'}。`,
+        );
+      continue;
+    }
+    if (
+      kind === 'person' ? ids.length !== 1 : ids.length < 2 || ids.length > 10
+    )
+      throw new Error(
+        label +
+          (kind === 'person'
+            ? '请选择一位审批人。'
+            : '请选择 2 至 10 位不同的审批人。'),
+      );
+    for (const id of ids) {
+      if (people.has(id))
+        throw new Error(`${label}有重复的审批人，请重新选择。`);
+      people.add(id);
+    }
+  }
   const mapping = source.businessBinding.stateMapping;
   if (
     mode !== 'linked' &&
@@ -53,7 +120,7 @@ export function buildQuickApproval(
     throw new Error('请选择两个不同的业务状态。');
   const graph = cloneTaskGraph(source);
   const linked = mode === 'linked';
-  const rejectionTarget = users.length > 1 ? 'merge_rejections' : 'declined';
+  const rejectionTarget = steps.length > 1 ? 'merge_rejections' : 'declined';
   graph.edges = [];
   const connect = (from: string, to: string, name: string) => {
     const edge = {
@@ -66,11 +133,17 @@ export function buildQuickApproval(
     return edge;
   };
   // 串行每级各自分路，任一级驳回都汇入同一个状态更新任务。
-  const approvals = users.map((userId, index) => ({
-    nodeId: `review_${index + 1}`,
-    userId,
-    action: 'approve' as const,
-  }));
+  const approvals = steps.map(({ kind, ids }, index) => {
+    const nodeId = `review_${index + 1}`;
+    const group = kind === 'org' || kind === 'role';
+    const voters = kind === 'all' ? ids : ids.slice(0, 1);
+    const votes = voters.map((userId) => ({
+      nodeId,
+      ...(group ? {} : { userId }),
+      action: 'approve' as const,
+    }));
+    return { nodeId, votes, group, kind, ids };
+  });
   // 送审是独立业务动作，不把任何人工节点隐式映射成业务状态。
   if (submitted === undefined) {
     connect('start', 'review_1', '提交审批');
@@ -94,16 +167,24 @@ export function buildQuickApproval(
     connect('start', 'submitted', '提交审批');
     connect('submitted', 'review_1', '开始办理');
   }
-  approvals.forEach(({ nodeId, userId }, i) => {
+  approvals.forEach(({ nodeId, group, kind, ids }, i) => {
     const gateway = `decision_${i + 1}`;
     graph.nodes.push(
       {
         id: nodeId,
         name: `第${i + 1}级审批`,
         type: 'userTask',
-        candidateUsers: [userId],
-        candidateGroups: [],
-        multiApprovalMode: 'NONE',
+        candidateUsers: group ? [] : [...ids],
+        candidateGroups: group ? [...ids] : [],
+        multiApprovalMode: (
+          {
+            all: 'ALL',
+            any: 'ANY',
+            person: 'NONE',
+            role: 'NONE',
+            org: 'NONE',
+          } as const
+        )[kind],
         actions: ['approve', 'reject'],
         ...(readableFields.length > 0
           ? { readableFields: [...new Set(readableFields)] }
@@ -157,7 +238,7 @@ export function buildQuickApproval(
         targetState: rejected,
       },
     );
-    if (users.length > 1) {
+    if (steps.length > 1) {
       graph.nodes.push({
         id: 'merge_rejections',
         name: '汇总驳回',
@@ -174,7 +255,7 @@ export function buildQuickApproval(
       {
         name: '全部通过',
         variables: {},
-        steps: approvals,
+        steps: approvals.flatMap((step) => step.votes),
         expectNodeId: 'end',
       },
       ...approvals.map((step, i) => ({
@@ -182,8 +263,10 @@ export function buildQuickApproval(
         variables: {},
         expectNodeId: 'rejected',
         steps: [
-          ...approvals.slice(0, i).map((item) => ({ ...item })),
-          { ...step, action: 'reject' as const },
+          ...approvals
+            .slice(0, i)
+            .flatMap((previous) => previous.votes.map((vote) => ({ ...vote }))),
+          { ...step.votes[0], action: 'reject' as const },
         ],
       })),
     ],
@@ -195,6 +278,7 @@ export function buildQuickApproval(
 export function quickApprovalSettings(graph: WorkflowTaskGraph) {
   const blank = {
     users: [] as string[],
+    steps: [] as ApprovalStep[],
     readableFields: [] as string[],
     linked: false,
     submitted: undefined as undefined | WorkflowStateValue,
@@ -202,12 +286,26 @@ export function quickApprovalSettings(graph: WorkflowTaskGraph) {
     rejected: undefined as undefined | WorkflowStateValue,
   };
   if (canBuildQuickApproval(graph)) return { ...blank, source: graph };
-  const users = graph.nodes
+  const steps = graph.nodes
     .filter((n) => n.type === 'userTask')
-    .map((n) => n.candidateUsers?.[0] ?? '');
+    .map((node): ApprovalStep => {
+      const groups = node.candidateGroups ?? [];
+      if (groups.length > 0)
+        return {
+          kind: groups[0]?.startsWith('role:') ? 'role' : 'org',
+          ids: [...groups],
+        };
+      let kind: ApprovalStep['kind'] = 'person';
+      if (node.multiApprovalMode === 'ALL') kind = 'all';
+      if (node.multiApprovalMode === 'ANY') kind = 'any';
+      return { kind, ids: [...(node.candidateUsers ?? [])] };
+    });
+  const users = steps.flatMap((step) =>
+    step.kind === 'person' ? step.ids : [],
+  );
   if (
-    users.length === 0 ||
-    users.length > 10 ||
+    steps.length === 0 ||
+    steps.length > 10 ||
     !graph.nodes.some((n) => n.id === 'review_1')
   )
     return;
@@ -225,18 +323,18 @@ export function quickApprovalSettings(graph: WorkflowTaskGraph) {
   const rejected = graph.nodes.find((n) => n.id === 'declined')?.targetState;
   const linked = !graph.nodes.some((n) => n.type === 'serviceTask');
   try {
-    const rebuilt = buildQuickApproval(
-      source,
-      users,
+    const rebuilt = buildApprovalPlan(source, {
+      steps,
       approved,
       rejected,
-      linked ? 'linked' : 'update',
+      mode: linked ? 'linked' : 'update',
       readableFields,
       submitted,
-    );
+    });
     if (definitionFingerprint(rebuilt) === definitionFingerprint(graph))
       return {
         users,
+        steps,
         approved,
         rejected,
         linked,

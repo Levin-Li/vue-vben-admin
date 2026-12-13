@@ -72,6 +72,13 @@ const stateLoading = ref(false);
 const stateLoadFailed = ref(false);
 const stateChoices = ref<WorkflowManualStart[]>([]);
 const stateSelected = ref<string>();
+const onlyChoice = computed(
+  () =>
+    !stateLoading.value &&
+    statePage.value === 1 &&
+    !stateMore.value &&
+    stateChoices.value.length === 1,
+);
 const stateChoice = computed(() =>
   stateChoices.value.find((item) => item.purposeKey === stateSelected.value),
 );
@@ -251,6 +258,7 @@ async function loadStatePage(pageIndex: number) {
   const object = stateObject.value;
   if (!current || !object) return;
   stateLoading.value = true;
+  stateChoices.value = [];
   stateSelected.value = undefined;
   try {
     const page = await workflowRuntimeService.manualStarts({
@@ -266,6 +274,12 @@ async function loadStatePage(pageIndex: number) {
         item.businessType === object &&
         ['state-graph-v4', 'task-graph-v5'].includes(item.contractVersion),
     );
+    if (
+      pageIndex === 1 &&
+      page.hasMore === false &&
+      stateChoices.value.length === 1
+    )
+      stateSelected.value = stateChoices.value[0]?.purposeKey;
   } catch (error) {
     if (selected.value === current) showError(error);
   } finally {
@@ -356,33 +370,35 @@ onBeforeUnmount(() => {
       <template
         v-if="stateObject && props.stateBusinessType && permits('manualStarts')"
       >
-        <p>选择此记录适用的已发布流程（第 {{ statePage }} 页）</p>
-        <Select
-          v-model:value="stateSelected"
-          class="mb-4 w-full"
-          show-search
-          allow-clear
-          :loading="stateLoading"
-          placeholder="选择流程"
-          :options="
-            stateChoices.map((item) => ({
-              value: item.purposeKey,
-              label: item.definitionName,
-            }))
-          "
-        />
-        <Button
-          :disabled="statePage <= 1 || stateLoading"
-          @click="loadStatePage(statePage - 1)"
-        >
-          上一页
-        </Button>
-        <Button
-          :disabled="!stateMore || stateLoading"
-          @click="loadStatePage(statePage + 1)"
-        >
-          下一页
-        </Button>
+        <template v-if="!onlyChoice">
+          <p>请选择要办的事项（第 {{ statePage }} 页）</p>
+          <Select
+            v-model:value="stateSelected"
+            class="mb-4 w-full"
+            show-search
+            allow-clear
+            :loading="stateLoading"
+            placeholder="选择流程"
+            :options="
+              stateChoices.map((item) => ({
+                value: item.purposeKey,
+                label: item.definitionName,
+              }))
+            "
+          />
+          <Button
+            :disabled="statePage <= 1 || stateLoading"
+            @click="loadStatePage(statePage - 1)"
+          >
+            上一页
+          </Button>
+          <Button
+            :disabled="!stateMore || stateLoading"
+            @click="loadStatePage(statePage + 1)"
+          >
+            下一页
+          </Button>
+        </template>
         <WorkflowBusinessPanel
           v-if="stateChoice"
           :key="stateChoice.purposeKey"

@@ -223,9 +223,9 @@ describe('业务流程资格与发起', () => {
     await flushPromises();
     const button = wrapper
       .findAll('button')
-      .find((item) => item.text() === '由事件触发');
+      .find((item) => item.text() === '系统自动发起');
     expect(button).toBeUndefined();
-    expect(wrapper.text()).toContain('由事件触发');
+    expect(wrapper.text()).toContain('系统自动发起');
     expect(api.start).not.toHaveBeenCalled();
   });
 

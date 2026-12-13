@@ -148,14 +148,14 @@ describe('业务轮次与显式重提交互', () => {
     const noContract = setup({ contractVersion: undefined });
     await flushPromises();
     expect(noContract.api.roundState).not.toHaveBeenCalled();
-    expect(noContract.button('开启新办理轮次')).toBeUndefined();
+    expect(noContract.button('开始新一轮办理')).toBeUndefined();
     expect(noContract.button('重新提交')).toBeUndefined();
     noContract.wrapper.unmount();
 
     const noPermission = setup({ canNewRound: false, canResubmit: false });
     await flushPromises();
     expect(noPermission.api.roundState).not.toHaveBeenCalled();
-    expect(noPermission.button('开启新办理轮次')).toBeUndefined();
+    expect(noPermission.button('开始新一轮办理')).toBeUndefined();
     expect(noPermission.button('重新提交')).toBeUndefined();
     noPermission.wrapper.unmount();
   });
@@ -282,7 +282,7 @@ describe('业务轮次与显式重提交互', () => {
     wrapper.unmount();
   });
 
-  it.each(['开启新办理轮次', '重新提交'])(
+  it.each(['开始新一轮办理', '重新提交'])(
     '准备%s时阻止连点，取消后的迟到结果不能恢复确认',
     async (label) => {
       const { api, wrapper, button, click } = setup();
@@ -311,7 +311,7 @@ describe('业务轮次与显式重提交互', () => {
       active: true,
       reasons: ['当前仍有待交付结果'],
     });
-    await click('开启新办理轮次');
+    await click('开始新一轮办理');
     expect(wrapper.text()).toContain('当前仍有待交付结果');
     expect(button('确认')?.attributes('disabled')).toBeDefined();
     await click('确认');
@@ -325,7 +325,7 @@ describe('业务轮次与显式重提交互', () => {
       const { api, wrapper, click } = setup();
       await flushPromises();
       api[method].mockRejectedValueOnce(new Error('响应丢失'));
-      await click(method === 'newRound' ? '开启新办理轮次' : '重新提交');
+      await click(method === 'newRound' ? '开始新一轮办理' : '重新提交');
       await click('确认');
       const original = api[method].mock.calls[0]?.[0];
       expect(wrapper.text()).toContain('重试保留原轮次');
@@ -337,7 +337,7 @@ describe('业务轮次与显式重提交互', () => {
         resubmittableRunIds: [],
       });
       await click('刷新');
-      await click(method === 'newRound' ? '开启新办理轮次' : '重试原提交');
+      await click(method === 'newRound' ? '开始新一轮办理' : '重试原提交');
       await click('确认');
       expect(api[method].mock.calls[1]?.[0]).toEqual(original);
       expect(
@@ -352,7 +352,7 @@ describe('业务轮次与显式重提交互', () => {
     await flushPromises();
     const pending = deferred<WorkflowRoundState>();
     api.roundState.mockReturnValueOnce(pending.promise);
-    await button('开启新办理轮次')?.trigger('click');
+    await button('开始新一轮办理')?.trigger('click');
     await wrapper.setProps({
       businessReference: { businessType: 'request', businessId: '2' },
     });
@@ -361,7 +361,7 @@ describe('业务轮次与显式重提交互', () => {
     await flushPromises();
     expect(wrapper.emitted('error')).toBeUndefined();
     expect(button('确认')).toBeUndefined();
-    await click('开启新办理轮次');
+    await click('开始新一轮办理');
     await click('确认');
     expect(api.newRound).toHaveBeenCalledWith(
       expect.objectContaining({ businessId: '2' }),
@@ -374,19 +374,19 @@ describe('业务轮次与显式重提交互', () => {
     await flushPromises();
     const pending = deferred<string>();
     api.newRound.mockReturnValueOnce(pending.promise);
-    await click('开启新办理轮次');
+    await click('开始新一轮办理');
     await button('确认')?.trigger('click');
     await wrapper.setProps({
       businessReference: { businessType: 'request', businessId: '2' },
     });
     await flushPromises();
-    expect(button('开启新办理轮次')?.attributes('disabled')).toBeUndefined();
+    expect(button('开始新一轮办理')?.attributes('disabled')).toBeUndefined();
     const historyCount = api.history.mock.calls.length;
     pending.resolve('old-round');
     await flushPromises();
     expect(wrapper.emitted('roundChanged')).toBeUndefined();
     expect(api.history).toHaveBeenCalledTimes(historyCount);
-    await click('开启新办理轮次');
+    await click('开始新一轮办理');
     await click('确认');
     expect(wrapper.emitted('roundChanged')).toEqual([['round-2']]);
     wrapper.unmount();

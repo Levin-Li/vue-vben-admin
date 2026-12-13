@@ -168,7 +168,7 @@ describe('固定版本模拟证明与查看状态', () => {
         .findAllComponents(Button)
         .find((item) => item.text().replaceAll(/\s/g, '') === text);
     expect(button('保存草稿')?.props('disabled')).toBe(true);
-    await button('执行检查')?.trigger('click');
+    await button('试跑流程')?.trigger('click');
     await flushPromises();
     expect(button('发布')?.props('disabled')).toBe(false);
     expect(model.value).not.toBe(current.value.lowflowDefinition);
@@ -307,7 +307,7 @@ describe('任务图工作台证明边界', () => {
     await flushPromises();
     wrapper
       .findComponent({ name: 'UserOrgSelector' })
-      .vm.$emit('update:modelValue', ['alice']);
+      .vm.$emit('update:modelValue', 'alice');
     await flushPromises();
     expect(button('发布')?.props('disabled')).toBe(true);
     expect(button('复杂流程设计')?.props('disabled')).toBe(true);

@@ -249,16 +249,14 @@ function businessObjectPresentation(record: Partial<WorkflowDefinitionRecord>) {
     ]
       .filter(Boolean)
       .join(' · ');
-    return { label: entity?.title || '业务对象目录暂不可用', detail };
+    return { label: entity?.title || '适用业务目录暂不可用', detail };
   }
   const legacy = legacyBusinessOptions.value.find(
     (item) => item.value === record.businessType,
   );
   return {
-    label: legacy?.label || '业务对象目录暂不可用',
-    detail: legacy
-      ? `${legacy.label}（第三版）`
-      : '未找到当前可访问的业务对象描述',
+    label: legacy?.label || '适用业务目录暂不可用',
+    detail: legacy ? `${legacy.label}（第三版）` : '暂时无法查看这项业务的说明',
   };
 }
 function businessObjectQuery(value: unknown) {
@@ -311,9 +309,28 @@ const selectedStateField = computed(() =>
     (field) => field.key === form.stateField,
   ),
 );
+const repeatedTitles = computed(() => {
+  const duplicates = new Set<string>();
+  const titles = new Set<string>();
+  for (const item of businessObjects.value) {
+    if (titles.has(item.title)) duplicates.add(item.title);
+    titles.add(item.title);
+  }
+  return duplicates;
+});
 const bindObjectOptions = computed(() =>
   businessObjects.value.map((item) => ({
-    label: `${item.title} · ${item.className || item.entityKey}${item.selectable ? '' : `（不可绑定：${item.unavailableReason || '当前对象不满足流程绑定条件'}）`}`,
+    label: [
+      item.title,
+      repeatedTitles.value.has(item.title)
+        ? item.className || item.entityKey
+        : '',
+      item.selectable
+        ? ''
+        : `（暂不可选：${item.unavailableReason || '暂不支持此业务'}）`,
+    ]
+      .filter(Boolean)
+      .join(' · '),
     value: item.entityKey,
     disabled: !item.selectable,
   })),
@@ -323,7 +340,11 @@ const bindFieldOptions = computed(
     selectedBusinessObject.value?.fields
       .filter((field) => field.stateFieldAllowed)
       .map((field) => ({
-        label: `${field.title}（${field.key}）${field.bound || field.boundDefinitionId ? ` · 已绑定 ${field.boundDefinitionName || '其它流程'}` : ''}`,
+        label:
+          field.title +
+          (field.bound || field.boundDefinitionId
+            ? ` · 已用于${field.boundDefinitionName || '其他流程'}`
+            : ''),
         value: field.key,
         disabled: !!field.bound || !!field.boundDefinitionId,
       })) ?? [],
@@ -382,7 +403,7 @@ function addStateMapping() {
 }
 const bindingError = computed(() => {
   if (!form.businessEntityKey || !form.stateField)
-    return '请选择业务对象和状态字段。';
+    return '请选择适用业务和状态字段。';
   if (form.stateMapping.length === 0) return '请定义至少一个状态值和名称。';
   const seen = new Set<string>();
   for (const item of form.stateMapping) {
@@ -536,7 +557,7 @@ async function loadDirectory() {
         },
         () => {
           if (request === directoryRequest)
-            directoryError.value = '业务对象加载失败，请重试。';
+            directoryError.value = '适用业务加载失败，请重试。';
         },
       )
       .finally(() => {
@@ -875,7 +896,7 @@ const lifecycleActions = [
     method: 'finishRetire',
     event: '完成下线',
     label: '完成下线',
-    description: '服务端确认无运行实例后完成下线。',
+    description: '等正在办理的申请全部结束后，流程将下线。',
   },
   {
     method: 'archive',
@@ -960,7 +981,7 @@ onMounted(() => {
       v-if="directoryLoading"
       type="info"
       show-icon
-      message="正在加载可选业务对象…"
+      message="正在加载业务列表…"
     />
     <Alert
       v-else-if="
@@ -970,14 +991,14 @@ onMounted(() => {
       "
       type="info"
       show-icon
-      message="当前没有可用业务对象"
+      message="暂时没有可选业务"
       description="业务目录未返回可用对象，请检查目录加载结果及当前账号权限。"
     />
     <CrudPage ref="crudPage" :config="crudConfig">
-      <!-- 绑定业务对象和状态字段由专用创建表单处理，不开放普通编辑和删除。 -->
+      <!-- 绑定适用业务和状态字段由专用创建表单处理，不开放普通编辑和删除。 -->
       <template #toolbar-extra="{ isListOperationVisible }">
         <Button v-if="directoryError" size="small" @click="loadDirectory">
-          重试加载业务对象
+          重新加载业务列表
         </Button>
         <Button
           v-if="
@@ -1024,7 +1045,7 @@ onMounted(() => {
           type="link"
           @click="viewDefinitionInstances(record)"
         >
-          运行实例
+          办理记录
         </Button>
       </template>
     </CrudPage>
@@ -1099,10 +1120,10 @@ onMounted(() => {
             class="w-72"
             @press-enter="loadCandidates(true)"
           />
-          <Button @click="loadCandidates(true)">刷新人员候选</Button>
+          <Button @click="loadCandidates(true)">刷新可选人员</Button>
         </Space>
         <p class="text-muted-foreground mt-3 text-sm" role="note">
-          发起前请确认流程已发布、业务记录满足启动条件，且发起人和审批人均具备该记录的业务访问权限。实例的租户和组织跟随业务记录，选择审批人不会自动授予数据权限。
+          请确认申请人和审批人都能查看这张单据。选为审批人不会自动获得查看权限。
         </p>
       </Card>
       <Spin :spinning="loading">
@@ -1153,7 +1174,7 @@ onMounted(() => {
         class="mb-4"
         type="info"
         show-icon
-        message="平台设计默认归属全局；实际归属由服务端根据当前主体权限确定。"
+        message="平台创建的流程默认全局可用，实际使用范围以账号权限为准。"
       />
       <Form
         :model="form"
@@ -1172,9 +1193,9 @@ onMounted(() => {
           <Input v-model:value="form.name" />
         </Form.Item>
         <Form.Item
-          label="业务对象"
+          label="适用业务"
           name="businessEntityKey"
-          :rules="[{ required: true, message: '请选择业务对象。' }]"
+          :rules="[{ required: true, message: '请选择适用业务。' }]"
         >
           <Select
             v-model:value="form.businessEntityKey"
@@ -1184,7 +1205,7 @@ onMounted(() => {
             show-search
             :filter-option="filterCrudLocalSelectOption"
             option-filter-prop="label"
-            placeholder="选择可绑定的业务实体"
+            placeholder="请选择适用业务"
           />
           <p
             v-if="selectedBusinessObject?.description"
@@ -1196,30 +1217,45 @@ onMounted(() => {
         <Form.Item
           label="状态字段"
           name="stateField"
-          :rules="[{ required: true, message: '请选择尚未绑定的状态字段。' }]"
+          :rules="[
+            { required: true, message: '请选择尚未用于其他流程的状态字段。' },
+          ]"
         >
           <Select
             v-model:value="form.stateField"
             :options="bindFieldOptions"
             :disabled="!selectedBusinessObject"
-            placeholder="同一业务字段全局只能绑定一个流程"
+            placeholder="选择用于记录办理结果的状态"
           />
           <p
-            v-if="selectedStateField"
+            v-if="selectedStateField?.description"
             class="text-muted-foreground mt-1 text-sm"
           >
-            {{ selectedStateField.description }} · 类型：{{
-              selectedStateField.type
-            }}
-            · {{ selectedStateField.nullable ? '可空' : '不可空' }}
+            {{ selectedStateField.description }}
           </p>
+          <details
+            v-if="selectedBusinessObject"
+            class="text-muted-foreground mt-1 text-sm"
+          >
+            <summary>查看业务标识</summary>
+            <div>
+              {{
+                selectedBusinessObject.className ||
+                selectedBusinessObject.entityKey
+              }}
+            </div>
+            <div v-if="selectedStateField">
+              {{ selectedStateField.key }} · {{ selectedStateField.type }} ·
+              {{ selectedStateField.nullable ? '可留空' : '必填' }}
+            </div>
+          </details>
         </Form.Item>
         <Form.Item v-if="selectedStateField" label="状态值与名称">
           <p class="text-muted-foreground mb-2 text-sm">
             {{
               selectedStateField.manualMappingRequired
-                ? '请定义该字段的全部状态值及显示名称，保存后图中只能使用这些状态。'
-                : '使用业务字段已有的枚举、字典或固定选项。'
+                ? '请填写这项业务已有的状态值和显示名称。'
+                : '已带入这项业务现有的状态选项。'
             }}
           </p>
           <div

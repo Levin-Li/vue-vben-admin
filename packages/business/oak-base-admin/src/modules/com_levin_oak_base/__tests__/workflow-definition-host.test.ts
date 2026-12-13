@@ -269,7 +269,7 @@ describe('流程设计宿主的版本恢复', () => {
     }));
   });
 
-  it('目录加载中和失败不误报为无业务对象，并允许重试', async () => {
+  it('目录加载中和失败不误报为无适用业务，并允许重试', async () => {
     let rejectDirectory!: (error: Error) => void;
     api.businessObjects.mockReturnValueOnce(
       new Promise((_, reject) => {
@@ -277,26 +277,26 @@ describe('流程设计宿主的版本恢复', () => {
       }),
     );
     const wrapper = mountPage();
-    expect(wrapper.text()).toContain('正在加载可选业务对象');
-    expect(wrapper.text()).not.toContain('当前没有可用业务对象');
+    expect(wrapper.text()).toContain('正在加载业务列表');
+    expect(wrapper.text()).not.toContain('暂时没有可选业务');
     api.businessObjects.mockResolvedValue([]);
     rejectDirectory(new Error('网络失败'));
     await flushPromises();
     expect(message.error).toHaveBeenCalledWith(
-      expect.stringContaining('业务对象加载失败'),
+      expect.stringContaining('适用业务加载失败'),
     );
-    expect(wrapper.text()).not.toContain('当前没有可用业务对象');
+    expect(wrapper.text()).not.toContain('暂时没有可选业务');
     await wrapper
       .findAllComponents(Button)
-      .find((button) => button.text() === '重试加载业务对象')
+      .find((button) => button.text() === '重新加载业务列表')
       ?.trigger('click');
     await flushPromises();
-    expect(wrapper.text()).toContain('当前没有可用业务对象');
+    expect(wrapper.text()).toContain('暂时没有可选业务');
     expect(wrapper.text()).toContain('业务目录未返回可用对象');
     wrapper.unmount();
   });
 
-  it('已发布版本加载失败不会丢弃成功加载的业务对象', async () => {
+  it('已发布版本加载失败不会丢弃成功加载的适用业务', async () => {
     api.businessObjects.mockResolvedValue([
       {
         entityKey: 'expense',
@@ -328,8 +328,8 @@ describe('流程设计宿主的版本恢复', () => {
       ?.trigger('click');
     await flushPromises();
     expect(message.error).toHaveBeenCalledWith('版本加载失败');
-    expect(wrapper.text()).not.toContain('当前没有可用业务对象');
-    expect(wrapper.text()).not.toContain('业务对象加载失败');
+    expect(wrapper.text()).not.toContain('暂时没有可选业务');
+    expect(wrapper.text()).not.toContain('适用业务加载失败');
     await wrapper
       .findAllComponents(Button)
       .find((button) => button.text() === '新建流程')
@@ -373,7 +373,7 @@ describe('流程设计宿主的版本恢复', () => {
     wrapper.unmount();
   });
 
-  it('业务设计者新建流程先绑定业务对象和状态字段', async () => {
+  it('业务设计者新建流程先绑定适用业务和状态字段', async () => {
     const wrapper = mountPage();
     await flushPromises();
     await wrapper
@@ -758,7 +758,7 @@ describe('流程设计宿主的版本恢复', () => {
     wrapper.unmount();
   });
 
-  it('首次草稿继承业务对象并自动预填用途与字段角色', async () => {
+  it('首次草稿继承适用业务并自动预填用途与字段角色', async () => {
     api.catalog.mockResolvedValue([
       {
         businessType: 'workflow-request',
@@ -833,10 +833,10 @@ describe('流程设计宿主的版本恢复', () => {
       titleField: 'title',
     });
     expect(wrapper.findComponent(Card).text()).toContain(
-      '发起前请确认流程已发布、业务记录满足启动条件',
+      '请确认申请人和审批人都能查看这张单据',
     );
     expect(wrapper.findComponent(Card).text()).toContain(
-      '实例的租户和组织跟随业务记录',
+      '选为审批人不会自动获得查看权限',
     );
     wrapper.unmount();
   });
@@ -1018,7 +1018,7 @@ describe('流程设计宿主的版本恢复', () => {
     ).toBe('申请');
     const selector = wrapper
       .findAllComponents(Select)
-      .find((select) => select.props('placeholder') === '全部业务对象');
+      .find((select) => select.props('placeholder') === '全部适用业务');
     expect(selector?.props('options')).toEqual([
       { label: '申请', value: 'entity:example.Request' },
       { label: '旧申请（第三版）', value: 'legacy:example.Request' },
@@ -1216,12 +1216,12 @@ describe('流程设计宿主的版本恢复', () => {
     expect(api.retire).not.toHaveBeenCalled();
     wrapper.unmount();
   });
-  it('运行实例入口携带当前定义筛选进入管理页', async () => {
+  it('办理记录入口携带当前定义筛选进入管理页', async () => {
     const wrapper = mountPage();
     await flushPromises();
     await wrapper
       .findAllComponents(Button)
-      .find((button) => button.text() === '运行实例')
+      .find((button) => button.text() === '办理记录')
       ?.trigger('click');
     expect(api.push).toHaveBeenCalledWith({
       path: '/clob/V1/WorkflowInstance',
@@ -1230,13 +1230,13 @@ describe('流程设计宿主的版本恢复', () => {
     wrapper.unmount();
   });
 
-  it('没有独立管理查询权限时不显示运行实例入口', async () => {
+  it('没有独立管理查询权限时不显示办理记录入口', async () => {
     api.denied.add('instances');
     const wrapper = mountPage();
     await flushPromises();
     expect(
       wrapper.findAllComponents(Button).map((button) => button.text()),
-    ).not.toContain('运行实例');
+    ).not.toContain('办理记录');
     expect(api.push).not.toHaveBeenCalled();
     wrapper.unmount();
   });

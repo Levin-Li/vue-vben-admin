@@ -138,7 +138,7 @@ async function loadOpinions(id: string) {
     );
   } catch {
     if (version === requestVersion)
-      opinions.value.set(id, ['无法读取意见，请确认实例查看权限后刷新']);
+      opinions.value.set(id, ['无法读取意见，请确认你有权查看这次申请后刷新']);
   }
 }
 
@@ -546,8 +546,8 @@ defineExpose({ refresh });
     :title="
       showHistory === false
         ? purposeKey
-          ? '流程发起资格'
-          : '流程发起资格（全部契约版本）'
+          ? '申请条件'
+          : '可以办理的事项'
         : '业务流程'
     "
     size="small"
@@ -615,7 +615,7 @@ defineExpose({ refresh });
             >
               发起流程
             </AButton>
-            <ATag v-else-if="item.startMode === 'event'">由事件触发</ATag>
+            <ATag v-else-if="item.startMode === 'event'">系统自动发起</ATag>
           </AListItem>
         </template>
       </AList>
@@ -626,7 +626,7 @@ defineExpose({ refresh });
           !loading &&
           !loadError
         "
-        description="暂无可查看的流程用途，请确认已发布对应业务流程。"
+        description="暂无可办事项，请联系流程负责人确认是否已发布。"
       />
 
       <!-- 三个状态维度分开显示，业务处理失败不能显示为已成功。 -->
@@ -639,7 +639,7 @@ defineExpose({ refresh });
         type="warning"
         :message="
           confirming === 'newRound'
-            ? '确认开启新办理轮次？旧轮次历史保留，原前置结果不再适用于新轮次。'
+            ? '确认开始新一轮办理？旧轮次历史保留，原前置结果不再适用于新轮次。'
             : '确认按当前发布定义重新提交该失败尝试？将重新校验业务条件和前置依赖。'
         "
       >
@@ -665,7 +665,7 @@ defineExpose({ refresh });
         v-if="showHistory !== false && roundPreparing"
         class="mb-3"
         type="info"
-        message="正在核验当前业务修订和办理资格…"
+        message="正在检查单据是否有变化、能否继续办理…"
       />
       <AAlert
         v-if="showHistory !== false && roundBlockReason"
@@ -689,7 +689,7 @@ defineExpose({ refresh });
         "
         @click="prepareRoundAction('newRound')"
       >
-        开启新办理轮次
+        开始新一轮办理
       </AButton>
       <AList v-if="showHistory !== false" :data-source="visibleHistory">
         <template #renderItem="{ item }">
@@ -722,7 +722,7 @@ defineExpose({ refresh });
                 </template>
                 <details>
                   <summary>流程编号</summary>
-                  实例 {{ item.instanceId }}
+                  办理编号 {{ item.instanceId }}
                   <span v-if="item.roundId">· 轮次 {{ item.roundId }}</span>
                 </details>
                 <div v-if="item.lastError" class="text-destructive">

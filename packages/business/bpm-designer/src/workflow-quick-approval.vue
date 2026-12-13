@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { WorkflowDesignerOptions } from './types';
+import type { ApprovalStep } from './workflow-quick-approval';
 import type { WorkflowStateValue } from './workflow-state-graph';
 import type { WorkflowTaskGraph } from './workflow-task-graph';
 
@@ -8,8 +9,9 @@ import { computed, ref, watch } from 'vue';
 import { UserOrgSelector } from '@levin/admin-framework';
 import { Alert, Button, Checkbox, Form, Select } from 'ant-design-vue';
 
+import { describeApprovalStep, describeWorkflow } from './workflow-description';
 import {
-  buildQuickApproval,
+  buildApprovalPlan,
   quickApprovalSettings,
 } from './workflow-quick-approval';
 
@@ -18,6 +20,7 @@ const props = defineProps<{
   disabled: boolean;
   fields: { key: string; title?: string }[];
   graph: WorkflowTaskGraph;
+  groups?: WorkflowDesignerOptions['groups'];
 }>();
 const emit = defineEmits<{
   generated: [graph: WorkflowTaskGraph];
@@ -39,7 +42,43 @@ const resolvePeople = async (ids: string[]) =>
     .map((user) => ({ ...user, kind: 'user' as const }));
 const initial = quickApprovalSettings(props.graph)!;
 const linked = ref(initial.linked);
-const users = ref([...initial.users]);
+const initialSteps: ApprovalStep[] =
+  initial.steps.length > 0 ? initial.steps : [{ kind: 'person', ids: [] }];
+const steps = ref(
+  initialSteps.map((step) => ({ ...step, ids: [...step.ids] })),
+);
+const methods = [
+  { label: '指定一人', value: 'person' },
+  { label: '按角色选人', value: 'role' },
+  { label: '按部门选人', value: 'org' },
+  { label: '会签 · 全部同意', value: 'all' },
+  { label: '或签 · 一人办理', value: 'any' },
+];
+// 公共选择器在单人模式返回一个标识，多人模式返回列表，清空时两种都须移除旧值。
+function selectedIds(value: unknown): string[] {
+  if (Array.isArray(value)) return value.map(String);
+  return typeof value === 'string' && value ? [value] : [];
+}
+function groupOptions(kind: ApprovalStep['kind']) {
+  return (props.groups ?? [])
+    .filter(
+      (item) =>
+        item.kind === kind && (item.value || item.id).startsWith(`${kind}:`),
+    )
+    .map((item) => ({ value: item.value || item.id, label: item.label }));
+}
+function move(index: number, delta: number) {
+  const target = index + delta;
+  if (props.disabled || target < 0 || target >= steps.value.length) return;
+  const step = steps.value.splice(index, 1)[0];
+  if (step) steps.value.splice(target, 0, step);
+}
+function choose(step: ApprovalStep, kind: ApprovalStep['kind']) {
+  if (props.disabled || kind === step.kind) return;
+  if (!(['all', 'any'].includes(kind) && ['all', 'any'].includes(step.kind)))
+    step.ids = [];
+  step.kind = kind;
+}
 const submitted = ref(initial.submitted);
 const approved = ref<undefined | WorkflowStateValue>(initial.approved);
 const rejected = ref<undefined | WorkflowStateValue>(initial.rejected);
@@ -50,54 +89,68 @@ const fieldOptions = computed(() =>
     label: field.title || field.key,
   })),
 );
-watch([submitted, users, approved, rejected, linked, readableFields], () => {
-  error.value = '';
-  emit(
-    'pending',
-    JSON.stringify([
-      submitted.value,
-      users.value,
-      approved.value,
-      rejected.value,
-      linked.value,
-      readableFields.value,
-    ]) !==
-      JSON.stringify([
-        initial.submitted,
-        initial.users,
-        initial.approved,
-        initial.rejected,
-        initial.linked,
-        initial.readableFields,
-      ]),
-  );
-});
 const error = ref('');
+const directory = computed(() => ({
+  users: props.candidates,
+  groups: props.groups,
+  fields: props.fields.map((f) => ({
+    key: f.key,
+    label: f.title || '业务信息',
+  })),
+}));
+const current = computed(() => ({
+  steps: steps.value,
+  approved: approved.value,
+  rejected: rejected.value,
+  submitted: submitted.value,
+  readableFields: readableFields.value,
+  linked: linked.value,
+}));
+const original = JSON.stringify({
+  steps: initialSteps,
+  approved: initial.approved,
+  rejected: initial.rejected,
+  submitted: initial.submitted,
+  readableFields: initial.readableFields,
+  linked: initial.linked,
+});
+watch(
+  () => JSON.stringify(current.value),
+  (value) => {
+    error.value = '';
+    emit('pending', value !== original);
+  },
+  { flush: 'sync' },
+);
 
-// 只在明确点击后生成，未选择时不猜测通过和驳回各自对应的业务值。
-function generate() {
+function build() {
   if (
-    props.disabled ||
-    (!linked.value &&
-      (approved.value === undefined || rejected.value === undefined))
-  )
-    return;
-  try {
-    if (
-      readableFields.value.some(
-        (key) => !props.fields.some((field) => field.key === key),
-      )
+    readableFields.value.some(
+      (key) => !props.fields.some((field) => field.key === key),
     )
-      throw new Error('部分可见字段已不可用，请重新选择。');
-    const graph = buildQuickApproval(
-      initial.source,
-      users.value,
-      approved.value,
-      rejected.value,
-      linked.value ? 'linked' : 'update',
-      readableFields.value,
-      linked.value ? undefined : submitted.value,
+  )
+    throw new Error('部分内容已不可用，请重新选择。');
+  return buildApprovalPlan(initial.source, {
+    ...current.value,
+    mode: linked.value ? 'linked' : 'update',
+    submitted: linked.value ? undefined : submitted.value,
+  });
+}
+// 即使结果尚未选定，也能先核对人员和顺序。预览不修改已保存的版本。
+const preview = computed(() => {
+  try {
+    return describeWorkflow(build(), directory.value);
+  } catch {
+    return steps.value.map(
+      (step, i) =>
+        `第${i + 1}步，${describeApprovalStep(step, directory.value)}。`,
     );
+  }
+});
+function generate() {
+  if (props.disabled) return;
+  try {
+    const graph = build();
     emit('pending', false);
     emit('generated', graph);
   } catch (error_) {
@@ -108,9 +161,9 @@ function generate() {
 
 <template>
   <section class="quick-approval" aria-label="简易审批">
-    <strong>逐级审批</strong>
+    <strong>谁来审批</strong>
     <p>
-      按选择顺序逐级审批，任一级驳回即结束。会签或并行请切换到复杂流程设计。
+      按下面的顺序逐步审批，任一步驳回即结束。需要按金额选择下一步或让多个部门同时办理，请使用复杂流程设计。
     </p>
     <div>
       <Checkbox v-model:checked="linked" :disabled="disabled">
@@ -124,25 +177,81 @@ function generate() {
       name="workflow-quick-approval"
       class="quick-fields"
     >
-      <Form.Item label="审批人（按顺序）" required>
-        <UserOrgSelector
-          :key="JSON.stringify(candidates)"
-          :org-load-api="candidates ? loadRoot : undefined"
-          :user-load-api="candidates ? loadPeople : undefined"
-          :user-search-api="candidates ? searchPeople : undefined"
-          :resolve-records="candidates ? resolvePeople : undefined"
-          :model-value="users"
-          :selectable-types="['user']"
-          value-mode="id"
-          :max-select-count="10"
-          multiple
-          :disabled="disabled"
-          placeholder="选择 1 至 10 位审批人"
-          @update:model-value="
-            users = Array.isArray($event) ? $event.map(String) : []
-          "
-        />
-      </Form.Item>
+      <div class="review-steps">
+        <div v-for="(step, index) in steps" :key="index" class="review-step">
+          <strong>第{{ index + 1 }}步</strong>
+          <Select
+            :aria-label="`第${index + 1}步审批方式`"
+            :value="step.kind"
+            :options="methods"
+            :disabled="disabled"
+            @update:value="choose(step, $event as ApprovalStep['kind'])"
+          />
+          <Select
+            v-if="step.kind === 'org' || step.kind === 'role'"
+            :key="step.kind"
+            show-search
+            option-filter-prop="label"
+            :disabled="disabled"
+            :value="step.ids[0]"
+            :options="groupOptions(step.kind)"
+            :placeholder="step.kind === 'org' ? '选择部门' : '选择角色'"
+            @update:value="
+              step.ids = typeof $event === 'string' ? [$event] : []
+            "
+          />
+          <UserOrgSelector
+            v-else
+            :key="JSON.stringify([step.kind, candidates])"
+            :org-load-api="candidates ? loadRoot : undefined"
+            :user-load-api="candidates ? loadPeople : undefined"
+            :user-search-api="candidates ? searchPeople : undefined"
+            :resolve-records="candidates ? resolvePeople : undefined"
+            :model-value="step.kind === 'person' ? step.ids[0] : step.ids"
+            :selectable-types="['user']"
+            value-mode="id"
+            :max-select-count="step.kind === 'person' ? 1 : 10"
+            multiple
+            :disabled="disabled"
+            :placeholder="
+              step.kind === 'person' ? '选择审批人' : '选择 2 至 10 位审批人'
+            "
+            @update:model-value="step.ids = selectedIds($event)"
+          />
+          <div class="step-actions">
+            <Button
+              size="small"
+              :disabled="disabled || index === 0"
+              @click="move(index, -1)"
+            >
+              上移
+            </Button>
+            <Button
+              size="small"
+              :disabled="disabled || index === steps.length - 1"
+              @click="move(index, 1)"
+            >
+              下移
+            </Button>
+            <Button
+              size="small"
+              :disabled="disabled || steps.length === 1"
+              @click="steps.splice(index, 1)"
+            >
+              移除
+            </Button>
+          </div>
+          <small v-if="step.kind === 'org' || step.kind === 'role'">
+            由符合条件的一人办理，提交后按实际人员名单确定。
+          </small>
+        </div>
+        <Button
+          :disabled="disabled || steps.length >= 10"
+          @click="steps.push({ kind: 'person', ids: [] })"
+        >
+          添加审批步骤
+        </Button>
+      </div>
       <Form.Item v-if="!linked" label="送审后">
         <Select
           v-model:value="submitted"
@@ -170,7 +279,7 @@ function generate() {
       </Form.Item>
       <Form.Item
         v-if="fields.length > 0 || readableFields.length > 0"
-        label="审批人可见字段"
+        label="审批人可以查看哪些内容"
         class="quick-readable"
       >
         <Select
@@ -182,16 +291,19 @@ function generate() {
           placeholder="选择各级审批人需要查看的业务信息（只读）"
         />
       </Form.Item>
+      <section class="plan-summary" aria-label="流程说明">
+        <strong>流程说明</strong>
+        <p v-for="(line, i) in preview" :key="i">{{ line }}</p>
+      </section>
       <Button
         type="primary"
         :disabled="
           disabled ||
-          users.length === 0 ||
           (!linked && (approved === undefined || rejected === undefined))
         "
         @click="generate"
       >
-        生成审批和检查用例
+        生成审批流程
       </Button>
     </Form>
     <Alert v-if="error" type="warning" :message="error" show-icon />
@@ -209,10 +321,46 @@ function generate() {
 }
 .quick-fields {
   display: grid;
-  grid-template-columns: minmax(240px, 2fr) repeat(3, minmax(140px, 1fr));
+  grid-template-columns: repeat(3, minmax(140px, 1fr));
   gap: 12px;
   align-items: end;
   margin-top: 12px;
+}
+.review-steps,
+.plan-summary,
+.quick-readable {
+  grid-column: 1/-1;
+}
+.review-step {
+  display: grid;
+  grid-template-columns: auto minmax(150px, 1fr) minmax(200px, 2fr) auto;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.review-step small {
+  grid-column: 2/-1;
+}
+.step-actions {
+  display: flex;
+  gap: 6px;
+}
+.plan-summary {
+  background: var(--ant-color-fill-quaternary);
+  border-radius: 6px;
+  padding: 12px;
+}
+.plan-summary p {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  .review-step {
+    grid-template-columns: 1fr;
+  }
+  .review-step small {
+    grid-column: 1;
+  }
 }
 .quick-readable {
   grid-column: 1 / -1;

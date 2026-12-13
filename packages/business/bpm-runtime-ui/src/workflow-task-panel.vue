@@ -502,10 +502,10 @@ function submit() {
         message="当前账号没有办理此任务的API权限；查看业务数据与办理流程分别授权，请联系业务管理员。"
       />
       <ADescriptions class="mt-3" :column="1" size="small">
-        <ADescriptionsItem label="流程实例">
+        <ADescriptionsItem label="办理编号">
           {{ task.processInstanceId || '—' }}
         </ADescriptionsItem>
-        <ADescriptionsItem label="节点">
+        <ADescriptionsItem label="办理步骤">
           {{ task.taskName || task.taskDefinitionKey || '—' }}
         </ADescriptionsItem>
         <ADescriptionsItem v-if="task.executionStatus" label="执行状态">
@@ -556,7 +556,7 @@ function submit() {
           id="workflow-task-node-fields"
           name="workflowTaskNodeFields"
           data-form-id="workflow-task-node-fields"
-          data-form-name="填写工作流节点字段"
+          data-form-name="填写办理资料"
           layout="vertical"
           @submit.prevent
         >
@@ -721,7 +721,7 @@ function submit() {
           </AFormItem>
           <AFormItem
             v-if="selectedAction.code === 'return'"
-            label="退回节点"
+            label="退回到哪一步"
             required
           >
             <ASelect

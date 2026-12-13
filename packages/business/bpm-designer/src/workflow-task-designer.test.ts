@@ -81,7 +81,7 @@ describe('任务式流程设计器', () => {
     canvas.vm.$emit('addFrom', 'start');
     await wrapper.vm.$nextTick();
     expect(wrapper.text()).toContain('＋添加下一步');
-    expect(wrapper.text()).toContain('按条件分路');
+    expect(wrapper.text()).toContain('按条件选择下一步');
     await button(wrapper, '填写资料、审批、会签').trigger('click');
     expect(value.value.nodes.some((node) => node.type === 'userTask')).toBe(
       true,

@@ -24,6 +24,7 @@ import {
 } from 'ant-design-vue';
 
 import { definitionFingerprint } from './definition-model';
+import { describeWorkflow } from './workflow-description';
 import { WorkflowDesignerService } from './workflow-designer-service';
 import WorkflowGraphDesigner from './workflow-graph-designer.vue';
 import { quickApprovalSettings } from './workflow-quick-approval';
@@ -375,7 +376,7 @@ async function run(
         复杂流程设计
       </Button>
       <Button v-if="pending" @click="discardQuickChanges">取消本次设置</Button>
-      <span v-if="pending">请先生成审批和检查用例，再保存或切换。</span>
+      <span v-if="pending">设置已修改，请先生成审批流程，再保存或切换。</span>
     </Space>
     <div class="workbench-toolbar">
       <Space wrap>
@@ -391,7 +392,7 @@ async function run(
                   definition,
                   version.optimisticLock,
                 ),
-              '草稿已保存，完成设计后执行检查。',
+              '草稿已保存，完成设计后试跑流程。',
             )
           "
         >
@@ -405,15 +406,15 @@ async function run(
           @click="
             run(
               () => service.startSimulation(version.id),
-              '检查已执行，请查看服务端报告。',
+              '已完成试跑，请查看检查结果。',
             )
           "
         >
-          执行检查
+          试跑流程
         </Button>
         <Popconfirm
           v-if="permissions.publish !== false"
-          title="发布已通过模拟检查的流程版本？"
+          title="确认发布这版流程？新申请将使用这版安排。"
           :disabled="!canPublish || busy"
           @confirm="
             run(
@@ -425,7 +426,7 @@ async function run(
           <Button type="primary" :disabled="!canPublish || busy">发布</Button>
         </Popconfirm>
       </Space>
-      <span>修改设计 → 保存草稿 → 执行检查 → 发布</span>
+      <span>修改设计 → 保存草稿 → 试跑流程 → 发布</span>
     </div>
     <Alert
       v-if="actionError"
@@ -452,17 +453,29 @@ async function run(
       v-if="simple && definition.schemaVersion === 5"
       :key="resetKey + quickKey"
       :candidates="options.users"
+      :groups="options.groups"
       :fields="businessFields"
       @pending="pending = $event"
       :graph="definition"
       :disabled="busy"
       @generated="emit('update:definition', $event)"
     />
-    <p v-if="simple && cases.length > 0">
+    <p v-if="simple && !pending && cases.length > 0">
       已生成
       {{ cases.length }}
-      个检查用例，覆盖全部通过和各级驳回。保存后请执行检查，真实办理资格仍由服务端核验。
+      个试跑场景，包括全部通过和每一步驳回。保存后可试跑，实际审批人仍须有权查看这张单据。
     </p>
+    <details v-if="!simple && definition.schemaVersion === 5" class="mb-3">
+      <summary>流程说明</summary>
+      <ol>
+        <li
+          v-for="(line, index) in describeWorkflow(definition, options)"
+          :key="index"
+        >
+          {{ line }}
+        </li>
+      </ol>
+    </details>
     <WorkflowTaskDesigner
       v-if="!simple && definition.schemaVersion === 5"
       :model-value="definition"
@@ -490,7 +503,7 @@ async function run(
       "
     />
     <Collapse v-if="!simple" class="mt-4">
-      <CollapsePanel key="cases" header="检查用例：验证办理与流转路线">
+      <CollapsePanel key="cases" header="试跑场景：看看不同情况下怎么走">
         <p>
           为每条路线配置业务条件值和操作步骤。检查使用服务端隔离引擎，不写正式业务或发送通知。
         </p>
@@ -702,7 +715,7 @@ async function run(
           :message="simulationFormErrors.join('；')"
         />
         <Button :disabled="!editable || busy" @click="addCase">
-          添加检查用例
+          添加试跑场景
         </Button>
       </CollapsePanel>
       <CollapsePanel
@@ -726,7 +739,7 @@ async function run(
       "
       :description="
         version.simulationReport.message ||
-        `覆盖路线 ${version.simulationReport.coveredBranches?.length ?? 0} 条；未覆盖 ${version.simulationReport.uncoveredBranches?.length ?? 0} 条。`
+        `已检查 ${version.simulationReport.coveredBranches?.length ?? 0} 条办理路径，尚未检查 ${version.simulationReport.uncoveredBranches?.length ?? 0} 条。`
       "
       show-icon
     />

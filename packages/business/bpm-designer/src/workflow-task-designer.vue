@@ -236,15 +236,15 @@ const stepOptions: { hint: string; kind: WorkflowTaskStep; title: string }[] = [
   { kind: 'serviceTask', title: '自动处理', hint: '明确更新业务状态' },
   {
     kind: 'condition',
-    title: '按条件分路',
-    hint: '满足条件走一路，其他走默认路线',
+    title: '按条件选择下一步',
+    hint: '按顺序判断，选择第一个符合条件的步骤',
   },
   { kind: 'parallel', title: '同时办理', hint: '各路同时开始，全部完成后继续' },
 ];
 const approvalOptions = [
   { value: 'NONE', label: '单人办理：一人领取并完成' },
   { value: 'ALL', label: '会签：所有人通过' },
-  { value: 'ANY', label: '或签：任意一人通过' },
+  { value: 'ANY', label: '或签：以最先办理的意见为准' },
   { value: 'SEQUENTIAL', label: '顺签：按人员顺序办理' },
 ];
 watch(errors, (messages) => emit('validate', messages.length === 0, messages), {
@@ -609,7 +609,7 @@ function deleteNode() {
             v-if="isParallelBranchEdge(modelValue, insertEdgeId)"
             class="task-hint"
           >
-            状态更新请放在并行汇合之后，避免各路互相覆盖。
+            请等各方全部办完后再更新单据状态。
           </p>
           <Button type="link" @click="insertEdgeId = ''">返回配置</Button>
         </section>
@@ -664,7 +664,7 @@ function deleteNode() {
                 @update:model-value="patchNode({ candidateUsers: ids($event) })"
               />
             </Form.Item>
-            <Form.Item label="办理角色">
+            <Form.Item label="可办理的角色或部门">
               <Select
                 mode="multiple"
                 :value="node.candidateGroups"
@@ -675,7 +675,7 @@ function deleteNode() {
                     value: group.value || group.id,
                   }))
                 "
-                placeholder="可选择有权办理的角色"
+                placeholder="选择角色或部门"
                 @update:value="patchNode({ candidateGroups: ids($event) })"
               />
             </Form.Item>
@@ -744,7 +744,7 @@ function deleteNode() {
                   )
                 "
               >
-                生成通过 / 驳回分路
+                分别设置通过和驳回后的安排
               </Button>
             </div>
             <Collapse class="task-settings">
@@ -882,7 +882,7 @@ function deleteNode() {
               {{
                 node.joinId
                   ? '所有分支同时开始，各自可包含多个办理步骤。'
-                  : '等待配对分支全部到达，再继续下一步；这与单个任务内部的多人会签不同。'
+                  : '等上面各项都办完后，再继续下一步。'
               }}
             </p>
             <Button
