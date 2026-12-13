@@ -9,6 +9,7 @@ import DataPermissionDialog from '@levin/admin-framework/framework-commons/share
 import ResourcePermissionDialog from '@levin/admin-framework/framework-commons/shared/resource-permission-dialog.vue';
 import { isPlatformUser } from '@levin/admin-framework/framework-commons/shared/user-identity';
 
+import { userService } from '../../api/user-service';
 import { roleService } from '../../api/role-service';
 import { createDataPermissionCallbacks } from '../../data-permission-adapter';
 import CrudPage from '../crud-page.vue';
@@ -71,6 +72,14 @@ async function loadResourcePermissionTarget() {
   };
 }
 
+// 使用当前管理员可见的用户列表范围，只取分页总数，不枚举用户。
+async function loadRoleImpact(code: string): Promise<number> {
+  const page = await userService.list({
+    roleList: [code], pageIndex: 1, pageSize: 1, requireTotals: true,
+  });
+  return page?.totals ?? page?.total ?? Number.NaN;
+}
+
 async function saveResourcePermissionTarget(
   changes: ResourcePermissionChanges,
 ) {
@@ -94,6 +103,7 @@ async function saveResourcePermissionTarget(
       :key="selectedResourcePermissionRecord.id"
       v-model:open="resourcePermissionDialogOpen"
       :load-target="loadResourcePermissionTarget"
+      :load-impact="loadRoleImpact"
       :save-target="saveResourcePermissionTarget"
       :read-only="resourceReadOnly"
       :local-snapshot="resourceSnapshot"

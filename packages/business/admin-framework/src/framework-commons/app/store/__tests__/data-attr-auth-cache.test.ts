@@ -263,3 +263,22 @@ describe('会话属性组缓存', () => {
     expect(mocks.policy).not.toHaveBeenCalled();
   });
 });
+
+describe('原会话授权刷新', () => {
+  it('同一批业务响应只重取一次本人信息和权限码，旧令牌无效', async () => {
+    const auth = useAuthStore();
+    await auth.ensureAccessCodesLoaded();
+    mocks.userInfo.mockResolvedValue({ id: 'employee', roles: [] });
+    mocks.access.mockResolvedValue(['changed']);
+    const epoch = getDataAttrPolicyEpoch();
+    await auth.observePermissionRevision(mocks.token, '1.1');
+    await auth.observePermissionRevision('old', '8.1');
+    expect(mocks.userInfo).not.toHaveBeenCalled();
+    await Promise.all(Array.from({ length: 20 }, () => auth.observePermissionRevision(mocks.token, '2.1')));
+    expect(mocks.access).toHaveBeenCalledOnce();
+    expect(mocks.userInfo).toHaveBeenCalledOnce();
+    expect(mocks.codes).toEqual(['changed']);
+    expect(getDataAttrPolicyEpoch()).toBeGreaterThan(epoch);
+    expect(isDataAttrPolicyReady()).toBe(true);
+  });
+});

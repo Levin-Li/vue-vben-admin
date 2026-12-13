@@ -41,6 +41,7 @@ import {
 } from '../session-resources';
 import { clearPreviousUserAccessState } from './user-access-session';
 
+import { permissionRevision } from './permission-revision';
 import '../api/session-role-options';
 
 export const useAuthStore = defineStore('auth', () => {
@@ -54,6 +55,8 @@ export const useAuthStore = defineStore('auth', () => {
 
   // 会话初始化由认证入口持有，切页和组织选择不触发目录重载。
   let initializationGeneration = 0;
+  let userRead = 0;
+  const revisions = permissionRevision(refreshPermissions);
   let initializationToken: string | undefined;
   let accessInitialization: Promise<string[]> | undefined;
 
@@ -133,6 +136,7 @@ export const useAuthStore = defineStore('auth', () => {
   ) {
     // A logout endpoint's own 401 must not await the operation that is awaiting it.
     if (logoutInFlight) return remoteLogout ? logoutInFlight : undefined;
+    revisions.clear();
     resetSessionInitialization();
     const route = router.currentRoute.value;
     const target = redirect
@@ -173,14 +177,58 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function fetchUserInfo() {
-    let userInfo: null | UserInfo = null;
+    const read = ++userRead;
     const accessToken = accessStore.accessToken;
-    userInfo = await getUserInfoApi();
+    const userInfo = await getUserInfoApi();
+    if (read !== userRead) throw new Error('已有更新的本人信息请求');
     if (logoutInFlight || accessToken !== accessStore.accessToken) {
       throw new Error('登录身份已变化，请重新登录');
     }
     userStore.setUserInfo(userInfo);
+    if (accessToken && initializationToken === accessToken && accessInitialization
+        && !mustChangeInitialPassword(userInfo)) installFields();
     return userInfo;
+  }
+
+  function installFields() {
+    initializeDataAttrFieldGrants(
+      userStore.userInfo?.fieldGroupGrants ?? { version: 1, allowed: [] },
+    );
+    initializeFieldValueGrants(userStore.userInfo?.fieldValueGrants);
+  }
+
+  function observePermissionRevision(token: string, revision: string) {
+    if (logoutInFlight || !token || token !== accessStore.accessToken) return;
+    return revisions.observe(token, revision);
+  }
+
+  // 仅版本变化时执行。旧结果先失效，生成新菜单时保留当前页面。
+  async function refreshPermissions() {
+    const token = accessStore.accessToken;
+    if (!token || logoutInFlight) return;
+    resetSessionInitialization();
+    const epoch = initializationGeneration;
+    accessStore.setAccessCodes([]);
+    const info = await fetchUserInfo();
+    if (epoch !== initializationGeneration || token !== accessStore.accessToken) return;
+    if (mustChangeInitialPassword(info)) {
+      accessStore.setIsAccessChecked(false);
+      await router.replace({ path: INITIAL_PASSWORD_CHANGE_PATH, query: { tab: 'password' } });
+      return;
+    }
+    await ensureAccessCodesLoaded(true);
+    if (token !== accessStore.accessToken || logoutInFlight || !accessStore.isAccessChecked) return;
+    const generation = initializationGeneration;
+    const [{ resetRoutes }, { prepareAccessRefresh }] = await Promise.all([
+      import('../router'), import('../router/refresh-access'),
+    ]);
+    if (token !== accessStore.accessToken || logoutInFlight || generation !== initializationGeneration) return;
+    const next = await prepareAccessRefresh(info.roles ?? []);
+    if (token !== accessStore.accessToken || logoutInFlight || generation !== initializationGeneration) return;
+    const target = next.install(router, resetRoutes);
+    accessStore.setAccessMenus(next.accessibleMenus);
+    accessStore.setAccessRoutes(next.accessibleRoutes);
+    if (target !== router.currentRoute.value.fullPath) await router.replace(target);
   }
 
   async function ensureAccessCodesLoaded(force = false) {
@@ -216,12 +264,7 @@ export const useAuthStore = defineStore('auth', () => {
           : accessStore.accessCodes;
       assertCurrentSession();
       accessStore.setAccessCodes(accessCodes);
-      // 字段结构来自 API 静态契约，许可已包含在本人信息中。
-      // 旧服务器未提供许可时保持受控字段 deny，不补发字段策略请求。
-      initializeDataAttrFieldGrants(
-        userStore.userInfo?.fieldGroupGrants ?? { version: 1, allowed: [] },
-      );
-      initializeFieldValueGrants(userStore.userInfo?.fieldValueGrants);
+      installFields();
       assertCurrentSession();
       await initializeAdminSession();
       assertCurrentSession();
@@ -234,6 +277,7 @@ export const useAuthStore = defineStore('auth', () => {
     accessToken: string,
     onSuccess?: () => Promise<void> | void,
   ) {
+    revisions.clear();
     resetSessionInitialization();
     const { resetRoutes } = await import('../router');
     clearPreviousUserAccessState(accessStore, resetRoutes, () =>
@@ -293,6 +337,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   function $reset() {
+    revisions.clear();
     loginLoading.value = false;
   }
 
@@ -303,6 +348,8 @@ export const useAuthStore = defineStore('auth', () => {
     authLoginWithPasswordChallenge,
     ensureAccessCodesLoaded,
     fetchUserInfo,
+    observePermissionRevision,
+    refreshPermissions,
     loginLoading,
     logout,
   };

@@ -94,9 +94,45 @@ describe('资源授权保存属性组', () => {
     await flushPromises();
     expect(loadTarget).not.toHaveBeenCalled();
     expect(mocks.tree).toHaveBeenCalledOnce();
-    expect(rbacService.fetchAuthorizedResourceModules).toHaveBeenCalledOnce();
+    expect(rbacService.fetchAuthorizedResourceModules).not.toHaveBeenCalled();
     expect(rbacService.getAuthorizedMenuList).toHaveBeenCalledOnce();
     expect(wrapper.findComponent({ name: 'PermissionEditor' }).props('value')).toEqual([action]);
+  });
+
+  it('空树才读取旧目录，按需统计且展示保存差异', async () => {
+    vi.clearAllMocks();
+    mocks.tree.mockResolvedValue([]);
+    const preview = vi.fn().mockResolvedValue(12);
+    const wrapper = mount(ResourcePermissionDialog, { props: {
+      open: true, loadImpact: preview, loadTarget: async () => ({ id: 'r', name: '审阅', code: 'R', permissions: [] }),
+      saveTarget: vi.fn(),
+    } });
+    await flushPromises();
+    expect(rbacService.fetchAuthorizedResourceModules).toHaveBeenCalledOnce();
+    expect(preview).not.toHaveBeenCalled();
+    wrapper.findComponent({ name: 'PermissionEditor' }).vm.$emit('update:value', [action]);
+    await flushPromises();
+    expect(wrapper.text()).toContain('新增 1');
+    await wrapper.get('[data-test="impact"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('12 人');
+    expect(preview).toHaveBeenCalledWith('R');
+  });
+
+  it('同一操作普通和复合条款合并不计为移除，统计失败不显示零', async () => {
+    const scoped = '@' + action + ':@财务';
+    mocks.tree.mockResolvedValue([{ id: 'action', name: '试算', nodeType: 'Action', permissionExpr: action }]);
+    const wrapper = mount(ResourcePermissionDialog, { props: {
+      open: true, loadImpact: async () => { throw new Error('不可用'); },
+      loadTarget: async () => ({ id: 'r', name: '审阅', code: 'R', permissions: [action, scoped] }),
+      saveTarget: vi.fn(),
+    } });
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('本次变更');
+    await wrapper.get('[data-test="impact"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('关联人数未知');
+    expect(wrapper.text()).not.toContain('关联 0 人');
   });
 
   it('本地快照缺少权限字段时明确提示未知', async () => {

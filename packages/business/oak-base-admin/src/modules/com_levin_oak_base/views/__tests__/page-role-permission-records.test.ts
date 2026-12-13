@@ -51,6 +51,16 @@ describe('页面角色展示元数据', () => {
     list.mockResolvedValue({ items: [] });
   });
 
+  it('同一用户新快照重新加载，缓存键不遍历任意授权明细', async () => {
+    const view = setupPage();
+    await flushPromises();
+    const large = { id: 'reader', tenantId: 'tenant', get fieldGroupGrants() { throw new Error('不应遍历'); } };
+    view.actor.value = large;
+    await flushPromises();
+    expect(list).toHaveBeenCalledTimes(2);
+    view.wrapper.unmount();
+  });
+
   it('挂载、首次激活和后续标签往返合并请求并缓存空结果', async () => {
     const view = setupPage();
     await flushPromises();

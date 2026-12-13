@@ -31,6 +31,7 @@ import { UserService, userService } from '../../api/user-service';
 import { workflowStaffService } from '../../api/workflow-staff-service';
 import { createDataPermissionCallbacks } from '../../data-permission-adapter';
 import CrudPage from '../crud-page.vue';
+import { roleSources } from './role-sources';
 import { usePageRolePermissionRecords } from '../load-role-permission-records';
 import { getUserDataPermissionBadgeItems } from '../permission-action-counts';
 import ApprovalArrangements from './approval-arrangements.vue';
@@ -88,6 +89,11 @@ const roleFormState = reactive({
   id: '',
   roleList: [] as string[],
 });
+const roleTenant = ref<null | string>();
+const sourcesOpen = ref(false);
+const sources = computed(() => sourcesOpen.value
+  ? roleSources(roleFormState.roleList, roleTenant.value, permissionRoleRecords.value)
+  : []);
 const passwordModalOpen = ref(false);
 const passwordSubmitting = ref(false);
 const passwordTarget = ref<null | { id: string; name: string }>(null);
@@ -192,6 +198,8 @@ async function openRoleModal(record: Record<string, any>) {
   loadPageRoleOptions = createPageRoleOptionsLoader();
   roleSearchKeyword.value = '';
   roleOptions.value = [];
+  roleTenant.value = record.tenantId;
+  sourcesOpen.value = false;
   roleFormState.id = String(record.id || '');
   roleFormState.roleList = Array.isArray(record.roleList)
     ? record.roleList.map(String)
@@ -507,6 +515,17 @@ watch(dialogOpen, (open) => {
         />
       </Button>
     </div>
+    <details v-if="roleModalOpen && roleFormState.roleList.length" class="mt-3 text-sm"
+      @toggle="sourcesOpen = ($event.target as HTMLDetailsElement).open">
+      <summary class="cursor-pointer">查看已选角色的权限来源</summary>
+      <p class="text-muted-foreground">仅列出当前可见的角色声明，实际使用还受数据范围和机密等级限制。</p>
+      <div class="max-h-56 overflow-auto">
+        <details v-for="source in sources" :key="source.code">
+          <summary class="cursor-pointer">{{ source.name }} · {{ source.scope }} · {{ source.permissions ? source.permissions.length + ' 项' : '权限未知' }}</summary>
+          <div v-for="item in source.permissions" :key="item" class="break-all pl-4">{{ item }}</div>
+        </details>
+      </div>
+    </details>
   </Modal>
 
   <Modal

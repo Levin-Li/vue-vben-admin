@@ -56,3 +56,5 @@ JSON Schema 编辑器见 [编辑器使用指南](docs/json-schema-editor-referen
 
 [项目设计和开发参考资料](docs/project-reference/INDEX.md) 为非规范性参考，不构成下游项目的强制要求。
 </INSTRUCTIONS>
+
+[权限变化、角色来源与刷新说明](docs/api-scoped-attribute-grants.md)

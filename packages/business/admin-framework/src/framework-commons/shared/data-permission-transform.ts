@@ -110,18 +110,21 @@ export function splitMappedAndUnmappedPermissions(
   const projected = value.map((permission) =>
     projectOperationPermission(permission),
   );
-  const mapped = [...knownValues].filter(
+  const known = [...knownValues];
+  const direct = new Set(value);
+  const scopedSet = new Set(scoped);
+  const mapped = known.filter(
     (permissionExpr) =>
       RbacPermissionMatchUtils.simpleMatchList(permissionExpr, projected) &&
-      (value.includes(permissionExpr) ||
+      (direct.has(permissionExpr) ||
         !scopedPatterns.some((pattern) =>
           RbacPermissionMatchUtils.simpleMatchList(permissionExpr, [pattern]),
         )),
   );
   const unmapped = value.filter(
     (permission) =>
-      !scoped.includes(permission) &&
-      ![...knownValues].some((permissionExpr) =>
+      !scopedSet.has(permission) &&
+      !known.some((permissionExpr) =>
         RbacPermissionMatchUtils.simpleMatchList(permissionExpr, [permission]),
       ),
   );

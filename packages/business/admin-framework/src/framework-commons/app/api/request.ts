@@ -495,6 +495,13 @@ function applyCommonInterceptors(client: RequestClient) {
       return decryptClientResponse(response).then((decryptedResponse) => {
         response = decryptedResponse;
         const { config, data: responseData, status } = response;
+        const revision = responseHeader(response.headers, 'X-Oak-Permission-Revision');
+        const sentToken = config.headers?.Authorization;
+        if (revision && sentToken && sentToken === useAccessStore().accessToken) {
+          // 不等待刷新，避免本人信息请求在响应拦截器内等待自己。
+          void useAuthStore().observePermissionRevision(sentToken, String(revision))
+            ?.catch(() => console.warn('权限刷新未完成，将在后续响应重试'));
+        }
 
         if (config.__dynamicVerifyKeepRaw) {
           emitApiRequestEvent({

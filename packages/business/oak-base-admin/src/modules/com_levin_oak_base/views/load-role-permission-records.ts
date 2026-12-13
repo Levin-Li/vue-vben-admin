@@ -38,11 +38,9 @@ export async function loadRolePermissionRecords() {
 /** 每个页面实例独享结果与在途请求；范围变化不让后台标签发起查询。 */
 export function usePageRolePermissionRecords(actor: () => unknown) {
   const records = ref<Array<Record<string, any>>>([]);
+  // 只保留当前身份和范围的一份结果，不把整份字段许可序列化到缓存键。
   const cache = new Map<string, Promise<Array<Record<string, any>>>>();
-  const pendingRequests = new Map<
-    string,
-    Promise<Array<Record<string, any>>>
-  >();
+
   let active = false;
   let generation = 0;
   const scope = computed(() => {
@@ -50,7 +48,7 @@ export function usePageRolePermissionRecords(actor: () => unknown) {
     const header = (values: readonly unknown[], multiple: boolean) =>
       values.length > 0 ? (multiple ? values : values[0]) : null;
     return JSON.stringify([
-      actor(),
+
       header(currentGlobalDomainIds.value, globalDomainContextMultiple.value),
       enabled ? currentGlobalTenantId.value || null : null,
       enabled
@@ -74,10 +72,10 @@ export function usePageRolePermissionRecords(actor: () => unknown) {
     if (!pending) {
       pending = loadRolePermissionRecords().catch(() => []);
       cache.set(key, pending);
-      pendingRequests.set(key, pending);
+
     }
     const result = await pending;
-    if (pendingRequests.get(key) === pending) pendingRequests.delete(key);
+
     if (requestGeneration === generation && key === scope.value) {
       records.value = result;
     } else if (cache.get(key) === pending) {
@@ -96,13 +94,10 @@ export function usePageRolePermissionRecords(actor: () => unknown) {
     active = false;
   });
   watch(
-    scope,
+    [scope, actor],
     () => {
       generation++;
-      for (const [key, pending] of pendingRequests) {
-        if (cache.get(key) === pending) cache.delete(key);
-      }
-      pendingRequests.clear();
+      cache.clear();
       records.value = [];
       if (active) void refresh();
     },

@@ -10,7 +10,7 @@ import type {
   ResourcePermissionSaveTarget,
 } from './resource-permission-types';
 
-import { computed, ref, watch } from 'vue';
+import { computed, ref, shallowRef, watch } from 'vue';
 
 import { Alert, Button, message, Modal, Spin } from 'ant-design-vue';
 
@@ -28,6 +28,7 @@ import ResourcePermissionTreeEditor from './resource-permission-tree-editor.vue'
 const props = withDefaults(
   defineProps<{
     loadTarget: ResourcePermissionLoadTarget;
+    loadImpact?: (code: string) => Promise<number>;
     open: boolean;
     saveTarget: ResourcePermissionSaveTarget;
     autoIncludeMenuAncestors?: (menuPath: string) => boolean;
@@ -55,12 +56,43 @@ const emit = defineEmits<{
 const detail = ref<null | ResourcePermissionLoadedTarget>(null);
 const errorMessage = ref('');
 const loading = ref(false);
-const modules = ref<RbacModuleNode[]>([]);
-const menuTree = ref<RbacMenuNode[]>([]);
-const permissionTree = ref<PermissionTreeNode[]>([]);
+const modules = shallowRef<RbacModuleNode[]>([]);
+const menuTree = shallowRef<RbacMenuNode[]>([]);
+const permissionTree = shallowRef<PermissionTreeNode[]>([]);
 const saving = ref(false);
 const selectedPermissions = ref<string[]>([]);
 const unmappedPermissions = ref<string[]>([]);
+
+let generation = 0;
+const impact = ref('');
+const counting = ref(false);
+const baseline = shallowRef(new Set<string>());
+const changes = computed(() => {
+  const before = baseline.value;
+  const after = new Set(mergeUnmappedPermissions(
+    collectPermissionValues(selectedPermissions.value), unmappedPermissions.value,
+  ));
+  return {
+    added: [...after].filter(item => !before.has(item)),
+    removed: [...before].filter(item => !after.has(item)),
+  };
+});
+
+async function previewImpact() {
+  const code = detail.value?.code;
+  if (!code || !props.loadImpact || counting.value) return;
+  const current = generation;
+  counting.value = true;
+  try {
+    const count = await props.loadImpact(code);
+    if (current === generation) impact.value = Number.isSafeInteger(count) && count >= 0
+      ? `当前可见范围内直接关联 ${count} 人` : '关联人数未知';
+  } catch {
+    if (current === generation) impact.value = '关联人数未知';
+  } finally {
+    if (current === generation) counting.value = false;
+  }
+}
 
 const summaryText = computed(() => {
   if (!detail.value) {
@@ -92,6 +124,16 @@ async function loadData() {
     return;
   }
 
+  const current = ++generation;
+  detail.value = null;
+  baseline.value = new Set();
+  impact.value = '';
+  counting.value = false;
+  selectedPermissions.value = [];
+  unmappedPermissions.value = [];
+  permissionTree.value = [];
+  modules.value = [];
+  menuTree.value = [];
   loading.value = true;
   errorMessage.value = '';
 
@@ -99,16 +141,19 @@ async function loadData() {
     const snapshot = props.readOnly ? props.localSnapshot : undefined;
     if (snapshot && snapshot.permissions === undefined)
       errorMessage.value = '列表未返回资源权限数据，无法判断该角色的权限。';
-    const [detailResp, permissionTreeResp, modulesResp, menuTreeResp] =
+    const [detailResp, permissionTreeResp, menuTreeResp] =
       await Promise.all([
         snapshot
           ? Promise.resolve({ ...snapshot, permissions: snapshot.permissions || [] })
           : props.loadTarget(),
         rbacService.fetchAuthorizedPermissionTree(),
-        rbacService.fetchAuthorizedResourceModules(),
         rbacService.getAuthorizedMenuList(),
       ]);
 
+    if (current !== generation) return;
+    // 现行权限树已携带操作及元数据。旧服务返回空树时才需要模块目录。
+    const modulesResp = permissionTreeResp?.length ? [] : await rbacService.fetchAuthorizedResourceModules();
+    if (current !== generation) return;
     detail.value = detailResp;
     permissionTree.value = (permissionTreeResp || []) as PermissionTreeNode[];
     modules.value = (modulesResp || []) as RbacModuleNode[];
@@ -119,18 +164,23 @@ async function loadData() {
       modules.value,
       permissionTree.value,
     );
+    // 同时存在普通和复合条款时，按相同的保存语义比较，避免误报移除。
+    baseline.value = new Set(mergeUnmappedPermissions(
+      collectPermissionValues(permissionState.mapped), permissionState.unmapped,
+    ));
     selectedPermissions.value = permissionState.mapped;
     unmappedPermissions.value = permissionState.unmapped;
   } catch (error) {
+    if (current !== generation) return;
     console.error(error);
     errorMessage.value = '加载资源权限信息失败，请稍后重试。';
   } finally {
-    loading.value = false;
+    if (current === generation) loading.value = false;
   }
 }
 
 async function handleSave() {
-  if (props.readOnly || !detail.value?.id) {
+  if (props.readOnly || saveDisabled.value || !detail.value?.id) {
     return;
   }
 
@@ -179,7 +229,9 @@ watch(
   () => props.open,
   (open) => {
     if (open) {
-      loadData();
+      void loadData();
+    } else {
+      generation++;
     }
   },
   {
@@ -210,6 +262,19 @@ watch(
         {{ summaryText || `正在加载${subjectLabel}信息...` }}
       </div>
 
+      <div v-if="detail && !readOnly" class="mb-3 flex flex-wrap items-center gap-3 text-sm">
+        <span>权限来源为当前{{ subjectLabel }}的直接授权</span>
+        <Button v-if="loadImpact && detail.code" data-test="impact" size="small"
+          :loading="counting" @click="previewImpact">查看关联人数</Button>
+        <span aria-live="polite">{{ impact }}</span>
+        <details v-if="changes.added.length || changes.removed.length" class="w-full">
+          <summary class="cursor-pointer">本次变更 · 新增 {{ changes.added.length }} · 移除 {{ changes.removed.length }}</summary>
+          <div class="max-h-32 overflow-auto break-all">
+            <div v-for="item in changes.added" :key="item">新增 {{ item }}</div>
+            <div v-for="item in changes.removed" :key="item">移除 {{ item }}</div>
+          </div>
+        </details>
+      </div>
       <Alert
         v-if="errorMessage"
         :message="errorMessage"
