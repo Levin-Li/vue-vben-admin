@@ -173,7 +173,9 @@ export function createDynamicCrudAdapter(
       ...base,
       ...(scope ? fieldFromParameter(scope) : {}),
       ...(system && name === 'orgId' ? { userOrgSummary: 'org' as const } : {}),
-      ...(system && name === 'ownerId' ? { userOrgSummary: 'user' as const } : {}),
+      ...(system && name === 'ownerId'
+        ? { userOrgSummary: 'user' as const }
+        : {}),
       valueType:
         business && ['BIG_INTEGER', 'DECIMAL', 'MONEY'].includes(business.type)
           ? 'string'
@@ -449,6 +451,12 @@ export function createDynamicCrudAdapter(
       ])
         inputNames.add(key);
     if (op !== 'create') for (const key of identityFields) inputNames.add(key);
+    // 公共编辑器会补原记录租户作为定位条件，写入范围仍由 EDIT 元数据收窄。
+    if (
+      op === 'update' &&
+      (form.original?.tenantId || form.context?.scope.tenantId)
+    )
+      inputNames.add('tenantId');
     const outputNames = new Set(
       code.startsWith('CUSTOM_')
         ? operation(code)?.responseParams.map((field) => field.name) || []
@@ -517,6 +525,23 @@ export function createDynamicCrudAdapter(
     dataAttrPolicyProvider: policy,
     prepareCreate,
     loadEditRecord,
+    transformSubmit: (input, editing) => {
+      if (!editing || !form.original || form.operation !== 'EDIT') return input;
+      // 动态记录按字段局部更新。普通表单不能原样回写绑定状态，显式清空仍保留。
+      const unchanged = new Set<string>();
+      for (const field of activeFormFields()) {
+        if (
+          field.source === 'BUSINESS' &&
+          ['BIG_INTEGER', 'INTEGER', 'STRING'].includes(field.type) &&
+          Object.hasOwn(form.original, field.name) &&
+          Object.is(input[field.name], form.original[field.name])
+        )
+          unchanged.add(field.name);
+      }
+      return Object.fromEntries(
+        Object.entries(input).filter(([key]) => !unchanged.has(key)),
+      );
+    },
     apiService: {
       list: async (input: Record<string, unknown> = {}) => {
         assertOperation('QUERY');
@@ -579,7 +604,11 @@ export function createDynamicCrudAdapter(
       },
       update: (input: Record<string, unknown>) => {
         assertOperation('EDIT', form.original);
+        const tenant = form.original?.tenantId ?? form.context?.scope.tenantId;
+        if (input.tenantId !== undefined && input.tenantId !== tenant)
+          throw new Error('记录租户已变化，请重新加载');
         const data = payload(input);
+        delete data.scope.tenantId;
         return dataModelService
           .updateRecord(
             model.key,

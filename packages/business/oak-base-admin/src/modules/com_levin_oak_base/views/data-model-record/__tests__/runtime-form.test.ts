@@ -146,16 +146,34 @@ beforeEach(() => {
 
 describe('后端元数据适配公共CRUD', () => {
   it('按模型平台的租户系统字段契约声明租户对象', () => {
-    expect(createDynamicCrudAdapter(model(), () => 'actor').config.tenantObject).toBe(true);
+    expect(
+      createDynamicCrudAdapter(model(), () => 'actor').config.tenantObject,
+    ).toBe(true);
   });
   it('只为受控系统组织和所有者声明摘要类型', () => {
     const definition = model();
-    definition.systemFields!.push({ key: 'RECORD_SYSTEM.creator', name: 'creator', title: '创建人', type: 'STRING', nullable: true, source: 'RECORD_SYSTEM' });
-    const fields = createDynamicCrudAdapter(definition, () => 'actor').config.fields;
-    expect(fields.find((item) => item.key === 'orgId')?.userOrgSummary).toBe('org');
-    expect(fields.find((item) => item.key === 'ownerId')?.userOrgSummary).toBe('user');
-    expect(fields.find((item) => item.key === 'creator')?.userOrgSummary).toBeUndefined();
-    expect(fields.find((item) => item.key === 'name')?.userOrgSummary).toBeUndefined();
+    definition.systemFields!.push({
+      key: 'RECORD_SYSTEM.creator',
+      name: 'creator',
+      title: '创建人',
+      type: 'STRING',
+      nullable: true,
+      source: 'RECORD_SYSTEM',
+    });
+    const fields = createDynamicCrudAdapter(definition, () => 'actor').config
+      .fields;
+    expect(fields.find((item) => item.key === 'orgId')?.userOrgSummary).toBe(
+      'org',
+    );
+    expect(fields.find((item) => item.key === 'ownerId')?.userOrgSummary).toBe(
+      'user',
+    );
+    expect(
+      fields.find((item) => item.key === 'creator')?.userOrgSummary,
+    ).toBeUndefined();
+    expect(
+      fields.find((item) => item.key === 'name')?.userOrgSummary,
+    ).toBeUndefined();
   });
   it('混合类型按接口顺序，金融数字始终text/string，默认金额完整保存', async () => {
     const adapter = createDynamicCrudAdapter(model(), () => 'actor');
@@ -207,6 +225,43 @@ describe('后端元数据适配公共CRUD', () => {
       queryValues: { __query_f_name_contains: 'a%_' },
     });
     expect(result.totals).toBe(12);
+  });
+
+  it('更新接收原租户定位，不赋值租户或重送未变的状态字段', async () => {
+    const adapter = createDynamicCrudAdapter(model(), () => 'actor');
+    const original = {
+      id: 'row',
+      tenantId: 't1',
+      optimisticLock: 4,
+      name: 'Rejected',
+      amount: '50',
+    };
+    service.editRecord.mockResolvedValue(original);
+    await adapter.config.loadEditRecord!(original);
+    const policy = await adapter.config.dataAttrPolicyProvider!('update');
+    expect(fieldAllowed(policy, 'input', 'tenantId')).toBe(true);
+    const changed = await adapter.config.transformSubmit!(
+      { name: 'Rejected', amount: null },
+      original,
+    );
+    expect(changed).toEqual({ amount: null });
+    service.updateRecord.mockResolvedValue({});
+    await adapter.config.apiService!.update!({
+      ...changed,
+      id: 'row',
+      tenantId: 't1',
+      optimisticLock: 4,
+    });
+    expect(service.updateRecord).toHaveBeenCalledWith(
+      'demo',
+      'row',
+      { amount: null },
+      4,
+      {},
+    );
+    expect(() =>
+      adapter.config.apiService!.update!({ ...original, tenantId: 'other' }),
+    ).toThrow('租户');
   });
 
   it('编辑先读完整EDIT对象，未改日期微秒原样提交，冲突不重试', async () => {

@@ -30,6 +30,7 @@ export function buildQuickApproval(
   approved: undefined | WorkflowStateValue,
   rejected: undefined | WorkflowStateValue,
   mode: 'linked' | 'update' = 'update',
+  readableFields: string[] = [],
 ): WorkflowTaskGraph {
   if (!canBuildQuickApproval(source))
     throw new Error('只能在空白任务图上生成审批。');
@@ -81,6 +82,9 @@ export function buildQuickApproval(
         candidateGroups: [],
         multiApprovalMode: 'NONE',
         actions: ['approve', 'reject'],
+        ...(readableFields.length > 0
+          ? { readableFields: [...new Set(readableFields)] }
+          : {}),
       },
       {
         id: gateway,
@@ -168,6 +172,7 @@ export function buildQuickApproval(
 export function quickApprovalSettings(graph: WorkflowTaskGraph) {
   const blank = {
     users: [] as string[],
+    readableFields: [] as string[],
     linked: false,
     approved: undefined as undefined | WorkflowStateValue,
     rejected: undefined as undefined | WorkflowStateValue,
@@ -182,6 +187,9 @@ export function quickApprovalSettings(graph: WorkflowTaskGraph) {
     !graph.nodes.some((n) => n.id === 'review_1')
   )
     return;
+  const readableFields = [
+    ...(graph.nodes.find((n) => n.type === 'userTask')?.readableFields ?? []),
+  ];
   const source = cloneTaskGraph(graph);
   source.nodes = source.nodes.filter((n) => n.id === 'start' || n.id === 'end');
   source.edges = [
@@ -198,9 +206,10 @@ export function quickApprovalSettings(graph: WorkflowTaskGraph) {
       approved,
       rejected,
       linked ? 'linked' : 'update',
+      readableFields,
     );
     if (definitionFingerprint(rebuilt) === definitionFingerprint(graph))
-      return { users, approved, rejected, linked, source };
+      return { users, approved, rejected, linked, source, readableFields };
   } catch {
     // 不完整或手工编辑中的复杂草稿继续使用复杂流程设计。
   }

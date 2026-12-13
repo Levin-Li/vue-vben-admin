@@ -22,7 +22,13 @@ vi.mock('@levin/admin-framework', () => ({
   },
   UserOrgSelector: {
     name: 'UserOrgSelector',
-    props: ['modelValue', 'disabled', 'selectedRecords'],
+    props: [
+      'modelValue',
+      'disabled',
+      'selectedRecords',
+      'userSearchApi',
+      'resolveRecords',
+    ],
     template: '<div />',
   },
 }));
@@ -234,6 +240,9 @@ describe('任务图工作台证明边界', () => {
       lowflowDefinition: structuredClone(graph),
       simulationReport: { successful: true },
     });
+    const staff = ref([
+      { id: 'alice', label: '部门经理', kind: 'user' as const },
+    ]);
     const model = ref<WorkflowTaskGraph>(structuredClone(graph));
     const service = new WorkflowDesignerService();
     vi.spyOn(service, 'saveDraft').mockRejectedValue({
@@ -246,6 +255,7 @@ describe('任务图工作台证明边界', () => {
           version: current.value,
           service,
           options: {
+            users: staff.value,
             stateBusinessObjects: [
               {
                 entityKey: 'example.Order',
@@ -281,7 +291,23 @@ describe('任务图工作台证明边界', () => {
     expect(model.value.variables).toEqual({});
     expect(wrapper.text()).toContain('简易审批');
     const picker = wrapper.findComponent({ name: 'UserOrgSelector' });
-    picker.vm.$emit('update:modelValue', ['alice', 'bob']);
+    const search = picker.props('userSearchApi');
+    expect(await search({ keyword: '经理' })).toEqual([
+      { id: 'alice', name: '部门经理' },
+    ]);
+    expect(await search({ keyword: '其他' })).toEqual([]);
+    staff.value = [];
+    await flushPromises();
+    expect(
+      await wrapper
+        .findComponent({ name: 'UserOrgSelector' })
+        .props('userSearchApi')({ keyword: '经理' }),
+    ).toEqual([]);
+    staff.value = [{ id: 'alice', label: '部门经理', kind: 'user' }];
+    await flushPromises();
+    wrapper
+      .findComponent({ name: 'UserOrgSelector' })
+      .vm.$emit('update:modelValue', ['alice']);
     await flushPromises();
     expect(button('发布')?.props('disabled')).toBe(true);
     expect(button('复杂流程设计')?.props('disabled')).toBe(true);

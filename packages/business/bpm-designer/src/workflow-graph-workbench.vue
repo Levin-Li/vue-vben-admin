@@ -451,6 +451,8 @@ async function run(
     <WorkflowQuickApproval
       v-if="simple && definition.schemaVersion === 5"
       :key="resetKey + quickKey"
+      :candidates="options.users"
+      :fields="businessFields"
       @pending="pending = $event"
       :graph="definition"
       :disabled="busy"

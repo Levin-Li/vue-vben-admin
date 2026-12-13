@@ -104,3 +104,17 @@ it('完整模板可无损返回，手工改过节点、坐标或用例时只开�
   sample.name = '定制';
   expect(quickApprovalSettings(graph)).toBeUndefined();
 });
+
+it('仅展示勾选字段，各级可见范围不一致时保留复杂图', () => {
+  const graph = buildQuickApproval(blank(), ['a', 'b'], 1, 0, 'update', [
+    'reason',
+  ]);
+  const nodes = graph.nodes.filter((n) => n.type === 'userTask');
+  expect(nodes.map((n) => n.readableFields)).toEqual([['reason'], ['reason']]);
+  expect(nodes.every((n) => !n.editableFields)).toBe(true);
+  expect(quickApprovalSettings(graph)?.readableFields).toEqual(['reason']);
+  const first = nodes[0];
+  if (!first) throw new Error('缺少首个审批节点');
+  first.readableFields = [];
+  expect(quickApprovalSettings(graph)).toBeUndefined();
+});

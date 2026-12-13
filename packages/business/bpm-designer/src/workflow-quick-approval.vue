@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import type { WorkflowDesignerOptions } from './types';
 import type { WorkflowStateValue } from './workflow-state-graph';
 import type { WorkflowTaskGraph } from './workflow-task-graph';
 
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 import { UserOrgSelector } from '@levin/admin-framework';
 import { Alert, Button, Checkbox, Form, Select } from 'ant-design-vue';
@@ -12,17 +13,43 @@ import {
   quickApprovalSettings,
 } from './workflow-quick-approval';
 
-const props = defineProps<{ disabled: boolean; graph: WorkflowTaskGraph }>();
+const props = defineProps<{
+  candidates?: WorkflowDesignerOptions['users'];
+  disabled: boolean;
+  fields: { key: string; title?: string }[];
+  graph: WorkflowTaskGraph;
+}>();
 const emit = defineEmits<{
   generated: [graph: WorkflowTaskGraph];
   pending: [value: boolean];
 }>();
+// 宿主已按当前身份加载候选。独立使用且没有传入目录时保留公共组织选择器。
+const people = computed(() =>
+  (props.candidates ?? []).map((user) => ({ id: user.id, name: user.label })),
+);
+const loadRoot = async () => [{ id: 'workflow_reviewers', name: '可选审批人' }];
+const loadPeople = async () => people.value;
+const searchPeople = async ({ keyword }: { keyword: string }) =>
+  people.value.filter((user) =>
+    user.name.toLocaleLowerCase().includes(keyword.trim().toLocaleLowerCase()),
+  );
+const resolvePeople = async (ids: string[]) =>
+  people.value
+    .filter((user) => ids.includes(user.id))
+    .map((user) => ({ ...user, kind: 'user' as const }));
 const initial = quickApprovalSettings(props.graph)!;
 const linked = ref(initial.linked);
 const users = ref([...initial.users]);
 const approved = ref<undefined | WorkflowStateValue>(initial.approved);
 const rejected = ref<undefined | WorkflowStateValue>(initial.rejected);
-watch([users, approved, rejected, linked], () => {
+const readableFields = ref([...initial.readableFields]);
+const fieldOptions = computed(() =>
+  props.fields.map((field) => ({
+    value: field.key,
+    label: field.title || field.key,
+  })),
+);
+watch([users, approved, rejected, linked, readableFields], () => {
   error.value = '';
   emit(
     'pending',
@@ -31,12 +58,14 @@ watch([users, approved, rejected, linked], () => {
       approved.value,
       rejected.value,
       linked.value,
+      readableFields.value,
     ]) !==
       JSON.stringify([
         initial.users,
         initial.approved,
         initial.rejected,
         initial.linked,
+        initial.readableFields,
       ]),
   );
 });
@@ -51,12 +80,19 @@ function generate() {
   )
     return;
   try {
+    if (
+      readableFields.value.some(
+        (key) => !props.fields.some((field) => field.key === key),
+      )
+    )
+      throw new Error('部分可见字段已不可用，请重新选择。');
     const graph = buildQuickApproval(
       initial.source,
       users.value,
       approved.value,
       rejected.value,
       linked.value ? 'linked' : 'update',
+      readableFields.value,
     );
     emit('pending', false);
     emit('generated', graph);
@@ -86,6 +122,11 @@ function generate() {
     >
       <Form.Item label="审批人（按顺序）" required>
         <UserOrgSelector
+          :key="JSON.stringify(candidates)"
+          :org-load-api="candidates ? loadRoot : undefined"
+          :user-load-api="candidates ? loadPeople : undefined"
+          :user-search-api="candidates ? searchPeople : undefined"
+          :resolve-records="candidates ? resolvePeople : undefined"
           :model-value="users"
           :selectable-types="['user']"
           value-mode="id"
@@ -112,6 +153,20 @@ function generate() {
           :disabled="disabled"
           :options="graph.businessBinding.stateMapping"
           placeholder="选择业务状态"
+        />
+      </Form.Item>
+      <Form.Item
+        v-if="fields.length > 0 || readableFields.length > 0"
+        label="审批人可见字段"
+        class="quick-readable"
+      >
+        <Select
+          v-model:value="readableFields"
+          mode="multiple"
+          :disabled="disabled"
+          :options="fieldOptions"
+          option-filter-prop="label"
+          placeholder="选择各级审批人需要查看的业务信息（只读）"
         />
       </Form.Item>
       <Button
@@ -141,10 +196,13 @@ function generate() {
 }
 .quick-fields {
   display: grid;
-  grid-template-columns: minmax(240px, 2fr) repeat(2, minmax(140px, 1fr)) auto;
+  grid-template-columns: minmax(240px, 2fr) repeat(2, minmax(140px, 1fr));
   gap: 12px;
   align-items: end;
   margin-top: 12px;
+}
+.quick-readable {
+  grid-column: 1 / -1;
 }
 .quick-fields :deep(.ant-form-item) {
   margin-bottom: 0;
