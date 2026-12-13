@@ -1,4 +1,4 @@
-// 只从专用库混合报表测试的标准输入接收已断言的虚构展示结果。
+// 只从专用库报表测试的标准输入接收已断言的虚构展示结果。
 import assert from 'node:assert/strict';
 import { chromium, expect } from '@playwright/test';
 import { createServer } from 'vite';
@@ -7,9 +7,20 @@ import { downloadRows, visibleRows } from './report-browser-table.mjs';
 const chunks = [];
 for await (const chunk of process.stdin) chunks.push(chunk);
 const stages = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-assert.deepEqual(stages.map((item) => item.stage), ['PREVIEW', 'REVIEW_PREVIEW', 'RUNTIME']);
+const files = process.argv[2] === '--files';
 const marker = stages[0].orgName;
-assert.match(marker, /^report-ext-[0-9a-f]{32}$/);
+if (files) {
+  assert.ok([2, 4].includes(stages.length));
+  for (let i = 0; i < stages.length; i += 2) {
+    assert.equal(stages[i].summary, false);
+    assert.equal(stages[i + 1].summary, true);
+    assert.equal(stages[i].scenario, stages[i + 1].scenario);
+    assert.deepEqual(stages[i].expectedIds, stages[i + 1].expectedIds);
+  }
+} else {
+  assert.deepEqual(stages.map((item) => item.stage), ['PREVIEW', 'REVIEW_PREVIEW', 'RUNTIME']);
+  assert.match(marker, /^report-ext-[0-9a-f]{32}$/);
+}
 const base = '/packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view';
 const entry = `
   import { createApp, h } from 'vue';
@@ -19,7 +30,7 @@ const entry = `
   window.renderReport = (fixture, dataset) => {
     app?.unmount();
     window.calls = [];
-    const saved = fixture.saved.filter((item) => item.dataset === dataset);
+    const saved = (fixture.saved ?? []).filter((item) => item.dataset === dataset);
     const page = dataset ? datasetPreviewPage(fixture.page, saved) : fixture.page;
     const query = async (id, parameters) => {
       window.calls.push({ id, parameters });
@@ -68,6 +79,27 @@ try {
   await page.goto(origin + '/mixed.html');
   await page.waitForFunction(() => typeof window.renderReport === 'function');
   for (const fixture of stages) {
+    if (files) {
+      assert.match(fixture.scenario, /^(role|public-self|public-all|shared-self|shared-all)$/);
+      step = fixture.scenario + (fixture.summary ? '/汇总' : '/明细');
+      const ids = [...fixture.expectedIds].sort();
+      assert.equal(ids.length, new Set(ids).size);
+      const columns = fixture.summary ? ['资源标识（计数）'] : ['资源标识', '创建时间'];
+      assert.deepEqual(fixture.page.components[0].columns, columns);
+      const expected = fixture.summary ? [[String(ids.length)]] : ids.map((id) => [id, fixture.created]);
+      const normalize = (rows) => rows.map((row) => row.map((cell, i) => i === 1 ? cell.replace(' ', 'T').replace(/(T\d{2}:\d{2})$/, '$1:00') : cell));
+      await page.evaluate((data) => window.renderReport(data, null), fixture);
+      const card = page.locator('.report-card');
+      await expect.poll(async () => normalize(await visibleRows(card))).toEqual(expected);
+      const [headers, ...rows] = await downloadRows(card, columns);
+      assert.deepEqual(headers, columns);
+      assert.deepEqual(normalize(rows), expected);
+      assert.deepEqual(await page.evaluate(() => window.calls), [
+        { id: 'table', parameters: {} }, { id: 'tableExport', parameters: {} },
+      ]);
+      console.log('MIXED_BROWSER PASS', step, ids.length);
+      continue;
+    }
     assert.equal(fixture.orgName, marker);
     for (const dataset of fixture.stage === 'PREVIEW' ? ['localOrg', 'managed', null] : [null]) {
       step = fixture.stage + '/' + (dataset ?? '完整页面');
