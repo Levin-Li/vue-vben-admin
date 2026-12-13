@@ -2,7 +2,7 @@ import type { ReportRuntimePage, ReportRuntimeResult } from '../report-runtime';
 
 import { describe, expect, it, vi } from 'vitest';
 
-import { createReportRuntime } from '../report-runtime';
+import { createReportRuntime, datasetPreviewPage } from '../report-runtime';
 
 const page: ReportRuntimePage = {
   title: '组织分析',
@@ -25,6 +25,26 @@ const page: ReportRuntimePage = {
     position: { x: 0, y: 0, width: 6, height: 4 },
   })),
 };
+
+it('单数据集预览保留整页必填和绑定参数，裁剪无关布局且不改原页面', () => {
+  const source: ReportRuntimePage = {
+    ...page,
+    parameters: [...page.parameters,
+      { ...page.parameters[0]!, key: 'unrelated', requiredForAll: false },
+      { ...page.parameters[0]!, key: 'bound', required: false, requiredForAll: false }],
+    layoutRows: [{ type: 'HORIZONTAL', id: 'row', children: [
+      { type: 'VERTICAL', id: 'other', children: [{ type: 'CHART', componentId: 'second' }] },
+      { type: 'CHART', componentId: 'first', weight: 3 },
+    ] }],
+  };
+  const original = JSON.stringify(source);
+  const result = datasetPreviewPage(source, [{ id: 'first', bindings: { orgId: 'bound' } }]);
+  expect(result.components.map((item) => item.id)).toEqual(['first']);
+  expect(result.parameters.map((item) => item.key)).toEqual(['org', 'bound']);
+  expect(result.layoutRows).toEqual([{ type: 'HORIZONTAL', id: 'row',
+    children: [{ type: 'CHART', componentId: 'first', weight: 3 }] }]);
+  expect(JSON.stringify(source)).toBe(original);
+});
 
 function deferred<T>() {
   let resolve!: (value: T) => void;

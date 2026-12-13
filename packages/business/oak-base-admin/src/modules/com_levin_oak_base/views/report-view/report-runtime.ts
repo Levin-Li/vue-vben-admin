@@ -32,6 +32,34 @@ export interface ReportRuntimePage {
   title: string;
 }
 
+/** 仅裁剪预览的展示结构，保留原始绑定、强制条件、列顺序和组件标识。 */
+export function datasetPreviewPage(page: ReportRuntimePage, saved: Pick<ReportComponent, 'id' | 'bindings'>[]): ReportRuntimePage {
+  const ids = new Set(saved.map((item) => item.id));
+  const components = page.components.filter((item) => ids.has(item.id));
+  const visible = new Set(components.map((item) => item.id));
+  const keys = new Set(saved.filter((item) => visible.has(item.id)).flatMap((item) => Object.values(item.bindings)));
+  for (const item of components) for (const key of item.parameterKeys ?? []) keys.add(key);
+
+  // 只复制仍含目标组件的分组，不在整页布局上原地删除节点。
+  function branches(nodes: ReportLayoutNode[]): ReportLayoutNode[] {
+    const selected: ReportLayoutNode[] = [];
+    for (const node of nodes) {
+      if (node.type === 'CHART') {
+        if (visible.has(node.componentId)) selected.push(node);
+      } else {
+        const children = branches(node.children);
+        if (children.length) selected.push({ ...node, children });
+      }
+    }
+    return selected;
+  }
+  return {
+    ...page, components,
+    layoutRows: page.layoutRows && branches(page.layoutRows),
+    parameters: page.parameters.filter((item) => (item.required && item.requiredForAll) || keys.has(item.key)),
+  };
+}
+
 export interface ReportRuntimeResult {
   snapshotId?: string;
   outputFieldIds?: null | string[];

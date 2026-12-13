@@ -47,7 +47,7 @@ const stubs = {
   Alert: { props: ['message'], template: '<div>{{ message }}</div>' },
   ReportRuntimeView: {
     props: ['page', 'query', 'exportComponent'],
-    template: '<div data-report>{{ page.title }}<slot name="actions" /></div>',
+    template: '<div data-report><span data-title>{{ page.title }}</span><slot name="actions" /></div>',
   },
   Button: { template: '<button @click="$emit(\'click\')"><slot /></button>' },
   AModal: { props: ['open', 'okButtonProps'], template: '<div v-if="open"><slot /><button data-submit :disabled="okButtonProps?.disabled" @click="$emit(\'ok\')">创建草稿</button><button data-cancel @click="$emit(\'cancel\')">取消</button></div>' },
@@ -80,6 +80,23 @@ describe('具体报表入口', () => {
     expect(wrapper.text()).not.toContain('复制为租户报表');
     expect(copyApi.capabilities).not.toHaveBeenCalled();
     wrapper.unmount(); resetReportTenantView();
+  });
+
+  it('没有页面参数也能按固定菜单重新打开，撤权后移除旧报表', async () => {
+    const wrapper = mount(ReportPage, { global: { stubs } });
+    await flushPromises();
+    const reopen = () => wrapper.findAll('button').find((button) => button.text().includes('重新打开报表'))!.trigger('click');
+    api.page.mockResolvedValueOnce({ ...page, title: '最新报表' });
+    await reopen();
+    await flushPromises();
+    expect(api.page).toHaveBeenLastCalledWith('report-1');
+    expect(wrapper.get('[data-report]').text()).toContain('最新报表');
+    api.page.mockRejectedValueOnce(new Error('不可用'));
+    await reopen();
+    await flushPromises();
+    expect(wrapper.find('[data-report]').exists()).toBe(false);
+    expect(wrapper.text()).toContain('报表不可用或当前账号无权访问');
+    wrapper.unmount();
   });
 
   it('组织范围切换时清除旧报表并重新加载', async () => {
@@ -192,7 +209,7 @@ describe('具体报表入口', () => {
     const wrapper = mount(ReportPage, { global: { stubs } });
     await flushPromises();
     expect(api.page).toHaveBeenCalledWith('report-1');
-    expect(wrapper.get('[data-report]').text()).toBe('销售报表');
+    expect(wrapper.get('[data-title]').text()).toBe('销售报表');
     expect(wrapper.text()).not.toContain('复制为租户报表');
     route.meta.fixedQuery.reportId = '';
     await flushPromises();
@@ -222,7 +239,7 @@ describe('具体报表入口', () => {
     const wrapper = mount(ReportPage, { global: { stubs } });
     user.userInfo.id = 'user-2';
     await flushPromises();
-    expect(wrapper.get('[data-report]').text()).toBe('销售报表');
+    expect(wrapper.get('[data-title]').text()).toBe('销售报表');
     resolve({ ...page, title: '过期报表' });
     await flushPromises();
     expect(wrapper.text()).not.toContain('过期报表');

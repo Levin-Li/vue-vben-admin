@@ -37,6 +37,7 @@ import { isReportRateLimited } from '../../api/report-rate-limit';
 import { menuService } from '../../api/menu-service';
 import { ReportMenuService } from '../../api/report-menu-service';
 import { ReportPreviewService } from '../../api/report-preview-service';
+import { datasetPreviewPage } from '../report-view/report-runtime';
 import ReportRuntimeView from '../report-view/report-runtime-view.vue';
 import ReportDesignEditor from './report-design-editor.vue';
 import { newReportDesign, validateReportDesign } from './report-design';
@@ -494,17 +495,13 @@ async function openPreview(row: ReportManagementSummary, datasetId?: string) {
       return;
     let selectedPage = page;
     if (datasetComponents) {
-      const components = datasetComponents;
-      const ids = new Set(components.map((item) => item.id));
-      const selected = page.components.filter((item) => ids.has(item.id));
-      if (!selected.length) {
+      const preview = datasetPreviewPage(page, datasetComponents);
+      if (!preview.components.length) {
         closePreview();
         message.warning('已保存草稿中该数据集没有可预览的组件，请先添加组件并保存');
         return;
       }
-      const bound = new Set(components.flatMap((item) => Object.values(item.bindings)));
-      selectedPage = { ...page, components: selected,
-        parameters: page.parameters.filter((item) => item.required || bound.has(item.key)) };
+      selectedPage = preview;
     }
     previewVersion.value = version;
     previewPage.value = selectedPage;

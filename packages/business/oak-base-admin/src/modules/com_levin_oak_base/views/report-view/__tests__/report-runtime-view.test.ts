@@ -347,7 +347,7 @@ describe('报表运行页面', () => {
     await wrapper.get('[data-export-confirm]').trigger('click');
     await flushPromises();
     expect(excel.build).not.toHaveBeenCalled();
-    expect(error).toHaveBeenCalledWith('报表已更新，请刷新后重新导出');
+    expect(error).toHaveBeenCalledWith('报表已更新，请重新打开报表后再导出');
     error.mockRestore();
     wrapper.unmount();
   });

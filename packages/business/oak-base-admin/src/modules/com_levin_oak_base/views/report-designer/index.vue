@@ -24,6 +24,7 @@ import ReportDesignEditor from '../report-center/report-design-editor.vue';
 import { newReportDesign, validateReportDesign } from '../report-center/report-design';
 import { reconcileSavedScopeConditions } from '../report-center/report-scope-conditions';
 import { canCopyScopeConditions, copySharedDataset, referenceSharedDataset } from './shared-dataset-copy';
+import { datasetPreviewPage } from '../report-view/report-runtime';
 import ReportRuntimeView from '../report-view/report-runtime-view.vue';
 
 const route = useRoute();
@@ -348,12 +349,13 @@ async function preview(datasetId?: string) {
     if (serial !== previewGeneration) return;
     if (datasetId && !components?.length) previewDataset.value = datasetId;
     if (components?.length) {
-      const ids = new Set(components.map((item) => item.id));
-      const bound = new Set(components.flatMap((item) => Object.values(item.bindings)));
-      const selected = page.components.filter((item) => ids.has(item.id));
-      if (!selected.length) { closePreview(); message.warning('已保存草稿中该数据集没有可预览的组件，请先添加组件并保存'); return; }
-      previewPage.value = { ...page, components: selected,
-        parameters: page.parameters.filter((item) => item.required || bound.has(item.key)) };
+      const preview = datasetPreviewPage(page, components);
+      if (!preview.components.length) {
+        closePreview();
+        message.warning('已保存草稿中该数据集没有可预览的组件，请先添加组件并保存');
+        return;
+      }
+      previewPage.value = preview;
     } else previewPage.value = page;
     previewVersion.value = version;
   } catch (cause) { if (serial === previewGeneration) { closePreview(); notifyApiErrorOnce(cause); } }

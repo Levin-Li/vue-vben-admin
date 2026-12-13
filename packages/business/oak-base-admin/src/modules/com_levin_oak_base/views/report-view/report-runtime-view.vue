@@ -99,11 +99,11 @@ async function exportReport() {
     const selection = state.value.selections[component.id];
     const result = selection ? await props.exportComponent(component.id, parameters, selection) : await props.exportComponent(component.id, parameters);
     if (serial !== exportGeneration || snapshot !== JSON.stringify({ ...state.value.parameters, ...state.value.localParameters[component.id] })) return;
-    if (props.page.snapshotId && result.snapshotId !== props.page.snapshotId) throw new Error('报表已更新，请刷新后重新导出');
+    if (props.page.snapshotId && result.snapshotId !== props.page.snapshotId) throw new Error('报表已更新，请重新打开报表后再导出');
     if ((component.outputFieldIds != null && JSON.stringify(result.outputFieldIds) !== JSON.stringify(component.outputFieldIds))
       || JSON.stringify(result.columns) !== JSON.stringify(component.columns)
       || result.rows.some((row) => !Array.isArray(row) || row.length !== result.columns.length)) {
-      throw new Error('报表已更新，请刷新后重新导出');
+      throw new Error('报表已更新，请重新打开报表后再导出');
     }
     const fields = selected.map((field) => ({ key: `c${field.index}`, label: field.title, type: 'text' as const }));
     const records = result.rows.map((row) => Object.fromEntries(row.map((value, index) => [`c${index}`, value])));
@@ -119,7 +119,7 @@ async function exportReport() {
     exportTarget.value = undefined;
     message.success('报表导出成功');
   } catch (error) {
-    if (serial === exportGeneration) message.error(error instanceof ReportExportTextError || error instanceof Error && error.message === '报表已更新，请刷新后重新导出'
+    if (serial === exportGeneration) message.error(error instanceof ReportExportTextError || error instanceof Error && error.message === '报表已更新，请重新打开报表后再导出'
       ? error.message : getApiErrorMessage(error));
   } finally {
     if (serial === exportGeneration) exporting.value = false;
