@@ -426,6 +426,9 @@ describe('共享数据集管理页面', () => {
     try {
       const vm = wrapper.vm as unknown as { detail: (row: unknown) => Promise<void>; confirmDelete: (draft: unknown) => void; selected: unknown };
       await vm.detail({ id: 'd1', tenantId: 'tenant-1' }); vm.confirmDelete(vm.selected);
+      expect(confirm.mock.calls[0]![0].title).toBe('删除数据集“数据集”？');
+      expect(confirm.mock.calls[0]![0].content).toContain('所属租户：tenant-1。定义版本：7。');
+      expect(api.delete).not.toHaveBeenCalled();
       await confirm.mock.calls[0]![0].onOk?.(() => {});
       expect(api.delete).toHaveBeenCalledWith({ id: 'd1', tenantId: 'tenant-1', expectedLock: 4, expectedDefinitionVersion: 7 });
     } finally { confirm.mockRestore(); wrapper.unmount(); }
@@ -457,13 +460,15 @@ describe('共享数据集管理页面', () => {
   });
   it('确认期间撤权或切换组织不得删除旧对象', async () => {
     api.draft.mockResolvedValue({ id: 'd1', name: '共享', optimisticLock: 4, definitionVersion: 7, supportEvents: ['删除'], definition: {} });
-    const confirm = vi.spyOn(Modal, 'confirm').mockImplementation(() => ({ destroy() {}, update() {} }));
+    const destroy = vi.fn();
+    const confirm = vi.spyOn(Modal, 'confirm').mockImplementation(() => ({ destroy, update() {} }));
     const wrapper = mount(Page, { global: { stubs } }); await flushPromises();
     const vm = wrapper.vm as unknown as { detail: (row: unknown) => Promise<void>; confirmDelete: (draft: unknown) => void; selected: unknown };
     await vm.detail({ id: 'd1' }); vm.confirmDelete(vm.selected);
     permissions.deleteAllowed = false; await confirm.mock.calls[0]![0].onOk?.(() => {});
     expect(api.delete).not.toHaveBeenCalled();
-    permissions.deleteAllowed = true; vm.confirmDelete(vm.selected); setCurrentGlobalOrgId('other-org');
+    permissions.deleteAllowed = true; vm.confirmDelete(vm.selected); destroy.mockClear(); setCurrentGlobalOrgId('other-org');
+    expect(destroy).toHaveBeenCalledTimes(1);
     await confirm.mock.calls[1]![0].onOk?.(() => {});
     expect(api.delete).not.toHaveBeenCalled();
     confirm.mockRestore(); wrapper.unmount();

@@ -1,0 +1,154 @@
+// 仅供专用库测试。实际数据集页面和 API 请求通过进程管道与同一个回滚事务交互。
+import assert from 'node:assert/strict';
+import { createInterface } from 'node:readline';
+import { chromium, expect } from '@playwright/test';
+import { createServer } from 'vite';
+
+const entry = `
+import '/packages/business/oak-base-admin/node_modules/ant-design-vue/dist/reset.css';
+import '/packages/runtime/src/vendor/styles/index.ts';
+import '/packages/runtime/src/vendor/styles/antd/index.css';
+import { createApp, h } from 'vue';
+import { createPinia } from 'pinia';
+import { createMemoryHistory, createRouter, RouterView } from 'vue-router';
+import { initPreferences } from '/packages/@core/foundation/src/vendor/preferences/index.ts';
+import { useUserStore } from '/packages/runtime/src/vendor/stores/modules/user';
+import { useAccessStore } from '/packages/runtime/src/vendor/stores/modules/access';
+import { setAdminFrameworkRuntime } from '/packages/business/admin-framework/src/framework-commons/runtime';
+import { registerDataAttrStaticContract, initializeDataAttrFieldGrants } from '/packages/business/admin-framework/src/framework-commons/data-attr-policy';
+import contract from '/packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-data-attr-contract.json';
+import Shared from '/packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-shared-dataset/index.vue';
+import { ConfigProvider } from 'ant-design-vue';
+
+await initPreferences({ namespace: 'report-dataset-fixture' });
+registerDataAttrStaticContract(contract);
+initializeDataAttrFieldGrants({version: 1, allowed: []});
+const request = async (url, options = {}) => {
+  if (url.includes('/ReportDataset/')) {
+    const reply = await window.datasetRequest(url.split('/').pop(), options.data || {});
+    if (reply.conflict) throw { response: { status: 409, data: { msg: reply.conflict } } };
+    return reply.data;
+  }
+  if (url.endsWith('/Tenant/list')) return { items: [{ id: window.fixtureTenant, name: '验收租户' }], totals: 1 };
+  return [];
+};
+setAdminFrameworkRuntime({ requestClient: { request, get: request, post: (url, data) => request(url, {data}) } });
+const pinia = createPinia();
+const path = '/clob/V1/ReportDataset';
+const router = createRouter({ history: createMemoryHistory(), routes: [{path: '/', redirect: path}, {path, component: Shared}] });
+const app = createApp({ render: () => h(ConfigProvider, null, () => h(RouterView)) }).use(pinia).use(router);
+useUserStore(pinia).setUserInfo({id:'fixture',userId:'fixture',username:'fixture',realName:'验收用户',roleList:['R_PLATFORM_SA'],isSuperAdmin:true,isPlatformUser:true});
+useAccessStore(pinia).setAccessCodes([]);
+await router.push(path);
+await router.isReady();
+app.mount('#app');
+`;
+const input = createInterface({ input: process.stdin })[Symbol.asyncIterator]();
+async function read() {
+  const line = await input.next();
+  if (line.done) throw new Error('验收进程已关闭');
+  return JSON.parse(line.value);
+}
+const { tenant } = await read();
+assert.ok(tenant);
+const server = await createServer({
+  configFile: 'report-center-preview/vite.config.mts', logLevel: 'error',
+  server: { host: '127.0.0.1', port: 5198, strictPort: true, open: false },
+  plugins: [{
+    name: 'report-selected-dataset',
+    configureServer(vite) {
+      vite.middlewares.use('/selected.html', (_req, res) => {
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.end('<!doctype html><link rel="icon" href="data:,"><div id="app"></div><script type="module" src="/selected.js"></script>');
+      });
+    },
+    resolveId(id) { if (id === '/selected.js') return id; },
+    load(id) { if (id === '/selected.js') return entry; },
+  }],
+});
+let browser;
+let step = 'startup';
+try {
+  await server.listen();
+  const origin = 'http://127.0.0.1:5198';
+  browser = await chromium.launch({
+    executablePath: process.env.REPORT_CHROME_PATH, args: ['--disable-background-networking'],
+  });
+  const page = await browser.newPage({ viewport: {width: 1550, height: 1000} });
+  page.setDefaultTimeout(15000);
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.name));
+  page.on('response', r => { if (r.status() >= 400) errors.push(r.status()); });
+  page.on('console', m => { if (m.type() === 'error') errors.push('console'); });
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin) return route.abort();
+    if (url.pathname === '/UiSetting/use/resolve') return route.fulfill({json: {code: 0, data: []}});
+    if (url.pathname === '/rbac/loadUserAndOrgById')
+      return route.fulfill({json: {code: 0, data: {users: [], orgs: []}}});
+    return route.continue();
+  });
+  await page.addInitScript(value => { window.fixtureTenant = value; }, tenant);
+  let deletes = 0;
+  let name;
+  await page.exposeFunction('datasetRequest', async (op, data) => {
+    if (op === 'siteTenantViewAvailable') return {data: false};
+    if (op === 'list' && !data.tenantId) return {data: {items: [], totals: 0, pageIndex: 1, pageSize: 20}};
+    assert.ok(['list', 'draft', 'delete'].includes(op));
+    assert.equal(data.tenantId, tenant);
+    if (op === 'delete') deletes++;
+    console.log('REQUEST ' + JSON.stringify({op, data}));
+    const reply = await read();
+    if (op === 'list' && reply.data.items.length) name = reply.data.items[0].name;
+    return reply;
+  });
+  await page.goto(origin + '/selected.html', {timeout: 90000});
+  const selector = page.locator('.ant-select').filter({hasText: '请选择所属租户'}).first();
+  await selector.click();
+  await page.locator('.ant-select-dropdown:visible').getByText('验收租户', {exact:true}).click();
+  console.log('READY');
+  step = 'list';
+  await page.getByRole('button', {name: /^查\s*询$/}).first().click();
+  const flow = page.getByText('流程操作', {exact:true}).first();
+  const modal = page.locator('.ant-modal:visible').filter({hasText:'数据集流程'});
+  const remove = modal.getByRole('button', {name:'删除数据集', exact:true});
+  await flow.click();
+  step = 'historical-scope';
+  await expect(modal).toBeVisible();
+  await expect(remove).toHaveCount(0);
+  await modal.locator('.ant-modal-close').click();
+  await expect(modal).toHaveCount(0);
+  await flow.click();
+  step = 'cancel';
+  const confirmation = page.locator('.ant-modal-confirm:visible');
+  await remove.click();
+  await expect(confirmation).toContainText(name);
+  await expect(confirmation).toContainText(tenant);
+  await expect(confirmation).toContainText('定义版本：2');
+  await confirmation.getByRole('button', {name:/取\s*消/}).click();
+  await expect(confirmation).toHaveCount(0);
+  assert.equal(deletes, 0);
+  step = 'referenced';
+  await remove.click();
+  await confirmation.getByRole('button', {name:/删\s*除/}).click();
+  await expect(page.getByText('数据集已被报表使用，不能删除',{exact:true})).toBeVisible();
+  await expect(confirmation).toHaveCount(0);
+  await expect(modal).toContainText(name);
+  assert.equal(deletes, 1);
+  step = 'unreferenced';
+  await remove.click();
+  await confirmation.getByRole('button', {name:/删\s*除/}).click();
+  await expect(page.getByText('数据集已删除',{exact:true})).toBeVisible();
+  await expect(modal).toHaveCount(0);
+  await expect(page.locator('tbody').getByText(name,{exact:true})).toHaveCount(0);
+  assert.equal(deletes, 2);
+  assert.deepEqual(errors, []);
+  console.log('PASS');
+} catch (error) {
+  console.log('FAIL ' + step + ' ' + error.name);
+  process.exitCode = 1;
+} finally {
+  await browser?.close();
+  await server.close();
+  await input.return();
+}

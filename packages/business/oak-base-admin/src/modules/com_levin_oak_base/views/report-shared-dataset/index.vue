@@ -73,8 +73,14 @@ const loadTenantOptions: typeof tenantOptionsLoader = async (keyword) => {
   for (const option of options) if (option.value != null && option.label != null) tenantNames.set(String(option.value), String(option.label));
   return options;
 };
-watch(selected, () => { selectionRevision += 1; }, { flush: 'sync' });
-onBeforeUnmount(() => { generation += 1; editRequest += 1; deleteSequence += 1; });
+let deleteDialog: ReturnType<typeof Modal.confirm> | undefined;
+function closeDeleteDialog() {
+  const dialog = deleteDialog;
+  deleteDialog = undefined;
+  dialog?.destroy();
+}
+watch(selected, () => { selectionRevision += 1; closeDeleteDialog(); }, { flush: 'sync' });
+onBeforeUnmount(() => { generation += 1; editRequest += 1; deleteSequence += 1; closeDeleteDialog(); });
 const externalContextKey = ref('scope-0');
 // 捕获当前草稿的租户，旧请求不得借用切换后的目标范围。
 const updateExternalProvider = computed<ReportExternalSourceProvider>(() => {
@@ -233,6 +239,7 @@ async function load() {
 }
 // 流程、设计和历史共用选择序号。点击新行时立即废弃旧请求及旧确认。
 function beginSelection() {
+  closeDeleteDialog();
   const serial = generation;
   const revision = ++selectionRevision;
   return () => serial === generation && revision === selectionRevision;
@@ -405,8 +412,14 @@ function confirmDelete(draft: SharedDatasetDraft) {
   const target = { id: draft.id, expectedLock: draft.optimisticLock, expectedDefinitionVersion: draft.definitionVersion, tenantId: draft.tenantId, selectionRevision };
   if (deleting.value || !isDeleteTargetCurrent(target)) return;
   const serial = generation;
-  Modal.confirm({ title: '删除数据集？', content: '如果报表草稿、发布版本或历史仍引用此数据集，将无法删除。',
-    okText: '删除', okType: 'danger', onOk: () => deleteSelected(target, serial) });
+  const tenantName = target.tenantId && tenantNames.get(target.tenantId);
+  const owner = target.tenantId ? (tenantName ? `${tenantName}（${target.tenantId}）` : target.tenantId) : '平台公共';
+  closeDeleteDialog();
+  const dialog = Modal.confirm({ title: `删除数据集“${draft.name}”？`, cancelText: '取消',
+    content: `所属租户：${owner}。定义版本：${target.expectedDefinitionVersion}。如果报表草稿、发布版本或历史仍引用此数据集，将无法删除。`,
+    okText: '删除', okType: 'danger', onOk: () => deleteSelected(target, serial),
+    afterClose: () => { if (deleteDialog === dialog) deleteDialog = undefined; } });
+  deleteDialog = dialog;
 }
 // 关闭编辑器时废弃未完成的目录请求，避免旧能力污染下次打开。
 function closeEditor() {
