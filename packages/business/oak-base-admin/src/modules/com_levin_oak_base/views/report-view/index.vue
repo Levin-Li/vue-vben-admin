@@ -83,6 +83,21 @@ function setCopyOrg(value: UserOrgSelectorModelValue) {
   copyOrg.value = typeof value === 'string' ? value : '';
 }
 
+// 只有已知版本冲突才能确认没有创建草稿，连接中断等情况需先核对列表。
+function copyVersionRejected(error: unknown) {
+  if (!error || typeof error !== 'object') return false;
+  const value = error as {
+    status?: unknown;
+    httpStatusCode?: unknown;
+    msg?: unknown;
+    response?: { status?: unknown; data?: { httpStatusCode?: unknown; msg?: unknown } };
+  };
+  const body = value.response ? value.response.data : value;
+  const status = value.response?.status ?? value.status;
+  return (status === undefined || status === 409) && body?.httpStatusCode === 409
+    && (body.msg === '报表状态或版本已变化，请重新读取' || body.msg === '数据源状态或版本已变化');
+}
+
 async function copyReport() {
   if (copying.value || copyUncertain.value || !canCopy.value || !reportId.value) return;
   if (!copyName.value.trim()) return void message.warning('请填写报表名称');
@@ -99,7 +114,7 @@ async function copyReport() {
     copyOpen.value = false;
     message.success('已创建报表草稿，请前往报表中心配置菜单并发布');
   } catch (cause) {
-    if (isReportRateLimited(cause)) delete uncertainCopies.value[submittedKey];
+    if (isReportRateLimited(cause) || copyVersionRejected(cause)) delete uncertainCopies.value[submittedKey];
     if (serial === generation) notifyApiErrorOnce(cause);
   } finally {
     copying.value = false;

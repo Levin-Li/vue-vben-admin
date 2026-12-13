@@ -305,8 +305,29 @@ describe('具体报表入口', () => {
     wrapper.unmount();
   });
 
+  it('明确版本冲突不自动重试，保留当前输入并允许手动提交', async () => {
+    api.page.mockResolvedValue({ ...page, global: true });
+    copyApi.copy.mockRejectedValueOnce({
+      response: { status: 409, data: { httpStatusCode: 409, msg: '报表状态或版本已变化，请重新读取' } },
+    });
+    const wrapper = mount(ReportPage, { global: { stubs } });
+    try {
+      await flushPromises();
+      await wrapper.get('button').trigger('click');
+      await wrapper.get('input').setValue('租户月报');
+      await wrapper.get('[data-submit]').trigger('click');
+      await flushPromises();
+      expect(copyApi.copy).toHaveBeenCalledTimes(1);
+      expect(wrapper.text()).not.toContain('复制结果尚未确认');
+      expect(wrapper.get('[data-submit]').attributes('disabled')).toBeUndefined();
+      expect((wrapper.get('input').element as HTMLInputElement).value).toBe('租户月报');
+    } finally { wrapper.unmount(); }
+  });
+
   it.each([
     { reason: '连接中断', failure: () => new Error('连接中断') },
+    { reason: '未知冲突', failure: () => ({ response: { status: 409, data: { httpStatusCode: 409, msg: '未知' } } }) },
+    { reason: '状态矛盾', failure: () => ({ response: { status: 503, data: { httpStatusCode: 409, msg: '数据源状态或版本已变化' } } }) },
     { reason: '503 响应', failure: () => ({ response: { status: 503, data: { msg: '报表写入暂不可用' } } }) },
   ])('复制遇到$reason后保留输入并阻止重复提交，切换主体互不影响', async ({ failure }) => {
     api.page.mockResolvedValue({ ...page, global: true });
