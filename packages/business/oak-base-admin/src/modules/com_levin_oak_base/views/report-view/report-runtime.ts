@@ -56,7 +56,8 @@ export function datasetPreviewPage(page: ReportRuntimePage, saved: Pick<ReportCo
   return {
     ...page, components,
     layoutRows: page.layoutRows && branches(page.layoutRows),
-    parameters: page.parameters.filter((item) => (item.required && item.requiredForAll) || keys.has(item.key)),
+    // 旧版缺少整页必填标记时保留必填输入，避免旧接口等待无法填写的参数。
+    parameters: page.parameters.filter((item) => (item.required && item.requiredForAll !== false) || keys.has(item.key)),
   };
 }
 
