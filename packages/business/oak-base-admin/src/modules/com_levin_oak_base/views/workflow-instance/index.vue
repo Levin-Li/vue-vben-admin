@@ -15,7 +15,6 @@ import { useUserStore } from '@vben/runtime/stores';
 import { UserOrgSelector } from '@levin/admin-framework';
 import { useRbacAccess } from '@levin/admin-framework/framework-commons/rbac-access';
 import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
-import { usePageOrgSummary } from '../use-page-org-summary';
 import CrudPage from '@levin/admin-framework/framework-commons/shared/dynamic-crud-page.vue';
 import {
   WorkflowInstanceOperations,
@@ -41,6 +40,8 @@ import {
   workflowOperationPermissions,
   workflowRuntimeService,
 } from '../../api/workflow-runtime-service';
+import { usePageOrgSummary } from '../use-page-org-summary';
+import AttentionPanel from './attention-panel.vue';
 import {
   createWorkflowInstanceCrudConfig,
   workflowInstanceStatusLabel as statusLabel,
@@ -107,8 +108,10 @@ const executeOperation = (
 ) => workflowRuntimeService[action](command);
 async function operationCompleted() {
   const instanceId = selected.value?.instanceId;
+  const scope = scopeKey.value;
   await crudPage.value?.reload();
-  if (instanceId) await viewInstance(instanceId);
+  if (instanceId && scope === scopeKey.value && !selected.value)
+    await viewInstance(instanceId);
 }
 const scopeKey = computed(() =>
   JSON.stringify([
@@ -190,6 +193,8 @@ async function listInstances(params: Record<string, unknown> = {}) {
       typeof params.keyword === 'string'
         ? params.keyword.trim() || undefined
         : undefined,
+    attention:
+      typeof params.attention === 'string' ? params.attention : undefined,
     status: typeof params.status === 'string' ? params.status : undefined,
     definitionId:
       typeof params.definitionId === 'string' ? params.definitionId : undefined,
@@ -301,6 +306,10 @@ onBeforeUnmount(() => {
       <Spin :spinning="detailLoading">
         <Alert v-if="detailError" type="error" :message="detailError" />
         <div v-if="selected">
+          <AttentionPanel
+            :reasons="selected.attentionReasons"
+            @refresh="operationCompleted"
+          />
           <Descriptions bordered :column="2">
             <DescriptionsItem label="流程">
               {{ selected.definitionName || '—' }}
@@ -322,7 +331,14 @@ onBeforeUnmount(() => {
               {{ selected.tenantId }}
             </DescriptionsItem>
             <DescriptionsItem v-if="selected.orgId" label="业务组织">
-              <Tooltip :title="selected.orgId"><span tabindex="0" :class="{ 'line-through': organizationSummary.disabled }">{{ organizationSummary.label }}</span></Tooltip>
+              <Tooltip :title="selected.orgId">
+                <span
+                  tabindex="0"
+                  :class="{ 'line-through': organizationSummary.disabled }"
+                >
+                  {{ organizationSummary.label }}
+                </span>
+              </Tooltip>
             </DescriptionsItem>
             <DescriptionsItem label="执行状态">
               {{ statusLabel(selected.executionStatus || selected.status) }}

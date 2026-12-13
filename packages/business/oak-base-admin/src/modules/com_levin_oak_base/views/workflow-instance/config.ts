@@ -8,6 +8,7 @@ import { buildApiMethodPermissions } from '@levin/admin-framework/framework-comm
 import { OAK_BASE_API_MODULE } from '../../api/_module';
 import { workflowManagementService } from '../../api/workflow-management-service';
 import { workflowRuntimeService } from '../../api/workflow-runtime-service';
+import { attentionDetails, attentionOptions } from './attention';
 
 // 管理入口分别登记查询、详情及受控运行命令，不提供引擎维护入口。
 export const pageMeta = {
@@ -121,6 +122,17 @@ export function createWorkflowInstanceCrudConfig(options: {
         detail: false,
       },
       {
+        key: 'attention',
+        label: '需关注事项',
+        type: 'select',
+        options: attentionOptions,
+        placeholder: '不限',
+        search: true,
+        table: false,
+        form: false,
+        detail: false,
+      },
+      {
         key: 'status',
         label: '执行状态',
         type: 'select',
@@ -156,6 +168,18 @@ export function createWorkflowInstanceCrudConfig(options: {
         form: false,
         sortable: false,
         width: 240,
+      },
+      {
+        key: 'attentionReasons',
+        label: '需关注事项',
+        table: true,
+        form: false,
+        sortable: false,
+        width: 230,
+        tableValue: (record) =>
+          attentionDetails(record.attentionReasons)
+            .map((item) => item.label)
+            .join('、') || '—',
       },
       {
         key: 'executionStatus',

@@ -13,11 +13,13 @@ import { OAK_BASE_API_MODULE } from './_module';
 import { prepareWorkflowRequestScope } from './workflow-request-service';
 
 export interface WorkflowManagedInstance extends WorkflowInstanceView {
+  attentionReasons?: string[];
   definitionId?: string;
   definitionName?: string;
 }
 
 export interface WorkflowManagementQuery {
+  attention?: string;
   cursor?: string;
   definitionId?: string;
   keyword?: string;

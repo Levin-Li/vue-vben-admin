@@ -234,6 +234,49 @@ describe('管理侧运行实例', () => {
     wrapper.unmount();
   });
 
+  it('需关注事项作为服务端查询条件，按原有账号范围翻页', async () => {
+    const wrapper = mountPage();
+    await flushPromises();
+    const config = wrapper.getComponent(CrudPage).props('config');
+    const field = config.fields.find((entry) => entry.key === 'attention');
+    expect(field?.search).toBe(true);
+    expect(field?.options).toContainEqual({
+      label: '交接待核对',
+      value: 'Handover',
+    });
+    await config.apiService?.list?.({ attention: 'Handover', cursor: 'next' });
+    expect(state.instances).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        attention: 'Handover',
+        cursor: 'next',
+        tenantId: 't1',
+      }),
+    );
+    wrapper.unmount();
+  });
+
+  it('列表显示同一单据的多个问题，详情刷新后清除已恢复的提示', async () => {
+    const attentionReasons = ['Handover', 'Overdue'];
+    state.instances.mockResolvedValueOnce({
+      ...page,
+      items: [{ ...row, attentionReasons }],
+    });
+    state.instance.mockResolvedValueOnce({ ...row, attentionReasons });
+    const wrapper = mountPage();
+    await flushPromises();
+    expect(wrapper.text()).toContain('交接待核对');
+    expect(wrapper.text()).toContain('审批已超期');
+    await button(wrapper, '查看实例').trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('请核对接手人');
+    expect(wrapper.text()).toContain('联系当前审批人');
+    await button(wrapper, '刷新处理情况').trigger('click');
+    await flushPromises();
+    expect(state.instance).toHaveBeenCalledTimes(2);
+    expect(wrapper.text()).not.toContain('请核对接手人');
+    wrapper.unmount();
+  });
+
   it('前后翻页携带服务端游标且查询重置到第一页', async () => {
     state.instances.mockResolvedValueOnce({
       ...page,
