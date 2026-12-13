@@ -1,13 +1,16 @@
-// 仅供专用库测试。实际数据集和数据源管理页面通过进程管道调用测试服务。
+// 仅供专用库测试。实际报表运行页、数据集和数据源管理页面通过进程管道调用测试服务。
 import assert from 'node:assert/strict';
 import { createInterface } from 'node:readline';
 import { chromium, expect } from '@playwright/test';
 import { createServer } from 'vite';
 
+import { publicationEntry, verifyPublication } from './verify-tenant-publication.mjs';
+
+const publication = process.argv[2] === '--publication';
 const sourceMode = process.argv[2] === '--source';
 const resource = sourceMode ? 'ReportDataSource' : 'ReportDataset';
 const view = sourceMode ? 'report-data-source' : 'report-shared-dataset';
-const entry = `
+const imports = `
 import '/packages/business/oak-base-admin/node_modules/ant-design-vue/dist/reset.css';
 import '/packages/runtime/src/vendor/styles/index.ts';
 import '/packages/runtime/src/vendor/styles/antd/index.css';
@@ -20,9 +23,11 @@ import { useAccessStore } from '/packages/runtime/src/vendor/stores/modules/acce
 import { setAdminFrameworkRuntime } from '/packages/business/admin-framework/src/framework-commons/runtime';
 import { registerDataAttrStaticContract, initializeDataAttrFieldGrants } from '/packages/business/admin-framework/src/framework-commons/data-attr-policy';
 import contract from '/packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-data-attr-contract.json';
-import Management from '/packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/${view}/index.vue';
 import { ConfigProvider } from 'ant-design-vue';
 
+`;
+const entry = imports + (publication ? publicationEntry : `
+import Management from '/packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/${view}/index.vue';
 await initPreferences({ namespace: 'report-dataset-fixture' });
 registerDataAttrStaticContract(contract);
 initializeDataAttrFieldGrants({version: 1, allowed: []});
@@ -49,7 +54,7 @@ useAccessStore(pinia).setAccessCodes(sourceMode ? [
 await router.push(path);
 await router.isReady();
 app.mount('#app');
-`;
+`);
 const input = createInterface({ input: process.stdin })[Symbol.asyncIterator]();
 async function read() {
   const line = await input.next();
@@ -96,6 +101,23 @@ try {
     return route.continue();
   });
   await page.addInitScript(value => { window.fixtureTenant = value; }, tenant);
+  if (publication) {
+    await verifyPublication(page, origin, read, value => { step = value; });
+  } else {
+    await verifyManagement(page, origin);
+  }
+  assert.deepEqual(errors, []);
+  console.log('PASS');
+} catch (error) {
+  console.log('FAIL ' + step + ' ' + error.name + ' ' + errors.slice(0, 4).join(','));
+  process.exitCode = 1;
+} finally {
+  await browser?.close();
+  await server.close();
+  await input.return();
+}
+
+async function verifyManagement(page, origin) {
   let deletes = 0;
   let name;
   let version;
@@ -185,13 +207,4 @@ try {
     await expect(page.locator('tbody').getByText(name,{exact:true})).toHaveCount(0);
   }
   assert.equal(deletes, 2);
-  assert.deepEqual(errors, []);
-  console.log('PASS');
-} catch (error) {
-  console.log('FAIL ' + step + ' ' + error.name + ' ' + errors.slice(0, 4).join(','));
-  process.exitCode = 1;
-} finally {
-  await browser?.close();
-  await server.close();
-  await input.return();
 }
