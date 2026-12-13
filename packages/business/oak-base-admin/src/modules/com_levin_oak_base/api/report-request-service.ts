@@ -4,8 +4,6 @@ import { computed, ref } from 'vue';
 
 // 默认公共视角。站点视角只发送固定标识，租户由服务端可信站点信息推导。
 const siteTenantView = ref(false);
-// 外部数据集全链路及权限验收完成前不开放设计器入口。
-export const REPORT_EXTERNAL_DATASET_UI_READY = false;
 const viewBlockers = new Set<() => boolean>();
 export const reportTenantViewRevision = ref(0);
 export const reportTenantView = computed(() => siteTenantView.value);

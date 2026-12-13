@@ -14,7 +14,7 @@ import { buildApiMethodPermissions } from '@levin/admin-framework/framework-comm
 import { Alert, Button, Input, message, Modal, Spin } from 'ant-design-vue';
 
 import { ReportDefinitionManagementService } from '../../api/report-definition-management-service';
-import { registerReportTenantViewBlocker, REPORT_EXTERNAL_DATASET_UI_READY, reportTenantView, reportTenantViewRevision, resetReportTenantView } from '../../api/report-request-service';
+import { registerReportTenantViewBlocker, reportTenantView, reportTenantViewRevision, resetReportTenantView } from '../../api/report-request-service';
 import { ReportPreviewService } from '../../api/report-preview-service';
 import { reportSharedDatasetService as sharedDatasets } from '../../api/report-shared-dataset-service';
 import { reportDataSourceService } from '../../api/report-data-source-service';
@@ -240,7 +240,8 @@ async function load() {
     if (serial !== generation || inactive) return;
     previewAvailable.value = capabilities.savedPreviewEnabled === true;
     siteLocalSharedEnabled.value = capabilities.siteLocalSharedEnabled === true;
-    externalDatasetAvailable.value = REPORT_EXTERNAL_DATASET_UI_READY && capabilities.externalDatasetAvailable === true;
+    // 以服务端能力为入口；来源目录、保存与查询仍由后端逐次授权。
+    externalDatasetAvailable.value = capabilities.externalDatasetAvailable === true;
     selectedTenantExternalAvailable.value = capabilities.selectedTenantExternalAvailable === true;
     const rawExternalTypes: unknown = capabilities.externalDatasetTypes;
     externalDatasetTypes.value = Array.isArray(rawExternalTypes)
