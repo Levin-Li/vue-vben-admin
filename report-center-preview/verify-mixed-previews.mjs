@@ -9,7 +9,10 @@ for await (const chunk of process.stdin) chunks.push(chunk);
 const stages = JSON.parse(Buffer.concat(chunks).toString('utf8'));
 const files = process.argv[2] === '--files';
 const marker = stages[0].orgName;
-if (files) {
+const daily = process.argv[2] === '--daily';
+if (daily) {
+  assert.deepEqual(stages.map((item) => item.scenario), ['today', 'missing']);
+} else if (files) {
   assert.ok([2, 4].includes(stages.length));
   for (let i = 0; i < stages.length; i += 2) {
     assert.equal(stages[i].summary, false);
@@ -79,6 +82,23 @@ try {
   await page.goto(origin + '/mixed.html');
   await page.waitForFunction(() => typeof window.renderReport === 'function');
   for (const fixture of stages) {
+    if (daily) {
+      step = '每日访问/' + fixture.scenario;
+      const expected = fixture.scenario === 'today'
+        ? [['前台', '2', '2', '否'], ['后台', '1', '1', '否']]
+        : [['前台', '0', '0', '是'], ['后台', '0', '0', '否']];
+      const normalize = (rows) => fixture.scenario === 'today' ? rows : rows.sort();
+      const columns = fixture.page.components[0].columns;
+      assert.deepEqual(columns, ['访问端', '访问次数（求和）', '并发峰值（最大值）', '采集不完整']);
+      await page.evaluate((data) => window.renderReport(data, null), fixture);
+      const card = page.locator('.report-card');
+      await expect.poll(async () => normalize(await visibleRows(card))).toEqual(expected);
+      const [headers, ...rows] = await downloadRows(card, columns);
+      assert.deepEqual(headers, columns);
+      assert.deepEqual(normalize(rows), expected);
+      console.log('MIXED_BROWSER PASS', step, rows.length);
+      continue;
+    }
     if (files) {
       assert.match(fixture.scenario, /^(role|public-self|public-all|shared-self|shared-all)$/);
       step = fixture.scenario + (fixture.summary ? '/汇总' : '/明细');
