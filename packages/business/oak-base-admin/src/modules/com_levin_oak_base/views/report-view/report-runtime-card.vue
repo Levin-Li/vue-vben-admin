@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { UserOrgSelectorLoadOrgTree } from '@levin/admin-framework';
 import type { ReportComponentState, ReportRuntimePage, ReportFieldSelection } from './report-runtime';
 import { computed, h, ref } from 'vue';
 import { Card, CardContent, CardHeader, CardTitle } from '@vben-core/ui/shadcn';
@@ -12,7 +13,7 @@ import ReportDecoration from './report-decoration.vue';
 import { formatReportNumber } from './report-number-format';
 
 type Component = ReportRuntimePage['components'][number];
-const props = defineProps<{ component: Component; componentState?: ReportComponentState; localValues: Record<string, string>; selection?: ReportFieldSelection; layout: 'GRID' | 'CANVAS'; missingRequired: boolean; exportEnabled: boolean; spacingDefaults?: Component['spacing'] }>();
+const props = defineProps<{ orgLoadApi?: UserOrgSelectorLoadOrgTree; component: Component; componentState?: ReportComponentState; localValues: Record<string, string>; selection?: ReportFieldSelection; layout: 'GRID' | 'CANVAS'; missingRequired: boolean; exportEnabled: boolean; spacingDefaults?: Component['spacing'] }>();
 const emit = defineEmits<{ refresh: [string]; export: [Component]; localChange: [string, string]; selectionChange: [ReportFieldSelection] }>();
 const openData = ref<boolean>();
 const selectionRevision = ref(0);
@@ -94,7 +95,7 @@ function changeMetrics(value: string | string[]) {
       </div>
       <div v-if="!component.outputRestricted && component.localParameters?.length" class="report-local-parameters" aria-label="图表筛选条件">
         <label v-for="parameter in component.localParameters" :key="parameter.key"><span>{{ parameter.title || parameter.key }}{{ parameter.required ? ' *' : '' }}</span>
-          <UserOrgSelector v-if="parameter.type === 'ORGANIZATION'" :model-value="localValues[parameter.key] || undefined" :selectable-types="['org']" :max-select-count="1" value-mode="id" @update:model-value="(value: unknown) => emit('localChange', parameter.key, typeof value === 'string' ? value : '')" />
+          <UserOrgSelector v-if="parameter.type === 'ORGANIZATION'" :org-load-api="orgLoadApi" :load-on-initial-value="true" :aria-label="parameter.title || parameter.key" :model-value="localValues[parameter.key] || undefined" :selectable-types="['org']" :max-select-count="1" value-mode="id" @update:model-value="(value: unknown) => emit('localChange', parameter.key, typeof value === 'string' ? value : '')" />
           <Select v-else-if="parameter.type === 'ENUM' || parameter.type === 'TIME_GRAIN' || parameter.type === 'BOOLEAN'" :value="localValues[parameter.key] || (parameter.type === 'TIME_GRAIN' ? 'DAY' : '')" :options="parameter.type === 'BOOLEAN' ? [{ label: '全部', value: '' }, { label: '是', value: 'true' }, { label: '否', value: 'false' }] : parameter.type === 'ENUM' ? [{ label: '全部', value: '' }, ...(parameter.choices || [])] : parameter.choices || []" :aria-label="parameter.title || parameter.key" @change="(value) => emit('localChange', parameter.key, String(value))" />
           <DatePicker.RangePicker v-else-if="parameter.type === 'DATE_RANGE' || parameter.type === 'DATETIME_RANGE'" :value="rangeValue(parameter.key)" :show-time="parameter.type === 'DATETIME_RANGE'" :value-format="parameter.type === 'DATE_RANGE' ? 'YYYY-MM-DD' : 'YYYY-MM-DDTHH:mm:ss'" :aria-label="parameter.title || parameter.key" @change="(value) => emit('localChange', parameter.key, Array.isArray(value) && value.length === 2 && value.every((item) => typeof item === 'string' && item) ? `${value[0]}/${value[1]}` : '')" />
           <DatePicker v-else-if="parameter.type === 'DATE' || parameter.type === 'DATETIME'" :value="localValues[parameter.key] || undefined" :show-time="parameter.type === 'DATETIME'" :value-format="parameter.type === 'DATE' ? 'YYYY-MM-DD' : 'YYYY-MM-DDTHH:mm:ss'" :aria-label="parameter.title || parameter.key" @change="(value) => emit('localChange', parameter.key, typeof value === 'string' ? value : '')" />

@@ -11,7 +11,7 @@ import { ReportDefinitionManagementService } from '../../api/report-definition-m
 import { registerReportTenantViewBlocker, reportTenantView, reportTenantViewRevision, resetReportTenantView } from '../../api/report-request-service';
 
 import type { ReportPublicationVersion, ReportVersion, SelectedTenantOperations } from '../../api/report-definition-management-service';
-import type { ReportRuntimePage } from '../report-view/report-runtime';
+import type { ReportRuntimePage, ReportRuntimeQuery } from '../report-view/report-runtime';
 import { ReportPreviewService } from '../../api/report-preview-service';
 import { ReportMenuService } from '../../api/report-menu-service';
 import ReportRuntimeView from '../report-view/report-runtime-view.vue';
@@ -320,11 +320,13 @@ function rollback(revision: number) {
     } finally { endBusy(token); }
   } });
 }
-async function queryReview(component: string, parameters: Readonly<Record<string, string>>, selection?: import('../report-view/report-runtime').ReportFieldSelection) {
+const queryReview = computed<ReportRuntimeQuery>(() => {
   const target = reviewTarget.value;
-  if (!target) throw new Error('审核预览已关闭');
-  return selection ? previewService.reviewQuery(target, component, parameters, selection) : previewService.reviewQuery(target, component, parameters);
-}
+  return async (component, parameters, selection) => {
+    if (!target || target !== reviewTarget.value) throw new Error('审核预览已关闭');
+    return selection ? previewService.reviewQuery(target, component, parameters, selection) : previewService.reviewQuery(target, component, parameters);
+  };
+});
 function decideReview(approve: boolean) {
   const target = reviewTarget.value;
   if (!targetAllows(target?.tenantId, 'review') || !target || !writeEnabled.value || busy.value) return;
@@ -381,7 +383,7 @@ onActivated(() => {
   <DynamicCrudPage :key="reloadKey" ref="crudPage" :config="config" />
   <Modal :open="!!reviewPage" title="审核预览" width="90%" :footer="null" @cancel="closeReview">
     <Alert v-if="reportTenantView && !siteLocalReviewEnabled" type="info" show-icon message="当前站点租户视角仅可预览，审核操作暂不可用。" />
-    <ReportRuntimeView v-if="reviewPage && reviewTarget" :page="reviewPage" :context-key="JSON.stringify(reviewTarget)" :query="queryReview" />
+    <ReportRuntimeView v-if="reviewPage && reviewTarget" :target-tenant-id="reviewTarget.tenantId" :page="reviewPage" :context-key="JSON.stringify(reviewTarget)" :query="queryReview" />
     <Input.TextArea v-if="targetAllows(reviewTarget?.tenantId, 'review')" v-model:value="reviewRemark" :maxlength="512" placeholder="审核意见（可选）" />
     <div v-if="targetAllows(reviewTarget?.tenantId, 'review') && writeEnabled" class="review-actions">
       <Button v-if="hasPermission(buildApiMethodPermissions(service, 'rejectReview'))" :loading="busy" @click="decideReview(false)">拒绝</Button>

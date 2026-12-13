@@ -13,9 +13,13 @@ vi.mock('@levin/admin-framework/framework-commons/shared/crud-file-export', () =
   buildExcelXlsx: excel.build, downloadExcelXlsx: excel.download,
 }));
 
+const byTenant = vi.hoisted(() => vi.fn());
+vi.mock('@levin/admin-framework/framework-commons/app/api/rbac-service', () => ({
+  rbacService: { fetchAuthorizedOrgTreeByTenant: byTenant },
+}));
 vi.mock('@levin/admin-framework', () => ({
   UserOrgSelector: {
-    props: ['modelValue'],
+    name: 'UserOrgSelector', props: ['modelValue', 'orgLoadApi', 'loadOnInitialValue'],
     emits: ['update:modelValue'],
     template:
       "<button data-org @click=\"$emit('update:modelValue', 'org-1')\">选择组织</button>",
@@ -509,17 +513,17 @@ describe('报表运行页面', () => {
     expect(excel.download).toHaveBeenCalledTimes(cancel ? 0 : 1);
     wrapper.unmount();
   });
-  it('切换用户上下文后不下载旧导出请求的结果', async () => {
+  it.each(['用户', '预览目标租户'])('切换%s后不下载旧导出请求的结果', async (scope) => {
     excel.download.mockClear();
     let finish!: (value: { title: string; columns: string[]; formats: Array<{ kind: 'PLAIN' }>; rows: unknown[][] }) => void;
     const pending = new Promise<Parameters<typeof finish>[0]>((resolve) => { finish = resolve; });
     const exportPage: ReportRuntimePage = { ...page, parameters: [], components: [page.components[0]!] };
     const wrapper = mount(ReportRuntimeView, { props: { page: exportPage, query: async () => ({ rows: [['x']], hasMore: false }),
-      exportComponent: () => pending, contextKey: 'old-user' }, global: { stubs } });
+      exportComponent: () => pending, contextKey: 'old-user', targetTenantId: 'A' }, global: { stubs } });
     await flushPromises();
     await wrapper.findAll('button').find((button) => button.attributes('title') === '导出')!.trigger('click');
     await wrapper.get('[data-export-confirm]').trigger('click');
-    await wrapper.setProps({ contextKey: 'new-user' });
+    await wrapper.setProps(scope === '用户' ? { contextKey: 'new-user' } : { targetTenantId: 'B' });
     finish({ title: '报表', columns: ['名称'], formats: [{ kind: 'PLAIN' }], rows: [['旧数据']] });
     await flushPromises();
     expect(excel.download).not.toHaveBeenCalled();
@@ -785,6 +789,58 @@ describe('报表运行页面', () => {
       .toEqual(expect.arrayContaining(['9007兆1992亿5474万0993.25元', '1亿0002万0003笔']));
     wrapper.unmount();
   });
+  it('换租户使用新版本的默认组织，迟到的旧租户结果不再展示', async () => {
+    let resolve!: (result: { rows: string[][]; hasMore: boolean }) => void;
+    const first = new Promise<Parameters<typeof resolve>[0]>(done => { resolve = done; });
+    const report = (id: string) => ({ ...page, parameters: [{ ...page.parameters[0]!, defaultValue: id }],
+      components: [page.components[0]!] });
+    const query = vi.fn(async (_: string, params: Readonly<Record<string, string>>) =>
+      params.org === 'org-A' ? first : { rows: [[params.org]], hasMore: false });
+    const wrapper = mount(ReportRuntimeView, {
+      props: { page: report('org-A'), contextKey: 'preview', targetTenantId: 'A', query }, global: { stubs },
+    });
+    try {
+      await flushPromises();
+      expect(query).toHaveBeenCalledWith('one', { org: 'org-A' });
+      await wrapper.setProps({ page: report('org-B'), targetTenantId: 'B' });
+      await flushPromises();
+      expect(query).toHaveBeenLastCalledWith('one', { org: 'org-B' });
+      resolve({ rows: [['旧组织']], hasMore: false }); await flushPromises();
+      expect(wrapper.text()).toContain('org-B');
+      expect(wrapper.text()).not.toContain('旧组织');
+    } finally { wrapper.unmount(); }
+  });
+
+  it('整页与图表组织候选使用预览目标租户，换租户后重建选择器并清除旧值', async () => {
+    const query = vi.fn(async () => ({ rows: [['已选择']], hasMore: false }));
+    const local = { ...page.parameters[0]!, key: 'own', required: false, requiredForAll: false };
+    const report = { ...page, components: [{ ...page.components[0]!, localParameters: [local] }] };
+    const wrapper = mount(ReportRuntimeView, {
+      props: { page: report, query, contextKey: 'review', targetTenantId: 'A' }, global: { stubs },
+    });
+    const selectors = () => wrapper.findAllComponents({ name: 'UserOrgSelector' });
+    const load = (index: number) => selectors()[index]!.props('orgLoadApi') as () => Promise<unknown[]>;
+    try {
+      byTenant.mockResolvedValue([{ id: 'other', tenantId: 'B', children: [{ id: 'own', tenantId: 'A' }] }, { id: 'missing' }]);
+      expect(selectors()).toHaveLength(2);
+      for (const index of [0, 1]) {
+        expect(selectors()[index]!.props('loadOnInitialValue')).toBe(true);
+        expect(await load(index)()).toEqual([{ id: 'own', tenantId: 'A', children: [] }]);
+        expect(byTenant).toHaveBeenLastCalledWith('A');
+      }
+      const old = selectors()[0]!.element;
+      await selectors()[0]!.trigger('click'); await flushPromises();
+      expect(wrapper.text()).toContain('已选择');
+      await wrapper.setProps({ targetTenantId: 'B' });
+      expect(selectors()[0]!.element === old).toBe(false);
+      expect(wrapper.text()).not.toContain('已选择');
+      expect(await load(0)()).toEqual([{ id: 'other', tenantId: 'B', children: [] }]);
+      expect(byTenant).toHaveBeenLastCalledWith('B');
+      await wrapper.setProps({ targetTenantId: undefined });
+      expect(load(0)).toBeUndefined(); expect(load(1)).toBeUndefined();
+    } finally { wrapper.unmount(); }
+  });
+
   it('选择组织和时间时刷新多个组件，并在上下文切换时清除结果', async () => {
     const query = vi.fn(
       async (id: string, params: Readonly<Record<string, string>>) => ({

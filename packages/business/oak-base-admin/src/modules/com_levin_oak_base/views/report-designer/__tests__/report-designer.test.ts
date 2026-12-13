@@ -52,7 +52,7 @@ const stubs = {
   AModal: { props: ['open'], template: '<div v-if="open"><slot /></div>' },
   ReportDesignEditor: { props: ['modelValue', 'disabled', 'allowSharedDatasets', 'allowShareDataset', 'allowSavedDataPreview', 'allowExternalDataSources', 'externalSourceProvider'], emits: ['external-loading', 'update:modelValue', 'preview-saved-dataset', 'share-dataset', 'copy-shared-dataset'],
     template: '<button data-editor :disabled="disabled" @click="$emit(\'update:modelValue\', { title: \'修改\', components: [] })">设计</button>' },
-  ReportRuntimeView: { props: ['page', 'query'], template: '<div data-preview>{{ page.title }}</div>' },
+  ReportRuntimeView: { props: ['page', 'query', 'targetTenantId'], template: '<div data-preview>{{ page.title }}</div>' },
 };
 const initial = { reportId: 'report-1', name: '测试报表', orgId: 'org', optimisticLock: 1,
   definitionVersion: 2, draft: { title: '原设计', components: [] } };
@@ -102,6 +102,12 @@ describe('独立报表设计页面', () => {
       await wrapper.findAll('button').find((button) => button.text() === '预览已保存草稿')!.trigger('click');
       await flushPromises();
       expect(state.previewPage).toHaveBeenCalledWith({ reportId: 'report-1', expectedLock: 2, expectedDefinitionVersion: 3, tenantId: 'tenant-1' });
+      expect(wrapper.getComponent(stubs.ReportRuntimeView).props('targetTenantId')).toBe('tenant-1');
+      state.datasetPage.mockResolvedValue({ title: '单数据集', parameters: [], components: [] });
+      wrapper.getComponent(stubs.ReportDesignEditor).vm.$emit('preview-saved-dataset', 'standalone');
+      await flushPromises();
+      expect(wrapper.getComponent(stubs.ReportRuntimeView).props('targetTenantId')).toBe('tenant-1');
+      expect(state.datasetPage).toHaveBeenCalledWith(expect.objectContaining({ tenantId: 'tenant-1' }), 'standalone');
     } finally { wrapper.unmount(); }
   });
 
@@ -729,6 +735,28 @@ describe('独立报表设计页面', () => {
     wrapper.unmount();
   });
 
+  it.each([undefined, 'standalone'])('换租户后迟到的草稿不会继续请求预览 %s', async (dataset) => {
+    route.query.tenantId = 'tenant-a';
+    state.capabilities.mockResolvedValue({ writeEnabled: true, savedPreviewEnabled: true });
+    const wrapper = mount(Designer, { global: { stubs } });
+    try {
+      await flushPromises();
+      let finish!: (draft: typeof initial) => void;
+      state.getDraft.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+      if (dataset) wrapper.getComponent(stubs.ReportDesignEditor).vm.$emit('preview-saved-dataset', dataset);
+      else await wrapper.findAll('button').find((item) => item.text() === '预览已保存草稿')!.trigger('click');
+      await flushPromises();
+      expect(state.getDraft).toHaveBeenCalledTimes(2);
+      route.query.tenantId = 'tenant-b';
+      await flushPromises();
+      finish(initial);
+      await flushPromises();
+      expect(state.previewPage).not.toHaveBeenCalled();
+      expect(state.datasetPage).not.toHaveBeenCalled();
+      expect(wrapper.find('[data-preview]').exists()).toBe(false);
+    } finally { wrapper.unmount(); }
+  });
+
   it('切换报表时关闭预览并丢弃迟到的旧预览', async () => {
     userInfo.isSuperAdmin = true;
     state.capabilities.mockResolvedValue({ writeEnabled: true, savedPreviewEnabled: true });
@@ -768,6 +796,8 @@ describe('独立报表设计页面', () => {
     wrapper.getComponent(stubs.ReportDesignEditor).vm.$emit('preview-saved-dataset', 'other');
     await flushPromises();
     const datasetQuery = wrapper.getComponent(stubs.ReportRuntimeView).props('query') as (id: string, parameters: Record<string, string>) => unknown;
+    await expect(query('chart', {})).rejects.toThrow('草稿预览不可用');
+    expect(state.datasetQuery).not.toHaveBeenCalled();
     await datasetQuery('ignored', { period: '2026' });
     expect(state.datasetQuery).toHaveBeenCalledWith(expect.objectContaining({ reportId: 'report-1' }), 'other', { period: '2026' });
     wrapper.unmount();

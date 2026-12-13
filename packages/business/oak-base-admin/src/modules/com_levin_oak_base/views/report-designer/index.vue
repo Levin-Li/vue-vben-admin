@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ReportDataset, ReportManagementInfo, ReportPageDesign, ReportSourceCatalog, ReportVersion } from '../../api/report-definition-management-service';
-import type { ReportRuntimePage } from '../report-view/report-runtime';
+import type { ReportRuntimePage, ReportRuntimeQuery } from '../report-view/report-runtime';
 import { hasInvalidLocalExternalRelations, isExternalReportDataSource } from '../report-center/report-source-kind';
 
 import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue';
@@ -341,14 +341,17 @@ async function save() {
 }
 
 // 预览只读取已保存版本，未保存的画布修改不会进入查询。
-function closePreview() { previewGeneration += 1; previewOpen.value = false; previewPage.value = undefined; previewVersion.value = undefined; }
+function closePreview() { previewGeneration += 1; previewOpen.value = false; previewLoading.value = false; previewPage.value = undefined; previewDataset.value = undefined; previewVersion.value = undefined; }
 async function preview(datasetId?: string) {
   if (!current.value || !canPreview.value || externalMetadataLoading.value) return;
   const serial = ++previewGeneration;
-  previewOpen.value = true; previewLoading.value = true; previewPage.value = undefined; previewDataset.value = undefined;
+  previewOpen.value = true; previewLoading.value = true; previewPage.value = undefined; previewVersion.value = undefined; previewDataset.value = undefined;
   try {
     const targetTenant = tenantId.value || undefined;
     const draft = targetTenant ? await service.getDraft(current.value.reportId, targetTenant) : await service.getDraft(current.value.reportId);
+    if (serial !== previewGeneration) return;
+    if (draft.reportId !== reportId.value || (targetTenant && draft.tenantId != null && draft.tenantId !== targetTenant))
+      throw new Error('报表归属已变化，请重新打开');
     const version: ReportVersion = { reportId: draft.reportId, expectedLock: draft.optimisticLock, expectedDefinitionVersion: draft.definitionVersion,
       ...(targetTenant ? { tenantId: targetTenant } : {}) };
     const components = datasetId ? (draft.draft?.components || []).filter((item) => item.dataset === datasetId) : undefined;
@@ -368,11 +371,16 @@ async function preview(datasetId?: string) {
   } catch (cause) { if (serial === previewGeneration) { closePreview(); notifyApiErrorOnce(cause); } }
   finally { if (serial === previewGeneration) previewLoading.value = false; }
 }
-function queryPreview(component: string, parameters: Readonly<Record<string, string>>, selection?: import('../report-view/report-runtime').ReportFieldSelection) {
-  if (!previewVersion.value) return Promise.reject(new Error('草稿预览不可用'));
-  return previewDataset.value ? previewService.datasetQuery(previewVersion.value, previewDataset.value, parameters)
-    : selection ? previewService.query(previewVersion.value, component, parameters, selection) : previewService.query(previewVersion.value, component, parameters);
-}
+// 组件持有打开时的查询，后续预览不能替换旧回调的目标。
+const queryPreview = computed<ReportRuntimeQuery>(() => {
+  const version = previewVersion.value;
+  const dataset = previewDataset.value;
+  return async (component, parameters, selection) => {
+    if (!version || version !== previewVersion.value || !canPreview.value) throw new Error('草稿预览不可用');
+    if (dataset) return previewService.datasetQuery(version, dataset, parameters);
+    return selection ? previewService.query(version, component, parameters, selection) : previewService.query(version, component, parameters);
+  };
+});
 
 // 离开或切换报表时确认未保存内容，避免无意丢失设计。
 function confirmLeave() {
@@ -434,7 +442,7 @@ onBeforeUnmount(() => { unregisterViewBlocker(); inactive = true; generation += 
       </Spin>
     </div>
     <Modal :open="previewOpen" title="已保存草稿预览" :footer="null" width="1200px" destroy-on-close @cancel="closePreview">
-      <Spin :spinning="previewLoading"><ReportRuntimeView v-if="previewPage" :page="previewPage" :query="queryPreview" :context-key="context" /></Spin>
+      <Spin :spinning="previewLoading"><ReportRuntimeView v-if="previewPage" :target-tenant-id="previewVersion?.tenantId" :page="previewPage" :query="queryPreview" :context-key="context" /></Spin>
     </Modal>
     <Modal :open="sharedOpen" title="选择数据集" :footer="null" @cancel="sharedOpen = false">
       <div v-for="item in sharedList" :key="item.id" class="flex items-center justify-between py-2"><span>{{ item.name }}</span><span class="flex gap-2"><Button :disabled="externalMetadataLoading" @click="copyShared(item.id, true)">引用数据集</Button><Button :disabled="externalMetadataLoading" @click="copyShared(item.id)">复制为本报表数据集</Button></span></div>
