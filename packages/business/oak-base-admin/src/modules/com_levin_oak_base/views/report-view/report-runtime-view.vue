@@ -112,7 +112,7 @@ async function exportReport() {
       formatCellValue: (field, record) => {
         const index = Number(field.key.slice(1));
         const value = record[field.key];
-        return checkedExportText(typeof value === 'boolean' ? (value ? '是' : '否') : formatReportNumber(value, result.formats[index]).text);
+        return checkedExportText(formatReportNumber(value, result.formats[index]).text);
       },
     });
     downloadExcelXlsx(bytes, `${result.title.replace(/[\\/:*?"<>|]/g, '_') || '报表'}.xlsx`);
