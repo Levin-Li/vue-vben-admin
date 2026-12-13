@@ -97,7 +97,7 @@ function changeMetrics(value: string | string[]) {
     </CardHeader>
     <CardContent :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined">
     <ReportDecoration v-if="component.type === 'DECORATION'" :decoration="component.decoration" />
-    <div v-else-if="component.outputRestricted" role="status" class="text-muted-foreground p-3">无权查看此图表所需的字段</div>
+    <div v-else-if="component.outputRestricted" role="status" class="text-muted-foreground p-3">{{ component.type === 'TABLE' ? '没有可查看的表格字段' : '无权查看此图表所需的字段' }}</div>
     <Spin v-else :spinning="componentState?.loading || false">
       <div v-if="componentState?.versionMismatch" role="alert" class="text-destructive p-3">报表已更新，请重新打开报表。</div>
       <div v-else-if="componentState?.error" role="alert" class="text-destructive p-3">报表加载失败或无权访问</div>

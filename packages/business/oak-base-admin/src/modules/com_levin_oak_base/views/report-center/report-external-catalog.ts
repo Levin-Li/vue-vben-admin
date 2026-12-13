@@ -25,7 +25,9 @@ export function externalCatalog(metadata: ReportExternalMetadata, dataset: Repor
         || !left.fields.some((field) => field.id === item.leftField)
         || !right.fields.some((field) => field.id === item.rightField)) throw new Error('关联字段不可用');
     relationIds.add(item.id);
-    return { ...item, multipliesLeft: true };
+    // 关联能否汇总只取决于当前服务端目录，忽略草稿中的基数声明。
+    const key = metadata.tables.find((table) => table.id === item.rightSource)?.aggregateJoinFieldId;
+    return { ...item, multipliesLeft: !key || key !== item.rightField };
   });
   if (!sourceIds.has(dataset.root)) throw new Error('主表不可用');
   const included = new Set([dataset.root]);

@@ -681,9 +681,12 @@ function isNumericField(dataset: ReportDataset, field: ReportDatasetField) {
 }
 
 function aggregationOptions(dataset: ReportDataset, field: ReportDatasetField) {
-  const type = datasetFields(dataset, catalogFor(dataset)).find((item) => item.source === field.source && item.id === field.name)?.type;
+  // 字段和每一跳关联使用同一次解析的目录。
+  const currentCatalog = catalogFor(dataset);
+  const type = datasetFields(dataset, currentCatalog).find((item) => item.source === field.source && item.id === field.name)?.type;
   if (!type) return [];
-  if (isExternalReportDataSource(dataset.dataSourceId) && (dataset.relations.length > 0 || field.source !== dataset.root))
+  if (isExternalReportDataSource(dataset.dataSourceId) && (field.source !== dataset.root
+      || dataset.relations.some((id) => currentCatalog.relations.find((item) => item.id === id)?.multipliesLeft !== false)))
     return aggregations.filter((option) => option.value === 'NONE');
   if (type === 'ENUM' || type === 'BOOLEAN') return aggregations.filter((option) => ['NONE', 'COUNT'].includes(option.value));
   if (type !== 'INTEGER' && type !== 'DECIMAL') return aggregations.filter((option) => !['SUM', 'AVG'].includes(option.value));
@@ -1228,9 +1231,9 @@ function onGridDrop(event: DragEvent) {
             @change="(value) => { dataset.relations.push(String(value)); syncScopeConditions(dataset, catalog); }"
           />
           <Alert v-if="hasInvalidLocalExternalRelations(dataset)" type="warning" show-icon message="本地数据集不能包含外部关联。" />
-          <ReportExternalRelationEditor v-else-if="isExternalReportDataSource(dataset.dataSourceId) && externalMetadata[dataset.dataSourceId || '']" :dataset="dataset" :metadata="externalMetadata[dataset.dataSourceId || '']!" :disabled="disabled || dataset.fields.some((field) => field.aggregation !== 'NONE')" />
+          <ReportExternalRelationEditor v-else-if="isExternalReportDataSource(dataset.dataSourceId) && externalMetadata[dataset.dataSourceId || '']" :dataset="dataset" :metadata="externalMetadata[dataset.dataSourceId || '']!" :disabled="disabled" />
           <Alert v-else-if="isExternalReportDataSource(dataset.dataSourceId)" type="warning" show-icon message="外部数据源目录不可用，无法配置字段。" />
-          <span v-if="isExternalReportDataSource(dataset.dataSourceId) && dataset.fields.some((field) => field.aggregation !== 'NONE')" class="text-muted-foreground">外部数据集添加关联前请先移除汇总字段。</span>
+
         </div>
         </div>
         <div v-show="showDatasetStep(dataset.id, 'FIELDS')" :data-report-step="'fields'">

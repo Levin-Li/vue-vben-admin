@@ -49,7 +49,7 @@ describe('数据集独立目录', () => {
     expect(validateReportDesign(design, local, (dataset) => reportDatasetCatalog(dataset, local, metadata))).toEqual([]);
     expect(validateReportDesign(design, local, (dataset) => reportDatasetCatalog(dataset, local, { one: metadata.one })).length).toBeGreaterThan(0);
   });
-  it('外部字符串字段支持组织上下文，但拒绝关联汇总和时间粒度', () => {
+  it('外部关联按最新目录控制主表汇总，保留组织条件并拒绝时间粒度', () => {
     const local: ReportSourceCatalog = { sources: [], relations: [] };
     const metadata: ReportExternalMetadata = { dataSourceId: 'db', tables: [
       { id: 'a', name: '主表', fields: [{ id: 'org', name: '组织', type: 'STRING' }, { id: 'amount', name: '金额', type: 'DECIMAL' }] },
@@ -62,7 +62,16 @@ describe('数据集独立目录', () => {
     expect(validateReportDesign(design, local, resolve)).toEqual([]);
     dataset.relations.push('r'); dataset.externalRelations = [{ id: 'r', leftSource: 'a', leftField: 'org', rightSource: 'b', rightField: 'org' }];
     dataset.fields.push({ source: 'a', name: 'amount', aggregation: 'SUM' });
-    expect(validateReportDesign(design, local, resolve)).toContain('外部数据集 d 的汇总仅支持无关联时的主表字段');
+    expect(validateReportDesign(design, local, resolve)).toContain('数据集 d 的关联可能导致重复统计');
+
+    // 可用键只能来自当前目录，右表可分组但不能作为汇总指标。
+    metadata.tables[1]!.aggregateJoinFieldId = 'org';
+    expect(validateReportDesign(design, local, resolve)).toEqual([]);
+    dataset.fields.push({ source: 'b', name: 'org', aggregation: 'COUNT' });
+    expect(validateReportDesign(design, local, resolve)).toContain('外部数据集 d 只能汇总主表字段');
+    dataset.fields.pop();
+    metadata.tables[1]!.aggregateJoinFieldId = null;
+    expect(validateReportDesign(design, local, resolve)).toContain('数据集 d 的关联可能导致重复统计');
     dataset.fields[0]!.grain = 'DAY';
     expect(validateReportDesign(design, local, resolve)).toContain('外部数据集 d 暂不支持时间粒度或按事实去重');
   });

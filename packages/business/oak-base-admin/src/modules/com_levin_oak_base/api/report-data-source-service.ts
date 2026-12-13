@@ -29,7 +29,7 @@ export type ReportDataSourceSave = Omit<ReportDataSourceItem, 'passwordConfigure
 export interface ReportDataSourcePage { items: ReportDataSourceItem[]; pageIndex: number; pageSize: number; totals: number }
 export interface ReportExternalMetadata {
   dataSourceId: string;
-  tables: Array<{ id: string; name: string; description?: null | string;
+  tables: Array<{ aggregateJoinFieldId?: null | string; id: string; name: string; description?: null | string;
     fields: Array<{ id: string; name: string; description?: null | string; type: 'STRING' | 'INTEGER' | 'DECIMAL' | 'DATE' | 'DATETIME' | 'BOOLEAN' }> }>;
 }
 
