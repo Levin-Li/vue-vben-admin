@@ -30,7 +30,8 @@ const columns = computed(() => titles.value.map((title, index) => ({
   title, dataIndex: `c${index}`, key: `c${index}`,
   customRender: ({ text }: { text: unknown }) => {
     const display = formatReportNumber(text, formats.value?.[index]);
-    return display.hint ? h(Tooltip, { title: display.hint }, () => h('span', display.text)) : display.text;
+    const content = () => h('span', { style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } }, display.text);
+    return display.hint ? h(Tooltip, { title: display.hint }, content) : content();
   },
 })));
 const rows = computed(() => (result.value?.rows || []).map((row, index) => ({
@@ -137,7 +138,7 @@ function changeMetrics(value: string | string[]) {
 .report-tone-amber { background: linear-gradient(115deg, #fff7e6 0%, #fff 65%, #f6fbfb 100%); border-color: #f4dfb7; }
 .dark .report-tone-lavender, .dark .report-tone-rose, .dark .report-tone-amber { background: hsl(var(--card)); border-color: hsl(var(--border)); }
 .dark .report-card-title { color: #b5acff; }
-.report-metric { font-size: 36px; font-weight: 600; letter-spacing: -0.03em; }
+.report-metric { font-size: 36px; font-weight: 600; letter-spacing: -0.03em; white-space: pre-wrap; overflow-wrap: anywhere; }
 .report-data-details, .report-hint { margin-top: 8px; }
 .report-hint { color: hsl(var(--muted-foreground)); font-size: 12px; }
 </style>
