@@ -129,6 +129,8 @@ export type DataPermissionSaveTarget = (
 export interface DataPermissionPreviewPayload {
   canInherit?: boolean;
   detail: Record<string, any>;
+  domainOptions?: Array<{ label: string; value: string }>;
+  tenantOptions?: Array<{ label: string; value: string }>;
   expressionTypes?: string[];
   modules?: RbacModuleNode[];
   orgTree: OrgTreeNode[];

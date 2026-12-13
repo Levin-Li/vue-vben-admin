@@ -14,6 +14,7 @@ import { createDataPermissionCallbacks } from '../../data-permission-adapter';
 import CrudPage from '../crud-page.vue';
 import { isGeneratedReportMenuPath } from '../report-center/report-menu-permission';
 import { useRolePageConfig } from './config';
+import { createDataPermissionSnapshot, createResourcePermissionSnapshot } from './permission-snapshot';
 
 const {
   config,
@@ -24,11 +25,22 @@ const {
   resourcePermissionDialogOpen,
   selectedDataPermissionRecord,
   selectedResourcePermissionRecord,
+  scopeNames,
 } = useRolePageConfig();
 
 const userStore = useUserStore();
 const resourceReadOnly = computed(() => !isPlatformUser(userStore.userInfo) && selectedResourcePermissionRecord.value?.tenantId === null);
 const dataReadOnly = computed(() => !isPlatformUser(userStore.userInfo) && selectedDataPermissionRecord.value?.tenantId === null);
+const resourceSnapshot = computed(() => {
+  const row = selectedResourcePermissionRecord.value;
+  if (!resourceReadOnly.value || !row) return undefined;
+  return createResourcePermissionSnapshot(row);
+});
+const dataSnapshot = computed(() => {
+  const row = selectedDataPermissionRecord.value;
+  if (!dataReadOnly.value || !row) return undefined;
+  return createDataPermissionSnapshot(row, scopeNames.value);
+});
 onMounted(() => loadScopeNames(isPlatformUser(userStore.userInfo)));
 
 // 目标定位留在角色页面，弹窗只通过回调取得归一化详情和提交变更。
@@ -84,6 +96,7 @@ async function saveResourcePermissionTarget(
       :load-target="loadResourcePermissionTarget"
       :save-target="saveResourcePermissionTarget"
       :read-only="resourceReadOnly"
+      :local-snapshot="resourceSnapshot"
       :auto-include-menu-ancestors="isGeneratedReportMenuPath"
       subject-label="角色"
       title="角色资源权限分配"
@@ -96,6 +109,7 @@ async function saveResourcePermissionTarget(
       :load-target="loadDataPermissionTarget"
       :save-target="saveDataPermissionTarget"
       :read-only="dataReadOnly"
+      :preview-payload="dataSnapshot"
       @saved="handleSaved"
     />
   </div>

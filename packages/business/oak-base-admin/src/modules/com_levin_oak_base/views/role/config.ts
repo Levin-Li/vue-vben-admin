@@ -568,5 +568,6 @@ export function useRolePageConfig() {
     resourcePermissionDialogOpen,
     selectedDataPermissionRecord,
     selectedResourcePermissionRecord,
+    scopeNames,
   };
 }

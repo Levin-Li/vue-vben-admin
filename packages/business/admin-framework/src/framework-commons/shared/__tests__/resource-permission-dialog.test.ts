@@ -5,6 +5,7 @@ import { defineComponent } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import ResourcePermissionDialog from '../resource-permission-dialog.vue';
+import { rbacService } from '../../app/api/rbac-service';
 
 const action = 'example:合同::试算';
 const group = 'example:属性组:finance:试算';
@@ -85,6 +86,40 @@ vi.mock('../resource-permission-tree-editor.vue', () => ({
 enableAutoUnmount(afterEach);
 
 describe('资源授权保存属性组', () => {
+  it('本地只读快照不请求角色详情，使用当前用户的权限目录', async () => {
+    vi.clearAllMocks();
+    mocks.tree.mockResolvedValue([{ id: 'action', name: '试算', nodeType: 'Action', permissionExpr: action }]);
+    const loadTarget = vi.fn();
+    const wrapper = mount(ResourcePermissionDialog, { props: { open: true, readOnly: true, localSnapshot: { id: 'role', name: '平台角色', permissions: [action] }, loadTarget, saveTarget: vi.fn() } });
+    await flushPromises();
+    expect(loadTarget).not.toHaveBeenCalled();
+    expect(mocks.tree).toHaveBeenCalledOnce();
+    expect(rbacService.fetchAuthorizedResourceModules).toHaveBeenCalledOnce();
+    expect(rbacService.getAuthorizedMenuList).toHaveBeenCalledOnce();
+    expect(wrapper.findComponent({ name: 'PermissionEditor' }).props('value')).toEqual([action]);
+  });
+
+  it('本地快照缺少权限字段时明确提示未知', async () => {
+    mocks.tree.mockResolvedValue([]);
+    const wrapper = mount(ResourcePermissionDialog, { props: { open: true, readOnly: true, localSnapshot: { id: 'role', name: '平台角色' }, loadTarget: vi.fn(), saveTarget: vi.fn() } });
+    await flushPromises();
+    expect(wrapper.text()).toContain('列表未返回资源权限数据');
+  });
+
+  it('权限目录无法映射已有表达式时明确提示', async () => {
+    mocks.tree.mockResolvedValue([]);
+    const wrapper = mount(ResourcePermissionDialog, { props: { open: true, readOnly: true, localSnapshot: { id: 'role', name: '平台角色', permissions: ['unknown:resource::read'] }, loadTarget: vi.fn(), saveTarget: vi.fn() } });
+    await flushPromises();
+    expect(wrapper.text()).toContain('部分已有权限不在当前可用目录中');
+  });
+
+  it('可编辑角色仍重新加载详情', async () => {
+    mocks.tree.mockResolvedValue([]);
+    const loadTarget = vi.fn().mockResolvedValue({ id: 'role', name: '角色', permissions: [] });
+    mount(ResourcePermissionDialog, { props: { open: true, readOnly: false, localSnapshot: { id: 'role', name: '旧数据', permissions: [action] }, loadTarget, saveTarget: vi.fn() } });
+    await flushPromises();
+    expect(loadTarget).toHaveBeenCalledOnce();
+  });
   it('只读时禁止保存且显示平台角色提示', async () => {
     mocks.tree.mockResolvedValue([]);
     const saveTarget = vi.fn();

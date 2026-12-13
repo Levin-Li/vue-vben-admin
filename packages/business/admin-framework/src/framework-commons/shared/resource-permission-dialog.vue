@@ -32,6 +32,12 @@ const props = withDefaults(
     saveTarget: ResourcePermissionSaveTarget;
     autoIncludeMenuAncestors?: (menuPath: string) => boolean;
     readOnly?: boolean;
+    localSnapshot?: {
+      code?: string;
+      id: string;
+      name: string;
+      permissions?: string[];
+    };
     subjectLabel?: string;
     title?: string;
   }>(),
@@ -90,9 +96,14 @@ async function loadData() {
   errorMessage.value = '';
 
   try {
+    const snapshot = props.readOnly ? props.localSnapshot : undefined;
+    if (snapshot && snapshot.permissions === undefined)
+      errorMessage.value = '列表未返回资源权限数据，无法判断该角色的权限。';
     const [detailResp, permissionTreeResp, modulesResp, menuTreeResp] =
       await Promise.all([
-        props.loadTarget(),
+        snapshot
+          ? Promise.resolve({ ...snapshot, permissions: snapshot.permissions || [] })
+          : props.loadTarget(),
         rbacService.fetchAuthorizedPermissionTree(),
         rbacService.fetchAuthorizedResourceModules(),
         rbacService.getAuthorizedMenuList(),
@@ -205,6 +216,20 @@ watch(
         show-icon
         type="error"
       />
+      <Alert
+        v-if="readOnly && localSnapshot && unmappedPermissions.length"
+        message="部分已有权限不在当前可用目录中，无法按树形展示。"
+        show-icon
+        type="warning"
+      >
+        <template #description>
+          <ul>
+            <li v-for="permission in unmappedPermissions" :key="permission" class="break-all">
+              {{ permission }}
+            </li>
+          </ul>
+        </template>
+      </Alert>
 
       <Spin :spinning="loading">
         <ResourcePermissionTreeEditor

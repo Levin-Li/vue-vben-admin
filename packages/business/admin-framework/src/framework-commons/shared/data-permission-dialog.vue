@@ -211,10 +211,25 @@ const isOrgScopeReadOnly = computed(
 );
 const visibleScopeTabs = computed(() =>
   scopeTabs.filter((tab) => {
+    if (
+      props.readOnly &&
+      props.previewPayload &&
+      !Object.hasOwn(props.previewPayload.detail, tab.allowField) &&
+      !Object.hasOwn(props.previewPayload.detail, tab.denyField)
+    ) return false;
+    if (props.readOnly && props.previewPayload) return true;
     if (tab.kind === 'tenant') return isPlatformOperator.value;
     if (tab.kind === 'domain') return canConfigureDomainScope.value;
     return true;
   }),
+);
+watch(
+  visibleScopeTabs,
+  (tabs) => {
+    if (tabs.length > 0 && !tabs.some((tab) => tab.kind === activeKey.value))
+      activeKey.value = tabs[0]!.kind;
+  },
+  { immediate: true },
 );
 const hasChanges = computed(
   () => visibleScopeTabs.value.flatMap((tab) => fieldsChanged(tab)).length > 0,
@@ -938,6 +953,11 @@ async function loadData(generation: number) {
       };
       setDetailState(props.previewPayload.detail);
       orgTree.value = props.previewPayload.orgTree;
+      domainOptions.value = props.previewPayload.domainOptions || [];
+      tenantOptions.value = props.previewPayload.tenantOptions || [];
+      loadedDomainOptions.value = [...domainOptions.value];
+      loadedTenantOptions.value = [...tenantOptions.value];
+      cacheOptions([...domainOptions.value, ...tenantOptions.value]);
       tenantHasMore.value = false;
       return;
     }
@@ -1020,6 +1040,7 @@ async function loadMoreTenants() {
 }
 async function searchCandidates(value: string) {
   candidateKeyword.value = value;
+  if (props.readOnly && props.previewPayload) return;
   candidateGeneration += 1;
   candidateLoading.value = false;
   if (activeKey.value === 'tenant') {
@@ -1318,6 +1339,7 @@ watch(
     </template>
     <div class="flex h-full min-h-0 flex-col">
       <Alert v-if="readOnly" class="mb-2" message="平台公共角色，不可编辑" show-icon type="info" />
+      <Alert v-if="readOnly && previewPayload && scopeTabs.some((tab) => !Object.hasOwn(previewPayload.detail, tab.allowField) || !Object.hasOwn(previewPayload.detail, tab.denyField))" class="mb-2" message="列表未返回完整的数据权限，部分范围无法展示。" show-icon type="warning" />
       <Alert
         v-if="errorMessage"
         :message="errorMessage"

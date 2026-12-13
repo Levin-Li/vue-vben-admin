@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setCurrentGlobalDomainIds } from '../../app/global-domain-context-state';
 import DataPermissionDialog from '../data-permission-dialog.vue';
+import { rbacService } from '../../app/api/rbac-service';
 
 const mocks = vi.hoisted(() => ({
   domainOptions: vi.fn().mockResolvedValue([]),
@@ -209,6 +210,30 @@ beforeEach(() => {
   mocks.domainOptions.mockResolvedValue([]);
   activeRoleRecords = [];
   tenantDataScopeOptionsLoader.mockResolvedValue([]);
+});
+
+it('本地只读快照不请求详情或远程候选，搜索只过滤本地数据', async () => {
+  const loadTarget = vi.fn();
+  const detail = { id: 'role', name: '平台角色', domainScopeList: ['_NONE_'], deniedDomainScopeList: [], orgScopeList: [], deniedOrgScopeList: [], tenantScopeList: [], deniedTenantScopeList: [] };
+  const wrapper = mount(DataPermissionDialog, { props: { open: true, readOnly: true, previewPayload: { detail, orgTree: [] }, loadTarget, saveTarget: vi.fn() } });
+  await flushPromises();
+  const vm = (wrapper.vm.$ as unknown as { setupState: Record<string, any> }).setupState;
+  await vm.searchCandidates('领域');
+  expect(loadTarget).not.toHaveBeenCalled();
+  expect(rbacService.fetchAuthorizedOrgTree).not.toHaveBeenCalled();
+  expect(mocks.domainOptions).not.toHaveBeenCalled();
+  expect(tenantDataScopeOptionsLoader).not.toHaveBeenCalled();
+  wrapper.unmount();
+});
+
+it('本地快照保留已返回的租户范围并提示字段缺失', async () => {
+  mocks.superAdmin = false;
+  const wrapper = mount(DataPermissionDialog, { props: { open: true, readOnly: true, previewPayload: { detail: { id: 'role', name: '平台角色', tenantScopeList: ['_DEFAULT_'] }, orgTree: [] }, loadTarget: vi.fn(), saveTarget: vi.fn() } });
+  await flushPromises();
+  expect(wrapper.text()).toContain('用户默认租户');
+  expect(wrapper.text()).toContain('列表未返回完整的数据权限');
+  expect(mocks.domainOptions).not.toHaveBeenCalled();
+  wrapper.unmount();
 });
 
 it('只读数据权限只展示已配置选项，禁止修改且只有取消按钮', async () => {
