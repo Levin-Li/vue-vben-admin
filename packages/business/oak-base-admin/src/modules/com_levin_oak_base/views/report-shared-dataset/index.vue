@@ -75,7 +75,14 @@ const loadTenantOptions: typeof tenantOptionsLoader = async (keyword) => {
 watch(selected, () => { selectionRevision += 1; }, { flush: 'sync' });
 onBeforeUnmount(() => { generation += 1; editRequest += 1; deleteSequence += 1; });
 const externalContextKey = ref('scope-0');
-const updateExternalProvider: ReportExternalSourceProvider = { list: () => service.updateDesignSources(), metadata: (id) => service.updateDesignMetadata(id) };
+// 捕获当前草稿的租户，旧请求不得借用切换后的目标范围。
+const updateExternalProvider = computed<ReportExternalSourceProvider>(() => {
+  const tenant = selected.value?.tenantId;
+  return {
+    list: () => service.updateDesignSources(tenant),
+    metadata: (id) => service.updateDesignMetadata(id, tenant),
+  };
+});
 
 // 编辑动作必须有明确权限；外部入口还要检查对应目录接口。
 function hasSharedOperationPermission() {

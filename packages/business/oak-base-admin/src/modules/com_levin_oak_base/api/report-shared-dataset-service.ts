@@ -27,13 +27,21 @@ export class ReportSharedDatasetService extends ReportRequestService {
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表数据集', action: '更新' })
   updateLocalCatalog(tenantId?: null | string): Promise<ReportSourceCatalog> { return this.post('updateLocalCatalog', { data: tenantId ? { tenantId } : undefined }); }
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表数据集', action: '新增' })
-  createDesignSources(): Promise<ReportDesignDataSource[]> { return this.post('createDesignSources'); }
+  createDesignSources(tenantId?: null | string): Promise<ReportDesignDataSource[]> {
+    return this.post('createDesignSources', { data: tenantId ? { tenantId } : undefined });
+  }
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表数据集', action: '新增' })
-  createDesignMetadata(id: string): Promise<ReportExternalMetadata> { return this.post('createDesignMetadata', { data: { id } }); }
+  createDesignMetadata(id: string, tenantId?: null | string): Promise<ReportExternalMetadata> {
+    return this.post('createDesignMetadata', { data: { id, ...(tenantId ? { tenantId } : {}) } });
+  }
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表数据集', action: '更新' })
-  updateDesignSources(): Promise<ReportDesignDataSource[]> { return this.post('updateDesignSources'); }
+  updateDesignSources(tenantId?: null | string): Promise<ReportDesignDataSource[]> {
+    return this.post('updateDesignSources', { data: tenantId ? { tenantId } : undefined });
+  }
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表数据集', action: '更新' })
-  updateDesignMetadata(id: string): Promise<ReportExternalMetadata> { return this.post('updateDesignMetadata', { data: { id } }); }
+  updateDesignMetadata(id: string, tenantId?: null | string): Promise<ReportExternalMetadata> {
+    return this.post('updateDesignMetadata', { data: { id, ...(tenantId ? { tenantId } : {}) } });
+  }
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表数据集', action: '查询列表' })
   list(data: { pageIndex: number; pageSize: number; publishedOnly: boolean } & Record<string, unknown>, silent = false): Promise<SharedDatasetPage> {
     return this.post('list', { data, ...(silent ? { __silentError: true } : {}) });
