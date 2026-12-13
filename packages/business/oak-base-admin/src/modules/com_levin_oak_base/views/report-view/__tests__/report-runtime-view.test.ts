@@ -343,6 +343,28 @@ describe('报表运行页面', () => {
     expect(excel.download).toHaveBeenCalledOnce();
     wrapper.unmount();
   });
+  it('图表私有日期范围只发送给所属表格，导出沿用同一对边界', async () => {
+    const scoped: ReportRuntimePage = { ...page, parameters: [], components: [
+      { ...page.components[0]!, parameterKeys: [], localParameters: [
+        { key: 'dates', type: 'DATE_RANGE', required: true, requiredForAll: false }] },
+      { ...page.components[1]!, parameterKeys: [] },
+    ] };
+    const query = vi.fn(async () => ({ rows: [['数据']], hasMore: false }));
+    const exportComponent = vi.fn(async () => ({ title: '报表', columns: ['名称'],
+      formats: [{ kind: 'PLAIN' as const }], rows: [['数据']] }));
+    const wrapper = mount(ReportRuntimeView, { props: { page: scoped, query, exportComponent, contextKey: 'user' }, global: { stubs } });
+    await flushPromises();
+    expect(query.mock.calls).toEqual([['two', {}]]);
+    await wrapper.get('[data-range]').trigger('click');
+    await flushPromises();
+    const expected = { dates: '2026-01-01/2026-01-31' };
+    expect(query.mock.calls).toEqual([['two', {}], ['one', expected]]);
+    await wrapper.findAll('button').find((button) => button.attributes('title') === '导出')!.trigger('click');
+    await wrapper.get('[data-export-confirm]').trigger('click');
+    await flushPromises();
+    expect(exportComponent).toHaveBeenCalledWith('one', expected);
+    wrapper.unmount();
+  });
   it('导出时重新查询并支持选择及调整字段顺序', async () => {
     excel.build.mockClear(); excel.download.mockClear();
     const exportPage: ReportRuntimePage = { ...page, parameters: [], components: [{ ...page.components[0]!, columns: ['名称', '金额'] }] };

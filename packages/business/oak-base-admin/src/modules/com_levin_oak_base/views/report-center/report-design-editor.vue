@@ -882,7 +882,7 @@ function setBoundary(dataset: ReportDataset, filter: ReportDatasetFilter, value:
   if (!typeChanged) return;
   if (dataset.parameterBindings) delete dataset.parameterBindings[filter.parameter];
   for (const component of design.value.components.filter((item) => item.dataset === dataset.id))
-    if (filter.parameter) delete component.bindings[filter.parameter];
+    if (filter.parameter) removeBinding(component, filter.parameter);
 }
 
 // 切换主来源或移除关联后，清除依赖字段，防止保留失效引用。
@@ -974,6 +974,20 @@ function setJoinMode(dataset: ReportDataset, relation: string, mode: string) {
   else delete dataset.leftRelations;
 }
 
+// 删除图表私有范围的一端时同时移除该范围，避免残留无法填写的单边条件。
+function removeBinding(component: ReportComponent, localKey: string) {
+  const key = component.bindings[localKey];
+  delete component.bindings[localKey];
+  const parameter = design.value.parameters.find((item) => item.key === key && item.owner === component.id);
+  if (!parameter) return;
+  if (parameter.type === 'DATE_RANGE' || parameter.type === 'DATETIME_RANGE') {
+    for (const [name, value] of Object.entries(component.bindings))
+      if (value === key) delete component.bindings[name];
+  }
+  if (!Object.values(component.bindings).includes(parameter.key))
+    design.value.parameters = design.value.parameters.filter((item) => item.key !== parameter.key);
+}
+
 function cleanBindings(dataset: ReportDataset) {
   const keys = new Set([...dataset.filters.map((item) => item.parameter), ...dataset.fields.map((item) => item.grainParameter)]);
   if (dataset.parameterBindings) {
@@ -983,7 +997,7 @@ function cleanBindings(dataset: ReportDataset) {
     (item) => item.dataset === dataset.id,
   )) {
     for (const key of Object.keys(component.bindings))
-      if (!keys.has(key)) delete component.bindings[key];
+      if (!keys.has(key)) removeBinding(component, key);
   }
 }
 

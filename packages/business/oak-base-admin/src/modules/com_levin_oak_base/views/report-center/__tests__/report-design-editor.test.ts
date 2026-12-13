@@ -725,6 +725,40 @@ describe('报表可视化设计器', () => {
     wrapper.unmount();
   });
 
+  it('复制图表时两端共用新的私有范围，取消编辑恢复两端，删除边界不留孤立参数', async () => {
+    const design = reactive(newReportDesign('复制时间筛选'));
+    const dataset = addDataset(design, 'orders');
+    dataset.fields = [{ source: 'orders', name: 'created', aggregation: 'NONE' }];
+    dataset.filters = [
+      { source: 'orders', name: 'created', operator: 'GE', boundary: 'START', parameter: 'start' },
+      { source: 'orders', name: 'created', operator: 'LE', boundary: 'END', parameter: 'end' },
+    ];
+    const chart = addComponent(design, dataset.id);
+    const local = addParameter(design); local.owner = chart.id; local.type = 'DATE_RANGE';
+    chart.bindings = { start: local.key, end: local.key };
+    const timeCatalog: ReportSourceCatalog = { relations: [], sources: [{ id: 'orders', title: '订单',
+      fields: [{ id: 'created', title: '创建日期', type: 'DATE' }] }] };
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog: timeCatalog }, global: { stubs } });
+    await wrapper.get('button[aria-label="复制报表 1"]').trigger('click');
+    const copy = design.components.find((item) => item.id !== chart.id)!;
+    expect(copy.bindings.start).not.toBe(local.key);
+    expect(copy.bindings.end).toBe(copy.bindings.start);
+    expect(design.parameters).toHaveLength(2);
+    expect(design.parameters[1]).toMatchObject({ owner: copy.id, key: copy.bindings.start });
+    const editor = wrapper.vm as unknown as { openChart: (id: string) => void; closeChart: (save: boolean) => void;
+      cleanBindings: (value: typeof dataset) => void };
+    const before = JSON.stringify(design);
+    editor.openChart(copy.id);
+    delete copy.bindings.end;
+    editor.closeChart(false);
+    expect(JSON.stringify(design)).toBe(before);
+    design.datasets[0]!.filters.pop();
+    editor.cleanBindings(design.datasets[0]!);
+    expect(design.components.map((item) => item.bindings)).toEqual([{}, {}]);
+    expect(design.parameters).toEqual([]);
+    wrapper.unmount();
+  });
+
   it('仅在允许时提供数据集已保存数据预览入口', async () => {
     const design = reactive(newReportDesign('数据集预览'));
     const dataset = addDataset(design, 'users');
