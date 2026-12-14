@@ -372,7 +372,7 @@ describe('menu display layout tree', () => {
     );
     expect(saveLayoutSource).toContain('await layoutListReload.value?.();');
     expect(adjusterSource).toContain(
-      '<template #row-actions="{ record, reload }">',
+      '<template #row-actions="{ record, reload, canCreate, openCreate }">',
     );
     expect(adjusterSource).toContain(
       '@click="openLayoutAdjuster(record, reload)"',

@@ -2882,6 +2882,13 @@ const canCreate = computed(
     ),
 );
 
+const showCreateButton = computed(
+  () =>
+    props.config.createButtonVisible !== false &&
+    canCreate.value &&
+    isListOperationVisible('builtin:create'),
+);
+
 const canImport = computed(() => {
   const apiService = props.config.apiService;
 
@@ -9209,11 +9216,7 @@ watch(
               :load-list="loadList"
             ></slot>
             <Button
-              v-if="
-                config.createButtonVisible !== false &&
-                canCreate &&
-                isListOperationVisible('builtin:create')
-              "
+              v-if="showCreateButton"
               type="primary"
               @click="handleCreate"
             >
@@ -9609,6 +9612,8 @@ watch(
                 <slot
                   v-if="canOperateTenantRecord(record)"
                   name="row-actions"
+                  :can-create="showCreateButton"
+                  :open-create="handleCreate"
                   :record="record"
                   :reload="loadList"
                 ></slot>

@@ -45,14 +45,14 @@ const mergedConfig = computed<CrudPageConfig>(() => ({
       </template>
       <template
         v-if="workflow.supported || $slots['row-actions']"
-        #row-actions="{ record, reload }"
+        #row-actions="row"
       >
-        <slot name="row-actions" :record="record" :reload="reload"></slot>
+        <slot name="row-actions" v-bind="row"></slot>
         <Button
-          v-if="workflow.canOpen(record)"
+          v-if="workflow.canOpen(row.record)"
           type="link"
           size="small"
-          @click="workflow.open(record, reload)"
+          @click="workflow.open(row.record, row.reload)"
         >
           业务流程
         </Button>

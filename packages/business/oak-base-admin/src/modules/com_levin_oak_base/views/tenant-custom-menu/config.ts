@@ -35,6 +35,7 @@ export const tenantCustomMenuPageCrudConfig: CrudPageConfig = {
   domainObject: true,
   apiService: tenantCustomMenuService,
   dataAttrTargets: standardCrudDataAttrTargets(tenantCustomMenuService),
+  createSubmitKeys: ['itemList'],
   defaultFormValues: {
     editable: true,
     enable: true,

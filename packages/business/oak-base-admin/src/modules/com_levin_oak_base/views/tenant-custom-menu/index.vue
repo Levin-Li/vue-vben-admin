@@ -8,7 +8,7 @@ import type {
   TenantCustomMenuItem,
 } from './layout-tree';
 
-import { computed, reactive, ref } from 'vue';
+import { computed, reactive, ref, toRaw } from 'vue';
 
 import { Page } from '@vben/common-ui';
 import { IconifyIcon } from '@vben/runtime/icons';
@@ -113,6 +113,32 @@ const newGroupForm = reactive({
   label: '',
 });
 const { hasPermission } = useRbacAccess();
+
+// 每个页面实例单独保存本次新增的菜单树，普通新增始终从空树开始。
+let copySource: LayoutRecord | undefined;
+let copiedItems: PersistedLayoutItem[] = [];
+const pageConfig: typeof tenantCustomMenuPageCrudConfig = {
+  ...tenantCustomMenuPageCrudConfig,
+  async prepareCreate() {
+    const source = copySource;
+    copySource = undefined;
+    copiedItems = structuredClone(toRaw(source?.itemList ?? []));
+    if (!source) return;
+    return Object.fromEntries(
+      pageConfig.fields
+        .filter(({ key, form }) => form !== false && Object.hasOwn(source, key))
+        .map(({ key }) => [key, Reflect.get(source, key)]),
+    );
+  },
+  transformSubmit(payload, editing) {
+    return editing ? payload : { ...payload, itemList: copiedItems };
+  },
+};
+
+function copyLayout(record: LayoutRecord, openCreate: () => void) {
+  copySource = record;
+  openCreate();
+}
 
 const updatePermission = buildApiMethodPermissions(
   tenantCustomMenuService,
@@ -1118,8 +1144,16 @@ function closeLayoutAdjuster() {
 </script>
 
 <template>
-  <CrudPage :config="tenantCustomMenuPageCrudConfig">
-    <template #row-actions="{ record, reload }">
+  <CrudPage :config="pageConfig">
+    <template #row-actions="{ record, reload, canCreate, openCreate }">
+      <Button
+        v-if="canCreate"
+        size="small"
+        type="link"
+        @click="copyLayout(record, openCreate)"
+      >
+        复制
+      </Button>
       <Button
         v-if="canUpdate"
         size="small"
