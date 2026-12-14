@@ -48,3 +48,5 @@
 [机器人通知群免打扰发布记录](docs/releases/20261211-robot-notify-quiet-hours.md)记录版本和部署边界。
 
 [工作流待办配套发布说明](docs/releases/20261213-workflow-todo.md)
+
+[工作流专业设计、运行及管理配套发布](docs/releases/20261214-workflow-studio.md)

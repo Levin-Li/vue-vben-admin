@@ -186,6 +186,18 @@ export function syncPackageDocuments(
   } else if (manifest.name === '@levin/oak-base-admin') {
     indexedUsageDocument = `字段契约分片的入口、使用和二次开发见 [字段契约按需加载指南](docs/data-attr-shards.md)。\n\n${usageDocument}`;
   }
+  // 生成包入口时保留权限指南和在线帮助的使用入口。
+  if (manifest.name === '@levin/admin-framework') {
+    indexedUsageDocument +=
+      '\n\n[权限变化、角色来源与刷新说明](docs/api-scoped-attribute-grants.md)\n\n[统一权限入口与操作字段判断](docs/authorization-context.md)';
+  } else if (manifest.name === '@levin/oak-base-admin') {
+    indexedUsageDocument +=
+      '\n\n[权限变化、角色来源与刷新说明](docs/role-permission-preview.md)';
+  }
+  const manualEntry =
+    manifest.name === '@levin/oak-base-admin'
+      ? '[系统使用手册](src/modules/com_levin_oak_base/help-content/system-user-manual.md)包含租户自定义菜单的复制新增操作及权限说明。\n\n'
+      : '';
   const interfaceScaleDocument =
     manifest.name === '@levin/admin-framework'
       ? '\n\n界面大小的自动倍率和本地偏好见 [使用指南](docs/interface-scale.md)。'
@@ -263,7 +275,7 @@ export function syncPackageDocuments(
   );
   output(
     resolve(packageRoot, 'AGENTS.md'),
-    `# Published Package AGENTS.md\n\n<INSTRUCTIONS>\n本文件随 ${manifest.name} npm 发布包分发。使用本包进行二次开发、扩展、配置、升级或发布的子项目，必须先读取并遵循 [模块开发规范](docs/MODULE-DEVELOPMENT-STANDARD.md)。规范仅约束公开入口、兼容扩展、安全、测试和升级，不要求采用发布方代码包名、目录或业务实现。\n\n${indexedUsageDocument}${interfaceScaleDocument}${profileDocument}${roleAssignmentDocument}${selectorDocument}${summaryEditorDocuments}${invitationDocument}${reportDocument}${helpCenterDocument}\n\n[项目设计和开发参考资料](docs/project-reference/INDEX.md) 为非规范性参考，不构成下游项目的强制要求。\n</INSTRUCTIONS>\n`,
+    `# Published Package AGENTS.md\n\n${manualEntry}<INSTRUCTIONS>\n本文件随 ${manifest.name} npm 发布包分发。使用本包进行二次开发、扩展、配置、升级或发布的子项目，必须先读取并遵循 [模块开发规范](docs/MODULE-DEVELOPMENT-STANDARD.md)。规范仅约束公开入口、兼容扩展、安全、测试和升级，不要求采用发布方代码包名、目录或业务实现。\n\n${indexedUsageDocument}${interfaceScaleDocument}${profileDocument}${roleAssignmentDocument}${selectorDocument}${summaryEditorDocuments}${invitationDocument}${reportDocument}${helpCenterDocument}\n\n[项目设计和开发参考资料](docs/project-reference/INDEX.md) 为非规范性参考，不构成下游项目的强制要求。\n</INSTRUCTIONS>\n`,
   );
   const readmePath = resolve(packageRoot, 'README.md');
   let readme = existsSync(readmePath)

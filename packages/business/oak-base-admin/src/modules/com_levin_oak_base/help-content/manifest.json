@@ -1,5 +1,5 @@
 {
-  "version": "6.0.84",
+  "version": "6.0.85",
   "documents": [
     {
       "id": "system-user-manual",
@@ -9,7 +9,7 @@
       "type": "使用手册",
       "source": "docs/使用手册.md",
       "pages": [],
-      "sha256": "0ebdb5e20eb6b3a06455a4988d067e961f8f01869f2c225b6d496c59f0097360"
+      "sha256": "6da5e80ef5dc68ee9e38a055d5f5d0a666a672220ce0602957bcc0c056ee9d0f"
     },
     {
       "id": "mail-ticket-guide",
@@ -110,7 +110,7 @@
           "view": "my-workflow"
         }
       ],
-      "sha256": "387bbb89b5aa593e2bf4804c3593b620434078c3289e9ad35358832d1f6baf87"
+      "sha256": "cf8af4eed432527f9fd90c2eb8d50c55be0a2c6e481efb052bc2ae382752f01b"
     },
     {
       "id": "domain-provider-guide",

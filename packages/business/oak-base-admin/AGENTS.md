@@ -33,6 +33,8 @@
 
 快捷添加的 [设计](docs/快捷添加客户与伙伴设计.md)、[实现说明](docs/快捷添加客户与伙伴实现说明.md) 和 [开发指南](docs/快捷添加客户与伙伴开发指南.md) 说明界面决策、接口落点与扩展边界。
 
+[权限变化、角色来源与刷新说明](docs/role-permission-preview.md)
+
 用户角色分配和选项刷新见 [使用指南](docs/role-assignment-refresh.md)。
 
 邀请链接查看租户筛选与签发权限边界见 [邀请链接使用指南](docs/invitation-registration.md)。
@@ -43,5 +45,3 @@
 
 [项目设计和开发参考资料](docs/project-reference/INDEX.md) 为非规范性参考，不构成下游项目的强制要求。
 </INSTRUCTIONS>
-
-[权限变化、角色来源与刷新说明](docs/role-permission-preview.md)

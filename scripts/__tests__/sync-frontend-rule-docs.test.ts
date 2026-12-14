@@ -116,6 +116,9 @@ describe('published reference documents', () => {
     ).toBe(true);
   });
   it.each([
+    ['@levin/admin-framework', 'api-scoped-attribute-grants.md'],
+    ['@levin/admin-framework', 'authorization-context.md'],
+    ['@levin/oak-base-admin', 'role-permission-preview.md'],
     ['@levin/oak-base-admin', 'role-assignment-refresh.md'],
     ['@levin/admin-framework', 'interface-scale.md'],
     ['@levin/admin-framework', 'profile-mobile.md'],
@@ -158,6 +161,20 @@ describe('published reference documents', () => {
     expect(
       readFileSync(join(options.packageRoot, 'AGENTS.md'), 'utf8'),
     ).toContain(`](docs/${guide})`);
+  });
+
+  it('重建管理包入口后保留系统手册和菜单复制说明', () => {
+    const options = fixture();
+    writeFileSync(
+      join(options.packageRoot, 'package.json'),
+      JSON.stringify({ name: '@levin/oak-base-admin', version: '1.0.0' }),
+    );
+    syncPackageDocuments(options.packageRoot, options);
+    expect(
+      readFileSync(join(options.packageRoot, 'AGENTS.md'), 'utf8'),
+    ).toContain(
+      '](src/modules/com_levin_oak_base/help-content/system-user-manual.md)',
+    );
   });
 
   it('includes generated ignored references in npm tarballs', () => {
