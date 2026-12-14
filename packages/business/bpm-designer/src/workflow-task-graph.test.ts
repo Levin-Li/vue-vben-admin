@@ -263,3 +263,18 @@ describe('任务图便捷编辑', () => {
     );
   });
 });
+
+it('普通字段回写支持布尔和整数零，状态值和空回写必须阻断', () => {
+  const graph = insertTaskStep(initial(), 'flow_1', 'serviceTask');
+  const node = required(graph.nodes.find((n) => n.type === 'serviceTask'));
+  node.operation = 'updateBoundFields';
+  delete node.targetState;
+  node.fieldValues = { count: 0, checked: false };
+  node.fromStates = [0];
+  expect(validateTaskGraph(graph)).toEqual([]);
+  node.fieldValues = { state: 1 };
+  expect(validateTaskGraph(graph).join(',')).toContain('回写');
+  node.fieldValues = {};
+  node.fromStates = ['0'];
+  expect(validateTaskGraph(graph).join(',')).toContain('原状态');
+});

@@ -235,7 +235,7 @@ export function describeWorkflow(
       const other = edges.find((edge) => edge.default);
       if (other) routes.push(`其他情况进入“${label(other.target)}”`);
       lines.push(
-        `${node.name}：按以下顺序选择第一条符合的安排。${routes.join('；')}。`,
+        `${node.name}：仅走满足条件的一路，多条同时满足会停止本次办理。${routes.join('；')}。`,
       );
     } else if (node.type === 'parallelGateway' && node.joinId)
       lines.push(
@@ -248,9 +248,16 @@ export function describeWorkflow(
           break;
         }
         case 'serviceTask': {
-          lines.push(
-            `${node.name}：单据变为“${state(node.targetState)}”${next}。`,
-          );
+          const guard = node.fromStates?.length
+            ? `原状态须为${node.fromStates.map((v) => state(v)).join('或')}，`
+            : '';
+          const action =
+            node.operation === 'updateBoundFields'
+              ? `回写${Object.keys(node.fieldValues ?? {})
+                  .map((k) => fieldLabel(k))
+                  .join('、')}`
+              : `单据变为“${state(node.targetState)}”`;
+          lines.push(`${node.name}：${guard}${action}${next}。`);
           break;
         }
         case 'userTask': {

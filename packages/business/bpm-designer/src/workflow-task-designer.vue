@@ -12,9 +12,10 @@ import type {
   WorkflowTaskStep,
 } from './workflow-task-graph';
 
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, shallowRef, watch } from 'vue';
 
 import { UserOrgSelector } from '@levin/admin-framework';
+import { filterCrudLocalSelectOption } from '@levin/admin-framework/framework-commons/shared/crud-local-search';
 import {
   Alert,
   Button,
@@ -31,6 +32,7 @@ import { definitionFingerprint } from './definition-model';
 import WorkflowConditionEditor from './workflow-condition-editor.vue';
 import WorkflowGraphCanvas from './workflow-graph-canvas.vue';
 import WorkflowNotificationEditor from './workflow-notification-editor.vue';
+import WorkflowSimulationForm from './workflow-simulation-form.vue';
 import {
   buildStateVariables,
   renameStateCondition,
@@ -148,7 +150,21 @@ const variableOptions = computed(() =>
     ]),
   ),
 );
-const errors = computed(() => validateTaskGraph(props.modelValue));
+const errors = computed(() => {
+  const messages = validateTaskGraph(props.modelValue);
+  for (const current of props.modelValue.nodes) {
+    if (
+      current.operation === 'updateBoundFields' &&
+      Object.keys(current.fieldValues ?? {}).some(
+        (key) => !writeOptions.value.some((item) => item.value === key),
+      )
+    )
+      messages.push(
+        `${current.name}：存在无权编辑或已移除的回写字段，请重新选择。`,
+      );
+  }
+  return messages;
+});
 const highlighted = computed(() =>
   taskParallelGroup(props.modelValue, selectedNodeId.value),
 );
@@ -175,7 +191,8 @@ const stateFieldTitle = computed(
 );
 function nodeSummary(item: WorkflowTaskNode) {
   const summary = taskNodeSummary(item, props.modelValue);
-  if (item.type !== 'serviceTask') return summary;
+  if (item.type !== 'serviceTask' || item.operation === 'updateBoundFields')
+    return summary;
   return `${stateFieldTitle.value}${summary.slice(props.modelValue.businessBinding.stateField.length)}`;
 }
 const canvasNodes = computed(() =>
@@ -233,11 +250,15 @@ const taskNotificationNode = computed<undefined | WorkflowNode>(() =>
 );
 const stepOptions: { hint: string; kind: WorkflowTaskStep; title: string }[] = [
   { kind: 'userTask', title: '人工办理', hint: '填写资料、审批、会签' },
-  { kind: 'serviceTask', title: '自动处理', hint: '明确更新业务状态' },
+  {
+    kind: 'serviceTask',
+    title: '自动处理',
+    hint: '更新业务状态或回写原单字段',
+  },
   {
     kind: 'condition',
     title: '按条件选择下一步',
-    hint: '按顺序判断，选择第一个符合条件的步骤',
+    hint: '条件须互斥，未命中时走默认路线',
   },
   { kind: 'parallel', title: '同时办理', hint: '各路同时开始，全部完成后继续' },
 ];
@@ -247,11 +268,6 @@ const approvalOptions = [
   { value: 'ANY', label: '或签：以最先办理的意见为准' },
   { value: 'SEQUENTIAL', label: '顺签：按人员顺序办理' },
 ];
-watch(errors, (messages) => emit('validate', messages.length === 0, messages), {
-  immediate: true,
-});
-
-// 路线直接显示业务中文条件，避免只有技术标记而无法读图。
 function conditionSummary(value: WorkflowTaskEdge['condition']): string {
   if (!value) return '无附加条件';
   if (value.all)
@@ -305,6 +321,75 @@ function selectEdge(id: string) {
   selectedNodeId.value = '';
   insertEdgeId.value = '';
 }
+// 每次拖动只保留一个起点。外部载入另一份正文时清除历史，防止跨版本覆盖。
+const canvas = ref<InstanceType<typeof WorkflowGraphCanvas>>();
+const past = shallowRef<WorkflowTaskGraph[]>([]);
+const future = shallowRef<WorkflowTaskGraph[]>([]);
+let emitted = '';
+let drag: 'idle' | 'moving' | 'ready' = 'idle';
+function beginGesture() {
+  drag = 'ready';
+}
+function endGesture() {
+  drag = 'idle';
+}
+function publish(value: WorkflowTaskGraph) {
+  emitted = definitionFingerprint(value);
+  emit('update:modelValue', value);
+}
+watch(
+  () => definitionFingerprint(props.modelValue),
+  (fingerprint) => {
+    if (fingerprint !== emitted) {
+      past.value = [];
+      future.value = [];
+    }
+    emitted = '';
+  },
+);
+function restore(redo: boolean) {
+  if (props.readonly) return;
+  const from = redo ? future : past;
+  const to = redo ? past : future;
+  const target = from.value.at(-1);
+  if (!target) return;
+  from.value = from.value.slice(0, -1);
+  to.value = [...to.value, cloneTaskGraph(props.modelValue)];
+  error.value = '';
+  publish(target);
+  if (!target.nodes.some((item) => item.id === selectedNodeId.value))
+    selectNode('start');
+}
+function hotkey(event: KeyboardEvent) {
+  if (
+    props.readonly ||
+    !(event.metaKey || event.ctrlKey) ||
+    event.key.toLowerCase() !== 'z' ||
+    (event.target as HTMLElement).closest(
+      'input,textarea,[contenteditable=true]',
+    )
+  )
+    return;
+  event.preventDefault();
+  restore(event.shiftKey);
+}
+function locate(id: unknown) {
+  if (typeof id !== 'string') return;
+  selectNode(id);
+  void canvas.value?.focusNode?.(id);
+}
+function errorTarget(message: string) {
+  const matches = props.modelValue.nodes.filter((n) =>
+    message.startsWith(`${n.name}：`),
+  );
+  return matches.length === 1 ? matches[0]?.id : undefined;
+}
+async function arrange(vertical: boolean) {
+  if (props.readonly) return;
+  edit((g) => layoutTaskGraph(g, vertical ? 'vertical' : 'horizontal'));
+  await nextTick();
+  await canvas.value?.fitCanvas?.();
+}
 function commit(value: WorkflowTaskGraph) {
   if (
     props.readonly ||
@@ -312,7 +397,11 @@ function commit(value: WorkflowTaskGraph) {
   )
     return;
   error.value = '';
-  emit('update:modelValue', value);
+  if (drag !== 'moving')
+    past.value = [...past.value.slice(-39), cloneTaskGraph(props.modelValue)];
+  if (drag === 'ready') drag = 'moving';
+  future.value = [];
+  publish(value);
 }
 function edit(update: (value: WorkflowTaskGraph) => void) {
   if (props.readonly) return;
@@ -334,6 +423,21 @@ function patchNode(patch: Partial<WorkflowTaskNode>) {
     const current = graph.nodes.find((item) => item.id === node.value?.id);
     if (!current) return;
     Object.assign(current, patch);
+    if (patch.editableFields)
+      current.readableFields = [
+        ...new Set([
+          ...(current.readableFields ?? []),
+          ...patch.editableFields,
+        ]),
+      ];
+    if (patch.requiredFields) {
+      for (const form of Object.values(current.actionForms ?? {})) {
+        if (form.editableFields)
+          form.editableFields = [
+            ...new Set([...form.editableFields, ...patch.requiredFields]),
+          ];
+      }
+    }
     if (patch.readableFields)
       current.editableFields = current.editableFields?.filter((field) =>
         patch.readableFields!.includes(field),
@@ -470,13 +574,126 @@ function patchCopy(
     ),
   });
 }
+// 共同必填始终保留，动作级设置只缩小可填写范围并追加必填。
+const previewAction = ref('');
+const inspectedAction = computed(() =>
+  node.value?.actions?.includes(previewAction.value)
+    ? previewAction.value
+    : (node.value?.actions?.[0] ?? ''),
+);
+const previewRows = computed(() => {
+  const current = node.value;
+  const action = current?.actionForms?.[inspectedAction.value];
+  const editable = action?.editableFields ?? current?.editableFields ?? [];
+  const required = new Set([
+    ...(action?.requiredFields ?? []),
+    ...(current?.requiredFields ?? []),
+  ]);
+  const editableMode = (key: string) => (required.has(key) ? '必填' : '选填');
+  return (current?.readableFields ?? []).map((key) => ({
+    key,
+    label: fields.value.find((f) => f.key === key)?.title ?? '字段已不可见',
+    mode: editable.includes(key) ? editableMode(key) : '只读',
+  }));
+});
+function copyForm(source: string, target: string) {
+  const current = node.value;
+  if (
+    !current ||
+    !current.actions?.includes(source) ||
+    !current.actions.includes(target) ||
+    source === target
+  )
+    return;
+  const from = current.actionForms?.[source];
+  patchNode({
+    actionForms: {
+      ...current.actionForms,
+      [target]: {
+        editableFields: [
+          ...(from?.editableFields ?? current.editableFields ?? []),
+        ],
+        requiredFields: [...(from?.requiredFields ?? [])],
+      },
+    },
+  });
+}
+function setActionFields(action: string, value: unknown) {
+  const current = node.value;
+  if (!current) return;
+  const editable = [
+    ...new Set([...(current.requiredFields ?? []), ...ids(value)]),
+  ];
+  const required =
+    current.actionForms?.[action]?.requiredFields?.filter((key) =>
+      editable.includes(key),
+    ) ?? [];
+  patchNode({
+    actionForms: {
+      ...current.actionForms,
+      [action]: { editableFields: editable, requiredFields: required },
+    },
+  });
+}
+const writeOptions = computed(() =>
+  editableOptions.value.filter((item) => {
+    const field = fields.value.find((f) => f.key === item.value);
+    return (
+      field &&
+      field.type !== 'stringSet' &&
+      /^[a-z]\w{0,127}$/i.test(field.key) &&
+      !['constructor', 'prototype'].includes(field.key)
+    );
+  }),
+);
+const writeKeys = computed(() => Object.keys(node.value?.fieldValues ?? {}));
+const writeFields = computed(() =>
+  fields.value.filter(
+    (f) =>
+      writeKeys.value.includes(f.key) &&
+      writeOptions.value.some((item) => item.value === f.key),
+  ),
+);
+watch(errors, (messages) => emit('validate', messages.length === 0, messages), {
+  immediate: true,
+});
+
+// 路线直接显示业务中文条件，避免只有技术标记而无法读图。
+
+function changeWriteKeys(value: unknown) {
+  const entries = ids(value).filter((key) =>
+    writeOptions.value.some((item) => item.value === key),
+  );
+  patchNode({
+    fieldValues: Object.fromEntries(
+      entries.map((key) => [key, node.value?.fieldValues?.[key] ?? null]),
+    ),
+  });
+}
+function changeOperation(value: unknown) {
+  if (value !== 'updateBoundState' && value !== 'updateBoundFields') return;
+  edit((graph) => {
+    const current = graph.nodes.find(
+      (item) => item.id === selectedNodeId.value,
+    );
+    if (!current || current.operation === value) return;
+    current.operation = value;
+    delete current.targetState;
+    delete current.fieldValues;
+    if (value === 'updateBoundFields') current.fieldValues = {};
+  });
+}
 function actionLabel(action: string) {
   return (
     (
-      { approve: '通过 / 提交', reject: '驳回', return: '退回修改' } as Record<
-        string,
-        string
-      >
+      {
+        approve: '通过 / 提交',
+        reject: '驳回',
+        return: '退回修改',
+        transfer: '转办',
+        delegate: '委派',
+        'add-sign': '加签',
+      } as Record<string, string>
     )[action] ?? action
   );
 }
@@ -523,7 +740,7 @@ function deleteNode() {
 </script>
 
 <template>
-  <div class="task-designer">
+  <div class="task-designer" @keydown="hotkey">
     <!-- 常用结构一键生成，当前对象决定侧栏配置。 -->
     <div class="task-toolbar">
       <div>
@@ -533,9 +750,39 @@ function deleteNode() {
         </p>
       </div>
       <div class="task-toolbar-actions">
-        <Button :disabled="readonly" @click="edit(layoutTaskGraph)">
-          整理布局
+        <Select
+          show-search
+          aria-label="查找步骤"
+          placeholder="查找步骤或编号"
+          :value="undefined"
+          :filter-option="filterCrudLocalSelectOption"
+          :options="
+            modelValue.nodes.map((n) => ({
+              label: `${n.name} · ${n.id}`,
+              value: n.id,
+            }))
+          "
+          class="node-search"
+          @select="locate"
+        />
+        <Button
+          :disabled="readonly || past.length === 0"
+          aria-label="撤销"
+          @click="restore(false)"
+        >
+          撤销
         </Button>
+        <Button
+          :disabled="readonly || future.length === 0"
+          aria-label="重做"
+          @click="restore(true)"
+        >
+          重做
+        </Button>
+        <Button :disabled="readonly" @click="arrange(false)">
+          横向整理布局
+        </Button>
+        <Button :disabled="readonly" @click="arrange(true)">纵向布局</Button>
         <Button @click="showErrors = !showErrors">
           检查流程<span v-if="errors.length > 0">（{{ errors.length }}）</span>
         </Button>
@@ -561,13 +808,27 @@ function deleteNode() {
     >
       <template v-if="errors.length > 0" #description>
         <ul class="task-errors">
-          <li v-for="message in errors" :key="message">{{ message }}</li>
+          <li v-for="(message, i) in errors" :key="i">
+            {{ message }}
+            <Button
+              v-if="errorTarget(message)"
+              type="link"
+              size="small"
+              @click="locate(errorTarget(message))"
+            >
+              定位
+            </Button>
+          </li>
         </ul>
       </template>
     </Alert>
     <div class="task-body">
       <div class="task-canvas">
         <WorkflowGraphCanvas
+          ref="canvas"
+          navigation
+          @move-start="beginGesture"
+          @move-end="endGesture"
           :nodes="canvasNodes"
           :edges="canvasEdges"
           :read-only="readonly"
@@ -702,7 +963,7 @@ function deleteNode() {
                 每人分别收到待办，全部通过才完成此任务；一人驳回产生驳回结果。后续路线可按审批结果分路。
               </p>
               <p v-if="node.multiApprovalMode === 'ANY'" class="task-hint">
-                任意一人通过即可完成；其余人的待办随之结束。
+                以最先办理的意见为准。同意或驳回都会关闭其余人的待办。
               </p>
               <div
                 v-if="node.multiApprovalMode === 'SEQUENTIAL'"
@@ -791,6 +1052,20 @@ function deleteNode() {
                     @update:value="patchNode({ editableFields: ids($event) })"
                   />
                 </Form.Item>
+                <Form.Item label="所有操作共同必填">
+                  <Select
+                    mode="multiple"
+                    :value="node.requiredFields ?? []"
+                    :options="
+                      editableOptions.filter((f) =>
+                        node?.editableFields?.includes(f.value),
+                      )
+                    "
+                    :disabled="readonly"
+                    placeholder="例如每次都要填写的核对说明"
+                    @update:value="patchNode({ requiredFields: ids($event) })"
+                  />
+                </Form.Item>
                 <Form.Item label="办理操作">
                   <Select
                     mode="multiple"
@@ -822,7 +1097,28 @@ function deleteNode() {
                     当前没有可退回目标：请确认前面有必经单人办理步骤，且两者之间没有并行分支或汇合。
                   </p>
                 </template>
-                <div v-for="action in node.actions" :key="action">
+                <div
+                  v-for="action in node.actions"
+                  :key="action"
+                  class="action-config"
+                >
+                  <Select
+                    v-if="!readonly && (node.actions?.length ?? 0) > 1"
+                    :value="undefined"
+                    :aria-label="`${actionLabel(action)}复制规则`"
+                    placeholder="从其他操作复制填写规则"
+                    :options="
+                      node.actions
+                        ?.filter((code) => code !== action)
+                        .map((code) => ({
+                          label: actionLabel(code),
+                          value: code,
+                        }))
+                    "
+                    @select="
+                      (value: unknown) => copyForm(String(value), action)
+                    "
+                  />
                   <Form.Item :label="`${actionLabel(action)}时填写`">
                     <Select
                       mode="multiple"
@@ -836,22 +1132,7 @@ function deleteNode() {
                         )
                       "
                       :disabled="readonly"
-                      @update:value="
-                        patchNode({
-                          actionForms: {
-                            ...node?.actionForms,
-                            [action]: {
-                              editableFields: ids($event),
-                              requiredFields:
-                                node?.actionForms?.[
-                                  action
-                                ]?.requiredFields?.filter((field) =>
-                                  ids($event).includes(field),
-                                ) ?? [],
-                            },
-                          },
-                        })
-                      "
+                      @update:value="setActionFields(action, $event)"
                     />
                   </Form.Item>
                   <Form.Item :label="`${actionLabel(action)}时必填`">
@@ -871,6 +1152,32 @@ function deleteNode() {
                     />
                   </Form.Item>
                 </div>
+                <section
+                  class="action-preview"
+                  aria-label="表单预览"
+                  v-if="inspectedAction"
+                >
+                  <strong>表单预览</strong>
+                  <Select
+                    :value="inspectedAction"
+                    @change="(v) => (previewAction = String(v))"
+                    aria-label="预览办理操作"
+                    :options="
+                      node.actions?.map((code) => ({
+                        value: code,
+                        label: actionLabel(code),
+                      }))
+                    "
+                  />
+                  <div v-for="row in previewRows" :key="row.key">
+                    <span>{{ row.label }}</span>
+                    <strong :class="{ mandatory: row.mode === '必填' }">{{
+                      row.mode
+                    }}</strong>
+                  </div>
+                  <p v-if="previewRows.length === 0">尚未选择可查看字段。</p>
+                  <small>实际办理时还会按当前人员的原单权限收窄。</small>
+                </section>
                 <p class="task-hint">
                   保存只保留填写内容，不完成任务。通过与驳回分别校验所选必填项。
                 </p>
@@ -878,25 +1185,85 @@ function deleteNode() {
             </Collapse>
           </template>
           <template v-if="node.type === 'serviceTask'">
-            <Form.Item :label="`将 ${stateFieldTitle} 更新为`">
+            <Form.Item label="自动处理方式">
               <Select
-                :value="node.targetState"
                 :disabled="readonly"
+                :value="node.operation"
+                :options="[
+                  { label: '更新业务状态', value: 'updateBoundState' },
+                  { label: '回写原单字段', value: 'updateBoundFields' },
+                ]"
+                @change="changeOperation"
+              />
+            </Form.Item>
+            <Form.Item label="允许的原状态">
+              <Select
+                mode="multiple"
+                placeholder="不限原状态"
+                :disabled="readonly"
+                :value="node.fromStates ?? []"
                 :options="modelValue.businessBinding.stateMapping"
                 @update:value="
-                  patchNode({ targetState: $event as number | string })
+                  (v) =>
+                    patchNode({
+                      fromStates:
+                        Array.isArray(v) && v.length > 0
+                          ? (v as (number | string)[])
+                          : undefined,
+                    })
                 "
               />
             </Form.Item>
-            <p class="task-hint">
-              执行到这一步才修改业务状态；其他任务不会隐含改变状态。
+            <p v-if="node.fromStates?.length" class="task-hint">
+              办理时如不符合上述状态，流程会停止本次提交并保留原待办。试跑时请核对原状态。
             </p>
+            <template v-if="node.operation === 'updateBoundFields'">
+              <Form.Item label="回写原单字段">
+                <Select
+                  mode="multiple"
+                  aria-label="回写原单字段"
+                  :value="writeKeys"
+                  :disabled="readonly"
+                  :options="writeOptions"
+                  placeholder="选择可编辑的普通字段"
+                  @update:value="changeWriteKeys"
+                />
+              </Form.Item>
+              <WorkflowSimulationForm
+                purpose="回写"
+                :fields="writeFields"
+                :model-value="node.fieldValues"
+                :readonly="readonly"
+                :required-fields="writeKeys"
+                @update:model-value="
+                  (fieldValues) => patchNode({ fieldValues })
+                "
+              />
+              <p class="task-hint">
+                固定值会覆盖原单当前值。执行人须有原单编辑权限。若还需更新状态，请串接另一个自动处理步骤。
+              </p>
+            </template>
+            <template v-else>
+              <Form.Item :label="`将 ${stateFieldTitle} 更新为`">
+                <Select
+                  :value="node.targetState"
+                  :disabled="readonly"
+                  :options="modelValue.businessBinding.stateMapping"
+                  @update:value="
+                    patchNode({ targetState: $event as number | string })
+                  "
+                />
+              </Form.Item>
+              <p class="task-hint">
+                执行到这一步才修改业务状态；其他任务不会隐含改变状态。
+              </p>
+            </template>
           </template>
           <template v-if="node.type === 'exclusiveGateway'">
             <p class="task-hint">
               {{
                 outgoing.length > 1
-                  ? '按路线顺序判断，选择首条满足条件的路线；均不满足时走其他情况。点击下方路线设置条件。'
+                  ? '只能命中一条路线。多条同时满足会阻止办理，均不满足时走其他情况。点击下方路线设置条件。'
                   : '选中的一路到达后直接继续，不等待其他路线。'
               }}
             </p>
@@ -1265,6 +1632,38 @@ function deleteNode() {
 }
 .task-toolbar {
   justify-content: space-between;
+}
+.action-config {
+  border-top: 1px solid hsl(var(--border));
+  padding-top: 12px;
+  margin-top: 12px;
+}
+.action-config > .ant-select,
+.action-preview > .ant-select {
+  width: 100%;
+  margin-block: 8px;
+}
+.action-preview {
+  background: hsl(var(--muted) / 55%);
+  padding: 12px;
+  border-radius: 8px;
+}
+.action-preview > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block: 6px;
+}
+.action-preview small {
+  display: block;
+  color: hsl(var(--muted-foreground));
+}
+.mandatory {
+  color: hsl(var(--primary));
+}
+.node-search {
+  width: 220px;
+  max-width: 100%;
 }
 .task-section-title {
   font-weight: 600;

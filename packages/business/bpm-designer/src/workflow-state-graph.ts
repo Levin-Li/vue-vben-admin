@@ -70,6 +70,8 @@ export interface WorkflowStateGraph {
   simulationPolicy?: {
     cases: {
       expectNodeId?: string;
+      expectState?: WorkflowStateValue;
+      initialState?: WorkflowStateValue;
       name?: string;
       steps: {
         action?: 'approve' | 'reject';

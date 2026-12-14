@@ -16,10 +16,16 @@ const props = withDefaults(
   defineProps<{
     fields: WorkflowBusinessObjectField[];
     modelValue?: Record<string, unknown>;
+    purpose?: string;
     readonly?: boolean;
     requiredFields?: string[];
   }>(),
-  { modelValue: () => ({}), requiredFields: () => [], readonly: false },
+  {
+    purpose: '模拟办理',
+    modelValue: () => ({}),
+    requiredFields: () => [],
+    readonly: false,
+  },
 );
 const emit = defineEmits<{
   'update:modelValue': [value: Record<string, unknown>];
@@ -48,7 +54,7 @@ function booleanValue(key: string) {
 </script>
 
 <template>
-  <div class="simulation-form" aria-label="模拟办理表单">
+  <div class="simulation-form" :aria-label="`${purpose}表单`">
     <Form.Item
       v-for="field in fields"
       :key="field.key"
@@ -62,7 +68,7 @@ function booleanValue(key: string) {
         :value="modelValue[field.key] as WorkflowStateValue"
         :options="field.options"
         :disabled="readonly"
-        :aria-label="`模拟办理 ${field.title}`"
+        :aria-label="`${purpose} ${field.title}`"
         allow-clear
         @update:value="update(field.key, $event)"
       />
@@ -74,7 +80,7 @@ function booleanValue(key: string) {
           { value: 'false', label: '否' },
         ]"
         :disabled="readonly"
-        :aria-label="`模拟办理 ${field.title}`"
+        :aria-label="`${purpose} ${field.title}`"
         allow-clear
         @update:value="
           update(
@@ -88,7 +94,7 @@ function booleanValue(key: string) {
         :value="modelValue[field.key] as number"
         :precision="field.type === 'integer' ? 0 : undefined"
         :disabled="readonly"
-        :aria-label="`模拟办理 ${field.title}`"
+        :aria-label="`${purpose} ${field.title}`"
         @update:value="update(field.key, $event)"
       />
       <Select
@@ -96,7 +102,7 @@ function booleanValue(key: string) {
         mode="tags"
         :value="modelValue[field.key] as string[]"
         :disabled="readonly"
-        :aria-label="`模拟办理 ${field.title}`"
+        :aria-label="`${purpose} ${field.title}`"
         @update:value="update(field.key, $event)"
       />
       <Input
@@ -104,7 +110,7 @@ function booleanValue(key: string) {
         :value="workflowTemporalInputValue(field.type, modelValue[field.key])"
         :type="workflowTemporalInputType(field.type)"
         :disabled="readonly"
-        :aria-label="`模拟办理 ${field.title}`"
+        :aria-label="`${purpose} ${field.title}`"
         @update:value="
           update(field.key, workflowTemporalLiteral(field.type, $event))
         "

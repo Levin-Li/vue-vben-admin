@@ -41,12 +41,14 @@ export interface WorkflowTaskNode {
   deadlineEscalationUsers?: string[];
   deadlineMinutes?: number;
   editableFields?: string[];
+  fieldValues?: Record<string, unknown>;
+  fromStates?: WorkflowStateValue[];
   id: string;
   joinId?: string;
   multiApprovalMode?: 'ALL' | 'ANY' | 'NONE' | 'SEQUENTIAL';
   name: string;
   notifications?: WorkflowNotification[];
-  operation?: 'updateBoundState';
+  operation?: 'updateBoundFields' | 'updateBoundState';
   outcome?: 'Approved' | 'Rejected' | 'Terminated' | 'Withdrawn';
   readableFields?: string[];
   reminderMinutes?: number;
@@ -167,7 +169,7 @@ export function layoutTaskGraph<
     edges: { source: string; target: string }[];
     nodes: { id: string; type?: string; x?: number; y?: number }[];
   },
->(graph: T): T {
+>(graph: T, direction: 'horizontal' | 'vertical' = 'horizontal'): T {
   const ranks = new Map<string, number>();
   const incoming = new Map(graph.nodes.map((node) => [node.id, 0]));
   graph.edges.forEach((edge) =>
@@ -196,7 +198,12 @@ export function layoutTaskGraph<
   graph.nodes.forEach((node) => {
     const rank = ranks.get(node.id) ?? 0;
     const row = rows.get(rank) ?? 0;
-    Object.assign(node, { x: 60 + rank * 300, y: 100 + row * 150 });
+    Object.assign(
+      node,
+      direction === 'vertical'
+        ? { x: 60 + row * 300, y: 100 + rank * 175 }
+        : { x: 60 + rank * 300, y: 100 + row * 150 },
+    );
     rows.set(rank, row + 1);
   });
   return graph;
@@ -430,6 +437,8 @@ export function taskNodeSummary(
   node: WorkflowTaskNode,
   graph: WorkflowTaskGraph,
 ) {
+  if (node.type === 'serviceTask' && node.operation === 'updateBoundFields')
+    return `回写原单 · ${Object.keys(node.fieldValues ?? {}).length} 个字段`;
   if (node.type === 'serviceTask')
     return `${graph.businessBinding.stateField} → ${graph.businessBinding.stateMapping.find((item) => typeof item.value === typeof node.targetState && item.value === node.targetState)?.label ?? '请选择目标状态'}`;
   if (node.type === 'userTask') {
@@ -441,7 +450,7 @@ export function taskNodeSummary(
     const mode = {
       NONE: '单人办理',
       ALL: '全部会签',
-      ANY: '任一通过',
+      ANY: '或签 · 首个意见为准',
       SEQUENTIAL: '依次审批',
     }[node.multiApprovalMode ?? 'NONE'];
     const targets = node.actions?.includes('return')
@@ -515,6 +524,7 @@ export function validateTaskGraph(
       errors.push(`${node.name}：请选择办理人或角色。`);
     if (
       node.type === 'serviceTask' &&
+      node.operation !== 'updateBoundFields' &&
       !graph.businessBinding.stateMapping.some(
         (state) =>
           typeof state.value === typeof node.targetState &&
@@ -522,6 +532,45 @@ export function validateTaskGraph(
       )
     )
       errors.push(`${node.name}：请选择已定义的目标状态。`);
+    if (node.type === 'serviceTask') {
+      if (
+        node.fromStates?.some(
+          (value) =>
+            !graph.businessBinding.stateMapping.some(
+              (item) => item.value === value,
+            ),
+        )
+      )
+        errors.push(`${node.name}：允许的原状态已经不可用。`);
+      if (node.operation === 'updateBoundFields') {
+        const entries = Object.entries(node.fieldValues ?? {});
+        if (
+          entries.length === 0 ||
+          entries.length > 32 ||
+          entries.some(
+            ([field, value]) =>
+              field === graph.businessBinding.stateField ||
+              value === null ||
+              value === undefined ||
+              (typeof value === 'string' && !value.trim()),
+          )
+        )
+          errors.push(`${node.name}：请为一至三十二个普通字段填写回写值。`);
+      }
+    }
+    if (
+      node.type === 'userTask' &&
+      node.requiredFields?.some(
+        (key) =>
+          !node.editableFields?.includes(key) ||
+          node.actions?.some(
+            (action) =>
+              node.actionForms?.[action]?.editableFields &&
+              !node.actionForms[action]?.editableFields?.includes(key),
+          ),
+      )
+    )
+      errors.push(`${node.name}：每个操作都必须允许填写共同必填字段。`);
     if (node.type === 'userTask') {
       if (
         node.actions?.includes('reject') &&

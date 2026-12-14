@@ -289,3 +289,94 @@ describe('任务式流程设计器', () => {
     wrapper.unmount();
   });
 });
+
+it('布局可撤销和重做，拖动多次只占一个撤销记录', async () => {
+  const { wrapper, canvas, value } = setup();
+  const original = JSON.stringify(value.value);
+  await wrapper.get('button[aria-label="撤销"]').trigger('click');
+  await button(wrapper, '纵向布局').trigger('click');
+  const vertical = JSON.stringify(value.value);
+  expect(vertical).not.toBe(original);
+  await wrapper.get('button[aria-label="撤销"]').trigger('click');
+  expect(JSON.stringify(value.value)).toBe(original);
+  await wrapper.get('button[aria-label="重做"]').trigger('click');
+  expect(JSON.stringify(value.value)).toBe(vertical);
+  canvas.vm.$emit('moveStart');
+  for (const x of [100, 120, 140]) {
+    canvas.vm.$emit('moveNode', 'start', x, 130);
+    await wrapper.vm.$nextTick();
+  }
+  canvas.vm.$emit('moveEnd');
+  await wrapper.get('button[aria-label="撤销"]').trigger('click');
+  expect(JSON.stringify(value.value)).toBe(vertical);
+  value.value = createTaskGraph(
+    value.value.businessBinding,
+    'another',
+    '其他流程',
+  );
+  await wrapper.vm.$nextTick();
+  expect(
+    wrapper.get('button[aria-label="重做"]').attributes('disabled'),
+  ).toBeDefined();
+  wrapper.unmount();
+});
+
+it('复制动作表单后保留共同必填，预览只读与选填，源设置不串改', async () => {
+  const { wrapper, canvas, value } = setup(false, false, {
+    stateBusinessObjects: [
+      {
+        entityKey: 'example.Order',
+        provider: 'jpa',
+        selectable: true,
+        title: '订单',
+        fields: ['金额', '理由', '备注'].map((title, i) => ({
+          key: `f${i}`,
+          title,
+          type: 'string',
+          nullable: true,
+          editable: true,
+          stateFieldAllowed: false,
+        })),
+      },
+    ],
+  });
+  const graph = insertTaskStep(value.value, 'flow_1', 'userTask');
+  const task = required(graph.nodes.find((n) => n.type === 'userTask'));
+  Object.assign(task, {
+    actions: ['approve', 'reject'],
+    readableFields: ['f0', 'f1', 'f2'],
+    editableFields: ['f0', 'f1'],
+    requiredFields: ['f0'],
+    actionForms: {
+      approve: { editableFields: ['f0', 'f1'] },
+      reject: { editableFields: ['f0'] },
+    },
+  });
+  value.value = graph;
+  canvas.vm.$emit('nodeClick', task.id);
+  await wrapper.vm.$nextTick();
+  await required(
+    wrapper
+      .findAll('.ant-collapse-header')
+      .find((h) => h.text().includes('办理表单与操作')),
+  ).trigger('click');
+  const section = wrapper.get('[aria-label="表单预览"]');
+  expect(section.text()).toContain('金额必填');
+  expect(section.text()).toContain('理由选填');
+  expect(section.text()).toContain('备注只读');
+  const select = required(
+    wrapper
+      .findAllComponents(Select)
+      .find((s) => s.attributes('aria-label') === '驳回复制规则'),
+  );
+  select.vm.$emit('select', 'approve');
+  await wrapper.vm.$nextTick();
+  const edited = required(
+    value.value.nodes.find((n) => n.id === task.id),
+  ).actionForms;
+  expect(edited?.reject?.editableFields).toEqual(['f0', 'f1']);
+  expect(edited?.approve?.editableFields).not.toBe(
+    edited?.reject?.editableFields,
+  );
+  wrapper.unmount();
+});

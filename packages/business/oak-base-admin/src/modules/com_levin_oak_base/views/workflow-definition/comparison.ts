@@ -49,7 +49,13 @@ export function versionChanges(
         'notifications',
         'copies',
       ],
-      状态或审批结果: ['targetState', 'outcome', 'operation'],
+      状态或审批结果: [
+        'targetState',
+        'fromStates',
+        'fieldValues',
+        'outcome',
+        'operation',
+      ],
       发起条件: ['startCondition'],
     };
     for (const [label, keys] of Object.entries(categories))

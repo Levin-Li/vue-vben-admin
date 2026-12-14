@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue';
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from 'vue';
 
 import { graphPosition } from './workflow-graph-layout';
 import { layoutStateGraphRoutes } from './workflow-state-graph-routing';
@@ -31,6 +38,7 @@ const props = withDefaults(
     allowSelection?: boolean;
     edges: GraphCanvasEdge[];
     highlightNodeIds?: string[];
+    navigation?: boolean;
     nodes: GraphCanvasNode[];
     nodeStatuses?: Record<string, string>;
     readOnly?: boolean;
@@ -50,7 +58,9 @@ const emit = defineEmits<{
   addFrom: [id: string];
   connect: [source: string, target: string];
   edgeClick: [id: string];
+  moveEnd: [];
   moveNode: [id: string, x: number, y: number];
+  moveStart: [];
   nodeClick: [id: string];
 }>();
 const canSelect = computed(() => !props.readOnly || props.allowSelection);
@@ -123,7 +133,7 @@ const previewPath = computed(() => {
 });
 function beginConnect(event: PointerEvent, node: GraphCanvasNode) {
   if (props.readOnly || event.button !== 0 || isEnd(node)) return;
-  moving.value = undefined;
+  endMove();
   const point = positions.value.get(node.id)!;
   connecting.value = {
     source: node.id,
@@ -208,7 +218,7 @@ async function fitCanvas() {
   )
     return;
   cancelConnection();
-  moving.value = undefined;
+  endMove();
   const rectangles = [...positions.value.values()].map((point) => ({
     ...point,
     width: 180,
@@ -245,7 +255,7 @@ async function fitCanvas() {
 }
 function resetZoom() {
   cancelConnection();
-  moving.value = undefined;
+  endMove();
   zoom.value = 100;
   if (scrollViewport.value) {
     scrollViewport.value.scrollLeft = 0;
@@ -259,9 +269,127 @@ const statusLabels: Record<string, string> = {
   skipped: '已跳过',
   cancelled: '已取消',
 };
+// 缩略图和焦点只控制视口，不写回节点位置或修改版本。
+const overview = ref(true);
+const verticalOverview = computed(
+  () =>
+    props.navigation &&
+    overview.value &&
+    canvasHeight.value > canvasWidth.value * 1.25,
+);
+// 在局部检查时缩放围绕当前视口中心，避免跳回流程开头。
+async function changeZoom(delta: number) {
+  const viewport = scrollViewport.value;
+  if (!viewport) return;
+  const scale = zoom.value;
+  const x = (viewport.scrollLeft + viewport.clientWidth / 2) / scale;
+  const y = (viewport.scrollTop + viewport.clientHeight / 2) / scale;
+  zoom.value = Math.min(170, Math.max(10, scale + delta));
+  if (!props.navigation) return;
+  await nextTick();
+  viewport.scrollLeft = Math.max(0, x * zoom.value - viewport.clientWidth / 2);
+  viewport.scrollTop = Math.max(0, y * zoom.value - viewport.clientHeight / 2);
+  updateViewport();
+}
+const viewportBox = ref({ x: 0, y: 0, width: 0, height: 0 });
+function updateViewport() {
+  const element = scrollViewport.value;
+  if (!element || !props.navigation) return;
+  const factor = 100 / zoom.value;
+  viewportBox.value = {
+    x: element.scrollLeft * factor,
+    y: element.scrollTop * factor,
+    width: Math.min(canvasWidth.value, element.clientWidth * factor),
+    height: Math.min(canvasHeight.value, element.clientHeight * factor),
+  };
+}
+let observer: ResizeObserver | undefined;
+onMounted(() => {
+  if (!props.navigation || !scrollViewport.value) return;
+  if (typeof ResizeObserver !== 'undefined') {
+    observer = new ResizeObserver(updateViewport);
+    observer.observe(scrollViewport.value);
+  }
+  updateViewport();
+});
+onBeforeUnmount(() => observer?.disconnect());
+watch([zoom, canvasWidth, canvasHeight], updateViewport, { flush: 'post' });
+
+async function focusNode(id: string, nearby = false) {
+  const viewport = scrollViewport.value;
+  const point = positions.value.get(id);
+  if (!point || !viewport) return;
+  cancelConnection();
+  endMove();
+  const group = [point];
+  if (nearby) {
+    for (const edge of props.edges) {
+      if (edge.source !== id && edge.target !== id) continue;
+      const sibling = positions.value.get(
+        edge.source === id ? edge.target : edge.source,
+      );
+      if (sibling) group.push(sibling);
+    }
+  }
+  const left = Math.min(...group.map((item) => item.x));
+  const top = Math.min(...group.map((item) => item.y));
+  const width = Math.max(...group.map((item) => item.x)) + 180 - left;
+  const height = Math.max(...group.map((item) => item.y)) + 94 - top;
+  const scale = Math.floor(
+    100 *
+      Math.min(
+        viewport.clientWidth / (width + 64),
+        viewport.clientHeight / (height + 48),
+      ),
+  );
+  zoom.value = nearby ? Math.min(110, Math.max(45, scale)) : 100;
+  await nextTick();
+  const centerGroup = nearby && scale >= 45;
+  viewport.scrollLeft = Math.max(
+    0,
+    ((centerGroup ? left + width / 2 : point.x + 90) * zoom.value) / 100 -
+      viewport.clientWidth / 2,
+  );
+  viewport.scrollTop = Math.max(
+    0,
+    ((centerGroup ? top + height / 2 : point.y + 32) * zoom.value) / 100 -
+      viewport.clientHeight / 2,
+  );
+  updateViewport();
+}
+function navigate(event: MouseEvent) {
+  const element = scrollViewport.value;
+  const rect = (event.currentTarget as SVGElement).getBoundingClientRect();
+  if (!element || !rect.width || !rect.height) return;
+  element.scrollLeft =
+    (((event.clientX - rect.left) / rect.width) *
+      canvasWidth.value *
+      zoom.value) /
+      100 -
+    element.clientWidth / 2;
+  element.scrollTop =
+    (((event.clientY - rect.top) / rect.height) *
+      canvasHeight.value *
+      zoom.value) /
+      100 -
+    element.clientHeight / 2;
+  updateViewport();
+}
+function locate(id: string) {
+  if (!canSelect.value) return;
+  emit('nodeClick', id);
+  void focusNode(id);
+}
+function endMove() {
+  if (moving.value) emit('moveEnd');
+  moving.value = undefined;
+}
+defineExpose({ focusNode, fitCanvas });
+
 function beginMove(event: PointerEvent, node: GraphCanvasNode) {
   if (props.readOnly || event.button !== 0) return;
   const point = positions.value.get(node.id)!;
+  emit('moveStart');
   moving.value = {
     id: node.id,
     pointerId: event.pointerId,
@@ -275,7 +403,7 @@ function move(event: PointerEvent) {
   const start = moving.value;
   if (!start || props.readOnly) return;
   if ((event.buttons & 1) === 0) {
-    moving.value = undefined;
+    endMove();
     return;
   }
   if (event.pointerId !== start.pointerId) return;
@@ -292,7 +420,7 @@ function move(event: PointerEvent) {
 watch(
   () => props.readOnly,
   () => {
-    moving.value = undefined;
+    endMove();
     cancelConnection();
   },
 );
@@ -302,7 +430,11 @@ watch(
   <!-- 一个节点只绘制一次，所有真实路线引用同一身份，允许共享目标及回环。 -->
   <section
     class="graph-host"
-    :class="{ inspectable: readOnly && allowSelection, selectable: canSelect }"
+    :class="{
+      verticalOverview,
+      inspectable: readOnly && allowSelection,
+      selectable: canSelect,
+    }"
     aria-label="工作流状态图"
   >
     <div class="graph-controls" aria-label="流程图缩放">
@@ -311,7 +443,7 @@ watch(
         type="button"
         aria-label="缩小流程图"
         :disabled="zoom <= 10"
-        @click="zoom = Math.max(10, zoom - 10)"
+        @click="changeZoom(-10)"
       >
         −
       </button>
@@ -320,7 +452,7 @@ watch(
         type="button"
         aria-label="放大流程图"
         :disabled="zoom >= 170"
-        @click="zoom = Math.min(170, zoom + 10)"
+        @click="changeZoom(10)"
       >
         ＋
       </button>
@@ -340,9 +472,26 @@ watch(
       >
         恢复100%
       </button>
+      <template v-if="navigation">
+        <button
+          type="button"
+          :disabled="!selectedNodeId"
+          @click="focusNode(selectedNodeId ?? '', true)"
+        >
+          聚焦前后步骤
+        </button>
+        <button
+          type="button"
+          :aria-pressed="overview"
+          @click="overview = !overview"
+        >
+          {{ overview ? '收起缩略图' : '显示缩略图' }}
+        </button>
+      </template>
     </div>
     <div
       ref="scrollViewport"
+      @scroll="updateViewport"
       class="graph-scroll"
       tabindex="0"
       aria-label="状态图，可滚动查看所有状态和路线"
@@ -502,11 +651,101 @@ watch(
         </div>
       </div>
     </div>
+    <div v-if="navigation && overview" class="overview">
+      <svg
+        :viewBox="`0 0 ${canvasWidth} ${canvasHeight}`"
+        preserveAspectRatio="none"
+        aria-label="流程缩略图"
+        @click="navigate"
+      >
+        <path
+          v-for="line in routes"
+          :key="line.id"
+          :d="line.path"
+          fill="none"
+          stroke="currentColor"
+          opacity=".36"
+          vector-effect="non-scaling-stroke"
+        />
+        <rect
+          v-for="item in nodes"
+          :key="item.id"
+          :x="positions.get(item.id)?.x"
+          :y="positions.get(item.id)?.y"
+          width="180"
+          height="64"
+          rx="12"
+          :class="{ chosen: item.id === selectedNodeId }"
+          class="mini-step"
+          @click.stop="locate(item.id)"
+        >
+          <title>{{ item.name }}</title>
+        </rect>
+        <rect
+          v-bind="viewportBox"
+          class="view-box"
+          vector-effect="non-scaling-stroke"
+          pointer-events="none"
+        />
+      </svg>
+      <small>点击步骤定位 · 方框为当前视野</small>
+    </div>
   </section>
 </template>
 
 <style scoped>
 /* 状态画布采用宿主颜色，画布和属性栏分别滚动以保持主要操作可达。 */
+.verticalOverview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(72px, 12%, 145px);
+}
+.verticalOverview .graph-controls {
+  grid-column: 1/-1;
+}
+.verticalOverview .overview {
+  position: relative;
+  padding: 0;
+  border-inline-start: 1px solid hsl(var(--border));
+}
+.verticalOverview .overview svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.verticalOverview .overview small {
+  display: none;
+}
+.overview {
+  padding: 8px 12px 4px;
+  border-top: 1px solid hsl(var(--border));
+  color: hsl(var(--muted-foreground));
+}
+.overview svg {
+  display: block;
+  width: 100%;
+  height: 84px;
+  cursor: crosshair;
+  background: hsl(var(--muted) / 45%);
+}
+.overview small {
+  display: block;
+  text-align: right;
+  font-size: 11px;
+}
+.mini-step {
+  fill: currentColor;
+  cursor: pointer;
+}
+.mini-step.chosen,
+.mini-step:hover {
+  fill: hsl(var(--primary));
+}
+.view-box {
+  stroke: hsl(var(--primary));
+  stroke-width: 2;
+  fill: hsl(var(--primary) / 10%);
+}
 .graph-host {
   min-width: 0;
   border: 1px solid hsl(var(--border));

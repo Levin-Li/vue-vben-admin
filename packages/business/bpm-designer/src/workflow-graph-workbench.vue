@@ -175,6 +175,10 @@ const simulationFields = computed(() =>
   Object.entries(props.definition.variables ?? {}).map(([key, variable]) => ({
     key,
     type: variable.type,
+    state:
+      props.definition.schemaVersion === 5 &&
+      variable.source ===
+        `business.${props.definition.businessBinding.stateField}`,
     title:
       props.options.stateBusinessObjects
         ?.find(
@@ -222,11 +226,12 @@ function stepForm(nodeId?: string, action?: string) {
     : undefined;
 }
 function stepRequired(nodeId?: string, action?: string) {
-  return (
-    stepForm(nodeId, action)?.requiredFields ??
-    stepNode(nodeId)?.requiredFields ??
-    []
-  );
+  return [
+    ...new Set([
+      ...(stepForm(nodeId, action)?.requiredFields ?? []),
+      ...(stepNode(nodeId)?.requiredFields ?? []),
+    ]),
+  ];
 }
 function stepFields(nodeId?: string, action?: string) {
   const editable =
@@ -251,9 +256,7 @@ const simulationFormErrors = computed(() =>
           return [];
         return [`用例 ${index + 1} 第 ${stepIndex + 1} 步请选择办理状态。`];
       }
-      const actionForm =
-        'actionForms' in node ? node.actionForms?.[step.action] : undefined;
-      return (actionForm?.requiredFields ?? node.requiredFields ?? [])
+      return stepRequired(step.nodeId, step.action)
         .filter((key) => {
           const value = step.formData?.[key];
           return (
@@ -306,6 +309,28 @@ function addCase() {
       steps: [],
     }),
   );
+}
+// 同一原状态的发起值与办理值在场景开始时相同，后续由自动处理步骤更新办理值。
+function changeStateSample(
+  index: number,
+  key: 'expectState' | 'initialState',
+  value: unknown,
+) {
+  changeCases((graph) => {
+    const sample = graph.simulationPolicy?.cases[index];
+    if (!sample) return;
+    if (typeof value === 'string' || typeof value === 'number')
+      sample[key] = value;
+    else delete sample[key];
+    if (key === 'initialState') {
+      for (const field of simulationFields.value) {
+        if (!field.state) continue;
+        if (sample.initialState === undefined)
+          delete sample.variables[field.key];
+        else sample.variables[field.key] = sample.initialState;
+      }
+    }
+  });
 }
 function variableValue(index: number, key: string, value: unknown) {
   changeCases((graph) => {
@@ -647,6 +672,7 @@ async function run(
       </ol>
     </details>
     <WorkflowTaskDesigner
+      :key="version.id"
       v-if="!simple && definition.schemaVersion === 5"
       :model-value="definition"
       :options="options"
@@ -700,8 +726,38 @@ async function run(
               />
             </Form.Item>
             <div class="simulation-variables">
+              <template v-if="definition.schemaVersion === 5">
+                <Form.Item label="试跑原状态">
+                  <Select
+                    allow-clear
+                    aria-label="试跑原状态"
+                    :value="item.initialState"
+                    :disabled="!editable || busy"
+                    :options="definition.businessBinding.stateMapping"
+                    placeholder="单据发起前的状态"
+                    @update:value="
+                      (v) => changeStateSample(index, 'initialState', v)
+                    "
+                  />
+                </Form.Item>
+                <Form.Item label="期望最终业务状态">
+                  <Select
+                    allow-clear
+                    aria-label="期望最终业务状态"
+                    :value="item.expectState"
+                    :disabled="!editable || busy"
+                    :options="definition.businessBinding.stateMapping"
+                    placeholder="可选，结束时比对"
+                    @update:value="
+                      (v) => changeStateSample(index, 'expectState', v)
+                    "
+                  />
+                </Form.Item>
+              </template>
               <Form.Item
-                v-for="field in simulationFields"
+                v-for="field in simulationFields.filter(
+                  (f) => !f.state || item.initialState === undefined,
+                )"
                 :key="field.key"
                 :label="field.title"
               >
