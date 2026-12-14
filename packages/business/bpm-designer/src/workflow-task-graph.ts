@@ -28,13 +28,17 @@ export interface WorkflowTaskNode {
   actions?: string[];
   allowSelfApproval?: boolean;
   approverResolver?: StaffRule;
+  batchApproval?: boolean;
   candidateGroups?: string[];
   candidateUsers?: string[];
+  commentRequired?: boolean;
   copies?: {
     candidateGroups: string[];
     candidateUsers: string[];
     event: 'NodeCompleted' | 'NodeEntered';
   }[];
+  deadlineAdditionalReview?: boolean;
+  deadlineEscalationUsers?: string[];
   deadlineMinutes?: number;
   editableFields?: string[];
   id: string;

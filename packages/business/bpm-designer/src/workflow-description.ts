@@ -147,6 +147,19 @@ export function describeWorkflow(
     if (quick.submitted !== undefined)
       lines.push(`提交后，单据变为“${state(quick.submitted)}”。`);
     quick.steps.forEach((step, index) => {
+      if (step.criteria?.length)
+        lines.push(
+          `同时满足以下条件时办理：${step.criteria
+            .map(
+              (c) =>
+                fieldLabel(c.field) +
+                (typeof c.value === 'number' ? '达到' : '等于') +
+                c.value,
+            )
+            .join('、')}。`,
+        );
+      if (step.returnTo) lines.push(`允许退回第${step.returnTo}步重新办理。`);
+      if (step.commentRequired) lines.push('本步必须填写意见。');
       if (quick.threshold && index === quick.steps.length - 1)
         lines.push(
           `仅当提交时的${fieldLabel(quick.threshold.field)}达到 ${quick.threshold.minimum} 时，增加最后一步审批。`,

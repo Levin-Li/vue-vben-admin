@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { WorkflowDesignerOptions } from './types';
+import type { ApprovalCriterion, Example } from './workflow-approval-routes';
 import type { ApprovalStep } from './workflow-quick-approval';
 import type {
   WorkflowBusinessObjectField,
@@ -15,11 +16,13 @@ import {
   Button,
   Checkbox,
   Form,
+  Input,
   InputNumber,
   Select,
   Space,
 } from 'ant-design-vue';
 
+import { needsReview } from './workflow-approval-routes';
 import { describeApprovalStep, describeWorkflow } from './workflow-description';
 import {
   buildApprovalPlan,
@@ -33,6 +36,7 @@ const props = defineProps<{
   fields: {
     conditionAllowed?: boolean;
     key: string;
+    options?: { label: string; value: number | string }[];
     title?: string;
     type?: string;
   }[];
@@ -99,6 +103,9 @@ function choose(step: ApprovalStep, kind: ApprovalStep['kind']) {
   if (!(['all', 'any'].includes(kind) && ['all', 'any'].includes(step.kind)))
     step.ids = [];
   step.kind = kind;
+  delete step.repeat;
+  delete step.batchApproval;
+  delete step.returnTo;
   if (kind === 'manager' || kind === 'departmentHead') step.level = 1;
   else delete step.level;
 }
@@ -160,14 +167,38 @@ const fieldOptions = computed(() =>
   })),
 );
 // 方案只在空白时提供，已配置步骤不会被一键替换。
-const presets: { kinds: ApprovalStep['kind'][]; label: string }[] = [
+const presets: {
+  kinds: ApprovalStep['kind'][];
+  label: string;
+  purchase?: boolean;
+}[] = [
+  { label: '请假 · 逐级审批', kinds: ['manager', 'departmentHead'] },
+  { label: '报销 · 上级与财务', kinds: ['manager', 'role'] },
+  {
+    label: '采购 · 分档加审',
+    kinds: ['departmentHead', 'role', 'person'],
+    purchase: true,
+  },
+  { label: '合同 · 多人会签', kinds: ['all'] },
+  { label: '付款 · 两人复核', kinds: ['person', 'person'] },
   { label: '直属上级审批', kinds: ['manager'] },
   { label: '上级 → 部门负责人', kinds: ['manager', 'departmentHead'] },
   { label: '多人会签', kinds: ['all'] },
   { label: '任选一人办理', kinds: ['any'] },
 ];
-function usePreset(kinds: ApprovalStep['kind'][]) {
-  steps.value = kinds.map((kind) => ({
+function usePreset(kinds: ApprovalStep['kind'][], purchase = false) {
+  steps.value = kinds.map((kind, i) => ({
+    ...(purchase && i > 0
+      ? {
+          criteria: [
+            {
+              field: '',
+              type: 'integer' as const,
+              value: i === 1 ? 10_000 : 100_000,
+            },
+          ],
+        }
+      : {}),
     kind,
     ids: [],
     ...(['departmentHead', 'manager'].includes(kind) ? { level: 1 } : {}),
@@ -183,6 +214,64 @@ const numericFields = computed(() =>
     )
     .map((f) => ({ label: f.title || f.key, value: f.key, type: f.type })),
 );
+// 条件只允许使用当前授权目录中可用于判断的字段。
+const choices = computed(() =>
+  props.fields
+    .filter(
+      (f) =>
+        f.conditionAllowed &&
+        f.key !== props.graph.businessBinding.stateField &&
+        ['decimal', 'enum', 'integer', 'string'].includes(f.type ?? ''),
+    )
+    .map((f) => ({ ...f, label: f.title || f.key, value: f.key })),
+);
+const choice = (key: string) => choices.value.find((f) => f.key === key);
+function chooseField(rule: ApprovalCriterion, key: string) {
+  const type = choice(key)?.type;
+  if (
+    type !== 'decimal' &&
+    type !== 'integer' &&
+    type !== 'string' &&
+    type !== 'enum'
+  )
+    return;
+  if (type !== rule.type) delete rule.value;
+  rule.field = key;
+  rule.type = type;
+}
+const example = ref<Example>(Object.create(null));
+const criteria = computed(() =>
+  steps.value.flatMap((step) => step.criteria ?? []),
+);
+const exampleFields = computed(() =>
+  choices.value.filter((f) => criteria.value.some((r) => r.field === f.key)),
+);
+const incomplete = computed(() =>
+  exampleFields.value.some((f) => {
+    const v = example.value[f.key];
+    if (f.type === 'integer') return !Number.isSafeInteger(v);
+    if (f.type === 'decimal') return !Number.isFinite(v);
+    return typeof v !== 'string' || !v.trim();
+  }),
+);
+function priorSteps(index: number) {
+  return steps.value
+    .slice(0, index)
+    .flatMap((s, i) =>
+      s.kind === 'person' && !s.criteria?.length
+        ? [{ label: `第${i + 1}步`, value: i + 1 }]
+        : [],
+    );
+}
+function repeated(step: ApprovalStep, index: number) {
+  const previous = steps.value[index - 1];
+  return (
+    step.kind === 'person' &&
+    previous?.kind === 'person' &&
+    step.ids[0] &&
+    step.ids[0] === previous.ids[0]
+  );
+}
 const limitField = ref(initial.threshold?.field);
 const minimum = ref(initial.threshold?.minimum);
 const selectedField = computed(() =>
@@ -204,18 +293,21 @@ const skipsLast = computed(
     Number(sample.value) < (minimum.value ?? 0),
 );
 const route = computed(() =>
-  skipsLast.value ? steps.value.slice(0, -1) : steps.value,
+  skipsLast.value
+    ? steps.value.slice(0, -1)
+    : steps.value.filter((step) => needsReview(step, example.value)),
 );
 watch(
   () => route.value.length,
   () => {
-    if (refusal.value > route.value.length) refusal.value = 0;
+    refusal.value = 0;
   },
 );
+const hasReturns = computed(() => steps.value.some((s) => s.returnTo));
 const outcomes = computed(() => [
   { label: '全部同意', value: 0 },
-  ...route.value.map((_, i) => ({
-    label: `第${i + 1}步驳回`,
+  ...route.value.map((step, i) => ({
+    label: `第${steps.value.indexOf(step) + 1}步驳回`,
     value: i + 1,
   })),
 ]);
@@ -271,6 +363,12 @@ function build() {
     )
   )
     throw new Error('部分内容已不可用，请重新选择。');
+  if (
+    criteria.value.some(
+      (rule) => !rule.field || choice(rule.field)?.type !== rule.type,
+    )
+  )
+    throw new Error('请选择当前可用的审批条件字段。');
   const type = selectedField.value?.type;
   if (limitField.value && type !== 'integer' && type !== 'decimal')
     throw new Error('加审条件已不可用，请重新选择。');
@@ -338,7 +436,7 @@ function generate() {
           v-for="preset in presets"
           :key="preset.label"
           :disabled="disabled"
-          @click="usePreset(preset.kinds)"
+          @click="usePreset(preset.kinds, preset.purchase)"
         >
           {{ preset.label }}
         </Button>
@@ -361,6 +459,9 @@ function generate() {
       class="quick-fields"
     >
       <div class="review-steps">
+        <p v-if="hasReturns">
+          调整步骤顺序或移除步骤前，请先清除已设置的退回目标。
+        </p>
         <div v-for="(step, index) in steps" :key="index" class="review-step">
           <strong>第{{ index + 1 }}步</strong>
           <Select
@@ -419,21 +520,21 @@ function generate() {
           <div class="step-actions">
             <Button
               size="small"
-              :disabled="disabled || index === 0"
+              :disabled="disabled || hasReturns || index === 0"
               @click="move(index, -1)"
             >
               上移
             </Button>
             <Button
               size="small"
-              :disabled="disabled || index === steps.length - 1"
+              :disabled="disabled || hasReturns || index === steps.length - 1"
               @click="move(index, 1)"
             >
               下移
             </Button>
             <Button
               size="small"
-              :disabled="disabled || steps.length === 1"
+              :disabled="disabled || hasReturns || steps.length === 1"
               @click="steps.splice(index, 1)"
             >
               移除
@@ -445,7 +546,10 @@ function generate() {
             <Button
               size="small"
               :disabled="
-                disabled || steps.length >= 10 || (step.level ?? 1) >= 10
+                disabled ||
+                hasReturns ||
+                steps.length >= 10 ||
+                (step.level ?? 1) >= 10
               "
               @click="appendSuperior(index)"
             >
@@ -461,6 +565,133 @@ function generate() {
           <small v-if="step.kind === 'org' || step.kind === 'role'">
             由符合条件的一人办理，提交后按实际人员名单确定。
           </small>
+          <details
+            v-if="guided"
+            class="rule-settings"
+            :open="!!step.criteria?.length || !!repeated(step, index)"
+          >
+            <summary>
+              条件、退回与办理要求{{ step.commentRequired ? ' · 意见必填' : ''
+              }}{{ step.batchApproval ? ' · 可批量同意' : ''
+              }}{{ step.returnTo ? ' · 可退回' : '' }}
+            </summary>
+            <Space wrap>
+              <Checkbox
+                v-model:checked="step.commentRequired"
+                :disabled="disabled"
+              >
+                意见必填
+              </Checkbox>
+              <Checkbox
+                v-if="step.kind === 'person' && !step.returnTo"
+                v-model:checked="step.batchApproval"
+                :disabled="disabled"
+              >
+                低风险业务允许批量同意
+              </Checkbox>
+              <template v-if="repeated(step, index)">
+                <Checkbox v-model:checked="step.repeat" :disabled="disabled">
+                  同一人逐步审批
+                </Checkbox>
+                <Button
+                  v-if="
+                    !step.criteria?.length &&
+                    !step.commentRequired &&
+                    !step.returnTo &&
+                    !steps[index - 1]?.criteria?.length &&
+                    !steps.some((s) => s.returnTo)
+                  "
+                  :disabled="disabled"
+                  @click="steps.splice(index, 1)"
+                >
+                  合并到上一步
+                </Button>
+              </template>
+              <Select
+                v-if="
+                  step.kind === 'person' && index > 0 && !step.batchApproval
+                "
+                v-model:value="step.returnTo"
+                style="min-width: 165px"
+                :disabled="disabled"
+                allow-clear
+                placeholder="允许退回到…"
+                :options="priorSteps(index)"
+              />
+              <Button
+                v-if="
+                  index > 0 &&
+                  !limitField &&
+                  (step.criteria?.length ?? 0) < 3 &&
+                  choices.length > 0
+                "
+                :disabled="disabled"
+                @click="
+                  (step.criteria ??= []).push({ field: '', type: 'integer' })
+                "
+              >
+                添加条件
+              </Button>
+            </Space>
+            <p v-if="step.returnTo">
+              退回后从所选步骤重新办理。申请人修改原单请使用驳回，按业务许可重新提交。
+            </p>
+            <p v-if="step.criteria?.length">
+              提交时同时满足以下条件才需要这一步。
+            </p>
+            <Space v-for="(rule, n) in step.criteria" :key="n" wrap>
+              <Select
+                :aria-label="`第${index + 1}步条件字段`"
+                style="min-width: 135px"
+                :value="rule.field || undefined"
+                placeholder="选择单据内容"
+                :options="choices"
+                :disabled="disabled"
+                @update:value="chooseField(rule, String($event))"
+              />
+              <template
+                v-if="rule.type === 'integer' || rule.type === 'decimal'"
+              >
+                达到
+                <InputNumber
+                  :value="Number(rule.value) || undefined"
+                  :min="1"
+                  :disabled="disabled"
+                  @update:value="rule.value = Number($event)"
+                />
+              </template>
+              <template v-else>
+                等于
+                <Select
+                  v-if="choice(rule.field)?.options?.length"
+                  style="min-width: 135px"
+                  :value="rule.value"
+                  :options="choice(rule.field)?.options"
+                  :disabled="disabled"
+                  @update:value="
+                    rule.value =
+                      typeof $event === 'string' || typeof $event === 'number'
+                        ? $event
+                        : undefined
+                  "
+                />
+                <Input
+                  v-else
+                  :value="String(rule.value ?? '')"
+                  :disabled="disabled"
+                  @update:value="
+                    rule.value =
+                      typeof $event === 'string' || typeof $event === 'number'
+                        ? $event
+                        : undefined
+                  "
+                />
+              </template>
+              <Button :disabled="disabled" @click="step.criteria?.splice(n, 1)">
+                移除条件
+              </Button>
+            </Space>
+          </details>
         </div>
         <Button
           :disabled="disabled || steps.length >= 10"
@@ -469,7 +700,7 @@ function generate() {
           添加审批步骤
         </Button>
       </div>
-      <section v-if="guided" class="quick-readable">
+      <section v-if="guided && criteria.length === 0" class="quick-readable">
         <strong>什么时候需要最后一步审批</strong>
         <p v-if="steps.length < 2 && !limitField">
           第一步必须审批。添加步骤后可按单据数值决定是否加审。
@@ -565,6 +796,30 @@ function generate() {
         <p v-if="issue">{{ issue }}</p>
         <template v-else>
           <Space wrap>
+            <template v-for="field in exampleFields" :key="field.key">
+              示例 · {{ field.label }}
+              <InputNumber
+                v-if="field.type === 'integer' || field.type === 'decimal'"
+                :aria-label="`示例${field.label}`"
+                :value="example[field.key]"
+                @update:value="
+                  example[field.key] =
+                    $event == null ? undefined : Number($event)
+                "
+              />
+              <Select
+                v-else-if="field.options?.length"
+                style="min-width: 130px"
+                :options="field.options"
+                v-model:value="example[field.key]"
+              />
+              <Input
+                v-else
+                :aria-label="`示例${field.label}`"
+                :value="String(example[field.key] ?? '')"
+                @update:value="example[field.key] = $event"
+              />
+            </template>
             <template v-if="limitField">
               示例单据 · {{ selectedField?.label }}
               <InputNumber
@@ -580,13 +835,38 @@ function generate() {
               style="min-width: 150px"
             />
           </Space>
-          <p v-if="limitField && !sampleValid">
+          <p v-if="incomplete">请填写示例单据的每个判断字段。</p>
+          <p v-else-if="limitField && !sampleValid">
             请输入有效的示例数值，整数栏不接受小数。
           </p>
           <template v-else>
             <p v-if="graph.nodes.some((n) => n.startCondition)">
               以下路线以满足发起条件为前提。
             </p>
+            <template v-for="(s, n) in steps" :key="n">
+              <p
+                v-if="
+                  s.criteria?.length &&
+                  (!refusal || n <= steps.indexOf(route[refusal - 1] ?? s))
+                "
+              >
+                第{{ n + 1 }}步 ·
+                {{
+                  s.criteria
+                    .map(
+                      (c) =>
+                        (choice(c.field)?.label ?? '') +
+                        (typeof c.value === 'number' ? '达到' : '等于') +
+                        (choice(c.field)?.options?.find(
+                          (o) => o.value === c.value,
+                        )?.label ?? c.value),
+                    )
+                    .join('且')
+                }}
+                ·
+                {{ needsReview(s, example) ? '需要审批' : '条件不满足，跳过' }}
+              </p>
+            </template>
             <ol>
               <li
                 v-for="(step, i) in route.slice(0, refusal || undefined)"
@@ -631,6 +911,18 @@ function generate() {
   </section>
 </template>
 <style scoped>
+.rule-settings {
+  grid-column: 1/-1;
+  min-width: 0;
+}
+.rule-settings summary {
+  cursor: pointer;
+  margin-bottom: 8px;
+}
+.rule-settings .ant-space {
+  display: flex;
+  margin-block: 8px;
+}
 .plans {
   margin-bottom: 16px;
   line-height: 2.5;

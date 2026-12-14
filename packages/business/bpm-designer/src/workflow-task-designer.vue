@@ -759,6 +759,20 @@ function deleteNode() {
             </div>
             <Collapse class="task-settings">
               <CollapsePanel key="form" header="办理表单与操作">
+                <Checkbox
+                  :checked="node.commentRequired"
+                  :disabled="readonly"
+                  @update:checked="patchNode({ commentRequired: $event })"
+                >
+                  审批意见必填
+                </Checkbox>
+                <Checkbox
+                  :checked="node.batchApproval"
+                  :disabled="readonly"
+                  @update:checked="patchNode({ batchApproval: $event })"
+                >
+                  低风险单人只读步骤允许批量同意
+                </Checkbox>
                 <Form.Item label="可查看字段">
                   <Select
                     mode="multiple"
@@ -1027,7 +1041,7 @@ function deleteNode() {
           </Collapse>
           <Collapse v-if="taskNotificationNode" class="task-settings">
             <CollapsePanel key="task-notifications" header="待办通知与提醒">
-              <Form.Item label="提醒间隔（分钟）">
+              <Form.Item label="到期前提醒（分钟）">
                 <InputNumber
                   :value="node.reminderMinutes"
                   :min="1"
@@ -1054,6 +1068,35 @@ function deleteNode() {
                     })
                   "
                 />
+              </Form.Item>
+              <Form.Item
+                v-if="
+                  !node.approverResolver &&
+                  node.deadlineMinutes &&
+                  node.multiApprovalMode === 'NONE' &&
+                  !node.batchApproval
+                "
+                label="到期后追加办理人"
+              >
+                <UserOrgSelector
+                  :model-value="node.deadlineEscalationUsers ?? []"
+                  :selected-records="
+                    selectedRecords(node.deadlineEscalationUsers)
+                  "
+                  :selectable-types="['user']"
+                  multiple
+                  :disabled="readonly"
+                  placeholder="选择有权接手的人员"
+                  @update:model-value="
+                    patchNode({
+                      deadlineAdditionalReview: ids($event).length > 0,
+                      deadlineEscalationUsers: ids($event),
+                    })
+                  "
+                />
+                <p>
+                  保留原候选人，新增人员仍须有单据权限。到期检查完成后生效。
+                </p>
               </Form.Item>
               <WorkflowNotificationEditor
                 :node="taskNotificationNode"

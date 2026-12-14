@@ -110,10 +110,25 @@ function discardQuickChanges() {
   pending.value = false;
   resetKey.value++;
 }
+const settings = computed(() =>
+  props.definition.schemaVersion === 5
+    ? quickApprovalSettings(props.definition)
+    : undefined,
+);
+const guidedOnly = computed(
+  () =>
+    !!settings.value?.threshold ||
+    settings.value?.steps.some(
+      (step) =>
+        step.criteria?.length ||
+        step.commentRequired ||
+        step.batchApproval ||
+        step.repeat ||
+        step.returnTo,
+    ),
+);
 const quickKey = computed(() =>
-  editable.value &&
-  props.definition.schemaVersion === 5 &&
-  quickApprovalSettings(props.definition)
+  editable.value && props.definition.schemaVersion === 5 && settings.value
     ? props.version.id + definitionFingerprint(props.definition)
     : '',
 );
@@ -483,12 +498,7 @@ async function run(
       </Button>
       <Button
         :type="simple && !guided ? 'primary' : 'default'"
-        :disabled="
-          busy ||
-          pending ||
-          (definition.schemaVersion === 5 &&
-            !!quickApprovalSettings(definition)?.threshold)
-        "
+        :disabled="busy || pending || guidedOnly"
         @click="
           diagram = false;
           guided = false;

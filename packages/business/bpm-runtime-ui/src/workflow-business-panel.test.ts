@@ -665,3 +665,42 @@ describe('业务记录的拒绝意见', () => {
     wrapper.unmount();
   });
 });
+
+it('原单按需读取办理记录，只显示当前授权的操作并清除失权内容', async () => {
+  const { api, wrapper } = setup();
+  api.history.mockResolvedValue([
+    {
+      instanceId: 'i',
+      status: 'Running',
+      businessType: 'request',
+      businessId: '1',
+    },
+  ]);
+  const instance = vi.fn().mockResolvedValue({
+    instanceId: 'i',
+    businessType: 'request',
+    businessId: '1',
+    allowedOperations: ['withdraw'],
+    timeline: [{ name: '核对明细' }],
+  });
+  await wrapper.setProps({
+    canReadInstance: true,
+    canWithdraw: true,
+    service: { ...api, instance } as unknown as WorkflowRuntimeService,
+  });
+  await flushPromises();
+  expect(instance).not.toHaveBeenCalled();
+  await wrapper
+    .findAll('button')
+    .find((b) => b.text() === '查看进度与记录')
+    ?.trigger('click');
+  await flushPromises();
+  expect(wrapper.text()).toContain('核对明细');
+  expect(
+    wrapper.findComponent({ name: 'WorkflowInstanceOperations' }).exists(),
+  ).toBe(true);
+  await wrapper.setProps({ canReadInstance: false });
+  await flushPromises();
+  expect(wrapper.text()).not.toContain('核对明细');
+  wrapper.unmount();
+});

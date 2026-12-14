@@ -46,6 +46,7 @@ import {
   createWorkflowInstanceCrudConfig,
   workflowInstanceStatusLabel as statusLabel,
 } from './config';
+import { durations } from './duration';
 
 // 当前会话与授权租户或组织共同确定管理范围，切换时清除旧数据。
 const userStore = useUserStore();
@@ -151,6 +152,54 @@ const organizationSummary = usePageOrgSummary(() => selected.value);
 const detailLoading = ref(false);
 const detailError = ref('');
 let listGeneration = 0;
+const pageRows = shallowRef<WorkflowManagedInstance[]>([]);
+const attentionRows = computed(() =>
+  pageRows.value.filter((row) => row.attentionReasons?.length),
+);
+const metrics = ref<ReturnType<typeof durations>>([]);
+const calculating = ref(false);
+const measured = ref(false);
+const unavailable = ref(0);
+function resetMetrics() {
+  pageRows.value = [];
+  metrics.value = [];
+  calculating.value = false;
+  measured.value = false;
+  unavailable.value = 0;
+}
+// 明确请求才读取本页授权详情，不扫描下一页，不修改当前抽屉。
+async function measure() {
+  if (!canDetail.value || calculating.value) return;
+  const generation = listGeneration;
+  const rows: WorkflowManagedInstance[] = [];
+  calculating.value = true;
+  unavailable.value = 0;
+  for (const row of pageRows.value) {
+    if (generation !== listGeneration || !canDetail.value) return;
+    try {
+      const detail = await workflowManagementService.instance({
+        instanceId: row.instanceId,
+        tenantId: tenantId.value,
+        orgId: orgId.value,
+      });
+      if (generation !== listGeneration) return;
+      if (
+        detail.instanceId !== row.instanceId ||
+        detail.timelineTruncated ||
+        !detail.timeline?.length
+      )
+        unavailable.value++;
+      else rows.push(detail);
+    } catch {
+      if (generation === listGeneration) unavailable.value++;
+    }
+  }
+  if (generation === listGeneration) {
+    metrics.value = durations(rows);
+    calculating.value = false;
+    measured.value = true;
+  }
+}
 let detailGeneration = 0;
 const crudConfig = computed(() =>
   createWorkflowInstanceCrudConfig({
@@ -184,6 +233,7 @@ function clearDetail() {
 }
 async function listInstances(params: Record<string, unknown> = {}) {
   const generation = ++listGeneration;
+  resetMetrics();
   const requestedScope = scopeKey.value;
   clearDetail();
   const page = await workflowManagementService.instances({
@@ -202,6 +252,7 @@ async function listInstances(params: Record<string, unknown> = {}) {
     cursor: typeof params.cursor === 'string' ? params.cursor : undefined,
   });
   if (generation === listGeneration && requestedScope === scopeKey.value) {
+    pageRows.value = page.items;
     for (const row of page.items) {
       if (
         row.definitionId &&
@@ -240,6 +291,7 @@ watch(
   [scopeKey, routeDefinitionId],
   () => {
     ++listGeneration;
+    resetMetrics();
     definitions.value = [];
     clearDetail();
   },
@@ -296,6 +348,48 @@ onBeforeUnmount(() => {
         <Empty description="当前授权范围和筛选条件下暂无运行实例" />
       </template>
     </CrudPage>
+    <section v-if="canQuery && pageRows.length > 0" aria-label="审批运行看板">
+      <strong>本页 {{ pageRows.length }} 个流程</strong> · 运行中
+      {{
+        pageRows.filter(
+          (row) => (row.executionStatus || row.status) === 'Running',
+        ).length
+      }}
+      · 超期
+      {{
+        attentionRows.filter((row) => row.attentionReasons?.includes('Overdue'))
+          .length
+      }}
+      · 需关注 {{ attentionRows.length }}
+      <Button
+        v-if="canDetail"
+        :loading="calculating"
+        type="link"
+        @click="measure"
+      >
+        统计本页审批耗时
+      </Button>
+      <p v-if="measured && metrics.length === 0">暂无可配对的完整审批时间。</p>
+      <p v-if="measured && unavailable">
+        {{ unavailable }} 笔详情不可读或轨迹不完整，已排除。
+      </p>
+      <p v-for="metric in metrics" :key="metric.label">
+        {{ metric.label }} · 平均 {{ metric.minutes }} 分钟（{{ metric.count }}
+        次）
+      </p>
+      <details v-if="attentionRows.length > 0 && canDetail">
+        <summary>集中处理本页需关注事项</summary>
+        <Button
+          v-for="row in attentionRows"
+          :key="row.instanceId"
+          type="link"
+          @click="viewInstance(row.instanceId)"
+        >
+          {{ row.businessTitle || row.definitionName || '查看申请' }} ·
+          查看原因与操作
+        </Button>
+      </details>
+    </section>
     <!-- 管理详情复用固定版本只读图，只展示事实和轨迹。 -->
     <Drawer
       :open="detailLoading || Boolean(selected) || Boolean(detailError)"

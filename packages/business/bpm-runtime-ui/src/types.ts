@@ -115,6 +115,7 @@ export interface WorkflowTaskView {
   actions?: WorkflowTaskAction[];
   allowedOperations?: string[];
   allowedStateEvents?: WorkflowOption[];
+  batchApproval?: boolean;
   businessBasisChanged?: boolean;
   businessFields?: WorkflowBusinessField[];
   businessId?: string;
@@ -122,9 +123,9 @@ export interface WorkflowTaskView {
   businessTitle?: string;
   businessType?: string;
   canSave?: boolean;
-  detailComponentKey?: string;
   definitionId?: string;
   definitionName?: string;
+  detailComponentKey?: string;
   effectStatus?: string;
   executionStatus?: string;
   formItems?: WorkflowFormItem[];
@@ -134,13 +135,14 @@ export interface WorkflowTaskView {
   orgId?: string;
   outcome?: string;
   pendingDispatchId?: string;
+  previousFields?: WorkflowBusinessField[];
   processDiagramEdges?: WorkflowDiagramEdge[];
   processDiagramNodes?: WorkflowDiagramNode[];
   processInstanceId?: string;
   /** 固定版本模型标识，任务图不按第三版树或第四版状态图解释。 */
   processSchemaVersion?: number;
-  requiredFields?: string[];
   relevantTime?: string;
+  requiredFields?: string[];
   stateVisitId?: string;
   status?: string;
   taskDefinitionKey?: string;
@@ -176,13 +178,13 @@ export interface WorkflowInstanceView {
   businessId?: string;
   businessTitle?: string;
   businessType?: string;
-  definitionVersionId?: string;
   definitionId?: string;
   definitionName?: string;
+  definitionVersionId?: string;
   effectStatus?: string;
   executionStatus?: string;
-  instanceId: string;
   initiatorName?: string;
+  instanceId: string;
   lastError?: string;
   operationBlockedReason?: string;
   orgId?: string;
@@ -193,8 +195,8 @@ export interface WorkflowInstanceView {
   processDiagramNodes?: WorkflowDiagramNode[];
   /** 固定版本模型标识，任务图不按第三版树或第四版状态图解释。 */
   processSchemaVersion?: number;
-  relevantTime?: string;
   purposeKey?: string;
+  relevantTime?: string;
   roundId?: string;
   /** 平台用途运行记录标识，显式重提必须引用它而不是引擎实例标识。 */
   runId?: string;
@@ -243,6 +245,7 @@ export interface WorkflowTaskSaveRequest {
 
 export interface WorkflowCompleteRequest extends WorkflowActionInput {
   actionCode: string;
+  expectedBusinessRevision?: string;
   formSummary?: string;
   taskId: string;
   verificationCode?: string;

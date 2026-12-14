@@ -1,3 +1,4 @@
+import type { ApprovalCriterion } from './workflow-approval-routes';
 import type { WorkflowStateValue } from './workflow-state-graph';
 import type {
   WorkflowTaskGraph,
@@ -5,6 +6,7 @@ import type {
 } from './workflow-task-graph';
 
 import { definitionFingerprint } from './definition-model';
+import { addApprovalRoutes } from './workflow-approval-routes';
 import { cloneTaskGraph, layoutTaskGraph } from './workflow-task-graph';
 
 // 只替换标准的开始到结束连线，保留开始条件、变量、绑定和版本上下文。
@@ -49,6 +51,9 @@ export function buildQuickApproval(
 }
 
 export interface ApprovalStep {
+  batchApproval?: boolean;
+  commentRequired?: boolean;
+  criteria?: ApprovalCriterion[];
   ids: string[];
   kind:
     | 'all'
@@ -60,6 +65,8 @@ export interface ApprovalStep {
     | 'role'
     | 'staffCover';
   level?: number;
+  repeat?: boolean;
+  returnTo?: number;
 }
 export interface ApprovalThreshold {
   field: string;
@@ -104,6 +111,8 @@ export function buildApprovalPlan(
       threshold.minimum < 1)
   )
     throw new Error('条件加审需要至少两步、一个可判断的数字字段和正整数门槛。');
+  if (threshold && steps.some((step) => step.criteria?.length))
+    throw new Error('请先清除末步门槛，改用分步条件。');
   const people = new Set<string>();
   for (const [index, step] of steps.entries()) {
     const { kind, ids } = step;
@@ -132,6 +141,19 @@ export function buildApprovalPlan(
           previous.ids[0] === ids[0]))
     )
       throw new Error(`${label}与上一步重复，请调整审批范围或删除这一步。`);
+    if (step.batchApproval && (kind !== 'person' || step.returnTo))
+      throw new Error(`${label}仅指定一人且不允许退回时可用批量审批。`);
+    if (step.returnTo !== undefined) {
+      const target = steps[step.returnTo - 1];
+      if (
+        !target ||
+        step.returnTo > index ||
+        kind !== 'person' ||
+        target.kind !== 'person' ||
+        target.criteria?.length
+      )
+        throw new Error(`${label}只能退回到必经的前置指定一人步骤。`);
+    }
     if (kind === 'manager' || kind === 'departmentHead') {
       const level = step.level ?? 1;
       if (ids.length > 0 || !Number.isInteger(level) || level < 1 || level > 10)
@@ -162,7 +184,15 @@ export function buildApprovalPlan(
             : '请选择 2 至 10 位不同的审批人。'),
       );
     for (const id of ids) {
-      if (people.has(id))
+      if (
+        people.has(id) &&
+        !(
+          kind === 'person' &&
+          step.repeat &&
+          previous?.kind === 'person' &&
+          previous.ids[0] === id
+        )
+      )
         throw new Error(`${label}有重复的审批人，请重新选择。`);
       people.add(id);
     }
@@ -253,7 +283,14 @@ export function buildApprovalPlan(
             org: 'NONE',
           } as const
         )[kind],
-        actions: ['approve', 'reject'],
+        actions: steps[i]?.returnTo
+          ? ['approve', 'reject', 'return']
+          : ['approve', 'reject'],
+        ...(steps[i]?.returnTo
+          ? { returnTargets: [`review_${steps[i]?.returnTo}`] }
+          : {}),
+        ...(steps[i]?.commentRequired ? { commentRequired: true } : {}),
+        ...(steps[i]?.batchApproval ? { batchApproval: true } : {}),
         ...(readableFields.length > 0
           ? { readableFields: [...new Set(readableFields)] }
           : {}),
@@ -381,6 +418,7 @@ export function buildApprovalPlan(
       expectNodeId: 'end',
     });
   }
+  addApprovalRoutes(graph, steps);
   return layoutTaskGraph(graph);
 }
 
@@ -439,6 +477,28 @@ export function quickApprovalSettings(graph: WorkflowTaskGraph) {
   const rejected = graph.nodes.find((n) => n.id === 'declined')?.targetState;
   const linked = !graph.nodes.some((n) => n.type === 'serviceTask');
   try {
+    for (const [i, step] of steps.entries()) {
+      const node = graph.nodes.find((n) => n.id === `review_${i + 1}`);
+      if (node?.returnTargets?.length)
+        step.returnTo = Number(node.returnTargets[0]?.slice(7));
+      if (node?.commentRequired) step.commentRequired = true;
+      if (node?.batchApproval) step.batchApproval = true;
+      if (
+        step.kind === 'person' &&
+        steps[i - 1]?.kind === 'person' &&
+        step.ids[0] === steps[i - 1]?.ids[0]
+      )
+        step.repeat = true;
+      const criteria = graph.edges.find((e) => e.id === `rule_${i + 1}_skip`)
+        ?.metadata?.criteria;
+      if (Array.isArray(criteria))
+        step.criteria = criteria.map((rule) => ({ ...rule }));
+    }
+    const count = new Set(
+      steps.flatMap((step) => step.criteria?.map((c) => c.field) ?? []),
+    ).size;
+    for (let i = 1; i <= count; i++)
+      delete source.variables?.[`approvalRule_${i}`];
     let threshold: ApprovalThreshold | undefined;
     if (graph.nodes.some((node) => node.id === 'check_limit')) {
       const variable = source.variables?.approvalLimit;

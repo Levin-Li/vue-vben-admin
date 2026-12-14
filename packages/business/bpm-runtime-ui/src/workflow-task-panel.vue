@@ -66,12 +66,14 @@ const props = withDefaults(
     deletingAttachmentId?: string;
     detailComponents?: Record<string, Component>;
     downloadingAttachmentId?: string;
+    phrases?: string[];
     submitting?: boolean;
     task: WorkflowTaskView;
     uploadingAttachment?: boolean;
     verificationChallenge?: WorkflowVerificationChallenge;
   }>(),
   {
+    phrases: () => [],
     canComplete: true,
     canSaveTask: false,
     attachments: undefined,
@@ -92,6 +94,7 @@ const emit = defineEmits<{
       verificationType: string;
     },
   ];
+  remember: [text: string];
   save: [
     payload: { attachmentIds?: string[]; formData: Record<string, unknown> },
   ];
@@ -473,6 +476,15 @@ function submit() {
           }}
         </ATag>
       </template>
+      <section v-if="task.previousFields?.length" aria-label="重提变化">
+        <strong>与上次提交相比</strong>
+        <template v-for="old in task.previousFields" :key="old.key">
+          <p v-if="task.businessFields?.some((f) => f.key === old.key)">
+            {{ old.label }} · <del>{{ old.value }}</del> →
+            {{ task.businessFields.find((f) => f.key === old.key)?.value }}
+          </p>
+        </template>
+      </section>
       <!-- 授权业务摘要与流程运行事实分开呈现。 -->
       <WorkflowBusinessDetail
         v-if="task.businessType && task.businessId"
@@ -709,8 +721,35 @@ function submit() {
             label="审批意见"
             :required="selectedAction.requiresComment"
           >
+            <ASpace wrap>
+              <AButton
+                v-for="phrase in [
+                  ...new Set([
+                    ...(selectedAction.code === 'approve'
+                      ? ['已核对，同意。']
+                      : ['请补充资料后重新提交。']),
+                    ...phrases,
+                  ]),
+                ]"
+                :key="phrase"
+                size="small"
+                :disabled="submitting"
+                @click="comment = phrase"
+              >
+                {{ phrase }}
+              </AButton>
+              <AButton
+                v-if="comment.trim() && comment.length <= 80"
+                :disabled="submitting"
+                type="link"
+                @click="emit('remember', comment)"
+              >
+                本次会话常用
+              </AButton>
+            </ASpace>
             <ATextarea
               v-model:value="comment"
+              :maxlength="2000"
               :disabled="submitting"
               :rows="3"
             />
@@ -827,7 +866,7 @@ function submit() {
         />
         <AButton
           v-if="selectedAction"
-          class="mt-4"
+          class="submit-decision mt-4"
           type="primary"
           :loading="submitting || uploadingAttachment"
           @click="submit"
@@ -879,3 +918,29 @@ function submit() {
     </ACard>
   </section>
 </template>
+
+<style scoped>
+.levin-workflow-task-panel {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+@media (max-width: 640px) {
+  .levin-workflow-task-panel :deep(.ant-card-head-title) {
+    white-space: normal;
+  }
+  .levin-workflow-task-panel :deep(.ant-btn) {
+    white-space: normal;
+    height: auto;
+    max-width: 100%;
+    padding-block: 8px;
+  }
+  .levin-workflow-task-panel :deep(.ant-space-item) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .submit-decision {
+    width: 100%;
+    min-height: 44px;
+  }
+}
+</style>

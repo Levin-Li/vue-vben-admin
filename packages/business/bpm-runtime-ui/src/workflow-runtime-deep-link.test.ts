@@ -209,3 +209,47 @@ describe('工作流邮件链接定位', () => {
     wrapper.unmount();
   });
 });
+
+it.each([true, false])(
+  '批量确认前复读原单并校验修订，相同修订 %s',
+  async (stable) => {
+    const detail = {
+      ...task,
+      batchApproval: true,
+      businessId: 'a',
+      processInstanceId: 'i',
+      businessRevision: 'v1',
+    };
+    const read = vi.fn().mockResolvedValue(detail);
+    const { wrapper, api } = setup({ canViewTodo: true, loadTargetTask: read });
+    await flushPromises();
+    const button = wrapper
+      .findAll('button')
+      .find((item) => item.text().includes('加入批量'));
+    expect(button).toBeDefined();
+    await button?.trigger('click');
+    await wrapper
+      .get('input[placeholder="填写共同审批意见"]')
+      .setValue('已核对');
+    read.mockResolvedValue({
+      ...detail,
+      businessRevision: stable ? 'v1' : 'v2',
+    });
+    const confirm = wrapper
+      .findAllComponents({ name: 'APopconfirm' })
+      .find((item) => String(item.props('title')).includes('逐笔'));
+    expect(confirm).toBeDefined();
+    confirm?.vm.$emit('confirm');
+    await flushPromises();
+    if (stable)
+      expect(api.complete).toHaveBeenCalledWith({
+        taskId: task.taskId,
+        comment: '已核对',
+        expectedBusinessRevision: 'v1',
+        actionCode: 'approve',
+        formData: {},
+      });
+    else expect(api.complete).not.toHaveBeenCalled();
+    wrapper.unmount();
+  },
+);

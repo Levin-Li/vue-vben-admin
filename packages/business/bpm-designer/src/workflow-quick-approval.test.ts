@@ -177,3 +177,47 @@ it('加审生成两侧场景，改过条件的复杂图不能降级', () => {
   edge.name = '自定分支';
   expect(quickApprovalSettings(graph)).toBeUndefined();
 });
+
+it('采购三档及类别条件可回编，重复同人必须明确逐步办理', () => {
+  const steps = ['alice', 'bob', 'carol'].map((id, i) => ({
+    kind: 'person' as const,
+    ids: [id],
+    ...(i
+      ? {
+          criteria: [
+            {
+              field: 'amount',
+              type: 'integer' as const,
+              value: i === 1 ? 10_000 : 100_000,
+            },
+          ],
+        }
+      : {}),
+  }));
+  const plan = { steps, approved: 1, rejected: 0 };
+  const graph = buildApprovalPlan(blank(), plan);
+  expect(quickApprovalSettings(graph)?.steps).toEqual(steps);
+  expect(validateTaskGraph(graph)).toEqual([]);
+  expect(
+    graph.simulationPolicy?.cases
+      .filter((c) => c.expectNodeId === 'end')
+      .map((c) => c.steps.length)
+      .toSorted(),
+  ).toEqual([1, 2, 3]);
+  const same = { kind: 'person' as const, ids: ['alice'] };
+  expect(() =>
+    buildApprovalPlan(blank(), { ...plan, steps: [same, same] }),
+  ).toThrow(/重复/);
+  const manual = buildApprovalPlan(blank(), {
+    ...plan,
+    steps: [
+      same,
+      { ...same, repeat: true, returnTo: 1, commentRequired: true },
+    ],
+  });
+  expect(quickApprovalSettings(manual)?.steps[1]).toMatchObject({
+    repeat: true,
+    returnTo: 1,
+    commentRequired: true,
+  });
+});

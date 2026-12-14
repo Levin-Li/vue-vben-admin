@@ -24,6 +24,8 @@ import {
 } from 'ant-design-vue';
 
 import { rejectionComments, workflowTitle } from './workflow-display';
+import WorkflowInstanceOperations from './workflow-instance-operations.vue';
+import WorkflowProcessDiagram from './workflow-process-diagram.vue';
 import { WorkflowRuntimeService } from './workflow-runtime-service';
 import { workflowStatusLabel } from './workflow-task-form';
 
@@ -37,6 +39,7 @@ const props = withDefaults(
     canRetry?: boolean;
     /** 宿主按实际启动方法权限传入；资格快照不代替动作授权。 */
     canStart?: boolean;
+    canWithdraw?: boolean;
     /** 宿主明确声明的能力契约；缺省时不开放轮次命令。 */
     contractVersion?: string;
     /** 独立发起页只展示当前目录用途，业务对象入口缺省展示全部。 */
@@ -63,6 +66,7 @@ const emit = defineEmits<{
   retried: [instanceId: string];
   roundChanged: [roundId: string];
   started: [instance: WorkflowInstanceView];
+  withdrawn: [instanceId: string];
 }>();
 const defaultService = new WorkflowRuntimeService();
 const service = computed(() => props.service ?? defaultService);
@@ -116,6 +120,39 @@ let referenceVersion = 0;
 let roundVersion = 0;
 
 // 仅在用户点击时读取本人获准查看的实例；切换记录、权限或刷新立即清空。
+const progress = ref<WorkflowInstanceView>();
+let progressGeneration = 0;
+function clearProgress() {
+  ++progressGeneration;
+  progress.value = undefined;
+}
+async function viewProgress(id: string) {
+  if (!id || !props.ready || !props.canReadInstance) return;
+  clearProgress();
+  const token = progressGeneration;
+  try {
+    const detail = await service.value.instance(id);
+    if (token !== progressGeneration) return;
+    if (
+      detail.instanceId !== id ||
+      detail.businessId !== props.businessReference.businessId ||
+      detail.businessType !== props.businessReference.businessType ||
+      (detail.tenantId &&
+        detail.tenantId !== props.businessReference.tenantId) ||
+      (detail.orgId && detail.orgId !== props.businessReference.orgId)
+    )
+      throw new Error('单据与流程不一致，请刷新。');
+    progress.value = detail;
+  } catch (error) {
+    if (token === progressGeneration) emit('error', error);
+  }
+}
+async function withdrawn(id: string) {
+  clearProgress();
+  emit('withdrawn', id);
+  await refresh();
+}
+onBeforeUnmount(clearProgress);
 const opinions = ref(new Map<string, string[]>());
 async function loadOpinions(id: string) {
   if (!props.canReadInstance || !props.ready || !id || opinions.value.has(id))
@@ -145,6 +182,7 @@ async function loadOpinions(id: string) {
 async function refresh() {
   if (!props.ready || roundInteraction.value) return;
   // 防止切换业务对象后的迟到响应覆盖当前对象，也不把失败当成空列表。
+  clearProgress();
   opinions.value.clear();
   const version = ++requestVersion;
   loading.value = true;
@@ -465,11 +503,13 @@ watch(
     props.showEligibility,
     props.showHistory,
     props.canReadInstance,
+    props.canWithdraw,
     props.ready,
     props.purposeKey,
   ],
   () => {
     // 作用域切换创建新的请求世代；旧成功、失败及finally均不能影响当前对象。
+    clearProgress();
     opinions.value.clear();
     referenceVersion++;
     requestVersion++;
@@ -505,6 +545,7 @@ watch(
   () => props.canStart,
   (allowed) => {
     if (allowed) return;
+    clearProgress();
     opinions.value.clear();
     referenceVersion++;
     starting.value = undefined;
@@ -697,6 +738,55 @@ defineExpose({ refresh });
             <AListItemMeta :title="workflowTitle(item)">
               <template #description>
                 <div>第 {{ item.attemptNo || 1 }} 次提交</div>
+                <AButton
+                  v-if="canReadInstance && item.instanceId"
+                  size="small"
+                  type="link"
+                  @click="
+                    progress?.instanceId === item.instanceId
+                      ? clearProgress()
+                      : viewProgress(item.instanceId)
+                  "
+                >
+                  {{
+                    progress?.instanceId === item.instanceId
+                      ? '收起进度'
+                      : '查看进度与记录'
+                  }}
+                </AButton>
+                <section
+                  v-if="progress && progress.instanceId === item.instanceId"
+                  aria-label="原单审批进度"
+                >
+                  <WorkflowProcessDiagram :task="progress" />
+                  <p v-for="(entry, i) in progress.timeline" :key="i">
+                    {{ entry.time }} {{ entry.name }} {{ entry.comment }}
+                  </p>
+                  <p v-if="progress.timelineTruncated">
+                    仅显示最近的办理记录。
+                  </p>
+                  <p
+                    v-if="
+                      canWithdraw &&
+                      progress.allowedOperations?.includes('withdraw')
+                    "
+                  >
+                    撤回将结束审批，已写入的业务状态不会自动还原。
+                  </p>
+                  <WorkflowInstanceOperations
+                    v-if="
+                      canWithdraw &&
+                      progress.allowedOperations?.includes('withdraw')
+                    "
+                    :business-reference="businessReference"
+                    :instance-id="item.instanceId"
+                    :permissions="{ withdraw: true }"
+                    :allowed-actions="progress.allowedOperations"
+                    :execute="(_, cmd) => service.withdraw(cmd)"
+                    @completed="withdrawn(item.instanceId)"
+                    @error="emit('error', $event)"
+                  />
+                </section>
                 <div v-if="item.executionStatus === 'Running'">
                   审批进行中，业务状态按流程配置更新
                 </div>

@@ -49,6 +49,7 @@ import { workflowDefinitionService } from '../../api/workflow-definition-service
 import { workflowDefinitionVersionService } from '../../api/workflow-definition-version-service';
 import { workflowManagementService } from '../../api/workflow-management-service';
 import NoticeContentViewer from '../my-messages/notice-content-viewer.vue';
+import { versionChanges } from './comparison';
 import { createWorkflowDefinitionCrudConfig, lifecycleLabels } from './config';
 
 // 稳定定义与版本分别选择，已发布版本只读；切换时保护尚未保存的设计。
@@ -710,6 +711,59 @@ function applyVersion(version: ManagedWorkflowVersion) {
   }
 }
 
+// 主动对比已保存版本，不以正在编辑的临时安排冒充发布内容。
+const changes = ref<string[]>([]);
+const comparing = ref(false);
+let comparisonRequest = 0;
+watch(
+  [currentVersion, designOpen, canOpenDesign, hasDesignChanges],
+  () => {
+    ++comparisonRequest;
+    changes.value = [];
+    comparing.value = false;
+  },
+  { flush: 'sync' },
+);
+async function compareWith(id: unknown) {
+  const version = currentVersion.value;
+  if (
+    !canOpenDesign.value ||
+    hasDesignChanges.value ||
+    !version ||
+    typeof id !== 'string' ||
+    id === version.id ||
+    !versions.value.some((v) => v.id === id)
+  )
+    return;
+  const token = ++comparisonRequest;
+  changes.value = [];
+  comparing.value = true;
+  try {
+    const old = await workflowDefinitionVersionService.retrieve({ id });
+    if (token !== comparisonRequest) return;
+    if (
+      old.id !== id ||
+      !currentDefinitionId.value ||
+      old.workflowDefinitionId !== currentDefinitionId.value ||
+      version.workflowDefinitionId !== currentDefinitionId.value
+    )
+      throw new Error('请重新选择同一流程的版本。');
+    const before = old.lowflowDefinition;
+    const after = version.lowflowDefinition;
+    if (before?.schemaVersion !== 5 || after?.schemaVersion !== 5)
+      throw new Error('请分别打开历史格式版本核对，原设计保持不变。');
+    changes.value = [
+      `从版本 ${old.versionNo} 到版本 ${version.versionNo} · 发布后新申请采用新安排，已发起申请沿用原版本。`,
+      ...versionChanges(before, after, options.value),
+    ];
+  } catch {
+    if (token === comparisonRequest)
+      changes.value = ['无法对比，请核对版本格式及查看权限。'];
+  } finally {
+    if (token === comparisonRequest) comparing.value = false;
+  }
+}
+
 async function selectVersion(id: unknown) {
   if (typeof id !== 'string' || !canOpenDesign.value) return;
   if (!(await confirmDiscard())) return;
@@ -1099,6 +1153,28 @@ onMounted(() => {
             "
             @change="selectVersion"
           />
+          <Select
+            v-if="
+              canOpenDesign &&
+              currentVersion?.lowflowDefinition?.schemaVersion === 5 &&
+              versions.length > 1
+            "
+            aria-label="对比已保存版本"
+            placeholder="对比已保存版本"
+            style="min-width: 170px"
+            :key="currentVersion.id"
+            :loading="comparing"
+            :disabled="hasDesignChanges || busy"
+            :options="
+              versions
+                .filter((item) => item.id !== currentVersion?.id)
+                .map((item) => ({
+                  label: `对比版本 ${item.versionNo}`,
+                  value: item.id,
+                }))
+            "
+            @change="compareWith"
+          />
           <Button
             v-if="canCreateVersion"
             :loading="busy"
@@ -1140,6 +1216,16 @@ onMounted(() => {
           请确认申请人和审批人都能查看这张单据。选为审批人不会自动获得查看权限。
         </p>
       </Card>
+      <section
+        v-if="changes.length > 0"
+        class="mb-3"
+        aria-label="发布影响与版本差异"
+      >
+        <ul>
+          <li v-for="(line, i) in changes" :key="i">{{ line }}</li>
+        </ul>
+        <Button size="small" @click="changes = []">收起对比</Button>
+      </section>
       <Spin :spinning="loading">
         <WorkflowDefinitionWorkbench
           v-if="currentVersion"

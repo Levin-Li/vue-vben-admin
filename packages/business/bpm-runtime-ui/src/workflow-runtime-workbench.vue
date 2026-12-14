@@ -16,7 +16,14 @@ import type {
 } from './types';
 import type { WorkflowPersonalPeriod } from './workflow-personal-filters';
 
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from 'vue';
 
 import CrudPage from '@levin/admin-framework/framework-commons/shared/dynamic-crud-page.vue';
 // 待办列表和具名槽依赖真实组件，不能退化为未注册的自定义DOM标签。
@@ -37,8 +44,11 @@ import {
   Tabs as ATabs,
   Timeline as ATimeline,
   TimelineItem as ATimelineItem,
+  Popconfirm as BatchConfirm,
+  Input as BatchInput,
 } from 'ant-design-vue';
 
+import { mayBatch, sameApproval } from './workflow-batch';
 import { workflowTitle } from './workflow-display';
 import WorkflowInstanceOperations from './workflow-instance-operations.vue';
 import {
@@ -191,6 +201,97 @@ const listConfigs = computed(() =>
   ),
 );
 const selectedTask = ref<WorkflowTaskView>();
+// 仅存本次工作台的个人短语，切换用户时宿主按身份重新挂载。
+const phrases = ref<string[]>([]);
+function remember(value: string) {
+  if (value.trim() && value.length <= 80)
+    phrases.value = [
+      value.trim(),
+      ...phrases.value.filter((p) => p !== value.trim()),
+    ].slice(0, 6);
+}
+const queue = ref<WorkflowTaskView[]>([]);
+const batchNote = ref('');
+const batchResult = ref('');
+const canBatch = computed(
+  () =>
+    activeKey.value === 'todo' &&
+    canViewTodo.value &&
+    props.canComplete &&
+    (!props.loadTargetTask || props.canViewTargetTask),
+);
+let batchGeneration = 0;
+function clearBatch() {
+  ++batchGeneration;
+  queue.value = [];
+  batchNote.value = '';
+}
+watch(
+  canBatch,
+  () => {
+    clearBatch();
+    batchResult.value = '';
+  },
+  { flush: 'sync' },
+);
+onBeforeUnmount(clearBatch);
+function enqueue(task: WorkflowTaskView) {
+  if (
+    canBatch.value &&
+    mayBatch(task) &&
+    queue.value.length < 20 &&
+    !queue.value.some((t) => t.taskId === task.taskId)
+  )
+    queue.value.push(task);
+}
+async function approveBatch() {
+  if (
+    !canBatch.value ||
+    submitting.value ||
+    queue.value.length === 0 ||
+    !batchNote.value.trim()
+  )
+    return;
+  const token = batchGeneration;
+  const results: string[] = [];
+  const note = batchNote.value.trim();
+  submitting.value = true;
+  batchResult.value = '';
+  try {
+    for (const [index, entry] of queue.value.entries()) {
+      if (token !== batchGeneration || !canBatch.value) return;
+      try {
+        const current = props.loadTargetTask
+          ? await props.loadTargetTask(entry.taskId)
+          : await service.value.task(entry.taskId);
+        if (token !== batchGeneration || !canBatch.value) return;
+        if (!sameApproval(entry, current)) {
+          results.push(`第${index + 1}笔已变化，未提交`);
+          continue;
+        }
+        const result = await service.value.complete({
+          taskId: entry.taskId,
+          actionCode: 'approve',
+          expectedBusinessRevision: entry.businessRevision,
+          formData: {},
+          comment: note,
+        });
+        if (token !== batchGeneration) return;
+        emit('completed', result);
+        results.push(`第${index + 1}笔已同意`);
+      } catch {
+        results.push(`第${index + 1}笔未确认成功，请核对待办和历史`);
+      }
+    }
+    if (token === batchGeneration) {
+      clearBatch();
+      batchResult.value = results.join('；');
+      await refresh();
+    }
+  } finally {
+    submitting.value = false;
+  }
+}
 const selectedInstance = ref<WorkflowInstanceView>();
 const attachedFiles = ref<WorkflowAttachmentMeta[]>([]);
 const pendingFiles = ref<WorkflowAttachmentMeta[]>([]);
@@ -512,6 +613,7 @@ async function loadPage(key: TabKey, query: { cursor?: string; size: number }) {
   const allowed = () => tabs.value.some((tab) => tab.key === key);
   if (!allowed() || activeKey.value !== key)
     return { items: [], hasMore: false };
+  clearBatch();
   const version = ++refreshVersion;
   loading.value = true;
   listLoadError.value = false;
@@ -1071,6 +1173,47 @@ defineExpose({ refresh });
         </div>
       </AForm>
     </div>
+    <AAlert
+      v-if="canBatch && batchResult"
+      :message="batchResult"
+      type="info"
+      closable
+      @close="batchResult = ''"
+    />
+    <ACard
+      v-if="canBatch && queue.length > 0"
+      size="small"
+      title="批量同意 · 请逐笔核对"
+    >
+      <ol>
+        <li v-for="(item, i) in queue" :key="item.taskId">
+          第{{ i + 1 }}笔 · {{ workflowTitle(item) }} · {{ item.taskName }}
+          <AButton
+            size="small"
+            :disabled="submitting"
+            @click="queue.splice(i, 1)"
+          >
+            移除
+          </AButton>
+        </li>
+      </ol>
+      <BatchInput
+        v-model:value="batchNote"
+        :maxlength="2000"
+        placeholder="填写共同审批意见"
+        :disabled="submitting"
+      />
+      <BatchConfirm
+        title="确认逐笔同意？已成功的操作不会因其他单据失败而撤销。"
+        :disabled="!batchNote.trim() || submitting"
+        @confirm="approveBatch"
+      >
+        <AButton :disabled="!batchNote.trim()" :loading="submitting">
+          同意这 {{ queue.length }} 笔
+        </AButton>
+      </BatchConfirm>
+      <AButton :disabled="submitting" @click="clearBatch">清空</AButton>
+    </ACard>
     <!-- 每个授权分栏使用真正的公共CRUD，办理详情仍由工作台专用面板承载。 -->
     <ATabs v-model:active-key="activeKey" class="workflow-workbench-tabs">
       <template #tabBarExtraContent>
@@ -1159,7 +1302,20 @@ defineExpose({ refresh });
             @completed="operationCompleted"
             @error="emit('error', $event)"
           />
+          <AButton
+            v-if="canBatch && mayBatch(selectedTask)"
+            :disabled="
+              submitting ||
+              queue.length >= 20 ||
+              queue.some((t) => t.taskId === selectedTask?.taskId)
+            "
+            @click="enqueue(selectedTask)"
+          >
+            已核对，加入批量同意
+          </AButton>
           <WorkflowTaskPanel
+            :phrases="phrases"
+            @remember="remember"
             :task="selectedTask"
             :can-complete="canComplete"
             :can-save-task="canSaveTask"
