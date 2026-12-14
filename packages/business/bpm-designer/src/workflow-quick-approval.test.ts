@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  buildApprovalPlan,
   buildQuickApproval,
   canBuildQuickApproval,
   quickApprovalSettings,
@@ -140,4 +141,39 @@ it('送审状态在首个审批任务前显式更新，且可无损还原', () =
   expect(() =>
     buildQuickApproval(source, ['alice'], 1, 0, 'update', [], 1),
   ).toThrow();
+});
+
+it('相邻两步不重复指定同一层级，不合并不同层级的人工办理', () => {
+  const first = { kind: 'manager' as const, ids: [] };
+  const plan = { approved: 1, rejected: 0, steps: [first, first] };
+  expect(() => buildApprovalPlan(blank(), plan)).toThrow(/重复/);
+  expect(
+    buildApprovalPlan(blank(), {
+      ...plan,
+      steps: [first, { ...first, level: 2 }],
+    }).nodes.filter((n) => n.type === 'userTask'),
+  ).toHaveLength(2);
+});
+
+it('加审生成两侧场景，改过条件的复杂图不能降级', () => {
+  const threshold = { field: 'amount', type: 'integer' as const, minimum: 100 };
+  const plan = {
+    threshold,
+    approved: 1,
+    rejected: 0,
+    steps: ['a', 'b'].map((id) => ({ kind: 'person' as const, ids: [id] })),
+  };
+  const graph = buildApprovalPlan(blank(), plan);
+  expect(validateTaskGraph(graph)).toEqual([]);
+  expect(quickApprovalSettings(graph)?.threshold).toEqual(threshold);
+  expect(graph.simulationPolicy?.cases.map((c) => c.steps.length)).toEqual([
+    2, 1, 2, 1,
+  ]);
+  expect(() =>
+    buildApprovalPlan(blank(), { ...plan, steps: plan.steps.slice(1) }),
+  ).toThrow();
+  const edge = graph.edges.find((e) => e.source === 'check_limit');
+  if (!edge) throw new Error('缺少加审分支');
+  edge.name = '自定分支';
+  expect(quickApprovalSettings(graph)).toBeUndefined();
 });

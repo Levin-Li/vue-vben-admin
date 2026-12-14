@@ -290,6 +290,19 @@ describe('任务图工作台证明边界', () => {
     expect(button('发布')?.props('disabled')).toBe(false);
     expect(model.value.variables).toEqual({});
     expect(wrapper.text()).toContain('简易审批');
+    expect(wrapper.text()).toContain('业务审批设计');
+    const workbench = wrapper.findComponent(WorkflowDefinitionWorkbench);
+    await button('上级→部门负责人')?.trigger('click');
+    await flushPromises();
+    expect(wrapper.findAll('.review-step')).toHaveLength(2);
+    expect(workbench.emitted('pending')?.at(-1)).toEqual([true]);
+    expect(button('发布')?.props('disabled')).toBe(true);
+    await button('取消本次设置')?.trigger('click');
+    await flushPromises();
+    expect(workbench.emitted('pending')?.at(-1)).toEqual([false]);
+    await button('简易审批')?.trigger('click');
+    expect(wrapper.find('.plans').exists()).toBe(false);
+    await button('业务审批设计')?.trigger('click');
     const picker = wrapper.findComponent({ name: 'UserOrgSelector' });
     const search = picker.props('userSearchApi');
     expect(await search({ keyword: '经理' })).toEqual([

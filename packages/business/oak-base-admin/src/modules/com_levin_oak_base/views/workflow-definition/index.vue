@@ -425,12 +425,21 @@ const bindingError = computed(() => {
   return '';
 });
 
+// 审批表单在生成前独立于版本正文，也须参加切换保护。
+const pendingApproval = ref(false);
+watch(
+  () => currentVersion.value?.id,
+  () => {
+    pendingApproval.value = false;
+  },
+);
 const hasDesignChanges = computed(
   () =>
     !!currentVersion.value &&
     ['Draft', 'Testing'].includes(currentVersion.value.lifecycle) &&
-    JSON.stringify(design.value) !==
-      JSON.stringify(currentVersion.value.lowflowDefinition ?? {}),
+    (pendingApproval.value ||
+      JSON.stringify(design.value) !==
+        JSON.stringify(currentVersion.value.lowflowDefinition ?? {})),
 );
 
 function showError(value: unknown) {
@@ -1140,6 +1149,7 @@ onMounted(() => {
           :options="options"
           :service="workflowDefinitionVersionService"
           :permissions="designPermissions"
+          @pending="pendingApproval = $event"
           @refreshed="refreshed"
         >
           <template #notification-preview="{ content }">

@@ -19,6 +19,8 @@ export function canBuildQuickApproval(graph: WorkflowTaskGraph) {
     ) &&
     graph.edges.length === 1 &&
     edge?.source === 'start' &&
+    edge.id === 'flow_1' &&
+    edge.name === '开始办理' &&
     edge.target === 'end' &&
     !edge.condition &&
     !edge.metadata &&
@@ -59,6 +61,11 @@ export interface ApprovalStep {
     | 'staffCover';
   level?: number;
 }
+export interface ApprovalThreshold {
+  field: string;
+  minimum: number;
+  type: 'decimal' | 'integer';
+}
 export interface ApprovalPlan {
   approved?: WorkflowStateValue;
   mode?: 'linked' | 'update';
@@ -66,6 +73,7 @@ export interface ApprovalPlan {
   rejected?: WorkflowStateValue;
   steps: ApprovalStep[];
   submitted?: WorkflowStateValue;
+  threshold?: ApprovalThreshold;
 }
 
 // 部门和角色只保存授权目录提供的稳定标识。实际成员由服务端在办理时确定。
@@ -85,6 +93,17 @@ export function buildApprovalPlan(
     throw new Error('已有流程不能直接覆盖，请在复杂流程设计中修改。');
   if (steps.length === 0 || steps.length > 10)
     throw new Error('请安排 1 至 10 个审批步骤。');
+  const { threshold } = plan;
+  if (
+    threshold &&
+    (steps.length < 2 ||
+      !threshold.field ||
+      source.variables?.approvalLimit ||
+      !['decimal', 'integer'].includes(threshold.type) ||
+      !Number.isSafeInteger(threshold.minimum) ||
+      threshold.minimum < 1)
+  )
+    throw new Error('条件加审需要至少两步、一个可判断的数字字段和正整数门槛。');
   const people = new Set<string>();
   for (const [index, step] of steps.entries()) {
     const { kind, ids } = step;
@@ -103,6 +122,16 @@ export function buildApprovalPlan(
       ids.some((id) => !id.trim())
     )
       throw new Error(`${label}请重新选择审批人。`);
+    const previous = steps[index - 1];
+    if (
+      previous?.kind === kind &&
+      ((['departmentHead', 'manager'].includes(kind) &&
+        (previous.level ?? 1) === (step.level ?? 1)) ||
+        (['org', 'role'].includes(kind) &&
+          ids[0] &&
+          previous.ids[0] === ids[0]))
+    )
+      throw new Error(`${label}与上一步重复，请调整审批范围或删除这一步。`);
     if (kind === 'manager' || kind === 'departmentHead') {
       const level = step.level ?? 1;
       if (ids.length > 0 || !Number.isInteger(level) || level < 1 || level > 10)
@@ -310,12 +339,55 @@ export function buildApprovalPlan(
       })),
     ],
   };
+  if (threshold) {
+    // 只有明确低于门槛才少走末级。缺值不能作为免审依据。
+    const last = steps.length;
+    graph.variables = {
+      ...graph.variables,
+      approvalLimit: {
+        source: `business.${threshold.field}`,
+        type: threshold.type,
+        readAt: 'start',
+      },
+    };
+    graph.nodes.push(
+      { id: 'check_limit', name: '是否需要加审', type: 'exclusiveGateway' },
+      { id: 'merge_limit', name: '汇总通过结果', type: 'exclusiveGateway' },
+    );
+    const entry = graph.edges.find((e) => e.target === `review_${last}`);
+    const exit = graph.edges.find(
+      (e) => e.source === `decision_${last}` && e.default,
+    );
+    if (!entry || !exit) throw new Error('缺少加审前后的审批步骤。');
+    entry.target = 'check_limit';
+    exit.target = 'merge_limit';
+    Object.assign(connect('check_limit', 'merge_limit', '低于门槛'), {
+      condition: {
+        lt: [{ variable: 'approvalLimit' }, { literal: threshold.minimum }],
+      },
+    });
+    Object.assign(connect('check_limit', `review_${last}`, '需要加审'), {
+      default: true,
+    });
+    connect('merge_limit', linked ? 'end' : 'accepted', '通过');
+    for (const sample of graph.simulationPolicy.cases)
+      sample.variables = { approvalLimit: threshold.minimum };
+    graph.simulationPolicy.cases.push({
+      name: '未达门槛，前面各级通过',
+      variables: { approvalLimit: threshold.minimum - 1 },
+      steps: approvals
+        .slice(0, -1)
+        .flatMap((step) => step.votes.map((vote) => ({ ...vote }))),
+      expectNodeId: 'end',
+    });
+  }
   return layoutTaskGraph(graph);
 }
 
 // 从候选配置重建后比较完整协议，无法无损往返的复杂流程设计一律不降级。
 export function quickApprovalSettings(graph: WorkflowTaskGraph) {
   const blank = {
+    threshold: undefined as ApprovalThreshold | undefined,
     users: [] as string[],
     steps: [] as ApprovalStep[],
     readableFields: [] as string[],
@@ -367,7 +439,26 @@ export function quickApprovalSettings(graph: WorkflowTaskGraph) {
   const rejected = graph.nodes.find((n) => n.id === 'declined')?.targetState;
   const linked = !graph.nodes.some((n) => n.type === 'serviceTask');
   try {
+    let threshold: ApprovalThreshold | undefined;
+    if (graph.nodes.some((node) => node.id === 'check_limit')) {
+      const variable = source.variables?.approvalLimit;
+      const minimum = graph.edges.find((edge) => edge.source === 'check_limit')
+        ?.condition?.lt?.[1]?.literal;
+      if (
+        !variable ||
+        (variable.type !== 'integer' && variable.type !== 'decimal') ||
+        typeof minimum !== 'number'
+      )
+        return;
+      threshold = {
+        field: variable.source.slice('business.'.length),
+        type: variable.type,
+        minimum,
+      };
+      delete source.variables?.approvalLimit;
+    }
     const rebuilt = buildApprovalPlan(source, {
+      threshold,
       steps,
       approved,
       rejected,
@@ -377,6 +468,7 @@ export function quickApprovalSettings(graph: WorkflowTaskGraph) {
     });
     if (definitionFingerprint(rebuilt) === definitionFingerprint(graph))
       return {
+        threshold,
         users,
         steps,
         approved,

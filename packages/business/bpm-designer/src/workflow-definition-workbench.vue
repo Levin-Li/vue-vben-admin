@@ -29,6 +29,7 @@ const props = withDefaults(
   { options: () => ({}), permissions: () => ({}), service: undefined },
 );
 const emit = defineEmits<{
+  pending: [value: boolean];
   refreshed: [value: WorkflowDefinitionVersion];
   'update:definition': [
     value: WorkflowStateGraph | WorkflowTaskGraph | WorkflowTreeVersion,
@@ -41,6 +42,7 @@ const emit = defineEmits<{
     v-if="definition.schemaVersion === 4 || definition.schemaVersion === 5"
     v-bind="props"
     :definition="definition"
+    @pending="emit('pending', $event)"
     @refreshed="emit('refreshed', $event)"
     @update:definition="emit('update:definition', $event)"
   />

@@ -10,7 +10,15 @@ import type { WorkflowTaskGraph } from './workflow-task-graph';
 import { computed, ref, watch } from 'vue';
 
 import { UserOrgSelector } from '@levin/admin-framework';
-import { Alert, Button, Checkbox, Form, Select } from 'ant-design-vue';
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Form,
+  InputNumber,
+  Select,
+  Space,
+} from 'ant-design-vue';
 
 import { describeApprovalStep, describeWorkflow } from './workflow-description';
 import {
@@ -22,9 +30,15 @@ const props = defineProps<{
   candidates?: WorkflowDesignerOptions['users'];
   defaults?: WorkflowBusinessObjectField['approvalDefaults'];
   disabled: boolean;
-  fields: { key: string; title?: string }[];
+  fields: {
+    conditionAllowed?: boolean;
+    key: string;
+    title?: string;
+    type?: string;
+  }[];
   graph: WorkflowTaskGraph;
   groups?: WorkflowDesignerOptions['groups'];
+  guided?: boolean;
 }>();
 const emit = defineEmits<{
   generated: [graph: WorkflowTaskGraph];
@@ -145,6 +159,73 @@ const fieldOptions = computed(() =>
     label: field.title || field.key,
   })),
 );
+// 方案只在空白时提供，已配置步骤不会被一键替换。
+const presets: { kinds: ApprovalStep['kind'][]; label: string }[] = [
+  { label: '直属上级审批', kinds: ['manager'] },
+  { label: '上级 → 部门负责人', kinds: ['manager', 'departmentHead'] },
+  { label: '多人会签', kinds: ['all'] },
+  { label: '任选一人办理', kinds: ['any'] },
+];
+function usePreset(kinds: ApprovalStep['kind'][]) {
+  steps.value = kinds.map((kind) => ({
+    kind,
+    ids: [],
+    ...(['departmentHead', 'manager'].includes(kind) ? { level: 1 } : {}),
+  }));
+}
+const numericFields = computed(() =>
+  props.fields
+    .filter(
+      (f) =>
+        f.conditionAllowed === true &&
+        (f.type === 'integer' || f.type === 'decimal') &&
+        f.key !== props.graph.businessBinding.stateField,
+    )
+    .map((f) => ({ label: f.title || f.key, value: f.key, type: f.type })),
+);
+const limitField = ref(initial.threshold?.field);
+const minimum = ref(initial.threshold?.minimum);
+const selectedField = computed(() =>
+  numericFields.value.find((f) => f.value === limitField.value),
+);
+const sample = ref<number>();
+const refusal = ref(0);
+const sampleValid = computed(
+  () =>
+    typeof sample.value === 'number' &&
+    Number.isFinite(sample.value) &&
+    (selectedField.value?.type !== 'integer' ||
+      Number.isSafeInteger(sample.value)),
+);
+const skipsLast = computed(
+  () =>
+    !!limitField.value &&
+    sampleValid.value &&
+    Number(sample.value) < (minimum.value ?? 0),
+);
+const route = computed(() =>
+  skipsLast.value ? steps.value.slice(0, -1) : steps.value,
+);
+watch(
+  () => route.value.length,
+  () => {
+    if (refusal.value > route.value.length) refusal.value = 0;
+  },
+);
+const outcomes = computed(() => [
+  { label: '全部同意', value: 0 },
+  ...route.value.map((_, i) => ({
+    label: `第${i + 1}步驳回`,
+    value: i + 1,
+  })),
+]);
+const resultLabel = computed(
+  () =>
+    props.graph.businessBinding.stateMapping.find(
+      (item) =>
+        item.value === (refusal.value ? rejected.value : approved.value),
+    )?.label,
+);
 const error = ref('');
 const directory = computed(() => ({
   users: props.candidates,
@@ -155,6 +236,8 @@ const directory = computed(() => ({
   })),
 }));
 const current = computed(() => ({
+  limitField: limitField.value,
+  minimum: limitField.value ? minimum.value : undefined,
   steps: steps.value,
   approved: approved.value,
   rejected: rejected.value,
@@ -163,6 +246,8 @@ const current = computed(() => ({
   linked: linked.value,
 }));
 const original = JSON.stringify({
+  limitField: initial.threshold?.field,
+  minimum: initial.threshold?.minimum,
   steps: initialSteps,
   approved: initial.approved,
   rejected: initial.rejected,
@@ -186,22 +271,37 @@ function build() {
     )
   )
     throw new Error('部分内容已不可用，请重新选择。');
+  const type = selectedField.value?.type;
+  if (limitField.value && type !== 'integer' && type !== 'decimal')
+    throw new Error('加审条件已不可用，请重新选择。');
   return buildApprovalPlan(initial.source, {
+    threshold:
+      limitField.value && (type === 'integer' || type === 'decimal')
+        ? { field: limitField.value, type, minimum: minimum.value ?? 0 }
+        : undefined,
     ...current.value,
     mode: linked.value ? 'linked' : 'update',
     submitted: linked.value ? undefined : submitted.value,
   });
 }
 // 即使结果尚未选定，也能先核对人员和顺序。预览不修改已保存的版本。
-const preview = computed(() => {
+const draft = computed(() => {
   try {
-    return describeWorkflow(build(), directory.value);
-  } catch {
-    return steps.value.map(
-      (step, i) =>
-        `第${i + 1}步，${describeApprovalStep(step, directory.value)}。`,
-    );
+    return build();
+  } catch (error_) {
+    return error_ instanceof Error ? error_.message : '请核对审批安排。';
   }
+});
+const issue = computed(() =>
+  typeof draft.value === 'string' ? draft.value : '',
+);
+const preview = computed(() => {
+  if (typeof draft.value !== 'string')
+    return describeWorkflow(draft.value, directory.value);
+  return steps.value.map(
+    (step, i) =>
+      `第${i + 1}步，${describeApprovalStep(step, directory.value)}。`,
+  );
 });
 defineExpose({ build });
 function generate() {
@@ -217,12 +317,38 @@ function generate() {
 </script>
 
 <template>
-  <section class="quick-approval" aria-label="简易审批">
+  <section
+    class="quick-approval"
+    :aria-label="guided ? '业务审批设计' : '简易审批'"
+    :class="{ guided }"
+  >
+    <section
+      v-if="
+        guided &&
+        initial.steps.length === 0 &&
+        steps.length === 1 &&
+        steps[0]?.kind === 'person' &&
+        steps[0].ids.length === 0
+      "
+      class="plans"
+    >
+      <strong>常用审批方案</strong>
+      <Space wrap>
+        <Button
+          v-for="preset in presets"
+          :key="preset.label"
+          :disabled="disabled"
+          @click="usePreset(preset.kinds)"
+        >
+          {{ preset.label }}
+        </Button>
+      </Space>
+    </section>
     <strong>谁来审批</strong>
-    <p>
+    <p v-if="!guided">
       按下面的顺序逐步审批，任一步驳回即结束。需要按金额选择下一步或让多个部门同时办理，请使用复杂流程设计。
     </p>
-    <div>
+    <div v-if="!guided">
       <Checkbox v-model:checked="linked" :disabled="disabled">
         只记录审批结果，不更新业务状态
       </Checkbox>
@@ -325,7 +451,9 @@ function generate() {
             >
               再加上一级
             </Button>
-            从申请人开始查找。每步只由选定层级的一人审批，逐级审批请依次添加。找不到负责人时不会跳过。请假代办或离职交接生效时，由有权办理的接手人审批。
+            <template v-if="!guided">
+              从申请人开始查找。每步只由选定层级的一人审批，逐级审批请依次添加。找不到负责人时不会跳过。请假代办或离职交接生效时，由有权办理的接手人审批。
+            </template>
           </small>
           <small v-else-if="step.kind === 'staffCover'">
             请假期间由代办人办理。离职后需要先指定接手人。
@@ -340,6 +468,42 @@ function generate() {
         >
           添加审批步骤
         </Button>
+      </div>
+      <section v-if="guided" class="quick-readable">
+        <strong>什么时候需要最后一步审批</strong>
+        <p v-if="steps.length < 2 && !limitField">
+          第一步必须审批。添加步骤后可按单据数值决定是否加审。
+        </p>
+        <p v-else-if="numericFields.length === 0 && !limitField">
+          每笔都审批。当前单据没有可用于判断的数字字段。
+        </p>
+        <Space v-else wrap>
+          <Select
+            v-model:value="limitField"
+            :options="numericFields"
+            allow-clear
+            placeholder="每笔都审批"
+            aria-label="加审依据"
+            :disabled="disabled"
+            style="min-width: 160px"
+          />
+          <template v-if="limitField">
+            达到
+            <InputNumber
+              v-model:value="minimum"
+              aria-label="加审门槛"
+              :min="1"
+              :disabled="disabled"
+            />
+            时加审
+          </template>
+        </Space>
+      </section>
+      <div v-if="guided" class="quick-readable">
+        <strong>审批结果</strong>
+        <Checkbox v-model:checked="linked" :disabled="disabled">
+          只记录审批结果，不更新业务状态
+        </Checkbox>
       </div>
       <Form.Item v-if="!linked" label="送审后">
         <Select
@@ -396,10 +560,63 @@ function generate() {
         <p v-else>暂未选择业务内容，审批人可能只能看到单据编号等基本信息。</p>
         <small>各级审批人只能查看自己有权查看的内容。</small>
       </section>
-      <section class="plan-summary" aria-label="流程说明">
-        <strong>流程说明</strong>
-        <p v-for="(line, i) in preview" :key="i">{{ line }}</p>
+      <section v-if="guided" class="plan-summary" aria-label="审批路线预览">
+        <strong>审批路线预览</strong>
+        <p v-if="issue">{{ issue }}</p>
+        <template v-else>
+          <Space wrap>
+            <template v-if="limitField">
+              示例单据 · {{ selectedField?.label }}
+              <InputNumber
+                v-model:value="sample"
+                aria-label="示例数值"
+                placeholder="输入数值"
+              />
+            </template>
+            <Select
+              v-model:value="refusal"
+              :options="outcomes"
+              aria-label="示例审批意见"
+              style="min-width: 150px"
+            />
+          </Space>
+          <p v-if="limitField && !sampleValid">
+            请输入有效的示例数值，整数栏不接受小数。
+          </p>
+          <template v-else>
+            <p v-if="graph.nodes.some((n) => n.startCondition)">
+              以下路线以满足发起条件为前提。
+            </p>
+            <ol>
+              <li
+                v-for="(step, i) in route.slice(0, refusal || undefined)"
+                :key="i"
+              >
+                {{ describeApprovalStep(step, directory) }} ·
+                {{ refusal === i + 1 ? '驳回' : '同意' }}
+              </li>
+            </ol>
+            <p v-if="limitField && (!refusal || refusal === steps.length)">
+              {{ selectedField?.label }} {{ sample }}
+              {{ skipsLast ? '低于' : '达到' }} {{ minimum }}，{{
+                skipsLast ? '无需最后一步加审' : '需要最后一步加审'
+              }}。
+            </p>
+            <p v-else-if="refusal">驳回后结束，不再办理后续步骤。</p>
+            <strong>
+              预计{{ refusal ? '驳回' : '通过' }} ·
+              {{ linked ? '原单状态不变' : `原单状态变为“${resultLabel}”` }}
+            </strong>
+            <p>
+              示例不核验实际人员。找不到审批人或仅有申请人本人时，请联系人事或后台管理员核对安排。同一人负责不同步骤时仍需逐步办理。
+            </p>
+          </template>
+        </template>
       </section>
+      <details class="plan-summary" :open="!guided">
+        <summary>完整流程说明</summary>
+        <p v-for="(line, i) in preview" :key="i">{{ line }}</p>
+      </details>
       <Button
         :disabled="
           disabled ||
@@ -414,6 +631,29 @@ function generate() {
   </section>
 </template>
 <style scoped>
+.plans {
+  margin-bottom: 16px;
+  line-height: 2.5;
+}
+.guided .review-step {
+  border-inline-start: 3px solid var(--ant-color-primary, Highlight);
+  padding: 12px;
+  background: var(
+    --ant-color-fill-quaternary,
+    color-mix(in srgb, currentColor 4%, transparent)
+  );
+}
+.guided .review-steps {
+  min-width: 0;
+}
+.guided ol {
+  list-style: decimal;
+  padding-inline-start: 22px;
+  margin-block: 12px;
+}
+.guided li {
+  margin-bottom: 6px;
+}
 .quick-approval {
   margin-block: 12px;
   padding: 14px;
@@ -447,10 +687,14 @@ function generate() {
 }
 .step-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 .plan-summary {
-  background: var(--ant-color-fill-quaternary);
+  background: var(
+    --ant-color-fill-quaternary,
+    color-mix(in srgb, currentColor 4%, transparent)
+  );
   border-radius: 6px;
   padding: 12px;
 }
@@ -474,7 +718,7 @@ function generate() {
 }
 @media (max-width: 960px) {
   .quick-fields {
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
   }
 }
 </style>

@@ -146,9 +146,13 @@ export function describeWorkflow(
   if (quick?.steps.length) {
     if (quick.submitted !== undefined)
       lines.push(`提交后，单据变为“${state(quick.submitted)}”。`);
-    quick.steps.forEach((step, index) =>
-      lines.push(`第${index + 1}步，${describeApprovalStep(step, options)}。`),
-    );
+    quick.steps.forEach((step, index) => {
+      if (quick.threshold && index === quick.steps.length - 1)
+        lines.push(
+          `仅当提交时的${fieldLabel(quick.threshold.field)}达到 ${quick.threshold.minimum} 时，增加最后一步审批。`,
+        );
+      lines.push(`第${index + 1}步，${describeApprovalStep(step, options)}。`);
+    });
     if (quick.readableFields.length > 0)
       lines.push(
         `审批人可在权限范围内查看${quick.readableFields

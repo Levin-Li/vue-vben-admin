@@ -53,6 +53,7 @@ const props = withDefaults(
   { options: () => ({}), permissions: () => ({}), service: undefined },
 );
 const emit = defineEmits<{
+  pending: [value: boolean];
   refreshed: [value: WorkflowDefinitionVersion];
   'update:definition': [value: EditableGraph];
 }>();
@@ -101,7 +102,9 @@ const editable = computed(
 // 同一份草稿共享保存和检查，未应用的简易设置不得复用已有发布证明。
 const quickForm = ref<{ build: () => WorkflowTaskGraph }>();
 const diagram = ref(false);
+const guided = ref(true);
 const pending = ref(false);
+watch(pending, (value) => emit('pending', value), { flush: 'sync' });
 const resetKey = ref(0);
 function discardQuickChanges() {
   pending.value = false;
@@ -127,6 +130,7 @@ watch(
   () => props.version.id,
   () => {
     diagram.value = false;
+    guided.value = true;
   },
 );
 const canSimulate = computed(
@@ -466,11 +470,29 @@ async function run(
 <template>
   <section class="state-workbench">
     <!-- 发布与模拟使用服务端真实版本生命周期，任何编辑都撤销旧证明资格。 -->
-    <Space v-if="quickKey" class="mb-3" wrap>
+    <Space v-if="quickKey" class="design-modes" wrap>
       <Button
-        :type="simple ? 'primary' : 'default'"
-        :disabled="busy"
-        @click="diagram = false"
+        :type="simple && guided ? 'primary' : 'default'"
+        :disabled="busy || pending"
+        @click="
+          diagram = false;
+          guided = true;
+        "
+      >
+        业务审批设计
+      </Button>
+      <Button
+        :type="simple && !guided ? 'primary' : 'default'"
+        :disabled="
+          busy ||
+          pending ||
+          (definition.schemaVersion === 5 &&
+            !!quickApprovalSettings(definition)?.threshold)
+        "
+        @click="
+          diagram = false;
+          guided = false;
+        "
       >
         简易审批
       </Button>
@@ -584,6 +606,7 @@ async function run(
       v-if="simple && definition.schemaVersion === 5"
       :key="resetKey + quickKey"
       ref="quickForm"
+      :guided="guided"
       :defaults="
         businessFields.find(
           (field) => field.key === definition.businessBinding.stateField,
@@ -883,6 +906,10 @@ async function run(
 
 <style scoped>
 /* 主要动作始终在图前，检查用例为结构化编辑，不要求业务人员填写原始 JSON。 */
+.design-modes {
+  display: flex;
+  padding-bottom: 24px;
+}
 .workbench-toolbar {
   display: flex;
   flex-wrap: wrap;
