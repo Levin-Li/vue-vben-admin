@@ -12,6 +12,61 @@ const stubs = {
   QuickCreate: { props: ['open'], emits: ['created', 'cancel'], template: '<span/>' },
 };
 describe('外部数据源选择', () => {
+  it('同步打开和回填只加载一次，关闭后不读目录', async () => {
+    const provider = { list: vi.fn().mockResolvedValue([{ id: 'db', name: '销售', databaseType: 'PostgreSQL' }]),
+      metadata: vi.fn().mockResolvedValue({ dataSourceId: 'db', tables: [{ id: 't', name: '订单', fields: [] }] }) };
+    const wrapper = mount(Picker, { props: { open: false, allowCreate: false, supportedTypes: ['PostgreSQL'], contextKey: 'one', provider }, global: { stubs } });
+    try {
+      await wrapper.setProps({ open: true, currentSourceId: 'db', currentRoot: 't' }); await flushPromises();
+      expect(provider.list).toHaveBeenCalledTimes(1);
+      expect(provider.metadata).toHaveBeenCalledTimes(1);
+      await wrapper.setProps({ currentSourceId: undefined, currentRoot: undefined, open: false }); await flushPromises();
+      expect(provider.list).toHaveBeenCalledTimes(1);
+    } finally { wrapper.unmount(); }
+  });
+
+  it('重新打开时只恢复当前仍获授权的来源和主表，失效时不代选', async () => {
+    const provider = {
+      list: vi.fn().mockResolvedValue([{ id: 'db', name: '销售', databaseType: 'PostgreSQL' }]),
+      metadata: vi.fn().mockResolvedValue({ dataSourceId: 'db', tables: [{ id: 't', name: '订单', fields: [] }] }),
+    };
+    const wrapper = mount(Picker, { props: { open: true, allowCreate: false, supportedTypes: ['PostgreSQL'],
+      contextKey: 'one', provider, currentSourceId: 'db', currentRoot: 't' }, global: { stubs } });
+    try {
+      await flushPromises();
+      expect(provider.metadata).toHaveBeenCalledWith('db');
+      await wrapper.get('[data-ok]').trigger('click');
+      expect(wrapper.emitted('select')?.[0]?.[1]).toBe('t');
+      provider.metadata.mockResolvedValue({ dataSourceId: 'db', tables: [{ id: 'other', name: '其他表', fields: [] }] });
+      await wrapper.setProps({ contextKey: 'two' }); await flushPromises();
+      expect(wrapper.text()).toContain('原主表已不可用');
+      await wrapper.get('[data-ok]').trigger('click');
+      expect(wrapper.emitted('select')).toHaveLength(1);
+      provider.list.mockResolvedValue([{ id: 'new', name: '财务', databaseType: 'PostgreSQL' }]);
+      await wrapper.setProps({ contextKey: 'three' }); await flushPromises();
+      expect(wrapper.text()).toContain('原数据源已不可用');
+      expect(provider.metadata).toHaveBeenCalledTimes(2);
+      expect(wrapper.text()).not.toContain('其他表');
+    } finally { wrapper.unmount(); }
+  });
+
+  it('空目录允许重新加载，补齐授权后可直接恢复原表', async () => {
+    const provider = { list: vi.fn().mockResolvedValueOnce([]).mockResolvedValue([{ id: 'db', name: '销售', databaseType: 'PostgreSQL' }]),
+      metadata: vi.fn().mockResolvedValueOnce({ dataSourceId: 'db', tables: [] })
+        .mockResolvedValue({ dataSourceId: 'db', tables: [{ id: 't', name: '订单', fields: [] }] }) };
+    const wrapper = mount(Picker, { props: { open: true, allowCreate: false, supportedTypes: ['PostgreSQL'],
+      contextKey: 'one', provider, currentSourceId: 'db', currentRoot: 't' }, global: { stubs } });
+    try {
+      await flushPromises();
+      expect(wrapper.text()).toContain('暂无可用的外部数据源');
+      await wrapper.findAll('button').find((b) => b.text() === '刷新来源列表')!.trigger('click'); await flushPromises();
+      expect(wrapper.text()).toContain('暂无可用的表');
+      await wrapper.findAll('button').find((b) => b.text() === '重新读取表和字段')!.trigger('click'); await flushPromises();
+      await wrapper.get('[data-ok]').trigger('click');
+      expect(wrapper.emitted('select')?.[0]?.[1]).toBe('t');
+    } finally { wrapper.unmount(); }
+  });
+
   it('列表和表目录失败均可重试，重复点击不重复发起请求', async () => {
     const provider = { list: vi.fn().mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValue([{ id: 'db', name: '销售数据', databaseType: 'PostgreSQL' }]),

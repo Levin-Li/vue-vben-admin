@@ -86,6 +86,9 @@ const design = defineModel<ReportPageDesign>({ required: true });
 const externalEnabled = computed(() => !!props.allowExternalDataSources && !!props.externalContextKey && !!props.externalDatabaseTypes?.length);
 const externalMetadata = ref<Record<string, ReportExternalMetadata>>({});
 const externalPickerDataset = ref('');
+const pickerTarget = computed(() => design.value.datasets.find((item) => item.id === externalPickerDataset.value));
+let pickerRevision = 0;
+watch(externalPickerDataset, () => { pickerRevision++; }, { flush: 'sync' });
 let externalGeneration = 0;
 const externalRequests = new Map<string, number>();
 const externalPending = ref(0);
@@ -140,18 +143,24 @@ watch(() => [props.externalContextKey, props.allowExternalDataSources, props.ext
 }, { immediate: true });
 onBeforeUnmount(() => { externalGeneration++; externalMetadata.value = {}; if (externalPending.value) emit('external-loading', false); externalDisposed = true; });
 function applyExternalSource(metadata: ReportExternalMetadata, root: string) {
-  const dataset = design.value.datasets.find((item) => item.id === externalPickerDataset.value);
+  const dataset = pickerTarget.value;
   if (!dataset || dataset.sharedDatasetId || props.disabled || !externalEnabled.value) return;
   const serial = externalGeneration;
+  const revision = pickerRevision;
+  const sameTable = dataset.dataSourceId === metadata.dataSourceId && dataset.root === root;
   const apply = () => {
-    if (props.disabled || !externalEnabled.value || serial !== externalGeneration
-        || design.value.datasets.find((item) => item.id === dataset.id) !== dataset) return;
+    if (props.disabled || !externalEnabled.value || serial !== externalGeneration || externalDisposed
+        || revision !== pickerRevision || pickerTarget.value !== dataset || dataset.sharedDatasetId) return;
     externalRequests.set(metadata.dataSourceId, (externalRequests.get(metadata.dataSourceId) || 0) + 1);
     externalMetadata.value = { ...externalMetadata.value, [metadata.dataSourceId]: metadata };
-    setExternalDatasetSource(dataset, metadata, root);
-    clearDatasetComponentBindings(dataset);
+    if (!sameTable) {
+      delete bulkFields.value[dataset.id];
+      setExternalDatasetSource(dataset, metadata, root);
+      clearDatasetComponentBindings(dataset);
+    }
     externalPickerDataset.value = '';
   };
+  if (sameTable) return apply();
   if (dataset.fields.length || dataset.filters.length || dataset.relations.length
       || design.value.components.some((component) => component.dataset === dataset.id
         && (Object.keys(component.bindings).length || design.value.parameters.some((parameter) => parameter.owner === component.id))))
@@ -256,6 +265,7 @@ function closeDataset(save: boolean) {
   }
   // 数据集页面以 v-model 持有草稿；完成时显式提交最新快照。
   if (save && props.datasetOnly) design.value = copyDesign();
+  externalPickerDataset.value = '';
   editingDataset.value = ''; datasetSnapshot.value = undefined; nestedDataset.value = false;
 }
 function openChart(id: string) {
@@ -893,7 +903,10 @@ function setBoundary(dataset: ReportDataset, filter: ReportDatasetFilter, value:
 
 // 切换主来源或移除关联后，清除依赖字段，防止保留失效引用。
 function confirmRootChange(dataset: ReportDataset, root: string) {
-  if (root === dataset.root) return;
+  if (props.disabled || dataset.sharedDatasetId || root === dataset.root) return;
+  const serial = externalGeneration;
+  const snapshot = datasetSnapshot.value;
+  const previous = dataset.root;
   if (
     dataset.relations.length === 0 &&
     dataset.fields.length === 0 &&
@@ -907,7 +920,11 @@ function confirmRootChange(dataset: ReportDataset, root: string) {
   Modal.confirm({
     title: '更换数据源？',
     content: '当前数据集的关联、字段、筛选、组件绑定和图表私有条件会被清除。',
-    onOk: () => { if (!props.disabled) resetRoot(dataset, root); },
+    onOk: () => {
+      if (props.disabled || externalDisposed || serial !== externalGeneration || dataset.root !== previous
+          || !design.value.datasets.includes(dataset) || snapshot !== datasetSnapshot.value || dataset.sharedDatasetId) return;
+      resetRoot(dataset, root);
+    },
   });
 }
 
@@ -938,8 +955,10 @@ function useLocalSource(dataset: ReportDataset) {
   const root = sources.value[0]?.value;
   if (!root || props.disabled || !isExternalReportDataSource(dataset.dataSourceId)) return;
   const serial = externalGeneration;
+  const snapshot = datasetSnapshot.value;
   Modal.confirm({ title: '切换到本项目数据源？', content: '现有字段、关联、筛选、图表绑定和图表私有条件将被清除。', onOk: () => {
-    if (props.disabled || !isExternalReportDataSource(dataset.dataSourceId) || serial !== externalGeneration
+    if (props.disabled || externalDisposed || snapshot !== datasetSnapshot.value || dataset.sharedDatasetId
+        || !isExternalReportDataSource(dataset.dataSourceId) || serial !== externalGeneration
         || design.value.datasets.find((item) => item.id === dataset.id) !== dataset) return;
     delete dataset.dataSourceId;
     resetRoot(dataset, root);
@@ -1487,6 +1506,8 @@ function onGridDrop(event: DragEvent) {
               :value="filter.literal !== undefined ? (filterFieldType(dataset, filter) === 'ENUM' ? `LITERAL:${filter.literal}` : 'FIXED') : filter.context || 'PARAMETER'"
               :disabled="disabled"
               aria-label="筛选值来源"
+              show-search
+              :filter-option="filterCatalogOption"
               class="w-44"
               :options="filterValueOptions(dataset, filter)"
               @change="
@@ -1521,7 +1542,9 @@ function onGridDrop(event: DragEvent) {
         </details>
       </div>
       </Modal>
-      <ReportExternalDatasetPicker v-if="externalEnabled" :open="!!externalPickerDataset" :allow-create="!!allowCreateDataSource" :context-key="externalContextKey || ''" :supported-types="externalDatabaseTypes || []" :provider="externalSourceProvider" :queue-metadata="queueMetadata" @cancel="externalPickerDataset = ''" @select="applyExternalSource" />
+      <ReportExternalDatasetPicker v-if="externalEnabled" :open="!!externalPickerDataset"
+        :current-source-id="isExternalReportDataSource(pickerTarget?.dataSourceId) ? pickerTarget?.dataSourceId || undefined : undefined"
+        :current-root="pickerTarget?.root" :allow-create="!!allowCreateDataSource" :context-key="externalContextKey || ''" :supported-types="externalDatabaseTypes || []" :provider="externalSourceProvider" :queue-metadata="queueMetadata" @cancel="externalPickerDataset = ''" @select="applyExternalSource" />
     </section>
 
     <!-- 每个组件明确选择数据集并绑定页面共享参数。 -->

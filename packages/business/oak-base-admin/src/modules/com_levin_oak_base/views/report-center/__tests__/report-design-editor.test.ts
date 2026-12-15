@@ -465,6 +465,37 @@ describe('报表可视化设计器', () => {
     expect(dataset.fields[0]?.fieldId).toBe('field1');
     wrapper.unmount();
   });
+  it.each([true, false])('重选同一外部来源和主表时仅刷新目录，保留配置 datasetOnly=%s', async (datasetOnly) => {
+    const design = reactive(newReportDesign('重新选择'));
+    const dataset = addDataset(design, 'orders');
+    Object.assign(dataset, { dataSourceId: 'db', limit: 20, parameterBindings: { name: 'shared' },
+      filters: [{ source: 'orders', name: 'name', operator: 'EQ', parameter: 'name' }],
+      fields: [{ fieldId: 'total', source: 'orders', name: 'amount', aggregation: 'SUM', sort: 'DESC' }] });
+    const chart = addComponent(design, dataset.id); chart.selectedFields = ['total'];
+    const metadata = { dataSourceId: 'db', tables: [{ id: 'orders', name: '订单', fields: [
+      { id: 'name', name: '名称', type: 'STRING' }, { id: 'amount', name: '金额', type: 'DECIMAL' }] }] };
+    const provider = { list: vi.fn(), metadata: vi.fn().mockResolvedValue(metadata) };
+    const confirm = vi.spyOn(Modal, 'confirm').mockImplementation(() => ({ destroy() {}, update() {} }));
+    const picker = { name: 'ReportExternalDatasetPicker', props: ['open', 'currentSourceId', 'currentRoot'], emits: ['select'], template: '<div />' };
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog, datasetOnly, allowExternalDataSources: true,
+      externalSourceProvider: provider, externalDatabaseTypes: ['PostgreSQL'], externalContextKey: 'test' },
+      global: { stubs: { ...stubs, ReportExternalDatasetPicker: picker } } });
+    try {
+      const vm = wrapper.vm as unknown as { openDataset: (i: number) => void; catalogFor: (d: typeof dataset) => ReportSourceCatalog };
+      vm.openDataset(0); await flushPromises();
+      const before = JSON.stringify(design);
+      await wrapper.findAll('button').find((item) => item.text() === '选择外部数据源')!.trigger('click');
+      const dialog = wrapper.findComponent(picker);
+      expect(dialog.props()).toMatchObject({ currentSourceId: 'db', currentRoot: 'orders' });
+      dialog.vm.$emit('select', { ...metadata, tables: [{ ...metadata.tables[0], name: '最新订单' }] }, 'orders');
+      await flushPromises();
+      expect(confirm).not.toHaveBeenCalled();
+      expect(dialog.props('open')).toBe(false);
+      expect(vm.catalogFor(dataset).sources[0]?.title).toBe('最新订单');
+      expect(JSON.stringify(design)).toBe(before);
+    } finally { confirm.mockRestore(); wrapper.unmount(); }
+  });
+
   it('更换外部数据源须确认，并清除旧字段及依赖图表绑定', async () => {
     const design = reactive(newReportDesign('切换'));
     const dataset = addDataset(design, 'users');
@@ -482,6 +513,31 @@ describe('报表可视化设计器', () => {
     expect(chart.selectedFields).toEqual([]); expect(chart.bindings).toEqual({});
     confirm.mockRestore(); wrapper.unmount();
   });
+  it('关闭后重新打开同一选择器，旧的换表确认不能清除草稿', async () => {
+    const design = reactive(newReportDesign('关闭后重新选择'));
+    const dataset = addDataset(design, 'users');
+    dataset.fields.push({ source: 'users', name: 'name', aggregation: 'NONE' });
+    const confirm = vi.spyOn(Modal, 'confirm').mockImplementation(() => ({ destroy() {}, update() {} }));
+    const picker = { name: 'ReportExternalDatasetPicker', props: ['open'], emits: ['select', 'cancel'], template: '<div />' };
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog, allowExternalDataSources: true,
+      externalDatabaseTypes: ['PostgreSQL'], externalContextKey: 'one' }, global: { stubs: { ...stubs, ReportExternalDatasetPicker: picker } } });
+    try {
+      (wrapper.vm as unknown as { openDataset: (index: number) => void }).openDataset(0);
+      await flushPromises();
+      const button = wrapper.findAll('button').find((item) => item.text() === '选择外部数据源')!;
+      await button.trigger('click');
+      const dialog = wrapper.findComponent(picker);
+      const before = JSON.stringify(design);
+      dialog.vm.$emit('select', { dataSourceId: 'old', tables: [{ id: 'orders', name: '订单', fields: [] }] }, 'orders');
+      dialog.vm.$emit('cancel');
+      await button.trigger('click');
+      await confirm.mock.calls[0]![0].onOk?.(() => {});
+      await flushPromises();
+      expect(dialog.props('open')).toBe(true);
+      expect(JSON.stringify(design)).toBe(before);
+    } finally { confirm.mockRestore(); wrapper.unmount(); }
+  });
+
   it('确认切换来源时若身份范围已变，不再修改原数据集', async () => {
     const design = reactive(newReportDesign('切换'));
     const dataset = addDataset(design, 'users'); dataset.fields.push({ source: 'users', name: 'name', aggregation: 'NONE' });
@@ -1170,7 +1226,7 @@ describe('报表可视化设计器', () => {
     const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
     try {
       const selects = wrapper.findAllComponents(stubs.ASelect);
-      for (const title of ['主数据源', '选择关联表', '展示字段', '筛选字段']) {
+      for (const title of ['主数据源', '选择关联表', '展示字段', '筛选字段', '筛选值来源']) {
         const select = selects.find((item) => item.attributes('aria-label') === title)!;
         expect(select.attributes('show-search')).toBeDefined();
         const filter = select.props('filterOption') as (input: string, option: { label: string; value: string }) => boolean;
