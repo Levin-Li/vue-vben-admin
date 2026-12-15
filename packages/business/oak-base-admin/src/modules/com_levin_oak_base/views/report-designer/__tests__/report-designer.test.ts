@@ -201,6 +201,33 @@ describe('独立报表设计页面', () => {
     viewer.unmount();
   });
 
+  it('打开缺少默认范围的旧数据集可直接另存，手动修改条件后仍须先保存', async () => {
+    const dataset = { id: 'legacy', title: '组织人数', root: 'users', relations: [], fields: [], filters: [] };
+    state.getDraft.mockResolvedValue({ ...initial, draft: { ...initial.draft, datasets: [dataset] } });
+    state.catalog.mockResolvedValue({ sources: [{ id: 'users', scopeCapabilities: { tenant: true, organization: true } }],
+      conditionSources: [], relations: [] });
+    const wrapper = mount(Designer, { global: { stubs } });
+    try {
+      await flushPromises();
+      const editor = wrapper.getComponent(stubs.ReportDesignEditor);
+      const current = editor.props('modelValue').datasets[0];
+      expect(current.scopeConditions).toEqual([
+        { source: 'users', kind: 'TENANT', enabled: true },
+        { source: 'users', kind: 'ORGANIZATION', enabled: true },
+      ]);
+      expect(dataset).not.toHaveProperty('scopeConditions');
+      const vm = wrapper.vm as unknown as { confirmShare: () => Promise<void> };
+      editor.vm.$emit('share-dataset', 'legacy');
+      await vm.confirmShare();
+      expect(state.sharedCopy).toHaveBeenCalledWith(expect.objectContaining({ expectedDefinitionVersion: 2, datasetId: 'legacy' }));
+      expect(state.saveDraft).not.toHaveBeenCalled();
+      current.scopeConditions[1].enabled = false;
+      editor.vm.$emit('share-dataset', 'legacy');
+      await vm.confirmShare();
+      expect(state.sharedCopy).toHaveBeenCalledTimes(1);
+    } finally { wrapper.unmount(); }
+  });
+
   it('另存为共享使用已保存报表的版本，拒绝未保存设计', async () => {
     const dataset = { id: 'dataset1', title: '用户', root: 'users', relations: [], fields: [], filters: [] };
     state.getDraft.mockResolvedValue({ ...initial, draft: { title: '原设计', components: [], datasets: [dataset] } });

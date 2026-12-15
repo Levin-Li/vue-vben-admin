@@ -22,7 +22,7 @@ import type { ReportDatabaseType } from '../../api/report-data-source-service';
 import type { SharedDatasetSummary } from '../../api/report-shared-dataset-service';
 import ReportDesignEditor from '../report-center/report-design-editor.vue';
 import { newReportDesign, validateReportDesign } from '../report-center/report-design';
-import { reconcileSavedScopeConditions } from '../report-center/report-scope-conditions';
+import { reconcileSavedScopeConditions, syncScopeConditions } from '../report-center/report-scope-conditions';
 import { canCopyScopeConditions, copySharedDataset, referenceSharedDataset } from './shared-dataset-copy';
 import { datasetPreviewPage } from '../report-view/report-runtime';
 import { isReportWriteRejected } from '../report-center/report-write-rejection';
@@ -302,6 +302,10 @@ async function load() {
     loadedReportId = reportId.value;
     catalog.value = available;
     design.value = draft.draft ? structuredClone(draft.draft) : newReportDesign(draft.name);
+    // 旧定义打开编辑器时会补齐默认范围。先在本地副本补齐，避免仅浏览就被判定为未保存。
+    for (const dataset of design.value.datasets ?? []) {
+      if (!dataset.sharedDatasetId && dataset.scopeConditions == null) syncScopeConditions(dataset, available);
+    }
     savedSnapshot.value = JSON.stringify(design.value);
   } catch (cause) {
     if (serial === generation) { releaseLease(); error.value = '报表设计加载失败'; notifyApiErrorOnce(cause); }
