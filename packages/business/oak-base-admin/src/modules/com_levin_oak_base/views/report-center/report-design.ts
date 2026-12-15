@@ -14,6 +14,7 @@ import { validateLayoutRows } from './report-layout';
 import { projectionError } from './report-projection';
 import { isReportTextContext } from './report-context-options';
 import { manyValues, noValue, operators, validFixed } from './report-operators';
+import { resultErrors } from './report-result-rules';
 import { validReportLiteral } from './report-literal';
 import { hasInvalidLocalExternalRelations, isExternalReportDataSource } from './report-source-kind';
 
@@ -446,6 +447,7 @@ export function validateReportDesign(
     ) {
       errors.push(`数据集 ${dataset.id} 的关联、字段或筛选数量超出限制`);
     }
+    errors.push(...resultErrors(dataset, datasetCatalog));
     const fields = datasetFields(dataset, datasetCatalog);
     for (const field of dataset.fields) {
       if (field.title != null && (typeof field.title !== 'string' || !field.title.trim()

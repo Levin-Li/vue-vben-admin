@@ -14,13 +14,14 @@ export function useReportDatasetFields(
 ) {
   const bulkFields = ref<Record<string, string[]>>({});
   // 步骤只影响当前编辑视图，不进入报表配置。
-  type DatasetStep = 'ALL' | 'RELATIONS' | 'FIELDS' | 'FILTERS';
+  type DatasetStep = 'ALL' | 'RELATIONS' | 'FIELDS' | 'FILTERS' | 'RESULT';
   const datasetSteps = ref<Record<string, DatasetStep>>({});
   const datasetStepOptions: Array<{ label: string; value: DatasetStep }> = [
     { label: '全部配置', value: 'ALL' },
     { label: '1 关联来源', value: 'RELATIONS' },
     { label: '2 字段与统计', value: 'FIELDS' },
     { label: '3 筛选条件', value: 'FILTERS' },
+    { label: '4 统计后筛选与排序', value: 'RESULT' },
   ];
   function showDatasetStep(id: string, step: DatasetStep) {
     return !datasetSteps.value[id] || datasetSteps.value[id] === 'ALL' || datasetSteps.value[id] === step;
@@ -187,7 +188,7 @@ export function useReportDatasetFields(
 
   function changeSort(field: ReportDatasetField, value: string) {
     if (value === 'ASC' || value === 'DESC') field.sort = value;
-    else delete field.sort;
+    else { delete field.sort; delete field.sortPriority; delete field.nulls; }
   }
 
   function aggregationChanged(dataset: ReportDataset, field: ReportDatasetField) {

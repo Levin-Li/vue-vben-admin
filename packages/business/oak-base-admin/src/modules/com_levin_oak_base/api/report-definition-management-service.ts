@@ -101,6 +101,8 @@ export interface ReportDatasetField {
   grainParameter?: string;
   name: string;
   sort?: 'ASC' | 'DESC';
+  sortPriority?: number;
+  nulls?: 'FIRST' | 'LAST';
   source: string;
   title?: null | string;
   unit?: string;
@@ -118,7 +120,15 @@ export interface ReportDatasetFilter {
   source: string;
 }
 
+export interface ReportHaving {
+  fieldId: string;
+  operator: 'EQ' | 'NE' | 'GT' | 'GE' | 'LT' | 'LE' | 'IS_NULL' | 'NOT_NULL';
+  literal?: string;
+}
+
 export interface ReportDataset {
+  having?: ReportHaving[];
+  havingMatch?: 'ALL' | 'ANY';
   dataSourceId?: string;
   externalRelations?: Array<{ id: string; leftSource: string; leftField: string; rightSource: string; rightField: string }>;
   scopeConditions?: Array<{ source: string; kind: 'TENANT' | 'ORGANIZATION'; enabled: boolean }>;

@@ -8,6 +8,7 @@ import { bindStarts, buildQuickDataset, emptyQuickChart } from './report-quick-c
 import { appendLayoutItem } from './report-layout';
 import { defaultProjection, ensureFieldIds, projectionError, projectionOptions } from './report-projection';
 import { syncScopeConditions } from './report-scope-conditions';
+import { resultErrors } from './report-result-rules';
 import { hasInvalidLocalExternalRelations, isExternalReportDataSource } from './report-source-kind';
 
 /** 统一管理图表与数据编辑快照，嵌套取消只恢复对应层级。 */
@@ -67,6 +68,10 @@ export function useReportEditorSession(
     }
     if (save && dataset && (!dataset.fields.length || (dataset.title != null && !dataset.title.trim()) || (dataset.remark != null && !dataset.remark.trim()))) {
       message.warning('请填写数据集名称并选择展示字段'); return;
+    }
+    if (save && dataset) {
+      const errors = resultErrors(dataset, catalogFor(dataset));
+      if (errors.length) { message.warning(errors[0]!); return; }
     }
     if (save && dataset && isExternalReportDataSource(dataset.dataSourceId)) ensureFieldIds(design.value, dataset);
     if (!save) restoreDesign(datasetSnapshot.value);

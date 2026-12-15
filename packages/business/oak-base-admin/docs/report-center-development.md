@@ -1,5 +1,11 @@
 # 报表中心前端开发指南
 
+## 统计后条件及优先级
+
+数据集 having 列表按 fieldId 引用已有汇总指标，havingMatch 为 ALL 或 ANY。比较符 EQ、NE、GT、GE、LT、LE 使用字符串 literal，IS_NULL、NOT_NULL 不传值。字段 sortPriority 范围为 1 至 64，同一数据集不得重复。nulls 使用 FIRST 或 LAST，两者都要求已设置 sort。保留原定义时允许省略优先级与空值位置。
+
+扩展聚合函数时同时核对结果类型、参数绑定、隐藏指标、重复关联保护、排序顺序与导出。数据库不能直接汇总时必须拒绝执行统计后条件，不得抓取明细模拟。
+
 ## 扩展字段筛选与计算
 
 操作符变更需同时核对快速编辑、高级编辑、保存校验、运行及导出。IS_NULL 和 NOT_NULL 不接收值。ONE_OF 和 NOT_IN 使用 literals 字符串数组，IN 保留给授权组织。单值比较使用 literal 或 parameter。禁止把用户文本作为表达式。新增操作符应测试类型错误、失权、边界值和条件切换后旧值清理。

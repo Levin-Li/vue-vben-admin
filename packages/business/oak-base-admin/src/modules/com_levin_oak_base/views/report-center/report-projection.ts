@@ -66,6 +66,7 @@ export function projectionError(component: ReportComponent, dataset: ReportDatas
 /** 新标识避开当前字段及仍被图表引用的旧标识，防止删除后错误复用。 */
 function nextFieldId(design: ReportPageDesign, dataset: ReportDataset): string {
   const reserved = new Set(dataset.fields.map((field) => field.fieldId).filter((id): id is string => Boolean(id)));
+  for (const condition of dataset.having ?? []) reserved.add(condition.fieldId);
   for (const component of design.components.filter((item) => item.dataset === dataset.id))
     for (const id of [...(component.selectedFields || []), ...(component.chartSelection?.dimensionCandidates || []), ...(component.chartSelection?.metricCandidates || [])]) reserved.add(id);
   let index = 1; while (reserved.has(`field${index}`)) index += 1;

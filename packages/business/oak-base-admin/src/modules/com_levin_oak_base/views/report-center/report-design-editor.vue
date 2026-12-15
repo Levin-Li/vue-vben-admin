@@ -4,6 +4,7 @@ import type { ReportDatabaseType, ReportExternalMetadata } from '../../api/repor
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { IconifyIcon } from '@vben/runtime/icons';
 import { Alert, Button, Input, InputNumber, message, Modal, Popconfirm, Popover, Select, Switch, Tag, Tooltip } from 'ant-design-vue';
+import ReportHavingEditor from './report-having-editor.vue';
 import ReportExpressionEditor from './report-expression-editor.vue';
 import { manyValues, noValue, valueOptions } from './report-operators';
 import { datasetConditionFields, availableRelations, changeLayout, datasetFields, duplicateDataset } from './report-design';
@@ -490,7 +491,7 @@ function resetRoot(dataset: ReportDataset, root: string) {
   delete dataset.scopeConditions;
   delete dataset.externalRelations;
   delete dataset.parameterBindings;
-  delete dataset.limit;
+  delete dataset.limit; delete dataset.having; delete dataset.havingMatch;
   delete dataset.aggregationMode;
   dataset.root = root;
   dataset.relations = [];
@@ -992,6 +993,8 @@ function copyDataset(index: number) {
             </Button>
           </div>
         </div>
+        <ReportHavingEditor v-show="showDatasetStep(dataset.id, 'RESULT')" :dataset="dataset" :design="design"
+          :catalog="catalogFor(dataset)" :disabled="disabled" />
         <!-- 数据集预览只演示所选列，不运行未保存的查询。 -->
         <details class="rounded border p-2" :data-dataset-preview="dataset.id">
           <summary class="cursor-pointer text-sm">预览已选字段（示例数据）</summary>
