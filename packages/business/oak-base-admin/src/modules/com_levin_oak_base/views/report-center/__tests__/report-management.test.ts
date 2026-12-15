@@ -4,6 +4,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { Modal } from 'ant-design-vue';
 
 const state = vi.hoisted(() => ({ capabilities: vi.fn(), push: vi.fn(), history: vi.fn(), rollbackPublished: vi.fn(), approveReview: vi.fn(), offline: vi.fn(), online: vi.fn(), getDraft: vi.fn(), generateMenu: vi.fn() }));
+const provideSummary = vi.hoisted(() => vi.fn());
+vi.mock('@levin/admin-framework/framework-commons/shared/page-user-org-summary', async (original) => ({
+  ...(await original<typeof import('@levin/admin-framework/framework-commons/shared/page-user-org-summary')>()),
+  providePageUserOrgSummaryCache: provideSummary,
+}));
 const orgRevision = ref(0);
 const accessState = reactive({ accessCodes: [] as string[], accessToken: 'session-one' });
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: state.push }) }));
@@ -26,6 +31,15 @@ const crud = { props: ['config'], template: '<div data-crud />' };
 const stubs = { DynamicCrudPage: crud, AAlert: { props: ['message'], template: '<div>{{ message }}</div>' } };
 
 describe('报表标准管理页能力控制', () => {
+  it('管理页为本租户组织回显提供独立的摘要缓存', async () => {
+    state.capabilities.mockResolvedValue({});
+    provideSummary.mockClear();
+    const wrapper = mount(Management, { global: { stubs } });
+    try {
+      await flushPromises();
+      expect(provideSummary).toHaveBeenCalledWith({ tenantBoundOrganizations: true });
+    } finally { wrapper.unmount(); }
+  });
   it.each([true, false])('所选租户管理操作只使用对应能力，选定能力 %s', async (enabled) => {
     resetReportTenantView();
     state.getDraft.mockReset().mockResolvedValue({ reportId: 'r', tenantId: 'tenant', flowLogs: [] });

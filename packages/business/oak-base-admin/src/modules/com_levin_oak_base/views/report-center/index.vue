@@ -16,9 +16,12 @@ import { ReportPreviewService } from '../../api/report-preview-service';
 import { ReportMenuService } from '../../api/report-menu-service';
 import { isReportWriteRejected } from './report-write-rejection';
 import ReportRuntimeView from '../report-view/report-runtime-view.vue';
+import { providePageUserOrgSummaryCache } from '@levin/admin-framework/framework-commons/shared/page-user-org-summary';
 import DynamicCrudPage from '@levin/admin-framework/framework-commons/shared/dynamic-crud-page.vue';
 import { createReportCrudConfig } from './report-crud-config';
 
+// 管理列表和草稿详情均由服务端核对记录所属租户，平台账号仍显式传递目标租户。
+providePageUserOrgSummaryCache({ tenantBoundOrganizations: true });
 const router = useRouter();
 const user = useUserStore();
 const access = useAccessStore();
