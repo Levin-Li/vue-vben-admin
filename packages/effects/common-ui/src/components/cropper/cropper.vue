@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { interfaceZoom } from '@vben-core/foundation/shared/utils';
 import { onMounted, onUnmounted, ref, watch } from 'vue';
 
 // 定义组件参数
@@ -267,8 +268,9 @@ const handleMouseMove = (e: MouseEvent) => {
   if (!dragging.value || !cropperRef.value) return;
 
   const { clientX, clientY } = e;
-  const diffX = clientX - startPoint.value[0];
-  const diffY = clientY - startPoint.value[1];
+  const zoom = interfaceZoom();
+  const diffX = (clientX - startPoint.value[0]) / zoom;
+  const diffY = (clientY - startPoint.value[1]) / zoom;
 
   // 处理移动裁剪框
   if (moving.value) {
@@ -583,10 +585,11 @@ const getCropImage = async (
   const imgRect = bgImageRef.value.getBoundingClientRect();
 
   // 1. 计算图片在容器内的渲染参数
-  const containerWidth = containerRect.width;
-  const containerHeight = containerRect.height;
-  const renderedImgWidth = imgRect.width;
-  const renderedImgHeight = imgRect.height;
+  const zoom = interfaceZoom();
+  const containerWidth = containerRect.width / zoom;
+  const containerHeight = containerRect.height / zoom;
+  const renderedImgWidth = imgRect.width / zoom;
+  const renderedImgHeight = imgRect.height / zoom;
   const imgOffsetX = (containerWidth - renderedImgWidth) / 2;
   const imgOffsetY = (containerHeight - renderedImgHeight) / 2;
 
@@ -864,10 +867,10 @@ defineExpose({ getCropImage });
     linear-gradient(-45deg, transparent 75%, #ccc 75%);
   background-position:
     0 0,
-    0 10px,
-    10px -10px,
-    -10px 0;
-  background-size: 20px 20px;
+    0 0.625rem,
+    0.625rem -0.625rem,
+    -0.625rem 0;
+  background-size: 1.25rem 1.25rem;
 }
 
 .cropper-container {
@@ -919,19 +922,19 @@ defineExpose({ getCropImage });
 }
 
 .cropper-line-e {
-  @apply right-[-3px] top-0 h-full w-1;
+  @apply right-[-0.1875rem] top-0 h-full w-1;
 }
 
 .cropper-line-n {
-  @apply left-0 top-[-3px] h-1 w-full;
+  @apply left-0 top-[-0.1875rem] h-1 w-full;
 }
 
 .cropper-line-w {
-  @apply left-[-3px] top-0 h-full w-1;
+  @apply left-[-0.1875rem] top-0 h-full w-1;
 }
 
 .cropper-line-s {
-  @apply bottom-[-3px] left-0 h-1 w-full;
+  @apply bottom-[-0.1875rem] left-0 h-1 w-full;
 }
 
 /* 拖拽点 */
@@ -945,35 +948,35 @@ defineExpose({ getCropImage });
 
 /* 边角拖拽点位置和光标 */
 .cropper-point-ne {
-  @apply right-[-5px] top-[-5px] cursor-ne-resize;
+  @apply right-[-0.3125rem] top-[-0.3125rem] cursor-ne-resize;
 }
 
 .cropper-point-nw {
-  @apply left-[-5px] top-[-5px] cursor-nw-resize;
+  @apply left-[-0.3125rem] top-[-0.3125rem] cursor-nw-resize;
 }
 
 .cropper-point-sw {
-  @apply bottom-[-5px] left-[-5px] cursor-sw-resize;
+  @apply bottom-[-0.3125rem] left-[-0.3125rem] cursor-sw-resize;
 }
 
 .cropper-point-se {
-  @apply bottom-[-5px] right-[-5px] cursor-se-resize;
+  @apply bottom-[-0.3125rem] right-[-0.3125rem] cursor-se-resize;
 }
 
 /* 边中点拖拽点位置和光标 */
 .cropper-point-e {
-  @apply right-[-5px] top-1/2 -mt-1 cursor-e-resize;
+  @apply right-[-0.3125rem] top-1/2 -mt-1 cursor-e-resize;
 }
 
 .cropper-point-n {
-  @apply left-1/2 top-[-5px] -ml-1 cursor-n-resize;
+  @apply left-1/2 top-[-0.3125rem] -ml-1 cursor-n-resize;
 }
 
 .cropper-point-w {
-  @apply left-[-5px] top-1/2 -mt-1 cursor-w-resize;
+  @apply left-[-0.3125rem] top-1/2 -mt-1 cursor-w-resize;
 }
 
 .cropper-point-s {
-  @apply bottom-[-5px] left-1/2 -ml-1 cursor-s-resize;
+  @apply bottom-[-0.3125rem] left-1/2 -ml-1 cursor-s-resize;
 }
 </style>

@@ -641,7 +641,7 @@ describe('dynamic verify code interceptor', () => {
         keyboard: false,
         maskClosable: false,
         okText: '确定',
-        width: 520,
+        width: '32.5rem',
         icon: null,
         wrapClassName: 'dynamic-verify-dialog',
       });
@@ -654,7 +654,7 @@ describe('dynamic verify code interceptor', () => {
               ? '该操作需要MFA验证'
               : '该操作需要图片验证',
       );
-      expect(modalOptions.title?.props?.style).toContain('font-size:16px');
+      expect(modalOptions.title?.props?.style).toContain('font-size:1rem');
       expect(vnodeText(modalOptions.content)).not.toContain('Api接口需要');
       expect(vnodeText(modalOptions.content)).not.toContain('才能继续');
       expect(modalOptions.content.props.style).not.toContain('min-height');
@@ -675,9 +675,9 @@ describe('dynamic verify code interceptor', () => {
       );
       if (verifyType === 'Sms' || verifyType === 'Email') {
         expect(getCodeButton?.props).toMatchObject({
-          class: 'min-w-[116px] text-[11px]',
+          class: 'min-w-[7.25rem] text-[0.6875rem]',
           size: 'large',
-          style: 'height:40px;',
+          style: 'height:2.5rem;',
         });
       }
       if (verifyType === 'Captcha') {
@@ -838,7 +838,7 @@ describe('dynamic verify code interceptor', () => {
         keyboard: false,
         maskClosable: false,
         okText: '确定',
-        width: 520,
+        width: '32.5rem',
         icon: null,
         wrapClassName: 'dynamic-verify-dialog',
       });
@@ -1155,7 +1155,7 @@ describe('dynamic verify code interceptor', () => {
       keyboard: false,
       maskClosable: false,
       okText: '确定',
-      width: 520,
+      width: '32.5rem',
       icon: null,
       wrapClassName: 'dynamic-verify-dialog',
     });

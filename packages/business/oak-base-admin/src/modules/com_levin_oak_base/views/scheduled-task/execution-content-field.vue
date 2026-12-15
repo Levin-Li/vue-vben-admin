@@ -337,13 +337,13 @@ watch(
       />
 
       <Modal
-        :body-style="{ maxHeight: 'calc(100vh - 220px)', overflow: 'auto' }"
+        :body-style="{ maxHeight: 'calc(100vh - 13.75rem)', overflow: 'auto' }"
         destroy-on-close
         :mask-closable="false"
         :open="groovyEditorOpen"
         ok-text="保存"
         title="编辑 Groovy 脚本"
-        width="min(86vw, 1480px)"
+        width="min(86vw, 92.5rem)"
         @cancel="closeGroovyEditor"
         @ok="submitGroovyEditor"
       >
@@ -483,13 +483,13 @@ watch(
 .scheduled-task-execution-content-field {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 0.5rem;
   width: 100%;
 }
 
 .execution-content-help {
   color: hsl(var(--muted-foreground));
-  font-size: 13px;
+  font-size: 0.8125rem;
   line-height: 1.6;
 }
 
@@ -500,8 +500,8 @@ watch(
 
 .scheduled-task-script-workbench {
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
-  gap: 16px;
+  grid-template-columns: 16.25rem minmax(0, 1fr);
+  gap: 1rem;
 }
 
 .scheduled-task-script-variable-panel,
@@ -510,43 +510,43 @@ watch(
 }
 
 .scheduled-task-script-variable-panel {
-  max-height: min(70vh, 760px);
-  padding-right: 12px;
+  max-height: min(70vh, 47.5rem);
+  padding-right: 0.75rem;
   overflow: auto;
   border-right: 1px solid hsl(var(--border));
 }
 
 .scheduled-task-script-variable-group + .scheduled-task-script-variable-group {
-  margin-top: 14px;
+  margin-top: 0.875rem;
 }
 
 .scheduled-task-script-variable-title {
-  margin-bottom: 8px;
+  margin-bottom: 0.5rem;
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 
 .scheduled-task-script-variable-item {
   display: block;
-  padding: 5px 8px;
+  padding: 0.3125rem 0.5rem;
   overflow: hidden;
   color: hsl(var(--foreground));
-  font-size: 12px;
+  font-size: 0.75rem;
   line-height: 1.4;
   text-overflow: ellipsis;
   white-space: nowrap;
   background: hsl(var(--muted) / 45%);
   border: 1px solid hsl(var(--border));
-  border-radius: 6px;
+  border-radius: 0.375rem;
 }
 
 .scheduled-task-script-variable-item + .scheduled-task-script-variable-item {
-  margin-top: 6px;
+  margin-top: 0.375rem;
 }
 
 .scheduled-task-script-editor-panel {
-  min-height: 360px;
+  min-height: 22.5rem;
 }
 
 .scheduled-task-script-editor-tabs {
@@ -554,64 +554,64 @@ watch(
 }
 
 .scheduled-task-script-help {
-  max-height: min(62vh, 680px);
-  padding: 4px 6px 12px;
+  max-height: min(62vh, 42.5rem);
+  padding: 0.25rem 0.375rem 0.75rem;
   overflow: auto;
 }
 
 .scheduled-task-script-help-section + .scheduled-task-script-help-section {
-  margin-top: 16px;
+  margin-top: 1rem;
 }
 
 .scheduled-task-script-help-section h4 {
-  margin: 0 0 8px;
-  font-size: 14px;
+  margin: 0 0 0.5rem;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 
 .scheduled-task-script-help-section ul {
   display: grid;
-  gap: 6px;
+  gap: 0.375rem;
   margin: 0;
-  padding-left: 18px;
+  padding-left: 1.125rem;
   color: hsl(var(--muted-foreground));
-  font-size: 13px;
+  font-size: 0.8125rem;
   line-height: 1.6;
 }
 
 .scheduled-task-script-help-code {
-  max-height: 260px;
-  padding: 12px;
+  max-height: 16.25rem;
+  padding: 0.75rem;
   overflow: auto;
   color: hsl(var(--foreground));
-  font-size: 12px;
+  font-size: 0.75rem;
   line-height: 1.55;
   background: hsl(var(--muted) / 55%);
   border: 1px solid hsl(var(--border));
-  border-radius: 6px;
+  border-radius: 0.375rem;
 }
 
 .scheduled-task-script-debug-panel {
   min-width: 0;
-  max-height: min(62vh, 680px);
+  max-height: min(62vh, 42.5rem);
   overflow: auto;
 }
 
 .scheduled-task-debug-timeout {
-  width: 140px;
+  width: 8.75rem;
 }
 
 .scheduled-task-script-test-label {
-  margin-bottom: 6px;
+  margin-bottom: 0.375rem;
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 
 .scheduled-task-script-debug-tip {
-  margin-bottom: 8px;
+  margin-bottom: 0.5rem;
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
+  font-size: 0.75rem;
   line-height: 1.6;
 }
 
@@ -622,16 +622,16 @@ watch(
 }
 
 .scheduled-task-script-test-result {
-  min-height: 180px;
-  max-height: 360px;
-  padding: 12px;
+  min-height: 11.25rem;
+  max-height: 22.5rem;
+  padding: 0.75rem;
   overflow: auto;
   color: hsl(var(--foreground));
-  font-size: 12px;
+  font-size: 0.75rem;
   line-height: 1.55;
   white-space: pre-wrap;
   background: hsl(var(--muted) / 55%);
   border: 1px solid hsl(var(--border));
-  border-radius: 6px;
+  border-radius: 0.375rem;
 }
 </style>

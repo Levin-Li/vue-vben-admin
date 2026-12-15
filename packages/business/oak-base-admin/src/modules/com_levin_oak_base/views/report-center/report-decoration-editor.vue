@@ -47,9 +47,9 @@ function chooseImage(event: Event, item: ReportDecoration['items'][number]) {
   </div>
 </template>
 <style scoped>
-.decoration-editor { display: grid; gap: 10px; }
-.decoration-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.decoration-row :deep(.ant-select) { min-width: 110px; }
-.decoration-row :deep(.ant-input) { width: 200px; }
-.decoration-row :deep(.ant-input-number) { width: 75px; }
+.decoration-editor { display: grid; gap: 0.625rem; }
+.decoration-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.decoration-row :deep(.ant-select) { min-width: 6.875rem; }
+.decoration-row :deep(.ant-input) { width: 12.5rem; }
+.decoration-row :deep(.ant-input-number) { width: 4.6875rem; }
 </style>

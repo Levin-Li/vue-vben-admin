@@ -89,7 +89,7 @@ function clearAreaCodes() {
 .notice-area-scope-field {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 0.5rem;
   width: 100%;
 }
 
@@ -97,12 +97,12 @@ function clearAreaCodes() {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 0.375rem;
 }
 
 .notice-area-scope-field__hint {
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
+  font-size: 0.75rem;
   line-height: 1.5;
 }
 </style>

@@ -3,6 +3,7 @@ import type { TenantSettingItem } from './setting-for-tenant';
 
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 
+import { modalLength } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import { Page } from '@vben/common-ui';
 import { IconifyIcon } from '@vben/runtime/icons';
 
@@ -101,7 +102,7 @@ const editValueTitle = computed(() => {
 });
 
 const editValueModalBodyStyle = {
-  maxHeight: 'calc(100vh - 160px)',
+  maxHeight: 'calc(var(--admin-interface-viewport-height, 100vh) - 15rem)',
   overflowY: 'auto' as const,
 };
 const editValueModalWidth = computed(() => {
@@ -109,14 +110,14 @@ const editValueModalWidth = computed(() => {
   const editorKind = item ? resolveSettingEditorKind(item) : 'text';
 
   if (editorKind === 'json' || editorKind === 'code') {
-    return 'min(82vw, 1480px)';
+    return 'min(82vw, 92.5rem)';
   }
 
   if (editorKind === 'json-schema') {
-    return 'min(80vw, 960px)';
+    return 'min(80vw, 60rem)';
   }
 
-  return 'min(64vw, 880px)';
+  return 'min(64vw, 55rem)';
 });
 
 function normalizeSettingList(data: any): TenantSettingItem[] {
@@ -304,6 +305,7 @@ onMounted(() => {
 <template>
   <Page
     auto-content-height
+    height-offset="2rem"
     content-class="!bg-card !m-4 !p-4 min-w-0 !overflow-hidden rounded-lg"
   >
     <div class="relative flex h-full min-h-0 flex-col gap-2">
@@ -446,7 +448,7 @@ onMounted(() => {
       :mask-closable="false"
       ok-text="保存"
       :title="editValueTitle"
-      :width="editValueModalWidth"
+      :width="modalLength(editValueModalWidth)"
       @ok="saveEditValue"
     >
       <div class="tenant-setting-edit-form">
@@ -467,54 +469,54 @@ onMounted(() => {
 }
 
 .tenant-setting-category-tabs :deep(.ant-tabs-nav) {
-  margin-bottom: 12px;
+  margin-bottom: 0.75rem;
 }
 
 .tenant-setting-group-tabs :deep(.ant-tabs-tabpane) {
-  padding-left: 12px;
+  padding-left: 0.75rem;
 }
 
 .tenant-setting-group-tabs :deep(.ant-tabs-nav) {
-  min-width: 120px;
+  min-width: 7.5rem;
 }
 
 .tenant-setting-group-tabs :deep(.ant-tabs-tab) {
   margin-top: 0;
-  padding: 8px 12px;
+  padding: 0.5rem 0.75rem;
 }
 
 .tenant-setting-items-grid {
   display: grid;
   grid-template-columns: repeat(
     auto-fill,
-    minmax(max(210px, calc((100% - 72px) / 7)), 1fr)
+    minmax(max(13.125rem, calc((100% - 4.5rem) / 7)), 1fr)
   );
-  gap: 12px;
+  gap: 0.75rem;
   align-items: start;
 }
 
 .tenant-setting-item {
   min-width: 0;
   border: 1px solid hsl(var(--border));
-  border-radius: 8px;
-  padding: 12px;
+  border-radius: 0.5rem;
+  padding: 0.75rem;
 }
 
 .tenant-setting-item-header {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
+  gap: 0.5rem;
   align-items: start;
-  min-height: 46px;
-  margin-bottom: 8px;
+  min-height: 2.875rem;
+  margin-bottom: 0.5rem;
 }
 
 .tenant-setting-item-title {
   overflow: hidden;
   color: hsl(var(--foreground));
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 600;
-  line-height: 22px;
+  line-height: 1.375rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -522,8 +524,8 @@ onMounted(() => {
 .tenant-setting-item-code {
   overflow: hidden;
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
-  line-height: 20px;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -533,7 +535,7 @@ onMounted(() => {
   min-width: 0;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 4px;
+  gap: 0.25rem;
 }
 
 .tenant-setting-item-tags :deep(.ant-tag) {
@@ -550,44 +552,44 @@ onMounted(() => {
   display: block;
   overflow: hidden;
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
-  line-height: 20px;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .tenant-setting-item-control {
   display: grid;
-  gap: 8px;
+  gap: 0.5rem;
 }
 
 .tenant-setting-item-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 0.5rem;
 }
 
 .tenant-setting-value-preview {
   min-width: 0;
   overflow: hidden;
   border: 1px solid hsl(var(--border));
-  border-radius: 6px;
+  border-radius: 0.375rem;
   background: hsl(var(--background));
   color: hsl(var(--foreground));
-  font-size: 13px;
-  line-height: 20px;
-  padding: 5px 8px;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  padding: 0.3125rem 0.5rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 :global(.tenant-setting-value-tooltip .ant-tooltip-inner) {
-  max-width: min(640px, calc(100vw - 48px));
+  max-width: min(40rem, calc(100vw - 3rem));
 }
 
 .tenant-setting-edit-form {
   display: grid;
-  gap: 8px;
+  gap: 0.5rem;
   width: 100%;
 }
 

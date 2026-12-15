@@ -3,6 +3,8 @@ import type { CSSProperties } from 'vue';
 
 import { computed, useSlots } from 'vue';
 
+import { toDesignRem, toFixedPx } from '@vben-core/foundation/shared/utils';
+
 interface Props {
   /**
    * 横屏
@@ -124,27 +126,32 @@ const style = computed((): CSSProperties => {
             'hsl(var(--header-menu-background, var(--header)))',
         }
       : {}),
-    height: `${height}px`,
+    height: toDesignRem(height),
     boxSizing: 'border-box',
     borderColor: 'hsl(var(--border))',
     borderStyle: 'solid',
-    borderTopWidth: `${borderTopWidth}px`,
-    borderRightWidth: `${borderRightWidth}px`,
-    borderBottomWidth: `${borderBottomWidth}px`,
-    borderLeftWidth: `${borderLeftWidth}px`,
-    borderRadius: `${radiusTopLeft}px ${radiusTopRight}px ${radiusBottomRight}px ${radiusBottomLeft}px`,
-    width: `calc(100% - ${marginLeft + marginRight}px)`,
-    marginTop: show ? `${marginTop}px` : `-${height}px`,
-    marginRight: `${marginRight}px`,
-    marginBottom: `${marginBottom}px`,
-    marginLeft: `${marginLeft}px`,
+    borderTopWidth: toFixedPx(borderTopWidth),
+    borderRightWidth: toFixedPx(borderRightWidth),
+    borderBottomWidth: toFixedPx(borderBottomWidth),
+    borderLeftWidth: toFixedPx(borderLeftWidth),
+    borderRadius: [
+      radiusTopLeft,
+      radiusTopRight,
+      radiusBottomRight,
+      radiusBottomLeft,
+    ].map(toDesignRem).join(' '),
+    width: `calc(100% - ${toDesignRem(marginLeft + marginRight)})`,
+    marginTop: show ? toDesignRem(marginTop) : toDesignRem(-height),
+    marginRight: toDesignRem(marginRight),
+    marginBottom: toDesignRem(marginBottom),
+    marginLeft: toDesignRem(marginLeft),
     right,
   } as CSSProperties;
 });
 
 const logoStyle = computed((): CSSProperties => {
   return {
-    minWidth: `${props.isMobile ? 40 : props.sidebarWidth}px`,
+    minWidth: props.isMobile ? '2.5rem' : toDesignRem(props.sidebarWidth),
   };
 });
 </script>
@@ -153,7 +160,7 @@ const logoStyle = computed((): CSSProperties => {
   <header
     :class="theme"
     :style="style"
-    class="top-0 flex w-full flex-[0_0_auto] items-center bg-header transition-[margin-top] duration-200"
+    class="bg-header top-0 flex w-full flex-[0_0_auto] items-center transition-[margin-top] duration-200"
   >
     <div v-if="slots.logo" :style="logoStyle">
       <slot name="logo"></slot>

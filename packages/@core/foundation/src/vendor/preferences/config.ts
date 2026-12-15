@@ -1,5 +1,7 @@
 import type { Preferences } from './types';
 
+import { ANT_BODY_MIN } from '../shared/utils/design-length';
+
 const defaultPreferences: Preferences = {
   app: {
     accessMode: 'frontend',
@@ -67,6 +69,10 @@ const defaultPreferences: Preferences = {
     enable: false,
     fixed: false,
     height: 32,
+    borderTopWidth: 0,
+    borderRightWidth: 0,
+    borderBottomWidth: 0,
+    borderLeftWidth: 0,
     marginTop: 0,
     marginRight: 6,
     marginBottom: 6,
@@ -213,8 +219,9 @@ const defaultPreferences: Preferences = {
     mode: 'light',
     radius: '0.5',
     fontSize: 16,
+    antBodyMin: ANT_BODY_MIN,
     fontFamily: '',
-    headingFontSizeScale: 1.25,
+    headingFontSizeScale: 1.125,
     sidebarMenuFontSizeScale: 0.875,
     headerMenuFontSizeScale: 0.875,
     tabbarFontSizeScale: 0.875,

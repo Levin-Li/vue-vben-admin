@@ -267,17 +267,17 @@ watch([tenant, org, revision], () => {
 <style scoped>
 label {
   display: block;
-  margin: 12px 0;
+  margin: 0.75rem 0;
 }
 .environment-select {
   display: block;
-  margin-top: 4px;
+  margin-top: 0.25rem;
   width: 100%;
 }
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 16px;
+  gap: 0.75rem;
+  margin-top: 1rem;
 }
 </style>

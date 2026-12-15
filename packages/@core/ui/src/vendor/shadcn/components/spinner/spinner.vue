@@ -75,7 +75,7 @@ function onTransitionEnd() {
     <div
       :class="{ paused: !renderSpinner }"
       v-if="renderSpinner"
-      class="loader relative size-12 before:absolute before:left-0 before:top-[60px] before:h-[5px] before:w-12 before:rounded-[50%] before:bg-primary/50 before:content-[''] after:absolute after:left-0 after:top-0 after:h-full after:w-full after:rounded after:bg-primary after:content-['']"
+      class="loader relative size-12 before:absolute before:left-0 before:top-[3.75rem] before:h-[0.3125rem] before:w-12 before:rounded-[50%] before:bg-primary/50 before:content-[''] after:absolute after:left-0 after:top-0 after:h-full after:w-full after:rounded after:bg-primary after:content-['']"
     ></div>
   </div>
 </template>
@@ -103,20 +103,20 @@ function onTransitionEnd() {
 
 @keyframes loader-jump-ani {
   15% {
-    border-bottom-right-radius: 3px;
+    border-bottom-right-radius: 0.1875rem;
   }
 
   25% {
-    transform: translateY(9px) rotate(22.5deg);
+    transform: translateY(0.5625rem) rotate(22.5deg);
   }
 
   50% {
-    border-bottom-right-radius: 40px;
-    transform: translateY(18px) scale(1, 0.9) rotate(45deg);
+    border-bottom-right-radius: 2.5rem;
+    transform: translateY(1.125rem) scale(1, 0.9) rotate(45deg);
   }
 
   75% {
-    transform: translateY(9px) rotate(67.5deg);
+    transform: translateY(0.5625rem) rotate(67.5deg);
   }
 
   100% {

@@ -1167,7 +1167,7 @@ function closeLayoutAdjuster() {
 
   <Modal
     v-model:open="adjustingLayout"
-    :body-style="{ maxHeight: 'calc(80vh - 128px)', overflowY: 'hidden' }"
+    :body-style="{ maxHeight: 'calc(80vh - 8rem)', overflowY: 'hidden' }"
     :footer="null"
     :mask-closable="false"
     title="调整菜单"
@@ -1193,10 +1193,10 @@ function closeLayoutAdjuster() {
 
       <Spin :spinning="loading" class="min-h-0 flex-1">
         <div
-          class="grid h-[calc(80vh-230px)] min-h-[320px] grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,2fr)]"
+          class="grid h-[calc(80vh-14.375rem)] min-h-[20rem] grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,2fr)]"
         >
           <Card
-            :body-style="{ height: 'calc(80vh - 300px)', overflowY: 'auto' }"
+            :body-style="{ height: 'calc(80vh - 18.75rem)', overflowY: 'auto' }"
             :bordered="false"
             class="min-h-0"
           >
@@ -1308,7 +1308,7 @@ function closeLayoutAdjuster() {
 
           <Card
             :body-style="{
-              height: 'calc(80vh - 300px)',
+              height: 'calc(80vh - 18.75rem)',
               overflowX: 'auto',
               overflowY: 'auto',
             }"
@@ -1349,7 +1349,7 @@ function closeLayoutAdjuster() {
             <Tree
               v-else
               checkable
-              class="-ml-2 -mt-2 min-h-0 min-w-[820px]"
+              class="-ml-2 -mt-2 min-h-0 min-w-[51.25rem]"
               :checked-keys="checkedLayoutKeys"
               :draggable="layoutTreeDraggable as unknown as boolean"
               :expanded-keys="visibleLayoutExpandedKeys"

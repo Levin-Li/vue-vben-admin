@@ -596,6 +596,15 @@ importers:
       playwright:
         specifier: 'catalog:'
         version: 1.58.2
+      postcss:
+        specifier: 'catalog:'
+        version: 8.5.6
+      postcss-pxtorem:
+        specifier: 6.1.0
+        version: 6.1.0(postcss@8.5.6)
+      postcss-scss:
+        specifier: 'catalog:'
+        version: 4.0.9(postcss@8.5.6)
       rimraf:
         specifier: 'catalog:'
         version: 6.1.2
@@ -1191,6 +1200,9 @@ importers:
       pinyin-pro:
         specifier: ^3.29.5
         version: 3.29.5
+      postcss-value-parser:
+        specifier: 4.2.0
+        version: 4.2.0
     devDependencies:
       '@vben-core/foundation':
         specifier: workspace:*
@@ -8554,6 +8566,11 @@ packages:
     engines: {node: '>=18'}
     peerDependencies:
       postcss: ^8.4
+
+  postcss-pxtorem@6.1.0:
+    resolution: {integrity: sha512-ROODSNci9ADal3zUcPHOF/K83TiCgNSPXQFSbwyPHNV8ioHIE4SaC+FPOufd8jsr5jV2uIz29v1Uqy1c4ov42g==}
+    peerDependencies:
+      postcss: ^8.0.0
 
   postcss-reduce-initial@7.0.5:
     resolution: {integrity: sha512-RHagHLidG8hTZcnr4FpyMB2jtgd/OcyAazjMhoy5qmWJOx1uxKh4ntk0Pb46ajKM0rkf32lRH4C8c9qQiPR6IA==}
@@ -18338,6 +18355,10 @@ snapshots:
     dependencies:
       postcss: 8.5.6
       postcss-selector-parser: 7.1.1
+
+  postcss-pxtorem@6.1.0(postcss@8.5.6):
+    dependencies:
+      postcss: 8.5.6
 
   postcss-reduce-initial@7.0.5(postcss@8.5.6):
     dependencies:

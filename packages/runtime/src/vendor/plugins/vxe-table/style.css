@@ -1,4 +1,14 @@
 :root .vxe-grid {
+  --vxe-ui-font-size-default: 0.875rem;
+  --vxe-ui-font-size-medium: 0.875rem;
+  --vxe-ui-font-size-small: 0.8125rem;
+  --vxe-ui-font-size-mini: 0.75rem;
+  --vxe-ui-table-row-height-default: 3rem;
+  --vxe-ui-table-row-height-medium: 2.75rem;
+  --vxe-ui-table-row-height-small: 2.5rem;
+  --vxe-ui-table-row-height-mini: 2.25rem;
+  --vxe-ui-table-row-line-height: 1.375rem;
+
   --vxe-ui-font-color: hsl(var(--foreground));
   --vxe-ui-font-primary-color: hsl(var(--primary));
 

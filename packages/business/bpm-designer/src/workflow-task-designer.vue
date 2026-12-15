@@ -1620,14 +1620,14 @@ function deleteNode() {
 .task-designer {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 0.75rem;
   min-width: 0;
 }
 .task-toolbar,
 .task-toolbar-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 0.75rem;
   flex-wrap: wrap;
 }
 .task-toolbar {
@@ -1635,24 +1635,24 @@ function deleteNode() {
 }
 .action-config {
   border-top: 1px solid hsl(var(--border));
-  padding-top: 12px;
-  margin-top: 12px;
+  padding-top: 0.75rem;
+  margin-top: 0.75rem;
 }
 .action-config > .ant-select,
 .action-preview > .ant-select {
   width: 100%;
-  margin-block: 8px;
+  margin-block: 0.5rem;
 }
 .action-preview {
   background: hsl(var(--muted) / 55%);
-  padding: 12px;
-  border-radius: 8px;
+  padding: 0.75rem;
+  border-radius: 0.5rem;
 }
 .action-preview > div {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
-  margin-block: 6px;
+  gap: 0.5rem;
+  margin-block: 0.375rem;
 }
 .action-preview small {
   display: block;
@@ -1662,21 +1662,21 @@ function deleteNode() {
   color: hsl(var(--primary));
 }
 .node-search {
-  width: 220px;
+  width: 13.75rem;
   max-width: 100%;
 }
 .task-section-title {
   font-weight: 600;
 }
 .task-toolbar strong {
-  margin-right: 12px;
+  margin-right: 0.75rem;
 }
 .task-body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
-  min-height: 540px;
+  grid-template-columns: minmax(0, 1fr) 21.25rem;
+  min-height: 33.75rem;
   border: 1px solid hsl(var(--border));
-  border-radius: 8px;
+  border-radius: 0.5rem;
   overflow: hidden;
 }
 .task-canvas {
@@ -1685,27 +1685,27 @@ function deleteNode() {
   background: hsl(var(--muted) / 30%);
 }
 .task-sidebar {
-  padding: 18px;
+  padding: 1.125rem;
   border-left: 1px solid hsl(var(--border));
   max-height: 72vh;
   overflow: auto;
   background: hsl(var(--background));
 }
 .task-sidebar h3 {
-  margin: 0 0 16px;
-  font-size: 16px;
+  margin: 0 0 1rem;
+  font-size: 1rem;
   font-weight: 600;
 }
 .task-hint {
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
+  font-size: 0.75rem;
   line-height: 1.7;
 }
 .task-explanation {
-  border-radius: 6px;
-  padding: 10px;
+  border-radius: 0.375rem;
+  padding: 0.625rem;
   background: hsl(var(--primary) / 8%);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .task-step-button {
   display: flex;
@@ -1713,28 +1713,28 @@ function deleteNode() {
   align-items: flex-start;
   width: 100%;
   height: auto;
-  padding: 12px;
-  margin-bottom: 10px;
+  padding: 0.75rem;
+  margin-bottom: 0.625rem;
   text-align: left;
   white-space: normal;
 }
 .task-step-button small {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: hsl(var(--muted-foreground));
 }
 .task-settings {
-  margin: 16px 0;
+  margin: 1rem 0;
 }
 .task-routes {
-  margin: 16px 0;
+  margin: 1rem 0;
 }
 .task-route-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 0.375rem;
 }
 .task-routes button {
-  margin-bottom: 8px;
+  margin-bottom: 0.5rem;
   text-align: left;
   height: auto;
   white-space: normal;
@@ -1742,16 +1742,16 @@ function deleteNode() {
 .task-sequence > div {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-bottom: 8px;
+  gap: 0.375rem;
+  margin-bottom: 0.5rem;
 }
 .task-sequence-name {
   flex: 1;
 }
 .task-errors {
   margin: 0;
-  padding-left: 20px;
-  max-height: 150px;
+  padding-left: 1.25rem;
+  max-height: 9.375rem;
   overflow: auto;
 }
 @media (max-width: 960px) {

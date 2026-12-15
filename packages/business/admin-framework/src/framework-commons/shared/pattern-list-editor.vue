@@ -251,11 +251,11 @@ function updateTestValue(value: string) {
 
 <template>
   <div
-    class="pattern-list-editor border-border bg-card group grid min-h-[120px] grid-cols-[minmax(0,1fr)_36px] gap-2 rounded-md border p-2"
+    class="pattern-list-editor border-border bg-card group grid min-h-[7.5rem] grid-cols-[minmax(0,1fr)_2.25rem] gap-2 rounded-md border p-2"
   >
     <div class="min-w-0 space-y-1">
       <div
-        class="pattern-list-editor__list max-h-[184px] min-h-[92px] overflow-y-auto rounded-sm"
+        class="pattern-list-editor__list max-h-[11.5rem] min-h-[5.75rem] overflow-y-auto rounded-sm"
       >
         <div
           class="pattern-list-editor__row pattern-list-editor__draft-row border-border flex min-h-10 items-center gap-2 border-b py-1.5 pr-1"
@@ -388,7 +388,7 @@ function updateTestValue(value: string) {
           />
           <div
             v-else
-            class="text-muted-foreground flex min-h-[52px] items-center justify-center text-sm"
+            class="text-muted-foreground flex min-h-[3.25rem] items-center justify-center text-sm"
             data-test="pattern-list-empty-text"
           >
             暂无内容
@@ -405,7 +405,7 @@ function updateTestValue(value: string) {
     </div>
 
     <div
-      class="pattern-list-editor__actions flex flex-col items-center gap-2 pt-[44px]"
+      class="pattern-list-editor__actions flex flex-col items-center gap-2 pt-[2.75rem]"
     >
       <Tooltip v-if="testable" :title="`测试匹配（${matchModeLabel}）`">
         <Button

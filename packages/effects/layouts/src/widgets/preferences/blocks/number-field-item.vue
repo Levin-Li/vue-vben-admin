@@ -67,7 +67,7 @@ const slots = useSlots();
       v-model="inputValue"
       v-bind="$attrs"
       :disabled="disabled"
-      class="w-[165px]"
+      class="w-[10.3125rem]"
     >
       <NumberFieldContent>
         <NumberFieldDecrement />

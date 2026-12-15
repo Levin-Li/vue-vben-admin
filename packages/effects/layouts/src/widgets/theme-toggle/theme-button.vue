@@ -34,7 +34,7 @@ const bindProps = computed(() => {
     : {
         class: 'rounded-full',
         size: 'icon' as const,
-        style: { padding: '7px' },
+        style: { padding: '0.4375rem' },
         variant: 'icon' as const,
       };
 });
@@ -169,7 +169,7 @@ function toggleTheme(event: MouseEvent) {
   &.is-dark {
     .theme-toggle__moon {
       & > circle {
-        transform: translateX(-20px);
+        transform: translateX(-1.25rem);
       }
     }
 

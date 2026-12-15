@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { toDesignRem } from '@vben-core/foundation/shared/utils';
 import type { NotificationItem } from '@vben/layouts';
 
 import type { FrameworkEventListenerInfo } from '../../event-bus';
@@ -185,7 +186,7 @@ const adminUiPreferencesScopeOptions = reactive({
   userCategories: [] as Array<{ label: string; value: string }>,
   userTypes: [] as Array<{ label: string; value: string }>,
 });
-const eventListenerManagerModalMaxWidth = 'min(80vw, 960px)';
+const eventListenerManagerModalMaxWidth = 'min(80vw, 60rem)';
 const eventListenerManagerModalStyle = {
   maxWidth: eventListenerManagerModalMaxWidth,
 };
@@ -345,10 +346,10 @@ const navigationGradientStyle = computed(() => {
 
   return {
     // CRUD 分区与内容区复用同一组可配置圆角。
-    '--admin-content-radius-top-left': `${preferences.app.contentRadiusTopLeft}px`,
-    '--admin-content-radius-top-right': `${preferences.app.contentRadiusTopRight}px`,
-    '--admin-content-radius-bottom-right': `${preferences.app.contentRadiusBottomRight}px`,
-    '--admin-content-radius-bottom-left': `${preferences.app.contentRadiusBottomLeft}px`,
+    '--admin-content-radius-top-left': toDesignRem(preferences.app.contentRadiusTopLeft),
+    '--admin-content-radius-top-right': toDesignRem(preferences.app.contentRadiusTopRight),
+    '--admin-content-radius-bottom-right': toDesignRem(preferences.app.contentRadiusBottomRight),
+    '--admin-content-radius-bottom-left': toDesignRem(preferences.app.contentRadiusBottomLeft),
     ...(navigation.gradientStartColorEnabled
       ? {
           '--navigation-gradient-start-color':
@@ -1088,7 +1089,7 @@ watch(
           class="border-border max-h-[56vh] w-full max-w-full overflow-y-auto rounded border"
         >
           <div
-            class="border-border bg-muted/40 text-muted-foreground grid grid-cols-[minmax(0,1.2fr)_120px_minmax(0,1fr)_72px_116px] gap-3 border-b px-4 py-2 text-xs font-medium"
+            class="border-border bg-muted/40 text-muted-foreground grid grid-cols-[minmax(0,1.2fr)_7.5rem_minmax(0,1fr)_4.5rem_7.25rem] gap-3 border-b px-4 py-2 text-xs font-medium"
           >
             <div>描述</div>
             <div>事件类型</div>
@@ -1099,7 +1100,7 @@ watch(
           <div
             v-for="listener in eventListeners"
             :key="listener.id"
-            class="border-border grid grid-cols-[minmax(0,1.2fr)_120px_minmax(0,1fr)_72px_116px] items-center gap-3 border-b px-4 py-3 last:border-b-0"
+            class="border-border grid grid-cols-[minmax(0,1.2fr)_7.5rem_minmax(0,1fr)_4.5rem_7.25rem] items-center gap-3 border-b px-4 py-3 last:border-b-0"
           >
             <div class="min-w-0 flex-1">
               <div class="text-muted-foreground truncate text-xs">
@@ -1253,7 +1254,7 @@ watch(
   :deep(aside.layout-sidebar.dark .layout-sidebar-brand) {
   color: hsl(var(--foreground));
   background-color: rgb(12 20 38 / 72%) !important;
-  border-radius: 8px;
+  border-radius: 0.5rem;
 }
 .admin-navigation-theme-gradient-sidebar
   :deep(aside.layout-sidebar.light .vben-menu-item:not(.is-active)),
@@ -1267,7 +1268,7 @@ watch(
   :deep(aside.layout-sidebar.light .layout-sidebar-brand) {
   color: hsl(var(--foreground));
   background-color: rgb(255 255 255 / 85%) !important;
-  border-radius: 8px;
+  border-radius: 0.5rem;
 }
 /* 深色侧栏品牌文字始终读取当前前景色。 */
 .admin-navigation-theme-minimal
@@ -1281,7 +1282,7 @@ watch(
 .admin-navigation-theme-brand-gradient
   :deep(aside.light div.layout-sidebar-brand.light) {
   position: relative;
-  margin: 10px 10px 6px;
+  margin: 0.625rem 0.625rem 0.375rem;
   overflow: hidden;
   background: linear-gradient(
     125deg,
@@ -1289,7 +1290,7 @@ watch(
     hsl(var(--primary) / 8%) 100%
   );
   border: 0;
-  border-radius: 9999px;
+  border-radius: 624.9375rem;
   box-shadow: none;
 }
 
@@ -1300,8 +1301,8 @@ watch(
   background: transparent !important;
   border-color: transparent !important;
   box-shadow: none !important;
-  padding-right: 14px;
-  padding-left: 14px;
+  padding-right: 0.875rem;
+  padding-left: 0.875rem;
 }
 
 /* 主题 class 切换时也保持品牌区无边框，避免过渡中短暂闪现矩形轮廓。 */
@@ -1391,7 +1392,7 @@ watch(
     hsl(var(--primary) / 36%) 0%,
     hsl(var(--primary) / 20%) 100%
   ) !important;
-  box-shadow: 0 7px 16px hsl(var(--primary) / 18%);
+  box-shadow: 0 0.4375rem 1rem hsl(var(--primary) / 18%);
 }
 
 .admin-navigation-theme-brand-gradient
@@ -1614,7 +1615,7 @@ watch(
 /* 菜单主体维持中性，只在悬停和当前项提供明确、轻量的层次。 */
 .admin-navigation-theme-brand-gradient
   :deep(aside.light .vben-menu.is-vertical) {
-  padding: 6px 8px 20px;
+  padding: 0.375rem 0.5rem 1.25rem;
   --menu-background-color: transparent !important;
   --sidebar-menu-active-background-color: transparent !important;
   --sidebar-menu-background-color: transparent !important;
@@ -1680,7 +1681,7 @@ watch(
   ) {
   background: hsl(var(--sidebar-menu-hover-background-color, var(--primary) / 7.5%)) !important;
   border-color: transparent;
-  border-radius: 9999px;
+  border-radius: 624.9375rem;
 }
 
 .admin-navigation-theme-brand-gradient
@@ -1692,8 +1693,8 @@ watch(
     hsl(var(--primary) / 20%) 100%
   ) !important;
   border-color: transparent;
-  border-radius: 9999px;
-  box-shadow: 0 7px 16px hsl(var(--primary) / 18%);
+  border-radius: 624.9375rem;
+  box-shadow: 0 0.4375rem 1rem hsl(var(--primary) / 18%);
 }
 
 .admin-navigation-theme-brand-gradient
@@ -1702,7 +1703,7 @@ watch(
     aside.light .vben-menu.is-vertical .vben-sub-menu-content:focus-visible
   ) {
   outline: 2px solid hsl(var(--ring));
-  outline-offset: 2px;
+  outline-offset: 0.125rem;
 }
 
 /* 收起后移除品牌卡片边距，确保图标导航保持紧凑清晰。 */
@@ -1729,12 +1730,12 @@ watch(
 }
 
 .admin-system-theme-classic :deep(aside.light div.layout-sidebar-brand.light) {
-  margin: 10px 10px 8px;
+  margin: 0.625rem 0.625rem 0.5rem;
 }
 
 .admin-navigation-theme-minimal :deep(aside.light .vben-menu.is-vertical) {
-  padding: 6px 8px 20px;
-  --menu-item-margin-y: var(--sidebar-menu-item-gap, 2px);
+  padding: 0.375rem 0.5rem 1.25rem;
+  --menu-item-margin-y: var(--sidebar-menu-item-gap, 0.125rem);
 }
 
 .admin-navigation-theme-minimal
@@ -1804,8 +1805,8 @@ watch(
 
 .admin-system-theme-card :deep(aside.layout-sidebar) {
   box-shadow:
-    0 12px 32px rgb(19 31 60 / 24%),
-    0 2px 8px rgb(19 31 60 / 14%);
+    0 0.75rem 2rem rgb(19 31 60 / 24%),
+    0 0.125rem 0.5rem rgb(19 31 60 / 14%);
 }
 /* 双列右侧的顶层分组加边框，叶子页面保持轻量。 */
 :deep(
@@ -1832,7 +1833,7 @@ watch(
   ) {
   background: hsl(var(--foreground) / 5%);
   border: 1px solid hsl(var(--foreground) / 18%);
-  border-radius: 10px;
+  border-radius: 0.625rem;
 }
 .admin-navigation-theme-floating
   :deep(
@@ -1849,7 +1850,7 @@ watch(
       > [data-state]
       > .vben-sub-menu-content
   ) {
-  min-height: 48px;
+  min-height: 3rem;
 }
 /* 仅为根级导航绘制独立卡片，嵌套菜单保持轻量列表。 */
 .admin-navigation-theme-floating
@@ -1873,19 +1874,19 @@ watch(
       > [data-state]
       > .vben-sub-menu-content
   ) {
-  min-height: 52px;
+  min-height: 3.25rem;
   color: hsl(var(--foreground));
   background: hsl(var(--foreground) / 8%);
   border: 1px solid hsl(var(--foreground) / 16%);
-  border-radius: 10px;
+  border-radius: 0.625rem;
 }
 .admin-navigation-theme-floating
   :deep(
     aside.layout-sidebar .vben-menu.is-vertical > .vben-menu-item.is-active
   ) {
-  min-height: 52px;
+  min-height: 3.25rem;
   border: 1px solid rgb(174 193 239 / 30%);
-  border-radius: 10px;
+  border-radius: 0.625rem;
 }
 .admin-navigation-theme-floating
   :deep(
@@ -1928,14 +1929,14 @@ watch(
       > .vben-sub-menu-content
       .vben-menu__icon
   ) {
-  width: 32px;
-  height: 32px;
-  padding: 7px;
-  margin-right: 10px;
+  width: 2rem;
+  height: 2rem;
+  padding: 0.4375rem;
+  margin-right: 0.625rem;
   color: inherit;
   background: hsl(var(--foreground) / 12%);
   border: 1px solid hsl(var(--foreground) / 14%);
-  border-radius: 8px;
+  border-radius: 0.5rem;
 }
 .admin-navigation-theme-floating
   :deep(aside.layout-sidebar .vben-menu.is-vertical > .vben-menu-item:hover),
@@ -1955,7 +1956,7 @@ watch(
       > .vben-sub-menu-content:hover
   ) {
   border-color: hsl(var(--foreground) / 40%);
-  box-shadow: 0 4px 12px rgb(8 16 40 / 16%);
+  box-shadow: 0 0.25rem 0.75rem rgb(8 16 40 / 16%);
 }
 .admin-navigation-theme-floating
   :deep(
@@ -1997,10 +1998,10 @@ watch(
       color-mix(in srgb, hsl(var(--primary)) 78%, black)
     );
   box-shadow:
-    inset 3px 0 0 hsl(var(--primary-foreground) / 80%),
+    inset 0.1875rem 0 0 hsl(var(--primary-foreground) / 80%),
     inset 0 0 0 1px hsl(var(--primary-foreground) / 50%),
-    0 6px 16px rgb(5 12 35 / 46%),
-    0 2px 7px hsl(var(--primary) / 36%);
+    0 0.375rem 1rem rgb(5 12 35 / 46%),
+    0 0.125rem 0.4375rem hsl(var(--primary) / 36%);
 }
 .admin-navigation-theme-floating
   :deep(aside.layout-sidebar .vben-menu-item.is-active),
@@ -2038,7 +2039,7 @@ watch(
   z-index: 15;
   top: 0;
   bottom: 0;
-  width: 11px;
+  width: 0.6875rem;
   pointer-events: none;
   content: '';
   mask-image: linear-gradient(

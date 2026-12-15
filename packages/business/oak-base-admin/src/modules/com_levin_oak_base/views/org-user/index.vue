@@ -1018,9 +1018,9 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="user-org-page flex min-h-0 gap-[8px]">
+  <div class="user-org-page flex min-h-0 gap-[0.5rem]">
     <aside
-      class="user-org-sidebar border-border bg-card flex w-[320px] shrink-0 flex-col rounded-lg border p-4"
+      class="user-org-sidebar border-border bg-card flex w-[20rem] shrink-0 flex-col rounded-lg border p-4"
     >
       <div class="mb-3 flex items-center justify-between gap-2">
         <div class="min-w-0">
@@ -1308,7 +1308,7 @@ onMounted(async () => {
       :confirm-loading="orgSubmitting"
       :mask-closable="false"
       :title="orgModalMode === 'edit' ? '编辑组织' : '新增组织'"
-      width="min(92vw, 760px)"
+      width="min(92vw, 47.5rem)"
       @ok="submitOrgForm"
     >
       <Form
@@ -1454,7 +1454,7 @@ onMounted(async () => {
 <style scoped>
 .user-org-page {
   height: 100%;
-  min-height: 520px;
+  min-height: 32.5rem;
 }
 
 .user-org-sidebar {
@@ -1528,13 +1528,13 @@ onMounted(async () => {
   display: flex;
   flex: 1;
   min-width: 0;
-  min-height: 28px;
+  min-height: 1.75rem;
   align-items: center;
   position: relative;
 }
 
 .user-org-tree-node--actions-visible .user-org-tree-node-title {
-  padding-right: 88px;
+  padding-right: 5.5rem;
 }
 
 .user-org-tree-node--actions-visible {
@@ -1548,33 +1548,33 @@ onMounted(async () => {
 
 .user-org-type-legend {
   display: grid;
-  width: min(320px, 72vw);
+  width: min(20rem, 72vw);
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px 12px;
+  gap: 0.5rem 0.75rem;
 }
 
 .user-org-type-legend-item {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 8px;
+  gap: 0.5rem;
   color: hsl(var(--foreground));
-  line-height: 22px;
+  line-height: 1.375rem;
 }
 
 .user-org-tree-actions {
   position: absolute;
   top: 50%;
-  right: 2px;
+  right: 0.125rem;
   z-index: 20;
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  padding: 2px;
+  gap: 0.125rem;
+  padding: 0.125rem;
   border: 1px solid hsl(var(--border));
-  border-radius: 6px;
+  border-radius: 0.375rem;
   background: hsl(var(--popover));
-  box-shadow: 0 4px 10px hsl(var(--foreground) / 12%);
+  box-shadow: 0 0.25rem 0.625rem hsl(var(--foreground) / 12%);
   transform: translateY(-50%);
   visibility: hidden;
   pointer-events: none;
@@ -1586,7 +1586,7 @@ onMounted(async () => {
 }
 
 .user-org-tree-actions :deep(.ant-btn) {
-  min-width: 22px;
-  padding-inline: 3px;
+  min-width: 1.375rem;
+  padding-inline: 0.1875rem;
 }
 </style>

@@ -120,21 +120,21 @@ watch(
   width: 100%;
   overflow: hidden;
   border: 1px solid hsl(var(--border));
-  border-radius: 6px;
+  border-radius: 0.375rem;
 }
 
 .crud-rich-text-field__toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  padding: 8px;
+  gap: 0.375rem;
+  padding: 0.5rem;
   background: hsl(var(--muted) / 45%);
   border-bottom: 1px solid hsl(var(--border));
 }
 
 .crud-rich-text-field__editor {
-  min-height: 220px;
-  padding: 12px;
+  min-height: 13.75rem;
+  padding: 0.75rem;
   overflow: auto;
   line-height: 1.7;
   outline: none;

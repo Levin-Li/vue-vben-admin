@@ -1205,7 +1205,7 @@ watch(metadataContext, () => {
         style="
           grid-template-columns: repeat(
             auto-fit,
-            minmax(min(100%, 200px), 1fr)
+            minmax(min(100%, 12.5rem), 1fr)
           );
         "
       >

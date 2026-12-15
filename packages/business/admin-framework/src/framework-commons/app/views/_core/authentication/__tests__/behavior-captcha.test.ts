@@ -417,13 +417,13 @@ describe('BehaviorCaptcha', () => {
 
   it('keeps the enlarged thumbnail only for ordinary click captcha', () => {
     expect(componentSource).toMatch(
-      /captcha-mode-CLICK'\][\s\S]*?height:\s*56px;/,
+      /captcha-mode-CLICK'\][\s\S]*?height:\s*3\.5rem;/,
     );
     expect(componentSource).toMatch(
-      /captcha-mode-IDIOM_CLICK'\][\s\S]*?height:\s*56px;/,
+      /captcha-mode-IDIOM_CLICK'\][\s\S]*?height:\s*3\.5rem;/,
     );
     expect(componentSource).toMatch(
-      /captcha-mode-CLICK'\][^{]*?\.gc-header\s+img\s*\)[^{]*\{[\s\S]*?max-height:\s*56px;/,
+      /captcha-mode-CLICK'\][^{]*?\.gc-header\s+img\s*\)[^{]*\{[\s\S]*?max-height:\s*3\.5rem;/,
     );
     expect(componentSource).not.toMatch(
       /captcha-mode-IDIOM_CLICK'\][^{]*?\.gc-header\s+img/,

@@ -8,6 +8,8 @@ import {
   watch,
 } from 'vue';
 
+import { interfaceZoom } from '@levin/admin-framework/framework-commons/shared/design-scale';
+
 import { graphPosition } from './workflow-graph-layout';
 import { layoutStateGraphRoutes } from './workflow-state-graph-routing';
 
@@ -100,8 +102,8 @@ function nodeKind(node: GraphCanvasNode) {
 function pointerPoint(event: PointerEvent) {
   const rect = surface.value?.getBoundingClientRect();
   return {
-    x: ((event.clientX - (rect?.left ?? 0)) * 100) / zoom.value,
-    y: ((event.clientY - (rect?.top ?? 0)) * 100) / zoom.value,
+    x: ((event.clientX - (rect?.left ?? 0)) * 100) / (zoom.value * interfaceZoom()),
+    y: ((event.clientY - (rect?.top ?? 0)) * 100) / (zoom.value * interfaceZoom()),
   };
 }
 function targetAt(x: number, y: number) {
@@ -238,7 +240,7 @@ async function fitCanvas() {
     Math.max(...rectangles.map((rect) => rect.y + rect.height)) - top + 48;
   const visibleHeight = Math.min(
     viewport.clientHeight,
-    Math.max(1, window.innerHeight - viewport.getBoundingClientRect().top - 24),
+    Math.max(1, (window.innerHeight - viewport.getBoundingClientRect().top) / interfaceZoom() - 24),
   );
   zoom.value = Math.max(
     10,
@@ -411,8 +413,8 @@ function move(event: PointerEvent) {
   const dy = event.clientY - start.clientY;
   // 点击、响应式布局和失去捕获后的悬停不是拖动，不将缺省坐标写入版本。
   if (Math.hypot(dx, dy) < 4) return;
-  const x = Math.max(30, Math.round(start.x + (dx * 100) / zoom.value));
-  const y = Math.max(40, Math.round(start.y + (dy * 100) / zoom.value));
+  const x = Math.max(30, Math.round(start.x + (dx * 100) / (zoom.value * interfaceZoom())));
+  const y = Math.max(40, Math.round(start.y + (dy * 100) / (zoom.value * interfaceZoom())));
   const current = positions.value.get(start.id);
   if (current?.x === x && current.y === y) return;
   emit('moveNode', start.id, x, y);
@@ -697,7 +699,7 @@ watch(
 /* 状态画布采用宿主颜色，画布和属性栏分别滚动以保持主要操作可达。 */
 .verticalOverview {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(72px, 12%, 145px);
+  grid-template-columns: minmax(0, 1fr) clamp(4.5rem, 12%, 9.0625rem);
 }
 .verticalOverview .graph-controls {
   grid-column: 1/-1;
@@ -717,21 +719,21 @@ watch(
   display: none;
 }
 .overview {
-  padding: 8px 12px 4px;
+  padding: 0.5rem 0.75rem 0.25rem;
   border-top: 1px solid hsl(var(--border));
   color: hsl(var(--muted-foreground));
 }
 .overview svg {
   display: block;
   width: 100%;
-  height: 84px;
+  height: 5.25rem;
   cursor: crosshair;
   background: hsl(var(--muted) / 45%);
 }
 .overview small {
   display: block;
   text-align: right;
-  font-size: 11px;
+  font-size: 0.6875rem;
 }
 .mini-step {
   fill: currentColor;
@@ -749,7 +751,7 @@ watch(
 .graph-host {
   min-width: 0;
   border: 1px solid hsl(var(--border));
-  border-radius: 8px;
+  border-radius: 0.5rem;
   overflow: hidden;
   background: hsl(var(--background));
 }
@@ -757,24 +759,26 @@ watch(
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  padding: 9px 12px;
+  gap: 0.5rem;
+  padding: 0.5625rem 0.75rem;
   border-bottom: 1px solid hsl(var(--border));
   background: hsl(var(--card));
 }
 .graph-controls button {
   border: 1px solid hsl(var(--border));
-  border-radius: 5px;
-  padding: 3px 9px;
+  border-radius: 0.3125rem;
+  padding: 0.1875rem 0.5625rem;
 }
 .graph-scroll {
   overflow: auto;
   max-height: 72vh;
-  min-height: 420px;
+  min-height: 26.25rem;
   background-image: radial-gradient(hsl(var(--border)) 1px, transparent 1px);
-  background-size: 18px 18px;
+  background-size: 1.125rem 1.125rem;
 }
+/*! design-rem: off */
 .graph-surface {
+  font-size: 16px;
   position: relative;
   transform-origin: top left;
 }
@@ -957,4 +961,5 @@ button:focus-visible,
   outline: 2px solid hsl(var(--ring));
   outline-offset: 2px;
 }
+/*! design-rem: on */
 </style>

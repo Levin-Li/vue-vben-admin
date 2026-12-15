@@ -56,7 +56,7 @@ const emit = defineEmits<{
     :mask-closable="false"
     :open="open"
     title="导出 Excel"
-    width="900px"
+    width="56.25rem"
     destroy-on-close
     @cancel="emit('update:open', false)"
     @ok="emit('confirm')"
@@ -113,7 +113,7 @@ const emit = defineEmits<{
           默认按当前表格列顺序导出，可调整列映射、转换、顺序和导出表头
         </div>
       </div>
-      <div class="flex max-h-[420px] flex-col overflow-auto">
+      <div class="flex max-h-[26.25rem] flex-col overflow-auto">
         <div class="vben-crud-export-field-header">
           <span>导出字段</span>
           <span>导出列别名</span>
@@ -208,9 +208,9 @@ const emit = defineEmits<{
 <style scoped>
 .vben-crud-export-template-bar {
   display: flex;
-  gap: 8px;
+  gap: 0.5rem;
   align-items: center;
-  margin-bottom: 12px;
+  margin-bottom: 0.75rem;
 }
 
 .vben-crud-export-template-select {
@@ -221,24 +221,24 @@ const emit = defineEmits<{
 .vben-crud-export-field-header {
   display: grid;
   grid-template-columns:
-    minmax(120px, 1fr) minmax(150px, 210px) 90px minmax(120px, 150px)
-    56px;
-  gap: 8px;
+    minmax(7.5rem, 1fr) minmax(9.375rem, 13.125rem) 5.625rem minmax(7.5rem, 9.375rem)
+    3.5rem;
+  gap: 0.5rem;
   align-items: center;
-  padding: 4px 0 6px;
-  font-size: 12px;
+  padding: 0.25rem 0 0.375rem;
+  font-size: 0.75rem;
   color: hsl(var(--muted-foreground));
 }
 
 .vben-crud-export-field-row {
   display: grid;
   grid-template-columns:
-    minmax(120px, 1fr) minmax(150px, 210px) 90px minmax(120px, 150px)
-    56px;
-  gap: 8px;
+    minmax(7.5rem, 1fr) minmax(9.375rem, 13.125rem) 5.625rem minmax(7.5rem, 9.375rem)
+    3.5rem;
+  gap: 0.5rem;
   align-items: center;
   min-width: 0;
-  padding: 6px 0;
+  padding: 0.375rem 0;
   border-radius: var(--radius);
 }
 

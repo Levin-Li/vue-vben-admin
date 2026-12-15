@@ -312,6 +312,7 @@ onBeforeUnmount(() => {
 <template>
   <Page
     auto-content-height
+    height-offset="2rem"
     content-class="!bg-card !m-4 min-w-0 !overflow-hidden rounded-lg"
   >
     <div class="my-messages-page flex h-full min-h-0 flex-col">
@@ -447,7 +448,7 @@ onBeforeUnmount(() => {
         v-model:open="detailOpen"
         :footer="null"
         :title="activeMessage?.title || '消息详情'"
-        width="640px"
+        width="40rem"
       >
         <div v-if="activeMessage" class="grid gap-4">
           <div class="flex flex-wrap gap-2">
@@ -497,7 +498,7 @@ onBeforeUnmount(() => {
         :open="noticeSourceOpen"
         :footer="null"
         :title="noticeSource?.title || '公告来源'"
-        width="960px"
+        width="60rem"
         @cancel="dismissNoticeSource"
       >
         <Spin :spinning="noticeSourceLoading">

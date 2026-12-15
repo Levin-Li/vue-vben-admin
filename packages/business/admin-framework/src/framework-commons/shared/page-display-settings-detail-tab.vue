@@ -44,7 +44,7 @@ function updateConfig(patch: Partial<CrudPageDisplayDetailViewConfig>) {
         <Form.Item label="弹窗最大宽度" class="mb-0">
           <Input
             :value="config.modalMaxWidth"
-            class="w-[90px]"
+            class="w-[5.625rem]"
             placeholder="80vw"
             @update:value="(value) => updateConfig({ modalMaxWidth: value })"
           />
@@ -54,7 +54,7 @@ function updateConfig(patch: Partial<CrudPageDisplayDetailViewConfig>) {
         <Form.Item label="弹窗最大高度" class="mb-0">
           <Input
             :value="config.modalMaxHeight"
-            class="w-[90px]"
+            class="w-[5.625rem]"
             placeholder="70vh"
             @update:value="(value) => updateConfig({ modalMaxHeight: value })"
           />

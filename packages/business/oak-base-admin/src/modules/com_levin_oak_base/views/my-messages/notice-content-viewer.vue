@@ -157,7 +157,7 @@ const formattedJson = computed(() =>
 }
 
 .notice-content-viewer__iframe {
-  min-height: 320px;
+  min-height: 20rem;
 }
 
 .notice-content-viewer__image,

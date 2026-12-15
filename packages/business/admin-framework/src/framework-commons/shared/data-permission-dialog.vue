@@ -235,8 +235,8 @@ const hasChanges = computed(
   () => visibleScopeTabs.value.flatMap((tab) => fieldsChanged(tab)).length > 0,
 );
 const modalBodyStyle = {
-  height: '720px',
-  maxHeight: 'calc(100vh - 220px)',
+  height: '45rem',
+  maxHeight: 'calc(100vh - 13.75rem)',
   overflow: 'hidden',
 } as const;
 const summaryText = computed(() =>
@@ -1295,7 +1295,7 @@ watch(
   <Modal
     :mask-closable="false"
     :open="open"
-    :width="advancedMode ? 1180 : 1040"
+    :width="advancedMode ? '73.75rem' : '65rem'"
     :body-style="modalBodyStyle"
     destroy-on-close
     @cancel="emit('update:open', false)"
@@ -1364,13 +1364,13 @@ watch(
                   <sup
                     v-if="visibleScopeValues(tab.allowField).length > 0"
                     :aria-label="`${tab.label}允许规则数`"
-                    class="inline-flex h-3 min-w-3 items-center justify-center rounded-full bg-emerald-500 px-0.5 text-[9px] leading-3 text-white"
+                    class="inline-flex h-3 min-w-3 items-center justify-center rounded-full bg-emerald-500 px-0.5 text-[0.5625rem] leading-3 text-white"
                     v-text="visibleScopeValues(tab.allowField).length"
                   ></sup>
                   <sup
                     v-if="visibleScopeValues(tab.denyField).length > 0"
                     :aria-label="`${tab.label}禁止规则数`"
-                    class="inline-flex h-3 min-w-3 items-center justify-center rounded-full bg-rose-500 px-0.5 text-[9px] leading-3 text-white"
+                    class="inline-flex h-3 min-w-3 items-center justify-center rounded-full bg-rose-500 px-0.5 text-[0.5625rem] leading-3 text-white"
                     v-text="visibleScopeValues(tab.denyField).length"
                   ></sup>
                 </span>
@@ -1384,7 +1384,7 @@ watch(
               <section
                 v-for="side in ['allow', 'deny'] as ScopeSide[]"
                 :key="side"
-                class="flex h-[390px] min-w-0 flex-col rounded-lg border border-slate-200 p-4"
+                class="flex h-[24.375rem] min-w-0 flex-col rounded-lg border border-slate-200 p-4"
               >
                 <div class="mb-3 flex items-center justify-between gap-2">
                   <div class="flex items-center gap-2">
@@ -1716,8 +1716,8 @@ watch(
     v-model:open="advancedCandidateOpen"
     :footer="null"
     :title="`${advancedEditingValue ? '编辑' : '添加'}${advancedCandidateSide === 'allow' ? '允许' : '禁止'}${scopeTabs.find((tab) => tab.kind === advancedCandidateKind)?.label || ''}`"
-    :width="480"
-    :body-style="{ maxHeight: '420px', overflowY: 'auto' }"
+    width="30rem"
+    :body-style="{ maxHeight: '26.25rem', overflowY: 'auto' }"
   >
     <div v-if="advancedCandidateKind === 'org'" class="space-y-4">
       <div>
@@ -1841,7 +1841,7 @@ watch(
 <style scoped>
 /* 固定与动态候选共用一个滚动框；保存按钮由弹窗 Footer 固定在底部。 */
 .data-permission-options-scroll {
-  max-height: min(480px, calc(100vh - 330px));
+  max-height: min(30rem, calc(100vh - 20.625rem));
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
@@ -1855,9 +1855,9 @@ watch(
 
 .data-permission-options-scroll :deep(.user-org-selector__inline-search) {
   width: 25%;
-  min-width: min(240px, 100%);
-  height: 32px;
-  min-height: 32px;
+  min-width: min(15rem, 100%);
+  height: 2rem;
+  min-height: 2rem;
 }
 
 /* 三档开关只突出当前档位，随运行时主题主色与前景色变化。 */

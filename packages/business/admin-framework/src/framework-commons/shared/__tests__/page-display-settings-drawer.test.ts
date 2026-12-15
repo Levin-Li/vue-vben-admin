@@ -252,7 +252,7 @@ describe('页面展示设置抽屉', () => {
       '[data-test="page-display-settings-grid-header"]',
     );
     expect(header?.style.gridTemplateColumns).toBe(
-      '52px 120px 150px 170px 160px 160px 220px 220px 220px 220px 200px 200px',
+      '3.25rem 7.5rem 9.375rem 10.625rem 10rem 10rem 13.75rem 13.75rem 13.75rem 13.75rem 12.5rem 12.5rem',
     );
     expect(
       document.body
@@ -831,7 +831,7 @@ describe('页面展示设置抽屉', () => {
           .querySelector('[data-test="page-display-settings-grid-header"]')
           ?.classList.contains('bg-primary-background-lightest'),
       ).toBe(true);
-      expect(document.body.innerHTML).toContain('sticky left-[86px] z-30');
+      expect(document.body.innerHTML).toContain('sticky left-[5.375rem] z-30');
       expect(document.body.innerHTML).toContain(
         'page-display-settings-fixed-cell',
       );
@@ -871,7 +871,7 @@ describe('页面展示设置抽屉', () => {
           .querySelector('[data-test="page-display-settings-action-row"]')
           ?.getAttribute('style'),
       ).toContain(
-        'grid-template-columns: 66px 110px 190px 120px 124px 124px 124px 120px 200px 200px 100px',
+        'grid-template-columns: 4.125rem 6.875rem 11.875rem 7.5rem 7.75rem 7.75rem 7.75rem 7.5rem 12.5rem 12.5rem 6.25rem',
       );
       expect(
         document.body
@@ -1154,7 +1154,7 @@ describe('页面展示设置抽屉', () => {
     document.body.innerHTML = '';
   });
 
-  it('在展示列表的最后提供操作列配置，并保存其默认宽度', async () => {
+  it('在展示列表的最后提供操作列配置，并保留自动宽度', async () => {
     const wrapper = mountDrawer(false, true);
     await flushPromises();
 
@@ -1171,13 +1171,15 @@ describe('页面展示设置抽屉', () => {
             {
               key: '__actions',
               label: '操作',
-              width: 220,
             },
           ],
         },
       },
     });
 
+    expect(wrapper.emitted('save')?.at(-1)?.[0]).not.toHaveProperty(
+      'config.list.headers.0.width',
+    );
     wrapper.unmount();
     document.body.innerHTML = '';
   });

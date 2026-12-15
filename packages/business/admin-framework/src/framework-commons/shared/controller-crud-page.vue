@@ -131,7 +131,7 @@ watch(
       <Spin :spinning="loading">
         <iframe
           :src="iframeSrc"
-          class="h-[calc(100vh-260px)] min-h-[680px] w-full rounded-xl border-0"
+          class="h-[calc(100vh-16.25rem)] min-h-[42.5rem] w-full rounded-xl border-0"
         ></iframe>
       </Spin>
     </div>

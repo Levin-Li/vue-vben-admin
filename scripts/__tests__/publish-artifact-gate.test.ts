@@ -312,9 +312,10 @@ describe('publish artifact gate', () => {
     const common = {
       'docs/MODULE-DEVELOPMENT-STANDARD.md': '# 模块规范\n',
       'docs/crud-detail-static-fields.md': '# 详情字段\n',
+      'docs/interface-scale.md': '# 界面缩放\n',
       'docs/components/user-org-selector.md': '# 用户与组织选择器\n',
       'README.md':
-        '[模块规范](docs/MODULE-DEVELOPMENT-STANDARD.md)\n[详情字段](docs/crud-detail-static-fields.md)\n[组织选择器](docs/components/user-org-selector.md)\n',
+        '[模块规范](docs/MODULE-DEVELOPMENT-STANDARD.md)\n[详情字段](docs/crud-detail-static-fields.md)\n[组织选择器](docs/components/user-org-selector.md)\n[界面缩放](docs/interface-scale.md)\n',
     };
     expect(() =>
       verifyTarballModuleDevelopmentStandard(
@@ -350,7 +351,7 @@ describe('publish artifact gate', () => {
           {
             ...common,
             'AGENTS.md':
-              '[详情字段](docs/crud-detail-static-fields.md)\n[组织选择器](docs/components/user-org-selector.md)\n',
+              '[详情字段](docs/crud-detail-static-fields.md)\n[组织选择器](docs/components/user-org-selector.md)\n[界面缩放](docs/interface-scale.md)\n',
           },
         ),
         '本地 tarball',

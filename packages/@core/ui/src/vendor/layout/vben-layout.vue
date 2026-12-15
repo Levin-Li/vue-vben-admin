@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { DESIGN_ROOT_SIZE, toDesignRem, viewportToLayout } from '@vben-core/foundation/shared/utils';
+
 import type { CSSProperties } from 'vue';
 
 import type { VbenLayoutProps } from './vben-layout';
@@ -7,6 +9,7 @@ import { computed, ref, watch } from 'vue';
 
 import {
   SCROLL_FIXED_CLASS,
+  useEffectiveRootFontSize,
   useLayoutFooterStyle,
   useLayoutHeaderStyle,
 } from '@vben-core/foundation/composables';
@@ -162,6 +165,9 @@ const {
  */
 const isHeaderAutoMode = computed(() => props.headerMode === 'auto');
 
+// 栏高与间距使用设计单位。滚动、指针和公开的布局高度变量使用布局像素。
+const rootSize = useEffectiveRootFontSize();
+const designScale = computed(() => rootSize.value / DESIGN_ROOT_SIZE);
 const headerOuterHeight = computed(() => {
   return props.headerHeight + props.headerMarginTop + props.headerMarginBottom;
 });
@@ -177,6 +183,8 @@ const headerWrapperHeight = computed(() => {
   }
   return height;
 });
+
+const headerLayoutHeight = computed(() => headerWrapperHeight.value * designScale.value);
 
 const getSideCollapseWidth = computed(() => {
   const { sidebarCollapseShowTitle, sidebarMixedWidth, sideCollapseWidth } =
@@ -311,15 +319,13 @@ const mainStyle = computed(() => {
         : props.sidebarWidth;
 
       // 100% - 侧边菜单混合宽度 - 菜单宽度
-      sidebarAndExtraWidth = `${
-        sideCollapseWidth + sideWidth + sidebarHorizontalMargins.value * 2
-      }px`;
+      sidebarAndExtraWidth = toDesignRem(sideCollapseWidth + sideWidth + sidebarHorizontalMargins.value * 2);
       width = `calc(100% - ${sidebarAndExtraWidth})`;
     } else {
       sidebarAndExtraWidth =
         sidebarExpandOnHovering.value && !sidebarExpandOnHover.value
-          ? `${getSideCollapseWidth.value + sidebarHorizontalMargins.value}px`
-          : `${getSidebarWidth.value + sidebarHorizontalMargins.value}px`;
+          ? toDesignRem(getSideCollapseWidth.value + sidebarHorizontalMargins.value)
+          : toDesignRem(getSidebarWidth.value + sidebarHorizontalMargins.value);
       width = `calc(100% - ${sidebarAndExtraWidth})`;
     }
   }
@@ -359,7 +365,9 @@ const tabbarLayout = computed(() => {
 const contentStyle = computed((): CSSProperties => {
   const { footerEnable, footerFixed, footerHeight } = props;
   return {
-    paddingBottom: `${footerEnable && footerFixed ? footerHeight : 0}px`,
+    paddingBottom: footerEnable && footerFixed && !isFullContent.value
+      ? `calc(${toDesignRem(footerHeight)} + var(--footer-margin-top, 0px) + var(--footer-margin-bottom, 0px))`
+      : '0px',
   };
 });
 
@@ -369,7 +377,7 @@ const contentOffsetTop = computed(() => {
   return fixed &&
     !isFullContent.value &&
     !headerIsHidden.value &&
-    (!isHeaderAutoMode.value || scrollY.value < headerWrapperHeight.value)
+    (!isHeaderAutoMode.value || scrollY.value < headerLayoutHeight.value)
     ? headerWrapperHeight.value
     : 0;
 });
@@ -384,12 +392,12 @@ const headerWrapperStyle = computed((): CSSProperties => {
   const fixed = headerFixed.value;
   return {
     backgroundColor: props.baseBackgroundColor,
-    height: isFullContent.value ? '0' : `${headerWrapperHeight.value}px`,
+    height: isFullContent.value ? '0' : toDesignRem(headerWrapperHeight.value),
     left: isMixedNav.value ? 0 : mainStyle.value.sidebarAndExtraWidth,
     position: fixed ? 'fixed' : 'static',
     top:
       headerIsHidden.value || isFullContent.value
-        ? `-${headerWrapperHeight.value}px`
+        ? toDesignRem(-headerWrapperHeight.value)
         : 0,
     width: mainStyle.value.width,
     'z-index': headerZIndex.value,
@@ -450,7 +458,7 @@ watch(
 );
 
 watch(
-  [() => headerWrapperHeight.value, () => isFullContent.value],
+  [headerLayoutHeight, () => isFullContent.value],
   ([height]) => {
     setLayoutHeaderHeight(isFullContent.value ? 0 : height);
   },
@@ -460,7 +468,7 @@ watch(
 );
 
 watch(
-  () => props.footerHeight,
+  () => props.footerHeight * designScale.value,
   (height: number) => {
     setLayoutFooterHeight(height);
   },
@@ -473,7 +481,7 @@ watch(
   const HEADER_TRIGGER_DISTANCE = 12;
 
   watch(
-    [() => props.headerMode, () => mouseY.value, () => headerIsHidden.value],
+    [() => props.headerMode, () => mouseY.value, () => headerIsHidden.value, headerLayoutHeight],
     () => {
       if (!isHeaderAutoMode.value || isMixedNav.value || isFullContent.value) {
         if (props.headerMode !== 'auto-scroll') {
@@ -482,9 +490,10 @@ watch(
         return;
       }
 
-      const isInTriggerZone = mouseY.value <= HEADER_TRIGGER_DISTANCE;
+      const layoutY = viewportToLayout(mouseY.value);
+      const isInTriggerZone = layoutY <= HEADER_TRIGGER_DISTANCE;
       const isInHeaderZone =
-        !headerIsHidden.value && mouseY.value <= headerWrapperHeight.value;
+        !headerIsHidden.value && layoutY <= headerLayoutHeight.value;
 
       headerIsHidden.value = !(isInTriggerZone || isInHeaderZone);
     },
@@ -496,7 +505,7 @@ watch(
 
 {
   const checkHeaderIsHidden = useThrottleFn((top, bottom, topArrived) => {
-    if (scrollY.value < headerWrapperHeight.value) {
+    if (scrollY.value < headerLayoutHeight.value) {
       headerIsHidden.value = false;
       return;
     }
@@ -630,7 +639,7 @@ const idMainContent = ELEMENT_ID_MAIN_CONTENT;
       <div
         :class="[
           {
-            'shadow-[0_16px_24px_hsl(var(--background))]': scrollY > 20,
+            'shadow-[0_1rem_1.5rem_hsl(var(--background))]': scrollY > 20,
           },
           SCROLL_FIXED_CLASS,
         ]"

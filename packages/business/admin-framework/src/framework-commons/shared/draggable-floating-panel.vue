@@ -10,6 +10,7 @@ import {
   ref,
 } from 'vue';
 
+import { interfaceZoom } from '@vben-core/foundation/shared/utils';
 import { IconifyIcon } from '@vben/runtime/icons';
 
 import { Tooltip } from 'ant-design-vue';
@@ -90,6 +91,8 @@ const panelStyle = computed<StyleValue>(() => ({
   left: `${position.x}px`,
   minHeight: isCollapsed.value ? '0' : undefined,
   minWidth: isCollapsed.value ? '0' : undefined,
+  // 靠边时固定定位的自动宽度会随 left 缩窄，拖动时保持内容的自然宽度。
+  maxWidth: `calc(var(--admin-interface-viewport-width, 100vw) - ${2 * props.edgePadding}px)`,
   position: 'fixed',
   top: `${position.y}px`,
   zIndex: props.zIndex,
@@ -114,22 +117,22 @@ const dragHandleStyle = computed<StyleValue>(() => ({
   alignItems: 'center',
   background: 'hsl(var(--background))',
   borderColor: 'hsl(var(--border))',
-  borderRadius: '9999px',
+  borderRadius: '50%',
   borderStyle: 'solid',
   borderWidth: '1px',
   boxShadow: 'var(--shadow-sm)',
   color: 'hsl(var(--muted-foreground))',
   cursor: props.disabled ? 'default' : isDragging.value ? 'grabbing' : 'grab',
   display: 'inline-flex',
-  height: '22px',
+  height: '1.375rem',
   justifyContent: 'center',
-  left: '-10px',
+  left: '-0.625rem',
   padding: '0',
   position: 'absolute',
-  top: '-10px',
+  top: '-0.625rem',
   touchAction: 'none',
   userSelect: 'none',
-  width: '22px',
+  width: '1.375rem',
 }));
 
 function getPanelWindow() {
@@ -159,13 +162,9 @@ function getStoredPosition() {
 
 function getMeasuredPanelSize() {
   const panel = panelRef.value;
-  const content = panel?.querySelector<HTMLElement>(
-    '.vben-draggable-floating-panel-content',
-  );
-
   return {
-    height: content?.offsetHeight || panel?.offsetHeight || 0,
-    width: content?.offsetWidth || panel?.offsetWidth || 0,
+    height: panel?.offsetHeight || 0,
+    width: panel?.offsetWidth || 0,
   };
 }
 
@@ -181,10 +180,9 @@ function clampPosition(
   nextPosition: FloatingPanelPosition,
   fallbackPanelHeight?: number,
 ) {
-  const panel = panelRef.value;
   const panelWindow = getPanelWindow();
-  const boundaryWidth = panelWindow.innerWidth;
-  const boundaryHeight = panelWindow.innerHeight;
+  const boundaryWidth = panelWindow.innerWidth / interfaceZoom(panelWindow);
+  const boundaryHeight = panelWindow.innerHeight / interfaceZoom(panelWindow);
   const panelSize = getMeasuredPanelSize();
   const panelWidth = panelSize.width;
   const panelHeight = fallbackPanelHeight ?? panelSize.height;
@@ -204,10 +202,9 @@ function clampPosition(
 }
 
 function getDefaultPosition() {
-  const panel = panelRef.value;
   const panelWindow = getPanelWindow();
-  const boundaryWidth = panelWindow.innerWidth;
-  const boundaryHeight = panelWindow.innerHeight;
+  const boundaryWidth = panelWindow.innerWidth / interfaceZoom(panelWindow);
+  const boundaryHeight = panelWindow.innerHeight / interfaceZoom(panelWindow);
   const panelSize = getMeasuredPanelSize();
   const panelWidth = panelSize.width;
   const panelHeight = panelSize.height;
@@ -268,8 +265,8 @@ function handlePointerMove(event: PointerEvent) {
   dragState.moved = true;
   setPosition(
     {
-      x: dragState.startLeft + deltaX,
-      y: dragState.startTop + deltaY,
+      x: dragState.startLeft + deltaX / interfaceZoom(getPanelWindow()),
+      y: dragState.startTop + deltaY / interfaceZoom(getPanelWindow()),
     },
     false,
   );
@@ -341,9 +338,16 @@ onMounted(async () => {
     setPosition(getDefaultPosition());
   };
 
+  // 根字号、收展状态和异步内容也可能改变面板的尺寸。
+  const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(handleWindowResize);
+  if (panelRef.value) observer?.observe(panelRef.value);
   panelWindow.addEventListener('resize', handleWindowResize);
-  removeWindowResizeListener = () =>
+  panelWindow.addEventListener('admin-interface-scale-change', handleWindowResize);
+  removeWindowResizeListener = () => {
+    observer?.disconnect();
     panelWindow.removeEventListener('resize', handleWindowResize);
+    panelWindow.removeEventListener('admin-interface-scale-change', handleWindowResize);
+  };
 });
 
 onBeforeUnmount(() => {
@@ -408,6 +412,7 @@ defineExpose({
 .vben-draggable-floating-panel {
   position: fixed;
   display: inline-flex;
+  width: max-content;
   border-width: 1px;
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);

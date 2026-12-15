@@ -18,7 +18,7 @@ defineSlots<{ chart(props: { componentId: string }): unknown }>();
   </div>
 </template>
 <style scoped>
-.report-layout-group { display: flex; gap: 12px; min-width: 0; }
+.report-layout-group { display: flex; gap: 0.75rem; min-width: 0; }
 .report-layout-group.has-main-alignment > .report-layout-leaf, .report-layout-group.has-main-alignment > .report-layout-group { flex: 0 0 auto !important; }
 .is-horizontal { flex-direction: row; }
 .is-vertical { flex-direction: column; }

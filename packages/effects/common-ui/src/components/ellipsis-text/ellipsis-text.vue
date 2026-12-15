@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toFixedPx } from '@vben-core/foundation/shared/utils';
 import type { CSSProperties } from 'vue';
 
 import {
@@ -59,7 +60,7 @@ interface Props {
    */
   tooltipColor?: string;
   /**
-   * 提示文本字体大小，单位px，优先级高于 overlayStyle
+   * 提示文本字体大小，默认 0.875rem，显式数值单位为 px，优先级高于 overlayStyle
    */
   tooltipFontSize?: number;
   /**
@@ -83,7 +84,6 @@ const props = withDefaults(defineProps<Props>(), {
   ellipsisThreshold: 3,
   tooltipBackgroundColor: '',
   tooltipColor: '',
-  tooltipFontSize: 14,
   tooltipMaxWidth: undefined,
   tooltipOverlayStyle: () => ({ textAlign: 'justify' }),
 });
@@ -92,7 +92,7 @@ const emit = defineEmits<{ expandChange: [boolean] }>();
 
 const textMaxWidth = computed(() => {
   if (typeof props.maxWidth === 'number') {
-    return `${props.maxWidth}px`;
+    return toFixedPx(props.maxWidth);
   }
   return props.maxWidth;
 });
@@ -164,7 +164,9 @@ watchEffect(
   () => {
     if (props.tooltip && eleWidth.value) {
       defaultTooltipMaxWidth.value =
-        props.tooltipMaxWidth ?? eleWidth.value + 24;
+        props.tooltipMaxWidth === undefined
+          ? `calc(${eleWidth.value}px + 1.5rem)`
+          : toFixedPx(props.tooltipMaxWidth);
     }
   },
   { flush: 'post' },
@@ -187,8 +189,8 @@ function handleExpand() {
     <VbenTooltip
       :content-style="{
         ...tooltipOverlayStyle,
-        maxWidth: `${defaultTooltipMaxWidth}px`,
-        fontSize: `${tooltipFontSize}px`,
+        maxWidth: defaultTooltipMaxWidth,
+        fontSize: tooltipFontSize === undefined ? '0.875rem' : toFixedPx(tooltipFontSize),
         color: tooltipColor,
         backgroundColor: tooltipBackgroundColor,
       }"

@@ -271,16 +271,16 @@ onBeforeUnmount(() => { inactive = true; generation += 1; releaseLease(); closeP
         </template>
       </Spin>
     </div>
-    <Modal :open="previewOpen" title="已保存草稿预览" :footer="null" width="1200px" destroy-on-close @cancel="closePreview">
+    <Modal :open="previewOpen" title="已保存草稿预览" :footer="null" width="75rem" destroy-on-close @cancel="closePreview">
       <Spin :spinning="previewLoading"><ReportRuntimeView v-if="previewPage" :page="previewPage" :query="queryPreview" :context-key="context" /></Spin>
     </Modal>
   </Page>
 </template>
 
 <style scoped>
-.report-designer-shell { padding: 12px; }
-.report-designer-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; padding: 8px; border: 1px solid hsl(var(--border)); border-radius: 8px; background: hsl(var(--card)); }
-.report-designer-notice { flex: 1 1 220px; padding: 4px 10px; }
-.report-designer-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.report-designer-shell { padding: 0.75rem; }
+.report-designer-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.625rem; padding: 0.5rem; border: 1px solid hsl(var(--border)); border-radius: 0.5rem; background: hsl(var(--card)); }
+.report-designer-notice { flex: 1 1 13.75rem; padding: 0.25rem 0.625rem; }
+.report-designer-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-left: auto; }
 @media (max-width: 640px) { .report-designer-actions { margin-left: 0; } }
 </style>

@@ -13,13 +13,13 @@ import {
 } from '../interface-scale';
 
 describe('interface scale', () => {
-  it('uses the smaller viewport dimension with a 100% minimum and 400% maximum', () => {
+  it('uses the smaller viewport dimension with a 100% minimum and 200% automatic maximum', () => {
     expect(resolveInterfaceScale('auto', 1920, 932)).toBe(1);
-    expect(resolveInterfaceScale('auto', 2304, 1296)).toBe(1.2);
-    expect(resolveInterfaceScale('auto', 3840, 2160)).toBe(2);
-    expect(resolveInterfaceScale('auto', 5760, 3240)).toBe(3);
-    expect(resolveInterfaceScale('auto', 7680, 4320)).toBe(4);
-    expect(resolveInterfaceScale('auto', 9000, 5000)).toBe(4);
+    expect(resolveInterfaceScale('auto', 2304, 1296)).toBe(1.06);
+    expect(resolveInterfaceScale('auto', 3840, 2160)).toBe(1.3);
+    expect(resolveInterfaceScale('auto', 5760, 3240)).toBe(1.6);
+    expect(resolveInterfaceScale('auto', 7680, 4320)).toBe(1.9);
+    expect(resolveInterfaceScale('auto', 9000, 5000)).toBe(2);
     expect(resolveInterfaceScale('auto', 3840, 1080)).toBe(1);
     expect(resolveInterfaceScale('auto', 0, 0)).toBe(1);
   });
@@ -30,6 +30,7 @@ describe('interface scale', () => {
       '1.1',
       '1.15',
       '1.2',
+      '1.23',
     ]);
     expect(availableInterfaceScales(2)).toHaveLength(21);
     expect(availableInterfaceScales(2).at(-1)).toBe('2');
@@ -124,8 +125,25 @@ describe('interface scale', () => {
       });
     }
     expect(readInterfaceScalePreference(storage, 'b')).toEqual({
-      mode: 'auto',
+      mode: 'off',
       custom: '1',
     });
   });
+});
+
+it('自定义独立于自动上限，保留末端、旧值与用户选择', () => {
+  expect(availableInterfaceScales(8).at(-1)).toBe('8');
+  expect(availableInterfaceScales(2.66).at(-1)).toBe('2.66');
+  expect(parseInterfaceScale('8')).toBe('8');
+  expect(parseInterfaceScale('1.33')).toBe('1.33');
+  expect(resolveInterfaceScale('8', 15360, 8640)).toBe(8);
+  expect(resolveInterfaceScale('4', 2560, 1440)).toBe(1.33);
+  expect(resolveInterfaceScale('3.5', 7680, 4320)).toBe(3.5);
+  expect(resolveInterfaceScale('auto', 2560, 1440)).toBe(1.1);
+  const read = (raw: string | null) =>
+    readInterfaceScalePreference({ getItem: () => raw } as Storage, 'u');
+  expect(read(null).mode).toBe('off');
+  expect(read('auto').mode).toBe('auto');
+  expect(read('bad').mode).toBe('off');
+  expect(read('{"mode":"custom","custom":"4"}').custom).toBe('4');
 });

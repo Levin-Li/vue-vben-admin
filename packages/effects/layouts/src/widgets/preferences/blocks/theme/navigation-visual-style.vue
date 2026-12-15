@@ -250,13 +250,13 @@ const crudHeaderGradientEnabled = computed({
 <style scoped>
 .gradient-help {
   width: 100%;
-  padding: 0 8px 8px;
+  padding: 0 0.5rem 0.5rem;
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .gradient-follow,
 .gradient-following {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: hsl(var(--muted-foreground));
 }
 .gradient-follow {
@@ -268,25 +268,25 @@ const crudHeaderGradientEnabled = computed({
   display: flex;
   font-size: 0.875rem;
   justify-content: space-between;
-  margin: 4px 8px 8px;
-  width: calc(100% - 16px);
+  margin: 0.25rem 0.5rem 0.5rem;
+  width: calc(100% - 1rem);
 }
 
 .gradient-color-controls {
   align-items: center;
   display: flex;
-  gap: 12px;
+  gap: 0.75rem;
   margin-left: auto;
 }
 
 .gradient-color-preview {
   border: 1px solid hsl(var(--border));
-  border-radius: 6px;
+  border-radius: 0.375rem;
   cursor: pointer;
-  height: 28px;
+  height: 1.75rem;
   overflow: hidden;
   padding: 0;
-  width: 56px;
+  width: 3.5rem;
 }
 
 .gradient-color-preview span {
@@ -304,7 +304,7 @@ const crudHeaderGradientEnabled = computed({
   align-items: center;
   display: flex;
   font-size: 0.75rem;
-  gap: 6px;
+  gap: 0.375rem;
   white-space: nowrap;
 }
 
@@ -312,18 +312,18 @@ const crudHeaderGradientEnabled = computed({
   align-items: center;
   display: flex;
   font-size: 0.75rem;
-  gap: 10px;
+  gap: 0.625rem;
   margin-left: auto;
 }
 
 .gradient-table-controls label {
   align-items: center;
   display: flex;
-  gap: 4px;
+  gap: 0.25rem;
   white-space: nowrap;
 }
 
 .gradient-sub-row {
-  margin-top: -4px;
+  margin-top: -0.25rem;
 }
 </style>

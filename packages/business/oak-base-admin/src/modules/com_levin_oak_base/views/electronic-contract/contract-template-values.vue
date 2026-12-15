@@ -94,11 +94,11 @@ function updateValue(key: string, value: string) {
 <style scoped>
 .contract-template-values {
   display: grid;
-  gap: 8px;
+  gap: 0.5rem;
 }
 
 .contract-template-values__field {
   display: grid;
-  gap: 4px;
+  gap: 0.25rem;
 }
 </style>

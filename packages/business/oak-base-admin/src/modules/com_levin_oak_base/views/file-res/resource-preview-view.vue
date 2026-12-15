@@ -930,7 +930,7 @@ function getPreviewIcon(record: FileResourceRecord) {
       v-model:open="previewOpen"
       :footer="null"
       :title="previewRecord ? getRecordTitle(previewRecord) : '资源预览'"
-      width="min(960px, 88vw)"
+      width="min(60rem, 88vw)"
       @cancel="closePreview"
     >
       <div v-if="previewRecord" class="file-resource-preview__modal">
@@ -1006,7 +1006,7 @@ function getPreviewIcon(record: FileResourceRecord) {
       :confirm-loading="editorSaving"
       :mask-closable="false"
       :title="getEditorTitle()"
-      width="min(960px, 90vw)"
+      width="min(60rem, 90vw)"
       @cancel="closeEditor"
       @ok="submitEditor"
     >
@@ -1128,7 +1128,7 @@ function getPreviewIcon(record: FileResourceRecord) {
       :closable="!archiveRunning"
       :footer="null"
       title="打包下载"
-      width="560px"
+      width="35rem"
     >
       <div class="space-y-4">
         <Progress :percent="archivePercent" />
@@ -1155,7 +1155,7 @@ function getPreviewIcon(record: FileResourceRecord) {
 .file-resource-preview {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 0.75rem;
 }
 
 .file-resource-preview__toolbar,
@@ -1163,12 +1163,12 @@ function getPreviewIcon(record: FileResourceRecord) {
   align-items: center;
   background: hsl(var(--card));
   border: 1px solid hsl(var(--border));
-  border-radius: 8px;
+  border-radius: 0.5rem;
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 0.75rem;
   justify-content: space-between;
-  padding: 12px;
+  padding: 0.75rem;
 }
 
 .file-resource-preview__toolbar {
@@ -1181,7 +1181,7 @@ function getPreviewIcon(record: FileResourceRecord) {
   display: flex;
   flex-direction: column;
   flex: 1;
-  gap: 8px;
+  gap: 0.5rem;
   min-width: 0;
 }
 
@@ -1189,7 +1189,7 @@ function getPreviewIcon(record: FileResourceRecord) {
   align-items: center;
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 0.5rem;
   min-width: 0;
   width: 100%;
 }
@@ -1203,21 +1203,21 @@ function getPreviewIcon(record: FileResourceRecord) {
 }
 
 .file-resource-preview__input {
-  max-width: 220px;
-  min-width: 180px;
+  max-width: 13.75rem;
+  min-width: 11.25rem;
   width: 18vw;
 }
 
 .file-resource-preview__grid {
   display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fill, minmax(13.75rem, 1fr));
 }
 
 .file-resource-preview__card {
   background: hsl(var(--card));
   border: 1px solid hsl(var(--border));
-  border-radius: 8px;
+  border-radius: 0.5rem;
   cursor: pointer;
   min-width: 0;
   overflow: hidden;
@@ -1229,9 +1229,9 @@ function getPreviewIcon(record: FileResourceRecord) {
 }
 
 .file-resource-preview__checkbox {
-  left: 10px;
+  left: 0.625rem;
   position: absolute;
-  top: 10px;
+  top: 0.625rem;
   z-index: 2;
 }
 
@@ -1241,7 +1241,7 @@ function getPreviewIcon(record: FileResourceRecord) {
   background: hsl(var(--muted));
   color: hsl(var(--muted-foreground));
   display: flex;
-  font-size: 42px;
+  font-size: 2.625rem;
   justify-content: center;
   overflow: hidden;
 }
@@ -1255,23 +1255,23 @@ function getPreviewIcon(record: FileResourceRecord) {
 .file-resource-preview__play-badge {
   align-items: center;
   background: rgb(0 0 0 / 52%);
-  border-radius: 999px;
+  border-radius: 62.4375rem;
   color: #fff;
   display: inline-flex;
-  height: 40px;
+  height: 2.5rem;
   justify-content: center;
   left: 50%;
   position: absolute;
   top: 50%;
   transform: translate(-50%, -50%);
-  width: 40px;
+  width: 2.5rem;
 }
 
 .file-resource-preview__body {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px;
+  gap: 0.5rem;
+  padding: 0.75rem;
 }
 
 .file-resource-preview__title {
@@ -1285,7 +1285,7 @@ function getPreviewIcon(record: FileResourceRecord) {
 .file-resource-preview__meta,
 .file-resource-preview__path {
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
+  font-size: 0.75rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1298,13 +1298,13 @@ function getPreviewIcon(record: FileResourceRecord) {
   align-items: center;
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 0.375rem;
 }
 
 .file-resource-preview__actions {
   position: absolute;
-  right: 10px;
-  top: 10px;
+  right: 0.625rem;
+  top: 0.625rem;
 }
 
 .file-resource-preview__pagination {
@@ -1313,7 +1313,7 @@ function getPreviewIcon(record: FileResourceRecord) {
 
 .file-resource-preview__editor {
   display: grid;
-  gap: 0 16px;
+  gap: 0 1rem;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
@@ -1324,14 +1324,14 @@ function getPreviewIcon(record: FileResourceRecord) {
 .file-resource-preview__upload-row {
   align-items: center;
   display: grid;
-  gap: 8px;
+  gap: 0.5rem;
   grid-template-columns: minmax(0, 1fr) auto;
 }
 
 .file-resource-preview__upload-stack {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 0.5rem;
 }
 
 .file-resource-preview__image-upload-trigger {
@@ -1346,11 +1346,11 @@ function getPreviewIcon(record: FileResourceRecord) {
 .file-resource-preview__path-item {
   align-items: center;
   background: hsl(var(--muted));
-  border-radius: 6px;
+  border-radius: 0.375rem;
   display: grid;
-  gap: 8px;
+  gap: 0.5rem;
   grid-template-columns: minmax(0, 1fr) auto;
-  padding: 6px 8px;
+  padding: 0.375rem 0.5rem;
 }
 
 .file-resource-preview__path-item span {
@@ -1361,18 +1361,18 @@ function getPreviewIcon(record: FileResourceRecord) {
 
 .file-resource-preview__modal {
   display: grid;
-  gap: 16px;
-  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr) 17.5rem;
 }
 
 .file-resource-preview__viewer {
   align-items: center;
   background: hsl(var(--muted));
   border: 1px solid hsl(var(--border));
-  border-radius: 8px;
+  border-radius: 0.5rem;
   display: flex;
   justify-content: center;
-  min-height: 420px;
+  min-height: 26.25rem;
   overflow: hidden;
 }
 
@@ -1390,7 +1390,7 @@ function getPreviewIcon(record: FileResourceRecord) {
 }
 
 .file-resource-preview__viewer audio {
-  width: min(480px, 100%);
+  width: min(30rem, 100%);
 }
 
 .file-resource-preview__generic {
@@ -1398,25 +1398,25 @@ function getPreviewIcon(record: FileResourceRecord) {
   color: hsl(var(--muted-foreground));
   display: flex;
   flex-direction: column;
-  font-size: 16px;
-  gap: 12px;
+  font-size: 1rem;
+  gap: 0.75rem;
 }
 
 .file-resource-preview__generic svg {
-  font-size: 64px;
+  font-size: 4rem;
 }
 
 .file-resource-preview__detail {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 1rem;
   min-width: 0;
 }
 
 .file-resource-preview__detail dl {
   display: grid;
-  gap: 8px 12px;
-  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 0.5rem 0.75rem;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
   margin: 0;
 }
 
@@ -1431,16 +1431,16 @@ function getPreviewIcon(record: FileResourceRecord) {
 
 .file-resource-preview__failed {
   background: hsl(var(--muted));
-  border-radius: 8px;
-  max-height: 180px;
+  border-radius: 0.5rem;
+  max-height: 11.25rem;
   overflow: auto;
-  padding: 12px;
+  padding: 0.75rem;
 }
 
 .file-resource-preview__failed-item {
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
-  margin-top: 6px;
+  font-size: 0.75rem;
+  margin-top: 0.375rem;
   word-break: break-all;
 }
 
@@ -1468,7 +1468,7 @@ function getPreviewIcon(record: FileResourceRecord) {
   }
 
   .file-resource-preview__viewer {
-    min-height: 300px;
+    min-height: 18.75rem;
   }
 }
 </style>

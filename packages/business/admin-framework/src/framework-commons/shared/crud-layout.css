@@ -1,7 +1,7 @@
 /* 标准 CRUD 与专用列表共用分区和表头主题，避免业务页面复制样式。 */
 :where(.vben-crud-page, .vben-crud-layout) .vben-crud-section {
   min-width: 0;
-  padding: 16px;
+  padding: 1rem;
   background: hsl(var(--card));
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius);
@@ -9,16 +9,16 @@
 
 :where(.vben-crud-page, .vben-crud-layout)
   .vben-crud-section:has(.vben-crud-table) {
-  padding-bottom: 8px;
+  padding-bottom: 0.5rem;
 }
 
 /* 标准 CRUD 列表紧凑留白；工具栏高度仍随按钮和换行自适应。 */
 :where(.vben-crud-page) .vben-crud-list-section {
-  padding-top: 12px;
+  padding-top: 0.75rem;
 }
 
 :where(.vben-crud-page) .vben-crud-list-toolbar {
-  margin-bottom: 8px;
+  margin-bottom: 0.5rem;
 }
 
 :where(.vben-crud-page, .vben-crud-layout)
@@ -26,8 +26,8 @@
   .ant-table-thead
   > tr
   > th {
-  padding-top: 10px;
-  padding-bottom: 10px;
+  padding-top: 0.625rem;
+  padding-bottom: 0.625rem;
   font-weight: 500;
   white-space: nowrap;
   background: hsl(var(--muted));

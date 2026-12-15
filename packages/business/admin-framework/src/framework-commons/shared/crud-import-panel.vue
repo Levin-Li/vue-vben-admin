@@ -93,7 +93,7 @@ function getMappingFieldLabel(
     :mask-closable="false"
     :open="open"
     title="导入数据"
-    width="980px"
+    width="61.25rem"
     destroy-on-close
     @cancel="!importing && emit('update:open', false)"
   >
@@ -271,7 +271,7 @@ function getMappingFieldLabel(
   <Modal
     :open="consoleOpen"
     title="导入控制台"
-    width="860px"
+    width="53.75rem"
     :footer="null"
     @cancel="emit('update:consoleOpen', false)"
   >
@@ -295,10 +295,10 @@ function getMappingFieldLabel(
 <style scoped>
 .vben-crud-export-template-bar {
   display: flex;
-  gap: 8px;
+  gap: 0.5rem;
   align-items: center;
-  padding: 2px 0;
-  margin-bottom: 8px;
+  padding: 0.125rem 0;
+  margin-bottom: 0.5rem;
 }
 
 .vben-crud-export-template-select {
@@ -307,35 +307,35 @@ function getMappingFieldLabel(
 }
 
 .vben-crud-export-template-bar :deep(.ant-btn) {
-  min-height: 40px;
-  padding-inline: 14px;
-  font-size: 14px;
+  min-height: 2.5rem;
+  padding-inline: 0.875rem;
+  font-size: 0.875rem;
 }
 
 .vben-crud-export-template-select :deep(.ant-select-selector) {
-  min-height: 40px;
-  padding-inline: 10px;
+  min-height: 2.5rem;
+  padding-inline: 0.625rem;
 }
 
 .vben-crud-export-template-select :deep(.ant-select-selection-item),
 .vben-crud-export-template-select :deep(.ant-select-selection-placeholder),
 .vben-crud-export-template-select :deep(.ant-select-selection-search-input) {
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .vben-crud-import-modal {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 0.75rem;
 }
 
 .vben-crud-import-summary {
   display: flex;
-  gap: 8px;
+  gap: 0.5rem;
   align-items: center;
   min-width: 0;
-  padding: 8px 10px;
-  font-size: 12px;
+  padding: 0.5rem 0.625rem;
+  font-size: 0.75rem;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius);
 }
@@ -350,18 +350,18 @@ function getMappingFieldLabel(
 .vben-crud-import-mapping {
   display: flex;
   flex-direction: column;
-  max-height: 360px;
+  max-height: 22.5rem;
   overflow: auto;
 }
 
 .vben-crud-import-required-warning {
-  padding: 6px 0;
+  padding: 0.375rem 0;
   color: hsl(var(--destructive));
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .vben-crud-import-required-mark {
-  margin-right: 4px;
+  margin-right: 0.25rem;
   color: hsl(var(--destructive));
 }
 
@@ -369,28 +369,28 @@ function getMappingFieldLabel(
 .vben-crud-import-mapping-row {
   display: grid;
   grid-template-columns:
-    minmax(120px, 1fr) minmax(180px, 1.2fr)
-    minmax(120px, 0.8fr) minmax(140px, 1fr);
-  gap: 8px;
+    minmax(7.5rem, 1fr) minmax(11.25rem, 1.2fr)
+    minmax(7.5rem, 0.8fr) minmax(8.75rem, 1fr);
+  gap: 0.5rem;
   align-items: center;
 }
 
 .vben-crud-import-mapping-header {
-  padding: 4px 0 6px;
-  font-size: 12px;
+  padding: 0.25rem 0 0.375rem;
+  font-size: 0.75rem;
   color: hsl(var(--muted-foreground));
 }
 
 .vben-crud-import-mapping-row {
-  padding: 6px 0;
+  padding: 0.375rem 0;
 }
 
 .vben-crud-import-errors {
-  max-height: 140px;
-  padding: 8px 10px;
-  margin-top: 10px;
+  max-height: 8.75rem;
+  padding: 0.5rem 0.625rem;
+  margin-top: 0.625rem;
   overflow: auto;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: hsl(var(--destructive));
   background: hsl(var(--destructive) / 8%);
   border-radius: var(--radius);
@@ -399,17 +399,17 @@ function getMappingFieldLabel(
 .vben-crud-import-console-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
-  margin-bottom: 8px;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
 }
 
 .vben-crud-import-console {
-  min-height: 280px;
-  max-height: 520px;
-  padding: 12px;
+  min-height: 17.5rem;
+  max-height: 32.5rem;
+  padding: 0.75rem;
   margin: 0;
   overflow: auto;
-  font-size: 12px;
+  font-size: 0.75rem;
   line-height: 1.55;
   color: hsl(var(--foreground));
   white-space: pre-wrap;

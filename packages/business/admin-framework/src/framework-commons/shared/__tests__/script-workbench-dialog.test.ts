@@ -10,15 +10,15 @@ describe('script workbench dialog source', () => {
     );
 
     expect(source).toContain('wrap-class-name="script-workbench-dialog"');
-    expect(source).toContain("flex: '0 0 440px'");
-    expect(source).toContain("minWidth: '440px'");
+    expect(source).toContain("flex: '0 0 27.5rem'");
+    expect(source).toContain("minWidth: '27.5rem'");
     expect(source).toContain("height: `calc((${workbenchPaneHeight}) * 0.7)`");
     expect(source).toContain("height: `calc((${workbenchPaneHeight}) * 0.3)`");
-    expect(source).toContain("width: min(92vw, 1900px) !important");
+    expect(source).toContain("width: min(92vw, 118.75rem) !important");
     expect(source).toContain("max-height: 80vh");
     expect(source).toContain("flex: '0 0 12%'");
     expect(source).toContain("快捷操作");
-    expect(source).toContain('grid-cols-[112px_minmax(0,1fr)]');
+    expect(source).toContain('grid-cols-[7rem_minmax(0,1fr)]');
     expect(source).toContain('<Tooltip :title="variableLabel(variable)">');
     expect(source).toContain('testContext?: Record<string, any>');
     expect(source).toContain('function cloneTestContext()');

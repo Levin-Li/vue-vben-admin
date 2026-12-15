@@ -493,7 +493,7 @@ const channelTypes = [
     :mask-closable="false"
     :ok-button-props="{ disabled: searching || lookingUp || !canCreate }"
     :title="`快捷新增-${targetTitle}`"
-    :width="'min(1080px, calc(100vw - 32px))'"
+    :width="'min(67.5rem, calc(100vw - 2rem))'"
     ok-text="确认新增"
     @cancel="closeForm"
     @ok="submit"
@@ -691,8 +691,8 @@ const channelTypes = [
 }
 
 .quick-onboarding-form :deep(.ant-form-item-label) {
-  flex: 0 0 144px;
-  max-width: 144px;
+  flex: 0 0 9rem;
+  max-width: 9rem;
   white-space: normal;
 }
 

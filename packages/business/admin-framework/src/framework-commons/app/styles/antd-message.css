@@ -1,5 +1,5 @@
 .ant-message .ant-message-notice-content {
-  max-width: min(960px, calc(100vw - 64px));
+  max-width: min(60rem, calc(100vw - 4rem));
   white-space: normal;
   text-align: left;
   line-height: 1.6;
@@ -9,9 +9,9 @@
 .ant-message .ant-message-custom-content {
   display: inline-flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 0.5rem;
 }
 
 .ant-message .anticon {
-  margin-top: 3px;
+  margin-top: 0.1875rem;
 }

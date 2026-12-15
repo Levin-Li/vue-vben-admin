@@ -212,7 +212,7 @@ describe('资源授权保存属性组', () => {
     await flushPromises();
     expect(
       wrapper.findComponent({ name: 'PermissionModal' }).props('width'),
-    ).toBe('max(1080px, 85vw)');
+    ).toBe('min(calc(var(--admin-interface-viewport-width, 100vw) - 2rem), max(67.5rem, calc(var(--admin-interface-viewport-width, 100vw) * 0.85)))');
     expect(
       wrapper.findComponent({ name: 'PermissionModal' }).attributes('style'),
     ).toContain('max-width: none');

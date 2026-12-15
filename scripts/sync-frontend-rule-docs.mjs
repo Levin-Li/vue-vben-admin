@@ -200,7 +200,7 @@ export function syncPackageDocuments(
       : '';
   const interfaceScaleDocument =
     manifest.name === '@levin/admin-framework'
-      ? '\n\n界面大小的自动倍率和本地偏好见 [使用指南](docs/interface-scale.md)。'
+      ? '\n\n界面缩放与 REM 的设置和本地偏好见 [使用指南](docs/interface-scale.md)。'
       : '';
   const profileDocuments = {
     '@levin/admin-framework':

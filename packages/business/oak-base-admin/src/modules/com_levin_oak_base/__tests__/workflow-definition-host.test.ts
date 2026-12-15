@@ -441,7 +441,7 @@ describe('流程设计宿主的版本恢复', () => {
       required(
         wrapper
           .findAllComponents(Modal)
-          .find((item) => item.props('width') === 'calc(100vw - 32px)'),
+          .find((item) => item.props('width') === 'calc(var(--admin-interface-viewport-width, 100vw) - 2rem)'),
       ).props('open'),
     ).toBe(true);
     expect(api.create).toHaveBeenCalledWith({
@@ -484,7 +484,7 @@ describe('流程设计宿主的版本恢复', () => {
     const designer = required(
       wrapper
         .findAllComponents(Modal)
-        .find((item) => item.props('width') === 'calc(100vw - 32px)'),
+        .find((item) => item.props('width') === 'calc(var(--admin-interface-viewport-width, 100vw) - 2rem)'),
     );
     designer.vm.$emit('cancel');
     await flushPromises();
@@ -518,7 +518,7 @@ describe('流程设计宿主的版本恢复', () => {
     const designer = required(
       wrapper
         .findAllComponents(Modal)
-        .find((item) => item.props('width') === 'calc(100vw - 32px)'),
+        .find((item) => item.props('width') === 'calc(var(--admin-interface-viewport-width, 100vw) - 2rem)'),
     );
     designer.vm.$emit('cancel');
     await flushPromises();
@@ -564,7 +564,7 @@ describe('流程设计宿主的版本恢复', () => {
     const designer = required(
       wrapper
         .findAllComponents(Modal)
-        .find((item) => item.props('width') === 'calc(100vw - 32px)'),
+        .find((item) => item.props('width') === 'calc(var(--admin-interface-viewport-width, 100vw) - 2rem)'),
     );
     expect(designer.props('open')).toBe(false);
     await wrapper
@@ -576,7 +576,7 @@ describe('流程设计宿主的版本恢复', () => {
     expect(designer.props('footer')).toBeNull();
     expect(designer.props('destroyOnClose')).toBe(false);
     expect(designer.props('bodyStyle')).toMatchObject({
-      height: 'calc(100dvh - 104px)',
+      height: 'calc(var(--admin-interface-viewport-height, 100dvh) - 6.5rem)',
       overflow: 'auto',
     });
     const workbench = wrapper.findComponent({

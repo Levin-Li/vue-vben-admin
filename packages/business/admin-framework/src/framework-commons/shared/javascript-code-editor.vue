@@ -36,7 +36,7 @@ function buildExtensions() {
       '&': {
         backgroundColor: 'hsl(var(--input-background))',
         border: '1px solid hsl(var(--border))',
-        borderRadius: '6px',
+        borderRadius: '0.375rem',
         color: 'hsl(var(--foreground))',
         height: '100%',
         minHeight: '0',
@@ -44,7 +44,14 @@ function buildExtensions() {
       },
       '.cm-content': { caretColor: 'hsl(var(--foreground))', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' },
       '.cm-scroller': { overflow: 'auto' },
-      '.cm-gutters': { backgroundColor: 'hsl(var(--muted))', borderRight: '1px solid hsl(var(--border))', color: 'hsl(var(--muted-foreground))' },
+      '.cm-gutters': {
+        backgroundColor: 'hsl(var(--muted))',
+        color: 'hsl(var(--muted-foreground))',
+      },
+      // CodeMirror 浅色主题单独为前置行号区设置边框宽度。
+      '&.cm-editor .cm-gutters.cm-gutters-before': {
+        borderRight: '1px solid hsl(var(--border))',
+      },
       '.cm-activeLine': { backgroundColor: 'hsl(var(--accent))' },
       '.cm-activeLineGutter': { backgroundColor: 'hsl(var(--accent))' },
     }),

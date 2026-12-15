@@ -36,8 +36,15 @@ const mocks = vi.hoisted(() => ({
   refreshAuthBrand: vi.fn().mockResolvedValue(undefined),
   registerPreferencesUploadAction: vi.fn(() => vi.fn()),
   preferences: {
+    theme: { systemPreset: 'classic' },
+    tabbar: { backgroundColorCustom: false },
+    logo: {},
     app: {
       defaultHomePath: '/analytics',
+      contentRadiusTopLeft: 6,
+      contentRadiusTopRight: 6,
+      contentRadiusBottomLeft: 6,
+      contentRadiusBottomRight: 6,
       watermark: false,
       watermarkColor: 'gray',
       watermarkColorCustom: false,
@@ -133,6 +140,7 @@ vi.mock('@vben/layouts', () => ({
 
 vi.mock('@vben-core/foundation/preferences', () => ({
   preferences: mocks.preferences,
+  usePreferences: () => ({ isDark: { value: false } }),
 }));
 
 vi.mock('@vben/runtime/stores', () => ({

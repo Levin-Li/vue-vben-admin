@@ -242,7 +242,7 @@ async function saveProviders() {
     :mask-closable="false"
     ok-text="保存"
     :title="providerListTitle"
-    width="min(80vw, 1120px)"
+    width="min(80vw, 70rem)"
     @ok="saveProviders"
   >
     <Alert :message="selectedModeLabel" show-icon type="info" class="mb-3" />
@@ -250,7 +250,7 @@ async function saveProviders() {
       :columns="providerColumns"
       :data-source="editingProviders"
       :pagination="false"
-      :scroll="{ y: 'min(560px, calc(100vh - 360px))' }"
+      :scroll="{ y: 'min(35rem, calc(100vh - 22.5rem))' }"
       row-key="code"
       size="small"
     >

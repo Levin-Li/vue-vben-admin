@@ -11,7 +11,10 @@ const activeView = ref<'list' | 'preview'>('list');
 </script>
 
 <template>
-  <div class="file-resource-page">
+  <div
+    class="file-resource-page"
+    :class="{ 'file-resource-page--list': activeView === 'list' }"
+  >
     <div class="file-resource-page__switch">
       <Radio.Group v-model:value="activeView" button-style="solid">
         <Radio.Button value="list">列表</Radio.Button>
@@ -19,7 +22,11 @@ const activeView = ref<'list' | 'preview'>('list');
       </Radio.Group>
     </div>
 
-    <CrudPage v-if="activeView === 'list'" :config="fileResPageCrudConfig" />
+    <CrudPage
+      v-if="activeView === 'list'"
+      embedded
+      :config="fileResPageCrudConfig"
+    />
     <ResourcePreviewView v-else />
   </div>
 </template>
@@ -28,13 +35,18 @@ const activeView = ref<'list' | 'preview'>('list');
 .file-resource-page {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 0.75rem;
+}
+
+.file-resource-page--list {
+  height: var(--vben-content-height);
 }
 
 .file-resource-page__switch {
+  flex-shrink: 0;
   background: hsl(var(--card));
   border: 1px solid hsl(var(--border));
-  border-radius: 8px;
-  padding: 12px;
+  border-radius: 0.5rem;
+  padding: 0.75rem;
 }
 </style>

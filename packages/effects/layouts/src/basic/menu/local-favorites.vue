@@ -29,14 +29,13 @@ let observedMenuItem: Element | undefined;
 function observeMenuItemHeight() {
   const sidebar = favoritesSection.value?.closest('aside');
   if (!sidebar) return;
-  const candidates = sidebar.querySelectorAll('.vben-menu-item');
+  const candidates = sidebar.querySelectorAll<HTMLElement>('.vben-menu-item');
   const item = [...candidates].find((element) => {
-    const height = element.getBoundingClientRect().height;
-    return height > 0 && !element.closest('.local-favorites');
+    return element.offsetHeight > 0 && !element.closest('.local-favorites');
   });
   if (!item) return;
-  const height = item.getBoundingClientRect().height;
-  if (height > 0) menuItemHeight.value = height;
+  // CSS 变量需要布局高度，不能再次使用已包含全局 zoom 的可视高度。
+  menuItemHeight.value = item.offsetHeight;
   if (item !== observedMenuItem) {
     if (observedMenuItem) menuResizeObserver?.unobserve(observedMenuItem);
     observedMenuItem = item;
@@ -333,25 +332,25 @@ function reorder(path: string, target: string) {
 <style scoped>
 /* 本地收藏采用独立卡片，操作可通过键盘聚焦。 */
 .local-favorites {
-  padding: 4px 8px 5px;
+  padding: 0.25rem 0.5rem 0.3125rem;
   color: hsl(var(--foreground));
   font-size: var(--font-size-sidebar-menu);
 }
 .local-favorites__heading {
   display: flex;
-  min-height: 52px;
+  min-height: 3.25rem;
   align-items: center;
   justify-content: space-between;
-  padding: 8px;
+  padding: 0.5rem;
   font-weight: 600;
   border: 1px solid hsl(var(--foreground) / 13%);
-  border-radius: 10px;
+  border-radius: 0.625rem;
   background: hsl(var(--foreground) / 6%);
 }
 .local-favorites__title {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 0.625rem;
   min-width: 0;
   font-size: calc(var(--font-size-sidebar-menu) * 1.1);
   font-weight: 600;
@@ -359,20 +358,20 @@ function reorder(path: string, target: string) {
 }
 .local-favorites__title-icon {
   display: grid;
-  width: 32px;
-  height: 32px;
+  width: 2rem;
+  height: 2rem;
   flex-shrink: 0;
   place-items: center;
-  border-radius: 8px;
+  border-radius: 0.5rem;
   background: hsl(var(--foreground) / 12%);
-  font-size: 19px;
+  font-size: 1.1875rem;
   font-weight: 400;
 }
 .local-favorites__heading button,
 .local-favorites__actions button {
   cursor: pointer;
-  border-radius: 4px;
-  padding: 2px 5px;
+  border-radius: 0.25rem;
+  padding: 0.125rem 0.3125rem;
 }
 .local-favorites__heading button:hover,
 .local-favorites__actions button:hover:not(:disabled) {
@@ -380,26 +379,26 @@ function reorder(path: string, target: string) {
 }
 .local-favorites__empty,
 .local-favorites__error {
-  padding: 4px 8px;
+  padding: 0.25rem 0.5rem;
   opacity: 0.7;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 /* 空收藏提示与收藏项保持相同高度，并在两个方向居中。 */
 .local-favorites__empty {
   display: flex;
-  min-height: calc(var(--favorite-menu-height, 42px) + 8px);
+  min-height: calc(var(--favorite-menu-height, 2.625rem) + 0.5rem);
   align-items: center;
   justify-content: center;
-  margin: 7px 0 2px;
+  margin: 0.4375rem 0 0.125rem;
   text-align: center;
 }
 .local-favorites__item {
   display: flex;
   align-items: center;
   /* 在普通菜单项当前实际高度基础上增加 8px。 */
-  min-height: calc(var(--favorite-menu-height, 42px) + 8px);
-  margin: 7px 0 2px 14px;
-  border-radius: 8px;
+  min-height: calc(var(--favorite-menu-height, 2.625rem) + 0.5rem);
+  margin: 0.4375rem 0 0.125rem 0.875rem;
+  border-radius: 0.5rem;
   background: transparent;
 }
 .local-favorites__item:hover,
@@ -418,31 +417,31 @@ function reorder(path: string, target: string) {
   flex: 1;
   min-width: 0;
   align-items: center;
-  gap: 2px;
-  padding-right: 4px;
+  gap: 0.125rem;
+  padding-right: 0.25rem;
 }
 .local-favorites__editor input {
   flex: 1;
   min-width: 0;
-  padding: 4px 6px;
+  padding: 0.25rem 0.375rem;
   color: hsl(var(--foreground));
   background: hsl(var(--background));
   border: 1px solid hsl(var(--primary));
-  border-radius: 4px;
+  border-radius: 0.25rem;
 }
 .local-favorites__editor button {
-  padding: 2px 5px;
+  padding: 0.125rem 0.3125rem;
   cursor: pointer;
 }
 .local-favorites__link {
   flex: 1;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 0.5rem;
   min-width: 0;
   text-align: left;
   cursor: pointer;
-  padding-left: 8px;
+  padding-left: 0.5rem;
 }
 .local-favorites__link span {
   overflow: hidden;
@@ -451,14 +450,14 @@ function reorder(path: string, target: string) {
 }
 .local-favorites__icon {
   flex-shrink: 0;
-  width: 16px;
-  height: 16px;
+  width: 1rem;
+  height: 1rem;
 }
 .local-favorites__actions {
   display: grid;
   grid-auto-flow: column;
-  grid-template-rows: repeat(2, 22px);
-  grid-auto-columns: 22px;
+  grid-template-rows: repeat(2, 1.375rem);
+  grid-auto-columns: 1.375rem;
   opacity: 0;
 }
 .local-favorites__item:hover .local-favorites__actions,

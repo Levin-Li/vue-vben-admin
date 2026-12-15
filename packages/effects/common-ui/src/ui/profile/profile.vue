@@ -44,7 +44,7 @@ const secondaryAccount = computed(() => {
     >
       <Card
         data-testid="profile-navigation"
-        class="w-full min-w-0 shrink-0 md:w-[clamp(220px,22vw,280px)]"
+        class="w-full min-w-0 shrink-0 md:w-[clamp(13.75rem,22vw,17.5rem)]"
       >
         <div
           class="mt-4 flex flex-col items-center justify-center gap-2 px-4 md:h-40 md:gap-4"

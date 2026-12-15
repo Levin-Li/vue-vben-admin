@@ -64,6 +64,20 @@ describe('preferences', () => {
     expect(preferences).toEqual(defaultPreferences);
   });
 
+  it('旧偏好缺省正文下限，越界输入限幅且不影响基础字号', async () => {
+    await preferenceManager.initPreferences({
+      namespace: 'oldFontSettings',
+      overrides: { theme: { fontSize: 18 } },
+    });
+    const theme = () => preferenceManager.getPreferences().theme;
+    expect(theme().antBodyMin).toBe(14);
+    preferenceManager.updatePreferences({ theme: { antBodyMin: 17.6 } });
+    expect(theme().antBodyMin).toBe(18);
+    preferenceManager.updatePreferences({ theme: { antBodyMin: 9 } });
+    expect(theme().antBodyMin).toBe(14);
+    expect(theme().fontSize).toBe(18);
+  });
+
   it('initializes preferences with overrides', async () => {
     const overrides: any = {
       app: {
@@ -143,22 +157,22 @@ describe('preferences', () => {
     const { style } = document.documentElement;
     expect(style.getPropertyValue('--font-size-base')).toBe('18px');
     expect(style.getPropertyValue('--font-size-heading')).toBe(
-      'calc(18px * 1.25)',
+      'calc(1rem * 1.25)',
     );
     expect(style.getPropertyValue('--font-size-sidebar-menu')).toBe(
-      'calc(18px * 0.8)',
+      'calc(1rem * 0.8)',
     );
     expect(style.getPropertyValue('--font-size-header-menu')).toBe(
-      'calc(18px * 1.1)',
+      'calc(1rem * 1.1)',
     );
     expect(style.getPropertyValue('--font-size-tabbar')).toBe(
-      'calc(18px * 1.2)',
+      'calc(1rem * 1.2)',
     );
     expect(style.getPropertyValue('--font-size-breadcrumb')).toBe(
-      'calc(18px * 0.9)',
+      'calc(1rem * 0.9)',
     );
     expect(style.getPropertyValue('--font-size-footer')).toBe(
-      'calc(18px * 1.05)',
+      'calc(1rem * 1.05)',
     );
     expect(style.getPropertyValue('--menu-font-size')).toBe(
       'var(--font-size-sidebar-menu)',
@@ -177,7 +191,7 @@ describe('preferences', () => {
       document.documentElement.style.getPropertyValue(
         '--font-size-header-menu',
       ),
-    ).toBe('calc(16px * 1.5)');
+    ).toBe('calc(1rem * 1.5)');
   });
 
   it('applies custom footer backgrounds through preference manager', () => {
@@ -250,10 +264,10 @@ describe('preferences', () => {
       document.documentElement.style.getPropertyValue(
         '--footer-radius-top-left',
       ),
-    ).toBe('8px');
+    ).toBe('0.5rem');
     expect(
       document.documentElement.style.getPropertyValue('--footer-margin-bottom'),
-    ).toBe('6px');
+    ).toBe('0.375rem');
   });
 
   it('updates semi dark area colors correctly', () => {

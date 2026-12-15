@@ -66,7 +66,7 @@ const draft = reactive<PayWayItemValue>({
   rate: undefined,
   title: '',
 });
-const editorModalStyle = { maxWidth: 'min(80vw, 720px)' };
+const editorModalStyle = { maxWidth: 'min(80vw, 45rem)' };
 
 const logoFileList = computed<UploadFile[]>(() => {
   const logo = draft.logo?.trim();
@@ -353,7 +353,7 @@ onMounted(async () => {
       name="payChannelPayWayItemEdit"
       data-form-id="pay-channel-pay-way-item-edit"
       data-form-name="新增或编辑支付方式"
-      class="w-[560px] max-w-full"
+      class="w-[35rem] max-w-full"
       layout="vertical"
     >
       <div class="grid grid-cols-1 gap-x-4 sm:grid-cols-2">

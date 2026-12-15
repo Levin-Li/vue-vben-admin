@@ -7,6 +7,7 @@ import {
 } from '@vben-core/foundation/shared/color';
 import { updateCSSVariables as executeUpdateCSSVariables } from '@vben-core/foundation/shared/utils';
 
+import { toDesignRem, toFixedPx } from '../shared/utils/design-length';
 import { resolveBackgroundColor } from './background-color';
 import { BUILT_IN_THEME_PRESETS } from './constants';
 
@@ -84,7 +85,7 @@ function updateCSSVariables(preferences: Preferences) {
   // 更新字体大小
   if (Reflect.has(theme, 'fontSize')) {
     const fontSize = theme.fontSize;
-    const headingFontSizeScale = theme.headingFontSizeScale ?? 1.25;
+    const headingFontSizeScale = theme.headingFontSizeScale ?? 1.125;
     const sidebarMenuFontSizeScale = theme.sidebarMenuFontSizeScale ?? 0.875;
     const headerMenuFontSizeScale = theme.headerMenuFontSizeScale ?? 0.875;
     const tabbarFontSizeScale = theme.tabbarFontSizeScale ?? 0.875;
@@ -93,31 +94,31 @@ function updateCSSVariables(preferences: Preferences) {
 
     document.documentElement.style.setProperty(
       '--font-size-base',
-      `${fontSize}px`,
+      toFixedPx(fontSize),
     );
     document.documentElement.style.setProperty(
       '--font-size-heading',
-      `calc(${fontSize}px * ${headingFontSizeScale})`,
+      `calc(1rem * ${headingFontSizeScale})`,
     );
     document.documentElement.style.setProperty(
       '--font-size-sidebar-menu',
-      `calc(${fontSize}px * ${sidebarMenuFontSizeScale})`,
+      `calc(1rem * ${sidebarMenuFontSizeScale})`,
     );
     document.documentElement.style.setProperty(
       '--font-size-header-menu',
-      `calc(${fontSize}px * ${headerMenuFontSizeScale})`,
+      `calc(1rem * ${headerMenuFontSizeScale})`,
     );
     document.documentElement.style.setProperty(
       '--font-size-tabbar',
-      `calc(${fontSize}px * ${tabbarFontSizeScale})`,
+      `calc(1rem * ${tabbarFontSizeScale})`,
     );
     document.documentElement.style.setProperty(
       '--font-size-breadcrumb',
-      `calc(${fontSize}px * ${breadcrumbFontSizeScale})`,
+      `calc(1rem * ${breadcrumbFontSizeScale})`,
     );
     document.documentElement.style.setProperty(
       '--font-size-footer',
-      `calc(${fontSize}px * ${footerFontSizeScale})`,
+      `calc(1rem * ${footerFontSizeScale})`,
     );
     document.documentElement.style.setProperty(
       '--menu-font-size',
@@ -137,7 +138,11 @@ function updateCSSVariables(preferences: Preferences) {
     'custom-table-row-hover',
     !isDarkTheme(theme.mode) && theme.tableRowHoverColorCustom === true,
   );
-  if (!isDarkTheme(theme.mode) && theme.tableRowHoverColorCustom && theme.tableRowHoverColor) {
+  if (
+    !isDarkTheme(theme.mode) &&
+    theme.tableRowHoverColorCustom &&
+    theme.tableRowHoverColor
+  ) {
     root.style.setProperty(
       '--custom-table-row-hover-color',
       theme.tableRowHoverColor,
@@ -154,26 +159,18 @@ function updateFooterBackgroundVariable(preferences: Preferences) {
   const root = document.documentElement;
   const footer = preferences.footer;
 
-  setOptionalPixelVariable(root, '--footer-margin-top', footer.marginTop);
-  setOptionalPixelVariable(root, '--footer-margin-right', footer.marginRight);
-  setOptionalPixelVariable(root, '--footer-margin-bottom', footer.marginBottom);
-  setOptionalPixelVariable(root, '--footer-margin-left', footer.marginLeft);
-  setOptionalPixelVariable(
-    root,
-    '--footer-radius-top-left',
-    footer.radiusTopLeft,
-  );
-  setOptionalPixelVariable(
-    root,
-    '--footer-radius-top-right',
-    footer.radiusTopRight,
-  );
-  setOptionalPixelVariable(
+  setOptionalLength(root, '--footer-margin-top', footer.marginTop);
+  setOptionalLength(root, '--footer-margin-right', footer.marginRight);
+  setOptionalLength(root, '--footer-margin-bottom', footer.marginBottom);
+  setOptionalLength(root, '--footer-margin-left', footer.marginLeft);
+  setOptionalLength(root, '--footer-radius-top-left', footer.radiusTopLeft);
+  setOptionalLength(root, '--footer-radius-top-right', footer.radiusTopRight);
+  setOptionalLength(
     root,
     '--footer-radius-bottom-right',
     footer.radiusBottomRight,
   );
-  setOptionalPixelVariable(
+  setOptionalLength(
     root,
     '--footer-radius-bottom-left',
     footer.radiusBottomLeft,
@@ -193,13 +190,13 @@ function updateFooterBackgroundVariable(preferences: Preferences) {
   );
 }
 
-function setOptionalPixelVariable(
+function setOptionalLength(
   root: HTMLElement,
   name: string,
   value: number | undefined,
 ) {
-  if (Number.isFinite(value)) {
-    root.style.setProperty(name, `${value}px`);
+  if (value !== undefined && Number.isFinite(value)) {
+    root.style.setProperty(name, toDesignRem(value));
     return;
   }
 

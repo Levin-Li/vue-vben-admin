@@ -12,7 +12,32 @@ import {
 } from '@vben-core/foundation/shared/constants';
 import { getElementVisibleRect } from '@vben-core/foundation/shared/utils';
 
-import { useCssVar, useDebounceFn } from '@vueuse/core';
+import {
+  createSharedComposable,
+  useCssVar,
+  useDebounceFn,
+  useEventListener,
+  useMutationObserver,
+} from '@vueuse/core';
+
+// 共享浏览器解析后的字号。根 zoom 不包含在 font-size 中，不能再次乘入布局计算。
+export const useEffectiveRootFontSize = createSharedComposable(() => {
+  const size = ref(16);
+  if (typeof document !== 'undefined') {
+    const root = document.documentElement;
+    const read = () => {
+      const value = Number.parseFloat(getComputedStyle(root).fontSize);
+      if (value > 0 && Number.isFinite(value)) size.value = value;
+    };
+    read();
+    useEventListener(window, 'resize', read);
+    useMutationObserver(root, read, {
+      attributes: true,
+      attributeFilter: ['style', 'class', 'data-admin-rem-adaptive'],
+    });
+  }
+  return computed(() => size.value);
+});
 
 /**
  * @zh_CN content style
@@ -86,7 +111,7 @@ export function useLayoutHeaderStyle() {
 
   return {
     getLayoutHeaderHeight: () => {
-      return Number.parseInt(`${headerHeight.value}`, 10);
+      return Number.parseFloat(headerHeight.value ?? '0');
     },
     setLayoutHeaderHeight: (height: number) => {
       headerHeight.value = `${height}px`;
@@ -99,7 +124,7 @@ export function useLayoutFooterStyle() {
 
   return {
     getLayoutFooterHeight: () => {
-      return Number.parseInt(`${footerHeight.value}`, 10);
+      return Number.parseFloat(footerHeight.value ?? '0');
     },
     setLayoutFooterHeight: (height: number) => {
       footerHeight.value = `${height}px`;

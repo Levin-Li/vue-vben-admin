@@ -298,7 +298,7 @@ watch(treeRows, (data) => {
 <template>
   <Modal
     v-model:open="openProxy"
-    :body-style="{ maxHeight: 'calc(100vh - 220px)', overflowY: 'auto' }"
+    :body-style="{ maxHeight: 'calc(100vh - 13.75rem)', overflowY: 'auto' }"
     :confirm-loading="loading"
     :mask-closable="false"
     :ok-button-props="{ disabled: selectedLanguageRows.length === 0 }"
@@ -423,23 +423,23 @@ watch(treeRows, (data) => {
 
 <style scoped>
 .sync-i18n-label-tree-grid :deep(.vxe-grid) {
-  border-radius: 8px;
+  border-radius: 0.5rem;
 }
 
 .sync-i18n-label-option-header {
   align-items: center;
   display: inline-flex;
-  gap: 4px;
+  gap: 0.25rem;
   white-space: nowrap;
 }
 
 .sync-i18n-label-context-field {
   display: grid;
-  gap: 6px;
+  gap: 0.375rem;
 }
 
 .sync-i18n-label-context-field > span {
-  font-size: 13px;
+  font-size: 0.8125rem;
   line-height: 1.3;
 }
 </style>

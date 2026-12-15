@@ -1,0 +1,1087 @@
+原文件	原行	原列	原值	处理结论	新值或现位置	依据	核对方式
+apps/bootstrap-app/src/demo-infrastructure-extensions.ts	15	26	120px	保留类名或指令	15:26	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+apps/bootstrap-app/src/demo-infrastructure-extensions.ts	15	98	11px	保留类名或指令	15:98	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/foundation/src/vendor/composables/use-layout-style.ts	31	54	}px	固定或实测	31:54	可见区域、缩放比及边距来自 DOM；头尾高度来自布局换算	源码位置与保留值复核
+packages/@core/foundation/src/vendor/composables/use-layout-style.ts	32	50	}px	固定或实测	32:50	可见区域、缩放比及边距来自 DOM；头尾高度来自布局换算	源码位置与保留值复核
+packages/@core/foundation/src/vendor/composables/use-layout-style.ts	34	48	}px	固定或实测	34:48	可见区域、缩放比及边距来自 DOM；头尾高度来自布局换算	源码位置与保留值复核
+packages/@core/foundation/src/vendor/composables/use-layout-style.ts	35	52	}px	固定或实测	35:52	可见区域、缩放比及边距来自 DOM；头尾高度来自布局换算	源码位置与保留值复核
+packages/@core/foundation/src/vendor/composables/use-layout-style.ts	60	111	}px	固定或实测	60:111	可见区域、缩放比及边距来自 DOM；头尾高度来自布局换算	源码位置与保留值复核
+packages/@core/foundation/src/vendor/composables/use-layout-style.ts	61	80	}px	固定或实测	61:80	可见区域、缩放比及边距来自 DOM；头尾高度来自布局换算	源码位置与保留值复核
+packages/@core/foundation/src/vendor/composables/use-layout-style.ts	92	37	}px	已缩放	92:37	可见区域、缩放比及边距来自 DOM；头尾高度来自布局换算	源码位置与保留值复核
+packages/@core/foundation/src/vendor/composables/use-layout-style.ts	105	37	}px	已缩放	105:37	可见区域、缩放比及边距来自 DOM；头尾高度来自布局换算	源码位置与保留值复核
+packages/@core/foundation/src/vendor/composables/use-scroll-lock.ts	19	57	}px	固定或实测	19:57	滚动条实际宽度用于锁滚动补偿	源码位置与保留值复核
+packages/@core/foundation/src/vendor/composables/use-scroll-lock.ts	29	52	}px	固定或实测	29:52	滚动条实际宽度用于锁滚动补偿	源码位置与保留值复核
+packages/@core/foundation/src/vendor/design/css/global.css	21	38	16px	保留基准	21:38	根字号不依赖自身 rem	源码位置与保留值复核
+packages/@core/foundation/src/vendor/design/css/global.css	92	23	1000px	非样式	92:23	注释不参与渲染	源码位置与保留值复核
+packages/@core/foundation/src/vendor/design/css/global.css	103	17	10px	保留类名或指令	103:17	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/foundation/src/vendor/design/css/global.css	103	26	10px	保留类名或指令	103:26	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/foundation/src/vendor/design/css/global.css	134	50	1px	保留类名或指令	134:50	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/foundation/src/vendor/design/css/global.css	189	30	1px	固定像素	189:30	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/@core/foundation/src/vendor/design/css/nprogress.css	7	52	2px	保留类名或指令	7:52	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/foundation/src/vendor/design/css/nprogress.css	12	43	100px	保留类名或指令	12:43	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/foundation/src/vendor/design/css/nprogress.css	27	72	2px	保留类名或指令	27:72	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/foundation/src/vendor/design/design-tokens/dark.css	96	21	16px	保留基准	96:21	根字号不依赖自身 rem	源码位置与保留值复核
+packages/@core/foundation/src/vendor/design/design-tokens/default.css	95	21	16px	保留基准	95:21	根字号不依赖自身 rem	源码位置与保留值复核
+packages/@core/foundation/src/vendor/preferences/migrate-sidebar-preferences.ts	41	22	12px	非样式	41:22	注释不参与渲染	源码位置与保留值复核
+packages/@core/foundation/src/vendor/shared/utils/design-length.ts	15	18	}px	固定或实测	15:18	固定 CSS 像素输出函数	源码位置与保留值复核
+packages/@core/foundation/src/vendor/shared/utils/dom.ts	72	27	9999px	固定像素	72:27	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/@core/ui/src/vendor/form/form-render/form-field.vue	90	29	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/@core/ui/src/vendor/form/form-render/form-field.vue	327	48	1px	保留类名或指令	327:48	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/ui/src/vendor/form/form-render/form-label.vue	24	38	2px	保留类名或指令	24:38	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/ui/src/vendor/form/form-render/form-label.vue	29	44	2px	保留类名或指令	29:44	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/ui/src/vendor/layout/components/layout-content.vue	80	46	}px	已缩放	80:46	内容区由上游 layoutSize 换算，含布局偏移	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-content.vue	95	35	}px	已缩放	95:35	内容区由上游 layoutSize 换算，含布局偏移	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-content.vue	95	55	}px	已缩放	95:55	内容区由上游 layoutSize 换算，含布局偏移	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-content.vue	95	78	}px	已缩放	95:78	内容区由上游 layoutSize 换算，含布局偏移	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-content.vue	95	100	}px	已缩放	95:100	内容区由上游 layoutSize 换算，含布局偏移	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-content.vue	96	24	}px	已缩放	96:24	内容区由上游 layoutSize 换算，含布局偏移	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-content.vue	97	34	}px	已缩放	97:34	内容区由上游 layoutSize 换算，含布局偏移	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-content.vue	98	61	}px	已缩放	98:61	内容区由上游 layoutSize 换算，含布局偏移	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-content.vue	99	63	}px	已缩放	99:63	内容区由上游 layoutSize 换算，含布局偏移	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-content.vue	100	40	}px	已缩放	100:40	内容区由上游 layoutSize 换算，含布局偏移	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-footer.vue	55	38	0px	固定像素	55:38	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-footer.vue	55	74	0px	固定像素	55:74	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-footer.vue	55	113	0px	固定像素	55:113	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-footer.vue	55	151	0px	固定像素	55:151	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-footer.vue	67	22	}px	已缩放	67:22	底栏高度已换算；变量中的零仅为缺省值	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-footer.vue	68	42	0px	固定像素	68:42	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-footer.vue	69	46	0px	固定像素	69:46	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-footer.vue	70	55	0px	固定像素	70:55	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-footer.vue	70	73	}px	已缩放	70:73	底栏高度已换算；变量中的零仅为缺省值	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-footer.vue	71	44	0px	固定像素	71:44	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-footer.vue	73	55	0px	固定像素	73:55	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-footer.vue	73	89	0px	固定像素	73:89	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-header.vue	129	22	}px	已缩放	129:22	顶栏的尺寸、圆角、边距已在布局入口换算	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-header.vue	137	35	}px	已缩放	137:35	顶栏的尺寸、圆角、边距已在布局入口换算	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-header.vue	137	55	}px	已缩放	137:55	顶栏的尺寸、圆角、边距已在布局入口换算	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-header.vue	137	78	}px	已缩放	137:78	顶栏的尺寸、圆角、边距已在布局入口换算	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-header.vue	137	100	}px	已缩放	137:100	顶栏的尺寸、圆角、边距已在布局入口换算	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-header.vue	138	51	}px	已缩放	138:51	顶栏的尺寸、圆角、边距已在布局入口换算	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-header.vue	139	35	}px	已缩放	139:35	顶栏的尺寸、圆角、边距已在布局入口换算	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-header.vue	139	52	}px	已缩放	139:52	顶栏的尺寸、圆角、边距已在布局入口换算	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-header.vue	140	32	}px	已缩放	140:32	顶栏的尺寸、圆角、边距已在布局入口换算	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-header.vue	141	34	}px	已缩放	141:34	顶栏的尺寸、圆角、边距已在布局入口换算	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-header.vue	142	30	}px	已缩放	142:30	顶栏的尺寸、圆角、边距已在布局入口换算	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-header.vue	149	58	}px	动态换算	移动端 2.5rem，桌面已换算	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/@core/ui/src/vendor/layout/components/layout-sidebar.vue	294	64	}px	已缩放	294:64	侧栏和折叠区域已换算，偏移相加后直接写入	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-sidebar.vue	295	40	}px	已缩放	295:40	侧栏和折叠区域已换算，偏移相加后直接写入	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-sidebar.vue	296	32	}px	已缩放	296:32	侧栏和折叠区域已换算，偏移相加后直接写入	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-sidebar.vue	297	34	}px	已缩放	297:34	侧栏和折叠区域已换算，偏移相加后直接写入	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-sidebar.vue	298	30	}px	已缩放	298:30	侧栏和折叠区域已换算，偏移相加后直接写入	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-sidebar.vue	306	35	}px	已缩放	306:35	侧栏和折叠区域已换算，偏移相加后直接写入	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-sidebar.vue	306	55	}px	已缩放	306:55	侧栏和折叠区域已换算，偏移相加后直接写入	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-sidebar.vue	306	78	}px	已缩放	306:78	侧栏和折叠区域已换算，偏移相加后直接写入	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-sidebar.vue	306	100	}px	已缩放	306:100	侧栏和折叠区域已换算，偏移相加后直接写入	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-sidebar.vue	354	35	}px	已缩放	354:35	侧栏和折叠区域已换算，偏移相加后直接写入	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-sidebar.vue	354	55	}px	已缩放	354:55	侧栏和折叠区域已换算，偏移相加后直接写入	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-sidebar.vue	354	78	}px	已缩放	354:78	侧栏和折叠区域已换算，偏移相加后直接写入	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-sidebar.vue	354	100	}px	已缩放	354:100	侧栏和折叠区域已换算，偏移相加后直接写入	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-sidebar.vue	355	64	}px	已缩放	355:64	侧栏和折叠区域已换算，偏移相加后直接写入	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-sidebar.vue	356	43	}px	已缩放	356:43	侧栏和折叠区域已换算，偏移相加后直接写入	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-sidebar.vue	357	40	}px	已缩放	357:40	侧栏和折叠区域已换算，偏移相加后直接写入	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-sidebar.vue	358	32	}px	已缩放	358:32	侧栏和折叠区域已换算，偏移相加后直接写入	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-sidebar.vue	359	34	}px	已缩放	359:34	侧栏和折叠区域已换算，偏移相加后直接写入	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-sidebar.vue	360	18	0px	固定像素	360:18	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-sidebar.vue	361	35	}px	已缩放	361:35	侧栏和折叠区域已换算，偏移相加后直接写入	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-sidebar.vue	374	32	}px	已缩放	374:32	侧栏和折叠区域已换算，偏移相加后直接写入	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-sidebar.vue	381	67	}px	已缩放	381:67	侧栏和折叠区域已换算，偏移相加后直接写入	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-sidebar.vue	393	57	}px	已缩放	393:57	侧栏和折叠区域已换算，偏移相加后直接写入	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-sidebar.vue	395	52	}px	已缩放	395:52	侧栏和折叠区域已换算，偏移相加后直接写入	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-sidebar.vue	405	32	}px	已缩放	405:32	侧栏和折叠区域已换算，偏移相加后直接写入	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-sidebar.vue	418	5	}px	已缩放	418:5	侧栏和折叠区域已换算，偏移相加后直接写入	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-sidebar.vue	419	52	}px	已缩放	419:52	侧栏和折叠区域已换算，偏移相加后直接写入	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-sidebar.vue	425	42	}px	已缩放	425:42	侧栏和折叠区域已换算，偏移相加后直接写入	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-sidebar.vue	432	35	0px	固定像素	432:35	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-sidebar.vue	432	50	}px	已缩放	432:50	侧栏和折叠区域已换算，偏移相加后直接写入	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-sidebar.vue	437	34	}px	已缩放	437:34	侧栏和折叠区域已换算，偏移相加后直接写入	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-sidebar.vue	446	11	}px	已缩放	446:11	侧栏和折叠区域已换算，偏移相加后直接写入	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-sidebar.vue	447	59	}px	已缩放	447:59	侧栏和折叠区域已换算，偏移相加后直接写入	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-sidebar.vue	451	31	0px	固定像素	451:31	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-tabbar.vue	85	48	}px	已缩放	85:48	标签栏高度与布局偏移已由布局入口计算	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-tabbar.vue	86	50	}px	已缩放	86:50	标签栏高度与布局偏移已由布局入口计算	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-tabbar.vue	91	42	}px	已缩放	91:42	标签栏高度与布局偏移已由布局入口计算	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-tabbar.vue	92	44	}px	已缩放	92:44	标签栏高度与布局偏移已由布局入口计算	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-tabbar.vue	95	22	}px	已缩放	95:22	标签栏高度与布局偏移已由布局入口计算	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-tabbar.vue	96	34	}px	已缩放	96:34	标签栏高度与布局偏移已由布局入口计算	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-tabbar.vue	97	49	}px	已缩放	97:49	标签栏高度与布局偏移已由布局入口计算	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-tabbar.vue	98	32	}px	已缩放	98:32	标签栏高度与布局偏移已由布局入口计算	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-tabbar.vue	99	28	}px	已缩放	99:28	标签栏高度与布局偏移已由布局入口计算	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/components/layout-tabbar.vue	100	63	}px	已缩放	100:63	标签栏高度与布局偏移已由布局入口计算	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/vben-layout.vue	316	7	}px	已缩放	316:7	布局占位累加已换算的各区域长度	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/vben-layout.vue	321	75	}px	已缩放	321:75	布局占位累加已换算的各区域长度	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/vben-layout.vue	322	70	}px	已缩放	322:70	布局占位累加已换算的各区域长度	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/vben-layout.vue	363	29	}px	已缩放	363:29	布局占位累加已换算的各区域长度	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/vben-layout.vue	363	60	0px	固定像素	363:60	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/vben-layout.vue	363	95	0px	固定像素	363:95	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/vben-layout.vue	364	10	0px	固定像素	364:10	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/vben-layout.vue	389	69	}px	已缩放	389:69	布局占位累加已换算的各区域长度	源码位置与保留值复核
+packages/@core/ui/src/vendor/layout/vben-layout.vue	394	40	}px	已缩放	394:40	布局占位累加已换算的各区域长度	源码位置与保留值复核
+packages/@core/ui/src/vendor/menu/components/collapse-transition.vue	51	44	}px	固定或实测	51:44	折叠过渡读取 scrollHeight	源码位置与保留值复核
+packages/@core/ui/src/vendor/menu/components/collapse-transition.vue	63	48	}px	固定或实测	63:48	折叠过渡读取 scrollHeight	源码位置与保留值复核
+packages/@core/ui/src/vendor/menu/components/menu-badge.vue	52	81	10px	保留类名或指令	52:81	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/ui/src/vendor/menu/components/menu-indicator.ts	9	34	}px	固定或实测	9:34	菜单高亮来自 DOM 矩形与定位坐标差	源码位置与保留值复核
+packages/@core/ui/src/vendor/menu/components/menu-indicator.ts	10	36	}px	固定或实测	10:36	菜单高亮来自 DOM 矩形与定位坐标差	源码位置与保留值复核
+packages/@core/ui/src/vendor/menu/components/menu-indicator.ts	12	63	}px	固定或实测	12:63	菜单高亮来自 DOM 矩形与定位坐标差	源码位置与保留值复核
+packages/@core/ui/src/vendor/menu/components/menu-indicator.ts	12	102	}px	固定或实测	12:102	菜单高亮来自 DOM 矩形与定位坐标差	源码位置与保留值复核
+packages/@core/ui/src/vendor/menu/components/menu.vue	523	11	12px	非样式	523:11	注释不参与渲染	源码位置与保留值复核
+packages/@core/ui/src/vendor/menu/components/menu.vue	595	25	0px	固定像素	595:25	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/@core/ui/src/vendor/menu/components/menu.vue	597	35	0px	固定像素	597:35	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/@core/ui/src/vendor/menu/components/menu.vue	599	34	0px	固定像素	599:34	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/@core/ui/src/vendor/menu/components/menu.vue	600	23	0px	固定像素	600:23	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/@core/ui/src/vendor/menu/components/menu.vue	673	28	0px	固定像素	673:28	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/@core/ui/src/vendor/menu/components/menu.vue	675	27	0px	固定像素	675:27	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/@core/ui/src/vendor/menu/components/menu.vue	676	27	1px	固定像素	676:27	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/@core/ui/src/vendor/menu/components/menu.vue	749	15	0px	固定像素	749:15	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/@core/ui/src/vendor/menu/components/menu.vue	780	25	2px	非样式	780:25	注释不参与渲染	源码位置与保留值复核
+packages/@core/ui/src/vendor/menu/components/menu.vue	796	27	2px	非样式	796:27	注释不参与渲染	源码位置与保留值复核
+packages/@core/ui/src/vendor/menu/components/menu.vue	813	29	2px	非样式	813:29	注释不参与渲染	源码位置与保留值复核
+packages/@core/ui/src/vendor/menu/components/menu.vue	817	31	2px	非样式	817:31	注释不参与渲染	源码位置与保留值复核
+packages/@core/ui/src/vendor/menu/components/menu.vue	822	27	2px	非样式	822:27	注释不参与渲染	源码位置与保留值复核
+packages/@core/ui/src/vendor/menu/components/menu.vue	827	27	2px	非样式	827:27	注释不参与渲染	源码位置与保留值复核
+packages/@core/ui/src/vendor/menu/components/menu.vue	872	23	32px	非样式	872:23	注释不参与渲染	源码位置与保留值复核
+packages/@core/ui/src/vendor/menu/components/menu.vue	935	16	4px	非样式	935:16	注释不参与渲染	源码位置与保留值复核
+packages/@core/ui/src/vendor/menu/components/menu.vue	935	20	8px	非样式	935:20	注释不参与渲染	源码位置与保留值复核
+packages/@core/ui/src/vendor/menu/components/menu.vue	1016	19	16px	非样式	1016:19	注释不参与渲染	源码位置与保留值复核
+packages/@core/ui/src/vendor/menu/components/menu.vue	1029	16	4px	非样式	1029:16	注释不参与渲染	源码位置与保留值复核
+packages/@core/ui/src/vendor/menu/components/menu.vue	1029	20	8px	非样式	1029:20	注释不参与渲染	源码位置与保留值复核
+packages/@core/ui/src/vendor/menu/components/normal-menu/normal-menu.vue	93	25	0px	固定像素	93:25	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/@core/ui/src/vendor/menu/components/normal-menu/normal-menu.vue	95	26	0px	固定像素	95:26	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/@core/ui/src/vendor/menu/components/normal-menu/normal-menu.vue	96	23	0px	固定像素	96:23	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/@core/ui/src/vendor/menu/components/normal-menu/normal-menu.vue	157	19	64px	非样式	157:19	注释不参与渲染	源码位置与保留值复核
+packages/@core/ui/src/vendor/menu/components/normal-menu/normal-menu.vue	158	20	64px	非样式	158:20	注释不参与渲染	源码位置与保留值复核
+packages/@core/ui/src/vendor/menu/components/sub-menu.vue	218	72	20px	保留类名或指令	218:72	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/ui/src/vendor/popup/alert/alert.vue	150	84	520px	保留类名或指令	150:84	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/ui/src/vendor/popup/alert/alert.vue	177	34	30px	保留类名或指令	177:34	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/ui/src/vendor/popup/drawer/drawer.vue	188	21	520px	保留类名或指令	188:21	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/ui/src/vendor/popup/drawer/drawer.vue	227	24	2px	保留类名或指令	227:24	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/ui/src/vendor/popup/drawer/drawer.vue	268	24	2px	保留类名或指令	268:24	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/ui/src/vendor/popup/modal/modal.vue	143	31	}px	固定或实测	143:31	弹窗拖动位移是指针移动量	源码位置与保留值复核
+packages/@core/ui/src/vendor/popup/modal/modal.vue	143	57	}px	固定或实测	143:57	弹窗拖动位移是指针移动量	源码位置与保留值复核
+packages/@core/ui/src/vendor/popup/modal/modal.vue	144	31	}px	固定或实测	144:31	弹窗拖动位移是指针移动量	源码位置与保留值复核
+packages/@core/ui/src/vendor/popup/modal/modal.vue	144	45	}px	固定或实测	144:45	弹窗拖动位移是指针移动量	源码位置与保留值复核
+packages/@core/ui/src/vendor/popup/modal/modal.vue	243	66	520px	保留类名或指令	243:66	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/ui/src/vendor/popup/modal/use-modal-draggable.ts	79	31	}px	固定或实测	79:31	弹窗拖动位移是指针移动量	源码位置与保留值复核
+packages/@core/ui/src/vendor/popup/modal/use-modal-draggable.ts	79	55	}px	固定或实测	79:55	弹窗拖动位移是指针移动量	源码位置与保留值复核
+packages/@core/ui/src/vendor/popup/modal/use-modal-draggable.ts	80	31	}px	固定或实测	80:31	弹窗拖动位移是指针移动量	源码位置与保留值复核
+packages/@core/ui/src/vendor/popup/modal/use-modal-draggable.ts	80	43	}px	固定或实测	80:43	弹窗拖动位移是指针移动量	源码位置与保留值复核
+packages/@core/ui/src/vendor/shadcn/components/avatar/avatar.vue	50	30	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对；组件多倍率测量
+packages/@core/ui/src/vendor/shadcn/components/avatar/avatar.vue	51	29	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对；组件多倍率测量
+packages/@core/ui/src/vendor/shadcn/components/back-top/back-top.vue	24	26	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/@core/ui/src/vendor/shadcn/components/back-top/back-top.vue	25	24	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/@core/ui/src/vendor/shadcn/components/breadcrumb/breadcrumb-background.vue	66	65	5px	保留类名或指令	66:65	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/ui/src/vendor/shadcn/components/breadcrumb/breadcrumb-background.vue	66	81	13px	保留类名或指令	66:81	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/ui/src/vendor/shadcn/components/breadcrumb/breadcrumb-background.vue	78	27	4px	保留类名或指令	78:27	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/ui/src/vendor/shadcn/components/breadcrumb/breadcrumb-background.vue	78	36	15px	保留类名或指令	78:36	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/ui/src/vendor/shadcn/components/breadcrumb/breadcrumb-background.vue	86	36	15px	保留类名或指令	86:36	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/ui/src/vendor/shadcn/components/button/button-group.vue	25	32	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对；组件多倍率测量
+packages/@core/ui/src/vendor/shadcn/components/button/button-group.vue	25	40	0px	固定像素	25:40	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/@core/ui/src/vendor/shadcn/components/button/check-button-group.vue	191	22	1px	固定像素	191:22	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/@core/ui/src/vendor/shadcn/components/button/check-button-group.vue	192	26	1px	固定像素	192:26	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/@core/ui/src/vendor/shadcn/components/spinner/spinner.vue	78	80	60px	保留类名或指令	78:80	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/ui/src/vendor/shadcn/components/spinner/spinner.vue	78	96	5px	保留类名或指令	78:96	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/ui/src/vendor/shadcn/ui/alert-dialog/AlertDialogContent.vue	68	65	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/@core/ui/src/vendor/shadcn/ui/dialog/DialogContent.vue	93	65	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/@core/ui/src/vendor/shadcn/ui/separator/Separator.vue	36	19	1px	保留类名或指令	36:19	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/ui/src/vendor/shadcn/ui/separator/Separator.vue	37	19	1px	保留类名或指令	37:19	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/ui/src/vendor/shadcn/ui/sheet/SheetContent.vue	84	65	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/@core/ui/src/vendor/shadcn/ui/textarea/Textarea.vue	27	22	60px	保留类名或指令	27:22	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/ui/src/vendor/shadcn/ui/tree/tree.vue	455	11	1px	固定像素	455:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/@core/ui/src/vendor/tabs/components/tabs-chrome/tabs.vue	39	20	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/@core/ui/src/vendor/tabs/components/tabs-chrome/tabs.vue	112	89	1px	保留类名或指令	113:89	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/ui/src/vendor/tabs/components/tabs-chrome/tabs.vue	116	92	1px	保留类名或指令	117:92	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/ui/src/vendor/tabs/components/tabs-chrome/tabs.vue	122	80	1px	保留类名或指令	123:80	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/ui/src/vendor/tabs/components/tabs-chrome/tabs.vue	129	80	1px	保留类名或指令	130:80	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/ui/src/vendor/tabs/components/tabs-chrome/tabs.vue	144	28	2px	保留类名或指令	145:28	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/ui/src/vendor/tabs/components/tabs-chrome/tabs.vue	149	28	1px	保留类名或指令	150:28	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/ui/src/vendor/tabs/components/tabs-chrome/tabs.vue	156	133	5px	保留类名或指令	157:133	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/ui/src/vendor/tabs/components/tabs-chrome/tabs.vue	156	150	5px	保留类名或指令	157:150	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/ui/src/vendor/tabs/components/tabs-chrome/tabs.vue	195	20	2px	保留类名或指令	196:20	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/ui/src/vendor/tabs/components/tabs-chrome/tabs.vue	198	22	2px	保留类名或指令	199:22	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/ui/src/vendor/tabs/components/tabs/tabs.vue	33	109	1.5px	保留类名或指令	33:109	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/ui/src/vendor/tabs/components/tabs/tabs.vue	37	23	6px	保留类名或指令	37:23	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/ui/src/vendor/tabs/components/tabs/tabs.vue	123	28	1px	保留类名或指令	123:28	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/ui/src/vendor/tabs/components/tabs/tabs.vue	130	85	5px	保留类名或指令	130:85	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/ui/src/vendor/tabs/components/tabs/tabs.vue	130	102	5px	保留类名或指令	130:102	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/@core/ui/src/vendor/tabs/tabs-view.vue	68	14	3px	保留类名或指令	68:14	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/app/ai-agent/agent-panel.vue	512	11	1px	固定像素	512:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/ai-agent/agent-panel.vue	522	18	1px	固定像素	522:18	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/ai-agent/agent-panel.vue	545	18	1px	固定像素	545:18	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/ai-agent/agent-panel.vue	549	11	1px	固定像素	549:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/ai-agent/agent-panel.vue	591	15	1px	固定像素	591:15	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/ai-agent/agent-panel.vue	601	11	1px	固定像素	601:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/ai-agent/agent-panel.vue	610	15	1px	固定像素	610:15	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/ai-agent/agent-panel.vue	615	11	1px	固定像素	615:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/ai-agent/agent-panel.vue	632	20	480px	保留断点	632:20	保持视口响应阈值	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/api/dynamic-verify-code.ts	210	50	40px	改为 REM	2.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/app/api/dynamic-verify-code.ts	210	62	12px	改为 REM	0.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/app/api/dynamic-verify-code.ts	210	76	1px	固定像素	210:81	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/api/dynamic-verify-code.ts	210	119	6px	改为 REM	0.375rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/app/api/dynamic-verify-code.ts	232	23	180px	改为 REM	11.25rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/app/api/dynamic-verify-code.ts	232	50	12px	改为 REM	0.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/app/api/dynamic-verify-code.ts	232	65	8px	改为 REM	0.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/app/api/dynamic-verify-code.ts	232	83	6px	改为 REM	0.375rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/app/api/dynamic-verify-code.ts	241	19	12px	改为 REM	0.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/app/api/dynamic-verify-code.ts	241	34	8px	改为 REM	0.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/app/api/dynamic-verify-code.ts	241	52	6px	改为 REM	0.375rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/app/api/dynamic-verify-code.ts	261	25	16px	改为 REM	1rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/app/api/dynamic-verify-code.ts	426	22	112px	改为 REM	7rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/app/api/dynamic-verify-code.ts	426	35	40px	改为 REM	2.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/app/api/dynamic-verify-code.ts	426	81	1px	固定像素	426:82	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/api/dynamic-verify-code.ts	426	124	6px	改为 REM	0.375rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/app/api/dynamic-verify-code.ts	443	26	116px	保留类名或指令	443:26	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/app/api/dynamic-verify-code.ts	443	39	11px	保留类名或指令	443:39	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/app/api/dynamic-verify-code.ts	445	26	40px	改为 REM	2.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/app/api/dynamic-verify-code.ts	481	45	4px	改为 REM	0.25rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/app/api/dynamic-verify-code.ts	497	35	12px	改为 REM	0.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/app/api/dynamic-verify-code.ts	497	48	12px	改为 REM	0.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/app/api/dynamic-verify-code.ts	497	67	12px	改为 REM	0.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/app/api/dynamic-verify-code.ts	497	79	1px	固定像素	497:88	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/api/dynamic-verify-code.ts	509	48	8px	改为 REM	0.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/app/api/dynamic-verify-code.ts	509	82	12px	改为 REM	0.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/app/api/dynamic-verify-code.ts	535	36	12px	改为 REM	0.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/app/api/dynamic-verify-code.ts	545	31	8px	改为 REM	0.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/app/api/dynamic-verify-code.ts	545	45	12px	改为 REM	0.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/app/api/dynamic-verify-code.ts	556	31	8px	改为 REM	0.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/app/api/dynamic-verify-code.ts	556	45	12px	改为 REM	0.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/app/global-org-selector-runtime.ts	117	29	360px	保留类名或指令	117:29	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/app/global-org-selector.vue	64	98	}px	固定或实测	64:98	可视视口与软键盘高度决定浮层剩余空间	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/global-org-selector.vue	70	79	}px	固定或实测	70:79	可视视口与软键盘高度决定浮层剩余空间	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/global-org-selector.vue	215	38	220px	保留类名或指令	215:38	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/app/global-org-selector.vue	231	17	12px	改为 REM	0.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/app/interface-scale-control.vue	272	20	640px	保留断点	272:20	保持视口响应阈值	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/interface-scale-control.vue	279	41	16px	保留基准	279:41	根字号不依赖自身 rem	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/interface-scale-control.vue	283	18	0px	固定像素	283:18	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/interface-scale-control.vue	288	19	0px	固定像素	288:19	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/layouts/auth.vue	137	51	1520px	保留类名或指令	137:51	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/app/layouts/auth.vue	358	45	620px	保留类名或指令	358:45	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/app/layouts/auth.vue	359	29	780px	保留类名或指令	359:29	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/app/layouts/auth.vue	362	72	36px	保留类名或指令	362:72	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/app/layouts/auth.vue	368	50	30px	保留类名或指令	368:50	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/app/layouts/auth.vue	444	11	1px	固定像素	444:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/layouts/auth.vue	448	13	1px	固定像素	448:13	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/layouts/auth.vue	453	11	1px	固定像素	453:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/layouts/auth.vue	464	13	1px	固定像素	464:13	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/layouts/auth.vue	474	11	1px	固定像素	474:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/layouts/auth.vue	482	23	1px	固定像素	482:23	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/layouts/auth.vue	545	20	1024px	保留断点	545:20	保持视口响应阈值	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/layouts/auth.vue	545	45	760px	保留断点	545:45	保持视口响应阈值	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/layouts/auth.vue	606	49	1px	固定像素	606:49	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/layouts/auth.vue	606	66	1px	固定像素	606:66	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/layouts/auth.vue	607	56	1px	固定像素	607:56	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/layouts/auth.vue	607	73	1px	固定像素	607:73	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/layouts/auth.vue	638	48	1px	固定像素	638:48	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/layouts/auth.vue	638	65	1px	固定像素	638:65	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/layouts/auth.vue	639	55	1px	固定像素	639:55	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/layouts/auth.vue	639	72	1px	固定像素	639:72	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/layouts/auth.vue	651	20	1024px	保留断点	651:20	保持视口响应阈值	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/layouts/auth.vue	651	45	760px	保留断点	651:45	保持视口响应阈值	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/layouts/auth.vue	956	20	767px	保留断点	956:20	保持视口响应阈值	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/layouts/basic.vue	188	54	960px	改为 REM	60rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/app/layouts/basic.vue	348	79	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/app/layouts/basic.vue	349	81	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/app/layouts/basic.vue	350	87	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/app/layouts/basic.vue	351	85	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/app/layouts/basic.vue	1091	125	116px	保留类名或指令	1092:125	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/app/layouts/basic.vue	1102	91	116px	保留类名或指令	1103:91	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/app/layouts/basic.vue	1665	11	1px	固定像素	1666:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/layouts/basic.vue	1745	11	1px	固定像素	1746:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/layouts/basic.vue	1816	11	1px	固定像素	1817:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/layouts/basic.vue	1834	11	1px	固定像素	1835:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/layouts/basic.vue	1879	11	1px	固定像素	1880:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/layouts/basic.vue	1887	11	1px	固定像素	1888:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/layouts/basic.vue	1937	11	1px	固定像素	1938:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/layouts/basic.vue	2001	17	1px	固定像素	2002:17	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/layouts/sync-i18n-labels-modal.vue	301	45	220px	改为 REM	13.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/app/layouts/sync-menu-routes-modal.vue	325	45	220px	改为 REM	13.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/app/layouts/sync-menu-routes-modal.vue	521	18	1px	固定像素	521:18	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/views/_core/authentication/behavior-captcha.vue	139	63	}px	保留坐标	139:63	交互组件按原图到视口的比例映射，保持点位坐标	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/views/_core/authentication/behavior-captcha.vue	140	61	}px	保留坐标	140:61	交互组件按原图到视口的比例映射，保持点位坐标	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/views/_core/authentication/behavior-captcha.vue	142	45	}px	保留坐标	142:45	交互组件按原图到视口的比例映射，保持点位坐标	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/views/_core/authentication/behavior-captcha.vue	143	43	}px	保留坐标	143:43	交互组件按原图到视口的比例映射，保持点位坐标	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/views/_core/authentication/behavior-captcha.vue	156	24	}px	保留坐标	156:24	交互组件按原图到视口的比例映射，保持点位坐标	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/views/_core/authentication/behavior-captcha.vue	157	29	}px	保留坐标	157:29	交互组件按原图到视口的比例映射，保持点位坐标	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/views/_core/authentication/behavior-captcha.vue	158	28	}px	保留坐标	158:28	交互组件按原图到视口的比例映射，保持点位坐标	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/views/_core/authentication/behavior-captcha.vue	159	23	}px	保留坐标	159:23	交互组件按原图到视口的比例映射，保持点位坐标	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/views/_core/authentication/behavior-captcha.vue	171	52	}px	保留坐标	171:52	交互组件按原图到视口的比例映射，保持点位坐标	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/views/_core/authentication/behavior-captcha.vue	172	24	}px	保留坐标	172:24	交互组件按原图到视口的比例映射，保持点位坐标	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/views/_core/authentication/behavior-captcha.vue	173	29	}px	保留坐标	173:29	交互组件按原图到视口的比例映射，保持点位坐标	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/views/_core/authentication/behavior-captcha.vue	174	28	}px	保留坐标	174:28	交互组件按原图到视口的比例映射，保持点位坐标	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/views/_core/authentication/behavior-captcha.vue	175	23	}px	保留坐标	175:23	交互组件按原图到视口的比例映射，保持点位坐标	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/views/_core/authentication/behavior-captcha.vue	477	56	120px	保留类名或指令	477:56	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/app/views/_core/authentication/behavior-captcha.vue	680	7	1px	保留坐标	680:7	交互组件按原图到视口的比例映射，保持点位坐标	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/views/_core/authentication/behavior-captcha.vue	680	11	1px	保留坐标	680:11	交互组件按原图到视口的比例映射，保持点位坐标	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/app/views/_core/authentication/login.vue	1523	27	116px	保留类名或指令	1523:27	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/app/views/_core/authentication/login.vue	1523	40	11px	保留类名或指令	1523:40	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/app/views/_core/authentication/login.vue	1741	128	116px	保留类名或指令	1741:128	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/app/views/_core/profile/security-setting.vue	512	60	220px	保留类名或指令	512:60	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/app/views/demos/public-components/permissions.vue	375	60	360px	保留类名或指令	375:60	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/app/views/demos/public-components/permissions.vue	389	54	420px	保留类名或指令	389:54	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/api-scoped-data-permissions.vue	195	125	10px	保留类名或指令	195:125	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/code-editor-field.vue	25	28	1280px	改为 REM	80rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/shared/config-helpers.ts	8	52	1280px	渲染端换算	8:52	公共默认配置以设计像素传递，使用处通过 modalLength 或表单列数换算	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/config-helpers.ts	9	54	1080px	渲染端换算	9:54	公共默认配置以设计像素传递，使用处通过 modalLength 或表单列数换算	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/config-helpers.ts	11	67	128px	改为 REM	8rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/shared/controller-crud-page.vue	134	32	260px	保留类名或指令	134:32	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/controller-crud-page.vue	134	47	680px	保留类名或指令	134:47	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/cron-expression-field.vue	67	28	980px	改为 REM	61.25rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；组件多倍率测量
+packages/business/admin-framework/src/framework-commons/shared/cron-expression-field.vue	537	11	1px	固定像素	538:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/cron-expression-field.vue	543	11	1px	固定像素	544:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/cron-expression-field.vue	561	11	1px	固定像素	562:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/cron-expression-field.vue	602	11	1px	固定像素	603:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/cron-expression-field.vue	621	20	900px	保留断点	622:20	保持视口响应阈值	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/crud-action-display.ts	10	17	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对；组件多倍率测量
+packages/business/admin-framework/src/framework-commons/shared/crud-export-panel.vue	59	12	900px	改为 REM	56.25rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/shared/crud-export-panel.vue	116	31	420px	保留类名或指令	116:31	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/crud-group-display.css	3	18	1px	固定像素	3:18	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/crud-import-panel.vue	96	12	980px	改为 REM	61.25rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/shared/crud-import-panel.vue	274	12	860px	改为 REM	53.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/shared/crud-import-panel.vue	339	11	1px	固定像素	339:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/crud-import-panel.vue	418	11	1px	固定像素	418:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/crud-layout.css	6	11	1px	固定像素	6:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/crud-layout.vue	84	26	16px	非样式	84:26	注释不参与渲染	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/data-permission-dialog.vue	238	12	720px	改为 REM	45rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/data-permission-dialog.vue	239	28	220px	改为 REM	13.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/data-permission-dialog.vue	1367	121	9px	保留类名或指令	1367:121	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/data-permission-dialog.vue	1373	118	9px	保留类名或指令	1373:118	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/data-permission-dialog.vue	1387	32	390px	保留类名或指令	1387:32	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/data-permission-dialog.vue	1720	32	420px	改为 REM	26.25rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/detail-display-panel.vue	328	22	1280px	改为 REM	80rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/shared/detail-display-panel.vue	383	18	1px	固定像素	383:18	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/detail-display-panel.vue	457	24	719px	保留断点	457:24	保持视口响应阈值	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/detail-display-panel.vue	463	24	399px	保留断点	463:24	保持视口响应阈值	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/detail-media-field.vue	113	11	1px	固定像素	113:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/draggable-floating-panel.vue	87	17	1px	固定像素	87:17	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/draggable-floating-panel.vue	90	22	}px	固定或实测	90:22	浮动面板持久化位置、拖动和可用视口共用坐标系	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/draggable-floating-panel.vue	94	21	}px	固定或实测	94:21	浮动面板持久化位置、拖动和可用视口共用坐标系	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/draggable-floating-panel.vue	117	18	9999px	固定像素	117:18	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/draggable-floating-panel.vue	119	17	1px	固定像素	119:17	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/draggable-floating-panel.vue	124	12	22px	改为 REM	1.375rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；组件多倍率测量
+packages/business/admin-framework/src/framework-commons/shared/draggable-floating-panel.vue	126	11	10px	改为 REM	0.625rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；组件多倍率测量
+packages/business/admin-framework/src/framework-commons/shared/draggable-floating-panel.vue	129	10	10px	改为 REM	0.625rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；组件多倍率测量
+packages/business/admin-framework/src/framework-commons/shared/draggable-floating-panel.vue	132	11	22px	改为 REM	1.375rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；组件多倍率测量
+packages/business/admin-framework/src/framework-commons/shared/draggable-floating-panel.vue	411	17	1px	固定像素	411:17	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/dynamic-crud-page.vue	478	45	1280px	渲染端换算	478:45	弹窗默认标记和配置只在渲染端换算一次	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/dynamic-crud-page.vue	1016	35	}px	固定或实测	1016:35	浮动标签或上传提示的位置来自 DOM 实测和拖动	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/dynamic-crud-page.vue	1017	34	}px	固定或实测	1017:34	浮动标签或上传提示的位置来自 DOM 实测和拖动	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/dynamic-crud-page.vue	3175	16	100px	非样式	3144:16	注释不参与渲染	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/dynamic-crud-page.vue	4804	19	300px	改为 REM	18.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/shared/dynamic-crud-page.vue	5277	19	300px	改为 REM	18.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/shared/dynamic-crud-page.vue	9400	32	380px	保留类名或指令	9369:32	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/dynamic-crud-page.vue	9838	50	96px	保留类名或指令	9807:50	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/dynamic-crud-page.vue	9850	44	96px	保留类名或指令	9819:44	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/dynamic-crud-page.vue	9884	50	240px	保留类名或指令	9853:50	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/dynamic-crud-page.vue	9941	48	240px	保留类名或指令	9910:48	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/dynamic-crud-page.vue	9958	46	240px	保留类名或指令	9927:46	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/dynamic-crud-page.vue	10898	26	720px	渲染端换算	10867:26	弹窗默认标记和配置只在渲染端换算一次	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/dynamic-crud-page.vue	10982	42	}px	固定或实测	10951:42	浮动标签或上传提示的位置来自 DOM 实测和拖动	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/dynamic-crud-page.vue	10983	41	}px	固定或实测	10952:41	浮动标签或上传提示的位置来自 DOM 实测和拖动	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/dynamic-crud-page.vue	11091	17	1px	固定像素	11060:17	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/dynamic-crud-page.vue	11141	11	1px	固定像素	11110:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/dynamic-crud-page.vue	11153	20	767px	保留断点	11122:20	保持视口响应阈值	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/dynamic-crud-page.vue	11199	20	640px	保留断点	11168:20	保持视口响应阈值	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/dynamic-crud-page.vue	11231	11	1px	固定像素	11200:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/dynamic-crud-page.vue	11267	11	1px	固定像素	11236:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/dynamic-crud-page.vue	11329	11	1px	固定像素	11298:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/dynamic-crud-page.vue	11504	11	1px	固定像素	11473:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/dynamic-crud-page.vue	11598	10	1px	固定像素	11567:10	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/dynamic-crud-page.vue	11606	9	1px	固定像素	11575:9	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/javascript-code-editor.vue	38	18	1px	固定像素	38:18	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/javascript-code-editor.vue	39	24	6px	改为 REM	0.375rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/shared/javascript-code-editor.vue	47	76	1px	固定像素	47:76	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/json-editor-field.vue	27	33	640px	改为 REM	40rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/shared/json-editor-field.vue	28	28	1280px	改为 REM	80rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/shared/json-editor-field.vue	106	16	12px	改为 REM	0.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/shared/json-editor-field.vue	115	61	640px	改为 REM	40rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/shared/json-editor-field.vue	116	64	640px	改为 REM	40rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/shared/json-editor-field.vue	117	64	640px	改为 REM	40rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/shared/json-editor-field.vue	205	11	1px	固定像素	206:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/json-schema-editor-field.vue	32	28	1120px	改为 REM	70rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/shared/json-schema-form-field.vue	61	28	1120px	改为 REM	70rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/shared/json-schema-form-field.vue	180	66	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/shared/json-schema-form-field.vue	292	37	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/shared/json-schema-form-field.vue	381	47	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/shared/json-schema-form-field.vue	528	49	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/shared/json-schema-form-field.vue	699	20	900px	保留断点	680:20	保持视口响应阈值	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/json-schema-runtime-form.vue	168	33	1px	固定像素	168:33	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/json-schema-runtime-form.vue	172	44	1px	固定像素	172:44	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/menu-modal-page.vue	25	14	960px	改为 REM	60rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-detail-tab-v2.vue	44	37	960px	非样式	44:37	用户可见的设计单位或示例	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-detail-tab-v2.vue	48	23	90px	保留类名或指令	48:23	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-detail-tab-v2.vue	54	42	720px	非样式	54:42	用户可见的设计单位或示例	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-detail-tab-v2.vue	58	23	90px	保留类名或指令	58:23	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-detail-tab.vue	43	37	960px	非样式	43:37	用户可见的设计单位或示例	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-detail-tab.vue	47	23	90px	保留类名或指令	47:23	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-detail-tab.vue	53	42	720px	非样式	53:42	用户可见的设计单位或示例	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-detail-tab.vue	57	23	90px	保留类名或指令	57:23	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	461	8	66px	改为 REM	4.125rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	461	13	110px	改为 REM	6.875rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	461	19	190px	改为 REM	11.875rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	461	25	120px	改为 REM	7.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	461	31	124px	改为 REM	7.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	461	37	124px	改为 REM	7.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	461	43	124px	改为 REM	7.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	461	49	120px	改为 REM	7.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	461	55	200px	改为 REM	12.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	461	61	200px	改为 REM	12.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	461	67	100px	改为 REM	6.25rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	463	10	66px	改为 REM	4.125rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	463	15	160px	改为 REM	10rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	463	21	190px	改为 REM	11.875rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	463	27	170px	改为 REM	10.625rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	463	33	160px	改为 REM	10rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	463	39	150px	改为 REM	9.375rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	463	45	200px	改为 REM	12.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	463	51	60px	改为 REM	3.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	463	56	100px	改为 REM	6.25rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	463	62	220px	改为 REM	13.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	463	68	200px	改为 REM	12.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	464	10	52px	改为 REM	3.25rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	464	15	120px	改为 REM	7.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	464	21	150px	改为 REM	9.375rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	464	27	170px	改为 REM	10.625rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	464	33	110px	改为 REM	6.875rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	464	39	110px	改为 REM	6.875rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	464	45	220px	改为 REM	13.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	464	51	200px	改为 REM	12.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	464	57	110px	改为 REM	6.875rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	464	63	220px	改为 REM	13.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	464	69	200px	改为 REM	12.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	1681	51	960px	非样式	1681:51	用户可见的设计单位或示例	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	2092	22	1800px	改为 REM	112.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	2109	53	1.5px	保留类名或指令	2109:53	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	2283	38	960px	非样式	2283:38	用户可见的设计单位或示例	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	2288	31	90px	保留类名或指令	2288:31	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	2294	43	720px	非样式	2294:43	用户可见的设计单位或示例	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	2299	31	90px	保留类名或指令	2299:31	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	2315	31	120px	保留类名或指令	2315:31	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	2809	11	1px	非样式	2809:11	用户可见的设计单位或示例	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	2816	19	1px	非样式	2816:19	用户可见的设计单位或示例	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer-v2.vue	2836	20	900px	保留断点	2836:20	保持视口响应阈值	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	425	8	66px	改为 REM	4.125rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	425	13	110px	改为 REM	6.875rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	425	19	190px	改为 REM	11.875rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	425	25	120px	改为 REM	7.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	425	31	124px	改为 REM	7.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	425	37	124px	改为 REM	7.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	425	43	124px	改为 REM	7.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	425	49	120px	改为 REM	7.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	425	55	200px	改为 REM	12.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	425	61	200px	改为 REM	12.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	425	67	100px	改为 REM	6.25rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	427	10	66px	改为 REM	4.125rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	427	15	160px	改为 REM	10rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	427	21	190px	改为 REM	11.875rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	427	27	170px	改为 REM	10.625rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	427	33	160px	改为 REM	10rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	427	39	150px	改为 REM	9.375rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	427	45	200px	改为 REM	12.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	427	51	60px	改为 REM	3.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	427	56	100px	改为 REM	6.25rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	427	62	220px	改为 REM	13.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	427	68	200px	改为 REM	12.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	430	12	52px	改为 REM	3.25rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	430	17	120px	改为 REM	7.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	430	23	150px	改为 REM	9.375rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	430	29	170px	改为 REM	10.625rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	430	35	160px	改为 REM	10rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	430	41	160px	改为 REM	10rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	430	47	220px	改为 REM	13.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	430	53	220px	改为 REM	13.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	430	59	220px	改为 REM	13.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	430	65	220px	改为 REM	13.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	430	71	200px	改为 REM	12.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	430	77	200px	改为 REM	12.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	432	12	52px	改为 REM	3.25rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	432	17	120px	改为 REM	7.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	432	23	150px	改为 REM	9.375rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	432	29	170px	改为 REM	10.625rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	432	35	160px	改为 REM	10rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	432	41	160px	改为 REM	10rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	432	47	220px	改为 REM	13.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	432	53	220px	改为 REM	13.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	432	59	220px	改为 REM	13.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	432	65	220px	改为 REM	13.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	432	71	200px	改为 REM	12.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	1541	51	960px	非样式	1541:51	用户可见的设计单位或示例	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	1798	22	1800px	改为 REM	112.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	1803	20	12px	改为 REM	0.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对；真实弹窗或抽屉边界
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	1814	54	3px	保留类名或指令	1814:54	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	1970	38	960px	非样式	1970:38	用户可见的设计单位或示例	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	1975	31	90px	保留类名或指令	1975:31	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	1981	43	720px	非样式	1981:43	用户可见的设计单位或示例	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	1986	31	90px	保留类名或指令	1986:31	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	2002	31	120px	保留类名或指令	2002:31	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	2105	143	86px	保留类名或指令	2105:143	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	2258	33	210px	保留类名或指令	2258:33	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	2268	35	160px	保留类名或指令	2268:35	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	2286	35	120px	保留类名或指令	2286:35	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	2299	39	180px	保留类名或指令	2299:39	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	2422	151	86px	保留类名或指令	2422:151	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	2544	33	57px	保留类名或指令	2544:33	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	2544	46	57px	保留类名或指令	2544:46	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	2671	33	57px	保留类名或指令	2671:33	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	2671	46	57px	保留类名或指令	2671:46	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	2695	37	160px	保留类名或指令	2695:37	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	2705	37	140px	保留类名或指令	2705:37	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	2761	110	86px	保留类名或指令	2761:110	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	2812	29	57px	保留类名或指令	2812:29	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	2812	42	57px	保留类名或指令	2812:42	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-drawer.vue	2837	33	200px	保留类名或指令	2837:33	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-list-tab-v2.vue	79	23	100px	保留类名或指令	79:23	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-list-tab.vue	66	23	100px	保留类名或指令	66:23	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/page-display-settings-v2-property-panel.vue	513	24	480px	保留断点	513:24	保持视口响应阈值	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/party-ownership-dialog.vue	139	43	760px	改为 REM	47.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/shared/party-ownership-panel.vue	140	63	1px	固定像素	140:63	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/pattern-list-editor.vue	254	72	120px	保留类名或指令	254:72	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/pattern-list-editor.vue	254	104	36px	保留类名或指令	254:104	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/pattern-list-editor.vue	258	49	184px	保留类名或指令	258:49	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/pattern-list-editor.vue	258	63	92px	保留类名或指令	258:63	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/pattern-list-editor.vue	391	54	52px	保留类名或指令	391:54	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/pattern-list-editor.vue	408	80	44px	保留类名或指令	408:80	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/resource-permission-dialog.vue	251	16	1080px	改为 REM	67.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/shared/resource-permission-dialog.vue	260	35	220px	保留类名或指令	260:35	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/resource-permission-tree-editor.vue	774	152	10px	保留类名或指令	775:152	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/resource-permission-tree-editor.vue	917	138	10px	保留类名或指令	918:138	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/resource-permission-tree-editor.vue	1975	3	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/shared/resource-permission-tree-editor.vue	1979	42	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/shared/resource-permission-tree-editor.vue	2238	132	10px	保留类名或指令	2239:132	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/resource-permission-tree-editor.vue	2371	77	2px	保留类名或指令	2372:77	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/resource-permission-tree-editor.vue	2445	52	18px	保留类名或指令	2446:52	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/resource-permission-tree-editor.vue	2450	71	18px	保留类名或指令	2451:71	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/resource-permission-tree-editor.vue	2453	46	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/shared/resource-permission-tree-editor.vue	2780	83	2px	保留类名或指令	2781:83	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/resource-permission-tree-editor.vue	2864	52	18px	保留类名或指令	2865:52	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/resource-permission-tree-editor.vue	2869	71	18px	保留类名或指令	2870:71	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/resource-permission-tree-editor.vue	2872	46	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/shared/resource-permission-tree-editor.vue	3015	83	2px	保留类名或指令	3016:83	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/resource-permission-tree-editor.vue	3109	50	15px	保留类名或指令	3110:50	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/resource-permission-tree-editor.vue	3115	50	15px	保留类名或指令	3116:50	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/rich-text-editor-field.vue	122	11	1px	固定像素	122:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/rich-text-editor-field.vue	132	18	1px	固定像素	132:18	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/script-workbench-dialog.vue	43	24	140px	改为 REM	8.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/shared/script-workbench-dialog.vue	46	42	188px	改为 REM	11.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/shared/script-workbench-dialog.vue	48	14	440px	改为 REM	27.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/shared/script-workbench-dialog.vue	50	14	440px	改为 REM	27.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/shared/script-workbench-dialog.vue	55	14	100px	改为 REM	6.25rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/shared/script-workbench-dialog.vue	73	40	220px	改为 REM	13.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/shared/script-workbench-dialog.vue	74	14	520px	改为 REM	32.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/admin-framework/src/framework-commons/shared/script-workbench-dialog.vue	256	43	260px	保留类名或指令	256:43	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/admin-framework/src/framework-commons/shared/user-org-selector.vue	225	41	}px	固定或实测	225:41	菜单弹层宽高及位置按视口和触发器实测	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/user-org-selector.vue	228	55	}px	固定或实测	228:55	菜单弹层宽高及位置按视口和触发器实测	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/user-org-selector.vue	236	44	}px	固定或实测	236:44	菜单弹层宽高及位置按视口和触发器实测	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/user-org-selector.vue	237	42	}px	固定或实测	237:42	菜单弹层宽高及位置按视口和触发器实测	源码位置与保留值复核
+packages/business/admin-framework/src/framework-commons/shared/user-org-selector.vue	1249	11	1px	固定像素	1249:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-condition-editor.vue	449	11	1px	固定像素	449:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-condition-editor.vue	467	11	1px	固定像素	467:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-designer.vue	1846	11	1px	固定像素	1846:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-designer.vue	1861	11	1px	固定像素	1861:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-designer.vue	1929	18	1px	固定像素	1929:18	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-designer.vue	1939	11	1px	固定像素	1939:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-designer.vue	1948	11	1px	固定像素	1948:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-designer.vue	1960	11	1px	固定像素	1960:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-designer.vue	1978	18	1px	固定像素	1978:18	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-designer.vue	1985	20	1000px	保留断点	1985:20	保持视口响应阈值	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	509	53	}px	保留坐标	509:53	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	510	55	}px	保留坐标	510:55	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	523	34	}px	保留坐标	523:34	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	524	36	}px	保留坐标	524:36	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	605	49	}px	保留坐标	605:49	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	606	48	}px	保留坐标	606:48	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	716	24	1px	保留坐标	716:24	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	729	15	1px	保留坐标	729:15	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	759	11	1px	保留坐标	759:11	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	770	18	1px	保留坐标	770:18	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	774	11	1px	保留坐标	774:11	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	782	56	1px	保留坐标	782:56	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	782	73	1px	保留坐标	782:73	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	787	14	16px	保留坐标	787:14	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	807	17	18px	保留坐标	807:17	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	814	14	12px	保留坐标	814:14	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	818	17	5px	保留坐标	818:17	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	827	10	180px	保留坐标	827:10	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	828	11	64px	保留坐标	828:11	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	830	11	1px	保留坐标	830:11	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	831	18	9px	保留坐标	831:18	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	833	17	2px	保留坐标	833:17	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	833	21	6px	保留坐标	833:21	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	838	21	2px	保留坐标	838:21	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	842	17	3px	保留坐标	842:17	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	847	8	4px	保留坐标	847:8	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	852	12	9px	保留坐标	852:12	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	852	16	12px	保留坐标	852:16	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	874	14	11px	保留坐标	874:14	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	875	16	14px	保留坐标	875:16	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	878	14	14px	保留坐标	878:14	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	879	16	20px	保留坐标	879:16	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	888	11	13px	保留坐标	888:11	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	889	8	20px	保留坐标	889:8	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	890	10	25px	保留坐标	890:10	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	891	11	25px	保留坐标	891:11	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	898	18	32px	保留坐标	898:18	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	916	10	1px	保留坐标	916:10	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	925	19	40px	保留坐标	925:19	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	935	12	2px	保留坐标	935:12	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	936	19	5px	保留坐标	936:19	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	940	11	9px	保留坐标	940:11	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	941	8	23px	保留坐标	941:8	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	943	10	18px	保留坐标	943:10	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	944	11	18px	保留坐标	944:11	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	948	11	2px	保留坐标	948:11	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	951	14	11px	保留坐标	951:14	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	952	16	12px	保留坐标	952:16	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	955	8	68px	保留坐标	955:8	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	956	10	77px	保留坐标	956:10	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	967	12	2px	保留坐标	967:12	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-canvas.vue	968	19	2px	保留坐标	968:19	内层与 SVG 共用坐标，外层已组合局部倍率和根字号	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-designer.vue	1120	11	1px	固定像素	1120:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-designer.vue	1142	18	1px	固定像素	1142:18	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-designer.vue	1156	20	1000px	保留断点	1156:20	保持视口响应阈值	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-graph-workbench.vue	992	11	1px	固定像素	992:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-notification-editor.vue	259	11	1px	固定像素	259:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-notification-editor.vue	277	11	1px	固定像素	277:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-notification-editor.vue	292	11	1px	固定像素	292:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-parameter-editor.vue	205	11	1px	固定像素	205:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-quick-approval.vue	615	35	165px	改为 REM	10.3125rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/bpm-designer/src/workflow-quick-approval.vue	645	35	135px	改为 REM	8.4375rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/bpm-designer/src/workflow-quick-approval.vue	667	37	135px	改为 REM	8.4375rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/bpm-designer/src/workflow-quick-approval.vue	719	31	160px	改为 REM	10rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/bpm-designer/src/workflow-quick-approval.vue	812	35	130px	改为 REM	8.125rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/bpm-designer/src/workflow-quick-approval.vue	835	33	150px	改为 REM	9.375rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/bpm-designer/src/workflow-quick-approval.vue	952	11	1px	固定像素	952:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-quick-approval.vue	997	20	900px	保留断点	997:20	保持视口响应阈值	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-quick-approval.vue	1011	20	960px	保留断点	1011:20	保持视口响应阈值	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-task-designer.vue	1637	15	1px	固定像素	1637:15	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-task-designer.vue	1678	11	1px	固定像素	1678:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-task-designer.vue	1689	16	1px	固定像素	1689:16	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-task-designer.vue	1757	20	960px	保留断点	1757:20	保持视口响应阈值	源码位置与保留值复核
+packages/business/bpm-designer/src/workflow-task-designer.vue	1763	17	1px	固定像素	1763:17	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/bpm-runtime-ui/src/workflow-process-diagram.vue	207	32	48px	改为 REM	3rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/bpm-runtime-ui/src/workflow-process-diagram.vue	236	11	1px	固定像素	236:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/bpm-runtime-ui/src/workflow-runtime-workbench.vue	1125	40	88px	改为 REM	5.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/bpm-runtime-ui/src/workflow-runtime-workbench.vue	1485	37	240px	改为 REM	15rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/bpm-runtime-ui/src/workflow-task-panel.vue	901	34	48px	改为 REM	3rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/bpm-runtime-ui/src/workflow-task-panel.vue	927	20	640px	保留断点	927:20	保持视口响应阈值	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/components/ai-model-configuration.vue	384	11	1px	固定像素	384:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/components/ai-model-configuration.vue	392	11	1px	固定像素	392:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/components/ai-model-configuration.vue	411	11	1px	固定像素	411:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/components/ai-model-configuration.vue	419	20	600px	保留断点	419:20	保持视口响应阈值	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/components/electronic-contract/contract-document-preview.vue	164	67	}px	保留坐标	164:67	页面 offset 与比例映射为实际文档覆盖区域	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/components/electronic-contract/contract-document-preview.vue	165	66	}px	保留坐标	165:66	页面 offset 与比例映射为实际文档覆盖区域	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/components/electronic-contract/contract-document-preview.vue	166	54	}px	保留坐标	166:54	页面 offset 与比例映射为实际文档覆盖区域	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/components/electronic-contract/contract-document-preview.vue	167	57	}px	保留坐标	167:57	页面 offset 与比例映射为实际文档覆盖区域	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/components/electronic-contract/contract-document-preview.vue	328	17	1px	保留坐标	328:17	页面 offset 与比例映射为实际文档覆盖区域	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/components/electronic-contract/controlled-document-preview.vue	173	11	1px	固定像素	173:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/global-platform-domain-selector.vue	65	19	220px	保留类名或指令	65:19	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/api-module.ts	32	52	1280px	渲染端换算	32:52	公共默认宽度用于识别旧配置，渲染时再换算	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/audit-report/audit-report-viewer.vue	128	22	1280px	改为 REM	80rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/data-masking-setting/rule-editor.vue	346	11	1px	固定像素	346:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/data-masking-setting/rule-editor.vue	362	11	1px	固定像素	362:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/data-masking-setting/rule-editor.vue	398	20	900px	保留断点	398:20	保持视口响应阈值	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/dict/dict-item-manager.vue	41	49	640px	改为 REM	40rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/dict/dict-item-manager.vue	198	17	480px	保留类名或指令	198:17	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/domain-data-dynamic-model/index.vue	1208	30	200px	改为 REM	12.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/domain-data-dynamic-model/page-preview.vue	89	64	220px	改为 REM	13.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/domain-data-dynamic-model/relation-editor.vue	123	66	190px	改为 REM	11.875rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/electronic-contract-template/config.ts	405	28	900px	渲染端换算	405:28	CRUD 读取该上限后在弹窗渲染时转为 rem	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/electronic-contract/index.vue	416	14	900px	改为 REM	56.25rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/email-relay-route/relay-target-manager.vue	37	49	560px	改为 REM	35rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/email-relay-route/relay-target-manager.vue	145	26	220px	保留类名或指令	145:26	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/email-relay-route/relay-target-manager.vue	194	17	480px	保留类名或指令	194:17	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/file-res/index.vue	36	11	1px	固定像素	36:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/file-res/resource-preview-view.vue	933	18	960px	改为 REM	60rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/file-res/resource-preview-view.vue	1009	18	960px	改为 REM	60rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/file-res/resource-preview-view.vue	1131	14	560px	改为 REM	35rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/file-res/resource-preview-view.vue	1165	11	1px	固定像素	1165:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/file-res/resource-preview-view.vue	1219	11	1px	固定像素	1219:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/file-res/resource-preview-view.vue	1371	11	1px	固定像素	1371:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/file-res/resource-preview-view.vue	1447	20	900px	保留断点	1447:20	保持视口响应阈值	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/help-center/index.vue	248	11	1px	固定像素	248:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/home/index.vue	284	11	1px	固定像素	284:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/home/index.vue	435	20	720px	保留断点	435:20	保持视口响应阈值	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/home/index.vue	441	20	1180px	保留断点	441:20	保持视口响应阈值	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/home/index.vue	447	20	719px	保留断点	447:20	保持视口响应阈值	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/inbox/index.vue	238	12	960px	改为 REM	60rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/inbox/index.vue	327	12	960px	改为 REM	60rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/menu/fixed-query-editor.vue	364	43	860px	改为 REM	53.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/menu/fixed-query-editor.vue	364	64	960px	改为 REM	60rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/menu/fixed-query-editor.vue	389	38	480px	改为 REM	30rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/menu/index.vue	816	24	1180px	改为 REM	73.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/menu/index.vue	833	37	220px	保留类名或指令	833:37	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/menu/index.vue	932	34	360px	保留类名或指令	932:34	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/menu/index.vue	1062	11	1px	固定像素	1062:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/menu/index.vue	1110	11	1px	固定像素	1110:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/menu/index.vue	1161	11	1px	固定像素	1161:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/menu/menu-form-drawer.vue	316	22	1120px	改为 REM	70rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/menu/menu-icon-picker.vue	48	19	600px	保留类名或指令	48:19	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/menu/op-button-editor.vue	269	37	220px	保留类名或指令	269:37	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/my-messages/index.vue	450	16	640px	改为 REM	40rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/my-messages/index.vue	500	16	960px	改为 REM	60rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/notification-audit/index.vue	305	14	960px	改为 REM	60rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/notification-audit/index.vue	371	40	88px	改为 REM	5.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/open-area/open-area-code-list-editor-modal.vue	48	22	960px	改为 REM	60rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/open-area/open-area-code-tree-selector.vue	161	31	680px	保留类名或指令	161:31	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/open-area/open-area-code-tree-selector.vue	161	97	280px	保留类名或指令	161:97	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/org-user/index.vue	1021	47	8px	保留类名或指令	1021:47	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/org-user/index.vue	1023	61	320px	保留类名或指令	1023:61	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/org-user/index.vue	1311	24	760px	改为 REM	47.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/org-user/index.vue	1574	11	1px	固定像素	1574:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/partner/quick-add.vue	496	18	1080px	改为 REM	67.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/partner/quick-add.vue	496	39	32px	改为 REM	2rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/partner/quick-add.vue	705	20	639px	保留断点	705:20	保持视口响应阈值	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/pay-channel/pay-way-item-list-manager.vue	69	49	720px	改为 REM	45rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/pay-channel/pay-way-item-list-manager.vue	356	17	560px	保留类名或指令	356:17	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/provider-onboarding-guidance.vue	111	21	560px	改为 REM	35rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/legacy-management.vue	704	18	1600px	改为 REM	100rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/legacy-management.vue	777	14	1200px	改为 REM	75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-chart-filter-editor.vue	47	220	118px	改为 REM	7.375rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design-branch.vue	70	284	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design-branch.vue	70	341	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design-branch.vue	70	418	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design-branch.vue	84	268	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design-branch.vue	84	310	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design-branch.vue	84	463	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design-branch.vue	84	527	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design-branch.vue	84	593	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design-branch.vue	84	655	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design-branch.vue	92	56	1px	固定像素	93:56	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design-branch.vue	114	20	700px	保留断点	115:20	保持视口响应阈值	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design-editor.vue	354	39	16px	独立窗口	355:39	打印窗口有独立根字号，保留打印边距	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design-editor.vue	1486	83	}px	非样式	1487:83	用户可见的设计单位或示例	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design-editor.vue	1556	159	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design-editor.vue	1563	154	}px	保留坐标	1564:154	旧版报表绝对坐标和历史数据共用同一画布	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design-editor.vue	1563	260	}px	保留坐标	1564:260	旧版报表绝对坐标和历史数据共用同一画布	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design-editor.vue	1564	144	}px	保留坐标	1565:144	旧版报表绝对坐标和历史数据共用同一画布	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design-editor.vue	1564	178	}px	保留坐标	1565:178	旧版报表绝对坐标和历史数据共用同一画布	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design-editor.vue	1564	218	}px	保留坐标	1565:218	旧版报表绝对坐标和历史数据共用同一画布	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design-editor.vue	1564	260	}px	保留坐标	1565:260	旧版报表绝对坐标和历史数据共用同一画布	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design-editor.vue	1601	26	40px	改为 REM	2.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design-editor.vue	1643	42	}px	保留坐标	1644:42	旧版报表绝对坐标和历史数据共用同一画布	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design-editor.vue	1644	41	}px	保留坐标	1645:41	旧版报表绝对坐标和历史数据共用同一画布	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design-editor.vue	1645	47	}px	保留坐标	1646:47	旧版报表绝对坐标和历史数据共用同一画布	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design-editor.vue	1646	49	}px	保留坐标	1647:49	旧版报表绝对坐标和历史数据共用同一画布	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design-editor.vue	1669	127	1px	固定像素	1670:127	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design-editor.vue	1676	145	1px	固定像素	1677:145	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design-editor.vue	1683	85	1px	固定像素	1684:85	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design-editor.vue	1697	64	1px	固定像素	1698:64	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design-editor.vue	1703	102	1px	固定像素	1704:102	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design-editor.vue	1704	51	1px	固定像素	1705:51	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design-editor.vue	1712	91	1px	固定像素	1713:91	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design-preview-card.vue	61	289	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design-preview-card.vue	67	236	180px	渲染端换算	68:236	ReportChart 已在入口转换传入的高度	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design-preview-card.vue	88	56	1px	固定像素	89:56	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design-preview-card.vue	94	69	1px	固定像素	95:69	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-filter-manager.vue	97	136	140px	改为 REM	8.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-filter-manager.vue	98	191	120px	改为 REM	7.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-filter-manager.vue	99	134	120px	改为 REM	7.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-filter-manager.vue	127	109	1px	固定像素	127:109	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-filter-manager.vue	134	20	680px	保留断点	134:20	保持视口响应阈值	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-filter-manager.vue	135	69	1px	固定像素	135:69	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-spacing.ts	14	30	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对；组件多倍率测量
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-spacing.ts	14	43	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对；组件多倍率测量
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-spacing.ts	14	57	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对；组件多倍率测量
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-spacing.ts	14	69	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对；组件多倍率测量
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-spacing.ts	16	70	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对；组件多倍率测量
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-designer/index.vue	405	70	1200px	改为 REM	75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-designer/index.vue	421	144	1px	固定像素	421:144	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-designer/index.vue	424	20	640px	保留断点	424:20	保持视口响应阈值	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-shared-dataset/index.vue	457	49	1100px	改为 REM	68.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-chart.vue	25	14	260px	改为 REM	16.25rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-chart.vue	211	68	1px	固定像素	211:68	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-decoration.vue	11	293	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对；组件多倍率测量
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-decoration.vue	13	138	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对；组件多倍率测量
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-decoration.vue	14	145	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对；组件多倍率测量
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-decoration.vue	14	181	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对；组件多倍率测量
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-decoration.vue	15	217	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对；组件多倍率测量
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-dimension-selector.vue	53	46	1px	固定像素	53:46	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-layout-branch.vue	13	309	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-layout-branch.vue	13	422	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-layout-branch.vue	13	476	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-layout-branch.vue	13	611	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-layout-branch.vue	13	683	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-layout-branch.vue	13	747	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-layout-branch.vue	13	813	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-layout-branch.vue	13	875	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-layout-branch.vue	27	20	700px	保留断点	28:20	保持视口响应阈值	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-card.vue	40	82	260px	改为 REM	16.25rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-card.vue	42	54	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-card.vue	46	63	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-card.vue	74	383	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-view.vue	167	75	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-view.vue	171	19	}px	保留坐标	172:19	历史 CANVAS 绝对位置、宽高和容器使用同一坐标系	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-view.vue	172	18	}px	保留坐标	173:18	历史 CANVAS 绝对位置、宽高和容器使用同一坐标系	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-view.vue	173	24	}px	保留坐标	174:24	历史 CANVAS 绝对位置、宽高和容器使用同一坐标系	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-view.vue	174	21	}px	保留坐标	175:21	历史 CANVAS 绝对位置、宽高和容器使用同一坐标系	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-view.vue	220	101	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-view.vue	331	162	}px	保留坐标	332:162	历史 CANVAS 绝对位置、宽高和容器使用同一坐标系	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-view.vue	362	11	1px	保留坐标	363:11	历史 CANVAS 绝对位置、宽高和容器使用同一坐标系	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-view.vue	396	20	700px	保留断点	397:20	保持视口响应阈值	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/scheduled-task/execution-content-field.vue	340	49	220px	改为 REM	13.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/scheduled-task/execution-content-field.vue	346	26	1480px	改为 REM	92.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/scheduled-task/execution-content-field.vue	516	17	1px	固定像素	516:17	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/scheduled-task/execution-content-field.vue	540	11	1px	固定像素	540:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/scheduled-task/execution-content-field.vue	590	11	1px	固定像素	590:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/scheduled-task/execution-content-field.vue	634	11	1px	固定像素	634:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/service-plugin-setting/index.vue	487	45	180px	改为 REM	11.25rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/service-plugin-setting/index.vue	493	22	1120px	改为 REM	70rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/service-plugin/index.vue	245	22	1120px	改为 REM	70rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/service-plugin/index.vue	253	26	560px	改为 REM	35rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/service-plugin/index.vue	253	46	360px	改为 REM	22.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/setting-crud-page.vue	58	28	160px	改为 REM	10rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/setting-crud-page.vue	210	45	1480px	改为 REM	92.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/setting-for-tenant/index.vue	104	28	160px	改为 REM	10rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/setting-for-tenant/index.vue	112	23	1480px	改为 REM	92.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/setting-for-tenant/index.vue	116	23	960px	改为 REM	60rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/setting-for-tenant/index.vue	119	21	880px	改为 REM	55rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/setting-for-tenant/index.vue	498	11	1px	固定像素	498:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/setting-for-tenant/index.vue	573	11	1px	固定像素	573:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/setting-for-tenant/index.vue	594	20	768px	保留断点	594:20	保持视口响应阈值	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/setting-history-dialog.vue	138	22	1120px	改为 REM	70rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/setting-history-dialog.vue	205	22	1200px	改为 REM	75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/setting-value-preview-modal.vue	19	28	160px	改为 REM	10rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/setting-value-preview-modal.vue	34	24	1480px	改为 REM	92.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/setting-value-preview-modal.vue	58	11	1px	固定像素	58:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/settlement-order/index.vue	372	12	720px	改为 REM	45rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/settlement-order/index.vue	493	12	960px	改为 REM	60rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/simple-content-resource-page.vue	1476	45	220px	改为 REM	13.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/simple-content-resource-page.vue	1485	22	1480px	改为 REM	92.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/simple-content-resource-page.vue	1519	46	760px	改为 REM	47.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/simple-content-resource-page.vue	1774	40	760px	改为 REM	47.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/simple-content-resource-page.vue	1870	35	220px	保留类名或指令	1870:35	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/simple-content-resource-page.vue	1902	11	1px	固定像素	1902:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/simple-content-resource-page.vue	1927	17	1px	固定像素	1927:17	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/simple-content-resource-page.vue	1951	11	1px	固定像素	1951:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/simple-content-resource-page.vue	2001	11	1px	固定像素	2001:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/simple-content-resource-page.vue	2053	11	1px	固定像素	2053:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/simple-content-resource-page.vue	2059	17	1px	固定像素	2059:17	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/simple-content-resource-page.vue	2060	18	1px	固定像素	2060:18	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/simple-content-resource-page.vue	2061	16	1px	固定像素	2061:16	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/simple-content-resource-page.vue	2068	17	1px	固定像素	2068:17	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/simple-content-resource-page.vue	2069	18	1px	固定像素	2069:18	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/simple-content-resource-page.vue	2070	16	1px	固定像素	2070:16	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/simple-content-resource-page.vue	2094	16	1px	固定像素	2094:16	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/simple-content-resource-page.vue	2181	11	1px	固定像素	2181:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/simple-content-resource-page.vue	2185	20	1180px	保留断点	2185:20	保持视口响应阈值	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/simple-content-resource-page.vue	2196	20	1px	固定像素	2196:20	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/tenant-custom-menu/index.vue	1170	44	128px	改为 REM	8rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/tenant-custom-menu/index.vue	1196	36	230px	保留类名或指令	1196:36	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/tenant-custom-menu/index.vue	1196	51	320px	保留类名或指令	1196:51	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/tenant-custom-menu/index.vue	1199	49	300px	改为 REM	18.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/tenant-custom-menu/index.vue	1311	36	300px	改为 REM	18.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/tenant-custom-menu/index.vue	1352	49	820px	保留类名或指令	1352:49	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/tenant-custom-menu/index.vue	1393	40	12px	非样式	1393:40	注释不参与渲染	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/tenant-plugin-setting/index.vue	212	28	180px	改为 REM	11.25rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/tenant-plugin-setting/index.vue	219	23	1480px	改为 REM	92.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/tenant-plugin-setting/index.vue	222	23	960px	改为 REM	60rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/tenant-plugin-setting/index.vue	224	21	880px	改为 REM	55rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/tenant-plugin-setting/index.vue	1084	11	1px	固定像素	1084:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/tenant-plugin-setting/index.vue	1142	20	768px	保留断点	1142:20	保持视口响应阈值	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/ticket-queue/index.vue	479	14	960px	改为 REM	60rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/ticket-queue/index.vue	496	30	330px	改为 REM	20.625rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/ticket-queue/index.vue	499	40	104px	改为 REM	6.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/ticket-workbench/ticket-image-picker.vue	187	32	}px	固定或实测	187:32	提示位置来自实际指针坐标	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/ticket-workbench/ticket-image-picker.vue	187	52	}px	固定或实测	187:52	提示位置来自实际指针坐标	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/ticket-workbench/ticket-image-picker.vue	226	11	1px	固定像素	226:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/ticket-workbench/workbench.vue	853	23	160px	改为 REM	10rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/ticket-workbench/workbench.vue	927	31	150px	改为 REM	9.375rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/ticket-workbench/workbench.vue	1319	11	1px	固定像素	1319:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/ticket-workbench/workbench.vue	1328	17	1px	固定像素	1328:17	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/ticket-workbench/workbench.vue	1334	18	1px	固定像素	1334:18	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/ticket-workbench/workbench.vue	1420	18	1px	固定像素	1420:18	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/ticket-workbench/workbench.vue	1484	11	1px	固定像素	1484:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/ticket-workbench/workbench.vue	1487	17	1px	固定像素	1487:17	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/ticket-workbench/workbench.vue	1520	20	600px	保留断点	1520:20	保持视口响应阈值	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/ticket-workbench/workbench.vue	1526	20	700px	保留断点	1526:20	保持视口响应阈值	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/ticket-workbench/workbench.vue	1535	20	1px	固定像素	1535:20	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/ticket/index.vue	668	16	1120px	改为 REM	70rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/workflow-crud-entry.vue	311	16	900px	改为 REM	56.25rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/workflow-definition/index.vue	1124	27	32px	改为 REM	2rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/workflow-definition/index.vue	1125	23	16px	改为 REM	1rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/workflow-definition/index.vue	1126	45	104px	改为 REM	6.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/workflow-definition/index.vue	1164	31	170px	改为 REM	10.625rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/workflow-instance/index.vue	397	18	1080px	改为 REM	67.5rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/workflow-notification-route/index.vue	1471	14	960px	改为 REM	60rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/workflow-notification-route/index.vue	1489	30	400px	改为 REM	25rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/workflow-notification-route/index.vue	1492	40	128px	改为 REM	8rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/workflow-notification-route/index.vue	1500	32	400px	改为 REM	25rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/workflow-notification-route/index.vue	1747	36	400px	改为 REM	25rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/workflow-request/index.vue	348	18	900px	改为 REM	56.25rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/effects/common-ui/src/components/captcha/point-selection-captcha/index.vue	13	12	220px	保留坐标	13:12	图片、点击位置和偏移共用内部像素坐标	源码位置与保留值复核
+packages/effects/common-ui/src/components/captcha/point-selection-captcha/index.vue	16	14	12px	保留坐标	16:14	图片、点击位置和偏移共用内部像素坐标	源码位置与保留值复核
+packages/effects/common-ui/src/components/captcha/point-selection-captcha/index.vue	17	14	16px	保留坐标	17:14	图片、点击位置和偏移共用内部像素坐标	源码位置与保留值复核
+packages/effects/common-ui/src/components/captcha/point-selection-captcha/index.vue	20	11	300px	保留坐标	20:11	图片、点击位置和偏移共用内部像素坐标	源码位置与保留值复核
+packages/effects/common-ui/src/components/captcha/point-selection-captcha/index.vue	152	39	}px	保留坐标	152:39	图片、点击位置和偏移共用内部像素坐标	源码位置与保留值复核
+packages/effects/common-ui/src/components/captcha/point-selection-captcha/index.vue	153	40	}px	保留坐标	153:40	图片、点击位置和偏移共用内部像素坐标	源码位置与保留值复核
+packages/effects/common-ui/src/components/captcha/point-selection-captcha/point-selection-captcha-card.vue	17	12	220px	保留坐标	17:12	上游以数值解析图像范围与留白，必须同单位	源码位置与保留值复核
+packages/effects/common-ui/src/components/captcha/point-selection-captcha/point-selection-captcha-card.vue	18	14	12px	保留坐标	18:14	上游以数值解析图像范围与留白，必须同单位	源码位置与保留值复核
+packages/effects/common-ui/src/components/captcha/point-selection-captcha/point-selection-captcha-card.vue	19	14	16px	保留坐标	19:14	上游以数值解析图像范围与留白，必须同单位	源码位置与保留值复核
+packages/effects/common-ui/src/components/captcha/point-selection-captcha/point-selection-captcha-card.vue	21	11	300px	保留坐标	21:11	上游以数值解析图像范围与留白，必须同单位	源码位置与保留值复核
+packages/effects/common-ui/src/components/captcha/point-selection-captcha/point-selection-captcha-card.vue	37	41	}px	保留坐标	37:41	上游以数值解析图像范围与留白，必须同单位	源码位置与保留值复核
+packages/effects/common-ui/src/components/captcha/point-selection-captcha/point-selection-captcha-card.vue	37	73	}px	保留坐标	37:73	上游以数值解析图像范围与留白，必须同单位	源码位置与保留值复核
+packages/effects/common-ui/src/components/captcha/point-selection-captcha/point-selection-captcha-card.vue	38	69	}px	保留坐标	38:69	上游以数值解析图像范围与留白，必须同单位	源码位置与保留值复核
+packages/effects/common-ui/src/components/captcha/point-selection-captcha/point-selection-captcha-card.vue	43	40	}px	保留坐标	43:40	上游以数值解析图像范围与留白，必须同单位	源码位置与保留值复核
+packages/effects/common-ui/src/components/captcha/point-selection-captcha/point-selection-captcha-card.vue	44	38	}px	保留坐标	44:38	上游以数值解析图像范围与留白，必须同单位	源码位置与保留值复核
+packages/effects/common-ui/src/components/captcha/slider-captcha/index.vue	121	32	}px	保留坐标	121:32	滑动距离与元素实际尺寸共用坐标	源码位置与保留值复核
+packages/effects/common-ui/src/components/captcha/slider-captcha/index.vue	122	48	}px	保留坐标	122:48	滑动距离与元素实际尺寸共用坐标	源码位置与保留值复核
+packages/effects/common-ui/src/components/captcha/slider-captcha/index.vue	124	53	}px	保留坐标	124:53	滑动距离与元素实际尺寸共用坐标	源码位置与保留值复核
+packages/effects/common-ui/src/components/captcha/slider-captcha/index.vue	125	55	}px	保留坐标	125:55	滑动距离与元素实际尺寸共用坐标	源码位置与保留值复核
+packages/effects/common-ui/src/components/captcha/slider-captcha/index.vue	148	92	}px	保留坐标	148:92	滑动距离与元素实际尺寸共用坐标	源码位置与保留值复核
+packages/effects/common-ui/src/components/captcha/slider-captcha/index.vue	158	53	}px	保留坐标	158:53	滑动距离与元素实际尺寸共用坐标	源码位置与保留值复核
+packages/effects/common-ui/src/components/captcha/slider-captcha/index.vue	159	55	}px	保留坐标	159:55	滑动距离与元素实际尺寸共用坐标	源码位置与保留值复核
+packages/effects/common-ui/src/components/captcha/slider-rotate-captcha/index.vue	61	25	}px	保留坐标	61:25	旋转图片的几何边界与控件模型一致	源码位置与保留值复核
+packages/effects/common-ui/src/components/captcha/slider-rotate-captcha/index.vue	62	24	}px	保留坐标	62:24	旋转图片的几何边界与控件模型一致	源码位置与保留值复核
+packages/effects/common-ui/src/components/captcha/slider-rotate-captcha/index.vue	182	92	30px	保留类名或指令	182:92	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/common-ui/src/components/captcha/slider-translate-captcha/index.vue	89	19	}px	保留坐标	89:19	位移来自原生指针距离	源码位置与保留值复核
+packages/effects/common-ui/src/components/captcha/slider-translate-captcha/index.vue	281	93	30px	保留类名或指令	281:93	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/common-ui/src/components/captcha/types.ts	32	16	220px	非样式	32:16	注释不参与渲染	源码位置与保留值复核
+packages/effects/common-ui/src/components/captcha/types.ts	37	16	12px	非样式	37:16	注释不参与渲染	源码位置与保留值复核
+packages/effects/common-ui/src/components/captcha/types.ts	42	16	16px	非样式	42:16	注释不参与渲染	源码位置与保留值复核
+packages/effects/common-ui/src/components/captcha/types.ts	52	16	300px	非样式	52:16	注释不参与渲染	源码位置与保留值复核
+packages/effects/common-ui/src/components/cropper/cropper.vue	142	61	}px	保留坐标	142:61	裁剪框、遮罩、画布与图片像素映射需要一致	源码位置与保留值复核
+packages/effects/common-ui/src/components/cropper/cropper.vue	142	79	}px	保留坐标	142:79	裁剪框、遮罩、画布与图片像素映射需要一致	源码位置与保留值复核
+packages/effects/common-ui/src/components/cropper/cropper.vue	142	97	}px	保留坐标	142:97	裁剪框、遮罩、画布与图片像素映射需要一致	源码位置与保留值复核
+packages/effects/common-ui/src/components/cropper/cropper.vue	142	115	}px	保留坐标	142:115	裁剪框、遮罩、画布与图片像素映射需要一致	源码位置与保留值复核
+packages/effects/common-ui/src/components/cropper/cropper.vue	640	37	}px	保留坐标	640:37	裁剪框、遮罩、画布与图片像素映射需要一致	源码位置与保留值复核
+packages/effects/common-ui/src/components/cropper/cropper.vue	641	39	}px	保留坐标	641:39	裁剪框、遮罩、画布与图片像素映射需要一致	源码位置与保留值复核
+packages/effects/common-ui/src/components/cropper/cropper.vue	713	57	}px	保留坐标	713:57	裁剪框、遮罩、画布与图片像素映射需要一致	源码位置与保留值复核
+packages/effects/common-ui/src/components/cropper/cropper.vue	714	60	}px	保留坐标	714:60	裁剪框、遮罩、画布与图片像素映射需要一致	源码位置与保留值复核
+packages/effects/common-ui/src/components/cropper/cropper.vue	722	33	}px	保留坐标	722:33	裁剪框、遮罩、画布与图片像素映射需要一致	源码位置与保留值复核
+packages/effects/common-ui/src/components/cropper/cropper.vue	723	35	}px	保留坐标	723:35	裁剪框、遮罩、画布与图片像素映射需要一致	源码位置与保留值复核
+packages/effects/common-ui/src/components/cropper/cropper.vue	757	51	}px	保留坐标	757:51	裁剪框、遮罩、画布与图片像素映射需要一致	源码位置与保留值复核
+packages/effects/common-ui/src/components/cropper/cropper.vue	757	76	}px	保留坐标	757:76	裁剪框、遮罩、画布与图片像素映射需要一致	源码位置与保留值复核
+packages/effects/common-ui/src/components/cropper/cropper.vue	757	101	}px	保留坐标	757:101	裁剪框、遮罩、画布与图片像素映射需要一致	源码位置与保留值复核
+packages/effects/common-ui/src/components/cropper/cropper.vue	757	126	}px	保留坐标	757:126	裁剪框、遮罩、画布与图片像素映射需要一致	源码位置与保留值复核
+packages/effects/common-ui/src/components/cropper/cropper.vue	777	42	}px	保留坐标	777:42	裁剪框、遮罩、画布与图片像素映射需要一致	源码位置与保留值复核
+packages/effects/common-ui/src/components/cropper/cropper.vue	777	67	}px	保留坐标	777:67	裁剪框、遮罩、画布与图片像素映射需要一致	源码位置与保留值复核
+packages/effects/common-ui/src/components/cropper/cropper.vue	777	92	}px	保留坐标	777:92	裁剪框、遮罩、画布与图片像素映射需要一致	源码位置与保留值复核
+packages/effects/common-ui/src/components/cropper/cropper.vue	777	117	}px	保留坐标	777:117	裁剪框、遮罩、画布与图片像素映射需要一致	源码位置与保留值复核
+packages/effects/common-ui/src/components/cropper/cropper.vue	922	18	3px	保留类名或指令	922:18	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/common-ui/src/components/cropper/cropper.vue	926	23	3px	保留类名或指令	926:23	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/common-ui/src/components/cropper/cropper.vue	930	17	3px	保留类名或指令	930:17	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/common-ui/src/components/cropper/cropper.vue	934	19	3px	保留类名或指令	934:19	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/common-ui/src/components/cropper/cropper.vue	948	18	5px	保留类名或指令	948:18	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/common-ui/src/components/cropper/cropper.vue	948	29	5px	保留类名或指令	948:29	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/common-ui/src/components/cropper/cropper.vue	952	17	5px	保留类名或指令	952:17	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/common-ui/src/components/cropper/cropper.vue	952	28	5px	保留类名或指令	952:28	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/common-ui/src/components/cropper/cropper.vue	956	19	5px	保留类名或指令	956:19	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/common-ui/src/components/cropper/cropper.vue	956	31	5px	保留类名或指令	956:31	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/common-ui/src/components/cropper/cropper.vue	960	19	5px	保留类名或指令	960:19	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/common-ui/src/components/cropper/cropper.vue	960	32	5px	保留类名或指令	960:32	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/common-ui/src/components/cropper/cropper.vue	965	18	5px	保留类名或指令	965:18	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/common-ui/src/components/cropper/cropper.vue	969	25	5px	保留类名或指令	969:25	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/common-ui/src/components/cropper/cropper.vue	973	17	5px	保留类名或指令	973:17	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/common-ui/src/components/cropper/cropper.vue	977	19	5px	保留类名或指令	977:19	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/common-ui/src/components/ellipsis-text/ellipsis-text.vue	95	29	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/effects/common-ui/src/components/ellipsis-text/ellipsis-text.vue	190	44	}px	固定或实测	169:35	测量宽度保留像素，新增留白按 rem 计算	源码位置与保留值复核
+packages/effects/common-ui/src/components/ellipsis-text/ellipsis-text.vue	191	37	}px	动态换算	toRem(设计值)	由传入设计值、偏好或层级计算，使用渲染边界换算	设计值还原与源码核对
+packages/effects/common-ui/src/components/icon-picker/icon-picker.vue	249	31	360px	保留类名或指令	249:31	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/common-ui/src/components/icon-picker/icon-picker.vue	312	64	150px	保留类名或指令	312:64	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/common-ui/src/components/json-viewer/index.vue	119	13	1px	固定像素	119:13	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/effects/common-ui/src/components/page/page.vue	28	86	}px	固定或实测	28:86	内容区减去实际头尾高度	源码位置与保留值复核
+packages/effects/common-ui/src/components/page/page.vue	28	112	}px	固定或实测	28:112	内容区减去实际头尾高度	源码位置与保留值复核
+packages/effects/common-ui/src/components/page/page.vue	28	170	}px	固定或实测	28:170	内容区减去实际头尾高度	源码位置与保留值复核
+packages/effects/common-ui/src/components/resize/resize.vue	607	20	}px	保留坐标	607:20	拖放、缩放与手柄尺寸已经由父级比例补偿	源码位置与保留值复核
+packages/effects/common-ui/src/components/resize/resize.vue	608	22	}px	保留坐标	608:22	拖放、缩放与手柄尺寸已经由父级比例补偿	源码位置与保留值复核
+packages/effects/common-ui/src/components/resize/resize.vue	613	54	}px	保留坐标	613:54	拖放、缩放与手柄尺寸已经由父级比例补偿	源码位置与保留值复核
+packages/effects/common-ui/src/components/resize/resize.vue	614	56	}px	保留坐标	614:56	拖放、缩放与手柄尺寸已经由父级比例补偿	源码位置与保留值复核
+packages/effects/common-ui/src/components/resize/resize.vue	619	51	}px	保留坐标	619:51	拖放、缩放与手柄尺寸已经由父级比例补偿	源码位置与保留值复核
+packages/effects/common-ui/src/components/resize/resize.vue	620	52	}px	保留坐标	620:52	拖放、缩放与手柄尺寸已经由父级比例补偿	源码位置与保留值复核
+packages/effects/common-ui/src/components/resize/resize.vue	622	51	}px	保留坐标	622:51	拖放、缩放与手柄尺寸已经由父级比例补偿	源码位置与保留值复核
+packages/effects/common-ui/src/components/resize/resize.vue	624	51	}px	保留坐标	624:51	拖放、缩放与手柄尺寸已经由父级比例补偿	源码位置与保留值复核
+packages/effects/common-ui/src/components/resize/resize.vue	1073	12	1px	保留坐标	1073:12	拖放、缩放与手柄尺寸已经由父级比例补偿	源码位置与保留值复核
+packages/effects/common-ui/src/components/resize/resize.vue	1080	14	1px	保留坐标	1080:14	拖放、缩放与手柄尺寸已经由父级比例补偿	源码位置与保留值复核
+packages/effects/common-ui/src/components/resize/resize.vue	1082	11	1px	保留坐标	1082:11	拖放、缩放与手柄尺寸已经由父级比例补偿	源码位置与保留值复核
+packages/effects/common-ui/src/ui/authentication/dingding-login.vue	28	14	302px	保留类名或指令	28:14	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/common-ui/src/ui/authentication/dingding-login.vue	28	24	302px	保留类名或指令	28:24	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/common-ui/src/ui/authentication/login-expired-modal.vue	81	65	600px	保留类名或指令	81:65	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/common-ui/src/ui/profile/profile.vue	30	46	768px	保留断点	30:46	保持视口响应阈值	源码位置与保留值复核
+packages/effects/common-ui/src/ui/profile/profile.vue	47	52	220px	保留类名或指令	47:52	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/common-ui/src/ui/profile/profile.vue	47	63	280px	保留类名或指令	47:63	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/authentication/icons/slogan.vue	6	8	0px	保留坐标	6:8	SVG 原点坐标	源码位置与保留值复核
+packages/effects/layouts/src/authentication/icons/slogan.vue	10	8	0px	保留坐标	10:8	SVG 原点坐标	源码位置与保留值复核
+packages/effects/layouts/src/basic/header/header.vue	73	48	}px	固定或实测	73:48	实测控件宽度保留，附加间距已经为 rem	源码位置与保留值复核
+packages/effects/layouts/src/basic/header/header.vue	299	47	2px	保留类名或指令	299:47	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/basic/header/header.vue	321	50	2px	保留类名或指令	321:50	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/basic/layout.vue	255	20	1px	固定像素	255:20	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/effects/layouts/src/basic/menu/local-favorites.vue	227	58	}px	固定或实测	227:58	收藏项高度来自相邻菜单的实测矩形	源码位置与保留值复核
+packages/effects/layouts/src/basic/menu/local-favorites.vue	347	11	1px	固定像素	347:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/effects/layouts/src/basic/menu/local-favorites.vue	399	24	8px	非样式	399:24	注释不参与渲染	源码位置与保留值复核
+packages/effects/layouts/src/basic/menu/local-favorites.vue	430	11	1px	固定像素	430:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/effects/layouts/src/widgets/global-search/global-search.vue	101	17	600px	保留类名或指令	101:17	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/widgets/global-search/global-search.vue	160	20	768px	保留断点	160:20	保持视口响应阈值	源码位置与保留值复核
+packages/effects/layouts/src/widgets/global-search/global-search.vue	187	24	768px	保留断点	187:24	保持视口响应阈值	源码位置与保留值复核
+packages/effects/layouts/src/widgets/global-search/search-panel.vue	226	60	450px	保留类名或指令	226:60	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/widgets/lock-screen/lock-screen.vue	106	49	140px	保留类名或指令	106:49	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/widgets/lock-screen/lock-screen.vue	106	59	140px	保留类名或指令	106:59	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/widgets/lock-screen/lock-screen.vue	106	111	36px	保留类名或指令	106:111	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/widgets/lock-screen/lock-screen.vue	106	123	160px	保留类名或指令	106:123	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/widgets/lock-screen/lock-screen.vue	106	136	160px	保留类名或指令	106:136	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/widgets/lock-screen/lock-screen.vue	106	152	42px	保留类名或指令	106:152	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/widgets/lock-screen/lock-screen.vue	106	164	200px	保留类名或指令	106:164	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/widgets/lock-screen/lock-screen.vue	106	177	200px	保留类名或指令	106:177	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/widgets/lock-screen/lock-screen.vue	106	193	72px	保留类名或指令	106:193	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/widgets/lock-screen/lock-screen.vue	116	40	140px	保留类名或指令	116:40	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/widgets/lock-screen/lock-screen.vue	116	50	140px	保留类名或指令	116:50	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/widgets/lock-screen/lock-screen.vue	116	102	36px	保留类名或指令	116:102	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/widgets/lock-screen/lock-screen.vue	116	114	160px	保留类名或指令	116:114	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/widgets/lock-screen/lock-screen.vue	116	127	160px	保留类名或指令	116:127	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/widgets/lock-screen/lock-screen.vue	116	143	42px	保留类名或指令	116:143	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/widgets/lock-screen/lock-screen.vue	116	155	200px	保留类名或指令	116:155	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/widgets/lock-screen/lock-screen.vue	116	168	200px	保留类名或指令	116:168	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/widgets/lock-screen/lock-screen.vue	116	184	72px	保留类名或指令	116:184	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/widgets/lock-screen/lock-screen.vue	131	58	300px	保留类名或指令	131:58	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/widgets/notification/notification.vue	106	69	360px	保留类名或指令	106:69	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/widgets/notification/notification.vue	113	149	10px	保留类名或指令	113:149	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/widgets/notification/notification.vue	143	33	360px	保留类名或指令	143:33	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/widgets/notification/notification.vue	166	108	10px	保留类名或指令	166:108	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/widgets/notification/notification.vue	209	62	150px	保留类名或指令	209:62	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/widgets/preferences/blocks/checkbox-item.vue	56	21	165px	保留类名或指令	56:21	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/widgets/preferences/blocks/general/general.vue	99	11	1px	固定像素	99:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/effects/layouts/src/widgets/preferences/blocks/input-item.vue	53	23	165px	保留类名或指令	53:23	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/widgets/preferences/blocks/layout/content.vue	58	24	100px	保留类名或指令	58:24	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/widgets/preferences/blocks/layout/layout.vue	92	24	100px	保留类名或指令	92:24	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/widgets/preferences/blocks/number-field-item.vue	70	17	165px	保留类名或指令	70:17	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/widgets/preferences/blocks/select-item.vue	58	36	165px	保留类名或指令	58:36	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/widgets/preferences/blocks/theme/color-settings.vue	825	21	640px	保留类名或指令	825:21	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/widgets/preferences/blocks/theme/color-settings.vue	825	38	32px	保留类名或指令	825:38	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/widgets/preferences/blocks/theme/color-settings.vue	888	11	1px	固定像素	888:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/effects/layouts/src/widgets/preferences/blocks/theme/color-settings.vue	932	11	1px	固定像素	932:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/effects/layouts/src/widgets/preferences/blocks/theme/color-settings.vue	960	11	1px	固定像素	960:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/effects/layouts/src/widgets/preferences/blocks/theme/color-settings.vue	964	20	640px	保留断点	964:20	保持视口响应阈值	源码位置与保留值复核
+packages/effects/layouts/src/widgets/preferences/blocks/theme/navigation-visual-style.vue	283	11	1px	固定像素	283:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/effects/layouts/src/widgets/preferences/blocks/theme/theme.vue	731	11	1px	固定像素	731:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/effects/layouts/src/widgets/preferences/blocks/theme/theme.vue	752	11	1px	固定像素	752:11	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/effects/layouts/src/widgets/preferences/preferences-drawer.vue	508	34	400px	保留类名或指令	508:34	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/widgets/theme-toggle/theme-button.vue	37	28	7px	改为 REM	0.4375rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/effects/layouts/src/widgets/theme-toggle/theme-button.vue	64	15	0px	固定像素	64:15	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/effects/layouts/src/widgets/theme-toggle/theme-button.vue	64	25	}px	固定或实测	64:25	主题切换动画的圆心和半径来自点击位置与视口	源码位置与保留值复核
+packages/effects/layouts/src/widgets/theme-toggle/theme-button.vue	64	32	}px	固定或实测	64:32	主题切换动画的圆心和半径来自点击位置与视口	源码位置与保留值复核
+packages/effects/layouts/src/widgets/theme-toggle/theme-button.vue	65	26	}px	固定或实测	65:26	主题切换动画的圆心和半径来自点击位置与视口	源码位置与保留值复核
+packages/effects/layouts/src/widgets/theme-toggle/theme-button.vue	65	36	}px	固定或实测	65:36	主题切换动画的圆心和半径来自点击位置与视口	源码位置与保留值复核
+packages/effects/layouts/src/widgets/theme-toggle/theme-button.vue	65	43	}px	固定或实测	65:43	主题切换动画的圆心和半径来自点击位置与视口	源码位置与保留值复核
+packages/effects/layouts/src/widgets/theme-toggle/theme-button.vue	147	41	2px	保留类名或指令	147:41	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/effects/layouts/src/widgets/user-dropdown/user-dropdown.vue	232	26	240px	保留类名或指令	232:26	样式由 Tailwind 生成，再经 PostCSS；不批量改选择器	源码保留与构建检查
+packages/runtime/src/vendor/hooks/use-design-tokens.ts	63	17	16px	非样式	63:17	注释不参与渲染	源码位置与保留值复核
+packages/runtime/src/vendor/hooks/use-watermark.ts	21	17	20px	非样式	21:17	注释不参与渲染	源码位置与保留值复核
+packages/runtime/src/vendor/plugins/echarts/echarts-ui.vue	8	12	300px	改为 REM	18.75rem	静态设计尺寸，按 16 还原后等值	设计值还原与源码核对
+packages/runtime/src/vendor/plugins/vxe-table/style.css	23	38	0px	非样式	23:38	注释不参与渲染	源码位置与保留值复核
+packages/runtime/src/vendor/plugins/vxe-table/style.css	23	42	12px	非样式	23:42	注释不参与渲染	源码位置与保留值复核
+packages/runtime/src/vendor/plugins/vxe-table/style.css	23	47	30px	非样式	23:47	注释不参与渲染	源码位置与保留值复核
+packages/runtime/src/vendor/plugins/vxe-table/style.css	23	52	8px	非样式	23:52	注释不参与渲染	源码位置与保留值复核
+packages/runtime/src/vendor/plugins/vxe-table/style.css	29	54	8px	非样式	29:54	注释不参与渲染	源码位置与保留值复核
+packages/runtime/src/vendor/plugins/vxe-table/style.css	29	58	0px	非样式	29:58	注释不参与渲染	源码位置与保留值复核
+packages/runtime/src/vendor/plugins/vxe-table/style.css	29	62	10px	非样式	29:62	注释不参与渲染	源码位置与保留值复核
+packages/runtime/src/vendor/plugins/vxe-table/style.css	29	68	5px	非样式	29:68	注释不参与渲染	源码位置与保留值复核
+packages/runtime/src/vendor/plugins/vxe-table/style.css	30	53	8px	非样式	30:53	注释不参与渲染	源码位置与保留值复核
+packages/runtime/src/vendor/plugins/vxe-table/style.css	30	57	0px	非样式	30:57	注释不参与渲染	源码位置与保留值复核
+packages/runtime/src/vendor/plugins/vxe-table/style.css	30	61	10px	非样式	30:61	注释不参与渲染	源码位置与保留值复核
+packages/runtime/src/vendor/plugins/vxe-table/style.css	30	67	5px	非样式	30:67	注释不参与渲染	源码位置与保留值复核
+packages/runtime/src/vendor/plugins/vxe-table/style.css	86	13	1px	固定像素	86:13	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/runtime/src/vendor/plugins/vxe-table/style.css	87	23	1px	固定像素	87:23	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/runtime/src/vendor/styles/ele/index.css	8	23	1px	固定像素	8:23	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/runtime/src/vendor/styles/ele/index.css	13	23	1px	固定像素	13:23	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/runtime/src/vendor/styles/ele/index.css	19	13	1px	固定像素	19:13	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/runtime/src/vendor/styles/ele/index.css	24	13	1px	固定像素	24:13	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/runtime/src/vendor/styles/ele/index.css	29	18	1px	固定像素	29:18	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/runtime/src/vendor/styles/ele/index.css	38	13	1px	固定像素	38:13	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/runtime/src/vendor/styles/naive/index.css	14	33	1px	固定像素	14:33	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核
+packages/runtime/src/vendor/styles/naive/index.css	18	17	1px	固定像素	18:17	零值、细边界或胶囊圆角，按现有约定保留	源码位置与保留值复核

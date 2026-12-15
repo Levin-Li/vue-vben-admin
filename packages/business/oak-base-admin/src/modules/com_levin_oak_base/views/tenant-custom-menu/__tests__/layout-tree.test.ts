@@ -710,7 +710,7 @@ describe('menu display layout tree', () => {
       rightTitleIndex,
     );
     expect(rightPanel).toContain("overflowX: 'auto'");
-    expect(adjusterSource.slice(rightTitleIndex)).toContain('min-w-[820px]');
+    expect(adjusterSource.slice(rightTitleIndex)).toContain('min-w-[51.25rem]');
     expect(adjusterSource).toContain('class="layout-menu-row-actions');
     expect(adjusterSource).toContain('class="layout-menu-action-stack');
     expect(adjusterSource).toContain('gap-3');

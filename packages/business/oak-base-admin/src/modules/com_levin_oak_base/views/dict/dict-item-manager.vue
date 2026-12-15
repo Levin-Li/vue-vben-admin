@@ -38,7 +38,7 @@ const draft = reactive<DictItemValue>({
   name: '',
   remark: '',
 });
-const editorModalStyle = { maxWidth: 'min(80vw, 640px)' };
+const editorModalStyle = { maxWidth: 'min(80vw, 40rem)' };
 
 const normalizedItems = computed(() =>
   Array.isArray(props.items)
@@ -195,7 +195,7 @@ function handleSave() {
       name="dictItemEdit"
       data-form-id="dict-item-edit"
       data-form-name="新增或编辑字典项"
-      class="w-[480px] max-w-full"
+      class="w-[30rem] max-w-full"
       layout="vertical"
     >
       <Form.Item label="标签" required>

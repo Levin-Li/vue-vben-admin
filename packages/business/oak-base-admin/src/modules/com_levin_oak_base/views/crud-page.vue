@@ -12,6 +12,7 @@ import WorkflowCrudEntry from './workflow-crud-entry.vue';
 
 const props = defineProps<{
   config: CrudPageConfig;
+  embedded?: boolean;
 }>();
 
 defineSlots<Record<string, (slotProps: Record<string, any>) => any>>();
@@ -33,7 +34,7 @@ const mergedConfig = computed<CrudPageConfig>(() => ({
 
 <template>
   <WorkflowCrudEntry :config="mergedConfig" v-slot="workflow">
-    <DynamicCrudPage :config="mergedConfig">
+    <DynamicCrudPage :config="mergedConfig" :embedded="props.embedded">
       <template
         v-for="slotName in Object.keys($slots).filter(
           (name) => name !== 'row-actions',

@@ -83,38 +83,45 @@ describe('global org selector', () => {
 
     expect(
       wrapper.get('[data-testid="global-user-org-selector"]').classes(),
-    ).toContain('min-w-[220px]');
+    ).toContain('min-w-[13.75rem]');
   });
 
-  it('键盘缩短可视视口时收缩抽屉并抬离键盘', async () => {
-    vi.stubGlobal('innerHeight', 800);
-    let resizeViewport: (() => void) | undefined;
-    const visualViewport = {
-      height: 800,
-      offsetTop: 0,
-      addEventListener: vi.fn((event, listener) => {
-        if (event === 'resize') resizeViewport = listener;
-      }),
-      removeEventListener: vi.fn(),
-    };
-    vi.stubGlobal('visualViewport', visualViewport);
+  it.each([1, 1.8, 3.5, 4])(
+    '界面倍率 %s 下键盘缩短可视视口时收缩抽屉并抬离键盘',
+    async (zoom) => {
+      const root = document.documentElement;
+      const previousZoom = root.style.zoom;
+      root.style.zoom = String(zoom);
+      vi.stubGlobal('innerHeight', 800 * zoom);
+      let resizeViewport: (() => void) | undefined;
+      const visualViewport = {
+        height: 800 * zoom,
+        offsetTop: 0,
+        addEventListener: vi.fn((event, listener) => {
+          if (event === 'resize') resizeViewport = listener;
+        }),
+        removeEventListener: vi.fn(),
+      };
+      vi.stubGlobal('visualViewport', visualViewport);
 
-    const wrapper = mount(GlobalOrgSelector, { props: { mobileOnly: true } });
-    try {
-      await wrapper
-        .get('[data-testid="mobile-global-user-org-trigger"]')
-        .trigger('click');
-      const drawer = wrapper.findComponent({ name: 'MobileDrawerStub' });
-      expect(drawer.props('height')).toBe('600px');
+      const wrapper = mount(GlobalOrgSelector, { props: { mobileOnly: true } });
+      try {
+        await wrapper
+          .get('[data-testid="mobile-global-user-org-trigger"]')
+          .trigger('click');
+        const drawer = wrapper.findComponent({ name: 'MobileDrawerStub' });
+        expect(drawer.props('height')).toBe('600px');
 
-      visualViewport.height = 500;
-      resizeViewport?.();
-      await wrapper.vm.$nextTick();
-      expect(drawer.props('height')).toBe('488px');
-      expect(drawer.props('rootStyle')).toMatchObject({ bottom: '300px' });
-    } finally {
-      wrapper.unmount();
-      vi.unstubAllGlobals();
-    }
-  });
+        visualViewport.height = 500 * zoom;
+        resizeViewport?.();
+        await wrapper.vm.$nextTick();
+        expect(drawer.props('height')).toBe('488px');
+        expect(drawer.props('rootStyle')).toMatchObject({ bottom: '300px' });
+      } finally {
+        wrapper.unmount();
+        root.style.zoom = previousZoom;
+        vi.unstubAllGlobals();
+      }
+    },
+  );
 });

@@ -402,6 +402,6 @@ export const electronicContractTemplatePageCrudConfig: CrudPageConfig =
         flowFormFields: [],
       },
     ],
-    modalWidth: 'min(92vw, 900px)',
+    modalWidth: 'min(92vw, 56.25rem)',
     title: '电子合同模板',
   });

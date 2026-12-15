@@ -2,10 +2,13 @@ import { execFileSync } from 'node:child_process';
 
 import { defineBuildConfig } from 'unbuild';
 
+import { convertPackageStyles } from '../../scripts/build-design-rem.mjs';
+
 export default defineBuildConfig({
   clean: true,
   declaration: false,
   hooks: {
+    'build:done': convertPackageStyles,
     'mkdist:entry:options': (_context, _entry, options) => {
       options.declaration = false;
     },

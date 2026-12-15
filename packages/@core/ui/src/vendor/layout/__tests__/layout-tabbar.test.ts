@@ -17,9 +17,9 @@ describe('标签栏布局', () => {
     });
 
     const element = wrapper.element as HTMLElement;
-    expect(element.style.marginLeft).toBe('227px');
-    expect(element.style.marginRight).toBe('12px');
-    expect(element.style.width).toBe('calc(100% - 239px)');
+    expect(element.style.marginLeft).toBe('14.1875rem');
+    expect(element.style.marginRight).toBe('0.75rem');
+    expect(element.style.width).toBe('calc(100% - 14.9375rem)');
 
     wrapper.unmount();
   });

@@ -14,6 +14,8 @@ import {
   watch,
 } from 'vue';
 
+import { viewportToLayout } from '@vben-core/foundation/shared/utils';
+
 const props = defineProps({
   stickSize: {
     type: Number,
@@ -740,9 +742,10 @@ const move = (ev: MouseEvent & TouchEvent) => {
   const pageX = ev.pageX === undefined ? ev.touches![0]!.pageX : ev.pageX;
   const pageY = ev.pageY === undefined ? ev.touches![0]!.pageY : ev.pageY;
 
+  // 指针位移包含整体 zoom 和父容器局部变换。属性更新传入的布局值无需换算。
   const delta = {
-    x: (dimensionsBeforeMove.value.pointerX - pageX) / parentScaleX.value,
-    y: (dimensionsBeforeMove.value.pointerY - pageY) / parentScaleY.value,
+    x: viewportToLayout(dimensionsBeforeMove.value.pointerX - pageX) / parentScaleX.value,
+    y: viewportToLayout(dimensionsBeforeMove.value.pointerY - pageY) / parentScaleY.value,
   };
 
   if (stickDrag.value) {
@@ -1080,7 +1083,7 @@ watch(
   font-size: 1px;
   background: #fff;
   border: 1px solid #6c6c6c;
-  box-shadow: 0 0 2px #bbb;
+  box-shadow: 0 0 0.125rem #bbb;
 }
 
 .inactive .resize-stick {

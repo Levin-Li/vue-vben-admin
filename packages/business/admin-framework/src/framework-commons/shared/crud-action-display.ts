@@ -1,3 +1,4 @@
+import { toFixedPx } from '@vben-core/foundation/shared/utils';
 import type { CSSProperties } from 'vue';
 import type { CrudPageDisplayActionConfig } from './types';
 
@@ -7,7 +8,7 @@ export function resolveActionButtonStyle(
 ): CSSProperties {
   const positive = (value: unknown) =>
     typeof value === 'number' && Number.isFinite(value) && value > 0
-      ? `${value}px`
+      ? toFixedPx(value)
       : undefined;
   return {
     width: positive(config?.width),

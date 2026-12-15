@@ -6,6 +6,8 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { IconifyIcon } from '@vben/runtime/icons';
 import { useUserStore } from '@vben/runtime/stores';
 
+import { viewportToLayout } from '@vben-core/foundation/shared/utils';
+
 import { Drawer } from 'ant-design-vue';
 
 import { fetchCrudList } from '../api';
@@ -24,23 +26,18 @@ const loadedRecords = ref<UserOrgSelectorRecord[]>([]);
 const hasLoadedRecords = ref(false);
 const tenantOptions = ref<Array<{ label: string; value: string }>>([]);
 const hasLoadedTenantOptions = ref(false);
-const viewportMetrics = ref({
-  layoutHeight: typeof window === 'undefined' ? 0 : window.innerHeight,
-  visualHeight:
-    typeof window === 'undefined'
-      ? 0
-      : window.visualViewport?.height || window.innerHeight,
-  offsetTop: 0,
-});
-
-function updateViewportMetrics() {
-  if (typeof window === 'undefined') return;
-  const visualViewport = window.visualViewport;
-  viewportMetrics.value = {
-    layoutHeight: window.innerHeight,
-    visualHeight: visualViewport?.height || window.innerHeight,
-    offsetTop: visualViewport?.offsetTop || 0,
+function readViewportMetrics() {
+  if (typeof window === 'undefined') return { layoutHeight: 0, visualHeight: 0, offsetTop: 0 };
+  const viewport = window.visualViewport;
+  return {
+    layoutHeight: viewportToLayout(window.innerHeight),
+    visualHeight: viewportToLayout(viewport?.height || window.innerHeight),
+    offsetTop: viewportToLayout(viewport?.offsetTop || 0),
   };
+}
+const viewportMetrics = ref(readViewportMetrics());
+function updateViewportMetrics() {
+  viewportMetrics.value = readViewportMetrics();
 }
 
 onMounted(() => {
@@ -48,6 +45,7 @@ onMounted(() => {
   // 软键盘可能只缩短可视视口而不改变布局视口，两个事件都用于更新抽屉位置。
   updateViewportMetrics();
   window.addEventListener('resize', updateViewportMetrics);
+  window.addEventListener('admin-interface-scale-change', updateViewportMetrics);
   window.visualViewport?.addEventListener('resize', updateViewportMetrics);
   window.visualViewport?.addEventListener('scroll', updateViewportMetrics);
 });
@@ -55,6 +53,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   if (!props.mobileOnly) return;
   window.removeEventListener('resize', updateViewportMetrics);
+  window.removeEventListener('admin-interface-scale-change', updateViewportMetrics);
   window.visualViewport?.removeEventListener('resize', updateViewportMetrics);
   window.visualViewport?.removeEventListener('scroll', updateViewportMetrics);
 });
@@ -212,7 +211,7 @@ function handleSelectedRecords(records: UserOrgSelectorRecord[]) {
     v-bind="selectorConfig"
     :model-value="selectedValue"
     data-testid="global-user-org-selector"
-    :class="visible ? 'w-full min-w-[220px]' : 'hidden'"
+    :class="visible ? 'w-full min-w-[13.75rem]' : 'hidden'"
     :show-tenant-nodes="isPlatformUser"
     :tenant-options="tenantOptions"
     @dropdown-visible-change="handleDropdownVisibleChange"
@@ -228,7 +227,7 @@ function handleSelectedRecords(records: UserOrgSelectorRecord[]) {
       flexDirection: 'column',
       minHeight: 0,
       overflow: 'hidden',
-      padding: '12px',
+      padding: '0.75rem',
     }"
     :height="mobileDrawerHeight"
     placement="bottom"

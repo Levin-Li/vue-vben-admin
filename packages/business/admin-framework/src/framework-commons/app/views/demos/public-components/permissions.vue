@@ -372,7 +372,7 @@ function formatJson(value: unknown) {
   <Page description="按权限分配业务拆分的公共组件演示页面。" title="权限分配">
     <div class="space-y-5">
       <Card class="border-border border" title="资源权限分配">
-        <div class="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div class="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22.5rem]">
           <ResourcePermissionTreeEditor
             v-model:value="selectedPermissions"
             :menu-tree="permissionMenuTree"
@@ -386,7 +386,7 @@ function formatJson(value: unknown) {
               <Tag>{{ selectedPermissionCount }}</Tag>
             </div>
             <pre
-              class="bg-muted text-foreground max-h-[420px] overflow-auto rounded-lg p-3 text-xs"
+              class="bg-muted text-foreground max-h-[26.25rem] overflow-auto rounded-lg p-3 text-xs"
               v-text="formatJson(selectedPermissions)"
             ></pre>
           </div>

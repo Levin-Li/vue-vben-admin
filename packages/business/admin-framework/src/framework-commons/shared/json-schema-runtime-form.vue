@@ -163,11 +163,11 @@ function activeBranchSchema(node: Extract<JsonSchemaFormNode, { kind: 'branch' }
 </template>
 
 <style scoped>
-.runtime-schema-grid { display: grid; column-gap: 16px; }
+.runtime-schema-grid { display: grid; column-gap: 1rem; }
 .runtime-schema-full, .runtime-schema-group { grid-column: 1 / -1; }
-.runtime-schema-group { border: 1px solid hsl(var(--border)); border-radius: 8px; margin-bottom: 16px; padding: 16px; }
+.runtime-schema-group { border: 1px solid hsl(var(--border)); border-radius: 0.5rem; margin-bottom: 1rem; padding: 1rem; }
 .runtime-schema-group__title { font-weight: 600; }
-.runtime-schema-group__description { color: hsl(var(--muted-foreground)); font-size: 12px; margin: 4px 0 12px; }
-.runtime-schema-collection { display: grid; gap: 12px; margin-top: 12px; }
-.runtime-schema-collection__item { border: 1px dashed hsl(var(--border)); border-radius: 6px; padding: 12px; }
+.runtime-schema-group__description { color: hsl(var(--muted-foreground)); font-size: 0.75rem; margin: 0.25rem 0 0.75rem; }
+.runtime-schema-collection { display: grid; gap: 0.75rem; margin-top: 0.75rem; }
+.runtime-schema-collection__item { border: 1px dashed hsl(var(--border)); border-radius: 0.375rem; padding: 0.75rem; }
 </style>

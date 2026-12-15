@@ -45,7 +45,7 @@ describe('布局滚动边界', () => {
       'packages/@core/ui/src/vendor/layout/components/layout-sidebar.vue',
       'utf8',
     );
-    expect(source).toContain('left: `${width + marginLeft + extraGap}px`');
+    expect(source).toContain('left: toDesignRem(width + marginLeft + extraGap)');
     expect(source).toContain("marginLeft: '0px'");
   });
 
@@ -64,13 +64,13 @@ describe('布局滚动边界', () => {
     );
 
     expect(sidebarSource).toContain(
-      "'--sidebar-menu-item-gap': `${props.menuItemGap}px`",
+      "'--sidebar-menu-item-gap': toDesignRem(props.menuItemGap)",
     );
     expect(menuSource).toContain(
-      '--menu-item-margin-y: var(--sidebar-menu-item-gap, 2px);',
+      '--menu-item-margin-y: var(--sidebar-menu-item-gap, 0.125rem);',
     );
     expect(normalMenuSource).toContain(
-      '--menu-item-margin-y: var(--sidebar-menu-item-gap, 4px);',
+      '--menu-item-margin-y: var(--sidebar-menu-item-gap, 0.25rem);',
     );
   });
 });

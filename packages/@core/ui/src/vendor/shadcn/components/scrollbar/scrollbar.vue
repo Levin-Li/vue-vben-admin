@@ -124,14 +124,14 @@ function handleScroll(event: Event) {
 <style scoped>
 .vben-scrollbar {
   &:not(.both-shadow).left-shadow {
-    mask-image: linear-gradient(90deg, transparent, #000 16px);
+    mask-image: linear-gradient(90deg, transparent, #000 1rem);
   }
 
   &:not(.both-shadow).right-shadow {
     mask-image: linear-gradient(
       90deg,
       #000 0%,
-      #000 calc(100% - 16px),
+      #000 calc(100% - 1rem),
       transparent
     );
   }
@@ -140,8 +140,8 @@ function handleScroll(event: Event) {
     mask-image: linear-gradient(
       90deg,
       transparent,
-      #000 16px,
-      #000 calc(100% - 16px),
+      #000 1rem,
+      #000 calc(100% - 1rem),
       transparent 100%
     );
   }

@@ -106,6 +106,29 @@ describe('界面偏好设置上传', () => {
     ).toEqual({});
   });
 
+  it('上传和应用偏好保留未放大的尺寸、字号和比例', async () => {
+    const { applyAdminUiPreferencesSetting, saveAdminUiPreferencesSetting } =
+      await import('../admin-ui-preferences-setting');
+    const design = {
+      app: { contentCompactWidth: 1200, contentPadding: 12 },
+      footer: { height: 40, marginBottom: 8, radiusTopLeft: 10, borderTopWidth: 2 },
+      header: { height: 60 }, sidebar: { width: 280, menuItemGap: 10 },
+      tabbar: { height: 48 },
+      theme: { fontSize: 18, antBodyMin: 16, breadcrumbFontSizeScale: 0.9, footerFontSizeScale: 1.1 },
+    };
+    const original = structuredClone(design);
+    get.mockResolvedValueOnce({ items: [], total: 0 });
+    post.mockResolvedValueOnce('test-setting');
+    await saveAdminUiPreferencesSetting(design, {});
+    expect(post).toHaveBeenCalledWith('/UiSetting/create', expect.objectContaining({
+      valueContent: { preferences: original },
+    }));
+    applyAdminUiPreferencesSetting({ scope: {}, setting: {
+      code: '界面偏好设置', valueContent: { preferences: original },
+    } });
+    expect(updatePreferences).toHaveBeenCalledWith(original);
+  });
+
   it('唯一精确候选只更新 ID、乐观锁和配置内容', async () => {
     get
       .mockResolvedValueOnce({

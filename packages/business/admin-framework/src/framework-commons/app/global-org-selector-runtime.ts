@@ -114,7 +114,7 @@ export function registerGlobalOrgSelectorRuntime() {
   // 桌面保留中间长选择器，手机改用右侧紧凑入口，避免中间区域被挤出视口。
   headerDisposers = [
     addLayoutHeaderExtensionAreaItem('center', {
-      class: 'hidden max-w-[360px] shrink-0 md:flex',
+      class: 'hidden max-w-[22.5rem] shrink-0 md:flex',
       component: GlobalOrgSelector,
       id: 'global-org-selector-desktop',
       order: 20,

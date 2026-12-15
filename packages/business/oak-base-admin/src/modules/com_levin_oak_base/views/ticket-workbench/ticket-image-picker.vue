@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { viewportToLayout } from '@levin/admin-framework/framework-commons/shared/design-scale';
+
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import { Image, ImagePreviewGroup, message } from 'ant-design-vue';
@@ -46,8 +48,20 @@ function enter(target: number | 'add', event: MouseEvent) {
 }
 function move(event: MouseEvent) {
   hint.value = {
-    x: Math.min(event.clientX + 12, window.innerWidth - 230),
-    y: Math.min(event.clientY + 16, window.innerHeight - 35),
+    x: Math.max(
+      0,
+      Math.min(
+        viewportToLayout(event.clientX) + 12,
+        viewportToLayout(window.innerWidth) - 230,
+      ),
+    ),
+    y: Math.max(
+      0,
+      Math.min(
+        viewportToLayout(event.clientY) + 16,
+        viewportToLayout(window.innerHeight) - 35,
+      ),
+    ),
   };
 }
 function leave() {
@@ -213,7 +227,7 @@ onBeforeUnmount(() => {
 .ticket-image-picker {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 0.5rem;
 }
 .ticket-image-picker__input {
   display: none !important;
@@ -221,16 +235,16 @@ onBeforeUnmount(() => {
 .ticket-image-picker__card,
 .ticket-image-picker__add {
   position: relative;
-  width: 72px;
-  height: 72px;
+  width: 4.5rem;
+  height: 4.5rem;
   border: 1px solid hsl(var(--border));
-  border-radius: 8px;
+  border-radius: 0.5rem;
   background: hsl(var(--muted) / 0.3);
 }
 .ticket-image-picker__preview {
   width: 100%;
   height: 100%;
-  padding: 3px;
+  padding: 0.1875rem;
   border: 0;
   background: transparent;
   cursor: pointer;
@@ -238,35 +252,35 @@ onBeforeUnmount(() => {
 .ticket-image-picker__preview img {
   width: 100%;
   height: 100%;
-  border-radius: 5px;
+  border-radius: 0.3125rem;
   object-fit: cover;
 }
 .ticket-image-picker__remove {
   position: absolute;
-  top: -7px;
-  right: -7px;
-  width: 20px;
-  height: 20px;
+  top: -0.4375rem;
+  right: -0.4375rem;
+  width: 1.25rem;
+  height: 1.25rem;
   border: 0;
   border-radius: 50%;
   color: #fff;
   background: #4b5563;
   cursor: pointer;
-  line-height: 20px;
+  line-height: 1.25rem;
 }
 .ticket-image-picker__add {
   color: hsl(var(--muted-foreground));
-  font-size: 26px;
+  font-size: 1.625rem;
   cursor: pointer;
 }
 .ticket-image-picker__hint {
   position: fixed;
   z-index: 1200;
-  padding: 5px 8px;
-  border-radius: 4px;
+  padding: 0.3125rem 0.5rem;
+  border-radius: 0.25rem;
   color: #fff;
   background: #333;
-  font-size: 12px;
+  font-size: 0.75rem;
   pointer-events: none;
 }
 .ticket-image-picker__preview-sources {

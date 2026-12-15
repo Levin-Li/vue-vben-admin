@@ -1835,7 +1835,7 @@ function addOutcomeAction() {
 .definition-header,
 .form-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(13.125rem, 1fr));
   gap: 1rem;
 }
 .definition-header,
@@ -1882,7 +1882,7 @@ button:focus-visible,
 input:focus-visible,
 select:focus-visible {
   outline: 2px solid hsl(var(--ring));
-  outline-offset: 2px;
+  outline-offset: 0.125rem;
 }
 .designer-tabs,
 .toolbar {
@@ -1917,7 +1917,7 @@ h4 {
 }
 .inline-form label {
   flex: 1;
-  min-width: 150px;
+  min-width: 9.375rem;
   margin: 0;
 }
 .list-row {

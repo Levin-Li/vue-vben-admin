@@ -53,6 +53,7 @@ import {
   watch,
 } from 'vue';
 import { useRoute } from 'vue-router';
+import { useEffectiveRootFontSize } from '@vben-core/foundation/composables';
 
 import { Page, VCropper } from '@vben/common-ui';
 import { ChevronDown, IconifyIcon, Plus } from '@vben/runtime/icons';
@@ -65,6 +66,7 @@ import {
 } from '@vben/runtime/stores';
 import { cloneDeep } from '@vben/runtime/utils';
 
+import { getConfiguredModalMaxWidthPx, modalLength, interfaceZoom } from './design-scale';
 import { preferences } from '@vben-core/foundation/preferences';
 
 import {
@@ -288,7 +290,7 @@ import {
   CRUD_ROW_ACTION_DELETE_KEY,
   CRUD_ROW_ACTION_DETAIL_KEY,
   CRUD_ROW_ACTION_EDIT_KEY,
-  DEFAULT_CRUD_OPERATION_COLUMN_WIDTH,
+  operationWidth,
   distributeExtraTableWidth,
   getComplexObjectDisplayGroupKey,
   getCrudRowActionDisplayKey,
@@ -319,6 +321,7 @@ import {
   shouldUseSingleTextQueryAutoSearch,
   supportsInlineChoiceOptions,
 } from './crud-page-display';
+import { antTypography } from './ant-typography';
 import {
   buildApiMethodPermissions,
   buildCrudOperationPermissions,
@@ -484,9 +487,6 @@ const EXPORT_TEMPLATE_SCOPE_OPTIONS = [
   { label: '租户共享', value: 'tenant' },
   { label: '组织共享', value: 'org' },
 ] as const;
-const TABLE_SECTION_HORIZONTAL_PADDING = 32;
-const TABLE_SECTION_VERTICAL_PADDING = 28;
-const TABLE_TOOLBAR_GAP = 8;
 const TABLE_HEADER_HEIGHT = 56;
 const TABLE_PAGINATION_HEIGHT = 64;
 const LIST_TABLE_TABS_INITIAL_LEFT = 20;
@@ -684,9 +684,12 @@ const submitting = ref(false);
 const crudPageRef = ref<HTMLElement | null>(null);
 const listTableTabsRef = ref<HTMLElement | null>(null);
 const listSectionRef = ref<HTMLElement | null>(null);
-const listToolbarRef = ref<HTMLElement | null>(null);
 const tableScrollY = ref(360);
 const tableAvailableWidth = ref(0);
+const effectiveFontSize = useEffectiveRootFontSize();
+const actionFontSize = computed(() =>
+  antTypography(effectiveFontSize.value, preferences.theme?.antBodyMin).fontSize,
+);
 const compactExpandedFixedSide = ref<CompactTableExpandedSide>(null);
 const isCompactTable = computed(
   () => tableAvailableWidth.value > 0 && tableAvailableWidth.value < 640,
@@ -938,10 +941,10 @@ const searchPanelWidth = ref(
   typeof window === 'undefined' ? 1440 : window.innerWidth,
 );
 const viewportWidth = ref(
-  typeof window === 'undefined' ? 1440 : window.innerWidth,
+  typeof window === 'undefined' ? 1440 : window.innerWidth / interfaceZoom(),
 );
 const viewportHeight = ref(
-  typeof window === 'undefined' ? 900 : window.innerHeight,
+  typeof window === 'undefined' ? 900 : window.innerHeight / interfaceZoom(),
 );
 const recordKey = computed(() => props.config.recordKey || 'id');
 const listTables = computed(() => props.config.listTables || []);
@@ -1375,7 +1378,7 @@ function getPageDisplayHeader(
       label: '操作',
       order: Number.MAX_SAFE_INTEGER,
       valueDisplay: { mode: 'default' },
-      width: DEFAULT_CRUD_OPERATION_COLUMN_WIDTH,
+      width: 'auto',
     });
   }
 
@@ -2632,11 +2635,11 @@ const tableColumns = computed<TableColumnsType>(() => {
     (Number.isFinite(defaultMaxColumnWidth) && defaultMaxColumnWidth > 0
       ? defaultMaxColumnWidth
       : Number.POSITIVE_INFINITY);
-  const actionConfiguredWidth = actionHeader?.width;
-  const actionBaseWidth =
-    actionConfiguredWidth === 'auto' || !actionConfiguredWidth
-      ? DEFAULT_CRUD_OPERATION_COLUMN_WIDTH
-      : actionConfiguredWidth;
+  const actionBaseWidth = operationWidth(
+    actionHeader?.width,
+    (actionFontSize.value * 16) / 14,
+    tableAvailableWidth.value,
+  );
   const actionWidth = showActionColumn.value
     ? Math.max(
         actionHeader?.minWidth || 0,
@@ -2761,7 +2764,7 @@ function handleTableColumnResize(
       : undefined;
     if (savedWidth !== undefined) return savedWidth;
     return (
-      renderedHeaders[index]?.getBoundingClientRect().width ||
+      renderedHeaders[index]?.offsetWidth ||
       Number(item.width)
     );
   });
@@ -3006,7 +3009,7 @@ function isTableFieldSortable(field: CrudFieldConfig) {
 
 function getModalAvailableWidth() {
   const configuredMaxWidth =
-    getConfiguredModalMaxWidthPx(configuredFormModalWidth.value) || 1280;
+    getConfiguredModalMaxWidthPx(configuredFormModalWidth.value, effectiveFontSize.value) || 1280;
 
   return Math.min(viewportWidth.value * 0.8, configuredMaxWidth);
 }
@@ -3099,29 +3102,6 @@ function shouldFormItemSpanTwoColumns(field: CrudFieldConfig) {
   );
 }
 
-function getConfiguredModalMaxWidthPx(
-  configuredWidth: CrudPageConfig['modalWidth'],
-) {
-  if (typeof configuredWidth === 'number' && Number.isFinite(configuredWidth)) {
-    return configuredWidth;
-  }
-
-  if (typeof configuredWidth !== 'string') {
-    return undefined;
-  }
-
-  const widthText = configuredWidth.trim();
-  const pixelMatches = [...widthText.matchAll(/(\d+(?:\.\d+)?)px/g)];
-  const lastPixelMatch = pixelMatches.at(-1);
-
-  if (!lastPixelMatch) {
-    return undefined;
-  }
-
-  const width = Number(lastPixelMatch[1]);
-  return Number.isFinite(width) ? width : undefined;
-}
-
 function isDefaultCrudModalWidth(configuredWidth: number | string | undefined) {
   return (
     configuredWidth === undefined ||
@@ -3147,7 +3127,7 @@ const resolvedModalMaxWidthPx = computed(() => {
     resolveFormModalMaxWidth({
       configuredMaxWidth: isDefaultCrudModalWidth(configuredWidth)
         ? undefined
-        : getConfiguredModalMaxWidthPx(configuredWidth),
+        : getConfiguredModalMaxWidthPx(configuredWidth, effectiveFontSize.value),
       recommendedWidth,
       strict:
         activeFormModalConfig.value?.modalMaxWidth === undefined &&
@@ -3159,20 +3139,23 @@ const resolvedModalMaxWidthPx = computed(() => {
 const modalMaxWidth = computed(() => {
   // 左侧导航使用额外屏幕空间，留出两侧安全边距；普通表单保留原上限。
   if (wizardNavigationWidth.value > 0) {
-    return `min(calc(100vw - 32px), ${resolvedModalMaxWidthPx.value}px)`;
+    return `min(calc(var(--admin-interface-viewport-width, 100vw) - 2rem), ${resolvedModalMaxWidthPx.value}px)`;
   }
-  return `min(80vw, ${resolvedModalMaxWidthPx.value}px)`;
+  return `min(calc(var(--admin-interface-viewport-width, 100vw) * 0.8), ${resolvedModalMaxWidthPx.value}px)`;
 });
 
 const modalStyle = computed(() => ({
   // 避免 Ant 默认 100px 顶距叠加 90vh 内容后将窄屏底部按钮推到视口外。
-  top: 'min(100px, 5vh)',
-  maxHeight:
-    activeFormModalConfig.value?.modalMaxHeight ||
-    DEFAULT_CONTENT_MODAL_MAX_HEIGHT,
+  top: 'min(6.25rem, 5vh)',
+  maxHeight: modalLength(
+    activeFormModalConfig.value?.modalMaxHeight || DEFAULT_CONTENT_MODAL_MAX_HEIGHT,
+  ),
   maxWidth: modalMaxWidth.value,
 }));
-const modalBodyStyle = DEFAULT_CONTENT_MODAL_BODY_STYLE;
+const modalBodyStyle = {
+  ...DEFAULT_CONTENT_MODAL_BODY_STYLE,
+  maxHeight: modalLength(DEFAULT_CONTENT_MODAL_BODY_STYLE.maxHeight),
+};
 const modalGradientVariables = computed(() => {
   const navigation = preferences.navigation;
   const endColor = navigation.gradientEndColor || '#fff4f5';
@@ -3279,11 +3262,16 @@ watch([actionResultOpen, detailModalWrapClass], ([isOpen, wrapClass]) => {
 const modalWidth = computed(() => modalMaxWidth.value);
 
 function handleViewportResize() {
-  viewportWidth.value = window.innerWidth;
-  viewportHeight.value = window.innerHeight;
+  viewportWidth.value = window.innerWidth / interfaceZoom();
+  viewportHeight.value = window.innerHeight / interfaceZoom();
   updateSearchPanelWidth();
   setListTableTabsPosition(listTableTabsPosition.x, listTableTabsPosition.y);
   updateTableScrollY();
+}
+
+function handleInterfaceScaleChange() {
+  temporaryResizeBaseline.value = null;
+  handleViewportResize();
 }
 
 let listSectionResizeObserver: null | ResizeObserver = null;
@@ -3312,8 +3300,7 @@ function getElementOuterHeight(element: Element | null) {
   const marginTop = Number.parseFloat(style.marginTop) || 0;
   const marginBottom = Number.parseFloat(style.marginBottom) || 0;
 
-  // 列表容器使用布局像素，不能混入缩放后的视觉高度。
-  return element.offsetHeight + marginTop + marginBottom;
+  return element.getBoundingClientRect().height / interfaceZoom() + marginTop + marginBottom;
 }
 
 function updateTableScrollY() {
@@ -3323,41 +3310,23 @@ function updateTableScrollY() {
       return;
     }
 
-    const table = section.querySelector('.vben-crud-table');
-    // 表格 max-content 可能把容器撑出视口，紧凑判断仍以实际可见宽度为准。
-    const sectionRect = section.getBoundingClientRect();
-    const scaleX = section.offsetWidth
-      ? sectionRect.width / section.offsetWidth
-      : 1;
-    const viewportWidth =
-      (window.innerWidth - Math.max(0, sectionRect.left)) / (scaleX || 1);
-    tableAvailableWidth.value = Math.max(
-      Math.min(section.clientWidth, viewportWidth) -
-        TABLE_SECTION_HORIZONTAL_PADDING,
-      0,
-    );
-    if (listHeightPolicy.value.showAllPageRows) {
-      return;
-    }
-    const toolbarHeight = listToolbarRef.value?.offsetHeight || 0;
-    const toolbarGap = toolbarHeight > 0 ? TABLE_TOOLBAR_GAP : 0;
-    const tableHeaderHeight =
-      getElementOuterHeight(
-        table?.querySelector('.ant-table-header') || null,
-      ) ||
-      getElementOuterHeight(table?.querySelector('.ant-table-thead') || null) ||
-      TABLE_HEADER_HEIGHT;
-    const paginationHeight =
-      getElementOuterHeight(table?.querySelector('.ant-pagination') || null) ||
-      TABLE_PAGINATION_HEIGHT;
-    const chromeHeight =
-      toolbarHeight +
-      toolbarGap +
-      TABLE_SECTION_VERTICAL_PADDING +
-      tableHeaderHeight +
-      paginationHeight;
-    const availableHeight = section.clientHeight - chromeHeight;
-    tableScrollY.value = Math.max(160, availableHeight);
+    const table = section.querySelector<HTMLElement>('.vben-crud-table');
+    if (!table || !table.clientWidth) return;
+    const rect = table.getBoundingClientRect();
+    // 只在视觉坐标进入布局时除以 zoom；Ant 的 scroll.y 和 CSS 外边距使用布局像素。
+    const zoom = interfaceZoom();
+    const visibleWidth = window.innerWidth - Math.max(0, rect.left);
+    tableAvailableWidth.value = Math.max(0, Math.min(rect.width, visibleWidth)) / zoom;
+    if (listHeightPolicy.value.showAllPageRows) return;
+
+    const header = table.querySelector('.ant-table-header') || table.querySelector('.ant-table-thead');
+    const paginationElement = table.querySelector('.ant-pagination');
+    const body = table.querySelector('.ant-table-body');
+    const bodyTop = body?.getBoundingClientRect().top ??
+      rect.top + (getElementOuterHeight(header) || TABLE_HEADER_HEIGHT) * zoom;
+    const paginationHeight = getElementOuterHeight(paginationElement) || TABLE_PAGINATION_HEIGHT;
+    const availableHeight = (Math.min(rect.bottom, window.innerHeight) - bodyTop) / zoom - paginationHeight;
+    tableScrollY.value = Math.max(1, Math.floor(availableHeight));
   });
 }
 
@@ -3447,11 +3416,11 @@ function clampListTableTabsPosition(x: number, y: number) {
   const tabsRect = tabs.getBoundingClientRect();
   const maxX = Math.max(
     LIST_TABLE_TABS_EDGE_PADDING,
-    pageRect.width - tabsRect.width - LIST_TABLE_TABS_EDGE_PADDING,
+    (pageRect.width - tabsRect.width) / interfaceZoom() - LIST_TABLE_TABS_EDGE_PADDING,
   );
   const maxY = Math.max(
     LIST_TABLE_TABS_EDGE_PADDING,
-    pageRect.height - tabsRect.height - LIST_TABLE_TABS_EDGE_PADDING,
+    (pageRect.height - tabsRect.height) / interfaceZoom() - LIST_TABLE_TABS_EDGE_PADDING,
   );
 
   return {
@@ -3537,8 +3506,8 @@ function handleListTableTabsPointerMove(event: PointerEvent) {
   listTableTabsDragState.moved = true;
   isDraggingListTableTabs.value = true;
   setListTableTabsPosition(
-    listTableTabsDragState.startLeft + deltaX,
-    listTableTabsDragState.startTop + deltaY,
+    listTableTabsDragState.startLeft + deltaX / interfaceZoom(),
+    listTableTabsDragState.startTop + deltaY / interfaceZoom(),
   );
   event.preventDefault();
 }
@@ -4787,7 +4756,7 @@ function promptSaveExportTemplate() {
 
   Modal.confirm({
     bodyStyle: {
-      minHeight: '300px',
+      minHeight: '18.75rem',
     },
     class: 'vben-crud-export-save-template-modal',
     content: () =>
@@ -5260,7 +5229,7 @@ function promptSaveImportTemplate() {
 
   Modal.confirm({
     bodyStyle: {
-      minHeight: '300px',
+      minHeight: '18.75rem',
     },
     class: 'vben-crud-export-save-template-modal',
     content: () =>
@@ -7316,8 +7285,8 @@ function handleUploadMouseEnter(
 }
 
 function handleUploadMouseMove(event: MouseEvent) {
-  uploadPasteTipPosition.x = event.clientX + 14;
-  uploadPasteTipPosition.y = event.clientY + 14;
+  uploadPasteTipPosition.x = event.clientX / interfaceZoom() + 14;
+  uploadPasteTipPosition.y = event.clientY / interfaceZoom() + 14;
 }
 
 function handleUploadMouseLeave(field: CrudFieldConfig) {
@@ -8538,6 +8507,7 @@ function attachPageWindowListeners() {
   if (pageWindowListenersAttached) return;
   pageWindowListenersAttached = true;
   window.addEventListener('resize', handleViewportResize);
+  window.addEventListener('admin-interface-scale-change', handleInterfaceScaleChange);
   window.addEventListener('paste', handlePasteUpload);
 }
 
@@ -8545,6 +8515,7 @@ function detachPageWindowListeners() {
   if (!pageWindowListenersAttached) return;
   pageWindowListenersAttached = false;
   window.removeEventListener('resize', handleViewportResize);
+  window.removeEventListener('admin-interface-scale-change', handleInterfaceScaleChange);
   window.removeEventListener('paste', handlePasteUpload);
 }
 
@@ -8566,6 +8537,9 @@ onMounted(async () => {
   if (typeof ResizeObserver !== 'undefined' && listSectionRef.value) {
     listSectionResizeObserver = new ResizeObserver(updateTableScrollY);
     listSectionResizeObserver.observe(listSectionRef.value);
+    for (const element of listSectionRef.value.querySelectorAll(
+      '.vben-crud-table, .ant-table-header, .ant-pagination',
+    )) listSectionResizeObserver.observe(element);
   }
 
   if (typeof ResizeObserver !== 'undefined' && searchPanelRef.value) {
@@ -8813,7 +8787,7 @@ watch(
       <div
         v-if="canQuery && searchFieldItems.length > 0"
         ref="searchPanelRef"
-        class="vben-crud-section"
+        class="vben-crud-section vben-crud-search-section"
       >
         <Form class="vben-crud-search-form" :colon="false">
           <div class="grid gap-x-4 gap-y-4" :style="searchGridStyle">
@@ -9178,7 +9152,6 @@ watch(
         :class="{ 'vben-crud-section--fullscreen': tableFullscreen }"
       >
         <div
-          ref="listToolbarRef"
           class="vben-crud-list-toolbar mb-3 flex flex-wrap items-center gap-2"
         >
           <div class="flex flex-wrap items-center gap-2">
@@ -9377,7 +9350,7 @@ watch(
               overlay-class-name="vben-crud-column-popover"
             >
               <template #content>
-                <div class="w-[380px] max-w-[80vw]">
+                <div class="w-[23.75rem] max-w-[80vw]">
                   <p class="text-muted-foreground mb-2 text-xs">
                     显示与排序仅保存在当前浏览器。
                   </p>
@@ -9511,7 +9484,10 @@ watch(
               ></slot>
             </template>
             <template v-else-if="column.key === '__actions'">
-              <div class="flex flex-wrap items-center gap-1">
+              <div
+                class="flex flex-wrap items-center gap-1"
+                :class="{ 'vben-crud-large-actions': actionFontSize > 14 }"
+              >
                 <template
                   v-for="action in getDisplayRowButtons(record)"
                   :key="action.key"
@@ -9815,7 +9791,7 @@ watch(
                   )
                 "
               >
-                <span class="inline-block min-w-[96px] text-right tabular-nums">
+                <span class="inline-block min-w-[6rem] text-right tabular-nums">
                   {{
                     formatNumericValue(
                       getTableField(column.key),
@@ -9827,7 +9803,7 @@ watch(
               </Tooltip>
               <span
                 v-else-if="isNumericField(getTableField(column.key))"
-                class="inline-block min-w-[96px] text-right tabular-nums"
+                class="inline-block min-w-[6rem] text-right tabular-nums"
               >
                 {{
                   formatNumericValue(
@@ -9861,7 +9837,7 @@ watch(
                     "
                   >
                     <span
-                      class="inline-block max-w-[240px] truncate align-bottom"
+                      class="inline-block max-w-[15rem] truncate align-bottom"
                     >
                       {{
                         getCellDisplayText(
@@ -9918,7 +9894,7 @@ watch(
                   "
                 >
                   <span
-                    class="inline-block max-w-[240px] truncate align-bottom"
+                    class="inline-block max-w-[15rem] truncate align-bottom"
                   >
                     {{
                       getCellDisplayText(
@@ -9935,7 +9911,7 @@ watch(
                       getTableCellValue(record, column.key),
                     )
                   "
-                  class="inline-block max-w-[240px] truncate align-bottom"
+                  class="inline-block max-w-[15rem] truncate align-bottom"
                 >
                   {{
                     getCellDisplayText(
@@ -10865,18 +10841,17 @@ watch(
         actionResultMode === 'showForm'
           ? {
               maxHeight:
-                detailModalConfig?.modalMaxHeight ||
-                DEFAULT_CONTENT_MODAL_MAX_HEIGHT,
+                modalLength(detailModalConfig?.modalMaxHeight || DEFAULT_CONTENT_MODAL_MAX_HEIGHT),
               maxWidth:
-                detailModalConfig?.modalMaxWidth || DEFAULT_DETAIL_MODAL_WIDTH,
+                modalLength(detailModalConfig?.modalMaxWidth || DEFAULT_DETAIL_MODAL_WIDTH),
             }
           : undefined,
         modalGradientVariables,
       ]"
       :width="
         actionResultMode === 'showForm'
-          ? detailModalConfig?.modalMaxWidth || DEFAULT_DETAIL_MODAL_WIDTH
-          : '720px'
+          ? modalLength(detailModalConfig?.modalMaxWidth || DEFAULT_DETAIL_MODAL_WIDTH)
+          : modalLength('45rem')
       "
       :wrap-class-name="detailModalWrapClass"
     >
@@ -11029,10 +11004,10 @@ watch(
 /* 帮助入口在截图期间显示持续活动的加载条。 */
 .crud-help-progress {
   position: relative;
-  width: 96px;
-  height: 4px;
+  width: 6rem;
+  height: 0.25rem;
   overflow: hidden;
-  border-radius: 999px;
+  border-radius: 62.4375rem;
   background: hsl(var(--primary) / 0.15);
 }
 .crud-help-progress__bar {
@@ -11061,21 +11036,21 @@ watch(
 .vben-crud-step-layout {
   display: flex;
   align-items: flex-start;
-  gap: 16px;
+  gap: 1rem;
 }
 .vben-crud-step-layout > form {
   min-width: 0;
   flex: 1;
 }
 .vben-crud-step-nav {
-  flex: 0 0 152px;
+  flex: 0 0 9.5rem;
   border-right: 1px solid hsl(var(--border));
-  padding-right: 8px;
+  padding-right: 0.5rem;
 }
 .vben-crud-step-nav ol {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 0.375rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -11084,19 +11059,20 @@ watch(
   position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 6px;
-  border-radius: 6px;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding: 0.375rem;
+  border-radius: 0.375rem;
   color: hsl(var(--muted-foreground));
 }
 .vben-crud-step-nav li:not(:last-child)::after {
   position: absolute;
   z-index: 1;
-  top: calc(50% + 12px);
-  left: 18px;
-  width: 2px;
-  height: calc(100% - 18px);
+  top: calc(50% + 0.75rem);
+  left: 1.125rem;
+  --step-line-width: 2px;
+  width: var(--step-line-width);
+  height: calc(100% - 1.125rem);
   background: hsl(var(--border));
   content: '';
 }
@@ -11117,8 +11093,8 @@ watch(
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: 0 0 24px;
-  height: 24px;
+  flex: 0 0 1.5rem;
+  height: 1.5rem;
   border: 1px solid currentColor;
   border-radius: 50%;
   background: hsl(var(--background));
@@ -11135,14 +11111,14 @@ watch(
   .vben-crud-modal-title {
     flex-wrap: wrap;
     justify-content: flex-start;
-    gap: 8px 12px;
+    gap: 0.5rem 0.75rem;
   }
   .vben-crud-modal-title > span:first-child {
     flex: 0 0 100%;
   }
   .vben-crud-step-layout {
     flex-direction: column;
-    gap: 16px;
+    gap: 1rem;
   }
   .vben-crud-step-nav {
     flex: auto;
@@ -11155,11 +11131,19 @@ watch(
     flex-wrap: wrap;
   }
   .vben-crud-step-nav li {
-    min-height: 36px;
+    min-height: 2.25rem;
   }
   .vben-crud-step-nav li::after {
     display: none;
   }
+}
+
+/* 放大字体时优先缩减操作链接的横向留白，保留点击高度和用户指定的宽度。 */
+.vben-crud-large-actions {
+  row-gap: 0;
+}
+.vben-crud-large-actions :deep(.ant-btn-link.ant-btn-sm) {
+  padding-inline: 0.125rem;
 }
 
 /* 按钮文字继承配置的截断或换行规则，尺寸直接作用在按钮上。 */
@@ -11185,6 +11169,12 @@ watch(
   }
 }
 
+/* 展开的查询项过多时仅查询区滚动，为表头、表体和分页保留空间。 */
+.vben-crud-page:not(.vben-crud-page--all-page-rows) > .vben-crud-search-section {
+  max-height: 55%;
+  overflow-y: auto;
+}
+
 .vben-crud-page--all-page-rows {
   height: auto;
   min-height: 100%;
@@ -11204,10 +11194,10 @@ watch(
   position: absolute;
   z-index: 20;
   display: inline-flex;
-  gap: 6px;
+  gap: 0.375rem;
   align-items: flex-start;
-  max-width: calc(100% - 32px);
-  padding: 8px 10px;
+  max-width: calc(100% - 2rem);
+  padding: 0.5rem 0.625rem;
   background: hsl(var(--primary) / 5%);
   border: 1px solid hsl(var(--primary));
   border-radius: var(--radius);
@@ -11234,11 +11224,11 @@ watch(
 
 .vben-crud-list-tabs-handle {
   position: absolute;
-  top: -10px;
-  left: -10px;
+  top: -0.625rem;
+  left: -0.625rem;
   display: inline-flex;
-  width: 22px;
-  height: 22px;
+  width: 1.375rem;
+  height: 1.375rem;
   padding: 0;
   align-items: center;
   justify-content: center;
@@ -11246,7 +11236,7 @@ watch(
   cursor: grab;
   background: hsl(var(--background));
   border: 1px solid hsl(var(--border));
-  border-radius: 9999px;
+  border-radius: 624.9375rem;
   box-shadow: var(--shadow-sm);
   touch-action: none;
   user-select: none;
@@ -11275,33 +11265,33 @@ watch(
 
 .vben-crud-list-tabs :deep(.ant-tabs-tab) {
   justify-content: center;
-  min-width: 96px;
-  padding: 6px 10px;
+  min-width: 6rem;
+  padding: 0.375rem 0.625rem;
   margin: 0;
 }
 
 .vben-crud-group-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 16px;
+  gap: 0.5rem 1rem;
   align-items: center;
   justify-content: flex-end;
 }
 
 .vben-crud-modal-title {
   display: flex;
-  gap: 16px;
+  gap: 1rem;
   align-items: center;
   justify-content: space-between;
-  padding-right: 32px;
+  padding-right: 2rem;
 }
 
 .vben-crud-quick-fill-divider {
   display: flex;
   grid-column: 1 / -1;
-  gap: 12px;
+  gap: 0.75rem;
   align-items: center;
-  margin-block: 8px;
+  margin-block: 0.5rem;
 }
 
 .vben-crud-quick-fill-divider::before,
@@ -11314,10 +11304,10 @@ watch(
 
 .vben-crud-toggle-icon {
   display: inline-block;
-  width: 16px;
-  height: 16px;
-  margin-inline-end: 4px;
-  vertical-align: -3px;
+  width: 1rem;
+  height: 1rem;
+  margin-inline-end: 0.25rem;
+  vertical-align: -0.1875rem;
   transition: transform 150ms ease;
 }
 
@@ -11338,23 +11328,7 @@ watch(
   grid-column: -2 / -1;
   align-items: flex-start;
   justify-content: flex-end;
-  min-height: 32px;
-}
-
-.vben-crud-section--fullscreen {
-  position: fixed;
-  inset: 16px;
-  z-index: 1000;
-  height: auto;
-  max-height: none;
-  overflow: auto;
-  box-shadow: var(--shadow-lg);
-}
-
-.vben-crud-table {
-  flex: 1;
-  overflow: hidden;
-  min-height: 0;
+  min-height: 2rem;
 }
 
 .vben-crud-search-form :deep(.ant-form-item-row) {
@@ -11370,6 +11344,22 @@ watch(
 .vben-crud-search-form :deep(.ant-form-item-control) {
   flex: 1 1 0;
   min-width: 0;
+}
+
+.vben-crud-section--fullscreen {
+  position: fixed;
+  inset: 1rem;
+  z-index: 1000;
+  height: auto;
+  max-height: none;
+  overflow: auto;
+  box-shadow: var(--shadow-lg);
+}
+
+.vben-crud-table {
+  flex: 1;
+  overflow: hidden;
+  min-height: 0;
 }
 
 .vben-crud-table :deep(.ant-table-wrapper),
@@ -11405,13 +11395,13 @@ watch(
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 4px;
+  gap: 0.25rem;
 }
 
 .vben-crud-table :deep(.vben-crud-table-header-fixed-toggle) {
   flex: none;
-  width: 22px;
-  height: 22px;
+  width: 1.375rem;
+  height: 1.375rem;
   padding: 0;
   color: hsl(var(--muted-foreground));
 }
@@ -11431,17 +11421,17 @@ watch(
 }
 
 .vben-crud-table :deep(.ant-pagination) {
-  margin-top: 8px;
+  margin-top: 0.5rem;
   margin-bottom: 0;
 }
 
 .vben-crud-column-setting-row {
   display: flex;
-  gap: 8px;
+  gap: 0.5rem;
   align-items: center;
   justify-content: space-between;
   min-width: 0;
-  padding: 4px 0;
+  padding: 0.25rem 0;
   border-radius: var(--radius);
   transition: background-color 0.15s ease;
 }
@@ -11469,43 +11459,43 @@ watch(
 
 .vben-crud-row-action-badge {
   position: absolute;
-  top: -8px;
-  right: -9px;
+  top: -0.5rem;
+  right: -0.5625rem;
   display: inline-flex;
-  min-width: 15px;
-  height: 15px;
+  min-width: 0.9375rem;
+  height: 0.9375rem;
   align-items: center;
   justify-content: center;
-  padding: 0 4px;
+  padding: 0 0.25rem;
   color: hsl(var(--primary-foreground));
-  font-size: 10px;
+  font-size: 0.625rem;
   font-weight: 600;
-  line-height: 15px;
+  line-height: 0.9375rem;
   background: hsl(var(--primary));
   border: 1px solid hsl(var(--background));
-  border-radius: 999px;
-  box-shadow: 0 2px 6px hsl(var(--primary) / 28%);
+  border-radius: 62.4375rem;
+  box-shadow: 0 0.125rem 0.375rem hsl(var(--primary) / 28%);
 }
 
 .vben-crud-row-action-badges {
   display: inline-flex;
-  gap: 2px;
-  margin-left: 2px;
-  transform: translateY(-4px);
+  gap: 0.125rem;
+  margin-left: 0.125rem;
+  transform: translateY(-0.25rem);
 }
 
 .vben-crud-row-action-badges sup {
   display: inline-flex;
-  min-width: 12px;
-  height: 12px;
+  min-width: 0.75rem;
+  height: 0.75rem;
   align-items: center;
   justify-content: center;
-  padding: 0 2px;
+  padding: 0 0.125rem;
   color: white;
-  font-size: 9px;
+  font-size: 0.5625rem;
   font-weight: 600;
-  line-height: 12px;
-  border-radius: 999px;
+  line-height: 0.75rem;
+  border-radius: 62.4375rem;
 }
 
 .vben-crud-row-action-badge--success {
@@ -11529,12 +11519,12 @@ watch(
 }
 
 :global(.vben-crud-action-log-tooltip) {
-  max-width: min(420px, calc(100vw - 48px));
+  max-width: min(26.25rem, calc(100vw - 3rem));
 }
 
 :global(.vben-crud-action-log-tooltip .ant-tooltip-inner) {
-  width: min(340px, calc(100vw - 48px));
-  max-height: min(40vh, 320px);
+  width: min(21.25rem, calc(100vw - 3rem));
+  max-height: min(40vh, 20rem);
   overflow: auto;
   white-space: normal;
   word-break: break-word;
@@ -11542,12 +11532,12 @@ watch(
 }
 
 :global(.vben-crud-cell-tooltip) {
-  max-width: min(420px, calc(100vw - 48px));
+  max-width: min(26.25rem, calc(100vw - 3rem));
 }
 
 :global(.vben-crud-cell-tooltip .ant-tooltip-inner) {
-  max-width: min(420px, calc(100vw - 48px));
-  max-height: min(40vh, 320px);
+  max-width: min(26.25rem, calc(100vw - 3rem));
+  max-height: min(40vh, 20rem);
   overflow: auto;
   white-space: pre-wrap;
   word-break: break-word;
@@ -11557,9 +11547,9 @@ watch(
 .vben-crud-action-log-tooltip-content {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 0.625rem;
   width: 100%;
-  font-size: 12px;
+  font-size: 0.75rem;
   line-height: 1.5;
 }
 
@@ -11567,15 +11557,15 @@ watch(
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding-left: 18px;
+  gap: 0.25rem;
+  padding-left: 1.125rem;
 }
 
 .vben-crud-action-log-tooltip-item:not(:last-child)::after {
   position: absolute;
-  top: 14px;
-  bottom: -10px;
-  left: 5px;
+  top: 0.875rem;
+  bottom: -0.625rem;
+  left: 0.3125rem;
   width: 1px;
   background: hsl(var(--primary) / 45%);
   content: '';
@@ -11583,10 +11573,10 @@ watch(
 
 .vben-crud-action-log-tooltip-point {
   position: absolute;
-  top: 4px;
+  top: 0.25rem;
   left: 1px;
-  width: 9px;
-  height: 9px;
+  width: 0.5625rem;
+  height: 0.5625rem;
   border: 2px solid hsl(var(--primary));
   border-radius: 50%;
   background: hsl(var(--background));
@@ -11594,8 +11584,8 @@ watch(
 
 .vben-crud-action-log-tooltip-row {
   display: grid;
-  grid-template-columns: 68px minmax(0, 1fr);
-  gap: 8px;
+  grid-template-columns: 4.25rem minmax(0, 1fr);
+  gap: 0.5rem;
 }
 
 .vben-crud-action-log-tooltip-label {
@@ -11659,21 +11649,21 @@ watch(
 :global(.vben-crud-export-save-template-form) {
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  min-height: 240px;
-  padding-top: 8px;
+  gap: 1.25rem;
+  min-height: 15rem;
+  padding-top: 0.5rem;
 }
 
 :global(.vben-crud-export-save-template-field) {
   display: grid;
-  grid-template-columns: 86px minmax(0, 1fr);
-  gap: 10px;
+  grid-template-columns: 5.375rem minmax(0, 1fr);
+  gap: 0.625rem;
   align-items: center;
 }
 
 :global(.vben-crud-export-save-template-label) {
   display: inline-flex;
-  gap: 2px;
+  gap: 0.125rem;
   align-items: center;
   justify-content: flex-end;
   white-space: nowrap;
@@ -11686,21 +11676,21 @@ watch(
 :global(.vben-crud-export-save-template-scope) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 24px;
-  padding-left: 86px;
+  gap: 0.875rem 1.5rem;
+  padding-left: 5.375rem;
 }
 
 :global(.vben-crud-export-save-template-scope-option) {
   display: inline-flex;
-  gap: 6px;
+  gap: 0.375rem;
   align-items: center;
   min-width: 0;
   cursor: pointer;
 }
 
 :global(.vben-crud-export-save-template-scope-option input) {
-  width: 14px;
-  height: 14px;
+  width: 0.875rem;
+  height: 0.875rem;
   margin: 0;
   accent-color: hsl(var(--primary));
   cursor: pointer;

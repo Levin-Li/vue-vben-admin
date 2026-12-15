@@ -814,7 +814,7 @@ function renderIcon(row: MenuRecord) {
       :mask-closable="false"
       :open="opButtonOpen"
       :title="opButtonModalTitle"
-      width="min(76vw, 1180px)"
+      width="min(76vw, 73.75rem)"
       @cancel="closeOpButtonEditor"
       @ok="submitOpButtonList"
     >
@@ -831,7 +831,7 @@ function renderIcon(row: MenuRecord) {
       @cancel="closePermissionEditor"
       @ok="submitRequireAuthorizations"
     >
-      <div class="max-h-[calc(100vh-220px)] overflow-y-auto pr-2">
+      <div class="max-h-[calc(100vh-13.75rem)] overflow-y-auto pr-2">
         <Spin :spinning="permissionLoading">
           <ResourcePermissionTreeEditor
             v-model:value="permissionSelection"
@@ -930,7 +930,7 @@ function renderIcon(row: MenuRecord) {
           <template #opButtons="{ row }">
             <div
               v-if="row.opButtonList?.length"
-              class="flex max-w-[360px] flex-wrap gap-1"
+              class="flex max-w-[22.5rem] flex-wrap gap-1"
             >
               <Tag v-for="button in row.opButtonList" :key="button.opName">
                 {{ getOpButtonLabel(button) }}
@@ -1058,7 +1058,7 @@ function renderIcon(row: MenuRecord) {
 <style scoped>
 .vben-menu-section {
   min-width: 0;
-  padding: 16px;
+  padding: 1rem;
   background: hsl(var(--card));
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius);
@@ -1071,14 +1071,14 @@ function renderIcon(row: MenuRecord) {
 }
 
 .vben-menu-section :deep(.vxe-toolbar) {
-  margin-bottom: 12px;
+  margin-bottom: 0.75rem;
 }
 
 .menu-title-cell {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 6px;
+  gap: 0.375rem;
   width: 100%;
 }
 
@@ -1087,7 +1087,7 @@ function renderIcon(row: MenuRecord) {
   flex: 0 1 auto;
   min-width: 0;
   align-items: center;
-  gap: 8px;
+  gap: 0.5rem;
 }
 
 .menu-path-cell {
@@ -1102,12 +1102,12 @@ function renderIcon(row: MenuRecord) {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 2px;
-  padding: 2px;
-  border-radius: 6px;
+  gap: 0.125rem;
+  padding: 0.125rem;
+  border-radius: 0.375rem;
   background: hsl(var(--card) / 96%);
   box-shadow:
-    0 4px 14px hsl(var(--foreground) / 8%),
+    0 0.25rem 0.875rem hsl(var(--foreground) / 8%),
     0 0 0 1px hsl(var(--border) / 80%);
   opacity: 0;
   pointer-events: none;
@@ -1124,8 +1124,8 @@ function renderIcon(row: MenuRecord) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  min-width: 24px;
+  width: 1.5rem;
+  min-width: 1.5rem;
   color: hsl(var(--foreground));
   padding-inline: 0;
 }
@@ -1146,21 +1146,21 @@ function renderIcon(row: MenuRecord) {
 
 .menu-action-count-badge {
   position: absolute;
-  top: -5px;
-  right: -3px;
+  top: -0.3125rem;
+  right: -0.1875rem;
   display: inline-flex;
-  min-width: 16px;
-  height: 16px;
+  min-width: 1rem;
+  height: 1rem;
   align-items: center;
   justify-content: center;
-  padding: 0 4px;
+  padding: 0 0.25rem;
   color: hsl(var(--primary-foreground));
-  font-size: 10px;
+  font-size: 0.625rem;
   font-weight: 600;
-  line-height: 16px;
+  line-height: 1rem;
   background: hsl(var(--primary));
   border: 1px solid hsl(var(--background));
-  border-radius: 999px;
-  box-shadow: 0 2px 6px hsl(var(--primary) / 28%);
+  border-radius: 62.4375rem;
+  box-shadow: 0 0.125rem 0.375rem hsl(var(--primary) / 28%);
 }
 </style>

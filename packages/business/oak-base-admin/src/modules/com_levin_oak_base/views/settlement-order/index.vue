@@ -369,7 +369,7 @@ onBeforeUnmount(() => {
     :closable="!busy && !uploading"
     :mask-closable="false"
     :keyboard="!busy && !uploading"
-    width="720px"
+    width="45rem"
     @cancel="closeAction"
     @ok="submitAction"
   >
@@ -490,7 +490,7 @@ onBeforeUnmount(() => {
     :open="financialOpen"
     title="结算财务资料"
     :footer="null"
-    width="960px"
+    width="60rem"
     @cancel="closeFinancial"
   >
     <Alert v-if="financialLoading" type="info" message="正在读取授权财务资料" />

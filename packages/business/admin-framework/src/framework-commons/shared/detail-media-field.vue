@@ -104,14 +104,14 @@ async function download(resource: DetailMediaResource) {
 .detail-images {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 0.75rem;
 }
 
 .detail-images :deep(.ant-image) {
   max-width: 100%;
   overflow: hidden;
   border: 1px solid hsl(var(--border));
-  border-radius: 6px;
+  border-radius: 0.375rem;
 }
 
 .detail-images :deep(.ant-image-img) {
@@ -122,7 +122,7 @@ async function download(resource: DetailMediaResource) {
 .detail-files {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 0.75rem;
   padding: 0;
   margin: 0;
   list-style: none;
@@ -131,12 +131,12 @@ async function download(resource: DetailMediaResource) {
 .detail-file {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 16px;
+  gap: 0.25rem 1rem;
   align-items: baseline;
 }
 
 .detail-file-name {
-  flex: 1 1 140px;
+  flex: 1 1 8.75rem;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -144,7 +144,7 @@ async function download(resource: DetailMediaResource) {
 .detail-file-actions {
   display: inline-flex;
   flex-shrink: 0;
-  gap: 12px;
+  gap: 0.75rem;
   align-items: center;
 }
 

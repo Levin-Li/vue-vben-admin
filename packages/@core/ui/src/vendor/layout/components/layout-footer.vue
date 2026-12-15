@@ -3,6 +3,8 @@ import type { CSSProperties } from 'vue';
 
 import { computed } from 'vue';
 
+import { toDesignRem, toFixedPx } from '@vben-core/foundation/shared/utils';
+
 interface Props {
   /** 上边框宽度 */
   borderTopWidth?: number;
@@ -53,18 +55,19 @@ const style = computed((): CSSProperties => {
       'var(--footer-radius-top-left, 0px) var(--footer-radius-top-right, 0px) var(--footer-radius-bottom-right, 0px) var(--footer-radius-bottom-left, 0px)',
     ...(hasBorder
       ? {
-          borderBottomWidth: `${borderBottomWidth || 0}px`,
+          borderBottomWidth: toFixedPx(borderBottomWidth || 0),
           borderColor: 'hsl(var(--border))',
-          borderLeftWidth: `${borderLeftWidth || 0}px`,
-          borderRightWidth: `${borderRightWidth || 0}px`,
+          borderLeftWidth: toFixedPx(borderLeftWidth || 0),
+          borderRightWidth: toFixedPx(borderRightWidth || 0),
           borderStyle: 'solid',
-          borderTopWidth: `${borderTopWidth || 0}px`,
+          borderTopWidth: toFixedPx(borderTopWidth || 0),
         }
       : {}),
-    height: `${height}px`,
+    fontSize: 'var(--font-size-footer)',
+    height: toDesignRem(height),
     marginTop: 'var(--footer-margin-top, 0px)',
     marginRight: 'var(--footer-margin-right, 0px)',
-    marginBottom: show ? 'var(--footer-margin-bottom, 0px)' : `-${height}px`,
+    marginBottom: show ? 'var(--footer-margin-bottom, 0px)' : toDesignRem(-height),
     marginLeft: 'var(--footer-margin-left, 0px)',
     position: fixed ? 'fixed' : 'static',
     width: `calc(${width} - var(--footer-margin-left, 0px) - var(--footer-margin-right, 0px))`,

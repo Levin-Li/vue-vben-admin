@@ -76,7 +76,7 @@ function updateConfig(patch: Partial<CrudPageDisplayListConfig>) {
             :min="40"
             :precision="0"
             addon-after="px"
-            class="w-[100px]"
+            class="w-[6.25rem]"
             placeholder="60"
             @update:value="
               (value) =>
@@ -138,6 +138,6 @@ function updateConfig(patch: Partial<CrudPageDisplayListConfig>) {
 <style scoped>
 /* 缩窄输入后减少内部留白，保证三位数与 px 单位同时可读。 */
 .compact-column-width :deep(.ant-input-number-input) {
-  padding-inline: 6px;
+  padding-inline: 0.375rem;
 }
 </style>

@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { modalLength } from './design-scale';
 import { computed, ref, watch } from 'vue';
 
 import { Button, Input, Modal } from 'ant-design-vue';
@@ -22,7 +23,7 @@ const props = withDefaults(
     disabled: false,
     inline: false,
     language: 'text',
-    modalWidth: 'min(80vw, 1280px)',
+    modalWidth: 'min(80vw, 80rem)',
     title: '内容',
   },
 );
@@ -102,7 +103,7 @@ watch(
       ok-text="保存"
       :style="contentModalStyle"
       :title="modalTitle"
-      :width="modalWidth"
+      :width="modalLength(modalWidth)"
       @ok="handleOk"
     >
       <Input.TextArea
@@ -118,7 +119,7 @@ watch(
 .crud-code-editor-field {
   display: flex;
   width: 100%;
-  gap: 8px;
+  gap: 0.5rem;
 }
 
 .crud-code-editor-field :deep(.ant-input[readonly]) {

@@ -383,7 +383,7 @@ describe('数据权限候选三档分配', () => {
     });
     expect(
       wrapper.find('[data-body-height]').attributes('data-body-height'),
-    ).toBe('720px');
+    ).toBe('45rem');
     expect(wrapper.find('[aria-label="全部租户访问设置"]').text()).toContain(
       '未设置',
     );

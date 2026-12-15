@@ -91,7 +91,7 @@ const customized = computed(() => {
 <style scoped>
 .system-theme-selector {
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 0.375rem;
 }
 .system-theme-selector :deep([role='group']) {
   display: grid;
@@ -100,7 +100,7 @@ const customized = computed(() => {
 }
 .system-theme-custom {
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
+  font-size: 0.75rem;
   white-space: nowrap;
 }
 .system-theme-custom button {

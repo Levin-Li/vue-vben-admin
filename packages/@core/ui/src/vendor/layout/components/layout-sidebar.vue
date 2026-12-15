@@ -3,6 +3,7 @@ import type { CSSProperties } from 'vue';
 
 import { computed, onBeforeUnmount, ref, shallowRef, useSlots } from 'vue';
 
+import { DESIGN_ROOT_SIZE, interfaceZoom, toDesignRem, toFixedPx } from '@vben-core/foundation/shared/utils';
 import { VbenScrollbar } from '@vben-core/ui/shadcn';
 
 import { useScrollLock } from '@vueuse/core';
@@ -167,7 +168,6 @@ const props = withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits<{ leave: []; resize: [width: number] }>();
 const resizing = ref(false);
-
 // 通过统一边界约束指针和键盘调整，防止菜单挤占内容区。
 function resizeWidth(width: number) {
   emit('resize', Math.max(160, Math.min(480, Math.round(width))));
@@ -179,8 +179,11 @@ function startResize(event: PointerEvent) {
   resizing.value = true;
   const startX = event.clientX;
   const startWidth = props.width;
+  // 偏好存设计值。按按下时的根字号还原指针位移，键盘步长仍是设计值。
+  const rootFont = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const scale = interfaceZoom() * (rootFont || DESIGN_ROOT_SIZE) / DESIGN_ROOT_SIZE;
   const move = (e: PointerEvent) =>
-    resizeWidth(startWidth + e.clientX - startX);
+    resizeWidth(startWidth + (e.clientX - startX) / scale);
   const stop = () => {
     resizing.value = false;
     window.removeEventListener('pointermove', move);
@@ -278,19 +281,24 @@ const style = computed((): CSSProperties => {
   return {
     '--scroll-shadow': 'var(--sidebar)',
     ...calcMenuWidthStyle(false),
-    height: `calc(100% - ${offsetTop + marginTop + marginBottom}px)`,
-    marginTop: `${offsetTop + marginTop}px`,
-    marginRight: `${marginRight}px`,
-    marginBottom: `${marginBottom}px`,
-    marginLeft: `${marginLeft}px`,
+    height: `calc(100% - ${toDesignRem(offsetTop + marginTop + marginBottom)})`,
+    marginTop: toDesignRem(offsetTop + marginTop),
+    marginRight: toDesignRem(marginRight),
+    marginBottom: toDesignRem(marginBottom),
+    marginLeft: toDesignRem(marginLeft),
     boxSizing: 'border-box',
     borderColor: 'hsl(var(--border))',
     borderStyle: 'solid',
-    borderTopWidth: `${borderTopWidth}px`,
-    borderRightWidth: `${borderRightWidth}px`,
-    borderBottomWidth: `${borderBottomWidth}px`,
-    borderLeftWidth: `${borderLeftWidth}px`,
-    borderRadius: `${radiusTopLeft}px ${radiusTopRight}px ${radiusBottomRight}px ${radiusBottomLeft}px`,
+    borderTopWidth: toFixedPx(borderTopWidth),
+    borderRightWidth: toFixedPx(borderRightWidth),
+    borderBottomWidth: toFixedPx(borderBottomWidth),
+    borderLeftWidth: toFixedPx(borderLeftWidth),
+    borderRadius: [
+      radiusTopLeft,
+      radiusTopRight,
+      radiusBottomRight,
+      radiusBottomLeft,
+    ].map(toDesignRem).join(' '),
     zIndex,
     ...(menuUsePrimaryActiveColor && menuBackgroundColor
       ? { borderRightColor: '#fff' }
@@ -334,18 +342,23 @@ const extraStyle = computed((): CSSProperties => {
     boxSizing: 'border-box',
     borderColor: 'hsl(var(--border))',
     borderStyle: 'solid',
-    borderTopWidth: `${borderTopWidth}px`,
-    borderRightWidth: `${borderRightWidth}px`,
-    borderBottomWidth: `${borderBottomWidth}px`,
-    borderLeftWidth: `${borderLeftWidth}px`,
-    borderRadius: `${radiusTopLeft}px ${radiusTopRight}px ${radiusBottomRight}px ${radiusBottomLeft}px`,
-    height: `calc(100% - ${offsetTop + marginTop + marginBottom}px)`,
-    left: `${width + marginLeft + extraGap}px`,
-    marginTop: `${offsetTop + marginTop}px`,
-    marginRight: `${marginRight}px`,
-    marginBottom: `${marginBottom}px`,
+    borderTopWidth: toFixedPx(borderTopWidth),
+    borderRightWidth: toFixedPx(borderRightWidth),
+    borderBottomWidth: toFixedPx(borderBottomWidth),
+    borderLeftWidth: toFixedPx(borderLeftWidth),
+    borderRadius: [
+      radiusTopLeft,
+      radiusTopRight,
+      radiusBottomRight,
+      radiusBottomLeft,
+    ].map(toDesignRem).join(' '),
+    height: `calc(100% - ${toDesignRem(offsetTop + marginTop + marginBottom)})`,
+    left: toDesignRem(width + marginLeft + extraGap),
+    marginTop: toDesignRem(offsetTop + marginTop),
+    marginRight: toDesignRem(marginRight),
+    marginBottom: toDesignRem(marginBottom),
     marginLeft: '0px',
-    width: visible ? `${extraWidth}px` : 0,
+    width: visible ? toDesignRem(extraWidth) : 0,
     zIndex,
     ...(menuUsePrimaryActiveColor && menuBackgroundColor
       ? { borderColor: '#fff' }
@@ -358,27 +371,28 @@ const extraTitleStyle = computed((): CSSProperties => {
   const { headerHeight } = props;
 
   return {
-    height: `${headerHeight - 1}px`,
+    height: toDesignRem(headerHeight - 1),
   };
 });
 
 const contentWidthStyle = computed((): CSSProperties => {
   const { collapseWidth, fixedExtra, isSidebarMixed, mixedWidth } = props;
   if (isSidebarMixed && fixedExtra) {
-    return { width: `${collapse.value ? collapseWidth : mixedWidth}px` };
+    return { width: toDesignRem(collapse.value ? collapseWidth : mixedWidth) };
   }
   return {};
 });
 
 const contentStyle = computed((): CSSProperties => {
-  const { collapseHeight, headerHeight } = props;
+  const { headerHeight } = props;
+  const collapseHeight = props.collapseHeight;
 
   return {
     backgroundColor:
       'hsl(var(--sidebar-menu-background-color, var(--sidebar)))',
-    height: `calc(100% - ${headerHeight + collapseHeight}px)`,
-    paddingTop: '8px',
-    '--sidebar-menu-item-gap': `${props.menuItemGap}px`,
+    height: `calc(100% - ${toDesignRem(headerHeight + collapseHeight)})`,
+    paddingTop: '0.5rem',
+    '--sidebar-menu-item-gap': toDesignRem(props.menuItemGap),
     ...contentWidthStyle.value,
   };
 });
@@ -388,48 +402,45 @@ const headerStyle = computed((): CSSProperties => {
 
   return {
     ...(isSidebarMixed ? { display: 'flex', justifyContent: 'center' } : {}),
-    height: `${headerHeight - 1}px`,
+    height: toDesignRem(headerHeight - 1),
     ...contentWidthStyle.value,
   };
 });
 
 const extraContentStyle = computed((): CSSProperties => {
-  const { collapseHeight, headerHeight } = props;
+  const { headerHeight } = props;
+  const collapseHeight = props.collapseHeight;
   return {
     backgroundColor:
       'hsl(var(--sidebar-menu-background-color, var(--sidebar)))',
-    height: `calc(100% - ${
-      (extraCollapse.value ? 0 : headerHeight) + collapseHeight
-    }px)`,
-    '--sidebar-menu-item-gap': `${props.menuItemGap}px`,
+    height: `calc(100% - ${toDesignRem((extraCollapse.value ? 0 : headerHeight) + collapseHeight)})`,
+    '--sidebar-menu-item-gap': toDesignRem(props.menuItemGap),
   };
 });
 
 const collapseStyle = computed((): CSSProperties => {
   return {
-    height: `${props.collapseHeight}px`,
+    height: toDesignRem(props.collapseHeight),
   };
 });
 
 function calcMenuWidthStyle(isHiddenDom: boolean): CSSProperties {
   const { extraWidth, extraGap, marginLeft, marginRight, show, width } = props;
 
-  let widthValue = width === 0 ? '0px' : `${width}px`;
+  let widthValue = width === 0 ? '0px' : toDesignRem(width);
 
   const { collapseWidth } = props;
 
   if (isHiddenDom && expandOnHovering.value && !expandOnHover.value) {
-    widthValue = `${collapseWidth}px`;
+    widthValue = toDesignRem(collapseWidth);
   }
 
   const hasExtraMenu = isHiddenDom && shouldShowExtra.value && show;
   const placeholderWidth =
     isHiddenDom && show
       ? hasExtraMenu
-        ? `calc(${widthValue} + ${
-            marginLeft + extraGap + extraWidth + marginRight
-          }px)`
-        : `calc(${widthValue} + ${marginLeft + marginRight}px)`
+        ? `calc(${widthValue} + ${toDesignRem(marginLeft + extraGap + extraWidth + marginRight)})`
+        : `calc(${widthValue} + ${toDesignRem(marginLeft + marginRight)})`
       : widthValue;
 
   return {
@@ -577,8 +588,8 @@ function handleMouseleave() {
   position: absolute;
   z-index: 20;
   top: 0;
-  right: -4px;
-  width: 8px;
+  right: 0;
+  width: 0.5rem;
   height: 100%;
   cursor: col-resize;
   touch-action: none;

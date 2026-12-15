@@ -31,13 +31,13 @@
 
 .breadcrumb-transition-enter-from {
   opacity: 0;
-  transform: translateX(30px) skewX(-30deg);
+  transform: translateX(1.875rem) skewX(-30deg);
 }
 
 @keyframes slide-down {
   from {
     opacity: 0;
-    transform: translateY(50px);
+    transform: translateY(3.125rem);
   }
 
   to {
@@ -49,7 +49,7 @@
 @keyframes slide-left {
   from {
     opacity: 0;
-    transform: translateX(-50px);
+    transform: translateX(-3.125rem);
   }
 
   to {
@@ -61,7 +61,7 @@
 @keyframes slide-right {
   from {
     opacity: 0;
-    transform: translateX(50px);
+    transform: translateX(3.125rem);
   }
 
   to {
@@ -73,7 +73,7 @@
 @keyframes slide-up {
   from {
     opacity: 0;
-    transform: translateY(-50px);
+    transform: translateY(-3.125rem);
   }
 
   to {

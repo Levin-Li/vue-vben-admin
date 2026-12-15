@@ -701,7 +701,7 @@ onBeforeUnmount(() => {
       :open="editorOpen && !suspended"
       :title="current ? '编辑报表草稿' : '新建报表'"
       :footer="null"
-      width="min(1600px, 96vw)"
+      width="min(100rem, 96vw)"
       destroy-on-close
       :mask-closable="false"
       @cancel="requestEditorClose"
@@ -774,7 +774,7 @@ onBeforeUnmount(() => {
       :open="previewOpen"
       title="已保存草稿预览"
       :footer="null"
-      width="1200px"
+      width="75rem"
       destroy-on-close
       @cancel="closePreview"
     >

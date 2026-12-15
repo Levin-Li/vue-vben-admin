@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { cn } from '@vben-core/foundation/shared/utils';
+import { cn, toFixedPx } from '@vben-core/foundation/shared/utils';
 
 defineOptions({ name: 'VbenButtonGroup' });
 
@@ -22,7 +22,7 @@ withDefaults(
         $attrs.class as string,
       )
     "
-    :style="{ gap: gap ? `${gap}px` : '0px' }"
+    :style="{ gap: gap ? toFixedPx(gap) : '0px' }"
   >
     <slot></slot>
   </div>
@@ -81,11 +81,11 @@ withDefaults(
   }
 
   &.no-gap > :deep(button):nth-of-type(1) {
-    border-radius: calc(var(--radius) - 2px) 0 0 calc(var(--radius) - 2px);
+    border-radius: calc(var(--radius) - 0.125rem) 0 0 calc(var(--radius) - 0.125rem);
   }
 
   &.no-gap > :deep(button):last-of-type {
-    border-radius: 0 calc(var(--radius) - 2px) calc(var(--radius) - 2px) 0;
+    border-radius: 0 calc(var(--radius) - 0.125rem) calc(var(--radius) - 0.125rem) 0;
   }
 
   &.no-gap {

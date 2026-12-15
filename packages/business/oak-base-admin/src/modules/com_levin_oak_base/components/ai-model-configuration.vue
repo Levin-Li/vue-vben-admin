@@ -335,16 +335,16 @@ async function save() {
   z-index: 1200;
   display: grid;
   place-items: center;
-  padding: 16px;
+  padding: 1rem;
   background: hsl(var(--overlay));
 }
 .model-settings {
   box-sizing: border-box;
-  width: min(760px, 100%);
+  width: min(47.5rem, 100%);
   max-height: 90vh;
   overflow: auto;
-  padding: 20px;
-  border-radius: 12px;
+  padding: 1.25rem;
+  border-radius: 0.75rem;
   background: hsl(var(--background));
   color: hsl(var(--foreground));
 }
@@ -355,47 +355,47 @@ header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 1rem;
 }
 h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: 1.125rem;
 }
 p {
-  margin: 10px 0;
+  margin: 0.625rem 0;
   line-height: 1.5;
 }
 form,
 label {
   display: grid;
-  gap: 8px;
+  gap: 0.5rem;
 }
 .fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 0.75rem;
 }
 input,
 select,
 textarea {
   width: 100%;
   min-width: 0;
-  padding: 7px;
+  padding: 0.4375rem;
   border: 1px solid hsl(var(--border));
-  border-radius: 5px;
+  border-radius: 0.3125rem;
   background: transparent;
   color: inherit;
 }
 fieldset {
-  margin: 6px 0;
-  padding: 10px;
+  margin: 0.375rem 0;
+  padding: 0.625rem;
   border: 1px solid hsl(var(--border));
 }
 .model-row {
   display: grid;
   grid-template-columns: 1fr 2fr auto;
-  gap: 8px;
-  margin-bottom: 8px;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
 }
 .switch {
   display: flex;
@@ -405,11 +405,11 @@ fieldset {
   width: auto;
 }
 button {
-  padding: 6px 10px;
+  padding: 0.375rem 0.625rem;
   color: hsl(var(--secondary-foreground));
   background: hsl(var(--secondary));
   border: 1px solid hsl(var(--border));
-  border-radius: 5px;
+  border-radius: 0.3125rem;
   cursor: pointer;
 }
 button[type='submit'] {

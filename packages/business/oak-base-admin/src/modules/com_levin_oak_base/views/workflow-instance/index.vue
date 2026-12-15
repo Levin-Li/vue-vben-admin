@@ -394,7 +394,7 @@ onBeforeUnmount(() => {
     <Drawer
       :open="detailLoading || Boolean(selected) || Boolean(detailError)"
       title="运行实例详情"
-      width="min(1080px, 95vw)"
+      width="min(67.5rem, 95vw)"
       @close="clearDetail"
     >
       <Spin :spinning="detailLoading">

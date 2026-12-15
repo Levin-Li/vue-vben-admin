@@ -235,7 +235,7 @@ watch(
   <Modal
     v-model:open="opened"
     :title="detail?.subject || '邮件详情'"
-    width="960px"
+    width="60rem"
     :footer="null"
   >
     <template v-if="detail">
@@ -324,7 +324,7 @@ watch(
   <Modal
     v-model:open="mimeOpen"
     title="原始 MIME 文本预览"
-    width="960px"
+    width="60rem"
     :footer="null"
   >
     <pre class="max-h-[70vh] overflow-auto whitespace-pre-wrap">{{ mime }}</pre>

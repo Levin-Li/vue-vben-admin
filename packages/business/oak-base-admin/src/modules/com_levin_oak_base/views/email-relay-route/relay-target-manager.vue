@@ -34,7 +34,7 @@ const targetTypeOptions = [
 const editorOpen = ref(false);
 const editingIndex = ref(-1);
 const draft = reactive<RelayTarget>({ endpoint: '', type: '' });
-const editorModalStyle = { maxWidth: 'min(80vw, 560px)' };
+const editorModalStyle = { maxWidth: 'min(80vw, 35rem)' };
 
 const normalizedItems = computed<RelayTarget[]>(() =>
   Array.isArray(props.items)
@@ -142,7 +142,7 @@ function handleSave() {
         <span>地址</span>
         <span>操作</span>
       </div>
-      <div class="max-h-[220px] overflow-y-auto" data-relay-target-rows>
+      <div class="max-h-[13.75rem] overflow-y-auto" data-relay-target-rows>
         <div
           v-for="(item, index) in normalizedItems"
           :key="index"
@@ -191,7 +191,7 @@ function handleSave() {
       name="relayTargetEdit"
       data-form-id="relay-target-edit"
       data-form-name="新增或编辑投递目标"
-      class="w-[480px] max-w-full"
+      class="w-[30rem] max-w-full"
       layout="vertical"
     >
       <Form.Item label="投递类型" required>

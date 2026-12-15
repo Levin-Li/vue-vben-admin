@@ -13,6 +13,7 @@ import type {
   UserOrgTreeSelectNode,
 } from './user-org-selector-types';
 
+import { viewportToLayout } from './design-scale';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import { IconifyIcon } from '@vben/runtime/icons';
@@ -213,15 +214,18 @@ function updatePopupPosition() {
     const height = window.innerHeight;
     const above = Math.max(0, trigger.top - margin - gap);
     const below = Math.max(0, height - margin - trigger.bottom - gap);
-    const up = below < 360 && above > below;
+    const up = viewportToLayout(below) < 360 && above > below;
     const available = up ? above : below;
+    // 公共 Ant 浮层已抵消根 zoom，再用 transform 放大。定位保留视口坐标，
+    // 尺寸上限使用变换前的布局长度，固定变换原点以免向上翻转时二次偏移。
+    popup.style.setProperty('transform-origin', 'top left', 'important');
     popup.style.setProperty('position', 'fixed', 'important');
     popup.style.setProperty(
       'max-width',
-      `${Math.max(0, width - margin * 2)}px`,
+      `${viewportToLayout(Math.max(0, width - margin * 2))}px`,
       'important',
     );
-    popup.style.setProperty('max-height', `${available}px`, 'important');
+    popup.style.setProperty('max-height', `${viewportToLayout(available)}px`, 'important');
     popup.style.setProperty('overflow', 'auto');
     const rect = popup.getBoundingClientRect();
     const left = Math.max(
@@ -242,12 +246,14 @@ function setPopupTracking(visible: boolean) {
   popupResizeObserver?.disconnect();
   popupResizeObserver = undefined;
   window.removeEventListener('resize', updatePopupPosition);
+  window.removeEventListener('admin-interface-scale-change', updatePopupPosition);
   window.removeEventListener('scroll', updatePopupPosition, true);
   cancelAnimationFrame(popupFrame);
   if (!visible) return;
   popupObserver = new MutationObserver(updatePopupPosition);
   popupObserver.observe(document.body, { childList: true, subtree: true });
   window.addEventListener('resize', updatePopupPosition);
+  window.addEventListener('admin-interface-scale-change', updatePopupPosition);
   window.addEventListener('scroll', updatePopupPosition, true);
   updatePopupPosition();
 }
@@ -1219,20 +1225,20 @@ function handleInlineExpand(keys: Array<number | string>) {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  gap: 12px;
+  gap: 0.75rem;
   min-height: 0;
   width: 100%;
 }
 
 .user-org-selector__inline-search {
   flex: 0 0 auto;
-  min-height: 44px;
+  min-height: 2.75rem;
   width: 100%;
-  padding: 0 12px;
+  padding: 0 0.75rem;
   color: hsl(var(--foreground));
   background: hsl(var(--background));
   border: 1px solid hsl(var(--border));
-  border-radius: 8px;
+  border-radius: 0.5rem;
   outline: none;
 }
 
@@ -1284,20 +1290,20 @@ function handleInlineExpand(keys: Array<number | string>) {
 .user-org-selector__node-action {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 0.5rem;
   flex: 0 0 auto;
   margin-left: auto;
 }
 
 .user-org-selector__inline .ant-tree-treenode {
-  min-height: 44px;
+  min-height: 2.75rem;
   align-items: center;
 }
 
 .user-org-selector__node-title {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 0.25rem;
   white-space: nowrap;
 }
 
@@ -1314,13 +1320,13 @@ function handleInlineExpand(keys: Array<number | string>) {
   padding: 0;
   color: inherit;
   background: hsl(var(--primary) / 0.16);
-  border-radius: 2px;
+  border-radius: 0.125rem;
 }
 
 /* 公共组织与用户树：候选区自行滚动，避免深层节点挤压中文标题。 */
 .user-org-selector__dropdown {
   width: max-content !important;
-  max-width: min(640px, calc(100vw - 32px));
+  max-width: min(40rem, calc(100vw - 2rem));
 }
 
 .user-org-selector__dropdown .ant-select-tree-list-holder {

@@ -43,8 +43,10 @@ test('浏览器自身缩放与应用倍率组合时不误判设备像素', async
     );
     await page.goto(fixtureUrl);
     await expect(page.locator('.ant-select-selection-item').first()).toHaveText(
-      '自动（当前 100%）',
+      '界面不缩放',
     );
+    await page.locator('.ant-select[aria-label="界面缩放模式"]').click();
+    await page.locator('.ant-select-dropdown:visible .ant-select-item-option-content').filter({hasText:/^界面自动缩放/}).click();
     await page.bringToFront();
     const factor = await worker.evaluate(async () => {
       const api = (globalThis as any).chrome;
@@ -55,23 +57,41 @@ test('浏览器自身缩放与应用倍率组合时不误判设备像素', async
     expect(factor).toBe(1.25);
     await expect.poll(() => page.evaluate(() => innerWidth)).toBe(1536);
     await expect
-      .poll(() => page.evaluate(() => document.documentElement.style.zoom))
+      .poll(() =>
+        page.evaluate(() =>
+          document.documentElement.style.getPropertyValue(
+            '--admin-interface-scale',
+          ),
+        ),
+      )
       .toBe('1');
     await page.setViewportSize({ width: 3840, height: 2160 });
     await expect.poll(() => page.evaluate(() => innerWidth)).toBe(3072);
     await expect
-      .poll(() => page.evaluate(() => document.documentElement.style.zoom))
-      .toBe('1.6');
+      .poll(() =>
+        page.evaluate(() =>
+          document.documentElement.style.getPropertyValue(
+            '--admin-interface-scale',
+          ),
+        ),
+      )
+      .toBe('1.18');
     await page.setViewportSize({ width: 2880, height: 1620 });
     await expect
-      .poll(() => page.evaluate(() => document.documentElement.style.zoom))
-      .toBe('1.2');
-    await page.locator('.ant-select[aria-label="界面大小模式"]').click();
+      .poll(() =>
+        page.evaluate(() =>
+          document.documentElement.style.getPropertyValue(
+            '--admin-interface-scale',
+          ),
+        ),
+      )
+      .toBe('1.06');
+    await page.locator('.ant-select[aria-label="界面缩放模式"]').click();
     await page
       .locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)')
       .last()
       .locator('.ant-select-item-option-content')
-      .filter({ hasText: /^自定义/ })
+      .filter({ hasText: /^界面自定义缩放/ })
       .click();
     const slider = page.getByRole('slider', { name: '自定义比例' });
     await expect(slider).toBeVisible();
@@ -79,7 +99,13 @@ test('浏览器自身缩放与应用倍率组合时不误判设备像素', async
     await page.keyboard.press('End');
     await page.keyboard.press('Escape');
     await expect
-      .poll(() => page.evaluate(() => document.documentElement.style.zoom))
+      .poll(() =>
+        page.evaluate(() =>
+          document.documentElement.style.getPropertyValue(
+            '--admin-interface-scale',
+          ),
+        ),
+      )
       .toBe('1.2');
     await page.getByRole('button', { name: '打开弹窗' }).click();
     const viewport = await page.evaluate(() => ({

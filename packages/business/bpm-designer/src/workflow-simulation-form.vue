@@ -123,8 +123,8 @@ function booleanValue(key: string) {
 /* 办理输入跟随步骤展示，复用字段标题和必填提示，窄容器保持可读。 */
 .simulation-form {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(11.25rem, 1fr));
+  gap: 0.5rem;
   grid-column: 1/-1;
 }
 .simulation-form :deep(.ant-input-number) {

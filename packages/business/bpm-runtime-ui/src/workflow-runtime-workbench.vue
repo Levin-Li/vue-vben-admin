@@ -1103,6 +1103,7 @@ defineExpose({ refresh });
 
 <template>
   <section class="levin-workflow-runtime-workbench vben-crud-layout">
+    <div class="workflow-workbench-list">
     <AAlert
       v-if="targetMessage"
       class="mb-3"
@@ -1122,7 +1123,7 @@ defineExpose({ refresh });
         name="workflow-workbench-search"
         data-form-id="workflow-workbench-search"
         data-form-name="工作流工作台查询"
-        :label-col="{ style: { width: '88px' } }"
+        :label-col="{ style: { width: '5.5rem' } }"
       >
         <div class="workflow-workbench-search-grid">
           <AForm.Item label="关键词" class="mb-0 min-w-0">
@@ -1216,11 +1217,12 @@ defineExpose({ refresh });
     </ACard>
     <!-- 每个授权分栏使用真正的公共CRUD，办理详情仍由工作台专用面板承载。 -->
     <ATabs v-model:active-key="activeKey" class="workflow-workbench-tabs">
-      <template #tabBarExtraContent>
+      <template #rightExtra>
         <slot name="header-action"></slot>
       </template>
       <ATabPane v-for="tab in tabs" :key="tab.key" :tab="tab.label">
         <CrudPage
+          embedded
           :ref="(instance) => registerList(tab.key, instance)"
           :key="`${tab.key}:${listEpoch}`"
           :config="listConfigs[tab.key]!"
@@ -1273,6 +1275,7 @@ defineExpose({ refresh });
         </CrudPage>
       </ATabPane>
     </ATabs>
+    </div>
     <div
       v-if="
         selectedTask &&
@@ -1482,7 +1485,7 @@ defineExpose({ refresh });
                   :filter-option="false"
                   :options="copyOptions"
                   :loading="loadingCopyOptions"
-                  style="min-width: 240px"
+                  style="min-width: 15rem"
                   placeholder="输入至少2字搜索接收人"
                   @search="searchCopyRecipients"
                 />
@@ -1550,14 +1553,14 @@ defineExpose({ refresh });
 
 <style scoped>
 .workflow-workbench-tabs :deep(.ant-table-body > table) {
-  width: max(100%, 890px) !important;
+  width: max(100%, 55.625rem) !important;
   table-layout: fixed !important;
 }
 
 /* 个人工作台每行只有少量动作，收紧操作列以优先显示业务信息。 */
 .workflow-workbench-tabs
   :deep(.ant-table-body > table > colgroup > col:last-child) {
-  width: 100px !important;
+  width: 6.25rem !important;
 }
 
 /* 限定长文本在本列内截断，避免覆盖环节、状态和时间。 */
@@ -1585,50 +1588,70 @@ defineExpose({ refresh });
 }
 
 .workflow-workbench-search {
-  margin-bottom: 8px;
+  margin-bottom: 0.5rem;
 }
 
 .workflow-workbench-search-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1rem;
 }
 
 .workflow-workbench-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 0.5rem;
   justify-content: flex-end;
 }
 
+/* 只约束列表，详情仍在其下方按实际内容展开。 */
+.workflow-workbench-list {
+  display: flex;
+  flex-direction: column;
+  height: var(--vben-content-height);
+}
+.workflow-workbench-list > :not(.workflow-workbench-tabs) {
+  flex-shrink: 0;
+}
+.workflow-workbench-tabs :deep(.ant-tabs-content) {
+  height: 100%;
+}
+.workflow-workbench-tabs :deep(.ant-tabs-tabpane-active) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
 .workflow-workbench-tabs {
-  padding: 0 16px 16px;
+  flex: 1;
+  min-height: 14rem;
+  padding: 0 1rem 1rem;
   background: hsl(var(--background));
-  border-radius: 8px;
+  border-radius: 0.5rem;
 }
 
 .workflow-detail-container,
 .levin-workflow-instance-detail {
-  margin-top: 24px;
+  margin-top: 1.5rem;
 }
 
 .workflow-detail-heading {
   display: flex;
-  gap: 12px;
+  gap: 0.75rem;
   align-items: center;
   justify-content: space-between;
 }
 
 .workflow-detail-heading h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: 1.125rem;
   font-weight: 600;
   color: hsl(var(--foreground));
 }
 
 .workflow-instance-layout > :deep(.ant-col:first-child) {
   order: 2;
-  margin-top: 16px;
+  margin-top: 1rem;
 }
 
 .workflow-instance-layout > :deep(.ant-col:nth-child(2)) {

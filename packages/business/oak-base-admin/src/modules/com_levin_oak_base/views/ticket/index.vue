@@ -665,7 +665,7 @@ watch(() => route.query.id, deepLink);
       <Modal
         v-model:open="opened"
         :title="detail?.title || '客服工单'"
-        width="1120px"
+        width="70rem"
         :footer="null"
       >
         <template v-if="detail">

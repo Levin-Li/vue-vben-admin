@@ -16,7 +16,7 @@ const emit = defineEmits<{
 }>();
 
 const modalBodyStyle = {
-  maxHeight: 'calc(100vh - 160px)',
+  maxHeight: 'calc(100vh - 10rem)',
   overflowY: 'auto' as const,
 };
 
@@ -31,7 +31,7 @@ const hasValue = computed(() => displayValue.value !== '-');
     :open="open"
     :body-style="modalBodyStyle"
     :title="title"
-    :width="'min(82vw, 1480px)'"
+    :width="'min(82vw, 92.5rem)'"
     @update:open="emit('update:open', $event)"
   >
     <div class="setting-value-preview-modal">
@@ -48,21 +48,21 @@ const hasValue = computed(() => displayValue.value !== '-');
 .setting-value-preview-modal {
   display: grid;
   width: 100%;
-  gap: 8px;
+  gap: 0.5rem;
 }
 
 .setting-value-preview-modal__content {
-  min-height: 360px;
-  max-height: calc(100vh - 260px);
+  min-height: 22.5rem;
+  max-height: calc(100vh - 16.25rem);
   overflow: auto;
   border: 1px solid hsl(var(--border));
-  border-radius: 8px;
+  border-radius: 0.5rem;
   background: hsl(var(--background));
   color: hsl(var(--foreground));
-  font-size: 13px;
+  font-size: 0.8125rem;
   line-height: 1.6;
   margin: 0;
-  padding: 12px;
+  padding: 0.75rem;
   white-space: pre-wrap;
   word-break: break-word;
 }

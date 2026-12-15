@@ -149,6 +149,7 @@ export function verifyTarballModuleDevelopmentStandard(
     for (const guide of [
       'docs/crud-detail-static-fields.md',
       'docs/components/user-org-selector.md',
+      'docs/interface-scale.md',
     ]) {
       if (!entries.split(/\r?\n/).includes(`package/${guide}`)) {
         throw new Error(

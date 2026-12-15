@@ -209,19 +209,19 @@ const editValueTitle = computed(() => {
     : action;
 });
 const editValueModalBodyStyle: CSSProperties = {
-  maxHeight: 'calc(100vh - 180px)',
+  maxHeight: 'calc(100vh - 11.25rem)',
   overflowY: 'auto',
 };
 const editValueModalWidth = computed(() => {
   const item = editValueItem.value;
   const editorKind = item ? resolveSettingEditorKind(item) : 'json';
   if (editorKind === 'json' || editorKind === 'code') {
-    return 'min(82vw, 1480px)';
+    return 'min(82vw, 92.5rem)';
   }
   if (editorKind === 'json-schema') {
-    return 'min(80vw, 960px)';
+    return 'min(80vw, 60rem)';
   }
-  return 'min(64vw, 880px)';
+  return 'min(64vw, 55rem)';
 });
 
 function getListItems<T>(result: any): T[] {
@@ -664,6 +664,7 @@ onMounted(() => {
 <template>
   <Page
     auto-content-height
+    height-offset="2rem"
     content-class="!bg-card !m-4 !p-4 min-w-0 !overflow-hidden rounded-lg"
   >
     <div class="relative flex h-full min-h-0 flex-col gap-2">
@@ -1058,42 +1059,42 @@ onMounted(() => {
   min-height: 0;
 }
 .tenant-plugin-category-tabs :deep(.ant-tabs-nav) {
-  margin-bottom: 12px;
+  margin-bottom: 0.75rem;
 }
 .tenant-plugin-group-tabs :deep(.ant-tabs-tabpane) {
-  padding-left: 12px;
+  padding-left: 0.75rem;
 }
 .tenant-plugin-group-tabs :deep(.ant-tabs-nav) {
-  min-width: 120px;
+  min-width: 7.5rem;
 }
 .tenant-plugin-group-tabs :deep(.ant-tabs-tab) {
   margin-top: 0;
-  padding: 8px 12px;
+  padding: 0.5rem 0.75rem;
 }
 .tenant-plugin-group-tab-label {
   display: inline-block;
 }
 .tenant-plugin-items-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(360px, 420px));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(22.5rem, 26.25rem));
+  gap: 0.75rem;
   align-items: start;
 }
 .tenant-plugin-item {
   min-width: 0;
   border: 1px solid hsl(var(--border));
-  border-radius: 8px;
-  padding: 12px;
+  border-radius: 0.5rem;
+  padding: 0.75rem;
 }
 .tenant-plugin-item-disabled {
   opacity: 0.65;
 }
 .tenant-plugin-item-header {
   display: flex;
-  min-height: 30px;
+  min-height: 1.875rem;
   align-items: start;
   justify-content: space-between;
-  gap: 8px;
+  gap: 0.5rem;
 }
 .tenant-plugin-item-title,
 .tenant-plugin-item-meta,
@@ -1104,39 +1105,39 @@ onMounted(() => {
 }
 .tenant-plugin-item-title {
   color: hsl(var(--foreground));
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 600;
-  line-height: 22px;
+  line-height: 1.375rem;
 }
 .tenant-plugin-item-header-actions {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 2px;
+  gap: 0.125rem;
 }
 .tenant-plugin-item-meta,
 .tenant-plugin-item-domain {
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
-  line-height: 20px;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
 }
 .tenant-plugin-item-actions {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 12px;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
 }
 .tenant-plugin-basic-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 16px;
+  column-gap: 1rem;
 }
 .tenant-plugin-basic-form-wide {
   grid-column: 1 / -1;
 }
 .tenant-plugin-edit-form {
   display: grid;
-  gap: 8px;
+  gap: 0.5rem;
   width: 100%;
 }
 @media (max-width: 768px) {

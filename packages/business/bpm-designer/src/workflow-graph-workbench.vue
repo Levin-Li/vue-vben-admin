@@ -974,31 +974,31 @@ async function run(
 /* 主要动作始终在图前，检查用例为结构化编辑，不要求业务人员填写原始 JSON。 */
 .design-modes {
   display: flex;
-  padding-bottom: 24px;
+  padding-bottom: 1.5rem;
 }
 .workbench-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
 }
 .workbench-toolbar > span {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: hsl(var(--muted-foreground));
 }
 .simulation-case {
   border: 1px solid hsl(var(--border));
-  border-radius: 8px;
-  padding: 14px;
-  margin: 12px 0;
+  border-radius: 0.5rem;
+  padding: 0.875rem;
+  margin: 0.75rem 0;
 }
 .simulation-step,
 .simulation-variables {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 8px;
-  margin-bottom: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(8.75rem, 1fr));
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
 }
 </style>

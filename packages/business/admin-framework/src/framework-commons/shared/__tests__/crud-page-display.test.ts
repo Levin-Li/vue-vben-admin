@@ -362,7 +362,7 @@ describe('crud page display rules', () => {
     expect(headers.at(-1)).toMatchObject({
       label: '操作',
       order: Number.MAX_SAFE_INTEGER,
-      width: 220,
+      width: undefined,
     });
   });
 
@@ -425,7 +425,7 @@ describe('crud page display rules', () => {
     ]);
   });
 
-  it('restores the operation column default width when its saved width is automatic', () => {
+  it('leaves automatic operation width unset for runtime sizing', () => {
     const headers = reconcileCrudPageDisplayHeaders(
       [{ key: '__actions', width: 'auto' }],
       [{ key: 'name', label: '名称', table: true }],
@@ -434,7 +434,7 @@ describe('crud page display rules', () => {
 
     expect(headers.at(-1)).toMatchObject({
       key: '__actions',
-      width: 220,
+      width: undefined,
     });
   });
 

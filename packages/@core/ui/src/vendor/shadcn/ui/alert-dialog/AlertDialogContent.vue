@@ -5,7 +5,7 @@ import type { ClassType } from '@vben-core/foundation/typings';
 
 import { computed, ref } from 'vue';
 
-import { cn } from '@vben-core/foundation/shared/utils';
+import { cn, toFixedPx } from '@vben-core/foundation/shared/utils';
 
 import {
   AlertDialogContent,
@@ -65,7 +65,7 @@ defineExpose({
           ...(zIndex ? { zIndex } : {}),
           position: 'fixed',
           backdropFilter:
-            overlayBlur && overlayBlur > 0 ? `blur(${overlayBlur}px)` : 'none',
+            overlayBlur && overlayBlur > 0 ? `blur(${toFixedPx(overlayBlur)})` : 'none',
         }"
         @click="() => emits('close')"
       />

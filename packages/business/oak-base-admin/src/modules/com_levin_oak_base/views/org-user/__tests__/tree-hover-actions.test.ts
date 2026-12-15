@@ -9,12 +9,12 @@ describe('组织与用户页面组织树', () => {
   it('让组织树与用户 CRUD 内容共用零外侧内边距和高度', () => {
     const source = readFileSync(pagePath, 'utf8');
 
-    expect(source).toContain('user-org-page flex min-h-0 gap-[8px]');
+    expect(source).toContain('user-org-page flex min-h-0 gap-[0.5rem]');
     expect(source).not.toContain('user-org-page flex min-h-0 gap-4');
     expect(source).toContain('user-org-main min-h-0 min-w-0 flex-1');
     expect(source).not.toContain('--user-org-sidebar-height');
     expect(source).toMatch(
-      /\.user-org-page\s*\{[^}]*height:\s*100%;[^}]*min-height:\s*520px;/s,
+      /\.user-org-page\s*\{[^}]*height:\s*100%;[^}]*min-height:\s*32\.5rem;/s,
     );
     expect(source).not.toContain('.user-org-main :deep(.vben-crud-page)');
   });
@@ -39,10 +39,10 @@ describe('组织与用户页面组织树', () => {
     );
     expect(source).toContain('user-org-tree-node--actions-visible');
     expect(source).toMatch(
-      /\.user-org-tree-node--actions-visible \.user-org-tree-node-title\s*\{[^}]*padding-right:\s*88px;/s,
+      /\.user-org-tree-node--actions-visible \.user-org-tree-node-title\s*\{[^}]*padding-right:\s*5\.5rem;/s,
     );
     expect(source).toMatch(
-      /\.user-org-tree-actions\s*\{[^}]*position:\s*absolute;[^}]*top:\s*50%;[^}]*right:\s*2px;[^}]*background:\s*hsl\(var\(--popover\)\);/s,
+      /\.user-org-tree-actions\s*\{[^}]*position:\s*absolute;[^}]*top:\s*50%;[^}]*right:\s*0\.125rem;[^}]*background:\s*hsl\(var\(--popover\)\);/s,
     );
     expect(source).toMatch(
       /\.user-org-sidebar\s*\{[^}]*overflow:\s*hidden;[^}]*position:\s*relative;[^}]*z-index:\s*3;/s,

@@ -134,7 +134,7 @@ onMounted(() => {
       class="relative z-10 flex-1 overflow-hidden px-6 pb-16 lg:px-10 lg:pb-20"
     >
       <div
-        class="mx-auto grid h-full min-h-0 max-w-[1520px] items-center gap-8 xl:grid-cols-[1.12fr_0.88fr]"
+        class="mx-auto grid h-full min-h-0 max-w-[95rem] items-center gap-8 xl:grid-cols-[1.12fr_0.88fr]"
         :class="{ 'grid-cols-1': authPanelCenter }"
       >
         <section
@@ -355,17 +355,17 @@ onMounted(() => {
         </section>
 
         <section
-          class="mx-auto flex w-full max-w-[620px] items-center justify-center"
-          :class="{ 'max-w-[780px]': authPanelCenter }"
+          class="mx-auto flex w-full max-w-[38.75rem] items-center justify-center"
+          :class="{ 'max-w-[48.75rem]': authPanelCenter }"
         >
           <div
-            class="auth-panel relative w-full overflow-hidden rounded-[36px] p-3"
+            class="auth-panel relative w-full overflow-hidden rounded-[2.25rem] p-3"
           >
             <div
               class="auth-panel-glow pointer-events-none absolute inset-x-8 top-0 h-28"
             ></div>
             <div
-              class="auth-card relative rounded-[30px] px-5 py-6 sm:px-8 sm:py-8"
+              class="auth-card relative rounded-[1.875rem] px-5 py-6 sm:px-8 sm:py-8"
             >
               <RouterView v-slot="{ Component, route }">
                 <Transition appear mode="out-in" name="slide-right">
@@ -419,8 +419,8 @@ onMounted(() => {
 }
 
 .auth-brand-card {
-  border-radius: 22px;
-  padding: 6px 8px;
+  border-radius: 1.375rem;
+  padding: 0.375rem 0.5rem;
 }
 
 .auth-brand-logo {
@@ -444,9 +444,9 @@ onMounted(() => {
   border: 1px solid hsl(var(--primary) / 0.12);
   background: hsl(var(--card) / 0.78);
   box-shadow:
-    0 18px 46px hsl(var(--primary) / 0.15),
+    0 1.125rem 2.875rem hsl(var(--primary) / 0.15),
     inset 0 1px 0 hsl(var(--background) / 0.86);
-  backdrop-filter: blur(18px);
+  backdrop-filter: blur(1.125rem);
 }
 
 .auth-panel {
@@ -459,15 +459,15 @@ onMounted(() => {
     ),
     hsl(var(--card) / 0.74);
   box-shadow:
-    0 34px 90px hsl(var(--primary) / 0.18),
-    0 18px 44px hsl(var(--foreground) / 0.07),
+    0 2.125rem 5.625rem hsl(var(--primary) / 0.18),
+    0 1.125rem 2.75rem hsl(var(--foreground) / 0.07),
     inset 0 1px 0 hsl(var(--background) / 0.9);
-  backdrop-filter: blur(24px);
+  backdrop-filter: blur(1.5rem);
 }
 
 .auth-panel-glow {
   background: linear-gradient(180deg, hsl(var(--primary) / 0.22), transparent);
-  filter: blur(28px);
+  filter: blur(1.75rem);
 }
 
 .auth-card {
@@ -490,12 +490,13 @@ onMounted(() => {
 }
 
 .auth-card :deep(.ant-tabs-nav) {
-  margin-bottom: 18px;
+  margin-bottom: 1.125rem;
 }
 
 .auth-card :deep(.ant-tabs-ink-bar) {
-  height: 3px;
-  border-radius: 999px;
+  --tab-line-width: 3px;
+  height: var(--tab-line-width);
+  border-radius: 62.4375rem;
   background: hsl(var(--primary));
 }
 
@@ -534,7 +535,7 @@ onMounted(() => {
     hsl(var(--primary) / 0.9),
     hsl(var(--primary))
   );
-  box-shadow: 0 14px 28px hsl(var(--primary) / 0.22);
+  box-shadow: 0 0.875rem 1.75rem hsl(var(--primary) / 0.22);
 }
 
 .auth-card :deep(.ant-checkbox-checked .ant-checkbox-inner) {
@@ -544,12 +545,12 @@ onMounted(() => {
 
 @media (min-width: 1024px) and (max-height: 760px) {
   .auth-shell header {
-    padding-top: 16px;
-    padding-bottom: 16px;
+    padding-top: 1rem;
+    padding-bottom: 1rem;
   }
 
   .auth-shell main {
-    padding-bottom: 72px;
+    padding-bottom: 4.5rem;
   }
 
   .auth-shell main > div {
@@ -558,44 +559,44 @@ onMounted(() => {
   }
 
   .auth-brand-card {
-    padding: 4px 6px;
+    padding: 0.25rem 0.375rem;
   }
 
   .auth-brand-logo {
-    width: 44px;
-    height: 44px;
-    border-radius: 18px;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 1.125rem;
   }
 
   .auth-brand-title {
-    font-size: 16px;
+    font-size: 1rem;
     line-height: 1.35;
   }
 
   .auth-panel {
-    transform: translateY(14px);
-    padding: 8px;
+    transform: translateY(0.875rem);
+    padding: 0.5rem;
   }
 
   .auth-card {
-    padding-top: 18px;
-    padding-bottom: 18px;
+    padding-top: 1.125rem;
+    padding-bottom: 1.125rem;
   }
 
   .auth-card :deep(.mb-6) {
-    margin-bottom: 14px;
+    margin-bottom: 0.875rem;
   }
 
   .auth-card :deep(.ant-tabs-nav) {
-    margin-bottom: 12px;
+    margin-bottom: 0.75rem;
   }
 
   .auth-card :deep(.space-y-4 > :not([hidden]) ~ :not([hidden])) {
-    margin-top: 12px;
+    margin-top: 0.75rem;
   }
 
   .auth-copyright {
-    font-size: 11px;
+    font-size: 0.6875rem;
   }
 }
 
@@ -606,30 +607,30 @@ onMounted(() => {
     linear-gradient(hsl(var(--primary) / 0.045) 1px, transparent 1px),
     linear-gradient(90deg, hsl(var(--primary) / 0.045) 1px, transparent 1px);
   background-position: center center;
-  background-size: 42px 42px;
+  background-size: 2.625rem 2.625rem;
   mask-image: radial-gradient(circle at center, black 35%, transparent 78%);
 }
 
 .auth-glow {
   position: absolute;
-  border-radius: 9999px;
-  filter: blur(88px);
+  border-radius: 624.9375rem;
+  filter: blur(5.5rem);
   opacity: 0.7;
 }
 
 .auth-glow-one {
-  top: -120px;
-  left: -60px;
-  height: 320px;
-  width: 320px;
+  top: -7.5rem;
+  left: -3.75rem;
+  height: 20rem;
+  width: 20rem;
   background: hsl(var(--primary) / 0.1);
 }
 
 .auth-glow-two {
-  right: -120px;
-  bottom: -80px;
-  height: 360px;
-  width: 360px;
+  right: -7.5rem;
+  bottom: -5rem;
+  height: 22.5rem;
+  width: 22.5rem;
   background: hsl(var(--primary) / 0.16);
 }
 
@@ -641,7 +642,7 @@ onMounted(() => {
 
 .auth-flow-art {
   color: hsl(var(--primary));
-  transform: translate(-28px, 22px);
+  transform: translate(-1.75rem, 1.375rem);
 }
 
 .auth-flow-art svg {
@@ -650,7 +651,7 @@ onMounted(() => {
 
 @media (min-width: 1024px) and (max-height: 760px) {
   .auth-flow-art {
-    transform: translate(-28px, 14px);
+    transform: translate(-1.75rem, 0.875rem);
   }
 }
 
@@ -690,7 +691,7 @@ onMounted(() => {
   fill: hsl(var(--background) / 0.72);
   stroke: hsl(var(--primary) / 0.12);
   stroke-width: 1.4;
-  filter: drop-shadow(0 12px 22px hsl(var(--primary) / 0.1));
+  filter: drop-shadow(0 0.75rem 1.375rem hsl(var(--primary) / 0.1));
 }
 
 .auth-flow-node-mark {
@@ -732,7 +733,7 @@ onMounted(() => {
   stroke-dasharray: 300 470;
   stroke-linecap: round;
   stroke-width: 6;
-  filter: drop-shadow(0 0 12px hsl(var(--primary) / 0.1));
+  filter: drop-shadow(0 0 0.75rem hsl(var(--primary) / 0.1));
 }
 
 .auth-flow-ring-main-alt {
@@ -787,7 +788,7 @@ onMounted(() => {
 .auth-flow-points circle,
 .auth-flow-stream circle {
   fill: hsl(var(--primary) / 0.44);
-  filter: drop-shadow(0 0 8px hsl(var(--primary) / 0.16));
+  filter: drop-shadow(0 0 0.5rem hsl(var(--primary) / 0.16));
 }
 
 .auth-flow-core-right {
@@ -819,7 +820,7 @@ onMounted(() => {
   fill: hsl(var(--background) / 0.6);
   stroke: hsl(var(--primary) / 0.1);
   stroke-width: 1.6;
-  filter: drop-shadow(0 16px 28px hsl(var(--primary) / 0.1));
+  filter: drop-shadow(0 1rem 1.75rem hsl(var(--primary) / 0.1));
 }
 
 .auth-flow-capability-icon {
@@ -962,7 +963,7 @@ onMounted(() => {
   .auth-shell main {
     min-height: 0;
     overflow-y: auto;
-    padding-bottom: 16px;
+    padding-bottom: 1rem;
   }
 
   .auth-shell main > div {
@@ -975,7 +976,7 @@ onMounted(() => {
     position: static;
     width: 100%;
     flex-shrink: 0;
-    padding: 0 24px max(16px, env(safe-area-inset-bottom));
+    padding: 0 1.5rem max(1rem, env(safe-area-inset-bottom));
   }
 }
 </style>

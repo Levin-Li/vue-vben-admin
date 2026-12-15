@@ -125,7 +125,7 @@ watch(
     :mask-closable="false"
     :open="open"
     :title="reportTitle"
-    width="min(90vw, 1280px)"
+    width="min(90vw, 80rem)"
     @cancel="emit('update:open', false)"
   >
     <Spin :spinning="loading">

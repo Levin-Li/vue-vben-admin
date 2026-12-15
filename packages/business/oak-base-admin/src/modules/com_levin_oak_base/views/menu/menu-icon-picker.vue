@@ -45,7 +45,7 @@ function selectIcon(icon: string) {
     <template #content>
       <section
         aria-label="菜单图标选择器"
-        class="w-[600px] max-w-[90vw] p-3"
+        class="w-[37.5rem] max-w-[90vw] p-3"
       >
         <div class="mb-3 flex flex-wrap gap-1">
           <Button

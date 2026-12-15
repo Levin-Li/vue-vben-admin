@@ -190,6 +190,6 @@ async function submit() {
 .workflow-instance-operations__buttons {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 0.5rem;
 }
 </style>

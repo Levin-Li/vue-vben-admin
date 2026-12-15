@@ -192,7 +192,7 @@ function displayName(group: RbacDataAttrGroup) {
         <span
           v-if="selectedCount > 0"
           :aria-label="`已选 ${selectedCount} 项信息权限`"
-          class="bg-success text-success-foreground inline-flex min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-4"
+          class="bg-success text-success-foreground inline-flex min-w-4 items-center justify-center rounded-full px-1 text-[0.625rem] leading-4"
         >
           {{ selectedCount }}
         </span>

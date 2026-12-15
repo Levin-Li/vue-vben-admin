@@ -39,8 +39,8 @@ function toggle(choice: DatasetParameterChoice, checked: boolean) {
   </div>
 </template>
 <style scoped>
-.chart-filter-editor { display: flex; flex-direction: column; gap: 8px; }
-.chart-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.filter-title { max-width: 180px; }
-.filter-note { color: #8190a5; font-size: 12px; }
+.chart-filter-editor { display: flex; flex-direction: column; gap: 0.5rem; }
+.chart-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.filter-title { max-width: 11.25rem; }
+.filter-note { color: #8190a5; font-size: 0.75rem; }
 </style>

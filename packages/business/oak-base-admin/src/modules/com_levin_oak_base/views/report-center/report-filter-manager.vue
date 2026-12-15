@@ -80,9 +80,9 @@ function remove(parameter: ReportParameter) {
 <template>
   <div class="filter-manager">
     <div class="filter-display-settings">
-      <span>标题显示</span><Select :value="design.filterLayout?.label || 'TITLE'" :disabled="disabled" aria-label="筛选条件标题显示" style="width: 140px" :options="[{ label: '显示标题', value: 'TITLE' }, { label: '输入框提示', value: 'PLACEHOLDER' }]" @change="(value) => setFilterLayout('label', String(value))" />
-      <span>标题布局</span><Select :value="design.filterLayout?.direction || 'VERTICAL'" :disabled="disabled || design.filterLayout?.label === 'PLACEHOLDER'" aria-label="筛选条件标题布局" style="width: 120px" :options="[{ label: '上下排列', value: 'VERTICAL' }, { label: '左右排列', value: 'HORIZONTAL' }]" @change="(value) => setFilterLayout('direction', String(value))" />
-      <span>条件排列</span><Select :value="design.filterLayout?.flow || 'WRAP'" :disabled="disabled" aria-label="筛选条件排列方式" style="width: 120px" :options="[{ label: '自动换行', value: 'WRAP' }, { label: '横向滚动', value: 'SCROLL' }]" @change="(value) => setFilterLayout('flow', String(value))" />
+      <span>标题显示</span><Select :value="design.filterLayout?.label || 'TITLE'" :disabled="disabled" aria-label="筛选条件标题显示" style="width: 8.75rem" :options="[{ label: '显示标题', value: 'TITLE' }, { label: '输入框提示', value: 'PLACEHOLDER' }]" @change="(value) => setFilterLayout('label', String(value))" />
+      <span>标题布局</span><Select :value="design.filterLayout?.direction || 'VERTICAL'" :disabled="disabled || design.filterLayout?.label === 'PLACEHOLDER'" aria-label="筛选条件标题布局" style="width: 7.5rem" :options="[{ label: '上下排列', value: 'VERTICAL' }, { label: '左右排列', value: 'HORIZONTAL' }]" @change="(value) => setFilterLayout('direction', String(value))" />
+      <span>条件排列</span><Select :value="design.filterLayout?.flow || 'WRAP'" :disabled="disabled" aria-label="筛选条件排列方式" style="width: 7.5rem" :options="[{ label: '自动换行', value: 'WRAP' }, { label: '横向滚动', value: 'SCROLL' }]" @change="(value) => setFilterLayout('flow', String(value))" />
     </div>
     <div v-for="parameter in pageParameters" :key="parameter.key" :data-report-parameter="parameter.key" class="filter-item">
       <Input v-model:value="parameter.title" :disabled="disabled" :maxlength="128" aria-label="筛选条件名称" placeholder="筛选条件名称" />
@@ -106,16 +106,16 @@ function remove(parameter: ReportParameter) {
   </div>
 </template>
 <style scoped>
-.filter-manager { display: flex; flex-direction: column; gap: 10px; }
-.filter-display-settings { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 12px; border-radius: 8px; background: hsl(var(--muted) / 0.45); }
-.filter-display-settings > span { color: hsl(var(--muted-foreground)); font-size: 12px; }
-.filter-item { display: grid; grid-template-columns: minmax(110px, 1fr) 68px 64px 105px auto; align-items: center; gap: 8px; padding: 10px; border: 1px solid hsl(var(--border)); border-radius: 8px; }
-.filter-actions { display: flex; align-items: center; gap: 2px; white-space: nowrap; }
-.filter-required { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+.filter-manager { display: flex; flex-direction: column; gap: 0.625rem; }
+.filter-display-settings { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; padding: 0.75rem; border-radius: 0.5rem; background: hsl(var(--muted) / 0.45); }
+.filter-display-settings > span { color: hsl(var(--muted-foreground)); font-size: 0.75rem; }
+.filter-item { display: grid; grid-template-columns: minmax(6.875rem, 1fr) 4.25rem 4rem 6.5625rem auto; align-items: center; gap: 0.5rem; padding: 0.625rem; border: 1px solid hsl(var(--border)); border-radius: 0.5rem; }
+.filter-actions { display: flex; align-items: center; gap: 0.125rem; white-space: nowrap; }
+.filter-required { display: flex; align-items: center; gap: 0.3125rem; white-space: nowrap; }
 .filter-count { white-space: nowrap; }
-.filter-item > span, .filter-empty { color: #8190a5; font-size: 12px; }
-@media (max-width: 680px) { .filter-item { grid-template-columns: minmax(110px, 1fr) auto auto; } .filter-count { grid-column: 1 / 3; } .filter-actions { justify-self: end; } }
-.filter-dataset { padding: 10px; margin-bottom: 8px; border: 1px solid #e2e8f2; border-radius: 8px; }
-.filter-choice { display: flex; justify-content: space-between; gap: 8px; padding-top: 8px; }
-.filter-choice > span { color: #8190a5; font-size: 12px; }
+.filter-item > span, .filter-empty { color: #8190a5; font-size: 0.75rem; }
+@media (max-width: 680px) { .filter-item { grid-template-columns: minmax(6.875rem, 1fr) auto auto; } .filter-count { grid-column: 1 / 3; } .filter-actions { justify-self: end; } }
+.filter-dataset { padding: 0.625rem; margin-bottom: 0.5rem; border: 1px solid #e2e8f2; border-radius: 0.5rem; }
+.filter-choice { display: flex; justify-content: space-between; gap: 0.5rem; padding-top: 0.5rem; }
+.filter-choice > span { color: #8190a5; font-size: 0.75rem; }
 </style>

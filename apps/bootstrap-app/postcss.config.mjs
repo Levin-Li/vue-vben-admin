@@ -8,5 +8,6 @@ export default {
     'postcss-preset-env': {},
     tailwindcss: { config: tailwindConfig },
     'tailwindcss/nesting': {},
+    '@levin/admin-framework/postcss-design-rem': {},
   },
 };

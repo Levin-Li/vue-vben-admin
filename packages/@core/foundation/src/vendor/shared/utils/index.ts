@@ -1,5 +1,6 @@
 export * from './cn';
 export * from './date';
+export * from './design-length';
 export * from './diff';
 export * from './dom';
 export * from './download';

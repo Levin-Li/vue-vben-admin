@@ -484,13 +484,13 @@ onMounted(() => {
 
   <Modal
     v-model:open="providerConfigOpen"
-    :body-style="{ maxHeight: 'calc(100vh - 180px)', overflowY: 'auto' }"
+    :body-style="{ maxHeight: 'calc(100vh - 11.25rem)', overflowY: 'auto' }"
     :confirm-loading="providerConfigSaving"
     :mask-closable="false"
     centered
     destroy-on-close
     ok-text="保存"
-    width="min(80vw, 1120px)"
+    width="min(80vw, 70rem)"
     @ok="saveProviderConfig"
   >
     <!-- 弹窗标题中的通用入口展示所选供应商的结构化配置指南。 -->

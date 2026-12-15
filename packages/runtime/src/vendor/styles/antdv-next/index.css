@@ -19,7 +19,7 @@
     }
 
     svg + span {
-      margin-inline-start: 6px;
+      margin-inline-start: 0.375rem;
     }
   }
 }
@@ -30,7 +30,7 @@
   }
 
   > svg + span {
-    margin-inline-start: 4px;
+    margin-inline-start: 0.25rem;
   }
 }
 

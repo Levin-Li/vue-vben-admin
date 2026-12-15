@@ -103,14 +103,14 @@ function navigateTo(
 <template>
   <VbenPopover
     v-model:open="open"
-    content-class="notification-popover-content relative right-2 w-[360px] p-0"
+    content-class="notification-popover-content relative right-2 w-[22.5rem] p-0"
   >
     <template #trigger>
       <div class="flex-center mr-2 h-full" @click.stop="toggle()">
         <VbenIconButton class="bell-button text-foreground relative">
           <span
             v-if="displayCount"
-            class="bg-primary text-primary-foreground absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold leading-4"
+            class="bg-primary text-primary-foreground absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[0.625rem] font-semibold leading-4"
           >
             {{ displayCount }}
           </span>
@@ -140,7 +140,7 @@ function navigateTo(
         </div>
       </div>
       <VbenScrollbar v-if="notifications.length > 0">
-        <ul class="!flex max-h-[360px] w-full flex-col">
+        <ul class="!flex max-h-[22.5rem] w-full flex-col">
           <template v-for="item in notifications" :key="item.id ?? item.title">
             <li
               class="hover:bg-accent border-border relative flex w-full cursor-pointer items-start gap-5 border-t px-3 py-3"
@@ -163,7 +163,7 @@ function navigateTo(
                 <div class="flex min-w-0 items-center gap-2">
                   <span
                     v-if="item.level"
-                    class="border-border text-muted-foreground shrink-0 rounded border px-1.5 py-0.5 text-[10px] leading-none"
+                    class="border-border text-muted-foreground shrink-0 rounded border px-1.5 py-0.5 text-[0.625rem] leading-none"
                   >
                     {{ item.level }}
                   </span>
@@ -206,7 +206,7 @@ function navigateTo(
       </VbenScrollbar>
 
       <template v-else>
-        <div class="flex-center text-muted-foreground min-h-[150px] w-full">
+        <div class="flex-center text-muted-foreground min-h-[9.375rem] w-full">
           {{ $t('common.noData') }}
         </div>
       </template>

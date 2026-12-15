@@ -5,7 +5,7 @@ import type { SheetVariants } from './sheet';
 
 import { computed, ref } from 'vue';
 
-import { cn } from '@vben-core/foundation/shared/utils';
+import { cn, toFixedPx } from '@vben-core/foundation/shared/utils';
 
 import { DialogContent, useForwardPropsEmits } from 'reka-ui';
 
@@ -81,7 +81,7 @@ function onAnimationEnd(event: AnimationEvent) {
           ...(zIndex ? { zIndex } : {}),
           position,
           backdropFilter:
-            overlayBlur && overlayBlur > 0 ? `blur(${overlayBlur}px)` : 'none',
+            overlayBlur && overlayBlur > 0 ? `blur(${toFixedPx(overlayBlur)})` : 'none',
         }"
       />
     </Transition>

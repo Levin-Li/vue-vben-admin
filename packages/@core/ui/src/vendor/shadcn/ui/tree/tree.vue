@@ -450,7 +450,7 @@ defineExpose({
 .item {
   box-sizing: border-box;
   width: 100%;
-  height: 30px;
+  height: 1.875rem;
   background-color: #f3f3f3;
   border: 1px solid #666;
 }
@@ -466,7 +466,7 @@ defineExpose({
 .fade-enter-from,
 .fade-leave-to {
   opacity: 0;
-  transform: scaleY(0.01) translate(30px, 0);
+  transform: scaleY(0.01) translate(1.875rem, 0);
 }
 
 /* 3. 确保离开的项目被移除出了布局流

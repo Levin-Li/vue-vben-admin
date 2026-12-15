@@ -184,7 +184,7 @@ watch(
 </template>
 
 <style scoped>
-.report-chart-metrics { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
-.report-chart-metrics button { padding: 4px 9px; border: 1px solid hsl(var(--border)); border-radius: 6px; background: transparent; color: hsl(var(--muted-foreground)); cursor: pointer; }
+.report-chart-metrics { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-bottom: 0.5rem; }
+.report-chart-metrics button { padding: 0.25rem 0.5625rem; border: 1px solid hsl(var(--border)); border-radius: 0.375rem; background: transparent; color: hsl(var(--muted-foreground)); cursor: pointer; }
 .report-chart-metrics button[aria-pressed='true'] { color: white; border-color: #7064f5; background: #7064f5; }
 </style>

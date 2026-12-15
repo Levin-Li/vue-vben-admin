@@ -80,7 +80,7 @@ describe('crud form layout', () => {
     expect(source).not.toContain('justify-self-center');
     expect(source).toContain('class="w-full"');
     expect(source).toContain(
-      `return \`min(80vw, \${resolvedModalMaxWidthPx.value}px)\``,
+      `return \`min(calc(var(--admin-interface-viewport-width, 100vw) * 0.8), \${resolvedModalMaxWidthPx.value}px)\``,
     );
 
     const defaultJsonField: CrudFieldConfig = {
@@ -156,10 +156,10 @@ describe('crud form layout', () => {
       ),
     ).toHaveLength(2);
     expect(selectorSource).toContain(
-      'popup-class-name="user-org-selector__dropdown"',
+      ':popup-class-name="`user-org-selector__dropdown ${dropdownClass}`"',
     );
     expect(selectorSource).toContain(
-      'max-width: min(640px, calc(100vw - 32px));',
+      'max-width: min(40rem, calc(100vw - 2rem));',
     );
     expect(selectorSource).toContain('white-space: nowrap;');
   });
@@ -175,7 +175,7 @@ describe('crud form layout', () => {
     );
 
     expect(helpers).toContain(
-      "DEFAULT_DETAIL_MODAL_WIDTH = 'min(80vw, 1080px)'",
+      "DEFAULT_DETAIL_MODAL_WIDTH = 'min(80vw, 67.5rem)'",
     );
     expect(source).toContain(
       'detailModalConfig?.modalMaxWidth || DEFAULT_DETAIL_MODAL_WIDTH',

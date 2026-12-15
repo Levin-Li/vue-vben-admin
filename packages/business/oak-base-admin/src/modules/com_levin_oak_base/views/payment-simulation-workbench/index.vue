@@ -483,41 +483,41 @@ onMounted(loadWorkbenchStatus);
 <style scoped>
 .payment-simulation-workbench {
   display: grid;
-  gap: 12px;
+  gap: 0.75rem;
 }
 
 .payment-simulation-workbench__form {
   display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  margin-bottom: 12px;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  margin-bottom: 0.75rem;
 }
 
 .payment-simulation-workbench__descriptions {
-  margin-top: 12px;
+  margin-top: 0.75rem;
 }
 
 .payment-simulation-workbench__panels {
   display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(17.5rem, 1fr));
 }
 
 .payment-simulation-workbench__compare {
   display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(17.5rem, 1fr));
 }
 
 .payment-simulation-workbench__compare-title {
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
-  margin-bottom: 8px;
+  font-size: 0.75rem;
+  margin-bottom: 0.5rem;
 }
 
 .payment-simulation-workbench__json {
   margin: 0;
-  max-height: 320px;
+  max-height: 20rem;
   overflow: auto;
   white-space: pre-wrap;
   word-break: break-word;

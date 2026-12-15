@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toFixedPx } from '@vben-core/foundation/shared/utils';
 import type { TabDefinition } from '@vben-core/foundation/typings';
 
 import type { TabConfig, TabsProps } from '../../types';
@@ -36,7 +37,7 @@ const tabRef = ref();
 const style = computed(() => {
   const { gap } = props;
   return {
-    '--gap': `${gap}px`,
+    '--gap': toFixedPx(gap),
   };
 });
 
@@ -141,7 +142,7 @@ function onMouseDown(e: MouseEvent, tab: TabConfig) {
               <!-- close-icon -->
               <X
                 v-show="!tab.affixTab && tabsView.length > 1 && tab.closable"
-                class="mt-[2px] size-3 cursor-pointer rounded-full stroke-accent-foreground/80 text-accent-foreground/80 opacity-0 transition-all hover:bg-accent hover:stroke-accent-foreground group-hover:opacity-100 group-[.is-active]:text-accent-foreground group-[.is-active]:opacity-100"
+                class="mt-[0.125rem] size-3 cursor-pointer rounded-full stroke-accent-foreground/80 text-accent-foreground/80 opacity-0 transition-all hover:bg-accent hover:stroke-accent-foreground group-hover:opacity-100 group-[.is-active]:text-accent-foreground group-[.is-active]:opacity-100"
                 @click.stop="() => emit('close', tab.key)"
               />
               <Pin
@@ -153,7 +154,7 @@ function onMouseDown(e: MouseEvent, tab: TabConfig) {
 
             <!-- tab-item-main -->
             <div
-              class="tabs-chrome__item-main z-[2] mx-[calc(var(--gap)*2)] my-0 flex h-full items-center overflow-hidden rounded-tl-[5px] rounded-tr-[5px] pl-2 pr-4 text-accent-foreground duration-150 group-[.is-active]:text-primary dark:group-[.is-active]:text-accent-foreground"
+              class="tabs-chrome__item-main z-[2] mx-[calc(var(--gap)*2)] my-0 flex h-full items-center overflow-hidden rounded-tl-[0.3125rem] rounded-tr-[0.3125rem] pl-2 pr-4 text-accent-foreground duration-150 group-[.is-active]:text-primary dark:group-[.is-active]:text-accent-foreground"
             >
               <VbenIcon
                 v-if="showIcon"
@@ -192,10 +193,10 @@ function onMouseDown(e: MouseEvent, tab: TabConfig) {
       }
 
       .tabs-chrome__background {
-        @apply pb-[2px];
+        @apply pb-[0.125rem];
 
         &-content {
-          @apply mx-[2px] rounded-md bg-accent;
+          @apply mx-[0.125rem] rounded-md bg-accent;
         }
       }
     }

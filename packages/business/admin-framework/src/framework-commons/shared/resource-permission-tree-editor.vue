@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { toFixedPx } from '@vben-core/foundation/shared/utils';
 import type {
   DataAttrValuePermission,
   PermissionTreeNode,
@@ -771,7 +772,7 @@ const LinkedResourceBadge = (badgeProps: {
             'data-test': `permission-linked-${badgeProps.id}`,
             'aria-label': `关联 ${resources.length} 个资源权限`,
             class:
-              'bg-primary text-primary-foreground relative -top-1.5 ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-medium leading-none',
+              'bg-primary text-primary-foreground relative -top-1.5 ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[0.625rem] font-medium leading-none',
             onClick(event: MouseEvent) {
               event.preventDefault();
               event.stopPropagation();
@@ -914,7 +915,7 @@ const SharedPermissionBadge = (badgeProps: { permissionExpr: string }) => {
     {
       type: 'button',
       class:
-        'text-primary bg-primary/10 relative -top-1.5 ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-medium leading-none',
+        'text-primary bg-primary/10 relative -top-1.5 ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[0.625rem] font-medium leading-none',
       'data-test': `permission-shared-${expression}`,
       'aria-label': `共享 ${locations.length} 处，查看同步位置`,
       title: `${locations.length}处共用权限`,
@@ -1966,17 +1967,17 @@ function getDefaultExpandedMenuNodeIds(nodes: MenuPermissionNode[]) {
 }
 
 function getMenuTreeGuideLineLeft(depth: number) {
-  return `${
+  return toFixedPx(
     MENU_TREE_ROW_PADDING_LEFT +
     depth * MENU_TREE_INDENT_SIZE +
     MENU_TREE_SWITCHER_SIZE +
     MENU_TREE_NODE_GAP +
-    MENU_TREE_CHECKBOX_SIZE / 2
-  }px`;
+    MENU_TREE_CHECKBOX_SIZE / 2,
+  );
 }
 
 function getMenuTreeNodePaddingLeft(depth: number) {
-  return `${depth * MENU_TREE_INDENT_SIZE}px`;
+  return toFixedPx(depth * MENU_TREE_INDENT_SIZE);
 }
 
 function isMenuNodeExpanded(node: MenuPermissionNode) {
@@ -2235,7 +2236,7 @@ function getPermissionCountText(permissions: string[]) {
             v-if="selectedPermissionCount(rootNode.children) > 0"
             :aria-label="`已选 ${selectedPermissionCount(rootNode.children)} 项`"
             :data-test="`permission-root-selected-count-${rootNode.id}`"
-            class="bg-success text-success-foreground ml-2 inline-flex min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-4"
+            class="bg-success text-success-foreground ml-2 inline-flex min-w-4 items-center justify-center rounded-full px-1 text-[0.625rem] leading-4"
           >
             {{ selectedPermissionCount(rootNode.children) }}
           </span>
@@ -2368,7 +2369,7 @@ function getPermissionCountText(permissions: string[]) {
             >
               <span class="inline-block max-w-[12rem] truncate align-bottom">
                 <IconifyIcon
-                  class="text-muted-foreground mr-1 inline size-3.5 align-[-2px]"
+                  class="text-muted-foreground mr-1 inline size-3.5 align-[-0.125rem]"
                   :icon="viewNodeIcon(inlineNode)"
                 />
                 {{ inlineNode.title }}
@@ -2442,15 +2443,15 @@ function getPermissionCountText(permissions: string[]) {
           <span
             v-if="node.depth > 0"
             class="border-border/80 pointer-events-none absolute border-l border-dashed"
-            :class="node.isLastSibling ? 'top-0 h-[18px]' : 'bottom-0 top-0'"
+            :class="node.isLastSibling ? 'top-0 h-[1.125rem]' : 'bottom-0 top-0'"
             :style="{ left: getMenuTreeGuideLineLeft(node.depth - 1) }"
           ></span>
           <span
             v-if="node.depth > 0"
-            class="border-border/80 pointer-events-none absolute top-[18px] border-t border-dashed"
+            class="border-border/80 pointer-events-none absolute top-[1.125rem] border-t border-dashed"
             :style="{
               left: getMenuTreeGuideLineLeft(node.depth - 1),
-              width: `${MENU_TREE_INDENT_SIZE}px`,
+              width: toFixedPx(MENU_TREE_INDENT_SIZE),
             }"
           ></span>
 
@@ -2777,7 +2778,7 @@ function getPermissionCountText(permissions: string[]) {
                       class="inline-block max-w-[12rem] truncate align-bottom"
                     >
                       <IconifyIcon
-                        class="text-muted-foreground mr-1 inline size-3.5 align-[-2px]"
+                        class="text-muted-foreground mr-1 inline size-3.5 align-[-0.125rem]"
                         :icon="viewNodeIcon(inlineNode)"
                       />
                       {{ inlineNode.title }}
@@ -2861,15 +2862,15 @@ function getPermissionCountText(permissions: string[]) {
           <span
             v-if="node.depth > 0"
             class="border-border/80 pointer-events-none absolute border-l border-dashed"
-            :class="node.isLastSibling ? 'top-0 h-[18px]' : 'bottom-0 top-0'"
+            :class="node.isLastSibling ? 'top-0 h-[1.125rem]' : 'bottom-0 top-0'"
             :style="{ left: getMenuTreeGuideLineLeft(node.depth - 1) }"
           ></span>
           <span
             v-if="node.depth > 0"
-            class="border-border/80 pointer-events-none absolute top-[18px] border-t border-dashed"
+            class="border-border/80 pointer-events-none absolute top-[1.125rem] border-t border-dashed"
             :style="{
               left: getMenuTreeGuideLineLeft(node.depth - 1),
-              width: `${MENU_TREE_INDENT_SIZE}px`,
+              width: toFixedPx(MENU_TREE_INDENT_SIZE),
             }"
           ></span>
 
@@ -3012,7 +3013,7 @@ function getPermissionCountText(permissions: string[]) {
                       class="inline-block max-w-[12rem] truncate align-bottom"
                     >
                       <IconifyIcon
-                        class="text-muted-foreground mr-1 inline size-3.5 align-[-2px]"
+                        class="text-muted-foreground mr-1 inline size-3.5 align-[-0.125rem]"
                         :icon="getMenuPermissionNodeIcon(operationNode)"
                       />
                       {{ operationNode.title }}
@@ -3106,13 +3107,13 @@ function getPermissionCountText(permissions: string[]) {
               "
             >
               <span class="bg-primary h-4 w-1 rounded-full"></span>
-              <span class="text-foreground text-[15px] font-semibold">
+              <span class="text-foreground text-[0.9375rem] font-semibold">
                 {{ typeItem.name || typeItem.id }}
               </span>
             </Checkbox>
             <template v-else>
               <span class="bg-primary h-4 w-1 rounded-full"></span>
-              <span class="text-foreground text-[15px] font-semibold">
+              <span class="text-foreground text-[0.9375rem] font-semibold">
                 {{ typeItem.name || typeItem.id }}
               </span>
             </template>
@@ -3258,7 +3259,7 @@ function getPermissionCountText(permissions: string[]) {
 .permission-tree-editor :deep(.permission-tree-choice.ant-checkbox-wrapper),
 .permission-tree-editor :deep(.permission-tree-choice.ant-radio-wrapper) {
   align-items: center;
-  line-height: 20px;
+  line-height: 1.25rem;
 }
 
 .permission-tree-editor :deep(.permission-tree-choice .ant-checkbox),
@@ -3271,6 +3272,6 @@ function getPermissionCountText(permissions: string[]) {
 .permission-tree-editor :deep(.permission-tree-choice .ant-radio + span) {
   align-items: center;
   display: inline-flex;
-  min-height: 20px;
+  min-height: 1.25rem;
 }
 </style>

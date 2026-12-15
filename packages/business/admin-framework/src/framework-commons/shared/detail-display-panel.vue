@@ -325,7 +325,7 @@ function formatArrayItem(entry: DetailDisplayEntry, value: unknown) {
     :body-style="DEFAULT_CONTENT_MODAL_BODY_STYLE"
     :footer="null"
     :title="jsonViewerTitle"
-    width="min(82vw, 1280px)"
+    width="min(82vw, 80rem)"
   >
     <div class="max-h-[70vh] overflow-auto">
       <JsonViewer
@@ -342,14 +342,14 @@ function formatArrayItem(entry: DetailDisplayEntry, value: unknown) {
 <style scoped>
 .detail-display-panel {
   width: 100%;
-  max-width: 1008px;
+  max-width: 63rem;
   margin-inline: auto;
   container-type: inline-size;
   color: hsl(var(--foreground));
 }
 
 .detail-section + .detail-section {
-  margin-top: 24px;
+  margin-top: 1.5rem;
 }
 
 .detail-section-heading {
@@ -360,26 +360,26 @@ function formatArrayItem(entry: DetailDisplayEntry, value: unknown) {
 
 .detail-section-heading h3 {
   display: flex;
-  gap: 10px;
+  gap: 0.625rem;
   align-items: center;
   margin: 0;
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 600;
 }
 
 .detail-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 48px;
+  column-gap: 3rem;
   margin: 0;
 }
 
 .detail-entry {
   display: grid;
-  grid-template-columns: 112px minmax(0, 1fr);
-  gap: 16px;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  gap: 1rem;
   align-content: start;
-  padding-block: 16px;
+  padding-block: 1rem;
   border-bottom: 1px solid hsl(var(--border) / 70%);
 }
 
@@ -391,8 +391,8 @@ function formatArrayItem(entry: DetailDisplayEntry, value: unknown) {
 .detail-value {
   min-width: 0;
   margin: 0;
-  font-size: 14px;
-  line-height: 24px;
+  font-size: 0.875rem;
+  line-height: 1.5rem;
   overflow-wrap: anywhere;
 }
 
@@ -415,7 +415,7 @@ function formatArrayItem(entry: DetailDisplayEntry, value: unknown) {
 
 .detail-json {
   display: flex;
-  gap: 12px;
+  gap: 0.75rem;
   align-items: flex-start;
 }
 
@@ -433,10 +433,10 @@ function formatArrayItem(entry: DetailDisplayEntry, value: unknown) {
 
 .detail-toggle-icon {
   display: inline-block;
-  width: 16px;
-  height: 16px;
-  margin-inline-end: 4px;
-  vertical-align: -3px;
+  width: 1rem;
+  height: 1rem;
+  margin-inline-end: 0.25rem;
+  vertical-align: -0.1875rem;
   transition: transform 150ms ease;
 }
 
@@ -447,11 +447,11 @@ function formatArrayItem(entry: DetailDisplayEntry, value: unknown) {
 .detail-expand {
   height: auto;
   padding: 0;
-  line-height: 24px;
+  line-height: 1.5rem;
 }
 
 .detail-qrcode {
-  padding-block: 4px;
+  padding-block: 0.25rem;
 }
 
 @container (max-width: 719px) {
@@ -462,9 +462,9 @@ function formatArrayItem(entry: DetailDisplayEntry, value: unknown) {
 
 @container (max-width: 399px) {
   .detail-entry {
-    grid-template-columns: 80px minmax(0, 1fr);
-    gap: 12px;
-    padding-block: 12px;
+    grid-template-columns: 5rem minmax(0, 1fr);
+    gap: 0.75rem;
+    padding-block: 0.75rem;
   }
 
   .detail-json {
@@ -477,6 +477,6 @@ function formatArrayItem(entry: DetailDisplayEntry, value: unknown) {
 }
 
 :global(.crud-detail-display-tooltip) {
-  max-width: min(80vw, 320px);
+  max-width: min(80vw, 20rem);
 }
 </style>

@@ -706,7 +706,7 @@ function openColorSettings(target: 'header' | 'sidebar' | ThemeColorTarget) {
   display: flex;
   flex: 0 0 auto;
   justify-content: flex-end;
-  margin-left: 12px;
+  margin-left: 0.75rem;
   margin-right: 0;
   min-width: 0;
 }
@@ -716,10 +716,10 @@ function openColorSettings(target: 'header' | 'sidebar' | ThemeColorTarget) {
   color: hsl(var(--foreground));
   cursor: pointer;
   display: inline-flex;
-  gap: 8px;
+  gap: 0.5rem;
   justify-content: flex-end;
-  max-width: 150px;
-  min-width: 112px;
+  max-width: 9.375rem;
+  min-width: 7rem;
 }
 
 .semi-dark-color-button:disabled {
@@ -729,19 +729,19 @@ function openColorSettings(target: 'header' | 'sidebar' | ThemeColorTarget) {
 
 .semi-dark-color-preview {
   border: 1px solid hsl(var(--border));
-  border-radius: 6px;
+  border-radius: 0.375rem;
   flex: 0 0 auto;
-  height: 28px;
-  width: 56px;
+  height: 1.75rem;
+  width: 3.5rem;
 }
 
 .semi-dark-color-preview-button {
-  min-width: 56px;
+  min-width: 3.5rem;
 }
 
 .semi-dark-color-name {
-  font-size: 12px;
-  max-width: 72px;
+  font-size: 0.75rem;
+  max-width: 4.5rem;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -750,10 +750,10 @@ function openColorSettings(target: 'header' | 'sidebar' | ThemeColorTarget) {
 
 .navigation-menu-color-preview {
   border: 1px solid hsl(var(--border));
-  border-radius: 6px;
-  height: 28px;
+  border-radius: 0.375rem;
+  height: 1.75rem;
   overflow: hidden;
-  width: 56px;
+  width: 3.5rem;
 }
 
 .navigation-menu-color-preview:disabled {

@@ -444,6 +444,8 @@ interface ThemePreferences {
   colorWarning: string;
   /** 字体大小（单位：px） */
   fontSize: number;
+  /** Ant 标准正文最小字号，旧配置缺省为 14 */
+  antBodyMin?: number;
   /** 自定义字体族 */
   fontFamily: string;
   /** 标题字号相对基础字号的倍率 */

@@ -378,6 +378,6 @@ onUnmounted(() => {
 
 <style scoped>
 .profile-password-form {
-  max-width: 560px;
+  max-width: 35rem;
 }
 </style>

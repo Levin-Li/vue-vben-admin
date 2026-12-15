@@ -103,7 +103,7 @@ useScrollLock();
         <div class="flex h-full w-full items-center justify-center">
           <div class="flex w-full justify-center gap-4 px-4 sm:gap-6 md:gap-8">
             <div
-              class="bg-accent relative flex h-[140px] w-[140px] items-center justify-center rounded-xl text-[36px] sm:h-[160px] sm:w-[160px] sm:text-[42px] md:h-[200px] md:w-[200px] md:text-[72px]"
+              class="bg-accent relative flex h-[8.75rem] w-[8.75rem] items-center justify-center rounded-xl text-[2.25rem] sm:h-[10rem] sm:w-[10rem] sm:text-[2.625rem] md:h-[12.5rem] md:w-[12.5rem] md:text-[4.5rem]"
             >
               <span
                 class="absolute left-3 top-3 text-xs font-semibold sm:text-sm md:text-xl"
@@ -113,7 +113,7 @@ useScrollLock();
               {{ hour }}
             </div>
             <div
-              class="bg-accent flex h-[140px] w-[140px] items-center justify-center rounded-xl text-[36px] sm:h-[160px] sm:w-[160px] sm:text-[42px] md:h-[200px] md:w-[200px] md:text-[72px]"
+              class="bg-accent flex h-[8.75rem] w-[8.75rem] items-center justify-center rounded-xl text-[2.25rem] sm:h-[10rem] sm:w-[10rem] sm:text-[2.625rem] md:h-[12.5rem] md:w-[12.5rem] md:text-[4.5rem]"
             >
               {{ minute }}
             </div>
@@ -128,7 +128,7 @@ useScrollLock();
         class="flex-center size-full"
         @keydown.enter.prevent="handleSubmit"
       >
-        <div class="flex-col-center mb-10 w-[90%] max-w-[300px] px-4">
+        <div class="flex-col-center mb-10 w-[90%] max-w-[18.75rem] px-4">
           <VbenAvatar :src="avatar" class="enter-x mb-6 size-20" />
           <div class="enter-x mb-2 w-full items-center">
             <Form />

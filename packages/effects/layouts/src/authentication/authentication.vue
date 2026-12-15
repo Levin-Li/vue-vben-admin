@@ -179,7 +179,7 @@ const logoSrc = computed(() => {
     hsl(var(--primary) / 30%) 48%,
     #07070915 64%
   );
-  filter: blur(100px);
+  filter: blur(6.25rem);
 }
 
 .dark {
@@ -190,7 +190,7 @@ const logoSrc = computed(() => {
       hsl(var(--primary) / 20%) 48%,
       #07070915 64%
     );
-    filter: blur(100px);
+    filter: blur(6.25rem);
   }
 }
 </style>

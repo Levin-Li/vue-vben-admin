@@ -458,7 +458,7 @@ function getActivePaths() {
 @keyframes sidebar-popup-enter {
   from {
     opacity: 0;
-    transform: translateX(-6px);
+    transform: translateX(-0.375rem);
   }
   to {
     opacity: 1;
@@ -472,7 +472,7 @@ function getActivePaths() {
   }
   to {
     opacity: 0;
-    transform: translateX(-6px);
+    transform: translateX(-0.375rem);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -584,21 +584,21 @@ $namespace: vben;
 
 .#{$namespace}-menu__popup-container,
 .#{$namespace}-menu {
-  --menu-title-width: 140px;
-  --menu-item-icon-size: var(--font-size-base, 16px);
-  --menu-item-height: 38px;
-  --menu-item-padding-y: 21px;
-  --menu-item-padding-x: 12px;
-  --menu-item-popup-padding-y: 20px;
-  --menu-item-popup-padding-x: 12px;
-  --menu-item-margin-y: var(--sidebar-menu-item-gap, 2px);
+  --menu-title-width: 8.75rem;
+  --menu-item-icon-size: 1rem;
+  --menu-item-height: 2.375rem;
+  --menu-item-padding-y: 1.3125rem;
+  --menu-item-padding-x: 0.75rem;
+  --menu-item-popup-padding-y: 1.25rem;
+  --menu-item-popup-padding-x: 0.75rem;
+  --menu-item-margin-y: var(--sidebar-menu-item-gap, 0.125rem);
   --menu-item-margin-x: 0px;
-  --menu-item-collapse-padding-y: 23.5px;
+  --menu-item-collapse-padding-y: 1.46875rem;
   --menu-item-collapse-padding-x: 0px;
-  --menu-item-collapse-margin-y: 4px;
+  --menu-item-collapse-margin-y: 0.25rem;
   --menu-item-collapse-margin-x: 0px;
   --menu-item-radius: 0px;
-  --menu-item-indent: 16px;
+  --menu-item-indent: 1rem;
 
   &.is-dark {
     --menu-background-color: hsl(
@@ -651,27 +651,27 @@ $namespace: vben;
   }
 
   &.is-rounded {
-    --menu-item-margin-x: 8px;
-    --menu-item-collapse-margin-x: 6px;
-    --menu-item-radius: 8px;
+    --menu-item-margin-x: 0.5rem;
+    --menu-item-collapse-margin-x: 0.375rem;
+    --menu-item-radius: 0.5rem;
   }
 
   &.is-horizontal:not(.is-rounded) {
-    --menu-item-height: 40px;
-    --menu-item-radius: 6px;
+    --menu-item-height: 2.5rem;
+    --menu-item-radius: 0.375rem;
   }
 
   &.is-horizontal.is-rounded {
-    --menu-item-height: 40px;
-    --menu-item-radius: 6px;
-    --menu-item-padding-x: 12px;
+    --menu-item-height: 2.5rem;
+    --menu-item-radius: 0.375rem;
+    --menu-item-padding-x: 0.75rem;
   }
 
   // .vben-menu__popup,
   &.is-horizontal {
     --menu-font-size: var(--font-size-header-menu);
     --menu-item-padding-y: 0px;
-    --menu-item-padding-x: 10px;
+    --menu-item-padding-x: 0.625rem;
     --menu-item-margin-y: 0px;
     --menu-item-margin-x: 1px;
     --menu-background-color: transparent;
@@ -753,11 +753,11 @@ $namespace: vben;
         }
 
         & > .#{$namespace}-sub-menu-content {
-          padding-left: calc(var(--menu-item-indent) - 8px);
+          padding-left: calc(var(--menu-item-indent) - 0.5rem);
         }
       }
       & > .#{$namespace}-menu-item {
-        padding-left: calc(var(--menu-item-indent) - 8px);
+        padding-left: calc(var(--menu-item-indent) - 0.5rem);
       }
     }
   }
@@ -774,16 +774,16 @@ $namespace: vben;
       align-items: center;
       justify-content: center;
       height: var(--menu-item-height);
-      padding-right: calc(var(--menu-item-padding-x) + 6px);
+      padding-right: calc(var(--menu-item-padding-x) + 0.375rem);
       margin: 0;
-      margin-right: 2px;
+      margin-right: 0.125rem;
       // border-bottom: 2px solid transparent;
       border-radius: var(--menu-item-radius);
     }
 
     & > .#{$namespace}-sub-menu {
       height: var(--menu-item-height);
-      margin-right: 2px;
+      margin-right: 0.125rem;
 
       &:focus,
       &:hover {
@@ -792,7 +792,7 @@ $namespace: vben;
 
       & .#{$namespace}-sub-menu-content {
         height: 100%;
-        padding-right: 40px;
+        padding-right: 2.5rem;
         // border-bottom: 2px solid transparent;
         border-radius: var(--menu-item-radius);
       }
@@ -870,14 +870,14 @@ $namespace: vben;
       .#{$namespace}-menu-item {
         &.is-collapse-show-title {
           // padding: 32px 0 !important;
-          margin: 4px 8px !important;
+          margin: 0.25rem 0.5rem !important;
         }
       }
     }
   }
 
   &__popup-container {
-    max-width: 240px;
+    max-width: 15rem;
     height: unset;
     padding: 0;
     background: var(--menu-background-color);
@@ -885,7 +885,7 @@ $namespace: vben;
   }
 
   &__popup {
-    padding: 10px 0;
+    padding: 0.625rem 0;
     border-radius: var(--menu-item-radius);
 
     .#{$namespace}-sub-menu-content,
@@ -898,7 +898,7 @@ $namespace: vben;
     flex-shrink: 0;
     width: var(--menu-item-icon-size);
     height: var(--menu-item-icon-size);
-    margin-right: 8px;
+    margin-right: 0.5rem;
     vertical-align: middle;
     text-align: center;
   }
@@ -931,20 +931,20 @@ $namespace: vben;
   }
 
   &.is-collapse-show-title {
-    padding: 32px 0 !important;
+    padding: 2rem 0 !important;
     // margin: 4px 8px !important;
     .#{$namespace}-menu-tooltip__trigger {
       flex-direction: column;
     }
     .#{$namespace}-menu__icon {
       display: block;
-      font-size: calc(var(--font-size-base, 16px) * 1.25) !important;
+      font-size: calc(1rem * 1.25) !important;
       transition: all 0.25s ease;
     }
 
     .#{$namespace}-menu__name {
       display: inline-flex;
-      margin-top: 8px;
+      margin-top: 0.5rem;
       margin-bottom: 0;
       font-size: var(--font-size-sidebar-menu);
       font-weight: 400;
@@ -1009,9 +1009,9 @@ $namespace: vben;
   &__icon-arrow {
     position: absolute;
     top: 50%;
-    right: 10px;
+    right: 0.625rem;
     width: inherit;
-    margin-top: -8px;
+    margin-top: -0.5rem;
     margin-right: 0;
     // font-size: 16px;
     font-weight: normal;
@@ -1025,17 +1025,17 @@ $namespace: vben;
 
   &.is-collapse-show-title {
     flex-direction: column;
-    padding: 32px 0 !important;
+    padding: 2rem 0 !important;
     // margin: 4px 8px !important;
     .#{$namespace}-menu__icon {
       display: block;
-      font-size: 20px !important;
+      font-size: 1.25rem !important;
       transition: all 0.25s ease;
     }
     .#{$namespace}-sub-menu-content__title {
       display: inline-flex;
       flex-shrink: 0;
-      margin-top: 8px;
+      margin-top: 0.5rem;
       margin-bottom: 0;
       font-size: var(--font-size-sidebar-menu);
       font-weight: 400;
@@ -1045,7 +1045,7 @@ $namespace: vben;
   }
 
   &.is-more {
-    padding-right: 12px !important;
+    padding-right: 0.75rem !important;
   }
 
   &:not(.is-active):hover {

@@ -1,3 +1,4 @@
+import process from 'node:process';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
@@ -9,13 +10,14 @@ test('公共 CRUD 缩放后限制可用高度，分页跟随表格且保留固�
   const file = fileURLToPath(
     new URL('fixtures/crud-zoom-height.html', import.meta.url),
   );
-  const url = `http://127.0.0.1:15670/@fs${file}`;
+  const url = `${process.env.INTERFACE_SCALE_ORIGIN || 'http://127.0.0.1:15670'}/@fs${file}`;
   await page.route(url, async (route) =>
     route.fulfill({
       contentType: 'text/html',
       body: await readFile(file, 'utf8'),
     }),
   );
+  await page.addInitScript(() => localStorage.setItem('admin-interface-scale:crud-height', '4'));
   await page.goto(url);
   const section = page.locator('.vben-crud-list-section');
   const pagination = section.locator('.ant-pagination');
@@ -38,17 +40,28 @@ test('公共 CRUD 缩放后限制可用高度，分页跟随表格且保留固�
   await pagination.locator('.ant-select').click();
   await page.getByText('20 / page', { exact: true }).last().click();
   await expect(pagination).toContainText('1-20');
+  await expect(body.getByText('记录 20', { exact: true })).toBeAttached();
+  // 切换每页条数后，Ant 会异步把表体滚回首行，先等待分页浮层收起。
+  await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
   const maxHeights: number[] = [];
   for (const [width, height, zoom] of [
     [1920, 1080, '1'],
     [2400, 1350, '1.25'],
     [2880, 1620, '1.5'],
+    [3456, 1944, '1.8'],
     [3840, 2160, '2'],
+    [6720, 3780, '3.5'],
     [7680, 4320, '4'],
   ] as const) {
     await page.setViewportSize({ width, height });
     await expect
-      .poll(() => page.evaluate(() => document.documentElement.style.zoom))
+      .poll(() =>
+        page.evaluate(() =>
+          document.documentElement.style.getPropertyValue(
+            '--admin-interface-scale',
+          ),
+        ),
+      )
       .toBe(zoom);
     await expect
       .poll(async () => {
@@ -62,20 +75,72 @@ test('公共 CRUD 缩放后限制可用高度，分页跟随表格且保留固�
         return p ? Math.max(-p.y, p.y + p.height - height) : Infinity;
       })
       .toBeLessThanOrEqual(1);
+    // scroll.y 按布局像素向下取整，剩余空隙应不足一个布局像素。
+    // 越界仍按显示像素检查，不能按 zoom 放宽。
+    const gap = () =>
+      pagination.evaluate(
+        (e) =>
+          e.closest('.vben-crud-table')!.getBoundingClientRect().bottom -
+          e.getBoundingClientRect().bottom,
+      );
+    await expect.poll(gap).toBeGreaterThanOrEqual(-1);
+    await expect.poll(gap).toBeLessThan(Number(zoom));
+    console.log('BOTTOM_GAP', zoom, await gap());
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          Math.max(
+            window.scrollY,
+            document.documentElement.scrollHeight - window.innerHeight,
+            document.querySelector('.vben-crud-table')?.scrollTop ?? 0,
+          ),
+        ),
+      )
+      .toBeLessThanOrEqual(1);
+    // 视口、根字号、布局内容 CSS 变量分帧更新，先确认分页位置稳定再测滚动。
+    await expect
+      .poll(() =>
+        pagination.evaluate(async (element) => {
+          await document.fonts.ready;
+          const positions = [];
+          for (let i = 0; i < 6; i++) {
+            await new Promise(requestAnimationFrame);
+            positions.push(element.getBoundingClientRect().top);
+          }
+          return Math.max(...positions) - Math.min(...positions);
+        }),
+      )
+      .toBeLessThan(0.1);
     const info = await body.evaluate((e) => ({
       height: e.clientHeight,
       scroll: e.scrollHeight,
       max: Number.parseFloat(e.style.maxHeight),
     }));
     expect(info.scroll).toBeGreaterThan(info.height);
+    const scale = Number(zoom);
+    const sizes = await pagination.evaluate((element) => ({
+      root: parseFloat(getComputedStyle(document.documentElement).fontSize),
+      zoom: getComputedStyle(document.documentElement).zoom,
+      font: parseFloat(getComputedStyle(element).fontSize),
+      margin: parseFloat(getComputedStyle(element).marginTop),
+    }));
+    expect(Number(sizes.zoom)).toBe(scale);
+    expect(sizes.root).toBeCloseTo(16, 1);
+    expect(sizes.font).toBeCloseTo(14, 1);
+    expect(sizes.margin).toBeCloseTo(8, 1);
     maxHeights.push(info.max);
     const before = await pagination.boundingBox();
-    await body.evaluate((e) => {
-      e.scrollTop = e.scrollHeight;
-    });
     await expect
-      .poll(() => body.evaluate((e) => e.scrollTop))
+      .poll(() =>
+        body.evaluate(async (element) => {
+          element.scrollTop = element.scrollHeight;
+          await new Promise(requestAnimationFrame);
+          await new Promise(requestAnimationFrame);
+          return element.scrollTop;
+        }),
+      )
       .toBeGreaterThan(0);
+    await expect(body.getByText('记录 20', { exact: true })).toBeInViewport();
     const after = await pagination.boundingBox();
     if (!before || !after) throw new Error('分页不可见');
     expect(Math.abs(before.y - after.y)).toBeLessThanOrEqual(1);
@@ -93,10 +158,54 @@ test('公共 CRUD 缩放后限制可用高度，分页跟随表格且保留固�
     expect(await right.evaluate((e) => getComputedStyle(e).position)).toBe(
       'sticky',
     );
+    if ([1, 1.8, 3.5, 4].includes(scale)) {
+      await pagination.locator('.ant-pagination-item[title="2"]').click();
+      await expect(pagination).toContainText('21-25');
+      await expect(body.getByText('记录 25', { exact: true })).toBeInViewport();
+      await pagination.locator('.ant-pagination-item[title="1"]').click();
+      await expect(pagination).toContainText('1-20');
+      await expect(body.getByText('记录 1', { exact: true })).toBeInViewport();
+      console.log('PAGER', scale, '1 → 2 → 1');
+    }
   }
   expect(Math.max(...maxHeights) - Math.min(...maxHeights)).toBeLessThanOrEqual(
     3,
   );
+  // 固定 4K 视口切换倍率，覆盖没有 window.resize 的重排。
+  await page.setViewportSize({ width: 3840, height: 2160 });
+  const mode = page.locator('.ant-select[aria-label="界面缩放模式"]');
+  await expect(mode).toContainText('界面自定义缩放（200%）');
+  await mode.click();
+  await page
+    .locator('.ant-select-dropdown:visible .ant-select-item-option-content')
+    .filter({ hasText: /^界面自定义缩放/ })
+    .click();
+  const slider = page.getByRole('slider', { name: '自定义比例' });
+  await slider.focus();
+  await page.keyboard.press('End');
+  for (let step = 0; step < 4; step++) await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Escape');
+  await expect(mode).toContainText('界面自定义缩放（180%）');
+  await expect
+    .poll(() =>
+      pagination.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        return {
+          zoom: getComputedStyle(document.documentElement).zoom,
+          font: getComputedStyle(element).fontSize,
+          visible: rect.top >= 0 && rect.bottom <= window.innerHeight,
+          pageScroll: window.scrollY,
+          tableScroll: element.closest('.vben-crud-table')!.scrollTop,
+        };
+      }),
+    )
+    .toEqual({
+      zoom: '1.8',
+      font: '14px',
+      visible: true,
+      pageScroll: 0,
+      tableScroll: 0,
+    });
   await pagination.locator('.ant-pagination-item[title="2"]').click();
   await expect(pagination).toContainText('21-25');
   const lastSection = await section.boundingBox();

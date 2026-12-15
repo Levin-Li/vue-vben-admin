@@ -235,8 +235,8 @@ const sidebarMenuPopupStyle = computed(() => {
   return {
     ...(floatingSidebar.value
       ? {
-          borderRadius: '12px',
-          boxShadow: '0 12px 28px rgb(13 23 46 / 28%)',
+          borderRadius: '0.75rem',
+          boxShadow: `0 0.75rem 1.75rem rgb(13 23 46 / 28%)`,
           border: '1px solid hsl(var(--border))',
         }
       : {}),
@@ -549,7 +549,7 @@ const headerSlots = computed(() => {
     :sidebar-theme-color="semiDarkSidebarStyleColor"
     :sidebar-theme-sub="sidebarThemeSub"
     :sidebar-theme-sub-color="semiDarkSidebarStyleColor"
-    :sidebar-width="preferences.sidebar.width"
+    :sidebar-width="Math.min(480, preferences.sidebar.width)"
     :sidebar-margin-top="preferences.sidebar.marginTop"
     :sidebar-margin-right="preferences.sidebar.marginRight"
     :sidebar-margin-bottom="preferences.sidebar.marginBottom"

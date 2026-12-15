@@ -1473,7 +1473,7 @@ async function submitRequireAuthorizations() {
   </CrudPage>
 
   <Modal
-    :body-style="{ maxHeight: 'calc(100vh - 220px)', overflow: 'auto' }"
+    :body-style="{ maxHeight: 'calc(100vh - 13.75rem)', overflow: 'auto' }"
     :confirm-loading="contentSubmitting"
     :ok-button-props="{
       disabled: canShowScriptTestPanel && !hasCurrentScriptTestPassed,
@@ -1482,7 +1482,7 @@ async function submitRequireAuthorizations() {
     :mask-closable="false"
     :open="contentOpen"
     :title="contentModalTitle"
-    width="min(86vw, 1480px)"
+    width="min(86vw, 92.5rem)"
     @cancel="closeContentEditor"
     @ok="submitContent"
   >
@@ -1516,7 +1516,7 @@ async function submitRequireAuthorizations() {
                 v-if="contentEditorMeta.kind === 'json'"
                 v-model="contentValue"
                 inline
-                inline-min-height="min(70vh, 760px)"
+                inline-min-height="min(70vh, 47.5rem)"
                 :title="contentEditorMeta.title"
               />
               <CodeEditorField
@@ -1771,7 +1771,7 @@ async function submitRequireAuthorizations() {
           v-if="contentEditorMeta.kind === 'json'"
           v-model="contentValue"
           inline
-          inline-min-height="min(70vh, 760px)"
+          inline-min-height="min(70vh, 47.5rem)"
           :title="contentEditorMeta.title"
         />
         <CodeEditorField
@@ -1867,7 +1867,7 @@ async function submitRequireAuthorizations() {
     @cancel="closePermissionEditor"
     @ok="submitRequireAuthorizations"
   >
-    <div class="max-h-[calc(100vh-220px)] overflow-y-auto pr-2">
+    <div class="max-h-[calc(100vh-13.75rem)] overflow-y-auto pr-2">
       <Spin :spinning="permissionLoading">
         <ResourcePermissionTreeEditor
           v-model:value="permissionSelection"
@@ -1886,28 +1886,28 @@ async function submitRequireAuthorizations() {
 
 .simple-action-count-badge {
   position: absolute;
-  top: -5px;
-  right: -3px;
+  top: -0.3125rem;
+  right: -0.1875rem;
   display: inline-flex;
-  min-width: 16px;
-  height: 16px;
+  min-width: 1rem;
+  height: 1rem;
   align-items: center;
   justify-content: center;
-  padding: 0 4px;
+  padding: 0 0.25rem;
   color: hsl(var(--primary-foreground));
-  font-size: 10px;
+  font-size: 0.625rem;
   font-weight: 600;
-  line-height: 16px;
+  line-height: 1rem;
   background: hsl(var(--primary));
   border: 1px solid hsl(var(--background));
-  border-radius: 999px;
-  box-shadow: 0 2px 6px hsl(var(--primary) / 28%);
+  border-radius: 62.4375rem;
+  box-shadow: 0 0.125rem 0.375rem hsl(var(--primary) / 28%);
 }
 
 .simple-script-workbench {
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
-  gap: 16px;
+  grid-template-columns: 16.25rem minmax(0, 1fr);
+  gap: 1rem;
 }
 
 .simple-content-editor-single {
@@ -1921,43 +1921,43 @@ async function submitRequireAuthorizations() {
 }
 
 .simple-script-variable-panel {
-  max-height: min(70vh, 760px);
-  padding-right: 12px;
+  max-height: min(70vh, 47.5rem);
+  padding-right: 0.75rem;
   overflow: auto;
   border-right: 1px solid hsl(var(--border));
 }
 
 .simple-script-variable-group + .simple-script-variable-group {
-  margin-top: 14px;
+  margin-top: 0.875rem;
 }
 
 .simple-script-variable-title {
-  margin-bottom: 8px;
+  margin-bottom: 0.5rem;
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 
 .simple-script-variable-item {
   display: block;
-  padding: 5px 8px;
+  padding: 0.3125rem 0.5rem;
   overflow: hidden;
   color: hsl(var(--foreground));
-  font-size: 12px;
+  font-size: 0.75rem;
   line-height: 1.4;
   text-overflow: ellipsis;
   white-space: nowrap;
   background: hsl(var(--muted) / 45%);
   border: 1px solid hsl(var(--border));
-  border-radius: 6px;
+  border-radius: 0.375rem;
 }
 
 .simple-script-variable-item + .simple-script-variable-item {
-  margin-top: 6px;
+  margin-top: 0.375rem;
 }
 
 .simple-script-editor-panel {
-  min-height: 360px;
+  min-height: 22.5rem;
 }
 
 .simple-script-editor-tabs {
@@ -1965,110 +1965,110 @@ async function submitRequireAuthorizations() {
 }
 
 .simple-script-help {
-  max-height: min(62vh, 680px);
-  padding: 4px 6px 12px;
+  max-height: min(62vh, 42.5rem);
+  padding: 0.25rem 0.375rem 0.75rem;
   overflow: auto;
 }
 
 .simple-script-help-section + .simple-script-help-section {
-  margin-top: 16px;
+  margin-top: 1rem;
 }
 
 .simple-script-help-section h4 {
-  margin: 0 0 8px;
-  font-size: 14px;
+  margin: 0 0 0.5rem;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 
 .simple-script-help-section ul {
   display: grid;
-  gap: 6px;
+  gap: 0.375rem;
   margin: 0;
-  padding-left: 18px;
+  padding-left: 1.125rem;
   color: hsl(var(--muted-foreground));
-  font-size: 13px;
+  font-size: 0.8125rem;
   line-height: 1.6;
 }
 
 .simple-script-help-code {
-  max-height: 260px;
-  padding: 12px;
+  max-height: 16.25rem;
+  padding: 0.75rem;
   overflow: auto;
   color: hsl(var(--foreground));
-  font-size: 12px;
+  font-size: 0.75rem;
   line-height: 1.55;
   background: hsl(var(--muted) / 55%);
   border: 1px solid hsl(var(--border));
-  border-radius: 6px;
+  border-radius: 0.375rem;
 }
 
 .simple-script-debug-panel {
   min-width: 0;
-  max-height: min(62vh, 680px);
+  max-height: min(62vh, 42.5rem);
   overflow: auto;
 }
 
 .simple-script-debug-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  gap: 0.75rem;
 }
 
 .simple-script-param-toolbar {
-  margin-bottom: 10px;
+  margin-bottom: 0.625rem;
 }
 
 .simple-script-param-table {
-  min-width: 960px;
+  min-width: 60rem;
   overflow-x: auto;
 }
 
 .simple-script-request-param-grid {
   grid-template-columns:
-    minmax(120px, 1.1fr) minmax(94px, 0.7fr) minmax(100px, 0.8fr)
-    54px minmax(120px, 1fr) minmax(120px, 1fr) minmax(180px, 1.5fr)
-    minmax(120px, 1fr) 58px;
+    minmax(7.5rem, 1.1fr) minmax(5.875rem, 0.7fr) minmax(6.25rem, 0.8fr)
+    3.375rem minmax(7.5rem, 1fr) minmax(7.5rem, 1fr) minmax(11.25rem, 1.5fr)
+    minmax(7.5rem, 1fr) 3.625rem;
 }
 
 .simple-script-response-param-grid {
   grid-template-columns:
-    minmax(120px, 1.1fr) minmax(100px, 0.8fr) 54px
-    minmax(120px, 1fr) minmax(120px, 1fr) minmax(180px, 1.5fr)
-    minmax(120px, 1fr) 58px;
+    minmax(7.5rem, 1.1fr) minmax(6.25rem, 0.8fr) 3.375rem
+    minmax(7.5rem, 1fr) minmax(7.5rem, 1fr) minmax(11.25rem, 1.5fr)
+    minmax(7.5rem, 1fr) 3.625rem;
 }
 
 .simple-script-param-head,
 .simple-script-param-row {
   display: grid;
-  gap: 8px;
+  gap: 0.5rem;
   align-items: center;
 }
 
 .simple-script-param-head {
-  padding: 8px 10px;
+  padding: 0.5rem 0.625rem;
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   background: hsl(var(--muted) / 45%);
   border: 1px solid hsl(var(--border));
-  border-radius: 6px 6px 0 0;
+  border-radius: 0.375rem 0.375rem 0 0;
 }
 
 .simple-script-param-row {
-  padding: 8px 10px;
+  padding: 0.5rem 0.625rem;
   border-right: 1px solid hsl(var(--border));
   border-bottom: 1px solid hsl(var(--border));
   border-left: 1px solid hsl(var(--border));
 }
 
 .simple-script-param-empty {
-  padding: 18px;
+  padding: 1.125rem;
   color: hsl(var(--muted-foreground));
   text-align: center;
   border-right: 1px solid hsl(var(--border));
   border-bottom: 1px solid hsl(var(--border));
   border-left: 1px solid hsl(var(--border));
-  border-radius: 0 0 6px 6px;
+  border-radius: 0 0 0.375rem 0.375rem;
 }
 
 .simple-script-run-button {
@@ -2076,7 +2076,7 @@ async function submitRequireAuthorizations() {
 }
 
 .simple-script-test-status {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
@@ -2090,36 +2090,36 @@ async function submitRequireAuthorizations() {
 
 .simple-script-test-panel {
   min-width: 0;
-  padding-left: 16px;
+  padding-left: 1rem;
   border-left: 1px solid hsl(var(--border));
 }
 
 .simple-script-test-title {
-  margin-bottom: 12px;
-  font-size: 15px;
+  margin-bottom: 0.75rem;
+  font-size: 0.9375rem;
   font-weight: 600;
 }
 
 .simple-script-test-method {
-  width: 98px;
-  flex: 0 0 98px;
+  width: 6.125rem;
+  flex: 0 0 6.125rem;
 }
 
 .simple-script-test-label {
-  margin: 10px 0 6px;
+  margin: 0.625rem 0 0.375rem;
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .simple-script-test-input-dialog {
   display: grid;
-  gap: 14px;
+  gap: 0.875rem;
 }
 
 .simple-script-test-login-row {
   display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
-  gap: 10px;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  gap: 0.625rem;
   align-items: center;
 }
 
@@ -2130,22 +2130,22 @@ async function submitRequireAuthorizations() {
 .simple-script-test-input-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 0.75rem;
 }
 
 .simple-script-test-input-item {
   display: grid;
-  gap: 5px;
+  gap: 0.3125rem;
 }
 
 .simple-script-test-input-title {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
 .simple-script-test-input-meta {
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .simple-script-required-mark {
@@ -2155,7 +2155,7 @@ async function submitRequireAuthorizations() {
 .simple-script-test-dialog-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 0.5rem;
 }
 
 .simple-script-test-textarea {
@@ -2166,20 +2166,20 @@ async function submitRequireAuthorizations() {
 .simple-script-console-toolbar {
   display: flex;
   justify-content: flex-end;
-  margin-bottom: 8px;
+  margin-bottom: 0.5rem;
 }
 
 .simple-script-test-result {
-  min-height: 120px;
-  max-height: 220px;
-  padding: 10px;
+  min-height: 7.5rem;
+  max-height: 13.75rem;
+  padding: 0.625rem;
   overflow: auto;
-  font-size: 12px;
+  font-size: 0.75rem;
   line-height: 1.5;
   white-space: pre-wrap;
   background: hsl(var(--muted) / 55%);
   border: 1px solid hsl(var(--border));
-  border-radius: 6px;
+  border-radius: 0.375rem;
 }
 
 @media (max-width: 1180px) {
@@ -2189,9 +2189,9 @@ async function submitRequireAuthorizations() {
   }
 
   .simple-script-variable-panel {
-    max-height: 220px;
+    max-height: 13.75rem;
     padding-right: 0;
-    padding-bottom: 12px;
+    padding-bottom: 0.75rem;
     border-right: 0;
     border-bottom: 1px solid hsl(var(--border));
   }

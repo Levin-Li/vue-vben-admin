@@ -2,8 +2,8 @@
 .dynamic-verify-dialog .ant-modal-content {
   display: flex;
   flex-direction: column;
-  min-height: 260px;
-  padding: 20px 24px;
+  min-height: 16.25rem;
+  padding: 1.25rem 1.5rem;
 }
 
 /* 操作按钮固定在弹窗底部，验证码提示和错误信息只占用上方内容区。 */
@@ -26,10 +26,10 @@
   width: 100%;
   max-width: 100% !important;
   margin-inline-start: 0 !important;
-  margin-top: 8px;
+  margin-top: 0.5rem;
 }
 
 .dynamic-verify-dialog .ant-modal-confirm-btns {
   margin-top: auto;
-  padding-top: 12px;
+  padding-top: 0.75rem;
 }

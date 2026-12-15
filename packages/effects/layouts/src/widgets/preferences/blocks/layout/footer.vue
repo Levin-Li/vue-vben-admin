@@ -35,7 +35,7 @@ const footerBorderLeftWidth = defineModel<number>('footerBorderLeftWidth');
     :max="120"
     :min="24"
   >
-    {{ $t('preferences.tabbar.height') }}
+    {{ $t('preferences.footer.height') }}
   </NumberFieldItem>
   <ShellStyle
     v-model:border-top-width="footerBorderTopWidth"

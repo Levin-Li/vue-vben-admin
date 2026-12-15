@@ -6,6 +6,8 @@ import UserOrgSelector from '../../../../../packages/business/admin-framework/sr
 import UserDropdown from '../../../../../packages/effects/layouts/src/widgets/user-dropdown/user-dropdown.vue';
 import { menuIndicatorStyle } from '../../../../../packages/@core/ui/src/vendor/menu/components/menu-indicator';
 import 'ant-design-vue/dist/reset.css';
+import '@vben/runtime/styles';
+import Panel from '../../../../../packages/business/admin-framework/src/framework-commons/shared/draggable-floating-panel.vue';
 
 const Fixture = defineComponent({
   setup() {
@@ -22,6 +24,7 @@ const Fixture = defineComponent({
     });
     return () =>
       h('div', { style: 'padding:16px' }, [
+        h(Panel,{name:'浮动检查',persist:false,left:680,top:430},{default:()=>h('span',{style:'padding:1rem'},'可移动')}),
         h(InterfaceScaleControl, { userId: userId.value }),
         h(UserOrgSelector, { placeholder: '请选择用户或组织', selectableTypes: ['org'], orgLoadApi: async () => [{ id: 'org1', name: '示例组织' }] }),
         h('div', { style: 'position:fixed;top:8px;right:8px;z-index:50', 'data-testid': 'edge-user-menu' }, [

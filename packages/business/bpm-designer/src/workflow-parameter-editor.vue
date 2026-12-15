@@ -195,7 +195,7 @@ label {
   flex: 1;
   flex-direction: column;
   gap: 0.35rem;
-  min-width: 150px;
+  min-width: 9.375rem;
 }
 input,
 select,

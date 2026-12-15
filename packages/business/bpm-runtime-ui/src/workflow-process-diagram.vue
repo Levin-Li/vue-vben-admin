@@ -204,7 +204,7 @@ const diagram = computed(() => {
     <AEmpty
       v-else
       description="服务端尚未提供可展示的流程图节点"
-      :image-style="{ height: '48px' }"
+      :image-style="{ height: '3rem' }"
     />
   </section>
 </template>
@@ -216,25 +216,25 @@ const diagram = computed(() => {
 }
 
 .workflow-diagram-hint {
-  margin-bottom: 4px;
+  margin-bottom: 0.25rem;
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .workflow-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 12px;
-  font-size: 12px;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.75rem;
 }
 
 .workflow-node-list {
   display: grid;
-  gap: 8px;
-  padding: 12px 16px;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
   border: 1px solid hsl(var(--border));
-  border-radius: 8px;
+  border-radius: 0.5rem;
   color: hsl(var(--foreground));
 }
 

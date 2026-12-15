@@ -13,44 +13,52 @@ export const interfaceScaleOptions: InterfaceScale[] = [
   ),
 ];
 
-/** 固定档位按可用上限分段生成，100% 始终可选。 */
+// 按浏览器 CSS 视口计算。自定义上限与自动模式的增长系数相互独立。
+function viewportRatio(width: number, height: number) {
+  if (!Number.isFinite(width) || !Number.isFinite(height)) return 1;
+  return Math.max(1, Math.min(width / 1920, height / 1080));
+}
+
+function percentFloor(scale: number) {
+  return Math.floor(scale * 100 + 1e-8) / 100;
+}
+
+export function customScaleLimit(width: number, height: number) {
+  return percentFloor(viewportRatio(width, height));
+}
+
+/** 保留分段步长，并把末端非整档倍率也提供给用户。 */
 export function availableInterfaceScales(maxScale: number): InterfaceScale[] {
-  const max = Math.max(100, Math.min(400, Math.floor(maxScale * 100 + 1e-8)));
-  let step = 15;
-  if (max <= 200) step = 5;
-  else if (max <= 300) step = 10;
+  const max = Number.isFinite(maxScale)
+    ? Math.max(100, Math.floor(maxScale * 100 + 1e-8))
+    : 100;
+  const step =
+    max <= 200 ? 5 : max <= 300 ? 10 : Math.max(15, Math.ceil(max / 100));
   const result: InterfaceScale[] = [];
-  for (let percent = 100; percent <= max; percent += step) {
+  for (let percent = 100; percent < max; percent += step) {
     result.push(String(percent / 100) as InterfaceScale);
   }
+  result.push(String(max / 100) as InterfaceScale);
   return result;
 }
 
-/** Uses unscaled browser viewport CSS pixels, not physical display resolution. */
 export function resolveInterfaceScale(
   choice: InterfaceScale,
   width: number,
   height: number,
 ): number {
-  if (
-    !Number.isFinite(width) ||
-    !Number.isFinite(height) ||
-    width <= 0 ||
-    height <= 0
-  )
-    return 1;
-  const maxScale =
-    Math.floor(
-      Math.max(1, Math.min(4, width / 1920, height / 1080)) * 100 + 1e-8,
-    ) / 100;
-  return choice === 'auto' ? maxScale : Math.min(Number(choice), maxScale);
+  if (choice === 'auto')
+    return percentFloor(
+      Math.min(2, 1 + (viewportRatio(width, height) - 1) * 0.3),
+    );
+  return Math.max(1, Math.min(Number(choice), customScaleLimit(width, height)));
 }
 
 export function parseInterfaceScale(value: null | string): InterfaceScale {
   if (value === 'auto') return 'auto';
   if (!value || !/^\d+(?:\.\d{1,2})?$/.test(value)) return 'auto';
   const number = Number(value);
-  return number >= 1 && number <= 4 && Math.round(number * 100) % 5 === 0
+  return number >= 1 && Number.isSafeInteger(Math.round(number * 100))
     ? (String(number) as InterfaceScale)
     : 'auto';
 }
@@ -77,10 +85,11 @@ export function readInterfaceScalePreference(
   storage: Storage,
   key: string,
 ): InterfaceScalePreference {
-  const fallback: InterfaceScalePreference = { mode: 'auto', custom: '1' };
+  const fallback: InterfaceScalePreference = { mode: 'off', custom: '1' };
   try {
     const raw = key ? storage.getItem(key) : null;
     if (!raw) return fallback;
+    if (raw === 'auto') return { mode: 'auto', custom: '1' };
     if (raw.startsWith('{')) {
       const parsed = JSON.parse(raw) as Partial<InterfaceScalePreference>;
       const custom = parseInterfaceScale(parsed.custom || '1');

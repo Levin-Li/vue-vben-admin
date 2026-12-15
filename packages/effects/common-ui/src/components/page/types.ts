@@ -9,9 +9,9 @@ export interface PageProps {
   headerClass?: string;
   footerClass?: string;
   /**
-   * Custom height offset value (in pixels) to adjust content area sizing
+   * Height offset in layout pixels or a CSS length (for example 2rem)
    * when used with autoContentHeight
    * @default 0
    */
-  heightOffset?: number;
+  heightOffset?: number | string;
 }

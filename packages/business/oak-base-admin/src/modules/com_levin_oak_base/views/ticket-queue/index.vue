@@ -476,7 +476,7 @@ async function switchEnabled(record: QueueRecord) {
       v-model:open="editing"
       :title="readOnly ? '工单受理小组详情' : '保存工单受理小组'"
       :footer="readOnly ? null : undefined"
-      width="960px"
+      width="60rem"
       :body-style="DEFAULT_CONTENT_MODAL_BODY_STYLE"
       :confirm-loading="saving"
       :mask-closable="false"
@@ -493,10 +493,10 @@ async function switchEnabled(record: QueueRecord) {
         style="
           grid-template-columns: repeat(
             auto-fit,
-            minmax(min(100%, 330px), 1fr)
+            minmax(min(100%, 20.625rem), 1fr)
           );
         "
-        :label-col="{ style: { width: '104px' } }"
+        :label-col="{ style: { width: '6.5rem' } }"
         :wrapper-col="{ flex: 1 }"
       >
         <!-- 新增时选择租户及授权组织；编辑保留原归属。 -->

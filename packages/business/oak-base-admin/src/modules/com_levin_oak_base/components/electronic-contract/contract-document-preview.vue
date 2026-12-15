@@ -294,27 +294,27 @@ onBeforeUnmount(() => {
 <style scoped>
 .contract-document-preview {
   display: grid;
-  gap: 12px;
+  gap: 0.75rem;
 }
 
 .contract-document-preview__toolbar,
 .contract-document-preview__actions {
   align-items: center;
   display: flex;
-  gap: 8px;
+  gap: 0.5rem;
   justify-content: space-between;
 }
 
 .contract-document-preview__page-status {
   color: var(--ant-color-text-secondary);
-  margin-left: 8px;
+  margin-left: 0.5rem;
 }
 
 .contract-document-preview__stage {
   background: var(--ant-color-fill-quaternary);
-  min-height: 360px;
+  min-height: 22.5rem;
   overflow: auto;
-  padding: 16px;
+  padding: 1rem;
   position: relative;
 }
 
@@ -325,7 +325,7 @@ onBeforeUnmount(() => {
 }
 
 .contract-document-preview__document :deep(.docx-wrapper > section.docx) {
-  box-shadow: 0 1px 6px rgb(0 0 0 / 16%);
+  box-shadow: 0 1px 0.375rem rgb(0 0 0 / 16%);
   margin: 0 auto;
   position: relative;
 }
@@ -344,9 +344,9 @@ onBeforeUnmount(() => {
   color: #9f1d1d;
   display: flex;
   flex-direction: column;
-  font-size: 12px;
+  font-size: 0.75rem;
   justify-content: center;
-  min-height: 34px;
+  min-height: 2.125rem;
   pointer-events: none;
   position: absolute;
   text-align: center;
@@ -354,7 +354,7 @@ onBeforeUnmount(() => {
 
 .contract-document-preview__seal small,
 .contract-document-preview__seal em {
-  font-size: 10px;
+  font-size: 0.625rem;
   font-style: normal;
 }
 

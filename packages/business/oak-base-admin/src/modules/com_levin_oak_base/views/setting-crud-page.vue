@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { modalLength } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import { notifyApiErrorOnce } from '@levin/admin-framework/framework-commons/app/api';
 import type { CrudPageConfig } from '@levin/admin-framework/framework-commons/shared/types';
 
@@ -55,7 +56,7 @@ const editValueTitle = computed(() => {
 });
 
 const editValueModalBodyStyle = {
-  maxHeight: 'calc(100vh - 160px)',
+  maxHeight: 'calc(var(--admin-interface-viewport-height, 100vh) - 15rem)',
   overflowY: 'auto' as const,
 };
 
@@ -207,7 +208,7 @@ async function saveEditValue() {
     :mask-closable="false"
     ok-text="保存"
     :title="editValueTitle"
-    :width="config.modalWidth || 'min(82vw, 1480px)'"
+    :width="modalLength(config.modalWidth || 'min(82vw, 92.5rem)')"
     @ok="saveEditValue"
   >
     <div class="setting-edit-value-form">
@@ -226,6 +227,6 @@ async function saveEditValue() {
 .setting-edit-value-form {
   display: grid;
   width: 100%;
-  gap: 8px;
+  gap: 0.5rem;
 }
 </style>

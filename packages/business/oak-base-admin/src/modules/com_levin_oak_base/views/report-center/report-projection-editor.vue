@@ -36,10 +36,10 @@ defineExpose({ ensure: () => { if (props.dataset) ensureFieldIds(props.design, p
   </div>
 </template>
 <style scoped>
-.projection-editor { display: flex; flex-direction: column; gap: 8px; }
-.projection-editor label { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.projection-select { min-width: 220px; }
-.projection-options { display: flex; flex-wrap: wrap; gap: 8px; }
-.projection-note { color: #8190a5; font-size: 12px; }
+.projection-editor { display: flex; flex-direction: column; gap: 0.5rem; }
+.projection-editor label { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
+.projection-select { min-width: 13.75rem; }
+.projection-options { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.projection-note { color: #8190a5; font-size: 0.75rem; }
 .projection-warning { color: #c96d24; }
 </style>

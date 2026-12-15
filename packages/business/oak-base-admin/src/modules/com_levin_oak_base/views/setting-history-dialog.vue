@@ -135,7 +135,7 @@ watch(
     :footer="null"
     :mask-closable="false"
     :title="dialogTitle"
-    width="min(86vw, 1120px)"
+    width="min(86vw, 70rem)"
     @cancel="emit('update:open', false)"
   >
     <Table
@@ -202,7 +202,7 @@ watch(
     :footer="null"
     :mask-closable="false"
     title="历史数据详情"
-    width="min(82vw, 1200px)"
+    width="min(82vw, 75rem)"
   >
     <SettingValueContentField
       v-if="detailRecord"

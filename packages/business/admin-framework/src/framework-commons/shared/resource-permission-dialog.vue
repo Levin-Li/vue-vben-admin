@@ -247,8 +247,8 @@ watch(
     :ok-button-props="{ disabled: saveDisabled }"
     :open="open"
     :title="dialogTitle"
-    :style="{ maxWidth: 'none' }"
-    width="max(1080px, 85vw)"
+    :style="{ maxWidth: 'none', paddingBottom: 0 }"
+    width="min(calc(var(--admin-interface-viewport-width, 100vw) - 2rem), max(67.5rem, calc(var(--admin-interface-viewport-width, 100vw) * 0.85)))"
     destroy-on-close
     @cancel="closeDialog"
     @ok="handleSave"
@@ -257,7 +257,10 @@ watch(
       <Button @click="closeDialog">取消</Button>
     </template>
     <Alert v-if="readOnly" class="mb-4" message="平台公共角色，不可编辑" show-icon type="info" />
-    <div class="max-h-[calc(100vh-220px)] space-y-4 overflow-y-auto pr-2">
+    <div
+      class="space-y-4 overflow-y-auto pr-2"
+      style="max-height: calc(var(--admin-interface-viewport-height, 100vh) - 13.75rem)"
+    >
       <div class="rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600">
         {{ summaryText || `正在加载${subjectLabel}信息...` }}
       </div>

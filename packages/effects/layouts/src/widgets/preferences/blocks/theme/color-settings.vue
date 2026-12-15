@@ -822,7 +822,7 @@ defineExpose({ open });
 
     <Modal
       :title="currentColorSettingsTitle"
-      class="w-[min(640px,calc(100vw-32px))]"
+      class="w-[min(40rem,calc(100vw-2rem))]"
       content-class="px-5 pb-4 pt-1"
       footer-class="border-t px-5 py-3"
     >
@@ -889,8 +889,8 @@ defineExpose({ open });
   border-radius: var(--radius);
   display: flex;
   justify-content: space-between;
-  min-height: 44px;
-  padding: 0 10px;
+  min-height: 2.75rem;
+  padding: 0 0.625rem;
   transition:
     background-color 0.15s ease,
     border-color 0.15s ease;
@@ -908,48 +908,48 @@ defineExpose({ open });
 
 .semantic-color-list {
   display: grid;
-  gap: 8px;
-  margin-top: 8px;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
 }
 
 .color-settings-summary {
   align-items: center;
   display: flex;
-  gap: 6px;
+  gap: 0.375rem;
   justify-content: flex-end;
   margin-left: auto;
   max-width: 48%;
-  min-width: 146px;
+  min-width: 9.125rem;
   text-align: right;
 }
 
 .color-settings-summary > span:last-child {
-  flex: 0 1 74px;
+  flex: 0 1 4.625rem;
   min-width: 0;
 }
 
 .color-settings-preview {
   border: 1px solid hsl(var(--border));
-  border-radius: 6px;
+  border-radius: 0.375rem;
   flex: 0 0 auto;
-  height: 28px;
-  width: 56px;
+  height: 1.75rem;
+  width: 3.5rem;
 }
 
 .color-value-row {
   align-items: center;
   display: grid;
-  gap: 10px;
-  grid-template-columns: minmax(100px, 1fr) 56px minmax(150px, 190px);
+  gap: 0.625rem;
+  grid-template-columns: minmax(6.25rem, 1fr) 3.5rem minmax(9.375rem, 11.875rem);
 }
 
 .color-native-input {
   background: transparent;
   border: 0;
   cursor: pointer;
-  height: 32px;
+  height: 2rem;
   padding: 0;
-  width: 56px;
+  width: 3.5rem;
 }
 
 .color-native-input::-webkit-color-swatch-wrapper {
@@ -958,15 +958,15 @@ defineExpose({ open });
 
 .color-native-input::-webkit-color-swatch {
   border: 1px solid hsl(var(--border));
-  border-radius: 6px;
+  border-radius: 0.375rem;
 }
 
 @media (max-width: 640px) {
   .color-settings-entry {
     align-items: flex-start;
     flex-direction: column;
-    gap: 8px;
-    padding: 10px;
+    gap: 0.5rem;
+    padding: 0.625rem;
   }
 
   .color-settings-summary {
@@ -977,7 +977,7 @@ defineExpose({ open });
 
   .color-value-row {
     align-items: stretch;
-    grid-template-columns: 1fr 56px;
+    grid-template-columns: 1fr 3.5rem;
   }
 
   .color-value-row :deep(input:not([type='color'])) {

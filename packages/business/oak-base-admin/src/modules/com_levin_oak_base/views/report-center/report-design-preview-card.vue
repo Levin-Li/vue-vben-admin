@@ -82,14 +82,14 @@ const chartType = computed(() => ['BAR', 'LINE', 'PIE'].includes(props.component
 .design-tone-lavender { background: linear-gradient(115deg, #eef5ff 0%, #fff 55%, #f5efff 100%); border-color: #d7d0ff; }
 .design-tone-rose { background: linear-gradient(115deg, #fff1f1 0%, #fff 64%, #f9f5ff 100%); border-color: #f2dfe5; }
 .design-tone-amber { background: linear-gradient(115deg, #fff7e6 0%, #fff 65%, #f6fbfb 100%); border-color: #f4dfb7; }
-.design-preview-header { display: flex; flex-flow: row wrap; align-items: center; gap: 10px; }
-.design-preview-title { border-left: 4px solid #7064f5; padding-left: 12px; color: #6258eb; font-size: var(--report-title-size, 16px); }
-.design-local-filters { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; }
-.design-local-filters input { width: 130px; border: 1px solid #d9d9d9; border-radius: 6px; padding: 4px; }
+.design-preview-header { display: flex; flex-flow: row wrap; align-items: center; gap: 0.625rem; }
+.design-preview-title { border-left: 4px solid #7064f5; padding-left: 0.75rem; color: #6258eb; font-size: var(--report-title-size, 1rem); }
+.design-local-filters { display: flex; flex-wrap: wrap; gap: 0.5rem; font-size: 0.75rem; }
+.design-local-filters input { width: 8.125rem; border: 1px solid #d9d9d9; border-radius: 0.375rem; padding: 0.25rem; }
 :global(.dark) .design-tone-lavender, :global(.dark) .design-tone-rose, :global(.dark) .design-tone-amber { background: hsl(var(--card)); border-color: hsl(var(--border)); }
-.design-preview-metric { padding: 24px 0; font-size: 28px; font-weight: 600; }
-.design-preview-empty { padding: 24px 0; color: #8190a5; }
+.design-preview-metric { padding: 1.5rem 0; font-size: 1.75rem; font-weight: 600; }
+.design-preview-empty { padding: 1.5rem 0; color: #8190a5; }
 .design-preview-table-wrap { overflow: auto; }
 .design-preview-table { width: 100%; border-collapse: collapse; text-align: left; }
-.design-preview-table th, .design-preview-table td { border-bottom: 1px solid #e8edf3; padding: 8px; white-space: nowrap; }
+.design-preview-table th, .design-preview-table td { border-bottom: 1px solid #e8edf3; padding: 0.5rem; white-space: nowrap; }
 </style>

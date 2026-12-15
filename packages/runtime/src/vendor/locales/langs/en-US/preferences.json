@@ -153,10 +153,12 @@
   "theme": {
     "title": "Theme",
     "radius": "Radius",
+    "antBodyMin": "Minimum Ant body font size",
+    "antBodyMinTip": "Minimum size for standard Ant Design body text. Captions and custom styles may be smaller.",
     "fontSize": "Base Font Size",
     "fontFamily": "Font",
     "fontFamilyTip": "For example: Inter, Arial, sans-serif",
-    "fontSizeTip": "Adjust the base font size for regular content with real-time preview",
+    "fontSizeTip": "The base size affects text and layout. The pixel estimate reflects the adaptive root size before page scaling.",
     "fontSizeScale": "Font Scales",
     "headingFontSizeScale": "Heading Font Scale",
     "sidebarMenuFontSizeScale": "Sidebar Menu Font Scale",
@@ -164,7 +166,7 @@
     "tabbarFontSizeScale": "Tab Bar Font Scale",
     "breadcrumbFontSizeScale": "Breadcrumb Font Scale",
     "footerFontSizeScale": "Footer Font Scale",
-    "fontSizeScaleTip": "Heading and navigation size = base font size × corresponding scale",
+    "fontSizeScaleTip": "Displayed font size = base font size × interface scale × section scale",
     "light": "Light",
     "dark": "Dark",
     "darkSidebar": "Semi Dark Sidebar",
@@ -225,6 +227,7 @@
     "menuAlignCenter": "Center"
   },
   "footer": {
+    "height": "Footer height",
     "title": "Footer",
     "visible": "Show Footer",
     "fixed": "Fixed at Bottom",

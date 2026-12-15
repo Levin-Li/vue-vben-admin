@@ -7,6 +7,7 @@ import type { ComputedRef, Ref } from 'vue';
 
 import { onBeforeUnmount, onMounted, reactive, ref, watchEffect } from 'vue';
 
+import { interfaceZoom } from '@vben-core/foundation/shared/utils';
 import { unrefElement } from '@vueuse/core';
 
 export function useModalDraggable(
@@ -32,7 +33,10 @@ export function useModalDraggable(
     }
 
     const targetRect = targetRef.value.getBoundingClientRect();
-    const { offsetX, offsetY } = transform;
+    // 先在可视坐标中限制拖动，再换回 transform 使用的布局像素。
+    const zoom = interfaceZoom();
+    const offsetX = transform.offsetX * zoom;
+    const offsetY = transform.offsetY * zoom;
     const targetLeft = targetRect.left;
     const targetTop = targetRect.top;
     const targetWidth = targetRect.width;
@@ -54,9 +58,8 @@ export function useModalDraggable(
       minTop = containerRect.top - targetTop + offsetY;
       maxTop = containerRect.bottom - targetTop - targetHeight + offsetY;
     } else {
-      const docElement = document.documentElement;
-      const clientWidth = docElement.clientWidth;
-      const clientHeight = docElement.clientHeight;
+      const clientWidth = window.innerWidth;
+      const clientHeight = window.innerHeight;
       minLeft = -targetLeft + offsetX;
       minTop = -targetTop + offsetY;
       maxLeft = clientWidth - targetLeft - targetWidth + offsetX;
@@ -70,6 +73,8 @@ export function useModalDraggable(
       moveX = Math.min(Math.max(moveX, minLeft), maxLeft);
       moveY = Math.min(Math.max(moveY, minTop), maxTop);
 
+      moveX /= zoom;
+      moveY /= zoom;
       transform.offsetX = moveX;
       transform.offsetY = moveY;
 

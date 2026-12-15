@@ -368,7 +368,7 @@ describe('layout header extension area', () => {
     });
 
     expect(
-      wrapper.get('[data-testid="header-top-center-extensions"]').classes(),
+      wrapper.get('[data-testid="header-center-content"]').classes(),
     ).toContain('overflow-x-auto');
   });
 

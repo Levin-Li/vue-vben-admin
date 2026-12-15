@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { viewportToLayout } from '@vben-core/foundation/shared/utils';
+
 import 'go-captcha-vue/dist/style.css';
 
 import {
@@ -36,6 +38,7 @@ type TrackOperation = { t: number; type: string; x: number; y: number };
 
 const pathStage = ref<HTMLElement>();
 const captchaContainer = ref<HTMLElement>();
+const pathShell = ref<HTMLElement>();
 const startedAt = ref<number>();
 const operations = ref<TrackOperation[]>([]);
 const submitted = ref(false);
@@ -72,7 +75,7 @@ const sourceViewport = computed(() =>
 const renderedViewport = computed(() =>
   resolveBehaviorCaptchaViewport(
     props.challenge?.payload,
-    Math.max(0, availableCaptchaWidth.value - 2),
+    availableCaptchaWidth.value,
   ),
 );
 
@@ -187,10 +190,19 @@ function begin() {
 }
 
 function updateAvailableCaptchaWidth() {
-  const container = captchaContainer.value;
+  const shell = pathShell.value;
+  const container = shell ?? captchaContainer.value;
+  if (!container) return;
+  // 路径面板自带边框和内边距。clientWidth 已排除边框。
   const width =
-    container?.getBoundingClientRect().width || container?.clientWidth || 0;
-  availableCaptchaWidth.value = width > 0 ? width : 0;
+    container.clientWidth ||
+    viewportToLayout(container.getBoundingClientRect().width);
+  const style = shell && getComputedStyle(shell);
+  const inset = style
+    ? (parseFloat(style.paddingLeft) || 0) +
+      (parseFloat(style.paddingRight) || 0)
+    : 2;
+  availableCaptchaWidth.value = Math.max(0, width - inset);
 }
 
 function restoreDisplayPoint(point: BehaviorCaptchaPoint) {
@@ -447,6 +459,16 @@ const slideEvents = computed(() => ({
   refresh: () => emit('refresh'),
 }));
 
+watch(
+  pathShell,
+  (shell, old) => {
+    if (old) captchaResizeObserver?.unobserve(old);
+    if (shell) captchaResizeObserver?.observe(shell);
+    updateAvailableCaptchaWidth();
+  },
+  { flush: 'post' },
+);
+
 watch(() => props.challenge?.challengeId, resetState, { immediate: true });
 
 onBeforeUnmount(() => {
@@ -464,6 +486,7 @@ onMounted(() => {
   captchaResizeObserver = new ResizeObserver(updateAvailableCaptchaWidth);
   if (captchaContainer.value) {
     captchaResizeObserver.observe(captchaContainer.value);
+    if (pathShell.value) captchaResizeObserver.observe(pathShell.value);
   }
 });
 </script>
@@ -474,7 +497,7 @@ onMounted(() => {
     class="behavior-captcha-card flex justify-center"
     :data-test="`captcha-mode-${challenge?.mode || 'UNSUPPORTED'}`"
   >
-    <div class="behavior-captcha-stage relative min-h-[120px] w-full">
+    <div class="behavior-captcha-stage relative min-h-[7.5rem] w-full min-w-0">
       <div
         v-if="loading || !challenge"
         class="behavior-captcha-loading absolute inset-0 z-10 flex items-center justify-center"
@@ -484,6 +507,7 @@ onMounted(() => {
       </div>
       <div
         v-if="challenge && isPath && pathPayload"
+        ref="pathShell"
         class="behavior-captcha-path-shell border-border bg-card/95 flex flex-col gap-3 rounded-2xl border p-3 shadow-sm"
       >
         <div class="flex items-start justify-between gap-3">
@@ -579,8 +603,8 @@ onMounted(() => {
 :deep(.go-captcha .gc-header > span) {
   flex: 1 1 auto;
   min-width: 0;
-  padding-inline-end: 8px;
-  font-size: 14px;
+  padding-inline-end: 0.5rem;
+  font-size: 0.875rem;
   line-height: 1.5;
   white-space: normal;
   text-align: right;
@@ -609,7 +633,7 @@ onMounted(() => {
     .go-captcha
     .gc-header
 ) {
-  height: 56px;
+  height: 3.5rem;
 }
 
 :deep(
@@ -625,7 +649,7 @@ onMounted(() => {
     img
 ) {
   flex: 0 0 auto;
-  max-height: 56px;
+  max-height: 3.5rem;
 }
 
 :deep(.gc-button-block) {
@@ -657,7 +681,7 @@ onMounted(() => {
 
 .behavior-captcha-path-track {
   fill: none;
-  filter: drop-shadow(0 0 10px rgb(255 255 255 / 0.28));
+  filter: drop-shadow(0 0 0.625rem rgb(255 255 255 / 0.28));
   stroke: rgb(255 255 255 / 0.95);
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -678,14 +702,14 @@ onMounted(() => {
   text-align: center;
   text-shadow:
     0 1px 1px rgb(0 0 0 / 0.3),
-    0 0 12px rgb(255 255 255 / 0.22);
+    0 0 0.75rem rgb(255 255 255 / 0.22);
   user-select: none;
   z-index: 12;
 }
 
 .behavior-captcha-marker {
   align-items: center;
-  border-radius: 9999px;
+  border-radius: 624.9375rem;
   display: inline-flex;
   justify-content: center;
   pointer-events: none;
@@ -697,13 +721,13 @@ onMounted(() => {
 
 .behavior-captcha-marker::after {
   background: rgb(15 23 42 / 0.72);
-  border-radius: 9999px;
+  border-radius: 624.9375rem;
   color: rgb(255 255 255 / 0.94);
   content: attr(data-label);
-  font-size: 12px;
+  font-size: 0.75rem;
   left: 50%;
   line-height: 1;
-  padding: 4px 8px;
+  padding: 0.25rem 0.5rem;
   position: absolute;
   top: var(--marker-label-offset);
   transform: translateX(-50%);
@@ -723,7 +747,7 @@ onMounted(() => {
 
 .behavior-captcha-start-marker span {
   color: hsl(var(--primary));
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 700;
 }
 
@@ -735,9 +759,9 @@ onMounted(() => {
     rgb(226 232 240 / 0.98)
   );
   border: 2px solid rgb(255 255 255 / 0.96);
-  border-radius: 9999px;
+  border-radius: 624.9375rem;
   box-shadow:
-    0 8px 24px rgb(15 23 42 / 0.25),
+    0 0.5rem 1.5rem rgb(15 23 42 / 0.25),
     0 0 0 4px rgb(255 255 255 / 0.22);
   cursor: grab;
   position: absolute;

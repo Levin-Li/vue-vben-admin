@@ -421,9 +421,12 @@ export default {
     'postcss-preset-env': {},
     tailwindcss: { config: tailwindConfig },
     'tailwindcss/nesting': {},
+    '@levin/admin-framework/postcss-design-rem': {},
   },
 };
 ```
+
+构建九个界面包后运行 `pnpm run check:design-rem-consumer`，核对实际 tarball、宿主编译和[界面缩放接入说明](../packages/business/admin-framework/docs/interface-scale.md)。
 
 ## 批次发布记录
 

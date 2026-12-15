@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import { useEffectiveRootFontSize } from '@vben-core/foundation/composables';
+import { getConfiguredModalMaxWidthPx, modalLength, toFixedPx, interfaceZoom } from './design-scale';
 import {
   computed,
   onBeforeUnmount,
@@ -58,7 +60,7 @@ const props = withDefaults(
     modalStyle: undefined,
     modelValue: undefined,
     loading: false,
-    modalWidth: 'min(80vw, 1120px)',
+    modalWidth: 'min(80vw, 70rem)',
     schema: () => ({}),
     title: 'JSON',
   },
@@ -84,29 +86,8 @@ function syncViewportSize() {
     return;
   }
 
-  viewportWidth.value = window.innerWidth;
-  viewportHeight.value = window.innerHeight;
-}
-
-function getConfiguredModalMaxWidthPx(configuredWidth?: number | string) {
-  if (typeof configuredWidth === 'number' && Number.isFinite(configuredWidth)) {
-    return configuredWidth;
-  }
-
-  if (typeof configuredWidth !== 'string') {
-    return undefined;
-  }
-
-  const widthText = configuredWidth.trim();
-  const pixelMatches = [...widthText.matchAll(/(\d+(?:\.\d+)?)px/g)];
-  const lastPixelMatch = pixelMatches.at(-1);
-
-  if (!lastPixelMatch) {
-    return undefined;
-  }
-
-  const width = Number(lastPixelMatch[1]);
-  return Number.isFinite(width) ? width : undefined;
+  viewportWidth.value = window.innerWidth / interfaceZoom();
+  viewportHeight.value = window.innerHeight / interfaceZoom();
 }
 
 function cloneObjectValue(value: any) {
@@ -156,8 +137,9 @@ const formValid = computed(
   () => runtimeValid.value && Object.keys(fieldErrors.value).length === 0,
 );
 watch(formValid, (valid) => emit('validity', valid), { immediate: true });
+const effectiveFontSize = useEffectiveRootFontSize();
 const modalAvailableWidth = computed(() => {
-  const configuredWidth = getConfiguredModalMaxWidthPx(props.modalWidth);
+  const configuredWidth = getConfiguredModalMaxWidthPx(props.modalWidth, effectiveFontSize.value);
   const viewportLimit = viewportWidth.value > 0 ? viewportWidth.value * 0.8 : 0;
   const configuredLimit = configuredWidth ?? (viewportLimit || 1120);
 
@@ -177,7 +159,7 @@ const popupColumnCount = computed(() => {
 const popupGridStyle = computed(() => ({
   gridTemplateColumns: `repeat(${popupColumnCount.value}, minmax(0, 1fr))`,
   margin: '0 auto',
-  maxWidth: `${getFormGridContentMaxWidth(popupColumnCount.value)}px`,
+  maxWidth: toFixedPx(getFormGridContentMaxWidth(popupColumnCount.value)),
   width: '100%',
 }));
 const contentModalStyle = computed(() => ({
@@ -289,7 +271,7 @@ function getFieldItemStyle(field: {
 }) {
   return {
     gridColumn: isWideField(field) ? '1 / -1' : undefined,
-    paddingLeft: `${field.level * 16}px`,
+    paddingLeft: toFixedPx(field.level * 16),
   };
 }
 
@@ -329,11 +311,13 @@ watch(fields, () => {
 onMounted(() => {
   syncViewportSize();
   window.addEventListener('resize', syncViewportSize);
+  window.addEventListener('admin-interface-scale-change', syncViewportSize);
 });
 
 onBeforeUnmount(() => {
   if (typeof window !== 'undefined') {
     window.removeEventListener('resize', syncViewportSize);
+  window.removeEventListener('admin-interface-scale-change', syncViewportSize);
   }
 });
 </script>
@@ -378,7 +362,7 @@ onBeforeUnmount(() => {
             class="crud-json-schema-form-section crud-json-schema-form-full"
             :style="{
               gridColumn: '1 / -1',
-              paddingLeft: `${field.level * 16}px`,
+              paddingLeft: toFixedPx(field.level * 16),
             }"
           >
             <div class="text-sm font-medium">{{ field.label }}</div>
@@ -504,7 +488,7 @@ onBeforeUnmount(() => {
       :ok-button-props="{ disabled: !formValid }"
       :style="contentModalStyle"
       :title="modalTitle"
-      :width="modalWidth"
+      :width="modalLength(modalWidth)"
       @ok="handleOk"
     >
       <JsonSchemaRuntimeForm
@@ -525,7 +509,7 @@ onBeforeUnmount(() => {
               class="crud-json-schema-form-section crud-json-schema-form-full"
               :style="{
                 gridColumn: '1 / -1',
-                paddingLeft: `${field.level * 16}px`,
+                paddingLeft: toFixedPx(field.level * 16),
               }"
             >
               <div class="text-sm font-medium">{{ field.label }}</div>
@@ -653,7 +637,7 @@ onBeforeUnmount(() => {
 .crud-json-schema-form-field {
   display: flex;
   width: 100%;
-  gap: 8px;
+  gap: 0.5rem;
 }
 
 .crud-json-schema-form-field--inline {
@@ -667,13 +651,13 @@ onBeforeUnmount(() => {
 .crud-json-schema-form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 16px;
-  row-gap: 4px;
+  column-gap: 1rem;
+  row-gap: 0.25rem;
   width: 100%;
 }
 
 .crud-json-schema-form-field--inline .crud-json-schema-form-grid {
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
 }
 
 .crud-json-schema-form-item {
@@ -682,7 +666,7 @@ onBeforeUnmount(() => {
 }
 
 .crud-json-schema-form-grid :deep(.ant-form-item) {
-  margin-bottom: 12px;
+  margin-bottom: 0.75rem;
 }
 
 .crud-json-schema-form-full {
@@ -690,10 +674,10 @@ onBeforeUnmount(() => {
 }
 
 .crud-json-schema-form-section {
-  margin-bottom: 12px;
+  margin-bottom: 0.75rem;
   border-left: 2px solid hsl(var(--border));
-  padding-top: 2px;
-  padding-bottom: 2px;
+  padding-top: 0.125rem;
+  padding-bottom: 0.125rem;
 }
 
 @media (max-width: 900px) {

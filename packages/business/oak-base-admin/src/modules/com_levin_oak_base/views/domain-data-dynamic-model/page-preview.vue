@@ -86,7 +86,7 @@ const row = computed(() =>
     layout="vertical"
     class="grid gap-x-4"
     style="
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.75rem), 1fr));
     "
   >
     <Form.Item

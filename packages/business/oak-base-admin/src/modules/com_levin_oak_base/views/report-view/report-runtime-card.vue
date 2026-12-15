@@ -28,7 +28,7 @@ const rows = computed(() => (result.value?.rows || []).map((row, index) => ({
   key: index, ...Object.fromEntries(row.map((value, column) => [`c${column}`, value ?? '—'])),
 })));
 const chartHeight = computed(() => {
-  if (props.layout === 'GRID' && props.component.heightMode !== 'FIXED') return '260px';
+  if (props.layout === 'GRID' && props.component.heightMode !== 'FIXED') return '16.25rem';
   const total = props.layout === 'GRID' ? props.component.position.height * 52 - 12 : props.component.position.height;
   return `${Math.max(120, Math.min(360, total - 100))}px`;
 });
@@ -83,24 +83,24 @@ function rangeValue(key: string): [string, string] | undefined {
 <style scoped>
 .report-card { position: relative; min-width: 0; overflow: auto; }
 .report-card-auto { overflow: visible; }
-.report-card-header { display: flex; flex-flow: row wrap; align-items: center; gap: 10px; }
-.report-card-title { border-left: 4px solid #7064f5; padding-left: 12px; color: #6258eb; font-size: var(--report-title-size, 16px); }
-.report-local-parameters { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
-.report-local-parameters label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; }
-.report-local-parameters :deep(.ant-select), .report-local-parameters :deep(.ant-picker), .report-local-parameters :deep(input) { min-width: 120px; }
-.report-card-actions { display: flex; gap: 4px; margin-left: auto; }
-.report-icon-button { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 4px; background: transparent; color: #6258eb; cursor: pointer; opacity: 0; }
+.report-card-header { display: flex; flex-flow: row wrap; align-items: center; gap: 0.625rem; }
+.report-card-title { border-left: 4px solid #7064f5; padding-left: 0.75rem; color: #6258eb; font-size: var(--report-title-size, 1rem); }
+.report-local-parameters { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-width: 0; }
+.report-local-parameters label { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; font-size: 0.75rem; }
+.report-local-parameters :deep(.ant-select), .report-local-parameters :deep(.ant-picker), .report-local-parameters :deep(input) { min-width: 7.5rem; }
+.report-card-actions { display: flex; gap: 0.25rem; margin-left: auto; }
+.report-icon-button { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border: 0; border-radius: 0.25rem; background: transparent; color: #6258eb; cursor: pointer; opacity: 0; }
 .report-card:hover .report-icon-button, .report-card:focus-within .report-icon-button, .report-icon-button[aria-expanded='true'] { opacity: 1; }
 @media (hover: none) { .report-icon-button { opacity: 1; } }
 .report-icon-button:hover, .report-icon-button:focus-visible, .report-icon-button[aria-expanded='true'] { background: rgb(98 88 235 / 12%); }
 .report-icon-button:disabled { opacity: .45; cursor: default; }
-.report-icon-button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.report-icon-button svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .report-tone-lavender { background: linear-gradient(115deg, #eef5ff 0%, #fff 55%, #f5efff 100%); border-color: #d7d0ff; }
 .report-tone-rose { background: linear-gradient(115deg, #fff1f1 0%, #fff 64%, #f9f5ff 100%); border-color: #f2dfe5; }
 .report-tone-amber { background: linear-gradient(115deg, #fff7e6 0%, #fff 65%, #f6fbfb 100%); border-color: #f4dfb7; }
 :global(.dark) .report-tone-lavender, :global(.dark) .report-tone-rose, :global(.dark) .report-tone-amber { background: hsl(var(--card)); border-color: hsl(var(--border)); }
 :global(.dark) .report-card-title { color: #b5acff; }
-.report-metric { font-size: 36px; font-weight: 600; letter-spacing: -0.03em; }
-.report-data-details, .report-hint { margin-top: 8px; }
-.report-hint { color: hsl(var(--muted-foreground)); font-size: 12px; }
+.report-metric { font-size: 2.25rem; font-weight: 600; letter-spacing: -0.03em; }
+.report-data-details, .report-hint { margin-top: 0.5rem; }
+.report-hint { color: hsl(var(--muted-foreground)); font-size: 0.75rem; }
 </style>

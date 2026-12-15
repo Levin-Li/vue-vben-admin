@@ -344,6 +344,6 @@ onActivated(() => {
 </template>
 
 <style scoped>
-.review-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
-.history-hint { color: var(--ant-color-text-secondary, #6b7280); margin-bottom: 12px; }
+.review-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.75rem; }
+.history-hint { color: var(--ant-color-text-secondary, #6b7280); margin-bottom: 0.75rem; }
 </style>

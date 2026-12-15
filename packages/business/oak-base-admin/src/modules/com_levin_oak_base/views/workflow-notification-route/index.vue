@@ -1468,7 +1468,7 @@ onMounted(() => {
       v-model:open="opened"
       :title="readOnly ? '通知渠道详情' : '通知渠道配置'"
       :footer="readOnly ? null : undefined"
-      width="960px"
+      width="60rem"
       :body-style="DEFAULT_CONTENT_MODAL_BODY_STYLE"
       :confirm-loading="busy"
       :mask-closable="false"
@@ -1486,10 +1486,10 @@ onMounted(() => {
         style="
           grid-template-columns: repeat(
             auto-fit,
-            minmax(min(100%, 400px), 1fr)
+            minmax(min(100%, 25rem), 1fr)
           );
         "
-        :label-col="{ style: { width: '128px' } }"
+        :label-col="{ style: { width: '8rem' } }"
         :wrapper-col="{ flex: 1 }"
       >
         <div
@@ -1497,7 +1497,7 @@ onMounted(() => {
           style="
             grid-template-columns: repeat(
               auto-fit,
-              minmax(min(100%, 400px), 1fr)
+              minmax(min(100%, 25rem), 1fr)
             );
           "
         >
@@ -1744,7 +1744,7 @@ onMounted(() => {
               style="
                 grid-template-columns: repeat(
                   auto-fit,
-                  minmax(min(100%, 400px), 1fr)
+                  minmax(min(100%, 25rem), 1fr)
                 );
               "
             >

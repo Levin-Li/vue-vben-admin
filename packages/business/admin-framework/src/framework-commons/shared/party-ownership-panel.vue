@@ -134,11 +134,11 @@ defineExpose({ collectChanges, markCommitted });
 
 <style scoped>
 .party-ownership-panel { display: grid; }
-.party-ownership-group { padding: 16px 0; }
+.party-ownership-group { padding: 1rem 0; }
 .party-ownership-group:first-of-type { padding-top: 0; }
 .party-ownership-group:last-of-type { padding-bottom: 0; }
 .party-ownership-group + .party-ownership-group { border-top: 1px solid hsl(var(--border)); }
-.party-ownership-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-.party-ownership-fields label { display: grid; gap: 6px; min-width: 0; }
+.party-ownership-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(13.75rem, 1fr)); gap: 0.75rem; }
+.party-ownership-fields label { display: grid; gap: 0.375rem; min-width: 0; }
 .party-ownership-empty { color: hsl(var(--muted-foreground)); }
 </style>

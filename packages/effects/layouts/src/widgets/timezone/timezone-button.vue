@@ -80,6 +80,6 @@ const handleClick = () => {
 
 <style scoped>
 .timezone-container {
-  padding-left: 20px;
+  padding-left: 1.25rem;
 }
 </style>

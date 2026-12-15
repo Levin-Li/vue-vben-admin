@@ -62,7 +62,7 @@ onMounted(() => void loadSelector());
     v-if="visible"
     v-model:value="selectedDomainId"
     allow-clear
-    class="min-w-[220px]"
+    class="min-w-[13.75rem]"
     :loading="loading"
     :options="options"
     placeholder="请选择平台领域"

@@ -37,7 +37,8 @@ describe('本地菜单收藏', () => {
     const menuItem = document.createElement('div');
     let height = 42;
     menuItem.className = 'vben-menu-item';
-    menuItem.getBoundingClientRect = () => ({ height }) as DOMRect;
+    Object.defineProperty(menuItem, 'offsetHeight', { get: () => height });
+    menuItem.getBoundingClientRect = () => ({ height: height * 4 }) as DOMRect;
     sidebar.append(container, menuItem);
     document.body.append(sidebar);
     const wrapper = mount(LocalFavorites, {

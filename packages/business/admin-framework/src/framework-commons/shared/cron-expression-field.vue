@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { modalLength } from './design-scale';
 import { computed, reactive, ref, watch } from 'vue';
 
 import { Button, Input, Modal, Radio, Select } from 'ant-design-vue';
@@ -64,7 +65,7 @@ const props = withDefaults(
   }>(),
   {
     disabled: false,
-    modalWidth: 'min(80vw, 980px)',
+    modalWidth: 'min(80vw, 61.25rem)',
     placeholder: '点击编辑 Cron 表达式',
     title: 'Cron 表达式',
   },
@@ -398,7 +399,7 @@ watch(
       :ok-button-props="okButtonProps"
       :style="contentModalStyle"
       :title="modalTitle"
-      :width="modalWidth"
+      :width="modalLength(modalWidth)"
       @ok="handleOk"
     >
       <div class="cron-editor">
@@ -516,20 +517,20 @@ watch(
 .cron-editor {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 1rem;
 }
 
 .cron-editor-presets {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 0.5rem;
 }
 
 .cron-editor-warning,
 .cron-editor-errors {
-  padding: 8px 12px;
-  border-radius: 6px;
-  font-size: 13px;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.375rem;
+  font-size: 0.8125rem;
   line-height: 1.6;
 }
 
@@ -548,24 +549,24 @@ watch(
 .cron-editor-segments {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 0.75rem;
 }
 
 .cron-editor-segment {
   display: grid;
-  grid-template-columns: minmax(76px, 0.28fr) minmax(0, 1fr);
+  grid-template-columns: minmax(4.75rem, 0.28fr) minmax(0, 1fr);
   align-items: start;
-  gap: 10px;
+  gap: 0.625rem;
   min-width: 0;
-  padding: 10px;
+  padding: 0.625rem;
   border: 1px solid hsl(var(--border));
-  border-radius: 8px;
+  border-radius: 0.5rem;
 }
 
 .cron-editor-segment-title {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 0.125rem;
   min-width: 0;
   font-weight: 500;
 }
@@ -581,26 +582,26 @@ watch(
   grid-column: 2;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 0.375rem;
   min-width: 0;
 }
 
 .cron-editor-number-select {
-  width: 72px;
+  width: 4.5rem;
 }
 
 .cron-editor-specific-select {
-  min-width: 180px;
+  min-width: 11.25rem;
 }
 
 .cron-editor-preview {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 0.75rem;
   min-width: 0;
-  padding: 10px 12px;
+  padding: 0.625rem 0.75rem;
   border: 1px solid hsl(var(--border));
-  border-radius: 8px;
+  border-radius: 0.5rem;
   background: hsl(var(--muted) / 45%);
 }
 

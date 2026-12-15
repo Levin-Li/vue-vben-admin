@@ -342,17 +342,17 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
 <style scoped>
 .report-runtime {
   min-height: 100%;
-  padding: 12px;
+  padding: 0.75rem;
   background-size: cover;
   background-position: center;
 }
 .report-parameters {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 0.75rem;
   align-items: end;
-  margin-bottom: 20px;
-  padding: 16px;
+  margin-bottom: 1.25rem;
+  padding: 1rem;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius);
   background: hsl(var(--card));
@@ -362,32 +362,32 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
 .report-parameters label {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  min-width: 160px;
+  gap: 0.3125rem;
+  min-width: 10rem;
 }
 .report-parameters label.is-horizontal { flex-direction: row; align-items: center; }
 .report-refresh {
   margin-left: auto;
 }
 .report-actions:empty { display: none; }
-.report-actions:not(:empty) { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+.report-actions:not(:empty) { display: flex; justify-content: flex-end; margin-bottom: 0.75rem; }
 .report-grid {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  grid-auto-rows: minmax(40px, auto);
-  gap: 12px;
+  grid-auto-rows: minmax(2.5rem, auto);
+  gap: 0.75rem;
 }
 .report-canvas {
   position: relative;
   overflow: auto;
 }
-.report-export-field { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; }
-.report-layout-tree { display: flex; flex-direction: column; gap: 12px; }
-.report-legacy-rows { display: flex; flex-direction: column; gap: 12px; }
-.report-legacy-row { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: start; gap: 12px; }
+.report-export-field { display: flex; justify-content: space-between; align-items: center; padding: 0.25rem 0; }
+.report-layout-tree { display: flex; flex-direction: column; gap: 0.75rem; }
+.report-legacy-rows { display: flex; flex-direction: column; gap: 0.75rem; }
+.report-legacy-row { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: start; gap: 0.75rem; }
 @media (max-width: 700px) {
   .report-runtime {
-    padding: 16px;
+    padding: 1rem;
   }
   .report-grid {
     display: flex;

@@ -12,7 +12,7 @@ function renderHeaderMarker(title: string, description: string) {
     {
       'aria-label': `${title}：${description}`,
       class:
-        'flex h-7 max-w-[120px] items-center rounded border border-border bg-muted/50 px-2 text-[11px] font-medium text-muted-foreground shadow-sm',
+        'flex h-7 max-w-[7.5rem] items-center rounded border border-border bg-muted/50 px-2 text-[0.6875rem] font-medium text-muted-foreground shadow-sm',
       title: `${title}：${description}`,
     },
     [

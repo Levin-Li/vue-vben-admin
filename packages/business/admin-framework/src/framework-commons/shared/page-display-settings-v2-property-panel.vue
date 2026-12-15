@@ -476,11 +476,11 @@ function scriptLabel(expression?: string) {
 .page-display-v2-property-form {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 16px;
+  gap: 0 1rem;
 }
 
 .page-display-v2-property-form :deep(.ant-form-item) {
-  flex: 1 1 calc(50% - 8px);
+  flex: 1 1 calc(50% - 0.5rem);
   min-width: min-content;
   max-width: 100%;
 }
@@ -490,13 +490,13 @@ function scriptLabel(expression?: string) {
 }
 
 .page-display-v2-property-form :deep(.ant-form-item-control) {
-  min-width: 140px;
+  min-width: 8.75rem;
   inline-size: 0;
 }
 
 .page-display-v2-property-form :deep(.ant-form-item-label) {
-  min-width: 84px;
-  padding-inline-end: 8px;
+  min-width: 5.25rem;
+  padding-inline-end: 0.5rem;
   white-space: nowrap;
 }
 

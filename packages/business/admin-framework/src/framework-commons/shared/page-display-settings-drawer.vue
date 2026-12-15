@@ -422,14 +422,14 @@ function isGroupableView(view: View): view is GroupView {
 
 function getFieldConfigGridTemplate(view: View) {
   return view === 'list'
-    ? '66px 110px 190px 120px 124px 124px 124px 120px 200px 200px 100px'
+    ? '4.125rem 6.875rem 11.875rem 7.5rem 7.75rem 7.75rem 7.75rem 7.5rem 12.5rem 12.5rem 6.25rem'
     : view === 'detail'
-      ? '66px 160px 190px 170px 160px 150px 200px 60px 100px 220px 200px'
+      ? '4.125rem 10rem 11.875rem 10.625rem 10rem 9.375rem 12.5rem 3.75rem 6.25rem 13.75rem 12.5rem'
       : view === 'query'
         ? // 查询表单额外包含“标题展示”控件，互斥项必须占独立第十二列而不能折到下一行。
-          '52px 120px 150px 170px 160px 160px 220px 220px 220px 220px 200px 200px'
+          '3.25rem 7.5rem 9.375rem 10.625rem 10rem 10rem 13.75rem 13.75rem 13.75rem 13.75rem 12.5rem 12.5rem'
         : // 查询、新增和编辑视图的状态组、角色与关联选择器需要保持完整操作宽度；窄视口由外层横向滚动承载。
-          '52px 120px 150px 170px 160px 160px 220px 220px 220px 220px 200px';
+          '3.25rem 7.5rem 9.375rem 10.625rem 10rem 10rem 13.75rem 13.75rem 13.75rem 13.75rem 12.5rem';
 }
 
 function getAllowedFields(view: Exclude<View, 'list'>) {
@@ -1795,12 +1795,12 @@ onUnmounted(() => {
 <template>
   <Drawer
     :open="open"
-    width="min(90vw, 1800px)"
+    width="min(calc(var(--admin-interface-viewport-width, 100vw) * 0.9), 112.5rem)"
     :body-style="{
       display: 'flex',
       flexDirection: 'column',
       overflow: 'hidden',
-      paddingTop: '12px',
+      paddingTop: '0.75rem',
     }"
     :mask-closable="false"
     @close="requestClose"
@@ -1811,7 +1811,7 @@ onUnmounted(() => {
         :record="settingRecord"
       />
     </template>
-    <div class="mb-1 grid grid-cols-4 gap-3 px-3 py-[3px]">
+    <div class="mb-1 grid grid-cols-4 gap-3 px-3 py-[0.1875rem]">
       <Tooltip :title="scopeMatchTooltip">
         <Input :value="code" disabled addon-before="设置项编码" />
       </Tooltip>
@@ -1972,7 +1972,7 @@ onUnmounted(() => {
                 <Form.Item label="弹窗最大宽度" class="mb-0">
                   <Input
                     v-model:value="formHolder(view as FormView).modalMaxWidth"
-                    class="w-[90px]"
+                    class="w-[5.625rem]"
                     placeholder="80vw"
                   />
                 </Form.Item>
@@ -1983,7 +1983,7 @@ onUnmounted(() => {
                 <Form.Item label="弹窗最大高度" class="mb-0">
                   <Input
                     v-model:value="formHolder(view as FormView).modalMaxHeight"
-                    class="w-[90px]"
+                    class="w-[5.625rem]"
                     placeholder="70vh"
                   />
                 </Form.Item>
@@ -1999,7 +1999,7 @@ onUnmounted(() => {
                     "
                     :options="crudInitialModeOptions"
                     aria-label="首次填写模式"
-                    class="w-[120px]"
+                    class="w-[7.5rem]"
                     @update:value="
                       setInitialMode(
                         view as FormView,
@@ -2102,7 +2102,7 @@ onUnmounted(() => {
                   ></span>
                 </Tooltip>
                 <div
-                  class="page-display-settings-fixed-cell page-display-settings-fixed-header-cell bg-primary-background-lightest sticky left-[86px] z-30"
+                  class="page-display-settings-fixed-cell page-display-settings-fixed-header-cell bg-primary-background-lightest sticky left-[5.375rem] z-30"
                 >
                   <Tooltip title="当前配置所对应的数据字段。">
                     <span>字段</span>
@@ -2255,7 +2255,7 @@ onUnmounted(() => {
                     <Input
                       v-model:value="rowGroup.group.title"
                       placeholder="分组标题"
-                      class="w-[210px]"
+                      class="w-[13.125rem]"
                     />
                     <div class="flex flex-wrap items-center gap-2">
                       <Tooltip
@@ -2265,7 +2265,7 @@ onUnmounted(() => {
                       </Tooltip>
                       <Select
                         v-model:value="rowGroup.group.defaultExpandedRows"
-                        class="w-[160px]"
+                        class="w-[10rem]"
                         :options="[
                           { label: '展开所有字段', value: 'all' },
                           { label: '1 行', value: 1 },
@@ -2283,7 +2283,7 @@ onUnmounted(() => {
                       <span class="text-sm">分组展示样式</span>
                       <Select
                         v-model:value="rowGroup.group.displayStyle"
-                        class="w-[120px]"
+                        class="w-[7.5rem]"
                         :options="[
                           { label: '默认', value: 'divider' },
                           { label: '卡片', value: 'card' },
@@ -2296,7 +2296,7 @@ onUnmounted(() => {
                         :loading="roleVisibilityLoading"
                         :options="roleVisibilityOptions"
                         placeholder="分组可见角色"
-                        class="min-w-[180px]"
+                        class="min-w-[11.25rem]"
                         @focus="loadRoleVisibilityOptions"
                         @dropdown-visible-change="
                           (open) => open && loadRoleVisibilityOptions()
@@ -2419,7 +2419,7 @@ onUnmounted(() => {
                   <div
                     :class="
                       view === 'list'
-                        ? 'page-display-settings-fixed-body-cell page-display-settings-fixed-field-cell page-display-settings-fixed-cell sticky left-[86px] z-10'
+                        ? 'page-display-settings-fixed-body-cell page-display-settings-fixed-field-cell page-display-settings-fixed-cell sticky left-[5.375rem] z-10'
                         : ''
                     "
                   >
@@ -2541,7 +2541,7 @@ onUnmounted(() => {
                       "
                       checked-children="展示"
                       un-checked-children="不展示"
-                      class="w-[57px] min-w-[57px]"
+                      class="w-[3.5625rem] min-w-[3.5625rem]"
                       @change="
                         (value) =>
                           ((row as CrudPageDisplayHeaderConfig).visible!.mode =
@@ -2668,7 +2668,7 @@ onUnmounted(() => {
                       :checked="!row.hidden"
                       checked-children="展示"
                       un-checked-children="不展示"
-                      class="w-[57px] min-w-[57px]"
+                      class="w-[3.5625rem] min-w-[3.5625rem]"
                       @change="(value) => (row.hidden = !value)"
                     />
                     <Tooltip title="编写脚本决定字段是否展示。">
@@ -2692,7 +2692,7 @@ onUnmounted(() => {
                       mode="multiple"
                       :options="fieldOptions"
                       placeholder="依赖显示项"
-                      class="min-w-[160px]"
+                      class="min-w-[10rem]"
                       @update:value="
                         (value) => setDependencyKeys(row, value as string[])
                       "
@@ -2702,7 +2702,7 @@ onUnmounted(() => {
                       mode="multiple"
                       :options="fieldOptions"
                       placeholder="互斥项"
-                      class="min-w-[140px]"
+                      class="min-w-[8.75rem]"
                       @update:value="
                         (value) => setExclusiveKeys(row, value as string[])
                       "
@@ -2758,7 +2758,7 @@ onUnmounted(() => {
                   </Tooltip>
                 </div>
                 <div
-                  class="page-display-settings-fixed-body-cell page-display-settings-fixed-cell sticky left-[86px] z-10 flex items-center"
+                  class="page-display-settings-fixed-body-cell page-display-settings-fixed-cell sticky left-[5.375rem] z-10 flex items-center"
                 >
                   <Tag color="blue">{{ action.label }}</Tag>
                 </div>
@@ -2809,7 +2809,7 @@ onUnmounted(() => {
                   :checked="action.visible?.mode !== 'hidden'"
                   checked-children="展示"
                   un-checked-children="隐藏"
-                  class="w-[57px] min-w-[57px]"
+                  class="w-[3.5625rem] min-w-[3.5625rem]"
                   @update:checked="
                     (value) =>
                       (action.visible = {
@@ -2834,7 +2834,7 @@ onUnmounted(() => {
                   :loading="roleVisibilityLoading"
                   :options="roleVisibilityOptions"
                   placeholder="可见角色"
-                  class="min-w-[200px]"
+                  class="min-w-[12.5rem]"
                   @focus="loadRoleVisibilityOptions"
                   @dropdown-visible-change="
                     (open) => open && loadRoleVisibilityOptions()
@@ -2960,7 +2960,7 @@ onUnmounted(() => {
 
 .page-display-settings-field-row :deep(.ant-radio-button-wrapper) {
   min-width: 0;
-  padding-inline: 8px;
+  padding-inline: 0.5rem;
   text-align: center;
   white-space: nowrap;
 }

@@ -120,7 +120,7 @@ watch(
     <div
       class="grid gap-3"
       style="
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.875rem), 1fr));
       "
     >
       <Form.Item label="关联对象"

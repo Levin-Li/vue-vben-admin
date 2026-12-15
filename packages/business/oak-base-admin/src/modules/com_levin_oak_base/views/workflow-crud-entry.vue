@@ -308,7 +308,7 @@ onBeforeUnmount(() => {
   <Drawer
     :open="!!selected"
     title="业务流程与历史"
-    width="min(900px, 95vw)"
+    width="min(56.25rem, 95vw)"
     @close="close"
   >
     <template v-if="selected">

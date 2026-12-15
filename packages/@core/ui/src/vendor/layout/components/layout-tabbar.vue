@@ -3,6 +3,8 @@ import type { CSSProperties } from 'vue';
 
 import { computed } from 'vue';
 
+import { toDesignRem, toFixedPx } from '@vben-core/foundation/shared/utils';
+
 interface Props {
   /** 背景色 */
   backgroundColor?: string;
@@ -80,22 +82,22 @@ const style = computed((): CSSProperties => {
   const horizontalMargin = marginLeft + marginRight;
   return {
     backgroundColor,
-    borderBottomLeftRadius: `${radiusBottomLeft}px`,
-    borderBottomRightRadius: `${radiusBottomRight}px`,
+    borderBottomLeftRadius: toDesignRem(radiusBottomLeft),
+    borderBottomRightRadius: toDesignRem(radiusBottomRight),
     borderColor: 'hsl(var(--border))',
-    borderLeftWidth: `${borderLeftWidth}px`,
-    borderRightWidth: `${borderRightWidth}px`,
+    borderLeftWidth: toFixedPx(borderLeftWidth),
+    borderRightWidth: toFixedPx(borderRightWidth),
     borderStyle: 'solid',
-    borderTopLeftRadius: `${radiusTopLeft}px`,
-    borderTopRightRadius: `${radiusTopRight}px`,
-    borderTopWidth: `${borderTopWidth}px`,
-    borderBottomWidth: `${borderBottomWidth}px`,
-    height: `${height}px`,
-    marginBottom: `${marginBottom}px`,
-    marginLeft: `${layoutMarginLeft + marginLeft}px`,
-    marginRight: `${marginRight}px`,
-    marginTop: `${marginTop}px`,
-    width: `calc(100% - ${layoutWidthOffset + horizontalMargin}px)`,
+    borderTopLeftRadius: toDesignRem(radiusTopLeft),
+    borderTopRightRadius: toDesignRem(radiusTopRight),
+    borderTopWidth: toFixedPx(borderTopWidth),
+    borderBottomWidth: toFixedPx(borderBottomWidth),
+    height: toDesignRem(height),
+    marginBottom: toDesignRem(marginBottom),
+    marginLeft: toDesignRem(layoutMarginLeft + marginLeft),
+    marginRight: toDesignRem(marginRight),
+    marginTop: toDesignRem(marginTop),
+    width: `calc(100% - ${toDesignRem(layoutWidthOffset + horizontalMargin)})`,
   };
 });
 </script>

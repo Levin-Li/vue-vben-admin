@@ -324,7 +324,7 @@ onMounted(async () => {
 <style scoped>
 .rule-editor {
   display: grid;
-  gap: 12px;
+  gap: 0.75rem;
   width: 100%;
 }
 .rule-full {
@@ -333,7 +333,7 @@ onMounted(async () => {
 .entity-add-row,
 .entity-heading {
   display: flex;
-  gap: 8px;
+  gap: 0.5rem;
   align-items: center;
 }
 .entity-heading {
@@ -341,36 +341,36 @@ onMounted(async () => {
 }
 .entity-card {
   display: grid;
-  gap: 8px;
-  padding: 12px;
+  gap: 0.5rem;
+  padding: 0.75rem;
   border: 1px solid var(--ant-color-border, #d9d9d9);
-  border-radius: 8px;
+  border-radius: 0.5rem;
 }
 .entity-class {
   color: var(--ant-color-text-secondary, #666);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .field-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 0.5rem;
 }
 .rule-card {
   min-width: 0;
-  padding: 8px;
+  padding: 0.5rem;
   overflow-x: auto;
   border: 1px solid var(--ant-color-border, #d9d9d9);
-  border-radius: 8px;
+  border-radius: 0.5rem;
 }
 .rule-line {
   display: flex;
-  gap: 6px;
+  gap: 0.375rem;
   align-items: center;
-  min-width: 492px;
+  min-width: 30.75rem;
 }
 .rule-check {
-  flex: 1 0 95px;
-  min-width: 95px;
+  flex: 1 0 5.9375rem;
+  min-width: 5.9375rem;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -380,20 +380,20 @@ onMounted(async () => {
   text-overflow: ellipsis;
 }
 .rule-treatment {
-  flex: 0 0 104px;
-  width: 104px;
+  flex: 0 0 6.5rem;
+  width: 6.5rem;
 }
 .rule-binding {
-  flex: 0 0 130px;
-  width: 130px;
+  flex: 0 0 8.125rem;
+  width: 8.125rem;
 }
 .rule-timeout {
-  flex: 0 0 145px;
-  width: 145px;
+  flex: 0 0 9.0625rem;
+  width: 9.0625rem;
 }
 .unsupported-reason {
   color: var(--ant-color-text-disabled, #999);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 @media (max-width: 900px) {
   .field-grid {

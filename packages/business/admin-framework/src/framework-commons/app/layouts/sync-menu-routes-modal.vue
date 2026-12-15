@@ -322,7 +322,7 @@ watch(menuList, (data) => {
   <Modal
     v-model:open="openProxy"
     :confirm-loading="loading"
-    :body-style="{ maxHeight: 'calc(100vh - 220px)', overflowY: 'auto' }"
+    :body-style="{ maxHeight: 'calc(100vh - 13.75rem)', overflowY: 'auto' }"
     :mask-closable="false"
     :ok-button-props="{ disabled: selectedCount === 0 }"
     ok-text="上传"
@@ -491,37 +491,37 @@ watch(menuList, (data) => {
 
 <style scoped>
 .sync-menu-route-tree-grid :deep(.vxe-grid) {
-  border-radius: 8px;
+  border-radius: 0.5rem;
 }
 
 .sync-menu-route-option-header {
   align-items: center;
   display: inline-flex;
-  gap: 4px;
+  gap: 0.25rem;
   white-space: nowrap;
 }
 
 :global(.sync-menu-operation-tooltip) {
-  max-width: min(560px, 70vw);
+  max-width: min(35rem, 70vw);
 }
 
 .sync-menu-operation-tooltip-content {
   display: grid;
-  gap: 8px;
-  padding: 2px;
+  gap: 0.5rem;
+  padding: 0.125rem;
 }
 
 .sync-menu-operation-tooltip-content--scrollable {
-  max-height: 430px;
+  max-height: 26.875rem;
   overflow-y: auto;
-  padding-right: 8px;
+  padding-right: 0.5rem;
 }
 
 .sync-menu-operation-tooltip-item {
   border-bottom: 1px solid rgb(255 255 255 / 20%);
   display: grid;
-  gap: 2px;
-  padding-bottom: 8px;
+  gap: 0.125rem;
+  padding-bottom: 0.5rem;
 }
 
 .sync-menu-operation-tooltip-item:last-child {
@@ -537,17 +537,17 @@ watch(menuList, (data) => {
 .sync-menu-operation-tooltip-permissions {
   color: rgb(255 255 255 / 72%);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .sync-menu-operation-tooltip-permissions {
   display: grid;
-  gap: 2px;
+  gap: 0.125rem;
   overflow-wrap: anywhere;
 }
 
 .sync-menu-operation-tooltip-empty {
   color: rgb(255 255 255 / 60%);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 </style>

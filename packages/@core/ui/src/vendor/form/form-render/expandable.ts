@@ -1,3 +1,4 @@
+import { viewportToLayout } from '@vben-core/foundation/shared/utils';
 import type { FormRenderProps } from '../types';
 
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue';
@@ -72,18 +73,23 @@ export function useExpandable(props: FormRenderProps) {
       .getPropertyValue('grid-template-rows')
       .split(' ');
 
-    const containerRect = container?.getBoundingClientRect();
+    const containerRect = container.getBoundingClientRect();
+    const gap = Number.parseFloat(containerStyles.rowGap) || 0;
+    const inset =
+      (Number.parseFloat(containerStyles.paddingTop) || 0) +
+      (Number.parseFloat(containerStyles.borderTopWidth) || 0);
 
     formItems.forEach((el) => {
       const itemRect = el.getBoundingClientRect();
 
       // 计算元素在第几行
-      const itemTop = itemRect.top - containerRect.top;
+      const itemTop =
+        viewportToLayout(itemRect.top - containerRect.top) - inset;
       let rowStart = 0;
       let cumulativeHeight = 0;
 
       for (const [i, rowHeight] of rowHeights.entries()) {
-        cumulativeHeight += Number.parseFloat(rowHeight);
+        cumulativeHeight += Number.parseFloat(rowHeight) + (i ? gap : 0);
         if (itemTop < cumulativeHeight) {
           rowStart = i + 1;
           break;

@@ -506,10 +506,10 @@ onUnmounted(() => {
       <Tabs.TabPane v-if="hasMfaService" key="mfa" tab="MFA">
         <Card size="small" title="MFA 多因子认证" class="border-border border">
           <div
-            class="grid grid-cols-1 gap-4 xl:grid-cols-[220px_minmax(0,1fr)]"
+            class="grid grid-cols-1 gap-4 xl:grid-cols-[13.75rem_minmax(0,1fr)]"
           >
             <div
-              class="border-border bg-muted/20 flex min-h-[220px] items-center justify-center rounded-lg border border-dashed p-4"
+              class="border-border bg-muted/20 flex min-h-[13.75rem] items-center justify-center rounded-lg border border-dashed p-4"
             >
               <QRCode v-if="mfaQrCode" :size="168" :value="mfaQrCode" />
               <div v-else class="text-muted-foreground text-center text-sm">

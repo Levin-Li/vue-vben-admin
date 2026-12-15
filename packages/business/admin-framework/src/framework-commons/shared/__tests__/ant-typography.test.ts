@@ -1,0 +1,40 @@
+import { expect, it } from 'vitest';
+import { antTypography } from '../ant-typography';
+
+import {
+  operationWidth,
+  reconcileCrudPageDisplayHeaders,
+} from '../crud-page-display';
+
+it('默认尺寸不变，主题只随基础字号变化', () => {
+  expect(antTypography(15)).toEqual({ fontSize: 14, controlHeight: 30 });
+  expect(antTypography(16)).toEqual({ fontSize: 14, controlHeight: 32 });
+  expect(antTypography(18)).toEqual({ fontSize: 15.75, controlHeight: 36 });
+  expect(antTypography(22)).toEqual({ fontSize: 19.25, controlHeight: 44 });
+  expect(antTypography(NaN)).toEqual(antTypography(16));
+});
+it('只拓宽自动操作列，窄容器限制增量，不改变手动选择', () => {
+  expect(operationWidth(undefined, 16, 1600)).toBe(220);
+  expect(operationWidth('auto', 22, 1600)).toBe(303);
+  expect(operationWidth(undefined, 22, 1000)).toBe(270);
+  expect(operationWidth(undefined, 22, 600)).toBe(220);
+  expect(operationWidth(220, 22, 1600)).toBe(220);
+  expect(operationWidth(275, 18, 600)).toBe(275);
+});
+
+it('重复打开设置后保留明确填写的 220，清空后恢复自动', () => {
+  const reconcile = (width?: number) =>
+    reconcileCrudPageDisplayHeaders([{ key: '__actions', width }], [], {
+      includeOperationColumn: true,
+    })[0]!;
+  expect(reconcile(220).width).toBe(220);
+  expect(operationWidth(reconcile().width, 22, 1600)).toBe(303);
+});
+
+it('提高正文下限时控件预留行高，旧偏好及非法输入回退或限幅', () => {
+  expect(antTypography(16, 18)).toEqual({ fontSize: 18, controlHeight: 42 });
+  expect(antTypography(22, 18).fontSize).toBe(19.25);
+  expect(antTypography(15, 13).fontSize).toBe(14);
+  expect(antTypography(15, 99).fontSize).toBe(18);
+  expect(antTypography(15, NaN).fontSize).toBe(14);
+});

@@ -21,7 +21,7 @@ function change(side: typeof sides[number]['key'] | 'radius', value: unknown) {
   </Popover>
 </template>
 <style scoped>
-.spacing-settings { display: grid; grid-template-columns: repeat(2, auto); gap: 8px; }
-.spacing-settings label { display: flex; align-items: center; gap: 4px; }
-.spacing-settings :deep(.ant-input-number) { width: 80px; }
+.spacing-settings { display: grid; grid-template-columns: repeat(2, auto); gap: 0.5rem; }
+.spacing-settings label { display: flex; align-items: center; gap: 0.25rem; }
+.spacing-settings :deep(.ant-input-number) { width: 5rem; }
 </style>

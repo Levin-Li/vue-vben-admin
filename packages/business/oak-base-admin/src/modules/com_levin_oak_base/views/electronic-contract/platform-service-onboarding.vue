@@ -221,6 +221,6 @@ watch([tenant, org, revision], () => {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 0.75rem;
 }
 </style>

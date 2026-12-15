@@ -413,7 +413,7 @@ async function verifyUncertainSigning() {
       v-model:open="previewOpen"
       :footer="null"
       title="合同预览"
-      width="900px"
+      width="56.25rem"
     >
       <ContractPreviewPanel
         v-if="previewContract"

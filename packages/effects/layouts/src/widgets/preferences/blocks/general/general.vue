@@ -81,14 +81,14 @@ const appEnableCheckUpdates = defineModel<boolean>('appEnableCheckUpdates');
   display: flex;
   flex: 0 0 auto;
   justify-content: flex-end;
-  margin-left: 12px;
+  margin-left: 0.75rem;
   margin-right: 0;
   min-width: 0;
 }
 
 .semi-dark-color-name {
-  font-size: 12px;
-  max-width: 72px;
+  font-size: 0.75rem;
+  max-width: 4.5rem;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -97,10 +97,10 @@ const appEnableCheckUpdates = defineModel<boolean>('appEnableCheckUpdates');
 
 .navigation-menu-color-preview {
   border: 1px solid hsl(var(--border));
-  border-radius: 6px;
-  height: 28px;
+  border-radius: 0.375rem;
+  height: 1.75rem;
   overflow: hidden;
-  width: 56px;
+  width: 3.5rem;
 }
 
 .navigation-menu-color-preview:disabled {

@@ -29,7 +29,7 @@ const props = withDefaults(
     inline: false,
     modalStyle: undefined,
     modelValue: undefined,
-    modalWidth: 'min(80vw, 1120px)',
+    modalWidth: 'min(80vw, 70rem)',
     schemaSource: undefined,
     title: 'JSON',
   },

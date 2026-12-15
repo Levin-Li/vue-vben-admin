@@ -91,7 +91,7 @@ function followDocumentLink(event: MouseEvent) {
 <template>
   <Page title="文档中心">
     <!-- 页面左侧是统一目录；同一稳定地址也可由业务页面直接打开。 -->
-    <div class="help-center grid gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
+    <div class="help-center grid gap-5 lg:grid-cols-[17.5rem_minmax(0,1fr)]">
       <aside class="bg-card rounded-lg border p-4">
         <div class="text-muted-foreground mb-3 text-sm">
           随前端版本 {{ helpCenterVersion }} 发布

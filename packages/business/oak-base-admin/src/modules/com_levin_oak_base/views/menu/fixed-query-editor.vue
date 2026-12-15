@@ -361,7 +361,7 @@ function filterTreeNode(input: string, node: Record<string, any>) {
   <Modal
     :open="open"
     :title="editingExtension ? '扩展查询条件' : '表单查询条件'"
-    :width="editingExtension ? 'min(90vw, 860px)' : 'min(92vw, 960px)'"
+    :width="editingExtension ? 'min(90vw, 53.75rem)' : 'min(92vw, 60rem)'"
     :mask-closable="false"
     :ok-button-props="{ disabled: loading }"
     @ok="save"
@@ -386,7 +386,7 @@ function filterTreeNode(input: string, node: Record<string, any>) {
         v-else-if="!loading && editorMode === 'json'"
         v-model="rawDraft"
         inline
-        inline-min-height="min(48vh, 480px)"
+        inline-min-height="min(48vh, 30rem)"
         title="固定查询条件"
       />
       <template v-else-if="editorMode === 'query' && !editingExtension">

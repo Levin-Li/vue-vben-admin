@@ -8,6 +8,8 @@ import { computed } from 'vue';
 import { useLayoutContentStyle } from '@vben-core/foundation/composables';
 import { Slot } from '@vben-core/ui/shadcn';
 
+import { toDesignRem, toFixedPx } from '@vben-core/foundation/shared/utils';
+
 interface Props {
   /**
    * 内容区域定宽
@@ -74,7 +76,9 @@ const style = computed((): CSSProperties => {
   const keepCompactCentered =
     contentCompact === 'compact' && marginLeft === 0 && marginRight === 0;
   const compactStyle: CSSProperties =
-    contentCompact === 'compact' ? { width: `${props.contentCompactWidth}px` } : {};
+    contentCompact === 'compact'
+      ? { width: toDesignRem(props.contentCompactWidth) }
+      : {};
 
   return {
     ...compactStyle,
@@ -84,16 +88,21 @@ const style = computed((): CSSProperties => {
     boxSizing: 'border-box',
     borderColor: 'hsl(var(--border))',
     borderStyle: 'solid',
-    borderTopWidth: `${borderTopWidth}px`,
-    borderRightWidth: `${borderRightWidth}px`,
-    borderBottomWidth: `${borderBottomWidth}px`,
-    borderLeftWidth: `${borderLeftWidth}px`,
-    borderRadius: `${radiusTopLeft}px ${radiusTopRight}px ${radiusBottomRight}px ${radiusBottomLeft}px`,
-    padding: `${padding}px`,
-    marginBottom: `${marginBottom}px`,
-    marginLeft: keepCompactCentered ? 'auto' : `${marginLeft}px`,
-    marginRight: keepCompactCentered ? 'auto' : `${marginRight}px`,
-    marginTop: `${offsetTop + marginTop}px`,
+    borderTopWidth: toFixedPx(borderTopWidth),
+    borderRightWidth: toFixedPx(borderRightWidth),
+    borderBottomWidth: toFixedPx(borderBottomWidth),
+    borderLeftWidth: toFixedPx(borderLeftWidth),
+    borderRadius: [
+      radiusTopLeft,
+      radiusTopRight,
+      radiusBottomRight,
+      radiusBottomLeft,
+    ].map(toDesignRem).join(' '),
+    padding: toDesignRem(padding),
+    marginBottom: toDesignRem(marginBottom),
+    marginLeft: keepCompactCentered ? 'auto' : toDesignRem(marginLeft),
+    marginRight: keepCompactCentered ? 'auto' : toDesignRem(marginRight),
+    marginTop: toDesignRem(offsetTop + marginTop),
     overflowX: 'hidden',
     overflowY: 'auto',
   };

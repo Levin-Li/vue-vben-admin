@@ -107,9 +107,9 @@ onBeforeUnmount(() => observer?.disconnect());
   display: flex;
   flex-wrap: wrap;
   grid-column: -2 / -1;
-  gap: 8px;
+  gap: 0.5rem;
   align-items: center;
   justify-content: flex-end;
-  min-height: 32px;
+  min-height: 2rem;
 }
 </style>

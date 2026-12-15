@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { viewportToLayout } from '@vben-core/foundation/shared/utils';
+
 import type { CaptchaPoint, PointSelectionCaptchaProps } from '../types';
 
 import { RotateCw } from '@vben/runtime/icons';
@@ -30,34 +32,15 @@ if (!props.hintImage && !props.hintText) {
   console.warn('At least one of hint image or hint text must be provided');
 }
 
-const POINT_OFFSET = 11;
-
-function getElementPosition(element: HTMLElement) {
-  const rect = element.getBoundingClientRect();
-  return {
-    x: rect.left + window.scrollX,
-    y: rect.top + window.scrollY,
-  };
-}
-
 function handleClick(e: MouseEvent) {
   try {
     const dom = e.currentTarget as HTMLElement;
     if (!dom) throw new Error('Element not found');
 
-    const { x: domX, y: domY } = getElementPosition(dom);
-
-    const mouseX = e.clientX + window.scrollX;
-    const mouseY = e.clientY + window.scrollY;
-
-    if (typeof mouseX !== 'number' || typeof mouseY !== 'number') {
-      throw new TypeError('Mouse coordinates not found');
-    }
-
-    const xPos = mouseX - domX;
-    const yPos = mouseY - domY;
-
     const rect = dom.getBoundingClientRect();
+    const xPos = e.clientX - rect.left;
+    const yPos = e.clientY - rect.top;
+    if (!Number.isFinite(xPos) || !Number.isFinite(yPos)) return;
 
     // 点击位置边界校验
     if (xPos < 0 || yPos < 0 || xPos > rect.width || yPos > rect.height) {
@@ -65,8 +48,8 @@ function handleClick(e: MouseEvent) {
       return;
     }
 
-    const x = Math.ceil(xPos);
-    const y = Math.ceil(yPos);
+    const x = Math.ceil(viewportToLayout(xPos));
+    const y = Math.ceil(viewportToLayout(yPos));
 
     const point = {
       i: points.length,
@@ -149,10 +132,10 @@ function handleConfirm() {
       :key="index"
       :aria-label="$t('ui.captcha.pointAriaLabel') + (index + 1)"
       :style="{
-        top: `${point.y - POINT_OFFSET}px`,
-        left: `${point.x - POINT_OFFSET}px`,
+        top: `${point.y}px`,
+        left: `${point.x}px`,
       }"
-      class="bg-primary text-primary-50 border-primary-50 absolute z-20 flex h-5 w-5 cursor-default items-center justify-center rounded-full border-2"
+      class="bg-primary text-primary-50 border-primary-50 absolute z-20 flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 cursor-default items-center justify-center rounded-full border-2"
       role="button"
       tabindex="0"
     >

@@ -1,3 +1,4 @@
+import { DESIGN_ROOT_SIZE } from '@vben-core/foundation/shared/utils';
 import type {
   CrudPageDisplayActionCandidate,
   CrudPageDisplayActionConfig,
@@ -15,6 +16,19 @@ export type CrudDisplayState = 'ABSENT' | 'HIDDEN' | 'VISIBLE';
 export const CRUD_OPERATION_COLUMN_KEY = '__actions';
 export const CRUD_OPERATION_COLUMN_LABEL = '操作';
 export const DEFAULT_CRUD_OPERATION_COLUMN_WIDTH = 220;
+// 仅自动列随字号加宽。空间不足时限制新增宽度，保留原有默认值。
+export function operationWidth(
+  width: CrudPageDisplayHeaderConfig['width'],
+  fontSize: number,
+  available: number,
+) {
+  if (typeof width === 'number' && width > 0) return width;
+  const initial = DEFAULT_CRUD_OPERATION_COLUMN_WIDTH;
+  if (!Number.isFinite(fontSize) || fontSize <= DESIGN_ROOT_SIZE) return initial;
+  const desired = Math.round((initial * fontSize) / DESIGN_ROOT_SIZE);
+  return Math.max(initial, Math.min(desired, Math.floor(available * 0.27)));
+}
+
 export const CRUD_ROW_ACTION_DETAIL_KEY = 'builtin:detail';
 export const CRUD_ROW_ACTION_EDIT_KEY = 'builtin:edit';
 export const CRUD_ROW_ACTION_DELETE_KEY = 'builtin:delete';
@@ -583,7 +597,6 @@ export function reconcileCrudPageDisplayHeaders(
             key: CRUD_OPERATION_COLUMN_KEY,
             label: CRUD_OPERATION_COLUMN_LABEL,
             table: true,
-            width: DEFAULT_CRUD_OPERATION_COLUMN_WIDTH,
           }
         : [],
     );
@@ -599,7 +612,7 @@ export function reconcileCrudPageDisplayHeaders(
         hideDomainId: options.hideDomainId === true,
       }),
       visibleRoleCodes: getDefaultVisibleRoleCodes(field),
-      width: resolveDefaultTableColumnWidth(field),
+      width: field.key === CRUD_OPERATION_COLUMN_KEY ? undefined : resolveDefaultTableColumnWidth(field),
     };
     const label = defaults.label || field.label;
     const order =
@@ -611,10 +624,13 @@ export function reconcileCrudPageDisplayHeaders(
       visibleRoleCodes: getDefaultVisibleRoleCodes(field),
       ...defaults,
     });
+    // 未填写时不把当次自动宽度写回设置，显式输入 220 也应按固定值保存。
     const width =
-      defaults.width === 'auto' || !defaults.width
-        ? resolveDefaultTableColumnWidth(field)
-        : defaults.width;
+      defaults.width && defaults.width !== 'auto'
+        ? defaults.width
+        : field.key === CRUD_OPERATION_COLUMN_KEY
+          ? undefined
+          : resolveDefaultTableColumnWidth(field);
 
     if (
       current &&

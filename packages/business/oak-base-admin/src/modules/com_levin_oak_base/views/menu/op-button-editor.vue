@@ -266,7 +266,7 @@ onMounted(() => {
       destroy-on-close
       @ok="handlePermissionSelectorOk"
     >
-      <div class="max-h-[calc(100vh-220px)] overflow-y-auto pr-2">
+      <div class="max-h-[calc(100vh-13.75rem)] overflow-y-auto pr-2">
         <Spin :spinning="permissionLoading">
           <ResourcePermissionTreeEditor
             v-model:value="permissionSelection"

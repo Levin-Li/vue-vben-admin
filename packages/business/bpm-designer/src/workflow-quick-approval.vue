@@ -612,7 +612,7 @@ function generate() {
                   step.kind === 'person' && index > 0 && !step.batchApproval
                 "
                 v-model:value="step.returnTo"
-                style="min-width: 165px"
+                style="min-width: 10.3125rem"
                 :disabled="disabled"
                 allow-clear
                 placeholder="允许退回到…"
@@ -642,7 +642,7 @@ function generate() {
             <Space v-for="(rule, n) in step.criteria" :key="n" wrap>
               <Select
                 :aria-label="`第${index + 1}步条件字段`"
-                style="min-width: 135px"
+                style="min-width: 8.4375rem"
                 :value="rule.field || undefined"
                 placeholder="选择单据内容"
                 :options="choices"
@@ -664,7 +664,7 @@ function generate() {
                 等于
                 <Select
                   v-if="choice(rule.field)?.options?.length"
-                  style="min-width: 135px"
+                  style="min-width: 8.4375rem"
                   :value="rule.value"
                   :options="choice(rule.field)?.options"
                   :disabled="disabled"
@@ -716,7 +716,7 @@ function generate() {
             placeholder="每笔都审批"
             aria-label="加审依据"
             :disabled="disabled"
-            style="min-width: 160px"
+            style="min-width: 10rem"
           />
           <template v-if="limitField">
             达到
@@ -809,7 +809,7 @@ function generate() {
               />
               <Select
                 v-else-if="field.options?.length"
-                style="min-width: 130px"
+                style="min-width: 8.125rem"
                 :options="field.options"
                 v-model:value="example[field.key]"
               />
@@ -832,7 +832,7 @@ function generate() {
               v-model:value="refusal"
               :options="outcomes"
               aria-label="示例审批意见"
-              style="min-width: 150px"
+              style="min-width: 9.375rem"
             />
           </Space>
           <p v-if="incomplete">请填写示例单据的每个判断字段。</p>
@@ -917,19 +917,19 @@ function generate() {
 }
 .rule-settings summary {
   cursor: pointer;
-  margin-bottom: 8px;
+  margin-bottom: 0.5rem;
 }
 .rule-settings .ant-space {
   display: flex;
-  margin-block: 8px;
+  margin-block: 0.5rem;
 }
 .plans {
-  margin-bottom: 16px;
+  margin-bottom: 1rem;
   line-height: 2.5;
 }
 .guided .review-step {
   border-inline-start: 3px solid var(--ant-color-primary, Highlight);
-  padding: 12px;
+  padding: 0.75rem;
   background: var(
     --ant-color-fill-quaternary,
     color-mix(in srgb, currentColor 4%, transparent)
@@ -940,27 +940,27 @@ function generate() {
 }
 .guided ol {
   list-style: decimal;
-  padding-inline-start: 22px;
-  margin-block: 12px;
+  padding-inline-start: 1.375rem;
+  margin-block: 0.75rem;
 }
 .guided li {
-  margin-bottom: 6px;
+  margin-bottom: 0.375rem;
 }
 .quick-approval {
-  margin-block: 12px;
-  padding: 14px;
+  margin-block: 0.75rem;
+  padding: 0.875rem;
   border: 1px solid var(--ant-color-border);
-  border-radius: 8px;
+  border-radius: 0.5rem;
 }
 .quick-approval strong {
-  margin-inline-end: 12px;
+  margin-inline-end: 0.75rem;
 }
 .quick-fields {
   display: grid;
-  grid-template-columns: repeat(3, minmax(140px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(3, minmax(8.75rem, 1fr));
+  gap: 0.75rem;
   align-items: end;
-  margin-top: 12px;
+  margin-top: 0.75rem;
 }
 .review-steps,
 .plan-summary,
@@ -969,10 +969,10 @@ function generate() {
 }
 .review-step {
   display: grid;
-  grid-template-columns: auto minmax(150px, 1fr) minmax(200px, 2fr) auto;
+  grid-template-columns: auto minmax(9.375rem, 1fr) minmax(12.5rem, 2fr) auto;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 10px;
+  gap: 0.625rem;
+  margin-bottom: 0.625rem;
 }
 .review-step small {
   grid-column: 2/-1;
@@ -980,18 +980,18 @@ function generate() {
 .step-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 0.375rem;
 }
 .plan-summary {
   background: var(
     --ant-color-fill-quaternary,
     color-mix(in srgb, currentColor 4%, transparent)
   );
-  border-radius: 6px;
-  padding: 12px;
+  border-radius: 0.375rem;
+  padding: 0.75rem;
 }
 .plan-summary p {
-  margin: 4px 0 0;
+  margin: 0.25rem 0 0;
   overflow-wrap: anywhere;
 }
 @media (max-width: 900px) {
@@ -1010,7 +1010,7 @@ function generate() {
 }
 @media (max-width: 960px) {
   .quick-fields {
-    grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(13.75rem, 100%), 1fr));
   }
 }
 </style>

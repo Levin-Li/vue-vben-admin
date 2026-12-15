@@ -110,7 +110,7 @@ const bindProps = computed<Recordable<any>>(() => {
 <style lang="scss">
 .default-json-theme {
   font-family: Consolas, Menlo, Courier, monospace;
-  font-size: 14px;
+  font-size: 0.875rem;
   color: hsl(var(--foreground));
   white-space: nowrap;
   background: hsl(var(--background));
@@ -121,15 +121,15 @@ const bindProps = computed<Recordable<any>>(() => {
 
   .jv-ellipsis {
     display: inline-block;
-    padding: 0 4px 2px;
+    padding: 0 0.25rem 0.125rem;
     font-size: 0.9em;
     line-height: 0.9;
-    vertical-align: 2px;
+    vertical-align: 0.125rem;
     color: hsl(var(--secondary-foreground));
     cursor: pointer;
     user-select: none;
     background-color: hsl(var(--secondary));
-    border-radius: 3px;
+    border-radius: 0.1875rem;
   }
 
   .jv-button {
@@ -181,21 +181,21 @@ const bindProps = computed<Recordable<any>>(() => {
   }
 
   &.jv-container .jv-code {
-    padding: 10px;
+    padding: 0.625rem;
 
     &.boxed:not(.open) {
-      padding-bottom: 20px;
-      margin-bottom: 10px;
+      padding-bottom: 1.25rem;
+      margin-bottom: 0.625rem;
     }
 
     &.open {
-      padding-bottom: 10px;
+      padding-bottom: 0.625rem;
     }
 
     .jv-toggle {
       &::before {
-        padding: 0 2px;
-        border-radius: 2px;
+        padding: 0 0.125rem;
+        border-radius: 0.125rem;
       }
 
       &:hover {

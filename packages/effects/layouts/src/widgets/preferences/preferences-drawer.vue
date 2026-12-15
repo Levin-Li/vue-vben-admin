@@ -14,6 +14,7 @@ import type {
 
 import type { SegmentedItem } from '@vben-core/ui/shadcn';
 
+import { ANT_BODY_MIN, ANT_BODY_MIN_MAX } from '@vben-core/foundation/shared/utils';
 import { computed, ref } from 'vue';
 
 import { Copy, Pin, PinOff, RotateCw } from '@vben/runtime/icons';
@@ -139,7 +140,8 @@ const themeBuiltinType = defineModel<BuiltinThemeType>('themeBuiltinType');
 const themeMode = defineModel<ThemeModeType>('themeMode');
 const themeAnimationEnabled = defineModel<boolean>('themeAnimationEnabled');
 const themeRadius = defineModel<string>('themeRadius');
-const themeFontSize = defineModel<number>('themeFontSize');
+const themeAntBodyMin = defineModel<number>('themeAntBodyMin', { default: ANT_BODY_MIN });
+const themeFontSize = defineModel<number>('themeFontSize', { default: 16 });
 const themeFontFamily = defineModel<string>('themeFontFamily');
 const themeHeadingFontSizeScale = defineModel<number>(
   'themeHeadingFontSizeScale',
@@ -505,7 +507,7 @@ function openColorSettings(
     <Drawer
       :description="$t('preferences.subtitle')"
       :title="$t('preferences.title')"
-      class="!border-0 sm:max-w-[400px]"
+      class="!border-0 sm:max-w-[25rem]"
     >
       <template #extra>
         <div class="flex items-center">
@@ -748,9 +750,23 @@ function openColorSettings(
               <Radius v-model="themeRadius" />
               <p class="text-muted-foreground mt-2 text-xs">影响按钮、选择器等控件的圆角。</p>
             </Block>
-            <Block :title="$t('preferences.theme.fontSize')">
-              <FontSize v-model="themeFontSize" />
-            </Block>
+            <div class="grid grid-cols-2 gap-x-3 gap-y-2 py-4 [container-type:inline-size]">
+              <FontSize
+                v-model="themeFontSize"
+                base
+                :label="$t('preferences.theme.fontSize')"
+                :min="15"
+                :max="22"
+                :tip="$t('preferences.theme.fontSizeTip')"
+              />
+              <FontSize
+                v-model="themeAntBodyMin"
+                :label="$t('preferences.theme.antBodyMin')"
+                :min="ANT_BODY_MIN"
+                :max="ANT_BODY_MIN_MAX"
+                :tip="$t('preferences.theme.antBodyMinTip')"
+              />
+            </div>
             <Block :title="$t('preferences.theme.fontFamily')">
               <input
                 v-model="themeFontFamily"
@@ -1033,7 +1049,7 @@ function openColorSettings(
 <style scoped>
 :deep(.sticky-tabs-header [role='tablist']) {
   position: sticky;
-  top: -12px;
+  top: -0.75rem;
   z-index: 9999;
 }
 </style>

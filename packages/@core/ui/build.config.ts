@@ -1,7 +1,10 @@
 import { defineBuildConfig } from 'unbuild';
 
+import { convertPackageStyles } from '../../../scripts/build-design-rem.mjs';
+
 export default defineBuildConfig({
   clean: true,
+  hooks: { 'build:done': convertPackageStyles },
   declaration: true,
   entries: [
     {

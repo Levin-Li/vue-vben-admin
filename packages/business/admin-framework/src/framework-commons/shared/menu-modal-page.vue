@@ -22,7 +22,7 @@ const open = ref(true);
       :footer="null"
       :mask-closable="false"
       :title="String(route.meta.title || '弹窗页面')"
-      width="960px"
+      width="60rem"
     >
       <iframe
         :src="String(route.meta.backendIframeSrc || route.path)"

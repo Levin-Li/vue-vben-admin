@@ -1098,39 +1098,39 @@ function conditionChange(value: WorkflowStateEdge['condition']) {
 .binding-summary {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 20px;
-  padding: 12px 0;
-  font-size: 13px;
+  gap: 0.5rem 1.25rem;
+  padding: 0.75rem 0;
+  font-size: 0.8125rem;
 }
 .binding-summary span:last-child,
 .hint {
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
+  font-size: 0.75rem;
   line-height: 1.7;
 }
 .designer-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) minmax(18.75rem, 22.5rem);
+  gap: 0.75rem;
   align-items: start;
 }
 .properties {
   min-width: 0;
-  padding: 0 14px 14px;
+  padding: 0 0.875rem 0.875rem;
   border: 1px solid hsl(var(--border));
-  border-radius: 8px;
+  border-radius: 0.5rem;
   max-height: 78vh;
   overflow: auto;
   background: hsl(var(--card));
 }
 .state-picker {
-  min-width: 150px;
+  min-width: 9.375rem;
 }
 .sequential-item {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-bottom: 6px;
+  gap: 0.375rem;
+  margin-bottom: 0.375rem;
 }
 .sequential-item span {
   flex: 1;
@@ -1138,20 +1138,20 @@ function conditionChange(value: WorkflowStateEdge['condition']) {
 }
 .copy-rule {
   display: grid;
-  gap: 8px;
+  gap: 0.5rem;
   border-bottom: 1px solid hsl(var(--border));
-  padding: 8px 0 12px;
-  margin-bottom: 12px;
+  padding: 0.5rem 0 0.75rem;
+  margin-bottom: 0.75rem;
 }
 .event-rule {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-bottom: 10px;
+  gap: 0.375rem;
+  margin-bottom: 0.625rem;
 }
 .event-rule span {
   white-space: nowrap;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 @media (max-width: 1000px) {
   .designer-grid {

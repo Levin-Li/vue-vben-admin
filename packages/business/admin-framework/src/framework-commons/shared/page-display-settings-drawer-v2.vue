@@ -458,10 +458,10 @@ function isGroupableView(view: View): view is GroupView {
 
 function getFieldConfigGridTemplate(view: View) {
   return view === 'list'
-    ? '66px 110px 190px 120px 124px 124px 124px 120px 200px 200px 100px'
+    ? '4.125rem 6.875rem 11.875rem 7.5rem 7.75rem 7.75rem 7.75rem 7.5rem 12.5rem 12.5rem 6.25rem'
     : (view === 'detail'
-      ? '66px 160px 190px 170px 160px 150px 200px 60px 100px 220px 200px'
-      : '52px 120px 150px 170px 110px 110px 220px 200px 110px 220px 200px');
+      ? '4.125rem 10rem 11.875rem 10.625rem 10rem 9.375rem 12.5rem 3.75rem 6.25rem 13.75rem 12.5rem'
+      : '3.25rem 7.5rem 9.375rem 10.625rem 6.875rem 6.875rem 13.75rem 12.5rem 6.875rem 13.75rem 12.5rem');
 }
 
 function getAllowedFields(view: Exclude<View, 'list'>) {
@@ -2089,7 +2089,7 @@ onMounted(() => {
 <template>
   <Drawer
     :open="open"
-    width="min(90vw, 1800px)"
+    width="min(calc(var(--admin-interface-viewport-width, 100vw) * 0.9), 112.5rem)"
     :body-style="{
       display: 'flex',
       flexDirection: 'column',
@@ -2106,7 +2106,7 @@ onMounted(() => {
     </template>
     <div
       data-test="page-display-v2-scope"
-      class="mb-0.5 grid grid-cols-4 gap-3 px-0 py-[1.5px]"
+      class="mb-0.5 grid grid-cols-4 gap-3 px-0 py-[0.09375rem]"
     >
       <!-- 作用范围输入明确说明选择目标及留空后的匹配语义。 -->
       <Tooltip :title="scopeMatchTooltip">
@@ -2285,7 +2285,7 @@ onMounted(() => {
                 <Form.Item label="弹窗最大宽度" class="mb-0">
                   <Input
                     v-model:value="formHolder(view as FormView).modalMaxWidth"
-                    class="w-[90px]"
+                    class="w-[5.625rem]"
                     placeholder="80vw"
                   />
                 </Form.Item>
@@ -2296,7 +2296,7 @@ onMounted(() => {
                 <Form.Item label="弹窗最大高度" class="mb-0">
                   <Input
                     v-model:value="formHolder(view as FormView).modalMaxHeight"
-                    class="w-[90px]"
+                    class="w-[5.625rem]"
                     placeholder="70vh"
                   />
                 </Form.Item>
@@ -2312,7 +2312,7 @@ onMounted(() => {
                     "
                     :options="crudInitialModeOptions"
                     aria-label="首次填写模式"
-                    class="w-[120px]"
+                    class="w-[7.5rem]"
                     @update:value="
                       setInitialMode(
                         view as FormView,
@@ -2804,10 +2804,10 @@ onMounted(() => {
 .settings-v2-input {
   width: 100%;
   min-width: 0;
-  height: 32px;
-  padding: 0 8px;
+  height: 2rem;
+  padding: 0 0.5rem;
   border: 1px solid hsl(var(--border));
-  border-radius: 4px;
+  border-radius: 0.25rem;
   background: hsl(var(--background));
   color: hsl(var(--foreground));
 }
@@ -2816,14 +2816,14 @@ onMounted(() => {
   outline-offset: 1px;
 }
 .settings-v2-move {
-  width: 24px;
-  height: 22px;
-  border-radius: 4px;
+  width: 1.5rem;
+  height: 1.375rem;
+  border-radius: 0.25rem;
 }
 /* 分组排序双箭头使用紧凑尺寸，并由标题行的小间距容器统一靠左排列。 */
 .settings-v2-group-move {
-  width: 20px;
-  height: 20px;
+  width: 1.25rem;
+  height: 1.25rem;
 }
 .settings-v2-move:hover:not(:disabled) {
   background: hsl(var(--accent));
@@ -2840,11 +2840,11 @@ onMounted(() => {
   }
   .settings-v2-fields {
     width: 100%;
-    min-height: 260px;
+    min-height: 16.25rem;
   }
   .settings-v2-inspector {
     flex-shrink: 0;
-    min-height: 320px;
+    min-height: 20rem;
   }
 }
 </style>

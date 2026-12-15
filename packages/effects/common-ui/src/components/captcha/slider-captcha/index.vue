@@ -9,7 +9,7 @@ import { reactive, unref, useTemplateRef, watch, watchEffect } from 'vue';
 
 import { $t } from '@vben/runtime/locales';
 
-import { cn } from '@vben-core/foundation/shared/utils';
+import { cn, viewportToLayout } from '@vben-core/foundation/shared/utils';
 
 import { useTimeoutFn } from '@vueuse/core';
 
@@ -70,11 +70,11 @@ watchEffect(() => {
   state.isPassing = !!modelValue.value;
 });
 
-function getEventPageX(e: MouseEvent | TouchEvent): number {
+function getLayoutX(e: MouseEvent | TouchEvent): number {
   if ('pageX' in e) {
-    return e.pageX;
+    return viewportToLayout(e.pageX);
   } else if ('touches' in e && e.touches[0]) {
-    return e.touches[0].pageX;
+    return viewportToLayout(e.touches[0].pageX);
   }
   return 0;
 }
@@ -87,7 +87,7 @@ function handleDragStart(e: MouseEvent | TouchEvent) {
   emit('start', e);
 
   state.moveDistance =
-    getEventPageX(e) -
+    getLayoutX(e) -
     Number.parseInt(
       actionRef.value.getStyle().left.replace('px', '') || '0',
       10,
@@ -110,7 +110,7 @@ function handleDragMoving(e: MouseEvent | TouchEvent) {
     const barEl = unref(barRef);
     if (!actionEl || !barEl) return;
     const { actionWidth, offset, wrapperWidth } = getOffset(actionEl.getEl());
-    const moveX = getEventPageX(e) - moveDistance;
+    const moveX = getLayoutX(e) - moveDistance;
 
     emit('move', {
       event: e,
@@ -137,7 +137,7 @@ function handleDragOver(e: MouseEvent | TouchEvent) {
     const actionEl = actionRef.value;
     const barEl = unref(barRef);
     if (!actionEl || !barEl) return;
-    const moveX = getEventPageX(e) - moveDistance;
+    const moveX = getLayoutX(e) - moveDistance;
     const { actionWidth, offset, wrapperWidth } = getOffset(actionEl.getEl());
     if (moveX < offset) {
       if (props.isSlot) {

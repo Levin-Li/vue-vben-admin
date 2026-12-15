@@ -40,19 +40,19 @@ const hasResult = ref(false);
 const result = ref('');
 const error = ref('');
 const modalBodyStyle = {
-  height: 'calc(80vh - 140px)',
+  height: 'calc(80vh - 8.75rem)',
   overflow: 'hidden',
 };
-const workbenchPaneHeight = 'calc(80vh - 188px)';
+const workbenchPaneHeight = 'calc(80vh - 11.75rem)';
 const sidebarPaneStyle = {
-  flex: '0 0 440px',
+  flex: '0 0 27.5rem',
   height: workbenchPaneHeight,
-  minWidth: '440px',
+  minWidth: '27.5rem',
 };
 const shortcutPaneStyle = {
   flex: '0 0 12%',
   height: workbenchPaneHeight,
-  minWidth: '100px',
+  minWidth: '6.25rem',
 };
 const shortcuts = [
   ['加', '+'], ['减', '-'], ['乘', '*'], ['除', '/'], ['取余', '%'],
@@ -70,8 +70,8 @@ const outputPaneStyle = {
 };
 const variableRowStyle = {
   alignItems: 'center',
-  gridTemplateColumns: 'minmax(0, 1fr) 220px',
-  minWidth: '520px',
+  gridTemplateColumns: 'minmax(0, 1fr) 13.75rem',
+  minWidth: '32.5rem',
 };
 
 const filteredGroups = computed(() => {
@@ -229,7 +229,7 @@ defineExpose({
             >
               <Tooltip :title="variableLabel(variable)">
                 <Button
-                  class="grid min-w-0 grid-cols-[112px_minmax(0,1fr)] items-center gap-2 text-left"
+                  class="grid min-w-0 grid-cols-[7rem_minmax(0,1fr)] items-center gap-2 text-left"
                   @click="insertVariable(variable)"
                 >
                   <span class="truncate">{{ variableLabel(variable) }}</span>
@@ -253,7 +253,7 @@ defineExpose({
           </Tooltip>
         </div>
       </aside>
-      <section class="flex min-h-0 min-w-[260px] flex-1 flex-col gap-4 overflow-hidden" :style="{ height: workbenchPaneHeight }">
+      <section class="flex min-h-0 min-w-[16.25rem] flex-1 flex-col gap-4 overflow-hidden" :style="{ height: workbenchPaneHeight }">
         <div class="min-h-0 overflow-hidden" :style="editorPaneStyle">
           <JavaScriptCodeEditor ref="editor" v-model="script" class="h-full w-full" />
         </div>
@@ -275,7 +275,7 @@ defineExpose({
 <style scoped>
 :global(.script-workbench-dialog .ant-modal) {
   max-width: 92vw;
-  width: min(92vw, 1900px) !important;
+  width: min(92vw, 118.75rem) !important;
 }
 
 :global(.script-workbench-dialog .ant-modal-content) {

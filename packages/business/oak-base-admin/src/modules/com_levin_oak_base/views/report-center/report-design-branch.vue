@@ -87,27 +87,27 @@ const datasetLabel = computed(() => {
   </div>
 </template>
 <style scoped>
-.design-group { min-width: 0; padding: 8px; border: 1px dashed #d5ddef; border-radius: 9px; background: rgb(249 250 255 / 70%); }
-.design-group-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; color: #77849a; font-size: 12px; }
-.design-group-toolbar > div { display: flex; flex-wrap: wrap; gap: 4px; }
+.design-group { min-width: 0; padding: 0.5rem; border: 1px dashed #d5ddef; border-radius: 0.5625rem; background: rgb(249 250 255 / 70%); }
+.design-group-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.5rem; color: #77849a; font-size: 0.75rem; }
+.design-group-toolbar > div { display: flex; flex-wrap: wrap; gap: 0.25rem; }
 .layout-direction :deep(.ant-radio-group-solid .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled)) { color: hsl(var(--primary-foreground, 0 0% 100%)); border-color: hsl(var(--primary, 245 82% 67%)); background: hsl(var(--primary, 245 82% 67%)); }
-.layout-style-settings { display: grid; grid-template-columns: repeat(2, minmax(120px, auto)); gap: 8px; margin-bottom: 10px; }
-.layout-style-settings label { display: flex; align-items: center; gap: 6px; }
-.layout-style-settings :deep(.ant-select), .layout-style-settings :deep(.ant-input-number) { min-width: 110px; }
-.layout-padding-settings { display: grid; grid-template-columns: repeat(2, auto); gap: 8px; }
-.layout-padding-settings label { display: flex; align-items: center; gap: 4px; }
-.layout-padding-settings :deep(.ant-input-number) { width: 80px; }
-.design-group-children { display: flex; gap: 12px; min-width: 0; }
+.layout-style-settings { display: grid; grid-template-columns: repeat(2, minmax(7.5rem, auto)); gap: 0.5rem; margin-bottom: 0.625rem; }
+.layout-style-settings label { display: flex; align-items: center; gap: 0.375rem; }
+.layout-style-settings :deep(.ant-select), .layout-style-settings :deep(.ant-input-number) { min-width: 6.875rem; }
+.layout-padding-settings { display: grid; grid-template-columns: repeat(2, auto); gap: 0.5rem; }
+.layout-padding-settings label { display: flex; align-items: center; gap: 0.25rem; }
+.layout-padding-settings :deep(.ant-input-number) { width: 5rem; }
+.design-group-children { display: flex; gap: 0.75rem; min-width: 0; }
 .design-group-children.has-main-alignment > :deep(.design-chart), .design-group-children.has-main-alignment > :deep(.design-group) { flex: 0 0 auto !important; }
 .design-group-children.is-horizontal { flex-direction: row; }
 .design-group-children.is-vertical { flex-direction: column; }
 .design-chart { position: relative; min-width: 0; }
-.design-chart :deep(.design-preview-card) { min-height: 180px; }
-.design-chart-actions { position: absolute; top: 10px; right: 10px; display: flex; gap: 4px; opacity: 0; }
-.design-dataset-label { position: absolute; left: 12px; bottom: 5px; max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #8190a5; font-size: 11px; opacity: 0; pointer-events: none; }
+.design-chart :deep(.design-preview-card) { min-height: 11.25rem; }
+.design-chart-actions { position: absolute; top: 0.625rem; right: 0.625rem; display: flex; gap: 0.25rem; opacity: 0; }
+.design-dataset-label { position: absolute; left: 0.75rem; bottom: 0.3125rem; max-width: calc(100% - 1.5rem); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #8190a5; font-size: 0.6875rem; opacity: 0; pointer-events: none; }
 .design-chart:hover .design-chart-actions, .design-chart:focus-within .design-chart-actions { opacity: 1; }
 .design-chart:hover .design-dataset-label, .design-chart:focus-within .design-dataset-label { opacity: 1; }
-.design-empty { padding: 24px; color: #8d9aac; font-size: 13px; }
+.design-empty { padding: 1.5rem; color: #8d9aac; font-size: 0.8125rem; }
 @media (hover: none) { .design-chart-actions { opacity: 1; } }
 @media (max-width: 700px) { .design-group-children.has-main-alignment > :deep(.design-chart), .design-group-children.has-main-alignment > :deep(.design-group) { flex: 0 0 auto !important; }
 .design-group-children.is-horizontal { flex-direction: column; } }

@@ -63,7 +63,7 @@ li {
 }
 
 li a {
-  @apply relative mr-9 flex h-7 items-center bg-accent py-0 pl-[5px] pr-2 text-[13px] text-muted-foreground;
+  @apply relative mr-9 flex h-7 items-center bg-accent py-0 pl-[0.3125rem] pr-2 text-[0.8125rem] text-muted-foreground;
 }
 
 li a > span {
@@ -75,7 +75,7 @@ li:first-child a > span {
 }
 
 li:first-child a {
-  @apply rounded-[4px_0_0_4px] pl-[15px];
+  @apply rounded-[0.25rem_0_0_0.25rem] pl-[0.9375rem];
 }
 
 li:first-child a::before {
@@ -83,7 +83,7 @@ li:first-child a::before {
 }
 
 li:last-child a {
-  @apply rounded-[0_4px_4px_0] pr-[15px];
+  @apply rounded-[0_0.25rem_0.25rem_0] pr-[0.9375rem];
 }
 
 li:last-child a::after {

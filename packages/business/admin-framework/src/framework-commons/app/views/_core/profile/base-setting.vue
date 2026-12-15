@@ -125,6 +125,6 @@ onMounted(refreshUserInfo);
 
 <style scoped>
 .profile-base-setting {
-  width: min(100%, 760px);
+  width: min(100%, 47.5rem);
 }
 </style>

@@ -45,7 +45,7 @@ watch(
     :confirm-loading="saving"
     :open="open"
     title="开通区域"
-    width="min(80vw, 960px)"
+    width="min(80vw, 60rem)"
     @cancel="emit('update:open', false)"
     @ok="emit('save', draftAreaCodeList)"
   >

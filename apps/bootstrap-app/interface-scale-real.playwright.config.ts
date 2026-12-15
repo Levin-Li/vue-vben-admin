@@ -4,7 +4,7 @@ import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
   testDir: './tests/e2e',
-  testMatch: 'interface-scale-real.spec.ts',
+  testMatch: ['interface-scale-real.spec.ts', 'preferences-geometry-real.spec.ts'],
   workers: 1,
   retries: 0,
   timeout: 120_000,

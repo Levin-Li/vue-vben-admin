@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { modalLength } from './design-scale';
 import { computed, ref, watch } from 'vue';
 
 import { Input, Modal } from 'ant-design-vue';
@@ -24,8 +25,8 @@ const props = withDefaults(
     inline: false,
     modalStyle: undefined,
     modelValue: undefined,
-    inlineMinHeight: 'min(62vh, 640px)',
-    modalWidth: 'min(80vw, 1280px)',
+    inlineMinHeight: 'min(62vh, 40rem)',
+    modalWidth: 'min(80vw, 80rem)',
     title: 'JSON',
   },
 );
@@ -103,7 +104,7 @@ watch(
 
 const modalBodyStyle = {
   ...DEFAULT_CONTENT_MODAL_BODY_STYLE,
-  paddingTop: '12px',
+  paddingTop: '0.75rem',
 };
 
 const contentModalStyle = computed(() => ({
@@ -112,9 +113,9 @@ const contentModalStyle = computed(() => ({
 }));
 
 const editorStyle = computed(() => ({
-  height: props.inline ? props.inlineMinHeight : 'min(62vh, 640px)',
-  maxHeight: props.inline ? props.inlineMinHeight : 'min(62vh, 640px)',
-  minHeight: props.inline ? props.inlineMinHeight : 'min(62vh, 640px)',
+  height: props.inline ? modalLength(props.inlineMinHeight) : 'min(62vh, 40rem)',
+  maxHeight: props.inline ? modalLength(props.inlineMinHeight) : 'min(62vh, 40rem)',
+  minHeight: props.inline ? modalLength(props.inlineMinHeight) : 'min(62vh, 40rem)',
 }));
 
 /** onChange立即校验和传播，避免模型防抖期间保存旧值。 */
@@ -172,7 +173,7 @@ function handleJsonContentChange(content: { json?: any; text?: string }) {
       :ok-button-props="{ disabled: !jsonValid }"
       :style="contentModalStyle"
       :title="modalTitle"
-      :width="modalWidth"
+      :width="modalLength(modalWidth)"
       @ok="handleOk"
     >
       <div class="crud-json-editor-dialog" :style="editorStyle">
@@ -203,7 +204,7 @@ function handleJsonContentChange(content: { json?: any; text?: string }) {
 .crud-json-editor-dialog {
   overflow: auto;
   border: 1px solid hsl(var(--border));
-  border-radius: 8px;
+  border-radius: 0.5rem;
 }
 
 .crud-json-editor-dialog :deep(.jse-main) {
@@ -213,7 +214,7 @@ function handleJsonContentChange(content: { json?: any; text?: string }) {
 }
 
 .crud-json-editor-dialog :deep(.jse-contents) {
-  height: calc(100% - 48px);
+  height: calc(100% - 3rem);
   min-height: 0;
   overflow: auto;
 }

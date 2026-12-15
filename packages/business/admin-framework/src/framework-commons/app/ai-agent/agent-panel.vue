@@ -490,35 +490,35 @@ async function send() {
 /* 悬浮入口与侧栏始终留在业务布局之上，不占用页面路由。 */
 .agent-host {
   position: fixed;
-  right: 24px;
-  bottom: 24px;
+  right: 1.5rem;
+  bottom: 1.5rem;
   z-index: 1100;
 }
 .agent-launcher {
   border: 0;
-  border-radius: 999px;
+  border-radius: 62.4375rem;
   background: #2454b5;
   color: white;
-  padding: 14px 18px;
-  box-shadow: 0 6px 20px #0003;
+  padding: 0.875rem 1.125rem;
+  box-shadow: 0 0.375rem 1.25rem #0003;
   cursor: pointer;
 }
 .agent-panel {
   display: flex;
   flex-direction: column;
-  width: min(420px, calc(100vw - 24px));
-  height: min(680px, calc(100vh - 48px));
+  width: min(26.25rem, calc(100vw - 1.5rem));
+  height: min(42.5rem, calc(100vh - 3rem));
   overflow: hidden;
   border: 1px solid #d8e0ee;
-  border-radius: 14px;
+  border-radius: 0.875rem;
   background: white;
-  box-shadow: 0 10px 35px #0003;
+  box-shadow: 0 0.625rem 2.1875rem #0003;
 }
 .agent-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 18px;
+  padding: 0.875rem 1.125rem;
   border-bottom: 1px solid #e8edf4;
 }
 .agent-header div {
@@ -538,17 +538,17 @@ async function send() {
 .agent-provider {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 0.5rem;
   align-items: center;
-  padding: 8px 16px;
-  font-size: 12px;
+  padding: 0.5rem 1rem;
+  font-size: 0.75rem;
   border-bottom: 1px solid #e8edf4;
 }
 .agent-provider select {
   flex: 1;
   border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  padding: 4px;
+  border-radius: 0.375rem;
+  padding: 0.25rem;
 }
 .agent-provider small {
   flex-basis: 100%;
@@ -557,15 +557,15 @@ async function send() {
 .agent-messages {
   flex: 1;
   overflow-y: auto;
-  padding: 16px;
+  padding: 1rem;
 }
 .agent-hint {
   color: #66748a;
 }
 .agent-message {
-  margin-bottom: 14px;
-  padding: 10px 12px;
-  border-radius: 10px;
+  margin-bottom: 0.875rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.625rem;
   background: #f0f4f9;
   overflow-wrap: anywhere;
 }
@@ -573,21 +573,21 @@ async function send() {
   background: #e8f0ff;
 }
 .agent-message p {
-  margin: 4px 0;
+  margin: 0.25rem 0;
   white-space: pre-wrap;
 }
 .agent-speaker {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 700;
 }
 .agent-progress {
   color: #2454b5;
 }
 .agent-traces {
-  max-height: 140px;
+  max-height: 8.75rem;
   overflow: auto;
-  padding: 8px 16px;
-  font-size: 12px;
+  padding: 0.5rem 1rem;
+  font-size: 0.75rem;
   border-top: 1px solid #e8edf4;
 }
 .agent-traces small {
@@ -595,34 +595,34 @@ async function send() {
   color: #66748a;
 }
 .agent-stop {
-  margin: 4px 16px;
+  margin: 0.25rem 1rem;
   color: #2454b5;
   background: #f0f4f9;
   border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  padding: 6px;
+  border-radius: 0.375rem;
+  padding: 0.375rem;
   cursor: pointer;
 }
 .agent-compose {
   display: flex;
-  gap: 8px;
-  padding: 12px;
+  gap: 0.5rem;
+  padding: 0.75rem;
   border-top: 1px solid #e8edf4;
 }
 .agent-compose textarea {
   flex: 1;
   resize: none;
   border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  padding: 8px;
+  border-radius: 0.5rem;
+  padding: 0.5rem;
 }
 .agent-compose button {
   align-self: flex-end;
   border: 0;
-  border-radius: 8px;
+  border-radius: 0.5rem;
   background: #2454b5;
   color: white;
-  padding: 9px 13px;
+  padding: 0.5625rem 0.8125rem;
   cursor: pointer;
 }
 .agent-compose button:disabled {
@@ -640,8 +640,8 @@ async function send() {
   }
   .agent-launcher {
     position: fixed;
-    right: 16px;
-    bottom: 16px;
+    right: 1rem;
+    bottom: 1rem;
   }
 }
 </style>

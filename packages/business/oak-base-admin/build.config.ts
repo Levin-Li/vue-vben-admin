@@ -7,6 +7,8 @@ import { defineBuildConfig } from 'unbuild';
 
 import { verifyBrowserRuntime } from '../../../scripts/ai-browser-consumer-gate.mjs';
 
+import { convertPackageStyles } from '../../../scripts/build-design-rem.mjs';
+
 export default defineBuildConfig({
   clean: true,
   declaration: true,
@@ -41,7 +43,8 @@ export default defineBuildConfig({
   // 模型 SDK 的 CommonJS 互操作在本包构建完成，消费方无需预打包补丁。
   hooks: {
     // 每次构建即阻断不自包含的浏览器入口，发布前不能漏过裸依赖或 Node 导入。
-    'build:done': function (context) {
+    'build:done': async function (context) {
+      await convertPackageStyles(context);
       verifyBrowserRuntime(
         context.pkg,
         readFileSync(

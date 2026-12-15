@@ -252,7 +252,7 @@ function changeOrganization(records: UserOrgSelectorRecord[]) {
 </script>
 
 <template>
-  <div class="flex min-w-0 flex-col gap-2">
+  <div class="flex h-[var(--vben-content-height)] min-w-0 flex-col gap-2">
     <!-- 业务范围使用标准查询面板，原业务列表继续复用独立 CRUD。 -->
     <CrudLayout form-id="workflow-request-scope" form-name="申请业务范围">
       <template #query>
@@ -278,7 +278,7 @@ function changeOrganization(records: UserOrgSelectorRecord[]) {
         }}
       </template>
     </CrudLayout>
-    <CrudPage v-if="selectedScope" :key="scopeKey" :config="scopedConfig">
+    <CrudPage v-if="selectedScope" embedded :key="scopeKey" :config="scopedConfig">
       <template #form-field-tenantId="{ formState, editingRecord }">
         <Select
           :value="editingRecord ? selectedScope.tenantId : formState.tenantId"
@@ -345,7 +345,7 @@ function changeOrganization(records: UserOrgSelectorRecord[]) {
     <Drawer
       :open="!!selected"
       title="申请流程与历史"
-      width="min(900px, 95vw)"
+      width="min(56.25rem, 95vw)"
       @close="selected = undefined"
     >
       <template v-if="selected">

@@ -159,3 +159,13 @@ If you think this project is helpful to you, you can help the author buy a cup o
 ## 模块开发与设计资料
 
 使用本模块的子项目必须遵循 [模块开发规范](docs/MODULE-DEVELOPMENT-STANDARD.md)。[项目设计和开发参考资料](docs/project-reference/INDEX.md) 提供发布方的设计、需求及规则背景，不构成下游强制约束。
+
+[前端模块构建与发布](docs/admin-modules-publish.md) · [界面缩放与 REM 接入指南](packages/business/admin-framework/docs/interface-scale.md)
+
+### 管理端样式迁移
+
+[尺寸规则与命令](前端模块开发规则.md#界面缩放兼容开发规则) · [源码迁移工具](scripts/migrate-design-rem.mjs) · [保留的像素位置](scripts/design-rem-remaining.tsv)
+
+运行 `pnpm run migrate:rem` 只显示预计改动，增加 `--write` 后才会修改工作区。支持 `--stage layout`、`--stage crud`、`--stage components`、`--stage business`。脚本使用 [postcss-pxtorem](https://github.com/cuth/postcss-pxtorem)、Vue SFC 解析器和 postcss-scss。只写回与现有编译转换一致的样式声明，保留编译兼容层。范围为 apps/bootstrap-app/src 与 packages 下各包 src，跳过测试、第三方目录和受保护目录。运行 `pnpm run check:rem` 检查是否还有可以自动转换的声明，运行 `pnpm run migrate:rem --report` 刷新清单。修改后按项目规则验证普通和放大视口。
+
+[动态尺寸逐项审查](scripts/design-rem-audit.tsv)保留 2026-12-15 迁移前的文件、行列、结论与核对方式。当前清单的“需核对”是按文本特征生成的分类，不能直接当成待修复数量。登录联调和组件对照可分别运行 `apps/bootstrap-app` 中的 `interface-scale-real.playwright.config.ts` 与 `interface-scale.playwright.config.ts`，设置 `INTERFACE_SCALE_ORIGIN` 为本地测试入口。仅在隔离的本地验收环境设置 `REM_EVIDENCE` 保存几何数据和截图；截图可能包含业务信息，勿提交或打包。

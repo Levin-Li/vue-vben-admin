@@ -31,6 +31,19 @@
     -moz-osx-font-smoothing: grayscale; */
   }
 
+  /* 固定 zoom=1 时才按短边增长。小于基准的窗口保留用户字号。 */
+  html[data-admin-rem-adaptive] {
+    font-size: clamp(
+      var(--font-size-base, 16px),
+      calc(
+        var(--font-size-base, 16px) -
+          max(4px, var(--font-size-base, 16px) * 0.25) +
+          min(100vw / 480, 100vh / 270)
+      ),
+      calc(var(--font-size-base, 16px) * 1.375)
+    );
+  }
+
   #app,
   body,
   html {
@@ -40,7 +53,7 @@
   }
 
   body {
-    min-height: 100vh;
+    min-height: var(--admin-interface-viewport-height, 100vh);
     overscroll-behavior: none;
 
     /* pointer-events: auto !important; */
@@ -100,7 +113,7 @@
   /* 只有非mac下才进行调整，mac下使用默认滚动条 */
   html:not([data-platform='macOs']) {
     ::-webkit-scrollbar {
-      @apply h-[10px] w-[10px];
+      @apply h-[0.625rem] w-[0.625rem];
     }
 
     ::-webkit-scrollbar-thumb {
@@ -231,7 +244,7 @@ html:not(.interaction-motion-enabled) .ant-btn {
 @keyframes sidebar-popup-enter {
   from {
     opacity: 0;
-    transform: translateX(-8px);
+    transform: translateX(-0.5rem);
   }
   to {
     opacity: 1;

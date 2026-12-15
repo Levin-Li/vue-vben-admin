@@ -144,9 +144,9 @@ describe('crud export template flow', () => {
   });
 
   it('uses readable sizing for import template and file controls', () => {
-    expect(importPanelSource).toContain('min-height: 40px;');
-    expect(importPanelSource).toContain('font-size: 14px;');
-    expect(importPanelSource).toContain('padding: 2px 0;');
+    expect(importPanelSource).toContain('min-height: 2.5rem;');
+    expect(importPanelSource).toContain('font-size: 0.875rem;');
+    expect(importPanelSource).toContain('padding: 0.125rem 0;');
   });
 
   it('does not use category when loading or saving templates', () => {

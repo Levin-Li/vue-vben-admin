@@ -8,22 +8,23 @@ describe('defaultPreferences immutability test', () => {
     expect(defaultPreferences).toMatchSnapshot();
   });
 
-  it('leaves footer shell-style overrides unset', () => {
-    for (const key of [
-      'borderBottomWidth',
-      'borderLeftWidth',
-      'borderRightWidth',
-      'borderTopWidth',
-      'marginBottom',
-      'marginLeft',
-      'marginRight',
-      'marginTop',
-      'radiusBottomLeft',
-      'radiusBottomRight',
-      'radiusTopLeft',
-      'radiusTopRight',
-    ]) {
-      expect(defaultPreferences.footer).not.toHaveProperty(key);
-    }
+  it('presets card spacing while keeping the footer disabled and borderless', () => {
+    expect(defaultPreferences.footer).toMatchObject({
+      enable: false,
+      fixed: false,
+      height: 32,
+      marginTop: 0,
+      marginRight: 6,
+      marginBottom: 6,
+      marginLeft: 0,
+      radiusTopLeft: 6,
+      radiusTopRight: 6,
+      radiusBottomRight: 6,
+      radiusBottomLeft: 6,
+      borderTopWidth: 0,
+      borderRightWidth: 0,
+      borderBottomWidth: 0,
+      borderLeftWidth: 0,
+    });
   });
 });

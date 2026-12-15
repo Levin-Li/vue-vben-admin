@@ -1,14 +1,9 @@
 <script lang="ts" setup>
 import type { PropType, VNodeChild } from 'vue';
 
-import {
-  computed,
-  defineComponent,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  useSlots,
-} from 'vue';
+import { computed, defineComponent, ref, useSlots, watch } from 'vue';
+
+import { useElementSize, useEventListener } from '@vueuse/core';
 
 import { useRefresh } from '@vben/runtime/hooks';
 import { RotateCw } from '@vben/runtime/icons';
@@ -55,9 +50,6 @@ const slots = useSlots();
 const { refresh } = useRefresh();
 const headerTopCenterItems = getLayoutHeaderExtensionAreaItems('center');
 const headerTopRightItems = getLayoutHeaderExtensionAreaItems('right');
-const rightControlsRef = ref<HTMLElement>();
-const rightControlsWidth = ref(0);
-let rightControlsResizeObserver: ResizeObserver | undefined;
 const showHeaderTopCenter = computed(() => {
   return Boolean(
     slots['header-top-center'] || headerTopCenterItems.value.length > 0,
@@ -68,30 +60,36 @@ const showHeaderTopRight = computed(() => {
     slots['header-top-right'] || headerTopRightItems.value.length > 0,
   );
 });
-const centerExtensionStyle = computed(() =>
-  rightControlsWidth.value > 0
-    ? { right: `${rightControlsWidth.value + 8}px` }
-    : undefined,
+// 两个宽度均为布局像素，避免把全局 zoom 重复计入收纳判断。
+const centerArea = ref<HTMLElement>();
+const centerItems = ref<HTMLElement>();
+const centerTrigger = ref<HTMLButtonElement>();
+const { width: available } = useElementSize(centerArea);
+const { width: required } = useElementSize(centerItems);
+const compactCenter = computed(() => required.value > available.value + 0.5);
+const centerOpen = ref(false);
+watch(compactCenter, () => {
+  centerOpen.value = false;
+});
+useEventListener(
+  'pointerdown',
+  (event) => {
+    if (
+      centerOpen.value &&
+      centerArea.value &&
+      !event.composedPath().includes(centerArea.value)
+    ) {
+      centerOpen.value = false;
+    }
+  },
+  { capture: true },
 );
 
-function syncRightControlsWidth() {
-  rightControlsWidth.value = rightControlsRef.value?.offsetWidth || 0;
+function closeCenter() {
+  if (!centerOpen.value) return;
+  centerOpen.value = false;
+  centerTrigger.value?.focus();
 }
-
-onMounted(() => {
-  syncRightControlsWidth();
-
-  if (typeof ResizeObserver === 'undefined' || !rightControlsRef.value) {
-    return;
-  }
-
-  rightControlsResizeObserver = new ResizeObserver(syncRightControlsWidth);
-  rightControlsResizeObserver.observe(rightControlsRef.value);
-});
-
-onBeforeUnmount(() => {
-  rightControlsResizeObserver?.disconnect();
-});
 
 const HeaderExtensionAreaRender = defineComponent({
   name: 'HeaderExtensionAreaRender',
@@ -199,8 +197,13 @@ const leftSlots = computed(() => {
         </template>
       </slot>
     </template>
-    <div class="flex-center hidden lg:block">
-      <slot name="breadcrumb"></slot>
+    <!-- 从当前页面开始显示，长路径可向前滚动，不压缩每一段文字。 -->
+    <div
+      dir="rtl"
+      class="hidden min-w-0 overflow-x-auto lg:block"
+      data-testid="header-breadcrumb"
+    >
+      <div dir="ltr" class="w-max"><slot name="breadcrumb"></slot></div>
     </div>
     <template
       v-for="slot in leftSlots.filter((item) => item.index > REFERENCE_VALUE)"
@@ -216,29 +219,61 @@ const leftSlots = computed(() => {
     </div>
     <div
       v-if="showHeaderTopCenter"
-      :style="centerExtensionStyle"
-      class="pointer-events-none absolute top-1/2 z-10 flex h-full -translate-y-1/2 items-center justify-end overflow-x-auto px-2"
+      ref="centerArea"
+      class="header-center relative mx-1 flex h-full items-center justify-end"
+      :style="{ flexBasis: required + 'px' }"
       data-testid="header-top-center-extensions"
+      @keydown.esc="closeCenter"
     >
-      <div class="pointer-events-auto flex h-full min-w-0 items-center gap-2">
-        <slot name="header-top-center"></slot>
-        <template v-for="item in headerTopCenterItems" :key="item.id">
-          <div class="flex h-full min-w-0 items-center" :class="item.class">
-            <component
-              :is="item.component"
-              v-if="item.component"
-              v-bind="item.props"
-            />
-            <HeaderExtensionAreaRender
-              v-else-if="item.render"
-              :render="item.render"
-            />
-          </div>
-        </template>
+      <button
+        v-if="compactCenter"
+        ref="centerTrigger"
+        type="button"
+        class="hover:bg-accent size-8 shrink-0 rounded-md"
+        aria-label="更多顶栏操作"
+        :aria-expanded="centerOpen"
+        @click="centerOpen = !centerOpen"
+      >
+        ⋯
+      </button>
+      <div
+        class="absolute right-0 flex h-full justify-end overflow-x-auto"
+        data-testid="header-center-content"
+        :class="
+          compactCenter
+            ? 'bg-popover top-full z-50 rounded-md border shadow-md'
+            : 'top-0'
+        "
+        :style="{
+          maxWidth: compactCenter
+            ? 'min(calc(var(--admin-interface-viewport-width, 100vw) * 0.45), 36rem)'
+            : '100%',
+        }"
+        :inert="compactCenter && !centerOpen"
+        :aria-hidden="compactCenter && !centerOpen"
+      >
+        <div
+          ref="centerItems"
+          class="flex h-full w-max shrink-0 items-center gap-2"
+        >
+          <slot name="header-top-center"></slot>
+          <template v-for="item in headerTopCenterItems" :key="item.id">
+            <div class="flex h-full min-w-0 items-center" :class="item.class">
+              <component
+                :is="item.component"
+                v-if="item.component"
+                v-bind="item.props"
+              />
+              <HeaderExtensionAreaRender
+                v-else-if="item.render"
+                :render="item.render"
+              />
+            </div>
+          </template>
+        </div>
       </div>
     </div>
     <div
-      ref="rightControlsRef"
       class="relative z-20 flex h-full min-w-max shrink-0 items-center"
       data-testid="header-right-fixed-controls"
     >
@@ -296,7 +331,7 @@ const leftSlots = computed(() => {
                 >
                   <template #trigger>
                     <div class="header-quick-actions__item">
-                      <ThemeToggle class="mt-[2px]" />
+                      <ThemeToggle class="mt-[0.125rem]" />
                     </div>
                   </template>
                   {{ $t('ui.widgets.theme') }}
@@ -318,7 +353,7 @@ const leftSlots = computed(() => {
                 >
                   <template #trigger>
                     <div class="header-quick-actions__item">
-                      <TimezoneButton class="mt-[2px]" />
+                      <TimezoneButton class="mt-[0.125rem]" />
                     </div>
                   </template>
                   {{ $t('ui.widgets.timezone.setTimezone') }}
@@ -344,8 +379,27 @@ const leftSlots = computed(() => {
 </template>
 
 <style scoped>
+/* 优先让出中间区域，至少为展开按钮留位。 */
+.header-center {
+  flex-shrink: 10000;
+  min-width: 2rem;
+}
+.header-center > [aria-hidden='true'] {
+  visibility: hidden;
+}
+.header-center > .top-full {
+  justify-content: flex-start;
+}
+
 .layout-header-font-scale {
   font-size: var(--font-size-header-menu);
+}
+
+/* 面包屑有独立字号，避免顶栏通用文字样式覆盖它。 */
+.layout-header-font-scale :deep(.breadcrumb-font-scale),
+.layout-header-font-scale
+  :deep(.breadcrumb-font-scale :is(a, button, div, li, ol, span)) {
+  font-size: var(--font-size-breadcrumb) !important;
 }
 
 .layout-header-font-scale :deep(:is(a, button, input, kbd, p, span)) {

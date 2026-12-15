@@ -89,19 +89,19 @@ function handleEnter(menu: MenuRecordRaw) {
 $namespace: vben;
 
 .#{$namespace}-normal-menu {
-  --menu-item-margin-y: var(--sidebar-menu-item-gap, 4px);
+  --menu-item-margin-y: var(--sidebar-menu-item-gap, 0.25rem);
   --menu-item-margin-x: 0px;
-  --menu-item-padding-y: 9px;
+  --menu-item-padding-y: 0.5625rem;
   --menu-item-padding-x: 0px;
   --menu-item-radius: 0px;
 
   /* 建立独立布局上下文，防止首项外边距塌陷造成虚假溢出。 */
   display: flow-root;
-  height: calc(100% - 4px);
+  height: calc(100% - 0.25rem);
 
   &.is-rounded {
-    --menu-item-radius: 6px;
-    --menu-item-margin-x: 8px;
+    --menu-item-radius: 0.375rem;
+    --menu-item-margin-x: 0.5rem;
   }
 
   &.is-dark {
@@ -144,7 +144,7 @@ $namespace: vben;
     }
 
     .#{$namespace}-normal-menu__icon {
-      font-size: calc(var(--font-size-base, 16px) * 1.25);
+      font-size: calc(1rem * 1.25);
     }
   }
 
@@ -192,8 +192,8 @@ $namespace: vben;
   }
 
   &__icon {
-    max-height: 20px;
-    font-size: calc(var(--font-size-base, 16px) * 1.25);
+    max-height: 1.25rem;
+    font-size: calc(1rem * 1.25);
     transition: all 0.25s ease;
   }
 
@@ -206,7 +206,7 @@ $namespace: vben;
 
   &__name {
     width: 100%;
-    margin-top: 8px;
+    margin-top: 0.5rem;
     margin-bottom: 0;
     font-size: var(--font-size-sidebar-menu);
     font-weight: 400;

@@ -302,7 +302,7 @@ onMounted(async () => {
     <Modal
       v-model:open="opened"
       title="通知投递详情"
-      width="960px"
+      width="60rem"
       :footer="null"
     >
       <template v-if="detail">
@@ -368,7 +368,7 @@ onMounted(async () => {
         data-form-id="notification-audit-review"
         data-form-name="通知投递人工处理"
         layout="horizontal"
-        :label-col="{ style: { width: '88px' } }"
+        :label-col="{ style: { width: '5.5rem' } }"
         :wrapper-col="{ flex: 1 }"
       >
         <template v-if="action === 'resolveUnsent'">

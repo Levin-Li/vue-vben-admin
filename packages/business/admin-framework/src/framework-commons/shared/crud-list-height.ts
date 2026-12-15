@@ -17,9 +17,9 @@ export function getCrudListScroll(
     ? { x: 'max-content' }
     : {
         x: 'max-content',
-        y: Math.max(
-          160,
-          Number.isFinite(availableHeight) ? availableHeight : 0,
-        ),
+        y:
+          Number.isFinite(availableHeight) && availableHeight > 0
+            ? availableHeight
+            : 160,
       };
 }

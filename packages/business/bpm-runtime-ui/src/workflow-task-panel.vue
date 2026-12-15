@@ -898,7 +898,7 @@ function submit() {
       <AEmpty
         v-else
         description="暂无可展示的流程轨迹"
-        :image-style="{ height: '48px' }"
+        :image-style="{ height: '3rem' }"
       />
       <slot name="timeline" :task="task"></slot>
       <template v-if="task.notifications?.length">
@@ -932,7 +932,7 @@ function submit() {
     white-space: normal;
     height: auto;
     max-width: 100%;
-    padding-block: 8px;
+    padding-block: 0.5rem;
   }
   .levin-workflow-task-panel :deep(.ant-space-item) {
     min-width: 0;
@@ -940,7 +940,7 @@ function submit() {
   }
   .submit-decision {
     width: 100%;
-    min-height: 44px;
+    min-height: 2.75rem;
   }
 }
 </style>

@@ -5,7 +5,7 @@ interface Props {
 }
 
 withDefaults(defineProps<Props>(), {
-  height: '300px',
+  height: '18.75rem',
   width: '100%',
 });
 </script>

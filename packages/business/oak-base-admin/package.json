@@ -27,6 +27,50 @@
   "main": "./dist/modules/com_levin_oak_base/index.mjs",
   "module": "./dist/modules/com_levin_oak_base/index.mjs",
   "types": "./dist/modules/com_levin_oak_base/index.d.ts",
+  "publishConfig": {
+    "exports": {
+      "./lazy": {
+        "types": "./dist/modules/com_levin_oak_base/lazy-module.d.ts",
+        "default": "./dist/modules/com_levin_oak_base/lazy-module.mjs"
+      },
+      "./ai-sdk-browser": {
+        "types": "./dist/ai-sdk-browser.d.ts",
+        "default": "./dist/ai-sdk-browser.mjs"
+      },
+      ".": {
+        "types": "./dist/modules/com_levin_oak_base/index.d.ts",
+        "default": "./dist/modules/com_levin_oak_base/index.mjs"
+      },
+      "./modules/com_levin_oak_base": {
+        "types": "./dist/modules/com_levin_oak_base/index.d.ts",
+        "default": "./dist/modules/com_levin_oak_base/index.mjs"
+      },
+      "./modules/com_levin_oak_base/*": {
+        "types": "./dist/modules/com_levin_oak_base/*.d.ts",
+        "default": "./dist/modules/com_levin_oak_base/*.mjs"
+      },
+      "./modules/com_levin_oak_base/api/*": {
+        "types": "./dist/modules/com_levin_oak_base/api/*.d.ts",
+        "default": "./dist/modules/com_levin_oak_base/api/*.mjs"
+      },
+      "./modules/com_levin_oak_base/api/index": {
+        "types": "./dist/modules/com_levin_oak_base/api/index.d.ts",
+        "default": "./dist/modules/com_levin_oak_base/api/index.mjs"
+      },
+      "./modules/com_levin_oak_base/views/*.vue": {
+        "types": "./dist/modules/com_levin_oak_base/views/*.vue.d.ts",
+        "default": "./dist/modules/com_levin_oak_base/views/*.vue"
+      },
+      "./modules/com_levin_oak_base/views/*": {
+        "types": "./dist/modules/com_levin_oak_base/views/*.d.ts",
+        "default": "./dist/modules/com_levin_oak_base/views/*.mjs"
+      },
+      "./package-version": {
+        "types": "./package-version.d.mts",
+        "default": "./package-version.mjs"
+      }
+    }
+  },
   "exports": {
     "./lazy": {
       "development": "./src/modules/com_levin_oak_base/lazy-module.ts",

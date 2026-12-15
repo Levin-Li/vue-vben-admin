@@ -229,7 +229,7 @@ if (enableShortcutKey.value) {
       </div>
     </DropdownMenuTrigger>
     <DropdownMenuContent
-      class="mr-2 min-w-[240px] p-0 pb-1"
+      class="mr-2 min-w-[15rem] p-0 pb-1"
       :style="{
         backgroundColor: 'hsl(var(--header-menu-background, var(--popover)))',
       }"

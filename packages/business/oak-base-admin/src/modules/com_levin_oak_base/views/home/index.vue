@@ -213,56 +213,56 @@ onMounted(refreshOverview);
 .overview-page {
   min-height: 100%;
   background: #f5f7fb;
-  padding: 24px;
+  padding: 1.5rem;
 }
 
 .overview-shell {
   margin: 0 auto;
-  max-width: 1560px;
+  max-width: 97.5rem;
 }
 
 .overview-header {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 24px;
-  margin: 4px 0 22px;
+  gap: 1.5rem;
+  margin: 0.25rem 0 1.375rem;
 }
 
 .overview-header h1 {
   margin: 0;
   color: #20263a;
-  font-size: clamp(25px, 2.2vw, 32px);
+  font-size: clamp(1.5625rem, 2.2vw, 2rem);
   font-weight: 750;
   letter-spacing: -0.04em;
   line-height: 1.2;
 }
 
 .overview-header__subtitle {
-  margin: 8px 0 0;
+  margin: 0.5rem 0 0;
   color: #7e879b;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .overview-header__actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 0.75rem;
 }
 
 .overview-header__updated {
   color: #8d96a8;
-  font-size: 12px;
+  font-size: 0.75rem;
   white-space: nowrap;
 }
 
 .overview-header__refresh {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 36px;
+  gap: 0.375rem;
+  height: 2.25rem;
   border-color: #dfe4ee;
-  border-radius: 10px;
+  border-radius: 0.625rem;
   color: #536079;
   font-weight: 600;
   box-shadow: none;
@@ -271,31 +271,31 @@ onMounted(refreshOverview);
 .overview-grid {
   display: grid;
   grid-template-columns: repeat(1, minmax(0, 1fr));
-  gap: 16px;
+  gap: 1rem;
 }
 
 .overview-card {
   position: relative;
   isolation: isolate;
   display: flex;
-  min-height: 205px;
+  min-height: 12.8125rem;
   flex-direction: column;
   overflow: hidden;
   border: 1px solid #e2e7f0;
-  border-radius: 16px;
+  border-radius: 1rem;
   background: #fff;
-  padding: 22px;
-  box-shadow: 0 8px 24px rgb(49 66 101 / 4%);
+  padding: 1.375rem;
+  box-shadow: 0 0.5rem 1.5rem rgb(49 66 101 / 4%);
 }
 
 .overview-card::after {
   position: absolute;
   z-index: -1;
-  right: -32px;
-  bottom: -66px;
-  width: 170px;
-  height: 145px;
-  border-radius: 52px 52px 0 0;
+  right: -2rem;
+  bottom: -4.125rem;
+  width: 10.625rem;
+  height: 9.0625rem;
+  border-radius: 3.25rem 3.25rem 0 0;
   background: var(--overview-accent);
   content: '';
   opacity: 0.8;
@@ -305,35 +305,35 @@ onMounted(refreshOverview);
 .overview-card__topline {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 0.625rem;
 }
 
 .overview-card__icon {
   display: inline-flex;
-  width: 36px;
-  height: 36px;
+  width: 2.25rem;
+  height: 2.25rem;
   align-items: center;
   justify-content: center;
-  border-radius: 11px;
+  border-radius: 0.6875rem;
   background: var(--overview-icon-background);
   color: var(--overview-icon-color);
-  font-size: 19px;
-  box-shadow: 0 5px 12px var(--overview-icon-shadow);
+  font-size: 1.1875rem;
+  box-shadow: 0 0.3125rem 0.75rem var(--overview-icon-shadow);
 }
 
 .overview-card__label {
   color: #4c566c;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 700;
 }
 
 .overview-card__metric {
   display: flex;
-  min-height: 57px;
+  min-height: 3.5625rem;
   align-items: center;
-  margin-top: 20px;
+  margin-top: 1.25rem;
   color: #20263a;
-  font-size: clamp(34px, 3vw, 44px);
+  font-size: clamp(2.125rem, 3vw, 2.75rem);
   font-variant-numeric: tabular-nums;
   font-weight: 760;
   letter-spacing: -0.055em;
@@ -343,8 +343,8 @@ onMounted(refreshOverview);
 .overview-card__skeleton {
   display: block;
   width: 42%;
-  height: 37px;
-  border-radius: 8px;
+  height: 2.3125rem;
+  border-radius: 0.5rem;
   background: linear-gradient(90deg, #edf0f6 20%, #f7f8fb 50%, #edf0f6 80%);
   background-size: 200% 100%;
   animation: overview-loading 1.25s ease-in-out infinite;
@@ -352,7 +352,7 @@ onMounted(refreshOverview);
 
 .overview-card__unavailable {
   color: #8b94a7;
-  font-size: 22px;
+  font-size: 1.375rem;
   font-weight: 650;
   letter-spacing: -0.02em;
 }
@@ -361,15 +361,15 @@ onMounted(refreshOverview);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 0.75rem;
   margin-top: auto;
   color: #8b94a7;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .overview-card__status {
   color: var(--overview-icon-color);
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -446,7 +446,7 @@ onMounted(refreshOverview);
 
 @media (max-width: 719px) {
   .overview-page {
-    padding: 18px;
+    padding: 1.125rem;
   }
 
   .overview-header {

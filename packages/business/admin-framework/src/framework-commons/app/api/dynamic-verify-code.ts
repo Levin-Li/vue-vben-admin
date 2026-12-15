@@ -207,7 +207,7 @@ function renderInteractionData(interactionData?: string) {
       alt: '验证码',
       src: imageSrc,
       style:
-        'display:block;max-width:100%;min-height:40px;margin:12px 0;border:1px solid hsl(var(--border));border-radius:6px;',
+        'display:block;max-width:100%;min-height:2.5rem;margin:0.75rem 0;border:1px solid hsl(var(--border));border-radius:0.375rem;',
     });
   }
 
@@ -229,7 +229,7 @@ function renderInteractionData(interactionData?: string) {
       'pre',
       {
         style:
-          'max-height:180px;overflow:auto;margin:12px 0;padding:8px;border-radius:6px;background:hsl(var(--muted));white-space:pre-wrap;',
+          'max-height:11.25rem;overflow:auto;margin:0.75rem 0;padding:0.5rem;border-radius:0.375rem;background:hsl(var(--muted));white-space:pre-wrap;',
       },
       JSON.stringify(json, null, 2),
     );
@@ -238,7 +238,7 @@ function renderInteractionData(interactionData?: string) {
       'div',
       {
         style:
-          'margin:12px 0;padding:8px;border-radius:6px;background:hsl(var(--muted));word-break:break-all;',
+          'margin:0.75rem 0;padding:0.5rem;border-radius:0.375rem;background:hsl(var(--muted));word-break:break-all;',
       },
       interactionData,
     );
@@ -258,7 +258,7 @@ function renderVerifyModalTitle(type?: string) {
   return h(
     'span',
     {
-      style: 'font-size:16px;font-weight:600;line-height:1.4;letter-spacing:0;',
+      style: 'font-size:1rem;font-weight:600;line-height:1.4;letter-spacing:0;',
     },
     getVerifyModalTitle(type),
   );
@@ -344,7 +344,7 @@ function promptDynamicVerifyCode(
         : undefined,
       width: isBehaviorVerify(getCurrentType())
         ? Math.min((Number(behaviorChallenge?.payload?.width) || 427) + 48, 700)
-        : 520,
+        : '32.5rem',
       wrapClassName: 'dynamic-verify-dialog',
     });
 
@@ -423,7 +423,7 @@ function promptDynamicVerifyCode(
             },
             src: imageSrc,
             style:
-              'width:112px;height:40px;object-fit:contain;cursor:pointer;border:1px solid hsl(var(--border));border-radius:6px;background:hsl(var(--muted));',
+              'width:7rem;height:2.5rem;object-fit:contain;cursor:pointer;border:1px solid hsl(var(--border));border-radius:0.375rem;background:hsl(var(--muted));',
             title: '点击刷新验证码',
           });
         }
@@ -440,9 +440,9 @@ function promptDynamicVerifyCode(
           loading: applying,
           onClick: () => applyWithFailureFeedback(true),
           // 对齐登录页验证码入口：描边默认按钮、同高输入框和紧凑文字。
-          class: 'min-w-[116px] text-[11px]',
+          class: 'min-w-[7.25rem] text-[0.6875rem]',
           size: 'large',
-          style: 'height:40px;',
+          style: 'height:2.5rem;',
         },
         () =>
           cooldownSeconds.value > 0
@@ -478,7 +478,7 @@ function promptDynamicVerifyCode(
           ? applyResult?.friendlyMessage
           : undefined;
 
-      return h('div', { style: 'padding-top:4px;' }, [
+      return h('div', { style: 'padding-top:0.25rem;' }, [
         isBehaviorVerify(type)
           ? behaviorChallenge
             ? h(BehaviorCaptcha, {
@@ -494,7 +494,7 @@ function promptDynamicVerifyCode(
                   'div',
                   {
                     style:
-                      'margin-top:12px;padding:12px;border-radius:12px;border:1px solid hsl(var(--destructive));background:hsl(var(--destructive) / 0.08);color:hsl(var(--destructive));line-height:1.6;',
+                      'margin-top:0.75rem;padding:0.75rem;border-radius:0.75rem;border:1px solid hsl(var(--destructive));background:hsl(var(--destructive) / 0.08);color:hsl(var(--destructive));line-height:1.6;',
                   },
                   '当前服务端返回了未注册的行为验证码模式，前端无法完成本次验证。',
                 )
@@ -506,7 +506,7 @@ function promptDynamicVerifyCode(
               'div',
               {
                 style:
-                  'display:flex;width:100%;gap:8px;align-items:center;margin-top:12px;',
+                  'display:flex;width:100%;gap:0.5rem;align-items:center;margin-top:0.75rem;',
               },
               [
                 h(Input, {
@@ -532,7 +532,7 @@ function promptDynamicVerifyCode(
               'div',
               {
                 'data-test': 'dynamic-verify-mock-code',
-                style: 'margin-top:12px;',
+                style: 'margin-top:0.75rem;',
               },
               `测试验证码（非生产）：${applyResult.mockCode}`,
             )
@@ -542,7 +542,7 @@ function promptDynamicVerifyCode(
               'div',
               {
                 style:
-                  'margin-top:8px;font-size:12px;line-height:1.5;color:hsl(var(--destructive));',
+                  'margin-top:0.5rem;font-size:0.75rem;line-height:1.5;color:hsl(var(--destructive));',
               },
               [serverPrompt],
             )
@@ -553,7 +553,7 @@ function promptDynamicVerifyCode(
               {
                 'data-test': 'dynamic-verify-apply-error',
                 style:
-                  'margin-top:8px;font-size:12px;line-height:1.5;color:hsl(var(--destructive));',
+                  'margin-top:0.5rem;font-size:0.75rem;line-height:1.5;color:hsl(var(--destructive));',
               },
               [applyErrorMessage],
             )

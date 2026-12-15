@@ -49,7 +49,7 @@ API 方法权限的服务级默认值与覆盖规则见 [服务权限默认值�
 
 [统一权限入口与操作字段判断](docs/authorization-context.md)
 
-界面大小的自动倍率和本地偏好见 [使用指南](docs/interface-scale.md)。
+界面缩放与 REM 的设置和本地偏好见 [使用指南](docs/interface-scale.md)。
 
 个人中心手机布局与操作见 [使用指南](docs/profile-mobile.md)。
 

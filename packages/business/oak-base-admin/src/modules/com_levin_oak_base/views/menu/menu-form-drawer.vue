@@ -313,7 +313,7 @@ function filterTreeNode(input: string, node: Record<string, any>) {
     :mask-closable="false"
     :open="open"
     :title="drawerTitle"
-    width="min(80vw, 1120px)"
+    width="min(80vw, 70rem)"
     @close="close"
   >
     <Form

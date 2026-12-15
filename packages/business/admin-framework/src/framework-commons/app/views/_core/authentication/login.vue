@@ -1520,7 +1520,7 @@ onBeforeUnmount(() => {
             v-if="isContactTab"
             :disabled="isContactVerifyCodeRequestDisabled"
             :loading="verifyAssetLoading"
-            class="min-w-[116px] text-[11px]"
+            class="min-w-[7.25rem] text-[0.6875rem]"
             size="large"
             @click="() => requestVerifyCode()"
           >
@@ -1738,7 +1738,7 @@ onBeforeUnmount(() => {
                   :aria-busy="verifyAssetLoading"
                   :disabled="verifyAssetLoading"
                   aria-label="刷新验证码"
-                  class="border-border bg-muted text-muted-foreground hover:border-primary hover:text-primary flex h-10 min-w-[116px] items-center justify-center overflow-hidden rounded-md border transition disabled:cursor-not-allowed disabled:opacity-70"
+                  class="border-border bg-muted text-muted-foreground hover:border-primary hover:text-primary flex h-10 min-w-[7.25rem] items-center justify-center overflow-hidden rounded-md border transition disabled:cursor-not-allowed disabled:opacity-70"
                   type="button"
                   @click="() => requestVerifyCode()"
                 >

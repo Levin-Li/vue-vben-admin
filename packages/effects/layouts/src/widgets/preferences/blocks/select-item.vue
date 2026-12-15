@@ -55,7 +55,7 @@ const slots = useSlots();
       </VbenTooltip>
     </span>
     <Select v-model="selectValue">
-      <SelectTrigger class="h-8 w-[165px]">
+      <SelectTrigger class="h-8 w-[10.3125rem]">
         <SelectValue :placeholder="placeholder" />
       </SelectTrigger>
       <SelectContent>

@@ -179,7 +179,7 @@ defineExpose({
         @load="handleImgOnLoad"
       />
       <div
-        class="absolute bottom-3 left-0 z-10 block h-7 w-full text-center text-xs leading-[30px] text-white"
+        class="absolute bottom-3 left-0 z-10 block h-7 w-full text-center text-xs leading-[1.875rem] text-white"
       >
         <div
           v-if="state.showTip"

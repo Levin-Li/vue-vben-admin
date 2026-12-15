@@ -136,7 +136,7 @@ onScopeDispose(() => { generation++; unsubscribe(); });
 </script>
 
 <template>
-  <Modal :open="open" title="绑定归属" width="760px" :closable="!saving" :mask-closable="!saving"
+  <Modal :open="open" title="绑定归属" width="47.5rem" :closable="!saving" :mask-closable="!saving"
     :keyboard="!saving" @cancel="cancel">
     <div v-if="readOnlyReason" class="party-ownership-read-only">{{ readOnlyReason }}</div>
     <div v-if="loading">正在加载归属权限...</div>
@@ -150,5 +150,5 @@ onScopeDispose(() => { generation++; unsubscribe(); });
 </template>
 
 <style scoped>
-.party-ownership-read-only { margin-bottom: 12px; color: hsl(var(--muted-foreground)); }
+.party-ownership-read-only { margin-bottom: 0.75rem; color: hsl(var(--muted-foreground)); }
 </style>

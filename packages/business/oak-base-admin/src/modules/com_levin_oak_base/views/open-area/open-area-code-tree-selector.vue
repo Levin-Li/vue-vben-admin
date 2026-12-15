@@ -158,7 +158,7 @@ function getDirectDistrictNodes(province: AdministrativeAreaNode) {
       勾选省或市即开通全部下级区域；仅勾选区县时只开通该区县。留空表示不限制。
     </p>
     <div
-      class="grid h-[min(66vh,680px)] min-h-0 gap-4 overflow-hidden lg:grid-cols-[minmax(0,1fr)_280px]"
+      class="grid h-[min(66vh,42.5rem)] min-h-0 gap-4 overflow-hidden lg:grid-cols-[minmax(0,1fr)_17.5rem]"
     >
       <section class="flex min-h-0 min-w-0 flex-col">
         <Input

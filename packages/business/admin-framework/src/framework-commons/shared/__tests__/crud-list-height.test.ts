@@ -9,6 +9,7 @@ describe('当前分页完整显示布局', () => {
       pageScrollable: false,
     });
     expect(getCrudListScroll(false, 500)).toEqual({ x: 'max-content', y: 500 });
+    expect(getCrudListScroll(false, 95).y).toBe(95);
     expect(getCrudListScroll(false, -20).y).toBe(160);
   });
   it('开启后取消纵向高度约束，由页面滚动', () => {

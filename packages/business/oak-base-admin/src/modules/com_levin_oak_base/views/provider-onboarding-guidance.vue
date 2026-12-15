@@ -108,7 +108,7 @@ async function copyCallback(value: string) {
     :z-index="1"
     placement="right"
     title="配置指南"
-    width="min(58%, 560px)"
+    width="min(58%, 35rem)"
   >
     <div class="space-y-3">
       <section v-if="applicationUrl || documentationUrl">
