@@ -15,7 +15,8 @@ import { projectionError } from './report-projection';
 import { isReportTextContext } from './report-context-options';
 import { manyValues, noValue, operators, validFixed } from './report-operators';
 import { resultErrors } from './report-result-rules';
-import { formulaInfo, specialOperand } from './report-formula';
+import { formulaFields,joinErrors,modeOf } from './report-join-rules';
+import { formulaInfo, specialOperand, crossesSources } from './report-formula';
 import { validReportLiteral } from './report-literal';
 import { hasInvalidLocalExternalRelations, isExternalReportDataSource } from './report-source-kind';
 
@@ -80,7 +81,7 @@ export function availableRelations(
     if (
       !relation ||
       !included.has(relation.leftSource) ||
-      included.has(relation.rightSource)
+      (included.has(relation.rightSource) && !dataset.joinRules?.[relation.id])
     ) {
       return [];
     }
@@ -425,13 +426,13 @@ export function validateReportDesign(
       if (
         !relation ||
         !included.has(relation.leftSource) ||
-        included.has(relation.rightSource)
+        (included.has(relation.rightSource) && !dataset.joinRules?.[relation.id])
       ) {
         errors.push(`数据集 ${dataset.id} 的关联不可用`);
         break;
       }
       included.add(relation.rightSource);
-      if (relation.multipliesLeft) multiplying.push(relation);
+      if (relation.multipliesLeft && modeOf(dataset,relation.id)==='JOIN') multiplying.push(relation);
     }
     if (dataset.fields.length === 0)
       errors.push(`数据集 ${dataset.id} 尚未选择字段`);
@@ -448,7 +449,7 @@ export function validateReportDesign(
     ) {
       errors.push(`数据集 ${dataset.id} 的关联、字段或筛选数量超出限制`);
     }
-    errors.push(...resultErrors(dataset, datasetCatalog));
+    errors.push(...resultErrors(dataset, datasetCatalog), ...joinErrors(dataset,datasetCatalog));
     const fields = datasetFields(dataset, datasetCatalog);
     for (const field of dataset.fields) {
       if (field.title != null && (typeof field.title !== 'string' || !field.title.trim()
@@ -458,16 +459,16 @@ export function validateReportDesign(
         (item) => item.source === field.source && item.id === field.name,
       );
       if (!metadata) errors.push(`数据集 ${dataset.id} 包含不可用字段`);
-      else if (!field.formula && metadata.type === 'ENUM' && !['NONE', 'COUNT','UNIQUE'].includes(field.aggregation))
+      else if (!field.reduce && !field.formula && metadata.type === 'ENUM' && !['NONE', 'COUNT','UNIQUE'].includes(field.aggregation))
         errors.push(`字段 ${metadata.title} 仅支持直接展示或计数`);
       else if (
         ['AVG', 'SUM'].includes(field.aggregation) &&
-        !['DECIMAL', 'INTEGER'].includes(field.formulaType ?? metadata.type)
+        !field.reduce && !['DECIMAL', 'INTEGER'].includes(field.formulaType ?? metadata.type)
       ) {
         errors.push(`字段 ${metadata.title} 不能求和或计算平均值`);
       } else if (
         ['MAX', 'MIN'].includes(field.aggregation) &&
-        !field.formula && metadata.type === 'BOOLEAN'
+        !field.reduce && !field.formula && metadata.type === 'BOOLEAN'
       ) {
         errors.push(`字段 ${metadata.title} 不能计算最小或最大值`);
       }
@@ -478,7 +479,9 @@ export function validateReportDesign(
       if (metadata) {
         if (field.formula) {
           try {
-            const info=formulaInfo(field.formula,fields.filter(f=>f.source===field.source),metadata.type);
+            const info=formulaInfo(field.formula,formulaFields(dataset,datasetCatalog,field.source),metadata.type);
+            if (multiplying.length && field.aggregation!=='NONE' && crossesSources(field.formula))
+              errors.push('先按关联键汇总或移除多条明细，再使用跨表统计');
             if (info.type!==field.formulaType || info.aggregate!==(field.aggregation==='CALC') || field.grain || field.grainParameter || dataset.aggregationMode)
               errors.push('请重新确认公式类型与汇总方式');
           } catch (e) { errors.push((e as Error).message); }
@@ -506,7 +509,7 @@ export function validateReportDesign(
                 !validReportLiteral(result.value, metadata.type))) errors.push(`字段 ${label} 的分支结果为空或类型错误`);
           }
         }
-        const numeric = ['COUNT','UNIQUE'].includes(field.aggregation) || ['INTEGER', 'DECIMAL'].includes(field.formulaType ?? metadata.type);
+        const numeric = !!field.reduce || ['COUNT','UNIQUE'].includes(field.aggregation) || ['INTEGER', 'DECIMAL'].includes(field.formulaType ?? metadata.type);
         if ((field.display && !numeric) || (['COUNT','UNIQUE'].includes(field.aggregation) && field.display === 'MONEY'))
           errors.push(`字段 ${metadata.title} 的数值语义不匹配`);
         if (field.unit !== undefined && (field.unit.length > 12 || /[\u0000-\u001F\u007F]/.test(field.unit)
@@ -524,7 +527,7 @@ export function validateReportDesign(
       errors.push(`外部数据集 ${dataset.id} 暂不支持时间粒度或按事实去重`);
     // 右表可以作为分组维度，汇总指标必须来自主表。
     if (isExternalReportDataSource(dataset.dataSourceId)
-        && dataset.fields.some((field) => field.aggregation !== 'NONE' && field.source !== dataset.root))
+        && dataset.fields.some((field) => field.aggregation !== 'NONE' && !field.reduce && field.source !== dataset.root))
       errors.push(`外部数据集 ${dataset.id} 只能汇总主表字段`);
     if (dataset.aggregationMode === 'FACT_DISTINCT' && !dataset.fields.some((field) => field.aggregation !== 'NONE'))
       errors.push(`数据集 ${dataset.id} 按事实去重时需添加聚合指标`);

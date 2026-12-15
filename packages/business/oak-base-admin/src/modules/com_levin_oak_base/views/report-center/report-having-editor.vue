@@ -90,7 +90,7 @@ function move(from: number | undefined, to: number) {
       <button type="button" data-add-having :disabled="!metrics.length || needsDatabase || (dataset.having?.length ?? 0) >= 32" @click="addCondition">＋ 添加统计条件</button>
     </div>
     <small class="text-muted-foreground">{{ needsDatabase ? '当前汇总方式不支持统计后筛选' : metrics.length ? '先按明细条件过滤，汇总后再筛选。例如只看订单数超过 10 的部门。' : '先在字段与统计中添加计数、求和等指标。' }}</small>
-    <ReportLogicEditor v-if="dataset.having" :rows="dataset.having" :disabled="disabled" :any="dataset.havingMatch==='ANY'" />
+    <ReportLogicEditor v-if="dataset.having" :rows="dataset.having" :labels="dataset.having.map(h=>metrics.find(o=>o.field.fieldId===h.fieldId)?.label??'失效指标')" :disabled="disabled" :any="dataset.havingMatch==='ANY'" />
     <div v-for="(item,i) in dataset.having" :key="i" class="flex flex-wrap items-center gap-2">
       <span>{{i+1}}</span><select :aria-label="'统计指标 ' + (i+1)" :value="metrics.find(o => o.field.fieldId === item.fieldId)?.index ?? -1"
         @change="event => chooseMetric(item,Number((event.target as HTMLSelectElement).value))">

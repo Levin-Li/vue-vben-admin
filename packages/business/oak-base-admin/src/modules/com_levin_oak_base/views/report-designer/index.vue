@@ -3,7 +3,7 @@ import type { ReportDataset, ReportManagementInfo, ReportPageDesign, ReportSourc
 import type { ReportRuntimePage, ReportRuntimeQuery } from '../report-view/report-runtime';
 import { hasInvalidLocalExternalRelations, isExternalReportDataSource } from '../report-center/report-source-kind';
 
-import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue';
+import { computed, onActivated, onBeforeUnmount, onMounted, onDeactivated, ref, watch } from 'vue';
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router';
 import { Page } from '@vben/common-ui';
 import { useAccessStore, useUserStore } from '@vben/runtime/stores';
@@ -47,7 +47,7 @@ const current = ref<ReportManagementInfo>();
 const unregisterViewBlocker = registerReportTenantViewBlocker(() => !!current.value);
 const catalog = ref<ReportSourceCatalog>({ sources: [], conditionSources: [], relations: [] });
 const design = ref<ReportPageDesign>(newReportDesign('新报表'));
-const designEditor = ref<{ prepareSharedSource: (dataset: ReportDataset) => Promise<boolean>; openDesignPreview: () => void; catalogFor: (dataset?: ReportDataset) => ReportSourceCatalog }>();
+const designEditor = ref<{ isEditing?:()=>boolean; prepareSharedSource: (dataset: ReportDataset) => Promise<boolean>; openDesignPreview: () => void; catalogFor: (dataset?: ReportDataset) => ReportSourceCatalog }>();
 const loading = ref(false);
 const saving = ref(false);
 const readonly = ref(true);
@@ -61,6 +61,39 @@ const previewOpen = ref(false);
 const previewLoading = ref(false);
 const previewPage = ref<ReportRuntimePage>();
 const previewVersion = ref<ReportVersion>();
+const working = ref<ReportPageDesign>();
+const history = ref<string[]>([]);
+const cursor = ref(-1);
+const canChangeHistory = computed(()=>!!current.value && !readonly.value && !blocked.value && !loading.value &&
+  !saving.value && !previewOpen.value && !imagePending.value && !externalMetadataLoading.value && !designEditor.value?.isEditing?.());
+function remember(snapshot:string) {
+  if (history.value[cursor.value]===snapshot) return;
+  const next = history.value.slice(0,cursor.value+1);
+  next.push(snapshot);
+  let size=0;
+  for(let i=next.length-1;i>=0;i--) {
+    size+=next[i]!.length;
+    if(i<next.length-1 && (size>4_000_000 || next.length-i>40)) {next.splice(0,i+1);break;}
+  }
+  history.value=next;
+  cursor.value=next.length-1;
+}
+function travel(offset:number) {
+  if(!canChangeHistory.value) return;
+  const snapshot=history.value[cursor.value+offset];
+  if(!snapshot) return;
+  cursor.value+=offset;
+  design.value=JSON.parse(snapshot);
+}
+function shortcuts(event:KeyboardEvent) {
+  if(inactive || !canChangeHistory.value || event.defaultPrevented || event.altKey || !(event.ctrlKey||event.metaKey)
+    || (event.target instanceof HTMLElement && event.target.closest('input,textarea,select,[contenteditable=true],.ant-modal'))) return;
+  if(!['z','y'].includes(event.key.toLowerCase())) return;
+  event.preventDefault();
+  travel(event.shiftKey || event.key.toLowerCase()==='y'?1:-1);
+}
+onMounted(()=>window.addEventListener('keydown',shortcuts));
+onBeforeUnmount(()=>window.removeEventListener('keydown',shortcuts));
 const previewDataset = ref<string>();
 const previewAvailable = ref(false);
 const siteLocalSharedEnabled = ref(false);
@@ -235,6 +268,7 @@ async function load() {
   closeShare();
   sharedOpen.value = false; sharedList.value = []; sharedTotal.value = 0;
   const releasing = releaseLease();
+  history.value=[]; cursor.value=-1;
   current.value = undefined;
   unresolvedSave = false;
   saving.value = false;
@@ -357,8 +391,28 @@ async function save() {
   } finally { if (serial === generation) saving.value = false; }
 }
 
-// 预览只读取已保存版本，未保存的画布修改不会进入查询。
-function closePreview() { previewGeneration += 1; previewOpen.value = false; previewLoading.value = false; previewPage.value = undefined; previewDataset.value = undefined; previewVersion.value = undefined; }
+async function workingPreview() {
+  const draft=current.value;
+  if(!draft || !canChangeHistory.value || !canPreview.value) return;
+  const issues=validateReportDesign(design.value,catalog.value,dataset=>designEditor.value?.catalogFor?.(dataset) ?? catalog.value);
+  if(issues.length) return void message.warning(issues[0]);
+  closePreview();
+  const serial=++previewGeneration;
+  const version:ReportVersion={reportId:draft.reportId,expectedLock:draft.optimisticLock,expectedDefinitionVersion:draft.definitionVersion,
+    ...(tenantId.value?{tenantId:tenantId.value}:{})};
+  const snapshot:ReportPageDesign=JSON.parse(JSON.stringify(design.value));
+  previewOpen.value=true; previewLoading.value=true; working.value=snapshot;
+  try {
+    const page=await previewService.workingPage({...version,design:snapshot});
+    if(serial!==previewGeneration)return;
+    previewVersion.value=version;
+    previewPage.value=page;
+  } catch(cause) {
+    if(serial===previewGeneration){closePreview();notifyApiErrorOnce(cause);}
+  } finally {if(serial===previewGeneration)previewLoading.value=false;}
+}
+// 已保存草稿入口仍只读持久化版本。
+function closePreview() { working.value=undefined; previewGeneration += 1; previewOpen.value = false; previewLoading.value = false; previewPage.value = undefined; previewDataset.value = undefined; previewVersion.value = undefined; }
 async function preview(datasetId?: string) {
   if (!current.value || !canPreview.value || externalMetadataLoading.value) return;
   const serial = ++previewGeneration;
@@ -392,8 +446,10 @@ async function preview(datasetId?: string) {
 const queryPreview = computed<ReportRuntimeQuery>(() => {
   const version = previewVersion.value;
   const dataset = previewDataset.value;
+  const snapshot=working.value;
   return async (component, parameters, selection) => {
     if (!version || version !== previewVersion.value || !canPreview.value) throw new Error('草稿预览不可用');
+    if(snapshot) return previewService.workingQuery({...version,design:snapshot},component,parameters,selection);
     if (dataset) return previewService.datasetQuery(version, dataset, parameters);
     return selection ? previewService.query(version, component, parameters, selection) : previewService.query(version, component, parameters);
   };
@@ -409,6 +465,7 @@ function confirmLeave() {
 }
 onBeforeRouteLeave(confirmLeave);
 onBeforeRouteUpdate((to, from) => to.query.reportId === from.query.reportId && to.query.tenantId === from.query.tenantId ? true : confirmLeave());
+watch(()=>canChangeHistory.value ? JSON.stringify(design.value) : undefined,snapshot=>{if(snapshot) remember(snapshot);},{flush:'post'});
 watch([reportId, context], () => { if (!inactive) void load(); }, { immediate: true, flush: 'sync' });
 onDeactivated(() => {
   inactive = true; generation += 1;
@@ -444,6 +501,9 @@ onBeforeUnmount(() => { unregisterViewBlocker(); inactive = true; generation += 
             : '本次保存被拒绝，修改已保留。请检查报表配置和设计权限，再点保存设计。'" />
         <div v-if="current" class="report-designer-actions">
           <Button @click="designEditor?.openDesignPreview()">预览整张报表（示例数据）</Button>
+          <Button :disabled="!canChangeHistory || cursor<1" @click="travel(-1)">撤销</Button>
+          <Button :disabled="!canChangeHistory || cursor+1>=history.length" @click="travel(1)">重做</Button>
+          <Button v-if="canPreview && !readonly" :disabled="!canChangeHistory" @click="workingPreview">预览当前设计</Button>
           <Button v-if="canPreview" :disabled="saving || externalMetadataLoading" @click="preview()">预览已保存草稿</Button>
           <Button type="primary" :loading="saving" :disabled="readonly || blocked || imagePending || externalMetadataLoading" @click="save">{{ externalMetadataLoading ? '正在读取外部目录' : '保存设计' }}</Button>
         </div>
@@ -462,7 +522,7 @@ onBeforeUnmount(() => { unregisterViewBlocker(); inactive = true; generation += 
         </template>
       </Spin>
     </div>
-    <Modal :open="previewOpen" title="已保存草稿预览" :footer="null" width="1200px" destroy-on-close @cancel="closePreview">
+    <Modal :open="previewOpen" :title="working ? '当前设计预览（真实数据，未保存）' : '已保存草稿预览'"  :footer="null" width="1200px" destroy-on-close @cancel="closePreview">
       <Spin :spinning="previewLoading"><ReportRuntimeView v-if="previewPage" :target-tenant-id="previewVersion?.tenantId" :page="previewPage" :query="queryPreview" :context-key="context" /></Spin>
     </Modal>
     <Modal :open="sharedOpen" title="选择数据集" :footer="null" @cancel="sharedOpen = false">

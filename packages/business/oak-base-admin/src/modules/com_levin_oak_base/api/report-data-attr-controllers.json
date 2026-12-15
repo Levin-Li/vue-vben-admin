@@ -1,5 +1,6 @@
 {
   "01f6c8a0-ce6c-3e62-ae4a-a74bca10f3b2" : "com.levin.oak.base.controller.BizReportDataSourceController",
+  "06d52738-6f89-3bfc-a656-2c13e2d8f620" : "com.levin.oak.base.controller.BizReportPreviewController",
   "12d0c398-9ca7-327f-ba53-53487b3d940a" : "com.levin.oak.base.controller.BizReportSharedDatasetController",
   "1a0f7a43-f4c7-334c-902e-452279bc9ee0" : "com.levin.oak.base.controller.ReportDefinitionManagementController",
   "1ac858fa-dd36-3204-896f-5ee35a9cabf8" : "com.levin.oak.base.controller.ReportDefinitionManagementController",
@@ -51,6 +52,7 @@
   "afa6b518-5a01-3c36-afe4-4932cec3b04e" : "com.levin.oak.base.controller.ReportDefinitionManagementController",
   "b168b9bb-d0f5-394f-87a3-628671358c79" : "com.levin.oak.base.controller.BizReportSharedDatasetController",
   "ba3ba6ed-cf61-3105-8e82-493ef7a80d32" : "com.levin.oak.base.controller.ReportDefinitionManagementController",
+  "bc1fcfea-a219-350e-bb13-217d038946bc" : "com.levin.oak.base.controller.BizReportPreviewController",
   "be1ba6ab-3cde-3dbe-8207-0b745c5921b0" : "com.levin.oak.base.controller.ReportDefinitionManagementController",
   "d15a0bff-c02b-364e-8b5c-bcb3439612bb" : "com.levin.oak.base.controller.BizReportMenuController",
   "d3cc8f34-407e-31a0-a3d2-b5aa9c889f49" : "com.levin.oak.base.controller.BizReportSharedDatasetController",

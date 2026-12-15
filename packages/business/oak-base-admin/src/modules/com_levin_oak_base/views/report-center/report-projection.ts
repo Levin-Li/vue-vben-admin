@@ -18,8 +18,8 @@ export function projectionOptions(dataset: ReportDataset, catalog: ReportSourceC
     const statistic = statistics[field.aggregation];
     const title = field.title || `${source.title} / ${meta.title}`;
     return [{ id: field.fieldId, label: statistic ? `${title}（${statistic}）` : title,
-      dimension: field.aggregation === 'NONE', numeric: ['COUNT','UNIQUE','CALC'].includes(field.aggregation) || ['INTEGER','DECIMAL'].includes(field.formulaType ?? meta.type),
-      metric: (['COUNT','UNIQUE','CALC'].includes(field.aggregation) || ['INTEGER','DECIMAL'].includes(field.formulaType ?? meta.type)) && (!aggregated || field.aggregation !== 'NONE') }];
+      dimension: field.aggregation === 'NONE', numeric: !!field.reduce || ['COUNT','UNIQUE','CALC'].includes(field.aggregation) || ['INTEGER','DECIMAL'].includes(field.formulaType ?? meta.type),
+      metric: (!!field.reduce || ['COUNT','UNIQUE','CALC'].includes(field.aggregation) || ['INTEGER','DECIMAL'].includes(field.formulaType ?? meta.type)) && (!aggregated || field.aggregation !== 'NONE') }];
   });
 }
 

@@ -17,16 +17,18 @@ const included = computed(() => {
   for (const id of props.dataset.relations) { const relation = resolved.value?.relations.find((item) => item.id === id); if (relation && ids.has(relation.leftSource)) ids.add(relation.rightSource); }
   return ids;
 });
-const tableOptions = (connected: boolean) => props.metadata.tables.filter((table) => included.value.has(table.id) === connected)
+const repeat=ref(false);
+const strategy=ref<'JOIN'|'SUMMARY'|'EXISTS'|'NOT_EXISTS'>('JOIN');
+const tableOptions = (connected: boolean) => props.metadata.tables.filter((table) => connected?included.value.has(table.id):(repeat.value?included.value.has(table.id)&&table.id!==props.dataset.root&&table.id!==leftSource.value:!included.value.has(table.id)))
   .map((table) => ({ value: table.id, label: `${table.name}${table.description ? `（${table.description}）` : ''}` }));
 // 已有汇总指标时仅允许右表使用服务端明确标记的字段。
 const aggregated = computed(() => props.dataset.fields.some((field) => field.aggregation !== 'NONE'));
-function fieldOptions(source?: string, right = false) {
+function fieldOptions(source?: string, right = false, direct=true) {
   const table = props.metadata.tables.find((item) => item.id === source);
   if (!table) return [];
   return table.fields.map((field) => ({
     value: field.id,
-    disabled: right && aggregated.value && field.id !== table.aggregateJoinFieldId,
+    disabled: direct && right && aggregated.value && field.id !== table.aggregateJoinFieldId,
     label: field.name + (field.description ? `（${field.description}）` : '')
       + (right && field.id === table.aggregateJoinFieldId ? ' · 关联汇总键' : ''),
   }));
@@ -69,7 +71,7 @@ function filterField(input: string, option?: { label?: unknown }) {
 }
 
 function add() {
-  try { addExternalRelation(props.dataset, props.metadata, leftSource.value || '', leftField.value || '', rightSource.value || '', rightField.value || '', mode.value === 'LEFT');
+  try { addExternalRelation(props.dataset, props.metadata, leftSource.value || '', leftField.value || '', rightSource.value || '', rightField.value || '', mode.value === 'LEFT', repeat.value,strategy.value);
     leftSource.value = undefined; leftField.value = undefined; rightSource.value = undefined; rightField.value = undefined; }
   catch { message.warning('请选择同一数据源中类型相同的关联字段'); }
 }
@@ -97,11 +99,16 @@ function add() {
         </label>
       </div>
     </Modal>
-    <span v-if="aggregated" class="text-muted-foreground">汇总主表字段时，每个右表都需选择标有“关联汇总键”的字段。没有可选键时可移除汇总，改查明细。</span>
+    <span v-if="aggregated" class="text-muted-foreground">汇总主表字段时，关联明细时需选择右表的关联汇总键。多条明细可先按关联键汇总。</span>
+    <label v-if="dataset.relations.length"><input type="checkbox" v-model="repeat" :disabled="disabled" @change="rightSource=undefined;rightField=undefined"/> 同表另一角色</label>
+    <select v-model="strategy" aria-label="新关联处理" :disabled="disabled" class="bg-background rounded border p-1" @change="rightField=undefined">
+      <option value="JOIN">关联明细</option><option value="SUMMARY">先按关联键汇总</option>
+      <option value="EXISTS">仅保留有匹配的记录</option><option value="NOT_EXISTS">仅保留无匹配的记录</option>
+    </select>
     <Select show-search :filter-option="filterField" v-model:value="leftSource" :disabled="disabled || !resolved" aria-label="关联左表" class="w-40" placeholder="已连接表" :options="tableOptions(true)" @change="leftField = undefined" />
     <Select show-search :filter-option="filterField" v-model:value="leftField" :disabled="disabled || !resolved || !leftSource" aria-label="关联左字段" class="w-40" placeholder="关联字段" :options="fieldOptions(leftSource)" />
     <Select show-search :filter-option="filterField" v-model:value="rightSource" :disabled="disabled || !resolved" aria-label="关联右表" class="w-40" placeholder="待连接表" :options="tableOptions(false)" @change="rightField = undefined" />
-    <Select show-search :filter-option="filterField" v-model:value="rightField" :disabled="disabled || !resolved || !rightSource" aria-label="关联右字段" class="w-40" placeholder="关联字段" :options="fieldOptions(rightSource, true)" />
+    <Select show-search :filter-option="filterField" v-model:value="rightField" :disabled="disabled || !resolved || !rightSource" aria-label="关联右字段" class="w-40" placeholder="关联字段" :options="fieldOptions(rightSource, true, strategy==='JOIN')" />
     <Select v-model:value="mode" :disabled="disabled || !resolved" aria-label="关联方式" class="w-28" :options="[{ value: 'INNER', label: '内连接' }, { value: 'LEFT', label: '左连接' }]" />
     <Button :disabled="disabled || !resolved" @click="add">添加关联</Button>
   </div>

@@ -11,6 +11,8 @@ export interface QuickChart {
   source: string;
   columns: string[];
   required?: string[];
+  sortKey?: string;
+  direction?: 'ASC'|'DESC';
   group: string;
   grain?: ReportDatasetField['grain'];
   operation: ReportDatasetField['aggregation'];
@@ -75,6 +77,13 @@ export function buildQuickDataset(design: ReportPageDesign, catalog: ReportSourc
       if (!['COUNT','UNIQUE'].includes(operation) && !['INTEGER', 'DECIMAL'].includes(metric.type)) throw new Error('该统计方式需要数值字段');
       add(metric.key, operation);
     }
+  }
+  if (choice.sortKey) {
+    const target = field(choice.sortKey);
+    const column = dataset.fields.findLast(item=>item.source===target?.source && item.name===target?.id);
+    if (!column) throw new Error('请先将排序字段加入展示、分组或统计，或清除排序');
+    column.sort=choice.direction??'DESC';
+    column.nulls='LAST';
   }
   if (choice.filter) {
     const target = field(choice.filter);

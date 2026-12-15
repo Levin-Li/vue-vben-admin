@@ -74,7 +74,7 @@ function move<T>(list: T[], index: number, delta: number) {
             <button type="button" :disabled="i + 1 === field.branches.length" @click="move(field.branches!,i,1)">下移</button>
             <button type="button" v-if="field.branches.length > 1" @click="field.branches!.splice(i,1)">移除分支</button>
           </div>
-          <ReportLogicEditor :rows="branch.conditions" :any="branch.match==='ANY'" :disabled="disabled" />
+          <ReportLogicEditor :rows="branch.conditions" :labels="branch.conditions.map(f=>metadata(f.name)?.title??'失效字段')" :any="branch.match==='ANY'" :disabled="disabled" />
           <div v-for="(test,k) in branch.conditions" :key="k" class="flex flex-wrap items-center gap-2">
             <span>{{ k+1 }}</span><select aria-label="分支条件字段" v-model="test.name" @change="setOperator(test,'NOT_NULL')">
               <option v-for="f in fields" :key="f.id" :value="f.id">{{ f.title }}</option>

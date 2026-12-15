@@ -3,7 +3,7 @@ import type {
   ReportRuntimeResult,
   ReportFieldSelection,
 } from '../views/report-view/report-runtime';
-import type { ReportVersion } from './report-definition-management-service';
+import type { ReportPageDesign, ReportVersion } from './report-definition-management-service';
 
 import { ResAuthorize, Service } from '@levin/admin-framework';
 import { ReportRequestService } from './report-request-service';
@@ -18,6 +18,14 @@ import { OAK_BASE_API_MODULE } from './_module';
   type: '平台数据-报表定义',
 })
 export class ReportPreviewService extends ReportRequestService {
+  @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '查看详情' })
+  async workingPage(data: ReportVersion & { design: ReportPageDesign }): Promise<ReportRuntimePage> {
+    return this.post('workingPreviewPage',{data,__silentError:this.silentErrors});
+  }
+  @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '查看详情' })
+  async workingQuery(data: ReportVersion & { design: ReportPageDesign },componentId:string,parameters:Readonly<Record<string,string>>,selection?: ReportFieldSelection): Promise<ReportRuntimeResult> {
+    return this.post('workingPreviewQuery',{data:{...data,componentId,parameters,selection},__silentError:this.silentErrors});
+  }
   constructor(private readonly silentErrors = false) {
     super(OAK_BASE_API_MODULE);
   }

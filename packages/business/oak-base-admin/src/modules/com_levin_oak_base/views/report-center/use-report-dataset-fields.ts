@@ -2,6 +2,7 @@ import type { Ref } from 'vue';
 import type { ReportDataset, ReportDatasetField, ReportDatasetFilter, ReportPageDesign, ReportSourceCatalog } from '../../api/report-definition-management-service';
 import { ref } from 'vue';
 import { message } from 'ant-design-vue';
+import { assignRole,modeOf,roles } from './report-join-rules';
 import { datasetFields } from './report-design';
 import { renewFieldId } from './report-projection';
 import { isExternalReportDataSource } from './report-source-kind';
@@ -68,7 +69,10 @@ export function useReportDatasetFields(
     }
     for (const value of selected) {
       const [source, name] = value.split(':');
-      if (source && name) dataset.fields.push({ source, name, aggregation: 'NONE' });
+      if (source && name) {
+        const field:ReportDatasetField={source,name,aggregation:'NONE'};
+        attachRole(dataset,field); dataset.fields.push(field);
+      }
     }
     bulkFields.value[dataset.id] = [];
   }
@@ -91,9 +95,14 @@ export function useReportDatasetFields(
     }
   }
 
+  function attachRole(dataset:ReportDataset,field:ReportDatasetField) {
+    const paths=roles(dataset,catalogFor(dataset),field.source);
+    if(paths.length===1 && modeOf(dataset,paths[0]!.id)==='SUMMARY')assignRole(dataset,field,paths[0]!.id);
+  }
   function changeProjectionField(dataset: ReportDataset, field: ReportDatasetField, value: string) {
-    if (`${field.source}:${field.name}` !== value) { delete field.title; delete field.formula; delete field.formulaType; delete field.coalesce; delete field.branches; delete field.otherwise; renewFieldId(design.value, dataset, field); }
+    if (`${field.source}:${field.name}` !== value) { delete field.title; delete field.reduce; delete field.via; delete field.formula; delete field.formulaType; delete field.coalesce; delete field.branches; delete field.otherwise; renewFieldId(design.value, dataset, field); }
     changeField(field, value);
+    if(!field.via)attachRole(dataset,field);
     delete field.grainParameter;
     if (!aggregationOptions(dataset, field).some((option) => option.value === field.aggregation)) field.aggregation = 'NONE';
     if (!isNumericField(dataset, field)) { delete field.display; delete field.unit; }
@@ -103,7 +112,7 @@ export function useReportDatasetFields(
 
   function isDateField(dataset: ReportDataset, field: ReportDatasetField) {
     const metadata = datasetFields(dataset, catalogFor(dataset)).find((item) => item.source === field.source && item.id === field.name);
-    return !field.formula && !isExternalReportDataSource(dataset.dataSourceId) && field.aggregation === 'NONE' && (metadata?.type === 'DATE' || metadata?.type === 'DATETIME');
+    return !field.reduce && !field.formula && !isExternalReportDataSource(dataset.dataSourceId) && field.aggregation === 'NONE' && (metadata?.type === 'DATE' || metadata?.type === 'DATETIME');
   }
 
   function setGrain(dataset: ReportDataset, field: ReportDatasetField, value: string) {
@@ -136,6 +145,7 @@ export function useReportDatasetFields(
         name: first.id,
         aggregation: 'NONE',
       });
+      attachRole(dataset,dataset.fields.at(-1)!);
       reconcileBulkFields(dataset);
     }
   }
@@ -157,7 +167,7 @@ export function useReportDatasetFields(
       (item) => item.source === field.source && item.id === field.name,
     );
     return (
-      ['COUNT','UNIQUE','CALC'].includes(field.aggregation) ||
+      !!field.reduce || ['COUNT','UNIQUE','CALC'].includes(field.aggregation) ||
       ['INTEGER','DECIMAL'].includes(field.formulaType ?? metadata?.type ?? '')
     );
   }
@@ -165,10 +175,10 @@ export function useReportDatasetFields(
   function aggregationOptions(dataset: ReportDataset, field: ReportDatasetField) {
     // 字段和每一跳关联使用同一次解析的目录。
     const currentCatalog = catalogFor(dataset);
-    const type = field.formulaType ?? datasetFields(dataset, currentCatalog).find((item) => item.source === field.source && item.id === field.name)?.type;
+    const type = field.reduce?'DECIMAL':field.formulaType ?? datasetFields(dataset, currentCatalog).find((item) => item.source === field.source && item.id === field.name)?.type;
     if (!type) return [];
-    if (isExternalReportDataSource(dataset.dataSourceId) && (field.source !== dataset.root
-        || dataset.relations.some((id) => currentCatalog.relations.find((item) => item.id === id)?.multipliesLeft !== false)))
+    if (isExternalReportDataSource(dataset.dataSourceId) && (!field.reduce && field.source !== dataset.root
+        || dataset.relations.some((id) => modeOf(dataset,id)==='JOIN' && currentCatalog.relations.find((item) => item.id === id)?.multipliesLeft !== false)))
       return aggregations.filter((option) => option.value === 'NONE');
     if (field.aggregation === 'CALC') return [{label:'汇总公式',value:'CALC'}];
     const choices = dataset.root === 'dailyAccess' || dataset.aggregationMode ? aggregations : [...aggregations, {label:'去重计数',value:'UNIQUE'}];

@@ -12,6 +12,9 @@ export const periods: Record<string,string> = {
 };
 const numeric = (type:string) => ['DECIMAL','INTEGER'].includes(type) ? 'DECIMAL' : type;
 type Info = { type:string; row:boolean; aggregate:boolean; label:string };
+export function crossesSources(node:ReportFormula):boolean {
+  return node.op==='FIELD' ? !!node.name?.includes(':') : !!node.args?.some(crossesSources);
+}
 export function formulaInfo(root: ReportFormula, fields: ReportSourceField[], base:string) {
   let size = 0;
   function visit(node:ReportFormula, depth=0):Info {

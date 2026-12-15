@@ -37,7 +37,7 @@ export function externalCatalog(metadata: ReportExternalMetadata, dataset: Repor
   const included = new Set([dataset.root]);
   for (const id of dataset.relations) {
     const relation = relations.find((item) => item.id === id);
-    if (!relation || !included.has(relation.leftSource) || included.has(relation.rightSource)) throw new Error('关联路径不可用');
+    if (!relation || !included.has(relation.leftSource) || (included.has(relation.rightSource) && (!dataset.joinRules?.[id] || dataset.root===relation.rightSource))) throw new Error('关联路径不可用');
     included.add(relation.rightSource);
   }
   return { sources, relations };

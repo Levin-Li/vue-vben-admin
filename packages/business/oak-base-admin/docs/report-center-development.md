@@ -1,5 +1,9 @@
 # 报表中心前端开发指南
 
+## 扩展关联及预览
+
+joinRules 以已登记的关系标识为键，mode 取 JOIN、SUMMARY、EXISTS 或 NOT_EXISTS。conditions 只接受有类型的匹配条件。via 指向字段角色，reduce 记录内层聚合，aggregation 记录外层操作。跨表公式节点只使用已授权且不歧义的来源及字段。调整时同时检查来源范围、字段输出和脱敏、引用保护、共享副本、聚合放大及最终裁列。当前设计预览仅用于同步只读调用，禁止在回调中异步继承工作快照或调用保存和引用触碰逻辑。
+
 ## 扩展表达式能力
 
 字段 formula 保存操作树，formulaType 为 DECIMAL 或 STRING。BASE 引用当前列计算结果，FIELD 引用同一来源的目录字段，NUMBER 和 TEXT 接收字符串常量。UNIQUE 为去重计数，CALC 表示公式内已有汇总。分组路径 groupPath 只描述逻辑层次，filterMatch 控制明细条件组合，period 和 days 指定自然时间范围，compareField 引用同来源字段。

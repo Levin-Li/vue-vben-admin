@@ -5,6 +5,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { IconifyIcon } from '@vben/runtime/icons';
 import { Alert, Button, Input, InputNumber, message, Modal, Popconfirm, Popover, Select, Switch, Tag, Tooltip } from 'ant-design-vue';
 import ReportHavingEditor from './report-having-editor.vue';
+import ReportJoinEditor from './report-join-editor.vue';
+import { assignRole, describeReport, formulaFields, modeOf, roles, roleName, stats } from './report-join-rules';
 import ReportLogicEditor from './report-logic-editor.vue';
 import ReportFormulaEditor from './report-formula-editor.vue';
 import { periods } from './report-formula';
@@ -293,7 +295,7 @@ async function prepareSharedSource(dataset: ReportDataset) {
       fields.some((candidate) => candidate.source === field.source && candidate.id === field.name));
 }
 
-defineExpose({ openDesignPreview, openDataset, catalogFor, prepareSharedSource, isDatasetEditing: () => !!editingDataset.value });
+defineExpose({ isEditing:()=>!!(editingChart.value || editingDataset.value || editingFilter.value), openDesignPreview, openDataset, catalogFor, prepareSharedSource, isDatasetEditing: () => !!editingDataset.value });
 const backgroundError = ref('');
 let imageRevision = 0;
 const backgroundStyle = computed(() => ({
@@ -421,6 +423,10 @@ function relationOptions(dataset: ReportDataset) {
   });
 }
 
+function reductions(dataset:ReportDataset,field:ReportDataset['fields'][number]) {
+  const type=catalogFor(dataset).sources.find(s=>s.id===field.source)?.fields.find(f=>f.id===field.name)?.type;
+  return ['INTEGER','DECIMAL'].includes(type??'') ? ['COUNT','UNIQUE','SUM','AVG','MIN','MAX'] as const : ['COUNT','UNIQUE'] as const;
+}
 function relationLabel(id: string, outer = false, dataset?: ReportDataset) {
   const catalog = catalogFor(dataset);
   const relation = catalog.relations.find((item) => item.id === id);
@@ -490,7 +496,7 @@ function confirmRootChange(dataset: ReportDataset, root: string) {
 
 function resetRoot(dataset: ReportDataset, root: string) {
   delete bulkFields.value[dataset.id];
-  delete dataset.leftRelations;
+  delete dataset.joinRules; delete dataset.leftRelations;
   delete dataset.scopeConditions;
   delete dataset.externalRelations;
   delete dataset.parameterBindings;
@@ -717,6 +723,7 @@ function copyDataset(index: number) {
             :aria-label="`数据集 ${index + 1} ${step.label}`"
             @click="datasetSteps[dataset.id] = step.value">{{ step.label }}</Button>
         </nav>
+        <p class="bg-muted mb-3 rounded px-3 py-2 text-sm" aria-label="统计口径"><strong>统计口径　</strong>{{ describeReport(dataset,catalogFor(dataset)) }}</p>
         <div v-show="showDatasetStep(dataset.id, 'RELATIONS')" :data-report-step="'relations'">
         <div class="flex flex-wrap items-center gap-2">
           <span>多表关联</span><Tooltip title="内连接只保留双方匹配的数据；左连接保留主表数据，没有匹配时关联字段为空。关联表的筛选可能排除空值。统计一对多数据时请以明细记录为准。"><button type="button" class="design-help" aria-label="多表关联说明">?</button></Tooltip
@@ -727,7 +734,7 @@ function copyDataset(index: number) {
             @close.prevent="confirmRemoveRelation(dataset, relationIndex)"
           >
             {{ relationLabel(relation, dataset.leftRelations?.includes(relation), dataset) }} </Tag>
-          <Select
+          <Select v-if="['JOIN','SUMMARY'].includes(modeOf(dataset,relation))"
             :value="dataset.leftRelations?.includes(relation) ? 'LEFT' : 'INNER'"
             :disabled="disabled"
             :aria-label="`关联 ${relation} 的连接方式`"
@@ -751,6 +758,7 @@ function copyDataset(index: number) {
           <Alert v-else-if="isExternalReportDataSource(dataset.dataSourceId)" type="warning" show-icon message="外部数据源目录不可用，无法配置字段。" />
 
         </div>
+        <ReportJoinEditor :catalog="catalogFor(dataset)" :dataset="dataset" :disabled="disabled" />
         </div>
         <div v-show="showDatasetStep(dataset.id, 'FIELDS')" :data-report-step="'fields'">
         <div class="flex flex-wrap items-center gap-2">
@@ -811,7 +819,19 @@ function copyDataset(index: number) {
               class="w-56"
               :options="fieldOptions(dataset)"
               @change="(value) => changeProjectionField(dataset, field, String(value))"
-            /><Input
+            />
+            <select v-if="roles(dataset,catalogFor(dataset),field.source).length>1" :disabled="disabled" aria-label="字段关联角色"
+              class="bg-background rounded border px-2" :value="field.via || ''"
+              @change="e=>{assignRole(dataset,field,(e.target as HTMLSelectElement).value);aggregationChanged(dataset,field)}">
+              <option value="" disabled>选择关联角色</option>
+              <option v-for="r in roles(dataset,catalogFor(dataset),field.source).filter(r=>['JOIN','SUMMARY'].includes(modeOf(dataset,r.id)))" :key="r.id" :value="r.id">{{roleName(dataset,catalogFor(dataset),r.id)}}</option>
+            </select>
+            <label v-if="field.reduce">先按关联键
+              <select v-model="field.reduce" :disabled="disabled" aria-label="预聚合方式" class="bg-background rounded border px-2" @change="aggregationChanged(dataset,field)">
+                <option v-for="op in reductions(dataset,field)" :value="op" :key="op">{{stats[op]}}</option>
+              </select>再
+            </label>
+            <Input
               :value="field.title || ''"
               :disabled="disabled"
               :maxlength="128"
@@ -898,11 +918,11 @@ function copyDataset(index: number) {
             >
               移除
             </Button>
-            <ReportFormulaEditor v-if="dataset.root !== 'dailyAccess' && !dataset.aggregationMode"
+            <ReportFormulaEditor :choices="formulaFields(dataset,catalogFor(dataset),field.source)" v-if="!field.reduce && dataset.root !== 'dailyAccess' && !dataset.aggregationMode"
               :source="catalogFor(dataset).sources.find(s => s.id === field.source)" :field="field" :disabled="disabled"
               :scalar-only="isExternalReportDataSource(dataset.dataSourceId) && field.source !== dataset.root"
               @changed="aggregationChanged(dataset,field)" />
-            <ReportExpressionEditor v-if="!isExternalReportDataSource(dataset.dataSourceId) && dataset.root !== 'dailyAccess'"
+            <ReportExpressionEditor v-if="!field.reduce && !isExternalReportDataSource(dataset.dataSourceId) && dataset.root !== 'dailyAccess'"
               :source="catalog.sources.find(s => s.id === field.source)" :field="field" :disabled="disabled" />
           </div>
         </div>
@@ -936,7 +956,7 @@ function copyDataset(index: number) {
                 <option value="ALL">全部满足</option><option value="ANY">任一满足</option>
               </select>
             </label>
-            <ReportLogicEditor :rows="dataset.filters" :disabled="disabled" :any="dataset.filterMatch==='ANY'" />
+            <ReportLogicEditor :rows="dataset.filters" :labels="dataset.filters.filter(f=>!f.context).map(f=>datasetConditionFields(dataset,catalogFor(dataset)).find(meta=>meta.source===f.source && meta.id===f.name)?.title??'失效字段')" :disabled="disabled" :any="dataset.filterMatch==='ANY'" />
           </div>
           <div
             v-for="(filter, filterIndex) in dataset.filters"

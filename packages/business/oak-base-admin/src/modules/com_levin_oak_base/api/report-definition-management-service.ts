@@ -92,6 +92,8 @@ export interface ReportParameter {
 export interface ReportCaseResult { mode: 'FIELD' | 'VALUE' | 'NULL'; value?: string }
 export interface ReportFormula { op: string; args?: ReportFormula[]; name?: string; value?: string }
 export interface ReportDatasetField {
+  via?: string;
+  reduce?: 'COUNT'|'UNIQUE'|'SUM'|'AVG'|'MIN'|'MAX';
   formula?: ReportFormula;
   formulaType?: 'DECIMAL' | 'STRING';
   coalesce?: string[];
@@ -134,7 +136,13 @@ export interface ReportHaving {
   literal?: string;
 }
 
+export interface ReportJoinRule {
+  title?: string;
+  mode:'JOIN'|'SUMMARY'|'EXISTS'|'NOT_EXISTS';
+  conditions?: Array<{name:string; operator:ReportDatasetFilter['operator']; literal:string}>;
+}
 export interface ReportDataset {
+  joinRules?: Record<string,ReportJoinRule>;
   filterMatch?: 'ALL' | 'ANY';
   having?: ReportHaving[];
   havingMatch?: 'ALL' | 'ANY';

@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const state = vi.hoisted(() => ({
   capabilities: vi.fn(), designCapabilities: vi.fn(), acquireEditLease: vi.fn(), renewEditLease: vi.fn(), releaseEditLease: vi.fn(),
   getDraft: vi.fn(), catalog: vi.fn(), designCatalog: vi.fn(), designDataSources: vi.fn(), designDataSourceMetadata: vi.fn(), saveDraft: vi.fn(), push: vi.fn(), previewPage: vi.fn(),
-  previewQuery: vi.fn(), datasetPage: vi.fn(), datasetQuery: vi.fn(), canEdit: true, canCatalog: true, canDesignCatalog: true,
+  workingPage: vi.fn(), workingQuery: vi.fn(), previewQuery: vi.fn(), datasetPage: vi.fn(), datasetQuery: vi.fn(), canEdit: true, canCatalog: true, canDesignCatalog: true,
   sharedList: vi.fn(), sharedPublished: vi.fn(), sharedCopy: vi.fn(), canShare: true, canReadShared: true,
 }));
 const route = reactive<{ query: { reportId: string; tenantId?: string } }>({ query: { reportId: 'report-1' } });
@@ -19,7 +19,7 @@ vi.mock('../../../api/report-definition-management-service', () => ({
   ReportDefinitionManagementService: class { constructor() { return state; } },
 }));
 vi.mock('../../../api/report-preview-service', () => ({ ReportPreviewService: class {
-  page = state.previewPage; query = state.previewQuery; datasetPage = state.datasetPage; datasetQuery = state.datasetQuery;
+  workingPage = state.workingPage; workingQuery = state.workingQuery; page = state.previewPage; query = state.previewQuery; datasetPage = state.datasetPage; datasetQuery = state.datasetQuery;
 } }));
 vi.mock('../../../api/report-shared-dataset-service', () => ({ reportSharedDatasetService: {
   list: state.sharedList, published: state.sharedPublished, copyFromReport: state.sharedCopy,
@@ -66,6 +66,25 @@ describe('独立报表设计页面', () => {
     state.releaseEditLease.mockResolvedValue(true); state.getDraft.mockReset().mockResolvedValue(initial);
     state.catalog.mockResolvedValue({ sources: [], conditionSources: [], relations: [] }); state.designCatalog.mockResolvedValue({ sources: [], conditionSources: [], relations: [] }); state.saveDraft.mockResolvedValue(undefined);
     state.sharedCopy.mockResolvedValue('shared-id'); state.sharedList.mockResolvedValue({ items: [], totals: 0 });
+  });
+
+  it('当前设计独立预览，撤销和重做不调用保存', async () => {
+    state.capabilities.mockResolvedValue({writeEnabled:true,savedPreviewEnabled:true});
+    state.workingPage.mockResolvedValue({ title:'未保存的预览',components:[] });
+    const wrapper = mount(Designer,{global:{stubs}});
+    try {
+      await flushPromises();
+      await wrapper.get('[data-editor]').trigger('click');
+      await flushPromises();
+      const click = async (name:string) => wrapper.findAll('button').find(b=>b.text()===name)!.trigger('click');
+      await click('撤销');
+      expect(wrapper.getComponent(stubs.ReportDesignEditor).props('modelValue').title).not.toBe('修改');
+      await click('重做');
+      await click('预览当前设计');
+      await flushPromises();
+      expect(state.workingPage).toHaveBeenCalledWith(expect.objectContaining({reportId:'report-1',design:expect.objectContaining({title:'修改'})}));
+      expect(state.saveDraft).not.toHaveBeenCalled();
+    } finally { wrapper.unmount(); }
   });
 
   it('外部来源提供者将所选租户传给来源和元数据接口', async () => {

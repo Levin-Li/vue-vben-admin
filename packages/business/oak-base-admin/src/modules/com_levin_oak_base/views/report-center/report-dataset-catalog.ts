@@ -15,6 +15,7 @@ export function setExternalDatasetSource(dataset: ReportDataset, metadata: Repor
   delete dataset.externalRelations;
   delete dataset.scopeConditions;
   delete dataset.parameterBindings;
+  delete dataset.joinRules; delete dataset.having; delete dataset.havingMatch; delete dataset.filterMatch;
   delete dataset.limit;
   delete dataset.aggregationMode;
 }
@@ -43,11 +44,17 @@ export function removeDatasetBranch(dataset: ReportDataset, local: ReportSourceC
   const retained: string[] = [];
   for (const id of dataset.relations) {
     const edge = byId.get(id);
-    if (!edge || !connected.has(edge.leftSource) || !edge.rightSource || connected.has(edge.rightSource)) return false;
+    if (!edge || !connected.has(edge.leftSource) || !edge.rightSource || (connected.has(edge.rightSource) && !dataset.joinRules?.[id])) return false;
     connected.add(edge.rightSource);
     if (id === target || removed.has(edge.leftSource)) removed.add(edge.rightSource);
     else retained.push(id);
   }
+  for (const id of retained) removed.delete(byId.get(id)!.rightSource);
+  if(dataset.joinRules) {
+    for(const id of Object.keys(dataset.joinRules))if(!retained.includes(id))delete dataset.joinRules[id];
+    if(!Object.keys(dataset.joinRules).length)delete dataset.joinRules;
+  }
+  dataset.fields=dataset.fields.filter(f=>!f.via||retained.includes(f.via));
   dataset.relations = retained;
   if (dataset.leftRelations) dataset.leftRelations = dataset.leftRelations.filter((id) => retained.includes(id));
   if (dataset.externalRelations) dataset.externalRelations = dataset.externalRelations.filter((edge) => retained.includes(edge.id));

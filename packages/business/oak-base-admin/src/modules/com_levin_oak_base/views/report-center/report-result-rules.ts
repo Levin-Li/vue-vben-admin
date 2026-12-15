@@ -5,6 +5,7 @@ import { noValue, operators } from './report-operators';
 export function resultType(field: ReportDatasetField, catalog: ReportSourceCatalog) {
   if (['COUNT','UNIQUE'].includes(field.aggregation)) return 'INTEGER';
   if (field.aggregation === 'SUM' || field.aggregation === 'AVG') return 'DECIMAL';
+  if (field.reduce) return 'DECIMAL';
   if (field.formulaType) return field.formulaType;
   return catalog.sources.find(s => s.id === field.source)?.fields.find(f => f.id === field.name)?.type;
 }

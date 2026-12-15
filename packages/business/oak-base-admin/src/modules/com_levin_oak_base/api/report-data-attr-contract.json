@@ -2823,5 +2823,33 @@
       "response" : [ ]
     },
     "nodes" : { }
+  }, {
+    "id" : "bc1fcfea-a219-350e-bb13-217d038946bc",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::查看详情",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/workingPreviewPage" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "06d52738-6f89-3bfc-a656-2c13e2d8f620",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::查看详情",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/workingPreviewQuery" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
   } ]
 }

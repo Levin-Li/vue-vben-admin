@@ -56,6 +56,22 @@ function useField(key: string, action: 'column' | 'filter' | 'group' | 'COUNT' |
     delete d.grain;
   } else { d.operation = action; d.metric = key; }
 }
+const dragging=ref('');
+const targets=computed(()=>[
+  ...(props.type==='TABLE'?[{key:'column',label:'展示'}]:[]),
+  ...(props.type!=='METRIC'?[{key:'group',label:'分组'}]:[]),
+  {key:'metric',label:'统计'},{key:'filter',label:'筛选'},{key:'sort',label:'排序'},
+]);
+function drop(action:string){
+  const field=fields.value.find(f=>f.key===dragging.value);
+  dragging.value='';
+  if(props.disabled || !field)return;
+  if(action==='sort') {draft.value.sortKey=field.key;draft.value.direction='DESC';}
+  else if(action==='metric')useField(field.key,['DECIMAL','INTEGER'].includes(field.type)?'SUM':'COUNT');
+  else if(action==='column' && !draft.value.columns.includes(field.key))useField(field.key,'column');
+  else if(action==='filter' && field.type!=='ORGANIZATION')useField(field.key,'filter');
+  else if(action==='group')useField(field.key,'group');
+}
 function retain(id: string) {
   const required = draft.value.required ?? [];
   draft.value.required = required.includes(id) ? required.filter(r => r !== id) : [...required, id];
@@ -99,7 +115,7 @@ function changeOperation(value: QuickChart['operation']) {
               展开后每条明细占一行。可按明细编号计数，或点“筛选”限定记录。
             </div>
             <div v-for="f in b.fields" :key="f.key" class="hover:bg-muted flex flex-wrap items-center gap-3 py-1">
-              <span class="mr-auto" :title="f.description || f.title">{{ f.title }}</span>
+              <span class="mr-auto cursor-grab" :draggable="!disabled" :title="f.description || f.title" @dragstart.stop="dragging=f.key" @dragend="dragging=''">⠿ <span>{{ f.title }}</span></span>
               <button v-if="type === 'TABLE'" type="button" @click="useField(f.key, 'column')">{{ operation === 'NONE' && draft.columns.includes(f.key) ? '移除列' : '显示明细' }}</button>
               <button v-if="type !== 'METRIC'" type="button" @click="useField(f.key, 'group')">分组</button>
               <button v-if="['DECIMAL','INTEGER'].includes(f.type)" type="button" @click="useField(f.key, 'SUM')">求和</button>
@@ -111,6 +127,17 @@ function changeOperation(value: QuickChart['operation']) {
           </template>
         </section>
       </fieldset>
+      <div class="flex flex-wrap gap-2 sm:col-span-2">
+        <div v-for="item in targets" :key="item.key" class="flex-1 rounded border border-dashed px-2 py-3 text-center"
+          :class="dragging?'border-primary text-primary':'text-muted-foreground'" :data-field-target="item.key"
+          @dragover.prevent @drop.prevent.stop="drop(item.key)">拖到此处{{item.label}}</div>
+      </div>
+      <div v-if="draft.sortKey" class="flex gap-2 sm:col-span-2">
+        排序 · {{ fields.find(f=>f.key===draft.sortKey)?.label }}
+        <select v-model="draft.direction" aria-label="快捷排序方向" :disabled="disabled" class="bg-background rounded border">
+          <option value="ASC">升序</option><option value="DESC">降序</option>
+        </select><button type="button" :disabled="disabled" @click="delete draft.sortKey">清除排序</button>
+      </div>
       <div v-if="used.length" class="grid gap-1 sm:col-span-2">
         <label v-for="edge in used" :key="edge.id">
           <input type="checkbox" :disabled="disabled" :checked="!draft.required?.includes(edge.id)" @change="retain(edge.id)" />
@@ -167,6 +194,6 @@ function changeOperation(value: QuickChart['operation']) {
           :placeholder="condition.type === 'DATE' ? 'YYYY-MM-DD' : condition.type === 'DATETIME' ? 'YYYY-MM-DDTHH:mm:ss' : '输入筛选值'" />
       </label>
     </template>
-    <p class="text-muted-foreground sm:col-span-2">点击“完成”后可预览示例，点击“保存设计”后可查看实际数据。如需设置条件分支、取首个非空值、使用外部数据或组合更多筛选，请用高级编辑。</p>
+    <p class="text-muted-foreground sm:col-span-2">点“完成”返回画布，有预览权限时点“预览当前设计”核对真实数据。如需设置条件分支、取首个非空值、使用外部数据或组合更多筛选，请用高级编辑。</p>
   </section>
 </template>
