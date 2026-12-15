@@ -38,7 +38,9 @@ export function dataSourceCrudConfig(options: {
   onListStart?: () => number;
   onListLoaded?: (records: ReportDataSourceItem[], revision: number) => void;
   deleteAction?: CrudRowAction;
+  connectionAction?: CrudRowAction;
 } = {}): CrudPageConfig {
+  const postgresAllowed = !options.allowedTypes || options.allowedTypes.includes('PostgreSQL');
   let listSequence = 0;
   let tenantById = new Map<string, string>();
   const tenantNames = new Map<string, string>();
@@ -132,8 +134,9 @@ export function dataSourceCrudConfig(options: {
     detailPermission: buildApiMethodPermissions(service, 'retrieve'),
     allowCreate: true, allowEdit: true, allowDelete: false, allowRetrieve: true,
     // 所属租户和默认组织可为空，但新增时需要与必填连接字段一起优先展示。
-    briefFields: { create: ['tenantId', 'orgId'] },
-    ...(options.deleteAction && !options.quick ? { rowActions: [options.deleteAction] } : {}),
+    briefFields: { create: ['tenantId', 'orgId', 'username', 'password'] },
+    ...(!options.quick ? { rowActions: [options.deleteAction, options.connectionAction]
+      .filter((action): action is CrudRowAction => !!action) } : {}),
     editVisibleOn: 'systemDefault != true', recordKey: 'id', title: '数据源管理',
     description: '管理本项目默认数据源和外部数据库连接。', defaultQuery: { pageIndex: 1, pageSize: 10 },
     ...(options.afterCreate ? { afterSave: async ({ created, id, formState }) => { if (created && id) options.afterCreate?.(id, formState); return undefined; } } : {}),
@@ -150,7 +153,7 @@ export function dataSourceCrudConfig(options: {
         search: true, searchOrder: -190, multiple: true, tenantDependent: true, orgCheckStrictly: true } as CrudFieldConfig & { orgCheckStrictly: boolean },
       { key: 'name', label: '数据源名称', required: true, maxLength: 128, search: true, searchOrder: -100, table: true },
       { key: 'databaseType', label: '数据库类型', type: 'select', required: true, table: true,
-        ...(options.quick && options.allowedTypes?.includes('PostgreSQL') ? { defaultValue: 'PostgreSQL' as const } : {}),
+        ...(postgresAllowed ? { defaultValue: 'PostgreSQL' as const } : {}),
         options: databaseTypes.filter((value) => !options.allowedTypes || options.allowedTypes.includes(value)).map((value) => ({ label: labels[value], value })) },
       { key: 'inDatabaseType', label: '数据库类型', type: 'select', multiple: true, form: false, table: false, detail: false, search: true,
         options: searchableDatabaseTypes.map((value) => ({ label: labels[value], value })) },
@@ -159,16 +162,18 @@ export function dataSourceCrudConfig(options: {
       { key: 'host', label: '主机', required: true, maxLength: 253, search: true, table: true,
         validator: (value) => typeof value === 'string' && /^[A-Za-z0-9.-]{1,253}$/.test(value) ? undefined : '请输入有效的主机名或 IPv4 地址' },
       { key: 'port', label: '端口', type: 'number', required: true, table: true, search: true, numberGrouping: false,
+        ...(postgresAllowed ? { defaultValue: 5432 } : {}),
         validator: (value) => Number.isInteger(value) && value >= 1 && value <= 65535 ? undefined : '请输入 1 至 65535 的整数' },
       { key: 'maxPoolSize', label: '连接池最大连接数', type: 'number', required: true, defaultValue: 10, table: false,
         validator: (value) => Number.isInteger(value) && value >= 1 && value <= 100 ? undefined : '请输入 1 至 100 的整数' },
       { key: 'databaseName', label: '数据库名称', required: true, maxLength: 128, search: true, table: true },
       { key: 'schemaName', label: '默认模式', maxLength: 128, table: false, search: true },
       { key: 'username', label: '用户名', maxLength: 255, table: false, search: true },
-      { key: 'password', label: '密码', type: 'password', table: false, detail: false },
+      { key: 'password', label: '密码', type: 'password', table: false, detail: false,
+        placeholder: '数据库密码，编辑时留空保留原值' },
       { key: 'connectionProperties', label: '扩展连接参数', type: 'json', table: false },
       // 启用状态决定来源能否使用，是数据源管理的业务筛选条件。
-      { key: 'enable', label: '启用', type: 'switch', defaultValue: true, table: true, search: true },
+      { key: 'enable', label: '启用', type: 'switch', defaultValue: true, table: true, search: true, placeholder: '请选择启用状态' },
       { key: 'remark', label: '备注', maxLength: 1024, table: false },
       { key: 'creator', label: '创建者', type: 'user-tree-select', form: false, table: false, detail: false },
       { key: 'gteCreateTime', label: '创建时间起', type: 'datetime', form: false, table: false, detail: false, search: true, rangeQueryKey: 'betweenCreateTime' },

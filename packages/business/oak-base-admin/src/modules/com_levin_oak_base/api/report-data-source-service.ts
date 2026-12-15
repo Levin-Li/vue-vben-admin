@@ -46,6 +46,12 @@ export class ReportDataSourceService extends ReportRequestService {
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表数据源', action: '查询列表' })
   metadata(id: string): Promise<ReportExternalMetadata> { return this.get('metadata', { params: { id } }); }
 
+  @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表数据源', action: '查看详情' })
+  @CRUD.Op({ label: '测试连接' })
+  testConnection(data: { id: string; optimisticLock: number; tenantId?: string }): Promise<boolean> {
+    return this.post('testConnection', { data, __silentError: true });
+  }
+
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表数据源', action: '新增' })
   @CRUD.Op({ label: '新增数据源' })
   create(data: Omit<ReportDataSourceSave, 'id'>): Promise<string> { return this.post('create', { data }); }

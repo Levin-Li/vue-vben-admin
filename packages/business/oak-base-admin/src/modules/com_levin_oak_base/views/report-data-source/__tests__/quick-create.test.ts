@@ -78,7 +78,7 @@ describe('数据源快捷添加', () => {
   it('新增和修改提交表单实际选择的租户上下文', async () => {
     api.create.mockReset().mockResolvedValue('source'); api.update.mockReset().mockResolvedValue('source');
     const config = dataSourceCrudConfig();
-    expect(config.briefFields?.create).toEqual(['tenantId', 'orgId']);
+    expect(config.briefFields?.create).toEqual(['tenantId', 'orgId', 'username', 'password']);
     const fields = { name: '来源', databaseType: 'PostgreSQL', host: 'localhost', port: 5432,
       databaseName: 'sample', tenantId: 'tenant', orgId: 'org' };
     await config.apiService!.create!(fields);
@@ -205,6 +205,21 @@ describe('数据源快捷添加', () => {
     await expect(config.apiService!.update!({ ...input, id: 'source', optimisticLock: 1 })).rejects.toThrow('当前仅支持 PostgreSQL');
     expect(api.create).not.toHaveBeenCalled(); expect(api.update).not.toHaveBeenCalled();
   });
+  it('管理和快捷新增只预填允许的数据库类型和可改端口，编辑与查询不补默认值', async () => {
+    for (const config of [dataSourceCrudConfig(), dataSourceCrudConfig({ quick: true, allowedTypes: ['PostgreSQL'] })]) {
+      const field = (key: string) => config.fields.find((item) => item.key === key)!;
+      expect(field('databaseType').defaultValue).toBe('PostgreSQL');
+      expect(field('port').defaultValue).toBe(5432);
+      expect(config.defaultQuery).not.toHaveProperty('port');
+      expect(field('password').placeholder).toContain('编辑时留空保留原值');
+      expect(config.briefFields?.create).toContain('username');
+      expect(config.briefFields?.create).toContain('password');
+    }
+    const disabled = dataSourceCrudConfig({ quick: true, allowedTypes: ['MySQL'] });
+    expect(disabled.fields.find((item) => item.key === 'databaseType')?.defaultValue).toBeUndefined();
+    expect(disabled.fields.find((item) => item.key === 'port')?.defaultValue).toBeUndefined();
+  });
+
   it('允许按历史数据库类型查询，但不改变新增类型', async () => {
     api.list.mockReset().mockResolvedValue({ items: [], totals: 0 });
     const config = dataSourceCrudConfig();

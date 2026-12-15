@@ -8,6 +8,7 @@ const api = vi.hoisted(() => ({
   create: vi.fn(),
   update: vi.fn(),
   delete: vi.fn(),
+  testConnection: vi.fn(),
 }));
 const permissions = vi.hoisted(() => ({ allowed: true, metadata: true }));
 const notify = vi.hoisted(() => vi.fn());
@@ -106,6 +107,48 @@ describe('数据源标准 CRUD 删除候选', () => {
       success,
     };
   }
+
+  it('只测试当前已启用的真实来源，重复点击不重复发送，刷新后旧结果不提示', async () => {
+    const { wrapper, config, success } = await setup();
+    try {
+      const action = config.rowActions.find((item: any) => item.label === '测试连接');
+      const source = { ...row(), tenantId: 'tenant-a', enable: true, databaseType: 'PostgreSQL' };
+      api.list.mockResolvedValue({ items: [source], totals: 1 });
+      const page = await config.apiService.list({ pageIndex: 1, pageSize: 10 });
+      const item = page.items[0];
+      expect(action.visible(item)).toBe(true);
+      for (const override of [{ enable: false }, { systemDefault: true }, { databaseType: undefined }, { databaseType: 'MySQL' }])
+        expect(action.visible({ ...item, ...override })).toBe(false);
+      let finish!: (ok: boolean) => void;
+      api.testConnection.mockReturnValueOnce(new Promise<boolean>((resolve) => { finish = resolve; }));
+      const pending = action.handler(item);
+      await action.handler(item);
+      expect(api.testConnection).toHaveBeenCalledTimes(1);
+      expect(api.testConnection).toHaveBeenCalledWith({ id: 'source-a', optimisticLock: 4, tenantId: 'tenant-a' });
+      await config.apiService.list({ pageIndex: 1, pageSize: 10 });
+      finish(true); await pending;
+      expect(success).not.toHaveBeenCalled();
+      permissions.allowed = false;
+      await action.handler(item);
+      expect(api.testConnection).toHaveBeenCalledTimes(1);
+    } finally { wrapper.unmount(); }
+  });
+
+  it('连接失败不展示驱动原文，成功时提示对应的来源', async () => {
+    const { wrapper, config, success } = await setup();
+    const error = vi.spyOn(message, 'error').mockImplementation(() => ({}) as any);
+    try {
+      const action = config.rowActions.find((item: any) => item.label === '测试连接');
+      api.list.mockResolvedValue({ items: [{ ...row(), enable: true, databaseType: 'PostgreSQL' }], totals: 1 });
+      const record = (await config.apiService.list({})).items[0];
+      api.testConnection.mockRejectedValueOnce(new Error('driver-private')).mockResolvedValueOnce(true);
+      await action.handler(record);
+      expect(error).toHaveBeenCalledWith(expect.stringContaining('连接测试未通过'));
+      expect(JSON.stringify(error.mock.calls)).not.toContain('driver-private');
+      await action.handler(record);
+      expect(success).toHaveBeenCalledWith(expect.stringContaining('测试来源'));
+    } finally { wrapper.unmount(); }
+  });
 
   it('删除所选租户的数据源时保留可信版本及目标租户', async () => {
     const { wrapper, config, action, confirm } = await setup();

@@ -1611,6 +1611,20 @@
       }
     }
   }, {
+    "id" : "323b3df9-20b6-3470-a8bc-3586884e2fca",
+    "operation" : "com.levin.oak.base:平台数据-报表数据源::查看详情",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDataSource/testConnection" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
     "id" : "1fb91920-a4ab-3e01-a5d4-9c706502b2a4",
     "operation" : "com.levin.oak.base:平台数据-报表数据源::更新",
     "methods" : [ "POST" ],
@@ -2040,7 +2054,7 @@
     },
     "nodes" : { }
   }, {
-    "id" : "47b24aa4-822c-38de-88c7-618e777572eb",
+    "id" : "e4c0f729-e547-32b4-be68-502bfe8877f7",
     "operation" : "com.levin.oak.base:平台数据-报表数据集::新增",
     "methods" : [ "POST" ],
     "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDataset/createDesignSources" ],
@@ -2264,7 +2278,7 @@
     },
     "nodes" : { }
   }, {
-    "id" : "0a39cd70-b34d-3199-ad6b-f4d7d8209568",
+    "id" : "de65d648-5f9b-3333-a69d-249bc1fd48d1",
     "operation" : "com.levin.oak.base:平台数据-报表数据集::更新",
     "methods" : [ "POST" ],
     "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDataset/updateDesignSources" ],
@@ -2394,6 +2408,20 @@
     "operation" : "com.levin.oak.base:平台数据-报表定义::删除",
     "methods" : [ "POST" ],
     "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/deleteDraft" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "1ac858fa-dd36-3204-896f-5ee35a9cabf8",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::更新",
+    "methods" : [ "GET" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/designCapabilities" ],
     "restricted" : false,
     "groups" : [ ],
     "requestRoots" : [ ],

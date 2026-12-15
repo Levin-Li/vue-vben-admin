@@ -5,6 +5,7 @@ import { useAccessStore, useUserStore } from '@vben/runtime/stores';
 import { notifyApiErrorOnce } from '@levin/admin-framework/framework-commons/app/api';
 import { globalOrgContextRevision } from '@levin/admin-framework/framework-commons/app/global-org-context-state';
 import { useRbacAccess } from '@levin/admin-framework/framework-commons/rbac-access';
+import { providePageUserOrgSummaryCache } from '@levin/admin-framework/framework-commons/shared/page-user-org-summary';
 import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
 import DynamicCrudPage from '@levin/admin-framework/framework-commons/shared/dynamic-crud-page.vue';
 import { reportDataSourceService as service } from '../../api/report-data-source-service';
@@ -18,9 +19,13 @@ onBeforeUnmount(unregisterViewBlocker);
 const access = useAccessStore();
 const user = useUserStore();
 const { hasPermission } = useRbacAccess();
+// 租户账号只能读本租户组织，公共数据源没有组织。平台用户仍须显式传递所选租户。
+providePageUserOrgSummaryCache({ tenantBoundOrganizations: true });
 const crud = ref<{ reload: () => Promise<void> }>();
 const crudRevision = ref(0);
 const deleting = ref(false);
+const connectionPermission = buildApiMethodPermissions(service, 'testConnection');
+const listPermission = buildApiMethodPermissions(service, 'list');
 const deletePermission = buildApiMethodPermissions(service, 'delete');
 // 未能解析删除动作时必须失败关闭，空权限列表不能代表有权。
 const hasDeletePermission = () =>
@@ -32,6 +37,42 @@ let deleteSequence = 0;
 let active = true;
 let deleteDialog: ReturnType<typeof Modal.confirm> | undefined;
 
+let checking: { close: () => void } | undefined;
+function forgetConnectionTest() {
+  checking?.close();
+  checking = undefined;
+}
+
+function canTest(record: ReportDataSourceItem) {
+  return active && !reportTenantView.value && record.systemDefault === false && record.enable === true
+    && record.databaseType === 'PostgreSQL' && !!record.id && Number.isInteger(record.optimisticLock)
+    && record.optimisticLock! >= 0 && connectionPermission.length > 0 && listPermission.length > 0
+    && hasPermission(connectionPermission) && hasPermission(listPermission);
+}
+
+async function testConnection(record: ReportDataSourceItem) {
+  const current = currentRecords.get(record.id);
+  if (checking || !current || !canTest(current) || !canTest(record)
+      || current.optimisticLock !== record.optimisticLock || current.tenantId !== record.tenantId) return;
+  const operation = { close: message.loading('正在测试已保存的连接…', 0) };
+  checking = operation;
+  let connected = false;
+  try {
+    connected = await service.testConnection({ id: current.id, optimisticLock: current.optimisticLock!,
+      ...(current.tenantId ? { tenantId: current.tenantId } : {}) });
+  } catch {
+    // 连接错误可能包含驱动、地址或账号信息，仅显示固定提示。
+  } finally {
+    if (checking === operation) {
+      forgetConnectionTest();
+      if (currentRecords.get(current.id) === current && canTest(current)) {
+        if (connected === true) message.success(`“${current.name}”连接成功`);
+        else message.error('连接测试未通过，请刷新列表，检查连接配置、启用状态和权限');
+      }
+    }
+  }
+}
+
 function closeDeleteDialog() {
   const dialog = deleteDialog;
   deleteDialog = undefined;
@@ -41,6 +82,7 @@ function closeDeleteDialog() {
 // 缓存页面离开时废弃旧确认，保留未保存的表单。已提交的请求完成后再刷新列表。
 onDeactivated(() => {
   active = false;
+  forgetConnectionTest();
   generation += 1;
   closeDeleteDialog();
 });
@@ -48,6 +90,7 @@ onActivated(() => { active = true; });
 
 // 任何列表刷新都会使旧行及其确认失效，避免使用已更新的乐观版本。
 function beginList() {
+  forgetConnectionTest();
   closeDeleteDialog();
   listRevision += 1;
   currentRecords.clear();
@@ -131,6 +174,7 @@ function confirmDelete(record: ReportDataSourceItem) {
 
 // 会话、用户、组织或视角变化后，既有确认和迟到响应均不能影响新范围。
 function invalidateDeleteContext() {
+  forgetConnectionTest();
   closeDeleteDialog();
   generation += 1;
   listRevision += 1;
@@ -157,6 +201,15 @@ const config = computed(() => {
   return dataSourceCrudConfig({
   onListStart: beginList,
   onListLoaded: acceptList,
+  connectionAction: {
+    displayKey: 'report-data-source:test-connection',
+    label: '测试连接',
+    permission: connectionPermission,
+    visible: (record) => canTest(record as ReportDataSourceItem),
+    successMessage: false,
+    reloadAfterAction: false,
+    handler: testConnection,
+  },
   deleteAction: {
     displayKey: 'report-data-source:delete',
     label: '删除',

@@ -1,10 +1,18 @@
+import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
   createPageUserOrgSummaryCache,
   formatUserOrgSummary,
+  usePageUserOrgSummaryCache,
 } from '../page-user-org-summary';
 
+const identity = vi.hoisted(() => ({ userInfo: null as null | Record<string, unknown> }));
+vi.mock('@vben/runtime/stores', async (original) => ({
+  ...await original<typeof import('@vben/runtime/stores')>(),
+  useUserStore: () => identity,
+  useAccessStore: () => ({ accessCodes: [], accessToken: 'local' }),
+}));
 vi.mock('../../app/api/request', () => ({ requestClient: { post: vi.fn() } }));
 vi.mock('../../app/api/rbac-service', () => ({
   rbacService: { buildRequestPath: (path: string) => path },
@@ -121,4 +129,45 @@ it('使用 RBAC 批量摘要接口及准确的组织用户参数', async () => {
     },
     { params: { tenantId: 'tenant-a' } },
   );
+});
+
+
+it.each([
+  [{ tenantId: 'tenant-a', platformUser: false }, undefined],
+  [{ tenantId: 'tenant-a', platformUser: true }, 'tenant-a'],
+  [{ tenantId: 'tenant-b', platformUser: false }, 'tenant-a'],
+  [null, 'tenant-a'],
+  [{ tenantUser: true }, 'tenant-a'],
+] as const)('页面摘要只省略同租户普通账号的显式租户参数 %o', async (userInfo, expected) => {
+  const { requestClient } = await import('../../app/api/request');
+  identity.userInfo = userInfo;
+  vi.mocked(requestClient.post).mockResolvedValue({ organizations: [{ id: 'org', label: '部门' }] });
+  let cache!: ReturnType<typeof usePageUserOrgSummaryCache>;
+  const wrapper = mount({ setup() { cache = usePageUserOrgSummaryCache(); return () => null; } });
+  try {
+    await cache.load({ tenantId: 'tenant-a', orgIds: ['org'] });
+    expect(requestClient.post).toHaveBeenLastCalledWith('loadUserAndOrgById',
+      { targetOrgIdList: ['org'], userIdList: [] }, { params: { tenantId: expected } });
+    expect(cache.get('org', 'org', 'tenant-a')?.label).toBe('部门');
+    expect(cache.get('org', 'org', 'tenant-b')).toBeUndefined();
+  } finally { wrapper.unmount(); identity.userInfo = null; }
+});
+
+it('仅限声明组织归属的页面可在本人租户 ID 被裁剪时使用当前租户', async () => {
+  const { requestClient } = await import('../../app/api/request');
+  identity.userInfo = { tenantUser: true, platformUser: false };
+  vi.mocked(requestClient.post).mockResolvedValue({});
+  let cache!: ReturnType<typeof usePageUserOrgSummaryCache>;
+  const wrapper = mount({ setup() {
+    cache = usePageUserOrgSummaryCache({ tenantBoundOrganizations: true });
+    return () => null;
+  } });
+  try {
+    await cache.load({ tenantId: 'tenant-a', orgIds: ['org'] });
+    expect(requestClient.post).toHaveBeenLastCalledWith('loadUserAndOrgById',
+      { targetOrgIdList: ['org'], userIdList: [] }, { params: { tenantId: undefined } });
+    await cache.load({ tenantId: 'tenant-a', userIds: ['user'] });
+    expect(requestClient.post).toHaveBeenLastCalledWith('loadUserAndOrgById',
+      { targetOrgIdList: [], userIdList: ['user'] }, { params: { tenantId: 'tenant-a' } });
+  } finally { wrapper.unmount(); identity.userInfo = null; }
 });
