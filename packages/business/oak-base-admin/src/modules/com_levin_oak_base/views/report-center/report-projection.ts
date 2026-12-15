@@ -1,7 +1,7 @@
 import type { ReportComponent, ReportDataset, ReportDatasetField, ReportPageDesign, ReportSourceCatalog } from '../../api/report-definition-management-service';
 import { matchesPinyinFuzzySearch } from '@levin/admin-framework';
 
-const statistics = { NONE: '', COUNT: '计数', AVG: '平均值', SUM: '求和', MIN: '最小值', MAX: '最大值' };
+const statistics = { NONE: '', COUNT: '计数', UNIQUE: '去重计数', CALC: '汇总公式', AVG: '平均值', SUM: '求和', MIN: '最小值', MAX: '最大值' };
 
 // 搜索已加载的来源和字段名称，同时支持目录字段标识。
 export function filterCatalogOption(input: string, option?: { label?: unknown; value?: unknown }) {
@@ -18,8 +18,8 @@ export function projectionOptions(dataset: ReportDataset, catalog: ReportSourceC
     const statistic = statistics[field.aggregation];
     const title = field.title || `${source.title} / ${meta.title}`;
     return [{ id: field.fieldId, label: statistic ? `${title}（${statistic}）` : title,
-      dimension: field.aggregation === 'NONE', numeric: field.aggregation === 'COUNT' || meta.type === 'INTEGER' || meta.type === 'DECIMAL',
-      metric: (field.aggregation === 'COUNT' || meta.type === 'INTEGER' || meta.type === 'DECIMAL') && (!aggregated || field.aggregation !== 'NONE') }];
+      dimension: field.aggregation === 'NONE', numeric: ['COUNT','UNIQUE','CALC'].includes(field.aggregation) || ['INTEGER','DECIMAL'].includes(field.formulaType ?? meta.type),
+      metric: (['COUNT','UNIQUE','CALC'].includes(field.aggregation) || ['INTEGER','DECIMAL'].includes(field.formulaType ?? meta.type)) && (!aggregated || field.aggregation !== 'NONE') }];
   });
 }
 

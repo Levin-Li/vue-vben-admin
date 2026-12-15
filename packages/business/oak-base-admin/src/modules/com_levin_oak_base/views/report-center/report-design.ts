@@ -15,6 +15,7 @@ import { projectionError } from './report-projection';
 import { isReportTextContext } from './report-context-options';
 import { manyValues, noValue, operators, validFixed } from './report-operators';
 import { resultErrors } from './report-result-rules';
+import { formulaInfo, specialOperand } from './report-formula';
 import { validReportLiteral } from './report-literal';
 import { hasInvalidLocalExternalRelations, isExternalReportDataSource } from './report-source-kind';
 
@@ -457,16 +458,16 @@ export function validateReportDesign(
         (item) => item.source === field.source && item.id === field.name,
       );
       if (!metadata) errors.push(`数据集 ${dataset.id} 包含不可用字段`);
-      else if (metadata.type === 'ENUM' && !['NONE', 'COUNT'].includes(field.aggregation))
+      else if (!field.formula && metadata.type === 'ENUM' && !['NONE', 'COUNT','UNIQUE'].includes(field.aggregation))
         errors.push(`字段 ${metadata.title} 仅支持直接展示或计数`);
       else if (
         ['AVG', 'SUM'].includes(field.aggregation) &&
-        !['DECIMAL', 'INTEGER'].includes(metadata.type)
+        !['DECIMAL', 'INTEGER'].includes(field.formulaType ?? metadata.type)
       ) {
         errors.push(`字段 ${metadata.title} 不能求和或计算平均值`);
       } else if (
         ['MAX', 'MIN'].includes(field.aggregation) &&
-        metadata.type === 'BOOLEAN'
+        !field.formula && metadata.type === 'BOOLEAN'
       ) {
         errors.push(`字段 ${metadata.title} 不能计算最小或最大值`);
       }
@@ -475,6 +476,13 @@ export function validateReportDesign(
           || (!!field.grainParameter && !keyPattern.test(field.grainParameter))))
         errors.push(`数据集 ${dataset.id} 的时间分组字段无效`);
       if (metadata) {
+        if (field.formula) {
+          try {
+            const info=formulaInfo(field.formula,fields.filter(f=>f.source===field.source),metadata.type);
+            if (info.type!==field.formulaType || info.aggregate!==(field.aggregation==='CALC') || field.grain || field.grainParameter || dataset.aggregationMode)
+              errors.push('请重新确认公式类型与汇总方式');
+          } catch (e) { errors.push((e as Error).message); }
+        }
         if (field.branches || field.otherwise || field.coalesce) {
           const label = field.title || metadata.title;
           const sameSource = fields.filter(item => item.source === field.source);
@@ -490,7 +498,7 @@ export function validateReportDesign(
             for (const [i, branch] of (field.branches ?? []).entries()) {
               if (!branch.conditions.length || branch.conditions.some(test => {
                 const target = sameSource.find(item => item.id === test.name && item.source === test.source);
-                return !target || !validFixed(target, test, false, true);
+                return !target || !(specialOperand(test,sameSource) || validFixed(target, test, false, true));
               })) errors.push(`字段 ${label} 第 ${i+1} 个分支的条件无效`);
             }
             const results = [...(field.branches ?? []).map(b => b.result), field.otherwise];
@@ -498,11 +506,11 @@ export function validateReportDesign(
                 !validReportLiteral(result.value, metadata.type))) errors.push(`字段 ${label} 的分支结果为空或类型错误`);
           }
         }
-        const numeric = field.aggregation === 'COUNT' || ['INTEGER', 'DECIMAL'].includes(metadata.type);
-        if ((field.display && !numeric) || (field.aggregation === 'COUNT' && field.display === 'MONEY'))
+        const numeric = ['COUNT','UNIQUE'].includes(field.aggregation) || ['INTEGER', 'DECIMAL'].includes(field.formulaType ?? metadata.type);
+        if ((field.display && !numeric) || (['COUNT','UNIQUE'].includes(field.aggregation) && field.display === 'MONEY'))
           errors.push(`字段 ${metadata.title} 的数值语义不匹配`);
         if (field.unit !== undefined && (field.unit.length > 12 || /[\u0000-\u001F\u007F]/.test(field.unit)
-            || !(field.aggregation === 'COUNT' || field.display === 'MONEY' || field.display === 'QUANTITY')))
+            || !(['COUNT','UNIQUE'].includes(field.aggregation) || field.display === 'MONEY' || field.display === 'QUANTITY')))
           errors.push(`字段 ${metadata.title} 的单位无效`);
       }
     }
@@ -554,7 +562,8 @@ export function validateReportDesign(
       const external = isExternalReportDataSource(dataset.dataSourceId);
       const parameterValid = filter.parameter && keyPattern.test(filter.parameter) && metadata &&
         !manyValues(filter.operator) && !noValue(filter.operator) && operators(metadata.type, external).some(o => o.value === filter.operator);
-      const literalValid = metadata && validFixed(metadata, filter, external);
+      const literalValid = metadata && (filter.period || filter.compareField!=null
+        ? specialOperand(filter,conditionFields.filter(f=>f.source===filter.source)) : validFixed(metadata,filter,external));
       const boundaryValid = !filter.boundary || (!!filter.parameter && !!metadata
         && ['DATE', 'DATETIME'].includes(metadata.type)
         && ((filter.boundary === 'START' && filter.operator === 'GE') || (filter.boundary === 'END' && filter.operator === 'LE')));

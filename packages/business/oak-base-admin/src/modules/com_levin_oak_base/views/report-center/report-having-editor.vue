@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import type { ReportDataset, ReportDatasetField, ReportHaving, ReportPageDesign, ReportSourceCatalog } from '../../api/report-definition-management-service';
 import { computed, ref } from 'vue';
+import ReportLogicEditor from './report-logic-editor.vue';
 import { ensureFieldIds } from './report-projection';
 import { noValue } from './report-operators';
 import { resultErrors, resultOperators, resultType } from './report-result-rules';
 
 const props = defineProps<{ dataset: ReportDataset; design: ReportPageDesign; catalog: ReportSourceCatalog; disabled?: boolean }>();
-const statistics = { NONE: '', COUNT: '计数', SUM: '求和', AVG: '平均值', MIN: '最小值', MAX: '最大值' };
+const statistics = { NONE: '', COUNT: '计数', UNIQUE: '去重计数', CALC: '汇总公式', SUM: '求和', AVG: '平均值', MIN: '最小值', MAX: '最大值' };
 const options = computed(() => props.dataset.fields.map((field, index) => {
   const source = props.catalog.sources.find(s => s.id === field.source);
   const metadata = source?.fields.find(f => f.id === field.name);
@@ -89,8 +90,9 @@ function move(from: number | undefined, to: number) {
       <button type="button" data-add-having :disabled="!metrics.length || needsDatabase || (dataset.having?.length ?? 0) >= 32" @click="addCondition">＋ 添加统计条件</button>
     </div>
     <small class="text-muted-foreground">{{ needsDatabase ? '当前汇总方式不支持统计后筛选' : metrics.length ? '先按明细条件过滤，汇总后再筛选。例如只看订单数超过 10 的部门。' : '先在字段与统计中添加计数、求和等指标。' }}</small>
+    <ReportLogicEditor v-if="dataset.having" :rows="dataset.having" :disabled="disabled" :any="dataset.havingMatch==='ANY'" />
     <div v-for="(item,i) in dataset.having" :key="i" class="flex flex-wrap items-center gap-2">
-      <select :aria-label="'统计指标 ' + (i+1)" :value="metrics.find(o => o.field.fieldId === item.fieldId)?.index ?? -1"
+      <span>{{i+1}}</span><select :aria-label="'统计指标 ' + (i+1)" :value="metrics.find(o => o.field.fieldId === item.fieldId)?.index ?? -1"
         @change="event => chooseMetric(item,Number((event.target as HTMLSelectElement).value))">
         <option v-if="!typeOf(item)" :value="-1">请重新选择指标</option>
         <option v-for="o in metrics" :key="o.index" :value="o.index">{{ o.label }}</option>

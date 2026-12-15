@@ -15,7 +15,8 @@ export function useReportDatasetFilters(
 ) {
   function filterOperatorOptions(dataset: ReportDataset, filter: ReportDatasetFilter) {
     if (filter.context === 'AUTHORIZED_ORG_IDS') return [{ label: '属于授权组织', value: 'IN' }];
-    return operators(filterFieldType(dataset, filter), isExternalReportDataSource(dataset.dataSourceId));
+    return operators(filterFieldType(dataset, filter), isExternalReportDataSource(dataset.dataSourceId))
+      .filter(o=>filter.compareField==null || ['EQ','NE','LT','LE','GT','GE'].includes(o.value));
   }
 
   // 条件字段不因输出权限裁剪，但仍只能来自服务端受信目录。
@@ -56,6 +57,10 @@ export function useReportDatasetFilters(
     ];
     return [
       { label: '页面共享条件', value: 'PARAMETER' },
+      ...(dataset.root!=='dailyAccess' && field && ['DATE','DATETIME'].includes(field.type) ? [{label:'动态日期',value:'PERIOD'}]:[]),
+      ...(dataset.root!=='dailyAccess' && field && !['ENUM','ORGANIZATION'].includes(field.type) &&
+        catalogFor(dataset).sources.find(s=>s.id===filter.source)?.fields.some(f=>f.type===field.type && f.id!==field.id)
+        ? [{label:'另一个字段',value:'FIELD'}]:[]),
       ...(['STRING', 'INTEGER', 'DECIMAL', 'DATE', 'DATETIME', 'BOOLEAN'].includes(field?.type || '')
         ? [{ label: '固定值', value: 'FIXED' }] : []),
       ...(field?.type === 'STRING'
@@ -82,7 +87,14 @@ export function useReportDatasetFilters(
     value: string,
   ) {
     if (props.disabled) return;
-    if (value === 'PARAMETER') {
+    delete filter.period; delete filter.days; delete filter.compareField;
+    if (value==='PERIOD' || value==='FIELD') {
+      delete filter.context; delete filter.parameter; delete filter.boundary; delete filter.literal; delete filter.literals;
+      if (!['EQ','NE','LT','LE','GT','GE'].includes(filter.operator) || value==='PERIOD') filter.operator='EQ';
+      if (value==='PERIOD') filter.period='TODAY';
+      else filter.compareField=catalogFor(dataset).sources.find(s=>s.id===filter.source)?.fields
+        .find(f=>f.id!==filter.name && f.type===filterFieldType(dataset,filter))?.id ?? '';
+    } else if (value === 'PARAMETER') {
       delete filter.context;
       delete filter.literal;
       if (filter.operator === 'IN') filter.operator = 'EQ';
@@ -96,6 +108,7 @@ export function useReportDatasetFilters(
       delete filter.parameter;
       delete filter.literal;
       delete filter.boundary;
+      delete filter.groupPath;
       filter.context = value as NonNullable<ReportDatasetFilter['context']>;
       filter.operator = value === 'AUTHORIZED_ORG_IDS' ? 'IN' : 'EQ';
     } else if (value === 'FIXED') {

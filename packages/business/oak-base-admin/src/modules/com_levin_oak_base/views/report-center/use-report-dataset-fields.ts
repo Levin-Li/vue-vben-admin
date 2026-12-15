@@ -92,7 +92,7 @@ export function useReportDatasetFields(
   }
 
   function changeProjectionField(dataset: ReportDataset, field: ReportDatasetField, value: string) {
-    if (`${field.source}:${field.name}` !== value) { delete field.title; delete field.coalesce; delete field.branches; delete field.otherwise; renewFieldId(design.value, dataset, field); }
+    if (`${field.source}:${field.name}` !== value) { delete field.title; delete field.formula; delete field.formulaType; delete field.coalesce; delete field.branches; delete field.otherwise; renewFieldId(design.value, dataset, field); }
     changeField(field, value);
     delete field.grainParameter;
     if (!aggregationOptions(dataset, field).some((option) => option.value === field.aggregation)) field.aggregation = 'NONE';
@@ -103,7 +103,7 @@ export function useReportDatasetFields(
 
   function isDateField(dataset: ReportDataset, field: ReportDatasetField) {
     const metadata = datasetFields(dataset, catalogFor(dataset)).find((item) => item.source === field.source && item.id === field.name);
-    return !isExternalReportDataSource(dataset.dataSourceId) && field.aggregation === 'NONE' && (metadata?.type === 'DATE' || metadata?.type === 'DATETIME');
+    return !field.formula && !isExternalReportDataSource(dataset.dataSourceId) && field.aggregation === 'NONE' && (metadata?.type === 'DATE' || metadata?.type === 'DATETIME');
   }
 
   function setGrain(dataset: ReportDataset, field: ReportDatasetField, value: string) {
@@ -157,23 +157,24 @@ export function useReportDatasetFields(
       (item) => item.source === field.source && item.id === field.name,
     );
     return (
-      field.aggregation === 'COUNT' ||
-      metadata?.type === 'INTEGER' ||
-      metadata?.type === 'DECIMAL'
+      ['COUNT','UNIQUE','CALC'].includes(field.aggregation) ||
+      ['INTEGER','DECIMAL'].includes(field.formulaType ?? metadata?.type ?? '')
     );
   }
 
   function aggregationOptions(dataset: ReportDataset, field: ReportDatasetField) {
     // 字段和每一跳关联使用同一次解析的目录。
     const currentCatalog = catalogFor(dataset);
-    const type = datasetFields(dataset, currentCatalog).find((item) => item.source === field.source && item.id === field.name)?.type;
+    const type = field.formulaType ?? datasetFields(dataset, currentCatalog).find((item) => item.source === field.source && item.id === field.name)?.type;
     if (!type) return [];
     if (isExternalReportDataSource(dataset.dataSourceId) && (field.source !== dataset.root
         || dataset.relations.some((id) => currentCatalog.relations.find((item) => item.id === id)?.multipliesLeft !== false)))
       return aggregations.filter((option) => option.value === 'NONE');
-    if (type === 'ENUM' || type === 'BOOLEAN') return aggregations.filter((option) => ['NONE', 'COUNT'].includes(option.value));
-    if (type !== 'INTEGER' && type !== 'DECIMAL') return aggregations.filter((option) => !['SUM', 'AVG'].includes(option.value));
-    return aggregations;
+    if (field.aggregation === 'CALC') return [{label:'汇总公式',value:'CALC'}];
+    const choices = dataset.root === 'dailyAccess' || dataset.aggregationMode ? aggregations : [...aggregations, {label:'去重计数',value:'UNIQUE'}];
+    if (type === 'ENUM' || type === 'BOOLEAN') return choices.filter((option) => ['NONE', 'COUNT','UNIQUE'].includes(option.value));
+    if (type !== 'INTEGER' && type !== 'DECIMAL') return choices.filter((option) => !['SUM', 'AVG'].includes(option.value));
+    return choices;
   }
 
   function changeDisplay(field: ReportDatasetField, value: string) {
@@ -194,7 +195,7 @@ export function useReportDatasetFields(
   function aggregationChanged(dataset: ReportDataset, field: ReportDatasetField) {
     renewFieldId(design.value, dataset, field);
     if (field.aggregation !== 'NONE') { delete field.grain; delete field.grainParameter; cleanBindings(dataset); }
-    if (field.aggregation === 'COUNT' && field.display === 'MONEY') {
+    if (['COUNT','UNIQUE'].includes(field.aggregation) && field.display === 'MONEY') {
       delete field.display;
       delete field.unit;
     }

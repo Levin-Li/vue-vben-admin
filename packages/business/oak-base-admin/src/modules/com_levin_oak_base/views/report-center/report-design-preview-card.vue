@@ -42,14 +42,14 @@ const missingChartOutput = computed(() => {
 const columns = computed(() => fields.value.map((field) => {
   const source = props.catalog.sources.find((item) => item.id === field.source);
   const title = source?.fields.find((item) => item.id === field.name)?.title || field.name || '字段';
-  const suffix = { SUM: '求和', COUNT: '计数', AVG: '平均', MIN: '最小', MAX: '最大', NONE: '' }[field.aggregation];
+  const suffix = { SUM: '求和', COUNT: '计数', UNIQUE: '去重计数', CALC: '汇总公式', AVG: '平均', MIN: '最小', MAX: '最大', NONE: '' }[field.aggregation];
   return field.title || (suffix ? `${title}（${suffix}）` : title);
 }));
 const formats = computed(() => fields.value.map((field) => {
   const metadata = props.catalog.sources.find((source) => source.id === field.source)?.fields.find((item) => item.id === field.name);
   const name = `${field.name} ${metadata?.title || ''}`;
   let kind: 'MONEY' | 'PLAIN' | 'QUANTITY' = 'PLAIN';
-  if (field.aggregation === 'COUNT') kind = 'QUANTITY';
+  if (['COUNT','UNIQUE'].includes(field.aggregation)) kind = 'QUANTITY';
   else if (field.display) kind = field.display;
   else if (['INTEGER', 'DECIMAL'].includes(metadata?.type || '') && !/(id|code|number)$/i.test(field.name)
     && !/编号|rate|ratio|percent|percentage|费率|汇率|比率|比例|比重|百分比/i.test(name)) {

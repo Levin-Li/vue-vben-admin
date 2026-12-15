@@ -90,12 +90,15 @@ export interface ReportParameter {
 }
 
 export interface ReportCaseResult { mode: 'FIELD' | 'VALUE' | 'NULL'; value?: string }
+export interface ReportFormula { op: string; args?: ReportFormula[]; name?: string; value?: string }
 export interface ReportDatasetField {
+  formula?: ReportFormula;
+  formulaType?: 'DECIMAL' | 'STRING';
   coalesce?: string[];
   branches?: { match: 'ALL' | 'ANY'; conditions: ReportDatasetFilter[]; result: ReportCaseResult }[];
   otherwise?: ReportCaseResult;
   fieldId?: string;
-  aggregation: 'AVG' | 'COUNT' | 'MAX' | 'MIN' | 'NONE' | 'SUM';
+  aggregation: 'CALC' | 'UNIQUE' | 'AVG' | 'COUNT' | 'MAX' | 'MIN' | 'NONE' | 'SUM';
   display?: 'MONEY' | 'PLAIN' | 'QUANTITY';
   grain?: 'DAY' | 'MONTH' | 'YEAR' | 'QUARTER' | 'WEEK';
   grainParameter?: string;
@@ -109,6 +112,10 @@ export interface ReportDatasetField {
 }
 
 export interface ReportDatasetFilter {
+  groupPath?: string;
+  compareField?: string;
+  period?: string;
+  days?: number;
   boundary?: 'START' | 'END';
   context?: ReportTextContext | 'AUTHORIZED_ORG_IDS' | 'CURRENT_ORG_ID';
   /** 固定常量以字符串传递，由服务端按字段类型解析，不能由页面参数覆盖。 */
@@ -121,12 +128,14 @@ export interface ReportDatasetFilter {
 }
 
 export interface ReportHaving {
+  groupPath?: string;
   fieldId: string;
   operator: 'EQ' | 'NE' | 'GT' | 'GE' | 'LT' | 'LE' | 'IS_NULL' | 'NOT_NULL';
   literal?: string;
 }
 
 export interface ReportDataset {
+  filterMatch?: 'ALL' | 'ANY';
   having?: ReportHaving[];
   havingMatch?: 'ALL' | 'ANY';
   dataSourceId?: string;

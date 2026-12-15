@@ -2,6 +2,8 @@
 import type { ReportCaseResult, ReportDatasetField, ReportDatasetFilter, ReportSource } from '../../api/report-definition-management-service';
 import { computed } from 'vue';
 import { Select } from 'ant-design-vue';
+import ReportLogicEditor from './report-logic-editor.vue';
+import { periods } from './report-formula';
 import { manyValues, noValue, operators, valueOptions } from './report-operators';
 
 const props = defineProps<{ field: ReportDatasetField; source?: ReportSource; disabled?: boolean }>();
@@ -27,6 +29,7 @@ function reset() {
   delete props.field.coalesce;
 }
 function setOperator(test: ReportDatasetFilter, op: ReportDatasetFilter['operator']) {
+  delete test.compareField; delete test.period; delete test.days;
   test.operator = op;
   delete test.literal; delete test.literals;
   if (manyValues(op)) test.literals = [];
@@ -71,8 +74,9 @@ function move<T>(list: T[], index: number, delta: number) {
             <button type="button" :disabled="i + 1 === field.branches.length" @click="move(field.branches!,i,1)">下移</button>
             <button type="button" v-if="field.branches.length > 1" @click="field.branches!.splice(i,1)">移除分支</button>
           </div>
+          <ReportLogicEditor :rows="branch.conditions" :any="branch.match==='ANY'" :disabled="disabled" />
           <div v-for="(test,k) in branch.conditions" :key="k" class="flex flex-wrap items-center gap-2">
-            <select aria-label="分支条件字段" v-model="test.name" @change="setOperator(test,'NOT_NULL')">
+            <span>{{ k+1 }}</span><select aria-label="分支条件字段" v-model="test.name" @change="setOperator(test,'NOT_NULL')">
               <option v-for="f in fields" :key="f.id" :value="f.id">{{ f.title }}</option>
             </select>
             <select aria-label="分支操作符" :value="test.operator" @change="event => setOperator(test,(event.target as HTMLSelectElement).value as ReportDatasetFilter['operator'])">
@@ -81,7 +85,17 @@ function move<T>(list: T[], index: number, delta: number) {
             <Select v-if="manyValues(test.operator)" :disabled="disabled" class="min-w-44" aria-label="分支多选值" :mode="valueOptions(metadata(test.name)) ? 'multiple' : 'tags'"
               :options="valueOptions(metadata(test.name))" v-model:value="test.literals" placeholder="输入后按回车" />
             <template v-else-if="!noValue(test.operator)">
-              <select v-if="valueOptions(metadata(test.name))" aria-label="分支选项" v-model="test.literal">
+              <select v-if="!['ORGANIZATION','ENUM'].includes(metadata(test.name)?.type??'') && ['EQ','NE','GE','GT','LT','LE'].includes(test.operator)"
+                aria-label="分支值来源" :value="test.period?'PERIOD':test.compareField!=null?'FIELD':'FIXED'"
+                @change="e=>{ const mode=(e.target as HTMLSelectElement).value; setOperator(test,test.operator); if(mode!=='FIXED')delete test.literal; if(mode==='FIELD')test.compareField=''; if(mode==='PERIOD')test.period='TODAY'; }">
+                <option value="FIXED">固定值</option><option value="FIELD">另一个字段</option>
+                <option v-if="test.operator==='EQ' && ['DATE','DATETIME'].includes(metadata(test.name)?.type??'')" value="PERIOD">动态日期</option>
+              </select>
+              <select v-if="test.compareField!=null" v-model="test.compareField" aria-label="分支比较字段"><option v-for="f in fields.filter(f=>f.id!==test.name && f.type===metadata(test.name)?.type)" :key="f.id" :value="f.id">{{f.title}}</option></select>
+              <template v-else-if="test.period"><select v-model="test.period" aria-label="分支动态日期" @change="test.period==='RECENT'?test.days=7:delete test.days"><option v-for="(title,key) in periods" :key="key" :value="key">{{title}}</option></select>
+                <input v-if="test.period==='RECENT'" aria-label="分支最近天数" v-model.number="test.days" type="number" min="1" max="36500" />
+              </template>
+              <select v-else-if="valueOptions(metadata(test.name))" aria-label="分支选项" v-model="test.literal">
                 <option v-for="o in valueOptions(metadata(test.name))" :value="o.value" :key="o.value">{{ o.label }}</option>
               </select>
               <input v-else v-model="test.literal" aria-label="分支比较值" maxlength="256" placeholder="比较值" />

@@ -5,6 +5,9 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { IconifyIcon } from '@vben/runtime/icons';
 import { Alert, Button, Input, InputNumber, message, Modal, Popconfirm, Popover, Select, Switch, Tag, Tooltip } from 'ant-design-vue';
 import ReportHavingEditor from './report-having-editor.vue';
+import ReportLogicEditor from './report-logic-editor.vue';
+import ReportFormulaEditor from './report-formula-editor.vue';
+import { periods } from './report-formula';
 import ReportExpressionEditor from './report-expression-editor.vue';
 import { manyValues, noValue, valueOptions } from './report-operators';
 import { datasetConditionFields, availableRelations, changeLayout, datasetFields, duplicateDataset } from './report-design';
@@ -491,7 +494,7 @@ function resetRoot(dataset: ReportDataset, root: string) {
   delete dataset.scopeConditions;
   delete dataset.externalRelations;
   delete dataset.parameterBindings;
-  delete dataset.limit; delete dataset.having; delete dataset.havingMatch;
+  delete dataset.limit; delete dataset.filterMatch; delete dataset.having; delete dataset.havingMatch;
   delete dataset.aggregationMode;
   dataset.root = root;
   dataset.relations = [];
@@ -852,11 +855,11 @@ function copyDataset(index: number) {
             /><Select
               v-if="isNumericField(dataset, field)"
               :value="
-                field.aggregation === 'COUNT'
+                ['COUNT','UNIQUE'].includes(field.aggregation)
                   ? 'QUANTITY'
                   : field.display || 'AUTO'
               "
-              :disabled="disabled || field.aggregation === 'COUNT'"
+              :disabled="disabled || ['COUNT','UNIQUE'].includes(field.aggregation)"
               class="w-32"
               aria-label="数值展示语义"
               :options="[
@@ -868,7 +871,7 @@ function copyDataset(index: number) {
               @change="(value) => changeDisplay(field, String(value))"
             /><Input
               v-if="
-                field.aggregation === 'COUNT' ||
+                ['COUNT','UNIQUE'].includes(field.aggregation) ||
                 field.display === 'MONEY' ||
                 field.display === 'QUANTITY'
               "
@@ -895,6 +898,10 @@ function copyDataset(index: number) {
             >
               移除
             </Button>
+            <ReportFormulaEditor v-if="dataset.root !== 'dailyAccess' && !dataset.aggregationMode"
+              :source="catalogFor(dataset).sources.find(s => s.id === field.source)" :field="field" :disabled="disabled"
+              :scalar-only="isExternalReportDataSource(dataset.dataSourceId) && field.source !== dataset.root"
+              @changed="aggregationChanged(dataset,field)" />
             <ReportExpressionEditor v-if="!isExternalReportDataSource(dataset.dataSourceId) && dataset.root !== 'dailyAccess'"
               :source="catalog.sources.find(s => s.id === field.source)" :field="field" :disabled="disabled" />
           </div>
@@ -922,13 +929,23 @@ function copyDataset(index: number) {
               添加筛选
             </Button>
           </div>
+          <div v-if="dataset.root !== 'dailyAccess' && dataset.filters.filter(f => !f.context).length > 1" class="mb-2 grid gap-2">
+            <label>明细条件组合
+              <select class="bg-background rounded border p-1" aria-label="明细条件组合" :disabled="disabled" :value="dataset.filterMatch ?? 'ALL'"
+                @change="e=>dataset.filterMatch=(e.target as HTMLSelectElement).value as 'ALL'|'ANY'">
+                <option value="ALL">全部满足</option><option value="ANY">任一满足</option>
+              </select>
+            </label>
+            <ReportLogicEditor :rows="dataset.filters" :disabled="disabled" :any="dataset.filterMatch==='ANY'" />
+          </div>
           <div
             v-for="(filter, filterIndex) in dataset.filters"
             :key="filterIndex"
             class="mb-2 flex flex-wrap gap-2"
           >
+            <span class="text-muted-foreground self-center">{{ filter.context ? '身份' : dataset.filters.slice(0,filterIndex+1).filter(f=>!f.context).length }}</span>
             <Select
-              :value="`${filter.source}:${filter.name}`"
+              :value="filter.source + ':' + filter.name"
               aria-label="筛选字段"
               show-search
               :filter-option="filterCatalogOption"
@@ -939,7 +956,7 @@ function copyDataset(index: number) {
             /><Select
               :value="filter.operator"
               @update:value="(value) => setFilterOperator(dataset, filter, String(value))"
-              :disabled="disabled || !!filter.context || !!filter.boundary"
+              :disabled="disabled || !!filter.context || !!filter.boundary || !!filter.period"
               aria-label="筛选操作符"
               class="w-36"
               :options="filterOperatorOptions(dataset, filter)"
@@ -957,7 +974,7 @@ function copyDataset(index: number) {
               @change="(value) => setBoundary(dataset, filter, String(value))"
             /><Select
               v-if="!noValue(filter.operator) && !manyValues(filter.operator)"
-              :value="filter.literal !== undefined ? (filterFieldType(dataset, filter) === 'ENUM' ? `LITERAL:${filter.literal}` : 'FIXED') : filter.context || 'PARAMETER'"
+              :value="filter.compareField != null ? 'FIELD' : filter.period ? 'PERIOD' : filter.literal !== undefined ? (filterFieldType(dataset, filter) === 'ENUM' ? `LITERAL:${filter.literal}` : 'FIXED') : filter.context || 'PARAMETER'"
               :disabled="disabled"
               aria-label="筛选值来源"
               show-search
@@ -968,6 +985,14 @@ function copyDataset(index: number) {
                 (value) => setFilterValue(dataset, filter, String(value))
               "
             /><Select
+              v-if="filter.compareField != null" v-model:value="filter.compareField" aria-label="比较字段" class="w-52" :disabled="disabled"
+              :options="catalogFor(dataset).sources.find(s=>s.id===filter.source)?.fields.filter(f=>f.id!==filter.name && f.type===filterFieldType(dataset,filter)).map(f=>({label:f.title,value:f.id}))" />
+            <select v-if="filter.period" aria-label="动态日期" v-model="filter.period" class="bg-background rounded border p-1" :disabled="disabled"
+              @change="filter.period==='RECENT' ? filter.days=7 : delete filter.days">
+              <option v-for="(title,key) in periods" :key="key" :value="key">{{ title }}</option>
+            </select>
+            <input v-if="filter.period==='RECENT'" v-model.number="filter.days" aria-label="最近天数" type="number" min="1" max="36500" :disabled="disabled" class="bg-background w-24 rounded border p-1" />
+            <Select
               v-if="manyValues(filter.operator)" aria-label="多选筛选值" :disabled="disabled" class="min-w-52"
               :mode="['BOOLEAN','ENUM'].includes(filterFieldType(dataset,filter) || '') ? 'multiple' : 'tags'"
               :options="valueOptions(datasetConditionFields(dataset,catalogFor(dataset)).find(f => f.id === filter.name && f.source === filter.source))"

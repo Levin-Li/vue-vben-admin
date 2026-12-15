@@ -72,7 +72,7 @@ export function buildQuickDataset(design: ReportPageDesign, catalog: ReportSourc
     if (choice.metric || !advanced) {
       const metric = field(choice.metric);
       if (!metric) throw new Error('请选择统计字段');
-      if (operation !== 'COUNT' && !['INTEGER', 'DECIMAL'].includes(metric.type)) throw new Error('该统计方式需要数值字段');
+      if (!['COUNT','UNIQUE'].includes(operation) && !['INTEGER', 'DECIMAL'].includes(metric.type)) throw new Error('该统计方式需要数值字段');
       add(metric.key, operation);
     }
   }

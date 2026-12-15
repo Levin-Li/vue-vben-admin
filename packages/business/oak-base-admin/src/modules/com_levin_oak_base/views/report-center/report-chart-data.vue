@@ -63,11 +63,11 @@ function retain(id: string) {
 function name(id: string) { return props.catalog.sources.find(s => s.id === id)?.title; }
 const operations = computed(() => [
   ...(props.type === 'TABLE' ? [{ label: '显示明细', value: 'NONE' }] : []),
-  { label: '计数', value: 'COUNT' }, { label: '求和', value: 'SUM' }, { label: '平均值', value: 'AVG' },
+  { label: '计数', value: 'COUNT' }, ...(draft.value.source === 'dailyAccess' ? [] : [{label:'去重计数', value:'UNIQUE'}]), { label: '求和', value: 'SUM' }, { label: '平均值', value: 'AVG' },
   { label: '最小值', value: 'MIN' }, { label: '最大值', value: 'MAX' },
 ]);
 const operation = computed(() => quickOperation(props.type, draft.value));
-const metrics = computed(() => options.value.filter((_, i) => operation.value === 'COUNT'
+const metrics = computed(() => options.value.filter((_, i) => ['COUNT','UNIQUE'].includes(operation.value)
   || ['INTEGER', 'DECIMAL'].includes(fields.value[i]!.type)));
 const group = computed(() => fields.value.find(item => item.key === draft.value.group));
 const condition = computed(() => fields.value.find(item => item.key === draft.value.filter));

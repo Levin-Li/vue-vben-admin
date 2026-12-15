@@ -1,5 +1,11 @@
 # 报表中心前端开发指南
 
+## 扩展表达式能力
+
+字段 formula 保存操作树，formulaType 为 DECIMAL 或 STRING。BASE 引用当前列计算结果，FIELD 引用同一来源的目录字段，NUMBER 和 TEXT 接收字符串常量。UNIQUE 为去重计数，CALC 表示公式内已有汇总。分组路径 groupPath 只描述逻辑层次，filterMatch 控制明细条件组合，period 和 days 指定自然时间范围，compareField 引用同来源字段。
+
+新增函数时同时验证内置与外部编译、投影和统计条件重复出现时的参数顺序、脱敏依赖、展示类型、精度和导出。避免无显式精度的数据库十进制强制转换造成提前舍入。检查空值、零分母、跨月边界、未知字段和超出嵌套限制的输入。
+
 ## 统计后条件及优先级
 
 数据集 having 列表按 fieldId 引用已有汇总指标，havingMatch 为 ALL 或 ANY。比较符 EQ、NE、GT、GE、LT、LE 使用字符串 literal，IS_NULL、NOT_NULL 不传值。字段 sortPriority 范围为 1 至 64，同一数据集不得重复。nulls 使用 FIRST 或 LAST，两者都要求已设置 sort。保留原定义时允许省略优先级与空值位置。
