@@ -30,7 +30,7 @@ describe('图表字段选择', () => {
     component.chartSelection = { multiDimension: false, dimensionCandidates: ['category'], metricCandidates: ['rawNumber'], defaultDimensions: ['category'], defaultMetrics: ['rawNumber'] };
     expect(validProjection(component, dataset, catalog)).toBe(true);
   });
-  it('外部数据集即使没有排行上限，也必须保留排序字段', () => {
+  it('外部固定表格可以隐藏排序列，交互图表只在排行时要求保留排序列', () => {
     const design = newReportDesign('趋势'); const dataset = addDataset(design, 'events');
     dataset.dataSourceId = 'external1';
     dataset.fields.push({ source: 'events', name: 'name', aggregation: 'NONE', fieldId: 'category' });
@@ -39,11 +39,38 @@ describe('图表字段选择', () => {
     const catalog: ReportSourceCatalog = { relations: [], sources: [{ id: 'events', title: '事件', fields: [
       { id: 'name', title: '名称', type: 'STRING' }, { id: 'amount', title: '金额', type: 'DECIMAL' },
     ] }] };
+    dataset.limit = 5;
+    expect(validProjection(component, dataset, catalog)).toBe(true);
+    dataset.fields.push({ source: 'events', name: 'amount', aggregation: 'AVG', fieldId: 'average' });
+    component.type = 'BAR'; component.selectedFields = ['category', 'average'];
+    component.chartSelection = { multiDimension: false, dimensionCandidates: ['category'], metricCandidates: ['total', 'average'],
+      defaultDimensions: ['category'], defaultMetrics: ['average'] };
     expect(validProjection(component, dataset, catalog)).toBe(false);
-    component.selectedFields = ['category', 'total'];
+    delete dataset.limit;
     expect(validProjection(component, dataset, catalog)).toBe(true);
-    dataset.dataSourceId = '__system__'; component.selectedFields = ['category'];
-    expect(validProjection(component, dataset, catalog)).toBe(true);
+    expect(dataset.fields[1]?.sort).toBe('DESC');
+  });
+  it('全选仅使用可展示字段，区分同一字段的统计方式，清空不改数据集', async () => {
+    const design = reactive(newReportDesign('选择表格字段'));
+    const dataset = addDataset(design, 'orders');
+    dataset.fields.push({ source: 'orders', name: 'amount', fieldId: 's', aggregation: 'SUM' },
+      { source: 'orders', name: 'amount', fieldId: 'a', aggregation: 'AVG' },
+      { source: 'orders', name: 'hidden', title: '不可见金额', fieldId: 'h', aggregation: 'COUNT' });
+    const component = addComponent(design, dataset.id); component.selectedFields = ['h'];
+    const catalog: ReportSourceCatalog = { relations: [], sources: [
+      { id: 'orders', title: '订单', fields: [{ id: 'amount', title: '金额', type: 'DECIMAL' }] }] };
+    const wrapper = mount(ReportProjectionEditor, { props: { design, dataset, component, catalog } });
+    try {
+      expect(wrapper.text()).toContain('金额（求和）');
+      expect(wrapper.text()).toContain('金额（平均值）');
+      expect(wrapper.text()).not.toContain('不可见金额');
+      expect(validProjection(component, dataset, catalog)).toBe(false);
+      await wrapper.get('[aria-label="全选展示字段"]').trigger('click');
+      expect(component.selectedFields).toEqual(['s', 'a']);
+      await wrapper.get('[aria-label="清空已选字段"]').trigger('click');
+      expect(component.selectedFields).toEqual([]);
+      expect(dataset.fields).toHaveLength(3);
+    } finally { wrapper.unmount(); }
   });
   it('允许先选择指标，再选择分类维度，保留先前指标', async () => {
     const design = reactive(newReportDesign('趋势'));

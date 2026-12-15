@@ -13,7 +13,6 @@ import type { ReportDatabaseType, ReportExternalMetadata } from '../../api/repor
 
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
-import { matchesPinyinFuzzySearch } from '@levin/admin-framework';
 import { IconifyIcon } from '@vben/runtime/icons';
 
 import {
@@ -55,7 +54,7 @@ import ReportChartFilterEditor from './report-chart-filter-editor.vue';
 import ReportProjectionEditor from './report-projection-editor.vue';
 import ReportLayoutBranch from '../report-view/report-layout-branch.vue';
 import { appendLayoutItem, layoutRowsForDesign, nextContainerId, removeLayoutItem, setLayoutDirection, setLayoutPadding, setLayoutRadius } from './report-layout';
-import { defaultProjection, ensureFieldIds, renewFieldId, validProjection } from './report-projection';
+import { defaultProjection, ensureFieldIds, renewFieldId, filterCatalogOption, projectionError, projectionOptions } from './report-projection';
 import { syncScopeConditions } from './report-scope-conditions';
 import { canCopyScopeConditions } from '../report-designer/shared-dataset-copy';
 import { removeDatasetBranch, reportDatasetCatalog, setExternalDatasetSource } from './report-dataset-catalog';
@@ -285,6 +284,41 @@ function beginAddChart(parentId?: string) {
   if (design.value.datasets[0]) ensureFieldIds(design.value, design.value.datasets[0]);
   editingChart.value = chart.id;
 }
+function changeChartType(chart: ReportComponent, type: ReportComponent['type']) {
+  if (props.disabled || chart.type === type) return;
+  const previous = chart.type;
+  chart.type = type;
+  if (type === 'DECORATION') {
+    design.value.parameters = design.value.parameters.filter((item) => item.owner !== chart.id);
+    chart.decoration = { direction: 'HORIZONTAL', align: 'CENTER', gap: 8, items: [] };
+    chart.dataset = '';
+    chart.bindings = {};
+    delete chart.selectedFields;
+    delete chart.chartSelection;
+    return;
+  }
+  delete chart.decoration;
+  if (previous === 'DECORATION') {
+    chart.selectedFields = [];
+    return;
+  }
+  if (['LINE', 'BAR'].includes(previous) && ['LINE', 'BAR'].includes(type)) return;
+  const dataset = design.value.datasets.find((item) => item.id === chart.dataset);
+  const config = chart.chartSelection;
+  delete chart.chartSelection;
+  if (!dataset) return;
+  const catalog = catalogFor(dataset);
+  const selected = chart.selectedFields ?? defaultProjection({ ...chart, type: previous }, dataset, catalog);
+  const fields = projectionOptions(dataset, catalog);
+  const numeric = (id: string) => fields.some((field) => field.id === id && field.numeric);
+  if (type === 'TABLE') chart.selectedFields = selected.filter(Boolean);
+  else if (type === 'METRIC') chart.selectedFields = (config?.defaultMetrics ?? selected.slice(previous === 'TABLE' ? 0 : 1)).filter(numeric).slice(0, 1);
+  else {
+    const dimension = previous === 'METRIC' ? '' : selected.find((id) => fields.some((field) => field.id === id && field.dimension)) || '';
+    const metrics = (config?.defaultMetrics ?? selected).filter((id) => id !== dimension && numeric(id));
+    chart.selectedFields = dimension || metrics.length ? [dimension, ...metrics] : [];
+  }
+}
 function closeChart(save: boolean) {
   if (save && props.disabled) return;
   const chart = design.value.components.find((item) => item.id === editingChart.value);
@@ -295,7 +329,8 @@ function closeChart(save: boolean) {
   if (save && chart && chart.type !== 'DECORATION') {
     const dataset = design.value.datasets.find((item) => item.id === chart.dataset)!;
     ensureFieldIds(design.value, dataset);
-    if (!validProjection(chart, dataset, catalogFor(dataset))) { message.warning('请选择有效的分类维度和统计指标'); return; }
+    const error = projectionError(chart, dataset, catalogFor(dataset));
+    if (error) { message.warning(error); return; }
     if (!chart.selectedFields) chart.selectedFields = defaultProjection(chart, dataset, catalogFor(dataset));
   }
   if (!save) restoreDesign(chartSnapshot.value);
@@ -553,12 +588,6 @@ function conditionFieldOptions(dataset: ReportDataset) {
 function unusedFieldOptions(dataset: ReportDataset) {
   const used = new Set(dataset.fields.map((field) => `${field.source}:${field.name}`));
   return fieldOptions(dataset).filter((option) => !used.has(option.value));
-}
-
-// 搜索已加载的来源和字段名称，同时支持目录字段标识。
-function filterCatalogOption(input: string, option?: { label?: unknown; value?: unknown }) {
-  return matchesPinyinFuzzySearch(input, String(option?.label ?? '')) ||
-    String(option?.value ?? '').toLowerCase().includes(input.trim().toLowerCase());
 }
 
 function reconcileBulkFields(dataset: ReportDataset) {
@@ -1559,11 +1588,11 @@ function onGridDrop(event: DragEvent) {
             class="w-40"
             placeholder="报表名称"
           /><Select
-            v-model:value="component.type"
+            :value="component.type" show-search :filter-option="filterCatalogOption" aria-label="图表类型"
             :disabled="disabled"
             class="w-36"
             :options="componentTypes"
-            @change="() => { delete component.chartSelection; if (component.type === 'DECORATION') { component.decoration ||= { direction: 'HORIZONTAL', align: 'CENTER', gap: 8, items: [] }; component.dataset = ''; component.bindings = {}; delete component.selectedFields; } else { delete component.decoration; component.dataset = design.datasets[0]?.id || ''; component.selectedFields = []; } }"
+            @change="(value) => changeChartType(component, value as ReportComponent['type'])"
           /><Select
             v-model:value="component.titleSize"
             :disabled="disabled"
@@ -1593,7 +1622,7 @@ function onGridDrop(event: DragEvent) {
             @change="(value) => setComponentTone(component, value)"
           /><Select
             v-if="component.type !== 'DECORATION'"
-            :value="component.dataset"
+            :value="component.dataset" show-search :filter-option="filterCatalogOption"
             :disabled="disabled"
             aria-label="组件数据集"
             class="w-44"

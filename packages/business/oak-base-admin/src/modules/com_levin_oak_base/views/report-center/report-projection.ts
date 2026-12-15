@@ -1,15 +1,26 @@
 import type { ReportComponent, ReportDataset, ReportDatasetField, ReportPageDesign, ReportSourceCatalog } from '../../api/report-definition-management-service';
-import { isExternalReportDataSource } from './report-source-kind';
+import { matchesPinyinFuzzySearch } from '@levin/admin-framework';
+
+const statistics = { NONE: '', COUNT: '计数', AVG: '平均值', SUM: '求和', MIN: '最小值', MAX: '最大值' };
+
+// 搜索已加载的来源和字段名称，同时支持目录字段标识。
+export function filterCatalogOption(input: string, option?: { label?: unknown; value?: unknown }) {
+  return matchesPinyinFuzzySearch(input, String(option?.label ?? '')) ||
+    String(option?.value ?? '').toLowerCase().includes(input.trim().toLowerCase());
+}
 
 export function projectionOptions(dataset: ReportDataset, catalog: ReportSourceCatalog) {
   const aggregated = dataset.fields.some((field) => field.aggregation !== 'NONE');
-  return dataset.fields.map((field) => {
+  return dataset.fields.flatMap((field) => {
     const source = catalog.sources.find((item) => item.id === field.source);
     const meta = source?.fields.find((item) => item.id === field.name);
-    return { id: field.fieldId || '', label: field.title || `${source?.title || field.source} / ${meta?.title || field.name}${field.aggregation === 'COUNT' ? '（计数）' : ''}`,
-      dimension: field.aggregation === 'NONE', numeric: field.aggregation === 'COUNT' || meta?.type === 'INTEGER' || meta?.type === 'DECIMAL',
-      metric: (field.aggregation === 'COUNT' || meta?.type === 'INTEGER' || meta?.type === 'DECIMAL') && (!aggregated || field.aggregation !== 'NONE') };
-  }).filter((item) => item.id);
+    if (!source || !meta || !field.fieldId) return [];
+    const statistic = statistics[field.aggregation];
+    const title = field.title || `${source.title} / ${meta.title}`;
+    return [{ id: field.fieldId, label: statistic ? `${title}（${statistic}）` : title,
+      dimension: field.aggregation === 'NONE', numeric: field.aggregation === 'COUNT' || meta.type === 'INTEGER' || meta.type === 'DECIMAL',
+      metric: (field.aggregation === 'COUNT' || meta.type === 'INTEGER' || meta.type === 'DECIMAL') && (!aggregated || field.aggregation !== 'NONE') }];
+  });
 }
 
 export function defaultProjection(component: ReportComponent, dataset: ReportDataset, catalog: ReportSourceCatalog): string[] {
@@ -21,24 +32,35 @@ export function defaultProjection(component: ReportComponent, dataset: ReportDat
 }
 
 export function validProjection(component: ReportComponent, dataset: ReportDataset, catalog: ReportSourceCatalog): boolean {
-  const fields = projectionOptions(dataset, catalog); const selected = component.selectedFields || defaultProjection(component, dataset, catalog);
-  if (!selected.length || new Set(selected).size !== selected.length || selected.some((id) => !fields.some((field) => field.id === id))) return false;
-  const external = isExternalReportDataSource(dataset.dataSourceId);
-  if ((external || (!!component.chartSelection && !!dataset.limit))
-    && dataset.fields.some((field) => field.sort && (!field.fieldId || !selected.includes(field.fieldId)))) return false;
-  if (component.chartSelection) {
-    const config = component.chartSelection;
-    if (!['LINE', 'BAR', 'PIE'].includes(component.type) || (component.type === 'PIE' && config.multiDimension)) return false;
-    if ([config.dimensionCandidates, config.metricCandidates, config.defaultDimensions, config.defaultMetrics].some((items) => !items.length || new Set(items).size !== items.length)) return false;
-    if ((!config.multiDimension && config.defaultDimensions.length !== 1) || (component.type === 'PIE' && config.defaultMetrics.length !== 1)) return false;
-    if (!config.dimensionCandidates.every((id) => fields.some((field) => field.id === id && field.dimension)) || !config.metricCandidates.every((id) => fields.some((field) => field.id === id && field.metric))) return false;
-    if (!config.defaultDimensions.every((id) => config.dimensionCandidates.includes(id)) || !config.defaultMetrics.every((id) => config.metricCandidates.includes(id) && !config.defaultDimensions.includes(id))) return false;
-    return JSON.stringify(selected) === JSON.stringify([...config.defaultDimensions, ...config.defaultMetrics]);
+  return !projectionError(component, dataset, catalog);
+}
+
+export function projectionError(component: ReportComponent, dataset: ReportDataset, catalog: ReportSourceCatalog): string {
+  const fields = projectionOptions(dataset, catalog);
+  const selected = component.selectedFields ?? defaultProjection(component, dataset, catalog);
+  const config = component.chartSelection;
+  const dimensions = config?.defaultDimensions ?? selected.slice(0, 1);
+  const metrics = config?.defaultMetrics ?? selected.slice(1);
+  const hasDimension = (id: string) => fields.some((field) => field.id === id && field.dimension);
+  const numeric = (id: string) => fields.some((field) => field.id === id && field.numeric);
+  const duplicate = (ids: string[]) => new Set(ids).size !== ids.length;
+  if (selected.some((id) => id && !fields.some((field) => field.id === id))) return '字段已失效，请清空后重新选择';
+  if (duplicate(selected)) return '请移除重复字段';
+  if (!config && component.type === 'TABLE') return selected.length && !selected.includes('') ? '' : '请至少选择一个表格展示字段';
+  if (!config && component.type === 'METRIC') return selected.length === 1 && numeric(selected[0]!) ? '' : '请选择一个数值指标';
+  if (config) {
+    if (!['LINE', 'BAR', 'PIE'].includes(component.type) || (component.type === 'PIE' && config.multiDimension)) return '请重新设置图表交互方式';
+    if (!config.dimensionCandidates.length || duplicate(config.dimensionCandidates) || !config.dimensionCandidates.every(hasDimension)) return '请重新选择可选维度';
+    if (!config.metricCandidates.length || duplicate(config.metricCandidates) || !config.metricCandidates.every((id) => fields.some((field) => field.id === id && field.metric))) return '请重新选择可选指标';
+    if ((!config.multiDimension && dimensions.length !== 1) || !dimensions.every((id) => config.dimensionCandidates.includes(id))) return '请选择一个有效的默认维度';
+    if ((component.type === 'PIE' && metrics.length !== 1) || !metrics.every((id) => config.metricCandidates.includes(id))) return '请重新选择默认指标';
+    if (JSON.stringify(selected) !== JSON.stringify([...dimensions, ...metrics])) return '请重新确认默认维度和指标';
+    if (dataset.limit && dataset.fields.some((field) => field.sort && (!field.fieldId || !selected.includes(field.fieldId))))
+      return '请将排行排序字段加入默认维度或指标';
   }
-  if (component.type === 'TABLE') return true;
-  if (component.type === 'METRIC') return selected.length === 1 && fields.some((field) => field.id === selected[0] && field.numeric);
-  return selected.length >= 2 && fields.some((field) => field.id === selected[0] && field.dimension)
-    && selected.slice(1).every((id) => fields.some((field) => field.id === id && field.numeric));
+  if (!dimensions.length || !dimensions.every(hasDimension)) return '请选择分类维度';
+  if (!metrics.length || !metrics.every(numeric)) return '请至少选择一个数值指标';
+  return '';
 }
 
 /** 新标识避开当前字段及仍被图表引用的旧标识，防止删除后错误复用。 */

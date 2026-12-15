@@ -387,6 +387,36 @@ describe('报表可视化设计器', () => {
     expect(editor.filterOperatorOptions(dataset, dataset.filters[0]!).map((item) => item.value)).toEqual(['EQ']);
     wrapper.unmount();
   });
+  it('第二个数据集切换折线和柱状图仍使用原字段和筛选，取消装饰切换可恢复', async () => {
+    const design = reactive(newReportDesign('图表切换'));
+    addDataset(design, 'users');
+    const dataset = addDataset(design, 'users');
+    dataset.fields.push({ fieldId: 'category', source: 'users', name: 'name', aggregation: 'NONE' },
+      { fieldId: 'count', source: 'users', name: 'name', aggregation: 'COUNT' });
+    const chart = addComponent(design, dataset.id);
+    chart.type = 'BAR'; chart.selectedFields = ['category', 'count'];
+    chart.chartSelection = { multiDimension: false, dimensionCandidates: ['category'], metricCandidates: ['count'],
+      defaultDimensions: ['category'], defaultMetrics: ['count'] };
+    const own = addParameter(design); own.owner = chart.id;
+    const shared = addParameter(design);
+    chart.bindings = { name: own.key, period: shared.key };
+    const before = JSON.stringify(design);
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
+    try {
+      const vm = wrapper.vm as unknown as { openChart: (id: string) => void; closeChart: (save: boolean) => void };
+      vm.openChart(chart.id); await flushPromises();
+      const select = wrapper.get('[data-report-component-editor] select');
+      await select.setValue('LINE');
+      expect(chart.dataset).toBe(dataset.id);
+      expect(chart.selectedFields).toEqual(['category', 'count']);
+      expect(chart.chartSelection?.defaultMetrics).toEqual(['count']);
+      expect(chart.bindings).toEqual({ name: own.key, period: shared.key });
+      await select.setValue('DECORATION');
+      expect(design.parameters.map((p) => p.key)).toEqual([shared.key]);
+      vm.closeChart(false);
+      expect(JSON.stringify(design)).toBe(before);
+    } finally { wrapper.unmount(); }
+  });
   it('切换本地来源时清除旧数据集参数映射与图表绑定', async () => {
     const design = reactive(newReportDesign('切换来源')); const dataset = addDataset(design, 'users');
     dataset.fields.push({ fieldId: 'field1', source: 'users', name: 'name', aggregation: 'NONE' });
@@ -1660,7 +1690,7 @@ describe('报表可视化设计器', () => {
     await click('＋ 图表');
     const warning = vi.spyOn(message, 'warning').mockImplementation(() => undefined as any);
     (wrapper.vm as unknown as { closeChart: (save: boolean) => void }).closeChart(true);
-    expect(warning).toHaveBeenCalledWith('请选择有效的分类维度和统计指标');
+    expect(warning).toHaveBeenCalledWith('请至少选择一个表格展示字段');
     expect(design.layoutRows).toBeUndefined();
     await wrapper.get('.projection-options input[type="checkbox"]').setValue(true);
     (wrapper.vm as unknown as { closeChart: (save: boolean) => void }).closeChart(true);

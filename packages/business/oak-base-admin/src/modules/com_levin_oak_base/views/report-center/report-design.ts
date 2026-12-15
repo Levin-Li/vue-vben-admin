@@ -11,7 +11,7 @@ import type {
 import { backgroundImage, isReportColor, isReportGradient } from '../report-view/report-background';
 import { acceptsParameter, enumSignature } from './report-filter-bindings';
 import { validateLayoutRows } from './report-layout';
-import { validProjection } from './report-projection';
+import { projectionError } from './report-projection';
 import { isReportTextContext } from './report-context-options';
 import { validReportLiteral } from './report-literal';
 import { hasInvalidLocalExternalRelations, isExternalReportDataSource } from './report-source-kind';
@@ -642,8 +642,8 @@ export function validateReportDesign(
       errors.push('请填写有效的报表组件名称');
     if (component.type !== 'DECORATION' && component.selectedFields) {
       const dataset = design.datasets.find((item) => item.id === component.dataset);
-      if (!dataset || !validProjection(component, dataset, catalogForDataset(dataset)))
-        errors.push(`图表 ${component.title} 的字段已变更或未选完整，请重新选择`);
+      const error = dataset ? projectionError(component, dataset, catalogForDataset(dataset)) : '请选择数据集';
+      if (error) errors.push(`图表 ${component.title}：${error}`);
     }
     if (component.titleSize != null && (!Number.isInteger(component.titleSize) || component.titleSize < 12 || component.titleSize > 28))
       errors.push(`组件 ${component.title} 的标题字号无效`);
