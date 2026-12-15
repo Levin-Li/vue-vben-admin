@@ -22,13 +22,14 @@ describe('基础模块静态字段契约', () => {
     expect(postPolicy.operation).toBe('com.levin.oak.base:通用数据-权限控制::批量加载用户和组织摘要（大批量）');
     expect(getPolicy.id).not.toBe(postPolicy.id);
   });
-  it('默认关闭的报表控制器仍有真实静态字段声明', async () => {
+  it('报表管理与复制接口具有对应的静态字段声明', async () => {
     registerOakDataAttrContract();
     initializeDataAttrFieldGrants({ version: 1, allowed: [] });
     for (const [method, action] of [
       ['POST', 'ReportDefinition/list'],
       ['POST', 'ReportDefinition/getDraft'],
       ['POST', 'ReportDefinition/createBasic'],
+      ['POST', 'ReportDefinition/copy/duplicate'],
       ['POST', 'ReportDefinition/updateBasic'],
       ['GET', 'ReportDefinition/designCapabilities'],
       ['GET', 'ReportDataSource/list'],

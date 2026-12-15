@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router';
 import { useAccessStore, useUserStore } from '@vben/runtime/stores';
 import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
 import { globalOrgContextRevision } from '@levin/admin-framework/framework-commons/app/global-org-context-state';
-import { Alert, Button, Input, Modal, Table, Timeline, message } from 'ant-design-vue';
+import { Alert, Button, Input, Modal, Radio, Table, Timeline, message } from 'ant-design-vue';
 import { useRbacAccess } from '@levin/admin-framework/framework-commons/rbac-access';
 
 import { ReportDefinitionManagementService } from '../../api/report-definition-management-service';
@@ -13,6 +13,7 @@ import { registerReportTenantViewBlocker, reportTenantView, reportTenantViewRevi
 import type { ReportPublicationVersion, ReportVersion, SelectedTenantOperations } from '../../api/report-definition-management-service';
 import type { ReportRuntimePage, ReportRuntimeQuery } from '../report-view/report-runtime';
 import { ReportPreviewService } from '../../api/report-preview-service';
+import { ReportCopyService } from '../../api/report-copy-service';
 import { ReportMenuService } from '../../api/report-menu-service';
 import { isReportWriteRejected } from './report-write-rejection';
 import ReportRuntimeView from '../report-view/report-runtime-view.vue';
@@ -23,6 +24,12 @@ import { createReportCrudConfig } from './report-crud-config';
 // 管理列表和草稿详情均由服务端核对记录所属租户，平台账号仍显式传递目标租户。
 providePageUserOrgSummaryCache({ tenantBoundOrganizations: true });
 const router = useRouter();
+const copies = new ReportCopyService(true);
+const copyTarget = ref<ReportVersion>();
+const copyName = ref('');
+const copyPublished = ref(false);
+const hasPublished = ref(false);
+const copyUncertain = ref(false);
 const user = useUserStore();
 const access = useAccessStore();
 const service = new ReportDefinitionManagementService(true);
@@ -71,7 +78,7 @@ const crudPage = ref<{ reload: () => Promise<void>; isFormOpen?: () => boolean }
 const logsOpen = ref(false);
 const logs = ref<NonNullable<import('../../api/report-definition-management-service').ReportManagementInfo['flowLogs']>>([]);
 const busy = ref(false);
-const unregisterViewBlocker = registerReportTenantViewBlocker(() => !!crudPage.value?.isFormOpen?.() || !!reviewTarget.value || !!historyTarget.value || busy.value);
+const unregisterViewBlocker = registerReportTenantViewBlocker(() => !!crudPage.value?.isFormOpen?.() || !!copyTarget.value || !!reviewTarget.value || !!historyTarget.value || busy.value);
 let generation = 0;
 let dialogGeneration = 0;
 let busyGeneration = 0;
@@ -127,6 +134,38 @@ async function refreshCapabilities() {
   } catch { if (serial === generation && !inactive) { capabilityError.value = true; if (reportTenantView.value) resetReportTenantView(); } }
 }
 
+async function openDesigner(reportId: string, tenantId?: string) {
+  if (!reportId || inactive) return;
+  await router.push({ path: '/clob/V1/ReportDesigner', query: { reportId, ...(tenantId ? { tenantId } : {}) } });
+}
+
+async function duplicateReport() {
+  const source = copyTarget.value;
+  const name = copyName.value.trim();
+  if (!source || !writeEnabled.value || inactive || copyUncertain.value) return;
+  if (!name || name.length > 128) return message.warning('请填写新报表名称，最多 128 个字符');
+  const serial = generation;
+  const token = beginBusy();
+  if (!token) return;
+  try {
+    const id = await copies.duplicate({ ...source, name, published: copyPublished.value });
+    if (serial !== generation || inactive || source !== copyTarget.value) return;
+    if (!id || id === source.reportId) throw new Error('副本标识无效');
+    closeDialogs();
+    message.success('已创建独立草稿');
+    try {
+      await openDesigner(id, source.tenantId);
+    } catch {
+      message.warning('副本已创建，请从报表管理打开');
+      await crudPage.value?.reload();
+    }
+  } catch (error) {
+    if (serial !== generation || inactive || source !== copyTarget.value) return;
+    if (isReportWriteRejected(error)) message.warning('复制未完成，请核对名称、版本和数据访问权限');
+    else copyUncertain.value = true;
+  } finally { endBusy(token); }
+}
+
 const config = computed(() => {
   const base = createReportCrudConfig(service, {
     writeEnabled: writeEnabled.value,
@@ -134,12 +173,21 @@ const config = computed(() => {
     siteTenantView: reportTenantView.value,
     canEdit: hasPermission(buildApiMethodPermissions(service, 'acquireEditLease'))
       && hasPermission(buildApiMethodPermissions(service, 'catalog')),
-    openDesign: async (reportId, tenantId) => {
-      if (!reportId) return;
-      await router.push({ path: '/clob/V1/ReportDesigner', query: { reportId, ...(tenantId ? { tenantId } : {}) } });
-    },
+    openDesign: openDesigner,
   });
   const rowActions = [...(base.rowActions || []), {
+    displayKey: 'report:duplicate', label: '复制', permission: buildApiMethodPermissions(copies, 'duplicate'),
+    visible: (record: Record<string, any>) => writeEnabled.value && record.draftReviewStatus !== 'Deleted'
+      && hasPermission(buildApiMethodPermissions(service, 'getDraft')),
+    reloadAfterAction: false, successMessage: false as const,
+    handler: async (record: Record<string, any>) => {
+      if (busy.value || !writeEnabled.value) return;
+      closeDialogs();
+      copyTarget.value = versionOf(record);
+      copyName.value = String(record.name ?? '').slice(0, 123) + ' - 副本';
+      hasPublished.value = Boolean(record.publishedVersion);
+    },
+  }, {
     displayKey: 'report:submit-review', label: '提交审核', permission: buildApiMethodPermissions(service, 'submitReview'),
     visible: (record: Record<string, any>) => writeEnabled.value && targetAllows(record.__selectedTenant, 'review') && ['Draft', 'AuditRejected'].includes(record.draftReviewStatus),
     flowFormFields: [], reloadAfterAction: true, successMessage: false as const,
@@ -247,7 +295,7 @@ const config = computed(() => {
       } finally { endBusy(token); }
     },
   }];
-  const scopedActions = rowActions.map((action) => ['report:design', 'report:menu', 'report:submit-review', 'report:delete', 'report:review', 'report:history', 'report:offline', 'report:online', 'report:logs'].includes(action.displayKey || '') ? action : {
+  const scopedActions = rowActions.map((action) => ['report:design', 'report:duplicate', 'report:menu', 'report:submit-review', 'report:delete', 'report:review', 'report:history', 'report:offline', 'report:online', 'report:logs'].includes(action.displayKey || '') ? action : {
     ...action, visible: (record: Record<string, any>) => !record.__selectedTenant
       && (!('visible' in action) || !action.visible || action.visible(record)),
   });
@@ -269,6 +317,7 @@ function versionOf(record: Record<string, any>): ReportVersion {
 
 function closeDialogs() {
   dialogGeneration += 1;
+  copyTarget.value = undefined; copyName.value = ''; copyPublished.value = false; copyUncertain.value = false;
   reviewPage.value = undefined; reviewTarget.value = undefined; reviewRemark.value = '';
   historyTarget.value = undefined; historyVersions.value = [];
   logsOpen.value = false; logs.value = [];
@@ -383,6 +432,18 @@ onActivated(() => {
 
 <template>
   <div>
+  <Modal :open="!!copyTarget" title="复制报表" ok-text="复制并打开" cancel-text="取消"
+    :confirm-loading="busy" :ok-button-props="{ disabled: copyUncertain }" :mask-closable="false"
+    @ok="duplicateReport" @cancel="!busy && closeDialogs()">
+    <div class="space-y-3">
+      <label class="grid gap-1">新报表名称<Input v-model:value="copyName" :maxlength="128" :disabled="busy || copyUncertain" /></label>
+      <Radio.Group v-if="hasPublished" v-model:value="copyPublished" :disabled="busy || copyUncertain">
+        <Radio :value="false">最近保存的草稿</Radio><Radio :value="true">已发布版本</Radio>
+      </Radio.Group>
+      <p>副本保留原归属和共享数据集引用。修改副本不会改变原报表。菜单和发布记录不复制。</p>
+      <Alert v-if="copyUncertain" type="warning" message="复制结果待确认，请先刷新列表核对副本，避免重复创建。" />
+    </div>
+  </Modal>
   <Alert v-if="!writeEnabled" type="info" show-icon
     :message="capabilityError ? '无法确认报表写入能力，当前只允许查看。' : capabilityKnown ? '当前报表写入暂不可用，可查看基本信息。' : '正在确认报表写入能力，确认前只允许查看。'" />
   <DynamicCrudPage :key="reloadKey" ref="crudPage" :config="config" />

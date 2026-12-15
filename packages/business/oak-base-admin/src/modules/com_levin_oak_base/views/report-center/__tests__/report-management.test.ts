@@ -3,7 +3,7 @@ import { reactive, ref } from 'vue';
 import { describe, expect, it, vi } from 'vitest';
 import { Modal } from 'ant-design-vue';
 
-const state = vi.hoisted(() => ({ capabilities: vi.fn(), push: vi.fn(), history: vi.fn(), rollbackPublished: vi.fn(), approveReview: vi.fn(), offline: vi.fn(), online: vi.fn(), getDraft: vi.fn(), generateMenu: vi.fn() }));
+const state = vi.hoisted(() => ({ capabilities: vi.fn(), duplicate: vi.fn(), push: vi.fn(), history: vi.fn(), rollbackPublished: vi.fn(), approveReview: vi.fn(), offline: vi.fn(), online: vi.fn(), getDraft: vi.fn(), generateMenu: vi.fn() }));
 const provideSummary = vi.hoisted(() => vi.fn());
 vi.mock('@levin/admin-framework/framework-commons/shared/page-user-org-summary', async (original) => ({
   ...(await original<typeof import('@levin/admin-framework/framework-commons/shared/page-user-org-summary')>()),
@@ -22,6 +22,7 @@ vi.mock('@levin/admin-framework/framework-commons/app/global-org-context-state',
 vi.mock('../../../api/report-definition-management-service', () => ({
   ReportDefinitionManagementService: class { constructor() { return state; } },
 }));
+vi.mock('../../../api/report-copy-service', () => ({ ReportCopyService: class { constructor() { return state; } } }));
 vi.mock('../../../api/report-menu-service', () => ({ ReportMenuService: class { constructor() { return state; } } }));
 vi.mock('../report-crud-config', () => ({ createReportCrudConfig: (_service: unknown, options: unknown) => options }));
 import Management from '../index.vue';
@@ -31,6 +32,21 @@ const crud = { props: ['config'], template: '<div data-crud />' };
 const stubs = { DynamicCrudPage: crud, AAlert: { props: ['message'], template: '<div>{{ message }}</div>' } };
 
 describe('报表标准管理页能力控制', () => {
+  it('从原报表生成新草稿后进入副本设计，保留目标租户和版本', async () => {
+    state.capabilities.mockResolvedValue({ writeEnabled: true });
+    state.duplicate.mockResolvedValue('new-id');
+    const wrapper = mount(Management, { global: { stubs } });
+    try {
+      await flushPromises();
+      const actions = wrapper.getComponent(crud).props('config').rowActions;
+      const action = actions.find((item: { displayKey: string }) => item.displayKey === 'report:duplicate');
+      await action.handler({ reportId: 'original', name: '月报', __selectedTenant: 'tenant1', optimisticLock: 2, definitionVersion: 5, publishedVersion: 3 });
+      await (wrapper.vm as unknown as { duplicateReport: () => Promise<void> }).duplicateReport();
+      expect(state.duplicate).toHaveBeenCalledWith({ reportId: 'original', name: '月报 - 副本', tenantId: 'tenant1', expectedLock: 2, expectedDefinitionVersion: 5, published: false });
+      expect(state.push).toHaveBeenCalledWith({ path: '/clob/V1/ReportDesigner', query: { reportId: 'new-id', tenantId: 'tenant1' } });
+    } finally { wrapper.unmount(); }
+  });
+
   it('管理页为本租户组织回显提供独立的摘要缓存', async () => {
     state.capabilities.mockResolvedValue({});
     provideSummary.mockClear();

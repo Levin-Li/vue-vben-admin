@@ -37,6 +37,10 @@ export function createReportCrudConfig(
     createPermission: buildApiMethodPermissions(service, 'createBasic'),
     editPermission: buildApiMethodPermissions(service, 'updateBasic'),
     allowCreate: options.writeEnabled,
+    async afterSave({ created, id, formState }) {
+      if (created && id && options.canEdit) await options.openDesign(String(id), formState.tenantId || undefined);
+      return undefined;
+    },
     allowEdit: options.writeEnabled,
     // 草稿审核状态和线上快照状态相互独立，不能共用通用 FSM 事件过滤。
     editVisibleOn: "(draftReviewStatus == 'Draft' || draftReviewStatus == 'AuditRejected' || draftReviewStatus == 'Published' || draftReviewStatus == 'Offline')",

@@ -1,3 +1,4 @@
+import type { ReportVersion } from './report-definition-management-service';
 import { ResAuthorize, Service } from '@levin/admin-framework';
 import { ReportRequestService } from './report-request-service';
 
@@ -13,6 +14,11 @@ import { OAK_BASE_API_MODULE } from './_module';
 export class ReportCopyService extends ReportRequestService {
   constructor(private readonly silentErrors = false) {
     super(OAK_BASE_API_MODULE);
+  }
+
+  @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '新增' })
+  async duplicate(data: ReportVersion & { name: string; published: boolean }): Promise<string> {
+    return this.post<string>('duplicate', { data, ...(this.silentErrors ? { __silentError: true } : {}) });
   }
 
   @ResAuthorize({

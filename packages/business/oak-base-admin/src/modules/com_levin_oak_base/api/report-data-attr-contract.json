@@ -2362,6 +2362,20 @@
     },
     "nodes" : { }
   }, {
+    "id" : "67b2a54c-6b33-3e9f-90ef-26ef8c8d9d0b",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::新增",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/copy/duplicate" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
     "id" : "338f6a1b-40da-3329-992c-d0c73a766a63",
     "operation" : "com.levin.oak.base:平台数据-报表定义::新增",
     "methods" : [ "POST" ],
