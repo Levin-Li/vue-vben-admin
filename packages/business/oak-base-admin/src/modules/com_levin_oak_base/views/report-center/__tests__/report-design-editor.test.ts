@@ -700,6 +700,49 @@ describe('报表可视化设计器', () => {
     wrapper.unmount();
   });
 
+  it('空报表先添加图表，取消不生成数据，完成只生成一份可编辑数据', async () => {
+    const design = reactive(newReportDesign('业务图表'));
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
+    const editor = wrapper.vm as unknown as { beginAddChart: () => void; closeChart: (save: boolean) => void };
+    try {
+      for (const save of [false, true]) {
+        editor.beginAddChart(); await flushPromises();
+        await wrapper.get('select[aria-label="图表业务来源"]').setValue('users');
+        await wrapper.get('select[aria-label="图表类型"]').setValue('BAR');
+        await wrapper.get('select[aria-label="按什么分组"]').setValue('name');
+        await wrapper.get('select[aria-label="统计字段"]').setValue('name');
+        editor.closeChart(save); await flushPromises();
+        expect(design.datasets.length).toBe(save ? 1 : 0);
+        expect(design.components.length).toBe(save ? 1 : 0);
+      }
+      expect(design.datasets[0]?.fields.map(f => f.aggregation)).toEqual(['NONE', 'COUNT']);
+      expect(design.components[0]?.dataset).toBe(design.datasets[0]?.id);
+      expect(design.components[0]?.selectedFields).toEqual(['field1', 'field2']);
+    } finally { wrapper.unmount(); }
+  });
+
+  it('文本字段返回空枚举数组时仍能输入常量，高级编辑带入筛选，取消不留草稿', async () => {
+    const design = reactive(newReportDesign('试用'));
+    const source: ReportSourceCatalog = { relations: [], sources: [{ id: 'users', title: '用户',
+      fields: [{ id: 'name', title: '姓名', type: 'STRING', choices: [] }] }] };
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog: source }, global: { stubs } });
+    const vm = wrapper.vm as unknown as { beginAddChart: () => void; closeChart: (save: boolean) => void;
+      advancedChart: (item: typeof design.components[number]) => void; closeDataset: (save: boolean) => void };
+    try {
+      vm.beginAddChart(); await flushPromises();
+      await wrapper.get('select[aria-label="图表业务来源"]').setValue('users');
+      await wrapper.get('select[aria-label="图表筛选字段"]').setValue('name');
+      await wrapper.get('input[aria-label="图表筛选值"]').setValue('张三');
+      vm.advancedChart(design.components[0]!);
+      expect(design.datasets[0]?.filters[0]?.literal).toBe('张三');
+      vm.closeDataset(false); await flushPromises();
+      expect(design.datasets).toHaveLength(0);
+      expect((wrapper.get('input[aria-label="图表筛选值"]').element as HTMLInputElement).value).toBe('张三');
+      vm.closeChart(false);
+      expect(design.components).toHaveLength(0);
+    } finally { wrapper.unmount(); }
+  });
+
   it('取消新图表及其新建数据集不留下组件、行或数据集', () => {
     const design = reactive(newReportDesign('取消图表'));
     const before = JSON.stringify(design);

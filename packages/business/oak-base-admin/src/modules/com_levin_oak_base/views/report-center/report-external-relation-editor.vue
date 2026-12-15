@@ -98,10 +98,10 @@ function add() {
       </div>
     </Modal>
     <span v-if="aggregated" class="text-muted-foreground">汇总主表字段时，每个右表都需选择标有“关联汇总键”的字段。没有可选键时可移除汇总，改查明细。</span>
-    <Select v-model:value="leftSource" :disabled="disabled || !resolved" aria-label="关联左表" class="w-40" placeholder="已连接表" :options="tableOptions(true)" @change="leftField = undefined" />
-    <Select v-model:value="leftField" :disabled="disabled || !resolved || !leftSource" aria-label="关联左字段" class="w-40" placeholder="关联字段" :options="fieldOptions(leftSource)" />
-    <Select v-model:value="rightSource" :disabled="disabled || !resolved" aria-label="关联右表" class="w-40" placeholder="待连接表" :options="tableOptions(false)" @change="rightField = undefined" />
-    <Select v-model:value="rightField" :disabled="disabled || !resolved || !rightSource" aria-label="关联右字段" class="w-40" placeholder="关联字段" :options="fieldOptions(rightSource, true)" />
+    <Select show-search :filter-option="filterField" v-model:value="leftSource" :disabled="disabled || !resolved" aria-label="关联左表" class="w-40" placeholder="已连接表" :options="tableOptions(true)" @change="leftField = undefined" />
+    <Select show-search :filter-option="filterField" v-model:value="leftField" :disabled="disabled || !resolved || !leftSource" aria-label="关联左字段" class="w-40" placeholder="关联字段" :options="fieldOptions(leftSource)" />
+    <Select show-search :filter-option="filterField" v-model:value="rightSource" :disabled="disabled || !resolved" aria-label="关联右表" class="w-40" placeholder="待连接表" :options="tableOptions(false)" @change="rightField = undefined" />
+    <Select show-search :filter-option="filterField" v-model:value="rightField" :disabled="disabled || !resolved || !rightSource" aria-label="关联右字段" class="w-40" placeholder="关联字段" :options="fieldOptions(rightSource, true)" />
     <Select v-model:value="mode" :disabled="disabled || !resolved" aria-label="关联方式" class="w-28" :options="[{ value: 'INNER', label: '内连接' }, { value: 'LEFT', label: '左连接' }]" />
     <Button :disabled="disabled || !resolved" @click="add">添加关联</Button>
   </div>

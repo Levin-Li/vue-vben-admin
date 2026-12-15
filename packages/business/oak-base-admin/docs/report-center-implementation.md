@@ -1,5 +1,11 @@
 # 报表中心前端实现说明
 
+## 图表编辑与运行步骤
+
+report-chart-data.vue 收集当前选择，report-quick-chart.ts 使用当前目录校验字段和统计，复用原有范围同步和字段标识分配。use-report-editor-session.ts 管理嵌套编辑快照，取消内层编辑返回图表，取消外层恢复整份原稿。use-report-dataset-fields.ts 和 use-report-dataset-filters.ts 分别处理统计字段与筛选，use-report-layout-editor.ts 管理拖放及间距。
+
+ReportQueryCompiler 保留编译入口。ReportBindingValidator 与 ReportFieldMetadata 校验受信实体和字段，ReportSourceAccess 和 ReportCatalogProjection 构建当前主体的可见目录。ReportQueryScope、ReportRelationRules 和 ReportQueryJoins 处理逐表范围及关联，ReportQueryFilters 和 ReportQueryProjection 应用类型化条件、统计及稳定排序。ReportRuntimeProjection 统一展示与结果裁剪。ReportReviewLog、ReportDataSourceMapping 复用流程日志和连接视图处理。引用协调保留原事务边界，未引入额外数据库锁。
+
 报表、数据源和共享数据集管理页的 orgIdList 查询使用 orgCheckStrictly，仅提交实际选中的组织。选租户查询仍使用该租户的授权组织树。共享数据集的已发布选择列表关闭通用组织优先排序，按标识升序跨页检查总数、连续性和重复。新增及另存共享数据集由服务端记录实际创建者，目标租户不改变操作者。历史空创建者不自动回填。
 
 基本信息新增通过 createBasic 提交。普通租户非管理员的组织字段由表单排除，ReportDefinitionManager.createBasicWithScope 对未指定组织的租户账号使用服务端当前组织，保留创建动作、领域和组织范围检查。显式选择的组织不替换，平台公共和选租户请求不继承平台用户的组织。站点继续使用已校验的站点组织。本规则不用于复制报表或携带设计内容创建。
