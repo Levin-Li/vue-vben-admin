@@ -13,6 +13,7 @@ import { acceptsParameter, enumSignature } from './report-filter-bindings';
 import { validateLayoutRows } from './report-layout';
 import { projectionError } from './report-projection';
 import { isReportTextContext } from './report-context-options';
+import { manyValues, noValue, operators, validFixed } from './report-operators';
 import { validReportLiteral } from './report-literal';
 import { hasInvalidLocalExternalRelations, isExternalReportDataSource } from './report-source-kind';
 
@@ -374,6 +375,8 @@ export function validateReportDesign(
   }
   const parameterKeys = new Set<string>();
   for (const parameter of design.parameters) {
+    if (parameter.defaultValue != null && ((parameter.type !== 'DATE' && parameter.type !== 'DATETIME') ||
+        !validReportLiteral(parameter.defaultValue, parameter.type))) errors.push('请检查筛选条件的默认时间');
     if (parameter.defaultContext && !((parameter.type === 'TEXT' && (isReportTextContext(parameter.defaultContext) || parameter.defaultContext === 'CURRENT_ORG_ID'))
       || (parameter.type === 'ORGANIZATION' && parameter.defaultContext === 'CURRENT_ORG_ID')))
       errors.push(`筛选条件 ${parameter.title || parameter.key} 的默认值类型不匹配`);
@@ -470,6 +473,29 @@ export function validateReportDesign(
           || (!!field.grainParameter && !keyPattern.test(field.grainParameter))))
         errors.push(`数据集 ${dataset.id} 的时间分组字段无效`);
       if (metadata) {
+        if (field.branches || field.otherwise || field.coalesce) {
+          const label = field.title || metadata.title;
+          const sameSource = fields.filter(item => item.source === field.source);
+          if (dataset.aggregationMode || field.grain || field.grainParameter || isExternalReportDataSource(dataset.dataSourceId)
+              || dataset.root === 'dailyAccess') errors.push(`字段 ${label} 的计算方式与来源或汇总方式不兼容`);
+          if (field.coalesce) {
+            if (field.branches || field.otherwise || field.coalesce.length < 2 || field.coalesce.length > 16 ||
+                !field.coalesce.includes(field.name) || new Set(field.coalesce).size !== field.coalesce.length ||
+                field.coalesce.some(key => !sameSource.some(item => item.id === key && item.type === metadata.type)))
+              errors.push(`字段 ${label} 需要至少两个不同的同类型候选字段`);
+          } else {
+            if (!field.branches?.length || !field.otherwise) errors.push(`字段 ${label} 缺少条件分支或否则结果`);
+            for (const [i, branch] of (field.branches ?? []).entries()) {
+              if (!branch.conditions.length || branch.conditions.some(test => {
+                const target = sameSource.find(item => item.id === test.name && item.source === test.source);
+                return !target || !validFixed(target, test, false, true);
+              })) errors.push(`字段 ${label} 第 ${i+1} 个分支的条件无效`);
+            }
+            const results = [...(field.branches ?? []).map(b => b.result), field.otherwise];
+            if (results.every(result => result?.mode === 'NULL') || results.some(result => result?.mode === 'VALUE' &&
+                !validReportLiteral(result.value, metadata.type))) errors.push(`字段 ${label} 的分支结果为空或类型错误`);
+          }
+        }
         const numeric = field.aggregation === 'COUNT' || ['INTEGER', 'DECIMAL'].includes(metadata.type);
         if ((field.display && !numeric) || (field.aggregation === 'COUNT' && field.display === 'MONEY'))
           errors.push(`字段 ${metadata.title} 的数值语义不匹配`);
@@ -523,13 +549,10 @@ export function validateReportDesign(
         metadata &&
         expectedContextType === metadata.type &&
         filter.operator === (filter.context === 'AUTHORIZED_ORG_IDS' ? 'IN' : 'EQ');
-      const parameterValid =
-        filter.parameter && keyPattern.test(filter.parameter);
-      const literalValid = filter.literal != null && metadata && !filter.boundary && (
-        metadata.type === 'ENUM'
-          ? !isExternalReportDataSource(dataset.dataSourceId) && filter.operator === 'EQ' && metadata.choices?.some((choice) => choice.value === filter.literal)
-          : validReportLiteral(filter.literal, metadata.type) &&
-            (['STRING', 'BOOLEAN'].includes(metadata.type) ? filter.operator === 'EQ' : ['EQ', 'GE', 'LE'].includes(filter.operator)));
+      const external = isExternalReportDataSource(dataset.dataSourceId);
+      const parameterValid = filter.parameter && keyPattern.test(filter.parameter) && metadata &&
+        !manyValues(filter.operator) && !noValue(filter.operator) && operators(metadata.type, external).some(o => o.value === filter.operator);
+      const literalValid = metadata && validFixed(metadata, filter, external);
       const boundaryValid = !filter.boundary || (!!filter.parameter && !!metadata
         && ['DATE', 'DATETIME'].includes(metadata.type)
         && ((filter.boundary === 'START' && filter.operator === 'GE') || (filter.boundary === 'END' && filter.operator === 'LE')));
@@ -538,14 +561,10 @@ export function validateReportDesign(
         [contextValid, parameterValid, literalValid].filter(Boolean).length !== 1 ||
         (filter.context && !contextValid) ||
         (filter.operator === 'IN' && filter.context !== 'AUTHORIZED_ORG_IDS') ||
-        (metadata.type === 'ENUM' && !(literalValid || (parameterValid && filter.operator === 'EQ'))) ||
-        !boundaryValid ||
-        (filter.literal != null && !literalValid) ||
-        [filter.context, filter.parameter, filter.literal].filter((value) => value !== undefined).length !== 1
+        !boundaryValid || (filter.literals != null && !manyValues(filter.operator)) ||
+        (filter.literal != null && !literalValid) || (filter.parameter != null && !parameterValid) || (filter.context != null && filter.parameter != null)
       )
         errors.push(`数据集 ${dataset.id} 包含不可用筛选字段`);
-      else if (metadata.type === 'BOOLEAN' && filter.operator !== 'EQ')
-        errors.push(`字段 ${metadata.title} 只支持等于筛选`);
       if (filter.parameter) {
         if (localBoundaries.has(filter.parameter) && localBoundaries.get(filter.parameter) !== filter.boundary)
           errors.push(`数据集 ${dataset.id} 的筛选项边界不一致`);

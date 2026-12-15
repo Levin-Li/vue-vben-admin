@@ -4,7 +4,9 @@ import type { ReportDatabaseType, ReportExternalMetadata } from '../../api/repor
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { IconifyIcon } from '@vben/runtime/icons';
 import { Alert, Button, Input, InputNumber, message, Modal, Popconfirm, Popover, Select, Switch, Tag, Tooltip } from 'ant-design-vue';
-import { availableRelations, changeLayout, datasetFields, duplicateDataset } from './report-design';
+import ReportExpressionEditor from './report-expression-editor.vue';
+import { manyValues, noValue, valueOptions } from './report-operators';
+import { datasetConditionFields, availableRelations, changeLayout, datasetFields, duplicateDataset } from './report-design';
 import { backgroundImage, isReportColor, reportBackground } from '../report-view/report-background';
 import { layoutRowsForDesign, removeLayoutItem, setLayoutDirection, setLayoutPadding, setLayoutRadius } from './report-layout';
 import { filterCatalogOption } from './report-projection';
@@ -829,6 +831,9 @@ function copyDataset(index: number) {
                 { label: '原始时间', value: 'NONE' },
                 { label: '按日', value: 'DAY' },
                 { label: '按月', value: 'MONTH' },
+                { label: '按周（周一开始）', value: 'WEEK' },
+                { label: '按季', value: 'QUARTER' },
+                { label: '按年', value: 'YEAR' },
                 { label: '页面共享粒度', value: 'PARAMETER' },
               ]"
               @change="(value) => setGrain(dataset, field, String(value))"
@@ -889,6 +894,8 @@ function copyDataset(index: number) {
             >
               移除
             </Button>
+            <ReportExpressionEditor v-if="!isExternalReportDataSource(dataset.dataSourceId) && dataset.root !== 'dailyAccess'"
+              :source="catalog.sources.find(s => s.id === field.source)" :field="field" :disabled="disabled" />
           </div>
         </div>
         </div>
@@ -931,12 +938,12 @@ function copyDataset(index: number) {
             /><Select
               :value="filter.operator"
               @update:value="(value) => setFilterOperator(dataset, filter, String(value))"
-              :disabled="disabled || !!filter.context || !!filter.boundary || (filter.literal !== undefined && ['STRING', 'ENUM', 'BOOLEAN'].includes(filterFieldType(dataset, filter) || ''))"
+              :disabled="disabled || !!filter.context || !!filter.boundary"
               aria-label="筛选操作符"
               class="w-36"
               :options="filterOperatorOptions(dataset, filter)"
             /><Select
-              v-if="isTimeFilter(dataset, filter)"
+              v-if="isTimeFilter(dataset, filter) && !noValue(filter.operator) && !manyValues(filter.operator)"
               :value="filter.boundary || 'NONE'"
               :disabled="disabled || !filter.parameter"
               class="w-36"
@@ -948,6 +955,7 @@ function copyDataset(index: number) {
               ]"
               @change="(value) => setBoundary(dataset, filter, String(value))"
             /><Select
+              v-if="!noValue(filter.operator) && !manyValues(filter.operator)"
               :value="filter.literal !== undefined ? (filterFieldType(dataset, filter) === 'ENUM' ? `LITERAL:${filter.literal}` : 'FIXED') : filter.context || 'PARAMETER'"
               :disabled="disabled"
               aria-label="筛选值来源"
@@ -958,6 +966,11 @@ function copyDataset(index: number) {
               @change="
                 (value) => setFilterValue(dataset, filter, String(value))
               "
+            /><Select
+              v-if="manyValues(filter.operator)" aria-label="多选筛选值" :disabled="disabled" class="min-w-52"
+              :mode="['BOOLEAN','ENUM'].includes(filterFieldType(dataset,filter) || '') ? 'multiple' : 'tags'"
+              :options="valueOptions(datasetConditionFields(dataset,catalogFor(dataset)).find(f => f.id === filter.name && f.source === filter.source))"
+              v-model:value="filter.literals" placeholder="逐项选择或输入后按回车"
             /><Select
               v-if="filter.literal !== undefined && filterFieldType(dataset, filter) === 'BOOLEAN'"
               :value="filter.literal" @update:value="(value) => setFilterLiteral(filter, value)" :disabled="disabled" aria-label="筛选固定值" class="w-36" placeholder="请选择"

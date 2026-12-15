@@ -12,6 +12,8 @@ import ReportExternalRelationEditor from '../report-external-relation-editor.vue
 import ReportDesignEditor from '../report-design-editor.vue';
 import { reportDefinitionManagementService } from '../../../api/report-definition-management-service';
 
+vi.mock('@vben/runtime/stores', () => ({ useUserStore: () => ({ userInfo: null }) }));
+
 const catalog: ReportSourceCatalog = {
   sources: [
     {
@@ -347,7 +349,7 @@ describe('报表可视化设计器', () => {
     await wrapper.get('select[aria-label="筛选字段"]').setValue('users:name');
     await wrapper.get('select[aria-label="筛选值来源"]').setValue('FIXED');
     expect(dataset.filters[0]?.operator).toBe('EQ');
-    expect(wrapper.get('[aria-label="筛选操作符"]').attributes('disabled')).toBeDefined();
+    expect(wrapper.get('[aria-label="筛选操作符"]').attributes('disabled')).toBeUndefined();
     await wrapper.get('select[aria-label="筛选字段"]').setValue('users:enabled');
     await wrapper.get('select[aria-label="筛选值来源"]').setValue('FIXED');
     expect(wrapper.find('select[aria-label="筛选固定值"]').exists()).toBe(true);
@@ -373,7 +375,7 @@ describe('报表可视化设计器', () => {
     expect(wrapper.get('[aria-label="关闭组织条件 users"]').attributes('disabled')).toBeDefined();
     wrapper.unmount();
   });
-  it('切换至布尔筛选字段时只允许等于并清理旧操作符', () => {
+  it('切换至布尔筛选字段时清理大小比较并提供集合和空判', () => {
     const typed: ReportSourceCatalog = { relations: [], sources: [{ id: 'users', title: '用户', fields: [
       { id: 'name', title: '名称', type: 'STRING' }, { id: 'enabled', title: '启用', type: 'BOOLEAN' },
     ] }] };
@@ -384,7 +386,7 @@ describe('报表可视化设计器', () => {
       filterOperatorOptions: (d: typeof dataset, f: typeof dataset.filters[number]) => Array<{ value: string }> };
     editor.changeFilterField(dataset, dataset.filters[0]!, 'users:enabled');
     expect(dataset.filters[0]?.operator).toBe('EQ');
-    expect(editor.filterOperatorOptions(dataset, dataset.filters[0]!).map((item) => item.value)).toEqual(['EQ']);
+    expect(editor.filterOperatorOptions(dataset, dataset.filters[0]!).map((item) => item.value)).toEqual(['EQ','NE','ONE_OF','NOT_IN','IS_NULL','NOT_NULL']);
     wrapper.unmount();
   });
   it('第二个数据集切换折线和柱状图仍使用原字段和筛选，取消装饰切换可恢复', async () => {
@@ -707,7 +709,7 @@ describe('报表可视化设计器', () => {
     try {
       for (const save of [false, true]) {
         editor.beginAddChart(); await flushPromises();
-        await wrapper.get('select[aria-label="图表业务来源"]').setValue('users');
+        await wrapper.get('[data-object="users"]').trigger('click');
         await wrapper.get('select[aria-label="图表类型"]').setValue('BAR');
         await wrapper.get('select[aria-label="按什么分组"]').setValue('name');
         await wrapper.get('select[aria-label="统计字段"]').setValue('name');
@@ -730,7 +732,7 @@ describe('报表可视化设计器', () => {
       advancedChart: (item: typeof design.components[number]) => void; closeDataset: (save: boolean) => void };
     try {
       vm.beginAddChart(); await flushPromises();
-      await wrapper.get('select[aria-label="图表业务来源"]').setValue('users');
+      await wrapper.get('[data-object="users"]').trigger('click');
       await wrapper.get('select[aria-label="图表筛选字段"]').setValue('name');
       await wrapper.get('input[aria-label="图表筛选值"]').setValue('张三');
       vm.advancedChart(design.components[0]!);

@@ -4,7 +4,7 @@ import { ref } from 'vue';
 import { message, Modal } from 'ant-design-vue';
 import { addComponent, addDataset, addParameter, duplicateComponent } from './report-design';
 import { backgroundImage } from '../report-view/report-background';
-import { buildQuickDataset, emptyQuickChart } from './report-quick-chart';
+import { bindStarts, buildQuickDataset, emptyQuickChart } from './report-quick-chart';
 import { appendLayoutItem } from './report-layout';
 import { defaultProjection, ensureFieldIds, projectionError, projectionOptions } from './report-projection';
 import { syncScopeConditions } from './report-scope-conditions';
@@ -78,6 +78,7 @@ export function useReportEditorSession(
           delete chart.chartSelection;
           chart.dataset = dataset.id;
           chart.bindings = { ...dataset.parameterBindings };
+          bindStarts(design.value, dataset, chart, props.catalog, choice.value);
           ensureFieldIds(design.value, dataset);
           chart.selectedFields = defaultProjection(chart, dataset, catalogFor(dataset));
           quickChart.value = false;
@@ -196,6 +197,7 @@ export function useReportEditorSession(
       }
       if (generated) {
         design.value.parameters = design.value.parameters.filter(item => item.owner !== chart.id);
+        bindStarts(design.value, generated, chart, props.catalog, choice.value);
         design.value.datasets.push(generated);
       }
       design.value.components.push(chart);

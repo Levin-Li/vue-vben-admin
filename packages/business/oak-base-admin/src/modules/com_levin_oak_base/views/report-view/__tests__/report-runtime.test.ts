@@ -97,6 +97,17 @@ describe('报表运行时共享参数', () => {
     await runtime.changeSelection('first', { dimensions: ['day'], metrics: ['count'] });
     expect(query).toHaveBeenCalledTimes(1);
   });
+  it('补齐起点的零秒，查看者可修改或清除', async () => {
+    const local: ReportRuntimePage = { ...page, parameters: [], components: [
+      { ...page.components[0]!, parameterKeys: [], localParameters: [{ key: 'start', type: 'DATETIME', required: false, requiredForAll: false, defaultValue: '2026-01-01T00:00' }] },
+    ] };
+    const query = vi.fn(async () => ({ rows: [], hasMore: false }));
+    const runtime = createReportRuntime(local, query);
+    await runtime.refresh({});
+    expect(query).toHaveBeenLastCalledWith('first', { start: '2026-01-01T00:00:00' });
+    await runtime.changeLocalParameter('first', 'start', '');
+    expect(query).toHaveBeenLastCalledWith('first', {});
+  });
   it('图表条件上下文默认值仅初始化一次，允许修改和清除', async () => {
     const local: ReportRuntimePage = { ...page, parameters: [], components: [
       { ...page.components[0]!, parameterKeys: [], localParameters: [{ key: 'user', type: 'TEXT', required: false, requiredForAll: false, defaultValue: 'actor-1' }] },

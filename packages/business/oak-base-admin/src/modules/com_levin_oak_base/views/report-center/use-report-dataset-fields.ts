@@ -91,7 +91,7 @@ export function useReportDatasetFields(
   }
 
   function changeProjectionField(dataset: ReportDataset, field: ReportDatasetField, value: string) {
-    if (`${field.source}:${field.name}` !== value) { delete field.title; renewFieldId(design.value, dataset, field); }
+    if (`${field.source}:${field.name}` !== value) { delete field.title; delete field.coalesce; delete field.branches; delete field.otherwise; renewFieldId(design.value, dataset, field); }
     changeField(field, value);
     delete field.grainParameter;
     if (!aggregationOptions(dataset, field).some((option) => option.value === field.aggregation)) field.aggregation = 'NONE';
@@ -118,7 +118,7 @@ export function useReportDatasetFields(
       field.grainParameter = `grain${index}`;
     } else {
       delete field.grainParameter;
-      if (value === 'DAY' || value === 'MONTH') field.grain = value;
+      if (value === 'DAY' || value === 'MONTH' || value === 'YEAR' || value === 'QUARTER' || value === 'WEEK') field.grain = value;
       else delete field.grain;
     }
     cleanBindings(dataset);

@@ -39,6 +39,7 @@ export interface ReportSourceField {
 }
 
 export interface ReportSource {
+  entityName?: null | string;
   scopeCapabilities?: { tenant: boolean; organization: boolean };
   description?: null | string;
   fields: ReportSourceField[];
@@ -88,11 +89,15 @@ export interface ReportParameter {
   type: ReportParameterType;
 }
 
+export interface ReportCaseResult { mode: 'FIELD' | 'VALUE' | 'NULL'; value?: string }
 export interface ReportDatasetField {
+  coalesce?: string[];
+  branches?: { match: 'ALL' | 'ANY'; conditions: ReportDatasetFilter[]; result: ReportCaseResult }[];
+  otherwise?: ReportCaseResult;
   fieldId?: string;
   aggregation: 'AVG' | 'COUNT' | 'MAX' | 'MIN' | 'NONE' | 'SUM';
   display?: 'MONEY' | 'PLAIN' | 'QUANTITY';
-  grain?: 'DAY' | 'MONTH';
+  grain?: 'DAY' | 'MONTH' | 'YEAR' | 'QUARTER' | 'WEEK';
   grainParameter?: string;
   name: string;
   sort?: 'ASC' | 'DESC';
@@ -107,7 +112,8 @@ export interface ReportDatasetFilter {
   /** 固定常量以字符串传递，由服务端按字段类型解析，不能由页面参数覆盖。 */
   literal?: string;
   name: string;
-  operator: 'EQ' | 'GE' | 'IN' | 'LE';
+  operator: 'EQ' | 'NE' | 'GT' | 'GE' | 'IN' | 'LE' | 'LT' | 'ONE_OF' | 'NOT_IN' | 'IS_NULL' | 'NOT_NULL' | 'CONTAINS' | 'PREFIX' | 'SUFFIX';
+  literals?: string[];
   parameter?: string;
   source: string;
 }

@@ -95,6 +95,11 @@ function toggle(choice: DatasetParameterChoice, checked: boolean) {
       <template v-else-if="isLocal(choice) && parameter(choice)">
         <Input :value="parameter(choice)?.title" :disabled="disabled" :maxlength="128" aria-label="图表筛选名称" class="filter-title" @update:value="(value) => { const item = parameter(choice); if (!disabled && item && isLocal(choice)) item.title = String(value); }" />
         <label><Switch :checked="parameter(choice)?.required" :disabled="disabled || choice.type === 'TIME_GRAIN'" size="small" @change="(value) => { const item = parameter(choice); if (!disabled && item && isLocal(choice) && choice.type !== 'TIME_GRAIN') item.required = value === true; }" /> 必填</label>
+        <label v-if="choice.type === 'DATE' || choice.type === 'DATETIME'">默认时间
+          <input class="bg-background rounded border p-1" :type="choice.type === 'DATE' ? 'date' : 'datetime-local'" step="1"
+            :value="parameter(choice)?.defaultValue" :disabled="disabled" aria-label="图表默认时间"
+            @input="(event) => { const item = parameter(choice); if (item && !disabled) { const raw = (event.target as HTMLInputElement).value; item.defaultValue = raw.length === 16 ? raw + ':00' : raw || undefined; } }" />
+        </label>
         <Select v-if="defaultOptions(choice.type).length" :value="parameter(choice)?.defaultContext || ''" :disabled="disabled" size="small" aria-label="图表筛选默认值" :options="defaultOptions(choice.type)" style="min-width: 118px" @change="(value) => setDefault(choice, String(value))" />
       </template>
     </div>

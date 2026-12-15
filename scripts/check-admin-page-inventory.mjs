@@ -29,6 +29,8 @@ function visit(node) {
   ts.forEachChild(node, visit);
 }
 visit(source);
+const groupFile = join(moduleRoot, 'business-groups.ts');
+visit(ts.createSourceFile(groupFile, readFileSync(groupFile, 'utf8'), ts.ScriptTarget.Latest, true));
 const unwrap = (node) => (ts.isAsExpression(node) ? node.expression : node);
 const literal = (node) => (node && ts.isStringLiteral(node) ? node.text : '');
 const errors = [];

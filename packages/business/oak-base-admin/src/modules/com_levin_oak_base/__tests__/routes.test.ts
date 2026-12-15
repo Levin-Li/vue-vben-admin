@@ -396,10 +396,11 @@ describe('oak base admin routes', () => {
     ).toBe(false);
   });
 
-  it('默认将所有可生成 CRUD 页面唯一归入十一个带语义图标的业务分组', () => {
+  it('默认将所有可生成 CRUD 页面唯一归入十二个带语义图标的业务分组', () => {
     const module = createOakBaseAdminModule();
     const root = module.routes?.[0];
     const expectedGroupIcons = {
+      报表中心: 'lucide:chart-no-axes-combined',
       '用户&权限': 'lucide:shield-check',
       '租户&域名': 'lucide:building-2',
       '应用&接入': 'lucide:app-window',
@@ -419,6 +420,11 @@ describe('oak base admin routes', () => {
       .filter((resource) => oakBaseAdminResourceViewMap[resource.resource])
       .map((resource) => `/clob/V1/${resource.routePath || resource.resource}`)
       .toSorted();
+    const designer = root?.children?.find(route => route.meta?.title === '报表中心')
+      ?.children?.find(route => route.path === '/clob/V1/ReportDesigner');
+    expect(designer?.meta).toMatchObject({ hideInMenu: true, crudResource: 'ReportDefinition' });
+    expectedPaths.push('/clob/V1/ReportDesigner');
+    expectedPaths.sort();
     const actualPaths = groupedCrudRoutes.map((route) => route.path).toSorted();
 
     expect(actualPaths).toEqual(expectedPaths);

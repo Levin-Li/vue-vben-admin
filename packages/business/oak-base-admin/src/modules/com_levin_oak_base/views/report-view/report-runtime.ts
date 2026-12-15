@@ -134,7 +134,9 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     state.components = Object.fromEntries(page.components.map(({ id }) => [id, empty()]));
   };
   const defaults = () => Object.fromEntries(page.components.map((component) => [component.id, Object.fromEntries(
-    (component.localParameters || []).filter((item) => item.defaultValue || item.type === 'TIME_GRAIN').map((item) => [item.key, item.defaultValue || 'DAY']),
+    (component.localParameters || []).filter((item) => item.defaultValue || item.type === 'TIME_GRAIN').map((item) => [
+      item.key, item.type === 'DATETIME' && item.defaultValue?.length === 16 ? item.defaultValue + ':00' : item.defaultValue || 'DAY',
+    ]),
   )]));
   state.localParameters = defaults();
   state.selections = Object.fromEntries(page.components.filter((component) => component.chartSelection).map((component) => [component.id, {

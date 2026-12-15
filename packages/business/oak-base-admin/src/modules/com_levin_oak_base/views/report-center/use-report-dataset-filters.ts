@@ -1,5 +1,6 @@
 import type { Ref } from 'vue';
 import type { ReportComponent, ReportDataset, ReportDatasetField, ReportDatasetFilter, ReportPageDesign, ReportSourceCatalog } from '../../api/report-definition-management-service';
+import { manyValues, noValue, operators } from './report-operators';
 import { datasetConditionFields } from './report-design';
 import { isExternalReportDataSource } from './report-source-kind';
 import { isReportTextContext, reportTextContextOptions } from './report-context-options';
@@ -12,17 +13,10 @@ export function useReportDatasetFilters(
   removeBinding: (component: ReportComponent, key: string) => void,
   cleanBindings: (dataset: ReportDataset) => void,
 ) {
-  const operators = [
-    { label: '等于', value: 'EQ' },
-    { label: '大于或等于', value: 'GE' },
-    { label: '小于或等于', value: 'LE' },
-  ];
   function filterOperatorOptions(dataset: ReportDataset, filter: ReportDatasetFilter) {
-    if (filter.context === 'AUTHORIZED_ORG_IDS') return [...operators, { label: '属于', value: 'IN' }];
-    const field = datasetConditionFields(dataset, catalogFor(dataset)).find((item) => item.source === filter.source && item.id === filter.name);
-    return field?.type === 'BOOLEAN' || field?.type === 'ENUM' ? operators.filter((item) => item.value === 'EQ') : operators;
+    if (filter.context === 'AUTHORIZED_ORG_IDS') return [{ label: '属于授权组织', value: 'IN' }];
+    return operators(filterFieldType(dataset, filter), isExternalReportDataSource(dataset.dataSourceId));
   }
-
 
   // 条件字段不因输出权限裁剪，但仍只能来自服务端受信目录。
   function conditionFieldOptions(dataset: ReportDataset) {
@@ -109,13 +103,13 @@ export function useReportDatasetFilters(
       delete filter.context;
       delete filter.boundary;
       filter.literal = '';
-      if (['STRING', 'BOOLEAN'].includes(filterFieldType(dataset, filter) || '') || filter.operator === 'IN') filter.operator = 'EQ';
+      if (filter.operator === 'IN') filter.operator = 'EQ';
     } else if (value.startsWith('LITERAL:')) {
       delete filter.parameter;
       delete filter.context;
       delete filter.boundary;
       filter.literal = value.slice('LITERAL:'.length);
-      filter.operator = 'EQ';
+      if (filter.operator !== 'NE') filter.operator = 'EQ';
     }
     cleanBindings(dataset);
   }
@@ -126,7 +120,7 @@ export function useReportDatasetFilters(
     delete filter.boundary;
     const field = datasetConditionFields(dataset, catalogFor(dataset)).find((item) => item.source === filter.source && item.id === filter.name);
     const first = field?.type === 'ENUM' ? field.choices?.[0] : undefined;
-    if (field?.type === 'BOOLEAN' || field?.type === 'ENUM') filter.operator = 'EQ';
+    filter.operator = 'EQ'; delete filter.literals;
     setFilterValue(dataset, filter, first ? `LITERAL:${first.value}` : 'PARAMETER');
   }
 
@@ -139,10 +133,17 @@ export function useReportDatasetFilters(
   }
 
   function setFilterOperator(dataset: ReportDataset, filter: ReportDatasetFilter, value: string) {
-    if (props.disabled || filter.context || filter.boundary ||
-        (filter.literal !== undefined && ['STRING', 'ENUM', 'BOOLEAN'].includes(filterFieldType(dataset, filter) || ''))) return;
-    if (filterOperatorOptions(dataset, filter).some((option) => option.value === value))
-      filter.operator = value as ReportDatasetFilter['operator'];
+    if (props.disabled || filter.context || filter.boundary || !filterOperatorOptions(dataset, filter).some(o => o.value === value)) return;
+    if (manyValues(value) || noValue(value) || manyValues(filter.operator) || noValue(filter.operator)) {
+      delete filter.parameter; delete filter.literal; delete filter.literals;
+      if (manyValues(value)) filter.literals = [];
+      else if (!noValue(value)) {
+        if (filterFieldType(dataset, filter) === 'ORGANIZATION') setFilterValue(dataset, filter, 'PARAMETER');
+        else filter.literal = '';
+      }
+      cleanBindings(dataset);
+    }
+    filter.operator = value as ReportDatasetFilter['operator'];
   }
 
   function literalPlaceholder(dataset: ReportDataset, filter: ReportDatasetFilter) {
