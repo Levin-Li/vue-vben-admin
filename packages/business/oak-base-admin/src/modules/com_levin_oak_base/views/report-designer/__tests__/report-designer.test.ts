@@ -341,6 +341,44 @@ describe('独立报表设计页面', () => {
     expect(state.saveDraft).toHaveBeenCalledWith(expect.objectContaining({ expectedLock: 1, expectedDefinitionVersion: 2 }));
     wrapper.unmount();
   });
+  const rejection = { httpStatusCode: 400, msg: '报表配置无效或无权操作，请检查配置' };
+  it.each([null, 'menu-a'])('保存明确被拒后保持画布和版本，授权后可手动重试 %s', async (menuId) => {
+    const draft = { ...initial, menuId };
+    state.getDraft.mockResolvedValue(draft);
+    state.saveDraft.mockRejectedValueOnce({ response: { status: 400, data: rejection } });
+    const wrapper = mount(Designer, { global: { stubs } });
+    try {
+      await flushPromises();
+      const save = () => wrapper.findAll('button').find((item) => item.text() === '保存设计')!;
+      await wrapper.get('[data-editor]').trigger('click');
+      await save().trigger('click'); await flushPromises();
+      expect(wrapper.text()).toContain('本次保存被拒绝');
+      expect(wrapper.text().includes('菜单展示权限')).toBe(!!menuId);
+      expect(save().attributes('disabled')).toBeUndefined();
+      expect(state.saveDraft).toHaveBeenCalledTimes(1);
+      state.getDraft.mockResolvedValue({ ...draft, optimisticLock: 2, definitionVersion: 3 });
+      await save().trigger('click'); await flushPromises();
+      expect(state.saveDraft).toHaveBeenCalledTimes(2);
+      expect(state.saveDraft.mock.calls[1]).toEqual(state.saveDraft.mock.calls[0]);
+      expect(wrapper.text()).not.toContain('本次保存被拒绝');
+    } finally { wrapper.unmount(); }
+  });
+
+  it.each(['read', 'conflict', 'timeout', 'mismatch'])('保存结果无法确认时阻止重试 %s', async (mode) => {
+    const wrapper = mount(Designer, { global: { stubs } });
+    try {
+      await flushPromises();
+      if (mode === 'read') state.getDraft.mockRejectedValueOnce(rejection);
+      else state.saveDraft.mockRejectedValueOnce(mode === 'timeout' ? new Error('timeout')
+        : { response: { status: mode === 'conflict' ? 409 : 503, data: rejection } });
+      const save = wrapper.findAll('button').find((item) => item.text() === '保存设计')!;
+      await save.trigger('click'); await flushPromises();
+      expect(save.attributes('disabled')).toBeDefined();
+      expect(wrapper.text()).toContain('请保留内容并重新打开');
+      expect(wrapper.text()).not.toContain('本次保存被拒绝');
+    } finally { wrapper.unmount(); }
+  });
+
   it('打开时获取租约，保存设计时提交原版本并在离开时释放', async () => {
     state.getDraft.mockResolvedValueOnce(initial).mockResolvedValue({ ...initial, optimisticLock: 2, definitionVersion: 3 });
     const wrapper = mount(Designer, { global: { stubs } });

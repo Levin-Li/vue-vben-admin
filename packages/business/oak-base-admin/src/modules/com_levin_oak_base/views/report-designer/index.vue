@@ -25,6 +25,7 @@ import { newReportDesign, validateReportDesign } from '../report-center/report-d
 import { reconcileSavedScopeConditions } from '../report-center/report-scope-conditions';
 import { canCopyScopeConditions, copySharedDataset, referenceSharedDataset } from './shared-dataset-copy';
 import { datasetPreviewPage } from '../report-view/report-runtime';
+import { isReportWriteRejected } from '../report-center/report-write-rejection';
 import ReportRuntimeView from '../report-view/report-runtime-view.vue';
 
 const route = useRoute();
@@ -55,6 +56,7 @@ const blocked = ref(false);
 const imagePending = ref(false);
 const error = ref('');
 const savedSnapshot = ref('');
+const saveRejected = ref(false);
 const previewOpen = ref(false);
 const previewLoading = ref(false);
 const previewPage = ref<ReportRuntimePage>();
@@ -240,6 +242,7 @@ async function load() {
   readonly.value = true;
   readonlyNotice.value = '无法取得或续期设计占用，当前仅供查看；请稍后重新打开。';
   blocked.value = false;
+  saveRejected.value = false;
   error.value = '';
   previewAvailable.value = false;
   siteLocalSharedEnabled.value = false;
@@ -319,11 +322,14 @@ async function save() {
   const serial = generation;
   const snapshot = JSON.stringify(design.value);
   saving.value = true;
+  saveRejected.value = false;
+  let written = false;
   try {
     await service.saveDraft({ reportId: draft.reportId, leaseId: held.id, expectedLock: draft.optimisticLock,
       expectedDefinitionVersion: draft.definitionVersion, name: draft.name, menuId: draft.menuId || null,
       design: JSON.parse(snapshot) as ReportPageDesign, ...(held.tenantId ? { tenantId: held.tenantId } : {}) });
     if (serial !== generation || inactive) return;
+    written = true;
     const latest = await (held.tenantId ? service.getDraft(draft.reportId, held.tenantId) : service.getDraft(draft.reportId));
     if (serial !== generation || inactive) return;
     if (latest.optimisticLock !== draft.optimisticLock + 1 || latest.definitionVersion !== draft.definitionVersion + 1)
@@ -336,7 +342,14 @@ async function save() {
     current.value = latest;
     message.success('报表设计已保存');
   } catch (cause) {
-    if (serial === generation) { blocked.value = true; notifyApiErrorOnce(cause); }
+    if (serial !== generation) return;
+    // 回读也可能返回相同的拒绝。写入成功后不能再用旧版本重试。
+    if (!written && lease === held && !blocked.value && isReportWriteRejected(cause)) {
+      saveRejected.value = true;
+    } else {
+      blocked.value = true;
+      notifyApiErrorOnce(cause);
+    }
   } finally { if (serial === generation) saving.value = false; }
 }
 
@@ -421,6 +434,10 @@ onBeforeUnmount(() => { unregisterViewBlocker(); inactive = true; generation += 
         <Alert v-if="current && catalogUnavailable" class="report-designer-notice" type="info" show-icon message="无数据源目录权限，部分名称将显示为标识。" />
         <Alert v-if="reportTenantView" class="report-designer-notice" type="info" show-icon :message="siteLocalSharedEnabled ? '当前站点租户视角可引用目标租户已发布的本项目实体数据集。' : '当前站点租户视角可预览已保存的本项目实体草稿和数据集；数据集引用暂不可用。'" />
         <Alert v-if="blocked" class="report-designer-notice" type="warning" show-icon message="保存结果或租约需要重新核对，请保留内容并重新打开。" />
+        <Alert v-else-if="saveRejected" class="report-designer-notice" type="warning" show-icon
+          :message="current?.menuId
+            ? '本次保存被拒绝，修改已保留。请检查配置和设计权限，并确认已获得该报表及上级菜单展示权限，再点保存设计。'
+            : '本次保存被拒绝，修改已保留。请检查报表配置和设计权限，再点保存设计。'" />
         <div v-if="current" class="report-designer-actions">
           <Button @click="designEditor?.openDesignPreview()">预览整张报表（示例数据）</Button>
           <Button v-if="canPreview" :disabled="saving || externalMetadataLoading" @click="preview()">预览已保存草稿</Button>

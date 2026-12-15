@@ -285,6 +285,42 @@ describe('报表审核预览', () => {
     } finally { confirm.mockRestore(); }
   });
 
+  it.each(['rejected', 'unknown', 'stale'])('审核请求出错时只处理当前版本并避免未捕获异常 %s', async (mode) => {
+    let fail!: (error: unknown) => void;
+    state.approveReview.mockReturnValueOnce(new Promise<void>((_, reject) => { fail = reject; }));
+    const confirm = vi.spyOn(Modal, 'confirm').mockReturnValue({ destroy: vi.fn(), update: vi.fn() } as any);
+    const error = vi.spyOn(message, 'error').mockImplementation(() => undefined as any);
+    const wrapper = mount(Page, { global: { stubs: {
+      DynamicCrudPage: { name: 'DynamicCrudPage', props: ['config'], template: '<div />' },
+      ReportRuntimeView: { props: ['page'], template: '<div data-review>{{ page.title }}</div>' },
+      AAlert: true, AModal: { props: ['open'], template: '<div v-if="open"><slot /></div>' }, ATable: true,
+      AButton: { emits: ['click'], template: '<button @click="$emit(\'click\')"><slot /></button>' },
+      ATextarea: { props: ['value'], emits: ['update:value'], template: '<textarea :value="value" @input="$emit(\'update:value\', $event.target.value)" />' },
+    } } });
+    try {
+      await flushPromises();
+      const config = wrapper.findComponent({ name: 'DynamicCrudPage' }).props('config') as any;
+      await config.rowActions.find((item: any) => item.displayKey === 'report:review')
+        .handler({ reportId: 'report-1', optimisticLock: 1, definitionVersion: 2 });
+      await flushPromises();
+      await wrapper.get('textarea').setValue('核对部门人数');
+      await wrapper.findAll('button').find((item) => item.text() === '通过并发布')!.trigger('click');
+      const pending = (confirm.mock.calls[0]![0] as any).onOk();
+      if (mode === 'stale') { accessState.accessToken = 'session-two'; await flushPromises(); }
+      fail(mode === 'rejected' ? { httpStatusCode: 400, msg: '报表配置无效或无权操作，请检查配置' } : new Error('timeout'));
+      await expect(pending).resolves.toBeUndefined();
+      await flushPromises();
+      if (mode === 'rejected') {
+        expect(error).toHaveBeenCalledWith(expect.stringContaining('审核被拒绝'));
+        expect((wrapper.get('textarea').element as HTMLTextAreaElement).value).toBe('核对部门人数');
+      } else if (mode === 'unknown') {
+        expect(error).toHaveBeenCalledWith(expect.stringContaining('审核结果未确认'));
+        expect(wrapper.find('[data-review]').exists()).toBe(false);
+      } else expect(error).not.toHaveBeenCalled();
+      expect(state.approveReview).toHaveBeenCalledTimes(1);
+    } finally { wrapper.unmount(); confirm.mockRestore(); error.mockRestore(); }
+  });
+
   it('重复确认只发送一次审核请求', async () => {
     let finish!: () => void;
     state.approveReview.mockReset().mockReturnValue(new Promise<void>((resolve) => { finish = resolve; }));

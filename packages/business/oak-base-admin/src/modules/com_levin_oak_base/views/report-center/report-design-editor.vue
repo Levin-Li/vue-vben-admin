@@ -546,7 +546,7 @@ function unusedFieldOptions(dataset: ReportDataset) {
 }
 
 // 搜索已加载的来源和字段名称，同时支持目录字段标识。
-function filterBulkField(input: string, option?: { label?: unknown; value?: unknown }) {
+function filterCatalogOption(input: string, option?: { label?: unknown; value?: unknown }) {
   return matchesPinyinFuzzySearch(input, String(option?.label ?? '')) ||
     String(option?.value ?? '').toLowerCase().includes(input.trim().toLowerCase());
 }
@@ -1213,6 +1213,8 @@ function onGridDrop(event: DragEvent) {
             :value="dataset.root"
             :disabled="disabled"
             aria-label="主数据源"
+            show-search
+            :filter-option="filterCatalogOption"
             class="w-44"
             :options="catalogFor(dataset).sources.map((item) => ({ value: item.id, label: item.description ? `${item.title}（${item.description}）` : item.title }))"
             @change="(value) => confirmRootChange(dataset, String(value))"
@@ -1267,6 +1269,9 @@ function onGridDrop(event: DragEvent) {
             :disabled="disabled || relationOptions(dataset).length === 0"
             :dropdown-match-select-width="false"
             class="w-48"
+            aria-label="选择关联表"
+            show-search
+            :filter-option="filterCatalogOption"
             placeholder="选择关联表"
             :options="relationOptions(dataset)"
             @change="(value) => { dataset.relations.push(String(value)); syncScopeConditions(dataset, catalog); }"
@@ -1310,7 +1315,7 @@ function onGridDrop(event: DragEvent) {
               :aria-label="`批量选择数据集 ${index + 1} 的字段`"
               class="min-w-64 flex-1"
               mode="multiple"
-              :filter-option="filterBulkField"
+              :filter-option="filterCatalogOption"
               placeholder="搜索来源或字段，一次选择多个"
               show-search
               @update:value="(value) => { bulkFields[dataset.id] = value as string[]; }"
@@ -1330,6 +1335,8 @@ function onGridDrop(event: DragEvent) {
             <Select
               :value="`${field.source}:${field.name}`"
               aria-label="展示字段"
+              show-search
+              :filter-option="filterCatalogOption"
               :disabled="disabled"
               class="w-56"
               :options="fieldOptions(dataset)"
@@ -1451,6 +1458,8 @@ function onGridDrop(event: DragEvent) {
             <Select
               :value="`${filter.source}:${filter.name}`"
               aria-label="筛选字段"
+              show-search
+              :filter-option="filterCatalogOption"
               :disabled="disabled"
               class="w-56"
               :options="conditionFieldOptions(dataset)"

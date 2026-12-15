@@ -14,6 +14,7 @@ import type { ReportPublicationVersion, ReportVersion, SelectedTenantOperations 
 import type { ReportRuntimePage, ReportRuntimeQuery } from '../report-view/report-runtime';
 import { ReportPreviewService } from '../../api/report-preview-service';
 import { ReportMenuService } from '../../api/report-menu-service';
+import { isReportWriteRejected } from './report-write-rejection';
 import ReportRuntimeView from '../report-view/report-runtime-view.vue';
 import DynamicCrudPage from '@levin/admin-framework/framework-commons/shared/dynamic-crud-page.vue';
 import { createReportCrudConfig } from './report-crud-config';
@@ -239,7 +240,7 @@ const config = computed(() => {
         if (detail.menuId || detail.publishedVersion) throw new Error('报表状态已变化，请刷新后重试');
         await menuService.generateMenu({ reportId: detail.reportId, expectedLock: detail.optimisticLock,
           expectedDefinitionVersion: detail.definitionVersion, ...(record.__selectedTenant ? { tenantId: String(record.__selectedTenant) } : {}) });
-        if (serial === generation && !inactive) message.success('报表菜单已创建，请在角色权限中分配');
+        if (serial === generation && !inactive) message.success('报表菜单已创建。请在角色权限中为设计、审核和查看人员分配该报表及上级菜单的展示权限。', 8);
       } finally { endBusy(token); }
     },
   }];
@@ -283,17 +284,9 @@ function formatHistoryTime(value?: null | string) {
     hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(date);
 }
 function restoreFailureMessage(error: unknown) {
-  if (error && typeof error === 'object') {
-    const value = error as { httpStatusCode?: unknown; msg?: unknown; status?: unknown;
-      response?: { status?: unknown; data?: { httpStatusCode?: unknown; msg?: unknown } } };
-    const body = value.response?.data ?? value;
-    const transport = value.response?.status ?? value.status;
-    if ((transport === undefined || transport === 400) && body.httpStatusCode === 400
-        && body.msg === '报表配置无效或无权操作，请检查配置') {
-      return '恢复被拒绝：报表配置无效或无权操作，请刷新后检查';
-    }
-  }
-  return '恢复结果未确认，请刷新列表核对状态后重试';
+  return isReportWriteRejected(error)
+    ? '恢复被拒绝：报表配置无效或无权操作，请刷新后检查'
+    : '恢复结果未确认，请刷新列表核对状态后重试';
 }
 function rollback(revision: number) {
   const target = historyTarget.value;
@@ -345,6 +338,15 @@ function decideReview(approve: boolean) {
         if (request === dialogGeneration && reviewTarget.value === target) closeReview();
         message.success(approve ? '审核通过，报表已发布' : '已拒绝审核');
         try { await crudPage.value?.reload(); } catch { message.warning('操作已完成，列表刷新失败，请手动刷新'); }
+      } catch (failure) {
+        if (serial !== generation || inactive || request !== dialogGeneration || reviewTarget.value !== target) return;
+        if (isReportWriteRejected(failure)) {
+          message.error('审核被拒绝，请检查报表配置、审核权限以及该报表和上级菜单的展示权限');
+          return;
+        }
+        closeReview();
+        message.error('审核结果未确认，请刷新列表核对状态后再操作');
+        try { await crudPage.value?.reload(); } catch { message.warning('列表刷新失败，请手动刷新'); }
       } finally { endBusy(token); }
     },
   });

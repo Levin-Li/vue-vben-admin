@@ -1162,6 +1162,25 @@ describe('报表可视化设计器', () => {
     warning.mockRestore();
     wrapper.unmount();
   });
+  it('主来源、关联、展示及筛选字段共用已加载目录的拼音及标识搜索', () => {
+    const design = reactive(newReportDesign('目录搜索'));
+    const dataset = addDataset(design, 'users');
+    dataset.fields.push({ source: 'users', name: 'name', aggregation: 'NONE' });
+    dataset.filters.push({ source: 'users', name: 'name', operator: 'EQ', parameter: 'person' });
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
+    try {
+      const selects = wrapper.findAllComponents(stubs.ASelect);
+      for (const title of ['主数据源', '选择关联表', '展示字段', '筛选字段']) {
+        const select = selects.find((item) => item.attributes('aria-label') === title)!;
+        expect(select.attributes('show-search')).toBeDefined();
+        const filter = select.props('filterOption') as (input: string, option: { label: string; value: string }) => boolean;
+        const option = { label: '用户 / 姓名', value: 'users:name' };
+        for (const keyword of ['姓名', 'yonghu', 'yh', 'NAME']) expect(filter(keyword, option)).toBe(true);
+        expect(filter('收件箱', option)).toBe(false);
+      }
+    } finally { wrapper.unmount(); }
+  });
+
   it('删除数据集后重用标识不会继承未提交的批量选择', async () => {
     const design = reactive(newReportDesign('批量选择'));
     addDataset(design, 'users');
