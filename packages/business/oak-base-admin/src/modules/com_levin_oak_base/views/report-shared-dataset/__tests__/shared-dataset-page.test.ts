@@ -54,6 +54,8 @@ describe('共享数据集管理页面', () => {
   it('将数据集查询条件交给服务端并保留组织多选', async () => {
     const wrapper = mount(Page, { global: { stubs } }); await flushPromises();
     const config = wrapper.findComponent(stubs.DynamicCrudPage).props('config');
+    expect(config.fields.find((field: { key: string }) => field.key === 'orgIdList'))
+      .toMatchObject({ type: 'org-tree-select', multiple: true, orgCheckStrictly: true });
     for (const key of ['orgIdList', 'name', 'inDraftReviewStatus', 'publishedOnline'])
       expect(config.fields.find((field: { key: string }) => field.key === key)?.search).toBe(true);
     for (const key of ['id', 'idList', 'definitionVersion', 'publishedVersion', 'submittedDefinitionVersion',

@@ -107,6 +107,7 @@ const props = defineProps({
     default: false,
     type: Boolean,
   },
+  orgCheckStrictly: Boolean,
   onlyLeafNode: {
     default: false,
     type: Boolean,
@@ -215,6 +216,9 @@ const allowSelectUserByMode = computed(() =>
 );
 const effectiveMultiple = computed(() =>
   props.maxSelectCount === 1 ? false : props.multiple,
+);
+const independentOrgChecks = computed(() =>
+  props.orgCheckStrictly && effectiveMultiple.value && !allowSelectUserByMode.value,
 );
 const activeOrgLoadApi = computed(() => props.orgLoadApi || props.loadOrgTree);
 const activeUserLoadApi = computed(() => props.userLoadApi || props.loadUsers);
@@ -636,11 +640,12 @@ function buildOrgLoadContext(
   };
 }
 
-function handleChange(value?: string | string[]) {
+// TreeSelect 独立勾选时返回带标签的对象；对外仍只按受信节点键解析记录。
+function handleChange(value?: string | Array<string | { value: string }>) {
   const values = Array.isArray(value) ? value : value ? [value] : [];
   const records = enforceSelectionLimit(
     values
-      .map((item) => getRecordByKey(item))
+      .map((item) => getRecordByKey(typeof item === 'string' ? item : item.value))
       .filter(Boolean) as UserOrgSelectorRecord[],
   );
 
@@ -1035,6 +1040,7 @@ function handleInlineExpand(keys: Array<number | string>) {
     >
       <Tree
         :checkable="effectiveMultiple && !actionOnly"
+        :check-strictly="independentOrgChecks"
         :checked-keys="effectiveMultiple ? selectedKeys : []"
         :disabled="disabled"
         :expanded-keys="treeExpandedKeys"
@@ -1103,6 +1109,7 @@ function handleInlineExpand(keys: Array<number | string>) {
     popup-class-name="user-org-selector__dropdown"
     :show-search="showSearch"
     :tree-checkable="effectiveMultiple"
+    :tree-check-strictly="independentOrgChecks"
     :tree-data="displayTreeData"
     :value="treeValue"
     :virtual="false"

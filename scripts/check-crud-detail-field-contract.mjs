@@ -154,6 +154,13 @@ export function property(object, name, visited = new Set()) {
   }
   for (const item of object.properties.toReversed()) {
     if (ts.isSpreadAssignment(item)) {
+      // 两个条件分支都没有目标属性时，才允许继续向前查找。
+      const spread = unwrap(item.expression);
+      if (ts.isConditionalExpression(spread)) {
+        const ancestors = new Set([object, ...visited]);
+        if (!property(spread.whenTrue, name, ancestors) && !property(spread.whenFalse, name, ancestors)) continue;
+        throw new Error(`条件属性可能覆盖 ${name}`);
+      }
       const value = property(
         item.expression,
         name,
@@ -523,6 +530,48 @@ export function pageConfigs(file) {
   return configs;
 }
 
+// 报表的两个管理适配器使用嵌套 record，沿实际服务入口解析，不能按生成的 Info 猜测。
+const reportDetails = new Map([
+  ['report-data-source', ['crud-config.ts', 'retrieve', 'get']],
+  ['report-shared-dataset', ['index.vue', 'draft', 'post']],
+]);
+
+export function reportRecordFields(source, record) {
+  const body = source.replaceAll(/@Schema\((?:"(?:\\.|[^"\\])*"|[^()"])*\)/g, '');
+  const list = body.match(new RegExp(String.raw`\brecord\s+${record}\s*\(([^()]*)\)\s*\{`))?.[1];
+  if (!list) throw new Error('无法解析详情 record ' + record);
+  const fields = new Map();
+  for (const part of list.replaceAll(/<[\w.,\s]+>/g, '').split(',')) {
+    const name = part.trim().match(/^[\w.]+\s+(\w+)$/)?.[1];
+    if (!name || fields.has(name)) throw new Error('无法解析详情字段 ' + part.trim());
+    fields.set(name, name);
+  }
+  return fields;
+}
+
+function reportDetailModel(page, config, apiRoot, controllerIndex, serviceRoot) {
+  const [, operation, verb] = reportDetails.get(page);
+  const api = parseModule(join(apiRoot, page + '-service.ts'));
+  const service = api.statements.filter(ts.isClassDeclaration).map(serviceMetadata)
+    .find((item) => item && item.basePath === string(property(config, 'apiBase')));
+  if (!service) throw new Error('未找到报表详情服务');
+  const call = getServiceOperation(service, operation);
+  const code = config.getSourceFile().text;
+  if (call?.method !== verb || call.path !== operation ||
+      !new RegExp(String.raw`async\s+retrieve\(params\)\s*\{[^}]*return\s+service\.${operation}\(`).test(code)) {
+    throw new Error('报表详情适配器与服务路径不一致');
+  }
+  const controller = javaSource(controllerIndex.get(service.path));
+  const mapping = verb === 'get' ? 'GetMapping' : 'PostMapping';
+  const signature = new RegExp(String.raw`@${mapping}\("${operation}"\)[^{};]*?public\s+ApiResp<([\w]+)\.(\w+)>\s+${operation}\(`);
+  const match = controller.match(signature);
+  if (!match) throw new Error('无法核对报表详情控制器');
+  const type = controller.match(new RegExp(String.raw`import\s+([\w.]+\.${match[1]});`))?.[1];
+  if (!type) throw new Error('无法定位报表详情响应类型');
+  const model = join(serviceRoot, type.replaceAll('.', '/') + '.java');
+  return { model, fields: reportRecordFields(javaSource(model), match[2]) };
+}
+
 export function check({
   frontendRoot = root,
   backendRoot = repository,
@@ -548,9 +597,13 @@ export function check({
       .map((path) => dirname(path)),
   );
   for (const directory of [...pageDirs].toSorted()) {
-    const path = join(directory, 'config.ts');
+    const page = relative(viewsRoot, directory);
+    const special = reportDetails.get(page);
+    const path = join(directory, special?.[0] ?? 'config.ts');
     const entry = join(directory, 'index.vue');
-    const file = existsSync(path) ? parseModule(path) : undefined;
+    const file = !existsSync(path) ? undefined : path === entry
+      ? ts.createSourceFile(path, readFileSync(path, 'utf8').split('</script>')[0].replace(/<script[^>]*>/, ''), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+      : parseModule(path);
     const configs = file ? pageConfigs(file) : [];
     if (
       configs.length === 0 &&
@@ -578,14 +631,12 @@ export function check({
           result.excluded = '页面显式禁用标准详情';
           continue;
         }
-        const service = resolveService(config, apiRoot);
-        const model = retrieveModel(
-          controllerIndex,
-          infoIndex,
-          controllerIndex.get(service.path),
+        const detail = special && reportDetailModel(page, config, apiRoot, controllerIndex, serviceRoot);
+        const model = detail?.model ?? retrieveModel(
+          controllerIndex, infoIndex, controllerIndex.get(resolveService(config, apiRoot).path),
         );
         result.model = relative(backendRoot, model);
-        const backendFields = responseFields(infoIndex, model);
+        const backendFields = detail?.fields ?? responseFields(infoIndex, model);
         const frontendFields = declarations(config);
         if (frontendFields.unsupported) {
           result.unsupported = frontendFields.unsupported;

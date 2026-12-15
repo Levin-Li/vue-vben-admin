@@ -28,6 +28,7 @@ vi.mock('ant-design-vue', () => ({
       'showSearch',
       'search',
       'treeCheckable',
+      'treeCheckStrictly',
       'treeData',
       'treeExpandedKeys',
       'value',
@@ -43,6 +44,7 @@ vi.mock('ant-design-vue', () => ({
       'checkedKeys',
       'expandedKeys',
       'checkable',
+      'checkStrictly',
       'selectable',
       'loadData',
     ],
@@ -76,6 +78,7 @@ const treeSelectStub = {
     'showSearch',
     'search',
     'treeCheckable',
+    'treeCheckStrictly',
     'treeData',
     'treeExpandedKeys',
     'value',
@@ -99,6 +102,7 @@ const treeStub = {
     'checkedKeys',
     'expandedKeys',
     'checkable',
+    'checkStrictly',
     'selectable',
     'loadData',
   ],
@@ -399,6 +403,33 @@ describe('userOrgSelector', () => {
     expect(wrapper.findComponent(treeStub).props('checkable')).toBe(false);
     expect(wrapper.findComponent(treeStub).props('selectable')).toBe(false);
     expect(wrapper.find('[data-test="inline-tree"]').text()).toContain('总部');
+  });
+
+  it('组织独立勾选保留父级，处理带标签的多选、取消和清空', async () => {
+    const wrapper = mountSelector({
+      selectableTypes: ['org'], multiple: true, maxSelectCount: 0, orgCheckStrictly: true,
+      orgLoadApi: vi.fn(async () => [{ id: 'root', name: '公司' }, { id: 'child', name: '部门', parentId: 'root' }]),
+    });
+    await openSelector(wrapper);
+    const tree = wrapper.findComponent(treeSelectStub);
+    expect(tree.props('treeCheckStrictly')).toBe(true);
+    const parent = { value: encodeUserOrgSelectorKey('org', 'root'), label: '公司' };
+    const child = { value: encodeUserOrgSelectorKey('org', 'child'), label: '部门' };
+    for (const [values, ids] of [
+      [[parent], ['root']],
+      [[parent, child], ['root', 'child']],
+      [[child], ['child']],
+      [[], []],
+    ]) {
+      tree.vm.$emit('change', values);
+      await flushPromises();
+      expect(wrapper.emitted('update:modelValue')?.at(-1)?.[0]).toEqual(ids);
+    }
+    await wrapper.setProps({ inline: true });
+    expect(wrapper.findComponent(treeStub).props('checkStrictly')).toBe(true);
+    await wrapper.setProps({ orgCheckStrictly: false });
+    expect(wrapper.findComponent(treeStub).props('checkStrictly')).toBe(false);
+    wrapper.unmount();
   });
 
   it('手机内嵌多选仍遵守选择数量上限', async () => {

@@ -26,6 +26,8 @@ describe('报表标准 CRUD 配置', () => {
       'tenantId', 'orgIdList', 'name', 'publishedOnline', 'inDraftReviewStatus',
       'gteCreateTime', 'lteCreateTime', 'gteLastUpdateTime', 'lteLastUpdateTime',
     ]));
+    expect(config.fields.find((field: { key: string }) => field.key === 'orgIdList'))
+      .toMatchObject({ type: 'org-tree-select', multiple: true, orgCheckStrictly: true });
     for (const key of ['id', 'idList', 'menuId', 'definitionVersion', 'publishedVersion', 'submittedDefinitionVersion',
       'creator', 'orderCode', 'enable', 'editable', 'remark'])
       expect(config.fields.find((field) => field.key === key)?.search, key).not.toBe(true);

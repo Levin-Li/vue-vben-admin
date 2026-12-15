@@ -169,6 +169,8 @@ export function dataSourceCrudConfig(options: {
       { key: 'databaseName', label: '数据库名称', required: true, maxLength: 128, search: true, table: true },
       { key: 'schemaName', label: '默认模式', maxLength: 128, table: false, search: true },
       { key: 'username', label: '用户名', maxLength: 255, table: false, search: true },
+      // 连接状态标识不作详情展示，也不能作为密码写回。
+      { key: 'passwordConfigured', label: '已配置密码', form: false, table: false, detail: false },
       { key: 'password', label: '密码', type: 'password', table: false, detail: false,
         placeholder: '数据库密码，编辑时留空保留原值' },
       { key: 'connectionProperties', label: '扩展连接参数', type: 'json', table: false },

@@ -107,6 +107,8 @@ describe('数据源快捷添加', () => {
     api.list.mockReset().mockResolvedValueOnce({ items: [{ id: 'a' }], totals: 1 })
       .mockResolvedValueOnce({ items: [{ id: 'b' }], totals: 1 }).mockResolvedValueOnce({ items: [{ id: 'c' }], totals: 1 });
     const config = dataSourceCrudConfig();
+    expect(config.fields.find((field: { key: string }) => field.key === 'orgIdList'))
+      .toMatchObject({ type: 'org-tree-select', multiple: true, orgCheckStrictly: true });
     for (const key of ['name', 'host', 'inDatabaseType', 'databaseName', 'tenantId', 'orgIdList', 'enable'])
       expect(config.fields.find((field) => field.key === key)?.search, key).toBe(true);
     for (const key of ['id', 'idList', 'maxPoolSize', 'creator', 'orderCode', 'editable', 'remark'])

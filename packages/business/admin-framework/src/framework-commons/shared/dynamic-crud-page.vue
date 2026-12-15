@@ -8914,6 +8914,7 @@ watch(
                 :allow-clear="true"
                 class="w-full"
                 :multiple="Boolean(item.field.multiple)"
+                :org-check-strictly="item.field.type === 'org-tree-select' && item.field.orgCheckStrictly === true"
                 load-on-initial-value
                 :max-select-count="item.field.multiple ? 0 : 1"
                 :org-load-api="

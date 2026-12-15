@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-import { check } from './check-crud-detail-field-contract.mjs';
+import { check, reportRecordFields } from './check-crud-detail-field-contract.mjs';
 
 const { test } = process.env.VITEST
   ? await import('vitest')
@@ -145,4 +145,23 @@ test('按实际 retrieve 返回类型核对继承字段、标题与显式排除'
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('报表专用详情均从控制器返回的 record 核对，不能走例外', () => {
+  const results = check();
+  for (const [page, type] of [['report-data-source', 'ReportDataSourceDtos'], ['report-shared-dataset', 'ReportSharedDatasetDtos']]) {
+    const result = results.find((item) => item.page === page);
+    assert.ok(result);
+    assert.equal(result.unsupported, undefined);
+    assert.equal(result.boundary, undefined);
+    assert.ok(result.model.endsWith(type + '.java'));
+    assert.deepEqual(result.issues, []);
+  }
+});
+
+test('专用详情保留新增属性，解析不了的 record 不视为已检查', () => {
+  const model = 'public record Draft(@Schema(title="名称") String name, Map<String, String> data, Boolean added) {}';
+  assert.deepEqual([...reportRecordFields(model, 'Draft').keys()], ['name', 'data', 'added']);
+  assert.throws(() => reportRecordFields(model, 'Unknown'), /无法解析/);
+  assert.throws(() => reportRecordFields('record Draft(String[] values) {}', 'Draft'), /无法解析/);
 });

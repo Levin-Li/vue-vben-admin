@@ -210,6 +210,9 @@ const crudConfig = computed<CrudPageConfig>(() => ({
     { key: 'publishedOnline', label: '上线状态', type: 'select', form: false, table: true, search: true,
       options: [{ label: '已上线', value: true }, { label: '未上线', value: false }],
       tableValue: (record) => record.publishedOnline === true ? '已上线' : record.publishedOnline === false ? '未上线' : '-' },
+    // 流程动作和完整定义由专用设计页使用，标准详情不展示内部结构。
+    { key: 'supportEvents', label: '支持的流程动作', form: false, table: false, detail: false },
+    { key: 'definition', label: '数据集定义', form: false, table: false, detail: false },
     { key: 'definitionVersion', label: '定义版本', type: 'number', form: false, table: false, detail: true },
     { key: 'optimisticLock', label: '版本', type: 'number', form: false, table: false, detail: false },
     { key: 'publishedVersion', label: '发布版本', type: 'number', form: false, table: false, detail: true },

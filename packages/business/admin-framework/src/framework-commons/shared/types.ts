@@ -158,6 +158,8 @@ export interface CrudFieldConfig {
   loadOptions?: CrudOptionLoader;
   /** 表单租户变化时清除字段，候选由当前租户约束。 */
   tenantDependent?: boolean;
+  /** 查询组织树多选时，只提交明确勾选的节点。 */
+  orgCheckStrictly?: boolean;
   tenantLoadOptions?: (
     tenantId: string,
     keyword?: string,
