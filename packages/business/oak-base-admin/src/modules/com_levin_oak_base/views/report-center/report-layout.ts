@@ -1,5 +1,7 @@
 import type { ReportComponent, ReportLayoutNode, ReportPageDesign } from '../../api/report-definition-management-service';
 
+import { autoColumns, validSizing } from './report-responsive';
+
 type Container = Extract<ReportLayoutNode, { children: ReportLayoutNode[] }>;
 
 /** 旧网格按行和列投影，仅读取时不改变历史草稿。 */
@@ -49,7 +51,7 @@ export function appendLayoutItem(design: ReportPageDesign, item: ReportLayoutNod
     if (rows.length >= 100) return false;
     // 直接添加布局时，该布局本身就是顶层节点，不再额外套一层容器。
     rows.push(item.type === 'CHART'
-      ? { type: 'HORIZONTAL', id: nextId('row', containers(rows).map((node) => node.id)), children: [item] }
+      ? { ...autoColumns, type: 'HORIZONTAL', id: nextId('row', containers(rows).map((node) => node.id)), children: [item] }
       : item);
   }
   if (!validateLayoutRows(rows, new Set([...design.components.map((c) => c.id), ...(item.type === 'CHART' ? [item.componentId] : [])]))) return false;
@@ -136,6 +138,7 @@ export function validateLayoutRows(rows: ReportLayoutNode[], componentIds: Set<s
   const ids = new Set<string>(), charts = new Set<string>(); let count = 0;
   const walk = (node: ReportLayoutNode, depth: number): boolean => {
     if (!node || typeof node !== 'object' || Array.isArray(node)) return false;
+    if (!validSizing(node)) return false;
     if (++count > 250 || depth > 6 || (node.weight != null && (!Number.isInteger(node.weight) || node.weight < 1 || node.weight > 12))) return false;
     if (node.type === 'CHART') {
       if (!componentIds.has(node.componentId) || charts.has(node.componentId)) return false;

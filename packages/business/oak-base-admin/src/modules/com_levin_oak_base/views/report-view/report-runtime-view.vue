@@ -508,7 +508,8 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
   margin-left: auto;
 }
 .report-actions:empty { display: none; }
-.report-actions:not(:empty) { display: flex; justify-content: flex-end; margin-bottom: 0.75rem; }
+.report-actions > :deep(button) { max-width: 100%; height: auto; white-space: normal; overflow-wrap: anywhere; }
+.report-actions:not(:empty) { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: flex-end; margin-bottom: 0.75rem; }
 .report-export-field { display: flex; justify-content: space-between; align-items: center; padding: 0.25rem 0; }
 @media (max-width: 700px) {
   .report-runtime { padding: 1rem; }

@@ -205,7 +205,31 @@ export interface ReportInteraction {
   mode: 'DRILL' | 'LINK';
   target: string;
 }
-export interface ReportComponent {
+export type ReportDimensionMode = 'AUTO' | 'REM' | 'PERCENT' | 'FILL';
+export interface ReportHeight {
+  heightMode?: ReportDimensionMode;
+  heightRem?: number;
+  heightPercent?: number;
+  minHeightRem?: number;
+  maxHeightRem?: number;
+}
+export interface ReportWidth {
+  widthMode?: ReportDimensionMode;
+  widthRem?: number;
+  widthPercent?: number;
+  minWidthRem?: number;
+  maxWidthRem?: number;
+}
+export interface ReportArrangement {
+  layoutMode?: 'WEIGHT' | 'AUTO' | 'WRAP';
+  minColumnWidthRem?: number;
+  maxColumns?: number;
+  rowGapRem?: number;
+  columnGapRem?: number;
+}
+export interface ReportPieStyle { type: 'PIE' | 'DONUT'; holePercent?: number }
+
+export interface ReportComponent extends ReportHeight {
   printOptions?: import('../views/report-view/printing/print-types').PrintOptions;
   formatRules?: import('../views/report-center/report-formats').FormatRule[];
   interactions?: ReportInteraction[];
@@ -220,8 +244,7 @@ export interface ReportComponent {
   title: string;
   tone?: 'AMBER' | 'LAVENDER' | 'NEUTRAL' | 'ROSE';
   titleFontScale?: number;
-  heightMode?: 'AUTO' | 'REM' | 'FILL';
-  heightRem?: number;
+  pieStyle?: ReportPieStyle;
   spacing?: ReportSpacing;
   showTable?: boolean;
   type: 'BAR' | 'LINE' | 'METRIC' | 'PIE' | 'TABLE' | 'DECORATION';
@@ -229,8 +252,8 @@ export interface ReportComponent {
 }
 
 export type ReportLayoutNode =
-  | { type: 'CHART'; componentId: string; weight?: number }
-  | { id: string; type: 'HORIZONTAL' | 'VERTICAL'; children: ReportLayoutNode[]; weight?: number; radius?: number; padding?: { top: number; right: number; bottom: number; left: number }; background?: ReportPageDesign['background']; width?: number; height?: number; title?: string; horizontalAlign?: 'START' | 'CENTER' | 'END'; verticalAlign?: 'START' | 'CENTER' | 'END'; gap?: number };
+  | (ReportWidth & { type: 'CHART'; componentId: string; weight?: number })
+  | (ReportWidth & ReportHeight & ReportArrangement & { id: string; type: 'HORIZONTAL' | 'VERTICAL'; children: ReportLayoutNode[]; weight?: number; radius?: number; padding?: { top: number; right: number; bottom: number; left: number }; background?: ReportPageDesign['background']; width?: number; height?: number; title?: string; horizontalAlign?: 'START' | 'CENTER' | 'END'; verticalAlign?: 'START' | 'CENTER' | 'END'; gap?: number });
 
 export interface ReportPageDesign {
   printTemplate?: import('../views/report-view/printing/print-types').PrintTemplate;

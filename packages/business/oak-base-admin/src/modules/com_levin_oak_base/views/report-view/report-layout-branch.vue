@@ -11,14 +11,18 @@ import {
   layoutHasChart,
 } from '../report-center/report-layout';
 import { layoutPadding } from '../report-center/report-spacing';
+import { computed } from 'vue';
+import { cellStyle, flowStyle, groupHeight, type Group } from '../report-center/report-responsive';
 import { reportBackground } from './report-background';
 
 defineOptions({ name: 'ReportLayoutBranch' });
 const props = defineProps<{
   bounded?: boolean;
+  percentages?: ReadonlyMap<string, number>;
   fillIds: ReadonlySet<string>;
   layoutDefaults?: ReportSpacing;
   node: ReportLayoutNode;
+  parent?:Group;
 }>();
 defineSlots<{
   chart(props: { bounded: boolean; componentId: string }): unknown;
@@ -27,15 +31,23 @@ defineSlots<{
 function wantsSpace(node: ReportLayoutNode): boolean {
   return node.type === 'CHART'
     ? props.fillIds.has(node.componentId)
-    : !node.height && node.children.some((child) => wantsSpace(child));
+    : !node.height && node.heightMode !== 'REM' && (node.heightMode==='FILL'||node.heightMode==='PERCENT'||node.children.some((child) => wantsSpace(child)));
 }
+// 纵向百分比直接占父级高度，剩余空间才分配给填满项。
+const verticalSize=computed(()=>{
+  if (!props.bounded || props.parent?.type!=='VERTICAL' || props.node.type!=='CHART') return {};
+  const percent=props.percentages?.get(props.node.componentId);
+  return percent ? {flex:`0 0 ${percent}%`, '--report-assigned-height':'100%'}
+    : {flex:`${props.node.weight || 1} 1 0`};
+});
+const bounds=computed(()=>props.node.type!=='CHART' && !!(props.node.height || props.node.heightMode==='REM'||props.bounded));
 </script>
 <template>
   <div
     v-if="node.type === 'CHART'"
     class="report-layout-leaf"
     :class="{ 'uses-space': bounded }"
-    :style="{ flex: `${node.weight || 1} 1 0` }"
+    :style="{...verticalSize,...cellStyle(node,parent)}"
   >
     <slot
       name="chart"
@@ -49,7 +61,8 @@ function wantsSpace(node: ReportLayoutNode): boolean {
     :class="[
       node.type === 'HORIZONTAL' ? 'is-horizontal' : 'is-vertical',
       {
-        'bounded-group': bounded || node.height,
+        'bounded-group': bounds,
+        'weighted-flow': node.type==='HORIZONTAL' && (!node.layoutMode || node.layoutMode==='WEIGHT'),
         'uses-space': bounded,
         'has-main-alignment':
           node.type === 'HORIZONTAL'
@@ -60,14 +73,10 @@ function wantsSpace(node: ReportLayoutNode): boolean {
     :style="{
       ...layoutAlignment(node),
       ...reportBackground(node.background),
-      gap: toDesignRem(node.gap ?? 12),
-      flex:
-        !bounded && (node.width || node.height)
-          ? '0 0 auto'
-          : `${node.weight || 1} 1 0`,
-      width: node.width ? toDesignRem(node.width) : undefined,
-      height: node.height ? toDesignRem(node.height) : undefined,
-      overflow: node.height || node.width ? 'auto' : undefined,
+      flex:bounded && parent?.type==='VERTICAL' ? (node.heightMode==='PERCENT'?'0 0 auto':`${node.weight||1} 1 0`):undefined,
+      ...flowStyle(node),
+      ...cellStyle(node,parent),
+      ...groupHeight(node,!!bounded),
       borderRadius: toDesignRem(node.radius ?? layoutDefaults?.radius ?? 0),
       padding: layoutPadding(node, layoutDefaults),
     }"
@@ -79,8 +88,8 @@ function wantsSpace(node: ReportLayoutNode): boolean {
       v-for="(child, index) in node.children"
       :key="child.type === 'CHART' ? child.componentId : child.id || index"
       :node="child"
-      :fill-ids="fillIds"
-      :bounded="!!(node.height || bounded) && wantsSpace(child)"
+      :fill-ids="fillIds" :percentages="percentages"
+      :parent="node" :bounded="bounds && wantsSpace(child)"
       :layout-defaults="layoutDefaults"
     >
       <template #chart="slotProps">
@@ -92,11 +101,12 @@ function wantsSpace(node: ReportLayoutNode): boolean {
 <style scoped>
 .report-layout-group {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.75rem;
   min-width: 0;
 }
-.report-layout-group.has-main-alignment > .report-layout-leaf:not(.uses-space),
-.report-layout-group.has-main-alignment
+.weighted-flow.has-main-alignment > .report-layout-leaf:not(.uses-space),
+.weighted-flow.has-main-alignment
   > .report-layout-group:not(.uses-space) {
   flex: 0 0 auto !important;
 }
@@ -104,6 +114,7 @@ function wantsSpace(node: ReportLayoutNode): boolean {
   flex-direction: row;
 }
 .is-vertical {
+  flex-wrap:nowrap;
   flex-direction: column;
 }
 .report-layout-leaf {
@@ -124,12 +135,11 @@ function wantsSpace(node: ReportLayoutNode): boolean {
   align-self: stretch;
 }
 
-@media (max-width: 700px) {
-  .is-horizontal {
-    flex-direction: column;
-  }
-  .is-horizontal > :not(.uses-space) {
-    flex: 0 0 auto !important;
+@container (max-width: 43.75rem) {
+  .weighted-flow {flex-wrap:wrap;}
+  .weighted-flow > .report-layout-leaf, .weighted-flow > .report-layout-group {
+    flex: 0 0 100% !important;
+    width:100% !important;
   }
 }
 </style>

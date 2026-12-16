@@ -19,6 +19,18 @@ describe('报表图表', () => {
     chart.renderEcharts.mockResolvedValue(null);
   });
 
+  it('密集分类仅限制初始显示区间，保留完整数据和原始索引', async () => {
+    const rows = Array.from({length:100},(_,i)=>['分组'+i,i]);
+    const wrapper=mount(ReportChart,{props:{type:'BAR',columns:['分组','数量'],rows}});
+    await flushPromises();
+    const option=chart.renderEcharts.mock.calls.at(-1)?.[0];
+    expect(option.dataZoom[1].show).toBe(true);
+    expect(option.dataZoom[0].endValue).toBeLessThan(99);
+    expect(option.series[0].data).toHaveLength(100);
+    expect(option.tooltip.formatter({dataIndex:83,seriesIndex:0,seriesName:option.series[0].name,name:'分组83'})).toContain('数量: 83');
+    wrapper.unmount();
+  });
+
   it('柱图保留空分类和普通分类的原始数量', async () => {
     const wrapper = mount(ReportChart, { props: { type: 'BAR', columns: ['分组', '数量'], rows: [['甲', 3], [null, 2]] } });
     await flushPromises();

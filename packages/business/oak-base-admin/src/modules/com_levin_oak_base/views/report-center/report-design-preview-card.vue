@@ -82,14 +82,14 @@ const chartType = computed(() => ['BAR', 'LINE', 'PIE'].includes(props.component
 
 <template>
   <!-- 复用运行页面板和图表；示例值只用于说明样式。 -->
-  <Card class="design-preview-card" :class="[`design-tone-${(component.tone || 'NEUTRAL').toLowerCase()}`, { 'report-fit-card': !!size.height, 'report-card-auto': full && !size.height, 'design-compact': !full }]" :style="{ height: size.height, ...reportBackground(component.background, true), ...reportSpacing(effectiveSpacing(spacingDefaults, component.spacing)), '--report-title-size': reportFontSize(component.titleFontScale) }">
+  <Card class="design-preview-card" :class="[`design-tone-${(component.tone || 'NEUTRAL').toLowerCase()}`, { 'report-fit-card': !!(size.height || size.maxHeight || size.minHeight), 'report-card-auto': full && !size.height && !size.maxHeight, 'design-compact': !full }]" :style="{ height: component.heightMode==='PERCENT' && size.height ? `var(--report-assigned-height, ${size.height})` : size.height, minHeight:size.minHeight, maxHeight:size.maxHeight, ...reportBackground(component.background, true), ...reportSpacing(effectiveSpacing(spacingDefaults, component.spacing)), '--report-title-size': reportFontSize(component.titleFontScale) }">
     <CardHeader v-if="component.type !== 'DECORATION'" class="design-preview-header" :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined"><CardTitle class="design-preview-title">{{ component.title || '未命名报表' }}</CardTitle><div v-if="localParameters?.length" class="design-local-filters"><label v-for="item in localParameters" :key="item.key">{{ item.title || item.key }} <input disabled placeholder="保存后可使用" /></label></div></CardHeader>
     <CardContent class="report-content" :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined">
     <ReportDecoration v-if="component.type === 'DECORATION'" :decoration="component.decoration" />
     <div v-else-if="missingChartOutput" class="design-preview-empty">无权查看此图表所需的字段</div>
     <div v-else-if="!fields.length" class="design-preview-empty">请选择报表数据和展示字段</div>
     <div v-else-if="component.type === 'METRIC'" class="design-preview-metric">{{ metric }}</div>
-    <ReportChart v-else-if="component.type !== 'TABLE' && chartReady && chartType" :type="chartType" :columns="columns" :rows="rows" :formats="formats" :dimension-count="visibleDimensionCount" :height="size.plot" />
+    <ReportChart :pie-style="component.pieStyle" v-else-if="component.type !== 'TABLE' && chartReady && chartType" :type="chartType" :columns="columns" :rows="rows" :formats="formats" :dimension-count="visibleDimensionCount" :height="size.plot" />
     <div v-else-if="component.type !== 'TABLE'" class="design-preview-empty">请配置图表分类和数值字段</div>
     <div v-if="fields.length && (component.type === 'TABLE' || (chartReady && component.showTable))" class="design-preview-table-wrap">
       <table class="design-preview-table">

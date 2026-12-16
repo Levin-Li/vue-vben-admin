@@ -110,3 +110,7 @@ joinRules 以已登记的关系标识为键，mode 取 JOIN、SUMMARY、EXISTS �
 ## 卡片高度契约
 
 网格组件的 `heightMode` 可设为 `AUTO`（缺省）、`REM` 或 `FILL`。仅 REM 同时提供正的有限数字 `heightRem`，例如 `{"heightMode":"REM","heightRem":42.5}`。其余模式省略该字段。服务端拒绝非法组合。旧版 FIXED 网格按原卡片行高和最小高度折算为 rem，查询和预览不会重写历史版本。position.height 继续用于网格占位及画布坐标，不能写入小数 rem。自由画布仍按原坐标显示。需要配套更新服务端报表契约、实现和管理前端，先升级服务端，再启用新增高度选项。原有身份、租约、可见字段、发布权限及版本检查不变。
+
+## 布局 JSON 扩展
+
+横向容器 layoutMode 支持 WEIGHT、AUTO、WRAP，minColumnWidthRem 默认 24，maxColumns 为 1 至 12，rowGapRem、columnGapRem 为 0 至 16。节点宽度使用 widthMode，容器或组件高度使用 heightMode。模式为 AUTO、REM、PERCENT、FILL，指定值仅携带对应的 widthRem、widthPercent、heightRem 或 heightPercent，百分比大于 0 且不超过 100。可选 minWidthRem、maxWidthRem、minHeightRem、maxHeightRem 必须为正数。新模式与同轴旧尺寸互斥。仅饼图支持 pieStyle.type 为 PIE 或 DONUT，空心比例用 holePercent。上线时先更新读写这些字段的服务端，再启用新版设计器。

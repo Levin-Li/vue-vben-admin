@@ -227,3 +227,144 @@ test('独立预览跨窗口缩放时画布和卡片一起变化', async ({ page 
     await popup.close();
   }
 });
+
+test('模拟视口与相同分辨率的独立预览一致，外层缩放不改变布局', async ({
+  page,
+}) => {
+  test.setTimeout(160000);
+  const url = `${origin}/tests/e2e/fixtures/report-sample.html?responsive=1`;
+  await page.route(url, (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><div id="app"></div><script type="module" src="./report-sample.ts"></script>',
+    }),
+  );
+  await page.goto(url, { waitUntil: 'domcontentloaded' });
+  const pending = page.waitForEvent('popup');
+  await page.getByText('示例预览', { exact: true }).click({ timeout: 60000 });
+  const popup = await pending;
+  const sizes = [
+    [1366, 768],
+    [1920, 1080],
+    [2560, 1440],
+    [3440, 1440],
+    [3840, 2160],
+    [5120, 2880],
+    [7680, 4320],
+    [768, 1024],
+    [390, 844],
+    [844, 390],
+  ] as const;
+  const measure = () => {
+    const cards = Array.from(document.querySelectorAll('.design-preview-card'));
+    const charts = Array.from(document.querySelectorAll('canvas'));
+    return [
+      innerWidth,
+      innerHeight,
+      document.documentElement.scrollWidth,
+      getComputedStyle(document.documentElement).fontSize,
+      new Set(cards.map((c) => c.getBoundingClientRect().left)).size,
+      charts.length,
+      charts[0]?.clientWidth,
+      charts[0]?.clientHeight,
+    ];
+  };
+  const expected: (number | string | undefined)[][] = [];
+  for (const [width, height] of sizes) {
+    await popup.setViewportSize({ width, height });
+    await expect(popup.locator('canvas').first()).toBeVisible();
+    await popup.waitForTimeout(500);
+    const data = await popup.evaluate(measure);
+    console.log('popup', data.join('/'));
+    expect(data[2]).toBe(width);
+    expect(data[5]).toBe(4);
+    expected.push(data);
+  }
+  await popup.close();
+  await page.getByText('模拟预览', { exact: true }).click();
+  const frame = page.frameLocator('iframe[title="报表模拟视口"]');
+  const read = () => frame.locator('html').evaluate(measure);
+  for (const [i, [width, height]] of sizes.entries()) {
+    if (width === 844) await page.getByText('切换横竖屏').click();
+    else await page.getByLabel('模拟分辨率').selectOption(`${width}x${height}`);
+    await expect.poll(read, { timeout: 6000 }).toEqual(expected[i]);
+  }
+  await page.getByText('原始比例').click();
+  await expect.poll(read).toEqual(expected.at(-1));
+  await page.getByLabel('模拟分辨率').selectOption('custom');
+  await page.getByLabel('模拟宽度').fill('1600');
+  await page.getByLabel('模拟高度').fill('900');
+  await page.getByLabel('手动预览比例').fill('60');
+  await page.getByLabel('手动预览比例').blur();
+  await expect
+    .poll(async () => (await read()).slice(0, 2))
+    .toEqual([1600, 900]);
+  await page.getByText('全屏', { exact: true }).click();
+  await page.getByRole('button', { name: /退出(页内)?全屏/ }).click();
+  await page.getByText('关闭预览').click();
+  await page.getByText('模拟预览', { exact: true }).click();
+  await expect
+    .poll(async () => (await read()).slice(0, 2))
+    .toEqual([1600, 900]);
+});
+
+test('整页预览按所属视口拖动自由画布和网格', async ({ page }) => {
+  for (const query of ['canvas', 'height']) {
+    const url = `${origin}/tests/e2e/fixtures/report-sample.html?${query}=1`;
+    await page.route(url, (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: '<!doctype html><div id="app"></div><script type="module" src="./report-sample.ts"></script>',
+      }),
+    );
+    await page.goto(url);
+    const pending = page.waitForEvent('popup');
+    await page.getByText('示例预览', { exact: true }).click();
+    const popup = await pending;
+    await popup.setViewportSize({ width: 1920, height: 1080 });
+    const cell = popup.locator('.report-preview-cell').first();
+    await expect(cell).toBeVisible();
+    const bounds = await cell.boundingBox();
+    if (!bounds) throw new Error('未找到预览卡片');
+    const x = bounds.x + 20,
+      y = bounds.y + 20;
+    await popup.mouse.move(x, y);
+    await popup.mouse.down();
+    await popup.mouse.move(x + 10, y + 4, { steps: 3 });
+    await popup.mouse.move(
+      x + (query === 'canvas' ? 360 : 950),
+      y + (query === 'canvas' ? 44 : 0),
+      { steps: 12 },
+    );
+    await popup.mouse.up();
+    if (query === 'canvas') {
+      await expect(cell).toHaveCSS('left', '360px');
+      await expect(cell).toHaveCSS('top', '44px');
+    } else await expect(cell).toHaveCSS('grid-column-start', '7');
+    await popup.close();
+  }
+});
+
+test('定宽嵌套容器按比例和余高分配，窄屏填满项另起一行', async ({ page }) => {
+  const url = `${origin}/tests/e2e/fixtures/report-sample.html?mixed=1`;
+  await page.route(url, (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><div id="app"></div><script type="module" src="./report-sample.ts"></script>',
+    }),
+  );
+  await page.goto(url);
+  await page.getByText('模拟预览', { exact: true }).click();
+  const cards = page
+    .frameLocator('iframe[title="报表模拟视口"]')
+    .locator('.design-preview-card');
+  await expect(cards).toHaveCount(3);
+  await expect(cards.first()).toHaveCSS('height', '320px');
+  await expect(cards.nth(1)).toHaveCSS('height', '468px');
+  await expect(cards.last()).toHaveCSS('width', '1404px');
+  await page.getByLabel('模拟分辨率').selectOption('390x844');
+  await expect(cards.last()).toHaveCSS('width', '366px');
+  await expect
+    .poll(() => cards.last().evaluate((e) => e.getBoundingClientRect().top))
+    .toBeGreaterThan(800);
+});

@@ -48,7 +48,7 @@ const current = ref<ReportManagementInfo>();
 const unregisterViewBlocker = registerReportTenantViewBlocker(() => !!current.value);
 const catalog = ref<ReportSourceCatalog>({ sources: [], conditionSources: [], relations: [] });
 const design = ref<ReportPageDesign>(newReportDesign('新报表'));
-const designEditor = ref<{ isEditing?:()=>boolean; prepareSharedSource: (dataset: ReportDataset) => Promise<boolean>; openDesignPreview: () => void; catalogFor: (dataset?: ReportDataset) => ReportSourceCatalog }>();
+const designEditor = ref<{ isEditing?:()=>boolean; prepareSharedSource: (dataset: ReportDataset) => Promise<boolean>; openSimulator: (owner?: unknown) => void; openDesignPreview: () => void; catalogFor: (dataset?: ReportDataset) => ReportSourceCatalog }>();
 const loading = ref(false);
 const saving = ref(false);
 const readonly = ref(true);
@@ -514,6 +514,7 @@ onBeforeUnmount(() => { unregisterViewBlocker(); inactive = true; generation += 
             : '本次保存被拒绝，修改已保留。请检查报表配置和设计权限，再点保存设计。'" />
         <div v-if="current" class="report-designer-actions">
           <Button @click="designEditor?.openDesignPreview()">预览整张报表（示例数据）</Button>
+          <Button @click="designEditor?.openSimulator(user.userInfo?.id)">分辨率模拟预览</Button>
           <Button :disabled="!canChangeHistory || cursor<1" @click="travel(-1)">撤销</Button>
           <Button :disabled="!canChangeHistory || cursor+1>=history.length" @click="travel(1)">重做</Button>
           <Button v-if="canPreview && !readonly" :disabled="!canChangeHistory" @click="workingPreview">预览当前设计</Button>

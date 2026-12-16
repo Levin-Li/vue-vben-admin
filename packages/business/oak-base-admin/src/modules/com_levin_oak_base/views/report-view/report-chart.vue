@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { ReportPieStyle } from '../../api/report-definition-management-service';
+import { chartDensity,pieGeometry } from './report-chart-geometry';
 import type { EchartsUIType } from '@vben/runtime/plugins/echarts';
 
 import type { ReportNumberFormat } from './report-number-format';
@@ -19,6 +21,7 @@ const props = withDefaults(
     dimensionCount?: number;
     formats?: ReportNumberFormat[];
     height?: string;
+    pieStyle?: ReportPieStyle;
     rows: unknown[][];
     type: 'BAR' | 'LINE' | 'PIE';
   }>(),
@@ -51,6 +54,7 @@ onMounted(() => {
 const chartRef = ref<EchartsUIType>();
 // 紧凑高度减少刻度数量，避免最小绘图区的纵轴标签重叠。
 const plotHeight = ref(0);
+const plotWidth = ref(0);
 watch(chartRef, (target, _, cleanup) => {
   const element = (target as { $el?: HTMLElement } | undefined)?.$el;
   const view = element?.ownerDocument.defaultView;
@@ -59,6 +63,7 @@ watch(chartRef, (target, _, cleanup) => {
   const observer = new view.ResizeObserver(([entry]) => {
     if (!entry || !entry.contentRect.height || !entry.contentRect.width) return;
     plotHeight.value = entry.contentRect.height;
+    plotWidth.value = entry.contentRect.width;
     if (view !== window) resize();
   });
   observer.observe(element);
@@ -142,7 +147,7 @@ onBeforeUnmount(() => {
 });
 
 watch(
-  [data, chartRef, () => props.paints, rootSize, plotHeight],
+  [data, chartRef, () => props.paints, rootSize, plotHeight, plotWidth, () => props.pieStyle?.type, () => props.pieStyle?.holePercent],
   ([value, target, paints, root, height], previous) => {
     const current = ++revision;
     if ('error' in value || !target) {
@@ -168,6 +173,16 @@ watch(
       return {itemStyle:{color},label:{...textStyle,show:true,color:paint.color||undefined,fontWeight:paint.bold?700:400,
         formatter:(point:{value?:unknown;name?:string})=>(paint.icon||'')+(props.type==='PIE'?safeLabel(point.name)+' ':'')+safeLabel(point.value)}};
     }
+    const width=plotWidth.value||root*32;
+    const availableHeight=height||root*16.25;
+    const probe=remProbe.value;
+    const view=probe?.ownerDocument.defaultView;
+    const context=view?.CanvasRenderingContext2D && probe?.ownerDocument.createElement('canvas').getContext('2d');
+    if(context && probe) context.font=`${view.getComputedStyle(probe).fontSize} sans-serif`;
+    const label=categories.reduce((max,name)=>Math.max(max,context?.measureText(safeLabel(name,20)).width??String(name).length*textStyle.fontSize),0);
+    const pie=pieGeometry(width,availableHeight,root,label,categories.length,props.pieStyle?.type==='PIE'?0:props.pieStyle?.holePercent??60);
+    const density=chartDensity(width,availableHeight,root,categories.length,label,value.series.length);
+    const zoomHeight=Math.min(1.35*root,availableHeight*.14);
     const option =
       props.type === 'PIE'
         ? {
@@ -178,12 +193,13 @@ watch(
               textStyle: tooltipStyle,
               formatter: tooltip,
             },
-            legend: { ...legendSize, textStyle, bottom: '2%', left: 'center' },
+            legend: { ...legendSize, textStyle, type:'scroll' as const,bottom: 0, left: 'center', width:'94%' },
             series: [
               {
                 type: 'pie' as const,
                 stillShowZeroSum: false,
-                radius: ['34%', '50%'],
+                radius: [pie.inner,pie.outer],
+                center:['50%',pie.center],
                 avoidLabelOverlap: true,
                 itemStyle: { borderRadius: root / 2, borderWidth: 2 },
                 // 标签只使用清理后的纯文本，长名称和拥挤标签保持可读。
@@ -191,6 +207,7 @@ watch(
                   ...textStyle,
                   show: true,
                   position: 'outside' as const,
+                  width:pie.labelWidth,overflow:'truncate' as const,
                   formatter: (item: { name?: unknown; percent?: unknown }) => {
                     const percent = Number(item.percent);
                     return `${safeLabel(item.name, 20)}\n${Number.isFinite(percent) ? percent : 0}%`;
@@ -215,16 +232,20 @@ watch(
               formatter: tooltip,
             },
             legend: { ...legendSize, textStyle, top: 0, left: 0, type: 'scroll' as const },
+            dataZoom: [
+              {type:'inside' as const,disabled:!density.zoom,zoomOnMouseWheel:'ctrl' as const,moveOnMouseMove:true,startValue:0,endValue:Math.max(0,density.visible-1)},
+              {type:'slider' as const,show:density.zoom,bottom:0,height:zoomHeight,showDetail:false,brushSelect:false},
+            ],
             grid: {
               left: '3%',
               right: '3%',
               top: Math.max(2 * root, height * 0.16),
-              bottom: '6%',
+              bottom: density.zoom?zoomHeight+root*.5:'6%',
               containLabel: true,
             },
             xAxis: {
               type: 'category' as const,
-              axisLabel: { ...textStyle, hideOverlap: true },
+              axisLabel: { ...textStyle, hideOverlap: true,rotate:density.rotate,interval:density.interval,width:density.textWidth,overflow:'truncate' as const },
               data: value.categories,
               boundaryGap: props.type === 'BAR',
             },
@@ -237,8 +258,8 @@ watch(
               name: multiData.value && !('error' in multiData.value) ? multiData.value.series[index]?.name : props.columns[index + 1],
               type: props.type === 'BAR' ? ('bar' as const) : ('line' as const),
               ...(props.type === 'LINE'
-                ? { smooth: true, symbolSize: root * 7 / 16 }
-                : { barMaxWidth: root * 3 }),
+                ? { smooth: true, symbolSize: density.symbol }
+                : { barMaxWidth: density.barWidth }),
               data: values.map((v,i)=>{
                 const paint=pointStyle(i,index);
                 return paint && v!=null ? {value:v,...paint}:v;
@@ -262,7 +283,7 @@ watch(
 </script>
 
 <template>
-  <span ref="remProbe" aria-hidden="true" style="position: absolute; width: 1rem; height: 0; visibility: hidden"></span>
+  <span ref="remProbe" aria-hidden="true" style="position: absolute; width: 1rem; height: 0; font-size: 0.75rem; visibility: hidden"></span>
   <div v-if="type === 'PIE' && columns.length > 2" class="report-chart-metrics" role="group" aria-label="饼图统计指标">
     <button v-for="(column, index) in columns.slice(1)" :key="index" type="button" :aria-pressed="pieMetric === index + 1" @click="pieMetric = index + 1">{{ column }}</button>
   </div>

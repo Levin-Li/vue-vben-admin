@@ -903,6 +903,17 @@ test('本地示例报表设计器与独立预览窗口', async ({ page }) => {
     );
     console.log('PREVIEW', JSON.stringify({ mode, width, z, out }));
     expect.soft(out).toBeLessThanOrEqual(1);
+    await preview.setViewportSize({width,height:width*9/16});
+    await expect(preview.locator('html')).toHaveCSS('zoom',String(z));
     await preview.close();
+    await page.getByText('模拟预览',{exact:true}).click();
+    const frame=page.frameLocator('iframe[title="报表模拟视口"]');
+    await page.getByLabel('模拟分辨率').selectOption('follow');
+    await expect(frame.locator('html')).toHaveCSS('zoom',String(z));
+    await page.getByLabel('模拟分辨率').selectOption('1920x1080');
+    await expect(frame.locator('html')).toHaveCSS('zoom','1');
+    await page.getByText('原始比例').click();
+    await expect.poll(async()=> (await page.locator('iframe[title="报表模拟视口"]').boundingBox())?.width).toBeCloseTo(1920,0);
+    await page.getByText('关闭预览').click();
   }
 });

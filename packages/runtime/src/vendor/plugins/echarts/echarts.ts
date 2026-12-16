@@ -17,6 +17,7 @@ import {
   // 数据集组件
   DatasetComponent,
   GridComponent,
+  DataZoomComponent,
   LegendComponent,
   TitleComponent,
   ToolboxComponent,
@@ -52,6 +53,7 @@ echarts.use([
   LabelLayout,
   UniversalTransition,
   CanvasRenderer,
+  DataZoomComponent,
   LegendComponent,
   ToolboxComponent,
 ]);

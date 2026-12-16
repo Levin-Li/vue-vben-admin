@@ -129,3 +129,7 @@ createReportRuntime 让组件查询与导出共用四个并发位置。服务端
 模块初始化时通过 reportSkills 注册 report.catalog、find、create 和 edit。agent-report-design 调用设计器构造与校验函数，普通网格可追加一个数据集与图表。虚拟光标由助手等待 present 阶段完成，业务页面提供输入、滑块和点击目标，取消或切换身份清除临时预览。新增设计的字段校验错误允许模型修正一次。编辑时检查目标、组织、租户视角、版本和租约，不接收模型传入的整份设计。创建沿用当前身份的 create 接口，不能指定其他租户。
 
 确认后核验草稿结构和版本，释放编辑租约。使用 previewPage 和 previewQuery 读取目标图表，仅回传预览行数，不发送查询明细。支持普通内置数据源，不支持外部或共享数据集、跨源关联生成和自动发布。无需数据库迁移。验证方法见[助手操作指南](ai-agent-business.md#用虚拟光标创建和调整报表)。
+
+## 响应式报表实现
+
+ReportDesignValidator 校验设计 JSON，ReportRuntimeProjection 和 ReportDatasetRuntime 投影运行字段，无新增表。report-responsive.ts 生成 CSS Grid 或 Flex 布局，ReportSurface 与 ReportLayoutBranch 传递可用高度。report-chart-geometry.ts 按绘图区和标签计算图形几何。report-viewport.ts 将主题、根字号偏好及界面缩放选择同步给独立窗口或同源空白 iframe。模拟器不模拟设备像素比、触摸事件或系统字体。rem-layout.spec.ts 使用 Chrome 对照独立预览和模拟文档，覆盖七档桌面、平板及手机横竖屏。

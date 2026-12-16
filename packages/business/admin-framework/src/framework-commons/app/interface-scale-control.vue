@@ -171,6 +171,7 @@ function updateScale() {
   const scale = resolveInterfaceScale(requested, width, height);
   if (currentScale.value !== scale) currentScale.value = scale;
   const root = document.documentElement;
+  if (root.dataset.adminScaleChoice !== requested) root.dataset.adminScaleChoice = requested;
   // 即使生效倍率都是 100%，自定义和自动也不能叠加根字号增长。
   const adaptive = preference.value.mode === 'off';
   const modeChanged = root.hasAttribute('data-admin-rem-adaptive') !== adaptive;
@@ -259,6 +260,7 @@ watch(
 );
 onMounted(() => window.addEventListener('resize', onResize));
 onBeforeUnmount(() => {
+  delete document.documentElement.dataset.adminScaleChoice;
   window.removeEventListener('resize', onResize);
   if (resizeTimer !== undefined) clearTimeout(resizeTimer);
   if (pendingFrame !== undefined) window.cancelAnimationFrame(pendingFrame);

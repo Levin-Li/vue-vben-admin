@@ -1551,6 +1551,12 @@ describe('报表可视化设计器', () => {
     await canvas.trigger('drop', { clientX: 350, clientY: 460 });
     expect(component.position.x).toBe(270);
     expect(component.position.y).toBe(300);
+    Object.defineProperty(canvas.element, 'offsetWidth', { value: 500, configurable: true });
+    vi.spyOn(canvas.element, 'getBoundingClientRect').mockReturnValue({ left: 100, top: 200, width: 1000 } as DOMRect);
+    await card.trigger('dragstart', { clientX: 150, clientY: 260 });
+    await canvas.trigger('drop', { clientX: 350, clientY: 460 });
+    expect(component.position.x).toBe(155);
+    expect(component.position.y).toBe(180);
     wrapper.unmount();
   });
   it('时间筛选项可指定范围开始或结束', async () => {

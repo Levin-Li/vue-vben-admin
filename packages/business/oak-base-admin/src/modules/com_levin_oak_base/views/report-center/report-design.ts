@@ -697,6 +697,10 @@ export function validateReportDesign(
     }
     if (component.titleFontScale != null && !validFontScale(component.titleFontScale))
       errors.push(`组件 ${component.title} 的标题字号倍率无效`);
+    const pie = component.pieStyle;
+    if (pie && (component.type !== 'PIE' || !['PIE','DONUT'].includes(pie.type) ||
+        (pie.holePercent != null && (!Number.isFinite(pie.holePercent) || pie.holePercent < 0 || pie.holePercent > 90))))
+      errors.push(`组件 ${component.title} 的饼图样式无效`);
     if (!validHeight(component))
       errors.push(`组件 ${component.title} 的高度模式无效`);
     const position = component.position;

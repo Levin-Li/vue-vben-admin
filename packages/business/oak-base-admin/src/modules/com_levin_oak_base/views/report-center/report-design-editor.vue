@@ -42,6 +42,8 @@ import ReportPrintEditor from './report-print-editor.vue';
 import ReportFormatEditor from './report-format-editor.vue';
 import ReportInteractionEditor from './report-interaction-editor.vue';
 import ReportProjectionEditor from './report-projection-editor.vue';
+import ReportViewport from './report-viewport.vue';
+import { mountReportViewport } from './report-viewport';
 import ReportSurface from '../report-view/report-surface.vue';
 import ReportExternalDatasetPicker from './report-external-dataset-picker.vue';
 import ReportExternalRelationEditor from './report-external-relation-editor.vue';
@@ -275,31 +277,23 @@ function dropOnPreview(event: DragEvent, id: string) {
   event.stopPropagation();
   onDrop(design.value.components.findIndex(item => item.id === id));
 }
+const simulatorOpen = ref(false);
+const simulatorOwner = ref<string>();
+function openSimulator(owner?: unknown) {
+  previewWindow?.close();
+  previewWindow = null;
+  previewTarget.value = undefined;
+  simulatorOwner.value = owner == null ? undefined : String(owner);
+  simulatorOpen.value = true;
+}
 function openDesignPreview() {
+  if (simulatorOpen.value) return;
   if (previewWindow && !previewWindow.closed) { previewWindow.focus(); return; }
   const popup = window.open('', '_blank', 'popup,width=1200,height=850');
   if (!popup) { message.warning('预览窗口被浏览器拦截，请允许弹出窗口后重试'); return; }
   previewWindow = popup;
   popup.document.title = '报表设计预览';
-  const source = document.documentElement;
-  const root = popup.document.documentElement;
-  // 预览窗口有自己的视口，复制偏好参数，让 CSS 按预览窗口重新计算根字号。
-  const syncFont = () => {
-    root.className = source.className;
-    root.toggleAttribute('data-admin-rem-adaptive', source.hasAttribute('data-admin-rem-adaptive'));
-    for (const key of ['--font-size-base', '--rem-growth', '--rem-max']) {
-      root.style.setProperty(key, source.style.getPropertyValue(key));
-    }
-  };
-  syncFont();
-  const observer = new MutationObserver(syncFont);
-  observer.observe(source, { attributes: true, attributeFilter: ['class', 'style', 'data-admin-rem-adaptive'] });
-  popup.addEventListener('pagehide', () => observer.disconnect(), { once: true });
-  document.querySelectorAll('style, link[rel="stylesheet"]').forEach((style) => popup.document.head.appendChild(style.cloneNode(true)));
-  popup.document.body.style.margin = '1rem';
-  const target = popup.document.createElement('div');
-  popup.document.body.appendChild(target);
-  previewTarget.value = target;
+  previewTarget.value = mountReportViewport(popup).target;
   popup.addEventListener('beforeunload', () => {
     if (previewWindow === popup) { previewTarget.value = undefined; previewWindow = null; }
   }, { once: true });
@@ -320,7 +314,7 @@ async function prepareSharedSource(dataset: ReportDataset) {
       fields.some((candidate) => candidate.source === field.source && candidate.id === field.name));
 }
 
-defineExpose({ isEditing:()=>!!(editingChart.value || editingDataset.value || editingFilter.value), openDesignPreview, openDataset, catalogFor, prepareSharedSource, isDatasetEditing: () => !!editingDataset.value });
+defineExpose({ isEditing:()=>!!(editingChart.value || editingDataset.value || editingFilter.value), openSimulator, openDesignPreview, openDataset, catalogFor, prepareSharedSource, isDatasetEditing: () => !!editingDataset.value });
 const backgroundError = ref('');
 let imageRevision = 0;
 const backgroundStyle = computed(() => ({
@@ -1113,7 +1107,7 @@ function copyDataset(index: number) {
             class="w-32"
             aria-label="图表高度"
             placeholder="自动高度"
-            :options="[{ label: '自动高度', value: 'AUTO' }, { label: '指定高度 (rem)', value: 'REM' }, { label: '填满父容器', value: 'FILL' }]"
+            :options="[{ label: '自动高度', value: 'AUTO' }, { label: '指定高度 (rem)', value: 'REM' }, { label: '百分比高度', value: 'PERCENT' }, { label: '填满父容器', value: 'FILL' }]"
           /><Select
             :value="component.tone || 'NEUTRAL'"
             :disabled="disabled"
@@ -1182,7 +1176,18 @@ function copyDataset(index: number) {
           rem
           <span class="text-muted-foreground text-xs">包含标题、筛选和内边距，空间不足时卡片内滚动</span>
         </label>
-        <p v-else-if="component.heightMode === 'FILL'" class="text-muted-foreground text-xs">占用父容器剩余高度。未设置父容器高度时，按自动高度显示。</p>
+        <label v-else-if="component.heightMode === 'PERCENT'">父容器高度 (%)
+          <InputNumber v-model:value="component.heightPercent" aria-label="高度百分比" :min="0.01" :max="100" :disabled="disabled"/>
+        </label>
+        <small v-if="component.heightMode === 'FILL'||component.heightMode === 'PERCENT'">父容器未指定高度时，按自动高度显示。</small>
+        <div v-if="design.layout==='GRID'" class="flex flex-wrap gap-3">
+          <label>最小高度 (rem) <InputNumber v-model:value="component.minHeightRem" :disabled="disabled" :min="0.01" placeholder="不限" aria-label="图表最小高度"/></label>
+          <label>最大高度 (rem) <InputNumber v-model:value="component.maxHeightRem" :disabled="disabled" :min="0.01" placeholder="不限" aria-label="图表最大高度"/></label>
+        </div>
+        <div v-if="component.type==='PIE'" class="flex flex-wrap items-center gap-3">
+          <label>饼图样式 <Select :value="component.pieStyle?.type??'DONUT'" class="w-28" aria-label="饼图样式" :disabled="disabled" :options="[{label:'普通饼图',value:'PIE'},{label:'环形图',value:'DONUT'}]" @change="v=>component.pieStyle={type:v==='PIE'?'PIE':'DONUT'}"/></label>
+          <label v-if="component.pieStyle?.type!=='PIE'">空心比例 (%) <InputNumber :value="component.pieStyle?.holePercent??60" aria-label="空心比例" :min="0" :max="90" :disabled="disabled" @change="v=>component.pieStyle={type:'DONUT',holePercent:typeof v==='number'?v:60}"/></label>
+        </div>
       </div>
       </Modal>
     </div>
@@ -1210,6 +1215,7 @@ function copyDataset(index: number) {
     </section>
     </div>
     <!-- 预览只使用示例数据；拖动卡片直接更新草稿布局。 -->
+    <ReportViewport v-if="simulatorOpen" :owner="simulatorOwner" @ready="previewTarget=$event" @close="previewTarget=undefined; simulatorOpen=false" />
     <Teleport :to="previewTarget || 'body'" :disabled="!previewTarget">
     <section :key="previewTarget ? 'window' : 'inline'" v-show="previewTarget" class="report-design-preview bg-card">
       <h3 class="mb-2 font-semibold">整张报表预览</h3>

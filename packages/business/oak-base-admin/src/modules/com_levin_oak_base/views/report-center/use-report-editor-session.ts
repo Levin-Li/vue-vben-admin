@@ -124,6 +124,7 @@ export function useReportEditorSession(
     if(type==='DECORATION'){delete chart.printOptions;delete chart.formatRules;}
     delete chart.pivot;
     chart.type = type;
+    if (type !== 'PIE') delete chart.pieStyle;
     if (type === 'DECORATION') {
       design.value.parameters = design.value.parameters.filter((item) => item.owner !== chart.id);
       chart.decoration = { direction: 'HORIZONTAL', align: 'CENTER', gap: 8, items: [] };

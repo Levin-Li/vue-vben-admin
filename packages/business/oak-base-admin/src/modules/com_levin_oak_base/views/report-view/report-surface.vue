@@ -11,7 +11,7 @@ import { computed } from 'vue';
 
 import ReportLayoutBranch from './report-layout-branch.vue';
 
-type Item = Pick<ReportComponent, 'heightMode' | 'id' | 'position'>;
+type Item = Pick<ReportComponent, 'heightMode' | 'heightPercent' | 'id' | 'position'>;
 const props = defineProps<{
   components: Item[];
   layout: 'CANVAS' | 'GRID';
@@ -25,11 +25,14 @@ defineSlots<{
     position?: CSSProperties;
   }): unknown;
 }>();
+const percentages = computed(() => new Map(props.components
+  .filter(item => item.heightMode === 'PERCENT' && item.heightPercent)
+  .map(item => [item.id, item.heightPercent!])));
 const fillIds = computed(
   () =>
     new Set(
       props.components
-        .filter((item) => item.heightMode === 'FILL')
+        .filter((item) => item.heightMode === 'FILL' || item.heightMode === 'PERCENT')
         .map((item) => item.id),
     ),
 );
@@ -106,13 +109,13 @@ const legacyAutoRows = computed(() => {
       :key="row.type === 'CHART' ? row.componentId : row.id"
       :node="row"
       :layout-defaults="layoutDefaults"
-      :fill-ids="fillIds"
+      :fill-ids="fillIds" :percentages="percentages"
     >
       <template #chart="params"><slot v-bind="params"></slot></template>
     </ReportLayoutBranch>
   </div>
   <div v-else-if="legacyAutoRows" class="report-legacy-rows">
-    <div v-for="row in legacyAutoRows" :key="row.y" class="report-legacy-row">
+    <div v-for="row in legacyAutoRows" :key="row.y" :data-grid-y="row.y" :data-grid-span="Math.max(...row.components.map(c=>c.position.height))" class="report-legacy-row">
       <template v-for="item in row.components" :key="item.id">
         <slot
           :component-id="item.id"
@@ -170,6 +173,20 @@ const legacyAutoRows = computed(() => {
   grid-template-columns: repeat(12, minmax(0, 1fr));
   align-items: start;
   gap: 0.75rem;
+}
+.report-grid, .report-legacy-rows {
+  container-type: inline-size;
+}
+@container (max-width: 43.75rem) {
+  .report-grid > :deep(.report-card), .report-grid > :deep(.report-preview-cell) {
+    grid-column: 1 / -1 !important;
+    grid-row: auto !important;
+  }
+  .report-legacy-row {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
 }
 @media (max-width: 700px) {
   .report-grid {
