@@ -1,3 +1,4 @@
+import {reportHint} from './report-errors';
 import {evaluateFormats} from '../report-center/report-formats';
 import { ref, onBeforeUnmount } from 'vue';
 import { downloadExcelXlsx } from '@levin/admin-framework/framework-commons/shared/crud-file-export';
@@ -16,11 +17,13 @@ export function checkBatch(response:SliceResponse,target:Target,version:string){
   return file;
 }
 export function useReportExportJob(){
+  const hint=ref<string>();
   const progress=ref(0),total=ref(0),title=ref(''),phase=ref<'running'|'packing'|'ready'|'checking'|'failed'|'cancelled'|'expired'|''>('');
   let ticket=0,worker:Worker|undefined,bytes:Uint8Array|undefined,current:Request|undefined;
   let pending:{id:string;controller:AbortController}|undefined, timer:ReturnType<typeof setTimeout>|undefined;
   let rejectWorker:(()=>void)|undefined;
   let scopeKey:string|undefined;
+  let transferId:string|undefined;
   function stop(clear=true){
     ticket++;
     if(pending){pending.controller.abort();void current?.reader.cancel(pending.id).catch(()=>{});pending=undefined;}
@@ -42,11 +45,11 @@ export function useReportExportJob(){
       worker.postMessage(data);
     });
   }
-  async function read(job:Request,index:number,size:number,serial:number){
+  async function read(job:Request,index:number,size:number,serial:number,verifyOnly=false){
     const requestId=readId(),controller=new AbortController();
     pending={id:requestId,controller};
     try {
-      const response=await job.reader.read({...job.input,requestId,pageIndex:index,pageSize:size,exporting:true},controller.signal);
+      const response=await job.reader.read({...job.input,requestId,pageIndex:index,pageSize:size,exporting:true,transferId,verifyOnly},controller.signal);
       if(serial!==ticket || response.pageIndex!==index || response.pageSize!==size)throw new Error();
       const file=checkBatch(response,job.component,job.version);
       if(scopeKey!=null && scopeKey!==response.scopeKey)throw new Error();
@@ -55,7 +58,7 @@ export function useReportExportJob(){
     } finally {if(pending?.id===requestId)pending=undefined;}
   }
   async function start(job:Request){
-    stop();current=job;
+    stop();current=job;transferId=readId();
     const serial=ticket;
     phase.value='running';total.value=0;progress.value=0;title.value=job.component.title;
     try{
@@ -78,7 +81,7 @@ export function useReportExportJob(){
       if(serial!==ticket)return;
       if(!result.bytes)throw new Error();
       bytes=result.bytes;phase.value='ready';expire();
-    }catch{if(serial===ticket){phase.value='failed';expire();}}
+    }catch(error){if(serial===ticket){hint.value=reportHint(error);phase.value='failed';expire();}}
     finally{if(serial===ticket){worker?.terminate();worker=undefined;}}
   }
   async function download(){
@@ -86,12 +89,12 @@ export function useReportExportJob(){
     const job=current,serial=ticket;
     phase.value='checking';
     try {
-      const response=await read(job,1,1,serial);
+      const response=await read(job,1,1,serial,true);
       if(response.count!==total.value || serial!==ticket || !bytes)throw new Error();
       downloadExcelXlsx(bytes,(title.value.replace(/[\\/:*?"<>|]/g,'_')||'报表')+'.xlsx');
       phase.value='ready';
-    }catch{if(serial===ticket){bytes=undefined;phase.value='failed';}}
+    }catch(error){if(serial===ticket){hint.value=reportHint(error);bytes=undefined;phase.value='failed';}}
   }
   onBeforeUnmount(()=>stop());
-  return {title,phase,progress,total,start,download,stop,retry:()=>current&&start(current)};
+  return {hint,title,phase,progress,total,start,download,stop,retry:()=>current&&start(current)};
 }

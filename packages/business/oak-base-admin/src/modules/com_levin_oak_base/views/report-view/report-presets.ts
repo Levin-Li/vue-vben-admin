@@ -45,6 +45,7 @@ export interface Preset {
 }
 export interface Collection {
   items: Preset[];
+  queryMode?:'AUTO'|'MANUAL';
   defaultId?: string;
 }
 const invalid = () =>

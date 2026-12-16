@@ -311,7 +311,11 @@ async function generate() {
     const recheck = async () => {
       if (!valid()) throw Error('已取消');
       progress.value = '正在复核打印权限';
-      await props.reader.verify?.();
+      try {
+        await props.reader.verify?.();
+      } catch {
+        throw Error('报表状态或权限已变化，请重新打开报表');
+      }
       for (const part of parts) {
         if (part.component.type === 'DECORATION') continue;
         const read = printRead(

@@ -140,8 +140,8 @@ function changeMetrics(value: string | string[]) {
     <Spin v-else :spinning="componentState?.loading || false">
       <div v-if="componentState?.cancelled" role="status">查询已取消</div>
       <div v-else-if="componentState?.versionMismatch" role="alert" class="text-destructive p-3">报表已更新，请重新打开报表。</div>
-      <div v-else-if="componentState?.error" role="alert" class="text-destructive p-3">报表加载失败或无权访问</div>
-      <div v-else-if="componentState?.missingRequired" role="status" class="text-muted-foreground p-3">请选择该图表的必填条件</div>
+      <div v-else-if="componentState?.error" role="alert" class="text-destructive p-3">{{componentState.hint||'报表加载失败或无权访问'}}</div>
+      <div v-else-if="componentState?.missingRequired" role="status" class="text-muted-foreground p-3">{{componentState.hint||'请选择该图表的必填条件'}}</div>
       <template v-else-if="result">
         <div v-if="actions.length" class="report-hint">{{indexes.includes(-1)?'请切回已配置的分组字段':'点击分组数据可'+actionLabel+(actions.some(a=>a.mode==='DRILL') && actions.some(a=>a.mode==='LINK')?'并联动筛选':'')}}</div>
         <ReportPivotTable @print-page="emit('printPage',component.id,$event)" v-if="result.pivot" :rules="component.formatRules" :output-ids="result.outputFieldIds" :action-indexes="indexes" :action-label="actionLabel" @pick="pick" :data="result.pivot" :titles="titles" :formats="formats"  :restored="restoredPivot" @change="pivotAxes=$event; if(result.pivot.interactive) emit('layoutChange',component.id,$event)" />

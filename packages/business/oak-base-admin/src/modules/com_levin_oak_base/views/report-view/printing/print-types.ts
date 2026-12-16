@@ -97,6 +97,7 @@ export type PrintSource = {
 };
 export type DataFile = NonNullable<SliceResponse['file']>;
 export type SourceData = PrintSource & {
+  transferId?: string;
   key?: string;
   total?: number;
   file: DataFile;

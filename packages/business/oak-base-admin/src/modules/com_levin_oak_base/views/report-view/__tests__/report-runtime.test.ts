@@ -418,3 +418,11 @@ it('分页不改变其他组件，参数变化回到第一页并忽略取消后�
   expect(runtime.state.components.first?.cancelled).toBe(true);
   expect(runtime.state.components.first?.result).toBeNull();
 });
+
+it('提示只显示受控原因，不暴露内部文本',async()=>{
+ const {reportHint}=await import('../report-errors');
+ expect(reportHint({response:{data:{msg:'交叉表过大，请缩小筛选范围或减少行列维度'}}})).toContain('减少维度');
+ expect(reportHint({response:{status:408}})).toContain('超时');
+ expect(reportHint({msg:'外部数据集查询不可用：内部连接地址'})).toBeUndefined();
+ expect(reportHint(Error('内部堆栈'))).toBeUndefined();
+});

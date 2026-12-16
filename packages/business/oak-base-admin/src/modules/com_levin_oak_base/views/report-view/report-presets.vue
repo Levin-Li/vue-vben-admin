@@ -19,10 +19,12 @@ const service = async () =>
 
 const props = defineProps<{
   code: string;
+  pending?:boolean;
   page: ReportRuntimePage;
   state: ReturnType<typeof createReportRuntime>['state'];
   apply: (s?: Snapshot) => void;
 }>();
+const emit=defineEmits<{mode:[value:'AUTO'|'MANUAL'|undefined]}>();
 const category = '报表筛选方案';
 const collection = ref<Collection>({ items: [] });
 const current = ref('');
@@ -56,6 +58,7 @@ async function read() {
   )) as {
     items?: {
       code: string;
+  pending?:boolean;
       id: string;
       optimisticLock: number;
       valueContent: string;
@@ -84,7 +87,9 @@ async function read() {
     throw Error();
   if (stored.defaultId && !stored.items.some((p) => p.id === stored.defaultId))
     throw Error();
+  if(stored.queryMode!==undefined&&!['AUTO','MANUAL'].includes(stored.queryMode))throw Error();
   collection.value = stored;
+  emit('mode',stored.queryMode);
   record = item && { id: item.id, optimisticLock: item.optimisticLock };
   loaded.value = true;
 }
@@ -121,7 +126,7 @@ async function save(next: Collection) {
     const settings = await service();
     if (!active) return false;
     const valueContent = JSON.stringify(next);
-    if (!next.items.length && record) await settings.delete({ id: record.id });
+    if (!next.items.length && !next.queryMode && record) await settings.delete({ id: record.id });
     else if (record) await settings.update({ ...record, valueContent });
     else
       await settings.create({
@@ -146,7 +151,14 @@ async function save(next: Collection) {
     busy.value = false;
   }
 }
+async function setMode(e:Event) {
+  const value=(e.target as HTMLSelectElement).value;
+  const next=copy(collection.value);
+  if(value==='AUTO'||value==='MANUAL')next.queryMode=value;else delete next.queryMode;
+  if(!await save(next))(e.target as HTMLSelectElement).value=collection.value.queryMode??'';
+}
 function open(mode: 'new' | 'rename' | 'update', item?: Preset) {
+  if(props.pending&&mode!=='rename')return void message.warning('请先应用筛选条件');
   if (mode === 'rename') manage.value = false;
   editing.value = mode;
   editId.value = item?.id ?? '';
@@ -234,6 +246,12 @@ function preview(period: Period, type: string) {
 </script>
 <template>
   <div class="presets">
+    <label v-if="page.parameters.length||page.components.some(c=>c.localParameters?.length)">查询方式
+      <select aria-label="个人查询方式" :value="collection.queryMode??''" :disabled="busy||!loaded" @change="setMode">
+        <option value="">跟随报表（{{page.filterLayout?.queryMode==='MANUAL'?'手动':'自动'}}）</option>
+        <option value="AUTO">自动查询</option><option value="MANUAL">手动查询</option>
+      </select>
+    </label>
     <strong>我的筛选方案</strong>
     <select
       aria-label="我的筛选方案"

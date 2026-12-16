@@ -1,3 +1,4 @@
+import {reportHint} from '../report-errors';
 import { readId, type ReportReader } from '../report-runtime';
 import { checkBatch } from '../use-report-export-job';
 import type {
@@ -20,7 +21,7 @@ export function printRead(
   function active() {
     if (signal.aborted) throw Error('打印已取消');
   }
-  async function read(source: PrintSource, index: number, size: number) {
+  async function read(source: PrintSource, index: number, size: number, transferId:string, currentOnly:boolean, verifyOnly=false) {
     active();
     const requestId = readId();
     const abort = () => void reader.cancel(requestId).catch(() => {});
@@ -31,13 +32,13 @@ export function printRead(
           componentId: source.component.id,
           parameters: source.params,
           selection: source.selection,
-          exporting: true,
+          exporting: true, transferId, currentOnly, verifyOnly,
           pageIndex: index,
           pageSize: size,
           requestId,
         },
         signal,
-      );
+      ).catch(error=>{throw Error(reportHint(error)??'打印数据不可用，请核对筛选条件和权限');});
       active();
       const { component: c } = source;
       const file = response.file;
@@ -50,7 +51,7 @@ export function printRead(
         throw invalid();
       if (source.result?.pivot) {
         if (
-          !file.pivot ||
+          (!verifyOnly && !file.pivot) ||
           file.snapshotId !== version ||
           JSON.stringify(file.outputFieldIds) !==
             JSON.stringify(c.outputFieldIds) ||
@@ -85,7 +86,8 @@ export function printRead(
       current && !pivot ? (source.result.stats?.pageSize ?? 100) : 500;
     const start = current && !pivot ? (source.result.stats?.pageIndex ?? 1) : 1;
     progress('读取 ' + c.title);
-    const first = await read(source, start, size);
+    const transferId=readId();
+    const first = await read(source, start, size,transferId,current);
     const { file, total, key } = first;
     const all: unknown[][] = [];
     function append(part: DataFile, page: number) {
@@ -106,7 +108,7 @@ export function printRead(
     if (!current && !pivot)
       for (let index = 2; all.length < total; index++) {
         progress('读取 ' + c.title + ' · ' + all.length + ' / ' + total);
-        const batch = await read(source, index, size);
+        const batch = await read(source, index, size,transferId,current);
         if (batch.key !== key || batch.total !== total) throw invalid();
         append(batch.file, index);
       }
@@ -114,18 +116,19 @@ export function printRead(
       ...source,
       result: undefined,
       options,
-      current,
+      current,transferId,
       key,
       total,
       file: { ...file, rows: all },
     };
   }
   async function confirm(data: SourceData) {
-    const fresh = await read({ ...data, result: data.file }, 1, 1);
+    if(!data.transferId)throw invalid();
+    const fresh = await read({ ...data, result: data.file }, 1, 1,data.transferId,data.current,true);
     if (
       fresh.total !== data.total ||
       fresh.key !== data.key ||
-      (data.file.pivot &&
+      (data.file.pivot && fresh.file.pivot &&
         JSON.stringify(fresh.file.pivot) !== JSON.stringify(data.file.pivot))
     )
       throw invalid();

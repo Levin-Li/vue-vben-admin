@@ -173,10 +173,18 @@ describe('报表运行页面', () => {
     await flushPromises();
     expect(query).toHaveBeenCalledWith('one', { user: 'actor-1' });
     const input = wrapper.get('input[aria-label="用户"]');
+    vi.useFakeTimers();
+    query.mockClear();
+    await input.setValue('actor');
     await input.setValue('actor-2');
+    await vi.advanceTimersByTimeAsync(499);
+    expect(query).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
     await flushPromises();
     expect(query).toHaveBeenLastCalledWith('two', { user: 'actor-2' });
     await input.setValue('');
+    await vi.advanceTimersByTimeAsync(500);
+    vi.useRealTimers();
     await flushPromises();
     expect(query).toHaveBeenLastCalledWith('two', {});
     wrapper.unmount();
@@ -882,4 +890,18 @@ it('指标卡使用原始数值判断并显示图标、文字和背景',async()=
  expect(metric.text()).toContain('⚠-10');
  expect(metric.attributes('style')).toContain('background');
  wrapper.unmount();
+});
+
+it('手动查询只在应用时提交完整筛选，离开页面丢弃待执行输入',async()=>{
+  const config:ReportRuntimePage={...page,filterLayout:{direction:'VERTICAL',label:'TITLE',queryMode:'MANUAL'},
+    parameters:[{key:'key',title:'关键字',type:'TEXT',required:false,requiredForAll:false}]};
+  const query=vi.fn(async()=>({rows:[],hasMore:false}));
+  const wrapper=mount(ReportRuntimeView,{props:{page:config,query,contextKey:'manual'},global:{stubs}});
+  await flushPromises();query.mockClear();
+  await wrapper.get('input[aria-label="关键字"]').setValue('华东');
+  expect(query).not.toHaveBeenCalled();
+  await wrapper.get('[data-apply-filters]').trigger('click');await flushPromises();
+  expect(query).toHaveBeenCalledTimes(2);
+  expect(query).toHaveBeenLastCalledWith('two',{key:'华东'});
+  wrapper.unmount();
 });

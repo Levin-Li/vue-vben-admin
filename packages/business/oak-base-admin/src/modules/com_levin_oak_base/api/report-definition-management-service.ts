@@ -236,7 +236,7 @@ export interface ReportPageDesign {
   background: { color?: string; gradient?: ReportGradient; image?: string; imageFit?: 'COVER' | 'CONTAIN' | 'STRETCH' | 'TILE'; padding?: number; mode?: 'GRADIENT' | 'IMAGE' };
   components: ReportComponent[];
   datasets: ReportDataset[];
-  filterLayout?: { label: 'TITLE' | 'PLACEHOLDER'; direction: 'VERTICAL' | 'HORIZONTAL'; flow?: 'WRAP' | 'SCROLL' };
+  filterLayout?: { label: 'TITLE' | 'PLACEHOLDER'; direction: 'VERTICAL' | 'HORIZONTAL'; flow?: 'WRAP' | 'SCROLL'; queryMode?: 'AUTO' | 'MANUAL' };
   styleDefaults?: { layout?: ReportSpacing; chart?: ReportSpacing };
   layout: 'CANVAS' | 'GRID';
   layoutRows?: ReportLayoutNode[];

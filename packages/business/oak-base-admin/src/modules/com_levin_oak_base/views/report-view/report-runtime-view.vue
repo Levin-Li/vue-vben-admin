@@ -7,7 +7,6 @@ import { computed, defineAsyncComponent, onBeforeUnmount, ref, shallowRef, watch
 
 import { UserOrgSelector } from '@levin/admin-framework';
 import { getCrudOrgLoadApi } from '@levin/admin-framework/framework-commons/shared/crud-org-selector';
-import { getApiErrorMessage } from '@levin/admin-framework/framework-commons/app/api';
 import { buildExcelXlsx, downloadExcelXlsx } from '@levin/admin-framework/framework-commons/shared/crud-file-export';
 import {
   Alert,
@@ -21,6 +20,7 @@ import {
   message,
 } from 'ant-design-vue';
 
+import {reportHint} from './report-errors';
 import { useReportExportJob } from './use-report-export-job';
 import { reportBackground } from './report-background';
 import type { PivotAxes } from '../../api/report-definition-management-service';
@@ -60,9 +60,33 @@ const orgLoadApi = computed(() => props.targetTenantId
   ? getCrudOrgLoadApi({ key: 'orgId', label: '组织' }, props.targetTenantId) : undefined);
 const runtime = shallowRef(createReportRuntime(props.page, props.query,props.reader));
 const state = computed(() => runtime.value.state);
+const draft=ref<Record<string,string>>({});
+const dirty=computed(()=>Object.keys(draft.value).length>0);
+const personalMode=ref<'AUTO'|'MANUAL'>();
+const manual=computed(()=>(personalMode.value??props.page.filterLayout?.queryMode)==='MANUAL');
+const sharedValues=computed(()=>({...state.value.parameters,...draft.value}));
+const localValues=(id:string)=>({...state.value.localParameters[id],...draft.value});
+let delay:ReturnType<typeof setTimeout>|undefined;
+function discard(){clearTimeout(delay);draft.value={};}
+function applyFilters(){
+  if(!dirty.value)return;
+  const changes=draft.value;
+  discard();
+  void runtime.value.applyFilters(changes);
+}
+function stage(key:string,value:string,type?:string){
+  job.stop();cancelExport();printJob.value=undefined;
+  draft.value[key]=value;
+  clearTimeout(delay);
+  if(!manual.value){
+    if(type==='TEXT'||type==='NUMBER')delay=setTimeout(applyFilters,500);
+    else applyFilters();
+  }
+}
+watch(manual,enabled=>{clearTimeout(delay);if(!enabled&&dirty.value)applyFilters();});
 const PrintPanel=defineAsyncComponent(()=>import('./printing/print-panel.vue'));
 const printJob=shallowRef<{sources:import('./printing/print-types').PrintSource[];target?:string;pdf:boolean}>();
-const canPrint=computed(()=>!!props.reader && !!props.exportComponent && !!props.page.snapshotId && !state.value.missingRequired);
+const canPrint=computed(()=>!dirty.value&&!!props.reader && !!props.exportComponent && !!props.page.snapshotId && !state.value.missingRequired);
 function openPrint(target?:string,pdf=false) {
  if(!canPrint.value)return;
  const sources=props.page.components.map(component=>{
@@ -99,7 +123,7 @@ function backgroundExport(){
 
 
 function openExport(component: ReportRuntimePage['components'][number], axes?:PivotAxes) {
-  if (!props.exportComponent || component.outputRestricted || state.value.missingRequired || state.value.components[component.id]?.missingRequired) return;
+  if (dirty.value || !props.exportComponent || component.outputRestricted || state.value.missingRequired || state.value.components[component.id]?.missingRequired) return;
   const selection = state.value.selections[component.id];
   const candidates = component.chartSelection ? [...component.chartSelection.dimensions, ...component.chartSelection.metrics] : [];
   const fields = selection ? [...selection.dimensions, ...selection.metrics].map((id) => candidates.find((field) => field.id === id)!) : undefined;
@@ -190,7 +214,7 @@ async function exportReport(pivotComponent?:ReportRuntimePage['components'][numb
     message.success('报表导出成功');
   } catch (error) {
     if (serial === exportGeneration) message.error(error instanceof ReportExportTextError || error instanceof Error && error.message === '报表已更新，请重新打开报表后再导出'
-      ? error.message : getApiErrorMessage(error));
+      ? error.message : reportHint(error)??'发生服务器异常');
   } finally {
     if (serial === exportGeneration) exporting.value = false;
   }
@@ -216,12 +240,14 @@ const presetGeneration=ref(0);
 const loadingPreset=ref(false);
 function applyPreset(snapshot?:Snapshot) {
   const value=snapshot?resolvePreset(props.page,snapshot):undefined;
+  discard();
   job.stop();cancelExport();showDetail.value=false;loadingPreset.value=false;
   void runtime.value.applyPreset(value);
 }
 const showDetail=ref(false);
 const detail=computed(()=>componentById.value[state.value.linked?.detail??'']);
 function interact(id:string,row:unknown[]) {
+  if(dirty.value)return void message.warning("请先应用筛选条件");
   if(!runtime.value.interact(id,row)) {
     message.warning('当前分组值为空、字段已切换或目标不可用，请重新选择');
     return;
@@ -237,22 +263,24 @@ function clearLinks() {
   void runtime.value.clearLinks();
 }
 function refreshComponent(id: string) {
+  if(dirty.value)return applyFilters();
   exportGeneration += 1;
   exporting.value = false;
   exportTarget.value = undefined;
   void runtime.value.refreshComponent(id);
 }
-function change(key: string, value: string) {
-  job.stop();
-  exportGeneration += 1; exporting.value = false; exportTarget.value = undefined;
-  void runtime.value.changeParameter({ ...state.value.parameters, [key]: value }, key);
+function change(key:string,value:string){
+  stage(key,value,props.page.parameters.find(p=>p.key===key)?.type);
 }
-function changeLocal(id: string, key: string, value: string) {
-  job.stop();
-  exportGeneration += 1; exporting.value = false; exportTarget.value = undefined;
-  void runtime.value.changeLocalParameter(id, key, value);
+function changeLocal(id:string,key:string,value:string){
+  stage(key,value,componentById.value[id]?.localParameters?.find(p=>p.key===key)?.type);
+}
+function turnPage(...args:Parameters<typeof runtime.value.turn>){
+  if(!dirty.value)void runtime.value.turn(...args);
+  else message.warning('请先应用筛选条件');
 }
 function changeSelection(id: string, selection: ReportFieldSelection) {
+  if(dirty.value)return void message.warning('请先应用筛选条件');
   job.stop();
   exportGeneration += 1; exporting.value = false; exportTarget.value = undefined;
   void runtime.value.changeSelection(id, selection);
@@ -261,7 +289,7 @@ function setOrg(key: string, value: UserOrgSelectorModelValue) {
   change(key, typeof value === 'string' ? value : '');
 }
 function rangeValue(key: string): [string, string] | undefined {
-  const values = state.value.parameters[key]?.split('/');
+  const values = sharedValues.value[key]?.split('/');
   return values?.length === 2 && values[0] && values[1] ? [values[0], values[1]] : undefined;
 }
 function setRange(key: string, value: unknown) {
@@ -324,13 +352,14 @@ watch(
     const initial = !initialized && props.initialContextKey === props.contextKey
       ? { ...defaults, ...props.initialParameters } : defaults;
     initialized = true;
+    discard(); personalMode.value=undefined;
     presetGeneration.value++;
     loadingPreset.value=!!props.presetCode;
     if(!props.presetCode)void runtime.value.refresh(initial);
   },
   { immediate: true },
 );
-onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
+onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(); });
 </script>
 
 <template>
@@ -339,8 +368,13 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
     class="report-runtime"
     :style="{ ...reportBackground(page.background), padding: `${pagePadding(page.background.padding)}px` }"
   >
-    <ReportPresets v-if="presetCode" :key="presetGeneration" :code="presetCode" :page="page" :state="state" :apply="applyPreset" />
+    <ReportPresets @mode="personalMode=$event" :pending="dirty" v-if="presetCode" :key="presetGeneration" :code="presetCode" :page="page" :state="state" :apply="applyPreset" />
     <template v-if="!loadingPreset">
+    <div v-if="manual||dirty" class="flex items-center gap-2 py-2">
+      <Button type="primary" data-apply-filters :disabled="!dirty" @click="applyFilters">应用筛选</Button>
+      <Button v-if="dirty" @click="discard">撤销修改</Button>
+      <span v-if="dirty" role="status">筛选待应用，当前仍显示上次结果</span>
+    </div>
     <div v-if="page.parameters.length" class="report-parameters" :class="{ 'is-scroll': page.filterLayout?.flow === 'SCROLL' }">
       <label v-for="parameter in page.parameters" :key="parameter.key" :class="{ 'is-horizontal': page.filterLayout?.direction === 'HORIZONTAL' && page.filterLayout?.label !== 'PLACEHOLDER' }">
         <span
@@ -354,7 +388,7 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
           v-if="parameter.type === 'ORGANIZATION'"
           :org-load-api="orgLoadApi"
           :load-on-initial-value="true"
-          :model-value="state.parameters[parameter.key] || undefined"
+          :model-value="sharedValues[parameter.key] || undefined"
           :selectable-types="['org']"
           :max-select-count="1"
           :placeholder="page.filterLayout?.label === 'PLACEHOLDER' ? (parameter.title || parameter.key) : undefined"
@@ -364,7 +398,7 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
         />
         <Radio.Group
           v-else-if="parameter.type === 'TIME_GRAIN'"
-          :value="state.parameters[parameter.key] || 'DAY'"
+          :value="sharedValues[parameter.key] || 'DAY'"
           :options="parameter.choices || []"
           :aria-label="parameter.title || parameter.key"
           option-type="button"
@@ -373,7 +407,7 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
         />
         <Select
           v-else-if="parameter.type === 'ENUM'"
-          :value="state.parameters[parameter.key] || (page.filterLayout?.label === 'PLACEHOLDER' ? undefined : '')"
+          :value="sharedValues[parameter.key] || (page.filterLayout?.label === 'PLACEHOLDER' ? undefined : '')"
           :placeholder="page.filterLayout?.label === 'PLACEHOLDER' ? (parameter.title || parameter.key) : undefined"
           :options="[{ label: '全部', value: '' }, ...(parameter.choices || [])]"
           :aria-label="parameter.title || parameter.key"
@@ -381,7 +415,7 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
         />
         <Select
           v-else-if="parameter.type === 'BOOLEAN'"
-          :value="state.parameters[parameter.key] || (page.filterLayout?.label === 'PLACEHOLDER' ? undefined : '')"
+          :value="sharedValues[parameter.key] || (page.filterLayout?.label === 'PLACEHOLDER' ? undefined : '')"
           :placeholder="page.filterLayout?.label === 'PLACEHOLDER' ? (parameter.title || parameter.key) : undefined"
           :aria-label="parameter.title || parameter.key"
           :options="[
@@ -402,7 +436,7 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
         />
         <DatePicker
           v-else-if="parameter.type === 'DATE' || parameter.type === 'DATETIME'"
-          :value="state.parameters[parameter.key] || undefined"
+          :value="sharedValues[parameter.key] || undefined"
           :show-time="parameter.type === 'DATETIME'"
           :value-format="
             parameter.type === 'DATE' ? 'YYYY-MM-DD' : 'YYYY-MM-DDTHH:mm:ss'
@@ -419,7 +453,7 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
         <Input
           v-else
           :type="parameter.type === 'NUMBER' ? 'number' : 'text'"
-          :value="state.parameters[parameter.key] || ''"
+          :value="sharedValues[parameter.key] || ''"
           :maxlength="256"
           :placeholder="page.filterLayout?.label === 'PLACEHOLDER' ? (parameter.title || parameter.key) : undefined"
           :aria-label="parameter.title || parameter.key"
@@ -428,7 +462,7 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
           "
         />
       </label>
-      <Button class="report-refresh" @click="refresh(state.parameters)">
+      <Button class="report-refresh" @click="dirty?applyFilters():refresh(state.parameters)">
         刷新
       </Button>
       <template v-if="canPrint"><Button @click="openPrint()">打印</Button><Button @click="openPrint(undefined,true)">导出 PDF</Button></template><slot name="actions"></slot>
@@ -437,11 +471,11 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
     <Alert
       v-if="state.missingRequired"
       type="info"
-      message="请选择必填条件后查看报表"
+      :message="'请选择必填条件后查看报表 · '+page.parameters.filter(p=>p.required&&!state.parameters[p.key]).map(p=>p.title||p.key).join('、')"
       show-icon
     />
     <div v-if="job.phase.value" role="status" class="bg-muted mb-3 flex flex-wrap items-center gap-3 rounded p-3">
-      <strong>{{job.title.value}}</strong><span>{{jobLabels[job.phase.value]}}</span>
+      <strong>{{job.title.value}}</strong><span>{{job.phase.value==='failed' && job.hint.value || jobLabels[job.phase.value]}}</span>
       <template v-if="job.phase.value==='running' || job.phase.value==='packing'">
         <progress :value="job.progress.value" :max="job.total.value || 1" /> {{job.progress.value}} / {{job.total.value}} 条
         <Button @click="job.stop(false)">取消导出</Button>
@@ -457,24 +491,24 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
     </div>
     <Modal v-if="detail" :open="showDetail" :title="'查看明细 · '+state.linked?.label" :footer="null" width="85%" @cancel="showDetail=false">
       <ReportRuntimeCard :printing="canPrint" @print="openPrint" @print-page="(id,value)=>state.pivotPages[id]=value" @pie-change="(id,value)=>state.pie[id]=value" :component="{...detail, interactions:[], localParameters:[],heightMode:'AUTO'}"
-        :component-state="state.components[detail.id]" :local-values="state.localParameters[detail.id] || {}"
-        layout="GRID" :missing-required="state.missingRequired" :export-enabled="!!exportComponent"
-        :paged="!!reader" @refresh="refreshComponent" @turn="runtime.turn" @cancel-query="runtime.cancel" @export="openExport"/>
+        :component-state="state.components[detail.id]" :local-values="localValues(detail.id)"
+        layout="GRID" :missing-required="state.missingRequired" :export-enabled="!!exportComponent && !dirty"
+        :paged="!!reader" @refresh="refreshComponent" @turn="turnPage" @cancel-query="runtime.cancel" @export="openExport"/>
     </Modal>
     <div v-if="page.layoutRows?.length" class="report-layout-tree">
       <ReportLayoutBranch v-for="row in page.layoutRows" :key="row.type === 'CHART' ? row.componentId : row.id" :node="row" :layout-defaults="page.styleDefaults?.layout">
         <template #chart="{ componentId }">
-          <ReportRuntimeCard :printing="canPrint" @print="openPrint" @print-page="(id,value)=>state.pivotPages[id]=value" @pie-change="(id,value)=>state.pie[id]=value" :restored-pivot="state.pivots[componentId]" @layout-change="(id,axes)=>state.pivots[id]=axes" :org-load-api="orgLoadApi" v-if="componentById[componentId]" :key="`${contextKey}:${componentId}`" :component="componentById[componentId]!" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[componentId]" :local-values="state.localParameters[componentId] || {}" :selection="state.selections[componentId]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent" @refresh="refreshComponent" :paged="!!reader" :diagnostics="reader?.diagnostics" @turn="runtime.turn" @cancel-query="runtime.cancel" @interact="interact" @export="openExport" @local-change="(key, value) => changeLocal(componentId, key, value)" @selection-change="(value) => changeSelection(componentId, value)" />
+          <ReportRuntimeCard :printing="canPrint" @print="openPrint" @print-page="(id,value)=>state.pivotPages[id]=value" @pie-change="(id,value)=>state.pie[id]=value" :restored-pivot="state.pivots[componentId]" @layout-change="(id,axes)=>state.pivots[id]=axes" :org-load-api="orgLoadApi" v-if="componentById[componentId]" :key="`${contextKey}:${componentId}`" :component="componentById[componentId]!" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[componentId]" :local-values="localValues(componentId)" :selection="state.selections[componentId]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent && !dirty" @refresh="refreshComponent" :paged="!!reader" :diagnostics="reader?.diagnostics" @turn="turnPage" @cancel-query="runtime.cancel" @interact="interact" @export="openExport" @local-change="(key, value) => changeLocal(componentId, key, value)" @selection-change="(value) => changeSelection(componentId, value)" />
         </template>
       </ReportLayoutBranch>
     </div>
     <div v-else-if="legacyAutoRows" class="report-legacy-rows">
       <div v-for="row in legacyAutoRows" :key="row.y" class="report-legacy-row">
-        <ReportRuntimeCard :printing="canPrint" @print="openPrint" @print-page="(id,value)=>state.pivotPages[id]=value" @pie-change="(id,value)=>state.pie[id]=value" :restored-pivot="state.pivots[component.id]" @layout-change="(id,axes)=>state.pivots[id]=axes" :org-load-api="orgLoadApi" v-for="component in row.components" :key="`${contextKey}:${component.id}`" :component="component" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[component.id]" :local-values="state.localParameters[component.id] || {}" :selection="state.selections[component.id]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent" :style="{ gridColumn: `${component.position.x + 1} / span ${component.position.width}` }" @refresh="refreshComponent" :paged="!!reader" :diagnostics="reader?.diagnostics" @turn="runtime.turn" @cancel-query="runtime.cancel" @interact="interact" @export="openExport" @local-change="(key, value) => changeLocal(component.id, key, value)" @selection-change="(value) => changeSelection(component.id, value)" />
+        <ReportRuntimeCard :printing="canPrint" @print="openPrint" @print-page="(id,value)=>state.pivotPages[id]=value" @pie-change="(id,value)=>state.pie[id]=value" :restored-pivot="state.pivots[component.id]" @layout-change="(id,axes)=>state.pivots[id]=axes" :org-load-api="orgLoadApi" v-for="component in row.components" :key="`${contextKey}:${component.id}`" :component="component" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[component.id]" :local-values="localValues(component.id)" :selection="state.selections[component.id]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent && !dirty" :style="{ gridColumn: `${component.position.x + 1} / span ${component.position.width}` }" @refresh="refreshComponent" :paged="!!reader" :diagnostics="reader?.diagnostics" @turn="turnPage" @cancel-query="runtime.cancel" @interact="interact" @export="openExport" @local-change="(key, value) => changeLocal(component.id, key, value)" @selection-change="(value) => changeSelection(component.id, value)" />
       </div>
     </div>
     <div v-else class="report-layout" :class="page.layout === 'GRID' ? 'report-grid' : 'report-canvas'" :style="page.layout === 'CANVAS' ? { minHeight: `${height}px` } : undefined">
-      <ReportRuntimeCard :printing="canPrint" @print="openPrint" @print-page="(id,value)=>state.pivotPages[id]=value" @pie-change="(id,value)=>state.pie[id]=value" :restored-pivot="state.pivots[component.id]" @layout-change="(id,axes)=>state.pivots[id]=axes" :org-load-api="orgLoadApi" v-for="component in page.components" :key="`${contextKey}:${component.id}`" :component="component" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[component.id]" :local-values="state.localParameters[component.id] || {}" :selection="state.selections[component.id]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent" :style="position(component)" @refresh="refreshComponent" :paged="!!reader" :diagnostics="reader?.diagnostics" @turn="runtime.turn" @cancel-query="runtime.cancel" @interact="interact" @export="openExport" @local-change="(key, value) => changeLocal(component.id, key, value)" @selection-change="(value) => changeSelection(component.id, value)" />
+      <ReportRuntimeCard :printing="canPrint" @print="openPrint" @print-page="(id,value)=>state.pivotPages[id]=value" @pie-change="(id,value)=>state.pie[id]=value" :restored-pivot="state.pivots[component.id]" @layout-change="(id,axes)=>state.pivots[id]=axes" :org-load-api="orgLoadApi" v-for="component in page.components" :key="`${contextKey}:${component.id}`" :component="component" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[component.id]" :local-values="localValues(component.id)" :selection="state.selections[component.id]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent && !dirty" :style="position(component)" @refresh="refreshComponent" :paged="!!reader" :diagnostics="reader?.diagnostics" @turn="turnPage" @cancel-query="runtime.cancel" @interact="interact" @export="openExport" @local-change="(key, value) => changeLocal(component.id, key, value)" @selection-change="(value) => changeSelection(component.id, value)" />
     </div>
     <PrintPanel v-if="printJob && reader" v-bind="printJob" :page="page" :reader="reader" :user="printUser||''" :org="printOrg||''" :org-id="printOrgId" :code="presetCode?.replace('report.filters.v1.','report.print.v1.')" @close="printJob=undefined"/>
     <Modal :open="Boolean(exportTarget)" title="选择导出字段" ok-text="导出"

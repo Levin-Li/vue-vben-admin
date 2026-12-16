@@ -7,6 +7,7 @@ import type {
 } from '../../api/report-definition-management-service';
 
 import { reactive } from 'vue';
+import { reportHint } from './report-errors';
 
 /** 运行页只需要展示元数据，不能包含数据集关联或服务端查询配置。 */
 export interface ReportRuntimePage {
@@ -28,7 +29,7 @@ export interface ReportRuntimePage {
   >;
   layout: 'CANVAS' | 'GRID';
   layoutRows?: ReportLayoutNode[];
-  filterLayout?: { label: 'TITLE' | 'PLACEHOLDER'; direction: 'VERTICAL' | 'HORIZONTAL'; flow?: 'WRAP' | 'SCROLL' };
+  filterLayout?: { label: 'TITLE' | 'PLACEHOLDER'; direction: 'VERTICAL' | 'HORIZONTAL'; flow?: 'WRAP' | 'SCROLL'; queryMode?: 'AUTO' | 'MANUAL' };
   styleDefaults?: { layout?: ReportSpacing; chart?: ReportSpacing };
   parameters: ReportParameter[];
   title: string;
@@ -65,7 +66,7 @@ export function datasetPreviewPage(page: ReportRuntimePage, saved: Pick<ReportCo
 
 export interface SliceInput {
   componentId:string; parameters:Readonly<Record<string,string>>; selection?:ReportFieldSelection;
-  pageIndex:number; pageSize:number; requestId:string; refreshId?:string; exporting?:boolean; diagnostic?:boolean;
+  pageIndex:number; pageSize:number; requestId:string; refreshId?:string; transferId?:string; currentOnly?:boolean; verifyOnly?:boolean; exporting?:boolean; diagnostic?:boolean;
 }
 export interface SliceResponse {
   result?:ReportRuntimeResult; file?:ReportRuntimeResult & {title:string;columns:string[];formats:NonNullable<ReportRuntimePage['components'][number]['formats']>};
@@ -99,6 +100,7 @@ export interface ReportFieldSelection { dimensions: string[]; metrics: string[] 
 export interface ReportComponentState {
   cancelled?:boolean;
   error: boolean;
+  hint?:string;
   versionMismatch: boolean;
   loading: boolean;
   missingRequired?: boolean;
@@ -206,7 +208,11 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     const own = state.localParameters[component.id] || {};
     if ((component.localParameters || []).some((item) => item.required && !own[item.key])
       || page.parameters.some((item) => item.required && component.parameterKeys?.includes(item.key) && !parameters[item.key])) {
-      target.missingRequired = true; return;
+      target.missingRequired = true;
+      const missing=[...(component.localParameters??[]).filter(p=>p.required&&!own[p.key]),
+        ...page.parameters.filter(p=>p.required&&component.parameterKeys?.includes(p.key)&&!parameters[p.key])];
+      target.hint='请填写必填条件 '+missing.map(p=>p.title||p.key).join('、');
+      return;
     }
     const snapshot = componentParameters(component, parameters);
     target.loading = true;
@@ -233,7 +239,13 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
         || result.rows.some((row) => !Array.isArray(row) || row.length !== result.outputFieldIds!.length));
       if ((page.snapshotId && result.snapshotId !== page.snapshotId) || fieldsChanged) target.versionMismatch = true;
       else target.result = result;
-    } catch { if (valid()) target.error = true; }
+    } catch (error) {
+      if(valid()){
+        target.error=true;
+        const hint=reportHint(error);
+        if(hint)target.hint=hint;
+      }
+    }
     finally { if (valid()) target.loading = false; }
   }
   function replace(component: ReportRuntimePage['components'][number], parameters: Readonly<Record<string, string>>,keepPage=false) {
@@ -307,6 +319,31 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     if (state.missingRequired) return;
     await Promise.all(page.components.map((component) => replace(component, snapshot)));
   }
+  async function applyFilters(changes:Record<string,string>){
+    if(disposed)return;
+    const affected=state.linked?restoreLinks():new Set<string>();
+    const shared={...state.parameters};
+    let global=false;
+    for(const [key,value] of Object.entries(changes)){
+      if(allowed.has(key)){
+        shared[key]=value;
+        if(globalKeys.has(key)||page.components.some(c=>c.parameterKeys==null))global=true;
+        for(const c of page.components)if(c.parameterKeys?.includes(key))affected.add(c.id);
+      }else{
+        const owner=page.components.find(c=>c.localParameters?.some(p=>p.key===key));
+        if(!owner)continue;
+        const next={...state.localParameters[owner.id]};
+        if(value.trim())next[key]=value;else delete next[key];
+        state.localParameters[owner.id]=next;
+        affected.add(owner.id);
+      }
+    }
+    const snapshot=sanitize(shared);
+    if(global||state.missingRequired||missing(snapshot))return refresh(snapshot);
+    state.parameters={...snapshot};
+    if(reader)refreshId=readId();
+    await reloadTargets(affected);
+  }
   /** 仅刷新使用该页面条件的组件；旧版本缺少依赖元数据时安全回退为整页刷新。 */
   async function changeParameter(parameters: Readonly<Record<string, string>>, key: string) {
     if (disposed || !allowed.has(key)) return;
@@ -349,5 +386,5 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
   }
   function dispose() { reset(); disposed = true; state.parameters = {}; state.localParameters = {}; state.selections = {}; state.missingRequired = false; }
   reset();
-  return { state, applyPreset, interact, clearLinks, turn,cancel,componentParameters, schedule, refresh, changeParameter, refreshComponent, changeLocalParameter, changeSelection, dispose };
+  return { state, applyFilters, applyPreset, interact, clearLinks, turn,cancel,componentParameters, schedule, refresh, changeParameter, refreshComponent, changeLocalParameter, changeSelection, dispose };
 }

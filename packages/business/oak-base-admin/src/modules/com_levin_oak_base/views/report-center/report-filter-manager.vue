@@ -9,12 +9,13 @@ import { acceptsParameter, bindDatasetParameter, boundPageParameter, datasetPara
 import { isReportTextContext, reportTextContextOptions } from './report-context-options';
 
 const props = defineProps<{ design: ReportPageDesign; catalog: ReportSourceCatalog; catalogForDataset?: (dataset: ReportPageDesign['datasets'][number]) => ReportSourceCatalog; disabled?: boolean }>();
-function setFilterLayout(key: 'label' | 'direction' | 'flow', value: string) {
+function setFilterLayout(key: 'label' | 'direction' | 'flow' | 'queryMode', value: string) {
   if (props.disabled) return;
   const layout: NonNullable<ReportPageDesign['filterLayout']> = props.design.filterLayout || { label: 'TITLE', direction: 'VERTICAL' };
   if (key === 'label' && (value === 'TITLE' || value === 'PLACEHOLDER')) layout.label = value;
   if (key === 'direction' && (value === 'VERTICAL' || value === 'HORIZONTAL')) layout.direction = value;
   if (key === 'flow' && (value === 'WRAP' || value === 'SCROLL')) layout.flow = value;
+  if (key==='queryMode' && (value==='AUTO' || value==='MANUAL'))layout.queryMode=value;
   props.design.filterLayout = layout;
 }
 const selecting = ref(false);
@@ -137,6 +138,7 @@ function remove(parameter: ReportParameter) {
 <template>
   <div class="filter-manager">
     <div class="filter-display-settings">
+      <span>查询方式</span><Select aria-label="默认查询方式" :value="design.filterLayout?.queryMode || 'AUTO'" :disabled="disabled" style="width:140px" :options="[{label:'自动查询',value:'AUTO'},{label:'手动查询',value:'MANUAL'}]" @change="value=>setFilterLayout('queryMode',String(value))" />
       <span>标题显示</span><Select :value="design.filterLayout?.label || 'TITLE'" :disabled="disabled" aria-label="筛选条件标题显示" style="width: 140px" :options="[{ label: '显示标题', value: 'TITLE' }, { label: '输入框提示', value: 'PLACEHOLDER' }]" @change="(value) => setFilterLayout('label', String(value))" />
       <span>标题布局</span><Select :value="design.filterLayout?.direction || 'VERTICAL'" :disabled="disabled || design.filterLayout?.label === 'PLACEHOLDER'" aria-label="筛选条件标题布局" style="width: 120px" :options="[{ label: '上下排列', value: 'VERTICAL' }, { label: '左右排列', value: 'HORIZONTAL' }]" @change="(value) => setFilterLayout('direction', String(value))" />
       <span>条件排列</span><Select :value="design.filterLayout?.flow || 'WRAP'" :disabled="disabled" aria-label="筛选条件排列方式" style="width: 120px" :options="[{ label: '自动换行', value: 'WRAP' }, { label: '横向滚动', value: 'SCROLL' }]" @change="(value) => setFilterLayout('flow', String(value))" />
