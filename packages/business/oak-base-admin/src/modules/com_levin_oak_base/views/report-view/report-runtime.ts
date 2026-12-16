@@ -16,7 +16,7 @@ export interface ReportRuntimePage {
   global?: boolean;
   background: { color?: string; gradient?: ReportGradient; image?: string; imageFit?: 'COVER' | 'CONTAIN' | 'STRETCH' | 'TILE'; padding?: number; mode?: 'GRADIENT' | 'IMAGE' };
   components: Array<
-    Pick<ReportComponent, 'printOptions' | 'formatRules' | 'interactions' | 'background' | 'heightMode' | 'id' | 'position' | 'title' | 'titleFontScale' | 'tone' | 'showTable' | 'type' | 'spacing' | 'decoration'> & {
+    Pick<ReportComponent, 'printOptions' | 'formatRules' | 'interactions' | 'background' | 'heightMode' | 'heightRem' | 'id' | 'position' | 'title' | 'titleFontScale' | 'tone' | 'showTable' | 'type' | 'spacing' | 'decoration'> & {
       columns: string[];
       outputRestricted?: boolean;
       serialQuery?: boolean;

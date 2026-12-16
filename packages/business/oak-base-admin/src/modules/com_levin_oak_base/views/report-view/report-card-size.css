@@ -1,0 +1,33 @@
+/* 卡片、内容区和加载容器逐级传递剩余空间。图形的基准高度也是最小可读高度。 */
+.report-fit-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+.report-fit-card > *,
+.report-fit-card .report-content > *,
+.report-fit-card
+  .report-content
+  > .ant-spin-nested-loading
+  > .ant-spin-container
+  > * {
+  flex-shrink: 0;
+}
+.report-fit-card > .report-content,
+.report-fit-card .report-content > .ant-spin-nested-loading,
+.report-fit-card
+  .report-content
+  > .ant-spin-nested-loading
+  > .ant-spin-container {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+.report-fit-card .report-content .report-plot {
+  flex: 1 0 7.5rem;
+  min-height: 7.5rem;
+  min-width: 0;
+}

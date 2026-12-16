@@ -41,8 +41,9 @@ const remProbe = ref<HTMLElement>();
 const rootSize = ref(16);
 let fontObserver: ResizeObserver | undefined;
 onMounted(() => {
-  if (!remProbe.value || typeof ResizeObserver === 'undefined') return;
-  fontObserver = new ResizeObserver(([entry]) => {
+  const Observer = remProbe.value?.ownerDocument.defaultView?.ResizeObserver;
+  if (!remProbe.value || !Observer) return;
+  fontObserver = new Observer(([entry]) => {
     if (entry && entry.contentRect.width > 0) rootSize.value = entry.contentRect.width;
   });
   fontObserver.observe(remProbe.value);
@@ -52,14 +53,18 @@ const chartRef = ref<EchartsUIType>();
 const plotHeight = ref(0);
 watch(chartRef, (target, _, cleanup) => {
   const element = (target as { $el?: HTMLElement } | undefined)?.$el;
-  if (!element || typeof ResizeObserver === 'undefined') return;
-  const observer = new ResizeObserver(([entry]) => {
-    if (entry && entry.contentRect.height > 0) plotHeight.value = entry.contentRect.height;
+  const view = element?.ownerDocument.defaultView;
+  if (!element || !view?.ResizeObserver) return;
+  // 跨窗口 Teleport 时主窗口的尺寸监听不会随预览窗口重排。
+  const observer = new view.ResizeObserver(([entry]) => {
+    if (!entry || !entry.contentRect.height || !entry.contentRect.width) return;
+    plotHeight.value = entry.contentRect.height;
+    if (view !== window) resize();
   });
   observer.observe(element);
   cleanup(() => observer.disconnect());
 }, { flush: 'post' });
-const { renderEcharts, clearEcharts } = useEcharts(chartRef);
+const { renderEcharts, clearEcharts, resize } = useEcharts(chartRef);
 const pieMetric = ref(1);
 watch(pieMetric,value=>emit('pieChange',value),{immediate:true});
 watch(() => [props.type, props.columns] as const, () => { pieMetric.value = 1; });
@@ -267,7 +272,7 @@ watch(
   <div v-else-if="failed" class="text-muted-foreground py-6 text-sm">
     图表暂不可用，请查看数据表。
   </div>
-  <EchartsUI v-else ref="chartRef" :height="height" />
+  <EchartsUI v-else class="report-plot" ref="chartRef" :height="height" />
 </template>
 
 <style scoped>

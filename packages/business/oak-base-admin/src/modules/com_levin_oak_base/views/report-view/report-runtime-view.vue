@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { toDesignRem } from '@levin/admin-framework/framework-commons/shared/design-scale';
-import { gridHeight } from '../report-center/report-size';
 import type { UserOrgSelectorModelValue } from '@levin/admin-framework';
 
 import type { ReportReader, ReportFieldSelection, ReportRuntimePage, ReportRuntimeQuery } from './report-runtime';
@@ -32,7 +31,7 @@ import ReportPresets from './report-presets.vue';
 import type { Snapshot } from './report-presets';
 import { resolvePreset } from './report-presets';
 import ReportRuntimeCard from './report-runtime-card.vue';
-import ReportLayoutBranch from './report-layout-branch.vue';
+import ReportSurface from './report-surface.vue';
 import { formatReportNumber } from './report-number-format';
 import { createReportRuntime } from './report-runtime';
 
@@ -221,14 +220,7 @@ async function exportReport(pivotComponent?:ReportRuntimePage['components'][numb
     if (serial === exportGeneration) exporting.value = false;
   }
 }
-const height = computed(() =>
-  Math.max(
-    240,
-    ...props.page.components.map(
-      (component) => component.position.y + component.position.height,
-    ),
-  ),
-);
+
 
 // 条件或数据版本变化后，旧导出请求不得再次下载，即使条件随后恢复原值。
 function refresh(parameters: Readonly<Record<string, string>>) {
@@ -301,43 +293,6 @@ function setRange(key: string, value: unknown) {
 function pagePadding(value: unknown) {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 999 ? value : 12;
 }
-function position(component: ReportRuntimePage['components'][number]) {
-  const { x, y, width, height: h } = component.position;
-  return props.page.layout === 'GRID'
-    ? {
-        gridColumn: `${x + 1} / span ${width}`,
-        gridRow: `${y + 1} / span ${h}`,
-        // 窄屏会变为纵向排列，保持与桌面网格一致的从上到下、从左到右顺序。
-        order: y * 12 + x,
-        ...(component.heightMode === 'FIXED' ? { maxHeight: gridHeight(h, component.type) } : {}),
-      }
-    : {
-        position: 'absolute' as const,
-        left: `${x}px`,
-        top: `${y}px`,
-        width: `${width}px`,
-        height: `${h}px`,
-      };
-}
-
-// 旧坐标只有在行间没有重叠且全部自适应时才可安全按内容收缩。
-const legacyAutoRows = computed(() => {
-  if (props.page.layout !== 'GRID' || props.page.layoutRows?.length || props.page.components.some((item) => item.heightMode === 'FIXED')) return undefined;
-  const grouped = new Map<number, ReportRuntimePage['components']>();
-  for (const component of props.page.components) {
-    const row = grouped.get(component.position.y) || [];
-    row.push(component);
-    grouped.set(component.position.y, row);
-  }
-  const rows = [...grouped.entries()].sort(([a], [b]) => a - b);
-  if (rows.some(([y, row], index) => index + 1 < rows.length && row.some((item) => y + item.position.height > rows[index + 1]![0]))) return undefined;
-  if (rows.some(([, row]) => {
-    const sorted = row.toSorted((a, b) => a.position.x - b.position.x);
-    return sorted.some((item, index) => index + 1 < sorted.length && item.position.x + item.position.width > sorted[index + 1]!.position.x);
-  })) return undefined;
-  return rows.map(([y, row]) => ({ y, components: row.toSorted((a, b) => a.position.x - b.position.x) }));
-});
-
 watch(
   () => [props.page, props.query, props.reader, props.contextKey, props.targetTenantId] as const,
   () => {
@@ -497,21 +452,11 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
         layout="GRID" :missing-required="state.missingRequired" :export-enabled="!!exportComponent && !dirty"
         :paged="!!reader" @refresh="refreshComponent" @turn="turnPage" @cancel-query="runtime.cancel" @export="openExport"/>
     </Modal>
-    <div v-if="page.layoutRows?.length" class="report-layout-tree">
-      <ReportLayoutBranch v-for="row in page.layoutRows" :key="row.type === 'CHART' ? row.componentId : row.id" :node="row" :layout-defaults="page.styleDefaults?.layout">
-        <template #chart="{ componentId }">
-          <ReportRuntimeCard :printing="canPrint" @print="openPrint" @print-page="(id,value)=>state.pivotPages[id]=value" @pie-change="(id,value)=>state.pie[id]=value" :restored-pivot="state.pivots[componentId]" @layout-change="(id,axes)=>state.pivots[id]=axes" :org-load-api="orgLoadApi" v-if="componentById[componentId]" :key="`${contextKey}:${componentId}`" :component="componentById[componentId]!" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[componentId]" :local-values="localValues(componentId)" :selection="state.selections[componentId]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent && !dirty" @refresh="refreshComponent" :paged="!!reader" :diagnostics="reader?.diagnostics" @turn="turnPage" @cancel-query="runtime.cancel" @interact="interact" @export="openExport" @local-change="(key, value) => changeLocal(componentId, key, value)" @selection-change="(value) => changeSelection(componentId, value)" />
-        </template>
-      </ReportLayoutBranch>
-    </div>
-    <div v-else-if="legacyAutoRows" class="report-legacy-rows">
-      <div v-for="row in legacyAutoRows" :key="row.y" class="report-legacy-row">
-        <ReportRuntimeCard :printing="canPrint" @print="openPrint" @print-page="(id,value)=>state.pivotPages[id]=value" @pie-change="(id,value)=>state.pie[id]=value" :restored-pivot="state.pivots[component.id]" @layout-change="(id,axes)=>state.pivots[id]=axes" :org-load-api="orgLoadApi" v-for="component in row.components" :key="`${contextKey}:${component.id}`" :component="component" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[component.id]" :local-values="localValues(component.id)" :selection="state.selections[component.id]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent && !dirty" :style="{ gridColumn: `${component.position.x + 1} / span ${component.position.width}` }" @refresh="refreshComponent" :paged="!!reader" :diagnostics="reader?.diagnostics" @turn="turnPage" @cancel-query="runtime.cancel" @interact="interact" @export="openExport" @local-change="(key, value) => changeLocal(component.id, key, value)" @selection-change="(value) => changeSelection(component.id, value)" />
-      </div>
-    </div>
-    <div v-else class="report-layout" :class="page.layout === 'GRID' ? 'report-grid' : 'report-canvas'" :style="page.layout === 'CANVAS' ? { minHeight: `${height}px` } : undefined">
-      <ReportRuntimeCard :printing="canPrint" @print="openPrint" @print-page="(id,value)=>state.pivotPages[id]=value" @pie-change="(id,value)=>state.pie[id]=value" :restored-pivot="state.pivots[component.id]" @layout-change="(id,axes)=>state.pivots[id]=axes" :org-load-api="orgLoadApi" v-for="component in page.components" :key="`${contextKey}:${component.id}`" :component="component" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[component.id]" :local-values="localValues(component.id)" :selection="state.selections[component.id]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent && !dirty" :style="position(component)" @refresh="refreshComponent" :paged="!!reader" :diagnostics="reader?.diagnostics" @turn="turnPage" @cancel-query="runtime.cancel" @interact="interact" @export="openExport" @local-change="(key, value) => changeLocal(component.id, key, value)" @selection-change="(value) => changeSelection(component.id, value)" />
-    </div>
+    <ReportSurface :components="page.components" :layout="page.layout" :layout-rows="page.layoutRows" :layout-defaults="page.styleDefaults?.layout">
+      <template #default="{ componentId, position, bounded }">
+          <ReportRuntimeCard :bounded="bounded" :style="position" :printing="canPrint" @print="openPrint" @print-page="(id,value)=>state.pivotPages[id]=value" @pie-change="(id,value)=>state.pie[id]=value" :restored-pivot="state.pivots[componentId]" @layout-change="(id,axes)=>state.pivots[id]=axes" :org-load-api="orgLoadApi" v-if="componentById[componentId]" :key="`${contextKey}:${componentId}`" :component="componentById[componentId]!" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[componentId]" :local-values="localValues(componentId)" :selection="state.selections[componentId]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent && !dirty" @refresh="refreshComponent" :paged="!!reader" :diagnostics="reader?.diagnostics" @turn="turnPage" @cancel-query="runtime.cancel" @interact="interact" @export="openExport" @local-change="(key, value) => changeLocal(componentId, key, value)" @selection-change="(value) => changeSelection(componentId, value)" />
+      </template>
+    </ReportSurface>
     <PrintPanel v-if="printJob && reader" v-bind="printJob" :page="page" :reader="reader" :user="printUser||''" :org="printOrg||''" :org-id="printOrgId" :code="presetCode?.replace('report.filters.v1.','report.print.v1.')" @close="printJob=undefined"/>
     <Modal :open="Boolean(exportTarget)" title="选择导出字段" ok-text="导出"
       :confirm-loading="exporting" @ok="exportReport()" @cancel="cancelExport">
@@ -564,31 +509,8 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
 }
 .report-actions:empty { display: none; }
 .report-actions:not(:empty) { display: flex; justify-content: flex-end; margin-bottom: 0.75rem; }
-.report-grid {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  grid-auto-rows: minmax(2.5rem, auto);
-  gap: 0.75rem;
-}
-/* 桌面按坐标跨行定位时不拉伸自适应卡片；窄屏纵向排列时恢复铺满行宽。 */
-.report-grid > :deep(.report-card-auto) { align-self: start; }
-.report-canvas {
-  position: relative;
-  overflow: auto;
-}
 .report-export-field { display: flex; justify-content: space-between; align-items: center; padding: 0.25rem 0; }
-.report-layout-tree { display: flex; flex-direction: column; gap: 0.75rem; }
-.report-legacy-rows { display: flex; flex-direction: column; gap: 0.75rem; }
-.report-legacy-row { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: start; gap: 0.75rem; }
 @media (max-width: 700px) {
-  .report-runtime {
-    padding: 1rem;
-  }
-  .report-grid {
-    display: flex;
-    flex-direction: column;
-  }
-  .report-grid > :deep(.report-card-auto) { align-self: stretch; }
-  .report-legacy-row { display: flex; flex-direction: column; align-items: stretch; }
+  .report-runtime { padding: 1rem; }
 }
 </style>

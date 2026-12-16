@@ -20,7 +20,12 @@ dataset.fields.push(
   },
   { source: 'sample', fieldId: 'count', name: 'count', aggregation: 'SUM' },
 );
-addComponent(design, dataset.id);
+const chart = addComponent(design, dataset.id);
+if (new URLSearchParams(location.search).has('height')) {
+  chart.type = 'BAR';
+  chart.heightMode = 'REM';
+  chart.heightRem = 42.5;
+}
 const editor = ref<InstanceType<typeof Editor>>();
 const catalog: InstanceType<typeof Editor>['$props']['catalog'] = {
   sources: [

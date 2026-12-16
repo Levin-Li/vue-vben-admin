@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { chartHeight as plotHeight, gridHeight } from '../report-center/report-size';
+import { cardSize } from '../report-center/report-size';
+import './report-card-size.css';
 import { reportFontSize } from '../report-center/report-font';
 import type { UserOrgSelectorLoadOrgTree } from '@levin/admin-framework';
 import type { ReportComponentState, ReportRuntimePage, ReportFieldSelection } from './report-runtime';
-import { computed, h, ref, watch } from 'vue';
+import { computed, h, ref } from 'vue';
 import { Card, CardContent, CardHeader, CardTitle } from '@vben-core/ui/shadcn';
 import { effectiveSpacing, reportSpacing } from '../report-center/report-spacing';
 import { UserOrgSelector } from '@levin/admin-framework';
@@ -18,7 +19,7 @@ import { css, evaluateFormats } from '../report-center/report-formats';
 import { formatReportCell, formatReportNumber } from './report-number-format';
 
 type Component = ReportRuntimePage['components'][number];
-const props = defineProps<{ printing?:boolean; restoredPivot?:PivotAxes; paged?:boolean; diagnostics?:boolean; orgLoadApi?: UserOrgSelectorLoadOrgTree; component: Component; componentState?: ReportComponentState; localValues: Record<string, string>; selection?: ReportFieldSelection; layout: 'GRID' | 'CANVAS'; missingRequired: boolean; exportEnabled: boolean; spacingDefaults?: Component['spacing'] }>();
+const props = defineProps<{ bounded?: boolean; printing?:boolean; restoredPivot?:PivotAxes; paged?:boolean; diagnostics?:boolean; orgLoadApi?: UserOrgSelectorLoadOrgTree; component: Component; componentState?: ReportComponentState; localValues: Record<string, string>; selection?: ReportFieldSelection; layout: 'GRID' | 'CANVAS'; missingRequired: boolean; exportEnabled: boolean; spacingDefaults?: Component['spacing'] }>();
 const emit = defineEmits<{ print:[string]; pieChange:[string,number]; printPage:[string,{start:number;size:number;closed:string[]}]; layoutChange:[string,PivotAxes]; interact:[string,unknown[]]; cancelQuery:[string]; turn:[string,number,number,boolean?]; refresh: [string]; export: [Component,PivotAxes?]; localChange: [string, string]; selectionChange: [ReportFieldSelection] }>();
 const pivotAxes=ref<PivotAxes>();
 const openData = ref<boolean>();
@@ -74,38 +75,7 @@ const columns = computed(() => titles.value.map((title, index) => ({
 const rows = computed(() => (result.value?.rows || []).map((row, index) => ({
   key: index, ...Object.fromEntries(row.map((value, column) => [`c${column}`, value ?? '—'])),
 })));
-const fixed = computed(() => props.component.heightMode === 'FIXED');
-const chartHeight = computed(() =>
-  plotHeight(props.layout, props.component.position.height, fixed.value),
-);
-const fixedHeight = computed(() => props.layout === 'GRID' && fixed.value
-  ? gridHeight(props.component.position.height, props.component.type) : undefined);
-
-// 标题折行、筛选器及内边距可能超过标准预留。用布局坐标读取，避免再次乘整页 zoom。
-const plot = ref<HTMLElement>();
-watch([plot, fixed, () => props.layout], ([el, isFixed, layout], _, cleanup) => {
-  if (!el || (!isFixed && layout === 'GRID') || typeof ResizeObserver === 'undefined') return;
-  const card = el.closest<HTMLElement>('.report-card');
-  const content = el.closest<HTMLElement>('.report-content');
-  if (!card || !content) return;
-  const measure = () => {
-    const rect = card.getBoundingClientRect();
-    if (!rect.height || !card.offsetHeight) return;
-    const scale = rect.height / card.offsetHeight;
-    const top = (el.getBoundingClientRect().top - rect.top) / scale + card.scrollTop;
-    const bottom = [card, content].reduce((value, node) => {
-      const style = getComputedStyle(node);
-      return value + parseFloat(style.paddingBottom) + parseFloat(style.borderBottomWidth);
-    }, 0);
-    el.style.setProperty('--report-chart-reserve', `${Math.ceil(top + bottom)}px`);
-  };
-  const observer = new ResizeObserver(measure);
-  observer.observe(card);
-  observer.observe(content);
-  for (const header of card.querySelectorAll('.report-card-header, .report-hint')) observer.observe(header);
-  measure();
-  cleanup(() => observer.disconnect());
-}, { flush: 'post' });
+const size = computed(() => cardSize(props.component, !!props.bounded, false, props.layout === 'CANVAS'));
 
 function rangeValue(key: string): [string, string] | undefined {
   const values = props.localValues[key]?.split('/');
@@ -134,7 +104,7 @@ function changeMetrics(value: string | string[]) {
 </script>
 
 <template>
-  <Card class="report-card" :class="[`report-tone-${(component.tone || 'NEUTRAL').toLowerCase()}`, { 'report-card-auto': layout === 'GRID' && component.heightMode !== 'FIXED' }]" :style="{ ...reportBackground(component.background, true), ...reportSpacing(effectiveSpacing(spacingDefaults, component.spacing)), height: fixedHeight, '--report-title-size': reportFontSize(component.titleFontScale) }">
+  <Card class="report-card" :class="[`report-tone-${(component.tone || 'NEUTRAL').toLowerCase()}`, { 'report-card-auto': !size.height, 'report-fit-card': !!size.height }]" :style="{ ...reportBackground(component.background, true), ...reportSpacing(effectiveSpacing(spacingDefaults, component.spacing)), height: size.height, '--report-title-size': reportFontSize(component.titleFontScale) }">
     <CardHeader v-if="component.type !== 'DECORATION'" class="report-card-header" :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined">
       <CardTitle class="report-card-title">{{ component.title }}</CardTitle>
       <div v-if="!component.outputRestricted && component.chartSelection && selection" class="report-local-parameters" aria-label="图表维度和指标">
@@ -175,9 +145,7 @@ function changeMetrics(value: string | string[]) {
         <div v-else-if="component.type === 'METRIC'" class="report-metric" :style="css(styles[0]?.[0])"><Tooltip v-if="metric.hint" :title="metric.hint"><span>{{ metric.text }}</span></Tooltip><span v-else>{{ metric.text }}</span></div>
         <template v-else>
           <div v-if="repeatedGroups" role="status" class="report-hint">当前维度组合有重复，已按原分组显示数据。</div>
-          <div v-else-if="component.type === 'BAR' || component.type === 'LINE' || component.type === 'PIE'" ref="plot">
-            <ReportChart @pie-change="emit('pieChange',component.id,$event)" :paints="styles" @pick="pick" :type="component.type" :columns="titles" :formats="formats" :dimension-count="selection?.dimensions.length || 1" :rows="result.rows" :height="chartHeight" />
-          </div>
+          <ReportChart v-else-if="component.type === 'BAR' || component.type === 'LINE' || component.type === 'PIE'" @pie-change="emit('pieChange',component.id,$event)" :paints="styles" @pick="pick" :type="component.type" :columns="titles" :formats="formats" :dimension-count="selection?.dimensions.length || 1" :rows="result.rows" :height="size.plot" />
           <div v-if="component.type !== 'TABLE' && (repeatedGroups || isDataOpen)" class="report-data-details"><Table :columns="columns" :data-source="rows" :pagination="false" size="small" :scroll="{ x: true }" /></div>
           <Table v-if="component.type === 'TABLE'" :columns="columns" :data-source="rows" :pagination="false" size="small" :scroll="{ x: true }" />
         </template>

@@ -203,9 +203,9 @@ describe('报表运行页面', () => {
     expect(cards[1]?.attributes('style')).toContain('border-radius: 0.125rem');
     wrapper.unmount();
   });
-  it('嵌套布局的固定高度只约束对应图表，自适应图表不设置固定高度', async () => {
+  it('嵌套布局的指定高度只约束对应图表，自适应图表不设置固定高度', async () => {
     const nested: ReportRuntimePage = { ...page, parameters: [],
-      components: [{ ...page.components[0]!, heightMode: 'FIXED', position: { x: 0, y: 0, width: 6, height: 4 } },
+      components: [{ ...page.components[0]!, heightMode: 'REM', heightRem: 12.25, position: { x: 0, y: 0, width: 6, height: 4 } },
         { ...page.components[1]!, heightMode: 'AUTO' }],
       layoutRows: [{ id: 'row1', type: 'HORIZONTAL', children: [
         { type: 'CHART', componentId: 'one' }, { type: 'CHART', componentId: 'two' },
@@ -235,7 +235,7 @@ describe('报表运行页面', () => {
     expect(wrapper.find('.report-legacy-rows').exists()).toBe(false);
     expect(wrapper.findAll('.report-card')[0]!.classes()).toContain('report-card-auto');
     await wrapper.setProps({ page: { ...rows, components: rows.components.map((item) => item.id === 'three'
-      ? { ...item, heightMode: 'FIXED' as const } : item) } });
+      ? { ...item, heightMode: 'REM' as const, heightRem: 12.25 } : item) } });
     expect(wrapper.find('.report-legacy-rows').exists()).toBe(false);
     expect(wrapper.findAll('.report-card')[2]!.attributes('style')).toContain('height: 12.25rem');
     wrapper.unmount();

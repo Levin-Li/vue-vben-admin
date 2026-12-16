@@ -1,3 +1,4 @@
+import { validHeight } from './report-size';
 import { interactionError } from './report-interactions';
 import type { Ref } from 'vue';
 import type { ReportComponent, ReportDataset, ReportPageDesign, ReportSourceCatalog } from '../../api/report-definition-management-service';
@@ -171,6 +172,7 @@ export function useReportEditorSession(
   function closeChart(save: boolean) {
     if (save && props.disabled) return;
     const chart = design.value.components.find((item) => item.id === editingChart.value);
+    if (save && chart && !validHeight(chart)) { message.warning('请输入大于 0 的卡片总高度（rem）'); return; }
     if (save && chart && !chart.title.trim()) { message.warning('请填写图表名称'); return; }
     let generated: ReportDataset | undefined;
     if (save && chart && chart.type !== 'DECORATION' && quickChart.value) {

@@ -31,6 +31,7 @@ import { useReportEditorSession } from './use-report-editor-session';
 
 import ReportDesignPreviewCard from './report-design-preview-card.vue';
 import ReportChartSpacingControl from './report-chart-spacing-control.vue';
+import { changeHeight } from './report-size';
 import ReportFontScale from './report-font-scale.vue';
 import ReportDecorationEditor from './report-decoration-editor.vue';
 import ReportDesignBranch from './report-design-branch.vue';
@@ -41,7 +42,7 @@ import ReportPrintEditor from './report-print-editor.vue';
 import ReportFormatEditor from './report-format-editor.vue';
 import ReportInteractionEditor from './report-interaction-editor.vue';
 import ReportProjectionEditor from './report-projection-editor.vue';
-import ReportLayoutBranch from '../report-view/report-layout-branch.vue';
+import ReportSurface from '../report-view/report-surface.vue';
 import ReportExternalDatasetPicker from './report-external-dataset-picker.vue';
 import ReportExternalRelationEditor from './report-external-relation-editor.vue';
 
@@ -269,6 +270,11 @@ function setPageMode(value: unknown) {
 }
 const previewTarget = ref<HTMLElement>();
 let previewWindow: Window | null = null;
+function dropOnPreview(event: DragEvent, id: string) {
+  if (design.value.layout !== 'GRID' || design.value.layoutRows?.length) return;
+  event.stopPropagation();
+  onDrop(design.value.components.findIndex(item => item.id === id));
+}
 function openDesignPreview() {
   if (previewWindow && !previewWindow.closed) { previewWindow.focus(); return; }
   const popup = window.open('', '_blank', 'popup,width=1200,height=850');
@@ -1101,12 +1107,13 @@ function copyDataset(index: number) {
             :disabled="disabled"
           /><Select
             v-if="design.layout === 'GRID'"
-            v-model:value="component.heightMode"
+            :value="component.heightMode ?? 'AUTO'"
+            @change="(mode) => changeHeight(component, mode as NonNullable<ReportComponent['heightMode']>)"
             :disabled="disabled"
             class="w-32"
             aria-label="图表高度"
-            placeholder="高度自适应"
-            :options="[{ label: '高度自适应', value: 'AUTO' }, { label: '固定高度', value: 'FIXED' }]"
+            placeholder="自动高度"
+            :options="[{ label: '自动高度', value: 'AUTO' }, { label: '指定高度 (rem)', value: 'REM' }, { label: '填满父容器', value: 'FILL' }]"
           /><Select
             :value="component.tone || 'NEUTRAL'"
             :disabled="disabled"
@@ -1169,7 +1176,13 @@ function copyDataset(index: number) {
         <ReportFormatEditor v-if="!quickChart && !datasetOnly && component.type!=='DECORATION'" :design="design" :component="component" :catalog="catalogFor(design.datasets.find(item=>item.id===component.dataset))" :disabled="disabled" />
         <ReportInteractionEditor v-if="!quickChart && !datasetOnly && ['TABLE','LINE','BAR','PIE'].includes(component.type)" :design="design" :component="component" :catalog="catalogFor(design.datasets.find(item => item.id === component.dataset))" :disabled="disabled" />
         <ReportChartFilterEditor v-if="component.type !== 'DECORATION' && !quickChart" :design="design" :component="component" :catalog="catalogFor(design.datasets.find((item) => item.id === component.dataset))" :disabled="disabled" />
-        <label v-if="component.heightMode === 'FIXED'" class="flex items-center gap-2">图表高度 <InputNumber v-model:value="component.position.height" :min="1" :max="100" :precision="0" :disabled="disabled" aria-label="图表固定高度" /><Tooltip title="固定高度按布局行数计算；高度不足时图表内可滚动。"><button type="button" class="design-help" aria-label="图表高度说明">?</button></Tooltip></label>
+        <label v-if="design.layout === 'GRID' && component.heightMode === 'REM'" class="flex items-center gap-2">
+          卡片总高度
+          <InputNumber v-model:value="component.heightRem" :step="0.5" :disabled="disabled" aria-label="卡片总高度" />
+          rem
+          <span class="text-muted-foreground text-xs">包含标题、筛选和内边距，空间不足时卡片内滚动</span>
+        </label>
+        <p v-else-if="component.heightMode === 'FILL'" class="text-muted-foreground text-xs">占用父容器剩余高度。未设置父容器高度时，按自动高度显示。</p>
       </div>
       </Modal>
     </div>
@@ -1198,7 +1211,7 @@ function copyDataset(index: number) {
     </div>
     <!-- 预览只使用示例数据；拖动卡片直接更新草稿布局。 -->
     <Teleport :to="previewTarget || 'body'" :disabled="!previewTarget">
-    <section v-show="previewTarget" class="report-design-preview bg-card rounded-lg border p-4">
+    <section :key="previewTarget ? 'window' : 'inline'" v-show="previewTarget" class="report-design-preview bg-card">
       <h3 class="mb-2 font-semibold">整张报表预览</h3>
       <p class="text-muted-foreground mb-3 text-xs">当前未保存的布局使用示例数据；保存后可通过“预览已保存草稿”查看实际数据。</p>
       <div v-if="pageParameters.length" class="report-preview-parameters" :class="{ 'is-scroll': design.filterLayout?.flow === 'SCROLL' }" aria-label="页面筛选条件预览">
@@ -1207,78 +1220,34 @@ function copyDataset(index: number) {
           <input disabled :aria-label="parameter.title || parameter.key" :placeholder="design.filterLayout?.label === 'PLACEHOLDER' && parameter.type !== 'TIME_GRAIN' ? (parameter.title || parameter.key) : '保存后可使用'" />
         </label>
       </div>
-      <div v-if="design.layoutRows?.length" class="design-rows" :style="backgroundStyle">
-        <ReportLayoutBranch v-for="row in design.layoutRows" :key="row.type === 'CHART' ? row.componentId : row.id" :node="row" :layout-defaults="design.styleDefaults?.layout">
-          <template #chart="{ componentId }"><ReportDesignPreviewCard :spacing-defaults="design.styleDefaults?.chart" v-if="componentsById[componentId]" :component="componentsById[componentId]!" :dataset="design.datasets.find((item) => item.id === componentsById[componentId]?.dataset)" :local-parameters="design.parameters.filter((item) => item.owner === componentId)" :catalog="catalogFor(design.datasets.find((item) => item.id === componentsById[componentId]?.dataset))" /></template>
-        </ReportLayoutBranch>
-      </div>
-      <div
-        v-else-if="design.layout === 'GRID'"
-        data-testid="report-grid-preview"
-        class="grid gap-3 rounded-md border border-dashed p-3"
-        :style="{
-          ...backgroundStyle,
-          gridTemplateColumns: 'repeat(12, minmax(0, 1fr))',
-          gridAutoRows: '2.5rem',
-        }"
+      <ReportSurface
+        :components="design.components"
+        :layout="design.layout"
+        :layout-rows="design.layoutRows"
+        :layout-defaults="design.styleDefaults?.layout"
+        :style="{ ...backgroundStyle, padding: toDesignRem(design.background.padding ?? 12) }"
+        :data-testid="design.layout === 'GRID' ? 'report-grid-preview' : 'report-canvas-preview'"
         @dragover.prevent
-        @drop.self.prevent="onGridDrop"
+        @drop.prevent="design.layout === 'CANVAS' ? onCanvasDrop($event) : onGridDrop($event)"
       >
-        <div
-          v-for="(component, index) in design.components"
-          :key="component.id"
-          :data-report-component="component.id"
-          class="relative cursor-move overflow-hidden rounded-md"
-          :draggable="!disabled"
-          :style="{
-            gridColumn: `${component.position.x + 1} / span ${component.position.width}`,
-            gridRow: `${component.position.y + 1} / span ${component.position.height}`,
-          }"
-          @dragstart="startGridDrag($event, index)"
-          @dragend="dragging = undefined"
-          @dragover.prevent
-          @drop.stop.prevent="onDrop(index)"
-        >
-          <ReportDesignPreviewCard :spacing-defaults="design.styleDefaults?.chart" :component="component" :dataset="design.datasets.find((item) => item.id === component.dataset)" :catalog="catalogFor(design.datasets.find((item) => item.id === component.dataset))" />
-          <span class="report-design-dataset-label">{{ datasetName(component.dataset) }}</span>
-        </div>
-        <p v-if="design.components.length === 0" class="text-muted-foreground">
-          添加报表后可在此拖动调整顺序。
-        </p>
-      </div>
-      <div
-        v-else
-        data-testid="report-canvas-preview"
-        class="relative min-h-96 overflow-auto rounded-md border border-dashed"
-        :style="backgroundStyle"
-        @dragover.prevent
-        @drop.prevent="onCanvasDrop"
-      >
-        <div
-          v-for="(component, index) in design.components"
-          :key="component.id"
-          :data-report-component="component.id"
-          class="absolute cursor-move overflow-hidden rounded-md"
-          :draggable="!disabled"
-          :style="{
-            left: `${component.position.x}px`,
-            top: `${component.position.y}px`,
-            width: `${component.position.width}px`,
-            height: `${component.position.height}px`,
-          }"
-          @dragstart="startCanvasDrag($event, index)"
-          @dragend="dragging = undefined"
-        >
-          <ReportDesignPreviewCard :spacing-defaults="design.styleDefaults?.chart" :component="component" :dataset="design.datasets.find((item) => item.id === component.dataset)" :catalog="catalogFor(design.datasets.find((item) => item.id === component.dataset))" />
-          <span class="report-design-dataset-label">{{ datasetName(component.dataset) }}</span>
-        </div>
-        <p
-          v-if="design.components.length === 0"
-          class="text-muted-foreground p-4"
-        >
-          添加报表后可拖动调整位置。
-        </p>
-      </div>
+        <template #default="{ componentId, position, bounded }">
+          <div v-if="componentsById[componentId]" class="report-preview-cell relative min-w-0" :class="{ 'h-full': bounded }"
+            :data-report-component="componentId" :style="position"
+            :draggable="!disabled && !design.layoutRows?.length"
+            @dragstart="!design.layoutRows?.length && (design.layout === 'GRID' ? startGridDrag : startCanvasDrag)($event, design.components.indexOf(componentsById[componentId]!))"
+            @dragend="dragging = undefined"
+            @drop="dropOnPreview($event, componentId)"
+          >
+            <ReportDesignPreviewCard full :bounded="bounded" :canvas="design.layout === 'CANVAS'"
+              :spacing-defaults="design.styleDefaults?.chart"
+              :component="componentsById[componentId]!"
+              :dataset="design.datasets.find(item => item.id === componentsById[componentId]?.dataset)"
+              :local-parameters="design.parameters.filter(item => item.owner === componentId)"
+              :catalog="catalogFor(design.datasets.find(item => item.id === componentsById[componentId]?.dataset))" />
+            <span v-if="!previewTarget && !design.layoutRows?.length" class="report-design-dataset-label">{{ datasetName(componentsById[componentId]!.dataset) }}</span>
+          </div>
+        </template>
+      </ReportSurface>
     </section>
     </Teleport>
   </div>
@@ -1313,7 +1282,6 @@ function copyDataset(index: number) {
 .dataset-card:hover .dataset-card-actions, .dataset-card:focus-within .dataset-card-actions { opacity: 1; }
 @media (hover: none) { .dataset-card-actions { opacity: 1; } }
 .design-canvas { min-width: 0; }
-.design-rows { display: flex; flex-direction: column; gap: 0.75rem; }
 .design-empty-page, .legacy-layout-note { display: flex; align-items: center; gap: 0.75rem; padding: 1.125rem; color: #8190a5; }
 .legacy-canvas { overflow: auto; max-height: 43.75rem; border: 1px dashed #d5ddef; }
 .legacy-canvas-content { position: relative; }

@@ -127,7 +127,7 @@ function applyLayout() {
   const components = design.value.components.map((item) => {
     if (item.type === 'DECORATION') return { id: item.id, title: item.title, type: item.type, tone: item.tone,
       background: item.background, spacing: item.spacing, position: { ...item.position }, titleFontScale: item.titleFontScale,
-      heightMode: item.heightMode, decoration: item.decoration, columns: [], formats: [], parameterKeys: [], localParameters: [] };
+      heightMode: item.heightMode, heightRem: item.heightRem, decoration: item.decoration, columns: [], formats: [], parameterKeys: [], localParameters: [] };
     const dataset = snapshot.datasets.find((candidate) => candidate.id === item.dataset)!;
     const fields = item.selectedFields ? item.selectedFields.map((id) => dataset.fields.find((field) => field.fieldId === id)!) : dataset.fields;
     const metadata = fields.map((field) => catalog.sources.find((source) => source.id === field.source)?.fields.find((candidate) => candidate.id === field.name));
@@ -145,7 +145,7 @@ function applyLayout() {
     }));
     return {
       id: item.id, title: item.title, type: item.type, tone: item.tone, background: item.background, spacing: item.spacing,
-      showTable: item.showTable, position: { ...item.position }, titleFontScale: item.titleFontScale, heightMode: item.heightMode, parameterKeys, localParameters,
+      showTable: item.showTable, position: { ...item.position }, titleFontScale: item.titleFontScale, heightMode: item.heightMode, heightRem: item.heightRem, parameterKeys, localParameters,
       chartSelection: item.chartSelection ? { multiDimension: item.chartSelection.multiDimension,
         dimensions: item.chartSelection.dimensionCandidates.map(chartField), metrics: item.chartSelection.metricCandidates.map(chartField),
         defaultDimensions: item.chartSelection.defaultDimensions, defaultMetrics: item.chartSelection.defaultMetrics,

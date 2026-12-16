@@ -26,8 +26,7 @@ test('不同视口下图表、卡片留白和打印弹窗只缩放一次', async
       standalone: 16.25,
       preview: 11.25,
       minimum: 7.5,
-      fixed: 19,
-      maximum: 22.5,
+      fallback: 16.25,
     })) {
       const plot = page.locator(`#${id} canvas`).first();
       await expect
@@ -40,7 +39,7 @@ test('不同视口下图表、卡片留白和打印弹窗只缩放一次', async
         )
         .toBeLessThanOrEqual(zoom + 0.1);
     }
-    for (const id of ['fixed', 'maximum', 'minimum', 'automatic']) {
+    for (const id of ['fixed', 'maximum', 'automatic', 'fill', 'fallback']) {
       const card = page.locator(`#${id} .report-card`);
       await expect
         .poll(() =>
@@ -53,16 +52,56 @@ test('不同视口下图表、卡片留白和打印弹窗只缩放一次', async
         )
         .toBeLessThanOrEqual(1);
     }
-    const reserve = await page.locator('#fixed').evaluate((el) => {
-      const card = el.querySelector('.report-card');
-      const canvas = el.querySelector('canvas');
-      if (!card || !canvas) throw new Error('未绘制折线图');
-      return (
-        card.getBoundingClientRect().height -
-        canvas.getBoundingClientRect().height
-      );
-    });
-    expect(Math.abs(reserve - 6.25 * unit)).toBeLessThanOrEqual(zoom + 0.1);
+    for (const [id, units] of Object.entries({
+      fixed: 24.5,
+      maximum: 38,
+      fill: 34,
+      minimum: 10,
+    })) {
+      const card = page.locator(`#${id} .report-card`);
+      await expect
+        .poll(async () => {
+          const rect = await card.boundingBox();
+          return Math.abs((rect?.height ?? 0) - units * unit);
+        })
+        .toBeLessThanOrEqual(zoom + 0.1);
+    }
+    // 50rem 纵向布局扣除 16rem 固定兄弟和 1rem 间距后，内层横向容器剩余 33rem。
+    await expect
+      .poll(async () => {
+        const rect = await page
+          .locator('#mixed .report-card')
+          .last()
+          .boundingBox();
+        return Math.abs((rect?.height ?? 0) - 33 * unit);
+      })
+      .toBeLessThanOrEqual(zoom + 0.1);
+    const chart = async (id: string) => {
+      const rect = await page.locator(`#${id} canvas`).first().boundingBox();
+      return rect?.height ?? 0;
+    };
+    await expect.poll(() => chart('maximum')).toBeGreaterThan(22.5 * unit);
+    await expect.poll(() => chart('fill')).toBeGreaterThan(22.5 * unit);
+    await expect
+      .poll(async () =>
+        Math.abs((await chart('fullpreview')) - (await chart('fixed'))),
+      )
+      .toBeLessThanOrEqual(2 * zoom);
+    await expect
+      .poll(() =>
+        page
+          .locator('#minimum .report-card')
+          .evaluate((el) => el.scrollHeight - el.clientHeight),
+      )
+      .toBeGreaterThan(0);
+    const metrics = page.locator('#maximum .report-chart-metrics');
+    await expect(metrics).toBeVisible();
+    await metrics.getByRole('button').last().click();
+    await expect(metrics.getByRole('button').last()).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await metrics.getByRole('button').first().click();
     await page.getByRole('button', { name: '打印模板' }).click();
     const dialog = page.locator('.ant-modal-content:visible').last();
     await expect(dialog).toBeVisible();
@@ -139,5 +178,52 @@ test('不同视口下图表、卡片留白和打印弹窗只缩放一次', async
       await page.keyboard.press('Escape');
       await sample(3840, 2160, 18, 1.5);
     }
+  }
+});
+
+test('独立预览跨窗口缩放时画布和卡片一起变化', async ({ page }) => {
+  const url = `${origin}/tests/e2e/fixtures/report-sample.html?height=1`;
+  await page.route(url, (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><div id="app"></div><script type="module" src="./report-sample.ts"></script>',
+    }),
+  );
+  await page.goto(url);
+  const pending = page.waitForEvent('popup');
+  await page.getByText('示例预览', { exact: true }).click();
+  const popup = await pending;
+  try {
+    const canvas = popup.locator('.design-preview-card canvas').first();
+    await expect(canvas).toBeVisible();
+    for (const [width, height, root] of [
+      [1920, 1080, 16],
+      [3840, 2160, 28],
+      [1366, 768, 16],
+    ] as const) {
+      await popup.setViewportSize({ width, height });
+      await expect(popup.locator('.design-preview-card')).toHaveCSS(
+        'height',
+        `${42.5 * root}px`,
+      );
+      await expect
+        .poll(() =>
+          canvas.evaluate((el) => {
+            const container = el.closest('.report-plot');
+            return container
+              ? Math.abs(
+                  el.getBoundingClientRect().height -
+                    container.getBoundingClientRect().height,
+                )
+              : Infinity;
+          }),
+        )
+        .toBeLessThanOrEqual(1);
+      await expect
+        .poll(() => canvas.evaluate((el) => el.getBoundingClientRect().height))
+        .toBeGreaterThan(root * 32);
+    }
+  } finally {
+    await popup.close();
   }
 });

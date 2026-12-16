@@ -220,7 +220,8 @@ export interface ReportComponent {
   title: string;
   tone?: 'AMBER' | 'LAVENDER' | 'NEUTRAL' | 'ROSE';
   titleFontScale?: number;
-  heightMode?: 'AUTO' | 'FIXED';
+  heightMode?: 'AUTO' | 'REM' | 'FILL';
+  heightRem?: number;
   spacing?: ReportSpacing;
   showTable?: boolean;
   type: 'BAR' | 'LINE' | 'METRIC' | 'PIE' | 'TABLE' | 'DECORATION';

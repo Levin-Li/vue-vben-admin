@@ -1,15 +1,22 @@
 import { expect, it } from 'vitest';
 
-import { chartHeight, gridHeight } from '../report-size';
+import { cardSize, changeHeight, validHeight } from '../report-size';
 
-it('表格按原行数布局，图表至少容纳标题和最小绘图区', () => {
-  expect(gridHeight(4, 'TABLE')).toBe('12.25rem');
-  expect(gridHeight(4, 'LINE')).toBe('13.75rem');
-  expect(gridHeight(8, 'BAR')).toBe('25.25rem');
-});
-it('绘图区对自动、固定网格和画布分别处理', () => {
-  expect(chartHeight('GRID', 4, false)).toBe('16.25rem');
-  expect(chartHeight('GRID', 8, true)).toContain('25.25rem');
-  expect(chartHeight('CANVAS', 320, false)).toContain('320px');
-  expect(chartHeight('GRID', 12, true)).toMatch(/^clamp\(7.5rem,.*22.5rem\)$/);
+it('切换时清除旧值，正小数和高卡片都可以保存', () => {
+  const item: Parameters<typeof changeHeight>[0] = {};
+  changeHeight(item, 'REM');
+  expect(item.heightRem).toBe(24);
+  for (const n of [0, -1, Number.NaN, Infinity])
+    expect(validHeight({ heightMode: 'REM', heightRem: n })).toBe(false);
+  item.heightRem = 72.375;
+  expect(validHeight(item)).toBe(true);
+  expect(cardSize(item, false).height).toBe('72.375rem');
+  changeHeight(item, 'FILL');
+  expect(item).toEqual({ heightMode: 'FILL' });
+  expect(cardSize(item, true).height).toBe('100%');
+  expect(cardSize(item, false).height).toBeUndefined();
+  expect(validHeight({ heightMode: 'FILL', heightRem: 12 })).toBe(false);
+  changeHeight(item, 'AUTO');
+  expect(cardSize(item, true).plot).toBe('16.25rem');
+  expect(cardSize(item, true, true).plot).toBe('11.25rem');
 });

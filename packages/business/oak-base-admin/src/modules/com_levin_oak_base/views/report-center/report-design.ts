@@ -12,6 +12,7 @@ import type {
 
 import { backgroundImage, isReportColor, isReportGradient } from '../report-view/report-background';
 import { acceptsParameter, enumSignature } from './report-filter-bindings';
+import { validHeight } from './report-size';
 import { validFontScale } from './report-font';
 import { validateLayoutRows } from './report-layout';
 import { projectionError } from './report-projection';
@@ -163,6 +164,7 @@ export function addComponent(
           },
     title: '新报表',
     titleFontScale: 1,
+    heightMode: 'AUTO',
     tone: 'LAVENDER',
     type: 'TABLE',
   };
@@ -695,7 +697,7 @@ export function validateReportDesign(
     }
     if (component.titleFontScale != null && !validFontScale(component.titleFontScale))
       errors.push(`组件 ${component.title} 的标题字号倍率无效`);
-    if (component.heightMode != null && !['AUTO', 'FIXED'].includes(component.heightMode))
+    if (!validHeight(component))
       errors.push(`组件 ${component.title} 的高度模式无效`);
     const position = component.position;
     if (design.layout === 'GRID' && position.x + position.width > 12) {
