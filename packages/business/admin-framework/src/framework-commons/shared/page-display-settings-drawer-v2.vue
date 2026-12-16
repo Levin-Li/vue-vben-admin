@@ -155,6 +155,7 @@ function resetFieldRenderLimits() {
 const draft = ref<CrudPageDisplayConfig>(resolveCrudPageDisplayDefaults());
 const scope = ref<Scope>({});
 const initialSnapshot = ref('');
+let pendingUpload = '';
 const scriptOpen = ref(false);
 const listOperationScript = ref(false);
 // 列表级表达式与运行时一致，不使用首条记录或表单字段作为隐式上下文。
@@ -862,6 +863,24 @@ const fieldOptions = computed(() =>
     value: field.key,
   })),
 );
+
+const platformFieldKeys = computed(() => {
+  const keys = new Set<string>();
+  for (const field of [...props.fields, ...(props.detailFields ?? [])]) {
+    if (field.visibleForPlatformUser) keys.add(field.key);
+  }
+  for (const element of props.formElements || []) {
+    if (!element.visibleForPlatformUser) continue;
+    keys.add(element.isolateDisplay
+      ? externalCrudFormDisplayKey(element.formId, element.key)
+      : element.key);
+  }
+  return keys;
+});
+
+function platformOnly(key: string) {
+  return platformFieldKeys.value.has(key);
+}
 
 function getSourceFieldTitle(key: string) {
   if (key === '__actions') return '操作';
@@ -1825,6 +1844,7 @@ function save() {
     message.error(validationError.message);
     return;
   }
+  pendingUpload = currentSnapshot();
   emit('save', { config: clone(draft.value), scope: { ...scope.value } });
 }
 
@@ -1884,7 +1904,10 @@ function selectItem(kind: SelectedKind, key: string) {
   selectedItem.value = { kind, key };
 }
 function patchSelectedItem(patch: Record<string, unknown>) {
-  if (selectedEntry.value) Object.assign(selectedEntry.value.item, patch);
+  const selected = selectedEntry.value;
+  if (!selected) return;
+  if ('visibleForPlatformUser' in patch && platformOnly(selected.item.key)) return;
+  Object.assign(selected.item, patch);
 }
 function removeGroupFromList(group: CrudPageDisplayGroupConfig) {
   const view = activeKey.value;
@@ -2001,6 +2024,7 @@ watch(activeKey, () => {
 
 // 服务端配置和本地开发默认值都先经过同一补齐过程，再建立关闭比较基准。
 function initializeDraftFromProps() {
+  pendingUpload = '';
   draft.value = resolveCrudPageDisplayDefaults(clone(props.modelValue));
   scope.value = normalizeScope(props.initialScope);
   for (const view of ['query', 'create', 'edit', 'detail'] as const) {
@@ -2046,7 +2070,14 @@ watch(
   () => [props.modelValue, props.initialScope] as const,
   ([modelValue]) => {
     if (!props.open) return;
-    // 未编辑时接收异步加载结果；上传回显与当前草稿相同则更新基准。
+    // 上传期间继续编辑，回显只能更新已上传基线，不能覆盖后续输入。
+    if (pendingUpload && pendingUpload === stringifyCrudDisplaySnapshot({
+      config: modelValue, scope: normalizeScope(props.initialScope),
+    })) {
+      initialSnapshot.value = pendingUpload;
+      pendingUpload = '';
+      return;
+    }
     if (initialSnapshot.value === currentSnapshot()) {
       initializeDraftFromProps();
     } else if (
@@ -2100,7 +2131,7 @@ onMounted(() => {
   >
     <template #title>
       <PageDisplaySettingTitle
-        :title="`界面UI设置2 · ${code}`"
+        :title="`页面展示设置 · ${code}`"
         :record="settingRecord"
       />
     </template>
@@ -2361,7 +2392,7 @@ onMounted(() => {
           </Tooltip>
         </section>
 
-        <!-- 搜索及分组操作紧邻字段清单，两个版本分别维护自身工具区。 -->
+        <!-- 搜索及分组操作紧邻字段清单，用于快速定位待编辑项。 -->
         <div
           data-test="page-display-field-tools"
           class="mb-3 flex flex-wrap items-center gap-3"
@@ -2420,7 +2451,7 @@ onMounted(() => {
             >
               <table
                 class="w-full table-fixed text-sm"
-                aria-label="界面UI设置2字段列表"
+                aria-label="页面展示设置字段列表"
               >
                 <colgroup>
                   <col class="w-[44%]" />
@@ -2576,6 +2607,7 @@ onMounted(() => {
                               class="text-muted-foreground break-all text-xs"
                             >
                               {{ row.key }}
+                              <span v-if="platformOnly(row.key) || row.visibleForPlatformUser" class="text-primary ml-1">仅平台用户可见</span>
                             </div>
                           </div>
                           <span
@@ -2774,6 +2806,7 @@ onMounted(() => {
               :view="view"
               :title="selectedTitle"
               :source-field="selectedSourceField"
+              :platform-locked="platformOnly(selectedEntry.item.key)"
               :field-options="fieldOptions"
               :role-options="roleVisibilityOptions"
               :role-loading="roleVisibilityLoading"

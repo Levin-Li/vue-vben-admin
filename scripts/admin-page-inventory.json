@@ -117,8 +117,8 @@
       "resource": "DomainDataDynamicModel",
       "title": "领域数据动态模型",
       "view": "./views/domain-data-dynamic-model/index.vue",
-      "classification": "designer",
-      "reason": "动态模型定义、字段和记录由多层配置组成"
+      "classification": "shared-crud",
+      "reason": "定义列表使用 DynamicCrudPage，字段设计及操作配置在专用弹窗内完成，记录页也使用公共 CRUD"
     },
     {
       "resource": "Demo",
@@ -300,7 +300,7 @@
       "title": "我的流程",
       "view": "./views/my-workflow/index.vue",
       "classification": "workflow",
-      "reason": "待办、办理和历史视图"
+      "reason": "WorkflowRuntimeWorkbench 的各个授权分栏使用公共 CRUD，办理、历史轨迹和业务详情由工作台承载"
     },
     {
       "resource": "Nation",

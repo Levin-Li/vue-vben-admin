@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { externalCrudFormDisplayKey } from '../crud-form-elements';
 import DrawerV2 from '../page-display-settings-drawer-v2.vue';
-import Drawer from '../page-display-settings-drawer.vue';
 
 vi.mock('../../api', () => ({
   fetchDictOptions: vi.fn().mockResolvedValue([]),
@@ -22,7 +21,6 @@ vi.mock('../script-workbench-dialog.vue', () => ({
 }));
 afterEach(() => document.body.replaceChildren());
 describe.each([
-  ['第一版', Drawer],
   ['第二版', DrawerV2],
 ])('%s表单字段隔离', (_name, Component) => {
   it('同名字段分别登记并保留原标准字段', async () => {

@@ -39,7 +39,7 @@ export const userSettingPageCrudConfig: CrudPageConfig = {
     pageSize: 10,
   },
   detailExtraFields: [
-    { key: 'tenantName', label: '租户名称', detail: false },
+    { visibleForPlatformUser: true, key: 'tenantName', label: '租户名称', detail: false },
     { key: 'ownerId', label: '拥有者Id', detail: false },
     { key: 'ownerName', label: '拥有者名称' },
     { key: 'owner', label: '所有者', detail: false },

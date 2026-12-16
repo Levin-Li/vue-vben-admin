@@ -106,6 +106,7 @@ export const settingHistoryDataPageCrudConfig: CrudPageConfig = {
       width: 180,
     },
     {
+      visibleForPlatformUser: true,
       key: 'tenantName',
       label: '租户名称',
       detail: false,

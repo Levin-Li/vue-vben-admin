@@ -221,7 +221,7 @@ export const auditReportPageCrudConfig: CrudPageConfig = {
       visibleForPlatformUser: true,
       width: 180,
     },
-    { key: 'tenantName', label: '租户名称', detail: false, form: false },
+    { visibleForPlatformUser: true, key: 'tenantName', label: '租户名称', detail: false, form: false },
     {
       key: 'orgId',
       label: '所属组织',

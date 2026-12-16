@@ -46,6 +46,14 @@ describe('基础模块分片字段契约', () => {
           allowed: false,
         })),
       } as unknown as DataAttrPolicy;
+      const hasNameIdList = (policy: DataAttrPolicy) =>
+        policy.requestRoots.some(({ nodeId }) =>
+          policy.nodes[nodeId]?.fields?.some((field) =>
+            field.wireName === 'containsNameOrIdList' &&
+            policy.nodes[field.nodeId]?.kind === 'array',
+          ),
+        );
+      expect(hasNameIdList(actual), declaration.id).toBe(hasNameIdList(expected));
       const omitRefs = (value: DataAttrPolicy) => ({
         ...value,
         nodes: {},

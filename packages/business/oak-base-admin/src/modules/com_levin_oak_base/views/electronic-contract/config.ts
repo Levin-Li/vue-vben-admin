@@ -278,6 +278,7 @@ export const electronicContractPageCrudConfig: CrudPageConfig =
       },
       { key: 'ownerId', label: '所有者标识', detail: false },
       {
+        visibleForPlatformUser: true,
         key: 'tenantName',
         label: '租户名称',
         detail: false,

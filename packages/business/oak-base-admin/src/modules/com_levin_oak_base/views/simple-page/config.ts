@@ -68,7 +68,7 @@ export const simplePagePageCrudConfig: CrudPageConfig = {
     pageSize: 10,
   },
   detailExtraFields: [
-    { key: 'tenantName', label: '租户名称', detail: false },
+    { visibleForPlatformUser: true, key: 'tenantName', label: '租户名称', detail: false },
     { key: 'contentHashcode', label: '内容hash码', detail: false },
     { key: 'actionLog', label: '流程日志', detail: false },
     {

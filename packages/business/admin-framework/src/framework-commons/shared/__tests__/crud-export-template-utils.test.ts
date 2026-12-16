@@ -7,6 +7,7 @@ import {
 import {
   buildExcelXlsx,
   escapeExcelXmlValue,
+  getSafeWorksheetName,
   getXlsxColumnWidth,
 } from '../crud-file-export';
 import { parseXlsxBuffer } from '../crud-import';
@@ -49,6 +50,29 @@ describe('crud export template utils', () => {
       '&lt;tag a=&quot;1&quot;&gt;&amp;',
     );
     expect(escapeExcelXmlValue('A\u0000B')).toBe('AB');
+  });
+
+  it('仅移除真实空字符，保留原有空白和字面转义文本', async () => {
+    const name = '\u0000A\u0000\u0000B  中\t文\n末尾\u0000';
+    const records = [{ name }];
+    const bytes = buildExcelXlsx({
+      fields: [{ key: 'name', label: '名\u0000称' }],
+      formatCellValue: (_field, record) => record.name,
+      getFieldHeader: (field) => field.label,
+      records,
+      worksheetName: '测\u0000试',
+    });
+    expect(new TextDecoder().decode(bytes)).toContain('<sheet name="测试"');
+    await expect(parseXlsxBuffer(bytes.slice().buffer)).resolves.toEqual({
+      headers: ['名称'],
+      rows: [['AB  中\t文\n末尾']],
+    });
+    expect(records[0]?.name).toBe(name);
+    expect(getSafeWorksheetName('\u0000')).toBe('Sheet1');
+    expect(getSafeWorksheetName('a'.repeat(30) + '\u0000b')).toBe('a'.repeat(30) + 'b');
+    expect(escapeExcelXmlValue('_x0000_')).toBe('_x005F_x0000_');
+    expect(escapeExcelXmlValue('_x00\u000000_')).toBe('_x005F_x0000_');
+    expect(escapeExcelXmlValue('\r\n\t')).toBe('_x000D_\n\t');
   });
 
   it('writes configured export widths as XLSX character columns', () => {

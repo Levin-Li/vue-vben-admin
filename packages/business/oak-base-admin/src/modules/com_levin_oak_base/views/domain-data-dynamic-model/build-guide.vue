@@ -157,7 +157,15 @@ async function create() {
   />
   <Alert class="my-3" v-if="problem" type="warning" :message="problem" />
   <Spin :spinning="busy">
-    <Form v-if="step === 0" class="mt-5" layout="vertical">
+    <Form
+      v-if="step === 0"
+      id="data-model-build-guide"
+      name="dataModelBuildGuide"
+      data-form-id="data-model-build-guide"
+      data-form-name="创建模型向导"
+      class="mt-5"
+      layout="vertical"
+    >
       <Alert
         v-if="source"
         type="info"

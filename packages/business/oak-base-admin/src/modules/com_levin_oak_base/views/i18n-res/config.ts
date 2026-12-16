@@ -51,6 +51,7 @@ export const i18nResPageCrudConfig: CrudPageConfig = {
       layoutOrder: 40,
     },
     {
+      visibleForPlatformUser: true,
       key: 'tenantName',
       label: '租户名称',
       detail: false,

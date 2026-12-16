@@ -8,6 +8,7 @@ import type {
 import { computed, reactive, ref } from 'vue';
 
 import { IconifyIcon } from '@vben/runtime/icons';
+import { isPlatformUser as resolvePlatformUser } from '@levin/admin-framework/framework-commons/shared/user-identity';
 import { useUserStore } from '@vben/runtime/stores';
 
 import { matchesPinyinFuzzySearch } from '@levin/admin-framework';
@@ -231,24 +232,7 @@ function filterSelectOption(input: string, option: any) {
   return matchesPinyinFuzzySearch(input, label) || value.includes(keyword);
 }
 
-const isPlatformUser = computed(() => {
-  const userInfo = userStore.userInfo as Record<string, any>;
-  let roles: any[] = [];
-
-  if (Array.isArray(userInfo?.roles)) {
-    roles = userInfo.roles;
-  } else if (Array.isArray(userInfo?.roleList)) {
-    roles = userInfo.roleList;
-  }
-
-  return (
-    userInfo?.platformUser === true ||
-    userInfo?.isPlatformUser === true ||
-    userInfo?.platformAdmin === true ||
-    userInfo?.isPlatformAdmin === true ||
-    roles.some((role) => String(role || '').startsWith('R_PLATFORM_'))
-  );
-});
+const isPlatformUser = computed(() => resolvePlatformUser(userStore.userInfo));
 
 function normalizeDomainSuffix(suffix?: string) {
   const normalizedSuffix = String(suffix || '').trim();

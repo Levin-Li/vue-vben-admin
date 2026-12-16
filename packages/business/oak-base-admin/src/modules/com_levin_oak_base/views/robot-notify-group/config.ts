@@ -60,7 +60,7 @@ export const robotNotifyGroupPageCrudConfig: CrudPageConfig = {
     '同一租户、组织和业务类型只配置一个通知群；精确配置优先，公共配置作为发送回退。',
   // 按详情响应模型补充公共审计字段，不改变新增、编辑及列表的字段契约。
   detailExtraFields: [
-    { key: 'tenantName', label: '租户名称', detail: false },
+    { visibleForPlatformUser: true, key: 'tenantName', label: '租户名称', detail: false },
     { key: 'orgName', label: '组织名称', detail: false },
     { key: 'domainId', label: '领域标识', detail: false },
     {

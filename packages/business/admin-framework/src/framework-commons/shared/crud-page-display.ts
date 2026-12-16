@@ -38,6 +38,10 @@ export function getComplexObjectDisplayGroupKey(key: string) {
   return `complex:${key}`;
 }
 
+function isTenantInputKey(key: string) {
+  return key === 'tenantId' || key === '__query_s_tenantId_eq' || /^form:[^:]+:tenantId$/.test(key);
+}
+
 /** 运行页面和设置面板共用的视图默认值，不修改传入的配置。 */
 export function resolveCrudPageDisplayDefaults(
   config?: CrudPageDisplayConfig,
@@ -53,6 +57,21 @@ export function resolveCrudPageDisplayDefaults(
     detail: { fields: [], ...config?.detail },
     list: { actions: [], headers: [], ...config?.list },
   } satisfies CrudPageDisplayConfig;
+  // 仅纠正旧数据的“不提”，不影响隐提、禁提、详情、只读约束或以后明确保存的选择。
+  for (const view of ['query', 'create', 'edit'] as const) {
+    const holder = resolved[view];
+    holder.fields = holder.fields.map((field) => {
+      if (!isTenantInputKey(field.key) || field.tenantSubmitModeExplicit ||
+          getDisplaySubmitMode(field) !== 'hidden-omit') return field;
+      return { ...field, hidden: false, disabled: false, submitWhenHidden: false };
+    });
+  }
+  // 兼容仅保存了旧入口脚本的页面；两个键同时存在时沿用新版脚本。
+  const legacy = resolved.listOperations['settings:display'];
+  if (legacy) {
+    resolved.listOperations['settings:display-v2'] ??= legacy;
+    delete resolved.listOperations['settings:display'];
+  }
   if (typeof resolved.keepAlive !== 'boolean') delete resolved.keepAlive;
   resolved.query.autoSearch ??= defaultQueryAutoSearch;
   resolved.edit.autoForceUpdateField ??= true;
@@ -450,7 +469,6 @@ export function getDefaultFieldHidden(
   // 页面展示设置显式保存展示状态后仍可覆盖这个默认值。查询条件不应用此默认值。
   const isSystemHidden =
     ['editable', 'id', 'lastUpdateTime', 'orderCode'].includes(key) ||
-    (options.view === 'edit' && key === 'tenantId') ||
     (options.hideDomainId === true && key === 'domainId');
   return isSystemHidden;
 }
@@ -906,6 +924,7 @@ export function setDisplaySubmitMode(
   field: CrudPageDisplayFieldConfig,
   mode: CrudDisplaySubmitMode,
 ) {
+  if (isTenantInputKey(field.key)) field.tenantSubmitModeExplicit = true;
   field.hidden = mode === 'hidden-submit' || mode === 'hidden-omit';
   field.disabled = mode === 'disabled-submit';
   field.submitWhenHidden = mode === 'hidden-submit';

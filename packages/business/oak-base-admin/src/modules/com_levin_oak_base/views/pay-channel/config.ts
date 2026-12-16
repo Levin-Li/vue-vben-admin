@@ -39,7 +39,7 @@ export const payChannelPageCrudConfig: CrudPageConfig = {
     pageSize: 10,
   },
   detailExtraFields: [
-    { key: 'tenantName', label: '租户名称', detail: false },
+    { visibleForPlatformUser: true, key: 'tenantName', label: '租户名称', detail: false },
     {
       key: 'domainId',
       label: '领域标识',

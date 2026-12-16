@@ -54,6 +54,10 @@ describe('共享数据集管理页面', () => {
   it('将数据集查询条件交给服务端并保留组织多选', async () => {
     const wrapper = mount(Page, { global: { stubs } }); await flushPromises();
     const config = wrapper.findComponent(stubs.DynamicCrudPage).props('config');
+    for (const key of ['tenantId', '__tenant']) {
+      expect(config.fields.find((field: { key: string }) => field.key === key))
+        .toMatchObject({ visibleForPlatformUser: true });
+    }
     expect(config.fields.find((field: { key: string }) => field.key === 'orgIdList'))
       .toMatchObject({ type: 'org-tree-select', multiple: true, orgCheckStrictly: true });
     for (const key of ['orgIdList', 'name', 'inDraftReviewStatus', 'publishedOnline'])
@@ -421,7 +425,8 @@ describe('共享数据集管理页面', () => {
     expect(vm.selected).toBeUndefined();
     confirm.mockRestore(); wrapper.unmount();
   });
-  it('删除目标租户数据集时携带同一归属及版本', async () => {
+  it.each([false, true])('删除目标租户数据集时携带同一归属及版本，平台用户 %s', async (platformUser) => {
+    Object.assign(user.userInfo, { platformUser });
     api.draft.mockResolvedValue({ id: 'd1', tenantId: 'tenant-1', name: '数据集', optimisticLock: 4, definitionVersion: 7, supportEvents: ['删除'], definition: {} });
     const confirm = vi.spyOn(Modal, 'confirm').mockImplementation(() => ({ destroy() {}, update() {} }));
     const wrapper = mount(Page, { global: { stubs } }); await flushPromises();
@@ -429,11 +434,13 @@ describe('共享数据集管理页面', () => {
       const vm = wrapper.vm as unknown as { detail: (row: unknown) => Promise<void>; confirmDelete: (draft: unknown) => void; selected: unknown };
       await vm.detail({ id: 'd1', tenantId: 'tenant-1' }); vm.confirmDelete(vm.selected);
       expect(confirm.mock.calls[0]![0].title).toBe('删除数据集“数据集”？');
-      expect(confirm.mock.calls[0]![0].content).toContain('所属租户：tenant-1。定义版本：7。');
+      const text = String(confirm.mock.calls[0]![0].content);
+      expect(text).toContain('定义版本：7。');
+      expect(text.includes('所属租户：tenant-1。')).toBe(platformUser);
       expect(api.delete).not.toHaveBeenCalled();
       await confirm.mock.calls[0]![0].onOk?.(() => {});
       expect(api.delete).toHaveBeenCalledWith({ id: 'd1', tenantId: 'tenant-1', expectedLock: 4, expectedDefinitionVersion: 7 });
-    } finally { confirm.mockRestore(); wrapper.unmount(); }
+    } finally { confirm.mockRestore(); wrapper.unmount(); Reflect.deleteProperty(user.userInfo, 'platformUser'); }
   });
   it('未开放事件或无权限不展示删除，重复确认只发送一次', async () => {
     api.draft.mockResolvedValue({ id: 'd1', name: '共享', optimisticLock: 4, definitionVersion: 7, supportEvents: [], definition: {} });

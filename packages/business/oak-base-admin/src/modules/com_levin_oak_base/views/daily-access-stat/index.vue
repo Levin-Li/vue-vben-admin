@@ -7,11 +7,13 @@ import type {
   HostResourceStat,
 } from '../../api/daily-access-stat-service';
 
-import { onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 
 import { Page } from '@vben/common-ui';
+import { useUserStore } from '@vben/runtime/stores';
 
 import { useRbacAccess } from '@levin/admin-framework/framework-commons/rbac-access';
+import { isPlatformUser } from '@levin/admin-framework/framework-commons/shared/user-identity';
 import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
 import {
   Alert,
@@ -58,9 +60,12 @@ const error = ref('');
 watch(error, (value) => {
   if (value) message.error(value);
 });
-const columns = [
+const user = useUserStore();
+const columns = computed(() => [
   { title: '排名', key: 'rank', width: 80 },
-  { title: '租户 ID', dataIndex: 'tenantId', key: 'tenantId' },
+  ...(isPlatformUser(user.userInfo)
+    ? [{ title: '租户 ID', dataIndex: 'tenantId', key: 'tenantId', visibleForPlatformUser: true }]
+    : []),
   { title: '维度值', dataIndex: 'dimensionValue', key: 'dimensionValue' },
   { title: '累计访问次数', dataIndex: 'visitCount', key: 'visitCount' },
   {
@@ -68,7 +73,7 @@ const columns = [
     dataIndex: 'peakConcurrency',
     key: 'peakConcurrency',
   },
-];
+]);
 const slowUrlColumns = [
   { title: '排名', key: 'rank', width: 80 },
   { title: 'URL 路径', dataIndex: 'requestPath', key: 'requestPath' },

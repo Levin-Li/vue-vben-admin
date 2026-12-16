@@ -9,7 +9,7 @@ import {
 
 // 固定标识与去重是保存配置的边界，按钮改名不能产生新的配置身份。
 describe('列表操作登记', () => {
-  it('登记八个内置入口及其左右位置', () => {
+  it('登记七个内置入口及其左右位置', () => {
     expect(DEFAULT_LIST_OPERATIONS).toEqual([
       { key: 'builtin:create', label: '新增', placement: 'left' },
       { key: 'tool:export', label: '导出', placement: 'right' },
@@ -17,8 +17,7 @@ describe('列表操作登记', () => {
       { key: 'tool:refresh', label: '刷新', placement: 'right' },
       { key: 'tool:fullscreen', label: '全屏', placement: 'right' },
       { key: 'tool:columns', label: '列设置', placement: 'right' },
-      { key: 'settings:display', label: '页面展示设置', placement: 'right' },
-      { key: 'settings:display-v2', label: '展示设置2', placement: 'right' },
+      { key: 'settings:display-v2', label: '页面展示设置', placement: 'right' },
     ]);
   });
 
@@ -172,7 +171,7 @@ describe('列表操作附加显示条件', () => {
     }
   });
 
-  it('超管仅保护两个固定设置入口，其他按钮及非超管仍受脚本约束', () => {
+  it('超管保护设置入口及其历史标识，其他按钮及非超管仍受脚本约束', () => {
     for (const key of ['settings:display', 'settings:display-v2']) {
       for (const expression of ['false', '(']) {
         const config = { [key]: { expression } };

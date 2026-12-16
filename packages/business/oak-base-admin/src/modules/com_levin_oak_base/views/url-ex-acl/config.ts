@@ -71,7 +71,7 @@ export const urlExAclPageCrudConfig: CrudPageConfig = {
   },
   detailExtraFields: [
     { key: 'id', label: '访问控制规则标识' },
-    { key: 'tenantName', label: '租户名称', detail: false },
+    { visibleForPlatformUser: true, key: 'tenantName', label: '租户名称', detail: false },
     { key: 'userCategoryList', label: '用户类别包含列表' },
     { key: 'orgTypeList', label: '用户组织类型包含列表' },
     { key: 'orgCategoryList', label: '用户组织类别包含列表' },

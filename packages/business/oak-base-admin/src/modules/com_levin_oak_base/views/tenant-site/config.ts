@@ -33,7 +33,7 @@ export const tenantSitePageCrudConfig: CrudPageConfig = {
   description:
     '租户站点只保存站点配置和完整域名字符串，域名资产、解析和证书在域名管理中维护。',
   detailExtraFields: [
-    { key: 'tenantName', label: '租户名称', detail: false },
+    { visibleForPlatformUser: true, key: 'tenantName', label: '租户名称', detail: false },
     {
       key: 'orgName',
       label: '组织名称',

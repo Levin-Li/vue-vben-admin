@@ -70,7 +70,7 @@ export const orgPageCrudConfig: CrudPageConfig = {
       layoutGroupTitle: '联系信息',
       layoutOrder: 90,
     },
-    { key: 'tenantName', label: '租户名称', detail: false },
+    { visibleForPlatformUser: true, key: 'tenantName', label: '租户名称', detail: false },
     { key: 'parent', label: '父对象', detail: false },
     { key: 'children', label: '子节点', detail: false },
     {

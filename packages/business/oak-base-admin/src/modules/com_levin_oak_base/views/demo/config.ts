@@ -227,6 +227,7 @@ export const demoPageCrudConfig: NestedDemoPageConfig = {
   detailExtraFields: [
     { key: 'nestedObject', label: '四层嵌套对象', detail: false },
     {
+      visibleForPlatformUser: true,
       key: 'tenantName',
       label: '租户名称',
       detail: false,

@@ -7,7 +7,7 @@ import { Drawer, Form, Modal, Switch, Tooltip } from 'ant-design-vue';
 import { describe, expect, it, vi } from 'vitest';
 
 import { resolveCrudPageDisplayDefaults } from '../crud-page-display';
-import PageDisplaySettingsDrawer from '../page-display-settings-drawer.vue';
+import PageDisplaySettingsDrawer from '../page-display-settings-drawer-v2.vue';
 
 vi.mock('../../api', () => ({
   fetchDictOptions: vi.fn().mockResolvedValue([]),

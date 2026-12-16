@@ -82,6 +82,7 @@ export const globalOrgSelectorSettingPageCrudConfig: CrudPageConfig = {
     },
     { key: 'editor', label: '值编辑器', detail: false },
     {
+      visibleForPlatformUser: true,
       key: 'tenantName',
       label: '租户名称',
       detail: false,

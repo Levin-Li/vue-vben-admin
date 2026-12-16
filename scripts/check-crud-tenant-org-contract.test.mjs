@@ -304,3 +304,24 @@ test('按字面量键过滤 Webhook 时仍可核对租户和组织配置', () =>
     /字段 orgId 由页面运行条件过滤/,
   );
 });
+
+test('平台归属字段必须在页面源声明中显式限制，不误判关联对象和统计卡片', async () => {
+  const { tenantVisibilityIssues } =
+    await import('./check-platform-tenant-fields.mjs');
+  const fields = [
+    { key: 'tenantId', label: '租户', formEdit: true },
+    { key: '__tenant', label: '归属', table: true },
+    { key: 'tenantName', label: '租户', detail: false },
+    { key: 'ownerScope', label: '归属租户', visibleForPlatformUser: false },
+    { key: 'scope', label: '筛选', searchParamName: 'tenantId' },
+    { key: 'tenant', label: '租户', load: '统计' },
+    { key: 'otherTenantId', label: '交易对方' },
+    { key: 'tenantId', label: '归属租户', visibleForPlatformUser: true },
+  ];
+  assert.deepEqual(
+    tenantVisibilityIssues(JSON.stringify(fields), 'example.ts').map(
+      (item) => item.key,
+    ),
+    ['tenantId', '__tenant', 'tenantName', 'ownerScope', 'scope'],
+  );
+});

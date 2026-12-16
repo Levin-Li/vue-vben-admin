@@ -74,6 +74,7 @@ export const articleChannelPageCrudConfig: CrudPageConfig = {
     { key: 'enable', label: '是否启用', layoutOrder: 910, type: 'switch' },
     { key: 'editable', label: '是否可编辑', layoutOrder: 915, type: 'switch' },
     {
+      visibleForPlatformUser: true,
       key: 'tenantName',
       label: '租户名称',
       detail: false,

@@ -83,7 +83,7 @@ export const rolePageCrudConfig: CrudPageConfig = {
   description:
     '角色权限列表与当前登录用户权限同步收敛，避免越权创建、编辑或删除。',
   detailExtraFields: [
-    { key: 'tenantName', label: '租户名称', detail: false },
+    { visibleForPlatformUser: true, key: 'tenantName', label: '租户名称', detail: false },
     {
       key: 'tenantScopeList',
       label: '允许租户范围',

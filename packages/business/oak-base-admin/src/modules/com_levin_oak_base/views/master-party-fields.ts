@@ -95,6 +95,7 @@ export function buildMasterDetailMetadata(
     ...hiddenFields.map(([key, label]) => ({
       key: key as string,
       label: label as string,
+      visibleForPlatformUser: key === 'tenantName',
       detail: false,
       form: false,
       table: false,
