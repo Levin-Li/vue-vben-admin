@@ -18,11 +18,22 @@ import {
   watch,
 } from 'vue';
 
+import { IconifyIcon } from '@vben/runtime/icons';
+
+import { Tooltip } from 'ant-design-vue';
+
+import AgentFloatingWindow from './agent-floating-window.vue';
 import {
   getAgentConfigurationComponent,
   loadAgentProviders,
   runAgentTurn,
 } from './chat';
+import { localAddress, validConnectorAddress } from './connector-download';
+import ConnectorDownload from './connector-download.vue';
+import CopyLocalSkill from './copy-local-skill.vue';
+import { localCode, useLocalAgent } from './local-agent';
+import LocalIssues from './local-issues.vue';
+import { agentProviderPreset } from './provider-presets';
 import { confirmAgentWrite } from './skills';
 
 const props = defineProps<{
@@ -32,14 +43,111 @@ const props = defineProps<{
   superAdmin?: boolean;
   userId?: string;
 }>();
+const effortNames: Record<string, string> = {
+  none: '直接回答',
+  minimal: '简短',
+  low: '快速',
+  medium: '标准',
+  high: '深入',
+  xhigh: '更深入',
+  max: '最深入',
+};
+const reportSteps: Record<string, string> = {
+  'com.levin.oak.base.report.catalog': '查看报表可用数据',
+  'com.levin.oak.base.report.find': '查找报表',
+  'com.levin.oak.base.report.create': '创建报表',
+  'com.levin.oak.base.report.edit': '修改报表',
+};
 const open = ref(false);
 const settingsOpen = ref(false);
 const configurationComponent = getAgentConfigurationComponent();
 const draft = ref('');
 const providerCode = ref('');
+const {
+  address,
+  switchAddress,
+  history: connectionHistory,
+  issues,
+  retryAt,
+  waiting,
+  automatic,
+  chat: localChat,
+  connect,
+  connecting,
+  disconnect,
+  effort,
+  model,
+  models,
+  ready,
+  selected,
+  status: localStatus,
+} = useLocalAgent(() =>
+  props.userId
+    ? JSON.stringify(['codex-preference', props.userId, props.scopeKey ?? ''])
+    : '',
+);
+const addressDraft = ref(localAddress);
+const addressVisible = ref(false);
+const addressWarning = ref('');
+function applyAddress() {
+  const next = addressDraft.value.trim().replace(/\/$/, '');
+  if (!validConnectorAddress(next)) {
+    addressWarning.value =
+      '请粘贴助手窗口复制的地址，例如 https://192.168.1.20:17653';
+    return;
+  }
+  addressWarning.value = '';
+  addressVisible.value = false;
+  if (next !== address.value) {
+    messages.value = [];
+    traces.value = [];
+    streamingText.value = '';
+  }
+  void switchAddress(next);
+}
+const local = computed(() => providerCode.value === localCode);
+const canChat = computed(() =>
+  local.value
+    ? ready.value && !connecting.value
+    : !providersLoading.value &&
+      availableProviders.value.length > 0 &&
+      !providerUnavailable.value,
+);
+const followConnection = ref(true);
+function trackScroll(event: Event) {
+  const el = event.currentTarget as HTMLElement;
+  followConnection.value =
+    el.scrollHeight - el.clientHeight - el.scrollTop < 24;
+}
+const latestStatus = computed(() => {
+  if (waiting.value) return '等待确认';
+  if (connecting.value) return '正在连接';
+  if (issues.value.length > 0) return automatic.value ? '正在重试' : '未连接';
+  return ready.value ? '' : localStatus.value || '正在连接';
+});
+watch(
+  [() => connectionHistory.value.at(-1)?.time, retryAt, waiting, open],
+  async () => {
+    if (!local.value || !followConnection.value) return;
+    await nextTick();
+    const el = scrollArea.value;
+    if (el && followConnection.value) el.scrollTop = el.scrollHeight;
+  },
+);
+watch(local, (enabled) => {
+  followConnection.value = true;
+  // 两个渠道不能静默共享先前对话。
+  messages.value = [];
+  traces.value = [];
+  streamingText.value = '';
+  addressVisible.value = false;
+  if (enabled) void connect();
+  else disconnect();
+});
 const availableProviders = ref<AgentAvailableProvider[]>([]);
 const providerUnavailable = computed(
   () =>
+    !local.value &&
     Boolean(providerCode.value) &&
     !availableProviders.value.some(
       (item) => item.providerCode === providerCode.value,
@@ -61,6 +169,8 @@ let turnSequence = 0;
 let contextController = new AbortController();
 
 onBeforeUnmount(() => {
+  pendingWrite.value?.dismiss?.();
+  disconnect();
   contextController.abort();
   turnController?.abort();
 });
@@ -72,6 +182,11 @@ function stop() {
 }
 
 function clearConversation() {
+  addressVisible.value = false;
+  addressWarning.value = '';
+  addressDraft.value = localAddress;
+  disconnect();
+  address.value = localAddress;
   contextController.abort();
   turnController?.abort();
   contextController = new AbortController();
@@ -79,6 +194,7 @@ function clearConversation() {
   messages.value = [];
   traces.value = [];
   continuation.value = undefined;
+  pendingWrite.value?.dismiss?.();
   pendingWrite.value = undefined;
   pendingWriteStatus.value = 'preview';
   draft.value = '';
@@ -104,7 +220,7 @@ async function refreshProviders() {
     providerStatus.value =
       availableProviders.value.length > 0
         ? ''
-        : '当前范围没有可用的网页模型，请在 AI 助手模型配置中设置';
+        : '可选择本机 Codex，或在 AI 助手模型配置中启用网页模型。';
     if (!providerCode.value) {
       providerCode.value = availableProviders.value[0]?.providerCode || '';
     } else if (providerUnavailable.value) {
@@ -118,6 +234,13 @@ async function refreshProviders() {
   } finally {
     if (identity === activeContextKey()) providersLoading.value = false;
   }
+}
+
+// 输入法确认候选时交给浏览器，Shift+Enter 保留换行。
+function submitDraft(event: KeyboardEvent) {
+  if (event.isComposing || event.keyCode === 229) return;
+  event.preventDefault();
+  void send();
 }
 
 function openPanel() {
@@ -162,13 +285,7 @@ async function send() {
   const content = draft.value.trim();
   if (!content || busy.value || content.length > 4000) return;
   // 未取得可用配置时保留输入，避免发送空供应商并产生误导性的聊天错误。
-  if (
-    !pendingWrite.value &&
-    (providersLoading.value ||
-      availableProviders.value.length === 0 ||
-      providerUnavailable.value)
-  )
-    return;
+  if (!pendingWrite.value && !canChat.value) return;
   draft.value = '';
   messages.value.push({ content, role: 'User' });
   busy.value = true;
@@ -206,6 +323,11 @@ async function send() {
     if (pendingWrite.value) {
       const pending = pendingWrite.value;
       if (content === '取消') {
+        const preview = traces.value.findLast(
+          (entry) => entry.status === 'preview',
+        );
+        if (preview) reportTrace({ ...preview, status: 'stopped' });
+        pendingWrite.value?.dismiss?.();
         pendingWrite.value = undefined;
         continuation.value = undefined;
         pendingWriteStatus.value = 'preview';
@@ -225,6 +347,7 @@ async function send() {
         ) {
           if (verified) {
             continuation.value = undefined;
+            pendingWrite.value?.dismiss?.();
             pendingWrite.value = undefined;
             pendingWriteStatus.value = 'preview';
             messages.value.push({
@@ -251,9 +374,11 @@ async function send() {
           currentTurn === turnSequence &&
           startingIdentity === activeContextKey()
         ) {
+          pendingWrite.value?.dismiss?.();
           pendingWrite.value = undefined;
           pendingWriteStatus.value = 'preview';
           messages.value.push({
+            action: pending.resultAction,
             content: result,
             role: 'Assistant',
             source: pending.source,
@@ -308,6 +433,7 @@ async function send() {
             void scrollToLatest();
           }
         },
+        local.value ? localChat : undefined,
       );
       acceptResult(result);
     }
@@ -344,7 +470,7 @@ async function send() {
 
 <template>
   <!-- 全站入口保持挂载，业务路由变化时不重置聊天记录。 -->
-  <div class="agent-host">
+  <AgentFloatingWindow :expanded="open" :user-id="userId" :scope-key="scopeKey">
     <button
       v-if="!open"
       class="agent-launcher"
@@ -361,52 +487,165 @@ async function send() {
           <strong>AI助手</strong>
           <small>业务处理与故障诊断</small>
         </div>
-        <div>
-          <button
-            v-if="configurationComponent"
-            type="button"
-            @click="settingsOpen = true"
-          >
-            模型配置
-          </button>
-          <button type="button" aria-label="收起AI助手" @click="open = false">
-            收起
-          </button>
+        <div class="agent-actions">
+          <Tooltip v-if="configurationComponent" title="模型配置">
+            <button
+              type="button"
+              aria-label="模型配置"
+              @click="settingsOpen = true"
+            >
+              <IconifyIcon icon="lucide:settings" aria-hidden="true" />
+            </button>
+          </Tooltip>
+          <Tooltip title="收起 AI 助手">
+            <button type="button" aria-label="收起AI助手" @click="open = false">
+              <IconifyIcon icon="lucide:minus" aria-hidden="true" />
+            </button>
+          </Tooltip>
         </div>
       </header>
 
       <!-- 供应商只是模型引擎选择，是否已配置由后端校验。 -->
-      <label class="agent-provider">
-        模型接入
+      <div class="agent-provider">
+        选择模型
         <select
           v-model="providerCode"
-          :disabled="
-            busy || providersLoading || availableProviders.length === 0
-          "
-          aria-label="选择模型接入"
+          :disabled="busy || !!pendingWrite || providersLoading"
+          aria-label="选择模型"
         >
           <option value="">系统默认</option>
+          <option :value="localCode">本机 Codex</option>
           <option v-if="providerUnavailable" :value="providerCode">
-            {{ providerCode }}（不可用）
+            {{
+              agentProviderPreset(providerCode)?.name ?? providerCode
+            }}（不可用）
           </option>
           <option
             v-for="item in availableProviders"
             :key="item.providerCode"
             :value="item.providerCode"
           >
-            {{ item.providerName }}
+            {{
+              agentProviderPreset(item.providerCode)?.name ?? item.providerName
+            }}
           </option>
         </select>
-        <small v-if="providerStatus">{{ providerStatus }}</small>
-      </label>
+        <template v-if="local && !ready">
+          <ConnectorDownload /><CopyLocalSkill />
+        </template>
+        <small v-if="!local && providerStatus">{{ providerStatus }}</small>
+      </div>
+      <div
+        v-if="local"
+        class="agent-provider local-provider"
+        :class="{ 'local-offline': !ready }"
+      >
+        <template v-if="ready">
+          <div class="local-model-row">
+            <select
+              v-model="model"
+              aria-label="本机模型"
+              :disabled="busy || connecting || !!pendingWrite"
+            >
+              <option v-for="item in models" :key="item.id" :value="item.id">
+                {{ item.label }}
+              </option>
+            </select>
+            <ConnectorDownload /><CopyLocalSkill
+              :model="model"
+              :effort="effort"
+            />
+          </div>
+          <select
+            v-model="effort"
+            aria-label="思考深度"
+            :disabled="busy || connecting || !!pendingWrite"
+          >
+            <option
+              v-for="level in selected?.efforts"
+              :key="level"
+              :value="level"
+            >
+              {{ effortNames[level] ?? level }}
+            </option>
+          </select>
+        </template>
+        <button
+          v-if="!connecting && (!automatic || ready)"
+          type="button"
+          class="text-primary"
+          :disabled="busy || !!pendingWrite"
+          @click="connect()"
+        >
+          {{ ready ? '刷新模型' : '重新连接' }}
+        </button>
+        <button
+          v-if="automatic || connecting || ready"
+          type="button"
+          :disabled="busy || !!pendingWrite"
+          @click="disconnect"
+        >
+          {{ ready ? '断开' : '停止连接' }}
+        </button>
+        <button
+          type="button"
+          class="address-button"
+          :disabled="busy || !!pendingWrite"
+          :aria-expanded="addressVisible"
+          title="连接地址"
+          aria-label="连接地址"
+          @click="
+            addressDraft = address;
+            addressWarning = '';
+            addressVisible = !addressVisible;
+          "
+        >
+          <IconifyIcon icon="lucide:network" aria-hidden="true" />
+        </button>
+        <small v-if="latestStatus" role="status">{{ latestStatus }}</small>
+      </div>
 
+      <form
+        v-if="local && addressVisible"
+        class="agent-provider local-address"
+        @submit.prevent="applyAddress"
+      >
+        <label for="connection-address">连接地址</label>
+        <input
+          id="connection-address"
+          v-model="addressDraft"
+          type="text"
+          maxlength="80"
+          :disabled="busy || !!pendingWrite"
+        />
+        <button
+          class="text-primary"
+          :disabled="busy || !!pendingWrite"
+          type="submit"
+        >
+          连接
+        </button>
+        <div class="address-help">
+          <span>{{
+            addressWarning || '其他电脑请粘贴连接助手复制的加密地址。'
+          }}</span>
+          <button
+            type="button"
+            class="text-primary"
+            @click="addressDraft = localAddress"
+          >
+            恢复本机
+          </button>
+        </div>
+      </form>
       <div
         ref="scrollArea"
         class="agent-messages"
         role="log"
+        @scroll="trackScroll"
         aria-live="polite"
       >
-        <p v-if="messages.length === 0" class="agent-hint">
+        <p v-if="messages.length === 0 && !local" class="agent-hint">
           告诉我你要查询或分析什么。我会通过已授权的系统技能获取数据。
         </p>
         <article
@@ -419,12 +658,36 @@ async function send() {
             item.role === 'User' ? '你' : 'AI助手'
           }}</span>
           <p>{{ item.content }}</p>
+          <button
+            v-if="item.action"
+            type="button"
+            class="text-primary"
+            @click="item.action.open()"
+          >
+            {{ item.action.label }}
+          </button>
           <small v-if="item.source">数据来源：{{ item.source }}</small>
         </article>
         <article v-if="streamingText" class="agent-message from-agent">
           <span class="agent-speaker">AI助手</span>
           <p>{{ streamingText }}</p>
         </article>
+        <LocalIssues
+          v-if="
+            local &&
+            connectionHistory.length > 0 &&
+            (messages.length === 0 ||
+              issues.length > 0 ||
+              waiting ||
+              connecting)
+          "
+          :history="connectionHistory"
+          :confirmation="waiting ? localStatus : ''"
+          :address="address"
+          :issues="issues"
+          :retry-at="retryAt"
+          :waiting="waiting"
+        />
         <p v-if="busy" class="agent-progress" role="status">{{ progress }}</p>
       </div>
 
@@ -433,7 +696,7 @@ async function send() {
         <summary>执行记录（{{ traces.length }}）</summary>
         <ol>
           <li v-for="entry in traces" :key="`${entry.id}:${entry.skill}`">
-            {{ entry.skill }} ·
+            {{ reportSteps[entry.skill] ?? entry.source ?? entry.skill }} ·
             {{
               {
                 running: '执行中',
@@ -459,46 +722,36 @@ async function send() {
           aria-label="输入任务"
           maxlength="4000"
           placeholder="例如：分析今天的后端异常"
-          rows="3"
-          @keydown.enter.exact.prevent="send"
+          rows="1"
+          @keydown.enter.exact="submitDraft"
         ></textarea>
-        <button
-          type="submit"
-          :disabled="
-            busy ||
-            !draft.trim() ||
-            (!pendingWrite &&
-              (providersLoading ||
-                availableProviders.length === 0 ||
-                providerUnavailable))
-          "
-        >
-          发送
-        </button>
+        <Tooltip title="发送">
+          <button
+            aria-label="发送"
+            type="submit"
+            :disabled="busy || !draft.trim() || (!pendingWrite && !canChat)"
+          >
+            <IconifyIcon icon="lucide:send" aria-hidden="true" />
+          </button>
+        </Tooltip>
       </form>
     </section>
-    <component
-      v-if="settingsOpen && configurationComponent"
-      :is="configurationComponent"
-      @close="settingsOpen = false"
-      @saved="refreshProviders"
-    />
-  </div>
+  </AgentFloatingWindow>
+  <component
+    v-if="settingsOpen && configurationComponent"
+    :is="configurationComponent"
+    @close="settingsOpen = false"
+    @saved="refreshProviders"
+  />
 </template>
 
 <style scoped>
 /* 悬浮入口与侧栏始终留在业务布局之上，不占用页面路由。 */
-.agent-host {
-  position: fixed;
-  right: 1.5rem;
-  bottom: 1.5rem;
-  z-index: 1100;
-}
 .agent-launcher {
   border: 0;
   border-radius: 62.4375rem;
-  background: #2454b5;
-  color: white;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
   padding: 0.875rem 1.125rem;
   box-shadow: 0 0.375rem 1.25rem #0003;
   cursor: pointer;
@@ -506,34 +759,57 @@ async function send() {
 .agent-panel {
   display: flex;
   flex-direction: column;
-  width: min(26.25rem, calc(100vw - 1.5rem));
-  height: min(42.5rem, calc(100vh - 3rem));
+  width: min(
+    var(--floating-width, 26.25rem),
+    calc(var(--admin-interface-viewport-width, 100vw) - 3rem)
+  );
+  height: min(
+    var(--floating-height, 42.5rem),
+    calc(var(--admin-interface-viewport-height, 100dvh) - 3rem)
+  );
   overflow: hidden;
-  border: 1px solid #d8e0ee;
+  border: 1px solid hsl(var(--border));
   border-radius: 0.875rem;
-  background: white;
+  color: hsl(var(--foreground));
+  background: hsl(var(--card));
   box-shadow: 0 0.625rem 2.1875rem #0003;
 }
 .agent-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.875rem 1.125rem;
-  border-bottom: 1px solid #e8edf4;
+  padding: 0.75rem 0.875rem 0.75rem 2.75rem;
+  border-bottom: 1px solid hsl(var(--border));
 }
-.agent-header div {
+.agent-header > div:first-child {
   display: flex;
   flex-direction: column;
 }
 .agent-header small,
 .agent-message small {
-  color: #66748a;
+  color: hsl(var(--muted-foreground));
 }
-.agent-header button {
-  border: 0;
+.agent-actions {
+  display: flex;
+  gap: 0.25rem;
+}
+.agent-actions button {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  font-size: 1.125rem;
+  color: hsl(var(--muted-foreground));
   background: transparent;
-  color: #2454b5;
+  border: 0;
+  border-radius: 0.5rem;
   cursor: pointer;
+}
+.agent-actions button:hover,
+.agent-actions button:focus-visible {
+  color: hsl(var(--primary));
+  background: hsl(var(--primary) / 12%);
 }
 .agent-provider {
   display: flex;
@@ -542,17 +818,64 @@ async function send() {
   align-items: center;
   padding: 0.5rem 1rem;
   font-size: 0.75rem;
-  border-bottom: 1px solid #e8edf4;
+  border-bottom: 1px solid hsl(var(--border));
 }
 .agent-provider select {
+  min-width: 0;
   flex: 1;
-  border: 1px solid #cbd5e1;
+  border: 1px solid hsl(var(--border));
   border-radius: 0.375rem;
   padding: 0.25rem;
 }
+.local-model-row {
+  display: flex;
+  flex: 1 0 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
 .agent-provider small {
   flex-basis: 100%;
-  color: #66748a;
+  color: hsl(var(--muted-foreground));
+}
+.address-button {
+  font-size: 1rem;
+  color: hsl(var(--primary));
+}
+.local-address input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.25rem;
+  padding: 0.25rem;
+}
+.agent-provider select {
+  min-width: 6rem;
+}
+.address-help {
+  display: flex;
+  gap: 0.5rem;
+  flex-basis: 100%;
+  color: hsl(var(--muted-foreground));
+}
+.local-offline {
+  flex-wrap: nowrap;
+  padding-block: 0.375rem;
+}
+.local-offline small {
+  order: -1;
+  flex: 1;
+  min-width: 0;
+  font-size: inherit;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.local-offline button {
+  flex: none;
+  color: hsl(var(--primary));
 }
 .agent-messages {
   flex: 1;
@@ -560,17 +883,19 @@ async function send() {
   padding: 1rem;
 }
 .agent-hint {
-  color: #66748a;
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  color: hsl(var(--muted-foreground));
 }
 .agent-message {
   margin-bottom: 0.875rem;
   padding: 0.625rem 0.75rem;
   border-radius: 0.625rem;
-  background: #f0f4f9;
+  background: hsl(var(--muted));
   overflow-wrap: anywhere;
 }
 .agent-message.from-user {
-  background: #e8f0ff;
+  background: hsl(var(--primary) / 12%);
 }
 .agent-message p {
   margin: 0.25rem 0;
@@ -581,24 +906,24 @@ async function send() {
   font-weight: 700;
 }
 .agent-progress {
-  color: #2454b5;
+  color: hsl(var(--primary));
 }
 .agent-traces {
   max-height: 8.75rem;
   overflow: auto;
   padding: 0.5rem 1rem;
   font-size: 0.75rem;
-  border-top: 1px solid #e8edf4;
+  border-top: 1px solid hsl(var(--border));
 }
 .agent-traces small {
   display: block;
-  color: #66748a;
+  color: hsl(var(--muted-foreground));
 }
 .agent-stop {
   margin: 0.25rem 1rem;
-  color: #2454b5;
-  background: #f0f4f9;
-  border: 1px solid #cbd5e1;
+  color: hsl(var(--primary));
+  background: hsl(var(--muted));
+  border: 1px solid hsl(var(--border));
   border-radius: 0.375rem;
   padding: 0.375rem;
   cursor: pointer;
@@ -607,41 +932,44 @@ async function send() {
   display: flex;
   gap: 0.5rem;
   padding: 0.75rem;
-  border-top: 1px solid #e8edf4;
+  border-top: 1px solid hsl(var(--border));
+}
+.agent-provider select,
+.agent-compose textarea {
+  min-width: 0;
+  background: hsl(var(--background));
 }
 .agent-compose textarea {
   flex: 1;
+  field-sizing: content;
   resize: none;
-  border: 1px solid #cbd5e1;
+  box-sizing: border-box;
+  min-height: 2.25rem;
+  max-height: 3.5rem;
+  overflow-y: auto;
+  line-height: 1.25rem;
+  font-size: 0.875rem;
+  border: 1px solid hsl(var(--border));
   border-radius: 0.5rem;
-  padding: 0.5rem;
+  padding: calc(0.5rem - 1px) 0.5rem;
 }
 .agent-compose button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 2.25rem;
+  height: 2.25rem;
+  font-size: 1.125rem;
+  white-space: nowrap;
   align-self: flex-end;
   border: 0;
   border-radius: 0.5rem;
-  background: #2454b5;
-  color: white;
-  padding: 0.5625rem 0.8125rem;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  padding: 0;
   cursor: pointer;
 }
 .agent-compose button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
-}
-@media (max-width: 480px) {
-  .agent-host {
-    inset: auto 0 0;
-  }
-  .agent-panel {
-    width: 100vw;
-    height: 100dvh;
-    border-radius: 0;
-  }
-  .agent-launcher {
-    position: fixed;
-    right: 1rem;
-    bottom: 1rem;
-  }
 }
 </style>

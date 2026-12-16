@@ -17,10 +17,10 @@
   },
   "type": "module",
   "scripts": {
-    "build": "pnpm vite build --mode production",
-    "build:analyze": "pnpm vite build --mode analyze",
+    "build": "pnpm --filter @levin/oak-base-admin run build:agent && pnpm vite build --mode production",
+    "build:analyze": "pnpm --filter @levin/oak-base-admin run build:agent && pnpm vite build --mode analyze",
     "dev": "pnpm vite --mode development",
-    "pack:dist": "pnpm vite build --mode production",
+    "pack:dist": "pnpm --filter @levin/oak-base-admin run build:agent && pnpm vite build --mode production",
     "preview": "vite preview",
     "typecheck": "vue-tsc --noEmit --skipLibCheck"
   },

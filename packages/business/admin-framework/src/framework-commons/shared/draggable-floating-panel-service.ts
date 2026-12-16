@@ -22,12 +22,16 @@ export interface DraggableFloatingPanelProps {
   defaultPlacement?: DraggableFloatingPanelPlacement;
   disabled?: boolean;
   edgePadding?: number;
-  name?: string;
   initialPosition?: DraggableFloatingPanelPosition;
+  name?: string;
   panelClass?: string;
+  persist?: boolean;
+  /** 默认位置跟随指定内容区，拖动后仍可使用整个窗口。 */
+  placementAnchor?: string;
   placementGap?: number;
   placementIndex?: number;
-  persist?: boolean;
+  /** 启用边角缩放，尺寸以 rem 表示。 */
+  resizeMinimum?: { height: number; width: number };
   storageKey?: string;
   top?: number;
   zIndex?: number | string;
@@ -136,7 +140,7 @@ export function removeDraggableFloatingPanel(
   const index = floatingPanels.findIndex(
     (item) => item.id === id && item.scope === scope,
   );
-  if (index >= 0) {
+  if (index !== -1) {
     floatingPanels.splice(index, 1);
   }
 }

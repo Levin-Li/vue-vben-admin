@@ -5,8 +5,19 @@ import type {
   AiModelScope,
 } from '../api/ai-model-configuration-service';
 
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
+import { agentProviderPreset } from '@levin/admin-framework';
+import { filterCrudLocalSelectOption } from '@levin/admin-framework/framework-commons/shared/crud-local-search';
+import { AutoComplete } from 'ant-design-vue';
+
+import { activeModelIds } from '../api/ai-browser-agent-service';
+import {
+  catalogUrl,
+  fetchModelIds,
+  preferredChatModel,
+  suggestedModels,
+} from '../api/ai-model-catalog';
 import { aiModelConfigurationService } from '../api/ai-model-configuration-service';
 
 const emit = defineEmits<{ close: []; saved: [] }>();
@@ -20,6 +31,7 @@ const providers = ref<string[]>([]);
 const availableScopes = ref<AiModelScope[]>([]);
 const scope = ref<AiModelScope>('personal');
 const provider = ref('openai');
+const loaded = ref(false);
 const records = ref<AiModelConfigurationView[]>([]);
 const name = ref('');
 const baseUrl = ref('');
@@ -36,6 +48,108 @@ const busy = ref(false);
 const message = ref('');
 let requestController = new AbortController();
 let sequence = 0;
+// 只更新未被用户编辑的新建默认行。
+let autoRow: undefined | { alias: string; id: string };
+let autoTimer: ReturnType<typeof setTimeout> | undefined;
+const remoteIds = ref<string[]>([]);
+const catalogMessage = ref('');
+const fetching = ref(false);
+const search = ref('');
+const official = computed(() => catalogUrl(provider.value, baseUrl.value));
+const modelOptions = computed(() => {
+  const saved = records.value.find(
+    (item) => item.providerCode === provider.value,
+  );
+  const choices = new Set([
+    ...Object.values(saved?.models ?? {}),
+    ...remoteIds.value,
+    ...suggestedModels(provider.value),
+  ]);
+  return [...choices]
+    .map((value) => ({ label: value, value }))
+    .filter((item) => filterCrudLocalSelectOption(search.value, item));
+});
+let catalogRequest: AbortController | undefined;
+function clearCatalog() {
+  clearTimeout(autoTimer);
+  catalogRequest?.abort();
+  catalogRequest = undefined;
+  remoteIds.value = [];
+  fetching.value = false;
+  search.value = '';
+  catalogMessage.value = '';
+}
+watch([provider, scope, apiKey, baseUrl], clearCatalog, { flush: 'sync' });
+
+watch(
+  [loaded, provider, scope, baseUrl, apiKey, busy],
+  () => {
+    clearTimeout(autoTimer);
+    if (loaded.value && official.value && !busy.value)
+      autoTimer = setTimeout(
+        () => void refreshCatalog(),
+        apiKey.value ? 750 : 80,
+      );
+  },
+  { flush: 'post' },
+);
+async function refreshCatalog() {
+  clearTimeout(autoTimer);
+  if (!loaded.value || busy.value || fetching.value || !official.value) return;
+  const controller = new AbortController();
+  catalogRequest = controller;
+  fetching.value = true;
+  catalogMessage.value = '';
+  const timer = setTimeout(() => controller.abort(), 10_000);
+  try {
+    const typed = !!apiKey.value.trim();
+    const ids = typed
+      ? await fetchModelIds(
+          provider.value,
+          baseUrl.value,
+          apiKey.value,
+          controller.signal,
+        )
+      : await activeModelIds(provider.value, baseUrl.value, controller.signal);
+    if (catalogRequest !== controller) return;
+    controller.signal.throwIfAborted();
+    if (!ids) {
+      catalogMessage.value =
+        '当前没有生效的官方网页凭证，输入 Key 后自动获取。';
+      return;
+    }
+    const choice = preferredChatModel(provider.value, ids);
+    remoteIds.value = choice
+      ? [choice, ...ids.filter((id) => id !== choice)]
+      : ids;
+    const row = aliases.value[0];
+    const select =
+      choice &&
+      row &&
+      row === autoRow &&
+      row.alias === 'default' &&
+      defaultModel.value === 'default';
+    if (select && choice && row) row.id = choice;
+    let notice = '无法确认最新兼容型号，请手动选择。';
+    if (choice) notice = select ? `已选 ${choice}` : '保留当前选择。';
+    const origin = typed ? '输入的 Key' : '当前生效的网页配置';
+    catalogMessage.value = `通过${origin}获取了 ${ids.length} 个模型。${notice}`;
+  } catch (error) {
+    if (catalogRequest === controller) {
+      const status =
+        error instanceof Error &&
+        error.message.match(/^模型目录不可用 HTTP (\d+)$/)?.[1];
+      let reason = '获取失败，请检查网络、跨域或配置';
+      if (status) reason = `目录请求失败 HTTP ${status}`;
+      if (controller.signal.aborted) reason = '获取超时';
+      catalogMessage.value = `${reason}，仍可手动输入。`;
+    }
+  } finally {
+    clearTimeout(timer);
+    if (catalogRequest === controller) fetching.value = false;
+  }
+}
+
 function clearSecret() {
   apiKey.value = '';
 }
@@ -44,21 +158,26 @@ function applyProvider() {
   const found = records.value.find(
     (item) => item.providerCode === provider.value,
   );
+  // 读取失败或已有配置时禁止用默认值替换服务端数据。
+  const preset =
+    loaded.value && !found ? agentProviderPreset(provider.value) : undefined;
   name.value = found?.name ?? '';
-  baseUrl.value = found?.baseUrl ?? '';
+  baseUrl.value = found?.baseUrl ?? preset?.baseUrl ?? '';
   keyConfigured.value = found?.keyConfigured ?? false;
   defaultModel.value = found?.defaultModel ?? 'default';
   const entries = Object.entries(found?.models ?? {});
   aliases.value =
     entries.length > 0
       ? entries.map(([alias, id]) => ({ alias, id }))
-      : [{ alias: 'default', id: '' }];
+      : [{ alias: 'default', id: preset?.model ?? '' }];
+  autoRow = found ? undefined : aliases.value[0];
   timeoutSeconds.value = found?.timeoutSeconds ?? 60;
   enabled.value = found?.enabled ?? true;
   version.value = found?.version;
 }
 
 async function loadScope() {
+  loaded.value = false;
   requestController.abort();
   requestController = new AbortController();
   const current = ++sequence;
@@ -72,6 +191,7 @@ async function loadScope() {
     );
     if (current !== sequence) return;
     if (!Array.isArray(result)) throw new Error('invalid response');
+    loaded.value = true;
     records.value = result;
     applyProvider();
   } catch {
@@ -135,13 +255,15 @@ watch(scope, () => {
 });
 watch(provider, applyProvider);
 onBeforeUnmount(() => {
+  clearCatalog();
   sequence++;
+  loaded.value = false;
   requestController.abort();
   clearSecret();
 });
 
 async function save() {
-  if (busy.value) return;
+  if (busy.value || !loaded.value) return;
   const current = sequence;
   message.value = '';
   try {
@@ -227,7 +349,7 @@ async function save() {
             <span>模型供应商</span>
             <select v-model="provider" :disabled="busy">
               <option v-for="item in providers" :key="item" :value="item">
-                {{ item }}
+                {{ agentProviderPreset(item)?.name ?? item }}
               </option>
             </select>
           </label>
@@ -270,6 +392,21 @@ async function save() {
         </div>
         <fieldset>
           <legend>模型映射</legend>
+          <div class="catalog-tools">
+            <button
+              type="button"
+              :disabled="busy || !loaded || fetching || !official"
+              @click="refreshCatalog"
+            >
+              {{ fetching ? '正在获取…' : '获取模型' }}
+            </button>
+            <small role="status">{{
+              catalogMessage ||
+              (!official
+                ? '自定义地址可选预置模型或手动输入。'
+                : '自动获取当前生效的网页模型，输入 Key 可刷新。')
+            }}</small>
+          </div>
           <div v-for="(row, index) in aliases" :key="index" class="model-row">
             <input
               v-model="row.alias"
@@ -278,13 +415,29 @@ async function save() {
               maxlength="256"
               :disabled="busy"
             />
-            <input
-              v-model="row.id"
-              aria-label="供应商模型 ID"
-              placeholder="供应商模型 ID"
-              maxlength="256"
+            <AutoComplete
+              :value="row.id"
+              @update:value="
+                autoRow = undefined;
+                row.id = typeof $event === 'string' ? $event : '';
+              "
+              class="model-picker"
+              :options="modelOptions"
+              :filter-option="false"
+              :dropdown-style="{ zIndex: 1300 }"
               :disabled="busy"
-            />
+              allow-clear
+              @focus="search = ''"
+              @search="search = $event"
+              @select="search = ''"
+            >
+              <input
+                aria-label="供应商模型 ID"
+                placeholder="供应商模型 ID"
+                maxlength="256"
+                autocomplete="off"
+              />
+            </AutoComplete>
             <button
               type="button"
               :disabled="busy || aliases.length === 1"
@@ -320,7 +473,10 @@ async function save() {
           </label>
         </div>
         <p v-if="message" role="status">{{ message }}</p>
-        <button type="submit" :disabled="busy || availableScopes.length === 0">
+        <button
+          type="submit"
+          :disabled="busy || !loaded || availableScopes.length === 0"
+        >
           保存配置
         </button>
       </form>
@@ -393,9 +549,25 @@ fieldset {
 }
 .model-row {
   display: grid;
-  grid-template-columns: 1fr 2fr auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
   gap: 0.5rem;
   margin-bottom: 0.5rem;
+}
+.catalog-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin-bottom: 0.625rem;
+}
+.catalog-tools small {
+  color: hsl(var(--muted-foreground));
+}
+.model-picker {
+  width: 100%;
+  min-width: 0;
+}
+.model-picker input {
+  padding-right: 2rem;
 }
 .switch {
   display: flex;

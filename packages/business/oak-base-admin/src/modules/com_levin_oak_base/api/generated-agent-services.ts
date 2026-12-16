@@ -51,44 +51,46 @@ import { paymentSimulationWorkbenchService as service48 } from './payment-simula
 import { platformDomainService as service49 } from './platform-domain-service';
 import { rbacPermissionItemService as service50 } from './rbac-permission-item-service';
 import { reportCopyService as service51 } from './report-copy-service';
-import { reportDefinitionManagementService as service52 } from './report-definition-management-service';
-import { reportMenuService as service53 } from './report-menu-service';
-import { reportPreviewService as service54 } from './report-preview-service';
-import { reportRuntimeService as service55 } from './report-runtime-service';
-import { robotNotifyGroupService as service56 } from './robot-notify-group-service';
-import { roleService as service57 } from './role-service';
-import { scheduledLogService as service58 } from './scheduled-log-service';
-import { scheduledTaskService as service59 } from './scheduled-task-service';
-import { servicePluginService as service60 } from './service-plugin-service';
-import { servicePluginSettingService as service61 } from './service-plugin-setting-service';
-import { settingHistoryDataService as service62 } from './setting-history-data-service';
-import { settingService as service63 } from './setting-service';
-import { settlementOrderService as service64 } from './settlement-order-service';
-import { simpleApiService as service65 } from './simple-api-service';
-import { simpleFormService as service66 } from './simple-form-service';
-import { simplePageService as service67 } from './simple-page-service';
-import { socialUserService as service68 } from './social-user-service';
-import { supplierPartnerService as service69 } from './supplier-partner-service';
-import { supportMailboxSettingService as service70 } from './support-mailbox-setting-service';
-import { tenantCustomMenuService as service71 } from './tenant-custom-menu-service';
-import { tenantService as service72 } from './tenant-service';
-import { tenantSiteService as service73 } from './tenant-site-service';
-import { ticketQueueService as service74 } from './ticket-queue-service';
-import { ticketService as service75 } from './ticket-service';
-import { trafficControlRuleService as service76 } from './traffic-control-rule-service';
-import { uiSettingService as service77 } from './ui-setting-service';
-import { urlExAclService as service78 } from './url-ex-acl-service';
-import { userMessageService as service79 } from './user-message-service';
-import { userPersonalSettingService as service80 } from './user-personal-setting-service';
-import { userService as service81 } from './user-service';
-import { workflowDefinitionService as service82 } from './workflow-definition-service';
-import { workflowDefinitionVersionService as service83 } from './workflow-definition-version-service';
-import { workflowExpenseService as service84 } from './workflow-expense-service';
-import { workflowManagementService as service85 } from './workflow-management-service';
-import { workflowNotificationRouteService as service86 } from './workflow-notification-route-service';
-import { workflowRequestService as service87 } from './workflow-request-service';
-import { workflowRuntimeService as service88 } from './workflow-runtime-service';
-import { workflowStaffService as service89 } from './workflow-staff-service';
+import { reportDataSourceService as service52 } from './report-data-source-service';
+import { reportDefinitionManagementService as service53 } from './report-definition-management-service';
+import { reportMenuService as service54 } from './report-menu-service';
+import { reportPreviewService as service55 } from './report-preview-service';
+import { reportRuntimeService as service56 } from './report-runtime-service';
+import { reportSharedDatasetService as service57 } from './report-shared-dataset-service';
+import { robotNotifyGroupService as service58 } from './robot-notify-group-service';
+import { roleService as service59 } from './role-service';
+import { scheduledLogService as service60 } from './scheduled-log-service';
+import { scheduledTaskService as service61 } from './scheduled-task-service';
+import { servicePluginService as service62 } from './service-plugin-service';
+import { servicePluginSettingService as service63 } from './service-plugin-setting-service';
+import { settingHistoryDataService as service64 } from './setting-history-data-service';
+import { settingService as service65 } from './setting-service';
+import { settlementOrderService as service66 } from './settlement-order-service';
+import { simpleApiService as service67 } from './simple-api-service';
+import { simpleFormService as service68 } from './simple-form-service';
+import { simplePageService as service69 } from './simple-page-service';
+import { socialUserService as service70 } from './social-user-service';
+import { supplierPartnerService as service71 } from './supplier-partner-service';
+import { supportMailboxSettingService as service72 } from './support-mailbox-setting-service';
+import { tenantCustomMenuService as service73 } from './tenant-custom-menu-service';
+import { tenantService as service74 } from './tenant-service';
+import { tenantSiteService as service75 } from './tenant-site-service';
+import { ticketQueueService as service76 } from './ticket-queue-service';
+import { ticketService as service77 } from './ticket-service';
+import { trafficControlRuleService as service78 } from './traffic-control-rule-service';
+import { uiSettingService as service79 } from './ui-setting-service';
+import { urlExAclService as service80 } from './url-ex-acl-service';
+import { userMessageService as service81 } from './user-message-service';
+import { userPersonalSettingService as service82 } from './user-personal-setting-service';
+import { userService as service83 } from './user-service';
+import { workflowDefinitionService as service84 } from './workflow-definition-service';
+import { workflowDefinitionVersionService as service85 } from './workflow-definition-version-service';
+import { workflowExpenseService as service86 } from './workflow-expense-service';
+import { workflowManagementService as service87 } from './workflow-management-service';
+import { workflowNotificationRouteService as service88 } from './workflow-notification-route-service';
+import { workflowRequestService as service89 } from './workflow-request-service';
+import { workflowRuntimeService as service90 } from './workflow-runtime-service';
+import { workflowStaffService as service91 } from './workflow-staff-service';
 
 export const generatedAgentServices: Record<string, object> = {
   "AccessLogService": service0,
@@ -143,42 +145,44 @@ export const generatedAgentServices: Record<string, object> = {
   "PlatformDomainService": service49,
   "RbacPermissionItemService": service50,
   "ReportCopyService": service51,
-  "ReportDefinitionManagementService": service52,
-  "ReportMenuService": service53,
-  "ReportPreviewService": service54,
-  "ReportRuntimeService": service55,
-  "RobotNotifyGroupService": service56,
-  "RoleService": service57,
-  "ScheduledLogService": service58,
-  "ScheduledTaskService": service59,
-  "ServicePluginService": service60,
-  "ServicePluginSettingService": service61,
-  "SettingHistoryDataService": service62,
-  "SettingService": service63,
-  "SettlementOrderService": service64,
-  "SimpleApiService": service65,
-  "SimpleFormService": service66,
-  "SimplePageService": service67,
-  "SocialUserService": service68,
-  "SupplierPartnerService": service69,
-  "SupportMailboxSettingService": service70,
-  "TenantCustomMenuService": service71,
-  "TenantService": service72,
-  "TenantSiteService": service73,
-  "TicketQueueService": service74,
-  "TicketService": service75,
-  "TrafficControlRuleService": service76,
-  "UiSettingService": service77,
-  "UrlExAclService": service78,
-  "UserMessageService": service79,
-  "UserPersonalSettingService": service80,
-  "UserService": service81,
-  "WorkflowDefinitionService": service82,
-  "WorkflowDefinitionVersionService": service83,
-  "WorkflowExpenseService": service84,
-  "WorkflowManagementService": service85,
-  "WorkflowNotificationRouteService": service86,
-  "WorkflowRequestService": service87,
-  "OakWorkflowRuntimeService": service88,
-  "WorkflowStaffService": service89,
+  "ReportDataSourceService": service52,
+  "ReportDefinitionManagementService": service53,
+  "ReportMenuService": service54,
+  "ReportPreviewService": service55,
+  "ReportRuntimeService": service56,
+  "ReportSharedDatasetService": service57,
+  "RobotNotifyGroupService": service58,
+  "RoleService": service59,
+  "ScheduledLogService": service60,
+  "ScheduledTaskService": service61,
+  "ServicePluginService": service62,
+  "ServicePluginSettingService": service63,
+  "SettingHistoryDataService": service64,
+  "SettingService": service65,
+  "SettlementOrderService": service66,
+  "SimpleApiService": service67,
+  "SimpleFormService": service68,
+  "SimplePageService": service69,
+  "SocialUserService": service70,
+  "SupplierPartnerService": service71,
+  "SupportMailboxSettingService": service72,
+  "TenantCustomMenuService": service73,
+  "TenantService": service74,
+  "TenantSiteService": service75,
+  "TicketQueueService": service76,
+  "TicketService": service77,
+  "TrafficControlRuleService": service78,
+  "UiSettingService": service79,
+  "UrlExAclService": service80,
+  "UserMessageService": service81,
+  "UserPersonalSettingService": service82,
+  "UserService": service83,
+  "WorkflowDefinitionService": service84,
+  "WorkflowDefinitionVersionService": service85,
+  "WorkflowExpenseService": service86,
+  "WorkflowManagementService": service87,
+  "WorkflowNotificationRouteService": service88,
+  "WorkflowRequestService": service89,
+  "OakWorkflowRuntimeService": service90,
+  "WorkflowStaffService": service91,
 };

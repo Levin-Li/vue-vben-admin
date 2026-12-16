@@ -25,6 +25,8 @@
   },
   "type": "module",
   "scripts": {
+    "agent:codex": "node scripts/local-agent/server.mjs",
+    "build:connector": "bash tools/codex-connector/build.sh",
     "build": "cross-env NODE_OPTIONS=--max-old-space-size=8192 turbo build",
     "build:analyze": "turbo build:analyze",
     "build:admin-framework": "pnpm --filter @levin/admin-framework build",

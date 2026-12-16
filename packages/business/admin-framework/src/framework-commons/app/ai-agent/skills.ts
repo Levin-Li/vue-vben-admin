@@ -1,3 +1,6 @@
+// 仅业务适配器在尚未写入、可由模型纠正的参数错误上显式抛出。
+export class AgentPlanError extends Error {}
+
 export interface AgentSkillCall {
   arguments: Record<string, unknown>;
   skill: string;
@@ -11,8 +14,11 @@ export interface AgentSkillResult {
 
 export interface PendingAgentWrite {
   description: string;
+  dismiss?: () => void;
   execute: () => Promise<string>;
+  present?: (signal: AbortSignal) => Promise<void>;
   recheck: () => Promise<boolean>;
+  resultAction?: { label: string; open: () => void };
   source: string;
 }
 

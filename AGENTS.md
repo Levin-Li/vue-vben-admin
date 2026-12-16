@@ -60,3 +60,7 @@
 [工作流待办配套发布说明](docs/releases/20261213-workflow-todo.md)
 
 [工作流专业设计、运行及管理配套发布](docs/releases/20261214-workflow-studio.md)
+
+报表模型协作说明可直接复制 [levin-report-planner/SKILL.md](docs/skills/levin-report-planner/SKILL.md)。
+
+[独立 Go 连接助手源码、下载安装、局域网与兼容接口](tools/codex-connector/README.md)

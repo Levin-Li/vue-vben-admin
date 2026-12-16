@@ -1,5 +1,6 @@
 import type { AgentModelTransport } from '@levin/admin-framework';
 
+import { catalogUrl,fetchModelIds } from './ai-model-catalog';
 import { oakBasePost } from './_module';
 import { defineAsyncComponent } from 'vue';
 
@@ -273,3 +274,12 @@ export const oakBrowserAgentTransport: AgentModelTransport = {
     }
   },
 };
+
+// 只使用当前用户实际生效的网页配置。密钥不返回组件，也不从管理列表还原。
+export async function activeModelIds(provider:string,baseUrl:string,signal:AbortSignal) {
+ const url=catalogUrl(provider,baseUrl);
+ if(!url)return;
+ const active=(await loadConfigs(signal)).find(c=>c.providerCode===provider && catalogUrl(provider,c.baseUrl)===url);
+ if(!active?.apiKey || signal.aborted)return;
+ return fetchModelIds(provider,baseUrl,active.apiKey,signal);
+}

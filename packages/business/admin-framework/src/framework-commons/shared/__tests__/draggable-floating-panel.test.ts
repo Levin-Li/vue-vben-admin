@@ -3,6 +3,7 @@ import { defineComponent, h, nextTick } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import AgentFloatingWindow from '../../app/ai-agent/agent-floating-window.vue';
 import DraggableFloatingPanelHost from '../draggable-floating-panel-host.vue';
 import {
   clearDraggableFloatingPanels,
@@ -326,5 +327,56 @@ describe('draggable floating panel infrastructure', () => {
     expect(panel?.classList.contains('is-collapsed')).toBe(false);
 
     wrapper.unmount();
+  });
+});
+
+describe('助手定位', () => {
+  it('首次跟随主内容区，用户移动后按状态和账号分别恢复', async () => {
+    const storage = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => storage.get(key),
+      setItem: (key: string, value: string) => storage.set(key, value),
+    });
+    const main = document.createElement('main');
+    main.id = '__vben_main_content';
+    main.getBoundingClientRect = () => new DOMRect(260, 40, 600, 600);
+    document.body.append(main);
+    const host = mount(DraggableFloatingPanelHost);
+    const assistant = mount(AgentFloatingWindow, {
+      props: { expanded: false, userId: 'a' },
+      slots: { default: '助手' },
+    });
+    await flushPromises();
+    const panel = () =>
+      document.querySelector<HTMLElement>('.agent-floating-window')!;
+    const move = async () => {
+      panel()
+        .querySelector('button')!
+        .dispatchEvent(createPointerEvent('pointerdown'));
+      window.dispatchEvent(
+        createPointerEvent('pointermove', { clientX: 80, clientY: -40 }),
+      );
+      window.dispatchEvent(createPointerEvent('pointerup'));
+      await nextTick();
+    };
+    try {
+      expect(panel().style.left).toBe('296px');
+      await move();
+      expect(panel().style.left).toBe('376px');
+      await assistant.setProps({ expanded: true });
+      await flushPromises();
+      expect(panel().style.left).not.toBe('376px');
+      await assistant.setProps({ expanded: false });
+      await flushPromises();
+      expect(panel().style.left).toBe('376px');
+      await assistant.setProps({ userId: 'b' });
+      await flushPromises();
+      expect(panel().style.left).toBe('296px');
+    } finally {
+      assistant.unmount();
+      host.unmount();
+      main.remove();
+      vi.unstubAllGlobals();
+    }
   });
 });

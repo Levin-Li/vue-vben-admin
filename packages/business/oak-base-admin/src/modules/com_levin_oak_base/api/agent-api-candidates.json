@@ -45,6 +45,7 @@
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/acl-test-service.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/address-service.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/ai-browser-agent-service.ts",
+    "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/ai-model-catalog.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/ai-model-configuration-service.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/area-service.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/article-channel-service.ts",
@@ -74,7 +75,6 @@
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/fund-account-log-service.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/fund-account-service.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/fund-exchange-rule-service.ts",
-    "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/generated-agent-services.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/i18n-res-service.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/import-export-template-service.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/inbox-service.ts",
@@ -102,11 +102,14 @@
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/rbac-service.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/register-data-attr-contract.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-copy-service.ts",
+    "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-data-source-service.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-definition-management-service.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-menu-service.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-preview-service.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-rate-limit.ts",
+    "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-request-service.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-runtime-service.ts",
+    "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-shared-dataset-service.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/robot-notify-group-service.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/role-service.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/scheduled-log-service.ts",
@@ -3195,7 +3198,7 @@
       "controllerClass": null,
       "method": "getDraggableFloatingPanels",
       "action": null,
-      "line": 107,
+      "line": 111,
       "parameters": [
         {
           "name": "scope",
@@ -3214,7 +3217,7 @@
       "controllerClass": null,
       "method": "addDraggableFloatingPanel",
       "action": null,
-      "line": 117,
+      "line": 121,
       "parameters": [
         {
           "name": "item",
@@ -3233,7 +3236,7 @@
       "controllerClass": null,
       "method": "removeDraggableFloatingPanel",
       "action": null,
-      "line": 132,
+      "line": 136,
       "parameters": [
         {
           "name": "id",
@@ -3257,7 +3260,7 @@
       "controllerClass": null,
       "method": "clearDraggableFloatingPanels",
       "action": null,
-      "line": 144,
+      "line": 148,
       "parameters": [
         {
           "name": "scope",
@@ -3276,7 +3279,7 @@
       "controllerClass": null,
       "method": "useDraggableFloatingPanels",
       "action": null,
-      "line": 152,
+      "line": 156,
       "parameters": [
         {
           "name": "scope",
@@ -4988,7 +4991,7 @@
       "controllerClass": null,
       "method": "listProviders",
       "action": null,
-      "line": 82,
+      "line": 83,
       "parameters": [
         {
           "name": "signal",
@@ -5007,7 +5010,7 @@
       "controllerClass": null,
       "method": "chat",
       "action": null,
-      "line": 90,
+      "line": 91,
       "parameters": [
         {
           "name": "messages",
@@ -5027,6 +5030,136 @@
         {
           "name": "onText",
           "type": null,
+          "optional": false
+        }
+      ],
+      "permissionMetadata": false,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/ai-browser-agent-service.ts",
+      "owner": null,
+      "title": null,
+      "controllerClass": null,
+      "method": "activeModelIds",
+      "action": null,
+      "line": 279,
+      "parameters": [
+        {
+          "name": "provider",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "baseUrl",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "signal",
+          "type": "AbortSignal",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": false,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/ai-model-catalog.ts",
+      "owner": null,
+      "title": null,
+      "controllerClass": null,
+      "method": "suggestedModels",
+      "action": null,
+      "line": 12,
+      "parameters": [
+        {
+          "name": "provider",
+          "type": "string",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": false,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/ai-model-catalog.ts",
+      "owner": null,
+      "title": null,
+      "controllerClass": null,
+      "method": "catalogUrl",
+      "action": null,
+      "line": 18,
+      "parameters": [
+        {
+          "name": "provider",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "baseUrl",
+          "type": "string",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": false,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/ai-model-catalog.ts",
+      "owner": null,
+      "title": null,
+      "controllerClass": null,
+      "method": "fetchModelIds",
+      "action": null,
+      "line": 28,
+      "parameters": [
+        {
+          "name": "provider",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "baseUrl",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "key",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "signal",
+          "type": "AbortSignal",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": false,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/ai-model-catalog.ts",
+      "owner": null,
+      "title": null,
+      "controllerClass": null,
+      "method": "preferredChatModel",
+      "action": null,
+      "line": 66,
+      "parameters": [
+        {
+          "name": "provider",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "ids",
+          "type": "string[]",
           "optional": false
         }
       ],
@@ -16061,9 +16194,28 @@
       "owner": "ReportCopyService",
       "title": "报表定义",
       "controllerClass": "com.levin.oak.base.controller.BizReportCopyController",
+      "method": "duplicate",
+      "action": "新增",
+      "line": 19,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "ReportVersion & { name: string; published: boolean }",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-copy-service.ts",
+      "owner": "ReportCopyService",
+      "title": "报表定义",
+      "controllerClass": "com.levin.oak.base.controller.BizReportCopyController",
       "method": "capabilities",
       "action": "新增",
-      "line": 17,
+      "line": 24,
       "parameters": [],
       "permissionMetadata": true,
       "dynamic": false,
@@ -16076,11 +16228,187 @@
       "controllerClass": "com.levin.oak.base.controller.BizReportCopyController",
       "method": "copy",
       "action": "新增",
-      "line": 26,
+      "line": 33,
       "parameters": [
         {
           "name": "data",
           "type": "{ name: string; orgId: string; sourceReportId: string }",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-data-source-service.ts",
+      "owner": "ReportDataSourceService",
+      "title": "报表数据源",
+      "controllerClass": "com.levin.oak.base.controller.BizReportDataSourceController",
+      "method": "list",
+      "action": "查询列表",
+      "line": 43,
+      "parameters": [
+        {
+          "name": "params",
+          "type": "Record<string, unknown>",
+          "optional": true
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-data-source-service.ts",
+      "owner": "ReportDataSourceService",
+      "title": "报表数据源",
+      "controllerClass": "com.levin.oak.base.controller.BizReportDataSourceController",
+      "method": "retrieve",
+      "action": "查看详情",
+      "line": 46,
+      "parameters": [
+        {
+          "name": "id",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "tenantId",
+          "type": "string",
+          "optional": true
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-data-source-service.ts",
+      "owner": "ReportDataSourceService",
+      "title": "报表数据源",
+      "controllerClass": "com.levin.oak.base.controller.BizReportDataSourceController",
+      "method": "metadata",
+      "action": "查询列表",
+      "line": 49,
+      "parameters": [
+        {
+          "name": "id",
+          "type": "string",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-data-source-service.ts",
+      "owner": "ReportDataSourceService",
+      "title": "报表数据源",
+      "controllerClass": "com.levin.oak.base.controller.BizReportDataSourceController",
+      "method": "syncMetadata",
+      "action": "更新",
+      "line": 52,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "{ id: string; optimisticLock: number; tenantId?: string }",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-data-source-service.ts",
+      "owner": "ReportDataSourceService",
+      "title": "报表数据源",
+      "controllerClass": "com.levin.oak.base.controller.BizReportDataSourceController",
+      "method": "tableModel",
+      "action": "查看详情",
+      "line": 58,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "{ id: string; optimisticLock: number; tenantId?: string }",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-data-source-service.ts",
+      "owner": "ReportDataSourceService",
+      "title": "报表数据源",
+      "controllerClass": "com.levin.oak.base.controller.BizReportDataSourceController",
+      "method": "testConnection",
+      "action": "查看详情",
+      "line": 64,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "{ id: string; optimisticLock: number; tenantId?: string }",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-data-source-service.ts",
+      "owner": "ReportDataSourceService",
+      "title": "报表数据源",
+      "controllerClass": "com.levin.oak.base.controller.BizReportDataSourceController",
+      "method": "create",
+      "action": "新增",
+      "line": 70,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "Omit<ReportDataSourceSave, 'id'>",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-data-source-service.ts",
+      "owner": "ReportDataSourceService",
+      "title": "报表数据源",
+      "controllerClass": "com.levin.oak.base.controller.BizReportDataSourceController",
+      "method": "update",
+      "action": "更新",
+      "line": 74,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "ReportDataSourceSave",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-data-source-service.ts",
+      "owner": "ReportDataSourceService",
+      "title": "报表数据源",
+      "controllerClass": "com.levin.oak.base.controller.BizReportDataSourceController",
+      "method": "delete",
+      "action": "删除",
+      "line": 78,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "{ id: string; optimisticLock: number; tenantId?: null | string }",
           "optional": false
         }
       ],
@@ -16095,8 +16423,89 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "catalog",
       "action": "查询列表",
-      "line": 222,
+      "line": 331,
       "parameters": [],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-definition-management-service.ts",
+      "owner": "ReportDefinitionManagementService",
+      "title": "报表定义",
+      "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
+      "method": "designCatalog",
+      "action": "更新",
+      "line": 340,
+      "parameters": [
+        {
+          "name": "tenantId",
+          "type": "string",
+          "optional": true
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-definition-management-service.ts",
+      "owner": "ReportDefinitionManagementService",
+      "title": "报表定义",
+      "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
+      "method": "designCapabilities",
+      "action": "更新",
+      "line": 345,
+      "parameters": [
+        {
+          "name": "tenantId",
+          "type": "string",
+          "optional": true
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-definition-management-service.ts",
+      "owner": "ReportDefinitionManagementService",
+      "title": "报表定义",
+      "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
+      "method": "designDataSources",
+      "action": "更新",
+      "line": 350,
+      "parameters": [
+        {
+          "name": "tenantId",
+          "type": "string",
+          "optional": true
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-definition-management-service.ts",
+      "owner": "ReportDefinitionManagementService",
+      "title": "报表定义",
+      "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
+      "method": "designDataSourceMetadata",
+      "action": "更新",
+      "line": 353,
+      "parameters": [
+        {
+          "name": "id",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "tenantId",
+          "type": "string",
+          "optional": true
+        }
+      ],
       "permissionMetadata": true,
       "dynamic": false,
       "executable": false
@@ -16108,7 +16517,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "capabilities",
       "action": "查询列表",
-      "line": 231,
+      "line": 356,
       "parameters": [],
       "permissionMetadata": true,
       "dynamic": false,
@@ -16121,11 +16530,11 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "list",
       "action": "查询列表",
-      "line": 240,
+      "line": 365,
       "parameters": [
         {
           "name": "data",
-          "type": "{\n    name?: string;\n    pageIndex: number;\n    pageSize: number;\n  }",
+          "type": "Record<string, unknown> & {\n    name?: string;\n    pageIndex: number;\n    pageSize: number;\n  }",
           "optional": false
         }
       ],
@@ -16140,12 +16549,17 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "getDraft",
       "action": "查看详情",
-      "line": 253,
+      "line": 378,
       "parameters": [
         {
           "name": "reportId",
           "type": "string",
           "optional": false
+        },
+        {
+          "name": "tenantId",
+          "type": "null | string",
+          "optional": true
         }
       ],
       "permissionMetadata": true,
@@ -16159,12 +16573,17 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "acquireEditLease",
       "action": "更新",
-      "line": 262,
+      "line": 387,
       "parameters": [
         {
           "name": "reportId",
           "type": "string",
           "optional": false
+        },
+        {
+          "name": "tenantId",
+          "type": "string",
+          "optional": true
         }
       ],
       "permissionMetadata": true,
@@ -16178,7 +16597,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "renewEditLease",
       "action": "更新",
-      "line": 267,
+      "line": 395,
       "parameters": [
         {
           "name": "reportId",
@@ -16189,6 +16608,11 @@
           "name": "leaseId",
           "type": "string",
           "optional": false
+        },
+        {
+          "name": "tenantId",
+          "type": "string",
+          "optional": true
         }
       ],
       "permissionMetadata": true,
@@ -16202,7 +16626,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "releaseEditLease",
       "action": "更新",
-      "line": 272,
+      "line": 400,
       "parameters": [
         {
           "name": "reportId",
@@ -16226,7 +16650,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "create",
       "action": "新增",
-      "line": 277,
+      "line": 407,
       "parameters": [
         {
           "name": "data",
@@ -16245,11 +16669,11 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "createBasic",
       "action": "新增",
-      "line": 286,
+      "line": 416,
       "parameters": [
         {
           "name": "data",
-          "type": "{ name: string; orgId?: null | string }",
+          "type": "{ name: string; orgId?: null | string; tenantId?: null | string }",
           "optional": false
         }
       ],
@@ -16264,11 +16688,11 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "updateBasic",
       "action": "更新",
-      "line": 291,
+      "line": 422,
       "parameters": [
         {
           "name": "data",
-          "type": "ReportVersion & { name: string }",
+          "type": "ReportVersion & { name: string; tenantId?: null | string }",
           "optional": false
         }
       ],
@@ -16283,7 +16707,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "saveDraft",
       "action": "更新",
-      "line": 296,
+      "line": 428,
       "parameters": [
         {
           "name": "data",
@@ -16302,7 +16726,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "publish",
       "action": "发布",
-      "line": 305,
+      "line": 438,
       "parameters": [
         {
           "name": "data",
@@ -16321,7 +16745,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "submitReview",
       "action": "提交审核",
-      "line": 314,
+      "line": 447,
       "parameters": [
         {
           "name": "data",
@@ -16340,7 +16764,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "approveReview",
       "action": "审核通过",
-      "line": 319,
+      "line": 453,
       "parameters": [
         {
           "name": "data",
@@ -16364,7 +16788,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "rejectReview",
       "action": "审核拒绝",
-      "line": 324,
+      "line": 459,
       "parameters": [
         {
           "name": "data",
@@ -16388,7 +16812,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "deleteDraft",
       "action": "删除",
-      "line": 329,
+      "line": 465,
       "parameters": [
         {
           "name": "data",
@@ -16407,12 +16831,17 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "history",
       "action": "查看详情",
-      "line": 334,
+      "line": 471,
       "parameters": [
         {
           "name": "reportId",
           "type": "string",
           "optional": false
+        },
+        {
+          "name": "tenantId",
+          "type": "string",
+          "optional": true
         }
       ],
       "permissionMetadata": true,
@@ -16426,7 +16855,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "rollbackPublished",
       "action": "发布",
-      "line": 339,
+      "line": 476,
       "parameters": [
         {
           "name": "data",
@@ -16450,7 +16879,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "offline",
       "action": "下线",
-      "line": 344,
+      "line": 482,
       "parameters": [
         {
           "name": "data",
@@ -16469,7 +16898,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "online",
       "action": "发布",
-      "line": 349,
+      "line": 488,
       "parameters": [
         {
           "name": "data",
@@ -16488,11 +16917,98 @@
       "controllerClass": "com.levin.oak.base.controller.BizReportMenuController",
       "method": "generateMenu",
       "action": "更新",
-      "line": 18,
+      "line": 19,
       "parameters": [
         {
           "name": "data",
+          "type": "ReportVersion & { tenantId?: string }",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-preview-service.ts",
+      "owner": "ReportPreviewService",
+      "title": "报表定义",
+      "controllerClass": "com.levin.oak.base.controller.BizReportPreviewController",
+      "method": "workingPage",
+      "action": "查看详情",
+      "line": 21,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "ReportVersion & { design: ReportPageDesign }",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-preview-service.ts",
+      "owner": "ReportPreviewService",
+      "title": "报表定义",
+      "controllerClass": "com.levin.oak.base.controller.BizReportPreviewController",
+      "method": "workingQuery",
+      "action": "查看详情",
+      "line": 25,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "ReportVersion & { design: ReportPageDesign }",
+          "optional": false
+        },
+        {
+          "name": "componentId",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "parameters",
+          "type": "Readonly<Record<string,string>>",
+          "optional": false
+        },
+        {
+          "name": "selection",
+          "type": "ReportFieldSelection",
+          "optional": true
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-preview-service.ts",
+      "owner": "ReportPreviewService",
+      "title": "报表定义",
+      "controllerClass": "com.levin.oak.base.controller.BizReportPreviewController",
+      "method": "previewSlice",
+      "action": "查看详情",
+      "line": 29,
+      "parameters": [
+        {
+          "name": "version",
           "type": "ReportVersion",
+          "optional": false
+        },
+        {
+          "name": "design",
+          "type": "ReportPageDesign|undefined",
+          "optional": false
+        },
+        {
+          "name": "input",
+          "type": "import('../views/report-view/report-runtime').SliceInput",
+          "optional": false
+        },
+        {
+          "name": "signal",
+          "type": "AbortSignal",
           "optional": false
         }
       ],
@@ -16507,7 +17023,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizReportPreviewController",
       "method": "reviewPage",
       "action": "审核通过",
-      "line": 22,
+      "line": 38,
       "parameters": [
         {
           "name": "data",
@@ -16526,7 +17042,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizReportPreviewController",
       "method": "reviewQuery",
       "action": "审核通过",
-      "line": 26,
+      "line": 42,
       "parameters": [
         {
           "name": "data",
@@ -16542,6 +17058,11 @@
           "name": "parameters",
           "type": "Readonly<Record<string, string>>",
           "optional": false
+        },
+        {
+          "name": "selection",
+          "type": "ReportFieldSelection",
+          "optional": true
         }
       ],
       "permissionMetadata": true,
@@ -16555,7 +17076,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizReportPreviewController",
       "method": "page",
       "action": "查看详情",
-      "line": 30,
+      "line": 46,
       "parameters": [
         {
           "name": "data",
@@ -16574,7 +17095,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizReportPreviewController",
       "method": "query",
       "action": "查看详情",
-      "line": 38,
+      "line": 54,
       "parameters": [
         {
           "name": "data",
@@ -16590,6 +17111,11 @@
           "name": "parameters",
           "type": "Readonly<Record<string, string>>",
           "optional": false
+        },
+        {
+          "name": "selection",
+          "type": "ReportFieldSelection",
+          "optional": true
         }
       ],
       "permissionMetadata": true,
@@ -16603,7 +17129,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizReportPreviewController",
       "method": "datasetPage",
       "action": "查看详情",
-      "line": 53,
+      "line": 70,
       "parameters": [
         {
           "name": "data",
@@ -16627,7 +17153,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizReportPreviewController",
       "method": "datasetQuery",
       "action": "查看详情",
-      "line": 61,
+      "line": 78,
       "parameters": [
         {
           "name": "data",
@@ -16669,13 +17195,127 @@
       "executable": false
     },
     {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-request-service.ts",
+      "owner": null,
+      "title": null,
+      "controllerClass": null,
+      "method": "setReportTenantView",
+      "action": null,
+      "line": 11,
+      "parameters": [
+        {
+          "name": "site",
+          "type": "boolean",
+          "optional": false
+        },
+        {
+          "name": "available",
+          "type": "boolean",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": false,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-request-service.ts",
+      "owner": null,
+      "title": null,
+      "controllerClass": null,
+      "method": "resetReportTenantView",
+      "action": null,
+      "line": 17,
+      "parameters": [],
+      "permissionMetadata": false,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-request-service.ts",
+      "owner": null,
+      "title": null,
+      "controllerClass": null,
+      "method": "registerReportTenantViewBlocker",
+      "action": null,
+      "line": 20,
+      "parameters": [
+        {
+          "name": "blocked",
+          "type": "() => boolean",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": false,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-runtime-service.ts",
+      "owner": "ReportRuntimeService",
+      "title": "报表运行",
+      "controllerClass": "com.levin.oak.base.controller.BizReportRuntimeController",
+      "method": "slice",
+      "action": "分批查询报表",
+      "line": 20,
+      "parameters": [
+        {
+          "name": "reportId",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "snapshotId",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "input",
+          "type": "SliceInput",
+          "optional": false
+        },
+        {
+          "name": "signal",
+          "type": "AbortSignal",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-runtime-service.ts",
+      "owner": "ReportRuntimeService",
+      "title": "报表运行",
+      "controllerClass": "com.levin.oak.base.controller.BizReportRuntimeController",
+      "method": "cancel",
+      "action": "取消本人的报表请求",
+      "line": 24,
+      "parameters": [
+        {
+          "name": "reportId",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "requestId",
+          "type": "string",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
       "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-runtime-service.ts",
       "owner": "ReportRuntimeService",
       "title": "报表运行",
       "controllerClass": "com.levin.oak.base.controller.BizReportRuntimeController",
       "method": "page",
       "action": "读取报表页面",
-      "line": 22,
+      "line": 32,
       "parameters": [
         {
           "name": "reportId",
@@ -16694,7 +17334,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizReportRuntimeController",
       "method": "query",
       "action": "查询报表组件",
-      "line": 34,
+      "line": 44,
       "parameters": [
         {
           "name": "reportId",
@@ -16710,6 +17350,11 @@
           "name": "parameters",
           "type": "Readonly<Record<string, string>>",
           "optional": false
+        },
+        {
+          "name": "selection",
+          "type": "ReportFieldSelection",
+          "optional": true
         }
       ],
       "permissionMetadata": true,
@@ -16723,7 +17368,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizReportRuntimeController",
       "method": "exportComponent",
       "action": "导出报表组件",
-      "line": 51,
+      "line": 62,
       "parameters": [
         {
           "name": "reportId",
@@ -16738,6 +17383,472 @@
         {
           "name": "parameters",
           "type": "Readonly<Record<string, string>>",
+          "optional": false
+        },
+        {
+          "name": "selection",
+          "type": "ReportFieldSelection",
+          "optional": true
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-shared-dataset-service.ts",
+      "owner": "ReportSharedDatasetService",
+      "title": "共享报表数据集",
+      "controllerClass": "com.levin.oak.base.controller.BizReportSharedDatasetController",
+      "method": "siteTenantViewAvailable",
+      "action": "查询列表",
+      "line": 23,
+      "parameters": [],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-shared-dataset-service.ts",
+      "owner": "ReportSharedDatasetService",
+      "title": "共享报表数据集",
+      "controllerClass": "com.levin.oak.base.controller.BizReportSharedDatasetController",
+      "method": "createLocalCatalog",
+      "action": "新增",
+      "line": 25,
+      "parameters": [
+        {
+          "name": "tenantId",
+          "type": "null | string",
+          "optional": true
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-shared-dataset-service.ts",
+      "owner": "ReportSharedDatasetService",
+      "title": "共享报表数据集",
+      "controllerClass": "com.levin.oak.base.controller.BizReportSharedDatasetController",
+      "method": "updateLocalCatalog",
+      "action": "更新",
+      "line": 27,
+      "parameters": [
+        {
+          "name": "tenantId",
+          "type": "null | string",
+          "optional": true
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-shared-dataset-service.ts",
+      "owner": "ReportSharedDatasetService",
+      "title": "共享报表数据集",
+      "controllerClass": "com.levin.oak.base.controller.BizReportSharedDatasetController",
+      "method": "createDesignSources",
+      "action": "新增",
+      "line": 29,
+      "parameters": [
+        {
+          "name": "tenantId",
+          "type": "null | string",
+          "optional": true
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-shared-dataset-service.ts",
+      "owner": "ReportSharedDatasetService",
+      "title": "共享报表数据集",
+      "controllerClass": "com.levin.oak.base.controller.BizReportSharedDatasetController",
+      "method": "createDesignMetadata",
+      "action": "新增",
+      "line": 33,
+      "parameters": [
+        {
+          "name": "id",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "tenantId",
+          "type": "null | string",
+          "optional": true
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-shared-dataset-service.ts",
+      "owner": "ReportSharedDatasetService",
+      "title": "共享报表数据集",
+      "controllerClass": "com.levin.oak.base.controller.BizReportSharedDatasetController",
+      "method": "updateDesignSources",
+      "action": "更新",
+      "line": 37,
+      "parameters": [
+        {
+          "name": "tenantId",
+          "type": "null | string",
+          "optional": true
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-shared-dataset-service.ts",
+      "owner": "ReportSharedDatasetService",
+      "title": "共享报表数据集",
+      "controllerClass": "com.levin.oak.base.controller.BizReportSharedDatasetController",
+      "method": "updateDesignMetadata",
+      "action": "更新",
+      "line": 41,
+      "parameters": [
+        {
+          "name": "id",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "tenantId",
+          "type": "null | string",
+          "optional": true
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-shared-dataset-service.ts",
+      "owner": "ReportSharedDatasetService",
+      "title": "共享报表数据集",
+      "controllerClass": "com.levin.oak.base.controller.BizReportSharedDatasetController",
+      "method": "list",
+      "action": "查询列表",
+      "line": 45,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "{ pageIndex: number; pageSize: number; publishedOnly: boolean } & Record<string, unknown>",
+          "optional": false
+        },
+        {
+          "name": "silent",
+          "type": null,
+          "optional": true
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-shared-dataset-service.ts",
+      "owner": "ReportSharedDatasetService",
+      "title": "共享报表数据集",
+      "controllerClass": "com.levin.oak.base.controller.BizReportSharedDatasetController",
+      "method": "published",
+      "action": "查看详情",
+      "line": 49,
+      "parameters": [
+        {
+          "name": "id",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "tenantId",
+          "type": "null | string",
+          "optional": true
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-shared-dataset-service.ts",
+      "owner": "ReportSharedDatasetService",
+      "title": "共享报表数据集",
+      "controllerClass": "com.levin.oak.base.controller.BizReportSharedDatasetController",
+      "method": "copyFromReport",
+      "action": "新增",
+      "line": 51,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "{ reportId: string; expectedLock: number; expectedDefinitionVersion: number; datasetId: string; name: string; tenantId?: string }",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-shared-dataset-service.ts",
+      "owner": "ReportSharedDatasetService",
+      "title": "共享报表数据集",
+      "controllerClass": "com.levin.oak.base.controller.BizReportSharedDatasetController",
+      "method": "draft",
+      "action": "查看详情",
+      "line": 53,
+      "parameters": [
+        {
+          "name": "id",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "tenantId",
+          "type": "null | string",
+          "optional": true
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-shared-dataset-service.ts",
+      "owner": "ReportSharedDatasetService",
+      "title": "共享报表数据集",
+      "controllerClass": "com.levin.oak.base.controller.BizReportSharedDatasetController",
+      "method": "createBasic",
+      "action": "新增",
+      "line": 55,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "{ name: string; orgId?: null | string; tenantId?: null | string }",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-shared-dataset-service.ts",
+      "owner": "ReportSharedDatasetService",
+      "title": "共享报表数据集",
+      "controllerClass": "com.levin.oak.base.controller.BizReportSharedDatasetController",
+      "method": "updateBasic",
+      "action": "更新",
+      "line": 58,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "SharedDatasetAction & { name: string }",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-shared-dataset-service.ts",
+      "owner": "ReportSharedDatasetService",
+      "title": "共享报表数据集",
+      "controllerClass": "com.levin.oak.base.controller.BizReportSharedDatasetController",
+      "method": "create",
+      "action": "新增",
+      "line": 61,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "{ name: string; orgId?: null | string; definition: ReportDataset }",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-shared-dataset-service.ts",
+      "owner": "ReportSharedDatasetService",
+      "title": "共享报表数据集",
+      "controllerClass": "com.levin.oak.base.controller.BizReportSharedDatasetController",
+      "method": "save",
+      "action": "更新",
+      "line": 63,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "SharedDatasetAction & { name: string; definition: ReportDataset }",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-shared-dataset-service.ts",
+      "owner": "ReportSharedDatasetService",
+      "title": "共享报表数据集",
+      "controllerClass": "com.levin.oak.base.controller.BizReportSharedDatasetController",
+      "method": "delete",
+      "action": "删除",
+      "line": 66,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "Pick<SharedDatasetAction, 'id' | 'expectedLock' | 'expectedDefinitionVersion' | 'tenantId'>",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-shared-dataset-service.ts",
+      "owner": "ReportSharedDatasetService",
+      "title": "共享报表数据集",
+      "controllerClass": "com.levin.oak.base.controller.BizReportSharedDatasetController",
+      "method": "submit",
+      "action": "提交审核",
+      "line": 69,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "SharedDatasetAction",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-shared-dataset-service.ts",
+      "owner": "ReportSharedDatasetService",
+      "title": "共享报表数据集",
+      "controllerClass": "com.levin.oak.base.controller.BizReportSharedDatasetController",
+      "method": "approve",
+      "action": "审核通过",
+      "line": 72,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "SharedDatasetAction",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-shared-dataset-service.ts",
+      "owner": "ReportSharedDatasetService",
+      "title": "共享报表数据集",
+      "controllerClass": "com.levin.oak.base.controller.BizReportSharedDatasetController",
+      "method": "reject",
+      "action": "审核拒绝",
+      "line": 75,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "SharedDatasetAction",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-shared-dataset-service.ts",
+      "owner": "ReportSharedDatasetService",
+      "title": "共享报表数据集",
+      "controllerClass": "com.levin.oak.base.controller.BizReportSharedDatasetController",
+      "method": "offline",
+      "action": "下线",
+      "line": 78,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "SharedDatasetAction",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-shared-dataset-service.ts",
+      "owner": "ReportSharedDatasetService",
+      "title": "共享报表数据集",
+      "controllerClass": "com.levin.oak.base.controller.BizReportSharedDatasetController",
+      "method": "online",
+      "action": "发布",
+      "line": 81,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "SharedDatasetAction",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-shared-dataset-service.ts",
+      "owner": "ReportSharedDatasetService",
+      "title": "共享报表数据集",
+      "controllerClass": "com.levin.oak.base.controller.BizReportSharedDatasetController",
+      "method": "history",
+      "action": "查看详情",
+      "line": 84,
+      "parameters": [
+        {
+          "name": "id",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "tenantId",
+          "type": "null | string",
+          "optional": true
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-shared-dataset-service.ts",
+      "owner": "ReportSharedDatasetService",
+      "title": "共享报表数据集",
+      "controllerClass": "com.levin.oak.base.controller.BizReportSharedDatasetController",
+      "method": "restore",
+      "action": "发布",
+      "line": 86,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "SharedDatasetAction & { historyRevision: number }",
           "optional": false
         }
       ],
@@ -25150,6 +26261,16 @@
     {
       "file": "packages/business/admin-framework/src/framework-commons/app/api/request.ts",
       "owner": "requestClient",
+      "reason": "导出值由函数动态创建，需要人工核查"
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-request-service.ts",
+      "owner": "reportTenantViewRevision",
+      "reason": "导出值由函数动态创建，需要人工核查"
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-request-service.ts",
+      "owner": "reportTenantView",
       "reason": "导出值由函数动态创建，需要人工核查"
     }
   ]

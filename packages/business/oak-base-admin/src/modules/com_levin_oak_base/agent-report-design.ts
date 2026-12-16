@@ -1,0 +1,124 @@
+import type {
+  ReportComponent,
+  ReportDatasetField,
+  ReportManagementInfo,
+  ReportSourceCatalog,
+} from './api/report-definition-management-service';
+
+import {
+  addComponent,
+  addDataset,
+  newReportDesign,
+  validateReportDesign,
+} from './views/report-center/report-design';
+import { isExternalReportDataSource } from './views/report-center/report-source-kind';
+
+export const chartTypes = ['TABLE', 'BAR', 'LINE', 'PIE', 'METRIC'] as const;
+
+// 修改仅覆盖明确指定的属性，禁止用模型返回的整个对象替换已有设计。
+export function planReport(
+  args: Record<string, unknown>,
+  catalog: ReportSourceCatalog,
+  current?: ReportManagementInfo,
+) {
+  const name = String(args.name ?? current?.name ?? '').trim();
+  if (!name || name.length > 128 || /[\r\n]/.test(name))
+    throw new Error('请提供有效报表名称');
+  if (
+    current &&
+    (!current.draft ||
+      current.editable === false ||
+      (current.draftReviewStatus && current.draftReviewStatus !== 'Draft'))
+  )
+    throw new Error('请指定可编辑的报表草稿');
+  const design = current?.draft
+    ? structuredClone(current.draft)
+    : newReportDesign(name);
+  if (args.name) design.title = name;
+  if (
+    design.datasets.some(
+      (d) => isExternalReportDataSource(d.dataSourceId) || d.sharedDatasetId,
+    )
+  )
+    throw new Error('仅支持内置数据源的独立草稿');
+  let component = design.components.find((c) => c.id === args.componentId);
+  if (args.componentId && !component) throw new Error('没有对应的报表组件');
+  if (args.source) {
+    if (component || design.layoutRows?.length || design.layout !== 'GRID')
+      throw new Error('添加图表需要普通网格布局且不能覆盖已有组件');
+    const source = catalog.sources.find((s) => s.id === args.source);
+    if (!source || !args.fields)
+      throw new Error('请先从报表目录选择数据源和字段');
+    const ds = addDataset(design, source.id);
+    ds.fields = String(args.fields)
+      .split(',')
+      .map((token): ReportDatasetField => {
+        const [field, aggregation = 'NONE', grain, sort, ...extra] = token
+          .trim()
+          .split(':');
+        if (
+          !field ||
+          !source.fields.some((f) => f.id === field) ||
+          !['AVG', 'COUNT', 'MAX', 'MIN', 'NONE', 'SUM'].includes(
+            aggregation,
+          ) ||
+          (grain && grain !== 'DAY' && grain !== 'MONTH') ||
+          (sort && sort !== 'ASC' && sort !== 'DESC') ||
+          extra.length > 0
+        )
+          throw new Error('字段、统计方式或排序不在目录中');
+        return {
+          source: source.id,
+          name: field,
+          aggregation: aggregation as ReportDatasetField['aggregation'],
+          ...(grain === 'DAY' || grain === 'MONTH' ? { grain } : {}),
+          ...(sort === 'ASC' || sort === 'DESC' ? { sort } : {}),
+        };
+      });
+    component = addComponent(design, ds.id);
+    // 默认字号与未设置等价，老版本报表校验器不接受新增的字号字段。
+    if (component.titleFontScale === 1) delete component.titleFontScale;
+    component.title = name;
+    if (args.dateField) {
+      const f = source.fields.find((f) => f.id === args.dateField);
+      if (!f || (f.type !== 'DATE' && f.type !== 'DATETIME'))
+        throw new Error('请选择日期或时间字段');
+      const key = `${ds.id}Range`;
+      design.parameters.push({
+        key,
+        type: f.type === 'DATE' ? 'DATE_RANGE' : 'DATETIME_RANGE',
+        required: false,
+        requiredForAll: false,
+        title: f.title,
+      });
+      for (const boundary of ['START', 'END'] as const) {
+        const parameter = key + boundary;
+        ds.filters.push({
+          boundary,
+          source: source.id,
+          name: f.id,
+          operator: boundary === 'START' ? 'GE' : 'LE',
+          parameter,
+        });
+        component.bindings[parameter] = key;
+      }
+    }
+  } else if (!current || args.fields || args.dateField)
+    throw new Error('新建图表需指定数据源和字段');
+  if (args.chart || args.title || args.width) {
+    if (!component || component.type === 'DECORATION')
+      throw new Error('请指定要修改的图表 ID');
+    if (args.chart) component.type = args.chart as ReportComponent['type'];
+    if (args.title) component.title = String(args.title).trim();
+    if (args.width) component.position.width = Number(args.width);
+  }
+  const issue = validateReportDesign(design, catalog)[0];
+  if (issue) throw new Error(issue);
+  if (
+    current &&
+    name === current.name &&
+    JSON.stringify(design) === JSON.stringify(current.draft)
+  )
+    throw new Error('没有需要保存的变化');
+  return { name, design, component };
+}

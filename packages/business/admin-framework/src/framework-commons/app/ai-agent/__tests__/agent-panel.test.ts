@@ -11,6 +11,11 @@ const mocks = vi.hoisted(() => ({
   configuration: vi.fn(),
 }));
 
+// 会话单测在本地渲染插槽，真实宿主的收展与定位另测。
+vi.mock('../agent-floating-window.vue', () => ({
+  default: { inheritAttrs: false, template: '<slot />' },
+}));
+
 vi.mock('../chat', () => ({
   getAgentConfigurationComponent: mocks.configuration,
   loadAgentProviders: mocks.loadProviders,
@@ -54,7 +59,7 @@ describe('网页AI助手状态', () => {
     await wrapper.get('.agent-launcher').trigger('click');
     await wrapper
       .findAll('button')
-      .find((button) => button.text() === '模型配置')
+      .find((button) => button.attributes('aria-label') === '模型配置')
       ?.trigger('click');
     await flushPromises();
     await wrapper
@@ -88,7 +93,7 @@ describe('网页AI助手状态', () => {
     await wrapper.get('.agent-launcher').trigger('click');
     await wrapper
       .findAll('button')
-      .find((button) => button.text() === '模型配置')
+      .find((button) => button.attributes('aria-label') === '模型配置')
       ?.trigger('click');
     await wrapper
       .findAll('button')
@@ -97,7 +102,7 @@ describe('网页AI助手状态', () => {
     await flushPromises();
     expect(
       (
-        wrapper.get('select[aria-label="选择模型接入"]')
+        wrapper.get('select[aria-label="选择模型"]')
           .element as HTMLSelectElement
       ).value,
     ).toBe('openai');

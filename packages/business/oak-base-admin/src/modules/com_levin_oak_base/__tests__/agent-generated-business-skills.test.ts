@@ -6,13 +6,33 @@ const mocks = vi.hoisted(() => ({
   allowed: true,
   list: vi.fn(),
   update: vi.fn(),
+  reportSourceList: vi.fn(),
+  reportSourceCreate: vi.fn(),
+  reportDatasetList: vi.fn(),
   scope: {} as Record<string, string>,
 }));
 vi.mock('../api/generated-agent-services', () => ({
   generatedAgentServices: {
     CustomerService: { list: mocks.list, update: mocks.update },
+    ReportDataSourceService: { list: mocks.reportSourceList, create: mocks.reportSourceCreate },
+    ReportSharedDatasetService: { list: mocks.reportDatasetList },
   },
 }));
+vi.mock('../api/agent-api-candidates.json', async (importOriginal) => {
+  const original = await importOriginal<{ default: { candidates: Array<Record<string, unknown>> } }>();
+  const candidates = [...original.default.candidates];
+  for (const [owner, method, action] of [
+    ['ReportDataSourceService', 'list', '查询列表'],
+    ['ReportDataSourceService', 'create', '新增'],
+    ['ReportSharedDatasetService', 'list', '查询列表'],
+  ]) {
+    if (!candidates.some((item) => item.owner === owner && item.method === method)) {
+      candidates.push({ owner, method, action, title: action, controllerClass: 'fixture.Controller',
+        permissionMetadata: { action }, parameters: [{ name: 'data', optional: false }], executable: false });
+    }
+  }
+  return { default: { ...original.default, candidates } };
+});
 vi.mock('../agent-business-common', () => ({
   agentPermission: () => mocks.allowed,
   agentBusinessScope: () => mocks.scope,
@@ -33,8 +53,23 @@ beforeEach(() => {
   mocks.scope = {};
   mocks.list.mockReset();
   mocks.update.mockReset();
+  mocks.reportSourceList.mockReset();
+  mocks.reportSourceCreate.mockReset();
+  mocks.reportDatasetList.mockReset();
 });
 describe('自动绑定的业务接口技能', () => {
+  it('报表数据源和数据集服务不进入通用技能', async () => {
+    for (const owner of ['ReportDataSourceService', 'ReportSharedDatasetService']) {
+      const result = await searchExecute({ query: owner }, false);
+      expect(result.count).toBe(0);
+      await expect(readExecute({ service: owner, method: 'list', data: '{}' }, false)).rejects.toThrow('专门的业务技能');
+    }
+    await expect(writePreview({ service: 'ReportDataSourceService', method: 'create', data: '{}' }))
+      .rejects.toThrow('专门的业务技能');
+    expect(mocks.reportSourceList).not.toHaveBeenCalled();
+    expect(mocks.reportSourceCreate).not.toHaveBeenCalled();
+    expect(mocks.reportDatasetList).not.toHaveBeenCalled();
+  });
   it('搜索只返回当前有权限的原服务接口', async () => {
     const result = await searchExecute({ query: 'CustomerService' }, false);
     expect(JSON.stringify(result.data)).toContain('CustomerService');

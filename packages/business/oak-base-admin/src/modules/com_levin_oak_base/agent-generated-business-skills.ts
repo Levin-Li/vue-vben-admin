@@ -16,6 +16,8 @@ const forbidden =
   /password|credential|secret|token|api.?key|login|rbac|role|permission|script|codegen|webhook|payment|refund|payable|fundaccount|fundexchange|settlement|invoice|contract|sign|approve|publish|delete|remove|send|upload|download|transfer|批量删除|删除|发送|上传|下载|转账|支付|退款|签署|审批|发布|权限|凭证|密码|密钥|脚本/i;
 const readActions = new Set(['查看详情', '查询列表', '统计']);
 const readMethods = new Set(['list', 'retrieve', 'stat']);
+// 这些报表接口须通过专用设计与管理流程，不因生成目录刷新而自动加入通用技能。
+const excludedGeneratedServices = new Set(['ReportDataSourceService', 'ReportSharedDatasetService']);
 const fields = [
   'id',
   'code',
@@ -34,6 +36,8 @@ function getEntry(
 ): { entry: Entry; service: object } {
   if (!/^[A-Z]\w{0,100}$/i.test(owner) || !/^[A-Z]\w{0,100}$/i.test(method))
     throw new Error('接口标识无效');
+  if (excludedGeneratedServices.has(owner))
+    throw new Error('该接口需要专门的业务技能');
   const service = generatedAgentServices[owner];
   const matches = catalog.candidates.filter(
     (entry) =>

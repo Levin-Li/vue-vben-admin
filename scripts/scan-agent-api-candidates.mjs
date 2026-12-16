@@ -12,6 +12,7 @@ const target = path.join(
 );
 // 字段契约索引和注册器是构建元数据，不是可调用业务接口。
 const nonApiMetadataFiles = new Set([
+  'generated-agent-services.ts',
   'generated-data-attr-shards.ts',
   'register-lazy-data-attr-contract.ts',
 ]);
@@ -285,42 +286,187 @@ export async function scanAgentApiCandidates(options = {}) {
 }
 
 // 固定绑定原始服务实例，模型不能指定模块路径。
-async function generateBusinessServiceBindings(result) {
-  const eligible = result.candidates.filter((entry) => entry.controllerClass && entry.permissionMetadata &&
-    entry.file.startsWith('packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/'));
+async function generateBusinessServiceBindings(result, repoRoot) {
+  const eligible = result.candidates.filter(
+    (entry) =>
+      entry.controllerClass &&
+      entry.permissionMetadata &&
+      entry.file.startsWith(
+        'packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/',
+      ),
+  );
   const bindings = [];
-  for (const file of [...new Set(eligible.map((entry) => entry.file))].sort()) {
-    const source = ts.createSourceFile(file, await readFile(path.join(root, file), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  for (const file of [
+    ...new Set(eligible.map((entry) => entry.file)),
+  ].toSorted()) {
+    const source = ts.createSourceFile(
+      file,
+      await readFile(path.join(repoRoot, file), 'utf8'),
+      ts.ScriptTarget.Latest,
+      true,
+      ts.ScriptKind.TS,
+    );
     for (const node of source.statements) {
-      if (!ts.isVariableStatement(node) || !hasModifier(node, ts.SyntaxKind.ExportKeyword)) continue;
+      if (
+        !ts.isVariableStatement(node) ||
+        !hasModifier(node, ts.SyntaxKind.ExportKeyword)
+      )
+        continue;
       for (const declaration of node.declarationList.declarations) {
         const initial = declaration.initializer;
-        if (!ts.isIdentifier(declaration.name) || !initial || !ts.isNewExpression(initial) || !ts.isIdentifier(initial.expression)) continue;
+        if (
+          !ts.isIdentifier(declaration.name) ||
+          !initial ||
+          !ts.isNewExpression(initial) ||
+          !ts.isIdentifier(initial.expression)
+        )
+          continue;
         const owner = initial.expression.text;
-        if (eligible.some((entry) => entry.file === file && entry.owner === owner))
-          bindings.push({ owner, name: declaration.name.text, file: path.basename(file, '.ts') });
+        if (
+          eligible.some((entry) => entry.file === file && entry.owner === owner)
+        )
+          bindings.push({
+            owner,
+            name: declaration.name.text,
+            file: path
+              .relative(path.dirname(target), path.join(root, file))
+              .split(path.sep)
+              .join('/')
+              .replace(/\.ts$/, ''),
+          });
       }
     }
   }
-  const imports = bindings.map((item, index) => `import { ${item.name} as service${index} } from './${item.file}';`).join('\n');
-  const entries = bindings.map((item, index) => `  ${JSON.stringify(item.owner)}: service${index},`).join('\n');
+  const imports = bindings
+    .map(
+      (item, index) =>
+        `import { ${item.name} as service${index} } from './${item.file}';`,
+    )
+    .join('\n');
+  const entries = bindings
+    .map((item, index) => `  ${JSON.stringify(item.owner)}: service${index},`)
+    .join('\n');
   return `// 自动生成：node scripts/scan-agent-api-candidates.mjs\n${imports}\n\nexport const generatedAgentServices: Record<string, object> = {\n${entries}\n};\n`;
 }
 
+// 对比导出对象的每个键、实际使用的实例和模块路径，忽略编译带来的排版差异。
+function bindingMap(text) {
+  const ast = ts.createSourceFile(
+    'bindings.ts',
+    text,
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const imports = new Map();
+  let result;
+  for (const item of ast.statements) {
+    if (ts.isImportDeclaration(item)) {
+      const named = item.importClause?.namedBindings;
+      if (
+        !named ||
+        !ts.isNamedImports(named) ||
+        !ts.isStringLiteral(item.moduleSpecifier)
+      )
+        throw new Error('无法解析 AI 服务导入');
+      for (const binding of named.elements)
+        imports.set(binding.name.text, [
+          item.moduleSpecifier.text.replace(/\.mjs$/, ''),
+          binding.propertyName?.text ?? binding.name.text,
+        ]);
+    }
+    if (
+      !ts.isVariableStatement(item) ||
+      !hasModifier(item, ts.SyntaxKind.ExportKeyword)
+    )
+      continue;
+    for (const decl of item.declarationList.declarations) {
+      if (
+        !ts.isIdentifier(decl.name) ||
+        decl.name.text !== 'generatedAgentServices'
+      )
+        continue;
+      if (!decl.initializer || !ts.isObjectLiteralExpression(decl.initializer))
+        throw new Error('无法解析 AI 服务绑定');
+      result = decl.initializer.properties.map((prop) => {
+        if (
+          !ts.isPropertyAssignment(prop) ||
+          !ts.isIdentifier(prop.initializer) ||
+          !imports.has(prop.initializer.text)
+        )
+          throw new Error('AI 服务实例缺失');
+        return [prop.name.text, imports.get(prop.initializer.text)];
+      });
+    }
+  }
+  if (
+    !result ||
+    result.length !== imports.size ||
+    ast.parseDiagnostics.length > 0
+  )
+    throw new Error('AI 服务绑定格式错误');
+  return JSON.stringify(result);
+}
+
+async function readOptional(file) {
+  try {
+    return await readFile(file, 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
+// 每次以业务源码为准，不把生成的绑定当作新的业务服务。
+export async function syncAgentCatalog({
+  repoRoot = root,
+  check = false,
+  dist = false,
+} = {}) {
+  const result = await scanAgentApiCandidates({
+    repoRoot,
+    businessRoot: path.join(repoRoot, 'packages/business'),
+  });
+  const output = path.join(repoRoot, path.relative(root, target));
+  const bindings = await generateBusinessServiceBindings(result, repoRoot);
+  const files = [
+    [output, `${JSON.stringify(result, null, 2)}\n`],
+    [path.join(path.dirname(output), 'generated-agent-services.ts'), bindings],
+  ];
+  let updated = 0;
+  for (const [file, text] of files) {
+    if ((await readOptional(file)) === text) continue;
+    if (check) throw new Error(`AI 接口候选目录或服务绑定已过期：${file}`);
+    await writeFile(file, text);
+    updated++;
+  }
+  if (dist) {
+    const dir = path.join(
+      repoRoot,
+      'packages/business/oak-base-admin/dist/modules/com_levin_oak_base/api',
+    );
+    const packed = JSON.parse(
+      await readFile(path.join(dir, 'agent-api-candidates.json'), 'utf8'),
+    );
+    if (JSON.stringify(packed) !== JSON.stringify(result))
+      throw new Error('打包的 AI 接口目录与源码不一致');
+    const code = await readFile(
+      path.join(dir, 'generated-agent-services.mjs'),
+      'utf8',
+    );
+    if (bindingMap(code) !== bindingMap(bindings))
+      throw new Error('打包的 AI 服务绑定与源码不一致');
+  }
+  return { result, updated };
+}
 if (
   process.argv[1] &&
   path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
-  const result = await scanAgentApiCandidates();
-  const output = `${JSON.stringify(result, null, 2)}\n`;
-  const serviceTarget = path.join(path.dirname(target), 'generated-agent-services.ts');
-  const serviceBindings = await generateBusinessServiceBindings(result);
-  if (process.argv.includes('--check')) {
-    const existing = await readFile(target, 'utf8').catch(() => '');
-    if (existing !== output || await readFile(serviceTarget, 'utf8').catch(() => '') !== serviceBindings)
-      throw new Error('AI 接口候选目录或服务绑定已过期，请重新运行扫描');
-  } else { await writeFile(target, output); await writeFile(serviceTarget, serviceBindings); }
+  const { result, updated } = await syncAgentCatalog({
+    check: process.argv.includes('--check'),
+    dist: process.argv.includes('--dist'),
+  });
   process.stdout.write(
-    `已扫描 ${result.files.length} 个源文件、${result.candidates.length} 个方法；业务服务绑定已生成，${result.unresolved.length} 个动态或继承项待核查。\n`,
+    `已扫描 ${result.files.length} 个源文件、${result.candidates.length} 个方法；更新 ${updated} 个文件，${result.unresolved.length} 项待核查。\n`,
   );
 }

@@ -25,6 +25,7 @@ import { customerAgentSkills } from './agent-customer-skills';
 import { financeAgentSkills } from './agent-finance-skills';
 import { generatedBusinessSkills } from './agent-generated-business-skills';
 import { messageAgentSkills } from './agent-message-skills';
+import { reportSkills } from './agent-report-skills';
 import { oakBaseAgentSkills } from './agent-skills';
 import { workflowAgentSkills } from './agent-workflow-skills';
 import { OAK_BASE_API_MODULE, OAK_BASE_MODULE_NAME } from './api-module';
@@ -110,6 +111,7 @@ export function createOakBaseAdminModuleWithContract(
       // 仅将本模块审核过的业务接口登记为 Agent 技能。
       registerAdminAgentSkills(OAK_BASE_MODULE_NAME, [
         ...oakBaseAgentSkills,
+        ...reportSkills(async path => context.router.push(path)),
         ...customerAgentSkills,
         ...financeAgentSkills,
         ...contentAgentSkills,

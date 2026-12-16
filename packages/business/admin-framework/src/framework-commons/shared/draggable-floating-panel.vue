@@ -10,8 +10,9 @@ import {
   ref,
 } from 'vue';
 
-import { interfaceZoom } from '@vben-core/foundation/shared/utils';
 import { IconifyIcon } from '@vben/runtime/icons';
+
+import { interfaceZoom } from '@vben-core/foundation/shared/utils';
 
 import { Tooltip } from 'ant-design-vue';
 
@@ -36,9 +37,13 @@ interface Props {
   initialPosition?: FloatingPanelPosition;
   name?: string;
   panelClass?: string;
+  persist?: boolean;
+  /** 默认位置跟随指定内容区，拖动后仍可使用整个窗口。 */
+  placementAnchor?: string;
   placementGap?: number;
   placementIndex?: number;
-  persist?: boolean;
+  /** 启用边角缩放，尺寸以 rem 表示。 */
+  resizeMinimum?: { height: number; width: number };
   storageKey?: string;
   top?: number;
   zIndex?: number | string;
@@ -50,6 +55,11 @@ const props = withDefaults(defineProps<Props>(), {
   defaultPlacement: 'top-center',
   disabled: false,
   edgePadding: 12,
+  initialPosition: undefined,
+  name: '',
+  placementAnchor: '',
+  resizeMinimum: undefined,
+  storageKey: '',
   panelClass: '',
   placementGap: 16,
   placementIndex: 0,
@@ -80,7 +90,7 @@ let dragState: null | {
   startY: number;
 } = null;
 let dragWindow: null | Window = null;
-let removeWindowResizeListener: null | (() => void) = null;
+let removeWindowResizeListener: (() => void) | null = null;
 
 const panelStyle = computed<StyleValue>(() => ({
   borderRadius: 'var(--radius)',
@@ -104,6 +114,7 @@ const handleActionLabel = computed(() => {
   if (props.disabled) {
     return '拖动已禁用';
   }
+  if (!props.collapsible) return '按住可拖动';
   return isCollapsed.value
     ? '点击可展开，按住可拖动'
     : '点击可收缩，按住可拖动';
@@ -113,6 +124,7 @@ const handleLabel = computed(
   () => `${handleName.value}：${handleActionLabel.value}`,
 );
 
+const dragCursor = computed(() => (isDragging.value ? 'grabbing' : 'grab'));
 const dragHandleStyle = computed<StyleValue>(() => ({
   alignItems: 'center',
   background: 'hsl(var(--background))',
@@ -122,14 +134,14 @@ const dragHandleStyle = computed<StyleValue>(() => ({
   borderWidth: '1px',
   boxShadow: 'var(--shadow-sm)',
   color: 'hsl(var(--muted-foreground))',
-  cursor: props.disabled ? 'default' : isDragging.value ? 'grabbing' : 'grab',
+  cursor: props.disabled ? 'default' : dragCursor.value,
   display: 'inline-flex',
   height: '1.375rem',
   justifyContent: 'center',
-  left: '-0.625rem',
+  left: props.resizeMinimum ? '0.75rem' : '-0.625rem',
   padding: '0',
   position: 'absolute',
-  top: '-0.625rem',
+  top: props.resizeMinimum ? '1rem' : '-0.625rem',
   touchAction: 'none',
   userSelect: 'none',
   width: '1.375rem',
@@ -137,6 +149,142 @@ const dragHandleStyle = computed<StyleValue>(() => ({
 
 function getPanelWindow() {
   return panelRef.value?.ownerDocument?.defaultView || window;
+}
+
+// 尺寸独立存储，视口临时缩小时只限制显示，不覆盖偏好。
+const sizeKey =
+  props.persist && props.storageKey && props.resizeMinimum
+    ? `${props.storageKey}:size`
+    : '';
+function applySize(width: number, height: number) {
+  const style = panelRef.value?.style;
+  if (!style || !props.resizeMinimum) return;
+  style.setProperty(
+    '--floating-width',
+    `${Math.max(props.resizeMinimum.width, width)}rem`,
+  );
+  style.setProperty(
+    '--floating-height',
+    `${Math.max(props.resizeMinimum.height, height)}rem`,
+  );
+}
+
+function restoreSize() {
+  if (!sizeKey) return;
+  try {
+    const stored = JSON.parse(localStorage.getItem(sizeKey) || 'null');
+    if (Number.isFinite(stored?.width) && Number.isFinite(stored?.height))
+      applySize(stored.width, stored.height);
+  } catch {
+    // 存储不可用时使用组件默认尺寸。
+  }
+}
+
+function resetSize() {
+  panelRef.value?.style.removeProperty('--floating-width');
+  panelRef.value?.style.removeProperty('--floating-height');
+  try {
+    if (sizeKey) localStorage.removeItem(sizeKey);
+  } catch {
+    // 仍允许在本页复位。
+  }
+  setPosition({ ...position }, true);
+}
+
+let resizing: null | {
+  edge: string;
+  height: number;
+  id: number;
+  left: number;
+  rem: number;
+  top: number;
+  width: number;
+  x: number;
+  y: number;
+  zoom: number;
+} = null;
+
+function startResize(event: PointerEvent, edge: string) {
+  const panel = panelRef.value;
+  if (!panel || resizing || dragState || event.button !== 0 || !event.isPrimary)
+    return;
+  const view = getPanelWindow();
+  (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  resizing = {
+    id: event.pointerId,
+    edge,
+    x: event.clientX,
+    y: event.clientY,
+    left: position.x,
+    top: position.y,
+    width: panel.offsetWidth,
+    height: panel.offsetHeight,
+    zoom: interfaceZoom(view),
+    rem:
+      Number.parseFloat(
+        view.getComputedStyle(panel.ownerDocument.documentElement).fontSize,
+      ) || 16,
+  };
+}
+
+// 固定相对边，只将视觉位移换算一次，避免左边和上边拖动时窗口漂移。
+function resize(event: PointerEvent) {
+  const start = resizing;
+  const minimum = props.resizeMinimum;
+  if (!start || start.id !== event.pointerId || !minimum) return;
+  const view = getPanelWindow();
+  const west = start.edge.includes('w');
+  const north = start.edge.includes('n');
+  const dx = (event.clientX - start.x) / start.zoom;
+  const dy = (event.clientY - start.y) / start.zoom;
+  const maxWidth =
+    (west
+      ? start.left + start.width
+      : view.innerWidth / start.zoom - start.left) - props.edgePadding;
+  const maxHeight =
+    (north
+      ? start.top + start.height
+      : view.innerHeight / start.zoom - start.top) - props.edgePadding;
+  const horizontal = start.edge.includes('e') || west;
+  const vertical = start.edge.includes('s') || north;
+  const width = Math.min(
+    maxWidth,
+    Math.max(
+      minimum.width * start.rem,
+      start.width + (horizontal ? dx : 0) * (west ? -1 : 1),
+    ),
+  );
+  const height = Math.min(
+    maxHeight,
+    Math.max(
+      minimum.height * start.rem,
+      start.height + (vertical ? dy : 0) * (north ? -1 : 1),
+    ),
+  );
+  hasUserPosition.value = true;
+  applySize(width / start.rem, height / start.rem);
+  if (west) position.x = start.left + start.width - width;
+  if (north) position.y = start.top + start.height - height;
+}
+
+function finishResize(event: PointerEvent) {
+  if (resizing?.id !== event.pointerId) return;
+  resizing = null;
+  const style = panelRef.value?.style;
+  if (!style || !style.getPropertyValue('--floating-width')) return;
+  setPosition({ ...position }, true);
+  if (!sizeKey) return;
+  try {
+    localStorage.setItem(
+      sizeKey,
+      JSON.stringify({
+        width: Number.parseFloat(style.getPropertyValue('--floating-width')),
+        height: Number.parseFloat(style.getPropertyValue('--floating-height')),
+      }),
+    );
+  } catch {
+    // 禁用存储时仍保留当前显示尺寸。
+  }
 }
 
 function getStoredPosition() {
@@ -173,7 +321,10 @@ function savePosition(nextPosition: FloatingPanelPosition) {
     return;
   }
 
-  localStorage.setItem(props.storageKey, JSON.stringify(nextPosition));
+  // 禁用浏览器存储时，仍允许在当前页面移动。
+  try {
+    localStorage.setItem(props.storageKey, JSON.stringify(nextPosition));
+  } catch {}
 }
 
 function clampPosition(
@@ -201,6 +352,12 @@ function clampPosition(
   };
 }
 
+function anchorElement() {
+  return props.placementAnchor
+    ? panelRef.value?.ownerDocument.querySelector(props.placementAnchor)
+    : null;
+}
+
 function getDefaultPosition() {
   const panelWindow = getPanelWindow();
   const boundaryWidth = panelWindow.innerWidth / interfaceZoom(panelWindow);
@@ -209,17 +366,25 @@ function getDefaultPosition() {
   const panelWidth = panelSize.width;
   const panelHeight = panelSize.height;
   const stackOffset = props.placementIndex * props.placementGap;
-  const x = props.defaultPlacement.endsWith('left')
-    ? props.edgePadding
-    : props.defaultPlacement.endsWith('right')
-      ? boundaryWidth - panelWidth - props.edgePadding
-      : (boundaryWidth - panelWidth) / 2 + stackOffset;
-  const y =
-    props.defaultPlacement === 'center'
-      ? (boundaryHeight - panelHeight) / 2 + stackOffset
-      : props.defaultPlacement.startsWith('bottom')
-        ? boundaryHeight - panelHeight - props.edgePadding - stackOffset
-        : props.top + stackOffset;
+  // 锚点来自视口坐标，只在计算默认位置时换算为布局坐标。
+  const anchor = anchorElement()?.getBoundingClientRect();
+  const zoom = interfaceZoom(panelWindow);
+  let x = (boundaryWidth - panelWidth) / 2 + stackOffset;
+  if (props.defaultPlacement.endsWith('left')) {
+    x = (anchor?.left ?? 0) / zoom + (anchor ? 2 : 1) * props.edgePadding;
+  } else if (props.defaultPlacement.endsWith('right')) {
+    x = boundaryWidth - panelWidth - props.edgePadding;
+  }
+  let y = props.top + stackOffset;
+  if (props.defaultPlacement === 'center') {
+    y = (boundaryHeight - panelHeight) / 2 + stackOffset;
+  } else if (props.defaultPlacement.startsWith('bottom')) {
+    y =
+      (anchor?.height ? anchor.bottom / zoom : boundaryHeight) -
+      panelHeight -
+      props.edgePadding -
+      stackOffset;
+  }
 
   return clampPosition(
     {
@@ -295,7 +460,7 @@ function handlePointerUp() {
 }
 
 function handlePointerDown(event: PointerEvent) {
-  if (props.disabled || event.button !== 0) {
+  if (resizing || props.disabled || event.button !== 0) {
     return;
   }
 
@@ -326,6 +491,7 @@ function resetPosition() {
 
 onMounted(async () => {
   await nextTick();
+  restoreSize();
   initPosition();
   const panelWindow = getPanelWindow();
 
@@ -339,14 +505,25 @@ onMounted(async () => {
   };
 
   // 根字号、收展状态和异步内容也可能改变面板的尺寸。
-  const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(handleWindowResize);
+  const observer =
+    typeof ResizeObserver === 'undefined'
+      ? null
+      : new ResizeObserver(handleWindowResize);
   if (panelRef.value) observer?.observe(panelRef.value);
+  const anchor = anchorElement();
+  if (anchor) observer?.observe(anchor);
   panelWindow.addEventListener('resize', handleWindowResize);
-  panelWindow.addEventListener('admin-interface-scale-change', handleWindowResize);
+  panelWindow.addEventListener(
+    'admin-interface-scale-change',
+    handleWindowResize,
+  );
   removeWindowResizeListener = () => {
     observer?.disconnect();
     panelWindow.removeEventListener('resize', handleWindowResize);
-    panelWindow.removeEventListener('admin-interface-scale-change', handleWindowResize);
+    panelWindow.removeEventListener(
+      'admin-interface-scale-change',
+      handleWindowResize,
+    );
   };
 });
 
@@ -375,6 +552,21 @@ defineExpose({
     ]"
     :style="panelStyle"
   >
+    <template v-if="resizeMinimum && !disabled && !isCollapsed">
+      <span
+        v-for="edge in ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw']"
+        :key="edge"
+        class="floating-resize"
+        :data-edge="edge"
+        :style="{ cursor: `${edge}-resize` }"
+        @pointerdown.prevent.stop="startResize($event, edge)"
+        @pointermove="resize"
+        @lostpointercapture="finishResize"
+        @pointerup="finishResize"
+        @pointercancel="finishResize"
+        @dblclick.stop="edge === 'se' && resetSize()"
+      ></span>
+    </template>
     <Tooltip
       v-if="!disabled"
       :mouse-enter-delay="1.5"
@@ -435,5 +627,53 @@ defineExpose({
 .vben-draggable-floating-panel.is-dragging
   .vben-draggable-floating-panel-handle {
   cursor: grabbing;
+}
+/* 边缘命中区避开窗口内的输入和滚动控件。 */
+.floating-resize {
+  position: absolute;
+  z-index: 2;
+  touch-action: none;
+  user-select: none;
+}
+[data-edge='n'],
+[data-edge='s'] {
+  left: 0.75rem;
+  right: 0.75rem;
+  height: 0.5rem;
+}
+[data-edge='e'],
+[data-edge='w'] {
+  top: 0.75rem;
+  bottom: 0.75rem;
+  width: 0.5rem;
+}
+[data-edge^='n'] {
+  top: -0.25rem;
+}
+[data-edge^='s'] {
+  bottom: -0.25rem;
+}
+[data-edge$='w'] {
+  left: -0.25rem;
+}
+[data-edge$='e'] {
+  right: -0.25rem;
+}
+.floating-resize:not(
+  [data-edge='n'],
+  [data-edge='s'],
+  [data-edge='w'],
+  [data-edge='e']
+) {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+[data-edge='se']::after {
+  content: '';
+  position: absolute;
+  inset: 0 0.625rem 0.625rem 0;
+  border-right: 2px solid hsl(var(--muted-foreground));
+  border-bottom: 2px solid hsl(var(--muted-foreground));
+  border-radius: 0 0 0.25rem;
 }
 </style>

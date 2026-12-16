@@ -1,0 +1,277 @@
+package main
+
+import (
+	"crypto/rand"
+
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+)
+
+func isAPI(path string) bool {
+	return path == "/v1/models" || path == "/v1/chat/completions" || path == "/v1/responses"
+}
+
+type textPart struct{ Type, Text string }
+type inputMessage struct {
+	Role    string
+	Content json.RawMessage
+	Type    string
+}
+type inputRequest struct {
+	Model        string          `json:"model"`
+	Stream       bool            `json:"stream"`
+	Messages     []inputMessage  `json:"messages"`
+	Input        json.RawMessage `json:"input"`
+	Instructions string          `json:"instructions"`
+	Effort       string          `json:"reasoning_effort"`
+	Reasoning    *struct {
+		Effort string `json:"effort"`
+	} `json:"reasoning"`
+	Store bool `json:"store"`
+}
+
+func decodeText(v json.RawMessage) (string, bool) {
+	var s string
+	if json.Unmarshal(v, &s) == nil {
+		return s, s != ""
+	}
+	var parts []textPart
+	if json.Unmarshal(v, &parts) != nil {
+		return "", false
+	}
+	for _, p := range parts {
+		if p.Type != "text" && p.Type != "input_text" && p.Type != "output_text" {
+			return "", false
+		}
+		s += p.Text
+	}
+	return s, s != ""
+}
+func parseAPI(in inputRequest, resp bool) *request {
+	if in.Store || in.Model == "" {
+		return nil
+	}
+	out := &request{Model: in.Model, Effort: in.Effort}
+	if resp {
+		if len(in.Messages) > 0 || in.Effort != "" {
+			return nil
+		}
+		if in.Reasoning != nil {
+			out.Effort = in.Reasoning.Effort
+		}
+		if in.Instructions != "" {
+			out.Messages = append(out.Messages, message{"System", in.Instructions})
+		}
+		var text string
+		if json.Unmarshal(in.Input, &text) == nil && text != "" {
+			out.Messages = append(out.Messages, message{"User", text})
+			return out
+		}
+		if json.Unmarshal(in.Input, &in.Messages) != nil {
+			return nil
+		}
+	} else if len(in.Input) > 0 || in.Instructions != "" || in.Reasoning != nil {
+		return nil
+	}
+	if len(in.Messages) == 0 || len(in.Messages) > 80 {
+		return nil
+	}
+	for _, m := range in.Messages {
+		if m.Type != "" && m.Type != "message" {
+			return nil
+		}
+		role := map[string]string{"user": "User", "system": "System", "assistant": "Assistant", "developer": "System"}[m.Role]
+		text, valid := decodeText(m.Content)
+		if role == "" || !valid {
+			return nil
+		}
+		out.Messages = append(out.Messages, message{role, text})
+	}
+	return out
+}
+
+func (b *bridge) compatible(w http.ResponseWriter, r *http.Request, generation int) {
+	w.Header().Set("Content-Type", "application/json")
+	fail := func(status int, code string) {
+		w.WriteHeader(status)
+		_ = json.NewEncoder(w).Encode(event{"error": event{"type": "invalid_request_error", "message": code, "code": code}})
+	}
+	b.mu.Lock()
+	identity := b.apiIdentity(r.Header.Get("Authorization"))
+	b.mu.Unlock()
+	if identity == "" || len(r.Header.Values("Authorization")) != 1 {
+		fail(401, "invalid_api_key")
+		return
+	}
+	// Native clients use Bearer authentication. Web origins require explicit pairing on the separate routes.
+	if r.Header.Get("Origin") != "" || r.Header.Get("Cookie") != "" {
+		fail(403, "origin")
+		return
+	}
+	list := r.URL.Path == "/v1/models"
+	resp := r.URL.Path == "/v1/responses"
+	if list && r.Method != "GET" || !list && r.Method != "POST" {
+		fail(405, "method")
+		return
+	}
+	var in inputRequest
+	var chat *request
+	if !list {
+		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 180000))
+		dec.DisallowUnknownFields()
+		if dec.Decode(&in) != nil || dec.Decode(new(any)) != io.EOF {
+			fail(400, "unsupported_parameter")
+			return
+		}
+		chat = parseAPI(in, resp)
+		if chat == nil {
+			fail(400, "text_only")
+			return
+		}
+	}
+	b.mu.Lock()
+	if b.generation != generation || b.apiIdentity(r.Header.Get("Authorization")) != identity {
+		b.mu.Unlock()
+		fail(401, "revoked")
+		return
+	}
+	j := b.enqueue(r.Context(), identity)
+	b.mu.Unlock()
+	if j == nil {
+		fail(429, "busy")
+		return
+	}
+	defer b.finish(j)
+	if !j.wait() {
+		fail(503, "cancelled")
+		return
+	}
+	ctx := j.ctx
+	created := time.Now().Unix()
+	raw := make([]byte, 16)
+	rand.Read(raw)
+	suffix := fmt.Sprintf("%x", raw)
+	id := "chatcmpl-" + suffix
+	if resp {
+		id = "resp_" + suffix
+	}
+	itemID := "msg_" + suffix
+	seq := 0
+	started := false
+	var answer strings.Builder
+	send := func(name string, obj event) bool {
+		if ctx.Err() != nil {
+			return false
+		}
+		if name != "" {
+			obj["type"] = name
+			obj["sequence_number"] = seq
+			seq++
+			fmt.Fprintf(w, "event: %s\n", name)
+		}
+		data, _ := json.Marshal(obj)
+		_, err := fmt.Fprintf(w, "data: %s\n\n", data)
+		return err == nil && http.NewResponseController(w).Flush() == nil
+	}
+	part := func(text string) event { return event{"type": "output_text", "text": text, "annotations": []event{}} }
+	item := func(status string) event {
+		content := []event{}
+		if status == "completed" {
+			content = append(content, part(answer.String()))
+		}
+		return event{"type": "message", "id": itemID, "role": "assistant", "status": status, "content": content}
+	}
+	response := func(status string) event {
+		output := []event{}
+		if status == "completed" {
+			output = append(output, item(status))
+		}
+		return event{"id": id, "object": "response", "model": in.Model, "status": status, "created_at": created, "output": output, "error": nil, "incomplete_details": nil, "parallel_tool_calls": false, "tools": []event{}, "tool_choice": "none", "store": false, "metadata": event{}}
+	}
+	chatResult := func(delta event, finish any) event {
+		choice := event{"index": 0, "finish_reason": finish}
+		kind := "chat.completion"
+		if in.Stream {
+			choice["delta"] = delta
+			kind += ".chunk"
+		} else {
+			choice["message"] = delta
+		}
+		return event{"id": id, "object": kind, "model": in.Model, "created": created, "choices": []event{choice}}
+	}
+	models, code := b.run(ctx, chat, func(e event) bool {
+		text, _ := e["delta"].(string)
+		answer.WriteString(text)
+		if !in.Stream {
+			return true
+		}
+		if !started {
+			started = true
+			w.Header().Set("Content-Type", "text/event-stream")
+			w.Header().Set("X-Accel-Buffering", "no")
+			if resp {
+				if !send("response.created", event{"response": response("in_progress")}) ||
+					!send("response.in_progress", event{"response": response("in_progress")}) ||
+					!send("response.output_item.added", event{"output_index": 0, "item": item("in_progress")}) ||
+					!send("response.content_part.added", event{"output_index": 0, "content_index": 0, "item_id": itemID, "part": part("")}) {
+					return false
+				}
+			} else if !send("", chatResult(event{"role": "assistant", "content": ""}, nil)) {
+				return false
+			}
+		}
+		if resp {
+			return send("response.output_text.delta", event{"output_index": 0, "content_index": 0, "item_id": itemID, "delta": text})
+		}
+		return send("", chatResult(event{"content": text}, nil))
+	})
+	if ctx.Err() != nil {
+		if !started {
+			fail(503, "cancelled")
+		}
+		return
+	}
+	if code != "" {
+		if started {
+			if resp {
+				send("error", event{"message": code, "code": code})
+			} else {
+				send("", event{"error": event{"message": code, "code": code}})
+			}
+		} else if code == "models" {
+			fail(400, code)
+		} else {
+			fail(502, code)
+		}
+		return
+	}
+	if list {
+		data := []event{}
+		for _, m := range models {
+			data = append(data, event{"id": m.ID, "object": "model", "owned_by": "openai", "created": 0})
+		}
+		_ = json.NewEncoder(w).Encode(event{"object": "list", "data": data})
+		return
+	}
+	if !in.Stream {
+		if resp {
+			_ = json.NewEncoder(w).Encode(response("completed"))
+		} else {
+			_ = json.NewEncoder(w).Encode(chatResult(event{"role": "assistant", "content": answer.String()}, "stop"))
+		}
+		return
+	}
+	if resp {
+		send("response.output_text.done", event{"output_index": 0, "content_index": 0, "item_id": itemID, "text": answer.String()})
+		send("response.content_part.done", event{"output_index": 0, "content_index": 0, "item_id": itemID, "part": part(answer.String())})
+		send("response.output_item.done", event{"output_index": 0, "item": item("completed")})
+		send("response.completed", event{"response": response("completed")})
+	} else {
+		send("", chatResult(event{}, "stop"))
+		fmt.Fprint(w, "data: [DONE]\n\n")
+	}
+}

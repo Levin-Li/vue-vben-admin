@@ -11,6 +11,7 @@ export {
   agentExactKeys,
   agentId,
   agentLimit,
+  AgentPlanError,
   type AgentSkill,
   listAdminAgentSkills,
   registerAdminAgentSkills,
@@ -80,3 +81,7 @@ export {
   removeLayoutHeaderExtensionAreaItem,
   useLayoutHeaderExtensionArea,
 } from '@vben/layouts/basic/header-extension-area';
+
+export { agentProviderPreset } from './framework-commons/app/ai-agent/provider-presets';
+
+export { runVirtualCursor } from './framework-commons/app/ai-agent/virtual-cursor';

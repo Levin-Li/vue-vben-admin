@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { reportProposal } from '../../agent-report-preview';
+import AgentReportPreview from './agent-report-preview.vue';
 import { designModalWidth } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
@@ -447,6 +449,7 @@ onActivated(() => {
   </Modal>
   <Alert v-if="!writeEnabled" type="info" show-icon
     :message="capabilityError ? '无法确认报表写入能力，当前只允许查看。' : capabilityKnown ? '当前报表写入暂不可用，可查看基本信息。' : '正在确认报表写入能力，确认前只允许查看。'" />
+  <AgentReportPreview v-if="reportProposal" :plan="reportProposal" />
   <DynamicCrudPage :key="reloadKey" ref="crudPage" :config="config" />
   <Modal :open="!!reviewPage" title="审核预览" width="90%" :footer="null" @cancel="closeReview">
     <Alert v-if="reportTenantView && !siteLocalReviewEnabled" type="info" show-icon message="当前站点租户视角仅可预览，审核操作暂不可用。" />

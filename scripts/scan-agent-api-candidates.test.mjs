@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
 import { it } from 'vitest';
 
-import { scanAgentApiCandidates } from './scan-agent-api-candidates.mjs';
+import {
+  scanAgentApiCandidates,
+  syncAgentCatalog,
+} from './scan-agent-api-candidates.mjs';
 
 it('扫描业务服务的声明方法并保持候选不可执行', async () => {
   const result = await scanAgentApiCandidates();
@@ -119,5 +122,55 @@ it('继承、覆盖、计算名称与动态对象均不会静默遗漏', async (
     assert.ok(result.candidates.every((entry) => entry.executable === false));
   } finally {
     await rm(dir, { recursive: true, force: true });
+  }
+});
+
+it('构建自动同步新增、改名、参数和权限调整及删除，重复扫描不重写', async () => {
+  const repoRoot = await mkdtemp(
+    path.join(os.tmpdir(), 'agent-catalog-build-'),
+  );
+  const api = path.join(
+    repoRoot,
+    'packages/business/oak-base-admin/src/modules/com_levin_oak_base/api',
+  );
+  const source = path.join(api, 'orders-service.ts');
+  const bindings = path.join(api, 'generated-agent-services.ts');
+  try {
+    await mkdir(api, { recursive: true });
+    const declaration =
+      "@Service({controllerClass:'example.Orders',title:'订单'}) export class Orders { @ResAuthorize({action:'查询列表'}) list(id:string){} } export const orders=new Orders();";
+    await writeFile(source, declaration);
+    const initial = await syncAgentCatalog({ repoRoot });
+    assert.equal(initial.updated, 2);
+    assert.match(await readFile(bindings, 'utf8'), /orders as service0/);
+    const repeat = await syncAgentCatalog({ repoRoot });
+    assert.equal(repeat.updated, 0);
+    await writeFile(
+      source,
+      declaration
+        .replace('list(id:string)', 'retrieve(code:number)')
+        .replace('查询列表', '查看详情'),
+    );
+    await assert.rejects(syncAgentCatalog({ repoRoot, check: true }), /过期/);
+    const next = await syncAgentCatalog({ repoRoot });
+    assert.equal(next.updated, 1);
+    const [candidate] = next.result.candidates;
+    assert.equal(candidate.method, 'retrieve');
+    assert.equal(candidate.action, '查看详情');
+    assert.equal(candidate.parameters[0].type, 'number');
+    assert.equal(candidate.executable, false);
+    await writeFile(
+      source,
+      declaration.replace("@ResAuthorize({action:'查询列表'})", ''),
+    );
+    await syncAgentCatalog({ repoRoot });
+    assert.doesNotMatch(await readFile(bindings, 'utf8'), /orders as/);
+    await rm(source);
+    const removed = await syncAgentCatalog({ repoRoot });
+    assert.deepEqual(removed.result.candidates, []);
+    const last = await syncAgentCatalog({ repoRoot, check: true });
+    assert.equal(last.updated, 0);
+  } finally {
+    await rm(repoRoot, { recursive: true, force: true });
   }
 });
