@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { toDesignRem } from '@levin/admin-framework/framework-commons/shared/design-scale';
+import { layoutPadding } from '../report-center/report-spacing';
 import type { ReportComponent, ReportDataset, ReportLayoutNode, ReportParameter, ReportSourceCatalog, ReportSpacing } from '../../api/report-definition-management-service';
 import { computed } from 'vue';
 import { Button, Input, InputNumber, message, Popconfirm, Popover, Radio, Select, Tooltip } from 'ant-design-vue';
@@ -67,7 +69,7 @@ const datasetLabel = computed(() => {
       <Popconfirm title="删除这张图表？报表数据会保留。" @confirm="emit('remove', node)"><Button danger size="small" :disabled="disabled" :aria-label="`删除${chart?.title || '图表'}`">删除</Button></Popconfirm>
     </div>
   </div>
-  <div v-else class="design-group" :class="[node.type === 'HORIZONTAL' ? 'is-horizontal' : 'is-vertical', { 'is-root': root }]" :style="{ ...reportBackground(node.background), flex: node.width || node.height ? '0 0 auto' : `${node.weight || 1} 1 0`, width: node.width ? `${node.width}px` : undefined, minHeight: node.height ? `${node.height}px` : undefined, borderRadius: `${node.radius ?? layoutDefaults?.radius ?? 9}px` }" :data-layout-group="node.id">
+  <div v-else class="design-group" :class="[node.type === 'HORIZONTAL' ? 'is-horizontal' : 'is-vertical', { 'is-root': root }]" :style="{ ...reportBackground(node.background), flex: node.width || node.height ? '0 0 auto' : `${node.weight || 1} 1 0`, width: node.width ? toDesignRem(node.width) : undefined, minHeight: node.height ? toDesignRem(node.height) : undefined, borderRadius: toDesignRem(node.radius ?? layoutDefaults?.radius ?? 9) }" :data-layout-group="node.id">
     <div class="design-group-toolbar">
       <span class="layout-direction"><Radio.Group size="small" :value="node.type" :disabled="disabled" :aria-label="`${root ? '布局' : '子布局'}方向`" button-style="solid" @change="(event) => node.type !== 'CHART' && emit('direction', node.id, event.target.value)"><Radio.Button value="HORIZONTAL">横向</Radio.Button><Radio.Button value="VERTICAL">纵向</Radio.Button></Radio.Group>
         <Popover trigger="click" placement="bottomLeft">
@@ -81,7 +83,7 @@ const datasetLabel = computed(() => {
         <Popconfirm title="删除该容器及其中的图表？报表数据会保留。" @confirm="emit('remove', node)"><Button size="small" danger type="link" :disabled="disabled">删除</Button></Popconfirm>
       </div>
     </div>
-    <div class="design-group-children" :class="[node.type === 'HORIZONTAL' ? 'is-horizontal' : 'is-vertical', { 'has-main-alignment': node.type === 'HORIZONTAL' ? node.horizontalAlign : node.verticalAlign }]" :style="{ ...layoutAlignment(node), gap: `${node.gap ?? 12}px`, height: node.height ? `${node.height}px` : undefined, boxSizing: 'border-box', overflow: node.height ? 'auto' : undefined, padding: `${node.padding?.top ?? layoutDefaults?.padding?.top ?? 0}px ${node.padding?.right ?? layoutDefaults?.padding?.right ?? 0}px ${node.padding?.bottom ?? layoutDefaults?.padding?.bottom ?? 0}px ${node.padding?.left ?? layoutDefaults?.padding?.left ?? 0}px` }">
+    <div class="design-group-children" :class="[node.type === 'HORIZONTAL' ? 'is-horizontal' : 'is-vertical', { 'has-main-alignment': node.type === 'HORIZONTAL' ? node.horizontalAlign : node.verticalAlign }]" :style="{ ...layoutAlignment(node), gap: toDesignRem(node.gap ?? 12), height: node.height ? toDesignRem(node.height) : undefined, boxSizing: 'border-box', overflow: node.height ? 'auto' : undefined, padding: layoutPadding(node, layoutDefaults) }">
       <div v-if="node.title && !layoutHasChart(node)" class="layout-title">{{ node.title }}</div>
       <ReportDesignBranch v-for="(child, index) in node.children" :key="child.type === 'CHART' ? child.componentId : child.id || index" :node="child" :components="components" :datasets="datasets" :parameters="parameters" :catalog="catalog" :catalog-for-dataset="catalogForDataset" :disabled="disabled" :layout-defaults="layoutDefaults" :chart-defaults="chartDefaults" @edit="(id) => emit('edit', id)" @remove="(value) => emit('remove', value)" @add-chart="(id) => emit('addChart', id)" @add-container="(id, type) => emit('addContainer', id, type)" @direction="(id, direction) => emit('direction', id, direction)" @padding="(id, side, value) => emit('padding', id, side, value)" @radius="(id, value) => emit('radius', id, value)" @chart-spacing="(id, side, value) => emit('chartSpacing', id, side, value)" @image-pending="(value) => emit('imagePending', value)" @prepare="(id, type) => emit('prepare', id, type)" />
       <div v-if="!node.children.length && !node.title" class="design-empty">在这里添加图表或容器</div>

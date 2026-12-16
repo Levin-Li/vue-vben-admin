@@ -428,18 +428,18 @@ html[data-admin-interface-scale]
   overflow: auto !important;
 }
 /* CSS 缩放不会改变 vw/vh；仅对统一弹窗容器补偿视口，不修改业务组件。 */
-html[data-admin-interface-scale] .ant-modal {
-  max-width: calc(var(--admin-interface-viewport-width) - 2rem);
-  top: min(6.25rem, calc(var(--admin-interface-viewport-height) * 0.04));
+html:is([data-admin-interface-scale], [data-admin-rem-adaptive]) .ant-modal {
+  max-width: calc(var(--admin-interface-viewport-width, 100vw) - 2rem);
+  top: min(6.25rem, calc(var(--admin-interface-viewport-height, 100vh) * 0.04));
 }
-html[data-admin-interface-scale] .ant-modal-content {
+html:is([data-admin-interface-scale], [data-admin-rem-adaptive]) .ant-modal-content {
   display: flex;
   flex-direction: column;
-  max-height: calc(var(--admin-interface-viewport-height) - 3rem);
+  max-height: calc(var(--admin-interface-viewport-height, 100vh) - 3rem);
 }
-html[data-admin-interface-scale] .ant-modal-body {
+html:is([data-admin-interface-scale], [data-admin-rem-adaptive]) .ant-modal-body {
   min-height: 0;
-  max-height: calc(var(--admin-interface-viewport-height) - 10rem) !important;
+  max-height: max(4rem, calc(var(--admin-interface-viewport-height, 100vh) - 10rem)) !important;
   overflow-y: auto !important;
 }
 /* Drawer 的内联 vw 和固定高度也需以缩放后的可用空间为上限。 */

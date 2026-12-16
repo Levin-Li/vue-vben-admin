@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { designModalWidth } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import type { VxeTableGridOptions } from '@levin/admin-framework/framework-commons/app/adapter/vxe-table';
 import type { PermissionTreeNode } from '@levin/admin-framework/framework-commons/shared/data-permission-types';
 
@@ -826,7 +827,7 @@ function renderIcon(row: MenuRecord) {
       :mask-closable="false"
       :open="permissionOpen"
       :title="permissionModalTitle"
-      :width="1080"
+      :width="designModalWidth('67.5rem')"
       destroy-on-close
       @cancel="closePermissionEditor"
       @ok="submitRequireAuthorizations"

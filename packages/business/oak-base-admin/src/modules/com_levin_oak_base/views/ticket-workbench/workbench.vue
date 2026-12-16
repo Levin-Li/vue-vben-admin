@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { designModalWidth } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import type { UserOrgSelectorRecord } from '@levin/admin-framework/framework-commons/shared/user-org-selector-types';
 import type {
   TicketMessageRecord,
@@ -1131,7 +1132,7 @@ watch(
     <Modal
       v-model:open="createOpen"
       title="发起工单"
-      :width="960"
+      :width="designModalWidth('60rem')"
       :confirm-loading="sending || imageBusy"
       @ok="createTicket"
     >

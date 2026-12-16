@@ -126,7 +126,7 @@ function changeOperation(value: QuickChart['operation']) {
         <legend>选择字段 · 展开关联对象可使用更多字段</legend>
         <input type="search" v-model="search" aria-label="搜索字段和关联对象" placeholder="搜索当前及关联字段、拼音或标识" class="bg-background w-full rounded border px-2 py-1" />
         <small v-if="!matches.length" role="status">未找到字段。清空搜索后展开上一级关联，可查找更深层字段。</small>
-        <section v-for="b in matches" :key="b.path" :style="{ paddingInlineStart: b.edges.length * 12 + 'px' }">
+        <section v-for="b in matches" :key="b.path" :style="{ paddingInlineStart: `${b.edges.length * 0.75}rem` }">
           <button v-if="b.path" type="button" class="text-primary py-1" :aria-expanded="!!search.trim() || expanded.includes(b.path)" :disabled="!!search.trim()" @click="toggle(b.path)">
             {{ search.trim() || expanded.includes(b.path) ? '▾' : '▸' }} {{ b.title }} · {{ b.edges.at(-1)?.multipliesLeft ? '可能有多条明细' : '关联信息' }}
           </button>

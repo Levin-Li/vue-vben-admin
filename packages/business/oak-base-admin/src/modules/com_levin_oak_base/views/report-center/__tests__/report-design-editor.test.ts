@@ -664,7 +664,7 @@ describe('报表可视化设计器', () => {
     const editor = wrapper.vm as unknown as { setDefaultSpacing: (kind: 'chart', side: 'radius', value: number) => void };
     editor.setDefaultSpacing('chart', 'radius', 13);
     await flushPromises();
-    expect(wrapper.get('.design-canvas .design-preview-card').attributes('style')).toContain('border-radius: 13px');
+    expect(wrapper.get('.design-canvas .design-preview-card').attributes('style')).toContain('border-radius: 0.8125rem');
     wrapper.unmount();
   });
   it('取消筛选设置时恢复原有标题布局', () => {

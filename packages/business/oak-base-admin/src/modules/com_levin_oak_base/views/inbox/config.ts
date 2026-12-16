@@ -406,7 +406,7 @@ export const inboxPageCrudConfig: CrudPageConfig = {
       layoutOrder: 140,
     },
   ],
-  modalWidth: 960,
+  modalWidth: '60rem',
   queryPermission: buildApiMethodPermissions(inboxService, 'list'),
   retrieveLabel: '邮件详情',
   title: '收件箱',

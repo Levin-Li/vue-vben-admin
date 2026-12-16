@@ -54,7 +54,7 @@ const [Form] = useVbenForm({
       componentProps: {
         maxLength: 4,
         placeholder: '请输入徽标内容',
-        style: { width: '200px' },
+        style: { width: '12.5rem' },
       },
       defaultValue: badgeProps.badge,
       fieldName: 'badge',
@@ -99,7 +99,7 @@ function updateMenuBadge() {
             >
               <div
                 :title="color.label"
-                class="flex h-[14px] w-[50px] items-center justify-start"
+                class="flex h-[0.875rem] w-[3.125rem] items-center justify-start"
               >
                 <MenuBadge
                   v-bind="{ ...badgeProps, badgeVariants: color.value }"

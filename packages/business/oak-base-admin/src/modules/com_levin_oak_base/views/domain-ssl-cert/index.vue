@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { designModalWidth } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
@@ -329,7 +330,7 @@ watch(
         v-model:open="manualOpen"
         :confirm-loading="manualSubmitting"
         :mask-closable="false"
-        :width="960"
+        :width="designModalWidth('60rem')"
         destroy-on-close
         title="手动配置证书"
         @cancel="closeManualModal"

@@ -189,4 +189,4 @@ async function exportComponent(id: string, parameters: Readonly<Record<string, s
       :initial-parameters="savedParameters" initial-context-key="preview" context-key="preview" />
   </ConfigProvider>
 </template>
-<style>body{margin:0;background:#f3f6fb;color:#18243b;font-family:system-ui,sans-serif}.notice{padding:9px 20px;background:#e9f2ff;color:#245ba6;font-size:0.8125rem;display:flex;justify-content:space-between;align-items:center;gap:12px}.designer{padding:24px}</style>
+<style>body{margin:0;background:#f3f6fb;color:#18243b;font-family:system-ui,sans-serif}.notice{padding:0.5625rem 1.25rem;background:#e9f2ff;color:#245ba6;font-size:0.8125rem;display:flex;justify-content:space-between;align-items:center;gap:0.75rem}.designer{padding:1.5rem}</style>

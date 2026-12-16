@@ -55,7 +55,7 @@ const leftMaxWidth = ref(props.leftMaxWidth || 100);
       </div>
       <div
         v-else
-        :style="{ minWidth: '200px' }"
+        :style="{ minWidth: '12.5rem' }"
         class="mr-2 rounded-[var(--radius)] border border-border bg-card p-2"
       >
         <p>这里是左侧内容</p>
@@ -79,7 +79,7 @@ const leftMaxWidth = ref(props.leftMaxWidth || 100);
             v-model:value="leftMinWidth"
             :max="props.leftMaxWidth - 1"
             :min="1"
-            style="width: 100px"
+            style="width: 6.25rem"
             @after-change="(value) => (props.leftMinWidth = value as number)"
           />
           <span>左侧最大宽度百分比：</span>
@@ -87,7 +87,7 @@ const leftMaxWidth = ref(props.leftMaxWidth || 100);
             v-model:value="props.leftMaxWidth"
             :max="100"
             :min="leftMaxWidth + 1"
-            style="width: 100px"
+            style="width: 6.25rem"
             @after-change="(value) => (props.leftMaxWidth = value as number)"
           />
         </div>

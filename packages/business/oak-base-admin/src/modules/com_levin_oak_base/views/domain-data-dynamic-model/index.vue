@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { designModalWidth } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import { notifyApiErrorOnce } from '@levin/admin-framework/framework-commons/app/api';
 import type {
   DataModelDefinition,
@@ -967,7 +968,7 @@ watch(metadataContext, () => {
   <Modal
     v-model:open="guideOpen"
     title="搭建业务页面"
-    :width="920"
+    :width="designModalWidth('57.5rem')"
     :footer="null"
     :mask-closable="false"
   >
@@ -991,7 +992,7 @@ watch(metadataContext, () => {
   <Modal
     :open="!!screen"
     :title="screen?.title + ' · 页面预览'"
-    :width="960"
+    :width="designModalWidth('60rem')"
     :footer="null"
     @cancel="screen = undefined"
   >
@@ -1016,7 +1017,7 @@ watch(metadataContext, () => {
   <Modal
     v-model:open="namingOpen"
     title="升级字段命名"
-    :width="800"
+    :width="designModalWidth('50rem')"
     :confirm-loading="namingBusy"
     :ok-button-props="{
       disabled: !namingPreview || namingPreview.risks.length > 0,
@@ -1048,7 +1049,7 @@ watch(metadataContext, () => {
   <Modal
     v-model:open="fieldsOpen"
     title="模型字段管理"
-    :width="1160"
+    :width="designModalWidth('72.5rem')"
     :confirm-loading="fieldsSaving"
     ok-text="保存字段清单"
     @ok="saveFields"
@@ -1188,7 +1189,7 @@ watch(metadataContext, () => {
   <Modal
     v-model:open="rowEditorOpen"
     :title="rowIndex < 0 ? '新增业务字段' : '编辑业务字段'"
-    :width="960"
+    :width="designModalWidth('60rem')"
     ok-text="确定"
     @ok="saveFieldRow"
   >
@@ -1476,7 +1477,7 @@ watch(metadataContext, () => {
   <Modal
     v-model:open="groupEditorOpen"
     :title="groupIndex < 0 ? '新建数据权限组' : '编辑数据权限组'"
-    :width="640"
+    :width="designModalWidth('40rem')"
     ok-text="确定"
     @ok="saveGroup"
   >
@@ -1510,7 +1511,7 @@ watch(metadataContext, () => {
   <Modal
     v-model:open="previewOpen"
     title="检查变更"
-    :width="900"
+    :width="designModalWidth('56.25rem')"
     :confirm-loading="syncing"
     ok-text="确认生效"
     :ok-button-props="{
@@ -1557,7 +1558,7 @@ watch(metadataContext, () => {
   <Modal
     v-model:open="operationsOpen"
     title="操作设置"
-    :width="1150"
+    :width="designModalWidth('71.875rem')"
     :footer="null"
   >
     <Spin :spinning="operationsLoading">

@@ -18,10 +18,10 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding-top: 60px;
+  padding-top: 3.75rem;
 
   p {
-    margin-bottom: 50px;
+    margin-bottom: 3.125rem;
     font-size: 1.875rem;
     font-weight: 700;
   }

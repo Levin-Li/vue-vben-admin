@@ -19,7 +19,7 @@ describe('dict page config', () => {
     const visualIndexOf = (key: string) => visualKeys.indexOf(key);
 
     expect(dictPageCrudConfig.formMaxColumns).toBe(2);
-    expect(dictPageCrudConfig.modalWidth).toBe(960);
+    expect(dictPageCrudConfig.modalWidth).toBe('60rem');
     expect(fields.find((field) => field.key === 'tenantId')).toMatchObject({
       layoutGroup: 'basic',
     });

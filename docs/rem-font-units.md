@@ -29,3 +29,10 @@
 在管理前端根目录运行 `pnpm run check:rem`。除已有样式迁移检查外，[单行字号检查](../scripts/check-font-units.mjs)会报告 apps、packages、report-center-preview、internal、playground、docs 中的直接字号和常见字号变量、内联样式、常见动态拼接、数字 fontSize 和 Tailwind 字号。排除第三方目录、测试夹具及构建输出。跨行拼接、变量传播、运行时表达式和外部样式需要另行验证。通过检查不能证明每个页面的每段文字都随根字号变化。
 
 [浏览器用例](../apps/bootstrap-app/tests/e2e/rem-fonts.spec.ts)覆盖七种视口、独立页面、提示、报表、拖拽手柄和流程组件。启动本地管理前端后，在 apps/bootstrap-app 设置 INTERFACE_SCALE_ORIGIN 指向本机服务，执行 `pnpm exec playwright test -c interface-scale.playwright.config.ts rem-fonts.spec.ts`。独立页面用原始 HTML，组件验证使用本地样例，不保存业务数据。
+
+
+## 宽高、间距和控件
+
+[报表尺寸计算](../packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-size.ts)与[报表使用指南](../packages/business/oak-base-admin/docs/report-center.md)说明行数、上下限、预留和画布边界。[弹窗和表单](../packages/business/admin-framework/docs/interface-scale.md)区分内置设计尺寸与用户指定的像素值。[尺寸检查](../scripts/migrate-design-rem.mjs)补查业务源码中 Modal、Drawer、ReportChart 静态属性和 modalWidth 字面量。动态绑定、分支表达式及第三方内部默认值需要结合[浏览器用例](../apps/bootstrap-app/tests/e2e/rem-layout.spec.ts)核对。使用上述 Playwright 配置运行 rem-layout.spec.ts。
+
+按原排查口径归入尺寸的 9 处保留值包括点选图的 300×220 默认图像尺寸（外层和卡片分别声明）、打印 SVG 临时测量区域的 3 个位置和尺寸值、滚动条测量的屏幕外偏移、文档标签指示线的厚度。图像坐标和指针需要一致，打印及测量不能依赖显示字号。点选卡片的外部留白已经独立改为 rem。线宽、阴影、响应断点和旧坐标画布继续遵循原规则。动态拼接中还有拖拽位置、截图裁剪、视口大小、已折算的表单宽度和尺寸提示，不能按字符串批量换算。

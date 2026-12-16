@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { designModalWidth, toDesignRem } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import type { ReportComponent, ReportDataset, ReportGradient, ReportPageDesign, ReportSourceCatalog } from '../../api/report-definition-management-service';
 import type { ReportDatabaseType, ReportExternalMetadata } from '../../api/report-data-source-service';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
@@ -656,7 +657,7 @@ function copyDataset(index: number) {
           <Button v-if="design.background.image" size="small" :disabled="disabled" @click="clearBackground">移除</Button>
           <Select :value="design.background.imageFit || 'COVER'" :disabled="disabled || !design.background.image" class="w-36" aria-label="背景图片填充方式" :options="[{ label: '铺满（可能裁剪）', value: 'COVER' }, { label: '完整显示', value: 'CONTAIN' }, { label: '拉伸', value: 'STRETCH' }, { label: '平铺', value: 'TILE' }]" @change="(value) => { design.background.imageFit = value as NonNullable<ReportPageDesign['background']['imageFit']>; }" />
         </div>
-        <span>内边距</span><InputNumber :value="design.background.padding ?? 12" :min="0" :max="999" :precision="0" :disabled="disabled" aria-label="页面内边距" class="w-16" @change="(value) => { if (typeof value === 'number') design.background.padding = value; }" /><span>px</span>
+        <span>内边距</span><InputNumber :value="design.background.padding ?? 12" :min="0" :max="999" :precision="0" :disabled="disabled" aria-label="页面内边距" class="w-16" @change="(value) => { if (typeof value === 'number') design.background.padding = value; }" /><span title="16 个设计单位等于 1rem">设计单位</span>
         <Popover v-for="kind in [{ key: 'layout', label: '布局' }, { key: 'chart', label: '图表' }]" :key="kind.key" trigger="click" placement="bottomLeft">
           <template #content><div class="chart-spacing-settings"><strong class="col-span-2">{{ kind.label }}默认内边距与圆角</strong><label v-for="side in [{ key: 'top', label: '上' }, { key: 'right', label: '右' }, { key: 'bottom', label: '下' }, { key: 'left', label: '左' }]" :key="side.key">{{ side.label }} <InputNumber :value="design.styleDefaults?.[kind.key as 'layout' | 'chart']?.padding?.[side.key as 'top' | 'right' | 'bottom' | 'left'] ?? (kind.key === 'chart' ? (side.key === 'top' ? 20 : 24) : 0)" :min="0" :max="64" :precision="0" :disabled="disabled" :aria-label="`${kind.label}默认${side.label}内边距`" @change="(value) => setDefaultSpacing(kind.key as 'layout' | 'chart', side.key as 'top' | 'right' | 'bottom' | 'left', value)" /></label><label>圆角 <InputNumber :value="design.styleDefaults?.[kind.key as 'layout' | 'chart']?.radius ?? (kind.key === 'chart' ? 12 : 0)" :min="0" :max="64" :precision="0" :disabled="disabled" :aria-label="`${kind.label}默认圆角`" @change="(value) => setDefaultSpacing(kind.key as 'layout' | 'chart', 'radius', value)" /></label></div></template>
           <Tooltip :title="`${kind.label}默认内边距设置`"><Button type="text" size="small" :disabled="disabled" :aria-label="`${kind.label}默认内边距设置`"><IconifyIcon :icon="kind.key === 'layout' ? 'lucide:panels-top-left' : 'lucide:chart-no-axes-combined'" aria-hidden="true" /></Button></Tooltip>
@@ -688,7 +689,7 @@ function copyDataset(index: number) {
         <Button v-if="datasetOverflow" class="dataset-scroll-arrow" type="text" :disabled="!datasetCanScrollRight" aria-label="向右滚动数据集" @click="scrollDatasets(1)"><IconifyIcon icon="lucide:chevron-right" aria-hidden="true" /></Button>
         </div>
       </div>
-      <Modal v-for="(dataset, index) in design.datasets" :key="dataset.id" :open="editingDataset === dataset.id" :title="`编辑报表数据 ${index + 1}`" :width="1000" :get-container="false" ok-text="完成" cancel-text="取消" @ok="closeDataset(true)" @cancel="closeDataset(false)">
+      <Modal v-for="(dataset, index) in design.datasets" :key="dataset.id" :open="editingDataset === dataset.id" :title="`编辑报表数据 ${index + 1}`" :width="designModalWidth('62.5rem')" :get-container="false" ok-text="完成" cancel-text="取消" @ok="closeDataset(true)" @cancel="closeDataset(false)">
       <div :data-report-dataset="dataset.id" class="space-y-3 p-1" @keydown.capture="rememberOpenSelectEscape" @keydown="keepEditorOnOpenSelect">
         <div class="flex flex-wrap items-center gap-2">
           <Tag>报表数据 {{ index + 1 }}</Tag
@@ -1077,7 +1078,7 @@ function copyDataset(index: number) {
 
     <!-- 每个组件明确选择数据集并绑定页面共享参数。 -->
     <div>
-      <Modal v-for="(component, index) in design.components" :key="component.id" :open="editingChart === component.id && !editingDataset" :title="chartIsNew ? '添加图表' : '编辑图表'" :width="900" :get-container="false" ok-text="完成" cancel-text="取消" @ok="closeChart(true)" @cancel="closeChart(false)">
+      <Modal v-for="(component, index) in design.components" :key="component.id" :open="editingChart === component.id && !editingDataset" :title="chartIsNew ? '添加图表' : '编辑图表'" :width="designModalWidth('56.25rem')" :get-container="false" ok-text="完成" cancel-text="取消" @ok="closeChart(true)" @cancel="closeChart(false)">
       <div :data-report-component-editor="component.id" class="space-y-3 p-1" @keydown.capture="rememberOpenSelectEscape" @keydown="keepEditorOnOpenSelect">
         <div class="flex flex-wrap items-center gap-2">
           <Tag>报表 {{ index + 1 }}</Tag
@@ -1173,7 +1174,7 @@ function copyDataset(index: number) {
       </Modal>
     </div>
 
-    <section v-if="!datasetOnly" class="design-canvas bg-card rounded-lg border p-3" :style="{ ...backgroundStyle, padding: `${design.background.padding ?? 12}px` }">
+    <section v-if="!datasetOnly" class="design-canvas bg-card rounded-lg border p-3" :style="{ ...backgroundStyle, padding: toDesignRem(design.background.padding ?? 12) }">
       <div class="mb-3 flex flex-wrap items-center justify-between gap-2"><strong>报表内容</strong><Button size="small" @click="openFilters">筛选条件设置</Button></div>
       <div v-if="pageParameters.length" class="report-preview-parameters" :class="{ 'is-scroll': design.filterLayout?.flow === 'SCROLL' }" aria-label="页面筛选条件预览"><label v-for="parameter in pageParameters" :key="parameter.key" :class="{ 'is-horizontal': design.filterLayout?.direction === 'HORIZONTAL' && design.filterLayout?.label !== 'PLACEHOLDER' }"><span v-if="design.filterLayout?.label !== 'PLACEHOLDER' || parameter.type === 'TIME_GRAIN'">{{ parameter.title || '未命名条件' }}{{ parameter.required ? '（必填）' : '' }}</span><input disabled :aria-label="parameter.title || parameter.key" :placeholder="design.filterLayout?.label === 'PLACEHOLDER' && parameter.type !== 'TIME_GRAIN' ? (parameter.title || parameter.key) : '保存后可使用'" /></label></div>
       <div v-if="design.layout === 'CANVAS'">

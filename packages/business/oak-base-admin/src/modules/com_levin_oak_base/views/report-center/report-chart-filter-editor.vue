@@ -100,7 +100,7 @@ function toggle(choice: DatasetParameterChoice, checked: boolean) {
             :value="parameter(choice)?.defaultValue" :disabled="disabled" aria-label="图表默认时间"
             @input="(event) => { const item = parameter(choice); if (item && !disabled) { const raw = (event.target as HTMLInputElement).value; item.defaultValue = raw.length === 16 ? raw + ':00' : raw || undefined; } }" />
         </label>
-        <Select v-if="defaultOptions(choice.type).length" :value="parameter(choice)?.defaultContext || ''" :disabled="disabled" size="small" aria-label="图表筛选默认值" :options="defaultOptions(choice.type)" style="min-width: 118px" @change="(value) => setDefault(choice, String(value))" />
+        <Select v-if="defaultOptions(choice.type).length" :value="parameter(choice)?.defaultContext || ''" :disabled="disabled" size="small" aria-label="图表筛选默认值" :options="defaultOptions(choice.type)" style="min-width: min(100%, 7.375rem)" @change="(value) => setDefault(choice, String(value))" />
       </template>
     </div>
   </div>

@@ -48,7 +48,7 @@ describe('机器人通知群页面配置', () => {
   it('基础识别前置、接入独立、维护后置且采用可回落的两列布局', () => {
     const config = robotNotifyGroupPageCrudConfig;
     expect(config.formMaxColumns).toBe(2);
-    expect(config.modalWidth).toBe(960);
+    expect(config.modalWidth).toBe('60rem');
     expect(config.modalWidthStrict).not.toBe(true);
     const ordered = (group: string) =>
       config.fields

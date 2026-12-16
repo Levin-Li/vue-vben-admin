@@ -5,6 +5,7 @@
 
 /* eslint-disable vue/one-component-per-file */
 
+import { designModalWidth } from '../../../shared/design-scale';
 import type {
   UploadChangeParam,
   UploadFile,
@@ -324,7 +325,7 @@ const withPreviewUpload = () => {
                   ),
                 ]),
                 centered: true,
-                width: 548,
+                width: designModalWidth('34.25rem'),
                 keyboard: false,
                 maskClosable: false,
                 closable: false,

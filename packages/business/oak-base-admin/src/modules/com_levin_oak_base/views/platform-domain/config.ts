@@ -200,7 +200,7 @@ export const platformDomainPageCrudConfig: CrudPageConfig = {
     },
   ],
   formMaxColumns: 2,
-  modalWidth: 960,
+  modalWidth: '60rem',
   rowActions: [
     {
       handler: (record: Record<string, any>) =>

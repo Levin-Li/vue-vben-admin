@@ -494,10 +494,10 @@ describe('资源权限树编辑器', () => {
       .findAll('.border-t.border-dashed')
       .map((item) => item.attributes('style') || '');
 
-    expect(branchLines.some((style) => style.includes('width: 36px'))).toBe(
+    expect(branchLines.some((style) => style.includes('width: 2.25rem'))).toBe(
       true,
     );
-    expect(wrapper.html()).not.toContain('width: 24px');
+    expect(wrapper.html()).not.toContain('width: 1.5rem');
   });
 
   it('defaults system menu tree to the second menu level and expands deeper nodes on demand', async () => {

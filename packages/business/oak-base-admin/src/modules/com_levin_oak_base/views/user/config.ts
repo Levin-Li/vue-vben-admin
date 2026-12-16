@@ -812,7 +812,7 @@ export const userPageCrudConfig: CrudPageConfig = {
     },
   ],
   formMaxColumns: 3,
-  modalWidth: 1120,
+  modalWidth: '70rem',
   rowActions: [
     {
       handler: async (record: Record<string, any>) =>

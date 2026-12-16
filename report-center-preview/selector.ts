@@ -24,7 +24,7 @@ export function collectAdminModuleRoutes<T>(modules: Array<{ routes?: T[] }>): T
 export const UserOrgSelector = defineComponent({
   props: { modelValue: String }, emits: ['update:modelValue'],
   setup(props, { emit }) {
-    return () => h(Select as Component, { value: props.modelValue || '', style: { width: '160px' },
+    return () => h(Select as Component, { value: props.modelValue || '', style: { width: '10rem' },
       options: [{ value: '', label: '全部组织' }, { value: 'north', label: '华北组织' }, { value: 'south', label: '华南组织' }],
       'onUpdate:value': (value: string) => emit('update:modelValue', value),
     });

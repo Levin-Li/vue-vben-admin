@@ -427,7 +427,7 @@ export const tenantPageCrudConfig: CrudPageConfig = {
     },
   ],
   formMaxColumns: 3,
-  modalWidth: 1120,
+  modalWidth: '70rem',
   title: '租户管理',
   transformSubmit: (values, record) =>
     transformSiteInfoSubmit(values, record ?? undefined),

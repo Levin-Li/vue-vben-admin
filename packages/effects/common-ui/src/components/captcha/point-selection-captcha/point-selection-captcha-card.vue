@@ -15,8 +15,8 @@ import {
 
 const props = withDefaults(defineProps<PointSelectionCaptchaCardProps>(), {
   height: '220px',
-  paddingX: '12px',
-  paddingY: '16px',
+  paddingX: '0.75rem',
+  paddingY: '1rem',
   title: '',
   width: '300px',
 });
@@ -33,10 +33,20 @@ const parseValue = (value: number | string) => {
   return Number.isNaN(parsed) ? 0 : parsed;
 };
 
-const rootStyles = computed(() => ({
-  padding: `${parseValue(props.paddingY)}px ${parseValue(props.paddingX)}px`,
-  width: `${parseValue(props.width) + parseValue(props.paddingX) * 2}px`,
-}));
+// 图片和点击坐标以布局像素计，只有外侧设计留白随字号变化。
+function paddingLength(value: number | string) {
+  return typeof value === 'string' && /^\d*\.?\d+rem$/.test(value)
+    ? value
+    : `${parseValue(value)}px`;
+}
+
+const rootStyles = computed(() => {
+  const x = paddingLength(props.paddingX);
+  return {
+    padding: `${paddingLength(props.paddingY)} ${x}`,
+    width: `calc(${parseValue(props.width)}px + 2 * ${x})`,
+  };
+});
 
 const captchaStyles = computed(() => {
   return {

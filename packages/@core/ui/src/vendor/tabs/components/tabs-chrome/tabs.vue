@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { toFixedPx } from '@vben-core/foundation/shared/utils';
+import { toDesignRem } from '@vben-core/foundation/shared/utils';
 import type { TabDefinition } from '@vben-core/foundation/typings';
 
 import type { TabConfig, TabsProps } from '../../types';
@@ -37,7 +37,7 @@ const tabRef = ref();
 const style = computed(() => {
   const { gap } = props;
   return {
-    '--gap': toFixedPx(gap),
+    '--gap': toDesignRem(gap),
   };
 });
 

@@ -306,7 +306,7 @@ export function createInvitationLinkCrudConfig(options: {
       ...(external ? ['organizationCategory', 'accountType'] : []),
     ],
     formMaxColumns: 2,
-    modalWidth: 960,
+    modalWidth: '60rem',
     allowCreate: canCreate,
     allowEdit: false,
     allowDelete: false,

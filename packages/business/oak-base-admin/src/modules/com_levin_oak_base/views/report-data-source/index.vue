@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { designModalWidth } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import { isPlatformUser } from '@levin/admin-framework/framework-commons/shared/user-identity';
 import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue';
 import { Alert, message, Modal } from 'ant-design-vue';
@@ -288,7 +289,7 @@ const config = computed(() => {
 <template>
   <Alert v-if="reportTenantView" type="info" show-icon message="当前站点租户视角暂不支持数据源管理，请关闭本页面后切回平台公共视角。" />
   <DynamicCrudPage v-else :key="crudRevision" ref="crud" :config="config" />
-  <Modal v-if="model" open title="查看库表" :footer="null" :width="760" @cancel="clearModel">
+  <Modal v-if="model" open title="查看库表" :footer="null" :width="designModalWidth('47.5rem')" @cancel="clearModel">
     <input v-model="keyword" type="search" class="bg-background mb-3 w-full rounded border px-3 py-2"
       aria-label="搜索表和字段" placeholder="搜索表名、字段名、说明或拼音" />
     <div class="max-h-[60vh] space-y-2 overflow-auto">

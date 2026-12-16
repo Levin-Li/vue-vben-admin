@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { designModalWidth } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import { notifyApiErrorOnce } from '@levin/admin-framework/framework-commons/app/api';
 import type { PermissionTreeNode } from '@levin/admin-framework/framework-commons/shared/data-permission-types';
 
@@ -262,7 +263,7 @@ onMounted(() => {
       :mask-closable="false"
       :ok-button-props="{ disabled: permissionLoading }"
       title="选择资源权限（可多选）"
-      :width="1080"
+      :width="designModalWidth('67.5rem')"
       destroy-on-close
       @ok="handlePermissionSelectorOk"
     >

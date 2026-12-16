@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { designModalWidth } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import type {
   DataModelActionType,
   DataModelContextVariable,
@@ -710,7 +711,7 @@ async function save() {
   <Modal
     v-model:open="editorOpen"
     :title="editingIndex < 0 ? '新增操作' : '设置操作'"
-    :width="1000"
+    :width="designModalWidth('62.5rem')"
     @ok="apply"
   >
     <Form

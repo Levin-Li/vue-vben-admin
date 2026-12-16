@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { designModalWidth } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Button, Input, Modal, message } from 'ant-design-vue';
 import type { ReportRuntimePage, createReportRuntime } from './report-runtime';
@@ -366,7 +367,7 @@ function preview(period: Period, type: string) {
     :open="manage"
     title="管理我的筛选方案"
     :footer="null"
-    width="720px"
+    :width="designModalWidth('45rem')"
     @cancel="manage = false"
   >
     <div class="entry" v-for="(p, i) in collection.items" :key="p.id">

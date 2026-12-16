@@ -93,8 +93,7 @@ const logoSrc = computed(() => {
             :key="logoSrc"
             :alt="appName"
             :src="logoSrc"
-            class="mr-2"
-            width="42"
+            class="mr-2 w-[2.625rem]"
           />
           <p v-if="appName" class="m-0 text-xl font-medium">
             {{ appName }}

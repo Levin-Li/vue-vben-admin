@@ -267,7 +267,7 @@ export const robotNotifyGroupPageCrudConfig: CrudPageConfig = {
       width: 110,
     },
   ],
-  modalWidth: 960,
+  modalWidth: '60rem',
   title: '机器人通知群',
   transformSubmit: (values, editingRecord) => {
     const next = { ...values };

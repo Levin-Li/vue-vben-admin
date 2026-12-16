@@ -9,7 +9,7 @@ vi.mock('../../../api/fund-account-service', () => ({
 vi.mock('../../api-module', () => ({
   buildDictOptionsLoader: () => async () => [],
   buildEnumOptionsLoader: () => async () => [],
-  DEFAULT_CRUD_MODAL_WIDTH: 'min(80vw, 1280px)',
+  DEFAULT_CRUD_MODAL_WIDTH: 'min(80vw, 80rem)',
   tenantOptionsLoader: async () => [],
 }));
 

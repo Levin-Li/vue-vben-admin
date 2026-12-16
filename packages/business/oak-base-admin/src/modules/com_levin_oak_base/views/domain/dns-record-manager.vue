@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { designModalWidth } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import type { DomainDnsRecord, DomainRecord } from '../../api/domain-service';
 
 import { computed, reactive, ref, watch } from 'vue';
@@ -404,7 +405,7 @@ watch(
     :destroy-on-close="true"
     :open="open"
     :title="drawerTitle"
-    :width="960"
+    :width="designModalWidth('60rem')"
     @close="closeDrawer"
   >
     <template #extra>

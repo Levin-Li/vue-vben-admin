@@ -189,7 +189,7 @@ export function buildSettlementPageConfig(
     createPath: '/SettlementOrder/saveSettlementOrder',
     updatePath: '/SettlementOrder/updateSettlementOrder',
     defaultFormValues: { currencyCode: 'CNY' },
-    modalWidth: 1080,
+    modalWidth: '67.5rem',
     // 财务资料由专用财务详情操作展示。
     detailExtraFields: [
       { visibleForPlatformUser: true, key: 'tenantName', label: '租户名称', detail: false },

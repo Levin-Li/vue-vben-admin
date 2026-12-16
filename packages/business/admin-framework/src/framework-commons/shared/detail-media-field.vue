@@ -50,8 +50,8 @@ async function download(resource: DetailMediaResource) {
           v-if="resource.url"
           :src="resource.url"
           :alt="`${label} · 第 ${index + 1} 张`"
-          :width="88"
-          :height="88"
+          width="5.5rem"
+          height="5.5rem"
           class="detail-thumbnail"
         >
           <template #previewMask>查看大图</template>

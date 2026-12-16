@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { designModalWidth } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import { computed, ref, watch } from 'vue';
 import { matchesPinyinFuzzySearch } from '@levin/admin-framework';
 import { Alert, Button, Modal, Select, message } from 'ant-design-vue';
@@ -80,7 +81,7 @@ function add() {
   <div class="flex flex-wrap items-center gap-2">
     <Alert v-if="!resolved" type="warning" show-icon message="表或字段已变化，请重新检查关联。" />
     <Button v-if="editable" @click="startEdit">修改关联字段</Button>
-    <Modal :open="!!edits" title="修改关联字段" :width="620" ok-text="应用修改" cancel-text="取消"
+    <Modal :open="!!edits" title="修改关联字段" :width="designModalWidth('38.75rem')" ok-text="应用修改" cancel-text="取消"
       :mask-closable="false" :destroy-on-close="true" @ok="applyEdit" @cancel="edits = undefined">
       <p>只更换连接字段，保留原有连接方式、统计、筛选和下级关联。</p>
       <p v-if="aggregated">汇总时右表只能选择标有“关联汇总键”的字段。</p>

@@ -56,7 +56,7 @@ function clear() {
     <div>当前组合　<strong>{{ logicText(items,any) }}</strong></div>
     <div class="grid gap-1" role="tree" aria-label="条件分组树">
       <div class="bg-muted rounded p-1" @dragover.prevent @drop.stop.prevent="drop('')">{{ any?'任一满足':'全部满足' }} · 拖到此处移至顶层</div>
-      <div v-for="(node,n) in tree" :key="n" :style="{marginInlineStart:(node.depth+1)*16+'px'}" role="treeitem" :aria-level="node.depth+1"
+      <div v-for="(node,n) in tree" :key="n" :style="{marginInlineStart:`${node.depth + 1}rem`}" role="treeitem" :aria-level="node.depth+1"
         class="hover:bg-muted rounded border-l px-2 py-1" :class="node.index<0?'font-semibold':'cursor-move'"
         :draggable="!disabled && node.index>=0" @dragstart.stop="dragging=node.index" @dragend="dragging=undefined"
         @dragover.prevent @drop.stop.prevent="drop(node.path,node.index)">{{node.index<0?'▾':'⠿'}} {{node.text}}</div>

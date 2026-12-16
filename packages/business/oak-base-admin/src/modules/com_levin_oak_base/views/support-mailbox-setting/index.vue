@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { designModalWidth } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import type { UserOrgSelectorRecord } from '@levin/admin-framework/framework-commons/shared/user-org-selector-types';
 
 import type {
@@ -394,7 +395,7 @@ onMounted(async () => {
   <Modal
     v-model:open="editing"
     :title="currentRecord ? '编辑客服邮箱' : '新增客服邮箱'"
-    :width="960"
+    :width="designModalWidth('60rem')"
     :confirm-loading="saving"
     @ok="save"
   >

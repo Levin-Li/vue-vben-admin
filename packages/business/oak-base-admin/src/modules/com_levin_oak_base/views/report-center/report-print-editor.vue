@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { designModalWidth } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import type {
   ReportPageDesign,
   ReportSourceCatalog,
@@ -107,7 +108,7 @@ function apply() {
     v-if="visible"
     :open="visible"
     title="报表打印模板"
-    width="840px"
+    :width="designModalWidth('52.5rem')"
     ok-text="完成"
     cancel-text="取消"
     @ok="apply"

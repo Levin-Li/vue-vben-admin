@@ -197,10 +197,10 @@ describe('报表运行页面', () => {
     };
     const wrapper = mount(ReportRuntimeView, { props: { page: styled, query: async () => ({ rows: [], hasMore: false }), contextKey: 'user' }, global: { stubs } });
     await flushPromises();
-    expect(wrapper.get('.report-layout-group').attributes('style')).toContain('padding: 2px 3px 4px 5px');
+    expect(wrapper.get('.report-layout-group').attributes('style')).toContain('padding: 0.125rem 0.1875rem 0.25rem 0.3125rem');
     const cards = wrapper.findAll('.report-card');
-    expect(cards[0]?.attributes('style')).toContain('border-radius: 10px');
-    expect(cards[1]?.attributes('style')).toContain('border-radius: 2px');
+    expect(cards[0]?.attributes('style')).toContain('border-radius: 0.625rem');
+    expect(cards[1]?.attributes('style')).toContain('border-radius: 0.125rem');
     wrapper.unmount();
   });
   it('嵌套布局的固定高度只约束对应图表，自适应图表不设置固定高度', async () => {
@@ -214,8 +214,8 @@ describe('报表运行页面', () => {
       query: async () => ({ rows: [], hasMore: false }) }, global: { stubs } });
     await flushPromises();
     const cards = wrapper.findAll('.report-card');
-    expect(cards[0]!.attributes('style')).toContain('height: 196px');
-    expect(cards[1]!.attributes('style')).not.toContain('height: 196px');
+    expect(cards[0]!.attributes('style')).toContain('height: 12.25rem');
+    expect(cards[1]!.attributes('style')).not.toContain('height: 12.25rem');
     expect(cards[1]!.classes()).toContain('report-card-auto');
     wrapper.unmount();
   });
@@ -237,7 +237,7 @@ describe('报表运行页面', () => {
     await wrapper.setProps({ page: { ...rows, components: rows.components.map((item) => item.id === 'three'
       ? { ...item, heightMode: 'FIXED' as const } : item) } });
     expect(wrapper.find('.report-legacy-rows').exists()).toBe(false);
-    expect(wrapper.findAll('.report-card')[2]!.attributes('style')).toContain('height: 196px');
+    expect(wrapper.findAll('.report-card')[2]!.attributes('style')).toContain('height: 12.25rem');
     wrapper.unmount();
   });
   it('图表必填的私有筛选缺失时仅禁用该图表导出', async () => {

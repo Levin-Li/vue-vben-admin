@@ -66,7 +66,7 @@ import {
 } from '@vben/runtime/stores';
 import { cloneDeep } from '@vben/runtime/utils';
 
-import { getConfiguredModalMaxWidthPx, modalLength, interfaceZoom } from './design-scale';
+import { designModalWidth, getConfiguredModalMaxWidthPx, modalLength, interfaceZoom, toDesignRem } from './design-scale';
 import { preferences } from '@vben-core/foundation/preferences';
 
 import {
@@ -478,7 +478,7 @@ interface TableSorterState {
   order?: TableSortOrder;
 }
 
-const DEFAULT_CRUD_MODAL_WIDTH = 'min(80vw, 1280px)';
+const DEFAULT_CRUD_MODAL_WIDTH = 'min(80vw, 80rem)';
 const EXPORT_LIMIT_ERROR_MESSAGE = 'EXPORT_LIMIT_EXCEEDED';
 const EXPORT_MAX_RECORDS = 50_000;
 const EXPORT_PAGE_SIZE = 2000;
@@ -3033,16 +3033,18 @@ function isTableFieldSortable(field: CrudFieldConfig) {
   );
 }
 
+// 表单列数和推荐宽度按设计单位计算，DOM 测量值只在边界处转换一次。
+const designScale = computed(() => effectiveFontSize.value / 16);
 function getModalAvailableWidth() {
   const configuredMaxWidth =
-    getConfiguredModalMaxWidthPx(configuredFormModalWidth.value, effectiveFontSize.value) || 1280;
+    getConfiguredModalMaxWidthPx(configuredFormModalWidth.value, effectiveFontSize.value) || 1280 * designScale.value;
 
   return Math.min(viewportWidth.value * 0.8, configuredMaxWidth);
 }
 
 const searchColumnCount = computed(() =>
   getContainerColumnCount(
-    searchPanelWidth.value,
+    searchPanelWidth.value / designScale.value,
     MIN_SEARCH_COLUMN_WIDTH,
     MAX_SEARCH_COLUMN_COUNT,
   ),
@@ -3073,18 +3075,19 @@ const wizardNavigationWidth = computed(() =>
 
 const formColumnCount = computed(() => {
   // 先按普通表单计算列数，再仅在视口不足以容纳导航时安全回落。
-  const normalWidth = getModalAvailableWidth();
+  const normalWidth = getModalAvailableWidth() / designScale.value;
+  const availableWidth = viewportWidth.value / designScale.value;
   const normalColumns = resolveFormColumnCount({
     configuredMaxColumns: props.config.formMaxColumns,
     fields: visibleFormFields.value,
     modalAvailableWidth: normalWidth,
-    viewportHeight: viewportHeight.value,
-    viewportWidth: viewportWidth.value,
+    viewportHeight: viewportHeight.value / designScale.value,
+    viewportWidth: availableWidth,
   });
   return resolveWizardFormColumns(
     normalColumns,
     normalWidth,
-    viewportWidth.value,
+    availableWidth,
     wizardNavigationWidth.value,
   );
 });
@@ -3092,7 +3095,7 @@ const formColumnCount = computed(() => {
 const formGridStyle = computed(() => ({
   gridTemplateColumns: `repeat(${formColumnCount.value}, minmax(0, 1fr))`,
   margin: '0 auto',
-  maxWidth: `${getFormGridContentMaxWidth(formColumnCount.value)}px`,
+  maxWidth: toDesignRem(getFormGridContentMaxWidth(formColumnCount.value)),
   width: '100%',
 }));
 
@@ -3154,11 +3157,11 @@ const resolvedModalMaxWidthPx = computed(() => {
       configuredMaxWidth: isDefaultCrudModalWidth(configuredWidth)
         ? undefined
         : getConfiguredModalMaxWidthPx(configuredWidth, effectiveFontSize.value),
-      recommendedWidth,
+      recommendedWidth: recommendedWidth * designScale.value,
       strict:
         activeFormModalConfig.value?.modalMaxWidth === undefined &&
         props.config.modalWidthStrict,
-    }) + wizardNavigationWidth.value
+    }) + wizardNavigationWidth.value * designScale.value
   );
 });
 
@@ -4875,7 +4878,7 @@ function promptSaveExportTemplate() {
       await saveExportTemplate(name, templateScope);
     },
     title: '另存为导出模板',
-    width: 750,
+    width: designModalWidth('46.875rem'),
   });
 }
 
@@ -5348,7 +5351,7 @@ function promptSaveImportTemplate() {
       await saveImportTemplate(name, templateScope);
     },
     title: '另存为导入模板',
-    width: 750,
+    width: designModalWidth('46.875rem'),
   });
 }
 
@@ -7202,7 +7205,7 @@ function cropImageFile(file: File, aspectRatio?: string) {
               okText: '裁剪并上传',
               open: open.value,
               title: '图片裁剪',
-              width: 548,
+              width: designModalWidth('34.25rem'),
               onCancel: () => close(null),
               onOk: async () => {
                 const dataUrl = await cropperRef.value?.getCropImage();
@@ -9761,9 +9764,9 @@ watch(
                   isImageUploadField(getTableField(column.key)!) &&
                   getTableImageUrl(record, column.key)
                 "
-                :height="40"
+                height="2.5rem"
                 :src="getTableImageUrl(record, column.key)"
-                :width="40"
+                width="2.5rem"
                 class="rounded object-cover"
               />
               <a

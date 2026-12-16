@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { designModalWidth } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import type { SelectOption } from '@levin/admin-framework';
 
 import {
@@ -1252,7 +1253,7 @@ onMounted(async () => {
       :confirm-loading="roleSubmitting"
       :mask-closable="false"
       title="分配角色"
-      :width="720"
+      :width="designModalWidth('45rem')"
       @ok="submitRoleForm"
     >
       <Form
@@ -1412,7 +1413,7 @@ onMounted(async () => {
     :confirm-loading="passwordSubmitting"
     :mask-closable="false"
     :title="`重置密码：${passwordTarget?.name || ''}`"
-    :width="480"
+    :width="designModalWidth('30rem')"
     ok-text="重置密码"
     @cancel="cancelPasswordModal"
     @ok="submitPasswordForm"

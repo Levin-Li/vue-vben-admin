@@ -23,7 +23,7 @@ const parsedFiles = computed(() => {
     <div
       class="not-prose relative w-full overflow-x-auto rounded-t-lg px-4 py-6"
     >
-      <div class="flex w-full max-w-[700px] px-2">
+      <div class="flex w-full max-w-[43.75rem] px-2">
         <ClientOnly>
           <slot v-if="parsedFiles.length > 0"></slot>
           <div v-else class="text-sm text-destructive">

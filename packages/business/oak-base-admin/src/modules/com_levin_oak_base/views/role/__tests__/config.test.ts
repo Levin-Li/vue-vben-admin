@@ -22,7 +22,7 @@ vi.mock('../../../api/role-service', () => ({
 
 vi.mock('../../api-module', () => ({
   confidentialLevelOptionsLoader: async () => [],
-  DEFAULT_CRUD_MODAL_WIDTH: 'min(80vw, 1280px)',
+  DEFAULT_CRUD_MODAL_WIDTH: 'min(80vw, 80rem)',
   moduleFetchDictOptions: () => async () => [],
   roleOptionsLoader: async () => [],
   tenantOptionsLoader: vi.fn(async () => []),
@@ -117,7 +117,7 @@ describe('role page config', () => {
   it('uses the shared large modal width for balanced form columns', () => {
     const { config } = useRolePageConfig();
 
-    expect(config.value.modalWidth).toBe('min(80vw, 1280px)');
+    expect(config.value.modalWidth).toBe('min(80vw, 80rem)');
   });
 
   it('keeps role code visible but immutable in edit forms', () => {

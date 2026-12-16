@@ -19,7 +19,7 @@ const showCaching = refAutoReset(true, 1000);
         <PaginatedQueries />
       </Card>
       <Card title="无限滚动">
-        <InfiniteQueries class="h-[300px] overflow-auto" />
+        <InfiniteQueries class="h-[18.75rem] overflow-auto" />
       </Card>
       <Card title="错误重试">
         <QueryRetries />
@@ -27,7 +27,7 @@ const showCaching = refAutoReset(true, 1000);
       <Card
         title="并发和缓存"
         v-spinning="!showCaching"
-        :body-style="{ minHeight: '330px' }"
+        :body-style="{ minHeight: '20.625rem' }"
       >
         <template #extra>
           <Button @click="showCaching = false">重新加载</Button>

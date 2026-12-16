@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { designModalWidth } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import type { UserOrgSelectorModelValue } from '@levin/admin-framework';
 import type { PermissionTreeNode } from '@levin/admin-framework/framework-commons/shared/data-permission-types';
 import type { CrudPageConfig } from '@levin/admin-framework/framework-commons/shared/types';
@@ -1796,7 +1797,7 @@ async function submitRequireAuthorizations() {
     :mask-closable="false"
     :open="scriptTestInputOpen"
     title="填写测试参数"
-    :width="920"
+    :width="designModalWidth('57.5rem')"
     @cancel="closeScriptTestInputDialog"
   >
     <div class="simple-script-test-input-dialog">
@@ -1863,7 +1864,7 @@ async function submitRequireAuthorizations() {
     :mask-closable="false"
     :open="permissionOpen"
     :title="permissionModalTitle"
-    :width="1080"
+    :width="designModalWidth('67.5rem')"
     @cancel="closePermissionEditor"
     @ok="submitRequireAuthorizations"
   >

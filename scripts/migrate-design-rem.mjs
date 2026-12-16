@@ -146,6 +146,26 @@ export function inventory(file, source, locked) {
   return rows;
 }
 
+// 组件属性和 TS 配置不经过样式转换；显式表格列宽与画布尺寸仍按原单位。
+export function fixedDesignSizes(source) {
+  const matches = [];
+  for (const tag of source.matchAll(
+    /<(?:Modal|Drawer|ReportChart)\b(?:[^"<>]|"[^"]*")*>/g,
+  )) {
+    if (
+      /\s:?width="\d+(?:px)?"/.test(tag[0]) ||
+      (tag[0].startsWith('<ReportChart') &&
+        /\s:?height="\d+(?:px)?"/.test(tag[0]))
+    )
+      matches.push(tag.index);
+  }
+  for (const config of source.matchAll(
+    /\bmodalWidth\s*:\s*['"]?\d+(?:px)?['"]?\s*[,}]/g,
+  ))
+    matches.push(config.index);
+  return matches.map((index) => source.slice(0, index).split('\n').length);
+}
+
 async function main() {
   const { values } = parseArgs({
     options: {
@@ -192,6 +212,12 @@ async function main() {
     if (values.stage && group(file) !== values.stage) continue;
     if (!existsSync(file) || !(await lstat(file)).isFile()) continue;
     const source = await readFile(file, 'utf8');
+    if (values.check && file.startsWith('packages/business/')) {
+      for (const line of fixedDesignSizes(source)) {
+        console.error(`${file}:${line} 请使用 rem 设计宽度或图表高度`);
+        process.exitCode = 1;
+      }
+    }
     if (!source.includes('px')) continue;
     const locked = protectedPath(file);
     const output = locked ? source : await migrateSource(source, file);

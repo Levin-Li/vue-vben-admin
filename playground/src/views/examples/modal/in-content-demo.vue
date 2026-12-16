@@ -20,7 +20,7 @@ const value = ref();
 <template>
   <Modal
     append-to-main
-    class="w-[600px]"
+    class="w-[37.5rem]"
     title="基础弹窗示例"
     title-tooltip="标题提示内容"
   >

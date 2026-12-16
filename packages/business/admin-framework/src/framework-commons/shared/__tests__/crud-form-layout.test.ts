@@ -75,7 +75,7 @@ describe('crud form layout', () => {
     );
     expect(source).not.toContain('shouldConstrainFormItemWidth');
     expect(source).toContain(
-      `maxWidth: \`\${getFormGridContentMaxWidth(formColumnCount.value)}px\``,
+      'maxWidth: toDesignRem(getFormGridContentMaxWidth(formColumnCount.value))',
     );
     expect(source).not.toContain('justify-self-center');
     expect(source).toContain('class="w-full"');
@@ -123,7 +123,7 @@ describe('crud form layout', () => {
     );
 
     expect(source).toContain(
-      "const DEFAULT_CRUD_MODAL_WIDTH = 'min(80vw, 1280px)'",
+      "const DEFAULT_CRUD_MODAL_WIDTH = 'min(80vw, 80rem)'",
     );
     expect(source).toContain('viewportWidth.value * 0.8');
     expect(source).toContain('DEFAULT_CONTENT_MODAL_MAX_HEIGHT');

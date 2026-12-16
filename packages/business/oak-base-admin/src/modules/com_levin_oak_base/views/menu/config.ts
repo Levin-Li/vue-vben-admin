@@ -258,6 +258,6 @@ export const menuPageCrudConfig: CrudPageConfig = {
     },
     { key: 'remark', label: '备注', type: 'textarea' },
   ],
-  modalWidth: 1120,
+  modalWidth: '70rem',
   title: '菜单管理',
 };

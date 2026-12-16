@@ -541,6 +541,6 @@ export const orgPageCrudConfig: CrudPageConfig = {
     },
   ],
   formMaxColumns: 3,
-  modalWidth: 1120,
+  modalWidth: '70rem',
   title: '机构管理',
 };

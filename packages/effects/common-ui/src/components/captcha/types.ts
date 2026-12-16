@@ -34,12 +34,12 @@ export interface PointSelectionCaptchaCardProps {
   height?: number | string;
   /**
    * 水平内边距
-   * @default '12px'
+   * @default '0.75rem'
    */
   paddingX?: number | string;
   /**
    * 垂直内边距
-   * @default '16px'
+   * @default '1rem'
    */
   paddingY?: number | string;
   /**

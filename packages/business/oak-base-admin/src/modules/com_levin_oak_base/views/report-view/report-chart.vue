@@ -22,7 +22,7 @@ const props = withDefaults(
     rows: unknown[][];
     type: 'BAR' | 'LINE' | 'PIE';
   }>(),
-  { height: '260px', formats: () => [], dimensionCount: 1 },
+  { height: '16.25rem', formats: () => [], dimensionCount: 1 },
 );
 const emit=defineEmits<{pieChange:[number];pick:[row:unknown[]]}>();
 function pick(event:unknown) {
@@ -48,6 +48,17 @@ onMounted(() => {
   fontObserver.observe(remProbe.value);
 });
 const chartRef = ref<EchartsUIType>();
+// 紧凑高度减少刻度数量，避免最小绘图区的纵轴标签重叠。
+const plotHeight = ref(0);
+watch(chartRef, (target, _, cleanup) => {
+  const element = (target as { $el?: HTMLElement } | undefined)?.$el;
+  if (!element || typeof ResizeObserver === 'undefined') return;
+  const observer = new ResizeObserver(([entry]) => {
+    if (entry && entry.contentRect.height > 0) plotHeight.value = entry.contentRect.height;
+  });
+  observer.observe(element);
+  cleanup(() => observer.disconnect());
+}, { flush: 'post' });
 const { renderEcharts, clearEcharts } = useEcharts(chartRef);
 const pieMetric = ref(1);
 watch(pieMetric,value=>emit('pieChange',value),{immediate:true});
@@ -126,8 +137,8 @@ onBeforeUnmount(() => {
 });
 
 watch(
-  [data, chartRef, () => props.paints, rootSize],
-  ([value, target, paints, root], previous) => {
+  [data, chartRef, () => props.paints, rootSize, plotHeight],
+  ([value, target, paints, root, height], previous) => {
     const current = ++revision;
     if ('error' in value || !target) {
       clearEcharts();
@@ -138,6 +149,7 @@ watch(
     const byGroup=new Map<string,number>();
     if(multi && !('error' in multi) && props.paints?.some(row=>row.length))
       props.rows.forEach((row,i)=>byGroup.set(JSON.stringify([categoryLabel(row[0]),row.slice(1,props.dimensionCount)]),i));
+    const legendSize = { itemWidth: root * 1.5, itemHeight: root * 0.875, itemGap: root * 0.625 };
     const textStyle = { fontSize: root * 0.75 };
     const tooltipStyle = { fontSize: root * 0.875 };
     function pointStyle(index:number,metric:number) {
@@ -161,14 +173,14 @@ watch(
               textStyle: tooltipStyle,
               formatter: tooltip,
             },
-            legend: { textStyle, bottom: '2%', left: 'center' },
+            legend: { ...legendSize, textStyle, bottom: '2%', left: 'center' },
             series: [
               {
                 type: 'pie' as const,
                 stillShowZeroSum: false,
                 radius: ['34%', '50%'],
                 avoidLabelOverlap: true,
-                itemStyle: { borderRadius: 8, borderWidth: 2 },
+                itemStyle: { borderRadius: root / 2, borderWidth: 2 },
                 // 标签只使用清理后的纯文本，长名称和拥挤标签保持可读。
                 label: {
                   ...textStyle,
@@ -179,7 +191,7 @@ watch(
                     return `${safeLabel(item.name, 20)}\n${Number.isFinite(percent) ? percent : 0}%`;
                   },
                 },
-                labelLine: { length: 8, length2: 8 },
+                labelLine: { length: root / 2, length2: root / 2 },
                 labelLayout: { hideOverlap: true },
                 data: value.categories.map((name, index) => ({
                   name,
@@ -197,30 +209,31 @@ watch(
               textStyle: tooltipStyle,
               formatter: tooltip,
             },
-            legend: { textStyle, top: 0, left: 0, type: 'scroll' as const },
+            legend: { ...legendSize, textStyle, top: 0, left: 0, type: 'scroll' as const },
             grid: {
               left: '3%',
               right: '3%',
-              top: '16%',
+              top: Math.max(2 * root, height * 0.16),
               bottom: '6%',
               containLabel: true,
             },
             xAxis: {
               type: 'category' as const,
-              axisLabel: textStyle,
+              axisLabel: { ...textStyle, hideOverlap: true },
               data: value.categories,
               boundaryGap: props.type === 'BAR',
             },
             yAxis: {
               type: 'value' as const,
-              axisLabel: { ...textStyle, formatter: formatReportAxis },
+              splitNumber: height < root * 12 ? 3 : 5,
+              axisLabel: { ...textStyle, hideOverlap: true, formatter: formatReportAxis },
             },
             series: value.series.map((values, index) => ({
               name: multiData.value && !('error' in multiData.value) ? multiData.value.series[index]?.name : props.columns[index + 1],
               type: props.type === 'BAR' ? ('bar' as const) : ('line' as const),
               ...(props.type === 'LINE'
-                ? { smooth: true, symbolSize: 7 }
-                : { barMaxWidth: 48 }),
+                ? { smooth: true, symbolSize: root * 7 / 16 }
+                : { barMaxWidth: root * 3 }),
               data: values.map((v,i)=>{
                 const paint=pointStyle(i,index);
                 return paint && v!=null ? {value:v,...paint}:v;

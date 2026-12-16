@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { toDesignRem } from '@levin/admin-framework/framework-commons/shared/design-scale';
+import { gridHeight } from '../report-center/report-size';
 import type { UserOrgSelectorModelValue } from '@levin/admin-framework';
 
 import type { ReportReader, ReportFieldSelection, ReportRuntimePage, ReportRuntimeQuery } from './report-runtime';
@@ -307,7 +309,7 @@ function position(component: ReportRuntimePage['components'][number]) {
         gridRow: `${y + 1} / span ${h}`,
         // 窄屏会变为纵向排列，保持与桌面网格一致的从上到下、从左到右顺序。
         order: y * 12 + x,
-        ...(component.heightMode === 'FIXED' ? { maxHeight: `${h * 52 - 12}px` } : {}),
+        ...(component.heightMode === 'FIXED' ? { maxHeight: gridHeight(h, component.type) } : {}),
       }
     : {
         position: 'absolute' as const,
@@ -366,7 +368,7 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
   <section
     :key="JSON.stringify([contextKey, targetTenantId])"
     class="report-runtime"
-    :style="{ ...reportBackground(page.background), padding: `${pagePadding(page.background.padding)}px` }"
+    :style="{ ...reportBackground(page.background), padding: toDesignRem(pagePadding(page.background.padding)) }"
   >
     <ReportPresets @mode="personalMode=$event" :pending="dirty" v-if="presetCode" :key="presetGeneration" :code="presetCode" :page="page" :state="state" :apply="applyPreset" />
     <template v-if="!loadingPreset">

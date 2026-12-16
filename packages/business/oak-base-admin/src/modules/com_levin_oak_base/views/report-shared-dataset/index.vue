@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { designModalWidth } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import { isPlatformUser } from '@levin/admin-framework/framework-commons/shared/user-identity';
 import { computed, nextTick, onActivated, onDeactivated, onMounted, ref, watch } from 'vue';
 import { Button, Input, Modal, Space, message } from 'ant-design-vue';
@@ -503,7 +504,7 @@ watch([() => access.accessToken, () => access.accessCodes, () => user.userInfo, 
         </Space>
       </template>
     </Modal>
-    <Modal :open="editing" title="设计数据集" width="1100px" :ok-button-props="{ disabled: externalMetadataLoading }" :ok-text="externalMetadataLoading ? '正在读取外部目录' : '保存草稿'" cancel-text="取消" @ok="saveDraft" @cancel="closeEditor">
+    <Modal :open="editing" title="设计数据集" :width="designModalWidth('68.75rem')" :ok-button-props="{ disabled: externalMetadataLoading }" :ok-text="externalMetadataLoading ? '正在读取外部目录' : '保存草稿'" cancel-text="取消" @ok="saveDraft" @cancel="closeEditor">
       <p class="pb-3">数据集：{{ editName }}</p>
       <ReportDesignEditor v-if="editing && editDesign" ref="editor" v-model="editDesign" :catalog="editCatalog" dataset-only @external-loading="externalMetadataLoading = $event"
         :external-context-key="externalContextKey" :external-source-provider="reportTenantView ? undefined : updateExternalProvider"

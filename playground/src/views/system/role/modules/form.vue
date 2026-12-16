@@ -127,7 +127,7 @@ function getNodeClass(node: Recordable<any>) {
 :deep(.ant-tree-title) {
   .tree-actions {
     display: none;
-    margin-left: 20px;
+    margin-left: 1.25rem;
   }
 }
 
@@ -136,7 +136,7 @@ function getNodeClass(node: Recordable<any>) {
     display: flex;
     flex: auto;
     justify-content: flex-end;
-    margin-left: 20px;
+    margin-left: 1.25rem;
   }
 }
 </style>

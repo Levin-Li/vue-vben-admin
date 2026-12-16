@@ -1,5 +1,6 @@
 <script lang="ts" setup>
-import { toFixedPx } from '@vben-core/foundation/shared/utils';
+import { designModalWidth } from './design-scale';
+import { toDesignRem } from '@vben-core/foundation/shared/utils';
 import type {
   DataAttrValuePermission,
   PermissionTreeNode,
@@ -1967,7 +1968,7 @@ function getDefaultExpandedMenuNodeIds(nodes: MenuPermissionNode[]) {
 }
 
 function getMenuTreeGuideLineLeft(depth: number) {
-  return toFixedPx(
+  return toDesignRem(
     MENU_TREE_ROW_PADDING_LEFT +
     depth * MENU_TREE_INDENT_SIZE +
     MENU_TREE_SWITCHER_SIZE +
@@ -1977,7 +1978,7 @@ function getMenuTreeGuideLineLeft(depth: number) {
 }
 
 function getMenuTreeNodePaddingLeft(depth: number) {
-  return toFixedPx(depth * MENU_TREE_INDENT_SIZE);
+  return toDesignRem(depth * MENU_TREE_INDENT_SIZE);
 }
 
 function isMenuNodeExpanded(node: MenuPermissionNode) {
@@ -2167,7 +2168,7 @@ function getPermissionCountText(permissions: string[]) {
       v-model:open="locationDetailsOpen"
       title="权限共享位置"
       :footer="null"
-      :width="640"
+      :width="designModalWidth('40rem')"
     >
       <p class="text-muted-foreground mb-3 text-sm">
         以下位置共享同一权限的勾选状态，在任一位置取消，其他位置也会同步取消；保存后生效。
@@ -2451,7 +2452,7 @@ function getPermissionCountText(permissions: string[]) {
             class="border-border/80 pointer-events-none absolute top-[1.125rem] border-t border-dashed"
             :style="{
               left: getMenuTreeGuideLineLeft(node.depth - 1),
-              width: toFixedPx(MENU_TREE_INDENT_SIZE),
+              width: toDesignRem(MENU_TREE_INDENT_SIZE),
             }"
           ></span>
 
@@ -2870,7 +2871,7 @@ function getPermissionCountText(permissions: string[]) {
             class="border-border/80 pointer-events-none absolute top-[1.125rem] border-t border-dashed"
             :style="{
               left: getMenuTreeGuideLineLeft(node.depth - 1),
-              width: toFixedPx(MENU_TREE_INDENT_SIZE),
+              width: toDesignRem(MENU_TREE_INDENT_SIZE),
             }"
           ></span>
 

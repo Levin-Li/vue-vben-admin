@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { designModalWidth } from '../../shared/design-scale';
 import { toDesignRem } from '@vben-core/foundation/shared/utils';
 import type { NotificationItem } from '@vben/layouts';
 
@@ -873,7 +874,7 @@ watch(
         :footer="null"
         :mask-closable="false"
         :title="$t('page.auth.profile')"
-        :width="960"
+        :width="designModalWidth('60rem')"
         destroy-on-close
         @cancel="clearPendingBindCallback"
       >
@@ -920,7 +921,7 @@ watch(
         v-model:open="adminUiPreferencesUploadModalOpen"
         :confirm-loading="adminUiPreferencesUploadLoading"
         :mask-closable="false"
-        :width="676"
+        :width="designModalWidth('42.25rem')"
         title="上传界面设置"
         @after-close="resetAdminUiPreferencesUploadLoading"
         @cancel="resetAdminUiPreferencesUploadLoading"

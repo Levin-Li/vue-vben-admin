@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { useEffectiveRootFontSize } from '@vben-core/foundation/composables';
-import { getConfiguredModalMaxWidthPx, modalLength, toFixedPx, interfaceZoom } from './design-scale';
+import { getConfiguredModalMaxWidthPx, modalLength, toDesignRem, interfaceZoom } from './design-scale';
 import {
   computed,
   onBeforeUnmount,
@@ -141,7 +141,7 @@ const effectiveFontSize = useEffectiveRootFontSize();
 const modalAvailableWidth = computed(() => {
   const configuredWidth = getConfiguredModalMaxWidthPx(props.modalWidth, effectiveFontSize.value);
   const viewportLimit = viewportWidth.value > 0 ? viewportWidth.value * 0.8 : 0;
-  const configuredLimit = configuredWidth ?? (viewportLimit || 1120);
+  const configuredLimit = configuredWidth ?? (viewportLimit || 70 * effectiveFontSize.value);
 
   if (viewportLimit > 0) {
     return Math.min(viewportLimit, configuredLimit);
@@ -151,7 +151,7 @@ const modalAvailableWidth = computed(() => {
 });
 const popupColumnCount = computed(() => {
   const plannedColumns = planJsonSchemaColumns(layoutNodes.value);
-  if (modalAvailableWidth.value < getFormModalRecommendedMaxWidth(plannedColumns)) {
+  if (modalAvailableWidth.value < getFormModalRecommendedMaxWidth(plannedColumns) * (effectiveFontSize.value / 16)) {
     return 1;
   }
   return plannedColumns;
@@ -159,7 +159,7 @@ const popupColumnCount = computed(() => {
 const popupGridStyle = computed(() => ({
   gridTemplateColumns: `repeat(${popupColumnCount.value}, minmax(0, 1fr))`,
   margin: '0 auto',
-  maxWidth: toFixedPx(getFormGridContentMaxWidth(popupColumnCount.value)),
+  maxWidth: toDesignRem(getFormGridContentMaxWidth(popupColumnCount.value)),
   width: '100%',
 }));
 const contentModalStyle = computed(() => ({
@@ -271,7 +271,7 @@ function getFieldItemStyle(field: {
 }) {
   return {
     gridColumn: isWideField(field) ? '1 / -1' : undefined,
-    paddingLeft: toFixedPx(field.level * 16),
+    paddingLeft: toDesignRem(field.level * 16),
   };
 }
 
@@ -362,7 +362,7 @@ onBeforeUnmount(() => {
             class="crud-json-schema-form-section crud-json-schema-form-full"
             :style="{
               gridColumn: '1 / -1',
-              paddingLeft: toFixedPx(field.level * 16),
+              paddingLeft: toDesignRem(field.level * 16),
             }"
           >
             <div class="text-sm font-medium">{{ field.label }}</div>
@@ -509,7 +509,7 @@ onBeforeUnmount(() => {
               class="crud-json-schema-form-section crud-json-schema-form-full"
               :style="{
                 gridColumn: '1 / -1',
-                paddingLeft: toFixedPx(field.level * 16),
+                paddingLeft: toDesignRem(field.level * 16),
               }"
             >
               <div class="text-sm font-medium">{{ field.label }}</div>

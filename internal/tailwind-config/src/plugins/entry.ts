@@ -10,25 +10,25 @@ const enterAnimationPlugin = plugin(({ addUtilities }) => {
     utilities[`.enter-x:nth-child(${i})`] = {
       animation: `enter-x-animation 0.3s ease-in-out ${delay} forwards`,
       opacity: '0',
-      transform: `translateX(50px)`,
+      transform: `translateX(3.125rem)`,
     };
 
     utilities[`.enter-y:nth-child(${i})`] = {
       animation: `enter-y-animation 0.3s ease-in-out ${delay} forwards`,
       opacity: '0',
-      transform: `translateY(50px)`,
+      transform: `translateY(3.125rem)`,
     };
 
     utilities[`.-enter-x:nth-child(${i})`] = {
       animation: `enter-x-animation 0.3s ease-in-out ${delay} forwards`,
       opacity: '0',
-      transform: `translateX(-50px)`,
+      transform: `translateX(-3.125rem)`,
     };
 
     utilities[`.-enter-y:nth-child(${i})`] = {
       animation: `enter-y-animation 0.3s ease-in-out ${delay} forwards`,
       opacity: '0',
-      transform: `translateY(-50px)`,
+      transform: `translateY(-3.125rem)`,
     };
   }
 

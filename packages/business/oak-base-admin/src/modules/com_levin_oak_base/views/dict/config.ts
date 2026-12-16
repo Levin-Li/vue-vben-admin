@@ -244,6 +244,6 @@ export const dictPageCrudConfig: CrudPageConfig = {
     },
   ],
   formMaxColumns: 2,
-  modalWidth: 960,
+  modalWidth: '60rem',
   title: dictTitle,
 };

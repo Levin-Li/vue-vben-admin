@@ -1,6 +1,10 @@
 import { expect, it } from 'vitest';
 
-import { inventory, migrateSource } from '../migrate-design-rem.mjs';
+import {
+  fixedDesignSizes,
+  inventory,
+  migrateSource,
+} from '../migrate-design-rem.mjs';
 
 it('only rewrites equivalent CSS declarations, including SCSS and multiple SFC blocks', async () => {
   const source = `<template><div style="width: 48px" /></template>
@@ -51,4 +55,18 @@ it('counts each Tailwind dimension separated by underscores without treating ide
     '4px',
     '4px',
   ]);
+});
+
+it('阻止组件与配置回退到固定设计尺寸，保留列宽和外部值', () => {
+  const input = [
+    '<Modal :width="840"/>',
+    '<Drawer width="960px"/>',
+    '<ReportChart :rows="rows" height="180px"/>',
+    'modalWidth: 1280,',
+    '<Table.Column :width="160"/>',
+    '<Modal :width="customerWidth"/>',
+    '<ReportChart height="11.25rem"/>',
+    "modalWidth: '60rem',",
+  ].join('\n');
+  expect(fixedDesignSizes(input)).toEqual([1, 2, 3, 4]);
 });

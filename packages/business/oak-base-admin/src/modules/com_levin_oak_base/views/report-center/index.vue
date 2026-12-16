@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { designModalWidth } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAccessStore, useUserStore } from '@vben/runtime/stores';
@@ -456,7 +457,7 @@ onActivated(() => {
       <Button v-if="hasPermission(buildApiMethodPermissions(service, 'approveReview'))" type="primary" :loading="busy" @click="decideReview(true)">通过并发布</Button>
     </div>
   </Modal>
-  <Modal :open="!!historyTarget" title="历史发布版本" :footer="null" :width="880" @cancel="closeHistory">
+  <Modal :open="!!historyTarget" title="历史发布版本" :footer="null" :width="designModalWidth('55rem')" @cancel="closeHistory">
     <p class="history-hint">{{ !targetAllows(historyTarget?.tenantId, 'restore') ? '当前仅可查看历史版本。' : '选择历史版本可恢复并重新发布，当前草稿不会被覆盖。' }}</p>
     <Table :data-source="historyVersions" row-key="revision" :pagination="false" :columns="!targetAllows(historyTarget?.tenantId, 'restore') ? historyColumns.filter((column) => column.key !== 'action') : historyColumns"
       :scroll="{ x: 740 }" size="middle">

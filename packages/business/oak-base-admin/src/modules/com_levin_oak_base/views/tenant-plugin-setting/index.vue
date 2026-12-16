@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { designModalWidth } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import type { CSSProperties } from 'vue';
 
 import type { ProviderOnboardingGuidance } from '../provider-onboarding-guidance';
@@ -865,7 +866,7 @@ onMounted(() => {
       v-model:open="basicModalOpen"
       :confirm-loading="basicSubmitting"
       :title="editingBasicItem ? '编辑插件配置基本信息' : '新增插件配置'"
-      :width="960"
+      :width="designModalWidth('60rem')"
       @ok="saveBasicSetting"
     >
       <Form

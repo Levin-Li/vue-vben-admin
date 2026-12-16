@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { designModalWidth } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import type {
   WorkflowBusinessObject,
   WorkflowBusinessType,
@@ -1261,7 +1262,7 @@ onMounted(() => {
       title="新建流程"
       :footer="null"
       :mask-closable="false"
-      :width="640"
+      :width="designModalWidth('40rem')"
       @cancel="closeCreate"
     >
       <Alert

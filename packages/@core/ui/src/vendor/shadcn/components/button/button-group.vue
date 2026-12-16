@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { cn, toFixedPx } from '@vben-core/foundation/shared/utils';
+import { cn, toDesignRem } from '@vben-core/foundation/shared/utils';
 
 defineOptions({ name: 'VbenButtonGroup' });
 
@@ -22,7 +22,7 @@ withDefaults(
         $attrs.class as string,
       )
     "
-    :style="{ gap: gap ? toFixedPx(gap) : '0px' }"
+    :style="{ gap: gap ? toDesignRem(gap) : '0' }"
   >
     <slot></slot>
   </div>
