@@ -23,6 +23,8 @@ import {
 
 import { useReportExportJob } from './use-report-export-job';
 import { reportBackground } from './report-background';
+import type { PivotAxes } from '../../api/report-definition-management-service';
+import { pivotGrid, type PivotData } from './report-pivot';
 import ReportRuntimeCard from './report-runtime-card.vue';
 import ReportLayoutBranch from './report-layout-branch.vue';
 import { formatReportNumber } from './report-number-format';
@@ -37,6 +39,7 @@ const props = defineProps<{
   initialParameters?: Readonly<Record<string, string>>;
   initialContextKey?: string;
   exportComponent?: (componentId: string, parameters: Readonly<Record<string, string>>, selection?: ReportFieldSelection) => Promise<{
+    pivot?: PivotData;
     title: string; columns: string[]; outputFieldIds?: null | string[];
     snapshotId?: string;
     formats: NonNullable<ReportRuntimePage['components'][number]['formats']>;
@@ -68,7 +71,7 @@ function backgroundExport(){
 }
 
 
-function openExport(component: ReportRuntimePage['components'][number]) {
+function openExport(component: ReportRuntimePage['components'][number], axes?:PivotAxes) {
   if (!props.exportComponent || component.outputRestricted || state.value.missingRequired || state.value.components[component.id]?.missingRequired) return;
   const selection = state.value.selections[component.id];
   const candidates = component.chartSelection ? [...component.chartSelection.dimensions, ...component.chartSelection.metrics] : [];
@@ -76,6 +79,10 @@ function openExport(component: ReportRuntimePage['components'][number]) {
   exportTarget.value = fields ? { ...component, columns: fields.map((field) => field.title), formats: fields.map((field) => field.format),
     outputFieldIds: component.outputFieldIds == null ? null : [...selection!.dimensions, ...selection!.metrics] } : component;
   exportFields.value = exportTarget.value.columns.map((title, index) => ({ index, title, selected: true }));
+  if (axes) {
+    exportTarget.value=undefined;
+    void exportReport(component,axes);
+  }
 }
 function cancelExport() {
   exportGeneration += 1;
@@ -104,8 +111,8 @@ function checkedExportText(value: string) {
   return value;
 }
 
-async function exportReport() {
-  const component = exportTarget.value;
+async function exportReport(pivotComponent?:ReportRuntimePage['components'][number],axes?:PivotAxes) {
+  const component = axes ? pivotComponent : exportTarget.value;
   const selected = exportFields.value.filter((field) => field.selected);
   if (!component || !props.exportComponent || exporting.value) return;
   if (!selected.length) return void message.warning('请选择至少一个导出字段');
@@ -125,6 +132,17 @@ async function exportReport() {
       || JSON.stringify(result.columns) !== JSON.stringify(component.columns)
       || result.rows.some((row) => !Array.isArray(row) || row.length !== result.columns.length)) {
       throw new Error('报表已更新，请重新打开报表后再导出');
+    }
+    if (result.pivot || axes) {
+      if (!axes || !result.pivot) throw new Error('报表已更新，请重新打开报表后再导出');
+      const grid=pivotGrid(result.pivot,result.columns,result.formats,axes);
+      const fields=grid.headers[0]!.map((label,i)=>({key:String(i),label,type:'text' as const}));
+      const bytes=buildExcelXlsx({fields,worksheetName:result.title,headerRows:grid.headers.map(row=>row.map(checkedExportText)),
+        headerMerges:grid.merges,records:grid.body,getFieldHeader:field=>field.label,getFieldWidth:()=>18,
+        formatCellValue:(field,row)=>checkedExportText(row[Number(field.key)]!)});
+      downloadExcelXlsx(bytes, `${result.title.replace(/[\\/:*?"<>|]/g, '_') || '报表'}.xlsx`);
+      message.success('已导出全部交叉表分组');
+      return;
     }
     const fields = selected.map((field) => ({ key: `c${field.index}`, label: field.title, type: 'text' as const }));
     const records = result.rows.map((row) => Object.fromEntries(row.map((value, index) => [`c${index}`, value])));
@@ -388,7 +406,7 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
       <ReportRuntimeCard :org-load-api="orgLoadApi" v-for="component in page.components" :key="`${contextKey}:${component.id}`" :component="component" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[component.id]" :local-values="state.localParameters[component.id] || {}" :selection="state.selections[component.id]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent" :style="position(component)" @refresh="refreshComponent" :paged="!!reader" :diagnostics="reader?.diagnostics" @turn="runtime.turn" @cancel-query="runtime.cancel" @export="openExport" @local-change="(key, value) => changeLocal(component.id, key, value)" @selection-change="(value) => changeSelection(component.id, value)" />
     </div>
     <Modal :open="Boolean(exportTarget)" title="选择导出字段" ok-text="导出"
-      :confirm-loading="exporting" @ok="exportReport" @cancel="cancelExport">
+      :confirm-loading="exporting" @ok="exportReport()" @cancel="cancelExport">
       <p>按当前筛选条件导出，最多 5000 条。</p>
       <div v-if="reader && page.snapshotId" class="mb-3 flex items-center gap-2">
         <Button :disabled="exporting || !exportFields.some(c=>c.selected) || ['running','packing','checking'].includes(job.phase.value)" @click="backgroundExport">后台导出</Button>

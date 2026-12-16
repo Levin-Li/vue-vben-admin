@@ -47,6 +47,20 @@ export function projectionError(component: ReportComponent, dataset: ReportDatas
   const duplicate = (ids: string[]) => new Set(ids).size !== ids.length;
   if (selected.some((id) => id && !fields.some((field) => field.id === id))) return '字段已失效，请清空后重新选择';
   if (duplicate(selected)) return '请移除重复字段';
+  const pivot = component.pivot;
+  if (pivot) {
+    if (component.type !== 'TABLE' || config || dataset.limit || dataset.aggregationMode || dataset.fields.some(field => field.analysis))
+      return '交叉表需要数据库直接汇总，请取消限榜、特殊汇总或窗口分析';
+    const dims = [...pivot.rowIds, ...pivot.columnIds];
+    if (!pivot.rowIds.length || !pivot.metricIds.length) return '请至少添加一个行维度和一个汇总指标';
+    if (pivot.rowIds.length > 3 || pivot.columnIds.length > 3 || pivot.metricIds.length > 8) return '行、列分别最多三级，指标最多八个';
+    if (pivot.interactive && dims.length > 4) return '允许临时调整时行列合计最多四个维度';
+    if (!pivot.totalLabel.trim() || !pivot.subtotalLabel.trim()) return '请填写小计和总计名称';
+    if (!dims.every(hasDimension) || dims.length !== dataset.fields.filter(field => field.aggregation === 'NONE').length ||
+      pivot.metricIds.some(hasDimension) || JSON.stringify(selected) !== JSON.stringify([...dims, ...pivot.metricIds]))
+      return '请将所有分组字段放入行或列，重新选择汇总指标';
+    return '';
+  }
   if (!config && component.type === 'TABLE') return selected.length && !selected.includes('') ? '' : '请至少选择一个表格展示字段';
   if (!config && component.type === 'METRIC') return selected.length === 1 && numeric(selected[0]!) ? '' : '请选择一个数值指标';
   if (config) {

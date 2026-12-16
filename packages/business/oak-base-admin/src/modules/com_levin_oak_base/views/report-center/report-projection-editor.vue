@@ -2,6 +2,7 @@
 import type { ReportComponent, ReportDataset, ReportPageDesign, ReportSourceCatalog } from '../../api/report-definition-management-service';
 import { computed, ref } from 'vue';
 import { Button, Checkbox, Input, Select } from 'ant-design-vue';
+import ReportPivotEditor from './report-pivot-editor.vue';
 import { defaultProjection, ensureFieldIds, filterCatalogOption, projectionOptions } from './report-projection';
 const props = defineProps<{ design: ReportPageDesign; component: ReportComponent; dataset?: ReportDataset; catalog: ReportSourceCatalog; disabled?: boolean }>();
 const options = computed(() => props.dataset ? projectionOptions(props.dataset, props.catalog) : []);
@@ -73,6 +74,8 @@ defineExpose({ ensure: () => { if (props.dataset) ensureFieldIds(props.design, p
 </script>
 <template>
   <div v-if="dataset" class="projection-editor">
+    <ReportPivotEditor v-if="component.type === 'TABLE'" v-bind="props" :dataset="dataset" :options="options" />
+    <template v-if="!component.pivot">
     <div class="projection-options">
       <strong>图表字段</strong>
       <Button v-if="component.type === 'TABLE'" size="small" aria-label="全选展示字段" :disabled="disabled || !options.length" @click="component.selectedFields = options.map((item) => item.id)">全选</Button>
@@ -99,6 +102,7 @@ defineExpose({ ensure: () => { if (props.dataset) ensureFieldIds(props.design, p
     </template>
     <label v-else-if="component.type === 'METRIC'">统计指标 <Select show-search :filter-option="filterCatalogOption" :value="options.some((item) => item.id === selected[0] && item.numeric) ? selected[0] : undefined" :disabled="disabled" aria-label="统计指标" class="projection-select" placeholder="选择数值指标" :options="options.filter((item) => item.numeric).map((item) => ({ label: item.label, value: item.id }))" @change="(value) => chooseMetric(String(value))" /></label>
     <template v-else><span>展示字段</span><div class="projection-options"><Checkbox v-for="field in visibleOptions" :key="field.id" :checked="selected.includes(field.id)" :disabled="disabled" @change="(event) => toggle(field.id, event.target.checked)">{{ field.label }}</Checkbox></div></template>
+    </template>
   </div>
 </template>
 <style scoped>

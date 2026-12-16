@@ -6,6 +6,8 @@ export interface BuildExcelXlsxOptions<T extends Record<string, any>> {
   getFieldHeader: (field: CrudFieldConfig) => any;
   getFieldWidth?: (field: CrudFieldConfig) => number | undefined;
   records: T[];
+  headerRows?: string[][];
+  headerMerges?: {r:number;c:number;rows:number;cols:number}[];
   worksheetName?: string;
 }
 
@@ -186,7 +188,7 @@ export function buildExcelXlsx<T extends Record<string, any>>({
   getFieldHeader,
   getFieldWidth,
   records,
-  worksheetName,
+  worksheetName, headerRows, headerMerges = [],
 }: BuildExcelXlsxOptions<T>) {
   if (fields.length > XLSX_COLUMN_LIMIT) {
     throw new Error('导出字段数超过 XLSX 工作表上限');
@@ -203,22 +205,37 @@ export function buildExcelXlsx<T extends Record<string, any>>({
     .join('');
   const cell = (columnIndex: number, rowIndex: number, value: any) =>
     `<c r="${getXlsxColumnName(columnIndex)}${rowIndex}" t="inlineStr"><is><t xml:space="preserve">${escapeExcelXmlValue(value)}</t></is></c>`;
-  const header = `<row r="1">${fields
-    .map((field, index) => cell(index, 1, getFieldHeader(field)))
-    .join('')}</row>`;
+  const labels = headerRows ?? [fields.map(field=>getFieldHeader(field))];
+  if (!labels.length || labels.some(row=>row.length!==fields.length) || labels.length+records.length>1048576)
+    throw new Error('导出表头宽度或工作表行数不合法');
+  const occupied = new Set<string>();
+  const merges = headerMerges.map(({r,c,rows,cols})=>{
+    if (![r,c,rows,cols].every(Number.isInteger) || r<0 || c<0 || rows<1 || cols<1 ||
+        r+rows>labels.length || c+cols>fields.length || rows*cols<2) throw new Error('导出表头合并范围不合法');
+    for(let i=r;i<r+rows;i++) for(let j=c;j<c+cols;j++) {
+      const id=[i,j].join();
+      if(occupied.has(id)) throw new Error('导出表头合并范围重叠');
+      occupied.add(id);
+    }
+    return `<mergeCell ref="${getXlsxColumnName(c)}${r+1}:${getXlsxColumnName(c+cols-1)}${r+rows}"/>`;
+  });
+  for(const {r,c} of headerMerges) occupied.delete([r,c].join());
+  const header = labels.map((row,r)=>`<row r="${r+1}">${row.map((value,c)=>
+    occupied.has([r,c].join())?'':cell(c,r+1,value)).join('')}</row>`).join('');
+  const mergeXml = merges.length ? `<mergeCells count="${merges.length}">${merges.join('')}</mergeCells>` : '';
   const rows = records
     .map(
       (record, recordIndex) =>
-        `<row r="${recordIndex + 2}">${fields
+        `<row r="${recordIndex + labels.length + 1}">${fields
           .map((field, index) =>
-            cell(index, recordIndex + 2, formatCellValue(field, record)),
+            cell(index, recordIndex + labels.length + 1, formatCellValue(field, record)),
           )
           .join('')}</row>`,
     )
     .join('');
   const sheetName = escapeExcelXmlValue(getSafeWorksheetName(worksheetName));
   const worksheet = `<?xml version="1.0" encoding="UTF-8"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${columns ? `<cols>${columns}</cols>` : ''}<sheetData>${header}${rows}</sheetData></worksheet>`;
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${columns ? `<cols>${columns}</cols>` : ''}<sheetData>${header}${rows}</sheetData>${mergeXml}</worksheet>`;
 
   return zipStoredXml([
     [

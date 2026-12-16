@@ -67,6 +67,7 @@ export class ReportRuntimeService extends ReportRequestService {
     return this.post<{
       title: string; columns: string[]; snapshotId?: string; outputFieldIds?: null | string[];
       formats: NonNullable<ReportRuntimePage['components'][number]['formats']>;
+      pivot?: import('../views/report-view/report-pivot').PivotData;
       rows: unknown[][];
     }>('export', { ...(this.silentErrors ? { __silentError: true } : {}), data: { reportId, componentId, parameters, ...(selection ? { selection } : {}) } });
   }

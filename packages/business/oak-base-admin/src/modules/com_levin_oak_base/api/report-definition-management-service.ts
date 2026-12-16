@@ -180,7 +180,27 @@ export interface ReportDecoration {
   items: Array<{ type: 'TEXT' | 'IMAGE' | 'ICON'; value: string; color?: string; size?: number }>;
 }
 
+export interface PivotAxes {
+  rowIds: string[];
+  columnIds: string[];
+  metricIds: string[];
+}
+export interface PivotOptions {
+  interactive: boolean;
+  rowTotal: boolean;
+  columnTotal: boolean;
+  rowSubtotals: boolean;
+  columnSubtotals: boolean;
+  position: 'START' | 'END';
+  subtotalLabel: string;
+  totalLabel: string;
+  emptyText: string;
+  rowSort: 'ASC' | 'DESC';
+  columnSort: 'ASC' | 'DESC';
+  digits?: number;
+}
 export interface ReportComponent {
+  pivot?: PivotAxes & PivotOptions;
   background?: { color?: string; gradient?: ReportGradient };
   bindings: Record<string, string>;
   dataset: string;

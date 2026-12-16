@@ -1,5 +1,9 @@
 # 公共 CRUD 导出开发指南
 
+## 多级表头
+
+调用 buildExcelXlsx 时可选传入 headerRows 和 headerMerges。省略时仍由 getFieldHeader 生成一行表头。headerRows 各行的单元格数必须与 fields 一致。headerMerges 中的 r、c 为从零开始的行列下标，rows、cols 为跨度。合并仅限表头内互不重叠的矩形，保留左上角文字。数据从最后一行表头之后开始，仍以文本写入。可用两行表头、两个指标和一个父标题验证横向合并。越界、重叠或列数不符时构建失败。
+
 ## 接入公共入口
 
 业务页面使用公共 CRUD 配置声明列表 API 服务或列表路径，并通过控制器 `@CRUD.ListTable` 元数据确定当前列表。列表接口应支持稳定排序与递增 `pageIndex`；接受 `pageSize` 后可以裁剪至自身上限，但须返回对应页的 `items`，最好同时返回可信的 `totals` 和实际 `pageSize`。如果没有有效总数，公共导出会请求到空页。服务端不能忽略页码并反复返回同一批记录；检测到重复稳定 ID 时导出会失败。

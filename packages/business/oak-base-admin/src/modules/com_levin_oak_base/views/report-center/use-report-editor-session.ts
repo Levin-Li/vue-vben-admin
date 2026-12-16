@@ -118,6 +118,7 @@ export function useReportEditorSession(
   function changeChartType(chart: ReportComponent, type: ReportComponent['type']) {
     if (props.disabled || chart.type === type) return;
     const previous = chart.type;
+    delete chart.pivot;
     chart.type = type;
     if (type === 'DECORATION') {
       design.value.parameters = design.value.parameters.filter((item) => item.owner !== chart.id);
@@ -237,6 +238,7 @@ export function useReportEditorSession(
     const apply = () => {
       if (props.disabled) return;
       design.value.parameters = design.value.parameters.filter((item) => item.owner !== component.id);
+      delete component.pivot;
       component.dataset = dataset;
       delete component.chartSelection;
       component.bindings = { ...design.value.datasets.find((item) => item.id === dataset)?.parameterBindings };

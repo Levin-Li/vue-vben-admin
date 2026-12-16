@@ -13,7 +13,7 @@ const groupingField = {
 };
 
 /** 用字符串展开有限范围的科学计数法，不进行浮点数换算。 */
-function decimal(value: unknown): string | undefined {
+export function decimal(value: unknown): string | undefined {
   if (typeof value !== 'string' && typeof value !== 'number') return;
   const match = /^([+-]?)(\d+)(?:\.(\d+))?(?:e([+-]?\d+))?$/i.exec(
     String(value).trim(),

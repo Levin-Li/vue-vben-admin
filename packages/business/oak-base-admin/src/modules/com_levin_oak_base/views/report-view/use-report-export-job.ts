@@ -8,7 +8,7 @@ type Target=ReportRuntimePage['components'][number];
 type Request = {reader:ReportReader;component:Target;columns:{index:number;title:string}[];input:Omit<SliceInput,'requestId'|'pageIndex'|'pageSize'>;version:string};
 export function checkBatch(response:SliceResponse,target:Target,version:string){
   const file=response.file;
-  if(!file || !response.scopeKey || file.formats?.length!==target.columns.length || file.snapshotId!==version || JSON.stringify(file.columns)!==JSON.stringify(target.columns)
+  if(!file || file.pivot || !response.scopeKey || file.formats?.length!==target.columns.length || file.snapshotId!==version || JSON.stringify(file.columns)!==JSON.stringify(target.columns)
     || (target.outputFieldIds!=null && JSON.stringify(file.outputFieldIds)!==JSON.stringify(target.outputFieldIds))
     || !Number.isSafeInteger(response.total)||response.total<0||response.total>100000
     || file.rows.some(row=>!Array.isArray(row)||row.length!==file.columns.length))throw new Error('导出范围不可用');
