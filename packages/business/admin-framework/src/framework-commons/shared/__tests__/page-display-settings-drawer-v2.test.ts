@@ -93,7 +93,7 @@ function upload() {
   button.click();
 }
 
-describe('界面UI设置2', () => {
+describe('页面展示设置', () => {
   it('按新增和编辑分别保存必填，同时保留旧的全视图必填', async () => {
     const wrapper = mount(PageDisplaySettingsDrawerV2, {
       attachTo: document.body,
@@ -182,7 +182,7 @@ describe('界面UI设置2', () => {
       expect(
         payload.config.edit?.fields.find((field) => field.key === 'tenantId'),
       ).not.toHaveProperty('visibleRoleCodes');
-      expect(payload.config.edit?.fields.find((field) => field.key === 'tenantId')?.hidden).toBe(true);
+      expect(payload.config.edit?.fields.find((field) => field.key === 'tenantId')?.hidden).toBe(false);
       expect(payload.config.create?.fields.find((field) => field.key === 'tenantId')?.hidden).toBe(false);
     } finally {
       wrapper.unmount();
@@ -822,7 +822,7 @@ describe('界面UI设置2', () => {
     const wrapper = mountEditor();
     try {
       await flushPromises();
-      expect(document.body.textContent).toContain('界面UI设置2');
+      expect(document.body.textContent).toContain('页面展示设置');
       expect(
         document.body.querySelectorAll(
           '[data-test="page-display-v2-field-row"]',
@@ -1057,4 +1057,146 @@ describe('界面UI设置2', () => {
       document.body.innerHTML = '';
     }
   });
+});
+
+describe('仅平台用户可见', () => {
+  it('五视图锁定源字段，普通字段可独立保存、回显和取消', async () => {
+    const fields = [
+      {
+        key: 'tenantId',
+        label: '归属租户',
+        visibleForPlatformUser: true,
+        search: true,
+        table: true,
+      },
+      { key: 'name', label: '姓名', search: true, table: true },
+    ];
+    const wrapper = mount(PageDisplaySettingsDrawerV2, {
+      attachTo: document.body,
+      props: {
+        code: '/test',
+        open: true,
+        fields,
+        detailFields: fields,
+        modelValue: { version: 1 },
+      },
+    });
+    const toggle = () =>
+      document.body.querySelector<HTMLButtonElement>(
+        '[aria-label="仅平台用户可见"]',
+      )!;
+    try {
+      await flushPromises();
+      for (const title of [
+        '查询表单',
+        '新增表单',
+        '编辑表单',
+        '详情表单',
+        '展示列表',
+      ]) {
+        await clickTab(title);
+        fieldRow('tenantId').click();
+        await flushPromises();
+        expect(toggle().disabled).toBe(true);
+        expect(toggle().getAttribute('aria-checked')).toBe('true');
+        fieldRow('name').click();
+        await flushPromises();
+        expect(toggle().disabled).toBe(false);
+        expect(toggle().getAttribute('aria-checked')).toBe('false');
+        toggle().click();
+        await flushPromises();
+      }
+      upload();
+      await flushPromises();
+      const payload = wrapper.emitted('save')?.at(-1)?.[0] as {
+        config: CrudPageDisplayConfig;
+      };
+      for (const view of [
+        'query',
+        'create',
+        'edit',
+        'detail',
+        'list',
+      ] as const) {
+        const rows =
+          view === 'list'
+            ? payload.config.list?.headers
+            : payload.config[view]?.fields;
+        expect(
+          rows?.find((field) => field.key === 'name')?.visibleForPlatformUser,
+        ).toBe(true);
+      }
+      await wrapper.setProps({ open: false });
+      await wrapper.setProps({ open: true, modelValue: payload.config });
+      await clickTab('展示列表');
+      fieldRow('name').click();
+      await flushPromises();
+      expect(toggle().getAttribute('aria-checked')).toBe('true');
+      toggle().click();
+      await flushPromises();
+      expect(toggle().getAttribute('aria-checked')).toBe('false');
+    } finally {
+      wrapper.unmount();
+    }
+  });
+});
+
+it('归属租户历史不提恢复展提，主动再选不提后重开保留，身份开关仍锁定', async () => {
+  const fields = [
+    {
+      key: 'tenantId',
+      label: '归属租户',
+      search: true,
+      visibleForPlatformUser: true,
+    },
+  ];
+  const wrapper = mount(PageDisplaySettingsDrawerV2, {
+    attachTo: document.body,
+    props: {
+      code: '/clob/V1/TenantCustomMenu',
+      fields,
+      detailFields: fields,
+      open: true,
+      modelValue: {
+        version: 1,
+        edit: { fields: [{ key: 'tenantId', hidden: true }] },
+      },
+    },
+  });
+  const current = () =>
+    document.body.querySelector<HTMLInputElement>(
+      '[aria-label="展示与提交"] input:checked',
+    )?.value;
+  try {
+    await flushPromises();
+    for (const title of ['查询表单', '新增表单', '编辑表单']) {
+      await clickTab(title);
+      fieldRow('tenantId').click();
+      await flushPromises();
+      expect(current()).toBe('display-submit');
+    }
+    document.body
+      .querySelector<HTMLInputElement>('input[value="hidden-omit"]')!
+      .click();
+    await flushPromises();
+    expect(current()).toBe('hidden-omit');
+    upload();
+    await flushPromises();
+    const saved = wrapper.emitted('save')?.at(-1)?.[0] as {
+      config: CrudPageDisplayConfig;
+    };
+    await wrapper.setProps({ open: false });
+    await wrapper.setProps({ open: true, modelValue: saved.config });
+    await clickTab('编辑表单');
+    fieldRow('tenantId').click();
+    await flushPromises();
+    expect(current()).toBe('hidden-omit');
+    expect(
+      document.body.querySelector<HTMLButtonElement>(
+        '[aria-label="仅平台用户可见"]',
+      )?.disabled,
+    ).toBe(true);
+  } finally {
+    wrapper.unmount();
+  }
 });

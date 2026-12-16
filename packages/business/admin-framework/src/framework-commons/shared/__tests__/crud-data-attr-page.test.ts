@@ -18,7 +18,7 @@ import {
   configureDataAttrPolicyLoader,
 } from '../../data-attr-policy';
 import CrudPage from '../dynamic-crud-page.vue';
-import PageDisplaySettingsDrawer from '../page-display-settings-drawer.vue';
+import PageDisplaySettingsDrawer from '../page-display-settings-drawer-v2.vue';
 import UserOrgSelector from '../user-org-selector.vue';
 
 type PolicyQuery = Parameters<
@@ -974,6 +974,7 @@ describe('标准 crud 的属性组策略', () => {
   });
 
   it('页面 UI 设置点击前不挂载编辑内容，点击后挂载且关闭时销毁', async () => {
+    mocks.user.userInfo = { ...{ id: 'tester', isSuperAdmin: true } };
     const wrapper = shallowMount(CrudPage, {
       global: {
         plugins: [createPinia()],
@@ -999,9 +1000,7 @@ describe('标准 crud 的属性组策略', () => {
     expect(wrapper.findComponent(PageDisplaySettingsDrawer).exists()).toBe(
       true,
     );
-    expect(wrapper.findComponent(PageDisplaySettingsDrawer).props('open')).toBe(
-      true,
-    );
+    expect(vm.pageDisplaySettingsOpen).toBe(true);
     vm.pageDisplaySettingsOpen = false;
     await flushPromises();
     expect(wrapper.findComponent(PageDisplaySettingsDrawer).exists()).toBe(
@@ -1783,7 +1782,7 @@ describe('标准 crud 的属性组策略', () => {
     expect(update.mock.calls[0]?.[0]).toMatchObject({ id: '1', tenantId: expected, name: '新名称' });
   });
 
-  it('平台超管编辑默认隐藏租户但保留原记录定位上下文', async () => {
+  it('平台超管编辑默认展提，主动隐藏后保留原记录租户定位上下文', async () => {
     Object.assign(mocks.user.userInfo, { id: 'sa', roles: ['R_PLATFORM_SA'] });
     const update = vi.fn().mockResolvedValue(true);
     const wrapper = shallowMount(CrudPage, {
@@ -1792,6 +1791,10 @@ describe('标准 crud 的属性组策略', () => {
     });
     await flushPromises();
     const vm = setupState(wrapper);
+    expect(vm.getPageDisplayField('edit', 'tenantId').hidden).toBe(false);
+    vm.pageDisplayConfig.edit.fields = [
+      { key: 'tenantId', hidden: true, tenantSubmitModeExplicit: true },
+    ];
     expect(vm.getPageDisplayField('edit', 'tenantId').hidden).toBe(true);
     expect(vm.getPageDisplayField('create', 'tenantId').hidden).toBe(false);
     await vm.handleEdit({ id: '1', tenantId: 'tenant-old', name: '旧名称' });
@@ -2945,4 +2948,114 @@ it('摘要展示不预加载组织候选，选择控件仍可按需加载', asyn
   expect(loader).not.toHaveBeenCalled();
   await vm.loadFieldOptions(field);
   expect(loader).toHaveBeenCalledTimes(1);
+});
+
+describe('标准列表名称或 ID 查询', () => {
+  it.each(['available', 'missing', 'denied'])('按接口和权限决定查询项 %s', async (mode) => {
+    const dto = policy();
+    const key = 'containsNameOrIdList';
+    if (mode !== 'missing') {
+      dto.nodes.dto!.fields!.push({
+        name: key, wireName: key, nodeId: 'names',
+        groupIds: mode === 'denied' ? ['finance'] : [],
+      });
+      dto.nodes.names = { kind: 'array', elementNodeId: 'value' };
+    }
+    const wrapper = shallowMount(CrudPage, {
+      props: { config: config({
+        fields: [
+          { key: 'id', label: 'ID', search: true },
+          { key: 'containsName', label: '名称', search: true },
+        ],
+        apiService: { list: vi.fn().mockResolvedValue({ items: [], totals: 0 }) },
+        dataAttrPolicyProvider: async () => dto,
+      }) },
+    });
+    await flushPromises();
+    const vm = setupState(wrapper);
+    const keys = () => vm.searchFields.map((field: { key: string }) => field.key);
+    if (mode !== 'available') {
+      expect(keys()).toContain('containsName');
+      expect(keys()).not.toContain(key);
+      return;
+    }
+    expect(keys()).toEqual([key]);
+    vm.pageDisplayConfig.query.fields.push({ key: 'containsName', hidden: false });
+    expect(keys()).toContain('containsName');
+    vm.searchState[key] = ['甲 001', '甲'];
+    vm.captureListTableState('initial');
+    vm.searchState[key] = [];
+    vm.restoreListTableState('initial');
+    expect(vm.buildListQueryParams(1, 10)[key]).toEqual(['甲', '001']);
+    expect(vm.buildListQueryParams(1, 200)[key]).toEqual(['甲', '001']);
+    vm.resetSearch();
+    expect(vm.buildSearchParams()[key]).toBeUndefined();
+  });
+});
+
+describe('平台字段运行范围', () => {
+  it.each([true, false])(
+    '五个视图、列设置及导出遵守平台身份 %s',
+    async (platformUser) => {
+      mocks.user.userInfo = {
+        ...{ id: 'tenant-user', platformUser, roles: ['R_PLATFORM_ADMIN'] },
+      };
+      const fields = [
+        { key: 'name', label: '名称', search: true, table: true, detail: true },
+        {
+          key: 'tenantName',
+          label: '归属租户',
+          search: true,
+          table: true,
+          detail: true,
+          visibleForPlatformUser: true,
+        },
+      ];
+      const wrapper = shallowMount(CrudPage, {
+        props: {
+          config: config({
+            fields,
+            detailFields: fields,
+            dataAttrPolicyProvider: async () => ({
+              ...policy(),
+              restricted: false,
+            }),
+          }),
+        },
+      });
+      await flushPromises();
+      const vm = setupState(wrapper);
+      const row = {
+        key: 'name',
+        visibleForPlatformUser: true,
+        visibleRoleCodes: [],
+        visibility: { expression: 'true' },
+      };
+      const owner = {
+        ...row,
+        key: 'tenantName',
+        visibleForPlatformUser: false,
+      };
+      for (const view of ['query', 'create', 'edit', 'detail']) {
+        vm.pageDisplayConfig[view].fields = [{ ...row }, { ...owner }];
+        expect(
+          vm
+            .applyPageDisplayFields(fields, view)
+            .map((f: { key: string }) => f.key),
+        ).toEqual(platformUser ? ['name', 'tenantName'] : []);
+      }
+      vm.pageDisplayConfig.list.headers = [row, owner].map((field) => ({
+        ...field,
+        visible: { mode: 'script', expression: 'true' },
+      }));
+      expect(vm.tableFields).toHaveLength(platformUser ? 2 : 0);
+      expect(vm.draftTableColumnFields).toHaveLength(platformUser ? 2 : 0);
+      expect(vm.exportableFields).toHaveLength(platformUser ? 2 : 0);
+      vm.pageDisplayConfig.query.fields[0].visibleForPlatformUser = false;
+      expect(vm.searchFields.map((f: { key: string }) => f.key)).toContain(
+        'name',
+      );
+      expect(vm.tableFields).toHaveLength(platformUser ? 2 : 0);
+    },
+  );
 });

@@ -41,6 +41,7 @@ const props = defineProps<{
     | CrudPageDisplayGroupConfig
     | CrudPageDisplayHeaderConfig;
   kind: 'action' | 'field' | 'group';
+  platformLocked?: boolean;
   roleLoading?: boolean;
   roleOptions: Array<{ label: string; value: string }>;
   sourceField?: CrudFieldConfig;
@@ -177,6 +178,7 @@ function updateSubmitMode(value: CrudDisplaySubmitMode) {
   const next = { ...field.value };
   setDisplaySubmitMode(next, value);
   emit('patch', {
+    ...(next.tenantSubmitModeExplicit ? { tenantSubmitModeExplicit: true } : {}),
     hidden: next.hidden,
     disabled: next.disabled,
     submitWhenHidden: next.submitWhenHidden,
@@ -431,6 +433,19 @@ function scriptLabel(expression?: string) {
         </Form.Item>
       </template>
 
+      <Form.Item
+        v-if="kind === 'field' && field.key !== '__actions'"
+        label="仅平台用户可见"
+        class="page-display-v2-property-full-row"
+      >
+        <Switch
+          aria-label="仅平台用户可见"
+          :checked="platformLocked || field.visibleForPlatformUser === true"
+          :disabled="platformLocked"
+          @update:checked="patchProperty('visibleForPlatformUser', $event)"
+        />
+        <span v-if="platformLocked" class="text-muted-foreground ml-2">系统限制，无法关闭</span>
+      </Form.Item>
       <!-- 角色候选按需由父级加载，脚本工作台仅在用户点击时打开。 -->
       <Form.Item label="可见角色" class="page-display-v2-property-full-row">
         <Select

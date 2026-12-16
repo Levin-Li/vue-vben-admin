@@ -93,6 +93,7 @@ export const emailRelayRoutePageCrudConfig: CrudPageConfig = {
     { key: 'orderCode', label: '排序代码' },
     { key: 'editable', label: '是否可编辑', type: 'switch' },
     {
+      visibleForPlatformUser: true,
       key: 'tenantName',
       label: '租户名称',
       detail: false,

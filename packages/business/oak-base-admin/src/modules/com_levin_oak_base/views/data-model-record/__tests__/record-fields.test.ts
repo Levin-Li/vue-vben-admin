@@ -199,7 +199,7 @@ it('接口已返回只读归属仍可配置展示，隐藏不清空默认且只�
     'ownerId',
   ]);
   expect(fields.find((field) => field.name === 'tenantId')).toMatchObject({
-    defaultVisible: false,
+    defaultVisible: true,
     defaultValue: 'tenant-a',
   });
   expect(fields.find((field) => field.name === 'domainId')).toMatchObject({

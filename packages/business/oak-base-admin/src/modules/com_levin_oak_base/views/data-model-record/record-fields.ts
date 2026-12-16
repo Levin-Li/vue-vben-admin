@@ -207,18 +207,15 @@ export function operationFormFields(
     });
 }
 
-// 归属存在性与展示分离；平台领域及租户默认隐藏，显式UI设置可覆盖。
+// 归属存在性与展示分离；平台领域默认隐藏，租户由公共 CRUD 限制平台身份。
 export function scopeFieldDefaultVisible(
   field: Pick<
     DataModelOperationParameter,
     'defaultVisible' | 'referenceType' | 'source'
   >,
 ): boolean {
-  if (
-    field.source === 'SCOPE' &&
-    (field.referenceType === 'TENANT' || field.referenceType === 'DOMAIN')
-  )
-    return false;
+  if (field.source === 'SCOPE' && field.referenceType === 'TENANT') return true;
+  if (field.source === 'SCOPE' && field.referenceType === 'DOMAIN') return false;
   return field.defaultVisible !== false;
 }
 

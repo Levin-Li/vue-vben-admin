@@ -45,6 +45,7 @@ export const fileResPageCrudConfig: CrudPageConfig = {
   detailExtraFields: [
     { key: 'orderCode', label: '排序代码' },
     {
+      visibleForPlatformUser: true,
       key: 'tenantName',
       label: '租户名称',
       detail: false,

@@ -48,6 +48,7 @@ export const menuPageCrudConfig: CrudPageConfig = {
   // 单独声明详情字段，保留表格、查询和提交配置。
   detailExtraFields: [
     {
+      visibleForPlatformUser: true,
       key: 'tenantName',
       label: '租户名称',
       detail: false,

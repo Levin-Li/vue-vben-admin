@@ -17,8 +17,7 @@ export const DEFAULT_LIST_OPERATIONS: CrudListOperationCandidate[] = [
   { key: 'tool:refresh', label: '刷新', placement: 'right' },
   { key: 'tool:fullscreen', label: '全屏', placement: 'right' },
   { key: 'tool:columns', label: '列设置', placement: 'right' },
-  { key: 'settings:display', label: '页面展示设置', placement: 'right' },
-  { key: 'settings:display-v2', label: '展示设置2', placement: 'right' },
+  { key: 'settings:display-v2', label: '页面展示设置', placement: 'right' },
 ];
 
 // 只有显式标识可持久化，不使用按钮文案或数组位置推导身份。
@@ -73,7 +72,7 @@ export function isListOperationVisible({
 }): boolean {
   if (!baseVisible) return false;
 
-  // 超管保留两个设置入口以便恢复配置，此例外不扩展到普通按钮。
+  // 超管保留设置入口以便恢复配置，此例外不扩展到普通按钮。
   if (
     isSuperAdmin &&
     (key === 'settings:display' || key === 'settings:display-v2')
@@ -83,7 +82,9 @@ export function isListOperationVisible({
 
   // 沿用受限表达式引擎，空配置默认展示，求值失败则隐藏当前按钮。
   try {
-    const expression = config?.[key]?.expression?.trim() || 'true';
+    const setting = config?.[key] ??
+      (key === 'settings:display-v2' ? config?.['settings:display'] : undefined);
+    const expression = setting?.expression?.trim() || 'true';
     return Boolean(evaluateJavaScriptExpression(expression, context));
   } catch {
     return false;

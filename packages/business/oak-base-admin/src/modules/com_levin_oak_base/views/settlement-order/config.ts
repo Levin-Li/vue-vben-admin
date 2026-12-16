@@ -192,7 +192,7 @@ export function buildSettlementPageConfig(
     modalWidth: 1080,
     // 财务资料由专用财务详情操作展示。
     detailExtraFields: [
-      { key: 'tenantName', label: '租户名称', detail: false },
+      { visibleForPlatformUser: true, key: 'tenantName', label: '租户名称', detail: false },
       {
         key: 'confidentialLevel',
         label: '机密等级',

@@ -139,6 +139,7 @@ const externalFormElements: CrudFormElementDeclaration[] = (
     label,
     fieldKeys: [key],
     isolateDisplay: true,
+    visibleForPlatformUser: key === 'tenantId',
     formId: `workflow-notification-route-${view}`,
     formName: `工作流通知渠道${routeFormNames[view]}`,
   })),
@@ -382,6 +383,7 @@ const formDisplay = computed(() => {
         : undefined;
     if (
       !formFieldAllowed(key) ||
+      (item.visibleForPlatformUser && !platformUser.value) ||
       !isRoleVisibilitySatisfied(item.visibleRoleCodes, roles) ||
       !isDisplayGroupVisible(
         group,

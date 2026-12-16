@@ -39,7 +39,7 @@ export const supplierPartnerPageCrudConfig: CrudPageConfig =
     modalWidth: DEFAULT_CRUD_MODAL_WIDTH,
     title: '供应伙伴',
     detailExtraFields: [
-      { key: 'tenantName', label: '租户名称', detail: false },
+      { visibleForPlatformUser: true, key: 'tenantName', label: '租户名称', detail: false },
       { key: 'subjectOrgId', label: '主体组织' },
       { key: 'subjectUserId', label: '主体方人员' },
       { key: 'businessOrgId', label: '商务组织' },

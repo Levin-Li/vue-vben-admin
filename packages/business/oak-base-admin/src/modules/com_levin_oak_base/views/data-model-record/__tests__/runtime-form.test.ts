@@ -441,7 +441,7 @@ describe('后端元数据适配公共CRUD', () => {
       ),
     ).toThrow('升级字段命名');
   });
-  it('接口scope候选保留UI开关，租户/领域缺省隐藏且不附加静态角色限制', () => {
+  it('租户归属仅平台用户默认展提，平台领域仍默认隐藏', () => {
     const definition = model();
     const create = definition.operations!.find(
       (item) => item.code === 'CREATE',
@@ -452,13 +452,21 @@ describe('后端元数据适配公共CRUD', () => {
       { ...field('orgId', 'STRING', 'SCOPE'), referenceType: 'ORG' },
     );
     definition.queryInputs![0]!.defaultVisible = false;
+    definition.queryInputs!.push({
+      ...definition.queryInputs![0]!, field: 'tenantId', source: 'RECORD_SYSTEM',
+      key:'__query_s_tenantId_eq', referenceType:'TENANT', operator:'EQ',
+    });
     const adapter = createDynamicCrudAdapter(definition, () => 'actor');
     expect(
       adapter.config.fields.find((item) => item.key === 'tenantId'),
     ).toMatchObject({
       formCreate: true,
-      defaultHidden: { create: true, edit: true },
+      visibleForPlatformUser:true,
       defaultVisibleRoleCodes: [],
+    });
+    expect(adapter.config.fields.find(item=>item.key==='tenantId')?.defaultHidden?.create).not.toBe(true);
+    expect(adapter.config.fields.find(item=>item.key==='__query_s_tenantId_eq')).toMatchObject({
+      visibleForPlatformUser:true,defaultHidden:{query:false},
     });
     expect(
       adapter.config.fields.find((item) => item.key === 'domainId'),

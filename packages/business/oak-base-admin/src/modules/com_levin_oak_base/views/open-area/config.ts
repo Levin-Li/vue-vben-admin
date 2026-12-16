@@ -45,7 +45,7 @@ export const openAreaPageCrudConfig: CrudPageConfig = {
   description:
     '按租户、组织、域名和业务类型维护可选行政区划范围。开通区域代码列表为空时，当前范围不限制可选区域。',
   detailExtraFields: [
-    { key: 'tenantName', label: '租户名称', detail: false },
+    { visibleForPlatformUser: true, key: 'tenantName', label: '租户名称', detail: false },
     {
       key: 'orgName',
       label: '组织名称',

@@ -30,7 +30,7 @@ export const noticeProcessLogPageCrudConfig: CrudPageConfig = {
     pageSize: 10,
   },
   detailExtraFields: [
-    { key: 'tenantName', label: '租户名称', detail: false },
+    { visibleForPlatformUser: true, key: 'tenantName', label: '租户名称', detail: false },
     { key: 'orgName', label: '组织名称', layoutOrder: 30 },
     { key: 'ownerName', label: '拥有者名称', layoutOrder: 50 },
     { key: 'owner', label: '所有者', detail: false },

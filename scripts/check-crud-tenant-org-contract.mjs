@@ -21,6 +21,7 @@ import {
   serviceMetadata,
   string,
 } from './check-crud-detail-field-contract.mjs';
+import { checkTenantVisibility } from './check-platform-tenant-fields.mjs';
 
 const frontendRoot = resolve(import.meta.dirname, '..');
 const backendRoot = resolve(frontendRoot, '../..');
@@ -661,6 +662,15 @@ export function check({
 // 明确漏配阻断开发检查，动态契约单独报告。
 function main() {
   const results = check();
+  const issues = ['packages/business', 'apps'].flatMap((dir) =>
+    checkTenantVisibility(resolve(frontendRoot, dir)),
+  );
+  for (const issue of issues) {
+    process.stderr.write(
+      `${issue.filename}:${issue.line} 归属租户字段 ${issue.key} 必须声明 visibleForPlatformUser: true\n`,
+    );
+  }
+  if (issues.length > 0) process.exitCode = 1;
   if (process.argv.includes('--json')) {
     process.stdout.write(`${JSON.stringify(results, null, 2)}\n`);
   } else {

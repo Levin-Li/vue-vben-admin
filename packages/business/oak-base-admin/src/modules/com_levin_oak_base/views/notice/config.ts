@@ -96,7 +96,7 @@ export const noticePageCrudConfig: CrudPageConfig = {
     pageSize: 10,
   },
   detailExtraFields: [
-    { key: 'tenantName', label: '租户名称', detail: false },
+    { visibleForPlatformUser: true, key: 'tenantName', label: '租户名称', detail: false },
     {
       key: 'exType',
       label: '扩展类型',

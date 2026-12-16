@@ -37,7 +37,7 @@ export const socialUserPageCrudConfig: CrudPageConfig = {
   detailExtraFields: [
     { key: 'unionId', label: '联合标识（UnionId）' },
     { key: 'openId', label: '开放标识（OpenId）' },
-    { key: 'tenantName', label: '租户名称', detail: false },
+    { visibleForPlatformUser: true, key: 'tenantName', label: '租户名称', detail: false },
     { key: 'innerUser', label: '用户', detail: false },
     { key: 'innerMemberUserId', label: '会员用户标识' },
     { key: 'innerMemberUser', label: '会员用户', detail: false },

@@ -62,7 +62,7 @@ export const workflowRequestPageConfig: CrudPageConfig = {
   defaultFormValues: { amount: 0, documentsComplete: false },
   defaultQuery: { pageIndex: 1, pageSize: 10 },
   detailExtraFields: [
-    { key: 'tenantName', label: '租户名称', detail: false },
+    { visibleForPlatformUser: true, key: 'tenantName', label: '租户名称', detail: false },
     {
       key: 'tenantId',
       label: '归属租户',

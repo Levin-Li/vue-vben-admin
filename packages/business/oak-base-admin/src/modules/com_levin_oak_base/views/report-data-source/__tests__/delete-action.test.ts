@@ -175,14 +175,17 @@ describe('数据源标准 CRUD 删除候选', () => {
     } finally { wrapper.unmount(); }
   });
 
-  it('删除所选租户的数据源时保留可信版本及目标租户', async () => {
+  it.each([false, true])('删除所选租户的数据源时保留可信版本及目标租户，平台用户 %s', async (platformUser) => {
+    Object.assign(user.userInfo, { platformUser });
     const { wrapper, config, action, confirm } = await setup();
     try {
       api.list.mockResolvedValueOnce({ items: [{ ...row(), tenantId: 'tenant-1' }], totals: 1 });
       const page = await config.apiService.list({ pageIndex: 1, pageSize: 10, tenantId: 'tenant-1' });
       await action.handler(page.items[0]);
       expect(confirm.mock.calls[0]![0].title).toBe('删除数据源“测试来源”？');
-      expect(confirm.mock.calls[0]![0].content).toContain('所属租户：tenant-1。版本：4。');
+      const text = String(confirm.mock.calls[0]![0].content);
+      expect(text).toContain('版本：4。');
+      expect(text.includes('所属租户：tenant-1。')).toBe(platformUser);
       await confirm.mock.calls[0]![0].onOk?.(() => {});
       expect(api.delete).toHaveBeenCalledWith({ id: 'source-a', optimisticLock: 4, tenantId: 'tenant-1' });
     } finally { wrapper.unmount(); }

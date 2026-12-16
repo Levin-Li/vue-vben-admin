@@ -10,18 +10,18 @@ import {
 } from '../crud-page-display';
 import { omitExcludedCrudFields } from '../crud-submit-fields';
 
-describe('编辑租户字段默认隐藏', () => {
-  it('无设置和稀疏设置均默认隐藏且不作为业务字段提交', () => {
+describe('编辑租户字段默认展示', () => {
+  it('无设置和稀疏设置均默认展提', () => {
     const saved = { key: 'tenantId' };
     const runtime = resolveRuntimeDisplayField(saved, { view: 'edit' });
-    expect(getDefaultFieldHidden(saved, { view: 'edit' })).toBe(true);
-    expect(initializeFieldHidden(saved, { view: 'edit' })).toBe(true);
-    expect(getDisplaySubmitMode(runtime)).toBe('hidden-omit');
-    expect([...resolveDisplaySubmitKeys([runtime])]).toEqual([]);
+    expect(getDefaultFieldHidden(saved, { view: 'edit' })).toBe(false);
+    expect(initializeFieldHidden(saved, { view: 'edit' })).toBe(false);
+    expect(getDisplaySubmitMode(runtime)).toBe('display-submit');
+    expect([...resolveDisplaySubmitKeys([runtime])]).toEqual(['tenantId']);
     expect(saved).toEqual({ key: 'tenantId' });
   });
 
-  it('明确保存显示时优先于默认隐藏', () => {
+  it('明确保存显示时保持展提', () => {
     const saved = { hidden: false, key: 'tenantId' };
     expect(
       getDisplaySubmitMode(resolveRuntimeDisplayField(saved, { view: 'edit' })),

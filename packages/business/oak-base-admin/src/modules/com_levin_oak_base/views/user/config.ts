@@ -120,7 +120,7 @@ export const userPageCrudConfig: CrudPageConfig = {
   description:
     '页面字段、查询、操作按钮以 BizUserController/UserController 及用户 DTO 注解为准。',
   detailExtraFields: [
-    { key: 'tenantName', label: '租户名称', detail: false },
+    { visibleForPlatformUser: true, key: 'tenantName', label: '租户名称', detail: false },
     { key: 'org', label: '所属组织', detail: false },
     { key: 'jobPost', label: '岗位', detail: false },
     { key: 'tenantScopeList', label: '允许租户范围' },

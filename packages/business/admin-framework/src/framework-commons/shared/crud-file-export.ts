@@ -15,9 +15,14 @@ export interface BuildExcelXlsxOptions<T extends Record<string, any>> {
 const EXCEL_COLUMN_WIDTH_MAX = 255;
 const EXCEL_COLUMN_WIDTH_MIN = 1;
 
+// 先清除真实空字符，再做长度限制和 OOXML 转义，保留用户输入的字面文本。
+function removeExcelNulls(text: string) {
+  return text.replaceAll('\u0000', '');
+}
+
 export function escapeExcelXmlValue(value: any) {
   let xmlText = '';
-  const input = String(value ?? '');
+  const input = removeExcelNulls(String(value ?? ''));
 
   // 保留回车和看似 OOXML 转义的原始文本，避免 Excel 回读时改变内容。
   for (let index = 0; index < input.length;) {
@@ -49,7 +54,7 @@ export function escapeExcelXmlValue(value: any) {
 }
 
 export function getSafeWorksheetName(name?: string) {
-  const safeName = String(name || 'Sheet1')
+  const safeName = removeExcelNulls(String(name || 'Sheet1'))
     .replaceAll(/[\\/?*[\]:]/g, '')
     .slice(0, 31)
     .trim();

@@ -44,7 +44,7 @@ export const tenantCustomMenuPageCrudConfig: CrudPageConfig = {
   },
   defaultQuery: { pageIndex: 1, pageSize: 10 },
   detailExtraFields: [
-    { key: 'tenantName', label: '租户名称', detail: false },
+    { visibleForPlatformUser: true, key: 'tenantName', label: '租户名称', detail: false },
     { key: 'domainId', label: '领域标识' },
     { key: 'creator', label: '创建者' },
     { key: 'optimisticLock', label: '乐观锁版本号', detail: false },

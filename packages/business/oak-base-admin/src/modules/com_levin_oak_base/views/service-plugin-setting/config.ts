@@ -29,7 +29,7 @@ export const servicePluginSettingPageCrudConfig: CrudPageConfig = {
     pageSize: 10,
   },
   detailExtraFields: [
-    { key: 'tenantName', label: '租户名称', detail: false },
+    { visibleForPlatformUser: true, key: 'tenantName', label: '租户名称', detail: false },
     { key: 'servicePlugin', label: '关联插件', detail: false },
     { key: 'domainId', label: '领域标识' },
     { key: 'creator', label: '创建者' },

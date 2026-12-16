@@ -213,6 +213,8 @@ export function createDynamicCrudAdapter(
     return {
       ...base,
       ...(scope ? fieldFromParameter(scope) : {}),
+      visibleForPlatformUser: (Boolean(system) && name === 'tenantId') ||
+        scope?.referenceType === 'TENANT',
       ...(system && name === 'orgId' ? { userOrgSummary: 'org' as const } : {}),
       ...(system && name === 'ownerId'
         ? { userOrgSummary: 'user' as const }
@@ -256,8 +258,7 @@ export function createDynamicCrudAdapter(
       ),
       defaultHidden: {
         list: !business && !['createTime', 'enable'].includes(name),
-        ...(scope?.referenceType === 'TENANT' ||
-        scope?.referenceType === 'DOMAIN'
+        ...(scope?.referenceType === 'DOMAIN'
           ? { create: true, edit: true }
           : {}),
       },
@@ -295,13 +296,15 @@ export function createDynamicCrudAdapter(
           label: input.title,
           type: queryType(input.type, Boolean(input.options?.length)),
         };
+    const tenantScope = input.source === 'RECORD_SYSTEM' && input.field === 'tenantId';
     fields.push({
       ...base,
+      visibleForPlatformUser: tenantScope,
       key: input.key,
       label: input.title,
       required: false,
       search: true,
-      defaultHidden: { query: input.defaultVisible === false },
+      defaultHidden: { query: !tenantScope && input.defaultVisible === false },
       searchParamName: input.key,
       form: false,
       table: false,
@@ -356,10 +359,8 @@ export function createDynamicCrudAdapter(
         if (parameter.source === 'SCOPE') {
           field.defaultVisibleRoleCodes = [];
           field.help = scopeFieldDescription(parameter);
-          if (
-            parameter.referenceType === 'TENANT' ||
-            parameter.referenceType === 'DOMAIN'
-          )
+          if (parameter.referenceType === 'TENANT') field.visibleForPlatformUser = true;
+          if (parameter.referenceType === 'DOMAIN')
             field.defaultHidden = {
               ...field.defaultHidden,
               create: true,

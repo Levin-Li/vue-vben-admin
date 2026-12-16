@@ -5,6 +5,8 @@ import type {
 } from '../../api/data-model-service';
 
 import { computed, watch } from 'vue';
+import { useUserStore } from '@vben/runtime/stores';
+import { isPlatformUser } from '@levin/admin-framework/framework-commons/shared/user-identity';
 
 import { formatUserOrgSummary, usePageUserOrgSummaryCache } from '@levin/admin-framework/framework-commons/shared/page-user-org-summary';
 
@@ -16,6 +18,7 @@ const props = defineProps<{
   model?: DataModelDefinition;
   scopeKind?: DataModelScopeKind;
 }>();
+const user = useUserStore();
 const summaries = usePageUserOrgSummaryCache();
 watch(() => [props.model?.orgId, props.model?.ownerId, props.model?.tenantId, summaries.contextRevision.value] as const,
   ([orgId, ownerId, tenantId]) => {
@@ -59,7 +62,7 @@ function fixedValue(value?: boolean | number | string) {
     <Descriptions.Item :label="title('domainId', '平台领域')">
       {{ fixedValue(model?.domainId) }}
     </Descriptions.Item>
-    <Descriptions.Item :label="title('tenantId', '归属租户 ID')">
+    <Descriptions.Item v-if="isPlatformUser(user.userInfo)" :label="title('tenantId', '归属租户 ID')">
       {{ model ? model.tenantId || '空（平台公开）' : '保存后由服务端确定' }}
     </Descriptions.Item>
     <Descriptions.Item :label="title('orgId', '归属组织 ID')">

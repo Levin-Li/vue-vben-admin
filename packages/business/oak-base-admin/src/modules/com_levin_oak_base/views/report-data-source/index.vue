@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isPlatformUser } from '@levin/admin-framework/framework-commons/shared/user-identity';
 import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue';
 import { Alert, message, Modal } from 'ant-design-vue';
 import { useAccessStore, useUserStore } from '@vben/runtime/stores';
@@ -210,7 +211,7 @@ function confirmDelete(record: ReportDataSourceItem) {
   closeDeleteDialog();
   const dialog = Modal.confirm({
     title: `删除数据源“${current.name}”？`,
-    content: `所属租户：${current.tenantId || '平台公共'}。版本：${target.optimisticLock}。如果任何数据集或报表版本仍引用此数据源，将无法删除。`,
+    content: `${isPlatformUser(user.userInfo) ? `所属租户：${current.tenantId || '平台公共'}。` : ''}版本：${target.optimisticLock}。如果任何数据集或报表版本仍引用此数据源，将无法删除。`,
     cancelText: '取消',
     okText: '删除',
     okType: 'danger',

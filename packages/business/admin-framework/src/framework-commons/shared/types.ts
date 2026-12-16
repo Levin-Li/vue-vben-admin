@@ -240,6 +240,10 @@ export interface CrudDisplayDefaultValue {
 }
 
 export interface CrudPageDisplayFieldConfig {
+  /** 区分早期默认不提和管理员在新面板中主动选择的租户提交方式。 */
+  tenantSubmitModeExplicit?: boolean;
+  /** 仅收紧当前视图的显示范围，不能覆盖源字段的平台身份要求。 */
+  visibleForPlatformUser?: boolean;
   defaultValue?: CrudDisplayDefaultValue;
   /** 仅可将原本可选字段加严为必填；不能取消原始字段必填约束。 */
   required?: boolean;

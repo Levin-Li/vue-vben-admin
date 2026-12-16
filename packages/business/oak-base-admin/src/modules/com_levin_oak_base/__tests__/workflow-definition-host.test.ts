@@ -18,6 +18,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import WorkflowDefinitionPage from '../views/workflow-definition/index.vue';
 
 const api = vi.hoisted(() => ({
+  platformUser: false,
   denied: new Set<string>(),
   get: vi.fn(),
   request: vi.fn(),
@@ -117,7 +118,7 @@ vi.mock('@vben/runtime/stores', () => ({
   getTabKey: (route: { path: string }) => route.path,
   useAccessStore: () => ({ accessCodes: [] }),
   useTabbarStore: () => ({ setPageKeepAlive: vi.fn() }),
-  useUserStore: () => ({ userInfo: { tenantId: 't1' } }),
+  useUserStore: () => ({ userInfo: { tenantId: 't1', platformUser: api.platformUser } }),
 }));
 vi.mock('@levin/admin-framework/framework-commons/runtime', () => ({
   requestClient: {
@@ -193,6 +194,7 @@ async function fillBinding(model: Record<string, any>) {
 
 describe('流程设计宿主的版本恢复', () => {
   beforeEach(() => {
+    api.platformUser = false;
     vi.restoreAllMocks();
     vi.clearAllMocks();
     vi.spyOn(message, 'error');
@@ -1049,7 +1051,8 @@ describe('流程设计宿主的版本恢复', () => {
     );
     wrapper.unmount();
   });
-  it('通过服务端分页和名称查询管理定义，显示全局与租户归属', async () => {
+  it.each([false, true])('流程定义分页与查询，归属列按平台身份 %s 展示', async (platformUser) => {
+    api.platformUser = platformUser;
     api.list.mockResolvedValue({
       items: [
         {
@@ -1072,7 +1075,7 @@ describe('流程设计宿主的版本恢复', () => {
     const wrapper = mountPage();
     await flushPromises();
     expect(wrapper.text()).toContain('全局');
-    expect(wrapper.text()).toContain('租户：甲公司');
+    expect(wrapper.text().includes('租户：甲公司')).toBe(platformUser);
     expect(wrapper.findComponent(Table).props('pagination')).toEqual(
       expect.objectContaining({ total: 250 }),
     );

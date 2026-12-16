@@ -25,7 +25,7 @@ import {
   buildCrudOperationPermissions,
 } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
 import DataPermissionDialog from '@levin/admin-framework/framework-commons/shared/data-permission-dialog.vue';
-import { isSuperAdminUser } from '@levin/admin-framework/framework-commons/shared/user-identity';
+import { isPlatformUser as resolvePlatformUser, isSuperAdminUser } from '@levin/admin-framework/framework-commons/shared/user-identity';
 import {
   Button,
   Empty,
@@ -296,15 +296,7 @@ const selectedOrgName = computed(
   () => findOrgNode(orgTreeData.value, selectedOrgId.value)?.title || '',
 );
 const isSuperAdmin = computed(() => isSuperAdminUser(userStore.userInfo));
-const isPlatformUser = computed(() => {
-  const userInfo = userStore.userInfo as Record<string, any>;
-  return (
-    userInfo?.platformUser === true ||
-    userInfo?.isPlatformUser === true ||
-    userInfo?.platformAdmin === true ||
-    userInfo?.isPlatformAdmin === true
-  );
-});
+const isPlatformUser = computed(() => resolvePlatformUser(userStore.userInfo));
 const shouldShowOrgEditableControl = computed(
   () => orgModalMode.value === 'create' || isSuperAdmin.value,
 );

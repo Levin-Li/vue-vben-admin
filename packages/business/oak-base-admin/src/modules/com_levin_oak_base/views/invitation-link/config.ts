@@ -365,6 +365,7 @@ export function createInvitationLinkCrudConfig(options: {
       ...(options.isPlatformUser
         ? [
             {
+              visibleForPlatformUser: true,
               key: 'tenantId',
               label: '归属租户',
               type: 'select' as const,

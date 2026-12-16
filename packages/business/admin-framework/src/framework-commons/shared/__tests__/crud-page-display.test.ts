@@ -1133,3 +1133,56 @@ describe('页面字段元数据的展示缺省', () => {
     expect(explicit[0]?.visibleRoleCodes).toEqual(['CUSTOM']);
   });
 });
+
+it('单入口兼容原设置脚本，双键以保留入口为准，不改原对象', () => {
+  const old = { expression: 'false' };
+  const retained = { expression: 'true' };
+  const original = { 'settings:display': old };
+  expect(
+    resolveCrudPageDisplayDefaults({ version: 1, listOperations: original })
+      .listOperations,
+  ).toEqual({ 'settings:display-v2': old });
+  expect(
+    resolveCrudPageDisplayDefaults({
+      version: 1,
+      listOperations: { ...original, 'settings:display-v2': retained },
+    }).listOperations,
+  ).toEqual({ 'settings:display-v2': retained });
+  expect(original).toEqual({ 'settings:display': old });
+});
+
+it('仅归属租户三表单的历史不提恢复展提，保留后续选择及其他字段', () => {
+  const fields = [
+    { key: 'tenantId', hidden: true, disabled: false, submitWhenHidden: false },
+    { key: 'form:editor:tenantId', hidden: true },
+    { key: 'name', hidden: true },
+    { key: 'form:other:tenantId', hidden: true, submitWhenHidden: true },
+  ];
+  const resolved = resolveCrudPageDisplayDefaults({
+    version: 1,
+    query: { fields },
+    create: { fields },
+    edit: { fields },
+    detail: { fields },
+  });
+  for (const view of ['query', 'create', 'edit'] as const) {
+    expect(resolved[view]?.fields.map(getDisplaySubmitMode)).toEqual([
+      'display-submit',
+      'display-submit',
+      'hidden-omit',
+      'hidden-submit',
+    ]);
+  }
+  expect(resolved.detail?.fields).toEqual(fields);
+  expect(fields[0]?.hidden).toBe(true);
+  const current = resolved.edit!.fields[0]!;
+  setDisplaySubmitMode(current, 'hidden-omit');
+  expect(
+    getDisplaySubmitMode(
+      resolveCrudPageDisplayDefaults(resolved).edit!.fields[0]!,
+    ),
+  ).toBe('hidden-omit');
+  expect(getDisplaySubmitMode(resolved.query!.fields[0]!)).toBe(
+    'display-submit',
+  );
+});

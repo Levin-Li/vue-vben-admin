@@ -326,6 +326,8 @@ import {
   buildApiMethodPermissions,
   buildCrudOperationPermissions,
 } from './crud-permissions';
+import { nameIdKey, nameIdValues, withNameIdQuery } from './crud-name-id';
+import CrudNameIdInput from './crud-name-id-input.vue';
 import { buildCrudQueryItems, normalizeCrudBetweenParams, serializeCrudBetweenRange } from './crud-query-items';
 import { resolveCrudQuickFill } from './crud-quick-fill';
 import {
@@ -396,7 +398,6 @@ import {
   hasCrudFieldJsonSchema,
   isCrudFieldJsonSchemaInline,
 } from './json-schema-source';
-import PageDisplaySettingsDrawer from './page-display-settings-drawer.vue';
 import RichTextEditorField from './rich-text-editor-field.vue';
 import {
   collectUserRoleIdentityValues,
@@ -530,8 +531,9 @@ const pageEntryPath = route.path;
 // 固定条件属于当前页面实例，避免缓存页面读取后来激活的另一菜单条件。
 const menuFixedQuery = parseMenuFixedQuery(route.meta.fixedQuery);
 
+const nameIdAvailable = ref(false);
 const effectiveFields = computed(() =>
-  resolveEditableCrudFields(props.config.fields),
+  withNameIdQuery(resolveEditableCrudFields(props.config.fields), nameIdAvailable.value),
 );
 const effectiveDetailFields = computed(() => {
   const fields = props.config.detailFields || props.config.fields;
@@ -707,12 +709,11 @@ const temporaryResizeBaseline = ref<null | {
   widths: number[];
 }>(null);
 const columnSettingsOpen = ref(false);
-const pageDisplaySettingsOpen = ref(false);
 // 两版编辑抽屉仅在点击后挂载，普通页面只解析实际应用的展示配置。
 const PageDisplaySettingsDrawerV2 = defineAsyncComponent(
   () => import('./page-display-settings-drawer-v2.vue'),
 );
-const pageDisplaySettingsV2Open = ref(false);
+const pageDisplaySettingsOpen = ref(false);
 const pageDisplaySettingSaving = ref(false);
 const pageDisplayConfig = ref<CrudPageDisplayConfig>(
   resolveCrudPageDisplayDefaults(
@@ -795,7 +796,7 @@ async function loadPageDisplaySettings(force = false, updateTitle = false) {
     if (updateTitle) pageDisplayTitleRecord.value = setting;
     // 保存范围只使用命中记录字段；响应头里的租户和域名仅用于运行时解析。
     pageDisplayScope.value = resolveUiSettingRecordScope(resolution);
-    // 通知已打开的两套设置抽屉用本次记录范围整体替换旧表单值。
+    // 通知已打开的设置抽屉用本次记录范围整体替换旧表单值。
     pageDisplayScopeLoadVersion.value += 1;
     pageDisplayConfig.value = resolveCrudPageDisplayDefaults(
       setting?.valueContent?.pageDisplay as CrudPageDisplayConfig | undefined,
@@ -1003,6 +1004,11 @@ const dataAttrAccess = useCrudDataAttrAccess(
       canShowActiveBuiltinAction,
     ),
 );
+watch(dataAttrAccess.supportsNameIdQuery, (supported) => {
+  nameIdAvailable.value = supported && !isFixedCrudQueryField(
+    { key: nameIdKey, label: '名称或 ID' }, menuFixedQuery,
+  );
+}, { immediate: true, flush: 'sync' });
 const visibleDataSource = computed(
   () => dataAttrAccess.viewOutput('list', dataSource.value) || [],
 );
@@ -1058,11 +1064,27 @@ let listTableTabsDragState: null | {
 
 const isPlatformUser = computed(() => resolvePlatformUser(userStore.userInfo));
 
+// 身份限制先于角色、显示脚本和个人列设置，历史配置不能放宽源字段限制。
+const platformFieldKeys = computed(() => new Set(
+  [...effectiveFields.value, ...effectiveDetailFields.value]
+    .filter((field) => field.visibleForPlatformUser)
+    .map((field) => field.key),
+));
+
+function platformAllows(view: 'create' | 'edit' | 'detail' | 'query' | 'list', key: string) {
+  if (isPlatformUser.value) return true;
+  if (platformFieldKeys.value.has(key)) return false;
+  const item = view === 'list'
+    ? pageDisplayHeaderMap.value.get(key)
+    : pageDisplayConfig.value[view]?.fields.find((field) => field.key === key);
+  return item?.visibleForPlatformUser !== true;
+}
+
 function isFieldVisible(field: CrudFieldConfig) {
   if (field.key === 'editable') {
     return isEditableCrudFieldVisible(field, userStore.userInfo);
   }
-  if (field.visibleForPlatformUser) {
+  if (field.visibleForPlatformUser || platformFieldKeys.value.has(field.key)) {
     return isPlatformUser.value;
   }
 
@@ -1426,6 +1448,7 @@ function isPageDisplayRoleVisible(
   view: 'create' | 'detail' | 'edit' | 'query',
   key: string,
 ) {
+  if (!platformAllows(view, key)) return false;
   if (view === 'detail') return true;
   const userInfo = userStore.userInfo as Record<string, unknown> | undefined;
   const configured = pageDisplayConfig.value[view]?.fields.find(
@@ -1477,6 +1500,7 @@ function getInlineChoiceOptions(
 }
 
 function isPageDisplayHeaderVisible(key: string) {
+  if (!platformAllows('list', key)) return false;
   const header = getPageDisplayHeader(key);
   const userInfo = userStore.userInfo as Record<string, unknown> | undefined;
   if (
@@ -2245,6 +2269,7 @@ function renderCompactFixedHeaderToggle(
 function isExportableField(field: CrudFieldConfig) {
   return (
     isFieldVisible(field) &&
+    platformAllows('list', field.key) &&
     dataAttrAccess.allowed('list', 'output', field) &&
     field.type !== 'password' &&
     field.export !== false &&
@@ -3842,6 +3867,11 @@ function buildSearchParams() {
     }
 
     const { field } = item;
+    if (field.key === nameIdKey) {
+      const values = nameIdValues(searchState[field.key]);
+      if (values.length) params[field.key] = values;
+      continue;
+    }
     if (field.type === 'area-cascader') {
       const value = searchState[field.key];
       if (Array.isArray(value) && value.length > 0) {
@@ -6194,6 +6224,7 @@ async function handleSubmit() {
           const field = effectiveFields.value.find((item) => item.key === key);
           if (
             !field ||
+            !platformAllows(isCreating ? 'create' : 'edit', key) ||
             getPageDisplayField(isCreating ? 'create' : 'edit', key).hidden
           )
             return false;
@@ -8031,10 +8062,11 @@ function getDisplayRowButtons(record: GenericRecord) {
   );
 }
 function getRowActions(record: GenericRecord) {
-  if (!canOperateTenantRecord(record)) return [];
+  // 公共记录只允许明确声明的只读查看，仍需满足操作权限和当前记录的可见条件。
+  const canOperate = canOperateTenantRecord(record);
   return actionGroups.value.row.filter(
     (action) =>
-      (canOperateTenantRecord(record) || action.allowTenantPublicReadonly === true) &&
+      (canOperate || action.allowTenantPublicReadonly === true) &&
       (!action.permission || hasPermission(action.permission)) &&
       canUseCurrentStatusEvent(record, action.label) &&
       evaluateCrudVisibleOn(action.visibleOn, record, userStore.userInfo) &&
@@ -8440,7 +8472,7 @@ async function runRowAction(
   }
 
   if (Array.isArray(record) ? record.some((item) => !canOperateTenantRecord(item))
-    : Object.keys(record).length > 0 && !canOperateTenantRecord(record) && !action.allowTenantPublicReadonly) return;
+    : Object.keys(record).length > 0 && !canOperateTenantRecord(record) && action.allowTenantPublicReadonly !== true) return;
 
   if (action.permission && !hasPermission(action.permission)) {
     message.warning('没有权限执行该操作');
@@ -8837,6 +8869,13 @@ watch(
                   :disabled="isSearchFieldInteractionDisabled(item.field)"
                 ></slot>
               </div>
+              <CrudNameIdInput
+                v-else-if="item.kind === 'field' && item.field.key === nameIdKey"
+                :value="searchState[item.field.key]"
+                :placeholder="getPlaceholder(item.field)"
+                :disabled="isSearchFieldInteractionDisabled(item.field)"
+                @update:value="updateSearchFieldInput(item.field, $event)"
+              />
               <DatePicker.RangePicker
                 v-else-if="item.kind === 'range' && item.format !== 'time'"
                 :value="searchState[item.key]"
@@ -9312,7 +9351,7 @@ watch(
             <Tooltip
               v-if="
                 canManagePageDisplaySettings &&
-                isListOperationVisible('settings:display')
+                isListOperationVisible('settings:display-v2')
               "
               title="页面展示设置"
             >
@@ -9321,25 +9360,6 @@ watch(
                 class="vben-crud-table-tool-button"
                 shape="circle"
                 @click="pageDisplaySettingsOpen = true"
-              >
-                <template #icon>
-                  <IconifyIcon class="size-4" icon="lucide:panel-top" />
-                </template>
-              </Button>
-            </Tooltip>
-
-            <Tooltip
-              v-if="
-                canManagePageDisplaySettings &&
-                isListOperationVisible('settings:display-v2')
-              "
-              title="展示设置2"
-            >
-              <Button
-                aria-label="展示设置2"
-                class="vben-crud-table-tool-button"
-                shape="circle"
-                @click="pageDisplaySettingsV2Open = true"
               >
                 <template #icon>
                   <IconifyIcon class="size-4" icon="lucide:panel-right" />
@@ -10981,28 +11001,9 @@ watch(
       class="hidden"
     />
 
-    <PageDisplaySettingsDrawer
-      v-if="pageDisplaySettingCode && pageDisplaySettingsOpen"
-      v-model:open="pageDisplaySettingsOpen"
-      :action-candidates="actionDisplayCandidates"
-      :code="pageDisplaySettingCode"
-      :domain-object="props.config.domainObject"
-      :fields="effectiveFields"
-      :form-elements="formElementRegistry.elements"
-      :detail-fields="detailSettingsFields"
-      :initial-scope="pageDisplayScope"
-      :scope-load-version="pageDisplayScopeLoadVersion"
-      :model-value="pageDisplayConfig"
-      :saving="pageDisplaySettingSaving"
-      :setting-record="pageDisplayTitleRecord"
-      :show-operation-column="hasAvailableOperationColumn"
-      :script-test-context="pageDisplayScriptTestContext"
-      @save="savePageDisplaySettings"
-      @load="() => loadPageDisplaySettings(true, true)"
-    />
     <PageDisplaySettingsDrawerV2
-      v-if="pageDisplaySettingCode && pageDisplaySettingsV2Open"
-      v-model:open="pageDisplaySettingsV2Open"
+      v-if="pageDisplaySettingCode && canManagePageDisplaySettings && pageDisplaySettingsOpen"
+      v-model:open="pageDisplaySettingsOpen"
       :action-candidates="actionDisplayCandidates"
       :list-operation-candidates="listOperationCandidates"
       :code="pageDisplaySettingCode"

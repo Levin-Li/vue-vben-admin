@@ -60,6 +60,7 @@ export const memberUserPageCrudConfig: CrudPageConfig = {
       layoutOrder: 30,
     },
     {
+      visibleForPlatformUser: true,
       key: 'tenantName',
       label: '租户名称',
       detail: false,

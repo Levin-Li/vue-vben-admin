@@ -27,6 +27,7 @@ import {
   assertFieldValueAssignment,
   assertValueScopeContract,
 } from './crud-field-value-scope';
+import { nameIdKey } from './crud-name-id';
 import {
   buildApiMethodPermissions,
   buildCrudOperationPermissions,
@@ -424,7 +425,23 @@ export function useCrudDataAttrAccess(
     if (snapshot !== checkpointVersion)
       throw new Error('权限上下文已变化，请重新确认后保存');
   }
+  function supportsNameIdQuery() {
+    const policy = policies.list;
+    return Boolean(
+      policy &&
+      allowed('list', 'input', nameIdKey) &&
+      policy.requestRoots.some((root) =>
+        policy.nodes[root.nodeId]?.fields?.some(
+          (field) =>
+            field.name === nameIdKey &&
+            field.wireName === nameIdKey &&
+            policy.nodes[field.nodeId]?.kind === 'array',
+        ),
+      ),
+    );
+  }
   return {
+    supportsNameIdQuery,
     allowed,
     allowedValues,
     assertCheckpoint,

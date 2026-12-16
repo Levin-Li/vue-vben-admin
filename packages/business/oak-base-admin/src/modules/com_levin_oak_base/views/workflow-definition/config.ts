@@ -142,6 +142,7 @@ export function createWorkflowDefinitionCrudConfig(options: {
         width: 240,
       },
       {
+        visibleForPlatformUser: true,
         key: 'tenantName',
         label: '归属',
         table: true,

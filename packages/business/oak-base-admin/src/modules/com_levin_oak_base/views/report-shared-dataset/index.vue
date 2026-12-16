@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isPlatformUser } from '@levin/admin-framework/framework-commons/shared/user-identity';
 import { computed, nextTick, onActivated, onDeactivated, onMounted, ref, watch } from 'vue';
 import { Button, Input, Modal, Space, message } from 'ant-design-vue';
 import { useRbacAccess } from '@levin/admin-framework/framework-commons/rbac-access';
@@ -419,7 +420,7 @@ function confirmDelete(draft: SharedDatasetDraft) {
   const owner = target.tenantId ? (tenantName ? `${tenantName}（${target.tenantId}）` : target.tenantId) : '平台公共';
   closeDeleteDialog();
   const dialog = Modal.confirm({ title: `删除数据集“${draft.name}”？`, cancelText: '取消',
-    content: `所属租户：${owner}。定义版本：${target.expectedDefinitionVersion}。如果报表草稿、发布版本或历史仍引用此数据集，将无法删除。`,
+    content: `${isPlatformUser(user.userInfo) ? `所属租户：${owner}。` : ''}定义版本：${target.expectedDefinitionVersion}。如果报表草稿、发布版本或历史仍引用此数据集，将无法删除。`,
     okText: '删除', okType: 'danger', onOk: () => deleteSelected(target, serial),
     afterClose: () => { if (deleteDialog === dialog) deleteDialog = undefined; } });
   deleteDialog = dialog;

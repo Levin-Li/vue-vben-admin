@@ -83,6 +83,10 @@ const row = computed(() =>
   <Form
     v-else
     :key="tab"
+    id="data-model-page-preview"
+    name="dataModelPagePreview"
+    data-form-id="data-model-page-preview"
+    data-form-name="模型页面预览"
     layout="vertical"
     class="grid gap-x-4"
     style="

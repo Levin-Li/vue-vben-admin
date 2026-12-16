@@ -9,6 +9,8 @@ const { top20, overview } = vi.hoisted(() => ({
   overview: vi.fn(),
 }));
 
+const user = vi.hoisted(() => ({ userInfo: { platformUser: false } }));
+vi.mock('@vben/runtime/stores', () => ({ useUserStore: () => user }));
 vi.mock('../../../api/daily-access-stat-service', () => ({
   dailyAccessStatService: { top20, overview },
 }));
@@ -62,10 +64,25 @@ vi.mock('ant-design-vue', () => ({
 describe('性能监控页面', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    user.userInfo.platformUser = false;
     top20.mockResolvedValue([]);
   });
 
   afterEach(() => vi.useRealTimers());
+
+  it.each([false, true])('按平台身份 %s 控制排名中的租户列', async (platformUser) => {
+    user.userInfo.platformUser = platformUser;
+    overview.mockResolvedValue({ slowUrls: [], hosts: [] });
+    const wrapper = mount(DailyAccessStatPage);
+    try {
+      await flushPromises();
+      const vm = wrapper.vm as unknown as { columns: { key: string }[] };
+      expect(vm.columns.some((column) => column.key === 'tenantId')).toBe(platformUser);
+      expect(vm.columns.some((column) => column.key === 'rank')).toBe(true);
+    } finally {
+      wrapper.unmount();
+    }
+  });
 
   it('今天自动重新查询，选择历史日期和卸载后停止定时查询', async () => {
     vi.useFakeTimers();

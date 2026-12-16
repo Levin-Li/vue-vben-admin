@@ -16,6 +16,7 @@ export interface CrudFormElementDeclaration {
   key: string;
   label: string;
   view: CrudFormElementView;
+  visibleForPlatformUser?: boolean;
 }
 
 export interface CrudFormElementRegistry {

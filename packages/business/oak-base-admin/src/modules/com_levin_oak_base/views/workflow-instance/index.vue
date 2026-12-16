@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isPlatformUser } from '@levin/admin-framework/framework-commons/shared/user-identity';
 import type { UserOrgSelectorRecord } from '@levin/admin-framework/framework-commons/shared/user-org-selector-types';
 import type {
   WorkflowInstanceOperation,
@@ -419,7 +420,7 @@ onBeforeUnmount(() => {
             </DescriptionsItem>
             <!-- 只展示授权详情响应中的业务归属。 -->
             <DescriptionsItem
-              v-if="isPlatformActor && selected.tenantId"
+              v-if="isPlatformActor && isPlatformUser(userStore.userInfo) && selected.tenantId"
               label="归属租户"
             >
               {{ selected.tenantId }}

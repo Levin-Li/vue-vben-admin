@@ -54,6 +54,7 @@ export function sparseDataAttrPolicy(source) {
       [field.name, field.wireName, ...(field.aliases || [])].filter(Boolean);
     for (const field of node.fields) {
       if (
+        field.name === 'containsNameOrIdList' ||
         field.groupIds?.length ||
         relevant.has(field.nodeId) ||
         ['forceUpdateFields', 'orderBy', 'selectColumns'].includes(
@@ -94,7 +95,11 @@ export function sparseDataAttrPolicy(source) {
     node.wireNameRule = useSnake ? 'snake' : 'identity';
     for (const field of node.fields) {
       // 字段组只限制本字段；内部没有独立限制时不携带对象或集合结构。
-      if (field.groupIds?.length && !relevant.has(field.nodeId)) {
+      if (
+        field.name !== 'containsNameOrIdList' &&
+        field.groupIds?.length &&
+        !relevant.has(field.nodeId)
+      ) {
         field.nodeId = scalarId;
         usesScalar = true;
       }
