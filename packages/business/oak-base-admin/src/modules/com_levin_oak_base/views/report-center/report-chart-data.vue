@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ReportComponent, ReportSourceCatalog } from '../../api/report-definition-management-service';
 import type { QuickChart } from './report-quick-chart';
+import ReportExpressionEditor from './report-expression-editor.vue';
 import ReportObjectPicker from './report-object-picker.vue';
 import { manyValues, noValue, operators } from './report-operators';
 import { businessBranch, businessField } from './report-business-fields';
@@ -93,6 +94,13 @@ const operations = computed(() => [
   { label: '最小值', value: 'MIN' }, { label: '最大值', value: 'MAX' },
 ]);
 const operation = computed(() => quickOperation(props.type, draft.value));
+const selectedMetric = computed(() => businessField(props.catalog,draft.value.source,draft.value.metric));
+watch([selectedMetric,operation],([field,op])=>{
+  if(!field || op==='NONE'){delete draft.value.metricRule;return;}
+  const old=draft.value.metricRule;
+  if(old && old.source===field.source && old.name===field.id)old.aggregation=op;
+  else draft.value.metricRule={source:field.source,name:field.id,aggregation:op};
+},{immediate:true});
 const metrics = computed(() => options.value.filter((_, i) => ['COUNT','UNIQUE'].includes(operation.value)
   || ['INTEGER', 'DECIMAL'].includes(fields.value[i]!.type)));
 const group = computed(() => fields.value.find(item => item.key === draft.value.group));
@@ -177,6 +185,10 @@ function changeOperation(value: QuickChart['operation']) {
           <small v-else-if="operation === 'UNIQUE'" class="text-muted-foreground">相同的非空值只计算一次。统计关联后的主表人数时请选择主表人员标识。</small>
           <small v-else-if="operation === 'COUNT'" class="text-muted-foreground">只统计该字段有值的记录。统计总条数时请选择记录标识。</small>
         </label>
+        <div v-if="draft.metricRule" class="sm:col-span-2">
+          <ReportExpressionEditor simple-only :disabled="disabled" :field="draft.metricRule"
+            :source="catalog.sources.find(item=>item.id===draft.metricRule?.source)" />
+        </div>
         <label v-if="type !== 'METRIC' && group && ['DATE', 'DATETIME'].includes(group.type)" class="grid gap-1">时间分组
           <Select aria-label="时间分组" allow-clear :disabled="disabled" placeholder="按原时间" :value="draft.grain" :options="[{label:'按天',value:'DAY'},{label:'按月',value:'MONTH'},{label:'按周（周一开始）',value:'WEEK'},{label:'按季',value:'QUARTER'},{label:'按年',value:'YEAR'}]"
             @change="value => draft.grain = value as QuickChart['grain']" />
@@ -208,6 +220,6 @@ function changeOperation(value: QuickChart['operation']) {
           :placeholder="condition.type === 'DATE' ? 'YYYY-MM-DD' : condition.type === 'DATETIME' ? 'YYYY-MM-DDTHH:mm:ss' : '输入筛选值'" />
       </label>
     </template>
-    <p class="text-muted-foreground sm:col-span-2">点“完成”返回画布，有预览权限时点“预览当前设计”核对真实数据。如需设置条件分支、取首个非空值、使用外部数据或组合更多筛选，请用高级编辑。</p>
+    <p class="text-muted-foreground sm:col-span-2">点“完成”返回画布，有预览权限时点“预览当前设计”核对真实数据。如需设置多个判断结果、取第一个非空值、使用外部数据或组合更多筛选，请用高级编辑。</p>
   </section>
 </template>

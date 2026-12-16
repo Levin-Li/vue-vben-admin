@@ -76,3 +76,16 @@ it('关联起点与主表起点保留独立的私有参数，不改变关联筛�
   expect(page.parameters.every(item => item.owner === chart.id)).toBe(true);
   expect(dataset.filters.map(item => item.source)).toEqual(['orders','shop']);
 });
+
+it('快捷统计将条件保存在指标上，不把它变成整表筛选',()=>{
+  const choice={...emptyQuickChart('orders'),metric:'amount',operation:'SUM' as const,
+    metricRule:{source:'orders',name:'amount',aggregation:'SUM' as const,otherwise:{mode:'NULL' as const},
+      branches:[{match:'ALL' as const,result:{mode:'FIELD' as const},conditions:[
+        {name:'amount',source:'orders',operator:'GT' as const,literal:'100'}]}]}};
+  const data=buildQuickDataset(design,catalog,'METRIC',choice);
+  expect(data.filters).toEqual([]);
+  expect(data.fields[0]?.branches?.[0]?.conditions[0]?.literal).toBe('100');
+  choice.metricRule.branches[0]!.conditions[0]!.literal='abc';
+  expect(()=>buildQuickDataset(design,catalog,'METRIC',choice)).toThrow('统计条件');
+  expect(data.fields[0]?.branches?.[0]?.conditions[0]?.literal).toBe('100');
+});

@@ -876,7 +876,7 @@ describe('报表可视化设计器', () => {
     await wrapper.get('button[aria-label="数据集 1 2 字段与统计"]').trigger('click');
     expect(firstPanel().get('[data-report-step="fields"]').isVisible()).toBe(true);
     expect(first.fields[0]?.aggregation).toBe('COUNT');
-    const confirm = firstPanel().findAllComponents(stubs.APopconfirm).find((item: VueWrapper) => item.attributes('title') === '移除数据集及其所有组件？')!;
+    const confirm = firstPanel().findAllComponents(stubs.APopconfirm).find((item: VueWrapper) => item.attributes('title') === '移除这份报表数据和关联的所有图表？')!;
     confirm.vm.$emit('confirm');
     addDataset(design, 'users');
     await flushPromises();
@@ -1040,7 +1040,7 @@ describe('报表可视化设计器', () => {
     wrapper.unmount();
   });
 
-  it('外部表消失后仅移除指定分支，保留其他筛选及左连接', async () => {
+  it('外部表消失后仅移除指定分支，保留其他筛选及保留没有关联数据的记录', async () => {
     const design = reactive(newReportDesign('修复外部关联'));
     const dataset = addDataset(design, 'orders');
     dataset.dataSourceId = 'db';
@@ -1187,11 +1187,11 @@ describe('报表可视化设计器', () => {
     const datasetEditor = wrapper.get(`[data-report-dataset="${dataset.id}"]`);
     expect(datasetEditor.text()).toContain('订单 / 组织 → 组织 / 标识');
     expect(datasetEditor.text()).toContain('组织 / 区域 → 区域 / 标识');
-    expect(datasetEditor.text()).toContain('内连接');
+    expect(datasetEditor.text()).toContain('只保留有关联数据的记录');
     expect(datasetEditor.get(`[data-dataset-preview="${dataset.id}"]`).text()).toContain('区域名称');
     wrapper.unmount();
   });
-  it('可为关联切换左连接并在移除关联时清理选择', async () => {
+  it('可为关联切换保留没有关联数据的记录并在移除关联时清理选择', async () => {
     const choices: ReportSourceCatalog = {
       sources: [
         { id: 'orders', title: '订单', fields: [{ id: 'org', title: '组织', type: 'STRING' }] },
@@ -1199,7 +1199,7 @@ describe('报表可视化设计器', () => {
       ],
       relations: [{ id: 'orderOrg', leftSource: 'orders', leftField: 'org', rightSource: 'orgs', rightField: 'id', multipliesLeft: false }],
     };
-    const design = reactive(newReportDesign('左连接'));
+    const design = reactive(newReportDesign('保留没有关联数据的记录'));
     const dataset = addDataset(design, 'orders'); dataset.relations.push('orderOrg');
     const confirm = vi.spyOn(Modal, 'confirm').mockImplementation((options) => {
       options.onOk?.({} as never); return { destroy: vi.fn(), update: vi.fn() } as never;
@@ -1208,7 +1208,7 @@ describe('报表可视化设计器', () => {
     const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog: choices }, global: { stubs: { ...stubs, ATag: tag } } });
     await wrapper.get('select[aria-label="关联 orderOrg 的连接方式"]').setValue('LEFT');
     expect(dataset.leftRelations).toEqual(['orderOrg']);
-    expect(wrapper.get('[data-relation-id="orderOrg"]').text()).toContain('左连接');
+    expect(wrapper.get('[data-relation-id="orderOrg"]').text()).toContain('保留没有关联数据的记录');
     await wrapper.get('[data-relation-id="orderOrg"]').trigger('click');
     expect(dataset.leftRelations).toEqual([]);
     confirm.mockRestore(); wrapper.unmount();
@@ -1301,7 +1301,7 @@ describe('报表可视化设计器', () => {
     const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
     try {
       const selects = wrapper.findAllComponents(stubs.ASelect);
-      for (const title of ['主数据源', '选择关联表', '展示字段', '筛选字段', '筛选值来源']) {
+      for (const title of ['主要业务对象', '选择关联表', '展示字段', '筛选字段', '筛选值来源']) {
         const select = selects.find((item) => item.attributes('aria-label') === title)!;
         expect(select.attributes('show-search')).toBeDefined();
         const filter = select.props('filterOption') as (input: string, option: { label: string; value: string }) => boolean;
@@ -1319,7 +1319,7 @@ describe('报表可视化设计器', () => {
     const select = wrapper.findAllComponents(stubs.ASelect).find((item) => item.attributes('aria-label') === '批量选择数据集 1 的字段')!;
     select.vm.$emit('update:value', ['users:name']);
     await flushPromises();
-    const confirm = wrapper.findAllComponents(stubs.APopconfirm).find((item) => item.attributes('title') === '移除数据集及其所有组件？')!;
+    const confirm = wrapper.findAllComponents(stubs.APopconfirm).find((item) => item.attributes('title') === '移除这份报表数据和关联的所有图表？')!;
     confirm.vm.$emit('confirm');
     await flushPromises();
     await wrapper.get('button[aria-label="添加数据集"]').trigger('click');
@@ -1364,13 +1364,13 @@ describe('报表可视化设计器', () => {
     const name = wrapper.get(`[data-report-dataset="${first.id}"] input[aria-label="数据集名称"]`);
     await name.setValue('本月收入');
     const select = wrapper.get(`[data-report-component-editor="${component.id}"] select[aria-label="组件数据集"]`);
-    expect(select.findAll('option').map((item) => item.text())).toEqual(['数据集 1 · 本月收入（用户）', '数据集 2 · 用户']);
+    expect(select.findAll('option').map((item) => item.text())).toEqual(['报表数据 1 · 本月收入（用户）', '报表数据 2 · 用户']);
     await name.setValue('   ');
     expect(validateReportDesign(design, catalog)).toContain(`数据集 ${first.id} 的名称无效`);
     await name.setValue('');
     expect(first.title).toBeUndefined();
     expect(second.title).toBeUndefined();
-    expect(select.findAll('option')[0]!.text()).toBe('数据集 1 · 用户');
+    expect(select.findAll('option')[0]!.text()).toBe('报表数据 1 · 用户');
     first.title = null;
     expect(validateReportDesign(design, catalog)).not.toContain(`数据集 ${first.id} 的名称无效`);
     wrapper.unmount();
@@ -1438,10 +1438,10 @@ describe('报表可视化设计器', () => {
     const confirm = vi.spyOn(Modal, 'confirm');
     const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
     const select = wrapper.get(`[data-report-component-editor="${component.id}"] select[aria-label="组件数据集"]`);
-    expect(select.findAll('option').map((item) => item.text())).toEqual(['数据集 1 · 用户', '数据集 2 · 用户']);
+    expect(select.findAll('option').map((item) => item.text())).toEqual(['报表数据 1 · 用户', '报表数据 2 · 用户']);
     await select.setValue(second.id);
     expect(component.dataset).toBe(second.id);
-    expect(wrapper.get(`[data-report-component="${component.id}"]`).text()).toContain('数据集 2 · 用户');
+    expect(wrapper.get(`[data-report-component="${component.id}"]`).text()).toContain('报表数据 2 · 用户');
     expect(confirm).not.toHaveBeenCalled();
     confirm.mockRestore(); wrapper.unmount();
   });

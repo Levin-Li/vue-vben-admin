@@ -491,7 +491,7 @@ export function validateReportDesign(
         if (field.branches || field.otherwise || field.coalesce) {
           const label = field.title || metadata.title;
           const sameSource = fields.filter(item => item.source === field.source);
-          if (dataset.aggregationMode || field.grain || field.grainParameter || isExternalReportDataSource(dataset.dataSourceId)
+          if (dataset.aggregationMode || field.grain || field.grainParameter
               || dataset.root === 'dailyAccess') errors.push(`字段 ${label} 的计算方式与来源或汇总方式不兼容`);
           if (field.coalesce) {
             if (field.branches || field.otherwise || field.coalesce.length < 2 || field.coalesce.length > 16 ||

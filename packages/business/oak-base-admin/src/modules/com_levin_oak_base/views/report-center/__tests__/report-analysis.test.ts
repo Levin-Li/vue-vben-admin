@@ -26,3 +26,17 @@ it('固定月份维度用于同比，复制分析指标使用不同标识，维�
   dataset.fields.splice(0,1);
   expect(analysisErrors(dataset).join()).toContain('重新选择');
 });
+
+it('条件分类可以对所有组排名，隐藏需要指定其他分组的选项',async()=>{
+  const design=reactive(newReportDesign('分类'));
+  const dataset=addDataset(design,'orders');
+  dataset.fields.push({name:'name',source:'orders',fieldId:'category',aggregation:'NONE',coalesce:['name','nick']},
+    {name:'id',source:'orders',fieldId:'num',aggregation:'COUNT'});
+  const w=mount(Editor,{props:{field:dataset.fields[1]!,dataset,design,catalog:{sources:[],relations:[]}}});
+  await w.get('[aria-label="统计分析"]').setValue('RANK');
+  expect(analysisErrors(dataset)).toEqual([]);
+  expect(w.find('[aria-label="分析分区"]').exists()).toBe(false);
+  expect(w.find('option[value="YOY"]').exists()).toBe(false);
+  dataset.fields[1]!.analysis!.partitionIds=['category'];
+  expect(analysisErrors(dataset).join()).toContain('全部分组');
+});

@@ -5,7 +5,7 @@ export type Operator = ReportDatasetFilter['operator'];
 const labels: Record<Operator, string> = {
   EQ: '等于', NE: '不等于', GT: '大于', GE: '大于等于', LT: '小于', LE: '小于等于',
   PREFIX: '开头是', SUFFIX: '结尾是', CONTAINS: '包含', IS_NULL: '为空', NOT_NULL: '非空',
-  ONE_OF: '属于其中之一（IN）', NOT_IN: '不属于（NOT IN）', IN: '属于授权组织',
+  ONE_OF: '属于其中之一', NOT_IN: '不属于其中任何一个', IN: '属于授权组织',
 };
 export const noValue = (op?: string) => op === 'IS_NULL' || op === 'NOT_NULL';
 export const manyValues = (op?: string) => op === 'ONE_OF' || op === 'NOT_IN';

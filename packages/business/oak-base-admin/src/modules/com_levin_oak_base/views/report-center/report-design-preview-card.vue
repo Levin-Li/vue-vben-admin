@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { reducedLabel } from './report-join-rules';
 import type { ReportComponent, ReportDataset, ReportParameter, ReportSourceCatalog } from '../../api/report-definition-management-service';
 
 import { computed } from 'vue';
@@ -43,7 +44,7 @@ const missingChartOutput = computed(() => {
 const columns = computed(() => fields.value.map((field) => {
   const source = props.catalog.sources.find((item) => item.id === field.source);
   const title = source?.fields.find((item) => item.id === field.name)?.title || field.name || '字段';
-  const suffix = field.analysis ? analysisTitle(field.analysis) : { SUM: '求和', COUNT: '计数', UNIQUE: '去重计数', CALC: '汇总公式', AVG: '平均', MIN: '最小', MAX: '最大', NONE: '' }[field.aggregation];
+  const suffix = field.analysis ? analysisTitle(field.analysis) : field.reduce ? reducedLabel(field) : { SUM: '求和', COUNT: '计数', UNIQUE: '去重计数', CALC: '汇总公式', AVG: '平均', MIN: '最小', MAX: '最大', NONE: '' }[field.aggregation];
   return field.title || (suffix ? `${title}（${suffix}）` : title);
 }));
 const formats = computed(() => fields.value.map((field) => {
@@ -79,7 +80,7 @@ const chartType = computed(() => ['BAR', 'LINE', 'PIE'].includes(props.component
     <CardContent :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined">
     <ReportDecoration v-if="component.type === 'DECORATION'" :decoration="component.decoration" />
     <div v-else-if="missingChartOutput" class="design-preview-empty">无权查看此图表所需的字段</div>
-    <div v-else-if="!fields.length" class="design-preview-empty">请选择数据集和展示字段</div>
+    <div v-else-if="!fields.length" class="design-preview-empty">请选择报表数据和展示字段</div>
     <div v-else-if="component.type === 'METRIC'" class="design-preview-metric">{{ metric }}</div>
     <ReportChart v-else-if="component.type !== 'TABLE' && chartReady && chartType" :type="chartType" :columns="columns" :rows="rows" :formats="formats" :dimension-count="visibleDimensionCount" height="180px" />
     <div v-else-if="component.type !== 'TABLE'" class="design-preview-empty">请配置图表分类和数值字段</div>

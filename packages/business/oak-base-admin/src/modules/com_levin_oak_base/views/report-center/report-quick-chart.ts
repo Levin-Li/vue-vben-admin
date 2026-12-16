@@ -1,6 +1,7 @@
 import type { ReportComponent, ReportDatasetFilter, ReportDataset, ReportDatasetField, ReportPageDesign, ReportSourceCatalog } from '../../api/report-definition-management-service';
 
 import { businessField } from './report-business-fields';
+import { specialOperand } from './report-formula';
 import { manyValues, noValue, validFixed } from './report-operators';
 import { addDataset, addParameter } from './report-design';
 import { validReportLiteral } from './report-literal';
@@ -17,6 +18,7 @@ export interface QuickChart {
   grain?: ReportDatasetField['grain'];
   operation: ReportDatasetField['aggregation'];
   metric: string;
+  metricRule?: ReportDatasetField;
   filter: string;
   literal: string;
   operator?: ReportDatasetFilter['operator'];
@@ -76,6 +78,20 @@ export function buildQuickDataset(design: ReportPageDesign, catalog: ReportSourc
       if (!metric) throw new Error('请选择统计字段');
       if (!['COUNT','UNIQUE'].includes(operation) && !['INTEGER', 'DECIMAL'].includes(metric.type)) throw new Error('该统计方式需要数值字段');
       add(metric.key, operation);
+      const rule=choice.metricRule;
+      if(rule?.branches){
+        const branch=rule.branches[0];
+        const fields=catalog.sources.find(s=>s.id===metric.source)?.fields??[];
+        if(rule.source!==metric.source || rule.name!==metric.id || rule.branches.length!==1 ||
+          branch?.result.mode!=='FIELD' || rule.otherwise?.mode!=='NULL' || !branch.conditions.length ||
+          branch.conditions.some(test=>{
+            const target=fields.find(f=>f.id===test.name && metric.source===test.source);
+            return !target || !(specialOperand(test,fields) || validFixed(target,test,false,true));
+          }))throw new Error('请检查统计条件的字段、比较方式和值');
+        const output=dataset.fields.at(-1)!;
+        output.branches=JSON.parse(JSON.stringify(rule.branches));
+        output.otherwise={mode:'NULL'};
+      }
     }
   }
   if (choice.sortKey) {

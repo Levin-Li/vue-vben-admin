@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import type { ReportCaseResult, ReportDatasetField, ReportDatasetFilter, ReportSource } from '../../api/report-definition-management-service';
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { Select } from 'ant-design-vue';
 import ReportLogicEditor from './report-logic-editor.vue';
 import { periods, specialOperand } from './report-formula';
 import { manyValues, noValue, operators, validFixed, valueOptions } from './report-operators';
 
-const props = defineProps<{ field: ReportDatasetField; source?: ReportSource; disabled?: boolean }>();
+const props = defineProps<{ field: ReportDatasetField; source?: ReportSource; simpleOnly?: boolean; disabled?: boolean }>();
 const fields = computed(() => props.source?.fields ?? []);
 const metadata = (name: string) => fields.value.find(f => f.id === name);
 const base = computed(() => metadata(props.field.name));
@@ -16,6 +16,20 @@ const resultOptions = computed(() => [
   { value: 'FIELD', label: '原字段值' }, { value: 'NULL', label: '空值' },
   ...(!['ENUM','ORGANIZATION'].includes(base.value?.type ?? '') ? [{ value: 'VALUE', label: '固定值' }] : []),
 ]);
+// 保存时复用单条判断规则，切换编辑方式不改已有报表的含义。
+const detailed = ref(false);
+watch(() => props.field, () => { detailed.value = false; });
+const metric = computed(() => !!props.field.reduce || !['NONE','CALC'].includes(props.field.aggregation));
+const simple = computed(() => {
+  const f=props.field;
+  return metric.value && !detailed.value && !f.formula && !f.coalesce && f.branches?.length===1
+    && f.branches[0]?.result.mode==='FIELD' && f.otherwise?.mode==='NULL';
+});
+function toggleCondition(enabled:boolean) {
+  if(props.disabled)return;
+  if(enabled){detailed.value=false; addBranch();}
+  else if(simple.value)reset();
+}
 function condition(): ReportDatasetFilter {
   return { source: props.field.source, name: props.field.name, operator: 'NOT_NULL' };
 }
@@ -24,6 +38,7 @@ function addBranch() {
   props.field.otherwise ??= { mode: 'NULL' };
 }
 function reset() {
+  detailed.value=false;
   delete props.field.branches;
   delete props.field.otherwise;
   delete props.field.coalesce;
@@ -56,12 +71,17 @@ function move<T>(list: T[], index: number, delta: number) {
 }
 </script>
 <template>
-  <details v-if="base" class="w-full rounded border px-3 py-1" data-expression>
-    <summary class="text-primary cursor-pointer">{{ field.branches ? '条件分支 · ' + field.branches.length + ' 条' : field.coalesce ? '第一个非空值 · ' + field.coalesce.length + ' 个字段' : '计算方式 · 原字段值' }}</summary>
+  <label v-if="base && metric && !field.formula && !field.coalesce && (!field.branches || simple)" class="flex items-center gap-2">
+    <input type="checkbox" aria-label="仅统计满足条件的记录" :checked="!!simple" :disabled="disabled"
+      @change="toggleCondition(($event.target as HTMLInputElement).checked)" />
+    仅统计满足条件的记录
+  </label>
+  <details v-if="base && (!simpleOnly || simple)" :open="!!simple" class="w-full rounded border px-3 py-1" data-expression>
+    <summary class="text-primary cursor-pointer">{{ simple ? '统计条件' : field.branches ? '条件判断 · ' + field.branches.length + ' 条' : field.coalesce ? '取第一个非空值 · ' + field.coalesce.length + ' 个字段' : '更多计算方式' }}</summary>
     <fieldset :disabled="disabled" class="grid gap-2 py-2">
-      <div class="flex flex-wrap gap-3">
-        <button type="button" v-if="!field.branches && !field.coalesce" @click="addBranch">添加条件分支（CASE）</button>
-        <button type="button" v-if="!field.branches && !field.coalesce && candidates.length > 1" @click="field.coalesce = [field.name]">第一个非空值（COALESCE）</button>
+      <div v-if="!simple" class="flex flex-wrap gap-3">
+        <button type="button" v-if="!field.branches && !field.coalesce" @click="detailed=true; addBranch()">添加条件判断</button>
+        <button type="button" v-if="!field.branches && !field.coalesce && candidates.length > 1" @click="field.coalesce = [field.name]">取第一个非空值</button>
         <button v-if="field.branches || field.coalesce" type="button" @click="reset">恢复原字段值</button>
       </div>
       <template v-if="field.coalesce">
@@ -78,12 +98,13 @@ function move<T>(list: T[], index: number, delta: number) {
         </select>
       </template>
       <template v-if="field.branches && field.otherwise">
-        <small>按顺序取第一个命中的结果，再分组或统计。条件和候选字段取自当前业务对象。空值不参与计数和平均。</small>
+        <small v-if="simple">只影响当前统计指标。不满足条件的记录不计入笔数和平均值。</small>
+        <small v-else>按顺序取第一个命中的结果，再分组或统计。条件和候选字段取自当前业务对象。空值不参与计数和平均。</small>
         <div v-for="(branch,i) in field.branches" :key="i" class="grid gap-2 rounded border p-2">
           <div class="flex flex-wrap items-center gap-2">当
             <select aria-label="匹配方式" v-model="branch.match"><option value="ALL">全部满足</option><option value="ANY">任一满足</option></select>
-            <button type="button" :disabled="!i" @click="move(field.branches!,i,-1)">上移</button>
-            <button type="button" :disabled="i + 1 === field.branches.length" @click="move(field.branches!,i,1)">下移</button>
+            <button v-if="!simple" type="button" :disabled="!i" @click="move(field.branches!,i,-1)">上移</button>
+            <button v-if="!simple" type="button" :disabled="i + 1 === field.branches.length" @click="move(field.branches!,i,1)">下移</button>
             <button type="button" v-if="field.branches.length > 1" @click="field.branches!.splice(i,1)">移除分支</button>
           </div>
           <ReportLogicEditor :rows="branch.conditions" :labels="branch.conditions.map(f=>metadata(f.name)?.title??'失效字段')" :any="branch.match==='ANY'" :disabled="disabled" />
@@ -112,17 +133,20 @@ function move<T>(list: T[], index: number, delta: number) {
               </select>
               <input v-else v-model="test.literal" aria-label="分支比较值" maxlength="256" placeholder="比较值" />
             </template>
-            <small v-if="issue(test)" role="alert" class="text-destructive">分支 {{ i+1 }} · 条件 {{ k+1 }}　{{ issue(test) }}</small>
+            <small v-if="issue(test)" role="alert" class="text-destructive"><template v-if="!simple">分支 {{ i+1 }} · </template>条件 {{ k+1 }}　{{ issue(test) }}</small>
             <button type="button" v-if="branch.conditions.length > 1" @click="branch.conditions.splice(k,1)">移除条件</button>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <button type="button" v-if="branch.conditions.length < 8" @click="branch.conditions.push(condition())">＋ 条件</button>
+            <button v-if="simple && !simpleOnly" type="button" @click="detailed=true">设置不同的返回值</button>
+            <template v-if="!simple">
             则返回
             <select aria-label="分支结果" v-model="branch.result.mode" @change="setMode(branch.result)"><option v-for="o in resultOptions" :value="o.value" :key="o.value">{{ o.label }}</option></select>
             <input v-if="branch.result.mode === 'VALUE'" v-model="branch.result.value" aria-label="分支固定值" maxlength="256" placeholder="与原字段类型一致" />
+            </template>
           </div>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
+        <div v-if="!simple" class="flex flex-wrap items-center gap-2">
           <button type="button" v-if="field.branches.length < 12" @click="addBranch">＋ 分支</button>
           否则
           <select aria-label="否则返回" v-model="field.otherwise.mode" @change="setMode(field.otherwise!)"><option v-for="o in resultOptions" :value="o.value" :key="o.value">{{ o.label }}</option></select>

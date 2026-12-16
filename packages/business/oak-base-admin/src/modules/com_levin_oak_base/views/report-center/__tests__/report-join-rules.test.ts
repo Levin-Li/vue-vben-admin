@@ -11,7 +11,7 @@ it('预聚合与角色不能误用，业务说明能解释匹配和限榜',()=>{
   switchMode(d,catalog,'members','SUMMARY');
   expect(d.fields[0]).toMatchObject({via:'members',reduce:'COUNT',aggregation:'NONE'});
   expect(joinErrors(d,catalog)).toEqual([]);
-  expect(describeReport(d,catalog)).toContain('先按关联键汇总');
+  expect(describeReport(d,catalog)).toContain('先汇总再关联');
   d.relations.push('owner');
   switchMode(d,catalog,'owner','JOIN');
   expect(joinErrors(d,catalog)).toEqual([]);
@@ -44,4 +44,14 @@ it('经营统计说明将单选和多选状态翻译为业务名称，不重复�
   expect(describeReport(d,c)).not.toContain('分组分组');
   d.filters=[{source:'pay',name:'status',operator:'ONE_OF',literals:['Succeed','Failed']}];
   expect(describeReport(d,c)).toContain('已成功、已失败');
+});
+
+it('关联计数的说明包括实际参与的条件',()=>{
+  const d:ReportDataset={id:'d',root:'a',fields:[{source:'a',name:'name',aggregation:'NONE'},
+    {source:'b',name:'id',aggregation:'COUNT',branches:[{match:'ALL',result:{mode:'FIELD'},conditions:[
+      {source:'b',name:'id',operator:'PREFIX',literal:'A'}]}],otherwise:{mode:'NULL'}}],filters:[],relations:['members']};
+  switchMode(d,catalog,'members','SUMMARY');
+  expect(d.fields[1]).toMatchObject({reduce:'COUNT',aggregation:'SUM'});
+  expect(describeReport(d,catalog)).toContain('编号开头是A');
+  expect(describeReport(d,catalog)).toContain('计数合计');
 });

@@ -47,8 +47,8 @@ function title(id:string,text:string) {
         <button type="button" class="text-primary" :disabled="!fields(edge.rightSource).length || (dataset.joinRules?.[edge.id]?.conditions?.length??0)>=16"
           @click="addCondition(edge.id,edge.rightSource)">＋ 匹配条件</button>
       </div>
-      <small class="text-muted-foreground">{{modeOf(dataset,edge.id)==='SUMMARY'?'先按关联键汇总，再对每个主记录的结果进行统计。在字段与统计中选择预聚合方式。':
-        modeOf(dataset,edge.id)==='JOIN'?'全部条件在关联时生效。左连接保留没有匹配记录的主表行。':'只检查是否存在符合全部条件的记录，不展开右表字段。'}}</small>
+      <small class="text-muted-foreground">{{modeOf(dataset,edge.id)==='SUMMARY'?'先把每条主记录的关联数据汇总一次，再按分组统计。':
+        modeOf(dataset,edge.id)==='JOIN'?'全部条件在关联时生效。可选择是否保留没有匹配的记录。':'只检查是否存在符合全部条件的记录，不展开右表字段。'}}</small>
       <div v-for="(test,k) in dataset.joinRules?.[edge.id]?.conditions" :key="k" class="flex flex-wrap items-center gap-2">
         <select v-model="test.name" aria-label="匹配字段" @change="test.operator='EQ';test.literal=''">
           <option v-for="f in fields(edge.rightSource)" :key="f.id" :value="f.id">{{f.title}}</option>

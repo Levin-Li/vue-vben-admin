@@ -99,17 +99,17 @@ function add() {
         </label>
       </div>
     </Modal>
-    <span v-if="aggregated" class="text-muted-foreground">汇总主表字段时，关联明细时需选择右表的关联汇总键。多条明细可先按关联键汇总。</span>
+    <span v-if="aggregated" class="text-muted-foreground">汇总主表字段时，关联明细时需选择右表的关联汇总键。多条明细可先汇总再关联。</span>
     <label v-if="dataset.relations.length"><input type="checkbox" v-model="repeat" :disabled="disabled" @change="rightSource=undefined;rightField=undefined"/> 同表另一角色</label>
     <select v-model="strategy" aria-label="新关联处理" :disabled="disabled" class="bg-background rounded border p-1" @change="rightField=undefined">
-      <option value="JOIN">关联明细</option><option value="SUMMARY">先按关联键汇总</option>
-      <option value="EXISTS">仅保留有匹配的记录</option><option value="NOT_EXISTS">仅保留无匹配的记录</option>
+      <option value="JOIN">关联明细</option><option value="SUMMARY">先汇总再关联</option>
+      <option value="EXISTS">存在符合条件的记录</option><option value="NOT_EXISTS">不存在符合条件的记录</option>
     </select>
     <Select show-search :filter-option="filterField" v-model:value="leftSource" :disabled="disabled || !resolved" aria-label="关联左表" class="w-40" placeholder="已连接表" :options="tableOptions(true)" @change="leftField = undefined" />
     <Select show-search :filter-option="filterField" v-model:value="leftField" :disabled="disabled || !resolved || !leftSource" aria-label="关联左字段" class="w-40" placeholder="关联字段" :options="fieldOptions(leftSource)" />
     <Select show-search :filter-option="filterField" v-model:value="rightSource" :disabled="disabled || !resolved" aria-label="关联右表" class="w-40" placeholder="待连接表" :options="tableOptions(false)" @change="rightField = undefined" />
     <Select show-search :filter-option="filterField" v-model:value="rightField" :disabled="disabled || !resolved || !rightSource" aria-label="关联右字段" class="w-40" placeholder="关联字段" :options="fieldOptions(rightSource, true, strategy==='JOIN')" />
-    <Select v-model:value="mode" :disabled="disabled || !resolved" aria-label="关联方式" class="w-28" :options="[{ value: 'INNER', label: '内连接' }, { value: 'LEFT', label: '左连接' }]" />
+    <Select v-model:value="mode" :disabled="disabled || !resolved" aria-label="关联方式" class="w-56" :options="[{ value: 'INNER', label: '只保留有关联数据的记录' }, { value: 'LEFT', label: '保留没有关联数据的记录' }]" />
     <Button :disabled="disabled || !resolved" @click="add">添加关联</Button>
   </div>
 </template>

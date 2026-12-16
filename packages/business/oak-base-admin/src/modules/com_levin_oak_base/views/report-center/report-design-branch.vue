@@ -51,10 +51,10 @@ const chartCatalog = computed(() => props.catalogForDataset?.(chartDataset.value
 const datasetLabel = computed(() => {
   if (chart.value?.type === 'DECORATION') return '装饰性图表';
   const index = props.datasets.findIndex((item) => item.id === chart.value?.dataset);
-  if (index < 0) return '未选择数据集';
+  if (index < 0) return '未选择报表数据';
   const dataset = props.datasets[index]!;
   const source = chartCatalog.value.sources.find((item) => item.id === dataset.root)?.title || dataset.root;
-  return dataset.title?.trim() ? `数据集 ${index + 1} · ${dataset.title.trim()}（${source}）` : `数据集 ${index + 1} · ${source}`;
+  return dataset.title?.trim() ? `报表数据 ${index + 1} · ${dataset.title.trim()}（${source}）` : `报表数据 ${index + 1} · ${source}`;
 });
 </script>
 <template>
@@ -64,7 +64,7 @@ const datasetLabel = computed(() => {
     <div class="design-chart-actions">
       <ReportChartSpacingControl v-if="chart" :value="chart.spacing" :defaults="chartDefaults" :disabled="disabled" @change="(side, value) => node.type === 'CHART' && emit('chartSpacing', node.componentId, side, value)" />
       <Button size="small" :disabled="disabled" :aria-label="`编辑${chart?.title || '图表'}`" @click="emit('edit', node.componentId)">编辑</Button>
-      <Popconfirm title="删除这张图表？数据集会保留。" @confirm="emit('remove', node)"><Button danger size="small" :disabled="disabled" :aria-label="`删除${chart?.title || '图表'}`">删除</Button></Popconfirm>
+      <Popconfirm title="删除这张图表？报表数据会保留。" @confirm="emit('remove', node)"><Button danger size="small" :disabled="disabled" :aria-label="`删除${chart?.title || '图表'}`">删除</Button></Popconfirm>
     </div>
   </div>
   <div v-else class="design-group" :class="[node.type === 'HORIZONTAL' ? 'is-horizontal' : 'is-vertical', { 'is-root': root }]" :style="{ ...reportBackground(node.background), flex: node.width || node.height ? '0 0 auto' : `${node.weight || 1} 1 0`, width: node.width ? `${node.width}px` : undefined, minHeight: node.height ? `${node.height}px` : undefined, borderRadius: `${node.radius ?? layoutDefaults?.radius ?? 9}px` }" :data-layout-group="node.id">
@@ -78,7 +78,7 @@ const datasetLabel = computed(() => {
       <div>
         <Button size="small" :disabled="disabled || node.children.length >= 12" @click="emit('addChart', node.id)">＋ 图表</Button>
         <Button size="small" :disabled="disabled || node.children.length >= 12" @click="emit('addContainer', node.id, 'HORIZONTAL')">＋ 布局</Button>
-        <Popconfirm title="删除该容器及其中的图表？数据集会保留。" @confirm="emit('remove', node)"><Button size="small" danger type="link" :disabled="disabled">删除</Button></Popconfirm>
+        <Popconfirm title="删除该容器及其中的图表？报表数据会保留。" @confirm="emit('remove', node)"><Button size="small" danger type="link" :disabled="disabled">删除</Button></Popconfirm>
       </div>
     </div>
     <div class="design-group-children" :class="[node.type === 'HORIZONTAL' ? 'is-horizontal' : 'is-vertical', { 'has-main-alignment': node.type === 'HORIZONTAL' ? node.horizontalAlign : node.verticalAlign }]" :style="{ ...layoutAlignment(node), gap: `${node.gap ?? 12}px`, height: node.height ? `${node.height}px` : undefined, boxSizing: 'border-box', overflow: node.height ? 'auto' : undefined, padding: `${node.padding?.top ?? layoutDefaults?.padding?.top ?? 0}px ${node.padding?.right ?? layoutDefaults?.padding?.right ?? 0}px ${node.padding?.bottom ?? layoutDefaults?.padding?.bottom ?? 0}px ${node.padding?.left ?? layoutDefaults?.padding?.left ?? 0}px` }">
