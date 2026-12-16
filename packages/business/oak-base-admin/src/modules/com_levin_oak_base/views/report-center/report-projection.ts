@@ -1,4 +1,5 @@
 import type { ReportComponent, ReportDataset, ReportDatasetField, ReportPageDesign, ReportSourceCatalog } from '../../api/report-definition-management-service';
+import { analysisTitle } from './report-analysis';
 import { matchesPinyinFuzzySearch } from '@levin/admin-framework';
 
 const statistics = { NONE: '', COUNT: '计数', UNIQUE: '去重计数', CALC: '汇总公式', AVG: '平均值', SUM: '求和', MIN: '最小值', MAX: '最大值' };
@@ -15,7 +16,7 @@ export function projectionOptions(dataset: ReportDataset, catalog: ReportSourceC
     const source = catalog.sources.find((item) => item.id === field.source);
     const meta = source?.fields.find((item) => item.id === field.name);
     if (!source || !meta || !field.fieldId) return [];
-    const statistic = statistics[field.aggregation];
+    const statistic = field.analysis ? analysisTitle(field.analysis) : statistics[field.aggregation];
     const title = field.title || `${source.title} / ${meta.title}`;
     return [{ id: field.fieldId, label: statistic ? `${title}（${statistic}）` : title,
       dimension: field.aggregation === 'NONE', numeric: !!field.reduce || ['COUNT','UNIQUE','CALC'].includes(field.aggregation) || ['INTEGER','DECIMAL'].includes(field.formulaType ?? meta.type),
@@ -67,6 +68,10 @@ export function projectionError(component: ReportComponent, dataset: ReportDatas
 function nextFieldId(design: ReportPageDesign, dataset: ReportDataset): string {
   const reserved = new Set(dataset.fields.map((field) => field.fieldId).filter((id): id is string => Boolean(id)));
   for (const condition of dataset.having ?? []) reserved.add(condition.fieldId);
+  for(const field of dataset.fields){
+    if(field.analysis?.orderId)reserved.add(field.analysis.orderId);
+    for(const id of field.analysis?.partitionIds??[])reserved.add(id);
+  }
   for (const component of design.components.filter((item) => item.dataset === dataset.id))
     for (const id of [...(component.selectedFields || []), ...(component.chartSelection?.dimensionCandidates || []), ...(component.chartSelection?.metricCandidates || [])]) reserved.add(id);
   let index = 1; while (reserved.has(`field${index}`)) index += 1;

@@ -185,6 +185,18 @@ async function withCurrentReport<T>(run: (id: string) => Promise<T>): Promise<T>
   }
 }
 
+const reader = computed<import('./report-runtime').ReportReader|undefined>(() => {
+  const id=reportId.value,version=page.value?.snapshotId;
+  if(!id||!version||typeof reportRuntimeService.slice!=='function')return;
+  return {
+    read:(input,signal)=>withCurrentReport(currentId=>{
+      if(currentId!==id || page.value?.snapshotId!==version)throw new Error('报表已更新');
+      return reportRuntimeService.slice(id,version,input,signal);
+    }),
+    cancel:request=>reportRuntimeService.cancel(id,request),
+    diagnostics:!!user.userInfo?.isSuperAdmin,
+  };
+});
 function query(
   componentId: string,
   parameters: Readonly<Record<string, string>>,
@@ -235,7 +247,7 @@ onBeforeUnmount(() => {
       <ReportRuntimeView
         v-else-if="page"
         :page="page"
-        :query="query"
+        :query="query" :reader="reader"
         :export-component="exportComponent"
         :context-key="context"
       >

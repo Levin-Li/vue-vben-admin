@@ -2670,6 +2670,20 @@
     },
     "nodes" : { }
   }, {
+    "id" : "4dce73b7-f5df-3929-a5b5-1722062f09f6",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::查看详情",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/previewSlice" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
     "id" : "76b84e10-7d58-3241-b5e5-572ea965e8ac",
     "operation" : "com.levin.oak.base:平台数据-报表定义::发布",
     "methods" : [ "POST" ],
@@ -2782,6 +2796,20 @@
     },
     "nodes" : { }
   }, {
+    "id" : "3e55cce8-0292-3f38-b6c9-109bdccd549d",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::取消本人的报表请求",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/use/cancel" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
     "id" : "2f5e2523-5ff4-3d2b-a9cf-b9e2d5d12bb4",
     "operation" : "com.levin.oak.base:平台数据-报表定义::导出报表组件",
     "methods" : [ "POST" ],
@@ -2814,6 +2842,20 @@
     "operation" : "com.levin.oak.base:平台数据-报表定义::查询报表组件",
     "methods" : [ "POST" ],
     "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/use/query" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "032e1b55-2b07-3afc-9f22-e5cdbd67b4b3",
+    "operation" : "com.levin.oak.base:平台数据-报表定义::分批查询报表",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDefinition/use/slice" ],
     "restricted" : false,
     "groups" : [ ],
     "requestRoots" : [ ],

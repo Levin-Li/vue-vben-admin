@@ -1,4 +1,5 @@
 import type { ReportDataset, ReportDatasetField, ReportSourceCatalog } from '../../api/report-definition-management-service';
+import { analysisErrors } from './report-analysis';
 import { validReportLiteral } from './report-literal';
 import { noValue, operators } from './report-operators';
 
@@ -15,7 +16,7 @@ export function resultOperators(type?: string) {
 }
 
 export function resultErrors(dataset: ReportDataset, catalog: ReportSourceCatalog) {
-  const errors: string[] = [];
+  const errors: string[] = analysisErrors(dataset);
   const priorities = new Set<number>();
   for (const field of dataset.fields) {
     const p = field.sortPriority;

@@ -62,7 +62,23 @@ export function datasetPreviewPage(page: ReportRuntimePage, saved: Pick<ReportCo
   };
 }
 
+export interface SliceInput {
+  componentId:string; parameters:Readonly<Record<string,string>>; selection?:ReportFieldSelection;
+  pageIndex:number; pageSize:number; requestId:string; refreshId?:string; exporting?:boolean; diagnostic?:boolean;
+}
+export interface SliceResponse {
+  result?:ReportRuntimeResult; file?:ReportRuntimeResult & {title:string;columns:string[];formats:NonNullable<ReportRuntimePage['components'][number]['formats']>};
+  total:number;pageIndex:number;pageSize:number;elapsedMs:number;reused:boolean;diagnostics:string[];scopeKey?:string;
+}
+export interface ReportReader {
+  read:(input:SliceInput,signal:AbortSignal)=>Promise<SliceResponse>;
+  cancel:(id:string)=>Promise<unknown>;
+  diagnostics?:boolean;
+}
+export function readId(){ return Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16).padStart(8,'0')).join(''); }
+
 export interface ReportRuntimeResult {
+  stats?:Omit<SliceResponse,'result'|'file'>;
   snapshotId?: string;
   outputFieldIds?: null | string[];
   hasMore: boolean;
@@ -78,6 +94,7 @@ export type ReportRuntimeQuery = (
 export interface ReportFieldSelection { dimensions: string[]; metrics: string[] }
 
 export interface ReportComponentState {
+  cancelled?:boolean;
   error: boolean;
   versionMismatch: boolean;
   loading: boolean;
@@ -86,7 +103,26 @@ export interface ReportComponentState {
 }
 
 /** 运行时状态仅管理展示；权限与参数范围由服务端每次查询检查。 */
-export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntimeQuery) {
+export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntimeQuery,reader?:ReportReader) {
+  const pending=new Map<string,{requestId:string;controller:AbortController}>();
+  const paging=new Map<string,{pageIndex:number;pageSize:number;diagnostic?:boolean}>();
+  let refreshId=reader?readId():'';
+  function abort(id:string) {
+    const work=pending.get(id);
+    if(work){pending.delete(id);work.controller.abort();void reader?.cancel(work.requestId).catch(()=>{});}
+  }
+  function cancel(id:string) {
+    const target=state.components[id];
+    if(!target?.loading)return;
+    revisions.set(id,(revisions.get(id)??0)+1);
+    abort(id);target.loading=false;target.cancelled=true;target.result=null;wake();
+  }
+  async function turn(id:string,pageIndex:number,pageSize:number,diagnostic=false){
+    const component=page.components.find(c=>c.id===id);
+    if(!reader||disposed||state.missingRequired||!component||!Number.isInteger(pageIndex)||pageIndex<1||pageSize<1||pageSize>100)return;
+    paging.set(id,{pageIndex,pageSize,diagnostic});
+    await replace(component,state.parameters,true);
+  }
   const state = reactive({
     components: {} as Record<string, ReportComponentState>,
     missingRequired: false,
@@ -131,6 +167,8 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     && (item.requiredForAll || page.components.some((component) => component.parameterKeys == null)) && !parameters[item.key]);
   const reset = () => {
     generation += 1; wake(); revisions.clear();
+    for(const id of pending.keys())abort(id);
+    paging.clear(); if(reader)refreshId=readId();
     state.components = Object.fromEntries(page.components.map(({ id }) => [id, empty()]));
   };
   const defaults = () => Object.fromEntries(page.components.map((component) => [component.id, Object.fromEntries(
@@ -157,9 +195,17 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     const valid = () => !disposed && current === generation && revisions.get(component.id) === ticket;
     try {
       const selection = state.selections[component.id];
-      const result = await schedule(component.serialQuery === true, valid, () => selection
-        ? query(component.id, snapshot, { dimensions: [...selection.dimensions], metrics: [...selection.metrics] })
-        : query(component.id, snapshot));
+      const result = await schedule<ReportRuntimeResult>(component.serialQuery === true, valid, async () => {
+        if(!reader)return selection ? query(component.id,snapshot,{dimensions:[...selection.dimensions],metrics:[...selection.metrics]}) : query(component.id,snapshot);
+        const input=paging.get(component.id)??{pageIndex:1,pageSize:component.type==='TABLE'?50:100};
+        const requestId=readId(),controller=new AbortController();
+        pending.set(component.id,{requestId,controller});
+        try {
+          const {result,file,...stats}=await reader.read({...input,refreshId,requestId,componentId:component.id,parameters:snapshot,selection},controller.signal);
+          if(!result || file || stats.pageIndex!==input.pageIndex || stats.pageSize!==input.pageSize || !Number.isSafeInteger(stats.total) || stats.total<0)throw new Error('分页响应无效');
+          return {...result,stats};
+        } finally {if(pending.get(component.id)?.requestId===requestId)pending.delete(component.id);}
+      });
       if (!valid()) return;
       if (!result) throw new Error('报表结果不可用');
       // 页面和查询间字段授权可能变化，列标识不一致时不能按旧标题展示新结果。
@@ -172,7 +218,9 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     } catch { if (valid()) target.error = true; }
     finally { if (valid()) target.loading = false; }
   }
-  function replace(component: ReportRuntimePage['components'][number], parameters: Readonly<Record<string, string>>) {
+  function replace(component: ReportRuntimePage['components'][number], parameters: Readonly<Record<string, string>>,keepPage=false) {
+    abort(component.id);
+    if(!keepPage)paging.delete(component.id);
     const ticket = (revisions.get(component.id) || 0) + 1;
     revisions.set(component.id, ticket); state.components[component.id] = empty(); wake();
     return load(component, parameters, generation, ticket);
@@ -198,7 +246,8 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
   async function refreshComponent(id: string) {
     const component = page.components.find((item) => item.id === id);
     if (disposed || state.missingRequired || !component || state.components[id]?.loading) return;
-    await replace(component, state.parameters);
+    if(reader)refreshId=readId();
+    await replace(component, state.parameters,true);
   }
   async function changeLocalParameter(id: string, key: string, value: string) {
     const component = page.components.find((item) => item.id === id);
@@ -221,5 +270,5 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
   }
   function dispose() { reset(); disposed = true; state.parameters = {}; state.localParameters = {}; state.selections = {}; state.missingRequired = false; }
   reset();
-  return { state, componentParameters, schedule, refresh, changeParameter, refreshComponent, changeLocalParameter, changeSelection, dispose };
+  return { state, turn,cancel,componentParameters, schedule, refresh, changeParameter, refreshComponent, changeLocalParameter, changeSelection, dispose };
 }

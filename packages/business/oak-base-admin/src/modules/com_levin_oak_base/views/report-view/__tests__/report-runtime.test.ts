@@ -400,3 +400,21 @@ describe('报表运行时共享参数', () => {
     ).toHaveLength(9);
   });
 });
+
+it('分页不改变其他组件，参数变化回到第一页并忽略取消后的结果',async()=>{
+  const read=vi.fn(async (input:import('../report-runtime').SliceInput)=>({
+    result:{rows:[[input.pageIndex]],hasMore:true},total:201,pageIndex:input.pageIndex,pageSize:input.pageSize,elapsedMs:10,reused:false,diagnostics:[],
+  }));
+  const runtime=createReportRuntime(page,vi.fn(),{read,cancel:vi.fn(async()=>true)});
+  await runtime.refresh({org:'a'});
+  await runtime.turn('first',3,20);
+  expect(runtime.state.components.first?.result?.rows).toEqual([[3]]);
+  expect(runtime.state.components.second?.result?.rows).toEqual([[1]]);
+  await runtime.refresh({org:'b'});
+  expect(runtime.state.components.first?.result?.rows).toEqual([[1]]);
+  expect(read.mock.calls[0]![0].refreshId).toBe(read.mock.calls[1]![0].refreshId);
+  const pending=runtime.turn('first',2,20);
+  runtime.cancel('first');await pending;
+  expect(runtime.state.components.first?.cancelled).toBe(true);
+  expect(runtime.state.components.first?.result).toBeNull();
+});

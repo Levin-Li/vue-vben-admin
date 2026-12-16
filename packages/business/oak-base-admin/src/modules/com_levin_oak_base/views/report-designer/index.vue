@@ -15,6 +15,7 @@ import { Alert, Button, Input, message, Modal, Spin } from 'ant-design-vue';
 
 import { ReportDefinitionManagementService } from '../../api/report-definition-management-service';
 import { registerReportTenantViewBlocker, reportTenantView, reportTenantViewRevision, resetReportTenantView } from '../../api/report-request-service';
+import { ReportRuntimeService } from '../../api/report-runtime-service';
 import { ReportPreviewService } from '../../api/report-preview-service';
 import { reportSharedDatasetService as sharedDatasets } from '../../api/report-shared-dataset-service';
 import { reportDataSourceService } from '../../api/report-data-source-service';
@@ -443,6 +444,18 @@ async function preview(datasetId?: string) {
   finally { if (serial === previewGeneration) previewLoading.value = false; }
 }
 // 组件持有打开时的查询，后续预览不能替换旧回调的目标。
+const previewReader = computed<import('../report-view/report-runtime').ReportReader|undefined>(()=>{
+  const version=previewVersion.value, snapshot=working.value;
+  if(!version || previewDataset.value || !canPreview.value || typeof previewService.previewSlice!=='function')return;
+  return {
+    read:(input,signal)=>{
+      if(version!==previewVersion.value || !canPreview.value || input.exporting)throw new Error('预览已关闭');
+      return previewService.previewSlice(version,snapshot,input,signal);
+    },
+    cancel:requestId=>new ReportRuntimeService(true).cancel(version.reportId,requestId),
+    diagnostics:!!user.userInfo?.isSuperAdmin,
+  };
+});
 const queryPreview = computed<ReportRuntimeQuery>(() => {
   const version = previewVersion.value;
   const dataset = previewDataset.value;
@@ -523,7 +536,7 @@ onBeforeUnmount(() => { unregisterViewBlocker(); inactive = true; generation += 
       </Spin>
     </div>
     <Modal :open="previewOpen" :title="working ? '当前设计预览（真实数据，未保存）' : '已保存草稿预览'"  :footer="null" width="1200px" destroy-on-close @cancel="closePreview">
-      <Spin :spinning="previewLoading"><ReportRuntimeView v-if="previewPage" :target-tenant-id="previewVersion?.tenantId" :page="previewPage" :query="queryPreview" :context-key="context" /></Spin>
+      <Spin :spinning="previewLoading"><ReportRuntimeView v-if="previewPage" :target-tenant-id="previewVersion?.tenantId" :page="previewPage" :query="queryPreview" :reader="previewReader" :context-key="context" /></Spin>
     </Modal>
     <Modal :open="sharedOpen" title="选择数据集" :footer="null" @cancel="sharedOpen = false">
       <div v-for="item in sharedList" :key="item.id" class="flex items-center justify-between py-2"><span>{{ item.name }}</span><span class="flex gap-2"><Button :disabled="externalMetadataLoading" @click="copyShared(item.id, true)">引用数据集</Button><Button :disabled="externalMetadataLoading" @click="copyShared(item.id)">复制为本报表数据集</Button></span></div>

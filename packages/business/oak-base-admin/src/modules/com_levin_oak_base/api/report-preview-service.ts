@@ -26,6 +26,12 @@ export class ReportPreviewService extends ReportRequestService {
   async workingQuery(data: ReportVersion & { design: ReportPageDesign },componentId:string,parameters:Readonly<Record<string,string>>,selection?: ReportFieldSelection): Promise<ReportRuntimeResult> {
     return this.post('workingPreviewQuery',{data:{...data,componentId,parameters,selection},__silentError:this.silentErrors});
   }
+  @ResAuthorize({domain:'com.levin.oak.base',type:'平台数据-报表定义',action:'查看详情'})
+  async previewSlice(version:ReportVersion,design:ReportPageDesign|undefined,
+    input:import('../views/report-view/report-runtime').SliceInput,signal:AbortSignal):Promise<import('../views/report-view/report-runtime').SliceResponse>{
+    const {componentId,parameters,selection,pageIndex,pageSize,requestId,diagnostic}=input;
+    return this.post('previewSlice',{data:{...version,design,componentId,parameters,selection,pageIndex,pageSize,requestId,diagnostic},signal,__silentError:true});
+  }
   constructor(private readonly silentErrors = false) {
     super(OAK_BASE_API_MODULE);
   }

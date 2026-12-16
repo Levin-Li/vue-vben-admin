@@ -91,7 +91,14 @@ export interface ReportParameter {
 
 export interface ReportCaseResult { mode: 'FIELD' | 'VALUE' | 'NULL'; value?: string }
 export interface ReportFormula { op: string; args?: ReportFormula[]; name?: string; value?: string }
+export interface ReportAnalysis {
+  kind: 'YOY'|'PREVIOUS'|'RUNNING'|'SHARE'|'RANK'|'DENSE_RANK'|'ROW_NUMBER'|'MOVING_AVG'|'LAG'|'LEAD';
+  mode?:'VALUE'|'DIFF'|'GROWTH';
+  direction?:'ASC'|'DESC';
+  orderId?:string; partitionIds?:string[]; span?:number;
+}
 export interface ReportDatasetField {
+  analysis?:ReportAnalysis;
   via?: string;
   reduce?: 'COUNT'|'UNIQUE'|'SUM'|'AVG'|'MIN'|'MAX';
   formula?: ReportFormula;

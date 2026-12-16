@@ -1,4 +1,5 @@
 import type { ReportDataset,ReportDatasetField,ReportJoinRule,ReportSourceCatalog } from '../../api/report-definition-management-service';
+import { analysisTitle } from './report-analysis';
 import { logicText,periods } from './report-formula';
 import { operators,validFixed } from './report-operators';
 
@@ -76,7 +77,7 @@ export function joinErrors(d:ReportDataset,c:ReportSourceCatalog) {
 export function describeReport(d:ReportDataset,c:ReportSourceCatalog){
   const source=(id:string)=>c.sources.find(s=>s.id===id);
   const title=(s:string,key:string)=>source(s)?.fields.find(f=>f.id===key)?.title??'不可用字段';
-  const fields=d.fields.map(f=>f.title || (f.via?roleName(d,c,f.via)+'的':'')+title(f.source,f.name)+(f.reduce?'按主记录'+stats[f.reduce]:'')+(f.aggregation==='NONE'?'':stats[f.aggregation]));
+  const fields=d.fields.map(f=>f.title || (f.via?roleName(d,c,f.via)+'的':'')+title(f.source,f.name)+(f.reduce?'按主记录'+stats[f.reduce]:'')+(f.analysis?analysisTitle(f.analysis):f.aggregation==='NONE'?'':stats[f.aggregation]));
   const cmp=(op:string)=>operators('DECIMAL').concat(operators('STRING')).find(o=>o.value===op)?.label??'属于';
   const parts=['从'+(source(d.root)?.title??'主对象')+'读取'];
   for(const id of d.relations) {

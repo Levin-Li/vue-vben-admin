@@ -5,6 +5,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { IconifyIcon } from '@vben/runtime/icons';
 import { Alert, Button, Input, InputNumber, message, Modal, Popconfirm, Popover, Select, Switch, Tag, Tooltip } from 'ant-design-vue';
 import ReportHavingEditor from './report-having-editor.vue';
+import ReportAnalysisEditor from './report-analysis-editor.vue';
 import ReportJoinEditor from './report-join-editor.vue';
 import { assignRole, describeReport, formulaFields, modeOf, roles, roleName, stats } from './report-join-rules';
 import ReportLogicEditor from './report-logic-editor.vue';
@@ -858,7 +859,7 @@ function copyDataset(index: number) {
                 { label: '按周（周一开始）', value: 'WEEK' },
                 { label: '按季', value: 'QUARTER' },
                 { label: '按年', value: 'YEAR' },
-                { label: '页面共享粒度', value: 'PARAMETER' },
+                ...(!isExternalReportDataSource(dataset.dataSourceId) ? [{ label: '页面共享粒度', value: 'PARAMETER' }] : []),
               ]"
               @change="(value) => setGrain(dataset, field, String(value))"
             /><Select
@@ -918,6 +919,8 @@ function copyDataset(index: number) {
             >
               移除
             </Button>
+            <ReportAnalysisEditor v-if="field.aggregation!=='NONE' && isNumericField(dataset,field) && !dataset.aggregationMode && dataset.root!=='dailyAccess'"
+              :design="design" :field="field" :dataset="dataset" :catalog="catalogFor(dataset)" :disabled="disabled" />
             <ReportFormulaEditor :choices="formulaFields(dataset,catalogFor(dataset),field.source)" v-if="!field.reduce && dataset.root !== 'dailyAccess' && !dataset.aggregationMode"
               :source="catalogFor(dataset).sources.find(s => s.id === field.source)" :field="field" :disabled="disabled"
               :scalar-only="isExternalReportDataSource(dataset.dataSourceId) && field.source !== dataset.root"

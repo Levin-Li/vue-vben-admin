@@ -61,7 +61,7 @@ describe('数据集独立目录', () => {
     expect(validateReportDesign(design, local, (dataset) => reportDatasetCatalog(dataset, local, metadata))).toEqual([]);
     expect(validateReportDesign(design, local, (dataset) => reportDatasetCatalog(dataset, local, { one: metadata.one })).length).toBeGreaterThan(0);
   });
-  it('外部关联按最新目录控制主表汇总，保留组织条件并拒绝时间粒度', () => {
+  it('外部关联按最新目录控制主表汇总，保留组织条件并拒绝非日期列使用时间粒度', () => {
     const local: ReportSourceCatalog = { sources: [], relations: [] };
     const metadata: ReportExternalMetadata = { dataSourceId: 'db', tables: [
       { id: 'a', name: '主表', fields: [{ id: 'org', name: '组织', type: 'STRING' }, { id: 'amount', name: '金额', type: 'DECIMAL' }] },
@@ -85,6 +85,6 @@ describe('数据集独立目录', () => {
     metadata.tables[1]!.aggregateJoinFieldId = null;
     expect(validateReportDesign(design, local, resolve)).toContain('数据集 d 的关联可能导致重复统计');
     dataset.fields[0]!.grain = 'DAY';
-    expect(validateReportDesign(design, local, resolve)).toContain('外部数据集 d 暂不支持时间粒度或按事实去重');
+    expect(validateReportDesign(design, local, resolve)).toContain('数据集 d 的时间分组字段无效');
   });
 });

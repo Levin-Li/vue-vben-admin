@@ -1,5 +1,5 @@
 import type {
-  ReportRuntimePage,
+  SliceInput, SliceResponse, ReportRuntimePage,
   ReportRuntimeResult,
   ReportFieldSelection,
 } from '../views/report-view/report-runtime';
@@ -17,6 +17,14 @@ import { OAK_BASE_API_MODULE } from './_module';
   type: '平台数据-报表定义',
 })
 export class ReportRuntimeService extends ReportRequestService {
+  @ResAuthorize({domain:'com.levin.oak.base',type:'平台数据-报表定义',action:'分批查询报表',onlyRequireAuthenticated:true})
+  async slice(reportId:string,snapshotId:string,input:SliceInput,signal:AbortSignal):Promise<SliceResponse>{
+    return this.post('slice',{data:{reportId,snapshotId,...input},signal,__silentError:true});
+  }
+  @ResAuthorize({domain:'com.levin.oak.base',type:'平台数据-报表定义',action:'取消本人的报表请求',onlyRequireAuthenticated:true})
+  async cancel(reportId:string,requestId:string){
+    return this.post('cancel',{data:{reportId,requestId},__silentError:true});
+  }
   constructor(private readonly silentErrors = false) {
     super(OAK_BASE_API_MODULE);
   }

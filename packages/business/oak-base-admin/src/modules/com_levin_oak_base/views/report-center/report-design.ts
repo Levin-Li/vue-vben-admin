@@ -523,7 +523,7 @@ export function validateReportDesign(
       errors.push(`数据集 ${dataset.id} 的时间粒度与筛选项标识不能相同`);
     if (dataset.aggregationMode && dataset.aggregationMode !== 'FACT_DISTINCT')
       errors.push(`数据集 ${dataset.id} 的汇总方式无效`);
-    if (isExternalReportDataSource(dataset.dataSourceId) && (dataset.aggregationMode || dataset.fields.some((field) => field.grain || field.grainParameter)))
+    if (isExternalReportDataSource(dataset.dataSourceId) && (dataset.aggregationMode || dataset.fields.some((field) => field.grainParameter)))
       errors.push(`外部数据集 ${dataset.id} 暂不支持时间粒度或按事实去重`);
     // 右表可以作为分组维度，汇总指标必须来自主表。
     if (isExternalReportDataSource(dataset.dataSourceId)

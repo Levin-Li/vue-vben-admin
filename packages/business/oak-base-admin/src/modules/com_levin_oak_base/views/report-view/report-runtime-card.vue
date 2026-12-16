@@ -13,8 +13,8 @@ import ReportDecoration from './report-decoration.vue';
 import { formatReportNumber } from './report-number-format';
 
 type Component = ReportRuntimePage['components'][number];
-const props = defineProps<{ orgLoadApi?: UserOrgSelectorLoadOrgTree; component: Component; componentState?: ReportComponentState; localValues: Record<string, string>; selection?: ReportFieldSelection; layout: 'GRID' | 'CANVAS'; missingRequired: boolean; exportEnabled: boolean; spacingDefaults?: Component['spacing'] }>();
-const emit = defineEmits<{ refresh: [string]; export: [Component]; localChange: [string, string]; selectionChange: [ReportFieldSelection] }>();
+const props = defineProps<{ paged?:boolean; diagnostics?:boolean; orgLoadApi?: UserOrgSelectorLoadOrgTree; component: Component; componentState?: ReportComponentState; localValues: Record<string, string>; selection?: ReportFieldSelection; layout: 'GRID' | 'CANVAS'; missingRequired: boolean; exportEnabled: boolean; spacingDefaults?: Component['spacing'] }>();
+const emit = defineEmits<{ cancelQuery:[string]; turn:[string,number,number,boolean?]; refresh: [string]; export: [Component]; localChange: [string, string]; selectionChange: [ReportFieldSelection] }>();
 const openData = ref<boolean>();
 const selectionRevision = ref(0);
 const isDataOpen = computed(() => openData.value ?? Boolean(props.component.showTable));
@@ -107,12 +107,16 @@ function changeMetrics(value: string | string[]) {
       <button type="button" class="report-icon-button" title="刷新" :aria-label="`刷新${component.title}`" :disabled="missingRequired || componentState?.loading" @click="emit('refresh', component.id)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.6 9a7 7 0 0 1 11.7-2L20 12M4 12l2.7 5A7 7 0 0 0 18.4 15" /></svg></button>
       <button v-if="exportEnabled" type="button" class="report-icon-button" title="导出" :aria-label="`导出${component.title}`" :disabled="missingRequired || componentState?.missingRequired" @click="emit('export', component)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 17v3h14v-3" /></svg></button>
     </div>
+      <button v-if="paged && componentState?.loading" type="button" class="text-primary" @click="emit('cancelQuery', component.id)">取消查询</button>
+      <span v-if="result?.stats" class="text-muted-foreground text-xs">{{result.stats.elapsedMs}} ms · {{result.rows.length}} 行{{result.stats.reused?' · 已复用':''}}</span>
+      <button v-if="diagnostics && result?.stats" type="button" class="text-primary" @click="emit('turn',component.id,result.stats.pageIndex,result.stats.pageSize,true)">诊断</button>
     </CardHeader>
     <CardContent :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined">
     <ReportDecoration v-if="component.type === 'DECORATION'" :decoration="component.decoration" />
     <div v-else-if="component.outputRestricted" role="status" class="text-muted-foreground p-3">{{ component.type === 'TABLE' ? '没有可查看的表格字段' : '无权查看此图表所需的字段' }}</div>
     <Spin v-else :spinning="componentState?.loading || false">
-      <div v-if="componentState?.versionMismatch" role="alert" class="text-destructive p-3">报表已更新，请重新打开报表。</div>
+      <div v-if="componentState?.cancelled" role="status">查询已取消</div>
+      <div v-else-if="componentState?.versionMismatch" role="alert" class="text-destructive p-3">报表已更新，请重新打开报表。</div>
       <div v-else-if="componentState?.error" role="alert" class="text-destructive p-3">报表加载失败或无权访问</div>
       <div v-else-if="componentState?.missingRequired" role="status" class="text-muted-foreground p-3">请选择该图表的必填条件</div>
       <template v-else-if="result">
@@ -123,7 +127,17 @@ function changeMetrics(value: string | string[]) {
           <div v-if="component.type !== 'TABLE' && (repeatedGroups || isDataOpen)" class="report-data-details"><Table :columns="columns" :data-source="rows" :pagination="false" size="small" :scroll="{ x: true }" /></div>
           <Table v-if="component.type === 'TABLE'" :columns="columns" :data-source="rows" :pagination="false" size="small" :scroll="{ x: true }" />
         </template>
-        <div v-if="result.hasMore" class="report-hint">结果已按配置限制显示数量</div>
+        <div v-if="result.stats && component.type==='TABLE'" class="flex flex-wrap items-center justify-end gap-3 pt-2 text-sm">
+          <span>共 {{result.stats.total}} 条</span>
+          <select aria-label="每页条数" class="bg-background rounded border" :value="result.stats.pageSize" @change="e=>emit('turn',component.id,1,Number((e.target as HTMLSelectElement).value))"><option v-for="n in [10,20,50,100]" :key="n" :value="n">每页 {{n}} 条</option></select>
+          <button type="button" :disabled="result.stats.pageIndex<=1" @click="emit('turn',component.id,result.stats.pageIndex-1,result.stats.pageSize)">上一页</button>
+          <input aria-label="跳转页码" class="bg-background w-16 rounded border text-center" type="number" min="1" :max="Math.max(1,Math.ceil(result.stats.total/result.stats.pageSize))" :value="result.stats.pageIndex"
+            @change="e=>emit('turn',component.id,Math.min(Math.max(1,Math.ceil(result!.stats!.total/result!.stats!.pageSize)),Math.max(1,Math.floor(Number((e.target as HTMLInputElement).value)))),result!.stats!.pageSize)" />
+          <span>/ {{ Math.max(1,Math.ceil(result.stats.total/result.stats.pageSize)) }}</span>
+          <button type="button" :disabled="!result.hasMore" @click="emit('turn',component.id,result.stats.pageIndex+1,result.stats.pageSize)">下一页</button>
+        </div>
+        <div v-else-if="result.hasMore" class="report-hint">结果已按配置限制显示数量</div>
+        <div v-for="note in result.stats?.diagnostics" :key="note" class="text-muted-foreground text-xs">{{note}}</div>
       </template>
     </Spin>
     </CardContent>

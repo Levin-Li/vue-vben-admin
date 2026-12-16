@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { UserOrgSelectorModelValue } from '@levin/admin-framework';
 
-import type { ReportFieldSelection, ReportRuntimePage, ReportRuntimeQuery } from './report-runtime';
+import type { ReportReader, ReportFieldSelection, ReportRuntimePage, ReportRuntimeQuery } from './report-runtime';
 
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 
@@ -21,6 +21,7 @@ import {
   message,
 } from 'ant-design-vue';
 
+import { useReportExportJob } from './use-report-export-job';
 import { reportBackground } from './report-background';
 import ReportRuntimeCard from './report-runtime-card.vue';
 import ReportLayoutBranch from './report-layout-branch.vue';
@@ -32,6 +33,7 @@ const props = defineProps<{
   targetTenantId?: string;
   page: ReportRuntimePage;
   query: ReportRuntimeQuery;
+  reader?:ReportReader;
   initialParameters?: Readonly<Record<string, string>>;
   initialContextKey?: string;
   exportComponent?: (componentId: string, parameters: Readonly<Record<string, string>>, selection?: ReportFieldSelection) => Promise<{
@@ -45,7 +47,7 @@ const props = defineProps<{
 // 预览使用已加载版本绑定的目标租户，普通菜单仍由选择器获取当前主体授权树。
 const orgLoadApi = computed(() => props.targetTenantId
   ? getCrudOrgLoadApi({ key: 'orgId', label: '组织' }, props.targetTenantId) : undefined);
-const runtime = shallowRef(createReportRuntime(props.page, props.query));
+const runtime = shallowRef(createReportRuntime(props.page, props.query,props.reader));
 const state = computed(() => runtime.value.state);
 const componentById = computed(() => Object.fromEntries(props.page.components.map((component) => [component.id, component])));
 defineExpose({ getParameters: () => ({ ...state.value.parameters }) });
@@ -54,6 +56,17 @@ const exportFields = ref<Array<{ index: number; title: string; selected: boolean
 const exporting = ref(false);
 let exportGeneration = 0;
 let initialized = false;
+const job=useReportExportJob();
+const jobLabels={running:'正在读取',packing:'正在生成工作簿',ready:'可下载（保留 5 分钟）',checking:'正在核验下载权限',cancelled:'已取消',failed:'导出失败，请检查范围、权限或缩小数据量',expired:'文件已过期'};
+function backgroundExport(){
+  const component=exportTarget.value;
+  const columns=exportFields.value.filter(c=>c.selected).map(c=>({...c}));
+  if(!props.reader||!props.page.snapshotId||!component||!columns.length)return;
+  const input={componentId:component.id,parameters:runtime.value.componentParameters(component),selection:state.value.selections[component.id]};
+  void job.start({reader:props.reader,component:JSON.parse(JSON.stringify(component)),columns,input,version:props.page.snapshotId});
+  exportTarget.value=undefined;
+}
+
 
 function openExport(component: ReportRuntimePage['components'][number]) {
   if (!props.exportComponent || component.outputRestricted || state.value.missingRequired || state.value.components[component.id]?.missingRequired) return;
@@ -144,6 +157,7 @@ const height = computed(() =>
 
 // 条件或数据版本变化后，旧导出请求不得再次下载，即使条件随后恢复原值。
 function refresh(parameters: Readonly<Record<string, string>>) {
+  job.stop();
   exportGeneration += 1;
   exporting.value = false;
   exportTarget.value = undefined;
@@ -156,14 +170,17 @@ function refreshComponent(id: string) {
   void runtime.value.refreshComponent(id);
 }
 function change(key: string, value: string) {
+  job.stop();
   exportGeneration += 1; exporting.value = false; exportTarget.value = undefined;
   void runtime.value.changeParameter({ ...state.value.parameters, [key]: value }, key);
 }
 function changeLocal(id: string, key: string, value: string) {
+  job.stop();
   exportGeneration += 1; exporting.value = false; exportTarget.value = undefined;
   void runtime.value.changeLocalParameter(id, key, value);
 }
 function changeSelection(id: string, selection: ReportFieldSelection) {
+  job.stop();
   exportGeneration += 1; exporting.value = false; exportTarget.value = undefined;
   void runtime.value.changeSelection(id, selection);
 }
@@ -219,13 +236,14 @@ const legacyAutoRows = computed(() => {
 });
 
 watch(
-  () => [props.page, props.query, props.contextKey, props.targetTenantId] as const,
+  () => [props.page, props.query, props.reader, props.contextKey, props.targetTenantId] as const,
   () => {
     exportGeneration += 1;
     exporting.value = false;
     exportTarget.value = undefined;
+    job.stop();
     runtime.value.dispose();
-    runtime.value = createReportRuntime(props.page, props.query);
+    runtime.value = createReportRuntime(props.page, props.query,props.reader);
     const defaults = Object.fromEntries(props.page.parameters
       .filter((parameter) => parameter.defaultValue || parameter.type === 'TIME_GRAIN')
       .map((parameter) => [parameter.key, parameter.defaultValue || 'DAY']));
@@ -344,24 +362,38 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
       message="请选择必填条件后查看报表"
       show-icon
     />
+    <div v-if="job.phase.value" role="status" class="bg-muted mb-3 flex flex-wrap items-center gap-3 rounded p-3">
+      <strong>{{job.title.value}}</strong><span>{{jobLabels[job.phase.value]}}</span>
+      <template v-if="job.phase.value==='running' || job.phase.value==='packing'">
+        <progress :value="job.progress.value" :max="job.total.value || 1" /> {{job.progress.value}} / {{job.total.value}} 条
+        <Button @click="job.stop(false)">取消导出</Button>
+      </template>
+      <Button v-if="job.phase.value==='ready'" type="primary" @click="job.download()">下载工作簿</Button>
+      <Button v-if="['failed','cancelled'].includes(job.phase.value)" @click="job.retry()">重新执行</Button>
+      <Button v-if="!['running','packing'].includes(job.phase.value)" @click="job.stop()">清除</Button>
+    </div>
     <div v-if="page.layoutRows?.length" class="report-layout-tree">
       <ReportLayoutBranch v-for="row in page.layoutRows" :key="row.type === 'CHART' ? row.componentId : row.id" :node="row" :layout-defaults="page.styleDefaults?.layout">
         <template #chart="{ componentId }">
-          <ReportRuntimeCard :org-load-api="orgLoadApi" v-if="componentById[componentId]" :key="`${contextKey}:${componentId}`" :component="componentById[componentId]!" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[componentId]" :local-values="state.localParameters[componentId] || {}" :selection="state.selections[componentId]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent" @refresh="refreshComponent" @export="openExport" @local-change="(key, value) => changeLocal(componentId, key, value)" @selection-change="(value) => changeSelection(componentId, value)" />
+          <ReportRuntimeCard :org-load-api="orgLoadApi" v-if="componentById[componentId]" :key="`${contextKey}:${componentId}`" :component="componentById[componentId]!" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[componentId]" :local-values="state.localParameters[componentId] || {}" :selection="state.selections[componentId]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent" @refresh="refreshComponent" :paged="!!reader" :diagnostics="reader?.diagnostics" @turn="runtime.turn" @cancel-query="runtime.cancel" @export="openExport" @local-change="(key, value) => changeLocal(componentId, key, value)" @selection-change="(value) => changeSelection(componentId, value)" />
         </template>
       </ReportLayoutBranch>
     </div>
     <div v-else-if="legacyAutoRows" class="report-legacy-rows">
       <div v-for="row in legacyAutoRows" :key="row.y" class="report-legacy-row">
-        <ReportRuntimeCard :org-load-api="orgLoadApi" v-for="component in row.components" :key="`${contextKey}:${component.id}`" :component="component" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[component.id]" :local-values="state.localParameters[component.id] || {}" :selection="state.selections[component.id]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent" :style="{ gridColumn: `${component.position.x + 1} / span ${component.position.width}` }" @refresh="refreshComponent" @export="openExport" @local-change="(key, value) => changeLocal(component.id, key, value)" @selection-change="(value) => changeSelection(component.id, value)" />
+        <ReportRuntimeCard :org-load-api="orgLoadApi" v-for="component in row.components" :key="`${contextKey}:${component.id}`" :component="component" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[component.id]" :local-values="state.localParameters[component.id] || {}" :selection="state.selections[component.id]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent" :style="{ gridColumn: `${component.position.x + 1} / span ${component.position.width}` }" @refresh="refreshComponent" :paged="!!reader" :diagnostics="reader?.diagnostics" @turn="runtime.turn" @cancel-query="runtime.cancel" @export="openExport" @local-change="(key, value) => changeLocal(component.id, key, value)" @selection-change="(value) => changeSelection(component.id, value)" />
       </div>
     </div>
     <div v-else class="report-layout" :class="page.layout === 'GRID' ? 'report-grid' : 'report-canvas'" :style="page.layout === 'CANVAS' ? { minHeight: `${height}px` } : undefined">
-      <ReportRuntimeCard :org-load-api="orgLoadApi" v-for="component in page.components" :key="`${contextKey}:${component.id}`" :component="component" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[component.id]" :local-values="state.localParameters[component.id] || {}" :selection="state.selections[component.id]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent" :style="position(component)" @refresh="refreshComponent" @export="openExport" @local-change="(key, value) => changeLocal(component.id, key, value)" @selection-change="(value) => changeSelection(component.id, value)" />
+      <ReportRuntimeCard :org-load-api="orgLoadApi" v-for="component in page.components" :key="`${contextKey}:${component.id}`" :component="component" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[component.id]" :local-values="state.localParameters[component.id] || {}" :selection="state.selections[component.id]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent" :style="position(component)" @refresh="refreshComponent" :paged="!!reader" :diagnostics="reader?.diagnostics" @turn="runtime.turn" @cancel-query="runtime.cancel" @export="openExport" @local-change="(key, value) => changeLocal(component.id, key, value)" @selection-change="(value) => changeSelection(component.id, value)" />
     </div>
     <Modal :open="Boolean(exportTarget)" title="选择导出字段" ok-text="导出"
       :confirm-loading="exporting" @ok="exportReport" @cancel="cancelExport">
       <p>按当前筛选条件导出，最多 5000 条。</p>
+      <div v-if="reader && page.snapshotId" class="mb-3 flex items-center gap-2">
+        <Button :disabled="exporting || !exportFields.some(c=>c.selected) || ['running','packing','checking'].includes(job.phase.value)" @click="backgroundExport">后台导出</Button>
+        <small>每批 500 条，最多 10 万行或 60 万个单元格。请保持本页打开，修改筛选会清除任务。</small>
+      </div>
       <div v-for="(field, index) in exportFields" :key="field.index" class="report-export-field">
         <Checkbox v-model:checked="field.selected">{{ field.title }}</Checkbox>
         <span>

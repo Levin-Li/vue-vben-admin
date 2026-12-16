@@ -100,7 +100,7 @@ export function useReportDatasetFields(
     if(paths.length===1 && modeOf(dataset,paths[0]!.id)==='SUMMARY')assignRole(dataset,field,paths[0]!.id);
   }
   function changeProjectionField(dataset: ReportDataset, field: ReportDatasetField, value: string) {
-    if (`${field.source}:${field.name}` !== value) { delete field.title; delete field.reduce; delete field.via; delete field.formula; delete field.formulaType; delete field.coalesce; delete field.branches; delete field.otherwise; renewFieldId(design.value, dataset, field); }
+    if (`${field.source}:${field.name}` !== value) { delete field.title; delete field.analysis; delete field.reduce; delete field.via; delete field.formula; delete field.formulaType; delete field.coalesce; delete field.branches; delete field.otherwise; renewFieldId(design.value, dataset, field); }
     changeField(field, value);
     if(!field.via)attachRole(dataset,field);
     delete field.grainParameter;
@@ -112,7 +112,7 @@ export function useReportDatasetFields(
 
   function isDateField(dataset: ReportDataset, field: ReportDatasetField) {
     const metadata = datasetFields(dataset, catalogFor(dataset)).find((item) => item.source === field.source && item.id === field.name);
-    return !field.reduce && !field.formula && !isExternalReportDataSource(dataset.dataSourceId) && field.aggregation === 'NONE' && (metadata?.type === 'DATE' || metadata?.type === 'DATETIME');
+    return !field.reduce && !field.formula && field.aggregation === 'NONE' && (metadata?.type === 'DATE' || metadata?.type === 'DATETIME');
   }
 
   function setGrain(dataset: ReportDataset, field: ReportDatasetField, value: string) {
@@ -204,6 +204,7 @@ export function useReportDatasetFields(
 
   function aggregationChanged(dataset: ReportDataset, field: ReportDatasetField) {
     renewFieldId(design.value, dataset, field);
+    if (field.aggregation === 'NONE') delete field.analysis;
     if (field.aggregation !== 'NONE') { delete field.grain; delete field.grainParameter; cleanBindings(dataset); }
     if (['COUNT','UNIQUE'].includes(field.aggregation) && field.display === 'MONEY') {
       delete field.display;
