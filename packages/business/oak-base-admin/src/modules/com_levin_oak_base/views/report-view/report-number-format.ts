@@ -13,7 +13,7 @@ const groupingField = {
 };
 
 /** 用字符串展开有限范围的科学计数法，不进行浮点数换算。 */
-function decimal(value: unknown): string | undefined {
+export function decimal(value: unknown): string | undefined {
   if (typeof value !== 'string' && typeof value !== 'number') return;
   const match = /^([+-]?)(\d+)(?:\.(\d+))?(?:e([+-]?\d+))?$/i.exec(
     String(value).trim(),
@@ -51,6 +51,8 @@ export function formatReportNumber(
 ) {
   if (value === null || value === undefined || value === '')
     return { text: '—' };
+  // 表格、指标和导出统一使用业务文案，保留原始布尔类型参与查询。
+  if (typeof value === 'boolean') return { text: value ? '是' : '否' };
   if (!format || format.kind === 'PLAIN') return { text: String(value) };
   const normalized = decimal(value);
   if (!normalized) return { text: String(value) };
@@ -79,4 +81,14 @@ export function formatReportAxis(value: number | string) {
   return normalized
     ? formatCrudMoneyValue(groupingField, normalized)
     : String(value);
+}
+
+/** 仅收起普通表格金额的冗余尾零。计算、导出与显式指定精度的交叉表继续使用原值。 */
+export function formatReportCell(value: unknown, format?: ReportNumberFormat) {
+  const full = formatReportNumber(value, format);
+  if (format?.kind !== 'MONEY') return full;
+  const normalized = decimal(value);
+  if (!normalized || !/\.\d{6,}0$/.test(normalized)) return full;
+  const compact = normalized.replace(/(\.\d{2}\d*?)0+$/, '$1');
+  return { text: formatReportNumber(compact, format).text, hint: full.hint ?? full.text };
 }

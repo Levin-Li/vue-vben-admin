@@ -42,7 +42,11 @@ function resolveTagName(controller) {
   );
   if (!tag) return null;
   if (tag[2]) return tag[2];
-  const entityFile = join(entityRoot, `${tag[1]}.java`);
+  return entityTitle(tag[1]);
+}
+
+function entityTitle(name) {
+  const entityFile = join(entityRoot, `${name}.java`);
   if (!existsSync(entityFile)) return null;
   return (
     readFileSync(entityFile, 'utf8').match(
@@ -52,6 +56,14 @@ function resolveTagName(controller) {
 }
 
 function resolveType(expression, tagName) {
+  // 权限声明明确引用实体名称时，不能使用控制器的页面标题替代。
+  const named = expression.match(
+    /^(?:EntityConst\.|EntityOpConst\.)?(\w+)_TYPE_NAME\s*\+\s*"-"\s*\+\s*E_(\w+)\.BIZ_NAME$/,
+  );
+  if (named) {
+    const title = entityTitle(named[2]);
+    return title && categoryNames[named[1]] ? `${categoryNames[named[1]]}-${title}` : null;
+  }
   const literal = expression.match(/^"([^"]+)"$/);
   if (literal) {
     return literal[1].endsWith('-')

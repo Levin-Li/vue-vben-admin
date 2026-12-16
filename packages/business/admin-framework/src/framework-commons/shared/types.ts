@@ -160,6 +160,8 @@ export interface CrudFieldConfig {
   loadOptions?: CrudOptionLoader;
   /** 表单租户变化时清除字段，候选由当前租户约束。 */
   tenantDependent?: boolean;
+  /** 查询组织树多选时，只提交明确勾选的节点。 */
+  orgCheckStrictly?: boolean;
   tenantLoadOptions?: (
     tenantId: string,
     keyword?: string,
@@ -179,6 +181,8 @@ export interface CrudFieldConfig {
     /** 金额单位；未指定时为“元”，显式空字符串可隐藏单位。 */
     unit?: string;
   };
+  /** 数值展示是否使用千分位；默认使用。 */
+  numberGrouping?: boolean;
   multiple?: boolean | ((formState: Record<string, any>) => boolean);
   maxUploadCount?: number | ((formState: Record<string, any>) => number);
   options?: SelectOption[];
@@ -194,6 +198,8 @@ export interface CrudFieldConfig {
   search?: boolean;
   searchOrder?: number;
   searchParamName?: string;
+  /** 成对时间控件提交的范围参数；仅在后端明确支持该参数时配置。 */
+  rangeQueryKey?: string;
   /** 后端排序字段；展示字段来自 join 或计算属性时显式声明。 */
   sortField?: string;
   showEmptyImage?: boolean;
@@ -453,6 +459,8 @@ export interface CrudApiService {
     record?: Record<string, any>,
   ) => Promise<any>;
   list?: (params?: any, options?: any) => Promise<any>;
+  /** 可选的导出读取入口；不提供时继续使用 list。 */
+  listForExport?: (params?: any) => Promise<any>;
   retrieve?: (params?: any, options?: any) => Promise<any>;
   update?: (data?: any, options?: any) => Promise<any>;
 }

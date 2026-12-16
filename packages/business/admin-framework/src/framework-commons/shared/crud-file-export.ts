@@ -6,6 +6,9 @@ export interface BuildExcelXlsxOptions<T extends Record<string, any>> {
   getFieldHeader: (field: CrudFieldConfig) => any;
   getFieldWidth?: (field: CrudFieldConfig) => number | undefined;
   records: T[];
+  cellStyles?: Array<Array<ExcelCellStyle | undefined>>;
+  headerRows?: string[][];
+  headerMerges?: {r:number;c:number;rows:number;cols:number}[];
   worksheetName?: string;
 }
 
@@ -14,20 +17,28 @@ const EXCEL_COLUMN_WIDTH_MIN = 1;
 
 export function escapeExcelXmlValue(value: any) {
   let xmlText = '';
+  const input = String(value ?? '');
 
-  for (const character of String(value ?? '')) {
+  // 保留回车和看似 OOXML 转义的原始文本，避免 Excel 回读时改变内容。
+  for (let index = 0; index < input.length;) {
+    const character = String.fromCodePoint(input.codePointAt(index) ?? 0);
     const codePoint = character.codePointAt(0) ?? 0;
 
-    if (
+    if (character === '_' && /^_x[0-9a-f]{4}_/i.test(input.slice(index, index + 7))) {
+      xmlText += '_x005F_';
+    } else if (codePoint === 13 || (codePoint < 32 && codePoint !== 9 && codePoint !== 10)
+      || codePoint === 65_534 || codePoint === 65_535) {
+      xmlText += `_x${codePoint.toString(16).toUpperCase().padStart(4, '0')}_`;
+    } else if (
       codePoint === 9 ||
       codePoint === 10 ||
-      codePoint === 13 ||
       (codePoint >= 32 &&
         (codePoint < 55_296 || codePoint > 57_343) &&
         (codePoint & 65_535) < 65_534)
     ) {
       xmlText += character;
     }
+    index += character.length;
   }
 
   return xmlText
@@ -171,6 +182,51 @@ function zipStoredXml(entries: Array<[string, string]>) {
   return archive;
 }
 
+export interface ExcelCellStyle {
+  color?:string; background?:string; bold?:boolean; icon?:string; bar?:number; fill?:string;
+}
+
+// 每种颜色、字体与填充只登记一次。数据条固定在导出时的比例，保留单元格文本精度。
+function excelStyles() {
+  const fonts=['<font><sz val="11"/><name val="Calibri"/></font>'];
+  const fills=['<fill><patternFill patternType="none"/></fill>','<fill><patternFill patternType="gray125"/></fill>'];
+  const xfs=['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'];
+  const indexes=new Map<string,number>();
+  function register(list:string[],xml:string) {
+    const old=indexes.get(xml);
+    if(old!==undefined)return old;
+    if(list.length>=60000)throw new Error('工作簿样式过多，请减少条件格式');
+    indexes.set(xml,list.length);
+    return list.push(xml)-1;
+  }
+  function rgb(color?:string) {
+    if(!color)return '';
+    if(!/^#[0-9a-f]{6}$/i.test(color))throw new Error('颜色格式无效');
+    return 'FF'+color.slice(1).toUpperCase();
+  }
+  function attr(p?:ExcelCellStyle) {
+    if(!p)return '';
+    const text=rgb(p.color),bg=rgb(p.background),bar=rgb(p.fill);
+    const font=text||p.bold?register(fonts,`<font>${p.bold?'<b/>':''}<sz val="11"/>${text?'<color rgb="'+text+'"/>':''}<name val="Calibri"/></font>`):0;
+    let fill=0;
+    if(bg||bar) {
+      const ratio=Math.min(100,Math.max(0,Math.round(p.bar??0)))/100;
+      const color=bar && ratio===1?bar:bg;
+      const stop=(pos:number,c:string)=>`<stop position="${pos}"><color rgb="${c}"/></stop>`;
+      const content=bar && ratio>0 && ratio<1 ?
+        `<gradientFill degree="0">${stop(0,bar)}${stop(ratio,bar)}${stop(ratio+0.0001,bg||'FFFFFFFF')}${stop(1,bg||'FFFFFFFF')}</gradientFill>` :
+        `<patternFill patternType="solid"><fgColor rgb="${color||'FFFFFFFF'}"/><bgColor indexed="64"/></patternFill>`;
+      fill=register(fills,`<fill>${content}</fill>`);
+    }
+    return ' s="'+register(xfs,`<xf numFmtId="0" fontId="${font}" fillId="${fill}" borderId="0" xfId="0" applyFont="1" applyFill="1"/>`)+'"';
+  }
+  function xml(){
+    const group=(key:string,items:string[])=>`<${key} count="${items.length}">${items.join('')}</${key}>`;
+    return `<?xml version="1.0" encoding="UTF-8"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${group('fonts',fonts)}${group('fills',fills)}<borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>${group('cellXfs',xfs)}<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  }
+  return {attr,xml};
+}
+
 // 单元格统一使用 inlineStr，避免证照号、长编号及公式样式文本被 Excel 改写。
 export function buildExcelXlsx<T extends Record<string, any>>({
   fields,
@@ -178,7 +234,7 @@ export function buildExcelXlsx<T extends Record<string, any>>({
   getFieldHeader,
   getFieldWidth,
   records,
-  worksheetName,
+  worksheetName, cellStyles, headerRows, headerMerges = [],
 }: BuildExcelXlsxOptions<T>) {
   if (fields.length > XLSX_COLUMN_LIMIT) {
     throw new Error('导出字段数超过 XLSX 工作表上限');
@@ -193,29 +249,45 @@ export function buildExcelXlsx<T extends Record<string, any>>({
         : `<col min="${index + 1}" max="${index + 1}" width="${width}" customWidth="1"/>`;
     })
     .join('');
-  const cell = (columnIndex: number, rowIndex: number, value: any) =>
-    `<c r="${getXlsxColumnName(columnIndex)}${rowIndex}" t="inlineStr"><is><t xml:space="preserve">${escapeExcelXmlValue(value)}</t></is></c>`;
-  const header = `<row r="1">${fields
-    .map((field, index) => cell(index, 1, getFieldHeader(field)))
-    .join('')}</row>`;
+  const styles=excelStyles();
+  const cell = (columnIndex: number, rowIndex: number, value: any, paint?:ExcelCellStyle) =>
+    `<c r="${getXlsxColumnName(columnIndex)}${rowIndex}"${styles.attr(paint)} t="inlineStr"><is><t xml:space="preserve">${escapeExcelXmlValue(paint?.icon?paint.icon+" "+String(value??""):value)}</t></is></c>`;
+  const labels = headerRows ?? [fields.map(field=>getFieldHeader(field))];
+  if (!labels.length || labels.some(row=>row.length!==fields.length) || labels.length+records.length>1048576)
+    throw new Error('导出表头宽度或工作表行数不合法');
+  const occupied = new Set<string>();
+  const merges = headerMerges.map(({r,c,rows,cols})=>{
+    if (![r,c,rows,cols].every(Number.isInteger) || r<0 || c<0 || rows<1 || cols<1 ||
+        r+rows>labels.length || c+cols>fields.length || rows*cols<2) throw new Error('导出表头合并范围不合法');
+    for(let i=r;i<r+rows;i++) for(let j=c;j<c+cols;j++) {
+      const id=[i,j].join();
+      if(occupied.has(id)) throw new Error('导出表头合并范围重叠');
+      occupied.add(id);
+    }
+    return `<mergeCell ref="${getXlsxColumnName(c)}${r+1}:${getXlsxColumnName(c+cols-1)}${r+rows}"/>`;
+  });
+  for(const {r,c} of headerMerges) occupied.delete([r,c].join());
+  const header = labels.map((row,r)=>`<row r="${r+1}">${row.map((value,c)=>
+    occupied.has([r,c].join())?'':cell(c,r+1,value)).join('')}</row>`).join('');
+  const mergeXml = merges.length ? `<mergeCells count="${merges.length}">${merges.join('')}</mergeCells>` : '';
   const rows = records
     .map(
       (record, recordIndex) =>
-        `<row r="${recordIndex + 2}">${fields
+        `<row r="${recordIndex + labels.length + 1}">${fields
           .map((field, index) =>
-            cell(index, recordIndex + 2, formatCellValue(field, record)),
+            cell(index, recordIndex + labels.length + 1, formatCellValue(field, record),cellStyles?.[recordIndex]?.[index]),
           )
           .join('')}</row>`,
     )
     .join('');
   const sheetName = escapeExcelXmlValue(getSafeWorksheetName(worksheetName));
   const worksheet = `<?xml version="1.0" encoding="UTF-8"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${columns ? `<cols>${columns}</cols>` : ''}<sheetData>${header}${rows}</sheetData></worksheet>`;
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${columns ? `<cols>${columns}</cols>` : ''}<sheetData>${header}${rows}</sheetData>${mergeXml}</worksheet>`;
 
   return zipStoredXml([
     [
       '[Content_Types].xml',
-      `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`,
+      `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>${cellStyles?'<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>':''}</Types>`,
     ],
     [
       '_rels/.rels',
@@ -227,8 +299,9 @@ export function buildExcelXlsx<T extends Record<string, any>>({
     ],
     [
       'xl/_rels/workbook.xml.rels',
-      `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
+      `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>${cellStyles?'<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>':''}</Relationships>`,
     ],
+    ...(cellStyles ? [['xl/styles.xml',styles.xml()] as [string,string]] : []),
     ['xl/worksheets/sheet1.xml', worksheet],
   ]);
 }

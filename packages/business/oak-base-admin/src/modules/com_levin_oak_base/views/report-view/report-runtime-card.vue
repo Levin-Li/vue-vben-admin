@@ -1,27 +1,72 @@
 <script setup lang="ts">
-import type { ReportComponentState, ReportRuntimePage } from './report-runtime';
+import type { UserOrgSelectorLoadOrgTree } from '@levin/admin-framework';
+import type { ReportComponentState, ReportRuntimePage, ReportFieldSelection } from './report-runtime';
 import { computed, h, ref } from 'vue';
 import { Card, CardContent, CardHeader, CardTitle } from '@vben-core/ui/shadcn';
 import { effectiveSpacing, reportSpacing } from '../report-center/report-spacing';
 import { UserOrgSelector } from '@levin/admin-framework';
-import { DatePicker, Input, Select, Spin, Table, Tooltip } from 'ant-design-vue';
+import { DatePicker, Input, Select, Spin, Table, Tooltip, message } from 'ant-design-vue';
 import { reportBackground } from './report-background';
+import type { PivotAxes } from '../../api/report-definition-management-service';
+import ReportPivotTable from './report-pivot-table.vue';
 import ReportChart from './report-chart.vue';
+import ReportDimensionSelector from './report-dimension-selector.vue';
 import ReportDecoration from './report-decoration.vue';
-import { formatReportNumber } from './report-number-format';
+import { css, evaluateFormats } from '../report-center/report-formats';
+import { formatReportCell, formatReportNumber } from './report-number-format';
 
 type Component = ReportRuntimePage['components'][number];
-const props = defineProps<{ component: Component; componentState?: ReportComponentState; localValues: Record<string, string>; layout: 'GRID' | 'CANVAS'; missingRequired: boolean; exportEnabled: boolean; spacingDefaults?: Component['spacing'] }>();
-const emit = defineEmits<{ refresh: [string]; export: [Component]; localChange: [string, string] }>();
+const props = defineProps<{ printing?:boolean; restoredPivot?:PivotAxes; paged?:boolean; diagnostics?:boolean; orgLoadApi?: UserOrgSelectorLoadOrgTree; component: Component; componentState?: ReportComponentState; localValues: Record<string, string>; selection?: ReportFieldSelection; layout: 'GRID' | 'CANVAS'; missingRequired: boolean; exportEnabled: boolean; spacingDefaults?: Component['spacing'] }>();
+const emit = defineEmits<{ print:[string]; pieChange:[string,number]; printPage:[string,{start:number;size:number;closed:string[]}]; layoutChange:[string,PivotAxes]; interact:[string,unknown[]]; cancelQuery:[string]; turn:[string,number,number,boolean?]; refresh: [string]; export: [Component,PivotAxes?]; localChange: [string, string]; selectionChange: [ReportFieldSelection] }>();
+const pivotAxes=ref<PivotAxes>();
 const openData = ref<boolean>();
+const selectionRevision = ref(0);
 const isDataOpen = computed(() => openData.value ?? Boolean(props.component.showTable));
 const result = computed(() => props.componentState?.result);
-const metric = computed(() => formatReportNumber(result.value?.rows[0]?.[0], props.component.formats?.[0]));
-const columns = computed(() => props.component.columns.map((title, index) => ({
+// 缺少可区分各组的维度时，同一横轴和系列无法对应多个数值，直接显示当前可见的原始行。
+const repeatedGroups = computed(() => {
+  const count = props.selection?.dimensions.length ?? 0;
+  if (count < 2 || !result.value) return false;
+  const seen = new Set<string>();
+  for (const row of result.value.rows) {
+    const key = JSON.stringify(row.slice(0, count));
+    if (seen.has(key)) return true;
+    seen.add(key);
+  }
+  return false;
+});
+const selectedFields = computed(() => {
+  if (!props.selection || !props.component.chartSelection) return undefined;
+  const candidates = [...props.component.chartSelection.dimensions, ...props.component.chartSelection.metrics];
+  return [...props.selection.dimensions, ...props.selection.metrics].map((id) => candidates.find((field) => field.id === id)).filter((field): field is NonNullable<typeof field> => !!field);
+});
+const titles = computed(() => selectedFields.value?.map((field) => field.title) ?? props.component.columns);
+const formats = computed(() => selectedFields.value?.map((field) => field.format) ?? props.component.formats);
+const styles=computed(()=>result.value?.rows.map(row=>evaluateFormats(props.component.formatRules,result.value?.outputFieldIds,row))??[]);
+const metric = computed(() => {
+  const display=formatReportNumber(result.value?.rows[0]?.[0], formats.value?.[0]);
+  return {...display,text:(styles.value[0]?.[0]?.icon||'')+display.text};
+});
+const actions=computed(()=>props.component.interactions??[]);
+const actionLabel=computed(()=>actions.value.some(a=>a.mode==='DRILL')?'查看明细':'联动筛选');
+const indexes=computed(()=>actions.value.map(a=>result.value?.outputFieldIds?.indexOf(a.fieldId)??-1));
+function pick(row:unknown[]) {
+  if(actions.value.length && result.value && !props.componentState?.loading)emit('interact',props.component.id,row);
+}
+const columns = computed(() => titles.value.map((title, index) => ({
   title, dataIndex: `c${index}`, key: `c${index}`,
-  customRender: ({ text }: { text: unknown }) => {
-    const display = formatReportNumber(text, props.component.formats?.[index]);
-    return display.hint ? h(Tooltip, { title: display.hint }, () => h('span', display.text)) : display.text;
+  customCell: (record:{key:number})=>({style:css(styles.value[record.key]?.[index])}),
+  customRender: ({ text, record }: { text: unknown; record:{key:number} }) => {
+    const display = formatReportCell(text, formats.value?.[index]);
+    const paint=styles.value[record?.key]?.[index];
+    if(paint?.icon)display.text=paint.icon+' '+display.text;
+    if(actions.value.length && text!=null && result.value?.rows[record?.key]) {
+      const row=result.value.rows[record.key]!;
+      if(indexes.value.every(i=>i>=0 && row[i]!=null && String(row[i]).trim()))
+        return h('button',{type:'button',class:'text-primary underline',style:{color:paint?.color},title:actionLabel.value,onClick:()=>pick(row)},display.text);
+    }
+    const content = () => h('span', { style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } }, display.text);
+    return display.hint ? h(Tooltip, { title: display.hint }, content) : content();
   },
 })));
 const rows = computed(() => (result.value?.rows || []).map((row, index) => ({
@@ -39,41 +84,85 @@ function rangeValue(key: string): [string, string] | undefined {
   const values = props.localValues[key]?.split('/');
   return values?.length === 2 && values[0] && values[1] ? [values[0], values[1]] : undefined;
 }
+function changeDimensions(value: string | string[]) {
+  if (!props.selection) return;
+  const dimensions = Array.isArray(value) ? value : [value];
+  if (props.component.chartSelection?.requiredFields?.some((id) => props.selection!.dimensions.includes(id) && !dimensions.includes(id))) {
+    selectionRevision.value += 1; message.warning('排行排序字段必须保留'); return;
+  }
+  if (!dimensions.length) { selectionRevision.value += 1; message.warning('请至少选择一个维度'); return; }
+  if (dimensions.some((id) => props.selection!.metrics.includes(id))) return;
+  emit('selectionChange', { dimensions, metrics: [...props.selection.metrics] });
+}
+function changeMetrics(value: string | string[]) {
+  if (!props.selection) return;
+  const metrics = Array.isArray(value) ? value : [value];
+  if (props.component.chartSelection?.requiredFields?.some((id) => props.selection!.metrics.includes(id) && !metrics.includes(id))) {
+    selectionRevision.value += 1; message.warning('排行排序字段必须保留'); return;
+  }
+  if (!metrics.length) { selectionRevision.value += 1; message.warning('请至少选择一个指标'); return; }
+  if (metrics.some((id) => props.selection!.dimensions.includes(id))) return;
+  emit('selectionChange', { dimensions: [...props.selection.dimensions], metrics });
+}
 </script>
 
 <template>
   <Card class="report-card" :class="[`report-tone-${(component.tone || 'NEUTRAL').toLowerCase()}`, { 'report-card-auto': layout === 'GRID' && component.heightMode !== 'FIXED' }]" :style="{ ...reportBackground(component.background, true), ...reportSpacing(effectiveSpacing(spacingDefaults, component.spacing)), height: fixedHeight, '--report-title-size': `${component.titleSize || 16}px` }">
     <CardHeader v-if="component.type !== 'DECORATION'" class="report-card-header" :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined">
       <CardTitle class="report-card-title">{{ component.title }}</CardTitle>
-      <div v-if="component.localParameters?.length" class="report-local-parameters" aria-label="图表筛选条件">
+      <div v-if="!component.outputRestricted && component.chartSelection && selection" class="report-local-parameters" aria-label="图表维度和指标">
+        <div class="dimension-setting"><span>维度</span><ReportDimensionSelector :key="`dimension-${selectionRevision}`" :options="component.chartSelection.dimensions.filter((item) => !selection!.metrics.includes(item.id))" :selected="selection.dimensions" :multiple="component.chartSelection.multiDimension" :control-id="`report-dimensions-${component.id}`" @change="changeDimensions" /></div>
+        <label><span>指标</span><Select :key="`metric-${selectionRevision}`" :mode="component.type === 'PIE' ? undefined : 'multiple'" :value="component.type === 'PIE' ? selection.metrics[0] : selection.metrics" :options="component.chartSelection.metrics.filter((item) => !selection!.dimensions.includes(item.id)).map((item) => ({ value: item.id, label: item.title }))" aria-label="选择指标" @change="(value) => changeMetrics(value as string | string[])" /></label>
+        <span v-if="component.chartSelection.requiredFields?.length" class="report-ranking-hint">排行排序字段必须保留</span>
+      </div>
+      <div v-if="!component.outputRestricted && component.localParameters?.length" class="report-local-parameters" aria-label="图表筛选条件">
         <label v-for="parameter in component.localParameters" :key="parameter.key"><span>{{ parameter.title || parameter.key }}{{ parameter.required ? ' *' : '' }}</span>
-          <UserOrgSelector v-if="parameter.type === 'ORGANIZATION'" :model-value="localValues[parameter.key] || undefined" :selectable-types="['org']" :max-select-count="1" value-mode="id" @update:model-value="(value: unknown) => emit('localChange', parameter.key, typeof value === 'string' ? value : '')" />
+          <UserOrgSelector v-if="parameter.type === 'ORGANIZATION'" :org-load-api="orgLoadApi" :load-on-initial-value="true" :aria-label="parameter.title || parameter.key" :model-value="localValues[parameter.key] || undefined" :selectable-types="['org']" :max-select-count="1" value-mode="id" @update:model-value="(value: unknown) => emit('localChange', parameter.key, typeof value === 'string' ? value : '')" />
           <Select v-else-if="parameter.type === 'ENUM' || parameter.type === 'TIME_GRAIN' || parameter.type === 'BOOLEAN'" :value="localValues[parameter.key] || (parameter.type === 'TIME_GRAIN' ? 'DAY' : '')" :options="parameter.type === 'BOOLEAN' ? [{ label: '全部', value: '' }, { label: '是', value: 'true' }, { label: '否', value: 'false' }] : parameter.type === 'ENUM' ? [{ label: '全部', value: '' }, ...(parameter.choices || [])] : parameter.choices || []" :aria-label="parameter.title || parameter.key" @change="(value) => emit('localChange', parameter.key, String(value))" />
           <DatePicker.RangePicker v-else-if="parameter.type === 'DATE_RANGE' || parameter.type === 'DATETIME_RANGE'" :value="rangeValue(parameter.key)" :show-time="parameter.type === 'DATETIME_RANGE'" :value-format="parameter.type === 'DATE_RANGE' ? 'YYYY-MM-DD' : 'YYYY-MM-DDTHH:mm:ss'" :aria-label="parameter.title || parameter.key" @change="(value) => emit('localChange', parameter.key, Array.isArray(value) && value.length === 2 && value.every((item) => typeof item === 'string' && item) ? `${value[0]}/${value[1]}` : '')" />
           <DatePicker v-else-if="parameter.type === 'DATE' || parameter.type === 'DATETIME'" :value="localValues[parameter.key] || undefined" :show-time="parameter.type === 'DATETIME'" :value-format="parameter.type === 'DATE' ? 'YYYY-MM-DD' : 'YYYY-MM-DDTHH:mm:ss'" :aria-label="parameter.title || parameter.key" @change="(value) => emit('localChange', parameter.key, typeof value === 'string' ? value : '')" />
           <Input v-else :type="parameter.type === 'NUMBER' ? 'number' : 'text'" :value="localValues[parameter.key] || ''" :maxlength="256" :aria-label="parameter.title || parameter.key" @change="emit('localChange', parameter.key, ($event.target as HTMLInputElement).value)" />
         </label>
       </div>
-    <div class="report-card-actions">
-      <button v-if="component.type !== 'TABLE' && component.type !== 'METRIC'" type="button" class="report-icon-button" :title="isDataOpen ? '收起数据' : '查看数据'" :aria-label="`${isDataOpen ? '收起' : '查看'}${component.title}数据`" :aria-expanded="isDataOpen" :disabled="!result" @click="openData = !isDataOpen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M10 10v9" /></svg></button>
+    <div v-if="!component.outputRestricted" class="report-card-actions">
+      <button v-if="!repeatedGroups && component.type !== 'TABLE' && component.type !== 'METRIC'" type="button" class="report-icon-button" :title="isDataOpen ? '收起数据' : '查看数据'" :aria-label="`${isDataOpen ? '收起' : '查看'}${component.title}数据`" :aria-expanded="isDataOpen" :disabled="!result" @click="openData = !isDataOpen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M10 10v9" /></svg></button>
       <button type="button" class="report-icon-button" title="刷新" :aria-label="`刷新${component.title}`" :disabled="missingRequired || componentState?.loading" @click="emit('refresh', component.id)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.6 9a7 7 0 0 1 11.7-2L20 12M4 12l2.7 5A7 7 0 0 0 18.4 15" /></svg></button>
-      <button v-if="exportEnabled" type="button" class="report-icon-button" title="导出" :aria-label="`导出${component.title}`" :disabled="missingRequired || componentState?.missingRequired" @click="emit('export', component)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 17v3h14v-3" /></svg></button>
+      <button v-if="printing && exportEnabled" type="button" class="report-icon-button" :aria-label="'打印'+component.title" title="打印 / PDF" :disabled="!result||componentState?.loading" @click="emit('print',component.id)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11h1"/></svg></button>
+      <button v-if="exportEnabled" type="button" class="report-icon-button" title="导出" :aria-label="`导出${component.title}`" :disabled="missingRequired || componentState?.missingRequired || (result?.pivot && componentState?.loading)" @click="result?.pivot ? emit('export', component,pivotAxes) : emit('export',component)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 17v3h14v-3" /></svg></button>
     </div>
+      <button v-if="paged && componentState?.loading" type="button" class="text-primary" @click="emit('cancelQuery', component.id)">取消查询</button>
+      <span v-if="result?.stats" class="text-muted-foreground text-xs">{{result.stats.elapsedMs}} ms · {{result.pivot ? (result.pivot.levels[0]?.values.length ?? 0) + ' 个分组' : result.rows.length + ' 行'}}{{result.stats.reused?' · 已复用':''}}</span>
+      <button v-if="diagnostics && result?.stats" type="button" class="text-primary" @click="emit('turn',component.id,result.stats.pageIndex,result.stats.pageSize,true)">诊断</button>
     </CardHeader>
     <CardContent :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined">
     <ReportDecoration v-if="component.type === 'DECORATION'" :decoration="component.decoration" />
+    <div v-else-if="component.outputRestricted" role="status" class="text-muted-foreground p-3">{{ component.type === 'TABLE' ? '没有可查看的表格字段' : '无权查看此图表所需的字段' }}</div>
     <Spin v-else :spinning="componentState?.loading || false">
-      <div v-if="componentState?.versionMismatch" role="alert" class="text-destructive p-3">报表已更新，请重新打开报表。</div>
-      <div v-else-if="componentState?.error" role="alert" class="text-destructive p-3">报表加载失败或无权访问</div>
-      <div v-else-if="componentState?.missingRequired" role="status" class="text-muted-foreground p-3">请选择该图表的必填条件</div>
+      <div v-if="componentState?.cancelled" role="status">查询已取消</div>
+      <div v-else-if="componentState?.versionMismatch" role="alert" class="text-destructive p-3">报表已更新，请重新打开报表。</div>
+      <div v-else-if="componentState?.error" role="alert" class="text-destructive p-3">{{componentState.hint||'报表加载失败或无权访问'}}</div>
+      <div v-else-if="componentState?.missingRequired" role="status" class="text-muted-foreground p-3">{{componentState.hint||'请选择该图表的必填条件'}}</div>
       <template v-else-if="result">
-        <div v-if="component.type === 'METRIC'" class="report-metric"><Tooltip v-if="metric.hint" :title="metric.hint"><span>{{ metric.text }}</span></Tooltip><span v-else>{{ metric.text }}</span></div>
+        <div v-if="actions.length" class="report-hint">{{indexes.includes(-1)?'请切回已配置的分组字段':'点击分组数据可'+actionLabel+(actions.some(a=>a.mode==='DRILL') && actions.some(a=>a.mode==='LINK')?'并联动筛选':'')}}</div>
+        <ReportPivotTable @print-page="emit('printPage',component.id,$event)" v-if="result.pivot" :rules="component.formatRules" :output-ids="result.outputFieldIds" :action-indexes="indexes" :action-label="actionLabel" @pick="pick" :data="result.pivot" :titles="titles" :formats="formats"  :restored="restoredPivot" @change="pivotAxes=$event; if(result.pivot.interactive) emit('layoutChange',component.id,$event)" />
+        <div v-else-if="component.type === 'METRIC'" class="report-metric" :style="css(styles[0]?.[0])"><Tooltip v-if="metric.hint" :title="metric.hint"><span>{{ metric.text }}</span></Tooltip><span v-else>{{ metric.text }}</span></div>
         <template v-else>
-          <ReportChart v-if="component.type === 'BAR' || component.type === 'LINE' || component.type === 'PIE'" :type="component.type" :columns="component.columns" :formats="component.formats" :rows="result.rows" :height="chartHeight" />
-          <div v-if="component.type !== 'TABLE' && isDataOpen" class="report-data-details"><Table :columns="columns" :data-source="rows" :pagination="false" size="small" :scroll="{ x: true }" /></div>
+          <div v-if="repeatedGroups" role="status" class="report-hint">当前维度组合有重复，已按原分组显示数据。</div>
+          <ReportChart @pie-change="emit('pieChange',component.id,$event)" :paints="styles" @pick="pick" v-else-if="component.type === 'BAR' || component.type === 'LINE' || component.type === 'PIE'" :type="component.type" :columns="titles" :formats="formats" :dimension-count="selection?.dimensions.length || 1" :rows="result.rows" :height="chartHeight" />
+          <div v-if="component.type !== 'TABLE' && (repeatedGroups || isDataOpen)" class="report-data-details"><Table :columns="columns" :data-source="rows" :pagination="false" size="small" :scroll="{ x: true }" /></div>
           <Table v-if="component.type === 'TABLE'" :columns="columns" :data-source="rows" :pagination="false" size="small" :scroll="{ x: true }" />
         </template>
-        <div v-if="result.hasMore" class="report-hint">结果已按配置限制显示数量</div>
+        <div v-if="!result.pivot && result.stats && component.type==='TABLE'" class="flex flex-wrap items-center justify-end gap-3 pt-2 text-sm">
+          <span>共 {{result.stats.total}} 条</span>
+          <select aria-label="每页条数" class="bg-background rounded border" :value="result.stats.pageSize" @change="e=>emit('turn',component.id,1,Number((e.target as HTMLSelectElement).value))"><option v-for="n in [10,20,50,100]" :key="n" :value="n">每页 {{n}} 条</option></select>
+          <button type="button" :disabled="result.stats.pageIndex<=1" @click="emit('turn',component.id,result.stats.pageIndex-1,result.stats.pageSize)">上一页</button>
+          <input aria-label="跳转页码" class="bg-background w-16 rounded border text-center" type="number" min="1" :max="Math.max(1,Math.ceil(result.stats.total/result.stats.pageSize))" :value="result.stats.pageIndex"
+            @change="e=>emit('turn',component.id,Math.min(Math.max(1,Math.ceil(result!.stats!.total/result!.stats!.pageSize)),Math.max(1,Math.floor(Number((e.target as HTMLInputElement).value)))),result!.stats!.pageSize)" />
+          <span>/ {{ Math.max(1,Math.ceil(result.stats.total/result.stats.pageSize)) }}</span>
+          <button type="button" :disabled="!result.hasMore" @click="emit('turn',component.id,result.stats.pageIndex+1,result.stats.pageSize)">下一页</button>
+        </div>
+        <div v-else-if="result.hasMore" class="report-hint">结果已按配置限制显示数量</div>
+        <div v-for="note in result.stats?.diagnostics" :key="note" class="text-muted-foreground text-xs">{{note}}</div>
       </template>
     </Spin>
     </CardContent>
@@ -90,6 +179,8 @@ function rangeValue(key: string): [string, string] | undefined {
 .report-local-parameters :deep(.ant-select), .report-local-parameters :deep(.ant-picker), .report-local-parameters :deep(input) { min-width: 7.5rem; }
 .report-card-actions { display: flex; gap: 0.25rem; margin-left: auto; }
 .report-icon-button { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border: 0; border-radius: 0.25rem; background: transparent; color: #6258eb; cursor: pointer; opacity: 0; }
+.dimension-setting { display: flex; align-items: center; flex-wrap: wrap; gap: 0.375rem; font-size: 0.75rem; }
+.report-ranking-hint { color: hsl(var(--muted-foreground)); font-size: 0.75rem; }
 .report-card:hover .report-icon-button, .report-card:focus-within .report-icon-button, .report-icon-button[aria-expanded='true'] { opacity: 1; }
 @media (hover: none) { .report-icon-button { opacity: 1; } }
 .report-icon-button:hover, .report-icon-button:focus-visible, .report-icon-button[aria-expanded='true'] { background: rgb(98 88 235 / 12%); }
@@ -98,9 +189,9 @@ function rangeValue(key: string): [string, string] | undefined {
 .report-tone-lavender { background: linear-gradient(115deg, #eef5ff 0%, #fff 55%, #f5efff 100%); border-color: #d7d0ff; }
 .report-tone-rose { background: linear-gradient(115deg, #fff1f1 0%, #fff 64%, #f9f5ff 100%); border-color: #f2dfe5; }
 .report-tone-amber { background: linear-gradient(115deg, #fff7e6 0%, #fff 65%, #f6fbfb 100%); border-color: #f4dfb7; }
-:global(.dark) .report-tone-lavender, :global(.dark) .report-tone-rose, :global(.dark) .report-tone-amber { background: hsl(var(--card)); border-color: hsl(var(--border)); }
-:global(.dark) .report-card-title { color: #b5acff; }
-.report-metric { font-size: 2.25rem; font-weight: 600; letter-spacing: -0.03em; }
+.dark .report-tone-lavender, .dark .report-tone-rose, .dark .report-tone-amber { background: hsl(var(--card)); border-color: hsl(var(--border)); }
+.dark .report-card-title { color: #b5acff; }
+.report-metric { font-size: 2.25rem; font-weight: 600; letter-spacing: -0.03em; white-space: pre-wrap; overflow-wrap: anywhere; }
 .report-data-details, .report-hint { margin-top: 0.5rem; }
 .report-hint { color: hsl(var(--muted-foreground)); font-size: 0.75rem; }
 </style>

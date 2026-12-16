@@ -19,6 +19,16 @@ describe('报表图表', () => {
     chart.renderEcharts.mockResolvedValue(null);
   });
 
+  it('柱图保留空分类和普通分类的原始数量', async () => {
+    const wrapper = mount(ReportChart, { props: { type: 'BAR', columns: ['分组', '数量'], rows: [['甲', 3], [null, 2]] } });
+    await flushPromises();
+    const option = chart.renderEcharts.mock.calls.at(-1)?.[0];
+    expect(option.xAxis.data).toEqual(['甲', '（空）']);
+    expect(option.series[0].data).toEqual([3, 2]);
+    expect(wrapper.text()).not.toContain('分类数据不适合绘制图表');
+    wrapper.unmount();
+  });
+
   it('饼图可切换数值指标，悬停使用所选指标的原始数据', async () => {
     const wrapper = mount(ReportChart, { props: { type: 'PIE', columns: ['分类', '收入', '数量'], rows: [['甲', 12, 3], ['乙', 8, 5]] } });
     await flushPromises();
@@ -39,6 +49,19 @@ describe('报表图表', () => {
     expect(option.series.map((item: { name: string }) => item.name)).toEqual(['收入', '数量']);
     expect(option.legend.type).toBe('scroll');
     expect(wrapper.find('.report-chart-metrics').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('多维曲线按用户和指标分系列，悬停保留原始精度', async () => {
+    const wrapper = mount(ReportChart, { props: { type: 'LINE', dimensionCount: 2,
+      columns: ['日期', '用户', '收入', '数量'], rows: [['周一', '甲', '120000123.45', 2], ['周一', '乙', '8', 1], ['周二', '甲', '9', 3]],
+      formats: [{ kind: 'PLAIN' }, { kind: 'PLAIN' }, { kind: 'MONEY' }, { kind: 'QUANTITY' }] } });
+    await flushPromises();
+    const option = chart.renderEcharts.mock.calls.at(-1)?.[0];
+    expect(option.xAxis.data).toEqual(['周一', '周二']);
+    expect(option.series.map((item: { name: string }) => item.name)).toEqual(['甲 · 收入', '甲 · 数量', '乙 · 收入', '乙 · 数量']);
+    expect(option.series[2].data).toEqual([8, null]);
+    expect(option.tooltip.formatter([{ dataIndex: 0, seriesIndex: 0, axisValueLabel: '周一', seriesName: '甲 · 收入' }])).toContain('1亿2000万0123.45元');
     wrapper.unmount();
   });
 
@@ -167,4 +190,26 @@ describe('报表图表', () => {
     expect(option?.tooltip?.formatter({ dataIndex: 0, seriesIndex: 0, name: '甲' })).toContain('数量: 1e308');
     wrapper.unmount();
   });
+});
+
+it('多维图形按系列及分类找到原始行，不依赖拼接标签',async()=>{
+ const on=vi.fn();
+ chart.renderEcharts.mockResolvedValueOnce({on,off:vi.fn()});
+ const rows=[['甲','东',2],['乙','西',4],['甲','西',9]];
+ const wrapper=mount(ReportChart,{props:{type:'BAR',dimensionCount:2,columns:['区域','组别','人数'],rows}});
+ await flushPromises();
+ on.mock.calls[0]![1]({componentType:'series',seriesIndex:1,dataIndex:0});
+ expect(wrapper.emitted('pick')).toEqual([[rows[2]]]);
+ wrapper.unmount();
+});
+
+it('饼图将命中指标的颜色和图标应用到对应扇区',async()=>{
+ chart.renderEcharts.mockResolvedValueOnce(null);
+ const wrapper=mount(ReportChart,{props:{type:'PIE',columns:['区域','总额'],rows:[['甲',50],['乙',20]],paints:[[undefined,{color:'#cc0000',bold:true,icon:'★'}],[]]}});
+ await flushPromises();
+ const items=chart.renderEcharts.mock.calls.at(-1)?.[0].series[0].data;
+ expect(items[0].itemStyle.color).toBe('#cc0000');
+ expect(items[0].label.formatter(items[0])).toBe('★甲 50');
+ expect(items[1].itemStyle).toBeUndefined();
+ wrapper.unmount();
 });

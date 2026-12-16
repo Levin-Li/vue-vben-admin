@@ -51,6 +51,19 @@ function value(row: JoinedRow, field: { source: string; name: string }) {
   return row[field.source]?.[field.name];
 }
 
+/** 仅用于 5190 固定虚构样本：所有样本视为已处于允许范围，附加条件不模拟生产授权。 */
+function demoScopeAllows(dataset: ReportPageDesign['datasets'][number], source: string, row: SampleRow) {
+  const conditions = (dataset.scopeConditions || []).filter((condition) => condition.source === source && condition.enabled);
+  return conditions.every((condition) => {
+    if (condition.kind === 'TENANT') return (row.tenantId ?? 'demo-tenant') === 'demo-tenant';
+    if (condition.kind === 'ORGANIZATION') {
+      const organization = source === 'organizations' || source === 'parentOrganizations' ? row.id : row.orgId;
+      return organization === 'north';
+    }
+    return false;
+  });
+}
+
 function bucket(row: JoinedRow, field: ReportDatasetField, bindings: Record<string, string>, parameters: Readonly<Record<string, string>>) {
   const raw = value(row, field);
   const grain = field.grain || (field.grainParameter ? parameters[bindings[field.grainParameter] || ''] : undefined);
@@ -61,18 +74,35 @@ function bucket(row: JoinedRow, field: ReportDatasetField, bindings: Record<stri
 
 /** 根据已应用的声明式配置执行固定样本查询。 */
 export function queryDemoDataset(design: ReportPageDesign, catalog: ReportSourceCatalog, componentId: string,
-                                 parameters: Readonly<Record<string, string>>) {
+                                 parameters: Readonly<Record<string, string>>, selection?: { dimensions: string[]; metrics: string[] }) {
   const component = design.components.find((item) => item.id === componentId);
   const dataset = design.datasets.find((item) => item.id === component?.dataset);
   if (!component || !dataset || !sources[dataset.root]) throw new Error('示例数据集不可用');
-  let rows: JoinedRow[] = sources[dataset.root]!.map((item) => ({ [dataset.root]: item }));
+  const config = component.chartSelection;
+  if (selection && !config) throw new Error('示例图表不支持字段切换');
+  const picked = config ? selection || { dimensions: config.defaultDimensions, metrics: config.defaultMetrics } : undefined;
+  if (picked && (!picked.dimensions.length || !picked.metrics.length || (!config!.multiDimension && picked.dimensions.length !== 1)
+    || (component.type === 'PIE' && picked.metrics.length !== 1)
+    || new Set([...picked.dimensions, ...picked.metrics]).size !== picked.dimensions.length + picked.metrics.length
+    || picked.dimensions.some((id) => !config!.dimensionCandidates.includes(id))
+    || picked.metrics.some((id) => !config!.metricCandidates.includes(id)))) throw new Error('示例图表字段不可用');
+  const queryFields = picked ? [...picked.dimensions, ...picked.metrics].map((id) => {
+    const field = dataset.fields.find((item) => item.fieldId === id);
+    if (!field) throw new Error('示例图表字段不可用');
+    return field;
+  }) : dataset.fields;
+  if (picked && dataset.limit && dataset.fields.some((field) => field.sort && !queryFields.includes(field))) throw new Error('示例排行必须保留排序字段');
+  let rows: JoinedRow[] = sources[dataset.root]!.filter((item) => demoScopeAllows(dataset, dataset.root, item))
+    .map((item) => ({ [dataset.root]: item }));
   for (const id of dataset.relations) {
     const relation = catalog.relations.find((item) => item.id === id);
     const right = relation && sources[relation.rightSource];
     if (!relation || !right) throw new Error('示例关联不可用');
     rows = rows.flatMap((row) => {
       const leftValue = row[relation.leftSource]?.[relation.leftField];
-      const matches = leftValue === undefined ? [] : right.filter((item) => item[relation.rightField] !== undefined && leftValue === item[relation.rightField]);
+      // 右侧额外条件在连接匹配时应用，左连接没有匹配时仍保留左行。
+      const matches = leftValue === undefined ? [] : right.filter((item) => demoScopeAllows(dataset, relation.rightSource, item)
+        && item[relation.rightField] !== undefined && leftValue === item[relation.rightField]);
       if (!matches.length && dataset.leftRelations?.includes(id)) return [{ ...row, [relation.rightSource]: {} }];
       return matches.map((item) => ({ ...row, [relation.rightSource]: item }));
     });
@@ -101,18 +131,18 @@ export function queryDemoDataset(design: ReportPageDesign, catalog: ReportSource
       return false;
     });
   }
-  const aggregated = dataset.fields.some((field) => field.aggregation !== 'NONE');
+  const aggregated = queryFields.some((field) => field.aggregation !== 'NONE');
   let output: unknown[][];
-  if (!aggregated) output = rows.map((row) => dataset.fields.map((field) => bucket(row, field, component.bindings, parameters)));
+  if (!aggregated) output = rows.map((row) => queryFields.map((field) => bucket(row, field, component.bindings, parameters)));
   else {
     const groups = new Map<string, JoinedRow[]>();
     for (const row of rows) {
-      const key = JSON.stringify(dataset.fields.filter((field) => field.aggregation === 'NONE')
+      const key = JSON.stringify(queryFields.filter((field) => field.aggregation === 'NONE')
         .map((field) => bucket(row, field, component.bindings, parameters)));
       const group = groups.get(key) || []; group.push(row); groups.set(key, group);
     }
-    if (rows.length === 0 && dataset.fields.every((field) => field.aggregation !== 'NONE')) groups.set('[]', []);
-    output = [...groups.values()].map((group) => dataset.fields.map((field) => {
+    if (rows.length === 0 && queryFields.every((field) => field.aggregation !== 'NONE')) groups.set('[]', []);
+    output = [...groups.values()].map((group) => queryFields.map((field) => {
       if (field.aggregation === 'NONE') return group[0] ? bucket(group[0], field, component.bindings, parameters) : null;
       let values = group.map((row) => value(row, field)).filter((item) => item !== undefined);
       if (dataset.aggregationMode === 'FACT_DISTINCT') {
@@ -137,7 +167,11 @@ export function queryDemoDataset(design: ReportPageDesign, catalog: ReportSource
       return field.aggregation === 'MIN' ? sorted[0] : sorted.at(-1);
     }));
   }
-  const sorts = dataset.fields.flatMap((field, index) => field.sort ? [{ index, direction: field.sort === 'ASC' ? 1 : -1 }] : []);
+  // 排序优先级来自数据集原定义，不能因图表字段显示顺序改变。
+  const sorts = dataset.fields.flatMap((field) => {
+    const index = queryFields.indexOf(field);
+    return field.sort && index >= 0 ? [{ index, direction: field.sort === 'ASC' ? 1 : -1 }] : [];
+  });
   if (sorts.length) output.sort((a, b) => {
     for (const sort of sorts) {
       const left = a[sort.index], right = b[sort.index];
@@ -146,17 +180,25 @@ export function queryDemoDataset(design: ReportPageDesign, catalog: ReportSource
       if (right == null) return -1;
       return (left < right ? -1 : 1) * sort.direction;
     }
+    if (picked) for (const field of dataset.fields) {
+      const index = queryFields.indexOf(field); if (index < 0 || field.sort) continue;
+      const left = a[index], right = b[index];
+      if (left === right) continue;
+      if (left == null) return 1;
+      if (right == null) return -1;
+      return left < right ? -1 : 1;
+    }
     return 0;
   });
   output = output.map((row) => row.map((item, index) => {
-    const field = dataset.fields[index];
+    const field = queryFields[index];
     const metadata = field && catalog.sources.find((source) => source.id === field.source)?.fields.find((entry) => entry.id === field.name);
     if (!field || field.aggregation !== 'NONE' || metadata?.type !== 'ENUM' || item == null) return item;
     const choice = metadata.choices?.find((entry) => entry.value === item);
     if (!choice) throw new Error('示例枚举值不可用');
     return choice.label;
   }));
-  const indexes = component.selectedFields?.map((id) => {
+  const indexes = picked ? undefined : component.selectedFields?.map((id) => {
     const index = dataset.fields.findIndex((field) => field.fieldId === id);
     if (index < 0) throw new Error('示例图表字段不可用');
     return index;

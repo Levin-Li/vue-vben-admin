@@ -7,6 +7,7 @@ export type SearchFieldItem =
       key: string;
       kind: 'range';
       label: string;
+      queryKey?: string;
       startKey: string;
     }
   | { field: CrudFieldConfig; key: string; kind: 'field' };
@@ -118,12 +119,15 @@ export function buildCrudQueryItems(
           : field.key;
         const label = getRangeBaseLabel(field.label || partnerField.label);
 
+        const queryKey = field.rangeQueryKey && field.rangeQueryKey === partnerField.rangeQueryKey
+          ? field.rangeQueryKey : undefined;
         items.push({
           endKey,
           format: field.type as 'date' | 'datetime' | 'time',
           key: `${startKey}__${endKey}`,
           kind: 'range',
           label,
+          ...(queryKey ? { queryKey } : {}),
           startKey,
         });
 
@@ -142,4 +146,31 @@ export function buildCrudQueryItems(
   }
 
   return items;
+}
+
+/** 范围参数保留 ISO 日期中的连字符；空端点表示单侧范围。 */
+export function serializeCrudBetweenRange(value: unknown): string | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const [start, end] = value.map((part) => typeof part === 'string' ? part : '');
+  if (!start && !end) return undefined;
+  return `${start || ''},${end || ''}`;
+}
+
+/** 将拆开的范围端点转换为控制器声明的范围参数。调用前后均需校验输入权限。 */
+export function normalizeCrudBetweenParams(
+  params: Record<string, unknown>,
+  fields: CrudFieldConfig[],
+): void {
+  for (const item of buildCrudQueryItems(fields)) {
+    if (item.kind !== 'range' || !item.queryKey) continue;
+    const start = params[item.startKey];
+    const end = params[item.endKey];
+    const between = serializeCrudBetweenRange([start, end]);
+    if (between === undefined) continue;
+    if (params[item.queryKey] !== undefined)
+      throw new Error('查询时间范围不能与独立起止条件同时设置');
+    params[item.queryKey] = between;
+    delete params[item.startKey];
+    delete params[item.endKey];
+  }
 }

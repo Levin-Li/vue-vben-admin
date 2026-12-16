@@ -13,9 +13,13 @@ vi.mock('@levin/admin-framework/framework-commons/shared/crud-file-export', () =
   buildExcelXlsx: excel.build, downloadExcelXlsx: excel.download,
 }));
 
+const byTenant = vi.hoisted(() => vi.fn());
+vi.mock('@levin/admin-framework/framework-commons/app/api/rbac-service', () => ({
+  rbacService: { fetchAuthorizedOrgTreeByTenant: byTenant },
+}));
 vi.mock('@levin/admin-framework', () => ({
   UserOrgSelector: {
-    props: ['modelValue'],
+    name: 'UserOrgSelector', props: ['modelValue', 'orgLoadApi', 'loadOnInitialValue'],
     emits: ['update:modelValue'],
     template:
       "<button data-org @click=\"$emit('update:modelValue', 'org-1')\">选择组织</button>",
@@ -90,6 +94,101 @@ const stubs = {
 };
 
 describe('报表运行页面', () => {
+  it('只在缺少必要字段的图表中展示权限提示', async () => {
+    const restricted: ReportRuntimePage = { ...page, parameters: [], components: [
+      { ...page.components[0]!, type: 'LINE', outputRestricted: true, parameterKeys: [] },
+      { ...page.components[1]!, parameterKeys: [] },
+    ] };
+    const query = vi.fn(async () => ({ rows: [['正常数据']], hasMore: false }));
+    const wrapper = mount(ReportRuntimeView, { props: { page: restricted, query, contextKey: 'user' }, global: { stubs } });
+    await flushPromises();
+    expect(wrapper.text()).toContain('无权查看此图表所需的字段');
+    expect(wrapper.text()).toContain('正常数据');
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query).toHaveBeenCalledWith('two', {});
+    wrapper.unmount();
+  });
+  it('占位提示模式为没有占位能力的时间粒度保留可见标题', () => {
+    const configured: ReportRuntimePage = { ...page, parameters: [{ key: 'grain', title: '统计周期', type: 'TIME_GRAIN',
+      required: true, requiredForAll: true, choices: [{ value: 'DAY', label: '按日' }] }],
+    filterLayout: { label: 'PLACEHOLDER', direction: 'HORIZONTAL' } };
+    const wrapper = mount(ReportRuntimeView, { props: { page: configured, query: async () => ({ rows: [], hasMore: false }), contextKey: 'user' }, global: { stubs } });
+    expect(wrapper.get('.report-parameters label').text()).toContain('统计周期 *');
+    expect(wrapper.find('[aria-label="统计周期"]').exists()).toBe(true);
+    wrapper.unmount();
+  });
+  it('饼图切换指标仅刷新当前图表并按选择展示列', async () => {
+    const format = { kind: 'PLAIN' as const };
+    const interactive: ReportRuntimePage = { ...page, parameters: [], components: [
+      { ...page.components[0]!, type: 'PIE', parameterKeys: [], columns: ['分类', '收入'], chartSelection: {
+        multiDimension: false, dimensions: [{ id: 'group', title: '分类', format }],
+        metrics: [{ id: 'income', title: '收入', format }, { id: 'cost', title: '成本', format }],
+        defaultDimensions: ['group'], defaultMetrics: ['income'],
+      } }, { ...page.components[1]!, parameterKeys: [] },
+    ] };
+    const query = vi.fn(async () => ({ rows: [['甲', 12]], hasMore: false }));
+    const wrapper = mount(ReportRuntimeView, { props: { page: interactive, query, contextKey: 'interactive' }, global: { stubs } });
+    await flushPromises(); query.mockClear();
+    await wrapper.get('select[aria-label="选择指标"]').setValue('cost');
+    await flushPromises();
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query).toHaveBeenCalledWith('one', {}, { dimensions: ['group'], metrics: ['cost'] });
+    wrapper.unmount();
+  });
+  it('排行排序指标不能移除并立即提示', async () => {
+    const format = { kind: 'PLAIN' as const };
+    const interactive: ReportRuntimePage = { ...page, parameters: [], components: [
+      { ...page.components[0]!, type: 'PIE', parameterKeys: [], columns: ['分类', '收入'], chartSelection: {
+        multiDimension: false, dimensions: [{ id: 'group', title: '分类', format }],
+        metrics: [{ id: 'income', title: '收入', format }, { id: 'cost', title: '成本', format }],
+        defaultDimensions: ['group'], defaultMetrics: ['income'], requiredFields: ['income'],
+      } },
+    ] };
+    const query = vi.fn(async () => ({ rows: [['甲', 12]], hasMore: false }));
+    const warning = vi.spyOn(message, 'warning').mockImplementation(() => undefined as never);
+    const wrapper = mount(ReportRuntimeView, { props: { page: interactive, query, contextKey: 'ranking' }, global: { stubs } });
+    await flushPromises(); query.mockClear();
+    await wrapper.get('select[aria-label="选择指标"]').setValue('cost');
+    await flushPromises();
+    expect(query).not.toHaveBeenCalled();
+    expect(warning).toHaveBeenCalledWith('排行排序字段必须保留');
+    expect(wrapper.text()).toContain('排行排序字段必须保留');
+    expect((wrapper.get('select[aria-label="选择指标"]').element as HTMLSelectElement).value).toBe('income');
+    wrapper.unmount(); warning.mockRestore();
+  });
+  it('页面筛选条件切换滚动与换行，旧配置默认换行', async () => {
+    const wrapper = mount(ReportRuntimeView, { props: { page, query: async () => ({ rows: [], hasMore: false }), contextKey: 'user' }, global: { stubs } });
+    expect(wrapper.get('.report-parameters').classes()).not.toContain('is-scroll');
+    await wrapper.setProps({ page: { ...page, filterLayout: { label: 'TITLE', direction: 'VERTICAL', flow: 'SCROLL' } } });
+    expect(wrapper.get('.report-parameters').classes()).toContain('is-scroll');
+    await wrapper.setProps({ page: { ...page, filterLayout: { label: 'TITLE', direction: 'VERTICAL', flow: 'WRAP' } } });
+    expect(wrapper.get('.report-parameters').classes()).not.toContain('is-scroll');
+    wrapper.unmount();
+  });
+  it('页面筛选条件使用服务端默认值并允许修改和清除', async () => {
+    const defaults: ReportRuntimePage = { ...page, parameters: [{ key: 'user', title: '用户', type: 'TEXT',
+      required: false, requiredForAll: false, defaultValue: 'actor-1' }] };
+    const query = vi.fn(async () => ({ rows: [], hasMore: false }));
+    const wrapper = mount(ReportRuntimeView, { props: { page: defaults, query, contextKey: 'user' }, global: { stubs } });
+    await flushPromises();
+    expect(query).toHaveBeenCalledWith('one', { user: 'actor-1' });
+    const input = wrapper.get('input[aria-label="用户"]');
+    vi.useFakeTimers();
+    query.mockClear();
+    await input.setValue('actor');
+    await input.setValue('actor-2');
+    await vi.advanceTimersByTimeAsync(499);
+    expect(query).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    await flushPromises();
+    expect(query).toHaveBeenLastCalledWith('two', { user: 'actor-2' });
+    await input.setValue('');
+    await vi.advanceTimersByTimeAsync(500);
+    vi.useRealTimers();
+    await flushPromises();
+    expect(query).toHaveBeenLastCalledWith('two', {});
+    wrapper.unmount();
+  });
   it('图表与布局使用全局间距并允许单独覆盖', async () => {
     const styled: ReportRuntimePage = { ...page, parameters: [],
       styleDefaults: { layout: { padding: { top: 2, right: 3, bottom: 4, left: 5 }, radius: 6 }, chart: { radius: 10 } },
@@ -118,6 +217,27 @@ describe('报表运行页面', () => {
     expect(cards[0]!.attributes('style')).toContain('height: 196px');
     expect(cards[1]!.attributes('style')).not.toContain('height: 196px');
     expect(cards[1]!.classes()).toContain('report-card-auto');
+    wrapper.unmount();
+  });
+  it('旧网格按行收缩，复杂坐标和固定高度保留原定位', async () => {
+    const rows: ReportRuntimePage = { ...page, parameters: [], components: [
+      { ...page.components[1]!, position: { x: 6, y: 0, width: 6, height: 4 } },
+      { ...page.components[0]!, position: { x: 0, y: 0, width: 6, height: 4 } },
+      { ...page.components[0]!, id: 'three', position: { x: 0, y: 8, width: 12, height: 4 } },
+    ] };
+    const wrapper = mount(ReportRuntimeView, { props: { page: rows, contextKey: 'user',
+      query: async () => ({ rows: [], hasMore: false }) }, global: { stubs } });
+    await flushPromises();
+    expect(wrapper.findAll('.report-legacy-row')).toHaveLength(2);
+    expect(wrapper.findAll('.report-legacy-row')[0]!.text()).toMatch(/one[\s\S]*two/);
+    await wrapper.setProps({ page: { ...rows, components: rows.components.map((item) => item.id === 'three'
+      ? { ...item, position: { ...item.position, y: 2 } } : item) } });
+    expect(wrapper.find('.report-legacy-rows').exists()).toBe(false);
+    expect(wrapper.findAll('.report-card')[0]!.classes()).toContain('report-card-auto');
+    await wrapper.setProps({ page: { ...rows, components: rows.components.map((item) => item.id === 'three'
+      ? { ...item, heightMode: 'FIXED' as const } : item) } });
+    expect(wrapper.find('.report-legacy-rows').exists()).toBe(false);
+    expect(wrapper.findAll('.report-card')[2]!.attributes('style')).toContain('height: 196px');
     wrapper.unmount();
   });
   it('图表必填的私有筛选缺失时仅禁用该图表导出', async () => {
@@ -166,6 +286,29 @@ describe('报表运行页面', () => {
     expect(wrapper.find('.report-data-details').exists()).toBe(false);
     wrapper.unmount();
   });
+  it('可见的多维组合重复时自动展示各组数据，切换到唯一组合后恢复图表', async () => {
+    const format = { kind: 'PLAIN' as const };
+    const chartPage: ReportRuntimePage = { ...page, parameters: [], components: [{
+      ...page.components[0]!, type: 'BAR', columns: ['组织类型', '状态', '数量'], showTable: false,
+      chartSelection: { multiDimension: true,
+        dimensions: [{ id: 'type', title: '组织类型', format }, { id: 'state', title: '状态', format }],
+        metrics: [{ id: 'count', title: '数量', format }], defaultDimensions: ['type', 'state'], defaultMetrics: ['count'] },
+    }] };
+    const wrapper = mount(ReportRuntimeView, { props: { page: chartPage, contextKey: 'first',
+      query: async () => ({ rows: [['公司', '正常', '2'], ['公司', '正常', '1']], hasMore: false }) },
+      global: { stubs: { ...stubs, ReportChart: { template: '<div data-plotted />' } } } });
+    await flushPromises();
+    expect(wrapper.text()).toContain('当前维度组合有重复');
+    expect(wrapper.find('[data-plotted]').exists()).toBe(false);
+    expect(wrapper.get('.report-data-details').text().match(/公司/g)).toHaveLength(2);
+    await wrapper.setProps({ contextKey: 'second',
+      query: async () => ({ rows: [['公司', '正常', '2'], ['公司', '冻结', '1']], hasMore: false }) });
+    await flushPromises();
+    expect(wrapper.find('[data-plotted]').exists()).toBe(true);
+    expect(wrapper.find('.report-data-details').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
   it('无筛选条件时隐藏空筛选栏，仍保留其他操作', async () => {
     const wrapper = mount(ReportRuntimeView, { props: { page: { ...page, parameters: [] }, query: async () => ({ rows: [], hasMore: false }), contextKey: 'test' }, slots: { actions: '<button>复制报表</button>' }, global: { stubs } });
     await flushPromises();
@@ -204,6 +347,59 @@ describe('报表运行页面', () => {
     expect(query).toHaveBeenCalledTimes(2);
     remounted.unmount();
   });
+  it('共享组织下日期表格查询和导出均不提交另一张表的无效金额', async () => {
+    excel.build.mockClear(); excel.download.mockClear();
+    const mixed: ReportRuntimePage = { ...page,
+      parameters: [...page.parameters, { key: 'amount', type: 'NUMBER', required: false, requiredForAll: false }],
+      components: [
+        { ...page.components[0]!, parameterKeys: ['start'], localParameters: [
+          { key: 'mode', type: 'TEXT', required: false, requiredForAll: false, defaultValue: 'active' }] },
+        { ...page.components[1]!, parameterKeys: ['amount'] },
+      ],
+    };
+    const query = vi.fn(async (_id: string, values: Readonly<Record<string, string>>) => {
+      if (values.amount === '1e9999') throw new Error('金额超出范围');
+      return { rows: [['日期结果']], hasMore: false };
+    });
+    const exportComponent = vi.fn(async () => ({ title: '报表', columns: ['名称'],
+      formats: [{ kind: 'PLAIN' as const }], rows: [['日期结果']] }));
+    const wrapper = mount(ReportRuntimeView, { props: { page: mixed, query, exportComponent,
+      contextKey: 'user', initialContextKey: 'user', initialParameters: { org: 'org1', start: '2026-12-01', amount: '1e9999' } },
+      global: { stubs } });
+    await flushPromises();
+    const expected = { org: 'org1', start: '2026-12-01', mode: 'active' };
+    expect(query).toHaveBeenCalledWith('one', expected);
+    expect(query).toHaveBeenCalledWith('two', { org: 'org1', amount: '1e9999' });
+    expect(wrapper.text()).toContain('日期结果');
+    await wrapper.findAll('button').find((button) => button.attributes('title') === '导出')!.trigger('click');
+    await wrapper.get('[data-export-confirm]').trigger('click');
+    await flushPromises();
+    expect(exportComponent).toHaveBeenCalledWith('one', expected);
+    expect(excel.download).toHaveBeenCalledOnce();
+    wrapper.unmount();
+  });
+  it('图表私有日期范围只发送给所属表格，导出沿用同一对边界', async () => {
+    const scoped: ReportRuntimePage = { ...page, parameters: [], components: [
+      { ...page.components[0]!, parameterKeys: [], localParameters: [
+        { key: 'dates', type: 'DATE_RANGE', required: true, requiredForAll: false }] },
+      { ...page.components[1]!, parameterKeys: [] },
+    ] };
+    const query = vi.fn(async () => ({ rows: [['数据']], hasMore: false }));
+    const exportComponent = vi.fn(async () => ({ title: '报表', columns: ['名称'],
+      formats: [{ kind: 'PLAIN' as const }], rows: [['数据']] }));
+    const wrapper = mount(ReportRuntimeView, { props: { page: scoped, query, exportComponent, contextKey: 'user' }, global: { stubs } });
+    await flushPromises();
+    expect(query.mock.calls).toEqual([['two', {}]]);
+    await wrapper.get('[data-range]').trigger('click');
+    await flushPromises();
+    const expected = { dates: '2026-01-01/2026-01-31' };
+    expect(query.mock.calls).toEqual([['two', {}], ['one', expected]]);
+    await wrapper.findAll('button').find((button) => button.attributes('title') === '导出')!.trigger('click');
+    await wrapper.get('[data-export-confirm]').trigger('click');
+    await flushPromises();
+    expect(exportComponent).toHaveBeenCalledWith('one', expected);
+    wrapper.unmount();
+  });
   it('导出时重新查询并支持选择及调整字段顺序', async () => {
     excel.build.mockClear(); excel.download.mockClear();
     const exportPage: ReportRuntimePage = { ...page, parameters: [], components: [{ ...page.components[0]!, columns: ['名称', '金额'] }] };
@@ -222,6 +418,25 @@ describe('报表运行页面', () => {
     expect(options.formatCellValue(options.fields[0], options.records[0])).toBe('1,2000,0123元');
     expect(options.formatCellValue(options.fields[1], options.records[0])).toBe('=1+1');
     expect(excel.download).toHaveBeenCalledOnce();
+    wrapper.unmount();
+  });
+  it('导出期间字段授权变化时不生成错位文件', async () => {
+    excel.build.mockClear();
+    const exportPage: ReportRuntimePage = { ...page, parameters: [], components: [
+      { ...page.components[0]!, columns: ['名称'], outputFieldIds: ['field-0'] },
+    ] };
+    const error = vi.spyOn(message, 'error').mockImplementation(() => undefined as any);
+    const wrapper = mount(ReportRuntimeView, { props: { page: exportPage, contextKey: 'user',
+      query: async () => ({ rows: [['旧值']], hasMore: false, outputFieldIds: ['field-0'] }),
+      exportComponent: async () => ({ title: '报表', columns: ['名称'], formats: [], rows: [['新值']], outputFieldIds: ['field-1'] }),
+    }, global: { stubs } });
+    await flushPromises();
+    await wrapper.findAll('button').find((button) => button.attributes('title') === '导出')!.trigger('click');
+    await wrapper.get('[data-export-confirm]').trigger('click');
+    await flushPromises();
+    expect(excel.build).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledWith('报表已更新，请重新打开报表后再导出');
+    error.mockRestore();
     wrapper.unmount();
   });
   it('隐藏数值显示为缺失值且导出不会变成零', async () => {
@@ -277,17 +492,46 @@ describe('报表运行页面', () => {
     expect(wrapper.text()).not.toContain('新版本数据');
     wrapper.unmount();
   });
-  it('切换用户上下文后不下载旧导出请求的结果', async () => {
+  it.each([true, false])('外部查询未结束时导出排队，取消后不发请求，取消=%s', async (cancel) => {
+    excel.download.mockClear();
+    const exportPage: ReportRuntimePage = { ...page, parameters: [], components: [
+      { ...page.components[0]!, serialQuery: true }, { ...page.components[1]!, serialQuery: true },
+    ] };
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => { release = resolve; });
+    const order: string[] = [];
+    const query = async (id: string) => {
+      order.push(id);
+      if (id === 'two') await hold;
+      return { rows: [['数据']], hasMore: false };
+    };
+    const exportComponent = vi.fn(async () => {
+      order.push('export');
+      return { title: '报表', columns: ['名称'], formats: [{ kind: 'PLAIN' as const }], rows: [['数据']] };
+    });
+    const wrapper = mount(ReportRuntimeView, { props: { page: exportPage, contextKey: 'user', query, exportComponent }, global: { stubs } });
+    await flushPromises();
+    await wrapper.findAll('button').find((button) => button.attributes('title') === '导出')!.trigger('click');
+    await wrapper.get('[data-export-confirm]').trigger('click');
+    await flushPromises();
+    expect(order).toEqual(['one', 'two']);
+    if (cancel) await wrapper.get('[data-export-cancel]').trigger('click');
+    release(); await flushPromises();
+    expect(exportComponent).toHaveBeenCalledTimes(cancel ? 0 : 1);
+    expect(excel.download).toHaveBeenCalledTimes(cancel ? 0 : 1);
+    wrapper.unmount();
+  });
+  it.each(['用户', '预览目标租户'])('切换%s后不下载旧导出请求的结果', async (scope) => {
     excel.download.mockClear();
     let finish!: (value: { title: string; columns: string[]; formats: Array<{ kind: 'PLAIN' }>; rows: unknown[][] }) => void;
     const pending = new Promise<Parameters<typeof finish>[0]>((resolve) => { finish = resolve; });
     const exportPage: ReportRuntimePage = { ...page, parameters: [], components: [page.components[0]!] };
     const wrapper = mount(ReportRuntimeView, { props: { page: exportPage, query: async () => ({ rows: [['x']], hasMore: false }),
-      exportComponent: () => pending, contextKey: 'old-user' }, global: { stubs } });
+      exportComponent: () => pending, contextKey: 'old-user', targetTenantId: 'A' }, global: { stubs } });
     await flushPromises();
     await wrapper.findAll('button').find((button) => button.attributes('title') === '导出')!.trigger('click');
     await wrapper.get('[data-export-confirm]').trigger('click');
-    await wrapper.setProps({ contextKey: 'new-user' });
+    await wrapper.setProps(scope === '用户' ? { contextKey: 'new-user' } : { targetTenantId: 'B' });
     finish({ title: '报表', columns: ['名称'], formats: [{ kind: 'PLAIN' }], rows: [['旧数据']] });
     await flushPromises();
     expect(excel.download).not.toHaveBeenCalled();
@@ -365,6 +609,46 @@ describe('报表运行页面', () => {
     expect(excel.download).not.toHaveBeenCalled();
     wrapper.unmount();
   });
+  it('同一用户重新打开时丢弃旧查询和导出，筛选重置且新页面可继续下载', async () => {
+    excel.download.mockClear();
+    let finishQuery!: (result: Awaited<ReturnType<ReportRuntimeQuery>>) => void;
+    const pendingQuery = new Promise<Awaited<ReturnType<ReportRuntimeQuery>>>((resolve) => { finishQuery = resolve; });
+    const previous = { title: '报表', columns: ['名称'], formats: [{ kind: 'PLAIN' as const }], rows: [['旧数据']] };
+    let finishExport!: (result: typeof previous) => void;
+    const pendingExport = new Promise<typeof previous>((resolve) => { finishExport = resolve; });
+    const report: ReportRuntimePage = { ...page, components: [page.components[0]!] };
+    const oldQuery = vi.fn(() => pendingQuery);
+    const oldExport = vi.fn(() => pendingExport);
+    const old = mount(ReportRuntimeView, { props: { page: report, contextKey: 'same-user',
+      query: oldQuery, exportComponent: oldExport }, global: { stubs } });
+    await old.get('[data-org]').trigger('click');
+    await flushPromises();
+    await old.get('button[title="导出"]').trigger('click');
+    await old.get('[data-export-confirm]').trigger('click');
+    expect(oldQuery).toHaveBeenCalledTimes(1);
+    expect(oldExport).toHaveBeenCalledTimes(1);
+    old.unmount();
+
+    const query = vi.fn(async () => ({ rows: [['新数据']], hasMore: false }));
+    const current = mount(ReportRuntimeView, { props: { page: report, contextKey: 'same-user', query,
+      exportComponent: async () => ({ ...previous, rows: [['新数据']] }) }, global: { stubs } });
+    await flushPromises();
+    expect(query).not.toHaveBeenCalled();
+    await current.get('[data-org]').trigger('click');
+    await flushPromises();
+    finishQuery({ rows: [['旧数据']], hasMore: false });
+    finishExport(previous);
+    await flushPromises();
+    expect(current.text()).toContain('新数据');
+    expect(current.text()).not.toContain('旧数据');
+    expect(excel.download).not.toHaveBeenCalled();
+    await current.get('button[title="导出"]').trigger('click');
+    await current.get('[data-export-confirm]').trigger('click');
+    await flushPromises();
+    expect(excel.download).toHaveBeenCalledTimes(1);
+    current.unmount();
+  });
+
   it('手动刷新后不下载之前的导出结果', async () => {
     excel.download.mockClear();
     let finish!: (value: { title: string; columns: string[]; formats: Array<{ kind: 'PLAIN' }>; rows: unknown[][] }) => void;
@@ -513,6 +797,58 @@ describe('报表运行页面', () => {
       .toEqual(expect.arrayContaining(['9007兆1992亿5474万0993.25元', '1亿0002万0003笔']));
     wrapper.unmount();
   });
+  it('换租户使用新版本的默认组织，迟到的旧租户结果不再展示', async () => {
+    let resolve!: (result: { rows: string[][]; hasMore: boolean }) => void;
+    const first = new Promise<Parameters<typeof resolve>[0]>(done => { resolve = done; });
+    const report = (id: string) => ({ ...page, parameters: [{ ...page.parameters[0]!, defaultValue: id }],
+      components: [page.components[0]!] });
+    const query = vi.fn(async (_: string, params: Readonly<Record<string, string>>) =>
+      params.org === 'org-A' ? first : { rows: [[params.org]], hasMore: false });
+    const wrapper = mount(ReportRuntimeView, {
+      props: { page: report('org-A'), contextKey: 'preview', targetTenantId: 'A', query }, global: { stubs },
+    });
+    try {
+      await flushPromises();
+      expect(query).toHaveBeenCalledWith('one', { org: 'org-A' });
+      await wrapper.setProps({ page: report('org-B'), targetTenantId: 'B' });
+      await flushPromises();
+      expect(query).toHaveBeenLastCalledWith('one', { org: 'org-B' });
+      resolve({ rows: [['旧组织']], hasMore: false }); await flushPromises();
+      expect(wrapper.text()).toContain('org-B');
+      expect(wrapper.text()).not.toContain('旧组织');
+    } finally { wrapper.unmount(); }
+  });
+
+  it('整页与图表组织候选使用预览目标租户，换租户后重建选择器并清除旧值', async () => {
+    const query = vi.fn(async () => ({ rows: [['已选择']], hasMore: false }));
+    const local = { ...page.parameters[0]!, key: 'own', required: false, requiredForAll: false };
+    const report = { ...page, components: [{ ...page.components[0]!, localParameters: [local] }] };
+    const wrapper = mount(ReportRuntimeView, {
+      props: { page: report, query, contextKey: 'review', targetTenantId: 'A' }, global: { stubs },
+    });
+    const selectors = () => wrapper.findAllComponents({ name: 'UserOrgSelector' });
+    const load = (index: number) => selectors()[index]!.props('orgLoadApi') as () => Promise<unknown[]>;
+    try {
+      byTenant.mockResolvedValue([{ id: 'other', tenantId: 'B', children: [{ id: 'own', tenantId: 'A' }] }, { id: 'missing' }]);
+      expect(selectors()).toHaveLength(2);
+      for (const index of [0, 1]) {
+        expect(selectors()[index]!.props('loadOnInitialValue')).toBe(true);
+        expect(await load(index)()).toEqual([{ id: 'own', tenantId: 'A', children: [] }]);
+        expect(byTenant).toHaveBeenLastCalledWith('A');
+      }
+      const old = selectors()[0]!.element;
+      await selectors()[0]!.trigger('click'); await flushPromises();
+      expect(wrapper.text()).toContain('已选择');
+      await wrapper.setProps({ targetTenantId: 'B' });
+      expect(selectors()[0]!.element === old).toBe(false);
+      expect(wrapper.text()).not.toContain('已选择');
+      expect(await load(0)()).toEqual([{ id: 'other', tenantId: 'B', children: [] }]);
+      expect(byTenant).toHaveBeenLastCalledWith('B');
+      await wrapper.setProps({ targetTenantId: undefined });
+      expect(load(0)).toBeUndefined(); expect(load(1)).toBeUndefined();
+    } finally { wrapper.unmount(); }
+  });
+
   it('选择组织和时间时刷新多个组件，并在上下文切换时清除结果', async () => {
     const query = vi.fn(
       async (id: string, params: Readonly<Record<string, string>>) => ({
@@ -541,4 +877,31 @@ describe('报表运行页面', () => {
     expect(wrapper.text()).not.toContain('org-1');
     expect(wrapper.text()).toContain('请选择必填条件');
   });
+});
+
+it('指标卡使用原始数值判断并显示图标、文字和背景',async()=>{
+ const {newRule}=await import('../../report-center/report-formats');
+ const rule=newRule('field-0','NUMBER');
+ rule.icon='⚠';rule.tests=[{op:'LT',values:['0']}];
+ const report:ReportRuntimePage={...page,parameters:[],components:[{...page.components[0]!,type:'METRIC',outputFieldIds:['field-0'],formatRules:[rule]}]};
+ const wrapper=mount(ReportRuntimeView,{props:{page:report,contextKey:'format',query:async()=>({rows:[['-10']],hasMore:false,outputFieldIds:['field-0']})},global:{stubs}});
+ await flushPromises();
+ const metric=wrapper.get('.report-metric');
+ expect(metric.text()).toContain('⚠-10');
+ expect(metric.attributes('style')).toContain('background');
+ wrapper.unmount();
+});
+
+it('手动查询只在应用时提交完整筛选，离开页面丢弃待执行输入',async()=>{
+  const config:ReportRuntimePage={...page,filterLayout:{direction:'VERTICAL',label:'TITLE',queryMode:'MANUAL'},
+    parameters:[{key:'key',title:'关键字',type:'TEXT',required:false,requiredForAll:false}]};
+  const query=vi.fn(async()=>({rows:[],hasMore:false}));
+  const wrapper=mount(ReportRuntimeView,{props:{page:config,query,contextKey:'manual'},global:{stubs}});
+  await flushPromises();query.mockClear();
+  await wrapper.get('input[aria-label="关键字"]').setValue('华东');
+  expect(query).not.toHaveBeenCalled();
+  await wrapper.get('[data-apply-filters]').trigger('click');await flushPromises();
+  expect(query).toHaveBeenCalledTimes(2);
+  expect(query).toHaveBeenLastCalledWith('two',{key:'华东'});
+  wrapper.unmount();
 });

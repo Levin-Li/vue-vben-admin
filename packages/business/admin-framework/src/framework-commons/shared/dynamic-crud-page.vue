@@ -326,7 +326,7 @@ import {
   buildApiMethodPermissions,
   buildCrudOperationPermissions,
 } from './crud-permissions';
-import { buildCrudQueryItems } from './crud-query-items';
+import { buildCrudQueryItems, normalizeCrudBetweenParams, serializeCrudBetweenRange } from './crud-query-items';
 import { resolveCrudQuickFill } from './crud-quick-fill';
 import {
   buildCrudDeleteParams,
@@ -1180,6 +1180,7 @@ function updateSearchFieldInput(field: CrudFieldConfig, value: any) {
 function getSearchRangeDisabled(
   item: Extract<SearchFieldItem, { kind: 'range' }>,
 ): [boolean, boolean] {
+  if (item.queryKey && isSearchFieldInteractionDisabled({ key: item.queryKey })) return [true, true];
   return [
     isSearchFieldInteractionDisabled({ key: item.startKey }),
     isSearchFieldInteractionDisabled({ key: item.endKey }),
@@ -3822,6 +3823,11 @@ function buildSearchParams() {
   for (const item of [...searchFieldItems.value, ...hiddenItems]) {
     if (item.kind === 'range') {
       const value = searchState[item.key];
+      if (item.queryKey) {
+        const between = serializeCrudBetweenRange(value);
+        if (between !== undefined) params[item.queryKey] = between;
+        continue;
+      }
       const [startValue, endValue] = Array.isArray(value) ? value : [];
 
       if (startValue) {
@@ -3864,6 +3870,17 @@ function buildSearchParams() {
     if (item.kind === 'range') {
       const values = searchState[item.key];
       if (!Array.isArray(values)) continue;
+      if (item.queryKey) {
+        const between = serializeCrudBetweenRange(values);
+        if (!dataAttrAccess.allowed('list', 'input', item.queryKey) && between !== undefined)
+          params[item.queryKey] = between;
+        for (const [index, key] of [item.startKey, item.endKey].entries()) {
+          if (!dataAttrAccess.allowed('list', 'input', key)
+              && values[index] !== undefined && values[index] !== null && values[index] !== '')
+            params[key] = values[index];
+        }
+        continue;
+      }
       for (const [index, key] of [item.startKey, item.endKey].entries()) {
         if (
           !dataAttrAccess.allowed('list', 'input', key) &&
@@ -3895,6 +3912,8 @@ function buildSearchParams() {
     }
   }
 
+  dataAttrAccess.assertInput('list', params);
+  normalizeCrudBetweenParams(params, submittableSearchFields.value);
   dataAttrAccess.assertInput('list', params);
   const eligible = new Set(
     submittableSearchFields.value.map((field) => field.key),
@@ -5428,11 +5447,13 @@ async function handleImportConfirm() {
 }
 
 // 列表和导出共用显式服务适配；页面指定路径时继续使用标准 HTTP 请求。
-function requestList(params: GenericRecord) {
+function requestList(params: GenericRecord, exporting = false) {
   return props.config.apiService?.list &&
     !activeListTable.value?.listPath &&
     !props.config.listPath
-    ? props.config.apiService.list(params)
+    ? exporting && props.config.apiService.listForExport
+      ? props.config.apiService.listForExport(params)
+      : props.config.apiService.list(params)
     : fetchCrudList<GenericRecord>(
         activeListPath.value,
         params,
@@ -5454,7 +5475,7 @@ async function fetchExportRecords() {
       ...cloneDeep(exportQuery),
       pageIndex,
       pageSize: EXPORT_PAGE_SIZE,
-    });
+    }, true);
     // 空页同样必须验证权限代际，不能让末页提前退出绕过检查。
     dataAttrAccess.assertCheckpoint(exportCheckpoint);
     const items = result.items || [];
@@ -5464,10 +5485,11 @@ async function fetchExportRecords() {
     }
 
     // 仅在列表提供稳定 ID 时识别重复页，避免后端忽略页码后导出重复数据。
-    const pageIds = items.every(
-      (item: GenericRecord) => item?.id !== null && item?.id !== undefined,
-    )
-      ? JSON.stringify(items.map((item: GenericRecord) => item.id))
+    const pageIds = items.every((item: GenericRecord) => {
+      const id = getRecordValue(item, recordKey.value);
+      return id !== null && id !== undefined;
+    })
+      ? JSON.stringify(items.map((item: GenericRecord) => getRecordValue(item, recordKey.value)))
       : undefined;
     if (pageIndex > 1 && pageIds && pageIds === previousPageIds) {
       throw new Error('导出分页未推进，请检查列表接口');
@@ -7578,6 +7600,7 @@ function formatNumericValue(
 
   return new Intl.NumberFormat('zh-CN', {
     maximumFractionDigits: isMoneyLikeField(field) ? 4 : 8,
+    useGrouping: field?.numberGrouping !== false,
   }).format(numberValue);
 }
 
@@ -8008,6 +8031,7 @@ function getDisplayRowButtons(record: GenericRecord) {
   );
 }
 function getRowActions(record: GenericRecord) {
+  if (!canOperateTenantRecord(record)) return [];
   return actionGroups.value.row.filter(
     (action) =>
       (canOperateTenantRecord(record) || action.allowTenantPublicReadonly === true) &&
@@ -8913,6 +8937,7 @@ watch(
                 :allow-clear="true"
                 class="w-full"
                 :multiple="Boolean(item.field.multiple)"
+                :org-check-strictly="item.field.type === 'org-tree-select' && item.field.orgCheckStrictly === true"
                 load-on-initial-value
                 :max-select-count="item.field.multiple ? 0 : 1"
                 :org-load-api="

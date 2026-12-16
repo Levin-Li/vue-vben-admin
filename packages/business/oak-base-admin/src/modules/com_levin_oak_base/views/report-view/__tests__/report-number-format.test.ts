@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatReportAxis, formatReportNumber } from '../report-number-format';
+import { formatReportCell, formatReportAxis, formatReportNumber } from '../report-number-format';
 
 describe('报表金额与数量', () => {
   it('按四位分组并保留悬停低位前导零和小数', () => {
@@ -47,4 +47,14 @@ describe('报表金额与数量', () => {
       hint: '-1亿0000.0100',
     });
   });
+});
+
+it('表格收起金额末尾的冗余零，悬停与导出保留原始精度',()=>{
+  const money={kind:'MONEY' as const};
+  const amount='550.000000000000000000';
+  expect(formatReportCell(amount,money)).toEqual({text:'550.00元',hint:amount+'元'});
+  expect(formatReportNumber(amount,money).text).toBe(amount+'元');
+  expect(formatReportCell('-0.0000000000100',money).text).toBe('-0.00000000001元');
+  expect(formatReportCell('123.0100',money).text).toBe('123.0100元');
+  expect(formatReportCell(amount,{kind:'PLAIN'}).text).toBe(amount);
 });

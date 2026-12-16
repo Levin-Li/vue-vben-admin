@@ -7,7 +7,7 @@ import { reportDefinitionManagementService as service, ReportDefinitionManagemen
 describe('报表管理接口契约', () => {
   it('使用后端控制器和对应的资源动作权限', () => {
     expect(getServiceMeta(service)).toMatchObject({
-      basePath: '/ReportDefinitionManagement',
+      basePath: '/ReportDefinition',
       controllerClass:
         'com.levin.oak.base.controller.ReportDefinitionManagementController',
       type: '平台数据-报表定义',
@@ -15,6 +15,7 @@ describe('报表管理接口契约', () => {
     for (const [method, action] of Object.entries({
       catalog: '查询列表',
       capabilities: '查询列表',
+      designCapabilities: '更新',
       create: '新增',
       getDraft: '查看详情',
       list: '查询列表',
@@ -44,6 +45,8 @@ describe('报表管理接口契约', () => {
       method: 'GET',
       path: 'catalog',
     });
+    await service.designCapabilities('tenant-1');
+    expect(transport).toHaveBeenLastCalledWith({ method: 'GET', path: 'designCapabilities', params: { tenantId: 'tenant-1' } });
     await service.list({ pageIndex: 1, pageSize: 20 });
     expect(transport).toHaveBeenLastCalledWith({
       method: 'POST',
@@ -74,7 +77,7 @@ describe('报表管理接口契约', () => {
 
   it('页面专用实例静默处理错误，业务方法参数保持不变', async () => {
     const pageService = new ReportDefinitionManagementService(true);
-    expect(getServiceMeta(pageService)).toMatchObject({ basePath: '/ReportDefinitionManagement', type: '平台数据-报表定义' });
+    expect(getServiceMeta(pageService)).toMatchObject({ basePath: '/ReportDefinition', type: '平台数据-报表定义' });
     expect(getResAuthorizeMeta(pageService.list as unknown as object)).toMatchObject({ action: '查询列表' });
     const transport = vi.spyOn(pageService as unknown as { request: (options: unknown) => Promise<unknown> }, 'request').mockResolvedValue({});
     await pageService.catalog();

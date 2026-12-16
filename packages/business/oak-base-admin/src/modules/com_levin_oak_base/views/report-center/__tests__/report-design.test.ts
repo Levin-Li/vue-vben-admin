@@ -9,6 +9,7 @@ import {
   availableRelations,
   changeLayout,
   datasetFields,
+  datasetConditionFields,
   duplicateComponent,
   duplicateDataset,
   moveCanvasComponent,
@@ -20,6 +21,35 @@ import {
 } from '../report-design';
 
 describe('复制数据集和报表组件', () => {
+  it('无输出权限的字段仍可作为受信筛选条件', () => {
+    const name = { id: 'name', title: '名称', type: 'STRING' as const };
+    const org = { id: 'orgId', title: '组织', type: 'ORGANIZATION' as const };
+    const scoped: ReportSourceCatalog = { sources: [{ id: 'users', title: '用户', fields: [name] }],
+      conditionSources: [{ id: 'users', title: '用户', fields: [name, org] }], relations: [] };
+    const design = newReportDesign('条件与输出');
+    const dataset = addDataset(design, 'users');
+    dataset.fields = [{ source: 'users', name: 'name', aggregation: 'NONE' }];
+    dataset.filters = [{ source: 'users', name: 'orgId', operator: 'EQ', context: 'CURRENT_ORG_ID' }];
+    addComponent(design, dataset.id);
+    expect(datasetFields(dataset, scoped).map((item) => item.id)).toEqual(['name']);
+    expect(datasetConditionFields(dataset, scoped).map((item) => item.id)).toEqual(['name', 'orgId']);
+    expect(validateReportDesign(design, scoped)).not.toContain(`数据集 ${dataset.id} 包含不可用筛选字段`);
+    dataset.fields[0]!.name = 'orgId';
+    expect(validateReportDesign(design, scoped)).toContain(`数据集 ${dataset.id} 包含不可用字段`);
+  });
+  it('显式系统来源按本地规则验证，不能携带外部关联', () => {
+    const catalog = { sources: [{ id: 'events', title: '事件', fields: [
+      { id: 'time', title: '时间', type: 'DATETIME' as const }, { id: 'name', title: '名称', type: 'STRING' as const },
+    ] }], relations: [] };
+    const design = newReportDesign('旧本地报表'); const dataset = addDataset(design, 'events');
+    dataset.dataSourceId = '__system__';
+    dataset.fields.push({ source: 'events', name: 'time', aggregation: 'NONE', grain: 'DAY' },
+      { source: 'events', name: 'name', aggregation: 'COUNT' });
+    addComponent(design, dataset.id);
+    expect(validateReportDesign(design, catalog)).not.toContain(`外部数据集 ${dataset.id} 暂不支持时间粒度或按事实去重`);
+    dataset.externalRelations = [{ id: 'bad' } as any];
+    expect(validateReportDesign(design, catalog)).toContain(`本地数据集 ${dataset.id} 不能包含外部关联`);
+  });
   it('数据集副本保留多表配置且可以独立修改', () => {
     const design = newReportDesign('测试');
     const source = addDataset(design, 'users');
@@ -215,6 +245,43 @@ describe('报表设计草稿', () => {
     dataset.fields[0]!.aggregation = 'SUM';
     expect(validateReportDesign(design, enumCatalog)).toContain('字段 状态 仅支持直接展示或计数');
   });
+  it('先保存未放入图表的范围、枚举和粒度绑定，再添加图表沿用全部绑定', () => {
+    const catalog: ReportSourceCatalog = { sources: [{ id: 'events', title: '事件', fields: [
+      { id: 'time', title: '时间', type: 'DATETIME' },
+      { id: 'status', title: '状态', type: 'ENUM', choices: [{ value: 'Done', label: '完成' }] },
+    ] }], relations: [] };
+    const design = newReportDesign('统计');
+    design.layoutRows = [{ id: 'row', type: 'HORIZONTAL', children: [] }];
+    const dataset = addDataset(design, 'events');
+    dataset.fields = [{ source: 'events', name: 'time', aggregation: 'NONE', grainParameter: 'bucket' },
+      { source: 'events', name: 'status', aggregation: 'COUNT' }];
+    dataset.filters = [
+      { source: 'events', name: 'time', operator: 'GE', parameter: 'start', boundary: 'START' },
+      { source: 'events', name: 'time', operator: 'LE', parameter: 'end', boundary: 'END' },
+      { source: 'events', name: 'status', operator: 'EQ', parameter: 'state' },
+    ];
+    const period = addParameter(design); period.type = 'DATETIME_RANGE';
+    const grain = addParameter(design); grain.type = 'TIME_GRAIN'; grain.required = true;
+    const status = addParameter(design); status.type = 'ENUM';
+    dataset.parameterBindings = { start: period.key, end: period.key, state: status.key, bucket: grain.key };
+    expect(validateReportDesign(design, catalog)).toEqual([]);
+    delete dataset.parameterBindings.end;
+    expect(validateReportDesign(design, catalog)).toContain('数据集 dataset1 的时间范围需同时绑定开始和结束');
+    dataset.parameterBindings.end = period.key;
+    status.owner = 'other';
+    expect(validateReportDesign(design, catalog)).toContain('数据集 dataset1 的筛选条件尚未完整绑定');
+    delete status.owner;
+    dataset.parameterBindings.stale = period.key;
+    expect(validateReportDesign(design, catalog)).toContain('数据集 dataset1 的筛选条件尚未完整绑定');
+    delete dataset.parameterBindings.stale;
+    delete design.layoutRows;
+    const chart = addComponent(design, dataset.id);
+    expect(chart.bindings).toEqual(dataset.parameterBindings);
+    expect(validateReportDesign(design, catalog)).toEqual([]);
+    delete chart.bindings.state;
+    expect(dataset.parameterBindings.state).toBe(status.key);
+    expect(validateReportDesign(design, catalog)).toContain('组件 新报表 的筛选条件尚未完整绑定');
+  });
   it('时间分组必须是日期字段且有聚合指标', () => {
     const timeCatalog: ReportSourceCatalog = { sources: [{ id: 'events', title: '事件', fields: [
       { id: 'time', title: '时间', type: 'DATETIME' }, { id: 'name', title: '名称', type: 'STRING' },
@@ -280,6 +347,10 @@ describe('报表设计草稿', () => {
     expect(validateReportDesign(design, catalog)).toEqual([]);
     const filter = dataset.filters[0];
     if (!filter) throw new Error('缺少筛选项');
+    for (const context of ['CURRENT_USER_LOGIN_NAME', 'CURRENT_USER_NICKNAME', 'CURRENT_USER_EMAIL', 'CURRENT_USER_TELEPHONE'] as const) {
+      filter.context = context;
+      expect(validateReportDesign(design, catalog)).toEqual([]);
+    }
     filter.parameter = 'forged';
     expect(validateReportDesign(design, catalog)).toContain(
       '数据集 dataset1 包含不可用筛选字段',

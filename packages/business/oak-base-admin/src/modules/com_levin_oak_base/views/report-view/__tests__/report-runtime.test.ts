@@ -2,7 +2,7 @@ import type { ReportRuntimePage, ReportRuntimeResult } from '../report-runtime';
 
 import { describe, expect, it, vi } from 'vitest';
 
-import { createReportRuntime } from '../report-runtime';
+import { createReportRuntime, datasetPreviewPage } from '../report-runtime';
 
 const page: ReportRuntimePage = {
   title: '组织分析',
@@ -26,6 +26,26 @@ const page: ReportRuntimePage = {
   })),
 };
 
+it('单数据集预览保留整页必填和绑定参数，裁剪无关布局且不改原页面', () => {
+  const source: ReportRuntimePage = {
+    ...page,
+    parameters: [...page.parameters,
+      { ...page.parameters[0]!, key: 'unrelated', requiredForAll: false },
+      { ...page.parameters[0]!, key: 'bound', required: false, requiredForAll: false }],
+    layoutRows: [{ type: 'HORIZONTAL', id: 'row', children: [
+      { type: 'VERTICAL', id: 'other', children: [{ type: 'CHART', componentId: 'second' }] },
+      { type: 'CHART', componentId: 'first', weight: 3 },
+    ] }],
+  };
+  const original = JSON.stringify(source);
+  const result = datasetPreviewPage(source, [{ id: 'first', bindings: { orgId: 'bound' } }]);
+  expect(result.components.map((item) => item.id)).toEqual(['first']);
+  expect(result.parameters.map((item) => item.key)).toEqual(['org', 'bound']);
+  expect(result.layoutRows).toEqual([{ type: 'HORIZONTAL', id: 'row',
+    children: [{ type: 'CHART', componentId: 'first', weight: 3 }] }]);
+  expect(JSON.stringify(source)).toBe(original);
+});
+
 function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((done) => {
@@ -35,6 +55,90 @@ function deferred<T>() {
 }
 
 describe('报表运行时共享参数', () => {
+  it('旧版报表重新查询遇到撤权时移除已显示结果，其他组件仍可使用', async () => {
+    const historical: ReportRuntimePage = { ...page, parameters: [], components: page.components.map(c => ({
+      ...c, parameterKeys: undefined, outputFieldIds: undefined,
+    })) };
+    let revoked=false;
+    const query=vi.fn(async (id:string)=>{
+      if(revoked && id==='first')throw {status:403};
+      return {rows:[[id]],hasMore:false};
+    });
+    const runtime=createReportRuntime(historical,query);
+    await runtime.refresh({});
+    expect(runtime.state.components.first?.result?.rows).toEqual([['first']]);
+    revoked=true;
+    await runtime.refresh({});
+    expect(runtime.state.components.first?.result).toBeNull();
+    expect(runtime.state.components.first?.error).toBe(true);
+    expect(runtime.state.components.second?.result?.rows).toEqual([['second']]);
+  });
+  it('查询期间字段授权变化时不按旧列标题展示结果', async () => {
+    const controlled: ReportRuntimePage = { ...page, parameters: [], components: [
+      { ...page.components[0]!, parameterKeys: [], outputFieldIds: ['field-0'] },
+    ] };
+    const query = vi.fn(async () => ({ rows: [['新列数据']], hasMore: false, outputFieldIds: ['field-1'] }));
+    const runtime = createReportRuntime(controlled, query);
+    await runtime.refresh({});
+    expect(runtime.state.components.first?.versionMismatch).toBe(true);
+    expect(runtime.state.components.first?.result).toBeNull();
+  });
+  it('图表输出权限不足时不查询该图表，其他组件仍可查询', async () => {
+    const restricted: ReportRuntimePage = { ...page, parameters: [], components: [
+      { ...page.components[0]!, type: 'LINE', outputRestricted: true, parameterKeys: [] },
+      { ...page.components[1]!, parameterKeys: [] },
+    ] };
+    const query = vi.fn(async () => ({ rows: [], hasMore: false }));
+    const runtime = createReportRuntime(restricted, query);
+    await runtime.refresh({});
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query).toHaveBeenCalledWith('second', {});
+  });
+  it('切换维度和指标仅重新查询所属图表，并拒绝无效选择', async () => {
+    const format = { kind: 'PLAIN' as const };
+    const interactive: ReportRuntimePage = { ...page, parameters: [], components: [
+      { ...page.components[0]!, type: 'LINE', parameterKeys: [], chartSelection: {
+        multiDimension: true,
+        dimensions: [{ id: 'day', title: '日期', format }, { id: 'user', title: '用户', format }],
+        metrics: [{ id: 'sum', title: '金额', format }, { id: 'count', title: '数量', format }],
+        defaultDimensions: ['day'], defaultMetrics: ['sum'], requiredFields: ['sum'],
+      } },
+      { ...page.components[1]!, parameterKeys: [] },
+    ] };
+    const query = vi.fn(async () => ({ rows: [], hasMore: false }));
+    const runtime = createReportRuntime(interactive, query);
+    await runtime.refresh({}); query.mockClear();
+    await runtime.changeSelection('first', { dimensions: ['day', 'user'], metrics: ['sum', 'count'] });
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query).toHaveBeenCalledWith('first', {}, { dimensions: ['day', 'user'], metrics: ['sum', 'count'] });
+    await runtime.changeSelection('first', { dimensions: ['unknown'], metrics: ['sum'] });
+    await runtime.changeSelection('first', { dimensions: ['day'], metrics: ['count'] });
+    expect(query).toHaveBeenCalledTimes(1);
+  });
+  it('补齐起点的零秒，查看者可修改或清除', async () => {
+    const local: ReportRuntimePage = { ...page, parameters: [], components: [
+      { ...page.components[0]!, parameterKeys: [], localParameters: [{ key: 'start', type: 'DATETIME', required: false, requiredForAll: false, defaultValue: '2026-01-01T00:00' }] },
+    ] };
+    const query = vi.fn(async () => ({ rows: [], hasMore: false }));
+    const runtime = createReportRuntime(local, query);
+    await runtime.refresh({});
+    expect(query).toHaveBeenLastCalledWith('first', { start: '2026-01-01T00:00:00' });
+    await runtime.changeLocalParameter('first', 'start', '');
+    expect(query).toHaveBeenLastCalledWith('first', {});
+  });
+  it('图表条件上下文默认值仅初始化一次，允许修改和清除', async () => {
+    const local: ReportRuntimePage = { ...page, parameters: [], components: [
+      { ...page.components[0]!, parameterKeys: [], localParameters: [{ key: 'user', type: 'TEXT', required: false, requiredForAll: false, defaultValue: 'actor-1' }] },
+    ] };
+    const query = vi.fn(async () => ({ rows: [], hasMore: false }));
+    const runtime = createReportRuntime(local, query);
+    await runtime.refresh({});
+    expect(query).toHaveBeenLastCalledWith('first', { user: 'actor-1' });
+    await runtime.changeLocalParameter('first', 'user', 'actor-2');
+    expect(query).toHaveBeenLastCalledWith('first', { user: 'actor-2' });
+    await runtime.changeLocalParameter('first', 'user', '');
+    expect(query).toHaveBeenLastCalledWith('first', {});
+  });
   it('装饰性图表在刷新时不查询数据', async () => {
     const decoration: ReportRuntimePage = { ...page, parameters: [], components: [{ id: 'decor', title: '标题', type: 'DECORATION', columns: [], position: { x: 0, y: 0, width: 6, height: 2 }, decoration: { direction: 'HORIZONTAL', align: 'CENTER', gap: 8, items: [{ type: 'TEXT', value: '标题' }] }, parameterKeys: [] }] };
     const query = vi.fn(async () => ({ rows: [], hasMore: false }));
@@ -42,6 +146,38 @@ describe('报表运行时共享参数', () => {
     await runtime.refresh({});
     await runtime.refreshComponent('decor');
     expect(query).not.toHaveBeenCalled();
+  });
+  it('清空整页强制值时清除全部结果，恢复后继续按各自绑定刷新', async () => {
+    const scoped: ReportRuntimePage = { ...page,
+      parameters: [...page.parameters, { key: 'region', type: 'TEXT', required: false, requiredForAll: false }],
+      components: [{ ...page.components[0]!, parameterKeys: ['region'] }, { ...page.components[1]!, parameterKeys: [] }],
+    };
+    const query = vi.fn(async (id: string, values: Readonly<Record<string, string>>) => ({ rows: [[id, values.org || '']], hasMore: false }));
+    const runtime = createReportRuntime(scoped, query);
+    await runtime.refresh({ org: 'a', region: '东' });
+    await runtime.changeParameter({ region: '东' }, 'org');
+    expect(runtime.state.missingRequired).toBe(true);
+    expect(runtime.state.components.first?.result).toBeNull();
+    expect(runtime.state.components.second?.result).toBeNull();
+    query.mockClear();
+    await runtime.changeParameter({ org: 'b', region: '东' }, 'org');
+    await runtime.refreshComponent('second');
+    await runtime.changeParameter({ org: 'b', region: '西' }, 'region');
+    expect(query.mock.calls).toEqual([
+      ['first', { org: 'b', region: '东' }], ['second', { org: 'b' }],
+      ['second', { org: 'b' }], ['first', { org: 'b', region: '西' }],
+    ]);
+  });
+  it('旧组件无依赖清单时保留全部页面条件，同页新组件仍按绑定提交', async () => {
+    const mixed: ReportRuntimePage = { ...page,
+      parameters: [...page.parameters, { key: 'region', type: 'TEXT', required: false, requiredForAll: false }],
+      components: [page.components[0]!, { ...page.components[1]!, parameterKeys: [] }],
+    };
+    const query = vi.fn(async () => ({ rows: [], hasMore: false }));
+    const runtime = createReportRuntime(mixed, query);
+    await runtime.refresh({ org: 'a', region: '北' });
+    expect(query).toHaveBeenCalledWith('first', { org: 'a', region: '北' });
+    expect(query).toHaveBeenCalledWith('second', { org: 'a' });
   });
   it('必填页面条件只阻止绑定的图表，填写后只刷新该图表', async () => {
     const selective: ReportRuntimePage = { ...page,
@@ -223,6 +359,29 @@ describe('报表运行时共享参数', () => {
     }
   });
 
+  it('两个外部组件不争用目录，本地组件无需等待，失败后继续且丢弃旧批次', async () => {
+    const mixed: ReportRuntimePage = { ...page, components: [
+      ...page.components.map((component) => ({ ...component, serialQuery: true })),
+      { ...page.components[0]!, id: 'local', serialQuery: false },
+    ] };
+    const pending = deferred<ReportRuntimeResult>();
+    const calls: string[] = [];
+    const runtime = createReportRuntime(mixed, async (id, input) => {
+      calls.push(id + input.org);
+      if (id === 'first' && input.org === 'old') return pending.promise;
+      if (id === 'first') throw new Error('目录不可用');
+      return { rows: [[id, input.org]], hasMore: false };
+    });
+    const old = runtime.refresh({ org: 'old' });
+    expect(calls).toEqual(['firstold', 'localold']);
+    const next = runtime.refresh({ org: 'new' });
+    expect(calls).toEqual(['firstold', 'localold', 'localnew']);
+    pending.resolve({ rows: [], hasMore: false });
+    await Promise.all([old, next]);
+    expect(calls).toEqual(['firstold', 'localold', 'localnew', 'firstnew', 'secondnew']);
+    expect(runtime.state.components.first?.error).toBe(true);
+    expect(runtime.state.components.second?.result?.rows).toEqual([['second', 'new']]);
+  });
   it('限制并发并在条件变化后停止旧批次尚未发出的请求', async () => {
     const many = {
       ...page,
@@ -258,4 +417,30 @@ describe('报表运行时共享参数', () => {
       query.mock.calls.filter((call) => call[1].org === 'new'),
     ).toHaveLength(9);
   });
+});
+
+it('分页不改变其他组件，参数变化回到第一页并忽略取消后的结果',async()=>{
+  const read=vi.fn(async (input:import('../report-runtime').SliceInput)=>({
+    result:{rows:[[input.pageIndex]],hasMore:true},total:201,pageIndex:input.pageIndex,pageSize:input.pageSize,elapsedMs:10,reused:false,diagnostics:[],
+  }));
+  const runtime=createReportRuntime(page,vi.fn(),{read,cancel:vi.fn(async()=>true)});
+  await runtime.refresh({org:'a'});
+  await runtime.turn('first',3,20);
+  expect(runtime.state.components.first?.result?.rows).toEqual([[3]]);
+  expect(runtime.state.components.second?.result?.rows).toEqual([[1]]);
+  await runtime.refresh({org:'b'});
+  expect(runtime.state.components.first?.result?.rows).toEqual([[1]]);
+  expect(read.mock.calls[0]![0].refreshId).toBe(read.mock.calls[1]![0].refreshId);
+  const pending=runtime.turn('first',2,20);
+  runtime.cancel('first');await pending;
+  expect(runtime.state.components.first?.cancelled).toBe(true);
+  expect(runtime.state.components.first?.result).toBeNull();
+});
+
+it('提示只显示受控原因，不暴露内部文本',async()=>{
+ const {reportHint}=await import('../report-errors');
+ expect(reportHint({response:{data:{msg:'交叉表过大，请缩小筛选范围或减少行列维度'}}})).toContain('减少维度');
+ expect(reportHint({response:{status:408}})).toContain('超时');
+ expect(reportHint({msg:'外部数据集查询不可用：内部连接地址'})).toBeUndefined();
+ expect(reportHint(Error('内部堆栈'))).toBeUndefined();
 });

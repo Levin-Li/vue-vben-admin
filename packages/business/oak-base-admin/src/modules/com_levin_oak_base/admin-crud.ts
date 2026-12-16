@@ -1,3 +1,5 @@
+import { menuGroups, oakReportCenterMenuGroup } from './business-groups';
+export { oakPaymentMenuGroup, oakReportCenterMenuGroup, oakReportViewMenuGroup, oakWorkflowMenuGroup, oakWorkflowResources } from './business-groups';
 import type { RouteRecordRaw } from 'vue-router';
 
 import { toPathRouteName } from '@levin/admin-framework';
@@ -28,10 +30,20 @@ export interface CreateOakBaseAdminCrudRoutesOptions {
 }
 
 export const oakBaseAdminCrudResources: OakBaseAdminCrudResource[] = [
+  { icon: 'lucide:database', name: 'ReportDataset', resource: 'ReportDataset',
+    permissionResource: 'ReportDataset', title: '数据集管理',
+    sourceFilePath: 'modules/com_levin_oak_base/views/report-shared-dataset/index.vue',
+    viewPath: '/system/com_levin_oak_base/report-shared-dataset/index.vue' },
+  {
+    icon: 'lucide:database', name: 'ReportDataSource', resource: 'ReportDataSource',
+    permissionResource: 'ReportDataSource', title: '数据源管理',
+    sourceFilePath: 'modules/com_levin_oak_base/views/report-data-source/index.vue',
+    viewPath: '/system/com_levin_oak_base/report-data-source/index.vue',
+  },
   {
     icon: 'lucide:chart-column',
-    name: 'ReportDefinitionManagement',
-    resource: 'ReportDefinitionManagement',
+    name: 'ReportDefinition',
+    resource: 'ReportDefinition',
     permissionResource: 'ReportDefinition',
     sourceFilePath: 'modules/com_levin_oak_base/views/report-center/index.vue',
     viewPath: '/system/com_levin_oak_base/report-center/index.vue',
@@ -555,7 +567,9 @@ export const oakBaseAdminResourceViewMap: Record<
 > = {
   DomainDataDynamicModel: () =>
     import('./views/domain-data-dynamic-model/index.vue'),
-  ReportDefinitionManagement: () => import('./views/report-center/index.vue'),
+  ReportDefinition: () => import('./views/report-center/index.vue'),
+  ReportDataset: () => import('./views/report-shared-dataset/index.vue'),
+  ReportDataSource: () => import('./views/report-data-source/index.vue'),
   RobotNotifyGroup: () => import('./views/robot-notify-group/index.vue'),
   WorkflowNotificationRoute: () =>
     import('./views/workflow-notification-route/index.vue'),
@@ -652,179 +666,6 @@ export const oakBaseAdminResourceViewMap: Record<
   InvitationLink: () => import('./views/invitation-link/index.vue'),
   UserPersonalSetting: () => import('./views/user-setting/index.vue'),
 };
-
-// 前端导航仅重排已授权菜单，页面地址和权限保持原值。
-export const oakPaymentMenuGroup = {
-  icon: 'lucide:wallet-cards',
-  parentPath: '/clob/V1/index',
-  path: '/clob/V1/index/groups/支付&交易',
-  title: '支付&交易',
-};
-
-export const oakReportCenterMenuGroup = {
-  icon: 'lucide:chart-no-axes-combined',
-  parentPath: '/clob/V1/index',
-  path: '/clob/V1/index/groups/报表中心',
-  title: '报表中心',
-};
-
-/** 已授权的具体报表在报表中心下按独立目录展示。 */
-export const oakReportViewMenuGroup = {
-  icon: 'lucide:chart-column',
-  parentPath: oakReportCenterMenuGroup.path,
-  path: `${oakReportCenterMenuGroup.path}/报表`,
-  title: '报表',
-};
-
-export const oakWorkflowMenuGroup = {
-  icon: 'lucide:git-branch',
-  parentPath: '/clob/V1/index',
-  path: '/clob/V1/index/groups/工作流',
-  title: '工作流',
-};
-export const oakWorkflowResources: readonly string[] = [
-  'WorkflowDefinition',
-  'WorkflowStart',
-  'MyWorkflow',
-  'WorkflowInstance',
-  'WorkflowNotificationRoute',
-  'WorkflowRequest',
-];
-
-const menuGroups = [
-  [
-    oakReportCenterMenuGroup.title,
-    oakReportCenterMenuGroup.icon,
-    ['ReportDefinitionManagement'],
-  ],
-  [
-    '用户&权限',
-    'lucide:shield-check',
-    [
-      'User',
-      'InvitationLink',
-      'Role',
-      'Org',
-      'OrgUser',
-      'RbacPermissionItem',
-      'Menu',
-      'UserPersonalSetting',
-      'SocialUser',
-    ],
-  ],
-  [
-    '租户&域名',
-    'lucide:building-2',
-    [
-      'Tenant',
-      'TenantSite',
-      'TenantPluginSetting',
-      'SettingForTenant',
-      'Domain',
-      'DomainSslCert',
-      'TenantCustomMenu',
-    ],
-  ],
-  [
-    '应用&接入',
-    'lucide:app-window',
-    ['ClientApp', 'EmailRelayRoute', 'Inbox', 'SupportMailboxSetting'],
-  ],
-  [
-    oakPaymentMenuGroup.title,
-    oakPaymentMenuGroup.icon,
-    [
-      'SettlementOrder',
-      'PayOrder',
-      'PayChannel',
-      'FundAccount',
-      'FundAccountLog',
-      'FundExchangeRule',
-      'EContract',
-      'EContractTemplate',
-      'EInvoice',
-      'EInvoiceProviderConnection',
-    ],
-  ],
-  [
-    '客户&伙伴',
-    'lucide:handshake',
-    [
-      'Customer',
-      'MemberUser',
-      'SupplierPartner',
-      'ChannelPartner',
-      'LegalSubject',
-      'TicketQueue',
-      'Ticket',
-    ],
-  ],
-  [
-    '内容&资源',
-    'lucide:folder-open',
-    ['Article', 'ArticleChannel', 'Brand', 'FileRes', 'Notice'],
-  ],
-  [
-    '基础&设置',
-    'lucide:settings-2',
-    [
-      'Address',
-      'OpenArea',
-      'Dict',
-      'Setting',
-      'DataMaskingSetting',
-      'RobotNotifyGroup',
-      'JobPost',
-      'PlatformDomain',
-    ],
-  ],
-  [oakWorkflowMenuGroup.title, oakWorkflowMenuGroup.icon, oakWorkflowResources],
-  [
-    '开发&工具',
-    'lucide:code-2',
-    [
-      'DomainDataDynamicModel',
-      'OnlineCodeGen',
-      'SimpleForm',
-      'SimpleApi',
-      'SimplePage',
-      'Demo',
-      'AdministrativeAreaDemo',
-      'RuntimeSchemaFormDemo',
-      'PaymentSimulationWorkbench',
-      'UiSetting',
-      'SettingHistoryData',
-      'GlobalOrgSelectorSetting',
-      'ImportExportTemplate',
-      'ServicePlugin',
-      'ServicePluginSetting',
-      'Area',
-      'Nation',
-      'I18nRes',
-    ],
-  ],
-  [
-    '个人&中心',
-    'lucide:circle-user-round',
-    ['MySetting', 'MyMessages', 'MyTickets', 'MyHandlingTickets'],
-  ],
-  [
-    '运维&审计',
-    'lucide:clipboard-check',
-    [
-      'NotificationAudit',
-      'AccessLog',
-      'DailyAccessStat',
-      'AuditReport',
-      'BackendFixedJob',
-      'TrafficControlRule',
-      'UrlExAcl',
-      'ScheduledTask',
-      'ScheduledLog',
-      'NoticeProcessLog',
-    ],
-  ],
-] as const;
 
 export function createOakBaseAdminCrudRoutes(
   options: CreateOakBaseAdminCrudRoutesOptions = {},

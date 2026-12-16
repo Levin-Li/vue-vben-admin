@@ -146,8 +146,12 @@
     "@ai-sdk/openai-compatible": "2.0.85",
     "@levin/bpm-designer": "workspace:*",
     "@levin/bpm-runtime-ui": "workspace:*",
+    "@yudaocode/univer-pdf-fonts": "1.0.0",
     "ai": "6.0.309",
     "docx-preview": "^0.4.0",
-    "html2canvas": "^1.4.1"
+    "echarts": "catalog:",
+    "html2canvas": "^1.4.1",
+    "jspdf": "4.2.1",
+    "svg2pdf.js": "2.9.0"
   }
 }

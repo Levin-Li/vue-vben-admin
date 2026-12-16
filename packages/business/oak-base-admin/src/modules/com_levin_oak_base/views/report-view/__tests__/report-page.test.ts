@@ -4,6 +4,7 @@ import { defineComponent, h, KeepAlive, reactive, ref } from 'vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ReportPage from '../index.vue';
+import { resetReportTenantView, setReportTenantView } from '../../../api/report-request-service';
 
 const api = vi.hoisted(() => ({ page: vi.fn(), query: vi.fn(), exportComponent: vi.fn() }));
 const copyApi = vi.hoisted(() => ({ copy: vi.fn(), capabilities: vi.fn() }));
@@ -46,7 +47,7 @@ const stubs = {
   Alert: { props: ['message'], template: '<div>{{ message }}</div>' },
   ReportRuntimeView: {
     props: ['page', 'query', 'exportComponent'],
-    template: '<div data-report>{{ page.title }}<slot name="actions" /></div>',
+    template: '<div data-report><span data-title>{{ page.title }}</span><slot name="actions" /></div>',
   },
   Button: { template: '<button @click="$emit(\'click\')"><slot /></button>' },
   AModal: { props: ['open', 'okButtonProps'], template: '<div v-if="open"><slot /><button data-submit :disabled="okButtonProps?.disabled" @click="$emit(\'ok\')">创建草稿</button><button data-cancel @click="$emit(\'cancel\')">取消</button></div>' },
@@ -56,6 +57,7 @@ const stubs = {
 
 describe('具体报表入口', () => {
   beforeEach(() => {
+    resetReportTenantView();
     vi.clearAllMocks();
     route.meta.fixedQuery.reportId = 'report-1';
     route.path = '/menu/report-1';
@@ -68,6 +70,33 @@ describe('具体报表入口', () => {
     copyApi.capabilities.mockResolvedValue(true);
     api.query.mockReset();
     api.exportComponent.mockReset();
+  });
+
+  it('站点视角加载已授权报表但不开放复制', async () => {
+    expect(setReportTenantView(true, true)).toBe(true);
+    const wrapper = mount(ReportPage, { global: { stubs } }); await flushPromises();
+    expect(api.page).toHaveBeenCalledWith('report-1');
+    expect(wrapper.get('[data-report]').text()).toContain('销售报表');
+    expect(wrapper.text()).not.toContain('复制为租户报表');
+    expect(copyApi.capabilities).not.toHaveBeenCalled();
+    wrapper.unmount(); resetReportTenantView();
+  });
+
+  it('没有页面参数也能按固定菜单重新打开，撤权后移除旧报表', async () => {
+    const wrapper = mount(ReportPage, { global: { stubs } });
+    await flushPromises();
+    const reopen = () => wrapper.findAll('button').find((button) => button.text().includes('重新打开报表'))!.trigger('click');
+    api.page.mockResolvedValueOnce({ ...page, title: '最新报表' });
+    await reopen();
+    await flushPromises();
+    expect(api.page).toHaveBeenLastCalledWith('report-1');
+    expect(wrapper.get('[data-report]').text()).toContain('最新报表');
+    api.page.mockRejectedValueOnce(new Error('不可用'));
+    await reopen();
+    await flushPromises();
+    expect(wrapper.find('[data-report]').exists()).toBe(false);
+    expect(wrapper.text()).toContain('报表不可用或当前账号无权访问');
+    wrapper.unmount();
   });
 
   it('组织范围切换时清除旧报表并重新加载', async () => {
@@ -180,7 +209,7 @@ describe('具体报表入口', () => {
     const wrapper = mount(ReportPage, { global: { stubs } });
     await flushPromises();
     expect(api.page).toHaveBeenCalledWith('report-1');
-    expect(wrapper.get('[data-report]').text()).toBe('销售报表');
+    expect(wrapper.get('[data-title]').text()).toBe('销售报表');
     expect(wrapper.text()).not.toContain('复制为租户报表');
     route.meta.fixedQuery.reportId = '';
     await flushPromises();
@@ -210,7 +239,7 @@ describe('具体报表入口', () => {
     const wrapper = mount(ReportPage, { global: { stubs } });
     user.userInfo.id = 'user-2';
     await flushPromises();
-    expect(wrapper.get('[data-report]').text()).toBe('销售报表');
+    expect(wrapper.get('[data-title]').text()).toBe('销售报表');
     resolve({ ...page, title: '过期报表' });
     await flushPromises();
     expect(wrapper.text()).not.toContain('过期报表');
@@ -293,8 +322,29 @@ describe('具体报表入口', () => {
     wrapper.unmount();
   });
 
+  it('明确版本冲突不自动重试，保留当前输入并允许手动提交', async () => {
+    api.page.mockResolvedValue({ ...page, global: true });
+    copyApi.copy.mockRejectedValueOnce({
+      response: { status: 409, data: { httpStatusCode: 409, msg: '报表状态或版本已变化，请重新读取' } },
+    });
+    const wrapper = mount(ReportPage, { global: { stubs } });
+    try {
+      await flushPromises();
+      await wrapper.get('button').trigger('click');
+      await wrapper.get('input').setValue('租户月报');
+      await wrapper.get('[data-submit]').trigger('click');
+      await flushPromises();
+      expect(copyApi.copy).toHaveBeenCalledTimes(1);
+      expect(wrapper.text()).not.toContain('复制结果尚未确认');
+      expect(wrapper.get('[data-submit]').attributes('disabled')).toBeUndefined();
+      expect((wrapper.get('input').element as HTMLInputElement).value).toBe('租户月报');
+    } finally { wrapper.unmount(); }
+  });
+
   it.each([
     { reason: '连接中断', failure: () => new Error('连接中断') },
+    { reason: '未知冲突', failure: () => ({ response: { status: 409, data: { httpStatusCode: 409, msg: '未知' } } }) },
+    { reason: '状态矛盾', failure: () => ({ response: { status: 503, data: { httpStatusCode: 409, msg: '数据源状态或版本已变化' } } }) },
     { reason: '503 响应', failure: () => ({ response: { status: 503, data: { msg: '报表写入暂不可用' } } }) },
   ])('复制遇到$reason后保留输入并阻止重复提交，切换主体互不影响', async ({ failure }) => {
     api.page.mockResolvedValue({ ...page, global: true });

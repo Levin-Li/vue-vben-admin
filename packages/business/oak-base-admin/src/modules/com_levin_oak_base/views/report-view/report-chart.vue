@@ -2,32 +2,58 @@
 import type { EchartsUIType } from '@vben/runtime/plugins/echarts';
 
 import type { ReportNumberFormat } from './report-number-format';
+import type { MultidimensionalChartResult } from './report-multidimensional-chart';
 
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 
 import { EchartsUI, useEcharts } from '@vben/runtime/plugins/echarts';
 
-import { chartData } from './report-chart';
+import { categoryLabel, chartData } from './report-chart';
+import { multidimensionalChartData } from './report-multidimensional-chart';
 import { formatReportAxis, formatReportNumber } from './report-number-format';
 
 const props = withDefaults(
   defineProps<{
+    paints?:import('../report-center/report-formats').Paint[][];
     columns: string[];
+    dimensionCount?: number;
     formats?: ReportNumberFormat[];
     height?: string;
     rows: unknown[][];
     type: 'BAR' | 'LINE' | 'PIE';
   }>(),
-  { height: '260px', formats: () => [] },
+  { height: '260px', formats: () => [], dimensionCount: 1 },
 );
+const emit=defineEmits<{pieChange:[number];pick:[row:unknown[]]}>();
+function pick(event:unknown) {
+  const {dataIndex,seriesIndex,componentType}=event as {dataIndex:number;seriesIndex:number;componentType:string};
+  if(componentType!=='series'||!Number.isInteger(dataIndex))return;
+  const multi=multiData.value;
+  if(multi && 'error' in multi)return;
+  const series=multi?.series[seriesIndex];
+  const row=multi ? props.rows.find(values=>series &&
+    categoryLabel(values[0])===multi.categories[dataIndex] &&
+    JSON.stringify([values.slice(1,props.dimensionCount),series.metricIndex])===series.key) : props.rows[dataIndex];
+  if(row)emit('pick',row);
+}
 const chartRef = ref<EchartsUIType>();
 const { renderEcharts, clearEcharts } = useEcharts(chartRef);
 const pieMetric = ref(1);
+watch(pieMetric,value=>emit('pieChange',value),{immediate:true});
 watch(() => [props.type, props.columns] as const, () => { pieMetric.value = 1; });
-const data = computed(() => props.type === 'PIE'
-  ? chartData('PIE', [props.columns[0] || '', props.columns[pieMetric.value] || ''],
+const multiData = computed<MultidimensionalChartResult | undefined>(() => props.type !== 'PIE' && props.dimensionCount > 1
+  ? multidimensionalChartData(props.columns, props.rows, props.dimensionCount) : undefined);
+const data = computed<{ error: string } | { categories: string[]; series: Array<Array<null | number>> }>(() => {
+  if (multiData.value) {
+    if ('error' in multiData.value) return multiData.value;
+    return { categories: multiData.value.categories, series: multiData.value.series.map((item) => item.values) };
+  }
+  const result = props.type === 'PIE'
+    ? chartData('PIE', [props.columns[0] || '', props.columns[pieMetric.value] || ''],
       props.rows.map((row) => row.length === props.columns.length ? [row[0], row[pieMetric.value]] : []))
-  : chartData(props.type, props.columns, props.rows));
+    : chartData(props.type, props.columns, props.rows);
+  return 'error' in result ? { error: result.error || '图表数据不可用' } : result;
+});
 const failed = ref(false);
 const colors = [
   '#6d5df5',
@@ -65,8 +91,9 @@ function tooltip(input: unknown) {
   if (!first) return '';
   const title = safeLabel(first.axisValueLabel ?? first.name);
   const lines = values.map((item) => {
-    const column = props.type === 'PIE' ? pieMetric.value : Number(item.seriesIndex) + 1;
-    const value = props.rows[item.dataIndex]?.[column];
+    const series = multiData.value && !('error' in multiData.value) ? multiData.value.series[item.seriesIndex] : undefined;
+    const column = props.type === 'PIE' ? pieMetric.value : series ? props.dimensionCount + series.metricIndex : Number(item.seriesIndex) + 1;
+    const value = series ? series.rawValues[item.dataIndex] : props.rows[item.dataIndex]?.[column];
     const formatted = formatReportNumber(value, props.formats?.[column]);
     const label = safeLabel(
       props.type === 'PIE' ? props.columns[column] : item.seriesName,
@@ -87,12 +114,28 @@ onBeforeUnmount(() => {
 });
 
 watch(
-  [data, chartRef],
+  [data, chartRef,()=>props.paints],
   ([value, target]) => {
     const current = ++revision;
     if ('error' in value || !target) {
       clearEcharts();
       return;
+    }
+    const categories=value.categories;
+    const multi=multiData.value;
+    const byGroup=new Map<string,number>();
+    if(multi && !('error' in multi) && props.paints?.some(row=>row.length))
+      props.rows.forEach((row,i)=>byGroup.set(JSON.stringify([categoryLabel(row[0]),row.slice(1,props.dimensionCount)]),i));
+    function pointStyle(index:number,metric:number) {
+      if(!props.paints?.length)return;
+      const series=multi && !('error' in multi)?multi.series[metric]:undefined;
+      const r=series ? byGroup.get(JSON.stringify([categories[index],JSON.parse(series.key)[0]]))??-1 : index;
+      const column=props.type==='PIE'?pieMetric.value:props.dimensionCount+(series?.metricIndex??metric);
+      const paint=props.paints?.[r]?.[column]??props.paints?.[r]?.[0];
+      if(!paint)return;
+      const color=paint.fill||paint.background||paint.color;
+      return {itemStyle:{color},label:{show:true,color:paint.color||undefined,fontWeight:paint.bold?700:400,
+        formatter:(point:{value?:unknown;name?:string})=>(paint.icon||'')+(props.type==='PIE'?safeLabel(point.name)+' ':'')+safeLabel(point.value)}};
     }
     const option =
       props.type === 'PIE'
@@ -124,7 +167,8 @@ watch(
                 labelLayout: { hideOverlap: true },
                 data: value.categories.map((name, index) => ({
                   name,
-                  value: value.series[0]?.[index],
+                  ...pointStyle(index,0),
+                  value: value.series[0]?.[index] ?? undefined,
                 })),
               },
             ],
@@ -154,15 +198,23 @@ watch(
               axisLabel: { formatter: formatReportAxis },
             },
             series: value.series.map((values, index) => ({
-              name: props.columns[index + 1],
+              name: multiData.value && !('error' in multiData.value) ? multiData.value.series[index]?.name : props.columns[index + 1],
               type: props.type === 'BAR' ? ('bar' as const) : ('line' as const),
               ...(props.type === 'LINE'
                 ? { smooth: true, symbolSize: 7 }
                 : { barMaxWidth: 48 }),
-              data: values,
+              data: values.map((v,i)=>{
+                const paint=pointStyle(i,index);
+                return paint && v!=null ? {value:v,...paint}:v;
+              }),
             })),
           };
-    void renderEcharts(option).catch(() => {
+    void renderEcharts(option).then(instance=>{
+      if(instance && current===revision) {
+        instance.off('click',pick);
+        instance.on('click',pick);
+      }
+    }).catch(() => {
       if (current === revision) failed.value = true;
     });
   },

@@ -1,9 +1,11 @@
 import type {
-  ReportRuntimePage,
+  SliceInput, SliceResponse, ReportRuntimePage,
   ReportRuntimeResult,
+  ReportFieldSelection,
 } from '../views/report-view/report-runtime';
 
-import { RequestService, ResAuthorize, Service } from '@levin/admin-framework';
+import { ResAuthorize, Service } from '@levin/admin-framework';
+import { ReportRequestService } from './report-request-service';
 
 import { OAK_BASE_API_MODULE } from './_module';
 
@@ -14,7 +16,15 @@ import { OAK_BASE_API_MODULE } from './_module';
   title: '报表运行',
   type: '平台数据-报表定义',
 })
-export class ReportRuntimeService extends RequestService {
+export class ReportRuntimeService extends ReportRequestService {
+  @ResAuthorize({domain:'com.levin.oak.base',type:'平台数据-报表定义',action:'分批查询报表',onlyRequireAuthenticated:true})
+  async slice(reportId:string,snapshotId:string,input:SliceInput,signal:AbortSignal):Promise<SliceResponse>{
+    return this.post('slice',{data:{reportId,snapshotId,...input},signal,__silentError:true});
+  }
+  @ResAuthorize({domain:'com.levin.oak.base',type:'平台数据-报表定义',action:'取消本人的报表请求',onlyRequireAuthenticated:true})
+  async cancel(reportId:string,requestId:string){
+    return this.post('cancel',{data:{reportId,requestId},__silentError:true});
+  }
   constructor(private readonly silentErrors = false) {
     super(OAK_BASE_API_MODULE);
   }
@@ -41,10 +51,11 @@ export class ReportRuntimeService extends RequestService {
     reportId: string,
     componentId: string,
     parameters: Readonly<Record<string, string>>,
+    selection?: ReportFieldSelection,
   ): Promise<ReportRuntimeResult> {
     return this.post<ReportRuntimeResult>('query', {
       ...(this.silentErrors ? { __silentError: true } : {}),
-      data: { reportId, componentId, parameters },
+      data: { reportId, componentId, parameters, ...(selection ? { selection } : {}) },
     });
   }
 
@@ -52,12 +63,13 @@ export class ReportRuntimeService extends RequestService {
     domain: 'com.levin.oak.base', type: '平台数据-报表定义',
     action: '导出报表组件', onlyRequireAuthenticated: true,
   })
-  async exportComponent(reportId: string, componentId: string, parameters: Readonly<Record<string, string>>) {
+  async exportComponent(reportId: string, componentId: string, parameters: Readonly<Record<string, string>>, selection?: ReportFieldSelection) {
     return this.post<{
-      title: string; columns: string[]; snapshotId?: string;
+      title: string; columns: string[]; snapshotId?: string; outputFieldIds?: null | string[];
       formats: NonNullable<ReportRuntimePage['components'][number]['formats']>;
+      pivot?: import('../views/report-view/report-pivot').PivotData;
       rows: unknown[][];
-    }>('export', { ...(this.silentErrors ? { __silentError: true } : {}), data: { reportId, componentId, parameters } });
+    }>('export', { ...(this.silentErrors ? { __silentError: true } : {}), data: { reportId, componentId, parameters, ...(selection ? { selection } : {}) } });
   }
 }
 

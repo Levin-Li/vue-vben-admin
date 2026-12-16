@@ -7,7 +7,7 @@ describe('报表基本信息 CRUD 适配', () => {
     const values = ['Draft-草稿', 'AuditPending-待审核', 'AuditRejected-审核拒绝', 'Approved-审核通过',
       'Published-已发布', 'Offline-已下线', 'Archived-已存档', 'Deleted-已删除', 'AuditPending-错误', 'Draft'];
     const service = {
-      list: vi.fn().mockResolvedValue({ items: values.map((draftReviewStatus) => ({ draftReviewStatus })) }),
+      list: vi.fn().mockResolvedValue({ items: values.map((draftReviewStatus, index) => ({ reportId: `r${index}`, draftReviewStatus })), totals: values.length }),
       getDraft: vi.fn().mockResolvedValue({ draftReviewStatus: 'AuditRejected-审核拒绝' }),
     };
     const adapter = createReportCrudAdapter(service as unknown as ReportDefinitionManagementService);
@@ -30,25 +30,42 @@ describe('报表基本信息 CRUD 适配', () => {
       updateBasic: vi.fn().mockResolvedValue(undefined),
     };
     const adapter = createReportCrudAdapter(service as unknown as ReportDefinitionManagementService);
-    const page = await adapter.list!({ pageIndex: 2, pageSize: 20, name: ' 报表 ', tenantId: 'forged' });
+    const page = await adapter.list!({ pageIndex: 1, pageSize: 20, name: ' 报表 ', userId: 'forged' });
     expect(page.items[0]).not.toHaveProperty('menuId');
-    expect(page.items[0]).toMatchObject({ optimisticLock: 4, definitionVersion: 3, draftReviewStatus: 'AuditPending' });
+    expect(page.items[0]).toMatchObject({ optimisticLock: 4, definitionVersion: 3, draftReviewStatus: 'AuditPending', menuBound: true });
     expect(page.items[0]).not.toHaveProperty('supportEventsByCurrentStatus');
-    expect(service.list).toHaveBeenCalledWith({ pageIndex: 2, pageSize: 20, name: '报表' });
+    expect(service.list).toHaveBeenCalledWith({ pageIndex: 1, pageSize: 20, name: '报表' });
     const details = await adapter.retrieve!({ reportId: 'report' });
     expect(Object.keys(details).sort()).toEqual([
-      'definitionVersion', 'draftReviewStatus', 'name', 'optimisticLock', 'orgId',
-      'publishedOnline', 'publishedVersion', 'reportId',
+      'definitionVersion', 'draftReviewStatus', 'editable', 'menuBound', 'name', 'optimisticLock', 'orgId',
+      'publishedOnline', 'publishedVersion', 'reportId', 'tenantId',
     ]);
     expect(details).not.toHaveProperty('draft');
     expect(details).not.toHaveProperty('menuId');
-    await adapter.create!({ name: '新报表', orgId: 'org', tenantId: 'forged', design: { invalid: true } });
+    await adapter.create!({ name: '新报表', orgId: 'org', design: { invalid: true } });
     expect(service.createBasic).toHaveBeenCalledWith({ name: '新报表', orgId: 'org' });
     await adapter.update!({ reportId: 'report', optimisticLock: 4, name: '修改', draft: { invalid: true } });
     expect(service.updateBasic).toHaveBeenCalledWith({ reportId: 'report', expectedLock: 4, expectedDefinitionVersion: 3, name: '修改' });
     await expect(adapter.update!({ reportId: 'report', optimisticLock: 3, name: '旧版本' })).rejects.toThrow('已被修改');
     await expect(adapter.update!({ reportId: 'report', name: '缺少版本' })).rejects.toThrow('版本不可用');
     expect(service.updateBasic).toHaveBeenCalledTimes(1);
+  });
+
+  it('将选定租户和查询条件传递给受控接口，后续读取和修改使用相同租户', async () => {
+    const service = {
+      list: vi.fn().mockResolvedValue({ items: [{ reportId: 'r', tenantId: 'tenant-1' }], totals: 1 }),
+      getDraft: vi.fn().mockResolvedValue({ reportId: 'r', tenantId: 'tenant-1', optimisticLock: 2, definitionVersion: 3 }),
+      createBasic: vi.fn().mockResolvedValue('r'), updateBasic: vi.fn().mockResolvedValue(undefined),
+    };
+    const adapter = createReportCrudAdapter(service as unknown as ReportDefinitionManagementService);
+    await adapter.list!({ tenantId: 'tenant-1', orgIdList: ['org-1'], publishedOnline: false, userId: 'forged' });
+    expect(service.list).toHaveBeenCalledWith({ tenantId: 'tenant-1', orgIdList: ['org-1'], publishedOnline: false, pageIndex: 1, pageSize: 10 });
+    await adapter.retrieve!({ reportId: 'r' });
+    expect(service.getDraft).toHaveBeenCalledWith('r', 'tenant-1');
+    await adapter.update!({ reportId: 'r', optimisticLock: 2, name: '名称' });
+    expect(service.updateBasic).toHaveBeenCalledWith({ reportId: 'r', expectedLock: 2, expectedDefinitionVersion: 3, name: '名称', tenantId: 'tenant-1' });
+    await adapter.create!({ name: '名称', orgId: 'org-1', tenantId: 'tenant-1' });
+    expect(service.createBasic).toHaveBeenCalledWith({ name: '名称', orgId: 'org-1', tenantId: 'tenant-1' });
   });
 
   it('保存期间发生冲突时原样返回错误，不重试或替换用户版本', async () => {
@@ -63,5 +80,37 @@ describe('报表基本信息 CRUD 适配', () => {
     expect(service.updateBasic).toHaveBeenCalledTimes(1);
     expect(service.updateBasic).toHaveBeenCalledWith({ reportId: 'report', expectedLock: 4,
       expectedDefinitionVersion: 3, name: '尚未保存的名称' });
+  });
+
+  it('导出分批读取全部结果，拒绝短页或重复数据且不覆盖当前租户上下文', async () => {
+    const rows = Array.from({ length: 205 }, (_, index) => ({ reportId: `r${index}`, tenantId: 'tenant-1' }));
+    const service = {
+      list: vi.fn().mockImplementation(async ({ pageIndex, pageSize }) => ({
+        items: rows.slice((pageIndex - 1) * pageSize, pageIndex * pageSize), totals: rows.length,
+      })),
+      getDraft: vi.fn().mockResolvedValue({ reportId: 'r0' }),
+    };
+    const adapter = createReportCrudAdapter(service as unknown as ReportDefinitionManagementService);
+    await adapter.list!({ tenantId: 'tenant-1', pageIndex: 1, pageSize: 10 });
+    const result = await adapter.listForExport!({ tenantId: 'tenant-1', pageIndex: 1, pageSize: 2000, publishedOnline: true });
+    expect(result.items).toHaveLength(205);
+    expect(service.list.mock.calls.slice(1).map(([query]) => query.pageSize)).toEqual([100, 100, 100]);
+    expect(service.list.mock.calls.slice(1).every(([query]) => query.publishedOnline === true)).toBe(true);
+    await adapter.retrieve!({ reportId: 'r0' });
+    expect(service.getDraft).toHaveBeenCalledWith('r0', 'tenant-1');
+    service.list.mockResolvedValue({ items: rows.slice(0, 2), totals: 205 });
+    await expect(adapter.listForExport!({ pageIndex: 1, pageSize: 2000 })).rejects.toThrow('报表列表已变化');
+    service.list.mockResolvedValue({ items: Array(100).fill(rows[0]), totals: 205 });
+    await expect(adapter.listForExport!({ pageIndex: 1, pageSize: 2000 })).rejects.toThrow('报表列表已变化');
+  });
+  it('大页普通列表仍保存所选租户', async () => {
+    const service = {
+      list: vi.fn().mockResolvedValue({ items: [{ reportId: 'r1' }], totals: 1 }),
+      getDraft: vi.fn().mockResolvedValue({ reportId: 'r1' }),
+    };
+    const adapter = createReportCrudAdapter(service as unknown as ReportDefinitionManagementService);
+    await adapter.list!({ tenantId: 'tenant-1', pageIndex: 1, pageSize: 500 });
+    await adapter.retrieve!({ reportId: 'r1' });
+    expect(service.getDraft).toHaveBeenCalledWith('r1', 'tenant-1');
   });
 });

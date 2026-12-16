@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import ReportRuntimeView from '../packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-view.vue';
 import ReportDesignEditor from '../packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-design-editor.vue';
-import type { ReportRuntimePage } from '../packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime';
+import type { ReportFieldSelection, ReportRuntimePage } from '../packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime';
 import type { ReportDatasetFilter, ReportPageDesign, ReportParameter, ReportSourceCatalog } from '../packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/report-definition-management-service';
 import { ref } from 'vue';
 import { Button, ConfigProvider, message } from 'ant-design-vue';
@@ -45,8 +45,8 @@ function openDesigner() {
 }
 const catalog: ReportSourceCatalog = {
   sources: [
-    { id: 'sales', title: '示例收入', fields: [
-      { id: 'category', title: '分类', type: 'STRING' },
+    { id: 'sales', title: '示例收入', description: '虚构业务数据', fields: [
+      { id: 'category', title: '分类', type: 'STRING', description: '虚构分类说明' },
       { id: 'product', title: '产品', type: 'STRING' },
       { id: 'amount', title: '收入', type: 'DECIMAL' },
       { id: 'salesAmount', title: '销售收入', type: 'DECIMAL' },
@@ -131,6 +131,12 @@ function applyLayout() {
     const dataset = snapshot.datasets.find((candidate) => candidate.id === item.dataset)!;
     const fields = item.selectedFields ? item.selectedFields.map((id) => dataset.fields.find((field) => field.fieldId === id)!) : dataset.fields;
     const metadata = fields.map((field) => catalog.sources.find((source) => source.id === field.source)?.fields.find((candidate) => candidate.id === field.name));
+    const chartField = (id: string) => {
+      const field = dataset.fields.find((candidate) => candidate.fieldId === id)!;
+      const meta = catalog.sources.find((source) => source.id === field.source)?.fields.find((candidate) => candidate.id === field.name);
+      return { id, title: field.title || `${meta?.title || field.name}${field.aggregation === 'NONE' ? '' : `（${{ SUM: '求和', COUNT: '计数', AVG: '平均', MIN: '最小', MAX: '最大' }[field.aggregation]}）`}`,
+        format: { kind: field.display || (field.aggregation === 'COUNT' ? 'QUANTITY' as const : /amount$/i.test(field.name) ? 'MONEY' as const : 'PLAIN' as const), unit: field.unit } };
+    };
     const used = [...new Set(Object.values(item.bindings))];
     const parameterKeys = used.filter((key) => !snapshot.parameters.find((parameter) => parameter.key === key)?.owner);
     const localParameters = snapshot.parameters.filter((parameter) => parameter.owner === item.id && used.includes(parameter.key)).map((parameter) => ({ ...parameter,
@@ -140,6 +146,10 @@ function applyLayout() {
     return {
       id: item.id, title: item.title, type: item.type, tone: item.tone, background: item.background, spacing: item.spacing,
       showTable: item.showTable, position: { ...item.position }, titleSize: item.titleSize, heightMode: item.heightMode, parameterKeys, localParameters,
+      chartSelection: item.chartSelection ? { multiDimension: item.chartSelection.multiDimension,
+        dimensions: item.chartSelection.dimensionCandidates.map(chartField), metrics: item.chartSelection.metricCandidates.map(chartField),
+        defaultDimensions: item.chartSelection.defaultDimensions, defaultMetrics: item.chartSelection.defaultMetrics,
+        requiredFields: dataset.limit ? dataset.fields.filter((field) => field.sort).map((field) => field.fieldId!) : [] } : undefined,
       columns: fields.map((field, index) => field.title || `${metadata[index]?.title || field.name}${field.aggregation === 'NONE' ? '' : `（${{ SUM: '求和', COUNT: '计数', AVG: '平均', MIN: '最小', MAX: '最大' }[field.aggregation]}）`}`),
       formats: fields.map((field) => ({
         kind: field.display || (field.aggregation === 'COUNT' ? 'QUANTITY' as const : /amount$/i.test(field.name) ? 'MONEY' as const : 'PLAIN' as const),
@@ -155,13 +165,16 @@ function applyLayout() {
     })) };
   editing.value = false;
 }
-async function query(id: string, parameters: Readonly<Record<string, string>>) {
-  return queryDemoDataset(appliedDesign.value || design.value, catalog, id, parameters);
+async function query(id: string, parameters: Readonly<Record<string, string>>, selection?: ReportFieldSelection) {
+  return queryDemoDataset(appliedDesign.value || design.value, catalog, id, parameters, selection);
 }
-async function exportComponent(id: string, parameters: Readonly<Record<string, string>>) {
+async function exportComponent(id: string, parameters: Readonly<Record<string, string>>, selection?: ReportFieldSelection) {
   const component = page.value.components.find((item) => item.id === id)!;
-  const result = await query(id, parameters);
-  return { title: component.title, columns: component.columns, formats: component.formats || [], rows: result.rows };
+  const result = await query(id, parameters, selection);
+  const candidates = component.chartSelection ? [...component.chartSelection.dimensions, ...component.chartSelection.metrics] : [];
+  const fields = selection ? [...selection.dimensions, ...selection.metrics].map((fieldId) => candidates.find((field) => field.id === fieldId)!) : undefined;
+  return { title: component.title, columns: fields?.map((field) => field.title) || component.columns,
+    formats: fields?.map((field) => field.format) || component.formats || [], rows: result.rows };
 }
 </script>
 <template>

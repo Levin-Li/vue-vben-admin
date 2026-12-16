@@ -1,5 +1,9 @@
 # UserOrgSelector 用户与组织选择器
 
+## 组织多选时独立勾选父级和子级
+
+标准 CRUD 的组织树查询字段可设置 `type: 'org-tree-select', multiple: true, orgCheckStrictly: true`。直接使用组件时指定 `:selectable-types="['org']"`、`multiple`、`:max-select-count="0"` 和 `org-check-strictly`。选父级只返回父级，追加子级后两项同时保留，取消父级不会删除子级。清空返回空数组。仅在纯组织多选生效，默认仍按原有父子联动方式选择。该设置不改变候选权限、租户隔离或后端组织范围。
+
 `UserOrgSelector` 是 `@levin/admin-framework` 提供的树形业务选择器，用于在授权组织树中选择组织、用户或两者。它适合表单字段、查询条件、权限范围和业务范围选择。
 
 它不是“全局当前组织”状态管理器：组件只加载和输出选择结果，不会持久化选择、广播跨页面事件、修改登录权限，或自动为其它页面请求追加 `orgId`。框架顶部全局选择器在组件外统一维护共享状态，业务代码可直接使用[全局选中状态](../global-user-org-context.md)。

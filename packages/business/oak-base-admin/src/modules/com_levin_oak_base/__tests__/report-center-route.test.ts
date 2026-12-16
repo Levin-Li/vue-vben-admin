@@ -7,6 +7,44 @@ import { oakBaseAdminPageMap } from '../page-map';
 import { omitReportMenu } from '../views/report-view/report-menu-visibility';
 
 describe('报表中心导航', () => {
+  it.each([
+    ['ReportDataSource', '报表数据源', { create: '新增', update: '更新', delete: '删除' }],
+    ['ReportDataset', '报表数据集', { createBasic: '新增', updateBasic: '更新', save: '更新', delete: '删除',
+      submit: '提交审核', approve: '审核通过', reject: '审核拒绝', offline: '下线', online: '发布', restore: '发布' }],
+    ['ReportDefinition', '报表定义', { createBasic: '新增', updateBasic: '更新', saveDraft: '更新', deleteDraft: '删除',
+      submitReview: '提交审核', approveReview: '审核通过', rejectReview: '审核拒绝', offline: '下线', online: '发布', rollbackPublished: '发布' }],
+  ] as const)('%s 路由从真实服务登记写操作和对应权限', (resource, type, actions) => {
+    const mapping = oakBaseAdminBackendRouteMappings.find((item) => item.path === `/clob/V1/${resource}`);
+    const ops = mapping?.operations ?? [];
+    expect(ops.map((op) => op.opName).sort()).toEqual(Object.keys(actions).sort());
+    for (const [method, action] of Object.entries(actions)) {
+      expect(ops.find((op) => op.opName === method)).toMatchObject({
+        apiMethods: [method],
+        requireAuthorizations: [`com.levin.oak.base:平台数据-${type}::${action}`],
+      });
+    }
+  });
+
+  it('标准管理路由不注册旧页面地址', () => {
+    const group = createOakBaseAdminModule().routes?.[0]?.children?.find((item) => item.meta?.title === '报表中心');
+    for (const path of [
+      '/clob/V1/ReportDataSource',
+      '/clob/V1/ReportDataset',
+      '/clob/V1/ReportDefinition',
+    ]) {
+      expect(group?.children?.find((item) => item.path === path)?.alias).toBeUndefined();
+    }
+  });
+  it('共享数据集归属报表中心并使用独立页面', () => {
+    const mapping = oakBaseAdminBackendRouteMappings.find((item) => item.path === '/clob/V1/ReportDataset');
+    expect(mapping).toMatchObject({ resource: 'ReportDataset', title: '数据集管理', menuGroup: { title: '报表中心' }, viewPath: '/system/com_levin_oak_base/report-shared-dataset/index.vue' });
+    expect(oakBaseAdminPageMap['/system/com_levin_oak_base/report-shared-dataset/index.vue']).toBeTypeOf('function');
+  });
+  it('数据源管理作为独立页面归属报表中心', () => {
+    const mapping = oakBaseAdminBackendRouteMappings.find((item) => item.path === '/clob/V1/ReportDataSource');
+    expect(mapping).toMatchObject({ resource: 'ReportDataSource', title: '数据源管理', menuGroup: { title: '报表中心' }, viewPath: '/system/com_levin_oak_base/report-data-source/index.vue' });
+    expect(oakBaseAdminPageMap['/system/com_levin_oak_base/report-data-source/index.vue']).toBeTypeOf('function');
+  });
   it('独立设计页面归属报表中心且不作为普通菜单展示', () => {
     const path = '/clob/V1/ReportDesigner';
     const mapping = oakBaseAdminBackendRouteMappings.find((item) => item.path === path);
@@ -21,7 +59,7 @@ describe('报表中心导航', () => {
     expect(oakBaseAdminPageMap['/system/com_levin_oak_base/report-designer/index.vue']).toBeTypeOf('function');
   });
   it('使用独立分组和准确的页面源码映射', () => {
-    const path = '/clob/V1/ReportDefinitionManagement';
+    const path = '/clob/V1/ReportDefinition';
     const root = createOakBaseAdminModule().routes?.[0];
     const group = root?.children?.find(
       (item) => item.meta?.title === '报表中心',

@@ -1,3 +1,5 @@
+import { ruleError } from './report-formats';
+import { interactionError } from './report-interactions';
 import type {
   ReportComponent,
   ReportDataset,
@@ -9,8 +11,16 @@ import type {
 } from '../../api/report-definition-management-service';
 
 import { backgroundImage, isReportColor, isReportGradient } from '../report-view/report-background';
+import { acceptsParameter, enumSignature } from './report-filter-bindings';
 import { validateLayoutRows } from './report-layout';
-import { validProjection } from './report-projection';
+import { projectionError } from './report-projection';
+import { isReportTextContext } from './report-context-options';
+import { manyValues, noValue, operators, validFixed } from './report-operators';
+import { resultErrors } from './report-result-rules';
+import { formulaFields,joinErrors,modeOf } from './report-join-rules';
+import { formulaInfo, specialOperand, crossesSources } from './report-formula';
+import { validReportLiteral } from './report-literal';
+import { hasInvalidLocalExternalRelations, isExternalReportDataSource } from './report-source-kind';
 
 // 创建页面只记录布局和声明式数据，不包含身份、SQL 或脚本。
 export function newReportDesign(title: string): ReportPageDesign {
@@ -73,7 +83,7 @@ export function availableRelations(
     if (
       !relation ||
       !included.has(relation.leftSource) ||
-      included.has(relation.rightSource)
+      (included.has(relation.rightSource) && !dataset.joinRules?.[relation.id])
     ) {
       return [];
     }
@@ -105,6 +115,11 @@ export function datasetFields(
   );
 }
 
+/** 筛选与关联使用完整受信条件目录；外部目录本身即为其条件目录。 */
+export function datasetConditionFields(dataset: ReportDataset, catalog: ReportSourceCatalog) {
+  return datasetFields(dataset, { ...catalog, sources: catalog.conditionSources ?? catalog.sources });
+}
+
 // 参数与组件的绑定保留在页面配置中，具体值由运行时用户选择。
 export function addParameter(design: ReportPageDesign): ReportParameter {
   const parameter: ReportParameter = {
@@ -130,7 +145,7 @@ export function addComponent(
     bottom = Math.max(bottom, item.position.y + item.position.height);
   }
   const component: ReportComponent = {
-    bindings: {},
+    bindings: { ...design.datasets.find((item) => item.id === datasetId)?.parameterBindings },
     dataset: datasetId,
     id: nextKey(
       'component',
@@ -324,6 +339,7 @@ export function swapGridComponents(
 export function validateReportDesign(
   design: ReportPageDesign,
   catalog: ReportSourceCatalog,
+  catalogForDataset: (dataset: ReportDataset) => ReportSourceCatalog = () => catalog,
 ): string[] {
   const errors: string[] = [];
   const keyPattern = /^[A-Z]\w{0,63}$/i;
@@ -364,6 +380,11 @@ export function validateReportDesign(
   }
   const parameterKeys = new Set<string>();
   for (const parameter of design.parameters) {
+    if (parameter.defaultValue != null && ((parameter.type !== 'DATE' && parameter.type !== 'DATETIME') ||
+        !validReportLiteral(parameter.defaultValue, parameter.type))) errors.push('请检查筛选条件的默认时间');
+    if (parameter.defaultContext && !((parameter.type === 'TEXT' && (isReportTextContext(parameter.defaultContext) || parameter.defaultContext === 'CURRENT_ORG_ID'))
+      || (parameter.type === 'ORGANIZATION' && parameter.defaultContext === 'CURRENT_ORG_ID')))
+      errors.push(`筛选条件 ${parameter.title || parameter.key} 的默认值类型不匹配`);
     if (parameter.type === 'TIME_GRAIN' && !parameter.required)
       errors.push(`时间粒度条件 ${parameter.title || parameter.key} 必须为必填`);
     if (
@@ -383,6 +404,8 @@ export function validateReportDesign(
   }
   const datasetKeys = new Set<string>();
   for (const dataset of design.datasets) {
+    const datasetCatalog = catalogForDataset(dataset);
+    if (hasInvalidLocalExternalRelations(dataset)) errors.push(`本地数据集 ${dataset.id} 不能包含外部关联`);
     if (dataset.title != null && (!dataset.title.trim() || dataset.title.length > 128))
       errors.push(`数据集 ${dataset.id} 的名称无效`);
     if (dataset.remark != null && (!dataset.remark.trim() || dataset.remark.length > 256 || /[\x00-\x1f\x7f]/.test(dataset.remark)))
@@ -393,7 +416,7 @@ export function validateReportDesign(
     if (!keyPattern.test(dataset.id) || datasetKeys.has(dataset.id))
       errors.push('数据集标识无效或重复');
     datasetKeys.add(dataset.id);
-    if (!catalog.sources.some((source) => source.id === dataset.root)) {
+    if (!datasetCatalog.sources.some((source) => source.id === dataset.root)) {
       errors.push(`数据集 ${dataset.id} 的数据源不可用`);
     }
     const included = new Set([dataset.root]);
@@ -401,17 +424,17 @@ export function validateReportDesign(
       errors.push(`数据集 ${dataset.id} 的左连接配置无效`);
     const multiplying: ReportRelation[] = [];
     for (const relationId of dataset.relations) {
-      const relation = catalog.relations.find((item) => item.id === relationId);
+      const relation = datasetCatalog.relations.find((item) => item.id === relationId);
       if (
         !relation ||
         !included.has(relation.leftSource) ||
-        included.has(relation.rightSource)
+        (included.has(relation.rightSource) && !dataset.joinRules?.[relation.id])
       ) {
         errors.push(`数据集 ${dataset.id} 的关联不可用`);
         break;
       }
       included.add(relation.rightSource);
-      if (relation.multipliesLeft) multiplying.push(relation);
+      if (relation.multipliesLeft && modeOf(dataset,relation.id)==='JOIN') multiplying.push(relation);
     }
     if (dataset.fields.length === 0)
       errors.push(`数据集 ${dataset.id} 尚未选择字段`);
@@ -428,7 +451,8 @@ export function validateReportDesign(
     ) {
       errors.push(`数据集 ${dataset.id} 的关联、字段或筛选数量超出限制`);
     }
-    const fields = datasetFields(dataset, catalog);
+    errors.push(...resultErrors(dataset, datasetCatalog), ...joinErrors(dataset,datasetCatalog));
+    const fields = datasetFields(dataset, datasetCatalog);
     for (const field of dataset.fields) {
       if (field.title != null && (typeof field.title !== 'string' || !field.title.trim()
           || field.title.length > 128 || /[\u0000-\u001F\u007F-\u009F]/.test(field.title)))
@@ -437,16 +461,16 @@ export function validateReportDesign(
         (item) => item.source === field.source && item.id === field.name,
       );
       if (!metadata) errors.push(`数据集 ${dataset.id} 包含不可用字段`);
-      else if (metadata.type === 'ENUM' && !['NONE', 'COUNT'].includes(field.aggregation))
+      else if (!field.reduce && !field.formula && metadata.type === 'ENUM' && !['NONE', 'COUNT','UNIQUE'].includes(field.aggregation))
         errors.push(`字段 ${metadata.title} 仅支持直接展示或计数`);
       else if (
         ['AVG', 'SUM'].includes(field.aggregation) &&
-        !['DECIMAL', 'INTEGER'].includes(metadata.type)
+        !field.reduce && !['DECIMAL', 'INTEGER'].includes(field.formulaType ?? metadata.type)
       ) {
         errors.push(`字段 ${metadata.title} 不能求和或计算平均值`);
       } else if (
         ['MAX', 'MIN'].includes(field.aggregation) &&
-        metadata.type === 'BOOLEAN'
+        !field.reduce && !field.formula && metadata.type === 'BOOLEAN'
       ) {
         errors.push(`字段 ${metadata.title} 不能计算最小或最大值`);
       }
@@ -455,11 +479,43 @@ export function validateReportDesign(
           || (!!field.grainParameter && !keyPattern.test(field.grainParameter))))
         errors.push(`数据集 ${dataset.id} 的时间分组字段无效`);
       if (metadata) {
-        const numeric = field.aggregation === 'COUNT' || ['INTEGER', 'DECIMAL'].includes(metadata.type);
-        if ((field.display && !numeric) || (field.aggregation === 'COUNT' && field.display === 'MONEY'))
+        if (field.formula) {
+          try {
+            const info=formulaInfo(field.formula,formulaFields(dataset,datasetCatalog,field.source),metadata.type);
+            if (multiplying.length && field.aggregation!=='NONE' && crossesSources(field.formula))
+              errors.push('先按关联键汇总或移除多条明细，再使用跨表统计');
+            if (info.type!==field.formulaType || info.aggregate!==(field.aggregation==='CALC') || field.grain || field.grainParameter || dataset.aggregationMode)
+              errors.push('请重新确认公式类型与汇总方式');
+          } catch (e) { errors.push((e as Error).message); }
+        }
+        if (field.branches || field.otherwise || field.coalesce) {
+          const label = field.title || metadata.title;
+          const sameSource = fields.filter(item => item.source === field.source);
+          if (dataset.aggregationMode || field.grain || field.grainParameter
+              || dataset.root === 'dailyAccess') errors.push(`字段 ${label} 的计算方式与来源或汇总方式不兼容`);
+          if (field.coalesce) {
+            if (field.branches || field.otherwise || field.coalesce.length < 2 || field.coalesce.length > 16 ||
+                !field.coalesce.includes(field.name) || new Set(field.coalesce).size !== field.coalesce.length ||
+                field.coalesce.some(key => !sameSource.some(item => item.id === key && item.type === metadata.type)))
+              errors.push(`字段 ${label} 需要至少两个不同的同类型候选字段`);
+          } else {
+            if (!field.branches?.length || !field.otherwise) errors.push(`字段 ${label} 缺少条件分支或否则结果`);
+            for (const [i, branch] of (field.branches ?? []).entries()) {
+              if (!branch.conditions.length || branch.conditions.some(test => {
+                const target = sameSource.find(item => item.id === test.name && item.source === test.source);
+                return !target || !(specialOperand(test,sameSource) || validFixed(target, test, false, true));
+              })) errors.push(`字段 ${label} 第 ${i+1} 个分支的条件无效`);
+            }
+            const results = [...(field.branches ?? []).map(b => b.result), field.otherwise];
+            if (results.every(result => result?.mode === 'NULL') || results.some(result => result?.mode === 'VALUE' &&
+                !validReportLiteral(result.value, metadata.type))) errors.push(`字段 ${label} 的分支结果为空或类型错误`);
+          }
+        }
+        const numeric = !!field.reduce || ['COUNT','UNIQUE'].includes(field.aggregation) || ['INTEGER', 'DECIMAL'].includes(field.formulaType ?? metadata.type);
+        if ((field.display && !numeric) || (['COUNT','UNIQUE'].includes(field.aggregation) && field.display === 'MONEY'))
           errors.push(`字段 ${metadata.title} 的数值语义不匹配`);
         if (field.unit !== undefined && (field.unit.length > 12 || /[\u0000-\u001F\u007F]/.test(field.unit)
-            || !(field.aggregation === 'COUNT' || field.display === 'MONEY' || field.display === 'QUANTITY')))
+            || !(['COUNT','UNIQUE'].includes(field.aggregation) || field.display === 'MONEY' || field.display === 'QUANTITY')))
           errors.push(`字段 ${metadata.title} 的单位无效`);
       }
     }
@@ -469,6 +525,12 @@ export function validateReportDesign(
       errors.push(`数据集 ${dataset.id} 的时间粒度与筛选项标识不能相同`);
     if (dataset.aggregationMode && dataset.aggregationMode !== 'FACT_DISTINCT')
       errors.push(`数据集 ${dataset.id} 的汇总方式无效`);
+    if (isExternalReportDataSource(dataset.dataSourceId) && (dataset.aggregationMode || dataset.fields.some((field) => field.grainParameter)))
+      errors.push(`外部数据集 ${dataset.id} 暂不支持时间粒度或按事实去重`);
+    // 右表可以作为分组维度，汇总指标必须来自主表。
+    if (isExternalReportDataSource(dataset.dataSourceId)
+        && dataset.fields.some((field) => field.aggregation !== 'NONE' && !field.reduce && field.source !== dataset.root))
+      errors.push(`外部数据集 ${dataset.id} 只能汇总主表字段`);
     if (dataset.aggregationMode === 'FACT_DISTINCT' && !dataset.fields.some((field) => field.aggregation !== 'NONE'))
       errors.push(`数据集 ${dataset.id} 按事实去重时需添加聚合指标`);
     if (dataset.aggregationMode !== 'FACT_DISTINCT' && multiplying.length > 0 && dataset.fields.some((field) => field.aggregation !== 'NONE')
@@ -477,26 +539,36 @@ export function validateReportDesign(
           || dataset.fields.some((field) => field.aggregation !== 'NONE' && field.source !== multiplying[0]?.rightSource))) {
       errors.push(`数据集 ${dataset.id} 的关联可能导致重复统计`);
     }
+    const conditionFields = datasetConditionFields(dataset, datasetCatalog);
     const localBoundaries = new Map<string, string | undefined>();
     for (const filter of dataset.filters) {
-      const metadata = fields.find(
+      const metadata = conditionFields.find(
         (item) => item.source === filter.source && item.id === filter.name,
       );
       const contexts: Record<string, string> = {
         CURRENT_USER_ID: 'STRING',
+        CURRENT_USER_NAME: 'STRING',
+        CURRENT_USER_LOGIN_NAME: 'STRING',
+        CURRENT_USER_NICKNAME: 'STRING',
+        CURRENT_USER_EMAIL: 'STRING',
+        CURRENT_USER_TELEPHONE: 'STRING',
+        CURRENT_ORG_NAME: 'STRING',
         CURRENT_TENANT_ID: 'STRING',
         CURRENT_ORG_ID: 'ORGANIZATION',
         AUTHORIZED_ORG_IDS: 'ORGANIZATION',
       };
+      const expectedContextType = isExternalReportDataSource(dataset.dataSourceId) && ['CURRENT_ORG_ID', 'AUTHORIZED_ORG_IDS'].includes(filter.context || '')
+        ? 'STRING' : contexts[filter.context || ''];
       const contextValid =
         filter.context &&
         metadata &&
-        contexts[filter.context] === metadata.type &&
+        expectedContextType === metadata.type &&
         filter.operator === (filter.context === 'AUTHORIZED_ORG_IDS' ? 'IN' : 'EQ');
-      const parameterValid =
-        filter.parameter && keyPattern.test(filter.parameter);
-      const literalValid = filter.literal && metadata?.type === 'ENUM'
-        && filter.operator === 'EQ' && metadata.choices?.some((choice) => choice.value === filter.literal);
+      const external = isExternalReportDataSource(dataset.dataSourceId);
+      const parameterValid = filter.parameter && keyPattern.test(filter.parameter) && metadata &&
+        !manyValues(filter.operator) && !noValue(filter.operator) && operators(metadata.type, external).some(o => o.value === filter.operator);
+      const literalValid = metadata && (filter.period || filter.compareField!=null
+        ? specialOperand(filter,conditionFields.filter(f=>f.source===filter.source)) : validFixed(metadata,filter,external));
       const boundaryValid = !filter.boundary || (!!filter.parameter && !!metadata
         && ['DATE', 'DATETIME'].includes(metadata.type)
         && ((filter.boundary === 'START' && filter.operator === 'GE') || (filter.boundary === 'END' && filter.operator === 'LE')));
@@ -505,14 +577,10 @@ export function validateReportDesign(
         [contextValid, parameterValid, literalValid].filter(Boolean).length !== 1 ||
         (filter.context && !contextValid) ||
         (filter.operator === 'IN' && filter.context !== 'AUTHORIZED_ORG_IDS') ||
-        (metadata.type === 'ENUM' && !(literalValid || (parameterValid && filter.operator === 'EQ'))) ||
-        !boundaryValid ||
-        (filter.literal && !literalValid) ||
-        [filter.context, filter.parameter, filter.literal].filter((value) => value !== undefined).length !== 1
+        !boundaryValid || (filter.literals != null && !manyValues(filter.operator)) ||
+        (filter.literal != null && !literalValid) || (filter.parameter != null && !parameterValid) || (filter.context != null && filter.parameter != null)
       )
         errors.push(`数据集 ${dataset.id} 包含不可用筛选字段`);
-      else if (metadata.type === 'BOOLEAN' && filter.operator !== 'EQ')
-        errors.push(`字段 ${metadata.title} 只支持等于筛选`);
       if (filter.parameter) {
         if (localBoundaries.has(filter.parameter) && localBoundaries.get(filter.parameter) !== filter.boundary)
           errors.push(`数据集 ${dataset.id} 的筛选项边界不一致`);
@@ -534,16 +602,94 @@ export function validateReportDesign(
     ORGANIZATION: 'ORGANIZATION',
     STRING: 'TEXT',
   };
+  // 数据集可以先绑定页面条件再添加图表，两处采用相同的类型、范围及枚举校验。
+  function validateBindings(dataset: ReportDataset, bindings: Record<string, string>, component?: ReportComponent) {
+    const label = component ? `组件 ${component.title}` : `数据集 ${dataset.id}`;
+    const localKeys = new Set(
+      [...dataset.filters.flatMap((filter) => filter.parameter ? [filter.parameter] : []),
+        ...dataset.fields.flatMap((field) => field.grainParameter ? [field.grainParameter] : [])],
+    );
+    const bindingKeys = Object.keys(bindings);
+    // 新布局允许未启用的筛选项留空；旧布局继续保留历史完整绑定规则。
+    const explicitBindings = Boolean(design.layoutRows || dataset.parameterBindings);
+    const requiredKeys = !component ? [] : explicitBindings
+      ? dataset.fields.flatMap((field) => field.grainParameter ? [field.grainParameter] : [])
+      : [...localKeys];
+    if (
+      bindingKeys.some((key) => !localKeys.has(key)) ||
+      Object.values(bindings).some((key) => {
+        const parameter = design.parameters.find((item) => item.key === key);
+        return !parameter || (parameter.owner != null && parameter.owner !== component?.id);
+      }) ||
+      (component && Object.entries(dataset.parameterBindings ?? {}).some(([key, value]) => bindings[key] !== value)) ||
+      requiredKeys.some(
+        (key) => !parameterKeys.has(bindings[key] || ''),
+      )
+    ) {
+      errors.push(`${label} 的筛选条件尚未完整绑定`);
+    }
+    const fields = datasetConditionFields(dataset, catalogForDataset(dataset));
+    const rangeBounds = new Map<string, Set<string>>();
+    for (const field of dataset.fields) {
+      if (!field.grainParameter) continue;
+      const parameter = design.parameters.find((item) => item.key === bindings[field.grainParameter!]);
+      if (parameter && parameter.type !== 'TIME_GRAIN') errors.push(`${label} 的时间粒度条件类型不匹配`);
+      if (parameter?.type === 'TIME_GRAIN') usedTimeGrains.add(parameter.key);
+    }
+    for (const filter of dataset.filters) {
+      const parameterKey = filter.parameter;
+      if (!parameterKey) continue;
+      const field = fields.find(
+        (item) => item.source === filter.source && item.id === filter.name,
+      );
+      const parameter = design.parameters.find(
+        (item) => item.key === bindings[parameterKey],
+      );
+      if (filter.boundary && parameter && ['DATE_RANGE', 'DATETIME_RANGE'].includes(parameter.type)) {
+        const bounds = rangeBounds.get(parameter.key) || new Set<string>();
+        bounds.add(filter.boundary); rangeBounds.set(parameter.key, bounds);
+      }
+      const expected = field && filter.boundary
+        ? (field.type === 'DATE' ? 'DATE_RANGE' : field.type === 'DATETIME' ? 'DATETIME_RANGE' : undefined)
+        : field && parameterTypes[field.type];
+      if (field && parameter && !acceptsParameter(dataset.dataSourceId, expected, parameter.type)) {
+        errors.push(`${label} 的共享条件类型不匹配`);
+      }
+      if (field?.type === 'ENUM' && parameter?.type === 'ENUM') {
+        const signature = enumSignature(field.choices);
+        const previous = enumChoices.get(parameter.key);
+        if (previous && previous !== signature) errors.push(`共享条件 ${parameter.title || parameter.key} 的枚举选项不一致`);
+        enumChoices.set(parameter.key, signature);
+      }
+    }
+    if ([...rangeBounds.values()].some((bounds) => !bounds.has('START') || !bounds.has('END')))
+      errors.push(`${label} 的时间范围需同时绑定开始和结束`);
+    for (const key of rangeBounds.keys()) usedRanges.add(key);
+  }
+  for (const dataset of design.datasets) {
+    if (dataset.parameterBindings) validateBindings(dataset, dataset.parameterBindings);
+  }
   for (const component of design.components) {
     if (!keyPattern.test(component.id) || componentKeys.has(component.id))
       errors.push('组件标识无效或重复');
     componentKeys.add(component.id);
+    for (const rule of component.formatRules??[]) {
+      const visible=component.selectedFields??design.datasets.find(ds=>ds.id===component.dataset)?.fields.map(f=>f.fieldId)??[];
+      const error=ruleError(rule);
+      if(error||!visible.includes(rule.fieldId)||rule.tests.some(t=>t.other&&!visible.includes(t.other)))
+        errors.push(`图表 ${component.title}：${error||'请重新选择条件格式字段'}`);
+    }
+    if (component.interactions?.length) {
+      const source = design.datasets.find(item => item.id === component.dataset);
+      if (!source || interactionError(design,component,catalogForDataset(source)))
+        errors.push(`图表 ${component.title}：请重新选择联动分组、目标或图表私有等值条件`);
+    }
     if (!component.title.trim() || component.title.length > 128)
       errors.push('请填写有效的报表组件名称');
     if (component.type !== 'DECORATION' && component.selectedFields) {
       const dataset = design.datasets.find((item) => item.id === component.dataset);
-      if (!dataset || !validProjection(component, dataset, catalog))
-        errors.push(`图表 ${component.title} 的字段已变更或未选完整，请重新选择`);
+      const error = dataset ? projectionError(component, dataset, catalogForDataset(dataset)) : '请选择数据集';
+      if (error) errors.push(`图表 ${component.title}：${error}`);
     }
     if (component.titleSize != null && (!Number.isInteger(component.titleSize) || component.titleSize < 12 || component.titleSize > 28))
       errors.push(`组件 ${component.title} 的标题字号无效`);
@@ -574,63 +720,7 @@ export function validateReportDesign(
       errors.push(`组件 ${component.title} 的数据集不可用`);
       continue;
     }
-    const localKeys = new Set(
-      [...dataset.filters.flatMap((filter) => filter.parameter ? [filter.parameter] : []),
-        ...dataset.fields.flatMap((field) => field.grainParameter ? [field.grainParameter] : [])],
-    );
-    const bindingKeys = Object.keys(component.bindings);
-    // 新布局允许未启用的筛选项留空；旧布局继续保留历史完整绑定规则。
-    const explicitBindings = Boolean(design.layoutRows || dataset.parameterBindings);
-    const requiredKeys = explicitBindings
-      ? dataset.fields.flatMap((field) => field.grainParameter ? [field.grainParameter] : [])
-      : [...localKeys];
-    if (
-      bindingKeys.some((key) => !localKeys.has(key)) ||
-      bindingKeys.some((key) => !parameterKeys.has(component.bindings[key] || '')) ||
-      requiredKeys.some(
-        (key) => !parameterKeys.has(component.bindings[key] || ''),
-      )
-    ) {
-      errors.push(`组件 ${component.title} 的筛选条件尚未完整绑定`);
-    }
-    const fields = datasetFields(dataset, catalog);
-    const rangeBounds = new Map<string, Set<string>>();
-    for (const field of dataset.fields) {
-      if (!field.grainParameter) continue;
-      const parameter = design.parameters.find((item) => item.key === component.bindings[field.grainParameter!]);
-      if (parameter && parameter.type !== 'TIME_GRAIN') errors.push(`组件 ${component.title} 的时间粒度条件类型不匹配`);
-      if (parameter?.type === 'TIME_GRAIN') usedTimeGrains.add(parameter.key);
-    }
-    for (const filter of dataset.filters) {
-      const parameterKey = filter.parameter;
-      if (!parameterKey) continue;
-      const field = fields.find(
-        (item) => item.source === filter.source && item.id === filter.name,
-      );
-      const parameter = design.parameters.find(
-        (item) => item.key === component.bindings[parameterKey],
-      );
-      if (filter.boundary && parameter && ['DATE_RANGE', 'DATETIME_RANGE'].includes(parameter.type)) {
-        const bounds = rangeBounds.get(parameter.key) || new Set<string>();
-        bounds.add(filter.boundary); rangeBounds.set(parameter.key, bounds);
-      }
-      const expected = field && filter.boundary
-        ? (field.type === 'DATE' ? 'DATE_RANGE' : field.type === 'DATETIME' ? 'DATETIME_RANGE' : undefined)
-        : field && parameterTypes[field.type];
-      if (field && parameter && parameter.type !== expected) {
-        errors.push(`组件 ${component.title} 的共享条件类型不匹配`);
-      }
-      if (field?.type === 'ENUM' && parameter?.type === 'ENUM') {
-        const signature = JSON.stringify([...(field.choices || [])]
-          .sort((a, b) => a.value.localeCompare(b.value) || a.label.localeCompare(b.label)));
-        const previous = enumChoices.get(parameter.key);
-        if (previous && previous !== signature) errors.push(`共享条件 ${parameter.title || parameter.key} 的枚举选项不一致`);
-        enumChoices.set(parameter.key, signature);
-      }
-    }
-    if ([...rangeBounds.values()].some((bounds) => !bounds.has('START') || !bounds.has('END')))
-      errors.push(`组件 ${component.title} 的时间范围需同时绑定开始和结束`);
-    for (const key of rangeBounds.keys()) usedRanges.add(key);
+    validateBindings(dataset, component.bindings, component);
     const values = new Set(Object.values(component.bindings));
     if (
       design.parameters.some(

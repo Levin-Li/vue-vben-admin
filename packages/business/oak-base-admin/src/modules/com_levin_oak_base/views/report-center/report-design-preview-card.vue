@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { reducedLabel } from './report-join-rules';
 import type { ReportComponent, ReportDataset, ReportParameter, ReportSourceCatalog } from '../../api/report-definition-management-service';
 
 import { computed } from 'vue';
@@ -8,6 +9,7 @@ import { effectiveSpacing, reportSpacing } from './report-spacing';
 
 import ReportChart from '../report-view/report-chart.vue';
 import ReportDecoration from '../report-view/report-decoration.vue';
+import { analysisTitle } from './report-analysis';
 import { formatReportNumber } from '../report-view/report-number-format';
 import { reportBackground } from '../report-view/report-background';
 
@@ -20,21 +22,36 @@ const props = defineProps<{
 }>();
 
 // 使用当前字段配置生成固定示例，不访问接口或执行未保存的查询。
-const fields = computed(() => {
+const selectedFields = computed(() => {
   const all = props.dataset?.fields || [];
   return props.component.selectedFields ? props.component.selectedFields.map((id) => all.find((field) => field.fieldId === id)).filter((field): field is NonNullable<typeof field> => Boolean(field)) : all;
+});
+const fields = computed(() => {
+  // 示例预览也不展示当前设计者无输出权限的字段，但不改写已保存配置。
+  return selectedFields.value.filter((field) => props.catalog.sources.some((source) => source.id === field.source
+    && source.fields.some((item) => item.id === field.name)));
+});
+const visibleDimensionCount = computed(() => props.component.chartSelection?.defaultDimensions
+  .filter((id) => fields.value.some((field) => field.fieldId === id)).length || 1);
+const missingChartOutput = computed(() => {
+  if (selectedFields.value.length === fields.value.length || props.component.type === 'TABLE') return false;
+  const selection = props.component.chartSelection;
+  if (selection) return !selection.defaultDimensions.some((id) => fields.value.some((field) => field.fieldId === id))
+    || !selection.defaultMetrics.some((id) => fields.value.some((field) => field.fieldId === id));
+  if (!selectedFields.value[0] || !fields.value.includes(selectedFields.value[0])) return true;
+  return props.component.type !== 'METRIC' && fields.value.length < 2;
 });
 const columns = computed(() => fields.value.map((field) => {
   const source = props.catalog.sources.find((item) => item.id === field.source);
   const title = source?.fields.find((item) => item.id === field.name)?.title || field.name || '字段';
-  const suffix = { SUM: '求和', COUNT: '计数', AVG: '平均', MIN: '最小', MAX: '最大', NONE: '' }[field.aggregation];
+  const suffix = field.analysis ? analysisTitle(field.analysis) : field.reduce ? reducedLabel(field) : { SUM: '求和', COUNT: '计数', UNIQUE: '去重计数', CALC: '汇总公式', AVG: '平均', MIN: '最小', MAX: '最大', NONE: '' }[field.aggregation];
   return field.title || (suffix ? `${title}（${suffix}）` : title);
 }));
 const formats = computed(() => fields.value.map((field) => {
   const metadata = props.catalog.sources.find((source) => source.id === field.source)?.fields.find((item) => item.id === field.name);
   const name = `${field.name} ${metadata?.title || ''}`;
   let kind: 'MONEY' | 'PLAIN' | 'QUANTITY' = 'PLAIN';
-  if (field.aggregation === 'COUNT') kind = 'QUANTITY';
+  if (['COUNT','UNIQUE'].includes(field.aggregation)) kind = 'QUANTITY';
   else if (field.display) kind = field.display;
   else if (['INTEGER', 'DECIMAL'].includes(metadata?.type || '') && !/(id|code|number)$/i.test(field.name)
     && !/编号|rate|ratio|percent|percentage|费率|汇率|比率|比例|比重|百分比/i.test(name)) {
@@ -46,7 +63,7 @@ const formats = computed(() => fields.value.map((field) => {
 const rows = computed(() => ['示例甲', '示例乙', '示例丙'].map((label, row) =>
   fields.value.map((field, index) => {
     const metadata = props.catalog.sources.find((source) => source.id === field.source)?.fields.find((item) => item.id === field.name);
-    if (index === 0 && field.aggregation === 'NONE' && !['INTEGER', 'DECIMAL'].includes(metadata?.type || '')) return label;
+    if (field.aggregation === 'NONE' && !['INTEGER', 'DECIMAL'].includes(metadata?.type || '')) return index === 0 ? label : `分组${row + 1}`;
     return (row + 1) * (index + 1) * 12000;
   }),
 ));
@@ -62,9 +79,10 @@ const chartType = computed(() => ['BAR', 'LINE', 'PIE'].includes(props.component
     <CardHeader v-if="component.type !== 'DECORATION'" class="design-preview-header" :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined"><CardTitle class="design-preview-title">{{ component.title || '未命名报表' }}</CardTitle><div v-if="localParameters?.length" class="design-local-filters"><label v-for="item in localParameters" :key="item.key">{{ item.title || item.key }} <input disabled placeholder="保存后可使用" /></label></div></CardHeader>
     <CardContent :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined">
     <ReportDecoration v-if="component.type === 'DECORATION'" :decoration="component.decoration" />
-    <div v-else-if="!fields.length" class="design-preview-empty">请选择数据集和展示字段</div>
+    <div v-else-if="missingChartOutput" class="design-preview-empty">无权查看此图表所需的字段</div>
+    <div v-else-if="!fields.length" class="design-preview-empty">请选择报表数据和展示字段</div>
     <div v-else-if="component.type === 'METRIC'" class="design-preview-metric">{{ metric }}</div>
-    <ReportChart v-else-if="component.type !== 'TABLE' && chartReady && chartType" :type="chartType" :columns="columns" :rows="rows" :formats="formats" height="180px" />
+    <ReportChart v-else-if="component.type !== 'TABLE' && chartReady && chartType" :type="chartType" :columns="columns" :rows="rows" :formats="formats" :dimension-count="visibleDimensionCount" height="180px" />
     <div v-else-if="component.type !== 'TABLE'" class="design-preview-empty">请配置图表分类和数值字段</div>
     <div v-if="fields.length && (component.type === 'TABLE' || (chartReady && component.showTable))" class="design-preview-table-wrap">
       <table class="design-preview-table">
@@ -86,7 +104,7 @@ const chartType = computed(() => ['BAR', 'LINE', 'PIE'].includes(props.component
 .design-preview-title { border-left: 4px solid #7064f5; padding-left: 0.75rem; color: #6258eb; font-size: var(--report-title-size, 1rem); }
 .design-local-filters { display: flex; flex-wrap: wrap; gap: 0.5rem; font-size: 0.75rem; }
 .design-local-filters input { width: 8.125rem; border: 1px solid #d9d9d9; border-radius: 0.375rem; padding: 0.25rem; }
-:global(.dark) .design-tone-lavender, :global(.dark) .design-tone-rose, :global(.dark) .design-tone-amber { background: hsl(var(--card)); border-color: hsl(var(--border)); }
+.dark .design-tone-lavender, .dark .design-tone-rose, .dark .design-tone-amber { background: hsl(var(--card)); border-color: hsl(var(--border)); }
 .design-preview-metric { padding: 1.5rem 0; font-size: 1.75rem; font-weight: 600; }
 .design-preview-empty { padding: 1.5rem 0; color: #8190a5; }
 .design-preview-table-wrap { overflow: auto; }

@@ -37,6 +37,68 @@ function design(): ReportPageDesign {
 }
 
 describe('隔离体验的示例数据集', () => {
+  it('切换维度时先按所选组合重新汇总，并拒绝未配置字段', () => {
+    const page = design(); const dataset = page.datasets[0]!; const component = page.components[0]!;
+    dataset.fields[0]!.fieldId = 'org'; dataset.fields[1]!.fieldId = 'amount';
+    dataset.fields.push({ source: 'sales', name: 'day', aggregation: 'NONE', fieldId: 'day' });
+    component.type = 'LINE'; component.selectedFields = ['org', 'amount'];
+    component.chartSelection = { multiDimension: true, dimensionCandidates: ['org', 'day'], metricCandidates: ['amount'], defaultDimensions: ['org'], defaultMetrics: ['amount'] };
+    const one = queryDemoDataset(page, catalog, 'first', {}, { dimensions: ['org'], metrics: ['amount'] });
+    const two = queryDemoDataset(page, catalog, 'first', {}, { dimensions: ['org', 'day'], metrics: ['amount'] });
+    expect(one.rows).toHaveLength(2);
+    expect(two.rows.length).toBeGreaterThan(one.rows.length);
+    expect(two.rows.every((row) => row.length === 3)).toBe(true);
+    expect(() => queryDemoDataset(page, catalog, 'first', {}, { dimensions: ['forged'], metrics: ['amount'] })).toThrow();
+  });
+  it('字段选择顺序不改变数据集原有多字段排序优先级', () => {
+    const page = design(); const dataset = page.datasets[0]!; const component = page.components[0]!;
+    dataset.fields[0]!.fieldId = 'org'; dataset.fields[1]!.fieldId = 'amount';
+    dataset.fields.push({ source: 'sales', name: 'day', aggregation: 'NONE', fieldId: 'day', sort: 'ASC' });
+    component.type = 'LINE'; component.selectedFields = ['day', 'org', 'amount'];
+    component.chartSelection = { multiDimension: true, dimensionCandidates: ['org', 'day'], metricCandidates: ['amount'], defaultDimensions: ['day', 'org'], defaultMetrics: ['amount'] };
+    const result = queryDemoDataset(page, catalog, 'first', {}, { dimensions: ['day', 'org'], metrics: ['amount'] });
+    expect(result.rows[0]).toEqual(['2026-11-17', '华北组织', 271000]);
+    expect(result.rows[1]).toEqual(['2026-10-28', '华南组织', 177000]);
+  });
+  it('排序键并列时按数据集定义顺序稳定截取，维度顺序反转不改变分组', () => {
+    const page = design(); const dataset = page.datasets[0]!; const component = page.components[0]!;
+    dataset.fields = [
+      { source: 'organizations', name: 'name', aggregation: 'NONE', fieldId: 'org' },
+      { source: 'sales', name: 'day', aggregation: 'NONE', fieldId: 'day' },
+      { source: 'sales', name: 'amount', aggregation: 'COUNT', fieldId: 'count', sort: 'DESC' },
+    ];
+    dataset.limit = 2;
+    component.type = 'LINE'; component.selectedFields = ['day', 'org', 'count'];
+    component.chartSelection = { multiDimension: true, dimensionCandidates: ['org', 'day'], metricCandidates: ['count'], defaultDimensions: ['day', 'org'], defaultMetrics: ['count'] };
+    const reverse = queryDemoDataset(page, catalog, 'first', {}, { dimensions: ['day', 'org'], metrics: ['count'] });
+    const normal = queryDemoDataset(page, catalog, 'first', {}, { dimensions: ['org', 'day'], metrics: ['count'] });
+    expect(reverse.rows.map((row) => [row[1], row[0], row[2]])).toEqual(normal.rows);
+    expect(normal.rows).toEqual([['华北组织', '2026-10-24', 1], ['华北组织', '2026-11-01', 1]]);
+  });
+  it('模拟当前组织条件不因图表切换消失，禁用后保留完整虚构样本范围', () => {
+    const page = design(); const dataset = page.datasets[0]!; const component = page.components[0]!;
+    dataset.fields[0]!.fieldId = 'org'; dataset.fields[1]!.fieldId = 'amount';
+    dataset.fields.push({ source: 'sales', name: 'day', aggregation: 'NONE', fieldId: 'day' });
+    dataset.scopeConditions = [{ source: 'sales', kind: 'TENANT', enabled: true }, { source: 'sales', kind: 'ORGANIZATION', enabled: true }];
+    component.type = 'LINE'; component.selectedFields = ['org', 'amount'];
+    component.chartSelection = { multiDimension: true, dimensionCandidates: ['org', 'day'], metricCandidates: ['amount'], defaultDimensions: ['org'], defaultMetrics: ['amount'] };
+    const selected = { dimensions: ['org', 'day'], metrics: ['amount'] };
+    const scoped = queryDemoDataset(page, catalog, 'first', {}, selected);
+    expect(scoped.rows.length).toBeGreaterThan(0);
+    expect(scoped.rows.every((row) => row[0] === '华北组织')).toBe(true);
+    dataset.scopeConditions[1]!.enabled = false;
+    const unfiltered = queryDemoDataset(page, catalog, 'first', {}, selected);
+    expect(unfiltered.rows.some((row) => row[0] === '华南组织')).toBe(true);
+    expect(unfiltered.rows.some((row) => row[0] === '华北组织')).toBe(true);
+  });
+  it('右侧模拟组织条件在左连接匹配阶段执行，不丢弃左侧样本', () => {
+    const page = design(); const dataset = page.datasets[0]!;
+    dataset.leftRelations = ['salesOrganization'];
+    dataset.scopeConditions = [{ source: 'organizations', kind: 'ORGANIZATION', enabled: true }];
+    const rows = queryDemoDataset(page, catalog, 'first', {}).rows;
+    expect(rows).toContainEqual(['华北组织', 463000]);
+    expect(rows).toContainEqual([null, 458000]);
+  });
   it('按图表所选字段投影结果，缺失字段不得静默显示其他列', () => {
     const page = design();
     page.datasets[0]!.fields[0]!.fieldId = 'dimension';

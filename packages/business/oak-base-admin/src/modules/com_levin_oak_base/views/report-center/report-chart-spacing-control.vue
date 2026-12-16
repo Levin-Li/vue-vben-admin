@@ -3,7 +3,9 @@ import type { ReportSpacing } from '../../api/report-definition-management-servi
 import { Button, InputNumber, Popover, Tooltip } from 'ant-design-vue';
 import { IconifyIcon } from '@vben/runtime/icons';
 
-const props = defineProps<{ value?: ReportSpacing; defaults?: ReportSpacing; disabled?: boolean }>();
+// 兼容仅覆盖部分方向的历史样式，保存格式仍由完整报表定义校验。
+type SpacingInput = Pick<ReportSpacing, 'radius'> & { padding?: Partial<NonNullable<ReportSpacing['padding']>> };
+const props = defineProps<{ value?: SpacingInput; defaults?: SpacingInput; disabled?: boolean }>();
 const emit = defineEmits<{ change: ['top' | 'right' | 'bottom' | 'left' | 'radius', number] }>();
 const sides = [{ key: 'top', label: '上' }, { key: 'right', label: '右' }, { key: 'bottom', label: '下' }, { key: 'left', label: '左' }] as const;
 function current(side: typeof sides[number]['key']) {

@@ -3,6 +3,25 @@ import { describe, expect, it } from 'vitest';
 import { chartData } from '../report-chart';
 
 describe('图表数据', () => {
+  it('将空分类作为独立类别绘制，但拒绝与同名文本混淆', () => {
+    for (const type of ['BAR', 'LINE', 'PIE'] as const) {
+      expect(chartData(type, ['分类', '数量'], [['甲', 3], [null, 2]])).toEqual({
+        categories: ['甲', '（空）'], series: [[3, 2]],
+      });
+      expect(chartData(type, ['分类', '数量'], [[null, 2], ['（空）', 3]])).toHaveProperty('error');
+      expect(chartData(type, ['分类', '数量'], [[undefined, 2]])).toHaveProperty('error');
+    }
+  });
+  it('同名分类按行号区分，图例唯一且保留原值与顺序', () => {
+    for (const type of ['BAR', 'LINE', 'PIE'] as const) {
+      const rows = [['公司', '2'], ['公司', '1'], ['第1行 · 公司', '4']];
+      expect(chartData(type, ['分类', '数量'], rows)).toEqual({
+        categories: ['第1行 · 公司', '第2行 · 公司', '第3行 · 第1行 · 公司'], series: [[2, 1, 4]],
+      });
+      expect(rows[0]).toEqual(['公司', '2']);
+      expect(rows[1]).toEqual(['公司', '1']);
+    }
+  });
   it('按首列分类与后续列生成多个数值系列', () => {
     expect(
       chartData(

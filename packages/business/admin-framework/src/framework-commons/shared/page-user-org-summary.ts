@@ -16,6 +16,7 @@ import {
   isGlobalUserOrgContextEnabled,
 } from '../app/global-org-context-state';
 import { subscribeDataAttrPolicyInvalidation } from '../data-attr-policy';
+import { isPlatformUser } from './user-identity';
 
 export interface UserOrgSummary {
   enable?: boolean | null;
@@ -153,14 +154,25 @@ type PageSummaryCache = ReturnType<typeof createPageUserOrgSummaryCache> & {
 const pageSummaryKey = Symbol('page-user-org-summary');
 
 /** 在组件 setup 中调用；优先复用页面父组件提供的缓存。 */
-export function usePageUserOrgSummaryCache(): PageSummaryCache {
+export function usePageUserOrgSummaryCache(
+  options?: { tenantBoundOrganizations?: boolean },
+): PageSummaryCache {
   const inherited = inject<PageSummaryCache | undefined>(
     pageSummaryKey,
     undefined,
   );
   if (inherited) return inherited;
-  const cache = createPageUserOrgSummaryCache();
   const user = useUserStore();
+  const cache = createPageUserOrgSummaryCache((request) => {
+    // 同租户摘要由服务端按当前身份确定范围。只调整发送参数，缓存键仍使用原记录租户。
+    const current = user.userInfo;
+    const boundOrgOnly = options?.tenantBoundOrganizations === true &&
+      current?.tenantUser === true && current.tenantId == null && !request.userIds?.length;
+    if (request.tenantId && (current?.tenantId === request.tenantId || boundOrgOnly) && !isPlatformUser(current)) {
+      return loadSummaries({ ...request, tenantId: undefined });
+    }
+    return loadSummaries(request);
+  });
   const access = useAccessStore();
   const contextRevision = ref(0);
   const reset = () => {
@@ -193,8 +205,10 @@ export function usePageUserOrgSummaryCache(): PageSummaryCache {
 }
 
 /** 自定义页面在 setup 中提供缓存给子级标准 CRUD。 */
-export function providePageUserOrgSummaryCache(): PageSummaryCache {
-  const cache = usePageUserOrgSummaryCache();
+export function providePageUserOrgSummaryCache(
+  options?: { tenantBoundOrganizations?: boolean },
+): PageSummaryCache {
+  const cache = usePageUserOrgSummaryCache(options);
   provide(pageSummaryKey, cache);
   return cache;
 }

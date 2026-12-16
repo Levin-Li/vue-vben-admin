@@ -1,6 +1,17 @@
 import type { ReportDataset, ReportPageDesign, ReportParameter, ReportParameterType, ReportSourceCatalog } from '../../api/report-definition-management-service';
 
-export interface DatasetParameterChoice { datasetId: string; localKey: string; label: string; type: ReportParameterType }
+import { isExternalReportDataSource } from './report-source-kind';
+
+export function enumSignature(choices: Array<{ label: string; value: string }> = []) {
+  return JSON.stringify([...new Set(choices.map(({ value, label }) => JSON.stringify([value, label])))].sort());
+}
+
+// 外部表不声明本项目的业务类型，由设计者明确将文本列绑定到组织选择器。
+export function acceptsParameter(sourceId: string | undefined, type: string | undefined, target: ReportParameterType) {
+  return type === target || (type === 'TEXT' && target === 'ORGANIZATION' && isExternalReportDataSource(sourceId));
+}
+
+export interface DatasetParameterChoice { enumKey?: string; datasetId: string; localKey: string; label: string; type: ReportParameterType; boundary?: 'START' | 'END' }
 const fieldTypes: Record<string, ReportParameterType> = {
   STRING: 'TEXT', INTEGER: 'NUMBER', DECIMAL: 'NUMBER', BOOLEAN: 'BOOLEAN', DATE: 'DATE', DATETIME: 'DATETIME', ORGANIZATION: 'ORGANIZATION', ENUM: 'ENUM',
 };
@@ -11,16 +22,17 @@ export function datasetParameterChoices(dataset: ReportDataset, catalog: ReportS
   const invalid = new Set<string>();
   for (const filter of dataset.filters) {
     if (!filter.parameter || invalid.has(filter.parameter)) continue;
-    const source = catalog.sources.find((item) => item.id === filter.source);
+    const source = (catalog.conditionSources ?? catalog.sources).find((item) => item.id === filter.source);
     const field = source?.fields.find((item) => item.id === filter.name);
     let type = field && fieldTypes[field.type];
     if (filter.boundary && type === 'DATE') type = 'DATE_RANGE';
     if (filter.boundary && type === 'DATETIME') type = 'DATETIME_RANGE';
     if (!type) continue;
     const previous = options.get(filter.parameter);
-    if (previous && previous.type !== type) { options.delete(filter.parameter); invalid.add(filter.parameter); continue; }
-    options.set(filter.parameter, { datasetId: dataset.id, localKey: filter.parameter,
-      label: `${source?.title || filter.source} / ${field?.title || filter.name}${filter.boundary ? '范围' : ''}`, type });
+    const enumKey = type === 'ENUM' ? enumSignature(field?.choices) : undefined;
+    if (previous && (previous.type !== type || previous.enumKey !== enumKey || previous.boundary !== filter.boundary)) { options.delete(filter.parameter); invalid.add(filter.parameter); continue; }
+    options.set(filter.parameter, { datasetId: dataset.id, localKey: filter.parameter, boundary: filter.boundary, enumKey,
+      label: `${source?.title || filter.source} / ${field?.title || filter.name}${filter.boundary === 'START' ? '（范围开始）' : filter.boundary === 'END' ? '（范围结束）' : ''}`, type });
   }
   for (const field of dataset.fields) {
     if (!field.grainParameter) continue;
@@ -45,7 +57,7 @@ export function boundPageParameter(design: ReportPageDesign, candidate: DatasetP
 
 export function bindDatasetParameter(design: ReportPageDesign, candidate: DatasetParameterChoice, parameter: ReportParameter, selected: boolean): boolean {
   const dataset = design.datasets.find((item) => item.id === candidate.datasetId);
-  if (!dataset || candidate.type !== parameter.type) return false;
+  if (!dataset || !acceptsParameter(dataset.dataSourceId, candidate.type, parameter.type)) return false;
   const current = boundPageParameter(design, candidate);
   if (selected && current && current !== parameter.key) return false;
   if (selected && design.components.some((component) => component.dataset === candidate.datasetId

@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { message, Modal } from 'ant-design-vue';
-import { defineComponent, h, KeepAlive, onMounted, reactive, ref } from 'vue';
+import { defineComponent, h, KeepAlive, onDeactivated, onMounted, reactive, ref } from 'vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({ capabilities: vi.fn(), reviewPage: vi.fn(), reviewQuery: vi.fn(),
@@ -29,8 +29,27 @@ describe('报表审核预览', () => {
     state.getDraft.mockResolvedValue({ flowLogs: [{ occurTime: '2026-11-29 10:00', operator: '审核人', action: '审核通过', beforeStatus: 'AuditPending', afterStatus: 'Approved', remark: '同意' }] });
   });
 
-  it('恢复失败时关闭旧版本窗口并提示核对，不自动重试发布', async () => {
-    state.rollbackPublished.mockRejectedValueOnce(new Error('HTTP 409'));
+  it('历史时间格式化保留无效原值并处理缺省值', async () => {
+    const wrapper = mount(Page, { global: { stubs: {
+      DynamicCrudPage: true, ReportRuntimeView: true, AAlert: true, AModal: true, ATable: true, AButton: true, ATextarea: true,
+    } } });
+    await flushPromises();
+    const vm = wrapper.vm as unknown as { formatHistoryTime: (value?: null | string) => string };
+    expect(vm.formatHistoryTime()).toBe('—');
+    expect(vm.formatHistoryTime('not-a-date')).toBe('not-a-date');
+    expect(vm.formatHistoryTime('2026-11-30T08:23:45Z')).toMatch(/2026.*11.*\d{2}.*\d{2}:\d{2}:45/);
+    wrapper.unmount();
+  });
+
+  it.each([
+    ['服务端固定拒绝', { response: { status: 400, data: { httpStatusCode: 400, msg: '报表配置无效或无权操作，请检查配置' } } }, '恢复被拒绝：报表配置无效或无权操作，请刷新后检查'],
+    ['已解包固定拒绝', { httpStatusCode: 400, msg: '报表配置无效或无权操作，请检查配置' }, '恢复被拒绝：报表配置无效或无权操作，请刷新后检查'],
+    ['测试宿主固定拒绝', { response: { data: { httpStatusCode: 400, msg: '报表配置无效或无权操作，请检查配置' } } }, '恢复被拒绝：报表配置无效或无权操作，请刷新后检查'],
+    ['服务端错误不泄露', { response: { status: 400, data: { httpStatusCode: 400, msg: '包含敏感细节' } } }, '恢复结果未确认，请刷新列表核对状态后重试'],
+    ['状态矛盾时保守处理', { response: { status: 503, data: { httpStatusCode: 400, msg: '报表配置无效或无权操作，请检查配置' } } }, '恢复结果未确认，请刷新列表核对状态后重试'],
+    ['版本冲突或未知错误', new Error('HTTP 409'), '恢复结果未确认，请刷新列表核对状态后重试'],
+  ])('恢复失败时关闭窗口且不自动重试：%s', async (_label, failure, expectedMessage) => {
+    state.rollbackPublished.mockRejectedValueOnce(failure);
     const error = vi.spyOn(message, 'error').mockImplementation(() => ({}) as any);
     let confirmation: any;
     const confirm = vi.spyOn(Modal, 'confirm').mockImplementation((options: any) => {
@@ -52,7 +71,7 @@ describe('报表审核预览', () => {
       await confirmation.onOk();
       await flushPromises();
       expect(state.rollbackPublished).toHaveBeenCalledTimes(1);
-      expect(error).toHaveBeenCalledWith('恢复结果未确认，请刷新列表核对状态后重试');
+      expect(error).toHaveBeenCalledWith(expectedMessage);
       expect(wrapper.text()).not.toContain('当前草稿不会被覆盖');
     } finally { wrapper.unmount(); confirm.mockRestore(); error.mockRestore(); }
   });
@@ -90,10 +109,12 @@ describe('报表审核预览', () => {
   it('标准管理页从后台返回时重新加载列表，首次打开不重复加载', async () => {
     let mounts = 0;
     let reloads = 0;
+    let deactivations = 0;
     const showing = ref(true);
     const crud = defineComponent({ name: 'DynamicCrudPage', props: ['config'], setup(_props, { expose }) {
       const formValue = ref('');
       onMounted(() => { mounts += 1; });
+      onDeactivated(() => { deactivations += 1; });
       expose({ reload: () => { reloads += 1; } });
       return () => h('input', { value: formValue.value,
         onInput: (event: Event) => { formValue.value = (event.target as HTMLInputElement).value; } });
@@ -108,11 +129,32 @@ describe('报表审核预览', () => {
     await wrapper.get('input').setValue('尚未提交');
     showing.value = false;
     await flushPromises();
+    expect(deactivations).toBe(1);
+    expect(wrapper.find('input').exists()).toBe(false);
     showing.value = true;
     await flushPromises();
     expect(mounts).toBe(1);
     expect(reloads).toBe(1);
     expect((wrapper.get('input').element as HTMLInputElement).value).toBe('尚未提交');
+    wrapper.unmount();
+  });
+
+  it('缓存期间身份变化不会重建后台列表，返回时才重建', async () => {
+    let mounts = 0;
+    const showing = ref(true);
+    const crud = defineComponent({ name: 'DynamicCrudPage', props: ['config'], setup() {
+      onMounted(() => { mounts += 1; }); return () => h('div', '报表列表');
+    } });
+    const host = defineComponent({ setup: () => () => h(KeepAlive, null, () => showing.value ? h(Page) : null) });
+    const wrapper = mount(host, { global: { stubs: {
+      DynamicCrudPage: crud, ReportRuntimeView: true, AAlert: true, AModal: true, ATable: true, AButton: true, ATextarea: true,
+    } } });
+    await flushPromises(); expect(mounts).toBe(1);
+    showing.value = false; await flushPromises();
+    accessState.accessToken = 'another-session'; await flushPromises();
+    expect(mounts).toBe(1);
+    showing.value = true; await flushPromises();
+    expect(mounts).toBe(2);
     wrapper.unmount();
   });
 
@@ -125,7 +167,7 @@ describe('报表审核预览', () => {
     const adapter = createReportCrudAdapter({ list: vi.fn().mockResolvedValue({ items: [
       { reportId: 'report-1', draftReviewStatus: 'AuditPending-待审核' },
       { reportId: 'report-2', draftReviewStatus: 'AuditPending-错误' },
-    ] }) } as any);
+    ], totals: 2 }) } as any);
     const rows = (await adapter.list!({})).items;
     const config = wrapper.findComponent({ name: 'DynamicCrudPage' }).props('config') as any;
     const action = config.rowActions.find((item: any) => item.displayKey === 'report:review');
@@ -135,9 +177,10 @@ describe('报表审核预览', () => {
   });
 
   it('从列表固定待审版本加载预览，并以相同版本查询组件', async () => {
+    state.capabilities.mockResolvedValue({ writeEnabled: true, savedPreviewEnabled: true, selectedTenantOperations: { review: true } });
     const wrapper = mount(Page, { global: { stubs: {
       DynamicCrudPage: { name: 'DynamicCrudPage', props: ['config'], template: '<div />' },
-      ReportRuntimeView: { props: ['page', 'query'], template: '<button data-query @click="query(\'component\', {})">{{ page.title }}</button>' },
+      ReportRuntimeView: { props: ['page', 'query', 'targetTenantId'], template: '<button data-query :data-tenant="targetTenantId" @click="query(\'component\', {})">{{ page.title }}</button>' },
       AAlert: true, AModal: { props: ['open'], template: '<div v-if="open"><slot /></div>' },
       ATable: true, AButton: true, ATextarea: true,
     } } });
@@ -152,6 +195,13 @@ describe('报表审核预览', () => {
     expect(state.reviewPage).toHaveBeenCalledWith(version);
     await wrapper.get('[data-query]').trigger('click');
     expect(state.reviewQuery).toHaveBeenCalledWith(version, 'component', {});
+    expect(wrapper.get('[data-query]').attributes('data-tenant')).toBeUndefined();
+    const previous = wrapper.getComponent('[data-query]').props('query') as (id: string, params: object) => Promise<unknown>;
+    await action.handler({ ...record, __selectedTenant: 'tenant-A' }); await flushPromises();
+    await expect(previous('component', {})).rejects.toThrow('审核预览已关闭');
+    expect(state.reviewQuery).toHaveBeenCalledTimes(1);
+    expect(wrapper.get('[data-query]').attributes('data-tenant')).toBe('tenant-A');
+    expect(state.reviewPage).toHaveBeenLastCalledWith({ ...version, tenantId: 'tenant-A' });
     await expect(action.handler({ ...record, optimisticLock: undefined })).rejects.toThrow('版本不可用');
     wrapper.unmount();
   });
@@ -233,6 +283,42 @@ describe('报表审核预览', () => {
       expect(state.approveReview).toHaveBeenCalledWith({ reportId: 'report-1', expectedLock: 1, expectedDefinitionVersion: 2 }, '');
       wrapper.unmount();
     } finally { confirm.mockRestore(); }
+  });
+
+  it.each(['rejected', 'unknown', 'stale'])('审核请求出错时只处理当前版本并避免未捕获异常 %s', async (mode) => {
+    let fail!: (error: unknown) => void;
+    state.approveReview.mockReturnValueOnce(new Promise<void>((_, reject) => { fail = reject; }));
+    const confirm = vi.spyOn(Modal, 'confirm').mockReturnValue({ destroy: vi.fn(), update: vi.fn() } as any);
+    const error = vi.spyOn(message, 'error').mockImplementation(() => undefined as any);
+    const wrapper = mount(Page, { global: { stubs: {
+      DynamicCrudPage: { name: 'DynamicCrudPage', props: ['config'], template: '<div />' },
+      ReportRuntimeView: { props: ['page'], template: '<div data-review>{{ page.title }}</div>' },
+      AAlert: true, AModal: { props: ['open'], template: '<div v-if="open"><slot /></div>' }, ATable: true,
+      AButton: { emits: ['click'], template: '<button @click="$emit(\'click\')"><slot /></button>' },
+      ATextarea: { props: ['value'], emits: ['update:value'], template: '<textarea :value="value" @input="$emit(\'update:value\', $event.target.value)" />' },
+    } } });
+    try {
+      await flushPromises();
+      const config = wrapper.findComponent({ name: 'DynamicCrudPage' }).props('config') as any;
+      await config.rowActions.find((item: any) => item.displayKey === 'report:review')
+        .handler({ reportId: 'report-1', optimisticLock: 1, definitionVersion: 2 });
+      await flushPromises();
+      await wrapper.get('textarea').setValue('核对部门人数');
+      await wrapper.findAll('button').find((item) => item.text() === '通过并发布')!.trigger('click');
+      const pending = (confirm.mock.calls[0]![0] as any).onOk();
+      if (mode === 'stale') { accessState.accessToken = 'session-two'; await flushPromises(); }
+      fail(mode === 'rejected' ? { httpStatusCode: 400, msg: '报表配置无效或无权操作，请检查配置' } : new Error('timeout'));
+      await expect(pending).resolves.toBeUndefined();
+      await flushPromises();
+      if (mode === 'rejected') {
+        expect(error).toHaveBeenCalledWith(expect.stringContaining('审核被拒绝'));
+        expect((wrapper.get('textarea').element as HTMLTextAreaElement).value).toBe('核对部门人数');
+      } else if (mode === 'unknown') {
+        expect(error).toHaveBeenCalledWith(expect.stringContaining('审核结果未确认'));
+        expect(wrapper.find('[data-review]').exists()).toBe(false);
+      } else expect(error).not.toHaveBeenCalled();
+      expect(state.approveReview).toHaveBeenCalledTimes(1);
+    } finally { wrapper.unmount(); confirm.mockRestore(); error.mockRestore(); }
   });
 
   it('重复确认只发送一次审核请求', async () => {

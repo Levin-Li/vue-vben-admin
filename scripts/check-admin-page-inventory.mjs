@@ -29,6 +29,8 @@ function visit(node) {
   ts.forEachChild(node, visit);
 }
 visit(source);
+const groupFile = join(moduleRoot, 'business-groups.ts');
+visit(ts.createSourceFile(groupFile, readFileSync(groupFile, 'utf8'), ts.ScriptTarget.Latest, true));
 const unwrap = (node) => (ts.isAsExpression(node) ? node.expression : node);
 const literal = (node) => (node && ts.isStringLiteral(node) ? node.text : '');
 const errors = [];
@@ -154,7 +156,7 @@ for (const [resource, view] of viewMap) {
   }
   if (entry.classification === 'manual-crud') {
     const body = readFileSync(join(moduleRoot, view), 'utf8');
-    if (body.includes('<CrudPage')) {
+    if (body.includes('<CrudPage') || body.includes('<DynamicCrudPage')) {
       errors.push(`已迁移公共 CRUD 但清单未更新：${resource}`);
     }
   }
@@ -163,6 +165,7 @@ for (const [resource, view] of viewMap) {
     if (
       ![
         'CrudPage',
+        'DynamicCrudPage',
         'SettingCrudPage',
         'PartnerCrudPage',
         'SimpleContentResourcePage',

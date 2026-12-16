@@ -18,7 +18,6 @@ import { useRbacAccess } from '@levin/admin-framework/framework-commons/rbac-acc
 import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
 import {
   isPlatformUser,
-  isSuperAdminUser,
 } from '@levin/admin-framework/framework-commons/shared/user-identity';
 import {
   Alert,
@@ -38,6 +37,7 @@ import { isReportRateLimited } from '../../api/report-rate-limit';
 import { menuService } from '../../api/menu-service';
 import { ReportMenuService } from '../../api/report-menu-service';
 import { ReportPreviewService } from '../../api/report-preview-service';
+import { datasetPreviewPage } from '../report-view/report-runtime';
 import ReportRuntimeView from '../report-view/report-runtime-view.vue';
 import ReportDesignEditor from './report-design-editor.vue';
 import { newReportDesign, validateReportDesign } from './report-design';
@@ -94,7 +94,7 @@ const orgId = ref<null | string>(null);
 const design = ref<ReportPageDesign>(newReportDesign('新报表'));
 const catalog = ref<ReportSourceCatalog>({ sources: [], relations: [] });
 const canPreviewSaved = computed(() => Boolean(current.value && savedPreviewEnabled.value
-  && isSuperAdminUser(user.userInfo) && allowed('getDraft')
+  && allowed('getDraft') && allowed('saveDraft')
   && hasPermission(buildApiMethodPermissions(reportPreviewService, 'page'))));
 let listGeneration = 0;
 let editorGeneration = 0;
@@ -495,17 +495,13 @@ async function openPreview(row: ReportManagementSummary, datasetId?: string) {
       return;
     let selectedPage = page;
     if (datasetComponents) {
-      const components = datasetComponents;
-      const ids = new Set(components.map((item) => item.id));
-      const selected = page.components.filter((item) => ids.has(item.id));
-      if (!selected.length) {
+      const preview = datasetPreviewPage(page, datasetComponents);
+      if (!preview.components.length) {
         closePreview();
         message.warning('已保存草稿中该数据集没有可预览的组件，请先添加组件并保存');
         return;
       }
-      const bound = new Set(components.flatMap((item) => Object.values(item.bindings)));
-      selectedPage = { ...page, components: selected,
-        parameters: page.parameters.filter((item) => item.required || bound.has(item.key)) };
+      selectedPage = preview;
     }
     previewVersion.value = version;
     previewPage.value = selectedPage;
@@ -522,11 +518,12 @@ async function openPreview(row: ReportManagementSummary, datasetId?: string) {
 function queryPreview(
   componentId: string,
   parameters: Readonly<Record<string, string>>,
+  selection?: import('../report-view/report-runtime').ReportFieldSelection,
 ) {
   const version = previewVersion.value;
   if (!version) return Promise.reject(new Error('草稿预览不可用'));
   if (previewDatasetId.value) return reportPreviewService.datasetQuery(version, previewDatasetId.value, parameters);
-  return reportPreviewService.query(version, componentId, parameters);
+  return selection ? reportPreviewService.query(version, componentId, parameters, selection) : reportPreviewService.query(version, componentId, parameters);
 }
 
 function onPageChange(page: number, size: number) {
@@ -652,8 +649,8 @@ onBeforeUnmount(() => {
             ><Button
               v-if="
                 savedPreviewEnabled &&
-                isSuperAdminUser(user.userInfo) &&
                 allowed('getDraft') &&
+                allowed('saveDraft') &&
                 hasPermission(
                   buildApiMethodPermissions(reportPreviewService, 'page'),
                 )

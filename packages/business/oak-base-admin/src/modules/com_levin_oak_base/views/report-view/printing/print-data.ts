@@ -1,0 +1,243 @@
+import type { Chart, Job, Part, SourceData, Cell } from './print-types';
+import type { ReportLayoutNode } from '../../../api/report-definition-management-service';
+import {
+  evaluateFormats,
+  type Paint,
+} from '../../report-center/report-formats';
+import { formatReportNumber } from '../report-number-format';
+import { chartData } from '../report-chart';
+import { multidimensionalChartData } from '../report-multidimensional-chart';
+import { defaultAxes, pivotGrid } from '../report-pivot';
+
+function positions(job: Job) {
+  const slots = new Map<
+    string,
+    { left: number; share: number; band: number }
+  >();
+  function visit(
+    node: ReportLayoutNode,
+    left: number,
+    share: number,
+    band: number,
+  ): number {
+    if (node.type === 'CHART') {
+      slots.set(node.componentId, { left, share, band });
+      return band + 1;
+    }
+    if (node.type === 'VERTICAL') {
+      for (const child of node.children) band = visit(child, left, share, band);
+      return band;
+    }
+    let end = band;
+    const weight = node.children.reduce((n, c) => n + (c.weight || 1), 0);
+    for (const child of node.children) {
+      const w = ((child.weight || 1) * share) / weight;
+      end = Math.max(end, visit(child, left, w, band));
+      left += w;
+    }
+    return end;
+  }
+  let band = 0;
+  for (const node of job.layout ?? []) band = visit(node, 0, 1, band);
+  const width = Math.max(
+    12,
+    ...job.parts.map(({ component: c }) => c.position.x + c.position.width),
+  );
+  return (item: SourceData, i: number) => {
+    const c = item.component;
+    if (job.template.layout !== 'ORIGINAL' || job.parts.length === 1)
+      return { left: 0, share: 1, band: i };
+    return (
+      slots.get(c.id) ?? {
+        left: c.position.x / width,
+        share: c.position.width / width,
+        band: c.position.y,
+      }
+    );
+  };
+}
+function graph(item: SourceData, indices: number[], paints: Paint[][]): Chart {
+  const { component: c, file, selection } = item;
+  const kind = c.type as Chart['kind'];
+  const count = selection?.dimensions.length ?? 1;
+  const dims = Array.from({ length: count }, (_, i) => i);
+  const metrics =
+    kind === 'PIE' ? [item.pie ?? 1] : indices.filter((i) => i >= count);
+  if (
+    !metrics.length ||
+    [...dims, ...metrics].some((i) => !indices.includes(i))
+  )
+    throw Error(c.title + ' 缺少图形必需的打印列，请选择只打印数据');
+  if (file.rows.length > 2000)
+    throw Error(c.title + ' 超过 2000 个绘图分组，请改用数据表或缩小筛选范围');
+  const chosen = [...dims, ...metrics],
+    titles = chosen.map((i) => file.columns[i]!);
+  const rows = file.rows.map((row) => chosen.map((i) => row[i]));
+  const color = (r: number, i: number) => {
+    const p = paints[r]?.[i] ?? paints[r]?.[0];
+    return p?.fill || p?.background || p?.color || undefined;
+  };
+  if (count > 1) {
+    const result = multidimensionalChartData(titles, rows, count);
+    if ('error' in result) throw Error(c.title + ' 分组无法绘图，请选择数据表');
+    return {
+      kind,
+      labels: result.categories,
+      series: result.series.map((s) => ({
+        name: s.name,
+        values: s.values,
+        colors: [],
+      })),
+    };
+  }
+  const data = chartData(kind, titles, rows);
+  if ('error' in data) throw Error(c.title + ' 无法完整绘制，请选择数据表');
+  return {
+    kind,
+    labels: data.categories,
+    series: data.series.map((values, k) => ({
+      name: titles[k + 1]!,
+      values,
+      colors: values.map((_, r) => color(r, metrics[k]!)),
+    })),
+  };
+}
+export function prepare(job: Job): Part[] {
+  const slot = positions(job);
+  const parts: Part[] = [];
+  for (const [n, item] of job.parts.entries()) {
+    const { file, component: c, options } = item;
+    const base = {
+      title: c.title,
+      ...slot(item, n),
+      breakBefore: options.breakBefore,
+    };
+    if (c.type === 'DECORATION') {
+      for (const value of c.decoration?.items ?? []) {
+        parts.push({
+          ...base,
+          title: value.type === 'TEXT' ? value.value : '',
+          image: value.type === 'IMAGE' ? value.value : undefined,
+          columns: [],
+          headers: [],
+          rows: [],
+        });
+      }
+      continue;
+    }
+    const ids = c.outputFieldIds ?? [];
+    const blocked = new Set(
+      c.printOptions?.columns.filter((col) => col.blocked).map((col) => col.id),
+    );
+    const columns = options.columns.filter(
+      (col) =>
+        !col.hidden &&
+        !col.blocked &&
+        !blocked.has(col.id) &&
+        ids.includes(col.id),
+    );
+    const indices = columns.map((col) => ids.indexOf(col.id));
+    if (!indices.length) throw Error(c.title + ' 没有可打印的列');
+    const rules = c.formatRules?.filter(
+      (rule) =>
+        !blocked.has(rule.fieldId) &&
+        !rule.tests.some((t) => t.other && blocked.has(t.other)),
+    );
+    if (file.pivot) {
+      const axes = item.axes ?? defaultAxes(file.pivot, file.columns);
+      if (
+        [...axes.columnIds, ...axes.rowIds].some(
+          (i) => !indices.includes(Number(i)),
+        )
+      )
+        throw Error(c.title + ' 的分组列不可打印，请检查打印列或取消该组件');
+      const grid = pivotGrid(
+        file.pivot,
+        file.columns,
+        file.formats,
+        axes,
+        new Set(item.current ? item.pivotPage?.closed : []),
+        rules,
+        ids,
+      );
+      const dim = axes.rowIds.map(Number);
+      const metrics = indices.filter((i) => axes.metricIds.includes(String(i)));
+      if (!metrics.length) throw Error(c.title + ' 请选择可打印的指标');
+      const source = [...dim, ...grid.colPaths.flatMap(() => metrics)];
+      const order = [
+        ...dim.map((_, i) => i),
+        ...grid.colPaths.flatMap((_, k) =>
+          metrics.map(
+            (i) =>
+              dim.length +
+              k * axes.metricIds.length +
+              axes.metricIds.indexOf(String(i)),
+          ),
+        ),
+      ];
+      const headers: Cell[][] = grid.headers.map((row) =>
+        order.map((i) => ({ text: row[i]! })),
+      );
+      for (const m of grid.merges) {
+        const cells = order.flatMap((idx, i) =>
+          idx >= m.c && idx < m.c + m.cols ? [i] : [],
+        );
+        if (!cells.length) continue;
+        const first = cells[0]!;
+        headers[m.r]![first]!.span = cells.length;
+        headers[m.r]![first]!.depth = m.rows;
+        for (let j = m.r; j < m.r + m.rows; j++)
+          for (const col of cells)
+            if (j !== m.r || col !== first) headers[j]![col]!.span = 0;
+      }
+      const from = item.current ? (item.pivotPage?.start ?? 0) : 0;
+      const end = item.current
+        ? from + (item.pivotPage?.size ?? 20)
+        : grid.body.length;
+      parts.push({
+        ...base,
+        columns: source.map((i, k) => ({
+          ...columns[indices.indexOf(i)]!,
+          repeat: k < dim.length,
+        })),
+        headers,
+        rows: grid.body
+          .slice(from, end)
+          .map((row, r) =>
+            order.map((i) => ({
+              text: row[i]!,
+              paint: grid.paints[r + from]?.[i],
+            })),
+          ),
+        totals: grid.rowPaths
+          .slice(from, end)
+          .map((p) => p.length < dim.length),
+      });
+      continue;
+    }
+    const paints = file.rows.map((row) => evaluateFormats(rules, ids, row));
+    const isGraph = ['BAR', 'LINE', 'PIE'].includes(c.type);
+    const chart =
+      isGraph && options.mode !== 'DATA' && file.rows.length
+        ? graph(item, indices, paints)
+        : undefined;
+    const table = !chart || options.mode !== 'CHART';
+    const rows = table
+      ? file.rows.map((row, r) =>
+          indices.map((i) => ({
+            text: formatReportNumber(row[i], file.formats?.[i]).text,
+            paint: paints[r]?.[i],
+          })),
+        )
+      : [];
+    parts.push({
+      ...base,
+      columns: table ? columns : [],
+      headers: table ? [indices.map((i) => ({ text: file.columns[i]! }))] : [],
+      rows,
+      chart,
+      metric: c.type === 'METRIC',
+    });
+  }
+  return parts.sort((a, b) => a.band - b.band || a.left - b.left);
+}
