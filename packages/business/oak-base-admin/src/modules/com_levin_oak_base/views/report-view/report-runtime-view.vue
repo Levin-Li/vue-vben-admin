@@ -181,6 +181,23 @@ function refresh(parameters: Readonly<Record<string, string>>) {
   exportTarget.value = undefined;
   void runtime.value.refresh(parameters);
 }
+const showDetail=ref(false);
+const detail=computed(()=>componentById.value[state.value.linked?.detail??'']);
+function interact(id:string,row:unknown[]) {
+  if(!runtime.value.interact(id,row)) {
+    message.warning('当前分组值为空、字段已切换或目标不可用，请重新选择');
+    return;
+  }
+  job.stop();
+  cancelExport();
+  showDetail.value=!!state.value.linked?.detail;
+}
+function clearLinks() {
+  job.stop();
+  cancelExport();
+  showDetail.value=false;
+  void runtime.value.clearLinks();
+}
 function refreshComponent(id: string) {
   exportGeneration += 1;
   exporting.value = false;
@@ -260,6 +277,7 @@ watch(
     exporting.value = false;
     exportTarget.value = undefined;
     job.stop();
+    showDetail.value=false;
     runtime.value.dispose();
     runtime.value = createReportRuntime(props.page, props.query,props.reader);
     const defaults = Object.fromEntries(props.page.parameters
@@ -390,20 +408,31 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
       <Button v-if="['failed','cancelled'].includes(job.phase.value)" @click="job.retry()">重新执行</Button>
       <Button v-if="!['running','packing'].includes(job.phase.value)" @click="job.stop()">清除</Button>
     </div>
+    <div v-if="state.linked" class="bg-muted mb-2 flex flex-wrap items-center gap-3 rounded p-2" role="status">
+      <strong>当前联动</strong><span>{{ componentById[state.linked.source]?.title }} · {{ state.linked.label }}</span>
+      <Button v-if="detail" size="small" @click="showDetail=true">查看明细</Button>
+      <Button size="small" @click="clearLinks">清除联动</Button>
+    </div>
+    <Modal v-if="detail" :open="showDetail" :title="'查看明细 · '+state.linked?.label" :footer="null" width="85%" @cancel="showDetail=false">
+      <ReportRuntimeCard :component="{...detail, interactions:[], localParameters:[],heightMode:'AUTO'}"
+        :component-state="state.components[detail.id]" :local-values="state.localParameters[detail.id] || {}"
+        layout="GRID" :missing-required="state.missingRequired" :export-enabled="!!exportComponent"
+        :paged="!!reader" @refresh="refreshComponent" @turn="runtime.turn" @cancel-query="runtime.cancel" @export="openExport"/>
+    </Modal>
     <div v-if="page.layoutRows?.length" class="report-layout-tree">
       <ReportLayoutBranch v-for="row in page.layoutRows" :key="row.type === 'CHART' ? row.componentId : row.id" :node="row" :layout-defaults="page.styleDefaults?.layout">
         <template #chart="{ componentId }">
-          <ReportRuntimeCard :org-load-api="orgLoadApi" v-if="componentById[componentId]" :key="`${contextKey}:${componentId}`" :component="componentById[componentId]!" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[componentId]" :local-values="state.localParameters[componentId] || {}" :selection="state.selections[componentId]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent" @refresh="refreshComponent" :paged="!!reader" :diagnostics="reader?.diagnostics" @turn="runtime.turn" @cancel-query="runtime.cancel" @export="openExport" @local-change="(key, value) => changeLocal(componentId, key, value)" @selection-change="(value) => changeSelection(componentId, value)" />
+          <ReportRuntimeCard :org-load-api="orgLoadApi" v-if="componentById[componentId]" :key="`${contextKey}:${componentId}`" :component="componentById[componentId]!" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[componentId]" :local-values="state.localParameters[componentId] || {}" :selection="state.selections[componentId]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent" @refresh="refreshComponent" :paged="!!reader" :diagnostics="reader?.diagnostics" @turn="runtime.turn" @cancel-query="runtime.cancel" @interact="interact" @export="openExport" @local-change="(key, value) => changeLocal(componentId, key, value)" @selection-change="(value) => changeSelection(componentId, value)" />
         </template>
       </ReportLayoutBranch>
     </div>
     <div v-else-if="legacyAutoRows" class="report-legacy-rows">
       <div v-for="row in legacyAutoRows" :key="row.y" class="report-legacy-row">
-        <ReportRuntimeCard :org-load-api="orgLoadApi" v-for="component in row.components" :key="`${contextKey}:${component.id}`" :component="component" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[component.id]" :local-values="state.localParameters[component.id] || {}" :selection="state.selections[component.id]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent" :style="{ gridColumn: `${component.position.x + 1} / span ${component.position.width}` }" @refresh="refreshComponent" :paged="!!reader" :diagnostics="reader?.diagnostics" @turn="runtime.turn" @cancel-query="runtime.cancel" @export="openExport" @local-change="(key, value) => changeLocal(component.id, key, value)" @selection-change="(value) => changeSelection(component.id, value)" />
+        <ReportRuntimeCard :org-load-api="orgLoadApi" v-for="component in row.components" :key="`${contextKey}:${component.id}`" :component="component" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[component.id]" :local-values="state.localParameters[component.id] || {}" :selection="state.selections[component.id]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent" :style="{ gridColumn: `${component.position.x + 1} / span ${component.position.width}` }" @refresh="refreshComponent" :paged="!!reader" :diagnostics="reader?.diagnostics" @turn="runtime.turn" @cancel-query="runtime.cancel" @interact="interact" @export="openExport" @local-change="(key, value) => changeLocal(component.id, key, value)" @selection-change="(value) => changeSelection(component.id, value)" />
       </div>
     </div>
     <div v-else class="report-layout" :class="page.layout === 'GRID' ? 'report-grid' : 'report-canvas'" :style="page.layout === 'CANVAS' ? { minHeight: `${height}px` } : undefined">
-      <ReportRuntimeCard :org-load-api="orgLoadApi" v-for="component in page.components" :key="`${contextKey}:${component.id}`" :component="component" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[component.id]" :local-values="state.localParameters[component.id] || {}" :selection="state.selections[component.id]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent" :style="position(component)" @refresh="refreshComponent" :paged="!!reader" :diagnostics="reader?.diagnostics" @turn="runtime.turn" @cancel-query="runtime.cancel" @export="openExport" @local-change="(key, value) => changeLocal(component.id, key, value)" @selection-change="(value) => changeSelection(component.id, value)" />
+      <ReportRuntimeCard :org-load-api="orgLoadApi" v-for="component in page.components" :key="`${contextKey}:${component.id}`" :component="component" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[component.id]" :local-values="state.localParameters[component.id] || {}" :selection="state.selections[component.id]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent" :style="position(component)" @refresh="refreshComponent" :paged="!!reader" :diagnostics="reader?.diagnostics" @turn="runtime.turn" @cancel-query="runtime.cancel" @interact="interact" @export="openExport" @local-change="(key, value) => changeLocal(component.id, key, value)" @selection-change="(value) => changeSelection(component.id, value)" />
     </div>
     <Modal :open="Boolean(exportTarget)" title="选择导出字段" ok-text="导出"
       :confirm-loading="exporting" @ok="exportReport()" @cancel="cancelExport">

@@ -16,7 +16,7 @@ import { formatReportNumber } from './report-number-format';
 
 type Component = ReportRuntimePage['components'][number];
 const props = defineProps<{ paged?:boolean; diagnostics?:boolean; orgLoadApi?: UserOrgSelectorLoadOrgTree; component: Component; componentState?: ReportComponentState; localValues: Record<string, string>; selection?: ReportFieldSelection; layout: 'GRID' | 'CANVAS'; missingRequired: boolean; exportEnabled: boolean; spacingDefaults?: Component['spacing'] }>();
-const emit = defineEmits<{ cancelQuery:[string]; turn:[string,number,number,boolean?]; refresh: [string]; export: [Component,PivotAxes?]; localChange: [string, string]; selectionChange: [ReportFieldSelection] }>();
+const emit = defineEmits<{ interact:[string,unknown[]]; cancelQuery:[string]; turn:[string,number,number,boolean?]; refresh: [string]; export: [Component,PivotAxes?]; localChange: [string, string]; selectionChange: [ReportFieldSelection] }>();
 const pivotAxes=ref<PivotAxes>();
 const openData = ref<boolean>();
 const selectionRevision = ref(0);
@@ -42,10 +42,21 @@ const selectedFields = computed(() => {
 const titles = computed(() => selectedFields.value?.map((field) => field.title) ?? props.component.columns);
 const formats = computed(() => selectedFields.value?.map((field) => field.format) ?? props.component.formats);
 const metric = computed(() => formatReportNumber(result.value?.rows[0]?.[0], formats.value?.[0]));
+const actions=computed(()=>props.component.interactions??[]);
+const actionLabel=computed(()=>actions.value.some(a=>a.mode==='DRILL')?'查看明细':'联动筛选');
+const indexes=computed(()=>actions.value.map(a=>result.value?.outputFieldIds?.indexOf(a.fieldId)??-1));
+function pick(row:unknown[]) {
+  if(actions.value.length && result.value && !props.componentState?.loading)emit('interact',props.component.id,row);
+}
 const columns = computed(() => titles.value.map((title, index) => ({
   title, dataIndex: `c${index}`, key: `c${index}`,
-  customRender: ({ text }: { text: unknown }) => {
+  customRender: ({ text, record }: { text: unknown; record:{key:number} }) => {
     const display = formatReportNumber(text, formats.value?.[index]);
+    if(actions.value.length && text!=null && result.value?.rows[record?.key]) {
+      const row=result.value.rows[record.key]!;
+      if(indexes.value.every(i=>i>=0 && row[i]!=null && String(row[i]).trim()))
+        return h('button',{type:'button',class:'text-primary underline',title:actionLabel.value,onClick:()=>pick(row)},display.text);
+    }
     const content = () => h('span', { style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } }, display.text);
     return display.hint ? h(Tooltip, { title: display.hint }, content) : content();
   },
@@ -123,11 +134,12 @@ function changeMetrics(value: string | string[]) {
       <div v-else-if="componentState?.error" role="alert" class="text-destructive p-3">报表加载失败或无权访问</div>
       <div v-else-if="componentState?.missingRequired" role="status" class="text-muted-foreground p-3">请选择该图表的必填条件</div>
       <template v-else-if="result">
-        <ReportPivotTable v-if="result.pivot" :data="result.pivot" :titles="titles" :formats="formats" @change="pivotAxes=$event" />
+        <div v-if="actions.length" class="report-hint">{{indexes.includes(-1)?'请切回已配置的分组字段':'点击分组数据可'+actionLabel+(actions.some(a=>a.mode==='DRILL') && actions.some(a=>a.mode==='LINK')?'并联动筛选':'')}}</div>
+        <ReportPivotTable v-if="result.pivot" :action-indexes="indexes" :action-label="actionLabel" @pick="pick" :data="result.pivot" :titles="titles" :formats="formats" @change="pivotAxes=$event" />
         <div v-else-if="component.type === 'METRIC'" class="report-metric"><Tooltip v-if="metric.hint" :title="metric.hint"><span>{{ metric.text }}</span></Tooltip><span v-else>{{ metric.text }}</span></div>
         <template v-else>
           <div v-if="repeatedGroups" role="status" class="report-hint">当前维度组合有重复，已按原分组显示数据。</div>
-          <ReportChart v-else-if="component.type === 'BAR' || component.type === 'LINE' || component.type === 'PIE'" :type="component.type" :columns="titles" :formats="formats" :dimension-count="selection?.dimensions.length || 1" :rows="result.rows" :height="chartHeight" />
+          <ReportChart @pick="pick" v-else-if="component.type === 'BAR' || component.type === 'LINE' || component.type === 'PIE'" :type="component.type" :columns="titles" :formats="formats" :dimension-count="selection?.dimensions.length || 1" :rows="result.rows" :height="chartHeight" />
           <div v-if="component.type !== 'TABLE' && (repeatedGroups || isDataOpen)" class="report-data-details"><Table :columns="columns" :data-source="rows" :pagination="false" size="small" :scroll="{ x: true }" /></div>
           <Table v-if="component.type === 'TABLE'" :columns="columns" :data-source="rows" :pagination="false" size="small" :scroll="{ x: true }" />
         </template>

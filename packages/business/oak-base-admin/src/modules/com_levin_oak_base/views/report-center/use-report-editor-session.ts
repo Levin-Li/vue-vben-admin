@@ -1,3 +1,4 @@
+import { interactionError } from './report-interactions';
 import type { Ref } from 'vue';
 import type { ReportComponent, ReportDataset, ReportPageDesign, ReportSourceCatalog } from '../../api/report-definition-management-service';
 import { ref } from 'vue';
@@ -118,6 +119,7 @@ export function useReportEditorSession(
   function changeChartType(chart: ReportComponent, type: ReportComponent['type']) {
     if (props.disabled || chart.type === type) return;
     const previous = chart.type;
+    if(type==='DECORATION'||type==='METRIC') delete chart.interactions;
     delete chart.pivot;
     chart.type = type;
     if (type === 'DECORATION') {
@@ -191,7 +193,8 @@ export function useReportEditorSession(
         chart.selectedFields = generated.fields.map(field => field.fieldId!);
       }
       ensureFieldIds(design.value, dataset);
-      const error = projectionError(chart, dataset, catalogFor(dataset));
+      const error = projectionError(chart, dataset, catalogFor(dataset)) ||
+        (chart.interactions?.length && interactionError(design.value,chart,catalogFor(dataset)));
       if (error) { message.warning(error); return; }
       if (!chart.selectedFields) chart.selectedFields = defaultProjection(chart, dataset, catalogFor(dataset));
     }
@@ -238,6 +241,7 @@ export function useReportEditorSession(
     const apply = () => {
       if (props.disabled) return;
       design.value.parameters = design.value.parameters.filter((item) => item.owner !== component.id);
+      delete component.interactions;
       delete component.pivot;
       component.dataset = dataset;
       delete component.chartSelection;

@@ -35,6 +35,7 @@ import ReportDesignBranch from './report-design-branch.vue';
 import ReportFilterManager from './report-filter-manager.vue';
 import ReportChartFilterEditor from './report-chart-filter-editor.vue';
 import ReportChartData from './report-chart-data.vue';
+import ReportInteractionEditor from './report-interaction-editor.vue';
 import ReportProjectionEditor from './report-projection-editor.vue';
 import ReportLayoutBranch from '../report-view/report-layout-branch.vue';
 import ReportExternalDatasetPicker from './report-external-dataset-picker.vue';
@@ -601,7 +602,9 @@ function removeDataset(index: number) {
     delete datasetSteps.value[removed.id];
     const charts = design.value.components.filter((item) => item.dataset === removed.id).map((item) => item.id);
     if (design.value.layoutRows) for (const componentId of charts) removeLayoutItem(design.value, { type: 'CHART', componentId });
+    const removedCharts = new Set(design.value.components.filter(item=>item.dataset===removed.id).map(item=>item.id));
     design.value.components = design.value.components.filter((item) => item.dataset !== removed.id);
+    for(const source of design.value.components) if(source.interactions) source.interactions=source.interactions.filter(a=>!removedCharts.has(a.target));
     design.value.parameters = design.value.parameters.filter((item) => !item.owner || !charts.includes(item.owner));
   }
 }
@@ -1147,6 +1150,7 @@ function copyDataset(index: number) {
         </label>
         <ReportDecorationEditor v-if="component.type === 'DECORATION' && component.decoration" :value="component.decoration" :disabled="disabled" @image-pending="(value) => emit('image-pending', value)" />
         <ReportProjectionEditor v-if="component.type !== 'DECORATION' && !quickChart" :design="design" :component="component" :dataset="design.datasets.find((item) => item.id === component.dataset)" :catalog="catalogFor(design.datasets.find((item) => item.id === component.dataset))" :disabled="disabled" />
+        <ReportInteractionEditor v-if="!quickChart && !datasetOnly && ['TABLE','LINE','BAR','PIE'].includes(component.type)" :design="design" :component="component" :catalog="catalogFor(design.datasets.find(item => item.id === component.dataset))" :disabled="disabled" />
         <ReportChartFilterEditor v-if="component.type !== 'DECORATION' && !quickChart" :design="design" :component="component" :catalog="catalogFor(design.datasets.find((item) => item.id === component.dataset))" :disabled="disabled" />
         <label v-if="component.heightMode === 'FIXED'" class="flex items-center gap-2">图表高度 <InputNumber v-model:value="component.position.height" :min="1" :max="100" :precision="0" :disabled="disabled" aria-label="图表固定高度" /><Tooltip title="固定高度按布局行数计算；高度不足时图表内可滚动。"><button type="button" class="design-help" aria-label="图表高度说明">?</button></Tooltip></label>
       </div>

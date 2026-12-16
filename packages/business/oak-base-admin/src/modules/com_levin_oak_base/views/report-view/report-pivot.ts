@@ -179,22 +179,33 @@ export function pivotGrid(
       i = end;
     }
   });
-  const body = rowPaths.map((row) => [
+  const populated=new Set<number>();
+  const body = rowPaths.map((row,r) => [
     ...rows.map((_, n) => label(row, n)),
-    ...colPaths.flatMap((col) => {
+    ...colPaths.flatMap((col,c) => {
       const ids = [...rows.slice(0, row.length), ...cols.slice(0, col.length)];
       const tuple = [...row, ...col];
       const sorted = [...ids].sort((a, b) => a - b);
       const level = index.get(sorted.join());
       if (!level) throw invalid();
       const vector = level.get(key(sorted.map((id) => tuple[ids.indexOf(id)])));
-      return metrics.map((i) => {
+      return metrics.map((i,k) => {
         const value = vector?.[i - count];
+        if(value!=null)populated.add(r*width+c*metrics.length+k);
         return value == null
           ? data.emptyText
           : formatReportNumber(rounded(value, data.digits), formats?.[i]).text;
       });
     }),
   ]);
-  return { headers, merges, body, rowPaths, colPaths };
+  function point(r:number,c:number,needed:number[]) {
+    const offset=c-rows.length;
+    if(!needed.length || offset<0 || !populated.has(r*width+offset))return;
+    const row=rowPaths[r]!,col=colPaths[Math.floor(offset/metrics.length)]!;
+    const values=Array<unknown>(titles.length);
+    row.forEach((value,i)=>{values[rows[i]!]=value;});
+    col.forEach((value,i)=>{values[cols[i]!]=value;});
+    if(needed.every(i=>i>=0 && values[i]!=null && String(values[i]).trim()))return values;
+  }
+  return { headers, merges, body, rowPaths, colPaths,point };
 }

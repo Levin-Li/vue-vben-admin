@@ -14,7 +14,7 @@ export interface ReportRuntimePage {
   global?: boolean;
   background: { color?: string; gradient?: ReportGradient; image?: string; imageFit?: 'COVER' | 'CONTAIN' | 'STRETCH' | 'TILE'; padding?: number; mode?: 'GRADIENT' | 'IMAGE' };
   components: Array<
-    Pick<ReportComponent, 'background' | 'heightMode' | 'id' | 'position' | 'title' | 'titleSize' | 'tone' | 'showTable' | 'type' | 'spacing' | 'decoration'> & {
+    Pick<ReportComponent, 'interactions' | 'background' | 'heightMode' | 'id' | 'position' | 'title' | 'titleSize' | 'tone' | 'showTable' | 'type' | 'spacing' | 'decoration'> & {
       columns: string[];
       outputRestricted?: boolean;
       serialQuery?: boolean;
@@ -126,6 +126,7 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
   }
   const state = reactive({
     components: {} as Record<string, ReportComponentState>,
+    linked: undefined as undefined | { source:string; detail?:string; label:string; values:{target:string;key:string;previous?:string}[] },
     missingRequired: false,
     parameters: {} as Record<string, string>,
     localParameters: {} as Record<string, Record<string, string>>,
@@ -226,10 +227,66 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     revisions.set(component.id, ticket); state.components[component.id] = empty(); wake();
     return load(component, parameters, generation, ticket);
   }
+  function restoreLinks() {
+    const ids = new Set<string>();
+    for (const {target,key,previous} of state.linked?.values ?? []) {
+      const local=state.localParameters[target]!;
+      if(previous===undefined) delete local[key];
+      else local[key]=previous;
+      ids.add(target);
+    }
+    state.linked=undefined;
+    return ids;
+  }
+  function reloadTargets(ids:Set<string>) {
+    if(disposed || state.missingRequired)return;
+    return Promise.all(page.components.filter(c=>ids.has(c.id)).map(c=>replace(c,state.parameters)));
+  }
+  function clearLinks() {return reloadTargets(restoreLinks());}
+
+  // 先校验整组，再一次性替换每个目标的私有参数。只由用户点击触发，不递归传播。
+  function interact(id:string,row:unknown[]) {
+    const source=page.components.find(c=>c.id===id);
+    const result=state.components[id]?.result;
+    if(disposed || !result || !source?.interactions?.length || source.outputRestricted || state.missingRequired) return false;
+    const ids=result.outputFieldIds;
+    if(!ids || row.length!==ids.length)return false;
+    const updates:{target:string; key:string; value:string}[]=[];
+    let detail:string|undefined;
+    const labels=new Map<string,string>();
+    for(const action of source.interactions) {
+      const target=page.components.find(c=>c.id===action.target);
+      const param=target?.localParameters?.find(p=>p.key===action.key);
+      const index=ids.indexOf(action.fieldId);
+      const raw=row[index];
+      if(!param || !target || target.outputRestricted || target.id===id || index<0 ||
+         !['string','number','boolean'].includes(typeof raw) || typeof raw==='number' && !Number.isFinite(raw))return false;
+      const value=String(raw);
+      if(!value.trim() || value.length>256)return false;
+      if(action.mode==='DRILL') {
+        if(target.type!=='TABLE' || (detail && detail!==target.id))return false;
+        detail=target.id;
+      }
+      updates.push({target:target.id,key:action.key,value});
+      const title=source.chartSelection?.dimensions.find(d=>d.id===action.fieldId)?.title ?? source.columns[index];
+      labels.set(action.fieldId,(title||param.title||param.key)+' = '+value);
+    }
+    const affected=restoreLinks();
+    const values=updates.map(({target,key,value})=>{
+      const local=state.localParameters[target]!;
+      const previous=local[key];
+      local[key]=value;
+      affected.add(target);
+      return {target,key,previous};
+    });
+    state.linked={source:id,detail,label:[...labels.values()].join(' · '),values};
+    void reloadTargets(affected);
+    return true;
+  }
   /** 全页刷新保留同一条件快照、并发上限和过期响应保护。 */
   async function refresh(parameters: Readonly<Record<string, string>>) {
     if (disposed) return;
-    reset(); const snapshot = sanitize(parameters); state.parameters = { ...snapshot };
+    restoreLinks(); reset(); const snapshot = sanitize(parameters); state.parameters = { ...snapshot };
     state.missingRequired = missing(snapshot);
     if (state.missingRequired) return;
     await Promise.all(page.components.map((component) => replace(component, snapshot)));
@@ -237,6 +294,7 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
   /** 仅刷新使用该页面条件的组件；旧版本缺少依赖元数据时安全回退为整页刷新。 */
   async function changeParameter(parameters: Readonly<Record<string, string>>, key: string) {
     if (disposed || !allowed.has(key)) return;
+    if(state.linked)return refresh(parameters);
     const snapshot = sanitize(parameters);
     if (globalKeys.has(key) || state.missingRequired || missing(snapshot)
       || page.components.some((item) => item.parameterKeys == null)) return refresh(snapshot);
@@ -253,10 +311,13 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
   async function changeLocalParameter(id: string, key: string, value: string) {
     const component = page.components.find((item) => item.id === id);
     if (disposed || !component?.localParameters?.some((item) => item.key === key)) return;
+    const affected=state.linked?.values.some(item=>item.target===id && item.key===key) || state.linked?.source===id
+      ? restoreLinks() : new Set<string>();
     const next = { ...state.localParameters[id] };
     if (value.trim()) next[key] = value; else delete next[key];
     state.localParameters[id] = next;
-    if (!state.missingRequired) await replace(component, state.parameters);
+    affected.add(id);
+    await reloadTargets(affected);
   }
   async function changeSelection(id: string, value: ReportFieldSelection) {
     const component = page.components.find((item) => item.id === id); const config = component?.chartSelection;
@@ -266,10 +327,11 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
       || config.requiredFields?.some((id) => !value.dimensions.includes(id) && !value.metrics.includes(id))
       || value.dimensions.some((id) => !config.dimensions.some((field) => field.id === id))
       || value.metrics.some((id) => !config.metrics.some((field) => field.id === id))) return;
+    if(state.linked?.source===id)void clearLinks();
     state.selections[id] = { dimensions: [...value.dimensions], metrics: [...value.metrics] };
     if (!state.missingRequired) await replace(component, state.parameters);
   }
   function dispose() { reset(); disposed = true; state.parameters = {}; state.localParameters = {}; state.selections = {}; state.missingRequired = false; }
   reset();
-  return { state, turn,cancel,componentParameters, schedule, refresh, changeParameter, refreshComponent, changeLocalParameter, changeSelection, dispose };
+  return { state, interact, clearLinks, turn,cancel,componentParameters, schedule, refresh, changeParameter, refreshComponent, changeLocalParameter, changeSelection, dispose };
 }

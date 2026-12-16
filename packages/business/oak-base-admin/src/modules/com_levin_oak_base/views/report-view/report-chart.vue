@@ -8,7 +8,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 
 import { EchartsUI, useEcharts } from '@vben/runtime/plugins/echarts';
 
-import { chartData } from './report-chart';
+import { categoryLabel, chartData } from './report-chart';
 import { multidimensionalChartData } from './report-multidimensional-chart';
 import { formatReportAxis, formatReportNumber } from './report-number-format';
 
@@ -23,6 +23,18 @@ const props = withDefaults(
   }>(),
   { height: '260px', formats: () => [], dimensionCount: 1 },
 );
+const emit=defineEmits<{pick:[row:unknown[]]}>();
+function pick(event:unknown) {
+  const {dataIndex,seriesIndex,componentType}=event as {dataIndex:number;seriesIndex:number;componentType:string};
+  if(componentType!=='series'||!Number.isInteger(dataIndex))return;
+  const multi=multiData.value;
+  if(multi && 'error' in multi)return;
+  const series=multi?.series[seriesIndex];
+  const row=multi ? props.rows.find(values=>series &&
+    categoryLabel(values[0])===multi.categories[dataIndex] &&
+    JSON.stringify([values.slice(1,props.dimensionCount),series.metricIndex])===series.key) : props.rows[dataIndex];
+  if(row)emit('pick',row);
+}
 const chartRef = ref<EchartsUIType>();
 const { renderEcharts, clearEcharts } = useEcharts(chartRef);
 const pieMetric = ref(1);
@@ -175,7 +187,12 @@ watch(
               data: values,
             })),
           };
-    void renderEcharts(option).catch(() => {
+    void renderEcharts(option).then(instance=>{
+      if(instance && current===revision) {
+        instance.off('click',pick);
+        instance.on('click',pick);
+      }
+    }).catch(() => {
       if (current === revision) failed.value = true;
     });
   },

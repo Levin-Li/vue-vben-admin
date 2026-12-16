@@ -199,7 +199,14 @@ export interface PivotOptions {
   columnSort: 'ASC' | 'DESC';
   digits?: number;
 }
+export interface ReportInteraction {
+  fieldId: string;
+  key: string;
+  mode: 'DRILL' | 'LINK';
+  target: string;
+}
 export interface ReportComponent {
+  interactions?: ReportInteraction[];
   pivot?: PivotAxes & PivotOptions;
   background?: { color?: string; gradient?: ReportGradient };
   bindings: Record<string, string>;

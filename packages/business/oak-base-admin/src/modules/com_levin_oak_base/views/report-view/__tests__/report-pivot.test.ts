@@ -115,3 +115,12 @@ describe('交叉表', () => {
     ).toThrow(/范围/);
   });
 });
+
+it('钻取按原始维度取值，跳过合计缺失维度、空分组及无数据交点',()=>{
+  const grid=pivotGrid(example(),titles,undefined);
+  expect(grid.point(1,2,[0,1])?.slice(0,2)).toEqual(['华南','2']);
+  expect(grid.point(1,1,[0])).toBeUndefined();
+  expect(grid.point(0,1,[0])).toBeUndefined();
+  expect(grid.point(1,3,[0,1])).toBeUndefined();
+  expect(grid.point(1,3,[0])?.[0]).toBe('华南');
+});

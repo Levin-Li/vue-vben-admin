@@ -191,3 +191,14 @@ describe('报表图表', () => {
     wrapper.unmount();
   });
 });
+
+it('多维图形按系列及分类找到原始行，不依赖拼接标签',async()=>{
+ const on=vi.fn();
+ chart.renderEcharts.mockResolvedValueOnce({on,off:vi.fn()});
+ const rows=[['甲','东',2],['乙','西',4],['甲','西',9]];
+ const wrapper=mount(ReportChart,{props:{type:'BAR',dimensionCount:2,columns:['区域','组别','人数'],rows}});
+ await flushPromises();
+ on.mock.calls[0]![1]({componentType:'series',seriesIndex:1,dataIndex:0});
+ expect(wrapper.emitted('pick')).toEqual([[rows[2]]]);
+ wrapper.unmount();
+});

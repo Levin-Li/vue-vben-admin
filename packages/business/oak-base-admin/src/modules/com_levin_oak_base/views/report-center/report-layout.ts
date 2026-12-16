@@ -109,6 +109,9 @@ export function removeLayoutItem(design: ReportPageDesign, target: ReportLayoutN
   // 空布局可以承载标题或背景，删除其他项目时不得顺带丢弃。
   design.layoutRows = rows;
   design.components = design.components.filter((component) => !removed.includes(component.id));
+  for (const source of design.components) {
+    if (source.interactions) source.interactions = source.interactions.filter(action => !removed.includes(action.target));
+  }
   design.parameters = design.parameters.filter((parameter) => !parameter.owner || !removed.includes(parameter.owner));
   if (design.layoutRows.length === 0) delete design.layoutRows;
   return removed;

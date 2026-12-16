@@ -1,3 +1,4 @@
+import { interactionError } from './report-interactions';
 import type {
   ReportComponent,
   ReportDataset,
@@ -671,6 +672,11 @@ export function validateReportDesign(
     if (!keyPattern.test(component.id) || componentKeys.has(component.id))
       errors.push('组件标识无效或重复');
     componentKeys.add(component.id);
+    if (component.interactions?.length) {
+      const source = design.datasets.find(item => item.id === component.dataset);
+      if (!source || interactionError(design,component,catalogForDataset(source)))
+        errors.push(`图表 ${component.title}：请重新选择联动分组、目标或图表私有等值条件`);
+    }
     if (!component.title.trim() || component.title.length > 128)
       errors.push('请填写有效的报表组件名称');
     if (component.type !== 'DECORATION' && component.selectedFields) {

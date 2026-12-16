@@ -7,10 +7,12 @@ import ReportPivotAxes from '../report-center/report-pivot-axes.vue';
 import { defaultAxes, pivotGrid } from './report-pivot';
 const props = defineProps<{
   data: PivotData;
+  actionIndexes?:number[];
+  actionLabel?:string;
   titles: string[];
   formats?: ReportNumberFormat[];
 }>();
-const emit = defineEmits<{ change: [PivotAxes] }>();
+const emit = defineEmits<{ pick:[unknown[]]; change: [PivotAxes] }>();
 const defaults = () => defaultAxes(props.data, props.titles);
 const axes = ref(defaults());
 const closed = ref(new Set<string>());
@@ -161,6 +163,8 @@ function columnTotal(c: number) {
                 {{ closed.has('r' + JSON.stringify(row.path)) ? '＋' : '−' }}
                 {{ value }}
               </button>
+              <button v-else-if="result.grid.point(page*size+i,c,actionIndexes??[])" type="button" class="underline" :title="actionLabel"
+                @click="emit('pick',result.grid.point(page*size+i,c,actionIndexes??[])!)">{{ value }}</button>
               <template v-else>{{ value }}</template>
             </td>
           </tr>

@@ -1,5 +1,11 @@
 # 报表中心前端开发指南
 
+## 分组映射协议
+
+组件可选 interactions 数组，最多 32 项。每项包含 fieldId、target、key 和 mode，分别指分组字段、目标组件、目标私有参数、操作类型。DRILL 对应普通明细表，LINK 对应联动更新。两者都使用单一等值参数，支持文本、数字、日期、日期时间和布尔值。条件不得位于任意匹配或嵌套条件组。目标参数不可重复使用。示例为 `{"fieldId":"region","target":"list","key":"area","mode":"DRILL"}`。
+
+设计使用稳定字段标识，运行时按 outputFieldIds 定位，不能用显示列标题或格式化数字反推条件。汇总值、日期分组标签及自定义公式不会自动转换为明细查询表达式。扩展时验证空值、权限变化、切换维度、旧请求覆盖、恢复原值和导出的一致性。export 和 slice 只返回数据，禁止服务端生成 Excel。
+
 ## 扩展表格透视
 
 按 rowIds、columnIds、metricIds 依次拼接得到 selectedFields，使用稳定的 fieldId。明细字段按分组维度处理。rowTotal 控制总计行，columnTotal 控制总计列。position 可取 START 或 END，digits 可省略或取 0 到 12。interactive 默认关闭。未定义 pivot 的表格沿用原有协议。
