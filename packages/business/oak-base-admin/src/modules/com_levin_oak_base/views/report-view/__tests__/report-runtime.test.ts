@@ -55,6 +55,24 @@ function deferred<T>() {
 }
 
 describe('报表运行时共享参数', () => {
+  it('旧版报表重新查询遇到撤权时移除已显示结果，其他组件仍可使用', async () => {
+    const historical: ReportRuntimePage = { ...page, parameters: [], components: page.components.map(c => ({
+      ...c, parameterKeys: undefined, outputFieldIds: undefined,
+    })) };
+    let revoked=false;
+    const query=vi.fn(async (id:string)=>{
+      if(revoked && id==='first')throw {status:403};
+      return {rows:[[id]],hasMore:false};
+    });
+    const runtime=createReportRuntime(historical,query);
+    await runtime.refresh({});
+    expect(runtime.state.components.first?.result?.rows).toEqual([['first']]);
+    revoked=true;
+    await runtime.refresh({});
+    expect(runtime.state.components.first?.result).toBeNull();
+    expect(runtime.state.components.first?.error).toBe(true);
+    expect(runtime.state.components.second?.result?.rows).toEqual([['second']]);
+  });
   it('查询期间字段授权变化时不按旧列标题展示结果', async () => {
     const controlled: ReportRuntimePage = { ...page, parameters: [], components: [
       { ...page.components[0]!, parameterKeys: [], outputFieldIds: ['field-0'] },

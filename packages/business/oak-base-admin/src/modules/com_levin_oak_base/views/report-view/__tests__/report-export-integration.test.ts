@@ -61,3 +61,15 @@ it('工作簿生成字体、填充和数据条，拒绝非颜色字符串',()=>{
  for(const text of ['xl/styles.xml','<b/>','FF123456','FF336699','<gradientFill','▲ 12'])expect(xml).toContain(text);
  expect(()=>buildExcelXlsx({...input,cellStyles:[[{color:'无效'}]]})).toThrow();
 });
+
+it('实收合计导出保留负小数和零，缺失值不参与金额换算', async () => {
+  const money = { kind: 'MONEY' as const };
+  const records = ['-0.500000000000000000', '0.00', null, '-0.000000000000000001'].map(amount => ({ amount }));
+  const bytes = buildExcelXlsx({
+    fields: [{ key: 'amount', label: '实收合计' }], records, worksheetName: '核算',
+    getFieldHeader: field => field.label,
+    formatCellValue: (_field, row) => formatReportNumber(row.amount, money).text,
+  });
+  const data = await parseXlsxBuffer(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
+  expect(data.rows).toEqual([['-0.500000000000000000元'], ['0.00元'], ['—'], ['-0.000000000000000001元']]);
+});
