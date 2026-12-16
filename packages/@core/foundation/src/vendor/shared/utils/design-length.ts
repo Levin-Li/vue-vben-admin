@@ -1,6 +1,20 @@
 /** 设计稿基准和 PostCSS 一致，偏好值始终存设计单位。 */
 export const DESIGN_ROOT_SIZE = 16;
 
+export const DEFAULT_REM_GROWTH = 75;
+
+export function normalizeRemGrowth(value?: number) {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.min(100, Math.max(0, Math.round(value)))
+    : DEFAULT_REM_GROWTH;
+}
+
+export function normalizeRemMax(value?: number) {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+    ? value
+    : 0;
+}
+
 export const ANT_BODY_MIN = 14;
 export const ANT_BODY_MIN_MAX = 18;
 

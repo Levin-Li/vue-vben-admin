@@ -1,6 +1,6 @@
 import type { Preferences } from './types';
 
-import { ANT_BODY_MIN } from '../shared/utils/design-length';
+import { ANT_BODY_MIN, DEFAULT_REM_GROWTH } from '../shared/utils/design-length';
 
 const defaultPreferences: Preferences = {
   app: {
@@ -219,6 +219,8 @@ const defaultPreferences: Preferences = {
     mode: 'light',
     radius: '0.5',
     fontSize: 16,
+    remGrowthPercent: DEFAULT_REM_GROWTH,
+    remMaxPx: 0,
     antBodyMin: ANT_BODY_MIN,
     fontFamily: '',
     headingFontSizeScale: 1.125,

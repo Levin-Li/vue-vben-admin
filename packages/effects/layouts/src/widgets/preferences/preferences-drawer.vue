@@ -14,7 +14,8 @@ import type {
 
 import type { SegmentedItem } from '@vben-core/ui/shadcn';
 
-import { ANT_BODY_MIN, ANT_BODY_MIN_MAX } from '@vben-core/foundation/shared/utils';
+import RemGrowth from './blocks/theme/rem-growth.vue';
+import { ANT_BODY_MIN, ANT_BODY_MIN_MAX, DEFAULT_REM_GROWTH } from '@vben-core/foundation/shared/utils';
 import { computed, ref } from 'vue';
 
 import { Copy, Pin, PinOff, RotateCw } from '@vben/runtime/icons';
@@ -141,6 +142,10 @@ const themeMode = defineModel<ThemeModeType>('themeMode');
 const themeAnimationEnabled = defineModel<boolean>('themeAnimationEnabled');
 const themeRadius = defineModel<string>('themeRadius');
 const themeAntBodyMin = defineModel<number>('themeAntBodyMin', { default: ANT_BODY_MIN });
+const themeRemGrowthPercent = defineModel<number>('themeRemGrowthPercent', {
+  default: DEFAULT_REM_GROWTH,
+});
+const themeRemMaxPx = defineModel<number>('themeRemMaxPx', { default: 0 });
 const themeFontSize = defineModel<number>('themeFontSize', { default: 16 });
 const themeFontFamily = defineModel<string>('themeFontFamily');
 const themeHeadingFontSizeScale = defineModel<number>(
@@ -767,6 +772,10 @@ function openColorSettings(
                 :tip="$t('preferences.theme.antBodyMinTip')"
               />
             </div>
+            <RemGrowth
+              v-model:percent="themeRemGrowthPercent"
+              v-model:max-px="themeRemMaxPx"
+            />
             <Block :title="$t('preferences.theme.fontFamily')">
               <input
                 v-model="themeFontFamily"

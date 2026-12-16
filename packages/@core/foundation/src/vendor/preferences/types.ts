@@ -444,6 +444,10 @@ interface ThemePreferences {
   colorWarning: string;
   /** 字体大小（单位：px） */
   fontSize: number;
+  /** 超出基准视口后的 REM 增长百分比，默认 75 */
+  remGrowthPercent?: number;
+  /** 生效根字号上限，0 或缺省表示不限制 */
+  remMaxPx?: number;
   /** Ant 标准正文最小字号，旧配置缺省为 14 */
   antBodyMin?: number;
   /** 自定义字体族 */

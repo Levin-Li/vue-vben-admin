@@ -82,6 +82,8 @@ test('登录后切换三种倍率，分页和弹窗不漂移', async ({ page }) 
         body: document.querySelector('.ant-table-body')?.clientHeight,
       };
     });
+    // 窄窗口下目标行可能在表格滚动区下方，先滚到该行再验证点击命中。
+    await action.scrollIntoViewIfNeeded();
     const hits = await Promise.all(
       [
         mode,
@@ -134,15 +136,16 @@ test('登录后切换三种倍率，分页和弹窗不漂移', async ({ page }) 
   await expect(mode).toContainText(before ? '自动' : '不缩放', {
     timeout: 6000,
   });
-  await sample('default', 3840, 2160, before ? 2 : 1, before ? 16 : 20);
+  await sample('default', 3840, 2160, before ? 2 : 1, before ? 16 : 28);
   await select('不缩放');
   for (const [w, h, size] of [
     [1366, 768, 16],
     [1920, 1080, 16],
-    [2560, 1440, 17.333],
-    [3440, 1440, 17.333],
-    [3840, 2160, 20],
-    [7680, 4320, 22],
+    [2560, 1440, 20],
+    [3440, 1440, 20],
+    [3840, 2160, 28],
+    [5120, 2880, 36],
+    [7680, 4320, 52],
   ] as const)
     await sample('off', w, h, 1, before ? 16 : size);
   await select('自动');
@@ -171,7 +174,7 @@ test('登录后切换三种倍率，分页和弹窗不漂移', async ({ page }) 
   await setBaseFont(page, 18);
   await sample('manual18', 3840, 2160, 2, 18);
   await select('不缩放');
-  await sample('off18', 3840, 2160, 1, before ? 18 : 21.5);
+  await sample('off18', 3840, 2160, 1, before ? 18 : 31.5);
   expect(errors).toEqual([]);
 });
 

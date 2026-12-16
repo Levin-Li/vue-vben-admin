@@ -664,8 +664,8 @@ test('默认模式字号提示随窗口实时换算，保留已有标题倍率',
   await expect(ratio).toHaveValue('1.125');
   for (const [width, px] of [
     [1920, '16'],
-    [2560, '17.33'],
-    [3840, '20'],
+    [2560, '20'],
+    [3840, '28'],
   ] as const) {
     await page.setViewportSize({ width, height: (width * 9) / 16 });
     await expect(base.getByText('≈' + px + 'px', { exact: true })).toBeVisible({
@@ -696,4 +696,58 @@ test('默认模式字号提示随窗口实时换算，保留已有标题倍率',
   await expect(ratio).toHaveValue('1.25');
   await dialog.getByRole('tab', { name: '布局', exact: true }).click();
   await expect(dialog.getByText('边框线宽', { exact: true })).toHaveCount(5);
+});
+
+test('REM 增长比例与可选上限实时生效，刷新、清空与重置', async ({ page }) => {
+  await loginViaCurrentPasswordChallenge(page, { timeout: 90000 });
+  await page.setViewportSize({ width: 3840, height: 2160 });
+  const open = page.getByRole('button', { name: '偏好设置', exact: true });
+  const root = page.locator('html');
+  const slider = page.getByRole('slider', { name: 'REM 自适应增长比例' });
+  const rate = page.getByRole('spinbutton', { name: 'REM 自适应增长比例' });
+  const cap = page.getByRole('spinbutton', { name: 'REM 根字号上限' });
+  const size = (px: number) => expect(root).toHaveCSS('font-size', px + 'px');
+  await open.click();
+  await expect(cap).toHaveValue('');
+  await expect(rate).toHaveValue('75');
+  await size(28);
+  await slider.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(450);
+  const track = (await slider.boundingBox())!;
+  const y = track.y + track.height / 2;
+  await page.mouse.move(track.x + track.width * 0.75, y);
+  await page.mouse.down();
+  await page.mouse.move(track.x + track.width / 2, y, { steps: 10 });
+  await expect(rate).toHaveValue('50');
+  await size(24);
+  await page.mouse.up();
+  await slider.press('Home');
+  await size(16);
+  await slider.press('End');
+  await size(32);
+  await rate.fill('50');
+  await expect(slider).toHaveValue('50');
+  await size(24);
+  await cap.fill('12');
+  await size(16);
+  await cap.fill('21');
+  await size(21);
+  await page.waitForTimeout(1000);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await open.click();
+  await expect(rate).toHaveValue('50');
+  await expect(cap).toHaveValue('21');
+  await size(21);
+  await cap.fill('');
+  await size(24);
+  await page.waitForTimeout(1000);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await open.click();
+  await expect(cap).toHaveValue('');
+  await size(24);
+  await cap.fill('20');
+  await page.getByRole('button', { name: '恢复默认', exact: true }).click();
+  await expect(cap).toHaveValue('');
+  await expect(rate).toHaveValue('75');
+  await size(28);
 });

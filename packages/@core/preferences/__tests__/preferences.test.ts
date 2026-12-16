@@ -64,6 +64,23 @@ describe('preferences', () => {
     expect(preferences).toEqual(defaultPreferences);
   });
 
+  it('REM 增长保留零值，清空上限移除 CSS，异常输入恢复默认', async () => {
+    await preferenceManager.initPreferences({ namespace: 'rem-growth' });
+    const style = document.documentElement.style;
+    const update = (remGrowthPercent: number, remMaxPx: number) =>
+      preferenceManager.updatePreferences({ theme: { remGrowthPercent, remMaxPx } });
+    expect(style.getPropertyValue('--rem-growth')).toBe('12');
+    update(0, 21.5);
+    expect(style.getPropertyValue('--rem-growth')).toBe('0');
+    expect(style.getPropertyValue('--rem-max')).toBe('21.5px');
+    update(110, 0);
+    expect(style.getPropertyValue('--rem-growth')).toBe('16');
+    expect(style.getPropertyValue('--rem-max')).toBe('');
+    update(Number.NaN, -5);
+    expect(style.getPropertyValue('--rem-growth')).toBe('12');
+    expect(preferenceManager.getPreferences().theme.remMaxPx).toBe(0);
+  });
+
   it('旧偏好缺省正文下限，越界输入限幅且不影响基础字号', async () => {
     await preferenceManager.initPreferences({
       namespace: 'oldFontSettings',

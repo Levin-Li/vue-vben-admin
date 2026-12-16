@@ -19,7 +19,11 @@ import {
   migrateSystemThemePreferences,
 } from './migrate-sidebar-preferences';
 import { updateCSSVariables } from './update-css-variables';
-import { normalizeAntBodyMin } from '../shared/utils/design-length';
+import {
+  normalizeAntBodyMin,
+  normalizeRemGrowth,
+  normalizeRemMax,
+} from '../shared/utils/design-length';
 import { migrateThemeLayoutStandard } from './system-theme';
 
 const STORAGE_KEYS = {
@@ -168,6 +172,9 @@ class PreferenceManager {
       mergedState = migrateThemeLayoutStandard(mergedState);
     }
     mergedState.theme.antBodyMin = normalizeAntBodyMin(mergedState.theme.antBodyMin);
+    const { theme } = mergedState;
+    theme.remGrowthPercent = normalizeRemGrowth(theme.remGrowthPercent);
+    theme.remMaxPx = normalizeRemMax(theme.remMaxPx);
     Object.assign(this.state, mergedState);
 
     // 根据更新的值执行更新

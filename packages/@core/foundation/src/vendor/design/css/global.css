@@ -31,16 +31,15 @@
     -moz-osx-font-smoothing: grayscale; */
   }
 
-  /* 固定 zoom=1 时才按短边增长。小于基准的窗口保留用户字号。 */
+  /* 只放大超出 1920×1080 的部分，宽高取较小倍率。 */
   html[data-admin-rem-adaptive] {
     font-size: clamp(
       var(--font-size-base, 16px),
       calc(
-        var(--font-size-base, 16px) -
-          max(4px, var(--font-size-base, 16px) * 0.25) +
-          min(100vw / 480, 100vh / 270)
+        var(--font-size-base, 16px) +
+          max(0px, min(100vw / 1920, 100vh / 1080) - 1px) * var(--rem-growth, 12)
       ),
-      calc(var(--font-size-base, 16px) * 1.375)
+      var(--rem-max, calc(infinity * 1px))
     );
   }
 

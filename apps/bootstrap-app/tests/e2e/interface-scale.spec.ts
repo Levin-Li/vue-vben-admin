@@ -700,7 +700,7 @@ test('自动与自定义独立限幅，手动百分比不叠加 REM', async ({ p
   await page.setViewportSize({ width: 3840, height: 2160 });
   await openFixture(page);
   const root = page.locator('html');
-  await expect(root).toHaveCSS('font-size', '20px');
+  await expect(root).toHaveCSS('font-size', '28px');
   await chooseMode(page, '自定义');
   await expectZoom(page, '1');
   await expect(root).toHaveCSS('font-size', '16px');
@@ -727,7 +727,7 @@ test('自动与自定义独立限幅，手动百分比不叠加 REM', async ({ p
   await expectZoom(page, '4.5');
   await chooseMode(page, '不缩放');
   await expectZoom(page, '1');
-  await expect(root).toHaveCSS('font-size', '22px');
+  await expect(root).toHaveCSS('font-size', '64px');
 });
 
 test('悬浮按钮和弹层随模式切换保持锚点与命中', async ({ page }) => {

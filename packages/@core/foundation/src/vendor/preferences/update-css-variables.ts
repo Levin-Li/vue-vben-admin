@@ -7,7 +7,12 @@ import {
 } from '@vben-core/foundation/shared/color';
 import { updateCSSVariables as executeUpdateCSSVariables } from '@vben-core/foundation/shared/utils';
 
-import { toDesignRem, toFixedPx } from '../shared/utils/design-length';
+import {
+  normalizeRemGrowth,
+  normalizeRemMax,
+  toDesignRem,
+  toFixedPx,
+} from '../shared/utils/design-length';
 import { resolveBackgroundColor } from './background-color';
 import { BUILT_IN_THEME_PRESETS } from './constants';
 
@@ -96,6 +101,14 @@ function updateCSSVariables(preferences: Preferences) {
       '--font-size-base',
       toFixedPx(fontSize),
     );
+    // 视口增量已有长度单位，乘数使用基础字号与增长比例的乘积。
+    root.style.setProperty(
+      '--rem-growth',
+      String((fontSize * normalizeRemGrowth(theme.remGrowthPercent)) / 100),
+    );
+    const maxPx = normalizeRemMax(theme.remMaxPx);
+    if (maxPx) root.style.setProperty('--rem-max', toFixedPx(maxPx));
+    else root.style.removeProperty('--rem-max');
     document.documentElement.style.setProperty(
       '--font-size-heading',
       `calc(1rem * ${headingFontSizeScale})`,
