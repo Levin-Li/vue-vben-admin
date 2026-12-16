@@ -4,6 +4,11 @@
     line-height: 1.15;
   }
 
+  /* 仅接管应用初始化前的加载画面，主题写入根字号后立即交还。 */
+  html:not([style]):has(> body > #__app-loading__:not(.hidden)) {
+    font-size: max(100%, calc(25% + min(100vw / 160, 100vh / 90)));
+  }
+
   .loading {
     position: fixed;
     top: 0;
@@ -34,7 +39,7 @@
 
   .title {
     margin-top: 66px;
-    font-size: 28px;
+    font-size: 1.75rem;
     font-weight: 600;
     color: rgb(0 0 0 / 85%);
   }

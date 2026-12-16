@@ -30,6 +30,7 @@ import { useReportEditorSession } from './use-report-editor-session';
 
 import ReportDesignPreviewCard from './report-design-preview-card.vue';
 import ReportChartSpacingControl from './report-chart-spacing-control.vue';
+import ReportFontScale from './report-font-scale.vue';
 import ReportDecorationEditor from './report-decoration-editor.vue';
 import ReportDesignBranch from './report-design-branch.vue';
 import ReportFilterManager from './report-filter-manager.vue';
@@ -273,9 +274,22 @@ function openDesignPreview() {
   if (!popup) { message.warning('预览窗口被浏览器拦截，请允许弹出窗口后重试'); return; }
   previewWindow = popup;
   popup.document.title = '报表设计预览';
-  popup.document.documentElement.className = document.documentElement.className;
+  const source = document.documentElement;
+  const root = popup.document.documentElement;
+  // 预览窗口有自己的视口，复制偏好参数，让 CSS 按预览窗口重新计算根字号。
+  const syncFont = () => {
+    root.className = source.className;
+    root.toggleAttribute('data-admin-rem-adaptive', source.hasAttribute('data-admin-rem-adaptive'));
+    for (const key of ['--font-size-base', '--rem-growth', '--rem-max']) {
+      root.style.setProperty(key, source.style.getPropertyValue(key));
+    }
+  };
+  syncFont();
+  const observer = new MutationObserver(syncFont);
+  observer.observe(source, { attributes: true, attributeFilter: ['class', 'style', 'data-admin-rem-adaptive'] });
+  popup.addEventListener('pagehide', () => observer.disconnect(), { once: true });
   document.querySelectorAll('style, link[rel="stylesheet"]').forEach((style) => popup.document.head.appendChild(style.cloneNode(true)));
-  popup.document.body.style.margin = '16px';
+  popup.document.body.style.margin = '1rem';
   const target = popup.document.createElement('div');
   popup.document.body.appendChild(target);
   previewTarget.value = target;
@@ -1078,13 +1092,12 @@ function copyDataset(index: number) {
             class="w-36"
             :options="componentTypes"
             @change="(value) => changeChartType(component, value as ReportComponent['type'])"
-          /><Select
-            v-model:value="component.titleSize"
+          /><ReportFontScale
+            v-if="component.type !== 'DECORATION'"
+            v-model="component.titleFontScale"
+            label="标题字号倍率"
+            :fallback="1"
             :disabled="disabled"
-            class="w-28"
-            aria-label="标题字号"
-            placeholder="标题字号"
-            :options="[12, 14, 16, 18, 20, 24, 28].map((size) => ({ label: `${size}px`, value: size }))"
           /><Select
             v-if="design.layout === 'GRID'"
             v-model:value="component.heightMode"

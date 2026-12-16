@@ -52,7 +52,7 @@ const toggleOpen = () => {
     @update:model-value="open = true"
   >
     <div class="flex border-b-2 border-border bg-background pr-2">
-      <div class="flex w-full items-center justify-between text-[13px]">
+      <div class="flex w-full items-center justify-between text-[0.8125rem]">
         <TabsList class="relative flex">
           <template v-if="open">
             <TabsIndicator

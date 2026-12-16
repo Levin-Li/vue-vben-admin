@@ -177,7 +177,7 @@ export interface ReportDecoration {
   direction: 'HORIZONTAL' | 'VERTICAL';
   align: 'START' | 'CENTER' | 'END';
   gap: number;
-  items: Array<{ type: 'TEXT' | 'IMAGE' | 'ICON'; value: string; color?: string; size?: number }>;
+  items: Array<{ type: 'TEXT' | 'IMAGE' | 'ICON'; value: string; color?: string; fontScale?: number; size?: number }>;
 }
 
 export interface PivotAxes {
@@ -219,7 +219,7 @@ export interface ReportComponent {
   position: { height: number; width: number; x: number; y: number };
   title: string;
   tone?: 'AMBER' | 'LAVENDER' | 'NEUTRAL' | 'ROSE';
-  titleSize?: number;
+  titleFontScale?: number;
   heightMode?: 'AUTO' | 'FIXED';
   spacing?: ReportSpacing;
   showTable?: boolean;

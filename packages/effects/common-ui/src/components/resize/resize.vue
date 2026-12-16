@@ -1080,7 +1080,6 @@ watch(
 .resize-stick {
   position: absolute;
   box-sizing: border-box;
-  font-size: 1px;
   background: #fff;
   border: 1px solid #6c6c6c;
   box-shadow: 0 0 0.125rem #bbb;

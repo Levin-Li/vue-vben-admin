@@ -4,7 +4,7 @@ import type { EchartsUIType } from '@vben/runtime/plugins/echarts';
 import type { ReportNumberFormat } from './report-number-format';
 import type { MultidimensionalChartResult } from './report-multidimensional-chart';
 
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import { EchartsUI, useEcharts } from '@vben/runtime/plugins/echarts';
 
@@ -36,6 +36,17 @@ function pick(event:unknown) {
     JSON.stringify([values.slice(1,props.dimensionCount),series.metricIndex])===series.key) : props.rows[dataIndex];
   if(row)emit('pick',row);
 }
+// ECharts 需要布局像素。测量实际挂载文档内的 1rem，独立预览窗口不借用主窗口字号。
+const remProbe = ref<HTMLElement>();
+const rootSize = ref(16);
+let fontObserver: ResizeObserver | undefined;
+onMounted(() => {
+  if (!remProbe.value || typeof ResizeObserver === 'undefined') return;
+  fontObserver = new ResizeObserver(([entry]) => {
+    if (entry && entry.contentRect.width > 0) rootSize.value = entry.contentRect.width;
+  });
+  fontObserver.observe(remProbe.value);
+});
 const chartRef = ref<EchartsUIType>();
 const { renderEcharts, clearEcharts } = useEcharts(chartRef);
 const pieMetric = ref(1);
@@ -110,12 +121,13 @@ watch(
   { flush: 'sync' },
 );
 onBeforeUnmount(() => {
+  fontObserver?.disconnect();
   revision += 1;
 });
 
 watch(
-  [data, chartRef,()=>props.paints],
-  ([value, target]) => {
+  [data, chartRef, () => props.paints, rootSize],
+  ([value, target, paints, root], previous) => {
     const current = ++revision;
     if ('error' in value || !target) {
       clearEcharts();
@@ -126,6 +138,8 @@ watch(
     const byGroup=new Map<string,number>();
     if(multi && !('error' in multi) && props.paints?.some(row=>row.length))
       props.rows.forEach((row,i)=>byGroup.set(JSON.stringify([categoryLabel(row[0]),row.slice(1,props.dimensionCount)]),i));
+    const textStyle = { fontSize: root * 0.75 };
+    const tooltipStyle = { fontSize: root * 0.875 };
     function pointStyle(index:number,metric:number) {
       if(!props.paints?.length)return;
       const series=multi && !('error' in multi)?multi.series[metric]:undefined;
@@ -134,7 +148,7 @@ watch(
       const paint=props.paints?.[r]?.[column]??props.paints?.[r]?.[0];
       if(!paint)return;
       const color=paint.fill||paint.background||paint.color;
-      return {itemStyle:{color},label:{show:true,color:paint.color||undefined,fontWeight:paint.bold?700:400,
+      return {itemStyle:{color},label:{...textStyle,show:true,color:paint.color||undefined,fontWeight:paint.bold?700:400,
         formatter:(point:{value?:unknown;name?:string})=>(paint.icon||'')+(props.type==='PIE'?safeLabel(point.name)+' ':'')+safeLabel(point.value)}};
     }
     const option =
@@ -144,9 +158,10 @@ watch(
             tooltip: {
               trigger: 'item' as const,
               renderMode: 'richText' as const,
+              textStyle: tooltipStyle,
               formatter: tooltip,
             },
-            legend: { bottom: '2%', left: 'center' },
+            legend: { textStyle, bottom: '2%', left: 'center' },
             series: [
               {
                 type: 'pie' as const,
@@ -156,6 +171,7 @@ watch(
                 itemStyle: { borderRadius: 8, borderWidth: 2 },
                 // 标签只使用清理后的纯文本，长名称和拥挤标签保持可读。
                 label: {
+                  ...textStyle,
                   show: true,
                   position: 'outside' as const,
                   formatter: (item: { name?: unknown; percent?: unknown }) => {
@@ -178,9 +194,10 @@ watch(
             tooltip: {
               trigger: 'axis' as const,
               renderMode: 'richText' as const,
+              textStyle: tooltipStyle,
               formatter: tooltip,
             },
-            legend: { top: 0, left: 0, type: 'scroll' as const },
+            legend: { textStyle, top: 0, left: 0, type: 'scroll' as const },
             grid: {
               left: '3%',
               right: '3%',
@@ -190,12 +207,13 @@ watch(
             },
             xAxis: {
               type: 'category' as const,
+              axisLabel: textStyle,
               data: value.categories,
               boundaryGap: props.type === 'BAR',
             },
             yAxis: {
               type: 'value' as const,
-              axisLabel: { formatter: formatReportAxis },
+              axisLabel: { ...textStyle, formatter: formatReportAxis },
             },
             series: value.series.map((values, index) => ({
               name: multiData.value && !('error' in multiData.value) ? multiData.value.series[index]?.name : props.columns[index + 1],
@@ -209,7 +227,10 @@ watch(
               }),
             })),
           };
-    void renderEcharts(option).then(instance=>{
+    // 只改变字号时保留图例选择。
+    const resizing = previous?.[0] === value && previous[1] === target && previous[2] === paints;
+    const rendered = resizing ? renderEcharts(option, false) : renderEcharts(option);
+    void rendered.then(instance=>{
       if(instance && current===revision) {
         instance.off('click',pick);
         instance.on('click',pick);
@@ -223,6 +244,7 @@ watch(
 </script>
 
 <template>
+  <span ref="remProbe" aria-hidden="true" style="position: absolute; width: 1rem; height: 0; visibility: hidden"></span>
   <div v-if="type === 'PIE' && columns.length > 2" class="report-chart-metrics" role="group" aria-label="饼图统计指标">
     <button v-for="(column, index) in columns.slice(1)" :key="index" type="button" :aria-pressed="pieMetric === index + 1" @click="pieMetric = index + 1">{{ column }}</button>
   </div>

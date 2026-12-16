@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReportFontScale from './report-font-scale.vue';
 import type { ReportDecoration } from '../../api/report-definition-management-service';
 import { Button, Input, InputNumber, message, Select } from 'ant-design-vue';
 import { backgroundImage } from '../report-view/report-background';
@@ -40,10 +41,11 @@ function chooseImage(event: Event, item: ReportDecoration['items'][number]) {
       <input v-else-if="item.type === 'IMAGE'" type="file" accept="image/png,image/jpeg" :disabled="disabled" aria-label="装饰图片" @change="(event) => chooseImage(event, item)" />
       <Select v-else v-model:value="item.value" :disabled="disabled" aria-label="装饰图标" :options="[{label:'星形',value:'star'}, {label:'图表',value:'chart'}, {label:'提示',value:'info'}, {label:'旗帜',value:'flag'}, {label:'闪光',value:'sparkles'}, {label:'圆形',value:'circle'}]" />
       <label v-if="item.type !== 'IMAGE'">颜色 <input v-model="item.color" type="color" :disabled="disabled" aria-label="装饰颜色" /></label>
-      <label>大小 <InputNumber v-model:value="item.size" :min="8" :max="256" :precision="0" :disabled="disabled" aria-label="装饰大小" /></label>
+      <label v-if="item.type === 'IMAGE'">图片大小 (px) <InputNumber v-model:value="item.size" placeholder="128" :min="8" :max="256" :precision="0" :disabled="disabled" aria-label="图片大小" /></label>
+      <ReportFontScale v-else v-model="item.fontScale" :label="item.type === 'TEXT' ? '文字字号倍率' : '图标大小倍率'" :fallback="item.type === 'TEXT' ? 1 : 1.5" :disabled="disabled" />
       <Button danger :disabled="disabled" :aria-label="`删除装饰 ${index + 1}`" @click="value.items.splice(index, 1)">删除</Button>
     </div>
-    <div class="decoration-row"><Button :disabled="disabled || value.items.length >= 12" @click="value.items.push({type:'TEXT',value:'',color:'#333333',size:16})">＋ 文字</Button><Button :disabled="disabled || value.items.length >= 12" @click="value.items.push({type:'IMAGE',value:'',size:128})">＋ 图片</Button><Button :disabled="disabled || value.items.length >= 12" @click="value.items.push({type:'ICON',value:'star',color:'#7064f5',size:24})">＋ 图标</Button></div>
+    <div class="decoration-row"><Button :disabled="disabled || value.items.length >= 12" @click="value.items.push({type:'TEXT',value:'',color:'#333333',fontScale:1})">＋ 文字</Button><Button :disabled="disabled || value.items.length >= 12" @click="value.items.push({type:'IMAGE',value:'',size:128})">＋ 图片</Button><Button :disabled="disabled || value.items.length >= 12" @click="value.items.push({type:'ICON',value:'star',color:'#7064f5',fontScale:1.5})">＋ 图标</Button></div>
   </div>
 </template>
 <style scoped>

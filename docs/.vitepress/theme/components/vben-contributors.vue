@@ -22,7 +22,7 @@
 
   p {
     margin-bottom: 50px;
-    font-size: 30px;
+    font-size: 1.875rem;
     font-weight: 700;
   }
 }

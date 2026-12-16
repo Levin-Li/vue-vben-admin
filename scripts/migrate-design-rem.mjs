@@ -16,6 +16,7 @@ import {
   convertStyleSource,
   transformStyleBlocks,
 } from './build-design-rem.mjs';
+import { checkFontUnits } from './check-font-units.mjs';
 
 const publicConverter = postcss([
   pxToRem({
@@ -158,6 +159,7 @@ async function main() {
     throw new Error('Generate the inventory without --stage');
   if (values.check && (values.write || values.report))
     throw new Error('check is read-only');
+  if (values.check && !values.stage) checkFontUnits();
   const groups = ['layout', 'crud', 'components', 'business'];
   if (values.stage && !groups.includes(values.stage))
     throw new Error('Unknown stage');

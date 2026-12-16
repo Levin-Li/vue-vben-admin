@@ -12,6 +12,7 @@ import type {
 
 import { backgroundImage, isReportColor, isReportGradient } from '../report-view/report-background';
 import { acceptsParameter, enumSignature } from './report-filter-bindings';
+import { validFontScale } from './report-font';
 import { validateLayoutRows } from './report-layout';
 import { projectionError } from './report-projection';
 import { isReportTextContext } from './report-context-options';
@@ -161,6 +162,7 @@ export function addComponent(
             y: bottom,
           },
     title: '新报表',
+    titleFontScale: 1,
     tone: 'LAVENDER',
     type: 'TABLE',
   };
@@ -691,8 +693,8 @@ export function validateReportDesign(
       const error = dataset ? projectionError(component, dataset, catalogForDataset(dataset)) : '请选择数据集';
       if (error) errors.push(`图表 ${component.title}：${error}`);
     }
-    if (component.titleSize != null && (!Number.isInteger(component.titleSize) || component.titleSize < 12 || component.titleSize > 28))
-      errors.push(`组件 ${component.title} 的标题字号无效`);
+    if (component.titleFontScale != null && !validFontScale(component.titleFontScale))
+      errors.push(`组件 ${component.title} 的标题字号倍率无效`);
     if (component.heightMode != null && !['AUTO', 'FIXED'].includes(component.heightMode))
       errors.push(`组件 ${component.title} 的高度模式无效`);
     const position = component.position;
@@ -710,6 +712,8 @@ export function validateReportDesign(
       errors.push(`组件 ${component.title} 的位置或尺寸无效`);
     }
     if (component.type === 'DECORATION') {
+      if (component.decoration?.items.some((item) => item.fontScale != null && (item.type === 'IMAGE' || !validFontScale(item.fontScale))))
+        errors.push(`装饰 ${component.title} 的字号倍率无效`);
       if (!component.decoration?.items.length || component.decoration.items.some((item) => !item.value.trim() || (item.type === 'IMAGE' && !backgroundImage(item.value)))) errors.push(`装饰 ${component.title} 的内容无效`);
       continue;
     }

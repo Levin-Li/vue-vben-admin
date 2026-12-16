@@ -6,6 +6,7 @@ import { createApp, defineComponent, h, KeepAlive, ref } from 'vue';
 import { createPinia } from 'pinia';
 import { createMemoryHistory, createRouter, RouterLink, RouterView } from 'vue-router';
 import { ConfigProvider } from 'ant-design-vue';
+import InterfaceScale from '../packages/business/admin-framework/src/framework-commons/app/interface-scale-control.vue';
 import MenuView from '../packages/@core/ui/src/vendor/menu/menu.vue';
 
 import { initPreferences } from '../packages/@core/foundation/src/vendor/preferences/index.ts';
@@ -33,6 +34,7 @@ const generatedMenuTree = ref<Array<{ path: string; name: string; children?: any
 const keepAliveFixture = ref(false);
 let loadGeneratedMenu = async () => {};
 const shell = defineComponent({ setup: () => () => h(ConfigProvider, null, () => h('div', [
+  h(InterfaceScale, { userId: 'isolated-report' }),
   h('button', { onClick: () => router.push('/fixture/report-view') }, '打开测试报表'),
   h('button', { onClick: () => router.push('/clob/V1/ReportDefinitionManagement') }, '返回测试管理'),
   h('button', { onClick: () => router.push('/clob/V1/ReportSharedDatasetManagement') }, '共享数据集管理'),

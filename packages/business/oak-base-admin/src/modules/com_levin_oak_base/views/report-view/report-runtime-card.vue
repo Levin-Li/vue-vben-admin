@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { reportFontSize } from '../report-center/report-font';
 import type { UserOrgSelectorLoadOrgTree } from '@levin/admin-framework';
 import type { ReportComponentState, ReportRuntimePage, ReportFieldSelection } from './report-runtime';
 import { computed, h, ref } from 'vue';
@@ -107,7 +108,7 @@ function changeMetrics(value: string | string[]) {
 </script>
 
 <template>
-  <Card class="report-card" :class="[`report-tone-${(component.tone || 'NEUTRAL').toLowerCase()}`, { 'report-card-auto': layout === 'GRID' && component.heightMode !== 'FIXED' }]" :style="{ ...reportBackground(component.background, true), ...reportSpacing(effectiveSpacing(spacingDefaults, component.spacing)), height: fixedHeight, '--report-title-size': `${component.titleSize || 16}px` }">
+  <Card class="report-card" :class="[`report-tone-${(component.tone || 'NEUTRAL').toLowerCase()}`, { 'report-card-auto': layout === 'GRID' && component.heightMode !== 'FIXED' }]" :style="{ ...reportBackground(component.background, true), ...reportSpacing(effectiveSpacing(spacingDefaults, component.spacing)), height: fixedHeight, '--report-title-size': reportFontSize(component.titleFontScale) }">
     <CardHeader v-if="component.type !== 'DECORATION'" class="report-card-header" :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined">
       <CardTitle class="report-card-title">{{ component.title }}</CardTitle>
       <div v-if="!component.outputRestricted && component.chartSelection && selection" class="report-local-parameters" aria-label="图表维度和指标">
