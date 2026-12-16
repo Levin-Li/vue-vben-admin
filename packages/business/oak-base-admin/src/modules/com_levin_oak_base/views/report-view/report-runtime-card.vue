@@ -13,7 +13,7 @@ import ReportChart from './report-chart.vue';
 import ReportDimensionSelector from './report-dimension-selector.vue';
 import ReportDecoration from './report-decoration.vue';
 import { css, evaluateFormats } from '../report-center/report-formats';
-import { formatReportNumber } from './report-number-format';
+import { formatReportCell, formatReportNumber } from './report-number-format';
 
 type Component = ReportRuntimePage['components'][number];
 const props = defineProps<{ printing?:boolean; restoredPivot?:PivotAxes; paged?:boolean; diagnostics?:boolean; orgLoadApi?: UserOrgSelectorLoadOrgTree; component: Component; componentState?: ReportComponentState; localValues: Record<string, string>; selection?: ReportFieldSelection; layout: 'GRID' | 'CANVAS'; missingRequired: boolean; exportEnabled: boolean; spacingDefaults?: Component['spacing'] }>();
@@ -57,7 +57,7 @@ const columns = computed(() => titles.value.map((title, index) => ({
   title, dataIndex: `c${index}`, key: `c${index}`,
   customCell: (record:{key:number})=>({style:css(styles.value[record.key]?.[index])}),
   customRender: ({ text, record }: { text: unknown; record:{key:number} }) => {
-    const display = formatReportNumber(text, formats.value?.[index]);
+    const display = formatReportCell(text, formats.value?.[index]);
     const paint=styles.value[record?.key]?.[index];
     if(paint?.icon)display.text=paint.icon+' '+display.text;
     if(actions.value.length && text!=null && result.value?.rows[record?.key]) {

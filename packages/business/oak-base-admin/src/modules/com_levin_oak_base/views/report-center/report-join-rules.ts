@@ -79,20 +79,24 @@ export function describeReport(d:ReportDataset,c:ReportSourceCatalog){
   const title=(s:string,key:string)=>source(s)?.fields.find(f=>f.id===key)?.title??'不可用字段';
   const fields=d.fields.map(f=>f.title || (f.via?roleName(d,c,f.via)+'的':'')+title(f.source,f.name)+(f.reduce?'按主记录'+stats[f.reduce]:'')+(f.analysis?analysisTitle(f.analysis):f.aggregation==='NONE'?'':stats[f.aggregation]));
   const cmp=(op:string)=>operators('DECIMAL').concat(operators('STRING')).find(o=>o.value===op)?.label??'属于';
+  const display=(id:string,key:string,value:string)=>{
+    const field=source(id)?.fields.find(f=>f.id===key);
+    return field?.choices?.find(choice=>choice.value===value)?.label??value;
+  };
   const parts=['从'+(source(d.root)?.title??'主对象')+'读取'];
   for(const id of d.relations) {
     const rule=d.joinRules?.[id];
     const mode=modeOf(d,id);
     const edge=c.relations.find(r=>r.id===id);
-    const matching=rule?.conditions?.map(item=>title(edge?.rightSource??'',item.name)+cmp(item.operator)+item.literal).join(' 且 ');
+    const matching=rule?.conditions?.map(item=>title(edge?.rightSource??'',item.name)+cmp(item.operator)+display(edge?.rightSource??'',item.name,item.literal??'')).join(' 且 ');
     parts.push(roleName(d,c,id)+'采用“'+joinModes[mode]+'”'+(matching?'，匹配'+matching:'')+(['SUMMARY','JOIN'].includes(mode)&&d.leftRelations?.includes(id)?'，保留无匹配记录':''));
   }
   const active=d.filters.filter(f=>!f.context);
   const combine=(items:{groupPath?:string}[],any:boolean,labels:string[])=>logicText(items,any).replace(/\d+/g,i=>labels[Number(i)-1]??'失效条件');
-  if(active.length)parts.push('筛选'+combine(active,d.filterMatch==='ANY',active.map(f=>title(f.source,f.name)+(f.period?f.period==='RECENT'?'最近'+f.days+'天':periods[f.period]:cmp(f.operator)+(f.compareField?title(f.source,f.compareField):f.parameter?'输入参数':f.literal??f.literals?.join('、')??'')))));
+  if(active.length)parts.push('筛选'+combine(active,d.filterMatch==='ANY',active.map(f=>title(f.source,f.name)+(f.period?f.period==='RECENT'?'最近'+f.days+'天':periods[f.period]:cmp(f.operator)+(f.compareField?title(f.source,f.compareField):f.parameter?'输入参数':(f.literal!=null?[f.literal]:f.literals??[]).map(value=>display(f.source,f.name,value)).join('、'))))));
   if(d.filters.some(f=>f.context))parts.push('同时应用身份条件');
   const groups=fields.filter((_,i)=>d.fields[i]?.aggregation==='NONE'),metrics=fields.filter((_,i)=>d.fields[i]?.aggregation!=='NONE');
-  if(groups.length)parts.push(metrics.length?'按'+groups.join('、')+'分组':'展示'+groups.join('、'));
+  if(groups.length)parts.push(metrics.length?'按'+groups.join('、')+(groups.at(-1)?.endsWith('分组')?'汇总':'分组'):'展示'+groups.join('、'));
   if(metrics.length)parts.push('统计'+metrics.join('、'));
   if(d.having?.length)parts.push('汇总后保留'+combine(d.having,d.havingMatch==='ANY',d.having.map(h=>(fields[d.fields.findIndex(f=>f.fieldId===h.fieldId)]??'失效指标')+cmp(h.operator)+(h.literal??''))));
   const order=d.fields.map((f,i)=>({f,i})).filter(({f})=>f.sort).sort((a,b)=>(a.f.sortPriority??65)-(b.f.sortPriority??65));

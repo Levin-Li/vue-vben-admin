@@ -82,3 +82,13 @@ export function formatReportAxis(value: number | string) {
     ? formatCrudMoneyValue(groupingField, normalized)
     : String(value);
 }
+
+/** 仅收起普通表格金额的冗余尾零。计算、导出与显式指定精度的交叉表继续使用原值。 */
+export function formatReportCell(value: unknown, format?: ReportNumberFormat) {
+  const full = formatReportNumber(value, format);
+  if (format?.kind !== 'MONEY') return full;
+  const normalized = decimal(value);
+  if (!normalized || !/\.\d{6,}0$/.test(normalized)) return full;
+  const compact = normalized.replace(/(\.\d{2}\d*?)0+$/, '$1');
+  return { text: formatReportNumber(compact, format).text, hint: full.hint ?? full.text };
+}

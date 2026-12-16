@@ -31,3 +31,17 @@ it('角色的匹配条件和关联保留方式在中文统计口径中可读',()
   expect(describeReport(d,catalog)).toContain('匹配编号开头是A');
   expect(describeReport(d,catalog)).toContain('保留无匹配记录');
 });
+
+it('经营统计说明将单选和多选状态翻译为业务名称，不重复分组字样',()=>{
+  const c:ReportSourceCatalog={relations:[],sources:[{id:'pay',title:'支付订单',fields:[
+    {id:'status',type:'ENUM',title:'支付状态',choices:[{value:'Succeed',label:'已成功'},{value:'Failed',label:'已失败'}]},
+    {id:'group',type:'STRING',title:'伙伴分组'},
+  ]}]};
+  const d:ReportDataset={id:'d',root:'pay',relations:[],fields:[
+    {source:'pay',name:'group',aggregation:'NONE'},{source:'pay',name:'status',aggregation:'COUNT'},
+  ],filters:[{source:'pay',name:'status',operator:'EQ',literal:'Succeed'}]};
+  expect(describeReport(d,c)).toContain('支付状态等于已成功');
+  expect(describeReport(d,c)).not.toContain('分组分组');
+  d.filters=[{source:'pay',name:'status',operator:'ONE_OF',literals:['Succeed','Failed']}];
+  expect(describeReport(d,c)).toContain('已成功、已失败');
+});
