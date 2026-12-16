@@ -95,7 +95,7 @@ async function selectSource(id: string) {
   catch {
     if (current()) {
       retry.value = 'tables';
-      message.error('无法读取数据源的表和字段');
+      notice.value = '无法读取库表模型。新建或修改连接后请等待同步成功，仍不可用时请在数据源管理中检查同步状态和权限。';
     }
   }
   finally { if (serial === generation) loading.value = false; }

@@ -829,6 +829,27 @@
           "nodeId" : "n1",
           "caseInsensitive" : null
         }, {
+          "name" : "lastSyncError",
+          "wireName" : "lastSyncError",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "lastSyncStatus",
+          "wireName" : "lastSyncStatus",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "lastSyncTime",
+          "wireName" : "lastSyncTime",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
           "name" : "lastUpdateTime",
           "wireName" : "lastUpdateTime",
           "aliases" : [ ],
@@ -1147,6 +1168,27 @@
           "nodeId" : "n7",
           "caseInsensitive" : null
         }, {
+          "name" : "lastSyncError",
+          "wireName" : "lastSyncError",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "lastSyncStatus",
+          "wireName" : "lastSyncStatus",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
+          "name" : "lastSyncTime",
+          "wireName" : "lastSyncTime",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n7",
+          "caseInsensitive" : null
+        }, {
           "name" : "maxPoolSize",
           "wireName" : "maxPoolSize",
           "aliases" : [ ],
@@ -1427,6 +1469,27 @@
           "nodeId" : "n1",
           "caseInsensitive" : null
         }, {
+          "name" : "lastSyncError",
+          "wireName" : "lastSyncError",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "lastSyncStatus",
+          "wireName" : "lastSyncStatus",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "lastSyncTime",
+          "wireName" : "lastSyncTime",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
           "name" : "maxPoolSize",
           "wireName" : "maxPoolSize",
           "aliases" : [ ],
@@ -1610,6 +1673,34 @@
         "selectorNodeId" : null
       }
     }
+  }, {
+    "id" : "d3b9e6b7-6109-3345-a364-86f4af215036",
+    "operation" : "com.levin.oak.base:平台数据-报表数据源::更新",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDataSource/syncMetadata" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "78897671-30f2-383b-ab98-2d0272bd70a3",
+    "operation" : "com.levin.oak.base:平台数据-报表数据源::查看详情",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ReportDataSource/tableModel" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
   }, {
     "id" : "323b3df9-20b6-3470-a8bc-3586884e2fca",
     "operation" : "com.levin.oak.base:平台数据-报表数据源::查看详情",

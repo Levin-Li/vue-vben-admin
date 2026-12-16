@@ -1,5 +1,11 @@
 # 报表中心前端实现说明
 
+## 数据源模型同步实现
+
+ReportSourceModelJobs 每天北京时间 03:00 按 ID 每批选取 50 个启用来源，列表与任务摘要不加载完整模型。事务提交事件和管理页通过有界队列提交。ReportSourceModelWorker.syncMetadata 使用公共 @DistributedLock，键为首个参数数据源 ID，立即尝试获取并自动续期。锁不可用时不执行同步。短事务按版本及归属更新状态，外部读取独立进行；成功时一起写入 tableMetadata 与 lastSyncTime，失败时仅更新状态和固定原因。
+
+ReportExternalCatalogAccess 读取持久化模型，每次请求复核来源与权限。ReportExternalMetadataReader 在外部执行前后复核引用表，拒绝不匹配的结果。表、字段与主键等仍受元数据读取器的规模及超时限制。
+
 ## 经营报表显示
 
 describeReport 解析枚举名称和多选值，关联条件按右侧对象解析。formatReportCell 只在普通表格使用，按十进制字符串保留全部有效位。工作簿和其他输出沿用 formatReportNumber。

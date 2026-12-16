@@ -9,6 +9,8 @@ const api = vi.hoisted(() => ({
   update: vi.fn(),
   delete: vi.fn(),
   testConnection: vi.fn(),
+  syncMetadata: vi.fn(),
+  tableModel: vi.fn(),
 }));
 const permissions = vi.hoisted(() => ({ allowed: true, metadata: true }));
 const notify = vi.hoisted(() => vi.fn());
@@ -107,6 +109,29 @@ describe('数据源标准 CRUD 删除候选', () => {
       success,
     };
   }
+
+  it('只同步已启用且可更新的来源，复用当前版本并拒绝失效页面', async()=>{
+    const {wrapper,config}=await setup();
+    const source={...row(),tenantId:'tenant-a',enable:true,editable:true,databaseType:'PostgreSQL'};
+    api.list.mockResolvedValue({items:[source],totals:1});
+    const page=await config.apiService.list({pageIndex:1,pageSize:10});
+    const action=config.rowActions.find((a:any)=>a.label==='同步库表');
+    const view=config.rowActions.find((a:any)=>a.label==='查看库表');
+    const item=page.items[0];
+    expect(action.visible(item)).toBe(true);
+    expect(view.visible({...item,lastSyncTime:'2026-12-16T03:01:20'})).toBe(true);
+    expect(action.visible({...item,enable:false})).toBe(false);
+    expect(action.visible({...item,systemDefault:true})).toBe(false);
+    expect(action.visible({...item,editable:false})).toBe(false);
+    api.syncMetadata.mockResolvedValue(true);
+    await action.handler(item);
+    expect(api.syncMetadata).toHaveBeenCalledWith({id:item.id,optimisticLock:4,tenantId:'tenant-a'});
+    expect(reload).toHaveBeenCalledOnce();
+    permissions.allowed=false;
+    await action.handler(item);
+    expect(api.syncMetadata).toHaveBeenCalledOnce();
+    wrapper.unmount();
+  });
 
   it('只测试当前已启用的真实来源，重复点击不重复发送，刷新后旧结果不提示', async () => {
     const { wrapper, config, success } = await setup();

@@ -9,7 +9,8 @@ import { providePageUserOrgSummaryCache } from '@levin/admin-framework/framework
 import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
 import DynamicCrudPage from '@levin/admin-framework/framework-commons/shared/dynamic-crud-page.vue';
 import { reportDataSourceService as service } from '../../api/report-data-source-service';
-import type { ReportDataSourceItem } from '../../api/report-data-source-service';
+import { filterCatalogOption } from '../report-center/report-projection';
+import type { ReportExternalMetadata, ReportDataSourceItem } from '../../api/report-data-source-service';
 import { dataSourceCrudConfig } from './crud-config';
 import { registerReportTenantViewBlocker, reportTenantView, reportTenantViewRevision, resetReportTenantView } from '../../api/report-request-service';
 
@@ -41,6 +42,51 @@ let checking: { close: () => void } | undefined;
 function forgetConnectionTest() {
   checking?.close();
   checking = undefined;
+}
+
+const model = ref<ReportExternalMetadata>();
+const keyword = ref('');
+const shownTables = computed(() => {
+  const term=keyword.value.trim();
+  return (model.value?.tables ?? []).filter(table=>!term || filterCatalogOption(term,{label:table.description,value:table.name})
+    || table.fields.some(field=>filterCatalogOption(term,{label:field.description,value:field.name})));
+});
+const viewPermission=buildApiMethodPermissions(service,'tableModel');
+const syncPermission=buildApiMethodPermissions(service,'syncMetadata');
+let modelRequest: symbol | undefined;
+function clearModel(){
+  modelRequest=undefined;
+  model.value=undefined;
+  keyword.value='';
+}
+function canUseModel(row:ReportDataSourceItem,sync:boolean){
+  return active && !reportTenantView.value && row.systemDefault===false && row.enable===true && !!row.id && !!row.databaseType
+    && Number.isInteger(row.optimisticLock) && row.optimisticLock!>=0
+    && [listPermission,viewPermission,...(sync?[syncPermission]:[])].every(keys=>keys.length>0 && hasPermission(keys))
+    && (sync ? row.editable===true && row.lastSyncStatus!=='RUNNING' : !!row.lastSyncTime);
+}
+async function modelAction(row:ReportDataSourceItem,sync:boolean){
+  const current=currentRecords.get(row.id);
+  if(modelRequest || !current || !canUseModel(row,sync) || !canUseModel(current,sync)
+    || current.optimisticLock!==row.optimisticLock || current.tenantId!==row.tenantId)return;
+  const data={id:current.id,optimisticLock:current.optimisticLock!,...(current.tenantId?{tenantId:current.tenantId}:{})};
+  const token=Symbol();
+  modelRequest=token;
+  const valid=()=>modelRequest===token && currentRecords.get(row.id)===current && canUseModel(current,sync);
+  try {
+    if(sync){
+      if(!await service.syncMetadata(data))throw new Error();
+      if(!valid())return;
+      message.success('已提交库表同步，刷新列表可查看进度');
+      await crud.value?.reload();
+    } else {
+      const result=await service.tableModel(data);
+      if(result.dataSourceId!==current.id || !Array.isArray(result.tables))throw new Error();
+      if(valid())model.value=result;
+    }
+  } catch {
+    if(valid())message.error(sync?'同步未确认，请刷新列表检查状态':'无法查看库表，请刷新列表检查同步状态和权限');
+  } finally { if(modelRequest===token)modelRequest=undefined; }
 }
 
 function canTest(record: ReportDataSourceItem) {
@@ -82,6 +128,7 @@ function closeDeleteDialog() {
 // 缓存页面离开时废弃旧确认，保留未保存的表单。已提交的请求完成后再刷新列表。
 onDeactivated(() => {
   active = false;
+  clearModel();
   forgetConnectionTest();
   generation += 1;
   closeDeleteDialog();
@@ -90,6 +137,7 @@ onActivated(() => { active = true; });
 
 // 任何列表刷新都会使旧行及其确认失效，避免使用已更新的乐观版本。
 function beginList() {
+  clearModel();
   forgetConnectionTest();
   closeDeleteDialog();
   listRevision += 1;
@@ -174,6 +222,7 @@ function confirmDelete(record: ReportDataSourceItem) {
 
 // 会话、用户、组织或视角变化后，既有确认和迟到响应均不能影响新范围。
 function invalidateDeleteContext() {
+  clearModel();
   forgetConnectionTest();
   closeDeleteDialog();
   generation += 1;
@@ -201,6 +250,14 @@ const config = computed(() => {
   return dataSourceCrudConfig({
   onListStart: beginList,
   onListLoaded: acceptList,
+  modelActions: [true,false].map(sync=>({
+    displayKey: sync?'report-data-source:sync':'report-data-source:model',
+    label: sync?'同步库表':'查看库表',
+    visible: record=>canUseModel(record as ReportDataSourceItem,sync),
+    permission: sync?syncPermission:viewPermission,
+    successMessage:false, reloadAfterAction:false,
+    handler: record=>modelAction(record as ReportDataSourceItem,sync),
+  })),
   connectionAction: {
     displayKey: 'report-data-source:test-connection',
     label: '测试连接',
@@ -230,4 +287,20 @@ const config = computed(() => {
 <template>
   <Alert v-if="reportTenantView" type="info" show-icon message="当前站点租户视角暂不支持数据源管理，请关闭本页面后切回平台公共视角。" />
   <DynamicCrudPage v-else :key="crudRevision" ref="crud" :config="config" />
+  <Modal v-if="model" open title="查看库表" :footer="null" :width="760" @cancel="clearModel">
+    <input v-model="keyword" type="search" class="bg-background mb-3 w-full rounded border px-3 py-2"
+      aria-label="搜索表和字段" placeholder="搜索表名、字段名、说明或拼音" />
+    <div class="max-h-[60vh] space-y-2 overflow-auto">
+      <p v-if="!shownTables.length">{{ keyword ? '没有匹配的表或字段' : '已同步，当前没有可用表' }}</p>
+      <details v-for="table in shownTables" :key="table.id" class="rounded border p-2">
+        <summary class="cursor-pointer">{{ table.name }}　{{ table.description }}（{{ table.fields.length }} 个字段）</summary>
+        <table class="mt-2 w-full text-left"><thead><tr><th>字段</th><th>类型</th><th>说明</th></tr></thead>
+          <tbody><tr v-for="field in table.fields" :key="field.id">
+            <td>{{ field.name }} {{ field.id===table.aggregateJoinFieldId?'（主键）':'' }}</td>
+            <td>{{ field.type }}</td><td>{{ field.description }}</td>
+          </tr></tbody>
+        </table>
+      </details>
+    </div>
+  </Modal>
 </template>

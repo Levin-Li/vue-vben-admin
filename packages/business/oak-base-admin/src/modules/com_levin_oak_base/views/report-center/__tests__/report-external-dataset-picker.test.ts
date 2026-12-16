@@ -82,6 +82,8 @@ describe('外部数据源选择', () => {
       }
       await retry('重新读取数据源');
       await wrapper.get('select[aria-label="外部数据源"]').setValue('db');
+      await flushPromises();
+      expect(wrapper.text()).toContain('等待同步成功');
       await retry('重新读取表和字段');
       expect(provider.list).toHaveBeenCalledTimes(2);
       expect(provider.metadata).toHaveBeenCalledTimes(2);

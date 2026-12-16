@@ -39,6 +39,7 @@ export function dataSourceCrudConfig(options: {
   onListLoaded?: (records: ReportDataSourceItem[], revision: number) => void;
   deleteAction?: CrudRowAction;
   connectionAction?: CrudRowAction;
+  modelActions?: CrudRowAction[];
 } = {}): CrudPageConfig {
   const postgresAllowed = !options.allowedTypes || options.allowedTypes.includes('PostgreSQL');
   let listSequence = 0;
@@ -135,7 +136,7 @@ export function dataSourceCrudConfig(options: {
     allowCreate: true, allowEdit: true, allowDelete: false, allowRetrieve: true,
     // 所属租户和默认组织可为空，但新增时需要与必填连接字段一起优先展示。
     briefFields: { create: ['tenantId', 'orgId', 'username', 'password'] },
-    ...(!options.quick ? { rowActions: [options.deleteAction, options.connectionAction]
+    ...(!options.quick ? { rowActions: [options.deleteAction, options.connectionAction, ...(options.modelActions ?? [])]
       .filter((action): action is CrudRowAction => !!action) } : {}),
     editVisibleOn: 'systemDefault != true', recordKey: 'id', title: '数据源管理',
     description: '管理本项目默认数据源和外部数据库连接。', defaultQuery: { pageIndex: 1, pageSize: 10 },
@@ -175,6 +176,12 @@ export function dataSourceCrudConfig(options: {
         placeholder: '数据库密码，编辑时留空保留原值' },
       { key: 'connectionProperties', label: '扩展连接参数', type: 'json', table: false },
       // 启用状态决定来源能否使用，是数据源管理的业务筛选条件。
+      { key: 'lastSyncStatus', label: '同步状态', form: false, table: true, width: 110, type: 'select',
+        options: [{ label:'待同步', value:'PENDING' }, { label:'同步中', value:'RUNNING' },
+          { label:'已同步', value:'SUCCESS' }, { label:'同步失败', value:'FAILED' }],
+        tableValue: (row) => row.systemDefault ? null : row.lastSyncStatus ?? 'PENDING' },
+      { key: 'lastSyncTime', label: '最后同步时间', type: 'datetime', form: false, table: true, width: 178 },
+      { key: 'lastSyncError', label: '同步失败原因', form: false, table: true, width: 208 },
       { key: 'enable', label: '启用', type: 'switch', defaultValue: true, table: true, search: true, placeholder: '请选择启用状态' },
       { key: 'remark', label: '备注', maxLength: 1024, table: false },
       { key: 'creator', label: '创建者', type: 'user-tree-select', form: false, table: false, detail: false },

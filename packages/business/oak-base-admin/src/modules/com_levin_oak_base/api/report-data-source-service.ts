@@ -22,10 +22,13 @@ export interface ReportDataSourceItem {
   remark?: string;
   optimisticLock?: number;
   systemDefault: boolean;
+  lastSyncTime?: null | string;
+  lastSyncStatus?: null | 'FAILED' | 'PENDING' | 'RUNNING' | 'SUCCESS';
+  lastSyncError?: null | string;
   /** 仅表示当前主体可尝试删除，引用冲突由服务端最终判定。 */
   deleteCandidate?: boolean;
 }
-export type ReportDataSourceSave = Omit<ReportDataSourceItem, 'passwordConfigured' | 'systemDefault' | 'deleteCandidate' | 'editable'> & { password?: string };
+export type ReportDataSourceSave = Omit<ReportDataSourceItem, 'passwordConfigured' | 'systemDefault' | 'deleteCandidate' | 'editable' | 'lastSyncTime' | 'lastSyncStatus' | 'lastSyncError'> & { password?: string };
 export interface ReportDataSourcePage { items: ReportDataSourceItem[]; pageIndex: number; pageSize: number; totals: number }
 export interface ReportExternalMetadata {
   dataSourceId: string;
@@ -45,6 +48,18 @@ export class ReportDataSourceService extends ReportRequestService {
 
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表数据源', action: '查询列表' })
   metadata(id: string): Promise<ReportExternalMetadata> { return this.get('metadata', { params: { id } }); }
+
+  @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表数据源', action: '更新' })
+  @CRUD.Op({ label: '同步库表' })
+  syncMetadata(data: { id: string; optimisticLock: number; tenantId?: string }): Promise<boolean> {
+    return this.post('syncMetadata', { data, __silentError: true });
+  }
+
+  @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表数据源', action: '查看详情' })
+  @CRUD.Op({ label: '查看库表' })
+  tableModel(data: { id: string; optimisticLock: number; tenantId?: string }): Promise<ReportExternalMetadata> {
+    return this.post('tableModel', { data, __silentError: true });
+  }
 
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表数据源', action: '查看详情' })
   @CRUD.Op({ label: '测试连接' })
