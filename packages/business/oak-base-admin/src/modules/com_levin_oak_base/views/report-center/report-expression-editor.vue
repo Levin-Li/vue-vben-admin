@@ -3,8 +3,8 @@ import type { ReportCaseResult, ReportDatasetField, ReportDatasetFilter, ReportS
 import { computed } from 'vue';
 import { Select } from 'ant-design-vue';
 import ReportLogicEditor from './report-logic-editor.vue';
-import { periods } from './report-formula';
-import { manyValues, noValue, operators, valueOptions } from './report-operators';
+import { periods, specialOperand } from './report-formula';
+import { manyValues, noValue, operators, validFixed, valueOptions } from './report-operators';
 
 const props = defineProps<{ field: ReportDatasetField; source?: ReportSource; disabled?: boolean }>();
 const fields = computed(() => props.source?.fields ?? []);
@@ -27,6 +27,18 @@ function reset() {
   delete props.field.branches;
   delete props.field.otherwise;
   delete props.field.coalesce;
+}
+function comparable(name:string) {
+  return fields.value.filter(f=>f.id!==name && f.type===metadata(name)?.type);
+}
+function issue(test:ReportDatasetFilter) {
+  const field=metadata(test.name);
+  if(!field)return '字段不可用，请重新选择';
+  if(test.compareField!=null)return specialOperand(test,fields.value) && test.compareField!==test.name ? '' : '请选择另一个同类型字段';
+  if(test.period)return specialOperand(test,fields.value) ? '' : '请检查日期范围和最近天数';
+  if(validFixed(field,test,false,true))return '';
+  if(manyValues(test.operator))return '请填写 1 至 100 个有效且不重复的值';
+  return ({INTEGER:'请输入整数',DECIMAL:'请输入数字',DATE:'请填写日期，如 2026-01-01',DATETIME:'请填写日期和时间'} as Record<string,string>)[field.type] ?? '请检查比较值和操作符';
 }
 function setOperator(test: ReportDatasetFilter, op: ReportDatasetFilter['operator']) {
   delete test.compareField; delete test.period; delete test.days;
@@ -88,10 +100,10 @@ function move<T>(list: T[], index: number, delta: number) {
               <select v-if="!['ORGANIZATION','ENUM'].includes(metadata(test.name)?.type??'') && ['EQ','NE','GE','GT','LT','LE'].includes(test.operator)"
                 aria-label="分支值来源" :value="test.period?'PERIOD':test.compareField!=null?'FIELD':'FIXED'"
                 @change="e=>{ const mode=(e.target as HTMLSelectElement).value; setOperator(test,test.operator); if(mode!=='FIXED')delete test.literal; if(mode==='FIELD')test.compareField=''; if(mode==='PERIOD')test.period='TODAY'; }">
-                <option value="FIXED">固定值</option><option value="FIELD">另一个字段</option>
+                <option value="FIXED">固定值</option><option value="FIELD" :disabled="!comparable(test.name).length">另一个字段{{ comparable(test.name).length ? "" : "（无同类型字段）" }}</option>
                 <option v-if="test.operator==='EQ' && ['DATE','DATETIME'].includes(metadata(test.name)?.type??'')" value="PERIOD">动态日期</option>
               </select>
-              <select v-if="test.compareField!=null" v-model="test.compareField" aria-label="分支比较字段"><option v-for="f in fields.filter(f=>f.id!==test.name && f.type===metadata(test.name)?.type)" :key="f.id" :value="f.id">{{f.title}}</option></select>
+              <select v-if="test.compareField!=null" v-model="test.compareField" aria-label="分支比较字段"><option v-for="f in comparable(test.name)" :key="f.id" :value="f.id">{{f.title}}</option></select>
               <template v-else-if="test.period"><select v-model="test.period" aria-label="分支动态日期" @change="test.period==='RECENT'?test.days=7:delete test.days"><option v-for="(title,key) in periods" :key="key" :value="key">{{title}}</option></select>
                 <input v-if="test.period==='RECENT'" aria-label="分支最近天数" v-model.number="test.days" type="number" min="1" max="36500" />
               </template>
@@ -100,6 +112,7 @@ function move<T>(list: T[], index: number, delta: number) {
               </select>
               <input v-else v-model="test.literal" aria-label="分支比较值" maxlength="256" placeholder="比较值" />
             </template>
+            <small v-if="issue(test)" role="alert" class="text-destructive">分支 {{ i+1 }} · 条件 {{ k+1 }}　{{ issue(test) }}</small>
             <button type="button" v-if="branch.conditions.length > 1" @click="branch.conditions.splice(k,1)">移除条件</button>
           </div>
           <div class="flex flex-wrap items-center gap-2">

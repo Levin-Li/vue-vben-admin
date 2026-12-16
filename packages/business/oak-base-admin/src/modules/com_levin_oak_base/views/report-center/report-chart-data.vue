@@ -12,8 +12,10 @@ import { emptyQuickChart, quickOperation } from './report-quick-chart';
 const props = defineProps<{ type: ReportComponent['type']; catalog: ReportSourceCatalog; disabled?: boolean }>();
 const draft = defineModel<QuickChart>({ required: true });
 const source = computed(() => props.catalog.sources.find(item => item.id === draft.value.source));
+const search = ref('');
+const fieldTypes = { BOOLEAN:'是非', DATE:'日期', DATETIME:'日期时间', DECIMAL:'数值', INTEGER:'整数', ENUM:'选项', ORGANIZATION:'组织', STRING:'文本' };
 const expanded = ref<string[]>([]);
-watch(() => draft.value.source, () => { expanded.value = []; });
+watch(() => draft.value.source, () => { expanded.value = []; search.value = ""; });
 const branches = computed(() => {
   const nodes: NonNullable<ReturnType<typeof businessBranch>>[] = [];
   function visit(path: string) {
@@ -24,6 +26,14 @@ const branches = computed(() => {
   }
   visit('');
   return nodes;
+});
+// 仅搜索当前树已加载的一层及已展开的路径，避免递归枚举整个关系图。
+const matches = computed(() => {
+  const term = search.value.trim();
+  if (!term) return branches.value;
+  return branches.value.map(b => ({
+    ...b, fields: b.fields.filter(f => filterCatalogOption(term, { label:f.label, value:f.key })),
+  })).filter(b => b.fields.length);
 });
 const chosen = computed(() => {
   const d = draft.value;
@@ -63,7 +73,7 @@ const targets=computed(()=>[
   {key:'metric',label:'统计'},{key:'filter',label:'筛选'},{key:'sort',label:'排序'},
 ]);
 function drop(action:string){
-  const field=fields.value.find(f=>f.key===dragging.value);
+  const field=dragging.value && businessField(props.catalog, draft.value.source, dragging.value);
   dragging.value='';
   if(props.disabled || !field)return;
   if(action==='sort') {draft.value.sortKey=field.key;draft.value.direction='DESC';}
@@ -106,16 +116,18 @@ function changeOperation(value: QuickChart['operation']) {
     <template v-if="source">
       <fieldset :disabled="disabled" class="max-h-64 overflow-auto rounded border p-2 sm:col-span-2">
         <legend>选择字段 · 展开关联对象可使用更多字段</legend>
-        <section v-for="b in branches" :key="b.path" :style="{ paddingInlineStart: b.edges.length * 12 + 'px' }">
-          <button v-if="b.path" type="button" class="text-primary py-1" :aria-expanded="expanded.includes(b.path)" @click="toggle(b.path)">
-            {{ expanded.includes(b.path) ? '▾' : '▸' }} {{ b.title }} · {{ b.edges.at(-1)?.multipliesLeft ? '可能有多条明细' : '关联信息' }}
+        <input type="search" v-model="search" aria-label="搜索字段和关联对象" placeholder="搜索当前及关联字段、拼音或标识" class="bg-background w-full rounded border px-2 py-1" />
+        <small v-if="!matches.length" role="status">未找到字段。清空搜索后展开上一级关联，可查找更深层字段。</small>
+        <section v-for="b in matches" :key="b.path" :style="{ paddingInlineStart: b.edges.length * 12 + 'px' }">
+          <button v-if="b.path" type="button" class="text-primary py-1" :aria-expanded="!!search.trim() || expanded.includes(b.path)" :disabled="!!search.trim()" @click="toggle(b.path)">
+            {{ search.trim() || expanded.includes(b.path) ? '▾' : '▸' }} {{ b.title }} · {{ b.edges.at(-1)?.multipliesLeft ? '可能有多条明细' : '关联信息' }}
           </button>
-          <template v-if="!b.path || expanded.includes(b.path)">
+          <template v-if="search.trim() || !b.path || expanded.includes(b.path)">
             <div v-if="b.edges.at(-1)?.multipliesLeft" class="text-muted-foreground text-xs">
               展开后每条明细占一行。可按明细编号计数，或点“筛选”限定记录。
             </div>
             <div v-for="f in b.fields" :key="f.key" class="hover:bg-muted flex flex-wrap items-center gap-3 py-1">
-              <span class="mr-auto cursor-grab" :draggable="!disabled" :title="f.description || f.title" @dragstart.stop="dragging=f.key" @dragend="dragging=''">⠿ <span>{{ f.title }}</span></span>
+              <span class="mr-auto cursor-grab" :draggable="!disabled" :title="f.description || f.title" @dragstart.stop="dragging=f.key" @dragend="dragging=''">⠿ <span>{{ f.title }}</span> <small class="text-muted-foreground">{{ fieldTypes[f.type] }}</small></span>
               <button v-if="type === 'TABLE'" type="button" @click="useField(f.key, 'column')">{{ operation === 'NONE' && draft.columns.includes(f.key) ? '移除列' : '显示明细' }}</button>
               <button v-if="type !== 'METRIC'" type="button" @click="useField(f.key, 'group')">分组</button>
               <button v-if="['DECIMAL','INTEGER'].includes(f.type)" type="button" @click="useField(f.key, 'SUM')">求和</button>
@@ -133,7 +145,7 @@ function changeOperation(value: QuickChart['operation']) {
           @dragover.prevent @drop.prevent.stop="drop(item.key)">拖到此处{{item.label}}</div>
       </div>
       <div v-if="draft.sortKey" class="flex gap-2 sm:col-span-2">
-        排序 · {{ fields.find(f=>f.key===draft.sortKey)?.label }}
+        排序 · {{ businessField(catalog, draft.source, draft.sortKey)?.label }}
         <select v-model="draft.direction" aria-label="快捷排序方向" :disabled="disabled" class="bg-background rounded border">
           <option value="ASC">升序</option><option value="DESC">降序</option>
         </select><button type="button" :disabled="disabled" @click="delete draft.sortKey">清除排序</button>
@@ -161,7 +173,9 @@ function changeOperation(value: QuickChart['operation']) {
         <label class="grid gap-1">统计字段
           <Select aria-label="统计字段" show-search :filter-option="filterCatalogOption" :disabled="disabled" :options="metrics" :value="draft.metric || undefined"
             placeholder="选择统计字段" @change="value => draft.metric = String(value)" />
-          <small v-if="operation === 'COUNT'" class="text-muted-foreground">只统计该字段有值的记录。统计总条数时请选择记录标识。</small>
+          <small v-if="!metrics.length" role="status">当前字段不适合这种统计方式，请展开关联选择数值字段或改用计数。</small>
+          <small v-else-if="operation === 'UNIQUE'" class="text-muted-foreground">相同的非空值只计算一次。统计关联后的主表人数时请选择主表人员标识。</small>
+          <small v-else-if="operation === 'COUNT'" class="text-muted-foreground">只统计该字段有值的记录。统计总条数时请选择记录标识。</small>
         </label>
         <label v-if="type !== 'METRIC' && group && ['DATE', 'DATETIME'].includes(group.type)" class="grid gap-1">时间分组
           <Select aria-label="时间分组" allow-clear :disabled="disabled" placeholder="按原时间" :value="draft.grain" :options="[{label:'按天',value:'DAY'},{label:'按月',value:'MONTH'},{label:'按周（周一开始）',value:'WEEK'},{label:'按季',value:'QUARTER'},{label:'按年',value:'YEAR'}]"

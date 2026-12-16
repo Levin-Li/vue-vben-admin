@@ -7,6 +7,10 @@ const from=ref(0), to=ref(1), error=ref('');
 const items=computed(()=>props.rows.filter(r=>!r.context));
 function group(mode:'A'|'O') {
   if(props.disabled) return;
+  if(from.value>=to.value || to.value>=items.value.length){
+    error.value='请选择有效范围，组合终点应在起点之后';
+    return;
+  }
   error.value=groupItems(items.value,from.value,to.value,mode)?'':'请选择同一层的连续两条或更多条件，最多嵌套六层';
 }
 const dragging=ref<number>();
@@ -59,8 +63,8 @@ function clear() {
     </div>
     <div class="flex flex-wrap items-center gap-2">
       <span>将第</span>
-      <select v-model="from" aria-label="组合起点"><option v-for="(_,i) in items" :value="i" :key="i">{{ i+1 }}</option></select>至
-      <select v-model="to" aria-label="组合终点"><option v-for="(_,i) in items" :value="i" :key="i">{{ i+1 }}</option></select>条
+      <select v-model="from" aria-label="组合起点"><option v-for="(_,i) in items" :value="i" :key="i">{{ i+1 }}{{ labels?.[i] ? ' · ' + labels[i] : '' }}</option></select>至
+      <select v-model="to" aria-label="组合终点"><option v-for="(_,i) in items" :value="i" :key="i">{{ i+1 }}{{ labels?.[i] ? ' · ' + labels[i] : '' }}</option></select>条
       <button type="button" class="text-primary" @click="group('A')">合为一组（且）</button>
       <button type="button" class="text-primary" @click="group('O')">合为一组（或）</button>
       <button type="button" @click="clear">清除分组</button>

@@ -34,3 +34,21 @@ it('分类型展示，外部来源不暴露不支持的匹配', () => {
   }
   expect(operators('STRING', true).map(o => o.value)).toEqual(['EQ','NE']);
 });
+
+it('分支条件定位错误，比较字段只提供可用同类型候选，分组包含字段名',async()=>{
+  const field=reactive<ReportDatasetField>({source:'s',name:'age',aggregation:'NONE'});
+  const source:ReportSource={id:'s',title:'示例',fields:[
+    {id:'age',title:'年龄',type:'INTEGER'},{id:'city',title:'城市',type:'STRING'},
+  ]};
+  const w=mount(Editor,{props:{field,source}});
+  const click=(text:string)=>w.findAll('button').find(b=>b.text()===text)!.trigger('click');
+  await click('添加条件分支（CASE）');
+  await w.get('[aria-label="分支操作符"]').setValue('GT');
+  expect(w.get('[aria-label="分支值来源"] option[value="FIELD"]').attributes('disabled')).toBeDefined();
+  await w.get('[aria-label="分支比较值"]').setValue('abc');
+  expect(w.get('[role="alert"]').text()).toContain('分支 1 · 条件 1');
+  await w.get('[aria-label="分支比较值"]').setValue('0');
+  expect(w.find('[role="alert"]').exists()).toBe(false);
+  await click('＋ 条件');
+  expect(w.get('[aria-label="组合起点"]').text()).toContain('年龄');
+});

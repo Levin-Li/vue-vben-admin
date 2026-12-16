@@ -32,3 +32,24 @@ describe('个人业务对象', () => {
     expect(w.find('[data-object]').exists()).toBe(false);
   });
 });
+
+it('按拼音定位关联字段，搜索不修改原选择',async()=>{
+  const {default:Chart}=await import('../report-chart-data.vue');
+  const {emptyQuickChart}=await import('../report-quick-chart');
+  const modelValue=emptyQuickChart('users');
+  const w=mount(Chart,{props:{type:'TABLE',modelValue,catalog:{
+    sources:[{id:'users',title:'用户',fields:[{id:'id',title:'编号',type:'STRING'}]},
+      {id:'orgs',title:'组织',fields:[{id:'name',title:'部门名称',type:'STRING'}]}],
+    relations:[{id:'o',leftSource:'users',rightSource:'orgs',leftField:'id',rightField:'id',multipliesLeft:false}],
+  }},global:{stubs:{ReportObjectPicker:true,Select:true,Input:true}}});
+  const search=w.get('[aria-label="搜索字段和关联对象"]');
+  await search.setValue('bmmc');
+  expect(w.get('fieldset').text()).toContain('部门名称');
+  expect(w.findAll('fieldset .cursor-grab').map(el=>el.text().trim())).toHaveLength(1);
+  await w.get('fieldset .cursor-grab').trigger('dragstart');
+  await w.get('[data-field-target="metric"]').trigger('drop');
+  expect(modelValue.metric).toBe('o/name');
+  await search.setValue('');
+  expect(w.get('fieldset').text()).not.toContain('部门名称');
+  expect(modelValue.columns).toEqual([]);
+});
