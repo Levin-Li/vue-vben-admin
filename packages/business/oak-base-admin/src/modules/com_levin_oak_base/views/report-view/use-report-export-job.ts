@@ -59,7 +59,7 @@ export function useReportExportJob(){
     const serial=ticket;
     phase.value='running';total.value=0;progress.value=0;title.value=job.component.title;
     try{
-      worker=new Worker(new URL('./report-workbook.worker.ts',import.meta.url),{type:'module'});
+      worker=new Worker(new URL('./report-workbook.worker',import.meta.url),{type:'module'});
       for(let index=1;index===1||progress.value<total.value;index++){
         const {file,count}=await read(job,index,500,serial);
         if(index===1)total.value=count;

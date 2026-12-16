@@ -24,7 +24,7 @@ const props = withDefaults(
   }>(),
   { height: '260px', formats: () => [], dimensionCount: 1 },
 );
-const emit=defineEmits<{pick:[row:unknown[]]}>();
+const emit=defineEmits<{pieChange:[number];pick:[row:unknown[]]}>();
 function pick(event:unknown) {
   const {dataIndex,seriesIndex,componentType}=event as {dataIndex:number;seriesIndex:number;componentType:string};
   if(componentType!=='series'||!Number.isInteger(dataIndex))return;
@@ -39,6 +39,7 @@ function pick(event:unknown) {
 const chartRef = ref<EchartsUIType>();
 const { renderEcharts, clearEcharts } = useEcharts(chartRef);
 const pieMetric = ref(1);
+watch(pieMetric,value=>emit('pieChange',value),{immediate:true});
 watch(() => [props.type, props.columns] as const, () => { pieMetric.value = 1; });
 const multiData = computed<MultidimensionalChartResult | undefined>(() => props.type !== 'PIE' && props.dimensionCount > 1
   ? multidimensionalChartData(props.columns, props.rows, props.dimensionCount) : undefined);

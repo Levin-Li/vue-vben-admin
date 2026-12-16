@@ -1,5 +1,11 @@
 # 报表中心前端开发指南
 
+## 打印扩展
+
+在 ReportPageDesign.printTemplate 中定义模板，组件 printOptions.columns 以稳定字段标识保存列宽、重复与禁印。设计端按模板版本保存，运行端按 outputFieldIds 解析，禁止从未经筛选的原始行生成打印数据。模板变量使用固定名称替换。新增变量、列类型或布局时需补齐校验、权限过滤、分页及文件回读测试。
+
+前端依赖 jsPDF、svg2pdf.js、ECharts 和 @yudaocode/univer-pdf-fonts。中文采用 SIL OFL 1.1 授权的 Noto Sans SC 静态字体。部署须包含 Worker、字体与许可文件，允许同源字体加载，保持按需加载。预览中可查看字体许可。导出以字体可用字形为限，通用打印不保证所有生僻字及彩色表情。验收至少覆盖受限列、跨页表格、页码选择、取消和下线后拒绝下载。
+
 ## 条件格式和收藏扩展
 
 组件 formatRules 最多 32 条，每条最多 12 个条件。fieldId 为稳定输出字段标识，type 取 TEXT、NUMBER、DATE、DATETIME、ENUM 或 BOOLEAN。tests 中 op 为操作符，values 为字符串数组，other 可指向同类比较列。match 使用 ALL 或 ANY，scopes 支持 DETAIL、SUBTOTAL、TOTAL。颜色使用六位十六进制，效果支持 NONE、BAR、GRADIENT。无需格式时省略该数组。不得从未授权字段构造提示、样式或工作簿。

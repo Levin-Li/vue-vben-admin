@@ -206,6 +206,7 @@ export interface ReportInteraction {
   target: string;
 }
 export interface ReportComponent {
+  printOptions?: import('../views/report-view/printing/print-types').PrintOptions;
   formatRules?: import('../views/report-center/report-formats').FormatRule[];
   interactions?: ReportInteraction[];
   pivot?: PivotAxes & PivotOptions;
@@ -231,6 +232,7 @@ export type ReportLayoutNode =
   | { id: string; type: 'HORIZONTAL' | 'VERTICAL'; children: ReportLayoutNode[]; weight?: number; radius?: number; padding?: { top: number; right: number; bottom: number; left: number }; background?: ReportPageDesign['background']; width?: number; height?: number; title?: string; horizontalAlign?: 'START' | 'CENTER' | 'END'; verticalAlign?: 'START' | 'CENTER' | 'END'; gap?: number };
 
 export interface ReportPageDesign {
+  printTemplate?: import('../views/report-view/printing/print-types').PrintTemplate;
   background: { color?: string; gradient?: ReportGradient; image?: string; imageFit?: 'COVER' | 'CONTAIN' | 'STRETCH' | 'TILE'; padding?: number; mode?: 'GRADIENT' | 'IMAGE' };
   components: ReportComponent[];
   datasets: ReportDataset[];

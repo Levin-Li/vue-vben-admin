@@ -35,6 +35,7 @@ import ReportDesignBranch from './report-design-branch.vue';
 import ReportFilterManager from './report-filter-manager.vue';
 import ReportChartFilterEditor from './report-chart-filter-editor.vue';
 import ReportChartData from './report-chart-data.vue';
+import ReportPrintEditor from './report-print-editor.vue';
 import ReportFormatEditor from './report-format-editor.vue';
 import ReportInteractionEditor from './report-interaction-editor.vue';
 import ReportProjectionEditor from './report-projection-editor.vue';
@@ -626,7 +627,7 @@ function copyDataset(index: number) {
     <!-- 页面名称由报表管理维护；这里仅配置页面背景。 -->
     <section v-if="!datasetOnly" class="bg-card rounded-lg border p-3">
       <div class="flex flex-wrap items-center gap-2">
-        <strong>页面样式</strong><span>背景</span>
+        <strong>页面样式</strong><ReportPrintEditor :design="design" :catalog-for="catalogFor" :disabled="disabled" /><span>背景</span>
         <Select :value="design.background.mode || (design.background.image ? 'IMAGE' : 'GRADIENT')" :disabled="disabled" class="w-28" aria-label="页面背景模式" :options="[{ label: '渐变色', value: 'GRADIENT' }, { label: '图片填充', value: 'IMAGE' }]" @change="setPageMode" />
         <div v-if="(design.background.mode || (design.background.image ? 'IMAGE' : 'GRADIENT')) === 'GRADIENT'" class="flex flex-wrap items-center gap-2">
           <label class="report-color-field">起始色 <input class="report-color-input" :value="design.background.gradient?.from || '#ffffff'" :disabled="disabled" aria-label="页面渐变起始色" type="color" @input="setPageMode('GRADIENT'); design.background.gradient!.from = ($event.target as HTMLInputElement).value" /></label>

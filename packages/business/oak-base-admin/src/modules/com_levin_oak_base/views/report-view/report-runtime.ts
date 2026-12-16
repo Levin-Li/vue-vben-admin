@@ -10,11 +10,12 @@ import { reactive } from 'vue';
 
 /** 运行页只需要展示元数据，不能包含数据集关联或服务端查询配置。 */
 export interface ReportRuntimePage {
+  printTemplate?:import('./printing/print-types').PrintTemplate;
   snapshotId?: string;
   global?: boolean;
   background: { color?: string; gradient?: ReportGradient; image?: string; imageFit?: 'COVER' | 'CONTAIN' | 'STRETCH' | 'TILE'; padding?: number; mode?: 'GRADIENT' | 'IMAGE' };
   components: Array<
-    Pick<ReportComponent, 'formatRules' | 'interactions' | 'background' | 'heightMode' | 'id' | 'position' | 'title' | 'titleSize' | 'tone' | 'showTable' | 'type' | 'spacing' | 'decoration'> & {
+    Pick<ReportComponent, 'printOptions' | 'formatRules' | 'interactions' | 'background' | 'heightMode' | 'id' | 'position' | 'title' | 'titleSize' | 'tone' | 'showTable' | 'type' | 'spacing' | 'decoration'> & {
       columns: string[];
       outputRestricted?: boolean;
       serialQuery?: boolean;
@@ -71,6 +72,7 @@ export interface SliceResponse {
   total:number;pageIndex:number;pageSize:number;elapsedMs:number;reused:boolean;diagnostics:string[];scopeKey?:string;
 }
 export interface ReportReader {
+  verify?:()=>Promise<void>;
   read:(input:SliceInput,signal:AbortSignal)=>Promise<SliceResponse>;
   cancel:(id:string)=>Promise<unknown>;
   diagnostics?:boolean;
@@ -130,6 +132,8 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     missingRequired: false,
     parameters: {} as Record<string, string>,
     localParameters: {} as Record<string, Record<string, string>>,
+    pie: {} as Record<string,number>,
+    pivotPages:{} as Record<string,{start:number;size:number;closed:string[]}>,
     pivots: {} as Record<string,import('../../api/report-definition-management-service').PivotAxes>,
     selections: {} as Record<string, ReportFieldSelection>,
   });

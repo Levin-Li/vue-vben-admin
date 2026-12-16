@@ -193,6 +193,12 @@ const reader = computed<import('./report-runtime').ReportReader|undefined>(() =>
       if(currentId!==id || page.value?.snapshotId!==version)throw new Error('报表已更新');
       return reportRuntimeService.slice(id,version,input,signal);
     }),
+    verify:async()=>{await withCurrentReport(async currentId=>{
+      if(currentId!==id || page.value?.snapshotId!==version)throw new Error('报表已更新');
+      const latest=await reportRuntimeService.page(id);
+      if(latest.snapshotId!==version||JSON.stringify(latest.components)!==JSON.stringify(page.value?.components))
+        throw new Error('报表版本或权限已变化，请重新打开');
+    });},
     cancel:request=>reportRuntimeService.cancel(id,request),
     diagnostics:!!user.userInfo?.isSuperAdmin,
   };
@@ -250,6 +256,8 @@ onBeforeUnmount(() => {
         :query="query" :reader="reader"
         :export-component="exportComponent"
         :preset-code="!reportTenantView && reportId ? 'report.filters.v1.'+reportId : undefined"
+        :print-user="String(user.userInfo?.realName||user.userInfo?.name||user.userInfo?.username||'')"
+         :print-org="String(user.userInfo?.orgName||user.userInfo?.organizationName||'')" :print-org-id="String(user.userInfo?.orgId||'')"
         :context-key="context"
       >
         <template #actions>

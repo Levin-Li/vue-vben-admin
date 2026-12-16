@@ -16,12 +16,13 @@ const props = defineProps<{
   titles: string[];
   formats?: ReportNumberFormat[];
 }>();
-const emit = defineEmits<{ pick:[unknown[]]; change: [PivotAxes] }>();
+const emit = defineEmits<{printPage:[{start:number;size:number;closed:string[]}]; pick:[unknown[]]; change: [PivotAxes] }>();
 const defaults = () => defaultAxes(props.data, props.titles);
 const axes = ref(defaults());
 const closed = ref(new Set<string>());
 const size = ref(20),
   page = ref(0);
+watch(()=>[page.value,size.value,...closed.value],()=>emit('printPage',{start:page.value*size.value,size:size.value,closed:[...closed.value]}),{immediate:true});
 const options = computed(() =>
   props.titles.map((label, i) => ({
     id: String(i),
