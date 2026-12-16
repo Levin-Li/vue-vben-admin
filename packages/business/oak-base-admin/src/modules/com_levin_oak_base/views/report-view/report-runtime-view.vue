@@ -24,7 +24,11 @@ import {
 import { useReportExportJob } from './use-report-export-job';
 import { reportBackground } from './report-background';
 import type { PivotAxes } from '../../api/report-definition-management-service';
+import { evaluateFormats } from '../report-center/report-formats';
 import { pivotGrid, type PivotData } from './report-pivot';
+import ReportPresets from './report-presets.vue';
+import type { Snapshot } from './report-presets';
+import { resolvePreset } from './report-presets';
 import ReportRuntimeCard from './report-runtime-card.vue';
 import ReportLayoutBranch from './report-layout-branch.vue';
 import { formatReportNumber } from './report-number-format';
@@ -32,6 +36,7 @@ import { createReportRuntime } from './report-runtime';
 
 const props = defineProps<{
   contextKey: string;
+  presetCode?:string;
   targetTenantId?: string;
   page: ReportRuntimePage;
   query: ReportRuntimeQuery;
@@ -135,10 +140,10 @@ async function exportReport(pivotComponent?:ReportRuntimePage['components'][numb
     }
     if (result.pivot || axes) {
       if (!axes || !result.pivot) throw new Error('报表已更新，请重新打开报表后再导出');
-      const grid=pivotGrid(result.pivot,result.columns,result.formats,axes);
+      const grid=pivotGrid(result.pivot,result.columns,result.formats,axes,undefined,component.formatRules,result.outputFieldIds);
       const fields=grid.headers[0]!.map((label,i)=>({key:String(i),label,type:'text' as const}));
       const bytes=buildExcelXlsx({fields,worksheetName:result.title,headerRows:grid.headers.map(row=>row.map(checkedExportText)),
-        headerMerges:grid.merges,records:grid.body,getFieldHeader:field=>field.label,getFieldWidth:()=>18,
+        headerMerges:grid.merges,cellStyles:component.formatRules?.length?grid.paints:undefined,records:grid.body,getFieldHeader:field=>field.label,getFieldWidth:()=>18,
         formatCellValue:(field,row)=>checkedExportText(row[Number(field.key)]!)});
       downloadExcelXlsx(bytes, `${result.title.replace(/[\\/:*?"<>|]/g, '_') || '报表'}.xlsx`);
       message.success('已导出全部交叉表分组');
@@ -146,7 +151,11 @@ async function exportReport(pivotComponent?:ReportRuntimePage['components'][numb
     }
     const fields = selected.map((field) => ({ key: `c${field.index}`, label: field.title, type: 'text' as const }));
     const records = result.rows.map((row) => Object.fromEntries(row.map((value, index) => [`c${index}`, value])));
-    const bytes = buildExcelXlsx({ fields, records, worksheetName: result.title,
+    const cellStyles=component.formatRules?.length?result.rows.map(row=>{
+      const paint=evaluateFormats(component.formatRules,result.outputFieldIds,row);
+      return selected.map(c=>paint[c.index]);
+    }):undefined;
+    const bytes = buildExcelXlsx({ fields, records, cellStyles, worksheetName: result.title,
       getFieldHeader: (field) => checkedExportText(String(field.label ?? '')),
       formatCellValue: (field, record) => {
         const index = Number(field.key.slice(1));
@@ -180,6 +189,13 @@ function refresh(parameters: Readonly<Record<string, string>>) {
   exporting.value = false;
   exportTarget.value = undefined;
   void runtime.value.refresh(parameters);
+}
+const presetGeneration=ref(0);
+const loadingPreset=ref(false);
+function applyPreset(snapshot?:Snapshot) {
+  const value=snapshot?resolvePreset(props.page,snapshot):undefined;
+  job.stop();cancelExport();showDetail.value=false;loadingPreset.value=false;
+  void runtime.value.applyPreset(value);
 }
 const showDetail=ref(false);
 const detail=computed(()=>componentById.value[state.value.linked?.detail??'']);
@@ -286,7 +302,9 @@ watch(
     const initial = !initialized && props.initialContextKey === props.contextKey
       ? { ...defaults, ...props.initialParameters } : defaults;
     initialized = true;
-    void runtime.value.refresh(initial);
+    presetGeneration.value++;
+    loadingPreset.value=!!props.presetCode;
+    if(!props.presetCode)void runtime.value.refresh(initial);
   },
   { immediate: true },
 );
@@ -299,6 +317,8 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
     class="report-runtime"
     :style="{ ...reportBackground(page.background), padding: `${pagePadding(page.background.padding)}px` }"
   >
+    <ReportPresets v-if="presetCode" :key="presetGeneration" :code="presetCode" :page="page" :state="state" :apply="applyPreset" />
+    <template v-if="!loadingPreset">
     <div v-if="page.parameters.length" class="report-parameters" :class="{ 'is-scroll': page.filterLayout?.flow === 'SCROLL' }">
       <label v-for="parameter in page.parameters" :key="parameter.key" :class="{ 'is-horizontal': page.filterLayout?.direction === 'HORIZONTAL' && page.filterLayout?.label !== 'PLACEHOLDER' }">
         <span
@@ -422,17 +442,17 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
     <div v-if="page.layoutRows?.length" class="report-layout-tree">
       <ReportLayoutBranch v-for="row in page.layoutRows" :key="row.type === 'CHART' ? row.componentId : row.id" :node="row" :layout-defaults="page.styleDefaults?.layout">
         <template #chart="{ componentId }">
-          <ReportRuntimeCard :org-load-api="orgLoadApi" v-if="componentById[componentId]" :key="`${contextKey}:${componentId}`" :component="componentById[componentId]!" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[componentId]" :local-values="state.localParameters[componentId] || {}" :selection="state.selections[componentId]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent" @refresh="refreshComponent" :paged="!!reader" :diagnostics="reader?.diagnostics" @turn="runtime.turn" @cancel-query="runtime.cancel" @interact="interact" @export="openExport" @local-change="(key, value) => changeLocal(componentId, key, value)" @selection-change="(value) => changeSelection(componentId, value)" />
+          <ReportRuntimeCard :restored-pivot="state.pivots[componentId]" @layout-change="(id,axes)=>state.pivots[id]=axes" :org-load-api="orgLoadApi" v-if="componentById[componentId]" :key="`${contextKey}:${componentId}`" :component="componentById[componentId]!" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[componentId]" :local-values="state.localParameters[componentId] || {}" :selection="state.selections[componentId]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent" @refresh="refreshComponent" :paged="!!reader" :diagnostics="reader?.diagnostics" @turn="runtime.turn" @cancel-query="runtime.cancel" @interact="interact" @export="openExport" @local-change="(key, value) => changeLocal(componentId, key, value)" @selection-change="(value) => changeSelection(componentId, value)" />
         </template>
       </ReportLayoutBranch>
     </div>
     <div v-else-if="legacyAutoRows" class="report-legacy-rows">
       <div v-for="row in legacyAutoRows" :key="row.y" class="report-legacy-row">
-        <ReportRuntimeCard :org-load-api="orgLoadApi" v-for="component in row.components" :key="`${contextKey}:${component.id}`" :component="component" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[component.id]" :local-values="state.localParameters[component.id] || {}" :selection="state.selections[component.id]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent" :style="{ gridColumn: `${component.position.x + 1} / span ${component.position.width}` }" @refresh="refreshComponent" :paged="!!reader" :diagnostics="reader?.diagnostics" @turn="runtime.turn" @cancel-query="runtime.cancel" @interact="interact" @export="openExport" @local-change="(key, value) => changeLocal(component.id, key, value)" @selection-change="(value) => changeSelection(component.id, value)" />
+        <ReportRuntimeCard :restored-pivot="state.pivots[component.id]" @layout-change="(id,axes)=>state.pivots[id]=axes" :org-load-api="orgLoadApi" v-for="component in row.components" :key="`${contextKey}:${component.id}`" :component="component" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[component.id]" :local-values="state.localParameters[component.id] || {}" :selection="state.selections[component.id]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent" :style="{ gridColumn: `${component.position.x + 1} / span ${component.position.width}` }" @refresh="refreshComponent" :paged="!!reader" :diagnostics="reader?.diagnostics" @turn="runtime.turn" @cancel-query="runtime.cancel" @interact="interact" @export="openExport" @local-change="(key, value) => changeLocal(component.id, key, value)" @selection-change="(value) => changeSelection(component.id, value)" />
       </div>
     </div>
     <div v-else class="report-layout" :class="page.layout === 'GRID' ? 'report-grid' : 'report-canvas'" :style="page.layout === 'CANVAS' ? { minHeight: `${height}px` } : undefined">
-      <ReportRuntimeCard :org-load-api="orgLoadApi" v-for="component in page.components" :key="`${contextKey}:${component.id}`" :component="component" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[component.id]" :local-values="state.localParameters[component.id] || {}" :selection="state.selections[component.id]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent" :style="position(component)" @refresh="refreshComponent" :paged="!!reader" :diagnostics="reader?.diagnostics" @turn="runtime.turn" @cancel-query="runtime.cancel" @interact="interact" @export="openExport" @local-change="(key, value) => changeLocal(component.id, key, value)" @selection-change="(value) => changeSelection(component.id, value)" />
+      <ReportRuntimeCard :restored-pivot="state.pivots[component.id]" @layout-change="(id,axes)=>state.pivots[id]=axes" :org-load-api="orgLoadApi" v-for="component in page.components" :key="`${contextKey}:${component.id}`" :component="component" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[component.id]" :local-values="state.localParameters[component.id] || {}" :selection="state.selections[component.id]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent" :style="position(component)" @refresh="refreshComponent" :paged="!!reader" :diagnostics="reader?.diagnostics" @turn="runtime.turn" @cancel-query="runtime.cancel" @interact="interact" @export="openExport" @local-change="(key, value) => changeLocal(component.id, key, value)" @selection-change="(value) => changeSelection(component.id, value)" />
     </div>
     <Modal :open="Boolean(exportTarget)" title="选择导出字段" ok-text="导出"
       :confirm-loading="exporting" @ok="exportReport()" @cancel="cancelExport">
@@ -449,6 +469,7 @@ onBeforeUnmount(() => { exportGeneration += 1; runtime.value.dispose(); });
         </span>
       </div>
     </Modal>
+    </template>
   </section>
 </template>
 

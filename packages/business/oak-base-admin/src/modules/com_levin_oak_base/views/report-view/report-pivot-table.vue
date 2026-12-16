@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {css,type FormatRule} from '../report-center/report-formats';
 import type { PivotAxes } from '../../api/report-definition-management-service';
 import type { ReportNumberFormat } from './report-number-format';
 import type { PivotData } from './report-pivot';
@@ -7,6 +8,9 @@ import ReportPivotAxes from '../report-center/report-pivot-axes.vue';
 import { defaultAxes, pivotGrid } from './report-pivot';
 const props = defineProps<{
   data: PivotData;
+  rules?:FormatRule[];
+  outputIds?:string[]|null;
+  restored?:PivotAxes;
   actionIndexes?:number[];
   actionLabel?:string;
   titles: string[];
@@ -33,7 +37,17 @@ function update(next: PivotAxes) {
 }
 watch(
   () => props.data,
-  () => update(defaults()),
+  () => {
+    const saved=props.restored;
+    if(saved && props.data.interactive) {
+      const dims=props.data.rowCount+props.data.columnCount;
+      if([...saved.rowIds,...saved.columnIds].some(id=>Number(id)>=dims)||saved.metricIds.some(id=>Number(id)<dims)){
+        axes.value={rowIds:[],columnIds:[],metricIds:[]};
+        return;
+      }
+      update(saved);
+    } else update(defaults());
+  },
   { immediate: true },
 );
 const result = computed(() => {
@@ -43,7 +57,7 @@ const result = computed(() => {
       props.titles,
       props.formats,
       axes.value,
-      closed.value,
+      closed.value,props.rules,props.outputIds,
     );
     const spans = new Map<string, { rows: number; cols: number }>();
     for (const merge of grid.merges) {
@@ -144,11 +158,13 @@ function columnTotal(c: number) {
             <td
               v-for="(value, c) in row.cells"
               :key="c"
+              :style="css(result.grid.paints[page*size+i]?.[c])"
               :class="{
                 total: columnTotal(c),
                 dimension: c < axes.rowIds.length,
               }"
             >
+              {{result.grid.paints[page*size+i]?.[c]?.icon}}
               <button
                 v-if="
                   data.rowSubtotals &&

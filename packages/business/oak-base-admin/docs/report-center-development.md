@@ -1,5 +1,11 @@
 # 报表中心前端开发指南
 
+## 条件格式和收藏扩展
+
+组件 formatRules 最多 32 条，每条最多 12 个条件。fieldId 为稳定输出字段标识，type 取 TEXT、NUMBER、DATE、DATETIME、ENUM 或 BOOLEAN。tests 中 op 为操作符，values 为字符串数组，other 可指向同类比较列。match 使用 ALL 或 ANY，scopes 支持 DETAIL、SUBTOTAL、TOTAL。颜色使用六位十六进制，效果支持 NONE、BAR、GRADIENT。无需格式时省略该数组。不得从未授权字段构造提示、样式或工作簿。
+
+个人方案使用 UserPersonalSetting 的个人作用域，分类为“报表筛选方案”。快照包含发布版本、可见字段和选项签名、参数和可选布局。修改时使用乐观版本，保存后重新读取核对。不要把方案值当成可信授权条件。涉及参数改名、字段撤权、旧版本和默认方案失效时，验证不会自动放宽查询。
+
 ## 分组映射协议
 
 组件可选 interactions 数组，最多 32 项。每项包含 fieldId、target、key 和 mode，分别指分组字段、目标组件、目标私有参数、操作类型。DRILL 对应普通明细表，LINK 对应联动更新。两者都使用单一等值参数，支持文本、数字、日期、日期时间和布尔值。条件不得位于任意匹配或嵌套条件组。目标参数不可重复使用。示例为 `{"fieldId":"region","target":"list","key":"area","mode":"DRILL"}`。

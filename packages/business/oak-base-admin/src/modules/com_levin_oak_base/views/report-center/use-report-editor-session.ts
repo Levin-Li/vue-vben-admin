@@ -120,6 +120,7 @@ export function useReportEditorSession(
     if (props.disabled || chart.type === type) return;
     const previous = chart.type;
     if(type==='DECORATION'||type==='METRIC') delete chart.interactions;
+    if(type==='DECORATION')delete chart.formatRules;
     delete chart.pivot;
     chart.type = type;
     if (type === 'DECORATION') {
@@ -241,6 +242,7 @@ export function useReportEditorSession(
     const apply = () => {
       if (props.disabled) return;
       design.value.parameters = design.value.parameters.filter((item) => item.owner !== component.id);
+      delete component.formatRules;
       delete component.interactions;
       delete component.pivot;
       component.dataset = dataset;

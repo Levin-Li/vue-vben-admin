@@ -206,6 +206,7 @@ export interface ReportInteraction {
   target: string;
 }
 export interface ReportComponent {
+  formatRules?: import('../views/report-center/report-formats').FormatRule[];
   interactions?: ReportInteraction[];
   pivot?: PivotAxes & PivotOptions;
   background?: { color?: string; gradient?: ReportGradient };

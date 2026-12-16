@@ -14,6 +14,7 @@ import { formatReportAxis, formatReportNumber } from './report-number-format';
 
 const props = withDefaults(
   defineProps<{
+    paints?:import('../report-center/report-formats').Paint[][];
     columns: string[];
     dimensionCount?: number;
     formats?: ReportNumberFormat[];
@@ -112,12 +113,28 @@ onBeforeUnmount(() => {
 });
 
 watch(
-  [data, chartRef],
+  [data, chartRef,()=>props.paints],
   ([value, target]) => {
     const current = ++revision;
     if ('error' in value || !target) {
       clearEcharts();
       return;
+    }
+    const categories=value.categories;
+    const multi=multiData.value;
+    const byGroup=new Map<string,number>();
+    if(multi && !('error' in multi) && props.paints?.some(row=>row.length))
+      props.rows.forEach((row,i)=>byGroup.set(JSON.stringify([categoryLabel(row[0]),row.slice(1,props.dimensionCount)]),i));
+    function pointStyle(index:number,metric:number) {
+      if(!props.paints?.length)return;
+      const series=multi && !('error' in multi)?multi.series[metric]:undefined;
+      const r=series ? byGroup.get(JSON.stringify([categories[index],JSON.parse(series.key)[0]]))??-1 : index;
+      const column=props.type==='PIE'?pieMetric.value:props.dimensionCount+(series?.metricIndex??metric);
+      const paint=props.paints?.[r]?.[column]??props.paints?.[r]?.[0];
+      if(!paint)return;
+      const color=paint.fill||paint.background||paint.color;
+      return {itemStyle:{color},label:{show:true,color:paint.color||undefined,fontWeight:paint.bold?700:400,
+        formatter:(point:{value?:unknown;name?:string})=>(paint.icon||'')+(props.type==='PIE'?safeLabel(point.name)+' ':'')+safeLabel(point.value)}};
     }
     const option =
       props.type === 'PIE'
@@ -149,6 +166,7 @@ watch(
                 labelLayout: { hideOverlap: true },
                 data: value.categories.map((name, index) => ({
                   name,
+                  ...pointStyle(index,0),
                   value: value.series[0]?.[index] ?? undefined,
                 })),
               },
@@ -184,7 +202,10 @@ watch(
               ...(props.type === 'LINE'
                 ? { smooth: true, symbolSize: 7 }
                 : { barMaxWidth: 48 }),
-              data: values,
+              data: values.map((v,i)=>{
+                const paint=pointStyle(i,index);
+                return paint && v!=null ? {value:v,...paint}:v;
+              }),
             })),
           };
     void renderEcharts(option).then(instance=>{

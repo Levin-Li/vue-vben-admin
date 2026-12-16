@@ -1,3 +1,4 @@
+import { ruleError } from './report-formats';
 import { interactionError } from './report-interactions';
 import type {
   ReportComponent,
@@ -672,6 +673,12 @@ export function validateReportDesign(
     if (!keyPattern.test(component.id) || componentKeys.has(component.id))
       errors.push('组件标识无效或重复');
     componentKeys.add(component.id);
+    for (const rule of component.formatRules??[]) {
+      const visible=component.selectedFields??design.datasets.find(ds=>ds.id===component.dataset)?.fields.map(f=>f.fieldId)??[];
+      const error=ruleError(rule);
+      if(error||!visible.includes(rule.fieldId)||rule.tests.some(t=>t.other&&!visible.includes(t.other)))
+        errors.push(`图表 ${component.title}：${error||'请重新选择条件格式字段'}`);
+    }
     if (component.interactions?.length) {
       const source = design.datasets.find(item => item.id === component.dataset);
       if (!source || interactionError(design,component,catalogForDataset(source)))

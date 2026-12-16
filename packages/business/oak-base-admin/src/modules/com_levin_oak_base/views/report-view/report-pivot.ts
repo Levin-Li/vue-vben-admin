@@ -1,3 +1,4 @@
+import { evaluateFormats,type FormatRule,type Paint } from '../report-center/report-formats';
 import type {
   PivotAxes,
   PivotOptions,
@@ -74,6 +75,7 @@ export function pivotGrid(
   formats: ReportNumberFormat[] | undefined,
   axes = defaultAxes(data, titles),
   closed = new Set<string>(),
+  rules?:FormatRule[],outputIds?:string[]|null,
 ) {
   const rows = axes.rowIds.map(Number),
     cols = axes.columnIds.map(Number),
@@ -179,6 +181,7 @@ export function pivotGrid(
       i = end;
     }
   });
+  const paints:Paint[][]=rowPaths.map(()=>[]);
   const populated=new Set<number>();
   const body = rowPaths.map((row,r) => [
     ...rows.map((_, n) => label(row, n)),
@@ -189,6 +192,15 @@ export function pivotGrid(
       const level = index.get(sorted.join());
       if (!level) throw invalid();
       const vector = level.get(key(sorted.map((id) => tuple[ids.indexOf(id)])));
+      if(rules?.length && vector) {
+        const values=Array<unknown>(titles.length);
+        ids.forEach((id,i)=>{values[id]=tuple[i]});
+        metrics.forEach(i=>{values[i]=vector[i-count]});
+        const scope=!row.length || (cols.length && !col.length)?'TOTAL':row.length<rows.length||col.length<cols.length?'SUBTOTAL':'DETAIL';
+        const styles=evaluateFormats(rules,outputIds,values,scope);
+        rows.forEach((id,i)=>{if(styles[id])paints[r]![i]??=styles[id]!;});
+        metrics.forEach((id,k)=>{if(styles[id])paints[r]![rows.length+c*metrics.length+k]=styles[id]!;});
+      }
       return metrics.map((i,k) => {
         const value = vector?.[i - count];
         if(value!=null)populated.add(r*width+c*metrics.length+k);
@@ -207,5 +219,5 @@ export function pivotGrid(
     col.forEach((value,i)=>{values[cols[i]!]=value;});
     if(needed.every(i=>i>=0 && values[i]!=null && String(values[i]).trim()))return values;
   }
-  return { headers, merges, body, rowPaths, colPaths,point };
+  return { headers, merges, body, rowPaths, colPaths,paints,point };
 }

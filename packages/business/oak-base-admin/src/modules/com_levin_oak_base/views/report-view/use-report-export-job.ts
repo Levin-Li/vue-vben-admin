@@ -1,3 +1,4 @@
+import {evaluateFormats} from '../report-center/report-formats';
 import { ref, onBeforeUnmount } from 'vue';
 import { downloadExcelXlsx } from '@levin/admin-framework/framework-commons/shared/crud-file-export';
 import { formatReportNumber } from './report-number-format';
@@ -64,7 +65,11 @@ export function useReportExportJob(){
         if(index===1)total.value=count;
         if(count!==total.value || file.rows.length!==Math.min(500,count-progress.value))throw new Error();
         const rows=file.rows.map(row=>job.columns.map(c=>formatReportNumber(row[c.index],file.formats[c.index]).text));
-        await send({rows});
+        const paints=job.component.formatRules?.length?file.rows.map(row=>{
+          const values=evaluateFormats(job.component.formatRules,file.outputFieldIds,row);
+          return job.columns.map(c=>values[c.index]);
+        }):undefined;
+        await send(paints?{rows,paints}:{rows});
         if(serial!==ticket)return;
         progress.value+=rows.length;
       }

@@ -202,3 +202,14 @@ it('多维图形按系列及分类找到原始行，不依赖拼接标签',async
  expect(wrapper.emitted('pick')).toEqual([[rows[2]]]);
  wrapper.unmount();
 });
+
+it('饼图将命中指标的颜色和图标应用到对应扇区',async()=>{
+ chart.renderEcharts.mockResolvedValueOnce(null);
+ const wrapper=mount(ReportChart,{props:{type:'PIE',columns:['区域','总额'],rows:[['甲',50],['乙',20]],paints:[[undefined,{color:'#cc0000',bold:true,icon:'★'}],[]]}});
+ await flushPromises();
+ const items=chart.renderEcharts.mock.calls.at(-1)?.[0].series[0].data;
+ expect(items[0].itemStyle.color).toBe('#cc0000');
+ expect(items[0].label.formatter(items[0])).toBe('★甲 50');
+ expect(items[1].itemStyle).toBeUndefined();
+ wrapper.unmount();
+});

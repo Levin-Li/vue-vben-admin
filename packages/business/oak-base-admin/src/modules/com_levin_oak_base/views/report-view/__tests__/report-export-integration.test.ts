@@ -53,3 +53,11 @@ describe('报表导出工作簿', () => {
     await expect(parseXlsxBuffer(buffer)).resolves.toEqual({ headers: ['金额'], rows: [['—']] });
   });
 });
+
+it('工作簿生成字体、填充和数据条，拒绝非颜色字符串',()=>{
+ const input={fields:[{key:'a',label:'数量'}],records:[{a:'12'}],worksheetName:'样式',getFieldHeader:()=>'数量',formatCellValue:()=>'12'};
+ const bytes=buildExcelXlsx({...input,cellStyles:[[{icon:'▲',bold:true,color:'#123456',background:'#ffffff',fill:'#336699',bar:40}]]});
+ const xml=new TextDecoder().decode(bytes);
+ for(const text of ['xl/styles.xml','<b/>','FF123456','FF336699','<gradientFill','▲ 12'])expect(xml).toContain(text);
+ expect(()=>buildExcelXlsx({...input,cellStyles:[[{color:'无效'}]]})).toThrow();
+});

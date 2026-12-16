@@ -870,3 +870,16 @@ describe('报表运行页面', () => {
     expect(wrapper.text()).toContain('请选择必填条件');
   });
 });
+
+it('指标卡使用原始数值判断并显示图标、文字和背景',async()=>{
+ const {newRule}=await import('../../report-center/report-formats');
+ const rule=newRule('field-0','NUMBER');
+ rule.icon='⚠';rule.tests=[{op:'LT',values:['0']}];
+ const report:ReportRuntimePage={...page,parameters:[],components:[{...page.components[0]!,type:'METRIC',outputFieldIds:['field-0'],formatRules:[rule]}]};
+ const wrapper=mount(ReportRuntimeView,{props:{page:report,contextKey:'format',query:async()=>({rows:[['-10']],hasMore:false,outputFieldIds:['field-0']})},global:{stubs}});
+ await flushPromises();
+ const metric=wrapper.get('.report-metric');
+ expect(metric.text()).toContain('⚠-10');
+ expect(metric.attributes('style')).toContain('background');
+ wrapper.unmount();
+});

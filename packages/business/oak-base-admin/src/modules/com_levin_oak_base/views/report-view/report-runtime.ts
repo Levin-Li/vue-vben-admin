@@ -14,7 +14,7 @@ export interface ReportRuntimePage {
   global?: boolean;
   background: { color?: string; gradient?: ReportGradient; image?: string; imageFit?: 'COVER' | 'CONTAIN' | 'STRETCH' | 'TILE'; padding?: number; mode?: 'GRADIENT' | 'IMAGE' };
   components: Array<
-    Pick<ReportComponent, 'interactions' | 'background' | 'heightMode' | 'id' | 'position' | 'title' | 'titleSize' | 'tone' | 'showTable' | 'type' | 'spacing' | 'decoration'> & {
+    Pick<ReportComponent, 'formatRules' | 'interactions' | 'background' | 'heightMode' | 'id' | 'position' | 'title' | 'titleSize' | 'tone' | 'showTable' | 'type' | 'spacing' | 'decoration'> & {
       columns: string[];
       outputRestricted?: boolean;
       serialQuery?: boolean;
@@ -130,6 +130,7 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     missingRequired: false,
     parameters: {} as Record<string, string>,
     localParameters: {} as Record<string, Record<string, string>>,
+    pivots: {} as Record<string,import('../../api/report-definition-management-service').PivotAxes>,
     selections: {} as Record<string, ReportFieldSelection>,
   });
   const allowed = new Set(page.parameters.map((parameter) => parameter.key));
@@ -179,9 +180,20 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     ]),
   )]));
   state.localParameters = defaults();
-  state.selections = Object.fromEntries(page.components.filter((component) => component.chartSelection).map((component) => [component.id, {
+  const defaultSelections = () => Object.fromEntries(page.components.filter((component) => component.chartSelection).map((component) => [component.id, {
     dimensions: [...component.chartSelection!.defaultDimensions], metrics: [...component.chartSelection!.defaultMetrics],
   }]));
+
+  state.selections=defaultSelections();
+  function applyPreset(input?:ReturnType<typeof import('./report-presets').resolvePreset>) {
+    if(disposed)return;
+    state.linked=undefined;
+    state.localParameters=input?.locals??defaults();
+    state.pivots=input?.pivots??{};
+    state.selections={...defaultSelections(),...input?.selections};
+    const params=input?.shared??Object.fromEntries(page.parameters.filter(p=>p.defaultValue||p.type==='TIME_GRAIN').map(p=>[p.key,p.defaultValue||'DAY']));
+    return refresh(params);
+  }
 
   async function load(component: ReportRuntimePage['components'][number], parameters: Readonly<Record<string, string>>, current: number, ticket: number) {
     // 缺少图表必要输出权限时不发起查询，其他组件仍正常运行。
@@ -333,5 +345,5 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
   }
   function dispose() { reset(); disposed = true; state.parameters = {}; state.localParameters = {}; state.selections = {}; state.missingRequired = false; }
   reset();
-  return { state, interact, clearLinks, turn,cancel,componentParameters, schedule, refresh, changeParameter, refreshComponent, changeLocalParameter, changeSelection, dispose };
+  return { state, applyPreset, interact, clearLinks, turn,cancel,componentParameters, schedule, refresh, changeParameter, refreshComponent, changeLocalParameter, changeSelection, dispose };
 }

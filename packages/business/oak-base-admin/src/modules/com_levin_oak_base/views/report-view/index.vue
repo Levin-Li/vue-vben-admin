@@ -249,6 +249,7 @@ onBeforeUnmount(() => {
         :page="page"
         :query="query" :reader="reader"
         :export-component="exportComponent"
+        :preset-code="!reportTenantView && reportId ? 'report.filters.v1.'+reportId : undefined"
         :context-key="context"
       >
         <template #actions>
