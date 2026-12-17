@@ -111,3 +111,8 @@ registerAdminAgentSkills('example.module', skills);
 构建使用 Node.js 22 以上和 ESM。调用 registerAdminAgentModelTransport 时提供可选 history 方法，空入参读取，写入传入 revision 与 threads，返回最新快照，切换主体时遵守 AbortSignal。未登记时仅在内存保留。业务页面通过现有布局传递菜单和路由，新增页面需要审查 page.ts 中的路径、菜单、权限、字段和操作，复用原表单的可见性与可编辑性校验。禁止传入 DOM、任意 URL、完整记录及保存回调。升级后用两个独立会话核对恢复、关闭共享和拒绝过期版本。
 
 网页和本机 Codex 的历史列表分开显示，共用个人存储容量。切换渠道或本机地址时清空当前对话，切回后通过「会话」明确选择记录。使用本机模型时，助手文字历史仍会同步至管理系统服务器。
+
+## 选择会话模型
+点击输入区上方的模型名，按供应商、别名或模型 ID 搜索并选择。同渠道换模型保留上下文，新会话沿用当前选择。网页与本机分开，跨渠道从空白会话开始。任务执行和待确认期间不能切换。模型失效或别名改指其他 ID 后，刷新目录并重新选择。
+
+传输适配器通过 defaultModelAlias 和 modelAliases 数组提供目录，每项包含 alias 和 providerModelId。chat 第五个参数是本轮的 AgentModelChoice，每一步须按当前授权配置核对 providerCode、alias 和 modelId，不能信任历史记录提供的目标。

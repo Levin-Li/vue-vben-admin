@@ -144,7 +144,8 @@ describe('网页 Agent 直连模型', () => {
       {
         providerCode: 'deepseek',
         providerName: 'DeepSeek',
-        modelAliases: ['default'],
+        defaultModelAlias: 'default',
+        modelAliases: config.modelAliases,
       },
     ]);
     await oakBrowserAgentTransport.chat(messages, 'deepseek');
@@ -343,4 +344,17 @@ describe('网页 Agent 直连模型', () => {
     expect(cancelled).toHaveBeenCalledOnce();
     expect(fetchMock).toHaveBeenCalledOnce();
   });
+});
+
+it('只按当前供应商的已选别名发送，映射变化后拒绝回退',async()=>{
+  const choice={providerCode:'deepseek',alias:'推理',modelId:'reason-model'};
+  const provider={...config,modelAliases:[...config.modelAliases,{alias:choice.alias,providerModelId:choice.modelId}]};
+  mocks.get.mockResolvedValue(directory([provider]));
+  await oakBrowserAgentTransport.chat(messages,'deepseek',undefined,undefined,choice);
+  expect(JSON.parse(fetchMock.mock.calls[0]?.[1].body).model).toBe('reason-model');
+  mocks.get.mockResolvedValue(directory([{...provider,modelAliases:[...config.modelAliases,{alias:choice.alias,providerModelId:'other-model'}]}]));
+  await expect(oakBrowserAgentTransport.chat(messages,'deepseek',undefined,undefined,choice)).rejects.toThrow('重新选择');
+  await expect(oakBrowserAgentTransport.chat(messages,'deepseek',undefined,undefined,{...choice,alias:'未授权'})).rejects.toThrow('重新选择');
+  await expect(oakBrowserAgentTransport.chat(messages,'deepseek',undefined,undefined,{...choice,providerCode:'openai'})).rejects.toThrow('重新选择');
+  expect(fetchMock).toHaveBeenCalledTimes(1);
 });

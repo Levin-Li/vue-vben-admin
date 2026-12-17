@@ -440,3 +440,14 @@ describe('系统 Agent 对话编排', () => {
     expect(continued.message.source).toContain('已核验修改');
   });
 });
+
+it('同一轮多步规划沿用起始选择，目录切换不能替换进行中的模型', async () => {
+  const choice = { providerCode: 'openai', alias: '文案', modelId: 'draft-a' };
+  const transport = vi.fn().mockImplementationOnce(async () => {
+    choice.modelId = 'draft-b';
+    return JSON.stringify({ type: 'plan', steps: ['整理回复'] });
+  }).mockResolvedValueOnce('完成');
+  await runAgentTurn([{role:'User', content:'帮我整理'}], '/', false, 'openai',
+    vi.fn(), undefined, undefined, undefined, transport, { choice });
+  expect(transport.mock.calls.map(call => call[4]?.modelId)).toEqual(['draft-a','draft-a']);
+});

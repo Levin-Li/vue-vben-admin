@@ -299,7 +299,7 @@ export function useLocalAgent(preferenceKey: () => string = () => '') {
         const previousEffort = effort.value || pref?.effort;
         models.value = next;
         model.value =
-          next.find((item) => item.id === previous)?.id ??
+          (typeof previous === 'string' && previous ? previous : undefined) ??
           next.find((item) => item.isDefault)?.id ??
           next[0]?.id ??
           '';
@@ -322,6 +322,11 @@ export function useLocalAgent(preferenceKey: () => string = () => '') {
         await request('pair', {}, signal, read);
       }
       signal.throwIfAborted();
+      if (received && models.value.length && !selected.value) {
+        status.value = '所选本机模型不可用，请重新选择';
+        issues.value = [];
+        return;
+      }
       if (!received || !ready.value)
         throw new BridgeError('没有可用模型，请联系管理员。');
       issues.value = [];
@@ -372,7 +377,13 @@ export function useLocalAgent(preferenceKey: () => string = () => '') {
     provider,
     signal,
     onText,
+    choice,
   ) => {
+    if (
+      choice &&
+      (choice.providerCode !== localCode || choice.modelId !== model.value)
+    )
+      throw new BridgeError('本机模型已变化，请重新选择');
     if (provider !== localCode || !ready.value)
       throw new BridgeError('请重新连接本机 Codex');
     if (sending) throw new BridgeError('请等上一次回复完成。');

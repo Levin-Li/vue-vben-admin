@@ -3,6 +3,7 @@ import type {
   AgentAvailableProvider,
   AgentExecutionTrace,
   AgentMessage,
+  AgentModelChoice,
   AgentTurnResult,
   AgentWriteContinuation,
 } from './chat';
@@ -35,7 +36,12 @@ import ConnectorDownload from './connector-download.vue';
 import CopyLocalSkill from './copy-local-skill.vue';
 import { localCode, useLocalAgent } from './local-agent';
 import LocalIssues from './local-issues.vue';
-import { agentProviderPreset } from './provider-presets';
+import {
+  filterModels,
+  localChoice,
+  modelGroups,
+  modelKey,
+} from './model-choice';
 import { confirmAgentWrite } from './skills';
 
 const props = defineProps<{
@@ -150,14 +156,75 @@ watch(local, (enabled) => {
   else disconnect();
 });
 const availableProviders = ref<AgentAvailableProvider[]>([]);
-const providerUnavailable = computed(
-  () =>
-    !local.value &&
-    Boolean(providerCode.value) &&
-    !availableProviders.value.some(
-      (item) => item.providerCode === providerCode.value,
-    ),
+const webChoice = ref<AgentModelChoice>();
+const modelSearch = ref('');
+let directoryVersion = 0;
+const groups = computed(() =>
+  modelGroups(availableProviders.value, models.value),
 );
+const matches = computed(() => filterModels(groups.value, modelSearch.value));
+const chosen = computed(() =>
+  local.value
+    ? model.value
+      ? localChoice(model.value)
+      : undefined
+    : webChoice.value,
+);
+const choiceKey = computed(() =>
+  chosen.value ? modelKey(chosen.value) : providerCode.value,
+);
+const providerUnavailable = computed(() => {
+  if (local.value) return models.value.length > 0 && !selected.value;
+  if (!providerCode.value) return false;
+  const group = groups.value.find((g) => g.provider === providerCode.value);
+  return (
+    !group ||
+    !group.options.length ||
+    Boolean(
+      webChoice.value &&
+      !group.options.some((item) => item.key === choiceKey.value),
+    )
+  );
+});
+function restoreChoice(choice?: AgentModelChoice) {
+  if (local.value) {
+    if (choice?.providerCode === localCode) model.value = choice.modelId;
+    return;
+  }
+  if (choice?.providerCode === localCode) return;
+  webChoice.value = choice;
+  providerCode.value =
+    choice?.providerCode ?? availableProviders.value[0]?.providerCode ?? '';
+  if (!choice)
+    webChoice.value = groups.value.find(
+      (group) => group.provider === providerCode.value,
+    )?.options[0]?.choice;
+}
+function chooseModel(key: string) {
+  if (
+    busy.value ||
+    pendingWrite.value ||
+    syncing.value ||
+    providersLoading.value ||
+    connecting.value
+  )
+    return;
+  const option = groups.value
+    .flatMap((group) => group.options)
+    .find((entry) => entry.key === key);
+  if (key && !option) return;
+  const sameChannel = local.value === (option?.provider === localCode);
+  providerCode.value = option?.provider ?? '';
+  if (local.value) {
+    if (option?.choice) model.value = option.choice.modelId;
+  } else {
+    webChoice.value = option?.choice;
+    if (option) providerStatus.value = '';
+  }
+  if (sameChannel) history.saveChoice();
+  modelSearch.value = '';
+  modelOpen.value = false;
+}
 const providerStatus = ref('');
 const providersLoading = ref(false);
 const busy = ref(false);
@@ -167,7 +234,10 @@ const messages = ref<AgentMessage[]>([]);
 const pendingWrite = ref<PendingAgentWrite>();
 const continuation = shallowRef<AgentWriteContinuation>();
 const traces = ref<AgentExecutionTrace[]>([]);
-const history = useHistory(messages, traces, local);
+const history = useHistory(messages, traces, local, {
+  read: () => chosen.value,
+  restore: restoreChoice,
+});
 const {
   channelSessions,
   editing,
@@ -187,15 +257,25 @@ const currentTitle = computed(
     channelSessions.value.find((item) => item.id === current.value)?.title ??
     '新会话',
 );
-const modelLabel = computed(() =>
-  local.value
-    ? ready.value
+const modelLabel = computed(() => {
+  if (providerUnavailable.value)
+    return (chosen.value?.alias || providerCode.value) + ' · 不可用';
+  if (local.value)
+    return ready.value
       ? selected.value?.label || '本机 Codex'
-      : '本机 Codex · ' + latestStatus.value
-    : availableProviders.value.find(
-        (item) => item.providerCode === providerCode.value,
-      )?.providerName || '选择模型',
-);
+      : '本机 Codex · ' + latestStatus.value;
+  const group = groups.value.find((g) => g.provider === providerCode.value);
+  if (!group) return availableProviders.value.length ? '系统默认' : '选择模型';
+  const choice = webChoice.value;
+  return choice
+    ? group.label +
+        ' · ' +
+        (choice.alias === 'default' ? choice.modelId : choice.alias)
+    : group.label;
+});
+watch(modelOpen, () => {
+  modelSearch.value = '';
+});
 function closePanels() {
   menuId.value = '';
   modelOpen.value = false;
@@ -302,7 +382,10 @@ function clearConversation() {
   pendingWriteStatus.value = 'preview';
   draft.value = '';
   availableProviders.value = [];
+  webChoice.value = undefined;
   providerCode.value = '';
+  modelSearch.value = '';
+  directoryVersion++;
   providerStatus.value = '';
   providersLoading.value = false;
   progress.value = '';
@@ -314,28 +397,34 @@ function clearConversation() {
 
 async function refreshProviders() {
   const identity = activeContextKey();
+  const version = ++directoryVersion;
   providersLoading.value = true;
   providerStatus.value = '正在读取可用模型…';
   try {
     const providers = await loadAgentProviders(contextController.signal);
-    if (identity !== activeContextKey()) return;
+    if (identity !== activeContextKey() || version !== directoryVersion) return;
     availableProviders.value = providers;
     providerStatus.value =
       availableProviders.value.length > 0
         ? ''
         : '可选择本机 Codex，或在 AI 助手模型配置中启用网页模型。';
-    if (!providerCode.value) {
-      providerCode.value = availableProviders.value[0]?.providerCode || '';
-    } else if (providerUnavailable.value) {
-      providerStatus.value =
-        '所选模型在当前范围不可用，请检查配置或手动选择其他模型';
+    if (!providerCode.value && !current.value) {
+      const first = groups.value.find((group) => group.provider !== localCode)
+        ?.options[0];
+      providerCode.value = first?.provider ?? '';
+      webChoice.value = first?.choice;
+    } else if (!local.value && !webChoice.value) {
+      webChoice.value = groups.value.find(
+        (group) => group.provider === providerCode.value,
+      )?.options[0]?.choice;
     }
   } catch {
-    if (identity !== activeContextKey()) return;
+    if (identity !== activeContextKey() || version !== directoryVersion) return;
     availableProviders.value = [];
     providerStatus.value = '网页直连配置查询失败，请重新打开AI助手后重试';
   } finally {
-    if (identity === activeContextKey()) providersLoading.value = false;
+    if (identity === activeContextKey() && version === directoryVersion)
+      providersLoading.value = false;
   }
 }
 
@@ -567,6 +656,10 @@ async function send() {
         },
         local.value ? localChat : undefined,
         {
+          choice:
+            chosen.value ??
+            groups.value.find((group) => group.provider !== localCode)
+              ?.options[0]?.choice,
           checkpoint,
           navigation: shared.value
             ? () =>
@@ -593,6 +686,8 @@ async function send() {
     ) {
       let errorMessage =
         error instanceof Error ? error.message : '任务执行失败，请稍后重试';
+      if (!local.value && /所选.*模型.*(变化|失效|未启用)/.test(errorMessage))
+        void refreshProviders();
       if (pendingWrite.value && pendingWriteStatus.value === 'uncertain') {
         const writeTrace = traces.value.findLast(
           (entry) => entry.status === 'preview',
@@ -954,7 +1049,7 @@ async function send() {
             <button
               v-if="retry && !busy"
               type="button"
-              :disabled="syncing"
+              :disabled="syncing || !canChat"
               @click="
                 draft = retry;
                 send();
@@ -973,9 +1068,17 @@ async function send() {
               停止当前任务
             </button>
           </div>
+          <div
+            v-if="providerUnavailable && !providersLoading"
+            class="session-tools"
+            role="alert"
+          >
+            所选模型在当前范围不可用，请重新选择模型。
+          </div>
           <div class="model-bar">
             <button
               type="button"
+              :title="modelLabel"
               class="model-trigger"
               aria-label="模型与连接"
               :aria-expanded="modelOpen"
@@ -1000,32 +1103,63 @@ async function send() {
             </Tooltip>
           </div>
           <div v-show="modelOpen" class="model-options">
-            <!-- 供应商只是模型引擎选择，是否已配置由后端校验。 -->
-            <div class="agent-provider">
-              选择模型
+            <div class="agent-provider model-picker">
+              <input
+                v-model="modelSearch"
+                type="search"
+                aria-label="搜索模型"
+                placeholder="搜索供应商、别名或模型 ID"
+                @keydown.esc.stop="modelSearch = ''"
+              />
+              <button
+                type="button"
+                :disabled="providersLoading || busy || !!pendingWrite"
+                @click="refreshProviders"
+              >
+                刷新目录
+              </button>
               <select
-                v-model="providerCode"
-                :disabled="busy || !!pendingWrite || providersLoading"
+                :value="choiceKey"
+                @change="
+                  chooseModel(($event.target as HTMLSelectElement).value)
+                "
+                :disabled="
+                  busy ||
+                  !!pendingWrite ||
+                  syncing ||
+                  providersLoading ||
+                  connecting
+                "
+                :size="
+                  Math.min(
+                    6,
+                    Math.max(
+                      3,
+                      matches.reduce((n, g) => n + g.options.length + 1, 1),
+                    ),
+                  )
+                "
                 aria-label="选择模型"
               >
-                <option value="">系统默认</option>
-                <option :value="localCode">本机 Codex</option>
-                <option v-if="providerUnavailable" :value="providerCode">
-                  {{
-                    agentProviderPreset(providerCode)?.name ?? providerCode
-                  }}（不可用）
+                <option v-if="providerUnavailable" :value="choiceKey" disabled>
+                  {{ modelLabel }}
                 </option>
-                <option
-                  v-for="item in availableProviders"
-                  :key="item.providerCode"
-                  :value="item.providerCode"
+                <option v-if="!modelSearch.trim()" value="">系统默认</option>
+                <optgroup
+                  v-for="group in matches"
+                  :key="group.provider"
+                  :label="group.label"
                 >
-                  {{
-                    agentProviderPreset(item.providerCode)?.name ??
-                    item.providerName
-                  }}
-                </option>
+                  <option
+                    v-for="item in group.options"
+                    :key="item.key"
+                    :value="item.key"
+                  >
+                    {{ item.title }}{{ item.isDefault ? '（默认）' : '' }}
+                  </option>
+                </optgroup>
               </select>
+              <small v-if="!matches.length">没有匹配的模型</small>
               <template v-if="local && !ready">
                 <ConnectorDownload /><CopyLocalSkill />
               </template>
@@ -1040,19 +1174,6 @@ async function send() {
             >
               <template v-if="ready">
                 <div class="local-model-row">
-                  <select
-                    v-model="model"
-                    aria-label="本机模型"
-                    :disabled="busy || connecting || !!pendingWrite"
-                  >
-                    <option
-                      v-for="item in models"
-                      :key="item.id"
-                      :value="item.id"
-                    >
-                      {{ item.label }}
-                    </option>
-                  </select>
                   <ConnectorDownload /><CopyLocalSkill
                     :model="model"
                     :effort="effort"
@@ -1732,5 +1853,25 @@ async function send() {
     padding: 0;
     margin: 0;
   }
+}
+.model-picker input {
+  min-width: 0;
+  flex: 1;
+  border: thin solid hsl(var(--border));
+  background: hsl(var(--background));
+  border-radius: 0.375rem;
+  padding: 0.375rem 0.5rem;
+}
+.model-picker option {
+  padding: 0.25rem 0.5rem;
+}
+.model-picker select {
+  flex: 1 0 100%;
+  width: 100%;
+  max-width: 100%;
+  font-size: 0.8125rem;
+}
+.model-picker button {
+  color: hsl(var(--primary));
 }
 </style>

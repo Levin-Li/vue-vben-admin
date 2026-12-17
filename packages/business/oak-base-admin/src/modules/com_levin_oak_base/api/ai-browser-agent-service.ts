@@ -89,13 +89,14 @@ export const oakBrowserAgentTransport: AgentModelTransport = {
   configurationComponent: defineAsyncComponent(() => import('../components/ai-model-configuration.vue')),
   async listProviders(signal) {
     const configs = await loadConfigs(signal);
-    return configs.map(({ providerCode, providerName, modelAliases }) => ({
+    return configs.map(({ providerCode, providerName, modelAliases, defaultModelAlias }) => ({
       providerCode,
       providerName,
-      modelAliases: modelAliases.map(({ alias }) => alias),
+      defaultModelAlias,
+      modelAliases: modelAliases.map(({alias,providerModelId})=>({alias,providerModelId})),
     }));
   },
-  async chat(messages, providerCode, signal, onText) {
+  async chat(messages, providerCode, signal, onText, choice) {
     const configs = await loadConfigs(signal);
     // “系统默认”只在当前授权目录中选择首项，显式失效的供应商不能自动替换。
     const config = providerCode
@@ -108,9 +109,13 @@ export const oakBrowserAgentTransport: AgentModelTransport = {
           : '所选网页模型在当前范围未启用，请刷新模型列表后重试',
       );
     }
+    // 会话标识不是访问凭证。每次请求只使用当前授权目录中准确匹配的实际 ID。
     const model = config.modelAliases.find(
-      ({ alias }) => alias === config.defaultModelAlias,
+      ({ alias }) => alias === (choice ? choice.alias : config.defaultModelAlias),
     )?.providerModelId;
+    if (choice && (!model || choice.providerCode !== config.providerCode || choice.modelId !== model || (!providerCode && choice.alias !== config.defaultModelAlias))) {
+      throw new Error('所选模型已失效或映射已变化，请刷新并重新选择模型');
+    }
     if (!model || !config.apiKey || /[\r\n]/.test(config.apiKey)) {
       throw new Error('网页模型配置不完整');
     }

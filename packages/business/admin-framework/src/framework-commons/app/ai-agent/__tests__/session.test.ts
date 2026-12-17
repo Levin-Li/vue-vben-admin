@@ -210,3 +210,36 @@ it('会话改名和删除必须明确确认，取消或空白不修改', async (
   history.confirm();
   expect(history.filtered.value).toHaveLength(0);
 });
+
+it('会话同步仅保存模型匹配标识并恢复，不携带配置秘密', async () => {
+  let saved: Snapshot = { revision: '1', threads: [] };
+  registerHistory(async (h) => (saved = h || saved));
+  const choice = {
+    providerCode: 'deepseek',
+    alias: '新模型',
+    modelId: 'new-model',
+  };
+  const original = useHistory(
+    ref<AgentMessage[]>([{ role: 'User', content: '问题' }]),
+    ref([]),
+    ref(false),
+    {
+      read: () => ({
+        ...choice,
+        apiKey: 'hidden-value',
+        baseUrl: 'private-url',
+      }),
+      restore: vi.fn(),
+    },
+  );
+  await original.transfer(true);
+  await original.capture();
+  expect(JSON.stringify(saved)).not.toMatch(/hidden-value|private-url/);
+  const restore = vi.fn();
+  const other = useHistory(ref([]), ref([]), ref(false), {
+    read: () => undefined,
+    restore,
+  });
+  await other.transfer(true);
+  expect(restore).toHaveBeenCalledWith(choice);
+});

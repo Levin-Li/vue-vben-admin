@@ -47,8 +47,15 @@ export interface AgentTurnResult {
   pendingWrite?: PendingAgentWrite;
 }
 
+export interface AgentModelChoice {
+  providerCode: string;
+  alias: string;
+  modelId: string;
+}
+
 export interface AgentAvailableProvider {
-  modelAliases: string[];
+  defaultModelAlias: string;
+  modelAliases: Array<{ alias: string; providerModelId: string }>;
   providerCode: string;
   providerName: string;
 }
@@ -60,6 +67,7 @@ export interface AgentModelTransport {
     providerCode: string,
     signal?: AbortSignal,
     onText?: (text: string) => void,
+    choice?: AgentModelChoice,
   ) => Promise<string>;
   configurationComponent?: Component;
   listProviders: (signal?: AbortSignal) => Promise<AgentAvailableProvider[]>;
@@ -93,7 +101,17 @@ export async function loadAgentProviders(
     (item) =>
       typeof item?.providerCode === 'string' &&
       typeof item?.providerName === 'string' &&
-      Array.isArray(item.modelAliases),
+      Array.isArray(item.modelAliases) &&
+      item.modelAliases.some(
+        (model) => model.alias === item.defaultModelAlias,
+      ) &&
+      item.modelAliases.every(
+        (model) =>
+          typeof model.alias === 'string' &&
+          !!model.alias.trim() &&
+          typeof model.providerModelId === 'string' &&
+          !!model.providerModelId.trim(),
+      ),
   );
 }
 
@@ -146,6 +164,7 @@ async function chat(
   signal?: AbortSignal,
   onText?: (text: string) => void,
   transport?: AgentModelTransport['chat'],
+  choice?: AgentModelChoice,
 ): Promise<string> {
   if (JSON.stringify(messages).length > 100_000)
     throw new Error('本轮上下文达到大小上限，请缩小范围');
@@ -170,6 +189,7 @@ async function chat(
           if (streamKind === 'text') onText(streamed);
         }
       : undefined,
+    choice,
   );
   const answer = response?.trim();
   if (!answer) throw new Error('模型未返回有效回复');
@@ -178,6 +198,7 @@ async function chat(
 }
 
 export interface TurnControl {
+  choice?: AgentModelChoice;
   checkpoint?: (signal?: AbortSignal) => Promise<void>;
   navigation?: () => Navigation | undefined;
   plan?: (steps: string[]) => void;
@@ -197,6 +218,7 @@ export async function runAgentTurn(
   control: TurnControl = {},
 ): Promise<AgentTurnResult> {
   // 大目录只提供有界的摘要，模型需要参数说明时可按 ID 发现完整 Schema。
+  const choice = control.choice && { ...control.choice };
   const requestText =
     history.findLast((item) => item.role === 'User')?.content || '';
   // 否定约束不是写入请求，避免“你好，不要修改数据”吞掉正常聊天回复。
@@ -300,6 +322,7 @@ export async function runAgentTurn(
             ? undefined
             : onText,
           transport,
+          choice,
         );
         abort?.throwIfAborted();
 

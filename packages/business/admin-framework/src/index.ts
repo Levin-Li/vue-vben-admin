@@ -4,6 +4,7 @@ export * from './framework-commons/api';
 export * from './framework-commons/api-authorize';
 export {
   type AgentAvailableProvider,
+  type AgentModelChoice,
   type AgentModelTransport,
   registerAdminAgentModelTransport,
 } from './framework-commons/app/ai-agent/chat';

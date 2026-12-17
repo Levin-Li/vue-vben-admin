@@ -1,8 +1,13 @@
 import type { Ref } from 'vue';
-import type { AgentExecutionTrace, AgentMessage } from './chat';
+import type {
+  AgentExecutionTrace,
+  AgentMessage,
+  AgentModelChoice,
+} from './chat';
 import { computed, ref } from 'vue';
 
 interface Session {
+  choice?: AgentModelChoice;
   id: string;
   messages: AgentMessage[];
   pinned: boolean;
@@ -33,6 +38,13 @@ function redact(text: string) {
 export function snapshotSession(session: Session): Session {
   return {
     id: session.id,
+    choice: session.choice
+      ? {
+          providerCode: session.choice.providerCode,
+          alias: session.choice.alias,
+          modelId: session.choice.modelId,
+        }
+      : undefined,
     title: redact(session.title).slice(0, 64),
     pinned: session.pinned,
     messages: session.messages.slice(-100).map(({ role, content }) => ({
@@ -54,6 +66,10 @@ export function useHistory(
   messages: Ref<AgentMessage[]>,
   traces: Ref<AgentExecutionTrace[]>,
   local: Ref<boolean> = ref(false),
+  selection?: {
+    read: () => AgentModelChoice | undefined;
+    restore: (choice: AgentModelChoice | undefined) => void;
+  },
 ) {
   const sessions = ref<Session[]>([]);
   const current = ref('');
@@ -94,6 +110,7 @@ export function useHistory(
       return;
     cancel();
     current.value = session?.id ?? '';
+    if (session) selection?.restore(session.choice);
     messages.value = session ? [...session.messages] : [];
     traces.value = session ? [...session.traces] : [];
     expanded.value = false;
@@ -152,6 +169,7 @@ export function useHistory(
     current.value = id;
     const next = snapshotSession({
       id,
+      choice: selection?.read(),
       pinned: previous?.pinned ?? false,
       title:
         previous?.title ??
@@ -170,6 +188,14 @@ export function useHistory(
     });
     sessions.value = [next, ...sessions.value.filter((s) => s.id !== id)];
     return transfer(false);
+  }
+  function saveChoice() {
+    const session = channelSessions.value.find(
+      (item) => item.id === current.value,
+    );
+    if (!session || syncing.value || !selection) return;
+    session.choice = selection.read();
+    void transfer(false);
   }
   function manage(id: string, action: 'delete' | 'pin' | 'rename') {
     const session = channelSessions.value.find((s) => s.id === id);
@@ -203,6 +229,7 @@ export function useHistory(
     confirm,
     editing,
     capture,
+    saveChoice,
     channelSessions,
     current,
     expanded,

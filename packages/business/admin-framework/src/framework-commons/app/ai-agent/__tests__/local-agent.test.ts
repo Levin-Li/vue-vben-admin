@@ -179,3 +179,19 @@ it('进度按时间追加，离线重试合并，恢复和断开时清理旧错�
   local.disconnect();
   expect(local.history.value).toHaveLength(0);
 });
+
+it('本人保存的本机型号失效时禁止静默改用默认型号', async () => {
+  const bridge = simulateBridge();
+  bridge.online = true;
+  const local = useLocalAgent(() => 'missing-model');
+  localStorage.setItem('missing-model', JSON.stringify({ model: 'removed', effort: 'medium' }));
+  await local.connect();
+  expect(local.ready.value).toBe(false);
+  expect(local.model.value).toBe('removed');
+  expect(local.models.value).toHaveLength(2);
+  await expect(local.chat([], localCode)).rejects.toThrow('重新连接');
+  expect(bridge.requests).not.toContain('chat');
+  local.model.value = 'initial';
+  expect(local.ready.value).toBe(true);
+  local.disconnect();
+});

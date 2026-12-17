@@ -30,7 +30,8 @@ beforeEach(() => {
     {
       providerCode: 'deepseek',
       providerName: 'DeepSeek',
-      modelAliases: ['default'],
+      defaultModelAlias: 'default',
+      modelAliases: [{ alias: 'default', providerModelId: 'test-model' }],
     },
   ]);
   HTMLElement.prototype.scrollTo = vi.fn();
@@ -76,14 +77,16 @@ describe('网页AI助手状态', () => {
         {
           providerCode: 'openai',
           providerName: 'OpenAI',
-          modelAliases: ['default'],
+          defaultModelAlias: 'default',
+          modelAliases: [{ alias: 'default', providerModelId: 'test-model' }],
         },
       ])
       .mockResolvedValueOnce([
         {
           providerCode: 'deepseek',
           providerName: 'DeepSeek',
-          modelAliases: ['default'],
+          defaultModelAlias: 'default',
+          modelAliases: [{ alias: 'default', providerModelId: 'test-model' }],
         },
       ]);
     const wrapper = mount(AgentPanel, {
@@ -105,7 +108,7 @@ describe('网页AI助手状态', () => {
         wrapper.get('select[aria-label="选择模型"]')
           .element as HTMLSelectElement
       ).value,
-    ).toBe('openai');
+    ).toBe(JSON.stringify(['openai', 'default', 'test-model']));
     expect(wrapper.text()).toContain('所选模型在当前范围不可用');
     await wrapper.get('textarea').setValue('你好');
     expect(
@@ -221,11 +224,26 @@ describe('网页AI助手状态', () => {
   it('租户或域范围变化后清除旧供应商并自动选择新范围可用项', async () => {
     mocks.loadProviders
       .mockResolvedValueOnce([
-        { providerCode: 'a', providerName: 'A', modelAliases: [] },
-        { providerCode: 'b', providerName: 'B', modelAliases: [] },
+        {
+          providerCode: 'a',
+          providerName: 'A',
+          defaultModelAlias: 'default',
+          modelAliases: [{ alias: 'default', providerModelId: 'test-model' }],
+        },
+        {
+          providerCode: 'b',
+          providerName: 'B',
+          defaultModelAlias: 'default',
+          modelAliases: [{ alias: 'default', providerModelId: 'test-model' }],
+        },
       ])
       .mockResolvedValueOnce([
-        { providerCode: 'c', providerName: 'C', modelAliases: [] },
+        {
+          providerCode: 'c',
+          providerName: 'C',
+          defaultModelAlias: 'default',
+          modelAliases: [{ alias: 'default', providerModelId: 'test-model' }],
+        },
       ]);
     const wrapper = mount(AgentPanel, {
       props: {
@@ -237,8 +255,10 @@ describe('网页AI助手状态', () => {
     await flushPromises();
     await wrapper.find('.agent-launcher').trigger('click');
     const selector = wrapper.find('select');
-    expect((selector.element as HTMLSelectElement).value).toBe('a');
-    await selector.setValue('b');
+    expect((selector.element as HTMLSelectElement).value).toBe(
+      JSON.stringify(['a', 'default', 'test-model']),
+    );
+    await selector.setValue(JSON.stringify(['b', 'default', 'test-model']));
     const previousSignal = mocks.loadProviders.mock
       .calls[0]?.[0] as AbortSignal;
     expect(previousSignal.aborted).toBe(false);
@@ -248,7 +268,7 @@ describe('网页AI助手状态', () => {
     expect(mocks.loadProviders).toHaveBeenCalledTimes(2);
     await wrapper.find('.agent-launcher').trigger('click');
     expect((wrapper.find('select').element as HTMLSelectElement).value).toBe(
-      'c',
+      JSON.stringify(['c', 'default', 'test-model']),
     );
     expect(wrapper.text()).not.toContain('B');
   });
@@ -384,5 +404,53 @@ it('从会话更多菜单重命名，模型选择保持按需展开', async () =
   expect(wrapper.get('.thread-title').text()).toBe('新标题');
   await wrapper.get('[aria-label="关闭会话列表"]').trigger('click');
   expect(wrapper.get('.session-list').classes()).not.toContain('revealed');
+  wrapper.unmount();
+});
+
+it('供应商分组搜索和切换，同一会话保留上下文，新会话沿用，旧会话恢复原选择', async () => {
+  const directory = ['deepseek', 'openai'].map((providerCode) => ({
+    providerCode,
+    providerName: providerCode,
+    defaultModelAlias: '日常',
+    modelAliases: [
+      { alias: '深度', providerModelId: providerCode + '-pro' },
+      { alias: '日常', providerModelId: providerCode + '-fast' },
+    ],
+  }));
+  mocks.loadProviders.mockResolvedValue(directory);
+  mocks.runTurn.mockResolvedValue({
+    message: { role: 'Assistant', content: '已收到' },
+  });
+  const wrapper = mount(AgentPanel, {
+    attachTo: document.body,
+    props: { userId: 'scope-a', accessToken: 'local' },
+  });
+  await flushPromises();
+  await wrapper.get('.agent-launcher').trigger('click');
+  const pick = wrapper.get('select[aria-label="选择模型"]');
+  expect(pick.findAll('optgroup')).toHaveLength(3);
+  expect(wrapper.get('.model-trigger').text()).toContain('日常');
+  await wrapper.get('[aria-label="搜索模型"]').setValue('deepseek-PRO');
+  expect(pick.findAll('option')).toHaveLength(1);
+  await pick.setValue(JSON.stringify(['deepseek', '深度', 'deepseek-pro']));
+  await submit(wrapper, '会话一');
+  expect(mocks.runTurn.mock.calls.at(-1)?.[9].choice).toMatchObject({
+    modelId: 'deepseek-pro',
+  });
+  await pick.setValue(JSON.stringify(['openai', '深度', 'openai-pro']));
+  expect(wrapper.text()).toContain('已收到');
+  await submit(wrapper, '继续');
+  expect(mocks.runTurn.mock.calls.at(-1)?.[0]).toHaveLength(4);
+  await wrapper.get('[aria-label="新建会话"]').trigger('click');
+  await submit(wrapper, '会话二');
+  expect(mocks.runTurn.mock.calls.at(-1)?.[9].choice).toMatchObject({
+    modelId: 'openai-pro',
+  });
+  await pick.setValue(JSON.stringify(['deepseek', '日常', 'deepseek-fast']));
+  await wrapper.get('[aria-label="会话一"]').trigger('click');
+  expect((pick.element as HTMLSelectElement).value).toBe(
+    JSON.stringify(['openai', '深度', 'openai-pro']),
+  );
+  expect(wrapper.get('.agent-messages').text()).not.toContain('会话二');
   wrapper.unmount();
 });
