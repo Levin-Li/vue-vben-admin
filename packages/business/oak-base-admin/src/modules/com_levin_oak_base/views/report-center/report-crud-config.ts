@@ -53,19 +53,20 @@ export function createReportCrudConfig(
     defaultQuery: { pageIndex: 1, pageSize: 10 },
     loadEditRecord: async (record) => adapter.retrieve!({ reportId: record.reportId }),
     briefFields: { create: ['tenantId', 'orgId'] },
+    searchCollapsedCount: 3,
     fields: [
       // 生成标识（含集合）、菜单标识用于内部定位，版本用于流程与并发控制；均不作为普通查询条件。
       // 创建者、排序代码、启用、可编辑和备注是继承基础字段，本页按审核及上线状态管理，不单独查询。
       { key: 'id', label: '报表标识', form: false, table: false, detail: false },
       { key: 'reportId', label: '报表标识', form: false, table: false },
       { key: 'tenantId', label: '所属租户', type: 'select', disabledOnEdit: true, table: false, search: true,
-        searchOrder: -200, loadOptions: loadTenantOptions, remoteSearch: true, visibleForPlatformUser: true },
+        searchOrder: -300, loadOptions: loadTenantOptions, remoteSearch: true, visibleForPlatformUser: true },
       { key: '__tenant', label: '所属租户', type: 'tenant', form: false, detail: false, table: true, fixed: 'left', width: 180,
         tableValue: (record) => record.tenantId, visibleForPlatformUser: true, sortable: false },
       { key: 'orgId', label: '所属组织', type: 'org-tree-select', disabledOnEdit: true, table: true, fixed: 'left', width: 150, tenantDependent: true, sortable: false,
         ...(options.siteTenantView ? { placeholder: '留空使用当前站点组织' } : {}) },
       { key: 'orgIdList', label: '所属组织', type: 'org-tree-select', multiple: true, form: false, table: false, detail: false,
-        search: true, searchOrder: -190, tenantDependent: true, orgCheckStrictly: true } as CrudFieldConfig & { orgCheckStrictly: boolean },
+        search: true, searchOrder: -200, tenantDependent: true, orgCheckStrictly: true } as CrudFieldConfig & { orgCheckStrictly: boolean },
       { key: 'name', label: '报表名称', required: true, maxLength: 128, search: true, searchOrder: -100, table: true },
       { key: 'menuId', label: '菜单标识', form: false, table: false, detail: false },
       { key: 'definitionVersion', label: '草稿版本', type: 'number', form: false, table: true },

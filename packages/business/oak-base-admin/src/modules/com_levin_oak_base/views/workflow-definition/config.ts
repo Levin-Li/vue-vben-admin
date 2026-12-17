@@ -79,12 +79,15 @@ export function createWorkflowDefinitionCrudConfig(options: {
     listOperations: [
       { key: 'workflow:create', label: '新建流程', placement: 'left' },
     ],
+    // 收起查询时保留范围、名称及适用的非自动编号入口；用户布局仍优先。
+    searchCollapsedCount: 3,
     fields: [
       {
         key: 'containsName',
         label: '流程名称',
         placeholder: '按流程名称查询',
         search: true,
+        searchOrder: -100,
         table: false,
         form: false,
         detail: false,
@@ -108,6 +111,7 @@ export function createWorkflowDefinitionCrudConfig(options: {
         loadOptions: tenantOptionsLoader,
         remoteSearch: true,
         search: true,
+        searchOrder: -300,
         table: false,
         form: false,
         detail: false,
@@ -118,6 +122,7 @@ export function createWorkflowDefinitionCrudConfig(options: {
         label: '归属组织',
         type: 'org-tree-select',
         search: true,
+        searchOrder: -200,
         table: true,
         tableValue: (record) => record.orgName || record.orgId,
         form: false,

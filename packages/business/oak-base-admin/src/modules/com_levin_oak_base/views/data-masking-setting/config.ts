@@ -75,6 +75,7 @@ export const dataMaskingSettingPageCrudConfig: CrudPageConfig = {
       loadOptions: tenantOptionsLoader,
       remoteSearch: true,
       search: true,
+      searchOrder: -300,
       type: 'select',
       visibleForPlatformUser: true,
     },
@@ -101,7 +102,13 @@ export const dataMaskingSettingPageCrudConfig: CrudPageConfig = {
       table: true,
       width: 180,
     },
-    { key: 'containsName', label: '名称', form: false, search: true },
+    {
+      key: 'containsName',
+      label: '名称',
+      form: false,
+      search: true,
+      searchOrder: -100,
+    },
     { key: 'domain', label: '域名', form: false, search: true },
     {
       key: 'orgCategory',

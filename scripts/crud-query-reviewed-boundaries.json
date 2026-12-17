@@ -1,0 +1,224 @@
+{
+  "ReportDefinition": {
+    "config": "report-crud-config.ts",
+    "contract": ["name"],
+    "reason": "报表管理采用独立 ListReports，名称为精确条件，记录主键由服务端生成。",
+    "proof": [
+      {
+        "file": "../../services/src/main/java/com/levin/oak/base/biz/bo/reportcenter/ReportManagementRequests.java",
+        "contains": "private String name;"
+      },
+      {
+        "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-center/report-crud-config.ts",
+        "contains": "key: 'name'"
+      }
+    ]
+  },
+  "ReportDataSource": {
+    "config": "crud-config.ts",
+    "contract": ["name"],
+    "reason": "数据源独立 Search 与控制器允许字段均只开放 name。",
+    "proof": [
+      {
+        "file": "../../admin-api/src/main/java/com/levin/oak/base/controller/BizReportDataSourceController.java",
+        "contains": "\"name\", \"databaseType\""
+      },
+      {
+        "file": "../../services/src/main/java/com/levin/oak/base/biz/bo/reportcenter/ReportDataSourceDtos.java",
+        "contains": "private String name;"
+      }
+    ]
+  },
+  "ReportDataset": {
+    "config": "index.vue",
+    "contract": ["name"],
+    "reason": "共享数据集独立 ListRequest 使用 name 精确条件。",
+    "proof": [
+      {
+        "file": "../../services/src/main/java/com/levin/oak/base/biz/bo/reportcenter/ReportSharedDatasetDtos.java",
+        "contains": "private String name;"
+      },
+      {
+        "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-shared-dataset/index.vue",
+        "contains": "'name'"
+      }
+    ]
+  },
+  "DomainDataDynamicModel": {
+    "config": "definition-crud-adapter.ts",
+    "contract": ["key", "name", "title"],
+    "reason": "动态模型定义使用 queryModels；编号由 newModelKey 自动产生，按已声明 key 业务查询保留。",
+    "proof": [
+      {
+        "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/domain-data-dynamic-model/definition-crud-adapter.ts",
+        "contains": "'key',"
+      },
+      {
+        "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/domain-data-dynamic-model/definition-crud-adapter.ts",
+        "contains": "dataModelService"
+      }
+    ],
+    "primary": ["name"]
+  },
+  "OrgUser": {
+    "config": "../user/config.ts",
+    "model": "services/src/main/java/com/levin/oak/base/services/user/req/QueryUserReq.java",
+    "reason": "组织与用户内嵌页复用 userPageCrudConfig；组织适配不移除名称查询。"
+  },
+  "WorkflowInstance": {
+    "model": "services/src/main/java/com/levin/oak/base/biz/bo/workflowruntime/WorkflowManagementQuery.java",
+    "primary": ["keyword"],
+    "reason": "keyword 同时匹配授权流程名称、业务标题和实例标识，接口不接受 name/id 参数。"
+  },
+  "OnlineCodeGen": {
+    "reason": "ControllerInfo 为受控目录查询，name/id 在后台对完整有界目录过滤后分页；不是持久化实体自动主键。"
+  },
+  "Nation": {
+    "primary": ["cnName", "enName"],
+    "reason": "国家采用中文名、英文名查询，不存在统一 name 参数。"
+  },
+  "MyTickets": {
+    "standalone": true,
+    "primary": ["title"],
+    "reason": "两个工作台复用标题查询控件，服务端同一 Criteria 同时用于计数和分页。",
+    "proof": [
+      {
+        "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/ticket-workbench/workbench.vue",
+        "contains": "aria-label=\"工单标题查询\""
+      },
+      {
+        "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/ticket-workbench/workbench.vue",
+        "contains": "title: titleFilter.value || undefined"
+      },
+      {
+        "file": "../../services-impl/src/main/java/com/levin/oak/base/biz/BizTicketServiceImpl.java",
+        "contains": "filter.getTitle()"
+      }
+    ]
+  },
+  "MyHandlingTickets": {
+    "standalone": true,
+    "primary": ["title"],
+    "reason": "两个工作台复用标题查询控件，服务端同一 Criteria 同时用于计数和分页。",
+    "proof": [
+      {
+        "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/ticket-workbench/workbench.vue",
+        "contains": "aria-label=\"工单标题查询\""
+      },
+      {
+        "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/ticket-workbench/workbench.vue",
+        "contains": "title: titleFilter.value || undefined"
+      },
+      {
+        "file": "../../services-impl/src/main/java/com/levin/oak/base/biz/BizTicketServiceImpl.java",
+        "contains": "filter.getTitle()"
+      }
+    ]
+  },
+  "AdministrativeAreaDemo": {
+    "notApplicable": "常用组件示例，不是实体管理列表，组件选项搜索沿用各组件契约。",
+    "proof": [
+      {
+        "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/dev/TestDemo.vue",
+        "contains": "<template>"
+      }
+    ]
+  },
+  "RuntimeSchemaFormDemo": {
+    "notApplicable": "Schema 表单组件示例，无管理列表查询接口。",
+    "proof": [
+      {
+        "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/dev/RuntimeSchemaFormDemo.vue",
+        "contains": "<template>"
+      }
+    ]
+  },
+  "DailyAccessStat": {
+    "notApplicable": "时间范围访问统计，top20/overview 未声明记录名称或主键筛选。",
+    "proof": [
+      {
+        "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/daily-access-stat/index.vue",
+        "contains": "dailyAccessStatService.overview"
+      }
+    ]
+  },
+  "MyMessages": {
+    "notApplicable": "本人消息消费工作台按未读及分页读取，使用的 list 不声明名称条件；消息标识仅供已授权动作定位。",
+    "proof": [
+      {
+        "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/my-messages/index.vue",
+        "contains": "unreadOnly: activeFilter.value"
+      }
+    ]
+  },
+  "MySetting": {
+    "notApplicable": "个人设置内容编辑目录，复用设置值表单，不是设置元数据维护列表；元数据管理在 user-setting 逐项核对。",
+    "proof": [
+      {
+        "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/my-setting/index.vue",
+        "contains": ":service=\"userPersonalSettingService\""
+      }
+    ]
+  },
+  "MyWorkflow": {
+    "notApplicable": "本人待办办理工作台，任务定位及可用过滤由独立运行接口提供，不使用实体默认 Query DTO。",
+    "proof": [
+      {
+        "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/my-workflow/index.vue",
+        "contains": "workflowRuntimeService"
+      }
+    ]
+  },
+  "PaymentSimulationWorkbench": {
+    "notApplicable": "按支付业务标识执行模拟动作和查询结果，不是支付记录管理列表；订单管理页另行核对。",
+    "proof": [
+      {
+        "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/payment-simulation-workbench/index.vue",
+        "contains": "paymentSimulationWorkbenchService"
+      }
+    ]
+  },
+  "SettingForTenant": {
+    "notApplicable": "按分类和分组编辑配置值的专用目录，非设置元数据 CRUD；元数据名称查询由 setting 管理页提供。",
+    "proof": [
+      {
+        "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/setting-for-tenant/index.vue",
+        "contains": "resetDraftState(settings.value)"
+      }
+    ]
+  },
+  "TenantPluginSetting": {
+    "notApplicable": "逐供应商配置值编辑目录，不提供插件元数据列表筛选；服务插件及设置 CRUD 在独立页面核对。",
+    "proof": [
+      {
+        "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/tenant-plugin-setting/index.vue",
+        "contains": "filterServiceProviderOption"
+      }
+    ]
+  },
+  "WorkflowStart": {
+    "notApplicable": "业务单据关联的发起流程表单，流程和业务候选使用运行接口的授权选择器，不是定义管理列表。",
+    "proof": [
+      {
+        "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/workflow-start/index.vue",
+        "contains": ":service=\"workflowRuntimeService\""
+      }
+    ]
+  },
+  "I18nRes": {
+    "primary": ["containsLabel"],
+    "reason": "国际化资源主文本是 label，查询优先 containsLabel。"
+  },
+  "Inbox": {
+    "primary": ["subject"],
+    "reason": "收件箱主题仅支持 subject，采用真实接口的主题查询。"
+  },
+  "LegalSubject": {
+    "primary": ["containsSubjectName"],
+    "reason": "法律主体名称采用 containsSubjectName，身份编号属于独立业务字段。"
+  },
+  "SocialUser": {
+    "primary": ["nickname"],
+    "reason": "社交用户名称使用昵称条件，平台 openId 是独立账号标识。"
+  }
+}

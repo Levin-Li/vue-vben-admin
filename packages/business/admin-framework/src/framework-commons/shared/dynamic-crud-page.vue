@@ -724,7 +724,7 @@ const displayEditorConfig = computed(() =>
   resolveCrudPageDisplayDefaults(displayRem.value, props.config.defaultQueryAutoSearch, 'rem'),
 );
 const pageDisplayConfig = computed(() =>
-  runtimeDisplaySizes(displayEditorConfig.value, effectiveFontSize.value),
+  reactive(runtimeDisplaySizes(displayEditorConfig.value, effectiveFontSize.value)),
 );
 // 服务端页面设置覆盖当前标签的缓存资格；缺省仍沿用路由开发时声明。
 watch(
@@ -6392,6 +6392,7 @@ async function handleSubmit() {
 }
 
 function resetSearch() {
+  clearSingleTextQueryAutoSearchTimer();
   suppressAutoSearch = true;
   for (const field of submittableSearchFields.value)
     searchState[field.key] = undefined;
@@ -6410,8 +6411,7 @@ function resetSearch() {
   for (const field of searchFields.value)
     void hydrateInitialChoiceValue(field, searchState);
 
-  resetCursorPage();
-  if (!cursorMode.value && !props.config.initialQuery) void loadList();
+  // 重置只恢复查询条件，保留当前页；下一次显式查询再回到首页。
   void nextTick(() => {
     suppressAutoSearch = false;
   });
@@ -11143,16 +11143,18 @@ watch(
       </span>
     </div>
 
-    <Image
-      :preview="{
-        visible: uploadPreviewOpen,
-        onVisibleChange: (visible: boolean) => {
-          uploadPreviewOpen = visible;
-        },
-      }"
-      :src="uploadPreviewUrl"
-      class="hidden"
-    />
+    <!-- 隐藏预览触发器外框，避免挤占列表高度。 -->
+    <div hidden>
+      <Image
+        :preview="{
+          visible: uploadPreviewOpen,
+          onVisibleChange: (visible: boolean) => {
+            uploadPreviewOpen = visible;
+          },
+        }"
+        :src="uploadPreviewUrl"
+      />
+    </div>
 
     <PageDisplaySettingsDrawerV2
       v-if="pageDisplaySettingCode && canManagePageDisplaySettings && pageDisplaySettingsOpen"

@@ -173,6 +173,7 @@ export const noticePageCrudConfig: CrudPageConfig = {
       loadOptions: tenantOptionsLoader,
       remoteSearch: true,
       search: true,
+      searchOrder: -300,
       type: 'select',
       visibleForPlatformUser: true,
       layoutGroup: 'basic',
@@ -208,6 +209,7 @@ export const noticePageCrudConfig: CrudPageConfig = {
       label: '名称',
       form: false,
       search: true,
+      searchOrder: -100,
     },
     {
       key: 'name',

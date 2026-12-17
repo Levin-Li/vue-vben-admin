@@ -26,6 +26,8 @@ export const nationPageCrudConfig: CrudPageConfig = {
     pageIndex: 1,
     pageSize: 10,
   },
+  // 收起查询时保留范围、名称及适用的非自动编号入口；用户布局仍优先。
+  searchCollapsedCount: 3,
   fields: [
     {
       key: 'id',
@@ -37,6 +39,7 @@ export const nationPageCrudConfig: CrudPageConfig = {
       fixed: 'left',
       required: true,
       search: true,
+      searchOrder: -90,
       showIdOnCreate: true,
       table: true,
       width: 120,
@@ -47,6 +50,7 @@ export const nationPageCrudConfig: CrudPageConfig = {
       layoutGroup: 'basic',
       layoutOrder: 20,
       search: true,
+      searchOrder: -100,
       table: true,
       width: 140,
     },
@@ -56,6 +60,7 @@ export const nationPageCrudConfig: CrudPageConfig = {
       layoutGroup: 'basic',
       layoutOrder: 30,
       search: true,
+      searchOrder: -99,
       table: true,
       width: 180,
     },

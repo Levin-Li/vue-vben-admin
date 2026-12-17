@@ -1,26 +1,21 @@
 <script lang="ts" setup>
-import { notifyApiErrorOnce } from '@levin/admin-framework/framework-commons/app/api';
 import type { ProviderOnboardingGuidance } from '../provider-onboarding-guidance';
 import type { ProviderSelectionModes } from '../provider-selection-mode';
 
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 
 import { useUserStore } from '@vben/runtime/stores';
 
-import { isPlatformUser } from '@levin/admin-framework/framework-commons/shared/user-identity';
+import { usePermission } from '@levin/admin-framework';
+import { notifyApiErrorOnce } from '@levin/admin-framework/framework-commons/app/api';
 import {
-  Button,
-  Input,
-  InputNumber,
-  message,
-  Modal,
-  Select,
-  Switch,
-} from 'ant-design-vue';
+  isPlatformUser,
+  isSuperAdminUser,
+} from '@levin/admin-framework/framework-commons/shared/user-identity';
+import { Input, InputNumber, Select, Switch } from 'ant-design-vue';
 
 import { servicePluginService } from '../../api/service-plugin-service';
 import { servicePluginSettingService } from '../../api/service-plugin-setting-service';
-import CrudPage from '../crud-page.vue';
 import {
   buildProviderConfigurationUpdate,
   prepareProviderSettingSubmit,
@@ -37,7 +32,7 @@ import {
   filterServiceProviderOption,
   resolveServiceProviderName,
 } from '../service-provider-display-name';
-import SettingValueContentField from '../setting-value-content-field.vue';
+import SettingCrudPage from '../setting-crud-page.vue';
 import { servicePluginSettingPageCrudConfig } from './config';
 import { filterServicePluginOption } from './plugin-option-search';
 
@@ -77,16 +72,8 @@ const plugins = ref<ServicePluginRecord[]>([]);
 const pluginsLoading = ref(false);
 const providerSelectionModes = ref<ProviderSelectionModes>({});
 const modesReady = ref(false);
-const providerConfigOpen = ref(false);
-const providerConfigSaving = ref(false);
-const editingSetting = ref<ServicePluginSettingRecord>();
-const editingProviderCode = ref<string>();
-const providerConfigFormState = reactive<Record<string, any>>({
-  editor: 'json',
-  valueContent: {},
-  valueType: 'Json',
-});
-const reloadSettings = ref<(() => Promise<void> | void) | undefined>();
+const permission = usePermission();
+const userStore = useUserStore();
 
 function normalizeText(value: unknown) {
   return String(value ?? '').trim();
@@ -191,94 +178,53 @@ function getProviderConfigurationStatus(record: ServicePluginSettingRecord) {
   );
 }
 
-const editingProvider = computed(() => {
-  const record = editingSetting.value;
-  if (!record) {
-    return undefined;
-  }
-
+function currentProvider(record: ServicePluginSettingRecord) {
   return getPlugin(record)?.providerList?.find(
-    (provider) => provider.code === editingProviderCode.value,
+    (item) => item.code === record.servicePluginProviderCode,
   );
-});
-const providerConfigTitle = computed(() => {
-  const record = editingSetting.value;
-  return record
-    ? `配置编辑 - ${getPluginName(record)} / ${editingProvider.value ? resolveServiceProviderName(editingProvider.value) : editingProviderCode.value || '-'}`
-    : '配置编辑';
-});
-function cloneJsonValue(value: any): Record<string, any> {
-  if (value === undefined || value === null || value === '') {
-    return {};
-  }
-
-  // 配置表单可持有 Vue reactive proxy，按 JSON 请求语义克隆。
-  // eslint-disable-next-line unicorn/prefer-structured-clone
-  return JSON.parse(JSON.stringify(value));
 }
 
-function openProviderConfig(
-  record: ServicePluginSettingRecord,
-  reload?: () => Promise<void> | void,
-) {
-  const mode = getMode(record.servicePluginId);
-  if (!modesReady.value || !mode) {
-    message.warning('供应商选择模式未加载，暂不能编辑配置');
-    return;
-  }
-  const providerCode = record.servicePluginProviderCode;
-  if (!providerCode) {
-    message.warning('请先在设置中选择供应商');
-    return;
-  }
-  editingSetting.value = record;
-  editingProviderCode.value = providerCode;
-  providerConfigFormState.editor =
-    editingProvider.value?.configEditor?.trim() || 'json';
-  providerConfigFormState.id = `${record.id}:${providerCode}`;
-  providerConfigFormState.name = providerConfigTitle.value;
-  providerConfigFormState.valueContent = cloneJsonValue(
-    record.value?.[providerCode],
-  );
-  reloadSettings.value = reload;
-  providerConfigOpen.value = true;
-}
-
-async function saveProviderConfig() {
-  const record = editingSetting.value;
-  const providerCode = editingProviderCode.value;
-
-  if (
-    !record?.id ||
-    !providerCode ||
-    !modesReady.value ||
-    !getMode(record.servicePluginId)
-  ) {
-    return;
-  }
-
-  providerConfigSaving.value = true;
-
-  try {
-    // 平台主体携带记录实际租户，租户主体由服务端注入范围。
-    await servicePluginSettingService.update(
-      buildProviderConfigurationUpdate(
-        record,
-        providerCode,
-        cloneJsonValue(providerConfigFormState.valueContent),
-        isPlatformUser(useUserStore().userInfo),
-      ),
+// 仅编辑当前供应商配置，普通编辑与值更新使用独立载荷。
+const valueAdapter = {
+  allowed(record: Record<string, any>, edit: boolean) {
+    if (
+      !record.id ||
+      !record.servicePluginProviderCode ||
+      !Object.hasOwn(record, 'value') ||
+      !permission.canCall(servicePluginSettingService, 'retrieve')
+    )
+      return false;
+    if (!edit) return true;
+    return (
+      permission.canCall(servicePluginSettingService, 'update') &&
+      (record.editable === true || isSuperAdminUser(userStore.userInfo)) &&
+      Number.isInteger(record.optimisticLock) &&
+      modesReady.value &&
+      Boolean(getMode(record.servicePluginId)) &&
+      Boolean(currentProvider(record))
     );
-    message.success('供应商配置已保存');
-    providerConfigOpen.value = false;
-    await reloadSettings.value?.();
-  } catch (error) {
-    console.error(error);
-    notifyApiErrorOnce(error);
-  } finally {
-    providerConfigSaving.value = false;
-  }
-}
+  },
+  prepare(record: Record<string, any>) {
+    const code = record.servicePluginProviderCode;
+    return {
+      id: record.id,
+      name: `${getPluginName(record)} / ${getProviderName(record)}`,
+      editor: currentProvider(record)?.configEditor?.trim() || 'json',
+      valueType: 'Json',
+      // Vue 代理不能直接 structuredClone，按配置的 JSON 传输格式复制。
+      // eslint-disable-next-line unicorn/prefer-structured-clone
+      valueContent: JSON.parse(JSON.stringify(record.value?.[code] ?? {})),
+    };
+  },
+  payload(record: Record<string, any>, value: unknown) {
+    return buildProviderConfigurationUpdate(
+      record,
+      record.servicePluginProviderCode,
+      value,
+      isPlatformUser(userStore.userInfo),
+    );
+  },
+};
 
 function handlePluginChange(formState: Record<string, any>, pluginId?: string) {
   formState.servicePluginId = pluginId;
@@ -328,201 +274,169 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="service-plugin-setting-page">
-    <CrudPage :config="guardedCrudConfig">
-      <template #search-field-servicePluginId="{ searchState }">
-        <Select
-          :filter-option="filterServicePluginOption"
-          :loading="pluginsLoading"
-          :options="pluginOptions"
-          :value="searchState.servicePluginId"
-          allow-clear
-          class="w-full"
-          placeholder="请选择服务插件"
-          show-search
-          @update:value="
-            handlePluginChange(
-              searchState,
-              typeof $event === 'string' ? $event : undefined,
-            )
-          "
-        />
-      </template>
+  <SettingCrudPage :config="guardedCrudConfig" :value-adapter="valueAdapter">
+    <template #search-field-servicePluginId="{ searchState }">
+      <Select
+        :filter-option="filterServicePluginOption"
+        :loading="pluginsLoading"
+        :options="pluginOptions"
+        :value="searchState.servicePluginId"
+        allow-clear
+        class="w-full"
+        placeholder="请选择服务插件"
+        show-search
+        @update:value="
+          handlePluginChange(
+            searchState,
+            typeof $event === 'string' ? $event : undefined,
+          )
+        "
+      />
+    </template>
 
-      <template #form-field-servicePluginId="{ editingRecord, formState }">
+    <template #form-field-servicePluginId="{ editingRecord, formState }">
+      <Select
+        :disabled="Boolean(editingRecord?.id)"
+        :filter-option="filterServicePluginOption"
+        :loading="pluginsLoading"
+        :options="pluginOptions"
+        :value="formState.servicePluginId"
+        allow-clear
+        class="w-full"
+        placeholder="请选择服务插件"
+        show-search
+        @update:value="
+          handlePluginChange(
+            formState,
+            typeof $event === 'string' ? $event : undefined,
+          )
+        "
+      />
+    </template>
+
+    <template #search-field-servicePluginProviderCode="{ searchState }">
+      <Select
+        :disabled="!searchState.servicePluginId"
+        :filter-option="filterServiceProviderOption"
+        :options="getProviderOptions(searchState)"
+        :value="searchState.servicePluginProviderCode"
+        allow-clear
+        class="w-full"
+        placeholder="请先选择服务插件"
+        show-search
+        @update:value="searchState.servicePluginProviderCode = $event"
+      />
+    </template>
+
+    <template
+      #form-field-servicePluginProviderCode="{ editingRecord, formState }"
+    >
+      <div class="space-y-1">
         <Select
-          :disabled="Boolean(editingRecord?.id)"
-          :filter-option="filterServicePluginOption"
-          :loading="pluginsLoading"
-          :options="pluginOptions"
-          :value="formState.servicePluginId"
+          :disabled="
+            Boolean(editingRecord?.id) ||
+            !modesReady ||
+            !formState.servicePluginId
+          "
+          :filter-option="filterServiceProviderOption"
+          :options="getProviderOptions(formState)"
+          :value="formState.servicePluginProviderCode"
           allow-clear
           class="w-full"
-          placeholder="请选择服务插件"
+          placeholder="请先选择服务插件"
           show-search
           @update:value="
-            handlePluginChange(
+            handleProviderChange(
               formState,
               typeof $event === 'string' ? $event : undefined,
             )
           "
         />
-      </template>
-
-      <template #search-field-servicePluginProviderCode="{ searchState }">
-        <Select
-          :disabled="!searchState.servicePluginId"
-          :filter-option="filterServiceProviderOption"
-          :options="getProviderOptions(searchState)"
-          :value="searchState.servicePluginProviderCode"
-          allow-clear
-          class="w-full"
-          placeholder="请先选择服务插件"
-          show-search
-          @update:value="searchState.servicePluginProviderCode = $event"
-        />
-      </template>
-
-      <template
-        #form-field-servicePluginProviderCode="{ editingRecord, formState }"
-      >
-        <div class="space-y-1">
-          <Select
-            :disabled="
-              Boolean(editingRecord?.id) ||
-              !modesReady ||
-              !formState.servicePluginId
-            "
-            :filter-option="filterServiceProviderOption"
-            :options="getProviderOptions(formState)"
-            :value="formState.servicePluginProviderCode"
-            allow-clear
-            class="w-full"
-            placeholder="请先选择服务插件"
-            show-search
-            @update:value="
-              handleProviderChange(
-                formState,
-                typeof $event === 'string' ? $event : undefined,
-              )
-            "
-          />
-          <p class="text-muted-foreground text-xs">
-            每个供应商单独创建一条设置；新增默认停用，完成配置后再启用。
-          </p>
-        </div>
-      </template>
-
-      <template
-        #form-field-servicePluginProviderInstanceCode="{
-          editingRecord,
-          formState,
-        }"
-      >
-        <Input
-          v-if="
-            editingRecord?.id ||
-            !allowsProviderInstances(
-              formState.servicePluginId,
-              formState.servicePluginProviderCode,
-            )
-          "
-          :value="formState.servicePluginProviderInstanceCode || 'default'"
-          disabled
-        />
-        <Input
-          v-else
-          v-model:value="formState.servicePluginProviderInstanceCode"
-          placeholder="例如 account-a"
-        />
-      </template>
-
-      <template #form-field-usageWeight="{ formState }">
-        <div class="space-y-1">
-          <InputNumber
-            v-model:value="formState.usageWeight"
-            :disabled="
-              getMode(formState.servicePluginId) !== 'MULTI_ACTIVE_BALANCED'
-            "
-            :min="1"
-            :precision="0"
-            class="w-full"
-          />
-          <p class="text-muted-foreground text-xs">
-            权重为相对值，默认 1；均衡模式按使用次数与权重自动分配。
-          </p>
-        </div>
-      </template>
-
-      <template #table-cell-servicePluginId="{ record }">
-        {{ getPluginName(record) }}
-      </template>
-
-      <template #table-cell-servicePluginProviderCode="{ record }">
-        <div>{{ getProviderName(record) }}</div>
-        <div v-if="isMultiChoice(record)" class="text-muted-foreground text-xs">
-          {{ getProviderConfigurationStatus(record) }}
-        </div>
-      </template>
-
-      <template #row-actions="{ record, reload }">
-        <Button
-          :disabled="
-            !modesReady ||
-            !getMode(record.servicePluginId) ||
-            !record.servicePluginProviderCode
-          "
-          size="small"
-          type="link"
-          @click="openProviderConfig(record, reload)"
-        >
-          编辑供应商配置
-        </Button>
-      </template>
-    </CrudPage>
-  </div>
-
-  <Modal
-    v-model:open="providerConfigOpen"
-    :body-style="{ maxHeight: 'calc(100vh - 11.25rem)', overflowY: 'auto' }"
-    :confirm-loading="providerConfigSaving"
-    :mask-closable="false"
-    centered
-    destroy-on-close
-    ok-text="保存"
-    width="min(80vw, 70rem)"
-    @ok="saveProviderConfig"
-  >
-    <!-- 弹窗标题中的通用入口展示所选供应商的结构化配置指南。 -->
-    <template #title>
-      <div class="flex items-center justify-between gap-4 pr-8">
-        <span>{{ providerConfigTitle }}</span>
-        <ProviderGuidance
-          :guidance="editingProvider?.onboardingGuidance"
-          :provider-code="editingProviderCode"
-        />
+        <p class="text-muted-foreground text-xs">
+          每个供应商单独创建一条设置；新增默认停用，完成配置后再启用。
+        </p>
       </div>
     </template>
-    <div v-if="isMultiChoice(editingSetting)" class="mb-4 space-y-3">
-      <div class="flex items-center gap-2">
+
+    <template
+      #form-field-servicePluginProviderInstanceCode="{
+        editingRecord,
+        formState,
+      }"
+    >
+      <Input
+        v-if="
+          editingRecord?.id ||
+          !allowsProviderInstances(
+            formState.servicePluginId,
+            formState.servicePluginProviderCode,
+          )
+        "
+        :value="formState.servicePluginProviderInstanceCode || 'default'"
+        disabled
+      />
+      <Input
+        v-else
+        v-model:value="formState.servicePluginProviderInstanceCode"
+        placeholder="例如 account-a"
+      />
+    </template>
+
+    <template #form-field-usageWeight="{ formState }">
+      <div class="space-y-1">
+        <InputNumber
+          v-model:value="formState.usageWeight"
+          :disabled="
+            getMode(formState.servicePluginId) !== 'MULTI_ACTIVE_BALANCED'
+          "
+          :min="1"
+          :precision="0"
+          class="w-full"
+        />
+        <p class="text-muted-foreground text-xs">
+          权重为相对值，默认 1；均衡模式按使用次数与权重自动分配。
+        </p>
+      </div>
+    </template>
+
+    <template #table-cell-servicePluginId="{ record }">
+      {{ getPluginName(record) }}
+    </template>
+
+    <template #table-cell-servicePluginProviderCode="{ record }">
+      <div>{{ getProviderName(record) }}</div>
+      <div v-if="isMultiChoice(record)" class="text-muted-foreground text-xs">
+        {{ getProviderConfigurationStatus(record) }}
+      </div>
+    </template>
+
+    <template #value-header="{ record }">
+      <ProviderGuidance
+        :guidance="currentProvider(record)?.onboardingGuidance"
+        :provider-code="record.servicePluginProviderCode"
+      />
+    </template>
+    <template #value-options="{ record, state, readonly }">
+      <div
+        v-if="getMode(record.servicePluginId) === 'MULTI_CHOICE'"
+        class="flex items-center gap-2"
+      >
         <Switch
-          v-model:checked="providerConfigFormState.valueContent.enable"
-          :disabled="editingProvider?.disabled"
+          v-model:checked="state.valueContent.enable"
+          :disabled="readonly || currentProvider(record)?.disabled"
         />
         <span>{{
-          editingProvider?.disabled
+          currentProvider(record)?.disabled
             ? '目录禁用：当前供应商不可运行'
             : '启用当前供应商的登录与绑定'
         }}</span>
       </div>
-    </div>
-    <p v-else-if="editingSetting" class="mb-4 text-sm">
-      单选插件同一范围最多启用一个供应商设置。
-    </p>
-    <SettingValueContentField
-      :key="`${editingSetting?.id}:${editingProviderCode}`"
-      inline
-      :form-state="providerConfigFormState"
-    />
-  </Modal>
+      <p
+        v-else-if="getMode(record.servicePluginId) === 'SINGLE_ACTIVE'"
+        class="text-sm"
+      >
+        单选插件同一范围最多启用一个供应商设置。
+      </p>
+    </template>
+  </SettingCrudPage>
 </template>

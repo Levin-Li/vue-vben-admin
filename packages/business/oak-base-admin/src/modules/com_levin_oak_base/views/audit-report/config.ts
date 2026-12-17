@@ -28,11 +28,14 @@ export const auditReportPageCrudConfig: CrudPageConfig = {
   allowDelete: false,
   allowRetrieve: true,
   defaultQuery: { pageIndex: 1, pageSize: 10 },
+  // 收起查询时保留范围、名称及适用的非自动编号入口；用户布局仍优先。
+  searchCollapsedCount: 3,
   fields: [
     {
       key: 'containsTitle',
       label: '标题',
       search: true,
+      searchOrder: -100,
       form: false,
       detail: false,
     },
@@ -204,7 +207,7 @@ export const auditReportPageCrudConfig: CrudPageConfig = {
       layoutGroupTitle: '基础信息',
       layoutOrder: 5,
       search: true,
-      searchOrder: -20,
+      searchOrder: -300,
       type: 'select',
       loadOptions: tenantOptionsLoader,
       remoteSearch: true,
@@ -244,7 +247,7 @@ export const auditReportPageCrudConfig: CrudPageConfig = {
       form: false,
       multiple: true,
       search: true,
-      searchOrder: -10,
+      searchOrder: -200,
       tenantDependent: true,
       type: 'org-tree-select',
     },

@@ -3,7 +3,7 @@ import { designModalWidth } from '@levin/admin-framework/framework-commons/share
 import { isPlatformUser } from '@levin/admin-framework/framework-commons/shared/user-identity';
 import { computed, nextTick, onActivated, onDeactivated, onMounted, ref, watch } from 'vue';
 import { Button, Input, Modal, Space, message } from 'ant-design-vue';
-import { useRbacAccess } from '@levin/admin-framework/framework-commons/rbac-access';
+import { usePermission } from '@levin/admin-framework';
 import { getApiErrorMessage, notifyApiErrorOnce } from '@levin/admin-framework/framework-commons/app/api';
 import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
 import { useAccessStore, useUserStore } from '@vben/runtime/stores';
@@ -27,7 +27,7 @@ import type { CrudPageConfig } from '@levin/admin-framework/framework-commons/sh
 import { fixedCrudDataAttrTargets } from '../../api/standard-crud-data-attr-targets';
 import { OAK_BASE_API_MODULE } from '../../api/_module';
 
-const { hasPermission } = useRbacAccess();
+const { hasPermission, permissionContext } = usePermission();
 const access = useAccessStore();
 const user = useUserStore();
 const siteTenantViewAvailable = ref(false);
@@ -191,17 +191,18 @@ const crudConfig = computed<CrudPageConfig>(() => ({
   loadEditRecord: async (record) => service.draft(String(record.id), record.tenantId),
   briefFields: { create: ['tenantId', 'orgId'] },
   recordKey: 'id', title: '数据集管理', defaultQuery: { pageIndex: 1, pageSize: 20 },
+  searchCollapsedCount: 3,
   fields: [
     // 生成标识（含集合）用于内部定位，流程版本用于发布与并发控制，均不作为普通查询条件。
     // 创建者、排序代码、启用、可编辑和备注是继承基础字段，本页按审核及上线状态管理，不单独查询。
     { key: 'id', label: '数据集标识', form: false, table: false, detail: false },
-    { key: 'tenantId', label: '所属租户', type: 'select', disabledOnEdit: true, table: false, search: true, searchOrder: -200,
+    { key: 'tenantId', label: '所属租户', type: 'select', disabledOnEdit: true, table: false, search: true, searchOrder: -300,
       loadOptions: loadTenantOptions, remoteSearch: true, visibleForPlatformUser: true },
     { key: '__tenant', label: '所属租户', type: 'tenant', form: false, detail: false, table: true, fixed: 'left', width: 180,
       tableValue: (record) => record.tenantId, visibleForPlatformUser: true, sortable: false },
     { key: 'orgId', label: '所属组织', type: 'org-tree-select', disabledOnEdit: true, table: true, fixed: 'left', width: 150, sortable: false, tenantDependent: true },
     { key: 'orgIdList', label: '所属组织', type: 'org-tree-select', multiple: true, form: false, table: false, detail: false,
-      search: true, searchOrder: -190, orgCheckStrictly: true } as import('@levin/admin-framework/framework-commons/shared/types').CrudFieldConfig & { orgCheckStrictly: boolean },
+      search: true, searchOrder: -200, orgCheckStrictly: true } as import('@levin/admin-framework/framework-commons/shared/types').CrudFieldConfig & { orgCheckStrictly: boolean },
     { key: 'name', label: '数据集名称', required: true, maxLength: 128, table: true, search: true, searchOrder: -100, sortable: false },
     { key: 'draftReviewStatus', label: '审核状态', type: 'select', form: false, table: true, sortable: false,
       loadOptions: buildEnumOptionsLoader('com.levin.oak.base.entities.enums.SimpleFlowStatus') },
@@ -465,7 +466,7 @@ onActivated(() => {
 watch(reportTenantView, (site) => { if (inactive && !site) scopeUnavailable.value = false; }, { flush: 'sync' });
 watch(() => access.accessToken, () => { scopeUnavailable.value = false; resetReportTenantView(); }, { flush: 'sync' });
 watch(() => user.userInfo, () => { scopeUnavailable.value = false; resetReportTenantView(); }, { deep: true, flush: 'sync' });
-watch([() => access.accessToken, () => access.accessCodes, () => user.userInfo, () => globalOrgContextRevision.value, () => reportTenantViewRevision.value], () => {
+watch([() => access.accessToken, permissionContext, () => user.userInfo, () => globalOrgContextRevision.value, () => reportTenantViewRevision.value], () => {
   clearStaleState();
   if (!inactive) { void load(); void refreshViewCapability(); }
 }, { deep: true, flush: 'sync' });

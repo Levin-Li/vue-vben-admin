@@ -85,6 +85,9 @@ const createCategory = ref<string>();
 const categoryFilter = ref<string>();
 const categoryItems = ref<Array<{ code: string; name: string }>>([]);
 const tagOptions = ref<string[]>([]);
+// 标题查询复用服务端既有精确条件，与标签筛选独立保存。
+const titleFilterDraft = ref('');
+const titleFilter = ref('');
 const tagFilterDraft = ref('');
 const tagFilter = ref('');
 const editTagsOpen = ref(false);
@@ -242,6 +245,7 @@ async function refresh() {
       view: props.mode,
       pageIndex: pageIndex.value,
       pageSize: 20,
+      title: titleFilter.value || undefined,
       tag: tagFilter.value || undefined,
       category: categoryFilter.value,
     });
@@ -473,7 +477,8 @@ async function createTicket() {
   }
 }
 
-function applyTagFilter() {
+function applyListFilters() {
+  titleFilter.value = titleFilterDraft.value.trim();
   preserveCurrentDraft();
   closeScreenshot();
   expandedMessage.value = undefined;
@@ -839,11 +844,20 @@ watch(
       <Button :loading="loading" @click="refresh">刷新</Button>
       <Input.Search
         class="ticket-workbench__search"
+        v-model:value="titleFilterDraft"
+        placeholder="按标题查询"
+        aria-label="工单标题查询"
+        :maxlength="256"
+        enter-button="查询"
+        @search="applyListFilters"
+      />
+      <Input.Search
+        class="ticket-workbench__search"
         v-model:value="tagFilterDraft"
         placeholder="按标签筛选"
         :maxlength="32"
         enter-button="筛选"
-        @search="applyTagFilter"
+        @search="applyListFilters"
       />
       <Select
         :value="categoryFilter"

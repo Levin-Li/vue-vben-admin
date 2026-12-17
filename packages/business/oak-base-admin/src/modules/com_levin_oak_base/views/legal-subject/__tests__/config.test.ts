@@ -28,10 +28,12 @@ vi.mock('../../api-module', () => ({
 describe('法律主体管理页面', () => {
   it('通用扩展信息使用独立分组和 JSON 内容自描述编辑器', () => {
     const field = legalSubjectPageCrudConfig.fields.find(
-      (item) => item.key === 'extensionInfo',
+      (item) => item.key === 'exInfo',
     );
     expect(field).toMatchObject({
       jsonSchemaEditor: true,
+      jsonSchema: ':exInfoEditor',
+      jsonSchemaFallbackToEmbedded: true,
       jsonSchemaMode: 'popup',
       layoutGroup: 'extension',
       table: false,

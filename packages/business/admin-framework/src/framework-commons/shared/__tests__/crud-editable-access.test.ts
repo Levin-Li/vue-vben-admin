@@ -17,7 +17,7 @@ const editableField: CrudFieldConfig = {
 };
 
 describe('cRUD editable access', () => {
-  it('enables editable metadata in all four standard CRUD views', () => {
+  it('keeps editable query opt-in while retaining the other CRUD views', () => {
     const fields = resolveEditableCrudFields([
       { key: 'name', label: '名称' },
       { ...editableField, form: false, search: false, table: false },
@@ -28,12 +28,14 @@ describe('cRUD editable access', () => {
       form: true,
       formCreate: true,
       formEdit: true,
-      search: true,
+      search: false,
       table: true,
     });
     expect(resolveEditableCrudFields([{ key: 'name', label: '名称' }])).toEqual(
       [{ key: 'name', label: '名称' }],
     );
+    expect(resolveEditableCrudFields([{ ...editableField, search: true }])[0].search).toBe(true);
+    expect(resolveEditableCrudFields([editableField])[0].search).toBe(false);
   });
 
   it('shows editable metadata only to super admins', () => {

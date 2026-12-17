@@ -91,6 +91,8 @@ export const addressPageCrudConfig: CrudPageConfig = {
       detail: false,
     },
   ],
+  // 收起查询时保留范围、名称及适用的非自动编号入口；用户布局仍优先。
+  searchCollapsedCount: 3,
   fields: [
     {
       key: 'tenantId',
@@ -103,7 +105,7 @@ export const addressPageCrudConfig: CrudPageConfig = {
       loadOptions: tenantOptionsLoader,
       remoteSearch: true,
       search: true,
-      searchOrder: -20,
+      searchOrder: -300,
       type: 'select',
       visibleForPlatformUser: true,
     },
@@ -142,7 +144,7 @@ export const addressPageCrudConfig: CrudPageConfig = {
       form: false,
       multiple: true,
       search: true,
-      searchOrder: -10,
+      searchOrder: -200,
       tenantDependent: true,
       type: 'org-tree-select',
     },
@@ -159,7 +161,13 @@ export const addressPageCrudConfig: CrudPageConfig = {
       table: true,
       width: 180,
     },
-    { key: 'containsName', label: '收寄件人姓名', form: false, search: true },
+    {
+      key: 'containsName',
+      label: '收寄件人姓名',
+      form: false,
+      search: true,
+      searchOrder: -100,
+    },
     {
       key: 'containsTelephone',
       label: '收寄件人手机号',

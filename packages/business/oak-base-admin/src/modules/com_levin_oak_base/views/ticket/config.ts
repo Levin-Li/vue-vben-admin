@@ -58,6 +58,7 @@ export function createTicketCrudConfig(options: {
         label: '业务范围',
         type: 'org-tree-select',
         search: true,
+        searchOrder: -200,
         table: true,
         tableValue: (record) => record.orgName || record.orgId,
         sortable: false,
@@ -80,6 +81,8 @@ export function createTicketCrudConfig(options: {
       },
       {
         key: 'title',
+        search: true,
+        searchOrder: -100,
         label: '标题',
         table: true,
         form: false,

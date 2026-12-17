@@ -20,6 +20,7 @@ export function prepareProviderSettingSubmit(
       servicePluginProviderCode: _providerCode,
       servicePluginProviderInstanceCode: _providerInstanceCode,
       usageCount: _usageCount,
+      value: _value,
       ...editableValues
     } = values;
     return editableValues;

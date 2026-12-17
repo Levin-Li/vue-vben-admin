@@ -722,6 +722,7 @@ function buildOrgLoadContext(
     onlyShowTypeMatchNode: props.onlyShowTypeMatchNode,
     orgLoadMode: props.orgLoadMode,
     orgTypes: normalizedOrgTypes.value,
+    orgCategories: props.orgCategories,
     parentOrg: extra.parentOrg,
     parentOrgId: extra.parentOrgId,
     rootOrgIdList,

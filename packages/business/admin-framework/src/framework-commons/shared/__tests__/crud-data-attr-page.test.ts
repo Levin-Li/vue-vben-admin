@@ -182,6 +182,7 @@ function setupState(wrapper: ReturnType<typeof shallowMount>) {
   return (wrapper.vm.$ as unknown as { setupState: Record<string, any> })
     .setupState;
 }
+
 describe('租户公共记录操作', () => {
   it('只允许显式声明的公共记录只读入口，其他行操作仍被拦截', async () => {
     const view = vi.fn().mockResolvedValue(undefined);
@@ -1554,12 +1555,13 @@ describe('标准 crud 的属性组策略', () => {
     ]);
   });
 
-  it('导出遇到服务端重复返回首页时拒绝生成数据', async () => {
+  it.each(['id', 'reportId'])('导出按 %s 检测服务端重复返回首页并拒绝生成数据', async (recordKey) => {
     const list = vi.fn().mockResolvedValue({ items: [], totals: 0 });
     const wrapper = shallowMount(CrudPage, {
       global: { config: { errorHandler: () => {} } },
       props: {
         config: config({
+          recordKey,
           apiService: { list },
           dataAttrPolicyProvider: async () => policy(),
         }),
@@ -1570,8 +1572,8 @@ describe('标准 crud 的属性组策略', () => {
     list.mockClear();
     list.mockResolvedValue({
       items: [
-        { id: '1', name: '首页甲' },
-        { id: '2', name: '首页乙' },
+        { [recordKey]: '1', name: '首页甲' },
+        { [recordKey]: '2', name: '首页乙' },
       ],
       pageIndex: 1,
       pageSize: 2,
@@ -1652,18 +1654,27 @@ describe('标准 crud 的属性组策略', () => {
       { id: '1', name: '服务记录' },
     ]);
     expect(list).toHaveBeenCalledOnce();
+    const listForExport = vi.fn().mockResolvedValue({ items: [{ id: '2', name: '导出记录' }], totals: 1 });
+    await wrapper.setProps({ config: config({ apiService: { list, listForExport }, dataAttrPolicyProvider }) });
+    await flushPromises();
+    list.mockClear();
+    expect(await vm.fetchExportRecords()).toEqual([{ id: '2', name: '导出记录' }]);
+    expect(listForExport).toHaveBeenCalledOnce();
+    expect(list).not.toHaveBeenCalled();
     await wrapper.setProps({
       config: config({
-        apiService: { list },
+        apiService: { list, listForExport },
         dataAttrPolicyProvider,
         listPath: '/Contract/custom-list',
       }),
     });
     await flushPromises();
     list.mockClear();
+    listForExport.mockClear();
     mocks.get.mockClear();
     await vm.fetchExportRecords();
     expect(list).not.toHaveBeenCalled();
+    expect(listForExport).not.toHaveBeenCalled();
     expect(mocks.get).toHaveBeenCalledWith(
       '/Contract/custom-list',
       expect.anything(),
@@ -2758,6 +2769,27 @@ describe('标准 CRUD 游标与默认分页兼容', () => {
     vm.changeCursorPage('next');
     await flushPromises();
     expect(list).toHaveBeenCalledTimes(count);
+  });
+
+  it.each([false, true])('重置查询不发请求且保留当前页，自动查询=%s', async (autoSearch) => {
+    const list = vi.fn().mockResolvedValue({ items: [{ id: 'row' }], totals: 100 });
+    const wrapper = await mountList({ apiService: { list }, defaultQueryAutoSearch: autoSearch });
+    const vm = setupState(wrapper);
+    vm.searchState.name = '筛选';
+    await flushPromises();
+    vm.handleTableChange({ current: 5, pageSize: 10 }, {}, {});
+    await flushPromises();
+    const count = list.mock.calls.length;
+    vm.resetSearch();
+    await flushPromises();
+    expect(vm.searchState.name).toBeUndefined();
+    expect(vm.pagination.current).toBe(5);
+    expect(list).toHaveBeenCalledTimes(count);
+    vm.loadSearchFromFirstPage();
+    await flushPromises();
+    expect(list).toHaveBeenCalledTimes(count + 1);
+    expect(list.mock.calls.at(-1)?.[0].pageIndex).toBe(1);
+    wrapper.unmount();
   });
 
   it('错误清理旧列表，迟到及卸载响应不可恢复数据', async () => {

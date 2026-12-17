@@ -119,6 +119,14 @@ describe('邀请注册页面令牌保密与回跳', () => {
     expect(wrapper.get('label[for="invite-account"]').text()).toBe('邮箱');
   });
 
+  it('按邀请到期日期显示有效期，没有日期时显示无固定到期日', async () => {
+    const noExpiry = await render({ token: 'no-expiry' }, 'Phone', { expiresAt: null });
+    expect(noExpiry.text()).toContain('无固定到期日');
+    expect(noExpiry.text()).not.toContain('有效期至');
+    const dated = await render({ token: 'dated' }, 'Phone', { expiresAt: '2030-01-01' });
+    expect(dated.text()).toContain('有效期至 2030-01-01');
+  });
+
   it('第三方发起仍把内存令牌绑定到服务端事务', async () => {
     createTransaction.mockResolvedValue({ id: 'tx' });
     const wrapper = await render(

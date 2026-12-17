@@ -31,3 +31,4 @@ export const UserOrgSelector = defineComponent({
   },
 });
 export { runVirtualCursor } from '../packages/business/admin-framework/src/framework-commons/app/ai-agent/virtual-cursor';
+export { usePermission } from '../packages/business/admin-framework/src/framework-commons/permission';

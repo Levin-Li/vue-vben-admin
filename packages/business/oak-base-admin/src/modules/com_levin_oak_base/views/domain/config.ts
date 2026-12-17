@@ -118,6 +118,7 @@ export const domainPageCrudConfig: CrudPageConfig = {
       loadOptions: tenantOptionsLoader,
       remoteSearch: true,
       search: true,
+      searchOrder: -300,
       type: 'select',
       visibleForPlatformUser: true,
     },
@@ -149,6 +150,7 @@ export const domainPageCrudConfig: CrudPageConfig = {
       label: '根域名',
       form: false,
       search: true,
+      searchOrder: -100,
     },
     {
       key: 'name',

@@ -185,6 +185,7 @@ export const userPageCrudConfig: CrudPageConfig = {
       loadOptions: tenantOptionsLoader,
       remoteSearch: true,
       search: true,
+      searchOrder: -300,
       type: 'select',
       visibleForPlatformUser: true,
     },
@@ -206,6 +207,7 @@ export const userPageCrudConfig: CrudPageConfig = {
       layoutGroupOrder: 10,
       layoutOrder: 20,
       search: true,
+      searchOrder: -200,
       type: 'org-tree-select',
     },
     {
@@ -230,7 +232,13 @@ export const userPageCrudConfig: CrudPageConfig = {
       table: true,
       width: 180,
     },
-    { key: 'containsName', label: '名称', form: false, search: true },
+    {
+      key: 'containsName',
+      label: '名称',
+      form: false,
+      search: true,
+      searchOrder: -100,
+    },
     {
       key: 'name',
       label: '名称',

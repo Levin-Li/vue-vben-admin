@@ -109,6 +109,7 @@ export const trafficControlRulePageCrudConfig: CrudPageConfig = {
       loadOptions: tenantOptionsLoader,
       remoteSearch: true,
       search: true,
+      searchOrder: -300,
       type: 'select',
       visibleForPlatformUser: true,
     },
@@ -126,6 +127,7 @@ export const trafficControlRulePageCrudConfig: CrudPageConfig = {
       label: '规则名称',
       form: false,
       search: true,
+      searchOrder: -100,
     },
     {
       key: 'name',

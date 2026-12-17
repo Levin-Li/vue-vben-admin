@@ -69,6 +69,7 @@ export const dictPageCrudConfig: CrudPageConfig = {
       loadOptions: tenantOptionsLoader,
       remoteSearch: true,
       search: true,
+      searchOrder: -300,
       type: 'select',
       visibleForPlatformUser: true,
     },
@@ -92,7 +93,13 @@ export const dictPageCrudConfig: CrudPageConfig = {
       table: true,
       width: 180,
     },
-    { key: 'containsName', label: '字典名称', form: false, search: true },
+    {
+      key: 'containsName',
+      label: '字典名称',
+      form: false,
+      search: true,
+      searchOrder: -100,
+    },
     { key: 'code', label: '字典编码', form: false, search: true },
     {
       key: 'inType',

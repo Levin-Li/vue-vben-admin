@@ -62,6 +62,7 @@ export const onlineCodeGenPageCrudConfig: CrudPageConfig = {
       label: '控制器名称',
       form: false,
       search: true,
+      searchOrder: -100,
       table: true,
       width: 200,
     },

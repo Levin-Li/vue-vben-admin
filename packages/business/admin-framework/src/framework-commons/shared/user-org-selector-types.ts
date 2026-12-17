@@ -50,6 +50,7 @@ export interface UserOrgSelectorLoadOrgTreeContext {
   parentOrgId?: string;
   rootOrgIdList: string[];
   orgTypes: string[];
+  orgCategories?: string[];
 }
 
 export type UserOrgSelectorLoadOrgTree = (

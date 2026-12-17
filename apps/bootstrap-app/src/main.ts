@@ -2,7 +2,7 @@ import type { AdminPageMap } from '@levin/admin-framework';
 
 import { unmountGlobalLoading } from '@vben/runtime/utils';
 
-import { initPreferences } from '@vben-core/foundation/preferences';
+import { initPreferences, preferences, updatePreferences } from '@vben-core/foundation/preferences';
 
 import {
   configureAdminApplication,
@@ -17,7 +17,7 @@ import {
 
 import { registerDemoInfrastructureExtensions } from './demo-infrastructure-extensions';
 import { enabledFrontendModules } from './modules/list';
-import { overridesPreferences } from './preferences';
+import { ensureConfiguredAccessMode, overridesPreferences } from './preferences';
 
 const pageOverrides = normalizeAdminGlobPageMap(
   import.meta.glob('./pages/**/*.vue') as AdminPageMap,
@@ -50,6 +50,7 @@ async function initApplication() {
     namespace,
     overrides: overridesPreferences,
   });
+  ensureConfiguredAccessMode(preferences.app.accessMode, updatePreferences);
 
   // 启动应用并挂载
   // vue应用主要逻辑及视图

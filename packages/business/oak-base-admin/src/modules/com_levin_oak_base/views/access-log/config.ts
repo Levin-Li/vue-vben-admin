@@ -97,6 +97,8 @@ export const accessLogPageCrudConfig: CrudPageConfig = {
       detail: false,
     },
   ],
+  // 收起查询时保留范围、名称及适用的非自动编号入口；用户布局仍优先。
+  searchCollapsedCount: 3,
   fields: [
     {
       key: 'tenantId',
@@ -110,7 +112,7 @@ export const accessLogPageCrudConfig: CrudPageConfig = {
       loadOptions: tenantOptionsLoader,
       remoteSearch: true,
       search: true,
-      searchOrder: -20,
+      searchOrder: -300,
       type: 'select',
       visibleForPlatformUser: true,
     },
@@ -120,7 +122,13 @@ export const accessLogPageCrudConfig: CrudPageConfig = {
       form: false,
       search: true,
     },
-    { key: 'containsTitle', label: '标题', form: false, search: true },
+    {
+      key: 'containsTitle',
+      label: '标题',
+      form: false,
+      search: true,
+      searchOrder: -100,
+    },
     {
       key: '__tenant',
       detail: false,
@@ -154,7 +162,7 @@ export const accessLogPageCrudConfig: CrudPageConfig = {
       form: false,
       multiple: true,
       search: true,
-      searchOrder: -10,
+      searchOrder: -200,
       tenantDependent: true,
       type: 'org-tree-select',
     },

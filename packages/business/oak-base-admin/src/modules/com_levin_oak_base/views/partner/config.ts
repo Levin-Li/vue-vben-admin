@@ -191,6 +191,7 @@ export const partnerCommonFields: CrudPageConfig['fields'] = [
     loadOptions: tenantOptionsLoader,
     remoteSearch: true,
     search: true,
+    searchOrder: -300,
     type: 'select',
     visibleForPlatformUser: true,
   },
@@ -293,7 +294,13 @@ export const partnerCommonFields: CrudPageConfig['fields'] = [
     layoutOrder: 40,
     layoutGroupTitle: '基础信息',
   },
-  { key: 'containsName', label: '完整名称', form: false, search: true },
+  {
+    key: 'containsName',
+    label: '完整名称',
+    form: false,
+    search: true,
+    searchOrder: -100,
+  },
   // 主体方在“新增我的伙伴”由服务端确认；普通新增仅录入商务对接方。
   ...buildMasterPartyFields(customerPartnerParties, true),
   ...buildMasterDetailMetadata(customerPartnerParties),

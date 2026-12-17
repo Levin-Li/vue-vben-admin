@@ -2,7 +2,7 @@
 
 ## 模块落点
 
-公共页面组件 `src/framework-commons/shared/dynamic-crud-page.vue` 的 `fetchExportRecords()` 完成导出分页。它调用当前列表的 `apiService.list`；页面设置专用列表路径时，改用 `src/framework-commons/api.ts` 的 `fetchCrudList()`，后者请求 `requireTotals` 并统一列表响应的 `items`、`totals`、`pageIndex` 和 `pageSize`。`src/framework-commons/shared/crud-file-export.ts` 在浏览器中构造真正的 OOXML ZIP 工作簿并以 `.xlsx` 下载，不调用独立的后端导出端点。
+公共页面组件 `src/framework-commons/shared/dynamic-crud-page.vue` 的 `fetchExportRecords()` 完成导出分页。页面提供 `apiService.listForExport` 时调用该方法，否则调用 `apiService.list`；页面设置专用列表路径时，改用 `src/framework-commons/api.ts` 的 `fetchCrudList()`，后者请求 `requireTotals` 并统一列表响应的 `items`、`totals`、`pageIndex` 和 `pageSize`。`src/framework-commons/shared/crud-file-export.ts` 在浏览器中构造真正的 OOXML ZIP 工作簿并以 `.xlsx` 下载，不调用独立的后端导出端点。
 
 ## 运行行为
 

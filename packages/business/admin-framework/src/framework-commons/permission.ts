@@ -129,6 +129,8 @@ export function usePermission() {
   }
 
   return {
+    // 只用于失效监听。授权决定始终由操作权限入口执行。
+    permissionContext: () => JSON.stringify(access.accessCodes ?? []),
     can,
     canCall,
     forMethod,

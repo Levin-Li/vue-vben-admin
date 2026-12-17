@@ -171,6 +171,7 @@ export class TicketService extends RequestService {
     params: TicketScope & {
       pageIndex: number;
       pageSize: number;
+      title?: string;
       category?: string;
       tag?: string;
       view: 'handling' | 'submitted';
@@ -399,6 +400,7 @@ export class TicketService extends RequestService {
   })
   async list(
     params: TicketScope & {
+      title?: string;
       pageIndex: number;
       pageSize: number;
       queueId?: string;

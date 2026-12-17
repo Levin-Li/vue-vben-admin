@@ -92,6 +92,8 @@ export const robotNotifyGroupPageCrudConfig: CrudPageConfig = {
   ],
   // 识别信息在前、接入凭据居中、维护开关与描述在后；布局仅是开发默认，用户UI设置优先。
   formMaxColumns: 2,
+  // 收起查询时保留范围、名称及适用的非自动编号入口；用户布局仍优先。
+  searchCollapsedCount: 3,
   fields: [
     {
       key: 'tenantId',
@@ -103,6 +105,7 @@ export const robotNotifyGroupPageCrudConfig: CrudPageConfig = {
       loadOptions: tenantOptionsLoader,
       remoteSearch: true,
       search: true,
+      searchOrder: -300,
       type: 'select',
       visibleForPlatformUser: true,
     },
@@ -125,6 +128,7 @@ export const robotNotifyGroupPageCrudConfig: CrudPageConfig = {
       layoutGroupTitle: '基础信息',
       layoutOrder: 20,
       search: true,
+      searchOrder: -200,
       table: true,
       type: 'org-tree-select',
       width: 160,
@@ -158,6 +162,7 @@ export const robotNotifyGroupPageCrudConfig: CrudPageConfig = {
       maxLength: 128,
       required: true,
       search: true,
+      searchOrder: -100,
       table: true,
       width: 190,
     },

@@ -659,9 +659,25 @@ export function check({
   return results;
 }
 
-// 明确漏配阻断开发检查，动态契约单独报告。
+/** 对当前页面验收时不能把无法解析当作通过。 */
+export function selectPageResults(results, page) {
+  if (!page) return results;
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(page)) throw new Error('页面目录名称无效');
+  const selected = results.filter((result) => result.file.replaceAll('\\', '/').split('/').includes(page));
+  if (!selected.length) throw new Error(`未找到页面检查结果：${page}`);
+  return selected;
+}
+
+export function hasContractFailures(results, strict = false) {
+  return results.some((result) => result.missing.length || (strict && result.unsupported.length));
+}
+
+// 全量扫描区分既有人工项；页面严格验收同时拒绝无法解析的契约。
 function main() {
-  const results = check();
+  const pageIndex = process.argv.indexOf('--page');
+  const page = pageIndex === -1 ? undefined : process.argv[pageIndex + 1];
+  if (pageIndex !== -1 && !page) throw new Error('--page 需要页面目录名称');
+  const results = selectPageResults(check(), page);
   const issues = ['packages/business', 'apps'].flatMap((dir) =>
     checkTenantVisibility(resolve(frontendRoot, dir)),
   );
@@ -704,7 +720,7 @@ function main() {
       `CRUD 租户与组织字段核对完成，${results.length} 项，${missing} 个字段漏配，${unsupported} 项需人工核对\n`,
     );
   }
-  if (results.some((result) => result.missing.length)) process.exitCode = 1;
+  if (hasContractFailures(results, process.argv.includes('--strict'))) process.exitCode = 1;
 }
 
 if (

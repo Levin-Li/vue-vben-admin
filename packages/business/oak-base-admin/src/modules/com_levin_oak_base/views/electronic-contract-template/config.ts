@@ -172,6 +172,8 @@ export const electronicContractTemplatePageCrudConfig: CrudPageConfig =
         detail: false,
       },
     ],
+    // 收起查询时保留范围、名称及适用的非自动编号入口；用户布局仍优先。
+    searchCollapsedCount: 3,
     fields: [
       {
         key: 'tenantId',
@@ -184,7 +186,7 @@ export const electronicContractTemplatePageCrudConfig: CrudPageConfig =
         loadOptions: tenantOptionsLoader,
         remoteSearch: true,
         search: true,
-        searchOrder: -20,
+        searchOrder: -300,
         type: 'select',
         visibleForPlatformUser: true,
       },
@@ -219,7 +221,7 @@ export const electronicContractTemplatePageCrudConfig: CrudPageConfig =
         form: false,
         multiple: true,
         search: true,
-        searchOrder: -10,
+        searchOrder: -200,
         tenantDependent: true,
         type: 'org-tree-select',
       },
@@ -261,6 +263,15 @@ export const electronicContractTemplatePageCrudConfig: CrudPageConfig =
         table: true,
         width: 180,
       },
+      // 列表继承 Query DTO 的 containsName，查询与编辑字段分别声明。
+      {
+        key: 'containsName',
+        label: '模板名称',
+        form: false,
+        search: true,
+        searchOrder: -100,
+        table: false,
+      },
       {
         key: 'name',
         label: '模板名称',
@@ -270,7 +281,6 @@ export const electronicContractTemplatePageCrudConfig: CrudPageConfig =
         layoutOrder: 25,
         placeholder: '如：客户服务合同',
         required: true,
-        search: true,
         table: true,
         width: 220,
       },

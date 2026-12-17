@@ -81,6 +81,7 @@ export const i18nResPageCrudConfig: CrudPageConfig = {
       loadOptions: tenantOptionsLoader,
       remoteSearch: true,
       search: true,
+      searchOrder: -300,
       type: 'select',
       visibleForPlatformUser: true,
       layoutGroup: 'basic',
@@ -116,6 +117,7 @@ export const i18nResPageCrudConfig: CrudPageConfig = {
       label: '标签',
       form: false,
       search: true,
+      searchOrder: -100,
     },
     {
       key: 'appCode',

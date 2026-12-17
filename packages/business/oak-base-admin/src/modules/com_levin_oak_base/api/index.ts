@@ -48,6 +48,7 @@ export * from './platform-domain-service';
 export * from './rbac-permission-item-service';
 export * from './rbac-service';
 export * from './report-definition-management-service';
+export * from './report-data-source-service';
 export * from './report-menu-service';
 export * from './report-preview-service';
 export * from './report-runtime-service';
@@ -92,3 +93,4 @@ export * from './workflow-notification-route-service';
 
 export * from './workflow-request-service';
 export * from './workflow-runtime-service';
+export * from './report-shared-dataset-service';

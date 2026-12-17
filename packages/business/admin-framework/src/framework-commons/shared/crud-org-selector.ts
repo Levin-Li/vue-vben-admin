@@ -38,24 +38,41 @@ export function filterTenantOrganizations(
   });
 }
 
+/** 在完整授权树加载后按选择器条件缩小候选；懒加载保留祖先以便展开。 */
+export function filterOrganizationsForLoad(
+  items: Record<string, any>[],
+  context: Parameters<UserOrgSelectorLoadOrgTree>[0],
+): Record<string, any>[] {
+  const types = context?.orgTypes || [];
+  const categories = context?.orgCategories || [];
+  if (!context?.onlyShowTypeMatchNode || context.orgLoadMode === 'lazy' || (!types.length && !categories.length)) return items;
+  return items.flatMap((item) => {
+    const children = filterOrganizationsForLoad(item.children || item.childList || item.subList || item.orgList || [], context);
+    const type = String(item.type ?? item.orgType ?? item.typeCode ?? item.category ?? '');
+    const category = String(item.category ?? '');
+    if ((types.length && !types.includes(type)) || (categories.length && !categories.includes(category))) return children;
+    return [{ ...item, children }];
+  });
+}
+
 /** 页面显式候选优先；缺省交由通用选择器读取当前授权组织。 */
 export function getCrudOrgLoadApi(
   field: CrudFieldConfig,
   tenantId?: string,
 ): undefined | UserOrgSelectorLoadOrgTree {
   if (tenantId)
-    return async () => {
+    return async (context) => {
       let data: Record<string, any>[];
       if (field.tenantLoadOptions)
         data = await field.tenantLoadOptions(tenantId, '');
       else if (field.loadOptions) data = await field.loadOptions('');
       else if (field.options) data = field.options;
       else data = await rbacService.fetchAuthorizedOrgTreeByTenant(tenantId);
-      return filterTenantOrganizations(data, tenantId);
+      return filterOrganizationsForLoad(filterTenantOrganizations(data, tenantId), context);
     };
   const loader = field.loadOptions;
-  if (loader) return () => loader('');
+  if (loader) return async (context) => filterOrganizationsForLoad(await loader(''), context);
   const options = field.options;
-  if (options) return async () => options;
+  if (options) return async (context) => filterOrganizationsForLoad(options, context);
   return undefined;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { getAuthorizedOrgTenantId, getCrudOrgLoadApi } from '../crud-org-selector';
+import { filterOrganizationsForLoad, getAuthorizedOrgTenantId, getCrudOrgLoadApi } from '../crud-org-selector';
 
 const fetchTree = vi.hoisted(() => vi.fn());
 const fetchAuthorized = vi.hoisted(() => vi.fn());
@@ -40,6 +40,42 @@ describe('公共 CRUD 组织选择器适配', () => {
       { id: 'a', tenantId: 'a', children: [] },
     ]);
     expect(fetchTree).toHaveBeenCalledWith('a');
+  });
+
+  it('组织加载器按类型与类别裁剪已授权组织，保留符合条件的后代', async () => {
+    fetchTree.mockResolvedValueOnce([
+      { id: 'parent', type: 'Department', tenantId: 'a', children: [
+        { id: 'wanted', type: 'SupplierPartner', category: '版权', tenantId: 'a' },
+        { id: 'other-category', type: 'SupplierPartner', category: '服务', tenantId: 'a' },
+        { id: 'other-type', type: 'Department', category: '版权', tenantId: 'a' },
+      ] },
+      { id: 'cross', type: 'SupplierPartner', category: '版权', tenantId: 'b' },
+    ]);
+    const load = getCrudOrgLoadApi({ key: 'orgId', label: '组织' }, 'a');
+    const context = { orgTypes: ['SupplierPartner'], orgCategories: ['版权'],
+      onlyShowTypeMatchNode: true, orgLoadMode: 'all' } as const;
+    expect(await load?.(context as never)).toEqual([
+      { id: 'wanted', type: 'SupplierPartner', category: '版权', tenantId: 'a', children: [] },
+    ]);
+    expect(fetchTree).toHaveBeenCalledWith('a');
+  });
+
+  it('只限制供应伙伴类型时保留所有组织类别', async () => {
+    fetchTree.mockResolvedValueOnce([
+      { id: 'a', type: 'SupplierPartner', category: '快捷开户', tenantId: 'a' },
+      { id: 'b', type: 'SupplierPartner', category: '其他', tenantId: 'a' },
+      { id: 'c', type: 'Department', category: '快捷开户', tenantId: 'a' },
+    ]);
+    const load = getCrudOrgLoadApi({ key: 'orgId', label: '组织' }, 'a');
+    const context = { orgTypes: ['SupplierPartner'], orgCategories: [],
+      onlyShowTypeMatchNode: true, orgLoadMode: 'all' } as const;
+    expect((await load?.(context as never))?.map(item => item.id)).toEqual(['a', 'b']);
+  });
+
+  it('懒加载器不提前删除不匹配的父节点', () => {
+    const tree = [{ id: 'root', type: 'Department', hasChildren: true }];
+    expect(filterOrganizationsForLoad(tree, { orgTypes: ['SupplierPartner'], orgCategories: [],
+      onlyShowTypeMatchNode: true, orgLoadMode: 'lazy' } as never)).toEqual(tree);
   });
 
   it('所选租户范围只保留有匹配归属的组织，调用业务限定加载器', async () => {

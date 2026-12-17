@@ -1,12 +1,12 @@
 <script lang="ts" setup>
-import { modalLength } from '@levin/admin-framework/framework-commons/shared/design-scale';
-import { notifyApiErrorOnce } from '@levin/admin-framework/framework-commons/app/api';
 import type { CrudPageConfig } from '@levin/admin-framework/framework-commons/shared/types';
 
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 import { useUserStore } from '@vben/runtime/stores';
 
+import { notifyApiErrorOnce } from '@levin/admin-framework/framework-commons/app/api';
+import { modalLength } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import { isSuperAdminUser } from '@levin/admin-framework/framework-commons/shared/user-identity';
 import { Button, message, Modal } from 'ant-design-vue';
 
@@ -20,6 +20,9 @@ import {
 import SettingHistoryDialog from './setting-history-dialog.vue';
 import SettingValueContentField from './setting-value-content-field.vue';
 
+type Row = Record<string, any>;
+
+// 允许供应商等结构化设置复用同一个查看、编辑和刷新流程。
 const props = defineProps<{
   /** 页面可将内容值编辑与记录自身 editable 标记分离。 */
   alwaysAllowValueEdit?: boolean;
@@ -30,6 +33,11 @@ const props = defineProps<{
     record: Record<string, any>,
     value: unknown,
   ) => unknown;
+  valueAdapter?: {
+    allowed: (record: Row, edit: boolean) => boolean;
+    payload: (record: Row, value: unknown) => Row;
+    prepare: (record: Row) => Row;
+  };
 }>();
 const userStore = useUserStore();
 
@@ -43,13 +51,29 @@ const historyModalOpen = ref(false);
 const historyTarget = ref<null | Record<string, any>>(null);
 const historyReload = ref<(() => Promise<void> | void) | null>(null);
 
+const editor = ref<InstanceType<typeof SettingValueContentField>>();
+watch(
+  () => userStore.userInfo?.id,
+  () => {
+    editValueModalOpen.value = false;
+    editValueRecord.value = null;
+    editValueFormState.value = {};
+  },
+);
 const editValueReadonly = computed(() => editValueMode.value === 'view');
-const canSaveEditValue = computed(() => editValueMode.value === 'edit');
+const canSaveEditValue = computed(
+  () =>
+    editValueMode.value === 'edit' &&
+    editValueRecord.value &&
+    canEditValue(editValueRecord.value) &&
+    (!props.valueAdapter || editor.value?.ready),
+);
 
 const editValueTitle = computed(() => {
-  const name = editValueRecord.value
-    ? getSettingDisplayName(editValueRecord.value)
-    : '';
+  if (!editValueRecord.value) return '';
+  const name = props.valueAdapter
+    ? editValueFormState.value.name
+    : getSettingDisplayName(editValueRecord.value);
   const actionName = editValueReadonly.value ? '查看值' : '编辑值';
 
   return name ? `${actionName} - ${name}` : actionName;
@@ -61,6 +85,7 @@ const editValueModalBodyStyle = {
 };
 
 function canEditValue(record: Record<string, any>) {
+  if (props.valueAdapter) return props.valueAdapter.allowed(record, true);
   return (
     props.alwaysAllowValueEdit ||
     isSuperAdminUser(userStore.userInfo) ||
@@ -69,9 +94,12 @@ function canEditValue(record: Record<string, any>) {
 }
 
 function openPreviewValue(record: Record<string, any>) {
+  if (props.valueAdapter && !props.valueAdapter.allowed(record, false)) return;
   editValueMode.value = 'view';
   editValueRecord.value = record;
-  editValueFormState.value = { ...record };
+  editValueFormState.value = props.valueAdapter?.prepare(record) ?? {
+    ...record,
+  };
   reloadList.value = null;
   editValueModalOpen.value = true;
 }
@@ -80,9 +108,12 @@ function openEditValue(
   record: Record<string, any>,
   reload?: () => Promise<void> | void,
 ) {
+  if (!canEditValue(record)) return;
   editValueMode.value = 'edit';
   editValueRecord.value = record;
-  editValueFormState.value = { ...record };
+  editValueFormState.value = props.valueAdapter?.prepare(record) ?? {
+    ...record,
+  };
   reloadList.value = reload || null;
   editValueModalOpen.value = true;
 }
@@ -119,27 +150,32 @@ async function saveEditValue() {
     return;
   }
 
-  if (!canSaveEditValue.value) {
+  if (savingValue.value || !canSaveEditValue.value) {
     return;
   }
 
   savingValue.value = true;
 
   try {
-    const payload: Record<string, any> = {
-      autoForceUpdateField: false,
-      id: record.id,
-      forceUpdateFields: ['valueContent'],
-      valueContent: props.serializeValueContent
-        ? props.serializeValueContent(
-            editValueFormState.value,
-            editValueFormState.value.valueContent,
-          )
-        : serializeSettingValueFromEditor(
-            editValueFormState.value,
-            editValueFormState.value.valueContent,
-          ),
-    };
+    const payload: Record<string, any> = props.valueAdapter
+      ? props.valueAdapter.payload(
+          record,
+          editValueFormState.value.valueContent,
+        )
+      : {
+          autoForceUpdateField: false,
+          id: record.id,
+          forceUpdateFields: ['valueContent'],
+          valueContent: props.serializeValueContent
+            ? props.serializeValueContent(
+                editValueFormState.value,
+                editValueFormState.value.valueContent,
+              )
+            : serializeSettingValueFromEditor(
+                editValueFormState.value,
+                editValueFormState.value.valueContent,
+              ),
+        };
 
     if (record.optimisticLock !== undefined && record.optimisticLock !== null) {
       payload.optimisticLock = record.optimisticLock;
@@ -160,6 +196,15 @@ async function saveEditValue() {
 
 <template>
   <CrudPage :config="config">
+    <template
+      v-for="slotName in Object.keys($slots).filter(
+        (name) => !['value-header', 'value-options'].includes(name),
+      )"
+      :key="slotName"
+      #[slotName]="slotProps"
+    >
+      <slot :name="slotName" v-bind="slotProps || {}"></slot>
+    </template>
     <template #form-field-valueContent="{ formState }">
       <SettingValueContentField
         :force-json-when-editor-missing="forceJsonValueEditor"
@@ -168,7 +213,12 @@ async function saveEditValue() {
     </template>
 
     <template #row-actions="{ record, reload }">
-      <Button size="small" type="link" @click="openPreviewValue(record)">
+      <Button
+        v-if="!valueAdapter || valueAdapter.allowed(record, false)"
+        size="small"
+        type="link"
+        @click="openPreviewValue(record)"
+      >
         查看值
       </Button>
       <Button
@@ -207,13 +257,36 @@ async function saveEditValue() {
     :footer="editValueReadonly ? null : undefined"
     :mask-closable="false"
     ok-text="保存"
-    :title="editValueTitle"
+    :ok-button-props="{ disabled: !canSaveEditValue }"
+    :destroy-on-close="Boolean(valueAdapter)"
     :width="modalLength(config.modalWidth || 'min(82vw, 92.5rem)')"
     @ok="saveEditValue"
   >
-    <div class="setting-edit-value-form">
+    <template #title>
+      <div class="flex items-center justify-between gap-4 pr-8">
+        <span>{{ editValueTitle }}</span>
+        <slot
+          v-if="editValueRecord"
+          name="value-header"
+          :record="editValueRecord"
+        ></slot>
+      </div>
+    </template>
+    <div
+      class="setting-edit-value-form"
+      data-form-id="setting-value"
+      data-form-name="设置内容值"
+    >
+      <slot
+        v-if="editValueRecord"
+        name="value-options"
+        :record="editValueRecord"
+        :state="editValueFormState"
+        :readonly="editValueReadonly"
+      ></slot>
       <div class="text-sm font-medium">值</div>
       <SettingValueContentField
+        ref="editor"
         :disabled="editValueReadonly"
         :force-json-when-editor-missing="forceJsonValueEditor"
         :form-state="editValueFormState"

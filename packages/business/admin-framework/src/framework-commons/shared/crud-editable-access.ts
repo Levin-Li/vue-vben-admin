@@ -20,7 +20,8 @@ export function resolveEditableCrudFields(fields: CrudFieldConfig[]) {
           form: true,
           formCreate: true,
           formEdit: true,
-          search: true,
+          // 查询字段由页面按业务契约筛选，不能因存在 editable 元数据而强行添加。
+          search: field.search === true,
           table: true,
         }
       : field,

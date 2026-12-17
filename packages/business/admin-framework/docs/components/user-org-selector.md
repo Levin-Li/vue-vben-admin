@@ -99,6 +99,7 @@ const oakBaseApiModule = '/com.levin.oak.base/V1/api';
 | --- | --- | --- |
 | `selectableTypes` | `['org', 'user']` | 候选节点类型；传 `['org']` 时仅输出组织，也可选择用户或租户节点。 |
 | `multiple` | `false` | 是否多选；多选时启用树形勾选。 |
+| `checkStrictly` | `false` | 多选时独立勾选节点，不自动选择父级或子级；输出仍按 `valueMode` 返回。 |
 | `maxSelectCount` | `0` | 最大选择数；`0` 不限制，`1` 强制单选，其他正数超限时提示。 |
 | `allowClear` | `true` | 是否允许清空。 |
 | `disabled` | `false` | 是否禁用组件。 |
@@ -146,6 +147,7 @@ interface UserOrgSelectorRecord {
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
 | `orgTypes` | `[]` | 可选择组织、以及可加载用户的组织类型白名单；空数组不限制。 |
+| `orgCategories` | `[]` | 可选择组织、以及可加载用户的组织类别白名单；空数组不限制。 |
 | `userTypes` | `[]` | 用户类型白名单；默认用户请求会传为 `inType`，组件还会二次过滤。 |
 | `rootOrgIdList` | `[]` | 限定授权组织树根节点；空数组使用默认授权根。 |
 | `onlyLeafNode` | `false` | 仅叶子组织可选，树形路径仍可展示。 |
@@ -158,6 +160,8 @@ interface UserOrgSelectorRecord {
 只配置 `orgTypes` 时，类型不匹配的组织仍会作为树形路径显示，但不可选择、也不会作为用户加载入口。这适合需要理解真实组织归属关系的页面。
 
 配置 `onlyShowTypeMatchNode=true` 后，类型不匹配的节点会从可见树中移除；若该节点已有匹配的子节点，子节点会被提升到上一层。因此它既是过滤，也是层级压缩，适合快速选择可操作组织的筛选场景。
+
+组织类型与组织类别同时配置时，两项条件都须匹配。公共 CRUD 的租户组织加载器在取得服务端授权树后按这些条件裁剪完整树；这不会扩大授权范围，也不表示服务端组织目录查询已按类型或类别过滤。加载器不提前裁剪懒加载树，选择器的显示规则仍然生效。
 
 例如，只允许选择门店时：
 
@@ -200,6 +204,7 @@ const orgLoadApi = async ({
   onlyShowTypeMatchNode,
   orgLoadMode,
   orgTypes,
+  orgCategories,
   parentOrg,
   parentOrgId,
   rootOrgIdList,
@@ -236,6 +241,8 @@ const userLoadApi = async ({ org, orgId, userTypes }) => {
 ## 公共 CRUD 组织字段
 
 公共 CRUD 将 `type: 'org-tree-select'` 字段接入本组件，固定使用 `selectableTypes=['org']`、`valueMode='id'`。单选字段只写入组织 ID，多选字段写入 ID 数组；字段被禁用时不得通过选择器修改。查询、新增和编辑中若已有 ID，使用 `loadOnInitialValue` 完成名称回显，未匹配 ID 保留原值。
+
+查询字段可配置 `orgCheckStrictly: true`，使多选仅提交实际勾选的组织 ID；默认保持原有父子联动。服务端仍须独立核验所选组织及租户范围。
 
 公共 CRUD 用户字段默认只加载启用用户；业务可显式设置 `userEnable: false` 查询停用用户。多个已有用户 ID 的回显按每批最多 100 个 ID。
 

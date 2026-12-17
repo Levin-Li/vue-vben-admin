@@ -90,6 +90,8 @@ export const fundAccountPageCrudConfig: CrudPageConfig = {
       detail: false,
     },
   ],
+  // 收起查询时保留范围、名称及适用的非自动编号入口；用户布局仍优先。
+  searchCollapsedCount: 3,
   fields: [
     {
       key: 'tenantId',
@@ -101,7 +103,7 @@ export const fundAccountPageCrudConfig: CrudPageConfig = {
       loadOptions: tenantOptionsLoader,
       remoteSearch: true,
       search: true,
-      searchOrder: -20,
+      searchOrder: -300,
       type: 'select',
       visibleForPlatformUser: true,
     },
@@ -138,7 +140,7 @@ export const fundAccountPageCrudConfig: CrudPageConfig = {
       form: false,
       multiple: true,
       search: true,
-      searchOrder: -10,
+      searchOrder: -200,
       tenantDependent: true,
       type: 'org-tree-select',
     },
@@ -164,6 +166,7 @@ export const fundAccountPageCrudConfig: CrudPageConfig = {
       layoutOrder: 15,
       required: true,
       search: true,
+      searchOrder: -100,
       table: true,
       width: 160,
     },

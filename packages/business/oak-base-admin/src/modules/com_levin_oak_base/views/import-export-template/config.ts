@@ -85,6 +85,8 @@ export const importExportTemplatePageCrudConfig: CrudPageConfig = {
       detail: false,
     },
   ],
+  // 收起查询时保留范围、名称及适用的非自动编号入口；用户布局仍优先。
+  searchCollapsedCount: 3,
   fields: [
     {
       key: 'tenantId',
@@ -94,6 +96,7 @@ export const importExportTemplatePageCrudConfig: CrudPageConfig = {
       loadOptions: tenantOptionsLoader,
       remoteSearch: true,
       search: true,
+      searchOrder: -300,
       type: 'select',
       visibleForPlatformUser: true,
       layoutGroup: 'basic',
@@ -119,6 +122,7 @@ export const importExportTemplatePageCrudConfig: CrudPageConfig = {
       layoutGroupTitle: '基础信息',
       layoutOrder: 20,
       search: true,
+      searchOrder: -200,
       table: true,
       tableValue: (record) => record.orgName || record.orgId,
       type: 'org-tree-select',
@@ -137,7 +141,6 @@ export const importExportTemplatePageCrudConfig: CrudPageConfig = {
       layoutGroupTitle: '基础信息',
       layoutOrder: 20,
     },
-    { key: 'containsName', label: '模板名称', form: false, search: true },
     {
       key: 'code',
       label: '模板编码',
@@ -200,6 +203,9 @@ export const importExportTemplatePageCrudConfig: CrudPageConfig = {
     },
     {
       key: 'name',
+      // 当前列表 DTO 只声明 name，采用精确匹配，不能提交 containsName。
+      search: true,
+      searchOrder: -100,
       label: '模板名称',
       layoutGroup: 'basic',
       layoutGroupOrder: 10,

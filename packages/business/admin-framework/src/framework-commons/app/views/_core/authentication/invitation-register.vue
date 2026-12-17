@@ -421,7 +421,7 @@ async function submit() {
       <p class="text-muted-foreground text-sm">
         邀请目标：{{ targetName[preview.targetType] || preview.targetType }}；
         注册方式：{{ registrationChannelName[preview.registrationChannel] }}；
-        有效期至 {{ preview.expiresAt }}。
+        {{ preview.expiresAt ? `有效期至 ${preview.expiresAt}` : '无固定到期日' }}。
       </p>
       <Alert v-if="error" type="error" :message="error" />
       <Alert
