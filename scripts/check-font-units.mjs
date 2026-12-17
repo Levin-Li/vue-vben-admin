@@ -49,12 +49,6 @@ export function fixedFonts(file, source) {
         /^fontSize: [89]$/.test(value)
       )
         continue;
-      if (
-        file.endsWith('/ellipsis-text/ellipsis-text.vue') &&
-        value ===
-          "fontSize: tooltipFontSize === undefined ? '0.875rem' : toFixedPx(tooltipFontSize)"
-      )
-        continue;
       errors.push([file, i + 1, value].join(':'));
     }
   }
@@ -91,6 +85,9 @@ export function checkFontUnits() {
     )
       continue;
     const source = readFileSync(file, 'utf8');
+    if (/(?:form-field|avatar|back-top|ellipsis-text)\.vue$/.test(file) &&
+        /toFixedPx\((?:props\.)?(?:size|labelWidth|tooltipFontSize|tooltipMaxWidth|maxWidth|bottom|right)\)/.test(source))
+      errors.push(`${file}: 公共设计尺寸必须随根字号调整`);
     if (/px|fontSize/i.test(source)) errors.push(...fixedFonts(file, source));
   }
   if (errors.length > 0)

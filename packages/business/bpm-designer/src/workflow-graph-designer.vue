@@ -1153,7 +1153,7 @@ function conditionChange(value: WorkflowStateEdge['condition']) {
   white-space: nowrap;
   font-size: 0.75rem;
 }
-@media (max-width: 1000px) {
+@container workflow (max-width: 62.5rem) {
   .designer-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1161,4 +1161,5 @@ function conditionChange(value: WorkflowStateEdge['condition']) {
     max-height: none;
   }
 }
+.state-designer {container:workflow / inline-size;min-width:0}
 </style>

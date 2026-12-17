@@ -41,7 +41,7 @@ function chooseImage(event: Event, item: ReportDecoration['items'][number]) {
       <input v-else-if="item.type === 'IMAGE'" type="file" accept="image/png,image/jpeg" :disabled="disabled" aria-label="装饰图片" @change="(event) => chooseImage(event, item)" />
       <Select v-else v-model:value="item.value" :disabled="disabled" aria-label="装饰图标" :options="[{label:'星形',value:'star'}, {label:'图表',value:'chart'}, {label:'提示',value:'info'}, {label:'旗帜',value:'flag'}, {label:'闪光',value:'sparkles'}, {label:'圆形',value:'circle'}]" />
       <label v-if="item.type !== 'IMAGE'">颜色 <input v-model="item.color" type="color" :disabled="disabled" aria-label="装饰颜色" /></label>
-      <label v-if="item.type === 'IMAGE'">图片大小 (px) <InputNumber v-model:value="item.size" placeholder="128" :min="8" :max="256" :precision="0" :disabled="disabled" aria-label="图片大小" /></label>
+      <label v-if="item.type === 'IMAGE'">图片大小 (rem) <InputNumber :value="(item.size || 128) / 16" @change="n => item.size = typeof n === 'number' ? Math.round(n * 16) : 128" placeholder="8" :min="0.5" :max="16" :step="0.25"  :disabled="disabled" aria-label="图片大小" /></label>
       <ReportFontScale v-else v-model="item.fontScale" :label="item.type === 'TEXT' ? '文字字号倍率' : '图标大小倍率'" :fallback="item.type === 'TEXT' ? 1 : 1.5" :disabled="disabled" />
       <Button danger :disabled="disabled" :aria-label="`删除装饰 ${index + 1}`" @click="value.items.splice(index, 1)">删除</Button>
     </div>

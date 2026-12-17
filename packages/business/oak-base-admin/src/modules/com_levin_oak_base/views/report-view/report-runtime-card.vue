@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {useReportWidth} from '../report-center/report-container';
 import { cardSize } from '../report-center/report-size';
 import './report-card-size.css';
 import { reportFontSize } from '../report-center/report-font';
@@ -19,7 +20,7 @@ import { css, evaluateFormats } from '../report-center/report-formats';
 import { formatReportCell, formatReportNumber } from './report-number-format';
 
 type Component = ReportRuntimePage['components'][number];
-const props = defineProps<{ bounded?: boolean; printing?:boolean; restoredPivot?:PivotAxes; paged?:boolean; diagnostics?:boolean; orgLoadApi?: UserOrgSelectorLoadOrgTree; component: Component; componentState?: ReportComponentState; localValues: Record<string, string>; selection?: ReportFieldSelection; layout: 'GRID' | 'CANVAS'; missingRequired: boolean; exportEnabled: boolean; spacingDefaults?: Component['spacing'] }>();
+const props = defineProps<{ simulated?:boolean; bounded?: boolean; printing?:boolean; restoredPivot?:PivotAxes; paged?:boolean; diagnostics?:boolean; orgLoadApi?: UserOrgSelectorLoadOrgTree; component: Component; componentState?: ReportComponentState; localValues: Record<string, string>; selection?: ReportFieldSelection; layout: 'GRID' | 'CANVAS'; missingRequired: boolean; exportEnabled: boolean; spacingDefaults?: Component['spacing'] }>();
 const emit = defineEmits<{ print:[string]; pieChange:[string,number]; printPage:[string,{start:number;size:number;closed:string[]}]; layoutChange:[string,PivotAxes]; interact:[string,unknown[]]; cancelQuery:[string]; turn:[string,number,number,boolean?]; refresh: [string]; export: [Component,PivotAxes?]; localChange: [string, string]; selectionChange: [ReportFieldSelection] }>();
 const pivotAxes=ref<PivotAxes>();
 const openData = ref<boolean>();
@@ -72,6 +73,16 @@ const columns = computed(() => titles.value.map((title, index) => ({
     return display.hint ? h(Tooltip, { title: display.hint }, content) : content();
   },
 })));
+const {container:tableBox,remWidth:tableWidth}=useReportWidth();
+function bindTable(el:unknown){tableBox.value=el as HTMLElement}
+const allColumns=ref(false);
+const preferred=ref<number[]>([]);
+const tableColumns=computed(()=>{
+ const capacity=tableWidth.value?Math.max(1,Math.floor(tableWidth.value/9)):columns.value.length;
+ if(allColumns.value || capacity>=columns.value.length)return columns.value;
+ const priority=[...new Set([...preferred.value,...columns.value.map((_,i)=>i)])].filter(i=>i<columns.value.length);
+ return columns.value.filter((_,i)=>priority.slice(0,capacity).includes(i));
+});
 const rows = computed(() => (result.value?.rows || []).map((row, index) => ({
   key: index, ...Object.fromEntries(row.map((value, column) => [`c${column}`, value ?? '—'])),
 })));
@@ -112,7 +123,7 @@ function changeMetrics(value: string | string[]) {
         <label><span>指标</span><Select :key="`metric-${selectionRevision}`" :mode="component.type === 'PIE' ? undefined : 'multiple'" :value="component.type === 'PIE' ? selection.metrics[0] : selection.metrics" :options="component.chartSelection.metrics.filter((item) => !selection!.dimensions.includes(item.id)).map((item) => ({ value: item.id, label: item.title }))" aria-label="选择指标" @change="(value) => changeMetrics(value as string | string[])" /></label>
         <span v-if="component.chartSelection.requiredFields?.length" class="report-ranking-hint">排行排序字段必须保留</span>
       </div>
-      <div v-if="!component.outputRestricted && component.localParameters?.length" class="report-local-parameters" aria-label="图表筛选条件">
+      <div v-if="!component.outputRestricted && component.localParameters?.length" :key="String(!!simulated)" class="report-local-parameters" aria-label="图表筛选条件">
         <label v-for="parameter in component.localParameters" :key="parameter.key"><span>{{ parameter.title || parameter.key }}{{ parameter.required ? ' *' : '' }}</span>
           <UserOrgSelector v-if="parameter.type === 'ORGANIZATION'" :org-load-api="orgLoadApi" :load-on-initial-value="true" :aria-label="parameter.title || parameter.key" :model-value="localValues[parameter.key] || undefined" :selectable-types="['org']" :max-select-count="1" value-mode="id" @update:model-value="(value: unknown) => emit('localChange', parameter.key, typeof value === 'string' ? value : '')" />
           <Select v-else-if="parameter.type === 'ENUM' || parameter.type === 'TIME_GRAIN' || parameter.type === 'BOOLEAN'" :value="localValues[parameter.key] || (parameter.type === 'TIME_GRAIN' ? 'DAY' : '')" :options="parameter.type === 'BOOLEAN' ? [{ label: '全部', value: '' }, { label: '是', value: 'true' }, { label: '否', value: 'false' }] : parameter.type === 'ENUM' ? [{ label: '全部', value: '' }, ...(parameter.choices || [])] : parameter.choices || []" :aria-label="parameter.title || parameter.key" @change="(value) => emit('localChange', parameter.key, String(value))" />
@@ -145,9 +156,16 @@ function changeMetrics(value: string | string[]) {
         <div v-else-if="component.type === 'METRIC'" class="report-metric" :style="css(styles[0]?.[0])"><Tooltip v-if="metric.hint" :title="metric.hint"><span>{{ metric.text }}</span></Tooltip><span v-else>{{ metric.text }}</span></div>
         <template v-else>
           <div v-if="repeatedGroups" role="status" class="report-hint">当前维度组合有重复，已按原分组显示数据。</div>
-          <ReportChart :pie-style="component.pieStyle" v-else-if="component.type === 'BAR' || component.type === 'LINE' || component.type === 'PIE'" @pie-change="emit('pieChange',component.id,$event)" :paints="styles" @pick="pick" :type="component.type" :columns="titles" :formats="formats" :dimension-count="selection?.dimensions.length || 1" :rows="result.rows" :height="size.plot" />
+          <ReportChart :pie-style="component.pieStyle" v-else-if="component.type === 'BAR' || component.type === 'LINE' || component.type === 'PIE'" @pie-change="emit('pieChange',component.id,$event)" :paints="styles" @pick="pick" :type="component.type" :columns="titles" :formats="formats" :dimension-count="selection?.dimensions.length || 1" :rows="result.rows" :aspect-ratio="!size.height && (!component.heightMode || component.heightMode==='AUTO') ? component.aspectRatio : undefined" :height="size.plot" />
           <div v-if="component.type !== 'TABLE' && (repeatedGroups || isDataOpen)" class="report-data-details"><Table :columns="columns" :data-source="rows" :pagination="false" size="small" :scroll="{ x: true }" /></div>
-          <Table v-if="component.type === 'TABLE'" :columns="columns" :data-source="rows" :pagination="false" size="small" :scroll="{ x: true }" />
+          <div v-if="component.type==='TABLE'" :ref="bindTable" class="report-responsive-table">
+            <details v-if="tableColumns.length<columns.length || allColumns" class="column-priority">
+              <summary>显示 {{tableColumns.length}} / {{columns.length}} 列 · 重要列</summary>
+              <label><input type="checkbox" v-model="allColumns"> 展开全部</label>
+              <label v-for="(title,i) in titles" :key="i"><input type="checkbox" v-model="preferred" :value="i"> {{title}}</label>
+            </details>
+            <div class="table-scroll"><Table :columns="tableColumns" :data-source="rows" :pagination="false" size="small" /></div>
+          </div>
         </template>
         <div v-if="!result.pivot && result.stats && component.type==='TABLE'" class="flex flex-wrap items-center justify-end gap-3 pt-2 text-sm">
           <span>共 {{result.stats.total}} 条</span>
@@ -191,4 +209,19 @@ function changeMetrics(value: string | string[]) {
 .report-metric { font-size: 2.25rem; font-weight: 600; letter-spacing: -0.03em; white-space: pre-wrap; overflow-wrap: anywhere; }
 .report-data-details, .report-hint { margin-top: 0.5rem; }
 .report-hint { color: hsl(var(--muted-foreground)); font-size: 0.75rem; }
+.report-responsive-table{min-width:0;min-height:0;display:flex;flex:1;flex-direction:column}
+.column-priority{flex:none;margin-block:.25rem;cursor:pointer;max-height:8rem;overflow:auto}
+.column-priority label{display:inline-flex;align-items:center;gap:.3rem;margin-inline-end:.75rem}
+.table-scroll{min-height:0;flex:1 1 auto;overflow:auto;max-height:60vh}
+.table-scroll :deep(th){position:sticky!important;top:0;z-index:1;min-width:8rem;overflow-wrap:anywhere}
+.table-scroll :deep(table){width:100%}
+.report-fit-card .table-scroll,.report-screen-fit .table-scroll{max-height:none}
+/* 数据滚动只发生在表体，避免加载容器把整张卡片撑开。 */
+.report-fit-card:has(.report-responsive-table) :deep(.report-content),
+.report-fit-card:has(.report-responsive-table) :deep(.report-content > .ant-spin-nested-loading),
+.report-fit-card:has(.report-responsive-table) :deep(.report-content > .ant-spin-nested-loading > .ant-spin-container) {
+  min-height:0;flex:1 1 0;
+}
+.table-scroll :deep(.ant-table-wrapper){min-width:0}
+.table-scroll :deep(.ant-table-cell){overflow-wrap:anywhere}
 </style>

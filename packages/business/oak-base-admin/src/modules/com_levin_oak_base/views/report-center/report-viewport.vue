@@ -13,8 +13,8 @@ import {
   screenSettings,
 } from './report-viewport';
 
-const props = defineProps<{ owner?: string }>();
-const emit = defineEmits<{ close: []; ready: [HTMLElement] }>();
+const props = defineProps<{ owner?: string; source?: string }>();
+const emit = defineEmits<{ close: []; ready: [HTMLElement]; fit: [boolean] }>();
 const shell = ref<HTMLElement>(),
   stage = ref<HTMLElement>(),
   frame = ref<HTMLIFrameElement>();
@@ -22,6 +22,7 @@ const settings = reactive(screenSettings());
 const area = reactive({ width: 0, height: 0 });
 const metrics = reactive({ root: 16, zoom: 1 });
 const immersive = ref(false);
+const fitPage = ref(false);
 const fullscreen = ref(false),
   warning = ref('');
 const storageKey = props.owner
@@ -56,9 +57,82 @@ const observer = new ResizeObserver(() => {
   area.height = Math.max(1, stage.value.clientHeight - padding);
 });
 let mounted: ReturnType<typeof mountReportViewport> | undefined;
+const issues = ref<string[]>([]);
+let targets: HTMLElement[] = [];
+let marked: HTMLElement | undefined;
+function clearMark() {
+  if (marked) marked.removeAttribute('data-layout-warning');
+  marked = undefined;
+}
+function locate(index: number) {
+  clearMark();
+  marked = targets[index];
+  marked?.setAttribute('data-layout-warning', '');
+  marked?.scrollIntoView({ block: 'center', inline: 'nearest' });
+}
+function inspect() {
+  clearMark();
+  const doc = frame.value?.contentDocument;
+  if (!doc) return;
+  const labels: string[] = [];
+  targets = [];
+  const cards = doc.querySelectorAll<HTMLElement>(
+    '.report-card,.design-preview-card,.report-layout-group,.report-parameters',
+  );
+  for (const el of cards) {
+    const rect = el.getBoundingClientRect();
+    if (!rect.width) continue;
+    const plot = el.querySelector<HTMLElement>('.report-plot');
+    const root = parseFloat(
+      doc.defaultView!.getComputedStyle(doc.documentElement).fontSize,
+    );
+    const reason =
+      rect.left < -1 ||
+      rect.right > viewport.value.width + 1 ||
+      el.scrollWidth > el.clientWidth + 1
+        ? '横向溢出'
+        : el.scrollHeight > el.clientHeight + 1
+          ? '高度不足'
+          : !el.matches('.report-layout-group') &&
+              plot &&
+              plot.clientWidth < root * 10
+            ? '图表过窄'
+            : [
+                  ...el.querySelectorAll<HTMLElement>(
+                    'button,.report-card-title,.design-preview-title',
+                  ),
+                ].some(
+                  (item) =>
+                    item.clientWidth && item.scrollWidth > item.clientWidth + 1,
+                )
+              ? '文字或按钮截断'
+              : '';
+    if (reason) {
+      targets.push(el);
+      labels.push(
+        (el
+          .querySelector('.report-card-title,.design-preview-title')
+          ?.textContent?.trim()
+          .slice(0, 28) || '容器') +
+          ' · ' +
+          reason,
+      );
+    }
+  }
+  issues.value = labels.length ? labels : ['未发现可测量的溢出'];
+}
+watch(viewport, () => {
+  clearMark();
+  issues.value = [];
+  targets = [];
+});
 function ready() {
   const view = frame.value?.contentWindow;
   if (!view || mounted) return;
+  const warningStyle = view.document.createElement('style');
+  warningStyle.textContent =
+    '[data-layout-warning]{outline:.2rem solid #e45d27!important;outline-offset:-.2rem}';
+  view.document.head.appendChild(warningStyle);
   mounted = mountReportViewport(view, (root, zoom) =>
     Object.assign(metrics, { root, zoom }),
   );
@@ -144,6 +218,17 @@ onBeforeUnmount(() => {
       </button>
       <header v-show="!immersive && !fullscreen">
         <strong>模拟预览</strong>
+        <button
+          v-if="!source"
+          :aria-pressed="fitPage"
+          @click="
+            fitPage = !fitPage;
+            emit('fit', fitPage);
+          "
+        >
+          {{ fitPage ? '退出一屏' : '一屏展示' }}
+        </button>
+        <button @click="inspect">检查溢出</button>
         <select
           v-model="settings.preset"
           aria-label="模拟分辨率"
@@ -209,7 +294,25 @@ onBeforeUnmount(() => {
         {{ viewport.width }} × {{ viewport.height }} · 根字号
         {{ Number(metrics.root.toFixed(2)) }}px · 界面缩放
         {{ Math.round(metrics.zoom * 100) }}% · 预览比例
-        {{ Number((ratio * 100).toFixed(1)) }}% · 示例数据 {{ warning }}
+        {{ Number((ratio * 100).toFixed(1)) }}% · {{ source || '示例数据' }}
+        {{ warning }}
+      </div>
+      <div
+        v-if="issues.length && !fullscreen && !immersive"
+        class="issues"
+        aria-live="polite"
+      >
+        <button v-for="(issue, i) in issues" :key="i" @click="locate(i)">
+          {{ issue }}
+        </button>
+        <button
+          @click="
+            clearMark();
+            issues = [];
+          "
+        >
+          收起结果
+        </button>
       </div>
       <div ref="stage" class="stage">
         <div
@@ -311,5 +414,14 @@ iframe {
   border: 0;
   max-width: none;
   background: white;
+}
+.issues {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  overflow: auto;
+  flex-shrink: 0;
+  white-space: nowrap;
+  max-height: 20%;
 }
 </style>

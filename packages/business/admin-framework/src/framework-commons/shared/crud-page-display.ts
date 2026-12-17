@@ -46,6 +46,7 @@ function isTenantInputKey(key: string) {
 export function resolveCrudPageDisplayDefaults(
   config?: CrudPageDisplayConfig,
   defaultQueryAutoSearch = false,
+  widthUnit: 'px' | 'rem' = 'px',
 ): CrudPageDisplayConfig {
   const resolved = {
     ...config,
@@ -76,8 +77,9 @@ export function resolveCrudPageDisplayDefaults(
   resolved.query.autoSearch ??= defaultQueryAutoSearch;
   resolved.edit.autoForceUpdateField ??= true;
   resolved.detail.showEmptyValues ??= true;
-  resolved.list.defaultMinColumnWidth ??= 60;
-  resolved.list.defaultMaxColumnWidth ??= 360;
+  const divisor = widthUnit === 'rem' ? DESIGN_ROOT_SIZE : 1;
+  resolved.list.defaultMinColumnWidth ??= 60 / divisor;
+  resolved.list.defaultMaxColumnWidth ??= 360 / divisor;
   resolved.list.defaultOverflowStrategy ??= 'ellipsis';
   resolved.list.showAllPageRows ??= false;
   return resolved;
@@ -604,7 +606,7 @@ export function reconcileCrudPageDisplayHeaders(
       | 'width'
     >
   >,
-  options: { hideDomainId?: boolean; includeOperationColumn?: boolean } = {},
+  options: { hideDomainId?: boolean; includeOperationColumn?: boolean; remDefaults?: boolean } = {},
 ) {
   const existing = new Map(headers.map((header) => [header.key, header]));
   const listFields = fields
@@ -621,6 +623,7 @@ export function reconcileCrudPageDisplayHeaders(
 
   const reconciled = listFields.map((field, index) => {
     const current = existing.get(field.key);
+    const defaultWidth = resolveDefaultTableColumnWidth(field) / (options.remDefaults ? DESIGN_ROOT_SIZE : 1);
     const defaults: CrudPageDisplayHeaderConfig = current || {
       key: field.key,
       label: field.label,
@@ -630,7 +633,7 @@ export function reconcileCrudPageDisplayHeaders(
         hideDomainId: options.hideDomainId === true,
       }),
       visibleRoleCodes: getDefaultVisibleRoleCodes(field),
-      width: field.key === CRUD_OPERATION_COLUMN_KEY ? undefined : resolveDefaultTableColumnWidth(field),
+      width: field.key === CRUD_OPERATION_COLUMN_KEY ? undefined : defaultWidth,
     };
     const label = defaults.label || field.label;
     const order =
@@ -642,13 +645,13 @@ export function reconcileCrudPageDisplayHeaders(
       visibleRoleCodes: getDefaultVisibleRoleCodes(field),
       ...defaults,
     });
-    // 未填写时不把当次自动宽度写回设置，显式输入 220 也应按固定值保存。
+    // REM 设置保留已有的自动宽度，不把当前表格分配结果写回配置。
     const width =
-      defaults.width && defaults.width !== 'auto'
+      defaults.width && (options.remDefaults || defaults.width !== 'auto')
         ? defaults.width
         : field.key === CRUD_OPERATION_COLUMN_KEY
           ? undefined
-          : resolveDefaultTableColumnWidth(field);
+          : defaultWidth;
 
     if (
       current &&

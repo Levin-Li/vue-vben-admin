@@ -994,7 +994,7 @@ function generate() {
   margin: 0.25rem 0 0;
   overflow-wrap: anywhere;
 }
-@media (max-width: 900px) {
+@container workflow (max-width: 56.25rem) {
   .review-step {
     grid-template-columns: 1fr;
   }
@@ -1008,9 +1008,10 @@ function generate() {
 .quick-fields :deep(.ant-form-item) {
   margin-bottom: 0;
 }
-@media (max-width: 960px) {
+@container workflow (max-width: 60.0rem) {
   .quick-fields {
     grid-template-columns: repeat(auto-fit, minmax(min(13.75rem, 100%), 1fr));
   }
 }
+.quick-approval {container:workflow / inline-size;min-width:0}
 </style>

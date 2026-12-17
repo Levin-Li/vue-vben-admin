@@ -21,6 +21,7 @@ const props = withDefaults(
     dimensionCount?: number;
     formats?: ReportNumberFormat[];
     height?: string;
+    aspectRatio?: number;
     pieStyle?: ReportPieStyle;
     rows: unknown[][];
     type: 'BAR' | 'LINE' | 'PIE';
@@ -69,7 +70,7 @@ watch(chartRef, (target, _, cleanup) => {
   observer.observe(element);
   cleanup(() => observer.disconnect());
 }, { flush: 'post' });
-const { renderEcharts, clearEcharts, resize } = useEcharts(chartRef);
+const { renderEcharts, clearEcharts, resize, getChartInstance } = useEcharts(chartRef);
 const pieMetric = ref(1);
 watch(pieMetric,value=>emit('pieChange',value),{immediate:true});
 watch(() => [props.type, props.columns] as const, () => { pieMetric.value = 1; });
@@ -96,6 +97,8 @@ const colors = [
   '#9162e9',
 ];
 let revision = 0;
+let userZoom=false;
+function rememberZoom(){userZoom=true}
 
 function safeLabel(value: unknown, limit = 128) {
   return String(value ?? '')
@@ -183,6 +186,11 @@ watch(
     const pie=pieGeometry(width,availableHeight,root,label,categories.length,props.pieStyle?.type==='PIE'?0:props.pieStyle?.holePercent??60);
     const density=chartDensity(width,availableHeight,root,categories.length,label,value.series.length);
     const zoomHeight=Math.min(1.35*root,availableHeight*.14);
+    // 尺寸重排时保留用户框选区间；新数据仍按密度选择初始窗口。
+    const resizing = previous?.[0] === value && previous[1] === target && previous[2] === paints;
+    const saved = resizing && userZoom ? (getChartInstance?.()?.getOption()?.dataZoom as Array<{start:number;end:number}> | undefined)?.[0] : undefined;
+    if (!resizing) userZoom=false;
+    const showZoom = density.zoom || !!saved;
     const option =
       props.type === 'PIE'
         ? {
@@ -233,14 +241,14 @@ watch(
             },
             legend: { ...legendSize, textStyle, top: 0, left: 0, type: 'scroll' as const },
             dataZoom: [
-              {type:'inside' as const,disabled:!density.zoom,zoomOnMouseWheel:'ctrl' as const,moveOnMouseMove:true,startValue:0,endValue:Math.max(0,density.visible-1)},
-              {type:'slider' as const,show:density.zoom,bottom:0,height:zoomHeight,showDetail:false,brushSelect:false},
+              {type:'inside' as const,disabled:!showZoom,zoomOnMouseWheel:'ctrl' as const,moveOnMouseMove:true,...(saved?{start:saved.start,end:saved.end}:{startValue:0,endValue:Math.max(0,density.visible-1)})},
+              {type:'slider' as const,show:showZoom,bottom:0,height:zoomHeight,showDetail:false,brushSelect:false},
             ],
             grid: {
               left: '3%',
               right: '3%',
               top: Math.max(2 * root, height * 0.16),
-              bottom: density.zoom?zoomHeight+root*.5:'6%',
+              bottom: showZoom?zoomHeight+root*.5:'6%',
               containLabel: true,
             },
             xAxis: {
@@ -266,13 +274,14 @@ watch(
               }),
             })),
           };
-    // 只改变字号时保留图例选择。
-    const resizing = previous?.[0] === value && previous[1] === target && previous[2] === paints;
+
     const rendered = resizing ? renderEcharts(option, false) : renderEcharts(option);
     void rendered.then(instance=>{
       if(instance && current===revision) {
         instance.off('click',pick);
         instance.on('click',pick);
+        instance.off('datazoom',rememberZoom);
+        instance.on('datazoom',rememberZoom);
       }
     }).catch(() => {
       if (current === revision) failed.value = true;
@@ -293,7 +302,7 @@ watch(
   <div v-else-if="failed" class="text-muted-foreground py-6 text-sm">
     图表暂不可用，请查看数据表。
   </div>
-  <EchartsUI v-else class="report-plot" ref="chartRef" :height="height" />
+  <EchartsUI v-else class="report-plot" ref="chartRef" :height="aspectRatio && plotWidth ? Math.max(rootSize*7.5,plotWidth/aspectRatio)+'px' : height" />
 </template>
 
 <style scoped>

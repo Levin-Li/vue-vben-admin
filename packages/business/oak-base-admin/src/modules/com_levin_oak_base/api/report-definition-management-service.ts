@@ -221,6 +221,7 @@ export interface ReportWidth {
   maxWidthRem?: number;
 }
 export interface ReportArrangement {
+  breakpoints?: Array<{ maxRem: number; columns: number }>;
   layoutMode?: 'WEIGHT' | 'AUTO' | 'WRAP';
   minColumnWidthRem?: number;
   maxColumns?: number;
@@ -244,6 +245,7 @@ export interface ReportComponent extends ReportHeight {
   title: string;
   tone?: 'AMBER' | 'LAVENDER' | 'NEUTRAL' | 'ROSE';
   titleFontScale?: number;
+  aspectRatio?: number;
   pieStyle?: ReportPieStyle;
   spacing?: ReportSpacing;
   showTable?: boolean;

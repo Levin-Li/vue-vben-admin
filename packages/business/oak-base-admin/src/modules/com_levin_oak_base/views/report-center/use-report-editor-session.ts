@@ -125,6 +125,7 @@ export function useReportEditorSession(
     delete chart.pivot;
     chart.type = type;
     if (type !== 'PIE') delete chart.pieStyle;
+    if (!['PIE','LINE','BAR'].includes(type)) delete chart.aspectRatio;
     if (type === 'DECORATION') {
       design.value.parameters = design.value.parameters.filter((item) => item.owner !== chart.id);
       chart.decoration = { direction: 'HORIZONTAL', align: 'CENTER', gap: 8, items: [] };

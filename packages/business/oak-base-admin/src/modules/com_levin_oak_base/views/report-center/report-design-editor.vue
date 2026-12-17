@@ -270,6 +270,11 @@ function setPageMode(value: unknown) {
     design.value.background.gradient = { from: color, to: color, direction: 'DIAGONAL' };
   }
 }
+function setAspect(item:ReportComponent,value:string){
+  if(value==='auto') delete item.aspectRatio;
+  else item.aspectRatio=value==='custom'?1.5:Number(value);
+}
+const panel=ref<'data'|'style'>();
 const previewTarget = ref<HTMLElement>();
 let previewWindow: Window | null = null;
 function dropOnPreview(event: DragEvent, id: string) {
@@ -278,12 +283,14 @@ function dropOnPreview(event: DragEvent, id: string) {
   onDrop(design.value.components.findIndex(item => item.id === id));
 }
 const simulatorOpen = ref(false);
+const fitSample=ref(false);
 const simulatorOwner = ref<string>();
 function openSimulator(owner?: unknown) {
   previewWindow?.close();
   previewWindow = null;
   previewTarget.value = undefined;
   simulatorOwner.value = owner == null ? undefined : String(owner);
+  fitSample.value=false;
   simulatorOpen.value = true;
 }
 function openDesignPreview() {
@@ -633,14 +640,19 @@ function copyDataset(index: number) {
 </script>
 
 <template>
-  <div class="report-design-workspace" data-testid="report-design-editor">
+  <div class="design-boundary">
+  <div class="report-design-workspace" :class="{'has-panels':!datasetOnly}" :data-panel="panel" data-testid="report-design-editor">
+    <nav v-if="!datasetOnly" class="panel-switch">
+      <button :aria-expanded="panel==='data'" @click="panel=panel==='data'?undefined:'data'">数据集</button>
+      <button :aria-expanded="panel==='style'" @click="panel=panel==='style'?undefined:'style'">样式与打印</button>
+    </nav>
     <div class="report-design-controls space-y-3">
     <section v-if="!datasetOnly && !design.components.length && design.layout === 'GRID'" class="bg-card flex flex-wrap items-center gap-3 rounded-lg border p-3">
       <Button type="primary" :disabled="disabled" @click="beginAddChart()">添加图表</Button>
       <span class="text-muted-foreground">先选图表和业务数据，再设置分组与统计。已有数据可以直接使用。</span>
     </section>
     <!-- 页面名称由报表管理维护；这里仅配置页面背景。 -->
-    <section v-if="!datasetOnly" class="bg-card rounded-lg border p-3">
+    <section v-if="!datasetOnly" class="design-properties bg-card rounded-lg border p-3">
       <div class="flex flex-wrap items-center gap-2">
         <strong>页面样式</strong><ReportPrintEditor :design="design" :catalog-for="catalogFor" :disabled="disabled" /><span>背景</span>
         <Select :value="design.background.mode || (design.background.image ? 'IMAGE' : 'GRADIENT')" :disabled="disabled" class="w-28" aria-label="页面背景模式" :options="[{ label: '渐变色', value: 'GRADIENT' }, { label: '图片填充', value: 'IMAGE' }]" @change="setPageMode" />
@@ -671,7 +683,7 @@ function copyDataset(index: number) {
     </Modal>
 
     <!-- 数据集按受信目录逐步选择主来源、关联数据、字段和筛选项。 -->
-    <section class="bg-card rounded-lg border p-3">
+    <section class="design-sources bg-card rounded-lg border p-3">
       <div class="dataset-strip">
         <strong>{{ datasetOnly ? '数据集' : '报表数据' }}</strong>
         <Button v-if="allowSharedDatasets" size="small" :disabled="disabled || externalPending > 0" @click="emit('copy-shared-dataset')">使用数据集</Button>
@@ -1170,6 +1182,13 @@ function copyDataset(index: number) {
         <ReportFormatEditor v-if="!quickChart && !datasetOnly && component.type!=='DECORATION'" :design="design" :component="component" :catalog="catalogFor(design.datasets.find(item=>item.id===component.dataset))" :disabled="disabled" />
         <ReportInteractionEditor v-if="!quickChart && !datasetOnly && ['TABLE','LINE','BAR','PIE'].includes(component.type)" :design="design" :component="component" :catalog="catalogFor(design.datasets.find(item => item.id === component.dataset))" :disabled="disabled" />
         <ReportChartFilterEditor v-if="component.type !== 'DECORATION' && !quickChart" :design="design" :component="component" :catalog="catalogFor(design.datasets.find((item) => item.id === component.dataset))" :disabled="disabled" />
+        <label v-if="design.layout==='GRID' && ['PIE','BAR','LINE'].includes(component.type) && (!component.heightMode||component.heightMode==='AUTO')" class="flex flex-wrap items-center gap-2">
+          绘图区宽高比
+          <select aria-label="绘图区宽高比" :disabled="disabled" :value="component.aspectRatio==null?'auto':[1,16/9,4/3].includes(component.aspectRatio)?String(component.aspectRatio):'custom'" @change="setAspect(component, ($event.target as HTMLSelectElement).value)">
+            <option value="auto">默认高度</option><option :value="String(16/9)">16:9</option><option :value="String(4/3)">4:3</option><option value="1">1:1</option><option value="custom">自定义</option>
+          </select>
+          <InputNumber v-if="component.aspectRatio!=null" v-model:value="component.aspectRatio" :min="0.25" :max="8" :step="0.05" aria-label="宽除以高" :disabled="disabled"/>
+        </label>
         <label v-if="design.layout === 'GRID' && component.heightMode === 'REM'" class="flex items-center gap-2">
           卡片总高度
           <InputNumber v-model:value="component.heightRem" :step="0.5" :disabled="disabled" aria-label="卡片总高度" />
@@ -1215,9 +1234,9 @@ function copyDataset(index: number) {
     </section>
     </div>
     <!-- 预览只使用示例数据；拖动卡片直接更新草稿布局。 -->
-    <ReportViewport v-if="simulatorOpen" :owner="simulatorOwner" @ready="previewTarget=$event" @close="previewTarget=undefined; simulatorOpen=false" />
+    <ReportViewport v-if="simulatorOpen" :owner="simulatorOwner" @fit="fitSample=$event" @ready="previewTarget=$event" @close="previewTarget=undefined; simulatorOpen=false" />
     <Teleport :to="previewTarget || 'body'" :disabled="!previewTarget">
-    <section :key="previewTarget ? 'window' : 'inline'" v-show="previewTarget" class="report-design-preview bg-card">
+    <section :key="previewTarget ? 'window' : 'inline'" v-show="previewTarget" class="report-design-preview bg-card" :class="{'report-screen-fit':simulatorOpen && fitSample}">
       <h3 class="mb-2 font-semibold">整张报表预览</h3>
       <p class="text-muted-foreground mb-3 text-xs">当前未保存的布局使用示例数据；保存后可通过“预览已保存草稿”查看实际数据。</p>
       <div v-if="pageParameters.length" class="report-preview-parameters" :class="{ 'is-scroll': design.filterLayout?.flow === 'SCROLL' }" aria-label="页面筛选条件预览">
@@ -1256,6 +1275,7 @@ function copyDataset(index: number) {
       </ReportSurface>
     </section>
     </Teleport>
+  </div>
   </div>
 </template>
 
@@ -1305,4 +1325,28 @@ function copyDataset(index: number) {
 .report-preview-parameters label { display: flex; flex-direction: column; gap: 0.25rem; }
 .report-preview-parameters label.is-horizontal { flex-direction: row; align-items: center; }
 .report-preview-parameters input { min-width: 9.375rem; padding: 0.375rem 0.5rem; border: 1px solid #d9d9d9; border-radius: 0.375rem; background: #fff; }
+.design-boundary{container-type:inline-size;min-width:0}
+.panel-switch{display:none}
+.report-design-workspace.has-panels{container-type:inline-size;grid-template-columns:minmax(0,1fr)}
+@container (min-width:95rem){
+ .report-design-workspace.has-panels{grid-template-columns:16rem minmax(0,1fr) 17rem}
+ .has-panels>.report-design-controls{display:contents}
+ .design-sources,.design-properties,.design-canvas{grid-row:2;margin:0!important}
+ .design-sources{grid-column:1;width:16rem}
+ .design-properties{grid-column:3;width:17rem}
+ .design-canvas{grid-column:2;min-width:0}
+ .design-sources .dataset-strip,.design-sources .dataset-scroll{flex-direction:column;align-items:stretch}
+ .design-sources .dataset-scroll{flex:auto;max-height:65vh;overflow:auto}
+ .design-sources .dataset-card{flex-basis:3.5rem}
+ .design-properties :deep(.ant-select){max-width:100%}
+}
+@container (max-width:56rem){
+ .panel-switch{display:flex;gap:.5rem;flex-wrap:wrap}
+ .panel-switch button{border:1px solid hsl(var(--border));padding:.4rem .75rem;border-radius:.4rem}
+ .panel-switch button[aria-expanded=true]{color:hsl(var(--primary))}
+ .has-panels:not([data-panel=style]) .design-properties,
+ .has-panels:not([data-panel=data]) .design-sources{display:none}
+}
+.report-screen-fit{height:var(--admin-interface-viewport-height,100dvh);display:flex;flex-direction:column;overflow:auto}
+.report-screen-fit>*{flex-shrink:0}
 </style>

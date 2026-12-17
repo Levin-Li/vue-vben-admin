@@ -12,6 +12,8 @@ import ReportDesignPreviewCard from './report-design-preview-card.vue';
 import ReportChartSpacingControl from './report-chart-spacing-control.vue';
 import { layoutAlignment, layoutHasChart } from './report-layout';
 
+import {useColumnRule} from '../report-center/report-container';
+import '../report-center/report-container.css';
 defineOptions({ name: 'ReportDesignBranch' });
 const props = defineProps<{ node: ReportLayoutNode; parent?: Group; components: ReportComponent[]; datasets: ReportDataset[]; parameters: ReportParameter[]; catalog: ReportSourceCatalog; catalogForDataset?: (dataset?: ReportDataset) => ReportSourceCatalog; disabled?: boolean; root?: boolean; layoutDefaults?: ReportSpacing; chartDefaults?: ReportSpacing }>();
 const emit = defineEmits<{ edit: [string]; remove: [ReportLayoutNode]; addChart: [string]; addContainer: [string, 'HORIZONTAL' | 'VERTICAL']; direction: [string, 'HORIZONTAL' | 'VERTICAL']; padding: [string, 'top' | 'right' | 'bottom' | 'left', number]; radius: [string, number]; chartSpacing: [string, 'top' | 'right' | 'bottom' | 'left' | 'radius', number]; imagePending: [boolean]; prepare: [string, 'HORIZONTAL' | 'VERTICAL'] }>();
@@ -60,6 +62,7 @@ const datasetLabel = computed(() => {
   const source = chartCatalog.value.sources.find((item) => item.id === dataset.root)?.title || dataset.root;
   return dataset.title?.trim() ? `报表数据 ${index + 1} · ${dataset.title.trim()}（${source}）` : `报表数据 ${index + 1} · ${source}`;
 });
+const {bindContainer,rule}=useColumnRule(()=>props.node);
 </script>
 <template>
   <div v-if="node.type === 'CHART'" class="design-chart" :style="cellStyle(node,parent)" :data-report-component="node.componentId">
@@ -89,7 +92,7 @@ const datasetLabel = computed(() => {
         <Popconfirm title="删除该容器及其中的图表？报表数据会保留。" @confirm="emit('remove', node)"><Button size="small" danger type="link" :disabled="disabled">删除</Button></Popconfirm>
       </div>
     </div>
-    <div class="design-group-children" :class="[node.type === 'HORIZONTAL' ? 'is-horizontal' : 'is-vertical', { 'weighted-flow': node.type==='HORIZONTAL' && (!node.layoutMode||node.layoutMode==='WEIGHT'), 'has-main-alignment': node.type === 'HORIZONTAL' ? node.horizontalAlign : node.verticalAlign }]" :style="{ ...layoutAlignment(node), ...flowStyle(node), ...groupHeight(node,false), boxSizing: 'border-box',  padding: layoutPadding(node, layoutDefaults) }">
+    <div class="design-group-children" :ref="bindContainer" :data-columns="rule" :class="[node.type === 'HORIZONTAL' ? 'is-horizontal' : 'is-vertical', { 'weighted-flow': node.type==='HORIZONTAL' && (!node.layoutMode||node.layoutMode==='WEIGHT'), 'has-main-alignment': node.type === 'HORIZONTAL' ? node.horizontalAlign : node.verticalAlign }]" :style="{ ...layoutAlignment(node), '--report-columns':rule, ...flowStyle(node), ...groupHeight(node,false), boxSizing: 'border-box',  padding: layoutPadding(node, layoutDefaults) }">
       <div v-if="node.title && !layoutHasChart(node)" class="layout-title">{{ node.title }}</div>
       <ReportDesignBranch v-for="(child, index) in node.children" :key="child.type === 'CHART' ? child.componentId : child.id || index" :node="child" :parent="node" :components="components" :datasets="datasets" :parameters="parameters" :catalog="catalog" :catalog-for-dataset="catalogForDataset" :disabled="disabled" :layout-defaults="layoutDefaults" :chart-defaults="chartDefaults" @edit="(id) => emit('edit', id)" @remove="(value) => emit('remove', value)" @add-chart="(id) => emit('addChart', id)" @add-container="(id, type) => emit('addContainer', id, type)" @direction="(id, direction) => emit('direction', id, direction)" @padding="(id, side, value) => emit('padding', id, side, value)" @radius="(id, value) => emit('radius', id, value)" @chart-spacing="(id, side, value) => emit('chartSpacing', id, side, value)" @image-pending="(value) => emit('imagePending', value)" @prepare="(id, type) => emit('prepare', id, type)" />
       <div v-if="!node.children.length && !node.title" class="design-empty">在这里添加图表或容器</div>

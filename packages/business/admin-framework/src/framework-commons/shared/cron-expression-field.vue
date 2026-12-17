@@ -619,7 +619,8 @@ watch(
   white-space: nowrap;
 }
 
-@media (max-width: 900px) {
+.cron-editor { container-type:inline-size; }
+@container (max-width: 56.25rem) {
   .cron-editor-segments {
     grid-template-columns: 1fr;
   }

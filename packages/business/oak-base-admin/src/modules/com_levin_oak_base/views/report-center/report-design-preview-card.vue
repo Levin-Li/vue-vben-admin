@@ -89,7 +89,7 @@ const chartType = computed(() => ['BAR', 'LINE', 'PIE'].includes(props.component
     <div v-else-if="missingChartOutput" class="design-preview-empty">无权查看此图表所需的字段</div>
     <div v-else-if="!fields.length" class="design-preview-empty">请选择报表数据和展示字段</div>
     <div v-else-if="component.type === 'METRIC'" class="design-preview-metric">{{ metric }}</div>
-    <ReportChart :pie-style="component.pieStyle" v-else-if="component.type !== 'TABLE' && chartReady && chartType" :type="chartType" :columns="columns" :rows="rows" :formats="formats" :dimension-count="visibleDimensionCount" :height="size.plot" />
+    <ReportChart :pie-style="component.pieStyle" v-else-if="component.type !== 'TABLE' && chartReady && chartType" :type="chartType" :columns="columns" :rows="rows" :formats="formats" :dimension-count="visibleDimensionCount" :aspect-ratio="!size.height && (!component.heightMode || component.heightMode==='AUTO') ? component.aspectRatio : undefined" :height="size.plot" />
     <div v-else-if="component.type !== 'TABLE'" class="design-preview-empty">请配置图表分类和数值字段</div>
     <div v-if="fields.length && (component.type === 'TABLE' || (chartReady && component.showTable))" class="design-preview-table-wrap">
       <table class="design-preview-table">

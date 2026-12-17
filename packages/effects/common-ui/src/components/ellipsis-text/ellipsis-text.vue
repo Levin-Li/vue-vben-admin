@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { toFixedPx } from '@vben-core/foundation/shared/utils';
+import { toDesignRem } from '@vben-core/foundation/shared/utils';
 import type { CSSProperties } from 'vue';
 
 import {
@@ -60,11 +60,11 @@ interface Props {
    */
   tooltipColor?: string;
   /**
-   * 提示文本字体大小，默认 0.875rem，显式数值单位为 px，优先级高于 overlayStyle
+   * 提示文本字体大小，默认 0.875rem，显式数值为设计单位，优先级高于 overlayStyle
    */
   tooltipFontSize?: number;
   /**
-   * 提示框内容最大宽度，单位px，默认不设置时，提示文本内容自动与展示文本宽度保持一致
+   * 提示框内容最大宽度，设计单位，默认不设置时，提示文本内容自动与展示文本宽度保持一致
    */
   tooltipMaxWidth?: number;
   /**
@@ -92,7 +92,7 @@ const emit = defineEmits<{ expandChange: [boolean] }>();
 
 const textMaxWidth = computed(() => {
   if (typeof props.maxWidth === 'number') {
-    return toFixedPx(props.maxWidth);
+    return toDesignRem(props.maxWidth);
   }
   return props.maxWidth;
 });
@@ -166,7 +166,7 @@ watchEffect(
       defaultTooltipMaxWidth.value =
         props.tooltipMaxWidth === undefined
           ? `calc(${eleWidth.value}px + 1.5rem)`
-          : toFixedPx(props.tooltipMaxWidth);
+          : toDesignRem(props.tooltipMaxWidth);
     }
   },
   { flush: 'post' },
@@ -190,7 +190,7 @@ function handleExpand() {
       :content-style="{
         ...tooltipOverlayStyle,
         maxWidth: defaultTooltipMaxWidth,
-        fontSize: tooltipFontSize === undefined ? '0.875rem' : toFixedPx(tooltipFontSize),
+        fontSize: tooltipFontSize === undefined ? '0.875rem' : toDesignRem(tooltipFontSize),
         color: tooltipColor,
         backgroundColor: tooltipBackgroundColor,
       }"

@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { toFixedPx } from '@vben-core/foundation/shared/utils';
+import { toDesignRem } from '@vben-core/foundation/shared/utils';
 import type { BacktopProps } from './backtop';
 
 import { computed } from 'vue';
@@ -22,8 +22,8 @@ const props = withDefaults(defineProps<Props>(), {
 });
 
 const backTopStyle = computed(() => ({
-  bottom: toFixedPx(props.bottom),
-  right: toFixedPx(props.right),
+  bottom: toDesignRem(props.bottom),
+  right: toDesignRem(props.right),
 }));
 
 const { handleClick, visible } = useBackTop(props);

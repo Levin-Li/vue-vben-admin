@@ -697,6 +697,8 @@ export function validateReportDesign(
     }
     if (component.titleFontScale != null && !validFontScale(component.titleFontScale))
       errors.push(`组件 ${component.title} 的标题字号倍率无效`);
+    if (component.aspectRatio!=null && (!['PIE','LINE','BAR'].includes(component.type) || !Number.isFinite(component.aspectRatio) || component.aspectRatio<0.25 || component.aspectRatio>8))
+      errors.push(`组件 ${component.title} 的宽高比应在 0.25 到 8 之间`);
     const pie = component.pieStyle;
     if (pie && (component.type !== 'PIE' || !['PIE','DONUT'].includes(pie.type) ||
         (pie.holePercent != null && (!Number.isFinite(pie.holePercent) || pie.holePercent < 0 || pie.holePercent > 90))))

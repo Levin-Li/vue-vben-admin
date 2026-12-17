@@ -5,7 +5,7 @@ import {
 } from '../crud-action-display';
 
 describe('操作按钮展示', () => {
-  it('正数设置按钮像素尺寸，非正数不指定', () => {
+  it('正数设置按钮REM 尺寸，非正数不指定', () => {
     expect(
       resolveActionButtonStyle({
         key: 'edit',
@@ -15,7 +15,7 @@ describe('操作按钮展示', () => {
         maxWidth: -1,
       }),
     ).toMatchObject({
-      width: '120px',
+      width: '7.5rem',
       minWidth: undefined,
       maxWidth: undefined,
     });
@@ -30,8 +30,8 @@ describe('操作按钮展示', () => {
       }),
     ).toMatchObject({
       width: undefined,
-      minWidth: '80px',
-      maxWidth: '180px',
+      minWidth: '5rem',
+      maxWidth: '11.25rem',
       whiteSpace: 'normal',
       height: 'auto',
     });

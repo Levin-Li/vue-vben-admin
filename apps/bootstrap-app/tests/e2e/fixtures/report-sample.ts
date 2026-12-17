@@ -44,6 +44,16 @@ if (new URLSearchParams(location.search).has('responsive')) {
     },
   ];
 }
+if (new URLSearchParams(location.search).has('rules')) {
+  chart.aspectRatio = 16 / 9;
+  const row = design.layoutRows?.[0];
+  if (row && row.type === 'HORIZONTAL')
+    row.breakpoints = [
+      { maxRem: 80, columns: 2 },
+      { maxRem: 45, columns: 1 },
+      { maxRem: 500, columns: 3 },
+    ];
+}
 if (new URLSearchParams(location.search).has('mixed')) {
   chart.type = 'BAR';
   chart.heightMode = 'PERCENT';

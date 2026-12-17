@@ -133,3 +133,7 @@ createReportRuntime 让组件查询与导出共用四个并发位置。服务端
 ## 响应式报表实现
 
 ReportDesignValidator 校验设计 JSON，ReportRuntimeProjection 和 ReportDatasetRuntime 投影运行字段，无新增表。report-responsive.ts 生成 CSS Grid 或 Flex 布局，ReportSurface 与 ReportLayoutBranch 传递可用高度。report-chart-geometry.ts 按绘图区和标签计算图形几何。report-viewport.ts 将主题、根字号偏好及界面缩放选择同步给独立窗口或同源空白 iframe。模拟器不模拟设备像素比、触摸事件或系统字体。rem-layout.spec.ts 使用 Chrome 对照独立预览和模拟文档，覆盖七档桌面、平板及手机横竖屏。
+
+## 容器断点与真实数据模拟
+
+ReportDesignValidator 校验 aspectRatio 和 breakpoints，ReportDatasetRuntime 与 ReportRuntimeProjection 对预览、运行返回对应字段。report-container.ts 监听布局宽度及 1rem，report-card-size.css 提供共享的一屏尺寸规则。ReportRuntimeView 复用现有查询、取消和筛选，关闭模拟先移回节点再释放 iframe。页面级筛选控件在切换所属窗口时重建，避免弹层残留。通过 rem-layout.spec.ts 和 interface-scale.spec.ts 可核对断点布局、长表滚动及区间保持。

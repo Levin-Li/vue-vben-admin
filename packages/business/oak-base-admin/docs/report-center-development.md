@@ -114,3 +114,7 @@ joinRules 以已登记的关系标识为键，mode 取 JOIN、SUMMARY、EXISTS �
 ## 布局 JSON 扩展
 
 横向容器 layoutMode 支持 WEIGHT、AUTO、WRAP，minColumnWidthRem 默认 24，maxColumns 为 1 至 12，rowGapRem、columnGapRem 为 0 至 16。节点宽度使用 widthMode，容器或组件高度使用 heightMode。模式为 AUTO、REM、PERCENT、FILL，指定值仅携带对应的 widthRem、widthPercent、heightRem 或 heightPercent，百分比大于 0 且不超过 100。可选 minWidthRem、maxWidthRem、minHeightRem、maxHeightRem 必须为正数。新模式与同轴旧尺寸互斥。仅饼图支持 pieStyle.type 为 PIE 或 DONUT，空心比例用 holePercent。上线时先更新读写这些字段的服务端，再启用新版设计器。
+
+## 新增的可选设计字段
+
+BAR、LINE、PIE 组件支持数值 aspectRatio，例如 1.5。横向布局节点支持 breakpoints 数组，例如 `[{"maxRem":48,"columns":1},{"maxRem":80,"columns":2}]`。maxRem 范围为 1 至 10000，columns 为 1 至 12 的整数。省略两个字段沿用原布局。先部署支持新字段的服务端再开放编辑。无需修改数据库表。

@@ -41,22 +41,24 @@ function updateConfig(patch: Partial<CrudPageDisplayDetailViewConfig>) {
         </template>
         <Button>展示字段清单</Button>
       </Popover>
-      <Tooltip title="留空沿用当前页面配置；支持 960px、80vw 等 CSS 长度。">
+      <Tooltip title="数字按 rem 保存，例如 60 或 60rem。也支持 80vw、百分比等相对单位，留空沿用页面配置。">
         <Form.Item label="弹窗最大宽度" class="mb-0">
           <Input
             :value="config.modalMaxWidth"
             class="w-[5.625rem]"
-            placeholder="80vw"
+            aria-label="弹窗最大宽度"
+            placeholder="默认 rem"
             @update:value="(value) => updateConfig({ modalMaxWidth: value })"
           />
         </Form.Item>
       </Tooltip>
-      <Tooltip title="留空沿用当前页面配置；支持 70vh、720px 等 CSS 长度。">
+      <Tooltip title="数字按 rem 保存，例如 45 或 45rem。也支持 70vh、百分比等相对单位，留空沿用页面配置。">
         <Form.Item label="弹窗最大高度" class="mb-0">
           <Input
             :value="config.modalMaxHeight"
             class="w-[5.625rem]"
-            placeholder="70vh"
+            aria-label="弹窗最大高度"
+            placeholder="默认 rem"
             @update:value="(value) => updateConfig({ modalMaxHeight: value })"
           />
         </Form.Item>

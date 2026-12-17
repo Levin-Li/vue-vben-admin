@@ -31,3 +31,54 @@
   min-height: 7.5rem;
   min-width: 0;
 }
+
+/* 运行与模拟预览共享一屏布局，显式高度优先。 */
+.report-screen-fit .report-preview-cell {
+  height: 100%;
+}
+.report-screen-fit .report-layout-tree,
+.report-screen-fit .report-legacy-rows,
+.report-screen-fit .report-grid {
+  flex: 1;
+  min-height: 12rem;
+  overflow: auto;
+}
+.report-screen-fit
+  .report-layout-tree
+  > .report-layout-group:not(.bounded-group),
+.report-screen-fit .report-legacy-row {
+  flex: 1 0 12rem;
+  min-height: 0;
+  overflow: auto;
+}
+.report-screen-fit .report-layout-leaf {
+  min-height: 0;
+  overflow: auto;
+}
+.report-screen-fit .report-layout-group.is-vertical > .report-layout-leaf {
+  flex: 1 0 12rem !important;
+}
+.report-screen-fit .report-card-auto {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 12rem;
+  overflow: auto;
+}
+.report-screen-fit .report-card-auto > .report-content,
+.report-screen-fit .report-card-auto .report-content > .ant-spin-nested-loading,
+.report-screen-fit
+  .report-card-auto
+  .report-content
+  > .ant-spin-nested-loading
+  > .ant-spin-container {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+.report-screen-fit .report-card-auto .report-plot {
+  flex: 1 0 7.5rem;
+  height: auto !important;
+  min-height: 7.5rem;
+}

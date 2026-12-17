@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { toFixedPx } from '@vben-core/foundation/shared/utils';
+import { toDesignRem } from '@vben-core/foundation/shared/utils';
 import type {
   AvatarFallbackProps,
   AvatarImageProps,
@@ -48,8 +48,8 @@ const imageStyle = computed<CSSProperties>(() => {
 const rootStyle = computed(() => {
   return props.size !== undefined && props.size > 0
     ? {
-        height: toFixedPx(props.size),
-        width: toFixedPx(props.size),
+        height: toDesignRem(props.size),
+        width: toDesignRem(props.size),
       }
     : {};
 });

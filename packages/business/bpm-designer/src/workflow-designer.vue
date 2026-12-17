@@ -1982,9 +1982,18 @@ pre {
   max-height: 36rem;
   white-space: pre;
 }
-@media (max-width: 1000px) {
+@container workflow (max-width: 62.5rem) {
   .graph-layout {
     grid-template-columns: 1fr;
   }
+}
+.workflow-designer {container:workflow / inline-size;min-width:0}
+.canvas-scroll :deep(.designer-container.with-properties){grid-template-columns:minmax(0,1fr) minmax(16.25rem,21.25rem)}
+.canvas-scroll :deep(.designer-container){min-height:min(20rem,60vh)}
+.canvas-scroll :deep(.designer-properties){padding:.75rem;overflow-wrap:anywhere}
+.canvas-scroll :deep(.zoom button){width:1.75rem;height:1.75rem}
+@container (max-width:50rem){
+ .canvas-scroll :deep(.designer-container.with-properties){grid-template-columns:minmax(0,1fr)}
+ .canvas-scroll :deep(.designer-properties){grid-column:1;grid-row:2}
 }
 </style>

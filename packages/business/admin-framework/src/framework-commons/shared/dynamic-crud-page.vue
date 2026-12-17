@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { readDisplayRem, runtimeDisplaySizes, saveDisplayRem } from './page-display-rem';
 import type { TableColumnsType, UploadFile } from 'ant-design-vue';
 
 import type { VNode } from 'vue';
@@ -690,12 +691,13 @@ const listSectionRef = ref<HTMLElement | null>(null);
 const tableScrollY = ref(360);
 const tableAvailableWidth = ref(0);
 const effectiveFontSize = useEffectiveRootFontSize();
+const designScale = computed(() => effectiveFontSize.value / 16);
 const actionFontSize = computed(() =>
   antTypography(effectiveFontSize.value, preferences.theme?.antBodyMin).fontSize,
 );
 const compactExpandedFixedSide = ref<CompactTableExpandedSide>(null);
 const isCompactTable = computed(
-  () => tableAvailableWidth.value > 0 && tableAvailableWidth.value < 640,
+  () => tableAvailableWidth.value > 0 && tableAvailableWidth.value < 640 * designScale.value,
 );
 const tableFullscreen = ref(false);
 const activeListTableKey = ref('');
@@ -716,11 +718,13 @@ const PageDisplaySettingsDrawerV2 = defineAsyncComponent(
 );
 const pageDisplaySettingsOpen = ref(false);
 const pageDisplaySettingSaving = ref(false);
-const pageDisplayConfig = ref<CrudPageDisplayConfig>(
-  resolveCrudPageDisplayDefaults(
-    undefined,
-    props.config.defaultQueryAutoSearch,
-  ),
+// 设置抽屉保持独立的 REM 草稿。根字号变化只重算运行列宽，不触发重新加载或覆盖编辑。
+const displayRem = ref<CrudPageDisplayConfig>();
+const displayEditorConfig = computed(() =>
+  resolveCrudPageDisplayDefaults(displayRem.value, props.config.defaultQueryAutoSearch, 'rem'),
+);
+const pageDisplayConfig = computed(() =>
+  runtimeDisplaySizes(displayEditorConfig.value, effectiveFontSize.value),
 );
 // 服务端页面设置覆盖当前标签的缓存资格；缺省仍沿用路由开发时声明。
 watch(
@@ -799,10 +803,8 @@ async function loadPageDisplaySettings(force = false, updateTitle = false) {
     pageDisplayScope.value = resolveUiSettingRecordScope(resolution);
     // 通知已打开的设置抽屉用本次记录范围整体替换旧表单值。
     pageDisplayScopeLoadVersion.value += 1;
-    pageDisplayConfig.value = resolveCrudPageDisplayDefaults(
-      setting?.valueContent?.pageDisplay as CrudPageDisplayConfig | undefined,
-      props.config.defaultQueryAutoSearch,
-    );
+    const stored = setting?.valueContent?.pageDisplay;
+    displayRem.value = stored ? readDisplayRem(stored) : undefined;
     if (force && !setting) {
       message.warning('无适配设置');
     }
@@ -836,7 +838,7 @@ async function savePageDisplaySettings(payload: {
       tenantId: payload.scope.tenantId || null,
       type: 'PageDisplay',
       userType: payload.scope.userType || null,
-      valueContent: { pageDisplay: payload.config },
+      valueContent: { pageDisplay: saveDisplayRem(payload.config) },
     };
     const saved = await saveUiSettingWithCandidates(
       data,
@@ -1420,7 +1422,7 @@ function getPageDisplayHeader(
       hideDomainId: props.config.domainObject === true,
     }),
     visibleRoleCodes: getDefaultVisibleRoleCodes(field),
-    width: resolveDefaultTableColumnWidth(field),
+    width: resolveDefaultTableColumnWidth(field) * designScale.value,
   });
 }
 
@@ -2653,7 +2655,7 @@ const tableColumns = computed<TableColumnsType>(() => {
       ? configuredMinWidth ||
           (Number.isFinite(defaultMinColumnWidth) && defaultMinColumnWidth > 0
             ? defaultMinColumnWidth
-            : resolveDefaultTableColumnWidth(field))
+            : resolveDefaultTableColumnWidth(field) * designScale.value)
       : Math.max(configuredWidth, configuredMinWidth || 0);
   });
   const actionHeader = getPageDisplayHeader(CRUD_OPERATION_COLUMN_KEY);
@@ -2681,13 +2683,13 @@ const tableColumns = computed<TableColumnsType>(() => {
     (field, index) => {
       const header = getPageDisplayHeader(field.key);
       const maximumWidth =
-        field.tableMaxWidth ||
+        (field.tableMaxWidth && field.tableMaxWidth * designScale.value) ||
         header?.maxWidth ||
         (Number.isFinite(defaultMaxColumnWidth) && defaultMaxColumnWidth > 0
           ? defaultMaxColumnWidth
           : Number.POSITIVE_INFINITY);
       const defaultWidth = Math.min(
-        distributedWidths[index] ?? resolveDefaultTableColumnWidth(field),
+        distributedWidths[index] ?? resolveDefaultTableColumnWidth(field) * designScale.value,
         maximumWidth,
       );
       const width =
@@ -3035,7 +3037,7 @@ function isTableFieldSortable(field: CrudFieldConfig) {
 }
 
 // 表单列数和推荐宽度按设计单位计算，DOM 测量值只在边界处转换一次。
-const designScale = computed(() => effectiveFontSize.value / 16);
+
 function getModalAvailableWidth() {
   const configuredMaxWidth =
     getConfiguredModalMaxWidthPx(configuredFormModalWidth.value, effectiveFontSize.value) || 1280 * designScale.value;
@@ -9684,6 +9686,7 @@ watch(
                       :style="
                         resolveActionButtonStyle(
                           getActionDisplayConfig(action.key),
+                        'rem',
                         )
                       "
                       :danger="action.danger"
@@ -9723,6 +9726,7 @@ watch(
                     :style="
                       resolveActionButtonStyle(
                         getActionDisplayConfig(action.key),
+                        'rem',
                       )
                     "
                     :danger="action.danger"
@@ -11151,7 +11155,7 @@ watch(
       :detail-fields="detailSettingsFields"
       :initial-scope="pageDisplayScope"
       :scope-load-version="pageDisplayScopeLoadVersion"
-      :model-value="pageDisplayConfig"
+      :model-value="displayEditorConfig"
       :saving="pageDisplaySettingSaving"
       :setting-record="pageDisplayTitleRecord"
       :show-operation-column="hasAvailableOperationColumn"
@@ -11269,7 +11273,7 @@ watch(
 .is-complete .vben-crud-step-number {
   color: hsl(var(--primary));
 }
-@media (max-width: 767px) {
+@media (width < 48rem) {
   .vben-crud-modal-title {
     flex-wrap: wrap;
     justify-content: flex-start;
@@ -11323,7 +11327,12 @@ watch(
   contain: inline-size;
 }
 
-@media (max-width: 640px) {
+.vben-crud-table :deep(.ant-table-thead > tr > th),
+.vben-crud-table :deep(.ant-table-tbody > tr > td) {
+  padding-block: 0.5rem;
+  line-height: 1.5;
+}
+@media (max-width: 40rem) {
   .vben-crud-page {
     width: 100%;
     max-width: 100vw;

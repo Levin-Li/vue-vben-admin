@@ -72,12 +72,13 @@ function updateConfig(patch: Partial<CrudPageDisplayListConfig>) {
       <Tooltip title="列表列未单独配置最小列宽时使用。">
         <Form.Item label="默认最小列宽" class="mb-0">
           <InputNumber
+            aria-label="默认最小列宽"
             :value="config.defaultMinColumnWidth"
-            :min="40"
-            :precision="0"
-            addon-after="px"
-            class="w-[6.25rem]"
-            placeholder="60"
+            :min="0.000001"
+            :step="0.25"
+            addon-after="rem"
+            class="w-32"
+            placeholder="3.75"
             @update:value="
               (value) =>
                 updateConfig({
@@ -91,11 +92,12 @@ function updateConfig(patch: Partial<CrudPageDisplayListConfig>) {
       <Tooltip title="列表列未单独配置最大宽度时使用；留空表示不限制。">
         <Form.Item label="默认最大列宽" class="mb-0">
           <InputNumber
+            aria-label="默认最大列宽"
             :value="config.defaultMaxColumnWidth"
-            :min="40"
-            :precision="0"
-            addon-after="px"
-            class="compact-column-width w-20"
+            :min="0.000001"
+            :step="0.25"
+            addon-after="rem"
+            class="compact-column-width w-32"
             placeholder="不限制"
             @update:value="
               (value) =>
@@ -136,7 +138,7 @@ function updateConfig(patch: Partial<CrudPageDisplayListConfig>) {
 </template>
 
 <style scoped>
-/* 缩窄输入后减少内部留白，保证三位数与 px 单位同时可读。 */
+/* 缩窄输入后减少内部留白，保证小数与 rem 单位同时可读。 */
 .compact-column-width :deep(.ant-input-number-input) {
   padding-inline: 0.375rem;
 }

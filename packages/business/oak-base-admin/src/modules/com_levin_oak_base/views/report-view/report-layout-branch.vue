@@ -15,6 +15,8 @@ import { computed } from 'vue';
 import { cellStyle, flowStyle, groupHeight, type Group } from '../report-center/report-responsive';
 import { reportBackground } from './report-background';
 
+import {useColumnRule} from '../report-center/report-container';
+import '../report-center/report-container.css';
 defineOptions({ name: 'ReportLayoutBranch' });
 const props = defineProps<{
   bounded?: boolean;
@@ -41,6 +43,7 @@ const verticalSize=computed(()=>{
     : {flex:`${props.node.weight || 1} 1 0`};
 });
 const bounds=computed(()=>props.node.type!=='CHART' && !!(props.node.height || props.node.heightMode==='REM'||props.bounded));
+const {bindContainer,rule}=useColumnRule(()=>props.node);
 </script>
 <template>
   <div
@@ -57,7 +60,7 @@ const bounds=computed(()=>props.node.type!=='CHART' && !!(props.node.height || p
   </div>
   <div
     v-else
-    class="report-layout-group"
+    class="report-layout-group" :ref="bindContainer" :data-columns="rule"
     :class="[
       node.type === 'HORIZONTAL' ? 'is-horizontal' : 'is-vertical',
       {
@@ -74,7 +77,7 @@ const bounds=computed(()=>props.node.type!=='CHART' && !!(props.node.height || p
       ...layoutAlignment(node),
       ...reportBackground(node.background),
       flex:bounded && parent?.type==='VERTICAL' ? (node.heightMode==='PERCENT'?'0 0 auto':`${node.weight||1} 1 0`):undefined,
-      ...flowStyle(node),
+      '--report-columns':rule, ...flowStyle(node),
       ...cellStyle(node,parent),
       ...groupHeight(node,!!bounded),
       borderRadius: toDesignRem(node.radius ?? layoutDefaults?.radius ?? 0),

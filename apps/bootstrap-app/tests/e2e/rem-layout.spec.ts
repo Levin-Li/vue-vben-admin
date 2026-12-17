@@ -368,3 +368,115 @@ test('定宽嵌套容器按比例和余高分配，窄屏填满项另起一行',
     .poll(() => cards.last().evaluate((e) => e.getBoundingClientRect().top))
     .toBeGreaterThan(800);
 });
+
+test('设计器响应式矩阵：断点按实际容器和根字号生效，比例受最小绘图区约束', async ({
+  page,
+}) => {
+  const { checkScreens } = await import('./support/responsive-matrix');
+  const url = `${origin}/tests/e2e/fixtures/report-sample.html?responsive=1&rules=1`;
+  await page.route(url, (r) =>
+    r.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><div id="app"></div><script type="module" src="./report-sample.ts"></script>',
+    }),
+  );
+  await page.goto(url);
+  await page.getByText('模拟预览', { exact: true }).click();
+  const frame = page.frameLocator('iframe[title="报表模拟视口"]');
+  const group = frame.locator('.report-layout-group').first();
+  await checkScreens(page, async (root, width) => {
+    await expect(frame.locator('html')).toHaveCSS('font-size', root + 'px');
+    await expect
+      .poll(async () =>
+        group.evaluate((e) => {
+          const view = e.ownerDocument.defaultView!;
+          const unit = parseFloat(
+            view.getComputedStyle(e.ownerDocument.documentElement).fontSize,
+          );
+          const w = e.clientWidth / unit;
+          const count = new Set(
+            [...e.children]
+              .filter((child) => child.classList.contains('report-layout-leaf'))
+              .map((child) => child.getBoundingClientRect().left),
+          ).size;
+          return [view.innerWidth, count === (w <= 45 ? 1 : w <= 80 ? 2 : 3)];
+        }),
+      )
+      .toEqual([width, true]);
+    await expect
+      .poll(() =>
+        frame
+          .locator('.report-plot')
+          .first()
+          .evaluate(
+            (e, unit) =>
+              Math.abs(
+                e.clientHeight - Math.max(unit * 7.5, (e.clientWidth * 9) / 16),
+              ),
+            root,
+          ),
+      )
+      .toBeLessThan(2);
+  });
+  await page.getByLabel('模拟分辨率').selectOption('1920x1080');
+  await page.getByText('一屏展示', { exact: true }).click();
+  await expect
+    .poll(() => frame.locator('html').evaluate((el) => el.scrollHeight))
+    .toBe(1080);
+  await page.getByText('检查溢出').click();
+  await expect(page.locator('.issues')).toBeVisible();
+});
+
+test('窄屏筛选可展开，表格优先列可更换，滚动表头固定', async ({ page }) => {
+  const url = `${origin}/tests/e2e/fixtures/responsive-table.html`;
+  await page.route(url, (r) =>
+    r.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><div id="app"></div><script type="module" src="./responsive-table.ts"></script>',
+    }),
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(url);
+  await page.getByText('展开筛选').click();
+  await expect(page.locator('.report-parameters label:visible')).toHaveCount(
+    10,
+  );
+  await page.getByText('收起筛选').click();
+  const box = page.locator('.table-scroll');
+  await expect(box.locator('th').first()).toBeVisible();
+  await page.locator('.column-priority summary').click();
+  await page.getByLabel('列10', { exact: true }).check();
+  await expect(box.getByText('列10', { exact: true })).toBeVisible();
+  await page.getByLabel('展开全部').check();
+  await expect(box.locator('th')).toHaveCount(10);
+  await page.locator('.column-priority summary').click();
+  await expect
+    .poll(() => box.evaluate((e) => e.scrollHeight - e.clientHeight))
+    .toBeGreaterThan(50);
+  const top = await box
+    .locator('th')
+    .first()
+    .evaluate((el) => el.getBoundingClientRect().top);
+  await box.evaluate((el) => (el.scrollTop = 150));
+  expect(await box.evaluate((el) => el.scrollTop)).toBe(150);
+  expect(
+    await box
+      .locator('th')
+      .first()
+      .evaluate((el) => el.getBoundingClientRect().top),
+  ).toBeCloseTo(top, 0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    390,
+  );
+  await page.getByText('真实数据模拟').click();
+  const frame = page.frameLocator('iframe[title="报表模拟视口"]');
+  await frame.locator('.ant-picker:visible').first().click();
+  await expect(
+    frame.locator('.ant-picker-dropdown:visible').first(),
+  ).toBeVisible();
+  await page.getByText('关闭预览').click();
+  await page.getByText('一屏展示', { exact: true }).click();
+  await expect(page.getByText('退出一屏')).toBeVisible();
+  await page.getByText('退出一屏').click();
+  await expect(page.getByText('一屏展示', { exact: true })).toBeVisible();
+});

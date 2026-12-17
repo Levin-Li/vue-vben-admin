@@ -1,14 +1,15 @@
-import { toFixedPx } from '@vben-core/foundation/shared/utils';
+import { toDesignRem } from '@vben-core/foundation/shared/utils';
 import type { CSSProperties } from 'vue';
 import type { CrudPageDisplayActionConfig } from './types';
 
 // 尺寸只约束当前按钮；非正数表示沿用按钮默认尺寸。
 export function resolveActionButtonStyle(
   config?: CrudPageDisplayActionConfig,
+  unit: 'design' | 'rem' = 'design',
 ): CSSProperties {
   const positive = (value: unknown) =>
     typeof value === 'number' && Number.isFinite(value) && value > 0
-      ? toFixedPx(value)
+      ? (unit === 'rem' ? `${value}rem` : toDesignRem(value))
       : undefined;
   return {
     width: positive(config?.width),

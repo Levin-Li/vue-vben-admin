@@ -32,8 +32,9 @@ createApp({
               gap: 12,
               align: 'CENTER',
               items: [
-                { type: 'TEXT', value: '尺寸对照', size: 20 },
-                { type: 'TEXT', value: '账单', size: 16 },
+                { type: 'TEXT', value: '尺寸对照', fontScale: 1.25 },
+                { type: 'TEXT', value: '账单', fontScale: 1 },
+                {type:'IMAGE',size:96,value:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='},
               ],
             },
           }),

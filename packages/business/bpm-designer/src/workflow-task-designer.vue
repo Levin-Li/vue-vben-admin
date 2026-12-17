@@ -1754,7 +1754,7 @@ function deleteNode() {
   max-height: 9.375rem;
   overflow: auto;
 }
-@media (max-width: 960px) {
+@container workflow (max-width: 60.0rem) {
   .task-body {
     grid-template-columns: 1fr;
   }
@@ -1764,4 +1764,5 @@ function deleteNode() {
     max-height: none;
   }
 }
+.task-designer {container:workflow / inline-size;min-width:0}
 </style>

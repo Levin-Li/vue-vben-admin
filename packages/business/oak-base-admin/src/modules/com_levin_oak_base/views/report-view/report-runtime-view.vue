@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import ReportViewport from '../report-center/report-viewport.vue';
+import {useReportWidth} from '../report-center/report-container';
 import { toDesignRem } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import type { UserOrgSelectorModelValue } from '@levin/admin-framework';
 
 import type { ReportReader, ReportFieldSelection, ReportRuntimePage, ReportRuntimeQuery } from './report-runtime';
 
-import { computed, defineAsyncComponent, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 
 import { UserOrgSelector } from '@levin/admin-framework';
 import { getCrudOrgLoadApi } from '@levin/admin-framework/framework-commons/shared/crud-org-selector';
@@ -13,6 +15,7 @@ import {
   Alert,
   Button,
   Checkbox,
+  ConfigProvider,
   DatePicker,
   Input,
   Modal,
@@ -40,6 +43,8 @@ const props = defineProps<{
   printUser?:string;
   printOrg?:string;
   printOrgId?:string;
+  simulationSource?:string;
+  simulationOwner?:string;
   presetCode?:string;
   targetTenantId?: string;
   page: ReportRuntimePage;
@@ -59,6 +64,43 @@ const props = defineProps<{
 // 预览使用已加载版本绑定的目标租户，普通菜单仍由选择器获取当前主体授权树。
 const orgLoadApi = computed(() => props.targetTenantId
   ? getCrudOrgLoadApi({ key: 'orgId', label: '组织' }, props.targetTenantId) : undefined);
+const simulation=ref(false);
+const screenTarget=shallowRef<HTMLElement>();
+// 弹层属于触发控件所在文档，防止模拟器打开后选择器仍落在主页面背后。
+function popupParent(trigger?: HTMLElement){
+  return screenTarget.value?.ownerDocument.body ?? trigger?.ownerDocument.body ?? document.body;
+}
+const fitScreen=ref(false);
+const available=ref<string>();
+function measureAvailable(){
+  const el=runtimeElement.value;
+  if (!el || screenTarget.value || !fitScreen.value){available.value=undefined;return}
+  const zoom=Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--admin-interface-scale'))||1;
+  const rect=el.getBoundingClientRect();
+  let bottom=window.innerHeight;
+  for(let ancestor=el.parentElement;ancestor && ancestor!==document.body;ancestor=ancestor.parentElement){
+    const style=getComputedStyle(ancestor);
+    if(['auto','scroll','hidden'].includes(style.overflowY) && ancestor.clientHeight>0) bottom=Math.min(bottom,ancestor.getBoundingClientRect().bottom);
+  }
+  available.value=Math.max(1,(bottom-Math.max(0,rect.top))/zoom)+'px';
+}
+const expandedFilters=ref(false);
+const {container:runtimeElement,remWidth}=useReportWidth();
+function bindRuntime(el:unknown){runtimeElement.value=el as HTMLElement}
+const filterCapacity=computed(()=>Math.max(1,Math.floor((remWidth.value||60)/16)));
+watch([fitScreen,runtimeElement,remWidth,screenTarget],measureAvailable,{flush:'post'});
+watch(fitScreen,(fit,_,cleanup)=>{
+  if(!fit)return;
+  window.addEventListener('resize',measureAvailable);
+  cleanup(()=>window.removeEventListener('resize',measureAvailable));
+});
+async function closeScreen(){
+  // 先移回所有节点再销毁 iframe，避免浏览器清除事件监听或重建筛选方案。
+  screenTarget.value=undefined;
+  await nextTick();
+  simulation.value=false;
+}
+watch(()=>[props.contextKey,props.targetTenantId,props.page],closeScreen);
 const runtime = shallowRef(createReportRuntime(props.page, props.query,props.reader));
 const state = computed(() => runtime.value.state);
 const draft=ref<Record<string,string>>({});
@@ -320,11 +362,21 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
 </script>
 
 <template>
+  <ReportViewport v-if="simulation" :owner="simulationOwner" :source="simulationSource || '当前报表 · 真实数据'" @ready="screenTarget=$event" @close="closeScreen"/>
+  <Teleport :to="screenTarget || 'body'" :disabled="!screenTarget">
+  <ConfigProvider :get-popup-container="popupParent">
   <section
+    :ref="bindRuntime"
+    :class="{'report-screen-fit':fitScreen, 'inside-simulator':screenTarget}"
     :key="JSON.stringify([contextKey, targetTenantId])"
     class="report-runtime"
-    :style="{ ...reportBackground(page.background), padding: toDesignRem(pagePadding(page.background.padding)) }"
+    :style="{ height:fitScreen && !screenTarget ? available : undefined, ...reportBackground(page.background), padding: toDesignRem(pagePadding(page.background.padding)) }"
   >
+    <div class="screen-tools">
+      <button v-if="!screenTarget" @click="simulation=true">真实数据模拟</button>
+      <button :aria-pressed="fitScreen" @click="fitScreen=!fitScreen">{{fitScreen?'退出一屏':'一屏展示'}}</button>
+      <button v-if="page.parameters.length>filterCapacity && page.filterLayout?.flow!=='SCROLL'" :aria-expanded="expandedFilters" @click="expandedFilters=!expandedFilters">{{expandedFilters?'收起筛选':'展开筛选'}}</button>
+    </div>
     <ReportPresets @mode="personalMode=$event" :pending="dirty" v-if="presetCode" :key="presetGeneration" :code="presetCode" :page="page" :state="state" :apply="applyPreset" />
     <template v-if="!loadingPreset">
     <div v-if="manual||dirty" class="flex items-center gap-2 py-2">
@@ -332,8 +384,8 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
       <Button v-if="dirty" @click="discard">撤销修改</Button>
       <span v-if="dirty" role="status">筛选待应用，当前仍显示上次结果</span>
     </div>
-    <div v-if="page.parameters.length" class="report-parameters" :class="{ 'is-scroll': page.filterLayout?.flow === 'SCROLL' }">
-      <label v-for="parameter in page.parameters" :key="parameter.key" :class="{ 'is-horizontal': page.filterLayout?.direction === 'HORIZONTAL' && page.filterLayout?.label !== 'PLACEHOLDER' }">
+    <div v-if="page.parameters.length" :key="String(!!screenTarget)" class="report-parameters" :class="{ 'is-scroll': page.filterLayout?.flow === 'SCROLL' }">
+      <label v-for="(parameter,index) in page.parameters" v-show="expandedFilters || parameter.required || index<filterCapacity || page.filterLayout?.flow==='SCROLL' " :key="parameter.key" :class="{ 'is-horizontal': page.filterLayout?.direction === 'HORIZONTAL' && page.filterLayout?.label !== 'PLACEHOLDER' }">
         <span
           v-if="page.filterLayout?.label !== 'PLACEHOLDER' || parameter.type === 'TIME_GRAIN'"
           v-text="
@@ -454,7 +506,7 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
     </Modal>
     <ReportSurface :components="page.components" :layout="page.layout" :layout-rows="page.layoutRows" :layout-defaults="page.styleDefaults?.layout">
       <template #default="{ componentId, position, bounded }">
-          <ReportRuntimeCard :bounded="bounded" :style="position" :printing="canPrint" @print="openPrint" @print-page="(id,value)=>state.pivotPages[id]=value" @pie-change="(id,value)=>state.pie[id]=value" :restored-pivot="state.pivots[componentId]" @layout-change="(id,axes)=>state.pivots[id]=axes" :org-load-api="orgLoadApi" v-if="componentById[componentId]" :key="`${contextKey}:${componentId}`" :component="componentById[componentId]!" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[componentId]" :local-values="localValues(componentId)" :selection="state.selections[componentId]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent && !dirty" @refresh="refreshComponent" :paged="!!reader" :diagnostics="reader?.diagnostics" @turn="turnPage" @cancel-query="runtime.cancel" @interact="interact" @export="openExport" @local-change="(key, value) => changeLocal(componentId, key, value)" @selection-change="(value) => changeSelection(componentId, value)" />
+          <ReportRuntimeCard :simulated="!!screenTarget" :bounded="bounded" :style="position" :printing="canPrint" @print="openPrint" @print-page="(id,value)=>state.pivotPages[id]=value" @pie-change="(id,value)=>state.pie[id]=value" :restored-pivot="state.pivots[componentId]" @layout-change="(id,axes)=>state.pivots[id]=axes" :org-load-api="orgLoadApi" v-if="componentById[componentId]" :key="`${contextKey}:${componentId}`" :component="componentById[componentId]!" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[componentId]" :local-values="localValues(componentId)" :selection="state.selections[componentId]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent && !dirty" @refresh="refreshComponent" :paged="!!reader" :diagnostics="reader?.diagnostics" @turn="turnPage" @cancel-query="runtime.cancel" @interact="interact" @export="openExport" @local-change="(key, value) => changeLocal(componentId, key, value)" @selection-change="(value) => changeSelection(componentId, value)" />
       </template>
     </ReportSurface>
     <PrintPanel v-if="printJob && reader" v-bind="printJob" :page="page" :reader="reader" :user="printUser||''" :org="printOrg||''" :org-id="printOrgId" :code="presetCode?.replace('report.filters.v1.','report.print.v1.')" @close="printJob=undefined"/>
@@ -475,6 +527,8 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
     </Modal>
     </template>
   </section>
+  </ConfigProvider>
+  </Teleport>
 </template>
 
 <style scoped>
@@ -511,7 +565,18 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
 .report-actions > :deep(button) { max-width: 100%; height: auto; white-space: normal; overflow-wrap: anywhere; }
 .report-actions:not(:empty) { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: flex-end; margin-bottom: 0.75rem; }
 .report-export-field { display: flex; justify-content: space-between; align-items: center; padding: 0.25rem 0; }
-@media (max-width: 700px) {
+@media (max-width: 43.75rem) {
   .report-runtime { padding: 1rem; }
 }
+.screen-tools{display:flex;gap:.5rem;justify-content:flex-end;flex-wrap:wrap;margin-bottom:.5rem}
+.screen-tools button,.report-parameters :deep(button){max-width:100%;white-space:normal;overflow-wrap:anywhere;height:auto}
+.screen-tools button{font-size:.875rem;color:hsl(var(--primary));padding:.25rem .5rem;border-radius:.35rem;border:1px solid hsl(var(--border))}
+.screen-tools button[aria-pressed=true]{background:hsl(var(--primary));color:hsl(var(--primary-foreground))}
+.report-parameters:not(.is-scroll){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))}
+.report-parameters:not(.is-scroll) label{min-width:0;max-width:100%;flex-wrap:wrap;overflow-wrap:anywhere}
+.report-parameters:not(.is-scroll) label :deep(> *){max-width:100%;min-width:0}
+.report-runtime.report-screen-fit{display:flex;flex-direction:column;min-height:0;height:100%;max-height:var(--admin-interface-viewport-height,100dvh);overflow:auto;gap:.4rem}
+.report-runtime.report-screen-fit.inside-simulator{height:var(--admin-interface-viewport-height,100dvh)}
+.report-screen-fit > *{flex-shrink:0}
+.report-screen-fit .report-parameters{max-height:30%;overflow:auto;margin-bottom:0}
 </style>

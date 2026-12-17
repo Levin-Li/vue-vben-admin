@@ -252,6 +252,8 @@ onBeforeUnmount(() => {
       </div>
       <ReportRuntimeView
         v-else-if="page"
+        simulation-source="已发布报表 · 真实数据"
+        :simulation-owner="String(user.userInfo?.id || user.userInfo?.userId || '')"
         :page="page"
         :query="query" :reader="reader"
         :export-component="exportComponent"
@@ -295,7 +297,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .report-page-spin { height: 100%; }
-.report-page-spin :deep(.ant-spin-container) { position: relative; min-height: 100%; }
+.report-page-spin :deep(.ant-spin-container) { position: relative; min-height: 100%; height:100%; }
 .report-unavailable { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 1.5rem; }
 .report-unavailable :deep(.ant-alert) { width: min(100%, 30rem); }
 </style>

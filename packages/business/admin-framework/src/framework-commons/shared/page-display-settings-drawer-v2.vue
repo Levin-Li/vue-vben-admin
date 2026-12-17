@@ -1,5 +1,6 @@
 <!-- 第二版独立副本：来源 stable/page-display-settings-performance-20260912，后续界面修改仅维护本文件。 -->
 <script lang="ts" setup>
+import { modalInput } from './page-display-rem';
 import type { UiSettingRuntimeRecord } from '../app/api/ui-setting-runtime';
 import type { CrudFormElementDeclaration } from './crud-form-elements';
 import type { CrudListOperationCandidate } from './crud-list-operations';
@@ -662,6 +663,7 @@ function ensureHeaders() {
     {
       hideDomainId: props.domainObject === true,
       includeOperationColumn: props.showOperationColumn === true,
+      remDefaults: true,
     },
   );
   if (
@@ -723,7 +725,7 @@ function addVirtualHeader() {
     valueDisplay: { expression: '', mode: 'script' },
     virtual: true,
     visible: { mode: 'always' },
-    width: 180,
+    width: 11.25,
   });
   holder.headers = headers;
 }
@@ -1662,8 +1664,6 @@ function getInputDisplayOptions(row: CrudPageDisplayFieldConfig) {
     : defaultInputDisplayOptions;
 }
 
-const cssLengthPattern = /^\d+(?:\.\d+)?(?:px|%|vh|vw|vmin|vmax)$/i;
-
 function viewTitle(view: Exclude<View, 'list'>) {
   return view === 'query'
     ? '查询表单'
@@ -1696,8 +1696,8 @@ function validateView(view: Exclude<View, 'list'>) {
     ['弹窗最大宽度', form?.modalMaxWidth],
     ['弹窗最大高度', form?.modalMaxHeight],
   ] as const) {
-    if (value?.trim() && !cssLengthPattern.test(value.trim())) {
-      return `${viewTitle(view)}${label}格式无效，只支持如 960px、80vw、70vh 或 100%。`;
+    if (value?.trim() && !modalInput(value)) {
+      return `${viewTitle(view)}${label}格式无效，请输入正数（默认 rem）或 60rem、80vw、70vh、100% 等长度。`;
     }
   }
   const groupKeys = new Set<string>();
@@ -1756,6 +1756,16 @@ function validateDisplayConfig(): undefined | { message: string; view: View } {
   for (const view of ['query', 'create', 'edit', 'detail'] as const) {
     const error = validateView(view);
     if (error) return { message: error, view };
+  }
+  const list = draft.value.list;
+  if (list?.defaultMinColumnWidth && list.defaultMaxColumnWidth &&
+      list.defaultMinColumnWidth > list.defaultMaxColumnWidth) {
+    return { message: '默认最小列宽不能超过默认最大列宽。', view: 'list' };
+  }
+  for (const item of [...(list?.headers || []), ...(list?.actions || [])]) {
+    if (item.minWidth && item.maxWidth && item.maxWidth > 0 && item.minWidth > item.maxWidth) {
+      return { message: `${item.label || item.key}的最小宽度不能超过最大宽度。`, view: 'list' };
+    }
   }
   const titles = new Set<string>();
   for (const header of draft.value.list?.headers || []) {
@@ -1843,6 +1853,11 @@ function save() {
     activeKey.value = validationError.view;
     message.error(validationError.message);
     return;
+  }
+  for (const view of ['create','edit','detail'] as const) {
+    const form = formHolder(view);
+    form.modalMaxWidth = modalInput(form.modalMaxWidth);
+    form.modalMaxHeight = modalInput(form.modalMaxHeight);
   }
   pendingUpload = currentSnapshot();
   emit('save', { config: clone(draft.value), scope: { ...scope.value } });
@@ -2025,7 +2040,7 @@ watch(activeKey, () => {
 // 服务端配置和本地开发默认值都先经过同一补齐过程，再建立关闭比较基准。
 function initializeDraftFromProps() {
   pendingUpload = '';
-  draft.value = resolveCrudPageDisplayDefaults(clone(props.modelValue));
+  draft.value = resolveCrudPageDisplayDefaults(clone(props.modelValue), false, 'rem');
   scope.value = normalizeScope(props.initialScope);
   for (const view of ['query', 'create', 'edit', 'detail'] as const) {
     ensureFields(view);
@@ -2122,6 +2137,7 @@ onMounted(() => {
     :open="open"
     width="min(calc(var(--admin-interface-viewport-width, 100vw) * 0.9), 112.5rem)"
     :body-style="{
+      containerType: 'inline-size',
       display: 'flex',
       flexDirection: 'column',
       overflow: 'hidden',
@@ -2311,24 +2327,26 @@ onMounted(() => {
 </template><Button>展示字段清单</Button>
               </Popover>
               <Tooltip
-                title="留空沿用当前页面配置；支持 960px、80vw 等 CSS 长度。"
+                title="数字按 rem 保存，例如 60 或 60rem。也支持 80vw、百分比等相对单位，留空沿用页面配置。"
               >
                 <Form.Item label="弹窗最大宽度" class="mb-0">
                   <Input
                     v-model:value="formHolder(view as FormView).modalMaxWidth"
                     class="w-[5.625rem]"
-                    placeholder="80vw"
+                    aria-label="弹窗最大宽度"
+                    placeholder="默认 rem"
                   />
                 </Form.Item>
               </Tooltip>
               <Tooltip
-                title="留空沿用当前页面配置；支持 70vh、720px 等 CSS 长度。"
+                title="数字按 rem 保存，例如 45 或 45rem。也支持 70vh、百分比等相对单位，留空沿用页面配置。"
               >
                 <Form.Item label="弹窗最大高度" class="mb-0">
                   <Input
                     v-model:value="formHolder(view as FormView).modalMaxHeight"
                     class="w-[5.625rem]"
-                    placeholder="70vh"
+                    aria-label="弹窗最大高度"
+                    placeholder="默认 rem"
                   />
                 </Form.Item>
               </Tooltip>
@@ -2866,7 +2884,7 @@ onMounted(() => {
   opacity: 0.35;
 }
 /* 窄视口按上下顺序提供完整操作空间，两区仍可滚动且不遮住上传工具。 */
-@media (max-width: 900px) {
+@container (max-width: 56.25rem) {
   .settings-v2-workspace {
     flex-direction: column;
     overflow: auto;

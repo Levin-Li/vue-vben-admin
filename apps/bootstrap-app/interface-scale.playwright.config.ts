@@ -9,6 +9,7 @@ export default defineConfig({
     'dynamic-lengths.spec.ts',
     'rem-fonts.spec.ts',
     'rem-layout.spec.ts',
+    'page-display-rem.spec.ts',
   ],
   workers: 1,
   timeout: 90_000,

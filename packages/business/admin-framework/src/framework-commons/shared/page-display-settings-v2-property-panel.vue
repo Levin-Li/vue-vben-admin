@@ -319,10 +319,10 @@ function scriptLabel(expression?: string) {
       <template v-if="isColumn">
         <Form.Item label="列宽">
           <InputNumber
-            :value="column.width"
-            :min="kind === 'action' ? undefined : 40"
-            :precision="0"
-            addon-after="px"
+            :value="column.width === 'auto' ? undefined : column.width"
+            :min="0.000001"
+            :step="0.25"
+            addon-after="rem"
             placeholder="默认"
             class="w-full"
             aria-label="列宽"
@@ -332,9 +332,9 @@ function scriptLabel(expression?: string) {
         <Form.Item label="最小列宽">
           <InputNumber
             :value="column.minWidth"
-            :min="kind === 'action' ? -1 : 40"
-            :precision="0"
-            addon-after="px"
+            :min="0.000001"
+            :step="0.25"
+            addon-after="rem"
             placeholder="不限制"
             class="w-full"
             aria-label="最小列宽"
@@ -344,9 +344,9 @@ function scriptLabel(expression?: string) {
         <Form.Item label="最大列宽">
           <InputNumber
             :value="column.maxWidth"
-            :min="kind === 'action' ? -1 : 40"
-            :precision="0"
-            addon-after="px"
+            :min="0.000001"
+            :step="0.25"
+            addon-after="rem"
             placeholder="默认"
             class="w-full"
             aria-label="最大列宽"
@@ -525,7 +525,7 @@ function scriptLabel(expression?: string) {
 }
 
 /* 依据右侧面板自身宽度回落，不让窄屏控件挤成无法编辑的细条。 */
-@container (max-width: 480px) {
+@container (max-width: 30rem) {
   .page-display-v2-property-form :deep(.ant-form-item) {
     flex-basis: 100%;
     min-width: 0;

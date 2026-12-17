@@ -48,6 +48,43 @@ function selectMode(event: Event, axis: 'width' | 'height') {
           <option value="WRAP">自动换行</option>
         </select>
       </label>
+      <div v-if="node.type === 'HORIZONTAL'" class="rules">
+        <strong>按容器宽度排列</strong>
+        <div v-for="(rule, index) in node.breakpoints" :key="index">
+          ≤
+          <InputNumber
+            v-model:value="rule.maxRem"
+            aria-label="断点宽度"
+            :min="1"
+            :max="10000"
+          />
+          rem
+          <InputNumber
+            v-model:value="rule.columns"
+            aria-label="断点列数"
+            :min="1"
+            :max="12"
+            :precision="0"
+          />
+          列
+          <button type="button" @click="node.breakpoints?.splice(index, 1)">
+            移除
+          </button>
+        </div>
+        <button
+          type="button"
+          :disabled="(node.breakpoints?.length || 0) >= 8"
+          @click="
+            (node.breakpoints ??= []).push({
+              maxRem: 48 + 24 * (node.breakpoints?.length || 0),
+              columns: (node.breakpoints?.length || 0) + 1,
+            })
+          "
+        >
+          ＋ 添加断点
+        </button>
+        <small>最小匹配宽度优先。1 列纵向堆叠，多列按顺序等分。</small>
+      </div>
       <template
         v-if="
           node.type === 'HORIZONTAL' &&
@@ -235,5 +272,20 @@ function selectMode(event: Event, axis: 'width' | 'height') {
 }
 .dimensions [role='alert'] {
   color: hsl(var(--destructive));
+}
+.rules {
+  grid-column: 1/-1;
+  display: grid;
+  gap: 0.4rem;
+}
+.rules > div {
+  display: grid;
+  grid-template-columns: auto 1fr auto 1fr auto auto;
+  align-items: center;
+  gap: 0.4rem;
+}
+.rules button {
+  color: hsl(var(--primary));
+  text-align: left;
 }
 </style>

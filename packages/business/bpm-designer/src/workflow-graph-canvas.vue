@@ -67,6 +67,25 @@ const emit = defineEmits<{
 }>();
 const canSelect = computed(() => !props.readOnly || props.allowSelection);
 const zoom = ref(100);
+// 模型和 SVG 路由都用原始逻辑坐标。根字号与局部缩放合成一次，界面 zoom 只参与指针换算。
+const remProbe=ref<HTMLElement>();
+const designScale=ref(1);
+let fontObserver:ResizeObserver | undefined;
+onMounted(()=>{
+ if(!remProbe.value || typeof ResizeObserver==='undefined')return;
+ fontObserver=new ResizeObserver(([entry])=>{
+   if(entry && entry.contentRect.width>0)designScale.value=entry.contentRect.width/16;
+ });
+ fontObserver.observe(remProbe.value);
+});
+onBeforeUnmount(()=>fontObserver?.disconnect());
+const canvasScale=computed(()=>designScale.value*zoom.value/100);
+function pointerScale(){
+  const el=surface.value;
+  return el?.offsetWidth && el.getBoundingClientRect().width
+    ? el.getBoundingClientRect().width/el.offsetWidth
+    : canvasScale.value*interfaceZoom();
+}
 const moving = ref<{
   clientX: number;
   clientY: number;
@@ -102,8 +121,8 @@ function nodeKind(node: GraphCanvasNode) {
 function pointerPoint(event: PointerEvent) {
   const rect = surface.value?.getBoundingClientRect();
   return {
-    x: ((event.clientX - (rect?.left ?? 0)) * 100) / (zoom.value * interfaceZoom()),
-    y: ((event.clientY - (rect?.top ?? 0)) * 100) / (zoom.value * interfaceZoom()),
+    x: (event.clientX - (rect?.left ?? 0)) / pointerScale(),
+    y: (event.clientY - (rect?.top ?? 0)) / pointerScale(),
   };
 }
 function targetAt(x: number, y: number) {
@@ -247,13 +266,13 @@ async function fitCanvas() {
     Math.min(
       100,
       Math.floor(
-        Math.min(viewport.clientWidth / width, visibleHeight / height) * 100,
+        Math.min(viewport.clientWidth / width, visibleHeight / height) * 100 / designScale.value,
       ),
     ),
   );
   await nextTick();
-  viewport.scrollLeft = Math.max(0, ((left - 24) * zoom.value) / 100);
-  viewport.scrollTop = Math.max(0, ((top - 24) * zoom.value) / 100);
+  viewport.scrollLeft = Math.max(0, (left - 24) * canvasScale.value);
+  viewport.scrollTop = Math.max(0, (top - 24) * canvasScale.value);
 }
 function resetZoom() {
   cancelConnection();
@@ -297,7 +316,7 @@ const viewportBox = ref({ x: 0, y: 0, width: 0, height: 0 });
 function updateViewport() {
   const element = scrollViewport.value;
   if (!element || !props.navigation) return;
-  const factor = 100 / zoom.value;
+  const factor = 1 / canvasScale.value;
   viewportBox.value = {
     x: element.scrollLeft * factor,
     y: element.scrollTop * factor,
@@ -315,7 +334,19 @@ onMounted(() => {
   updateViewport();
 });
 onBeforeUnmount(() => observer?.disconnect());
-watch([zoom, canvasWidth, canvasHeight], updateViewport, { flush: 'post' });
+watch(designScale, (next, previous) => {
+  endMove();
+  cancelConnection();
+  const viewport=scrollViewport.value;
+  if(!viewport)return;
+  const {scrollLeft,scrollTop}=viewport;
+  void nextTick(()=>{
+    viewport.scrollLeft=scrollLeft*next/previous;
+    viewport.scrollTop=scrollTop*next/previous;
+    updateViewport();
+  });
+});
+watch([canvasScale, canvasWidth, canvasHeight], updateViewport, { flush: 'post' });
 
 async function focusNode(id: string, nearby = false) {
   const viewport = scrollViewport.value;
@@ -340,8 +371,8 @@ async function focusNode(id: string, nearby = false) {
   const scale = Math.floor(
     100 *
       Math.min(
-        viewport.clientWidth / (width + 64),
-        viewport.clientHeight / (height + 48),
+        viewport.clientWidth / ((width + 64)*designScale.value),
+        viewport.clientHeight / ((height + 48)*designScale.value),
       ),
   );
   zoom.value = nearby ? Math.min(110, Math.max(45, scale)) : 100;
@@ -349,12 +380,12 @@ async function focusNode(id: string, nearby = false) {
   const centerGroup = nearby && scale >= 45;
   viewport.scrollLeft = Math.max(
     0,
-    ((centerGroup ? left + width / 2 : point.x + 90) * zoom.value) / 100 -
+    ((centerGroup ? left + width / 2 : point.x + 90) * canvasScale.value) -
       viewport.clientWidth / 2,
   );
   viewport.scrollTop = Math.max(
     0,
-    ((centerGroup ? top + height / 2 : point.y + 32) * zoom.value) / 100 -
+    ((centerGroup ? top + height / 2 : point.y + 32) * canvasScale.value) -
       viewport.clientHeight / 2,
   );
   updateViewport();
@@ -366,14 +397,12 @@ function navigate(event: MouseEvent) {
   element.scrollLeft =
     (((event.clientX - rect.left) / rect.width) *
       canvasWidth.value *
-      zoom.value) /
-      100 -
+      canvasScale.value) -
     element.clientWidth / 2;
   element.scrollTop =
     (((event.clientY - rect.top) / rect.height) *
       canvasHeight.value *
-      zoom.value) /
-      100 -
+      canvasScale.value) -
     element.clientHeight / 2;
   updateViewport();
 }
@@ -413,8 +442,8 @@ function move(event: PointerEvent) {
   const dy = event.clientY - start.clientY;
   // 点击、响应式布局和失去捕获后的悬停不是拖动，不将缺省坐标写入版本。
   if (Math.hypot(dx, dy) < 4) return;
-  const x = Math.max(30, Math.round(start.x + (dx * 100) / (zoom.value * interfaceZoom())));
-  const y = Math.max(40, Math.round(start.y + (dy * 100) / (zoom.value * interfaceZoom())));
+  const x = Math.max(30, Math.round(start.x + dx / pointerScale()));
+  const y = Math.max(40, Math.round(start.y + dy / pointerScale()));
   const current = positions.value.get(start.id);
   if (current?.x === x && current.y === y) return;
   emit('moveNode', start.id, x, y);
@@ -439,6 +468,7 @@ watch(
     }"
     aria-label="工作流状态图"
   >
+    <span ref="remProbe" aria-hidden="true" style="position:absolute;visibility:hidden;width:1rem;height:0"></span>
     <div class="graph-controls" aria-label="流程图缩放">
       <slot></slot>
       <button
@@ -500,8 +530,9 @@ watch(
     >
       <div
         :style="{
-          width: `${(canvasWidth * zoom) / 100}px`,
-          height: `${(canvasHeight * zoom) / 100}px`,
+          overflow:'clip',
+          width: `${canvasWidth * canvasScale}px`,
+          height: `${canvasHeight * canvasScale}px`,
         }"
       >
         <div
@@ -516,7 +547,7 @@ watch(
           :style="{
             width: `${canvasWidth}px`,
             height: `${canvasHeight}px`,
-            transform: `scale(${zoom / 100})`,
+            transform: `scale(${canvasScale})`,
           }"
         >
           <svg
@@ -749,6 +780,7 @@ watch(
   fill: hsl(var(--primary) / 10%);
 }
 .graph-host {
+  container-type:inline-size;
   min-width: 0;
   border: 1px solid hsl(var(--border));
   border-radius: 0.5rem;
@@ -771,10 +803,14 @@ watch(
 }
 .graph-scroll {
   overflow: auto;
-  max-height: 72vh;
-  min-height: 26.25rem;
+  max-height: calc(var(--admin-interface-viewport-height,100vh) * .72);
+  min-height: min(26.25rem,calc(var(--admin-interface-viewport-height,100vh) * .55));
   background-image: radial-gradient(hsl(var(--border)) 1px, transparent 1px);
   background-size: 1.125rem 1.125rem;
+}
+@container (max-width:36rem){
+  .graph-controls{gap:.35rem;padding:.5rem}
+  .graph-controls button{min-height:2rem;max-width:100%;overflow-wrap:anywhere}
 }
 /*! design-rem: off */
 .graph-surface {

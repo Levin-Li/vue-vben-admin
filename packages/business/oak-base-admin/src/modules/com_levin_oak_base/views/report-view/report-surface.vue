@@ -188,7 +188,7 @@ const legacyAutoRows = computed(() => {
     align-items: stretch;
   }
 }
-@media (max-width: 700px) {
+@media (max-width: 43.75rem) {
   .report-grid {
     display: flex;
     flex-direction: column;

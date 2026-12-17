@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>页面展示设置 REM 验证</title>
+    <style>
+      html,
+      body,
+      #app {
+        height: 100%;
+        margin: 0;
+      }
+      .fixture {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+      }
+      .fixture-main {
+        display: flex;
+        flex: 1;
+        min-height: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="./page-display-rem.ts"></script>
+  </body>
+</html>

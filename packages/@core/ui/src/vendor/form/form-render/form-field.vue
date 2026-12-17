@@ -15,7 +15,7 @@ import {
   VbenRenderContent,
   VbenTooltip,
 } from '@vben-core/ui/shadcn';
-import { cn, isFunction, isObject, isString, toFixedPx } from '@vben-core/foundation/shared/utils';
+import { cn, isFunction, isObject, isString, toDesignRem } from '@vben-core/foundation/shared/utils';
 
 import { toTypedSchema } from '@vee-validate/zod';
 import { useFieldError, useFormValues } from 'vee-validate';
@@ -87,7 +87,7 @@ const labelStyle = computed(() => {
   return labelClass?.includes('w-') || isVertical.value
     ? {}
     : {
-        width: labelWidth == null ? undefined : toFixedPx(labelWidth),
+        width: labelWidth == null ? undefined : toDesignRem(labelWidth),
       };
 });
 

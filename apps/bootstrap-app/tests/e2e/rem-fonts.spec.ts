@@ -52,7 +52,7 @@ test('独立表单和性能页按默认 REM 规则显示', async ({ page }) => {
   }
 });
 
-test('报表与提示默认字号自适应，固定参数和画布保持像素', async ({ page }) => {
+test('报表与提示默认字号及设计参数自适应', async ({ page }) => {
   const url = `${origin}/tests/e2e/fixtures/rem-fonts.html`;
   await page.route(url, (route) =>
     route.fulfill({
@@ -83,7 +83,7 @@ test('报表与提示默认字号自适应，固定参数和画布保持像素',
     );
     for (const [id, text, size] of [
       ['tip', '默认提示', root * 0.875],
-      ['fixed-tip', '固定提示', 17],
+      ['fixed-tip', '固定提示', root * 17 / 16],
     ] as const) {
       const tip = page.locator('[data-side]').filter({ hasText: text });
       await page

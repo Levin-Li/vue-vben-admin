@@ -454,13 +454,13 @@ function formatArrayItem(entry: DetailDisplayEntry, value: unknown) {
   padding-block: 0.25rem;
 }
 
-@container (max-width: 719px) {
+@container (width < 45rem) {
   .detail-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
-@container (max-width: 399px) {
+@container (width < 25rem) {
   .detail-entry {
     grid-template-columns: 5rem minmax(0, 1fr);
     gap: 0.75rem;

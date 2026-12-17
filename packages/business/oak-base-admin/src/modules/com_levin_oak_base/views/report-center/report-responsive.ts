@@ -24,6 +24,11 @@ export function validSizing(node: ReportLayoutNode) {
   )
     return false;
   if (node.type === 'CHART') return true;
+  const rules=node.breakpoints;
+  if (rules && (!Array.isArray(rules) || rules.length>8 ||
+      rules.some(r=> !r || !Number.isFinite(r.maxRem) || r.maxRem<1 || r.maxRem>10000 ||
+        !Number.isInteger(r.columns) || r.columns<1 || r.columns>12) ||
+      new Set(rules.map(r=>r.maxRem)).size!==rules.length)) return false;
   if (
     !validHeight(node) ||
     (node.widthMode != null && node.width != null) ||

@@ -641,7 +641,7 @@ test('报表和工作流画布随全局缩放调整，局部缩放只应用一�
   const node = page.locator('.graph-node').first();
   const chart = page.locator('canvas').first();
   await expect(chart).toBeVisible({ timeout: 30000 });
-  for (const scale of [1, 1.8, 3.5, 4, 2]) {
+  for (const scale of [1, 1.25, 1.5, 1.8, 3.5, 4, 2]) {
     await page.setViewportSize({ width: 1920 * scale, height: 1080 * scale });
     await expectZoom(page, String(scale));
     await expect
@@ -655,11 +655,11 @@ test('报表和工作流画布随全局缩放调整，局部缩放只应用一�
       y = start.y + start.height / 2;
     await page.mouse.move(x, y);
     await page.mouse.down();
-    await page.mouse.move(x + 20 * scale, y, { steps: 4 });
+    await page.mouse.move(x + 10 * scale, y, { steps: 4 });
     await page.mouse.up();
     await expect
       .poll(async () =>
-        Math.abs((await node.boundingBox())!.x - start.x - 20 * scale),
+        Math.abs((await node.boundingBox())!.x - start.x - 10 * scale),
       )
       .toBeLessThanOrEqual(1);
     // 水平 SVG 路径的包围盒高度为零。核对实际线长以及首尾端点和节点的距离。
@@ -916,4 +916,57 @@ test('本地示例报表设计器与独立预览窗口', async ({ page }) => {
     await expect.poll(async()=> (await page.locator('iframe[title="报表模拟视口"]').boundingBox())?.width).toBeCloseTo(1920,0);
     await page.getByText('关闭预览').click();
   }
+});
+
+test('流程图矩阵：节点、路线和拖动共用画布比例',async({page})=>{
+ const {checkScreens}=await import('./support/responsive-matrix');
+ const url=fixtureUrl.replace('interface-scale.html','scale-graphics.html');
+ await page.route(url,r=>r.fulfill({contentType:'text/html',body:'<!doctype html><div id="app"></div><script type="module" src="./scale-graphics.ts"></script>'}));
+ await page.goto(url);
+ const node=page.locator('.graph-node').first();
+ const edge=page.locator('.graph-lines .visible-edge').first();
+ await expect(node).toBeVisible();
+ async function aligned(){
+   await expect.poll(()=>edge.evaluate(e=>{
+      const path=e as SVGPathElement;
+      const m=path.getScreenCTM()!;
+      const a=path.getPointAtLength(0).matrixTransform(m),b=path.getPointAtLength(path.getTotalLength()).matrixTransform(m);
+      const [source,target]=[...document.querySelectorAll('.graph-node')].map(n=>n.getBoundingClientRect());
+      return Math.max(Math.abs(source!.right-a.x),Math.abs(target!.left-b.x),Math.abs(source!.top+source!.height/2-a.y),Math.abs(target!.top+target!.height/2-b.y));
+   })).toBeLessThan(1);
+ }
+ await checkScreens(page,async(root,width)=>{
+   await expect.poll(async()=>Math.abs((await node.boundingBox())!.width-180*root/16)).toBeLessThan(0.5);
+   await aligned();
+   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
+ });
+ await page.setViewportSize({width:2560,height:1440});
+ await page.getByLabel('放大流程图').click();
+ await expect.poll(async()=>Math.round((await node.boundingBox())!.width)).toBe(309);
+ const box=(await node.boundingBox())!;
+ const x=box.x+box.width/2, y=box.y+box.height/2;
+ await page.mouse.move(x,y);await page.mouse.down();
+ await page.mouse.move(x+55,y,{steps:6});await page.mouse.up();
+ await expect.poll(async()=>Math.abs((await node.boundingBox())!.x-box.x-55)).toBeLessThan(1);
+ await aligned();
+ await page.locator('.connect-port').first().dragTo(page.locator('.graph-node').nth(1));
+ await expect(page.locator('body')).toHaveAttribute('data-connected','a-b');
+ await page.getByLabel('适应画布').click();
+ await aligned();
+ await page.getByLabel('恢复100%比例').click();
+ await aligned();
+});
+
+test('图表缩放区间与图例在重排后保留',async({page})=>{
+ const url=fixtureUrl.replace('interface-scale.html','scale-graphics.html?dense');
+ await page.route(url,r=>r.fulfill({contentType:'text/html',body:'<!doctype html><div id="app"></div><script type="module" src="./scale-graphics.ts"></script>'}));
+ await page.goto(url);
+ await expect(page.locator('canvas').first()).toBeVisible();
+ await page.getByText('选取区间').click();
+ for(const [width,height] of [[1920,1080],[390,844],[3840,2160]] as const){
+  await page.setViewportSize({width,height});
+  await page.waitForTimeout(500);
+  await page.getByText('读取区间').click();
+  await expect(page.locator('body')).toHaveAttribute('data-range','[30,60,false]');
+ }
 });

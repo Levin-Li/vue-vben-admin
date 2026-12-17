@@ -13,12 +13,12 @@ const icons: Record<string, string> = { star: 'lucide:star', chart: 'lucide:char
   <div v-if="decoration" class="report-decoration" :style="{ flexDirection: decoration.direction === 'VERTICAL' ? 'column' : 'row', alignItems: decoration.align === 'CENTER' ? 'center' : decoration.align === 'END' ? 'flex-end' : 'flex-start', gap: toDesignRem(Math.max(0, Math.min(64, decoration.gap))) }">
     <template v-for="(item, index) in decoration.items" :key="index">
       <span v-if="item.type === 'TEXT'" :style="{ color: isReportColor(item.color) ? item.color : undefined, fontSize: reportFontSize(item.fontScale), whiteSpace: 'pre-wrap' }">{{ item.value }}</span>
-      <img v-else-if="item.type === 'IMAGE' && backgroundImage(item.value)" :src="item.value" alt="装饰图片" :style="{ maxWidth: `${item.size || 128}px`, maxHeight: `${item.size || 128}px` }" />
+      <img v-else-if="item.type === 'IMAGE' && backgroundImage(item.value)" :src="item.value" alt="装饰图片" :style="{ maxWidth: toDesignRem(item.size || 128), maxHeight: toDesignRem(item.size || 128) }" />
       <IconifyIcon v-else-if="item.type === 'ICON' && icons[item.value]" :icon="icons[item.value]!" aria-hidden="true" :style="{ color: isReportColor(item.color) ? item.color : undefined, fontSize: reportFontSize(item.fontScale, 1.5) }" />
     </template>
   </div>
 </template>
 <style scoped>
-.report-decoration { display: flex; min-width: 0; }
-.report-decoration img { object-fit: contain; }
+.report-decoration { display: flex; flex-wrap: wrap; min-width: 0; overflow-wrap: anywhere; }
+.report-decoration img { object-fit: contain; min-width: 0; }
 </style>

@@ -537,7 +537,7 @@ onBeforeUnmount(() => { unregisterViewBlocker(); inactive = true; generation += 
       </Spin>
     </div>
     <Modal :open="previewOpen" :title="working ? '当前设计预览（真实数据，未保存）' : '已保存草稿预览'"  :footer="null" width="75rem" destroy-on-close @cancel="closePreview">
-      <Spin :spinning="previewLoading"><ReportRuntimeView v-if="previewPage" :target-tenant-id="previewVersion?.tenantId" :page="previewPage" :query="queryPreview" :reader="previewReader" :context-key="context" /></Spin>
+      <Spin :spinning="previewLoading"><ReportRuntimeView v-if="previewPage" :simulation-owner="String(user.userInfo?.id||'')" :simulation-source="working?'当前设计 · 真实数据':'已保存草稿 · 真实数据'" :target-tenant-id="previewVersion?.tenantId" :page="previewPage" :query="queryPreview" :reader="previewReader" :context-key="context" /></Spin>
     </Modal>
     <Modal :open="sharedOpen" title="选择数据集" :footer="null" @cancel="sharedOpen = false">
       <div v-for="item in sharedList" :key="item.id" class="flex items-center justify-between py-2"><span>{{ item.name }}</span><span class="flex gap-2"><Button :disabled="externalMetadataLoading" @click="copyShared(item.id, true)">引用数据集</Button><Button :disabled="externalMetadataLoading" @click="copyShared(item.id)">复制为本报表数据集</Button></span></div>

@@ -18,7 +18,9 @@ test('动态设计尺寸跟随倍率，已测量的拖动位移不重复换算',
     }),
   );
   page.on('pageerror', (e) => console.log(e.message));
-  await page.addInitScript(() => localStorage.setItem('admin-interface-scale:geometry', '4'));
+  await page.addInitScript(() =>
+    localStorage.setItem('admin-interface-scale:geometry', '4'),
+  );
   await page.goto(url);
   await expect(page.getByText('尺寸对照')).toBeVisible({ timeout: 30000 });
   await page.evaluate(() => {
@@ -86,4 +88,32 @@ test('动态设计尺寸跟随倍率，已测量的拖动位移不重复换算',
     expect(after.x - rect.x).toBeCloseTo(32, 0);
     expect(after.y - rect.y).toBeCloseTo(16, 0);
   }
+});
+
+test('公共尺寸矩阵：头像、按钮与根字号一致', async ({ page }) => {
+  const { checkScreens } = await import('./support/responsive-matrix');
+  const url =
+    (process.env.INTERFACE_SCALE_ORIGIN || 'http://127.0.0.1:15669') +
+    '/tests/e2e/fixtures/dynamic-lengths.html';
+  await page.route(url, (r) =>
+    r.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><div id="app"></div><script type="module" src="./dynamic-lengths.ts"></script>',
+    }),
+  );
+  await page.goto(url);
+  await expect(page.getByText('尺寸对照')).toBeVisible();
+  await checkScreens(page, async (root) => {
+    await expect(page.locator('.report-decoration img')).toHaveCSS(
+      'max-width',
+      root * 6 + 'px',
+    );
+    await expect(page.locator('[data-measure=button]')).toHaveCSS(
+      'width',
+      root * 7.5 + 'px',
+    );
+    await expect(
+      page.locator('[data-measure=spacing] > div:nth-child(2)'),
+    ).toHaveCSS('width', root * 2.5 + 'px');
+  });
 });

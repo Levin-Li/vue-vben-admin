@@ -1,0 +1,18 @@
+.report-layout-group[data-columns],
+.design-group-children[data-columns] {
+  display: grid !important;
+  grid-template-columns: repeat(
+    var(--report-columns),
+    minmax(0, 1fr)
+  ) !important;
+}
+[data-columns]
+  > :is(
+    .report-layout-leaf,
+    .report-layout-group,
+    .design-group,
+    .design-chart
+  ) {
+  width: 100% !important;
+  min-width: 0 !important;
+}
