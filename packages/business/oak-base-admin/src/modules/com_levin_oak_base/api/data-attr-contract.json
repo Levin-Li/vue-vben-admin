@@ -3323,10 +3323,10 @@
       "nodeId" : "n0",
       "parameterIndex" : 0
     } ],
-    "responseRoot" : "n3",
+    "responseRoot" : "n11",
     "viewRoots" : {
       "request" : [ "n0" ],
-      "response" : [ "n5" ]
+      "response" : [ "n13" ]
     },
     "nodes" : {
       "n0" : {
@@ -3374,6 +3374,13 @@
           "aliases" : [ ],
           "groupIds" : [ ],
           "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "history",
+          "wireName" : "history",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n3",
           "caseInsensitive" : null
         }, {
           "name" : "models",
@@ -3434,20 +3441,27 @@
       "n10" : {
         "kind" : "object",
         "caseInsensitive" : false,
-        "locale" : "und",
+        "locale" : "zh-Hans-CN",
         "fields" : [ {
-          "name" : "alias",
-          "wireName" : "alias",
+          "name" : "id",
+          "wireName" : "id",
           "aliases" : [ ],
           "groupIds" : [ ],
-          "nodeId" : "n4",
+          "nodeId" : "n1",
           "caseInsensitive" : null
         }, {
-          "name" : "providerModelId",
-          "wireName" : "providerModelId",
+          "name" : "skill",
+          "wireName" : "skill",
           "aliases" : [ ],
           "groupIds" : [ ],
-          "nodeId" : "n4",
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "status",
+          "wireName" : "status",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
           "caseInsensitive" : null
         } ],
         "elementNodeId" : null,
@@ -3455,108 +3469,178 @@
         "selectorNodeId" : null
       },
       "n11" : {
-        "kind" : "array",
-        "caseInsensitive" : false,
-        "locale" : "und",
-        "fields" : [ ],
-        "elementNodeId" : "n4",
-        "valueNodeId" : null,
-        "selectorNodeId" : null
-      },
-      "n12" : {
         "kind" : "object",
         "caseInsensitive" : false,
         "locale" : "und",
         "fields" : [ {
-          "name" : "baseUrl",
-          "wireName" : "baseUrl",
+          "name" : "bizError",
+          "wireName" : "bizError",
           "aliases" : [ ],
           "groupIds" : [ ],
-          "nodeId" : "n4",
+          "nodeId" : "n12",
           "caseInsensitive" : null
         }, {
-          "name" : "defaultModel",
-          "wireName" : "defaultModel",
+          "name" : "code",
+          "wireName" : "code",
           "aliases" : [ ],
           "groupIds" : [ ],
-          "nodeId" : "n4",
+          "nodeId" : "n12",
           "caseInsensitive" : null
         }, {
-          "name" : "enabled",
-          "wireName" : "enabled",
-          "aliases" : [ ],
-          "groupIds" : [ ],
-          "nodeId" : "n4",
-          "caseInsensitive" : null
-        }, {
-          "name" : "exInfo",
-          "wireName" : "exInfo",
-          "aliases" : [ ],
-          "groupIds" : [ "com.levin.oak.base.biz.ai.AiModelConfigurationView#扩展信息" ],
-          "nodeId" : "n13",
-          "caseInsensitive" : null
-        }, {
-          "name" : "keyConfigured",
-          "wireName" : "keyConfigured",
-          "aliases" : [ ],
-          "groupIds" : [ ],
-          "nodeId" : "n4",
-          "caseInsensitive" : null
-        }, {
-          "name" : "models",
-          "wireName" : "models",
+          "name" : "data",
+          "wireName" : "data",
           "aliases" : [ ],
           "groupIds" : [ ],
           "nodeId" : "n13",
           "caseInsensitive" : null
         }, {
-          "name" : "name",
-          "wireName" : "name",
+          "name" : "detailMsg",
+          "wireName" : "detailMsg",
           "aliases" : [ ],
           "groupIds" : [ ],
-          "nodeId" : "n4",
+          "nodeId" : "n12",
           "caseInsensitive" : null
         }, {
-          "name" : "providerCode",
-          "wireName" : "providerCode",
+          "name" : "errorType",
+          "wireName" : "errorType",
           "aliases" : [ ],
           "groupIds" : [ ],
-          "nodeId" : "n4",
+          "nodeId" : "n12",
           "caseInsensitive" : null
         }, {
-          "name" : "timeoutSeconds",
-          "wireName" : "timeoutSeconds",
+          "name" : "httpStatusCode",
+          "wireName" : "httpStatusCode",
           "aliases" : [ ],
           "groupIds" : [ ],
-          "nodeId" : "n4",
+          "nodeId" : "n12",
           "caseInsensitive" : null
         }, {
-          "name" : "version",
-          "wireName" : "version",
+          "name" : "interactions",
+          "wireName" : "interactions",
           "aliases" : [ ],
           "groupIds" : [ ],
-          "nodeId" : "n4",
+          "nodeId" : "n31",
+          "caseInsensitive" : null
+        }, {
+          "name" : "msg",
+          "wireName" : "msg",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "sign",
+          "wireName" : "sign",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "status",
+          "wireName" : "status",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "successful",
+          "wireName" : "successful",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "traceId",
+          "wireName" : "traceId",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
           "caseInsensitive" : null
         } ],
         "elementNodeId" : null,
         "valueNodeId" : null,
         "selectorNodeId" : null
       },
-      "n13" : {
-        "kind" : "map",
+      "n12" : {
+        "kind" : "value",
         "caseInsensitive" : false,
         "locale" : "und",
         "fields" : [ ],
         "elementNodeId" : null,
-        "valueNodeId" : "n4",
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n13" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "directory",
+          "wireName" : "directory",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n14",
+          "caseInsensitive" : null
+        }, {
+          "name" : "history",
+          "wireName" : "history",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n20",
+          "caseInsensitive" : null
+        }, {
+          "name" : "providers",
+          "wireName" : "providers",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n19",
+          "caseInsensitive" : null
+        }, {
+          "name" : "saved",
+          "wireName" : "saved",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n28",
+          "caseInsensitive" : null
+        }, {
+          "name" : "scopes",
+          "wireName" : "scopes",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n19",
+          "caseInsensitive" : null
+        }, {
+          "name" : "settings",
+          "wireName" : "settings",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n30",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
         "selectorNodeId" : null
       },
       "n14" : {
-        "kind" : "array",
+        "kind" : "object",
         "caseInsensitive" : false,
         "locale" : "und",
-        "fields" : [ ],
-        "elementNodeId" : "n12",
+        "fields" : [ {
+          "name" : "providers",
+          "wireName" : "providers",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n15",
+          "caseInsensitive" : null
+        }, {
+          "name" : "unavailableProviders",
+          "wireName" : "unavailableProviders",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n19",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
         "valueNodeId" : null,
         "selectorNodeId" : null
       },
@@ -3574,32 +3658,53 @@
         "caseInsensitive" : false,
         "locale" : "und",
         "fields" : [ {
-          "name" : "actions",
-          "wireName" : "actions",
+          "name" : "apiKey",
+          "wireName" : "apiKey",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "baseUrl",
+          "wireName" : "baseUrl",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "defaultModelAlias",
+          "wireName" : "defaultModelAlias",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "modelAliases",
+          "wireName" : "modelAliases",
           "aliases" : [ ],
           "groupIds" : [ ],
           "nodeId" : "n17",
           "caseInsensitive" : null
         }, {
-          "name" : "info",
-          "wireName" : "info",
+          "name" : "providerCode",
+          "wireName" : "providerCode",
           "aliases" : [ ],
           "groupIds" : [ ],
-          "nodeId" : "n4",
+          "nodeId" : "n12",
           "caseInsensitive" : null
         }, {
-          "name" : "level",
-          "wireName" : "level",
+          "name" : "providerName",
+          "wireName" : "providerName",
           "aliases" : [ ],
           "groupIds" : [ ],
-          "nodeId" : "n4",
+          "nodeId" : "n12",
           "caseInsensitive" : null
         }, {
-          "name" : "title",
-          "wireName" : "title",
+          "name" : "timeoutSeconds",
+          "wireName" : "timeoutSeconds",
           "aliases" : [ ],
           "groupIds" : [ ],
-          "nodeId" : "n4",
+          "nodeId" : "n12",
           "caseInsensitive" : null
         } ],
         "elementNodeId" : null,
@@ -3620,35 +3725,30 @@
         "caseInsensitive" : false,
         "locale" : "und",
         "fields" : [ {
-          "name" : "args",
-          "wireName" : "args",
+          "name" : "alias",
+          "wireName" : "alias",
           "aliases" : [ ],
           "groupIds" : [ ],
-          "nodeId" : "n4",
+          "nodeId" : "n12",
           "caseInsensitive" : null
         }, {
-          "name" : "cmd",
-          "wireName" : "cmd",
+          "name" : "providerModelId",
+          "wireName" : "providerModelId",
           "aliases" : [ ],
           "groupIds" : [ ],
-          "nodeId" : "n4",
-          "caseInsensitive" : null
-        }, {
-          "name" : "icon",
-          "wireName" : "icon",
-          "aliases" : [ ],
-          "groupIds" : [ ],
-          "nodeId" : "n4",
-          "caseInsensitive" : null
-        }, {
-          "name" : "name",
-          "wireName" : "name",
-          "aliases" : [ ],
-          "groupIds" : [ ],
-          "nodeId" : "n4",
+          "nodeId" : "n12",
           "caseInsensitive" : null
         } ],
         "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n19" : {
+        "kind" : "array",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : "n12",
         "valueNodeId" : null,
         "selectorNodeId" : null
       },
@@ -3661,90 +3761,292 @@
         "valueNodeId" : "n1",
         "selectorNodeId" : null
       },
-      "n3" : {
+      "n20" : {
         "kind" : "object",
         "caseInsensitive" : false,
         "locale" : "und",
         "fields" : [ {
-          "name" : "bizError",
-          "wireName" : "bizError",
+          "name" : "revision",
+          "wireName" : "revision",
           "aliases" : [ ],
           "groupIds" : [ ],
-          "nodeId" : "n4",
+          "nodeId" : "n12",
           "caseInsensitive" : null
         }, {
-          "name" : "code",
-          "wireName" : "code",
+          "name" : "threads",
+          "wireName" : "threads",
           "aliases" : [ ],
           "groupIds" : [ ],
-          "nodeId" : "n4",
+          "nodeId" : "n21",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n21" : {
+        "kind" : "array",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : "n22",
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n22" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "choice",
+          "wireName" : "choice",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n23",
           "caseInsensitive" : null
         }, {
-          "name" : "data",
-          "wireName" : "data",
+          "name" : "id",
+          "wireName" : "id",
           "aliases" : [ ],
           "groupIds" : [ ],
-          "nodeId" : "n5",
+          "nodeId" : "n12",
           "caseInsensitive" : null
         }, {
-          "name" : "detailMsg",
-          "wireName" : "detailMsg",
+          "name" : "messages",
+          "wireName" : "messages",
           "aliases" : [ ],
           "groupIds" : [ ],
-          "nodeId" : "n4",
+          "nodeId" : "n24",
           "caseInsensitive" : null
         }, {
-          "name" : "errorType",
-          "wireName" : "errorType",
+          "name" : "pinned",
+          "wireName" : "pinned",
           "aliases" : [ ],
           "groupIds" : [ ],
-          "nodeId" : "n4",
+          "nodeId" : "n12",
           "caseInsensitive" : null
         }, {
-          "name" : "httpStatusCode",
-          "wireName" : "httpStatusCode",
+          "name" : "title",
+          "wireName" : "title",
           "aliases" : [ ],
           "groupIds" : [ ],
-          "nodeId" : "n4",
+          "nodeId" : "n12",
           "caseInsensitive" : null
         }, {
-          "name" : "interactions",
-          "wireName" : "interactions",
+          "name" : "traces",
+          "wireName" : "traces",
           "aliases" : [ ],
           "groupIds" : [ ],
-          "nodeId" : "n15",
+          "nodeId" : "n26",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n23" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "alias",
+          "wireName" : "alias",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
           "caseInsensitive" : null
         }, {
-          "name" : "msg",
-          "wireName" : "msg",
+          "name" : "modelId",
+          "wireName" : "modelId",
           "aliases" : [ ],
           "groupIds" : [ ],
-          "nodeId" : "n4",
+          "nodeId" : "n12",
           "caseInsensitive" : null
         }, {
-          "name" : "sign",
-          "wireName" : "sign",
+          "name" : "providerCode",
+          "wireName" : "providerCode",
           "aliases" : [ ],
           "groupIds" : [ ],
-          "nodeId" : "n4",
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n24" : {
+        "kind" : "array",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : "n25",
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n25" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "content",
+          "wireName" : "content",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "role",
+          "wireName" : "role",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n26" : {
+        "kind" : "array",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : "n27",
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n27" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "id",
+          "wireName" : "id",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "skill",
+          "wireName" : "skill",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
           "caseInsensitive" : null
         }, {
           "name" : "status",
           "wireName" : "status",
           "aliases" : [ ],
           "groupIds" : [ ],
-          "nodeId" : "n4",
+          "nodeId" : "n12",
           "caseInsensitive" : null
-        }, {
-          "name" : "successful",
-          "wireName" : "successful",
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n28" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "baseUrl",
+          "wireName" : "baseUrl",
           "aliases" : [ ],
           "groupIds" : [ ],
-          "nodeId" : "n4",
+          "nodeId" : "n12",
           "caseInsensitive" : null
         }, {
-          "name" : "traceId",
-          "wireName" : "traceId",
+          "name" : "defaultModel",
+          "wireName" : "defaultModel",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "enabled",
+          "wireName" : "enabled",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "exInfo",
+          "wireName" : "exInfo",
+          "aliases" : [ ],
+          "groupIds" : [ "com.levin.oak.base.biz.ai.AiModelConfigurationView#扩展信息" ],
+          "nodeId" : "n29",
+          "caseInsensitive" : null
+        }, {
+          "name" : "keyConfigured",
+          "wireName" : "keyConfigured",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "models",
+          "wireName" : "models",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n29",
+          "caseInsensitive" : null
+        }, {
+          "name" : "name",
+          "wireName" : "name",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "providerCode",
+          "wireName" : "providerCode",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "timeoutSeconds",
+          "wireName" : "timeoutSeconds",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "version",
+          "wireName" : "version",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n29" : {
+        "kind" : "map",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : null,
+        "valueNodeId" : "n12",
+        "selectorNodeId" : null
+      },
+      "n3" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "zh-Hans-CN",
+        "fields" : [ {
+          "name" : "revision",
+          "wireName" : "revision",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "threads",
+          "wireName" : "threads",
           "aliases" : [ ],
           "groupIds" : [ ],
           "nodeId" : "n4",
@@ -3754,53 +4056,161 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       },
-      "n4" : {
-        "kind" : "value",
+      "n30" : {
+        "kind" : "array",
         "caseInsensitive" : false,
         "locale" : "und",
         "fields" : [ ],
+        "elementNodeId" : "n28",
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n31" : {
+        "kind" : "array",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : "n32",
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n32" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "actions",
+          "wireName" : "actions",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n33",
+          "caseInsensitive" : null
+        }, {
+          "name" : "info",
+          "wireName" : "info",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "level",
+          "wireName" : "level",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "title",
+          "wireName" : "title",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        } ],
         "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n33" : {
+        "kind" : "array",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : "n34",
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n34" : {
+        "kind" : "object",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ {
+          "name" : "args",
+          "wireName" : "args",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "cmd",
+          "wireName" : "cmd",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "icon",
+          "wireName" : "icon",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        }, {
+          "name" : "name",
+          "wireName" : "name",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n12",
+          "caseInsensitive" : null
+        } ],
+        "elementNodeId" : null,
+        "valueNodeId" : null,
+        "selectorNodeId" : null
+      },
+      "n4" : {
+        "kind" : "array",
+        "caseInsensitive" : false,
+        "locale" : "und",
+        "fields" : [ ],
+        "elementNodeId" : "n5",
         "valueNodeId" : null,
         "selectorNodeId" : null
       },
       "n5" : {
         "kind" : "object",
         "caseInsensitive" : false,
-        "locale" : "und",
+        "locale" : "zh-Hans-CN",
         "fields" : [ {
-          "name" : "directory",
-          "wireName" : "directory",
+          "name" : "choice",
+          "wireName" : "choice",
           "aliases" : [ ],
           "groupIds" : [ ],
           "nodeId" : "n6",
           "caseInsensitive" : null
         }, {
-          "name" : "providers",
-          "wireName" : "providers",
+          "name" : "id",
+          "wireName" : "id",
           "aliases" : [ ],
           "groupIds" : [ ],
-          "nodeId" : "n11",
+          "nodeId" : "n1",
           "caseInsensitive" : null
         }, {
-          "name" : "saved",
-          "wireName" : "saved",
+          "name" : "messages",
+          "wireName" : "messages",
           "aliases" : [ ],
           "groupIds" : [ ],
-          "nodeId" : "n12",
+          "nodeId" : "n7",
           "caseInsensitive" : null
         }, {
-          "name" : "scopes",
-          "wireName" : "scopes",
+          "name" : "pinned",
+          "wireName" : "pinned",
           "aliases" : [ ],
           "groupIds" : [ ],
-          "nodeId" : "n11",
+          "nodeId" : "n1",
           "caseInsensitive" : null
         }, {
-          "name" : "settings",
-          "wireName" : "settings",
+          "name" : "title",
+          "wireName" : "title",
           "aliases" : [ ],
           "groupIds" : [ ],
-          "nodeId" : "n14",
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "traces",
+          "wireName" : "traces",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n9",
           "caseInsensitive" : null
         } ],
         "elementNodeId" : null,
@@ -3810,20 +4220,27 @@
       "n6" : {
         "kind" : "object",
         "caseInsensitive" : false,
-        "locale" : "und",
+        "locale" : "zh-Hans-CN",
         "fields" : [ {
-          "name" : "providers",
-          "wireName" : "providers",
+          "name" : "alias",
+          "wireName" : "alias",
           "aliases" : [ ],
           "groupIds" : [ ],
-          "nodeId" : "n7",
+          "nodeId" : "n1",
           "caseInsensitive" : null
         }, {
-          "name" : "unavailableProviders",
-          "wireName" : "unavailableProviders",
+          "name" : "modelId",
+          "wireName" : "modelId",
           "aliases" : [ ],
           "groupIds" : [ ],
-          "nodeId" : "n11",
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "providerCode",
+          "wireName" : "providerCode",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
           "caseInsensitive" : null
         } ],
         "elementNodeId" : null,
@@ -3842,55 +4259,20 @@
       "n8" : {
         "kind" : "object",
         "caseInsensitive" : false,
-        "locale" : "und",
+        "locale" : "zh-Hans-CN",
         "fields" : [ {
-          "name" : "apiKey",
-          "wireName" : "apiKey",
+          "name" : "content",
+          "wireName" : "content",
           "aliases" : [ ],
           "groupIds" : [ ],
-          "nodeId" : "n4",
+          "nodeId" : "n1",
           "caseInsensitive" : null
         }, {
-          "name" : "baseUrl",
-          "wireName" : "baseUrl",
+          "name" : "role",
+          "wireName" : "role",
           "aliases" : [ ],
           "groupIds" : [ ],
-          "nodeId" : "n4",
-          "caseInsensitive" : null
-        }, {
-          "name" : "defaultModelAlias",
-          "wireName" : "defaultModelAlias",
-          "aliases" : [ ],
-          "groupIds" : [ ],
-          "nodeId" : "n4",
-          "caseInsensitive" : null
-        }, {
-          "name" : "modelAliases",
-          "wireName" : "modelAliases",
-          "aliases" : [ ],
-          "groupIds" : [ ],
-          "nodeId" : "n9",
-          "caseInsensitive" : null
-        }, {
-          "name" : "providerCode",
-          "wireName" : "providerCode",
-          "aliases" : [ ],
-          "groupIds" : [ ],
-          "nodeId" : "n4",
-          "caseInsensitive" : null
-        }, {
-          "name" : "providerName",
-          "wireName" : "providerName",
-          "aliases" : [ ],
-          "groupIds" : [ ],
-          "nodeId" : "n4",
-          "caseInsensitive" : null
-        }, {
-          "name" : "timeoutSeconds",
-          "wireName" : "timeoutSeconds",
-          "aliases" : [ ],
-          "groupIds" : [ ],
-          "nodeId" : "n4",
+          "nodeId" : "n1",
           "caseInsensitive" : null
         } ],
         "elementNodeId" : null,

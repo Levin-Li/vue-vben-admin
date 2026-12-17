@@ -137,6 +137,7 @@ describe('published reference documents', () => {
     ['@levin/admin-framework', 'json-schema-editor-reference.md'],
     ['@levin/admin-framework', 'crud-help-action.md'],
     ['@levin/admin-framework', 'crud-delete-confirmation.md'],
+    ['@levin/admin-framework', 'ai-agent.md'],
     ['@levin/admin-framework', 'data-attr-shards-design.md'],
     ['@levin/admin-framework', 'data-attr-shards-implementation.md'],
     ['@levin/admin-framework', 'data-attr-shards-usage.md'],

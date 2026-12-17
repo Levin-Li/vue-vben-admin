@@ -1,6 +1,6 @@
 {
   "name": "@vben/runtime",
-  "version": "6.0.17",
+  "version": "6.1.0",
   "license": "MIT",
   "type": "module",
   "scripts": {

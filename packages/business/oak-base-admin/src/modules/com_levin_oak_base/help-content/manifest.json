@@ -1,5 +1,5 @@
 {
-  "version": "6.0.85",
+  "version": "6.1.0",
   "documents": [
     {
       "id": "system-user-manual",
@@ -9,7 +9,7 @@
       "type": "使用手册",
       "source": "docs/使用手册.md",
       "pages": [],
-      "sha256": "6da5e80ef5dc68ee9e38a055d5f5d0a666a672220ce0602957bcc0c056ee9d0f"
+      "sha256": "575f7b08fbeca7d03195482b78c355cab3a118a19d393a82d6ad9988c3568dc6"
     },
     {
       "id": "mail-ticket-guide",

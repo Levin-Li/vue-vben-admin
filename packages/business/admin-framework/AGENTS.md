@@ -49,6 +49,8 @@ API 方法权限的服务级默认值与覆盖规则见 [服务权限默认值�
 
 [统一权限入口与操作字段判断](docs/authorization-context.md)
 
+[AI 助手使用与本机 Codex 连接](docs/ai-agent.md)
+
 界面缩放与 REM 的设置和本地偏好见 [使用指南](docs/interface-scale.md)。
 
 个人中心手机布局与操作见 [使用指南](docs/profile-mobile.md)。
@@ -61,5 +63,3 @@ JSON Schema 编辑器见 [编辑器使用指南](docs/json-schema-editor-referen
 
 [项目设计和开发参考资料](docs/project-reference/INDEX.md) 为非规范性参考，不构成下游项目的强制要求。
 </INSTRUCTIONS>
-
-[AI 助手使用与本机 Codex 连接](docs/ai-agent.md)

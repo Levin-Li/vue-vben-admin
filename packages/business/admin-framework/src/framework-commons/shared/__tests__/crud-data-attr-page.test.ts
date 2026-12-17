@@ -2980,7 +2980,11 @@ describe('标准列表名称或 ID 查询', () => {
       return;
     }
     expect(keys()).toEqual([key]);
-    vm.pageDisplayConfig.query.fields.push({ key: 'containsName', hidden: false });
+    // 运行配置由 REM 设置计算得到，更新设置源才能触发查询项重算。
+    vm.displayRem = {
+      ...vm.displayEditorConfig,
+      query: { fields: [{ key: 'containsName', hidden: false }] },
+    };
     expect(keys()).toContain('containsName');
     vm.searchState[key] = ['甲 001', '甲'];
     vm.captureListTableState('initial');
@@ -3036,22 +3040,23 @@ describe('平台字段运行范围', () => {
         key: 'tenantName',
         visibleForPlatformUser: false,
       };
+      vm.displayRem = vm.displayEditorConfig;
       for (const view of ['query', 'create', 'edit', 'detail']) {
-        vm.pageDisplayConfig[view].fields = [{ ...row }, { ...owner }];
+        vm.displayRem[view].fields = [{ ...row }, { ...owner }];
         expect(
           vm
             .applyPageDisplayFields(fields, view)
             .map((f: { key: string }) => f.key),
         ).toEqual(platformUser ? ['name', 'tenantName'] : []);
       }
-      vm.pageDisplayConfig.list.headers = [row, owner].map((field) => ({
+      vm.displayRem.list.headers = [row, owner].map((field) => ({
         ...field,
         visible: { mode: 'script', expression: 'true' },
       }));
       expect(vm.tableFields).toHaveLength(platformUser ? 2 : 0);
       expect(vm.draftTableColumnFields).toHaveLength(platformUser ? 2 : 0);
       expect(vm.exportableFields).toHaveLength(platformUser ? 2 : 0);
-      vm.pageDisplayConfig.query.fields[0].visibleForPlatformUser = false;
+      vm.displayRem.query.fields[0].visibleForPlatformUser = false;
       expect(vm.searchFields.map((f: { key: string }) => f.key)).toContain(
         'name',
       );

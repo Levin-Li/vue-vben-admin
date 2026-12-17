@@ -189,7 +189,7 @@ export function syncPackageDocuments(
   // 生成包入口时保留权限指南和在线帮助的使用入口。
   if (manifest.name === '@levin/admin-framework') {
     indexedUsageDocument +=
-      '\n\n[权限变化、角色来源与刷新说明](docs/api-scoped-attribute-grants.md)\n\n[统一权限入口与操作字段判断](docs/authorization-context.md)';
+      '\n\n[权限变化、角色来源与刷新说明](docs/api-scoped-attribute-grants.md)\n\n[统一权限入口与操作字段判断](docs/authorization-context.md)\n\n[AI 助手使用与本机 Codex 连接](docs/ai-agent.md)';
   } else if (manifest.name === '@levin/oak-base-admin') {
     indexedUsageDocument +=
       '\n\n[权限变化、角色来源与刷新说明](docs/role-permission-preview.md)';
