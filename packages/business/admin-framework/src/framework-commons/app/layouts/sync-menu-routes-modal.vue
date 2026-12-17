@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import { useSyncGridSize } from './use-sync-grid-size';
+import { modalLength } from '../../shared/design-scale';
 import type { VxeGridProps } from '@levin/admin-framework/framework-commons/app/adapter/vxe-table';
 
 import type {
@@ -54,31 +56,33 @@ const optionKeys = ref<Record<SyncMenuBooleanField, Set<string>>>({
   overrideExisting: new Set(),
 });
 
-const gridOptions: VxeGridProps<EditableSyncMenuItem> = {
+const {tablePx,bindGridBox,pinColumns} = useSyncGridSize();
+const dimensions = computed<Pick<VxeGridProps<EditableSyncMenuItem>, 'height' | 'columns'>>(() => ({
+  height: tablePx(520),
   columns: [
     {
       align: 'center',
-      fixed: 'left',
+      fixed: pinColumns.value ? 'left' : undefined,
       slots: { default: 'select', header: 'selectHeader' },
       title: '是否上传',
-      width: 86,
+      width: tablePx(86),
     },
     {
       align: 'center',
       slots: { default: 'overrideExisting', header: 'overrideExistingHeader' },
       title: '是否覆盖',
-      width: 86,
+      width: tablePx(86),
     },
     {
       align: 'center',
       slots: { default: 'enable', header: 'enableHeader' },
       title: '是否启用',
-      width: 86,
+      width: tablePx(86),
     },
     {
-      fixed: 'left',
+      fixed: pinColumns.value ? 'left' : undefined,
       field: 'label',
-      minWidth: 300,
+      minWidth: tablePx(300),
       slots: { default: 'label' },
       title: '名称',
       treeNode: true,
@@ -87,50 +91,52 @@ const gridOptions: VxeGridProps<EditableSyncMenuItem> = {
       align: 'left',
       field: 'path',
       headerAlign: 'left',
-      minWidth: 320,
+      minWidth: tablePx(320),
       slots: { default: 'path' },
       title: '路由',
     },
     {
       field: 'moduleId',
-      minWidth: 180,
+      minWidth: tablePx(180),
       slots: { default: 'moduleId' },
       title: '模块ID',
     },
     {
       field: 'opButtonList',
-      minWidth: 132,
+      minWidth: tablePx(132),
       slots: { default: 'pageOperations' },
       title: '页面操作权限',
     },
     {
       field: 'remark',
-      minWidth: 260,
+      minWidth: tablePx(260),
       slots: { default: 'remark' },
       title: '备注',
     },
     {
       field: 'viewPath',
-      minWidth: 360,
+      minWidth: tablePx(360),
       slots: { default: 'viewPath' },
       title: '页面注册路径',
     },
     {
       field: 'sourceFilePath',
-      minWidth: 360,
+      minWidth: tablePx(360),
       slots: { default: 'sourceFilePath' },
       title: '源码位置',
     },
     {
       field: 'actions',
-      fixed: 'right',
+      fixed: pinColumns.value ? 'right' : undefined,
       slots: { default: 'actions' },
       title: '操作',
-      width: 100,
+      width: tablePx(100),
     },
   ],
+}));
+const gridOptions: VxeGridProps<EditableSyncMenuItem> = {
+  ...dimensions.value,
   data: menuList.value,
-  height: 520,
   keepSource: true,
   pagerConfig: {
     enabled: false,
@@ -301,6 +307,8 @@ async function handleSubmit() {
   }
 }
 
+watch(dimensions, (value) => gridApi.setGridOptions(value));
+
 watch(
   () => props.open,
   (open) => {
@@ -315,19 +323,19 @@ watch(
 
 watch(menuList, (data) => {
   gridApi.setGridOptions({ data });
-});
+}, { immediate: true });
 </script>
 
 <template>
   <Modal
     v-model:open="openProxy"
     :confirm-loading="loading"
-    :body-style="{ maxHeight: 'calc(100vh - 13.75rem)', overflowY: 'auto' }"
+    :body-style="{ maxHeight: modalLength('max(8rem, calc(90vh - 10rem))'), overflowY: 'auto' }"
     :mask-closable="false"
     :ok-button-props="{ disabled: selectedCount === 0 }"
     ok-text="上传"
     title="上传页面路由"
-    width="85vw"
+    :width="modalLength('85vw')" :style="{top:modalLength('5vh')}"
     @ok="handleSubmit"
   >
     <div class="text-muted-foreground mb-3 text-sm">
@@ -338,6 +346,7 @@ watch(menuList, (data) => {
       个。可在上传前修改名称、备注，或删除不需要同步的路由菜单。
     </div>
 
+    <div :ref="bindGridBox" class="min-w-0">
     <Grid class="sync-menu-route-tree-grid">
       <template #selectHeader>
         <div class="sync-menu-route-option-header">
@@ -486,6 +495,7 @@ watch(menuList, (data) => {
         </Popconfirm>
       </template>
     </Grid>
+    </div>
   </Modal>
 </template>
 

@@ -8,11 +8,13 @@ import {
   onMounted,
   reactive,
   ref,
+  watch,
 } from 'vue';
 
 import { IconifyIcon } from '@vben/runtime/icons';
 
-import { interfaceZoom } from '@vben-core/foundation/shared/utils';
+import { useEffectiveRootFontSize } from '@vben-core/foundation/composables';
+import { DESIGN_ROOT_SIZE, interfaceZoom } from '@vben-core/foundation/shared/utils';
 
 import { Tooltip } from 'ant-design-vue';
 
@@ -92,6 +94,14 @@ let dragState: null | {
 let dragWindow: null | Window = null;
 let removeWindowResizeListener: (() => void) | null = null;
 
+// 边距是设计尺寸。指针、测量和已保存的 x/y 保持逻辑像素。
+const rootSize = useEffectiveRootFontSize();
+const designScale = computed(() => rootSize.value / DESIGN_ROOT_SIZE);
+const edge = computed(() => props.edgePadding * designScale.value);
+const gap = computed(() => props.placementGap * designScale.value);
+const topInset = computed(() => props.top * designScale.value);
+let preferredPosition: FloatingPanelPosition | null = null;
+
 const panelStyle = computed<StyleValue>(() => ({
   borderRadius: 'var(--radius)',
   borderStyle: 'solid',
@@ -102,7 +112,7 @@ const panelStyle = computed<StyleValue>(() => ({
   minHeight: isCollapsed.value ? '0' : undefined,
   minWidth: isCollapsed.value ? '0' : undefined,
   // 靠边时固定定位的自动宽度会随 left 缩窄，拖动时保持内容的自然宽度。
-  maxWidth: `calc(var(--admin-interface-viewport-width, 100vw) - ${2 * props.edgePadding}px)`,
+  maxWidth: `calc(var(--admin-interface-viewport-width, 100vw) - ${2 * edge.value}px)`,
   position: 'fixed',
   top: `${position.y}px`,
   zIndex: props.zIndex,
@@ -138,10 +148,10 @@ const dragHandleStyle = computed<StyleValue>(() => ({
   display: 'inline-flex',
   height: '1.375rem',
   justifyContent: 'center',
-  left: props.resizeMinimum ? '0.75rem' : '-0.625rem',
+  left: props.resizeMinimum && !isCollapsed.value ? '0.75rem' : '-0.625rem',
   padding: '0',
   position: 'absolute',
-  top: props.resizeMinimum ? '1rem' : '-0.625rem',
+  top: props.resizeMinimum && !isCollapsed.value ? '1rem' : '-0.625rem',
   touchAction: 'none',
   userSelect: 'none',
   width: '1.375rem',
@@ -240,11 +250,11 @@ function resize(event: PointerEvent) {
   const maxWidth =
     (west
       ? start.left + start.width
-      : view.innerWidth / start.zoom - start.left) - props.edgePadding;
+      : view.innerWidth / start.zoom - start.left) - edge.value;
   const maxHeight =
     (north
       ? start.top + start.height
-      : view.innerHeight / start.zoom - start.top) - props.edgePadding;
+      : view.innerHeight / start.zoom - start.top) - edge.value;
   const horizontal = start.edge.includes('e') || west;
   const vertical = start.edge.includes('s') || north;
   const width = Math.min(
@@ -338,17 +348,17 @@ function clampPosition(
   const panelWidth = panelSize.width;
   const panelHeight = fallbackPanelHeight ?? panelSize.height;
   const maxX = Math.max(
-    props.edgePadding,
-    boundaryWidth - panelWidth - props.edgePadding,
+    edge.value,
+    boundaryWidth - panelWidth - edge.value,
   );
   const maxY = Math.max(
-    props.edgePadding,
-    boundaryHeight - panelHeight - props.edgePadding,
+    edge.value,
+    boundaryHeight - panelHeight - edge.value,
   );
 
   return {
-    x: Math.min(Math.max(props.edgePadding, nextPosition.x), maxX),
-    y: Math.min(Math.max(props.edgePadding, nextPosition.y), maxY),
+    x: Math.min(Math.max(edge.value, nextPosition.x), maxX),
+    y: Math.min(Math.max(edge.value, nextPosition.y), maxY),
   };
 }
 
@@ -365,24 +375,24 @@ function getDefaultPosition() {
   const panelSize = getMeasuredPanelSize();
   const panelWidth = panelSize.width;
   const panelHeight = panelSize.height;
-  const stackOffset = props.placementIndex * props.placementGap;
+  const stackOffset = props.placementIndex * gap.value;
   // 锚点来自视口坐标，只在计算默认位置时换算为布局坐标。
   const anchor = anchorElement()?.getBoundingClientRect();
   const zoom = interfaceZoom(panelWindow);
   let x = (boundaryWidth - panelWidth) / 2 + stackOffset;
   if (props.defaultPlacement.endsWith('left')) {
-    x = (anchor?.left ?? 0) / zoom + (anchor ? 2 : 1) * props.edgePadding;
+    x = (anchor?.left ?? 0) / zoom + (anchor ? 2 : 1) * edge.value;
   } else if (props.defaultPlacement.endsWith('right')) {
-    x = boundaryWidth - panelWidth - props.edgePadding;
+    x = boundaryWidth - panelWidth - edge.value;
   }
-  let y = props.top + stackOffset;
+  let y = topInset.value + stackOffset;
   if (props.defaultPlacement === 'center') {
     y = (boundaryHeight - panelHeight) / 2 + stackOffset;
   } else if (props.defaultPlacement.startsWith('bottom')) {
     y =
       (anchor?.height ? anchor.bottom / zoom : boundaryHeight) -
       panelHeight -
-      props.edgePadding -
+      edge.value -
       stackOffset;
   }
 
@@ -402,6 +412,7 @@ function setPosition(nextPosition: FloatingPanelPosition, persist = false) {
   emit('move', clamped);
 
   if (persist) {
+    preferredPosition = clamped;
     savePosition(clamped);
   }
 }
@@ -411,7 +422,8 @@ function initPosition() {
   const nextPosition =
     storedPosition || props.initialPosition || getDefaultPosition();
 
-  hasUserPosition.value = Boolean(storedPosition || props.initialPosition);
+  preferredPosition = storedPosition || props.initialPosition || null;
+  hasUserPosition.value = Boolean(preferredPosition);
   setPosition(nextPosition);
 }
 
@@ -452,7 +464,10 @@ function handlePointerUp() {
   hasUserPosition.value = true;
   isDragging.value = false;
   stopDrag();
-  savePosition({ ...position });
+  preferredPosition = { ...position };
+  savePosition(preferredPosition);
+  // 收起或展开会改变外框，等待实际尺寸更新后再限位。
+  if (shouldToggleCollapsed) void nextTick(() => setPosition(preferredPosition || { ...position }));
 
   if (shouldToggleCollapsed) {
     isCollapsed.value = !isCollapsed.value;
@@ -496,8 +511,9 @@ onMounted(async () => {
   const panelWindow = getPanelWindow();
 
   const handleWindowResize = () => {
+    if (dragState || resizing) return;
     if (hasUserPosition.value) {
-      setPosition({ ...position });
+      setPosition(preferredPosition || { ...position });
       return;
     }
 
@@ -512,12 +528,14 @@ onMounted(async () => {
   if (panelRef.value) observer?.observe(panelRef.value);
   const anchor = anchorElement();
   if (anchor) observer?.observe(anchor);
+  const stopSizing = watch([rootSize, edge, gap, topInset], handleWindowResize, {flush:'post'});
   panelWindow.addEventListener('resize', handleWindowResize);
   panelWindow.addEventListener(
     'admin-interface-scale-change',
     handleWindowResize,
   );
   removeWindowResizeListener = () => {
+    stopSizing();
     observer?.disconnect();
     panelWindow.removeEventListener('resize', handleWindowResize);
     panelWindow.removeEventListener(

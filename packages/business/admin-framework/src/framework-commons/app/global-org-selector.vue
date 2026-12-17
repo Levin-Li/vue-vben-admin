@@ -6,6 +6,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { IconifyIcon } from '@vben/runtime/icons';
 import { useUserStore } from '@vben/runtime/stores';
 
+import { useEffectiveRootFontSize } from '@vben-core/foundation/composables';
 import { viewportToLayout } from '@vben-core/foundation/shared/utils';
 
 import { Drawer } from 'ant-design-vue';
@@ -58,9 +59,10 @@ onBeforeUnmount(() => {
   window.visualViewport?.removeEventListener('scroll', updateViewportMetrics);
 });
 
+const rootSize = useEffectiveRootFontSize();
 const mobileDrawerHeight = computed(() => {
   const { layoutHeight, visualHeight } = viewportMetrics.value;
-  return `${Math.max(0, Math.min(Math.round(layoutHeight * 0.75), Math.floor(visualHeight - 12)))}px`;
+  return `${Math.max(0, Math.min(Math.round(layoutHeight * 0.75), Math.floor(visualHeight - Math.min(rootSize.value * 0.75, visualHeight * 0.1))))}px`;
 });
 
 const mobileDrawerRootStyle = computed(() => {

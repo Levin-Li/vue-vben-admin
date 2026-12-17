@@ -3038,9 +3038,15 @@ function isTableFieldSortable(field: CrudFieldConfig) {
 
 // 表单列数和推荐宽度按设计单位计算，DOM 测量值只在边界处转换一次。
 
+const logicalViewport=computed(()=>({width:viewportWidth.value,height:viewportHeight.value}));
+function modalHeightLimit(value?:string) {
+  const limit = getConfiguredModalMaxWidthPx(value || DEFAULT_CONTENT_MODAL_MAX_HEIGHT,
+    effectiveFontSize.value,logicalViewport.value,'height');
+  return Math.min(limit || viewportHeight.value * .9,viewportHeight.value * .9)+'px';
+}
 function getModalAvailableWidth() {
   const configuredMaxWidth =
-    getConfiguredModalMaxWidthPx(configuredFormModalWidth.value, effectiveFontSize.value) || 1280 * designScale.value;
+    getConfiguredModalMaxWidthPx(configuredFormModalWidth.value, effectiveFontSize.value,logicalViewport.value) || 1280 * designScale.value;
 
   return Math.min(viewportWidth.value * 0.8, configuredMaxWidth);
 }
@@ -3159,7 +3165,7 @@ const resolvedModalMaxWidthPx = computed(() => {
     resolveFormModalMaxWidth({
       configuredMaxWidth: isDefaultCrudModalWidth(configuredWidth)
         ? undefined
-        : getConfiguredModalMaxWidthPx(configuredWidth, effectiveFontSize.value),
+        : getConfiguredModalMaxWidthPx(configuredWidth, effectiveFontSize.value,logicalViewport.value),
       recommendedWidth: recommendedWidth * designScale.value,
       strict:
         activeFormModalConfig.value?.modalMaxWidth === undefined &&
@@ -3176,14 +3182,15 @@ const modalMaxWidth = computed(() => {
   return `min(calc(var(--admin-interface-viewport-width, 100vw) * 0.8), ${resolvedModalMaxWidthPx.value}px)`;
 });
 
+const formHeightLimit = computed(() => modalHeightLimit(activeFormModalConfig.value?.modalMaxHeight));
 const modalStyle = computed(() => ({
-  // 避免 Ant 默认 100px 顶距叠加 90vh 内容后将窄屏底部按钮推到视口外。
-  top: 'min(6.25rem, 5vh)',
-  maxHeight: modalLength(
-    activeFormModalConfig.value?.modalMaxHeight || DEFAULT_CONTENT_MODAL_MAX_HEIGHT,
-  ),
+  // 头尾保留在可见区域，正文只使用外框内余下的高度。
+  top: modalLength('min(6.25rem, 5vh)'),
+  maxHeight: formHeightLimit.value,
+  '--crud-shell-height': formHeightLimit.value,
   maxWidth: modalMaxWidth.value,
 }));
+const fittedBodyStyle = { minHeight: 0, overflowY: 'auto' } as const;
 const modalBodyStyle = {
   ...DEFAULT_CONTENT_MODAL_BODY_STYLE,
   maxHeight: modalLength(DEFAULT_CONTENT_MODAL_BODY_STYLE.maxHeight),
@@ -3233,11 +3240,11 @@ const modalGradientBackground = computed(() => {
   };
 });
 const formModalBodyStyle = computed(() => ({
-  ...modalBodyStyle,
+  ...fittedBodyStyle,
   ...(formModalWrapClass.value ? modalGradientBackground.value : {}),
 }));
 const detailModalBodyStyle = computed(() => ({
-  ...modalBodyStyle,
+  ...(actionResultMode.value === 'showForm' ? fittedBodyStyle : modalBodyStyle),
   ...(detailModalWrapClass.value ? modalGradientBackground.value : {}),
 }));
 function renderGradientModal(
@@ -8468,6 +8475,12 @@ const actionResultMediaUrl = computed(() => {
 });
 
 const detailModalConfig = computed(() => pageDisplayConfig.value.detail);
+const detailHeightLimit = computed(() => modalHeightLimit(detailModalConfig.value?.modalMaxHeight));
+const detailWidth = computed(() => {
+  const configured = getConfiguredModalMaxWidthPx(detailModalConfig.value?.modalMaxWidth,
+    effectiveFontSize.value,logicalViewport.value);
+  return configured ? modalLength(`min(calc(100vw - 2rem), ${configured}px)`) : modalLength(DEFAULT_DETAIL_MODAL_WIDTH);
+});
 
 async function runRowAction(
   action: CrudRowAction,
@@ -10224,7 +10237,7 @@ watch(
         wizardActive && wizardStep < wizardSteps.length - 1 ? '下一步' : '保存'
       "
       :style="[modalStyle, modalGradientVariables]"
-      :wrap-class-name="formModalWrapClass"
+      :wrap-class-name="['crud-content-shell', formModalWrapClass].filter(Boolean).join(' ')"
       :width="modalWidth"
       destroy-on-close
       @cancel="requestFormClose"
@@ -11025,20 +11038,20 @@ watch(
       :style="[
         actionResultMode === 'showForm'
           ? {
-              maxHeight:
-                modalLength(detailModalConfig?.modalMaxHeight || DEFAULT_CONTENT_MODAL_MAX_HEIGHT),
-              maxWidth:
-                modalLength(detailModalConfig?.modalMaxWidth || DEFAULT_DETAIL_MODAL_WIDTH),
+              top: modalLength('min(6.25rem, 5vh)'),
+              '--crud-shell-height': detailHeightLimit,
+              maxHeight: detailHeightLimit,
+              maxWidth:detailWidth,
             }
           : undefined,
         modalGradientVariables,
       ]"
       :width="
         actionResultMode === 'showForm'
-          ? modalLength(detailModalConfig?.modalMaxWidth || DEFAULT_DETAIL_MODAL_WIDTH)
+          ? detailWidth
           : modalLength('45rem')
       "
-      :wrap-class-name="detailModalWrapClass"
+      :wrap-class-name="actionResultMode==='showForm' ? ['crud-content-shell',detailModalWrapClass].filter(Boolean).join(' ') : detailModalWrapClass"
     >
       <template #title>
         <!-- 标题与详情筛选操作分别停靠在标题栏两端。 -->
@@ -11166,6 +11179,19 @@ watch(
   </Page>
 </template>
 
+<style>
+/* 标题和操作区按真实高度占位，只有正文分配剩余高度并滚动。 */
+.crud-content-shell .ant-modal { padding-bottom:0; }
+html .ant-modal-wrap.crud-content-shell .ant-modal-content {
+  display:flex;
+  flex-direction:column;
+  max-height:var(--crud-shell-height);
+  box-sizing:border-box;
+}
+.crud-content-shell .ant-modal-header,
+.crud-content-shell .ant-modal-footer { flex:none; }
+html .ant-modal-wrap.crud-content-shell .ant-modal-body { flex:1 1 auto; min-height:0; max-height:none !important; overscroll-behavior:contain; }
+</style>
 <style scoped>
 /* 帮助入口在截图期间显示持续活动的加载条。 */
 .crud-help-progress {

@@ -184,7 +184,16 @@ test('页面展示设置按 REM 保存并在不同字号和分辨率下还原', 
   await expect(label('列宽')).toHaveValue('12.75');
   await tab('新增表单');
   await expect(label('弹窗最大宽度')).toHaveValue('30.5rem');
+  await tab('展示列表');
+  await fill('默认最大列宽', '');
   await upload(2);
+  expect(data.list).toMatchObject({ defaultMaxColumnWidth: 0 });
+  await close();
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await label('页面展示设置').click();
+  await tab('展示列表');
+  await expect(label('默认最大列宽')).toHaveValue('');
+  await expect(label('最大列宽')).toHaveValue('12.75');
   expect(data.list.headers[0]?.width).toBe('12.75rem');
   expect(errors).toEqual([]);
 });

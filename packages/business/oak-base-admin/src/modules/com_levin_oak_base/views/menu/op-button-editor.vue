@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { designModalWidth } from '@levin/admin-framework/framework-commons/shared/design-scale';
+import { designModalWidth, useTableDesignPixels } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import { notifyApiErrorOnce } from '@levin/admin-framework/framework-commons/app/api';
 import type { PermissionTreeNode } from '@levin/admin-framework/framework-commons/shared/data-permission-types';
 
@@ -21,6 +21,7 @@ import {
   Tag,
 } from 'ant-design-vue';
 
+const tablePx = useTableDesignPixels();
 const props = defineProps<{
   value?: MenuOpButton[];
 }>();
@@ -42,13 +43,13 @@ const permissionSelection = ref<string[]>([]);
 const temporaryRowKeys = new WeakMap<MenuOpButton, string>();
 let temporaryRowKeySequence = 0;
 
-const columns = [
-  { dataIndex: 'opName', title: '操作名称', width: 180 },
-  { dataIndex: 'label', title: '显示名称', width: 180 },
-  { dataIndex: 'requireAuthorizations', title: '资源权限', width: 360 },
-  { dataIndex: 'remark', title: '备注', width: 220 },
-  { dataIndex: 'operation', title: '操作', width: 90 },
-];
+const columns = computed(() => [
+  { dataIndex: 'opName', title: '操作名称', width: tablePx(180) },
+  { dataIndex: 'label', title: '显示名称', width: tablePx(180) },
+  { dataIndex: 'requireAuthorizations', title: '资源权限', width: tablePx(360) },
+  { dataIndex: 'remark', title: '备注', width: tablePx(220) },
+  { dataIndex: 'operation', title: '操作', width: tablePx(90) },
+]);
 
 const permissionDisplayNames = computed(() => {
   const names = new Map<string, string>();
@@ -177,6 +178,7 @@ onMounted(() => {
       <Button type="primary" @click="addRow">新增页面操作</Button>
     </div>
     <Table
+      :scroll="{ x: tablePx(1030) }"
       :columns="columns"
       :data-source="rows"
       :locale="{ emptyText: undefined }"

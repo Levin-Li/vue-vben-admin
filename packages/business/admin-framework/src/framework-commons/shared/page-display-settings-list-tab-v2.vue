@@ -89,11 +89,11 @@ function updateConfig(patch: Partial<CrudPageDisplayListConfig>) {
           />
         </Form.Item>
       </Tooltip>
-      <Tooltip title="列表列未单独配置最大宽度时使用；留空表示不限制。">
+      <Tooltip title="仅用于未指定最大宽度的列。清空后上传表示不限制，单列上限仍然有效。">
         <Form.Item label="默认最大列宽" class="mb-0">
           <InputNumber
             aria-label="默认最大列宽"
-            :value="config.defaultMaxColumnWidth"
+            :value="config.defaultMaxColumnWidth || undefined"
             :min="0.000001"
             :step="0.25"
             addon-after="rem"
@@ -102,8 +102,8 @@ function updateConfig(patch: Partial<CrudPageDisplayListConfig>) {
             @update:value="
               (value) =>
                 updateConfig({
-                  defaultMaxColumnWidth:
-                    typeof value === 'number' ? value : undefined,
+                  // 0 表示明确不限宽，缺少字段仍沿用旧记录的默认上限。
+                  defaultMaxColumnWidth: typeof value === 'number' ? value : 0,
                 })
             "
           />

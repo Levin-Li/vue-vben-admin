@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import { useSyncGridSize } from './use-sync-grid-size';
+import { modalLength } from '../../shared/design-scale';
 import type { VxeGridProps } from '@levin/admin-framework/framework-commons/app/adapter/vxe-table';
 
 import { computed, reactive, ref, watch } from 'vue';
@@ -60,50 +62,54 @@ const terminalTypeOptions = [
   { label: '开放API', value: 'OpenApi' },
 ];
 
-const gridOptions: VxeGridProps<SyncI18nTreeNode> = {
+const {tablePx,bindGridBox,pinColumns} = useSyncGridSize();
+const dimensions = computed<Pick<VxeGridProps<SyncI18nTreeNode>, 'height' | 'columns'>>(() => ({
+  height: tablePx(520),
   columns: [
     {
       align: 'center',
-      fixed: 'left',
+      fixed: pinColumns.value ? 'left' : undefined,
       slots: { default: 'select', header: 'selectHeader' },
       title: '是否上传',
-      width: 86,
+      width: tablePx(86),
     },
     {
       field: 'moduleTitle',
-      minWidth: 240,
+      minWidth: tablePx(240),
       slots: { default: 'name' },
       title: '模块 / 语言包',
       treeNode: true,
     },
     {
       field: 'language',
-      minWidth: 100,
+      minWidth: tablePx(100),
       title: '语言',
     },
     {
       align: 'right',
       field: 'keyCount',
       headerAlign: 'right',
-      minWidth: 120,
+      minWidth: tablePx(120),
       slots: { default: 'keyCount' },
       title: '可上传 Key 数',
     },
     {
       field: 'moduleId',
-      minWidth: 220,
+      minWidth: tablePx(220),
       slots: { default: 'moduleId' },
       title: '模块ID',
     },
     {
       field: 'labels',
-      minWidth: 360,
+      minWidth: tablePx(360),
       slots: { default: 'labels' },
       title: 'Key 预览',
     },
   ],
+}));
+const gridOptions: VxeGridProps<SyncI18nTreeNode> = {
+  ...dimensions.value,
   data: treeRows.value,
-  height: 520,
   keepSource: true,
   pagerConfig: {
     enabled: false,
@@ -278,6 +284,8 @@ async function handleSubmit() {
   }
 }
 
+watch(dimensions, (value) => gridApi.setGridOptions(value));
+
 watch(
   () => props.open,
   (open) => {
@@ -292,19 +300,19 @@ watch(
 
 watch(treeRows, (data) => {
   gridApi.setGridOptions({ data });
-});
+}, { immediate: true });
 </script>
 
 <template>
   <Modal
     v-model:open="openProxy"
-    :body-style="{ maxHeight: 'calc(100vh - 13.75rem)', overflowY: 'auto' }"
+    :body-style="{ maxHeight: modalLength('max(8rem, calc(90vh - 10rem))'), overflowY: 'auto' }"
     :confirm-loading="loading"
     :mask-closable="false"
     :ok-button-props="{ disabled: selectedLanguageRows.length === 0 }"
     ok-text="上传"
     title="上传国际化资源"
-    width="85vw"
+    :width="modalLength('85vw')" :style="{top:modalLength('5vh')}"
     @ok="handleSubmit"
   >
     <div class="mb-3 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
@@ -374,6 +382,7 @@ watch(treeRows, (data) => {
       </div>
     </div>
 
+    <div :ref="bindGridBox" class="min-w-0">
     <Grid class="sync-i18n-label-tree-grid">
       <template #selectHeader>
         <div class="sync-i18n-label-option-header">
@@ -418,6 +427,7 @@ watch(treeRows, (data) => {
         </div>
       </template>
     </Grid>
+    </div>
   </Modal>
 </template>
 

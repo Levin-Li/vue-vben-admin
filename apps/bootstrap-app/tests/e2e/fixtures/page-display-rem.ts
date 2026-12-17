@@ -41,17 +41,24 @@ const records = Array.from({ length: 25 }, (_, i) => ({
   detail: `详细内容 ${i + 1}`,
   owner: `负责人 ${i + 1}`,
 }));
+const longForm = location.search.includes('long');
 const config = {
   apiBase: '/Fixture',
   title: '页面展示设置测试',
   pageDisplaySettingCode: 'fixture',
   allowCreate: true,
-  allowEdit: false,
+  allowEdit: longForm,
   allowDelete: false,
   allowRetrieve: true,
   allowExport: false,
   apiService: {
-    retrieve: async () => records[0],
+    update: async () => true,
+    retrieve: async () => ({
+      ...records[0],
+      ...Object.fromEntries(
+        Array.from({ length: 30 }, (_, i) => ['extra' + i, '示例值' + i]),
+      ),
+    }),
     create: async () => '1',
     list: async ({ pageIndex = 1, pageSize = 10 }: any) => ({
       items: records.slice((pageIndex - 1) * pageSize, pageIndex * pageSize),
@@ -71,10 +78,13 @@ const config = {
     },
     { key: 'detail', label: '内容', table: true, width: 1500 },
     { key: 'owner', label: '负责人', table: true, width: 400, fixed: 'right' },
-    ...Array.from({ length: 8 }, (_, i) => ({
+    ...Array.from({ length: longForm ? 30 : 8 }, (_, i) => ({
       key: 'extra' + i,
       label: '附加列' + i,
-      table: true,
+      table: i < 8,
+      create: true,
+      edit: true,
+      detail: true,
       width: 320,
     })),
   ],

@@ -34,3 +34,14 @@ it('只有显式 rem 按生效根字号计算弹窗可用宽度', () => {
   expect(getConfiguredModalMaxWidthPx('1120px', 20)).toBe(1120);
   expect(getConfiguredModalMaxWidthPx(1120, 20)).toBe(1120);
 });
+
+it('百分比和视口单位按缩放后的逻辑视口解析，百分比以当前轴为准', () => {
+  const viewport = { width: 1200, height: 800 };
+  expect(getConfiguredModalMaxWidthPx('50%', 20, viewport)).toBe(600);
+  expect(getConfiguredModalMaxWidthPx('50%', 20, viewport, 'height')).toBe(400);
+  expect(getConfiguredModalMaxWidthPx('40vw', 20, viewport)).toBe(480);
+  expect(getConfiguredModalMaxWidthPx('30vh', 20, viewport)).toBe(240);
+  expect(getConfiguredModalMaxWidthPx('50vmin', 20, viewport)).toBe(400);
+  expect(getConfiguredModalMaxWidthPx('50vmax', 20, viewport)).toBe(600);
+  expect(getConfiguredModalMaxWidthPx('30rem', 20, viewport)).toBe(600);
+});

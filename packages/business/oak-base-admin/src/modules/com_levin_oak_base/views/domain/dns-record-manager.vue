@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { designModalWidth } from '@levin/admin-framework/framework-commons/shared/design-scale';
+import { designModalWidth, useTableDesignPixels } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import type { DomainDnsRecord, DomainRecord } from '../../api/domain-service';
 
 import { computed, reactive, ref, watch } from 'vue';
@@ -28,6 +28,7 @@ import {
 
 import { domainService } from '../../api/domain-service';
 
+const tablePx = useTableDesignPixels();
 const props = defineProps<{
   domain: DomainRecord | null;
   open: boolean;
@@ -446,23 +447,24 @@ watch(
     <Spin :spinning="loading">
       <Table
         v-if="records.length > 0"
+        :scroll="{ x: tablePx(990) }"
         :columns="[
           {
             dataIndex: 'recordType',
             key: 'recordType',
             title: '类型',
-            width: 110,
+            width: tablePx(110),
           },
-          { dataIndex: 'host', key: 'host', title: '主机', width: 150 },
+          { dataIndex: 'host', key: 'host', title: '主机', width: tablePx(150) },
           { dataIndex: 'value', key: 'value', title: '解析值' },
-          { dataIndex: 'ttl', key: 'ttl', title: 'TTL', width: 110 },
+          { dataIndex: 'ttl', key: 'ttl', title: 'TTL', width: tablePx(110) },
           {
             dataIndex: 'priority',
             key: 'priority',
             title: '优先级',
-            width: 120,
+            width: tablePx(120),
           },
-          { key: 'actions', title: '操作', width: 260 },
+          { key: 'actions', title: '操作', width: tablePx(260) },
         ]"
         :data-source="records"
         :pagination="false"

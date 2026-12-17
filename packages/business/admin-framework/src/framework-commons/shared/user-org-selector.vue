@@ -13,7 +13,8 @@ import type {
   UserOrgTreeSelectNode,
 } from './user-org-selector-types';
 
-import { viewportToLayout } from './design-scale';
+import { useEffectiveRootFontSize } from '@vben-core/foundation/composables';
+import { interfaceZoom, viewportToLayout } from './design-scale';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import { IconifyIcon } from '@vben/runtime/icons';
@@ -196,11 +197,14 @@ let popupObserver: MutationObserver | undefined;
 let popupResizeObserver: ResizeObserver | undefined;
 let popupFrame = 0;
 let popupOpen = false;
+const rootSize = useEffectiveRootFontSize();
+watch(rootSize, () => { if (popupOpen) updatePopupPosition(); }, {flush:'post'});
 
 function updatePopupPosition() {
   cancelAnimationFrame(popupFrame);
   popupFrame = requestAnimationFrame(() => {
-    const trigger = selectorRoot.value?.getBoundingClientRect();
+    const root = selectorRoot.value;
+    const trigger = (root?.querySelector('.ant-select-selector') || root)?.getBoundingClientRect();
     const popup = document.querySelector<HTMLElement>(`.${dropdownClass}`);
     if (!popupOpen || !trigger || !popup) return;
     popupObserver?.disconnect();
@@ -209,13 +213,18 @@ function updatePopupPosition() {
       popupResizeObserver.observe(popup);
       if (selectorRoot.value) popupResizeObserver.observe(selectorRoot.value);
     }
-    const margin = 60;
-    const gap = 4;
-    const width = window.innerWidth;
-    const height = window.innerHeight;
-    const above = Math.max(0, trigger.top - margin - gap);
-    const below = Math.max(0, height - margin - trigger.bottom - gap);
-    const up = viewportToLayout(below) < 360 && above > below;
+    // 触发框和可见视口均为视觉坐标；仅在写入弹层尺寸时换回布局长度。
+    const viewport = window.visualViewport;
+    const width = viewport?.width || window.innerWidth;
+    const height = viewport?.height || window.innerHeight;
+    const x = viewport?.offsetLeft || 0;
+    const y = viewport?.offsetTop || 0;
+    const unit = rootSize.value * interfaceZoom();
+    const margin = Math.min(3.75 * unit, width * 0.1, height * 0.15);
+    const gap = Math.min(unit / 4, height * 0.02);
+    const above = Math.max(0, Math.min(trigger.top - gap,y + height - margin) - y - margin);
+    const below = Math.max(0, y + height - margin - Math.max(y + margin, trigger.bottom + gap));
+    const up = below < 22.5 * unit && above > below;
     const available = up ? above : below;
     // 公共 Ant 浮层已抵消根 zoom，再用 transform 放大。定位保留视口坐标，
     // 尺寸上限使用变换前的布局长度，固定变换原点以免向上翻转时二次偏移。
@@ -226,14 +235,17 @@ function updatePopupPosition() {
       `${viewportToLayout(Math.max(0, width - margin * 2))}px`,
       'important',
     );
+    popup.style.setProperty('min-width', '0', 'important');
     popup.style.setProperty('max-height', `${viewportToLayout(available)}px`, 'important');
     popup.style.setProperty('overflow', 'auto');
     const rect = popup.getBoundingClientRect();
     const left = Math.max(
-      margin,
-      Math.min(trigger.left, width - margin - rect.width),
+      x + margin,
+      Math.min(trigger.left, x + width - margin - rect.width),
     );
-    const top = up ? trigger.top - gap - rect.height : trigger.bottom + gap;
+    const top = up
+      ? Math.min(trigger.top - gap, y + height - margin) - rect.height
+      : Math.max(y + margin, trigger.bottom + gap);
     popup.style.setProperty('left', `${left}px`, 'important');
     popup.style.setProperty('top', `${top}px`, 'important');
     popup.style.setProperty('right', 'auto', 'important');
@@ -247,6 +259,8 @@ function setPopupTracking(visible: boolean) {
   popupResizeObserver?.disconnect();
   popupResizeObserver = undefined;
   window.removeEventListener('resize', updatePopupPosition);
+  window.visualViewport?.removeEventListener('resize', updatePopupPosition);
+  window.visualViewport?.removeEventListener('scroll', updatePopupPosition);
   window.removeEventListener('admin-interface-scale-change', updatePopupPosition);
   window.removeEventListener('scroll', updatePopupPosition, true);
   cancelAnimationFrame(popupFrame);
@@ -254,6 +268,8 @@ function setPopupTracking(visible: boolean) {
   popupObserver = new MutationObserver(updatePopupPosition);
   popupObserver.observe(document.body, { childList: true, subtree: true });
   window.addEventListener('resize', updatePopupPosition);
+  window.visualViewport?.addEventListener('resize', updatePopupPosition);
+  window.visualViewport?.addEventListener('scroll', updatePopupPosition);
   window.addEventListener('admin-interface-scale-change', updatePopupPosition);
   window.addEventListener('scroll', updatePopupPosition, true);
   updatePopupPosition();

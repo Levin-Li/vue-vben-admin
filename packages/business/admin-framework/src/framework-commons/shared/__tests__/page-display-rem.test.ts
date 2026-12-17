@@ -65,3 +65,22 @@ it('仅转换指定的长度字段，弹窗可输入小数和相对单位', () =
   });
   expect(saveDisplayRem(rem).list?.actions?.[0]?.minWidth).toBe(-1);
 });
+
+it('显式清空的上限重开后保留，未设置的旧记录仍沿用默认值', async () => {
+  const { resolveCrudPageDisplayDefaults } =
+    await import('../crud-page-display');
+  const original = {
+    version: 1 as const,
+    list: { headers: [], defaultMaxColumnWidth: 0 },
+  };
+  const rem = resolveCrudPageDisplayDefaults(
+    readDisplayRem(saveDisplayRem(original), 20),
+    false,
+    'rem',
+  );
+  expect(runtimeDisplaySizes(rem, 35).list?.defaultMaxColumnWidth).toBe(0);
+  expect(
+    resolveCrudPageDisplayDefaults(undefined, false, 'rem').list
+      ?.defaultMaxColumnWidth,
+  ).toBe(22.5);
+});

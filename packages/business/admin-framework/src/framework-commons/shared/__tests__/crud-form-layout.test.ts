@@ -178,7 +178,7 @@ describe('crud form layout', () => {
       "DEFAULT_DETAIL_MODAL_WIDTH = 'min(80vw, 67.5rem)'",
     );
     expect(source).toContain(
-      'detailModalConfig?.modalMaxWidth || DEFAULT_DETAIL_MODAL_WIDTH',
+      'getConfiguredModalMaxWidthPx(detailModalConfig.value?.modalMaxWidth',
     );
     expect(source).not.toContain("detailModalConfig?.modalMaxWidth || '80vw'");
   });

@@ -1,3 +1,4 @@
+import { useEffectiveRootFontSize } from '@vben-core/foundation/composables';
 import { DESIGN_ROOT_SIZE } from '@vben-core/foundation/shared/utils';
 
 export {
@@ -29,14 +30,39 @@ export function designModalWidth(width: `${number}rem`) {
 export function getConfiguredModalMaxWidthPx(
   value?: number | string,
   rootSize = DESIGN_ROOT_SIZE,
+  viewport?: { width: number; height: number },
+  axis: 'height' | 'width' = 'width',
 ) {
   if (typeof value === 'number')
     return Number.isFinite(value) ? value : undefined;
   if (typeof value !== 'string') return undefined;
+  // 页面设置中的单一相对长度以可用逻辑视口为准。复合 CSS 表达式继续沿用内置上限。
+  const relative = value
+    .trim()
+    .match(/^(\d+(?:\.\d+)?|\.\d+)(%|vw|vh|vmin|vmax)$/i);
+  if (viewport && relative) {
+    const { width, height } = viewport;
+    const bases = {
+      '%': viewport[axis],
+      vw: width,
+      vh: height,
+      vmin: Math.min(width, height),
+      vmax: Math.max(width, height),
+    };
+    const unit = relative[2]!.toLowerCase() as keyof typeof bases;
+    const result = (Number(relative[1]) * bases[unit]) / 100;
+    return Number.isFinite(result) ? result : undefined;
+  }
   const last = [
     ...value.matchAll(/(?<![\w.-])(\d+(?:\.\d+)?|\.\d+)(px|rem)\b/g),
   ].at(-1);
   if (!last) return undefined;
   const width = Number(last[1]) * (last[2] === 'rem' ? rootSize : 1);
   return Number.isFinite(width) ? width : undefined;
+}
+
+// 仅给要求数字布局宽度的表格组件使用。不要传入 DOM 实测值或已保存的 REM。
+export function useTableDesignPixels() {
+  const root = useEffectiveRootFontSize();
+  return (value: number) => Math.round((value * root.value) / DESIGN_ROOT_SIZE);
 }

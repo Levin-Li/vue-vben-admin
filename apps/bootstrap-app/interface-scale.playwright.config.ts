@@ -10,6 +10,7 @@ export default defineConfig({
     'rem-fonts.spec.ts',
     'rem-layout.spec.ts',
     'page-display-rem.spec.ts',
+    'adaptive-controls.spec.ts',
   ],
   workers: 1,
   timeout: 90_000,
