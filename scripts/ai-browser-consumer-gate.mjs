@@ -117,7 +117,7 @@ document.querySelector('#run').addEventListener('click', async () => {
       },
     });
     const model = wrapLanguageModel({ model: provider.chatModel('consumer-test-model'), middleware: {} });
-    const reply = await generateText({ model, prompt: '测试公开浏览器入口', maxRetries: 0, experimental_telemetry: { isEnabled: false } });
+    const reply = await generateText({ model, prompt: '测试公开浏览器入口', maxRetries: 0, telemetry: { isEnabled: false } });
     if (reply.text !== '浏览器 SDK 验收通过') throw new Error('SDK 返回值不正确');
     if (result.errors.length > 0) throw new Error('验收期间存在异常网络请求或页面错误');
     result.text = reply.text; result.status = 'passed';

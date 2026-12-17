@@ -22,6 +22,8 @@ import { IconifyIcon } from '@vben/runtime/icons';
 
 import { Tooltip } from 'ant-design-vue';
 
+import { useHistory } from './history';
+import { pageTitle, type Navigation } from './page';
 import AgentFloatingWindow from './agent-floating-window.vue';
 import {
   getAgentConfigurationComponent,
@@ -39,6 +41,7 @@ import { confirmAgentWrite } from './skills';
 const props = defineProps<{
   accessToken?: null | string;
   currentPath?: string;
+  navigation?: Navigation;
   scopeKey?: string;
   superAdmin?: boolean;
   userId?: string;
@@ -99,8 +102,9 @@ function applyAddress() {
   addressWarning.value = '';
   addressVisible.value = false;
   if (next !== address.value) {
-    messages.value = [];
-    traces.value = [];
+    history.select();
+    draft.value = '';
+    shared.value = false;
     streamingText.value = '';
   }
   void switchAddress(next);
@@ -137,8 +141,9 @@ watch(
 watch(local, (enabled) => {
   followConnection.value = true;
   // 两个渠道不能静默共享先前对话。
-  messages.value = [];
-  traces.value = [];
+  history.select();
+  draft.value = '';
+  shared.value = false;
   streamingText.value = '';
   addressVisible.value = false;
   if (enabled) void connect();
@@ -162,6 +167,62 @@ const messages = ref<AgentMessage[]>([]);
 const pendingWrite = ref<PendingAgentWrite>();
 const continuation = shallowRef<AgentWriteContinuation>();
 const traces = ref<AgentExecutionTrace[]>([]);
+const history = useHistory(messages, traces, local);
+const {
+  channelSessions,
+  filtered,
+  expanded,
+  query,
+  syncing,
+  warning,
+  current,
+  sessions,
+} = history;
+const shared = ref(false);
+const associated = computed(() => pageTitle(props.navigation));
+const plan = ref<string[]>([]);
+const retry = ref('');
+const paused = ref(false);
+let resume: (() => void) | undefined;
+function unpause() {
+  paused.value = false;
+  resume?.();
+  resume = undefined;
+}
+async function checkpoint(signal?: AbortSignal) {
+  if (!paused.value || signal?.aborted) return;
+  progress.value = '任务已暂停';
+  await new Promise<void>((resolve) => {
+    signal?.addEventListener('abort', resolveOnAbort, { once: true });
+    function resolveOnAbort() {
+      resolve();
+    }
+    resume = () => {
+      signal?.removeEventListener('abort', resolveOnAbort);
+      resolve();
+    };
+  });
+}
+function switchSession(id?: string) {
+  if (busy.value || syncing.value || pendingWrite.value) return;
+  history.select(channelSessions.value.find((s) => s.id === id));
+  draft.value = '';
+  plan.value = [];
+  shared.value = false;
+  retry.value = '';
+  void scrollToLatest();
+}
+watch(current, (id, old) => {
+  if (old && old !== id) {
+    shared.value = false;
+    draft.value = '';
+    retry.value = '';
+    plan.value = [];
+  }
+});
+watch(shared, (enabled) => {
+  if (!enabled && busy.value) stop();
+});
 let turnController: AbortController | undefined;
 const pendingWriteStatus = ref<'preview' | 'uncertain'>('preview');
 const scrollArea = ref<HTMLElement>();
@@ -169,6 +230,8 @@ let turnSequence = 0;
 let contextController = new AbortController();
 
 onBeforeUnmount(() => {
+  turnSequence += 1;
+  history.reset();
   pendingWrite.value?.dismiss?.();
   disconnect();
   contextController.abort();
@@ -177,11 +240,17 @@ onBeforeUnmount(() => {
 
 // 停止只阻止模型和后续技能，不宣称撤销已发出的业务请求。
 function stop() {
+  unpause();
   turnController?.abort();
   progress.value = '已请求停止，正在收拢已完成结果…';
 }
 
 function clearConversation() {
+  unpause();
+  history.reset();
+  shared.value = false;
+  retry.value = '';
+  plan.value = [];
   addressVisible.value = false;
   addressWarning.value = '';
   addressDraft.value = localAddress;
@@ -245,6 +314,13 @@ function submitDraft(event: KeyboardEvent) {
 
 function openPanel() {
   open.value = true;
+  if (
+    props.accessToken &&
+    !sessions.value.length &&
+    !busy.value &&
+    !warning.value
+  )
+    void history.transfer(true);
   if (!providersLoading.value && availableProviders.value.length === 0) {
     void refreshProviders();
   }
@@ -283,9 +359,13 @@ async function scrollToLatest() {
 
 async function send() {
   const content = draft.value.trim();
-  if (!content || busy.value || content.length > 4000) return;
+  if (!current.value && sessions.value.length >= 30) return;
+  if (!content || busy.value || syncing.value || content.length > 4000) return;
+  retry.value = '';
+  if (!pendingWrite.value) plan.value = [];
   // 未取得可用配置时保留输入，避免发送空供应商并产生误导性的聊天错误。
   if (!pendingWrite.value && !canChat.value) return;
+  expanded.value = false;
   draft.value = '';
   messages.value.push({ content, role: 'User' });
   busy.value = true;
@@ -320,6 +400,12 @@ async function send() {
   await scrollToLatest();
 
   try {
+    if (
+      signal.aborted ||
+      currentTurn !== turnSequence ||
+      startingIdentity !== activeContextKey()
+    )
+      return;
     if (pendingWrite.value) {
       const pending = pendingWrite.value;
       if (content === '取消') {
@@ -416,6 +502,17 @@ async function send() {
       }
     } else {
       traces.value = [];
+      progress.value = '正在保存问题…';
+      await history.capture(true);
+      if (
+        currentTurn !== turnSequence ||
+        startingIdentity !== activeContextKey()
+      )
+        return;
+      if (signal.aborted) {
+        messages.value.push({ role: 'Assistant', content: '任务已停止' });
+        return;
+      }
       const result = await runAgentTurn(
         messages.value,
         props.currentPath || '/',
@@ -434,6 +531,23 @@ async function send() {
           }
         },
         local.value ? localChat : undefined,
+        {
+          checkpoint,
+          navigation: shared.value
+            ? () =>
+                shared.value &&
+                !turnController?.signal.aborted &&
+                startingIdentity === activeContextKey()
+                  ? props.navigation
+                  : undefined
+            : undefined,
+          plan: (steps) => {
+            if (currentTurn === turnSequence) plan.value = steps;
+          },
+          retry: () => {
+            if (currentTurn === turnSequence) retry.value = content;
+          },
+        },
       );
       acceptResult(result);
     }
@@ -460,6 +574,8 @@ async function send() {
   } finally {
     if (currentTurn === turnSequence) {
       busy.value = false;
+      unpause();
+      void history.capture();
       progress.value = '';
       streamingText.value = '';
       await scrollToLatest();
@@ -505,6 +621,87 @@ async function send() {
         </div>
       </header>
 
+      <div class="session-tools">
+        <button
+          type="button"
+          :disabled="busy || syncing || !!pendingWrite"
+          @click="expanded = !expanded"
+        >
+          会话 ({{ channelSessions.length }})
+        </button>
+        <button
+          type="button"
+          :disabled="busy || syncing || !!pendingWrite || sessions.length >= 30"
+          @click="switchSession()"
+        >
+          ＋ 新建
+        </button>
+        <label v-if="navigation"
+          ><input
+            v-model="shared"
+            type="checkbox"
+            :disabled="!!pendingWrite || (busy && !shared)"
+          />共享页面{{ associated ? ' · ' + associated : '' }}</label
+        >
+        <small v-if="syncing">同步中</small>
+      </div>
+      <div v-if="warning" class="session-tools" role="alert">
+        {{ warning }}
+        <button
+          type="button"
+          :disabled="busy || syncing || !!pendingWrite"
+          @click="history.transfer(true)"
+        >
+          重新加载
+        </button>
+      </div>
+      <div v-if="expanded" class="session-list">
+        <input
+          v-model="query"
+          type="search"
+          placeholder="搜索标题或消息"
+          aria-label="搜索会话"
+        />
+        <button
+          type="button"
+          :disabled="syncing"
+          @click="history.transfer(true)"
+        >
+          刷新
+        </button>
+        <div v-for="item in filtered" :key="item.id" class="session-tools">
+          <button
+            type="button"
+            :aria-current="current === item.id"
+            :disabled="syncing"
+            @click="switchSession(item.id)"
+          >
+            {{ item.title }}
+          </button>
+          <button
+            type="button"
+            :disabled="syncing"
+            @click="history.manage(item.id, 'pin')"
+          >
+            {{ item.pinned ? '取消置顶' : '置顶' }}
+          </button>
+          <button
+            type="button"
+            :disabled="syncing"
+            @click="history.manage(item.id, 'rename')"
+          >
+            重命名
+          </button>
+          <button
+            type="button"
+            :disabled="syncing"
+            @click="history.manage(item.id, 'delete')"
+          >
+            删除
+          </button>
+        </div>
+        <p v-if="!filtered.length">暂无匹配会话</p>
+      </div>
       <!-- 供应商只是模型引擎选择，是否已配置由后端校验。 -->
       <div class="agent-provider">
         选择模型
@@ -692,7 +889,13 @@ async function send() {
       </div>
 
       <!-- 执行记录只展示技能元数据和来源，不显示参数、原始数据或模型凭据。 -->
-      <details v-if="traces.length > 0" class="agent-traces">
+      <details v-if="plan.length" class="agent-traces" :open="busy">
+        <summary>执行计划 · {{ plan.length }} 步</summary>
+        <ol>
+          <li v-for="(step, index) in plan" :key="index">{{ step }}</li>
+        </ol>
+      </details>
+      <details v-if="traces.length > 0" class="agent-traces" :open="busy">
         <summary>执行记录（{{ traces.length }}）</summary>
         <ol>
           <li v-for="entry in traces" :key="`${entry.id}:${entry.skill}`">
@@ -712,6 +915,24 @@ async function send() {
           </li>
         </ol>
       </details>
+      <button
+        v-if="retry && !busy"
+        type="button"
+        :disabled="syncing"
+        @click="
+          draft = retry;
+          send();
+        "
+      >
+        重试只读任务
+      </button>
+      <button
+        v-if="busy && !pendingWrite"
+        type="button"
+        @click="paused ? unpause() : (paused = true)"
+      >
+        {{ paused ? '继续任务' : '下一步前暂停' }}
+      </button>
       <button v-if="busy" class="agent-stop" type="button" @click="stop">
         停止当前任务
       </button>
@@ -729,7 +950,9 @@ async function send() {
           <button
             aria-label="发送"
             type="submit"
-            :disabled="busy || !draft.trim() || (!pendingWrite && !canChat)"
+            :disabled="
+              busy || syncing || !draft.trim() || (!pendingWrite && !canChat)
+            "
           >
             <IconifyIcon icon="lucide:send" aria-hidden="true" />
           </button>
@@ -747,6 +970,50 @@ async function send() {
 
 <style scoped>
 /* 悬浮入口与侧栏始终留在业务布局之上，不占用页面路由。 */
+.session-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.8rem;
+  flex-wrap: wrap;
+  font-size: 0.8rem;
+  border-bottom: 1px solid hsl(var(--border));
+}
+.session-tools label {
+  margin-inline-start: auto;
+}
+.session-tools button,
+.session-list > button {
+  color: hsl(var(--primary));
+  cursor: pointer;
+}
+.session-tools button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.session-list {
+  max-height: 40%;
+  overflow: auto;
+  padding: 0.5rem;
+}
+.session-list input {
+  width: 75%;
+  border: 1px solid hsl(var(--border));
+  padding: 0.3rem;
+  margin-right: 0.5rem;
+}
+.session-list .session-tools button:first-child {
+  flex: 1;
+  min-width: 4rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+.session-list button[aria-current='true'] {
+  font-weight: 700;
+  text-decoration: underline;
+}
 .agent-launcher {
   border: 0;
   border-radius: 62.4375rem;

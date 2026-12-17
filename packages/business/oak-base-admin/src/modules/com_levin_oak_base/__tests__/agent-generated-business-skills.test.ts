@@ -106,6 +106,7 @@ describe('自动绑定的业务接口技能', () => {
     await expect(pending.execute()).rejects.toThrow('权限');
     mocks.allowed = true;
     await pending.execute();
+    expect(await pending.recheck()).toBe(false);
     expect(mocks.update).toHaveBeenCalledWith({ id: '1', name: '新名称' });
   });
   it('确认时选择范围发生变化则拒绝执行', async () => {

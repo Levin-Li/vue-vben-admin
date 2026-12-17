@@ -36,7 +36,8 @@ export function validConnectorAddress(raw: string) {
 
 export async function fetchConnector(file: string, signal: AbortSignal) {
   if (!downloads.some((d) => d.file === file)) throw new Error('无效版本');
-  const base = new URL(import.meta.env.BASE_URL || '/', window.location.origin);
+  const env = (import.meta as ImportMeta & { env?: { BASE_URL?: string } }).env;
+  const base = new URL(env?.BASE_URL || '/', window.location.origin);
   if (base.origin !== window.location.origin) throw new Error('请从本站下载');
   async function read(name: string) {
     const url = new URL(`connection-assistant/${name}`, base);

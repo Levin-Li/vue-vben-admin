@@ -238,14 +238,8 @@ export const generatedBusinessSkills: AgentSkill[] = [
       return {
         description: `确认执行 ${entry.title ?? owner} / ${entry.action ?? method}，参数：${JSON.stringify(data)}`,
         source: '当前用户授权的业务接口',
-        recheck: async () => {
-          try {
-            getEntry(owner, method);
-            return JSON.stringify(input(args).data) === JSON.stringify(data);
-          } catch {
-            return false;
-          }
-        },
+        // 通用映射没有目标读回契约，权限和参数未变也不能证明写入成功。
+        recheck: async () => false,
         execute: async () => {
           const { service } = getEntry(owner, method);
           if (JSON.stringify(input(args).data) !== JSON.stringify(data))

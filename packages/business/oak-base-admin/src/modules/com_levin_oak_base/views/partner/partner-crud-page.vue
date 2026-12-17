@@ -65,6 +65,13 @@ const pageConfig = computed<CrudPageConfig>(() => ({
     finally { void refreshMine(); }
   },
   createButtonVisible: false,
+  prepareAgentCreate(isListOperationVisible) {
+    if (!(props.quickTarget &&
+          isListOperationVisible(`${props.quickTarget}:createBusiness`) &&
+          hasPermission(buildApiMethodPermissions(props.config.apiService, 'create')))) return false;
+    mineMode.value = false;
+    return true;
+  },
   // 仅个人供应伙伴建档标明自身信息，保留其他模式的原有标题。
   createFormTitle:
     mineMode.value && props.quickTarget === 'SupplierPartner'

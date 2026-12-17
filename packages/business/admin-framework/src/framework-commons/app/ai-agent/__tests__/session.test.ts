@@ -1,0 +1,189 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { ref } from 'vue';
+
+import { runAgentTurn, type AgentMessage } from '../chat';
+import {
+  registerHistory,
+  snapshotSession,
+  useHistory,
+  type Snapshot,
+} from '../history';
+import { pageTools, registerPage } from '../page';
+import { registerAdminAgentSkills } from '../skills';
+
+afterEach(() => {
+  registerHistory();
+  registerAdminAgentSkills('testSession', []);
+});
+
+it('恢复历史不持有操作、密钥、原始来源或预览确认权', () => {
+  const data = snapshotSession({
+    id: '1',
+    title: '标题',
+    pinned: false,
+    messages: [
+      { content: 'token=private', role: 'User' },
+      {
+        content: '敏感操作，如要执行，请输入“确认”',
+        role: 'Assistant',
+        action: { label: 'open', open: vi.fn() },
+      },
+    ],
+    traces: [{ id: 1, skill: 'x', status: 'preview', source: 'private' }],
+  });
+  expect(JSON.stringify(data)).not.toMatch(/private|敏感操作|action|确认/);
+  expect(data.traces[0]?.status).toBe('stopped');
+});
+
+it('任务开始即保存，完成覆盖中断提示，另一设备可搜索与恢复', async () => {
+  let stored: Snapshot = { revision: '1', threads: [] };
+  registerHistory(async (data) => {
+    if (data) {
+      expect(data.revision).toBe(stored.revision);
+      stored = {
+        revision: String(Number(stored.revision) + 1),
+        threads: data.threads,
+      };
+    }
+    return stored;
+  });
+  const messages = ref<AgentMessage[]>([]);
+  const history = useHistory(messages, ref([]));
+  await history.transfer(true);
+  messages.value.push({ role: 'User', content: '查找客户' });
+  await history.capture(true);
+  expect(stored.threads[0]?.messages.at(-1)?.content).toContain('不会自动继续');
+  messages.value.push({ role: 'Assistant', content: '结果样例' });
+  await history.capture();
+  const other = useHistory(ref([]), ref([]));
+  await other.transfer(true);
+  other.query.value = '样例';
+  expect(other.filtered.value).toHaveLength(1);
+  expect(other.current.value).toBe(history.current.value);
+  expect(other.sessions.value[0]?.messages).toEqual(messages.value);
+});
+it('身份切换后丢弃迟到的同步响应', async () => {
+  let resolve!: (value: Snapshot) => void;
+  registerHistory(
+    () =>
+      new Promise((done) => {
+        resolve = done;
+      }),
+  );
+  const history = useHistory(ref([]), ref([]));
+  const started = history.transfer(true);
+  history.reset();
+  resolve({
+    revision: 'old',
+    threads: [
+      { id: 'a', title: '旧范围', messages: [], traces: [], pinned: false },
+    ],
+  });
+  await started;
+  expect(history.sessions.value).toEqual([]);
+});
+it('页面工具在共享撤销后拒绝，且不能访问隐藏菜单', async () => {
+  const path = '/clob/V1/Customer';
+  const act = vi.fn().mockResolvedValue('已查询');
+  const detach = registerPage(path, '/Customer', {
+    active: () => true,
+    context: () => ({ count: 1 }),
+    act,
+  });
+  try {
+    const nav = { path, menus: [{ path }], open: vi.fn() };
+    expect(
+      pageTools(() => ({ ...nav, menus: [{ path, show: false }] }), '查询'),
+    ).toBeUndefined();
+    let enabled = true;
+    const tools = pageTools(() => (enabled ? nav : undefined), '查询客户');
+    await tools!.skill.execute!({ action: 'query' }, false);
+    enabled = false;
+    await expect(
+      tools!.skill.execute!({ action: 'query' }, false),
+    ).rejects.toThrow();
+    expect(act).toHaveBeenCalledTimes(1);
+  } finally {
+    detach();
+  }
+});
+it('计划后缺少必填参数主动追问，不调用接口', async () => {
+  const execute = vi.fn();
+  registerAdminAgentSkills('testSession', [
+    {
+      id: 'testSession.list',
+      description: '查询',
+      permission: 'list',
+      maxRecords: 2,
+      risk: 'read',
+      execute,
+      inputSchema: {
+        required: ['name'],
+        properties: { name: { type: 'string' } },
+      },
+    },
+  ]);
+  const plan = vi.fn();
+  const chat = vi
+    .fn()
+    .mockResolvedValueOnce('{"type":"plan","steps":["查询","汇总"]}')
+    .mockResolvedValueOnce(
+      '{"type":"skill_call","skill":"testSession.list","arguments":{}}',
+    );
+  const result = await runAgentTurn(
+    [{ role: 'User', content: '查一下' }],
+    '/',
+    false,
+    '',
+    vi.fn(),
+    undefined,
+    undefined,
+    undefined,
+    chat,
+    { plan },
+  );
+  expect(plan).toHaveBeenCalledWith(['查询', '汇总']);
+  expect(result.message.content).toContain('name');
+  expect(execute).not.toHaveBeenCalled();
+});
+it('暂停时取消阻止后续技能，已停止请求不提供自动重试', async () => {
+  const controller = new AbortController();
+  const retry = vi.fn();
+  const chat = vi.fn().mockResolvedValue('模型答案');
+  const checkpoint = vi
+    .fn()
+    .mockResolvedValueOnce(undefined)
+    .mockImplementationOnce(async () => controller.abort());
+  const result = await runAgentTurn(
+    [{ role: 'User', content: '查询' }],
+    '/',
+    false,
+    '',
+    vi.fn(),
+    controller.signal,
+    undefined,
+    undefined,
+    chat,
+    { checkpoint, retry },
+  );
+  expect(result.message.content).toContain('已停止');
+  expect(retry).not.toHaveBeenCalled();
+});
+
+it('网页和本机仅恢复同渠道的会话', async () => {
+  const local = ref(false);
+  const messages = ref<AgentMessage[]>([{ role: 'User', content: '网页' }]);
+  const history = useHistory(messages, ref([]), local);
+  await history.capture();
+  const web = history.filtered.value[0];
+  local.value = true;
+  history.select();
+  expect(history.filtered.value).toHaveLength(0);
+  history.select(web);
+  expect(messages.value).toEqual([]);
+  messages.value.push({ role: 'User', content: '本机' });
+  await history.capture();
+  expect(history.filtered.value.map((s) => s.title)).toEqual(['本机']);
+  local.value = false;
+  expect(history.filtered.value.map((s) => s.title)).toEqual(['网页']);
+});

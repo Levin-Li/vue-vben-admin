@@ -33,6 +33,7 @@ vi.mock('@vben/runtime/stores', () => ({
   useAccessStore: () => ({ accessToken: 'test-access' }),
 }));
 vi.mock('@levin/admin-framework/framework-commons/api-authorize', () => ({
+  getServiceMeta: () => ({}),
   hasResAuthorizeMeta: () => true,
   getResAuthorizeMeta: () => ({}),
 }));

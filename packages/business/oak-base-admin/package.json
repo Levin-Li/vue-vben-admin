@@ -4,6 +4,7 @@
   "description": "Levin Oak base admin frontend module.",
   "license": "MIT",
   "type": "module",
+  "engines": { "node": ">=22.0.0" },
   "scripts": {
     "build:agent": "node ./scripts/generate-data-attr-shards.mjs --check && node ../../../scripts/scan-agent-api-candidates.mjs && pnpm unbuild && node ../../../scripts/scan-agent-api-candidates.mjs --check --dist",
     "build": "node ./scripts/generate-data-attr-shards.mjs --check && node ../../../scripts/scan-agent-api-candidates.mjs && node ../../../scripts/sync-framework-package-metadata.mjs --package . && node ../../../scripts/sync-frontend-rule-docs.mjs && node ../../../scripts/generate-help-center.mjs && pnpm unbuild && node ../../../scripts/scan-agent-api-candidates.mjs --check --dist",
@@ -144,11 +145,11 @@
     "vue-router": "catalog:"
   },
   "dependencies": {
-    "@ai-sdk/openai-compatible": "2.0.85",
+    "@ai-sdk/openai-compatible": "3.0.107",
     "@levin/bpm-designer": "workspace:*",
     "@levin/bpm-runtime-ui": "workspace:*",
     "@yudaocode/univer-pdf-fonts": "1.0.0",
-    "ai": "6.0.309",
+    "ai": "7.1.9",
     "docx-preview": "^0.4.0",
     "echarts": "catalog:",
     "html2canvas": "^1.4.1",

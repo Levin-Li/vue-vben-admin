@@ -63,6 +63,12 @@ const pageConfig = computed<CrudPageConfig>(() => ({
     finally { void refreshMine(); }
   },
   createButtonVisible: false,
+  prepareAgentCreate(isListOperationVisible) {
+    if (!(isListOperationVisible('Customer:createBusiness') &&
+          hasPermission(buildApiMethodPermissions(customerService, 'create')))) return false;
+    mineMode.value = false;
+    return true;
+  },
   createPath: () =>
     mineMode.value ? '/Customer/saveMyCustomer' : '/Customer/saveCustomer',
   fields: ownershipFieldsReadOnlyOnEdit(createModeFields(customerPageCrudConfig.fields, mineMode.value,

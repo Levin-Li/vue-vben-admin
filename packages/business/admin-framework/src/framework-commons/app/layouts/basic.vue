@@ -1192,6 +1192,7 @@ watch(
   <AgentPanel
     ref="agentPanel"
     :access-token="accessStore.accessToken"
+    :navigation="{ menus: accessStore.accessMenus, path: router.currentRoute.value.path, open: (path: string) => router.push(path) }"
     :current-path="router.currentRoute.value.path"
     :scope-key="
       JSON.stringify([

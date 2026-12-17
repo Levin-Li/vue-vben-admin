@@ -18,3 +18,14 @@ it('基础入口、供应商目录和无效配置不加载模型SDK', async () =
   );
   expect(state.loaded).toBe(0);
 });
+
+it('同步个人会话不下载模型客户端也不指定归属', async () => {
+  const { oakBrowserAgentTransport } = await import('../api/ai-browser-agent-service');
+  const history = { revision: 'v1', threads: [] };
+  state.get.mockResolvedValue({ history });
+  const signal = new AbortController().signal;
+  expect(await oakBrowserAgentTransport.history!(history, signal)).toEqual(history);
+  expect(state.get).toHaveBeenLastCalledWith('/AiModelSetting/modelConfig',
+    { operation: 'history', history }, {signal, __silentError: true, __sensitiveResponse: true});
+  expect(state.loaded).toBe(0);
+});

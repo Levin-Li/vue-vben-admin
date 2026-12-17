@@ -482,7 +482,7 @@ compliance-accounting/
     "vue-tsc": "^3.2.4"
   },
   "engines": {
-    "node": ">=20.19.0",
+    "node": ">=22.0.0",
     "pnpm": ">=10.0.0"
   }
 }

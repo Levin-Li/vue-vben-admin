@@ -37,6 +37,7 @@ vi.mock('@levin/admin-framework', () => ({
   },
 }));
 vi.mock('@levin/admin-framework/framework-commons/api-authorize', () => ({
+  getServiceMeta: () => ({}),
   hasResAuthorizeMeta: () => true,
   getResAuthorizeMeta: () => ({}),
 }));
@@ -135,6 +136,13 @@ describe('客户、合作伙伴与组织 Agent 技能', () => {
     expect(JSON.stringify([listed, retrieved])).not.toMatch(
       /private@example|bankAccount|unifiedCreditNo|exInfo|secret/,
     );
+  });
+  it('按完整名称模糊查询客户，只返回可用摘要', async () => {
+    state.customer.list.mockResolvedValue({items:[{name:'华南客户',shortName:'华南',mobile:'private'}]});
+    const result = await skill('customer','list').execute({containsName:'华南'},false);
+    expect(state.customer.list).toHaveBeenCalledWith(expect.objectContaining({containsName:'华南'}));
+    expect(JSON.stringify(result.data)).toContain('华南客户');
+    expect(JSON.stringify(result.data)).not.toContain('private');
   });
   it('基类合作伙伴不开放不存在的普通更新接口', () => {
     expect(

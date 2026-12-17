@@ -34,7 +34,7 @@
 
 - JDK：项目规则要求本地使用 JDK 25；根 `pom.xml` 的编译 release 为 17。
 - Maven：推荐使用 `/opt/homebrew/bin/mvn`。
-- Node.js：前端要求 `>=20.19.0`。
+- Node.js：前端要求 `>=22.0.0`。
 - pnpm：前端包管理器为 `pnpm@10.28.2`。
 - 数据库：开发环境使用 PostgreSQL。
 - 缓存：项目支持 Redis，开发环境按需启动。

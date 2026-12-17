@@ -235,6 +235,8 @@ export const customerAgentSkills: readonly AgentSkill[] = [
     service: customerService,
     fields: [
       ...commonFields,
+      'name',
+      'shortName',
       'legalSubjectId',
       'legalSubjectName',
       'type',
@@ -244,6 +246,7 @@ export const customerAgentSkills: readonly AgentSkill[] = [
       'groupName',
     ],
     filters: {
+      containsName: { kind: 'text', maxLength: 256 },
       level: { kind: 'text', maxLength: 64 },
       groupName: { kind: 'text', maxLength: 128 },
       type: { kind: 'code' },

@@ -45,6 +45,7 @@ vi.mock('@vben/runtime/stores', () => ({
   useUserStore: () => mocks.actor,
 }));
 vi.mock('@levin/admin-framework/framework-commons/api-authorize', () => ({
+  getServiceMeta: () => ({}),
   hasResAuthorizeMeta: () => true,
   getResAuthorizeMeta: (method: unknown) => ({
     onlyRequireAuthenticated:

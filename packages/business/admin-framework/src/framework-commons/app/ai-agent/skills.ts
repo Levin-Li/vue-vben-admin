@@ -122,7 +122,7 @@ export function agentLimit(value: unknown, maximum: number): number {
 }
 
 // 只识别显式登记的单次技能调用；拒绝模型拼接任意路径或请求字段。
-export function parseAgentSkillCall(text: string): AgentSkillCall | null {
+export function parseAgentSkillCall(text: string, pageEnabled = false): AgentSkillCall | null {
   const normalized = text.trim().replaceAll(/^```(?:json)?\s*|\s*```$/g, '');
   let candidate: unknown;
   try {
@@ -138,7 +138,7 @@ export function parseAgentSkillCall(text: string): AgentSkillCall | null {
   const id = record.skill;
   if (
     typeof id !== 'string' ||
-    ![...moduleSkills.values()].flat().some((skill) => skill.id === id)
+    (!(pageEnabled && id === 'page.assist') && ![...moduleSkills.values()].flat().some((skill) => skill.id === id))
   ) {
     throw new Error('模型建议的技能未获准执行');
   }

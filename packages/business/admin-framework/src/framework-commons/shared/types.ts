@@ -551,6 +551,8 @@ export interface CrudListTableConfig {
 }
 
 export interface CrudPageConfig {
+  /** 已登记页面在助手打开普通新增表单前，复核工具栏权限并切换业务模式。 */
+  prepareAgentCreate?: (visible: (key: string) => boolean) => boolean;
   /** 实体实现 OrganizedObject 时显式声明，不能仅按字段名推断。 */
   organizedObject?: boolean;
   /** 主记录保存后执行独立业务操作；失败返回明确的部分成功提示。 */

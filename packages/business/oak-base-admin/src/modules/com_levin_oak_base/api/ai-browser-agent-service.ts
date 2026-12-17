@@ -79,6 +79,13 @@ function completionUrl(baseUrl: string) {
 }
 
 export const oakBrowserAgentTransport: AgentModelTransport = {
+  async history(history, signal) {
+    const result = await oakBasePost<{history: Awaited<ReturnType<NonNullable<AgentModelTransport['history']>>>}>(
+      '/AiModelSetting/modelConfig', {operation: 'history', history},
+      {signal, __silentError: true, __sensitiveResponse: true},
+    );
+    return result.history;
+  },
   configurationComponent: defineAsyncComponent(() => import('../components/ai-model-configuration.vue')),
   async listProviders(signal) {
     const configs = await loadConfigs(signal);
@@ -197,7 +204,7 @@ export const oakBrowserAgentTransport: AgentModelTransport = {
       const languageModel = wrapLanguageModel({
         model: provider.chatModel(model),
         middleware: {
-          specificationVersion: 'v3',
+          specificationVersion: 'v4',
           wrapGenerate: async ({ doGenerate }) => ({
             ...(await doGenerate()),
             warnings: [],
@@ -225,7 +232,7 @@ export const oakBrowserAgentTransport: AgentModelTransport = {
           /* 不记录供应商错误，外层统一脱敏。 */
         },
         abortSignal: controller.signal,
-        experimental_telemetry: {
+        telemetry: {
           isEnabled: false,
           recordInputs: false,
           recordOutputs: false,

@@ -506,3 +506,101 @@ describe('标准表单首次模式交互', () => {
     expect(document.body.textContent).toContain('1 / 3');
   });
 });
+
+it('页面助手通过已授权普通新增入口预填，等待用户保存', async () => {
+  const { pageTools } = await import('../../app/ai-agent/page');
+  const path = '/clob/V1/Customer';
+  const previous = mocks.route.path;
+  mocks.route.path = path;
+  mocks.post.mockClear();
+  const prepareAgentCreate = vi.fn(() => true);
+  try {
+    wrapper = mount(CrudPage, {
+      attachTo: document.body,
+      props: {
+        config: {
+          title: '客户',
+          apiBase: '/Customer',
+          prepareAgentCreate,
+          fields: [{ key: 'name', label: '完整名称', required: true }],
+        } as any,
+      },
+      global: {
+        plugins: [createPinia()],
+        stubs: { Page: { template: '<div><slot /></div>' }, ATable: true },
+      },
+    });
+    await flushPromises();
+    const tool = pageTools(
+      () => ({ path, menus: [{ path }], open: vi.fn() }),
+      '新增客户',
+    );
+    await tool!.skill.execute!({ action: 'create', name: '测试名称' }, false);
+    await flushPromises();
+    expect(prepareAgentCreate).toHaveBeenCalledOnce();
+    expect(
+      [...document.querySelectorAll('input')].some(
+        (el) => el.value === '测试名称',
+      ),
+    ).toBe(true);
+    expect(mocks.post).not.toHaveBeenCalled();
+  } finally {
+    mocks.route.path = previous;
+  }
+});
+
+it('页面助手组合名称查询、行定位和编辑，仅带出可见摘要', async () => {
+  const { pageTools } = await import('../../app/ai-agent/page');
+  const path = '/clob/V1/Customer';
+  const previous = mocks.route.path;
+  mocks.route.path = path;
+  const list = vi.fn(async () => ({
+    items: [{ id: 'private-id', name: '测试客户', mobile: 'private-phone' }],
+    totals: 1,
+  }));
+  const update = vi.fn();
+  try {
+    wrapper = mount(CrudPage, {
+      attachTo: document.body,
+      props: {
+        config: {
+          title: '客户',
+          apiBase: '/Customer',
+          apiService: { list, update },
+          fields: [
+            { key: 'containsName', label: '名称', search: true, form: false },
+            { key: 'name', label: '完整名称', table: true },
+            { key: 'mobile', label: '电话', table: true },
+          ],
+        } as any,
+      },
+      global: {
+        plugins: [createPinia()],
+        stubs: { Page: { template: '<div><slot /></div>' }, ATable: true },
+      },
+    });
+    await flushPromises();
+    const tool = pageTools(
+      () => ({ path, menus: [{ path }], open: vi.fn() }),
+      '查询客户，选中并编辑',
+    );
+    const execute = tool!.skill.execute!;
+    const response = await execute({ action: 'query', name: '测试' }, false);
+    expect(list).toHaveBeenLastCalledWith(
+      expect.objectContaining({ containsName: '测试' }),
+    );
+    expect(JSON.stringify(response)).toContain('测试客户');
+    expect(JSON.stringify(response)).not.toContain('private');
+    await execute({ action: 'select', row: 1 }, false);
+    await execute({ action: 'edit', name: '新名称' }, false);
+    await flushPromises();
+    expect(
+      [...document.querySelectorAll('input')].some(
+        (el) => el.value === '新名称',
+      ),
+    ).toBe(true);
+    expect(update).not.toHaveBeenCalled();
+  } finally {
+    mocks.route.path = previous;
+  }
+});

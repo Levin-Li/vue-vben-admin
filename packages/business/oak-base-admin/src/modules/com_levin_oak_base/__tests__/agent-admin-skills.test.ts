@@ -38,6 +38,7 @@ vi.mock('@levin/admin-framework', async () => ({
   currentGlobalOrgId: { value: undefined },
 }));
 vi.mock('@levin/admin-framework/framework-commons/api-authorize', () => ({
+  getServiceMeta: () => ({}),
   hasResAuthorizeMeta: () => true,
   getResAuthorizeMeta: () => ({}),
 }));

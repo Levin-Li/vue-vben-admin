@@ -53,6 +53,7 @@ import {
   watch,
 } from 'vue';
 import { useRoute } from 'vue-router';
+import { registerPage } from '../app/ai-agent/page';
 import { useEffectiveRootFontSize } from '@vben-core/foundation/composables';
 
 import { Page, VCropper } from '@vben/common-ui';
@@ -8658,6 +8659,137 @@ watch(() => [visibleDataSource.value, visibleTableFields.value, flattenedDetailD
     for (const group of groups.values()) void userOrgSummaries.load(group).catch(() => {});
   }, { immediate: true });
 
+// 仅将当前页面已授权、实际展示的少量字段交给助手，行号不暴露内部 ID。
+const agentRowKey = ref<number | string>();
+watch([dataSource, pageActive, activeListTableStateKey], () => {
+  agentRowKey.value = undefined;
+});
+function agentRowClass(record: GenericRecord) {
+  return agentRowKey.value !== undefined &&
+    record[recordKey.value] === agentRowKey.value
+    ? 'agent-selected-row'
+    : '';
+}
+const detachAgentPage = props.embedded
+  ? undefined
+  : registerPage(pageEntryPath, props.config.apiBase, {
+      active: () =>
+        !props.embedded &&
+        pageActive.value &&
+        route.path === pageEntryPath &&
+        canQuery.value,
+      context() {
+        const keys = orderedVisibleTableFields.value
+          .map((f) => f.key)
+          .filter((k) => ['name', 'shortName', 'enable', 'status'].includes(k));
+        const filter = searchFields.value.find((f) => f.key === 'containsName');
+        return {
+          containsName:
+            filter && typeof searchState.containsName === 'string'
+              ? searchState.containsName.slice(0, 100)
+              : undefined,
+          loading: loading.value,
+          count: visibleDataSource.value.length,
+          rows: visibleDataSource.value
+            .slice(0, 20)
+            .map((record: GenericRecord, index: number) => ({
+              row: index + 1,
+              selected:
+                !!agentRowClass(record) ||
+                selectedRowKeys.value.includes(record[recordKey.value]),
+              ...Object.fromEntries(
+                keys.flatMap((key) => {
+                  const value = record[key];
+                  return ['string', 'boolean', 'number'].includes(typeof value)
+                    ? [[key, String(value).slice(0, 100)]]
+                    : [];
+                }),
+              ),
+            })),
+        };
+      },
+      async act(args, check) {
+        check();
+        if (loading.value || modalOpen.value || actionResultOpen.value)
+          throw new Error('请等待加载完成或先关闭当前表单');
+        const { action, name, row } = args;
+        if (action === 'query') {
+          if (name !== undefined) {
+            const field = searchFields.value.find(
+              (f) => f.key === 'containsName',
+            );
+            if (!field || isSearchFieldInteractionDisabled(field))
+              throw new Error('当前名称条件不可用');
+            searchState.containsName = name;
+          }
+          clearSingleTextQueryAutoSearchTimer();
+          resetCursorPage();
+          await loadList();
+          check();
+          if (listError.value || loading.value)
+            throw new Error('查询未完成，请检查页面');
+          return '已按当前条件查询';
+        }
+        if (action === 'create') {
+          if (!props.config.prepareAgentCreate?.(isListOperationVisible))
+            throw new Error('普通新增不可用');
+          await nextTick();
+          check();
+          if (modalOpen.value || actionResultOpen.value)
+            throw new Error('已有其他窗口打开');
+          await handleCreate();
+        } else {
+          const rows: GenericRecord[] = visibleDataSource.value.slice(0, 20);
+          const selected = rows.filter(
+            (r) =>
+              agentRowClass(r) ||
+              selectedRowKeys.value.includes(r[recordKey.value]),
+          );
+          const record =
+            typeof row === 'number'
+              ? rows[row - 1]
+              : selected.length === 1
+                ? selected[0]
+                : undefined;
+          if (!record || record[recordKey.value] == null)
+            throw new Error('请指定当前页行号或选中一条记录');
+          if (action === 'detail' && canShowBuiltinDetail(record)) {
+            await handleRetrieve(record);
+            return '已打开详情';
+          }
+          if (action === 'select' || action === 'locateDelete') {
+            if (action === 'locateDelete' && !canShowBuiltinDelete(record))
+              throw new Error('当前记录不允许删除');
+            if (rowSelection.value)
+              rowSelection.value.onChange([record[recordKey.value]], [record]);
+            else agentRowKey.value = record[recordKey.value];
+            return action === 'select'
+              ? '已选中记录'
+              : '仅定位目标，请核对后自行点击该行删除并确认，助手未删除数据';
+          }
+          if (action !== 'edit' || !canShowBuiltinEdit(record))
+            throw new Error('当前行操作不可用');
+          const target = record[recordKey.value];
+          await handleEdit(record);
+          if (editingRecord.value?.[recordKey.value] !== target)
+            throw new Error('编辑目标已变化');
+        }
+        check();
+        if (!modalOpen.value || (action === 'create' && editingRecord.value))
+          throw new Error('表单未能打开');
+        const fields = ['name', 'shortName'].filter(
+          (key) => args[key] !== undefined,
+        );
+        for (const key of fields) {
+          const field = visibleFormFields.value.find((f) => f.key === key);
+          if (!field || isFormFieldInteractionDisabled(field))
+            throw new Error('表单字段不可填写，请手动核对');
+        }
+        for (const key of fields) formState[key] = args[key];
+        return '已打开表单，尚未保存。请核对内容并补齐必填项后手动保存';
+      },
+    });
+if (detachAgentPage) onUnmounted(detachAgentPage);
 onUnmounted(() => {
   listUnmounted = true;
   listRequestGeneration += 1;
@@ -9511,6 +9643,7 @@ watch(
                   total: pagination.total,
                 }
           "
+          :row-class-name="agentRowClass"
           :row-selection="rowSelection"
           :scroll="tableScroll"
           :row-key="recordKey"
@@ -11732,5 +11865,12 @@ watch(
 
 .vben-crud-form-item-new-row {
   grid-column-start: 1 !important;
+}
+</style>
+
+<style scoped>
+.vben-crud-table :deep(.agent-selected-row > td) {
+  background: hsl(var(--primary) / 12%);
+  box-shadow: inset 0 -0.125rem hsl(var(--primary));
 }
 </style>
