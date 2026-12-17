@@ -81,6 +81,15 @@ export const domainSslCertPageCrudConfig: CrudPageConfig = {
     },
   ],
   fields: [
+    // 使用实际列表请求声明的名称模糊条件，独立于编辑字段。
+    {
+      key: 'containsName',
+      label: '名称',
+      form: false,
+      table: false,
+      search: true,
+      searchOrder: -100,
+    },
     {
       key: 'tenantId',
       label: '所属租户',
@@ -91,6 +100,7 @@ export const domainSslCertPageCrudConfig: CrudPageConfig = {
       loadOptions: tenantOptionsLoader,
       remoteSearch: true,
       search: true,
+      searchOrder: -300,
       type: 'select',
       visibleForPlatformUser: true,
     },

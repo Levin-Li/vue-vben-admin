@@ -191,7 +191,7 @@ export function definitionCrudConfig(options: {
           layoutOrder: 15,
           required: true,
           type: 'text',
-          search: true,
+          search: true, searchOrder: -100,
           sortable: true,
           width: 180,
         },

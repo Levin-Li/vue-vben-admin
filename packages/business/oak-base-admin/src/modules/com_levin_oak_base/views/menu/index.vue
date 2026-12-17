@@ -144,9 +144,8 @@ const [Grid, gridApi] = useVbenVxeGrid({
           const visibleIds = new Set(
             rows
               .filter((item) =>
-                matchesPinyinFuzzySearch(
-                  keyword,
-                  String(item.name || item.label || ''),
+                [item.name, item.label].some((value) =>
+                  matchesPinyinFuzzySearch(keyword, String(value || '')),
                 ),
               )
               .map((item) => item.id),

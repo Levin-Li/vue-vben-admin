@@ -18,6 +18,8 @@
 
 5. 当前项目不以前端 SDK 代码生成作为 API 开发前提。生成模板、历史 SDK 或后端代码生成工具只能作为源码理解参考，不能替代按模块、按控制器维护 API 接口文件。
 
+6. 开发或修改前端 JavaScript／TypeScript API 服务前，必须实际读取目标业务控制器源码、存在时继承的生成控制器源码、最终生效的覆写方法及请求／响应 DTO 和父类源码；按源码逐方法核对路径、HTTP 方法、参数名与类型、分页排序、返回结构、权限及字段授权。前端 API 的 `@Service`、`@ResAuthorize`、请求方式和载荷必须对应最终生效的方法；不能仅依据 OpenAPI、页面字段、旧 API 文件或测试替身猜测。参数不变的业务覆写复用原接口；只有后端实际新增或扩展方法时才配置相应新接口。页面和公共 CRUD 使用此 API 契约，不能在页面内再发明一套参数或路由。
+
 ## 请求失败提示
 
 公共请求层优先展示后端返回的 `msg`、`message` 或 `error`；缺少可展示提示时显示“发生服务器异常”，不展示 `detailMsg` 中可能包含的内部堆栈。页面捕获请求失败时，如需保证出现提示，调用 `@levin/admin-framework/framework-commons/app/api` 导出的 `notifyApiErrorOnce(error)`，并传入原始异常；不得再自行叠加请求失败弹窗。输入校验和非请求交互提示仍按页面需要展示。明确配置静默请求的调用方自行决定是否提示。
@@ -79,8 +81,8 @@
 
     API 缺漏核对应以后端 Java 控制器为权威清单，而不是以前端现有 API 文件为清单。核对步骤必须包括：
     - 先枚举目标后端模块中的所有具体 Spring MVC 控制器类，例如 `*Controller.java`；抽象基类、无请求入口的父类不生成独立 API service。
-    - 每个具体控制器都必须在对应前端公共模块或业务模块 API 目录中存在一个 `xxx-service.ts` 文件，并通过 `@Service({ controllerClass: '完整限定类名' })` 标注来源。
-    - 对每个控制器逐个核对 `@RequestMapping`、`@GetMapping`、`@PostMapping`、`@PutMapping`、`@DeleteMapping` 等公开接口方法，确认前端 service 中没有漏方法、错 HTTP 方法、错路径、错 `params/data/path` 参数承载方式。
+    - 每个供前端使用且实际启用的具体控制器，应在对应前端公共模块或业务模块 API 目录中有明确的 `xxx-service.ts` 归属，并通过 `@Service({ controllerClass: '完整限定类名' })` 标注来源。被条件配置或 `@DisableApiOperation` 禁用、仅供后端内部调用或本页面不获授权的方法，不因清单要求而创建可用页面入口；核对时记录其边界。
+    - 对每个有效控制器逐个核对 `@RequestMapping`、`@GetMapping`、`@PostMapping`、`@PutMapping`、`@DeleteMapping` 等公开接口方法，确认前端需要使用且允许使用的方法没有遗漏，也没有错 HTTP 方法、错路径、错 `params/data/path` 参数承载方式。
     - 对每个控制器方法逐个核对 `@Operation`、`@ResAuthorize`、`@CRUD.ListTable`、`@CRUD.Op` 等注解，前端 API 元数据必须来自后端源码，不得根据页面表现自行补猜。
     - 核对时还要反查旧散函数、旧聚合 API 文件和页面内直接请求，确保没有同一控制器被多个前端定义源重复维护。
 

@@ -12,6 +12,9 @@ const discoveredPageMap: AdminPageMap = Object.fromEntries(
 // 新增业务页面显式注册真实lazy loader，避免开发服务器旧glob缓存漏掉组件。
 export const oakBaseAdminPageMap: AdminPageMap = {
   ...discoveredPageMap,
+  '/system/com_levin_oak_base/report-shared-dataset/index.vue': () => import('./views/report-shared-dataset/index.vue'),
+  '/system/com_levin_oak_base/report-data-source/index.vue': () =>
+    import('./views/report-data-source/index.vue'),
   '/system/com_levin_oak_base/report-center/index.vue': () =>
     import('./views/report-center/index.vue'),
   '/system/com_levin_oak_base/report-designer/index.vue': () =>

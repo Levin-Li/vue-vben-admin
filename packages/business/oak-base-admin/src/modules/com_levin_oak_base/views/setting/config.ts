@@ -167,6 +167,8 @@ export const settingPageCrudConfig: CrudPageConfig = {
     { key: 'creator', label: '创建者' },
     { key: 'optimisticLock', label: '乐观锁版本号', detail: false },
   ],
+  // 收起查询时保留范围、名称及适用的非自动编号入口；用户布局仍优先。
+  searchCollapsedCount: 3,
   fields: [
     {
       key: 'tenantId',
@@ -175,6 +177,7 @@ export const settingPageCrudConfig: CrudPageConfig = {
       loadOptions: tenantOptionsLoader,
       remoteSearch: true,
       search: true,
+      searchOrder: -300,
       type: 'select',
       visibleForPlatformUser: true,
       layoutGroup: 'basic',
@@ -197,11 +200,18 @@ export const settingPageCrudConfig: CrudPageConfig = {
       fixed: 'left',
       required: true,
       search: true,
+      searchOrder: -90,
       showIdOnCreate: true,
       table: true,
       width: 180,
     },
-    { key: 'containsName', label: '名称', form: false, search: true },
+    {
+      key: 'containsName',
+      label: '名称',
+      form: false,
+      search: true,
+      searchOrder: -100,
+    },
     { key: 'code', label: '编码', form: false, search: true },
     { key: 'categoryName', label: '分类名称', form: false, search: true },
     { key: 'containsGroupName', label: '分组名称', form: false, search: true },

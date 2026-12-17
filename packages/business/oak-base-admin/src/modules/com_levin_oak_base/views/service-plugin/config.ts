@@ -112,6 +112,7 @@ export const servicePluginPageCrudConfig: CrudPageConfig = {
       label: '名称',
       form: false,
       search: true,
+      searchOrder: -100,
     },
     {
       key: 'name',

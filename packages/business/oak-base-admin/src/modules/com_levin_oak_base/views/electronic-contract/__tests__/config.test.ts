@@ -62,7 +62,7 @@ describe('electronic contract page config', () => {
         {
           occurTime: '2026-12-01T09:30:00',
           action: '提交签署',
-          extInfo: { secret: 'hidden' },
+          exInfo: { secret: 'hidden' },
         },
       ]),
     ).toBe('2026-12-01 09:30:00 提交签署');

@@ -107,6 +107,7 @@ export const customerPageCrudConfig: CrudPageConfig = withModuleCrudConfig({
       loadOptions: tenantOptionsLoader,
       remoteSearch: true,
       search: true,
+      searchOrder: -300,
       type: 'select',
       visibleForPlatformUser: true,
     },
@@ -185,7 +186,13 @@ export const customerPageCrudConfig: CrudPageConfig = withModuleCrudConfig({
       validator: (value) =>
         String(value ?? '').trim() ? undefined : '请输入完整名称',
     },
-    { key: 'containsName', label: '完整名称', form: false, search: true },
+    {
+      key: 'containsName',
+      label: '完整名称',
+      form: false,
+      search: true,
+      searchOrder: -100,
+    },
     {
       key: 'shortName',
       label: '简称',

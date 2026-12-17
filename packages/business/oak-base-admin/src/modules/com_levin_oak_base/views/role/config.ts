@@ -158,6 +158,7 @@ export const rolePageCrudConfig: CrudPageConfig = {
       loadOptions: tenantOptionsLoader,
       remoteSearch: true,
       search: true,
+      searchOrder: -300,
       type: 'select',
       visibleForPlatformUser: true,
       layoutGroup: 'basic',
@@ -188,7 +189,13 @@ export const rolePageCrudConfig: CrudPageConfig = {
       layoutGroupTitle: '基础信息',
       layoutOrder: 20,
     },
-    { key: 'containsName', label: '角色名称', form: false, search: true },
+    {
+      key: 'containsName',
+      label: '角色名称',
+      form: false,
+      search: true,
+      searchOrder: -100,
+    },
     {
       key: 'name',
       label: '角色名称',
@@ -455,7 +462,10 @@ export const rolePageCrudConfig: CrudPageConfig = {
 
 export function useRolePageConfig(entry?: {
   canOpen(kind: 'resources' | 'scope', record: Record<string, any>): boolean;
-  check(kind: 'resources' | 'scope', record: Record<string, any>): Promise<void>;
+  check(
+    kind: 'resources' | 'scope',
+    record: Record<string, any>,
+  ): Promise<void>;
 }) {
   const scopeNames = ref<Record<ScopeKind, Record<string, string>>>({
     tenant: {},
@@ -519,7 +529,8 @@ export function useRolePageConfig(entry?: {
       {
         allowTenantPublicReadonly: true,
         badgeItems: getResourcePermissionBadgeItems,
-        visible: (record: Record<string, any>) => entry?.canOpen('resources', record) ?? false,
+        visible: (record: Record<string, any>) =>
+          entry?.canOpen('resources', record) ?? false,
         handler: async (record: Record<string, any>) => {
           if (!entry) throw new Error('缺少分配入口权限配置');
           await entry.check('resources', record);
@@ -536,7 +547,8 @@ export function useRolePageConfig(entry?: {
       {
         allowTenantPublicReadonly: true,
         badgeItems: getDataPermissionBadgeItems,
-        visible: (record: Record<string, any>) => entry?.canOpen('scope', record) ?? false,
+        visible: (record: Record<string, any>) =>
+          entry?.canOpen('scope', record) ?? false,
         handler: async (record: Record<string, any>) => {
           if (!entry) throw new Error('缺少分配入口权限配置');
           await entry.check('scope', record);

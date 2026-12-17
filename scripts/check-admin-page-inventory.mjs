@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
 import ts from 'typescript';
+import { hasSharedCrud } from './crud-page-component-check.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const moduleRoot = join(
@@ -156,21 +157,13 @@ for (const [resource, view] of viewMap) {
   }
   if (entry.classification === 'manual-crud') {
     const body = readFileSync(join(moduleRoot, view), 'utf8');
-    if (body.includes('<CrudPage') || body.includes('<DynamicCrudPage')) {
+    if (hasSharedCrud(body)) {
       errors.push(`已迁移公共 CRUD 但清单未更新：${resource}`);
     }
   }
   if (entry.classification === 'shared-crud') {
     const body = readFileSync(join(moduleRoot, view), 'utf8');
-    if (
-      ![
-        'CrudPage',
-        'DynamicCrudPage',
-        'SettingCrudPage',
-        'PartnerCrudPage',
-        'SimpleContentResourcePage',
-      ].some((component) => body.includes(`<${component}`))
-    ) {
+    if (!hasSharedCrud(body)) {
       errors.push(`声明公共 CRUD 但未使用公共页面组件：${resource}`);
     }
     checkServiceActions(entry, view);

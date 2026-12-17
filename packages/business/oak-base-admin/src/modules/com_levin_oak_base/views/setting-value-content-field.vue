@@ -151,6 +151,9 @@ watch(
   },
   { immediate: true },
 );
+// 加载失败时禁止保存不完整的结构化配置。
+defineExpose({ ready: computed(() => editorKind.value !== 'json-schema' ||
+  (!schemaLoading.value && !schemaErrorMessage.value && Boolean(jsonSchema.value))) });
 </script>
 
 <template>

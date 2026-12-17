@@ -24,11 +24,11 @@ export const orgPageCrudConfig: CrudPageConfig = {
   domainObject: true,
   apiModuleBase: OAK_BASE_API_MODULE,
   apiService: orgService,
-    // 仅转换已获授权的类别字段，空值以空字符串满足数据库非 NULL 约束。
-    transformSubmit: (values) =>
-      Object.hasOwn(values, 'category') && values.category == null
-        ? { ...values, category: '' }
-        : values,
+  // 仅转换已获授权的类别字段，空值以空字符串满足数据库非 NULL 约束。
+  transformSubmit: (values) =>
+    Object.hasOwn(values, 'category') && values.category == null
+      ? { ...values, category: '' }
+      : values,
   dataAttrTargets: standardCrudDataAttrTargets(orgService),
   allowRetrieve: true,
   defaultFormValues: {
@@ -110,6 +110,7 @@ export const orgPageCrudConfig: CrudPageConfig = {
       loadOptions: tenantOptionsLoader,
       remoteSearch: true,
       search: true,
+      searchOrder: -300,
       type: 'select',
       visibleForPlatformUser: true,
       layoutGroup: 'basic',
@@ -140,7 +141,13 @@ export const orgPageCrudConfig: CrudPageConfig = {
       layoutGroupTitle: '基础信息',
       layoutOrder: 20,
     },
-    { key: 'containsName', label: '名称', form: false, search: true },
+    {
+      key: 'containsName',
+      label: '名称',
+      form: false,
+      search: true,
+      searchOrder: -100,
+    },
     {
       key: 'name',
       label: '名称',

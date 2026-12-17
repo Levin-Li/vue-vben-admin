@@ -6,7 +6,7 @@ import { Alert, message, Modal } from 'ant-design-vue';
 import { useAccessStore, useUserStore } from '@vben/runtime/stores';
 import { notifyApiErrorOnce } from '@levin/admin-framework/framework-commons/app/api';
 import { globalOrgContextRevision } from '@levin/admin-framework/framework-commons/app/global-org-context-state';
-import { useRbacAccess } from '@levin/admin-framework/framework-commons/rbac-access';
+import { usePermission } from '@levin/admin-framework';
 import { providePageUserOrgSummaryCache } from '@levin/admin-framework/framework-commons/shared/page-user-org-summary';
 import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
 import DynamicCrudPage from '@levin/admin-framework/framework-commons/shared/dynamic-crud-page.vue';
@@ -21,7 +21,7 @@ const unregisterViewBlocker = registerReportTenantViewBlocker(() => true);
 onBeforeUnmount(unregisterViewBlocker);
 const access = useAccessStore();
 const user = useUserStore();
-const { hasPermission } = useRbacAccess();
+const { hasPermission, permissionContext } = usePermission();
 // 租户账号只能读本租户组织，公共数据源没有组织。平台用户仍须显式传递所选租户。
 providePageUserOrgSummaryCache({ tenantBoundOrganizations: true });
 const crud = ref<{ reload: () => Promise<void> }>();
@@ -239,7 +239,7 @@ watch(() => access.accessToken, () => resetReportTenantView(), { flush: 'sync' }
 watch(() => user.userInfo, () => resetReportTenantView(), { deep: true, flush: 'sync' });
 watch([
   () => access.accessToken,
-  () => access.accessCodes,
+  permissionContext,
   () => user.userInfo,
   () => globalOrgContextRevision.value,
   () => reportTenantViewRevision.value,

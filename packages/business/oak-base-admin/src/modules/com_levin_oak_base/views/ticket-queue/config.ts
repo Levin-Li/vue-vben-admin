@@ -52,6 +52,8 @@ export function createTicketQueueCrudConfig(options: {
     listOperations: [
       { key: 'queue:create', label: '新建小组', placement: 'left' },
     ],
+    // 收起查询时保留范围、名称及适用的非自动编号入口；用户布局仍优先。
+    searchCollapsedCount: 3,
     fields: [
       // 归属租户仅向平台人员展示；筛选仍使用经授权的业务范围选择器。
       {
@@ -70,6 +72,7 @@ export function createTicketQueueCrudConfig(options: {
         label: '归属租户',
         type: 'tenant',
         search: true,
+        searchOrder: -300,
         loadOptions: tenantOptionsLoader,
         table: false,
         form: false,
@@ -81,6 +84,7 @@ export function createTicketQueueCrudConfig(options: {
         label: '受理组织',
         type: 'org-tree-select',
         search: true,
+        searchOrder: -200,
         // 受理组织由选择器及服务端按授权范围限定，普通受理员工也须能选择。
         defaultVisibleRoleCodes: [],
         table: true,
@@ -102,6 +106,8 @@ export function createTicketQueueCrudConfig(options: {
       },
       {
         key: 'name',
+        search: true,
+        searchOrder: -100,
         label: '小组名称',
         table: true,
         form: false,

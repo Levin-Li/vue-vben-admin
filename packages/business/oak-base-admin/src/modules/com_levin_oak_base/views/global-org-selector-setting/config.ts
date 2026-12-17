@@ -104,6 +104,15 @@ export const globalOrgSelectorSettingPageCrudConfig: CrudPageConfig = {
     },
   ],
   fields: [
+    // 使用实际列表请求声明的名称模糊条件，独立于编辑字段。
+    {
+      key: 'containsName',
+      label: '名称',
+      form: false,
+      table: false,
+      search: true,
+      searchOrder: -100,
+    },
     {
       key: 'tenantId',
       disabledOnEdit: true,
@@ -115,6 +124,7 @@ export const globalOrgSelectorSettingPageCrudConfig: CrudPageConfig = {
       loadOptions: tenantOptionsLoader,
       remoteSearch: true,
       search: true,
+      searchOrder: -300,
       type: 'select',
       visibleForPlatformUser: true,
     },

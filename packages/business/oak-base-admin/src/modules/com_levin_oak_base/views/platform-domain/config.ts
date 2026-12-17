@@ -54,6 +54,7 @@ export const platformDomainPageCrudConfig: CrudPageConfig = {
       form: true,
       required: true,
       search: true,
+      searchOrder: -90,
       showIdOnCreate: true,
       table: true,
       width: 220,
@@ -62,7 +63,13 @@ export const platformDomainPageCrudConfig: CrudPageConfig = {
       layoutGroupTitle: '基础信息',
       layoutOrder: 10,
     },
-    { key: 'containsName', label: '领域名称', form: false, search: true },
+    {
+      key: 'containsName',
+      label: '领域名称',
+      form: false,
+      search: true,
+      searchOrder: -100,
+    },
     {
       key: 'name',
       label: '领域名称',

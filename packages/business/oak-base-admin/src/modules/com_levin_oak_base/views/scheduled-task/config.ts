@@ -95,6 +95,8 @@ export const scheduledTaskPageCrudConfig: CrudPageConfig = {
     { key: 'orderCode', label: '排序代码' },
     { key: 'optimisticLock', label: '乐观锁版本号', detail: false },
   ],
+  // 收起查询时保留范围、名称及适用的非自动编号入口；用户布局仍优先。
+  searchCollapsedCount: 3,
   fields: [
     {
       key: 'tenantId',
@@ -103,6 +105,7 @@ export const scheduledTaskPageCrudConfig: CrudPageConfig = {
       loadOptions: tenantOptionsLoader,
       remoteSearch: true,
       search: true,
+      searchOrder: -300,
       type: 'select',
       visibleForPlatformUser: true,
       layoutGroup: 'basic',
@@ -125,6 +128,7 @@ export const scheduledTaskPageCrudConfig: CrudPageConfig = {
       label: '归属组织',
       type: 'org-tree-select',
       search: true,
+      searchOrder: -200,
       table: true,
       tableValue: (record) => record.orgName || record.orgId,
       width: 180,
@@ -151,6 +155,7 @@ export const scheduledTaskPageCrudConfig: CrudPageConfig = {
       layoutOrder: 10,
       required: true,
       search: true,
+      searchOrder: -100,
       table: true,
       width: 180,
     },

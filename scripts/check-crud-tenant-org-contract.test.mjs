@@ -8,7 +8,20 @@ import { test } from 'node:test';
 
 import ts from 'typescript';
 
-import { check, checkScene } from './check-crud-tenant-org-contract.mjs';
+import { check, checkScene, hasContractFailures, selectPageResults } from './check-crud-tenant-org-contract.mjs';
+
+test('页面严格验收时未解析的动态契约不能通过', () => {
+  const results = [
+    { file: 'views/example/index.vue', missing: [], unsupported: ['动态配置无法解析'] },
+    { file: 'views/other/index.vue', missing: [], unsupported: [] },
+  ];
+  assert.equal(hasContractFailures(results), false);
+  assert.equal(hasContractFailures(selectPageResults(results, 'example'), true), true);
+  assert.equal(hasContractFailures(selectPageResults(results, 'other'), true), false);
+  assert.equal(selectPageResults([{ file: 'views\\example\\index.vue', missing: [], unsupported: [] }], 'example').length, 1);
+  assert.throws(() => selectPageResults(results, 'missing'));
+  assert.throws(() => selectPageResults(results, '../other'));
+});
 
 // 使用真实控制器继承和页面静态配置验证五个接口视图。
 function fixture(t, fields, embedded = false) {

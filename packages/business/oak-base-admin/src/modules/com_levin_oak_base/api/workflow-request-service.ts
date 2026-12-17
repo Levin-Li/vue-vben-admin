@@ -115,7 +115,7 @@ export class WorkflowRequestService extends RequestService {
     type: '业务数据-流程业务申请',
     action: '查询流程业务申请',
   })
-  list(params: { pageIndex?: number; pageSize?: number } = {}) {
+  list(params: { title?: string; pageIndex?: number; pageSize?: number } = {}) {
     const { tenantId, orgId, ...query } =
       params as Partial<WorkflowRequestScope> & typeof params;
     return this.get<WorkflowPage<WorkflowRequestRecord>>('list', {

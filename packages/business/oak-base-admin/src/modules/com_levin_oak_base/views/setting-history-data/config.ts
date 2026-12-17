@@ -32,6 +32,7 @@ export const settingHistoryDataPageCrudConfig: CrudPageConfig = {
       key: 'tenantId',
       label: '归属租户',
       search: true,
+      searchOrder: -300,
       type: 'select',
       loadOptions: tenantOptionsLoader,
       remoteSearch: true,
@@ -44,6 +45,7 @@ export const settingHistoryDataPageCrudConfig: CrudPageConfig = {
       form: false,
       detail: false,
       search: true,
+      searchOrder: -100,
     },
     {
       key: 'bizType',

@@ -1,8 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { overridesPreferences } from '../preferences';
+import { ensureConfiguredAccessMode, overridesPreferences } from '../preferences';
 
 describe('bootstrap application preferences', () => {
+  it('旧浏览器偏好不能覆盖入口指定的后端菜单模式', () => {
+    const update = vi.fn();
+    ensureConfiguredAccessMode('frontend', update);
+    expect(update).toHaveBeenCalledWith({ app: { accessMode: 'backend' } });
+    update.mockClear();
+    ensureConfiguredAccessMode('backend', update);
+    expect(update).not.toHaveBeenCalled();
+  });
   it('uses the backend administration module as the default application home', () => {
     expect(overridesPreferences.app?.defaultHomePath).toBe('/clob/V1/index');
   });

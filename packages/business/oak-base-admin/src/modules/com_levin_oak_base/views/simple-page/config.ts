@@ -88,6 +88,7 @@ export const simplePagePageCrudConfig: CrudPageConfig = {
       loadOptions: tenantOptionsLoader,
       remoteSearch: true,
       search: true,
+      searchOrder: -300,
       type: 'select',
       visibleForPlatformUser: true,
       layoutOrder: -90,
@@ -121,7 +122,13 @@ export const simplePagePageCrudConfig: CrudPageConfig = {
       search: true,
       type: 'select',
     },
-    { key: 'containsName', label: '名称', form: false, search: true },
+    {
+      key: 'containsName',
+      label: '名称',
+      form: false,
+      search: true,
+      searchOrder: -100,
+    },
     { key: 'endsWithDomain', label: '域名', form: false, search: true },
     {
       key: 'confidentialLevel',

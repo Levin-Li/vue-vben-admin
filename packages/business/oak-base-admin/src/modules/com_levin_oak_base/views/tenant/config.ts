@@ -55,7 +55,13 @@ export const tenantPageCrudConfig: CrudPageConfig = {
       table: true,
       width: 180,
     },
-    { key: 'containsName', label: '租户名称', form: false, search: true },
+    {
+      key: 'containsName',
+      label: '租户名称',
+      form: false,
+      search: true,
+      searchOrder: -100,
+    },
     {
       key: 'name',
       label: '租户名称',

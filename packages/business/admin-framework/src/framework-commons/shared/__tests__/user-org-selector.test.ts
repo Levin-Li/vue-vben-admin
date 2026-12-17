@@ -130,7 +130,38 @@ async function openSelector(wrapper: ReturnType<typeof mountSelector>) {
   await flushPromises();
 }
 
+describe('组织加载条件', () => {
+  it('向自定义加载器同时传递组织类型和类别', async () => {
+    const orgLoadApi = vi.fn(async () => []);
+    const wrapper = mountSelector({ selectableTypes: ['org'], orgLoadApi,
+      orgTypes: ['SupplierPartner'], orgCategories: ['ContentAndCopyright'] });
+    await openSelector(wrapper);
+    expect(orgLoadApi).toHaveBeenCalledWith(expect.objectContaining({
+      orgTypes: ['SupplierPartner'], orgCategories: ['ContentAndCopyright'],
+    }));
+    wrapper.unmount();
+  });
+});
+
 describe('userOrgSelector', () => {
+  it('strict organization selection retains the selected parent rather than its descendants', async () => {
+    const wrapper = mountSelector({ multiple: true, orgCheckStrictly: true, selectableTypes: ['org'], valueMode: 'id',
+      orgLoadApi: async () => [{ id: 'parent', name: '总部', children: [{ id: 'child', name: '部门' }] }] });
+    await openSelector(wrapper);
+    const tree = wrapper.findComponent(treeSelectStub);
+    expect(tree.props('treeCheckStrictly')).toBe(true);
+    tree.vm.$emit('change', [{ value: encodeUserOrgSelectorKey('org', 'parent') }]);
+    expect(wrapper.emitted('update:modelValue')?.at(-1)?.[0]).toEqual(['parent']);
+  });
+  it('uses strict checks in the inline organization tree as well', async () => {
+    const wrapper = mountSelector({ inline: true, multiple: true, orgCheckStrictly: true, selectableTypes: ['org'], valueMode: 'id',
+      orgLoadApi: async () => [{ id: 'parent', name: '总部', children: [{ id: 'child', name: '部门' }] }] });
+    await flushPromises();
+    const tree = wrapper.findComponent(treeStub);
+    expect(tree.props('checkStrictly')).toBe(true);
+    tree.vm.$emit('check', { checked: [encodeUserOrgSelectorKey('org', 'parent')] });
+    expect(wrapper.emitted('update:modelValue')?.at(-1)?.[0]).toEqual(['parent']);
+  });
   beforeEach(() => {
     fetchCrudList.mockReset();
     fetchCrudList.mockResolvedValue({ items: [] });

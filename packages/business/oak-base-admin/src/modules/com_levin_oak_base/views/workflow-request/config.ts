@@ -151,6 +151,8 @@ export const workflowRequestPageConfig: CrudPageConfig = {
     },
     {
       key: 'title',
+      search: true,
+      searchOrder: -100,
       label: '申请标题',
       table: true,
       required: true,

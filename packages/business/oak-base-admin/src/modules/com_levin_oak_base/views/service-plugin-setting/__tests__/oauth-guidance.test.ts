@@ -16,9 +16,9 @@ describe('service plugin setting oauth guidance', () => {
   it('keeps provider-scoped saving and opens a guide from the dialog title', () => {
     const source = readFileSync(pagePath, 'utf8');
 
-    expect(source).toContain('编辑供应商配置');
+    expect(source).toContain('<SettingCrudPage');
     expect(source).toContain('<ProviderGuidance');
-    expect(source).toContain('<template #title>');
+    expect(source).toContain('<template #value-header');
     expect(source).not.toContain('editingOauthProvider');
     expect(source).toContain('buildProviderConfigurationUpdate');
   });

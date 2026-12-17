@@ -188,6 +188,8 @@ export const memberUserPageCrudConfig: CrudPageConfig = {
       detail: false,
     },
   ],
+  // 收起查询时保留范围、名称及适用的非自动编号入口；用户布局仍优先。
+  searchCollapsedCount: 3,
   fields: [
     {
       key: 'tenantId',
@@ -200,6 +202,7 @@ export const memberUserPageCrudConfig: CrudPageConfig = {
       loadOptions: tenantOptionsLoader,
       remoteSearch: true,
       search: true,
+      searchOrder: -300,
       type: 'select',
       visibleForPlatformUser: true,
     },
@@ -223,6 +226,7 @@ export const memberUserPageCrudConfig: CrudPageConfig = {
       type: 'org-tree-select',
       layoutGroupTitle: '基础信息',
       search: true,
+      searchOrder: -200,
       table: true,
       tableValue: (record) => record.orgName || record.orgId,
       width: 180,
@@ -239,7 +243,13 @@ export const memberUserPageCrudConfig: CrudPageConfig = {
       layoutGroupTitle: '基础信息',
       layoutOrder: 30,
     },
-    { key: 'containsName', label: '名称', form: false, search: true },
+    {
+      key: 'containsName',
+      label: '名称',
+      form: false,
+      search: true,
+      searchOrder: -100,
+    },
     {
       key: 'name',
       label: '名称',

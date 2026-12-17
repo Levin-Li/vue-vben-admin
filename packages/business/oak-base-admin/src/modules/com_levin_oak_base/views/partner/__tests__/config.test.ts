@@ -85,10 +85,16 @@ describe('合作关系公共资料', () => {
       supplierPartnerPageCrudConfig,
       channelPartnerPageCrudConfig,
     ]) {
+      expect(config.fields.find((field) => field.key === 'exInfoEditor')).toMatchObject({
+        type: 'textarea',
+        maxLength: 384,
+      });
       expect(
-        config.fields.find((field) => field.key === 'extensionInfo'),
+        config.fields.find((field) => field.key === 'exInfo'),
       ).toMatchObject({
         jsonSchemaEditor: true,
+        jsonSchema: ':exInfoEditor',
+        jsonSchemaFallbackToEmbedded: true,
         jsonSchemaMode: 'popup',
         layoutGroup: 'extension',
         table: false,

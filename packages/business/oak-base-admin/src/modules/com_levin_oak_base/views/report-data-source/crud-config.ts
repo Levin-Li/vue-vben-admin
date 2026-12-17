@@ -141,17 +141,18 @@ export function dataSourceCrudConfig(options: {
     editVisibleOn: 'systemDefault != true', recordKey: 'id', title: '数据源管理',
     description: '管理本项目默认数据源和外部数据库连接。', defaultQuery: { pageIndex: 1, pageSize: 10 },
     ...(options.afterCreate ? { afterSave: async ({ created, id, formState }) => { if (created && id) options.afterCreate?.(id, formState); return undefined; } } : {}),
+    searchCollapsedCount: 3,
     fields: [
       // 生成标识（含集合）用于内部定位，连接池容量用于运行配置，均不作为普通查询条件。
       // 创建者、排序代码、可编辑和备注为继承基础字段，不作为来源检索条件；启用状态的业务例外见字段配置。
       { key: 'id', label: '数据源标识', form: false, table: false },
       { key: 'tenantId', label: '所属租户', type: 'select', disabledOnEdit: true, table: false, search: true,
-        searchOrder: -200, loadOptions: loadTenantOptions, remoteSearch: true, visibleForPlatformUser: true },
+        searchOrder: -300, loadOptions: loadTenantOptions, remoteSearch: true, visibleForPlatformUser: true },
       { key: '__tenant', label: '所属租户', type: 'tenant', form: false, detail: false, table: true, fixed: 'left', width: 180,
         tableValue: (record) => record.tenantId, visibleForPlatformUser: true },
       { key: 'orgId', label: '所属组织', type: 'org-tree-select', disabledOnEdit: true, table: true, fixed: 'left', width: 150, tenantDependent: true },
       { key: 'orgIdList', label: '所属组织', type: 'org-tree-select', form: false, table: false, detail: false,
-        search: true, searchOrder: -190, multiple: true, tenantDependent: true, orgCheckStrictly: true } as CrudFieldConfig & { orgCheckStrictly: boolean },
+        search: true, searchOrder: -200, multiple: true, tenantDependent: true, orgCheckStrictly: true } as CrudFieldConfig & { orgCheckStrictly: boolean },
       { key: 'name', label: '数据源名称', required: true, maxLength: 128, search: true, searchOrder: -100, table: true },
       { key: 'databaseType', label: '数据库类型', type: 'select', required: true, table: true,
         ...(postgresAllowed ? { defaultValue: 'PostgreSQL' as const } : {}),

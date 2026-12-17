@@ -37,6 +37,7 @@ export class TicketQueueService extends RequestService {
     params: Pick<SupportScope, 'tenantId'> & {
       code?: string;
       orgId?: string;
+      name?: string;
       pageIndex: number;
       pageSize: number;
     },

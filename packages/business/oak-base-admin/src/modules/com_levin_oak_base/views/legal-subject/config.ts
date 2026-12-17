@@ -152,6 +152,7 @@ export const legalSubjectPageCrudConfig: CrudPageConfig = withModuleCrudConfig({
       loadOptions: tenantOptionsLoader,
       remoteSearch: true,
       search: true,
+      searchOrder: -300,
       type: 'select',
       visibleForPlatformUser: true,
     },
@@ -184,6 +185,7 @@ export const legalSubjectPageCrudConfig: CrudPageConfig = withModuleCrudConfig({
       label: '主体名称',
       form: false,
       search: true,
+      searchOrder: -100,
     },
     {
       key: 'subjectName',

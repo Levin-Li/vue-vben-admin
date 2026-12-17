@@ -141,6 +141,7 @@ export const articleChannelPageCrudConfig: CrudPageConfig = {
       loadOptions: tenantOptionsLoader,
       remoteSearch: true,
       search: true,
+      searchOrder: -300,
       type: 'select',
       visibleForPlatformUser: true,
     },
@@ -173,6 +174,7 @@ export const articleChannelPageCrudConfig: CrudPageConfig = {
       label: '名称',
       form: false,
       search: true,
+      searchOrder: -100,
     },
     {
       key: 'name',
