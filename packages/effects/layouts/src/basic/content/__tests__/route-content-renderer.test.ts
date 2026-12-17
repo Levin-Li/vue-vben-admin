@@ -95,6 +95,29 @@ describe('routeContentRenderer', () => {
     expect(mounted).toHaveBeenCalledTimes(1);
   });
 
+  it('replaces a rebuilt route component on return from another cached tab', async () => {
+    const page = (label: string) =>
+      defineComponent({
+        name: 'ReportPage',
+        setup: () => () => h('div', label),
+      });
+    const report = {
+      route: createRoute('ReportPage'),
+      routeKey: '/ReportPage',
+    };
+    const wrapper = mount(RouteContentRenderer, {
+      props: { ...report, component: h(page('原页面')), keepAlive: true },
+    });
+    await wrapper.setProps({
+      component: h(HealthyPage),
+      route: createRoute('HealthyPage'),
+      routeKey: '/HealthyPage',
+    });
+    await wrapper.setProps({ ...report, component: h(page('新页面')) });
+    expect(wrapper.text()).toBe('新页面');
+    wrapper.unmount();
+  });
+
   it('keeps rendering when route component metadata cannot be extended', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
 

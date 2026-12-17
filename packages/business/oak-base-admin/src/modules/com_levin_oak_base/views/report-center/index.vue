@@ -96,6 +96,18 @@ function beginBusy() {
 }
 function endBusy(token: number) { if (token === busyGeneration) busy.value = false; }
 function resetBusy() { busyGeneration += 1; busy.value = false; }
+async function submitReportReview(record: Record<string, any>) {
+  if (!targetAllows(record.__selectedTenant, 'review')) return;
+  if (record.menuBound === false) {
+    message.warning('请先为报表生成菜单，再提交审核。如无权限，请联系管理员。');
+    return;
+  }
+  await runSimpleWrite(
+    () => service.submitReview(versionOf(record)),
+    '已提交审核',
+  );
+}
+
 async function runSimpleWrite(operation: () => Promise<void>, success: string) {
   if (!writeEnabled.value) return;
   const token = beginBusy();
@@ -194,10 +206,7 @@ const config = computed(() => {
     displayKey: 'report:submit-review', label: '提交审核', permission: buildApiMethodPermissions(service, 'submitReview'),
     visible: (record: Record<string, any>) => writeEnabled.value && targetAllows(record.__selectedTenant, 'review') && ['Draft', 'AuditRejected'].includes(record.draftReviewStatus),
     flowFormFields: [], reloadAfterAction: true, successMessage: false as const,
-    handler: async (record: Record<string, any>) => {
-      if (!targetAllows(record.__selectedTenant, 'review')) return;
-      await runSimpleWrite(() => service.submitReview(versionOf(record)), '已提交审核');
-    },
+    handler: submitReportReview,
   }, {
     displayKey: 'report:delete', label: '删除', danger: true, permission: buildApiMethodPermissions(service, 'deleteDraft'),
     visible: (record: Record<string, any>) => writeEnabled.value && !record.publishedVersion

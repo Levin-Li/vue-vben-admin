@@ -37,5 +37,21 @@ export function permissionRevision(refresh: () => Promise<void>) {
     return current.pending;
   }
 
-  return {observe, clear() { state = undefined; }};
+  // 连续操作只等待当前身份已触发的刷新，不重放请求，也不自行重试失败的刷新。
+  async function whenReady(token: string) {
+    const current = state;
+    if (!current) return;
+    if (current.token !== token) throw new Error('登录身份已变化，请重新登录');
+    while (current.pending) await current.pending;
+    if (state !== current) throw new Error('登录身份已变化，请重新登录');
+    if (current.dirty) throw new Error('权限刷新未完成，请稍后重试');
+  }
+
+  return {
+    observe,
+    whenReady,
+    clear() {
+      state = undefined;
+    },
+  };
 }

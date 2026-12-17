@@ -330,7 +330,7 @@ describe('流程申请宿主的显式组织选择', () => {
         .props('showHistory'),
     ).toBe(false);
     const refreshButton = [...document.body.querySelectorAll('button')].find(
-      (button) => button.textContent?.includes('刷新契约版本'),
+      (button) => button.textContent?.includes('刷新可用流程'),
     );
     expect(refreshButton).toBeDefined();
     refreshButton?.click();

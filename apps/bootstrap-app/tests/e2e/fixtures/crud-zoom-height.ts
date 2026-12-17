@@ -17,7 +17,9 @@ const noSettings = async () => null as any;
 setAdminFrameworkRuntime({requestClient:{get:noSettings,post:noSettings,put:noSettings,delete:noSettings,request:noSettings}});
 const router = createRouter({history:createMemoryHistory(),routes:[{path:'/',component:{render:()=>null}}]});
 await router.push('/'); await router.isReady();
-const records = Array.from({length:25},(_,i)=>({id:String(i+1),name:`记录 ${i+1}`,detail:`详细内容 ${i+1}`,owner:`负责人 ${i+1}`}));
+// 对照测试默认 25 条。高度测试用 50 条滚动长表和 5 条末页。
+const count = new URLSearchParams(location.search).has('longTable') ? 55 : 25;
+const records = Array.from({length:count},(_,i)=>({id:String(i+1),name:`记录 ${i+1}`,detail:`详细内容 ${i+1}`,owner:`负责人 ${i+1}`}));
 const config = {
   apiBase:'/Fixture',title:'高度测试',allowCreate:false,allowEdit:false,allowDelete:false,allowRetrieve:false,allowExport:false,
   apiService:{list:async ({pageIndex=1,pageSize=10}:any)=>({items:records.slice((pageIndex-1)*pageSize,pageIndex*pageSize),totals:records.length})},

@@ -1,5 +1,5 @@
-import process from 'node:process';
 import { readFile } from 'node:fs/promises';
+import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 import { expect, test } from '@playwright/test';
@@ -10,14 +10,32 @@ test('公共 CRUD 缩放后限制可用高度，分页跟随表格且保留固�
   const file = fileURLToPath(
     new URL('fixtures/crud-zoom-height.html', import.meta.url),
   );
-  const url = `${process.env.INTERFACE_SCALE_ORIGIN || 'http://127.0.0.1:15670'}/@fs${file}`;
+  const url = `${process.env.INTERFACE_SCALE_ORIGIN || 'http://127.0.0.1:15670'}/@fs${file}?longTable`;
   await page.route(url, async (route) =>
     route.fulfill({
       contentType: 'text/html',
       body: await readFile(file, 'utf8'),
     }),
   );
-  await page.addInitScript(() => localStorage.setItem('admin-interface-scale:crud-height', '4'));
+  await page.addInitScript(() =>
+    localStorage.setItem('admin-interface-scale:crud-height', '4'),
+  );
+  let showAllPageRows = false;
+  await page.route('**/UiSetting/use/resolve**', (route) =>
+    route.fulfill({
+      json: {
+        code: 0,
+        success: true,
+        data: {
+          id: 'fixture',
+          code: 'fixture',
+          valueContent: {
+            pageDisplay: { version: 1, list: { showAllPageRows } },
+          },
+        },
+      },
+    }),
+  );
   await page.goto(url);
   const section = page.locator('.vben-crud-list-section');
   const pagination = section.locator('.ant-pagination');
@@ -37,10 +55,32 @@ test('公共 CRUD 缩放后限制可用高度，分页跟随表格且保留固�
   });
   expect(initial.position).not.toBe('fixed');
   expect(initial.space).toBeGreaterThan(100);
+  const expectShortTable = async () => {
+    await expect
+      .poll(() => body.evaluate((el) => el.scrollHeight - el.clientHeight))
+      .toBeLessThanOrEqual(1);
+    await expect
+      .poll(() =>
+        pagination.evaluate((pager) => {
+          const tableBody = pager
+            .closest('.vben-crud-table')
+            ?.querySelector('.ant-table-body');
+          if (!tableBody) throw new Error('分页未关联表体');
+          const bottom = tableBody.getBoundingClientRect().bottom;
+          const zoom = Number(getComputedStyle(document.documentElement).zoom);
+          const gap = (pager.getBoundingClientRect().top - bottom) / zoom;
+          return Math.abs(
+            gap - Number.parseFloat(getComputedStyle(pager).marginTop),
+          );
+        }),
+      )
+      .toBeLessThanOrEqual(1);
+  };
+  await expectShortTable();
   await pagination.locator('.ant-select').click();
-  await page.getByText('20 / page', { exact: true }).last().click();
-  await expect(pagination).toContainText('1-20');
-  await expect(body.getByText('记录 20', { exact: true })).toBeAttached();
+  await page.getByText('50 / page', { exact: true }).last().click();
+  await expect(pagination).toContainText('1-50');
+  await expect(body.getByText('记录 50', { exact: true })).toBeAttached();
   // 切换每页条数后，Ant 会异步把表体滚回首行，先等待分页浮层收起。
   await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
   const maxHeights: number[] = [];
@@ -80,8 +120,8 @@ test('公共 CRUD 缩放后限制可用高度，分页跟随表格且保留固�
     const gap = () =>
       pagination.evaluate(
         (e) =>
-          e.closest('.vben-crud-table')!.getBoundingClientRect().bottom -
-          e.getBoundingClientRect().bottom,
+          (e.closest('.vben-crud-table')?.getBoundingClientRect().bottom ??
+            Infinity) - e.getBoundingClientRect().bottom,
       );
     await expect.poll(gap).toBeGreaterThanOrEqual(-1);
     await expect.poll(gap).toBeLessThan(Number(zoom));
@@ -119,10 +159,12 @@ test('公共 CRUD 缩放后限制可用高度，分页跟随表格且保留固�
     expect(info.scroll).toBeGreaterThan(info.height);
     const scale = Number(zoom);
     const sizes = await pagination.evaluate((element) => ({
-      root: parseFloat(getComputedStyle(document.documentElement).fontSize),
+      root: Number.parseFloat(
+        getComputedStyle(document.documentElement).fontSize,
+      ),
       zoom: getComputedStyle(document.documentElement).zoom,
-      font: parseFloat(getComputedStyle(element).fontSize),
-      margin: parseFloat(getComputedStyle(element).marginTop),
+      font: Number.parseFloat(getComputedStyle(element).fontSize),
+      margin: Number.parseFloat(getComputedStyle(element).marginTop),
     }));
     expect(Number(sizes.zoom)).toBe(scale);
     expect(sizes.root).toBeCloseTo(16, 1);
@@ -140,7 +182,7 @@ test('公共 CRUD 缩放后限制可用高度，分页跟随表格且保留固�
         }),
       )
       .toBeGreaterThan(0);
-    await expect(body.getByText('记录 20', { exact: true })).toBeInViewport();
+    await expect(body.getByText('记录 50', { exact: true })).toBeInViewport();
     const after = await pagination.boundingBox();
     if (!before || !after) throw new Error('分页不可见');
     expect(Math.abs(before.y - after.y)).toBeLessThanOrEqual(1);
@@ -160,10 +202,10 @@ test('公共 CRUD 缩放后限制可用高度，分页跟随表格且保留固�
     );
     if ([1, 1.8, 3.5, 4].includes(scale)) {
       await pagination.locator('.ant-pagination-item[title="2"]').click();
-      await expect(pagination).toContainText('21-25');
-      await expect(body.getByText('记录 25', { exact: true })).toBeInViewport();
+      await expect(pagination).toContainText('51-55');
+      await expect(body.getByText('记录 55', { exact: true })).toBeInViewport();
       await pagination.locator('.ant-pagination-item[title="1"]').click();
-      await expect(pagination).toContainText('1-20');
+      await expect(pagination).toContainText('1-50');
       await expect(body.getByText('记录 1', { exact: true })).toBeInViewport();
       console.log('PAGER', scale, '1 → 2 → 1');
     }
@@ -195,7 +237,7 @@ test('公共 CRUD 缩放后限制可用高度，分页跟随表格且保留固�
           font: getComputedStyle(element).fontSize,
           visible: rect.top >= 0 && rect.bottom <= window.innerHeight,
           pageScroll: window.scrollY,
-          tableScroll: element.closest('.vben-crud-table')!.scrollTop,
+          tableScroll: element.closest('.vben-crud-table')?.scrollTop,
         };
       }),
     )
@@ -207,7 +249,8 @@ test('公共 CRUD 缩放后限制可用高度，分页跟随表格且保留固�
       tableScroll: 0,
     });
   await pagination.locator('.ant-pagination-item[title="2"]').click();
-  await expect(pagination).toContainText('21-25');
+  await expect(pagination).toContainText('51-55');
+  await expectShortTable();
   const lastSection = await section.boundingBox();
   const lastPagination = await pagination.boundingBox();
   if (!lastSection || !lastPagination) throw new Error('末页分页不可见');
@@ -216,17 +259,16 @@ test('公共 CRUD 缩放后限制可用高度，分页跟随表格且保留固�
       lastSection.height -
       (lastPagination.y + lastPagination.height),
   ).toBeGreaterThan(400);
-  await page.evaluate(() => {
-    let component = (document.querySelector('.vben-crud-page') as any)
-      ?.__vueParentComponent;
-    while (component && component.type.__name !== 'dynamic-crud-page')
-      component = component.parent;
-    if (!component) throw new Error('CRUD 未挂载');
-    component.setupState.pageDisplayConfig.list.showAllPageRows = true;
-  });
+  // 按真实加载路径读取展示设置，避免直接修改组件内部计算结果。
+  showAllPageRows = true;
+  await page.reload();
   await expect(page.locator('.vben-crud-page')).toHaveClass(
     /vben-crud-page--all-page-rows/,
   );
+  await pagination.locator('.ant-select').click();
+  await page.getByText('50 / page', { exact: true }).last().click();
+  await expect(pagination).toContainText('1-50');
+  await expect(section.getByText('记录 50', { exact: true })).toBeAttached();
   const innerScroll = await section
     .locator('.ant-table-body')
     .evaluateAll((elements) =>

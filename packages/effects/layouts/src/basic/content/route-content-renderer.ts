@@ -3,22 +3,7 @@ import type { RouteLocationNormalizedLoadedGeneric } from 'vue-router';
 
 import { cloneVNode, defineComponent, h, isVNode, KeepAlive } from 'vue';
 
-type NameableComponent = Component & {
-  __name?: string;
-  name?: string;
-};
 type RouteViewComponent = Component | string | VNode;
-
-function getRouteComponentName(component: RouteViewComponent) {
-  const item = isVNode(component) ? component.type : component;
-
-  if (typeof item !== 'function' && typeof item !== 'object') {
-    return;
-  }
-
-  const nameableItem = item as NameableComponent;
-  return nameableItem.name || nameableItem.__name;
-}
 
 function transformRouteComponent(component: RouteViewComponent) {
   if (!component) {
@@ -31,24 +16,16 @@ function transformRouteComponent(component: RouteViewComponent) {
   return component;
 }
 
-// 同一组件可被多个路由复用；使用稳定包装对齐路由名，不改写原组件定义。
-const namedRouteWrappers = new WeakMap<object, Map<string, Component>>();
-
-function withRouteCacheName(vnode: VNode, routeName: string) {
+// 权限刷新可能重建组件。让 KeepAlive 的同一缓存键始终对应同一包装类型。
+function withRouteCacheName(
+  vnode: VNode,
+  routeName: string,
+  byName: Map<string, Component>,
+) {
   const type = vnode.type;
-  if (
-    !routeName ||
-    !type ||
-    (typeof type !== 'object' && typeof type !== 'function') ||
-    getRouteComponentName(type as Component) === routeName
-  )
+  if (!routeName || (typeof type !== 'object' && typeof type !== 'function'))
     return vnode;
 
-  let byName = namedRouteWrappers.get(type as object);
-  if (!byName) {
-    byName = new Map();
-    namedRouteWrappers.set(type as object, byName);
-  }
   let wrapper = byName.get(routeName);
   if (!wrapper) {
     wrapper = defineComponent({
@@ -62,7 +39,10 @@ function withRouteCacheName(vnode: VNode, routeName: string) {
     });
     byName.set(routeName, wrapper);
   }
-  return h(wrapper, { content: vnode, key: vnode.key });
+  return h(wrapper, {
+    content: vnode,
+    key: JSON.stringify([routeName, vnode.key]),
+  });
 }
 
 export const RouteContentRenderer = defineComponent({
@@ -94,6 +74,7 @@ export const RouteContentRenderer = defineComponent({
     },
   },
   setup(props) {
+    const wrappers = new Map<string, Component>();
     return () => {
       const component = transformRouteComponent(props.component);
 
@@ -106,7 +87,7 @@ export const RouteContentRenderer = defineComponent({
         : h(component as Component | string, { key: props.routeKey });
       const routeName = String(props.route.name || '');
       const routeView = props.keepAlive
-        ? withRouteCacheName(content, routeName)
+        ? withRouteCacheName(content, routeName, wrappers)
         : content;
 
       if (!props.keepAlive) {

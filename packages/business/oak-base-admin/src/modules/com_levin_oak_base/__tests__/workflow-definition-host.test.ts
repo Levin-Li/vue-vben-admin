@@ -18,6 +18,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import WorkflowDefinitionPage from '../views/workflow-definition/index.vue';
 
 const api = vi.hoisted(() => ({
+  waitForRefresh: vi.fn(),
   platformUser: false,
   denied: new Set<string>(),
   get: vi.fn(),
@@ -39,6 +40,10 @@ const api = vi.hoisted(() => ({
   saveDraft: vi.fn(),
   startSimulation: vi.fn(),
   publishAfterSimulation: vi.fn(),
+}));
+
+vi.mock('@levin/admin-framework/framework-commons/app/store', () => ({
+  useAuthStore: () => ({ captureSessionGuard: () => api.waitForRefresh }),
 }));
 
 vi.mock('../api/workflow-definition-service', () => ({
@@ -400,7 +405,7 @@ describe('流程设计宿主的版本恢复', () => {
     wrapper.unmount();
   });
 
-  it('保存新流程时由系统生成稳定键，不从表单索取技术标识', async () => {
+  async function submitNewWorkflow() {
     api.create.mockResolvedValue('new-definition');
     const wrapper = mountPage();
     await flushPromises();
@@ -422,7 +427,22 @@ describe('流程设计宿主的版本恢复', () => {
     await fillBinding(formModel);
     form.vm.$emit('finish', formModel);
     await flushPromises();
+    return wrapper;
+  }
 
+  it('定义已保存但权限刷新失败时不发送首次草稿写请求', async () => {
+    api.waitForRefresh.mockRejectedValueOnce(new Error('权限刷新失败'));
+    const wrapper = await submitNewWorkflow();
+    expect(api.createVersion).not.toHaveBeenCalled();
+    expect(message.error).toHaveBeenCalledWith(
+      expect.stringContaining('刷新列表后打开设计'),
+    );
+    wrapper.unmount();
+  });
+
+  it('保存新流程时由系统生成稳定键，不从表单索取技术标识', async () => {
+    const wrapper = await submitNewWorkflow();
+    expect(api.createVersion).toHaveBeenCalledTimes(1);
     expect(api.createVersion).toHaveBeenCalledWith({
       workflowDefinitionId: 'new-definition',
       versionNo: 1,

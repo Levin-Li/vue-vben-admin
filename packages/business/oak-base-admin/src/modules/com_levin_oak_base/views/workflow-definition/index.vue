@@ -18,6 +18,7 @@ import type { ManagedWorkflowVersion } from '../../api/workflow-definition-versi
 import { computed, onMounted, reactive, ref, toRaw, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
+import { useAuthStore } from '@levin/admin-framework/framework-commons/app/store';
 import { useRbacAccess } from '@levin/admin-framework/framework-commons/rbac-access';
 import { filterCrudLocalSelectOption } from '@levin/admin-framework/framework-commons/shared/crud-local-search';
 import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
@@ -884,6 +885,7 @@ async function create() {
     const suffix =
       globalThis.crypto?.randomUUID?.() ??
       `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    const waitForRefresh = useAuthStore().captureSessionGuard();
     const created = await workflowDefinitionService.createBound({
       name: form.name,
       businessEntityKey: form.businessEntityKey,
@@ -903,14 +905,19 @@ async function create() {
     createOpen.value = false;
     // 稳定定义已提交即保留恢复入口；首个草稿失败时不重复创建同名定义。
     selectedRecord.value = created;
-    designOpen.value = true;
     Object.assign(form, blankForm());
     currentDefinitionId.value = id;
     currentVersion.value = undefined;
     versions.value = [];
-    await loadDefinitions();
     let firstVersionId: string | undefined;
     try {
+      // 定义已提交，后续列表和版本写入必须等权限上下文恢复。
+      await waitForRefresh();
+      if (currentDefinitionId.value !== id) return;
+      designOpen.value = true;
+      await loadDefinitions();
+      await waitForRefresh();
+      if (!designOpen.value || currentDefinitionId.value !== id) return;
       const versionId = await workflowDefinitionVersionService.create({
         workflowDefinitionId: id,
         versionNo: 1,
@@ -937,7 +944,7 @@ async function create() {
     } catch (error_) {
       showError(
         new Error(
-          `${firstVersionId ? '草稿版本已创建，但打开失败。请重新选择版本 1 重试。' : '流程定义已创建，首个草稿创建失败。请点击“新建草稿版本”重试。'}${error_ instanceof Error ? error_.message : ''}`,
+          `${firstVersionId ? '草稿版本已创建，但打开失败。请重新选择版本 1 重试。' : '流程定义已创建，首个草稿创建失败。请刷新列表后打开设计，确认没有草稿再点击“新建草稿版本”。'}${error_ instanceof Error ? error_.message : ''}`,
         ),
       );
     }

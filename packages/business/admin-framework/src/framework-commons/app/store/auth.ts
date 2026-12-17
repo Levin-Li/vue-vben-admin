@@ -197,6 +197,18 @@ export const useAuthStore = defineStore('auth', () => {
     initializeFieldValueGrants(userStore.userInfo?.fieldValueGrants);
   }
 
+  /** 在首次请求前捕获身份，后续步骤不能转交给新登录的用户。 */
+  function captureSessionGuard() {
+    const token = accessStore.accessToken;
+    return async () => {
+      if (!token || logoutInFlight || accessStore.accessToken !== token)
+        throw new Error('登录身份已变化，请重新登录');
+      await revisions.whenReady(token);
+      if (logoutInFlight || accessStore.accessToken !== token)
+        throw new Error('登录身份已变化，请重新登录');
+    };
+  }
+
   function observePermissionRevision(token: string, revision: string) {
     if (logoutInFlight || !token || token !== accessStore.accessToken) return;
     return revisions.observe(token, revision);
@@ -346,6 +358,7 @@ export const useAuthStore = defineStore('auth', () => {
     authLogin,
     authLoginWithAccessToken,
     authLoginWithPasswordChallenge,
+    captureSessionGuard,
     ensureAccessCodesLoaded,
     fetchUserInfo,
     observePermissionRevision,

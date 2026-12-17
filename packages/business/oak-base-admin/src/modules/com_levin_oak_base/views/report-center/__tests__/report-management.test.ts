@@ -1,9 +1,22 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { reactive, ref } from 'vue';
-import { describe, expect, it, vi } from 'vitest';
-import { Modal } from 'ant-design-vue';
 
-const state = vi.hoisted(() => ({ capabilities: vi.fn(), duplicate: vi.fn(), push: vi.fn(), history: vi.fn(), rollbackPublished: vi.fn(), approveReview: vi.fn(), offline: vi.fn(), online: vi.fn(), getDraft: vi.fn(), generateMenu: vi.fn() }));
+import { message, Modal } from 'ant-design-vue';
+import { describe, expect, it, vi } from 'vitest';
+
+const state = vi.hoisted(() => ({
+  submitReview: vi.fn(),
+  capabilities: vi.fn(),
+  duplicate: vi.fn(),
+  push: vi.fn(),
+  history: vi.fn(),
+  rollbackPublished: vi.fn(),
+  approveReview: vi.fn(),
+  offline: vi.fn(),
+  online: vi.fn(),
+  getDraft: vi.fn(),
+  generateMenu: vi.fn(),
+}));
 const provideSummary = vi.hoisted(() => vi.fn());
 vi.mock('@levin/admin-framework/framework-commons/shared/page-user-org-summary', async (original) => ({
   ...(await original<typeof import('@levin/admin-framework/framework-commons/shared/page-user-org-summary')>()),
@@ -127,6 +140,36 @@ describe('报表标准管理页能力控制', () => {
       expect(state.getDraft).toHaveBeenCalledWith('report', 'tenant');
       expect(state.generateMenu).toHaveBeenCalledWith({ reportId: 'report', expectedLock: 3, expectedDefinitionVersion: 2, tenantId: 'tenant' });
     } finally { wrapper.unmount(); }
+  });
+  it('未绑定菜单时提示前置操作并阻止无效的审核提交', async () => {
+    resetReportTenantView();
+    state.capabilities.mockResolvedValue({
+      writeEnabled: true,
+      menuGenerationEnabled: true,
+    });
+    const warn = vi
+      .spyOn(message, 'warning')
+      .mockImplementation(() => undefined as never);
+    const wrapper = mount(Management, { global: { stubs } });
+    try {
+      await flushPromises();
+      const actions = wrapper.getComponent(crud).props('config').rowActions;
+      const submit = actions.find(
+        (item: { displayKey: string }) =>
+          item.displayKey === 'report:submit-review',
+      );
+      await submit.handler({
+        reportId: 'r',
+        menuBound: false,
+        optimisticLock: 1,
+        definitionVersion: 2,
+      });
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('生成菜单'));
+      expect(state.submitReview).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+      wrapper.unmount();
+    }
   });
   it('仅未绑定菜单的未发布草稿显示生成菜单', async () => {
     resetReportTenantView();

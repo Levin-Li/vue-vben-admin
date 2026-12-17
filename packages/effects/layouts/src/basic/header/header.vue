@@ -3,19 +3,19 @@ import type { PropType, VNodeChild } from 'vue';
 
 import { computed, defineComponent, ref, useSlots, watch } from 'vue';
 
-import { useElementSize, useEventListener } from '@vueuse/core';
-
 import { useRefresh } from '@vben/runtime/hooks';
 import { RotateCw } from '@vben/runtime/icons';
 import { $t } from '@vben/runtime/locales';
-import { preferences, usePreferences } from '@vben-core/foundation/preferences';
 import { useAccessStore, useUserStore } from '@vben/runtime/stores';
 
+import { preferences, usePreferences } from '@vben-core/foundation/preferences';
 import {
   VbenFullScreen,
   VbenIconButton,
   VbenTooltip,
 } from '@vben-core/ui/shadcn';
+
+import { useElementSize, useEventListener } from '@vueuse/core';
 
 import {
   GlobalSearch,
@@ -60,15 +60,38 @@ const showHeaderTopRight = computed(() => {
     slots['header-top-right'] || headerTopRightItems.value.length > 0,
   );
 });
-// 两个宽度均为布局像素，避免把全局 zoom 重复计入收纳判断。
+// 同一组控件始终只挂载一次，收纳时保留缩放选择器和扩展的状态。
+// ResizeObserver 返回布局像素，不再乘除根元素的 zoom。
 const centerArea = ref<HTMLElement>();
 const centerItems = ref<HTMLElement>();
+const rightItems = ref<HTMLElement>();
+const tools = ref<HTMLElement>();
+const quickActions = ref<HTMLElement[]>([]);
 const centerTrigger = ref<HTMLButtonElement>();
 const { width: available } = useElementSize(centerArea);
-const { width: required } = useElementSize(centerItems);
+const { width: centerWidth } = useElementSize(centerItems);
+const { width: rightWidth } = useElementSize(rightItems);
+const { width: toolsWidth } = useElementSize(tools);
+const { width: triggerWidth } = useElementSize(centerTrigger);
+const { width: quickWidth } = useElementSize(
+  computed(() => quickActions.value[0]),
+);
+// 菜单中快捷按钮横排，恢复到顶栏时只占一个与更多按钮等宽的图标位。
+const fixedWidth = computed(() => {
+  const expanded = triggerWidth.value
+    ? Math.max(0, quickWidth.value - triggerWidth.value)
+    : 0;
+  return rightWidth.value + toolsWidth.value - expanded;
+});
+const required = computed(() => centerWidth.value + fixedWidth.value);
 const compactCenter = computed(() => required.value > available.value + 0.5);
+const compactRight = computed(
+  () =>
+    compactCenter.value &&
+    fixedWidth.value + triggerWidth.value > available.value + 0.5,
+);
 const centerOpen = ref(false);
-watch(compactCenter, () => {
+watch([compactCenter, compactRight], () => {
   centerOpen.value = false;
 });
 useEventListener(
@@ -127,8 +150,9 @@ const quickActionSlots = computed(() => {
   return list;
 });
 
+const ACCOUNT_INDEX = REFERENCE_VALUE + 100;
 const rightSlots = computed(() => {
-  const list = [{ index: REFERENCE_VALUE + 100, name: 'user-dropdown' }];
+  const list = [{ index: ACCOUNT_INDEX, name: 'user-dropdown' }];
   if (preferences.widget.globalSearch) {
     list.push({
       index: REFERENCE_VALUE,
@@ -157,6 +181,14 @@ const rightSlots = computed(() => {
   });
   return list.toSorted((a, b) => a.index - b.index);
 });
+
+// 账号及排在它之后的自定义插槽始终留在顶栏。
+const actionSlots = computed(() =>
+  rightSlots.value.filter((slot) => slot.index < ACCOUNT_INDEX),
+);
+const accountSlots = computed(() =>
+  rightSlots.value.filter((slot) => slot.index >= ACCOUNT_INDEX),
+);
 
 const leftSlots = computed(() => {
   const list: Array<{ index: number; name: string }> = [];
@@ -218,10 +250,11 @@ const leftSlots = computed(() => {
       <slot name="menu"></slot>
     </div>
     <div
-      v-if="showHeaderTopCenter"
+      v-if="showHeaderTopCenter || showHeaderTopRight || actionSlots.length > 0"
       ref="centerArea"
-      class="header-center relative mx-1 flex h-full items-center justify-end"
-      :style="{ flexBasis: required + 'px' }"
+      class="header-center mx-1 flex h-full min-w-8 items-center justify-end"
+      :class="{ relative: !compactRight }"
+      :style="{ flexBasis: `${required}px` }"
       data-testid="header-top-center-extensions"
       @keydown.esc="closeCenter"
     >
@@ -237,27 +270,46 @@ const leftSlots = computed(() => {
         ⋯
       </button>
       <div
-        class="absolute right-0 flex h-full justify-end overflow-x-auto"
-        data-testid="header-center-content"
-        :class="
-          compactCenter
-            ? 'bg-popover top-full z-50 rounded-md border shadow-md'
-            : 'top-0'
-        "
-        :style="{
-          maxWidth: compactCenter
-            ? 'min(calc(var(--admin-interface-viewport-width, 100vw) * 0.45), 36rem)'
-            : '100%',
-        }"
-        :inert="compactCenter && !centerOpen"
-        :aria-hidden="compactCenter && !centerOpen"
+        :class="compactRight ? 'header-overflow right-0' : 'contents'"
+        :inert="compactRight && !centerOpen"
+        :aria-hidden="compactRight && !centerOpen"
       >
         <div
-          ref="centerItems"
-          class="flex h-full w-max shrink-0 items-center gap-2"
+          v-if="showHeaderTopCenter"
+          class="max-w-full overflow-x-auto"
+          data-testid="header-center-content"
+          :class="{
+            'header-overflow left-0': compactCenter && !compactRight,
+            'h-full': !compactCenter,
+          }"
+          :inert="compactCenter && !centerOpen"
+          :aria-hidden="compactCenter && !centerOpen"
         >
-          <slot name="header-top-center"></slot>
-          <template v-for="item in headerTopCenterItems" :key="item.id">
+          <div ref="centerItems" class="flex h-full w-max items-center gap-2">
+            <slot name="header-top-center"></slot>
+            <template v-for="item in headerTopCenterItems" :key="item.id">
+              <div class="flex h-full min-w-0 items-center" :class="item.class">
+                <component
+                  :is="item.component"
+                  v-if="item.component"
+                  v-bind="item.props"
+                />
+                <HeaderExtensionAreaRender
+                  v-else-if="item.render"
+                  :render="item.render"
+                />
+              </div>
+            </template>
+          </div>
+        </div>
+        <div
+          v-if="showHeaderTopRight"
+          ref="rightItems"
+          class="flex w-max shrink-0 items-center gap-2"
+          :class="compactRight ? 'max-w-full flex-wrap' : 'h-full'"
+        >
+          <slot name="header-top-right"></slot>
+          <template v-for="item in headerTopRightItems" :key="item.id">
             <div class="flex h-full min-w-0 items-center" :class="item.class">
               <component
                 :is="item.component"
@@ -271,128 +323,136 @@ const leftSlots = computed(() => {
             </div>
           </template>
         </div>
+        <div
+          ref="tools"
+          class="flex w-max shrink-0 items-center"
+          :class="{ 'h-full': !compactRight }"
+        >
+          <template v-for="slot in actionSlots" :key="slot.name">
+            <slot :name="slot.name">
+              <template v-if="slot.name === 'global-search'">
+                <GlobalSearch
+                  :enable-shortcut-key="globalSearchShortcutKey"
+                  :menus="accessStore.accessMenus"
+                  class="mr-1 hidden 2xl:mr-4 2xl:block"
+                />
+              </template>
+
+              <template v-else-if="slot.name === 'quick-actions'">
+                <div
+                  :aria-label="$t('ui.widgets.quickActions')"
+                  ref="quickActions"
+                  class="header-quick-actions"
+                  data-testid="header-quick-actions"
+                  role="group"
+                >
+                  <div class="header-quick-actions__list">
+                    <VbenTooltip
+                      v-if="quickActionSlots.includes('preferences')"
+                      side="left"
+                    >
+                      <template #trigger>
+                        <div class="header-quick-actions__item">
+                          <PreferencesButton />
+                        </div>
+                      </template>
+                      {{ $t('ui.widgets.interfaceSettings') }}
+                    </VbenTooltip>
+                    <VbenTooltip
+                      v-if="quickActionSlots.includes('theme-toggle')"
+                      side="left"
+                    >
+                      <template #trigger>
+                        <div class="header-quick-actions__item">
+                          <ThemeToggle class="mt-[0.125rem]" />
+                        </div>
+                      </template>
+                      {{ $t('ui.widgets.theme') }}
+                    </VbenTooltip>
+                    <VbenTooltip
+                      v-if="quickActionSlots.includes('language-toggle')"
+                      side="left"
+                    >
+                      <template #trigger>
+                        <div class="header-quick-actions__item">
+                          <LanguageToggle />
+                        </div>
+                      </template>
+                      {{ $t('ui.widgets.language') }}
+                    </VbenTooltip>
+                    <VbenTooltip
+                      v-if="quickActionSlots.includes('timezone')"
+                      side="left"
+                    >
+                      <template #trigger>
+                        <div class="header-quick-actions__item">
+                          <TimezoneButton class="mt-[0.125rem]" />
+                        </div>
+                      </template>
+                      {{ $t('ui.widgets.timezone.setTimezone') }}
+                    </VbenTooltip>
+                    <VbenTooltip
+                      v-if="quickActionSlots.includes('fullscreen')"
+                      side="left"
+                    >
+                      <template #trigger>
+                        <div class="header-quick-actions__item">
+                          <VbenFullScreen />
+                        </div>
+                      </template>
+                      {{ $t('ui.widgets.fullscreen') }}
+                    </VbenTooltip>
+                  </div>
+                </div>
+              </template>
+            </slot>
+          </template>
+        </div>
       </div>
     </div>
     <div
       class="relative z-20 flex h-full min-w-max shrink-0 items-center"
       data-testid="header-right-fixed-controls"
     >
-      <div
-        v-if="showHeaderTopRight"
-        class="mr-1 flex h-full min-w-0 items-center gap-2"
-      >
-        <slot name="header-top-right"></slot>
-        <template v-for="item in headerTopRightItems" :key="item.id">
-          <div class="flex h-full min-w-0 items-center" :class="item.class">
-            <component
-              :is="item.component"
-              v-if="item.component"
-              v-bind="item.props"
-            />
-            <HeaderExtensionAreaRender
-              v-else-if="item.render"
-              :render="item.render"
-            />
-          </div>
-        </template>
-      </div>
-      <template v-for="slot in rightSlots" :key="slot.name">
-        <slot :name="slot.name">
-          <template v-if="slot.name === 'global-search'">
-            <GlobalSearch
-              :enable-shortcut-key="globalSearchShortcutKey"
-              :menus="accessStore.accessMenus"
-              class="mr-1 hidden 2xl:mr-4 2xl:block"
-            />
-          </template>
-
-          <template v-else-if="slot.name === 'quick-actions'">
-            <div
-              :aria-label="$t('ui.widgets.quickActions')"
-              class="header-quick-actions"
-              data-testid="header-quick-actions"
-              role="group"
-            >
-              <div class="header-quick-actions__list">
-                <VbenTooltip
-                  v-if="quickActionSlots.includes('preferences')"
-                  side="left"
-                >
-                  <template #trigger>
-                    <div class="header-quick-actions__item">
-                      <PreferencesButton />
-                    </div>
-                  </template>
-                  {{ $t('ui.widgets.interfaceSettings') }}
-                </VbenTooltip>
-                <VbenTooltip
-                  v-if="quickActionSlots.includes('theme-toggle')"
-                  side="left"
-                >
-                  <template #trigger>
-                    <div class="header-quick-actions__item">
-                      <ThemeToggle class="mt-[0.125rem]" />
-                    </div>
-                  </template>
-                  {{ $t('ui.widgets.theme') }}
-                </VbenTooltip>
-                <VbenTooltip
-                  v-if="quickActionSlots.includes('language-toggle')"
-                  side="left"
-                >
-                  <template #trigger>
-                    <div class="header-quick-actions__item">
-                      <LanguageToggle />
-                    </div>
-                  </template>
-                  {{ $t('ui.widgets.language') }}
-                </VbenTooltip>
-                <VbenTooltip
-                  v-if="quickActionSlots.includes('timezone')"
-                  side="left"
-                >
-                  <template #trigger>
-                    <div class="header-quick-actions__item">
-                      <TimezoneButton class="mt-[0.125rem]" />
-                    </div>
-                  </template>
-                  {{ $t('ui.widgets.timezone.setTimezone') }}
-                </VbenTooltip>
-                <VbenTooltip
-                  v-if="quickActionSlots.includes('fullscreen')"
-                  side="left"
-                >
-                  <template #trigger>
-                    <div class="header-quick-actions__item">
-                      <VbenFullScreen />
-                    </div>
-                  </template>
-                  {{ $t('ui.widgets.fullscreen') }}
-                </VbenTooltip>
-              </div>
-            </div>
-          </template>
-        </slot>
-      </template>
+      <slot
+        v-for="slot in accountSlots"
+        :key="slot.name"
+        :name="slot.name"
+      ></slot>
     </div>
   </div>
 </template>
 
 <style scoped>
-/* 优先让出中间区域，至少为展开按钮留位。 */
 .header-center {
   flex-shrink: 10000;
-  min-width: 2rem;
 }
-.header-center > [aria-hidden='true'] {
+
+.header-overflow {
+  @apply bg-popover text-popover-foreground absolute top-full z-50 flex w-max max-w-full flex-col items-start gap-2 rounded-md border p-2 shadow-md;
+
+  max-height: calc(var(--admin-interface-viewport-height, 100vh) - 5rem);
+  overflow: auto;
+}
+
+.header-overflow.right-0 {
+  /* 可向左覆盖侧栏占位，给小屏的大字号选择器留出完整宽度。 */
+  max-width: calc(var(--admin-interface-viewport-width, 100vw) - 2.75rem);
+}
+
+.header-overflow[aria-hidden='true'] {
   visibility: hidden;
-}
-.header-center > .top-full {
-  justify-content: flex-start;
 }
 
 .layout-header-font-scale {
+  container-type: inline-size;
   font-size: var(--font-size-header-menu);
+}
+
+@container (max-width: 18rem) {
+  .layout-header-font-scale :deep(.user-dropdown-trigger__name) {
+    display: none;
+  }
 }
 
 /* 面包屑有独立字号，避免顶栏通用文字样式覆盖它。 */
@@ -417,6 +477,16 @@ const leftSlots = computed(() => {
 
 .menu-align-end {
   --menu-align: end;
+}
+
+.header-overflow .header-quick-actions {
+  width: auto;
+
+  .header-quick-actions__list {
+    position: static;
+    flex-direction: row;
+    overflow: visible;
+  }
 }
 
 .header-quick-actions {
