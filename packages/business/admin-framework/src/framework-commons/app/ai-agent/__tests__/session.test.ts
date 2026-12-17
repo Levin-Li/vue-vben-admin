@@ -187,3 +187,26 @@ it('网页和本机仅恢复同渠道的会话', async () => {
   local.value = false;
   expect(history.filtered.value.map((s) => s.title)).toEqual(['网页']);
 });
+
+it('会话改名和删除必须明确确认，取消或空白不修改', async () => {
+  const history = useHistory(
+    ref<AgentMessage[]>([{ role: 'User', content: '原名' }]),
+    ref([]),
+  );
+  await history.capture();
+  const id = history.current.value;
+  history.manage(id, 'rename');
+  history.editing.value!.title = ' ';
+  history.confirm();
+  expect(history.filtered.value[0]?.title).toBe('原名');
+  history.editing.value!.title = '新标题';
+  history.confirm();
+  expect(history.filtered.value[0]?.title).toBe('新标题');
+  history.manage(id, 'delete');
+  history.cancel();
+  history.confirm();
+  expect(history.filtered.value).toHaveLength(1);
+  history.manage(id, 'delete');
+  history.confirm();
+  expect(history.filtered.value).toHaveLength(0);
+});

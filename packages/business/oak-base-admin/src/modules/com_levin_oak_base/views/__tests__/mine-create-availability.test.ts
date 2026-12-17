@@ -63,3 +63,25 @@ describe('新增我的入口资格', () => {
     wrapper.unmount();
   });
 });
+
+it('缺少本人所属租户或组织时不请求建档资格', async () => {
+  const previous = state.userInfo;
+  const query = vi.fn(async () => true);
+  try {
+    state.userInfo = { id: 'platform', tenantId: '', orgId: '' };
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          const result = useMineCreateAvailability(() => true, query);
+          return () => h('span', String(result.available.value));
+        },
+      }),
+    );
+    await flushPromises();
+    expect(query).not.toHaveBeenCalled();
+    expect(wrapper.text()).toBe('false');
+    wrapper.unmount();
+  } finally {
+    state.userInfo = previous;
+  }
+});

@@ -59,6 +59,14 @@ export function useHistory(
   const current = ref('');
   const query = ref('');
   const expanded = ref(false);
+  const editing = ref<{
+    id: string;
+    action: 'delete' | 'rename';
+    title: string;
+  }>();
+  function cancel() {
+    editing.value = undefined;
+  }
   const syncing = ref(false);
   const warning = ref('');
   let controller = new AbortController();
@@ -84,6 +92,7 @@ export function useHistory(
       !channelSessions.value.some((item) => item.id === session.id)
     )
       return;
+    cancel();
     current.value = session?.id ?? '';
     messages.value = session ? [...session.messages] : [];
     traces.value = session ? [...session.traces] : [];
@@ -165,19 +174,34 @@ export function useHistory(
   function manage(id: string, action: 'delete' | 'pin' | 'rename') {
     const session = channelSessions.value.find((s) => s.id === id);
     if (!session || syncing.value) return;
-    if (action === 'delete') {
-      if (!window.confirm('删除这段会话和执行记录？')) return;
-      sessions.value = sessions.value.filter((s) => s.id !== id);
-      if (current.value === id) select(channelSessions.value[0]);
-    } else if (action === 'pin') session.pinned = !session.pinned;
-    else {
-      const title = window.prompt('会话名称', session.title)?.trim();
-      if (!title) return;
+    if (action !== 'pin') {
+      editing.value = { id, action, title: session.title };
+      return;
+    }
+    cancel();
+    session.pinned = !session.pinned;
+    void transfer(false);
+  }
+  function confirm() {
+    const edit = editing.value;
+    if (!edit || syncing.value) return;
+    const session = channelSessions.value.find((item) => item.id === edit.id);
+    if (!session) return;
+    if (edit.action === 'delete') {
+      sessions.value = sessions.value.filter((item) => item.id !== edit.id);
+      if (current.value === edit.id) select(channelSessions.value[0]);
+    } else {
+      const title = edit.title.trim();
+      if (!title || title.length > 64) return;
       session.title = redact(title).slice(0, 64);
     }
+    cancel();
     void transfer(false);
   }
   return {
+    cancel,
+    confirm,
+    editing,
     capture,
     channelSessions,
     current,

@@ -85,10 +85,10 @@ async function copy() {
 <style scoped>
 .issue {
   padding: 0.875rem;
-  border: 1px solid hsl(var(--border));
+  border: thin solid hsl(var(--border));
   border-radius: 0.625rem;
   background: hsl(var(--muted) / 60%);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
@@ -102,7 +102,7 @@ async function copy() {
   margin: 0.375rem 0;
 }
 .history {
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   line-height: 1.8;
   overflow-wrap: anywhere;
   margin-bottom: 0.5rem;

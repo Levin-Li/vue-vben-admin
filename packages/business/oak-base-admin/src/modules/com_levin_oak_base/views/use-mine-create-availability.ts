@@ -15,7 +15,9 @@ export function useMineCreateAvailability(
   async function refresh() {
     const request = ++generation;
     available.value = false;
-    if (!active || !permitted()) return;
+    // 本人建档要求登录主体本身具有租户和组织，不能使用平台用户在页面选择的租户替代。
+    const user = userStore.userInfo;
+    if (!active || !permitted() || !user?.tenantId || !user.orgId) return;
     try {
       const result = await query();
       if (active && request === generation) available.value = result === true;

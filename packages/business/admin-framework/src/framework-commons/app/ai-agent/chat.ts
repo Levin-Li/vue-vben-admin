@@ -536,13 +536,15 @@ export async function runAgentTurn(
           }
           totalRecords += result.count;
           totalLength += resultText.length;
-          sources.push(`${result.source} · ${result.count} 条`);
+          if (skill === page?.skill) {
+            if (!sources.includes(result.source)) sources.push(result.source);
+          } else sources.push(`${result.source} · ${result.count} 条`);
           completed = true;
           trace?.({
             ...entry,
             status: 'completed',
             source: result.source,
-            count: result.count,
+            count: skill === page?.skill ? undefined : result.count,
           });
           // 已发出的查询可能在停止后完成；记录事实后禁止再发起模型与下一项技能。
           abort?.throwIfAborted();

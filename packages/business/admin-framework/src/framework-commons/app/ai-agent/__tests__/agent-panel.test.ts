@@ -353,3 +353,36 @@ describe('网页AI助手状态', () => {
     expect(wrapper.text()).toContain('已停止后续处理');
   });
 });
+
+it('从会话更多菜单重命名，模型选择保持按需展开', async () => {
+  mocks.runTurn.mockResolvedValue({
+    message: { role: 'Assistant', content: '简短摘要' },
+  });
+  const wrapper = mount(AgentPanel, {
+    attachTo: document.body,
+    props: { accessToken: 'local-test', userId: 'tester' },
+  });
+  await flushPromises();
+  await wrapper.get('.agent-launcher').trigger('click');
+  expect(wrapper.get('.model-options').isVisible()).toBe(false);
+  await wrapper.get('[aria-label="模型与连接"]').trigger('click');
+  expect(wrapper.get('.model-options').isVisible()).toBe(true);
+  await submit(wrapper, '布局验收');
+  expect(wrapper.get('.model-options').isVisible()).toBe(false);
+  await wrapper.get('[aria-label="会话列表"]').trigger('click');
+  expect(wrapper.get('.session-list').classes()).toContain('revealed');
+  expect(wrapper.get('.thread.active small').text()).toBe('简短摘要');
+  expect(wrapper.find('.thread-options').exists()).toBe(false);
+  await wrapper.get('.thread-more').trigger('click');
+  await wrapper
+    .get('.thread-options')
+    .findAll('button')
+    .find((button) => button.text() === '重命名')!
+    .trigger('click');
+  await wrapper.get('[aria-label="会话名称"]').setValue('新标题');
+  await wrapper.get('[aria-label="会话名称"]').trigger('keydown.enter');
+  expect(wrapper.get('.thread-title').text()).toBe('新标题');
+  await wrapper.get('[aria-label="关闭会话列表"]').trigger('click');
+  expect(wrapper.get('.session-list').classes()).not.toContain('revealed');
+  wrapper.unmount();
+});

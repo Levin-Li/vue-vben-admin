@@ -170,6 +170,7 @@ const traces = ref<AgentExecutionTrace[]>([]);
 const history = useHistory(messages, traces, local);
 const {
   channelSessions,
+  editing,
   filtered,
   expanded,
   query,
@@ -178,6 +179,39 @@ const {
   current,
   sessions,
 } = history;
+watch([expanded, query, open], () => history.cancel());
+const menuId = ref('');
+const modelOpen = ref(false);
+const currentTitle = computed(
+  () =>
+    channelSessions.value.find((item) => item.id === current.value)?.title ??
+    '新会话',
+);
+const modelLabel = computed(() =>
+  local.value
+    ? ready.value
+      ? selected.value?.label || '本机 Codex'
+      : '本机 Codex · ' + latestStatus.value
+    : availableProviders.value.find(
+        (item) => item.providerCode === providerCode.value,
+      )?.providerName || '选择模型',
+);
+function closePanels() {
+  menuId.value = '';
+  modelOpen.value = false;
+  expanded.value = false;
+  history.cancel();
+}
+watch([open, expanded, query, current, local, busy], () => {
+  menuId.value = '';
+  history.cancel();
+});
+watch([open, busy], () => {
+  modelOpen.value = false;
+});
+watch([local, ready], () => {
+  if (local.value) modelOpen.value = false;
+});
 const shared = ref(false);
 const associated = computed(() => pageTitle(props.navigation));
 const plan = ref<string[]>([]);
@@ -366,6 +400,7 @@ async function send() {
   // 未取得可用配置时保留输入，避免发送空供应商并产生误导性的聊天错误。
   if (!pendingWrite.value && !canChat.value) return;
   expanded.value = false;
+  modelOpen.value = false;
   draft.value = '';
   messages.value.push({ content, role: 'User' });
   busy.value = true;
@@ -597,367 +632,543 @@ async function send() {
       AI助手
     </button>
 
-    <section v-else class="agent-panel" aria-label="AI助手">
+    <section
+      v-else
+      class="agent-panel"
+      aria-label="AI助手"
+      @keydown.esc="closePanels"
+    >
       <header class="agent-header">
-        <div>
-          <strong>AI助手</strong>
-          <small>业务处理与故障诊断</small>
-        </div>
         <div class="agent-actions">
-          <Tooltip v-if="configurationComponent" title="模型配置">
-            <button
-              type="button"
-              aria-label="模型配置"
-              @click="settingsOpen = true"
-            >
-              <IconifyIcon icon="lucide:settings" aria-hidden="true" />
-            </button>
-          </Tooltip>
-          <Tooltip title="收起 AI 助手">
-            <button type="button" aria-label="收起AI助手" @click="open = false">
-              <IconifyIcon icon="lucide:minus" aria-hidden="true" />
-            </button>
-          </Tooltip>
-        </div>
-      </header>
-
-      <div class="session-tools">
-        <button
-          type="button"
-          :disabled="busy || syncing || !!pendingWrite"
-          @click="expanded = !expanded"
-        >
-          会话 ({{ channelSessions.length }})
-        </button>
-        <button
-          type="button"
-          :disabled="busy || syncing || !!pendingWrite || sessions.length >= 30"
-          @click="switchSession()"
-        >
-          ＋ 新建
-        </button>
-        <label v-if="navigation"
-          ><input
-            v-model="shared"
-            type="checkbox"
-            :disabled="!!pendingWrite || (busy && !shared)"
-          />共享页面{{ associated ? ' · ' + associated : '' }}</label
-        >
-        <small v-if="syncing">同步中</small>
-      </div>
-      <div v-if="warning" class="session-tools" role="alert">
-        {{ warning }}
-        <button
-          type="button"
-          :disabled="busy || syncing || !!pendingWrite"
-          @click="history.transfer(true)"
-        >
-          重新加载
-        </button>
-      </div>
-      <div v-if="expanded" class="session-list">
-        <input
-          v-model="query"
-          type="search"
-          placeholder="搜索标题或消息"
-          aria-label="搜索会话"
-        />
-        <button
-          type="button"
-          :disabled="syncing"
-          @click="history.transfer(true)"
-        >
-          刷新
-        </button>
-        <div v-for="item in filtered" :key="item.id" class="session-tools">
           <button
             type="button"
-            :aria-current="current === item.id"
-            :disabled="syncing"
-            @click="switchSession(item.id)"
-          >
-            {{ item.title }}
-          </button>
-          <button
-            type="button"
-            :disabled="syncing"
-            @click="history.manage(item.id, 'pin')"
-          >
-            {{ item.pinned ? '取消置顶' : '置顶' }}
-          </button>
-          <button
-            type="button"
-            :disabled="syncing"
-            @click="history.manage(item.id, 'rename')"
-          >
-            重命名
-          </button>
-          <button
-            type="button"
-            :disabled="syncing"
-            @click="history.manage(item.id, 'delete')"
-          >
-            删除
-          </button>
-        </div>
-        <p v-if="!filtered.length">暂无匹配会话</p>
-      </div>
-      <!-- 供应商只是模型引擎选择，是否已配置由后端校验。 -->
-      <div class="agent-provider">
-        选择模型
-        <select
-          v-model="providerCode"
-          :disabled="busy || !!pendingWrite || providersLoading"
-          aria-label="选择模型"
-        >
-          <option value="">系统默认</option>
-          <option :value="localCode">本机 Codex</option>
-          <option v-if="providerUnavailable" :value="providerCode">
-            {{
-              agentProviderPreset(providerCode)?.name ?? providerCode
-            }}（不可用）
-          </option>
-          <option
-            v-for="item in availableProviders"
-            :key="item.providerCode"
-            :value="item.providerCode"
-          >
-            {{
-              agentProviderPreset(item.providerCode)?.name ?? item.providerName
-            }}
-          </option>
-        </select>
-        <template v-if="local && !ready">
-          <ConnectorDownload /><CopyLocalSkill />
-        </template>
-        <small v-if="!local && providerStatus">{{ providerStatus }}</small>
-      </div>
-      <div
-        v-if="local"
-        class="agent-provider local-provider"
-        :class="{ 'local-offline': !ready }"
-      >
-        <template v-if="ready">
-          <div class="local-model-row">
-            <select
-              v-model="model"
-              aria-label="本机模型"
-              :disabled="busy || connecting || !!pendingWrite"
-            >
-              <option v-for="item in models" :key="item.id" :value="item.id">
-                {{ item.label }}
-              </option>
-            </select>
-            <ConnectorDownload /><CopyLocalSkill
-              :model="model"
-              :effort="effort"
-            />
-          </div>
-          <select
-            v-model="effort"
-            aria-label="思考深度"
-            :disabled="busy || connecting || !!pendingWrite"
-          >
-            <option
-              v-for="level in selected?.efforts"
-              :key="level"
-              :value="level"
-            >
-              {{ effortNames[level] ?? level }}
-            </option>
-          </select>
-        </template>
-        <button
-          v-if="!connecting && (!automatic || ready)"
-          type="button"
-          class="text-primary"
-          :disabled="busy || !!pendingWrite"
-          @click="connect()"
-        >
-          {{ ready ? '刷新模型' : '重新连接' }}
-        </button>
-        <button
-          v-if="automatic || connecting || ready"
-          type="button"
-          :disabled="busy || !!pendingWrite"
-          @click="disconnect"
-        >
-          {{ ready ? '断开' : '停止连接' }}
-        </button>
-        <button
-          type="button"
-          class="address-button"
-          :disabled="busy || !!pendingWrite"
-          :aria-expanded="addressVisible"
-          title="连接地址"
-          aria-label="连接地址"
-          @click="
-            addressDraft = address;
-            addressWarning = '';
-            addressVisible = !addressVisible;
-          "
-        >
-          <IconifyIcon icon="lucide:network" aria-hidden="true" />
-        </button>
-        <small v-if="latestStatus" role="status">{{ latestStatus }}</small>
-      </div>
-
-      <form
-        v-if="local && addressVisible"
-        class="agent-provider local-address"
-        @submit.prevent="applyAddress"
-      >
-        <label for="connection-address">连接地址</label>
-        <input
-          id="connection-address"
-          v-model="addressDraft"
-          type="text"
-          maxlength="80"
-          :disabled="busy || !!pendingWrite"
-        />
-        <button
-          class="text-primary"
-          :disabled="busy || !!pendingWrite"
-          type="submit"
-        >
-          连接
-        </button>
-        <div class="address-help">
-          <span>{{
-            addressWarning || '其他电脑请粘贴连接助手复制的加密地址。'
-          }}</span>
-          <button
-            type="button"
-            class="text-primary"
-            @click="addressDraft = localAddress"
-          >
-            恢复本机
-          </button>
-        </div>
-      </form>
-      <div
-        ref="scrollArea"
-        class="agent-messages"
-        role="log"
-        @scroll="trackScroll"
-        aria-live="polite"
-      >
-        <p v-if="messages.length === 0 && !local" class="agent-hint">
-          告诉我你要查询或分析什么。我会通过已授权的系统技能获取数据。
-        </p>
-        <article
-          v-for="(item, index) in messages"
-          :key="index"
-          class="agent-message"
-          :class="item.role === 'User' ? 'from-user' : 'from-agent'"
-        >
-          <span class="agent-speaker">{{
-            item.role === 'User' ? '你' : 'AI助手'
-          }}</span>
-          <p>{{ item.content }}</p>
-          <button
-            v-if="item.action"
-            type="button"
-            class="text-primary"
-            @click="item.action.open()"
-          >
-            {{ item.action.label }}
-          </button>
-          <small v-if="item.source">数据来源：{{ item.source }}</small>
-        </article>
-        <article v-if="streamingText" class="agent-message from-agent">
-          <span class="agent-speaker">AI助手</span>
-          <p>{{ streamingText }}</p>
-        </article>
-        <LocalIssues
-          v-if="
-            local &&
-            connectionHistory.length > 0 &&
-            (messages.length === 0 ||
-              issues.length > 0 ||
-              waiting ||
-              connecting)
-          "
-          :history="connectionHistory"
-          :confirmation="waiting ? localStatus : ''"
-          :address="address"
-          :issues="issues"
-          :retry-at="retryAt"
-          :waiting="waiting"
-        />
-        <p v-if="busy" class="agent-progress" role="status">{{ progress }}</p>
-      </div>
-
-      <!-- 执行记录只展示技能元数据和来源，不显示参数、原始数据或模型凭据。 -->
-      <details v-if="plan.length" class="agent-traces" :open="busy">
-        <summary>执行计划 · {{ plan.length }} 步</summary>
-        <ol>
-          <li v-for="(step, index) in plan" :key="index">{{ step }}</li>
-        </ol>
-      </details>
-      <details v-if="traces.length > 0" class="agent-traces" :open="busy">
-        <summary>执行记录（{{ traces.length }}）</summary>
-        <ol>
-          <li v-for="entry in traces" :key="`${entry.id}:${entry.skill}`">
-            {{ reportSteps[entry.skill] ?? entry.source ?? entry.skill }} ·
-            {{
-              {
-                running: '执行中',
-                completed: '已完成',
-                failed: '未完成',
-                preview: '待确认',
-                stopped: '已停止',
-                uncertain: '结果待复查',
-              }[entry.status]
-            }}
-            <small v-if="entry.source">来源：{{ entry.source }}</small>
-            <small v-if="entry.count !== undefined">{{ entry.count }} 条</small>
-          </li>
-        </ol>
-      </details>
-      <button
-        v-if="retry && !busy"
-        type="button"
-        :disabled="syncing"
-        @click="
-          draft = retry;
-          send();
-        "
-      >
-        重试只读任务
-      </button>
-      <button
-        v-if="busy && !pendingWrite"
-        type="button"
-        @click="paused ? unpause() : (paused = true)"
-      >
-        {{ paused ? '继续任务' : '下一步前暂停' }}
-      </button>
-      <button v-if="busy" class="agent-stop" type="button" @click="stop">
-        停止当前任务
-      </button>
-
-      <form class="agent-compose" @submit.prevent="send">
-        <textarea
-          v-model="draft"
-          aria-label="输入任务"
-          maxlength="4000"
-          placeholder="例如：分析今天的后端异常"
-          rows="1"
-          @keydown.enter.exact="submitDraft"
-        ></textarea>
-        <Tooltip title="发送">
-          <button
-            aria-label="发送"
-            type="submit"
-            :disabled="
-              busy || syncing || !draft.trim() || (!pendingWrite && !canChat)
+            class="history-trigger"
+            aria-label="会话列表"
+            title="会话列表"
+            :aria-expanded="expanded"
+            @click="
+              expanded = !expanded;
+              modelOpen = false;
             "
           >
-            <IconifyIcon icon="lucide:send" aria-hidden="true" />
+            <IconifyIcon icon="lucide:panel-left" />
           </button>
-        </Tooltip>
-      </form>
+          <strong class="agent-title">AI助手</strong>
+          <span class="thread-title" :title="currentTitle">{{
+            currentTitle
+          }}</span>
+        </div>
+        <div class="agent-actions">
+          <label
+            v-if="navigation"
+            class="page-toggle"
+            :class="{ sharing: shared }"
+            :title="associated || '共享页面'"
+          >
+            <input
+              v-model="shared"
+              type="checkbox"
+              :disabled="!!pendingWrite || (busy && !shared)"
+              aria-label="共享页面"
+            />
+            <IconifyIcon
+              :icon="shared ? 'lucide:scan-eye' : 'lucide:monitor'"
+            />
+            <span>{{ shared ? associated || '共享中' : '共享页面' }}</span>
+          </label>
+          <button
+            type="button"
+            aria-label="新建会话"
+            title="新建会话"
+            :disabled="
+              busy || syncing || !!pendingWrite || sessions.length >= 30
+            "
+            @click="switchSession()"
+          >
+            <IconifyIcon icon="lucide:square-pen" />
+          </button>
+          <button
+            type="button"
+            aria-label="收起AI助手"
+            title="收起 AI 助手"
+            @click="open = false"
+          >
+            <IconifyIcon icon="lucide:minus" />
+          </button>
+        </div>
+      </header>
+      <div class="agent-workspace">
+        <button
+          v-if="expanded"
+          class="drawer-shade"
+          aria-label="关闭会话抽屉"
+          type="button"
+          @click="closePanels"
+        ></button>
+        <aside
+          class="session-list"
+          aria-label="会话历史"
+          :class="{ revealed: expanded }"
+        >
+          <div class="thread-head">
+            <b>会话</b><span>{{ channelSessions.length }}</span>
+            <button
+              type="button"
+              title="刷新"
+              aria-label="刷新会话"
+              :disabled="syncing || busy || !!pendingWrite"
+              @click="history.transfer(true)"
+            >
+              <IconifyIcon icon="lucide:refresh-cw" />
+            </button>
+            <button
+              type="button"
+              class="history-trigger"
+              aria-label="关闭会话列表"
+              @click="closePanels"
+            >
+              <IconifyIcon icon="lucide:x" />
+            </button>
+          </div>
+          <label class="thread-search"
+            ><IconifyIcon icon="lucide:search" /><input
+              type="search"
+              placeholder="搜索标题或消息"
+              aria-label="搜索会话"
+              v-model="query"
+          /></label>
+          <div class="thread-scroll">
+            <div
+              v-for="item in filtered"
+              :key="item.id"
+              class="thread"
+              :class="{ active: current === item.id }"
+            >
+              <template v-if="editing && editing.id === item.id">
+                <div class="thread-edit">
+                  <input
+                    v-if="editing.action === 'rename'"
+                    v-model="editing.title"
+                    aria-label="会话名称"
+                    maxlength="64"
+                    @keydown.enter.exact.prevent="
+                      !$event.isComposing && history.confirm()
+                    "
+                    @keydown.esc.stop="history.cancel()"
+                  />
+                  <span v-else>删除“{{ item.title }}”及执行记录？</span>
+                  <div class="thread-options">
+                    <button type="button" @click="history.cancel()">
+                      取消
+                    </button>
+                    <button
+                      type="button"
+                      :class="{ danger: editing.action === 'delete' }"
+                      :disabled="
+                        syncing ||
+                        busy ||
+                        (editing.action === 'rename' && !editing.title.trim())
+                      "
+                      @click="history.confirm()"
+                    >
+                      {{
+                        editing.action === 'rename' ? '保存名称' : '确认删除'
+                      }}
+                    </button>
+                  </div>
+                </div>
+              </template>
+              <template v-else>
+                <button
+                  type="button"
+                  class="thread-select"
+                  :title="item.title"
+                  :aria-label="item.title"
+                  :aria-current="current === item.id"
+                  :disabled="syncing || busy || !!pendingWrite"
+                  @click="switchSession(item.id)"
+                >
+                  <span
+                    ><IconifyIcon
+                      v-if="item.pinned"
+                      icon="lucide:pin"
+                      aria-label="已置顶"
+                    />{{ item.title }}</span
+                  >
+                  <small>{{
+                    item.messages
+                      .at(-1)
+                      ?.content.replace(/^模型回复（未调用系统技能）：\s*/, '')
+                      .slice(0, 90)
+                  }}</small>
+                </button>
+                <button
+                  type="button"
+                  class="thread-more"
+                  :aria-label="'更多操作 · ' + item.title"
+                  :aria-expanded="menuId === item.id"
+                  :disabled="syncing || busy || !!pendingWrite"
+                  @click="
+                    history.cancel();
+                    menuId = menuId === item.id ? '' : item.id;
+                  "
+                >
+                  <IconifyIcon icon="lucide:ellipsis" />
+                </button>
+                <div v-if="menuId === item.id" class="thread-options">
+                  <button
+                    type="button"
+                    @click="
+                      menuId = '';
+                      history.manage(item.id, 'pin');
+                    "
+                  >
+                    {{ item.pinned ? '取消置顶' : '置顶' }}
+                  </button>
+                  <button
+                    type="button"
+                    @click="
+                      menuId = '';
+                      history.manage(item.id, 'rename');
+                    "
+                  >
+                    重命名
+                  </button>
+                  <button
+                    type="button"
+                    class="danger"
+                    @click="
+                      menuId = '';
+                      history.manage(item.id, 'delete');
+                    "
+                  >
+                    删除
+                  </button>
+                </div>
+              </template>
+            </div>
+            <p v-if="!filtered.length" class="agent-hint">
+              {{ query ? '暂无匹配会话' : '发送消息后，会话将保存在这里。' }}
+            </p>
+          </div>
+        </aside>
+        <div class="agent-conversation">
+          <div v-if="warning" class="session-tools" role="alert">
+            {{ warning }}
+            <button
+              type="button"
+              :disabled="busy || syncing || !!pendingWrite"
+              @click="history.transfer(true)"
+            >
+              重新加载
+            </button>
+          </div>
+          <div
+            ref="scrollArea"
+            class="agent-messages"
+            role="log"
+            @scroll="trackScroll"
+            aria-live="polite"
+          >
+            <p
+              v-if="messages.length === 0 && (!local || ready)"
+              class="agent-hint"
+            >
+              告诉我你要查询或分析什么。我会通过已授权的系统技能获取数据。
+            </p>
+            <article
+              v-for="(item, index) in messages"
+              :key="index"
+              class="agent-message"
+              :class="item.role === 'User' ? 'from-user' : 'from-agent'"
+            >
+              <span class="agent-speaker">{{
+                item.role === 'User' ? '你' : 'AI助手'
+              }}</span>
+              <p>{{ item.content }}</p>
+              <button
+                v-if="item.action"
+                type="button"
+                class="text-primary"
+                @click="item.action.open()"
+              >
+                {{ item.action.label }}
+              </button>
+              <small v-if="item.source">数据来源：{{ item.source }}</small>
+            </article>
+            <article v-if="streamingText" class="agent-message from-agent">
+              <span class="agent-speaker">AI助手</span>
+              <p>{{ streamingText }}</p>
+            </article>
+            <LocalIssues
+              v-if="
+                local &&
+                connectionHistory.length > 0 &&
+                ((messages.length === 0 && !ready) ||
+                  issues.length > 0 ||
+                  waiting ||
+                  connecting)
+              "
+              :history="connectionHistory"
+              :confirmation="waiting ? localStatus : ''"
+              :address="address"
+              :issues="issues"
+              :retry-at="retryAt"
+              :waiting="waiting"
+            />
+            <p v-if="busy" class="agent-progress" role="status">
+              {{ progress }}
+            </p>
+          </div>
+
+          <!-- 执行记录只展示技能元数据和来源，不显示参数、原始数据或模型凭据。 -->
+          <details v-if="plan.length" class="agent-traces" :open="busy">
+            <summary>执行计划 · {{ plan.length }} 步</summary>
+            <ol>
+              <li v-for="(step, index) in plan" :key="index">{{ step }}</li>
+            </ol>
+          </details>
+          <details v-if="traces.length > 0" class="agent-traces" :open="busy">
+            <summary>执行记录（{{ traces.length }}）</summary>
+            <ol>
+              <li v-for="entry in traces" :key="`${entry.id}:${entry.skill}`">
+                {{ reportSteps[entry.skill] ?? entry.source ?? entry.skill }} ·
+                {{
+                  {
+                    running: '执行中',
+                    completed: '已完成',
+                    failed: '未完成',
+                    preview: '待确认',
+                    stopped: '已停止',
+                    uncertain: '结果待复查',
+                  }[entry.status]
+                }}
+                <small v-if="entry.source">来源：{{ entry.source }}</small>
+                <small v-if="entry.count !== undefined"
+                  >{{ entry.count }} 条</small
+                >
+              </li>
+            </ol>
+          </details>
+          <div v-if="busy || retry" class="run-buttons">
+            <button
+              v-if="retry && !busy"
+              type="button"
+              :disabled="syncing"
+              @click="
+                draft = retry;
+                send();
+              "
+            >
+              重试只读任务
+            </button>
+            <button
+              v-if="busy && !pendingWrite"
+              type="button"
+              @click="paused ? unpause() : (paused = true)"
+            >
+              {{ paused ? '继续任务' : '下一步前暂停' }}
+            </button>
+            <button v-if="busy" class="agent-stop" type="button" @click="stop">
+              停止当前任务
+            </button>
+          </div>
+          <div class="model-bar">
+            <button
+              type="button"
+              class="model-trigger"
+              aria-label="模型与连接"
+              :aria-expanded="modelOpen"
+              @click="modelOpen = !modelOpen"
+            >
+              <IconifyIcon icon="lucide:cpu" /><span>{{ modelLabel }}</span
+              ><small v-if="local && ready"
+                >· {{ effortNames[effort] ?? effort }}</small
+              ><IconifyIcon
+                :icon="modelOpen ? 'lucide:chevron-down' : 'lucide:chevron-up'"
+              />
+            </button>
+            <small v-if="syncing">同步中</small>
+            <Tooltip v-if="configurationComponent" title="模型配置">
+              <button
+                type="button"
+                aria-label="模型配置"
+                @click="settingsOpen = true"
+              >
+                <IconifyIcon icon="lucide:settings" aria-hidden="true" />
+              </button>
+            </Tooltip>
+          </div>
+          <div v-show="modelOpen" class="model-options">
+            <!-- 供应商只是模型引擎选择，是否已配置由后端校验。 -->
+            <div class="agent-provider">
+              选择模型
+              <select
+                v-model="providerCode"
+                :disabled="busy || !!pendingWrite || providersLoading"
+                aria-label="选择模型"
+              >
+                <option value="">系统默认</option>
+                <option :value="localCode">本机 Codex</option>
+                <option v-if="providerUnavailable" :value="providerCode">
+                  {{
+                    agentProviderPreset(providerCode)?.name ?? providerCode
+                  }}（不可用）
+                </option>
+                <option
+                  v-for="item in availableProviders"
+                  :key="item.providerCode"
+                  :value="item.providerCode"
+                >
+                  {{
+                    agentProviderPreset(item.providerCode)?.name ??
+                    item.providerName
+                  }}
+                </option>
+              </select>
+              <template v-if="local && !ready">
+                <ConnectorDownload /><CopyLocalSkill />
+              </template>
+              <small v-if="!local && providerStatus">{{
+                providerStatus
+              }}</small>
+            </div>
+            <div
+              v-if="local"
+              class="agent-provider local-provider"
+              :class="{ 'local-offline': !ready }"
+            >
+              <template v-if="ready">
+                <div class="local-model-row">
+                  <select
+                    v-model="model"
+                    aria-label="本机模型"
+                    :disabled="busy || connecting || !!pendingWrite"
+                  >
+                    <option
+                      v-for="item in models"
+                      :key="item.id"
+                      :value="item.id"
+                    >
+                      {{ item.label }}
+                    </option>
+                  </select>
+                  <ConnectorDownload /><CopyLocalSkill
+                    :model="model"
+                    :effort="effort"
+                  />
+                </div>
+                <select
+                  v-model="effort"
+                  aria-label="思考深度"
+                  :disabled="busy || connecting || !!pendingWrite"
+                >
+                  <option
+                    v-for="level in selected?.efforts"
+                    :key="level"
+                    :value="level"
+                  >
+                    {{ effortNames[level] ?? level }}
+                  </option>
+                </select>
+              </template>
+              <button
+                v-if="!connecting && (!automatic || ready)"
+                type="button"
+                class="text-primary"
+                :disabled="busy || !!pendingWrite"
+                @click="connect()"
+              >
+                {{ ready ? '刷新模型' : '重新连接' }}
+              </button>
+              <button
+                v-if="automatic || connecting || ready"
+                type="button"
+                :disabled="busy || !!pendingWrite"
+                @click="disconnect"
+              >
+                {{ ready ? '断开' : '停止连接' }}
+              </button>
+              <button
+                type="button"
+                class="address-button"
+                :disabled="busy || !!pendingWrite"
+                :aria-expanded="addressVisible"
+                title="连接地址"
+                aria-label="连接地址"
+                @click="
+                  addressDraft = address;
+                  addressWarning = '';
+                  addressVisible = !addressVisible;
+                "
+              >
+                <IconifyIcon icon="lucide:network" aria-hidden="true" />
+              </button>
+              <small v-if="latestStatus" role="status">{{
+                latestStatus
+              }}</small>
+            </div>
+
+            <form
+              v-if="local && addressVisible"
+              class="agent-provider local-address"
+              @submit.prevent="applyAddress"
+            >
+              <label for="connection-address">连接地址</label>
+              <input
+                id="connection-address"
+                v-model="addressDraft"
+                type="text"
+                maxlength="80"
+                :disabled="busy || !!pendingWrite"
+              />
+              <button
+                class="text-primary"
+                :disabled="busy || !!pendingWrite"
+                type="submit"
+              >
+                连接
+              </button>
+              <div class="address-help">
+                <span>{{
+                  addressWarning || '其他电脑请粘贴连接助手复制的加密地址。'
+                }}</span>
+                <button
+                  type="button"
+                  class="text-primary"
+                  @click="addressDraft = localAddress"
+                >
+                  恢复本机
+                </button>
+              </div>
+            </form>
+          </div>
+          <form class="agent-compose" @submit.prevent="send">
+            <textarea
+              v-model="draft"
+              aria-label="输入任务"
+              maxlength="4000"
+              placeholder="例如：分析今天的后端异常"
+              rows="1"
+              @keydown.enter.exact="submitDraft"
+            ></textarea>
+            <Tooltip title="发送">
+              <button
+                aria-label="发送"
+                type="submit"
+                :disabled="
+                  busy ||
+                  syncing ||
+                  !draft.trim() ||
+                  (!pendingWrite && !canChat)
+                "
+              >
+                <IconifyIcon icon="lucide:send" aria-hidden="true" />
+              </button>
+            </Tooltip>
+          </form>
+        </div>
+      </div>
     </section>
   </AgentFloatingWindow>
   <component
@@ -970,50 +1181,6 @@ async function send() {
 
 <style scoped>
 /* 悬浮入口与侧栏始终留在业务布局之上，不占用页面路由。 */
-.session-tools {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.35rem 0.8rem;
-  flex-wrap: wrap;
-  font-size: 0.8rem;
-  border-bottom: 1px solid hsl(var(--border));
-}
-.session-tools label {
-  margin-inline-start: auto;
-}
-.session-tools button,
-.session-list > button {
-  color: hsl(var(--primary));
-  cursor: pointer;
-}
-.session-tools button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.session-list {
-  max-height: 40%;
-  overflow: auto;
-  padding: 0.5rem;
-}
-.session-list input {
-  width: 75%;
-  border: 1px solid hsl(var(--border));
-  padding: 0.3rem;
-  margin-right: 0.5rem;
-}
-.session-list .session-tools button:first-child {
-  flex: 1;
-  min-width: 4rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-align: left;
-}
-.session-list button[aria-current='true'] {
-  font-weight: 700;
-  text-decoration: underline;
-}
 .agent-launcher {
   border: 0;
   border-radius: 62.4375rem;
@@ -1024,6 +1191,9 @@ async function send() {
   cursor: pointer;
 }
 .agent-panel {
+  container: assistant / inline-size;
+  font-size: 0.8125rem;
+  line-height: 1.5;
   display: flex;
   flex-direction: column;
   width: min(
@@ -1035,7 +1205,7 @@ async function send() {
     calc(var(--admin-interface-viewport-height, 100dvh) - 3rem)
   );
   overflow: hidden;
-  border: 1px solid hsl(var(--border));
+  border: thin solid hsl(var(--border));
   border-radius: 0.875rem;
   color: hsl(var(--foreground));
   background: hsl(var(--card));
@@ -1046,11 +1216,11 @@ async function send() {
   align-items: center;
   justify-content: space-between;
   padding: 0.75rem 0.875rem 0.75rem 2.75rem;
-  border-bottom: 1px solid hsl(var(--border));
+  border-bottom: thin solid hsl(var(--border));
 }
 .agent-header > div:first-child {
-  display: flex;
-  flex-direction: column;
+  min-width: 0;
+  flex: 1;
 }
 .agent-header small,
 .agent-message small {
@@ -1059,6 +1229,7 @@ async function send() {
 .agent-actions {
   display: flex;
   gap: 0.25rem;
+  align-items: center;
 }
 .agent-actions button {
   display: grid;
@@ -1066,7 +1237,7 @@ async function send() {
   width: 2rem;
   height: 2rem;
   padding: 0;
-  font-size: 1.125rem;
+  font-size: 1rem;
   color: hsl(var(--muted-foreground));
   background: transparent;
   border: 0;
@@ -1085,12 +1256,12 @@ async function send() {
   align-items: center;
   padding: 0.5rem 1rem;
   font-size: 0.75rem;
-  border-bottom: 1px solid hsl(var(--border));
+  border-bottom: thin solid hsl(var(--border));
 }
 .agent-provider select {
   min-width: 0;
   flex: 1;
-  border: 1px solid hsl(var(--border));
+  border: thin solid hsl(var(--border));
   border-radius: 0.375rem;
   padding: 0.25rem;
 }
@@ -1114,7 +1285,7 @@ async function send() {
   flex: 1;
   min-width: 0;
   background: transparent;
-  border: 1px solid hsl(var(--border));
+  border: thin solid hsl(var(--border));
   border-radius: 0.25rem;
   padding: 0.25rem;
 }
@@ -1180,17 +1351,17 @@ async function send() {
   overflow: auto;
   padding: 0.5rem 1rem;
   font-size: 0.75rem;
-  border-top: 1px solid hsl(var(--border));
+  border-top: thin solid hsl(var(--border));
 }
 .agent-traces small {
   display: block;
   color: hsl(var(--muted-foreground));
 }
 .agent-stop {
-  margin: 0.25rem 1rem;
+  margin: 0;
   color: hsl(var(--primary));
   background: hsl(var(--muted));
-  border: 1px solid hsl(var(--border));
+  border: thin solid hsl(var(--border));
   border-radius: 0.375rem;
   padding: 0.375rem;
   cursor: pointer;
@@ -1199,7 +1370,7 @@ async function send() {
   display: flex;
   gap: 0.5rem;
   padding: 0.75rem;
-  border-top: 1px solid hsl(var(--border));
+  border-top: thin solid hsl(var(--border));
 }
 .agent-provider select,
 .agent-compose textarea {
@@ -1215,17 +1386,17 @@ async function send() {
   max-height: 3.5rem;
   overflow-y: auto;
   line-height: 1.25rem;
-  font-size: 0.875rem;
-  border: 1px solid hsl(var(--border));
+  font-size: 0.8125rem;
+  border: thin solid hsl(var(--border));
   border-radius: 0.5rem;
-  padding: calc(0.5rem - 1px) 0.5rem;
+  padding: 0.4375rem 0.5rem;
 }
 .agent-compose button {
   display: grid;
   place-items: center;
   flex: 0 0 2.25rem;
   height: 2.25rem;
-  font-size: 1.125rem;
+  font-size: 1rem;
   white-space: nowrap;
   align-self: flex-end;
   border: 0;
@@ -1238,5 +1409,328 @@ async function send() {
 .agent-compose button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.agent-header {
+  flex: none;
+  gap: 0.375rem;
+  padding: 0.55rem 0.625rem 0.55rem 2.75rem;
+}
+.agent-title {
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+.thread-title {
+  border-inline-start: thin solid hsl(var(--border));
+  padding-inline-start: 0.625rem;
+  margin-inline-start: 0.375rem;
+  min-width: 0;
+  color: hsl(var(--muted-foreground));
+}
+.thread-title,
+.thread-select span,
+.thread-select small,
+.model-trigger span {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.agent-actions button,
+.thread-more,
+.thread-head button {
+  flex-shrink: 0;
+}
+.page-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  cursor: pointer;
+  border-radius: 1rem;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.75rem;
+  color: hsl(var(--muted-foreground));
+  background: hsl(var(--muted));
+  white-space: nowrap;
+}
+.page-toggle input {
+  position: absolute;
+  opacity: 0;
+  width: 1rem;
+  height: 1rem;
+  cursor: pointer;
+}
+.page-toggle:focus-within {
+  outline: thin solid hsl(var(--primary));
+}
+.page-toggle.sharing {
+  color: hsl(var(--primary));
+  background: hsl(var(--primary) / 10%);
+}
+.agent-workspace {
+  display: flex;
+  position: relative;
+  min-height: 0;
+  flex: 1;
+}
+.agent-conversation {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.session-list {
+  background: hsl(var(--card));
+  border-inline-end: thin solid hsl(var(--border));
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 0 0 15rem;
+  padding: 0.75rem;
+  gap: 0.65rem;
+}
+.thread-head,
+.model-bar,
+.thread-options,
+.run-buttons,
+.thread-search,
+.session-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+.thread-head b {
+  font-size: 0.875rem;
+}
+.thread-head span {
+  font-size: 0.75rem;
+  color: hsl(var(--muted-foreground));
+  margin-inline-end: auto;
+}
+.thread-head button,
+.thread-more,
+.model-bar button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: hsl(var(--muted-foreground));
+  border-radius: 0.375rem;
+  min-height: 1.75rem;
+  min-width: 1.75rem;
+}
+.thread-search,
+.thread-edit input {
+  border: thin solid hsl(var(--border));
+  border-radius: 0.5rem;
+  background: hsl(var(--background));
+  padding: 0.4rem 0.55rem;
+}
+.thread-search:focus-within {
+  border-color: hsl(var(--primary));
+}
+.thread-search input {
+  background: transparent;
+  outline: none;
+  min-width: 0;
+  flex: 1;
+}
+.thread-scroll {
+  overflow-y: auto;
+  min-height: 0;
+  flex: 1;
+}
+.thread {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.5rem 0.375rem 0.5rem 0.625rem;
+  border-radius: 0.5rem;
+  margin-bottom: 0.25rem;
+}
+.thread-select {
+  text-align: left;
+  min-width: 0;
+  line-height: 1.6;
+}
+.thread-select span {
+  font-weight: 500;
+}
+.thread-select small {
+  font-size: 0.75rem;
+  color: hsl(var(--muted-foreground));
+}
+.thread-select span :deep(svg) {
+  display: inline-block;
+  margin-right: 0.25rem;
+  vertical-align: middle;
+}
+.thread:hover,
+.thread-head button:hover,
+.model-bar button:hover,
+.thread-more:hover,
+.thread-options button:hover {
+  background: hsl(var(--muted));
+}
+.thread.active {
+  background: hsl(var(--primary) / 10%);
+  color: hsl(var(--primary));
+}
+.thread-options,
+.thread-edit {
+  grid-column: 1/-1;
+  overflow-wrap: anywhere;
+}
+.thread-edit input {
+  width: 100%;
+  color: hsl(var(--foreground));
+}
+.thread-options {
+  justify-content: flex-end;
+  font-size: 0.75rem;
+  gap: 0.125rem;
+  margin-top: 0.25rem;
+}
+.thread-options button {
+  padding: 0.25rem 0.375rem;
+  border-radius: 0.375rem;
+}
+.thread-options .danger {
+  color: hsl(var(--destructive));
+}
+.agent-panel button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.session-tools {
+  padding: 0.5rem 0.75rem;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.75rem;
+}
+.session-tools button {
+  color: hsl(var(--primary));
+  flex: none;
+}
+.agent-message {
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  background: transparent;
+  padding: 0.25rem 0;
+  margin-bottom: 0.75rem;
+}
+.agent-message.from-user {
+  padding: 0.5rem 0.75rem;
+  margin-left: auto;
+  width: fit-content;
+  max-width: 90%;
+  border-radius: 0.75rem 0.75rem 0.1875rem 0.75rem;
+}
+.from-user .agent-speaker {
+  display: none;
+}
+.agent-message small,
+.agent-traces small {
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+.agent-progress,
+.agent-traces,
+.run-buttons,
+.model-bar {
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+.agent-traces {
+  flex: 0 1 auto;
+  max-height: 18%;
+  padding: 0.375rem 0.875rem;
+}
+.agent-traces ol {
+  list-style: decimal;
+  padding-left: 1.125rem;
+  margin: 0.375rem 0;
+}
+.agent-traces summary {
+  cursor: pointer;
+}
+.run-buttons {
+  justify-content: flex-end;
+  padding: 0.375rem 0.75rem;
+}
+.run-buttons button {
+  padding: 0.25rem 0.5rem;
+  border: thin solid hsl(var(--border));
+  border-radius: 0.375rem;
+}
+.agent-conversation .agent-messages {
+  min-height: 3rem;
+  overflow: auto;
+  padding: 0.875rem;
+}
+.model-bar {
+  padding: 0.25rem 0.75rem;
+  border-top: thin solid hsl(var(--border));
+  color: hsl(var(--muted-foreground));
+}
+.model-bar .model-trigger {
+  justify-content: flex-start;
+  gap: 0.375rem;
+  min-width: 0;
+  padding: 0 0.375rem;
+  margin-right: auto;
+}
+.model-trigger small {
+  white-space: nowrap;
+  font-size: inherit;
+}
+.model-options {
+  max-height: 42%;
+  overflow: auto;
+  flex-shrink: 0;
+  background: hsl(var(--muted) / 28%);
+}
+.agent-compose {
+  padding: 0.25rem 0.75rem 0.875rem;
+  border: 0;
+}
+.drawer-shade,
+.agent-panel .history-trigger {
+  display: none;
+}
+@container assistant (width < 42rem) {
+  .agent-panel .history-trigger {
+    display: grid;
+    place-items: center;
+  }
+  .session-list {
+    display: none;
+  }
+  .session-list.revealed {
+    display: flex;
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: min(18rem, 90%);
+    z-index: 3;
+    box-shadow: 0.25rem 0 1.25rem hsl(var(--foreground) / 10%);
+  }
+  .drawer-shade {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background: hsl(var(--foreground) / 16%);
+  }
+}
+@container assistant (width < 24rem) {
+  .page-toggle span,
+  .agent-title {
+    display: none;
+  }
+  .thread-title {
+    border: none;
+    padding: 0;
+    margin: 0;
+  }
 }
 </style>

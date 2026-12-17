@@ -147,7 +147,7 @@ small {
   margin: 0.625rem 0;
 }
 .version {
-  border: 1px solid hsl(var(--border));
+  border: thin solid hsl(var(--border));
   width: 100%;
   padding: 0.6rem 0.875rem;
   margin: 0.5rem 0;
