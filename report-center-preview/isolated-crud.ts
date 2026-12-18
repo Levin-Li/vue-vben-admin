@@ -21,9 +21,9 @@ import { setReportTenantView } from '../packages/business/oak-base-admin/src/mod
 
 // 仅供源码仓库隔离测试使用；两条路由指向实际报表管理和设计页面。
 const router = createRouter({ history: createMemoryHistory(), routes: [
-  { path: '/clob/V1/ReportDefinitionManagement', component: ReportCenter },
+  { path: '/clob/V1/ReportDefinition', component: ReportCenter },
   { path: '/clob/V1/ReportDesigner', component: Designer },
-  { path: '/clob/V1/ReportSharedDatasetManagement', component: ReportSharedDataset },
+  { path: '/clob/V1/ReportDataset', component: ReportSharedDataset },
 ] });
 let simulateConcurrentUpdate = async () => {};
 const simulatedStatus = ref('模拟并发修改');
@@ -36,8 +36,8 @@ let loadGeneratedMenu = async () => {};
 const shell = defineComponent({ setup: () => () => h(ConfigProvider, null, () => h('div', [
   h(InterfaceScale, { userId: 'isolated-report' }),
   h('button', { onClick: () => router.push('/fixture/report-view') }, '打开测试报表'),
-  h('button', { onClick: () => router.push('/clob/V1/ReportDefinitionManagement') }, '返回测试管理'),
-  h('button', { onClick: () => router.push('/clob/V1/ReportSharedDatasetManagement') }, '共享数据集管理'),
+  h('button', { onClick: () => router.push('/clob/V1/ReportDefinition') }, '返回测试管理'),
+  h('button', { onClick: () => router.push('/clob/V1/ReportDataset') }, '共享数据集管理'),
   h('button', { onClick: () => setReportTenantView(true, true) }, '站点租户测试视角'),
   h('button', { onClick: () => void simulateConcurrentUpdate() }, simulatedStatus.value),
   externalPreviewId.value ? h('button', { onClick: () => router.push({ path: '/clob/V1/ReportDesigner', query: { reportId: externalPreviewId.value } }) }, '打开外部预览设计') : null,
@@ -105,7 +105,7 @@ void initPreferences({ namespace: 'report-real-crud-fixture' }).then(async () =>
     };
   }
   simulateConcurrentUpdate = async () => {
-    const base = '/isolated-api/com.levin.oak.base/V1/api/ReportDefinitionManagement/';
+    const base = '/isolated-api/com.levin.oak.base/V1/api/ReportDefinition/';
     const post = async (path: string, data: unknown) => {
       const response = await fetch(base + path, { method: 'POST', credentials: 'omit',
         headers: { 'Content-Type': 'application/json', [session.header]: session.token }, body: JSON.stringify(data) });
@@ -122,7 +122,11 @@ void initPreferences({ namespace: 'report-real-crud-fixture' }).then(async () =>
   router.addRoute({ path: '/fixture/report-view', component: ReportView,
     meta: { title: '隔离报表', fixedQuery: { reportId: session.reportId } } });
   const fixtureRequest = async (path: string, options: { method?: string; data?: unknown; params?: Record<string, unknown>; headers?: Record<string, string> } = {}) => {
-    if (!path.includes('/ReportDefinitionManagement/') && !path.includes('/ReportDefinition/')
+    // 隔离库不含个人设置表，仅模拟首次进入时没有已保存方案的列表。
+    if (path.endsWith('/UserPersonalSetting/list') && (!options.method || options.method === 'GET'))
+      return { items: [], totals: 0 };
+    if (!path.includes('/ReportDataset/') && !path.includes('/ReportDataSource/')
+      && !path.includes('/ReportDefinitionManagement/') && !path.includes('/ReportDefinition/')
       && !path.includes('/ReportSharedDatasetManagement/') && !path.includes('/ReportDataSourceManagement/')) return [];
     const query = new URLSearchParams();
     for (const [key, value] of Object.entries(options.params || {})) if (value != null) query.append(key, String(value));
@@ -151,7 +155,7 @@ void initPreferences({ namespace: 'report-real-crud-fixture' }).then(async () =>
   const access = useAccessStore(pinia);
   if (session.nonSuperAdmin) access.setAccessCodes(session.accessCodes || []);
   access.setAccessToken(session.token);
-  await router.push('/clob/V1/ReportDefinitionManagement');
+  await router.push('/clob/V1/ReportDefinition');
   await router.isReady();
   app.mount('#app');
 }).catch(() => {
