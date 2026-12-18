@@ -54,6 +54,9 @@ import {
   resolveSettingEditorKind,
 } from '../setting-for-tenant/setting-for-tenant';
 import SettingValueContentField from '../setting-value-content-field.vue';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 interface ServicePluginProvider {
   allowMultipleConfigurations?: boolean | null;
@@ -880,6 +883,7 @@ onMounted(() => {
       >
         <Form.Item label="服务插件" required>
           <Select
+            v-bind="selectViewport.select"
             v-if="!editingBasicItem"
             :loading="pluginsLoading"
             :options="pluginOptions"
@@ -901,6 +905,7 @@ onMounted(() => {
         </Form.Item>
         <Form.Item label="供应商" required>
           <Select
+            v-bind="selectViewport.select"
             v-if="!editingBasicItem"
             :disabled="!basicFormState.servicePluginId"
             :filter-option="filterServiceProviderOption"

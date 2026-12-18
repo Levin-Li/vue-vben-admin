@@ -15,6 +15,9 @@ import {
   normalizePayChannelDetailInfo,
   reconcilePayChannelProviderSelection,
 } from './pay-channel-provider';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const props = defineProps<{
   formState: Record<string, any>;
@@ -155,6 +158,7 @@ onMounted(() => {
 <template>
   <div class="space-y-3">
     <Select
+      v-bind="selectViewport.select"
       v-if="fieldMode === 'provider'"
       :disabled="!pluginConfigured || loading"
       :loading="loading"

@@ -77,6 +77,9 @@ import {
   validRobotConfigRef,
   workflowNotificationEvents,
 } from './config';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 // 路由维护只使用实际业务资源权限，不暴露通知事件或私有投递实体CRUD。
 const { hasPermission } = useRbacAccess();
@@ -1525,6 +1528,7 @@ onMounted(() => {
                   current.tenantName || current.tenantId || '平台'
                 }}</span>
                 <Select
+                  v-bind="selectViewport.select"
                   v-else
                   data-testid="route-form-tenant"
                   :disabled="formFieldDisabled('tenantId') || !canBrowseTenants"
@@ -1585,6 +1589,7 @@ onMounted(() => {
                 required
               >
                 <Select
+                  v-bind="selectViewport.select"
                   v-model:value="draft.eventName"
                   :disabled="formFieldDisabled('eventName')"
                   :options="workflowNotificationEvents"
@@ -1600,6 +1605,7 @@ onMounted(() => {
                 required
               >
                 <Select
+                  v-bind="selectViewport.select"
                   v-model:value="draft.channel"
                   :disabled="formFieldDisabled('channel')"
                   :options="channels"
@@ -1619,6 +1625,7 @@ onMounted(() => {
                 help="精确匹配所选流程；不选时匹配当前范围内的所有流程。"
               >
                 <Select
+                  v-bind="selectViewport.select"
                   data-testid="route-process"
                   :value="draft.processKey || undefined"
                   :options="definitionOptions"
@@ -1664,6 +1671,7 @@ onMounted(() => {
                 required
               >
                 <Select
+                  v-bind="selectViewport.select"
                   :value="robotGroupId || undefined"
                   :disabled="formFieldDisabled('targetConfig')"
                   :options="robotGroups"
@@ -1782,6 +1790,7 @@ onMounted(() => {
                     name="workflowDefinitionVersionId"
                   >
                     <Select
+                      v-bind="selectViewport.select"
                       data-testid="route-version"
                       :value="draft.workflowDefinitionVersionId || undefined"
                       :options="versionOptions"
@@ -1812,6 +1821,7 @@ onMounted(() => {
                     name="nodeKey"
                   >
                     <Select
+                      v-bind="selectViewport.select"
                       data-testid="route-node"
                       :value="draft.nodeKey || undefined"
                       :options="selectableNodes"

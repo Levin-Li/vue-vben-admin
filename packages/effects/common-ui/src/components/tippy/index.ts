@@ -16,6 +16,7 @@ import 'tippy.js/animations/scale.css';
 import 'tippy.js/animations/shift-toward.css';
 import 'tippy.js/animations/shift-away.css';
 import 'tippy.js/animations/perspective.css';
+import './arrow.css';
 
 const { isDark } = usePreferences();
 export type TippyProps = Partial<
@@ -34,6 +35,15 @@ export type TippyProps = Partial<
 export function initTippy(app: App<Element>, options?: DefaultProps) {
   setDefaultProps({
     allowHTML: true,
+    maxWidth:
+      'min(21.875rem, calc(var(--admin-interface-viewport-width, 100vw) - 1rem))',
+    // Popper 每次定位时重新计算，避免根字号改变后箭头与触发元素重叠。
+    offset: () => {
+      const root = Number.parseFloat(
+        getComputedStyle(document.documentElement).fontSize,
+      );
+      return [0, (root || 16) * 0.625];
+    },
     delay: [500, 200],
     theme: isDark.value ? '' : 'light',
     ...options,

@@ -12,6 +12,7 @@ export default defineConfig({
     'page-display-rem.spec.ts',
     'adaptive-controls.spec.ts',
     'ant-controls.spec.ts',
+    'vendor-runtime.spec.ts',
     'preferences-rem.spec.ts',
     'report-workflow-rem.spec.ts',
   ],

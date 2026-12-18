@@ -33,6 +33,9 @@ import WorkflowSimulationForm from './workflow-simulation-form.vue';
 import { validateStateGraph } from './workflow-state-graph';
 import WorkflowTaskDesigner from './workflow-task-designer.vue';
 import { validateTaskGraph } from './workflow-task-graph';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 type EditableGraph = WorkflowStateGraph | WorkflowTaskGraph;
 
@@ -729,6 +732,7 @@ async function run(
               <template v-if="definition.schemaVersion === 5">
                 <Form.Item label="试跑原状态">
                   <Select
+                    v-bind="selectViewport.select"
                     allow-clear
                     aria-label="试跑原状态"
                     :value="item.initialState"
@@ -742,6 +746,7 @@ async function run(
                 </Form.Item>
                 <Form.Item label="期望最终业务状态">
                   <Select
+                    v-bind="selectViewport.select"
                     allow-clear
                     aria-label="期望最终业务状态"
                     :value="item.expectState"
@@ -787,6 +792,7 @@ async function run(
               class="simulation-step"
             >
               <Select
+                v-bind="selectViewport.select"
                 :value="
                   step.action ||
                   (step.advanceMinutes === undefined ? 'event' : 'advance')
@@ -806,6 +812,7 @@ async function run(
                 @update:value="selectStep(index, stepIndex, $event)"
               />
               <Select
+                v-bind="selectViewport.select"
                 v-if="!step.action && step.advanceMinutes === undefined"
                 :value="step.event"
                 :disabled="!editable || busy"
@@ -857,6 +864,7 @@ async function run(
                 "
               />
               <Select
+                v-bind="selectViewport.select"
                 v-if="step.action"
                 :value="step.nodeId"
                 :disabled="!editable || busy"
@@ -867,6 +875,7 @@ async function run(
                 @update:value="setStepNode(index, stepIndex, $event)"
               />
               <Select
+                v-bind="selectViewport.select"
                 :value="step.expectNodeId"
                 :disabled="!editable || busy"
                 allow-clear

@@ -7,6 +7,9 @@ import { Alert, Select } from 'ant-design-vue';
 import { channelPartnerService } from '../../api/channel-partner-service';
 import { customerService } from '../../api/customer-service';
 import { supplierPartnerService } from '../../api/supplier-partner-service';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 type Kind = 'ChannelPartner' | 'Customer' | 'SupplierPartner';
 type Option = { label: string; value: string };
@@ -97,6 +100,7 @@ function handleScroll(event: Event) {
 <template>
   <div class="contract-counterparty-picker">
     <Select
+      v-bind="selectViewport.select"
       :disabled="disabled || !kind"
       :loading="loading"
       :options="options"

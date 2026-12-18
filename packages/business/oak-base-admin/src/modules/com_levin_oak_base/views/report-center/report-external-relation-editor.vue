@@ -7,6 +7,9 @@ import type { ReportDataset } from '../../api/report-definition-management-servi
 import type { ReportExternalMetadata } from '../../api/report-data-source-service';
 import { externalCatalog } from './report-external-catalog';
 import { addExternalRelation, replaceExternalKeys } from './report-external-relation';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const props = defineProps<{ dataset: ReportDataset; metadata: ReportExternalMetadata; disabled?: boolean }>();
 const leftSource = ref<string>(); const leftField = ref<string>(); const rightSource = ref<string>(); const rightField = ref<string>(); const mode = ref('INNER');
@@ -88,13 +91,13 @@ function add() {
       <div v-for="(edge, index) in edits" :key="edge.id" class="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label class="flex min-w-0 flex-col gap-1">
           <span>{{ index + 1 }}. {{ tableFor(edge.leftSource)?.name }}（左表）</span>
-          <Select :value="edge.leftField || undefined" :aria-label="`关联 ${index + 1} 左字段`" show-search
+          <Select v-bind="selectViewport.select" :value="edge.leftField || undefined" :aria-label="`关联 ${index + 1} 左字段`" show-search
             :filter-option="filterField" placeholder="请选择左表字段" :options="fieldOptions(edge.leftSource)"
             @change="(value) => edge.leftField = String(value)" />
         </label>
         <label class="flex min-w-0 flex-col gap-1">
           <span>{{ tableFor(edge.rightSource)?.name }}（右表）</span>
-          <Select :value="edge.rightField || undefined" :aria-label="`关联 ${index + 1} 右字段`" show-search
+          <Select v-bind="selectViewport.select" :value="edge.rightField || undefined" :aria-label="`关联 ${index + 1} 右字段`" show-search
             :filter-option="filterField" placeholder="请选择右表字段" :options="fieldOptions(edge.rightSource, true)"
             @change="(value) => edge.rightField = String(value)" />
         </label>
@@ -106,11 +109,11 @@ function add() {
       <option value="JOIN">关联明细</option><option value="SUMMARY">先汇总再关联</option>
       <option value="EXISTS">存在符合条件的记录</option><option value="NOT_EXISTS">不存在符合条件的记录</option>
     </select>
-    <Select show-search :filter-option="filterField" v-model:value="leftSource" :disabled="disabled || !resolved" aria-label="关联左表" class="w-40" placeholder="已连接表" :options="tableOptions(true)" @change="leftField = undefined" />
-    <Select show-search :filter-option="filterField" v-model:value="leftField" :disabled="disabled || !resolved || !leftSource" aria-label="关联左字段" class="w-40" placeholder="关联字段" :options="fieldOptions(leftSource)" />
-    <Select show-search :filter-option="filterField" v-model:value="rightSource" :disabled="disabled || !resolved" aria-label="关联右表" class="w-40" placeholder="待连接表" :options="tableOptions(false)" @change="rightField = undefined" />
-    <Select show-search :filter-option="filterField" v-model:value="rightField" :disabled="disabled || !resolved || !rightSource" aria-label="关联右字段" class="w-40" placeholder="关联字段" :options="fieldOptions(rightSource, true, strategy==='JOIN')" />
-    <Select v-model:value="mode" :disabled="disabled || !resolved" aria-label="关联方式" class="w-56" :options="[{ value: 'INNER', label: '只保留有关联数据的记录' }, { value: 'LEFT', label: '保留没有关联数据的记录' }]" />
+    <Select v-bind="selectViewport.select" show-search :filter-option="filterField" v-model:value="leftSource" :disabled="disabled || !resolved" aria-label="关联左表" class="w-40" placeholder="已连接表" :options="tableOptions(true)" @change="leftField = undefined" />
+    <Select v-bind="selectViewport.select" show-search :filter-option="filterField" v-model:value="leftField" :disabled="disabled || !resolved || !leftSource" aria-label="关联左字段" class="w-40" placeholder="关联字段" :options="fieldOptions(leftSource)" />
+    <Select v-bind="selectViewport.select" show-search :filter-option="filterField" v-model:value="rightSource" :disabled="disabled || !resolved" aria-label="关联右表" class="w-40" placeholder="待连接表" :options="tableOptions(false)" @change="rightField = undefined" />
+    <Select v-bind="selectViewport.select" show-search :filter-option="filterField" v-model:value="rightField" :disabled="disabled || !resolved || !rightSource" aria-label="关联右字段" class="w-40" placeholder="关联字段" :options="fieldOptions(rightSource, true, strategy==='JOIN')" />
+    <Select v-bind="selectViewport.select" v-model:value="mode" :disabled="disabled || !resolved" aria-label="关联方式" class="w-56" :options="[{ value: 'INNER', label: '只保留有关联数据的记录' }, { value: 'LEFT', label: '保留没有关联数据的记录' }]" />
     <Button :disabled="disabled || !resolved" @click="add">添加关联</Button>
   </div>
 </template>

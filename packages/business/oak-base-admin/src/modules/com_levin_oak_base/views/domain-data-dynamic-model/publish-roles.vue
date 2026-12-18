@@ -9,6 +9,9 @@ import ResourcePermissionDialog from '@levin/admin-framework/framework-commons/s
 import type { ResourcePermissionChanges } from '@levin/admin-framework/framework-commons/shared/resource-permission-types';
 import { roleService } from '../../api/role-service';
 import { notifyApiErrorOnce } from '@levin/admin-framework/framework-commons/app/api';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 const props = defineProps<{ title: string; modelKey: string }>();
 const permission = usePermission();
 const assignments = useAssignmentAccess(roleService, ['resources']);
@@ -94,6 +97,7 @@ async function saveTarget(changes: ResourcePermissionChanges) {
   </p>
   <div v-if="allowed" class="my-3 flex flex-wrap gap-2">
     <Select
+      v-bind="selectViewport.select"
       class="min-w-56 flex-1"
       placeholder="搜索可编辑的角色"
       show-search

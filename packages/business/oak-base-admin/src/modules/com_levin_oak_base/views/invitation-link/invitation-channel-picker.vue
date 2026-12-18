@@ -5,6 +5,9 @@ import { ref, watch } from 'vue';
 import { Select } from 'ant-design-vue';
 
 import { invitationLinkService } from '../../api/invitation-link-service';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const props = defineProps<{
   disabled?: boolean;
@@ -55,6 +58,7 @@ watch(
 
 <template>
   <Select
+    v-bind="selectViewport.select"
     :disabled="disabled"
     :filter-option="false"
     :loading="loading"

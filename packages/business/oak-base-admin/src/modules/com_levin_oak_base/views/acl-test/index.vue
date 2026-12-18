@@ -8,6 +8,9 @@ import { Alert, Button, Card, Input, Select } from 'ant-design-vue';
 import { aclTestService } from '../../api/acl-test-service';
 import { pageMeta } from './config';
 import { createAclSignatureHeaders } from './signature';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const body = ref('{\n  "message": "访问控制测试"\n}');
 const appId = ref('');
@@ -130,6 +133,7 @@ async function run(kind: AclTestKind) {
         <div>
           <label for="acl-sign-mode" class="mb-2 block">签名场景</label>
           <Select
+            v-bind="selectViewport.select"
             id="acl-sign-mode"
             v-model:value="signMode"
             class="w-full"

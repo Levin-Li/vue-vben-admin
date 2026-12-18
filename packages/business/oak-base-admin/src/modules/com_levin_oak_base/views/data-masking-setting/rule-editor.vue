@@ -18,6 +18,9 @@ import {
 
 import { dataMaskingSettingService } from '../../api/data-masking-setting-service';
 import { isLegacyMaskingRule } from './rules';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const props = defineProps<{
   disabled?: boolean;
@@ -183,6 +186,7 @@ onMounted(async () => {
       <!-- 一个配置可以包含多个实体，字段来自服务端验证过的实体目录。 -->
       <div class="entity-add-row">
         <Select
+          v-bind="selectViewport.select"
           v-model:value="entityToAdd"
           :disabled="disabled"
           :options="availableEntities"
@@ -265,6 +269,7 @@ onMounted(async () => {
                 :key="rule.fieldName"
               >
                 <Select
+                  v-bind="selectViewport.select"
                   class="rule-treatment"
                   :value="rule.treatment"
                   :disabled="disabled || field.configurable === false"
@@ -283,6 +288,7 @@ onMounted(async () => {
                 />
                 <template v-if="rule.treatment === 'REVERSIBLE_ID'">
                   <Select
+                    v-bind="selectViewport.select"
                     v-model:value="rule.binding"
                     class="rule-binding"
                     :disabled="disabled || field.configurable === false"

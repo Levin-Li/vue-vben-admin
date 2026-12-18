@@ -5,6 +5,9 @@ import { Select } from 'ant-design-vue';
 import ReportLogicEditor from './report-logic-editor.vue';
 import { periods, specialOperand } from './report-formula';
 import { manyValues, noValue, operators, validFixed, valueOptions } from './report-operators';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const props = defineProps<{ field: ReportDatasetField; source?: ReportSource; simpleOnly?: boolean; disabled?: boolean }>();
 const fields = computed(() => props.source?.fields ?? []);
@@ -115,7 +118,7 @@ function move<T>(list: T[], index: number, delta: number) {
             <select aria-label="分支操作符" :value="test.operator" @change="event => setOperator(test,(event.target as HTMLSelectElement).value as ReportDatasetFilter['operator'])">
               <option v-for="o in operators(metadata(test.name)?.type)" :key="o.value" :value="o.value">{{ o.label }}</option>
             </select>
-            <Select v-if="manyValues(test.operator)" :disabled="disabled" class="min-w-44" aria-label="分支多选值" :mode="valueOptions(metadata(test.name)) ? 'multiple' : 'tags'"
+            <Select v-bind="selectViewport.select" v-if="manyValues(test.operator)" :disabled="disabled" class="min-w-44" aria-label="分支多选值" :mode="valueOptions(metadata(test.name)) ? 'multiple' : 'tags'"
               :options="valueOptions(metadata(test.name))" v-model:value="test.literals" placeholder="输入后按回车" />
             <template v-else-if="!noValue(test.operator)">
               <select v-if="!['ORGANIZATION','ENUM'].includes(metadata(test.name)?.type??'') && ['EQ','NE','GE','GT','LT','LE'].includes(test.operator)"

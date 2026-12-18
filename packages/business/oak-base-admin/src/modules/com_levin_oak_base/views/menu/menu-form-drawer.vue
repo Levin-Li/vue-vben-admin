@@ -26,6 +26,9 @@ import { menuService } from '../../api/menu-service';
 import FixedQueryEditor from './fixed-query-editor.vue';
 import MenuIconPicker from './menu-icon-picker.vue';
 import { buildParentTreeOptions } from './menu-tree-utils';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const props = defineProps<{
   actionTypeOptions: SelectOption[];
@@ -328,6 +331,7 @@ function filterTreeNode(input: string, node: Record<string, any>) {
       >
         <Form.Item label="上级菜单">
           <TreeSelect
+            v-bind="selectViewport.tree"
             v-model:value="formState.parentId"
             allow-clear
             class="w-full"
@@ -346,6 +350,7 @@ function filterTreeNode(input: string, node: Record<string, any>) {
         </Form.Item>
         <Form.Item label="页面类型" required>
           <Select
+            v-bind="selectViewport.select"
             v-model:value="formState.pageType"
             :options="pageTypeSelectOptions"
             placeholder="请选择页面类型"
@@ -358,6 +363,7 @@ function filterTreeNode(input: string, node: Record<string, any>) {
           label="目标页面"
         >
           <Select
+            v-bind="selectViewport.select"
             :value="selectedPage?.value"
             :options="pageChoices"
             :filter-option="filterCrudLocalSelectOption"
@@ -372,6 +378,7 @@ function filterTreeNode(input: string, node: Record<string, any>) {
         </Form.Item>
         <Form.Item label="打开方式">
           <Select
+            v-bind="selectViewport.select"
             v-model:value="formState.actionType"
             :options="actionTypeSelectOptions"
             placeholder="请选择打开方式"

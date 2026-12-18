@@ -33,6 +33,9 @@ import { supportMailboxSettingService } from '../../api/support-mailbox-setting-
 import CrudPage from '../crud-page.vue';
 import SupportScopeSelector from '../support-scope-selector.vue';
 import { inboxPageCrudConfig } from './config';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 // 邮件正文与会话头只按授权详情读取，HTML 作为文本展示，不执行外部内容。
 const { hasPermission } = useRbacAccess();
@@ -337,6 +340,7 @@ watch(
     @ok="intake"
   >
     <Select
+      v-bind="selectViewport.select"
       v-model:value="ruleId"
       :options="ruleOptions"
       class="w-full"

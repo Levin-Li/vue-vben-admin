@@ -60,6 +60,9 @@ import {
   toPersistedLayoutItems,
   updateLayoutItemValue,
 } from './layout-tree';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 interface LayoutRecord {
   id: string;
@@ -1562,6 +1565,7 @@ function closeLayoutAdjuster() {
                       </span>
                     </Tooltip>
                     <Select
+                      v-bind="selectViewport.select"
                       class="w-40 shrink-0"
                       :filter-option="filterReplacePathOption"
                       :options="getReplacePathOptions()"

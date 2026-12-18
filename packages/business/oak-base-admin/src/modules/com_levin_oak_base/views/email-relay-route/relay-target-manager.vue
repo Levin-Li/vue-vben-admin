@@ -17,6 +17,9 @@ import {
 } from 'ant-design-vue';
 
 import { normalizeTargets } from './config';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const props = defineProps<{
   disabled?: boolean;
@@ -196,6 +199,7 @@ function handleSave() {
     >
       <Form.Item label="投递类型" required>
         <Select
+          v-bind="selectViewport.select"
           v-model:value="draft.type"
           :options="targetTypeOptions"
           placeholder="请选择投递类型"

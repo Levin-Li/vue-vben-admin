@@ -6,6 +6,9 @@ import { Button, Select } from 'ant-design-vue';
 import { channelPartnerService } from '../../api/channel-partner-service';
 import { loadChannelPartnerPage } from './channel-partner-options';
 import { loadChannelReferencePage } from './channel-partner-reference';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 type Option = { label: string; value: number | string };
 type PartnerSummary = {
@@ -157,6 +160,7 @@ onMounted(() => {
 <template>
   <div class="flex flex-col gap-2">
     <Select
+      v-bind="selectViewport.select"
       :value="modelValue"
       :disabled="disabled || (requireTenant && !tenantId)"
       :loading="loading"

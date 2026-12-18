@@ -16,6 +16,9 @@ import {
   resolveInterfaceScale,
   saveInterfaceScalePreference,
 } from './interface-scale';
+import { useSelectViewport } from '../shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const props = defineProps<{ userId?: unknown }>();
 const preference = ref<InterfaceScalePreference>({ mode: 'off', custom: '1' });
@@ -330,6 +333,7 @@ onBeforeUnmount(() => {
         </div>
       </template>
       <Select
+        v-bind="selectViewport.select"
         :value="preference.mode"
         aria-label="界面缩放模式"
         class="interface-scale-select"

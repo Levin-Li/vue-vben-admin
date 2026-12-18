@@ -40,6 +40,9 @@ import {
   buildQueueHandlerRoleQuery,
   isQueueHandlerRoleOption,
 } from './handler-options';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 // 组织选择只提供业务上下文，服务端仍独立验证范围和各操作权限。
 const { hasPermission } = useRbacAccess();
@@ -502,6 +505,7 @@ async function switchEnabled(record: QueueRecord) {
         <!-- 新增时选择租户及授权组织；编辑保留原归属。 -->
         <Form.Item v-if="platformUser" label="归属租户" required>
           <Select
+            v-bind="selectViewport.select"
             data-testid="form-tenant"
             :value="formTenantId"
             :disabled="Boolean(draft.id)"
@@ -582,6 +586,7 @@ async function switchEnabled(record: QueueRecord) {
         </Form.Item>
         <Form.Item label="可处理角色" name="handlerRoleCodes">
           <Select
+            v-bind="selectViewport.select"
             data-testid="queue-handler-roles"
             v-model:value="draft.handlerRoleCodes"
             mode="multiple"
@@ -598,6 +603,7 @@ async function switchEnabled(record: QueueRecord) {
           extra="不选时只受理未指定分类的工单；同一分类可由多个小组支持。"
         >
           <Select
+            v-bind="selectViewport.select"
             v-model:value="draft.supportedCategoryCodes"
             mode="multiple"
             :options="categoryOptions"

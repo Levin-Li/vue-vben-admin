@@ -41,6 +41,9 @@ import {
   isTenantAdminUser,
 } from './user-identity';
 import UserOrgSelector from './user-org-selector.vue';
+import { useSelectViewport } from './select-viewport';
+
+const selectViewport = useSelectViewport();
 
 type ScopeField =
   | 'deniedDomainScopeList'
@@ -1557,6 +1560,7 @@ watch(
                             "
                           />
                           <Select
+                            v-bind="selectViewport.select"
                             v-if="fixedOrgPresetStart(tab, item.value)"
                             :aria-label="`${item.label}子组织匹配模式`"
                             class="w-40"
@@ -1636,6 +1640,7 @@ watch(
                           "
                         />
                         <Select
+                          v-bind="selectViewport.select"
                           :aria-label="`${node.name}子组织匹配模式`"
                           class="w-40"
                           :disabled="
@@ -1725,6 +1730,7 @@ watch(
       <div>
         <div class="mb-1 text-sm font-medium">起点根组织</div>
         <TreeSelect
+          v-bind="selectViewport.tree"
           v-model:value="advancedOrgStart"
           allow-clear
           class="w-full"
@@ -1738,6 +1744,7 @@ watch(
       <div>
         <div class="mb-1 text-sm font-medium">子组织匹配模式</div>
         <Select
+          v-bind="selectViewport.select"
           v-model:value="advancedOrgMode"
           class="w-full"
           :disabled="advancedNoOrg"

@@ -590,7 +590,7 @@ describe('basic layout tenant site brand', () => {
       'utf8',
     );
 
-    expect(source).toContain(':width="676"');
+    expect(source).toContain(`:width="designModalWidth('42.25rem')"`);
   });
 
   it('only exposes frontend versions to a super administrator', async () => {

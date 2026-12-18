@@ -6,6 +6,9 @@ import { filterCrudLocalSelectOption } from '@levin/admin-framework/framework-co
 import { Alert, Button, Card, Form, Select } from 'ant-design-vue';
 
 import { oakBaseGet, oakBasePost } from '../../api/_module';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 type ScopeValues = {
   domainId?: string;
@@ -145,6 +148,7 @@ onMounted(loadOptions);
       >
         <Form.Item label="显式租户">
           <Select
+            v-bind="selectViewport.select"
             v-model:value="values.tenantId"
             allow-clear
             show-search
@@ -156,6 +160,7 @@ onMounted(loadOptions);
         </Form.Item>
         <Form.Item label="显式平台领域">
           <Select
+            v-bind="selectViewport.select"
             v-model:value="values.domainId"
             allow-clear
             show-search

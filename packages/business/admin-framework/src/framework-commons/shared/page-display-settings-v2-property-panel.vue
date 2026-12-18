@@ -33,6 +33,9 @@ import {
   canSortCrudTableField,
   isCrudTableFieldSortable,
 } from './crud-table-sort-eligibility';
+import { useSelectViewport } from './select-viewport';
+
+const selectViewport = useSelectViewport();
 
 // 第二版仅接收当前选中项；所有修改交给父级草稿，读取属性时不补写响应式对象。
 const props = defineProps<{
@@ -289,6 +292,7 @@ function scriptLabel(expression?: string) {
         </Form.Item>
         <Form.Item label="展示方式">
           <Select
+            v-bind="selectViewport.select"
             :value="field.inputDisplay"
             :options="inputOptions"
             aria-label="展示方式"
@@ -297,6 +301,7 @@ function scriptLabel(expression?: string) {
         </Form.Item>
         <Form.Item label="依赖显示项" class="page-display-v2-property-full-row">
           <Select
+            v-bind="selectViewport.select"
             :value="field.visibility?.dependsOn?.fieldKeys || emptyKeys"
             mode="multiple"
             :options="fieldOptions"
@@ -307,6 +312,7 @@ function scriptLabel(expression?: string) {
         </Form.Item>
         <Form.Item label="互斥项" class="page-display-v2-property-full-row">
           <Select
+            v-bind="selectViewport.select"
             :value="field.visibility?.exclusiveWith?.fieldKeys || emptyKeys"
             mode="multiple"
             :options="fieldOptions"
@@ -424,6 +430,7 @@ function scriptLabel(expression?: string) {
       <template v-if="kind === 'group'">
         <Form.Item label="组自动折叠行数">
           <Select
+            v-bind="selectViewport.select"
             :value="group.defaultExpandedRows"
             :options="expandedRowsOptions"
             aria-label="组自动折叠行数"
@@ -432,6 +439,7 @@ function scriptLabel(expression?: string) {
         </Form.Item>
         <Form.Item label="分组展示样式">
           <Select
+            v-bind="selectViewport.select"
             :value="group.displayStyle"
             :options="groupStyleOptions"
             aria-label="分组展示样式"
@@ -466,6 +474,7 @@ function scriptLabel(expression?: string) {
       <!-- 角色候选按需由父级加载，脚本工作台仅在用户点击时打开。 -->
       <Form.Item label="可见角色" class="page-display-v2-property-full-row">
         <Select
+          v-bind="selectViewport.select"
           :value="item.visibleRoleCodes || emptyKeys"
           mode="multiple"
           :loading="roleLoading"

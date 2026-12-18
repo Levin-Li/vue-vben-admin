@@ -6,6 +6,9 @@ import { Button, Input, message, Modal, Select } from 'ant-design-vue';
 
 import { electronicContractService } from '../../api/electronic-contract-service';
 import { useContractServiceScope } from './contract-service-scope';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const open = defineModel<boolean>('open', { default: false });
 const { tenant, org, revision } = useContractServiceScope();
@@ -229,6 +232,7 @@ watch([tenant, org, revision], () => {
       <label
         >应用环境
         <Select
+          v-bind="selectViewport.select"
           v-model:value="environment"
           :disabled="busy"
           :options="environmentOptions"

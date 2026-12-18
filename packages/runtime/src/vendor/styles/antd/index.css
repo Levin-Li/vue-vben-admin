@@ -193,3 +193,19 @@
     inset-inline-start: 0.25rem;
   }
 }
+
+/* 拖动热区随字号变化，列分隔线仍为 1px。 */
+.ant-table-wrapper .ant-table .ant-table-resize-handle {
+  right: -0.5rem;
+  width: 1rem;
+}
+
+.ant-table-wrapper .ant-table .ant-table-resize-handle-line {
+  margin-left: calc(0.5rem - 1px);
+}
+
+/* 虚拟列表的滚动条由组件写入内联宽度。滑块高度和位置由组件按滚动量计算。 */
+.ant-select-dropdown
+  :is(.rc-virtual-list-scrollbar, .ant-select-tree-list-scrollbar) {
+  width: 0.5rem !important;
+}

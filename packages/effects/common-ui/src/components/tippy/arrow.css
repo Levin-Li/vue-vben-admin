@@ -1,0 +1,25 @@
+/* Tippy 的三角形由边框绘制，边宽必须等于箭头容器的一半。 */
+.tippy-box[data-placement] > .tippy-arrow {
+  width: 1rem;
+  height: 1rem;
+}
+
+.tippy-box[data-placement^='top'] > .tippy-arrow::before {
+  bottom: -0.4375rem;
+  border-width: 0.5rem 0.5rem 0;
+}
+
+.tippy-box[data-placement^='bottom'] > .tippy-arrow::before {
+  top: -0.4375rem;
+  border-width: 0 0.5rem 0.5rem;
+}
+
+.tippy-box[data-placement^='left'] > .tippy-arrow::before {
+  right: -0.4375rem;
+  border-width: 0.5rem 0 0.5rem 0.5rem;
+}
+
+.tippy-box[data-placement^='right'] > .tippy-arrow::before {
+  left: -0.4375rem;
+  border-width: 0.5rem 0.5rem 0.5rem 0;
+}

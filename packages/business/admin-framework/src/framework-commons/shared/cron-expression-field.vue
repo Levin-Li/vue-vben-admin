@@ -8,6 +8,9 @@ import {
   DEFAULT_CONTENT_MODAL_BODY_STYLE,
   DEFAULT_CONTENT_MODAL_MAX_HEIGHT,
 } from './config-helpers';
+import { useSelectViewport } from './select-viewport';
+
+const selectViewport = useSelectViewport();
 
 type CronSegmentKey =
   | 'dayOfMonth'
@@ -442,6 +445,7 @@ watch(
             <div class="cron-editor-segment-control">
               <template v-if="draftSegments[segment.key].mode === 'fixed'">
                 <Select
+                  v-bind="selectViewport.select"
                   v-model:value="draftSegments[segment.key].value"
                   class="cron-editor-number-select"
                   :options="getSegmentValueOptions(segment)"
@@ -450,12 +454,14 @@ watch(
               <template v-else-if="draftSegments[segment.key].mode === 'interval'">
                 <span>从</span>
                 <Select
+                  v-bind="selectViewport.select"
                   v-model:value="draftSegments[segment.key].start"
                   class="cron-editor-number-select"
                   :options="getSegmentValueOptions(segment)"
                 />
                 <span>开始，每</span>
                 <Select
+                  v-bind="selectViewport.select"
                   v-model:value="draftSegments[segment.key].step"
                   class="cron-editor-number-select"
                   :options="getSegmentStepOptions(segment)"
@@ -465,12 +471,14 @@ watch(
               <template v-else-if="draftSegments[segment.key].mode === 'range'">
                 <span>从</span>
                 <Select
+                  v-bind="selectViewport.select"
                   v-model:value="draftSegments[segment.key].start"
                   class="cron-editor-number-select"
                   :options="getSegmentValueOptions(segment)"
                 />
                 <span>到</span>
                 <Select
+                  v-bind="selectViewport.select"
                   v-model:value="draftSegments[segment.key].end"
                   class="cron-editor-number-select"
                   :options="getSegmentValueOptions(segment)"
@@ -478,6 +486,7 @@ watch(
               </template>
               <template v-else-if="draftSegments[segment.key].mode === 'specific'">
                 <Select
+                  v-bind="selectViewport.select"
                   v-model:value="draftSegments[segment.key].values"
                   class="cron-editor-specific-select"
                   :max-tag-count="3"

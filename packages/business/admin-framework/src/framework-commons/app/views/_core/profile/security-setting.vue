@@ -23,6 +23,9 @@ import {
 import { useAuthStore } from '@levin/admin-framework/framework-commons/app/store';
 
 import { extractReturnedVerifyCode } from '../authentication/login-verify-type';
+import { useTableDesignPixels } from '../../../../shared/design-scale';
+
+const qrPixels = useTableDesignPixels();
 
 type VerifyCodeType = 'Email' | 'Sms';
 const VERIFY_CODE_COOLDOWN_SECONDS = 60;
@@ -512,7 +515,7 @@ onUnmounted(() => {
             <div
               class="border-border bg-muted/20 flex min-h-[13.75rem] items-center justify-center rounded-lg border border-dashed p-4"
             >
-              <QRCode v-if="mfaQrCode" :size="168" :value="mfaQrCode" />
+              <QRCode v-if="mfaQrCode" :size="qrPixels(168)" :value="mfaQrCode" />
               <div v-else class="text-muted-foreground text-center text-sm">
                 暂未加载 MFA 二维码
               </div>

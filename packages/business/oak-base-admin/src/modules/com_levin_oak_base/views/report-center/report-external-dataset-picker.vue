@@ -7,6 +7,9 @@ import type { ReportDatabaseType, ReportExternalMetadata } from '../../api/repor
 import QuickCreate from '../report-data-source/quick-create.vue';
 import { reportExternalDesignProvider } from './report-external-provider';
 import type { ReportExternalSourceProvider } from './report-external-provider';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const props = defineProps<{ open: boolean; allowCreate: boolean; contextKey: string; supportedTypes: ReportDatabaseType[]; provider?: ReportExternalSourceProvider;
   currentSourceId?: string; currentRoot?: string;
@@ -145,14 +148,14 @@ watch([() => props.open, () => props.currentSourceId, () => props.currentRoot, (
     <div class="space-y-3">
       <div class="flex items-center gap-2">
         <span>数据源</span>
-        <Select :value="selected" :loading="loading" class="min-w-0 flex-1" aria-label="外部数据源"
+        <Select v-bind="selectViewport.select" :value="selected" :loading="loading" class="min-w-0 flex-1" aria-label="外部数据源"
           show-search :filter-option="matchLabel" :options="sourceOptions" placeholder="搜索并选择数据源"
           @change="(value) => selectSource(String(value))" />
         <Button v-if="allowCreate" @click="openCreate">新增数据源</Button>
       </div>
       <div class="flex items-center gap-2">
         <span>主表</span>
-        <Select v-model:value="root" :disabled="!metadata" class="min-w-0 flex-1" aria-label="外部主表"
+        <Select v-bind="selectViewport.select" v-model:value="root" :disabled="!metadata" class="min-w-0 flex-1" aria-label="外部主表"
           show-search :filter-option="matchLabel" :options="tableOptions" placeholder="搜索表名或描述" />
       </div>
       <p v-if="notice && !root" role="status" class="text-muted-foreground">{{ notice }}</p>

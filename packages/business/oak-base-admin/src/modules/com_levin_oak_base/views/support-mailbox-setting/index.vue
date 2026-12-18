@@ -37,6 +37,9 @@ import {
 import SupportScopeSelector from '../support-scope-selector.vue';
 import SupportUserSelector from '../support-user-selector.vue';
 import { createSupportMailboxSettingCrudConfig } from './config';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 // 保存只提交受控配置对象；启停使用独立命令与读取时的版本。
 const { hasPermission } = useRbacAccess();
@@ -410,6 +413,7 @@ onMounted(async () => {
       <!-- 平台用户先选择租户，再选择其授权组织；编辑固定原归属。 -->
       <Form.Item v-if="platformUser" label="归属租户" required>
         <Select
+          v-bind="selectViewport.select"
           data-testid="form-tenant"
           :value="formTenantId"
           :disabled="Boolean(currentRecord)"
@@ -470,6 +474,7 @@ onMounted(async () => {
       </Form.Item>
       <Form.Item label="收件方式" required>
         <Select
+          v-bind="selectViewport.select"
           v-model:value="draft.inboundChannel"
           :disabled="!formScope"
           :options="channels"
@@ -481,6 +486,7 @@ onMounted(async () => {
         required
       >
         <Select
+          v-bind="selectViewport.select"
           v-if="draft.inboundChannel === 'LocalSmtp'"
           data-testid="mailbox-source"
           v-model:value="draft.mailDomainId"
@@ -492,6 +498,7 @@ onMounted(async () => {
           @focus="searchSources()"
         />
         <Select
+          v-bind="selectViewport.select"
           v-else
           data-testid="mailbox-source"
           v-model:value="draft.emailRelayRouteId"
@@ -509,6 +516,7 @@ onMounted(async () => {
         required
       >
         <Select
+          v-bind="selectViewport.select"
           v-model:value="draft.queueId"
           :disabled="!formScope"
           show-search
@@ -532,7 +540,7 @@ onMounted(async () => {
         />
       </Form.Item>
       <Form.Item label="默认优先级" required>
-        <Select v-model:value="draft.defaultPriority" :options="priorities" />
+        <Select v-bind="selectViewport.select" v-model:value="draft.defaultPriority" :options="priorities" />
       </Form.Item>
       <Form.Item label="回复邮件设置" class="md:col-span-2">
         <Input

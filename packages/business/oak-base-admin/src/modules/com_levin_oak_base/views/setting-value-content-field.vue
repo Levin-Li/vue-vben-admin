@@ -27,6 +27,9 @@ import {
   parseSettingValueForEditor,
   resolveSettingEditorKind,
 } from './setting-for-tenant/setting-for-tenant';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const props = defineProps<{
   disabled?: boolean;
@@ -171,6 +174,7 @@ watch(
   />
 
   <Select
+    v-bind="selectViewport.select"
     v-else-if="editorKind === 'select'"
     :disabled="disabled"
     :options="editorOptions"

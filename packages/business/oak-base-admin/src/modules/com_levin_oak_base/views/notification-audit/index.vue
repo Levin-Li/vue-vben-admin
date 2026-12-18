@@ -36,6 +36,9 @@ import { moduleFetchEnumOptions } from '../api-module';
 import SupportScopeSelector from '../support-scope-selector.vue';
 import { normalizeNotificationChannels } from '../workflow-notification-route/config';
 import { createNotificationAuditCrudConfig } from './config';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 // 审计只消费安全元数据；未知结果必须先核验，重试是独立操作。
 const { hasPermission } = useRbacAccess();
@@ -390,6 +393,7 @@ onMounted(async () => {
         </template>
         <Form.Item v-else label="重试原因" name="reason">
           <Select
+            v-bind="selectViewport.select"
             v-model:value="reason"
             class="w-full"
             :options="[

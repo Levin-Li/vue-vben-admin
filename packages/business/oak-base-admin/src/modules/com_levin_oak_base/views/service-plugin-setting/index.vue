@@ -40,6 +40,9 @@ import {
 import SettingValueContentField from '../setting-value-content-field.vue';
 import { servicePluginSettingPageCrudConfig } from './config';
 import { filterServicePluginOption } from './plugin-option-search';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 interface ServicePluginProvider {
   allowMultipleConfigurations?: boolean | null;
@@ -332,6 +335,7 @@ onMounted(() => {
     <CrudPage :config="guardedCrudConfig">
       <template #search-field-servicePluginId="{ searchState }">
         <Select
+          v-bind="selectViewport.select"
           :filter-option="filterServicePluginOption"
           :loading="pluginsLoading"
           :options="pluginOptions"
@@ -351,6 +355,7 @@ onMounted(() => {
 
       <template #form-field-servicePluginId="{ editingRecord, formState }">
         <Select
+          v-bind="selectViewport.select"
           :disabled="Boolean(editingRecord?.id)"
           :filter-option="filterServicePluginOption"
           :loading="pluginsLoading"
@@ -371,6 +376,7 @@ onMounted(() => {
 
       <template #search-field-servicePluginProviderCode="{ searchState }">
         <Select
+          v-bind="selectViewport.select"
           :disabled="!searchState.servicePluginId"
           :filter-option="filterServiceProviderOption"
           :options="getProviderOptions(searchState)"
@@ -388,6 +394,7 @@ onMounted(() => {
       >
         <div class="space-y-1">
           <Select
+            v-bind="selectViewport.select"
             :disabled="
               Boolean(editingRecord?.id) ||
               !modesReady ||

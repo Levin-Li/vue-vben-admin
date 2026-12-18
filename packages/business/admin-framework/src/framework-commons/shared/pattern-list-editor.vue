@@ -23,6 +23,9 @@ import {
   type PatternListOption,
   type PatternMatchMode,
 } from './pattern-list-utils';
+import { useSelectViewport } from './select-viewport';
+
+const selectViewport = useSelectViewport();
 
 defineOptions({
   name: 'PatternListEditor',
@@ -261,6 +264,7 @@ function updateTestValue(value: string) {
           class="pattern-list-editor__row pattern-list-editor__draft-row border-border flex min-h-10 items-center gap-2 border-b py-1.5 pr-1"
         >
           <AutoComplete
+            v-bind="selectViewport.select"
             v-model:value="draftValue"
             :disabled="disabled"
             :filter-option="false"

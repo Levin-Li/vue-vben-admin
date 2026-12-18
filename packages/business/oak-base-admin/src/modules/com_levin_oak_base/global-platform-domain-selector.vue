@@ -9,6 +9,9 @@ import { Select } from 'ant-design-vue';
 
 import { oakBaseGet } from './api/_module';
 import { loadDomainScopeOptions } from './domain-scope-options';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const SETTING_CODE = '全局平台领域选择器';
 const loading = ref(false);
@@ -59,6 +62,7 @@ onMounted(() => void loadSelector());
 
 <template>
   <Select
+    v-bind="selectViewport.select"
     v-if="visible"
     v-model:value="selectedDomainId"
     allow-clear

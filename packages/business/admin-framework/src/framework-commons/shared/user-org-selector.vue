@@ -37,6 +37,9 @@ import {
   normalizeUserSelectorRecord,
   toUserOrgTreeSelectNode,
 } from './user-org-selector-utils';
+import { useSelectViewport } from './select-viewport';
+
+const selectViewport = useSelectViewport();
 
 defineOptions({
   name: 'UserOrgSelector',
@@ -1186,6 +1189,7 @@ function handleInlineExpand(keys: Array<number | string>) {
   </div>
   <div v-else ref="selectorRoot" class="w-full">
   <TreeSelect
+    v-bind="selectViewport.tree"
     :allow-clear="allowClear"
     :disabled="disabled"
     :filter-tree-node="filterTreeNode"

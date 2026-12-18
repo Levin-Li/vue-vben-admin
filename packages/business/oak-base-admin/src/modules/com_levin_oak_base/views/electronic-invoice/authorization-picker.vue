@@ -4,6 +4,9 @@ import { onMounted, ref, watch } from 'vue';
 import { Button, Select } from 'ant-design-vue';
 
 import { electronicInvoiceProviderConnectionService } from '../../api/electronic-invoice-provider-connection-service';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const props = defineProps<{
   modelValue?: string;
@@ -65,6 +68,7 @@ onMounted(() => void loadPage(1));
 
 <template>
   <Select
+    v-bind="selectViewport.select"
     :value="modelValue"
     :loading="loading"
     :options="options"

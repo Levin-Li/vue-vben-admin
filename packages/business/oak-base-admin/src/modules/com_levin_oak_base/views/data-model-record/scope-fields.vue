@@ -14,6 +14,9 @@ import { filterCrudLocalSelectOption } from '@levin/admin-framework/framework-co
 import { Form, Select } from 'ant-design-vue';
 
 import { scopeFieldDescription } from './scope-field-description';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const props = defineProps<{
   compact?: boolean;
@@ -96,6 +99,7 @@ async function loadUsers(context: { orgId: string }) {
       @update:model-value="update"
     />
     <Select
+      v-bind="selectViewport.select"
       v-else
       :value="modelValue || undefined"
       :options="

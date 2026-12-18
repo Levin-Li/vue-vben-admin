@@ -8,6 +8,9 @@ import {
   loadIssuerRelationPage,
   loadIssuerSubjectPage,
 } from './issuer-partner-options';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 type Option = { label: string; value: number | string };
 type PartnerSummary = {
@@ -179,6 +182,7 @@ onMounted(() => {
 <template>
   <div class="flex flex-col gap-2">
     <Select
+      v-bind="selectViewport.select"
       :value="selectedSubjectId"
       :disabled="disabled"
       :filter-option="false"
@@ -216,6 +220,7 @@ onMounted(() => {
     </Button>
 
     <Select
+      v-bind="selectViewport.select"
       :value="modelValue"
       :disabled="disabled || selectedSubjectId === undefined"
       :loading="relationLoading"

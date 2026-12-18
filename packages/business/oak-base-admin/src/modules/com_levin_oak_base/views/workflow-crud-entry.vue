@@ -33,6 +33,9 @@ import {
   workflowCrudContracts,
   workflowCrudReference,
 } from './workflow-crud-resource';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 // 工作流适配只存在于业务包，公共 CRUD 与运行组件都不反向依赖业务模块。
 const props = defineProps<{
@@ -375,6 +378,7 @@ onBeforeUnmount(() => {
         <template v-if="!onlyChoice">
           <p>请选择要办的事项（第 {{ statePage }} 页）</p>
           <Select
+            v-bind="selectViewport.select"
             v-model:value="stateSelected"
             class="mb-4 w-full"
             show-search

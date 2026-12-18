@@ -21,6 +21,9 @@ import {
 } from 'ant-design-vue';
 
 import { paymentSimulationWorkbenchService } from '../../api/payment-simulation-workbench-service';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 type ProviderCode = 'BitPay' | 'CoinPayments' | 'NowPayments';
 
@@ -335,6 +338,7 @@ onMounted(loadWorkbenchStatus);
             >
               <Form.Item label="供应商">
                 <Select
+                  v-bind="selectViewport.select"
                   v-model:value="formState.providerCode"
                   :options="providerOptions"
                 />

@@ -46,6 +46,9 @@ import { moduleFetchEnumOptions } from '../api-module';
 import SupportScopeSelector from '../support-scope-selector.vue';
 import SupportUserSelector from '../support-user-selector.vue';
 import { createTicketCrudConfig } from './config';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 // 工单不提供通用新增/编辑；状态变化只提交真实业务命令与预期版本。
 const { hasPermission } = useRbacAccess();
@@ -896,6 +899,7 @@ watch(() => route.query.id, deepLink);
           </Form.Item>
           <Form.Item label="当前会话私有附件（最多二十件）">
             <Select
+              v-bind="selectViewport.select"
               v-model:value="attachmentIds"
               mode="multiple"
               :disabled="Boolean(frozenReply)"

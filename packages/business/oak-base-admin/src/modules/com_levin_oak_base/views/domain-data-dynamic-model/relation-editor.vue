@@ -10,6 +10,9 @@ import { dataModelService } from '../../api/data-model-service';
 import { buildEnumOptionsLoader, buildDictOptionsLoader } from '../api-module';
 import { isPeople, sources, newMatch } from '../data-model-record/relations';
 import RelationRule from './relation-rule.vue';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 const props = defineProps<{
   relation: Relation;
   fields: DataModelField[];
@@ -125,6 +128,7 @@ watch(
     >
       <Form.Item label="关联对象"
         ><Select
+          v-bind="selectViewport.select"
           :value="relation.target"
           :options="
             Object.entries(sources).map(([value, label]) => ({ label, value }))
@@ -140,6 +144,7 @@ watch(
       /></Form.Item>
       <Form.Item v-if="relation.target === 'MODEL'" label="选择动态对象"
         ><Select
+          v-bind="selectViewport.select"
           :value="relation.model"
           :options="models.map((m) => ({ label: m.title, value: m.key }))"
           placeholder="请选择已生效的对象"
@@ -154,7 +159,7 @@ watch(
           "
       /></Form.Item>
       <Form.Item v-if="!people" label="显示内容"
-        ><Select v-model:value="relation.label" :options="columns"
+        ><Select v-bind="selectViewport.select" v-model:value="relation.label" :options="columns"
       /></Form.Item>
       <Form.Item label="允许多选"
         ><Switch v-model:checked="relation.multiple"
@@ -168,6 +173,7 @@ watch(
           :label="t.label"
         >
           <Select
+            v-bind="selectViewport.select"
             v-model:value="relation[t.key]"
             allow-clear
             mode="multiple"

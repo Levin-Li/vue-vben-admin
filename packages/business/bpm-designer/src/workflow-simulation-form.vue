@@ -11,6 +11,9 @@ import {
   workflowTemporalInputValue,
   workflowTemporalLiteral,
 } from './workflow-temporal-input';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const props = withDefaults(
   defineProps<{
@@ -64,6 +67,7 @@ function booleanValue(key: string) {
       :help="missing(field.key) ? `请填写${field.title}` : field.description"
     >
       <Select
+        v-bind="selectViewport.select"
         v-if="field.options?.length"
         :value="modelValue[field.key] as WorkflowStateValue"
         :options="field.options"
@@ -73,6 +77,7 @@ function booleanValue(key: string) {
         @update:value="update(field.key, $event)"
       />
       <Select
+        v-bind="selectViewport.select"
         v-else-if="field.type === 'boolean'"
         :value="booleanValue(field.key)"
         :options="[
@@ -98,6 +103,7 @@ function booleanValue(key: string) {
         @update:value="update(field.key, $event)"
       />
       <Select
+        v-bind="selectViewport.select"
         v-else-if="field.type === 'stringSet'"
         mode="tags"
         :value="modelValue[field.key] as string[]"

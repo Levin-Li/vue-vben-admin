@@ -15,6 +15,9 @@ import {
   Tabs,
 } from 'ant-design-vue';
 import { sample } from './builder';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 const props = defineProps<{ model: DataModelDefinition }>();
 const tab = ref('LIST');
 const uses = computed(() => props.model.operationFields);
@@ -100,6 +103,7 @@ const row = computed(() =>
       :required="tab !== 'QUERY' && !f.nullable"
     >
       <Select
+        v-bind="selectViewport.select"
         v-if="f.relation || f.optionSource"
         :options="
           f.options?.length

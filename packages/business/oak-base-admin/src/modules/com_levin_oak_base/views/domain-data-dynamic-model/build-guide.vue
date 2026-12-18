@@ -17,6 +17,9 @@ import { notifyApiErrorOnce } from '@levin/admin-framework/framework-commons/app
 import { dataModelService } from '../../api/data-model-service';
 import { copyStructure, newModelKey, templateFields } from './builder';
 import PagePreview from './page-preview.vue';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const props = defineProps<{
   scopes: { label: string; value: DataModelScopeKind }[];
@@ -173,6 +176,7 @@ async function create() {
       />
       <Form.Item v-else label="从哪里开始"
         ><Select
+          v-bind="selectViewport.select"
           :value="template"
           :options="templates"
           @change="(v) => choose(String(v))"
@@ -185,6 +189,7 @@ async function create() {
       /></Form.Item>
       <Form.Item label="归属范围" required
         ><Select
+          v-bind="selectViewport.select"
           v-model:value="selected"
           :options="scopes"
           placeholder="请选择谁可以使用这份定义"

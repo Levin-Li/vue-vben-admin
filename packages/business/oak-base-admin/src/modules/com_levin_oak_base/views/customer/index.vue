@@ -32,6 +32,9 @@ import { ownershipFieldsReadOnlyOnEdit, ownershipSelectorFields, partnerOwnershi
 import OwnershipCreateSelector from '../partner/ownership-create-selector.vue';
 import ChannelPartnerPicker from './channel-partner-picker.vue';
 import { customerPageCrudConfig } from './config';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const userStore = useUserStore();
 const ownershipFields = ownershipSelectorFields(partnerOwnershipGroups);
@@ -145,6 +148,7 @@ function updateType(formState: Record<string, any>, type?: unknown) {
     </template>
     <template #form-field-type="{ disabled, formState }">
       <Select
+        v-bind="selectViewport.select"
         :disabled="disabled"
         :options="[
           { label: '直接客户', value: 'DirectCustomer' },

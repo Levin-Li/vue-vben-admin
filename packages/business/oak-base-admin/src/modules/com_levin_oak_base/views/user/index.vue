@@ -40,6 +40,9 @@ import ApprovalArrangements from './approval-arrangements.vue';
 import { userPageCrudConfig } from './config';
 import { canInputResetPassword } from './password-reset-field-access';
 import { canShowPasswordResetAction } from './password-reset-visibility';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const staffTarget = ref<string>();
 const pageKey = ref(0);
@@ -513,6 +516,7 @@ watch(dialogOpen, (open) => {
   >
     <div class="flex items-start gap-2">
       <Select
+        v-bind="selectViewport.select"
         v-model:value="roleFormState.roleList"
         allow-clear
         class="min-w-0 flex-1"

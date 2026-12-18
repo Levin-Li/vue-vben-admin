@@ -15,6 +15,9 @@ import {
   helpDocumentUrl,
 } from '../../help-center';
 import { renderHelpMarkdown } from '../../help-markdown';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 // 目录只做阅读用途筛选；静态文档的公开边界在构建登记时决定。
 const route = useRoute();
@@ -104,12 +107,14 @@ function followDocumentLink(event: MouseEvent) {
         />
         <div class="mt-3 grid gap-2">
           <Select
+            v-bind="selectViewport.select"
             v-model:value="audience"
             allow-clear
             :options="audienceOptions"
             placeholder="按读者筛选"
           />
           <Select
+            v-bind="selectViewport.select"
             v-model:value="moduleName"
             allow-clear
             :options="moduleOptions"

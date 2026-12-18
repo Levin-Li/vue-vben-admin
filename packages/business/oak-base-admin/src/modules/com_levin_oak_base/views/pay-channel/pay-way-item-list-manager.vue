@@ -30,6 +30,9 @@ import {
   FILE_STORAGE_SINGLE_UPLOAD_PATH,
   OAK_BASE_API_MODULE,
 } from '../api-module';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 export interface PayWayItemValue {
   currencyCode?: string;
@@ -368,6 +371,7 @@ onMounted(async () => {
         </Form.Item>
         <Form.Item label="支付唤起方式" required>
           <Select
+            v-bind="selectViewport.select"
             v-model:value="draft.payWay"
             :options="payWayOptions"
             placeholder="请选择支付唤起方式"
@@ -377,6 +381,7 @@ onMounted(async () => {
         </Form.Item>
         <Form.Item label="货币编码">
           <Select
+            v-bind="selectViewport.select"
             v-model:value="draft.currencyCode"
             allow-clear
             :options="currencyCodeOptions"

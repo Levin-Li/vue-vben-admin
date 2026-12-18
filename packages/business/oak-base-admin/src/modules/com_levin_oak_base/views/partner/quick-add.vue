@@ -41,6 +41,9 @@ import {
 } from '../legal-subject/subject-type-options';
 import { buildOrgAssignmentOptionsLoader } from '../org-assignment-options';
 import { changeQuickAddTenant, matchesQuickAddOrg } from './quick-add-scope';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const props = defineProps<{
   loadList: () => Promise<unknown> | unknown;
@@ -510,6 +513,7 @@ const channelTypes = [
       <div class="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
         <Form.Item v-if="platformUser" label="归属租户" required>
           <Select
+            v-bind="selectViewport.select"
             :value="form.tenantId"
             :loading="tenantLoading"
             :options="tenantOptions"
@@ -560,6 +564,7 @@ const channelTypes = [
       </Form.Item>
       <Form.Item v-if="candidates.length > 0" label="选择查询结果">
         <Select
+          v-bind="selectViewport.select"
           :value="candidateIndex"
           :loading="lookingUp"
           :options="
@@ -623,6 +628,7 @@ const channelTypes = [
             </span>
           </template>
           <Select
+            v-bind="selectViewport.select"
             v-model:value="form.subjectType"
             :options="subjectTypeOptions"
             :loading="subjectTypeLoading"
@@ -635,6 +641,7 @@ const channelTypes = [
           required
         >
           <Select
+            v-bind="selectViewport.select"
             v-model:value="form.supplierType"
             :disabled="Boolean(fixedSupplierType)"
             :options="supplierTypes"
@@ -648,6 +655,7 @@ const channelTypes = [
           required
         >
           <Select
+            v-bind="selectViewport.select"
             v-model:value="form.channelType"
             :options="channelTypes"
             placeholder="请选择"

@@ -7,6 +7,9 @@ import { IconifyIcon } from '@vben/runtime/icons';
 import { addParameter } from './report-design';
 import { acceptsParameter, bindDatasetParameter, boundPageParameter, datasetParameterChoices } from './report-filter-bindings';
 import { isReportTextContext, reportTextContextOptions } from './report-context-options';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const props = defineProps<{ design: ReportPageDesign; catalog: ReportSourceCatalog; catalogForDataset?: (dataset: ReportPageDesign['datasets'][number]) => ReportSourceCatalog; disabled?: boolean }>();
 function setFilterLayout(key: 'label' | 'direction' | 'flow' | 'queryMode', value: string) {
@@ -138,15 +141,15 @@ function remove(parameter: ReportParameter) {
 <template>
   <div class="filter-manager">
     <div class="filter-display-settings">
-      <span>查询方式</span><Select aria-label="默认查询方式" :value="design.filterLayout?.queryMode || 'AUTO'" :disabled="disabled" style="width:8.75rem" :options="[{label:'自动查询',value:'AUTO'},{label:'手动查询',value:'MANUAL'}]" @change="value=>setFilterLayout('queryMode',String(value))" />
-      <span>标题显示</span><Select :value="design.filterLayout?.label || 'TITLE'" :disabled="disabled" aria-label="筛选条件标题显示" style="width: 8.75rem" :options="[{ label: '显示标题', value: 'TITLE' }, { label: '输入框提示', value: 'PLACEHOLDER' }]" @change="(value) => setFilterLayout('label', String(value))" />
-      <span>标题布局</span><Select :value="design.filterLayout?.direction || 'VERTICAL'" :disabled="disabled || design.filterLayout?.label === 'PLACEHOLDER'" aria-label="筛选条件标题布局" style="width: 7.5rem" :options="[{ label: '上下排列', value: 'VERTICAL' }, { label: '左右排列', value: 'HORIZONTAL' }]" @change="(value) => setFilterLayout('direction', String(value))" />
-      <span>条件排列</span><Select :value="design.filterLayout?.flow || 'WRAP'" :disabled="disabled" aria-label="筛选条件排列方式" style="width: 7.5rem" :options="[{ label: '自动换行', value: 'WRAP' }, { label: '横向滚动', value: 'SCROLL' }]" @change="(value) => setFilterLayout('flow', String(value))" />
+      <span>查询方式</span><Select v-bind="selectViewport.select" aria-label="默认查询方式" :value="design.filterLayout?.queryMode || 'AUTO'" :disabled="disabled" style="width:8.75rem" :options="[{label:'自动查询',value:'AUTO'},{label:'手动查询',value:'MANUAL'}]" @change="value=>setFilterLayout('queryMode',String(value))" />
+      <span>标题显示</span><Select v-bind="selectViewport.select" :value="design.filterLayout?.label || 'TITLE'" :disabled="disabled" aria-label="筛选条件标题显示" style="width: 8.75rem" :options="[{ label: '显示标题', value: 'TITLE' }, { label: '输入框提示', value: 'PLACEHOLDER' }]" @change="(value) => setFilterLayout('label', String(value))" />
+      <span>标题布局</span><Select v-bind="selectViewport.select" :value="design.filterLayout?.direction || 'VERTICAL'" :disabled="disabled || design.filterLayout?.label === 'PLACEHOLDER'" aria-label="筛选条件标题布局" style="width: 7.5rem" :options="[{ label: '上下排列', value: 'VERTICAL' }, { label: '左右排列', value: 'HORIZONTAL' }]" @change="(value) => setFilterLayout('direction', String(value))" />
+      <span>条件排列</span><Select v-bind="selectViewport.select" :value="design.filterLayout?.flow || 'WRAP'" :disabled="disabled" aria-label="筛选条件排列方式" style="width: 7.5rem" :options="[{ label: '自动换行', value: 'WRAP' }, { label: '横向滚动', value: 'SCROLL' }]" @change="(value) => setFilterLayout('flow', String(value))" />
     </div>
     <div v-for="parameter in pageParameters" :key="parameter.key" :data-report-parameter="parameter.key" class="filter-item">
       <Input v-model:value="parameter.title" :disabled="disabled" :maxlength="128" aria-label="筛选条件名称" placeholder="筛选条件名称" />
       <span class="filter-type">{{ typeLabels[parameter.type] || parameter.type }}</span><label class="filter-required"><Switch v-model:checked="parameter.required" :disabled="disabled || parameter.type === 'TIME_GRAIN'" size="small" /> 必填</label><span class="filter-count">已绑定 {{ count(parameter) }} 个参数</span>
-      <Select v-if="defaultOptions(parameter.type).length" :value="parameter.defaultContext || ''" :disabled="disabled" size="small" aria-label="筛选条件默认值" :options="defaultOptions(parameter.type)" @change="(value) => setDefault(parameter, String(value))" />
+      <Select v-bind="selectViewport.select" v-if="defaultOptions(parameter.type).length" :value="parameter.defaultContext || ''" :disabled="disabled" size="small" aria-label="筛选条件默认值" :options="defaultOptions(parameter.type)" @change="(value) => setDefault(parameter, String(value))" />
       <div class="filter-actions"><Button size="small" :disabled="disabled" @click="openBinding(parameter)">绑定</Button>
       <Popconfirm title="删除后将解除组件绑定，确定删除？" :disabled="disabled || !isBound(parameter)" @confirm="remove(parameter)"><Tooltip title="删除"><Button danger type="text" size="small" :disabled="disabled" :aria-label="`删除${parameter.title || '筛选条件'}`" @click="!isBound(parameter) && remove(parameter)"><IconifyIcon icon="lucide:trash-2" aria-hidden="true" /></Button></Tooltip></Popconfirm></div>
     </div>

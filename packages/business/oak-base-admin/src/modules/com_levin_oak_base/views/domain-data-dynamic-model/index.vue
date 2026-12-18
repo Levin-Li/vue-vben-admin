@@ -72,6 +72,9 @@ import RelationEditor from './relation-editor.vue';
 import { checkRule, validLinks, sources } from '../data-model-record/relations';
 import { addOption } from './builder';
 import OperationsManager from './operations-manager.vue';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const BuildGuide = defineAsyncComponent(() => import('./build-guide.vue'));
 const PagePreview = defineAsyncComponent(() => import('./page-preview.vue'));
@@ -1104,6 +1107,7 @@ watch(metadataContext, () => {
         <div class="flex items-center gap-2">
           <span>字段来源</span>
           <Select
+            v-bind="selectViewport.select"
             v-model:value="fieldSourceFilter"
             class="w-44"
             :options="[
@@ -1216,6 +1220,7 @@ watch(metadataContext, () => {
         </Form.Item>
         <Form.Item label="类型">
           <Select
+            v-bind="selectViewport.select"
             :value="rowDraft.relation ? 'RELATION' : rowDraft.type"
             :options="fieldTypes"
             @change="
@@ -1237,6 +1242,7 @@ watch(metadataContext, () => {
         <Form.Item label="数据权限组">
           <div class="flex gap-2">
             <Select
+              v-bind="selectViewport.select"
               :value="rowDraft.permissionGroupKey || undefined"
               allow-clear
               @update:value="
@@ -1285,6 +1291,7 @@ watch(metadataContext, () => {
           label="匹配方式"
         >
           <Select
+            v-bind="selectViewport.select"
             v-model:value="rowDraft.queryOperators"
             mode="multiple"
             :options="
@@ -1339,6 +1346,7 @@ watch(metadataContext, () => {
         </Form.Item>
         <Form.Item v-if="!rowDraft.relation" label="选项来源">
           <Select
+            v-bind="selectViewport.select"
             :value="rowDraft.optionSource"
             allow-clear
             :options="[
@@ -1354,6 +1362,7 @@ watch(metadataContext, () => {
         </Form.Item>
         <Form.Item v-if="rowDraft.optionSource === 'DICT'" label="字典编码">
           <Select
+            v-bind="selectViewport.select"
             v-model:value="rowDraft.optionRef"
             show-search
             :filter-option="false"
@@ -1501,6 +1510,7 @@ watch(metadataContext, () => {
       </Form.Item>
       <Form.Item label="机密级别" required>
         <Select
+          v-bind="selectViewport.select"
           v-model:value="groupDraft.confidentialLevel"
           :options="confidentialOptions"
           placeholder="选择现有 RBAC 机密级别"

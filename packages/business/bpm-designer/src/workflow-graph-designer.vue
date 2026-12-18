@@ -38,6 +38,9 @@ import {
   buildStateVariables,
   renameStateCondition,
 } from './workflow-state-variables';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const props = withDefaults(
   defineProps<{
@@ -487,6 +490,7 @@ function conditionChange(value: WorkflowStateEdge['condition']) {
         "
       >
         <Select
+          v-bind="selectViewport.select"
           v-model:value="newStateIndex"
           aria-label="待添加状态"
           placeholder="选择已定义状态"
@@ -520,6 +524,7 @@ function conditionChange(value: WorkflowStateEdge['condition']) {
               </Form.Item>
               <Form.Item label="业务状态">
                 <Select
+                  v-bind="selectViewport.select"
                   :value="
                     modelValue.businessBinding.stateMapping.findIndex((state) =>
                       sameState(state.value, node!.stateValue),
@@ -581,6 +586,7 @@ function conditionChange(value: WorkflowStateEdge['condition']) {
               </Space>
               <Form.Item v-if="node.terminal" label="结束结果" required>
                 <Select
+                  v-bind="selectViewport.select"
                   :value="node.outcome"
                   :disabled="readonly"
                   :options="[
@@ -626,6 +632,7 @@ function conditionChange(value: WorkflowStateEdge['condition']) {
                 >
                   <Form.Item label="审批方式">
                     <Select
+                      v-bind="selectViewport.select"
                       :value="node.approval?.mode || 'AUTO'"
                       :disabled="readonly"
                       :options="[
@@ -709,6 +716,7 @@ function conditionChange(value: WorkflowStateEdge['condition']) {
                     </Checkbox>
                     <Form.Item label="办理角色 / 组织">
                       <Select
+                        v-bind="selectViewport.select"
                         mode="multiple"
                         :value="node.approval.candidateGroups"
                         :disabled="readonly"
@@ -725,6 +733,7 @@ function conditionChange(value: WorkflowStateEdge['condition']) {
                     </Form.Item>
                     <Form.Item label="全部办理完成后触发">
                       <Select
+                        v-bind="selectViewport.select"
                         :value="node.approval.completionEvent"
                         :disabled="readonly"
                         :options="taskEventOptions"
@@ -736,6 +745,7 @@ function conditionChange(value: WorkflowStateEdge['condition']) {
                     </Form.Item>
                     <Form.Item label="拒绝时触发（可选）">
                       <Select
+                        v-bind="selectViewport.select"
                         :value="node.approval.rejectionEvent"
                         :disabled="readonly"
                         :options="taskEventOptions"
@@ -753,6 +763,7 @@ function conditionChange(value: WorkflowStateEdge['condition']) {
                 <CollapsePanel key="fields" header="表单权限">
                   <Form.Item label="可见字段">
                     <Select
+                      v-bind="selectViewport.select"
                       mode="multiple"
                       :disabled="readonly"
                       :value="node.readableFields"
@@ -769,6 +780,7 @@ function conditionChange(value: WorkflowStateEdge['condition']) {
                   </Form.Item>
                   <Form.Item label="可编辑字段">
                     <Select
+                      v-bind="selectViewport.select"
                       mode="multiple"
                       :disabled="readonly"
                       :value="node.editableFields"
@@ -793,6 +805,7 @@ function conditionChange(value: WorkflowStateEdge['condition']) {
                   </Form.Item>
                   <Form.Item label="必填字段">
                     <Select
+                      v-bind="selectViewport.select"
                       mode="multiple"
                       :disabled="readonly"
                       :value="node.requiredFields"
@@ -831,6 +844,7 @@ function conditionChange(value: WorkflowStateEdge['condition']) {
                     class="copy-rule"
                   >
                     <Select
+                      v-bind="selectViewport.select"
                       :value="copy.event"
                       :disabled="readonly"
                       :options="[
@@ -857,6 +871,7 @@ function conditionChange(value: WorkflowStateEdge['condition']) {
                       "
                     />
                     <Select
+                      v-bind="selectViewport.select"
                       mode="multiple"
                       :value="copy.candidateGroups"
                       :disabled="readonly"
@@ -944,6 +959,7 @@ function conditionChange(value: WorkflowStateEdge['condition']) {
             >
               <Form.Item label="来源状态">
                 <Select
+                  v-bind="selectViewport.select"
                   :value="edge.source"
                   :disabled="readonly"
                   :options="nodeOptions"
@@ -952,6 +968,7 @@ function conditionChange(value: WorkflowStateEdge['condition']) {
               </Form.Item>
               <Form.Item label="触发事件">
                 <Select
+                  v-bind="selectViewport.select"
                   :value="edge.event || undefined"
                   :disabled="readonly"
                   :options="eventOptions"
@@ -961,6 +978,7 @@ function conditionChange(value: WorkflowStateEdge['condition']) {
               </Form.Item>
               <Form.Item label="目标状态">
                 <Select
+                  v-bind="selectViewport.select"
                   :value="edge.target"
                   :disabled="readonly"
                   :options="nodeOptions"
@@ -1054,6 +1072,7 @@ function conditionChange(value: WorkflowStateEdge['condition']) {
               </Form.Item>
               <Form.Item label="触发方式">
                 <Select
+                  v-bind="selectViewport.select"
                   v-model:value="newEventTrigger"
                   :disabled="readonly"
                   :options="[

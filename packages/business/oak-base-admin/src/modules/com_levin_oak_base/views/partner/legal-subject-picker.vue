@@ -6,6 +6,9 @@ import { Button, Select, Spin } from 'ant-design-vue';
 import { legalSubjectService } from '../../api/legal-subject-service';
 import { moduleFetchCrudList } from '../api-module';
 import { loadReferenceCandidates } from '../reference-candidate-options';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 type SubjectSummary = {
   certificationStatus?: string;
@@ -219,6 +222,7 @@ onMounted(() => {
 <template>
   <div>
     <Select
+      v-bind="selectViewport.select"
       :value="modelValue"
       :disabled="disabled || (requireTenant && !tenantId)"
       :allow-clear="true"

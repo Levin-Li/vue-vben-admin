@@ -54,6 +54,9 @@ import {
   serializeSimpleContentValue,
   withSimpleManagedSubmit,
 } from './simple-content-resource';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 type GenericRecord = Record<string, any>;
 type ReloadList = () => Promise<any> | void;
@@ -1537,6 +1540,7 @@ async function submitRequireAuthorizations() {
               <section class="simple-script-debug-panel">
                 <Space class="mb-3 w-full">
                   <Select
+                    v-bind="selectViewport.select"
                     v-model:value="scriptTestMethod"
                     class="simple-script-test-method"
                     :options="scriptTestMethodOptions"
@@ -1634,10 +1638,12 @@ async function submitRequireAuthorizations() {
                       >
                         <Input v-model:value="param.name" placeholder="参数名" />
                         <Select
+                          v-bind="selectViewport.select"
                           v-model:value="param.in"
                           :options="scriptParamInOptions"
                         />
                         <Select
+                          v-bind="selectViewport.select"
                           v-model:value="param.type"
                           :options="scriptParamTypeOptions"
                         />
@@ -1689,6 +1695,7 @@ async function submitRequireAuthorizations() {
                       >
                         <Input v-model:value="param.name" placeholder="字段名" />
                         <Select
+                          v-bind="selectViewport.select"
                           v-model:value="param.type"
                           :options="scriptParamTypeOptions"
                         />

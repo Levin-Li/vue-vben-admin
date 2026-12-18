@@ -99,6 +99,9 @@ import {
 } from './navigation-visual-theme';
 import SyncI18nLabelsModal from './sync-i18n-labels-modal.vue';
 import SyncMenuRoutesModal from './sync-menu-routes-modal.vue';
+import { useSelectViewport } from '../../shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const notifications = ref<NotificationItem[]>([]);
 const userMessageUnreadCount = ref(0);
@@ -991,6 +994,7 @@ watch(
             disabled
           />
           <Select
+            v-bind="selectViewport.select"
             v-model:value="adminUiPreferencesScope.tenantId"
             :options="adminUiPreferencesScopeOptions.tenants"
             :filter-option="filterCrudLocalSelectOption"
@@ -1000,6 +1004,7 @@ watch(
             @change="handleAdminUiPreferencesTenantChange"
           />
           <Select
+            v-bind="selectViewport.select"
             v-model:value="adminUiPreferencesScope.domain"
             :options="adminUiPreferencesScopeOptions.sites"
             :filter-option="filterCrudLocalSelectOption"
@@ -1009,6 +1014,7 @@ watch(
             show-search
           />
           <Select
+            v-bind="selectViewport.select"
             v-model:value="adminUiPreferencesScope.userType"
             :options="adminUiPreferencesScopeOptions.userTypes"
             :filter-option="filterCrudLocalSelectOption"
@@ -1017,6 +1023,7 @@ watch(
             show-search
           />
           <Select
+            v-bind="selectViewport.select"
             v-model:value="adminUiPreferencesScope.userCategory"
             :options="adminUiPreferencesScopeOptions.userCategories"
             :filter-option="filterCrudLocalSelectOption"
@@ -1025,6 +1032,7 @@ watch(
             show-search
           />
           <Select
+            v-bind="selectViewport.select"
             v-model:value="adminUiPreferencesScope.orgCategory"
             :options="adminUiPreferencesScopeOptions.orgCategories"
             :filter-option="filterCrudLocalSelectOption"
@@ -1033,6 +1041,7 @@ watch(
             show-search
           />
           <Select
+            v-bind="selectViewport.select"
             v-model:value="adminUiPreferencesScope.orgType"
             :options="adminUiPreferencesScopeOptions.orgTypes"
             :filter-option="filterCrudLocalSelectOption"

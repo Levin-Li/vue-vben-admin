@@ -82,6 +82,9 @@ import PageDisplaySettingsListTab from './page-display-settings-list-tab-v2.vue'
 import PageDisplaySettingsV2PropertyPanel from './page-display-settings-v2-property-panel.vue';
 import { matchesPinyinFuzzySearch } from './pinyin-fuzzy-search';
 import ScriptWorkbenchDialog from './script-workbench-dialog.vue';
+import { useSelectViewport } from './select-viewport';
+
+const selectViewport = useSelectViewport();
 
 type FormView = 'create' | 'detail' | 'edit';
 type View = 'list' | 'query' | FormView;
@@ -2164,6 +2167,7 @@ onMounted(() => {
         <Input :value="code" disabled addon-before="页面编码（自动生成）" />
       </Tooltip>
       <Select
+        v-bind="selectViewport.select"
         v-model:value="scope.tenantId"
         :options="tenantScopeOptions"
         :filter-option="filterCrudLocalSelectOption"
@@ -2173,6 +2177,7 @@ onMounted(() => {
         @change="handleTenantScopeChange"
       />
       <Select
+        v-bind="selectViewport.select"
         v-model:value="scope.domain"
         :options="siteScopeOptions"
         :filter-option="filterCrudLocalSelectOption"
@@ -2182,6 +2187,7 @@ onMounted(() => {
         show-search
       />
       <Select
+        v-bind="selectViewport.select"
         v-model:value="scope.userType"
         :options="userTypeScopeOptions"
         :filter-option="filterCrudLocalSelectOption"
@@ -2190,6 +2196,7 @@ onMounted(() => {
         show-search
       />
       <Select
+        v-bind="selectViewport.select"
         v-model:value="scope.userCategory"
         :options="userCategoryScopeOptions"
         :filter-option="filterCrudLocalSelectOption"
@@ -2198,6 +2205,7 @@ onMounted(() => {
         show-search
       />
       <Select
+        v-bind="selectViewport.select"
         v-model:value="scope.orgCategory"
         :options="orgCategoryScopeOptions"
         :filter-option="filterCrudLocalSelectOption"
@@ -2206,6 +2214,7 @@ onMounted(() => {
         show-search
       />
       <Select
+        v-bind="selectViewport.select"
         v-model:value="scope.orgType"
         :options="orgTypeScopeOptions"
         :filter-option="filterCrudLocalSelectOption"
@@ -2360,6 +2369,7 @@ onMounted(() => {
               >
                 <Form.Item label="首次填写模式" class="mb-0">
                   <Select
+                    v-bind="selectViewport.select"
                     :value="
                       resolveCrudInitialMode(formHolder(view as FormView))
                     "
@@ -2421,6 +2431,7 @@ onMounted(() => {
         >
           <div class="flex max-w-full flex-wrap items-center gap-3">
             <AutoComplete
+              v-bind="selectViewport.select"
               v-model:value="fieldSearchKeywords[activeKey]"
               allow-clear
               :default-active-first-option="false"

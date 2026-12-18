@@ -38,6 +38,9 @@ import {
 import DetailMediaField from './detail-media-field.vue';
 
 import './crud-group-display.css';
+import { useTableDesignPixels } from './design-scale';
+
+const qrPixels = useTableDesignPixels();
 
 const props = defineProps<{
   entries: DetailDisplayEntry[];
@@ -248,7 +251,7 @@ function formatArrayItem(entry: DetailDisplayEntry, value: unknown) {
             </div>
             <div v-else-if="entry.kind === 'qrcode'" class="detail-qrcode">
               <QRCode
-                :size="168"
+                :size="qrPixels(168)"
                 :value="String(entry.value)"
                 data-test="detail-display-qrcode"
               />

@@ -28,6 +28,9 @@ import {
   buildApprovalPlan,
   quickApprovalSettings,
 } from './workflow-quick-approval';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const props = defineProps<{
   candidates?: WorkflowDesignerOptions['users'];
@@ -465,6 +468,7 @@ function generate() {
         <div v-for="(step, index) in steps" :key="index" class="review-step">
           <strong>第{{ index + 1 }}步</strong>
           <Select
+            v-bind="selectViewport.select"
             :aria-label="`第${index + 1}步审批方式`"
             :value="step.kind"
             :options="methods"
@@ -472,6 +476,7 @@ function generate() {
             @update:value="choose(step, $event as ApprovalStep['kind'])"
           />
           <Select
+            v-bind="selectViewport.select"
             v-if="step.kind === 'manager' || step.kind === 'departmentHead'"
             v-model:value="step.level"
             :options="hierarchyOptions(step.kind)"
@@ -479,6 +484,7 @@ function generate() {
             :aria-label="`第${index + 1}步查找范围`"
           />
           <Select
+            v-bind="selectViewport.select"
             v-else-if="step.kind === 'org' || step.kind === 'role'"
             :key="step.kind"
             show-search
@@ -608,6 +614,7 @@ function generate() {
                 </Button>
               </template>
               <Select
+                v-bind="selectViewport.select"
                 v-if="
                   step.kind === 'person' && index > 0 && !step.batchApproval
                 "
@@ -641,6 +648,7 @@ function generate() {
             </p>
             <Space v-for="(rule, n) in step.criteria" :key="n" wrap>
               <Select
+                v-bind="selectViewport.select"
                 :aria-label="`第${index + 1}步条件字段`"
                 style="min-width: 8.4375rem"
                 :value="rule.field || undefined"
@@ -663,6 +671,7 @@ function generate() {
               <template v-else>
                 等于
                 <Select
+                  v-bind="selectViewport.select"
                   v-if="choice(rule.field)?.options?.length"
                   style="min-width: 8.4375rem"
                   :value="rule.value"
@@ -710,6 +719,7 @@ function generate() {
         </p>
         <Space v-else wrap>
           <Select
+            v-bind="selectViewport.select"
             v-model:value="limitField"
             :options="numericFields"
             allow-clear
@@ -738,6 +748,7 @@ function generate() {
       </div>
       <Form.Item v-if="!linked" label="送审后">
         <Select
+          v-bind="selectViewport.select"
           v-model:value="submitted"
           allow-clear
           :disabled="disabled"
@@ -747,6 +758,7 @@ function generate() {
       </Form.Item>
       <Form.Item v-if="!linked" label="全部通过后" required>
         <Select
+          v-bind="selectViewport.select"
           v-model:value="approved"
           :disabled="disabled"
           :options="graph.businessBinding.stateMapping"
@@ -755,6 +767,7 @@ function generate() {
       </Form.Item>
       <Form.Item v-if="!linked" label="驳回后" required>
         <Select
+          v-bind="selectViewport.select"
           v-model:value="rejected"
           :disabled="disabled"
           :options="graph.businessBinding.stateMapping"
@@ -767,6 +780,7 @@ function generate() {
         class="quick-readable"
       >
         <Select
+          v-bind="selectViewport.select"
           v-model:value="readableFields"
           mode="multiple"
           :disabled="disabled"
@@ -808,6 +822,7 @@ function generate() {
                 "
               />
               <Select
+                v-bind="selectViewport.select"
                 v-else-if="field.options?.length"
                 style="min-width: 8.125rem"
                 :options="field.options"
@@ -829,6 +844,7 @@ function generate() {
               />
             </template>
             <Select
+              v-bind="selectViewport.select"
               v-model:value="refusal"
               :options="outcomes"
               aria-label="示例审批意见"

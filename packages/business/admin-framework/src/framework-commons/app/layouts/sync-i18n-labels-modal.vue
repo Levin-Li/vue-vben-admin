@@ -18,6 +18,9 @@ import {
   flattenSyncI18nTreeNodes,
   type SyncI18nTreeNode,
 } from '../utils/sync-i18n-labels';
+import { useSelectViewport } from '../../shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const props = withDefaults(
   defineProps<{
@@ -335,6 +338,7 @@ watch(treeRows, (data) => {
       <label class="sync-i18n-label-context-field">
         <span>终端类型</span>
         <Select
+          v-bind="selectViewport.select"
           v-model:value="uploadContext.terminalType"
           allow-clear
           :options="terminalTypeOptions"

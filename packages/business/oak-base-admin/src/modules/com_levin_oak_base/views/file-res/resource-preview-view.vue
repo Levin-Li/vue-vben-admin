@@ -53,6 +53,9 @@ import {
   resolveUrlFileName,
   resolveResourceUrl,
 } from './resource-preview-utils';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 type TypeFilter = 'all' | FileResourceType;
 
@@ -1027,6 +1030,7 @@ function getPreviewIcon(record: FileResourceRecord) {
         </Form.Item>
         <Form.Item label="文件类型">
           <Select
+            v-bind="selectViewport.select"
             v-model:value="editorForm.type"
             :options="resourceTypeSelectOptions"
           />

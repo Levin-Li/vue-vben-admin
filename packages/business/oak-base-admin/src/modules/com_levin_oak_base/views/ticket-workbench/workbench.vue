@@ -42,6 +42,9 @@ import SupportScopeSelector from '../support-scope-selector.vue';
 import SupportUserSelector from '../support-user-selector.vue';
 import { ticketHelpContext } from './help-context';
 import TicketImagePicker from './ticket-image-picker.vue';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const props = defineProps<{ mode: 'handling' | 'submitted' }>();
 const route = useRoute();
@@ -847,6 +850,7 @@ watch(
         @search="applyTagFilter"
       />
       <Select
+        v-bind="selectViewport.select"
         :value="categoryFilter"
         :options="categoryOptions"
         placeholder="全部分类"
@@ -920,6 +924,7 @@ watch(
               }}</Tag>
               <span>分类：</span>
               <Select
+                v-bind="selectViewport.select"
                 v-if="allowed('updateCategory')"
                 :value="current.category || undefined"
                 :options="categoryOptions"
@@ -1097,6 +1102,7 @@ watch(
           extra="可选择系统标签或输入自定义标签，最多10个，每个最多32个字符。"
         >
           <Select
+            v-bind="selectViewport.select"
             v-model:value="editTags"
             mode="tags"
             :options="configuredTagOptions"
@@ -1160,6 +1166,7 @@ watch(
           <div class="ticket-workbench__category-row">
             <Form.Item label="工单分类">
               <Select
+                v-bind="selectViewport.select"
                 v-model:value="createCategory"
                 :options="categoryOptions"
                 placeholder="选择分类（可留空）"
@@ -1171,6 +1178,7 @@ watch(
             </Form.Item>
             <Form.Item label="受理小组" required
               ><Select
+                v-bind="selectViewport.select"
                 v-model:value="queueId"
                 show-search
                 :filter-option="false"
@@ -1195,6 +1203,7 @@ watch(
             extra="可选择系统标签或输入自定义标签，最多10个，每个最多32个字符。"
           >
             <Select
+              v-bind="selectViewport.select"
               v-model:value="createTags"
               mode="tags"
               :options="configuredTagOptions"

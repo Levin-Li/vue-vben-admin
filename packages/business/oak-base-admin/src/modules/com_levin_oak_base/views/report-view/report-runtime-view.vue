@@ -37,6 +37,9 @@ import ReportRuntimeCard from './report-runtime-card.vue';
 import ReportSurface from './report-surface.vue';
 import { formatReportNumber } from './report-number-format';
 import { createReportRuntime } from './report-runtime';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const props = defineProps<{
   contextKey: string;
@@ -415,6 +418,7 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
           @change="(event) => change(parameter.key, String(event.target.value))"
         />
         <Select
+          v-bind="selectViewport.select"
           v-else-if="parameter.type === 'ENUM'"
           :value="sharedValues[parameter.key] || (page.filterLayout?.label === 'PLACEHOLDER' ? undefined : '')"
           :placeholder="page.filterLayout?.label === 'PLACEHOLDER' ? (parameter.title || parameter.key) : undefined"
@@ -423,6 +427,7 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
           @change="(value) => change(parameter.key, String(value))"
         />
         <Select
+          v-bind="selectViewport.select"
           v-else-if="parameter.type === 'BOOLEAN'"
           :value="sharedValues[parameter.key] || (page.filterLayout?.label === 'PLACEHOLDER' ? undefined : '')"
           :placeholder="page.filterLayout?.label === 'PLACEHOLDER' ? (parameter.title || parameter.key) : undefined"

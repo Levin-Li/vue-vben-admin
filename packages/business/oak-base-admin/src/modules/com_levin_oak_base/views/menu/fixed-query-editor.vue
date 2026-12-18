@@ -42,6 +42,9 @@ import {
   readFixedQueryValue,
   serializeFixedQueryItems,
 } from './fixed-query-values';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const props = defineProps<{
   loadConfig?: () => Promise<CrudPageConfig>;
@@ -460,6 +463,7 @@ function filterTreeNode(input: string, node: Record<string, any>) {
                 class="w-full"
               />
               <TreeSelect
+                v-bind="selectViewport.tree"
                 v-else-if="item.field.type === 'org-tree-select'"
                 v-model:value="values[item.key]"
                 :tree-data="options[item.key]"
@@ -472,6 +476,7 @@ function filterTreeNode(input: string, node: Record<string, any>) {
                 class="w-full"
               />
               <Select
+                v-bind="selectViewport.select"
                 v-else-if="item.field.type === 'switch'"
                 v-model:value="values[item.key]"
                 :options="[
@@ -482,6 +487,7 @@ function filterTreeNode(input: string, node: Record<string, any>) {
                 class="w-full"
               />
               <Select
+                v-bind="selectViewport.select"
                 v-else-if="
                   ['select', 'role-select'].includes(item.field.type || '')
                 "
@@ -558,6 +564,7 @@ function filterTreeNode(input: string, node: Record<string, any>) {
             class="mb-2 grid grid-cols-[3fr_2fr_5fr_auto] gap-2"
           >
             <AutoComplete
+              v-bind="selectViewport.select"
               v-model:value="row.key"
               show-search
               :options="extensionFieldOptions"
@@ -570,6 +577,7 @@ function filterTreeNode(input: string, node: Record<string, any>) {
               disabled
             />
             <Select
+              v-bind="selectViewport.select"
               v-else
               v-model:value="row.type"
               :options="[

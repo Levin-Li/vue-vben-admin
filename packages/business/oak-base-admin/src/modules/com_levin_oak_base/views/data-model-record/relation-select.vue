@@ -24,6 +24,9 @@ import {
   personField,
   readLabels,
 } from './relation-data';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 const props = defineProps<{
   link: Relation;
   state: Row;
@@ -299,6 +302,7 @@ function update(raw: unknown) {
       @update:model-value="update"
     />
     <Select
+      v-bind="selectViewport.select"
       v-else
       :key="revision"
       class="w-full"

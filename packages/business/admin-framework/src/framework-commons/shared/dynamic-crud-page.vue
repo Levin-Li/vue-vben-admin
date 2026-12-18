@@ -68,7 +68,7 @@ import {
 } from '@vben/runtime/stores';
 import { cloneDeep } from '@vben/runtime/utils';
 
-import { designModalWidth, getConfiguredModalMaxWidthPx, modalLength, interfaceZoom, toDesignRem } from './design-scale';
+import { designModalWidth, getConfiguredModalMaxWidthPx, modalLength, interfaceZoom, toDesignRem, viewportToLayout } from './design-scale';
 import { preferences } from '@vben-core/foundation/preferences';
 
 import {
@@ -412,6 +412,9 @@ import UserOrgSelector from './user-org-selector.vue';
 
 import './crud-group-display.css';
 import './crud-layout.css';
+import { useSelectViewport } from './select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const props = defineProps<{
   config: CrudPageConfig;
@@ -2782,6 +2785,20 @@ const tableColumns = computed<TableColumnsType>(() => {
   return columns;
 });
 
+// Ant 用表头的可视宽度和指针位移计算拖动值，最大值也必须使用同一坐标系。
+const resizeColumns = computed(() => {
+  const zoom = selectViewport.value.zoom;
+  if (zoom === 1) return tableColumns.value;
+  return tableColumns.value.map(column => {
+    if (!column.resizable) return column;
+    return {
+      ...column,
+      minWidth: typeof column.minWidth === 'number' ? column.minWidth * zoom : column.minWidth,
+      maxWidth: typeof column.maxWidth === 'number' ? column.maxWidth * zoom : column.maxWidth,
+    };
+  });
+});
+
 function handleTableColumnResize(
   requestedWidth: number,
   column: { key?: number | string },
@@ -2824,7 +2841,7 @@ function handleTableColumnResize(
       Number(item.maxWidth || Number.POSITIVE_INFINITY),
     ),
     targetIndex,
-    requestedWidth,
+    viewportToLayout(requestedWidth),
   );
   temporaryTableColumnWidths.value = Object.fromEntries(
     fields.map((field, index) => [getTableFieldKey(field), nextWidths[index]!]),
@@ -9156,6 +9173,7 @@ watch(
                 value-mode="id"
               />
               <AutoComplete
+                v-bind="selectViewport.select"
                 v-else-if="
                   (item.field.type === 'select' ||
                     item.field.type === 'role-select') &&
@@ -9187,6 +9205,7 @@ watch(
                 @search="handleSearchSelectSearch(item.field, $event)"
               />
               <Select
+                v-bind="selectViewport.select"
                 v-else-if="
                   item.field.type === 'select' ||
                   item.field.type === 'role-select'
@@ -9219,6 +9238,7 @@ watch(
                 @search="handleSearchSelectSearch(item.field, $event)"
               />
               <Select
+                v-bind="selectViewport.select"
                 v-else-if="item.field.type === 'switch'"
                 :value="
                   getInteractionModelValue(
@@ -9637,7 +9657,7 @@ watch(
         </div>
 
         <Table
-          :columns="tableColumns"
+          :columns="resizeColumns"
           :data-source="visibleDataSource"
           :loading="loading"
           :pagination="
@@ -10839,6 +10859,7 @@ watch(
                       option-type="button"
                     />
                     <AutoComplete
+                      v-bind="selectViewport.select"
                       v-else-if="
                         (field.type === 'select' ||
                           field.type === 'role-select') &&
@@ -10872,6 +10893,7 @@ watch(
                       @search="handleSelectSearch(field, $event)"
                     />
                     <Select
+                      v-bind="selectViewport.select"
                       v-else-if="
                         field.type === 'select' || field.type === 'role-select'
                       "
@@ -10904,6 +10926,7 @@ watch(
                       @search="handleSelectSearch(field, $event)"
                     />
                     <Select
+                      v-bind="selectViewport.select"
                       :disabled="isFormFieldInteractionDisabled(field)"
                       v-else-if="field.type === 'tags'"
                       :value="

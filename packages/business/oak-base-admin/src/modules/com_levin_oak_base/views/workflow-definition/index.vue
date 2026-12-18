@@ -53,6 +53,9 @@ import { workflowManagementService } from '../../api/workflow-management-service
 import NoticeContentViewer from '../my-messages/notice-content-viewer.vue';
 import { versionChanges } from './comparison';
 import { createWorkflowDefinitionCrudConfig, lifecycleLabels } from './config';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 // 稳定定义与版本分别选择，已发布版本只读；切换时保护尚未保存的设计。
 const definitions = ref<WorkflowDefinitionRecord[]>([]);
@@ -1151,6 +1154,7 @@ onMounted(() => {
       <Card v-if="selectedDefinition" :bordered="false">
         <Space wrap>
           <Select
+            v-bind="selectViewport.select"
             :value="currentVersion?.id"
             :disabled="loading || busy"
             aria-label="选择流程版本"
@@ -1165,6 +1169,7 @@ onMounted(() => {
             @change="selectVersion"
           />
           <Select
+            v-bind="selectViewport.select"
             v-if="
               canOpenDesign &&
               currentVersion?.lowflowDefinition?.schemaVersion === 5 &&
@@ -1310,6 +1315,7 @@ onMounted(() => {
           :rules="[{ required: true, message: '请选择适用业务。' }]"
         >
           <Select
+            v-bind="selectViewport.select"
             v-model:value="form.businessEntityKey"
             :options="bindObjectOptions"
             :loading="directoryLoading"
@@ -1334,6 +1340,7 @@ onMounted(() => {
           ]"
         >
           <Select
+            v-bind="selectViewport.select"
             v-model:value="form.stateField"
             :options="bindFieldOptions"
             :disabled="!selectedBusinessObject"

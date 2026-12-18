@@ -2,6 +2,9 @@
 import type { CandidateRule } from '../data-model-record/relations';
 import { actorLabels, newMatch } from '../data-model-record/relations';
 import { Button, Select } from 'ant-design-vue';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 type Choice = { value: string; label: string };
 const props = defineProps<{
   rule: CandidateRule;
@@ -18,12 +21,14 @@ function group(mode: 'AND' | 'OR' | 'NOT') {
   <div class="my-2 flex flex-wrap items-center gap-2">
     <template v-if="rule.mode === 'MATCH'">
       <Select
+        v-bind="selectViewport.select"
         v-model:value="rule.field"
         placeholder="筛选内容"
         class="w-40"
         :options="columns"
       />
       <Select
+        v-bind="selectViewport.select"
         :value="rule.source"
         class="w-36"
         :options="[
@@ -40,6 +45,7 @@ function group(mode: 'AND' | 'OR' | 'NOT') {
         "
       />
       <Select
+        v-bind="selectViewport.select"
         v-if="rule.source === 'VALUE'"
         v-model:value="rule.values"
         mode="tags"
@@ -48,6 +54,7 @@ function group(mode: 'AND' | 'OR' | 'NOT') {
         placeholder="输入后回车，多个值任选其一"
       />
       <Select
+        v-bind="selectViewport.select"
         v-else
         v-model:value="rule.ref"
         class="min-w-48 flex-1"
@@ -67,6 +74,7 @@ function group(mode: 'AND' | 'OR' | 'NOT') {
     >
     <template v-else>
       <Select
+        v-bind="selectViewport.select"
         v-model:value="rule.mode"
         class="w-32"
         :options="[

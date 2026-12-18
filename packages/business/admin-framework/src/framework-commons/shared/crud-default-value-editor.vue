@@ -11,6 +11,9 @@ import {
   normalizeCrudChoiceOptions,
 } from './crud-choice-value';
 import { filterCrudLocalSelectOption } from './crud-local-search';
+import { useSelectViewport } from './select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const props = defineProps<{
   field?: CrudFieldConfig;
@@ -121,6 +124,7 @@ function updateChoice(value: unknown) {
 
 <template>
   <Select
+    v-bind="selectViewport.select"
     v-if="hasChoices"
     :value="selectedValue"
     :options="selectOptions"

@@ -37,6 +37,9 @@ import {
 import CrudPage from '../crud-page.vue';
 import { domainPageCrudConfig } from './config';
 import DnsRecordManager from './dns-record-manager.vue';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const dnsManagerOpen = ref(false);
 const { hasPermission } = useRbacAccess();
@@ -519,6 +522,7 @@ async function submitDomainApply(loadList?: () => Promise<void> | void) {
         >
           <Form.Item v-if="isPlatformUser" label="所属租户">
             <Select
+              v-bind="selectViewport.select"
               v-model:value="applyDomainForm.tenantId"
               allow-clear
               class="w-full"
@@ -530,6 +534,7 @@ async function submitDomainApply(loadList?: () => Promise<void> | void) {
           </Form.Item>
           <Form.Item label="域名供应商" required>
             <Select
+              v-bind="selectViewport.select"
               v-model:value="applyDomainForm.providerName"
               allow-clear
               class="w-full"
@@ -603,6 +608,7 @@ async function submitDomainApply(loadList?: () => Promise<void> | void) {
           </Alert>
           <Form.Item label="域名后缀" required>
             <Select
+              v-bind="selectViewport.select"
               v-model:value="applyDomainForm.domainSuffix"
               allow-clear
               class="w-full"

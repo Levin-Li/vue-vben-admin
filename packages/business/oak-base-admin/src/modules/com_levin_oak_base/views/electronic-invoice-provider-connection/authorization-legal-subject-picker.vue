@@ -7,6 +7,9 @@ import { isPlatformUser } from '@levin/admin-framework/framework-commons/shared/
 import { Button, Select } from 'ant-design-vue';
 
 import { loadAuthorizationLegalSubjectPage } from './authorization-legal-subject-options';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 type Option = { label: string; value: number | string };
 
@@ -101,6 +104,7 @@ onMounted(() => {
 <template>
   <div>
     <Select
+      v-bind="selectViewport.select"
       :value="modelValue"
       :allow-clear="true"
       :disabled="disabled"

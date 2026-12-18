@@ -16,6 +16,9 @@ import {
 } from 'ant-design-vue';
 
 import { CRUD_EXPORT_CONVERTER_OPTIONS } from './crud-value-converter';
+import { useSelectViewport } from './select-viewport';
+
+const selectViewport = useSelectViewport();
 
 defineProps<{
   allFieldsSelected: boolean;
@@ -64,6 +67,7 @@ const emit = defineEmits<{
     <div class="vben-crud-export-modal">
       <div class="vben-crud-export-template-bar">
         <Select
+          v-bind="selectViewport.select"
           :value="selectedTemplateId"
           allow-clear
           class="vben-crud-export-template-select"
@@ -167,6 +171,7 @@ const emit = defineEmits<{
             "
           />
           <Select
+            v-bind="selectViewport.select"
             :options="CRUD_EXPORT_CONVERTER_OPTIONS"
             :value="fieldConverters[String(field.key)] || 'display'"
             size="small"

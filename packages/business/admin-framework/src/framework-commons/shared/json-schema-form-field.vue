@@ -40,6 +40,9 @@ import {
   planJsonSchemaColumns,
 } from './json-schema-form-layout';
 import JsonSchemaRuntimeForm from './json-schema-runtime-form.vue';
+import { useSelectViewport } from './select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const props = withDefaults(
   defineProps<{
@@ -385,6 +388,7 @@ onBeforeUnmount(() => {
             :style="getFieldItemStyle(field)"
           >
             <Select
+              v-bind="selectViewport.select"
               v-if="field.kind === 'select'"
               :disabled="disabled || field.readOnly"
               :options="field.options"
@@ -537,6 +541,7 @@ onBeforeUnmount(() => {
               :style="getFieldItemStyle(field)"
             >
               <Select
+                v-bind="selectViewport.select"
                 v-if="field.kind === 'select'"
                 :disabled="disabled || field.readOnly"
                 :options="field.options"

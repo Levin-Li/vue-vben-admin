@@ -27,6 +27,9 @@ import {
 } from 'ant-design-vue';
 
 import { domainService } from '../../api/domain-service';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const tablePx = useTableDesignPixels();
 const props = defineProps<{
@@ -535,6 +538,7 @@ watch(
         <div class="grid grid-cols-2 gap-x-4 gap-y-2">
           <Form.Item label="解析类型" required>
             <Select
+              v-bind="selectViewport.select"
               v-model:value="draft.recordType"
               :options="DNS_RECORD_TYPE_OPTIONS"
               placeholder="请选择解析类型"

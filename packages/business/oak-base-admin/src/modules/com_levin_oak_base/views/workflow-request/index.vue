@@ -41,6 +41,9 @@ import { workflowRuntimeService } from '../../api/workflow-runtime-service';
 import { tenantOptionsLoader } from '../api-module';
 import CrudPage from '../crud-page.vue';
 import { workflowRequestPageConfig } from './config';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 // 保留原有业务 CRUD；平台关联及办理历史通过公开运行组件独立展示。
 const router = useRouter();
@@ -282,6 +285,7 @@ function changeOrganization(records: UserOrgSelectorRecord[]) {
     <CrudPage v-if="selectedScope" embedded :key="scopeKey" :config="scopedConfig">
       <template #form-field-tenantId="{ formState, editingRecord }">
         <Select
+          v-bind="selectViewport.select"
           :value="editingRecord ? selectedScope.tenantId : formState.tenantId"
           :disabled="Boolean(editingRecord)"
           :options="

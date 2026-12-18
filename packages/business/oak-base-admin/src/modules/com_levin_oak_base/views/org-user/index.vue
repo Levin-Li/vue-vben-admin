@@ -70,6 +70,9 @@ import {
   disableOrgParentChoices,
   tenantOrgChoices,
 } from './user-tenant-org';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 interface OrgTreeNode {
   children?: OrgTreeNode[];
@@ -1177,6 +1180,7 @@ onMounted(async () => {
       <CrudPage v-if="selectedOrgId" :key="crudPageKey" :config="userConfig">
         <template #form-field-tenantId="{ formState }">
           <Select
+            v-bind="selectViewport.select"
             :value="formState.tenantId"
             :options="userTenantOptions"
             class="w-full"
@@ -1215,6 +1219,7 @@ onMounted(async () => {
             label="角色"
           >
             <Select
+              v-bind="selectViewport.select"
               v-model:value="formState.__briefRoleList"
               allow-clear
               class="w-full"
@@ -1266,6 +1271,7 @@ onMounted(async () => {
         <Form.Item label="角色">
           <div class="flex items-start gap-2">
             <Select
+              v-bind="selectViewport.select"
               v-model:value="roleFormState.roleList"
               allow-clear
               class="min-w-0 flex-1"
@@ -1341,6 +1347,7 @@ onMounted(async () => {
             required
           >
             <Select
+              v-bind="selectViewport.select"
               v-model:value="orgFormState.tenantId"
               :options="tenantOptions"
               placeholder="请选择归属租户"
@@ -1350,6 +1357,7 @@ onMounted(async () => {
           </Form.Item>
           <Form.Item label="组织类型">
             <Select
+              v-bind="selectViewport.select"
               v-model:value="orgFormState.type"
               :options="orgTypeSelectOptions"
               placeholder="请选择组织类型"
@@ -1357,6 +1365,7 @@ onMounted(async () => {
           </Form.Item>
           <Form.Item label="组织类别">
             <Select
+              v-bind="selectViewport.select"
               v-model:value="orgFormState.category"
               allow-clear
               :options="orgCategoryOptions"

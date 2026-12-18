@@ -21,6 +21,9 @@ import {
 } from 'ant-design-vue';
 
 import { scheduledTaskService } from '../../api/scheduled-task-service';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 interface CandidateOption {
   className?: string;
@@ -456,6 +459,7 @@ watch(
 
     <Spin v-else-if="isSpringBean" :spinning="loading">
       <Select
+        v-bind="selectViewport.select"
         :allow-clear="true"
         class="w-full"
         :disabled="disabled"

@@ -22,6 +22,9 @@ import {
 } from 'ant-design-vue';
 
 import WorkflowBusinessPanel from './workflow-business-panel.vue';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const layoutPx = useTableDesignPixels();
 const props = defineProps<{
@@ -256,6 +259,7 @@ onBeforeUnmount(() => {
         </AButton>
       </template>
       <ASelect
+        v-bind="selectViewport.select"
         :value="selectedPurposeKey"
         :loading="catalogLoading"
         :options="catalogOptions"

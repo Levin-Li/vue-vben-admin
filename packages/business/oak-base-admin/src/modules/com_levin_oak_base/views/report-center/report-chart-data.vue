@@ -9,6 +9,9 @@ import { computed, ref, watch } from 'vue';
 import { Input, Select } from 'ant-design-vue';
 import { filterCatalogOption } from './report-projection';
 import { emptyQuickChart, quickOperation } from './report-quick-chart';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const props = defineProps<{ type: ReportComponent['type']; catalog: ReportSourceCatalog; disabled?: boolean }>();
 const draft = defineModel<QuickChart>({ required: true });
@@ -166,20 +169,20 @@ function changeOperation(value: QuickChart['operation']) {
         <small v-if="condition?.edges.length && draft.operator !== 'IS_NULL' || draft.starts?.some(s => s.key.includes('/'))">按关联字段筛选时，没有匹配记录的行也会被筛掉。</small>
       </div>
       <label class="grid gap-1">统计方式
-        <Select aria-label="统计方式" :disabled="disabled" :value="operation" :options="operations" @change="value => changeOperation(value as QuickChart['operation'])" />
+        <Select v-bind="selectViewport.select" aria-label="统计方式" :disabled="disabled" :value="operation" :options="operations" @change="value => changeOperation(value as QuickChart['operation'])" />
       </label>
       <label v-if="operation === 'NONE'" class="grid gap-1 sm:col-span-2">显示哪些字段
-        <Select aria-label="明细展示字段" mode="multiple" allow-clear show-search :filter-option="filterCatalogOption" :disabled="disabled"
+        <Select v-bind="selectViewport.select" aria-label="明细展示字段" mode="multiple" allow-clear show-search :filter-option="filterCatalogOption" :disabled="disabled"
           placeholder="按需要的列顺序选择" :value="draft.columns" :options="options" @change="value => draft.columns = value as string[]" />
       </label>
       <template v-else>
         <label v-if="type !== 'METRIC'" class="grid gap-1">按什么分组
-          <Select aria-label="按什么分组" show-search :filter-option="filterCatalogOption" :disabled="disabled" :allow-clear="type === 'TABLE'"
+          <Select v-bind="selectViewport.select" aria-label="按什么分组" show-search :filter-option="filterCatalogOption" :disabled="disabled" :allow-clear="type === 'TABLE'"
             :placeholder="type === 'TABLE' ? '不分组，统计全部' : '选择分类或日期'" :options="options" :value="draft.group || undefined"
             @change="value => { draft.group = String(value ?? ''); delete draft.grain; }" />
         </label>
         <label class="grid gap-1">统计字段
-          <Select aria-label="统计字段" show-search :filter-option="filterCatalogOption" :disabled="disabled" :options="metrics" :value="draft.metric || undefined"
+          <Select v-bind="selectViewport.select" aria-label="统计字段" show-search :filter-option="filterCatalogOption" :disabled="disabled" :options="metrics" :value="draft.metric || undefined"
             placeholder="选择统计字段" @change="value => draft.metric = String(value)" />
           <small v-if="!metrics.length" role="status">当前字段不适合这种统计方式，请展开关联选择数值字段或改用计数。</small>
           <small v-else-if="operation === 'UNIQUE'" class="text-muted-foreground">相同的非空值只计算一次。统计关联后的主表人数时请选择主表人员标识。</small>
@@ -190,7 +193,7 @@ function changeOperation(value: QuickChart['operation']) {
             :source="catalog.sources.find(item=>item.id===draft.metricRule?.source)" />
         </div>
         <label v-if="type !== 'METRIC' && group && ['DATE', 'DATETIME'].includes(group.type)" class="grid gap-1">时间分组
-          <Select aria-label="时间分组" allow-clear :disabled="disabled" placeholder="按原时间" :value="draft.grain" :options="[{label:'按天',value:'DAY'},{label:'按月',value:'MONTH'},{label:'按周（周一开始）',value:'WEEK'},{label:'按季',value:'QUARTER'},{label:'按年',value:'YEAR'}]"
+          <Select v-bind="selectViewport.select" aria-label="时间分组" allow-clear :disabled="disabled" placeholder="按原时间" :value="draft.grain" :options="[{label:'按天',value:'DAY'},{label:'按月',value:'MONTH'},{label:'按周（周一开始）',value:'WEEK'},{label:'按季',value:'QUARTER'},{label:'按年',value:'YEAR'}]"
             @change="value => draft.grain = value as QuickChart['grain']" />
         </label>
       </template>
@@ -203,19 +206,19 @@ function changeOperation(value: QuickChart['operation']) {
         <button type="button" :disabled="disabled" @click="draft.starts?.splice(i,1)">移除起点</button>
       </div>
       <label class="grid gap-1">筛选哪些记录（可选）
-        <Select aria-label="图表筛选字段" allow-clear show-search :filter-option="filterCatalogOption" :disabled="disabled"
+        <Select v-bind="selectViewport.select" aria-label="图表筛选字段" allow-clear show-search :filter-option="filterCatalogOption" :disabled="disabled"
           placeholder="选择字段" :value="draft.filter || undefined"
           :options="options.filter((_,i) => fields[i]?.type !== 'ORGANIZATION')" @change="value => chooseFilter(String(value ?? ''))" />
       </label>
       <label v-if="condition" class="grid gap-1">比较方式
-        <Select aria-label="图表筛选操作符" :disabled="disabled" :options="operators(condition.type)" :value="draft.operator ?? 'EQ'"
+        <Select v-bind="selectViewport.select" aria-label="图表筛选操作符" :disabled="disabled" :options="operators(condition.type)" :value="draft.operator ?? 'EQ'"
           @change="value => { draft.operator = value as QuickChart['operator']; draft.literal = ''; draft.literals = []; }" />
       </label>
       <label v-if="condition && manyValues(draft.operator)" class="grid gap-1 sm:col-span-2">匹配值
-        <Select v-model:value="draft.literals" :disabled="disabled" aria-label="图表多选值" :mode="choices ? 'multiple' : 'tags'" :options="choices" placeholder="逐项选择或输入后按回车" />
+        <Select v-bind="selectViewport.select" v-model:value="draft.literals" :disabled="disabled" aria-label="图表多选值" :mode="choices ? 'multiple' : 'tags'" :options="choices" placeholder="逐项选择或输入后按回车" />
       </label>
       <label v-else-if="condition && !noValue(draft.operator)" class="grid gap-1">筛选值
-        <Select v-if="choices" aria-label="图表筛选值" :disabled="disabled" :options="choices" :value="draft.literal || undefined" @change="value => draft.literal = String(value)" />
+        <Select v-bind="selectViewport.select" v-if="choices" aria-label="图表筛选值" :disabled="disabled" :options="choices" :value="draft.literal || undefined" @change="value => draft.literal = String(value)" />
         <Input v-else v-model:value="draft.literal" aria-label="图表筛选值" :disabled="disabled" :maxlength="256"
           :placeholder="condition.type === 'DATE' ? 'YYYY-MM-DD' : condition.type === 'DATETIME' ? 'YYYY-MM-DDTHH:mm:ss' : '输入筛选值'" />
       </label>

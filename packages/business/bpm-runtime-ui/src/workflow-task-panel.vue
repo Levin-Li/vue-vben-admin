@@ -53,6 +53,9 @@ import {
   workflowFormData,
   workflowStatusLabel,
 } from './workflow-task-form';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 // 任务及服务端动作是唯一授权来源，不补造默认“通过”动作。
 const props = withDefaults(
@@ -588,6 +591,7 @@ function submit() {
               style="width: 100%"
             />
             <ASelect
+              v-bind="selectViewport.select"
               v-else-if="item.type === 'boolean'"
               :value="
                 typeof formData[item.key] === 'boolean'
@@ -609,6 +613,7 @@ function submit() {
               "
             />
             <ASelect
+              v-bind="selectViewport.select"
               v-else-if="item.type === 'select'"
               :value="selectValue(item)"
               @update:value="(value: unknown) => updateSelectValue(item, value)"
@@ -760,6 +765,7 @@ function submit() {
             required
           >
             <ASelect
+              v-bind="selectViewport.select"
               v-model:value="targetNodeId"
               :options="selectedAction.returnTargets"
               :disabled="submitting"
@@ -802,6 +808,7 @@ function submit() {
             </AFormItem>
             <AFormItem label="加签顺序" required>
               <ASelect
+                v-bind="selectViewport.select"
                 v-model:value="addSignPosition"
                 :options="selectedAction.addSignPositions"
                 :disabled="submitting"
@@ -811,6 +818,7 @@ function submit() {
           <template v-if="task.verificationTypes?.length">
             <AFormItem label="二次验证" required>
               <ASelect
+                v-bind="selectViewport.select"
                 v-model:value="verificationType"
                 :options="
                   task.verificationTypes.map((type) => ({

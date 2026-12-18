@@ -46,6 +46,9 @@ import {
   validateQueryInputMapping,
   withQueryMappingCandidate,
 } from './query-input-mapping';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const props = defineProps<{ editable: boolean; model: DataModelDefinition }>();
 const emit = defineEmits<{ saved: [model: DataModelDefinition] }>();
@@ -739,6 +742,7 @@ async function save() {
       </Form.Item>
       <Form.Item v-if="isCustom(draft) || editingIndex < 0" label="执行方式">
         <Select
+          v-bind="selectViewport.select"
           :value="draft.target"
           :disabled="editingIndex >= 0 || !!draft.standardAction"
           :options="[
@@ -762,6 +766,7 @@ async function save() {
         label="可以填写的内容"
       >
         <Select
+          v-bind="selectViewport.select"
           v-model:value="draft.requestFields"
           mode="multiple"
           :options="
@@ -776,6 +781,7 @@ async function save() {
       </Form.Item>
       <Form.Item label="可以查看的内容">
         <Select
+          v-bind="selectViewport.select"
           v-model:value="draft.responseFields"
           mode="multiple"
           :options="fieldOptions(responseCandidates)"
@@ -858,6 +864,7 @@ async function save() {
             class="my-2 flex flex-wrap items-center gap-2"
           >
             <Select
+              v-bind="selectViewport.select"
               class="w-48"
               aria-label="隐藏字段"
               :value="row.field"
@@ -878,6 +885,7 @@ async function save() {
               "
             />
             <Select
+              v-bind="selectViewport.select"
               class="w-60"
               aria-label="自动筛选范围"
               v-model:value="row.variable"
@@ -923,6 +931,7 @@ async function save() {
               placeholder="如 minimumAmount"
             />
             <Select
+              v-bind="selectViewport.select"
               v-else-if="column.key === 'field'"
               :value="record.field"
               :options="queryFields()"
@@ -939,6 +948,7 @@ async function save() {
               v-model:value="record.title"
             />
             <Select
+              v-bind="selectViewport.select"
               v-else-if="column.key === 'operator'"
               :value="record.operator"
               :options="queryOperators(record.field)"
@@ -1015,6 +1025,7 @@ async function save() {
         >
           <template #bodyCell="{ column, record, index }">
             <Select
+              v-bind="selectViewport.select"
               v-if="column.key === 'field'"
               :value="record.field"
               :options="fieldOptions(assignmentCandidates)"
@@ -1025,6 +1036,7 @@ async function save() {
             />
             <template v-else-if="column.key === 'value'">
               <Select
+                v-bind="selectViewport.select"
                 v-if="assignmentField(record.field)?.options?.length"
                 :value="optionToken(record.value)"
                 :options="

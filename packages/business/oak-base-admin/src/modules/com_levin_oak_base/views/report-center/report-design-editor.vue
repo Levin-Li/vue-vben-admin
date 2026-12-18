@@ -49,6 +49,9 @@ import { mountReportViewport } from './report-viewport';
 import ReportSurface from '../report-view/report-surface.vue';
 import ReportExternalDatasetPicker from './report-external-dataset-picker.vue';
 import ReportExternalRelationEditor from './report-external-relation-editor.vue';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const props = defineProps<{
   catalog: ReportSourceCatalog;
@@ -659,11 +662,11 @@ function copyDataset(index: number) {
     <section v-if="!datasetOnly" class="design-properties bg-card rounded-lg border p-3">
       <div class="flex flex-wrap items-center gap-2">
         <strong>页面样式</strong><ReportPrintEditor :design="design" :catalog-for="catalogFor" :disabled="disabled" /><span>背景</span>
-        <Select :value="design.background.mode || (design.background.image ? 'IMAGE' : 'GRADIENT')" :disabled="disabled" class="w-28" aria-label="页面背景模式" :options="[{ label: '渐变色', value: 'GRADIENT' }, { label: '图片填充', value: 'IMAGE' }]" @change="setPageMode" />
+        <Select v-bind="selectViewport.select" :value="design.background.mode || (design.background.image ? 'IMAGE' : 'GRADIENT')" :disabled="disabled" class="w-28" aria-label="页面背景模式" :options="[{ label: '渐变色', value: 'GRADIENT' }, { label: '图片填充', value: 'IMAGE' }]" @change="setPageMode" />
         <div v-if="(design.background.mode || (design.background.image ? 'IMAGE' : 'GRADIENT')) === 'GRADIENT'" class="flex flex-wrap items-center gap-2">
           <label class="report-color-field">起始色 <input class="report-color-input" :value="design.background.gradient?.from || '#ffffff'" :disabled="disabled" aria-label="页面渐变起始色" type="color" @input="setPageMode('GRADIENT'); design.background.gradient!.from = ($event.target as HTMLInputElement).value" /></label>
           <label class="report-color-field">结束色 <input class="report-color-input" :value="design.background.gradient?.to || '#ffffff'" :disabled="disabled" aria-label="页面渐变结束色" type="color" @input="setPageMode('GRADIENT'); design.background.gradient!.to = ($event.target as HTMLInputElement).value" /></label>
-          <Select :value="design.background.gradient?.direction || 'DIAGONAL'" :disabled="disabled" class="w-24" aria-label="页面渐变方向" :options="[{ label: '从左到右', value: 'HORIZONTAL' }, { label: '从上到下', value: 'VERTICAL' }, { label: '斜向', value: 'DIAGONAL' }]" @change="(value) => { setPageMode('GRADIENT'); design.background.gradient!.direction = value as ReportGradient['direction']; }" />
+          <Select v-bind="selectViewport.select" :value="design.background.gradient?.direction || 'DIAGONAL'" :disabled="disabled" class="w-24" aria-label="页面渐变方向" :options="[{ label: '从左到右', value: 'HORIZONTAL' }, { label: '从上到下', value: 'VERTICAL' }, { label: '斜向', value: 'DIAGONAL' }]" @change="(value) => { setPageMode('GRADIENT'); design.background.gradient!.direction = value as ReportGradient['direction']; }" />
         </div>
         <div v-else class="flex flex-wrap items-center gap-2">
           <Tooltip title="支持 PNG、JPEG；大小不超过 256 KiB，宽高均不超过 2048 像素">
@@ -671,7 +674,7 @@ function copyDataset(index: number) {
           </Tooltip>
           <span v-if="design.background.image" class="text-muted-foreground text-xs">已选择图片</span>
           <Button v-if="design.background.image" size="small" :disabled="disabled" @click="clearBackground">移除</Button>
-          <Select :value="design.background.imageFit || 'COVER'" :disabled="disabled || !design.background.image" class="w-36" aria-label="背景图片填充方式" :options="[{ label: '铺满（可能裁剪）', value: 'COVER' }, { label: '完整显示', value: 'CONTAIN' }, { label: '拉伸', value: 'STRETCH' }, { label: '平铺', value: 'TILE' }]" @change="(value) => { design.background.imageFit = value as NonNullable<ReportPageDesign['background']['imageFit']>; }" />
+          <Select v-bind="selectViewport.select" :value="design.background.imageFit || 'COVER'" :disabled="disabled || !design.background.image" class="w-36" aria-label="背景图片填充方式" :options="[{ label: '铺满（可能裁剪）', value: 'COVER' }, { label: '完整显示', value: 'CONTAIN' }, { label: '拉伸', value: 'STRETCH' }, { label: '平铺', value: 'TILE' }]" @change="(value) => { design.background.imageFit = value as NonNullable<ReportPageDesign['background']['imageFit']>; }" />
         </div>
         <span>内边距</span><ReportDesignLength :value="design.background.padding ?? 12" :max="999" :disabled="disabled" aria-label="页面内边距" @change="(value) => { if (typeof value === 'number') design.background.padding = value; }" />
         <Popover v-for="kind in [{ key: 'layout', label: '布局' }, { key: 'chart', label: '图表' }]" :key="kind.key" trigger="click" placement="bottomLeft">
@@ -723,6 +726,7 @@ function copyDataset(index: number) {
           <Button v-if="externalEnabled" size="small" :disabled="disabled" @click="externalPickerDataset = dataset.id">选择外部数据源</Button>
           <Button v-if="externalEnabled && isExternalReportDataSource(dataset.dataSourceId)" size="small" :disabled="disabled || !sources.length" @click="useLocalSource(dataset)">切换到本项目</Button>
           <Select
+            v-bind="selectViewport.select"
             :value="dataset.root"
             :disabled="disabled"
             aria-label="主要业务对象"
@@ -771,7 +775,7 @@ function copyDataset(index: number) {
             @close.prevent="confirmRemoveRelation(dataset, relationIndex)"
           >
             {{ relationLabel(relation, dataset.leftRelations?.includes(relation), dataset) }} </Tag>
-          <Select v-if="['JOIN','SUMMARY'].includes(modeOf(dataset,relation))"
+          <Select v-bind="selectViewport.select" v-if="['JOIN','SUMMARY'].includes(modeOf(dataset,relation))"
             :value="dataset.leftRelations?.includes(relation) ? 'LEFT' : 'INNER'"
             :disabled="disabled"
             :aria-label="`关联 ${relation} 的连接方式`"
@@ -779,7 +783,7 @@ function copyDataset(index: number) {
             :options="[{ label: '只保留有关联数据的记录', value: 'INNER' }, { label: '保留没有关联数据的记录', value: 'LEFT' }]"
             @change="(value) => setJoinMode(dataset, relation, String(value))"
           />
-          </span><Select v-if="!isExternalReportDataSource(dataset.dataSourceId) && !hasInvalidLocalExternalRelations(dataset)"
+          </span><Select v-bind="selectViewport.select" v-if="!isExternalReportDataSource(dataset.dataSourceId) && !hasInvalidLocalExternalRelations(dataset)"
             :disabled="disabled || relationOptions(dataset).length === 0"
             :dropdown-match-select-width="false"
             class="w-48"
@@ -801,6 +805,7 @@ function copyDataset(index: number) {
         <div class="flex flex-wrap items-center gap-2">
           <span>汇总方式</span>
           <Select
+            v-bind="selectViewport.select"
             :value="dataset.aggregationMode || 'STANDARD'"
             :disabled="disabled"
             :aria-label="`数据集 ${index + 1} 的汇总方式`"
@@ -823,6 +828,7 @@ function copyDataset(index: number) {
           </div>
           <div class="mb-2 flex flex-wrap items-center gap-2">
             <Select
+              v-bind="selectViewport.select"
               :value="bulkFields[dataset.id] || []"
               :disabled="disabled || unusedFieldOptions(dataset).length === 0"
               :dropdown-match-select-width="false"
@@ -848,6 +854,7 @@ function copyDataset(index: number) {
             class="mb-2 flex flex-wrap gap-2"
           >
             <Select
+              v-bind="selectViewport.select"
               :value="`${field.source}:${field.name}`"
               aria-label="展示字段"
               show-search
@@ -877,12 +884,14 @@ function copyDataset(index: number) {
               placeholder="显示名称（可选）"
               @update:value="(value) => { if (value === '') delete field.title; else field.title = String(value); }"
             /><Select
+              v-bind="selectViewport.select"
               v-model:value="field.aggregation"
               :disabled="disabled"
               class="w-40"
               :options="aggregationOptions(dataset, field)"
               @change="aggregationChanged(dataset, field)"
             /><Select
+              v-bind="selectViewport.select"
               v-if="isDateField(dataset, field)"
               :value="field.grainParameter ? 'PARAMETER' : field.grain || 'NONE'"
               :disabled="disabled"
@@ -899,6 +908,7 @@ function copyDataset(index: number) {
               ]"
               @change="(value) => setGrain(dataset, field, String(value))"
             /><Select
+              v-bind="selectViewport.select"
               :value="field.sort || 'NONE'"
               :disabled="disabled"
               class="w-32"
@@ -910,6 +920,7 @@ function copyDataset(index: number) {
               ]"
               @change="(value) => changeSort(field, String(value))"
             /><Select
+              v-bind="selectViewport.select"
               v-if="isNumericField(dataset, field)"
               :value="
                 ['COUNT','UNIQUE'].includes(field.aggregation)
@@ -1004,6 +1015,7 @@ function copyDataset(index: number) {
           >
             <span class="text-muted-foreground self-center">{{ filter.context ? '身份' : dataset.filters.slice(0,filterIndex+1).filter(f=>!f.context).length }}</span>
             <Select
+              v-bind="selectViewport.select"
               :value="filter.source + ':' + filter.name"
               aria-label="筛选字段"
               show-search
@@ -1013,6 +1025,7 @@ function copyDataset(index: number) {
               :options="conditionFieldOptions(dataset)"
               @change="(value) => changeFilterField(dataset, filter, String(value))"
             /><Select
+              v-bind="selectViewport.select"
               :value="filter.operator"
               @update:value="(value) => setFilterOperator(dataset, filter, String(value))"
               :disabled="disabled || !!filter.context || !!filter.boundary || !!filter.period"
@@ -1020,6 +1033,7 @@ function copyDataset(index: number) {
               class="w-36"
               :options="filterOperatorOptions(dataset, filter)"
             /><Select
+              v-bind="selectViewport.select"
               v-if="isTimeFilter(dataset, filter) && !noValue(filter.operator) && !manyValues(filter.operator)"
               :value="filter.boundary || 'NONE'"
               :disabled="disabled || !filter.parameter"
@@ -1032,6 +1046,7 @@ function copyDataset(index: number) {
               ]"
               @change="(value) => setBoundary(dataset, filter, String(value))"
             /><Select
+              v-bind="selectViewport.select"
               v-if="!noValue(filter.operator) && !manyValues(filter.operator)"
               :value="filter.compareField != null ? 'FIELD' : filter.period ? 'PERIOD' : filter.literal !== undefined ? (filterFieldType(dataset, filter) === 'ENUM' ? `LITERAL:${filter.literal}` : 'FIXED') : filter.context || 'PARAMETER'"
               :disabled="disabled"
@@ -1044,6 +1059,7 @@ function copyDataset(index: number) {
                 (value) => setFilterValue(dataset, filter, String(value))
               "
             /><Select
+              v-bind="selectViewport.select"
               v-if="filter.compareField != null" v-model:value="filter.compareField" aria-label="比较字段" class="w-52" :disabled="disabled"
               :options="catalogFor(dataset).sources.find(s=>s.id===filter.source)?.fields.filter(f=>f.id!==filter.name && f.type===filterFieldType(dataset,filter)).map(f=>({label:f.title,value:f.id}))" />
             <select v-if="filter.period" aria-label="动态日期" v-model="filter.period" class="bg-background rounded border p-1" :disabled="disabled"
@@ -1052,11 +1068,13 @@ function copyDataset(index: number) {
             </select>
             <input v-if="filter.period==='RECENT'" v-model.number="filter.days" aria-label="最近天数" type="number" min="1" max="36500" :disabled="disabled" class="bg-background w-24 rounded border p-1" />
             <Select
+              v-bind="selectViewport.select"
               v-if="manyValues(filter.operator)" aria-label="多选筛选值" :disabled="disabled" class="min-w-52"
               :mode="['BOOLEAN','ENUM'].includes(filterFieldType(dataset,filter) || '') ? 'multiple' : 'tags'"
               :options="valueOptions(datasetConditionFields(dataset,catalogFor(dataset)).find(f => f.id === filter.name && f.source === filter.source))"
               v-model:value="filter.literals" placeholder="逐项选择或输入后按回车"
             /><Select
+              v-bind="selectViewport.select"
               v-if="filter.literal !== undefined && filterFieldType(dataset, filter) === 'BOOLEAN'"
               :value="filter.literal" @update:value="(value) => setFilterLiteral(filter, value)" :disabled="disabled" aria-label="筛选固定值" class="w-36" placeholder="请选择"
               :options="[{ label: '是', value: 'true' }, { label: '否', value: 'false' }]"
@@ -1104,6 +1122,7 @@ function copyDataset(index: number) {
             class="w-40"
             placeholder="报表名称"
           /><Select
+            v-bind="selectViewport.select"
             :value="component.type" show-search :filter-option="filterCatalogOption" aria-label="图表类型"
             :disabled="disabled"
             class="w-36"
@@ -1116,6 +1135,7 @@ function copyDataset(index: number) {
             :fallback="1"
             :disabled="disabled"
           /><Select
+            v-bind="selectViewport.select"
             v-if="design.layout === 'GRID'"
             :value="component.heightMode ?? 'AUTO'"
             @change="(mode) => changeHeight(component, mode as NonNullable<ReportComponent['heightMode']>)"
@@ -1125,6 +1145,7 @@ function copyDataset(index: number) {
             placeholder="自动高度"
             :options="[{ label: '自动高度', value: 'AUTO' }, { label: '指定高度 (rem)', value: 'REM' }, { label: '百分比高度', value: 'PERCENT' }, { label: '填满父容器', value: 'FILL' }]"
           /><Select
+            v-bind="selectViewport.select"
             :value="component.tone || 'NEUTRAL'"
             :disabled="disabled"
             class="w-36"
@@ -1137,6 +1158,7 @@ function copyDataset(index: number) {
             ]"
             @change="(value) => setComponentTone(component, value)"
           /><Select
+            v-bind="selectViewport.select"
             v-if="component.type !== 'DECORATION' && !quickChart"
             :value="component.dataset" show-search :filter-option="filterCatalogOption"
             :disabled="disabled"
@@ -1159,7 +1181,7 @@ function copyDataset(index: number) {
         <!-- 自定义背景仅影响当前报表组件，不改变页面背景。 -->
         <div class="flex flex-wrap items-center gap-2">
           <span>图表背景</span>
-          <Select :value="component.background?.gradient ? 'GRADIENT' : component.background?.color ? 'SOLID' : 'PRESET'"
+          <Select v-bind="selectViewport.select" :value="component.background?.gradient ? 'GRADIENT' : component.background?.color ? 'SOLID' : 'PRESET'"
             :disabled="disabled" class="w-32" aria-label="图表背景模式"
             :options="[{ label: '预设配色', value: 'PRESET' }, { label: '纯色', value: 'SOLID' }, { label: '渐变', value: 'GRADIENT' }]"
             @change="(value) => setComponentBackground(component, String(value))" />
@@ -1167,7 +1189,7 @@ function copyDataset(index: number) {
           <template v-if="component.background?.gradient">
             <label>起始色 <input v-model="component.background.gradient.from" :disabled="disabled" aria-label="图表渐变起始色" type="color" /></label>
             <label>结束色 <input v-model="component.background.gradient.to" :disabled="disabled" aria-label="图表渐变结束色" type="color" /></label>
-            <Select v-model:value="component.background.gradient.direction" :disabled="disabled" class="w-32" aria-label="图表渐变方向"
+            <Select v-bind="selectViewport.select" v-model:value="component.background.gradient.direction" :disabled="disabled" class="w-32" aria-label="图表渐变方向"
               :options="[{ label: '从左到右', value: 'HORIZONTAL' }, { label: '从上到下', value: 'VERTICAL' }, { label: '斜向', value: 'DIAGONAL' }]" />
           </template>
         </div>
@@ -1207,7 +1229,7 @@ function copyDataset(index: number) {
           <label>最大高度 (rem) <InputNumber v-model:value="component.maxHeightRem" :disabled="disabled" :min="0.01" placeholder="不限" aria-label="图表最大高度"/><ReportPixels :rem="component.maxHeightRem" /></label>
         </div>
         <div v-if="component.type==='PIE'" class="flex flex-wrap items-center gap-3">
-          <label>饼图样式 <Select :value="component.pieStyle?.type??'DONUT'" class="w-28" aria-label="饼图样式" :disabled="disabled" :options="[{label:'普通饼图',value:'PIE'},{label:'环形图',value:'DONUT'}]" @change="v=>component.pieStyle={type:v==='PIE'?'PIE':'DONUT'}"/></label>
+          <label>饼图样式 <Select v-bind="selectViewport.select" :value="component.pieStyle?.type??'DONUT'" class="w-28" aria-label="饼图样式" :disabled="disabled" :options="[{label:'普通饼图',value:'PIE'},{label:'环形图',value:'DONUT'}]" @change="v=>component.pieStyle={type:v==='PIE'?'PIE':'DONUT'}"/></label>
           <label v-if="component.pieStyle?.type!=='PIE'">空心比例 (%) <InputNumber :value="component.pieStyle?.holePercent??60" aria-label="空心比例" :min="0" :max="90" :disabled="disabled" @change="v=>component.pieStyle={type:'DONUT',holePercent:typeof v==='number'?v:60}"/></label>
         </div>
       </div>

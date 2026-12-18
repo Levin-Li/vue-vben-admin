@@ -27,6 +27,9 @@ import SupportUserSelector from '../support-user-selector.vue';
 import { getSubjectIdentityLabel, validateSubjectIdentity } from '../legal-subject/subject-identity';
 import LegalSubjectPicker from './legal-subject-picker.vue';
 import { canEditSubject } from './subject-edit-access';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const props = defineProps<{
   record: Record<string, any>;
@@ -327,6 +330,7 @@ async function submit() {
             /></Form.Item>
             <Form.Item label="主体类型" required
               ><Select
+                v-bind="selectViewport.select"
                 v-model:value="form.subjectType"
                 :options="[
                   { label: '法人', value: 'Legal' },

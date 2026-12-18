@@ -28,6 +28,9 @@ import {
 } from 'ant-design-vue';
 
 import { dailyAccessStatService } from '../../api/daily-access-stat-service';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 // 日期按服务端统计时区选择，避免浏览器所在时区造成跨天查询偏差。
 const today = () =>
@@ -213,6 +216,7 @@ onUnmounted(() => {
             与用户分别排行，各行并发峰值仅表示该维度的请求峰值。
           </p>
           <Select
+            v-bind="selectViewport.select"
             v-model:value="accessSide"
             :options="sideOptions"
             class="mb-4 w-48"

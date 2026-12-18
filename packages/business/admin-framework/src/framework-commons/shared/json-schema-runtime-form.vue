@@ -13,6 +13,9 @@ import {
   planJsonSchemaColumns,
   type JsonSchemaFormNode,
 } from './json-schema-form-layout';
+import { useSelectViewport } from './select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const props = withDefaults(defineProps<{
   disabled?: boolean;
@@ -144,12 +147,12 @@ function activeBranchSchema(node: Extract<JsonSchemaFormNode, { kind: 'branch' }
 
         <section v-else-if="node.kind === 'branch'" class="runtime-schema-group">
           <div class="runtime-schema-group__title">{{ node.label }}</div>
-          <Select :disabled="disabled || node.schema.readOnly" :options="node.branches.map((branch, index) => ({ label: branch.label, value: index }))" :value="selectedBranch(node)" class="mt-2 w-full" @update:value="selectBranch(node, Number($event))" />
+          <Select v-bind="selectViewport.select" :disabled="disabled || node.schema.readOnly" :options="node.branches.map((branch, index) => ({ label: branch.label, value: index }))" :value="selectedBranch(node)" class="mt-2 w-full" @update:value="selectBranch(node, Number($event))" />
           <JsonSchemaRuntimeForm v-if="activeBranchSchema(node)?.properties" :disabled="disabled" :model-value="valueAt(node.path) || {}" :schema="activeBranchSchema(node)" @update:model-value="updateAt(node.path, $event)" />
         </section>
 
         <Form.Item v-else :class="{ 'runtime-schema-full': isFullWidth(node) }" :extra="node.description" :label="node.label" :required="node.required">
-          <Select v-if="node.kind === 'select'" :disabled="disabled || node.readOnly" :options="node.options" :filter-option="filterCrudLocalSelectOption" :value="valueAt(node.path)" allow-clear show-search @update:value="updateAt(node.path, $event)" />
+          <Select v-bind="selectViewport.select" v-if="node.kind === 'select'" :disabled="disabled || node.readOnly" :options="node.options" :filter-option="filterCrudLocalSelectOption" :value="valueAt(node.path)" allow-clear show-search @update:value="updateAt(node.path, $event)" />
           <Switch v-else-if="node.kind === 'boolean'" :checked="!!valueAt(node.path)" :disabled="disabled || node.readOnly" @update:checked="updateAt(node.path, $event)" />
           <InputNumber v-else-if="node.kind === 'number'" :disabled="disabled || node.readOnly" :value="valueAt(node.path)" class="w-full" @update:value="updateAt(node.path, $event)" />
           <Input.TextArea v-else-if="node.kind === 'json'" :disabled="disabled || node.readOnly" :value="jsonDrafts[node.pathKey] ?? JSON.stringify(valueAt(node.path) ?? {}, null, 2)" :auto-size="{ minRows: 3, maxRows: 8 }" @update:value="updateJsonAt(node, $event)" />

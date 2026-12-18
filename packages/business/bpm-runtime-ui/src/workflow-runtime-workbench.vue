@@ -63,6 +63,9 @@ import { WorkflowRuntimeService } from './workflow-runtime-service';
 import WorkflowStateEvents from './workflow-state-events.vue';
 import { workflowStatusLabel } from './workflow-task-form';
 import WorkflowTaskPanel from './workflow-task-panel.vue';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const layoutPx = useTableDesignPixels();
 const props = withDefaults(
@@ -1139,6 +1142,7 @@ defineExpose({ refresh });
           </AForm.Item>
           <AForm.Item label="流程" class="mb-0 min-w-0">
             <ASelect
+              v-bind="selectViewport.select"
               v-model:value="selectedFlow"
               allow-clear
               show-search
@@ -1152,6 +1156,7 @@ defineExpose({ refresh });
           </AForm.Item>
           <AForm.Item label="时间" class="mb-0 min-w-0">
             <ASelect
+              v-bind="selectViewport.select"
               v-model:value="period"
               :options="[
                 { label: '近 7 天', value: 'week' },
@@ -1481,6 +1486,7 @@ defineExpose({ refresh });
               <h4>发送抄送</h4>
               <ASpace wrap>
                 <ASelect
+                  v-bind="selectViewport.select"
                   v-model:value="copyRecipients"
                   mode="multiple"
                   show-search

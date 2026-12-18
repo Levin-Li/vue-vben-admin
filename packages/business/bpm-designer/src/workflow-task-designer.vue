@@ -51,6 +51,9 @@ import {
   taskParallelGroup,
   validateTaskGraph,
 } from './workflow-task-graph';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const props = withDefaults(
   defineProps<{
@@ -751,6 +754,7 @@ function deleteNode() {
       </div>
       <div class="task-toolbar-actions">
         <Select
+          v-bind="selectViewport.select"
           show-search
           aria-label="查找步骤"
           placeholder="查找步骤或编号"
@@ -933,6 +937,7 @@ function deleteNode() {
               </Form.Item>
               <Form.Item label="可办理的角色或部门">
                 <Select
+                  v-bind="selectViewport.select"
                   mode="multiple"
                   :value="node.candidateGroups"
                   :disabled="readonly"
@@ -948,6 +953,7 @@ function deleteNode() {
               </Form.Item>
               <Form.Item label="审批方式">
                 <Select
+                  v-bind="selectViewport.select"
                   :value="node.multiApprovalMode"
                   :disabled="readonly"
                   :options="approvalOptions"
@@ -1036,6 +1042,7 @@ function deleteNode() {
                 </Checkbox>
                 <Form.Item label="可查看字段">
                   <Select
+                    v-bind="selectViewport.select"
                     mode="multiple"
                     :value="node.readableFields"
                     :options="fieldOptions"
@@ -1045,6 +1052,7 @@ function deleteNode() {
                 </Form.Item>
                 <Form.Item label="可填写字段">
                   <Select
+                    v-bind="selectViewport.select"
                     mode="multiple"
                     :value="node.editableFields"
                     :options="editableOptions"
@@ -1054,6 +1062,7 @@ function deleteNode() {
                 </Form.Item>
                 <Form.Item label="所有操作共同必填">
                   <Select
+                    v-bind="selectViewport.select"
                     mode="multiple"
                     :value="node.requiredFields ?? []"
                     :options="
@@ -1068,6 +1077,7 @@ function deleteNode() {
                 </Form.Item>
                 <Form.Item label="办理操作">
                   <Select
+                    v-bind="selectViewport.select"
                     mode="multiple"
                     :value="node.actions"
                     :disabled="readonly || !!node.approverResolver"
@@ -1082,6 +1092,7 @@ function deleteNode() {
                 <template v-if="node.actions?.includes('return')">
                   <Form.Item label="允许退回到">
                     <Select
+                      v-bind="selectViewport.select"
                       mode="multiple"
                       :value="node.returnTargets ?? []"
                       :options="returnOptions"
@@ -1103,6 +1114,7 @@ function deleteNode() {
                   class="action-config"
                 >
                   <Select
+                    v-bind="selectViewport.select"
                     v-if="!readonly && (node.actions?.length ?? 0) > 1"
                     :value="undefined"
                     :aria-label="`${actionLabel(action)}复制规则`"
@@ -1121,6 +1133,7 @@ function deleteNode() {
                   />
                   <Form.Item :label="`${actionLabel(action)}时填写`">
                     <Select
+                      v-bind="selectViewport.select"
                       mode="multiple"
                       :value="
                         node.actionForms?.[action]?.editableFields ??
@@ -1137,6 +1150,7 @@ function deleteNode() {
                   </Form.Item>
                   <Form.Item :label="`${actionLabel(action)}时必填`">
                     <Select
+                      v-bind="selectViewport.select"
                       mode="multiple"
                       :value="node.actionForms?.[action]?.requiredFields"
                       :options="
@@ -1159,6 +1173,7 @@ function deleteNode() {
                 >
                   <strong>表单预览</strong>
                   <Select
+                    v-bind="selectViewport.select"
                     :value="inspectedAction"
                     @change="(v) => (previewAction = String(v))"
                     aria-label="预览办理操作"
@@ -1187,6 +1202,7 @@ function deleteNode() {
           <template v-if="node.type === 'serviceTask'">
             <Form.Item label="自动处理方式">
               <Select
+                v-bind="selectViewport.select"
                 :disabled="readonly"
                 :value="node.operation"
                 :options="[
@@ -1198,6 +1214,7 @@ function deleteNode() {
             </Form.Item>
             <Form.Item label="允许的原状态">
               <Select
+                v-bind="selectViewport.select"
                 mode="multiple"
                 placeholder="不限原状态"
                 :disabled="readonly"
@@ -1220,6 +1237,7 @@ function deleteNode() {
             <template v-if="node.operation === 'updateBoundFields'">
               <Form.Item label="回写原单字段">
                 <Select
+                  v-bind="selectViewport.select"
                   mode="multiple"
                   aria-label="回写原单字段"
                   :value="writeKeys"
@@ -1246,6 +1264,7 @@ function deleteNode() {
             <template v-else>
               <Form.Item :label="`将 ${stateFieldTitle} 更新为`">
                 <Select
+                  v-bind="selectViewport.select"
                   :value="node.targetState"
                   :disabled="readonly"
                   :options="modelValue.businessBinding.stateMapping"
@@ -1288,6 +1307,7 @@ function deleteNode() {
           </template>
           <Form.Item v-if="node.type === 'end'" label="结束结果">
             <Select
+              v-bind="selectViewport.select"
               :value="node.outcome"
               :disabled="readonly"
               :options="[
@@ -1315,6 +1335,7 @@ function deleteNode() {
               >
                 <Form.Item label="抄送时机">
                   <Select
+                    v-bind="selectViewport.select"
                     :value="copy.event"
                     :disabled="readonly"
                     :options="[
@@ -1342,6 +1363,7 @@ function deleteNode() {
                 </Form.Item>
                 <Form.Item label="抄送角色">
                   <Select
+                    v-bind="selectViewport.select"
                     mode="multiple"
                     :value="copy.candidateGroups"
                     :disabled="readonly"

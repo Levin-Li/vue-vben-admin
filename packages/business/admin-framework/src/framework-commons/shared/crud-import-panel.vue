@@ -20,6 +20,9 @@ import {
 } from 'ant-design-vue';
 
 import { CRUD_IMPORT_CONVERTER_OPTIONS } from './crud-import';
+import { useSelectViewport } from './select-viewport';
+
+const selectViewport = useSelectViewport();
 
 defineProps<{
   canStart: boolean;
@@ -122,6 +125,7 @@ function getMappingFieldLabel(
     <div class="vben-crud-import-modal">
       <div class="vben-crud-export-template-bar">
         <Select
+          v-bind="selectViewport.select"
           :value="selectedTemplateId"
           allow-clear
           class="vben-crud-export-template-select"
@@ -207,6 +211,7 @@ function getMappingFieldLabel(
                 {{ getMappingFieldLabel(importableFields, mapping) }}
               </span>
               <Select
+                v-bind="selectViewport.select"
                 allow-clear
                 :disabled="importing"
                 :options="headerOptions"
@@ -220,6 +225,7 @@ function getMappingFieldLabel(
                 "
               />
               <Select
+                v-bind="selectViewport.select"
                 :disabled="importing"
                 :options="CRUD_IMPORT_CONVERTER_OPTIONS"
                 :value="mapping.converter || 'trim'"

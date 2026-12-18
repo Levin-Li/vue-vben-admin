@@ -12,6 +12,9 @@ import { Button, Select } from 'ant-design-vue';
 
 import { queryOperatorLabels } from '../domain-data-dynamic-model/field-usage';
 import { canAddCondition, newCondition } from './condition-tree';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const props = defineProps<{
   depth: number;
@@ -104,6 +107,7 @@ function setVariable(variable: unknown) {
     <template v-if="node.type === 'AND' || node.type === 'OR'">
       <div class="mb-2 flex flex-wrap items-center gap-2">
         <Select
+          v-bind="selectViewport.select"
           aria-label="组内条件"
           :value="node.type"
           class="w-28"
@@ -199,6 +203,7 @@ function setVariable(variable: unknown) {
     <template v-else-if="node.type === 'PARAM' || node.type === 'VARIABLE'">
       <div class="flex flex-wrap items-center gap-2">
         <Select
+          v-bind="selectViewport.select"
           class="min-w-52 flex-1"
           :value="node.key || undefined"
           :options="inputOptions"
@@ -208,6 +213,7 @@ function setVariable(variable: unknown) {
           @update:value="setKey"
         />
         <Select
+          v-bind="selectViewport.select"
           :value="node.type"
           class="w-36"
           aria-label="条件值来源"
@@ -218,6 +224,7 @@ function setVariable(variable: unknown) {
           @update:value="setSource"
         />
         <Select
+          v-bind="selectViewport.select"
           v-if="node.type === 'VARIABLE'"
           :value="node.variable"
           class="min-w-44"

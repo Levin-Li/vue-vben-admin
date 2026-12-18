@@ -31,6 +31,9 @@ import {
   projectInvitationDetail,
 } from './config';
 import InvitationChannelPicker from './invitation-channel-picker.vue';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const { hasPermission } = useRbacAccess();
 const userStore = useUserStore();
@@ -324,6 +327,7 @@ async function copyCreatedUrl() {
   <CrudPage ref="crudPage" :config="pageConfig">
     <template #form-field-tenantId="{ formState, disabled }">
       <Select
+        v-bind="selectViewport.select"
         :disabled="disabled"
         :options="
           targetTenants.map((tenant) => ({
@@ -376,6 +380,7 @@ async function copyCreatedUrl() {
     </template>
     <template #form-field-userType="{ formState, disabled }">
       <Select
+        v-bind="selectViewport.select"
         v-model:value="formState.userType"
         :disabled="disabled"
         :options="[
@@ -393,6 +398,7 @@ async function copyCreatedUrl() {
     </template>
     <template #form-field-organizationCategory="{ formState, disabled }">
       <Select
+        v-bind="selectViewport.select"
         v-model:value="formState.organizationCategory"
         :disabled="
           disabled || dictionaryLoading || (platformUser && !formState.tenantId)
@@ -406,6 +412,7 @@ async function copyCreatedUrl() {
     </template>
     <template #form-field-accountType="{ formState, disabled }">
       <Select
+        v-bind="selectViewport.select"
         v-model:value="formState.accountType"
         :disabled="
           disabled || dictionaryLoading || (platformUser && !formState.tenantId)

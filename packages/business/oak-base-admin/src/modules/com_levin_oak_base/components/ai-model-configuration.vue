@@ -19,6 +19,9 @@ import {
   suggestedModels,
 } from '../api/ai-model-catalog';
 import { aiModelConfigurationService } from '../api/ai-model-configuration-service';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+
+const selectViewport = useSelectViewport();
 
 const emit = defineEmits<{ close: []; saved: [] }>();
 const labels: Record<AiModelScope, string> = {
@@ -416,6 +419,7 @@ async function save() {
               :disabled="busy"
             />
             <AutoComplete
+              v-bind="selectViewport.select"
               :value="row.id"
               @update:value="
                 autoRow = undefined;
