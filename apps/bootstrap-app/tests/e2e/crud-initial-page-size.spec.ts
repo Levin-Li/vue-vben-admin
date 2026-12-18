@@ -1,0 +1,176 @@
+import type { Page } from '@playwright/test';
+
+import { readFileSync } from 'node:fs';
+import process from 'node:process';
+
+import { expect, test } from '@playwright/test';
+
+type Demo = {
+  hide: (close: boolean) => void;
+  open: () => void;
+  refresh: () => Promise<void>;
+  sizes: number[];
+};
+declare global {
+  interface Window {
+    paginationDemo: Demo;
+    returnFirstPage: () => void;
+  }
+}
+async function setup(page: Page, query = 'fit=500') {
+  const url = `${
+    process.env.INTERFACE_SCALE_ORIGIN || 'http://127.0.0.1:15669'
+  }/tests/e2e/fixtures/page-display-rem.html?${query}`;
+  await page.route(url, (r) =>
+    r.fulfill({
+      contentType: 'text/html',
+      body: readFileSync(
+        new URL('fixtures/page-display-rem.html', import.meta.url),
+        'utf8',
+      ),
+    }),
+  );
+  await page.route('**/V1/api/**', (r) =>
+    r.fulfill({ json: { code: 0, successful: true, success: true, data: [] } }),
+  );
+  page.on('pageerror', (error) => {
+    throw error;
+  });
+  await page.goto(url, { waitUntil: 'domcontentloaded' });
+  await expect.poll(() => sizes(page), { timeout: 20_000 }).toHaveLength(1);
+  if (!query.includes('delay'))
+    await expect(page.locator('.ant-spin-spinning')).toHaveCount(0);
+}
+const sizes = (page: Page) =>
+  page.evaluate(() => window.paginationDemo?.sizes ?? []);
+for (const width of [1920, 2560, 3840, 7680]) {
+  test(`首次容量 ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: (width * 9) / 16 });
+    await setup(page);
+    const data = await page.evaluate(() => {
+      const el = (s: string) => {
+        const found = document.querySelector<HTMLElement>(s);
+        if (!found) throw new Error(s);
+        return found;
+      };
+      const body = el('.ant-table-body');
+      const pager = el('.ant-pagination');
+      const row = el('.ant-table-body tr.ant-table-row');
+      return {
+        root: Number.parseFloat(
+          getComputedStyle(document.documentElement).fontSize,
+        ),
+        row: row.offsetHeight,
+        capacity: Number.parseFloat(getComputedStyle(body).maxHeight),
+        bar: body.offsetHeight - body.clientHeight,
+        bottom: pager.getBoundingClientRect().bottom,
+        rows: body.querySelectorAll('tr.ant-table-row').length,
+        sizes: window.paginationDemo?.sizes ?? [],
+      };
+    });
+    console.log('FIT', width, JSON.stringify(data));
+    const target =
+      [100, 50, 40, 30, 25, 20, 15].find(
+        (n) => n * data.row <= data.capacity - data.bar - data.root,
+      ) ?? 10;
+    expect(data.sizes).toEqual([target]);
+    expect(data.rows).toBe(target);
+    expect(data.bottom).toBeLessThanOrEqual((width * 9) / 16 + 1);
+    await page.setViewportSize({ width: 1400, height: 730 });
+    await page.getByText('基础字号20', { exact: true }).click();
+    await page.evaluate(() => window.paginationDemo.refresh());
+    expect(await sizes(page)).toEqual([...data.sizes, target]);
+  });
+}
+for (const total of [0, 5, 13, 18, 500]) {
+  test(`记录 ${total} 条时，返回数据前已按相同空间确定档位`, async ({
+    page,
+  }) => {
+    await setup(page, `fit=${total}&delay`);
+    expect(await sizes(page)).toEqual([20]);
+    await expect(page.locator('.ant-table-body tr.ant-table-row')).toHaveCount(
+      0,
+    );
+    await page.evaluate(() => window.returnFirstPage());
+    await expect(page.locator('.ant-spin-spinning')).toHaveCount(0);
+    await expect(page.locator('.ant-table-body tr.ant-table-row')).toHaveCount(
+      Math.min(20, total),
+    );
+    await page.setViewportSize({ width: 1600, height: 650 });
+    await page.evaluate(() => window.paginationDemo.refresh());
+    expect(await sizes(page)).toEqual([20, 20]);
+  });
+}
+test('空间不足不升档，切走重挂不重算，关闭和刷新才重新评估', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1600, height: 650 });
+  await setup(page, 'fit=23');
+  expect(await sizes(page)).toEqual([10]);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const remount = async (close: boolean) => {
+    await page.evaluate((close) => window.paginationDemo.hide(close), close);
+    await expect(page.locator('.vben-crud-table')).toHaveCount(0);
+    await page.evaluate(() => window.paginationDemo.open());
+    await expect(
+      page.locator('.ant-table-body tr.ant-table-row').first(),
+    ).toBeVisible();
+    await page.waitForTimeout(350);
+  };
+  await remount(false);
+  expect(await sizes(page)).toEqual([10, 10]);
+  await remount(true);
+  expect(await sizes(page)).toEqual([10, 10, 20]);
+  await page.reload();
+  await expect.poll(() => sizes(page)).toEqual([20]);
+});
+test('手动页大小优先，翻页和重新挂载沿用选择', async ({ page }) => {
+  await setup(page);
+  const picker = page.locator(
+    '.ant-pagination-options-size-changer .ant-select-selector',
+  );
+  await picker.click();
+  const options = page.locator(
+    '.ant-select-dropdown:visible .ant-select-item-option-content',
+  );
+  await expect(options).toHaveCount(8);
+  const labels = await options.allTextContents();
+  expect(labels.map((x) => Number.parseInt(x, 10))).toEqual([
+    10, 15, 20, 25, 30, 40, 50, 100,
+  ]);
+  await options.nth(1).click();
+  await expect(page.locator('.ant-table-body tr.ant-table-row')).toHaveCount(
+    15,
+  );
+  await page.locator('.ant-pagination-item-2').first().click();
+  await expect.poll(() => sizes(page)).toEqual([20, 15, 15]);
+  await page.evaluate(() => window.paginationDemo.hide(false));
+  await expect(page.locator('.vben-crud-table')).toHaveCount(0);
+  await page.evaluate(() => window.paginationDemo.open());
+  await expect(page.locator('.ant-table-body tr.ant-table-row')).toHaveCount(
+    15,
+  );
+  expect(await sizes(page)).toEqual([20, 15, 15, 15]);
+});
+
+test('业务初始值不生成自定义档位', async ({ page }) => {
+  await setup(page, 'fit=500&size=23');
+  expect(await sizes(page)).toEqual([20]);
+  await page
+    .locator('.ant-pagination-options-size-changer .ant-select-selector')
+    .click();
+  await expect(
+    page.locator(
+      '.ant-select-dropdown:visible .ant-select-item-option-content',
+    ),
+  ).toHaveCount(8);
+});
+
+test('同一宽度下按高度选档，不使用业务传入的非标准条数', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 820 });
+  await setup(page, 'fit=5&size=23');
+  expect(await sizes(page)).toEqual([15]);
+  await page.setViewportSize({ width: 1920, height: 1200 });
+  await page.reload();
+  await expect.poll(() => sizes(page)).toEqual([25]);
+});

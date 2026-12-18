@@ -41,6 +41,10 @@ test('公共 CRUD 缩放后限制可用高度，分页跟随表格且保留固�
   const pagination = section.locator('.ant-pagination');
   const body = section.locator('.ant-table-body');
   await expect(pagination).toBeVisible({ timeout: 30_000 });
+  await expect(pagination).toContainText('1-20');
+  // 首屏扩容之后手动切回短表，继续核对分页位置及下方留白。
+  await pagination.locator('.ant-select').click();
+  await page.getByText('10 / page', { exact: true }).last().click();
   await expect(pagination).toContainText('1-10');
   const initial = await page.evaluate(() => {
     const paginationElement = document.querySelector('.ant-pagination');

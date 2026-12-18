@@ -5,6 +5,7 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: './tests/e2e',
   testMatch: [
+    'crud-initial-page-size.spec.ts',
     'interface-scale.spec.ts',
     'dynamic-lengths.spec.ts',
     'rem-fonts.spec.ts',

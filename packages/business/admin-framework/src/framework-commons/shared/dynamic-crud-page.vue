@@ -56,6 +56,7 @@ import {
 import { useRoute } from 'vue-router';
 import { registerPage } from '../app/ai-agent/page';
 import { useEffectiveRootFontSize } from '@vben-core/foundation/composables';
+import { CSS_VARIABLE_LAYOUT_CONTENT_HEIGHT } from '@vben-core/foundation/shared/constants';
 
 import { Page, VCropper } from '@vben/common-ui';
 import { ChevronDown, IconifyIcon, Plus } from '@vben/runtime/icons';
@@ -265,6 +266,11 @@ import {
   buildCrudJsonFieldUpdatePayload,
   getCrudJsonSchemaEditFields,
 } from './crud-json-schema-actions';
+import {
+  CRUD_PAGE_SIZES,
+  initialPageSize,
+  tabPageSizes,
+} from './crud-initial-page-size';
 import { getCrudListScroll, resolveCrudListHeight } from './crud-list-height';
 import {
   buildListOperationCandidates,
@@ -496,7 +502,6 @@ const EXPORT_TEMPLATE_SCOPE_OPTIONS = [
   { label: '组织共享', value: 'org' },
 ] as const;
 const TABLE_HEADER_HEIGHT = 56;
-const TABLE_PAGINATION_HEIGHT = 64;
 const LIST_TABLE_TABS_INITIAL_LEFT = 20;
 const LIST_TABLE_TABS_INITIAL_TOP = 20;
 const LIST_TABLE_TABS_DRAG_THRESHOLD = 4;
@@ -3372,6 +3377,21 @@ function getElementOuterHeight(element: Element | null) {
   return element.getBoundingClientRect().height / interfaceZoom() + marginTop + marginBottom;
 }
 
+function availableBodyHeight(table: HTMLElement) {
+  const zoom = interfaceZoom();
+  const rect = table.getBoundingClientRect();
+  const header = table.querySelector('.ant-table-header') || table.querySelector('.ant-table-thead');
+  const bottom = listHeightPolicy.value.showAllPageRows
+    ? crudPageRef.value?.getBoundingClientRect().bottom ?? rect.bottom
+    : rect.bottom;
+  const bodyTop = table.querySelector('.ant-table-body, .ant-table-tbody')?.getBoundingClientRect().top ??
+    rect.top + (getElementOuterHeight(header) || TABLE_HEADER_HEIGHT) * zoom;
+  // Ant 在首次请求前没有总数，分页栏尚未挂载，按标准控件高度和 0.5rem 上边距预留。
+  const footer = getElementOuterHeight(table.querySelector('.ant-pagination')) ||
+    antTypography(effectiveFontSize.value, preferences.theme?.antBodyMin).controlHeight + effectiveFontSize.value * 0.5;
+  return (Math.min(bottom, window.innerHeight) - bodyTop) / zoom - footer;
+}
+
 function updateTableScrollY() {
   nextTick(() => {
     const section = listSectionRef.value;
@@ -3388,14 +3408,7 @@ function updateTableScrollY() {
     tableAvailableWidth.value = Math.max(0, Math.min(rect.width, visibleWidth)) / zoom;
     if (listHeightPolicy.value.showAllPageRows) return;
 
-    const header = table.querySelector('.ant-table-header') || table.querySelector('.ant-table-thead');
-    const paginationElement = table.querySelector('.ant-pagination');
-    const body = table.querySelector('.ant-table-body');
-    const bodyTop = body?.getBoundingClientRect().top ??
-      rect.top + (getElementOuterHeight(header) || TABLE_HEADER_HEIGHT) * zoom;
-    const paginationHeight = getElementOuterHeight(paginationElement) || TABLE_PAGINATION_HEIGHT;
-    const availableHeight = (Math.min(rect.bottom, window.innerHeight) - bodyTop) / zoom - paginationHeight;
-    tableScrollY.value = Math.max(1, Math.floor(availableHeight));
+    tableScrollY.value = Math.max(1, Math.floor(availableBodyHeight(table)));
   });
 }
 
@@ -3641,6 +3654,7 @@ function handleListTableTabsTooltipOpenChange(open: boolean) {
 function getInitialListTablePageSize() {
   const pageSize = Number(props.config.defaultQuery?.pageSize || 10);
 
+  if (!cursorMode.value && !CRUD_PAGE_SIZES.includes(String(pageSize))) return 10;
   return Number.isFinite(pageSize) && pageSize > 0 ? pageSize : 10;
 }
 
@@ -5679,6 +5693,59 @@ async function handleExportConfirm() {
   }
 }
 
+let openedSizes: Map<string, number> | undefined;
+function pageSizeKey() {
+  return JSON.stringify([
+    pageDisplaySettingCode.value,
+    activeListPath.value,
+    activeListTableName.value,
+    activeListTableStateKey.value,
+  ]);
+}
+
+function measureFirstPage() {
+  const table = listSectionRef.value?.querySelector<HTMLElement>('.vben-crud-table');
+  const body = table?.querySelector<HTMLElement>('.ant-table-body, .ant-table-content');
+  // 空表的占位单元格与数据单元格共用字号和内边距。只读单行样式，不读空状态图或记录高度。
+  const cell = body?.querySelector<HTMLElement>('.ant-table-placeholder > td') ??
+    table?.querySelector<HTMLElement>('.ant-table-thead > tr > th');
+  const fallback = getInitialListTablePageSize();
+  if (!table?.clientWidth || !body || !cell) return fallback;
+  const style = getComputedStyle(cell);
+  const rowHeight =
+    Number.parseFloat(style.lineHeight) +
+    Number.parseFloat(style.paddingTop) +
+    Number.parseFloat(style.paddingBottom) +
+    Number.parseFloat(style.borderBottomWidth);
+  const scrollbar = Math.max(0, body.offsetHeight - body.clientHeight);
+  const available = availableBodyHeight(table) - scrollbar - effectiveFontSize.value;
+  return initialPageSize(available, rowHeight, fallback);
+}
+
+// LayoutContent 首次通过 ResizeObserver 写入内容高度。等待该信号，避免按空表的自然高度选档。
+async function waitForListLayout() {
+  await nextTick();
+  if (!listSectionRef.value?.clientWidth || props.embedded || document.hidden) return;
+  const root = document.documentElement;
+  const ready = () =>
+    Number.parseFloat(
+      getComputedStyle(root).getPropertyValue(CSS_VARIABLE_LAYOUT_CONTENT_HEIGHT),
+    ) > 0;
+  if (ready()) return;
+  await new Promise<void>(resolve => {
+    const finish = () => {
+      observer.disconnect();
+      window.clearTimeout(timer);
+      resolve();
+    };
+    const observer = new MutationObserver(() => {
+      if (ready()) finish();
+    });
+    const timer = window.setTimeout(finish, 200);
+    observer.observe(root, { attributes: true, attributeFilter: ['style'] });
+  });
+}
+
 async function loadList() {
   return loadListWithRetry(0);
 }
@@ -5710,6 +5777,17 @@ async function loadListWithRetry(contextRetryCount: number) {
     if (!isCurrent()) return;
     await dataAttrAccess.ensure('list');
     if (!isCurrent()) return;
+    if (!cursorMode.value) {
+      const sizes = (openedSizes ??= tabPageSizes(tabbarStore, tabKey));
+      const key = pageSizeKey();
+      if (!sizes.has(key)) {
+        // 权限、查询栏和列配置就绪后读布局，首个列表请求直接使用所选档位。
+        await waitForListLayout();
+        if (!isCurrent()) return;
+        sizes.set(key, measureFirstPage());
+      }
+      pagination.pageSize = sizes.get(key) ?? 10;
+    }
     const listParams = buildListQueryParams(
       pagination.current,
       pagination.pageSize,
@@ -6516,7 +6594,11 @@ function handleTableChange(page: any, _filters: any, sorter: any) {
     return;
   }
   pagination.current = page.current || 1;
-  pagination.pageSize = page.pageSize || 10;
+  if (CRUD_PAGE_SIZES.includes(String(page.pageSize))) {
+    pagination.pageSize = Number(page.pageSize);
+  }
+  const sizes = (openedSizes ??= tabPageSizes(tabbarStore, tabKey));
+  sizes.set(pageSizeKey(), pagination.pageSize);
   copyReactiveRecord<any>(tableSorterState, normalizeTableSorter(sorter));
   loadList();
 }
@@ -9667,6 +9749,7 @@ watch(
                   current: pagination.current,
                   pageSize: pagination.pageSize,
                   showTotal: renderPaginationTotal,
+                  pageSizeOptions: CRUD_PAGE_SIZES,
                   showSizeChanger: true,
                   total: pagination.total,
                 }

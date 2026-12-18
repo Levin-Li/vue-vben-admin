@@ -1,8 +1,12 @@
 import { updatePreferences } from '@vben-core/foundation/preferences';
-import { createApp, h } from 'vue';
+import { createApp, h, ref } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { createMemoryHistory, createRouter } from 'vue-router';
-import { useAccessStore, useUserStore } from '@vben/runtime/stores';
+import {
+  useAccessStore,
+  useTabbarStore,
+  useUserStore,
+} from '@vben/runtime/stores';
 import '@vben/runtime/styles';
 import '@vben/runtime/styles/antd';
 import { setAdminFrameworkRuntime } from '../../../../../packages/business/admin-framework/src/framework-commons/runtime';
@@ -38,17 +42,47 @@ const router = createRouter({
 });
 await router.push('/');
 await router.isReady();
-const records = Array.from({ length: 25 }, (_, i) => ({
-  id: String(i + 1),
-  name: `记录 ${i + 1}`,
-  districtCode: '640323',
-  longText: '这是一段超过四行的演示说明。'.repeat(12),
-  detail: `详细内容 ${i + 1}`,
-  owner: `负责人 ${i + 1}`,
-}));
+const params = new URLSearchParams(location.search);
+const fit = params.has('fit');
+const sizes: number[] = [];
+const mounted = ref(true);
+const page = ref();
+const tabs = useTabbarStore();
+function openPage() {
+  tabs.addTab(router.currentRoute.value);
+  mounted.value = true;
+}
+if (fit) {
+  openPage();
+  Object.assign(window, {
+    paginationDemo: {
+      sizes,
+      refresh: () => page.value.reload(),
+      hide: (close: boolean) => {
+        mounted.value = false;
+        if (close) tabs.tabs = [];
+      },
+      open: openPage,
+    },
+  });
+}
+const records = Array.from(
+  { length: fit ? Number(params.get('fit')) : 25 },
+  (_, i) => ({
+    id: String(i + 1),
+    name: `记录 ${i + 1}`,
+    districtCode: '640323',
+    longText: '这是一段超过四行的演示说明。'.repeat(12),
+    detail: `详细内容 ${i + 1}`,
+    owner: `负责人 ${i + 1}`,
+  }),
+);
 const longForm = location.search.includes('long');
 const config = {
   apiBase: '/Fixture',
+  defaultQuery: params.has('size')
+    ? { pageSize: Number(params.get('size')) }
+    : undefined,
   title: '页面展示设置测试',
   pageDisplaySettingCode: 'fixture',
   allowCreate: true,
@@ -65,10 +99,18 @@ const config = {
       ),
     }),
     create: async () => '1',
-    list: async ({ pageIndex = 1, pageSize = 10 }: any) => ({
-      items: records.slice((pageIndex - 1) * pageSize, pageIndex * pageSize),
-      totals: records.length,
-    }),
+    list: async ({ pageIndex = 1, pageSize = 10 }: any) => {
+      sizes.push(pageSize);
+      if (params.has('delay') && sizes.length === 1) {
+        await new Promise<void>((resolve) =>
+          Object.assign(window, { returnFirstPage: resolve }),
+        );
+      }
+      return {
+        items: records.slice((pageIndex - 1) * pageSize, pageIndex * pageSize),
+        totals: records.length,
+      };
+    },
   },
   fields: [
     ...(location.search.includes('wrapLines')
@@ -156,7 +198,10 @@ createApp({
             marginLeft: 0,
             marginRight: 0,
           },
-          { default: () => h(CrudPage as any, { config }) },
+          {
+            default: () =>
+              mounted.value ? h(CrudPage as any, { config, ref: page }) : null,
+          },
         ),
       ]),
     ]),
