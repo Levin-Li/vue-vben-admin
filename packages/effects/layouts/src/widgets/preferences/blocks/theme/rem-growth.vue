@@ -5,12 +5,15 @@ import { $t } from '@vben/runtime/locales';
 
 import { useEffectiveRootFontSize } from '@vben-core/foundation/composables';
 import {
+  DESIGN_ROOT_SIZE,
   normalizeRemGrowth,
   normalizeRemMax,
   toFixedPx,
 } from '@vben-core/foundation/shared/utils';
 
 import { useMutationObserver, useWindowSize } from '@vueuse/core';
+
+import PixelReference from '../pixel-reference.vue';
 
 const percent = defineModel<number>('percent', { required: true });
 const maxPx = defineModel<number>('maxPx', { required: true });
@@ -53,8 +56,9 @@ function endDrag(event: PointerEvent) {
 function updateNumber(event: Event, limit = false) {
   const input = event.target as HTMLInputElement;
   if (limit) {
-    maxPx.value = normalizeRemMax(input.valueAsNumber);
-    if (event.type === 'change') input.value = String(maxPx.value || '');
+    maxPx.value = normalizeRemMax(input.valueAsNumber * DESIGN_ROOT_SIZE);
+    if (event.type === 'change')
+      input.value = String(maxPx.value / DESIGN_ROOT_SIZE || '');
   } else if (input.value || event.type === 'change') {
     percent.value = normalizeRemGrowth(input.valueAsNumber);
     input.value = String(percent.value);
@@ -108,7 +112,7 @@ function updateNumber(event: Event, limit = false) {
         }"
       />
     </Teleport>
-    <label class="flex items-center gap-2">
+    <label class="pref-length-row flex items-center gap-2">
       <span class="flex-1">{{ $t('preferences.theme.remMax') }}</span>
       <input
         type="number"
@@ -116,12 +120,13 @@ function updateNumber(event: Event, limit = false) {
         step="any"
         :aria-label="$t('preferences.theme.remMax')"
         :placeholder="$t('preferences.theme.remUnlimited')"
-        :value="maxPx || ''"
+        :value="maxPx / DESIGN_ROOT_SIZE || ''"
         class="border-border bg-background h-9 w-28 rounded border px-2 tabular-nums"
         @input="updateNumber($event, true)"
         @change="updateNumber($event, true)"
       />
-      <span>px</span>
+      <span>rem</span>
+      <PixelReference v-if="maxPx" :fixed-px="maxPx" />
     </label>
     <div class="flex flex-wrap justify-between gap-1 text-sm tabular-nums">
       <span>{{ width }} × {{ height }}</span>

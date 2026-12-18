@@ -1855,7 +1855,7 @@ watch(
       > [data-state]
       > .vben-sub-menu-content
   ) {
-  min-height: 3rem;
+  min-height: calc(3 * var(--menu-unit, 1rem));
 }
 /* 仅为根级导航绘制独立卡片，嵌套菜单保持轻量列表。 */
 .admin-navigation-theme-floating
@@ -1879,7 +1879,7 @@ watch(
       > [data-state]
       > .vben-sub-menu-content
   ) {
-  min-height: 3.25rem;
+  min-height: calc(3.25 * var(--menu-unit, 1rem));
   color: hsl(var(--foreground));
   background: hsl(var(--foreground) / 8%);
   border: 1px solid hsl(var(--foreground) / 16%);
@@ -1889,7 +1889,7 @@ watch(
   :deep(
     aside.layout-sidebar .vben-menu.is-vertical > .vben-menu-item.is-active
   ) {
-  min-height: 3.25rem;
+  min-height: calc(3.25 * var(--menu-unit, 1rem));
   border: 1px solid rgb(174 193 239 / 30%);
   border-radius: 0.625rem;
 }
@@ -1934,10 +1934,10 @@ watch(
       > .vben-sub-menu-content
       .vben-menu__icon
   ) {
-  width: 2rem;
-  height: 2rem;
-  padding: 0.4375rem;
-  margin-right: 0.625rem;
+  width: calc(2 * var(--menu-unit, 1rem));
+  height: calc(2 * var(--menu-unit, 1rem));
+  padding: calc(0.4375 * var(--menu-unit, 1rem));
+  margin-right: calc(0.625 * var(--menu-unit, 1rem));
   color: inherit;
   background: hsl(var(--foreground) / 12%);
   border: 1px solid hsl(var(--foreground) / 14%);

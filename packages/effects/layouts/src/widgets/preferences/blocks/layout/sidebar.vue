@@ -136,19 +136,19 @@ const handleCheckboxChange = () => {
   </CheckboxItem>
   <NumberFieldItem
     v-model="sidebarWidth"
+    rem
     :disabled="!sidebarEnable || disabled"
     :max="480"
     :min="160"
-    :step="10"
   >
     {{ $t('preferences.sidebar.width') }}
   </NumberFieldItem>
   <NumberFieldItem
     v-model="sidebarMenuItemGap"
+    rem
     :disabled="!sidebarEnable || disabled"
     :max="24"
     :min="0"
-    :step="1"
   >
     {{ $t('preferences.sidebar.menuItemGap') }}
   </NumberFieldItem>
@@ -159,10 +159,10 @@ const handleCheckboxChange = () => {
       )
     "
     v-model="sidebarMixedMenuGap"
+    rem
     :disabled="!sidebarEnable || disabled"
     :max="10"
     :min="0"
-    :step="1"
   >
     {{ $t('preferences.sidebar.mixedMenuGap') }}
   </NumberFieldItem>

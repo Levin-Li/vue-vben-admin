@@ -59,8 +59,8 @@ test('偏好面板尺寸和分区字号在放大、恢复和刷新后保持设�
     ['侧边栏', sidebarBase],
     ['底栏', 40],
   ] as const)
-    await enter(input(title), value);
-  await enter(input('侧边栏', 1), 10);
+    await enter(input(title), value / 16);
+  await enter(input('侧边栏', 1), 10 / 16);
   for (const title of ['内容区域', '侧边栏', '顶栏', '标签栏', '底栏']) {
     for (const [name, index, value] of [
       ['外边距', 2, 8],
@@ -70,10 +70,10 @@ test('偏好面板尺寸和分区字号在放大、恢复和刷新后保持设�
       await enter(
         block(title)
           .getByText(name, { exact: true })
-          .locator('..')
+          .locator('../..')
           .locator('input')
           .nth(index),
-        value,
+        name === '边框线宽' ? value : value / 16,
       );
     }
   }
@@ -309,8 +309,8 @@ test('偏好面板尺寸和分区字号在放大、恢复和刷新后保持设�
       );
       await enter(input('基础字号'), 18 / 16);
       await panel.getByRole('tab', { name: '布局', exact: true }).click();
-      await expect(input('侧边栏')).toHaveValue('280');
-      await expect(input('底栏')).toHaveValue('40');
+      await expect(input('侧边栏')).toHaveValue('17.5');
+      await expect(input('底栏')).toHaveValue('2.5');
       await page.keyboard.press('Escape');
       await expect(panel).toBeHidden();
     }
@@ -728,15 +728,15 @@ test('REM 增长比例与可选上限实时生效，刷新、清空与重置', a
   await rate.fill('50');
   await expect(slider).toHaveValue('50');
   await size(24);
-  await cap.fill('12');
+  await cap.fill('0.75');
   await size(16);
-  await cap.fill('21');
+  await cap.fill('1.3125');
   await size(21);
   await page.waitForTimeout(1000);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await open.click();
   await expect(rate).toHaveValue('50');
-  await expect(cap).toHaveValue('21');
+  await expect(cap).toHaveValue('1.3125');
   await size(21);
   await cap.fill('');
   await size(24);
@@ -745,7 +745,7 @@ test('REM 增长比例与可选上限实时生效，刷新、清空与重置', a
   await open.click();
   await expect(cap).toHaveValue('');
   await size(24);
-  await cap.fill('20');
+  await cap.fill('1.25');
   await page.getByRole('button', { name: '恢复默认', exact: true }).click();
   await expect(cap).toHaveValue('');
   await expect(rate).toHaveValue('75');

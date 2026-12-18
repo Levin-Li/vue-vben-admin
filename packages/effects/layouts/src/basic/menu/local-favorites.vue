@@ -332,16 +332,17 @@ function reorder(path: string, target: string) {
 <style scoped>
 /* 本地收藏采用独立卡片，操作可通过键盘聚焦。 */
 .local-favorites {
+  --favorite-unit: calc(var(--font-size-sidebar-menu, 0.875rem) / 0.875);
   padding: 0.25rem 0.5rem 0.3125rem;
   color: hsl(var(--foreground));
   font-size: var(--font-size-sidebar-menu);
 }
 .local-favorites__heading {
   display: flex;
-  min-height: 3.25rem;
+  min-height: calc(3.25 * var(--favorite-unit));
   align-items: center;
   justify-content: space-between;
-  padding: 0.5rem;
+  padding: calc(0.5 * var(--favorite-unit));
   font-weight: 600;
   border: 1px solid hsl(var(--foreground) / 13%);
   border-radius: 0.625rem;
@@ -350,7 +351,9 @@ function reorder(path: string, target: string) {
 .local-favorites__title {
   display: flex;
   align-items: center;
-  gap: 0.625rem;
+  gap: calc(0.625 * var(--favorite-unit));
+  overflow: hidden;
+  text-overflow: ellipsis;
   min-width: 0;
   font-size: calc(var(--font-size-sidebar-menu) * 1.1);
   font-weight: 600;
@@ -358,13 +361,13 @@ function reorder(path: string, target: string) {
 }
 .local-favorites__title-icon {
   display: grid;
-  width: 2rem;
-  height: 2rem;
+  width: calc(2 * var(--favorite-unit));
+  height: calc(2 * var(--favorite-unit));
   flex-shrink: 0;
   place-items: center;
   border-radius: 0.5rem;
   background: hsl(var(--foreground) / 12%);
-  font-size: 1.1875rem;
+  font-size: calc(1.1875 * var(--favorite-unit));
   font-weight: 400;
 }
 .local-favorites__heading button,
@@ -437,7 +440,7 @@ function reorder(path: string, target: string) {
   flex: 1;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: calc(0.5 * var(--favorite-unit));
   min-width: 0;
   text-align: left;
   cursor: pointer;
@@ -450,8 +453,8 @@ function reorder(path: string, target: string) {
 }
 .local-favorites__icon {
   flex-shrink: 0;
-  width: 1rem;
-  height: 1rem;
+  width: var(--favorite-unit);
+  height: var(--favorite-unit);
 }
 .local-favorites__actions {
   display: grid;

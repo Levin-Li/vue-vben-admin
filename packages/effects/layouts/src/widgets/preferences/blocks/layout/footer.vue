@@ -31,6 +31,7 @@ const footerBorderLeftWidth = defineModel<number>('footerBorderLeftWidth');
   </SwitchItem>
   <NumberFieldItem
     v-model="footerHeight"
+    rem
     :disabled="!footerEnable"
     :max="120"
     :min="24"

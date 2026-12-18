@@ -89,9 +89,10 @@ function handleEnter(menu: MenuRecordRaw) {
 $namespace: vben;
 
 .#{$namespace}-normal-menu {
+  --menu-unit: calc(var(--font-size-sidebar-menu, 0.875rem) / 0.875);
   --menu-item-margin-y: var(--sidebar-menu-item-gap, 0.25rem);
   --menu-item-margin-x: 0px;
-  --menu-item-padding-y: 0.5625rem;
+  --menu-item-padding-y: calc(0.5625 * var(--menu-unit));
   --menu-item-padding-x: 0px;
   --menu-item-radius: 0px;
 
@@ -144,7 +145,7 @@ $namespace: vben;
     }
 
     .#{$namespace}-normal-menu__icon {
-      font-size: calc(1rem * 1.25);
+      font-size: calc(var(--menu-unit) * 1.25);
     }
   }
 
@@ -192,8 +193,9 @@ $namespace: vben;
   }
 
   &__icon {
-    max-height: 1.25rem;
-    font-size: calc(1rem * 1.25);
+    width: calc(var(--menu-unit) * 1.25);
+    height: calc(var(--menu-unit) * 1.25);
+    font-size: calc(var(--menu-unit) * 1.25);
     transition: all 0.25s ease;
   }
 
@@ -206,7 +208,7 @@ $namespace: vben;
 
   &__name {
     width: 100%;
-    margin-top: 0.5rem;
+    margin-top: calc(var(--menu-unit) * 0.5);
     margin-bottom: 0;
     font-size: var(--font-size-sidebar-menu);
     font-weight: 400;

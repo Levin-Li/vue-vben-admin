@@ -70,10 +70,10 @@ const styleItems = computed((): SelectOption[] => [
   </SwitchItem>
   <NumberFieldItem
     v-model="tabbarHeight"
+    rem
     :disabled="!tabbarEnable || disabled"
     :max="120"
     :min="28"
-    :step="2"
   >
     {{ $t('preferences.tabbar.height') }}
   </NumberFieldItem>

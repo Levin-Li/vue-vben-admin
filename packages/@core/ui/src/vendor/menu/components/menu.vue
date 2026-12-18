@@ -584,6 +584,7 @@ $namespace: vben;
 
 .#{$namespace}-menu__popup-container,
 .#{$namespace}-menu {
+  --menu-unit: 1rem;
   --menu-title-width: 8.75rem;
   --menu-item-icon-size: 1rem;
   --menu-item-height: 2.375rem;
@@ -673,7 +674,7 @@ $namespace: vben;
     --menu-item-padding-y: 0px;
     --menu-item-padding-x: 0.625rem;
     --menu-item-margin-y: 0px;
-    --menu-item-margin-x: 1px;
+    --menu-item-margin-x: 0.0625rem;
     --menu-background-color: transparent;
 
     &.is-dark {
@@ -732,6 +733,16 @@ $namespace: vben;
 
   // 垂直菜单
   &.is-vertical {
+    // 左侧菜单基准字号为 0.875rem，单独调整字号时保留图文比例。
+    --menu-unit: calc(var(--font-size-sidebar-menu, 0.875rem) / 0.875);
+    --menu-item-icon-size: var(--menu-unit);
+    --menu-item-height: calc(2.375 * var(--menu-unit));
+    --menu-item-padding-y: calc(1.3125 * var(--menu-unit));
+    --menu-item-padding-x: calc(0.75 * var(--menu-unit));
+    --menu-item-indent: var(--menu-unit);
+    --menu-item-collapse-padding-y: calc(1.46875 * var(--menu-unit));
+    --menu-item-collapse-margin-y: var(--sidebar-menu-item-gap, 0.25rem);
+
     &:not(.#{$namespace}-menu.is-collapse) {
       & .#{$namespace}-menu-item,
       & .#{$namespace}-sub-menu-content,
@@ -753,11 +764,11 @@ $namespace: vben;
         }
 
         & > .#{$namespace}-sub-menu-content {
-          padding-left: calc(var(--menu-item-indent) - 0.5rem);
+          padding-left: calc(var(--menu-item-indent) - 0.5 * var(--menu-unit));
         }
       }
       & > .#{$namespace}-menu-item {
-        padding-left: calc(var(--menu-item-indent) - 0.5rem);
+        padding-left: calc(var(--menu-item-indent) - 0.5 * var(--menu-unit));
       }
     }
   }
@@ -898,7 +909,7 @@ $namespace: vben;
     flex-shrink: 0;
     width: var(--menu-item-icon-size);
     height: var(--menu-item-icon-size);
-    margin-right: 0.5rem;
+    margin-right: calc(0.5 * var(--menu-unit));
     vertical-align: middle;
     text-align: center;
   }
@@ -931,20 +942,20 @@ $namespace: vben;
   }
 
   &.is-collapse-show-title {
-    padding: 2rem 0 !important;
+    padding: calc(2 * var(--menu-unit)) 0 !important;
     // margin: 4px 8px !important;
     .#{$namespace}-menu-tooltip__trigger {
       flex-direction: column;
     }
     .#{$namespace}-menu__icon {
       display: block;
-      font-size: calc(1rem * 1.25) !important;
+      font-size: calc(1.25 * var(--menu-unit)) !important;
       transition: all 0.25s ease;
     }
 
     .#{$namespace}-menu__name {
       display: inline-flex;
-      margin-top: 0.5rem;
+      margin-top: calc(0.5 * var(--menu-unit));
       margin-bottom: 0;
       font-size: var(--font-size-sidebar-menu);
       font-weight: 400;
@@ -1009,9 +1020,10 @@ $namespace: vben;
   &__icon-arrow {
     position: absolute;
     top: 50%;
-    right: 0.625rem;
-    width: inherit;
-    margin-top: -0.5rem;
+    right: calc(0.625 * var(--menu-unit));
+    width: var(--menu-unit);
+    height: var(--menu-unit);
+    margin-top: calc(-0.5 * var(--menu-unit));
     margin-right: 0;
     // font-size: 16px;
     font-weight: normal;
@@ -1025,17 +1037,17 @@ $namespace: vben;
 
   &.is-collapse-show-title {
     flex-direction: column;
-    padding: 2rem 0 !important;
+    padding: calc(2 * var(--menu-unit)) 0 !important;
     // margin: 4px 8px !important;
     .#{$namespace}-menu__icon {
       display: block;
-      font-size: 1.25rem !important;
+      font-size: calc(1.25 * var(--menu-unit)) !important;
       transition: all 0.25s ease;
     }
     .#{$namespace}-sub-menu-content__title {
       display: inline-flex;
       flex-shrink: 0;
-      margin-top: 0.5rem;
+      margin-top: calc(0.5 * var(--menu-unit));
       margin-bottom: 0;
       font-size: var(--font-size-sidebar-menu);
       font-weight: 400;

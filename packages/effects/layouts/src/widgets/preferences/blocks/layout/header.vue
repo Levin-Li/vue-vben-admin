@@ -79,10 +79,10 @@ const headerMenuAlignItems: SelectOption[] = [
   </SwitchItem>
   <NumberFieldItem
     v-model="headerHeight"
+    rem
     :disabled="!headerEnable || disabled"
     :max="160"
     :min="40"
-    :step="2"
   >
     {{ $t('preferences.header.height') }}
   </NumberFieldItem>

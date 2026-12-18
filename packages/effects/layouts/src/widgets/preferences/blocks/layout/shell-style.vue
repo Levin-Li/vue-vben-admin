@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { $t } from '@vben/runtime/locales';
+
+import { DESIGN_ROOT_SIZE } from '@vben-core/foundation/shared/utils';
 import {
   NumberField,
   NumberFieldContent,
@@ -7,6 +9,8 @@ import {
   NumberFieldIncrement,
   NumberFieldInput,
 } from '@vben-core/ui/shadcn';
+
+import PixelReference from '../pixel-reference.vue';
 
 withDefaults(defineProps<{ disabled?: boolean }>(), { disabled: false });
 
@@ -43,109 +47,62 @@ const radiusFields = [
   { label: $t('preferences.shell.bottomRight'), model: radiusBottomRight },
   { label: $t('preferences.shell.bottomLeft'), model: radiusBottomLeft },
 ];
+
+const groups = [
+  { name: 'margin', fields: marginFields, divisor: DESIGN_ROOT_SIZE, max: 80 },
+  { name: 'radius', fields: radiusFields, divisor: DESIGN_ROOT_SIZE, max: 80 },
+  { name: 'border', fields: borderFields, divisor: 1, max: 20 },
+];
 </script>
 
 <template>
-  <div class="my-3 px-2">
-    <div class="flex items-end gap-2">
-      <div class="text-muted-foreground mb-1 shrink-0 text-sm">
-        {{ $t('preferences.shell.margin') }}
-      </div>
-      <div class="grid flex-1 grid-cols-4 gap-2">
-        <label
-          v-for="field in marginFields"
-          :key="field.label"
-          class="space-y-1"
-        >
-          <span class="text-muted-foreground block text-center text-xs">
-            {{ field.label }}
-          </span>
-          <NumberField
-            v-model="field.model.value"
-            :disabled="disabled"
-            :max="80"
-            :min="0"
-          >
-            <NumberFieldContent class="group">
-              <NumberFieldDecrement
-                class="opacity-0 transition-opacity group-hover:opacity-100"
-              />
-              <NumberFieldInput class="h-8 text-center" />
-              <NumberFieldIncrement
-                class="opacity-0 transition-opacity group-hover:opacity-100"
-              />
-            </NumberFieldContent>
-          </NumberField>
-        </label>
-      </div>
+  <div v-for="group in groups" :key="group.name" class="my-3 px-2">
+    <div class="text-muted-foreground mb-1 flex items-center gap-1 text-sm">
+      <span>{{ $t(`preferences.shell.${group.name}`) }}</span>
+      <small>{{ group.name === 'border' ? 'px' : 'rem' }}</small>
     </div>
-  </div>
-  <div class="my-3 px-2">
-    <div class="flex items-end gap-2">
-      <div class="text-muted-foreground mb-1 shrink-0 text-sm">
-        {{ $t('preferences.shell.radius') }}
-      </div>
-      <div class="grid flex-1 grid-cols-4 gap-2">
-        <label
-          v-for="field in radiusFields"
-          :key="field.label"
-          class="space-y-1"
+    <div class="grid grid-cols-2 gap-2">
+      <label
+        v-for="field in group.fields"
+        :key="field.label"
+        class="pref-length-cell min-w-0 space-y-1"
+      >
+        <span
+          class="text-muted-foreground flex items-center justify-center gap-1 text-xs"
         >
-          <span class="text-muted-foreground block text-center text-xs">
-            {{ field.label }}
-          </span>
-          <NumberField
-            v-model="field.model.value"
-            :disabled="disabled"
-            :max="80"
-            :min="0"
-          >
-            <NumberFieldContent class="group">
-              <NumberFieldDecrement
-                class="opacity-0 transition-opacity group-hover:opacity-100"
-              />
-              <NumberFieldInput class="h-8 text-center" />
-              <NumberFieldIncrement
-                class="opacity-0 transition-opacity group-hover:opacity-100"
-              />
-            </NumberFieldContent>
-          </NumberField>
-        </label>
-      </div>
-    </div>
-  </div>
-  <div class="my-3 px-2">
-    <div class="flex items-end gap-2">
-      <div class="text-muted-foreground mb-1 shrink-0 text-sm">
-        {{ $t('preferences.shell.border') }}
-      </div>
-      <div class="grid flex-1 grid-cols-4 gap-2">
-        <label
-          v-for="field in borderFields"
-          :key="field.label"
-          class="space-y-1"
+          {{ field.label }}
+          <PixelReference
+            v-if="group.name !== 'border' && field.model.value !== undefined"
+            :rem="field.model.value / group.divisor"
+          />
+        </span>
+        <NumberField
+          :model-value="
+            field.model.value === undefined
+              ? undefined
+              : field.model.value / group.divisor
+          "
+          :disabled="disabled"
+          :max="group.max / group.divisor"
+          :min="0"
+          :step="1 / group.divisor"
+          :format-options="{ maximumFractionDigits: 4, useGrouping: false }"
+          @update:model-value="
+            (value) => {
+              if (Number.isFinite(value))
+                field.model.value = value * group.divisor;
+            }
+          "
         >
-          <span class="text-muted-foreground block text-center text-xs">
-            {{ field.label }}
-          </span>
-          <NumberField
-            v-model="field.model.value"
-            :disabled="disabled"
-            :max="20"
-            :min="0"
-          >
-            <NumberFieldContent class="group">
-              <NumberFieldDecrement
-                class="opacity-0 transition-opacity group-hover:opacity-100"
-              />
-              <NumberFieldInput class="h-8 text-center" />
-              <NumberFieldIncrement
-                class="opacity-0 transition-opacity group-hover:opacity-100"
-              />
-            </NumberFieldContent>
-          </NumberField>
-        </label>
-      </div>
+          <NumberFieldContent>
+            <NumberFieldDecrement class="px-1" />
+            <NumberFieldInput
+              class="h-8 min-w-0 px-5 text-center tabular-nums"
+            />
+            <NumberFieldIncrement class="px-1" />
+          </NumberFieldContent>
+        </NumberField>
+      </label>
     </div>
   </div>
 </template>
