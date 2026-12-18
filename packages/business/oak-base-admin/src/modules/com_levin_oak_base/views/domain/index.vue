@@ -159,8 +159,8 @@ const pageConfig = computed(() => ({
         if (!confirmed) {
           return record;
         }
-        await domainService.renewDomain(String(record.id || ''));
-        message.success('续期域名成功');
+        const result = await domainService.renewDomain(String(record.id || ''));
+        showDomainOrderResult(result, '续期');
       },
       label: '续期域名',
       permission: buildApiMethodPermissions(domainService, 'renewDomain'),
@@ -169,6 +169,17 @@ const pageConfig = computed(() => ({
     },
   ],
 }));
+
+function showDomainOrderResult(result: DomainRecord, action: '申请' | '续期') {
+  const status = result?.domainApplyStatus;
+  if (status === 'Applying' || status === 'Renewing') {
+    message.info(`域名${action}已受理，请稍后同步状态，勿重复提交`);
+  } else if (status === 'Approved') {
+    message.success(`域名${action}成功`);
+  } else {
+    message.warning(`域名${action}结果待核实，请先同步状态`);
+  }
+}
 
 function showEmailReceivingResult(result?: DomainEmailReceivingStatus) {
   const details = [
@@ -448,13 +459,13 @@ async function submitDomainApply(loadList?: () => Promise<void> | void) {
   domainApplying.value = true;
 
   try {
-    await domainService.applyDomain({
+    const result = await domainService.applyDomain({
       domain,
       domainApplyApi,
       providerName: applyDomainForm.providerName,
       tenantId: isPlatformUser.value ? applyDomainForm.tenantId : undefined,
     });
-    message.success('域名申请成功');
+    showDomainOrderResult(result, '申请');
     closeDomainApply();
     await loadList?.();
   } catch (error) {

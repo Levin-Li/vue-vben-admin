@@ -23,7 +23,7 @@
 | MFA 验证码插件 | `MfaVerifyServicePlugin` | `GoogleMfaVerifyServicePlugin` |
 | 短信发送通道 | `SmsSendServicePlugin` | `Sms4JSmsSendServicePlugin`, `WlwxSmsSendServicePlugin` |
 | 邮箱发送通道 | `EmailSendServicePlugin` | `DefaultEmailSendServicePlugin` |
-| 域名服务插件 | `DomainApplyServicePlugin` | `CloudflareDomainApplyServicePlugin`, `DynadotDomainApplyServicePlugin`, `SpaceshipDomainApplyServicePlugin`, `DNSHeDomainApplyServicePlugin`, `DeSecDomainApplyServicePlugin` |
+| 域名服务插件 | `DomainApplyServicePlugin` | `CloudflareDomainApplyServicePlugin`, `DynadotDomainApplyServicePlugin`, `SpaceshipDomainApplyServicePlugin`, `DNSHeDomainApplyServicePlugin`, `DeSecDomainApplyServicePlugin`, `DynuDomainApplyServicePlugin`, `Dynv6DomainApplyServicePlugin`, `GnameDomainApplyServicePlugin`, `GoDaddyDomainApplyServicePlugin`, `NamecheapDomainApplyServicePlugin` |
 
 ## 2. 插件选择与启停
 
@@ -315,15 +315,20 @@ API 动态访问控制由 `UrlAclInterceptor` 触发，用于对已经登录且�
 
 ## 8. 域名供应商配置
 
-域名供应商配置均为全局系统设置，不按租户拆分。插件启动时会自动创建默认配置模板。
+域名供应商通过服务插件设置管理。Dynu 与 dynv6 读取当前租户和域名对应的运行配置，接入方法见使用指南（资料未收录在线帮助）。
 
 | 插件 | 配置 code | 必填/关键字段 | 说明 |
 | --- | --- | --- | --- |
 | `CloudflareDomainApplyServicePlugin` | `CloudflareApiSetting` | `accountId`, `apiToken`, `managedZones`, `zoneIdByName` | 支持注册商和 DNS。真实注册需设置 `registrationEnabled = true`。 |
 | `DynadotDomainApplyServicePlugin` | `DynadotApiSetting` | `apiKey`, `apiSecret` | 支持注册、续期、转入、DNS。真实注册需设置 `registrationEnabled = true`。 |
 | `SpaceshipDomainApplyServicePlugin` | `SpaceshipApiSetting` | `apiKey`, `apiSecret`, `defaultContactId` | 支持注册、续期、转入、DNS。真实注册需设置 `registrationEnabled = true`。 |
-| `DNSHeDomainApplyServicePlugin` | `DNSHeApiSetting` | `apiKey`, `apiSecret`, `supportedDomainSuffixes` | 免费子域名和 DNS API；当前官方主页展示 V2 协议，现有接口版本需凭测试账号继续核验。 |
-| `DeSecDomainApplyServicePlugin` | `DeSecApiSetting` | `token`, `supportedDomainSuffixes` | deSEC 免费子域名和 DNS API。 |
+| `DynuDomainApplyServicePlugin` | `DynuApiSetting` | `apiKey` | 动态后缀、免费额度、域名申请与解析。 |
+| `Dynv6DomainApplyServicePlugin` | `Dynv6ApiSetting` | `token` | 免费 Zone 申请与解析。 |
+| `GnameDomainApplyServicePlugin` | `GnameApiSetting` | `appId`、`appKey` | 付费注册、续期、状态查单和解析。 |
+| `GoDaddyDomainApplyServicePlugin` | `GoDaddyApiSetting` | PAT 或 API Key/Secret | v3 订单与状态、v1 查询和解析。 |
+| `NamecheapDomainApplyServicePlugin` | `NamecheapApiSetting` | `apiUser`、`apiKey`、`clientIp` | XML API、IP 白名单，默认 Sandbox。 |
+| `DNSHeDomainApplyServicePlugin` | `DNSHeApiSetting` | `apiKey`, `apiSecret`, `supportedDomainSuffixes` | 免费子域名和 DNS API；使用 DNSHe V2 domain_hub 接口，后缀按账户授权。 |
+| `DeSecDomainApplyServicePlugin` | `DeSecApiSetting` | `token`, `supportedDomainSuffixes` | deSEC DNS 托管与记录管理，免费子域名开放情况见[官网](https://desec.io/)。 |
 
 配置示例：
 
@@ -368,9 +373,9 @@ DomainVendor vendor = bizDomainService.canApply(req);
 GET /api/TenantSite/availableSuffixes
 ```
 
-返回的 `DomainVendor` 会包含供应商名称、API 地址、支持后缀和能力信息。申请域名时前端应把选中的 `apiUrl` 带回，业务层用它辅助匹配供应商。
+根域名和租户站点共用 `DomainVendor`。当插件声明 `FreeSubdomain` 能力时，`hasFreeDomain` 为 true，供应商选项和选中后的名称显示为“DNSHe（提供免费域名）”等。该提示不保证当前账号有剩余额度或某个后缀可用。旧接口缺少该字段时保持原名。申请时提交原始供应商名称及 `domainApplyApi`，不包含括号提示。
 
-“申请域名”的供应商下拉框从后端当前插件注册表动态读取，只列具备免费子域名申请、域名申请或域名注册能力的插件；当前可看到 Cloudflare、DNSHe、deSEC、Dynadot、Spaceship。GoDaddy、Gname、Namecheap 当前仅实现域名查询或 DNS 操作，不提供注册能力，因此不出现在申请下拉框。选择供应商后，后缀下拉框只展示该供应商声明的后缀；例如选择 DNSHe 时，不会显示其它供应商的后缀。候选目录保留尚待配置的供应商及其接入指引，实际提交仍要求该插件已启用、配置可用并支持选中的后缀。DNSHe 当前官方主页展示 V2 协议，与现有适配器的请求格式不同，不能仅替换 API 地址；真实申请仍需供应商测试凭据核验。
+“申请域名”的供应商下拉框从后端当前插件注册表动态读取，只列具备免费子域名申请、域名申请或域名注册能力的插件；当前可看到 Cloudflare、DNSHe、Dynadot、Spaceship、Dynu、dynv6、Gname、GoDaddy、Namecheap。Gname、GoDaddy 和 Namecheap 为付费供应商，需要服务端单笔授权（资料未收录在线帮助）。仅配置密钥不能付费，订单受理后请同步状态，未知结果务必先查单。选择供应商后，后缀下拉框只展示该供应商声明的后缀；例如选择 DNSHe 时，不会显示其它供应商的后缀。候选目录保留尚待配置的供应商及其接入指引，实际提交仍要求该插件已启用、配置可用并支持选中的后缀。DNSHe 使用[官方 V2 指南](https://my.dnshe.com/knowledgebase/13/DNSHE-Free-Domain-API-User-Guide-V2.0.html?language=english)中的 domain_hub 接口。后缀候选仅代表插件配置。账户若被拒绝使用某后缀，请核对该账户的免费注册资格。
 
 ### 9.2 申请或登记域名
 
@@ -395,9 +400,22 @@ POST /api/TenantSite/applyExistingDomain
 3. 再判断插件能力是否包含 `FreeSubdomain`、`DomainApply` 或 `DomainRegister`。
 4. 插件返回结果后，业务层把供应商状态映射回 `Domain` 或 `TenantSite`。
 
+deSEC [已暂停新注册](https://desec.io/)，申请列表中不再显示 deSEC。旧页面提交此供应商时请刷新后重新选择。已托管域名的状态同步、解析管理和 DNS-01 验证仍可使用，令牌需要具有相应的读取和写入权限。
+
 若插件配置不可用、供应商明确拒绝或未返回结果，管理端会显示不包含原始供应商响应的业务提示。供应商注册调用发生异常时，外部操作结果可能未知；应先在供应商后台核对该域名的实际状态，再决定是否重试，系统不会自动重新发起注册。
 
 ### 9.3 DNS 解析记录
+
+**deSEC 已有域名**。在“根域名管理”中找到已绑定 deSEC 的域名，先同步状态，再打开“域名解析”。主机名可填相对名、当前域内完整名称或根记录 `@`。MX 在优先级栏填数字，解析值填目标主机名。CNAME、MX、NS、PTR 和 SRV 目标会自动补末尾的点。根记录不支持 CNAME。SPF 策略用 TXT 提交。
+
+同名同类型的多个值共享 TTL，插件按[官方 RRset 接口](https://desec.readthedocs.io/en/latest/dns/rrsets.html)读取后合并，用 PATCH 写入。修改或删除前请先刷新，选择要变更的具体值。若要更换主机或类型，需单独管理新旧记录。读取失败或定位不明确时停止操作。请避免多个系统同时修改同一组记录。可用专用主机名添加两条不同的 TXT，删除其中一条后刷新，核对另一条仍存在。
+
+在根域名管理中选择已绑定 DNSHe 的域名，打开“域名解析”。仅对有管理权限的域名操作。主机记录填 `@` 或相对名称，读取到的完整域名会在写入时转为相对名称。DNSHe 文档列出 A、AAAA、CNAME、MX、TXT、NS、SRV、CAA。NS 需要服务端开放委派，子区还需有可用的权威服务器。
+
+- MX 在优先级栏填数值。供应商列表可能不返回该字段，系统只能沿用同一条记录已知的值。用 `dig MX` 核实实际优先级。
+- SRV 解析值按 `10 5 443 target.example.org` 填写。第一段决定优先级，其余依次为权重、端口、目标。
+- SPF、DKIM、DMARC 使用 TXT。旧 SPF 类型提交时转为 TXT。邮件认证还需配合实际邮件系统验证。
+- 最小验证可新增名为 `verify` 的 TXT，用 `dig TXT verify.<域名>` 检查内容，修改后再查询并删除测试记录。递归查询可能在 TTL 内返回旧值。
 
 业务入口：
 
@@ -429,7 +447,7 @@ SSL 证书申请服务在 DNS-01 模式下，会根据域名寻找支持 `DnsRec
 
 ### 9.5 远端状态同步
 
-`BizDomainService.syncDomainStatus(DomainIdReq)` 先按当前请求范围验证域名，再要求匹配插件明确声明 `DomainStatus`；无能力的供应商不能调用状态同步。deSEC 仅将目标域名的 `200` 且响应名称匹配视为已拥有、`404` 视为不存在；其它 HTTP 错误或异常响应直接报错，不会把认证失败、限流或临时故障写成域名失效。DNSHe 仅接受 `active`、`suspended`、`expired` 三种已知状态；接口失败、未知状态或列表当前页未命中目标时也报错，不把可能存在于后续分页的域名判为不存在。参考[deSEC 域名接口](https://desec.readthedocs.io/en/latest/dns/domains.html)与[DNSHe 当前 API 说明](https://www.dnshe.com/#api)。
+`BizDomainService.syncDomainStatus(DomainIdReq)` 先按当前请求范围验证域名，再要求匹配插件明确声明 `DomainStatus`；无能力的供应商不能调用状态同步。deSEC 仅将目标域名的 `200` 且响应名称匹配视为已拥有、`404` 视为不存在；其它 HTTP 错误或异常响应直接报错，不会把认证失败、限流或临时故障写成域名失效。DNSHe 的列表筛选值与详情返回值可能不同。插件忽略大小写，将 `Registered` 和 `active` 映射到公共生命周期 `Active`，将 `suspended` 映射到 `Suspended`，将 `expired` 映射到 `Expired`。接口失败、未知状态或列表当前页未命中目标时也报错，不把可能存在于后续分页的域名判为不存在。参考[deSEC 域名接口](https://desec.readthedocs.io/en/latest/dns/domains.html)与[DNSHe 当前 API 说明](https://www.dnshe.com/#api)。
 
 ## 10. 接入新插件的约定
 

@@ -56,6 +56,7 @@ export interface DomainRecord {
 export interface DomainVendor {
   domainApplyApi?: string;
   domainRenewBeforeDays?: number;
+  hasFreeDomain?: boolean;
   name?: string;
   onboardingGuidance?: ProviderOnboardingGuidance;
   remark?: string;

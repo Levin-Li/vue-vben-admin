@@ -18,6 +18,31 @@ const sharedGuidanceSource = readFileSync(
 );
 
 describe('供应商申请引导', () => {
+  it('仅按免费能力追加显示文案，保留原始名称、顺序、后缀与申请地址', () => {
+    const options = buildTenantSiteCapabilityOptions([
+      { hasFreeDomain: false, name: '普通供应商' },
+      {
+        domainApplyApi: 'https://free.example/api',
+        hasFreeDomain: true,
+        name: '示例供应商',
+        supportedDomainSuffixes: ['example.org'],
+      },
+      { name: 'DNSHe' },
+    ]);
+
+    expect(options.vendorOptions).toEqual([
+      { label: '普通供应商', value: '普通供应商' },
+      { label: '示例供应商（提供免费域名）', value: '示例供应商' },
+      { label: 'DNSHe', value: 'DNSHe' },
+    ]);
+    const vendor = options.vendorOptions[1]!.value;
+    expect(options.vendorApplyApiMap[vendor]).toBe('https://free.example/api');
+    expect(options.vendorSuffixOptionsMap[vendor]).toEqual([
+      { label: '.example.org (示例供应商)', value: '.example.org' },
+    ]);
+    expect(options.suffixVendorMap['.example.org']).toBe(vendor);
+  });
+
   it('按供应商保存并返回接入引导', () => {
     const guidance = {
       applicationUrl: 'https://vendor.example/register',

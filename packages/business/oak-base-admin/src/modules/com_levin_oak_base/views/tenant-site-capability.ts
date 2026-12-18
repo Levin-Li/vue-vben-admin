@@ -1,6 +1,7 @@
 export interface TenantSiteProvider {
   domainApplyApi?: string;
   domainRenewBeforeDays?: number;
+  hasFreeDomain?: boolean;
   name?: string;
   onboardingGuidance?: ProviderOnboardingGuidance;
   supportedDomainSuffixes?: string[];
@@ -63,7 +64,10 @@ export function buildTenantSiteCapabilityOptions(
 
     if (!vendorNames.has(vendorName)) {
       vendorOptions.push({
-        label: vendorName,
+        label:
+          provider.hasFreeDomain === true
+            ? `${vendorName}（提供免费域名）`
+            : vendorName,
         value: vendorName,
       });
       vendorNames.add(vendorName);

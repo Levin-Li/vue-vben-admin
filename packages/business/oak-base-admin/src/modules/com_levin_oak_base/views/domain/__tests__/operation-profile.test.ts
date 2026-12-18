@@ -1,12 +1,14 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { defineComponent } from 'vue';
 
+import { message, Modal } from 'ant-design-vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import DomainPage from '../index.vue';
 
 const mocks = vi.hoisted(() => ({
   operationProfile: vi.fn(),
+  renewDomain: vi.fn(),
   providerOptions: vi.fn(async () => []),
   tenantOptions: vi.fn(async () => []),
 }));
@@ -23,7 +25,10 @@ vi.mock(
   () => ({ buildApiMethodPermissions: () => [] }),
 );
 vi.mock('../../../api/domain-service', () => ({
-  domainService: { operationProfile: mocks.operationProfile },
+  domainService: {
+    operationProfile: mocks.operationProfile,
+    renewDomain: mocks.renewDomain,
+  },
 }));
 vi.mock('../../api-module', () => ({
   getTenantSiteSuffixApplyApi: vi.fn(),
@@ -62,6 +67,40 @@ beforeEach(() => {
 });
 
 describe('域名行操作画像请求', () => {
+  it('续期订单受理后只提示同步，不提前宣布成功', async () => {
+    mocks.operationProfile.mockResolvedValue({
+      operations: { renew: { enabled: true, visible: true } },
+    });
+    mocks.renewDomain.mockResolvedValue({ domainApplyStatus: 'Renewing' });
+    const info = vi.spyOn(message, 'info').mockImplementation(vi.fn());
+    const success = vi.spyOn(message, 'success').mockImplementation(vi.fn());
+    const confirm = vi.spyOn(Modal, 'confirm').mockImplementation((options) => {
+      options.onOk?.();
+      return { destroy: vi.fn(), update: vi.fn() };
+    });
+    const wrapper = createPage();
+    try {
+      const renew = wrapper
+        .findComponent({ name: 'CrudPage' })
+        .props('config')
+        .rowActions.find((action: any) => action.label === '续期域名');
+      await renew.handler({
+        id: 'pending-order',
+        domainExpiredTime: new Date(),
+        name: 'test.example',
+      });
+      expect(info).toHaveBeenCalledWith(
+        '域名续期已受理，请稍后同步状态，勿重复提交',
+      );
+      expect(success).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+      confirm.mockRestore();
+      info.mockRestore();
+      success.mockRestore();
+    }
+  });
+
   it('合并同一行渲染期间的重复查询，并在完成后复用画像', async () => {
     const request = deferred<any>();
     mocks.operationProfile.mockReturnValue(request.promise);

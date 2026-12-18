@@ -1,5 +1,7 @@
 # Published Package AGENTS.md
 
+[域名与验证码插件指南](src/modules/com_levin_oak_base/help-content/domain-provider-guide.md)说明免费域名标识、供应商申请条件和已有域名的解析管理。
+
 [系统使用手册](src/modules/com_levin_oak_base/help-content/system-user-manual.md)包含租户自定义菜单的复制新增操作及权限说明。
 
 <INSTRUCTIONS>
