@@ -212,15 +212,15 @@ function selectEdge(id: string | undefined): void {
 .flow-node {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  width: 212px;
-  min-height: 76px;
-  padding: 12px 14px;
+  gap: 0.375rem;
+  width: 13.25rem;
+  min-height: 4.75rem;
+  padding: 0.75rem 0.875rem;
   border: 1px solid hsl(var(--border));
-  border-radius: 10px;
+  border-radius: 0.625rem;
   background: hsl(var(--card));
   color: hsl(var(--card-foreground));
-  box-shadow: 0 2px 8px hsl(var(--foreground) / 0.08);
+  box-shadow: 0 2px 0.5rem hsl(var(--foreground) / 0.08);
   box-sizing: border-box;
 }
 
@@ -260,8 +260,8 @@ function selectEdge(id: string | undefined): void {
 .node-topline {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
-  font-size: 11px;
+  gap: 0.5rem;
+  font-size: 0.6875rem;
   color: hsl(var(--muted-foreground));
 }
 .execution-status {
@@ -269,7 +269,7 @@ function selectEdge(id: string | undefined): void {
 }
 .node-name {
   overflow-wrap: anywhere;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 .node-description {
@@ -283,7 +283,7 @@ function selectEdge(id: string | undefined): void {
 }
 .fork-stem,
 .join-stem {
-  height: 22px;
+  height: 1.375rem;
   width: 1px;
   background: hsl(var(--border));
 }
@@ -291,15 +291,15 @@ function selectEdge(id: string | undefined): void {
   position: relative;
   display: flex;
   align-items: stretch;
-  gap: 32px;
-  padding: 0 16px;
+  gap: 2rem;
+  padding: 0 1rem;
 }
 .branch-grid::before,
 .branch-grid::after {
   content: '';
   position: absolute;
-  left: calc(16px + 106px);
-  right: calc(16px + 106px);
+  left: calc(1rem + 6.625rem);
+  right: calc(1rem + 6.625rem);
   height: 1px;
   background: hsl(var(--border));
 }
@@ -313,12 +313,12 @@ function selectEdge(id: string | undefined): void {
   display: flex;
   flex-direction: column;
   align-items: center;
-  min-width: 212px;
+  min-width: 13.25rem;
 }
 .branch-column::after {
   content: '';
   flex: 1;
-  min-height: 22px;
+  min-height: 1.375rem;
   width: 1px;
   background: hsl(var(--border));
 }
@@ -328,8 +328,8 @@ function selectEdge(id: string | undefined): void {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  min-height: 36px;
+  width: 1.5rem;
+  min-height: 2.25rem;
   border: 0;
   padding: 0;
   background: transparent;
@@ -353,7 +353,7 @@ function selectEdge(id: string | undefined): void {
 .branch-edge span,
 .flow-connector span {
   position: relative;
-  margin-top: 28px;
+  margin-top: 1.75rem;
   background: var(--flow-canvas-background);
 }
 .branch-edge:not(:disabled):hover,

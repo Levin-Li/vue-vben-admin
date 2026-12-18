@@ -25,6 +25,7 @@ import {
   watch,
 } from 'vue';
 
+import { useTableDesignPixels } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import CrudPage from '@levin/admin-framework/framework-commons/shared/dynamic-crud-page.vue';
 // 待办列表和具名槽依赖真实组件，不能退化为未注册的自定义DOM标签。
 import {
@@ -63,6 +64,7 @@ import WorkflowStateEvents from './workflow-state-events.vue';
 import { workflowStatusLabel } from './workflow-task-form';
 import WorkflowTaskPanel from './workflow-task-panel.vue';
 
+const layoutPx = useTableDesignPixels();
 const props = withDefaults(
   defineProps<{
     canComplete?: boolean;
@@ -1288,7 +1290,7 @@ defineExpose({ refresh });
         <h2>{{ activeKey === 'todo' ? '办理详情' : '流程详情' }}</h2>
         <AButton @click="clearSelection">关闭</AButton>
       </div>
-      <ARow class="mt-4" :gutter="16">
+      <ARow class="mt-4" :gutter="layoutPx(16)">
         <!-- 办理面板先占完整宽度，避免并行流程图被固定侧栏裁掉。 -->
         <ACol :span="24">
           <AAlert
@@ -1395,7 +1397,7 @@ defineExpose({ refresh });
         type="error"
         :message="errorMessage"
       />
-      <ARow :gutter="16" class="workflow-instance-layout">
+      <ARow :gutter="layoutPx(16)" class="workflow-instance-layout">
         <ACol :span="24">
           <ACard size="small" title="流程图">
             <WorkflowProcessDiagram :task="selectedInstance" />

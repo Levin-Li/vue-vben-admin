@@ -13,6 +13,7 @@ export default defineConfig({
     'adaptive-controls.spec.ts',
     'ant-controls.spec.ts',
     'preferences-rem.spec.ts',
+    'report-workflow-rem.spec.ts',
   ],
   workers: 1,
   timeout: 90_000,

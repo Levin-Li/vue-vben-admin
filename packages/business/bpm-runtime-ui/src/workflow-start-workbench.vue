@@ -9,6 +9,7 @@ import type { WorkflowRuntimeService } from './workflow-runtime-service';
 
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 
+import { useTableDesignPixels } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import CrudLayout from '@levin/admin-framework/framework-commons/shared/crud-layout.vue';
 // 发起页明确使用本包组件，宿主只提供实际 API 权限和授权连接器。
 import {
@@ -22,6 +23,7 @@ import {
 
 import WorkflowBusinessPanel from './workflow-business-panel.vue';
 
+const layoutPx = useTableDesignPixels();
 const props = defineProps<{
   canReadCatalog: boolean;
   canReadEligibility: boolean;
@@ -326,7 +328,7 @@ onBeforeUnmount(() => {
           :data-source="records.items"
           :loading="recordsLoading"
           :pagination="false"
-          :scroll="{ x: 500 }"
+          :scroll="{ x: layoutPx(500) }"
           :row-key="
             (item: WorkflowStartRecord) =>
               `${item.businessType}:${item.businessId}`

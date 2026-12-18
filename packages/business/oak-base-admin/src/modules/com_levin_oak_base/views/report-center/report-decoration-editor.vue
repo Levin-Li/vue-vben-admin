@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ReportPixels from './report-pixels.vue';
+import ReportDesignLength from './report-design-length.vue';
 import ReportFontScale from './report-font-scale.vue';
 import type { ReportDecoration } from '../../api/report-definition-management-service';
 import { Button, Input, InputNumber, message, Select } from 'ant-design-vue';
@@ -34,14 +36,14 @@ function chooseImage(event: Event, item: ReportDecoration['items'][number]) {
 <template>
   <div class="decoration-editor">
     <!-- 排列选项控制该图表内的静态元素。 -->
-    <div class="decoration-row"><span>排列</span><Select v-model:value="value.direction" :disabled="disabled" aria-label="装饰排列方向" :options="[{label:'横向',value:'HORIZONTAL'}, {label:'纵向',value:'VERTICAL'}]" /><span>对齐</span><Select v-model:value="value.align" :disabled="disabled" aria-label="装饰对齐方式" :options="[{label:'起始',value:'START'}, {label:'居中',value:'CENTER'}, {label:'末尾',value:'END'}]" /><span>间距</span><InputNumber v-model:value="value.gap" :disabled="disabled" :min="0" :max="64" :precision="0" aria-label="装饰元素间距" /></div>
+    <div class="decoration-row"><span>排列</span><Select v-model:value="value.direction" :disabled="disabled" aria-label="装饰排列方向" :options="[{label:'横向',value:'HORIZONTAL'}, {label:'纵向',value:'VERTICAL'}]" /><span>对齐</span><Select v-model:value="value.align" :disabled="disabled" aria-label="装饰对齐方式" :options="[{label:'起始',value:'START'}, {label:'居中',value:'CENTER'}, {label:'末尾',value:'END'}]" /><span>间距</span><ReportDesignLength :value="value.gap" @change="n => value.gap = n" :disabled="disabled" aria-label="装饰元素间距" /></div>
     <div v-for="(item, index) in value.items" :key="index" class="decoration-row">
       <span>{{ item.type === 'TEXT' ? '文字' : item.type === 'IMAGE' ? '图片' : '图标' }}</span>
       <Input v-if="item.type === 'TEXT'" v-model:value="item.value" :maxlength="512" :disabled="disabled" aria-label="装饰文字" placeholder="请输入文字" />
       <input v-else-if="item.type === 'IMAGE'" type="file" accept="image/png,image/jpeg" :disabled="disabled" aria-label="装饰图片" @change="(event) => chooseImage(event, item)" />
       <Select v-else v-model:value="item.value" :disabled="disabled" aria-label="装饰图标" :options="[{label:'星形',value:'star'}, {label:'图表',value:'chart'}, {label:'提示',value:'info'}, {label:'旗帜',value:'flag'}, {label:'闪光',value:'sparkles'}, {label:'圆形',value:'circle'}]" />
       <label v-if="item.type !== 'IMAGE'">颜色 <input v-model="item.color" type="color" :disabled="disabled" aria-label="装饰颜色" /></label>
-      <label v-if="item.type === 'IMAGE'">图片大小 (rem) <InputNumber :value="(item.size || 128) / 16" @change="n => item.size = typeof n === 'number' ? Math.round(n * 16) : 128" placeholder="8" :min="0.5" :max="16" :step="0.25"  :disabled="disabled" aria-label="图片大小" /></label>
+      <label v-if="item.type === 'IMAGE'">图片大小 (rem) <InputNumber :value="(item.size || 128) / 16" @change="n => item.size = typeof n === 'number' ? Math.round(n * 16) : 128" placeholder="8" :min="0.5" :max="16" :step="0.25"  :disabled="disabled" aria-label="图片大小" /><ReportPixels :rem="(item.size || 128) / 16" /></label>
       <ReportFontScale v-else v-model="item.fontScale" :label="item.type === 'TEXT' ? '文字字号倍率' : '图标大小倍率'" :fallback="item.type === 'TEXT' ? 1 : 1.5" :disabled="disabled" />
       <Button danger :disabled="disabled" :aria-label="`删除装饰 ${index + 1}`" @click="value.items.splice(index, 1)">删除</Button>
     </div>

@@ -150,7 +150,7 @@ defineExpose({ validate });
 .designer-container {
   position: relative;
   width: 100%;
-  min-height: 320px;
+  min-height: 20rem;
   height: 100%;
   overflow: auto;
   color: hsl(var(--foreground));
@@ -159,7 +159,7 @@ defineExpose({ validate });
 
 .designer-container.with-properties {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+  grid-template-columns: minmax(0, 1fr) minmax(16.25rem, 21.25rem);
   align-items: start;
 }
 
@@ -171,7 +171,7 @@ defineExpose({ validate });
   grid-column: 2;
   grid-row: 1;
   min-width: 0;
-  padding: 12px;
+  padding: 0.75rem;
   border-left: 1px solid hsl(var(--border));
   background: hsl(var(--card));
 }
@@ -181,7 +181,7 @@ defineExpose({ validate });
   overflow: auto;
 }
 
-@container (max-width: 800px) {
+@container (max-width: 50rem) {
   .designer-container.with-properties {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -196,31 +196,31 @@ defineExpose({ validate });
 
 .tool {
   position: sticky;
-  top: 12px;
-  left: 12px;
+  top: 0.75rem;
+  left: 0.75rem;
   z-index: 5;
   width: fit-content;
 }
 
 .zoom {
   position: sticky;
-  top: 12px;
+  top: 0.75rem;
   float: right;
-  right: 12px;
+  right: 0.75rem;
   z-index: 5;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px;
+  gap: 0.5rem;
+  padding: 0.25rem;
   border: 1px solid hsl(var(--border));
-  border-radius: 8px;
+  border-radius: 0.5rem;
   background: hsl(var(--card));
 }
 
 .zoom button {
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 0.375rem;
   color: inherit;
   cursor: pointer;
 }
@@ -235,7 +235,7 @@ defineExpose({ validate });
 
 .canvas-content {
   min-width: max-content;
-  padding: 32px 48px 80px;
+  padding: 2rem 3rem 5rem;
   clear: both;
 }
 

@@ -17,16 +17,16 @@ describe('图表内边距设置', () => {
     const wrapper = mount(ChartSpacingControl, { props: { value: { padding: { left: 7 }, radius: 9 },
       defaults: { padding: { top: 3, right: 4 }, radius: 5 } }, global: { stubs } });
     for (const [label, expected] of [['上', '3'], ['右', '4'], ['下', '24'], ['左', '7']]) {
-      expect((wrapper.get(`[aria-label="图表${label}内边距"]`).element as HTMLInputElement).value).toBe(expected);
+      expect((wrapper.get(`[aria-label="图表${label}内边距"]`).element as HTMLInputElement).value).toBe(String(Number(expected) / 16));
     }
-    expect((wrapper.get('[aria-label="图表圆角"]').element as HTMLInputElement).value).toBe('9');
+    expect((wrapper.get('[aria-label="图表圆角"]').element as HTMLInputElement).value).toBe('0.5625');
     for (const [label, key] of [['上', 'top'], ['右', 'right'], ['下', 'bottom'], ['左', 'left']]) {
-      await wrapper.get(`[aria-label="图表${label}内边距"]`).setValue('16');
+      await wrapper.get(`[aria-label="图表${label}内边距"]`).setValue('1');
       expect(wrapper.emitted('change')).toContainEqual([key, 16]);
     }
-    await wrapper.get('[aria-label="图表圆角"]').setValue('18');
+    await wrapper.get('[aria-label="图表圆角"]').setValue('1.125');
     expect(wrapper.emitted('change')).toContainEqual(['radius', 18]);
-    await wrapper.get('[aria-label="图表圆角"]').setValue('65');
+    await wrapper.get('[aria-label="图表圆角"]').setValue('4.0625');
     expect(wrapper.emitted('change')).not.toContainEqual(['radius', 65]);
     wrapper.unmount();
   });

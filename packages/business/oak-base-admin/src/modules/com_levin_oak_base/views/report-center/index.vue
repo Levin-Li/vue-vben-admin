@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { reportProposal } from '../../agent-report-preview';
 import AgentReportPreview from './agent-report-preview.vue';
-import { designModalWidth } from '@levin/admin-framework/framework-commons/shared/design-scale';
+import { designModalWidth, useTableDesignPixels } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAccessStore, useUserStore } from '@vben/runtime/stores';
@@ -68,14 +68,15 @@ const reviewPage = ref<ReportRuntimePage>();
 const reviewRemark = ref('');
 const historyTarget = ref<ReportVersion>();
 const historyVersions = ref<ReportPublicationVersion[]>([]);
-const historyColumns = [
-  { title: '发布序号', dataIndex: 'revision', key: 'revision', width: 90 },
-  { title: '草稿版本', dataIndex: 'draftVersion', key: 'draftVersion', width: 90 },
-  { title: '记录类型', key: 'kind', width: 110 },
-  { title: '记录时间', key: 'recordedAt', width: 180 },
-  { title: '操作人', key: 'operator', width: 150, ellipsis: true },
-  { title: '操作', key: 'action', width: 120 },
-];
+const tablePx = useTableDesignPixels();
+const historyColumns = computed(() => [
+  { title: '发布序号', dataIndex: 'revision', key: 'revision', width: tablePx(90) },
+  { title: '草稿版本', dataIndex: 'draftVersion', key: 'draftVersion', width: tablePx(90) },
+  { title: '记录类型', key: 'kind', width: tablePx(110) },
+  { title: '记录时间', key: 'recordedAt', width: tablePx(180) },
+  { title: '操作人', key: 'operator', width: tablePx(150), ellipsis: true },
+  { title: '操作', key: 'action', width: tablePx(120) },
+]);
 const reloadKey = ref(0);
 const crudPage = ref<{ reload: () => Promise<void>; isFormOpen?: () => boolean }>();
 const logsOpen = ref(false);
@@ -472,7 +473,7 @@ onActivated(() => {
   <Modal :open="!!historyTarget" title="历史发布版本" :footer="null" :width="designModalWidth('55rem')" @cancel="closeHistory">
     <p class="history-hint">{{ !targetAllows(historyTarget?.tenantId, 'restore') ? '当前仅可查看历史版本。' : '选择历史版本可恢复并重新发布，当前草稿不会被覆盖。' }}</p>
     <Table :data-source="historyVersions" row-key="revision" :pagination="false" :columns="!targetAllows(historyTarget?.tenantId, 'restore') ? historyColumns.filter((column) => column.key !== 'action') : historyColumns"
-      :scroll="{ x: 740 }" size="middle">
+      :scroll="{ x: tablePx(740) }" size="middle">
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'kind'">
           {{ record.baseline ? '历史基线' : record.rollbackFrom ? `回滚自 ${record.rollbackFrom}` : '发布' }}

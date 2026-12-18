@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ReportPixels from './report-pixels.vue';
+import ReportDesignLength from './report-design-length.vue';
 import { designModalWidth, toDesignRem } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import type { ReportComponent, ReportDataset, ReportGradient, ReportPageDesign, ReportSourceCatalog } from '../../api/report-definition-management-service';
 import type { ReportDatabaseType, ReportExternalMetadata } from '../../api/report-data-source-service';
@@ -671,9 +673,9 @@ function copyDataset(index: number) {
           <Button v-if="design.background.image" size="small" :disabled="disabled" @click="clearBackground">移除</Button>
           <Select :value="design.background.imageFit || 'COVER'" :disabled="disabled || !design.background.image" class="w-36" aria-label="背景图片填充方式" :options="[{ label: '铺满（可能裁剪）', value: 'COVER' }, { label: '完整显示', value: 'CONTAIN' }, { label: '拉伸', value: 'STRETCH' }, { label: '平铺', value: 'TILE' }]" @change="(value) => { design.background.imageFit = value as NonNullable<ReportPageDesign['background']['imageFit']>; }" />
         </div>
-        <span>内边距</span><InputNumber :value="design.background.padding ?? 12" :min="0" :max="999" :precision="0" :disabled="disabled" aria-label="页面内边距" class="w-16" @change="(value) => { if (typeof value === 'number') design.background.padding = value; }" /><span title="16 个设计单位等于 1rem">设计单位</span>
+        <span>内边距</span><ReportDesignLength :value="design.background.padding ?? 12" :max="999" :disabled="disabled" aria-label="页面内边距" @change="(value) => { if (typeof value === 'number') design.background.padding = value; }" />
         <Popover v-for="kind in [{ key: 'layout', label: '布局' }, { key: 'chart', label: '图表' }]" :key="kind.key" trigger="click" placement="bottomLeft">
-          <template #content><div class="chart-spacing-settings"><strong class="col-span-2">{{ kind.label }}默认内边距与圆角</strong><label v-for="side in [{ key: 'top', label: '上' }, { key: 'right', label: '右' }, { key: 'bottom', label: '下' }, { key: 'left', label: '左' }]" :key="side.key">{{ side.label }} <InputNumber :value="design.styleDefaults?.[kind.key as 'layout' | 'chart']?.padding?.[side.key as 'top' | 'right' | 'bottom' | 'left'] ?? (kind.key === 'chart' ? (side.key === 'top' ? 20 : 24) : 0)" :min="0" :max="64" :precision="0" :disabled="disabled" :aria-label="`${kind.label}默认${side.label}内边距`" @change="(value) => setDefaultSpacing(kind.key as 'layout' | 'chart', side.key as 'top' | 'right' | 'bottom' | 'left', value)" /></label><label>圆角 <InputNumber :value="design.styleDefaults?.[kind.key as 'layout' | 'chart']?.radius ?? (kind.key === 'chart' ? 12 : 0)" :min="0" :max="64" :precision="0" :disabled="disabled" :aria-label="`${kind.label}默认圆角`" @change="(value) => setDefaultSpacing(kind.key as 'layout' | 'chart', 'radius', value)" /></label></div></template>
+          <template #content><div class="chart-spacing-settings"><strong class="col-span-2">{{ kind.label }}默认内边距与圆角</strong><label v-for="side in [{ key: 'top', label: '上' }, { key: 'right', label: '右' }, { key: 'bottom', label: '下' }, { key: 'left', label: '左' }]" :key="side.key">{{ side.label }} <ReportDesignLength :value="design.styleDefaults?.[kind.key as 'layout' | 'chart']?.padding?.[side.key as 'top' | 'right' | 'bottom' | 'left'] ?? (kind.key === 'chart' ? (side.key === 'top' ? 20 : 24) : 0)" :disabled="disabled" :aria-label="`${kind.label}默认${side.label}内边距`" @change="(value) => setDefaultSpacing(kind.key as 'layout' | 'chart', side.key as 'top' | 'right' | 'bottom' | 'left', value)" /></label><label>圆角 <ReportDesignLength :value="design.styleDefaults?.[kind.key as 'layout' | 'chart']?.radius ?? (kind.key === 'chart' ? 12 : 0)" :disabled="disabled" :aria-label="`${kind.label}默认圆角`" @change="(value) => setDefaultSpacing(kind.key as 'layout' | 'chart', 'radius', value)" /></label></div></template>
           <Tooltip :title="`${kind.label}默认内边距设置`"><Button type="text" size="small" :disabled="disabled" :aria-label="`${kind.label}默认内边距设置`"><IconifyIcon :icon="kind.key === 'layout' ? 'lucide:panels-top-left' : 'lucide:chart-no-axes-combined'" aria-hidden="true" /></Button></Tooltip>
         </Popover>
       </div>
@@ -1193,8 +1195,7 @@ function copyDataset(index: number) {
         </label>
         <label v-if="design.layout === 'GRID' && component.heightMode === 'REM'" class="flex items-center gap-2">
           卡片总高度
-          <InputNumber v-model:value="component.heightRem" :step="0.5" :disabled="disabled" aria-label="卡片总高度" />
-          rem
+          <InputNumber v-model:value="component.heightRem" :step="0.5" :disabled="disabled" aria-label="卡片总高度" /> rem <ReportPixels :rem="component.heightRem" />
           <span class="text-muted-foreground text-xs">包含标题、筛选和内边距，空间不足时卡片内滚动</span>
         </label>
         <label v-else-if="component.heightMode === 'PERCENT'">父容器高度 (%)
@@ -1202,8 +1203,8 @@ function copyDataset(index: number) {
         </label>
         <small v-if="component.heightMode === 'FILL'||component.heightMode === 'PERCENT'">父容器未指定高度时，按自动高度显示。</small>
         <div v-if="design.layout==='GRID'" class="flex flex-wrap gap-3">
-          <label>最小高度 (rem) <InputNumber v-model:value="component.minHeightRem" :disabled="disabled" :min="0.01" placeholder="不限" aria-label="图表最小高度"/></label>
-          <label>最大高度 (rem) <InputNumber v-model:value="component.maxHeightRem" :disabled="disabled" :min="0.01" placeholder="不限" aria-label="图表最大高度"/></label>
+          <label>最小高度 (rem) <InputNumber v-model:value="component.minHeightRem" :disabled="disabled" :min="0.01" placeholder="不限" aria-label="图表最小高度"/><ReportPixels :rem="component.minHeightRem" /></label>
+          <label>最大高度 (rem) <InputNumber v-model:value="component.maxHeightRem" :disabled="disabled" :min="0.01" placeholder="不限" aria-label="图表最大高度"/><ReportPixels :rem="component.maxHeightRem" /></label>
         </div>
         <div v-if="component.type==='PIE'" class="flex flex-wrap items-center gap-3">
           <label>饼图样式 <Select :value="component.pieStyle?.type??'DONUT'" class="w-28" aria-label="饼图样式" :disabled="disabled" :options="[{label:'普通饼图',value:'PIE'},{label:'环形图',value:'DONUT'}]" @change="v=>component.pieStyle={type:v==='PIE'?'PIE':'DONUT'}"/></label>
@@ -1303,9 +1304,8 @@ function copyDataset(index: number) {
 .report-color-input::-webkit-color-swatch { border: 0; border-radius: 0.25rem; }
 .report-color-input::-moz-color-swatch { border: 0; border-radius: 0.25rem; }
 .report-color-input:disabled { cursor: not-allowed; opacity: .6; }
-.chart-spacing-settings { display: grid; grid-template-columns: repeat(2, auto); gap: 0.5rem; }
-.chart-spacing-settings label { display: flex; align-items: center; gap: 0.25rem; }
-.chart-spacing-settings :deep(.ant-input-number) { width: 5rem; }
+.chart-spacing-settings { display: grid; width: min(32rem, 78vw); grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+.chart-spacing-settings label { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; }
 .dataset-card-actions { display: flex; flex-shrink: 0; opacity: 0; transition: opacity .15s; }
 .dataset-card:hover .dataset-card-actions, .dataset-card:focus-within .dataset-card-actions { opacity: 1; }
 @media (hover: none) { .dataset-card-actions { opacity: 1; } }

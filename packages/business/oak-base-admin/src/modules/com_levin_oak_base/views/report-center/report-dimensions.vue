@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReportPixels from './report-pixels.vue';
 import type {
   ReportDimensionMode,
   ReportLayoutNode,
@@ -58,7 +59,7 @@ function selectMode(event: Event, axis: 'width' | 'height') {
             :min="1"
             :max="10000"
           />
-          rem
+          rem <ReportPixels :rem="rule.maxRem" />
           <InputNumber
             v-model:value="rule.columns"
             aria-label="断点列数"
@@ -97,7 +98,8 @@ function selectMode(event: Event, axis: 'width' | 'height') {
             aria-label="最小列宽"
             :min="0.1"
             :max="10000"
-            placeholder="24"
+            placeholder="24" /><ReportPixels
+            :rem="node.minColumnWidthRem ?? 24"
         /></label>
         <label
           >最大列数<InputNumber
@@ -116,7 +118,8 @@ function selectMode(event: Event, axis: 'width' | 'height') {
           :min="0"
           :max="16"
           :step="0.25"
-          :placeholder="String((node.gap ?? 12) / 16)"
+          :placeholder="String((node.gap ?? 12) / 16)" /><ReportPixels
+          :rem="node.columnGapRem ?? (node.gap ?? 12) / 16"
       /></label>
       <label
         >垂直间距 (rem)<InputNumber
@@ -125,7 +128,8 @@ function selectMode(event: Event, axis: 'width' | 'height') {
           :min="0"
           :max="16"
           :step="0.25"
-          :placeholder="String((node.gap ?? 12) / 16)"
+          :placeholder="String((node.gap ?? 12) / 16)" /><ReportPixels
+          :rem="node.rowGapRem ?? (node.gap ?? 12) / 16"
       /></label>
     </template>
     <label
@@ -158,6 +162,10 @@ function selectMode(event: Event, axis: 'width' | 'height') {
               node.widthRem = v;
             }
           }
+        " /><ReportPixels
+        :rem="
+          node.widthRem ??
+          (node.type !== 'CHART' && node.width ? node.width / 16 : undefined)
         "
     /></label>
     <label v-if="node.widthMode === 'PERCENT'"
@@ -172,14 +180,14 @@ function selectMode(event: Event, axis: 'width' | 'height') {
         v-model:value="node.minWidthRem"
         :min="0.01"
         aria-label="最小宽度"
-        placeholder="不限"
+        placeholder="不限" /><ReportPixels :rem="node.minWidthRem"
     /></label>
     <label
       >最大宽度 (rem)<InputNumber
         v-model:value="node.maxWidthRem"
         :min="0.01"
         aria-label="最大宽度"
-        placeholder="不限"
+        placeholder="不限" /><ReportPixels :rem="node.maxWidthRem"
     /></label>
     <template v-if="node.type !== 'CHART'">
       <label
@@ -208,7 +216,8 @@ function selectMode(event: Event, axis: 'width' | 'height') {
                 node.heightRem = v;
               }
             }
-          "
+          " /><ReportPixels
+          :rem="node.heightRem ?? (node.height ? node.height / 16 : undefined)"
       /></label>
       <label v-if="node.heightMode === 'PERCENT'"
         >高度 (%)<InputNumber
@@ -222,14 +231,14 @@ function selectMode(event: Event, axis: 'width' | 'height') {
           v-model:value="node.minHeightRem"
           :min="0.01"
           aria-label="容器最小高度"
-          placeholder="不限"
+          placeholder="不限" /><ReportPixels :rem="node.minHeightRem"
       /></label>
       <label
         >最大高度 (rem)<InputNumber
           v-model:value="node.maxHeightRem"
           :min="0.01"
           aria-label="容器最大高度"
-          placeholder="不限"
+          placeholder="不限" /><ReportPixels :rem="node.maxHeightRem"
       /></label>
       <small v-if="['PERCENT', 'FILL'].includes(node.heightMode ?? '')"
         >父容器未指定高度时，按自动高度显示。</small

@@ -87,7 +87,7 @@ describe('报表审核预览', () => {
       const wrapper = mount(Page, { global: { stubs: {
         DynamicCrudPage: { name: 'DynamicCrudPage', props: ['config'], template: '<div />' },
         AAlert: true, AModal: { props: ['open'], template: '<div v-if="open"><slot /></div>' },
-        ATable: { props: ['dataSource', 'columns'], template: '<div><template v-for="column in columns" :key="column.key"><slot name="bodyCell" :column="column" :record="dataSource[0]" /></template></div>' },
+        ATable: { props: ['dataSource', 'columns', 'scroll'], template: '<div data-history-size :data-scroll="scroll.x" :data-first="columns[0].width"><template v-for="column in columns" :key="column.key"><slot name="bodyCell" :column="column" :record="dataSource[0]" /></template></div>' },
         AButton: { emits: ['click'], template: '<button @click="$emit(\'click\')"><slot /></button>' }, ATextarea: true,
       } } });
       await flushPromises();
@@ -95,6 +95,21 @@ describe('报表审核预览', () => {
       await config.rowActions.find((item: any) => item.displayKey === 'report:history')
         .handler({ reportId: 'report-1', optimisticLock: 7, definitionVersion: 3, publishedVersion: 2 });
       await flushPromises();
+      const html = document.documentElement;
+      const original = html.style.fontSize;
+      try {
+        for (const root of [16, 20, 28, 52]) {
+          html.style.fontSize = root + 'px';
+          window.dispatchEvent(new Event('resize'));
+          await flushPromises();
+          const history = wrapper.get('[data-history-size]');
+          expect(Number(history.attributes('data-scroll'))).toBe(Math.round(740 * root / 16));
+          expect(Number(history.attributes('data-first'))).toBe(Math.round(90 * root / 16));
+        }
+      } finally {
+        html.style.fontSize = original;
+        window.dispatchEvent(new Event('resize'));
+      }
       expect(wrapper.text()).toContain('当前草稿不会被覆盖');
       expect(wrapper.text()).not.toContain('2026-11-30T08:23:45Z');
       await wrapper.findAll('button').find((item) => item.text() === '恢复此版本')!.trigger('click');

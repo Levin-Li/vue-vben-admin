@@ -32,7 +32,7 @@ export function useReportWidth() {
     },
     { flush: 'post' },
   );
-  return { container, remWidth: computed(() => width.value / root.value) };
+  return { container, root, remWidth: computed(() => width.value / root.value) };
 }
 export function useColumnRule(node: () => ReportLayoutNode) {
   const { container, remWidth } = useReportWidth();
