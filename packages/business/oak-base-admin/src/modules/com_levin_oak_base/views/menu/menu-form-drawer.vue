@@ -176,7 +176,7 @@ function close() {
   if (JSON.stringify(formState) === savedFormSnapshot) {
     done();
   } else {
-    Modal.confirm({ title: '放弃本次菜单修改？', onOk: done });
+    Modal.confirm({ width: '26rem', title: '放弃本次菜单修改？', onOk: done });
   }
 }
 

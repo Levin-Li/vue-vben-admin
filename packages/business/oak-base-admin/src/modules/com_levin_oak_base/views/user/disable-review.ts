@@ -10,6 +10,7 @@ export async function askBeforeDisabling() {
   const { Modal } = await import('ant-design-vue');
   return new Promise<boolean>((resolve) => {
     Modal.confirm({
+      width: '26rem',
       title: '停用前，请确认待办已安排好',
       content:
         '停用后，这名员工将不能继续审批。请先核对未办事项和接手人。停用不会自动转交所有待办。',

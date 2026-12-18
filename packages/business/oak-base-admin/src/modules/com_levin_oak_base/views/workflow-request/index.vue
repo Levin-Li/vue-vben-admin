@@ -243,6 +243,7 @@ function changeOrganization(records: UserOrgSelectorRecord[]) {
   };
   if (selectedOrg.value) {
     Modal.confirm({
+      width: '26rem',
       title: '切换业务组织？',
       content: '切换将关闭当前业务表单并重新加载列表，请先保存需要保留的内容。',
       onOk: apply,

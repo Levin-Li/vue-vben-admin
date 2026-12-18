@@ -311,6 +311,7 @@ function isDomainRenewDue(record: Record<string, any>) {
 function confirmRenewDomain(record: Record<string, any>) {
   return new Promise<boolean>((resolve) => {
     Modal.confirm({
+      width: '26rem',
       cancelText: '取消',
       content: `确认续期域名[${record.name || '-'}]吗？`,
       okText: '确定',
@@ -487,6 +488,7 @@ async function submitDomainApply(loadList?: () => Promise<void> | void) {
         @saved="() => (slotProps as Record<string, any>).loadList?.()"
       />
       <Modal
+        width="32.5rem"
         v-model:open="domainApplyOpen"
         :confirm-loading="domainApplying"
         destroy-on-close

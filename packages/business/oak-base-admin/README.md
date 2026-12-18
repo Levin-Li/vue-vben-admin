@@ -98,3 +98,5 @@ export const enabledFrontendModules: AdminFrontendModule[] = [
 角色分配、刷新时机及权限边界见 [使用指南](docs/role-assignment-refresh.md)。
 
 [权限变化、角色来源与刷新说明](docs/role-permission-preview.md)
+
+[角色列表组织范围](docs/role-permission-preview.md#查看组织范围) · [菜单管理页面缩放](docs/menu-fixed-query.md#菜单管理页面缩放)

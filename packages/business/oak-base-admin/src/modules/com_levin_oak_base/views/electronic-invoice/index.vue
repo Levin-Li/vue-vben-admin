@@ -146,6 +146,7 @@ function openInvoiceFile(url?: string) {
     </CrudPage>
 
     <Modal
+      width="32.5rem"
       v-model:open="redIssueOpen"
       :confirm-loading="redIssueSubmitting"
       :mask-closable="false"

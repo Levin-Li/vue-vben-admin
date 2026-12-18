@@ -327,3 +327,139 @@ test('界面缩放标题、选项顺序、紧凑宽度与刷新恢复', async ({
   await options.first().click();
   await expect(label).toHaveText('界面不缩放');
 });
+
+test('4K 与 8K 表头、表体和操作列按根字号预留空间', async ({ page }) => {
+  await loginViaCurrentPasswordChallenge(page, { timeout: 90_000 });
+  for (const route of ['Domain', 'Role', 'Menu', 'User', 'ReportDataSource']) {
+    await page.goto(`/clob/V1/${route}`, { waitUntil: 'domcontentloaded' });
+    for (const width of [1920, 2560, 3840, 7680]) {
+      await page.setViewportSize({ width, height: (width * 9) / 16 });
+      const root = 16 + 12 * (width / 1920 - 1);
+      await expect(page.locator('html')).toHaveCSS('font-size', `${root}px`);
+      const block = page.locator('#__vben_main_content');
+      if (route === 'Menu') {
+        const actions = block
+          .locator('.vxe-table--fixed-right-wrapper tbody tr')
+          .first()
+          .locator('td')
+          .last();
+        await expect(
+          actions.getByText('新增下级', { exact: true }),
+        ).toBeVisible();
+        await expect
+          .poll(() =>
+            actions.evaluate((cell) => {
+              const bounds = cell.getBoundingClientRect();
+              return [...cell.querySelectorAll('button')].every((btn) => {
+                const rect = btn.getBoundingClientRect();
+                return (
+                  rect.left >= bounds.left &&
+                  rect.right <= bounds.right &&
+                  rect.width > 0
+                );
+              });
+            }),
+          )
+          .toBe(true);
+        continue;
+      }
+      const table = block.locator('.vben-crud-table').first();
+      const row = table.locator('tr.ant-table-row').first();
+      await expect(row).toBeVisible();
+      for (const cell of [
+        table.locator('thead th').first(),
+        row.locator('td').first(),
+      ]) {
+        await expect
+          .poll(() =>
+            cell.evaluate((el) =>
+              Number.parseFloat(getComputedStyle(el).paddingBlockStart),
+            ),
+          )
+          .toBeGreaterThanOrEqual(root * (width > 1920 ? 0.75 : 0.5));
+      }
+      const buttons = row
+        .locator('td.ant-table-cell-fix-right')
+        .last()
+        .locator('button');
+      await expect(buttons.first()).toBeVisible();
+      await expect
+        .poll(() =>
+          buttons.first().evaluate((btn) => {
+            const cell = btn.closest('td');
+            if (!cell) throw new Error('操作按钮缺少单元格');
+            const rect = cell.getBoundingClientRect();
+            return btn.getBoundingClientRect().top - rect.top;
+          }),
+        )
+        .toBeGreaterThanOrEqual(root * (width > 1920 ? 0.75 : 0.5) - 1);
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+        .toBeLessThanOrEqual(width);
+      await expect
+        .poll(() =>
+          buttons.last().evaluate((btn) => {
+            const cell = btn.closest('td');
+            if (!cell) throw new Error('操作按钮缺少单元格');
+            return (
+              cell.getBoundingClientRect().bottom -
+              btn.getBoundingClientRect().bottom
+            );
+          }),
+        )
+        .toBeGreaterThanOrEqual(root * (width > 1920 ? 0.75 : 0.5) - 1);
+      await expect(table.locator('.ant-pagination')).toBeInViewport();
+    }
+  }
+});
+
+test('示例管理新增和编辑、流程设计及报表新增四档桌面视口', async ({ page }) => {
+  await loginViaCurrentPasswordChallenge(page, { timeout: 90000 });
+  for (const [route, action, selector] of [
+    ['Demo', /^新\s*增$/, '.ant-modal'],
+    ['Demo', /^编\s*辑$/, '.ant-modal'],
+    ['WorkflowDefinition', /打开设计/, '.quick-approval'],
+    ['ReportDefinition', /^新\s*增$/, '.ant-modal'],
+  ] as const) {
+    await page.goto('/clob/V1/' + route, { waitUntil: 'domcontentloaded' });
+    await page
+      .locator('#__vben_main_content')
+      .getByRole('button', { name: action })
+      .first()
+      .click({ timeout: 30000 });
+    const surface = page.locator(selector + ':visible').last();
+    await expect(surface).toBeVisible({ timeout: 15000 });
+    for (const width of [1920, 2560, 3840, 7680]) {
+      await page.setViewportSize({ width, height: (width * 9) / 16 });
+      const root = 16 + 12 * (width / 1920 - 1);
+      await expect(page.locator('html')).toHaveCSS('font-size', root + 'px');
+      await expect
+        .poll(() =>
+          surface.evaluate((el) => {
+            const rect = el.getBoundingClientRect();
+            return Math.max(
+              -rect.left,
+              rect.right - innerWidth,
+              document.documentElement.scrollWidth - innerWidth,
+              el.scrollWidth - el.clientWidth,
+            );
+          }),
+        )
+        .toBeLessThanOrEqual(1);
+      if (route === 'Demo') {
+        await expect(surface.locator('.ant-picker').first()).toBeVisible();
+        await expect(
+          surface.locator('.ant-modal-footer button').last(),
+        ).toBeInViewport();
+        await expect
+          .poll(() =>
+            surface
+              .locator('input.ant-input:visible')
+              .first()
+              .evaluate((el) => el.getBoundingClientRect().height),
+          )
+          .toBeCloseTo(root * 2, 0);
+      }
+    }
+  }
+});

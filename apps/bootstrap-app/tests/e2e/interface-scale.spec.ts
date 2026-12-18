@@ -858,6 +858,7 @@ test('悬浮按钮和弹层随模式切换保持锚点与命中', async ({ page 
 });
 
 test('本地示例报表设计器与独立预览窗口', async ({ page }) => {
+  test.setTimeout(150_000);
   const url = fixtureUrl.replace('interface-scale.html', 'report-sample.html');
   await page.route(url, (r) =>
     r.fulfill({
@@ -868,7 +869,10 @@ test('本地示例报表设计器与独立预览窗口', async ({ page }) => {
   page.on('pageerror', (e) => console.log('ERROR', e.message.slice(0, 150)));
   await page.goto(url);
   for (const [mode, width, z] of [
+    ['不缩放', 1920, 1],
+    ['不缩放', 2560, 1],
     ['不缩放', 3840, 1],
+    ['不缩放', 7680, 1],
     ['自动', 3840, 1.3],
     ['自定义', 1920, 1],
     ['自定义', 3456, 1.8],

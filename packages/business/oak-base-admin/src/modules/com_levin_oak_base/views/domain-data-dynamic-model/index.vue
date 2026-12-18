@@ -999,6 +999,7 @@ watch(metadataContext, () => {
     <PagePreview v-if="screen" :model="screen" />
   </Modal>
   <Modal
+    width="32.5rem"
     :open="!!menuReady"
     title="菜单已添加"
     :footer="null"

@@ -902,6 +902,7 @@ function removeCheckedLayoutItems() {
   }
 
   Modal.confirm({
+    width: '26rem',
     cancelText: '取消',
     content: `确认删除选中的 ${keys.length} 个菜单及其子菜单？`,
     okButtonProps: { danger: true },
@@ -1587,6 +1588,7 @@ function closeLayoutAdjuster() {
       </Spin>
 
       <Modal
+        width="32.5rem"
         v-model:open="newLayoutOpen"
         :mask-closable="false"
         :confirm-loading="saving"
@@ -1616,6 +1618,7 @@ function closeLayoutAdjuster() {
       </Modal>
 
       <Modal
+        width="32.5rem"
         v-model:open="newGroupOpen"
         :mask-closable="false"
         title="新增展示分组"

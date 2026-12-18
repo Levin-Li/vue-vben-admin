@@ -821,6 +821,7 @@ watch(() => route.query.id, deepLink);
         </template>
       </Modal>
       <Modal
+        width="32.5rem"
         :open="Boolean(action)"
         :title="
           action === 'confirmContact'
@@ -869,6 +870,7 @@ watch(() => route.query.id, deepLink);
         </Form>
       </Modal>
       <Modal
+        width="32.5rem"
         v-model:open="replyOpen"
         title="发送工单邮件回复"
         :confirm-loading="busy"
@@ -908,6 +910,7 @@ watch(() => route.query.id, deepLink);
         </Form>
       </Modal>
       <Modal
+        width="32.5rem"
         v-model:open="reviewOpen"
         title="核验工单邮件未受理"
         :confirm-loading="busy"
@@ -928,6 +931,7 @@ watch(() => route.query.id, deepLink);
         </Checkbox>
       </Modal>
       <Modal
+        width="32.5rem"
         :open="Boolean(expandedMessage)"
         title="工单消息详情"
         :footer="null"

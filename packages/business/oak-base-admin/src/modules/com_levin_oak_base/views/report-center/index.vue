@@ -357,7 +357,7 @@ function rollback(revision: number) {
   if (!targetAllows(target?.tenantId, 'restore') || !target || !writeEnabled.value || busy.value || !Number.isSafeInteger(revision) || revision < 1) return;
   const serial = generation;
   const request = dialogGeneration;
-  Modal.confirm({ title: `确认恢复历史版本 ${revision} 吗？`,
+  Modal.confirm({ width: '26rem', title: `确认恢复历史版本 ${revision} 吗？`,
     content: '恢复后将重新发布该版本，当前草稿不会被覆盖。', okText: '恢复并发布', cancelText: '取消', onOk: async () => {
     if (!targetAllows(target.tenantId, 'restore') || !writeEnabled.value || serial !== generation || request !== dialogGeneration || historyTarget.value !== target) return;
     const token = beginBusy();
@@ -390,7 +390,7 @@ function decideReview(approve: boolean) {
   const remark = reviewRemark.value;
   const serial = generation;
   const request = dialogGeneration;
-  Modal.confirm({ title: approve ? '确认审核通过并发布吗？' : '确认「审核拒绝」吗？',
+  Modal.confirm({ width: '26rem', title: approve ? '确认审核通过并发布吗？' : '确认「审核拒绝」吗？',
     onOk: async () => {
       if (!targetAllows(target.tenantId, 'review') || !writeEnabled.value || serial !== generation || request !== dialogGeneration || reviewTarget.value !== target) return;
       const token = beginBusy();
@@ -444,7 +444,7 @@ onActivated(() => {
 
 <template>
   <div>
-  <Modal :open="!!copyTarget" title="复制报表" ok-text="复制并打开" cancel-text="取消"
+  <Modal width="32.5rem" :open="!!copyTarget" title="复制报表" ok-text="复制并打开" cancel-text="取消"
     :confirm-loading="busy" :ok-button-props="{ disabled: copyUncertain }" :mask-closable="false"
     @ok="duplicateReport" @cancel="!busy && closeDialogs()">
     <div class="space-y-3">
@@ -486,7 +486,7 @@ onActivated(() => {
       </template>
     </Table>
   </Modal>
-  <Modal :open="logsOpen" title="操作日志" :footer="null" @cancel="closeDialogs">
+  <Modal width="32.5rem" :open="logsOpen" title="操作日志" :footer="null" @cancel="closeDialogs">
     <Timeline v-if="logs.length">
       <Timeline.Item v-for="(log, index) in logs" :key="index">
         <div>{{ log.occurTime || '时间未知' }}</div>

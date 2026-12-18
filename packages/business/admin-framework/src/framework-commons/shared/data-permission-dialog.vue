@@ -863,6 +863,7 @@ function setTabCustom(tab: ScopeTab, checked: boolean) {
     return;
   }
   Modal.confirm({
+    width: '26rem',
     content:
       '取消自定义会清空当前类别的允许与禁止设置，并继承有效角色的对应范围。',
     okText: '清空并继承',
@@ -1100,6 +1101,7 @@ function setAdvancedSideCustom(
     return;
   }
   Modal.confirm({
+    width: '26rem',
     content: '取消自定义会清空当前列表，并继承有效角色的对应范围。',
     okText: '清空并继承',
     onOk: clear,

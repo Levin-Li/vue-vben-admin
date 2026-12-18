@@ -24,6 +24,8 @@ import {
 import CrudDefaultValueEditor from './crud-default-value-editor.vue';
 import {
   getDisplaySubmitMode,
+  isTenantOwnershipKey,
+  normalizeWrapLines,
   setDisplaySubmitMode,
   supportsInlineChoiceOptions,
 } from './crud-page-display';
@@ -363,6 +365,21 @@ function scriptLabel(expression?: string) {
             @update:value="patchProperty('overflowStrategy', $event)"
           />
         </Form.Item>
+        <Form.Item
+          v-if="kind === 'field' && column.overflowStrategy === 'wrap'"
+          label="最大行数"
+        >
+          <InputNumber
+            aria-label="最大行数"
+            :value="normalizeWrapLines(column.wrapLines)"
+            :min="1"
+            :max="4"
+            :precision="0"
+            addon-after="行"
+            class="w-full"
+            @update:value="patchProperty('wrapLines', normalizeWrapLines($event))"
+          />
+        </Form.Item>
         <Form.Item v-if="kind === 'field'" label="列固定位置">
           <Radio.Group
             :value="columnFixedPosition"
@@ -456,9 +473,7 @@ function scriptLabel(expression?: string) {
           option-filter-prop="label"
           :placeholder="
             kind === 'field' &&
-            (view === 'create' || view === 'edit') &&
-            field.key === 'tenantId' &&
-            !Object.hasOwn(field, 'visibleRoleCodes')
+            isTenantOwnershipKey(field.key)
               ? '平台用户（默认）'
               : '不限制'
           "

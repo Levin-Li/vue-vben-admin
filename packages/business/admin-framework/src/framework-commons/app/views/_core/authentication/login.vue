@@ -1611,6 +1611,7 @@ onBeforeUnmount(() => {
     </div>
 
     <Modal
+      width="32.5rem"
       cancel-text="取消等待"
       :closable="!oauthTransactionExchanging"
       :confirm-loading="oauthTransactionExchanging"

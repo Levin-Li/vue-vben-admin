@@ -463,6 +463,7 @@ async function startSocialBinding(platform: SocialPlatformItem) {
 
 function confirmStartSocialBinding(platform: SocialPlatformItem) {
   Modal.confirm({
+    width: '26rem',
     title: `绑定${platform.displayName}`,
     content:
       '继续前请确认你已在近期完成密码或 MFA 二次验证。授权成功后，当前账号会绑定该第三方身份。',
@@ -508,6 +509,7 @@ function resumeSocialBindingFromStorage() {
 
 function confirmUnbindSocialBinding(binding: SocialBindingItem) {
   Modal.confirm({
+    width: '26rem',
     title: `解除${binding.platformName}绑定`,
     content:
       '解绑前请确认你已在近期完成密码或 MFA 二次验证。若这是最后一种可用登录或恢复方式，后端会拒绝解绑。',
@@ -697,6 +699,7 @@ onBeforeUnmount(() => {
     </Card>
 
     <Modal
+      width="32.5rem"
       :cancel-text="'取消'"
       :confirm-loading="socialBindSubmitting || socialBindExchanging"
       :mask-closable="false"

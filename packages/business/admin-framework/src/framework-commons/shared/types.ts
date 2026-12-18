@@ -334,6 +334,7 @@ export interface CrudPageDisplayHeaderConfig extends CrudPageDisplayFieldConfig 
   maxWidth?: number;
   minWidth?: number;
   overflowStrategy?: 'ellipsis' | 'wrap';
+  wrapLines?: number;
   title?: string;
   valueDisplay?: { expression?: string; mode: 'default' | 'script' };
   visible?: { expression?: string; mode: 'always' | 'hidden' | 'script' };
@@ -389,6 +390,7 @@ export interface CrudPageDisplayConfig {
     defaultMaxColumnWidth?: number;
     defaultMinColumnWidth?: number;
     defaultOverflowStrategy?: 'ellipsis' | 'wrap';
+    defaultWrapLines?: number;
     headers: CrudPageDisplayHeaderConfig[];
     /** 完整显示分页行，取消表格内纵向滚动，允许页面内容区域纵向滚动。 */
     showAllPageRows?: boolean;

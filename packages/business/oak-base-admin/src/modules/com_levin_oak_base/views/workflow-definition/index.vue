@@ -607,6 +607,7 @@ function confirmDiscard(): Promise<boolean> {
   if (!hasDesignChanges.value) return Promise.resolve(true);
   return new Promise((resolve) =>
     Modal.confirm({
+      width: '26rem',
       title: '放弃尚未保存的流程设计？',
       onOk: () => resolve(true),
       onCancel: () => resolve(false),
@@ -1004,6 +1005,7 @@ function runLifecycle(action: (typeof lifecycleActions)[number]) {
   )
     return;
   Modal.confirm({
+    width: '26rem',
     title: `${action.label}版本 ${version.versionNo ?? ''}？`,
     content: action.description,
     async onOk() {
@@ -1036,6 +1038,7 @@ function closeCreate() {
     return;
   }
   Modal.confirm({
+    width: '26rem',
     title: '放弃未保存的流程定义？',
     onOk: () => {
       createOpen.value = false;

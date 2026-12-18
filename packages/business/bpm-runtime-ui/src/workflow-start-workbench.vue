@@ -337,7 +337,7 @@ onBeforeUnmount(() => {
               {{ item.businessTitle || '未命名单据' }}
             </template>
           </ATable.Column>
-          <ATable.Column title="操作" key="actions" fixed="right" :width="160">
+          <ATable.Column title="操作" key="actions" fixed="right" width="10rem">
             <template #default="{ record: item }">
               <AButton
                 :aria-label="`选择记录${item.businessTitle || '未命名单据'}`"

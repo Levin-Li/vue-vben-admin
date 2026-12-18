@@ -14,6 +14,7 @@ export function groupAccessibleMenus(
   const routeAccess = new Map<string, boolean>();
   const routeSourcePages = new Map<string, string>();
   const pageParents = new Set<string>();
+  const independentPaths = new Set<string>();
   function indexRoutes(items: RouteRecordRaw[], visible = true) {
     for (const route of items) {
       const allowed =
@@ -26,7 +27,12 @@ export function groupAccessibleMenus(
         route.path,
         (routeAccess.get(route.path) ?? true) && allowed,
       );
-      if (typeof route.meta?.sourcePagePath === 'string') routeSourcePages.set(route.path, route.meta.sourcePagePath);
+      if (typeof route.meta?.sourcePagePath === 'string') {
+        routeSourcePages.set(route.path, route.meta.sourcePagePath);
+      }
+      if (route.meta?.menuInstanceId || Object.keys(route.meta?.fixedQuery ?? {}).length) {
+        independentPaths.add(route.path);
+      }
       if (
         route.component ||
         route.meta?.preserveComponentWhenChildren ||
@@ -119,7 +125,16 @@ export function groupAccessibleMenus(
     // 更新展示树的父关系，供侧栏展开与当前位置使用，不写入路由树。
     group.parent = parent.path;
     group.parents = [...(parent.parents ?? []), parent.path];
-    group.children = [...(group.children ?? []), ...selected];
+    // 仅折叠可见的同名别名，不改授权路由，也不合并参数化实例。
+    const canonical = new Map(selected.map((item) => [item.path, item.name]));
+    const leaves = config.collapsePageAliases
+      ? selected.filter((item) => {
+          const source = routeSourcePages.get(item.path);
+          return !source || source === item.path || independentPaths.has(item.path) ||
+            independentPaths.has(source) || !canonical.has(source) || canonical.get(source) !== item.name;
+        })
+      : selected;
+    group.children = [...(group.children ?? []), ...leaves];
     for (const child of group.children) {
       child.parent = group.path;
       child.parents = [...group.parents, group.path];

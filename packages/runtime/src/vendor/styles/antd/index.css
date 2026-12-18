@@ -20,6 +20,14 @@
   background-color: hsl(var(--muted)) !important;
 }
 
+/* Ant 4 的小按钮和标签把单侧边框与留白合计固定为 8px，单独补齐这两项。 */
+.ant-btn.ant-btn-sm:where(
+    :not(.ant-btn-circle, .ant-btn-round, .ant-btn-icon-only)
+  ),
+.ant-tag:not(.ant-tag-borderless) {
+  padding-inline: calc(0.5rem - 1px);
+}
+
 .ant-btn {
   .anticon {
     display: inline-flex;
@@ -43,6 +51,43 @@
   > svg + span {
     margin-inline-start: 0.25rem;
   }
+}
+
+/* Teleport 到 body 的浮层也继承根字号，保留业务指定的内联尺寸。 */
+.ant-tooltip {
+  max-width: min(
+    15.625rem,
+    calc(var(--admin-interface-viewport-width, 100vw) - 1rem)
+  );
+}
+
+.ant-popover .ant-popover-inner {
+  padding: 0.75rem;
+}
+
+/* 时间选择器的行高、八行视口和末尾七行滚动占位需同步。 */
+.ant-picker-dropdown .ant-picker-time-panel .ant-picker-content {
+  height: 14rem;
+}
+
+.ant-picker-dropdown .ant-picker-time-panel-column::after {
+  height: 12.25rem;
+}
+
+.ant-picker-dropdown
+  .ant-picker-datetime-panel
+  .ant-picker-time-panel-column::after {
+  height: 12.75rem;
+}
+
+.ant-picker-dropdown
+  .ant-picker-time-panel-column
+  > li.ant-picker-time-panel-cell
+  .ant-picker-time-panel-cell-inner {
+  height: 1.75rem;
+  padding-inline-start: 0;
+  line-height: 1.75rem;
+  text-align: center;
 }
 
 .ant-message-notice-content,
@@ -85,4 +130,66 @@
 /** 时间选择器的样式 */
 .ant-app .form-valid-error .ant-picker-focused {
   box-shadow: 0 0 0 2px rgb(255 38 5 / 6%);
+}
+
+/* Ant 内部写死的图标与留白。带描述的警告沿用主题的宽边距。 */
+.ant-tree .ant-tree-switcher .ant-tree-switcher-icon,
+.ant-select-tree .ant-select-tree-switcher .ant-select-tree-switcher-icon,
+.ant-select-multiple
+  .ant-select-selection-item
+  .ant-select-selection-item-remove {
+  font-size: 0.625rem;
+}
+
+.ant-alert:not(.ant-alert-with-description) {
+  padding-inline: 0.75rem;
+}
+
+.ant-form-item
+  .ant-checkbox-wrapper-in-form-item
+  .ant-checkbox
+  input.ant-checkbox-input {
+  width: 100%;
+  height: 100%;
+}
+
+/* 下拉菜单限制在当前逻辑视口内，长列表保留滚动。 */
+.ant-dropdown .ant-table-filter-dropdown,
+.ant-tabs-dropdown .ant-tabs-dropdown-menu-item {
+  min-width: 7.5rem;
+}
+
+.ant-dropdown .ant-table-filter-dropdown .ant-dropdown-menu {
+  max-height: min(16.5rem, var(--admin-interface-viewport-height, 100vh));
+}
+
+.ant-dropdown .ant-table-filter-dropdown-search-input input {
+  min-width: 8.75rem;
+}
+
+.ant-tabs-dropdown .ant-tabs-dropdown-menu {
+  max-height: min(12.5rem, var(--admin-interface-viewport-height, 100vh));
+}
+
+/* 日期翻页箭头由两个伪元素拼成，保留原描边粗细。 */
+.ant-picker-header
+  :is(
+    .ant-picker-prev-icon,
+    .ant-picker-next-icon,
+    .ant-picker-super-prev-icon,
+    .ant-picker-super-next-icon
+  ) {
+  width: 0.4375rem;
+  height: 0.4375rem;
+
+  &::before,
+  &::after {
+    width: 100%;
+    height: 100%;
+  }
+
+  &::after {
+    inset-block-start: 0.25rem;
+    inset-inline-start: 0.25rem;
+  }
 }

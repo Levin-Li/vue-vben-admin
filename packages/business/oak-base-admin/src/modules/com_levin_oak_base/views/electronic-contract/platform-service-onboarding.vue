@@ -159,6 +159,7 @@ watch([tenant, org, revision], () => {
 
 <template>
   <Modal
+    width="32.5rem"
     v-model:open="open"
     :footer="null"
     title="开通电子合同服务"

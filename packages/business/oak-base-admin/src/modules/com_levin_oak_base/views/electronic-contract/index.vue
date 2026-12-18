@@ -77,6 +77,7 @@ function completeLocalSimulation(
   reload: () => Promise<void>,
 ) {
   Modal.confirm({
+    width: '26rem',
     title: '仅本机测试：模拟签署完成',
     content: '该操作只用于本机模拟，不产生真实签署或法律效力。',
     async onOk() {
@@ -182,6 +183,7 @@ async function openSigningEntry(
       throw new Error('签署入口无效');
     }
     Modal.info({
+      width: '26rem',
       title: signerIndex === 0 ? '甲方签署入口' : '乙方签署入口',
       content: h(
         'a',
@@ -392,6 +394,7 @@ async function verifyUncertainSigning() {
     <PlatformServiceOnboarding v-model:open="onboardingOpen" />
     <OwnServiceSettings v-model:open="ownSettingsOpen" />
     <Modal
+      width="32.5rem"
       v-model:open="verifyOpen"
       :confirm-loading="verifyBusy"
       title="核对签署申请"

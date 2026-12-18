@@ -162,7 +162,7 @@ describe('页面展示设置', () => {
       attachTo: document.body,
       props: {
         code: '/clob/V1/User',
-        fields: [{ key: 'tenantId', label: '租户', search: true }],
+        fields: [{ key: 'tenantId', label: '租户', search: true, table: true }],
         detailFields: [{ key: 'tenantId', label: '租户' }],
         modelValue: { version: 1 },
         open: true,
@@ -170,18 +170,24 @@ describe('页面展示设置', () => {
     });
     try {
       await flushPromises();
-      await clickTab('编辑表单');
-      fieldRow('tenantId').click();
-      await flushPromises();
-      expect(document.body.textContent).toContain('平台用户（默认）');
+      for (const tab of ['查询表单', '新增表单', '编辑表单', '详情表单', '展示列表']) {
+        await clickTab(tab);
+        fieldRow('tenantId').click();
+        await flushPromises();
+        expect(document.body.textContent, tab).toContain('平台用户（默认）');
+        expect(document.body.textContent, tab).toContain('系统限制，无法关闭');
+      }
       upload();
       await flushPromises();
       const payload = wrapper.emitted('save')?.at(-1)?.[0] as {
         config: CrudPageDisplayConfig;
       };
-      expect(
-        payload.config.edit?.fields.find((field) => field.key === 'tenantId'),
-      ).not.toHaveProperty('visibleRoleCodes');
+      for (const view of ['query', 'create', 'edit', 'detail'] as const) {
+        const tenant = payload.config[view]?.fields.find((field) => field.key === 'tenantId');
+        expect(tenant).toBeDefined();
+        expect(tenant).not.toHaveProperty('visibleRoleCodes');
+      }
+      expect(payload.config.list?.headers.find((field) => field.key === 'tenantId')?.visibleRoleCodes).toEqual([]);
       expect(payload.config.edit?.fields.find((field) => field.key === 'tenantId')?.hidden).toBe(false);
       expect(payload.config.create?.fields.find((field) => field.key === 'tenantId')?.hidden).toBe(false);
     } finally {

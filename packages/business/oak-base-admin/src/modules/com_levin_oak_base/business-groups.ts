@@ -7,6 +7,7 @@ export const oakPaymentMenuGroup = {
 };
 
 export const oakReportCenterMenuGroup = {
+  collapsePageAliases: true,
   icon: 'lucide:chart-no-axes-combined',
   parentPath: '/clob/V1/index',
   path: '/clob/V1/index/groups/报表中心',

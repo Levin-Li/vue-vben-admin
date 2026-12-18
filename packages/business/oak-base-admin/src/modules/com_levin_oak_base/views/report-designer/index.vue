@@ -472,7 +472,7 @@ const queryPreview = computed<ReportRuntimeQuery>(() => {
 function confirmLeave() {
   if (saving.value) return false;
   if (!current.value || JSON.stringify(design.value) === savedSnapshot.value) return true;
-  return new Promise<boolean>((resolve) => Modal.confirm({ title: '放弃未保存的修改？',
+  return new Promise<boolean>((resolve) => Modal.confirm({ width: '26rem', title: '放弃未保存的修改？',
     content: '离开后，本次尚未保存的报表设计将丢失。', okText: '放弃修改', cancelText: '继续编辑',
     onOk: () => resolve(true), onCancel: () => resolve(false) }));
 }
@@ -539,12 +539,12 @@ onBeforeUnmount(() => { unregisterViewBlocker(); inactive = true; generation += 
     <Modal :open="previewOpen" :title="working ? '当前设计预览（真实数据，未保存）' : '已保存草稿预览'"  :footer="null" width="75rem" destroy-on-close @cancel="closePreview">
       <Spin :spinning="previewLoading"><ReportRuntimeView v-if="previewPage" :simulation-owner="String(user.userInfo?.id||'')" :simulation-source="working?'当前设计 · 真实数据':'已保存草稿 · 真实数据'" :target-tenant-id="previewVersion?.tenantId" :page="previewPage" :query="queryPreview" :reader="previewReader" :context-key="context" /></Spin>
     </Modal>
-    <Modal :open="sharedOpen" title="选择数据集" :footer="null" @cancel="sharedOpen = false">
+    <Modal width="32.5rem" :open="sharedOpen" title="选择数据集" :footer="null" @cancel="sharedOpen = false">
       <div v-for="item in sharedList" :key="item.id" class="flex items-center justify-between py-2"><span>{{ item.name }}</span><span class="flex gap-2"><Button :disabled="externalMetadataLoading" @click="copyShared(item.id, true)">引用数据集</Button><Button :disabled="externalMetadataLoading" @click="copyShared(item.id)">复制为本报表数据集</Button></span></div>
       <p v-if="!sharedList.length">暂无可用的已发布数据集</p>
       <div v-if="sharedTotal > 20" class="flex items-center justify-end gap-2 pt-3"><Button :disabled="sharedPage <= 1" @click="openShared(sharedPage - 1)">上一页</Button><span>{{ sharedPage }} / {{ Math.ceil(sharedTotal / 20) }}</span><Button :disabled="sharedPage * 20 >= sharedTotal" @click="openShared(sharedPage + 1)">下一页</Button></div>
     </Modal>
-    <Modal :open="!!shareTarget" title="另存为数据集" :confirm-loading="shareBusy" ok-text="保存" cancel-text="取消" @ok="confirmShare" @cancel="closeShare">
+    <Modal width="32.5rem" :open="!!shareTarget" title="另存为数据集" :confirm-loading="shareBusy" ok-text="保存" cancel-text="取消" @ok="confirmShare" @cancel="closeShare">
       <label>数据集名称<Input v-model:value="shareName" :maxlength="128" :disabled="shareBusy" aria-label="数据集名称" placeholder="请输入数据集名称" /></label>
     </Modal>
   </Page>

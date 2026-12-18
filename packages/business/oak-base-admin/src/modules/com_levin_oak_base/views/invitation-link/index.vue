@@ -448,6 +448,7 @@ async function copyCreatedUrl() {
     </template>
   </CrudPage>
   <Modal
+    width="32.5rem"
     :open="Boolean(createdUrl)"
     title="邀请链接已创建"
     :footer="null"
@@ -459,6 +460,7 @@ async function copyCreatedUrl() {
     </div>
   </Modal>
   <Modal
+    width="32.5rem"
     :open="Boolean(revokeId)"
     title="作废邀请链接"
     :confirm-loading="revoking"

@@ -15,6 +15,8 @@ import type {
   CrudPageDisplayHeaderConfig,
 } from './types';
 
+import { normalizeWrapLines } from './crud-page-display';
+
 type CrudPageDisplayListConfig = NonNullable<CrudPageDisplayConfig['list']>;
 
 const props = defineProps<{
@@ -110,7 +112,7 @@ function updateConfig(patch: Partial<CrudPageDisplayListConfig>) {
         </Form.Item>
       </Tooltip>
       <Tooltip
-        title="列表列超出默认最大列宽时的展示方式；字段代码显式策略优先。"
+        title="未单独设置的列按此方式显示，换行最多 4 行。"
       >
         <Form.Item label="默认超宽展示" class="mb-0">
           <Radio.Group
@@ -133,6 +135,18 @@ function updateConfig(patch: Partial<CrudPageDisplayListConfig>) {
           />
         </Form.Item>
       </Tooltip>
+      <Form.Item v-if="config.defaultOverflowStrategy === 'wrap'" label="默认最大行数" class="mb-0">
+        <InputNumber
+          aria-label="默认最大行数"
+          :value="normalizeWrapLines(config.defaultWrapLines)"
+          :min="1"
+          :max="4"
+          :precision="0"
+          addon-after="行"
+          class="w-28"
+          @update:value="(value) => updateConfig({ defaultWrapLines: normalizeWrapLines(value) })"
+        />
+      </Form.Item>
     </Form>
   </section>
 </template>

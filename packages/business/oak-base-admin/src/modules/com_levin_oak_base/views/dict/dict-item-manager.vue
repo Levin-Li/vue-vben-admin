@@ -164,7 +164,7 @@ function handleSave() {
             </td>
             <td class="px-3 py-2">{{ item.remark || '-' }}</td>
             <td class="px-3 py-2">
-              <Space :size="4">
+              <Space style="gap: 0.25rem">
                 <Button size="small" type="link" @click="handleEdit(index)">
                   编辑
                 </Button>

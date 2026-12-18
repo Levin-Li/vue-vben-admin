@@ -154,7 +154,7 @@ function remove(parameter: ReportParameter) {
     <Button :disabled="disabled || atLimit || !choices.length" @click="openBinding()">＋ 添加筛选</Button>
     <span v-if="atLimit" class="filter-empty">已达 32 个筛选条件上限，可修改已有绑定</span>
     <span v-else-if="!choices.length" class="filter-empty">请先在数据集中配置可筛选参数</span>
-    <Modal v-model:open="selecting" title="选择数据集参数" :get-container="false" ok-text="完成" cancel-text="取消" @ok="saveBinding">
+    <Modal width="32.5rem" v-model:open="selecting" title="选择数据集参数" :get-container="false" ok-text="完成" cancel-text="取消" @ok="saveBinding">
       <Checkbox v-if="canChooseOrganization" v-model:checked="useOrganization" :disabled="disabled">使用组织选择器（外部字段须存储组织 ID）</Checkbox>
       <p v-if="selectedOptions.some(item => item.type === 'ENUM')" class="filter-empty">枚举联动要求选项值和名称一致，顺序不限。</p>
       <p v-if="bindingType(selectedOptions) === 'ORGANIZATION' && selectedOptions.some(externalText)" class="filter-empty">将按组织 ID 筛选外部文本字段。</p>

@@ -262,6 +262,7 @@ export function useReportEditorSession(
       return;
     }
     Modal.confirm({
+      width: '26rem',
       title: '切换组件数据集？',
       content: '切换后将清除该组件的共享条件绑定，需要重新配置。',
       onOk: apply,

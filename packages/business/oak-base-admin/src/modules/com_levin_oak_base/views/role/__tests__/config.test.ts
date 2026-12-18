@@ -36,6 +36,15 @@ vi.mock(
 );
 
 describe('role page config', () => {
+  it('组织范围列复用允许组织字段授权，禁止排序、导出和表单提交', () => {
+    const { config } = useRolePageConfig();
+    const columns = config.value.fields.filter((item) => item.key === 'orgScopeList');
+    expect(columns).toHaveLength(1);
+    expect(columns[0]).toMatchObject({
+      label: '组织范围', table: true, form: false, sortable: false, export: false,
+    });
+  });
+
   it('资源权限保留列表展示但不进入角色详情', () => {
     const { config } = useRolePageConfig();
     const field = config.value.fields.find((item) => item.key === 'permissionList');

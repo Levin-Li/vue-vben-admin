@@ -148,6 +148,7 @@ async function submitAuthorization() {
   </div>
 
   <Modal
+    width="32.5rem"
     v-model:open="authorizationOpen"
     :confirm-loading="authorizationSaving"
     :mask-closable="false"

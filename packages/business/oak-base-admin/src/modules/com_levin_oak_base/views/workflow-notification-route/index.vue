@@ -1892,6 +1892,7 @@ onMounted(() => {
       </Form>
     </Modal>
     <Modal
+      width="32.5rem"
       :open="Boolean(removing)"
       title="删除通知渠道"
       :confirm-loading="busy"

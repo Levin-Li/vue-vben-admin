@@ -383,7 +383,7 @@ watch(
               </Tabs.TabPane>
               <Tabs.TabPane key="debug" tab="调试">
                 <section class="scheduled-task-script-debug-panel">
-                  <Space class="mb-3 w-full" :size="8">
+                  <Space class="mb-3 w-full">
                     <InputNumber
                       v-model:value="groovyDebugTimeoutSeconds"
                       class="scheduled-task-debug-timeout"

@@ -28,6 +28,7 @@ const pageConfig = computed(() => ({
           id: record.id,
         })) as RelayOperationResult;
         await Modal.info({
+          width: '26rem',
           title: result?.ready ? '配置测试通过' : '配置测试未通过',
           content: result?.message || '未返回测试结果。',
         });
@@ -43,6 +44,7 @@ const pageConfig = computed(() => ({
           id: record.id,
         })) as RelayOperationResult;
         await Modal.info({
+          width: '26rem',
           title: result?.ready ? '预检通过' : '预检未通过',
           content:
             [...(result?.errors || []), ...(result?.warnings || [])].join(
@@ -61,6 +63,7 @@ const pageConfig = computed(() => ({
           id: record.id,
         })) as RelayOperationResult;
         await Modal.info({
+          width: '26rem',
           title: result?.ready ? 'DNS 已就绪' : 'DNS 需要处理',
           content: result?.message || '未返回 DNS 预检信息。',
         });
@@ -78,6 +81,7 @@ const pageConfig = computed(() => ({
           id: record.id,
         })) as RelayOperationResult;
         await Modal.info({
+          width: '26rem',
           title: result?.success ? '自动配置完成' : '自动配置未完全完成',
           content: result?.message || '未返回自动配置结果。',
         });
@@ -104,6 +108,7 @@ const pageConfig = computed(() => ({
           id: record.id,
         })) as RelayOperationResult;
         await Modal.info({
+          width: '26rem',
           title: result?.ready ? 'DNS 同步完成' : 'DNS 未自动同步',
           content: result?.message || '未返回 DNS 同步信息。',
         });

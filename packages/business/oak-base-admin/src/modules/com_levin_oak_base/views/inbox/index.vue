@@ -330,6 +330,7 @@ watch(
     <pre class="max-h-[70vh] overflow-auto whitespace-pre-wrap">{{ mime }}</pre>
   </Modal>
   <Modal
+    width="32.5rem"
     v-model:open="intakeOpen"
     title="选择客服邮箱"
     :confirm-loading="pending"

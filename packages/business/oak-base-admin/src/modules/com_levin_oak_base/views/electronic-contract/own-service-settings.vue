@@ -148,6 +148,7 @@ function toggle() {
   const next = !enabled.value;
   const requestGeneration = generation;
   Modal.confirm({
+    width: '26rem',
     title: next ? '启用自有服务？' : '停用自有服务？',
     content: next
       ? '启用后，本租户发起的电子合同会优先使用自有服务。'
@@ -192,6 +193,7 @@ watch([tenant, org, revision], () => {
 <!-- eslint-disable vue/html-closing-bracket-newline -->
 <template>
   <Modal
+    width="32.5rem"
     v-model:open="open"
     :footer="null"
     title="自有电子合同服务"

@@ -37,3 +37,47 @@ export function formatScope(
     })
     .join('、');
 }
+
+/** 仅汇总列表已授权返回的规则，不补查角色详情或显示内部标识。 */
+export function orgScopeSummary(
+  record: Record<string, unknown>,
+  names: Record<string, string>,
+) {
+  // 两个字段受同一属性组控制。响应序列化可能省略空的一侧，不因此丢弃另一侧。
+  const read = (value: unknown) => {
+    if (value == null) return [];
+    if (!Array.isArray(value)) return undefined;
+    return value.map((rule) => formatScope('org', [rule], names));
+  };
+  const allowed = read(record.orgScopeList);
+  const denied = read(record.deniedOrgScopeList);
+  if (
+    !allowed ||
+    !denied ||
+    (!Object.hasOwn(record, 'orgScopeList') &&
+      !Object.hasOwn(record, 'deniedOrgScopeList'))
+  ) {
+    return { allowed: [], denied: [], complex: false, summary: '不可见' };
+  }
+  const count = allowed.length + denied.length;
+  const first = allowed[0] ?? denied[0] ?? '';
+  const summary =
+    count === 0
+      ? '未设置'
+      : count === 1
+        ? (allowed.length ? '允许' : '禁止') + first
+        : [
+            allowed.length && `允许 ${allowed.length} 项`,
+            denied.length && `禁止 ${denied.length} 项`,
+          ]
+            .filter(Boolean)
+            .join('，');
+  const complex =
+    count > 1 ||
+    [record.orgScopeList, record.deniedOrgScopeList].some(
+      (rules) =>
+        Array.isArray(rules) &&
+        rules.some((rule) => String(rule).includes('#')),
+    );
+  return { allowed, denied, summary, complex };
+}

@@ -16,6 +16,7 @@ import { createDataPermissionCallbacks } from '../../data-permission-adapter';
 import CrudPage from '../crud-page.vue';
 import { isGeneratedReportMenuPath } from '../report-center/report-menu-permission';
 import { useRolePageConfig } from './config';
+import OrgScopeCell from './org-scope-cell.vue';
 import { createDataPermissionSnapshot, createResourcePermissionSnapshot } from './permission-snapshot';
 
 const assignments = useAssignmentAccess(roleService, ['resources', 'scope']);
@@ -89,9 +90,9 @@ async function loadResourcePermissionTarget() {
 
 // 使用当前管理员可见的用户列表范围，只取分页总数，不枚举用户。
 async function loadRoleImpact(code: string): Promise<number> {
-  const page = await userService.list({
+  const page = (await userService.list({
     roleList: [code], pageIndex: 1, pageSize: 1, requireTotals: true,
-  });
+  })) as { total?: number; totals?: number } | undefined;
   return page?.totals ?? page?.total ?? Number.NaN;
 }
 
@@ -116,7 +117,11 @@ async function saveResourcePermissionTarget(
 
 <template>
   <div>
-    <CrudPage :key="pageKey" :config="config" />
+    <CrudPage :key="pageKey" :config="config">
+      <template #table-cell-orgScopeList="{ record }">
+        <OrgScopeCell :record="record" :names="scopeNames.org" />
+      </template>
+    </CrudPage>
     <ResourcePermissionDialog
       v-if="selectedResourcePermissionRecord"
       :key="selectedResourcePermissionRecord.id"

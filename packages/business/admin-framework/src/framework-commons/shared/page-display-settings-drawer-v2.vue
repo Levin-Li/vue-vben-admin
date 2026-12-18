@@ -67,6 +67,7 @@ import {
   initializeFieldHidden,
   initializeVisibleRoleCodes,
   isEligibleStaticDisplayGroup,
+  isTenantOwnershipKey,
   moveDisplayFieldToGroupEnd,
   reconcileCrudPageDisplayActions,
   reconcileCrudPageDisplayHeaders,
@@ -110,6 +111,7 @@ const props = defineProps<{
   listOperationCandidates?: CrudListOperationCandidate[];
   modelValue?: CrudPageDisplayConfig;
   open: boolean;
+  previewing?: boolean;
   saving?: boolean;
   scopeLoadVersion?: number;
   scriptTestContext?: Record<string, any>;
@@ -119,6 +121,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   load: [];
+  preview: [config: CrudPageDisplayConfig];
   save: [value: { config: CrudPageDisplayConfig; scope: Scope }];
   'update:open': [value: boolean];
 }>();
@@ -232,7 +235,7 @@ watch(
   () => props.open,
   (open) => {
     // 每次打开都刷新当前页面编码的服务端匹配记录，自动加载不弹未命中提示。
-    if (open) emit('load');
+    if (open && !props.previewing) emit('load');
   },
 );
 
@@ -251,19 +254,14 @@ const scopeMatchTooltip = computed(() => {
   return `当前配置按以下范围匹配：${detail.join('；')}。`;
 });
 
+const closePromptOpen = ref(false);
+
 function requestClose() {
   if (!hasUnuploadedChanges.value) {
     emit('update:open', false);
     return;
   }
-  Modal.confirm({
-    cancelText: '继续编辑',
-    content: '关闭将放弃本次未上传的修改。',
-    okText: '放弃修改并关闭',
-    okType: 'danger',
-    title: '确认关闭页面展示设置？',
-    onOk: () => emit('update:open', false),
-  });
+  closePromptOpen.value = true;
 }
 
 function normalizeScope(source: Scope | undefined): Scope {
@@ -547,8 +545,7 @@ function ensureFields(view: Exclude<View, 'list'>) {
             key: field.key,
             order: index,
             defaultValue: {},
-            ...((view === 'create' || view === 'edit') &&
-            field.key === 'tenantId' &&
+            ...(isTenantOwnershipKey(field.key) &&
             field.defaultVisibleRoleCodes === undefined
               ? {}
               : { visibleRoleCodes: getDefaultVisibleRoleCodes(field) }),
@@ -581,8 +578,7 @@ function ensureFields(view: Exclude<View, 'list'>) {
     // 租户默认按平台身份判断；保留缺省属性，避免保存时变为角色限制。
     if (
       !(
-        (view === 'create' || view === 'edit') &&
-        field.key === 'tenantId' &&
+        isTenantOwnershipKey(field.key) &&
         sourceField?.defaultVisibleRoleCodes === undefined &&
         !Object.hasOwn(field, 'visibleRoleCodes')
       )
@@ -881,7 +877,7 @@ const platformFieldKeys = computed(() => {
 });
 
 function platformOnly(key: string) {
-  return platformFieldKeys.value.has(key);
+  return isTenantOwnershipKey(key) || platformFieldKeys.value.has(key);
 }
 
 function getSourceFieldTitle(key: string) {
@@ -1834,7 +1830,8 @@ const uploadTooltip = computed(() => {
   return `上传到${scopeText}。字段状态：隐提 ${counts.hidden}、禁提 ${counts.disabled}、不提 ${counts.omitted}；上传前会校验尺寸、分组、引用和脚本。`;
 });
 
-function save() {
+function applyDraft(preview = false) {
+  closePromptOpen.value = false;
   for (const [key, operation] of Object.entries(
     draft.value.listOperations || {},
   )) {
@@ -1858,6 +1855,10 @@ function save() {
     const form = formHolder(view);
     form.modalMaxWidth = modalInput(form.modalMaxWidth);
     form.modalMaxHeight = modalInput(form.modalMaxHeight);
+  }
+  if (preview) {
+    emit('preview', clone(draft.value));
+    return;
   }
   pendingUpload = currentSnapshot();
   emit('save', { config: clone(draft.value), scope: { ...scope.value } });
@@ -1931,6 +1932,7 @@ function removeGroupFromList(group: CrudPageDisplayGroupConfig) {
 
   // 删除前只展示确认，不提前移动字段；确认时再次核对视图和分组，避免操作到过期对象。
   Modal.confirm({
+    width: '26rem',
     title: `确认删除分组“${group.title || group.key}”？`,
     content: '组内字段将移至“不分组”，不会删除字段。修改在上传当前配置后生效。',
     okText: '删除分组',
@@ -2057,6 +2059,8 @@ watch(
     if (!open) {
       return;
     }
+    // 从内存预览返回时复用当前草稿、选择和原始比较基线。
+    if (props.previewing) return;
     resetFieldRenderLimits();
     for (const view of Object.keys(fieldSearchKeywords) as View[]) {
       fieldSearchKeywords[view] = '';
@@ -2218,7 +2222,7 @@ onMounted(() => {
             class="w-full"
             :disabled="saving"
             :loading="saving"
-            @click="save"
+            @click="applyDraft()"
           >
             上传设置
           </Button>
@@ -2839,6 +2843,21 @@ onMounted(() => {
         </div>
       </template>
     </PageDisplaySettingsTabContent>
+    <Modal
+      width="32.5rem"
+      v-model:open="closePromptOpen"
+      title="确认关闭页面展示设置？"
+      :mask-closable="false"
+    >
+      修改尚未上传。去查看效果仅在当前页面生效，刷新后恢复已保存的设置。
+      <template #footer>
+        <div class="flex flex-wrap justify-end gap-2">
+          <Button @click="closePromptOpen = false">继续编辑</Button>
+          <Button type="primary" :disabled="saving" @click="applyDraft(true)">去查看效果</Button>
+          <Button danger @click="emit('update:open', false)">放弃修改并关闭</Button>
+        </div>
+      </template>
+    </Modal>
     <ScriptWorkbenchDialog
       v-model:open="scriptOpen"
       :model-value="scriptText"

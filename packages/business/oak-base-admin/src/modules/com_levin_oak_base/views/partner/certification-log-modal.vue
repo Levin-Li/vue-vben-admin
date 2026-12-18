@@ -12,6 +12,7 @@ const emit = defineEmits<{ 'update:open': [value: boolean] }>();
 
 <template>
   <Modal
+    width="32.5rem"
     :open="open"
     title="流程日志"
     :footer="null"

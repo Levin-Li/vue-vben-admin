@@ -1535,7 +1535,7 @@ async function submitRequireAuthorizations() {
             </Tabs.TabPane>
             <Tabs.TabPane key="debug" tab="调试">
               <section class="simple-script-debug-panel">
-                <Space class="mb-3 w-full" :size="8">
+                <Space class="mb-3 w-full">
                   <Select
                     v-model:value="scriptTestMethod"
                     class="simple-script-test-method"
@@ -1644,13 +1644,13 @@ async function submitRequireAuthorizations() {
                         <Checkbox v-model:checked="param.required" />
                         <Input v-model:value="param.defaultValue" placeholder="JSON/文本" />
                         <Input v-model:value="param.enumText" placeholder="逗号分隔" />
-                        <Space direction="vertical" :size="4">
+                        <Space direction="vertical" style="gap: 0.25rem">
                           <Input v-model:value="param.pattern" placeholder="pattern" />
-                          <Space :size="4">
+                          <Space style="gap: 0.25rem">
                             <InputNumber v-model:value="param.minimum" placeholder="min" />
                             <InputNumber v-model:value="param.maximum" placeholder="max" />
                           </Space>
-                          <Space :size="4">
+                          <Space style="gap: 0.25rem">
                             <InputNumber v-model:value="param.minLength" placeholder="minLen" />
                             <InputNumber v-model:value="param.maxLength" placeholder="maxLen" />
                           </Space>
@@ -1695,13 +1695,13 @@ async function submitRequireAuthorizations() {
                         <Checkbox v-model:checked="param.required" />
                         <Input v-model:value="param.defaultValue" placeholder="JSON/文本" />
                         <Input v-model:value="param.enumText" placeholder="逗号分隔" />
-                        <Space direction="vertical" :size="4">
+                        <Space direction="vertical" style="gap: 0.25rem">
                           <Input v-model:value="param.pattern" placeholder="pattern" />
-                          <Space :size="4">
+                          <Space style="gap: 0.25rem">
                             <InputNumber v-model:value="param.minimum" placeholder="min" />
                             <InputNumber v-model:value="param.maximum" placeholder="max" />
                           </Space>
-                          <Space :size="4">
+                          <Space style="gap: 0.25rem">
                             <InputNumber v-model:value="param.minLength" placeholder="minLen" />
                             <InputNumber v-model:value="param.maxLength" placeholder="maxLen" />
                           </Space>

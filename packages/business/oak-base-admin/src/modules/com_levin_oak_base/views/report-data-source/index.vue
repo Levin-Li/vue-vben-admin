@@ -211,6 +211,7 @@ function confirmDelete(record: ReportDataSourceItem) {
   if (!current) return;
   closeDeleteDialog();
   const dialog = Modal.confirm({
+    width: '26rem',
     title: `删除数据源“${current.name}”？`,
     content: `${isPlatformUser(user.userInfo) ? `所属租户：${current.tenantId || '平台公共'}。` : ''}版本：${target.optimisticLock}。如果任何数据集或报表版本仍引用此数据源，将无法删除。`,
     cancelText: '取消',

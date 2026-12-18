@@ -271,6 +271,7 @@ onBeforeUnmount(() => {
       </ReportRuntimeView>
     </Spin>
     <Modal
+      width="32.5rem"
       :open="copyOpen"
       title="复制为租户报表"
       ok-text="创建草稿"

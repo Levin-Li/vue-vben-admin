@@ -85,6 +85,7 @@ const pageConfig = computed(() => ({
 <template>
   <CrudPage :config="pageConfig" />
   <Modal
+    width="32.5rem"
     :open="Boolean(testTarget)"
     :confirm-loading="testSending"
     title="测试发送"

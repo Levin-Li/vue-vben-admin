@@ -215,6 +215,15 @@ export const rolePageCrudConfig: CrudPageConfig = {
       layoutGroupTitle: '基础信息',
     },
     {
+      key: 'orgScopeList',
+      label: '组织范围',
+      form: false,
+      table: true,
+      sortable: false,
+      export: false,
+      width: 260,
+    },
+    {
       key: 'exclusiveRoleList',
       label: '互斥角色列表',
       cellSingleLine: true,

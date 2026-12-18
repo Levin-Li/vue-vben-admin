@@ -313,6 +313,7 @@ function cancelPasswordModal() {
   if (passwordSubmitting.value) return;
   if (passwordFormState.newPassword || passwordFormState.confirmPassword) {
     Modal.confirm({
+      width: '26rem',
       title: '放弃未保存的密码？',
       onOk: clearPasswordForm,
     });
@@ -480,6 +481,7 @@ watch(dialogOpen, (open) => {
   </CrudPage>
 
   <Modal
+    width="32.5rem"
     :open="!!staffTarget"
     title="审批安排"
     :footer="null"

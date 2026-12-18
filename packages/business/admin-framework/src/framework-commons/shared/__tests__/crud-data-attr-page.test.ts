@@ -2800,7 +2800,43 @@ describe('标准 CRUD 游标与默认分页兼容', () => {
   });
 });
 
-describe('租户字段新增与编辑默认身份', () => {
+describe('归属租户五视图身份与角色', () => {
+  it.each([
+    { platformUser: true, roles: [], selected: undefined, allowed: true },
+    { platformUser: true, roles: [], selected: [], allowed: true },
+    { platformUser: true, roles: [], selected: ['R_PLATFORM_SA'], allowed: false },
+    { platformUser: true, roles: ['CUSTOM'], selected: ['CUSTOM'], allowed: true },
+    { platformUser: true, roles: ['OTHER'], selected: ['CUSTOM'], allowed: false },
+    { platformUser: false, roles: ['CUSTOM'], selected: ['CUSTOM'], allowed: false },
+    { platformUser: false, roles: [], selected: [], allowed: false },
+  ])('五视图遵守平台身份和显式角色 %#', async ({ platformUser, roles, selected, allowed }) => {
+    Object.assign(mocks.user.userInfo, { platformUser, roles });
+    const fields = [
+      { key: 'tenantId', label: '租户', search: true, detail: true, table: true },
+      { key: '__tenant', label: '归属租户', table: true, form: false },
+    ];
+    const wrapper = shallowMount(CrudPage, {
+      props: { config: config({ fields, detailFields: fields }) },
+    });
+    await flushPromises();
+    const vm = setupState(wrapper);
+    const roleConfig = selected ? { visibleRoleCodes: selected } : {};
+    const item = { key: 'tenantId', visibleForPlatformUser: false, ...roleConfig };
+    const views = ['query', 'create', 'edit', 'detail'];
+    vm.displayRem = {
+      version: 1,
+      ...Object.fromEntries(views.map((view) => [view, { fields: [item] }])),
+      list: { headers: [item, { ...item, key: '__tenant' }] },
+    };
+    for (const view of views) {
+      expect(vm.isPageDisplayRoleVisible(view, 'tenantId'), view).toBe(allowed);
+    }
+    for (const field of fields) {
+      expect(vm.isPageDisplayHeaderVisible(field.key), field.key).toBe(allowed);
+      expect(vm.exportableFields.some((item: { key: string }) => item.key === field.key)).toBe(allowed);
+    }
+  });
+
   it.each([false, true])(
     '平台身份 %s 按默认角色决定租户字段可见性',
     async (platformUser) => {
@@ -2855,15 +2891,28 @@ describe('租户字段新增与编辑默认身份', () => {
     await flushPromises();
     const vm = setupState(wrapper);
     expect(vm.isPageDisplayRoleVisible('edit', 'tenantId')).toBe(false);
-    Object.assign(mocks.user.userInfo, { platformUser: true, roles: [] });
-    vm.pageDisplayConfig.edit.fields = [
-      { key: 'tenantId', visibleRoleCodes: ['CUSTOM'] },
-    ];
+    vm.displayRem = { version: 1, edit: { fields: [
+      { key: 'tenantId', visibleRoleCodes: ['R_PLATFORM_ADMIN'] },
+    ] } };
     expect(vm.isPageDisplayRoleVisible('edit', 'tenantId')).toBe(false);
-    vm.pageDisplayConfig.edit.fields = [
-      { key: 'tenantId', visibleRoleCodes: [] },
-    ];
-    expect(vm.isPageDisplayRoleVisible('edit', 'tenantId')).toBe(true);
+  });
+
+  it('平台用户清空详情角色后恢复默认，查询的历史角色独立保留', async () => {
+    Object.assign(mocks.user.userInfo, { platformUser: true, roles: [] });
+    const wrapper = shallowMount(CrudPage, {
+      props: { config: config({ fields: [{ key: 'tenantId', label: '租户' }] }) },
+    });
+    await flushPromises();
+    const vm = setupState(wrapper);
+    vm.displayRem = {
+      version: 1,
+      query: { fields: [{ key: 'tenantId', visibleRoleCodes: ['R_PLATFORM_SA'] }] },
+      detail: { fields: [{ key: 'tenantId', visibleRoleCodes: ['CUSTOM'] }] },
+    };
+    expect(vm.isPageDisplayRoleVisible('detail', 'tenantId')).toBe(false);
+    vm.displayRem.detail.fields[0].visibleRoleCodes = [];
+    expect(vm.isPageDisplayRoleVisible('detail', 'tenantId')).toBe(true);
+    expect(vm.isPageDisplayRoleVisible('query', 'tenantId')).toBe(false);
   });
 });
 

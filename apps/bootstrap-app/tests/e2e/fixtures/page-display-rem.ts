@@ -22,7 +22,10 @@ useAccessStore().setAccessCodes([]);
 const noSettings = async () => null as any;
 setAdminFrameworkRuntime({
   requestClient: {
-    get: noSettings,
+    get: async <T>(url: string) =>
+      (url.includes('/Role/listUserRoleCode')
+        ? [{ label: '平台超管', value: 'R_PLATFORM_SA' }]
+        : null) as T,
     post: noSettings,
     put: noSettings,
     delete: noSettings,
@@ -38,6 +41,8 @@ await router.isReady();
 const records = Array.from({ length: 25 }, (_, i) => ({
   id: String(i + 1),
   name: `记录 ${i + 1}`,
+  districtCode: '640323',
+  longText: '这是一段超过四行的演示说明。'.repeat(12),
   detail: `详细内容 ${i + 1}`,
   owner: `负责人 ${i + 1}`,
 }));
@@ -66,6 +71,36 @@ const config = {
     }),
   },
   fields: [
+    ...(location.search.includes('wrapLines')
+      ? [
+          {
+            key: 'districtCode',
+            label: '区域编码',
+            type: 'area-cascader',
+            table: true,
+            width: 120,
+          },
+          {
+            key: 'longText',
+            label: '长文本',
+            type: 'textarea',
+            table: true,
+            width: 120,
+          },
+        ]
+      : []),
+    ...(location.search.includes('tenantRoles')
+      ? [
+          { key: 'tenantId', label: '归属租户', search: true, detail: true },
+          {
+            key: '__tenant',
+            label: '归属租户',
+            table: true,
+            form: false,
+            detail: false,
+          },
+        ]
+      : []),
     {
       key: 'name',
       label: '名称',

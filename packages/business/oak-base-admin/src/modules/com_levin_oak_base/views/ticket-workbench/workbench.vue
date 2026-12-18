@@ -687,6 +687,7 @@ function confirmAction(action: (typeof actions)[number]) {
     return;
   }
   Modal.confirm({
+    width: '26rem',
     title: `确认「${action.label}」吗？`,
     onOk: () => performAction(action.method),
   });
@@ -1078,6 +1079,7 @@ watch(
       </section>
     </div>
     <Modal
+      width="32.5rem"
       v-model:open="editTagsOpen"
       title="编辑工单标签"
       :confirm-loading="sending"
@@ -1106,6 +1108,7 @@ watch(
       </Form>
     </Modal>
     <Modal
+      width="32.5rem"
       v-model:open="assignOpen"
       :title="current?.assigneeId ? '转派工单' : '分派工单'"
       :confirm-loading="sending"
@@ -1239,6 +1242,7 @@ watch(
       </Form>
     </Modal>
     <Modal
+      width="32.5rem"
       :open="Boolean(screenshotUrl)"
       title="工单截图"
       :footer="null"
@@ -1252,6 +1256,7 @@ watch(
       />
     </Modal>
     <Modal
+      width="32.5rem"
       :open="Boolean(expandedMessage)"
       title="完整消息"
       :footer="null"

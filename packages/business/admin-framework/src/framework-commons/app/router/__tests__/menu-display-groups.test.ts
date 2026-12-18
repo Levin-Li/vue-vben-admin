@@ -167,6 +167,27 @@ describe('authorized menu display groups', () => {
     expect(output[0]?.children?.[2]?.children?.[0]).toMatchObject(item);
   });
 
+  it('报表管理仅合并同名无参数别名，保留固定查询、独立实例与其他标题', () => {
+    const source = '/clob/V1/ReportDefinition';
+    const report = (path: string) => leaf(path, { name: '报表管理' });
+    const alias = (path: string, meta = {}) =>
+      route(path, { sourcePagePath: source, fixedQuery: {}, ...meta });
+    const original = [base([
+      report('/alias'), report(source), report('/filtered'), report('/instance'),
+      leaf('/other', { name: '其他报表' }),
+    ])];
+    const output = groupAccessibleMenus(original, [
+      { ...mapping(source), menuGroup: { ...group, collapsePageAliases: true } },
+    ], [
+      alias('/alias'), route(source), alias('/filtered', { fixedQuery: { tenantId: 't' } }),
+      alias('/instance', { menuInstanceId: 'id' }), alias('/other'),
+    ]);
+    expect(output[0]?.children?.[0]?.children?.map((item) => item.path)).toEqual([
+      source, '/filtered', '/instance', '/other',
+    ]);
+    expect(original[0]?.children).toHaveLength(5);
+  });
+
   it('deduplicates existing group leaves and stays stable when applied twice', () => {
     const input = [
       base([

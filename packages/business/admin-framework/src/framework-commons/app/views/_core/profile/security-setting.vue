@@ -162,6 +162,7 @@ function resetMfaSecretKey() {
   }
 
   Modal.confirm({
+    width: '26rem',
     title: '确认重置 MFA 密钥吗？',
     content: '重置后旧 MFA 密钥会立即失效，请使用新的二维码重新绑定认证器。',
     okText: '确认重置',

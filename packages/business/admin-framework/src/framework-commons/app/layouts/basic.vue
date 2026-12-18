@@ -418,6 +418,7 @@ function selectAdminUiPreferencesCandidate(
   return new Promise<any | undefined>((resolve) => {
     let selectedId: string | undefined;
     Modal.confirm({
+      width: '26rem',
       cancelText: '新建记录',
       content: h('div', { class: 'grid gap-3' }, [
         h(
@@ -886,6 +887,7 @@ watch(
       <SyncMenuRoutesModal v-model:open="syncMenuRoutesModalOpen" />
       <SyncI18nLabelsModal v-model:open="syncI18nLabelsModalOpen" />
       <Modal
+        width="32.5rem"
         v-model:open="frontendVersionModalOpen"
         :footer="null"
         :mask-closable="false"
@@ -1060,6 +1062,7 @@ watch(
         </template>
       </Modal>
       <Modal
+        width="32.5rem"
         v-model:open="syncNationalAdministrativeAreasModalOpen"
         :confirm-loading="syncNationalAdministrativeAreasLoading"
         :mask-closable="false"

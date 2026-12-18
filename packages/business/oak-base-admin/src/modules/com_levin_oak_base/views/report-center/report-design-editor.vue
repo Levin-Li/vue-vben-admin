@@ -146,7 +146,7 @@ function applyExternalSource(metadata: ReportExternalMetadata, root: string) {
   if (dataset.fields.length || dataset.filters.length || dataset.relations.length
       || design.value.components.some((component) => component.dataset === dataset.id
         && (Object.keys(component.bindings).length || design.value.parameters.some((parameter) => parameter.owner === component.id))))
-    Modal.confirm({ title: '更换数据源？', content: '现有字段、关联、筛选、图表绑定和图表私有条件将被清除。', onOk: apply });
+    Modal.confirm({ width: '26rem', title: '更换数据源？', content: '现有字段、关联、筛选、图表绑定和图表私有条件将被清除。', onOk: apply });
   else apply();
 }
 const datasetScroll = ref<HTMLElement>();
@@ -510,6 +510,7 @@ function confirmRootChange(dataset: ReportDataset, root: string) {
     return;
   }
   Modal.confirm({
+    width: '26rem',
     title: '更换数据源？',
     content: '会清除这份报表数据的关联、字段、筛选和图表绑定。',
     onOk: () => {
@@ -548,7 +549,7 @@ function useLocalSource(dataset: ReportDataset) {
   if (!root || props.disabled || !isExternalReportDataSource(dataset.dataSourceId)) return;
   const serial = externalGeneration;
   const snapshot = datasetSnapshot.value;
-  Modal.confirm({ title: '切换到本项目数据源？', content: '现有字段、关联、筛选、图表绑定和图表私有条件将被清除。', onOk: () => {
+  Modal.confirm({ width: '26rem', title: '切换到本项目数据源？', content: '现有字段、关联、筛选、图表绑定和图表私有条件将被清除。', onOk: () => {
     if (props.disabled || externalDisposed || snapshot !== datasetSnapshot.value || dataset.sharedDatasetId
         || !isExternalReportDataSource(dataset.dataSourceId) || serial !== externalGeneration
         || design.value.datasets.find((item) => item.id === dataset.id) !== dataset) return;
@@ -562,6 +563,7 @@ function confirmRemoveRelation(dataset: ReportDataset, index: number) {
   const serial = externalGeneration;
   if (!target || props.disabled) return;
   Modal.confirm({
+    width: '26rem',
     title: '移除关联？',
     content: '依赖该关联的后续关联、字段和筛选项也会被移除。其他分支会保留。',
     onOk: () => {
@@ -678,7 +680,7 @@ function copyDataset(index: number) {
       <Alert v-if="backgroundError" type="warning" show-icon :message="backgroundError" />
     </section>
 
-    <Modal :open="editingFilter" title="页面筛选条件" :get-container="false" ok-text="完成" cancel-text="取消" @ok="closeFilters(true)" @cancel="closeFilters(false)">
+    <Modal width="32.5rem" :open="editingFilter" title="页面筛选条件" :get-container="false" ok-text="完成" cancel-text="取消" @ok="closeFilters(true)" @cancel="closeFilters(false)">
       <ReportFilterManager :design="design" :catalog="catalog" :catalog-for-dataset="catalogFor" :disabled="disabled" />
     </Modal>
 

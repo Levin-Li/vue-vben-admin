@@ -222,7 +222,7 @@ function openPasswordModal(record: Record<string, any>) {
 function cancelPasswordModal() {
   if (passwordSubmitting.value) return;
   if (passwordFormState.newPassword || passwordFormState.confirmPassword) {
-    Modal.confirm({ title: '放弃未保存的密码？', onOk: clearPasswordForm });
+    Modal.confirm({ width: '26rem', title: '放弃未保存的密码？', onOk: clearPasswordForm });
     return;
   }
   clearPasswordForm();

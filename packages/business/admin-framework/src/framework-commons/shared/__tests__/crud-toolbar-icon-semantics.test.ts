@@ -16,8 +16,10 @@ function getToolbarButtonBlock(label: string) {
 
 describe('crud toolbar import/export icons', () => {
   it('附加脚本保留工具栏原条件，扩展和设置入口统一接入', () => {
+    expect(source).toContain('v-if="showCreateButton"');
+    expect(source).toContain(':can-create="showCreateButton"');
     expect(source).toMatch(
-      /canCreate\s*&&\s*isListOperationVisible\('builtin:create'\)/,
+      /props\.config\.createButtonVisible !== false\s*&&\s*canCreate\.value\s*&&\s*isListOperationVisible\('builtin:create'\)/,
     );
     expect(source).toMatch(
       /canQuery\s*&&\s*isListOperationVisible\('tool:export'\)/,

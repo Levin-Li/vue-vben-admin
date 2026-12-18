@@ -11,6 +11,7 @@ export default defineConfig({
     'rem-layout.spec.ts',
     'page-display-rem.spec.ts',
     'adaptive-controls.spec.ts',
+    'ant-controls.spec.ts',
   ],
   workers: 1,
   timeout: 90_000,

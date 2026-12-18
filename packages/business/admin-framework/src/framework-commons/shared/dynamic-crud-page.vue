@@ -302,6 +302,8 @@ import {
   isDisplayGroupVisible,
   isEligibleStaticDisplayGroup,
   isRoleVisibilitySatisfied,
+  isTenantOwnershipKey,
+  resolveCellLines,
   resolveCrudPageDisplayDefaults,
   resolveDefaultTableColumnWidth,
   resolveDisplayGroupExpandedFieldCount,
@@ -720,15 +722,25 @@ const pageDisplaySettingsOpen = ref(false);
 const pageDisplaySettingSaving = ref(false);
 // 设置抽屉保持独立的 REM 草稿。根字号变化只重算运行列宽，不触发重新加载或覆盖编辑。
 const displayRem = ref<CrudPageDisplayConfig>();
+// 临时预览只覆盖当前页面的渲染输入，不更新已加载记录或上传基线。
+const previewRem = ref<CrudPageDisplayConfig>();
+function previewPageDisplay(config: CrudPageDisplayConfig) {
+  previewRem.value = config;
+  pageDisplaySettingsOpen.value = false;
+}
+function closePageDisplay() {
+  previewRem.value = undefined;
+  pageDisplaySettingsOpen.value = false;
+}
 const displayEditorConfig = computed(() =>
   resolveCrudPageDisplayDefaults(displayRem.value, props.config.defaultQueryAutoSearch, 'rem'),
 );
 const pageDisplayConfig = computed(() =>
-  runtimeDisplaySizes(displayEditorConfig.value, effectiveFontSize.value),
+  runtimeDisplaySizes(previewRem.value ?? displayEditorConfig.value, effectiveFontSize.value),
 );
 // 服务端页面设置覆盖当前标签的缓存资格；缺省仍沿用路由开发时声明。
 watch(
-  () => pageDisplayConfig.value.keepAlive,
+  () => displayEditorConfig.value.keepAlive,
   (keepAlive) => {
     tabbarStore.setPageKeepAlive(tabKey, keepAlive, routeDefaultKeepAlive);
   },
@@ -805,6 +817,7 @@ async function loadPageDisplaySettings(force = false, updateTitle = false) {
     pageDisplayScopeLoadVersion.value += 1;
     const stored = setting?.valueContent?.pageDisplay;
     displayRem.value = stored ? readDisplayRem(stored) : undefined;
+    if (force) previewRem.value = undefined;
     if (force && !setting) {
       message.warning('无适配设置');
     }
@@ -878,6 +891,7 @@ async function selectPageDisplaySettingCandidate(
       value: item.id,
     }));
     Modal.confirm({
+      width: '26rem',
       cancelText: '新建记录',
       content: h('div', { class: 'grid gap-3' }, [
         h(
@@ -1076,7 +1090,7 @@ const platformFieldKeys = computed(() => new Set(
 
 function platformAllows(view: 'create' | 'edit' | 'detail' | 'query' | 'list', key: string) {
   if (isPlatformUser.value) return true;
-  if (platformFieldKeys.value.has(key)) return false;
+  if (isTenantOwnershipKey(key) || platformFieldKeys.value.has(key)) return false;
   const item = view === 'list'
     ? pageDisplayHeaderMap.value.get(key)
     : pageDisplayConfig.value[view]?.fields.find((field) => field.key === key);
@@ -1087,7 +1101,11 @@ function isFieldVisible(field: CrudFieldConfig) {
   if (field.key === 'editable') {
     return isEditableCrudFieldVisible(field, userStore.userInfo);
   }
-  if (field.visibleForPlatformUser || platformFieldKeys.value.has(field.key)) {
+  if (
+    isTenantOwnershipKey(field.key) ||
+    field.visibleForPlatformUser ||
+    platformFieldKeys.value.has(field.key)
+  ) {
     return isPlatformUser.value;
   }
 
@@ -1452,21 +1470,9 @@ function isPageDisplayRoleVisible(
   key: string,
 ) {
   if (!platformAllows(view, key)) return false;
-  if (view === 'detail') return true;
+  // 归属租户的详情也要遵守手动指定的可见角色，其他详情字段沿用原有策略。
+  if (view === 'detail' && !isTenantOwnershipKey(key)) return true;
   const userInfo = userStore.userInfo as Record<string, unknown> | undefined;
-  const configured = pageDisplayConfig.value[view]?.fields.find(
-    (field) => field.key === key,
-  );
-  const sourceField = effectiveFields.value.find((field) => field.key === key);
-  // 缺省租户字段按平台身份判断；页面或用户明确设置角色时按角色限制。
-  if (
-    key === 'tenantId' &&
-    (view === 'create' || view === 'edit') &&
-    !Object.hasOwn(configured || {}, 'visibleRoleCodes') &&
-    sourceField?.defaultVisibleRoleCodes === undefined
-  ) {
-    return isPlatformUser.value;
-  }
   return isRoleVisibilitySatisfied(
     getPageDisplayField(view, key)?.visibleRoleCodes,
     collectUserRoleIdentityValues(userInfo || {}),
@@ -1502,17 +1508,17 @@ function getInlineChoiceOptions(
   return view === 'query' ? getFieldOptions(field) : getFormFieldOptions(field);
 }
 
+function headerRoleAllows(header?: CrudPageDisplayHeaderConfig) {
+  return isRoleVisibilitySatisfied(
+    header?.visibleRoleCodes,
+    collectUserRoleIdentityValues(userStore.userInfo || {}),
+  );
+}
+
 function isPageDisplayHeaderVisible(key: string) {
   if (!platformAllows('list', key)) return false;
   const header = getPageDisplayHeader(key);
-  const userInfo = userStore.userInfo as Record<string, unknown> | undefined;
-  if (
-    !isRoleVisibilitySatisfied(
-      header?.visibleRoleCodes,
-      collectUserRoleIdentityValues(userInfo || {}),
-    )
-  )
-    return false;
+  if (!headerRoleAllows(header)) return false;
   const visible = header?.visible;
   if (!visible || visible.mode === 'always') return true;
   if (visible.mode === 'hidden') return false;
@@ -2021,6 +2027,7 @@ function changeComplexGroupEnabled(key: string, checked: boolean) {
   const group = getComplexGroup(key);
   const clear = getComplexGroupDepth(key) > 0;
   Modal.confirm({
+    width: '26rem',
     title: '操作确认',
     content: `取消将${clear ? '清除' : '不提交'}${
       group?.title || key
@@ -2273,6 +2280,7 @@ function isExportableField(field: CrudFieldConfig) {
   return (
     isFieldVisible(field) &&
     platformAllows('list', field.key) &&
+    (!isTenantOwnershipKey(field.key) || headerRoleAllows(getPageDisplayHeader(field.key))) &&
     dataAttrAccess.allowed('list', 'output', field) &&
     field.type !== 'password' &&
     field.export !== false &&
@@ -2589,6 +2597,11 @@ const canManagePageDisplaySettings = computed(
   () =>
     isSuperAdminUser(userStore.userInfo) &&
     Boolean(pageDisplaySettingCode.value),
+);
+
+watch(
+  [pageDisplaySettingCode, pageDisplayContextKey, canManagePageDisplaySettings, () => userStore.userInfo?.id],
+  closePageDisplay,
 );
 
 const hasAvailableOperationColumn = computed(() =>
@@ -5780,6 +5793,7 @@ function requestFormClose() {
   }
   closeConfirmationOpen = true;
   Modal.confirm({
+    width: '26rem',
     cancelText: '继续编辑',
     content: '关闭将放弃本次未保存的修改。',
     okText: '放弃修改并关闭',
@@ -7866,39 +7880,16 @@ function getCellTooltipText(field: CrudFieldConfig | undefined, value: any) {
   return buildCrudTooltipText(text);
 }
 
-function shouldTruncateCellText(
-  field: CrudFieldConfig | undefined,
-  value: any,
-) {
-  if (!field) {
-    return false;
-  }
-
-  const text = getCellDisplayText(field, value);
-  const overflowStrategy =
-    getPageDisplayHeader(field.key)?.overflowStrategy ||
-    pageDisplayConfig.value.list?.defaultOverflowStrategy;
-  return (
-    field.cellSingleLine ||
-    [
-      'code',
-      'css',
-      'html',
-      'json',
-      'string-array',
-      'tags',
-      'textarea',
-    ].includes(field.type || '') ||
-    (overflowStrategy !== 'wrap' && text.length > 28)
-  );
+// 让浏览器依据单元格实际宽度裁剪。字体、缩放和拖动列宽都不需要重算字符数。
+function cellTextStyle(field?: CrudFieldConfig) {
+  const lines = !field || field.cellSingleLine
+    ? 1
+    : resolveCellLines(pageDisplayConfig.value.list, getPageDisplayHeader(field.key));
+  return lines === 1 ? undefined : { WebkitLineClamp: lines };
 }
 
 function shouldUseCellTooltip(field: CrudFieldConfig | undefined, value: any) {
-  return (
-    field?.cellTooltip !== false &&
-    shouldTruncateCellText(field, value) &&
-    getCellDisplayText(field, value) !== '-'
-  );
+  return field?.cellTooltip !== false && getCellDisplayText(field, value) !== '-';
 }
 
 function getTenantDisplay(record: GenericRecord) {
@@ -8174,6 +8165,7 @@ function requestRejectReason(
     let reason = '';
 
     Modal.confirm({
+      width: '26rem',
       cancelText: '取消',
       content: h('div', { class: 'grid gap-2' }, [
         h(
@@ -8935,6 +8927,7 @@ watch(
       class="vben-crud-page relative flex h-full flex-col gap-1.5"
       :class="{
         'vben-crud-page--all-page-rows': listHeightPolicy.showAllPageRows,
+        'vben-crud-page--roomy': effectiveFontSize > 16 && !preferences.app?.compact,
       }"
     >
       <div
@@ -9447,7 +9440,7 @@ watch(
             </template>
           </div>
 
-          <Space class="ml-auto" :size="8">
+          <Space class="ml-auto">
             <Tooltip
               v-if="
                 config.allowExport !== false &&
@@ -9501,7 +9494,7 @@ watch(
             <Tooltip
               v-if="
                 canManagePageDisplaySettings &&
-                isListOperationVisible('settings:display-v2')
+                (previewRem || isListOperationVisible('settings:display-v2'))
               "
               title="页面展示设置"
             >
@@ -10035,7 +10028,8 @@ watch(
                     "
                   >
                     <span
-                      class="inline-block max-w-[15rem] truncate align-bottom"
+                      class="vben-crud-cell-text"
+                      :style="cellTextStyle(getTableField(column.key))"
                     >
                       {{
                         getCellDisplayText(
@@ -10045,7 +10039,7 @@ watch(
                       }}
                     </span>
                   </Tooltip>
-                  <Space v-else :size="4" wrap>
+                  <Space v-else style="gap: 0.25rem" wrap>
                     <Tag
                       v-for="tag in getDisplayTagValues(
                         getTableField(column.key),
@@ -10092,40 +10086,19 @@ watch(
                   "
                 >
                   <span
-                    class="inline-block max-w-[15rem] truncate align-bottom"
+                    class="vben-crud-cell-text"
+                    :style="cellTextStyle(getTableField(column.key))"
                   >
-                    {{
-                      getCellDisplayText(
-                        getTableField(column.key),
-                        getTableCellValue(record, column.key),
-                      )
-                    }}
+                    {{ getCellDisplayText(getTableField(column.key), getTableCellValue(record, column.key)) }}
                   </span>
                 </Tooltip>
                 <span
-                  v-else-if="
-                    shouldTruncateCellText(
-                      getTableField(column.key),
-                      getTableCellValue(record, column.key),
-                    )
-                  "
-                  class="inline-block max-w-[15rem] truncate align-bottom"
+                  v-else
+                  class="vben-crud-cell-text"
+                  :style="cellTextStyle(getTableField(column.key))"
                 >
-                  {{
-                    getCellDisplayText(
-                      getTableField(column.key),
-                      getTableCellValue(record, column.key),
-                    )
-                  }}
+                  {{ getCellDisplayText(getTableField(column.key), getTableCellValue(record, column.key)) }}
                 </span>
-                <template v-else>
-                  {{
-                    getCellDisplayText(
-                      getTableField(column.key),
-                      getTableCellValue(record, column.key),
-                    )
-                  }}
-                </template>
               </span>
             </template>
           </template>
@@ -11155,8 +11128,11 @@ watch(
     />
 
     <PageDisplaySettingsDrawerV2
-      v-if="pageDisplaySettingCode && canManagePageDisplaySettings && pageDisplaySettingsOpen"
-      v-model:open="pageDisplaySettingsOpen"
+      v-if="canManagePageDisplaySettings && (pageDisplaySettingsOpen || previewRem)"
+      :open="pageDisplaySettingsOpen"
+      :previewing="!!previewRem"
+      @preview="previewPageDisplay"
+      @update:open="closePageDisplay"
       :action-candidates="actionDisplayCandidates"
       :list-operation-candidates="listOperationCandidates"
       :code="pageDisplaySettingCode"
@@ -11330,12 +11306,9 @@ html .ant-modal-wrap.crud-content-shell .ant-modal-body { flex:1 1 auto; min-hei
   }
 }
 
-/* 放大字体时优先缩减操作链接的横向留白，保留点击高度和用户指定的宽度。 */
-.vben-crud-large-actions {
-  row-gap: 0;
-}
+/* 多行操作也保留行间距，避免按钮与相邻行贴在一起。 */
 .vben-crud-large-actions :deep(.ant-btn-link.ant-btn-sm) {
-  padding-inline: 0.125rem;
+  padding-inline: 0.375rem;
 }
 
 /* 按钮文字继承配置的截断或换行规则，尺寸直接作用在按钮上。 */
@@ -11345,6 +11318,17 @@ html .ant-modal-wrap.crud-content-shell .ant-modal-body { flex:1 1 auto; min-hei
   text-overflow: inherit;
   white-space: inherit;
 }
+.vben-crud-cell-text {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+}
+
 .vben-crud-page {
   width: 100%;
   min-width: 0;
@@ -11355,9 +11339,15 @@ html .ant-modal-wrap.crud-content-shell .ant-modal-body { flex:1 1 auto; min-hei
 
 .vben-crud-table :deep(.ant-table-thead > tr > th),
 .vben-crud-table :deep(.ant-table-tbody > tr > td) {
-  padding-block: 0.5rem;
+  padding-block: var(--crud-row-padding, 0.5rem);
   line-height: 1.5;
 }
+
+/* 普通模式放大后给表头、固定列和多行内容留出相同的上下空间。 */
+.vben-crud-page--roomy {
+  --crud-row-padding: 0.75rem;
+}
+
 @media (max-width: 40rem) {
   .vben-crud-page {
     width: 100%;

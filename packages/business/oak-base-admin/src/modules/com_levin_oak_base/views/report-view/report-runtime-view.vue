@@ -510,7 +510,7 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
       </template>
     </ReportSurface>
     <PrintPanel v-if="printJob && reader" v-bind="printJob" :page="page" :reader="reader" :user="printUser||''" :org="printOrg||''" :org-id="printOrgId" :code="presetCode?.replace('report.filters.v1.','report.print.v1.')" @close="printJob=undefined"/>
-    <Modal :open="Boolean(exportTarget)" title="选择导出字段" ok-text="导出"
+    <Modal width="32.5rem" :open="Boolean(exportTarget)" title="选择导出字段" ok-text="导出"
       :confirm-loading="exporting" @ok="exportReport()" @cancel="cancelExport">
       <p>按当前筛选条件导出，最多 5000 条。</p>
       <div v-if="reader && page.snapshotId" class="mb-3 flex items-center gap-2">

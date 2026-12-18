@@ -1,17 +1,20 @@
 import { reactive, watch } from 'vue';
 
-import { preferences, usePreferences } from '@vben-core/foundation/preferences';
 import { convertToRgb, updateCSSVariables } from '@vben/runtime/utils';
+
+import { useEffectiveRootFontSize } from '@vben-core/foundation/composables';
+import { preferences, usePreferences } from '@vben-core/foundation/preferences';
 
 /**
  * 用于适配各个框架的设计系统
  */
 
 export function useAntdDesignTokens() {
+  const rootSize = useEffectiveRootFontSize();
   const rootStyles = getComputedStyle(document.documentElement);
 
   const tokens = reactive({
-    borderRadius: '' as any,
+    borderRadius: 0,
     colorBgBase: '',
     colorBgContainer: '',
     colorBgElevated: '',
@@ -34,7 +37,12 @@ export function useAntdDesignTokens() {
   };
 
   watch(
-    () => [preferences.theme, preferences.navigation.visualStyle],
+    () => [
+      preferences.theme,
+      preferences.theme.radius,
+      preferences.navigation.visualStyle,
+      rootSize.value,
+    ],
     () => {
       tokens.colorPrimary = getCssVariableValue('--primary');
 
@@ -60,8 +68,9 @@ export function useAntdDesignTokens() {
       tokens.colorBgBase = getCssVariableValue('--background');
 
       const radius = Number.parseFloat(getCssVariableValue('--radius', false));
-      // 1rem = 16px
-      tokens.borderRadius = radius * 16;
+      // 主题圆角以 rem 保存，Ant 接收布局像素；根 zoom 由浏览器统一处理。
+      tokens.borderRadius =
+        (Number.isFinite(radius) ? radius : 0.5) * rootSize.value;
 
       tokens.colorBgLayout = getCssVariableValue('--background-deep');
       tokens.colorBgMask = getCssVariableValue('--overlay');

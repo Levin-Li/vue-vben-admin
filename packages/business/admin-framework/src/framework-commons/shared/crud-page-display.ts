@@ -42,6 +42,29 @@ function isTenantInputKey(key: string) {
   return key === 'tenantId' || key === '__query_s_tenantId_eq' || /^form:[^:]+:tenantId$/.test(key);
 }
 
+/** 表单、查询别名及列表归属租户列共用平台身份限制。 */
+export function isTenantOwnershipKey(key: string) {
+  return key === '__tenant' || isTenantInputKey(key);
+}
+
+/** 兼容未设置行数的旧配置，清空输入后恢复两行。 */
+export function normalizeWrapLines(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.max(1, Math.min(4, Math.trunc(value)))
+    : 2;
+}
+
+export function resolveCellLines(
+  list: CrudPageDisplayConfig['list'],
+  column: CrudPageDisplayHeaderConfig | undefined,
+) {
+  if (column?.overflowStrategy === 'ellipsis') return 1;
+  if (column?.overflowStrategy === 'wrap') return normalizeWrapLines(column.wrapLines);
+  return list?.defaultOverflowStrategy === 'wrap'
+    ? normalizeWrapLines(list.defaultWrapLines)
+    : 1;
+}
+
 /** 运行页面和设置面板共用的视图默认值，不修改传入的配置。 */
 export function resolveCrudPageDisplayDefaults(
   config?: CrudPageDisplayConfig,
@@ -408,7 +431,6 @@ export function getDefaultVisibleRoleCodes(
   if (typeof field !== 'string' && field.defaultVisibleRoleCodes !== undefined)
     return [...field.defaultVisibleRoleCodes];
   const fieldKey = typeof field === 'string' ? field : field.key;
-  if (fieldKey === 'tenantId') return ['R_PLATFORM_SA'];
   if (fieldKey === 'domainId') return ['R_PLATFORM_SA'];
   if (fieldKey === 'orgId') {
     return ['R_ORG_ADMIN', 'R_PLATFORM_SA', 'R_ADMIN', 'R_PLATFORM_ADMIN'];

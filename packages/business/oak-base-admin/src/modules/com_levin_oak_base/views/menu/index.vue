@@ -5,7 +5,7 @@ import type { PermissionTreeNode } from '@levin/admin-framework/framework-common
 
 import type { MenuOpButton, MenuRecord, SelectOption } from './types';
 
-import { computed, h, onMounted, ref } from 'vue';
+import { computed, h, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
 import { Page } from '@vben/common-ui';
@@ -13,6 +13,7 @@ import { IconifyIcon, Plus } from '@vben/runtime/icons';
 
 import { matchesPinyinFuzzySearch } from '@levin/admin-framework';
 import { useVbenVxeGrid } from '@levin/admin-framework/framework-commons/app/adapter/vxe-table';
+import { useSyncGridSize } from '@levin/admin-framework/framework-commons/app/layouts/use-sync-grid-size';
 import { notifyApiErrorOnce } from '@levin/admin-framework/framework-commons/app/api';
 import { rbacService } from '@levin/admin-framework/framework-commons/app/api/rbac-service';
 import { getEnabledFrontendModules } from '@levin/admin-framework/framework-commons/app/options';
@@ -109,6 +110,9 @@ const permissionModalTitle = computed(() =>
     : '额外所需权限',
 );
 
+const { bindGridBox, pinColumns, tablePx } = useSyncGridSize(920);
+const menuColumns = computed(() => useColumns(tablePx, pinColumns.value));
+
 const [Grid, gridApi] = useVbenVxeGrid({
   gridEvents: {
     checkboxAll: updateSelectedMenuRows,
@@ -119,7 +123,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
       checkMethod: ({ row }) => !!row.id,
       highlight: true,
     },
-    columns: useColumns(),
+    columns: menuColumns.value,
     customConfig: {
       storage: {
         fixed: true,
@@ -183,6 +187,9 @@ const [Grid, gridApi] = useVbenVxeGrid({
     },
   } as VxeTableGridOptions<MenuRecord>,
 });
+
+// 只更新列定义，缩放时不重拉菜单或重置树的勾选与展开状态。
+watch(menuColumns, (columns) => gridApi.setGridOptions({ columns }));
 
 onMounted(() => {
   loadEnumOptions();
@@ -728,6 +735,7 @@ function deleteRow(row: MenuRecord) {
   }
 
   Modal.confirm({
+    width: '26rem',
     content: childCount
       ? `确定删除菜单「${row.name || row.id}」及其 ${childCount} 个子菜单吗？`
       : `确定删除菜单「${row.name || row.id}」吗？`,
@@ -775,6 +783,7 @@ function deleteSelectedRows() {
   }
 
   Modal.confirm({
+    width: '26rem',
     content:
       `确定删除选中的 ${selectedRows.length} 个菜单吗？` +
       `包含子菜单后共 ${idList.length} 个菜单将被删除。`,
@@ -843,7 +852,7 @@ function renderIcon(row: MenuRecord) {
     </Modal>
 
     <div class="vben-menu-page h-full min-w-0">
-      <div class="vben-menu-section flex h-full min-h-0 flex-col">
+      <div :ref="bindGridBox" class="vben-menu-section flex h-full min-h-0 flex-col">
         <Grid>
           <template #toolbar-actions>
             <div aria-label="菜单可见性规则" class="text-primary px-1 text-sm">
@@ -852,13 +861,13 @@ function renderIcon(row: MenuRecord) {
             <Input.Search
               v-model:value="menuNameKeyword"
               allow-clear
-              class="w-56"
+              class="w-56 max-w-full"
               placeholder="搜索菜单名称"
               @update:value="refresh"
             />
           </template>
           <template #toolbar-tools>
-            <Space>
+            <Space wrap>
               <Button
                 v-if="canBatchDeleteMenu"
                 danger
@@ -1058,6 +1067,8 @@ function renderIcon(row: MenuRecord) {
 
 <style scoped>
 .vben-menu-section {
+  /* 让宽表格在自身滚动，避免最小内容宽度撑开移动端页面。 */
+  container-type: inline-size;
   min-width: 0;
   padding: 1rem;
   background: hsl(var(--card));
@@ -1072,7 +1083,21 @@ function renderIcon(row: MenuRecord) {
 }
 
 .vben-menu-section :deep(.vxe-toolbar) {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  height: auto;
   margin-bottom: 0.75rem;
+}
+
+.vben-menu-section :deep(.vxe-toolbar > *) {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.vben-menu-section :deep(.vxe-buttons--wrapper) {
+  flex-basis: 25rem;
 }
 
 .menu-title-cell {

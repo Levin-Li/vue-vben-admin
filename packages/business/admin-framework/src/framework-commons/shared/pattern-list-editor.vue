@@ -434,6 +434,7 @@ function updateTestValue(value: string) {
     </div>
 
     <Modal
+      width="32.5rem"
       v-model:open="testOpen"
       :mask-closable="false"
       title="测试匹配"

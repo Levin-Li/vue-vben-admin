@@ -141,7 +141,7 @@ watch([() => props.open, () => props.currentSourceId, () => props.currentRoot, (
 }, { immediate: true });
 </script>
 <template>
-  <Modal :open="open" title="选择外部数据源" :confirm-loading="loading" :ok-button-props="{ disabled: !metadata || !root || loading || creating }" ok-text="使用" cancel-text="取消" @ok="confirm" @cancel="close">
+  <Modal width="32.5rem" :open="open" title="选择外部数据源" :confirm-loading="loading" :ok-button-props="{ disabled: !metadata || !root || loading || creating }" ok-text="使用" cancel-text="取消" @ok="confirm" @cancel="close">
     <div class="space-y-3">
       <div class="flex items-center gap-2">
         <span>数据源</span>

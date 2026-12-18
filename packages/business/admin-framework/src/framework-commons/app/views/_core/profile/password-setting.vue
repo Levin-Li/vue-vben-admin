@@ -267,6 +267,7 @@ onMounted(() => {
   // 仅对服务端标记的初始密码会话提示；确认提示不会解除改密门禁。
   if (initialPasswordRequired.value) {
     initialPasswordDialog = Modal.confirm({
+      width: '26rem',
       closable: false,
       content: '密码过于简单，必须修改密码才能继续使用',
       keyboard: false,

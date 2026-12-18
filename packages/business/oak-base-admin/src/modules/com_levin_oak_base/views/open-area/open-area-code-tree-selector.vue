@@ -121,6 +121,7 @@ function updateCode(code: string, checked: boolean) {
   }
 
   Modal.confirm({
+    width: '26rem',
     cancelText: '取消',
     content: `取消“${formatAdministrativeArea(code)}”后，该范围将不再开通。`,
     okText: '确认删除',
@@ -131,6 +132,7 @@ function updateCode(code: string, checked: boolean) {
 
 function restoreOriginalSelection() {
   Modal.confirm({
+    width: '26rem',
     cancelText: '取消',
     content: '恢复后会放弃本次弹窗内对开通区域的调整。',
     okText: '确认恢复',

@@ -344,7 +344,7 @@ function confirmAction(action: 'approve' | 'reject' | 'offline' | 'online', draf
   const event = { approve: '审核通过', reject: '审核拒绝', offline: '下线', online: '发布' }[action];
   if (reportTenantView.value && !draft.supportEvents?.includes(event)) return;
   const serial = generation; const revision = selectionRevision;
-  Modal.confirm({ title, onOk: () => { if (generation === serial && revision === selectionRevision && selected.value?.id === draft.id) return run(action, draft); } });
+  Modal.confirm({ width: '26rem', title, onOk: () => { if (generation === serial && revision === selectionRevision && selected.value?.id === draft.id) return run(action, draft); } });
 }
 async function showHistory(row: SharedDatasetSummary) {
   if (reportTenantView.value && (selected.value?.id !== row.id || !selected.value?.supportEvents?.includes('查看历史'))) return;
@@ -380,7 +380,7 @@ async function restore(revision: number) {
 function confirmRestore(revision: number) {
   if (reportTenantView.value && !selected.value?.supportEvents?.includes('恢复历史')) return;
   const serial = generation; const selection = selectionRevision; const request = historyRequest; const id = selected.value?.id;
-  Modal.confirm({ title: '恢复并发布此版本？', content: '恢复后会生成新的发布版本，当前草稿保留。',
+  Modal.confirm({ width: '26rem', title: '恢复并发布此版本？', content: '恢复后会生成新的发布版本，当前草稿保留。',
     onOk: () => { if (generation === serial && selection === selectionRevision && request === historyRequest && historyOpen.value && selected.value?.id === id) return restore(revision); } });
 }
 type DeleteTarget = { id: string; expectedLock: number; expectedDefinitionVersion: number; selectionRevision: number; tenantId?: null | string };
@@ -420,7 +420,7 @@ function confirmDelete(draft: SharedDatasetDraft) {
   const tenantName = target.tenantId && tenantNames.get(target.tenantId);
   const owner = target.tenantId ? (tenantName ? `${tenantName}（${target.tenantId}）` : target.tenantId) : '平台公共';
   closeDeleteDialog();
-  const dialog = Modal.confirm({ title: `删除数据集“${draft.name}”？`, cancelText: '取消',
+  const dialog = Modal.confirm({ width: '26rem', title: `删除数据集“${draft.name}”？`, cancelText: '取消',
     content: `${isPlatformUser(user.userInfo) ? `所属租户：${owner}。` : ''}定义版本：${target.expectedDefinitionVersion}。如果报表草稿、发布版本或历史仍引用此数据集，将无法删除。`,
     okText: '删除', okType: 'danger', onOk: () => deleteSelected(target, serial),
     afterClose: () => { if (deleteDialog === dialog) deleteDialog = undefined; } });
@@ -475,7 +475,7 @@ watch([() => access.accessToken, () => access.accessCodes, () => user.userInfo, 
   <div>
   <section>
     <DynamicCrudPage :key="crudRevision" ref="crud" :config="crudConfig" />
-    <Modal :open="!!selected && !historyOpen && !editing" title="数据集流程" :footer="null" @cancel="selected = undefined">
+    <Modal width="32.5rem" :open="!!selected && !historyOpen && !editing" title="数据集流程" :footer="null" @cancel="selected = undefined">
       <template v-if="selected"><p>名称：{{ selected.name }}</p><p>审核状态：{{ statusLabel(selected.draftReviewStatus) }}</p><p>发布版本：{{ selected.publishedVersion ?? '暂无' }}</p>
         <div v-if="reportTenantView" aria-label="数据集配置摘要">
           <p>展示字段</p>
@@ -511,7 +511,7 @@ watch([() => access.accessToken, () => access.accessCodes, () => user.userInfo, 
         :allow-external-data-sources="canUseExternal" :external-database-types="externalDatabaseTypes"
         :allow-create-data-source="!reportTenantView && hasPermission(buildApiMethodPermissions(reportDataSourceService, 'create'))" />
     </Modal>
-    <Modal :open="historyOpen" title="发布历史" :footer="null" @cancel="historyOpen = false; selected = undefined">
+    <Modal width="32.5rem" :open="historyOpen" title="发布历史" :footer="null" @cancel="historyOpen = false; selected = undefined">
       <div v-for="item in history" :key="item.revision" class="flex items-center justify-between py-2"><span>版本 {{ item.revision }} · {{ item.recordedAt || '历史基线' }}</span><Button v-if="(!reportTenantView || selected?.supportEvents?.includes('恢复历史')) && hasPermission(buildApiMethodPermissions(service, 'restore'))" size="small" @click="confirmRestore(item.revision)">恢复并发布</Button></div>
       <p v-if="!history.length">暂无历史版本</p>
     </Modal>

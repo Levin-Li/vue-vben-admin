@@ -2,7 +2,7 @@ import { computed, ref, watch } from 'vue';
 import { useTableDesignPixels } from '../../shared/design-scale';
 
 // 以实际表格容器限位，固定列外至少保留可操作的滚动区。
-export function useSyncGridSize() {
+export function useSyncGridSize(minPinnedWidth = 760) {
   const tablePx = useTableDesignPixels();
   const gridBox = ref<HTMLElement>();
   const width = ref(0);
@@ -18,7 +18,7 @@ export function useSyncGridSize() {
     },
     { flush: 'post' },
   );
-  const pinColumns = computed(() => width.value >= tablePx(760));
+  const pinColumns = computed(() => width.value >= tablePx(minPinnedWidth));
   return {
     tablePx,
     bindGridBox: (el: unknown) => {

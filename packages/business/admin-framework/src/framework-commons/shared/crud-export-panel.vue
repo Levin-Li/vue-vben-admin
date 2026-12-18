@@ -179,7 +179,7 @@ const emit = defineEmits<{
                 )
             "
           />
-          <Space :size="2">
+          <Space style="gap: 0.125rem">
             <button
               type="button"
               class="vben-crud-column-pin"

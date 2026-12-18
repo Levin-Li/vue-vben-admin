@@ -39,19 +39,22 @@ function resolveBooleanLabel(value?: boolean) {
   return '启用';
 }
 
-export function useColumns(): VxeTableGridOptions<MenuRecord>['columns'] {
+export function useColumns(
+  tablePx: (value: number) => number = (value) => value,
+  pinColumns = true,
+): VxeTableGridOptions<MenuRecord>['columns'] {
   return [
     {
       align: 'center',
-      fixed: 'left',
+      fixed: pinColumns ? 'left' : undefined,
       type: 'checkbox',
-      width: 48,
+      width: tablePx(48),
     },
     {
       align: 'left',
       field: 'name',
-      fixed: 'left',
-      minWidth: 260,
+      fixed: pinColumns ? 'left' : undefined,
+      minWidth: tablePx(260),
       slots: { default: 'title' },
       title: '菜单名称',
       treeNode: true,
@@ -61,55 +64,55 @@ export function useColumns(): VxeTableGridOptions<MenuRecord>['columns'] {
       field: 'pageType',
       formatter: ({ row }) => resolvePageTypeLabel(row.pageType),
       title: '页面类型',
-      width: 120,
+      width: tablePx(120),
     },
     {
       align: 'center',
       field: 'actionType',
       formatter: ({ row }) => resolveActionTypeLabel(row.actionType),
       title: '打开方式',
-      width: 130,
+      width: tablePx(130),
     },
     {
       align: 'left',
       field: 'moduleId',
       headerAlign: 'center',
-      minWidth: 160,
+      minWidth: tablePx(160),
       title: '模块ID',
     },
     {
       align: 'left',
       field: 'path',
       headerAlign: 'center',
-      minWidth: 220,
+      minWidth: tablePx(220),
       title: '路径',
     },
     {
       align: 'center',
       field: 'orderCode',
       title: '排序',
-      width: 90,
+      width: tablePx(90),
     },
     {
       align: 'center',
       field: 'publicAccess',
       slots: { default: 'publicAccessSwitch' },
       title: '公开访问',
-      width: 110,
+      width: tablePx(110),
     },
     {
       align: 'center',
       field: 'enable',
       slots: { default: 'enableSwitch' },
       title: '是否启用',
-      width: 110,
+      width: tablePx(110),
     },
     {
       align: 'center',
       field: 'editable',
       formatter: ({ row }) => resolveBooleanLabel(row.editable),
       title: '是否可编辑',
-      width: 120,
+      width: tablePx(120),
     },
     {
       align: 'left',
@@ -117,7 +120,7 @@ export function useColumns(): VxeTableGridOptions<MenuRecord>['columns'] {
       headerAlign: 'center',
       slots: { default: 'delayedPath' },
       title: '视图路径',
-      width: 200,
+      width: tablePx(200),
     },
     {
       align: 'left',
@@ -125,17 +128,18 @@ export function useColumns(): VxeTableGridOptions<MenuRecord>['columns'] {
       headerAlign: 'center',
       slots: { default: 'delayedPath' },
       title: '源码文件路径',
-      width: 200,
+      width: tablePx(200),
     },
     {
       align: 'right',
       field: 'operation',
-      fixed: 'right',
+      fixed: pinColumns ? 'right' : undefined,
       headerAlign: 'center',
       showOverflow: false,
       slots: { default: 'operation' },
       title: '操作',
-      width: 380,
+      // 六个操作、计数徽标及单元格留白需在固定列内完整显示。
+      width: tablePx(440),
     },
   ];
 }

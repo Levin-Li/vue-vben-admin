@@ -46,6 +46,8 @@ export interface AdminBackendRouteMapping {
   menuInstancePath?: { prefix: string; parameter: string };
   /** 仅在授权完成后调整菜单显示位置，不改变路由或后端菜单。 */
   menuGroup?: {
+    /** 仅在同一分组已有同名标准入口时收起无固定参数的重复别名。 */
+    collapsePageAliases?: boolean;
     icon?: string;
     parentPath: string;
     path: string;

@@ -91,6 +91,7 @@ function testMatch() {
   />
 
   <Modal
+    width="32.5rem"
     v-model:open="testerOpen"
     :footer="null"
     :mask-closable="false"

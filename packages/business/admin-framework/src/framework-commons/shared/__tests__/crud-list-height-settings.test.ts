@@ -144,9 +144,6 @@ describe('显示完整分页设置', () => {
 
 describe('页面展示设置上传后的关闭状态', () => {
   it('仅切换全部页签不触发放弃修改确认，实际改值仍提示', async () => {
-    const confirm = vi
-      .spyOn(Modal, 'confirm')
-      .mockImplementation(() => ({ destroy: vi.fn(), update: vi.fn() }));
     const wrapper = await mountDrawer({
       version: 1,
       detail: { fields: [{ key: 'name' }] },
@@ -174,7 +171,7 @@ describe('页面展示设置上传后的关闭状态', () => {
       }
       wrapper.findComponent(Drawer).vm.$emit('close');
       await nextTick();
-      expect(confirm).not.toHaveBeenCalled();
+      expect(wrapper.findComponent(Modal).props('open')).toBe(false);
       expect(wrapper.emitted('update:open')).toEqual([[false]]);
       await openListTab();
       const toggle = required(
@@ -185,19 +182,21 @@ describe('页面展示设置上传后的关闭状态', () => {
       toggle.vm.$emit('update:checked', true);
       await nextTick();
       wrapper.findComponent(Drawer).vm.$emit('close');
-      expect(confirm).toHaveBeenCalledOnce();
+      await nextTick();
+      const prompt = wrapper.findComponent(Modal);
+      expect(prompt.props('open')).toBe(true);
+      expect(prompt.props('width')).toBe('32.5rem');
+      for (const action of ['继续编辑', '去查看效果', '放弃修改并关闭']) {
+        expect(document.body.textContent).toContain(action);
+      }
     } finally {
       wrapper.unmount();
-      confirm.mockRestore();
       document.body.innerHTML = '';
     }
   });
   it.each(['成功', '失败', '继续修改'])(
     '首次上传%s时正确判断未上传修改',
     async (result) => {
-      const confirm = vi
-        .spyOn(Modal, 'confirm')
-        .mockImplementation(() => ({ destroy: vi.fn(), update: vi.fn() }));
       const wrapper = await mountDrawer();
       try {
         await openListTab();
@@ -232,15 +231,14 @@ describe('页面展示设置上传后的关闭状态', () => {
         wrapper.findComponent(Drawer).vm.$emit('close');
         await nextTick();
         if (result === '成功') {
-          expect(confirm).not.toHaveBeenCalled();
+          expect(wrapper.findComponent(Modal).props('open')).toBe(false);
           expect(wrapper.emitted('update:open')).toEqual([[false]]);
         } else {
-          expect(confirm).toHaveBeenCalledOnce();
+          expect(wrapper.findComponent(Modal).props('open')).toBe(true);
           expect(wrapper.emitted('update:open')).toBeUndefined();
         }
       } finally {
         wrapper.unmount();
-        confirm.mockRestore();
         document.body.innerHTML = '';
       }
     },

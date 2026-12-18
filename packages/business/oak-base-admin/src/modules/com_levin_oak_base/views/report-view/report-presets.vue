@@ -303,6 +303,7 @@ function preview(period: Period, type: string) {
     <span class="text-destructive" role="alert" v-if="error">{{ error }}</span>
   </div>
   <Modal
+    width="32.5rem"
     :open="!!editing"
     :title="
       editing === 'rename'

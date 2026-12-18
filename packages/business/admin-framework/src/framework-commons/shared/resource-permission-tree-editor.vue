@@ -2121,6 +2121,7 @@ function getPermissionCountText(permissions: string[]) {
 <template>
   <div class="permission-tree-editor space-y-5">
     <Modal
+      width="32.5rem"
       v-if="pendingRemoval"
       :open="true"
       title="确认取消操作权限"

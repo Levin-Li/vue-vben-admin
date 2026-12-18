@@ -571,6 +571,7 @@ function deleteSetting(item: TenantPluginSettingItem) {
     return;
   }
   Modal.confirm({
+    width: '26rem',
     autoFocusButton: 'cancel',
     cancelText: '取消',
     content: `删除后将无法恢复“${item.name}”配置，是否继续？`,

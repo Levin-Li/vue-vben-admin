@@ -380,7 +380,7 @@ watch(
             <div class="break-all">{{ record.value || '-' }}</div>
           </template>
           <template v-else-if="column.key === 'actions'">
-            <Space :size="4">
+            <Space style="gap: 0.25rem">
               <Button size="small" type="link" @click="openEditEditor(record)">
                 编辑
               </Button>
@@ -408,6 +408,7 @@ watch(
     </Spin>
 
     <Modal
+      width="32.5rem"
       :confirm-loading="submitting"
       :destroy-on-close="true"
       :mask-closable="false"

@@ -36,6 +36,8 @@ import {
   reconcileCrudPageDisplayActions,
   getCrudRowActionDisplayKey,
   resolveCrudPageDisplayDefaults,
+  resolveCellLines,
+  normalizeWrapLines,
   resolvePageDisplayContextKey,
   resolvePageDisplayViewTitle,
   resolvePageDisplaySettingCode,
@@ -640,8 +642,8 @@ describe('crud page display rules', () => {
     );
   });
 
-  it('preselects role visibility only for tenant and organization ownership fields', () => {
-    expect(getDefaultVisibleRoleCodes('tenantId')).toEqual(['R_PLATFORM_SA']);
+  it('仅保留领域和组织角色默认值，归属租户不预选角色', () => {
+    expect(getDefaultVisibleRoleCodes('tenantId')).toEqual([]);
     expect(getDefaultVisibleRoleCodes('domainId')).toEqual(['R_PLATFORM_SA']);
     expect(getDefaultVisibleRoleCodes('orgId')).toEqual([
       'R_ORG_ADMIN',
@@ -663,7 +665,7 @@ describe('crud page display rules', () => {
       isRoleVisibilitySatisfied(getDefaultVisibleRoleCodes('tenantId'), [
         'R_PLATFORM_ADMIN',
       ]),
-    ).toBe(false);
+    ).toBe(true);
     expect(
       isRoleVisibilitySatisfied(getDefaultVisibleRoleCodes('orgId'), [
         'R_PLATFORM_ADMIN',
@@ -673,9 +675,10 @@ describe('crud page display rules', () => {
   });
 
   it('does not overwrite an explicitly saved empty visible-role selection', () => {
-    expect(initializeVisibleRoleCodes({ key: 'tenantId' })).toEqual([
-      'R_PLATFORM_SA',
-    ]);
+    expect(initializeVisibleRoleCodes({ key: 'tenantId' })).toEqual([]);
+    expect(initializeVisibleRoleCodes({
+      key: 'tenantId', visibleRoleCodes: ['R_PLATFORM_SA'],
+    })).toEqual(['R_PLATFORM_SA']);
     expect(
       initializeVisibleRoleCodes({ key: 'tenantId', visibleRoleCodes: [] }),
     ).toEqual([]);
@@ -733,7 +736,7 @@ describe('crud page display rules', () => {
       hidden: false,
       inputDisplay: 'default',
       key: 'tenantId',
-      visibleRoleCodes: ['R_PLATFORM_SA'],
+      visibleRoleCodes: [],
     });
     expect(runtimeField).not.toBe(savedField);
     expect(savedField).toEqual({ key: 'tenantId' });
@@ -1185,4 +1188,20 @@ it('仅归属租户三表单的历史不提恢复展提，保留后续选择及�
   expect(getDisplaySubmitMode(resolved.query!.fields[0]!)).toBe(
     'display-submit',
   );
+});
+
+describe('列表单元格超宽策略', () => {
+  it('截断单行，默认列继承列表，单列显式换行独立设置上限', () => {
+    const list = { headers: [], defaultOverflowStrategy: 'wrap' as const, defaultWrapLines: 4 };
+    expect(resolveCellLines(undefined, undefined)).toBe(1);
+    expect(resolveCellLines({ defaultOverflowStrategy: 'wrap', headers: [] }, undefined)).toBe(2);
+    expect(resolveCellLines(list, { key: 'districtCode', wrapLines: 3 })).toBe(4);
+    expect(resolveCellLines(list, { key: 'districtCode', overflowStrategy: 'ellipsis' })).toBe(1);
+    expect(resolveCellLines(list, { key: 'districtCode', overflowStrategy: 'wrap' })).toBe(2);
+    expect(resolveCellLines(list, { key: 'districtCode', overflowStrategy: 'wrap', wrapLines: 3 })).toBe(3);
+  });
+  it('缺省或清空回到两行，历史异常数据限制为一到四行', () => {
+    expect([undefined, null, NaN, 0, 1, 2, 3, 4, 5, 2.7].map(normalizeWrapLines))
+      .toEqual([2, 2, 2, 1, 1, 2, 3, 4, 4, 2]);
+  });
 });

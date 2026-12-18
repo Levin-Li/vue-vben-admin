@@ -282,11 +282,12 @@ function close() {
   if (snapshot() === baseline) {
     done();
   } else {
-    Modal.confirm({ title: '放弃本次固定条件修改？', onOk: done });
+    Modal.confirm({ width: '26rem', title: '放弃本次固定条件修改？', onOk: done });
   }
 }
 function clear() {
   Modal.confirm({
+    width: '26rem',
     title: '清除该菜单的全部固定查询条件？',
     onOk: () => emit('update:modelValue', {}),
   });

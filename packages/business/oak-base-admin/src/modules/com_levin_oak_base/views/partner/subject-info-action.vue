@@ -256,6 +256,7 @@ async function submit() {
     subjectId ? '查看主体信息' : '绑定主体'
   }}</Button>
   <Modal
+    width="32.5rem"
     v-model:open="open"
     :title="subject ? '主体信息' : '绑定主体'"
     :mask-closable="false"

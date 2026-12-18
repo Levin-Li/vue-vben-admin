@@ -299,6 +299,7 @@ function requestEditorClose() {
     return;
   }
   Modal.confirm({
+    width: '26rem',
     title: '放弃未保存的修改？',
     content: '关闭后，本次尚未保存的报表设计将丢失。',
     okText: '放弃修改',
@@ -757,7 +758,7 @@ onBeforeUnmount(() => {
         </div>
       </Spin>
     </Modal>
-    <Modal :open="logsOpen" title="发布日志" :footer="null" @cancel="closeLogs">
+    <Modal width="32.5rem" :open="logsOpen" title="发布日志" :footer="null" @cancel="closeLogs">
       <Spin :spinning="logsLoading">
         <Table :data-source="publicationLogs" :pagination="false" :columns="[
           { title: '时间', dataIndex: 'occurTime', key: 'occurTime' },

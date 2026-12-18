@@ -356,6 +356,7 @@ onMounted(async () => {
       </template>
     </Modal>
     <Modal
+      width="32.5rem"
       :open="Boolean(action)"
       :title="action === 'resolveUnsent' ? '核验渠道未受理' : '重试通知投递'"
       :confirm-loading="processing"

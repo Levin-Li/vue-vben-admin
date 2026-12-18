@@ -30,3 +30,17 @@ describe('menu table columns', () => {
     ]);
   });
 });
+
+it('字号放大时按设计尺寸换算所有列宽，窄容器不固定左右列', () => {
+  const baseline = useColumns()!;
+  const large = useColumns((value) => Math.round(value * 1.5), false)!;
+  expect(large).toHaveLength(baseline.length);
+  baseline.forEach((column, index) => {
+    const next = large[index]!;
+    expect(next.fixed).toBeUndefined();
+    if (typeof column.width === 'number') expect(next.width).toBe(Math.round(column.width * 1.5));
+    if (typeof column.minWidth === 'number') expect(next.minWidth).toBe(Math.round(column.minWidth * 1.5));
+  });
+  expect(baseline[0]?.fixed).toBe('left');
+  expect(baseline.at(-1)?.fixed).toBe('right');
+});
