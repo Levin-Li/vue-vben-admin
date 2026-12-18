@@ -28,6 +28,8 @@
 
 [新页面权限入口强制规则](前端页面开发规则.md#新页面权限入口强制)与[使用示例](packages/business/admin-framework/docs/authorization-context.md)。
 
+[2026-12-18 管理端 6.1.1 增量发布](docs/releases/20261218-611.md)记录本批构件、验证及范围。
+
 [伙伴入口与 CRUD 发布记录](docs/releases/20261213-party-tenant-crud.md)说明本批范围及验证。
 
 [查询标签冒号修复发布记录](docs/releases/20261208-query-label-no-colon.md)说明本批范围与验证。

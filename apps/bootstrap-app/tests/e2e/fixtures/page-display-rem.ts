@@ -91,9 +91,16 @@ const config = {
       : []),
     ...(location.search.includes('tenantRoles')
       ? [
-          { key: 'tenantId', label: '归属租户', search: true, detail: true },
+          {
+            key: 'tenantId',
+            label: '归属租户',
+            visibleForPlatformUser: true,
+            search: true,
+            detail: true,
+          },
           {
             key: '__tenant',
+            visibleForPlatformUser: true,
             label: '归属租户',
             table: true,
             form: false,
