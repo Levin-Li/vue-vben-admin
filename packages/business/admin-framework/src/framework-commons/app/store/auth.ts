@@ -51,6 +51,8 @@ export const useAuthStore = defineStore('auth', () => {
   const router = useRouter();
 
   const loginLoading = ref(false);
+  // 只有实际登录才安排检查，恢复会话、刷新路由及权限重载不重复触发。
+  const menuCheckPending = ref(false);
   let logoutInFlight: Promise<void> | undefined;
 
   // 会话初始化由认证入口持有，切页和组织选择不触发目录重载。
@@ -61,6 +63,7 @@ export const useAuthStore = defineStore('auth', () => {
   let accessInitialization: Promise<string[]> | undefined;
 
   function resetSessionInitialization() {
+    menuCheckPending.value = false;
     initializationGeneration++;
     initializationToken = undefined;
     accessInitialization = undefined;
@@ -327,6 +330,7 @@ export const useAuthStore = defineStore('auth', () => {
     // 用户信息和权限码到位后再次撤销路由检查状态，避免旧账号未完成的异步路由生成回写其结果。
     accessStore.setIsAccessChecked(false);
 
+    menuCheckPending.value = (userInfo as Record<string, unknown>).superAdmin === true;
     if (accessStore.loginExpired) {
       accessStore.setLoginExpired(false);
     } else {
@@ -349,6 +353,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   function $reset() {
+    menuCheckPending.value = false;
     revisions.clear();
     loginLoading.value = false;
   }
@@ -364,6 +369,7 @@ export const useAuthStore = defineStore('auth', () => {
     observePermissionRevision,
     refreshPermissions,
     loginLoading,
+    menuCheckPending,
     logout,
   };
 });

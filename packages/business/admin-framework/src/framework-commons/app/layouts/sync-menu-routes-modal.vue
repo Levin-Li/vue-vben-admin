@@ -12,9 +12,10 @@ import { computed, ref, watch } from 'vue';
 
 import { getAdminMenuSyncService } from '@levin/admin-framework';
 import { useVbenVxeGrid } from '@levin/admin-framework/framework-commons/app/adapter/vxe-table';
-import { getEnabledFrontendModules } from '@levin/admin-framework/framework-commons/app/options';
+import { getApplicationBuildVersion, getEnabledFrontendModules } from '@levin/admin-framework/framework-commons/app/options';
 import { buildModuleSyncMenuPayload } from '@levin/admin-framework/framework-commons/app/utils/sync-menu-routes';
 import {
+  Alert,
   Button,
   Checkbox,
   Input,
@@ -38,6 +39,7 @@ import {
 const props = withDefaults(
   defineProps<{
     open?: boolean;
+    outdatedVersion?: number;
   }>(),
   {
     open: false,
@@ -48,11 +50,15 @@ const emit = defineEmits<{
   'update:open': [open: boolean];
 }>();
 
+const buildVersion = getApplicationBuildVersion();
+const originalCount = ref(0);
 const loading = ref(false);
+function displayTime(value?: number) {
+  return value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '尚未同步';
+}
 const menuList = ref<EditableSyncMenuItem[]>([]);
 const selectedKeys = ref<Set<string>>(new Set());
 const optionKeys = ref<Record<SyncMenuBooleanField, Set<string>>>({
-  enable: new Set(),
   overrideExisting: new Set(),
 });
 
@@ -71,12 +77,6 @@ const dimensions = computed<Pick<VxeGridProps<EditableSyncMenuItem>, 'height' | 
       align: 'center',
       slots: { default: 'overrideExisting', header: 'overrideExistingHeader' },
       title: '是否覆盖',
-      width: tablePx(86),
-    },
-    {
-      align: 'center',
-      slots: { default: 'enable', header: 'enableHeader' },
-      title: '是否启用',
       width: tablePx(86),
     },
     {
@@ -178,15 +178,6 @@ const partiallyOverrideExistingSelected = computed(
     optionKeys.value.overrideExisting.size > 0 &&
     optionKeys.value.overrideExisting.size < totalCount.value,
 );
-const allEnableSelected = computed(
-  () =>
-    totalCount.value > 0 && optionKeys.value.enable.size === totalCount.value,
-);
-const partiallyEnableSelected = computed(
-  () =>
-    optionKeys.value.enable.size > 0 &&
-    optionKeys.value.enable.size < totalCount.value,
-);
 const openProxy = computed({
   get: () => props.open,
   set: (value) => emit('update:open', value),
@@ -196,11 +187,11 @@ function resetMenuList() {
   menuList.value = toEditableSyncMenuItems(
     buildModuleSyncMenuPayload(getEnabledFrontendModules()).menuList,
   );
+  originalCount.value = countSyncMenuItems(menuList.value);
   selectedKeys.value = new Set(
     flattenSyncMenuItems(menuList.value).map((item) => item.key),
   );
   optionKeys.value = {
-    enable: new Set(),
     overrideExisting: new Set(),
   };
 }
@@ -260,12 +251,6 @@ function handleDelete(record: EditableSyncMenuItem) {
     new Set([...selectedKeys.value].filter((key) => availableKeys.has(key))),
   );
   optionKeys.value = {
-    enable: syncAncestorKeysFromLeaves(
-      menuList.value,
-      new Set(
-        [...optionKeys.value.enable].filter((key) => availableKeys.has(key)),
-      ),
-    ),
     overrideExisting: syncAncestorKeysFromLeaves(
       menuList.value,
       new Set(
@@ -279,6 +264,8 @@ function handleDelete(record: EditableSyncMenuItem) {
 
 async function handleSubmit() {
   const payload = {
+    buildVersion,
+    totalRoutes: originalCount.value,
     menuList: toSelectedSyncMenuItems(
       menuList.value,
       selectedKeys.value,
@@ -299,7 +286,10 @@ async function handleSubmit() {
       return;
     }
 
-    await menuSyncService.syncMenu(payload);
+    if ((await menuSyncService.syncMenu(payload)) !== true) {
+      message.warning('菜单未同步，请稍后重试');
+      return;
+    }
     message.success('上传页面路由成功');
     openProxy.value = false;
   } finally {
@@ -333,17 +323,29 @@ watch(menuList, (data) => {
     :body-style="{ maxHeight: modalLength('max(8rem, calc(90vh - 10rem))'), overflowY: 'auto' }"
     :mask-closable="false"
     :ok-button-props="{ disabled: selectedCount === 0 }"
-    ok-text="上传"
+    :ok-text="outdatedVersion === undefined ? '上传' : '立即同步'"
+    :cancel-text="outdatedVersion === undefined ? '取消' : '稍后处理'"
     title="上传页面路由"
     :width="modalLength('85vw')" :style="{top:modalLength('5vh')}"
     @ok="handleSubmit"
   >
+    <Alert
+      v-if="outdatedVersion !== undefined"
+      class="mb-3"
+      type="warning"
+      show-icon
+      message="当前系统菜单版本低于前端代码版本，请及时同步系统菜单。"
+    >
+      <template #description>
+        系统菜单版本 {{ displayTime(outdatedVersion) }} · 前端代码版本 {{ displayTime(buildVersion) }}
+      </template>
+    </Alert>
     <div class="text-muted-foreground mb-3 text-sm">
       共
       {{ totalCount }}
       个已启用前端模块的本地页面路由，已选择
       {{ selectedCount }}
-      个。可在上传前修改名称、备注，或删除不需要同步的路由菜单。
+      个。新增菜单默认启用，已有菜单保留启停状态。仅完整上传会更新菜单版本。
     </div>
 
     <div :ref="bindGridBox" class="min-w-0">
@@ -392,27 +394,6 @@ watch(menuList, (data) => {
               row,
               readCheckboxChecked($event),
             )
-          "
-        />
-      </template>
-      <template #enableHeader>
-        <div class="sync-menu-route-option-header">
-          <span>是否启用</span>
-          <Checkbox
-            :checked="allEnableSelected"
-            :indeterminate="partiallyEnableSelected"
-            @change="
-              handleToggleOptionAll('enable', readCheckboxChecked($event))
-            "
-          />
-        </div>
-      </template>
-      <template #enable="{ row }">
-        <Checkbox
-          :checked="optionKeys.enable.has(row.key)"
-          :indeterminate="isSyncMenuRowIndeterminate(row, optionKeys.enable)"
-          @change="
-            handleToggleOptionRow('enable', row, readCheckboxChecked($event))
           "
         />
       </template>

@@ -5,7 +5,7 @@ export type EditableSyncMenuItem = SyncMenuItem & {
   key: string;
 };
 
-export type SyncMenuBooleanField = 'enable' | 'overrideExisting';
+export type SyncMenuBooleanField = 'overrideExisting';
 
 export function flattenSyncMenuItems(
   list: EditableSyncMenuItem[],
@@ -140,9 +140,23 @@ export function toSelectedSyncMenuItems(
       {
         ...item,
         children: selectedChildren,
-        enable: options.enable.has(key),
         overrideExisting: options.overrideExisting.has(key),
       },
     ];
   });
+}
+
+/** 零表示平台尚无版本。调用方在每次登录时消费一次检查机会。 */
+export async function outdatedMenuVersion(
+  allowed: boolean,
+  build: number | undefined,
+  service?: { syncVersion?(): Promise<number | string> },
+) {
+  if (!allowed || !build || !service?.syncVersion) return;
+  const value = await service.syncVersion();
+  // 兼容将 Java Long 序列化为十进制字符串的网关。
+  const current = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
+  if (typeof current !== 'number') throw new Error('菜单版本无效');
+  if (!Number.isSafeInteger(current) || current < 0) throw new Error('菜单版本无效');
+  return current < build ? current : undefined;
 }

@@ -8,6 +8,7 @@ import type {
 } from '../index';
 
 export interface AdminApplicationOptions {
+  buildVersion?: number;
   i18nLabelSyncService?: AdminI18nLabelSyncService;
   menuSyncService?: AdminMenuSyncService;
   modules?: AdminFrontendModule[];
@@ -23,6 +24,7 @@ let applicationOptions: AdminApplicationOptions = {
 
 export function configureAdminApplication(options: AdminApplicationOptions) {
   applicationOptions = {
+    buildVersion: options.buildVersion,
     i18nLabelSyncService: options.i18nLabelSyncService,
     menuSyncService: options.menuSyncService,
     modules: options.modules || [],
@@ -30,6 +32,11 @@ export function configureAdminApplication(options: AdminApplicationOptions) {
     pageOverrides: options.pageOverrides || {},
     userSecurityService: options.userSecurityService,
   };
+}
+
+export function getApplicationBuildVersion() {
+  const version = applicationOptions.buildVersion;
+  return version && Number.isSafeInteger(version) && version > 0 ? version : undefined;
 }
 
 export function getEnabledFrontendModules() {

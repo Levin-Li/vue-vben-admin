@@ -25,6 +25,7 @@ const pageOverrides = normalizeAdminGlobPageMap(
 );
 
 configureAdminApplication({
+  buildVersion: Number(import.meta.env.VITE_APP_BUILD_TIMESTAMP),
   i18nLabelSyncService: i18nResService,
   menuSyncService: menuService,
   modules: enabledFrontendModules,

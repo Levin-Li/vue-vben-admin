@@ -14,7 +14,6 @@ const MENU_REMARK_MAX_LENGTH = 512;
 
 export interface SyncMenuItem {
   children?: SyncMenuItem[];
-  enable?: boolean;
   icon?: string;
   label: string;
   moduleId?: string;

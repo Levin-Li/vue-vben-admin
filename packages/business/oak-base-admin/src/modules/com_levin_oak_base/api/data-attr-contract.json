@@ -198988,6 +198988,20 @@
     },
     "nodes" : { }
   }, {
+    "id" : "cfe14025-2e9e-3cb3-bd8a-4c175bbcb4fc",
+    "operation" : "com.levin.oak.base:系统数据-菜单::查询系统菜单版本",
+    "methods" : [ "GET" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/Menu/syncVersion" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
     "id" : "96d73830-97d0-3a0f-9f9f-b506a69c6763",
     "operation" : "com.levin.oak.base:系统数据-菜单::更新",
     "methods" : [ "PUT" ],

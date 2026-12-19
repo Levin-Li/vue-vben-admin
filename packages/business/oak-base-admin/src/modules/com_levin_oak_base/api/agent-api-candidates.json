@@ -13535,7 +13535,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizMenuController",
       "method": "batchCreate",
       "action": "批量新增",
-      "line": 33,
+      "line": 35,
       "parameters": [
         {
           "name": "data",
@@ -13559,7 +13559,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizMenuController",
       "method": "batchDelete",
       "action": "批量删除",
-      "line": 45,
+      "line": 47,
       "parameters": [
         {
           "name": "params",
@@ -13583,7 +13583,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizMenuController",
       "method": "batchSync",
       "action": "批量同步前端页面菜单到后台",
-      "line": 60,
+      "line": 62,
       "parameters": [
         {
           "name": "data",
@@ -13607,7 +13607,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizMenuController",
       "method": "batchUpdate",
       "action": "批量更新",
-      "line": 72,
+      "line": 74,
       "parameters": [
         {
           "name": "data",
@@ -13631,7 +13631,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizMenuController",
       "method": "clearCache",
       "action": "清除缓存",
-      "line": 84,
+      "line": 86,
       "parameters": [
         {
           "name": "params",
@@ -13655,7 +13655,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizMenuController",
       "method": "create",
       "action": "新增",
-      "line": 96,
+      "line": 98,
       "parameters": [
         {
           "name": "data",
@@ -13679,7 +13679,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizMenuController",
       "method": "delete",
       "action": "删除",
-      "line": 111,
+      "line": 113,
       "parameters": [
         {
           "name": "params",
@@ -13703,7 +13703,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizMenuController",
       "method": "list",
       "action": "查询列表",
-      "line": 124,
+      "line": 126,
       "parameters": [
         {
           "name": "params",
@@ -13727,7 +13727,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizMenuController",
       "method": "retrieve",
       "action": "查看详情",
-      "line": 139,
+      "line": 141,
       "parameters": [
         {
           "name": "params",
@@ -13751,7 +13751,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizMenuController",
       "method": "stat",
       "action": "统计",
-      "line": 154,
+      "line": 156,
       "parameters": [
         {
           "name": "params",
@@ -13773,9 +13773,22 @@
       "owner": "MenuService",
       "title": "菜单",
       "controllerClass": "com.levin.oak.base.controller.BizMenuController",
+      "method": "syncVersion",
+      "action": "查询系统菜单版本",
+      "line": 168,
+      "parameters": [],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/menu-service.ts",
+      "owner": "MenuService",
+      "title": "菜单",
+      "controllerClass": "com.levin.oak.base.controller.BizMenuController",
       "method": "syncMenu",
       "action": "同步前端页面路由到后端",
-      "line": 166,
+      "line": 177,
       "parameters": [
         {
           "name": "data",
@@ -13799,7 +13812,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizMenuController",
       "method": "update",
       "action": "更新",
-      "line": 178,
+      "line": 189,
       "parameters": [
         {
           "name": "data",

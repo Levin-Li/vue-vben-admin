@@ -760,6 +760,7 @@
   "cf88fa4e-61f6-3039-b46d-23c71929c55c" : "com.levin.oak.base.controller.BizWorkflowRuntimeController",
   "cf8cd6a4-62bc-36bd-bd7a-104bbdb174d2" : "com.levin.oak.base.controller.BizTenantAppController",
   "cfa88911-fb6e-3d2c-b3fc-489335d27f2e" : "com.levin.oak.base.controller.BizDataMaskingSettingController",
+  "cfe14025-2e9e-3cb3-bd8a-4c175bbcb4fc" : "com.levin.oak.base.controller.BizMenuController",
   "cff080bc-9947-31d9-b36f-0387b9ed47fd" : "com.levin.oak.base.controller.BizEContractController",
   "d00ef6dd-9744-36a2-8f07-fddd3ebce2b9" : "com.levin.oak.base.controller.BizLegalSubjectController",
   "d053b3e6-b7ba-3518-9d68-a1155be2ff2e" : "com.levin.oak.base.controller.BizSimpleApiController",
