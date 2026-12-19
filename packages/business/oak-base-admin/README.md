@@ -102,3 +102,11 @@ export const enabledFrontendModules: AdminFrontendModule[] = [
 [权限变化、角色来源与刷新说明](docs/role-permission-preview.md)
 
 [角色列表组织范围](docs/role-permission-preview.md#查看组织范围) · [菜单管理页面缩放](docs/menu-fixed-query.md#菜单管理页面缩放)
+
+## 页面基本权限和操作依赖
+
+在管理端源码仓库运行 `pnpm run scan:menu-permissions` 更新基础业务包的菜单依赖，运行 `pnpm run check:menu-permissions` 核对是否与源码同步。业务包构建自动扫描，应用运行时只加载生成的服务方法引用。扩展模块可直接声明路由映射的 `requireAuthorizations` 及各项 `operations[].requireAuthorizations`，使用现有授权元数据，禁止从路径猜测权限表达式。
+
+源码仓库的 `scripts/menu-permission-report.json` 按页面列出 dependencies、authenticatedOnly 和 review。basic 为列表及必要辅助读取，其他键为实际操作方法。需登录的接口不因此取得资源权限。条件渲染、动态方法和无法确认归属的依赖请逐项核查，只有实际页面操作才使用操作权限。登录平台超管后上传页面路由，查看“基本权限与页面操作”列。更新已存在菜单需选择覆盖，同名操作的原有关联会保留。额外权限在菜单管理的具体页面操作中补充，再在角色资源分配中核对保存。上传不会自动修改角色、字段或数据权限。
+
+验证时打开用户管理，核对列表、岗位下拉及字典查询。检查电子合同的模板选择仅随新增和编辑关联。重复上传后确认已补充的同名操作权限仍在。用户缺少任一必要的基本权限可能导致菜单不可见。

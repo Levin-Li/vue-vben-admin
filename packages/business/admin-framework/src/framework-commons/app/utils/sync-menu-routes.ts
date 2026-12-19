@@ -18,6 +18,7 @@ export interface SyncMenuItem {
   label: string;
   moduleId?: string;
   name?: string;
+  requireAuthorizations?: string[];
   opButtonList?: SyncMenuOperation[];
   overrideExisting?: boolean;
   pageName?: string;
@@ -117,6 +118,9 @@ function applyRouteMapping(
 
   return {
     ...item,
+    ...(mapping.requireAuthorizations?.length
+      ? { requireAuthorizations: [...new Set(mapping.requireAuthorizations)] }
+      : {}),
     ...(mapping.operations
       ? { opButtonList: toSyncMenuOperations(mapping.operations) }
       : {}),
@@ -134,7 +138,7 @@ function toSyncMenuOperations(
     label: operation.label,
     opName: operation.opName,
     remark: operation.description,
-    requireAuthorizations: operation.requireAuthorizations,
+    requireAuthorizations: [...new Set(operation.requireAuthorizations)],
   }));
 }
 
@@ -230,6 +234,9 @@ function toSyncMenuItemFromMapping(
     icon: mapping.icon,
     label: mapping.title,
     moduleId,
+    ...(mapping.requireAuthorizations?.length
+      ? { requireAuthorizations: [...new Set(mapping.requireAuthorizations)] }
+      : {}),
     ...(mapping.operations
       ? { opButtonList: toSyncMenuOperations(mapping.operations) }
       : {}),

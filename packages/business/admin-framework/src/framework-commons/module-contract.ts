@@ -57,6 +57,8 @@ export interface AdminBackendRouteMapping {
   name?: string;
   /** 显式声明页面仅要求登录，不依赖后端菜单授权；默认仍要求菜单授权。 */
   onlyRequireAuthenticated?: boolean;
+  /** 页面基本权限，不包含仅限具体操作的依赖。 */
+  requireAuthorizations?: string[];
   operations?: AdminPageOperation[];
   path: string;
   /** 页面文案明确改名时，仅此映射优先使用本地标题；其它自定义菜单名仍由后端决定。 */

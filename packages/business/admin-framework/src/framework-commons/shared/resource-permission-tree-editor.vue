@@ -267,7 +267,7 @@ const operationResources = computed(() => {
   const operations = new Map<string, LinkedResource[]>();
   function visit(nodes: PermissionViewNode[]) {
     for (const node of nodes) {
-      if (node.isOperation && node.permissionExpr) {
+      if (node.permissionExpr && (node.isOperation || (isManualMenuPermissionNode(node) && node.resourcePermissions?.length))) {
         const resources = new Map(
           (operations.get(node.permissionExpr) || []).map((resource) => [
             resource.expression,
@@ -820,6 +820,16 @@ function requestRemoval(permissions: string[], operationExpressions: string[]) {
     for (const resource of linkedResources(expression))
       resources.set(resource.expression, resource);
   }
+  // 仅撤销本次选择的依赖，不删除别的已选入口共享的资源，也不改写独立字段授权。
+  const removing = new Set(permissions);
+  for (const [owner, linked] of operationResources.value) {
+    if (!removing.has(owner) && isActionSelected(owner))
+      for (const item of linked) resources.delete(item.expression);
+  }
+  for (const grant of props.value) {
+    if (grant.startsWith('@')) resources.delete(projectOperationPermission(grant));
+  }
+  for (const granted of preexistingDependencies) resources.delete(granted);
   const allPermissions = [...new Set([...permissions, ...resources.keys()])];
   if (resources.size > 0) {
     pendingRemoval.value = {
@@ -1195,6 +1205,26 @@ function isValidPermissionExpr(permissionExpr?: string) {
   return parts.length === 4 && Boolean(parts[0] && parts[1] && parts[3]);
 }
 
+// 对本次勾选前已由其他入口授予的权限保守保留。
+const preexistingDependencies = new Set<string>();
+const addedBySelection = new Set<string>();
+watch(() => props.permissionTree, () => {
+  preexistingDependencies.clear();
+  addedBySelection.clear();
+});
+function dependenciesFor(owners: string[]) {
+  return owners.flatMap((owner) => linkedResources(owner).flatMap(({ expression }) => {
+    if (!expression || !isValidPermissionExpr(expression)) return [];
+    if (!isActionSelected(expression)) {
+      addedBySelection.add(expression);
+      return [expression];
+    }
+    if (!isActionSelected(owner) && !addedBySelection.has(expression))
+      preexistingDependencies.add(expression);
+    return [];
+  }));
+}
+
 function handleToggle(
   permissionExpr: string,
   checked: boolean,
@@ -1225,7 +1255,7 @@ function handleToggle(
   if (!checked) {
     requestRemoval(
       [normalizedPermissionExpr],
-      isOperation ? [normalizedPermissionExpr] : [],
+      isOperation || (keepParentSelectionIndependent && linkedResources(normalizedPermissionExpr).length > 0) ? [normalizedPermissionExpr] : [],
     );
     return;
   }
@@ -1233,11 +1263,7 @@ function handleToggle(
     ...new Set([
       normalizedPermissionExpr,
       ...additionalPermissions.map(normalizePermissionExpr).filter(isValidPermissionExpr),
-      ...(isOperation
-        ? linkedResources(normalizedPermissionExpr).map(
-            (resource) => resource.expression,
-          )
-        : []),
+      ...(isOperation || keepParentSelectionIndependent ? dependenciesFor([normalizedPermissionExpr, ...additionalPermissions]) : []),
       ...props.value,
     ]),
   ];
@@ -1289,9 +1315,9 @@ function handlePermissionNodeToggle(
   );
 }
 
-// 仅对调用方显式声明的菜单补充祖先展示权限，不影响其他菜单的独立选择。
+// 对声明基本依赖的菜单和显式指定的菜单补齐上级展示权限，不选择兄弟节点。
 function menuAncestors(id: string, path: string, leafPermission: string, checked: boolean) {
-  if (!checked || isSingleSelection.value || !props.autoIncludeMenuAncestors?.(path)) return [];
+  if (!checked || isSingleSelection.value || (!props.autoIncludeMenuAncestors?.(path) && !linkedResources(leafPermission).length)) return [];
   function find(nodes: PermissionViewNode[], ancestors: string[]): string[] | undefined {
     for (const node of nodes) {
       if (node.id === id && node.remark === path && node.nodeType === PermissionTreeNodeTypeEnum.Menu
@@ -1329,9 +1355,7 @@ function handleTogglePermissions(permissions: string[], checked: boolean) {
   }
   const next = [
     ...new Set([
-      ...operations.flatMap((permission) =>
-        linkedResources(permission).map((resource) => resource.expression),
-      ),
+      ...dependenciesFor(operations),
       ...props.value,
       ...validPermissions,
     ]),
@@ -2124,7 +2148,7 @@ function getPermissionCountText(permissions: string[]) {
       width="32.5rem"
       v-if="pendingRemoval"
       :open="true"
-      title="确认取消操作权限"
+      :title="pendingRemoval.permissions.some(p => p.includes(':系统数据-系统菜单:')) ? '确认取消菜单权限' : '确认取消操作权限'"
       ok-text="确认"
       cancel-text="返回"
       :mask-closable="false"
@@ -2490,7 +2514,7 @@ function getPermissionCountText(permissions: string[]) {
                   v-if="!isSingleSelection"
                   :checked="
                     isManualMenuPermissionNode(node)
-                      ? isActionSelected(node.permissionExpr)
+                      ? isSelectionComplete(node.permissionExpr)
                       : isPermissionNodeSelected(
                           node.permissionExpr,
                           node.permissions,
@@ -2498,8 +2522,9 @@ function getPermissionCountText(permissions: string[]) {
                   "
                   class="permission-tree-choice"
                   :indeterminate="
-                    !isManualMenuPermissionNode(node) &&
-                    isPermissionNodeIndeterminate(
+                    isManualMenuPermissionNode(node)
+                      ? isActionSelected(node.permissionExpr) && !isSelectionComplete(node.permissionExpr)
+                      : isPermissionNodeIndeterminate(
                       node.permissionExpr,
                       node.permissions,
                     )
@@ -2530,6 +2555,11 @@ function getPermissionCountText(permissions: string[]) {
                     </Tooltip>
                     {{ node.title }}
                   </span>
+                  <LinkedResourceBadge
+                    v-if="isManualMenuPermissionNode(node)"
+                    :id="node.id"
+                    :permission-expr="node.permissionExpr"
+                  />
                   <SharedPermissionBadge
                     :permission-expr="node.permissionExpr"
                   />
@@ -2601,6 +2631,11 @@ function getPermissionCountText(permissions: string[]) {
                     />
                     {{ node.title }}
                   </span>
+                  <LinkedResourceBadge
+                    v-if="isManualMenuPermissionNode(node)"
+                    :id="node.id"
+                    :permission-expr="node.permissionExpr"
+                  />
                   <SharedPermissionBadge
                     :permission-expr="node.permissionExpr"
                   />

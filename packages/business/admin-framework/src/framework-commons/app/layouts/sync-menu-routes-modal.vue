@@ -103,9 +103,9 @@ const dimensions = computed<Pick<VxeGridProps<EditableSyncMenuItem>, 'height' | 
     },
     {
       field: 'opButtonList',
-      minWidth: tablePx(132),
+      minWidth: tablePx(182),
       slots: { default: 'pageOperations' },
-      title: '页面操作权限',
+      title: '基本权限与页面操作',
     },
     {
       field: 'remark',
@@ -345,7 +345,7 @@ watch(menuList, (data) => {
       {{ totalCount }}
       个已启用前端模块的本地页面路由，已选择
       {{ selectedCount }}
-      个。新增菜单默认启用，已有菜单保留启停状态。仅完整上传会更新菜单版本。
+      个。新增菜单默认启用，已有菜单保留启停状态。仅完整上传会更新菜单版本。已有菜单需勾选“是否覆盖”才会合并权限依赖。
     </div>
 
     <div :ref="bindGridBox" class="min-w-0">
@@ -408,7 +408,7 @@ watch(menuList, (data) => {
       </template>
       <template #pageOperations="{ row }">
         <Tooltip
-          v-if="row.opButtonList?.length"
+          v-if="row.opButtonList?.length || row.requireAuthorizations?.length"
           overlay-class-name="sync-menu-operation-tooltip"
           placement="right"
         >
@@ -417,9 +417,15 @@ watch(menuList, (data) => {
               class="sync-menu-operation-tooltip-content"
               :class="{
                 'sync-menu-operation-tooltip-content--scrollable':
-                  row.opButtonList.length > 5,
+                  (row.opButtonList?.length || 0) + (row.requireAuthorizations?.length || 0) > 5,
               }"
             >
+              <div v-if="row.requireAuthorizations?.length" class="sync-menu-operation-tooltip-item">
+                <div class="sync-menu-operation-tooltip-label">基本权限</div>
+                <div class="sync-menu-operation-tooltip-permissions">
+                  <span v-for="item in row.requireAuthorizations" :key="item">{{ item }}</span>
+                </div>
+              </div>
               <div
                 v-for="operation in row.opButtonList"
                 :key="operation.opName"
@@ -449,7 +455,7 @@ watch(menuList, (data) => {
             </div>
           </template>
           <Button size="small" type="link">
-            {{ row.opButtonList.length }} 项操作
+            <span v-if="row.requireAuthorizations?.length">基本 {{ row.requireAuthorizations.length }} · </span>{{ row.opButtonList?.length || 0 }} 项操作
           </Button>
         </Tooltip>
         <span v-else class="text-muted-foreground">—</span>

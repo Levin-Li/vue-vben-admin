@@ -18,6 +18,8 @@ import {
   oakWorkflowResources,
 } from './admin-crud';
 import * as oakBaseApi from './api';
+import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
+import scanned from './generated-menu-permissions.json';
 import { reportDataSourceService } from './api/report-data-source-service';
 import { reportSharedDatasetService } from './api/report-shared-dataset-service';
 import { pageMeta as dailyAccessStatPageMeta } from './views/daily-access-stat/config';
@@ -280,7 +282,7 @@ function createCrudBackendRouteMapping(
   };
 }
 
-export const oakBaseAdminBackendRouteMappings: ReportAwareRouteMapping[] = [
+const declaredMappings: ReportAwareRouteMapping[] = [
   {
     description: reportDesignerPageMeta.description,
     hideInMenu: true,
@@ -408,3 +410,44 @@ export const oakBaseAdminBackendRouteMappings: ReportAwareRouteMapping[] = [
     createCrudBackendRouteMapping(item),
   ),
 ];
+
+// 只对编译时定位到的服务方法读取运行时授权注解，未声明的方法不会按路径拼接权限。
+type DependencyMap = Record<string, Record<string, string[]>>;
+const apiServices = new Map<string, object[]>();
+for (const item of new Set<unknown>([
+  ...Object.values(oakBaseApi),
+  reportDataSourceService,
+  reportSharedDatasetService,
+])) {
+  if (!item || typeof item !== 'object') continue;
+  const path = getServiceMeta(item).basePath;
+  if (path) apiServices.set(path, [...(apiServices.get(path) ?? []), item]);
+}
+
+function applyScannedPermissions(mapping: ReportAwareRouteMapping): ReportAwareRouteMapping {
+  const refs = (scanned as DependencyMap)[mapping.sourceFilePath];
+  if (!refs || mapping.onlyRequireAuthenticated) return mapping;
+  const resources = (name: string) => (refs[name] ?? []).flatMap((ref) => {
+    const separator = ref.lastIndexOf('/');
+    const path = ref.slice(0, separator);
+    const method = ref.slice(separator + 1);
+    const candidates = apiServices.get(path)?.filter(item =>
+      typeof Reflect.get(item, method) === 'function');
+    return candidates?.length === 1 ? buildApiMethodPermissions(candidates[0], method) : [];
+  });
+  const basic = [...new Set([...(mapping.requireAuthorizations ?? []), ...resources('basic')])];
+  const operations = mapping.operations?.map(op => ({
+    ...op,
+    requireAuthorizations: [...new Set([
+      ...op.requireAuthorizations,
+      ...op.apiMethods.flatMap(resources),
+    ])],
+  }));
+  return {
+    ...mapping,
+    ...(basic.length ? { requireAuthorizations: basic } : {}),
+    ...(operations ? { operations } : {}),
+  };
+}
+
+export const oakBaseAdminBackendRouteMappings = declaredMappings.map(applyScannedPermissions);

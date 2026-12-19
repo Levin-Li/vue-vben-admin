@@ -1811,7 +1811,7 @@ const linkedPermissions = ['审核', '付款', '查看'].map(
   (action) => `demo:团队:成员:${action}`,
 );
 const unrelatedPermission = 'demo:团队:成员:导出';
-const linkedPermissionTree = [
+const linkedPermissionTree: import('../data-permission-types').PermissionTreeNode[] = [
   {
     id: 'linked-menus',
     name: '系统菜单',
@@ -1853,8 +1853,8 @@ const linkedPermissionTree = [
         children: [
           ...linkedPermissions.map((permissionExpr, index) => ({
             id: `linked-resource-${index}`,
-            name: ['审核', '付款', '查看'][index],
-            nodeType: 'Action',
+            name: ['审核', '付款', '查看'][index]!,
+            nodeType: 'Action' as const,
             permissionExpr,
           })),
           {
@@ -2052,4 +2052,23 @@ describe('操作权限关联资源权限', () => {
       wrapper.unmount();
     },
   );
+});
+
+it('移除操作时保留另一个已选菜单依赖的接口', async () => {
+  const sharedMenu='demo:系统数据-系统菜单:查询页:展示';
+  const shared=linkedPermissions[0]!;
+  const tree=structuredClone(linkedPermissionTree);
+  Object.assign(tree[0]!.children![0]!,{
+    permissionExpr:sharedMenu,
+    resourcePermissions:[{id:'shared',name:'审核',nodeType:'Action',permissionExpr:shared}]
+  });
+  const wrapper = mount(ResourcePermissionTreeEditor, {
+    attachTo:document.body,props:{permissionTree:tree,value:[sharedMenu,linkedOperation,...linkedPermissions]},
+  });
+  await linkedOperationCheckbox(wrapper).setValue(false);
+  const dialog=await cancellationDialog();
+  expect(dialog.text()).not.toContain('团队管理 / 审核');
+  await confirmOperationCancellation();
+  expect(new Set(await applyPermissionUpdate(wrapper))).toEqual(new Set([sharedMenu,shared]));
+  wrapper.unmount();
 });
