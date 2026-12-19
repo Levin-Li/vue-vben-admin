@@ -1,603 +1,847 @@
 <script setup lang="ts">
 import type {
-  AiModelConfigurationInput,
-  AiModelConfigurationView,
-  AiModelScope,
+  AiModelConfigurationView as Account,
+  PersonalModels,
 } from '../api/ai-model-configuration-service';
-
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-
+import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { agentProviderPreset } from '@levin/admin-framework';
-import { filterCrudLocalSelectOption } from '@levin/admin-framework/framework-commons/shared/crud-local-search';
-import { AutoComplete } from 'ant-design-vue';
-
-import { activeModelIds } from '../api/ai-browser-agent-service';
+import {
+  checkAgentModel,
+  configuredModels,
+} from '../api/ai-browser-agent-service';
 import {
   catalogUrl,
-  fetchModelIds,
   preferredChatModel,
   suggestedModels,
 } from '../api/ai-model-catalog';
-import { aiModelConfigurationService } from '../api/ai-model-configuration-service';
-import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
-
-const selectViewport = useSelectViewport();
+import { aiModelConfigurationService as api } from '../api/ai-model-configuration-service';
 
 const emit = defineEmits<{ close: []; saved: [] }>();
-const labels: Record<AiModelScope, string> = {
-  personal: '个人',
-  organization: '当前组织',
-  tenant: '当前租户',
-  platform: '平台默认',
-};
-const providers = ref<string[]>([]);
-const availableScopes = ref<AiModelScope[]>([]);
-const scope = ref<AiModelScope>('personal');
-const provider = ref('openai');
-const loaded = ref(false);
-const records = ref<AiModelConfigurationView[]>([]);
-const name = ref('');
-const baseUrl = ref('');
-const apiKey = ref('');
-const keyConfigured = ref(false);
-const defaultModel = ref('default');
-const aliases = ref<Array<{ alias: string; id: string }>>([
-  { alias: 'default', id: '' },
-]);
-const timeoutSeconds = ref(60);
-const enabled = ref(true);
-const version = ref<number>();
-const busy = ref(false);
-const message = ref('');
-let requestController = new AbortController();
-let sequence = 0;
-// 只更新未被用户编辑的新建默认行。
-let autoRow: undefined | { alias: string; id: string };
-let autoTimer: ReturnType<typeof setTimeout> | undefined;
-const remoteIds = ref<string[]>([]);
-const catalogMessage = ref('');
-const fetching = ref(false);
+const vendors = ['openai', 'deepseek', 'kimi', 'glm', 'minimax'];
+const data = ref<PersonalModels>({ version: 0, settings: [] });
 const search = ref('');
-const official = computed(() => catalogUrl(provider.value, baseUrl.value));
-const modelOptions = computed(() => {
-  const saved = records.value.find(
-    (item) => item.providerCode === provider.value,
-  );
-  const choices = new Set([
-    ...Object.values(saved?.models ?? {}),
-    ...remoteIds.value,
-    ...suggestedModels(provider.value),
-  ]);
-  return [...choices]
-    .map((value) => ({ label: value, value }))
-    .filter((item) => filterCrudLocalSelectOption(search.value, item));
-});
-let catalogRequest: AbortController | undefined;
-function clearCatalog() {
-  clearTimeout(autoTimer);
-  catalogRequest?.abort();
-  catalogRequest = undefined;
-  remoteIds.value = [];
-  fetching.value = false;
-  search.value = '';
-  catalogMessage.value = '';
-}
-watch([provider, scope, apiKey, baseUrl], clearCatalog, { flush: 'sync' });
-
-watch(
-  [loaded, provider, scope, baseUrl, apiKey, busy],
-  () => {
-    clearTimeout(autoTimer);
-    if (loaded.value && official.value && !busy.value)
-      autoTimer = setTimeout(
-        () => void refreshCatalog(),
-        apiKey.value ? 750 : 80,
-      );
-  },
-  { flush: 'post' },
+const matches = computed(() =>
+  data.value.settings.filter((item) =>
+    [
+      item.name,
+      item.providerCode,
+      ...Object.keys(item.models),
+      ...Object.values(item.models),
+    ]
+      .join(' ')
+      .toLowerCase()
+      .includes(search.value.trim().toLowerCase()),
+  ),
 );
-async function refreshCatalog() {
-  clearTimeout(autoTimer);
-  if (!loaded.value || busy.value || fetching.value || !official.value) return;
-  const controller = new AbortController();
-  catalogRequest = controller;
-  fetching.value = true;
-  catalogMessage.value = '';
-  const timer = setTimeout(() => controller.abort(), 10_000);
-  try {
-    const typed = !!apiKey.value.trim();
-    const ids = typed
-      ? await fetchModelIds(
-          provider.value,
-          baseUrl.value,
-          apiKey.value,
-          controller.signal,
-        )
-      : await activeModelIds(provider.value, baseUrl.value, controller.signal);
-    if (catalogRequest !== controller) return;
-    controller.signal.throwIfAborted();
-    if (!ids) {
-      catalogMessage.value =
-        '当前没有生效的官方网页凭证，输入 Key 后自动获取。';
-      return;
-    }
-    const choice = preferredChatModel(provider.value, ids);
-    remoteIds.value = choice
-      ? [choice, ...ids.filter((id) => id !== choice)]
-      : ids;
-    const row = aliases.value[0];
-    const select =
-      choice &&
-      row &&
-      row === autoRow &&
-      row.alias === 'default' &&
-      defaultModel.value === 'default';
-    if (select && choice && row) row.id = choice;
-    let notice = '无法确认最新兼容型号，请手动选择。';
-    if (choice) notice = select ? `已选 ${choice}` : '保留当前选择。';
-    const origin = typed ? '输入的 Key' : '当前生效的网页配置';
-    catalogMessage.value = `通过${origin}获取了 ${ids.length} 个模型。${notice}`;
-  } catch (error) {
-    if (catalogRequest === controller) {
-      const status =
-        error instanceof Error &&
-        error.message.match(/^模型目录不可用 HTTP (\d+)$/)?.[1];
-      let reason = '获取失败，请检查网络、跨域或配置';
-      if (status) reason = `目录请求失败 HTTP ${status}`;
-      if (controller.signal.aborted) reason = '获取超时';
-      catalogMessage.value = `${reason}，仍可手动输入。`;
-    }
-  } finally {
-    clearTimeout(timer);
-    if (catalogRequest === controller) fetching.value = false;
-  }
+function blank(providerCode = 'openai') {
+  const preset = agentProviderPreset(providerCode);
+  return {
+    providerCode,
+    baseUrl: preset?.baseUrl ?? '',
+    rows: [{ id: preset?.model ?? '', alias: '' }],
+    index: 0,
+    name: '',
+    enabled: true,
+    timeoutSeconds: 60,
+    makeDefault: false,
+    configId: undefined as string | undefined,
+  };
 }
-
-function clearSecret() {
-  apiKey.value = '';
-}
-function applyProvider() {
-  clearSecret();
-  const found = records.value.find(
-    (item) => item.providerCode === provider.value,
-  );
-  // 读取失败或已有配置时禁止用默认值替换服务端数据。
-  const preset =
-    loaded.value && !found ? agentProviderPreset(provider.value) : undefined;
-  name.value = found?.name ?? '';
-  baseUrl.value = found?.baseUrl ?? preset?.baseUrl ?? '';
-  keyConfigured.value = found?.keyConfigured ?? false;
-  defaultModel.value = found?.defaultModel ?? 'default';
-  const entries = Object.entries(found?.models ?? {});
-  aliases.value =
-    entries.length > 0
-      ? entries.map(([alias, id]) => ({ alias, id }))
-      : [{ alias: 'default', id: preset?.model ?? '' }];
-  autoRow = found ? undefined : aliases.value[0];
-  timeoutSeconds.value = found?.timeoutSeconds ?? 60;
-  enabled.value = found?.enabled ?? true;
-  version.value = found?.version;
-}
-
-async function loadScope() {
-  loaded.value = false;
-  requestController.abort();
-  requestController = new AbortController();
-  const current = ++sequence;
-  clearSecret();
-  busy.value = true;
-  message.value = '';
-  try {
-    const result = await aiModelConfigurationService.list(
-      scope.value,
-      requestController.signal,
-    );
-    if (current !== sequence) return;
-    if (!Array.isArray(result)) throw new Error('invalid response');
-    loaded.value = true;
-    records.value = result;
-    applyProvider();
-  } catch {
-    if (current === sequence) {
-      records.value = [];
-      applyProvider();
-      message.value = '读取配置失败，请检查当前范围和权限。';
-    }
-  } finally {
-    if (current === sequence) busy.value = false;
-  }
-}
-
-onMounted(async () => {
-  const initialSequence = sequence;
-  busy.value = true;
-  try {
-    const [result, providerResult] = await Promise.all([
-      aiModelConfigurationService.scopes(requestController.signal),
-      aiModelConfigurationService.providers(requestController.signal),
-    ]);
-    if (initialSequence !== sequence) return;
-    providers.value = Array.isArray(providerResult)
-      ? [
-          ...new Set(
-            providerResult.filter(
-              (value) =>
-                typeof value === 'string' && /^[a-z][\w-]{0,31}$/.test(value),
-            ),
-          ),
-        ]
-      : [];
-    if (providers.value.length === 0) {
-      message.value = '当前没有可用的网页供应商。';
-      return;
-    }
-    if (!providers.value.includes(provider.value))
-      provider.value = providers.value[0] ?? '';
-    availableScopes.value = Array.isArray(result)
-      ? result.filter((value) => Object.hasOwn(labels, value))
-      : [];
-    if (availableScopes.value.length === 0) {
-      message.value = '当前账号没有可维护的配置范围。';
-      return;
-    }
-    if (availableScopes.value.includes(scope.value)) {
-      await loadScope();
-    } else {
-      scope.value = availableScopes.value[0] ?? 'personal';
-    }
-  } catch {
-    if (initialSequence === sequence)
-      message.value = '读取配置范围失败，请检查登录状态和加密连接。';
-  } finally {
-    if (initialSequence === sequence) busy.value = false;
-  }
-});
-
-watch(scope, () => {
-  if (availableScopes.value.length > 0) void loadScope();
-});
-watch(provider, applyProvider);
+const form = ref(blank());
+const key = ref('');
+const replacing = ref(false);
+const saved = computed(() =>
+  data.value.settings.find((a) => a.configId === form.value.configId),
+);
+const url = computed(() => form.value.baseUrl.trim().replace(/\/+$/, ''));
+const same = computed(
+  () =>
+    saved.value &&
+    saved.value.baseUrl === url.value &&
+    saved.value.providerCode === form.value.providerCode,
+);
+const baseline = ref('');
+const dirty = computed(
+  () => !!key.value || JSON.stringify(form.value) !== baseline.value,
+);
+const catalog = ref<string[]>([]);
+const status = ref<Record<string, string>>(Object.create(null));
+const busy = ref('');
+const ready = ref(false);
+const message = ref('');
+const error = ref('');
+const life = new AbortController();
+const modal = ref<HTMLDialogElement>();
 onBeforeUnmount(() => {
-  clearCatalog();
-  sequence++;
-  loaded.value = false;
-  requestController.abort();
-  clearSecret();
+  life.abort();
+  key.value = '';
 });
-
-async function save() {
-  if (busy.value || !loaded.value) return;
-  const current = sequence;
+watch(
+  () => [form.value.configId, form.value.providerCode, url.value, key.value],
+  () => {
+    catalog.value = [];
+    status.value = Object.create(null);
+  },
+  { flush: 'sync' },
+);
+function open(item?: Account) {
+  touched.value = false;
+  const rows = Object.entries(item?.models ?? {}).map(([alias, id]) => ({
+    alias,
+    id,
+  }));
+  form.value = item
+    ? {
+        name: item.name,
+        configId: item.configId,
+        providerCode: item.providerCode,
+        baseUrl: item.baseUrl,
+        timeoutSeconds: item.timeoutSeconds,
+        enabled: item.enabled,
+        makeDefault: item.configId === data.value.defaultConfigId,
+        rows,
+        index: Math.max(
+          0,
+          rows.findIndex((row) => row.alias === item.defaultModel),
+        ),
+      }
+    : { ...blank(), makeDefault: !data.value.defaultConfigId };
+  baseline.value = JSON.stringify(form.value);
+  key.value = '';
+  replacing.value = false;
+  status.value = Object.create(null);
+  catalog.value = [];
+  message.value = '';
+  error.value = '';
+}
+function discard() {
+  return (
+    !busy.value && (!dirty.value || window.confirm('放弃当前未保存的更改？'))
+  );
+}
+function changeVendor() {
+  touched.value = false;
+  const preset = blank(form.value.providerCode);
+  Object.assign(form.value, {
+    baseUrl: preset.baseUrl,
+    rows: preset.rows,
+    index: 0,
+  });
+  key.value = '';
+}
+function duplicate() {
+  touched.value = true;
+  form.value.configId = undefined;
+  form.value.name += ' 副本';
+  form.value.makeDefault = false;
+  key.value = '';
+  status.value = Object.create(null);
+  catalog.value = [];
+  message.value = '已创建副本，请输入独立密钥后保存。';
+}
+async function run(label: string, work: () => Promise<void>) {
+  if (busy.value) return;
+  busy.value = label;
+  error.value = '';
   message.value = '';
   try {
-    const models: Record<string, string> = Object.create(null);
-    for (const row of aliases.value) {
-      const alias = row.alias.trim();
-      const id = row.id.trim();
-      if (
-        !alias ||
-        !id ||
-        alias.length > 256 ||
-        id.length > 256 ||
-        Object.hasOwn(models, alias) ||
-        ['__proto__', 'constructor', 'prototype'].includes(alias)
-      )
-        throw new Error('invalid models');
-      models[alias] = id;
-    }
-    if (
-      !Object.hasOwn(models, defaultModel.value) ||
-      !baseUrl.value.trim() ||
-      (!keyConfigured.value && !apiKey.value.trim())
-    )
-      throw new Error('missing configuration');
-    const payload: AiModelConfigurationInput = {
-      scope: scope.value,
-      providerCode: provider.value,
-      name: name.value.trim(),
-      baseUrl: baseUrl.value.trim(),
-      ...(apiKey.value ? { apiKey: apiKey.value } : {}),
-      defaultModel: defaultModel.value,
-      models,
-      timeoutSeconds: Number(timeoutSeconds.value),
-      enabled: enabled.value,
-      ...(version.value === undefined
-        ? {}
-        : { expectedVersion: version.value }),
-    };
-    busy.value = true;
-    await aiModelConfigurationService.save(payload, requestController.signal);
-    if (current !== sequence) return;
-    clearSecret();
-    emit('saved');
-    await loadScope();
-    message.value = '配置已保存。';
+    await work();
   } catch {
-    clearSecret();
-    if (current === sequence)
-      message.value =
-        '保存失败，请检查模型、地址、权限和服务端密钥保护配置后重试。';
+    error.value =
+      label +
+      '失败。' +
+      (label === '获取模型'
+        ? '请检查密钥、跨域许可或手动填写模型。'
+        : '请检查配置和网络。如有并发修改，请重新打开设置。');
   } finally {
-    if (current === sequence) busy.value = false;
+    busy.value = '';
   }
+}
+function refresh(next: PersonalModels) {
+  data.value = next;
+  search.value = '';
+  open(
+    next.saved ??
+      next.settings.find((a) => a.configId === next.defaultConfigId) ??
+      next.settings[0],
+  );
+  ready.value = true;
+}
+function load() {
+  return run('加载', async () => refresh(await api.list(life.signal)));
+}
+onMounted(() => {
+  modal.value?.showModal?.();
+  void load();
+});
+function connection() {
+  return {
+    apiKey: key.value.trim() || undefined,
+    configId: replacing.value ? undefined : form.value.configId,
+    baseUrl: url.value,
+    vendor: form.value.providerCode,
+    timeoutSeconds: form.value.timeoutSeconds,
+  };
+}
+const candidates = computed(() => [
+  ...new Set([...catalog.value, ...suggestedModels(form.value.providerCode)]),
+]);
+const touched = ref(false);
+let pending: AbortController | undefined;
+watch(
+  () => [
+    form.value.configId,
+    form.value.providerCode,
+    url.value,
+    key.value,
+    replacing.value,
+    ready.value,
+  ],
+  (_, __, cleanup) => {
+    pending?.abort();
+    if (
+      !ready.value ||
+      !catalogUrl(form.value.providerCode, url.value) ||
+      (!key.value.trim() &&
+        (!same.value || !saved.value?.enabled || replacing.value))
+    )
+      return;
+    const request = new AbortController();
+    pending = request;
+    const timer = setTimeout(async () => {
+      if (request.signal.aborted || busy.value) return;
+      try {
+        const ids = await configuredModels(
+          connection(),
+          AbortSignal.any([
+            life.signal,
+            request.signal,
+            AbortSignal.timeout(15000),
+          ]),
+        );
+        if (request.signal.aborted || busy.value) return;
+        catalog.value = ids;
+        const model = preferredChatModel(form.value.providerCode, ids);
+        const first = form.value.rows[0];
+        if (
+          !touched.value &&
+          !saved.value &&
+          first &&
+          model &&
+          first.id === agentProviderPreset(form.value.providerCode)?.model
+        )
+          first.id = model;
+      } catch {
+        if (!request.signal.aborted && !busy.value)
+          message.value = '未能获取模型目录，可手动填写或重新获取。';
+      }
+    }, 750);
+    cleanup(() => {
+      clearTimeout(timer);
+      request.abort();
+    });
+  },
+);
+function fetchCatalog() {
+  pending?.abort();
+  void run('获取模型', async () => {
+    catalog.value = await configuredModels(
+      connection(),
+      AbortSignal.any([life.signal, AbortSignal.timeout(15000)]),
+    );
+    message.value =
+      '已获取 ' + catalog.value.length + ' 个模型，请在模型 ID 输入框中选择。';
+  });
+}
+function removeRow(i: number) {
+  const f = form.value;
+  f.rows.splice(i, 1);
+  if (f.index === i) f.index = 0;
+  else if (f.index > i) f.index--;
+}
+function check() {
+  void run('检测兼容性', async () => {
+    const id = form.value.rows[form.value.index]?.id.trim();
+    if (!id) {
+      error.value = '请先填写默认模型 ID';
+      return;
+    }
+    status.value[id] = '检测中';
+    try {
+      const ok = await checkAgentModel(connection(), id, life.signal);
+      status.value[id] = ok ? '检测通过' : '格式不符';
+      message.value = ok
+        ? '默认模型通过流式回复和模拟技能调用检查。'
+        : '模型回复未符合 Web Agent 技能格式。';
+    } catch {
+      status.value[id] = '未通过';
+      error.value = '默认模型检测失败，请检查接口、密钥、跨域许可及模型输出。';
+    }
+  });
+}
+function save() {
+  const f = form.value;
+  const pairs = f.rows.map(
+    (row) => [row.alias.trim() || row.id.trim(), row.id.trim()] as const,
+  );
+  if (
+    !f.name.trim() ||
+    !pairs.length ||
+    pairs.some(
+      ([name, id]) =>
+        !id || ['__proto__', 'prototype', 'constructor'].includes(name),
+    ) ||
+    new Set(pairs.map((p) => p[0])).size !== pairs.length
+  ) {
+    error.value = '请填写配置名称和模型 ID，显示名称不能重复或使用保留字。';
+    return;
+  }
+  if ((!same.value || replacing.value) && !key.value.trim()) {
+    error.value = '请输入当前配置的密钥';
+    return;
+  }
+  void run('保存', async () => {
+    refresh(
+      await api.save(
+        {
+          configId: f.configId,
+          providerCode: f.providerCode,
+          name: f.name.trim(),
+          baseUrl: url.value,
+          timeoutSeconds: f.timeoutSeconds,
+          enabled: f.enabled,
+          makeDefault: f.enabled && f.makeDefault,
+          models: Object.fromEntries(pairs),
+          defaultModel: pairs[f.index]![0],
+          apiKey: key.value.trim() || undefined,
+          expectedVersion: data.value.version,
+        },
+        life.signal,
+      ),
+    );
+    message.value = '配置已保存';
+    emit('saved');
+  });
+}
+function remove() {
+  const item = saved.value;
+  if (
+    !item ||
+    !window.confirm(
+      '删除配置「' + item.name + '」及其密钥？已保存的会话仍会保留。',
+    )
+  )
+    return;
+  void run('删除', async () => {
+    refresh(await api.remove(item.configId, data.value.version, life.signal));
+    message.value = '配置已删除';
+    emit('saved');
+  });
 }
 </script>
 
 <template>
-  <div class="model-settings-backdrop" role="presentation">
-    <section
-      class="model-settings"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="ai-model-settings-title"
-    >
-      <header>
-        <h2 id="ai-model-settings-title">AI 模型配置</h2>
-        <button type="button" @click="emit('close')">关闭</button>
-      </header>
-      <p>
-        浏览器直接请求供应商。使用共享配置时，获准用户可在浏览器中取得对应密钥，请设置供应商额度。
-      </p>
+  <dialog
+    ref="modal"
+    aria-label="AI 模型配置"
+    @cancel.prevent="discard() && emit('close')"
+  >
+    <header>
+      <h2>AI 模型配置</h2>
+      <span>Web Agent · 个人设置</span
+      ><button
+        type="button"
+        aria-label="关闭"
+        :disabled="!!busy"
+        @click="discard() && emit('close')"
+      >
+        ×
+      </button>
+    </header>
+    <div class="body">
+      <aside>
+        <h3>
+          已保存的配置 <small>{{ data.settings.length }}</small>
+        </h3>
+        <button
+          class="primary"
+          :disabled="!!busy || !ready"
+          @click="discard() && open()"
+        >
+          ＋ 新增配置
+        </button>
+        <input
+          v-model="search"
+          type="search"
+          placeholder="搜索配置名称或模型"
+          aria-label="搜索配置"
+        />
+        <div class="accounts">
+          <button
+            v-for="a in matches"
+            :key="a.configId"
+            :disabled="!!busy"
+            class="account"
+            :aria-pressed="form.configId === a.configId"
+            @click="discard() && open(a)"
+          >
+            <b>{{ a.name }}</b
+            ><small v-if="a.configId === data.defaultConfigId">默认</small>
+            <span
+              >{{ agentProviderPreset(a.providerCode)?.name }} ·
+              {{ Object.keys(a.models).length }} 个模型</span
+            >
+            <span :class="{ ok: a.enabled }"
+              >● {{ a.enabled ? '已启用' : '已停用' }}</span
+            >
+          </button>
+          <p v-if="ready && !matches.length">
+            {{ search ? '没有匹配的配置' : '尚未保存配置' }}
+          </p>
+        </div>
+        <span>仅自己可用</span>
+      </aside>
       <form @submit.prevent="save">
-        <div class="fields">
-          <label>
-            <span>配置范围</span>
-            <select v-model="scope" :disabled="busy">
-              <option v-for="item in availableScopes" :key="item" :value="item">
-                {{ labels[item] }}
-              </option>
-            </select>
-          </label>
-          <label>
-            <span>模型供应商</span>
-            <select v-model="provider" :disabled="busy">
-              <option v-for="item in providers" :key="item" :value="item">
-                {{ agentProviderPreset(item)?.name ?? item }}
-              </option>
-            </select>
-          </label>
-          <label>
-            <span>配置名称</span>
-            <input v-model="name" maxlength="128" :disabled="busy" />
-          </label>
-          <label>
-            <span>HTTPS 接口地址</span>
+        <fieldset :disabled="!!busy || !ready">
+          <div class="bar">
+            <h3>{{ saved ? '编辑配置' : '新增配置' }}</h3>
+            <span v-if="dirty">未保存</span
+            ><label class="right">
+              <input
+                v-model="form.makeDefault"
+                :disabled="
+                  !form.enabled ||
+                  (!!saved && form.configId === data.defaultConfigId)
+                "
+                type="checkbox"
+              />
+              设为默认配置</label
+            ><label
+              ><input v-model="form.enabled" type="checkbox" role="switch" />
+              启用配置</label
+            >
+          </div>
+          <div class="fields">
+            <label
+              >配置名称<input
+                v-model="form.name"
+                required
+                maxlength="256"
+                placeholder="例如：日常助手"
+            /></label>
+            <label
+              >模型供应商<select
+                v-model="form.providerCode"
+                @change="changeVendor"
+              >
+                <option v-for="v in vendors" :key="v" :value="v">
+                  {{ agentProviderPreset(v)?.name }}
+                </option>
+              </select></label
+            >
+            <label
+              >HTTPS 接口地址<input
+                v-model="form.baseUrl"
+                type="url"
+                pattern="https://.+"
+                required
+                @input="key = ''"
+            /></label>
+            <label
+              >超时时间（秒）<input
+                v-model.number="form.timeoutSeconds"
+                type="number"
+                min="1"
+                max="120"
+                required
+            /></label>
+          </div>
+          <label>网页专用 API Key</label>
+          <div class="bar">
             <input
-              v-model="baseUrl"
-              type="url"
-              maxlength="2048"
-              required
-              :disabled="busy"
-              placeholder="https://..."
-            />
-          </label>
-          <label>
-            <span>网页专用 API Key</span>
-            <input
-              v-model="apiKey"
+              v-if="!same || replacing"
+              v-model="key"
               type="password"
               autocomplete="new-password"
-              :disabled="busy"
-              :placeholder="keyConfigured ? '已设置；留空保留' : '首次保存必填'"
-            />
-          </label>
-          <label>
-            <span>超时时间（秒）</span>
-            <input
-              v-model.number="timeoutSeconds"
-              type="number"
-              min="1"
-              max="120"
+              placeholder="请输入 API Key"
+              aria-label="API Key"
               required
-              :disabled="busy"
             />
-          </label>
-        </div>
-        <fieldset>
-          <legend>模型映射</legend>
-          <div class="catalog-tools">
+            <input
+              v-else
+              disabled
+              value="••••••••••••"
+              aria-label="已保存的密钥"
+            />
+            <button
+              v-if="same"
+              type="button"
+              @click="
+                replacing = !replacing;
+                key = '';
+              "
+            >
+              {{ replacing ? '取消更换' : '更换密钥' }}
+            </button>
+          </div>
+          <p>浏览器直连供应商。请使用限额密钥，仅向可信地址发送请求。</p>
+          <div class="bar">
+            <h3>模型管理</h3>
             <button
               type="button"
-              :disabled="busy || !loaded || fetching || !official"
-              @click="refreshCatalog"
+              class="right"
+              :disabled="!catalogUrl(form.providerCode, url)"
+              @click="fetchCatalog"
             >
-              {{ fetching ? '正在获取…' : '获取模型' }}
+              获取模型
             </button>
-            <small role="status">{{
-              catalogMessage ||
-              (!official
-                ? '自定义地址可选预置模型或手动输入。'
-                : '自动获取当前生效的网页模型，输入 Key 可刷新。')
-            }}</small>
+            <button
+              type="button"
+              @click="form.rows.push({ alias: '', id: '' })"
+            >
+              ＋ 手动添加
+            </button>
           </div>
-          <div v-for="(row, index) in aliases" :key="index" class="model-row">
+          <datalist id="personal-models">
+            <option v-for="id in candidates" :key="id" :value="id" />
+          </datalist>
+          <div class="headings grid">
+            <span>模型 ID</span><span>显示名称</span><span>Agent 兼容性</span
+            ><span>默认</span><span>操作</span>
+          </div>
+          <div v-for="(row, i) in form.rows" :key="i" class="grid">
+            <input
+              v-model="row.id"
+              @input="touched = true"
+              list="personal-models"
+              required
+              maxlength="256"
+              placeholder="供应商模型 ID"
+              aria-label="模型 ID"
+            />
             <input
               v-model="row.alias"
-              aria-label="模型别名"
-              placeholder="别名"
+              placeholder="同模型 ID"
               maxlength="256"
-              :disabled="busy"
+              aria-label="显示名称"
             />
-            <AutoComplete
-              v-bind="selectViewport.select"
-              :value="row.id"
-              @update:value="
-                autoRow = undefined;
-                row.id = typeof $event === 'string' ? $event : '';
-              "
-              class="model-picker"
-              :options="modelOptions"
-              :filter-option="false"
-              :dropdown-style="{ zIndex: 1300 }"
-              :disabled="busy"
-              allow-clear
-              @focus="search = ''"
-              @search="search = $event"
-              @select="search = ''"
-            >
-              <input
-                aria-label="供应商模型 ID"
-                placeholder="供应商模型 ID"
-                maxlength="256"
-                autocomplete="off"
-              />
-            </AutoComplete>
+            <span :class="{ ok: status[row.id.trim()] === '检测通过' }">{{
+              status[row.id.trim()] || '未检测'
+            }}</span>
+            <input
+              v-model="form.index"
+              type="radio"
+              :value="i"
+              aria-label="默认模型"
+            />
             <button
               type="button"
-              :disabled="busy || aliases.length === 1"
-              @click="aliases.splice(index, 1)"
+              class="danger"
+              :disabled="form.rows.length === 1"
+              @click="removeRow(i)"
             >
               删除
             </button>
           </div>
+        </fieldset>
+        <div class="feedback" role="status" :class="{ danger: error }">
+          {{ busy ? busy + '中…' : error || message }}
+          <button v-if="!ready && !busy" type="button" @click="load">
+            重试
+          </button>
+        </div>
+        <footer>
+          <button
+            v-if="saved"
+            class="danger"
+            type="button"
+            :disabled="!!busy"
+            @click="remove"
+          >
+            删除配置
+          </button>
           <button
             type="button"
-            :disabled="busy || aliases.length >= 100"
-            @click="aliases.push({ alias: '', id: '' })"
+            class="right"
+            title="仅检测默认模型，将向供应商发送一次测试请求，可能产生费用"
+            :disabled="!!busy || !ready"
+            @click="check"
           >
-            添加模型
+            检测兼容性
           </button>
-        </fieldset>
-        <div class="fields">
-          <label>
-            <span>默认模型别名</span>
-            <select v-model="defaultModel" :disabled="busy">
-              <option
-                v-for="row in aliases"
-                :key="row.alias"
-                :value="row.alias"
-              >
-                {{ row.alias }}
-              </option>
-            </select>
-          </label>
-          <label class="switch">
-            <input v-model="enabled" type="checkbox" :disabled="busy" />
-            <span>启用此范围的配置</span>
-          </label>
-        </div>
-        <p v-if="message" role="status">{{ message }}</p>
-        <button
-          type="submit"
-          :disabled="busy || !loaded || availableScopes.length === 0"
-        >
-          保存配置
-        </button>
+          <button
+            v-if="saved"
+            type="button"
+            :disabled="!!busy"
+            @click="duplicate"
+          >
+            另存为新配置
+          </button>
+          <button class="primary" :disabled="!!busy || !ready">
+            {{ saved ? '保存修改' : '保存配置' }}
+          </button>
+        </footer>
       </form>
-    </section>
-  </div>
+    </div>
+  </dialog>
 </template>
-
 <style scoped>
-.model-settings-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 1200;
-  display: grid;
-  place-items: center;
-  padding: 1rem;
-  background: hsl(var(--overlay));
+dialog {
+  --line: hsl(var(--border, 215 22% 88%));
+  --blue: hsl(var(--primary, 212 76% 48%));
+  --muted: hsl(var(--muted-foreground, 215 14% 44%));
+  --fill: hsl(var(--background, 0 0% 100%));
+  --soft: color-mix(in srgb, var(--blue) 4%, var(--fill));
+  margin: auto;
+  padding: 0;
+  color: hsl(var(--foreground, 220 30% 15%));
+  background: var(--fill);
+  font: inherit;
+  font-size: 0.9rem;
+  width: min(75rem, 96vw);
+  max-width: 96vw;
+  max-height: 94dvh;
+  border: 0;
+  border-radius: 1rem;
+  box-shadow: 0 1rem 5rem #0f234531;
 }
-.model-settings {
-  box-sizing: border-box;
-  width: min(47.5rem, 100%);
-  max-height: 90vh;
-  overflow: auto;
-  padding: 1.25rem;
-  border-radius: 0.75rem;
-  background: hsl(var(--background));
-  color: hsl(var(--foreground));
+dialog::backdrop {
+  background: #0b172860;
 }
-.model-settings * {
-  box-sizing: border-box;
-}
-header {
+header,
+footer,
+.bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
+  gap: 0.75rem;
+}
+header,
+footer {
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid var(--line);
+}
+header button {
+  margin-left: auto;
+  font-size: 1.4rem;
+  padding: 0 0.55rem;
+  border: 0;
+}
+h2,
+h3 {
+  margin: 0;
+  font-weight: 600;
+  font-size: 1.05rem;
 }
 h2 {
-  margin: 0;
-  font-size: 1.125rem;
+  font-size: 1.2rem;
+}
+p,
+span {
+  color: var(--muted);
+  font-size: 0.82rem;
 }
 p {
-  margin: 0.625rem 0;
-  line-height: 1.5;
+  margin: 0.5rem 0 1.5rem;
 }
-form,
-label {
+small {
+  background: color-mix(in srgb, var(--blue) 10%, var(--fill));
+  color: var(--blue);
+  padding: 0.13rem 0.48rem;
+  border-radius: 0.4rem;
+}
+.body {
   display: grid;
-  gap: 0.5rem;
+  grid-template-columns: 18rem minmax(0, 1fr);
+  height: min(45rem, calc(94dvh - 5rem));
+}
+aside,
+form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+aside {
+  padding: 1.25rem;
+  background: var(--soft);
+  gap: 1rem;
+  border-right: 1px solid var(--line);
+}
+.accounts {
+  flex: 1;
+  overflow: auto;
+}
+.account {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 1fr auto;
+  text-align: left;
+  gap: 0.55rem;
+  padding: 1rem;
+  margin-bottom: 0.7rem;
+  border-radius: 0.65rem;
+}
+.account b,
+.account span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--blue) 8%, var(--fill));
+  border-color: var(--blue);
+  color: var(--blue);
+}
+.account span:first-of-type {
+  grid-column: 1;
+}
+fieldset {
+  padding: 1.5rem;
+  flex: 1;
+  overflow: auto;
+  border: 0;
+  min-width: 0;
+  margin: 0;
 }
 .fields {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.75rem;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem 1.25rem;
+  margin: 1rem 0;
+}
+.fields label {
+  min-width: 0;
+}
+label {
+  display: block;
+  font-weight: 500;
 }
 input,
 select,
-textarea {
-  width: 100%;
+button {
+  font: inherit;
+  border: 1px solid var(--line);
+  padding: 0.5rem 0.8rem;
+  border-radius: 0.45rem;
   min-width: 0;
-  padding: 0.4375rem;
-  border: 1px solid hsl(var(--border));
-  border-radius: 0.3125rem;
-  background: transparent;
+  background: var(--fill);
   color: inherit;
+  line-height: 1.45;
 }
-fieldset {
-  margin: 0.375rem 0;
-  padding: 0.625rem;
-  border: 1px solid hsl(var(--border));
-}
-.model-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
-  gap: 0.5rem;
-  margin-bottom: 0.5rem;
-}
-.catalog-tools {
-  display: flex;
-  align-items: center;
-  gap: 0.625rem;
-  margin-bottom: 0.625rem;
-}
-.catalog-tools small {
-  color: hsl(var(--muted-foreground));
-}
-.model-picker {
+input,
+select {
   width: 100%;
-  min-width: 0;
+  accent-color: var(--blue);
 }
-.model-picker input {
-  padding-right: 2rem;
+.fields input,
+select,
+label + .bar {
+  margin-top: 0.4rem;
 }
-.switch {
-  display: flex;
-  align-items: center;
-}
-.switch input {
-  width: auto;
+input[type='radio'],
+input[type='checkbox'] {
+  width: 1rem;
+  height: 1rem;
+  vertical-align: middle;
 }
 button {
-  padding: 0.375rem 0.625rem;
-  color: hsl(var(--secondary-foreground));
-  background: hsl(var(--secondary));
-  border: 1px solid hsl(var(--border));
-  border-radius: 0.3125rem;
   cursor: pointer;
+  white-space: nowrap;
+  flex: none;
+  font-weight: 500;
 }
-button[type='submit'] {
-  color: hsl(var(--primary-foreground));
-  background: hsl(var(--primary));
+button:not(:disabled):hover,
+input:focus,
+select:focus {
+  border-color: var(--blue);
+  outline: none;
+  box-shadow: 0 0 0 0.12rem color-mix(in srgb, var(--blue) 12%, transparent);
 }
-@media (max-width: 600px) {
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.primary {
+  background: var(--blue);
+  color: white;
+  border-color: var(--blue);
+}
+.right {
+  margin-left: auto;
+}
+.grid {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 6rem 3rem 3rem;
+  gap: 0.6rem;
+  text-align: center;
+  padding: 0.62rem;
+  border-bottom: 1px solid var(--line);
+}
+.grid button {
+  border: 0;
+  padding: 0.25rem;
+}
+.headings {
+  background: var(--soft);
+  margin-top: 0.85rem;
+}
+.headings span:nth-child(-n + 2) {
+  text-align: left;
+}
+
+.feedback {
+  padding: 0.5rem 1.5rem;
+  color: var(--blue);
+  font-size: 0.85rem;
+  min-height: 1.5rem;
+}
+.danger {
+  color: #df4149;
+}
+.ok {
+  color: #139664;
+}
+footer {
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+@media (max-width: 52rem) {
+  .body {
+    display: block;
+    height: auto;
+  }
+  aside {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    gap: 0.5rem;
+  }
+  .accounts {
+    max-height: 9rem;
+    flex: auto;
+  }
   .fields {
     grid-template-columns: 1fr;
   }
-  .model-row {
-    grid-template-columns: 1fr;
+  .grid {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+  .grid input:not([type='radio']) {
+    grid-column: 1/-1;
+  }
+  .headings {
+    display: none;
+  }
+  .bar,
+  header {
+    flex-wrap: wrap;
+  }
+  .bar input[type='password'],
+  .bar input[disabled] {
+    flex: 1;
+  }
+  fieldset {
+    padding: 1rem;
   }
 }
 </style>

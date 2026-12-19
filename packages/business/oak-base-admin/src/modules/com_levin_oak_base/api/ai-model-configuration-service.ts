@@ -1,23 +1,41 @@
 import { oakBasePost } from './_module';
 
-export type AiModelScope = 'personal' | 'organization' | 'tenant' | 'platform';
+export const personalAgentPath = '/UserPersonalSetting/webAgentConfig';
 export interface AiModelConfigurationView {
-  providerCode: string; name?: string; baseUrl?: string; keyConfigured?: boolean;
-  defaultModel?: string; models?: Record<string, string>; timeoutSeconds?: number;
-  enabled?: boolean; version?: number;
+  configId: string;
+  providerCode: string;
+  name: string;
+  baseUrl: string;
+  defaultModel: string;
+  models: Record<string, string>;
+  timeoutSeconds: number;
+  enabled: boolean;
 }
-export interface AiModelConfigurationInput {
-  scope: AiModelScope; providerCode: string; name: string; baseUrl: string;
-  apiKey?: string; defaultModel: string; models: Record<string, string>;
-  timeoutSeconds: number; enabled: boolean; expectedVersion?: number;
+export interface AiModelConfigurationInput extends Omit<
+  AiModelConfigurationView,
+  'configId'
+> {
+  configId?: string;
+  apiKey?: string;
+  makeDefault: boolean;
+  expectedVersion: number;
 }
-interface Response { scopes?: AiModelScope[]; providers?: string[]; settings?: AiModelConfigurationView[]; saved?: AiModelConfigurationView }
-const call = (body: object, signal?: AbortSignal) => oakBasePost<Response>(
-  '/AiModelSetting/modelConfig', body, { signal, __sensitiveResponse: true, __silentError: true },
-);
+export interface PersonalModels {
+  defaultConfigId?: string;
+  version: number;
+  settings: AiModelConfigurationView[];
+  saved?: AiModelConfigurationView;
+}
+const call = (body: object, signal?: AbortSignal) =>
+  oakBasePost<PersonalModels>(personalAgentPath, body, {
+    signal,
+    __sensitiveResponse: true,
+    __silentError: true,
+  });
 export const aiModelConfigurationService = {
-  async scopes(signal?: AbortSignal) { return (await call({operation: 'metadata'}, signal)).scopes ?? []; },
-  async providers(signal?: AbortSignal) { return (await call({operation: 'metadata'}, signal)).providers ?? []; },
-  async list(scope: AiModelScope, signal?: AbortSignal) { return (await call({operation: 'list', scope}, signal)).settings ?? []; },
-  async save(input: AiModelConfigurationInput, signal?: AbortSignal) { return (await call({...input, operation: 'save'}, signal)).saved; },
+  list: (signal?: AbortSignal) => call({ operation: 'list' }, signal),
+  save: (input: AiModelConfigurationInput, signal?: AbortSignal) =>
+    call({ ...input, operation: 'save' }, signal),
+  remove: (configId: string, expectedVersion: number, signal?: AbortSignal) =>
+    call({ operation: 'delete', configId, expectedVersion }, signal),
 };

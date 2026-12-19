@@ -1,100 +1,82 @@
 import { flushPromises, mount } from '@vue/test-utils';
-
-import { expect, it, vi } from 'vitest';
-
+import { it, vi, expect } from 'vitest';
 import ModelConfiguration from '../components/ai-model-configuration.vue';
-
-const list = vi.hoisted(() => vi.fn());
-vi.mock('../api/ai-model-configuration-service', () => ({
-  aiModelConfigurationService: {
-    list,
-    providers: async () => [
-      'openai',
-      'deepseek',
-      'kimi',
-      'glm',
-      'minimax',
-      'other',
-    ],
-    scopes: async () => ['personal', 'tenant'],
-  },
+const api = vi.hoisted(() => ({
+  list: vi.fn(),
+  save: vi.fn(),
+  remove: vi.fn(),
 }));
-
-it('回显已保存模型，切换时清空密钥并为新范围预填默认值', async () => {
-  list
-    .mockResolvedValueOnce([
-      {
-        providerCode: 'openai',
-        baseUrl: 'https://example.test/v1',
-        models: { custom: 'saved-model' },
-        defaultModel: 'custom',
-      },
-    ])
-    .mockResolvedValueOnce([]);
-  const wrapper = mount(ModelConfiguration);
+vi.mock('../api/ai-model-configuration-service', () => ({
+  aiModelConfigurationService: api,
+}));
+vi.mock('../api/ai-browser-agent-service', () => ({
+  configuredModels: vi.fn(),
+  checkAgentModel: vi.fn(),
+}));
+const first = {
+  configId: 'web-1',
+  name: '主账号',
+  providerCode: 'openai',
+  enabled: true,
+  baseUrl: 'https://api.openai.com/v1',
+  models: { custom: 'saved-model' },
+  defaultModel: 'custom',
+  timeoutSeconds: 60,
+};
+const second = {
+  ...first,
+  configId: 'web-2',
+  name: '备用',
+  models: { custom: 'second-model' },
+};
+const data = {
+  settings: [first, second],
+  version: 4,
+  defaultConfigId: first.configId,
+};
+async function setup() {
+  api.list.mockResolvedValue(data);
+  const w = mount(ModelConfiguration);
   await flushPromises();
-  const url = () =>
-    wrapper.get<HTMLInputElement>('input[type=url]').element.value;
-  const model = () =>
-    wrapper.get<HTMLInputElement>('input[placeholder="供应商模型 ID"]').element
-      .value;
-  const [scope, provider] = wrapper.findAll('select');
-  if (!scope || !provider) throw new Error('未显示范围或供应商控件');
-  expect(url()).toBe('https://example.test/v1');
-  expect(model()).toBe('saved-model');
-  await wrapper.get('input[type=password]').setValue('fixture');
-  await provider.setValue('deepseek');
-  expect(
-    wrapper.get<HTMLInputElement>('input[type=password]').element.value,
-  ).toBe('');
-  expect(model()).toBe('deepseek-flash');
-  await provider.setValue('other');
-  expect(url()).toBe('');
-  expect(model()).toBe('');
-  await provider.setValue('openai');
-  expect(model()).toBe('saved-model');
-  await scope.setValue('tenant');
-  await flushPromises();
-  expect(url()).toBe('https://api.openai.com/v1');
-  expect(model()).toBe('gpt-6.3-astra');
-  wrapper.unmount();
-});
-
-it('切换供应商时废弃旧目录，不覆盖手动模型或保存密钥', async () => {
-  list.mockResolvedValue([]);
-  let finish: (response: Response) => void = () => {};
-  const request = vi.fn(
-    () =>
-      new Promise<Response>((resolve) => {
-        finish = resolve;
-      }),
+  return w;
+}
+it('同厂商配置独立，切换和另存均不回填密钥', async () => {
+  const w = await setup();
+  expect(w.findAll('.account')).toHaveLength(2);
+  await w.findAll('.account')[1]!.trigger('click');
+  expect(w.get<HTMLInputElement>('[aria-label="模型 ID"]').element.value).toBe(
+    'second-model',
   );
-  vi.stubGlobal('fetch', request);
-  const wrapper = mount(ModelConfiguration);
-  try {
-    await flushPromises();
-    const button = wrapper
-      .findAll('button')
-      .find((item) => item.text() === '获取模型');
-    const provider = wrapper.findAll('select')[1];
-    if (!button || !provider) throw new Error('缺少目录控件');
-    await wrapper.get('input[type=password]').setValue('fixture');
-    expect(request).not.toHaveBeenCalled();
-    await button.trigger('click');
-    expect(request).toHaveBeenCalledTimes(1);
-    await provider.setValue('kimi');
-    finish(Response.json({ data: [{ id: 'late-model' }] }));
-    await flushPromises();
-    expect(wrapper.text()).not.toContain('已获取');
-    expect(
-      wrapper.get<HTMLInputElement>('input[placeholder="供应商模型 ID"]')
-        .element.value,
-    ).toBe('kimi-k3.1-pro');
-    expect(
-      wrapper.get<HTMLInputElement>('input[type=password]').element.value,
-    ).toBe('');
-  } finally {
-    wrapper.unmount();
-    vi.unstubAllGlobals();
-  }
+  await w
+    .findAll('button')
+    .find((b) => b.text() === '另存为新配置')!
+    .trigger('click');
+  const key = w.get<HTMLInputElement>('input[type=password]');
+  expect(key.element.value).toBe('');
+  await key.setValue('test-secret');
+  await w.get('select').setValue('deepseek');
+  expect(key.element.value).toBe('');
+  expect(w.get<HTMLInputElement>('input[type=url]').element.value).toBe(
+    'https://api.deepseek.com',
+  );
+  w.unmount();
+});
+it('更新当前账号保留密钥并使用整条设置版本，地址变化禁止沿用', async () => {
+  const w = await setup();
+  api.save.mockResolvedValue({ ...data, saved: first });
+  await w.get('form').trigger('submit');
+  await flushPromises();
+  expect(api.save).toHaveBeenCalledWith(
+    expect.objectContaining({
+      configId: 'web-1',
+      expectedVersion: 4,
+      apiKey: undefined,
+    }),
+    expect.anything(),
+  );
+  await w.get('input[type=url]').setValue('https://other.test');
+  await w.get('form').trigger('submit');
+  expect(api.save).toHaveBeenCalledTimes(1);
+  expect(w.text()).toContain('请输入当前配置的密钥');
+  w.unmount();
 });

@@ -31,7 +31,7 @@ it.each(['停止', '超时'])(
         baseUrl: 'https://api.deepseek.com/v1',
         defaultModelAlias: 'default',
         modelAliases: [{ alias: 'default', providerModelId: 'test-model' }],
-        providerCode: 'deepseek',
+        vendor: 'deepseek', providerCode: 'deepseek',
         providerName: 'DeepSeek',
         timeoutSeconds: 1,
       },

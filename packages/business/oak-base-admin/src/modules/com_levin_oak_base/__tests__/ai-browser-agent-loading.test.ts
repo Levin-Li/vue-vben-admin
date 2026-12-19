@@ -25,7 +25,7 @@ it('同步个人会话不下载模型客户端也不指定归属', async () => {
   state.get.mockResolvedValue({ history });
   const signal = new AbortController().signal;
   expect(await oakBrowserAgentTransport.history!(history, signal)).toEqual(history);
-  expect(state.get).toHaveBeenLastCalledWith('/AiModelSetting/modelConfig',
+  expect(state.get).toHaveBeenLastCalledWith('/UserPersonalSetting/webAgentConfig',
     { operation: 'history', history }, {signal, __silentError: true, __sensitiveResponse: true});
   expect(state.loaded).toBe(0);
 });

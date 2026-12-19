@@ -4991,7 +4991,7 @@
       "controllerClass": null,
       "method": "history",
       "action": null,
-      "line": 82,
+      "line": 89,
       "parameters": [
         {
           "name": "history",
@@ -5015,7 +5015,7 @@
       "controllerClass": null,
       "method": "listProviders",
       "action": null,
-      "line": 90,
+      "line": 102,
       "parameters": [
         {
           "name": "signal",
@@ -5034,7 +5034,7 @@
       "controllerClass": null,
       "method": "chat",
       "action": null,
-      "line": 99,
+      "line": 116,
       "parameters": [
         {
           "name": "messages",
@@ -5071,17 +5071,41 @@
       "owner": null,
       "title": null,
       "controllerClass": null,
-      "method": "activeModelIds",
+      "method": "configuredModels",
       "action": null,
-      "line": 291,
+      "line": 345,
       "parameters": [
         {
-          "name": "provider",
-          "type": "string",
+          "name": "input",
+          "type": "Connection",
           "optional": false
         },
         {
-          "name": "baseUrl",
+          "name": "signal",
+          "type": "AbortSignal",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": false,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/ai-browser-agent-service.ts",
+      "owner": null,
+      "title": null,
+      "controllerClass": null,
+      "method": "checkAgentModel",
+      "action": null,
+      "line": 352,
+      "parameters": [
+        {
+          "name": "input",
+          "type": "Connection",
+          "optional": false
+        },
+        {
+          "name": "model",
           "type": "string",
           "optional": false
         },
@@ -5201,53 +5225,10 @@
       "owner": "aiModelConfigurationService",
       "title": null,
       "controllerClass": null,
-      "method": "scopes",
-      "action": null,
-      "line": 19,
-      "parameters": [
-        {
-          "name": "signal",
-          "type": "AbortSignal",
-          "optional": true
-        }
-      ],
-      "permissionMetadata": false,
-      "dynamic": false,
-      "executable": false
-    },
-    {
-      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/ai-model-configuration-service.ts",
-      "owner": "aiModelConfigurationService",
-      "title": null,
-      "controllerClass": null,
-      "method": "providers",
-      "action": null,
-      "line": 20,
-      "parameters": [
-        {
-          "name": "signal",
-          "type": "AbortSignal",
-          "optional": true
-        }
-      ],
-      "permissionMetadata": false,
-      "dynamic": false,
-      "executable": false
-    },
-    {
-      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/ai-model-configuration-service.ts",
-      "owner": "aiModelConfigurationService",
-      "title": null,
-      "controllerClass": null,
       "method": "list",
       "action": null,
-      "line": 21,
+      "line": 36,
       "parameters": [
-        {
-          "name": "scope",
-          "type": "AiModelScope",
-          "optional": false
-        },
         {
           "name": "signal",
           "type": "AbortSignal",
@@ -5265,11 +5246,40 @@
       "controllerClass": null,
       "method": "save",
       "action": null,
-      "line": 22,
+      "line": 37,
       "parameters": [
         {
           "name": "input",
           "type": "AiModelConfigurationInput",
+          "optional": false
+        },
+        {
+          "name": "signal",
+          "type": "AbortSignal",
+          "optional": true
+        }
+      ],
+      "permissionMetadata": false,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/ai-model-configuration-service.ts",
+      "owner": "aiModelConfigurationService",
+      "title": null,
+      "controllerClass": null,
+      "method": "remove",
+      "action": null,
+      "line": 39,
+      "parameters": [
+        {
+          "name": "configId",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "expectedVersion",
+          "type": "number",
           "optional": false
         },
         {

@@ -15,7 +15,7 @@ it('运行时加载失败仅影响当前模型调用且不泄露内部详情', a
       baseUrl: 'https://api.deepseek.com/v1',
       defaultModelAlias: 'default',
       modelAliases: [{ alias: 'default', providerModelId: 'test-model' }],
-      providerCode: 'deepseek',
+      vendor: 'deepseek', providerCode: 'deepseek',
       providerName: 'DeepSeek',
       timeoutSeconds: 1,
     },

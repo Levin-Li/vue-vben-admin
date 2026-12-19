@@ -2,11 +2,15 @@ import process from 'node:process';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { oakBrowserAgentTransport } from '../api/ai-browser-agent-service';
+import {
+  checkAgentModel,
+  oakBrowserAgentTransport,
+} from '../api/ai-browser-agent-service';
 
 const mocks = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('../api/_module', () => ({ oakBasePost: mocks.get }));
 const config = {
+  vendor: 'deepseek',
   providerCode: 'deepseek',
   providerName: 'DeepSeek',
   baseUrl: 'https://api.deepseek.com/v1/',
@@ -106,11 +110,15 @@ describe('网页 Agent 直连模型', () => {
     expect(await oakBrowserAgentTransport.chat(messages, 'deepseek')).toBe(
       '测试回复',
     );
-    expect(mocks.get).toHaveBeenCalledWith('/AiModelSetting/modelConfig', { operation: 'resolve' }, {
-      signal: undefined,
-      __silentError: true,
-      __sensitiveResponse: true,
-    });
+    expect(mocks.get).toHaveBeenCalledWith(
+      '/UserPersonalSetting/webAgentConfig',
+      { operation: 'resolve', configId: 'deepseek' },
+      {
+        signal: undefined,
+        __silentError: true,
+        __sensitiveResponse: true,
+      },
+    );
     expect(mocks.get).toHaveBeenCalledTimes(1);
     const [url, request] = fetchMock.mock.calls[0] ?? [];
     expect(url).toBe('https://api.deepseek.com/v1/chat/completions');
@@ -138,7 +146,10 @@ describe('网页 Agent 直连模型', () => {
   });
   it('目录不含凭证且逐次读取配置并排除 Claude Code', async () => {
     mocks.get.mockResolvedValue(
-      directory([config, { ...config, providerCode: 'claude-code' }]),
+      directory([
+        config,
+        { ...config, vendor: 'claude-code', providerCode: 'claude-code' },
+      ]),
     );
     expect(await oakBrowserAgentTransport.listProviders()).toEqual([
       {
@@ -158,7 +169,9 @@ describe('网页 Agent 直连模型', () => {
   it.each(['openai', 'glm', 'kimi', 'minimax'])(
     '兼容 %s 模型协议',
     async (providerCode) => {
-      mocks.get.mockResolvedValue(directory([{ ...config, providerCode }]));
+      mocks.get.mockResolvedValue(
+        directory([{ ...config, vendor: providerCode, providerCode }]),
+      );
       await oakBrowserAgentTransport.chat(messages, providerCode);
       expect(
         JSON.parse(fetchMock.mock.calls[0]?.[1].body || '{}'),
@@ -224,7 +237,9 @@ describe('网页 Agent 直连模型', () => {
     await cancelCall;
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(
-      mocks.get.mock.calls.every(([path]) => path.endsWith('/AiModelSetting/modelConfig')),
+      mocks.get.mock.calls.every(([path]) =>
+        path.endsWith('/UserPersonalSetting/webAgentConfig'),
+      ),
     ).toBe(true);
   });
   it('配置读取期间范围失效不会发送旧凭证', async () => {
@@ -346,15 +361,108 @@ describe('网页 Agent 直连模型', () => {
   });
 });
 
-it('只按当前供应商的已选别名发送，映射变化后拒绝回退',async()=>{
-  const choice={providerCode:'deepseek',alias:'推理',modelId:'reason-model'};
-  const provider={...config,modelAliases:[...config.modelAliases,{alias:choice.alias,providerModelId:choice.modelId}]};
+it('只按当前供应商的已选别名发送，映射变化后拒绝回退', async () => {
+  const choice = {
+    providerCode: 'deepseek',
+    alias: '推理',
+    modelId: 'reason-model',
+  };
+  const provider = {
+    ...config,
+    modelAliases: [
+      ...config.modelAliases,
+      { alias: choice.alias, providerModelId: choice.modelId },
+    ],
+  };
   mocks.get.mockResolvedValue(directory([provider]));
-  await oakBrowserAgentTransport.chat(messages,'deepseek',undefined,undefined,choice);
-  expect(JSON.parse(fetchMock.mock.calls[0]?.[1].body).model).toBe('reason-model');
-  mocks.get.mockResolvedValue(directory([{...provider,modelAliases:[...config.modelAliases,{alias:choice.alias,providerModelId:'other-model'}]}]));
-  await expect(oakBrowserAgentTransport.chat(messages,'deepseek',undefined,undefined,choice)).rejects.toThrow('重新选择');
-  await expect(oakBrowserAgentTransport.chat(messages,'deepseek',undefined,undefined,{...choice,alias:'未授权'})).rejects.toThrow('重新选择');
-  await expect(oakBrowserAgentTransport.chat(messages,'deepseek',undefined,undefined,{...choice,providerCode:'openai'})).rejects.toThrow('重新选择');
+  await oakBrowserAgentTransport.chat(
+    messages,
+    'deepseek',
+    undefined,
+    undefined,
+    choice,
+  );
+  expect(JSON.parse(fetchMock.mock.calls[0]?.[1].body).model).toBe(
+    'reason-model',
+  );
+  mocks.get.mockResolvedValue(
+    directory([
+      {
+        ...provider,
+        modelAliases: [
+          ...config.modelAliases,
+          { alias: choice.alias, providerModelId: 'other-model' },
+        ],
+      },
+    ]),
+  );
+  await expect(
+    oakBrowserAgentTransport.chat(
+      messages,
+      'deepseek',
+      undefined,
+      undefined,
+      choice,
+    ),
+  ).rejects.toThrow('重新选择');
+  await expect(
+    oakBrowserAgentTransport.chat(messages, 'deepseek', undefined, undefined, {
+      ...choice,
+      alias: '未授权',
+    }),
+  ).rejects.toThrow('重新选择');
+  await expect(
+    oakBrowserAgentTransport.chat(messages, 'deepseek', undefined, undefined, {
+      ...choice,
+      providerCode: 'openai',
+    }),
+  ).rejects.toThrow('重新选择');
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+it('指定账号仅解析该账号且兼容性检测不调用业务技能', async () => {
+  const configId = 'web-00000000-0000-0000-0000-000000000001';
+  mocks.get.mockResolvedValue(
+    directory([
+      {
+        ...config,
+        providerCode: configId,
+        baseUrl: 'https://api.deepseek.com',
+      },
+    ]),
+  );
+  const content = JSON.stringify({
+    type: 'skill_call',
+    skill: 'demo.echo',
+    arguments: { text: 'agent-check' },
+  });
+  const chunk = {
+    id: 'x',
+    object: 'chat.completion.chunk',
+    created: 1,
+    model: 'test',
+    choices: [{ index: 0, delta: { content }, finish_reason: 'stop' }],
+  };
+  fetchMock.mockResolvedValue(
+    new Response('data: ' + JSON.stringify(chunk) + '\n\ndata: [DONE]\n\n', {
+      headers: { 'Content-Type': 'text/event-stream' },
+    }),
+  );
+  const ok = await checkAgentModel(
+    {
+      configId,
+      vendor: 'deepseek',
+      baseUrl: 'https://api.deepseek.com',
+      timeoutSeconds: 30,
+    },
+    'test',
+    new AbortController().signal,
+  );
+  expect(ok).toBe(true);
+  expect(mocks.get).toHaveBeenCalledWith(
+    '/UserPersonalSetting/webAgentConfig',
+    { operation: 'resolve', configId },
+    expect.anything(),
+  );
   expect(fetchMock).toHaveBeenCalledTimes(1);
 });

@@ -50,7 +50,7 @@ describe('uRL ACL 前端加密协议', () => {
   });
 
   it('AI 模型配置接口使用既有主动加密且不扩大到其他路径', () => {
-    expect(isClientCryptoPath('/com.levin.oak.base/V1/api/AiModelSetting/modelConfig')).toBe(true);
+    expect(isClientCryptoPath('/com.levin.oak.base/V1/api/UserPersonalSetting/webAgentConfig')).toBe(true);
     expect(isClientCryptoPath('/com.levin.oak.base/V1/api/AiModelSetting/list')).toBe(false);
   });
 

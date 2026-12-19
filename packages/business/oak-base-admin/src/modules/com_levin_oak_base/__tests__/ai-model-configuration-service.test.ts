@@ -4,21 +4,19 @@ import { aiModelConfigurationService } from '../api/ai-model-configuration-servi
 
 const post = vi.hoisted(() => vi.fn());
 vi.mock('../api/_module', () => ({ oakBasePost: post }));
-
 beforeEach(() => post.mockReset());
-it('配置维护和读取都使用受保护的业务方法', async () => {
-  post.mockResolvedValueOnce({ scopes: ['personal'] });
-  expect(await aiModelConfigurationService.scopes()).toEqual(['personal']);
+it('仅使用本人加密接口，不发送身份或范围', async () => {
+  post.mockResolvedValue({ settings: [], version: 3 });
+  await aiModelConfigurationService.list();
+  await aiModelConfigurationService.remove('web-1', 3);
   expect(post).toHaveBeenCalledWith(
-    '/AiModelSetting/modelConfig',
-    { operation: 'metadata' },
+    '/UserPersonalSetting/webAgentConfig',
+    { operation: 'list' },
     expect.objectContaining({ __sensitiveResponse: true }),
   );
-  post.mockResolvedValueOnce({ settings: [] });
-  expect(await aiModelConfigurationService.list('personal')).toEqual([]);
   expect(post).toHaveBeenLastCalledWith(
-    '/AiModelSetting/modelConfig',
-    { operation: 'list', scope: 'personal' },
-    expect.any(Object),
+    '/UserPersonalSetting/webAgentConfig',
+    { operation: 'delete', configId: 'web-1', expectedVersion: 3 },
+    expect.objectContaining({ __sensitiveResponse: true }),
   );
 });

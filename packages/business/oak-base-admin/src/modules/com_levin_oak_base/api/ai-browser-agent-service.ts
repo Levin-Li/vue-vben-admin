@@ -1,6 +1,6 @@
 import type { AgentModelTransport } from '@levin/admin-framework';
 
-import { catalogUrl,fetchModelIds } from './ai-model-catalog';
+import { personalAgentPath } from './ai-model-configuration-service';
 import { oakBasePost } from './_module';
 import { defineAsyncComponent } from 'vue';
 
@@ -11,6 +11,7 @@ interface BrowserProviderConfig {
   modelAliases: Array<{ alias: string; providerModelId: string }>;
   providerCode: string;
   providerName: string;
+  vendor: string;
   timeoutSeconds: number;
 }
 
@@ -38,12 +39,18 @@ async function loadBrowserRuntime(signal: AbortSignal) {
 
 // 配置只在当前调用栈内使用；不写入状态、存储、日志或模型消息。
 // 对应现有网页模型配置入口；凭证只在当前调用栈使用。
-async function loadConfigs(signal?: AbortSignal) {
+async function loadConfigs(
+  signal?: AbortSignal,
+  operation = 'directory',
+  configId?: string,
+) {
   signal?.throwIfAborted();
   try {
-    const result = await oakBasePost<{ directory?: { providers?: BrowserProviderConfig[] } }>(
-      '/AiModelSetting/modelConfig',
-      { operation: 'resolve' },
+    const result = await oakBasePost<{
+      directory?: { providers?: BrowserProviderConfig[] };
+    }>(
+      personalAgentPath,
+      { operation, ...(configId ? { configId } : {}) },
       {
         signal,
         __silentError: true,
@@ -53,7 +60,7 @@ async function loadConfigs(signal?: AbortSignal) {
     signal?.throwIfAborted();
     const configs = result?.directory?.providers;
     if (!Array.isArray(configs)) throw new Error('网页模型响应无效');
-    return configs.filter((config) => PROVIDERS.has(config?.providerCode));
+    return configs.filter((config) => PROVIDERS.has(config?.vendor));
   } catch {
     throw new Error(
       signal?.aborted ? '当前会话已失效' : '网页模型配置读取失败',
@@ -80,24 +87,34 @@ function completionUrl(baseUrl: string) {
 
 export const oakBrowserAgentTransport: AgentModelTransport = {
   async history(history, signal) {
-    const result = await oakBasePost<{history: Awaited<ReturnType<NonNullable<AgentModelTransport['history']>>>}>(
-      '/AiModelSetting/modelConfig', {operation: 'history', history},
-      {signal, __silentError: true, __sensitiveResponse: true},
+    const result = await oakBasePost<{
+      history: Awaited<ReturnType<NonNullable<AgentModelTransport['history']>>>;
+    }>(
+      personalAgentPath,
+      { operation: 'history', history },
+      { signal, __silentError: true, __sensitiveResponse: true },
     );
     return result.history;
   },
-  configurationComponent: defineAsyncComponent(() => import('../components/ai-model-configuration.vue')),
+  configurationComponent: defineAsyncComponent(
+    () => import('../components/ai-model-configuration.vue'),
+  ),
   async listProviders(signal) {
     const configs = await loadConfigs(signal);
-    return configs.map(({ providerCode, providerName, modelAliases, defaultModelAlias }) => ({
-      providerCode,
-      providerName,
-      defaultModelAlias,
-      modelAliases: modelAliases.map(({alias,providerModelId})=>({alias,providerModelId})),
-    }));
+    return configs.map(
+      ({ providerCode, providerName, modelAliases, defaultModelAlias }) => ({
+        providerCode,
+        providerName,
+        defaultModelAlias,
+        modelAliases: modelAliases.map(({ alias, providerModelId }) => ({
+          alias,
+          providerModelId,
+        })),
+      }),
+    );
   },
   async chat(messages, providerCode, signal, onText, choice) {
-    const configs = await loadConfigs(signal);
+    const configs = await loadConfigs(signal, 'resolve', providerCode);
     // “系统默认”只在当前授权目录中选择首项，显式失效的供应商不能自动替换。
     const config = providerCode
       ? configs.find((item) => item.providerCode === providerCode)
@@ -111,187 +128,250 @@ export const oakBrowserAgentTransport: AgentModelTransport = {
     }
     // 会话标识不是访问凭证。每次请求只使用当前授权目录中准确匹配的实际 ID。
     const model = config.modelAliases.find(
-      ({ alias }) => alias === (choice ? choice.alias : config.defaultModelAlias),
+      ({ alias }) =>
+        alias === (choice ? choice.alias : config.defaultModelAlias),
     )?.providerModelId;
-    if (choice && (!model || choice.providerCode !== config.providerCode || choice.modelId !== model || (!providerCode && choice.alias !== config.defaultModelAlias))) {
+    if (
+      choice &&
+      (!model ||
+        choice.providerCode !== config.providerCode ||
+        choice.modelId !== model ||
+        (!providerCode && choice.alias !== config.defaultModelAlias))
+    ) {
       throw new Error('所选模型已失效或映射已变化，请刷新并重新选择模型');
     }
     if (!model || !config.apiKey || /[\r\n]/.test(config.apiKey)) {
       throw new Error('网页模型配置不完整');
     }
-    const controller = new AbortController();
-    const onAbort = () => controller.abort();
-    signal?.addEventListener('abort', onAbort, { once: true });
-    const seconds = Math.max(1, Math.min(180, config.timeoutSeconds || 60));
-    const timeout = setTimeout(onAbort, seconds * 1000);
-    try {
-      signal?.throwIfAborted();
-      const url = completionUrl(config.baseUrl);
-      // 仅在合法模型调用时加载包内浏览器产物，目录读取和模块初始化不加载 SDK。
-      const { createOpenAICompatible, streamText, wrapLanguageModel } =
-        await loadBrowserRuntime(controller.signal);
-      controller.signal.throwIfAborted();
-      // 模型与供应商均显式指定，SDK 只负责协议生成和解析，不启用 Gateway。
-      const provider = createOpenAICompatible({
-        name: config.providerCode,
-        baseURL: url.slice(0, -'/chat/completions'.length),
-        apiKey: config.apiKey,
-        transformRequestBody: (body) => {
-          // 供应商只允许使用既有输出上限参数，不接受模型指定任意请求扩展。
-          const { max_tokens: maxTokens, ...rest } = body;
-          return {
-            ...rest,
-            stream: true,
-            ...(config.providerCode === 'deepseek'
-              ? { max_tokens: maxTokens, reasoning_effort: 'none' }
-              : { max_completion_tokens: maxTokens }),
-          };
-        },
-        fetch: async (input, init) => {
-          // 即使 SDK 改变调用方式，也只能访问本次配置的唯一端点和 POST 方法。
-          if (String(input) !== url || init?.method !== 'POST') {
-            throw new Error('网页模型端点不匹配');
-          }
-          const body = init.body;
-          if (
-            typeof body !== 'string' ||
-            new TextEncoder().encode(body).byteLength > MAX_REQUEST_BYTES
-          ) {
-            throw new Error('请求超过大小限制');
-          }
-          controller.signal.throwIfAborted();
-          const response = await fetch(url, {
-            method: 'POST',
-            mode: 'cors',
-            credentials: 'omit',
-            redirect: 'error',
-            cache: 'no-store',
-            referrerPolicy: 'no-referrer',
-            headers: {
-              Authorization: `Bearer ${config.apiKey}`,
-              'Content-Type': 'application/json',
-            },
-            body,
-            signal: controller.signal,
-          });
-          if (!response.ok || response.redirected) {
-            await response.body?.cancel().catch(() => undefined);
-            throw new Error('网页模型响应无效');
-          }
-          if (
-            Number(response.headers.get('content-length')) > MAX_RESPONSE_BYTES
-          ) {
-            await response.body?.cancel().catch(() => undefined);
-            throw new Error('模型回复超过大小限制');
-          }
-          // SDK 直接消费响应流；解压后的字节仍须在每个分片上限流。
-          if (!response.body) throw new Error('模型未返回有效回复');
-          let total = 0;
-          const bounded = response.body.pipeThrough(
-            new TransformStream({
-              transform(chunk, stream) {
-                total += chunk.byteLength;
-                if (total > MAX_RESPONSE_BYTES)
-                  throw new Error('模型回复超过大小限制');
-                stream.enqueue(chunk);
-              },
-            }),
-            { signal: controller.signal },
-          );
-          return new Response(bounded, {
-            status: response.status,
-            headers: response.headers,
-          });
-        },
-      });
-
-      // 局部屏蔽供应商警告正文，避免 SDK 默认日志泄露敏感配置，不改全局日志器。
-      const languageModel = wrapLanguageModel({
-        model: provider.chatModel(model),
-        middleware: {
-          specificationVersion: 'v4',
-          wrapGenerate: async ({ doGenerate }) => ({
-            ...(await doGenerate()),
-            warnings: [],
-          }),
-        },
-      });
-      const result = streamText({
-        model: languageModel,
-        messages: messages.map(({ content, role }) => {
-          // 角色只能来自平台会话类型；保留可信系统消息在循环中的原始顺序。
-          const normalizedRole = role.toLowerCase();
-          if (
-            normalizedRole !== 'assistant' &&
-            normalizedRole !== 'system' &&
-            normalizedRole !== 'user'
-          ) {
-            throw new Error('消息角色无效');
-          }
-          return { content, role: normalizedRole };
-        }),
-        allowSystemInMessages: true,
-        maxOutputTokens: 4096,
-        maxRetries: 0,
-        onError: () => {
-          /* 不记录供应商错误，外层统一脱敏。 */
-        },
-        abortSignal: controller.signal,
-        telemetry: {
-          isEnabled: false,
-          recordInputs: false,
-          recordOutputs: false,
-        },
-      });
-      controller.signal.throwIfAborted();
-      let raw = '';
-      let visible = '';
-      let pending = '';
-      for await (const chunk of result.textStream) {
-        controller.signal.throwIfAborted();
-        raw += chunk;
-        if (raw.length > 24_000) throw new Error('模型回复超过大小限制');
-        pending += chunk;
-        let match = pending.indexOf(config.apiKey);
-        while (match !== -1) {
-          visible += `${pending.slice(0, match)}[凭证已隐藏]`;
-          pending = pending.slice(match + config.apiKey.length);
-          match = pending.indexOf(config.apiKey);
-        }
-        let keep = Math.min(config.apiKey.length - 1, pending.length);
-        while (keep > 0 && !config.apiKey.startsWith(pending.slice(-keep)))
-          keep--;
-        visible += pending.slice(0, pending.length - keep);
-        pending = keep ? pending.slice(-keep) : '';
-        onText?.(visible);
-      }
-      const finishReason = await result.finishReason;
-      if (finishReason === 'error' || finishReason === 'other') {
-        throw new Error('模型流未正常完成');
-      }
-      const answer = (visible + pending).replaceAll(
-        config.apiKey,
-        '[凭证已隐藏]',
-      );
-      onText?.(answer);
-      if (!answer.trim()) throw new Error('网页模型响应无效');
-      return answer.replaceAll(config.apiKey, '[凭证已隐藏]');
-    } catch {
-      if (signal?.aborted) throw new Error('当前会话已失效');
-      if (controller.signal.aborted) throw new Error('网页模型请求超时');
-      throw new Error('网页模型请求失败，请检查浏览器跨域许可、端点和凭证配置');
-    } finally {
-      clearTimeout(timeout);
-      signal?.removeEventListener('abort', onAbort);
-    }
+    return streamChat(config, model, messages, signal, onText);
   },
 };
 
-// 只使用当前用户实际生效的网页配置。密钥不返回组件，也不从管理列表还原。
-export async function activeModelIds(provider:string,baseUrl:string,signal:AbortSignal) {
- const url=catalogUrl(provider,baseUrl);
- if(!url)return;
- const active=(await loadConfigs(signal)).find(c=>c.providerCode===provider && catalogUrl(provider,c.baseUrl)===url);
- if(!active?.apiKey || signal.aborted)return;
- return fetchModelIds(provider,baseUrl,active.apiKey,signal);
+async function streamChat(
+  config: Pick<
+    BrowserProviderConfig,
+    'apiKey' | 'baseUrl' | 'vendor' | 'timeoutSeconds'
+  >,
+  model: string,
+  messages: Parameters<AgentModelTransport['chat']>[0],
+  signal?: AbortSignal,
+  onText?: (text: string) => void,
+) {
+  const controller = new AbortController();
+  const onAbort = () => controller.abort();
+  signal?.addEventListener('abort', onAbort, { once: true });
+  const seconds = Math.max(1, Math.min(180, config.timeoutSeconds || 60));
+  const timeout = setTimeout(onAbort, seconds * 1000);
+  try {
+    signal?.throwIfAborted();
+    const url = completionUrl(config.baseUrl);
+    // 仅在合法模型调用时加载包内浏览器产物，目录读取和模块初始化不加载 SDK。
+    const { createOpenAICompatible, streamText, wrapLanguageModel } =
+      await loadBrowserRuntime(controller.signal);
+    controller.signal.throwIfAborted();
+    // 模型与供应商均显式指定，SDK 只负责协议生成和解析，不启用 Gateway。
+    const provider = createOpenAICompatible({
+      name: config.vendor,
+      baseURL: url.slice(0, -'/chat/completions'.length),
+      apiKey: config.apiKey,
+      transformRequestBody: (body) => {
+        // 供应商只允许使用既有输出上限参数，不接受模型指定任意请求扩展。
+        const { max_tokens: maxTokens, ...rest } = body;
+        return {
+          ...rest,
+          stream: true,
+          ...(config.vendor === 'deepseek'
+            ? { max_tokens: maxTokens, reasoning_effort: 'none' }
+            : { max_completion_tokens: maxTokens }),
+        };
+      },
+      fetch: async (input, init) => {
+        // 即使 SDK 改变调用方式，也只能访问本次配置的唯一端点和 POST 方法。
+        if (String(input) !== url || init?.method !== 'POST') {
+          throw new Error('网页模型端点不匹配');
+        }
+        const body = init.body;
+        if (
+          typeof body !== 'string' ||
+          new TextEncoder().encode(body).byteLength > MAX_REQUEST_BYTES
+        ) {
+          throw new Error('请求超过大小限制');
+        }
+        controller.signal.throwIfAborted();
+        const response = await fetch(url, {
+          method: 'POST',
+          mode: 'cors',
+          credentials: 'omit',
+          redirect: 'error',
+          cache: 'no-store',
+          referrerPolicy: 'no-referrer',
+          headers: {
+            Authorization: `Bearer ${config.apiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body,
+          signal: controller.signal,
+        });
+        if (!response.ok || response.redirected) {
+          await response.body?.cancel().catch(() => undefined);
+          throw new Error('网页模型响应无效');
+        }
+        if (
+          Number(response.headers.get('content-length')) > MAX_RESPONSE_BYTES
+        ) {
+          await response.body?.cancel().catch(() => undefined);
+          throw new Error('模型回复超过大小限制');
+        }
+        // SDK 直接消费响应流；解压后的字节仍须在每个分片上限流。
+        if (!response.body) throw new Error('模型未返回有效回复');
+        let total = 0;
+        const bounded = response.body.pipeThrough(
+          new TransformStream({
+            transform(chunk, stream) {
+              total += chunk.byteLength;
+              if (total > MAX_RESPONSE_BYTES)
+                throw new Error('模型回复超过大小限制');
+              stream.enqueue(chunk);
+            },
+          }),
+          { signal: controller.signal },
+        );
+        return new Response(bounded, {
+          status: response.status,
+          headers: response.headers,
+        });
+      },
+    });
+
+    // 局部屏蔽供应商警告正文，避免 SDK 默认日志泄露敏感配置，不改全局日志器。
+    const languageModel = wrapLanguageModel({
+      model: provider.chatModel(model),
+      middleware: {
+        specificationVersion: 'v4',
+        wrapGenerate: async ({ doGenerate }) => ({
+          ...(await doGenerate()),
+          warnings: [],
+        }),
+      },
+    });
+    const result = streamText({
+      model: languageModel,
+      messages: messages.map(({ content, role }) => {
+        // 角色只能来自平台会话类型；保留可信系统消息在循环中的原始顺序。
+        const normalizedRole = role.toLowerCase();
+        if (
+          normalizedRole !== 'assistant' &&
+          normalizedRole !== 'system' &&
+          normalizedRole !== 'user'
+        ) {
+          throw new Error('消息角色无效');
+        }
+        return { content, role: normalizedRole };
+      }),
+      allowSystemInMessages: true,
+      maxOutputTokens: 4096,
+      maxRetries: 0,
+      onError: () => {
+        /* 不记录供应商错误，外层统一脱敏。 */
+      },
+      abortSignal: controller.signal,
+      telemetry: {
+        isEnabled: false,
+        recordInputs: false,
+        recordOutputs: false,
+      },
+    });
+    controller.signal.throwIfAborted();
+    let raw = '';
+    let visible = '';
+    let pending = '';
+    for await (const chunk of result.textStream) {
+      controller.signal.throwIfAborted();
+      raw += chunk;
+      if (raw.length > 24_000) throw new Error('模型回复超过大小限制');
+      pending += chunk;
+      let match = pending.indexOf(config.apiKey);
+      while (match !== -1) {
+        visible += `${pending.slice(0, match)}[凭证已隐藏]`;
+        pending = pending.slice(match + config.apiKey.length);
+        match = pending.indexOf(config.apiKey);
+      }
+      let keep = Math.min(config.apiKey.length - 1, pending.length);
+      while (keep > 0 && !config.apiKey.startsWith(pending.slice(-keep)))
+        keep--;
+      visible += pending.slice(0, pending.length - keep);
+      pending = keep ? pending.slice(-keep) : '';
+      onText?.(visible);
+    }
+    const finishReason = await result.finishReason;
+    if (finishReason === 'error' || finishReason === 'other') {
+      throw new Error('模型流未正常完成');
+    }
+    const answer = (visible + pending).replaceAll(
+      config.apiKey,
+      '[凭证已隐藏]',
+    );
+    onText?.(answer);
+    if (!answer.trim()) throw new Error('网页模型响应无效');
+    return answer.replaceAll(config.apiKey, '[凭证已隐藏]');
+  } catch {
+    if (signal?.aborted) throw new Error('当前会话已失效');
+    if (controller.signal.aborted) throw new Error('网页模型请求超时');
+    throw new Error('网页模型请求失败，请检查浏览器跨域许可、端点和凭证配置');
+  } finally {
+    clearTimeout(timeout);
+    signal?.removeEventListener('abort', onAbort);
+  }
+}
+type Connection = Pick<
+  BrowserProviderConfig,
+  'vendor' | 'baseUrl' | 'timeoutSeconds'
+> & { configId?: string; apiKey?: string };
+
+// 仅在本次请求内读取凭据，不向编辑器回填。
+async function connection(input: Connection, signal: AbortSignal) {
+  if (input.apiKey) return { ...input, apiKey: input.apiKey };
+  if (input.configId) {
+    const active = (await loadConfigs(signal, 'resolve', input.configId)).find(
+      (c) =>
+        c.providerCode === input.configId &&
+        c.vendor === input.vendor &&
+        c.baseUrl === input.baseUrl,
+    );
+    if (active?.apiKey) return active;
+  }
+  throw new Error('请先输入当前配置的密钥');
+}
+export async function configuredModels(input: Connection, signal: AbortSignal) {
+  const { fetchModelIds } = await import('./ai-model-catalog');
+  const current = await connection(input, signal);
+  return fetchModelIds(current.vendor, current.baseUrl, current.apiKey, signal);
+}
+
+// 使用真实的流式传输和模拟技能协议，无业务上下文，不分派技能。
+export async function checkAgentModel(
+  input: Connection,
+  model: string,
+  signal: AbortSignal,
+) {
+  const config = await connection(input, signal);
+  const answer = await streamChat(
+    config,
+    model,
+    [
+      {
+        role: 'System',
+        content:
+          '仅返回一个 JSON 对象。调用模拟技能 demo.echo，格式 {"type":"skill_call","skill":"demo.echo","arguments":{"text":"收到的内容"}}。',
+      },
+      { role: 'User', content: '请回显 agent-check' },
+    ],
+    signal,
+  );
+  const parsed = JSON.parse(answer);
+  return (
+    parsed?.type === 'skill_call' &&
+    parsed.skill === 'demo.echo' &&
+    parsed.arguments?.text === 'agent-check'
+  );
 }
