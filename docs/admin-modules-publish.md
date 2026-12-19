@@ -1,5 +1,7 @@
 # 后台前端模块发布说明
 
+[2026-12-20 Web Agent 权限管理发布记录](releases/20261220-agent-authorization.md)记录配套版本及验证范围。
+
 [2026-12-11 界面设置范围和偏好加载发布记录](releases/20261211-ui-setting-scope.md)说明发布包、验证和限制。
 
 [租户公共记录与角色范围显示发布记录](releases/20261210-tenant-public-records.md)说明本批范围和验收边界。

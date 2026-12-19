@@ -3214,6 +3214,48 @@
     },
     "nodes" : { }
   }, {
+    "id" : "aba667cf-e4ad-3bf9-a98d-1b79b74a2f17",
+    "operation" : "com.levin.oak.base:助手权限核验::校验指定用户该项数据权限是否继承",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/AgentAuthorization/inheritance" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "bed65cd8-343c-3d82-87b7-8580360e2174",
+    "operation" : "com.levin.oak.base:助手权限核验::生成助手授权确认凭据",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/AgentAuthorization/prepare" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "dea7df5b-9b24-362c-aee2-50a0b7ab1818",
+    "operation" : "com.levin.oak.base:助手权限核验::核验受管用户的权限",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/AgentAuthorization/verify" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
     "id" : "c9274b3c-cdf5-3fe5-ba0d-573214762e75",
     "operation" : "com.levin.oak.base:平台数据-区域::清除缓存",
     "methods" : [ "GET" ],

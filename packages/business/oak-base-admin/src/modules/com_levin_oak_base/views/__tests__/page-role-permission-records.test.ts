@@ -6,6 +6,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { usePageRolePermissionRecords } from '../load-role-permission-records';
 
+vi.mock('@levin/admin-framework/framework-commons/permission', () => ({
+  usePermission: () => ({canCall: () => true}),
+}));
 const list = vi.hoisted(() => vi.fn());
 vi.mock('../../api/role-service', () => ({ roleService: { list } }));
 

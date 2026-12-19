@@ -116,3 +116,7 @@ registerAdminAgentSkills('example.module', skills);
 点击输入区上方的模型名，按供应商、别名或模型 ID 搜索并选择。同渠道换模型保留上下文，新会话沿用当前选择。网页与本机分开，跨渠道从空白会话开始。任务执行和待确认期间不能切换。模型失效或别名改指其他 ID 后，刷新目录并重新选择。
 
 传输适配器通过 defaultModelAlias 和 modelAliases 数组提供目录，每项包含 alias 和 providerModelId。chat 第五个参数是本轮的 AgentModelChoice，每一步须按当前授权配置核对 providerCode、alias 和 modelId，不能信任历史记录提供的目标。
+
+## 权限管理技能
+
+基础业务模块通过 authorization.inspect 和 authorization.change 两个专用技能提供诊断和预览。可用性仅用于入口展示，后端在每次实际读写时校验权限。写入须由用户明确提出并核对预览。PendingAgentWrite 可提供 confirmRemoval 进行移除前的人工确认，取消后不得调用 execute。finishAfterVerification 表示直接展示应用的回读结果并结束，不把授权差异交给模型继续执行。验证时应分别检查取消、确认、权限变化和超时，禁止上传确认凭据或通过通用技能调用权限写入口。

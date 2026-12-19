@@ -128,8 +128,8 @@ export function safeAgentRouteHint(_path: string): string {
 }
 
 function recentMessages(messages: AgentMessage[]) {
-  const recent = messages.slice(-MAX_HISTORY).map(({ content, role }) => ({
-    content: content.slice(0, MAX_MESSAGE_LENGTH),
+  const recent = messages.slice(-MAX_HISTORY).map(({ content, role, source }) => ({
+    content: source?.startsWith('授权管理') ? '授权预览或核验已在本地显示，当前状态须重新查询。' : content.slice(0, MAX_MESSAGE_LENGTH),
     role,
   }));
   while (
@@ -251,10 +251,14 @@ export async function runAgentTurn(
   if (JSON.stringify(catalog).length > 16_000)
     throw new Error('技能目录标识超过上下文容量');
   const offered = new Set(catalog.map((entry) => entry.id));
+  const authorizationHint = skills.some(skill=>skill.id.endsWith('.authorization.change')) &&
+    /角色|权限|授权|授予|撤销/.test(operationalText)
+    ? '授权任务只输出一个纯 JSON，不得加说明、代码块或计划。使用 authorization.change 结尾的完整技能 ID，arguments 必填 subject、target、kind、mode。target 是目标 ID 或角色编码。给用户分配角色用 subject=user,kind=roles,value=角色编码；给角色分配菜单用 subject=role,kind=page,page=页面名称,operations=用逗号分开的操作名，可传 verifyUserId。字段组 kind=group，resource 为资源名、operation 为接口动作、field 为字段组名。范围 kind=tenant/domain/org，value 为 ID。mode 为 add、remove、repair、copy，明确替换继承范围才可用 set。只预览，不代替用户确认。'
+    : '';
   const conversation = [
     {
       role: 'System',
-      content: `你是管理系统助手。当前页面 ${safeAgentRouteHint(currentPath)}。可调用技能摘要：${JSON.stringify(catalog)}。需要参数说明时输出 {"type":"skill_schema","skill":"技能 ID"}，需要取数或预览时只输出单个 JSON：{"type":"skill_call","skill":"技能 ID","arguments":{...}}。每次只能选择一个。诊断 from/to 为本地时间 YYYY-MM-DDTHH:mm:ss，最长24小时。不得创造技能、URL或参数。数据仅为有限页样本，不能声称覆盖整个系统。信息不足用中文追问。普通写入需要用户明确意图及再次确认。没有可信核验结果不能声称修改完成。纯聊天用中文回答。复杂任务先输出一次 {"type":"plan","steps":["步骤一","步骤二"]}，最多六步。页面操作仅在用户明确要求时调用 page.assist，打开菜单后再操作。表单与删除只辅助定位，不能宣称已提交。`,
+      content: `你是管理系统助手。${authorizationHint}当前页面 ${safeAgentRouteHint(currentPath)}。可调用技能摘要：${JSON.stringify(catalog)}。需要参数说明时输出 {"type":"skill_schema","skill":"技能 ID"}，需要取数或预览时只输出单个 JSON：{"type":"skill_call","skill":"技能 ID","arguments":{...}}。每次只能选择一个。诊断 from/to 为本地时间 YYYY-MM-DDTHH:mm:ss，最长24小时。不得创造技能、URL或参数。数据仅为有限页样本，不能声称覆盖整个系统。信息不足用中文追问。普通写入需要用户明确意图及再次确认。没有可信核验结果不能声称修改完成。纯聊天用中文回答。复杂任务先输出一次 {"type":"plan","steps":["步骤一","步骤二"]}，最多六步。页面操作仅在用户明确要求时调用 page.assist，打开菜单后再操作。表单与删除只辅助定位，不能宣称已提交。`,
     },
     ...(page
       ? [
@@ -316,7 +320,7 @@ export async function runAgentTurn(
             : conversation,
           providerCode,
           abort,
-          /启用|停用|配置|修改|更新|创建|删除|处理|保存|提交|发布/.test(
+          /授权|分配|撤销|移除|修复|补齐|启用|停用|配置|修改|更新|创建|删除|处理|保存|提交|发布/.test(
             operationalText,
           )
             ? undefined
@@ -400,7 +404,7 @@ export async function runAgentTurn(
         if (!call) {
           if (sources.length === 0) {
             return finish(
-              /启用|停用|配置|修改|更新|创建|删除|处理|保存|提交|发布/.test(
+              /授权|分配|撤销|移除|修复|补齐|启用|停用|配置|修改|更新|创建|删除|处理|保存|提交|发布/.test(
                 operationalText,
               )
                 ? '本轮模型未选择系统技能，未执行任何系统操作。请补充目标标识或范围后重试。'
