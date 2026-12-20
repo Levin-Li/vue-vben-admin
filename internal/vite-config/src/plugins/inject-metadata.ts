@@ -73,7 +73,8 @@ async function viteMetadataPlugin(
   const { author, description, homepage, license, version } =
     await readPackageJSON(root);
 
-  const buildTime = dateUtil().format('YYYY-MM-DD HH:mm:ss');
+  const builtAt = dateUtil();
+  const buildTime = builtAt.format('YYYY-MM-DD HH:mm:ss');
 
   return {
     async config() {
@@ -99,6 +100,7 @@ async function viteMetadataPlugin(
             license,
             version,
           }),
+          'import.meta.env.VITE_APP_BUILD_TIMESTAMP': JSON.stringify(builtAt.valueOf()),
           'import.meta.env.VITE_APP_VERSION': JSON.stringify(version),
         },
       };

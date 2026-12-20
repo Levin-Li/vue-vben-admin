@@ -223,6 +223,7 @@ describe('buildSyncMenuPayload', () => {
           {
             description: '维护客户资料。',
             icon: 'lucide:users',
+            requireAuthorizations: ['oak:客户::查询列表','oak:客户::查询列表'],
             operations: [
               {
                 apiMethods: ['create'],
@@ -263,6 +264,7 @@ describe('buildSyncMenuPayload', () => {
       },
     ]);
 
+    expect(payload.menuList[0]?.requireAuthorizations).toEqual(['oak:客户::查询列表']);
     expect(payload.menuList[0]?.opButtonList).toEqual([
       {
         label: '新增',

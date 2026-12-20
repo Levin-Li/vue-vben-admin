@@ -98,6 +98,8 @@ import {
   getNavigationVisualThemeClass,
 } from './navigation-visual-theme';
 import SyncI18nLabelsModal from './sync-i18n-labels-modal.vue';
+import { getApplicationBuildVersion } from '../options';
+import { outdatedMenuVersion } from './sync-menu-routes-state';
 import SyncMenuRoutesModal from './sync-menu-routes-modal.vue';
 import { useSelectViewport } from '../../shared/select-viewport';
 
@@ -201,6 +203,34 @@ const extensionUserDropdownMenus = getUserDropdownMenuItems();
 const canUploadPageRoutes = computed(() => {
   const userInfo = (userStore.userInfo || {}) as Record<string, any>;
   return userInfo.superAdmin === true && Boolean(getAdminMenuSyncService());
+});
+const outdatedVersion = ref<number>();
+watch(
+  () => [authStore.menuCheckPending, canUploadPageRoutes.value] as const,
+  async ([pending, allowed]) => {
+    if (!allowed) {
+      outdatedVersion.value = undefined;
+      syncMenuRoutesModalOpen.value = false;
+      return;
+    }
+    if (!pending) return;
+    authStore.menuCheckPending = false;
+    const token = accessStore.accessToken;
+    const service = getAdminMenuSyncService();
+    try {
+      const version = await outdatedMenuVersion(allowed, getApplicationBuildVersion(), service);
+      if (version !== undefined && token && token === accessStore.accessToken && canUploadPageRoutes.value) {
+        outdatedVersion.value = version;
+        syncMenuRoutesModalOpen.value = true;
+      }
+    } catch {
+      if (token && token === accessStore.accessToken) message.warning('菜单版本检查失败，可手动上传页面路由');
+    }
+  },
+  { immediate: true },
+);
+watch(syncMenuRoutesModalOpen, (open) => {
+  if (!open) outdatedVersion.value = undefined;
 });
 let unregisterPreferencesUploadAction: (() => void) | undefined;
 let notificationSyncTimer: ReturnType<typeof setInterval> | undefined;
@@ -887,7 +917,7 @@ watch(
           class="max-h-[72vh] overflow-y-auto"
         />
       </Modal>
-      <SyncMenuRoutesModal v-model:open="syncMenuRoutesModalOpen" />
+      <SyncMenuRoutesModal v-model:open="syncMenuRoutesModalOpen" :outdated-version="outdatedVersion" />
       <SyncI18nLabelsModal v-model:open="syncI18nLabelsModalOpen" />
       <Modal
         width="32.5rem"

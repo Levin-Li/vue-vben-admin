@@ -3,13 +3,13 @@ import { designModalWidth } from '@levin/admin-framework/framework-commons/share
 import { isPlatformUser } from '@levin/admin-framework/framework-commons/shared/user-identity';
 import { computed, nextTick, onActivated, onDeactivated, onMounted, ref, watch } from 'vue';
 import { Button, Input, Modal, Space, message } from 'ant-design-vue';
-import { useRbacAccess } from '@levin/admin-framework/framework-commons/rbac-access';
+import { usePermission } from '@levin/admin-framework/framework-commons/permission';
 import { getApiErrorMessage, notifyApiErrorOnce } from '@levin/admin-framework/framework-commons/app/api';
 import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
-import { useAccessStore, useUserStore } from '@vben/runtime/stores';
-import { globalOrgContextRevision } from '@levin/admin-framework/framework-commons/app/global-org-context-state';
+import { useUserStore } from '@vben/runtime/stores';
+import { watchReportAccessContext } from '../../report-access-context';
 import { reportSharedDatasetService as service } from '../../api/report-shared-dataset-service';
-import { registerReportTenantViewBlocker, reportTenantView, reportTenantViewRevision, resetReportTenantView } from '../../api/report-request-service';
+import { registerReportTenantViewBlocker, reportTenantView, resetReportTenantView } from '../../api/report-request-service';
 import { onBeforeUnmount } from 'vue';
 import type { SharedDatasetDraft, SharedDatasetPage, SharedDatasetSummary } from '../../api/report-shared-dataset-service';
 import type { ReportPublicationVersion } from '../../api/report-definition-management-service';
@@ -27,8 +27,7 @@ import type { CrudPageConfig } from '@levin/admin-framework/framework-commons/sh
 import { fixedCrudDataAttrTargets } from '../../api/standard-crud-data-attr-targets';
 import { OAK_BASE_API_MODULE } from '../../api/_module';
 
-const { hasPermission } = useRbacAccess();
-const access = useAccessStore();
+const permission = usePermission();
 const user = useUserStore();
 const siteTenantViewAvailable = ref(false);
 const scopeUnavailable = ref(false);
@@ -96,15 +95,11 @@ const updateExternalProvider = computed<ReportExternalSourceProvider>(() => {
 // 编辑动作必须有明确权限；外部入口还要检查对应目录接口。
 function hasSharedOperationPermission() {
   if (scopeUnavailable.value) return false;
-  const required = buildApiMethodPermissions(service, 'save');
-  return required.length > 0 && hasPermission(required);
+  return permission.canCall(service, 'save');
 }
 function hasSharedDesignPermission() {
   const methods = ['save', 'updateDesignSources', 'updateDesignMetadata'];
-  return methods.every((method) => {
-    const required = buildApiMethodPermissions(service, method);
-    return required.length > 0 && hasPermission(required);
-  });
+  return methods.every((method) => permission.canCall(service, method));
 }
 // 打开编辑器前也要判断外部能力，避免仅有外部目录时被空本地列表阻断。
 const externalCatalogAvailable = computed(() => !reportTenantView.value
@@ -326,10 +321,9 @@ async function run(action: 'submit' | 'approve' | 'reject' | 'offline' | 'online
   const event = { submit: '提交审核', approve: '审核通过', reject: '审核拒绝', offline: '下线', online: '发布' }[action];
   const serial = generation;
   let revision = selectionRevision;
-  const permission = buildApiMethodPermissions(service, action);
   const current = () => serial === generation && revision === selectionRevision && selected.value?.id === draft.id
     && selected.value.optimisticLock === draft.optimisticLock && selected.value.definitionVersion === draft.definitionVersion
-    && permission.length > 0 && hasPermission(permission)
+    && permission.canCall(service, action)
     && (!reportTenantView.value || selected.value.supportEvents?.includes(event));
   if (!current()) return;
   try {
@@ -348,11 +342,10 @@ function confirmAction(action: 'approve' | 'reject' | 'offline' | 'online', draf
 }
 async function showHistory(row: SharedDatasetSummary) {
   if (reportTenantView.value && (selected.value?.id !== row.id || !selected.value?.supportEvents?.includes('查看历史'))) return;
-  const permission = buildApiMethodPermissions(service, 'history');
-  if (!permission.length || !hasPermission(permission)) return;
+  if (!permission.canCall(service, 'history')) return;
   const active = beginSelection();
   const request = ++historyRequest;
-  const current = () => active() && request === historyRequest && hasPermission(permission);
+  const current = () => active() && request === historyRequest && permission.canCall(service, 'history');
   try {
     const draft = await service.draft(row.id, row.tenantId); if (!current()) return;
     if (!matchesRow(row, draft)) throw new Error('数据集归属已变化');
@@ -365,10 +358,9 @@ async function showHistory(row: SharedDatasetSummary) {
 async function restore(revision: number) {
   const target = selected.value; if (!target) return;
   const serial = generation; const selection = selectionRevision; const request = historyRequest;
-  const permission = buildApiMethodPermissions(service, 'restore');
   const current = () => serial === generation && selection === selectionRevision && request === historyRequest && historyOpen.value
     && selected.value?.id === target.id && selected.value.optimisticLock === target.optimisticLock
-    && selected.value.definitionVersion === target.definitionVersion && permission.length > 0 && hasPermission(permission)
+    && selected.value.definitionVersion === target.definitionVersion && permission.canCall(service, 'restore')
     && (!reportTenantView.value || selected.value.supportEvents?.includes('恢复历史'));
   if (!current()) return;
   try {
@@ -385,8 +377,7 @@ function confirmRestore(revision: number) {
 }
 type DeleteTarget = { id: string; expectedLock: number; expectedDefinitionVersion: number; selectionRevision: number; tenantId?: null | string };
 function hasDeletePermission() {
-  const required = buildApiMethodPermissions(service, 'delete');
-  return required.length > 0 && hasPermission(required);
+  return permission.canCall(service, 'delete');
 }
 function isDeleteTargetCurrent(target: DeleteTarget) {
   return target.selectionRevision === selectionRevision && selected.value?.id === target.id
@@ -463,12 +454,10 @@ onActivated(() => {
   inactive = false; void load(); void refreshViewCapability();
 });
 watch(reportTenantView, (site) => { if (inactive && !site) scopeUnavailable.value = false; }, { flush: 'sync' });
-watch(() => access.accessToken, () => { scopeUnavailable.value = false; resetReportTenantView(); }, { flush: 'sync' });
-watch(() => user.userInfo, () => { scopeUnavailable.value = false; resetReportTenantView(); }, { deep: true, flush: 'sync' });
-watch([() => access.accessToken, () => access.accessCodes, () => user.userInfo, () => globalOrgContextRevision.value, () => reportTenantViewRevision.value], () => {
+watchReportAccessContext(() => {
   clearStaleState();
   if (!inactive) { void load(); void refreshViewCapability(); }
-}, { deep: true, flush: 'sync' });
+}, () => { scopeUnavailable.value = false; });
 </script>
 
 <template>
@@ -484,23 +473,23 @@ watch([() => access.accessToken, () => access.accessCodes, () => user.userInfo, 
           <p>筛选条件：{{ selected.definition?.filters?.length || 0 }} 条</p>
         </div>
         <Input.TextArea v-if="!reportTenantView" v-model:value="actionRemark" :maxlength="512" placeholder="操作说明（可选）" aria-label="操作说明" :rows="2" />
-        <Button v-if="reportTenantView && selected.supportEvents?.includes('编辑') && hasPermission(buildApiMethodPermissions(service, 'save'))" @click="editDraft(selected)">编辑草稿</Button>
+        <Button v-if="reportTenantView && selected.supportEvents?.includes('编辑') && permission.canCall(service, 'save')" @click="editDraft(selected)">编辑草稿</Button>
         <Space v-if="reportTenantView" wrap>
-          <Button v-if="selected.supportEvents?.includes('提交审核') && hasPermission(buildApiMethodPermissions(service, 'submit'))" @click="run('submit', selected)">提交审核</Button>
-          <Button v-if="selected.supportEvents?.includes('审核通过') && hasPermission(buildApiMethodPermissions(service, 'approve'))" type="primary" @click="confirmAction('approve', selected, '审核通过并发布？')">审核通过并发布</Button>
-          <Button v-if="selected.supportEvents?.includes('审核拒绝') && hasPermission(buildApiMethodPermissions(service, 'reject'))" @click="confirmAction('reject', selected, '确认拒绝审核？')">审核拒绝</Button>
-          <Button v-if="selected.supportEvents?.includes('下线') && hasPermission(buildApiMethodPermissions(service, 'offline'))" danger @click="confirmAction('offline', selected, '确认下线数据集？')">下线</Button>
-          <Button v-if="selected.supportEvents?.includes('发布') && hasPermission(buildApiMethodPermissions(service, 'online'))" @click="confirmAction('online', selected, '确认重新上线数据集？')">重新上线</Button>
-          <Button v-if="selected.supportEvents?.includes('查看历史') && hasPermission(buildApiMethodPermissions(service, 'history'))" @click="showHistory(selected)">历史版本</Button>
+          <Button v-if="selected.supportEvents?.includes('提交审核') && permission.canCall(service, 'submit')" @click="run('submit', selected)">提交审核</Button>
+          <Button v-if="selected.supportEvents?.includes('审核通过') && permission.canCall(service, 'approve')" type="primary" @click="confirmAction('approve', selected, '审核通过并发布？')">审核通过并发布</Button>
+          <Button v-if="selected.supportEvents?.includes('审核拒绝') && permission.canCall(service, 'reject')" @click="confirmAction('reject', selected, '确认拒绝审核？')">审核拒绝</Button>
+          <Button v-if="selected.supportEvents?.includes('下线') && permission.canCall(service, 'offline')" danger @click="confirmAction('offline', selected, '确认下线数据集？')">下线</Button>
+          <Button v-if="selected.supportEvents?.includes('发布') && permission.canCall(service, 'online')" @click="confirmAction('online', selected, '确认重新上线数据集？')">重新上线</Button>
+          <Button v-if="selected.supportEvents?.includes('查看历史') && permission.canCall(service, 'history')" @click="showHistory(selected)">历史版本</Button>
         </Space>
         <Button v-if="selected.supportEvents?.includes('删除') && hasDeletePermission()" danger :loading="deleting" @click="confirmDelete(selected)">删除数据集</Button>
         <Space v-if="!reportTenantView" wrap>
-          <Button v-if="selected.supportEvents?.includes('编辑') && hasPermission(buildApiMethodPermissions(service, 'save'))" @click="editDraft(selected)">编辑草稿</Button>
-          <Button v-if="selected.supportEvents?.includes('提交审核') && hasPermission(buildApiMethodPermissions(service, 'submit'))" @click="run('submit', selected)">提交审核</Button>
-          <Button v-if="selected.supportEvents?.includes('审核通过') && hasPermission(buildApiMethodPermissions(service, 'approve'))" type="primary" @click="confirmAction('approve', selected, '审核通过并发布？')">审核通过并发布</Button>
-          <Button v-if="selected.supportEvents?.includes('审核拒绝') && hasPermission(buildApiMethodPermissions(service, 'reject'))" @click="confirmAction('reject', selected, '确认拒绝审核？')">审核拒绝</Button>
-          <Button v-if="selected.publishedOnline && hasPermission(buildApiMethodPermissions(service, 'offline'))" danger @click="confirmAction('offline', selected, '确认下线数据集？')">下线</Button>
-          <Button v-if="selected.publishedOnline === false && selected.publishedVersion && hasPermission(buildApiMethodPermissions(service, 'online'))" @click="confirmAction('online', selected, '确认重新上线数据集？')">重新上线</Button>
+          <Button v-if="selected.supportEvents?.includes('编辑') && permission.canCall(service, 'save')" @click="editDraft(selected)">编辑草稿</Button>
+          <Button v-if="selected.supportEvents?.includes('提交审核') && permission.canCall(service, 'submit')" @click="run('submit', selected)">提交审核</Button>
+          <Button v-if="selected.supportEvents?.includes('审核通过') && permission.canCall(service, 'approve')" type="primary" @click="confirmAction('approve', selected, '审核通过并发布？')">审核通过并发布</Button>
+          <Button v-if="selected.supportEvents?.includes('审核拒绝') && permission.canCall(service, 'reject')" @click="confirmAction('reject', selected, '确认拒绝审核？')">审核拒绝</Button>
+          <Button v-if="selected.publishedOnline && permission.canCall(service, 'offline')" danger @click="confirmAction('offline', selected, '确认下线数据集？')">下线</Button>
+          <Button v-if="selected.publishedOnline === false && selected.publishedVersion && permission.canCall(service, 'online')" @click="confirmAction('online', selected, '确认重新上线数据集？')">重新上线</Button>
         </Space>
       </template>
     </Modal>
@@ -509,10 +498,10 @@ watch([() => access.accessToken, () => access.accessCodes, () => user.userInfo, 
       <ReportDesignEditor v-if="editing && editDesign" ref="editor" v-model="editDesign" :catalog="editCatalog" dataset-only @external-loading="externalMetadataLoading = $event"
         :external-context-key="externalContextKey" :external-source-provider="reportTenantView ? undefined : updateExternalProvider"
         :allow-external-data-sources="canUseExternal" :external-database-types="externalDatabaseTypes"
-        :allow-create-data-source="!reportTenantView && hasPermission(buildApiMethodPermissions(reportDataSourceService, 'create'))" />
+        :allow-create-data-source="!reportTenantView && permission.canCall(reportDataSourceService, 'create')" />
     </Modal>
     <Modal width="32.5rem" :open="historyOpen" title="发布历史" :footer="null" @cancel="historyOpen = false; selected = undefined">
-      <div v-for="item in history" :key="item.revision" class="flex items-center justify-between py-2"><span>版本 {{ item.revision }} · {{ item.recordedAt || '历史基线' }}</span><Button v-if="(!reportTenantView || selected?.supportEvents?.includes('恢复历史')) && hasPermission(buildApiMethodPermissions(service, 'restore'))" size="small" @click="confirmRestore(item.revision)">恢复并发布</Button></div>
+      <div v-for="item in history" :key="item.revision" class="flex items-center justify-between py-2"><span>版本 {{ item.revision }} · {{ item.recordedAt || '历史基线' }}</span><Button v-if="(!reportTenantView || selected?.supportEvents?.includes('恢复历史')) && permission.canCall(service, 'restore')" size="small" @click="confirmRestore(item.revision)">恢复并发布</Button></div>
       <p v-if="!history.length">暂无历史版本</p>
     </Modal>
   </section>

@@ -102,3 +102,30 @@ describe('按策略补充菜单祖先权限', () => {
     wrapper.unmount(); warning.mockRestore();
   });
 });
+
+describe('页面基本权限', () => {
+  const list = 'module:报表::查询列表';
+  const field = 'module:报表::查询字段';
+  const linked = structuredClone(tree);
+  const node = linked[0]!.children[0]!.children[0]!.children[0]!;
+  Object.assign(node, {resourcePermissions: [list,field].map(permissionExpr=>({id:permissionExpr,name:permissionExpr,nodeType:'Action',permissionExpr}))});
+  it('页面仅补齐基本查询和祖先，不覆盖已独立授予的资源', async()=>{
+    const w=mount(ResourcePermissionTreeEditor,{props:{permissionTree:linked,value:[list,field]}});
+    await w.get('[data-test="permission-search"]').setValue('经营报表');
+    const box=w.get('[data-test="permission-node-report"]');
+    await box.setValue(true);
+    const next=w.emitted('update:value')!.at(-1)![0] as string[];
+    expect(new Set(next)).toEqual(new Set([root,group,report,list,field]));
+    await w.setProps({value:next});
+    await box.setValue(false);
+    expect(w.emitted('update:value')!.at(-1)![0]).toEqual([root,group,list,field]);
+    w.unmount();
+  });
+  it('重新勾选缺少基本依赖的历史菜单可补齐列表，不添加兄弟页面',async()=>{
+    const w=mount(ResourcePermissionTreeEditor,{props:{permissionTree:linked,value:[report]}});
+    await w.get('[data-test="permission-search"]').setValue('经营报表');
+    await w.get('[data-test="permission-node-report"]').setValue(true);
+    expect(new Set(w.emitted('update:value')!.at(-1)![0] as string[])).toEqual(new Set([root,group,report,list,field]));
+    w.unmount();
+  });
+});

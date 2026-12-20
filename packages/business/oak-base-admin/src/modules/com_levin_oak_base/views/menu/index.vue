@@ -86,7 +86,7 @@ const MENU_ORDER_MAX = 2_147_483_647;
 const MENU_ORDER_MIN = -2_147_483_648;
 const MENU_ORDER_STEP = 100;
 const MENU_VISIBILITY_PERMISSION_HINT =
-  '菜单可见需要菜单展示权限 + 所有的额外所需权限';
+  '进入页面需要菜单展示权限和全部基本权限。仅某个操作需要的接口，请在“页面操作”中补充。';
 
 const batchDeleteMenuPermission = buildApiMethodPermissions(
   menuService,
@@ -106,8 +106,8 @@ const opButtonModalTitle = computed(() =>
 );
 const permissionModalTitle = computed(() =>
   permissionRecord.value?.name
-    ? `额外所需权限 - ${permissionRecord.value.name}`
-    : '额外所需权限',
+    ? `基本权限 - ${permissionRecord.value.name}`
+    : '基本权限',
 );
 
 const { bindGridBox, pinColumns, tablePx } = useSyncGridSize(920);
@@ -522,7 +522,7 @@ async function openPermissionEditor(row: MenuRecord) {
   }
 
   if (row.publicAccess) {
-    message.info('公开访问菜单不需要配置额外所需权限');
+    message.info('公开访问菜单不需要配置基本权限');
     return;
   }
 
@@ -640,7 +640,7 @@ async function submitRequireAuthorizations() {
       ],
     });
     await clearMenuCacheSilently();
-    message.success('额外所需权限已更新');
+    message.success('基本权限已更新');
     closePermissionEditor();
     refresh();
   } finally {
@@ -1007,7 +1007,7 @@ function renderIcon(row: MenuRecord) {
                   type="link"
                   @click="openPermissionEditor(row)"
                 >
-                  额外所需权限
+                  基本权限
                   <span
                     v-if="getRequireAuthorizationCount(row) > 0"
                     class="menu-action-count-badge"

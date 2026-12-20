@@ -13,6 +13,9 @@ export interface AgentSkillResult {
 }
 
 export interface PendingAgentWrite {
+  /** 权限变更以本地核验为准，禁止模型自行确认移除或重述为未执行。 */
+  confirmRemoval?: () => Promise<boolean>;
+  finishAfterVerification?: boolean;
   description: string;
   dismiss?: () => void;
   execute: () => Promise<string>;

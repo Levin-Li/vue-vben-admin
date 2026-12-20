@@ -577,6 +577,16 @@ async function send() {
         }
       } else if (pendingWriteStatus.value === 'preview' && content === '确认') {
         // 发出请求前即锁定为不确定态；异常可能发生在提交前或提交后，均禁止自动重发。
+        if (pending.confirmRemoval) {
+          const approved = await pending.confirmRemoval();
+          if (signal.aborted || currentTurn !== turnSequence || startingIdentity !== activeContextKey()) return;
+          if (!approved) {
+            pendingWrite.value = undefined;
+            continuation.value = undefined;
+            messages.value.push({role:'Assistant',content:'已取消移除，没有提交变更。'});
+            return;
+          }
+        }
         pendingWriteStatus.value = 'uncertain';
         progress.value = '正在执行并读回核验…';
         const result = await confirmAgentWrite(pending);
@@ -602,7 +612,7 @@ async function send() {
               status: 'completed',
               source: pending.source,
             });
-          const resume = continuation.value;
+          const resume = pending.finishAfterVerification ? undefined : continuation.value;
           continuation.value = undefined;
           if (resume && !signal.aborted) {
             acceptResult(

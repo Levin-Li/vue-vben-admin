@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { designModalWidth } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import { isPlatformUser } from '@levin/admin-framework/framework-commons/shared/user-identity';
-import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue';
+import { computed, onActivated, onBeforeUnmount, onDeactivated, ref } from 'vue';
 import { Alert, message, Modal } from 'ant-design-vue';
-import { useAccessStore, useUserStore } from '@vben/runtime/stores';
+import { useUserStore } from '@vben/runtime/stores';
 import { notifyApiErrorOnce } from '@levin/admin-framework/framework-commons/app/api';
-import { globalOrgContextRevision } from '@levin/admin-framework/framework-commons/app/global-org-context-state';
-import { useRbacAccess } from '@levin/admin-framework/framework-commons/rbac-access';
+import { watchReportAccessContext } from '../../report-access-context';
+import { usePermission } from '@levin/admin-framework/framework-commons/permission';
 import { providePageUserOrgSummaryCache } from '@levin/admin-framework/framework-commons/shared/page-user-org-summary';
 import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
 import DynamicCrudPage from '@levin/admin-framework/framework-commons/shared/dynamic-crud-page.vue';
@@ -14,25 +14,22 @@ import { reportDataSourceService as service } from '../../api/report-data-source
 import { filterCatalogOption } from '../report-center/report-projection';
 import type { ReportExternalMetadata, ReportDataSourceItem } from '../../api/report-data-source-service';
 import { dataSourceCrudConfig } from './crud-config';
-import { registerReportTenantViewBlocker, reportTenantView, reportTenantViewRevision, resetReportTenantView } from '../../api/report-request-service';
+import { registerReportTenantViewBlocker, reportTenantView } from '../../api/report-request-service';
 
 // 数据源表单可能含尚未保存的凭据；切换前要求先关闭该页面。
 const unregisterViewBlocker = registerReportTenantViewBlocker(() => true);
 onBeforeUnmount(unregisterViewBlocker);
-const access = useAccessStore();
 const user = useUserStore();
-const { hasPermission } = useRbacAccess();
+const permission = usePermission();
 // 租户账号只能读本租户组织，公共数据源没有组织。平台用户仍须显式传递所选租户。
 providePageUserOrgSummaryCache({ tenantBoundOrganizations: true });
 const crud = ref<{ reload: () => Promise<void> }>();
 const crudRevision = ref(0);
 const deleting = ref(false);
 const connectionPermission = buildApiMethodPermissions(service, 'testConnection');
-const listPermission = buildApiMethodPermissions(service, 'list');
 const deletePermission = buildApiMethodPermissions(service, 'delete');
 // 未能解析删除动作时必须失败关闭，空权限列表不能代表有权。
-const hasDeletePermission = () =>
-  deletePermission.length > 0 && hasPermission(deletePermission);
+const hasDeletePermission = () => permission.canCall(service, 'delete');
 const currentRecords = new Map<string, ReportDataSourceItem>();
 let generation = 0;
 let listRevision = 0;
@@ -64,7 +61,9 @@ function clearModel(){
 function canUseModel(row:ReportDataSourceItem,sync:boolean){
   return active && !reportTenantView.value && row.systemDefault===false && row.enable===true && !!row.id && !!row.databaseType
     && Number.isInteger(row.optimisticLock) && row.optimisticLock!>=0
-    && [listPermission,viewPermission,...(sync?[syncPermission]:[])].every(keys=>keys.length>0 && hasPermission(keys))
+    && permission.canCall(service, 'list')
+    && permission.canCall(service, 'tableModel')
+    && (!sync || permission.canCall(service, 'syncMetadata'))
     && (sync ? row.editable===true && row.lastSyncStatus!=='RUNNING' : !!row.lastSyncTime);
 }
 async function modelAction(row:ReportDataSourceItem,sync:boolean){
@@ -94,8 +93,8 @@ async function modelAction(row:ReportDataSourceItem,sync:boolean){
 function canTest(record: ReportDataSourceItem) {
   return active && !reportTenantView.value && record.systemDefault === false && record.enable === true
     && record.databaseType === 'PostgreSQL' && !!record.id && Number.isInteger(record.optimisticLock)
-    && record.optimisticLock! >= 0 && connectionPermission.length > 0 && listPermission.length > 0
-    && hasPermission(connectionPermission) && hasPermission(listPermission);
+    && record.optimisticLock! >= 0
+    && permission.canCall(service, 'testConnection') && permission.canCall(service, 'list');
 }
 
 async function testConnection(record: ReportDataSourceItem) {
@@ -236,16 +235,7 @@ function invalidateDeleteContext() {
   crudRevision.value += 1;
 }
 onBeforeUnmount(invalidateDeleteContext);
-watch(() => access.accessToken, () => resetReportTenantView(), { flush: 'sync' });
-watch(() => user.userInfo, () => resetReportTenantView(), { deep: true, flush: 'sync' });
-watch([
-  () => access.accessToken,
-  () => access.accessCodes,
-  () => user.userInfo,
-  () => globalOrgContextRevision.value,
-  () => reportTenantViewRevision.value,
-],
-  invalidateDeleteContext, { deep: true, flush: 'sync' });
+watchReportAccessContext(invalidateDeleteContext);
 
 const config = computed(() => {
   // 身份、授权或组织变化时重建配置，清除租户名称与记录归属缓存。

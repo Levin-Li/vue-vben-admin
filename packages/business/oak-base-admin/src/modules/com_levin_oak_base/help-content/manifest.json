@@ -1,5 +1,5 @@
 {
-  "version": "6.1.1",
+  "version": "6.1.3",
   "documents": [
     {
       "id": "system-user-manual",
@@ -28,7 +28,7 @@
           "view": "support-mailbox-setting"
         }
       ],
-      "sha256": "3da321b7c715f260fe08b3eb7e5c49bba0c07d9c4c82ed26f93a6048fdc06be1"
+      "sha256": "d4caf58c6e277524f71e0067e4b734c39929fbd7e4f7eb0199b0a2d274188e79"
     },
     {
       "id": "mail-receiving-admin",
@@ -110,7 +110,7 @@
           "view": "my-workflow"
         }
       ],
-      "sha256": "cf8af4eed432527f9fd90c2eb8d50c55be0a2c6e481efb052bc2ae382752f01b"
+      "sha256": "35cebb83c99a8326c37bfc324b311b4e058698ac90a04fd3f836fedaf1d482e9"
     },
     {
       "id": "domain-provider-guide",

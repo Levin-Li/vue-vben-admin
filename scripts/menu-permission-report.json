@@ -1,0 +1,1752 @@
+{
+  "modules/com_levin_oak_base/views/access-log/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/AccessLog/list"
+      ]
+    },
+    "authenticatedOnly": [],
+    "review": [
+      "views/access-log/config.ts 下拉 tenantId 条件显示"
+    ]
+  },
+  "modules/com_levin_oak_base/views/acl-test/index.vue": {
+    "dependencies": {},
+    "authenticatedOnly": [],
+    "review": [
+      "views/acl-test/index.vue 未确定需要额外授权的列表或初始化接口"
+    ]
+  },
+  "modules/com_levin_oak_base/views/address/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/Dict/retrieveByCode"
+      ]
+    },
+    "authenticatedOnly": [
+      "/Address/list",
+      "EnumController"
+    ],
+    "review": [
+      "views/address/config.ts 下拉 tenantId 条件显示"
+    ]
+  },
+  "modules/com_levin_oak_base/views/area/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/Area/list"
+      ]
+    },
+    "authenticatedOnly": [
+      "EnumController"
+    ],
+    "review": []
+  },
+  "modules/com_levin_oak_base/views/article/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/Article/list",
+        "/ArticleChannel/list"
+      ]
+    },
+    "authenticatedOnly": [
+      "EnumController"
+    ],
+    "review": [
+      "views/article/config.ts 下拉 tenantId 条件显示"
+    ]
+  },
+  "modules/com_levin_oak_base/views/article-channel/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/ArticleChannel/list"
+      ]
+    },
+    "authenticatedOnly": [
+      "EnumController"
+    ],
+    "review": [
+      "views/article-channel/config.ts 下拉 tenantId 条件显示"
+    ]
+  },
+  "modules/com_levin_oak_base/views/audit-report/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/AuditReport/list",
+        "/Dict/retrieveByCode"
+      ]
+    },
+    "authenticatedOnly": [
+      "EnumController"
+    ],
+    "review": [
+      "views/audit-report/audit-report-viewer.vue /AuditReport/retrieve 未定位到唯一触发操作",
+      "views/audit-report/config.ts 下拉 tenantId 条件显示"
+    ]
+  },
+  "modules/com_levin_oak_base/views/backend-fixed-job/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/BackendFixedJob/list"
+      ]
+    },
+    "authenticatedOnly": [],
+    "review": []
+  },
+  "modules/com_levin_oak_base/views/brand/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/Brand/list"
+      ]
+    },
+    "authenticatedOnly": [],
+    "review": [
+      "views/brand/config.ts 下拉 tenantId 条件显示"
+    ]
+  },
+  "modules/com_levin_oak_base/views/channel-partner/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/ChannelPartner/list"
+      ]
+    },
+    "authenticatedOnly": [
+      "/rbac/fetchAuthorizedOrgTree",
+      "/rbac/fetchAuthorizedOrgTreeByTenant",
+      "EnumController"
+    ],
+    "review": [
+      "framework/api.ts 组件 load-data requestClient.get 动态服务",
+      "framework/api.ts 组件 load-users requestClient.get 动态服务",
+      "framework/shared/user-org-selector.vue 组件 load-data activeOrgLoadApi.value 动态服务",
+      "framework/shared/user-org-selector.vue 组件 load-data activeUserLoadApi.value 动态服务",
+      "framework/shared/user-org-selector.vue 页面初始化 activeOrgLoadApi.value 动态服务",
+      "views/org-assignment-options.ts 组件 org-load-api /Org/list /Org/list 需确认归属或动作",
+      "views/partner/legal-subject-picker.vue /LegalSubject/retrieve 未定位到唯一触发操作",
+      "views/partner/ownership-row-action.vue 组件 load-status props.service.adjustOwnershipStatus 动态服务",
+      "views/partner/ownership-row-action.vue 组件 load-status props.service.bindOwnershipStatus 动态服务",
+      "views/partner/partner-crud-page.vue 组件 load-list 动态回调",
+      "views/partner/quick-add.vue /BusinessRegistry/use/lookup 未定位到唯一触发操作",
+      "views/partner/quick-add.vue /BusinessRegistry/use/search 未定位到唯一触发操作",
+      "views/partner/quick-add.vue 组件 org-load-api notifyApiErrorOnce 需检查动态绑定",
+      "views/reference-candidate-options.ts 页面初始化 requestClient.post 动态服务",
+      "views/support-user-selector.vue /User/list 未定位到唯一触发操作",
+      "views/support-user-selector.vue 组件 user-load-api userService.list /User/list 需确认归属或动作"
+    ]
+  },
+  "modules/com_levin_oak_base/views/client-app/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/ClientApp/list"
+      ]
+    },
+    "authenticatedOnly": [
+      "/rbac/authorizedControllerPathList"
+    ],
+    "review": [
+      "views/client-app/config.ts 下拉 tenantId 条件显示"
+    ]
+  },
+  "modules/com_levin_oak_base/views/customer/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/Customer/list",
+        "/Dict/retrieveByCode",
+        "/LegalSubject/list"
+      ]
+    },
+    "authenticatedOnly": [
+      "/rbac/fetchAuthorizedOrgTree",
+      "/rbac/fetchAuthorizedOrgTreeByTenant",
+      "EnumController"
+    ],
+    "review": [
+      "framework/api.ts 组件 load-data requestClient.get 动态服务",
+      "framework/api.ts 组件 load-users requestClient.get 动态服务",
+      "framework/shared/user-org-selector.vue 组件 load-data activeOrgLoadApi.value 动态服务",
+      "framework/shared/user-org-selector.vue 组件 load-data activeUserLoadApi.value 动态服务",
+      "framework/shared/user-org-selector.vue 页面初始化 activeOrgLoadApi.value 动态服务",
+      "views/customer/channel-partner-picker.vue /ChannelPartner/retrieve 未定位到唯一触发操作",
+      "views/customer/channel-partner-reference.ts 页面初始化 requestClient.post 动态服务",
+      "views/customer/config.ts 下拉 tenantId 条件显示",
+      "views/customer/index.vue 组件 load-list 动态回调",
+      "views/org-assignment-options.ts 组件 org-load-api /Org/list /Org/list 需确认归属或动作",
+      "views/partner/legal-subject-picker.vue /LegalSubject/retrieve 未定位到唯一触发操作",
+      "views/partner/ownership-row-action.vue 组件 load-status props.service.adjustOwnershipStatus 动态服务",
+      "views/partner/ownership-row-action.vue 组件 load-status props.service.bindOwnershipStatus 动态服务",
+      "views/partner/quick-add.vue /BusinessRegistry/use/lookup 未定位到唯一触发操作",
+      "views/partner/quick-add.vue /BusinessRegistry/use/search 未定位到唯一触发操作",
+      "views/partner/quick-add.vue 组件 org-load-api notifyApiErrorOnce 需检查动态绑定",
+      "views/reference-candidate-options.ts 页面初始化 requestClient.post 动态服务",
+      "views/support-user-selector.vue /User/list 未定位到唯一触发操作",
+      "views/support-user-selector.vue 组件 user-load-api userService.list /User/list 需确认归属或动作"
+    ]
+  },
+  "modules/com_levin_oak_base/views/daily-access-stat/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/DailyAccessStat/overview",
+        "/DailyAccessStat/top20"
+      ]
+    },
+    "authenticatedOnly": [],
+    "review": [
+      "views/daily-access-stat/index.vue 页面初始化 dailyAccessStatService.overview /DailyAccessStat/overview 需确认归属或动作",
+      "views/daily-access-stat/index.vue 页面初始化 dailyAccessStatService.top20 /DailyAccessStat/top20 需确认归属或动作"
+    ]
+  },
+  "modules/com_levin_oak_base/views/data-masking-setting/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/DataMaskingSetting/list",
+        "/Dict/retrieveByCode"
+      ],
+      "create": [
+        "/Dict/retrieveByCode"
+      ],
+      "update": [
+        "/Dict/retrieveByCode"
+      ]
+    },
+    "authenticatedOnly": [
+      "EnumController"
+    ],
+    "review": [
+      "views/data-masking-setting/config.ts 下拉 tenantId 条件显示",
+      "views/data-masking-setting/rule-editor.vue 页面初始化 dataMaskingSettingService.entityCatalog 未匹配已声明接口",
+      "views/data-masking-setting/rule-editor.vue 页面初始化 notifyApiErrorOnce 需检查动态绑定"
+    ]
+  },
+  "modules/com_levin_oak_base/views/data-model-record/index.vue": {
+    "dependencies": {},
+    "authenticatedOnly": [
+      "/Role/listUserRoleCode",
+      "/rbac/fetchAuthorizedOrgOptions",
+      "/rbac/fetchAuthorizedOrgTree",
+      "/rbac/fetchAuthorizedOrgTreeByTenant"
+    ],
+    "review": [
+      "framework/api.ts 组件 load-data requestClient.get 动态服务",
+      "framework/api.ts 组件 load-list requestClient.get 动态服务",
+      "framework/api.ts 组件 load-users requestClient.get 动态服务",
+      "framework/api.ts 页面初始化 requestClient.get 动态服务",
+      "framework/app/api/ui-setting-runtime.ts 页面初始化 requestClient.get 动态服务",
+      "framework/shared/dynamic-crud-page.vue 组件 load-list props.config.apiService.list 动态服务",
+      "framework/shared/dynamic-crud-page.vue 组件 load-list props.config.apiService.listForExport 动态服务",
+      "framework/shared/dynamic-crud-page.vue 组件 org-load-api 动态回调",
+      "framework/shared/dynamic-crud-page.vue 组件 user-load-api 动态回调",
+      "framework/shared/dynamic-crud-page.vue 页面初始化 cachedOptions 需检查动态绑定",
+      "framework/shared/dynamic-crud-page.vue 页面初始化 props.config.apiService.list 动态服务",
+      "framework/shared/dynamic-crud-page.vue 页面初始化 props.config.apiService.listForExport 动态服务",
+      "framework/shared/dynamic-crud-page.vue 页面初始化 tenantLoader 需检查动态绑定",
+      "framework/shared/user-org-selector.vue 组件 load-data activeOrgLoadApi.value 动态服务",
+      "framework/shared/user-org-selector.vue 组件 load-data activeUserLoadApi.value 动态服务",
+      "framework/shared/user-org-selector.vue 页面初始化 activeOrgLoadApi.value 动态服务",
+      "views/data-model-record/index.vue 页面初始化 notifyApiErrorOnce 需检查动态绑定"
+    ]
+  },
+  "modules/com_levin_oak_base/views/data-model-record-page/index.vue": {
+    "dependencies": {},
+    "authenticatedOnly": [
+      "/Role/listUserRoleCode",
+      "/rbac/fetchAuthorizedOrgOptions",
+      "/rbac/fetchAuthorizedOrgTree",
+      "/rbac/fetchAuthorizedOrgTreeByTenant"
+    ],
+    "review": [
+      "framework/api.ts 组件 load-data requestClient.get 动态服务",
+      "framework/api.ts 组件 load-list requestClient.get 动态服务",
+      "framework/api.ts 组件 load-users requestClient.get 动态服务",
+      "framework/api.ts 页面初始化 requestClient.get 动态服务",
+      "framework/app/api/ui-setting-runtime.ts 页面初始化 requestClient.get 动态服务",
+      "framework/shared/dynamic-crud-page.vue 组件 load-list props.config.apiService.list 动态服务",
+      "framework/shared/dynamic-crud-page.vue 组件 load-list props.config.apiService.listForExport 动态服务",
+      "framework/shared/dynamic-crud-page.vue 组件 org-load-api 动态回调",
+      "framework/shared/dynamic-crud-page.vue 组件 user-load-api 动态回调",
+      "framework/shared/dynamic-crud-page.vue 页面初始化 cachedOptions 需检查动态绑定",
+      "framework/shared/dynamic-crud-page.vue 页面初始化 props.config.apiService.list 动态服务",
+      "framework/shared/dynamic-crud-page.vue 页面初始化 props.config.apiService.listForExport 动态服务",
+      "framework/shared/dynamic-crud-page.vue 页面初始化 tenantLoader 需检查动态绑定",
+      "framework/shared/user-org-selector.vue 组件 load-data activeOrgLoadApi.value 动态服务",
+      "framework/shared/user-org-selector.vue 组件 load-data activeUserLoadApi.value 动态服务",
+      "framework/shared/user-org-selector.vue 页面初始化 activeOrgLoadApi.value 动态服务",
+      "views/data-model-record/index.vue 页面初始化 notifyApiErrorOnce 需检查动态绑定"
+    ]
+  },
+  "modules/com_levin_oak_base/views/data-permission-preview/index.vue": {
+    "dependencies": {},
+    "authenticatedOnly": [
+      "/rbac/fetchAuthorizedOrgTree"
+    ],
+    "review": [
+      "framework/api.ts 组件 load-data requestClient.get 动态服务",
+      "framework/shared/user-org-selector.vue 组件 load-data activeOrgLoadApi.value 动态服务",
+      "framework/shared/user-org-selector.vue 组件 load-data activeUserLoadApi.value 动态服务",
+      "framework/shared/user-org-selector.vue 页面初始化 activeOrgLoadApi.value 动态服务"
+    ]
+  },
+  "modules/com_levin_oak_base/views/demo/index.vue": {
+    "dependencies": {},
+    "authenticatedOnly": [
+      "/Demo/list",
+      "EnumController"
+    ],
+    "review": [
+      "views/demo/config.ts 下拉 tenantId 条件显示"
+    ]
+  },
+  "modules/com_levin_oak_base/views/dict/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/Dict/list"
+      ]
+    },
+    "authenticatedOnly": [],
+    "review": [
+      "views/dict/config.ts 下拉 tenantId 条件显示"
+    ]
+  },
+  "modules/com_levin_oak_base/views/domain/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/Domain/list"
+      ]
+    },
+    "authenticatedOnly": [],
+    "review": [
+      "views/api-module.ts 下拉 providerName requestClient.get 动态服务",
+      "views/domain/config.ts 下拉 tenantId 条件显示",
+      "views/domain/dns-record-manager.vue /Domain/listDnsRecords 未定位到唯一触发操作",
+      "views/domain/dns-record-manager.vue /Domain/publicIp 未定位到唯一触发操作",
+      "views/domain/index.vue /Domain/operationProfile 未定位到唯一触发操作",
+      "views/domain/index.vue 操作 checkEmailReceiving domainService.checkEmailReceiving 未匹配已声明接口",
+      "views/domain/index.vue 操作 enableEmailReceiving domainService.enableEmailReceiving 未匹配已声明接口",
+      "views/domain/index.vue 操作 listDnsRecords domainService\n    .operationProfile /Domain/operationProfile 需确认归属或动作",
+      "views/domain/index.vue 操作 renewDomain domainService\n    .operationProfile /Domain/operationProfile 需确认归属或动作",
+      "views/domain/index.vue 操作 renewDomain domainService.renewDomain /Domain/renewDomain 需确认归属或动作",
+      "views/domain/index.vue 操作 syncDomainStatus domainService\n    .operationProfile /Domain/operationProfile 需确认归属或动作",
+      "views/domain/index.vue 操作 syncDomainStatus domainService.syncDomainStatus /Domain/syncDomainStatus 需确认归属或动作",
+      "views/domain/index.vue 操作 syncEmailReceiving domainService.syncEmailReceiving 未匹配已声明接口"
+    ]
+  },
+  "modules/com_levin_oak_base/views/domain-data-dynamic-model/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/DataModel/queryModels"
+      ],
+      "getDefinition": [
+        "/DataModel/getDefinition"
+      ],
+      "saveFields": [
+        "/DataModel/getDefinition"
+      ],
+      "update": [
+        "/DataModel/getDefinition"
+      ]
+    },
+    "authenticatedOnly": [
+      "/Role/listUserRoleCode",
+      "/rbac/fetchAuthorizedOrgOptions",
+      "/rbac/fetchAuthorizedOrgTree",
+      "EnumController"
+    ],
+    "review": [
+      "framework/api.ts 组件 load-data requestClient.get 动态服务",
+      "framework/api.ts 组件 load-list requestClient.get 动态服务",
+      "framework/api.ts 页面初始化 requestClient.get 动态服务",
+      "framework/app/api/ui-setting-runtime.ts 页面初始化 requestClient.get 动态服务",
+      "framework/shared/dynamic-crud-page.vue 组件 load-list props.config.apiService.list 动态服务",
+      "framework/shared/dynamic-crud-page.vue 组件 load-list props.config.apiService.listForExport 动态服务",
+      "framework/shared/dynamic-crud-page.vue 组件 org-load-api 动态回调",
+      "framework/shared/dynamic-crud-page.vue 组件 user-load-api 动态回调",
+      "framework/shared/dynamic-crud-page.vue 页面初始化 cachedOptions 需检查动态绑定",
+      "framework/shared/dynamic-crud-page.vue 页面初始化 props.config.apiService.list 动态服务",
+      "framework/shared/dynamic-crud-page.vue 页面初始化 props.config.apiService.listForExport 动态服务",
+      "framework/shared/dynamic-crud-page.vue 页面初始化 tenantLoader 需检查动态绑定",
+      "framework/shared/user-org-selector.vue 组件 load-data activeOrgLoadApi.value 动态服务",
+      "framework/shared/user-org-selector.vue 组件 load-data activeUserLoadApi.value 动态服务",
+      "framework/shared/user-org-selector.vue 页面初始化 activeOrgLoadApi.value 动态服务",
+      "views/domain-data-dynamic-model/index.vue /Dict/list 未定位到唯一触发操作",
+      "views/domain-data-dynamic-model/index.vue 操作 deleteModel dataModelService.deleteModel /DataModel/deleteModel 需确认归属或动作",
+      "views/domain-data-dynamic-model/index.vue 操作 deleteModel notifyApiErrorOnce 需检查动态绑定",
+      "views/domain-data-dynamic-model/index.vue 操作 generateMenu dataModelService.generateMenu /DataModel/generateMenu 需确认归属或动作",
+      "views/domain-data-dynamic-model/index.vue 操作 generateMenu notifyApiErrorOnce 需检查动态绑定",
+      "views/domain-data-dynamic-model/index.vue 操作 getDefinition notifyApiErrorOnce 需检查动态绑定",
+      "views/domain-data-dynamic-model/index.vue 操作 migrateNaming dataModelService.previewNamingMigration /DataModel/previewNamingMigration 需确认归属或动作",
+      "views/domain-data-dynamic-model/index.vue 操作 preview dataModelService.preview /DataModel/preview 需确认归属或动作",
+      "views/domain-data-dynamic-model/index.vue 操作 preview notifyApiErrorOnce 需检查动态绑定",
+      "views/domain-data-dynamic-model/index.vue 操作 saveFields notifyApiErrorOnce 需检查动态绑定",
+      "views/domain-data-dynamic-model/index.vue 操作 setModelEnabled dataModelService.setModelEnabled /DataModel/setModelEnabled 需确认归属或动作",
+      "views/domain-data-dynamic-model/index.vue 操作 setModelEnabled notifyApiErrorOnce 需检查动态绑定"
+    ]
+  },
+  "modules/com_levin_oak_base/views/domain-ssl-cert/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/DomainSslCert/list"
+      ]
+    },
+    "authenticatedOnly": [],
+    "review": [
+      "views/domain-ssl-cert/config.ts 下拉 tenantId 条件显示",
+      "views/domain-ssl-cert/index.vue /DomainSslCert/retrieve 未定位到唯一触发操作",
+      "views/domain-ssl-cert/index.vue 页面初始化 domainSslCertService.create /DomainSslCert/create 需确认归属或动作"
+    ]
+  },
+  "modules/com_levin_oak_base/views/electronic-contract/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/EContract/list"
+      ],
+      "create": [
+        "/EContractTemplate/list",
+        "/LegalSubject/list"
+      ],
+      "update": [
+        "/EContractTemplate/list",
+        "/LegalSubject/list"
+      ]
+    },
+    "authenticatedOnly": [
+      "EnumController"
+    ],
+    "review": [
+      "views/electronic-contract/config.ts 下拉 eSigningTechServiceProviderCode /EContract/eSigningTechServiceProviders 未匹配已声明接口",
+      "views/electronic-contract/config.ts 下拉 providerCode /EContract/eSigningTechServiceProviders 未匹配已声明接口",
+      "views/electronic-contract/config.ts 下拉 tenantId 条件显示",
+      "views/electronic-contract/config.ts 操作 archive 动态方法",
+      "views/electronic-contract/config.ts 操作 cancelSigning 动态方法",
+      "views/electronic-contract/config.ts 操作 submitSigning 动态方法",
+      "views/electronic-contract/contract-preview-panel.vue /EContract/document 未定位到唯一触发操作",
+      "views/electronic-contract/contract-preview-panel.vue /EContract/documentPage 未定位到唯一触发操作",
+      "views/electronic-contract/contract-preview-panel.vue 组件 load-document electronicContractService.document /EContract/document 需确认归属或动作",
+      "views/electronic-contract/contract-preview-panel.vue 组件 load-document-page electronicContractService.documentPage /EContract/documentPage 需确认归属或动作",
+      "views/electronic-contract/contract-template-values.vue /EContractTemplate/retrieve 未定位到唯一触发操作",
+      "views/electronic-contract/index.vue /EContract/retrieve 未定位到唯一触发操作",
+      "views/electronic-contract/index.vue /EContract/syncSigningStatus 未定位到唯一触发操作"
+    ]
+  },
+  "modules/com_levin_oak_base/views/electronic-contract-template/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/EContractTemplate/list"
+      ],
+      "create": [
+        "/Dict/retrieveByCode"
+      ],
+      "update": [
+        "/Dict/retrieveByCode"
+      ]
+    },
+    "authenticatedOnly": [
+      "EnumController"
+    ],
+    "review": [
+      "views/electronic-contract-template/config.ts 下拉 confidentialLevel 条件显示",
+      "views/electronic-contract-template/config.ts 下拉 tenantId 条件显示",
+      "views/electronic-contract-template/config.ts 操作 archive electronicContractTemplateService.archive /EContractTemplate/archive 需确认归属或动作",
+      "views/electronic-contract-template/config.ts 操作 publish electronicContractTemplateService.publish /EContractTemplate/publish 需确认归属或动作",
+      "views/electronic-contract-template/index.vue 组件 update 动态回调"
+    ]
+  },
+  "modules/com_levin_oak_base/views/electronic-invoice/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/EInvoice/list"
+      ]
+    },
+    "authenticatedOnly": [
+      "EnumController"
+    ],
+    "review": [
+      "views/electronic-invoice/authorization-picker.vue /EInvoiceProviderConnection/list 未定位到唯一触发操作",
+      "views/electronic-invoice/authorization-picker.vue 页面初始化 electronicInvoiceProviderConnectionService.list /EInvoiceProviderConnection/list 需确认归属或动作",
+      "views/electronic-invoice/authorization-picker.vue 页面初始化 nextOptions 需检查动态绑定",
+      "views/electronic-invoice/config.ts 下拉 tenantId 条件显示",
+      "views/electronic-invoice/index.vue 操作 reconcile electronicInvoiceService.reconcile /EInvoice/reconcile 需确认归属或动作",
+      "views/partner/issuer-partner-picker.vue /SupplierPartner/retrieve 未定位到唯一触发操作"
+    ]
+  },
+  "modules/com_levin_oak_base/views/electronic-invoice-provider-connection/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/EInvoiceProviderConnection/list"
+      ]
+    },
+    "authenticatedOnly": [],
+    "review": [
+      "views/electronic-invoice-provider-connection/authorization-legal-subject-options.ts 页面初始化 electronicInvoiceProviderConnectionService.availableLegalSubjects 未匹配已声明接口",
+      "views/electronic-invoice-provider-connection/config.ts 下拉 tenantId 条件显示"
+    ]
+  },
+  "modules/com_levin_oak_base/views/email-relay-route/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/EmailRelayRoute/list"
+      ],
+      "create": [
+        "/Domain/list"
+      ],
+      "update": [
+        "/Domain/list"
+      ]
+    },
+    "authenticatedOnly": [],
+    "review": [
+      "views/email-relay-route/config.ts 下拉 tenantId 条件显示"
+    ]
+  },
+  "modules/com_levin_oak_base/views/file-res/index.vue": {
+    "dependencies": {},
+    "authenticatedOnly": [
+      "/FileRes/list",
+      "EnumController"
+    ],
+    "review": [
+      "views/file-res/config.ts 下拉 tenantId 条件显示",
+      "views/file-res/resource-preview-view.vue 页面初始化 notifyApiErrorOnce 需检查动态绑定"
+    ]
+  },
+  "modules/com_levin_oak_base/views/fund-account/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/Dict/retrieveByCode",
+        "/FundAccount/list"
+      ]
+    },
+    "authenticatedOnly": [
+      "EnumController"
+    ],
+    "review": [
+      "views/fund-account/config.ts 下拉 tenantId 条件显示"
+    ]
+  },
+  "modules/com_levin_oak_base/views/fund-account-log/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/Dict/retrieveByCode",
+        "/FundAccountLog/list"
+      ]
+    },
+    "authenticatedOnly": [
+      "EnumController"
+    ],
+    "review": [
+      "views/fund-account-log/config.ts 下拉 tenantId 条件显示"
+    ]
+  },
+  "modules/com_levin_oak_base/views/fund-exchange-rule/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/FundExchangeRule/list"
+      ],
+      "create": [
+        "/Dict/retrieveByCode"
+      ],
+      "update": [
+        "/Dict/retrieveByCode"
+      ]
+    },
+    "authenticatedOnly": [
+      "EnumController"
+    ],
+    "review": [
+      "views/fund-exchange-rule/config.ts 下拉 tenantId 条件显示"
+    ]
+  },
+  "modules/com_levin_oak_base/views/global-org-selector-setting/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/Dict/retrieveByCode",
+        "/UiSetting/list"
+      ]
+    },
+    "authenticatedOnly": [
+      "EnumController"
+    ],
+    "review": [
+      "views/global-org-selector-setting/config.ts 下拉 tenantId 条件显示"
+    ]
+  },
+  "modules/com_levin_oak_base/views/help-center/index.vue": {
+    "dependencies": {},
+    "authenticatedOnly": [],
+    "review": [
+      "views/help-center/index.vue 未确定需要额外授权的列表或初始化接口"
+    ]
+  },
+  "modules/com_levin_oak_base/views/home/index.vue": {
+    "dependencies": {},
+    "authenticatedOnly": [],
+    "review": [
+      "views/home/index.vue 未确定需要额外授权的列表或初始化接口"
+    ]
+  },
+  "modules/com_levin_oak_base/views/i18n-res/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/Dict/retrieveByCode",
+        "/I18nRes/list"
+      ]
+    },
+    "authenticatedOnly": [],
+    "review": [
+      "views/i18n-res/config.ts 下拉 tenantId 条件显示"
+    ]
+  },
+  "modules/com_levin_oak_base/views/import-export-template/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/Dict/retrieveByCode",
+        "/ImportExportTemplate/list"
+      ],
+      "create": [
+        "/Dict/retrieveByCode"
+      ],
+      "update": [
+        "/Dict/retrieveByCode"
+      ]
+    },
+    "authenticatedOnly": [
+      "EnumController"
+    ],
+    "review": [
+      "views/import-export-template/config.ts 下拉 tenantId 条件显示"
+    ]
+  },
+  "modules/com_levin_oak_base/views/inbox/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/Inbox/list"
+      ]
+    },
+    "authenticatedOnly": [
+      "/rbac/fetchAuthorizedOrgTree"
+    ],
+    "review": [
+      "views/inbox/index.vue /Inbox/retrieve 未定位到唯一触发操作",
+      "views/inbox/index.vue /SupportMailboxSettingAction/list 未定位到唯一触发操作",
+      "views/inbox/index.vue 页面初始化 getApiErrorMessage 需检查动态绑定",
+      "views/inbox/index.vue 页面初始化 inboxService.retrieve 详情不自动归入基本权限",
+      "views/inbox/index.vue 页面初始化 notifyApiErrorOnce 需检查动态绑定"
+    ]
+  },
+  "modules/com_levin_oak_base/views/invitation-link/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/InvitationLink/list"
+      ]
+    },
+    "authenticatedOnly": [],
+    "review": [
+      "views/invitation-link/config.ts 下拉 tenantId 条件显示",
+      "views/invitation-link/index.vue /InvitationLink/queryTenants 未定位到唯一触发操作",
+      "views/invitation-link/index.vue /InvitationLink/retrieve 未定位到唯一触发操作",
+      "views/invitation-link/index.vue 组件 org-load-api 动态回调"
+    ]
+  },
+  "modules/com_levin_oak_base/views/job-post/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/JobPost/list"
+      ]
+    },
+    "authenticatedOnly": [
+      "EnumController"
+    ],
+    "review": [
+      "views/job-post/config.ts 下拉 tenantId 条件显示"
+    ]
+  },
+  "modules/com_levin_oak_base/views/legal-subject/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/LegalSubject/list"
+      ]
+    },
+    "authenticatedOnly": [
+      "/rbac/fetchAuthorizedOrgTree",
+      "/rbac/fetchAuthorizedOrgTreeByTenant",
+      "EnumController"
+    ],
+    "review": [
+      "framework/api.ts 组件 load-data requestClient.get 动态服务",
+      "framework/api.ts 组件 load-users requestClient.get 动态服务",
+      "framework/shared/user-org-selector.vue 组件 load-data activeOrgLoadApi.value 动态服务",
+      "framework/shared/user-org-selector.vue 组件 load-data activeUserLoadApi.value 动态服务",
+      "framework/shared/user-org-selector.vue 页面初始化 activeOrgLoadApi.value 动态服务",
+      "views/legal-subject/config.ts 下拉 tenantId 条件显示",
+      "views/legal-subject/index.vue 操作 approveCertification legalSubjectService.approveCertification /LegalSubject/approveCertification 需确认归属或动作",
+      "views/legal-subject/index.vue 操作 rejectCertification legalSubjectService.rejectCertification /LegalSubject/rejectCertification 需确认归属或动作",
+      "views/legal-subject/index.vue 操作 revokeCertification legalSubjectService.revokeCertification /LegalSubject/revokeCertification 需确认归属或动作",
+      "views/legal-subject/index.vue 操作 submitCertification legalSubjectService.submitCertification /LegalSubject/submitCertification 需确认归属或动作",
+      "views/partner/ownership-row-action.vue 组件 load-status props.service.adjustOwnershipStatus 动态服务",
+      "views/partner/ownership-row-action.vue 组件 load-status props.service.bindOwnershipStatus 动态服务"
+    ]
+  },
+  "modules/com_levin_oak_base/views/member-user/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/Dict/retrieveByCode",
+        "/MemberUser/list"
+      ],
+      "create": [
+        "/Dict/retrieveByCode"
+      ],
+      "update": [
+        "/Dict/retrieveByCode"
+      ]
+    },
+    "authenticatedOnly": [
+      "EnumController"
+    ],
+    "review": [
+      "views/member-user/config.ts 下拉 tenantId 条件显示"
+    ]
+  },
+  "modules/com_levin_oak_base/views/menu/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/Menu/list"
+      ]
+    },
+    "authenticatedOnly": [
+      "/rbac/fetchAuthorizedPermissionTree",
+      "EnumController"
+    ],
+    "review": [
+      "views/menu/config.ts 下拉 tenantId 条件显示",
+      "views/menu/op-button-editor.vue 页面初始化 notifyApiErrorOnce 需检查动态绑定"
+    ]
+  },
+  "modules/com_levin_oak_base/views/my-handling-tickets/index.vue": {
+    "dependencies": {},
+    "authenticatedOnly": [
+      "/rbac/fetchAuthorizedOrgTree"
+    ],
+    "review": [
+      "views/support-user-selector.vue /User/list 未定位到唯一触发操作",
+      "views/support-user-selector.vue 组件 user-load-api userService.list /User/list 需确认归属或动作",
+      "views/ticket-workbench/workbench.vue /TicketAction/categoryOptions 未定位到唯一触发操作",
+      "views/ticket-workbench/workbench.vue /TicketAction/message 未定位到唯一触发操作",
+      "views/ticket-workbench/workbench.vue /TicketAction/messages 未定位到唯一触发操作",
+      "views/ticket-workbench/workbench.vue /TicketAction/queueChoices 未定位到唯一触发操作",
+      "views/ticket-workbench/workbench.vue /TicketAction/retrieve 未定位到唯一触发操作",
+      "views/ticket-workbench/workbench.vue /TicketAction/tagOptions 未定位到唯一触发操作",
+      "views/ticket-workbench/workbench.vue /TicketAction/unreadTicketCounts 未定位到唯一触发操作",
+      "views/ticket-workbench/workbench.vue /TicketAction/workbench 未定位到唯一触发操作",
+      "views/ticket-workbench/workbench.vue 页面初始化 notifyApiErrorOnce 需检查动态绑定",
+      "views/ticket-workbench/workbench.vue 页面初始化 ticketService.markTicketRead /TicketAction/markTicketRead 需确认归属或动作",
+      "views/ticket-workbench/workbench.vue 页面初始化 ticketService.messages /TicketAction/messages 需确认归属或动作",
+      "views/ticket-workbench/workbench.vue 页面初始化 ticketService.retrieve /TicketAction/retrieve 需确认归属或动作",
+      "views/ticket-workbench/workbench.vue 页面初始化 ticketService.unreadTicketCounts /TicketAction/unreadTicketCounts 需确认归属或动作",
+      "views/ticket-workbench/workbench.vue 页面初始化 ticketService.workbench /TicketAction/workbench 需确认归属或动作"
+    ]
+  },
+  "modules/com_levin_oak_base/views/my-messages/index.vue": {
+    "dependencies": {},
+    "authenticatedOnly": [
+      "/Notice/myDetail",
+      "/TicketAction/resolveNotification",
+      "/UserMessage/use/list",
+      "/UserMessage/use/unreadCount"
+    ],
+    "review": [
+      "views/my-messages/index.vue 页面初始化 notifyApiErrorOnce 需检查动态绑定"
+    ]
+  },
+  "modules/com_levin_oak_base/views/my-setting/index.vue": {
+    "dependencies": {},
+    "authenticatedOnly": [],
+    "review": [
+      "views/my-setting/index.vue 未确定需要额外授权的列表或初始化接口",
+      "views/setting-for-tenant/index.vue 页面初始化 getApiErrorMessage 需检查动态绑定",
+      "views/setting-for-tenant/index.vue 页面初始化 notifyApiErrorOnce 需检查动态绑定"
+    ]
+  },
+  "modules/com_levin_oak_base/views/my-tickets/index.vue": {
+    "dependencies": {},
+    "authenticatedOnly": [
+      "/rbac/fetchAuthorizedOrgTree"
+    ],
+    "review": [
+      "views/support-user-selector.vue /User/list 未定位到唯一触发操作",
+      "views/support-user-selector.vue 组件 user-load-api userService.list /User/list 需确认归属或动作",
+      "views/ticket-workbench/workbench.vue /TicketAction/categoryOptions 未定位到唯一触发操作",
+      "views/ticket-workbench/workbench.vue /TicketAction/message 未定位到唯一触发操作",
+      "views/ticket-workbench/workbench.vue /TicketAction/messages 未定位到唯一触发操作",
+      "views/ticket-workbench/workbench.vue /TicketAction/queueChoices 未定位到唯一触发操作",
+      "views/ticket-workbench/workbench.vue /TicketAction/retrieve 未定位到唯一触发操作",
+      "views/ticket-workbench/workbench.vue /TicketAction/tagOptions 未定位到唯一触发操作",
+      "views/ticket-workbench/workbench.vue /TicketAction/unreadTicketCounts 未定位到唯一触发操作",
+      "views/ticket-workbench/workbench.vue /TicketAction/workbench 未定位到唯一触发操作",
+      "views/ticket-workbench/workbench.vue 页面初始化 notifyApiErrorOnce 需检查动态绑定",
+      "views/ticket-workbench/workbench.vue 页面初始化 ticketService.markTicketRead /TicketAction/markTicketRead 需确认归属或动作",
+      "views/ticket-workbench/workbench.vue 页面初始化 ticketService.messages /TicketAction/messages 需确认归属或动作",
+      "views/ticket-workbench/workbench.vue 页面初始化 ticketService.retrieve /TicketAction/retrieve 需确认归属或动作",
+      "views/ticket-workbench/workbench.vue 页面初始化 ticketService.unreadTicketCounts /TicketAction/unreadTicketCounts 需确认归属或动作",
+      "views/ticket-workbench/workbench.vue 页面初始化 ticketService.workbench /TicketAction/workbench 需确认归属或动作"
+    ]
+  },
+  "modules/com_levin_oak_base/views/my-workflow/index.vue": {
+    "dependencies": {},
+    "authenticatedOnly": [],
+    "review": [
+      "views/my-workflow/index.vue 未确定需要额外授权的列表或初始化接口",
+      "views/my-workflow/index.vue 组件 load-copy-recipients workflowRuntimeService.copyRecipients 动态服务",
+      "views/my-workflow/index.vue 组件 load-target-instance workflowRuntimeService.instance 动态服务",
+      "views/my-workflow/index.vue 组件 load-target-task workflowRuntimeService.task 动态服务"
+    ]
+  },
+  "modules/com_levin_oak_base/views/named-scope-variable-acceptance/index.vue": {
+    "dependencies": {},
+    "authenticatedOnly": [],
+    "review": [
+      "api/_module.ts 页面初始化 requestClient.get 动态服务",
+      "views/named-scope-variable-acceptance/index.vue 未确定需要额外授权的列表或初始化接口"
+    ]
+  },
+  "modules/com_levin_oak_base/views/nation/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/Dict/retrieveByCode",
+        "/Nation/list"
+      ]
+    },
+    "authenticatedOnly": [],
+    "review": []
+  },
+  "modules/com_levin_oak_base/views/notice/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/Notice/list"
+      ],
+      "create": [
+        "/Dict/retrieveByCode",
+        "/JobPost/list"
+      ],
+      "update": [
+        "/Dict/retrieveByCode",
+        "/JobPost/list"
+      ]
+    },
+    "authenticatedOnly": [
+      "EnumController"
+    ],
+    "review": [
+      "views/notice/config.ts 下拉 matchRoleCodeList roleOptionsLoader 需检查动态绑定",
+      "views/notice/config.ts 下拉 tenantId 条件显示"
+    ]
+  },
+  "modules/com_levin_oak_base/views/notice-process-log/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/NoticeProcessLog/list"
+      ]
+    },
+    "authenticatedOnly": [
+      "EnumController"
+    ],
+    "review": [
+      "views/notice-process-log/config.ts 下拉 tenantId 条件显示"
+    ]
+  },
+  "modules/com_levin_oak_base/views/notification-audit/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/NotificationAudit/list"
+      ]
+    },
+    "authenticatedOnly": [
+      "/rbac/fetchAuthorizedOrgTree",
+      "EnumController"
+    ],
+    "review": [
+      "views/notification-audit/config.ts 下拉 tenantId 条件显示",
+      "views/notification-audit/index.vue /NotificationAudit/retrieve 未定位到唯一触发操作",
+      "views/notification-audit/index.vue 页面初始化 notifyApiErrorOnce 需检查动态绑定"
+    ]
+  },
+  "modules/com_levin_oak_base/views/online-code-gen/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/OnlineCodeGen/list"
+      ]
+    },
+    "authenticatedOnly": [],
+    "review": [
+      "views/online-code-gen/config.ts 操作 genAmisPageCode onlineCodeGenService.genAmisPageCode /OnlineCodeGen/genAmisPageCode 需确认归属或动作"
+    ]
+  },
+  "modules/com_levin_oak_base/views/open-area/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/Dict/retrieveByCode",
+        "/OpenArea/list"
+      ]
+    },
+    "authenticatedOnly": [],
+    "review": [
+      "views/open-area/config.ts 下拉 tenantId 条件显示"
+    ]
+  },
+  "modules/com_levin_oak_base/views/org/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/Dict/retrieveByCode",
+        "/Org/list"
+      ],
+      "create": [
+        "/Dict/retrieveByCode"
+      ],
+      "update": [
+        "/Dict/retrieveByCode"
+      ]
+    },
+    "authenticatedOnly": [
+      "EnumController"
+    ],
+    "review": [
+      "views/org/config.ts 下拉 tenantId 条件显示",
+      "views/org/index.vue 组件 org-load-api 动态回调"
+    ]
+  },
+  "modules/com_levin_oak_base/views/org-user/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/Dict/retrieveByCode"
+      ],
+      "update": [
+        "/User/retrieve"
+      ]
+    },
+    "authenticatedOnly": [
+      "/Role/listUserRoleCode",
+      "/rbac/fetchAuthorizedOrgOptions",
+      "/rbac/fetchAuthorizedOrgTree",
+      "EnumController"
+    ],
+    "review": [
+      "data-permission-adapter.ts 组件 load-target roleService.retrieve /Role/retrieve 需确认归属或动作",
+      "data-permission-adapter.ts 组件 load-target roleService.update /Role/update 需确认归属或动作",
+      "data-permission-adapter.ts 组件 load-target userService.retrieve /User/retrieve 需确认归属或动作",
+      "data-permission-adapter.ts 组件 load-target userService.update /User/update 需确认归属或动作",
+      "framework/api.ts 组件 load-data requestClient.get 动态服务",
+      "framework/shared/user-org-selector.vue 组件 load-data activeOrgLoadApi.value 动态服务",
+      "framework/shared/user-org-selector.vue 组件 load-data activeUserLoadApi.value 动态服务",
+      "framework/shared/user-org-selector.vue 页面初始化 activeOrgLoadApi.value 动态服务",
+      "views/api-module.ts 页面初始化 /Tenant/list /Tenant/list 需确认归属或动作",
+      "views/org-user/index.vue /Org/retrieve 未定位到唯一触发操作",
+      "views/org-user/index.vue 组件 org-load-api 动态回调"
+    ]
+  },
+  "modules/com_levin_oak_base/views/pay-channel/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/Dict/retrieveByCode",
+        "/PayChannel/list"
+      ],
+      "create": [
+        "/Dict/retrieveByCode"
+      ],
+      "update": [
+        "/Dict/retrieveByCode"
+      ]
+    },
+    "authenticatedOnly": [
+      "EnumController"
+    ],
+    "review": [
+      "views/pay-channel/config.ts 下拉 tenantId 条件显示",
+      "views/pay-channel/pay-channel-detail-info-field.vue /ServicePlugin/list 未定位到唯一触发操作",
+      "views/pay-channel/pay-channel-detail-info-field.vue 页面初始化 servicePluginService\n      .list /ServicePlugin/list 需确认归属或动作",
+      "views/pay-channel/pay-way-item-list-manager.vue 页面初始化 字典选项 /Dict/retrieveByCode 需确认归属或动作"
+    ]
+  },
+  "modules/com_levin_oak_base/views/pay-order/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/Dict/retrieveByCode",
+        "/PayChannel/list",
+        "/PayOrder/list"
+      ],
+      "create": [
+        "/Dict/retrieveByCode"
+      ],
+      "update": [
+        "/Dict/retrieveByCode"
+      ]
+    },
+    "authenticatedOnly": [
+      "EnumController"
+    ],
+    "review": [
+      "views/pay-order/config.ts 下拉 tenantId 条件显示"
+    ]
+  },
+  "modules/com_levin_oak_base/views/payment-simulation-workbench/index.vue": {
+    "dependencies": {},
+    "authenticatedOnly": [
+      "/PaymentSimulationWorkbench/status"
+    ],
+    "review": []
+  },
+  "modules/com_levin_oak_base/views/platform-domain/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/PlatformDomain/list"
+      ]
+    },
+    "authenticatedOnly": [],
+    "review": [
+      "views/platform-domain/config.ts 操作 offline platformDomainService.offline /PlatformDomain/offline 需确认归属或动作",
+      "views/platform-domain/config.ts 操作 publish platformDomainService.publish /PlatformDomain/publish 需确认归属或动作"
+    ]
+  },
+  "modules/com_levin_oak_base/views/rbac-permission-item/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/RbacPermissionItem/list"
+      ]
+    },
+    "authenticatedOnly": [
+      "EnumController"
+    ],
+    "review": [
+      "views/rbac-permission-item/config.ts 下拉 anyRoles roleOptionsLoader 需检查动态绑定"
+    ]
+  },
+  "modules/com_levin_oak_base/views/report-center/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/ReportDefinition/list"
+      ]
+    },
+    "authenticatedOnly": [
+      "/Role/listUserRoleCode",
+      "/rbac/fetchAuthorizedOrgOptions",
+      "/rbac/fetchAuthorizedOrgTree",
+      "/rbac/fetchAuthorizedOrgTreeByTenant",
+      "EnumController"
+    ],
+    "review": [
+      "framework/api.ts 组件 load-data requestClient.get 动态服务",
+      "framework/api.ts 组件 load-list requestClient.get 动态服务",
+      "framework/api.ts 页面初始化 requestClient.get 动态服务",
+      "framework/app/api/ui-setting-runtime.ts 页面初始化 requestClient.get 动态服务",
+      "framework/shared/dynamic-crud-page.vue 组件 load-list props.config.apiService.list 动态服务",
+      "framework/shared/dynamic-crud-page.vue 组件 load-list props.config.apiService.listForExport 动态服务",
+      "framework/shared/dynamic-crud-page.vue 组件 org-load-api 动态回调",
+      "framework/shared/dynamic-crud-page.vue 组件 user-load-api 动态回调",
+      "framework/shared/dynamic-crud-page.vue 页面初始化 cachedOptions 需检查动态绑定",
+      "framework/shared/dynamic-crud-page.vue 页面初始化 props.config.apiService.list 动态服务",
+      "framework/shared/dynamic-crud-page.vue 页面初始化 props.config.apiService.listForExport 动态服务",
+      "framework/shared/dynamic-crud-page.vue 页面初始化 tenantLoader 需检查动态绑定",
+      "framework/shared/user-org-selector.vue 组件 load-data activeOrgLoadApi.value 动态服务",
+      "framework/shared/user-org-selector.vue 组件 load-data activeUserLoadApi.value 动态服务",
+      "framework/shared/user-org-selector.vue 页面初始化 activeOrgLoadApi.value 动态服务",
+      "views/report-center/index.vue /ReportDefinition/capabilities 未定位到唯一触发操作",
+      "views/report-center/index.vue /ReportDefinition/getDraft 未定位到唯一触发操作",
+      "views/report-center/index.vue /ReportDefinition/history 未定位到唯一触发操作",
+      "views/report-center/index.vue 操作 deleteDraft service.deleteDraft /ReportDefinition/deleteDraft 需确认归属或动作",
+      "views/report-center/index.vue 操作 generateMenu menuService.generateMenu /ReportDefinition/generateMenu 需确认归属或动作",
+      "views/report-center/index.vue 操作 generateMenu service.getDraft /ReportDefinition/getDraft 需确认归属或动作",
+      "views/report-center/index.vue 操作 getDraft service.getDraft /ReportDefinition/getDraft 需确认归属或动作",
+      "views/report-center/index.vue 操作 history service.history /ReportDefinition/history 需确认归属或动作",
+      "views/report-center/index.vue 操作 offline service.offline /ReportDefinition/offline 需确认归属或动作",
+      "views/report-center/index.vue 操作 online service.online /ReportDefinition/online 需确认归属或动作",
+      "views/report-center/index.vue 操作 reviewPage previewService.reviewPage /ReportDefinition/reviewPage 需确认归属或动作",
+      "views/report-center/index.vue 操作 submitReview service.submitReview /ReportDefinition/submitReview 需确认归属或动作",
+      "views/report-center/report-crud-config.ts 下拉 tenantId 条件显示",
+      "views/report-view/report-runtime-card.vue 组件 load-on-initial-value 动态回调",
+      "views/report-view/report-runtime-card.vue 组件 org-load-api 动态回调",
+      "views/report-view/report-runtime-view.vue 组件 load-on-initial-value 动态回调"
+    ]
+  },
+  "modules/com_levin_oak_base/views/report-data-source/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/ReportDataSource/list"
+      ]
+    },
+    "authenticatedOnly": [
+      "/Role/listUserRoleCode",
+      "/rbac/fetchAuthorizedOrgOptions",
+      "/rbac/fetchAuthorizedOrgTree"
+    ],
+    "review": [
+      "framework/api.ts 组件 load-data requestClient.get 动态服务",
+      "framework/api.ts 组件 load-list requestClient.get 动态服务",
+      "framework/api.ts 页面初始化 requestClient.get 动态服务",
+      "framework/app/api/ui-setting-runtime.ts 页面初始化 requestClient.get 动态服务",
+      "framework/shared/dynamic-crud-page.vue 组件 load-list props.config.apiService.list 动态服务",
+      "framework/shared/dynamic-crud-page.vue 组件 load-list props.config.apiService.listForExport 动态服务",
+      "framework/shared/dynamic-crud-page.vue 组件 org-load-api 动态回调",
+      "framework/shared/dynamic-crud-page.vue 组件 user-load-api 动态回调",
+      "framework/shared/dynamic-crud-page.vue 页面初始化 cachedOptions 需检查动态绑定",
+      "framework/shared/dynamic-crud-page.vue 页面初始化 props.config.apiService.list 动态服务",
+      "framework/shared/dynamic-crud-page.vue 页面初始化 props.config.apiService.listForExport 动态服务",
+      "framework/shared/dynamic-crud-page.vue 页面初始化 tenantLoader 需检查动态绑定",
+      "framework/shared/user-org-selector.vue 组件 load-data activeOrgLoadApi.value 动态服务",
+      "framework/shared/user-org-selector.vue 组件 load-data activeUserLoadApi.value 动态服务",
+      "framework/shared/user-org-selector.vue 页面初始化 activeOrgLoadApi.value 动态服务",
+      "views/report-data-source/crud-config.ts /ReportDataSource/retrieve 未定位到唯一触发操作",
+      "views/report-data-source/crud-config.ts 下拉 tenantId 条件显示",
+      "views/report-data-source/index.vue /ReportDataSource/tableModel 未定位到唯一触发操作",
+      "views/report-data-source/index.vue /ReportDataSource/testConnection 未定位到唯一触发操作"
+    ]
+  },
+  "modules/com_levin_oak_base/views/report-designer/index.vue": {
+    "dependencies": {},
+    "authenticatedOnly": [
+      "/Role/listUserRoleCode",
+      "/rbac/fetchAuthorizedOrgOptions",
+      "/rbac/fetchAuthorizedOrgTree",
+      "/rbac/fetchAuthorizedOrgTreeByTenant"
+    ],
+    "review": [
+      "framework/api.ts 组件 load-data requestClient.get 动态服务",
+      "framework/api.ts 组件 load-list requestClient.get 动态服务",
+      "framework/api.ts 页面初始化 requestClient.get 动态服务",
+      "framework/app/api/ui-setting-runtime.ts 页面初始化 requestClient.get 动态服务",
+      "framework/shared/dynamic-crud-page.vue 组件 load-list props.config.apiService.list 动态服务",
+      "framework/shared/dynamic-crud-page.vue 组件 load-list props.config.apiService.listForExport 动态服务",
+      "framework/shared/dynamic-crud-page.vue 组件 org-load-api 动态回调",
+      "framework/shared/dynamic-crud-page.vue 组件 user-load-api 动态回调",
+      "framework/shared/dynamic-crud-page.vue 页面初始化 cachedOptions 需检查动态绑定",
+      "framework/shared/dynamic-crud-page.vue 页面初始化 props.config.apiService.list 动态服务",
+      "framework/shared/dynamic-crud-page.vue 页面初始化 props.config.apiService.listForExport 动态服务",
+      "framework/shared/dynamic-crud-page.vue 页面初始化 tenantLoader 需检查动态绑定",
+      "framework/shared/user-org-selector.vue 组件 load-data activeOrgLoadApi.value 动态服务",
+      "framework/shared/user-org-selector.vue 组件 load-data activeUserLoadApi.value 动态服务",
+      "framework/shared/user-org-selector.vue 页面初始化 activeOrgLoadApi.value 动态服务",
+      "views/report-designer/index.vue /ReportDataset/list 未定位到唯一触发操作",
+      "views/report-designer/index.vue /ReportDataset/published 未定位到唯一触发操作",
+      "views/report-designer/index.vue /ReportDefinition/capabilities 未定位到唯一触发操作",
+      "views/report-designer/index.vue /ReportDefinition/catalog 未定位到唯一触发操作",
+      "views/report-designer/index.vue /ReportDefinition/datasetPage 未定位到唯一触发操作",
+      "views/report-designer/index.vue /ReportDefinition/datasetQuery 未定位到唯一触发操作",
+      "views/report-designer/index.vue /ReportDefinition/getDraft 未定位到唯一触发操作",
+      "views/report-designer/index.vue /ReportDefinition/page 未定位到唯一触发操作",
+      "views/report-designer/index.vue /ReportDefinition/previewSlice 未定位到唯一触发操作",
+      "views/report-designer/index.vue /ReportDefinition/query 未定位到唯一触发操作",
+      "views/report-designer/index.vue /ReportDefinition/workingPage 未定位到唯一触发操作",
+      "views/report-designer/index.vue /ReportDefinition/workingQuery 未定位到唯一触发操作",
+      "views/report-view/report-runtime-card.vue 组件 load-on-initial-value 动态回调",
+      "views/report-view/report-runtime-card.vue 组件 org-load-api 动态回调",
+      "views/report-view/report-runtime-view.vue 组件 load-on-initial-value 动态回调"
+    ]
+  },
+  "modules/com_levin_oak_base/views/report-shared-dataset/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/ReportDataset/list",
+        "/ReportDataset/siteTenantViewAvailable"
+      ],
+      "draft": [
+        "/ReportDataset/draft"
+      ],
+      "history": [
+        "/ReportDataset/draft",
+        "/ReportDataset/history"
+      ],
+      "update": [
+        "/ReportDataset/draft"
+      ]
+    },
+    "authenticatedOnly": [
+      "/Role/listUserRoleCode",
+      "/rbac/fetchAuthorizedOrgOptions",
+      "/rbac/fetchAuthorizedOrgTree",
+      "EnumController"
+    ],
+    "review": [
+      "framework/api.ts 组件 load-data requestClient.get 动态服务",
+      "framework/api.ts 组件 load-list requestClient.get 动态服务",
+      "framework/api.ts 页面初始化 requestClient.get 动态服务",
+      "framework/app/api/ui-setting-runtime.ts 页面初始化 requestClient.get 动态服务",
+      "framework/shared/dynamic-crud-page.vue 组件 load-list props.config.apiService.list 动态服务",
+      "framework/shared/dynamic-crud-page.vue 组件 load-list props.config.apiService.listForExport 动态服务",
+      "framework/shared/dynamic-crud-page.vue 组件 org-load-api 动态回调",
+      "framework/shared/dynamic-crud-page.vue 组件 user-load-api 动态回调",
+      "framework/shared/dynamic-crud-page.vue 页面初始化 cachedOptions 需检查动态绑定",
+      "framework/shared/dynamic-crud-page.vue 页面初始化 props.config.apiService.list 动态服务",
+      "framework/shared/dynamic-crud-page.vue 页面初始化 props.config.apiService.listForExport 动态服务",
+      "framework/shared/dynamic-crud-page.vue 页面初始化 tenantLoader 需检查动态绑定",
+      "framework/shared/user-org-selector.vue 组件 load-data activeOrgLoadApi.value 动态服务",
+      "framework/shared/user-org-selector.vue 组件 load-data activeUserLoadApi.value 动态服务",
+      "framework/shared/user-org-selector.vue 页面初始化 activeOrgLoadApi.value 动态服务",
+      "views/report-shared-dataset/index.vue 下拉 tenantId 条件显示",
+      "views/report-shared-dataset/index.vue 操作 draft service.updateLocalCatalog /ReportDataset/updateLocalCatalog 需确认归属或动作"
+    ]
+  },
+  "modules/com_levin_oak_base/views/report-view/index.vue": {
+    "dependencies": {},
+    "authenticatedOnly": [
+      "/rbac/fetchAuthorizedOrgTreeByTenant"
+    ],
+    "review": [
+      "views/report-view/report-runtime-card.vue 组件 load-on-initial-value 动态回调",
+      "views/report-view/report-runtime-card.vue 组件 org-load-api 动态回调",
+      "views/report-view/report-runtime-view.vue 组件 load-on-initial-value 动态回调"
+    ]
+  },
+  "modules/com_levin_oak_base/views/robot-notify-group/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/RobotNotifyGroup/list"
+      ]
+    },
+    "authenticatedOnly": [
+      "EnumController"
+    ],
+    "review": [
+      "views/robot-notify-group/config.ts 下拉 tenantId 条件显示"
+    ]
+  },
+  "modules/com_levin_oak_base/views/role/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/Dict/retrieveByCode",
+        "/Role/list"
+      ],
+      "create": [
+        "/Dict/retrieveByCode"
+      ],
+      "update": [
+        "/Dict/retrieveByCode"
+      ]
+    },
+    "authenticatedOnly": [
+      "/rbac/fetchAuthorizedOrgTree",
+      "EnumController"
+    ],
+    "review": [
+      "data-permission-adapter.ts 组件 load-target roleService.retrieve /Role/retrieve 需确认归属或动作",
+      "data-permission-adapter.ts 组件 load-target roleService.update /Role/update 需确认归属或动作",
+      "data-permission-adapter.ts 组件 load-target userService.retrieve /User/retrieve 需确认归属或动作",
+      "data-permission-adapter.ts 组件 load-target userService.update /User/update 需确认归属或动作",
+      "framework/api.ts 组件 load-data requestClient.get 动态服务",
+      "framework/shared/user-org-selector.vue 组件 load-data activeOrgLoadApi.value 动态服务",
+      "framework/shared/user-org-selector.vue 组件 load-data activeUserLoadApi.value 动态服务",
+      "framework/shared/user-org-selector.vue 页面初始化 activeOrgLoadApi.value 动态服务",
+      "views/role/config.ts 下拉 coexistRoleList roleOptionsLoader 需检查动态绑定",
+      "views/role/config.ts 下拉 exclusiveRoleList roleOptionsLoader 需检查动态绑定",
+      "views/role/config.ts 下拉 tenantId 条件显示",
+      "views/role/index.vue /Role/retrieve 未定位到唯一触发操作",
+      "views/role/index.vue /User/list 未定位到唯一触发操作",
+      "views/role/index.vue 组件 load-impact userService.list /User/list 需确认归属或动作",
+      "views/role/index.vue 组件 load-target roleService.retrieve /Role/retrieve 需确认归属或动作"
+    ]
+  },
+  "modules/com_levin_oak_base/views/scheduled-log/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/ScheduledLog/list"
+      ]
+    },
+    "authenticatedOnly": [],
+    "review": [
+      "views/scheduled-log/config.ts 下拉 tenantId 条件显示"
+    ]
+  },
+  "modules/com_levin_oak_base/views/scheduled-task/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/ScheduledTask/list"
+      ]
+    },
+    "authenticatedOnly": [
+      "EnumController"
+    ],
+    "review": [
+      "views/scheduled-task/config.ts 下拉 tenantId 条件显示",
+      "views/scheduled-task/execution-content-field.vue /ScheduledTask/executionContentCandidates 未定位到唯一触发操作"
+    ]
+  },
+  "modules/com_levin_oak_base/views/service-plugin/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/ServicePlugin/list",
+        "/ServicePlugin/providerSelectionModeOptions"
+      ],
+      "update": [
+        "/ServicePlugin/retrieve"
+      ]
+    },
+    "authenticatedOnly": [],
+    "review": [
+      "views/service-plugin/index.vue 下拉 async () => {\n            if (!modesReady.val notifyApiErrorOnce 需检查动态绑定",
+      "views/service-plugin/index.vue 下拉 async () => {\n            if (!modesReady.val servicePluginService.providerSelectionModeOptions /ServicePlugin/providerSelectionModeOptions 需确认归属或动作",
+      "views/service-plugin/index.vue 下拉 async () => {\n            if (!modesReady.val servicePluginService.providerSelectionModes 未匹配已声明接口",
+      "views/service-plugin/index.vue 页面初始化 notifyApiErrorOnce 需检查动态绑定",
+      "views/service-plugin/index.vue 页面初始化 servicePluginService.providerSelectionModes 未匹配已声明接口"
+    ]
+  },
+  "modules/com_levin_oak_base/views/service-plugin-setting/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/ServicePlugin/list",
+        "/ServicePluginSetting/list"
+      ]
+    },
+    "authenticatedOnly": [],
+    "review": [
+      "views/service-plugin-setting/config.ts 下拉 tenantId 条件显示",
+      "views/service-plugin-setting/index.vue 页面初始化 notifyApiErrorOnce 需检查动态绑定",
+      "views/service-plugin-setting/index.vue 页面初始化 servicePluginService.providerSelectionModes 未匹配已声明接口"
+    ]
+  },
+  "modules/com_levin_oak_base/views/setting/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/Setting/list"
+      ]
+    },
+    "authenticatedOnly": [
+      "EnumController"
+    ],
+    "review": [
+      "views/setting/config.ts 下拉 tenantId 条件显示"
+    ]
+  },
+  "modules/com_levin_oak_base/views/setting-for-tenant/index.vue": {
+    "dependencies": {},
+    "authenticatedOnly": [],
+    "review": [
+      "views/setting-for-tenant/index.vue 未确定需要额外授权的列表或初始化接口",
+      "views/setting-for-tenant/index.vue 页面初始化 getApiErrorMessage 需检查动态绑定",
+      "views/setting-for-tenant/index.vue 页面初始化 notifyApiErrorOnce 需检查动态绑定"
+    ]
+  },
+  "modules/com_levin_oak_base/views/setting-history-data/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/Dict/retrieveByCode",
+        "/SettingHistoryData/list"
+      ]
+    },
+    "authenticatedOnly": [],
+    "review": [
+      "views/setting-history-data/config.ts 下拉 tenantId 条件显示"
+    ]
+  },
+  "modules/com_levin_oak_base/views/settlement-order/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/LegalSubject/list",
+        "/SettlementOrder/list"
+      ]
+    },
+    "authenticatedOnly": [
+      "/rbac/fetchAuthorizedOrgTree",
+      "/rbac/fetchAuthorizedOrgTreeByTenant",
+      "EnumController"
+    ],
+    "review": [
+      "framework/api.ts 组件 load-data requestClient.get 动态服务",
+      "framework/api.ts 组件 load-users requestClient.get 动态服务",
+      "framework/shared/user-org-selector.vue 组件 load-data activeOrgLoadApi.value 动态服务",
+      "framework/shared/user-org-selector.vue 组件 load-data activeUserLoadApi.value 动态服务",
+      "framework/shared/user-org-selector.vue 页面初始化 activeOrgLoadApi.value 动态服务",
+      "views/partner/ownership-row-action.vue 组件 load-status props.service.adjustOwnershipStatus 动态服务",
+      "views/partner/ownership-row-action.vue 组件 load-status props.service.bindOwnershipStatus 动态服务",
+      "views/settlement-order/config.ts 下拉 tenantId 条件显示",
+      "views/settlement-order/content-editor.vue /SettlementOrder/readFinancialDetails 未定位到唯一触发操作",
+      "views/settlement-order/index.vue /SettlementOrder/retrieve 未定位到唯一触发操作"
+    ]
+  },
+  "modules/com_levin_oak_base/views/simple-api/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/Dict/retrieveByCode",
+        "/SimpleApi/list"
+      ],
+      "create": [
+        "/Dict/retrieveByCode"
+      ],
+      "update": [
+        "/Dict/retrieveByCode"
+      ]
+    },
+    "authenticatedOnly": [
+      "EnumController"
+    ],
+    "review": [
+      "views/simple-api/config.ts 下拉 tenantId 条件显示"
+    ]
+  },
+  "modules/com_levin_oak_base/views/simple-form/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/Dict/retrieveByCode",
+        "/SimpleForm/list"
+      ],
+      "create": [
+        "/Dict/retrieveByCode"
+      ],
+      "update": [
+        "/Dict/retrieveByCode"
+      ]
+    },
+    "authenticatedOnly": [
+      "EnumController"
+    ],
+    "review": [
+      "views/simple-form/config.ts 下拉 tenantId 条件显示"
+    ]
+  },
+  "modules/com_levin_oak_base/views/simple-page/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/Dict/retrieveByCode",
+        "/SimplePage/list"
+      ],
+      "create": [
+        "/Dict/retrieveByCode"
+      ],
+      "update": [
+        "/Dict/retrieveByCode"
+      ]
+    },
+    "authenticatedOnly": [
+      "EnumController"
+    ],
+    "review": [
+      "views/simple-page/config.ts 下拉 tenantId 条件显示"
+    ]
+  },
+  "modules/com_levin_oak_base/views/social-user/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/SocialUser/list"
+      ]
+    },
+    "authenticatedOnly": [
+      "EnumController"
+    ],
+    "review": [
+      "views/social-user/config.ts 下拉 tenantId 条件显示"
+    ]
+  },
+  "modules/com_levin_oak_base/views/supplier-partner/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/SupplierPartner/list"
+      ]
+    },
+    "authenticatedOnly": [
+      "/rbac/fetchAuthorizedOrgTree",
+      "/rbac/fetchAuthorizedOrgTreeByTenant",
+      "EnumController"
+    ],
+    "review": [
+      "framework/api.ts 组件 load-data requestClient.get 动态服务",
+      "framework/api.ts 组件 load-users requestClient.get 动态服务",
+      "framework/shared/user-org-selector.vue 组件 load-data activeOrgLoadApi.value 动态服务",
+      "framework/shared/user-org-selector.vue 组件 load-data activeUserLoadApi.value 动态服务",
+      "framework/shared/user-org-selector.vue 页面初始化 activeOrgLoadApi.value 动态服务",
+      "views/org-assignment-options.ts 组件 org-load-api /Org/list /Org/list 需确认归属或动作",
+      "views/partner/legal-subject-picker.vue /LegalSubject/retrieve 未定位到唯一触发操作",
+      "views/partner/ownership-row-action.vue 组件 load-status props.service.adjustOwnershipStatus 动态服务",
+      "views/partner/ownership-row-action.vue 组件 load-status props.service.bindOwnershipStatus 动态服务",
+      "views/partner/partner-crud-page.vue 组件 load-list 动态回调",
+      "views/partner/quick-add.vue /BusinessRegistry/use/lookup 未定位到唯一触发操作",
+      "views/partner/quick-add.vue /BusinessRegistry/use/search 未定位到唯一触发操作",
+      "views/partner/quick-add.vue 组件 org-load-api notifyApiErrorOnce 需检查动态绑定",
+      "views/reference-candidate-options.ts 页面初始化 requestClient.post 动态服务",
+      "views/support-user-selector.vue /User/list 未定位到唯一触发操作",
+      "views/support-user-selector.vue 组件 user-load-api userService.list /User/list 需确认归属或动作"
+    ]
+  },
+  "modules/com_levin_oak_base/views/support-mailbox-setting/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/SupportMailboxSettingAction/list"
+      ]
+    },
+    "authenticatedOnly": [
+      "/rbac/fetchAuthorizedOrgTree",
+      "EnumController"
+    ],
+    "review": [
+      "views/support-mailbox-setting/index.vue /SupportMailboxSettingAction/retrieve 未定位到唯一触发操作",
+      "views/support-mailbox-setting/index.vue /TicketQueueAction/list 未定位到唯一触发操作",
+      "views/support-mailbox-setting/index.vue 组件 org-load-api 动态回调",
+      "views/support-mailbox-setting/index.vue 页面初始化 notifyApiErrorOnce 需检查动态绑定",
+      "views/support-user-selector.vue /User/list 未定位到唯一触发操作",
+      "views/support-user-selector.vue 组件 user-load-api userService.list /User/list 需确认归属或动作"
+    ]
+  },
+  "modules/com_levin_oak_base/views/tenant/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/Dict/retrieveByCode",
+        "/Tenant/list"
+      ],
+      "create": [
+        "/Dict/retrieveByCode"
+      ],
+      "update": [
+        "/Dict/retrieveByCode"
+      ]
+    },
+    "authenticatedOnly": [
+      "EnumController"
+    ],
+    "review": []
+  },
+  "modules/com_levin_oak_base/views/tenant-custom-menu/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/Dict/retrieveByCode",
+        "/TenantCustomMenu/list"
+      ]
+    },
+    "authenticatedOnly": [
+      "EnumController"
+    ],
+    "review": [
+      "views/tenant-custom-menu/config.ts 下拉 tenantId 条件显示",
+      "views/tenant-custom-menu/index.vue /Menu/list 未定位到唯一触发操作"
+    ]
+  },
+  "modules/com_levin_oak_base/views/tenant-plugin-setting/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/ServicePlugin/list"
+      ]
+    },
+    "authenticatedOnly": [],
+    "review": [
+      "views/tenant-plugin-setting/index.vue /ServicePluginSetting/list 未定位到唯一触发操作",
+      "views/tenant-plugin-setting/index.vue 页面初始化 notifyApiErrorOnce 需检查动态绑定",
+      "views/tenant-plugin-setting/index.vue 页面初始化 servicePluginService.providerSelectionModes 未匹配已声明接口"
+    ]
+  },
+  "modules/com_levin_oak_base/views/tenant-site/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/Brand/list",
+        "/TenantSite/list"
+      ]
+    },
+    "authenticatedOnly": [],
+    "review": [
+      "views/tenant-site/config.ts 下拉 tenantId 条件显示",
+      "views/tenant-site/index.vue 操作 generateNginxConfig tenantSiteService.generateNginxConfig /TenantSite/generateNginxConfig 需确认归属或动作",
+      "views/tenant-site/index.vue 操作 generateSslCertFiles tenantSiteService.generateSslCertFiles /TenantSite/generateSslCertFiles 需确认归属或动作"
+    ]
+  },
+  "modules/com_levin_oak_base/views/ticket/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/TicketAction/list",
+        "/TicketAction/messages",
+        "/TicketAction/retrieve"
+      ]
+    },
+    "authenticatedOnly": [
+      "/rbac/fetchAuthorizedOrgTree",
+      "EnumController"
+    ],
+    "review": [
+      "views/support-user-selector.vue /User/list 未定位到唯一触发操作",
+      "views/support-user-selector.vue 组件 user-load-api userService.list /User/list 需确认归属或动作",
+      "views/ticket/index.vue /TicketAction/message 未定位到唯一触发操作",
+      "views/ticket/index.vue /TicketAction/outbound 未定位到唯一触发操作",
+      "views/ticket/index.vue 页面初始化 getApiErrorMessage 需检查动态绑定",
+      "views/ticket/index.vue 页面初始化 notifyApiErrorOnce 需检查动态绑定"
+    ]
+  },
+  "modules/com_levin_oak_base/views/ticket-queue/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/TicketQueueAction/list"
+      ]
+    },
+    "authenticatedOnly": [
+      "/rbac/fetchAuthorizedOrgTree"
+    ],
+    "review": [
+      "views/support-user-selector.vue /User/list 未定位到唯一触发操作",
+      "views/support-user-selector.vue 组件 user-load-api userService.list /User/list 需确认归属或动作",
+      "views/ticket-queue/config.ts 下拉 orgId 条件显示",
+      "views/ticket-queue/config.ts 下拉 tenantId 条件显示",
+      "views/ticket-queue/index.vue /Role/list 未定位到唯一触发操作",
+      "views/ticket-queue/index.vue /TicketAction/categoryOptions 未定位到唯一触发操作",
+      "views/ticket-queue/index.vue /TicketQueueAction/retrieve 未定位到唯一触发操作",
+      "views/ticket-queue/index.vue 组件 load-org-tree 动态回调",
+      "views/ticket-queue/index.vue 组件 org-load-api 动态回调"
+    ]
+  },
+  "modules/com_levin_oak_base/views/traffic-control-rule/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/TrafficControlRule/list"
+      ],
+      "create": [
+        "/Dict/retrieveByCode"
+      ],
+      "update": [
+        "/Dict/retrieveByCode"
+      ]
+    },
+    "authenticatedOnly": [
+      "/rbac/authorizedControllerPathList",
+      "EnumController"
+    ],
+    "review": [
+      "views/traffic-control-rule/config.ts 下拉 tenantId 条件显示",
+      "views/traffic-control-rule/config.ts 下拉 userRoleList roleOptionsLoader 需检查动态绑定"
+    ]
+  },
+  "modules/com_levin_oak_base/views/ui-setting/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/Dict/retrieveByCode",
+        "/UiSetting/list"
+      ],
+      "create": [
+        "/Dict/retrieveByCode"
+      ],
+      "update": [
+        "/Dict/retrieveByCode"
+      ]
+    },
+    "authenticatedOnly": [
+      "EnumController"
+    ],
+    "review": [
+      "views/ui-setting/config.ts 下拉 tenantId 条件显示"
+    ]
+  },
+  "modules/com_levin_oak_base/views/url-ex-acl/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/UrlExAcl/list"
+      ]
+    },
+    "authenticatedOnly": [
+      "/rbac/authorizedControllerPathList",
+      "EnumController"
+    ],
+    "review": [
+      "views/url-ex-acl/config.ts 下拉 tenantId 条件显示",
+      "views/url-ex-acl/config.ts 下拉 userRoleList roleOptionsLoader 需检查动态绑定"
+    ]
+  },
+  "modules/com_levin_oak_base/views/user/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/Dict/retrieveByCode",
+        "/JobPost/list",
+        "/User/list"
+      ],
+      "create": [
+        "/Dict/retrieveByCode"
+      ],
+      "update": [
+        "/Dict/retrieveByCode"
+      ]
+    },
+    "authenticatedOnly": [
+      "/Role/listUserRoleCode",
+      "/rbac/fetchAuthorizedOrgTree",
+      "/rbac/fetchAuthorizedOrgTreeByTenant",
+      "EnumController"
+    ],
+    "review": [
+      "data-permission-adapter.ts 组件 load-target roleService.retrieve /Role/retrieve 需确认归属或动作",
+      "data-permission-adapter.ts 组件 load-target roleService.update /Role/update 需确认归属或动作",
+      "data-permission-adapter.ts 组件 load-target userService.retrieve /User/retrieve 需确认归属或动作",
+      "data-permission-adapter.ts 组件 load-target userService.update /User/update 需确认归属或动作",
+      "framework/api.ts 组件 load-data requestClient.get 动态服务",
+      "framework/shared/user-org-selector.vue 组件 load-data activeOrgLoadApi.value 动态服务",
+      "framework/shared/user-org-selector.vue 组件 load-data activeUserLoadApi.value 动态服务",
+      "framework/shared/user-org-selector.vue 页面初始化 activeOrgLoadApi.value 动态服务",
+      "views/user/approval-arrangements.vue /workflow-staff/employee 未定位到唯一触发操作",
+      "views/user/config.ts 下拉 roleList roleOptionsLoader 需检查动态绑定",
+      "views/user/config.ts 下拉 tenantId 条件显示",
+      "views/user/config.ts 操作 resetMfaSecretKey userService.resetMfaSecretKey /User/resetMfaSecretKey 需确认归属或动作",
+      "views/user/config.ts 操作 viewMfaQrCode userService.viewMfaQrCode /User/viewMfaQrCode 需确认归属或动作",
+      "views/user/password-reset-field-access.ts 操作 resetPassword service.buildRequestPath 动态服务"
+    ]
+  },
+  "modules/com_levin_oak_base/views/user-setting/index.vue": {
+    "dependencies": {},
+    "authenticatedOnly": [
+      "/UserPersonalSetting/list",
+      "EnumController"
+    ],
+    "review": []
+  },
+  "modules/com_levin_oak_base/views/workflow-definition/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/WorkflowDefinition/businessObjects",
+        "/WorkflowDefinition/list"
+      ]
+    },
+    "authenticatedOnly": [],
+    "review": [
+      "views/workflow-definition/config.ts 下拉 tenantId 条件显示",
+      "views/workflow-definition/index.vue 适配器列表 workflowDefinitionVersionService.list 动态服务"
+    ]
+  },
+  "modules/com_levin_oak_base/views/workflow-instance/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/workflow-management/instances"
+      ]
+    },
+    "authenticatedOnly": [],
+    "review": [
+      "views/workflow-instance/index.vue /workflow-management/instance 未定位到唯一触发操作",
+      "views/workflow-instance/index.vue 组件 load-org-tree 动态回调"
+    ]
+  },
+  "modules/com_levin_oak_base/views/workflow-notification-route/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/WorkflowNotificationRoute/list"
+      ]
+    },
+    "authenticatedOnly": [
+      "/rbac/fetchAuthorizedOrgTree",
+      "/rbac/fetchAuthorizedOrgTreeByTenant",
+      "EnumController"
+    ],
+    "review": [
+      "views/workflow-notification-route/config.ts 下拉 tenantId 条件显示",
+      "views/workflow-notification-route/index.vue /WorkflowDefinition/list 未定位到唯一触发操作",
+      "views/workflow-notification-route/index.vue /WorkflowNotificationRoute/retrieve 未定位到唯一触发操作",
+      "views/workflow-notification-route/index.vue 组件 load-org-tree 动态回调",
+      "views/workflow-notification-route/index.vue 适配器列表 getApiErrorMessage 需检查动态绑定",
+      "views/workflow-notification-route/index.vue 适配器列表 notifyApiErrorOnce 需检查动态绑定",
+      "views/workflow-notification-route/index.vue 页面初始化 getApiErrorMessage 需检查动态绑定",
+      "views/workflow-notification-route/index.vue 页面初始化 notifyApiErrorOnce 需检查动态绑定"
+    ]
+  },
+  "modules/com_levin_oak_base/views/workflow-request/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/WorkflowRequest/list"
+      ]
+    },
+    "authenticatedOnly": [],
+    "review": [
+      "views/workflow-request/index.vue /WorkflowRequest/retrieve 未定位到唯一触发操作",
+      "views/workflow-request/index.vue 组件 load-org-tree 动态回调",
+      "views/workflow-request/index.vue 组件 org-load-api 动态回调"
+    ]
+  },
+  "modules/com_levin_oak_base/views/workflow-start/index.vue": {
+    "dependencies": {},
+    "authenticatedOnly": [],
+    "review": [
+      "views/workflow-start/index.vue 未确定需要额外授权的列表或初始化接口",
+      "views/workflow-start/index.vue 组件 load-org-tree 动态回调"
+    ]
+  }
+}

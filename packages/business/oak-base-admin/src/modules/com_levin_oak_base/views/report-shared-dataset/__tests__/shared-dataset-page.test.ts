@@ -11,7 +11,8 @@ const access = reactive({ accessToken: 'one', accessCodes: [] as string[], denie
 const user = reactive({ userInfo: { id: 'u1' } });
 vi.mock('../../../api/report-shared-dataset-service', () => ({ reportSharedDatasetService: api }));
 vi.mock('@vben/runtime/stores', () => ({ useAccessStore: () => access, useUserStore: () => user }));
-vi.mock('@levin/admin-framework/framework-commons/rbac-access', () => ({ useRbacAccess: () => ({ hasPermission: (values: string[]) => !values.some((value) => access.denied.includes(value)) && (!values.includes('delete') || permissions.deleteAllowed) }) }));
+vi.mock('@levin/admin-framework/framework-commons/rbac-access', () => ({ useRbacAccess: () => ({ hasPermission: (value: string) =>
+  !access.denied.includes(value) && (value !== 'delete' || permissions.deleteAllowed) }) }));
 vi.mock('@levin/admin-framework/framework-commons/shared/crud-permissions', () => ({ buildApiMethodPermissions: (_: unknown, name: string) => name === 'delete' && !permissions.metadataPresent ? [] : [name] }));
 import Page from '../index.vue';
 import { setCurrentGlobalOrgId } from '@levin/admin-framework/framework-commons/app/global-org-context-state';
@@ -44,6 +45,18 @@ describe('共享数据集管理页面', () => {
     api.delete.mockResolvedValue(undefined);
     api.siteTenantViewAvailable.mockResolvedValue(true);
   });
+  it('会话失效后历史入口不读取草稿和历史数据', async () => {
+    const wrapper = mount(Page, { global: { stubs } });
+    try {
+      await flushPromises();
+      access.accessToken = '';
+      const vm = wrapper.vm as unknown as { showHistory: (row: unknown) => Promise<void> };
+      await vm.showHistory({ id: 'd1' });
+      expect(api.draft).not.toHaveBeenCalled();
+      expect(api.history).not.toHaveBeenCalled();
+    } finally { wrapper.unmount(); }
+  });
+
   it('标准管理页不提供独立报表视角切换', async () => {
     const wrapper = mount(Page, { global: { stubs } }); await flushPromises();
     expect(wrapper.text()).not.toContain('当前站点租户');

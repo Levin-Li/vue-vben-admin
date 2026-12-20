@@ -198,7 +198,7 @@ export const menuPageCrudConfig: CrudPageConfig = {
     { key: 'icon', label: '图标', table: true, type: 'image', width: 90 },
     {
       key: 'requireAuthorizations',
-      label: '额外所需权限',
+      label: '基本权限',
       span: 2,
       placeholder: '一行一个权限或角色',
       table: true,

@@ -17,7 +17,8 @@ import {
 import Basic from '../basic.vue';
 
 const mocks = vi.hoisted(() => ({
-  adminMenuSyncService: null as null | Record<string, never>,
+  adminMenuSyncService: null as null | { syncVersion?: ReturnType<typeof vi.fn> },
+  auth: { menuCheckPending: false, logout: vi.fn() },
   adminUserMessageService: null as null | {
     list: ReturnType<typeof vi.fn>;
     markRead: ReturnType<typeof vi.fn>;
@@ -176,9 +177,7 @@ vi.mock('@levin/admin-framework/framework-commons/app/pages', () => ({
 }));
 
 vi.mock('@levin/admin-framework/framework-commons/app/store', () => ({
-  useAuthStore: () => ({
-    logout: vi.fn(),
-  }),
+  useAuthStore: () => mocks.auth,
 }));
 
 vi.mock('../../../event-bus', () => ({
@@ -208,9 +207,11 @@ vi.mock('../sync-i18n-labels-modal.vue', () => ({
   },
 }));
 
+vi.mock('../../options', () => ({ getEnabledFrontendModules: () => [], getApplicationBuildVersion: () => 20 }));
 vi.mock('../sync-menu-routes-modal.vue', () => ({
   default: {
-    template: '<div />',
+    props: ['open', 'outdatedVersion'],
+    template: '<div v-if="open" data-testid="sync-prompt">{{ outdatedVersion }}</div>',
   },
 }));
 
@@ -229,6 +230,7 @@ describe('basic layout tenant site brand', () => {
     mocks.loadAuthBrand.mockClear();
     mocks.stopMessageReadListener.mockClear();
     mocks.registerPreferencesUploadAction.mockClear();
+    mocks.auth.menuCheckPending = false;
     mocks.adminMenuSyncService = null;
     mocks.adminUserMessageService = null;
     mocks.accessToken = '';
@@ -554,6 +556,24 @@ describe('basic layout tenant site brand', () => {
       unreadOnly: true,
     });
     wrapper.unmount();
+  });
+
+  it.each([true, false])('登录提示仅限平台超管且布局重挂不重复，超管标志 %s', async (superAdmin) => {
+    const syncVersion = vi.fn().mockResolvedValue(10);
+    mocks.adminMenuSyncService = { syncVersion };
+    mocks.accessToken = 'current';
+    mocks.auth.menuCheckPending = true;
+    mocks.userInfo.superAdmin = superAdmin;
+    const options = { global: { stubs: ['Button', 'Checkbox', 'Empty', 'Modal', 'Popconfirm', 'Tag'] } };
+    const first = mount(Basic, options);
+    await flushPromises();
+    expect(first.find('[data-testid="sync-prompt"]').exists()).toBe(superAdmin);
+    first.unmount();
+    const next = mount(Basic, options);
+    await flushPromises();
+    expect(next.find('[data-testid="sync-prompt"]').exists()).toBe(false);
+    expect(syncVersion).toHaveBeenCalledTimes(superAdmin ? 1 : 0);
+    next.unmount();
   });
 
   it('仅为超级管理员向偏好设置注册上传入口，并从用户菜单移除入口', async () => {

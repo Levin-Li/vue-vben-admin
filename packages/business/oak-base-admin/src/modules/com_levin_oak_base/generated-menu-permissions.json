@@ -1,0 +1,591 @@
+{
+  "modules/com_levin_oak_base/views/access-log/index.vue": {
+    "basic": [
+      "/AccessLog/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/acl-test/index.vue": {},
+  "modules/com_levin_oak_base/views/address/index.vue": {
+    "basic": [
+      "/Dict/retrieveByCode"
+    ]
+  },
+  "modules/com_levin_oak_base/views/area/index.vue": {
+    "basic": [
+      "/Area/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/article/index.vue": {
+    "basic": [
+      "/Article/list",
+      "/ArticleChannel/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/article-channel/index.vue": {
+    "basic": [
+      "/ArticleChannel/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/audit-report/index.vue": {
+    "basic": [
+      "/AuditReport/list",
+      "/Dict/retrieveByCode"
+    ]
+  },
+  "modules/com_levin_oak_base/views/backend-fixed-job/index.vue": {
+    "basic": [
+      "/BackendFixedJob/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/brand/index.vue": {
+    "basic": [
+      "/Brand/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/channel-partner/index.vue": {
+    "basic": [
+      "/ChannelPartner/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/client-app/index.vue": {
+    "basic": [
+      "/ClientApp/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/customer/index.vue": {
+    "basic": [
+      "/Customer/list",
+      "/Dict/retrieveByCode",
+      "/LegalSubject/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/daily-access-stat/index.vue": {
+    "basic": [
+      "/DailyAccessStat/overview",
+      "/DailyAccessStat/top20"
+    ]
+  },
+  "modules/com_levin_oak_base/views/data-masking-setting/index.vue": {
+    "basic": [
+      "/DataMaskingSetting/list",
+      "/Dict/retrieveByCode"
+    ],
+    "create": [
+      "/Dict/retrieveByCode"
+    ],
+    "update": [
+      "/Dict/retrieveByCode"
+    ]
+  },
+  "modules/com_levin_oak_base/views/data-model-record/index.vue": {},
+  "modules/com_levin_oak_base/views/data-model-record-page/index.vue": {},
+  "modules/com_levin_oak_base/views/data-permission-preview/index.vue": {},
+  "modules/com_levin_oak_base/views/demo/index.vue": {},
+  "modules/com_levin_oak_base/views/dict/index.vue": {
+    "basic": [
+      "/Dict/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/domain/index.vue": {
+    "basic": [
+      "/Domain/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/domain-data-dynamic-model/index.vue": {
+    "basic": [
+      "/DataModel/queryModels"
+    ],
+    "getDefinition": [
+      "/DataModel/getDefinition"
+    ],
+    "saveFields": [
+      "/DataModel/getDefinition"
+    ],
+    "update": [
+      "/DataModel/getDefinition"
+    ]
+  },
+  "modules/com_levin_oak_base/views/domain-ssl-cert/index.vue": {
+    "basic": [
+      "/DomainSslCert/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/electronic-contract/index.vue": {
+    "basic": [
+      "/EContract/list"
+    ],
+    "create": [
+      "/EContractTemplate/list",
+      "/LegalSubject/list"
+    ],
+    "update": [
+      "/EContractTemplate/list",
+      "/LegalSubject/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/electronic-contract-template/index.vue": {
+    "basic": [
+      "/EContractTemplate/list"
+    ],
+    "create": [
+      "/Dict/retrieveByCode"
+    ],
+    "update": [
+      "/Dict/retrieveByCode"
+    ]
+  },
+  "modules/com_levin_oak_base/views/electronic-invoice/index.vue": {
+    "basic": [
+      "/EInvoice/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/electronic-invoice-provider-connection/index.vue": {
+    "basic": [
+      "/EInvoiceProviderConnection/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/email-relay-route/index.vue": {
+    "basic": [
+      "/EmailRelayRoute/list"
+    ],
+    "create": [
+      "/Domain/list"
+    ],
+    "update": [
+      "/Domain/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/file-res/index.vue": {},
+  "modules/com_levin_oak_base/views/fund-account/index.vue": {
+    "basic": [
+      "/Dict/retrieveByCode",
+      "/FundAccount/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/fund-account-log/index.vue": {
+    "basic": [
+      "/Dict/retrieveByCode",
+      "/FundAccountLog/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/fund-exchange-rule/index.vue": {
+    "basic": [
+      "/FundExchangeRule/list"
+    ],
+    "create": [
+      "/Dict/retrieveByCode"
+    ],
+    "update": [
+      "/Dict/retrieveByCode"
+    ]
+  },
+  "modules/com_levin_oak_base/views/global-org-selector-setting/index.vue": {
+    "basic": [
+      "/Dict/retrieveByCode",
+      "/UiSetting/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/help-center/index.vue": {},
+  "modules/com_levin_oak_base/views/home/index.vue": {},
+  "modules/com_levin_oak_base/views/i18n-res/index.vue": {
+    "basic": [
+      "/Dict/retrieveByCode",
+      "/I18nRes/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/import-export-template/index.vue": {
+    "basic": [
+      "/Dict/retrieveByCode",
+      "/ImportExportTemplate/list"
+    ],
+    "create": [
+      "/Dict/retrieveByCode"
+    ],
+    "update": [
+      "/Dict/retrieveByCode"
+    ]
+  },
+  "modules/com_levin_oak_base/views/inbox/index.vue": {
+    "basic": [
+      "/Inbox/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/invitation-link/index.vue": {
+    "basic": [
+      "/InvitationLink/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/job-post/index.vue": {
+    "basic": [
+      "/JobPost/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/legal-subject/index.vue": {
+    "basic": [
+      "/LegalSubject/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/member-user/index.vue": {
+    "basic": [
+      "/Dict/retrieveByCode",
+      "/MemberUser/list"
+    ],
+    "create": [
+      "/Dict/retrieveByCode"
+    ],
+    "update": [
+      "/Dict/retrieveByCode"
+    ]
+  },
+  "modules/com_levin_oak_base/views/menu/index.vue": {
+    "basic": [
+      "/Menu/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/my-handling-tickets/index.vue": {},
+  "modules/com_levin_oak_base/views/my-messages/index.vue": {},
+  "modules/com_levin_oak_base/views/my-setting/index.vue": {},
+  "modules/com_levin_oak_base/views/my-tickets/index.vue": {},
+  "modules/com_levin_oak_base/views/my-workflow/index.vue": {},
+  "modules/com_levin_oak_base/views/named-scope-variable-acceptance/index.vue": {},
+  "modules/com_levin_oak_base/views/nation/index.vue": {
+    "basic": [
+      "/Dict/retrieveByCode",
+      "/Nation/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/notice/index.vue": {
+    "basic": [
+      "/Notice/list"
+    ],
+    "create": [
+      "/Dict/retrieveByCode",
+      "/JobPost/list"
+    ],
+    "update": [
+      "/Dict/retrieveByCode",
+      "/JobPost/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/notice-process-log/index.vue": {
+    "basic": [
+      "/NoticeProcessLog/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/notification-audit/index.vue": {
+    "basic": [
+      "/NotificationAudit/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/online-code-gen/index.vue": {
+    "basic": [
+      "/OnlineCodeGen/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/open-area/index.vue": {
+    "basic": [
+      "/Dict/retrieveByCode",
+      "/OpenArea/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/org/index.vue": {
+    "basic": [
+      "/Dict/retrieveByCode",
+      "/Org/list"
+    ],
+    "create": [
+      "/Dict/retrieveByCode"
+    ],
+    "update": [
+      "/Dict/retrieveByCode"
+    ]
+  },
+  "modules/com_levin_oak_base/views/org-user/index.vue": {
+    "basic": [
+      "/Dict/retrieveByCode"
+    ],
+    "update": [
+      "/User/retrieve"
+    ]
+  },
+  "modules/com_levin_oak_base/views/pay-channel/index.vue": {
+    "basic": [
+      "/Dict/retrieveByCode",
+      "/PayChannel/list"
+    ],
+    "create": [
+      "/Dict/retrieveByCode"
+    ],
+    "update": [
+      "/Dict/retrieveByCode"
+    ]
+  },
+  "modules/com_levin_oak_base/views/pay-order/index.vue": {
+    "basic": [
+      "/Dict/retrieveByCode",
+      "/PayChannel/list",
+      "/PayOrder/list"
+    ],
+    "create": [
+      "/Dict/retrieveByCode"
+    ],
+    "update": [
+      "/Dict/retrieveByCode"
+    ]
+  },
+  "modules/com_levin_oak_base/views/payment-simulation-workbench/index.vue": {},
+  "modules/com_levin_oak_base/views/platform-domain/index.vue": {
+    "basic": [
+      "/PlatformDomain/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/rbac-permission-item/index.vue": {
+    "basic": [
+      "/RbacPermissionItem/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/report-center/index.vue": {
+    "basic": [
+      "/ReportDefinition/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/report-data-source/index.vue": {
+    "basic": [
+      "/ReportDataSource/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/report-designer/index.vue": {},
+  "modules/com_levin_oak_base/views/report-shared-dataset/index.vue": {
+    "basic": [
+      "/ReportDataset/list",
+      "/ReportDataset/siteTenantViewAvailable"
+    ],
+    "draft": [
+      "/ReportDataset/draft"
+    ],
+    "history": [
+      "/ReportDataset/draft",
+      "/ReportDataset/history"
+    ],
+    "update": [
+      "/ReportDataset/draft"
+    ]
+  },
+  "modules/com_levin_oak_base/views/report-view/index.vue": {},
+  "modules/com_levin_oak_base/views/robot-notify-group/index.vue": {
+    "basic": [
+      "/RobotNotifyGroup/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/role/index.vue": {
+    "basic": [
+      "/Dict/retrieveByCode",
+      "/Role/list"
+    ],
+    "create": [
+      "/Dict/retrieveByCode"
+    ],
+    "update": [
+      "/Dict/retrieveByCode"
+    ]
+  },
+  "modules/com_levin_oak_base/views/scheduled-log/index.vue": {
+    "basic": [
+      "/ScheduledLog/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/scheduled-task/index.vue": {
+    "basic": [
+      "/ScheduledTask/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/service-plugin/index.vue": {
+    "basic": [
+      "/ServicePlugin/list",
+      "/ServicePlugin/providerSelectionModeOptions"
+    ],
+    "update": [
+      "/ServicePlugin/retrieve"
+    ]
+  },
+  "modules/com_levin_oak_base/views/service-plugin-setting/index.vue": {
+    "basic": [
+      "/ServicePlugin/list",
+      "/ServicePluginSetting/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/setting/index.vue": {
+    "basic": [
+      "/Setting/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/setting-for-tenant/index.vue": {},
+  "modules/com_levin_oak_base/views/setting-history-data/index.vue": {
+    "basic": [
+      "/Dict/retrieveByCode",
+      "/SettingHistoryData/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/settlement-order/index.vue": {
+    "basic": [
+      "/LegalSubject/list",
+      "/SettlementOrder/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/simple-api/index.vue": {
+    "basic": [
+      "/Dict/retrieveByCode",
+      "/SimpleApi/list"
+    ],
+    "create": [
+      "/Dict/retrieveByCode"
+    ],
+    "update": [
+      "/Dict/retrieveByCode"
+    ]
+  },
+  "modules/com_levin_oak_base/views/simple-form/index.vue": {
+    "basic": [
+      "/Dict/retrieveByCode",
+      "/SimpleForm/list"
+    ],
+    "create": [
+      "/Dict/retrieveByCode"
+    ],
+    "update": [
+      "/Dict/retrieveByCode"
+    ]
+  },
+  "modules/com_levin_oak_base/views/simple-page/index.vue": {
+    "basic": [
+      "/Dict/retrieveByCode",
+      "/SimplePage/list"
+    ],
+    "create": [
+      "/Dict/retrieveByCode"
+    ],
+    "update": [
+      "/Dict/retrieveByCode"
+    ]
+  },
+  "modules/com_levin_oak_base/views/social-user/index.vue": {
+    "basic": [
+      "/SocialUser/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/supplier-partner/index.vue": {
+    "basic": [
+      "/SupplierPartner/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/support-mailbox-setting/index.vue": {
+    "basic": [
+      "/SupportMailboxSettingAction/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/tenant/index.vue": {
+    "basic": [
+      "/Dict/retrieveByCode",
+      "/Tenant/list"
+    ],
+    "create": [
+      "/Dict/retrieveByCode"
+    ],
+    "update": [
+      "/Dict/retrieveByCode"
+    ]
+  },
+  "modules/com_levin_oak_base/views/tenant-custom-menu/index.vue": {
+    "basic": [
+      "/Dict/retrieveByCode",
+      "/TenantCustomMenu/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/tenant-plugin-setting/index.vue": {
+    "basic": [
+      "/ServicePlugin/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/tenant-site/index.vue": {
+    "basic": [
+      "/Brand/list",
+      "/TenantSite/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/ticket/index.vue": {
+    "basic": [
+      "/TicketAction/list",
+      "/TicketAction/messages",
+      "/TicketAction/retrieve"
+    ]
+  },
+  "modules/com_levin_oak_base/views/ticket-queue/index.vue": {
+    "basic": [
+      "/TicketQueueAction/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/traffic-control-rule/index.vue": {
+    "basic": [
+      "/TrafficControlRule/list"
+    ],
+    "create": [
+      "/Dict/retrieveByCode"
+    ],
+    "update": [
+      "/Dict/retrieveByCode"
+    ]
+  },
+  "modules/com_levin_oak_base/views/ui-setting/index.vue": {
+    "basic": [
+      "/Dict/retrieveByCode",
+      "/UiSetting/list"
+    ],
+    "create": [
+      "/Dict/retrieveByCode"
+    ],
+    "update": [
+      "/Dict/retrieveByCode"
+    ]
+  },
+  "modules/com_levin_oak_base/views/url-ex-acl/index.vue": {
+    "basic": [
+      "/UrlExAcl/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/user/index.vue": {
+    "basic": [
+      "/Dict/retrieveByCode",
+      "/JobPost/list",
+      "/User/list"
+    ],
+    "create": [
+      "/Dict/retrieveByCode"
+    ],
+    "update": [
+      "/Dict/retrieveByCode"
+    ]
+  },
+  "modules/com_levin_oak_base/views/user-setting/index.vue": {},
+  "modules/com_levin_oak_base/views/workflow-definition/index.vue": {
+    "basic": [
+      "/WorkflowDefinition/businessObjects",
+      "/WorkflowDefinition/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/workflow-instance/index.vue": {
+    "basic": [
+      "/workflow-management/instances"
+    ]
+  },
+  "modules/com_levin_oak_base/views/workflow-notification-route/index.vue": {
+    "basic": [
+      "/WorkflowNotificationRoute/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/workflow-request/index.vue": {
+    "basic": [
+      "/WorkflowRequest/list"
+    ]
+  },
+  "modules/com_levin_oak_base/views/workflow-start/index.vue": {}
+}

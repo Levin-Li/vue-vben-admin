@@ -15,6 +15,8 @@ export interface SyncMenuItem {
 }
 
 export interface SyncMenuPayload {
+  buildVersion?: number;
+  totalRoutes?: number;
   menuList: SyncMenuItem[];
 }
 
@@ -161,6 +163,15 @@ export class MenuService extends RequestService {
       ...options,
       params,
     });
+  }
+
+  @ResAuthorize({
+    domain: 'com.levin.oak.base',
+    type: '系统数据-菜单',
+    action: '查询系统菜单版本',
+  })
+  async syncVersion() {
+    return this.get<number>('syncVersion');
   }
 
   @ResAuthorize({

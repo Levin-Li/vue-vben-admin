@@ -110,6 +110,15 @@ describe('数据源标准 CRUD 删除候选', () => {
     };
   }
 
+  it('会话失效后旧行操作不能再显示删除', async () => {
+    const { wrapper, action, record } = await setup();
+    try {
+      expect(action.visible(record)).toBe(true);
+      access.accessToken = '';
+      expect(action.visible(record)).toBe(false);
+    } finally { wrapper.unmount(); }
+  });
+
   it('只同步已启用且可更新的来源，复用当前版本并拒绝失效页面', async()=>{
     const {wrapper,config}=await setup();
     const source={...row(),tenantId:'tenant-a',enable:true,editable:true,databaseType:'PostgreSQL'};

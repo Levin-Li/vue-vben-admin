@@ -32,6 +32,12 @@ vi.mock('@vben/runtime/constants', () => ({ LOGIN_PATH: '/auth/login' }));
 vi.mock('@vben/runtime/stores', () => ({
   resetAllStores: vi.fn(),
   useAccessStore: () => ({
+    setAccessToken(value: string) { mocks.token = value; },
+    setRefreshToken: vi.fn(),
+    setAccessMenus: vi.fn(),
+    setAccessRoutes: vi.fn(),
+    setIsAccessChecked: vi.fn(),
+    setLoginExpired: vi.fn(),
     get accessToken() {
       return mocks.token;
     },
@@ -42,7 +48,7 @@ vi.mock('@vben/runtime/stores', () => ({
       mocks.codes = codes;
     },
   }),
-  useTabbarStore: () => ({}),
+  useTabbarStore: () => ({ $reset: vi.fn() }),
   useUserStore: () => ({
     get userInfo() {
       return mocks.currentUser;
@@ -280,5 +286,17 @@ describe('原会话授权刷新', () => {
     expect(mocks.codes).toEqual(['changed']);
     expect(getDataAttrPolicyEpoch()).toBeGreaterThan(epoch);
     expect(isDataAttrPolicyReady()).toBe(true);
+  });
+});
+
+describe('登录后的系统菜单检查', () => {
+  it.each([true, false])('仅平台超管登录触发，超管标志 %s', async (superAdmin) => {
+    const auth = useAuthStore();
+    mocks.userInfo.mockResolvedValue({ id: 'member', superAdmin, tenantAdmin: !superAdmin });
+    await auth.authLoginWithAccessToken('login', () => {});
+    expect(auth.menuCheckPending).toBe(superAdmin);
+    auth.menuCheckPending = false;
+    await auth.fetchUserInfo();
+    expect(auth.menuCheckPending).toBe(false);
   });
 });

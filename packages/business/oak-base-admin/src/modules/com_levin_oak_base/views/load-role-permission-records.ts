@@ -19,6 +19,7 @@ import {
   isGlobalUserOrgContextEnabled,
 } from '@levin/admin-framework/framework-commons/app/global-org-context-state';
 
+import { usePermission } from '@levin/admin-framework/framework-commons/permission';
 import { roleService } from '../api/role-service';
 
 /** 仅用于列表角标回显；接口不可访问时不推断用户的继承规则。 */
@@ -37,6 +38,7 @@ export async function loadRolePermissionRecords() {
 
 /** 每个页面实例独享结果与在途请求；范围变化不让后台标签发起查询。 */
 export function usePageRolePermissionRecords(actor: () => unknown) {
+  const permission = usePermission();
   const records = ref<Array<Record<string, any>>>([]);
   // 只保留当前身份和范围的一份结果，不把整份字段许可序列化到缓存键。
   const cache = new Map<string, Promise<Array<Record<string, any>>>>();
@@ -62,6 +64,12 @@ export function usePageRolePermissionRecords(actor: () => unknown) {
 
   // 缓存空结果和失败，避免每次重新激活重复尝试；显式保存后可强制刷新。
   async function refresh(force = false) {
+    if (!permission.canCall(roleService, 'list')) {
+      generation++;
+      cache.clear();
+      records.value = [];
+      return;
+    }
     const key = scope.value;
     if (force) {
       generation++;

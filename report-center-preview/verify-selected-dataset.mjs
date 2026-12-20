@@ -48,6 +48,7 @@ const app = createApp({ render: () => h(ConfigProvider, null, () => h(RouterView
 const sourceMode = ${sourceMode};
 useUserStore(pinia).setUserInfo({id:'fixture',userId:'fixture',username:'fixture',realName:'验收用户',
   ...(sourceMode ? {tenantId: window.fixtureTenant} : {roleList:['R_PLATFORM_SA'],isSuperAdmin:true,isPlatformUser:true})});
+useAccessStore(pinia).setAccessToken('fixture');
 useAccessStore(pinia).setAccessCodes(sourceMode ? [
   'com.levin.oak.base:平台数据-报表数据源::查询列表', 'com.levin.oak.base:平台数据-报表数据源::删除',
 ] : []);

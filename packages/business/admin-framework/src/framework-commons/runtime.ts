@@ -50,6 +50,7 @@ export interface AdminUserMessageService {
 }
 
 export interface AdminMenuSyncService {
+  syncVersion?(): Promise<number>;
   syncMenu(data?: any, options?: any): Promise<any>;
 }
 
