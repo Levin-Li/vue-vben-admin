@@ -237,6 +237,7 @@ export function extendedOption(
   { categories, series }: Values,
   metrics: string[],
   reference?: number,
+  root = 16,
 ): EChartsOption {
   const first = series[0]!;
   const one = categories.map((name, i) => ({
@@ -339,7 +340,7 @@ export function extendedOption(
           {
             type: 'gauge',
             progress: { show: true },
-            detail: { formatter: '{value}%', fontSize: 18 },
+            detail: { formatter: '{value}%', fontSize: root * 1.125 },
             data: one,
           },
         ],

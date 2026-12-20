@@ -234,7 +234,7 @@ watch(
         const row=props.rows[n]??[];
         return [safeLabel(categories[n]),...row.slice(1).map((v,i)=>safeLabel(props.columns[i+1])+': '+safeLabel(formatReportNumber(v,props.formats?.[i+1]).text))].join('\n');
       }},
-      ...extendedOption(props.plotMode,value,multi&&!('error' in multi)?multi.series.map(s=>s.name):props.columns.slice(1),props.referenceLine),
+      ...extendedOption(props.plotMode,value,multi&&!('error' in multi)?multi.series.map(s=>s.name):props.columns.slice(1),props.referenceLine,root),
     } :
       props.type === 'PIE'
         ? {
