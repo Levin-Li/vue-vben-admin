@@ -97,6 +97,7 @@
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/pay-order-service.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/payment-simulation-workbench-service.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/platform-domain-service.ts",
+    "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/plugin-approval.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/quick-partner-onboarding.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/rbac-permission-item-service.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/rbac-service.ts",
@@ -147,6 +148,7 @@
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/workflow-expense-service.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/workflow-management-service.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/workflow-notification-route-service.ts",
+    "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/workflow-plugin-plan.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/workflow-request-service.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/workflow-runtime-service.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/workflow-staff-service.ts"
@@ -16042,6 +16044,30 @@
       "executable": false
     },
     {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/plugin-approval.ts",
+      "owner": null,
+      "title": null,
+      "controllerClass": null,
+      "method": "pluginApprovalOptions",
+      "action": null,
+      "line": 56,
+      "parameters": [
+        {
+          "name": "loadPreview",
+          "type": "() => Promise<PluginApprovalPreview>",
+          "optional": false
+        },
+        {
+          "name": "options",
+          "type": "Record<string, any>",
+          "optional": true
+        }
+      ],
+      "permissionMetadata": false,
+      "dynamic": false,
+      "executable": false
+    },
+    {
       "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/rbac-permission-item-service.ts",
       "owner": "RbacPermissionItemService",
       "title": "权限项定义",
@@ -18859,7 +18885,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizServicePluginController",
       "method": "batchCreate",
       "action": "批量新增",
-      "line": 22,
+      "line": 24,
       "parameters": [
         {
           "name": "data",
@@ -18883,7 +18909,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizServicePluginController",
       "method": "batchDelete",
       "action": "批量删除",
-      "line": 34,
+      "line": 36,
       "parameters": [
         {
           "name": "params",
@@ -18907,7 +18933,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizServicePluginController",
       "method": "batchUpdate",
       "action": "批量更新",
-      "line": 49,
+      "line": 51,
       "parameters": [
         {
           "name": "data",
@@ -18931,7 +18957,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizServicePluginController",
       "method": "clearCache",
       "action": "清除缓存",
-      "line": 61,
+      "line": 63,
       "parameters": [
         {
           "name": "params",
@@ -18955,7 +18981,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizServicePluginController",
       "method": "create",
       "action": "新增",
-      "line": 73,
+      "line": 75,
       "parameters": [
         {
           "name": "data",
@@ -18979,7 +19005,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizServicePluginController",
       "method": "delete",
       "action": "删除",
-      "line": 88,
+      "line": 94,
       "parameters": [
         {
           "name": "params",
@@ -19003,7 +19029,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizServicePluginController",
       "method": "list",
       "action": "查询列表",
-      "line": 101,
+      "line": 107,
       "parameters": [
         {
           "name": "params",
@@ -19027,7 +19053,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizServicePluginController",
       "method": "providerSelectionModeOptions",
       "action": "查询列表",
-      "line": 116,
+      "line": 122,
       "parameters": [
         {
           "name": "options",
@@ -19046,7 +19072,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizServicePluginController",
       "method": "providerSelectionModes",
       "action": null,
-      "line": 125,
+      "line": 131,
       "parameters": [
         {
           "name": "options",
@@ -19065,7 +19091,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizServicePluginController",
       "method": "retrieve",
       "action": "查看详情",
-      "line": 129,
+      "line": 135,
       "parameters": [
         {
           "name": "params",
@@ -19089,7 +19115,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizServicePluginController",
       "method": "stat",
       "action": "统计",
-      "line": 144,
+      "line": 150,
       "parameters": [
         {
           "name": "params",
@@ -19113,7 +19139,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizServicePluginController",
       "method": "update",
       "action": "更新",
-      "line": 156,
+      "line": 162,
       "parameters": [
         {
           "name": "data",
@@ -19135,9 +19161,33 @@
       "owner": "ServicePluginSettingService",
       "title": "服务插件设置",
       "controllerClass": "com.levin.oak.base.controller.BizServicePluginSettingController",
+      "method": "checkConnectivity",
+      "action": "查看详情",
+      "line": 15,
+      "parameters": [
+        {
+          "name": "data",
+          "type": "{ id: string; tenantId?: null | string }",
+          "optional": false
+        },
+        {
+          "name": "version",
+          "type": "number",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/service-plugin-setting-service.ts",
+      "owner": "ServicePluginSettingService",
+      "title": "服务插件设置",
+      "controllerClass": "com.levin.oak.base.controller.BizServicePluginSettingController",
       "method": "batchCreate",
       "action": "批量新增",
-      "line": 17,
+      "line": 30,
       "parameters": [
         {
           "name": "data",
@@ -19161,7 +19211,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizServicePluginSettingController",
       "method": "batchDelete",
       "action": "批量删除",
-      "line": 29,
+      "line": 42,
       "parameters": [
         {
           "name": "params",
@@ -19185,7 +19235,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizServicePluginSettingController",
       "method": "batchUpdate",
       "action": "批量更新",
-      "line": 44,
+      "line": 57,
       "parameters": [
         {
           "name": "data",
@@ -19209,7 +19259,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizServicePluginSettingController",
       "method": "create",
       "action": "新增",
-      "line": 56,
+      "line": 69,
       "parameters": [
         {
           "name": "data",
@@ -19233,7 +19283,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizServicePluginSettingController",
       "method": "delete",
       "action": "删除",
-      "line": 71,
+      "line": 88,
       "parameters": [
         {
           "name": "params",
@@ -19257,7 +19307,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizServicePluginSettingController",
       "method": "list",
       "action": "查询列表",
-      "line": 84,
+      "line": 101,
       "parameters": [
         {
           "name": "params",
@@ -19281,7 +19331,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizServicePluginSettingController",
       "method": "retrieve",
       "action": "查看详情",
-      "line": 99,
+      "line": 116,
       "parameters": [
         {
           "name": "params",
@@ -19305,7 +19355,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizServicePluginSettingController",
       "method": "stat",
       "action": "统计",
-      "line": 114,
+      "line": 131,
       "parameters": [
         {
           "name": "params",
@@ -19329,7 +19379,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizServicePluginSettingController",
       "method": "update",
       "action": "更新",
-      "line": 126,
+      "line": 143,
       "parameters": [
         {
           "name": "data",
@@ -25009,9 +25059,22 @@
       "owner": "WorkflowDefinitionService",
       "title": "工作流定义",
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowDefinitionController",
+      "method": "createPluginApproval",
+      "action": "新增",
+      "line": 98,
+      "parameters": [],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/workflow-definition-service.ts",
+      "owner": "WorkflowDefinitionService",
+      "title": "工作流定义",
+      "controllerClass": "com.levin.oak.base.controller.BizWorkflowDefinitionController",
       "method": "list",
       "action": "查询列表",
-      "line": 98,
+      "line": 109,
       "parameters": [
         {
           "name": "params",
@@ -25334,7 +25397,7 @@
       "controllerClass": null,
       "method": "toWorkflowNotificationRouteInput",
       "action": null,
-      "line": 53,
+      "line": 62,
       "parameters": [
         {
           "name": "data",
@@ -25353,7 +25416,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowNotificationRouteController",
       "method": "create",
       "action": "新增",
-      "line": 104,
+      "line": 116,
       "parameters": [
         {
           "name": "data",
@@ -25372,7 +25435,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowNotificationRouteController",
       "method": "list",
       "action": "查询列表",
-      "line": 116,
+      "line": 128,
       "parameters": [
         {
           "name": "params",
@@ -25391,7 +25454,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowNotificationRouteController",
       "method": "remove",
       "action": "删除",
-      "line": 143,
+      "line": 155,
       "parameters": [
         {
           "name": "params",
@@ -25410,7 +25473,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowNotificationRouteController",
       "method": "retrieve",
       "action": "查看详情",
-      "line": 162,
+      "line": 174,
       "parameters": [
         {
           "name": "params",
@@ -25429,7 +25492,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowNotificationRouteController",
       "method": "robotGroupCandidates",
       "action": null,
-      "line": 182,
+      "line": 194,
       "parameters": [
         {
           "name": "params",
@@ -25448,7 +25511,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowNotificationRouteController",
       "method": "update",
       "action": "更新",
-      "line": 199,
+      "line": 211,
       "parameters": [
         {
           "name": "data",
@@ -25457,6 +25520,87 @@
         }
       ],
       "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/workflow-plugin-plan.ts",
+      "owner": null,
+      "title": null,
+      "controllerClass": null,
+      "method": "isDeliveryPlugin",
+      "action": null,
+      "line": 10,
+      "parameters": [
+        {
+          "name": "channel",
+          "type": "unknown",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": false,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/workflow-plugin-plan.ts",
+      "owner": null,
+      "title": null,
+      "controllerClass": null,
+      "method": "checkedPluginPlan",
+      "action": null,
+      "line": 14,
+      "parameters": [
+        {
+          "name": "channel",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "plan",
+          "type": "WorkflowPluginPlan",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": false,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/workflow-plugin-plan.ts",
+      "owner": null,
+      "title": null,
+      "controllerClass": null,
+      "method": "smsOrder",
+      "action": null,
+      "line": 65,
+      "parameters": [
+        {
+          "name": "value",
+          "type": "string",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": false,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/workflow-plugin-plan.ts",
+      "owner": null,
+      "title": null,
+      "controllerClass": null,
+      "method": "planSummary",
+      "action": null,
+      "line": 71,
+      "parameters": [
+        {
+          "name": "plan",
+          "type": "WorkflowPluginPlan",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": false,
       "dynamic": false,
       "executable": false
     },

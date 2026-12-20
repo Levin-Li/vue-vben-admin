@@ -18,17 +18,7 @@ import { registerProfileArrangements } from '@levin/admin-framework/framework-co
 
 import { packageVersion } from '../../../package-version.mjs';
 import { createOakBaseAdminCrudRoutes } from './admin-crud';
-import { adminAgentSkills } from './agent-admin-skills';
-import { agentApiCatalogSkill } from './agent-api-catalog-skill';
-import { contentAgentSkills } from './agent-content-skills';
-import { customerAgentSkills } from './agent-customer-skills';
-import { financeAgentSkills } from './agent-finance-skills';
-import { generatedBusinessSkills } from './agent-generated-business-skills';
-import { messageAgentSkills } from './agent-message-skills';
-import { authorizationSkills } from './agent-authorization-skills';
-import { reportSkills } from './agent-report-skills';
-import { oakBaseAgentSkills } from './agent-skills';
-import { workflowAgentSkills } from './agent-workflow-skills';
+import { oakBusinessSkills } from './agent-business-skills';
 import { OAK_BASE_API_MODULE, OAK_BASE_MODULE_NAME } from './api-module';
 import { oakBrowserAgentTransport } from './api/ai-browser-agent-service';
 import { registerOakSessionDirectories } from './api/session-directories';
@@ -110,19 +100,7 @@ export function createOakBaseAdminModuleWithContract(
       // 会话统一加载目录，业务页面只消费内存结果。
       registerOakSessionDirectories();
       // 仅将本模块审核过的业务接口登记为 Agent 技能。
-      registerAdminAgentSkills(OAK_BASE_MODULE_NAME, [
-        ...authorizationSkills,
-        ...oakBaseAgentSkills,
-        ...reportSkills(async path => context.router.push(path)),
-        ...customerAgentSkills,
-        ...financeAgentSkills,
-        ...contentAgentSkills,
-        ...workflowAgentSkills,
-        ...messageAgentSkills,
-        ...adminAgentSkills,
-        agentApiCatalogSkill,
-        ...generatedBusinessSkills,
-      ]);
+      registerAdminAgentSkills(OAK_BASE_MODULE_NAME, oakBusinessSkills(context.router));
       // 网页 Agent 读取独立网页配置后，由浏览器直接请求模型端点。
       registerAdminAgentModelTransport(oakBrowserAgentTransport);
       // 模块初始化不处于 Vue 组件生命周期，使用应用级注册避免错误绑定自动卸载钩子。

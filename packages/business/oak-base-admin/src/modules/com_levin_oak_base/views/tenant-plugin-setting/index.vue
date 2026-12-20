@@ -33,9 +33,12 @@ import {
   Tooltip,
 } from 'ant-design-vue';
 
+import { loadPluginDirectory } from '../../plugin-directory';
+import { usePluginFocus } from '../plugin-focus';
 import { servicePluginService } from '../../api/service-plugin-service';
 import { servicePluginSettingService } from '../../api/service-plugin-setting-service';
 import { buildProviderConfigurationUpdate } from '../provider-configuration-update';
+import PluginConnectivity from '../plugin-connectivity.vue';
 import ProviderGuidance from '../provider-onboarding-guidance.vue';
 import {
   allowsMultipleActiveProviders,
@@ -56,6 +59,8 @@ import {
 import SettingValueContentField from '../setting-value-content-field.vue';
 import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
 
+const configField = ref<InstanceType<typeof SettingValueContentField>>();
+const { focus, clearFocus } = usePluginFocus('TenantPluginSetting');
 const selectViewport = useSelectViewport();
 
 interface ServicePluginProvider {
@@ -146,10 +151,21 @@ const deletePermission = buildApiMethodPermissions(
   'delete',
 );
 
-const categories = computed(() =>
-  buildTenantSettingCategories(settings.value, { includeDisabled: true }),
+const focusedSettings = computed(() =>
+  focus.value
+    ? settings.value.filter(
+        (item) =>
+          item.record.servicePluginId === focus.value?.id &&
+          item.code === focus.value?.code,
+      )
+    : settings.value,
 );
-const hasSettings = computed(() => settings.value.length > 0);
+const categories = computed(() =>
+  buildTenantSettingCategories(focusedSettings.value, {
+    includeDisabled: true,
+  }),
+);
+const hasSettings = computed(() => focusedSettings.value.length > 0);
 const canCreate = computed(() => hasPermission(createPermission));
 const canUpdate = computed(() => hasPermission(updatePermission));
 const canDelete = computed(() => hasPermission(deletePermission));
@@ -347,10 +363,10 @@ async function loadPlugins() {
   modesReady.value = false;
   try {
     const [result, modesResult] = await Promise.all([
-      servicePluginService.list({ pageIndex: 1, pageSize: 500 }),
+      loadPluginDirectory<ServicePluginRecord>(),
       servicePluginService.providerSelectionModes(),
     ]);
-    plugins.value = getListItems<ServicePluginRecord>(result);
+    plugins.value = result;
     providerSelectionModes.value =
       parseProviderSelectionModesResponse(modesResult);
     modesReady.value = true;
@@ -398,6 +414,19 @@ function openCreate() {
   }
   editingBasicItem.value = undefined;
   resetBasicForm();
+  if (focus.value) {
+    const { id, code } = focus.value;
+    if (!pluginOptions.value.some((option) => option.value === id)) {
+      message.warning('插件已不可用，请重新选择');
+      return;
+    }
+    handleBasicPluginChange(id);
+    if (!basicProviderOptions.value.some((option) => option.value === code)) {
+      message.warning('供应商已不可用，请重新选择');
+      return;
+    }
+    handleBasicProviderChange(code);
+  }
   basicModalOpen.value = true;
 }
 
@@ -514,11 +543,26 @@ async function saveBasicSetting() {
     basicModalOpen.value = false;
     await loadSettings();
   } catch (error) {
-    console.error(error);
     notifyApiErrorOnce(error);
   } finally {
     basicSubmitting.value = false;
   }
+}
+
+function confirmEnable(item: TenantPluginSettingItem, enable: boolean) {
+  const action = enable ? '启用' : '禁用';
+  Modal.confirm({
+    title: action + item.name + '？',
+    content:
+      '域名：' +
+      getMatchingDomain(item) +
+      '，实例：' +
+      (item.record.servicePluginProviderInstanceCode || 'default'),
+    autoFocusButton: 'cancel',
+    okText: '确认' + action,
+    cancelText: '取消',
+    onOk: () => updateEnable(item, enable),
+  });
 }
 
 async function updateEnable(item: TenantPluginSettingItem, enable: boolean) {
@@ -557,7 +601,6 @@ async function updateEnable(item: TenantPluginSettingItem, enable: boolean) {
     message.success(enable ? '配置已启用' : '配置已禁用');
     await loadSettings();
   } catch (error) {
-    console.error(error);
     notifyApiErrorOnce(error);
   } finally {
     delete enableUpdatingIds[item.id];
@@ -624,6 +667,10 @@ function openItemPreview(item: TenantPluginSettingItem) {
 }
 
 async function saveEditValue() {
+  if (!configField.value?.valid) {
+    message.warning('请等待配置模型加载完成，检查必填项和参数格式后再保存');
+    return;
+  }
   const item = editValueItem.value;
   const providerCode = currentProviderCode.value;
   if (
@@ -652,7 +699,6 @@ async function saveEditValue() {
     editValueModalOpen.value = false;
     await loadSettings();
   } catch (error) {
-    console.error(error);
     notifyApiErrorOnce(error);
   } finally {
     editValueSubmitting.value = false;
@@ -700,11 +746,21 @@ onMounted(() => {
             </Button>
           </Tooltip>
           <span class="text-foreground text-sm font-medium">
-            租户插件设置({{ settings.length }})
+            租户插件设置({{ focusedSettings.length }})
           </span>
         </div>
       </div>
 
+      <Alert v-if="focus" show-icon type="info">
+        <template #message>
+          已定位
+          {{ plugins.find((p) => p.id === focus?.id)?.name || focus.id }} /
+          {{
+            focus.code
+          }}。请选择对应域名和实例，或新增后编辑配置。密钥只填入表单。
+          <Button type="link" @click="clearFocus">显示全部</Button>
+        </template>
+      </Alert>
       <Spin :spinning="loading" class="min-h-0 flex-1">
         <Empty
           v-if="!loading && !hasSettings"
@@ -799,7 +855,7 @@ onMounted(() => {
                           checked-children="启用"
                           un-checked-children="禁用"
                           @update:checked="
-                            updateEnable(
+                            confirmEnable(
                               item as TenantPluginSettingItem,
                               Boolean($event),
                             )
@@ -826,6 +882,7 @@ onMounted(() => {
                       }}
                     </div>
                     <div class="tenant-plugin-item-actions">
+                      <PluginConnectivity :record="(item as TenantPluginSettingItem).record" />
                       <Button
                         @click="
                           openItemPreview(item as TenantPluginSettingItem)
@@ -1051,6 +1108,7 @@ onMounted(() => {
           </div>
         </div>
         <SettingValueContentField
+          ref="configField"
           :key="`${editValueItem?.id}:${currentProviderCode}`"
           :disabled="editValueReadonly"
           :form-state="editValueFormState"

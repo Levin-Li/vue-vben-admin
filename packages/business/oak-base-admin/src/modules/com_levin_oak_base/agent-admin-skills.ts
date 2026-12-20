@@ -48,6 +48,7 @@ export const adminAgentSkills: readonly AgentSkill[] = [
       type: { kind: 'code', maxLength: 64 },
       enable: { kind: 'boolean' },
     },
+    sameMethodAdapter: true,
     list: (args) => roleService.list(tenantParams(args)),
     retrieve: (args) => roleService.retrieve(tenantParams(args)),
   }),
@@ -118,6 +119,7 @@ export const adminAgentSkills: readonly AgentSkill[] = [
       domain: { kind: 'text', maxLength: 253 },
       enable: { kind: 'boolean' },
     },
+    sameMethodAdapter: true,
     list: (args) => servicePluginSettingService.list(tenantParams(args)),
     retrieve: (args) =>
       servicePluginSettingService.retrieve(tenantParams(args)),

@@ -29,6 +29,8 @@ export interface AgentReadOptions {
   actions?: readonly ('list' | 'retrieve')[];
   fields: readonly string[];
   filters?: Record<string, AgentBusinessFilter>;
+  // 参数适配后仍明确调用同名服务方法时才关联目录。
+  sameMethodAdapter?: boolean;
   list?: (args: Record<string, any>) => Promise<any>;
   resource: string;
   retrieve?: (args: Record<string, any>) => Promise<any>;
@@ -192,9 +194,10 @@ export function agentReadSkills(options: AgentReadOptions): AgentSkill[] {
     } else properties.id = { type: 'string', maxLength: 128 };
     return {
       id: `com.levin.oak.base.${resource}.${action}`,
-      sourceBindings: options[action]
-        ? []
-        : agentServiceBindings(service, action),
+      sourceBindings:
+        options[action] && !options.sameMethodAdapter
+          ? []
+          : agentServiceBindings(service, action),
       description: `${action === 'list' ? '分页查询分析' : '查看一条'}当前用户有权访问的${title}摘要。参数：${Object.keys(properties).join('、')}。不返回敏感资料。`,
       inputSchema: {
         required: action === 'retrieve' ? ['id'] : [],

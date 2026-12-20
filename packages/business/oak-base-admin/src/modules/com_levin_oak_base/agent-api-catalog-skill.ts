@@ -44,7 +44,16 @@ export const agentApiCatalogSkill: AgentSkill = {
       identityCounts.set(key, (identityCounts.get(key) ?? 0) + 1);
     }
     const bindings = new Map<string, string[]>();
-    for (const skill of listAdminAgentSkills(superAdmin)) {
+    const generated = listAdminAgentSkills(superAdmin).some((skill) =>
+      skill.id.startsWith('com.levin.oak.base.generatedApi.'),
+    )
+      ? await import('./agent-generated-business-skills')
+      : undefined;
+    // 加载业务模块后再按当前权限构造可见目录。
+    const skills = listAdminAgentSkills(superAdmin);
+    const registered = new Set(skills.map((skill) => skill.id));
+    const reasons = new Map<object, string>();
+    for (const skill of skills) {
       for (const binding of skill.sourceBindings ?? []) {
         const key = `${binding.controllerClass}\u0000${binding.method}`;
         if (identityCounts.get(key) !== 1) continue;
@@ -53,29 +62,45 @@ export const agentApiCatalogSkill: AgentSkill = {
     }
     const matches = catalog.candidates.filter((entry) => {
       const key = `${entry.controllerClass ?? ''}\u0000${entry.method ?? ''}`;
-      return (
-        (superAdmin || bindings.has(key)) &&
-        `${entry.title ?? ''} ${entry.action ?? ''} ${entry.owner ?? ''}.${entry.method ?? ''}`
+      if (
+        !`${entry.title ?? ''} ${entry.action ?? ''} ${entry.owner ?? ''}.${entry.method ?? ''}`
           .toLocaleLowerCase()
           .includes(query)
-      );
-    });
-    const items = matches.slice(offset, offset + limit).map((entry) => ({
-      service: entry.owner,
-      title: entry.title,
-      method: entry.method,
-      action: entry.action,
-      hasPermissionMetadata: entry.permissionMetadata,
-      skillIds:
-        bindings.get(
-          `${entry.controllerClass ?? ''}\u0000${entry.method ?? ''}`,
-        ) ?? [],
-      status: bindings.has(
-        `${entry.controllerClass ?? ''}\u0000${entry.method ?? ''}`,
       )
-        ? '已登记技能，执行时仍需权限校验'
-        : '仅候选，未授权执行',
-    }));
+        return false;
+      if (generated) {
+        try {
+          const skill = generated.generatedBinding(entry);
+          if (registered.has(skill))
+            bindings.set(key, [...(bindings.get(key) ?? []), skill]);
+        } catch (error) {
+          if (superAdmin)
+            reasons.set(
+              entry,
+              error instanceof Error ? error.message : '未登记',
+            );
+        }
+      }
+      return superAdmin || bindings.has(key);
+    });
+    const items = matches.slice(offset, offset + limit).map((entry) => {
+      const key = `${entry.controllerClass ?? ''}\u0000${entry.method ?? ''}`;
+      const skillIds = bindings.get(key) ?? [];
+      return {
+        service: entry.owner,
+        title: entry.title,
+        method: entry.method,
+        action: entry.action,
+        hasPermissionMetadata: entry.permissionMetadata,
+        skillIds,
+        ...(!skillIds.length && reasons.has(entry)
+          ? { reason: reasons.get(entry) }
+          : {}),
+        status: skillIds.length
+          ? '已登记技能，执行时仍需权限校验'
+          : '仅候选，未授权执行',
+      };
+    });
     return {
       count: items.length,
       data: { items, pageIndex, hasMore: matches.length > offset + limit },

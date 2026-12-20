@@ -1,5 +1,9 @@
 # Published Package AGENTS.md
 
+[工作流草稿、节点通知与审批](docs/ai-agent-business.md#用对话设计流程和节点通知)
+
+[AI 助手业务指南](docs/ai-agent-business.md#通过助手配置服务插件)说明服务插件的目录查询、范围选择和表单保存。
+
 [域名与验证码插件指南](src/modules/com_levin_oak_base/help-content/domain-provider-guide.md)说明免费域名标识、供应商申请条件和已有域名的解析管理。
 
 [系统使用手册](src/modules/com_levin_oak_base/help-content/system-user-manual.md)包含租户自定义菜单的复制新增操作及权限说明。

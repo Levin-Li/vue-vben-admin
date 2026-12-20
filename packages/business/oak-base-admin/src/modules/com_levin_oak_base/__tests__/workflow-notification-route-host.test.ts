@@ -93,6 +93,8 @@ vi.mock('../views/api-module', () => ({
   tenantOptionsLoader: api.tenantOptions,
   moduleFetchEnumOptions: async () => [
     { label: '站内', value: 'Station' },
+    { label: '邮件', value: 'Email' },
+    { label: '短信', value: 'Sms' },
     { label: '飞书', value: 'FeishuWebhook' },
   ],
 }));
@@ -237,6 +239,56 @@ describe('通知路由真实公共CRUD接入', () => {
         nodes: [{ id: 'approve-task', name: '主管审批', type: 'userTask' }],
       },
     });
+  });
+
+  it('新增邮件路由并依次执行邮件、短信和主备投递', async () => {
+    const wrapper = mount(WorkflowNotificationRoutePage);
+    await flushPromises();
+    await required(findButton(wrapper, '新增通知渠道')).trigger('click');
+    await flushPromises();
+    const modal = required(editor(wrapper));
+    const model = modal.findComponent(Form).props('model') as Record<
+      string,
+      unknown
+    >;
+    model.channel = 'Email';
+    await flushPromises();
+    required(
+      modal
+        .findAllComponents(Switch)
+        .find((el) => el.attributes('data-testid') === 'plan-toggle'),
+    ).vm.$emit('update:checked', true);
+    await flushPromises();
+    const select = (key: string) =>
+      required(
+        modal
+          .findAllComponents(Select)
+          .find((el) => el.attributes('data-testid') === key),
+      );
+    select('plan-order').vm.$emit('update:value', 'both');
+    await flushPromises();
+    select('plan-provider').vm.$emit('update:value', 'Sms4J,Wlwx');
+    modal.vm.$emit('ok');
+    await flushPromises();
+    expect(api.create).not.toHaveBeenCalled();
+    select('plan-retries').vm.$emit('update:value', 1);
+    await flushPromises();
+    modal.vm.$emit('ok');
+    await flushPromises();
+    expect(api.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        channel: 'Email',
+        targetConfig: {
+          plan: {
+            channels: ['Email', 'Sms'],
+            retries: 1,
+            onFailure: 'Stop',
+            smsProviders: ['Sms4J', 'Wlwx'],
+          },
+        },
+      }),
+    );
+    wrapper.unmount();
   });
 
   it('基本配置有真实表单模型，流程版本和节点从授权目录逐级选择', async () => {

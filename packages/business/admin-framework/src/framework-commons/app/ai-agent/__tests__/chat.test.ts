@@ -451,3 +451,41 @@ it('同一轮多步规划沿用起始选择，目录切换不能替换进行中�
     vi.fn(), undefined, undefined, undefined, transport, { choice });
   expect(transport.mock.calls.map(call => call[4]?.modelId)).toEqual(['draft-a','draft-a']);
 });
+
+describe('跨业务模块的授权技能目录', () => {
+  const entries = (size: number) => Array.from({ length: size }, (_, i) => ({
+    id: 'integration.action.' + i,
+    permission: '查询',
+    description: '查询受控数据'.repeat(30),
+    risk: 'read' as const,
+    inputSchema,
+    available: () => i !== 2,
+  }));
+
+  it('超过 120 项仍保留最后一个授权技能且隐藏未授权项', async () => {
+    registerAdminAgentSkills('integration', entries(145));
+    try {
+      modelChat.mockResolvedValueOnce('您好');
+      await runAgentTurn([{ role: 'User', content: '你好' }], '/', true, '', vi.fn());
+      const prompt = modelChat.mock.calls[0]![0][0].content as string;
+      const summary = prompt.split('可调用技能摘要：')[1]!.split('。需要参数说明')[0]!;
+      expect(summary.length).toBeLessThanOrEqual(16_000);
+      const ids = JSON.parse(summary).map((item: { id: string }) => item.id);
+      expect(ids).toContain('integration.action.144');
+      expect(ids).not.toContain('integration.action.2');
+    } finally {
+      registerAdminAgentSkills('integration', []);
+    }
+  });
+
+  it('标识本身超出预算时不请求模型', async () => {
+    registerAdminAgentSkills('integration', entries(400));
+    try {
+      await expect(runAgentTurn([{ role: 'User', content: '你好' }], '/', true, '', vi.fn()))
+        .rejects.toThrow('技能目录标识超过上下文容量');
+      expect(modelChat).not.toHaveBeenCalled();
+    } finally {
+      registerAdminAgentSkills('integration', []);
+    }
+  });
+});

@@ -123,6 +123,7 @@ const source: PrintSource = {
       total: 1203,
       reused: false,
       elapsedMs: 10,
+      diagnostics: [],
     },
     rows: [],
     hasMore: true,
@@ -145,6 +146,7 @@ function fixture() {
       pageSize,
       reused: false,
       elapsedMs: 10,
+      diagnostics: [],
       file: {
         title: '人员',
         columns: ['姓名'],

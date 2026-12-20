@@ -1292,6 +1292,7 @@
     },
     "authenticatedOnly": [],
     "review": [
+      "views/plugin-connectivity.vue /ServicePluginSetting/checkConnectivity 未定位到唯一触发操作",
       "views/service-plugin-setting/config.ts 下拉 tenantId 条件显示",
       "views/service-plugin-setting/index.vue 页面初始化 notifyApiErrorOnce 需检查动态绑定",
       "views/service-plugin-setting/index.vue 页面初始化 servicePluginService.providerSelectionModes 未匹配已声明接口"
@@ -1519,6 +1520,7 @@
     },
     "authenticatedOnly": [],
     "review": [
+      "views/plugin-connectivity.vue /ServicePluginSetting/checkConnectivity 未定位到唯一触发操作",
       "views/tenant-plugin-setting/index.vue /ServicePluginSetting/list 未定位到唯一触发操作",
       "views/tenant-plugin-setting/index.vue 页面初始化 notifyApiErrorOnce 需检查动态绑定",
       "views/tenant-plugin-setting/index.vue 页面初始化 servicePluginService.providerSelectionModes 未匹配已声明接口"

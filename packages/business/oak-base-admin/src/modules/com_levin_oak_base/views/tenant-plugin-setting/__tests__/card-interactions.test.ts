@@ -30,10 +30,10 @@ describe('租户插件设置卡片交互', () => {
     const source = readFileSync(pagePath, 'utf8');
 
     expect(source.indexOf('新增配置')).toBeLessThan(
-      source.indexOf('租户插件设置({{ settings.length }})'),
+      source.indexOf('租户插件设置({{ focusedSettings.length }})'),
     );
     expect(source.indexOf('aria-label="刷新"')).toBeLessThan(
-      source.indexOf('租户插件设置({{ settings.length }})'),
+      source.indexOf('租户插件设置({{ focusedSettings.length }})'),
     );
   });
 
@@ -46,7 +46,7 @@ describe('租户插件设置卡片交互', () => {
     expect(source).toContain('normalizeText(plugin.groupName)');
     expect(source).toContain('loadServicePlugin: true');
     expect(source).toContain('pageSize: 2000');
-    expect(source).toContain('{ includeDisabled: true }');
+    expect(source).toContain('includeDisabled: true');
     expect(source).toContain('icon="lucide:eye"');
     expect(source).toContain('查看');
     expect(source).toContain('editValueReadonly.value = true');

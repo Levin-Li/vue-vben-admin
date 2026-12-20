@@ -44,6 +44,36 @@ const base = {
 };
 describe('三家机器人通知渠道合同', () => {
   beforeEach(() => vi.clearAllMocks());
+  it('渠道来自后端，计划只保留登记的编排字段', () => {
+    expect(
+      normalizeNotificationChannels([{ label: '短信', value: 'Sms' }]),
+    ).toEqual([{ label: '短信通知', value: 'Sms' }]);
+    const plan = {
+      channels: ['Sms', 'Email'],
+      onFailure: 'Continue',
+      retries: 2,
+      smsProviders: ['Wlwx'],
+    };
+    const input = {
+      ...base,
+      channel: 'Sms',
+      targetConfig: {
+        plan: { ...plan, token: 'secret' },
+        configRef: 'untrusted',
+      },
+    };
+    expect(
+      toWorkflowNotificationRouteInput(
+        input as Parameters<typeof toWorkflowNotificationRouteInput>[0],
+      ).targetConfig,
+    ).toEqual({ plan });
+    expect(() =>
+      toWorkflowNotificationRouteInput({
+        ...input,
+        channel: 'Station',
+      } as Parameters<typeof toWorkflowNotificationRouteInput>[0]),
+    ).toThrow();
+  });
   it('快捷启停不提交或清空目标配置', async () => {
     await new WorkflowNotificationRouteService().update({
       id: 'route-1',

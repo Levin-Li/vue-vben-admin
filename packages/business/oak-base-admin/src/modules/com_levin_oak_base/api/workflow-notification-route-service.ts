@@ -7,6 +7,10 @@ import {
   Service,
 } from '@levin/admin-framework';
 
+import {
+  checkedPluginPlan,
+  type WorkflowPluginPlan,
+} from './workflow-plugin-plan';
 import { OAK_BASE_API_MODULE } from './_module';
 import { toGenericSupportRequestScope } from './support-request-scope';
 
@@ -14,6 +18,7 @@ export type NotificationChannel =
   | 'DingTalkWebhook'
   | 'Email'
   | 'FeishuWebhook'
+  | 'Sms'
   | 'Station'
   | 'WeComWebhook';
 export type WorkflowNotificationEventName =
@@ -37,7 +42,11 @@ export interface WorkflowNotificationRouteInput {
   priority: number;
   processKey?: string;
   remark?: string;
-  targetConfig: { configRef?: string; groupId?: string };
+  targetConfig: {
+    plan?: WorkflowPluginPlan;
+    configRef?: string;
+    groupId?: string;
+  };
   tenantId?: string;
   workflowDefinitionVersionId?: string;
 }
@@ -71,9 +80,11 @@ export function toWorkflowNotificationRouteInput(
     channel,
   );
   const targetConfig: WorkflowNotificationRouteInput['targetConfig'] = {};
-  if (robot && data.targetConfig.groupId)
+  if (data.targetConfig?.plan)
+    targetConfig.plan = checkedPluginPlan(channel, data.targetConfig.plan);
+  else if (robot && data.targetConfig?.groupId)
     targetConfig.groupId = data.targetConfig.groupId;
-  else if (robot) targetConfig.configRef = data.targetConfig.configRef;
+  else if (robot) targetConfig.configRef = data.targetConfig?.configRef;
   return {
     tenantId,
     orgId,
@@ -87,7 +98,8 @@ export function toWorkflowNotificationRouteInput(
     enable,
     remark,
     matchCondition,
-    targetConfig,
+    targetConfig:
+      data.targetConfig === undefined ? data.targetConfig : targetConfig,
   };
 }
 @Service({
