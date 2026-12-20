@@ -79,7 +79,7 @@ onMounted(async () => {
 <style scoped>
 .agent-design {
   position: fixed;
-  inset: 12% auto auto 1rem;
+  inset: 12% 1rem auto auto;
   width: min(
     36rem,
     calc(var(--admin-interface-viewport-width, 100vw) * 0.55 - 3rem)
@@ -128,8 +128,7 @@ button {
 <style>
 /* 仅在设计预览存在期间临时并排显示，不覆盖持久化的浮窗坐标。 */
 body:has(.agent-design) .agent-floating-window:has(.agent-panel) {
-  right: 1rem;
-  left: auto !important;
+  left: 1rem !important;
 }
 
 body:has(.agent-design) .agent-floating-window .agent-panel {
