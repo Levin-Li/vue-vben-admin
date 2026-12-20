@@ -6,6 +6,7 @@ import {
   agentBusinessScope,
   agentPermission,
   agentReadSkills,
+  agentServiceBindings,
   projectAgentRecord,
 } from './agent-business-common';
 import { workflowDefinitionService } from './api/workflow-definition-service';
@@ -109,6 +110,7 @@ function runtimeList(
     maxRecords: 20,
     permission: title,
     available: () => agentPermission(workflowRuntimeService, method),
+    sourceBindings: agentServiceBindings(workflowRuntimeService, method),
     risk: 'read',
     execute: async (args) => {
       if (!agentPermission(workflowRuntimeService, method))
@@ -136,6 +138,7 @@ function runtimeDetail(
     maxRecords: 1,
     permission: title,
     available: () => agentPermission(workflowRuntimeService, method),
+    sourceBindings: agentServiceBindings(workflowRuntimeService, method),
     risk: 'read',
     execute: async (args) => {
       if (!agentPermission(workflowRuntimeService, method))
@@ -215,6 +218,10 @@ export const workflowAgentSkills: readonly AgentSkill[] = [
     maxRecords: 20,
     permission: '查询运行实例',
     available: () => agentPermission(workflowManagementService, 'instances'),
+    sourceBindings: agentServiceBindings(
+      workflowManagementService,
+      'instances',
+    ),
     risk: 'read',
     execute: async (args) => {
       if (!agentPermission(workflowManagementService, 'instances'))
@@ -261,6 +268,7 @@ export const workflowAgentSkills: readonly AgentSkill[] = [
     maxRecords: 1,
     permission: '查看运行实例',
     available: () => agentPermission(workflowManagementService, 'instance'),
+    sourceBindings: agentServiceBindings(workflowManagementService, 'instance'),
     risk: 'read',
     execute: async (args) => {
       if (!agentPermission(workflowManagementService, 'instance'))

@@ -50,12 +50,14 @@ export const robotWebhookChannels: readonly NotificationChannel[] = [
 ];
 const supportedChannels = new Set<NotificationChannel>([
   'Email',
+  'Sms',
   'Station',
   ...robotWebhookChannels,
 ]);
 const channelLabels: Record<NotificationChannel, string> = {
   Station: '站内通知',
   Email: '邮件通知',
+  Sms: '短信通知',
   FeishuWebhook: '飞书机器人',
   WeComWebhook: '企业微信机器人',
   DingTalkWebhook: '钉钉机器人',

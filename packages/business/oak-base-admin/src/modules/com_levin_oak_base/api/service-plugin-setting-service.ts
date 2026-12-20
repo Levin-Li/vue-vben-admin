@@ -1,3 +1,5 @@
+import { pluginApprovalOptions } from './plugin-approval';
+import type { PluginApprovalPreview } from './plugin-approval';
 import { CRUD, ResAuthorize, Service } from '@levin/admin-framework';
 import { RequestService } from '@levin/admin-framework';
 import { OAK_BASE_API_MODULE } from './_module';
@@ -10,6 +12,17 @@ import { OAK_BASE_API_MODULE } from './_module';
   type: '系统数据-服务插件设置',
 })
 export class ServicePluginSettingService extends RequestService {
+  @ResAuthorize({
+    domain: 'com.levin.oak.base',
+    type: '系统数据-服务插件设置',
+    action: '查看详情',
+  })
+  async checkConnectivity(data: { id: string; tenantId?: null | string }, version: number) {
+    return this.post<{ valid: boolean; network: 'Connected' | 'Failed' | 'NotTested'; message: string }>(
+      'checkConnectivity', { data, params: { version } },
+    );
+  }
+
   constructor() {
     super(OAK_BASE_API_MODULE);
   }
@@ -62,8 +75,12 @@ export class ServicePluginSettingService extends RequestService {
     opRefTargetType: 'None',
   })
   async create(data?: any, options?: any) {
+    const approved = await pluginApprovalOptions(
+      () => this.post<PluginApprovalPreview>('previewCreateApproval', { ...options, data }),
+      options,
+    );
     return this.post('create', {
-      ...options,
+      ...approved,
       data,
     });
   }
@@ -130,8 +147,12 @@ export class ServicePluginSettingService extends RequestService {
   })
   @CRUD.Op()
   async update(data?: any, options?: any) {
+    const approved = await pluginApprovalOptions(
+      () => this.post<PluginApprovalPreview>('previewUpdateApproval', { ...options, data }),
+      options,
+    );
     return this.put('update', {
-      ...options,
+      ...approved,
       data,
     });
   }

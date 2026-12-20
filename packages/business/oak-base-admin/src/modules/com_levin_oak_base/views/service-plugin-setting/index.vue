@@ -9,6 +9,7 @@ import { useUserStore } from '@vben/runtime/stores';
 
 import { isPlatformUser } from '@levin/admin-framework/framework-commons/shared/user-identity';
 import {
+  Alert,
   Button,
   Input,
   InputNumber,
@@ -18,6 +19,8 @@ import {
   Switch,
 } from 'ant-design-vue';
 
+import { loadPluginDirectory } from '../../plugin-directory';
+import { usePluginFocus } from '../plugin-focus';
 import { servicePluginService } from '../../api/service-plugin-service';
 import { servicePluginSettingService } from '../../api/service-plugin-setting-service';
 import CrudPage from '../crud-page.vue';
@@ -25,6 +28,7 @@ import {
   buildProviderConfigurationUpdate,
   prepareProviderSettingSubmit,
 } from '../provider-configuration-update';
+import PluginConnectivity from '../plugin-connectivity.vue';
 import ProviderGuidance from '../provider-onboarding-guidance.vue';
 import {
   allowsMultipleActiveProviders,
@@ -42,6 +46,8 @@ import { servicePluginSettingPageCrudConfig } from './config';
 import { filterServicePluginOption } from './plugin-option-search';
 import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
 
+const configField = ref<InstanceType<typeof SettingValueContentField>>();
+const { focus, clearFocus } = usePluginFocus('ServicePluginSetting');
 const selectViewport = useSelectViewport();
 
 interface ServicePluginProvider {
@@ -108,14 +114,6 @@ const pluginOptions = computed(() =>
     value: plugin.id,
   })),
 );
-function getListItems<T>(result: any): T[] {
-  if (Array.isArray(result)) {
-    return result;
-  }
-
-  return result?.items || result?.records || result?.list || result?.data || [];
-}
-
 function getProviders(formState: Record<string, any>) {
   return (
     plugins.value.find((plugin) => plugin.id === formState.servicePluginId)
@@ -157,6 +155,24 @@ function isMultiChoice(record?: ServicePluginSettingRecord) {
 
 const guardedCrudConfig = computed(() => ({
   ...servicePluginSettingPageCrudConfig,
+  defaultQuery: {
+    ...servicePluginSettingPageCrudConfig.defaultQuery,
+    ...(focus.value
+      ? {
+          servicePluginId: focus.value.id,
+          servicePluginProviderCode: focus.value.code,
+        }
+      : {}),
+  },
+  defaultFormValues: {
+    ...servicePluginSettingPageCrudConfig.defaultFormValues,
+    ...(focus.value
+      ? {
+          servicePluginId: focus.value.id,
+          servicePluginProviderCode: focus.value.code,
+        }
+      : {}),
+  },
   allowCreate: modesReady.value,
   allowEdit: modesReady.value,
   transformSubmit: (
@@ -248,6 +264,10 @@ function openProviderConfig(
 }
 
 async function saveProviderConfig() {
+  if (!configField.value?.valid) {
+    message.warning('请等待配置模型加载完成，检查必填项和参数格式后再保存');
+    return;
+  }
   const record = editingSetting.value;
   const providerCode = editingProviderCode.value;
 
@@ -276,7 +296,6 @@ async function saveProviderConfig() {
     providerConfigOpen.value = false;
     await reloadSettings.value?.();
   } catch (error) {
-    console.error(error);
     notifyApiErrorOnce(error);
   } finally {
     providerConfigSaving.value = false;
@@ -309,10 +328,10 @@ async function loadPlugins() {
   modesReady.value = false;
   try {
     const [result, modesResult] = await Promise.all([
-      servicePluginService.list({ enable: true, pageIndex: 1, pageSize: 500 }),
+      loadPluginDirectory<ServicePluginRecord>(true),
       servicePluginService.providerSelectionModes(),
     ]);
-    plugins.value = getListItems<ServicePluginRecord>(result);
+    plugins.value = result;
     providerSelectionModes.value =
       parseProviderSelectionModesResponse(modesResult);
     modesReady.value = true;
@@ -332,7 +351,14 @@ onMounted(() => {
 
 <template>
   <div class="service-plugin-setting-page">
-    <CrudPage :config="guardedCrudConfig">
+    <Alert v-if="focus" show-icon type="info">
+      <template #message>
+        已定位 {{ focus.id }}
+        {{ focus.code }}。请核对目标后编辑，密钥只填入配置表单。
+        <Button type="link" @click="clearFocus">显示全部</Button>
+      </template>
+    </Alert>
+    <CrudPage :key="JSON.stringify(focus)" :config="guardedCrudConfig">
       <template #search-field-servicePluginId="{ searchState }">
         <Select
           v-bind="selectViewport.select"
@@ -473,6 +499,7 @@ onMounted(() => {
       </template>
 
       <template #row-actions="{ record, reload }">
+        <PluginConnectivity :record="record" />
         <Button
           :disabled="
             !modesReady ||
@@ -527,6 +554,7 @@ onMounted(() => {
       单选插件同一范围最多启用一个供应商设置。
     </p>
     <SettingValueContentField
+      ref="configField"
       :key="`${editingSetting?.id}:${editingProviderCode}`"
       inline
       :form-state="providerConfigFormState"

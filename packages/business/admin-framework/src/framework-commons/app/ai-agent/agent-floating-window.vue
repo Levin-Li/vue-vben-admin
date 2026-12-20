@@ -30,7 +30,7 @@ watch(
         panelProps: {
           storageKey: key,
           persist: Boolean(props.userId),
-          defaultPlacement: props.expanded ? 'bottom-right' : 'bottom-left',
+          defaultPlacement: 'bottom-left',
           placementAnchor: props.expanded ? undefined : '#__vben_main_content',
           placementGap: 0,
           edgePadding: 18,

@@ -17,6 +17,9 @@ import type { ManagedWorkflowVersion } from '../../api/workflow-definition-versi
 
 import { computed, onMounted, reactive, ref, toRaw, watch } from 'vue';
 import { useRouter } from 'vue-router';
+import { useUserStore } from '@vben/runtime/stores';
+import { isPlatformUser } from '@levin/admin-framework/framework-commons/shared/user-identity';
+import { pluginApprovalDraft } from './plugin-approval-draft';
 
 import { useAuthStore } from '@levin/admin-framework/framework-commons/app/store';
 import { useRbacAccess } from '@levin/admin-framework/framework-commons/rbac-access';
@@ -670,6 +673,14 @@ function applyVersion(version: ManagedWorkflowVersion) {
   const binding = selectedDefinition.value
     ? bindingOf(selectedDefinition.value)
     : undefined;
+  if (
+    !version.lowflowDefinition &&
+    selectedDefinition.value?.processKey === 'plugin-approval' &&
+    selectedDefinition.value.businessType === 'workflow-request'
+  ) {
+    design.value = pluginApprovalDraft();
+    return;
+  }
   if (!version.lowflowDefinition && binding) {
     design.value = createTaskGraph(
       binding,
@@ -871,6 +882,62 @@ async function createVersion(newTaskGraph = false) {
   } finally {
     busy.value = false;
   }
+}
+
+const canCreatePluginApproval = computed(
+  () =>
+    isPlatformUser(useUserStore().userInfo) &&
+    canCreate.value &&
+    canCreateVersion.value &&
+    canOpenDesign.value &&
+    businessTypes.value.some(
+      (item) => item.businessType === 'workflow-request',
+    ) &&
+    !definitions.value.some((item) => item.processKey === 'plugin-approval'),
+);
+
+function createPluginApproval() {
+  if (!canCreatePluginApproval.value || busy.value) return;
+  Modal.confirm({
+    title: '新建插件审批流程？',
+    content:
+      '全局只需建立一次。已有流程请打开设计。请为草稿指定审批人并试跑、发布，部署审批用途为 plugin-approval。',
+    okText: '新建草稿',
+    cancelText: '取消',
+    async onOk() {
+      if (
+        !canCreatePluginApproval.value ||
+        busy.value ||
+        !(await confirmDiscard())
+      )
+        return;
+      busy.value = true;
+      let created: WorkflowDefinitionRecord | undefined;
+      try {
+        const guard = useAuthStore().captureSessionGuard();
+        created = await workflowDefinitionService.createPluginApproval();
+        await guard();
+        await workflowDefinitionVersionService.create({
+          workflowDefinitionId: created.id,
+          versionNo: 1,
+          lowflowDefinition: pluginApprovalDraft(),
+        });
+        await guard();
+        await loadDefinitions();
+        await selectDefinition(created.id, created);
+        message.success('请指定插件审批人，试跑通过后再发布。');
+      } catch (cause) {
+        if (created) {
+          message.warning(
+            '插件审批定义已建立，请刷新后打开该定义核对草稿，勿重复创建。',
+          );
+        }
+        showError(cause);
+      } finally {
+        busy.value = false;
+      }
+    },
+  });
 }
 
 async function create() {
@@ -1093,6 +1160,15 @@ onMounted(() => {
         >
           新建流程
         </Button>
+        <Button
+          v-if="
+            canCreatePluginApproval && isListOperationVisible('workflow:create')
+          "
+          :loading="busy"
+          @click="createPluginApproval"
+        >
+          新建插件审批
+        </Button>
       </template>
       <template #table-cell-businessType="cell">
         <span
@@ -1137,7 +1213,10 @@ onMounted(() => {
       :footer="null"
       width="calc(var(--admin-interface-viewport-width, 100vw) - 2rem)"
       :style="{ top: '1rem', maxWidth: 'none', paddingBottom: 0 }"
-      :body-style="{ height: 'calc(var(--admin-interface-viewport-height, 100dvh) - 6.5rem)', overflow: 'auto' }"
+      :body-style="{
+        height: 'calc(var(--admin-interface-viewport-height, 100dvh) - 6.5rem)',
+        overflow: 'auto',
+      }"
       :mask-closable="false"
       :destroy-on-close="false"
       :closable="!busy"

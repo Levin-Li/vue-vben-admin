@@ -1,3 +1,5 @@
+import { pluginApprovalOptions } from './plugin-approval';
+import type { PluginApprovalPreview } from './plugin-approval';
 import {
   CRUD,
   RequestService,
@@ -79,8 +81,12 @@ export class ServicePluginService extends RequestService {
     opRefTargetType: 'None',
   })
   async create(data?: any, options?: any) {
+    const approved = await pluginApprovalOptions(
+      () => this.post<PluginApprovalPreview>('previewCreateApproval', { ...options, data }),
+      options,
+    );
     return this.post('create', {
-      ...options,
+      ...approved,
       data,
     });
   }
@@ -160,8 +166,12 @@ export class ServicePluginService extends RequestService {
   })
   @CRUD.Op()
   async update(data?: any, options?: any) {
+    const approved = await pluginApprovalOptions(
+      () => this.post<PluginApprovalPreview>('previewUpdateApproval', { ...options, data }),
+      options,
+    );
     return this.post('update', {
-      ...options,
+      ...approved,
       data,
     });
   }

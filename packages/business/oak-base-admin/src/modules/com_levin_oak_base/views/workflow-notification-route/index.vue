@@ -64,6 +64,11 @@ import {
   Switch,
 } from 'ant-design-vue';
 
+import {
+  checkedPluginPlan,
+  isDeliveryPlugin,
+} from '../../api/workflow-plugin-plan';
+import PluginPlanEditor from './plugin-plan-editor.vue';
 import { tenantService } from '../../api/tenant-service';
 import { workflowDefinitionService } from '../../api/workflow-definition-service';
 import { workflowDefinitionVersionService } from '../../api/workflow-definition-version-service';
@@ -119,7 +124,7 @@ const routeFormFields = [
   ['eventName', '发生事件'],
   ['channel', '通知方式'],
   ['processKey', '适用流程定义'],
-  ['targetConfig', '机器人通知群'],
+  ['targetConfig', '通知目标与插件编排'],
   ['workflowDefinitionVersionId', '适用版本'],
   ['nodeKey', '适用节点'],
   ['forceOverride', '强制覆盖'],
@@ -450,7 +455,9 @@ function formRegionLayout(region: 'advanced' | 'basic') {
       ({ key }) =>
         formFieldVisible(key) &&
         (key !== 'tenantId' || platformUser.value) &&
-        (key !== 'targetConfig' || isRobot.value),
+        (key !== 'targetConfig' ||
+          isRobot.value ||
+          isDeliveryPlugin(draft.channel)),
     );
   const groups = new Map<
     string,
@@ -1180,6 +1187,11 @@ async function open(
       },
       visibleResult,
     );
+    // 编辑计划时不能同步修改原记录快照。
+    const target = visibleResult?.targetConfig;
+    draft.targetConfig = target?.plan
+      ? { plan: checkedPluginPlan(draft.channel, target.plan) }
+      : { ...target };
     const storedRef = result?.targetConfig?.configRef;
     configRef.value =
       typeof storedRef === 'string' &&
@@ -1269,8 +1281,25 @@ async function save() {
     message.error(error_ instanceof Error ? error_.message : '匹配条件无效');
     return;
   }
-  busy.value = true;
   const targetConfig: WorkflowNotificationRouteInput['targetConfig'] = {};
+  if (draft.targetConfig?.plan) {
+    try {
+      if (!formFieldSubmittable('targetConfig'))
+        throw new Error('当前无权提交插件编排');
+      const plan = checkedPluginPlan(draft.channel, draft.targetConfig.plan);
+      if (
+        plan.channels.some(
+          (channel) => !channels.value.some((item) => item.value === channel),
+        )
+      )
+        throw new Error('编排包含不可用通知渠道');
+      targetConfig.plan = plan;
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : '插件编排无效');
+      return;
+    }
+  }
+  busy.value = true;
   if (isRobot.value && robotGroupId.value)
     targetConfig.groupId = robotGroupId.value;
   else if (isRobot.value) targetConfig.configRef = configRef.value;
@@ -1330,6 +1359,26 @@ async function save() {
     for (const [key, value] of Object.entries(scope)) {
       if (({ ...payload } as Record<string, unknown>)[key] !== value)
         throw new Error('业务范围权限不可用，请重新确认');
+    }
+    if (targetConfig.plan) {
+      // 字段权限裁剪不能把指定的通知范围扩成全部流程或全部节点。
+      for (const key of [
+        'processKey',
+        'workflowDefinitionVersionId',
+        'nodeKey',
+        'eventName',
+        'channel',
+        'targetConfig',
+        'matchCondition',
+        'enable',
+      ] as const) {
+        if (
+          data[key] !== undefined &&
+          data[key] !== '' &&
+          JSON.stringify(payload[key]) !== JSON.stringify(data[key])
+        )
+          throw new Error('编排条件或渠道字段不可用，请检查字段权限和展示设置');
+      }
     }
     quickAccess.assertValueAssignment(
       operation,
@@ -1666,6 +1715,20 @@ onMounted(() => {
               class="col-span-full"
             >
               <Form.Item
+                v-if="
+                  isDeliveryPlugin(draft.channel) &&
+                  formFieldVisible('targetConfig')
+                "
+                :label="formFieldLabel('targetConfig', '插件执行编排')"
+              >
+                <PluginPlanEditor
+                  v-model="draft.targetConfig.plan"
+                  :channel="draft.channel"
+                  :disabled="formFieldDisabled('targetConfig')"
+                  :available="channels.map((item) => item.value)"
+                />
+              </Form.Item>
+              <Form.Item
                 v-if="isRobot && formFieldVisible('targetConfig')"
                 :label="formFieldLabel('targetConfig', '机器人通知群')"
                 required
@@ -1869,7 +1932,11 @@ onMounted(() => {
                     "
                     :required="formSetting('matchCondition')?.required === true"
                     name="matchCondition"
-                    help="留空匹配全部；只按字段值精确相等匹配，数组表示任一值。不支持大于、包含或脚本。"
+                    :help="
+                      draft.eventName === 'TaskProcessed'
+                        ? '留空匹配全部。仅审批通过时填写 {&quot;action&quot;:&quot;approve&quot;}，拒绝用 reject，退回用 return。'
+                        : '留空匹配全部。字段值精确相等，数组表示任一值，不执行脚本。'
+                    "
                   >
                     <JsonEditorField
                       v-model="conditionValue"

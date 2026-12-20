@@ -195,7 +195,7 @@ describe('报表审核预览', () => {
     state.capabilities.mockResolvedValue({ writeEnabled: true, savedPreviewEnabled: true, selectedTenantOperations: { review: true } });
     const wrapper = mount(Page, { global: { stubs: {
       DynamicCrudPage: { name: 'DynamicCrudPage', props: ['config'], template: '<div />' },
-      ReportRuntimeView: { props: ['page', 'query', 'targetTenantId'], template: '<button data-query :data-tenant="targetTenantId" @click="query(\'component\', {})">{{ page.title }}</button>' },
+      ReportRuntimeView: { name: 'ReviewRuntime', props: ['page', 'query', 'targetTenantId'], template: '<button data-query :data-tenant="targetTenantId" @click="query(\'component\', {})">{{ page.title }}</button>' },
       AAlert: true, AModal: { props: ['open'], template: '<div v-if="open"><slot /></div>' },
       ATable: true, AButton: true, ATextarea: true,
     } } });
@@ -211,7 +211,7 @@ describe('报表审核预览', () => {
     await wrapper.get('[data-query]').trigger('click');
     expect(state.reviewQuery).toHaveBeenCalledWith(version, 'component', {});
     expect(wrapper.get('[data-query]').attributes('data-tenant')).toBeUndefined();
-    const previous = wrapper.getComponent('[data-query]').props('query') as (id: string, params: object) => Promise<unknown>;
+    const previous = wrapper.getComponent({ name: 'ReviewRuntime' }).props('query') as (id: string, params: object) => Promise<unknown>;
     await action.handler({ ...record, __selectedTenant: 'tenant-A' }); await flushPromises();
     await expect(previous('component', {})).rejects.toThrow('审核预览已关闭');
     expect(state.reviewQuery).toHaveBeenCalledTimes(1);

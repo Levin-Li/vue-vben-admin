@@ -95,6 +95,17 @@ export class WorkflowDefinitionService extends RequestService {
     return this.post<WorkflowDefinitionRecord>('createBound', { data });
   }
 
+  @ResAuthorize({
+    domain: 'com.levin.oak.base',
+    type: '平台数据-工作流定义',
+    action: '新增',
+  })
+  createPluginApproval() {
+    return this.post<WorkflowDefinitionRecord>('createPluginApproval', {
+      data: {},
+    });
+  }
+
   @CRUD.ListTable({
     refEntityClass: 'com.levin.oak.base.entities.WorkflowDefinition',
   })

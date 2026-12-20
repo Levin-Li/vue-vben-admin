@@ -67,6 +67,19 @@ const jsonSchemaSourceSignature = computed(() => {
   return source ? JSON.stringify(source) : '';
 });
 const jsonSchema = computed(() => schema.value || inlineJsonSchema.value);
+const editorValid = ref(false);
+const valid = computed(() => {
+  if (editorKind.value === 'json-schema') {
+    return (
+      editorValid.value &&
+      !!jsonSchema.value &&
+      !schemaLoading.value &&
+      !schemaErrorMessage.value
+    );
+  }
+  return editorKind.value !== 'json' || editorValid.value;
+});
+defineExpose({ valid });
 const shouldUseJsonViewerFallback = computed(
   () =>
     props.disabled &&
@@ -198,6 +211,7 @@ watch(
 
   <Spin v-else-if="editorKind === 'json-schema'" :spinning="schemaLoading">
     <JsonSchemaFormField
+      @validity="editorValid = $event"
       :disabled="disabled"
       :error-message="schemaErrorMessage"
       :inline="inline"
@@ -218,6 +232,7 @@ watch(
   />
 
   <JsonEditorField
+    @validity="editorValid = $event"
     v-else-if="editorKind === 'json'"
     :disabled="disabled"
     :inline="inline"

@@ -14,6 +14,7 @@ import {
   agentBusinessScope,
   agentPermission,
   agentReadSkills,
+  agentServiceBindings,
   projectAgentRecord,
 } from './agent-business-common';
 import { notificationAuditService } from './api/notification-audit-service';
@@ -188,6 +189,7 @@ export const messageAgentSkills: readonly AgentSkill[] = [
     scope: false,
     fields: messageFields,
     filters: { unreadOnly: { kind: 'boolean' } },
+    sameMethodAdapter: true,
     list: (args) =>
       userMessageService.list({
         pageIndex: args.pageIndex,
@@ -203,6 +205,7 @@ export const messageAgentSkills: readonly AgentSkill[] = [
     maxRecords: 1,
     permission: '查询我的未读消息数',
     available: () => agentPermission(userMessageService, 'unreadCount'),
+    sourceBindings: agentServiceBindings(userMessageService, 'unreadCount'),
     risk: 'read',
     execute: async (args) => {
       agentExactKeys(args, []);
@@ -240,6 +243,7 @@ export const messageAgentSkills: readonly AgentSkill[] = [
     maxRecords: 20,
     permission: '查看通知投递审计',
     available: () => agentPermission(notificationAuditService, 'retrieve'),
+    sourceBindings: agentServiceBindings(notificationAuditService, 'retrieve'),
     risk: 'read',
     execute: async (args) => {
       agentExactKeys(args, ['id', 'tenantId']);

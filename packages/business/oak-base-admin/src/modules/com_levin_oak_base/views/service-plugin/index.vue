@@ -18,6 +18,7 @@ import {
   Tooltip,
 } from 'ant-design-vue';
 
+import { usePluginFocus } from '../plugin-focus';
 import { servicePluginService } from '../../api/service-plugin-service';
 import CrudPage from '../crud-page.vue';
 import {
@@ -47,6 +48,7 @@ interface ServicePluginRecord {
   providerList?: ServicePluginProvider[];
 }
 
+const { focus, clearFocus } = usePluginFocus('ServicePlugin');
 const providerListOpen = ref(false);
 const userStore = useUserStore();
 const canManageConfigurationRules = computed(() =>
@@ -101,6 +103,10 @@ onMounted(() => {
 // 普通编辑读取完整记录；模式候选只使用该插件声明支持的值。
 const editPageConfig = computed(() => ({
   ...servicePluginPageCrudConfig,
+  defaultQuery: {
+    ...servicePluginPageCrudConfig.defaultQuery,
+    ...(focus.value ? { id: focus.value.id } : {}),
+  },
   loadEditRecord: async (record: Record<string, any>) => {
     const detail = (await servicePluginService.retrieve({
       id: record.id,
@@ -207,7 +213,14 @@ async function saveProviders() {
 </script>
 
 <template>
-  <CrudPage :config="editPageConfig">
+  <Alert v-if="focus" show-icon type="info">
+    <template #message>
+      已定位 {{ focus.id }}
+      {{ focus.code }}。请核对目标后编辑，密钥只填入配置表单。
+      <Button type="link" @click="clearFocus">显示全部</Button>
+    </template>
+  </Alert>
+  <CrudPage :key="JSON.stringify(focus)" :config="editPageConfig">
     <!-- 列表展示中文名称，底层数据仍保留原有模式编码。 -->
     <template #table-cell-providerSelectionMode="{ value }">
       {{ getProviderSelectionModeLabel(value) }}
