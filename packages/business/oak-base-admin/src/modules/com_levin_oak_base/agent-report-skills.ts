@@ -1,3 +1,7 @@
+import { reportTemplateDirectory } from './agent-report-templates';
+import { verifyReportDesign } from './agent-report-verify';
+import { reportResources, resourceDirectory } from './agent-report-resources';
+import { reportSharedDatasetService as shared } from './api/report-shared-dataset-service';
 import type { AgentSkill } from '@levin/admin-framework';
 
 import type {
@@ -15,6 +19,8 @@ import {
   agentServiceBindings,
 } from './agent-business-common';
 import { chartTypes, planReport } from './agent-report-design';
+import { reportDirectory, reportSummary } from './agent-report-directory';
+import { openReportSession } from './agent-report-session';
 import { reportProposal } from './agent-report-preview';
 import { ReportDefinitionManagementService } from './api/report-definition-management-service';
 import { ReportPreviewService } from './api/report-preview-service';
@@ -68,17 +74,49 @@ export function reportSkills(
       permission: '报表查询',
       maxRecords: 80,
       description:
-        '配置报表先查内置数据源，传 source 查其可用字段。fields 为逗号分隔的 字段ID:聚合:粒度:排序，如 date:NONE:DAY:ASC,id:COUNT。仅用真实字段。',
-      inputSchema: { required: [], properties: { source: text } },
+        '复杂报表先查 section=operations 获取操作格式。section=templates 搜索模板与指标，keyword 可用样表业务字段标题，勿传原始数据。按 keyword 搜索内置源，source 指定字段目录，内置源默认每页20条，page 从1开始。section=relations 查关联，shared 查已发布共享版本，external 查连接，加 connection 查表，再加 source 查字段。仅用目录真实字段。',
+      inputSchema: {
+        required: [],
+        properties: {
+          source: text,
+          keyword: text,
+          connection: text,
+          pageSize: { type: 'integer', minimum: 1, maximum: 80 },
+          page: { type: 'integer', minimum: 1, maximum: 10000 },
+          section: {
+            type: 'string',
+            enum: [
+              'sources',
+              'relations',
+              'operations',
+              'templates',
+              'shared',
+              'external',
+            ],
+          },
+        },
+      },
       available: () => can('catalog'),
-      sourceBindings: agentServiceBindings(service, 'catalog'),
+      sourceBindings: [
+        ...agentServiceBindings(
+          service,
+          'catalog',
+          'capabilities',
+          'designDataSources',
+          'designDataSourceMetadata',
+        ),
+        ...agentServiceBindings(shared, 'list'),
+      ],
       async execute(args) {
-        const { sources } = await service.catalog();
-        const selected = sources.find((s) => s.id === args.source);
-        if (args.source && !selected) throw new Error('报表数据源不存在');
-        const data = selected
-          ? selected.fields.map(({ id, title, type }) => ({ id, title, type }))
-          : sources.map(({ id, title }) => ({ id, title }));
+        const before = context();
+        const data =
+          args.section === 'shared' || args.section === 'external'
+            ? await resourceDirectory(args)
+            : args.section === 'templates'
+              ? reportTemplateDirectory(await service.catalog(), args)
+              : reportDirectory(await service.catalog(), args);
+        if (!can('catalog') || before !== context())
+          throw new Error('操作范围已变化');
         return {
           data: data.slice(0, 80),
           count: Math.min(80, data.length),
@@ -93,13 +131,34 @@ export function reportSkills(
       maxRecords: 20,
       available: () => can('list', 'getDraft'),
       description:
-        '按完整 name 精确搜索报表。传 reportId 查草稿组件和版本，修改前先读取，重名需用户选择。',
-      inputSchema: { required: [], properties: { name: text, reportId: text } },
+        '按完整 name 精确搜索报表。传 reportId 查草稿组件和版本，加 datasetId 查字段和指标，componentId 查组件，page 和 pageSize 分页，selectedComponentId 为最近编辑的组件，修改前先读取，重名需用户选择。',
+      inputSchema: {
+        required: [],
+        properties: {
+          name: text,
+          reportId: text,
+          datasetId: text,
+          componentId: text,
+          page: { type: 'integer', minimum: 1, maximum: 10000 },
+          pageSize: { type: 'integer', minimum: 1, maximum: 20 },
+        },
+      },
       sourceBindings: agentServiceBindings(service, 'list', 'getDraft'),
       async execute(args) {
+        if (!args.reportId && (args.datasetId || args.componentId))
+          throw new Error('查看配置需先指定报表');
         if (args.reportId) {
+          const before = context();
           const d = await service.getDraft(agentId(args.reportId, '报表'));
+          if (!can('list', 'getDraft') || before !== context())
+            throw new Error('操作范围已变化');
           checkScope(d);
+          const session = openReportSession(
+            d.reportId,
+            d.definitionVersion,
+            d.optimisticLock,
+          );
+          const design = session?.design ?? d.draft;
           return {
             source,
             count: 1,
@@ -107,22 +166,23 @@ export function reportSkills(
               name: d.name,
               reportId: d.reportId,
               version: d.definitionVersion,
-              components: d.draft?.components.map(({ id, title, type }) => ({
-                id,
-                title,
-                type,
-              })),
+              editing: !!session,
+              selectedComponentId: session?.selectedComponentId,
+              ...(design ? reportSummary(design, args.datasetId, args) : {}),
             },
           };
         }
+        const before = context();
         const { tenantId, orgId } = agentBusinessScope({});
         const page = await service.list({
           tenantId,
           orgIdList: orgId ? [orgId] : undefined,
           name: typeof args.name === 'string' ? args.name : undefined,
-          pageIndex: 1,
-          pageSize: 20,
+          pageIndex: Number(args.page ?? 1),
+          pageSize: Number(args.pageSize ?? 20),
         });
+        if (!can('list', 'getDraft') || before !== context())
+          throw new Error('操作范围或权限已变化');
         const data = page.items.map(
           ({ name, reportId, definitionVersion }) => ({
             name,
@@ -143,11 +203,11 @@ export function reportSkills(
         risk: 'confirm',
         permission: `报表草稿${edit ? '修改' : '创建'}`,
         maxRecords: 1,
-        description: `${
+        description: `复杂配置用 operations（JSON数组字符串，先查 catalog 的 operations）。${
           edit
             ? '修改报表草稿，传 reportId 和 version。name 改名，componentId 定位修改图表，传 source 新增图表。'
             : '创建报表草稿，name 名称，source 内置源。'
-        }fields 用字段:聚合:粒度:排序，逗号分隔，例如 date:NONE:DAY:ASC,id:COUNT。聚合 NONE/COUNT/SUM/AVG/MAX/MIN，粒度 DAY/MONTH。dateField 日期范围，chart 类型，title 图表标题。确认后保存并预览。`,
+        }fields 用字段:聚合:粒度:排序，逗号分隔，例如 date:NONE:DAY:ASC,id:COUNT。聚合 NONE/COUNT/UNIQUE/SUM/AVG/MAX/MIN，粒度 YEAR/QUARTER/MONTH/WEEK/DAY。dateField 日期范围，chart 类型，title 图表标题。复杂报表用 operations 传 JSON 数组字符串，按 ID 局部设置，勿混用快捷参数，先查 catalog 的 operations。可用 sharedId+sharedVersion 或 connection+table 导入，asDataset 指定新 ID，copyShared 可复制。确认后应用。`,
         writeIntent: [
           '创建',
           '新建',
@@ -164,9 +224,7 @@ export function reportSkills(
           '保存',
         ],
         inputSchema: {
-          required: edit
-            ? ['reportId', 'version']
-            : ['name', 'source', 'fields'],
+          required: edit ? ['reportId', 'version'] : ['name'],
           properties: {
             ...(edit
               ? {
@@ -179,6 +237,15 @@ export function reportSkills(
             title: text,
             source: text,
             dateField: text,
+            sharedId: text,
+            sharedVersion: { type: 'integer', minimum: 1 },
+            copyShared: { type: 'boolean' },
+            connection: text,
+            table: text,
+            asDataset: text,
+            verifyComponent: text,
+            operations: { ...text, maxLength: 32000 },
+            accept: { ...text, maxLength: 512 },
             fields: { ...text, maxLength: 1200 },
             chart: { type: 'string', enum: chartTypes },
             width: { type: 'integer', minimum: 1, maximum: 12 },
@@ -193,7 +260,19 @@ export function reportSkills(
             'capabilities',
             ...methods,
           ),
-          ...agentServiceBindings(viewer, 'page', 'query'),
+          ...agentServiceBindings(shared, 'published'),
+          ...agentServiceBindings(
+            service,
+            'designDataSources',
+            'designDataSourceMetadata',
+          ),
+          ...agentServiceBindings(
+            viewer,
+            'page',
+            'query',
+            'workingPage',
+            'workingQuery',
+          ),
         ],
         async preview(args) {
           const identity = context();
@@ -224,16 +303,78 @@ export function reportSkills(
             if (args.version !== current.definitionVersion)
               throw new Error('设计版本已变化，请重新读取');
           }
+          const session =
+            current &&
+            openReportSession(
+              current.reportId,
+              current.definitionVersion,
+              current.optimisticLock,
+            );
+          if (session && args.name && args.name !== current?.name)
+            throw new Error('请先在设计器保存后再改报表名称');
+          // 外部和共享目录目前只通过当前身份接口加载，禁止混用平台代选租户。
+          if (
+            (args.connection ||
+              args.sharedId ||
+              (session?.design ?? current?.draft)?.datasets.some(
+                (d) =>
+                  d.sharedDatasetId ||
+                  (d.dataSourceId && d.dataSourceId !== '__system__'),
+              )) &&
+            scope.tenantId &&
+            scope.tenantId !== useUserStore().userInfo?.tenantId
+          )
+            throw new Error('请切换到目标租户再配置共享或外部数据');
+          const resources = await reportResources(
+            args,
+            caps,
+            catalog,
+            session?.design.datasets ?? current?.draft?.datasets ?? [],
+          );
+          assertContext();
           let plan: ReturnType<typeof planReport>;
           try {
-            plan = planReport(args, catalog, current);
+            plan = planReport(
+              args,
+              catalog,
+              current && session
+                ? { ...current, draft: session.design }
+                : current,
+              resources,
+            );
           } catch (error) {
-            if (current || !(error instanceof Error)) throw error;
+            if (!(error instanceof Error)) throw error;
             throw new AgentPlanError(error.message.slice(0, 180));
           }
-          const { name, design, component } = plan;
+          const { name, design, component, changes } = plan;
           const target =
             component ?? design.components.find((c) => c.type !== 'DECORATION');
+          // 只预览已有草稿的副本，未保存的新报表没有真实版本可供复核。
+          let verification = '';
+          if (args.verifyComponent) {
+            if (
+              !current ||
+              !caps.savedPreviewEnabled ||
+              !agentPermission(viewer, 'workingPage') ||
+              !agentPermission(viewer, 'workingQuery')
+            )
+              throw new Error('当前报表不可进行保存前真实预览');
+            verification = await verifyReportDesign(
+              viewer,
+              version(current),
+              design,
+              () => {
+                assertContext();
+                if (
+                  !agentPermission(viewer, 'workingPage') ||
+                  !agentPermission(viewer, 'workingQuery')
+                )
+                  throw new Error('预览权限已变化');
+                session?.check();
+              },
+              String(args.verifyComponent),
+            );
+          }
           let id = current?.reportId;
           let attempted = false;
           let verified: ReportManagementInfo | undefined;
@@ -271,6 +412,12 @@ export function reportSkills(
             METRIC: '指标卡',
             BAR: '柱状图',
             TABLE: '表格',
+            UNIQUE: '去重计数',
+            YEAR: '按年',
+            WEEK: '按周',
+            QUARTER: '按季度',
+            CALC: '汇总公式',
+            DECORATION: '装饰',
             COUNT: '计数',
             SUM: '合计',
             AVG: '平均值',
@@ -295,8 +442,9 @@ export function reportSkills(
                 field.name;
               return [
                 title,
-                labels[field.aggregation],
-                labels[field.grain ?? ''],
+                labels[field.aggregation] ?? field.aggregation,
+                field.analysis?.kind,
+                labels[field.grain ?? ''] ?? field.grain,
                 labels[field.sort ?? ''],
               ]
                 .filter(Boolean)
@@ -333,13 +481,26 @@ export function reportSkills(
                   }筛选`
                 : '',
               widthLabel,
-              '仅保存草稿，不发布',
+              verification,
+              ...resources.imports.map(
+                (ds) => '导入 ' + ds.id + ' ' + (ds.title ?? ds.root),
+              ),
+              ...changes,
+              session
+                ? '只应用到正在编辑的画布，可撤销，需手动保存'
+                : '仅保存草稿，不发布',
             ]
               .filter(Boolean)
               .join(' · '),
             dismiss,
             async present(signal: AbortSignal) {
               signal.throwIfAborted();
+              // 已打开时保持原页面和租约，确认卡显示所有修改目标。
+              if (session) {
+                assertContext();
+                session.check();
+                return;
+              }
               await navigate('/clob/V1/ReportDefinition');
               signal.throwIfAborted();
               assertContext();
@@ -373,18 +534,20 @@ export function reportSkills(
                 };
               });
             },
-            resultAction: {
-              label: '打开报表设计器',
-              open() {
-                assertContext();
-                if (id && verified)
-                  void navigate(
-                    `/clob/V1/ReportDesigner?reportId=${encodeURIComponent(
-                      id,
-                    )}`,
-                  );
-              },
-            },
+            resultAction: session
+              ? undefined
+              : {
+                  label: '打开报表设计器',
+                  open() {
+                    assertContext();
+                    if (id && verified)
+                      void navigate(
+                        `/clob/V1/ReportDesigner?reportId=${encodeURIComponent(
+                          id,
+                        )}`,
+                      );
+                  },
+                },
             recheck,
             async execute() {
               assertContext();
@@ -393,10 +556,19 @@ export function reportSkills(
                 assertContext();
                 checkScope(latest);
                 if (
+                  latest.editable === false ||
+                  !latest.draft ||
+                  (latest.draftReviewStatus &&
+                    latest.draftReviewStatus !== 'Draft') ||
                   latest.optimisticLock !== current.optimisticLock ||
                   latest.definitionVersion !== current.definitionVersion
                 )
                   throw new Error('报表已变化，请重新预览');
+                // 只更新正在使用的设计器，持久化仍由其保存动作重新校验。
+                if (session) {
+                  session.apply(design);
+                  return '已应用到当前设计器，可撤销。请预览当前设计并保存，尚未写入草稿。';
+                }
                 const leaseId = await service.acquireEditLease(
                   current.reportId,
                 );
@@ -434,10 +606,25 @@ export function reportSkills(
                 return `${saved}当前无法预览数据。`;
               try {
                 const v = version(verified);
-                await viewer.page(v);
+                const page = await viewer.page(v);
                 assertContext();
+                const actual = page.components.find((c) => c.id === target.id);
+                if (
+                  !actual ||
+                  actual.outputRestricted ||
+                  !agentPermission(viewer, 'query')
+                )
+                  return saved + '预览组件不可用。';
+                if (
+                  [...page.parameters, ...(actual.localParameters ?? [])].some(
+                    (p) => p.required || p.requiredForAll,
+                  )
+                )
+                  return saved + '请在设计器填写必填条件后复核。';
                 const data = await viewer.query(v, target.id, {});
                 assertContext();
+                if (!agentPermission(viewer, 'query'))
+                  return saved + '预览权限已变化。';
                 return `${saved}已预览「${target.title}」，返回 ${
                   data.rows.length
                 } 行。`;

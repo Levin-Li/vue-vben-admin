@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { isExtendedPlot } from '../report-center/report-plot-modes';
+import { extendedError, extendedOption, referenceMark } from './report-extended-chart';
 import type { ReportPieStyle } from '../../api/report-definition-management-service';
 import { chartDensity,pieGeometry } from './report-chart-geometry';
 import type { EchartsUIType } from '@vben/runtime/plugins/echarts';
@@ -22,6 +24,8 @@ const props = withDefaults(
     formats?: ReportNumberFormat[];
     height?: string;
     aspectRatio?: number;
+    referenceLine?: number;
+    plotMode?: import('../../api/report-definition-management-service').ReportComponent['plotMode'];
     pieStyle?: ReportPieStyle;
     rows: unknown[][];
     type: 'BAR' | 'LINE' | 'PIE';
@@ -30,7 +34,10 @@ const props = withDefaults(
 );
 const emit=defineEmits<{pieChange:[number];pick:[row:unknown[]]}>();
 function pick(event:unknown) {
-  const {dataIndex,seriesIndex,componentType}=event as {dataIndex:number;seriesIndex:number;componentType:string};
+  const picked=event as {componentType:string;dataIndex:number;seriesIndex:number;data?:{categoryIndex?:number;metricIndex?:number;rowIndex?:number}};
+  const dataIndex=picked.data?.categoryIndex??picked.data?.rowIndex??picked.dataIndex;
+  const seriesIndex=picked.data?.metricIndex??picked.seriesIndex;
+  const componentType=picked.componentType;
   if(componentType!=='series'||!Number.isInteger(dataIndex))return;
   const multi=multiData.value;
   if(multi && 'error' in multi)return;
@@ -76,7 +83,7 @@ watch(pieMetric,value=>emit('pieChange',value),{immediate:true});
 watch(() => [props.type, props.columns] as const, () => { pieMetric.value = 1; });
 const multiData = computed<MultidimensionalChartResult | undefined>(() => props.type !== 'PIE' && props.dimensionCount > 1
   ? multidimensionalChartData(props.columns, props.rows, props.dimensionCount) : undefined);
-const data = computed<{ error: string } | { categories: string[]; series: Array<Array<null | number>> }>(() => {
+const originalData = computed<{ error: string } | { categories: string[]; series: Array<Array<null | number>> }>(() => {
   if (multiData.value) {
     if ('error' in multiData.value) return multiData.value;
     return { categories: multiData.value.categories, series: multiData.value.series.map((item) => item.values) };
@@ -86,6 +93,23 @@ const data = computed<{ error: string } | { categories: string[]; series: Array<
       props.rows.map((row) => row.length === props.columns.length ? [row[0], row[pieMetric.value]] : []))
     : chartData(props.type, props.columns, props.rows);
   return 'error' in result ? { error: result.error || '图表数据不可用' } : result;
+});
+// 百分比按类目独立归一化。没有有效分母时不画柱，提示框仍读取原值。
+const data=computed(()=>{
+  const raw=originalData.value;
+  if('error' in raw)return raw;
+  if((props.plotMode==='COMBO'||props.plotMode==='DUAL')&&props.columns.length-props.dimensionCount<2)
+    return {error:'柱线组合至少需要两个指标'};
+  if(isExtendedPlot(props.plotMode)){
+    if(props.plotMode==='HEATMAP'&&props.columns.length-props.dimensionCount!==1)return {error:'热力图需要一个指标'};
+    const error=extendedError(props.plotMode,raw,props.dimensionCount);
+    if(error)return {error};
+  }
+  if(props.plotMode!=='PERCENT')return raw;
+  const totals=raw.categories.map((_,i)=>raw.series.reduce((sum,values)=>sum+(values[i]??0),0));
+  if(raw.series.some(values=>values.some(v=>v!=null&&v<0))||totals.some(n=>!Number.isFinite(n)))
+    return {error:'百分比堆叠需要非负且合计有效的数据'};
+  return {categories:raw.categories,series:raw.series.map(values=>values.map((v,i)=>v==null||!totals[i]?null:v/totals[i]!*100))};
 });
 const failed = ref(false);
 const colors = [
@@ -150,7 +174,7 @@ onBeforeUnmount(() => {
 });
 
 watch(
-  [data, chartRef, () => props.paints, rootSize, plotHeight, plotWidth, () => props.pieStyle?.type, () => props.pieStyle?.holePercent],
+  [data, chartRef, () => props.paints, rootSize, plotHeight, plotWidth, () => props.pieStyle?.type, () => props.pieStyle?.holePercent, () => props.plotMode, () => props.referenceLine],
   ([value, target, paints, root, height], previous) => {
     const current = ++revision;
     if ('error' in value || !target) {
@@ -191,7 +215,27 @@ watch(
     const saved = resizing && userZoom ? (getChartInstance?.()?.getOption()?.dataZoom as Array<{start:number;end:number}> | undefined)?.[0] : undefined;
     if (!resizing) userZoom=false;
     const showZoom = density.zoom || !!saved;
-    const option =
+    // 多维系列按指标序号选轴，避免分组顺序改变后错轴。
+    const horizontal=props.plotMode==='HORIZONTAL';
+    const dual=props.plotMode==='DUAL';
+    const line=(i:number)=>props.type==='LINE'||((dual||props.plotMode==='COMBO')&&
+      (multi&&!('error' in multi)?multi.series[i]?.metricIndex??0:i)>0);
+    const categoryAxis={type:'category' as const,data:value.categories,boundaryGap:props.type==='BAR',
+      axisLabel:{...textStyle,hideOverlap:true,rotate:horizontal?0:density.rotate,interval:density.interval,width:density.textWidth,overflow:'truncate' as const}};
+    const numericAxis={type:'value' as const,splitNumber:height<root*12?3:5,
+      ...(props.plotMode==='PERCENT'?{min:0,max:100}:{}),
+      axisLabel:{...textStyle,hideOverlap:true,formatter:props.plotMode==='PERCENT'?' {value}%':formatReportAxis}};
+    const option = isExtendedPlot(props.plotMode) ? {
+      color:colors,
+      tooltip:{trigger:'item' as const,renderMode:'richText' as const,textStyle:tooltipStyle,formatter:(event:unknown)=>{
+        const item=event as {data?:{categoryIndex?:number;metricIndex?:number;rowIndex?:number};dataIndex:number};
+        const n=item.data?.categoryIndex??item.data?.rowIndex??item.dataIndex;
+        if(props.plotMode==='HEATMAP')return tooltip({axisValueLabel:categories[n],seriesName:multi&&!('error' in multi)?multi.series[item.data?.metricIndex??0]?.name:props.columns[1],dataIndex:n,seriesIndex:item.data?.metricIndex??0});
+        const row=props.rows[n]??[];
+        return [safeLabel(categories[n]),...row.slice(1).map((v,i)=>safeLabel(props.columns[i+1])+': '+safeLabel(formatReportNumber(v,props.formats?.[i+1]).text))].join('\n');
+      }},
+      ...extendedOption(props.plotMode,value,multi&&!('error' in multi)?multi.series.map(s=>s.name):props.columns.slice(1),props.referenceLine),
+    } :
       props.type === 'PIE'
         ? {
             color: colors,
@@ -241,8 +285,8 @@ watch(
             },
             legend: { ...legendSize, textStyle, top: 0, left: 0, type: 'scroll' as const },
             dataZoom: [
-              {type:'inside' as const,disabled:!showZoom,zoomOnMouseWheel:'ctrl' as const,moveOnMouseMove:true,...(saved?{start:saved.start,end:saved.end}:{startValue:0,endValue:Math.max(0,density.visible-1)})},
-              {type:'slider' as const,show:showZoom,bottom:0,height:zoomHeight,showDetail:false,brushSelect:false},
+              {type:'inside' as const,...(horizontal?{yAxisIndex:0}:{}),disabled:!showZoom,zoomOnMouseWheel:'ctrl' as const,moveOnMouseMove:true,...(saved?{start:saved.start,end:saved.end}:{startValue:0,endValue:Math.max(0,density.visible-1)})},
+              {type:'slider' as const,...(horizontal?{yAxisIndex:0,orient:'vertical' as const}:{}),show:showZoom,bottom:0,height:zoomHeight,showDetail:false,brushSelect:false},
             ],
             grid: {
               left: '3%',
@@ -251,21 +295,16 @@ watch(
               bottom: showZoom?zoomHeight+root*.5:'6%',
               containLabel: true,
             },
-            xAxis: {
-              type: 'category' as const,
-              axisLabel: { ...textStyle, hideOverlap: true,rotate:density.rotate,interval:density.interval,width:density.textWidth,overflow:'truncate' as const },
-              data: value.categories,
-              boundaryGap: props.type === 'BAR',
-            },
-            yAxis: {
-              type: 'value' as const,
-              splitNumber: height < root * 12 ? 3 : 5,
-              axisLabel: { ...textStyle, hideOverlap: true, formatter: formatReportAxis },
-            },
+            xAxis:horizontal?numericAxis:categoryAxis,
+            yAxis:horizontal?categoryAxis:dual?[numericAxis,{...numericAxis,position:'right' as const}]:numericAxis,
             series: value.series.map((values, index) => ({
               name: multiData.value && !('error' in multiData.value) ? multiData.value.series[index]?.name : props.columns[index + 1],
-              type: props.type === 'BAR' ? ('bar' as const) : ('line' as const),
-              ...(props.type === 'LINE'
+              type: line(index)?('line' as const):('bar' as const),
+              ...(index===0?referenceMark(props.referenceLine,horizontal):{}),
+              ...(dual?{yAxisIndex:line(index)?1:0}:{}),
+              ...(props.plotMode==='AREA'?{areaStyle:{opacity:0.25}}:{}),
+              ...(props.plotMode==='STACK'||props.plotMode==='PERCENT'?{stack:'total'}:{}),
+              ...(line(index)
                 ? { smooth: true, symbolSize: density.symbol }
                 : { barMaxWidth: density.barWidth }),
               data: values.map((v,i)=>{

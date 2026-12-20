@@ -1,6 +1,7 @@
 {
   "extends": "./tsconfig.json",
   "include": [
+    "src/modules/com_levin_oak_base/agent-report-*.ts",
     "src/modules/com_levin_oak_base/views/report-center/**/*.ts",
     "src/modules/com_levin_oak_base/views/report-center/**/*.vue",
     "src/modules/com_levin_oak_base/views/report-data-source/**/*.ts",

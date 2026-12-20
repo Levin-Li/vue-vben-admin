@@ -167,7 +167,7 @@ function create(action: ReportInteraction) {
       {{ interactionError(design, component, catalog) }}
     </p>
     <p v-if="component.interactions?.length">
-      移除联动会保留目标筛选。可在目标图表的“图表筛选”中调整或移除。
+      可在明细表继续设置钻取，运行时可逐级返回。移除联动会保留目标筛选。可在目标图表的“图表筛选”中调整或移除。
     </p>
     <Button
       size="small"

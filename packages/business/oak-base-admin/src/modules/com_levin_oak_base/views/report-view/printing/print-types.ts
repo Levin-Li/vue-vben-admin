@@ -81,6 +81,9 @@ export type Col = {
   hidden?: boolean;
 };
 export type PrintOptions = {
+  groupBy?: string;
+  splitSheets?: boolean;
+  overlay?: boolean;
   mode: 'DATA' | 'CHART' | 'BOTH';
   breakBefore: boolean;
   columns: Col[];
@@ -127,6 +130,8 @@ export type Chart = {
   }[];
 };
 export type Part = {
+  breaks?: number[];
+  overlay?: boolean;
   title: string;
   columns: Col[];
   headers: Cell[][];
@@ -173,6 +178,13 @@ export function optionsFor(component: Component): PrintOptions {
   return {
     mode: config?.mode ?? (component.showTable ? 'BOTH' : 'CHART'),
     breakBefore: !!config?.breakBefore,
+    ...(component.sheet
+      ? {
+          groupBy: config?.groupBy,
+          splitSheets: config?.splitSheets,
+          overlay: config?.overlay,
+        }
+      : {}),
     columns: [
       ...saved.map((c) => ({ ...column(c.id), ...c })),
       ...ids.filter((id) => !saved.some((c) => c.id === id)).map(column),
@@ -282,6 +294,14 @@ export function validate(t: PrintTemplate) {
   }
 }
 export function validColumns(options: PrintOptions) {
+  if (options.splitSheets && !options.groupBy) return false;
+  if (
+    options.groupBy &&
+    !options.columns.some(
+      (c) => c.id === options.groupBy && !c.blocked && !c.hidden,
+    )
+  )
+    return false;
   return options.columns.every(
     (c) => Number.isInteger(c.width) && c.width >= 36 && c.width <= 480,
   );

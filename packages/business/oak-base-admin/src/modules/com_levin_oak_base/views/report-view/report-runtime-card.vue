@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReportSheetView from '../report-view/report-sheet-view.vue';
 import {useReportWidth} from '../report-center/report-container';
 import { cardSize } from '../report-center/report-size';
 import './report-card-size.css';
@@ -155,11 +156,12 @@ function changeMetrics(value: string | string[]) {
       <div v-else-if="componentState?.missingRequired" role="status" class="text-muted-foreground p-3">{{componentState.hint||'请选择该图表的必填条件'}}</div>
       <template v-else-if="result">
         <div v-if="actions.length" class="report-hint">{{indexes.includes(-1)?'请切回已配置的分组字段':'点击分组数据可'+actionLabel+(actions.some(a=>a.mode==='DRILL') && actions.some(a=>a.mode==='LINK')?'并联动筛选':'')}}</div>
-        <ReportPivotTable @print-page="emit('printPage',component.id,$event)" v-if="result.pivot" :rules="component.formatRules" :output-ids="result.outputFieldIds" :action-indexes="indexes" :action-label="actionLabel" @pick="pick" :data="result.pivot" :titles="titles" :formats="formats"  :restored="restoredPivot" @change="pivotAxes=$event; if(result.pivot.interactive) emit('layoutChange',component.id,$event)" />
+        <ReportSheetView v-if="component.sheet" :sheet="component.sheet" :fields="result.outputFieldIds??[]" :rows="result.rows"/>
+        <ReportPivotTable @print-page="emit('printPage',component.id,$event)" v-else-if="result.pivot" :rules="component.formatRules" :output-ids="result.outputFieldIds" :action-indexes="indexes" :action-label="actionLabel" @pick="pick" :data="result.pivot" :titles="titles" :formats="formats"  :restored="restoredPivot" @change="pivotAxes=$event; if(result.pivot.interactive) emit('layoutChange',component.id,$event)" />
         <div v-else-if="component.type === 'METRIC'" class="report-metric" :style="css(styles[0]?.[0])"><Tooltip v-if="metric.hint" :title="metric.hint"><span>{{ metric.text }}</span></Tooltip><span v-else>{{ metric.text }}</span></div>
         <template v-else>
           <div v-if="repeatedGroups" role="status" class="report-hint">当前维度组合有重复，已按原分组显示数据。</div>
-          <ReportChart :pie-style="component.pieStyle" v-else-if="component.type === 'BAR' || component.type === 'LINE' || component.type === 'PIE'" @pie-change="emit('pieChange',component.id,$event)" :paints="styles" @pick="pick" :type="component.type" :columns="titles" :formats="formats" :dimension-count="selection?.dimensions.length || 1" :rows="result.rows" :aspect-ratio="!size.height && (!component.heightMode || component.heightMode==='AUTO') ? component.aspectRatio : undefined" :height="size.plot" />
+          <ReportChart :reference-line="component.referenceLine" :plot-mode="component.plotMode" :pie-style="component.pieStyle" v-else-if="component.type === 'BAR' || component.type === 'LINE' || component.type === 'PIE'" @pie-change="emit('pieChange',component.id,$event)" :paints="styles" @pick="pick" :type="component.type" :columns="titles" :formats="formats" :dimension-count="selection?.dimensions.length || 1" :rows="result.rows" :aspect-ratio="!size.height && (!component.heightMode || component.heightMode==='AUTO') ? component.aspectRatio : undefined" :height="size.plot" />
           <div v-if="component.type !== 'TABLE' && (repeatedGroups || isDataOpen)" class="report-data-details"><Table :columns="columns" :data-source="rows" :pagination="false" size="small" :scroll="{ x: true }" /></div>
           <div v-if="component.type==='TABLE'" :ref="bindTable" class="report-responsive-table">
             <details v-if="tableColumns.length<columns.length || allColumns" class="column-priority">

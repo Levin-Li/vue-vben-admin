@@ -30,6 +30,7 @@ const items = ref<
     id: string;
     labels: Record<string, string>;
     options: PrintOptions;
+    sheet: boolean;
     graph: boolean;
   }[]
 >([]);
@@ -60,6 +61,13 @@ function open() {
     const options: PrintOptions = {
       mode: c.printOptions?.mode ?? (c.showTable ? 'BOTH' : 'CHART'),
       breakBefore: !!c.printOptions?.breakBefore,
+      ...(c.sheet
+        ? {
+            groupBy: c.printOptions?.groupBy,
+            splitSheets: c.printOptions?.splitSheets,
+            overlay: c.printOptions?.overlay,
+          }
+        : {}),
       columns: [
         ...cols,
         ...list.filter((id) => !cols.some((col) => col.id === id)).map(column),
@@ -69,6 +77,7 @@ function open() {
       {
         id: c.id,
         title: c.title,
+        sheet: !!c.sheet,
         graph: ['BAR', 'LINE', 'PIE'].includes(c.type),
         labels: Object.fromEntries(fields.map((f) => [f.id, f.label])),
         options,
@@ -85,7 +94,9 @@ function apply() {
     return message.warning((e as Error).message);
   }
   if (items.value.some((x) => !validColumns(x.options)))
-    return message.warning('列宽必须为 36 到 480 的整数');
+    return message.warning(
+      '请检查分组列是否可打印，列宽必须为 36 到 480 的整数',
+    );
   for (const ds of copy.datasets) {
     const original = props.design.datasets.find((d) => d.id === ds.id);
     ds.fields.forEach((field, i) => {
@@ -125,6 +136,7 @@ function apply() {
             :options="item.options"
             :labels="item.labels"
             :graph="item.graph"
+            :sheet="item.sheet"
             designer
           />
         </details>

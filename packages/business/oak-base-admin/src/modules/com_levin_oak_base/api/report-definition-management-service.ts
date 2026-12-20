@@ -92,7 +92,7 @@ export interface ReportParameter {
 export interface ReportCaseResult { mode: 'FIELD' | 'VALUE' | 'NULL'; value?: string }
 export interface ReportFormula { op: string; args?: ReportFormula[]; name?: string; value?: string }
 export interface ReportAnalysis {
-  kind: 'YOY'|'PREVIOUS'|'RUNNING'|'SHARE'|'RANK'|'DENSE_RANK'|'ROW_NUMBER'|'MOVING_AVG'|'LAG'|'LEAD';
+  kind: 'YOY'|'PREVIOUS'|'RUNNING'|'SHARE'|'RANK'|'DENSE_RANK'|'ROW_NUMBER'|'MOVING_SUM'|'RUNNING_SHARE'|'MOVING_AVG'|'LAG'|'LEAD'|'TOP_N'|'ABC'|'PERCENTILE'|'VARIANCE'|'STDDEV'|'GROUP_TOTAL'|'FILL_ZERO'|'CLOSING_BALANCE';
   mode?:'VALUE'|'DIFF'|'GROWTH';
   direction?:'ASC'|'DESC';
   orderId?:string; partitionIds?:string[]; span?:number;
@@ -231,6 +231,7 @@ export interface ReportArrangement {
 export interface ReportPieStyle { type: 'PIE' | 'DONUT'; holePercent?: number }
 
 export interface ReportComponent extends ReportHeight {
+  combine?: import('../views/report-center/report-combinations').ReportCombination;
   printOptions?: import('../views/report-view/printing/print-types').PrintOptions;
   formatRules?: import('../views/report-center/report-formats').FormatRule[];
   interactions?: ReportInteraction[];
@@ -246,6 +247,9 @@ export interface ReportComponent extends ReportHeight {
   tone?: 'AMBER' | 'LAVENDER' | 'NEUTRAL' | 'ROSE';
   titleFontScale?: number;
   aspectRatio?: number;
+  sheet?: import('../views/report-center/report-sheet').Sheet;
+  referenceLine?: number;
+  plotMode?: import('../views/report-center/report-plot-modes').ExtendedPlot|'AREA'|'COMBO'|'DUAL'|'HORIZONTAL'|'PERCENT'|'STACK';
   pieStyle?: ReportPieStyle;
   spacing?: ReportSpacing;
   showTable?: boolean;
@@ -257,7 +261,15 @@ export type ReportLayoutNode =
   | (ReportWidth & { type: 'CHART'; componentId: string; weight?: number })
   | (ReportWidth & ReportHeight & ReportArrangement & { id: string; type: 'HORIZONTAL' | 'VERTICAL'; children: ReportLayoutNode[]; weight?: number; radius?: number; padding?: { top: number; right: number; bottom: number; left: number }; background?: ReportPageDesign['background']; width?: number; height?: number; title?: string; horizontalAlign?: 'START' | 'CENTER' | 'END'; verticalAlign?: 'START' | 'CENTER' | 'END'; gap?: number });
 
+export interface ReportDashboard {
+  theme: 'DEFAULT' | 'NIGHT' | 'OCEAN';
+  refreshSeconds: number;
+  rotateSeconds: number;
+  tabs: {title:string; componentIds:string[]}[];
+  links?: string[];
+}
 export interface ReportPageDesign {
+  dashboard?: ReportDashboard;
   printTemplate?: import('../views/report-view/printing/print-types').PrintTemplate;
   background: { color?: string; gradient?: ReportGradient; image?: string; imageFit?: 'COVER' | 'CONTAIN' | 'STRETCH' | 'TILE'; padding?: number; mode?: 'GRADIENT' | 'IMAGE' };
   components: ReportComponent[];

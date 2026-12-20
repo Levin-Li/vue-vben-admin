@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { extendedPlots,allowsReference,isExtendedPlot } from './report-plot-modes';
+import ReportTemplatePicker from './report-template-picker.vue';
 import ReportPixels from './report-pixels.vue';
 import ReportDesignLength from './report-design-length.vue';
 import { designModalWidth, toDesignRem } from '@levin/admin-framework/framework-commons/shared/design-scale';
@@ -42,7 +44,9 @@ import ReportChartFilterEditor from './report-chart-filter-editor.vue';
 import ReportChartData from './report-chart-data.vue';
 import ReportPrintEditor from './report-print-editor.vue';
 import ReportFormatEditor from './report-format-editor.vue';
+import ReportDashboardEditor from './report-dashboard-editor.vue';
 import ReportInteractionEditor from './report-interaction-editor.vue';
+import ReportCombinationEditor from './report-combination-editor.vue';
 import ReportProjectionEditor from './report-projection-editor.vue';
 import ReportViewport from './report-viewport.vue';
 import { mountReportViewport } from './report-viewport';
@@ -326,7 +330,9 @@ async function prepareSharedSource(dataset: ReportDataset) {
       fields.some((candidate) => candidate.source === field.source && candidate.id === field.name));
 }
 
-defineExpose({ isEditing:()=>!!(editingChart.value || editingDataset.value || editingFilter.value), openSimulator, openDesignPreview, openDataset, catalogFor, prepareSharedSource, isDatasetEditing: () => !!editingDataset.value });
+const lastChartId = ref('');
+watch(editingChart, id => { if(id) lastChartId.value=id; });
+defineExpose({ selectedComponentId:()=>design.value.components.find(c=>c.id===lastChartId.value)?.id, isEditing:()=>!!(editingChart.value || editingDataset.value || editingFilter.value), openSimulator, openDesignPreview, openDataset, catalogFor, prepareSharedSource, isDatasetEditing: () => !!editingDataset.value });
 const backgroundError = ref('');
 let imageRevision = 0;
 const backgroundStyle = computed(() => ({
@@ -693,6 +699,7 @@ function copyDataset(index: number) {
     <section class="design-sources bg-card rounded-lg border p-3">
       <div class="dataset-strip">
         <strong>{{ datasetOnly ? '数据集' : '报表数据' }}</strong>
+        <ReportTemplatePicker v-if="!datasetOnly && design.layout === 'GRID' && !design.layoutRows?.length" v-model="design" :catalog="catalog" :disabled="disabled" />
         <Button v-if="allowSharedDatasets" size="small" :disabled="disabled || externalPending > 0" @click="emit('copy-shared-dataset')">使用数据集</Button>
         <Tooltip v-if="!datasetOnly" title="添加报表数据"><Button class="dataset-add-button" :disabled="disabled || (sources.length === 0 && !externalEnabled)" aria-label="添加数据集" @click="newDataset(false)"><IconifyIcon icon="lucide:plus" aria-hidden="true" /></Button></Tooltip>
         <Button v-if="datasetOverflow" class="dataset-scroll-arrow" type="text" :disabled="!datasetCanScrollLeft" aria-label="向左滚动数据集" @click="scrollDatasets(-1)"><IconifyIcon icon="lucide:chevron-left" aria-hidden="true" /></Button>
@@ -1205,6 +1212,7 @@ function copyDataset(index: number) {
         </label>
         <ReportDecorationEditor v-if="component.type === 'DECORATION' && component.decoration" :value="component.decoration" :disabled="disabled" @image-pending="(value) => emit('image-pending', value)" />
         <ReportProjectionEditor v-if="component.type !== 'DECORATION' && !quickChart" :design="design" :component="component" :dataset="design.datasets.find((item) => item.id === component.dataset)" :catalog="catalogFor(design.datasets.find((item) => item.id === component.dataset))" :disabled="disabled" />
+        <ReportCombinationEditor v-if="!quickChart && !datasetOnly" :design="design" :component="component" :disabled="disabled" />
         <ReportFormatEditor v-if="!quickChart && !datasetOnly && component.type!=='DECORATION'" :design="design" :component="component" :catalog="catalogFor(design.datasets.find(item=>item.id===component.dataset))" :disabled="disabled" />
         <ReportInteractionEditor v-if="!quickChart && !datasetOnly && ['TABLE','LINE','BAR','PIE'].includes(component.type)" :design="design" :component="component" :catalog="catalogFor(design.datasets.find(item => item.id === component.dataset))" :disabled="disabled" />
         <ReportChartFilterEditor v-if="component.type !== 'DECORATION' && !quickChart" :design="design" :component="component" :catalog="catalogFor(design.datasets.find((item) => item.id === component.dataset))" :disabled="disabled" />
@@ -1228,6 +1236,25 @@ function copyDataset(index: number) {
           <label>最小高度 (rem) <InputNumber v-model:value="component.minHeightRem" :disabled="disabled" :min="0.01" placeholder="不限" aria-label="图表最小高度"/><ReportPixels :rem="component.minHeightRem" /></label>
           <label>最大高度 (rem) <InputNumber v-model:value="component.maxHeightRem" :disabled="disabled" :min="0.01" placeholder="不限" aria-label="图表最大高度"/><ReportPixels :rem="component.maxHeightRem" /></label>
         </div>
+        <!-- 系列样式只影响展示，金额、占比等指标仍可从下方数据表核对。 -->
+        <label v-if="component.type==='BAR'||component.type==='LINE'" class="flex items-center gap-2">系列样式
+          <select aria-label="系列样式" :disabled="disabled" :value="component.plotMode||''"
+            @change="e=>{component.plotMode=((e.target as HTMLSelectElement).value||undefined) as ReportComponent['plotMode'];if(!allowsReference(component.plotMode))delete component.referenceLine}">
+            <option value="">默认</option>
+            <option v-if="component.type==='LINE'" value="AREA">面积图</option>
+            <template v-else>
+              <option v-for="(info,key) in extendedPlots" :key="key" :value="key">{{info[0]}}</option>
+              <option value="HORIZONTAL">横向条形</option><option value="STACK">堆叠柱</option>
+              <option value="PERCENT">百分比堆叠</option><option value="COMBO">柱线组合</option><option value="DUAL">柱线双轴</option>
+            </template>
+          </select>
+          <small v-if="isExtendedPlot(component.plotMode)">{{extendedPlots[component.plotMode][1]}}</small>
+          <small v-if="component.plotMode==='COMBO'||component.plotMode==='DUAL'">首个指标画柱，后续指标画线。双轴时折线使用右轴。</small>
+        </label>
+        <label v-if="(component.type==='BAR'||component.type==='LINE')&&allowsReference(component.plotMode)" class="flex items-center gap-2">
+          主轴参考线
+          <InputNumber aria-label="主轴参考线" :value="component.referenceLine" :disabled="disabled" placeholder="留空隐藏" :min="-1e15" :max="1e15" @change="v=>component.referenceLine=typeof v==='number'?v:undefined"/>
+        </label>
         <div v-if="component.type==='PIE'" class="flex flex-wrap items-center gap-3">
           <label>饼图样式 <Select v-bind="selectViewport.select" :value="component.pieStyle?.type??'DONUT'" class="w-28" aria-label="饼图样式" :disabled="disabled" :options="[{label:'普通饼图',value:'PIE'},{label:'环形图',value:'DONUT'}]" @change="v=>component.pieStyle={type:v==='PIE'?'PIE':'DONUT'}"/></label>
           <label v-if="component.pieStyle?.type!=='PIE'">空心比例 (%) <InputNumber :value="component.pieStyle?.holePercent??60" aria-label="空心比例" :min="0" :max="90" :disabled="disabled" @change="v=>component.pieStyle={type:'DONUT',holePercent:typeof v==='number'?v:60}"/></label>
@@ -1238,6 +1265,7 @@ function copyDataset(index: number) {
 
     <section v-if="!datasetOnly" class="design-canvas bg-card rounded-lg border p-3" :style="{ ...backgroundStyle, padding: toDesignRem(design.background.padding ?? 12) }">
       <div class="mb-3 flex flex-wrap items-center justify-between gap-2"><strong>报表内容</strong><Button size="small" @click="openFilters">筛选条件设置</Button></div>
+      <ReportDashboardEditor :design="design" :disabled="disabled" />
       <div v-if="pageParameters.length" class="report-preview-parameters" :class="{ 'is-scroll': design.filterLayout?.flow === 'SCROLL' }" aria-label="页面筛选条件预览"><label v-for="parameter in pageParameters" :key="parameter.key" :class="{ 'is-horizontal': design.filterLayout?.direction === 'HORIZONTAL' && design.filterLayout?.label !== 'PLACEHOLDER' }"><span v-if="design.filterLayout?.label !== 'PLACEHOLDER' || parameter.type === 'TIME_GRAIN'">{{ parameter.title || '未命名条件' }}{{ parameter.required ? '（必填）' : '' }}</span><input disabled :aria-label="parameter.title || parameter.key" :placeholder="design.filterLayout?.label === 'PLACEHOLDER' && parameter.type !== 'TIME_GRAIN' ? (parameter.title || parameter.key) : '保存后可使用'" /></label></div>
       <div v-if="design.layout === 'CANVAS'">
         <div class="legacy-layout-note"><span>此报表使用旧自由画布，转换后可按行编辑。</span><Button size="small" :disabled="disabled" @click="selectLayout('GRID')">转换为按行布局</Button></div>

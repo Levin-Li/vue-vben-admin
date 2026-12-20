@@ -235,3 +235,18 @@ it('页数保护拒绝超限，长行不会截断尾部', () => {
     ),
   ).toThrow(/600/);
 });
+
+// 自由格式表头正确跨列，禁印字段引用不能通过计算绕过。
+it('自由格式打印保留合并宽度并复核打印列',()=>{
+  const sheet=[[{id:'title',kind:'TEXT',span:2,text:'经营',style:'TITLE'}],
+    [{id:'a',kind:'FIELD',field:'income',style:'VALUE',span:1},{id:'b',kind:'FIELD',field:'cost',style:'VALUE',span:1}]];
+  const columns=['income','cost'].map(id=>({id,width:100,repeat:false,blocked:false}));
+  const component={sheet,type:'TABLE',title:'经营',id:'c',columns:['收入','成本'],outputFieldIds:['income','cost'],position:{x:0,y:0,width:12,height:4}};
+  const job={template:defaults(),values:info,parts:[{component,params:{},current:false,options:{mode:'DATA',breakBefore:false,columns},
+    file:{rows:[[100,20]],columns:component.columns,formats:[],hasMore:false,title:'经营'}}]} as any;
+  const part=prepare(job)[0]!;
+  expect(part.rows[0]?.map(cell=>cell.span)).toEqual([2,0]);
+  expect(part.rows[1]?.[1]?.text).toBe('20');
+  columns[1]!.blocked=true;
+  expect(()=>prepare(job)).toThrow('受限');
+});

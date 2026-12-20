@@ -8,6 +8,8 @@ export interface BuildExcelXlsxOptions<T extends Record<string, any>> {
   records: T[];
   cellStyles?: Array<Array<ExcelCellStyle | undefined>>;
   headerRows?: string[][];
+  headerStyles?: Array<Array<ExcelCellStyle | undefined>>;
+  additionalSheets?: Omit<BuildExcelXlsxOptions<T>, 'additionalSheets'>[];
   headerMerges?: {r:number;c:number;rows:number;cols:number}[];
   worksheetName?: string;
 }
@@ -233,14 +235,14 @@ function excelStyles() {
 }
 
 // 单元格统一使用 inlineStr，避免证照号、长编号及公式样式文本被 Excel 改写。
-export function buildExcelXlsx<T extends Record<string, any>>({
+function buildWorksheet<T extends Record<string, any>>({
   fields,
   formatCellValue,
   getFieldHeader,
   getFieldWidth,
   records,
-  worksheetName, cellStyles, headerRows, headerMerges = [],
-}: BuildExcelXlsxOptions<T>) {
+  cellStyles, headerStyles, headerRows, headerMerges = [],
+}: BuildExcelXlsxOptions<T>, styles: ReturnType<typeof excelStyles>) {
   if (fields.length > XLSX_COLUMN_LIMIT) {
     throw new Error('导出字段数超过 XLSX 工作表上限');
   }
@@ -254,7 +256,7 @@ export function buildExcelXlsx<T extends Record<string, any>>({
         : `<col min="${index + 1}" max="${index + 1}" width="${width}" customWidth="1"/>`;
     })
     .join('');
-  const styles=excelStyles();
+
   const cell = (columnIndex: number, rowIndex: number, value: any, paint?:ExcelCellStyle) =>
     `<c r="${getXlsxColumnName(columnIndex)}${rowIndex}"${styles.attr(paint)} t="inlineStr"><is><t xml:space="preserve">${escapeExcelXmlValue(paint?.icon?paint.icon+" "+String(value??""):value)}</t></is></c>`;
   const labels = headerRows ?? [fields.map(field=>getFieldHeader(field))];
@@ -273,7 +275,7 @@ export function buildExcelXlsx<T extends Record<string, any>>({
   });
   for(const {r,c} of headerMerges) occupied.delete([r,c].join());
   const header = labels.map((row,r)=>`<row r="${r+1}">${row.map((value,c)=>
-    occupied.has([r,c].join())?'':cell(c,r+1,value)).join('')}</row>`).join('');
+    occupied.has([r,c].join())?'':cell(c,r+1,value,headerStyles?.[r]?.[c])).join('')}</row>`).join('');
   const mergeXml = merges.length ? `<mergeCells count="${merges.length}">${merges.join('')}</mergeCells>` : '';
   const rows = records
     .map(
@@ -285,14 +287,33 @@ export function buildExcelXlsx<T extends Record<string, any>>({
           .join('')}</row>`,
     )
     .join('');
-  const sheetName = escapeExcelXmlValue(getSafeWorksheetName(worksheetName));
   const worksheet = `<?xml version="1.0" encoding="UTF-8"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${columns ? `<cols>${columns}</cols>` : ''}<sheetData>${header}${rows}</sheetData>${mergeXml}</worksheet>`;
 
+  return worksheet;
+}
+
+// 工作簿共用样式表；每张表独立验证行列、合并范围和文本编码。
+export function buildExcelXlsx<T extends Record<string, any>>(options: BuildExcelXlsxOptions<T>) {
+  const list = [options, ...(options.additionalSheets ?? [])];
+  if (list.length > 100) throw new Error('工作表不能超过 100 张');
+  const styles = excelStyles();
+  const styled = list.some(item => item.cellStyles || item.headerStyles);
+  const names = new Set<string>();
+  const sheets = list.map((item, i) => {
+    const name = getSafeWorksheetName(item.worksheetName).replace(/^'+|'+$/g, '').replace(/[\uD800-\uDFFF]$/u, '') || 'Sheet';
+    if (names.has(name.toUpperCase())) throw new Error('工作表名称重复');
+    names.add(name.toUpperCase());
+    return { id: i + 1, name: escapeExcelXmlValue(name), content: buildWorksheet(item, styles) };
+  });
+  const types = sheets.map(s => `<Override PartName="/xl/worksheets/sheet${s.id}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('');
+  const tabs = sheets.map(s => `<sheet name="${s.name}" sheetId="${s.id}" r:id="rId${s.id}"/>`).join('');
+  const links = sheets.map(s => `<Relationship Id="rId${s.id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${s.id}.xml"/>`).join('');
+  const styleLink = styled ? `<Relationship Id="rId${list.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>` : '';
   return zipStoredXml([
     [
       '[Content_Types].xml',
-      `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>${cellStyles?'<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>':''}</Types>`,
+      `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${types}${styled?'<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>':''}</Types>`,
     ],
     [
       '_rels/.rels',
@@ -300,14 +321,14 @@ export function buildExcelXlsx<T extends Record<string, any>>({
     ],
     [
       'xl/workbook.xml',
-      `<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${sheetName}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+      `<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${tabs}</sheets></workbook>`,
     ],
     [
       'xl/_rels/workbook.xml.rels',
-      `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>${cellStyles?'<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>':''}</Relationships>`,
+      `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${links}${styleLink}</Relationships>`,
     ],
-    ...(cellStyles ? [['xl/styles.xml',styles.xml()] as [string,string]] : []),
-    ['xl/worksheets/sheet1.xml', worksheet],
+    ...(styled ? [['xl/styles.xml',styles.xml()] as [string,string]] : []),
+    ...sheets.map(s => [`xl/worksheets/sheet${s.id}.xml`, s.content] as [string,string]),
   ]);
 }
 

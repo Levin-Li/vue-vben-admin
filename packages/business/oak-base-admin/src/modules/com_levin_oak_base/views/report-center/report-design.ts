@@ -1,3 +1,4 @@
+import { allowsReference,barPlotModes } from './report-plot-modes';
 import { ruleError } from './report-formats';
 import { interactionError } from './report-interactions';
 import type {
@@ -10,6 +11,7 @@ import type {
   ReportSourceField,
 } from '../../api/report-definition-management-service';
 
+import { dashboardError } from '../report-view/report-dashboard';
 import { backgroundImage, isReportColor, isReportGradient } from '../report-view/report-background';
 import { acceptsParameter, enumSignature } from './report-filter-bindings';
 import { validHeight } from './report-size';
@@ -20,6 +22,8 @@ import { isReportTextContext } from './report-context-options';
 import { manyValues, noValue, operators, validFixed } from './report-operators';
 import { resultErrors } from './report-result-rules';
 import { formulaFields,joinErrors,modeOf } from './report-join-rules';
+import { combinationErrors } from './report-combinations';
+import { sheetError } from './report-sheet';
 import { formulaInfo, specialOperand, crossesSources } from './report-formula';
 import { validReportLiteral } from './report-literal';
 import { hasInvalidLocalExternalRelations, isExternalReportDataSource } from './report-source-kind';
@@ -345,7 +349,7 @@ export function validateReportDesign(
   catalog: ReportSourceCatalog,
   catalogForDataset: (dataset: ReportDataset) => ReportSourceCatalog = () => catalog,
 ): string[] {
-  const errors: string[] = [];
+  const errors: string[] = combinationErrors(design);
   const keyPattern = /^[A-Z]\w{0,63}$/i;
   const reserved = new Set([
     'authorizedOrgIds',
@@ -699,6 +703,18 @@ export function validateReportDesign(
       errors.push(`组件 ${component.title} 的标题字号倍率无效`);
     if (component.aspectRatio!=null && (!['PIE','LINE','BAR'].includes(component.type) || !Number.isFinite(component.aspectRatio) || component.aspectRatio<0.25 || component.aspectRatio>8))
       errors.push(`组件 ${component.title} 的宽高比应在 0.25 到 8 之间`);
+    // 自由格式表仅能绑定当前组件输出的列。
+    if(component.sheet){
+      const fields=component.selectedFields??design.datasets.find(ds=>ds.id===component.dataset)?.fields.map(f=>f.fieldId??'')??[];
+      const issue=sheetError(component.sheet,fields);
+      if(issue||component.pivot||component.type!=='TABLE')errors.push(issue||'自由格式仅适用于普通表格');
+    }
+    // 与服务端的系列样式白名单同步。
+    if(component.plotMode && !(component.type==='LINE'&&component.plotMode==='AREA' ||
+      component.type==='BAR'&&barPlotModes.includes(component.plotMode)))
+      errors.push(component.title+' 的系列样式与图表类型不匹配');
+    if(component.referenceLine!=null&&(!['BAR','LINE'].includes(component.type)||!allowsReference(component.plotMode)||!Number.isFinite(component.referenceLine)||Math.abs(component.referenceLine)>1e15))
+      errors.push(component.title+' 的参考线值或图表类型无效');
     const pie = component.pieStyle;
     if (pie && (component.type !== 'PIE' || !['PIE','DONUT'].includes(pie.type) ||
         (pie.holePercent != null && (!Number.isFinite(pie.holePercent) || pie.holePercent < 0 || pie.holePercent > 90))))
@@ -749,5 +765,9 @@ export function validateReportDesign(
       errors.push(`时间粒度条件 ${parameter.title || parameter.key} 尚未绑定时间字段`);
     else if (['DATE_RANGE', 'DATETIME_RANGE'].includes(parameter.type) && !usedRanges.has(parameter.key))
       errors.push(`时间范围条件 ${parameter.title || parameter.key} 尚未绑定筛选项`);
+  if(design.dashboard){
+    const problem=dashboardError(design.dashboard,new Set(design.components.map(item=>item.id)));
+    if(problem)errors.push(problem);
+  }
   return [...new Set(errors)];
 }

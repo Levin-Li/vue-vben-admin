@@ -40,3 +40,44 @@ it('条件分类可以对所有组排名，隐藏需要指定其他分组的选�
   dataset.fields[1]!.analysis!.partitionIds=['category'];
   expect(analysisErrors(dataset).join()).toContain('全部分组');
 });
+
+// 从可视化选择器切换计算，窗口参数只属于移动合计。
+it('人工选择移动合计、累计占比并检查窗口边界',async()=>{
+  const design=reactive(newReportDesign('月报'));
+  addDataset(design,'orders');
+  const dataset=design.datasets[0]!;
+  dataset.fields.push({name:'day',source:'orders',aggregation:'NONE',grain:'MONTH'},
+    {name:'id',source:'orders',aggregation:'COUNT'});
+  const field=dataset.fields[1]!;
+  const wrapper=mount(Editor,{props:{field,dataset,design,catalog:{sources:[],relations:[]}}});
+  const select=wrapper.get('[aria-label="统计分析"]');
+  await select.setValue('MOVING_SUM');
+  expect(field.analysis).toEqual({kind:'MOVING_SUM',orderId:dataset.fields[0]?.fieldId,span:3});
+  await wrapper.get('input[type="number"]').setValue(366);
+  expect(analysisErrors(dataset).join()).toContain('365');
+  await select.setValue('RUNNING_SHARE');
+  expect(field.analysis).toEqual({kind:'RUNNING_SHARE',orderId:dataset.fields[0]?.fieldId});
+  expect(analysisErrors(dataset)).toEqual([]);
+});
+
+it('限榜和期末余额只接受适用的业务参数',async()=>{
+  const design=reactive(newReportDesign('分组分析'));
+  addDataset(design,'orders');
+  const dataset=design.datasets[0]!;
+  dataset.fields.push({name:'day',source:'orders',aggregation:'NONE',grain:'MONTH'},
+    {name:'amount',source:'orders',aggregation:'SUM'});
+  const field=dataset.fields[1]!;
+  const editor=mount(Editor,{props:{field,dataset,design,catalog:{sources:[],relations:[]}}});
+  const select=editor.get('[aria-label="统计分析"]');
+  await select.setValue('TOP_N');
+  expect(field.analysis).toEqual({kind:'TOP_N',direction:'DESC',partitionIds:[],span:10});
+  await editor.get('[aria-label="每组前几条"]').setValue(101);
+  expect(analysisErrors(dataset).join()).toContain('分组限榜');
+  await select.setValue('PERCENTILE');
+  expect(field.analysis).toEqual({kind:'PERCENTILE',span:50,partitionIds:[]});
+  await select.setValue('CLOSING_BALANCE');
+  expect(field.analysis).toEqual({kind:'CLOSING_BALANCE',orderId:dataset.fields[0]?.fieldId});
+  expect(analysisErrors(dataset)).toEqual([]);
+  delete dataset.fields[0]!.grain;
+  expect(analysisErrors(dataset).join()).toContain('重新选择');
+});

@@ -6,17 +6,20 @@ import type {
   ReportSpacing,
 } from '../../api/report-definition-management-service';
 
-import { reactive } from 'vue';
+import { computed, reactive } from 'vue';
+import { combinationInputs, combinationView } from '../report-center/report-combinations';
 import { reportHint } from './report-errors';
 
 /** 运行页只需要展示元数据，不能包含数据集关联或服务端查询配置。 */
 export interface ReportRuntimePage {
+  combinations?: Record<string, import('../report-center/report-combinations').ReportCombination & {restricted?:boolean}>;
+  dashboard?: import('../../api/report-definition-management-service').ReportDashboard;
   printTemplate?:import('./printing/print-types').PrintTemplate;
   snapshotId?: string;
   global?: boolean;
   background: { color?: string; gradient?: ReportGradient; image?: string; imageFit?: 'COVER' | 'CONTAIN' | 'STRETCH' | 'TILE'; padding?: number; mode?: 'GRADIENT' | 'IMAGE' };
   components: Array<
-    Pick<ReportComponent, 'printOptions' | 'formatRules' | 'interactions' | 'background' | 'heightMode' | 'heightRem' | 'heightPercent' | 'minHeightRem' | 'maxHeightRem' | 'aspectRatio' | 'pieStyle' | 'id' | 'position' | 'title' | 'titleFontScale' | 'tone' | 'showTable' | 'type' | 'spacing' | 'decoration'> & {
+    Pick<ReportComponent, 'printOptions' | 'formatRules' | 'interactions' | 'background' | 'heightMode' | 'heightRem' | 'heightPercent' | 'minHeightRem' | 'maxHeightRem' | 'aspectRatio' | 'sheet' | 'referenceLine' | 'plotMode' | 'pieStyle' | 'id' | 'position' | 'title' | 'titleFontScale' | 'tone' | 'showTable' | 'type' | 'spacing' | 'decoration'> & {
       columns: string[];
       outputRestricted?: boolean;
       serialQuery?: boolean;
@@ -57,7 +60,7 @@ export function datasetPreviewPage(page: ReportRuntimePage, saved: Pick<ReportCo
     return selected;
   }
   return {
-    ...page, components,
+    ...page, components, dashboard: undefined,
     layoutRows: page.layoutRows && branches(page.layoutRows),
     // 旧版缺少整页必填标记时保留必填输入，避免旧接口等待无法填写的参数。
     parameters: page.parameters.filter((item) => (item.required && item.requiredForAll !== false) || keys.has(item.key)),
@@ -128,7 +131,9 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     paging.set(id,{pageIndex,pageSize,diagnostic});
     await replace(component,state.parameters,true);
   }
+  type Link = {source:string;detail?:string;label:string;values:{target:string;key:string;previous?:string}[]};
   const state = reactive({
+    history: [] as Link[],
     components: {} as Record<string, ReportComponentState>,
     linked: undefined as undefined | { source:string; detail?:string; label:string; values:{target:string;key:string;previous?:string}[] },
     missingRequired: false,
@@ -139,6 +144,8 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     pivots: {} as Record<string,import('../../api/report-definition-management-service').PivotAxes>,
     selections: {} as Record<string, ReportFieldSelection>,
   });
+  const displayComponents = computed(()=>combinationView(page,state.components));
+  const combinedInputs = new Set([...Object.keys(page.combinations??{}), ...Object.values(page.combinations??{}).map(v=>v.source)]);
   const allowed = new Set(page.parameters.map((parameter) => parameter.key));
   const globalKeys = new Set(page.parameters.filter((item) => item.requiredForAll).map((item) => item.key));
   // 查询与导出只提交当前组件使用的值。旧页面缺少依赖清单时继续传递整页输入。
@@ -193,7 +200,7 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
   state.selections=defaultSelections();
   function applyPreset(input?:ReturnType<typeof import('./report-presets').resolvePreset>) {
     if(disposed)return;
-    state.linked=undefined;
+    state.history=[]; state.linked=undefined;
     state.localParameters=input?.locals??defaults();
     state.pivots=input?.pivots??{};
     state.selections={...defaultSelections(),...input?.selections};
@@ -221,7 +228,7 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
       const selection = state.selections[component.id];
       const result = await schedule<ReportRuntimeResult>(component.serialQuery === true, valid, async () => {
         if(!reader)return selection ? query(component.id,snapshot,{dimensions:[...selection.dimensions],metrics:[...selection.metrics]}) : query(component.id,snapshot);
-        const input=paging.get(component.id)??{pageIndex:1,pageSize:component.type==='TABLE'?50:100};
+        const input=paging.get(component.id)??{pageIndex:1,pageSize:component.type==='TABLE'&&!combinedInputs.has(component.id)?50:100};
         const requestId=readId(),controller=new AbortController();
         pending.set(component.id,{requestId,controller});
         try {
@@ -255,7 +262,7 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     revisions.set(component.id, ticket); state.components[component.id] = empty(); wake();
     return load(component, parameters, generation, ticket);
   }
-  function restoreLinks() {
+  function popLinks() {
     const ids = new Set<string>();
     for (const {target,key,previous} of state.linked?.values ?? []) {
       const local=state.localParameters[target]!;
@@ -263,8 +270,17 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
       else local[key]=previous;
       ids.add(target);
     }
-    state.linked=undefined;
+    state.linked=state.history.pop();
     return ids;
+  }
+  function restoreLinks() {
+    const ids=new Set<string>();
+    while(state.linked) for(const id of popLinks()) ids.add(id);
+    return ids;
+  }
+  function previousLevel() {
+    if (disposed || !state.linked) return;
+    return reloadTargets(popLinks());
   }
   function reloadTargets(ids:Set<string>) {
     if(disposed || state.missingRequired)return;
@@ -275,7 +291,7 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
   // 先校验整组，再一次性替换每个目标的私有参数。只由用户点击触发，不递归传播。
   function interact(id:string,row:unknown[]) {
     const source=page.components.find(c=>c.id===id);
-    const result=state.components[id]?.result;
+    const result=displayComponents.value[id]?.result;
     if(disposed || !result || !source?.interactions?.length || source.outputRestricted || state.missingRequired) return false;
     const ids=result.outputFieldIds;
     if(!ids || row.length!==ids.length)return false;
@@ -299,7 +315,10 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
       const title=source.chartSelection?.dimensions.find(d=>d.id===action.fieldId)?.title ?? source.columns[index];
       labels.set(action.fieldId,(title||param.title||param.key)+' = '+value);
     }
-    const affected=restoreLinks();
+    const deeper=state.linked?.detail===id && !!detail;
+    if(deeper && (state.history.length>=9 || [state.linked!, ...state.history].some(link=>link.source===detail)))return false;
+    if(deeper)state.history.push(state.linked!);
+    const affected=deeper ? new Set<string>() : restoreLinks();
     const values=updates.map(({target,key,value})=>{
       const local=state.localParameters[target]!;
       const previous=local[key];
@@ -359,12 +378,13 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     const component = page.components.find((item) => item.id === id);
     if (disposed || state.missingRequired || !component || state.components[id]?.loading) return;
     if(reader)refreshId=readId();
-    await replace(component, state.parameters,true);
+    const needed=combinationInputs(page,new Set([id]));
+    await Promise.all(page.components.filter(c=>needed.has(c.id)).map(c=>replace(c,state.parameters,true)));
   }
   async function changeLocalParameter(id: string, key: string, value: string) {
     const component = page.components.find((item) => item.id === id);
     if (disposed || !component?.localParameters?.some((item) => item.key === key)) return;
-    const affected=state.linked?.values.some(item=>item.target===id && item.key===key) || state.linked?.source===id
+    const affected=[state.linked,...state.history].some(link=>link?.source===id||link?.values.some(item=>item.target===id && item.key===key))
       ? restoreLinks() : new Set<string>();
     const next = { ...state.localParameters[id] };
     if (value.trim()) next[key] = value; else delete next[key];
@@ -380,11 +400,17 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
       || config.requiredFields?.some((id) => !value.dimensions.includes(id) && !value.metrics.includes(id))
       || value.dimensions.some((id) => !config.dimensions.some((field) => field.id === id))
       || value.metrics.some((id) => !config.metrics.some((field) => field.id === id))) return;
-    if(state.linked?.source===id)void clearLinks();
+    if([state.linked,...state.history].some(link=>link?.source===id))void clearLinks();
     state.selections[id] = { dimensions: [...value.dimensions], metrics: [...value.metrics] };
     if (!state.missingRequired) await replace(component, state.parameters);
   }
-  function dispose() { reset(); disposed = true; state.parameters = {}; state.localParameters = {}; state.selections = {}; state.missingRequired = false; }
+  async function refreshVisible(ids:ReadonlySet<string>) {
+    if(disposed || state.linked || state.missingRequired || Object.values(state.components).some(item=>item.loading || item.versionMismatch))return;
+    if(reader)refreshId=readId();
+    const needed=combinationInputs(page,ids);
+    await Promise.all(page.components.filter(c=>needed.has(c.id) && !c.outputRestricted && c.type!=='DECORATION').map(c=>replace(c,state.parameters,true)));
+  }
+  function dispose() { state.linked=undefined;state.history=[];reset(); disposed = true; state.parameters = {}; state.localParameters = {}; state.selections = {}; state.missingRequired = false; }
   reset();
-  return { state, applyFilters, applyPreset, interact, clearLinks, turn,cancel,componentParameters, schedule, refresh, changeParameter, refreshComponent, changeLocalParameter, changeSelection, dispose };
+  return { state, displayComponents, applyFilters, applyPreset, interact, previousLevel, refreshVisible, clearLinks, turn,cancel,componentParameters, schedule, refresh, changeParameter, refreshComponent, changeLocalParameter, changeSelection, dispose };
 }

@@ -118,3 +118,9 @@ joinRules 以已登记的关系标识为键，mode 取 JOIN、SUMMARY、EXISTS �
 ## 新增的可选设计字段
 
 BAR、LINE、PIE 组件支持数值 aspectRatio，例如 1.5。横向布局节点支持 breakpoints 数组，例如 `[{"maxRem":48,"columns":1},{"maxRem":80,"columns":2}]`。maxRem 范围为 1 至 10000，columns 为 1 至 12 的整数。省略两个字段沿用原布局。先部署支持新字段的服务端再开放编辑。无需修改数据库表。
+
+## 复杂报表扩展约定
+
+新增配置必须同步人工编辑、助手操作白名单和参数说明、服务端校验、授权投影、预览及回归。必须从空白人工创建并核对助手修改，反向验证助手创建和人工修改。使用稳定标识，禁止传入整页替换、脚本、凭据及关闭范围的模型参数。未验证的导出和打印行为需显式说明。
+
+助手先调用 report.catalog 的 section=operations 获取格式。operations 为 JSON 数组字符串，可指定 dataset、dataset 与 field、component、parameter 或 page。set 仅列变更属性。示例数组为 `[{"dataset":"d","field":"m","set":{"analysis":{"kind":"MOVING_SUM","orderId":"month","span":3}}}]`。对象属性整体替换，位置支持局部修改。保存前复核 ID 与依赖，禁止自动扩大权限。

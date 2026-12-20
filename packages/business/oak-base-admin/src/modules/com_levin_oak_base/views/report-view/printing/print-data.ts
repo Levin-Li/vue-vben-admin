@@ -1,3 +1,8 @@
+import {
+  sheetGrid,
+  sheetGroups,
+  sheetPaint,
+} from '../../report-center/report-sheet';
 import type { Chart, Job, Part, SourceData, Cell } from './print-types';
 import type { ReportLayoutNode } from '../../../api/report-definition-management-service';
 import {
@@ -143,6 +148,34 @@ export function prepare(job: Job): Part[] {
         !blocked.has(rule.fieldId) &&
         !rule.tests.some((t) => t.other && blocked.has(t.other)),
     );
+    // 将授权列展开为独立区域，正文跨列与分页由打印布局统一处理。
+    if (c.sheet) {
+      const grid = sheetGrid(c.sheet, ids, indices, file.rows);
+      const breaks = sheetGroups(options.groupBy, ids, indices, file.rows, 600)
+        .slice(1)
+        .map((i) => i * c.sheet!.length);
+      parts.push({
+        ...base,
+        breaks,
+        overlay: options.overlay,
+        title: options.overlay ? '' : base.title,
+        headers: [],
+        columns: Array.from({ length: grid.width }, (_, i) => ({
+          id: 'sheet' + i,
+          width: columns[i]?.width ?? 120,
+          repeat: false,
+          blocked: false,
+        })),
+        rows: grid.lines.map((line) =>
+          line.map((cell) => ({
+            ...cell,
+            text: options.overlay && cell.fixed ? '' : cell.text,
+            paint: options.overlay ? undefined : sheetPaint(cell),
+          })),
+        ),
+      });
+      continue;
+    }
     if (file.pivot) {
       const axes = item.axes ?? defaultAxes(file.pivot, file.columns);
       if (
@@ -201,14 +234,12 @@ export function prepare(job: Job): Part[] {
           repeat: k < dim.length,
         })),
         headers,
-        rows: grid.body
-          .slice(from, end)
-          .map((row, r) =>
-            order.map((i) => ({
-              text: row[i]!,
-              paint: grid.paints[r + from]?.[i],
-            })),
-          ),
+        rows: grid.body.slice(from, end).map((row, r) =>
+          order.map((i) => ({
+            text: row[i]!,
+            paint: grid.paints[r + from]?.[i],
+          })),
+        ),
         totals: grid.rowPaths
           .slice(from, end)
           .map((p) => p.length < dim.length),

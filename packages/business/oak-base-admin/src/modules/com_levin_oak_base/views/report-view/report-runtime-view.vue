@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { combinationInputs, combinationView } from '../report-center/report-combinations';
+import {sheetWorkbook} from './printing/sheet-workbook';
 import ReportViewport from '../report-center/report-viewport.vue';
 import {useReportWidth} from '../report-center/report-container';
 import { toDesignRem } from '@levin/admin-framework/framework-commons/shared/design-scale';
@@ -34,6 +36,8 @@ import ReportPresets from './report-presets.vue';
 import type { Snapshot } from './report-presets';
 import { resolvePreset } from './report-presets';
 import ReportRuntimeCard from './report-runtime-card.vue';
+import {tabSurface} from './report-dashboard';
+import ReportDashboardToolbar from './report-dashboard-toolbar.vue';
 import ReportSurface from './report-surface.vue';
 import { formatReportNumber } from './report-number-format';
 import { createReportRuntime } from './report-runtime';
@@ -105,7 +109,7 @@ async function closeScreen(){
 }
 watch(()=>[props.contextKey,props.targetTenantId,props.page],closeScreen);
 const runtime = shallowRef(createReportRuntime(props.page, props.query,props.reader));
-const state = computed(() => runtime.value.state);
+const state = computed(() => ({...runtime.value.state,components:runtime.value.displayComponents.value}));
 const draft=ref<Record<string,string>>({});
 const dirty=computed(()=>Object.keys(draft.value).length>0);
 const personalMode=ref<'AUTO'|'MANUAL'>();
@@ -132,7 +136,7 @@ function stage(key:string,value:string,type?:string){
 watch(manual,enabled=>{clearTimeout(delay);if(!enabled&&dirty.value)applyFilters();});
 const PrintPanel=defineAsyncComponent(()=>import('./printing/print-panel.vue'));
 const printJob=shallowRef<{sources:import('./printing/print-types').PrintSource[];target?:string;pdf:boolean}>();
-const canPrint=computed(()=>!dirty.value&&!!props.reader && !!props.exportComponent && !!props.page.snapshotId && !state.value.missingRequired);
+const canPrint=computed(()=>!Object.keys(props.page.combinations??{}).length&&!dirty.value&&!!props.reader && !!props.exportComponent && !!props.page.snapshotId && !state.value.missingRequired);
 function openPrint(target?:string,pdf=false) {
  if(!canPrint.value)return;
  const sources=props.page.components.map(component=>{
@@ -161,7 +165,7 @@ const jobLabels={running:'正在读取',packing:'正在生成工作簿',ready:'�
 function backgroundExport(){
   const component=exportTarget.value;
   const columns=exportFields.value.filter(c=>c.selected).map(c=>({...c}));
-  if(!props.reader||!props.page.snapshotId||!component||!columns.length)return;
+  if(!props.reader||!props.page.snapshotId||!component||props.page.combinations?.[component.id]||!columns.length)return;
   const input={componentId:component.id,parameters:runtime.value.componentParameters(component),selection:state.value.selections[component.id]};
   void job.start({reader:props.reader,component:JSON.parse(JSON.stringify(component)),columns,input,version:props.page.snapshotId});
   exportTarget.value=undefined;
@@ -221,14 +225,49 @@ async function exportReport(pivotComponent?:ReportRuntimePage['components'][numb
     const selection = state.value.selections[component.id];
     const send = props.exportComponent;
     const current = () => serial === exportGeneration && snapshot === JSON.stringify(runtime.value.componentParameters(component));
-    const result = await runtime.value.schedule(component.serialQuery === true, current, () =>
+    let result = await runtime.value.schedule(component.serialQuery === true, current, () =>
       selection ? send(component.id, parameters, selection) : send(component.id, parameters));
     if (!current() || !result) return;
     if (props.page.snapshotId && result.snapshotId !== props.page.snapshotId) throw new Error('报表已更新，请重新打开报表后再导出');
     if ((component.outputFieldIds != null && JSON.stringify(result.outputFieldIds) !== JSON.stringify(component.outputFieldIds))
       || JSON.stringify(result.columns) !== JSON.stringify(component.columns)
-      || result.rows.some((row) => !Array.isArray(row) || row.length !== result.columns.length)) {
+      || result.rows.some((row) => !Array.isArray(row) || row.length !== component.columns.length)) {
       throw new Error('报表已更新，请重新打开报表后再导出');
+    }
+    if (props.page.combinations?.[component.id]) {
+      const needed=combinationInputs(props.page,new Set([component.id]));
+      const outputs:Record<string,import('./report-runtime').ReportComponentState>={};
+      outputs[component.id]={error:false,loading:false,versionMismatch:false,result:{...result,hasMore:false}};
+      for (const id of needed) {
+        if(id===component.id)continue;
+        const source=componentById.value[id];
+        if(!source||source.outputRestricted||state.value.components[id]?.missingRequired)throw new ReportExportTextError('组合来源表不可用');
+        const input=runtime.value.componentParameters(source);
+        const file=await runtime.value.schedule(source.serialQuery===true,current,()=>send(id,input));
+        if(!current())return;
+        if(!file||file.snapshotId!==result.snapshotId||JSON.stringify(source.columns)!==JSON.stringify(file.columns)
+          ||JSON.stringify(source.outputFieldIds)!==JSON.stringify(file.outputFieldIds)
+          ||JSON.stringify(input)!==JSON.stringify(runtime.value.componentParameters(source)))
+          throw new ReportExportTextError('组合来源已变化，请刷新后重试');
+        outputs[id]={error:false,loading:false,versionMismatch:false,result:{...file,hasMore:false}};
+      }
+      const combined=combinationView(props.page,outputs)[component.id];
+      if(!combined?.result) throw new ReportExportTextError(combined?.hint||'无法组合导出结果');
+      result={...result,rows:combined.result.rows};
+    }
+    // 以文本写入已有工作簿构造器，不把单元格文本当作 Excel 公式。
+    if(component.sheet){
+      let bytes;
+      try {
+        bytes=buildExcelXlsx(sheetWorkbook(component.sheet,result.outputFieldIds??[],selected.map(f=>f.index),
+          result.rows,result.title,component.printOptions,checkedExportText));
+      } catch(error) {
+        throw new ReportExportTextError(error instanceof Error?error.message:'自由格式区域不可用');
+      }
+      downloadExcelXlsx(bytes,(result.title.replace(/[\/:*?"<>|]/g,'_')||'报表')+'.xlsx');
+      exportTarget.value=undefined;
+      message.success('已导出自由格式表格');
+      return;
     }
     if (result.pivot || axes) {
       if (!axes || !result.pivot) throw new Error('报表已更新，请重新打开报表后再导出');
@@ -284,6 +323,17 @@ function applyPreset(snapshot?:Snapshot) {
   void runtime.value.applyPreset(value);
 }
 const showDetail=ref(false);
+const tabIndex=ref(0);
+const surface=computed(()=>tabSurface(props.page,tabIndex.value));
+const dashboardBusy=computed(()=>!!(dirty.value || loadingPreset.value || showDetail.value || state.value.linked || state.value.missingRequired || exportTarget.value || printJob.value || job.phase.value || Object.values(state.value.components).some(c=>c.loading||c.versionMismatch)));
+function refreshDashboard(){
+  if(!dashboardBusy.value)void runtime.value.refreshVisible(new Set(surface.value.components.map(c=>c.id)));
+}
+function previousLevel(){
+  job.stop(); cancelExport();
+  void runtime.value.previousLevel();
+  showDetail.value=!!state.value.linked?.detail;
+}
 const detail=computed(()=>componentById.value[state.value.linked?.detail??'']);
 function interact(id:string,row:unknown[]) {
   if(dirty.value)return void message.warning("请先应用筛选条件");
@@ -346,6 +396,7 @@ watch(
     exportTarget.value = undefined;
     job.stop();
     showDetail.value=false;
+    tabIndex.value=0;
     runtime.value.dispose();
     runtime.value = createReportRuntime(props.page, props.query,props.reader);
     const defaults = Object.fromEntries(props.page.parameters
@@ -372,7 +423,7 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
     :ref="bindRuntime"
     :class="{'report-screen-fit':fitScreen, 'inside-simulator':screenTarget}"
     :key="JSON.stringify([contextKey, targetTenantId])"
-    class="report-runtime"
+    class="report-runtime" :data-theme="page.dashboard?.theme"
     :style="{ height:fitScreen && !screenTarget ? available : undefined, ...reportBackground(page.background), padding: toDesignRem(pagePadding(page.background.padding)) }"
   >
     <div class="screen-tools">
@@ -380,6 +431,7 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
       <button :aria-pressed="fitScreen" @click="fitScreen=!fitScreen">{{fitScreen?'退出一屏':'一屏展示'}}</button>
       <button v-if="page.parameters.length>filterCapacity && page.filterLayout?.flow!=='SCROLL'" :aria-expanded="expandedFilters" @click="expandedFilters=!expandedFilters">{{expandedFilters?'收起筛选':'展开筛选'}}</button>
     </div>
+    <ReportDashboardToolbar v-if="page.dashboard" :key="presetGeneration" :board="page.dashboard" :busy="dashboardBusy" :index="tabIndex" :allow-links="!!presetCode && !targetTenantId" @tab="tabIndex=$event" @refresh="refreshDashboard" />
     <ReportPresets @mode="personalMode=$event" :pending="dirty" v-if="presetCode" :key="presetGeneration" :code="presetCode" :page="page" :state="state" :apply="applyPreset" />
     <template v-if="!loadingPreset">
     <div v-if="manual||dirty" class="flex items-center gap-2 py-2">
@@ -504,12 +556,17 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
       <Button size="small" @click="clearLinks">清除联动</Button>
     </div>
     <Modal v-if="detail" :open="showDetail" :title="'查看明细 · '+state.linked?.label" :footer="null" width="85%" @cancel="showDetail=false">
-      <ReportRuntimeCard :printing="canPrint" @print="openPrint" @print-page="(id,value)=>state.pivotPages[id]=value" @pie-change="(id,value)=>state.pie[id]=value" :component="{...detail, interactions:[], localParameters:[],heightMode:'AUTO'}"
+      <div v-if="state.history.length" class="mb-2 flex flex-wrap items-center gap-2">
+        <Button size="small" @click="previousLevel">返回上一级</Button>
+        <span v-for="(step,i) in state.history" :key="i">{{step.label}} ›</span>
+        <span>{{state.linked?.label}}</span>
+      </div>
+      <ReportRuntimeCard :key="detail.id" @interact="interact" :printing="canPrint" @print="openPrint" @print-page="(id,value)=>state.pivotPages[id]=value" @pie-change="(id,value)=>state.pie[id]=value" :component="{...detail, localParameters:[],heightMode:'AUTO'}"
         :component-state="state.components[detail.id]" :local-values="localValues(detail.id)"
         layout="GRID" :missing-required="state.missingRequired" :export-enabled="!!exportComponent && !dirty"
         :paged="!!reader" @refresh="refreshComponent" @turn="turnPage" @cancel-query="runtime.cancel" @export="openExport"/>
     </Modal>
-    <ReportSurface :components="page.components" :layout="page.layout" :layout-rows="page.layoutRows" :layout-defaults="page.styleDefaults?.layout">
+    <ReportSurface :components="surface.components" :layout="page.layout" :layout-rows="surface.layoutRows" :layout-defaults="page.styleDefaults?.layout">
       <template #default="{ componentId, position, bounded }">
           <ReportRuntimeCard :simulated="!!screenTarget" :bounded="bounded" :style="position" :printing="canPrint" @print="openPrint" @print-page="(id,value)=>state.pivotPages[id]=value" @pie-change="(id,value)=>state.pie[id]=value" :restored-pivot="state.pivots[componentId]" @layout-change="(id,axes)=>state.pivots[id]=axes" :org-load-api="orgLoadApi" v-if="componentById[componentId]" :key="`${contextKey}:${componentId}`" :component="componentById[componentId]!" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[componentId]" :local-values="localValues(componentId)" :selection="state.selections[componentId]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent && !dirty" @refresh="refreshComponent" :paged="!!reader" :diagnostics="reader?.diagnostics" @turn="turnPage" @cancel-query="runtime.cancel" @interact="interact" @export="openExport" @local-change="(key, value) => changeLocal(componentId, key, value)" @selection-change="(value) => changeSelection(componentId, value)" />
       </template>
@@ -519,7 +576,7 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
       :confirm-loading="exporting" @ok="exportReport()" @cancel="cancelExport">
       <p>按当前筛选条件导出，最多 5000 条。</p>
       <div v-if="reader && page.snapshotId" class="mb-3 flex items-center gap-2">
-        <Button :disabled="exporting || !exportFields.some(c=>c.selected) || ['running','packing','checking'].includes(job.phase.value)" @click="backgroundExport">后台导出</Button>
+        <Button v-if="!exportTarget || !page.combinations?.[exportTarget.id]" :disabled="exporting || !exportFields.some(c=>c.selected) || ['running','packing','checking'].includes(job.phase.value)" @click="backgroundExport">后台导出</Button>
         <small>每批 500 条，最多 10 万行或 60 万个单元格。请保持本页打开，修改筛选会清除任务。</small>
       </div>
       <div v-for="(field, index) in exportFields" :key="field.index" class="report-export-field">
@@ -537,6 +594,14 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
 </template>
 
 <style scoped>
+.report-runtime[data-theme="NIGHT"] {
+  --card: 222 42% 17%; --background: 223 46% 11%; --foreground: 213 60% 94%; --card-foreground: 213 60% 94%; --border: 221 32% 34%; --muted: 222 38% 23%; --muted-foreground: 216 32% 78%;
+  color: hsl(var(--foreground)); background:linear-gradient(135deg,#101729,#192d4b) !important;
+}
+.report-runtime[data-theme="OCEAN"] {
+  --card: 0 0% 100%; --background: 188 55% 95%; --foreground: 210 54% 18%; --card-foreground: 210 54% 18%; --border: 193 42% 78%;
+  color:hsl(var(--foreground)); background:linear-gradient(135deg,#eafafa,#c6e5f7) !important;
+}
 .report-runtime {
   min-height: 100%;
   padding: 0.75rem;

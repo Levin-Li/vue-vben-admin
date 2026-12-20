@@ -35,3 +35,13 @@ it('受控输入识别优先级、字段及函数，拒绝未知名称和语句'
   expect(parseFormula(formulaText(expr),fields)).toEqual(expr);
   for(const text of ['[不存在]','SQL(1)','[金额] +','1; SELECT','[金额] * (1 + 2']) expect(()=>parseFormula(text,fields)).toThrow(/第/);
 });
+
+// 可视化编辑、直接输入和助手最终使用相同的聚合节点。
+it('高级统计拒绝越界分位与非数值权重',async()=>{
+  const {parseFormula}=await import('../report-formula-input');
+  const fields=[{id:'w',title:'数量',type:'INTEGER' as const},{id:'s',title:'姓名',type:'STRING' as const}];
+  for(const text of ['MEDIAN(@)','PERCENTILE(@,0.95)','WEIGHTED_AVG(@,[w])','STDDEV_POP(@)','VAR_POP(@)'])
+    expect(formulaInfo(parseFormula(text,fields),fields,'DECIMAL').aggregate).toBe(true);
+  for(const text of ['PERCENTILE(@,1.1)','WEIGHTED_AVG(@,[s])','MEDIAN(SUM(@))'])
+    expect(()=>formulaInfo(parseFormula(text,fields),fields,'DECIMAL')).toThrow();
+});

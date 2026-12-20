@@ -38,6 +38,7 @@ export function useReportEditorSession(
     const copy = JSON.parse(JSON.stringify(value)) as ReportPageDesign;
     Object.assign(design.value, copy);
     if (!copy.layoutRows) delete design.value.layoutRows;
+    if (!copy.dashboard) delete design.value.dashboard;
     if (!copy.filterLayout) delete design.value.filterLayout;
     if (!copy.styleDefaults) delete design.value.styleDefaults;
   }
@@ -124,6 +125,10 @@ export function useReportEditorSession(
     if(type==='DECORATION'){delete chart.printOptions;delete chart.formatRules;}
     delete chart.pivot;
     chart.type = type;
+    // 切换基本图表时清理不再适用的系列样式。
+    if ((chart.plotMode==='AREA'&&type!=='LINE')||(chart.plotMode!=='AREA'&&type!=='BAR')) delete chart.plotMode;
+    if(type!=='BAR'&&type!=='LINE')delete chart.referenceLine;
+    if (type !== 'TABLE') delete chart.sheet;
     if (type !== 'PIE') delete chart.pieStyle;
     if (!['PIE','LINE','BAR'].includes(type)) delete chart.aspectRatio;
     if (type === 'DECORATION') {

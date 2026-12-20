@@ -2,6 +2,7 @@
 import type { ReportComponent, ReportDataset, ReportPageDesign, ReportSourceCatalog } from '../../api/report-definition-management-service';
 import { computed, ref } from 'vue';
 import { Button, Checkbox, Input, Select } from 'ant-design-vue';
+import ReportSheetEditor from './report-sheet-editor.vue';
 import ReportPivotEditor from './report-pivot-editor.vue';
 import { defaultProjection, ensureFieldIds, filterCatalogOption, projectionOptions } from './report-projection';
 import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
@@ -77,7 +78,8 @@ defineExpose({ ensure: () => { if (props.dataset) ensureFieldIds(props.design, p
 </script>
 <template>
   <div v-if="dataset" class="projection-editor">
-    <ReportPivotEditor v-if="component.type === 'TABLE'" v-bind="props" :dataset="dataset" :options="options" />
+    <ReportSheetEditor v-if="component.type==='TABLE'&&!component.pivot" :component="component" :fields="options.filter(f=>selected.includes(f.id))" :disabled="disabled" @prepare="ensureFieldIds(design,dataset)" />
+    <ReportPivotEditor v-if="component.type === 'TABLE'&&!component.sheet" v-bind="props" :dataset="dataset" :options="options" />
     <template v-if="!component.pivot">
     <div class="projection-options">
       <strong>图表字段</strong>

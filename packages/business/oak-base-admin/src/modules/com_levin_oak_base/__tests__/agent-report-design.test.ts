@@ -57,3 +57,217 @@ it.each(['x', 'id:SQL', 'id:SUM', 'id:COUNT:DAY'])(
   '拒绝错误字段 %s',
   (fields) => expect(() => planReport({ ...args, fields }, catalog)).toThrow(),
 );
+
+// 双向修改只作用在指定字段，原页面的其他图表、筛选和样式保持不变。
+it('助手按月配置两个图表，人工改样式后助手接续修改窗口', () => {
+  const batch = [
+    {
+      dataset: 'monthly',
+      set: {
+        root: 'users',
+        fields: [
+          {
+            fieldId: 'period',
+            name: 'date',
+            source: 'users',
+            aggregation: 'NONE',
+            grain: 'MONTH',
+          },
+          {
+            fieldId: 'people',
+            name: 'id',
+            source: 'users',
+            aggregation: 'COUNT',
+            analysis: { kind: 'MOVING_SUM', span: 3, orderId: 'period' },
+          },
+        ],
+      },
+    },
+    {
+      component: 'summary',
+      set: { type: 'TABLE', dataset: 'monthly', title: '汇总' },
+    },
+    {
+      component: 'trend',
+      set: { type: 'LINE', dataset: 'monthly', title: '趋势' },
+    },
+  ];
+  const { design } = planReport(
+    { name: '月报', operations: JSON.stringify(batch) },
+    catalog,
+  );
+  design.components[1]!.titleFontScale = 1.25;
+  const patch = [
+    {
+      dataset: 'monthly',
+      field: 'people',
+      set: { analysis: { kind: 'RUNNING_SHARE', orderId: 'period' } },
+    },
+  ];
+  const current = {
+    name: '月报',
+    reportId: '1',
+    definitionVersion: 1,
+    optimisticLock: 1,
+    draft: design,
+  };
+  const next = planReport(
+    { operations: JSON.stringify(patch) },
+    catalog,
+    current,
+  );
+  expect(next.design.datasets[0]?.fields[1]?.analysis).toEqual({
+    kind: 'RUNNING_SHARE',
+    orderId: 'period',
+  });
+  expect(next.design.components).toEqual(design.components);
+  expect(design.datasets[0]?.fields[1]?.analysis?.span).toBe(3);
+  for (const set of [
+    { analysis: { kind: 'MOVING_SUM', span: 366, orderId: 'period' } },
+    { sql: 'x' },
+    { fieldId: 'other' },
+    { scopeConditions: [] },
+  ]) {
+    expect(() =>
+      planReport(
+        {
+          operations: JSON.stringify([
+            { dataset: 'monthly', field: 'people', set },
+          ]),
+        },
+        catalog,
+        current,
+      ),
+    ).toThrow();
+  }
+});
+
+// 目录搜索不截断首批之后的候选。
+it('目录支持分页、关系、枚举和设计摘要脱敏', async () => {
+  const { reportDirectory, reportSummary } =
+    await import('../agent-report-directory');
+  const large = {
+    sources: Array.from({ length: 81 }, (_, i) => ({
+      ...catalog.sources[0]!,
+      id: 's' + i,
+    })),
+    relations: [],
+  };
+  expect(reportDirectory(large, { page: 2, pageSize: 80 })).toMatchObject([
+    { id: 's80' },
+  ]);
+  expect(reportDirectory(large, { keyword: 'S80' })).toHaveLength(1);
+  expect(() => reportDirectory(large, { source: 'unknown' })).toThrow();
+  const { design } = planReport(args, catalog);
+  design.datasets[0]!.filters.push({
+    operator: 'EQ',
+    source: 'users',
+    name: 'id',
+    literal: 'local-secret',
+  });
+  expect(JSON.stringify(reportSummary(design, 'dataset1'))).not.toContain(
+    'local-secret',
+  );
+});
+
+// 人工未保存的编辑优先，过期确认不能覆盖最新画布或进入另一会话。
+it('正在使用的设计器复用本页历史，拒绝过期和卸载后的替换', async () => {
+  const { bindReportEditor, openReportSession } =
+    await import('../agent-report-session');
+  const { design } = planReport(args, catalog);
+  const state = {
+    id: '1',
+    version: 2,
+    lock: 4,
+    revision: 'a',
+    design,
+    editable: true,
+  };
+  const close = bindReportEditor({
+    current: () => state,
+    replace: (next) => {
+      state.design = next;
+    },
+  });
+  const old = openReportSession('1', 2, 4)!;
+  state.design.title = '人工更新';
+  expect(() => old.apply(old.design)).toThrow();
+  expect(() => openReportSession('1', 1, 4)).toThrow();
+  const session = openReportSession('1', 2, 4)!;
+  expect(session.design.title).toBe('人工更新');
+  session.design.title = '助手更新';
+  session.apply(session.design);
+  expect(state.design.title).toBe('助手更新');
+  const pending = openReportSession('1', 2, 4)!;
+  close();
+  expect(() => pending.apply(pending.design)).toThrow();
+});
+
+// 共享引用绑定已发布版本，模型不能替换授权定义或直接指定连接。
+it('按已核验共享版本添加图表，禁止改写引用数据集', () => {
+  const definition = planReport(args, catalog).design.datasets[0]!;
+  const input = {
+    name: '共享分析',
+    operations: JSON.stringify([
+      { component: 'c', set: { dataset: 'sales', type: 'TABLE' } },
+    ]),
+  };
+  const resources = {
+    metadata: {},
+    imports: [
+      {
+        ...definition,
+        id: 'sales',
+        sharedDatasetId: '10',
+        sharedDatasetVersion: 2,
+      },
+    ],
+  };
+  const plan = planReport(input, catalog, undefined, resources);
+  expect(plan.design.datasets[0]?.sharedDatasetVersion).toBe(2);
+  expect(() =>
+    planReport(
+      {
+        ...input,
+        operations: JSON.stringify([{ dataset: 'sales', set: { limit: 2 } }]),
+      },
+      catalog,
+      undefined,
+      resources,
+    ),
+  ).toThrow();
+  expect(() =>
+    planReport(
+      {
+        ...input,
+        operations: JSON.stringify([
+          { dataset: 'sales', set: { dataSourceId: 'fake' } },
+        ]),
+      },
+      catalog,
+    ),
+  ).toThrow();
+});
+
+// 真实预览只给出当前组件的查询摘要。切换身份时丢弃旧请求。
+it('验证组件时不泄露明细，权限变化后拒绝继续', async () => {
+  const { verifyReportDesign } = await import('../agent-report-verify');
+  const { design } = planReport(args, catalog);
+  const viewer = {
+    workingPage: async () => ({
+      components: [{ type: 'METRIC', id: 'c', title: '总数' }],
+      parameters: [],
+    }),
+    workingQuery: async () => ({ rows: [['private']] }),
+  } as any;
+  const v = { reportId: '1', expectedDefinitionVersion: 1, expectedLock: 1 };
+  const text = await verifyReportDesign(viewer, v, design, () => {});
+  expect(text).toContain('1 行');
+  expect(text).not.toContain('private');
+  let calls = 0;
+  await expect(
+    verifyReportDesign(viewer, v, design, () => {
+      if (++calls === 2) throw Error('已切换');
+    }),
+  ).rejects.toThrow('已切换');
+});

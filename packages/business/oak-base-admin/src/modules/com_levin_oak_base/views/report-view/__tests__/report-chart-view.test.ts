@@ -225,3 +225,48 @@ it('饼图将命中指标的颜色和图标应用到对应扇区',async()=>{
  expect(items[1].itemStyle).toBeUndefined();
  wrapper.unmount();
 });
+
+// 图形改变保持原始指标和点击行，百分比只影响绘图数据。
+it('切换双轴、堆叠百分比、横向条形和面积',async()=>{
+  const wrapper=mount(ReportChart,{props:{type:'BAR',plotMode:'DUAL',columns:['组','金额','比例'],rows:[['甲',30,70]]}});
+  await flushPromises();
+  const latest=()=>chart.renderEcharts.mock.calls.at(-1)?.[0];
+  expect(latest().yAxis).toHaveLength(2);
+  expect(latest().series[1]).toMatchObject({type:'line',yAxisIndex:1});
+  await wrapper.setProps({plotMode:'PERCENT',rows:[['甲',2,6]]});
+  await flushPromises();
+  expect(latest().series[1]).toMatchObject({type:'bar',stack:'total',data:[75]});
+  await wrapper.setProps({plotMode:'HORIZONTAL'});
+  await flushPromises();
+  expect(latest().yAxis.type).toBe('category');
+  await wrapper.setProps({type:'LINE',plotMode:'AREA'});
+  await flushPromises();
+  expect(latest().series[0].areaStyle).toBeTruthy();
+  wrapper.unmount();
+});
+
+it('热力图按稀疏坐标找回原始行，零值不会被当成空白',async()=>{
+ const on=vi.fn();
+ chart.renderEcharts.mockResolvedValueOnce({on,off:vi.fn()});
+ const rows=[['甲','东',2],['乙','西',0],['甲','西',9]];
+ const wrapper=mount(ReportChart,{props:{type:'BAR',plotMode:'HEATMAP',dimensionCount:2,columns:['区域','组别','人数'],rows}});
+ await flushPromises();
+ const option=chart.renderEcharts.mock.calls.at(-1)?.[0];
+ const cells=option.series[0].data;
+ expect(cells).toHaveLength(3);
+ expect(cells[2].value).toEqual([1,1,0]);
+ const event={componentType:'series',seriesIndex:0,dataIndex:2,data:cells[2]};
+ expect(option.tooltip.formatter(event)).toContain('西 · 人数: 0');
+ on.mock.calls[0]![1](event);
+ expect(wrapper.emitted('pick')).toEqual([[rows[1]]]);
+ wrapper.unmount();
+});
+
+it('参考线切换坐标方向且零值有效',async()=>{
+ const wrapper=mount(ReportChart,{props:{type:'BAR',columns:['区域','金额'],rows:[['甲',-30]],referenceLine:0}});
+ await flushPromises();
+ expect(chart.renderEcharts.mock.calls.at(-1)?.[0].series[0].markLine.data).toEqual([{yAxis:0}]);
+ await wrapper.setProps({plotMode:'HORIZONTAL',referenceLine:-10});
+ expect(chart.renderEcharts.mock.calls.at(-1)?.[0].series[0].markLine.data).toEqual([{xAxis:-10}]);
+ wrapper.unmount();
+});

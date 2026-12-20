@@ -5,6 +5,7 @@ const props = defineProps<{
   labels: Record<string, string>;
   graph: boolean;
   designer?: boolean;
+  sheet?: boolean;
 }>();
 function move(i: number, step: number) {
   const cols = props.options.columns;
@@ -16,6 +17,44 @@ function move(i: number, step: number) {
     <label
       ><input type="checkbox" v-model="options.breakBefore" /> 组件前分页</label
     >
+    <template v-if="sheet">
+      <label
+        >连续分组分页
+        <select
+          aria-label="连续分组分页"
+          :value="options.groupBy || ''"
+          @change="
+            options.groupBy =
+              ($event.target as HTMLSelectElement).value || undefined;
+            if (!options.groupBy) options.splitSheets = false;
+          "
+        >
+          <option value="">不分组</option>
+          <option
+            v-for="c in options.columns.filter((c) => !c.blocked && !c.hidden)"
+            :key="c.id"
+            :value="c.id"
+          >
+            {{ labels[c.id] }}
+          </option>
+        </select>
+      </label>
+      <label v-if="designer"
+        ><input
+          type="checkbox"
+          v-model="options.splitSheets"
+          :disabled="!options.groupBy"
+        />
+        Excel 按组拆分工作表（最多 100 张）</label
+      >
+      <label
+        ><input type="checkbox" v-model="options.overlay" />
+        套打（仅输出数据与计算结果）</label
+      >
+      <p>
+        分组依照当前数据顺序，请先按分组字段排序。套打时请按纸张调整边距、列宽和行距，并关闭不需要的页眉、标题与页码。
+      </p>
+    </template>
     <select v-if="graph" v-model="options.mode" aria-label="图表打印方式">
       <option value="CHART">仅图形</option>
       <option value="DATA">仅数据</option>

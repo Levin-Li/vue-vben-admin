@@ -67,6 +67,13 @@ export function useReportExportJob(){
         const {file,count}=await read(job,index,500,serial);
         if(index===1)total.value=count;
         if(count!==total.value || file.rows.length!==Math.min(500,count-progress.value))throw new Error();
+        // 自由格式表先按授权选择投影，保留未格式化数值供 Worker 跨批次计算和分组。
+        if(job.component.sheet){
+          await send({sheetRows:file.rows.map(row=>job.columns.map(c=>row[c.index]))});
+          if(serial!==ticket)return;
+          progress.value+=file.rows.length;
+          continue;
+        }
         const rows=file.rows.map(row=>job.columns.map(c=>formatReportNumber(row[c.index],file.formats[c.index]).text));
         const paints=job.component.formatRules?.length?file.rows.map(row=>{
           const values=evaluateFormats(job.component.formatRules,file.outputFieldIds,row);
@@ -77,7 +84,9 @@ export function useReportExportJob(){
         progress.value+=rows.length;
       }
       phase.value='packing';
-      const result=await send({title:title.value,columns:job.columns.map(c=>c.title)});
+      const result=await send({title:title.value,columns:job.columns.map(c=>c.title),
+        ...(job.component.sheet ? {sheet:job.component.sheet,printOptions:job.component.printOptions,
+          ids:job.columns.map(c=>job.component.outputFieldIds?.[c.index])} : {})});
       if(serial!==ticket)return;
       if(!result.bytes)throw new Error();
       bytes=result.bytes;phase.value='ready';expire();

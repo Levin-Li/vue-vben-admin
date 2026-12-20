@@ -1,0 +1,237 @@
+import {
+  barPlotModes,
+  extendedPlots,
+} from './views/report-center/report-plot-modes';
+import { functions, periods } from './views/report-center/report-formula';
+import type {
+  ReportPageDesign,
+  ReportSourceCatalog,
+} from './api/report-definition-management-service';
+import { reportProperties } from './agent-report-operations';
+import { analysisNames } from './views/report-center/report-analysis';
+
+// 仅检索本次接口返回的授权目录。先筛选再分页，允许定位第 80 条以后的来源和字段。
+export function reportDirectory(
+  catalog: ReportSourceCatalog,
+  args: Record<string, unknown>,
+) {
+  const selected = catalog.sources.find((s) => s.id === args.source);
+  if (args.source && !selected) throw new Error('报表数据源不存在');
+  const q = String(args.keyword ?? '')
+    .trim()
+    .toLowerCase();
+  const size = Number(args.pageSize ?? 20);
+  const start = (Number(args.page ?? 1) - 1) * size;
+  if (args.section === 'operations')
+    return [
+      {
+        sheetExample: [
+          [{ id: 'h', kind: 'TEXT', style: 'TITLE', span: 1, text: '金额' }],
+          [{ id: 'v', kind: 'FIELD', style: 'VALUE', span: 1, field: 'total' }],
+        ],
+        cellKinds:
+          'TEXT FIELD ADD SUB MUL DIV RATE，计算用 left 和 right 引用前格 ID',
+        functions,
+        periods,
+        reportProperties,
+        analysisNames,
+        plotModes: {
+          LINE: ['AREA'],
+          BAR: barPlotModes,
+          extendedPlots,
+          referenceLine: '普通柱线、水平、组合、堆叠、面积及瀑布可设数值参考线',
+        },
+        combine:
+          '表格联用 combine.source 为来源表格ID，mode 为 LEFT/INNER/UNION/UNION_ALL，keys 和 columns 用 left、right 零起列号。关联的 columns 可带 aggregate SUM/MAX/MIN/COUNT；联合 keys 为空。组织及全部下级用 DESCENDANTS，keys 仅一项（目标组织、来源组织），columns 为空，tree 为 parent 上级列号、root 根组织标识，仅处理已授权完整结果。',
+        dashboard:
+          'page.dashboard 支持 theme DEFAULT/NIGHT/OCEAN、refreshSeconds、rotateSeconds、tabs [{title,componentIds}]、links 授权内链。刷新 0 或 30-3600 秒，轮播 0 或 5-3600 秒。',
+        printing:
+          'printTemplate 配置页面纸张及页眉页脚，组件 printOptions.groupBy 为已显示的可导出字段 ID，overlay 套打，splitSheets 分组工作表。',
+        analysis:
+          'TOP_N 的 span=1-100、PERCENTILE 的 span=0-100。分区用 partitionIds，CLOSING_BALANCE 和 FILL_ZERO 的 orderId 需日期维度。ABC 按累计贡献 80/95 分档。',
+        instructions:
+          'operations 是 JSON 数组字符串，目标 dataset、component、parameter、page 或 dataset+field，set 仅指定改动属性。数组整体替换，样式与位置按属性合并，null 清除可选值。局部接受需重传 operations，用 accept 如 1,3 选择本批序号并重新预览。编辑已有草稿可用 verifyComponent 指定一个组件进行保存前真实查询。',
+
+        example: [
+          {
+            dataset: 'sales',
+            set: {
+              root: 'orders',
+              fields: [
+                {
+                  fieldId: 'period',
+                  source: 'orders',
+                  name: 'date',
+                  grain: 'MONTH',
+                  aggregation: 'NONE',
+                },
+                {
+                  fieldId: 'total',
+                  source: 'orders',
+                  name: 'amount',
+                  aggregation: 'SUM',
+                  analysis: { kind: 'MOVING_SUM', orderId: 'period', span: 3 },
+                },
+              ],
+            },
+          },
+          {
+            component: 'trend',
+            set: { dataset: 'sales', type: 'LINE', title: '月度趋势' },
+          },
+        ],
+        edit: {
+          dataset: 'sales',
+          field: 'total',
+          set: { analysis: { kind: 'RUNNING_SHARE', orderId: 'period' } },
+        },
+      },
+    ];
+  const rows =
+    args.section === 'relations'
+      ? catalog.relations.filter(
+          (r) =>
+            !selected ||
+            r.leftSource === selected.id ||
+            r.rightSource === selected.id,
+        )
+      : selected
+        ? selected.fields.map(({ id, title, type, choices, description }) => ({
+            id,
+            title,
+            type,
+            choices,
+            description,
+          }))
+        : catalog.sources.map(({ id, title, description }) => ({
+            id,
+            title,
+            description,
+          }));
+  return rows
+    .filter((r) => !q || JSON.stringify(r).toLowerCase().includes(q))
+    .slice(start, start + size);
+}
+
+// 仅返回定位与计算所需的摘要，避开图片、固定筛选值、默认参数及明细。
+export function reportSummary(
+  d: ReportPageDesign,
+  id?: unknown,
+  args: Record<string, unknown> = {},
+) {
+  const size = Number(args.pageSize ?? 20);
+  const start = (Number(args.page ?? 1) - 1) * size;
+  const slice = <T>(rows: T[]) => rows.slice(start, start + size);
+  if (args.componentId) {
+    if (id) throw new Error('一次仅检查一个组件或数据集');
+    const c = d.components.find((v) => v.id === args.componentId);
+    if (!c) throw new Error('报表组件不存在');
+    const {
+      title,
+      type,
+      dataset,
+      position,
+      selectedFields,
+      plotMode,
+      referenceLine,
+      tone,
+      titleFontScale,
+      spacing,
+      showTable,
+    } = c;
+    return {
+      component: {
+        id: c.id,
+        title,
+        type,
+        dataset,
+        position,
+        selectedFields,
+        plotMode,
+        referenceLine,
+        tone,
+        titleFontScale,
+        spacing,
+        showTable,
+        combine: c.combine,
+        pivot: c.pivot && {
+          rowIds: c.pivot.rowIds,
+          columnIds: c.pivot.columnIds,
+          metricIds: c.pivot.metricIds,
+        },
+        interactions: c.interactions?.map(({ fieldId, mode, target }) => ({
+          fieldId,
+          mode,
+          target,
+        })),
+        formatRules: c.formatRules?.length,
+        printOptions: Object.keys(c.printOptions ?? {}),
+      },
+    };
+  }
+  const ds = d.datasets.find((item) => item.id === id);
+  if (id && !ds) throw new Error('报表数据集不存在');
+  if (ds)
+    return {
+      id: ds.id,
+      root: ds.root,
+      relations: ds.relations,
+      fieldCount: ds.fields.length,
+      filterCount: ds.filters.length,
+      fields: slice(ds.fields).map(
+        ({
+          fieldId,
+          name,
+          title,
+          source,
+          aggregation,
+          analysis,
+          grain,
+          sort,
+          formula,
+        }) => ({
+          fieldId,
+          name,
+          title,
+          source,
+          aggregation,
+          analysis,
+          grain,
+          sort,
+          formula: formula?.op,
+        }),
+      ),
+      filters: slice(ds.filters).map(
+        ({ source, name, parameter, operator }) => ({
+          source,
+          name,
+          parameter,
+          operator,
+        }),
+      ),
+    };
+  return {
+    layout: d.layout,
+    counts: {
+      datasets: d.datasets.length,
+      parameters: d.parameters.length,
+      components: d.components.length,
+    },
+    datasets: slice(d.datasets).map(({ id, title, root }) => ({
+      id,
+      title,
+      root,
+    })),
+    parameters: slice(d.parameters).map(({ key, title, type }) => ({
+      key,
+      title,
+      type,
+    })),
+    components: slice(d.components).map(({ id, title, type, dataset }) => ({
+      id,
+      title,
+      type,
+      dataset,
+    })),
+  };
+}

@@ -1,0 +1,101 @@
+import { mount } from '@vue/test-utils';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  dashboardError,
+  dashboardMenus,
+  tabSurface,
+} from '../report-dashboard';
+import { createReportRuntime, type ReportRuntimePage } from '../report-runtime';
+import Toolbar from '../report-dashboard-toolbar.vue';
+
+vi.mock('vue-router', () => ({ useRouter: () => ({}) }));
+vi.mock('@vben/runtime/stores', () => ({
+  useAccessStore: () => ({ accessMenus: [] }),
+}));
+const board = {
+  theme: 'NIGHT' as const,
+  refreshSeconds: 30,
+  rotateSeconds: 5,
+  tabs: [
+    { title: '销售', componentIds: ['a'] },
+    { title: '经营', componentIds: ['b'] },
+  ],
+};
+const page: ReportRuntimePage = {
+  title: '分析',
+  background: {},
+  layout: 'GRID',
+  parameters: [],
+  dashboard: board,
+  components: ['a', 'b', 'shared'].map((id) => ({
+    id,
+    title: id,
+    type: 'TABLE',
+    columns: ['数量'],
+    position: { x: 0, y: 0, width: 4, height: 4 },
+  })),
+};
+describe('大屏展示边界', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+  it('只展示本页和共享组件，定时刷新也不请求不可见或无权组件', async () => {
+    expect(tabSurface(page, 1).components.map((c) => c.id)).toEqual([
+      'b',
+      'shared',
+    ]);
+    const query = vi.fn(async () => ({ rows: [], hasMore: false }));
+    const runtime = createReportRuntime(
+      {
+        ...page,
+        components: page.components.map((c) => ({
+          ...c,
+          outputRestricted: c.id === 'shared',
+        })),
+      },
+      query,
+    );
+    await runtime.refresh({});
+    query.mockClear();
+    await runtime.refreshVisible(new Set(['b', 'shared']));
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query).toHaveBeenCalledWith('b', {});
+    runtime.dispose();
+    await runtime.refreshVisible(new Set(['a']));
+    expect(query).toHaveBeenCalledTimes(1);
+  });
+  it('外链、附加参数和未登记的业务路径均不可作为菜单跳转', () => {
+    expect([
+      ...dashboardMenus([
+        { path: '/clob/V1/Customer' },
+        { path: '/clob/V1/Customer?q=1' },
+        { path: 'https://untrusted.invalid' },
+        { path: '/clob/V1/../secret' },
+      ]).keys(),
+    ]).toEqual(['/clob/V1/Customer']);
+  });
+  it('检查间隔及页签引用', () => {
+    expect(dashboardError(board, new Set(['a', 'b']))).toBe('');
+    expect(dashboardError(board, new Set(['b']))).toBeTruthy();
+    expect(
+      dashboardError({ ...board, refreshSeconds: 2 }, new Set(['a', 'b'])),
+    ).toBeTruthy();
+  });
+  it('轮播在进行查询、用户暂停和卸载后停止', async () => {
+    vi.useFakeTimers();
+    const wrapper = mount(Toolbar, {
+      props: { board, index: 0, busy: true, allowLinks: false },
+    });
+    vi.advanceTimersByTime(5000);
+    expect(wrapper.emitted('tab')).toBeUndefined();
+    await wrapper.setProps({ busy: false });
+    vi.advanceTimersByTime(30000);
+    expect(wrapper.emitted('tab')?.[0]).toEqual([1]);
+    expect(wrapper.emitted('refresh')).toHaveLength(1);
+    await wrapper.findAll('button').at(-1)!.trigger('click');
+    vi.advanceTimersByTime(30000);
+    expect(wrapper.emitted('refresh')).toHaveLength(1);
+    wrapper.unmount();
+  });
+});

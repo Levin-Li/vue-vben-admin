@@ -17,11 +17,12 @@ export function projectionOptions(dataset: ReportDataset, catalog: ReportSourceC
     const source = catalog.sources.find((item) => item.id === field.source);
     const meta = source?.fields.find((item) => item.id === field.name);
     if (!source || !meta || !field.fieldId) return [];
+    const numeric = field.analysis?.kind !== 'ABC' && (!!field.reduce || ['COUNT','UNIQUE','CALC'].includes(field.aggregation) || ['INTEGER','DECIMAL'].includes(field.formulaType ?? meta.type));
     const statistic = field.analysis ? analysisTitle(field.analysis) : field.reduce ? reducedLabel(field) : statistics[field.aggregation];
     const title = field.title || `${source.title} / ${meta.title}`;
     return [{ id: field.fieldId, label: statistic ? `${title}（${statistic}）` : title,
-      dimension: field.aggregation === 'NONE', numeric: !!field.reduce || ['COUNT','UNIQUE','CALC'].includes(field.aggregation) || ['INTEGER','DECIMAL'].includes(field.formulaType ?? meta.type),
-      metric: (!!field.reduce || ['COUNT','UNIQUE','CALC'].includes(field.aggregation) || ['INTEGER','DECIMAL'].includes(field.formulaType ?? meta.type)) && (!aggregated || field.aggregation !== 'NONE') }];
+      dimension: field.aggregation === 'NONE', numeric,
+      metric: numeric && (!aggregated || field.aggregation !== 'NONE') }];
   });
 }
 

@@ -1,3 +1,8 @@
+import type { ReportDataset } from './api/report-definition-management-service';
+import type { ReportExternalMetadata } from './api/report-data-source-service';
+import { reportDatasetCatalog } from './views/report-center/report-dataset-catalog';
+import { syncScopeConditions } from './views/report-center/report-scope-conditions';
+import { applyReportOperations } from './agent-report-operations';
 import type {
   ReportComponent,
   ReportDatasetField,
@@ -11,7 +16,6 @@ import {
   newReportDesign,
   validateReportDesign,
 } from './views/report-center/report-design';
-import { isExternalReportDataSource } from './views/report-center/report-source-kind';
 
 export const chartTypes = ['TABLE', 'BAR', 'LINE', 'PIE', 'METRIC'] as const;
 
@@ -20,6 +24,10 @@ export function planReport(
   args: Record<string, unknown>,
   catalog: ReportSourceCatalog,
   current?: ReportManagementInfo,
+  resources: {
+    metadata: Record<string, ReportExternalMetadata>;
+    imports: ReportDataset[];
+  } = { metadata: {}, imports: [] },
 ) {
   const name = String(args.name ?? current?.name ?? '').trim();
   if (!name || name.length > 128 || /[\r\n]/.test(name))
@@ -35,15 +43,44 @@ export function planReport(
     ? structuredClone(current.draft)
     : newReportDesign(name);
   if (args.name) design.title = name;
-  if (
-    design.datasets.some(
-      (d) => isExternalReportDataSource(d.dataSourceId) || d.sharedDatasetId,
-    )
-  )
-    throw new Error('仅支持内置数据源的独立草稿');
+  // 外部数据集按照各自授权目录校验，引用只能来自已核实的发布快照。
+  design.datasets.push(...structuredClone(resources.imports));
+  const catalogFor = (ds: ReportDataset) =>
+    reportDatasetCatalog(ds, catalog, resources.metadata);
   let component = design.components.find((c) => c.id === args.componentId);
   if (args.componentId && !component) throw new Error('没有对应的报表组件');
-  if (args.source) {
+  // 旧的便捷参数与复杂设计操作互斥，避免静默丢失其中一种输入。
+  let changes: string[] = [];
+  if (args.accept !== undefined && !args.operations)
+    throw new Error('局部接受需同时提供操作列表');
+  if (args.operations !== undefined) {
+    if (
+      Object.keys(args).some(
+        (key) =>
+          ![
+            'name',
+            'reportId',
+            'version',
+            'verifyComponent',
+            'operations',
+            'accept',
+            'asDataset',
+            'sharedId',
+            'sharedVersion',
+            'copyShared',
+            'connection',
+            'table',
+          ].includes(key),
+      )
+    )
+      throw new Error('复杂操作不能混用快捷参数');
+    changes = applyReportOperations(
+      design,
+      catalog,
+      args.operations,
+      args.accept,
+    );
+  } else if (args.source) {
     if (component || design.layoutRows?.length || design.layout !== 'GRID')
       throw new Error('添加图表需要普通网格布局且不能覆盖已有组件');
     const source = catalog.sources.find((s) => s.id === args.source);
@@ -59,10 +96,11 @@ export function planReport(
         if (
           !field ||
           !source.fields.some((f) => f.id === field) ||
-          !['AVG', 'COUNT', 'MAX', 'MIN', 'NONE', 'SUM'].includes(
+          !['UNIQUE', 'AVG', 'COUNT', 'MAX', 'MIN', 'NONE', 'SUM'].includes(
             aggregation,
           ) ||
-          (grain && grain !== 'DAY' && grain !== 'MONTH') ||
+          (grain &&
+            !['DAY', 'MONTH', 'YEAR', 'WEEK', 'QUARTER'].includes(grain)) ||
           (sort && sort !== 'ASC' && sort !== 'DESC') ||
           extra.length > 0
         )
@@ -71,7 +109,7 @@ export function planReport(
           source: source.id,
           name: field,
           aggregation: aggregation as ReportDatasetField['aggregation'],
-          ...(grain === 'DAY' || grain === 'MONTH' ? { grain } : {}),
+          ...(grain ? { grain: grain as ReportDatasetField['grain'] } : {}),
           ...(sort === 'ASC' || sort === 'DESC' ? { sort } : {}),
         };
       });
@@ -112,7 +150,9 @@ export function planReport(
     if (args.title) component.title = String(args.title).trim();
     if (args.width) component.position.width = Number(args.width);
   }
-  const issue = validateReportDesign(design, catalog)[0];
+  for (const ds of design.datasets)
+    if (!ds.sharedDatasetId) syncScopeConditions(ds, catalog);
+  const issue = validateReportDesign(design, catalog, catalogFor)[0];
   if (issue) throw new Error(issue);
   if (
     current &&
@@ -120,5 +160,5 @@ export function planReport(
     JSON.stringify(design) === JSON.stringify(current.draft)
   )
     throw new Error('没有需要保存的变化');
-  return { name, design, component };
+  return { name, design, component, changes };
 }

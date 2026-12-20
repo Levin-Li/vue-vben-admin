@@ -21,6 +21,7 @@ import { reportSharedDatasetService as sharedDatasets } from '../../api/report-s
 import { reportDataSourceService } from '../../api/report-data-source-service';
 import type { ReportDatabaseType } from '../../api/report-data-source-service';
 import type { SharedDatasetSummary } from '../../api/report-shared-dataset-service';
+import { bindReportEditor } from '../../agent-report-session';
 import ReportDesignEditor from '../report-center/report-design-editor.vue';
 import { newReportDesign, validateReportDesign } from '../report-center/report-design';
 import { reconcileSavedScopeConditions, syncScopeConditions } from '../report-center/report-scope-conditions';
@@ -48,7 +49,7 @@ const current = ref<ReportManagementInfo>();
 const unregisterViewBlocker = registerReportTenantViewBlocker(() => !!current.value);
 const catalog = ref<ReportSourceCatalog>({ sources: [], conditionSources: [], relations: [] });
 const design = ref<ReportPageDesign>(newReportDesign('新报表'));
-const designEditor = ref<{ isEditing?:()=>boolean; prepareSharedSource: (dataset: ReportDataset) => Promise<boolean>; openSimulator: (owner?: unknown) => void; openDesignPreview: () => void; catalogFor: (dataset?: ReportDataset) => ReportSourceCatalog }>();
+const designEditor = ref<{ selectedComponentId?:()=>string|undefined; isEditing?:()=>boolean; prepareSharedSource: (dataset: ReportDataset) => Promise<boolean>; openSimulator: (owner?: unknown) => void; openDesignPreview: () => void; catalogFor: (dataset?: ReportDataset) => ReportSourceCatalog }>();
 const loading = ref(false);
 const saving = ref(false);
 const readonly = ref(true);
@@ -476,6 +477,24 @@ function confirmLeave() {
     content: '离开后，本次尚未保存的报表设计将丢失。', okText: '放弃修改', cancelText: '继续编辑',
     onOk: () => resolve(true), onCancel: () => resolve(false) }));
 }
+// 助手仅能替换当前可编辑的画布副本。沿用设计器撤销历史和人工保存入口。
+const unbindEditor=bindReportEditor({
+  current:()=>{
+    const draft=current.value;
+    if(inactive||!draft||draft.reportId!==reportId.value)return;
+    return {id:draft.reportId,version:draft.definitionVersion,lock:draft.optimisticLock,
+      selectedComponentId:designEditor.value?.selectedComponentId?.(),
+      revision:JSON.stringify([context.value,generation,lease?.id]),design:design.value,
+      editable:canChangeHistory.value&&lease?.reportId===draft.reportId&&
+        (lease.tenantId||'')===tenantId.value&&loadedContext===context.value};
+  },
+  replace(next){
+    remember(JSON.stringify(design.value));
+    design.value=next;
+    remember(JSON.stringify(next));
+  },
+});
+onBeforeUnmount(unbindEditor);
 onBeforeRouteLeave(confirmLeave);
 onBeforeRouteUpdate((to, from) => to.query.reportId === from.query.reportId && to.query.tenantId === from.query.tenantId ? true : confirmLeave());
 watch(()=>canChangeHistory.value ? JSON.stringify(design.value) : undefined,snapshot=>{if(snapshot) remember(snapshot);},{flush:'post'});

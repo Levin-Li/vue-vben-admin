@@ -82,6 +82,7 @@ const entries = ref(
       labels: Object.fromEntries(
         (c.outputFieldIds ?? []).map((id, i) => [id, c.columns[i]!]),
       ),
+      sheet: !!c.sheet,
       graph: ['BAR', 'LINE', 'PIE'].includes(c.type),
       decoration: c.type === 'DECORATION',
     };
@@ -270,7 +271,7 @@ async function generate() {
     validate(template.value);
     if (!selected.value.length) throw Error('请选择需要打印的组件');
     if (selected.value.some((e) => !validColumns(e.options)))
-      throw Error('列宽应在 36 至 480 像素之间');
+      throw Error('请检查分组列是否可打印，列宽应在 36 至 480 像素之间');
     const parts: SourceData[] = [];
 
     let count = 0,
@@ -592,6 +593,7 @@ async function output(pdf: boolean) {
                 :labels="e.labels"
                 :options="e.options"
                 :graph="e.graph"
+                :sheet="e.sheet"
               />
             </details>
           </div>

@@ -4,9 +4,10 @@ export const functions: Record<string,string> = {
   BASE:'当前字段值',FIELD:'其他字段',NUMBER:'数字',TEXT:'文本',
   ADD:'加 +',SUB:'减 −',MUL:'乘 ×',DIV:'除 ÷',ROUND:'四舍五入',ABS:'绝对值',CONCAT:'拼接',SUBSTR:'截取',
   DAYS:'日期差（天）',NULLIF:'相等时返回空',COALESCE:'第一个非空值',
+  MEDIAN:'中位数',PERCENTILE:'连续分位数',WEIGHTED_AVG:'加权平均',STDDEV_POP:'总体标准差',VAR_POP:'总体方差',
   SUM:'求和',AVG:'平均值',COUNT:'计数',UNIQUE:'去重计数',MIN:'最小值',MAX:'最大值',
 };
-export const aggregates = ['SUM','AVG','COUNT','UNIQUE','MIN','MAX'];
+export const aggregates = ['MEDIAN','PERCENTILE','WEIGHTED_AVG','STDDEV_POP','VAR_POP','SUM','AVG','COUNT','UNIQUE','MIN','MAX'];
 export const periods: Record<string,string> = {
   TODAY:'今天',YESTERDAY:'昨天',WEEK:'本周',LAST_WEEK:'上周',MONTH:'本月',LAST_MONTH:'上月',YEAR:'今年',RECENT:'最近 N 天',
 };
@@ -32,12 +33,17 @@ export function formulaInfo(root: ReportFormula, fields: ReportSourceField[], ba
       return simple(op==='TEXT'?'STRING':'DECIMAL',op==='TEXT' ? JSON.stringify(node.value) : node.value);
     }
     const aggregate = aggregates.includes(op);
-    const count = aggregate || op==='ABS' ? 1 : op==='SUBSTR' ? 3 : 2;
+    const count = op==='PERCENTILE'||op==='WEIGHTED_AVG'?2:aggregate || op==='ABS' ? 1 : op==='SUBSTR' ? 3 : 2;
     if (!Object.hasOwn(functions,op) || args.length!==count) throw new Error('公式操作或参数数量无效');
     const children = args.map(item=>visit(item,depth+1));
     const a=children[0]!, b=children[1] ?? a;
     const label = functions[op]+'('+children.map(c=>c.label).join('，')+')';
     if (aggregate) {
+      // 分位点必须是受控常量。权重仅能选择同一授权目录内的数值字段。
+      if(op==='PERCENTILE'&&(args[1]?.op!=='NUMBER'||!/^(?:0(?:[.][0-9]{1,8})?|1(?:[.]0{1,8})?)$/.test(args[1]?.value??'')))
+        throw new Error('分位点请填写 0 到 1 之间的数字，最多八位小数');
+      if(op==='WEIGHTED_AVG'&&(!['FIELD','BASE'].includes(args[0]!.op)||args[1]?.op!=='FIELD'||b.type!=='DECIMAL'))
+        throw new Error('加权平均请选择数值字段和数值权重字段');
       if (!a.row || a.aggregate || (!['UNIQUE','COUNT'].includes(op) && a.type!=='DECIMAL')) throw new Error('汇总函数需要合适的明细字段，不能重复汇总');
       return { type:'DECIMAL',row:false,aggregate:true,label };
     }

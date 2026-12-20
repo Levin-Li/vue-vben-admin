@@ -905,3 +905,18 @@ it('手动查询只在应用时提交完整筛选，离开页面丢弃待执行�
   expect(query).toHaveBeenLastCalledWith('two',{key:'华东'});
   wrapper.unmount();
 });
+
+// 从正式查看入口进入 Excel 导出，工作簿构造器收到授权后的合并区域。
+it('自由格式普通导出保留表头及文本精度',async()=>{
+  excel.build.mockClear();excel.download.mockClear();
+  const item:ReportRuntimePage={...page,parameters:[],components:[{...page.components[0]!,outputFieldIds:['field-0'],
+    sheet:[[{id:'h',kind:'TEXT',text:'收入',style:'TITLE',span:2}],[{id:'a',kind:'FIELD',field:'field-0',style:'VALUE',span:2}]]}]};
+  const file={title:'报表',columns:['名称'],rows:[['1000000000000000.33']],outputFieldIds:['field-0'],hasMore:false};
+  const wrapper=mount(ReportRuntimeView,{props:{page:item,query:async()=>file,exportComponent:async()=>file,contextKey:'test'},global:{stubs}});
+  await flushPromises();
+  await wrapper.findAll('button').find(b=>b.attributes('title')==='导出')!.trigger('click');
+  await wrapper.get('[data-export-confirm]').trigger('click');
+  await flushPromises();
+  expect(excel.build.mock.calls.at(-1)?.[0]).toMatchObject({headerRows:[['收入',''],['1000000000000000.33','']],headerMerges:[{r:0,c:0,cols:2,rows:1},{r:1,c:0,cols:2,rows:1}]});
+  wrapper.unmount();
+});

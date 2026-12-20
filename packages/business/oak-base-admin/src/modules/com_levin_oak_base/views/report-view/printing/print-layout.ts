@@ -270,7 +270,7 @@ export function paginate(parts: Part[], t: PrintTemplate, v: Values): Sheet[] {
           const index = columns[k]!;
           let cell = cells[index] ?? { text: '' };
           let span = 1;
-          if (header) {
+          if (header || cell.span != null) {
             let anchor = index;
             while (anchor > 0 && cells[anchor]?.span === 0) anchor--;
             const owner = cells[anchor];
@@ -304,8 +304,8 @@ export function paginate(parts: Part[], t: PrintTemplate, v: Values): Sheet[] {
             depth: cell.depth,
             lines,
             size,
-            bold: header,
-            grid: true,
+            bold: header || !!cell.paint?.bold,
+            grid: !part.overlay,
             align: header ? 'center' : 'left',
             paint: header ? { background: '#e5ebf3' } : cell.paint,
           });
@@ -356,7 +356,12 @@ export function paginate(parts: Part[], t: PrintTemplate, v: Values): Sheet[] {
         });
         cy += line + 7;
       }
+      const breaks = new Set(part.breaks);
       for (let i = 0; i < part.rows.length; i++) {
+        if (i && breaks.has(i)) {
+          next();
+          repeat();
+        }
         const r = row(part.rows[i]!, false);
         const pair = part.totals?.[i + 1]
           ? row(part.rows[i + 1]!, false).dy
@@ -383,7 +388,7 @@ export function paginate(parts: Part[], t: PrintTemplate, v: Values): Sheet[] {
               y: cy,
               h: dy,
               lines: entry.lines!.slice(from, from + take),
-              bold: !!part.totals?.[i],
+              bold: entry.bold || !!part.totals?.[i],
             });
           cy += dy;
           from += take;

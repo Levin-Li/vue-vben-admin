@@ -137,3 +137,9 @@ ReportDesignValidator 校验设计 JSON，ReportRuntimeProjection 和 ReportData
 ## 容器断点与真实数据模拟
 
 ReportDesignValidator 校验 aspectRatio 和 breakpoints，ReportDatasetRuntime 与 ReportRuntimeProjection 对预览、运行返回对应字段。report-container.ts 监听布局宽度及 1rem，report-card-size.css 提供共享的一屏尺寸规则。ReportRuntimeView 复用现有查询、取消和筛选，关闭模拟先移回节点再释放 iframe。页面级筛选控件在切换所属窗口时重建，避免弹层残留。通过 rem-layout.spec.ts 和 interface-scale.spec.ts 可核对断点布局、长表滚动及区间保持。
+
+## 复杂统计和设计操作
+
+ReportAnalysis 使用数据库窗口计算 MOVING_SUM 和 RUNNING_SHARE。ReportFormula 处理 MEDIAN、PERCENTILE、STDDEV_POP、VAR_POP、WEIGHTED_AVG。报表组件通过 plotMode 和 sheet 传递系列形式与区域，ReportSheet 在服务端验证并按授权重写绑定。ReportRuntimePage.Component 保留旧构造签名。没有新增数据库表。
+
+助手操作由 agent-report-operations 按目标和属性白名单作用于副本。agent-report-session 对照打开时快照，agent-report-verify 调用已有工作预览。目录只给摘要，复杂字段值不全量回传。自由格式合并和计算由 report-sheet 共享。当前没有通用跨源联算、跨区域单元格或自动对账。

@@ -125,3 +125,34 @@ describe('钻取和联动', () => {
     expect(runtime.state.components.detail?.result?.rows).toEqual([['华南']]);
   });
 });
+
+it('明细可继续钻取，拒绝循环，逐级返回并恢复独立筛选', async () => {
+  const page = design();
+  page.components[1]!.interactions = [
+    { fieldId: 'child', key: 'zone', target: 'other', mode: 'DRILL' },
+  ];
+  page.components[2]!.interactions = [
+    { fieldId: 'child', key: 'area', target: 'detail', mode: 'DRILL' },
+  ];
+  const runtime = createReportRuntime(page, async (id) =>
+    id === 'source'
+      ? source
+      : { ...empty, rows: [['下级']], outputFieldIds: ['child'] },
+  );
+  await runtime.refresh({});
+  await runtime.changeLocalParameter('other', 'zone', '初始');
+  expect(runtime.interact('source', source.rows[0]!)).toBe(true);
+  await flushPromises();
+  expect(runtime.interact('detail', ['下级'])).toBe(true);
+  await flushPromises();
+  expect(runtime.state.history).toHaveLength(1);
+  expect(runtime.state.localParameters.detail?.area).toBe('华东');
+  expect(runtime.state.localParameters.other?.zone).toBe('下级');
+  expect(runtime.interact('other', ['循环'])).toBe(false);
+  await runtime.previousLevel();
+  expect(runtime.state.linked?.detail).toBe('detail');
+  expect(runtime.state.localParameters.other?.zone).toBe('华东');
+  await runtime.clearLinks();
+  expect(runtime.state.localParameters.other?.zone).toBe('初始');
+  expect(runtime.state.localParameters.detail?.area).toBeUndefined();
+});
