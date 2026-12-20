@@ -264404,6 +264404,34 @@
       }
     }
   }, {
+    "id" : "5d97fb7a-3a92-3aa1-a5d0-5438bacdffda",
+    "operation" : "com.levin.oak.base:专家数据-服务插件::新增",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ServicePlugin/previewCreateApproval" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "47438a0d-eb7e-31f5-8d65-2ba2b692b0a9",
+    "operation" : "com.levin.oak.base:专家数据-服务插件::更新",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ServicePlugin/previewUpdateApproval" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
     "id" : "98f5a77f-91b7-3b3c-b63a-aa1f23b4f919",
     "operation" : "com.levin.oak.base:专家数据-服务插件::查询列表",
     "methods" : [ "GET" ],
@@ -264538,6 +264566,20 @@
     },
     "nodes" : { }
   }, {
+    "id" : "de22be98-cd60-3c90-91b5-0af28dccd895",
+    "operation" : "com.levin.oak.base:系统数据-服务插件设置::查看详情",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ServicePluginSetting/checkConnectivity" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
     "id" : "1d073a3e-78c3-39a4-911f-297f484dab36",
     "operation" : "com.levin.oak.base:系统数据-服务插件设置::清除缓存",
     "methods" : [ "GET" ],
@@ -264598,6 +264640,34 @@
     "operation" : "com.levin.oak.base:系统数据-服务插件设置::保护已有电子合同密钥",
     "methods" : [ "POST" ],
     "pathPatterns" : [ "/com.levin.oak.base/V1/api/ServicePluginSetting/migrateEsignSecrets" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "e1bcb65e-9926-3e7e-99be-a29fcafbe7b2",
+    "operation" : "com.levin.oak.base:系统数据-服务插件设置::新增",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ServicePluginSetting/previewCreateApproval" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "1bc90ad8-5867-36de-9cdd-2104aa631c85",
+    "operation" : "com.levin.oak.base:系统数据-服务插件设置::更新",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/ServicePluginSetting/previewUpdateApproval" ],
     "restricted" : false,
     "groups" : [ ],
     "requestRoots" : [ ],
@@ -377478,6 +377548,20 @@
     "operation" : "com.levin.oak.base:平台数据-工作流定义::新增",
     "methods" : [ "POST" ],
     "pathPatterns" : [ "/com.levin.oak.base/V1/api/WorkflowDefinition/createBound" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "13df12a3-7bcc-3283-ad32-b9a579f85479",
+    "operation" : "com.levin.oak.base:平台数据-工作流定义::新增",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/WorkflowDefinition/createPluginApproval" ],
     "restricted" : false,
     "groups" : [ ],
     "requestRoots" : [ ],

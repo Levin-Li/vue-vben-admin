@@ -4,6 +4,8 @@
 
 [AI 助手业务指南](docs/ai-agent-business.md#通过助手配置服务插件)说明服务插件的目录查询、范围选择和表单保存。
 
+[复杂报表对话示例](docs/ai-agent-business.md#复杂报表对话示例)
+
 [域名与验证码插件指南](src/modules/com_levin_oak_base/help-content/domain-provider-guide.md)说明免费域名标识、供应商申请条件和已有域名的解析管理。
 
 [系统使用手册](src/modules/com_levin_oak_base/help-content/system-user-manual.md)包含租户自定义菜单的复制新增操作及权限说明。

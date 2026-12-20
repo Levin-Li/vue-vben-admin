@@ -1,5 +1,8 @@
 # 后台前端模块发布说明
 
+[AI 助手、工作流与复杂报表发布记录](releases/20261221-ai-workflow-reports.md)
+
+
 [2026-12-20 Web Agent 权限管理发布记录](releases/20261220-agent-authorization.md)记录配套版本及验证范围。
 
 [2026-12-11 界面设置范围和偏好加载发布记录](releases/20261211-ui-setting-scope.md)说明发布包、验证和限制。

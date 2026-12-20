@@ -30,6 +30,9 @@
 
 [2026-12-18 管理端 6.1.1 增量发布](docs/releases/20261218-611.md)记录本批构件、验证及范围。
 
+
+[AI 助手、工作流与复杂报表发布记录](docs/releases/20261221-ai-workflow-reports.md)
+
 [伙伴入口与 CRUD 发布记录](docs/releases/20261213-party-tenant-crud.md)说明本批范围及验证。
 
 [查询标签冒号修复发布记录](docs/releases/20261208-query-label-no-colon.md)说明本批范围与验证。
