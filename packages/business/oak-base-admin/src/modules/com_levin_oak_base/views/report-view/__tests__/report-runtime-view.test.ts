@@ -911,7 +911,7 @@ it('自由格式普通导出保留表头及文本精度',async()=>{
   excel.build.mockClear();excel.download.mockClear();
   const item:ReportRuntimePage={...page,parameters:[],components:[{...page.components[0]!,outputFieldIds:['field-0'],
     sheet:[[{id:'h',kind:'TEXT',text:'收入',style:'TITLE',span:2}],[{id:'a',kind:'FIELD',field:'field-0',style:'VALUE',span:2}]]}]};
-  const file={title:'报表',columns:['名称'],rows:[['1000000000000000.33']],outputFieldIds:['field-0'],hasMore:false};
+  const file={title:'报表',columns:['名称'],formats:[{kind:'PLAIN' as const}],rows:[['1000000000000000.33']],outputFieldIds:['field-0'],hasMore:false};
   const wrapper=mount(ReportRuntimeView,{props:{page:item,query:async()=>file,exportComponent:async()=>file,contextKey:'test'},global:{stubs}});
   await flushPromises();
   await wrapper.findAll('button').find(b=>b.attributes('title')==='导出')!.trigger('click');

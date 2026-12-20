@@ -13,7 +13,8 @@ import {
 const table = (id: string) => ({
   id,
   title: id,
-  type: 'TABLE',
+  type: 'TABLE' as const,
+  position: { x: 0, y: 0, width: 12, height: 4 },
   dataset: id,
   columns: ['地区', '月份', '金额'],
   outputFieldIds: ['c0', 'c1', 'c2'],
