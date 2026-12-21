@@ -1,0 +1,1073 @@
+[
+  {
+    "create": {
+      "name": "集团经营",
+      "operations": [
+        {
+          "dataset": "summary",
+          "set": {
+            "fields": [
+              {
+                "fieldId": "g",
+                "source": "facts",
+                "name": "pay_time",
+                "aggregation": "NONE",
+                "grain": "YEAR",
+                "sort": "ASC"
+              },
+              {
+                "fieldId": "m1",
+                "source": "facts",
+                "name": "amount",
+                "aggregation": "SUM"
+              },
+              {
+                "fieldId": "m2",
+                "source": "facts",
+                "name": "amount",
+                "aggregation": "SUM",
+                "analysis": {
+                  "kind": "YOY",
+                  "mode": "GROWTH",
+                  "orderId": "g"
+                }
+              }
+            ],
+            "filters": []
+          }
+        },
+        {
+          "component": "main",
+          "set": {
+            "title": "集团经营",
+            "type": "BAR",
+            "plotMode": "DUAL",
+            "dataset": "summary"
+          }
+        },
+        {
+          "component": "detail",
+          "set": {
+            "title": "核对表",
+            "type": "TABLE",
+            "dataset": "summary"
+          }
+        }
+      ]
+    },
+    "edits": [
+      [
+        {
+          "component": "main",
+          "set": {
+            "title": "集团经营分析"
+          }
+        }
+      ],
+      [
+        {
+          "component": "detail",
+          "set": {
+            "title": "集团经营核对"
+          }
+        }
+      ],
+      [
+        {
+          "component": "main",
+          "set": {
+            "titleFontScale": 1.25
+          }
+        }
+      ]
+    ]
+  },
+  {
+    "create": {
+      "name": "销售排名",
+      "operations": [
+        {
+          "dataset": "summary",
+          "set": {
+            "fields": [
+              {
+                "fieldId": "g",
+                "source": "facts",
+                "name": "pay_app_name",
+                "aggregation": "NONE"
+              },
+              {
+                "fieldId": "m1",
+                "source": "facts",
+                "name": "amount",
+                "aggregation": "SUM"
+              },
+              {
+                "fieldId": "m2",
+                "source": "facts",
+                "name": "amount",
+                "aggregation": "SUM",
+                "analysis": {
+                  "kind": "DENSE_RANK",
+                  "direction": "DESC"
+                }
+              }
+            ],
+            "filters": [
+              {
+                "source": "facts",
+                "name": "pay_time",
+                "operator": "GE",
+                "literal": "2026-01-01T00:00:00"
+              }
+            ]
+          }
+        },
+        {
+          "component": "main",
+          "set": {
+            "title": "销售排名",
+            "type": "BAR",
+            "plotMode": "HORIZONTAL",
+            "dataset": "summary"
+          }
+        },
+        {
+          "component": "detail",
+          "set": {
+            "title": "核对表",
+            "type": "TABLE",
+            "dataset": "summary"
+          }
+        }
+      ]
+    },
+    "edits": [
+      [
+        {
+          "component": "main",
+          "set": {
+            "title": "销售排名分析"
+          }
+        }
+      ],
+      [
+        {
+          "component": "detail",
+          "set": {
+            "title": "销售排名核对"
+          }
+        }
+      ],
+      [
+        {
+          "component": "main",
+          "set": {
+            "titleFontScale": 1.25
+          }
+        }
+      ]
+    ]
+  },
+  {
+    "create": {
+      "name": "客户价值",
+      "operations": [
+        {
+          "dataset": "summary",
+          "set": {
+            "fields": [
+              {
+                "fieldId": "g",
+                "source": "facts",
+                "name": "title",
+                "aggregation": "NONE"
+              },
+              {
+                "fieldId": "m1",
+                "source": "facts",
+                "name": "owner_id",
+                "aggregation": "UNIQUE"
+              },
+              {
+                "fieldId": "m2",
+                "source": "facts",
+                "name": "amount",
+                "aggregation": "SUM"
+              },
+              {
+                "fieldId": "m3",
+                "source": "facts",
+                "name": "refund_amount",
+                "aggregation": "SUM"
+              }
+            ],
+            "filters": [
+              {
+                "source": "facts",
+                "name": "pay_time",
+                "operator": "GE",
+                "literal": "2026-01-01T00:00:00"
+              },
+              {
+                "source": "facts",
+                "name": "amount",
+                "operator": "GT",
+                "literal": "0"
+              }
+            ]
+          }
+        },
+        {
+          "component": "main",
+          "set": {
+            "title": "客户价值",
+            "type": "TABLE",
+            "dataset": "summary"
+          }
+        },
+        {
+          "component": "detail",
+          "set": {
+            "title": "核对表",
+            "type": "TABLE",
+            "dataset": "summary"
+          }
+        }
+      ]
+    },
+    "edits": [
+      [
+        {
+          "component": "main",
+          "set": {
+            "title": "客户价值分析"
+          }
+        }
+      ],
+      [
+        {
+          "component": "detail",
+          "set": {
+            "title": "客户价值核对"
+          }
+        }
+      ],
+      [
+        {
+          "component": "main",
+          "set": {
+            "titleFontScale": 1.25
+          }
+        }
+      ]
+    ]
+  },
+  {
+    "create": {
+      "name": "订单利润",
+      "operations": [
+        {
+          "dataset": "summary",
+          "set": {
+            "fields": [
+              {
+                "fieldId": "g",
+                "source": "facts",
+                "name": "biz_order_no",
+                "aggregation": "NONE"
+              },
+              {
+                "fieldId": "m1",
+                "source": "facts",
+                "name": "amount",
+                "aggregation": "SUM",
+                "formulaType": "DECIMAL",
+                "formula": {
+                  "op": "SUB",
+                  "args": [
+                    {
+                      "op": "SUB",
+                      "args": [
+                        {
+                          "op": "BASE"
+                        },
+                        {
+                          "op": "FIELD",
+                          "name": "refund_amount"
+                        }
+                      ]
+                    },
+                    {
+                      "op": "FIELD",
+                      "name": "product_price"
+                    }
+                  ]
+                }
+              }
+            ],
+            "filters": [
+              {
+                "source": "facts",
+                "name": "pay_time",
+                "operator": "GE",
+                "literal": "2026-01-01T00:00:00"
+              }
+            ]
+          }
+        },
+        {
+          "component": "main",
+          "set": {
+            "title": "订单利润",
+            "type": "BAR",
+            "plotMode": "WATERFALL",
+            "dataset": "summary"
+          }
+        },
+        {
+          "component": "detail",
+          "set": {
+            "title": "核对表",
+            "type": "TABLE",
+            "dataset": "summary"
+          }
+        }
+      ]
+    },
+    "edits": [
+      [
+        {
+          "component": "main",
+          "set": {
+            "title": "订单利润分析"
+          }
+        }
+      ],
+      [
+        {
+          "component": "detail",
+          "set": {
+            "title": "订单利润核对"
+          }
+        }
+      ],
+      [
+        {
+          "component": "main",
+          "set": {
+            "titleFontScale": 1.25
+          }
+        }
+      ]
+    ]
+  },
+  {
+    "create": {
+      "name": "财务利润",
+      "operations": [
+        {
+          "dataset": "summary",
+          "set": {
+            "fields": [
+              {
+                "fieldId": "g",
+                "source": "facts",
+                "name": "title",
+                "aggregation": "NONE"
+              },
+              {
+                "fieldId": "m1",
+                "source": "facts",
+                "name": "amount",
+                "aggregation": "SUM"
+              },
+              {
+                "fieldId": "m2",
+                "source": "facts",
+                "name": "product_price",
+                "aggregation": "SUM"
+              },
+              {
+                "fieldId": "m3",
+                "source": "facts",
+                "name": "amount",
+                "aggregation": "SUM",
+                "formulaType": "DECIMAL",
+                "formula": {
+                  "op": "SUB",
+                  "args": [
+                    {
+                      "op": "BASE"
+                    },
+                    {
+                      "op": "FIELD",
+                      "name": "product_price"
+                    }
+                  ]
+                }
+              }
+            ],
+            "filters": [
+              {
+                "source": "facts",
+                "name": "pay_time",
+                "operator": "GE",
+                "literal": "2026-01-01T00:00:00"
+              }
+            ]
+          }
+        },
+        {
+          "component": "main",
+          "set": {
+            "title": "财务利润",
+            "type": "TABLE",
+            "dataset": "summary"
+          }
+        },
+        {
+          "component": "detail",
+          "set": {
+            "title": "核对表",
+            "type": "TABLE",
+            "dataset": "summary"
+          }
+        }
+      ]
+    },
+    "edits": [
+      [
+        {
+          "component": "main",
+          "set": {
+            "title": "财务利润分析"
+          }
+        }
+      ],
+      [
+        {
+          "component": "detail",
+          "set": {
+            "title": "财务利润核对"
+          }
+        }
+      ],
+      [
+        {
+          "component": "main",
+          "set": {
+            "titleFontScale": 1.25
+          }
+        }
+      ]
+    ]
+  },
+  {
+    "create": {
+      "name": "年度预算",
+      "operations": [
+        {
+          "dataset": "summary",
+          "set": {
+            "fields": [
+              {
+                "fieldId": "g",
+                "source": "facts",
+                "name": "pay_time",
+                "aggregation": "NONE",
+                "grain": "MONTH",
+                "sort": "ASC"
+              },
+              {
+                "fieldId": "m1",
+                "source": "facts",
+                "name": "discount_amount",
+                "aggregation": "SUM"
+              },
+              {
+                "fieldId": "m2",
+                "source": "facts",
+                "name": "amount",
+                "aggregation": "SUM"
+              },
+              {
+                "fieldId": "m3",
+                "source": "facts",
+                "name": "amount",
+                "aggregation": "SUM",
+                "analysis": {
+                  "kind": "RUNNING",
+                  "orderId": "g"
+                }
+              }
+            ],
+            "filters": [
+              {
+                "source": "facts",
+                "name": "pay_time",
+                "operator": "GE",
+                "literal": "2026-01-01T00:00:00"
+              }
+            ]
+          }
+        },
+        {
+          "component": "main",
+          "set": {
+            "title": "年度预算",
+            "type": "LINE",
+            "plotMode": "AREA",
+            "dataset": "summary"
+          }
+        },
+        {
+          "component": "detail",
+          "set": {
+            "title": "核对表",
+            "type": "TABLE",
+            "dataset": "summary"
+          }
+        }
+      ]
+    },
+    "edits": [
+      [
+        {
+          "component": "main",
+          "set": {
+            "title": "年度预算分析"
+          }
+        }
+      ],
+      [
+        {
+          "component": "detail",
+          "set": {
+            "title": "年度预算核对"
+          }
+        }
+      ],
+      [
+        {
+          "component": "main",
+          "set": {
+            "titleFontScale": 1.25
+          }
+        }
+      ]
+    ]
+  },
+  {
+    "create": {
+      "name": "账龄",
+      "operations": [
+        {
+          "dataset": "summary",
+          "set": {
+            "fields": [
+              {
+                "fieldId": "g",
+                "source": "facts",
+                "name": "pay_callback_retries",
+                "aggregation": "NONE",
+                "sort": "ASC"
+              },
+              {
+                "fieldId": "m1",
+                "source": "facts",
+                "name": "amount",
+                "aggregation": "SUM"
+              }
+            ],
+            "filters": [
+              {
+                "source": "facts",
+                "name": "pay_time",
+                "operator": "GE",
+                "literal": "2026-01-01T00:00:00"
+              },
+              {
+                "source": "facts",
+                "name": "pay_callback_retries",
+                "operator": "GT",
+                "literal": "30"
+              }
+            ]
+          }
+        },
+        {
+          "component": "main",
+          "set": {
+            "title": "账龄",
+            "type": "TABLE",
+            "dataset": "summary"
+          }
+        },
+        {
+          "component": "detail",
+          "set": {
+            "title": "核对表",
+            "type": "TABLE",
+            "dataset": "summary"
+          }
+        }
+      ]
+    },
+    "edits": [
+      [
+        {
+          "component": "main",
+          "set": {
+            "title": "账龄分析"
+          }
+        }
+      ],
+      [
+        {
+          "component": "detail",
+          "set": {
+            "title": "账龄核对"
+          }
+        }
+      ],
+      [
+        {
+          "component": "main",
+          "set": {
+            "titleFontScale": 1.25
+          }
+        }
+      ]
+    ]
+  },
+  {
+    "create": {
+      "name": "月度库存净变动及期末余额",
+      "operations": [
+        {
+          "dataset": "summary",
+          "set": {
+            "fields": [
+              {
+                "fieldId": "g",
+                "source": "facts",
+                "name": "pay_time",
+                "aggregation": "NONE",
+                "grain": "MONTH",
+                "sort": "ASC"
+              },
+              {
+                "fieldId": "m1",
+                "source": "facts",
+                "name": "product_cnt",
+                "aggregation": "SUM"
+              },
+              {
+                "fieldId": "m2",
+                "source": "facts",
+                "name": "product_cnt",
+                "aggregation": "SUM",
+                "analysis": {
+                  "kind": "RUNNING",
+                  "orderId": "g"
+                }
+              }
+            ],
+            "filters": [
+              {
+                "source": "facts",
+                "name": "pay_time",
+                "operator": "GE",
+                "literal": "2026-01-01T00:00:00"
+              }
+            ]
+          }
+        },
+        {
+          "component": "main",
+          "set": {
+            "title": "月度库存净变动及期末余额",
+            "type": "LINE",
+            "dataset": "summary"
+          }
+        },
+        {
+          "component": "detail",
+          "set": {
+            "title": "核对表",
+            "type": "TABLE",
+            "dataset": "summary"
+          }
+        }
+      ]
+    },
+    "edits": [
+      [
+        {
+          "component": "main",
+          "set": {
+            "title": "月度库存净变动及期末余额分析"
+          }
+        }
+      ],
+      [
+        {
+          "component": "detail",
+          "set": {
+            "title": "月度库存净变动及期末余额核对"
+          }
+        }
+      ],
+      [
+        {
+          "component": "main",
+          "set": {
+            "titleFontScale": 1.25
+          }
+        }
+      ]
+    ]
+  },
+  {
+    "create": {
+      "name": "复购客户留存报表",
+      "operations": [
+        {
+          "dataset": "summary",
+          "set": {
+            "fields": [
+              {
+                "fieldId": "g",
+                "source": "facts",
+                "name": "owner_id",
+                "aggregation": "NONE"
+              },
+              {
+                "fieldId": "m1",
+                "source": "facts",
+                "name": "biz_order_no",
+                "aggregation": "UNIQUE"
+              }
+            ],
+            "filters": [
+              {
+                "source": "facts",
+                "name": "pay_time",
+                "operator": "GE",
+                "literal": "2026-01-01T00:00:00"
+              }
+            ],
+            "having": [
+              {
+                "fieldId": "m1",
+                "operator": "GE",
+                "literal": "2"
+              }
+            ]
+          }
+        },
+        {
+          "component": "main",
+          "set": {
+            "title": "复购客户留存报表",
+            "type": "TABLE",
+            "dataset": "summary"
+          }
+        },
+        {
+          "component": "detail",
+          "set": {
+            "title": "核对表",
+            "type": "TABLE",
+            "dataset": "summary"
+          }
+        }
+      ]
+    },
+    "edits": [
+      [
+        {
+          "component": "main",
+          "set": {
+            "title": "复购客户留存报表分析"
+          }
+        }
+      ],
+      [
+        {
+          "component": "detail",
+          "set": {
+            "title": "复购客户留存报表核对"
+          }
+        }
+      ],
+      [
+        {
+          "component": "main",
+          "set": {
+            "titleFontScale": 1.25
+          }
+        }
+      ]
+    ]
+  },
+  {
+    "create": {
+      "name": "流程效率",
+      "operations": [
+        {
+          "dataset": "summary",
+          "set": {
+            "fields": [
+              {
+                "fieldId": "g",
+                "source": "facts",
+                "name": "title",
+                "aggregation": "NONE"
+              },
+              {
+                "fieldId": "m1",
+                "source": "facts",
+                "name": "pay_callback_retries",
+                "aggregation": "AVG"
+              },
+              {
+                "fieldId": "m2",
+                "source": "facts",
+                "name": "pay_callback_retries",
+                "aggregation": "CALC",
+                "formulaType": "DECIMAL",
+                "formula": {
+                  "op": "STDDEV_POP",
+                  "args": [
+                    {
+                      "op": "BASE"
+                    }
+                  ]
+                }
+              }
+            ],
+            "filters": [
+              {
+                "source": "facts",
+                "name": "pay_time",
+                "operator": "GE",
+                "literal": "2026-01-01T00:00:00"
+              }
+            ]
+          }
+        },
+        {
+          "component": "main",
+          "set": {
+            "title": "流程效率",
+            "type": "TABLE",
+            "dataset": "summary"
+          }
+        },
+        {
+          "component": "detail",
+          "set": {
+            "title": "核对表",
+            "type": "TABLE",
+            "dataset": "summary"
+          }
+        }
+      ]
+    },
+    "edits": [
+      [
+        {
+          "component": "main",
+          "set": {
+            "title": "流程效率分析"
+          }
+        }
+      ],
+      [
+        {
+          "component": "detail",
+          "set": {
+            "title": "流程效率核对"
+          }
+        }
+      ],
+      [
+        {
+          "component": "main",
+          "set": {
+            "titleFontScale": 1.25
+          }
+        }
+      ]
+    ]
+  },
+  {
+    "create": {
+      "name": "区域金额与退款驾驶舱",
+      "operations": [
+        {
+          "dataset": "summary",
+          "set": {
+            "fields": [
+              {
+                "fieldId": "g",
+                "source": "facts",
+                "name": "title",
+                "aggregation": "NONE"
+              },
+              {
+                "fieldId": "m1",
+                "source": "facts",
+                "name": "amount",
+                "aggregation": "SUM"
+              },
+              {
+                "fieldId": "m2",
+                "source": "facts",
+                "name": "refund_amount",
+                "aggregation": "SUM"
+              }
+            ],
+            "filters": [
+              {
+                "source": "facts",
+                "name": "pay_time",
+                "operator": "GE",
+                "literal": "2026-01-01T00:00:00"
+              }
+            ]
+          }
+        },
+        {
+          "component": "main",
+          "set": {
+            "title": "区域金额与退款驾驶舱",
+            "type": "BAR",
+            "dataset": "summary"
+          }
+        },
+        {
+          "component": "detail",
+          "set": {
+            "title": "核对表",
+            "type": "TABLE",
+            "dataset": "summary"
+          }
+        }
+      ]
+    },
+    "edits": [
+      [
+        {
+          "component": "main",
+          "set": {
+            "title": "区域金额与退款驾驶舱分析"
+          }
+        }
+      ],
+      [
+        {
+          "component": "detail",
+          "set": {
+            "title": "区域金额与退款驾驶舱核对"
+          }
+        }
+      ],
+      [
+        {
+          "component": "main",
+          "set": {
+            "titleFontScale": 1.25
+          }
+        }
+      ]
+    ]
+  },
+  {
+    "create": {
+      "name": "各区域实付金额及占比",
+      "operations": [
+        {
+          "dataset": "summary",
+          "set": {
+            "fields": [
+              {
+                "fieldId": "g",
+                "source": "facts",
+                "name": "title",
+                "aggregation": "NONE"
+              },
+              {
+                "fieldId": "m1",
+                "source": "facts",
+                "name": "amount",
+                "aggregation": "SUM"
+              },
+              {
+                "fieldId": "m2",
+                "source": "facts",
+                "name": "amount",
+                "aggregation": "SUM",
+                "analysis": {
+                  "kind": "SHARE"
+                }
+              }
+            ],
+            "filters": [
+              {
+                "source": "facts",
+                "name": "pay_time",
+                "operator": "GE",
+                "literal": "2026-01-01T00:00:00"
+              }
+            ]
+          }
+        },
+        {
+          "component": "main",
+          "set": {
+            "title": "各区域实付金额及占比",
+            "type": "PIE",
+            "dataset": "summary"
+          }
+        },
+        {
+          "component": "detail",
+          "set": {
+            "title": "核对表",
+            "type": "TABLE",
+            "dataset": "summary"
+          }
+        }
+      ]
+    },
+    "edits": [
+      [
+        {
+          "component": "main",
+          "set": {
+            "title": "各区域实付金额及占比分析"
+          }
+        }
+      ],
+      [
+        {
+          "component": "detail",
+          "set": {
+            "title": "各区域实付金额及占比核对"
+          }
+        }
+      ],
+      [
+        {
+          "component": "main",
+          "set": {
+            "titleFontScale": 1.25
+          }
+        }
+      ]
+    ]
+  }
+]

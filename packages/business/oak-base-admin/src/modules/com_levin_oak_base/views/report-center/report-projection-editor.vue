@@ -78,8 +78,22 @@ defineExpose({ ensure: () => { if (props.dataset) ensureFieldIds(props.design, p
 </script>
 <template>
   <div v-if="dataset" class="projection-editor">
-    <ReportSheetEditor v-if="component.type==='TABLE'&&!component.pivot" :component="component" :fields="options.filter(f=>selected.includes(f.id))" :disabled="disabled" @prepare="ensureFieldIds(design,dataset)" />
-    <ReportPivotEditor v-if="component.type === 'TABLE'&&!component.sheet" v-bind="props" :dataset="dataset" :options="options" />
+    <fieldset v-if="component.type==='TABLE'&&!component.pivot&&!component.sheet&&!component.combine" class="flex flex-wrap gap-2" :disabled="disabled">
+      <label>树表分组
+        <select aria-label="添加树表层级" :disabled="(component.treeFields?.length||0)>=6" class="bg-background rounded border"
+          @focus="ensureFieldIds(design,dataset)" @change="e=>{const el=e.target as HTMLSelectElement;if(el.value)component.treeFields=[...(component.treeFields||[]),el.value];el.value=''}">
+          <option value="">按选择顺序添加层级</option>
+          <option v-for="item in options.filter(f=>selected.includes(f.id)&&!component.treeFields?.includes(f.id))" :key="item.id" :value="item.id">{{item.label}}</option>
+        </select>
+      </label>
+      <button v-for="(id,i) in component.treeFields" :key="id" type="button"
+       @click="component.treeFields!.splice(i,1);if(!component.treeFields?.length)delete component.treeFields">
+        {{i+1}} · {{options.find(f=>f.id===id)?.label||'字段已失效'}} ×
+      </button>
+      <small v-if="component.treeFields">按本页分组，打印和导出保留明细。</small>
+    </fieldset>
+    <ReportSheetEditor v-if="!component.treeFields&&component.type==='TABLE'&&!component.pivot" :component="component" :fields="options.filter(f=>selected.includes(f.id))" :disabled="disabled" @prepare="ensureFieldIds(design,dataset)" />
+    <ReportPivotEditor v-if="!component.treeFields&&component.type === 'TABLE'&&!component.sheet" v-bind="props" :dataset="dataset" :options="options" />
     <template v-if="!component.pivot">
     <div class="projection-options">
       <strong>图表字段</strong>

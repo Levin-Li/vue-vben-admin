@@ -62,3 +62,20 @@ it('助手与手工分析和图形选择器共用枚举', () => {
     plotModes: { BAR: barPlotModes },
   });
 });
+
+it('助手的嵌套说明与公开设计类型一致，隐藏授权和连接属性', async () => {
+  const { execFileSync } = await import('node:child_process');
+  execFileSync(process.execPath, ['scripts/report-schema.mjs']);
+  const catalog = { sources: [], relations: [] };
+  const selected = reportDirectory(catalog, {
+    section: 'schema',
+    keyword: 'SheetCell',
+  });
+  expect(selected.some((v) => 'key' in v && v.key === 'span')).toBe(true);
+  expect(
+    reportDirectory(catalog, { section: 'schema', keyword: 'scopeConditions' }),
+  ).toHaveLength(0);
+  expect(
+    reportDirectory(catalog, { section: 'schema', pageSize: 80 }),
+  ).toHaveLength(20);
+});

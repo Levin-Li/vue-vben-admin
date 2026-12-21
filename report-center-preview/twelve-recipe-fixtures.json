@@ -1,0 +1,197 @@
+[
+  {
+    "name": "2026年集团收入同比分析（去年基数及增幅）",
+    "source": "facts",
+    "connection": "warehouse",
+    "recipe": {
+      "scenario": "集团经营",
+      "year": 2026,
+      "startMonth": 1,
+      "fields": {
+        "date": "pay_time",
+        "amount": "amount"
+      }
+    },
+    "question": "2026年的收入比去年情况怎么样？帮集团做个同比分析，列出基数和增幅。"
+  },
+  {
+    "name": "2026年业务员销售额排名",
+    "source": "facts",
+    "connection": "warehouse",
+    "recipe": {
+      "scenario": "销售排名",
+      "year": 2026,
+      "startMonth": 1,
+      "fields": {
+        "date": "pay_time",
+        "seller": "pay_app_name",
+        "amount": "amount"
+      }
+    },
+    "question": "请按业务员今年的销售额从高到低排个名，同分的人并列，名次不要跳号。"
+  },
+  {
+    "name": "2026年各区域客户数及收入退款净额报表",
+    "source": "facts",
+    "connection": "warehouse",
+    "recipe": {
+      "scenario": "客户价值",
+      "year": 2026,
+      "startMonth": 1,
+      "fields": {
+        "date": "pay_time",
+        "area": "title",
+        "customer": "owner_id",
+        "amount": "amount",
+        "refund": "refund_amount"
+      }
+    },
+    "question": "我想知道本年各区分别有多少位客户，收入、退款、净额各多少，请做一份报表。"
+  },
+  {
+    "name": "2026年订单利润及亏损订单分析",
+    "source": "facts",
+    "connection": "warehouse",
+    "recipe": {
+      "scenario": "订单利润",
+      "year": 2026,
+      "startMonth": 1,
+      "fields": {
+        "date": "pay_time",
+        "order": "biz_order_no",
+        "amount": "amount",
+        "refund": "refund_amount",
+        "cost": "product_price"
+      }
+    },
+    "question": "今年每笔订单扣完退款和成本后还赚了多少？我要看亏损的订单。"
+  },
+  {
+    "name": "2026年分区收入成本利润表",
+    "source": "facts",
+    "connection": "warehouse",
+    "recipe": {
+      "scenario": "财务利润",
+      "year": 2026,
+      "startMonth": 1,
+      "fields": {
+        "date": "pay_time",
+        "area": "title",
+        "amount": "amount",
+        "cost": "product_price"
+      }
+    },
+    "question": "做一份今年分区收入成本利润表，按汇总收入和毛利重算利润率。"
+  },
+  {
+    "name": "2026年月度预算与实际收入差额及完成率对照表",
+    "source": "facts",
+    "connection": "warehouse",
+    "recipe": {
+      "scenario": "年度预算",
+      "year": 2026,
+      "startMonth": 1,
+      "fields": {
+        "date": "pay_time",
+        "amount": "amount",
+        "budget": "discount_amount"
+      }
+    },
+    "question": "每个月预算和实际收入差多少，今年每月完成了多少百分比？按月做个对照。"
+  },
+  {
+    "name": "本年逾期超过30天金额账龄分析",
+    "source": "facts",
+    "connection": "warehouse",
+    "recipe": {
+      "scenario": "账龄",
+      "year": 2026,
+      "startMonth": 1,
+      "fields": {
+        "date": "pay_time",
+        "days": "pay_callback_retries",
+        "amount": "amount"
+      }
+    },
+    "question": "本年有多少金额已经拖欠超过30天？按账龄天数分组显示。"
+  },
+  {
+    "name": "2026年月度库存净变动及月末结存报表",
+    "source": "facts",
+    "connection": "warehouse",
+    "recipe": {
+      "scenario": "库存",
+      "year": 2026,
+      "startMonth": 1,
+      "fields": {
+        "date": "pay_time",
+        "movement": "product_cnt"
+      }
+    },
+    "question": "年初库存是零，把每月净变动和月末结存列出来，按月份顺序。"
+  },
+  {
+    "name": "2026年1月客户2月留存及购买次数",
+    "source": "facts",
+    "connection": "warehouse",
+    "recipe": {
+      "scenario": "留存",
+      "year": 2026,
+      "startMonth": 1,
+      "fields": {
+        "date": "pay_time",
+        "customer": "owner_id"
+      }
+    },
+    "question": "一月份下单的客户有哪些在二月继续买了，列出首月和次月次数。"
+  },
+  {
+    "name": "2026年各地区流程平均耗时及95分位数（天）",
+    "source": "facts",
+    "connection": "warehouse",
+    "recipe": {
+      "scenario": "流程效率",
+      "year": 2026,
+      "startMonth": 1,
+      "fields": {
+        "date": "pay_time",
+        "area": "title",
+        "days": "pay_callback_retries"
+      }
+    },
+    "question": "按地区统计今年各流程的平均耗时和95分位数，以天为单位。"
+  },
+  {
+    "name": "2026年区域收入与退款看板",
+    "source": "facts",
+    "connection": "warehouse",
+    "recipe": {
+      "scenario": "驾驶舱",
+      "year": 2026,
+      "startMonth": 1,
+      "fields": {
+        "date": "pay_time",
+        "area": "title",
+        "amount": "amount",
+        "refund": "refund_amount"
+      }
+    },
+    "question": "做一个区域看板，今年各区收入、退款柱图加收入占比饼图，再附核对表。"
+  },
+  {
+    "name": "2026年各地区支付额及占比",
+    "source": "facts",
+    "connection": "warehouse",
+    "recipe": {
+      "scenario": "外部数据库",
+      "year": 2026,
+      "startMonth": 1,
+      "fields": {
+        "date": "pay_time",
+        "area": "title",
+        "amount": "amount"
+      }
+    },
+    "question": "请用外部仓库里今年的交易，按地区汇总支付额和各地占比。"
+  }
+]

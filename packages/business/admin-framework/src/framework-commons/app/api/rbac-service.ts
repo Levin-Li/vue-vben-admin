@@ -333,13 +333,11 @@ export class RbacService extends RequestService {
     onlyRequireAuthenticated: true,
   })
   async fetchAuthorizedOrgTreeByTenant(tenantId: string) {
-    return requestClient.get<any[]>(
-      this.buildRequestPath('authorizedOrgListByTenant'),
-      {
-        params: { tenantId, assembleTree: true },
-        __skipGlobalUserOrgContext: true,
-      },
-    );
+    const options = {
+      params: { tenantId, assembleTree: true },
+      __skipGlobalUserOrgContext: true,
+    };
+    return requestClient.get<any[]>(this.buildRequestPath('authorizedOrgListByTenant'), options);
   }
 
   @ResAuthorize({

@@ -7,6 +7,8 @@ import { shallowRef } from 'vue';
 
 export interface AgentReportPreview {
   catalog: ReportSourceCatalog;
+  catalogFor?: (id:string)=>ReportSourceCatalog;
+  changes?:string[];
   design: ReportPageDesign;
   done: () => void;
   fail: (reason: unknown) => void;

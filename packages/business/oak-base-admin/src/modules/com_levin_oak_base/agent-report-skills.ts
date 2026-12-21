@@ -1,3 +1,7 @@
+import { reportDatasetCatalog } from './views/report-center/report-dataset-catalog';
+import { reportStatus } from './views/report-center/report-crud-adapter';
+import { saveNewExternalDesign } from './agent-report-create';
+import { isExternalReportDataSource } from './views/report-center/report-source-kind';
 import { reportTemplateDirectory } from './agent-report-templates';
 import { verifyReportDesign } from './agent-report-verify';
 import { reportResources, resourceDirectory } from './agent-report-resources';
@@ -74,7 +78,7 @@ export function reportSkills(
       permission: '报表查询',
       maxRecords: 80,
       description:
-        '复杂报表先查 section=operations 获取操作格式。section=templates 搜索模板与指标，keyword 可用样表业务字段标题，勿传原始数据。按 keyword 搜索内置源，source 指定字段目录，内置源默认每页20条，page 从1开始。section=relations 查关联，shared 查已发布共享版本，external 查连接，加 connection 查表，再加 source 查字段。仅用目录真实字段。',
+        '复杂报表先查 section=operations 获取操作格式，section=schema 按 keyword 查嵌套属性，每页最多20条。section=templates 搜索模板与指标，keyword 可用样表业务字段标题，勿传原始数据。按 keyword 搜索内置源，source 指定字段目录，内置源默认每页20条，page 从1开始。section=relations 查关联，shared 查已发布共享版本，external 查连接，加 connection 查表，再加 source 查字段。仅用目录真实字段。',
       inputSchema: {
         required: [],
         properties: {
@@ -89,6 +93,7 @@ export function reportSkills(
               'sources',
               'relations',
               'operations',
+              'schema',
               'templates',
               'shared',
               'external',
@@ -203,7 +208,7 @@ export function reportSkills(
         risk: 'confirm',
         permission: `报表草稿${edit ? '修改' : '创建'}`,
         maxRecords: 1,
-        description: `复杂配置用 operations（JSON数组字符串，先查 catalog 的 operations）。${
+        description: `业务分析用 recipe + source，外部表另传 connection，先查 catalog 的 operations。复杂配置用 operations（JSON数组字符串，先查 catalog 的 operations）。${
           edit
             ? '修改报表草稿，传 reportId 和 version。name 改名，componentId 定位修改图表，传 source 新增图表。'
             : '创建报表草稿，name 名称，source 内置源。'
@@ -222,6 +227,18 @@ export function reportSkills(
           '改成',
           '添加',
           '保存',
+          ...(edit
+            ? [
+                '复制图表',
+                '复制组件',
+                '复制数据集',
+                '移除图表',
+                '移除组件',
+                '移除数据集',
+                '重排',
+                '移动图表',
+              ]
+            : []),
         ],
         inputSchema: {
           required: edit ? ['reportId', 'version'] : ['name'],
@@ -244,6 +261,7 @@ export function reportSkills(
             table: text,
             asDataset: text,
             verifyComponent: text,
+            recipe: { ...text, maxLength: 4000 },
             operations: { ...text, maxLength: 32000 },
             accept: { ...text, maxLength: 512 },
             fields: { ...text, maxLength: 1200 },
@@ -263,6 +281,13 @@ export function reportSkills(
           ...agentServiceBindings(shared, 'published'),
           ...agentServiceBindings(
             service,
+            'createBasic',
+            'acquireEditLease',
+            'saveDraft',
+            'releaseEditLease',
+          ),
+          ...agentServiceBindings(
+            service,
             'designDataSources',
             'designDataSourceMetadata',
           ),
@@ -277,10 +302,18 @@ export function reportSkills(
         async preview(args) {
           const identity = context();
           const scope = agentBusinessScope({});
+          const extra = [
+            'createBasic',
+            'acquireEditLease',
+            'saveDraft',
+            'releaseEditLease',
+          ];
+          let createWithLease = false;
           const assertContext = () => {
             if (
               context() !== identity ||
-              !can('getDraft', 'catalog', 'capabilities', ...methods)
+              !can('getDraft', 'catalog', 'capabilities', ...methods) ||
+              (createWithLease && !can(...extra))
             )
               throw new Error('操作范围或权限已变化，请重新预览');
           };
@@ -349,32 +382,63 @@ export function reportSkills(
           const { name, design, component, changes } = plan;
           const target =
             component ?? design.components.find((c) => c.type !== 'DECORATION');
-          // 只预览已有草稿的副本，未保存的新报表没有真实版本可供复核。
+          // 现有草稿先预览，新建必须等用户确认基础草稿后才有真实版本可用。
           let verification = '';
+          const canVerify = () =>
+            caps.savedPreviewEnabled &&
+            agentPermission(viewer, 'workingPage') &&
+            agentPermission(viewer, 'workingQuery');
+          const verify = async (draft: ReportManagementInfo) => {
+            const check = () => {
+              assertContext();
+              if (!canVerify()) throw new Error('预览权限已变化');
+              session?.check();
+            };
+            return verifyReportDesign(
+              viewer,
+              version(draft),
+              design,
+              check,
+              String(args.verifyComponent),
+              !current,
+            );
+          };
           if (args.verifyComponent) {
             if (
-              !current ||
-              !caps.savedPreviewEnabled ||
-              !agentPermission(viewer, 'workingPage') ||
-              !agentPermission(viewer, 'workingQuery')
+              !canVerify() ||
+              !design.components.some(
+                (c) => c.id === args.verifyComponent && c.type !== 'DECORATION',
+              )
             )
-              throw new Error('当前报表不可进行保存前真实预览');
-            verification = await verifyReportDesign(
-              viewer,
-              version(current),
-              design,
-              () => {
+              throw new Error('当前报表或指定组件不可进行真实预览');
+            if (current) {
+              try {
+                verification = await verify(current);
+              } catch (error) {
+                // 只允许模型修复尚未写入的确定性口径问题。权限、取消、版本或服务错误不可重试。
                 assertContext();
-                if (
-                  !agentPermission(viewer, 'workingPage') ||
-                  !agentPermission(viewer, 'workingQuery')
-                )
-                  throw new Error('预览权限已变化');
                 session?.check();
-              },
-              String(args.verifyComponent),
-            );
+                if (
+                  error instanceof Error &&
+                  error.message ===
+                    '派生指标与基础列不符，请检查汇总方式、精度和字段绑定'
+                )
+                  throw new AgentPlanError(
+                    '派生指标核对失败，请保留目标和筛选范围，核对运算、精度及基础列后重新预览。',
+                  );
+                throw error;
+              }
+            } else
+              verification =
+                '确认后建立基础草稿，核对指定组件后保存设计。核对失败保留空白草稿。';
           }
+          createWithLease =
+            !current &&
+            (!!args.verifyComponent ||
+              design.datasets.some((ds) =>
+                isExternalReportDataSource(ds.dataSourceId),
+              ));
+          assertContext();
           let id = current?.reportId;
           let attempted = false;
           let verified: ReportManagementInfo | undefined;
@@ -429,13 +493,21 @@ export function reportSkills(
             ASC: '升序',
             DESC: '降序',
           };
-          const datasetSource = catalog.sources.find(
+          // 外部目录逐数据集解析，不能将同名内部字段带入预览。
+          const catalogFor = (id: string) => {
+            const ds = design.datasets.find((d) => d.id === id);
+            return ds
+              ? reportDatasetCatalog(ds, catalog, resources.metadata)
+              : catalog;
+          };
+          const displayCatalog = dataset ? catalogFor(dataset.id) : catalog;
+          const datasetSource = displayCatalog.sources.find(
             (source) => source.id === dataset?.root,
           );
           const fields = dataset?.fields
             .map((field) => {
               const title =
-                catalog.sources
+                displayCatalog.sources
                   .find((source) => source.id === field.source)
                   ?.fields.find((item) => item.id === field.name)?.title ??
                 field.title ??
@@ -455,7 +527,10 @@ export function reportSkills(
           if (args.width)
             widthLabel =
               args.width === 12 ? '整行显示' : `占一行的 ${args.width}/12`;
+          let cancelled = false;
+          let presentation: AbortSignal | undefined;
           const dismiss = () => {
+            cancelled = true;
             if (reportProposal.value?.design === design)
               reportProposal.value = undefined;
           };
@@ -480,6 +555,9 @@ export function reportSkills(
                       ?.title ?? '日期'
                   }筛选`
                 : '',
+              createWithLease
+                ? '将先创建基础草稿，再取得编辑租约保存设计。中断时请按 ID 核对'
+                : '',
               widthLabel,
               verification,
               ...resources.imports.map(
@@ -494,6 +572,8 @@ export function reportSkills(
               .join(' · '),
             dismiss,
             async present(signal: AbortSignal) {
+              presentation = signal;
+              if (cancelled) throw new Error('预览已取消');
               signal.throwIfAborted();
               // 已打开时保持原页面和租约，确认卡显示所有修改目标。
               if (session) {
@@ -522,6 +602,8 @@ export function reportSkills(
                   name,
                   design,
                   catalog,
+                  catalogFor,
+                  changes,
                   signal,
                   done: () => {
                     cleanup();
@@ -551,6 +633,9 @@ export function reportSkills(
             recheck,
             async execute() {
               assertContext();
+              if (cancelled || presentation?.aborted)
+                throw new Error('预览已取消');
+              if (attempted) throw new Error('已经尝试写入，请先复查');
               if (current) {
                 const latest = await service.getDraft(current.reportId);
                 assertContext();
@@ -559,13 +644,16 @@ export function reportSkills(
                   latest.editable === false ||
                   !latest.draft ||
                   (latest.draftReviewStatus &&
-                    latest.draftReviewStatus !== 'Draft') ||
+                    reportStatus(latest.draftReviewStatus) !== 'Draft') ||
                   latest.optimisticLock !== current.optimisticLock ||
                   latest.definitionVersion !== current.definitionVersion
                 )
                   throw new Error('报表已变化，请重新预览');
                 // 只更新正在使用的设计器，持久化仍由其保存动作重新校验。
                 if (session) {
+                  if (cancelled || presentation?.aborted)
+                    throw new Error('预览已取消');
+                  attempted = true;
                   session.apply(design);
                   return '已应用到当前设计器，可撤销。请预览当前设计并保存，尚未写入草稿。';
                 }
@@ -574,6 +662,8 @@ export function reportSkills(
                 );
                 try {
                   assertContext();
+                  if (cancelled || presentation?.aborted)
+                    throw new Error('预览已取消');
                   attempted = true;
                   await service.saveDraft({
                     ...version(current),
@@ -589,14 +679,38 @@ export function reportSkills(
                 }
               } else {
                 attempted = true;
-                id = await service.create({ name, design, orgId: scope.orgId });
+                id = createWithLease
+                  ? await saveNewExternalDesign(
+                      service,
+                      name,
+                      design,
+                      scope.orgId,
+                      () => {
+                        assertContext();
+                        if (cancelled || presentation?.aborted)
+                          throw new Error('预览已取消');
+                      },
+                      checkScope,
+                      args.verifyComponent
+                        ? async (draft) => {
+                            id = draft.reportId;
+                            verification = await verify(draft);
+                          }
+                        : undefined,
+                    )
+                  : await service.create({ name, design, orgId: scope.orgId });
               }
               if (!(await recheck()) || !verified)
-                throw new Error('尚未核验保存结果');
+                throw new Error(
+                  '尚未核验保存结果' +
+                    (id ? '（ID ' + id + '）' : '') +
+                    '，请先复查',
+                );
               dismiss();
               const saved = `草稿已保存并核验：${name}（ID ${id}，版本 ${
                 verified.definitionVersion
               }）。`;
+              if (args.verifyComponent) return saved + verification;
               if (
                 !caps.savedPreviewEnabled ||
                 !agentPermission(viewer, 'page') ||

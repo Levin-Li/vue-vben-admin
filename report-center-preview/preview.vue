@@ -121,6 +121,9 @@ const design = ref<ReportPageDesign>({
 function applyLayout() {
   const errors = validateReportDesign(design.value, catalog);
   if (errors.length) { message.warning(errors[0]!); return; }
+  if(design.value.datasets.some(ds=>ds.fields.some(f=>f.aggregation==='CALC'||f.formula||f.analysis||f.branches||f.reduce||f.coalesce)||ds.having?.length)){
+    message.warning('本地示例仅支持基础聚合，高级分析请在报表管理中预览真实数据');return;
+  }
   const snapshot = JSON.parse(JSON.stringify(design.value)) as ReportPageDesign;
   const enumChoices = demoEnumChoices(snapshot, catalog);
   savedParameters.value = retainCompatibleParameters(savedParameterDefinitions.value, design.value.parameters, savedParameters.value, savedParameterObjects, enumChoices);
@@ -134,8 +137,8 @@ function applyLayout() {
     const chartField = (id: string) => {
       const field = dataset.fields.find((candidate) => candidate.fieldId === id)!;
       const meta = catalog.sources.find((source) => source.id === field.source)?.fields.find((candidate) => candidate.id === field.name);
-      return { id, title: field.title || `${meta?.title || field.name}${field.aggregation === 'NONE' ? '' : `（${{ SUM: '求和', COUNT: '计数', AVG: '平均', MIN: '最小', MAX: '最大' }[field.aggregation]}）`}`,
-        format: { kind: field.display || (field.aggregation === 'COUNT' ? 'QUANTITY' as const : /amount$/i.test(field.name) ? 'MONEY' as const : 'PLAIN' as const), unit: field.unit } };
+      return { id, title: field.title || `${meta?.title || field.name}${field.aggregation === 'NONE' ? '' : `（${{ SUM: '求和', COUNT: '计数', AVG: '平均', MIN: '最小', MAX: '最大', UNIQUE:'去重计数', CALC:'汇总公式' }[field.aggregation]}）`}`,
+        format: { kind: field.display || (['COUNT','UNIQUE'].includes(field.aggregation) ? 'QUANTITY' as const : /amount$/i.test(field.name) ? 'MONEY' as const : 'PLAIN' as const), unit: field.unit } };
     };
     const used = [...new Set(Object.values(item.bindings))];
     const parameterKeys = used.filter((key) => !snapshot.parameters.find((parameter) => parameter.key === key)?.owner);
@@ -150,9 +153,9 @@ function applyLayout() {
         dimensions: item.chartSelection.dimensionCandidates.map(chartField), metrics: item.chartSelection.metricCandidates.map(chartField),
         defaultDimensions: item.chartSelection.defaultDimensions, defaultMetrics: item.chartSelection.defaultMetrics,
         requiredFields: dataset.limit ? dataset.fields.filter((field) => field.sort).map((field) => field.fieldId!) : [] } : undefined,
-      columns: fields.map((field, index) => field.title || `${metadata[index]?.title || field.name}${field.aggregation === 'NONE' ? '' : `（${{ SUM: '求和', COUNT: '计数', AVG: '平均', MIN: '最小', MAX: '最大' }[field.aggregation]}）`}`),
+      columns: fields.map((field, index) => field.title || `${metadata[index]?.title || field.name}${field.aggregation === 'NONE' ? '' : `（${{ SUM: '求和', COUNT: '计数', AVG: '平均', MIN: '最小', MAX: '最大', UNIQUE:'去重计数', CALC:'汇总公式' }[field.aggregation]}）`}`),
       formats: fields.map((field) => ({
-        kind: field.display || (field.aggregation === 'COUNT' ? 'QUANTITY' as const : /amount$/i.test(field.name) ? 'MONEY' as const : 'PLAIN' as const),
+        kind: field.display || (['COUNT','UNIQUE'].includes(field.aggregation) ? 'QUANTITY' as const : /amount$/i.test(field.name) ? 'MONEY' as const : 'PLAIN' as const),
         unit: field.unit,
       })),
     };

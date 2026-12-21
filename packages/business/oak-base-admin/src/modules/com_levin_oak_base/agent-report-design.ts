@@ -1,3 +1,9 @@
+import { refreshMetrics } from './views/report-center/report-metrics';
+import {
+  bindRequiredFilters,
+  recipeOperations,
+} from './views/report-center/report-recipes';
+import { reportStatus } from './views/report-center/report-crud-adapter';
 import type { ReportDataset } from './api/report-definition-management-service';
 import type { ReportExternalMetadata } from './api/report-data-source-service';
 import { reportDatasetCatalog } from './views/report-center/report-dataset-catalog';
@@ -36,7 +42,8 @@ export function planReport(
     current &&
     (!current.draft ||
       current.editable === false ||
-      (current.draftReviewStatus && current.draftReviewStatus !== 'Draft'))
+      (current.draftReviewStatus &&
+        reportStatus(current.draftReviewStatus) !== 'Draft'))
   )
     throw new Error('请指定可编辑的报表草稿');
   const design = current?.draft
@@ -53,7 +60,71 @@ export function planReport(
   let changes: string[] = [];
   if (args.accept !== undefined && !args.operations)
     throw new Error('局部接受需同时提供操作列表');
-  if (args.operations !== undefined) {
+  if (args.recipe !== undefined) {
+    if (
+      typeof args.recipe !== 'string' ||
+      args.recipe.length > 4000 ||
+      Object.keys(args).some(
+        (key) =>
+          ![
+            'recipe',
+            'source',
+            'connection',
+            'name',
+            'reportId',
+            'version',
+          ].includes(key),
+      )
+    )
+      throw Error('业务分析请单独指定场景、来源和字段');
+    if (
+      design.layout !== 'GRID' ||
+      design.layoutRows?.length ||
+      design.dashboard
+    )
+      throw Error('请在普通网格中添加业务分析');
+    let n = 1;
+    while (
+      design.datasets.some((ds) => ds.id === 'analysis' + n) ||
+      design.components.some((c) =>
+        ['Chart', 'Rows', 'Share'].some((s) => c.id === 'analysis' + n + s),
+      )
+    )
+      n++;
+    const id = 'analysis' + n;
+    const root = String(args.source ?? '');
+    if (args.connection)
+      design.datasets.push({
+        id,
+        root,
+        dataSourceId: String(args.connection),
+        fields: [],
+        filters: [],
+        relations: [],
+      });
+    const source = (
+      args.connection ? catalogFor(design.datasets.at(-1)!) : catalog
+    ).sources.find((s) => s.id === root);
+    if (!source) throw Error('请选择有权使用的业务对象或表');
+    const recipe = JSON.parse(args.recipe);
+    const steps = recipeOperations(recipe, source, id, !!args.connection);
+    // 财务模板保留指标图，调整基础汇总后可在人工入口刷新。
+    if (recipe.scenario === '财务利润')
+      steps.push({
+        page: 'page',
+        set: {
+          metricLinks: [
+            ...(design.metricLinks ?? []),
+            { dataset: id, target: 'm3', left: 'm1', right: 'm2', op: 'SUB' },
+            { dataset: id, target: 'm4', left: 'm3', right: 'm1', op: 'RATE' },
+          ],
+        },
+      });
+
+    changes = applyReportOperations(design, catalog, JSON.stringify(steps));
+    bindRequiredFilters(design, id);
+    changes.unshift('业务分析 ' + recipe.scenario + ' ' + source.title);
+  } else if (args.operations !== undefined) {
     if (
       Object.keys(args).some(
         (key) =>
@@ -152,6 +223,7 @@ export function planReport(
   }
   for (const ds of design.datasets)
     if (!ds.sharedDatasetId) syncScopeConditions(ds, catalog);
+  refreshMetrics(design);
   const issue = validateReportDesign(design, catalog, catalogFor)[0];
   if (issue) throw new Error(issue);
   if (

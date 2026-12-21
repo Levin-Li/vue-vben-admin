@@ -19,7 +19,7 @@ export interface ReportRuntimePage {
   global?: boolean;
   background: { color?: string; gradient?: ReportGradient; image?: string; imageFit?: 'COVER' | 'CONTAIN' | 'STRETCH' | 'TILE'; padding?: number; mode?: 'GRADIENT' | 'IMAGE' };
   components: Array<
-    Pick<ReportComponent, 'printOptions' | 'formatRules' | 'interactions' | 'background' | 'heightMode' | 'heightRem' | 'heightPercent' | 'minHeightRem' | 'maxHeightRem' | 'aspectRatio' | 'sheet' | 'referenceLine' | 'plotMode' | 'pieStyle' | 'id' | 'position' | 'title' | 'titleFontScale' | 'tone' | 'showTable' | 'type' | 'spacing' | 'decoration'> & {
+    Pick<ReportComponent, 'printOptions' | 'formatRules' | 'interactions' | 'background' | 'heightMode' | 'heightRem' | 'heightPercent' | 'minHeightRem' | 'maxHeightRem' | 'aspectRatio' | 'treeFields' | 'sheet' | 'referenceLine' | 'plotMode' | 'pieStyle' | 'id' | 'position' | 'title' | 'titleFontScale' | 'tone' | 'showTable' | 'type' | 'spacing' | 'decoration'> & {
       columns: string[];
       outputRestricted?: boolean;
       serialQuery?: boolean;
@@ -32,7 +32,7 @@ export interface ReportRuntimePage {
   >;
   layout: 'CANVAS' | 'GRID';
   layoutRows?: ReportLayoutNode[];
-  filterLayout?: { label: 'TITLE' | 'PLACEHOLDER'; direction: 'VERTICAL' | 'HORIZONTAL'; flow?: 'WRAP' | 'SCROLL'; queryMode?: 'AUTO' | 'MANUAL' };
+  filterLayout?: { cascades?:import('../report-center/report-cascade').ReportCascade[]; label: 'TITLE' | 'PLACEHOLDER'; direction: 'VERTICAL' | 'HORIZONTAL'; flow?: 'WRAP' | 'SCROLL'; queryMode?: 'AUTO' | 'MANUAL' };
   styleDefaults?: { layout?: ReportSpacing; chart?: ReportSpacing };
   parameters: ReportParameter[];
   title: string;

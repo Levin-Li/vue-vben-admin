@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ReportPageDesign, ReportParameter, ReportSourceCatalog } from '../../api/report-definition-management-service';
 import type { DatasetParameterChoice } from './report-filter-bindings';
+import ReportCascadeEditor from './report-cascade-editor.vue';
 import { computed, ref } from 'vue';
 import { Button, Checkbox, Input, message, Modal, Popconfirm, Select, Switch, Tooltip } from 'ant-design-vue';
 import { IconifyIcon } from '@vben/runtime/icons';
@@ -146,7 +147,8 @@ function remove(parameter: ReportParameter) {
       <span>标题布局</span><Select v-bind="selectViewport.select" :value="design.filterLayout?.direction || 'VERTICAL'" :disabled="disabled || design.filterLayout?.label === 'PLACEHOLDER'" aria-label="筛选条件标题布局" style="width: 7.5rem" :options="[{ label: '上下排列', value: 'VERTICAL' }, { label: '左右排列', value: 'HORIZONTAL' }]" @change="(value) => setFilterLayout('direction', String(value))" />
       <span>条件排列</span><Select v-bind="selectViewport.select" :value="design.filterLayout?.flow || 'WRAP'" :disabled="disabled" aria-label="筛选条件排列方式" style="width: 7.5rem" :options="[{ label: '自动换行', value: 'WRAP' }, { label: '横向滚动', value: 'SCROLL' }]" @change="(value) => setFilterLayout('flow', String(value))" />
     </div>
-    <div v-for="parameter in pageParameters" :key="parameter.key" :data-report-parameter="parameter.key" class="filter-item">
+    <ReportCascadeEditor :design="design" :choices="choices" :disabled="disabled"/>
+    <div v-for="parameter in pageParameters"  :key="parameter.key" :data-report-parameter="parameter.key" class="filter-item">
       <Input v-model:value="parameter.title" :disabled="disabled" :maxlength="128" aria-label="筛选条件名称" placeholder="筛选条件名称" />
       <span class="filter-type">{{ typeLabels[parameter.type] || parameter.type }}</span><label class="filter-required"><Switch v-model:checked="parameter.required" :disabled="disabled || parameter.type === 'TIME_GRAIN'" size="small" /> 必填</label><span class="filter-count">已绑定 {{ count(parameter) }} 个参数</span>
       <Select v-bind="selectViewport.select" v-if="defaultOptions(parameter.type).length" :value="parameter.defaultContext || ''" :disabled="disabled" size="small" aria-label="筛选条件默认值" :options="defaultOptions(parameter.type)" @change="(value) => setDefault(parameter, String(value))" />

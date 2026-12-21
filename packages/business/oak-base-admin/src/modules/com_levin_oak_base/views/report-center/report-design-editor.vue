@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { extendedPlots,allowsReference,isExtendedPlot } from './report-plot-modes';
+import ReportMetricEditor from './report-metric-editor.vue';
+import ReportRecipeEditor from './report-recipe-editor.vue';
 import ReportTemplatePicker from './report-template-picker.vue';
 import ReportPixels from './report-pixels.vue';
 import ReportDesignLength from './report-design-length.vue';
@@ -635,6 +637,7 @@ function removeDataset(index: number) {
   if (props.disabled) return;
   const [removed] = design.value.datasets.splice(index, 1);
   if (removed) {
+    if(design.value.metricLinks)design.value.metricLinks=design.value.metricLinks.filter(l=>l.dataset!==removed.id);
     delete bulkFields.value[removed.id];
     delete datasetSteps.value[removed.id];
     const charts = design.value.components.filter((item) => item.dataset === removed.id).map((item) => item.id);
@@ -660,6 +663,10 @@ function copyDataset(index: number) {
       <button :aria-expanded="panel==='style'" @click="panel=panel==='style'?undefined:'style'">样式与打印</button>
     </nav>
     <div class="report-design-controls space-y-3">
+    <ReportRecipeEditor v-if="!datasetOnly && design.layout==='GRID' && !design.layoutRows?.length && !design.dashboard"
+      v-model="design" :catalog="catalog" :disabled="disabled" :external="externalEnabled" :types="externalDatabaseTypes"
+      :provider="externalSourceProvider" :queue-metadata="queueMetadata" :metadata="externalMetadata"
+      :context-key="externalContextKey||''" @directory="m=>externalMetadata={...externalMetadata,[m.dataSourceId]:m}"/>
     <section v-if="!datasetOnly && !design.components.length && design.layout === 'GRID'" class="bg-card flex flex-wrap items-center gap-3 rounded-lg border p-3">
       <Button type="primary" :disabled="disabled" @click="beginAddChart()">添加图表</Button>
       <span class="text-muted-foreground">先选图表和业务数据，再设置分组与统计。已有数据可以直接使用。</span>
@@ -810,6 +817,8 @@ function copyDataset(index: number) {
         </div>
         <div v-show="showDatasetStep(dataset.id, 'FIELDS')" :data-report-step="'fields'">
         <div class="flex flex-wrap items-center gap-2">
+          <ReportMetricEditor v-if="!datasetOnly&&!dataset.sharedDatasetId&&!dataset.aggregationMode&&dataset.root!=='dailyAccess'"
+            :dataset="dataset" :design="design" :disabled="disabled" :catalog="catalogFor(dataset)"/>
           <span>汇总方式</span>
           <Select
             v-bind="selectViewport.select"

@@ -95,7 +95,7 @@ function cloneHeaders(headers: any) {
   return { ...headers };
 }
 
-function getHeader(headers: any, name: string) {
+function getHeader(headers: any, name: string): string | undefined {
   if (!headers) {
     return undefined;
   }
@@ -336,11 +336,13 @@ function promptDynamicVerifyCode(
     };
 
     // 外层生命周期独立；展示宽度与登录的 passwordVerifyDialogWidth 保持同一规则。
+    // 使用按钮公开属性和透传样式的交集，保持实际传参不变。
+    const hiddenButton: Partial<InstanceType<typeof Button>['$props']> & {style:{display:string}} = {style:{display:'none'}};
     const presentation = () => ({
       closable: !applying,
       icon: null,
       okButtonProps: isBehaviorVerify(getCurrentType())
-        ? { style: { display: 'none' } }
+        ? hiddenButton
         : undefined,
       width: isBehaviorVerify(getCurrentType())
         ? Math.min((Number(behaviorChallenge?.payload?.width) || 427) + 48, 700)

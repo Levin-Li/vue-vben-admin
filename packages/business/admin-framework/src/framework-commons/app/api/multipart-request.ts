@@ -27,7 +27,8 @@ export async function prepareMultipartReplay(config: AxiosRequestConfig) {
     // 原生编码仅在本地进行，不发送额外请求。
     const encoded = new Response(config.data);
     config.data = await encoded.arrayBuffer();
-    config.headers = AxiosHeaders.from(config.headers);
+    // Axios 配置允许分方法的请求头，此时拦截器拿到的是已合并的请求头。
+    config.headers = AxiosHeaders.from(config.headers as Parameters<typeof AxiosHeaders.from>[0]);
     config.headers.set('Content-Type', encoded.headers.get('Content-Type'));
   }
 }

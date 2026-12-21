@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReportTree from './report-tree.vue';
 import ReportSheetView from '../report-view/report-sheet-view.vue';
 import {useReportWidth} from '../report-center/report-container';
 import { cardSize } from '../report-center/report-size';
@@ -156,7 +157,8 @@ function changeMetrics(value: string | string[]) {
       <div v-else-if="componentState?.missingRequired" role="status" class="text-muted-foreground p-3">{{componentState.hint||'请选择该图表的必填条件'}}</div>
       <template v-else-if="result">
         <div v-if="actions.length" class="report-hint">{{indexes.includes(-1)?'请切回已配置的分组字段':'点击分组数据可'+actionLabel+(actions.some(a=>a.mode==='DRILL') && actions.some(a=>a.mode==='LINK')?'并联动筛选':'')}}</div>
-        <ReportSheetView v-if="component.sheet" :sheet="component.sheet" :fields="result.outputFieldIds??[]" :rows="result.rows"/>
+        <ReportTree @pick="pick" :interactive="!!actions.length" v-if="component.treeFields" :levels="component.treeFields" :ids="result.outputFieldIds??[]" :rows="result.rows" :columns="titles" :formats="formats" :partial="result.hasMore||!!result.stats&&result.stats.total>result.rows.length" />
+        <ReportSheetView v-else-if="component.sheet" :partial="result.hasMore||!!result.stats&&(result.stats.total>result.rows.length||result.stats.pageIndex!==1)"  :sheet="component.sheet" :fields="result.outputFieldIds??[]" :rows="result.rows"/>
         <ReportPivotTable @print-page="emit('printPage',component.id,$event)" v-else-if="result.pivot" :rules="component.formatRules" :output-ids="result.outputFieldIds" :action-indexes="indexes" :action-label="actionLabel" @pick="pick" :data="result.pivot" :titles="titles" :formats="formats"  :restored="restoredPivot" @change="pivotAxes=$event; if(result.pivot.interactive) emit('layoutChange',component.id,$event)" />
         <div v-else-if="component.type === 'METRIC'" class="report-metric" :style="css(styles[0]?.[0])"><Tooltip v-if="metric.hint" :title="metric.hint"><span>{{ metric.text }}</span></Tooltip><span v-else>{{ metric.text }}</span></div>
         <template v-else>

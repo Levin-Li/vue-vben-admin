@@ -124,3 +124,22 @@ BAR、LINE、PIE 组件支持数值 aspectRatio，例如 1.5。横向布局节�
 新增配置必须同步人工编辑、助手操作白名单和参数说明、服务端校验、授权投影、预览及回归。必须从空白人工创建并核对助手修改，反向验证助手创建和人工修改。使用稳定标识，禁止传入整页替换、脚本、凭据及关闭范围的模型参数。未验证的导出和打印行为需显式说明。
 
 助手先调用 report.catalog 的 section=operations 获取格式。operations 为 JSON 数组字符串，可指定 dataset、dataset 与 field、component、parameter 或 page。set 仅列变更属性。示例数组为 `[{"dataset":"d","field":"m","set":{"analysis":{"kind":"MOVING_SUM","orderId":"month","span":3}}}]`。对象属性整体替换，位置支持局部修改。保存前复核 ID 与依赖，禁止自动扩大权限。
+
+## 业务分析与指标操作
+
+1. 通过 report.catalog 查询 section=operations 获得场景和字段职责。新建时提供 name、source、recipe，外部表额外提供 connection。recipe 是 JSON 字符串，例如 `{"scenario":"财务利润","year":2026,"startMonth":4,"fields":{"date":"paidAt","amount":"amount","cost":"cost","area":"region"}}`。示例字段必须替换为真实目录标识。助手可继续调整生成的组件。
+2. 已有嵌套配置可使用 operations 中的 at，例如 `{"component":"main","at":["sheet",0,0],"set":{"text":"本年收入"}}`。序号从零开始，只可修改现有非标识属性。省略 at 时沿用原有整项设置。程序拒绝受保护属性、越界和原型链。操作必须通过当前版本校验及用户确认。
+3. 页面 metricLinks 按计算顺序设置 dataset、target、left、right 和 op。计算方式支持 ADD、SUB、MUL、DIV、RATE。普通表格 treeFields 按分组顺序保存展示字段 ID。自由格式 COLUMN_SUM 使用 field，ROW_VALUE 使用 field 和从 1 开始的 row。运行时按服务端实际返回的投影定位列。联调至少核对负利润、零分母、跨年月份、不完整分页和撤权场景。
+
+### 公共枚举筛选依赖
+
+filterLayout.cascades 每条规则包含 parent、child、when 和 allow，引用公共枚举参数键、一个父值和允许的子值列表。每个子项只允许一个父项，使用子条件的组件同时绑定父条件。服务端依据可信枚举声明检查映射，在查询时复核组合。开发时同时验证清空父值、失效子值、循环、重复和跨组件缺失依赖。
+
+### 配置目录维护
+
+通过 report.catalog 的 section=schema、keyword 和 page 查看嵌套配置结构。说明只包含静态属性，不赋予写入权限。开发时运行 node scripts/report-schema.mjs 检查变动，确认安全范围后才用 --write 更新助手说明。现有公共筛选仅在同连接同主对象的映射唯一时继承，无法判定则中止添加。
+
+### 结构操作与校验失败
+
+1. 复制图表可提交 `{"component":"trend","copyAs":"trendCopy"}`，复制数据集使用 dataset。按列表重排使用 moveTo 和从零开始的序号，删除使用 remove=true。这三个动作独立于 set，不能与其他动作写在同一项。复制后检查独立的私有参数。循环或失效依赖应在预览前拒绝，客户端声明不能赋予数据权限。
+2. 只对未写入的参数错误或确定性派生计算不一致返回可纠正提示。管理助手最多重新规划一次，必须重新预览和确认；不得在写入结果不明时自动发起二次保存。空白草稿、版本冲突以及查询权限变化均要求按当前记录重读。

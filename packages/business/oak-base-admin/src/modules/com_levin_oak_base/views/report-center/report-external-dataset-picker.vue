@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { externalDesignType } from './report-source-kind';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { matchesPinyinFuzzySearch } from '@levin/admin-framework';
 import { Button, Modal, Select, message } from 'ant-design-vue';
@@ -20,7 +21,7 @@ const root = ref<string>(); const loading = ref(false); const creating = ref(fal
 let createSession: { serial: number; context: string; provider: typeof props.provider; types: string } | undefined;
 function supportedSource(item: ReportDesignDataSource): boolean {
   // 后端数据库枚举可能序列化为名称-描述；仅兼容已验证的 PostgreSQL 表示。
-  const type = (item.databaseType as string | undefined) === 'PostgreSQL-PostgreSQL' ? 'PostgreSQL' : item.databaseType;
+  const type = externalDesignType(item.databaseType) as ReportDatabaseType;
   return !!type && props.supportedTypes.includes(type);
 }
 const sourceOptions = computed(() => sources.value.map((item) => ({

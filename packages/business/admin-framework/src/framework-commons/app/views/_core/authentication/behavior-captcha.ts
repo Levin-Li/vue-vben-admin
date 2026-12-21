@@ -70,7 +70,7 @@ export interface BehaviorCaptchaSubmission {
   answer: unknown;
   challengeId: string;
   data: string;
-  mode: BehaviorCaptchaMode;
+  mode: ReturnType<typeof serverMode>;
   operations: Array<Record<string, any>>;
   startTime: number;
   stopTime: number;
@@ -85,10 +85,6 @@ export interface BehaviorCaptchaSubmission {
 
 function asRecord(value: unknown): AnyRecord {
   return value && typeof value === 'object' ? { ...(value as AnyRecord) } : {};
-}
-
-function asArray(value: unknown) {
-  return Array.isArray(value) ? value : [];
 }
 
 function toNumber(value: unknown, fallback = 0) {
@@ -145,12 +141,12 @@ function canonicalMode(value: unknown) {
 }
 
 function serverMode(mode: BehaviorCaptchaMode) {
-  return {
+  return ({
     CLICK: 'click',
     IDIOM_CLICK: 'idiomClick',
     OBSTACLE_AVOIDANCE: 'obstacleAvoidance',
     SLIDE: 'slide',
-  }[mode];
+  } as const)[mode];
 }
 
 function imageData(value: unknown) {

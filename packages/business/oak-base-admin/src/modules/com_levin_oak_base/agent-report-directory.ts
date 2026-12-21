@@ -1,3 +1,5 @@
+import reportSchema from './agent-report-schema.json';
+import { recipes, roleLabels } from './views/report-center/report-recipes';
 import {
   barPlotModes,
   extendedPlots,
@@ -22,6 +24,21 @@ export function reportDirectory(
     .toLowerCase();
   const size = Number(args.pageSize ?? 20);
   const start = (Number(args.page ?? 1) - 1) * size;
+  // 结构分页独立限流，说明设计器结构，不据此授予任何管理权限。
+  if (args.section === 'schema') {
+    const limit = Math.min(size, 20);
+    const offset = (Number(args.page ?? 1) - 1) * limit;
+    return reportSchema
+      .filter(
+        (item) =>
+          !q ||
+          [item.object, item.key, item.type]
+            .join(' ')
+            .toLowerCase()
+            .includes(q),
+      )
+      .slice(offset, offset + limit);
+  }
   if (args.section === 'operations')
     return [
       {
@@ -31,6 +48,18 @@ export function reportDirectory(
         ],
         cellKinds:
           'TEXT FIELD ADD SUB MUL DIV RATE，计算用 left 和 right 引用前格 ID',
+        tree: '普通表格 treeFields 选择显示列 ID，按层级从外到内排列，最多 6 层。sheet 的 COLUMN_SUM 对完整结果求和，ROW_VALUE 使用从 1 开始的 row，二者使用 field 指定列。',
+        structure:'对 component 或 dataset 可单独传 copyAs 新标识，或对 component、dataset、parameter 单独传 moveTo 零起序号或 remove:true。只改当前设计，先解除依赖。移动列表顺序不改变网格坐标。',
+        nested:
+          'at 是数组路径，例如 {component:"main",at:["sheet",0,0],set:{text:"收入"}}。只修改已有非标识属性，序号从0开始。新属性用父层set。',
+        cascades:
+          'page.filterLayout.cascades 为数组，每项 parent、child 为已绑定公共枚举参数键，when 为父值，allow 为允许的子值数组。每个子项限一个父项。',
+        metrics:
+          '设置 page.metricLinks 数组，元素为 dataset、target、left、right 和 op。后面三列用稳定字段 ID，先添加目标列再按依赖顺序声明，op 可选 ADD SUB MUL DIV RATE，原汇总列限同一主对象。RATE 以百分数表示。',
+        recipes,
+        roleLabels,
+        recipe:
+          'JSON字符串 {scenario:场景名称,year:起始年,startMonth:1至12,fields:{date:字段ID,...}}。只填该场景要求的字段。单独传 source 和可选 connection。',
         functions,
         periods,
         reportProperties,
@@ -153,6 +182,21 @@ export function reportSummary(
         titleFontScale,
         spacing,
         showTable,
+        treeFields: c.treeFields,
+        sheet:
+          c.sheet &&
+          slice(c.sheet).map((line) =>
+            line.map(({ id, kind, field, left, right, span, style, row }) => ({
+              id,
+              kind,
+              field,
+              left,
+              right,
+              span,
+              style,
+              row,
+            })),
+          ),
         combine: c.combine,
         pivot: c.pivot && {
           rowIds: c.pivot.rowIds,
@@ -176,6 +220,9 @@ export function reportSummary(
       id: ds.id,
       root: ds.root,
       relations: ds.relations,
+      metricLinks: slice(
+        (d.metricLinks ?? []).filter((l) => l.dataset === ds.id),
+      ),
       fieldCount: ds.fields.length,
       filterCount: ds.filters.length,
       fields: slice(ds.fields).map(

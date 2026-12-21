@@ -35,8 +35,8 @@ export async function completePasswordLoginApi(data: AuthApi.LoginParams) {
  * 刷新accessToken。
  * 注意：当前后端 com.levin.oak.base.web.controller.rbac.RbacController 没有 refresh 映射。
  */
-export async function refreshTokenApi() {
-  return baseRequestClient.post<AuthApi.RefreshTokenResult>(
+export async function refreshTokenApi(): Promise<AuthApi.RefreshTokenResult> {
+  return baseRequestClient.post(
     rbacService.buildRequestPath('refresh'),
     {
       withCredentials: true,

@@ -12,7 +12,10 @@ import {
   referenceSharedDataset,
   canCopyScopeConditions,
 } from './views/report-designer/shared-dataset-copy';
-import { isExternalReportDataSource } from './views/report-center/report-source-kind';
+import {
+  externalDesignType,
+  isExternalReportDataSource,
+} from './views/report-center/report-source-kind';
 import { reportDirectory } from './agent-report-directory';
 
 const service = new ReportDefinitionManagementService(true);
@@ -44,7 +47,9 @@ async function metadataFor(caps: Caps, id: string) {
   const sources = await service.designDataSources();
   if (
     !sources.some(
-      (s) => s.id === id && caps.externalDatasetTypes?.includes(s.databaseType),
+      (s) =>
+        s.id === id &&
+        caps.externalDatasetTypes?.includes(externalDesignType(s.databaseType)),
     )
   )
     throw new Error('外部来源不可用');
@@ -83,7 +88,9 @@ export async function resourceDirectory(args: Record<string, unknown>) {
     const sources = await service.designDataSources();
     check(caps, true);
     return sources
-      .filter((s) => caps.externalDatasetTypes?.includes(s.databaseType))
+      .filter((s) =>
+        caps.externalDatasetTypes?.includes(externalDesignType(s.databaseType)),
+      )
       .filter(
         (s) =>
           !keyword ||
@@ -144,7 +151,7 @@ export async function reportResources(
             published.publishedVersion,
           ),
     );
-  } else if (args.connection) {
+  } else if (args.connection && !args.recipe) {
     imports.push({
       id: '',
       root: String(args.table ?? ''),
@@ -176,6 +183,7 @@ export async function reportResources(
       .map((d) => d.dataSourceId)
       .filter((id): id is string => !!id && isExternalReportDataSource(id)),
   );
+  if (args.recipe && args.connection) ids.add(String(args.connection));
   if (ids.size > 8) throw new Error('本次设计涉及超过八个连接，请分批核对');
   for (const id of ids) metadata[id] = await metadataFor(caps, id);
   return { imports, metadata };

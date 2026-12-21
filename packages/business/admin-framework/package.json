@@ -1,6 +1,6 @@
 {
   "name": "@levin/admin-framework",
-  "version": "6.1.3",
+  "version": "6.1.4",
   "description": "Common admin application framework contracts for Levin frontend modules.",
   "license": "MIT",
   "type": "module",

@@ -62,7 +62,7 @@ export const currentGlobalUserOrgRecords = computed(
 export const globalOrgContextMultiple = computed(() => multipleRef.value);
 export const currentGlobalOrgIds = computed(() => [
   ...new Set(
-    selectedRecordsRef.value.map((record) => record.orgId).filter(Boolean),
+    selectedRecordsRef.value.map((record) => record.orgId).filter((id): id is string => Boolean(id)),
   ),
 ]);
 export const currentGlobalOwnerIds = computed(() => [
