@@ -6,6 +6,7 @@ import {
 } from '@levin/admin-framework';
 
 import { OAK_BASE_API_MODULE } from './_module';
+import { dataMaskingCatalogService } from './data-masking-catalog-service';
 
 export interface MaskingEntityCatalogItem {
   /** 图片及复杂字段可出现在目录中，但不允许配置脱敏。 */
@@ -57,14 +58,9 @@ export class DataMaskingSettingService extends RequestService {
     return this.deleteRequest('delete', { ...options, params });
   }
 
-  // 实体字段目录由服务端依据模型注解与已注册接口生成。
-  @ResAuthorize({
-    domain: 'com.levin.oak.base',
-    type: '平台数据-数据脱敏设置',
-    action: '读取实体字段脱敏覆盖目录',
-  })
+  // 兼容原调用，实际权限由独立的字段目录控制器声明。
   async entityCatalog(): Promise<MaskingEntityCatalogItem[]> {
-    return this.get('entityCatalog');
+    return dataMaskingCatalogService.entityCatalog();
   }
 
   @CRUD.ListTable({

@@ -7,8 +7,8 @@ import { describe, expect, it, vi } from 'vitest';
 import RuleEditor from '../rule-editor.vue';
 import { validateMaskingRuleContent } from '../rules';
 
-vi.mock('../../../api/data-masking-setting-service', () => ({
-  dataMaskingSettingService: {
+vi.mock('../../../api/data-masking-catalog-service', () => ({
+  dataMaskingCatalogService: {
     entityCatalog: vi.fn(async () => [
       {
         entityClass: 'example.Order',

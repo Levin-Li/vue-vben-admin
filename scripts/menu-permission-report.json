@@ -1192,7 +1192,7 @@
           "views/data-masking-setting/index.vue:18 RuleEditor · form-field-valueContent"
         ],
         "issues": [
-          "views/data-masking-setting/rule-editor.vue:168 页面初始化 dataMaskingSettingService.entityCatalog /DataMaskingSetting/entityCatalog 需确认归属或动作",
+          "views/data-masking-setting/rule-editor.vue:168 页面初始化 dataMaskingCatalogService.entityCatalog /DataMaskingSetting/entityCatalog 需确认归属或动作",
           "views/data-masking-setting/rule-editor.vue:168 /DataMaskingSetting/entityCatalog 未定位到唯一触发操作"
         ],
         "action": "onMounted",

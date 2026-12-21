@@ -16,7 +16,7 @@ import {
   Spin,
 } from 'ant-design-vue';
 
-import { dataMaskingSettingService } from '../../api/data-masking-setting-service';
+import { dataMaskingCatalogService } from '../../api/data-masking-catalog-service';
 import { isLegacyMaskingRule } from './rules';
 import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
 
@@ -165,7 +165,7 @@ function setValidSeconds(rule: MaskingFieldRule, value: number | string | null |
 onMounted(async () => {
   loading.value = true;
   try {
-    entityCatalog.value = await dataMaskingSettingService.entityCatalog();
+    entityCatalog.value = await dataMaskingCatalogService.entityCatalog();
   } catch (error) {
     notifyApiErrorOnce(error);
   } finally {
