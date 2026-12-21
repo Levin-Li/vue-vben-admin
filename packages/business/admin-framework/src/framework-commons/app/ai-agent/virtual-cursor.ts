@@ -1,5 +1,6 @@
 // 只有业务页面持有控件引用。模型不能指定选择器、坐标、路由或任意事件。
 type CursorStep =
+  | { action: 'view'; target: HTMLElement; guard: () => Promise<void> }
   | { action: 'click'; target: HTMLButtonElement }
   | { action: 'expand'; target: HTMLInputElement }
   | { action: 'input'; target: HTMLInputElement; value: string };
@@ -18,7 +19,9 @@ export async function runVirtualCursor(
     if (
       steps.some(
         ({ target: el }) =>
-          !el.isConnected || el.disabled || el.getClientRects().length === 0,
+          !el.isConnected ||
+          ('disabled' in el && el.disabled) ||
+          el.getClientRects().length === 0,
       )
     )
       throw new Error('页面控件已不可用，操作停止');
@@ -47,6 +50,13 @@ export async function runVirtualCursor(
   }
   try {
     for (const step of steps) {
+      if (step.action === 'view') {
+        await move(step.target);
+        await step.guard();
+        check();
+        step.target.click();
+        continue;
+      }
       if (step.action === 'click') {
         await move(step.target);
         step.target.click();

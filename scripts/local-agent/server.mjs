@@ -36,7 +36,24 @@ function validateChat(body) {
       throw new Error('request');
     return { role, content };
   });
-  return { messages, model: body.model, effort: body.effort };
+  const { image } = body;
+  if (
+    image !== undefined &&
+    (typeof image !== 'string' ||
+      image.length > 4200000 ||
+      !/^data:image\/(?:png;base64,iVBORw0KGgo|jpeg;base64,\/9j\/|webp;base64,UklGR)[A-Za-z0-9+/]+={0,2}$/.test(
+        image,
+      ))
+  )
+    throw new Error('request');
+  if (Buffer.byteLength(JSON.stringify(messages)) > 180000)
+    throw new Error('request');
+  return {
+    messages,
+    model: body.model,
+    effort: body.effort,
+    ...(image ? { image } : {}),
+  };
 }
 export function createLocalAgent(origin, approve, run = runCodex) {
   validateOrigin(origin);
@@ -79,6 +96,7 @@ export function createLocalAgent(origin, approve, run = runCodex) {
       return res.end(
         JSON.stringify({
           version: 1,
+          images: true,
           paired: key === paired && Date.now() < expires,
         }),
       );
@@ -104,7 +122,8 @@ export function createLocalAgent(origin, approve, run = runCodex) {
       let bytes = 0;
       for await (const chunk of req) {
         bytes += chunk.length;
-        if (bytes > 180_000) return fail(413, 'limit');
+        if (bytes > (req.url === '/chat' ? 4_400_000 : 180_000))
+          return fail(413, 'limit');
         chunks.push(chunk);
       }
       const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));

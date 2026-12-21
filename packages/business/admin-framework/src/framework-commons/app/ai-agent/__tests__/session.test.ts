@@ -243,3 +243,47 @@ it('会话同步仅保存模型匹配标识并恢复，不携带配置秘密', a
   await other.transfer(true);
   expect(restore).toHaveBeenCalledWith(choice);
 });
+
+it('浏览器模式不访问服务器，恢复选中会话并隔离其他用户', async () => {
+  const remote = vi.fn();
+  registerHistory(remote);
+  const open = async (key: string) => {
+    const messages = ref<AgentMessage[]>([]);
+    const local = ref(false);
+    const history = useHistory(messages, ref([]), local, {
+      read: () => undefined,
+      restore: () => {},
+      storageKey: () => key,
+      preferenceKey: () => key + '-selected-' + local.value,
+    });
+    await history.transfer(true);
+    return { history, messages, local };
+  };
+  const key = crypto.randomUUID();
+  const { history, messages } = await open(key);
+  messages.value.push({ role: 'User', content: '第一条' });
+  await history.capture();
+  const first = history.sessions.value[0]!;
+  history.activate();
+  messages.value.push({ role: 'User', content: '第二条' });
+  await history.capture();
+  history.activate(first);
+  const restored = await open(key);
+  expect(restored.messages.value[0]?.content).toBe('第一条');
+  restored.local.value = true;
+  restored.history.restore();
+  expect(restored.messages.value).toEqual([]);
+  expect((await open(key + '-other')).history.sessions.value).toEqual([]);
+  expect(remote).not.toHaveBeenCalled();
+  localStorage.removeItem(key);
+  localStorage.removeItem(key + '-selected-false');
+});
+
+it('只核对非标准页的授权菜单导航，不提供页面记录和写入',async()=>{
+ const nav={path:'/home',menus:[{path:'/stats',name:'监控'}],open:async(path:string)=>{nav.path=path},
+ resolveView:(path:string)=>({path,title:'监控'}),captureSessionGuard:()=>async()=>{}};
+ const tools=pageTools(()=>nav,'打开监控')!;
+ const result=await tools.skill.execute!({action:'open',target:'监控'},false);
+ expect(result.data).toEqual({opened:'监控',navigationOnly:true});
+ expect(tools.commit).toBeUndefined();
+});

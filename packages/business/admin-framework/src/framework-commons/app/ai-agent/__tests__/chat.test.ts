@@ -489,3 +489,23 @@ describe('跨业务模块的授权技能目录', () => {
     }
   });
 });
+
+it('仅向本轮模型交付一次图片，选择题不进入执行协议',async()=>{
+  const first={title:'选什么？',options:['数量','日期']};
+  modelChat.mockResolvedValueOnce(JSON.stringify({type:'questions',questions:[first]}));
+  const image='data:image/png;base64,example';
+  const result=await runAgentTurn([{role:'User',content:'看图提问'}],'/',false,'demo',vi.fn(),undefined,undefined,undefined,undefined,{image});
+  expect(result.message.questions).toEqual([first]);
+  expect(modelChat.mock.calls[0]?.[5]).toBe(image);
+  expect(JSON.stringify(result)).not.toContain(image);
+  modelChat.mockResolvedValueOnce(JSON.stringify({type:'questions',questions:[{title:'无选项',options:[]}]}));
+  const invalid=await runAgentTurn([{role:'User',content:'继续'}],'/',false,'demo',vi.fn());
+  expect(invalid.message.questions).toBeUndefined();
+  expect(modelChat.mock.calls[1]?.[5]).toBeUndefined();
+});
+
+it('较长会话中只使用本会话报表线索，仍须重新查询',async()=>{
+  modelChat.mockResolvedValueOnce('好的');
+  await runAgentTurn([{role:'Assistant',content:'草稿已保存并核验：测试（ID 12345，版本 3）。'},...Array.from({length:14},()=>({role:'User' as const,content:'问候'})),{role:'User',content:'刚才的报表'}],'/',false,'demo',vi.fn());
+  expect(modelChat.mock.calls[0]?.[0][0].content).toContain('ID 12345，旧版本 3');
+});

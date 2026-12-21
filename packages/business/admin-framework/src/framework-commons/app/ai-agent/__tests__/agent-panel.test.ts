@@ -345,6 +345,38 @@ describe('网页AI助手状态', () => {
     expect(execute).not.toHaveBeenCalled();
     expect(mocks.runTurn).toHaveBeenCalledTimes(2);
   });
+  it('进度跟随本轮消息，下一轮保留之前的结果且不重复记录', async () => {
+    mocks.runTurn
+      .mockImplementationOnce(async (...args) => {
+        args[9].plan(['读取数据', '汇总']);
+        const step = {
+          id: 1,
+          skill: 'com.levin.oak.base.report.catalog',
+          source: '授权目录',
+        };
+        args[6]({ ...step, status: 'running' });
+        args[6]({ ...step, status: 'completed', count: 4 });
+        return { message: { role: 'Assistant', content: '完成汇总' } };
+      })
+      .mockResolvedValueOnce({
+        message: { role: 'Assistant', content: '下一轮完成' },
+      });
+    const wrapper = mount(AgentPanel, {
+      props: { accessToken: 'token', userId: 'u1' },
+    });
+    await flushPromises();
+    await wrapper.find('.agent-launcher').trigger('click');
+    await submit(wrapper, '开始汇总');
+    await submit(wrapper, '再来一次');
+    const log = wrapper.get('.agent-messages');
+    expect(log.findAll('.agent-step')).toHaveLength(1);
+    expect(log.text()).toMatch(
+      /开始汇总.*查看报表可用数据.*已完成.*完成汇总.*再来一次.*下一轮完成/s,
+    );
+    expect(log.text()).not.toContain('执行中');
+    expect(wrapper.find('.agent-traces').exists()).toBe(false);
+  });
+
   it('确认核验成功后继续原任务并保留执行记录', async () => {
     const resume = vi.fn(async (_result, _progress, _signal, onTrace) => {
       onTrace({
@@ -401,12 +433,19 @@ describe('网页AI助手状态', () => {
     await wrapper.find('textarea').setValue('分析');
     await wrapper.find('form').trigger('submit');
     await flushPromises();
-    await wrapper.find('.agent-stop').trigger('click');
+    const action = wrapper.get('.agent-compose button');
+    expect(action.attributes('aria-label')).toBe('停止当前任务');
+    expect(action.attributes('disabled')).toBeUndefined();
+    expect(wrapper.findAll('.agent-stop')).toHaveLength(1);
+    await action.trigger('click');
     await flushPromises();
     expect((mocks.runTurn.mock.calls[0]?.[5] as AbortSignal).aborted).toBe(
       true,
     );
     expect(wrapper.text()).toContain('已停止后续处理');
+    expect(wrapper.get('.agent-compose button').attributes('aria-label')).toBe(
+      '发送',
+    );
   });
 });
 

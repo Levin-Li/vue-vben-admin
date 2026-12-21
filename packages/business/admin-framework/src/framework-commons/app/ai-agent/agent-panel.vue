@@ -23,9 +23,10 @@ import { IconifyIcon } from '@vben/runtime/icons';
 
 import { Tooltip } from 'ant-design-vue';
 
+import AgentQuestions from './agent-questions.vue';
 import { useAssistantDisplay } from './display';
 import { useHistory } from './history';
-import { pageTitle, type Navigation } from './page';
+import { pageTitle, viewTitle, type Navigation } from './page';
 import AgentFloatingWindow from './agent-floating-window.vue';
 import {
   getAgentConfigurationComponent,
@@ -63,6 +64,7 @@ const effortNames: Record<string, string> = {
   max: '最深入',
 };
 const reportSteps: Record<string, string> = {
+  'page.view': '操作当前页面视图',
   'com.levin.oak.base.report.catalog': '查看报表可用数据',
   'com.levin.oak.base.report.find': '查找报表',
   'com.levin.oak.base.report.create': '创建报表',
@@ -81,7 +83,7 @@ const assistance = computed(() => {
     : '当前页面暂不支持';
 });
 const help =
-  '开启后，AI 可按指令打开授权页面、查询、选行和填表。保存和批量操作仅按本次清单授权，删除需再次确认。请在原页面核对，最多 20 条。部分可见数据可能发送给所选模型服务商，不会录屏或截图。';
+  '开启后，优先使用业务技能。缺少相应技能时，可在当前授权页切换指定页签、展开或收起内容。保存和批量操作仅按本次清单授权，删除需再次确认。请在原页面核对，最多 20 条。部分可见数据可能发送给所选模型服务商，不会录屏或截图。';
 const settingsOpen = ref(false);
 const configurationComponent = getAgentConfigurationComponent();
 const draft = ref('');
@@ -161,7 +163,7 @@ watch(
 watch(local, (enabled) => {
   followConnection.value = true;
   // 两个渠道不能静默共享先前对话。
-  history.select();
+  history.restore();
   draft.value = '';
   shared.value = false;
   streamingText.value = '';
@@ -271,6 +273,19 @@ const pendingWrite = ref<PendingAgentWrite>();
 const continuation = shallowRef<AgentWriteContinuation>();
 const traces = ref<AgentExecutionTrace[]>([]);
 const history = useHistory(messages, traces, local, {
+  storageKey: () =>
+    props.userId
+      ? JSON.stringify(['agent-history-v1', props.userId, props.scopeKey ?? ''])
+      : '',
+  preferenceKey: () =>
+    props.userId
+      ? JSON.stringify([
+          'agent-current',
+          props.userId,
+          props.scopeKey ?? '',
+          local.value ? 'local' : 'web',
+        ])
+      : '',
   read: () => chosen.value,
   restore: restoreChoice,
 });
@@ -288,6 +303,12 @@ const {
 watch([expanded, query, open], () => history.cancel());
 const menuId = ref('');
 const modelOpen = ref(false);
+const headerTip = {
+  placement: 'bottom' as const,
+  mouseEnterDelay: 0.2,
+  trigger: ['hover', 'focus'] as ('hover' | 'focus')[],
+  getPopupContainer: (target: HTMLElement) => target.ownerDocument.body,
+};
 const currentTitle = computed(
   () =>
     channelSessions.value.find((item) => item.id === current.value)?.title ??
@@ -329,8 +350,150 @@ watch([local, ready], () => {
   if (local.value) modelOpen.value = false;
 });
 const shared = ref(false);
-const associated = computed(() => pageTitle(props.navigation));
+const associated = computed(() => pageTitle(props.navigation) ?? viewTitle(props.navigation));
 const plan = ref<string[]>([]);
+// 仅本次打开的会话保存逐轮位置。旧历史仅有最近一组脱敏记录，不推断更早的归属。
+type Activity = { plan: string[]; entries: AgentExecutionTrace[] };
+const past = ref<Record<number, Activity>>({});
+const anchor = ref(-1);
+watch(
+  messages,
+  (items) => {
+    past.value = {};
+    anchor.value = items.findLastIndex((item) => item.role === 'User');
+    followConnection.value = true;
+  },
+  { flush: 'sync' },
+);
+const activity = computed(() => ({
+  ...past.value,
+  [anchor.value]: { plan: plan.value, entries: traces.value },
+}));
+const stepStatus = {
+  running: '执行中',
+  completed: '已完成',
+  failed: '未完成',
+  preview: '待确认',
+  stopped: '已停止',
+  uncertain: '结果待复查',
+};
+watch(
+  [progress, streamingText, plan, traces],
+  () => {
+    void scrollToLatest();
+  },
+  { deep: true },
+);
+const image = ref('');
+const imageError = ref('');
+const reading = ref(false);
+let pasteSequence = 0;
+function removeImage() {
+  pasteSequence++;
+  reading.value = false;
+  image.value = '';
+  imageError.value = '';
+}
+function paste(event: ClipboardEvent) {
+  const file = Array.from(event.clipboardData?.files ?? []).find((f) =>
+    f.type.startsWith('image/'),
+  );
+  if (!file) return;
+  event.preventDefault();
+  removeImage();
+  if (pendingWrite.value || busy.value) {
+    imageError.value = '请在当前操作结束后粘贴图片';
+    return;
+  }
+  if (
+    !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
+    file.size > 3 * 1024 * 1024
+  ) {
+    imageError.value = '请粘贴 3 MB 以内的 PNG、JPEG 或 WebP 图片';
+    return;
+  }
+  const seq = pasteSequence;
+  const reader = new FileReader();
+  reading.value = true;
+  reader.onloadend = () => {
+    if (seq !== pasteSequence) return;
+    reading.value = false;
+    if (typeof reader.result === 'string') image.value = reader.result;
+    else imageError.value = '无法读取图片，请重新粘贴';
+  };
+  reader.readAsDataURL(file);
+}
+watch([local, providerCode, current], removeImage);
+const copied = ref<number>();
+const copyFailed = ref<number>();
+const hiddenQuestion = ref<number>();
+watch(
+  messages,
+  () => {
+    copied.value = undefined;
+    copyFailed.value = undefined;
+    hiddenQuestion.value = undefined;
+    removeImage();
+  },
+  { flush: 'sync' },
+);
+watch(
+  () => [messages.value, messages.value.length] as const,
+  ([items, n], [prior, prev]) => {
+    const latest = items[n - 1];
+    if (items === prior && n > prev && latest && !latest.time)
+      latest.time = new Date().toLocaleTimeString('zh-CN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      });
+  },
+  { flush: 'sync' },
+);
+async function copyMessage(index: number, event: MouseEvent) {
+  const item = messages.value[index];
+  if (!item) return;
+  const browser = (event.currentTarget as HTMLElement).ownerDocument
+    .defaultView;
+  try {
+    await (browser ?? window).navigator.clipboard.writeText(item.content);
+    if (messages.value[index] !== item) return;
+    copied.value = index;
+    copyFailed.value = undefined;
+    setTimeout(() => {
+      if (copied.value === index) copied.value = undefined;
+    }, 1800);
+  } catch {
+    if (messages.value[index] === item) copyFailed.value = index;
+  }
+}
+const elapsed = ref(0);
+watch(busy, (running, _, cleanup) => {
+  if (!running) return;
+  elapsed.value = 0;
+  const start = Date.now();
+  const timer = setInterval(() => {
+    elapsed.value = Math.floor((Date.now() - start) / 1000);
+  }, 1000);
+  cleanup(() => clearInterval(timer));
+});
+const statusText = computed(() =>
+  !progress.value || /正在分析与规划|正在保存问题/.test(progress.value)
+    ? '正在思考'
+    : progress.value.replace(/（\d+\/\d+）/, '').replace(/…$/, ''),
+);
+function answerChoice(value: string) {
+  if (
+    busy.value ||
+    pendingWrite.value ||
+    syncing.value ||
+    draft.value.trim() ||
+    image.value
+  )
+    return;
+  draft.value = value;
+  void send(true);
+}
 const retry = ref('');
 const paused = ref(false);
 let resume: (() => void) | undefined;
@@ -355,7 +518,7 @@ async function checkpoint(signal?: AbortSignal) {
 }
 function switchSession(id?: string) {
   if (busy.value || syncing.value || pendingWrite.value) return;
-  history.select(channelSessions.value.find((s) => s.id === id));
+  history.activate(channelSessions.value.find((s) => s.id === id));
   draft.value = '';
   plan.value = [];
   shared.value = false;
@@ -510,25 +673,37 @@ watch(activeContextKey, (identity, previousIdentity) => {
 
 defineExpose({ clearConversation });
 
-async function scrollToLatest() {
+async function scrollToLatest(force = false) {
+  if (force) followConnection.value = true;
   await nextTick();
+  if (!followConnection.value) return;
   scrollArea.value?.scrollTo({
     top: scrollArea.value.scrollHeight,
-    behavior: 'smooth',
+    behavior: 'instant',
   });
 }
 
-async function send() {
-  const content = draft.value.trim();
+async function send(answering = false) {
+  if (reading.value || (image.value && pendingWrite.value)) return;
+  const attachment = image.value;
+  const content = draft.value.trim() || (attachment ? '请描述这张图片。' : '');
   if (!current.value && sessions.value.length >= 30) return;
   if (!content || busy.value || syncing.value || content.length > 4000) return;
   retry.value = '';
-  if (!pendingWrite.value) plan.value = [];
+
   // 未取得可用配置时保留输入，避免发送空供应商并产生误导性的聊天错误。
   if (!pendingWrite.value && !canChat.value) return;
   expanded.value = false;
   modelOpen.value = false;
   draft.value = '';
+  if (!pendingWrite.value) {
+    if (anchor.value >= 0)
+      past.value[anchor.value] = { plan: plan.value, entries: traces.value };
+    anchor.value = messages.value.length;
+    plan.value = [];
+    traces.value = [];
+  }
+  removeImage();
   messages.value.push({ content, role: 'User' });
   busy.value = true;
   const startingIdentity = activeContextKey();
@@ -559,7 +734,7 @@ async function send() {
     streamingText.value = '';
     messages.value.push(result.message);
   };
-  await scrollToLatest();
+  await scrollToLatest(true);
 
   try {
     if (
@@ -683,7 +858,6 @@ async function send() {
         });
       }
     } else {
-      traces.value = [];
       progress.value = '正在保存问题…';
       await history.capture(true);
       if (
@@ -709,11 +883,12 @@ async function send() {
             startingIdentity === activeContextKey()
           ) {
             streamingText.value = text;
-            void scrollToLatest();
           }
         },
         local.value ? localChat : undefined,
         {
+          answering,
+          image: attachment || undefined,
           choice:
             chosen.value ??
             groups.value.find((group) => group.provider !== localCode)
@@ -743,8 +918,11 @@ async function send() {
       currentTurn === turnSequence &&
       startingIdentity === activeContextKey()
     ) {
-      let errorMessage =
-        error instanceof Error ? error.message : '任务执行失败，请稍后重试';
+      let errorMessage = signal.aborted
+        ? '已停止后续处理，已完成的操作不会撤销。'
+        : error instanceof Error
+          ? error.message
+          : '任务执行失败，请稍后重试';
       if (!local.value && /所选.*模型.*(变化|失效|未启用)/.test(errorMessage))
         void refreshProviders();
       if (pendingWrite.value && pendingWriteStatus.value === 'uncertain') {
@@ -801,71 +979,82 @@ async function send() {
     >
       <header class="agent-header">
         <div class="agent-actions">
-          <button
-            type="button"
-            class="history-trigger"
-            aria-label="会话列表"
-            title="会话列表"
-            :aria-expanded="expanded"
-            @click="
-              expanded = !expanded;
-              modelOpen = false;
-            "
+          <Tooltip
+            :title="expanded ? '关闭会话列表' : '打开会话列表'"
+            v-bind="headerTip"
+            ><button
+              type="button"
+              class="history-trigger"
+              aria-label="会话列表"
+              :aria-expanded="expanded"
+              @click="
+                expanded = !expanded;
+                modelOpen = false;
+              "
+            >
+              <IconifyIcon icon="lucide:panel-left" /></button
+          ></Tooltip>
+          <Tooltip
+            title="AI 助手 · 查询数据、分析问题和操作页面"
+            v-bind="headerTip"
+            ><strong class="agent-title" tabindex="0">AI助手</strong></Tooltip
           >
-            <IconifyIcon icon="lucide:panel-left" />
-          </button>
-          <strong class="agent-title">AI助手</strong>
-          <span class="thread-title" :title="currentTitle">{{
-            currentTitle
-          }}</span>
+          <Tooltip :title="currentTitle" v-bind="headerTip"
+            ><span class="thread-title" tabindex="0">{{
+              currentTitle
+            }}</span></Tooltip
+          >
         </div>
         <div class="agent-actions">
-          <button
+          <Tooltip
             v-if="docked || popupBody"
-            type="button"
             title="返回悬浮窗"
-            aria-label="返回悬浮窗"
-            @click="floating"
-          >
-            <IconifyIcon icon="lucide:panels-top-left" />
-          </button>
-          <button
+            v-bind="headerTip"
+            ><button type="button" aria-label="返回悬浮窗" @click="floating">
+              <IconifyIcon icon="lucide:panels-top-left" /></button
+          ></Tooltip>
+          <Tooltip
             v-else-if="canDock"
-            type="button"
             title="嵌入左侧并收缩菜单"
-            aria-label="嵌入左侧"
-            @click="docked = true"
-          >
-            <IconifyIcon icon="lucide:panel-left-open" />
-          </button>
-          <button
-            v-if="!popupBody"
-            type="button"
-            title="独立窗口"
-            aria-label="独立窗口"
-            @click="detach"
-          >
-            <IconifyIcon icon="lucide:external-link" />
-          </button>
-          <button
-            type="button"
-            aria-label="新建会话"
-            title="新建会话"
-            :disabled="
-              busy || syncing || !!pendingWrite || sessions.length >= 30
+            v-bind="headerTip"
+            ><button type="button" aria-label="嵌入左侧" @click="docked = true">
+              <IconifyIcon icon="lucide:panel-left-open" /></button
+          ></Tooltip>
+          <Tooltip v-if="!popupBody" title="在独立窗口中打开" v-bind="headerTip"
+            ><button type="button" aria-label="独立窗口" @click="detach">
+              <IconifyIcon icon="lucide:external-link" /></button
+          ></Tooltip>
+          <Tooltip
+            :title="
+              busy
+                ? '任务进行中，请先等待或停止'
+                : pendingWrite
+                  ? '请先处理待确认操作'
+                  : sessions.length >= 30
+                    ? '会话已满，请先删除一条'
+                    : syncing
+                      ? '正在保存会话'
+                      : '新建会话'
             "
-            @click="switchSession()"
-          >
-            <IconifyIcon icon="lucide:square-pen" />
-          </button>
-          <button
-            type="button"
-            aria-label="收起AI助手"
-            title="收起 AI 助手"
-            @click="open = false"
-          >
-            <IconifyIcon icon="lucide:minus" />
-          </button>
+            v-bind="headerTip"
+            ><button
+              type="button"
+              aria-label="新建会话"
+              :disabled="
+                busy || syncing || !!pendingWrite || sessions.length >= 30
+              "
+              @click="switchSession()"
+            >
+              <IconifyIcon icon="lucide:square-pen" /></button
+          ></Tooltip>
+          <Tooltip title="收起 AI 助手" v-bind="headerTip"
+            ><button
+              type="button"
+              aria-label="收起AI助手"
+              @click="open = false"
+            >
+              <IconifyIcon icon="lucide:minus" /></button
+          ></Tooltip>
         </div>
       </header>
       <label
@@ -921,6 +1110,7 @@ async function send() {
               <IconifyIcon icon="lucide:x" />
             </button>
           </div>
+          <small class="session-tools">仅保存在此浏览器</small>
           <label class="thread-search"
             ><IconifyIcon icon="lucide:search" /><input
               type="search"
@@ -1067,26 +1257,104 @@ async function send() {
             >
               告诉我你要查询或分析什么。我会通过已授权的系统技能获取数据。
             </p>
-            <article
-              v-for="(item, index) in messages"
-              :key="index"
-              class="agent-message"
-              :class="item.role === 'User' ? 'from-user' : 'from-agent'"
-            >
-              <span class="agent-speaker">{{
-                item.role === 'User' ? '你' : 'AI助手'
-              }}</span>
-              <p>{{ item.content }}</p>
-              <button
-                v-if="item.action"
-                type="button"
-                class="text-primary"
-                @click="item.action.open()"
+            <template v-for="(item, index) in messages" :key="index">
+              <article
+                class="agent-message"
+                :class="item.role === 'User' ? 'from-user' : 'from-agent'"
               >
-                {{ item.action.label }}
-              </button>
-              <small v-if="item.source">数据来源：{{ item.source }}</small>
-            </article>
+                <span class="agent-speaker">{{
+                  item.role === 'User' ? '你' : 'AI助手'
+                }}</span>
+                <AgentQuestions
+                  v-if="
+                    item.questions &&
+                    index === messages.length - 1 &&
+                    hiddenQuestion !== index
+                  "
+                  :questions="item.questions"
+                  :disabled="busy || syncing || !!draft.trim() || !!image"
+                  @answer="answerChoice"
+                  @dismiss="hiddenQuestion = index"
+                />
+                <p v-else>{{ item.content }}</p>
+                <button
+                  v-if="item.action"
+                  type="button"
+                  class="text-primary"
+                  @click="item.action.open()"
+                >
+                  {{ item.action.label }}
+                </button>
+                <small v-if="item.source">数据来源：{{ item.source }}</small>
+              </article>
+              <div class="message-meta" :class="{ own: item.role === 'User' }">
+                <time v-if="item.time">{{ item.time }}</time>
+                <button
+                  type="button"
+                  aria-label="复制内容"
+                  title="复制内容"
+                  @click="copyMessage(index, $event)"
+                >
+                  <IconifyIcon
+                    :icon="copied === index ? 'lucide:check' : 'lucide:copy'"
+                    aria-hidden="true"
+                  />
+                </button>
+                <span role="status" v-if="copied === index">已复制</span>
+                <span v-if="copyFailed === index" role="alert"
+                  >复制失败，请手动选择文字</span
+                >
+              </div>
+              <div
+                v-if="
+                  activity[index]?.plan.length ||
+                  activity[index]?.entries.length
+                "
+                class="agent-activity"
+              >
+                <details v-if="activity[index]?.plan.length">
+                  <summary>
+                    <IconifyIcon
+                      class="step-icon"
+                      icon="lucide:square-terminal"
+                      aria-hidden="true"
+                    />已规划 {{ activity[index].plan.length }} 步
+                  </summary>
+                  <ol>
+                    <li v-for="(step, n) in activity[index].plan" :key="n">
+                      {{ step }}
+                    </li>
+                  </ol>
+                </details>
+                <details
+                  v-for="entry in activity[index]?.entries"
+                  :key="entry.id + ':' + entry.skill"
+                  class="agent-step"
+                  :data-state="entry.status"
+                >
+                  <summary>
+                    <IconifyIcon
+                      class="step-icon"
+                      icon="lucide:square-terminal"
+                      aria-hidden="true"
+                    /><span>{{
+                      reportSteps[entry.skill] ?? entry.source ?? '执行操作'
+                    }}</span>
+                    <span class="step-state">{{
+                      stepStatus[entry.status]
+                    }}</span>
+                  </summary>
+                  <small
+                    >{{
+                      entry.source ??
+                      (props.superAdmin ? entry.skill : '当前任务')
+                    }}<span v-if="entry.count !== undefined">
+                      · {{ entry.count }} 条</span
+                    ></small
+                  >
+                </details>
+              </div>
+            </template>
             <article v-if="streamingText" class="agent-message from-agent">
               <span class="agent-speaker">AI助手</span>
               <p>{{ streamingText }}</p>
@@ -1107,61 +1375,58 @@ async function send() {
               :retry-at="retryAt"
               :waiting="waiting"
             />
-            <p v-if="busy" class="agent-progress" role="status">
-              {{ progress }}
+            <p
+              v-if="busy && !streamingText"
+              class="agent-progress"
+              role="status"
+            >
+              <span>{{ statusText }}</span
+              ><small v-if="elapsed >= 3">{{ elapsed }} 秒</small>
             </p>
+            <div
+              v-if="!busy && (retry || pendingWrite)"
+              class="run-buttons inline-actions"
+            >
+              <button
+                v-if="retry && !busy"
+                type="button"
+                :disabled="syncing || !canChat"
+                @click="
+                  draft = retry;
+                  send();
+                "
+              >
+                重试只读任务
+              </button>
+              <template v-if="pendingWrite">
+                <button
+                  type="button"
+                  :disabled="syncing || !!draft.trim()"
+                  @click="
+                    draft =
+                      pendingWriteStatus === 'uncertain' ? '复查' : '确认';
+                    send();
+                  "
+                >
+                  {{ pendingWriteStatus === 'uncertain' ? '复查' : '确认' }}
+                </button>
+                <button
+                  type="button"
+                  :disabled="syncing || !!draft.trim()"
+                  @click="
+                    draft = '取消';
+                    send();
+                  "
+                >
+                  取消
+                </button>
+              </template>
+            </div>
           </div>
 
-          <!-- 执行记录只展示技能元数据和来源，不显示参数、原始数据或模型凭据。 -->
-          <details v-if="plan.length" class="agent-traces" :open="busy">
-            <summary>执行计划 · {{ plan.length }} 步</summary>
-            <ol>
-              <li v-for="(step, index) in plan" :key="index">{{ step }}</li>
-            </ol>
-          </details>
-          <details v-if="traces.length > 0" class="agent-traces" :open="busy">
-            <summary>执行记录（{{ traces.length }}）</summary>
-            <ol>
-              <li v-for="entry in traces" :key="`${entry.id}:${entry.skill}`">
-                {{ reportSteps[entry.skill] ?? entry.source ?? entry.skill }} ·
-                {{
-                  {
-                    running: '执行中',
-                    completed: '已完成',
-                    failed: '未完成',
-                    preview: '待确认',
-                    stopped: '已停止',
-                    uncertain: '结果待复查',
-                  }[entry.status]
-                }}
-                <small v-if="entry.source">来源：{{ entry.source }}</small>
-                <small v-if="entry.count !== undefined"
-                  >{{ entry.count }} 条</small
-                >
-              </li>
-            </ol>
-          </details>
-          <div v-if="busy || retry" class="run-buttons">
-            <button
-              v-if="retry && !busy"
-              type="button"
-              :disabled="syncing || !canChat"
-              @click="
-                draft = retry;
-                send();
-              "
-            >
-              重试只读任务
-            </button>
-            <button
-              v-if="busy && !pendingWrite"
-              type="button"
-              @click="paused ? unpause() : (paused = true)"
-            >
+          <div v-if="busy && !pendingWrite" class="run-buttons">
+            <button type="button" @click="paused ? unpause() : (paused = true)">
               {{ paused ? '继续任务' : '下一步前暂停' }}
-            </button>
-            <button v-if="busy" class="agent-stop" type="button" @click="stop">
-              停止当前任务
             </button>
           </div>
           <div
@@ -1196,7 +1461,7 @@ async function send() {
             >
               {{ modelWarning }}
             </button>
-            <small v-if="syncing">同步中</small>
+            <small v-if="syncing">保存中</small>
             <Tooltip v-if="configurationComponent" title="模型配置">
               <button
                 type="button"
@@ -1372,27 +1637,48 @@ async function send() {
               </div>
             </form>
           </div>
-          <form class="agent-compose" @submit.prevent="send">
+          <div v-if="image || imageError || reading" class="paste-preview">
+            <img v-if="image" :src="image" alt="待发送图片" />
+            <span role="status">{{
+              imageError ||
+              (reading
+                ? '正在读取图片'
+                : '发送时将图片交给当前模型，仅本轮使用')
+            }}</span>
+            <button type="button" aria-label="移除图片" @click="removeImage">
+              ×
+            </button>
+          </div>
+          <form class="agent-compose" @submit.prevent="send()">
             <textarea
               v-model="draft"
               aria-label="输入任务"
               maxlength="4000"
               placeholder="例如：分析今天的后端异常"
               rows="1"
+              @paste="paste"
               @keydown.enter.exact="submitDraft"
             ></textarea>
-            <Tooltip title="发送">
+            <Tooltip
+              :title="busy ? '停止当前任务' : '发送'"
+              v-bind="headerTip"
+              placement="top"
+            >
               <button
-                aria-label="发送"
-                type="submit"
+                :type="busy ? 'button' : 'submit'"
+                :aria-label="busy ? '停止当前任务' : '发送'"
+                :class="{ 'agent-stop': busy, 'is-paused': paused }"
                 :disabled="
-                  busy ||
-                  syncing ||
-                  !draft.trim() ||
-                  (!pendingWrite && !canChat)
+                  !busy &&
+                  (syncing ||
+                    reading ||
+                    (!draft.trim() && !image) ||
+                    (!pendingWrite && !canChat))
                 "
+                @click="busy && stop()"
               >
-                <IconifyIcon icon="lucide:send" aria-hidden="true" />
+                <span v-if="busy" class="stop-square" aria-hidden="true"></span>
+                <IconifyIcon v-else icon="lucide:send" aria-hidden="true" />
               </button>
             </Tooltip>
           </form>
@@ -1430,7 +1716,10 @@ async function send() {
     calc(var(--admin-interface-viewport-width, 100vw) - 3rem)
   );
   height: min(
-    var(--floating-height, 42.5rem),
+    var(
+      --floating-height,
+      calc(var(--admin-interface-viewport-height, 100dvh) * 0.9)
+    ),
     calc(var(--admin-interface-viewport-height, 100dvh) - 3rem)
   );
   overflow: hidden;
@@ -1575,25 +1864,40 @@ async function send() {
 .agent-progress {
   color: hsl(var(--primary));
 }
-.agent-traces {
-  max-height: 8.75rem;
-  overflow: auto;
-  padding: 0.5rem 1rem;
-  font-size: 0.75rem;
-  border-top: thin solid hsl(var(--border));
+.agent-compose button.agent-stop {
+  position: relative;
+  background: hsl(var(--foreground));
+  color: hsl(var(--background));
+  border-radius: 50%;
 }
-.agent-traces small {
-  display: block;
-  color: hsl(var(--muted-foreground));
+.agent-stop::before {
+  content: '';
+  position: absolute;
+  inset: 0.15rem;
+  border: 0.125rem solid hsl(var(--background) / 30%);
+  border-top-color: currentColor;
+  border-right-color: currentColor;
+  border-radius: 50%;
+  pointer-events: none;
 }
-.agent-stop {
-  margin: 0;
-  color: hsl(var(--primary));
-  background: hsl(var(--muted));
-  border: thin solid hsl(var(--border));
-  border-radius: 0.375rem;
-  padding: 0.375rem;
-  cursor: pointer;
+@media (prefers-reduced-motion: no-preference) {
+  .agent-stop::before {
+    animation: agent-running 1.25s linear infinite;
+  }
+  .agent-stop.is-paused::before {
+    animation-play-state: paused;
+  }
+}
+@keyframes agent-running {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.stop-square {
+  width: 0.875rem;
+  height: 0.875rem;
+  background: currentColor;
+  border-radius: 0.125rem;
 }
 .agent-compose {
   display: flex;
@@ -1650,7 +1954,6 @@ async function send() {
   white-space: nowrap;
 }
 .thread-title {
-  border-inline-start: thin solid hsl(var(--border));
   padding-inline-start: 0.625rem;
   margin-inline-start: 0.375rem;
   min-width: 0;
@@ -1872,46 +2175,140 @@ async function send() {
   flex: none;
 }
 .agent-message {
-  font-size: 0.8125rem;
-  line-height: 1.6;
+  font-size: 0.875rem;
+  line-height: 1.65;
   background: transparent;
-  padding: 0.25rem 0;
-  margin-bottom: 0.75rem;
+  padding: 0;
+  margin: 0;
 }
 .agent-message.from-user {
-  padding: 0.5rem 0.75rem;
+  background: hsl(var(--muted));
+  padding: 0.55rem 0.875rem;
   margin-left: auto;
   width: fit-content;
-  max-width: 90%;
-  border-radius: 0.75rem 0.75rem 0.1875rem 0.75rem;
+  max-width: 88%;
+  border-radius: 1.2rem;
 }
-.from-user .agent-speaker {
+.agent-speaker {
   display: none;
 }
+.message-meta,
+.paste-preview,
+.agent-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: hsl(var(--muted-foreground));
+}
+.message-meta {
+  font-size: 0.75rem;
+  margin: 0.35rem 0 0.9rem;
+}
+.message-meta.own {
+  justify-content: flex-end;
+}
+.message-meta button {
+  display: inline-flex;
+  font-size: 0.9rem;
+  padding: 0.15rem;
+}
+.message-meta button:hover {
+  color: hsl(var(--foreground));
+}
+.paste-preview {
+  font-size: 0.75rem;
+  padding: 0.375rem 0.75rem;
+}
+.paste-preview img {
+  width: 3.5rem;
+  height: 3.5rem;
+  object-fit: contain;
+  border-radius: 0.5rem;
+}
+.paste-preview button {
+  font-size: 1.2rem;
+  margin-left: auto;
+}
+.agent-progress span {
+  font-weight: 500;
+  font-size: 0.875rem;
+}
+.agent-progress small {
+  font-size: 0.75rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .agent-progress span {
+    animation: agent-thinking 1.8s ease-in-out infinite;
+  }
+}
+@keyframes agent-thinking {
+  50% {
+    opacity: 0.55;
+  }
+}
 .agent-message small,
-.agent-traces small {
+.agent-activity small {
   font-size: 0.75rem;
   line-height: 1.5;
 }
 .agent-progress,
-.agent-traces,
+.agent-activity,
 .run-buttons,
 .model-bar {
   font-size: 0.75rem;
   line-height: 1.5;
 }
-.agent-traces {
-  flex: 0 1 auto;
-  max-height: 18%;
-  padding: 0.375rem 0.875rem;
+.agent-activity {
+  color: hsl(var(--muted-foreground));
+  margin: 0 0 0.75rem 0.375rem;
+  overflow-wrap: anywhere;
 }
-.agent-traces ol {
-  list-style: decimal;
-  padding-left: 1.125rem;
-  margin: 0.375rem 0;
+.agent-activity details {
+  padding: 0.32rem 0;
 }
-.agent-traces summary {
+.agent-activity summary {
   cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  list-style: none;
+}
+.agent-activity summary:hover {
+  color: hsl(var(--foreground));
+}
+.agent-activity summary::after {
+  content: '›';
+  transition: transform 0.15s;
+}
+.agent-activity details[open] summary::after {
+  transform: rotate(90deg);
+}
+.agent-activity ol {
+  list-style: decimal;
+  padding: 0.25rem 0 0.25rem 1.125rem;
+}
+.step-icon {
+  flex: none;
+  font-size: 0.875rem;
+}
+.agent-step[data-state='running'],
+.agent-step[data-state='preview'] {
+  color: hsl(var(--primary));
+}
+.agent-step[data-state='failed'],
+.agent-step[data-state='uncertain'] {
+  color: hsl(var(--destructive));
+}
+.step-state {
+  white-space: nowrap;
+}
+.agent-messages .inline-actions {
+  justify-content: flex-start;
+  padding: 0;
+}
+.agent-messages .inline-actions button:first-child {
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
 }
 .run-buttons {
   justify-content: flex-end;

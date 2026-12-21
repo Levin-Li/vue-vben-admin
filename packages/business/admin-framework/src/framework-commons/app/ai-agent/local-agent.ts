@@ -9,6 +9,7 @@ import { addLocalIssue } from './local-diagnostics';
 export interface LocalAgentModel {
   defaultEffort: string;
   efforts: string[];
+  images?: boolean;
   id: string;
   isDefault: boolean;
   label: string;
@@ -21,6 +22,7 @@ interface LocalEvent {
   models?: LocalAgentModel[];
   paired?: boolean;
   version?: number;
+  images?: boolean;
 }
 export const localCode = 'local-codex';
 const notices: Record<string, string> = {
@@ -106,6 +108,7 @@ export function useLocalAgent(preferenceKey: () => string = () => '') {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let failures = 0;
   let sending = false;
+  let images = false;
   let previouslyConnected = false;
   // 只检测可用性，不重发已经提交的对话或业务动作。
   function schedule() {
@@ -249,6 +252,7 @@ export function useLocalAgent(preferenceKey: () => string = () => '') {
         },
       );
       signal.throwIfAborted();
+      images = info.images === true;
       if (info.version !== 1)
         throw new BridgeError('连接服务需要更新，请联系管理员。', 'protocol');
       if (probeOnly && (info.paired !== false || sending)) return;
@@ -378,7 +382,10 @@ export function useLocalAgent(preferenceKey: () => string = () => '') {
     signal,
     onText,
     choice,
+    image,
   ) => {
+    if (image && (!images || selected.value?.images === false))
+      throw new BridgeError('当前本机连接器不支持图片，请更新后重连');
     if (
       choice &&
       (choice.providerCode !== localCode || choice.modelId !== model.value)
@@ -394,7 +401,12 @@ export function useLocalAgent(preferenceKey: () => string = () => '') {
     try {
       await request(
         'chat',
-        { messages, model: model.value, effort: effort.value },
+        {
+          messages,
+          model: model.value,
+          effort: effort.value,
+          ...(image ? { image } : {}),
+        },
         signal ? AbortSignal.any([signal, task]) : task,
         (event) => {
           if (event.delta) {

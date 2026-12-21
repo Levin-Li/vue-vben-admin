@@ -1,9 +1,6 @@
 import type { AgentModelTransport } from '@levin/admin-framework';
 
-import {
-  providerDirectory,
-  syncHistory,
-} from './ai-model-configuration-service';
+import { providerDirectory } from './ai-model-configuration-service';
 import { defineAsyncComponent } from 'vue';
 
 interface BrowserProviderConfig {
@@ -81,7 +78,6 @@ function completionUrl(baseUrl: string) {
 }
 
 export const oakBrowserAgentTransport: AgentModelTransport = {
-  history: syncHistory,
   configurationComponent: defineAsyncComponent(
     () => import('../components/ai-model-configuration.vue'),
   ),
@@ -99,7 +95,7 @@ export const oakBrowserAgentTransport: AgentModelTransport = {
       }),
     );
   },
-  async chat(messages, providerCode, signal, onText, choice) {
+  async chat(messages, providerCode, signal, onText, choice, image) {
     const configs = await loadConfigs(signal, 'resolve', providerCode);
     // “系统默认”只在当前授权目录中选择首项，显式失效的供应商不能自动替换。
     const config = providerCode
@@ -135,6 +131,7 @@ export const oakBrowserAgentTransport: AgentModelTransport = {
       messages,
       signal,
       onText,
+      image,
     );
   },
 };
@@ -148,6 +145,7 @@ async function streamChat(
   messages: Parameters<AgentModelTransport['chat']>[0],
   signal?: AbortSignal,
   onText?: (text: string) => void,
+  image?: string,
 ) {
   const controller = new AbortController();
   const onAbort = () => controller.abort();
@@ -248,7 +246,7 @@ async function streamChat(
     });
     const result = streamText({
       model: languageModel,
-      messages: messages.map(({ content, role }) => {
+      messages: messages.map(({ content, role }, index) => {
         // 角色只能来自平台会话类型；保留可信系统消息在循环中的原始顺序。
         const normalizedRole = role.toLowerCase();
         if (
@@ -258,6 +256,14 @@ async function streamChat(
         ) {
           throw new Error('消息角色无效');
         }
+        if (image && normalizedRole === 'user' && index === messages.length - 1)
+          return {
+            role: 'user' as const,
+            content: [
+              { type: 'text' as const, text: content },
+              { type: 'image' as const, image },
+            ],
+          };
         return { content, role: normalizedRole };
       }),
       allowSystemInMessages: true,
@@ -309,6 +315,8 @@ async function streamChat(
   } catch {
     if (signal?.aborted) throw new Error('当前会话已失效');
     if (controller.signal.aborted) throw new Error('网页模型请求超时');
+    if (image)
+      throw new Error('图片请求失败，请确认所选模型支持图片及当前图片大小。');
     throw new Error('网页模型请求失败，请检查浏览器跨域许可、端点和凭证配置');
   } finally {
     clearTimeout(timeout);

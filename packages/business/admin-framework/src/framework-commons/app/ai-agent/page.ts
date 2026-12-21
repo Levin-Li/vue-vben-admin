@@ -28,6 +28,8 @@ export interface Navigation {
   path: string;
   open: (path: string) => Promise<unknown>;
   captureSessionGuard?: () => () => Promise<void>;
+  viewKey?: string;
+  resolveView?: (path:string) => {path:string; title:string}|undefined;
   resolve?: (path: string) => { path: string; title: string } | undefined;
 }
 const pages = shallowReactive(new Map<string, Page[]>());
@@ -67,6 +69,26 @@ function directory(nav: Navigation) {
   visit(nav.menus);
   return entries;
 }
+// 非 CRUD 路由仅用于本页视图操作，不能进入标准 CRUD 菜单或获得提交能力。
+export function viewTitle(nav?: Navigation) {
+  if (!nav?.resolveView || !nav.captureSessionGuard) return;
+  return directory({...nav,resolve:nav.resolveView}).get(nav.path);
+}
+
+export function captureView(navigate: () => Navigation | undefined) {
+  const nav=navigate();
+  const title=viewTitle(nav);
+  if (!nav || !title || !nav.captureSessionGuard) return;
+  const path=nav.path;
+  const key=nav.viewKey;
+  const validate=nav.captureSessionGuard();
+  return async () => {
+    await validate();
+    const live=navigate();
+    if (!live || live.path!==path || live.viewKey!==key || viewTitle(live)!==title) throw new Error('当前页面、共享或授权已变化');
+  };
+}
+
 export function pageTitle(nav?: Navigation) {
   if (!nav) return;
   if (nav.resolve && !current(nav.path)) return;
@@ -202,12 +224,19 @@ export function pageTools(
           await now.open(dest);
         }
         path = dest;
+        await nextTick();
         for (let i = 0; i < 100; i++) {
           const active = navigate();
           if (!active || active.path !== path || !directory(active).has(path))
             throw new Error('页面已切换或授权已失效');
           page = current(path);
           if (page && page.ready?.() !== false) break;
+          if (!page && i>=3 && viewTitle(active)===target && !/(填写|选中|填入|查询|查看详情|编辑|新增|删除|筛选|保存|排序)/.test(request)) {
+            const guard=captureView(navigate);
+            if(!guard)throw new Error('授权页面已变化');
+            await guard();
+            return {count:1,source:'菜单导航',data:{opened:target,navigationOnly:true}};
+          }
           await new Promise((resolve) => setTimeout(resolve, 100));
         }
         check();

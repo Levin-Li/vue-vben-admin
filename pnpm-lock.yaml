@@ -1191,6 +1191,12 @@ importers:
       '@codemirror/view':
         specifier: ^6.41.1
         version: 6.41.1
+      '@page-agent/core':
+        specifier: 1.12.4
+        version: 1.12.4(zod@3.25.76)
+      '@page-agent/page-controller':
+        specifier: 1.12.4
+        version: 1.12.4
       go-captcha-vue:
         specifier: ^2.0.7
         version: 2.0.7(vue@3.5.27(typescript@5.9.3))
@@ -3541,6 +3547,19 @@ packages:
   '@one-ini/wasm@0.1.1':
     resolution: {integrity: sha512-XuySG1E38YScSJoMlqovLru4KTUNSjgVTIjyh7qMX6aNN5HY5Ct5LhRJdxO79JtTzKfzV/bnWpz+zquYrISsvw==}
 
+  '@page-agent/core@1.12.4':
+    resolution: {integrity: sha512-Ixiv3xtjBF9ystUadNtHcmt4DDPbIis9gphxe3DB36a3Kt93K8lxDMyVltIJx986KkBJ4RGjNZ4/Dv63hJdDlg==}
+    peerDependencies:
+      zod: ^3.25.0 || ^4.0.0
+
+  '@page-agent/llms@1.12.4':
+    resolution: {integrity: sha512-EAzXCaZErNlceTYvKJeAnDHurk6hHFoSejc4jv2I2HQoL0IF2o6mV2lB7hCn4X6D+UOw14dkIjzQhcUpySn/Lg==}
+    peerDependencies:
+      zod: ^3.25.0 || ^4.0.0
+
+  '@page-agent/page-controller@1.12.4':
+    resolution: {integrity: sha512-I8se6/QMhg1wMZp52fkX37xbv/lkUnBihtadcoZKOQ9xvL562/sd141mu5ANPGvaCosPlXxJQ3HGIwA2VM4bwQ==}
+
   '@parcel/watcher-android-arm64@2.5.6':
     resolution: {integrity: sha512-YQxSS34tPF/6ZG7r/Ih9xy+kP/WwediEUsqmtf0cuCV5TPPKw/PQHRhueUo6JdeFJaqV3pyjm0GdYjZotbRt/A==}
     engines: {node: '>= 10.0.0'}
@@ -4789,6 +4808,9 @@ packages:
     resolution: {integrity: sha512-MnA+YT8fwfJPgBx3m60MNqakm30XOkyIoH1y6huTQvC0PwZG7ki8NacLBcrPbNoo8vEZy7Jpuk7+jMO+CUovTQ==}
     engines: {node: '>= 14'}
 
+  ai-motion@0.4.8:
+    resolution: {integrity: sha512-9nQVjf8lrYQWSW0sZdb9bES4x8Ei1w9C0S62po2KvRbMjslmjm0WMeszyW771SEauDnu4YGWqurLZ/gCkCTosQ==}
+
   ai@7.1.9:
     resolution: {integrity: sha512-7ZsRV2Xpc8Z+rKYYRDC9vDfzZ3yD+rs8ZRmx69IoImtB+3Mr8gC0KiRP0y7FNdhLhMoJlpHIua1LH44HTTCeYQ==}
     engines: {node: '>=22'}
@@ -5185,6 +5207,10 @@ packages:
   chalk@5.6.2:
     resolution: {integrity: sha512-7NzBL0rN6fMUW+f7A6Io4h40qQlG+xGmtMxfbnH/K7TAtt8JQWVQK+6g0UXKMeVJoyV5EkkNsErQ8pVD3bLHbA==}
     engines: {node: ^12.17.0 || ^14.13 || >=16.0.0}
+
+  chalk@6.0.1:
+    resolution: {integrity: sha512-/Ce6KNm3vIbWdMlNna6RVIZ/ICQxnJxCicet5LBKK9ZffBkqzDw0xh9EiKSljdRtiIQ1S1z4YgcscUUGzNCWrA==}
+    engines: {node: '>=22'}
 
   change-case@5.4.4:
     resolution: {integrity: sha512-HRQyTk2/YPEkt9TnUPbOpr64Uw3KOicFWPVBb+xiHvd6eBx/qPr9xqfBFDT8P2vWsvvz4jbEkfDe71W3VyNu2w==}
@@ -13080,6 +13106,22 @@ snapshots:
 
   '@one-ini/wasm@0.1.1': {}
 
+  '@page-agent/core@1.12.4(zod@3.25.76)':
+    dependencies:
+      '@page-agent/llms': 1.12.4(zod@3.25.76)
+      '@page-agent/page-controller': 1.12.4
+      chalk: 6.0.1
+      zod: 3.25.76
+
+  '@page-agent/llms@1.12.4(zod@3.25.76)':
+    dependencies:
+      chalk: 6.0.1
+      zod: 3.25.76
+
+  '@page-agent/page-controller@1.12.4':
+    dependencies:
+      ai-motion: 0.4.8
+
   '@parcel/watcher-android-arm64@2.5.6':
     optional: true
 
@@ -14338,6 +14380,8 @@ snapshots:
 
   agent-base@7.1.4: {}
 
+  ai-motion@0.4.8: {}
+
   ai@7.1.9(zod@3.25.76):
     dependencies:
       '@ai-sdk/gateway': 4.0.171(zod@3.25.76)
@@ -14794,6 +14838,8 @@ snapshots:
       supports-color: 7.2.0
 
   chalk@5.6.2: {}
+
+  chalk@6.0.1: {}
 
   change-case@5.4.4: {}
 

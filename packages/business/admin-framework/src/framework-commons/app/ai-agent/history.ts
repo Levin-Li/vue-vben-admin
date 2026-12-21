@@ -47,8 +47,9 @@ export function snapshotSession(session: Session): Session {
       : undefined,
     title: redact(session.title).slice(0, 64),
     pinned: session.pinned,
-    messages: session.messages.slice(-100).map(({ role, content }) => ({
+    messages: session.messages.slice(-100).map(({ role, content, time }) => ({
       role,
+      ...(time && /^\d{2}:\d{2}$/.test(time) ? { time } : {}),
       content:
         role === 'Assistant' && content.includes('如要执行，请输入“确认”')
           ? '历史操作预览已失效，需要重新发起。'
@@ -67,6 +68,8 @@ export function useHistory(
   traces: Ref<AgentExecutionTrace[]>,
   local: Ref<boolean> = ref(false),
   selection?: {
+    storageKey?: () => string;
+    preferenceKey?: () => string;
     read: () => AgentModelChoice | undefined;
     restore: (choice: AgentModelChoice | undefined) => void;
   },
@@ -102,6 +105,34 @@ export function useHistory(
       )
       .toSorted((a, b) => Number(b.pinned) - Number(a.pinned));
   });
+  // 仅记录选中的不透明 ID；正文和执行权不落本地存储。
+  function remember(id: string) {
+    const key = selection?.preferenceKey?.();
+    if (!key) return;
+    try {
+      localStorage.setItem(key, id);
+    } catch {
+      /* 隐私模式仍可使用当前会话 */
+    }
+  }
+  function restore() {
+    const key = selection?.preferenceKey?.();
+    let id: string | null = null;
+    try {
+      if (key) id = localStorage.getItem(key);
+    } catch {
+      /* 使用当前通道最近一条 */
+    }
+    select(
+      id === null
+        ? channelSessions.value[0]
+        : channelSessions.value.find((s) => s.id === id),
+    );
+  }
+  function activate(session?: Session) {
+    select(session);
+    remember(current.value);
+  }
   function select(session?: Session) {
     if (
       session &&
@@ -125,8 +156,23 @@ export function useHistory(
     syncing.value = false;
     select();
   }
+  function localSnapshot(key: string, input?: Snapshot): Snapshot {
+    const data = localStorage.getItem(key);
+    const snapshot: Snapshot = data
+      ? JSON.parse(data)
+      : { revision: 'empty', threads: [] };
+    if (!input) return snapshot;
+    if (input.revision !== snapshot.revision)
+      throw new Error('其他标签页已修改会话');
+    const next = { threads: input.threads, revision: crypto.randomUUID() };
+    localStorage.setItem(key, JSON.stringify(next));
+    return next;
+  }
   async function transfer(load: boolean) {
-    if (!sync || syncing.value || (!load && !revision)) return;
+    const storage = selection?.storageKey;
+    const key = storage?.();
+    if (storage && !key) return;
+    if ((!storage && !sync) || syncing.value || (!load && !revision)) return;
     const { signal } = controller;
     syncing.value = true;
     try {
@@ -137,23 +183,26 @@ export function useHistory(
         input &&
         new TextEncoder().encode(JSON.stringify(input)).length > 510000
       ) {
-        warning.value = '历史容量已满，请删除部分会话后重试同步';
+        warning.value = '历史容量已满，请删除部分会话后重试保存';
         return;
       }
-      const result = await sync(input, signal);
+      const result = key
+        ? localSnapshot(key, input)
+        : await sync!(input, signal);
       if (signal.aborted) return;
       if (!result?.revision || !Array.isArray(result.threads))
         throw new Error();
       if (load) {
         sessions.value = result.threads.map(snapshotSession);
-        select(channelSessions.value[0]);
+        restore();
       }
       revision = result.revision;
       warning.value = '';
     } catch {
       if (!signal.aborted)
-        warning.value =
-          '历史未同步，可能存在其他设备更新。重新加载会丢弃本地更改。';
+        warning.value = key
+          ? '浏览器保存失败或其他标签页已更新。重新加载会丢弃未保存的更改。'
+          : '历史未同步，可能存在其他设备更新。重新加载会丢弃本地更改。';
     } finally {
       if (!signal.aborted) syncing.value = false;
     }
@@ -167,6 +216,7 @@ export function useHistory(
           byte.toString(16).padStart(2, '0'),
         ).join('');
     current.value = id;
+    remember(id);
     const next = snapshotSession({
       id,
       choice: selection?.read(),
@@ -215,7 +265,7 @@ export function useHistory(
     if (!session) return;
     if (edit.action === 'delete') {
       sessions.value = sessions.value.filter((item) => item.id !== edit.id);
-      if (current.value === edit.id) select(channelSessions.value[0]);
+      if (current.value === edit.id) activate(channelSessions.value[0]);
     } else {
       const title = edit.title.trim();
       if (!title || title.length > 64) return;
@@ -225,6 +275,8 @@ export function useHistory(
     void transfer(false);
   }
   return {
+    activate,
+    restore,
     cancel,
     confirm,
     editing,

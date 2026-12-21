@@ -214,6 +214,8 @@
     "@codemirror/lang-javascript": "^6.2.5",
     "@codemirror/state": "^6.6.0",
     "@codemirror/view": "^6.41.1",
+    "@page-agent/core": "1.12.4",
+    "@page-agent/page-controller": "1.12.4",
     "go-captcha-vue": "^2.0.7",
     "jsep": "^1.4.0",
     "pinyin-pro": "^3.29.5",

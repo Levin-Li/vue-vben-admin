@@ -453,3 +453,11 @@ it('指定账号仅解析该账号且兼容性检测不调用业务技能', asyn
   expect(mocks.get).toHaveBeenCalledWith(expect.anything(), true, configId);
   expect(fetchMock).toHaveBeenCalledTimes(1);
 });
+
+it('网页模型仅在当前用户消息附带图片，不提供会话历史上传',async()=>{
+  const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aT5sAAAAASUVORK5CYII=';
+  expect(oakBrowserAgentTransport.history).toBeUndefined();
+  await oakBrowserAgentTransport.chat(messages,'',undefined,undefined,undefined,image);
+  const body=JSON.parse(fetchMock.mock.calls[0]![1].body);
+  expect(body.messages.at(-1).content).toContainEqual(expect.objectContaining({type:'image_url',image_url:expect.objectContaining({url:image})}));
+});

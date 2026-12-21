@@ -127,6 +127,12 @@ const headerTopSlots = computed(() => {
 const accessStore = useAccessStore();
 const router = useRouter();
 const { assistantDocked, dockAssistant } = useAssistantSidebar();
+function resolveAssistantView(path: string) {
+  const route = router.resolve(path);
+  const record = route.matched.at(-1);
+  if (!record || !route.meta.title || record.redirect || record.path.includes(':')) return;
+  return {path:record.aliasOf?.path || route.path,title:String(route.meta.title)};
+}
 function resolveAssistantRoute(path: string) {
   const route = router.resolve(path);
   if (!route.meta.crudResource || !route.matched.length) return;
@@ -1244,7 +1250,7 @@ watch(
     ref="agentPanel"
     @dock="dockAssistant"
     :access-token="accessStore.accessToken"
-    :navigation="{ menus: accessStore.accessMenus, captureSessionGuard: authStore.captureSessionGuard, resolve: resolveAssistantRoute, path: router.currentRoute.value.matched.at(-1)?.aliasOf?.path || router.currentRoute.value.path, open: (path: string) => router.push(path) }"
+    :navigation="{ menus: accessStore.accessMenus, captureSessionGuard: authStore.captureSessionGuard, resolve: resolveAssistantRoute, resolveView: resolveAssistantView, viewKey: router.currentRoute.value.fullPath, path: router.currentRoute.value.matched.at(-1)?.aliasOf?.path || router.currentRoute.value.path, open: (path: string) => router.push(path) }"
     :current-path="router.currentRoute.value.path"
     :scope-key="
       JSON.stringify([

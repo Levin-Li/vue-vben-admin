@@ -38,6 +38,9 @@ export function publicModels(data) {
         );
       return {
         id: m.model,
+        ...(Array.isArray(m.inputModalities)
+          ? { images: m.inputModalities.includes('image') }
+          : {}),
         label: m.displayName || m.model,
         isDefault: m.isDefault === true,
         efforts,
@@ -191,6 +194,7 @@ export async function runCodex(request, signal, emit) {
     if (!request) return models;
     const model = models.find((m) => m.id === request.model);
     if (!model?.efforts.includes(request.effort)) throw new Error('models');
+    if (request.image && model.images === false) throw new Error('models');
     const start = await rpc('thread/start', {
       model: model.id,
       modelProvider: 'openai',
@@ -220,6 +224,7 @@ export async function runCodex(request, signal, emit) {
           text: JSON.stringify(request.messages),
           text_elements: [],
         },
+        ...(request.image ? [{ type: 'image', url: request.image }] : []),
       ],
     });
     turnId = turn.turn.id;

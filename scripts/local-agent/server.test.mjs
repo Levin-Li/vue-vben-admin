@@ -62,6 +62,21 @@ it('仅已确认的页面调用过滤后的文本流，登出使配对失效', a
   assert.equal(await status('chat', randomUUID()), 403);
   assert.equal(await status('rpc'), 404);
   assert.equal(await status('chat'), 400);
+  for (const image of [
+    'https://example.org/photo.png',
+    'data:image/svg+xml;base64,AA==',
+    'data:image/png;base64,' + 'A'.repeat(4200001),
+  ]) {
+    assert.equal(
+      await status('chat', key, origin, {
+        image,
+        model: 'x',
+        effort: 'low',
+        messages: [{ role: 'User', content: '测试' }],
+      }),
+      400,
+    );
+  }
   const response = await post('chat', key, origin, {
     model: 'x',
     effort: 'low',
