@@ -8,7 +8,10 @@ import {
 } from '../api/ai-browser-agent-service';
 
 const mocks = vi.hoisted(() => ({ get: vi.fn() }));
-vi.mock('../api/_module', () => ({ oakBasePost: mocks.get }));
+vi.mock('../api/ai-model-configuration-service', () => ({
+  providerDirectory: mocks.get,
+  syncHistory: vi.fn(),
+}));
 const config = {
   vendor: 'deepseek',
   providerCode: 'deepseek',
@@ -44,7 +47,7 @@ function completionResponse(content = '测试回复') {
     headers: { 'Content-Type': 'text/event-stream' },
   });
 }
-const directory = <T>(providers: T[]) => ({ directory: { providers } });
+const directory = <T>(providers: T[]) => providers;
 let fetchMock: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   mocks.get.mockReset().mockResolvedValue(directory([structuredClone(config)]));
@@ -110,15 +113,7 @@ describe('网页 Agent 直连模型', () => {
     expect(await oakBrowserAgentTransport.chat(messages, 'deepseek')).toBe(
       '测试回复',
     );
-    expect(mocks.get).toHaveBeenCalledWith(
-      '/UserPersonalSetting/webAgentConfig',
-      { operation: 'resolve', configId: 'deepseek' },
-      {
-        signal: undefined,
-        __silentError: true,
-        __sensitiveResponse: true,
-      },
-    );
+    expect(mocks.get).toHaveBeenCalledWith(undefined, true, 'deepseek');
     expect(mocks.get).toHaveBeenCalledTimes(1);
     const [url, request] = fetchMock.mock.calls[0] ?? [];
     expect(url).toBe('https://api.deepseek.com/v1/chat/completions');
@@ -236,11 +231,7 @@ describe('网页 Agent 直连模型', () => {
     controller.abort();
     await cancelCall;
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(
-      mocks.get.mock.calls.every(([path]) =>
-        path.endsWith('/UserPersonalSetting/webAgentConfig'),
-      ),
-    ).toBe(true);
+    expect(mocks.get.mock.calls.every(([, resolve]) => resolve)).toBe(true);
   });
   it('配置读取期间范围失效不会发送旧凭证', async () => {
     const controller = new AbortController();
@@ -459,10 +450,6 @@ it('指定账号仅解析该账号且兼容性检测不调用业务技能', asyn
     new AbortController().signal,
   );
   expect(ok).toBe(true);
-  expect(mocks.get).toHaveBeenCalledWith(
-    '/UserPersonalSetting/webAgentConfig',
-    { operation: 'resolve', configId },
-    expect.anything(),
-  );
+  expect(mocks.get).toHaveBeenCalledWith(expect.anything(), true, configId);
   expect(fetchMock).toHaveBeenCalledTimes(1);
 });

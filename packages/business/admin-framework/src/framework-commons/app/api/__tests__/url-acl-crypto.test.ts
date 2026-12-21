@@ -49,8 +49,16 @@ describe('uRL ACL 前端加密协议', () => {
     expect(isClientCryptoPath('/Tenant/list')).toBe(false);
   });
 
-  it('AI 模型配置接口使用既有主动加密且不扩大到其他路径', () => {
-    expect(isClientCryptoPath('/com.levin.oak.base/V1/api/UserPersonalSetting/webAgentConfig')).toBe(true);
+  it('个人设置仅对列表、详情、新增和修改主动加密', () => {
+    const base = '/com.levin.oak.base/V1/api/UserPersonalSetting/';
+    for (const action of ['list', 'retrieve', 'create', 'update'])
+      expect(isClientCryptoPath(base + action)).toBe(true);
+    for (const action of ['delete', 'batchCreate', 'batchUpdate', 'batchDelete', 'stat'])
+      expect(isClientCryptoPath(base + action)).toBe(false);
+  });
+
+  it('移除旧模型接口的加密例外', () => {
+    expect(isClientCryptoPath('/com.levin.oak.base/V1/api/UserPersonalSetting/webAgentConfig')).toBe(false);
     expect(isClientCryptoPath('/com.levin.oak.base/V1/api/AiModelSetting/list')).toBe(false);
   });
 

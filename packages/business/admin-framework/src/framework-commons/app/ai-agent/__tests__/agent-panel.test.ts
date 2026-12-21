@@ -51,6 +51,42 @@ const settings = defineComponent({
 });
 
 describe('网页AI助手状态', () => {
+  it('无模型时显示配置入口并拒绝发送', async () => {
+    mocks.configuration.mockReturnValue(settings);
+    mocks.loadProviders.mockResolvedValue([]);
+    const wrapper = mount(AgentPanel, {
+      props: { accessToken: 'empty', userId: 'empty' },
+    });
+    await wrapper.get('.agent-launcher').trigger('click');
+    await flushPromises();
+    const hint = wrapper.get('.model-warning');
+    expect(hint.text()).toContain('暂无可用模型');
+    await submit(wrapper, '你好');
+    expect(mocks.runTurn).not.toHaveBeenCalled();
+    await hint.trigger('click');
+    expect(wrapper.text()).toContain('保存模型');
+    wrapper.unmount();
+  });
+  it('取消选择后提示并阻止发送，重新选择后恢复', async () => {
+    const wrapper = mount(AgentPanel, {
+      props: { accessToken: 'choose', userId: 'choose' },
+    });
+    await wrapper.get('.agent-launcher').trigger('click');
+    await flushPromises();
+    const pick = wrapper.get('select[aria-label="选择模型"]');
+    await pick.setValue('');
+    const hint = wrapper.get('.model-warning');
+    expect(hint.text()).toContain('尚未选择模型');
+    await submit(wrapper, '你好');
+    expect(mocks.runTurn).not.toHaveBeenCalled();
+    await hint.trigger('click');
+    expect(wrapper.get('.model-trigger').attributes('aria-expanded')).toBe(
+      'true',
+    );
+    await pick.setValue(JSON.stringify(['deepseek', 'default', 'test-model']));
+    expect(wrapper.find('.model-warning').exists()).toBe(false);
+    wrapper.unmount();
+  });
   it('打开配置窗口并在保存后刷新模型目录', async () => {
     mocks.configuration.mockReturnValue(settings);
     const wrapper = mount(AgentPanel, {

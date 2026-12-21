@@ -3,17 +3,19 @@ import { it, vi, expect } from 'vitest';
 import ModelConfiguration from '../components/ai-model-configuration.vue';
 const api = vi.hoisted(() => ({
   list: vi.fn(),
-  save: vi.fn(),
+  change: vi.fn(),
   remove: vi.fn(),
 }));
 vi.mock('../api/ai-model-configuration-service', () => ({
   aiModelConfigurationService: api,
+  scopeNames: { PERSONAL: '私有', TENANT: '租户公有' },
 }));
 vi.mock('../api/ai-browser-agent-service', () => ({
   configuredModels: vi.fn(),
   checkAgentModel: vi.fn(),
 }));
 const first = {
+  scope: 'PERSONAL',
   configId: 'web-1',
   name: '主账号',
   providerCode: 'openai',
@@ -31,7 +33,14 @@ const second = {
 };
 const data = {
   settings: [first, second],
-  version: 4,
+  groups: [
+    {
+      scope: 'PERSONAL',
+      document: { version: 4, defaultConfigId: first.configId },
+    },
+  ],
+  writableScopes: ['PERSONAL'],
+  publicScope: 'TENANT',
   defaultConfigId: first.configId,
 };
 async function setup() {
@@ -54,7 +63,7 @@ it('同厂商配置独立，切换和另存均不回填密钥', async () => {
   const key = w.get<HTMLInputElement>('input[type=password]');
   expect(key.element.value).toBe('');
   await key.setValue('test-secret');
-  await w.get('select').setValue('deepseek');
+  await w.get('.fields select').setValue('deepseek');
   expect(key.element.value).toBe('');
   expect(w.get<HTMLInputElement>('input[type=url]').element.value).toBe(
     'https://api.deepseek.com',
@@ -63,20 +72,50 @@ it('同厂商配置独立，切换和另存均不回填密钥', async () => {
 });
 it('更新当前账号保留密钥并使用整条设置版本，地址变化禁止沿用', async () => {
   const w = await setup();
-  api.save.mockResolvedValue({ ...data, saved: first });
+  api.change.mockResolvedValue({ ...data, saved: first });
   await w.get('form').trigger('submit');
   await flushPromises();
-  expect(api.save).toHaveBeenCalledWith(
+  expect(api.change).toHaveBeenCalledWith(
+    expect.objectContaining({ groups: data.groups }),
+    'PERSONAL',
     expect.objectContaining({
       configId: 'web-1',
-      expectedVersion: 4,
       apiKey: undefined,
     }),
     expect.anything(),
   );
   await w.get('input[type=url]').setValue('https://other.test');
   await w.get('form').trigger('submit');
-  expect(api.save).toHaveBeenCalledTimes(1);
+  expect(api.change).toHaveBeenCalledTimes(1);
   expect(w.text()).toContain('请输入当前配置的密钥');
+  w.unmount();
+});
+
+it('新增默认私有，普通用户不能选择公有', async () => {
+  const w = await setup();
+  await w
+    .findAll('button')
+    .find((b) => b.text().includes('新增配置'))!
+    .trigger('click');
+  const choices = w.findAll<HTMLInputElement>('input[name="ownership"]');
+  expect(choices).toHaveLength(2);
+  expect(choices[0]!.element.checked).toBe(true);
+  expect(choices[1]!.element.disabled).toBe(true);
+  w.unmount();
+});
+
+it('有权公有时只提供当前层级，提示密钥使用范围', async () => {
+  api.list.mockResolvedValue({
+    ...data,
+    settings: [],
+    writableScopes: ['PERSONAL', 'TENANT'],
+  });
+  const w = mount(ModelConfiguration);
+  await flushPromises();
+  const choices = w.findAll<HTMLInputElement>('input[name="ownership"]');
+  expect(choices).toHaveLength(2);
+  await choices[1]!.setValue();
+  expect(w.text()).toContain('租户公有');
+  expect(w.text()).toContain('从浏览器取得密钥');
   w.unmount();
 });

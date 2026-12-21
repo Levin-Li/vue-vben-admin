@@ -12,6 +12,7 @@ const OAK_EXPLICIT_CRYPTO_PATH_PATTERN =
   /(?:^|\/)com\.levin\.oak\.base\/v1\/api\/(.+)$/;
 
 const OAK_EXPLICIT_CRYPTO_PATHS = new Set([
+  ...['list', 'retrieve', 'create', 'update'].map((action) => `userpersonalsetting/${action}`),
   ...['role', 'legalsubject', 'memberuser', 'trafficcontrolrule', 'urlexacl', 'datamaskingsetting', 'dict', 'paychannel']
     .flatMap((name) => ['list', 'retrieve', 'update'].map((action) => `${name}/${action}`)),
   ...['customer', 'channelpartner', 'supplierpartner']
@@ -63,7 +64,6 @@ export function isClientCryptoPath(url: unknown) {
   const oakPath = path.match(OAK_EXPLICIT_CRYPTO_PATH_PATTERN)?.[1];
   if (oakPath && OAK_EXPLICIT_CRYPTO_PATHS.has(oakPath)) return true;
 
-  if (/(?:^|\/)com\.levin\.oak\.base\/v1\/api\/userpersonalsetting\/webagentconfig$/.test(path)) return true;
 
   if (!RBAC_API_PATH_PATTERN.test(path)) return false;
 

@@ -45,7 +45,7 @@ async function load() {
   try {
     const saved = new Map<string, string>();
     for (let pageIndex = 1; ; pageIndex++) {
-      const page = await settings.list({ ...actor, categoryName, pageIndex, pageSize: 50 }) as { items: { id: string; code: string }[]; totals: number };
+      const page = await settings.list({ ...actor, personalOnly: true, categoryName, pageIndex, pageSize: 50 }) as { items: { id: string; code: string }[]; totals: number };
       if (revision !== epoch) return;
       if (!Array.isArray(page.items) || !Number.isSafeInteger(page.totals)) throw new Error();
       for (const item of page.items) {

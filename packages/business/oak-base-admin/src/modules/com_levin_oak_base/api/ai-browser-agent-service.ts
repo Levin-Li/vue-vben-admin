@@ -1,7 +1,9 @@
 import type { AgentModelTransport } from '@levin/admin-framework';
 
-import { personalAgentPath } from './ai-model-configuration-service';
-import { oakBasePost } from './_module';
+import {
+  providerDirectory,
+  syncHistory,
+} from './ai-model-configuration-service';
 import { defineAsyncComponent } from 'vue';
 
 interface BrowserProviderConfig {
@@ -46,19 +48,12 @@ async function loadConfigs(
 ) {
   signal?.throwIfAborted();
   try {
-    const result = await oakBasePost<{
-      directory?: { providers?: BrowserProviderConfig[] };
-    }>(
-      personalAgentPath,
-      { operation, ...(configId ? { configId } : {}) },
-      {
-        signal,
-        __silentError: true,
-        __sensitiveResponse: true,
-      },
+    const configs = await providerDirectory(
+      signal,
+      operation === 'resolve',
+      configId,
     );
     signal?.throwIfAborted();
-    const configs = result?.directory?.providers;
     if (!Array.isArray(configs)) throw new Error('网页模型响应无效');
     return configs.filter((config) => PROVIDERS.has(config?.vendor));
   } catch {
@@ -86,16 +81,7 @@ function completionUrl(baseUrl: string) {
 }
 
 export const oakBrowserAgentTransport: AgentModelTransport = {
-  async history(history, signal) {
-    const result = await oakBasePost<{
-      history: Awaited<ReturnType<NonNullable<AgentModelTransport['history']>>>;
-    }>(
-      personalAgentPath,
-      { operation: 'history', history },
-      { signal, __silentError: true, __sensitiveResponse: true },
-    );
-    return result.history;
-  },
+  history: syncHistory,
   configurationComponent: defineAsyncComponent(
     () => import('../components/ai-model-configuration.vue'),
   ),
@@ -143,7 +129,13 @@ export const oakBrowserAgentTransport: AgentModelTransport = {
     if (!model || !config.apiKey || /[\r\n]/.test(config.apiKey)) {
       throw new Error('网页模型配置不完整');
     }
-    return streamChat(config, model, messages, signal, onText);
+    return streamChat(
+      { ...config, apiKey: config.apiKey },
+      model,
+      messages,
+      signal,
+      onText,
+    );
   },
 };
 
@@ -338,7 +330,7 @@ async function connection(input: Connection, signal: AbortSignal) {
         c.vendor === input.vendor &&
         c.baseUrl === input.baseUrl,
     );
-    if (active?.apiKey) return active;
+    if (active?.apiKey) return { ...active, apiKey: active.apiKey };
   }
   throw new Error('请先输入当前配置的密钥');
 }

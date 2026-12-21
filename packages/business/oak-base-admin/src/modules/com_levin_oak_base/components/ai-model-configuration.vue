@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type {
-  AiModelConfigurationView as Account,
+  SettingScope,
   PersonalModels,
 } from '../api/ai-model-configuration-service';
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
@@ -14,11 +14,29 @@ import {
   preferredChatModel,
   suggestedModels,
 } from '../api/ai-model-catalog';
-import { aiModelConfigurationService as api } from '../api/ai-model-configuration-service';
+import {
+  aiModelConfigurationService as api,
+  scopeNames,
+} from '../api/ai-model-configuration-service';
 
 const emit = defineEmits<{ close: []; saved: [] }>();
 const vendors = ['openai', 'deepseek', 'kimi', 'glm', 'minimax'];
-const data = ref<PersonalModels>({ version: 0, settings: [] });
+type Account = PersonalModels['settings'][number];
+const data = ref<PersonalModels>({
+  groups: [],
+  writableScopes: [],
+  publicScope: 'PLATFORM',
+  settings: [],
+});
+const scope = ref<SettingScope>('PERSONAL');
+const writable = computed(() =>
+  data.value.writableScopes.includes(scope.value),
+);
+const groupDefault = computed(
+  () =>
+    data.value.groups.find((g) => g.scope === scope.value)?.document
+      .defaultConfigId,
+);
 const search = ref('');
 const matches = computed(() =>
   data.value.settings.filter((item) =>
@@ -85,6 +103,7 @@ watch(
   { flush: 'sync' },
 );
 function open(item?: Account) {
+  scope.value = item?.scope ?? 'PERSONAL';
   touched.value = false;
   const rows = Object.entries(item?.models ?? {}).map(([alias, id]) => ({
     alias,
@@ -98,14 +117,14 @@ function open(item?: Account) {
         baseUrl: item.baseUrl,
         timeoutSeconds: item.timeoutSeconds,
         enabled: item.enabled,
-        makeDefault: item.configId === data.value.defaultConfigId,
+        makeDefault: item.configId === groupDefault.value,
         rows,
         index: Math.max(
           0,
           rows.findIndex((row) => row.alias === item.defaultModel),
         ),
       }
-    : { ...blank(), makeDefault: !data.value.defaultConfigId };
+    : { ...blank(), makeDefault: !groupDefault.value };
   baseline.value = JSON.stringify(form.value);
   key.value = '';
   replacing.value = false;
@@ -130,6 +149,7 @@ function changeVendor() {
   key.value = '';
 }
 function duplicate() {
+  scope.value = 'PERSONAL';
   touched.value = true;
   form.value.configId = undefined;
   form.value.name += ' 副本';
@@ -280,6 +300,7 @@ function check() {
   });
 }
 function save() {
+  if (!writable.value) return;
   const f = form.value;
   const pairs = f.rows.map(
     (row) => [row.alias.trim() || row.id.trim(), row.id.trim()] as const,
@@ -302,7 +323,9 @@ function save() {
   }
   void run('保存', async () => {
     refresh(
-      await api.save(
+      await api.change(
+        data.value,
+        scope.value,
         {
           configId: f.configId,
           providerCode: f.providerCode,
@@ -314,7 +337,6 @@ function save() {
           models: Object.fromEntries(pairs),
           defaultModel: pairs[f.index]![0],
           apiKey: key.value.trim() || undefined,
-          expectedVersion: data.value.version,
         },
         life.signal,
       ),
@@ -326,6 +348,7 @@ function save() {
 function remove() {
   const item = saved.value;
   if (
+    !writable.value ||
     !item ||
     !window.confirm(
       '删除配置「' + item.name + '」及其密钥？已保存的会话仍会保留。',
@@ -333,7 +356,9 @@ function remove() {
   )
     return;
   void run('删除', async () => {
-    refresh(await api.remove(item.configId, data.value.version, life.signal));
+    refresh(
+      await api.change(data.value, scope.value, item.configId, life.signal),
+    );
     message.value = '配置已删除';
     emit('saved');
   });
@@ -348,7 +373,7 @@ function remove() {
   >
     <header>
       <h2>AI 模型配置</h2>
-      <span>Web Agent · 个人设置</span
+      <span>Web Agent · {{ scopeNames[scope] }}</span
       ><button
         type="button"
         aria-label="关闭"
@@ -392,17 +417,20 @@ function remove() {
               {{ Object.keys(a.models).length }} 个模型</span
             >
             <span :class="{ ok: a.enabled }"
-              >● {{ a.enabled ? '已启用' : '已停用' }}</span
+              >{{ scopeNames[a.scope] }} ·
+              {{ a.enabled ? '已启用' : '已停用' }}</span
             >
           </button>
           <p v-if="ready && !matches.length">
             {{ search ? '没有匹配的配置' : '尚未保存配置' }}
           </p>
         </div>
-        <span>仅自己可用</span>
+        <span>{{
+          writable ? scopeNames[scope] : scopeNames[scope] + ' · 只读'
+        }}</span>
       </aside>
       <form @submit.prevent="save">
-        <fieldset :disabled="!!busy || !ready">
+        <fieldset :disabled="!!busy || !ready || !writable">
           <div class="bar">
             <h3>{{ saved ? '编辑配置' : '新增配置' }}</h3>
             <span v-if="dirty">未保存</span
@@ -410,8 +438,7 @@ function remove() {
               <input
                 v-model="form.makeDefault"
                 :disabled="
-                  !form.enabled ||
-                  (!!saved && form.configId === data.defaultConfigId)
+                  !form.enabled || (!!saved && form.configId === groupDefault)
                 "
                 type="checkbox"
               />
@@ -419,6 +446,39 @@ function remove() {
             ><label
               ><input v-model="form.enabled" type="checkbox" role="switch" />
               启用配置</label
+            >
+          </div>
+          <div class="bar">
+            <span>使用范围</span>
+            <template v-if="!saved">
+              <label
+                ><input
+                  v-model="scope"
+                  name="ownership"
+                  type="radio"
+                  value="PERSONAL"
+                  @change="form.makeDefault = !groupDefault"
+                />私有</label
+              >
+              <label
+                ><input
+                  v-model="scope"
+                  name="ownership"
+                  type="radio"
+                  :value="data.publicScope"
+                  :disabled="!data.writableScopes.includes(data.publicScope)"
+                  @change="form.makeDefault = !groupDefault"
+                />公有</label
+              >
+            </template>
+            <strong v-else
+              >{{ scopeNames[scope] }}{{ writable ? '' : ' · 只读' }}</strong
+            >
+            <span v-if="scope === 'PERSONAL'">仅自己可用</span>
+            <span v-else
+              >{{
+                scopeNames[scope]
+              }}，可使用此模型的用户能从浏览器取得密钥。</span
             >
           </div>
           <div class="fields">
@@ -552,7 +612,7 @@ function remove() {
         </div>
         <footer>
           <button
-            v-if="saved"
+            v-if="saved && writable"
             class="danger"
             type="button"
             :disabled="!!busy"
@@ -577,7 +637,7 @@ function remove() {
           >
             另存为新配置
           </button>
-          <button class="primary" :disabled="!!busy || !ready">
+          <button v-if="writable" class="primary" :disabled="!!busy || !ready">
             {{ saved ? '保存修改' : '保存配置' }}
           </button>
         </footer>

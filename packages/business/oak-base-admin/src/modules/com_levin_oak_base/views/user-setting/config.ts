@@ -4,6 +4,7 @@ import { isSuperAdminUser } from '@levin/admin-framework/framework-commons/share
 
 import { OAK_BASE_API_MODULE } from '../../api/_module';
 import { standardCrudDataAttrTargets } from '../../api/standard-crud-data-attr-targets';
+import { scopeFor, scopeNames, type SettingScope } from '../../api/setting-scope';
 import { userPersonalSettingService } from '../../api/user-personal-setting-service';
 import {
   buildEnumOptionsLoader,
@@ -28,6 +29,7 @@ export const userSettingPageCrudConfig: CrudPageConfig = {
   apiService: userPersonalSettingService,
   dataAttrTargets: standardCrudDataAttrTargets(userPersonalSettingService),
   defaultFormValues: {
+    privateOwned: 'true',
     editable: true,
     enable: true,
     nullable: true,
@@ -40,6 +42,7 @@ export const userSettingPageCrudConfig: CrudPageConfig = {
   },
   detailExtraFields: [
     { visibleForPlatformUser: true, key: 'tenantName', label: '租户名称', detail: false },
+    { key: 'orgName', label: '组织名称', detail: false },
     { key: 'ownerId', label: '拥有者Id', detail: false },
     { key: 'ownerName', label: '拥有者名称' },
     { key: 'owner', label: '所有者', detail: false },
@@ -48,7 +51,26 @@ export const userSettingPageCrudConfig: CrudPageConfig = {
     { key: 'optimisticLock', label: '乐观锁版本号', detail: false },
   ],
   fields: [
-    // 平台身份可区分本人设置的租户归属，查询和写入继续使用本人会话范围。
+    {
+      key: 'privateOwned',
+      label: '使用范围',
+      formCreate: true,
+      formEdit: false,
+      omitOnEdit: true,
+      layoutGroup: 'basic',
+      layoutOrder: 10,
+      type: 'select',
+      required: true,
+      table: true,
+      tableValue: (record) => scopeNames[scopeFor(record)],
+      loadOptions: async () => {
+        const page = await userPersonalSettingService.list({ pageIndex: 1, pageSize: 1 }) as { writableScopes: SettingScope[] };
+        return page.writableScopes.map(level => ({
+          value: level === 'PERSONAL' ? 'true' : 'false',
+          label: level === 'PERSONAL' ? '私有' : '公有（' + scopeNames[level] + '）',
+        }));
+      },
+    },
     {
       key: 'tenantId',
       label: '归属租户',
@@ -62,6 +84,20 @@ export const userSettingPageCrudConfig: CrudPageConfig = {
       sortable: false,
       width: 180,
       layoutOrder: -20,
+    },
+    {
+      key: 'orgId',
+      label: '所属组织',
+      detail: true,
+      table: true,
+      type: 'org-tree-select',
+      formCreate: false,
+      disabledOnEdit: true,
+      omitOnEdit: true,
+      layoutGroup: 'basic',
+      layoutOrder: 20,
+      tableValue: (record) => record.orgName || record.orgId,
+      width: 160,
     },
     {
       key: 'id',
@@ -109,6 +145,8 @@ export const userSettingPageCrudConfig: CrudPageConfig = {
     {
       key: 'code',
       label: '编码',
+      disabledOnEdit: true,
+      omitOnEdit: true,
       layoutGroup: 'basic',
       layoutOrder: 40,
       required: true,
@@ -244,5 +282,9 @@ export const userSettingPageCrudConfig: CrudPageConfig = {
   formMaxColumns: 3,
   modalWidth: DEFAULT_CRUD_MODAL_WIDTH,
   title: '用户个性化设置',
-  transformSubmit: transformSettingCrudSubmit,
+  transformSubmit: (values) => {
+    const data = transformSettingCrudSubmit(values);
+    if (data.privateOwned !== undefined) data.privateOwned = String(data.privateOwned) !== 'false';
+    return data;
+  },
 };

@@ -118,7 +118,7 @@ async function preferences() {
   if (!props.code) return;
   const api = await service();
   const result = (await api.list(
-    { code: props.code, categoryName, pageIndex: 1, pageSize: 2 },
+    { personalOnly: true, code: props.code, categoryName, pageIndex: 1, pageSize: 2 },
     { __silentError: true },
   )) as {
     items: {
