@@ -23,6 +23,7 @@ import { IconifyIcon } from '@vben/runtime/icons';
 
 import { Tooltip } from 'ant-design-vue';
 
+import { useAssistantDisplay } from './display';
 import { useHistory } from './history';
 import { pageTitle, type Navigation } from './page';
 import AgentFloatingWindow from './agent-floating-window.vue';
@@ -68,6 +69,19 @@ const reportSteps: Record<string, string> = {
   'com.levin.oak.base.report.edit': '修改报表',
 };
 const open = ref(false);
+const emit = defineEmits<{ dock: [enabled: boolean] }>();
+const { canDock, detach, docked, floating, notice, popupBody } =
+  useAssistantDisplay(open);
+watch(docked, (value) => emit('dock', value), { flush: 'sync' });
+const assistance = computed(() => {
+  if (!shared.value) return '允许 AI 操作页面';
+  if (!props.navigation?.path) return 'AI 页面助手已开启';
+  return associated.value
+    ? '正在协助操作 · ' + associated.value
+    : '当前页面暂不支持';
+});
+const help =
+  '开启后，AI 可读取已授权页面的部分可见数据，按指令查询客户、打开详情或填写表单。新增、修改和删除需你确认提交。页面文字可能发送给所选模型服务商，不会录屏或截图。';
 const settingsOpen = ref(false);
 const configurationComponent = getAgentConfigurationComponent();
 const draft = ref('');
@@ -726,7 +740,13 @@ async function send() {
 
 <template>
   <!-- 全站入口保持挂载，业务路由变化时不重置聊天记录。 -->
-  <AgentFloatingWindow :expanded="open" :user-id="userId" :scope-key="scopeKey">
+  <AgentFloatingWindow
+    :inline="docked"
+    :popup-body="popupBody"
+    :expanded="open"
+    :user-id="userId"
+    :scope-key="scopeKey"
+  >
     <button
       v-if="!open"
       class="agent-launcher"
@@ -740,6 +760,7 @@ async function send() {
     <section
       v-else
       class="agent-panel"
+      :class="{ docked, detached: !!popupBody }"
       aria-label="AI助手"
       @keydown.esc="closePanels"
     >
@@ -764,23 +785,33 @@ async function send() {
           }}</span>
         </div>
         <div class="agent-actions">
-          <label
-            v-if="navigation"
-            class="page-toggle"
-            :class="{ sharing: shared }"
-            :title="associated || '共享页面'"
+          <button
+            v-if="docked || popupBody"
+            type="button"
+            title="返回悬浮窗"
+            aria-label="返回悬浮窗"
+            @click="floating"
           >
-            <input
-              v-model="shared"
-              type="checkbox"
-              :disabled="!!pendingWrite || (busy && !shared)"
-              aria-label="共享页面"
-            />
-            <IconifyIcon
-              :icon="shared ? 'lucide:scan-eye' : 'lucide:monitor'"
-            />
-            <span>{{ shared ? associated || '共享中' : '共享页面' }}</span>
-          </label>
+            <IconifyIcon icon="lucide:panels-top-left" />
+          </button>
+          <button
+            v-else-if="canDock"
+            type="button"
+            title="嵌入左侧并收缩菜单"
+            aria-label="嵌入左侧"
+            @click="docked = true"
+          >
+            <IconifyIcon icon="lucide:panel-left-open" />
+          </button>
+          <button
+            v-if="!popupBody"
+            type="button"
+            title="独立窗口"
+            aria-label="独立窗口"
+            @click="detach"
+          >
+            <IconifyIcon icon="lucide:external-link" />
+          </button>
           <button
             type="button"
             aria-label="新建会话"
@@ -802,6 +833,26 @@ async function send() {
           </button>
         </div>
       </header>
+      <label
+        v-if="navigation"
+        class="page-toggle"
+        :class="{
+          sharing: shared,
+          unsupported: shared && navigation.path && !associated,
+        }"
+        :title="help + (shared ? ' 点击关闭页面辅助。' : '')"
+      >
+        <input
+          v-model="shared"
+          type="checkbox"
+          :disabled="!!pendingWrite || (busy && !shared)"
+          :aria-label="shared ? assistance + '，点击关闭页面辅助' : assistance"
+          :aria-description="help"
+        />
+        <IconifyIcon icon="lucide:mouse-pointer-click" />
+        <span>{{ assistance }}</span>
+      </label>
+      <div v-if="notice" role="status">{{ notice }}</div>
       <div class="agent-workspace">
         <button
           v-if="expanded"
@@ -1106,7 +1157,10 @@ async function send() {
               <button
                 type="button"
                 aria-label="模型配置"
-                @click="settingsOpen = true"
+                @click="
+                  popupBody && floating();
+                  settingsOpen = true;
+                "
               >
                 <IconifyIcon icon="lucide:settings" aria-hidden="true" />
               </button>
@@ -1574,6 +1628,8 @@ async function send() {
 }
 .page-toggle {
   display: flex;
+  align-self: flex-start;
+  margin: 0.375rem 0.75rem;
   align-items: center;
   gap: 0.25rem;
   cursor: pointer;
@@ -1595,8 +1651,36 @@ async function send() {
   outline: thin solid hsl(var(--primary));
 }
 .page-toggle.sharing {
-  color: hsl(var(--primary));
-  background: hsl(var(--primary) / 10%);
+  color: #146534;
+  background: #22c55e20;
+}
+.page-toggle.unsupported {
+  color: #994300;
+  background: #f9731620;
+}
+:global(.dark .page-toggle.sharing) {
+  color: #86efac;
+}
+:global(.dark .page-toggle.unsupported) {
+  color: #fdba74;
+}
+.agent-panel.docked,
+.agent-panel.detached {
+  width: 100%;
+  height: 100dvh;
+  border-radius: 0;
+  box-shadow: none;
+}
+.agent-panel.docked {
+  position: fixed;
+  z-index: 1100;
+  inset: 0 auto auto 0;
+  width: 23rem;
+  height: var(--admin-interface-viewport-height, 100dvh);
+}
+.docked .agent-header,
+.detached .agent-header {
+  padding-left: 0.625rem;
 }
 .agent-workspace {
   display: flex;
@@ -1854,14 +1938,9 @@ async function send() {
   }
 }
 @container assistant (width < 24rem) {
-  .page-toggle span,
+  .thread-title,
   .agent-title {
     display: none;
-  }
-  .thread-title {
-    border: none;
-    padding: 0;
-    margin: 0;
   }
 }
 .model-picker input {

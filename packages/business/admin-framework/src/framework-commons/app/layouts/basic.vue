@@ -81,6 +81,7 @@ import {
   saveAdminUiPreferencesSetting,
 } from '../admin-ui-preferences-setting';
 import AgentPanel from '../ai-agent/agent-panel.vue';
+import { useAssistantSidebar } from '../ai-agent/sidebar';
 import { notifyApiErrorOnce } from '../api/api-error-message';
 import { getFrontendBuildInfo } from '../frontend-build-versions';
 import { currentGlobalDomainIds } from '../global-domain-context-state';
@@ -125,6 +126,7 @@ const headerTopSlots = computed(() => {
 });
 const accessStore = useAccessStore();
 const router = useRouter();
+const { assistantDocked, dockAssistant } = useAssistantSidebar();
 const agentPanel = ref<InstanceType<typeof AgentPanel> | null>(null);
 const { appName, copyright, loadAuthBrand, logo } = useAuthBrand();
 const LoginForm = defineAsyncComponent(
@@ -890,7 +892,7 @@ watch(
 
 <template>
   <BasicLayout
-    :class="navigationThemeClass"
+    :class="[navigationThemeClass, { 'assistant-docked': assistantDocked }]"
     :style="navigationGradientStyle"
     @click-logo="handleClickLogo"
   >
@@ -1232,7 +1234,9 @@ watch(
   </BasicLayout>
   <!-- 全局 AI 助手跟随布局挂载，在业务页面切换期间保留会话。 -->
   <AgentPanel
+    v-if="!accessStore.isLockScreen && !accessStore.loginExpired"
     ref="agentPanel"
+    @dock="dockAssistant"
     :access-token="accessStore.accessToken"
     :navigation="{ menus: accessStore.accessMenus, path: router.currentRoute.value.path, open: (path: string) => router.push(path) }"
     :current-path="router.currentRoute.value.path"
@@ -1249,6 +1253,13 @@ watch(
 </template>
 
 <style scoped>
+/* 为菜单和固定顶栏提供同一定位区域，不改变业务路由的挂载状态。 */
+.assistant-docked {
+  contain: layout;
+  margin-inline-start: 23rem;
+  width: calc(100% - 23rem);
+}
+
 /* 渐变由当前侧栏纯色开始，不覆盖边距、边框或阴影。 */
 .admin-navigation-theme-gradient-sidebar :deep(aside.layout-sidebar),
 .admin-navigation-theme-gradient-sidebar :deep(.layout-sidebar-extra) {

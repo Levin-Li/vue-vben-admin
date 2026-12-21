@@ -40,6 +40,8 @@ interface Props {
   name?: string;
   panelClass?: string;
   persist?: boolean;
+  /** 仅记住尺寸，重新打开时回到默认位置。 */
+  sizeOnly?: boolean;
   /** 默认位置跟随指定内容区，拖动后仍可使用整个窗口。 */
   placementAnchor?: string;
   placementGap?: number;
@@ -298,7 +300,7 @@ function finishResize(event: PointerEvent) {
 }
 
 function getStoredPosition() {
-  if (!props.persist || !props.storageKey || typeof window === 'undefined') {
+  if (props.sizeOnly || !props.persist || !props.storageKey || typeof window === 'undefined') {
     return null;
   }
 
@@ -327,7 +329,7 @@ function getMeasuredPanelSize() {
 }
 
 function savePosition(nextPosition: FloatingPanelPosition) {
-  if (!props.persist || !props.storageKey || typeof window === 'undefined') {
+  if (props.sizeOnly || !props.persist || !props.storageKey || typeof window === 'undefined') {
     return;
   }
 

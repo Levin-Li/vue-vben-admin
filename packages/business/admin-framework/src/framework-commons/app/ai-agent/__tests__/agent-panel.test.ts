@@ -454,3 +454,71 @@ it('供应商分组搜索和切换，同一会话保留上下文，新会话沿�
   expect(wrapper.get('.agent-messages').text()).not.toContain('会话二');
   wrapper.unmount();
 });
+
+it('页面辅助按菜单权限切换提示，关闭后取消授权', async () => {
+  const path = '/clob/V1/Customer';
+  const navigation = { path, menus: [{ path }], open: vi.fn() };
+  const view = mount(AgentPanel, { props: { navigation } });
+  await view.get('.agent-launcher').trigger('click');
+  const toggle = view.get('.page-toggle');
+  expect(toggle.text()).toContain('允许 AI 操作页面');
+  await toggle.get('input').setValue(true);
+  expect(toggle.text()).toContain('正在协助操作 · 客户');
+  await view.setProps({ navigation: { ...navigation, menus: [] } });
+  expect(toggle.text()).toContain('当前页面暂不支持');
+  await toggle.get('input').setValue(false);
+  expect(toggle.text()).toContain('允许 AI 操作页面');
+  view.unmount();
+});
+
+it('独立窗口被拦截时不丢失输入', async () => {
+  const popup = vi.spyOn(window, 'open').mockReturnValue(null);
+  try {
+    const view = mount(AgentPanel);
+    await view.get('.agent-launcher').trigger('click');
+    await view.get('textarea').setValue('待发送');
+    await view.get('[aria-label="独立窗口"]').trigger('click');
+    expect(view.text()).toContain('允许弹出窗口');
+    expect(view.get('textarea').element.value).toBe('待发送');
+    view.unmount();
+  } finally {
+    popup.mockRestore();
+  }
+});
+
+it('嵌入和退出通知菜单，收起后回到悬浮模式并保留草稿', async () => {
+  vi.stubGlobal('innerWidth', 1440);
+  const view = mount(AgentPanel);
+  try {
+    await view.get('.agent-launcher').trigger('click');
+    await view.get('textarea').setValue('尚未提交');
+    await view.get('[aria-label="嵌入左侧"]').trigger('click');
+    expect(view.emitted('dock')).toEqual([[true]]);
+    await view.get('[aria-label="收起AI助手"]').trigger('click');
+    expect(view.emitted('dock')).toEqual([[true], [false]]);
+    await view.get('.agent-launcher').trigger('click');
+    expect(view.get('textarea').element.value).toBe('尚未提交');
+    expect(view.find('.docked').exists()).toBe(false);
+  } finally {
+    view.unmount();
+    vi.unstubAllGlobals();
+  }
+});
+
+it('退出会话清理独立窗口', async () => {
+  const child = window.open();
+  if (!child) throw new Error('测试窗口不可用');
+  const popup = vi.spyOn(window, 'open').mockReturnValue(child);
+  const close = vi.spyOn(child, 'close');
+  const view = mount(AgentPanel);
+  try {
+    await view.get('.agent-launcher').trigger('click');
+    await view.get('[aria-label="独立窗口"]').trigger('click');
+    view.vm.clearConversation();
+    expect(close).toHaveBeenCalledOnce();
+  } finally {
+    view.unmount();
+    close.mockRestore();
+    popup.mockRestore();
+  }
+});

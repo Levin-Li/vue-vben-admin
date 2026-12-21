@@ -331,7 +331,7 @@ describe('draggable floating panel infrastructure', () => {
 });
 
 describe('助手定位', () => {
-  it('按钮跟随主内容区，窗口覆盖左侧菜单，按状态和账号分别记住位置', async () => {
+  it('按账号记住按钮位置，窗口每次展开回到左侧', async () => {
     const storage = new Map<string, string>();
     vi.stubGlobal('localStorage', {
       getItem: (key: string) => storage.get(key),
@@ -373,7 +373,7 @@ describe('助手定位', () => {
       expect(panel().style.left).toBe('376px');
       await assistant.setProps({ expanded: true });
       await flushPromises();
-      expect(panel().style.left).toBe('98px');
+      expect(panel().style.left).toBe('18px');
       await assistant.setProps({ userId: 'b' });
       await flushPromises();
       expect(panel().style.left).toBe('18px');
