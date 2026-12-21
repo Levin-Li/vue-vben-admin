@@ -1,1 +1,0 @@
-{"version":1,"policies":[{"id":"0efb31a4-e917-3466-8c23-c08ad0d90e82","operation":"com.levin.oak.base:系统数据-AI模型设置::管理并读取网页模型配置","methods":["POST"],"pathPatterns":["/com.levin.oak.base/V1/api/UserPersonalSetting/webAgentConfig"],"restricted":false,"groups":[],"requestRoots":[],"responseRoot":null,"viewRoots":{"request":[],"response":[]}}]}

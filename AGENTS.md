@@ -91,3 +91,5 @@
 [6.1.0 管理端包发布与构建体积](docs/releases/20261217-610.md)
 
 [复杂报表双向配置发布记录](docs/releases/20261221-report-e2e.md)
+
+[标准 CRUD 助手与权限扫描发布记录](docs/releases/20261221-crud-agent-permissions.md)

@@ -48,3 +48,17 @@ it('已同步的页面和未发布的依赖可以区分，歧义时不推测', a
   ).toContain('com.levin.oak.base:业务数据-客户::查询列表');
   expect(auditMenuDependencies(menu, [], [page, page]).checked).toBe(false);
 });
+
+it('租户插件设置只登记一次，助手能核对服务插件查询依赖', async () => {
+  const { auditMenuDependencies } =
+    await import('@levin/admin-framework/framework-commons/shared/menu-dependency-audit');
+  const path = '/clob/V1/TenantPluginSetting';
+  expect(mappings.filter((item) => item.path === path)).toHaveLength(1);
+  const result = auditMenuDependencies(
+    { id: 'test', name: '_clob_V1_TenantPluginSetting', nodeType: 'Menu', remark: path },
+    [],
+    mappings,
+  );
+  expect(result.checked).toBe(true);
+  expect(result.missing).toContain('com.levin.oak.base:专家数据-服务插件::查询列表');
+});

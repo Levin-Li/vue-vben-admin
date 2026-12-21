@@ -374940,7 +374940,7 @@
     },
     "nodes" : { }
   }, {
-    "id" : "60689d32-095f-311a-a79f-639a3152b6fc",
+    "id" : "9feea5d3-34df-3536-bd8d-6dd3ef37d78d",
     "operation" : "com.levin.oak.base:系统数据-用户个性化设置::新增",
     "methods" : [ "POST" ],
     "pathPatterns" : [ "/com.levin.oak.base/V1/api/UserPersonalSetting/create" ],
@@ -374954,7 +374954,7 @@
     },
     "nodes" : { }
   }, {
-    "id" : "62e74da4-7539-30e0-acee-24d1da0b3ebc",
+    "id" : "b73ec5ff-a8dc-32a4-808b-426ec3e49db1",
     "operation" : "com.levin.oak.base:系统数据-用户个性化设置::删除",
     "methods" : [ "DELETE" ],
     "pathPatterns" : [ "/com.levin.oak.base/V1/api/UserPersonalSetting/delete" ],
@@ -375491,6 +375491,20 @@
         }, {
           "name" : "orderCode",
           "wireName" : "orderCode",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "orgId",
+          "wireName" : "orgId",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "orgName",
+          "wireName" : "orgName",
           "aliases" : [ ],
           "groupIds" : [ ],
           "nodeId" : "n1",
@@ -376396,7 +376410,7 @@
       }
     }
   }, {
-    "id" : "e75032a3-7b92-3f4e-8361-c293e7d8a3bb",
+    "id" : "b623fe3a-38d0-3e2e-8e8d-78f7b5599766",
     "operation" : "com.levin.oak.base:系统数据-用户个性化设置::查看详情",
     "methods" : [ "GET" ],
     "pathPatterns" : [ "/com.levin.oak.base/V1/api/UserPersonalSetting/retrieve" ],
@@ -376801,6 +376815,20 @@
         }, {
           "name" : "orderCode",
           "wireName" : "orderCode",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "orgId",
+          "wireName" : "orgId",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n1",
+          "caseInsensitive" : null
+        }, {
+          "name" : "orgName",
+          "wireName" : "orgName",
           "aliases" : [ ],
           "groupIds" : [ ],
           "nodeId" : "n1",
@@ -377764,24 +377792,10 @@
     },
     "nodes" : { }
   }, {
-    "id" : "3822fdd1-5701-39c0-b60c-403b53b0ca5a",
+    "id" : "6096d6cd-a296-39f6-8b7e-576e757cd09a",
     "operation" : "com.levin.oak.base:系统数据-用户个性化设置::更新",
     "methods" : [ "PUT" ],
     "pathPatterns" : [ "/com.levin.oak.base/V1/api/UserPersonalSetting/update" ],
-    "restricted" : false,
-    "groups" : [ ],
-    "requestRoots" : [ ],
-    "responseRoot" : null,
-    "viewRoots" : {
-      "request" : [ ],
-      "response" : [ ]
-    },
-    "nodes" : { }
-  }, {
-    "id" : "0efb31a4-e917-3466-8c23-c08ad0d90e82",
-    "operation" : "com.levin.oak.base:系统数据-AI模型设置::管理并读取网页模型配置",
-    "methods" : [ "POST" ],
-    "pathPatterns" : [ "/com.levin.oak.base/V1/api/UserPersonalSetting/webAgentConfig" ],
     "restricted" : false,
     "groups" : [ ],
     "requestRoots" : [ ],

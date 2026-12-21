@@ -396,19 +396,6 @@ const declaredMappings: ReportAwareRouteMapping[] = [
       .title,
     viewPath: `${MODULE_VIEW_PREFIX}/setting-for-tenant/index.vue`,
   },
-  {
-    description: getPageMeta(
-      `${MODULE_SOURCE_PREFIX}/tenant-plugin-setting/index.vue`,
-    ).description,
-    icon: 'lucide:plug-zap',
-    path: '/clob/V1/TenantPluginSetting',
-    resource: 'TenantPluginSetting',
-    sourceFilePath: `${MODULE_SOURCE_PREFIX}/tenant-plugin-setting/index.vue`,
-    title: getPageMeta(
-      `${MODULE_SOURCE_PREFIX}/tenant-plugin-setting/index.vue`,
-    ).title,
-    viewPath: `${MODULE_VIEW_PREFIX}/tenant-plugin-setting/index.vue`,
-  },
   ...oakBaseAdminCrudResources.map((item) =>
     createCrudBackendRouteMapping(item),
   ),

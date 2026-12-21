@@ -444,3 +444,5 @@ export default {
 本次修复及验证结果见 [2026-10-19 AI浏览器兼容修复发布](releases/20261019-ai-browser-esm.md)。
 
 [复杂报表双向配置发布记录](releases/20261221-report-e2e.md)
+
+[标准 CRUD 助手及权限扫描发布记录](releases/20261221-crud-agent-permissions.md)
