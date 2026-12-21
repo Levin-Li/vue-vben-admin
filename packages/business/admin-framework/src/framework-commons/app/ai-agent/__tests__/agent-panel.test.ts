@@ -457,7 +457,7 @@ it('供应商分组搜索和切换，同一会话保留上下文，新会话沿�
 
 it('页面辅助按菜单权限切换提示，关闭后取消授权', async () => {
   const path = '/clob/V1/Customer';
-  const navigation = { path, menus: [{ path }], open: vi.fn() };
+  const navigation = { path, menus: [{ path, name: '客户' }], open: vi.fn() };
   const view = mount(AgentPanel, { props: { navigation } });
   await view.get('.agent-launcher').trigger('click');
   const toggle = view.get('.page-toggle');

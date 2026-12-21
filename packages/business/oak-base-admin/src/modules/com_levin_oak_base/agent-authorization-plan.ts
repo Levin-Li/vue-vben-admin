@@ -1,3 +1,4 @@
+import { auditMenuDependencies } from '@levin/admin-framework/framework-commons/shared/menu-dependency-audit';
 import type { PermissionTreeNode as Node } from '@levin/admin-framework/framework-commons/shared/data-permission-types';
 import {
   projectOperationPermission,
@@ -40,6 +41,7 @@ const exact = (x: string) =>
   !!x && x.split(':').length === 4 && !/[*\r\n]/.test(x) && !x.startsWith('@');
 export function safeRead(expression: string) {
   const action = expression.split(':')[3] ?? '';
+  if (expression === 'com.levin.oak.base:通用数据-字典::通过编码查看详情') return true;
   return (
     exact(expression) &&
     /^(查询|查看|读取|获取|选择|搜索|通过编码查看)/.test(action) &&
@@ -88,6 +90,9 @@ export function pagePlan(tree: Node[], args: Inputs, original: string[]) {
       '页面操作 ' + name,
     ),
   );
+  const audit = auditMenuDependencies(node,selected);
+  if(audit.missing.length && args.mode !== 'remove' && args.mode !== 'inspect')
+    throw Error('当前页面有 '+audit.missing.length+' 项依赖没有同步或不可转授。请先在上传页面路由中合并权限依赖，再核对目标角色');
   const owners = [
     ...parents.filter((p) => p.permissionExpr && p.nodeType === 'Menu'),
     node,
@@ -108,6 +113,7 @@ export function pagePlan(tree: Node[], args: Inputs, original: string[]) {
     return {
       values: changeSet(original, drop, true),
       missing: [],
+      audit,
       menuId: node.id,
       expected: drop,
       actions,
@@ -122,6 +128,7 @@ export function pagePlan(tree: Node[], args: Inputs, original: string[]) {
   return {
     values: [...new Set([...original, ...additions, ...missing])],
     missing,
+    audit,
     menuId: node.id,
     expected: [...primary, ...dependencies],
     actions,

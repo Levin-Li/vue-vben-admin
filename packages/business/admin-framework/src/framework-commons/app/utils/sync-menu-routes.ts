@@ -21,6 +21,7 @@ export interface SyncMenuItem {
   requireAuthorizations?: string[];
   opButtonList?: SyncMenuOperation[];
   overrideExisting?: boolean;
+  mergeDependencies?: boolean;
   pageName?: string;
   params?: MenuFixedQuery | null;
   paramsEditor?: string;

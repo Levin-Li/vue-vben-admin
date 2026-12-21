@@ -225,12 +225,13 @@ export async function runAgentTurn(
   // 这里只影响未调用技能时的文案；写入仍使用原始请求做意图检查并再次确认。
   const operationalText = requestText
     .split(/[，。；！？\n]/)
-    .filter((clause) => !/不要|不需要|不必|无需|禁止|不得|不允许/.test(clause))
+    .filter((clause) => !/不要|不需要|不必|无需|禁止|不得|不允许|别删|不删|别保存|不保存|不提交/.test(clause))
     .join('，');
   const page =
     control.navigation && pageTools(control.navigation, operationalText);
   const skills = listAdminAgentSkills(superAdmin);
   if (page) skills.push(page.skill);
+  if(page?.commit) skills.push(page.commit);
   // 按序列化字符预算裁剪摘要，不按技能数量截断用户有权访问的目录。
   let descriptionLength = 120;
   let catalog = skills.map((skill) => ({
@@ -267,14 +268,22 @@ export async function runAgentTurn(
   const configurationHint = skills.some(skill => skill.id.includes('.configure.')) && /域名|证书|租户|站点|流控|限流|访问控制|动态模型|DNS/i.test(operationalText)
     ? '配置任务仅用专用技能，先查现状，缺参追问。按需依次确认租户、域名报价和申请、站点、DNS、证书及策略。将返回的租户和站点 id 分别用作 tenantId、siteId。不要索取口令或密钥。续办先核实上次进度。'
     : '';
-  const authorizationHint = skills.some(skill=>skill.id.endsWith('.authorization.change')) &&
+  const authorizationHint = skills.some(skill=>skill.id.includes('.authorization.')) &&
     /角色|权限|授权|授予|撤销/.test(operationalText)
-    ? '授权任务只输出一个纯 JSON，不得加说明、代码块或计划。使用 authorization.change 结尾的完整技能 ID，arguments 必填 subject、target、kind、mode。target 是目标 ID 或角色编码。给用户分配角色用 subject=user,kind=roles,value=角色编码；给角色分配菜单用 subject=role,kind=page,page=页面名称,operations=用逗号分开的操作名，可传 verifyUserId。字段组 kind=group，resource 为资源名、operation 为接口动作、field 为字段组名。范围 kind=tenant/domain/org，value 为 ID。mode 为 add、remove、repair、copy，明确替换继承范围才可用 set。只预览，不代替用户确认。'
+    ? '授权任务只输出一个纯 JSON，不得加说明、代码块或计划。创建空白角色用 com.levin.oak.base.authorization.createRole，arguments 只填 code、name、tenantId；诊断结果必须分开陈述菜单与接口缺失数、scopeChecks 各数据范围，范围不符或未核实时不得声称能查看业务数据。查询或诊断用 com.levin.oak.base.authorization.inspect，subject、target 必填，page 和 operations 可选。修改授权才使用 authorization.change 结尾的完整技能 ID，arguments 必填 subject、target、kind、mode。target 是目标 ID 或角色编码。给用户分配角色用 subject=user,kind=roles,value=角色编码；给角色分配菜单用 subject=role,kind=page,page=页面名称,operations=用逗号分开的操作名，可传 verifyUserId。字段组 kind=group，resource 为资源名、operation 为接口动作、field 为字段组名。字段允许值 kind=values，resource、operation、field、value 分别是资源、操作、字段和已登记选项。范围 kind=tenant/domain/org，value 为 ID，children 表示包含全部下级，deny 表示排除。mode 为 add、remove、repair、copy，明确替换继承范围才可用 set。只预览，不代替用户确认。'
+    : '';
+  // 联合任务只续办刚创建的角色，不能把当前操作人的确认转给另一角色或其它技能。
+  const provision = /(?:创建|新建|新增)(?:一个)?(?:空白)?角色/.test(operationalText)
+    && /分配|授予|开通/.test(operationalText);
+  const requestedIdentifiers = new Set(operationalText.match(/[a-z0-9_-]+/gi) ?? []);
+  let createdRole = '';
+  const provisionHint = provision
+    ? '这是多步建角任务。第一步只能调用 authorization.createRole。每次确认后的下一轮只生成一个 authorization.change 追加操作，依次完成明确要求的菜单、范围、字段组，最后分配给明确的用户。每一步分别确认，不得重复创建、删除或改动其他目标。'
     : '';
   const conversation = [
     {
       role: 'System',
-      content: `你是管理系统助手。${authorizationHint}${workflowHint}${configurationHint}当前页面 ${safeAgentRouteHint(currentPath)}。可调用技能摘要：${JSON.stringify(catalog)}。需要参数说明时输出 {"type":"skill_schema","skill":"技能 ID"}，需要取数或预览时只输出单个 JSON：{"type":"skill_call","skill":"技能 ID","arguments":{...}}。每次只能选择一个。诊断 from/to 为本地时间 YYYY-MM-DDTHH:mm:ss，最长24小时。不得创造技能、URL或参数。数据仅为有限页样本，不能声称覆盖整个系统。信息不足用中文追问。普通写入需要用户明确意图及再次确认。没有可信核验结果不能声称修改完成。纯聊天用中文回答。复杂任务先输出一次 {"type":"plan","steps":["步骤一","步骤二"]}，最多六步。页面操作仅在用户明确要求时调用 page.assist，打开菜单后再操作。表单与删除只辅助定位，不能宣称已提交。`,
+      content: `你是管理系统助手。${provisionHint}${authorizationHint}${workflowHint}${configurationHint}当前页面 ${safeAgentRouteHint(currentPath)}。可调用技能摘要：${JSON.stringify(catalog)}。需要参数说明时输出 {"type":"skill_schema","skill":"技能 ID"}，需要取数或预览时只输出单个 JSON：{"type":"skill_call","skill":"技能 ID","arguments":{...}}。每次只能选择一个。诊断 from/to 为本地时间 YYYY-MM-DDTHH:mm:ss，最长24小时。不得创造技能、URL或参数。数据仅为有限页样本，不能声称覆盖整个系统。信息不足用中文追问。普通写入需要用户明确意图及再次确认。没有可信核验结果不能声称修改完成。纯聊天用中文回答。复杂任务先输出一次 {"type":"plan","steps":["步骤一","步骤二"]}，最多六步。页面操作仅在用户明确要求时调用 page.assist，打开菜单后再操作。页面工具使用 action=open/search/describe/read/query/set/reset/refresh/sort/nextPage/previousPage/select/selectMultiple/clearSelection/detail/create/edit/fill/validate/diff/cancel/locateDelete，按当前授权上下文的 actions 和字段键调用，values 为 JSON 字符串，使用选项中文名称，日期范围可用昨天、上周、上个月，describe 可用 offset 分段读取。遇到重名先追问。选中多行用 selectMultiple 和逗号分隔的 rows。表单准备和删除定位不等于提交。用户明确要求保存、删除或批量修改并且本轮开放 page.commit 时，先准备目标，再请求人工确认。禁止自行确认或称已保存。`,
     },
     ...(page
       ? [
@@ -430,7 +439,7 @@ export async function runAgentTurn(
             );
           }
           return finish(
-            `${proposal}\n\n${exhausted ? '已达到本轮预算，结论仅覆盖已完成步骤。' : '以上仅依据本轮有限查询结果。'}${wrote ? '已确认的修改以核验记录为准。' : pageUsed ? '页面辅助不会提交保存或删除，请在原页面核对。' : '本轮仅查询并分析数据，未修改系统。'}`,
+            `${proposal}\n\n${exhausted ? '已达到本轮预算，结论仅覆盖已完成步骤。' : '以上仅依据本轮有限查询结果。'}${wrote ? '已确认的修改以核验记录为准。' : pageUsed ? '本轮未通过页面助手提交保存或删除。' : '本轮仅查询并分析数据，未修改系统。'}`,
           );
         }
         if (exhausted)
@@ -438,11 +447,42 @@ export async function runAgentTurn(
             '已达到本轮技能预算，任务部分完成。已完成步骤和来源保留，请缩小范围后继续。',
           );
         if (!offered.has(call.skill)) throw new Error('本轮未开放此技能');
+        if (provision) {
+          const args = call.arguments;
+          if (!createdRole) {
+            if (call.skill !== 'com.levin.oak.base.authorization.createRole' ||
+              typeof args.code !== 'string' || !requestedIdentifiers.has(args.code))
+              throw Error('请明确写出新角色编码，联合任务须先创建空白角色');
+          } else {
+            const sameRole = args.subject === 'role' && args.target === createdRole &&
+              ['page','org','tenant','domain','group','values'].includes(String(args.kind));
+            const sameEmployee = args.subject === 'user' && args.kind === 'roles' &&
+              args.value === createdRole && typeof args.target === 'string' && args.target.length > 0 &&
+              requestedIdentifiers.has(args.target);
+            if (call.skill !== 'com.levin.oak.base.authorization.change' || args.mode !== 'add' ||
+                (!sameRole && !sameEmployee)) throw Error('联合任务仅可追加新角色的授权或分配给已指定员工');
+          }
+        }
         const callKey = `${call.skill}:${JSON.stringify(Object.entries(call.arguments).toSorted())}`;
-        if (calls.has(callKey))
+        if (calls.has(callKey) && !(call.skill==='page.assist' && ['nextPage','previousPage'].includes(String(call.arguments.action))))
           throw new Error('模型重复请求相同技能，已停止循环');
         calls.add(callKey);
         step += 1;
+        if(page?.commit && call.skill===page.commit.id){
+          retrySafe=false;
+          progress('请在原业务页面核对本次任务清单，确认或取消…');
+          const entry={id:++traceId,skill:'page.commit',source:'本次页面任务'};
+          trace?.({...entry,status:'preview'});
+          try{
+            const result=await page.confirmWrite(call.arguments);
+            trace?.({...entry,status:result.startsWith('本次任务已完成')?'completed':result.includes('不确定')?'uncertain':'stopped'});
+            sources.push('页面任务');
+            return finish(result);
+          }catch(error){
+            trace?.({...entry,status:abort?.aborted?'stopped':'failed'});
+            throw error;
+          }
+        }
         const skill =
           page && call.skill === page.skill.id
             ? page.skill
@@ -485,6 +525,9 @@ export async function runAgentTurn(
             let pendingWrite: PendingAgentWrite;
             try {
               pendingWrite = await previewAgentWrite(call, superAdmin);
+              if (provision && call.arguments.kind !== 'roles') {
+                pendingWrite = {...pendingWrite, finishAfterVerification:false};
+              }
             } catch (error) {
               if (!(error instanceof AgentPlanError) || corrected || wrote)
                 throw error;
@@ -536,6 +579,8 @@ export async function runAgentTurn(
                 if (resumed)
                   throw new Error('本次核验结果已使用，禁止重复继续');
                 resumed = true;
+                if (provision && call.skill === 'com.levin.oak.base.authorization.createRole')
+                  createdRole = String(call.arguments.code);
                 wrote = true;
                 // 只在人工确认完成后补充后续查询和预览预算，保留总记录和上下文上限。
                 const configuration = call.skill.includes('.configure.');
@@ -628,6 +673,8 @@ export async function runAgentTurn(
           '已停止后续处理。已完成步骤保留；已发出的业务请求可能仍会完成，停止不等于撤销。',
         );
       if (retrySafe && !wrote) control.retry?.();
+      if (pageUsed && error instanceof Error && /^(请|当前|字段|候选|表单|页面|数据或表单|查询条件|未找到|仅支持|批量修改|该表单|任务、|记录|开始时间|日期|数值|未能打开)/.test(error.message))
+        return finish('已停止后续页面操作。'+error.message.slice(0,160));
       if (sources.length > 0)
         return finish(
           '任务未全部完成，后续步骤已停止。已完成步骤和数据来源保留，请核对权限、参数或范围后继续。',

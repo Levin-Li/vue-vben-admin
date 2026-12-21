@@ -1,136 +1,290 @@
+import type { PageWrite } from './crud/approval';
 import type { AgentSkill } from './skills';
-import { shallowReactive } from 'vue';
+import { nextTick, shallowReactive } from 'vue';
+import { validateAgentSkillArguments } from './skills';
 
-const titles = new Map([
-  ['/clob/V1/Customer', '客户'],
-  ['/clob/V1/Demo', '示例管理'],
-  ['/clob/V1/SupplierPartner', '供应伙伴'],
-  ['/clob/V1/ChannelPartner', '渠道伙伴'],
-]);
 interface Menu {
   path: string;
+  name?: string;
   children?: Menu[];
   disabled?: boolean;
   show?: boolean;
 }
 interface Page {
+  title?: string;
+  commit?: (
+    input: PageWrite,
+    guard: () => void,
+    ready?: () => Promise<void>,
+  ) => Promise<string>;
   active: () => boolean;
-  context: () => unknown;
+  ready?: () => boolean;
+  revision?: () => string;
+  context: (offset?: number) => unknown;
   act: (args: Record<string, unknown>, check: () => void) => Promise<string>;
 }
 export interface Navigation {
   menus: Menu[];
   path: string;
   open: (path: string) => Promise<unknown>;
+  captureSessionGuard?: () => () => Promise<void>;
+  resolve?: (path: string) => { path: string; title: string } | undefined;
 }
-const pages = shallowReactive(new Map<string, Page>());
-export function registerPage(path: string, base: string, page: Page) {
-  if (titles.has(path) && path === '/clob/V1' + base) pages.set(path, page);
+const pages = shallowReactive(new Map<string, Page[]>());
+export function registerPage(path: string, _base: string, page: Page) {
+  pages.set(path, [...(pages.get(path) || []), page]);
   return () => {
-    if (pages.get(path) === page) pages.delete(path);
+    const rest = pages.get(path)?.filter((p) => p !== page);
+    if (rest?.length) pages.set(path, rest);
+    else pages.delete(path);
   };
 }
-function allowed(menus: Menu[]): string[] {
-  return menus.flatMap((menu) =>
-    menu.show === false || menu.disabled
-      ? []
-      : [
-          ...(titles.has(menu.path) ? [menu.path] : []),
-          ...allowed(menu.children ?? []),
-        ],
-  );
+function current(path: string) {
+  const active = pages.get(path)?.filter((p) => p.active());
+  return active?.length === 1 ? active[0] : undefined;
+}
+function directory(nav: Navigation) {
+  const entries = new Map<string, string>();
+  function visit(menus: Menu[]) {
+    for (const menu of menus) {
+      if (menu.show === false || menu.disabled) continue;
+      const path = menu.path;
+      if (/^\/(?!\/)[^?#\\]+$/.test(path)) {
+        const route = nav.resolve?.(path);
+        const canonical = route?.path || path;
+        const page = current(canonical);
+        const title =
+          route?.title ||
+          menu.name ||
+          page?.title ||
+          canonical.split('/').pop();
+        if (title && (route || page || (!nav.resolve && menu.name)))
+          entries.set(canonical, title.slice(0, 80));
+      }
+      if (menu.children) visit(menu.children);
+    }
+  }
+  visit(nav.menus);
+  return entries;
 }
 export function pageTitle(nav?: Navigation) {
-  return nav && allowed(nav.menus).includes(nav.path)
-    ? titles.get(nav.path)
-    : undefined;
-}
-function active(nav: Navigation) {
-  const page = pages.get(nav.path);
-  return pageTitle(nav) && page?.active() ? page : undefined;
+  if (!nav) return;
+  if (nav.resolve && !current(nav.path)) return;
+  return directory(nav).get(nav.path);
 }
 
+const intents = {
+  search: /页面|菜单|功能|查找|搜索/,
+  open: /打开|进入|切换|前往|查询|查找|查看|筛选|新增|编辑|删除|修改|查一下|帮我查/,
+  describe:
+    /说明|介绍|页面|功能|字段|表单|条件|能做|查询|查看|新增|编辑|填写|修改|筛选/,
+  read: /查看|读取|列表|统计|分析|查询|显示|选中|详情|总结/,
+  refresh: /刷新|重新加载/,
+  query: /查询|查找|搜|筛选|查一下|帮我查|过滤/,
+  set: /条件|填入|筛选|设置/,
+  reset: /重置|清空查询/,
+  nextPage: /下一页|翻页/,
+  previousPage: /上一页/,
+  sort: /排序|升序|降序|从高到低|从低到高/,
+  select: /选中|选择|勾选|定位/,
+  selectMultiple: /选中|选择|勾选/,
+  clearSelection: /取消选择|清空选择|取消选中/,
+  detail: /详情|查看|打开/,
+  create: /新建|新增|创建|添加/,
+  edit: /修改|编辑|更改|改为|改成/,
+  fill: /修改|编辑|更改|填写|填入|新增|新建|创建|添加|改为|改成/,
+  validate: /校验|检查|验证|必填|没填/,
+  diff: /差异|修改|变化|对比|改了/,
+  cancel: /取消|关闭表单|放弃/,
+  locateDelete: /删除/,
+};
 export function pageTools(
   navigate: () => Navigation | undefined,
   request: string,
 ) {
   const nav = navigate();
-  if (!nav || !allowed(nav.menus).length) return;
+  if (!nav) return;
+  const entries = directory(nav);
+  if (!entries.size) return;
   let path = nav.path;
-  let page = active(nav);
+  let page = current(path);
+  let revision = page?.revision?.();
   const check = () => {
     const now = navigate();
-    if (!now || now.path !== path || !page || active(now) !== page)
+    if (
+      !now ||
+      now.path !== path ||
+      !page ||
+      current(path) !== page ||
+      !pageTitle(now)
+    )
       throw new Error('页面已变化或共享已关闭，请重新发起操作');
   };
-  const intents = {
-    open: /打开|进入|切换|前往|查询|查找|新增|编辑|删除/,
-    query: /查询|查找|搜|筛选|查一下/,
-    select: /选中|选择|勾选/,
-    detail: /详情|查看|打开/,
-    create: /新建|新增|创建|添加/,
-    edit: /修改|编辑|更改|填写/,
-    locateDelete: /删除/,
-  };
+  // 字段过多时先缩减候选与样本，避免执行完操作才发现响应超出预算。
+  function bounded(instance: Page, offset = 0) {
+    const data = instance.context(offset) as Record<string, unknown>;
+    if (!data || JSON.stringify(data).length <= 6500) return data;
+    const copy = { ...data, truncated: true } as Record<string, unknown>;
+    for (const key of ['rows', 'fields', 'query', 'changes']) {
+      const value = copy[key];
+      if (!Array.isArray(value)) continue;
+      const list = [...value];
+      copy[key] = list;
+      while (list.length && JSON.stringify(copy).length > 6500) list.pop();
+    }
+    return copy;
+  }
+  function response(
+    instance: Page,
+    source: string,
+    details: Record<string, unknown>,
+    offset = 0,
+  ) {
+    const data = bounded(instance, offset);
+    return {
+      count: Array.isArray(data?.rows) ? data.rows.length : 1,
+      source,
+      data: { ...details, page: data },
+    };
+  }
   const skill: AgentSkill = {
     id: 'page.assist',
     permission: 'currentPage',
     risk: 'read',
-    maxRecords: 1,
+    maxRecords: 20,
     description:
-      '辅助操作已授权页面。action=open/query/select/detail/create/edit/locateDelete，target=菜单名，row=从1起行号，name=查询或填写名称，shortName=简称。仅准备，不提交。',
+      '授权页面导航、查询、选行、详情及表单准备，禁止提交。target=菜单标题，row=当前页行号，values=字段键值对象的 JSON 字符串，rows=逗号分隔行号，field=排序列，order=asc/desc。',
     inputSchema: {
       required: ['action'],
       properties: {
         action: { type: 'string', enum: Object.keys(intents) },
-        target: { type: 'string', maxLength: 20 },
+        target: { type: 'string', minLength: 1, maxLength: 80 },
         row: { type: 'integer', minimum: 1, maximum: 20 },
+        rows: { type: 'string', maxLength: 60 },
+        field: { type: 'string', maxLength: 100 },
+        order: { type: 'string', enum: ['asc', 'desc'] },
+        values: { type: 'string', maxLength: 3000 },
+        offset: { type: 'integer', minimum: 0, maximum: 1000 },
         name: { type: 'string', minLength: 1, maxLength: 100 },
         shortName: { type: 'string', minLength: 1, maxLength: 64 },
       },
     },
-    async execute(args) {
+    async execute(input) {
+      const args = validateAgentSkillArguments(skill, input);
       const action = args.action as keyof typeof intents;
       const now = navigate();
       if (!now || now.path !== path || !intents[action].test(request))
         throw new Error('请明确指定页面和操作');
+      const live = directory(now);
+      const target = String(args.target || '');
+      if (action === 'search')
+        return {
+          count: 1,
+          source: '菜单',
+          data: [...live.values()]
+            .filter((t) => t.includes(target))
+            .slice(0, 100),
+        };
       if (action === 'open') {
-        const dest = allowed(now.menus).find(
-          (p) => titles.get(p) === args.target,
-        );
-        if (!dest || !request.includes(String(args.target)))
-          throw new Error('请指定有权限的菜单名称');
-        await now.open(dest);
-        if (navigate()?.path !== dest) throw new Error('未能打开目标菜单');
+        const candidates = [...live].filter(([, t]) => t === target);
+        const short = target.replace(/管理$/, '');
+        if (candidates.length !== 1 || !short || !request.includes(short))
+          throw new Error('请明确指定唯一的授权菜单');
+        const dest = candidates[0]![0];
+        if (path !== dest) {
+          if (
+            page &&
+            (page.context() as { view?: string })?.view?.match(
+              /^(create|edit)$/,
+            )
+          )
+            throw new Error('请先处理未关闭的表单');
+          await now.open(dest);
+        }
         path = dest;
-        page = active(navigate()!);
-        return { count: 1, data: { opened: args.target }, source: '菜单导航' };
+        for (let i = 0; i < 100; i++) {
+          const active = navigate();
+          if (!active || active.path !== path || !directory(active).has(path))
+            throw new Error('页面已切换或授权已失效');
+          page = current(path);
+          if (page && page.ready?.() !== false) break;
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+        check();
+        if (!page || page.ready?.() === false)
+          throw new Error('页面尚未就绪或没有可用的标准操作');
+        revision = page.revision?.();
+        return response(page, '菜单导航', { opened: target });
       }
-      if (
-        path === '/clob/V1/Demo' &&
-        action !== 'select' &&
-        action !== 'locateDelete'
-      )
-        throw new Error('示例管理仅支持选行或定位删除');
-      page ??= active(now);
       check();
-      if (args.target && args.target !== titles.get(path))
-        throw new Error('请先进入指定菜单');
-      const result = await page!.act(args, check);
+      if (!page || (target && target !== live.get(path)))
+        throw new Error('请先进入指定页面');
+      if (revision !== page.revision?.())
+        throw new Error('数据或表单已变化，请重新核对目标');
+      const result =
+        action === 'describe' || action === 'read'
+          ? '已读取授权页面'
+          : await page.act(args, check);
+      await nextTick();
       check();
-      return {
-        count: 1,
-        data: { result, page: page!.context() },
-        source: titles.get(path)!,
-      };
+      revision = page.revision?.();
+      return response(
+        page,
+        live.get(path)!,
+        { result },
+        Number(args.offset || 0),
+      );
     },
   };
+  const writes: PageWrite['action'][] = [];
+  const batch = /批量|全部选中|选中的|多条|这几条|这些/.test(request);
+  if (/保存|提交/.test(request) && !batch) writes.push('save');
+  if (/删除/.test(request)) writes.push(batch ? 'batchDelete' : 'delete');
+  if (batch && /修改|改为|更新|更改|改成/.test(request))
+    writes.push('batchEdit');
+  const commit: AgentSkill | undefined = writes.length
+    ? {
+        id: 'page.commit',
+        permission: 'currentPage',
+        risk: 'confirm',
+        maxRecords: 20,
+        description:
+          '仅请求一次人工授权。save 保存已打开表单，delete 指定 row，batchEdit 用 values 填写已选记录，batchDelete 删除已选记录。禁止自行确认。',
+        inputSchema: {
+          required: ['action'],
+          properties: {
+            action: { type: 'string', enum: writes },
+            row: { type: 'integer', minimum: 1, maximum: 20 },
+            values: { type: 'string', maxLength: 2000 },
+          },
+        },
+      }
+    : undefined;
+  let consumed = false;
+  async function confirmWrite(input: Record<string, unknown>) {
+    check();
+    if (!commit || consumed || !page?.commit || page.revision?.() !== revision)
+      throw new Error('清单已失效或当前页面不支持写入');
+    const params = validateAgentSkillArguments(
+      commit,
+      input,
+    ) as unknown as PageWrite;
+    if (
+      (params.action === 'batchEdit') !== !!params.values ||
+      (params.row !== undefined && params.action !== 'delete')
+    )
+      throw new Error('写入参数与任务不匹配');
+    consumed = true;
+    return page.commit(params, check, nav?.captureSessionGuard?.());
+  }
   return {
     skill,
+    commit,
+    confirmWrite,
     context: {
-      menus: allowed(nav.menus).map((p) => titles.get(p)),
-      current: pageTitle(nav),
-      data: page?.context(),
+      menus: [...entries.values()].slice(0, 200),
+      current: entries.get(path),
+      data: entries.has(path) && page ? bounded(page) : undefined,
     },
   };
 }

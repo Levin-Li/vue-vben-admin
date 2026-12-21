@@ -137,7 +137,7 @@ const crudConfig = computed<CrudPageConfig>(() => ({
       }
       let total: number | undefined;
       for (let page = first; (page - 1) * chunkSize < end; page++) {
-        const result = await service.list({ ...query, pageIndex: page, pageSize: chunkSize, publishedOnly: false }, true);
+        const result = await (optionsForList?.headers ? service.list({ ...query, pageIndex: page, pageSize: chunkSize, publishedOnly: false }, true, optionsForList.headers) : service.list({ ...query, pageIndex: page, pageSize: chunkSize, publishedOnly: false }, true));
         if (serial !== generation || sequence !== listSequence || !Array.isArray(result.items) || !Number.isSafeInteger(result.totals) || result.totals < 0
             || (total !== undefined && total !== result.totals)) throw new Error('数据集列表已变化，请刷新');
         const expected = Math.max(0, Math.min(chunkSize, result.totals - (page - 1) * chunkSize));
@@ -159,7 +159,7 @@ const crudConfig = computed<CrudPageConfig>(() => ({
       }
       return { items, totals: total ?? 0, pageIndex: requestedPage, pageSize: size };
     },
-    listForExport(params): Promise<SharedDatasetPage> { return crudConfig.value.apiService!.list!(params, { purpose: 'export' }); },
+    listForExport(params, options): Promise<SharedDatasetPage> { return crudConfig.value.apiService!.list!(params, { ...options, purpose: 'export' }); },
     async retrieve(params) {
       const id = String(params?.id ?? '');
       return service.draft(id, datasetTenants.get(id));

@@ -81,7 +81,7 @@ const assistance = computed(() => {
     : '当前页面暂不支持';
 });
 const help =
-  '开启后，AI 可读取已授权页面的部分可见数据，按指令查询客户、打开详情或填写表单。新增、修改和删除需你确认提交。页面文字可能发送给所选模型服务商，不会录屏或截图。';
+  '开启后，AI 可按指令打开授权页面、查询、选行和填表。保存和批量操作仅按本次清单授权，删除需再次确认。请在原页面核对，最多 20 条。部分可见数据可能发送给所选模型服务商，不会录屏或截图。';
 const settingsOpen = ref(false);
 const configurationComponent = getAgentConfigurationComponent();
 const draft = ref('');
@@ -688,7 +688,8 @@ async function send() {
           navigation: shared.value
             ? () =>
                 shared.value &&
-                !turnController?.signal.aborted &&
+                currentTurn === turnSequence &&
+                !signal.aborted &&
                 startingIdentity === activeContextKey()
                   ? props.navigation
                   : undefined

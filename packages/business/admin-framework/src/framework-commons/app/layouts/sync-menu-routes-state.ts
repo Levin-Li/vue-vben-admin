@@ -141,6 +141,7 @@ export function toSelectedSyncMenuItems(
         ...item,
         children: selectedChildren,
         overrideExisting: options.overrideExisting.has(key),
+        ...(selectedKeys.has(key) && (item.requireAuthorizations?.length || item.opButtonList?.length) ? { mergeDependencies: true } : {}),
       },
     ];
   });

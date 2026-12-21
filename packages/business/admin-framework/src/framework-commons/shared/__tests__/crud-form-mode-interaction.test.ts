@@ -604,3 +604,218 @@ it('页面助手组合名称查询、行定位和编辑，仅带出可见摘要'
     mocks.route.path = previous;
   }
 });
+
+describe('新增标准页面零适配', () => {
+  const path = '/samples/warehouse';
+  const navigation = () => ({
+    path,
+    menus: [{ path, name: '仓库管理' }],
+    open: vi.fn(),
+  });
+  const previous = mocks.route.path;
+  afterEach(() => {
+    mocks.route.path = previous;
+    vi.restoreAllMocks();
+  });
+  async function warehouse(extra: Record<string, unknown> = {}) {
+    mocks.route.path = path;
+    const items = [
+      { id: '01', name: '北仓', category: '原类别', enable: true },
+      { id: '02', name: '南仓', category: '原类别', enable: true },
+    ];
+    const apiService = {
+      list: vi.fn(async () => ({ items, totals: 22 })),
+      create: vi.fn(async () => ({ id: '03' })),
+      update: vi.fn(async () => 1),
+      delete: vi.fn(async () => 1),
+      retrieve: vi.fn(async () => items[0]),
+    };
+    wrapper = mount(CrudPage, {
+      attachTo: document.body,
+      props: {
+        config: {
+          title: '仓库管理',
+          apiBase: '/Warehouse',
+          apiService,
+          fields: [
+            { key: 'id', label: '标识', form: false, table: false },
+            {
+              key: 'containsName',
+              label: '仓库名称',
+              search: true,
+              form: false,
+            },
+            {
+              key: 'name',
+              label: '仓库名称',
+              table: true,
+              required: true,
+              sortable: true,
+            },
+            { key: 'category', label: '类别', table: true },
+            { key: 'enable', label: '启用', type: 'switch', table: true },
+            { key: 'password', label: '密码', type: 'password' },
+          ],
+          ...extra,
+        } as any,
+      },
+      global: {
+        plugins: [createPinia()],
+        stubs: { Page: { template: '<div><slot /></div>' }, ATable: true },
+      },
+    });
+    await flushPromises();
+    const { pageTools } = await import('../../app/ai-agent/page');
+    const turn = (text: string) => pageTools(navigation, text)!;
+    return { apiService, turn, items };
+  }
+  function answer(yes: boolean) {
+    return vi.spyOn(Modal, 'confirm').mockImplementation((options: any) => {
+      queueMicrotask(() => (yes ? options.onOk() : options.onCancel()));
+      return { destroy: vi.fn(), update: vi.fn() } as any;
+    });
+  }
+  it('通用查询、排序、翻页、定位、编辑、查看差异与校验', async () => {
+    const { apiService, turn } = await warehouse();
+    const tools = turn('查询仓库，排序，下一页，选中并编辑，检查差异');
+    const execute = (action: string, args = {}) =>
+      tools.skill.execute!({ action, ...args }, false);
+    expect(JSON.stringify(tools.context)).not.toContain('password');
+    await execute('query', { values: '{"containsName":"北"}' });
+    expect(apiService.list).toHaveBeenLastCalledWith(
+      expect.objectContaining({ containsName: '北' }),
+    );
+    await execute('sort', { field: 'name', order: 'asc' });
+    await execute('nextPage');
+    expect(apiService.list).toHaveBeenLastCalledWith(
+      expect.objectContaining({ pageIndex: 2 }),
+    );
+    await execute('select', { row: 1 });
+    await execute('edit', { values: '{"category":"冷藏"}' });
+    expect(JSON.stringify(await execute('diff'))).toContain('类别');
+    expect(JSON.stringify(await execute('validate'))).toContain('通过');
+    expect(apiService.update).not.toHaveBeenCalled();
+  });
+  it('按用户确认新增，只能执行一次', async () => {
+    const { apiService, turn } = await warehouse();
+    const task = turn('新增仓库并保存');
+    await task.skill.execute!(
+      { action: 'create', values: '{"name":"西仓"}' },
+      false,
+    );
+    expect(apiService.create).not.toHaveBeenCalled();
+    answer(true);
+    expect(await task.confirmWrite({ action: 'save' })).toContain(
+      '已完成 1 条',
+    );
+    expect(apiService.create).toHaveBeenCalledOnce();
+    await expect(task.confirmWrite({ action: 'save' })).rejects.toThrow();
+  });
+  it('二次确认和逐行中止，不重复提交', async () => {
+    const { apiService, turn } = await warehouse();
+    await turn('选中两行').skill.execute!(
+      { action: 'selectMultiple', rows: '1,2' },
+      false,
+    );
+    const confirm = answer(true);
+    apiService.delete.mockRejectedValueOnce(new Error('请求异常'));
+    const result = await turn('批量删除').confirmWrite({
+      action: 'batchDelete',
+    });
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(result).toContain('未处理 1 条');
+    expect(apiService.delete).toHaveBeenCalledOnce();
+  });
+  it('同一批修改只确认一次，每条走实际编辑表单', async () => {
+    const { apiService, turn } = await warehouse();
+    await turn('选择记录').skill.execute!(
+      { action: 'selectMultiple', rows: '1,2' },
+      false,
+    );
+    const confirm = answer(true);
+    const result = await turn('批量修改类别').confirmWrite({
+      action: 'batchEdit',
+      values: '{"category":"冷藏"}',
+    });
+    expect(result).toContain('已完成 2 条');
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(apiService.update).toHaveBeenCalledTimes(2);
+  });
+  it('取消、未授权、表单敏感字段和已失效任务不写入', async () => {
+    const { apiService, turn } = await warehouse({ allowEdit: false });
+    answer(false);
+    await expect(
+      turn('编辑').skill.execute!({ action: 'edit', row: 1 }, false),
+    ).rejects.toThrow();
+    await expect(
+      turn('仅查询').confirmWrite({ action: 'delete', row: 1 }),
+    ).rejects.toThrow();
+    expect(
+      await turn('删除').confirmWrite({ action: 'delete', row: 1 }),
+    ).toContain('取消');
+    await expect(
+      turn('新增').skill.execute!(
+        { action: 'create', values: '{"password":"x"}' },
+        false,
+      ),
+    ).rejects.toThrow();
+    expect(apiService.delete).not.toHaveBeenCalled();
+    expect(apiService.create).not.toHaveBeenCalled();
+  });
+  it('自动打开前可通过授权路由发现，详情复用原服务', async () => {
+    const { apiService, turn } = await warehouse();
+    await turn('查看详情').skill.execute!({ action: 'detail', row: 2 }, false);
+    expect(apiService.retrieve).toHaveBeenCalledOnce();
+  });
+  it('授权过程中切换用户范围或撤销共享，确认不再有效', async () => {
+    const { apiService } = await warehouse();
+    const { pageTools } = await import('../../app/ai-agent/page');
+    let enabled = true;
+    const task = pageTools(
+      () => (enabled ? navigation() : undefined),
+      '删除第一行',
+    )!;
+    vi.spyOn(Modal, 'confirm').mockImplementation((options: any) => {
+      enabled = false;
+      queueMicrotask(() => options.onOk());
+      return { destroy: vi.fn(), update: vi.fn() } as any;
+    });
+    await expect(
+      task.confirmWrite({ action: 'delete', row: 1 }),
+    ).rejects.toThrow();
+    enabled = true;
+    await expect(
+      task.confirmWrite({ action: 'delete', row: 1 }),
+    ).rejects.toThrow();
+    expect(apiService.delete).not.toHaveBeenCalled();
+  });
+  it('预览后记录变化，不转移授权', async () => {
+    const { turn, apiService } = await warehouse();
+    vi.spyOn(Modal, 'confirm').mockImplementation((options: any) => {
+      queueMicrotask(() => {
+        (wrapper!.vm as any).$.setupState.dataSource[0].name = '变更后的仓库';
+        options.onOk();
+      });
+      return { destroy: vi.fn(), update: vi.fn() } as any;
+    });
+    await expect(
+      turn('删除第一行').confirmWrite({ action: 'delete', row: 1 }),
+    ).rejects.toThrow();
+    expect(apiService.delete).not.toHaveBeenCalled();
+  });
+  it('已关闭的新增和删除操作均不提供写入入口', async () => {
+    const { turn, apiService } = await warehouse({
+      allowCreate: false,
+      allowDelete: false,
+    });
+    const modal = answer(true);
+    await expect(
+      turn('新建').skill.execute!({ action: 'create' }, false),
+    ).rejects.toThrow();
+    await expect(
+      turn('删除第一行').confirmWrite({ action: 'delete', row: 1 }),
+    ).rejects.toThrow();
+    expect(modal).not.toHaveBeenCalled();
+    expect(apiService.delete).not.toHaveBeenCalled();
+  });
+});

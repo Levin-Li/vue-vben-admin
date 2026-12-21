@@ -107,6 +107,12 @@ export class DomainService extends RequestService {
     });
   }
 
+  @CRUD.Op({ label: '检查邮件接收', opRefTargetType: 'SingleRow' })
+  @ResAuthorize({
+    domain: 'com.levin.oak.base',
+    type: '系统数据-根域名',
+    action: '检查邮件接收',
+  })
   async checkEmailReceiving(id: string, options?: any) {
     return this.post<DomainEmailReceivingStatus>('emailReceiving/check', {
       ...options,
@@ -114,6 +120,12 @@ export class DomainService extends RequestService {
     });
   }
 
+  @CRUD.Op({ label: '开启邮件接收', opRefTargetType: 'SingleRow' })
+  @ResAuthorize({
+    domain: 'com.levin.oak.base',
+    type: '系统数据-根域名',
+    action: '开启邮件接收',
+  })
   async enableEmailReceiving(id: string, options?: any) {
     return this.post<DomainEmailReceivingStatus>('emailReceiving/enable', {
       ...options,
@@ -121,6 +133,12 @@ export class DomainService extends RequestService {
     });
   }
 
+  @CRUD.Op({ label: '同步修复邮件接收', opRefTargetType: 'SingleRow' })
+  @ResAuthorize({
+    domain: 'com.levin.oak.base',
+    type: '系统数据-根域名',
+    action: '同步修复邮件接收',
+  })
   async syncEmailReceiving(id: string, options?: any) {
     return this.post<DomainEmailReceivingStatus>('emailReceiving/sync', {
       ...options,

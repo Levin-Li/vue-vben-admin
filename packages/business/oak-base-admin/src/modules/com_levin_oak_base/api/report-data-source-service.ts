@@ -41,7 +41,7 @@ export class ReportDataSourceService extends ReportRequestService {
   constructor() { super(OAK_BASE_API_MODULE); }
 
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表数据源', action: '查询列表' })
-  list(params: Record<string, unknown> = {}): Promise<ReportDataSourcePage> { return this.get('list', { params }); }
+  list(params: Record<string, unknown> = {}, headers?: Record<string,string>): Promise<ReportDataSourcePage> { return this.get('list', { params, ...(headers ? {headers} : {}) }); }
 
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表数据源', action: '查看详情' })
   retrieve(id: string, tenantId?: string): Promise<ReportDataSourceItem> { return this.get('retrieve', { params: { id, ...(tenantId ? { tenantId } : {}) } }); }
@@ -55,6 +55,7 @@ export class ReportDataSourceService extends ReportRequestService {
     return this.post('syncMetadata', { data, __silentError: true });
   }
 
+  /** @permissionUsage read */
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表数据源', action: '查看详情' })
   @CRUD.Op({ label: '查看库表' })
   tableModel(data: { id: string; optimisticLock: number; tenantId?: string }): Promise<ReportExternalMetadata> {

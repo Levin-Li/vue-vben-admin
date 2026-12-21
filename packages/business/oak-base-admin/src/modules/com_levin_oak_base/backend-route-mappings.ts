@@ -118,6 +118,9 @@ function toKebabCase(value: string) {
 }
 
 function getPageOperations(resource: string) {
+  // 组织与用户组合页仅复用用户编辑动作，不引入用户管理的其它专用权限。
+  if (resource === 'OrgUser')
+    return buildAdminPageOperations(oakBaseApi.userService).filter(op=>op.apiMethods.includes('update'));
   if (resource === 'ReportDataSource')
     return buildAdminPageOperations(reportDataSourceService);
   if (resource === 'ReportDataset')
@@ -424,17 +427,18 @@ for (const item of new Set<unknown>([
   if (path) apiServices.set(path, [...(apiServices.get(path) ?? []), item]);
 }
 
+export function resolveScannedPermission(ref:string){
+ const separator=ref.lastIndexOf('/');
+ const path=ref.slice(0,separator);
+ const method=ref.slice(separator+1);
+ const candidates=apiServices.get(path)?.filter(item=>typeof Reflect.get(item,method)==='function');
+ return candidates?.length===1?buildApiMethodPermissions(candidates[0],method):[];
+}
+
 function applyScannedPermissions(mapping: ReportAwareRouteMapping): ReportAwareRouteMapping {
   const refs = (scanned as DependencyMap)[mapping.sourceFilePath];
   if (!refs || mapping.onlyRequireAuthenticated) return mapping;
-  const resources = (name: string) => (refs[name] ?? []).flatMap((ref) => {
-    const separator = ref.lastIndexOf('/');
-    const path = ref.slice(0, separator);
-    const method = ref.slice(separator + 1);
-    const candidates = apiServices.get(path)?.filter(item =>
-      typeof Reflect.get(item, method) === 'function');
-    return candidates?.length === 1 ? buildApiMethodPermissions(candidates[0], method) : [];
-  });
+  const resources = (name: string) => (refs[name] ?? []).flatMap(resolveScannedPermission);
   const basic = [...new Set([...(mapping.requireAuthorizations ?? []), ...resources('basic')])];
   const operations = mapping.operations?.map(op => ({
     ...op,
@@ -443,6 +447,20 @@ function applyScannedPermissions(mapping: ReportAwareRouteMapping): ReportAwareR
       ...op.apiMethods.flatMap(resources),
     ])],
   }));
+  // 导出只绑定本页列表，绝不把关联下拉的读取权转换成导出权。
+  const services = apiServices.get('/' + mapping.resource);
+  const list = services?.length === 1
+    ? buildApiMethodPermissions(services[0], 'list')
+    : [];
+  if (list.length === 1 && basic.includes(list[0]!) && !operations?.some(op=>op.opName==='export')) {
+    return {
+      ...mapping, requireAuthorizations: basic,
+      operations: [...(operations || []), {
+        apiMethods: ['list'], description: '导出当前列表的已授权字段和记录',
+        label: '导出', opName: 'export', requireAuthorizations: list,
+      }],
+    };
+  }
   return {
     ...mapping,
     ...(basic.length ? { requireAuthorizations: basic } : {}),

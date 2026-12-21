@@ -23,6 +23,8 @@ const selectViewport = useSelectViewport();
 defineProps<{
   allFieldsSelected: boolean;
   confirmLoading: boolean;
+  canListTemplates: boolean;
+  canSaveTemplates: boolean;
   fieldAliases: Record<string, string>;
   fieldConverters: Record<string, CrudExportConverter>;
   fieldWidths: Record<string, number>;
@@ -65,8 +67,9 @@ const emit = defineEmits<{
     @ok="emit('confirm')"
   >
     <div class="vben-crud-export-modal">
-      <div class="vben-crud-export-template-bar">
+      <div v-if="canListTemplates || canSaveTemplates" class="vben-crud-export-template-bar">
         <Select
+          v-if="canListTemplates"
           v-bind="selectViewport.select"
           :value="selectedTemplateId"
           allow-clear
@@ -79,6 +82,7 @@ const emit = defineEmits<{
           @change="(value) => emit('templateChange', value)"
         />
         <Button
+          v-if="canSaveTemplates"
           size="small"
           :disabled="templateLoading"
           :loading="templateSaving"

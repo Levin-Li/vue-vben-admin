@@ -8,6 +8,7 @@ export interface CrudListQuery {
 }
 
 export interface CrudListRequestOptions {
+  headers?: Record<string,string>;
   /** @deprecated 全局选择器已改用请求头，此字段不再影响请求。 */
   globalUserOrgContext?: unknown;
   /** 保留该选项仅供调用方兼容；全局选择器不再改写请求参数。 */
@@ -158,6 +159,7 @@ export async function fetchCrudList<T>(
     {
       params: requestParams,
       baseURL: '',
+      ...(requestOptions.headers ? { headers: requestOptions.headers } : {}),
       __globalUserOrgContext: requestOptions.globalUserOrgContext,
       __skipGlobalUserOrgContext:
         requestOptions.skipGlobalUserOrgContext === true,

@@ -98,10 +98,10 @@
     "getDefinition": [
       "/DataModel/getDefinition"
     ],
-    "saveFields": [
+    "save": [
       "/DataModel/getDefinition"
     ],
-    "update": [
+    "saveFields": [
       "/DataModel/getDefinition"
     ]
   },
@@ -115,12 +115,12 @@
       "/EContract/list"
     ],
     "create": [
+      "/EContract/eSigningTechServiceProviders",
       "/EContractTemplate/list",
       "/LegalSubject/list"
     ],
     "update": [
-      "/EContractTemplate/list",
-      "/LegalSubject/list"
+      "/EContract/eSigningTechServiceProviders"
     ]
   },
   "modules/com_levin_oak_base/views/electronic-contract-template/index.vue": {
@@ -328,9 +328,6 @@
     ],
     "create": [
       "/Dict/retrieveByCode"
-    ],
-    "update": [
-      "/Dict/retrieveByCode"
     ]
   },
   "modules/com_levin_oak_base/views/payment-simulation-workbench/index.vue": {},
@@ -346,6 +343,7 @@
   },
   "modules/com_levin_oak_base/views/report-center/index.vue": {
     "basic": [
+      "/ReportDefinition/capabilities",
       "/ReportDefinition/list"
     ]
   },
@@ -367,7 +365,7 @@
       "/ReportDataset/draft",
       "/ReportDataset/history"
     ],
-    "update": [
+    "updateBasic": [
       "/ReportDataset/draft"
     ]
   },
@@ -402,7 +400,8 @@
   "modules/com_levin_oak_base/views/service-plugin/index.vue": {
     "basic": [
       "/ServicePlugin/list",
-      "/ServicePlugin/providerSelectionModeOptions"
+      "/ServicePlugin/providerSelectionModeOptions",
+      "/ServicePlugin/providerSelectionModes"
     ],
     "update": [
       "/ServicePlugin/retrieve"
@@ -411,6 +410,7 @@
   "modules/com_levin_oak_base/views/service-plugin-setting/index.vue": {
     "basic": [
       "/ServicePlugin/list",
+      "/ServicePlugin/providerSelectionModes",
       "/ServicePluginSetting/list"
     ]
   },
@@ -503,7 +503,8 @@
   },
   "modules/com_levin_oak_base/views/tenant-plugin-setting/index.vue": {
     "basic": [
-      "/ServicePlugin/list"
+      "/ServicePlugin/list",
+      "/ServicePlugin/providerSelectionModes"
     ]
   },
   "modules/com_levin_oak_base/views/tenant-site/index.vue": {
@@ -587,5 +588,7 @@
       "/WorkflowRequest/list"
     ]
   },
-  "modules/com_levin_oak_base/views/workflow-start/index.vue": {}
+  "modules/com_levin_oak_base/views/workflow-start/index.vue": {},
+  "modules/com_levin_oak_base/views/dev/TestDemo.vue": {},
+  "modules/com_levin_oak_base/views/dev/RuntimeSchemaFormDemo.vue": {}
 }

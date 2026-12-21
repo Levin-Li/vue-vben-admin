@@ -60,7 +60,7 @@ export function createReportCrudAdapter(service: ReportDefinitionManagementServi
       const collected: ReportManagementSummary[] = [], seen = new Set<string>();
       let total: number | undefined;
       for (let index = first; (index - 1) * chunkSize < end; index++) {
-        const page = await service.list({ ...query, pageIndex: index, pageSize: chunkSize });
+        const page = await (optionsForList?.headers ? service.list({ ...query, pageIndex: index, pageSize: chunkSize }, optionsForList.headers) : service.list({ ...query, pageIndex: index, pageSize: chunkSize }));
         if (!Array.isArray(page.items) || !Number.isSafeInteger(page.totals) || page.totals < 0
             || (total !== undefined && total !== page.totals)) throw new Error('报表列表已变化，请刷新');
         const expected = Math.max(0, Math.min(chunkSize, page.totals - (index - 1) * chunkSize));
@@ -85,7 +85,7 @@ export function createReportCrudAdapter(service: ReportDefinitionManagementServi
         publishedOnline: row.publishedOnline,
       })) };
     },
-    listForExport(params) { return adapter.list!(params, { purpose: 'export' }); },
+    listForExport(params, options) { return adapter.list!(params, { ...options, purpose: 'export' }); },
     async retrieve(params) {
       const id = String(params?.reportId ?? '');
       return basicRecord(await service.getDraft(id, tenants.get(id)));

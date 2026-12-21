@@ -23,6 +23,7 @@ import {
   mergeUnmappedPermissions,
   splitMappedAndUnmappedPermissions,
 } from './data-permission-transform';
+import { staleMenuLabels } from './menu-dependency-audit';
 import ResourcePermissionTreeEditor from './resource-permission-tree-editor.vue';
 
 const props = withDefaults(
@@ -59,6 +60,7 @@ const loading = ref(false);
 const modules = shallowRef<RbacModuleNode[]>([]);
 const menuTree = shallowRef<RbacMenuNode[]>([]);
 const permissionTree = shallowRef<PermissionTreeNode[]>([]);
+const staleMenus = computed(() => staleMenuLabels(permissionTree.value));
 const saving = ref(false);
 const selectedPermissions = ref<string[]>([]);
 const unmappedPermissions = ref<string[]>([]);
@@ -256,6 +258,8 @@ watch(
     <template v-if="readOnly" #footer>
       <Button @click="closeDialog">取消</Button>
     </template>
+    <Alert v-if="staleMenus.length" class="mb-4" type="warning" show-icon
+      :message="'以下菜单的读取依赖未同步或当前账号无法转授，请先核对页面路由：' + staleMenus.slice(0, 8).join('、') + (staleMenus.length > 8 ? '等' : '')" />
     <Alert v-if="readOnly" class="mb-4" message="平台公共角色，不可编辑" show-icon type="info" />
     <div
       class="space-y-4 overflow-y-auto pr-2"

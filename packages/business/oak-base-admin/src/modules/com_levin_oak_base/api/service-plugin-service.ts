@@ -128,6 +128,11 @@ export class ServicePluginService extends RequestService {
     return this.get('providerSelectionModeOptions', options);
   }
 
+  @ResAuthorize({
+    domain: 'com.levin.oak.base',
+    type: '专家数据-服务插件',
+    action: '查询列表',
+  })
   async providerSelectionModes(options?: any) {
     return this.get('providerSelectionModes', options);
   }

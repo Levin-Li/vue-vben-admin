@@ -56,7 +56,7 @@ export class PlatformDomainService extends RequestService {
   @ResAuthorize({
     domain: 'com.levin.oak.base',
     type: '平台数据-平台领域',
-    action: '下线',
+    action: '下线平台领域',
   })
   async offline(data?: any, options?: any) {
     return this.post('offline', { ...options, data });
@@ -66,7 +66,7 @@ export class PlatformDomainService extends RequestService {
   @ResAuthorize({
     domain: 'com.levin.oak.base',
     type: '平台数据-平台领域',
-    action: '发布',
+    action: '发布平台领域',
   })
   async publish(data?: any, options?: any) {
     return this.post('publish', { ...options, data });

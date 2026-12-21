@@ -3113,3 +3113,34 @@ describe('平台字段运行范围', () => {
     },
   );
 });
+
+describe('页面助手继承真实 CRUD 权限投影', () => {
+  const path = '/contracts';
+  const nav = () => ({ path, menus: [{ path }], open: vi.fn() });
+  it('普通用户无法把被拒绝的财务字段作为条件、列表值或表单输入', async () => {
+    const { pageTools } = await import('../../app/ai-agent/page');
+    shallowMount(CrudPage, {
+      global: { config: { errorHandler: () => {} } },
+      props: { config: config({ dataAttrPolicyProvider: async () => policy() }) },
+    });
+    await flushPromises();
+    const tools = pageTools(nav, '查询并新增合同')!;
+    const snapshot = JSON.stringify(tools.context);
+    expect(snapshot).toContain('名称');
+    expect(snapshot).not.toMatch(/amount|500|金额/);
+    for (const action of ['query','create']) {
+      await expect(tools.skill.execute!({action,values:'{"amount":10}'},false)).rejects.toThrow();
+    }
+    expect(mocks.post).not.toHaveBeenCalled();
+  });
+  it('无列表权限的普通用户不登记活动能力', async () => {
+    const { pageTools } = await import('../../app/ai-agent/page');
+    mocks.permissionAllowed = false;
+    shallowMount(CrudPage, {
+      global: { config: { errorHandler: () => {} } },
+      props: { config: config() },
+    });
+    await flushPromises();
+    expect(pageTools(nav,'查询合同')).toBeUndefined();
+  });
+});

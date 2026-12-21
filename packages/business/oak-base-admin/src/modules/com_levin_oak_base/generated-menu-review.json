@@ -1,0 +1,310 @@
+{
+  "modules/com_levin_oak_base/views/access-log/index.vue": {
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/acl-test/index.vue": {
+    "页面入口待核对": 1
+  },
+  "modules/com_levin_oak_base/views/address/index.vue": {
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/article/index.vue": {
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/article-channel/index.vue": {
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/audit-report/index.vue": {
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/brand/index.vue": {
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/channel-partner/index.vue": {
+    "按条件读取": 13
+  },
+  "modules/com_levin_oak_base/views/client-app/index.vue": {
+    "按条件读取": 4
+  },
+  "modules/com_levin_oak_base/views/customer/index.vue": {
+    "按条件读取": 14
+  },
+  "modules/com_levin_oak_base/views/data-masking-setting/index.vue": {
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/data-model-record/index.vue": {
+    "按条件读取": 2,
+    "运行时模型操作": 5
+  },
+  "modules/com_levin_oak_base/views/data-model-record-page/index.vue": {
+    "按条件读取": 2,
+    "运行时模型操作": 5
+  },
+  "modules/com_levin_oak_base/views/data-permission-preview/index.vue": {
+    "页面入口待核对": 1
+  },
+  "modules/com_levin_oak_base/views/demo/index.vue": {
+    "按条件读取": 3
+  },
+  "modules/com_levin_oak_base/views/dict/index.vue": {
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/domain/index.vue": {
+    "操作归属待确认": 4,
+    "按条件读取": 2
+  },
+  "modules/com_levin_oak_base/views/domain-data-dynamic-model/index.vue": {
+    "操作归属待确认": 2,
+    "按条件读取": 2
+  },
+  "modules/com_levin_oak_base/views/domain-ssl-cert/index.vue": {
+    "操作归属待确认": 1,
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/electronic-contract/index.vue": {
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/electronic-contract-template/index.vue": {
+    "按条件读取": 3
+  },
+  "modules/com_levin_oak_base/views/electronic-invoice/index.vue": {
+    "按条件读取": 2
+  },
+  "modules/com_levin_oak_base/views/electronic-invoice-provider-connection/index.vue": {
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/email-relay-route/index.vue": {
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/file-res/index.vue": {
+    "按条件读取": 3
+  },
+  "modules/com_levin_oak_base/views/fund-account/index.vue": {
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/fund-account-log/index.vue": {
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/fund-exchange-rule/index.vue": {
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/global-org-selector-setting/index.vue": {
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/help-center/index.vue": {
+    "页面入口待核对": 1
+  },
+  "modules/com_levin_oak_base/views/home/index.vue": {
+    "页面入口待核对": 1
+  },
+  "modules/com_levin_oak_base/views/i18n-res/index.vue": {
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/import-export-template/index.vue": {
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/inbox/index.vue": {
+    "操作归属待确认": 3,
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/invitation-link/index.vue": {
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/job-post/index.vue": {
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/legal-subject/index.vue": {
+    "按条件读取": 7
+  },
+  "modules/com_levin_oak_base/views/member-user/index.vue": {
+    "按条件读取": 3
+  },
+  "modules/com_levin_oak_base/views/menu/index.vue": {
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/my-handling-tickets/index.vue": {
+    "操作归属待确认": 2,
+    "按条件读取": 2
+  },
+  "modules/com_levin_oak_base/views/my-setting/index.vue": {
+    "页面入口待核对": 1
+  },
+  "modules/com_levin_oak_base/views/my-tickets/index.vue": {
+    "操作归属待确认": 2,
+    "按条件读取": 2
+  },
+  "modules/com_levin_oak_base/views/my-workflow/index.vue": {
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/named-scope-variable-acceptance/index.vue": {
+    "页面入口待核对": 1,
+    "按条件读取": 4
+  },
+  "modules/com_levin_oak_base/views/notice/index.vue": {
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/notice-process-log/index.vue": {
+    "按条件读取": 3
+  },
+  "modules/com_levin_oak_base/views/notification-audit/index.vue": {
+    "操作归属待确认": 1,
+    "按条件读取": 2
+  },
+  "modules/com_levin_oak_base/views/open-area/index.vue": {
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/org/index.vue": {
+    "按条件读取": 4
+  },
+  "modules/com_levin_oak_base/views/org-user/index.vue": {
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/pay-channel/index.vue": {
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/pay-order/index.vue": {
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/report-center/index.vue": {
+    "按条件读取": 4
+  },
+  "modules/com_levin_oak_base/views/report-data-source/index.vue": {
+    "操作归属待确认": 1,
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/report-designer/index.vue": {
+    "操作归属待确认": 7,
+    "按条件读取": 4
+  },
+  "modules/com_levin_oak_base/views/report-shared-dataset/index.vue": {
+    "操作归属待确认": 1,
+    "按条件读取": 2
+  },
+  "modules/com_levin_oak_base/views/report-view/index.vue": {
+    "操作归属待确认": 1
+  },
+  "modules/com_levin_oak_base/views/robot-notify-group/index.vue": {
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/role/index.vue": {
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/scheduled-log/index.vue": {
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/scheduled-task/index.vue": {
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/service-plugin-setting/index.vue": {
+    "按条件读取": 2
+  },
+  "modules/com_levin_oak_base/views/setting/index.vue": {
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/setting-for-tenant/index.vue": {
+    "页面入口待核对": 1
+  },
+  "modules/com_levin_oak_base/views/setting-history-data/index.vue": {
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/settlement-order/index.vue": {
+    "按条件读取": 18
+  },
+  "modules/com_levin_oak_base/views/simple-api/index.vue": {
+    "按条件读取": 4
+  },
+  "modules/com_levin_oak_base/views/simple-form/index.vue": {
+    "按条件读取": 4
+  },
+  "modules/com_levin_oak_base/views/simple-page/index.vue": {
+    "按条件读取": 4
+  },
+  "modules/com_levin_oak_base/views/social-user/index.vue": {
+    "按条件读取": 4
+  },
+  "modules/com_levin_oak_base/views/supplier-partner/index.vue": {
+    "按条件读取": 13
+  },
+  "modules/com_levin_oak_base/views/support-mailbox-setting/index.vue": {
+    "按条件读取": 2
+  },
+  "modules/com_levin_oak_base/views/tenant-custom-menu/index.vue": {
+    "按条件读取": 2
+  },
+  "modules/com_levin_oak_base/views/tenant-plugin-setting/index.vue": {
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/tenant-site/index.vue": {
+    "按条件读取": 2
+  },
+  "modules/com_levin_oak_base/views/ticket/index.vue": {
+    "操作归属待确认": 1,
+    "按条件读取": 3
+  },
+  "modules/com_levin_oak_base/views/ticket-queue/index.vue": {
+    "按条件读取": 4
+  },
+  "modules/com_levin_oak_base/views/traffic-control-rule/index.vue": {
+    "按条件读取": 2
+  },
+  "modules/com_levin_oak_base/views/ui-setting/index.vue": {
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/url-ex-acl/index.vue": {
+    "按条件读取": 2
+  },
+  "modules/com_levin_oak_base/views/user/index.vue": {
+    "按条件读取": 3
+  },
+  "modules/com_levin_oak_base/views/workflow-definition/index.vue": {
+    "按条件读取": 2
+  },
+  "modules/com_levin_oak_base/views/workflow-instance/index.vue": {
+    "操作归属待确认": 1,
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/workflow-notification-route/index.vue": {
+    "操作归属待确认": 2,
+    "按条件读取": 3
+  },
+  "modules/com_levin_oak_base/views/dev/TestDemo.vue": {
+    "按条件读取": 1
+  },
+  "modules/com_levin_oak_base/views/dev/RuntimeSchemaFormDemo.vue": {
+    "页面入口待核对": 1
+  },
+  "framework/app/views/_core/fallback/not-found.vue": {
+    "页面入口待核对": 1
+  },
+  "framework/app/views/_core/profile/index.vue": {
+    "动态接口": 1
+  },
+  "framework/app/views/demos/public-components/index.vue": {
+    "页面入口待核对": 1,
+    "按条件读取": 3
+  },
+  "framework/app/views/demos/public-components/permissions.vue": {
+    "页面入口待核对": 1
+  },
+  "framework/app/views/_core/authentication/code-login.vue": {
+    "页面入口待核对": 1
+  },
+  "framework/app/views/_core/authentication/qrcode-login.vue": {
+    "页面入口待核对": 1
+  },
+  "framework/app/views/_core/authentication/forget-password.vue": {
+    "页面入口待核对": 1
+  },
+  "framework/app/views/_core/authentication/invitation-register.vue": {
+    "动态接口": 1
+  },
+  "framework/app/views/demos/antd/index.vue": {
+    "页面入口待核对": 1
+  },
+  "framework/app/views/_core/home/index.vue": {
+    "页面入口待核对": 1
+  },
+  "framework/app/views/_core/about/index.vue": {
+    "页面入口待核对": 1
+  }
+}

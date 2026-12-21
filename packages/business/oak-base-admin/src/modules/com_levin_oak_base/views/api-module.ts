@@ -1,3 +1,4 @@
+import { importExportTemplateService } from '../api/import-export-template-service';
 import type { SelectOption } from '@levin/admin-framework';
 import type {
   CrudExportTemplateService,
@@ -148,6 +149,7 @@ export const moduleDeleteCrudRecord = (
 ) => deleteCrudRecord(path, id, key, OAK_BASE_API_MODULE);
 
 export const moduleExportTemplateService: CrudExportTemplateService = {
+  permissionService: importExportTemplateService,
   create: (data) =>
     moduleCreateCrudRecord('/ImportExportTemplate/create', data),
   delete: (params) =>

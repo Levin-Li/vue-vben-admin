@@ -450,6 +450,7 @@ export class DataModelService extends RequestService {
     type: '系统数据-数据模型',
     action: '查询',
   })
+  @CRUD.Op({ label: '查看模型定义' })
   async getDefinition(key: string): Promise<DataModelDefinition> {
     return this.get<DataModelDefinition>('get', { params: { key } });
   }

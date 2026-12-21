@@ -255,6 +255,7 @@ export class TicketService extends RequestService {
     return this.post('unreadTicketCounts', { data });
   }
 
+  /** @permissionUsage effect */
   @CRUD.Op({ label: '确认工单消息已读' })
   @ResAuthorize({
     domain: 'com.levin.oak.base',

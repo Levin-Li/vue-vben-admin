@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
 import ts from 'typescript';
@@ -36,6 +36,8 @@ const literal = (node) => (node && ts.isStringLiteral(node) ? node.text : '');
 const errors = [];
 
 const resources = new Set();
+const titles=new Map();
+const additions=[];
 for (const entry of unwrap(declarations.get('oakBaseAdminCrudResources'))
   .elements) {
   if (!ts.isObjectLiteralExpression(entry)) continue;
@@ -44,7 +46,11 @@ for (const entry of unwrap(declarations.get('oakBaseAdminCrudResources'))
       ts.isPropertyAssignment(property) &&
       property.name.getText(source) === 'resource',
   );
-  if (resource) resources.add(literal(resource.initializer));
+  if (resource) {
+    const name=literal(resource.initializer);
+    resources.add(name);
+    titles.set(name,literal(entry.properties.find(p=>p.name?.getText(source)==='title')?.initializer)||name);
+  }
 }
 
 const viewMap = new Map();
@@ -137,7 +143,13 @@ function checkServiceActions(entry, view) {
 }
 
 for (const [resource, view] of viewMap) {
-  const entry = classified.get(resource);
+  let entry = classified.get(resource);
+  if(!entry && inventoryArg===-1 && process.argv.includes('--sync-standard') &&
+      view.startsWith('./views/') && !view.includes('..') && reachesCrud(resolve(moduleRoot,view))){
+    entry={resource,title:titles.get(resource),view,classification:'shared-crud',reason:'通过标准路由及公共 CRUD 组件自动发现'};
+    additions.push(entry);
+    classified.set(resource,entry);
+  }
   if (!resources.has(resource) || !groupResources.has(resource)) {
     errors.push(`路由资源缺少定义或业务分组：${resource}`);
   }
@@ -155,24 +167,13 @@ for (const [resource, view] of viewMap) {
     errors.push(`手写 CRUD 缺少明确迁移任务：${resource}`);
   }
   if (entry.classification === 'manual-crud') {
-    const body = readFileSync(join(moduleRoot, view), 'utf8');
-    if (body.includes('<CrudPage') || body.includes('<DynamicCrudPage')) {
+    if (reachesCrud(resolve(moduleRoot, view))) {
       errors.push(`已迁移公共 CRUD 但清单未更新：${resource}`);
     }
   }
   if (entry.classification === 'shared-crud') {
-    const body = readFileSync(join(moduleRoot, view), 'utf8');
-    if (
-      ![
-        'CrudPage',
-        'DynamicCrudPage',
-        'SettingCrudPage',
-        'PartnerCrudPage',
-        'SimpleContentResourcePage',
-      ].some((component) => body.includes(`<${component}`))
-    ) {
+    if (!reachesCrud(resolve(moduleRoot, view)))
       errors.push(`声明公共 CRUD 但未使用公共页面组件：${resource}`);
-    }
     checkServiceActions(entry, view);
   }
 }
@@ -284,11 +285,57 @@ for (const path of declaredFrameworkPages) {
   if (!frameworkPages.has(path)) errors.push(`公共框架页面清单已失效：${path}`);
 }
 
+// 沿真实组件导入追到公共运行时，避免仅凭模板标签名误判已经接入。
+function reachesCrud(file, seen = new Set()) {
+  if (seen.has(file) || !existsSync(file)) return false;
+  seen.add(file);
+  const body = readFileSync(file, 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+  for (const [, tag, source] of body.matchAll(
+    /^import\s+(\w+)\s+from\s+['"]([^'"]+\.vue)['"]/gm,
+  )) {
+    if (!new RegExp('<' + tag + '(?:\\s|/|>)').test(body)) continue;
+    if (
+      source ===
+      '@levin/admin-framework/framework-commons/shared/dynamic-crud-page.vue'
+    )
+      return true;
+    if (
+      source.startsWith('.') &&
+      reachesCrud(resolve(dirname(file), source), seen)
+    )
+      return true;
+  }
+  return false;
+}
+const standardPages = [...inventory.routes,...additions].filter(
+  (entry) => entry.classification === 'shared-crud',
+);
+for (const item of inventory.embedded || []) {
+  if (item.parent !== 'independent' && !classified.has(item.parent))
+    errors.push('内嵌页面缺少父级：' + item.view);
+}
+const runtime = readFileSync(
+  join(
+    root,
+    'packages/business/admin-framework/src/framework-commons/shared/dynamic-crud-page.vue',
+  ),
+  'utf8',
+);
+if (
+  !/registerPage\(\s*pageEntryPath/.test(runtime) ||
+  !readFileSync(routeFile, 'utf8').includes('crudResource:')
+)
+  errors.push('缺少标准 CRUD 路由声明或页面助手公共登记入口');
 if (errors.length > 0) {
   for (const error of errors) process.stderr.write(`${error}\n`);
   process.exitCode = 1;
 } else {
+  if(additions.length){
+    inventory.routes.push(...additions);
+    writeFileSync(inventoryFile,JSON.stringify(inventory,null,2)+'\n');
+    console.log('自动登记标准页面',additions.map(item=>item.resource));
+  }
   process.stdout.write(
-    `页面清单覆盖 ${viewMap.size} 个 Oak 路由、${embedded.size} 个内嵌入口与 ${frameworkPages.size} 个公共框架 URL\n`,
+    `标准 CRUD 助手入口 ${standardPages.length} 个，页面清单覆盖 ${viewMap.size} 个 Oak 路由、${embedded.size} 个内嵌入口与 ${frameworkPages.size} 个公共框架 URL\n`,
   );
 }

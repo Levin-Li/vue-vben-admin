@@ -24,6 +24,7 @@ export class ReportSharedDatasetService extends ReportRequestService {
   siteTenantViewAvailable(): Promise<boolean> { return this.post('siteTenantViewAvailable', { __silentError: true }); }
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表数据集', action: '新增' })
   createLocalCatalog(tenantId?: null | string): Promise<ReportSourceCatalog> { return this.post('createLocalCatalog', { data: tenantId ? { tenantId } : undefined }); }
+  /** @permissionUsage read */
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表数据集', action: '更新' })
   updateLocalCatalog(tenantId?: null | string): Promise<ReportSourceCatalog> { return this.post('updateLocalCatalog', { data: tenantId ? { tenantId } : undefined }); }
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表数据集', action: '新增' })
@@ -43,14 +44,15 @@ export class ReportSharedDatasetService extends ReportRequestService {
     return this.post('updateDesignMetadata', { data: { id, ...(tenantId ? { tenantId } : {}) } });
   }
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表数据集', action: '查询列表' })
-  list(data: { pageIndex: number; pageSize: number; publishedOnly: boolean } & Record<string, unknown>, silent = false): Promise<SharedDatasetPage> {
-    return this.post('list', { data, ...(silent ? { __silentError: true } : {}) });
+  list(data: { pageIndex: number; pageSize: number; publishedOnly: boolean } & Record<string, unknown>, silent = false, headers?: Record<string,string>): Promise<SharedDatasetPage> {
+    return this.post('list', { data, ...(headers ? {headers} : {}), ...(silent ? { __silentError: true } : {}) });
   }
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表数据集', action: '查看详情' })
   published(id: string, tenantId?: null | string): Promise<{ id: string; name: string; publishedVersion: number; definition: ReportDataset }> { return this.post('published', { data: { id, ...(tenantId ? { tenantId } : {}) } }); }
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表数据集', action: '新增' })
   copyFromReport(data: { reportId: string; expectedLock: number; expectedDefinitionVersion: number; datasetId: string; name: string; tenantId?: string }): Promise<string> { return this.post('copyFromReport', { data }); }
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表数据集', action: '查看详情' })
+  @CRUD.Op({ label: '查看数据集草稿' })
   draft(id: string, tenantId?: null | string): Promise<SharedDatasetDraft> { return this.post('draft', { data: { id, ...(tenantId ? { tenantId } : {}) } }); }
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表数据集', action: '新增' })
   @CRUD.Op({ label: '新增数据集' })
@@ -82,6 +84,7 @@ export class ReportSharedDatasetService extends ReportRequestService {
   @CRUD.Op({ label: '重新上线' })
   online(data: SharedDatasetAction): Promise<void> { return this.post('online', { data }); }
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表数据集', action: '查看详情' })
+  @CRUD.Op({ label: '查看数据集历史' })
   history(id: string, tenantId?: null | string): Promise<ReportPublicationVersion[]> { return this.post('history', { data: { id, ...(tenantId ? { tenantId } : {}) } }); }
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表数据集', action: '发布' })
   @CRUD.Op({ label: '恢复历史版本' })

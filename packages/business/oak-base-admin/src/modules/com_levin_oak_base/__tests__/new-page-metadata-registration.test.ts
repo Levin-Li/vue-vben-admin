@@ -1,3 +1,8 @@
+import {
+  flattenSyncMenuItems,
+  toEditableSyncMenuItems,
+  toSelectedSyncMenuItems,
+} from '@levin/admin-framework/framework-commons/app/layouts/sync-menu-routes-state';
 import { getResAuthorizeMeta, getServiceMeta } from '@levin/admin-framework';
 import { buildModuleSyncMenuPayload } from '@levin/admin-framework/framework-commons/app/utils/sync-menu-routes';
 import { describe, expect, it } from 'vitest';
@@ -121,7 +126,7 @@ describe('新增业务页真实eager元数据注册', () => {
     ).toMatchObject({
       domain: 'com.levin.oak.base',
       type: '系统数据-每日访问统计',
-      action: '查询排行榜',
+      action: '查询 IP 或用户访问 Top 20',
     });
     expect(
       getResAuthorizeMeta(
@@ -132,7 +137,7 @@ describe('新增业务页真实eager元数据注册', () => {
     ).toMatchObject({
       domain: 'com.levin.oak.base',
       type: '系统数据-每日访问统计',
-      action: '查询排行榜',
+      action: '查询每日访问及节点性能概览',
     });
   });
 
@@ -160,4 +165,51 @@ describe('新增业务页真实eager元数据注册', () => {
     });
     expect(mappings[0]?.operations?.length).toBeGreaterThan(0);
   });
+});
+
+it('上传页面路由时随所选页面和按钮发送已确认的依赖，不覆盖已有菜单', () => {
+  const module = createOakBaseAdminModule();
+  const { menuList } = buildModuleSyncMenuPayload([module]);
+  const tree = toEditableSyncMenuItems(menuList);
+  const selected = new Set(flattenSyncMenuItems(tree).map((item) => item.key));
+  const payload = toSelectedSyncMenuItems(tree, selected, {
+    overrideExisting: new Set(),
+  });
+  const flatten = (rows: typeof payload): typeof payload =>
+    rows.flatMap((item) => [item, ...flatten(item.children ?? [])]);
+  const uploaded = flatten(JSON.parse(JSON.stringify(payload)));
+  const tested = (module.backendRouteMappings ?? []).filter(
+    (page) =>
+      !page.hideInMenu &&
+      (page.requireAuthorizations?.length || page.operations?.length),
+  );
+  for (const page of tested) {
+    const item = uploaded.find((row) => row.path === page.path);
+    expect(item?.mergeDependencies, page.path).toBe(true);
+    expect(item?.overrideExisting, page.path).toBe(false);
+    expect(item?.requireAuthorizations ?? [], page.path).toEqual(
+      page.requireAuthorizations ?? [],
+    );
+    for (const op of page.operations ?? []) {
+      const button = item?.opButtonList?.find((o) => o.opName === op.opName);
+      expect(
+        button?.requireAuthorizations,
+        page.path + '/' + op.opName,
+      ).toEqual([...new Set(op.requireAuthorizations)]);
+    }
+  }
+  const customer = uploaded.find((item) => item.path === '/clob/V1/Customer');
+  expect(customer?.requireAuthorizations).toContain(
+    'com.levin.oak.base:业务数据-法律主体::查询列表',
+  );
+  expect(customer?.requireAuthorizations).not.toContain(
+    'com.levin.oak.base:平台数据-平台租户::查询列表',
+  );
+  console.log(
+    '已核对路由上传权限',
+    tested.length,
+    '个页面',
+    tested.reduce((count, page) => count + (page.operations?.length ?? 0), 0),
+    '个操作',
+  );
 });

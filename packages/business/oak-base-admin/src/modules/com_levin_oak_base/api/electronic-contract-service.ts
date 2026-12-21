@@ -78,6 +78,15 @@ export class ElectronicContractService extends RequestService {
     super(OAK_BASE_API_MODULE);
   }
 
+  @ResAuthorize({
+    domain: 'com.levin.oak.base',
+    type: '业务数据-电子合同',
+    action: '查询可用电子合同签署技术服务商',
+  })
+  async eSigningTechServiceProviders(params?: Record<string, unknown>) {
+    return this.get('eSigningTechServiceProviders', { params });
+  }
+
   @CRUD.Op({ label: '归档' })
   @ResAuthorize({
     domain: 'com.levin.oak.base',

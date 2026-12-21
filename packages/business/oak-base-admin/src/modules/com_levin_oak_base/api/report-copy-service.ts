@@ -21,6 +21,7 @@ export class ReportCopyService extends ReportRequestService {
     return this.post<string>('duplicate', { data, ...(this.silentErrors ? { __silentError: true } : {}) });
   }
 
+  /** @permissionUsage read */
   @ResAuthorize({
     domain: 'com.levin.oak.base',
     type: '平台数据-报表定义',

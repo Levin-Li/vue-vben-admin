@@ -8,8 +8,8 @@
     "node": ">=22.0.0"
   },
   "scripts": {
-    "build:agent": "node ./scripts/generate-data-attr-shards.mjs --check && node ../../../scripts/scan-menu-permissions.mjs && node ../../../scripts/scan-agent-api-candidates.mjs && pnpm unbuild && node ../../../scripts/scan-menu-permissions.mjs --check --dist && node ../../../scripts/scan-agent-api-candidates.mjs --check --dist",
-    "build": "node ./scripts/generate-data-attr-shards.mjs --check && node ../../../scripts/scan-menu-permissions.mjs && node ../../../scripts/scan-agent-api-candidates.mjs && node ../../../scripts/sync-framework-package-metadata.mjs --package . && node ../../../scripts/sync-frontend-rule-docs.mjs && node ../../../scripts/generate-help-center.mjs && pnpm unbuild && node ../../../scripts/scan-menu-permissions.mjs --check --dist && node ../../../scripts/scan-agent-api-candidates.mjs --check --dist",
+    "build:agent": "node ./scripts/generate-data-attr-shards.mjs --check && pnpm -w run scan:menu-permissions && pnpm -w run check:menu-bindings && node ../../../scripts/scan-agent-api-candidates.mjs && pnpm unbuild && node ../../../scripts/scan-menu-permissions.mjs --check --dist && node ../../../scripts/scan-agent-api-candidates.mjs --check --dist",
+    "build": "node ./scripts/generate-data-attr-shards.mjs --check && pnpm -w run scan:menu-permissions && pnpm -w run check:menu-bindings && node ../../../scripts/scan-agent-api-candidates.mjs && node ../../../scripts/sync-framework-package-metadata.mjs --package . && node ../../../scripts/sync-frontend-rule-docs.mjs && node ../../../scripts/generate-help-center.mjs && pnpm unbuild && node ../../../scripts/scan-menu-permissions.mjs --check --dist && node ../../../scripts/scan-agent-api-candidates.mjs --check --dist",
     "prepublishOnly": "pnpm run build",
     "prepack": "node ../../../scripts/sync-framework-package-metadata.mjs --package . && (node ../../../scripts/scan-menu-permissions.mjs --check --dist && node ../../../scripts/scan-agent-api-candidates.mjs --check --dist || pnpm run build:agent)"
   },

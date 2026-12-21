@@ -114,7 +114,7 @@ export class DailyAccessStatService extends RequestService {
   @ResAuthorize({
     domain: 'com.levin.oak.base',
     type: '系统数据-每日访问统计',
-    action: '查询排行榜',
+    action: '查询每日访问及节点性能概览',
   })
   async overview(
     params: DailyAccessOverviewQuery,
@@ -126,7 +126,7 @@ export class DailyAccessStatService extends RequestService {
   @ResAuthorize({
     domain: 'com.levin.oak.base',
     type: '系统数据-每日访问统计',
-    action: '查询排行榜',
+    action: '查询 IP 或用户访问 Top 20',
   })
   async top20(params: DailyAccessTop20Query): Promise<DailyAccessStat[]> {
     return this.get('top20', { params });

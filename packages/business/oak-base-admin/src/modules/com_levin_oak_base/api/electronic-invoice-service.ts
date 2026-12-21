@@ -42,7 +42,7 @@ export class ElectronicInvoiceService extends RequestService {
   @ResAuthorize({
     domain: 'com.levin.oak.base',
     type: '系统数据-电子发票',
-    action: '重新对账',
+    action: '对账电子发票',
   })
   async reconcile(data?: any, options?: any) {
     return this.post('reconcile', { ...options, data });

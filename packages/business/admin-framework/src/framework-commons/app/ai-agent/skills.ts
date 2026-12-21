@@ -141,7 +141,7 @@ export function parseAgentSkillCall(text: string, pageEnabled = false): AgentSki
   const id = record.skill;
   if (
     typeof id !== 'string' ||
-    (!(pageEnabled && id === 'page.assist') && ![...moduleSkills.values()].flat().some((skill) => skill.id === id))
+    (!(pageEnabled && (id === 'page.assist' || id === 'page.commit')) && ![...moduleSkills.values()].flat().some((skill) => skill.id === id))
   ) {
     throw new Error('模型建议的技能未获准执行');
   }

@@ -81,7 +81,7 @@ export function dataSourceCrudConfig(options: {
       const collected: ReportDataSourceItem[] = [];
       const seen = new Set<string>();
       while (collected.length < pageSize) {
-        const result = await service.list({ ...query, pageIndex: cursor, pageSize: chunkSize });
+        const result = await (optionsForList?.headers ? service.list({ ...query, pageIndex: cursor, pageSize: chunkSize }, optionsForList.headers) : service.list({ ...query, pageIndex: cursor, pageSize: chunkSize }));
         if (!Array.isArray(result?.items) || !Number.isSafeInteger(result.totals) || result.totals < 0
             || (totals !== undefined && totals !== result.totals)) throw new Error('数据源分页结果无效');
         totals = result.totals;
@@ -105,7 +105,7 @@ export function dataSourceCrudConfig(options: {
       }
       return { items: records, pageIndex, pageSize, totals: totals ?? 0 };
     },
-    listForExport(params) { return adapter.list!(params, { purpose: 'export' }); },
+    listForExport(params, options) { return adapter.list!(params, { ...options, purpose: 'export' }); },
     async retrieve(params) {
       const id = String(params?.id ?? '');
       return service.retrieve(id, tenantById.get(id));

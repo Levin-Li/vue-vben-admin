@@ -466,7 +466,7 @@ export interface CrudApiService {
   ) => Promise<any>;
   list?: (params?: any, options?: any) => Promise<any>;
   /** 可选的导出读取入口；不提供时继续使用 list。 */
-  listForExport?: (params?: any) => Promise<any>;
+  listForExport?: (params?: any, options?: any) => Promise<any>;
   retrieve?: (params?: any, options?: any) => Promise<any>;
   update?: (data?: any, options?: any) => Promise<any>;
 }
@@ -521,6 +521,8 @@ export interface CrudExportTemplateContext {
 }
 
 export interface CrudExportTemplateService {
+  /** 模板服务和业务导出分别鉴权。闭包适配器传入原服务供读取方法元数据。 */
+  permissionService?: object;
   create?: (
     data: Record<string, any>,
     context: CrudExportTemplateContext,

@@ -20,6 +20,7 @@ export class ElectronicInvoiceProviderConnectionService extends RequestService {
   }
 
   // 只返回当前登录用户可授权的法律主体，权限和关联范围由后端判定。
+  @ResAuthorize({ onlyRequireAuthenticated: true })
   async availableLegalSubjects(params?: any, options?: any) {
     return this.get('availableLegalSubjects', { ...options, params });
   }

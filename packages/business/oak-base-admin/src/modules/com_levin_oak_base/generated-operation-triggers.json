@@ -1,0 +1,1731 @@
+{
+  "modules/com_levin_oak_base/views/area/index.vue": [
+    {
+      "ref": "/Area/list",
+      "status": "已定位",
+      "entries": [
+        "parentId · loadOptions"
+      ],
+      "total": 1
+    }
+  ],
+  "modules/com_levin_oak_base/views/article/index.vue": [
+    {
+      "ref": "/ArticleChannel/list",
+      "status": "已定位",
+      "entries": [
+        "channelId · loadOptions"
+      ],
+      "total": 1
+    }
+  ],
+  "modules/com_levin_oak_base/views/article-channel/index.vue": [
+    {
+      "ref": "/ArticleChannel/list",
+      "status": "已定位",
+      "entries": [
+        "parentId · loadOptions"
+      ],
+      "total": 1
+    }
+  ],
+  "modules/com_levin_oak_base/views/audit-report/index.vue": [
+    {
+      "ref": "/AuditReport/retrieve",
+      "status": "已定位",
+      "entries": [
+        "watch · props.open · props.record"
+      ],
+      "total": 1
+    }
+  ],
+  "modules/com_levin_oak_base/views/channel-partner/index.vue": [
+    {
+      "ref": "/LegalSubject/retrieve",
+      "status": "已定位",
+      "entries": [
+        "Button · @click · show"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/LegalSubject/retrieve",
+      "status": "已定位",
+      "entries": [
+        "watch · props.modelValue · props.tenantId"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/User/list",
+      "status": "已定位",
+      "entries": [
+        "UserOrgSelector · :user-load-api · loadUsers"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/BusinessRegistry/use/lookup",
+      "status": "已定位",
+      "entries": [
+        "Select · @change · selectCandidate"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/BusinessRegistry/use/search",
+      "status": "共用",
+      "entries": [
+        "Input · @press-enter · search",
+        "Button · 搜索 · @click · search",
+        "watch · form.searchName"
+      ],
+      "total": 3
+    }
+  ],
+  "modules/com_levin_oak_base/views/customer/index.vue": [
+    {
+      "ref": "/LegalSubject/list",
+      "status": "已定位",
+      "entries": [
+        "legalSubjectId · loadOptions"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/LegalSubject/retrieve",
+      "status": "已定位",
+      "entries": [
+        "Button · @click · show"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/LegalSubject/retrieve",
+      "status": "已定位",
+      "entries": [
+        "watch · props.modelValue · props.tenantId"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/User/list",
+      "status": "已定位",
+      "entries": [
+        "UserOrgSelector · :user-load-api · loadUsers"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/BusinessRegistry/use/lookup",
+      "status": "已定位",
+      "entries": [
+        "Select · @change · selectCandidate"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/ChannelPartner/retrieve",
+      "status": "已定位",
+      "entries": [
+        "watch · props.modelValue · props.tenantId"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/BusinessRegistry/use/search",
+      "status": "共用",
+      "entries": [
+        "Input · @press-enter · search",
+        "Button · 搜索 · @click · search",
+        "watch · form.searchName"
+      ],
+      "total": 3
+    }
+  ],
+  "modules/com_levin_oak_base/views/daily-access-stat/index.vue": [
+    {
+      "ref": "/DailyAccessStat/top20",
+      "status": "共用",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:系统数据-每日访问统计::查询 IP 或用户访问 Top 20",
+      "refresh": 0,
+      "entries": [
+        "DatePicker · @change · load",
+        "Button · 刷新 · @click · load",
+        "Select · @change · load",
+        "onMounted"
+      ],
+      "total": 4
+    },
+    {
+      "ref": "/DailyAccessStat/overview",
+      "status": "共用",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:系统数据-每日访问统计::查询每日访问及节点性能概览",
+      "refresh": 0,
+      "entries": [
+        "DatePicker · @change · load",
+        "Button · 刷新 · @click · load",
+        "Select · @change · load",
+        "onMounted"
+      ],
+      "total": 4
+    }
+  ],
+  "modules/com_levin_oak_base/views/data-masking-setting/index.vue": [
+    {
+      "ref": "/DataMaskingSetting/entityCatalog",
+      "status": "已定位",
+      "entries": [
+        "onMounted"
+      ],
+      "total": 1
+    }
+  ],
+  "modules/com_levin_oak_base/views/domain/index.vue": [
+    {
+      "ref": "/Domain/syncDomainStatus",
+      "status": "已定位",
+      "entries": [
+        "同步状态 · syncDomainStatus"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/Domain/renewDomain",
+      "status": "已定位",
+      "entries": [
+        "续期域名 · renewDomain"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/Domain/publicIp",
+      "status": "已定位",
+      "entries": [
+        "Button · 填入公网IP · @click · fillPublicIpValue"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/Domain/listDnsRecords",
+      "status": "共用",
+      "entries": [
+        "extra · Button · 刷新 · @click · loadRecords",
+        "AModal · @ok · submitDraft",
+        "bodyCell · Popconfirm · @confirm · deleteRecord",
+        "extra · Popconfirm · @confirm · deleteSelectedRecords"
+      ],
+      "total": 5
+    },
+    {
+      "ref": "/Domain/operationProfile",
+      "status": "待核对",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:系统数据-根域名::获取域名动态操作画像",
+      "refresh": 0,
+      "entries": [
+        "域名解析 · listDnsRecords",
+        "同步状态 · syncDomainStatus",
+        "续期域名 · renewDomain"
+      ],
+      "total": 3
+    }
+  ],
+  "modules/com_levin_oak_base/views/domain-data-dynamic-model/index.vue": [
+    {
+      "ref": "/DataModel/getDefinition",
+      "status": "已定位",
+      "entries": [
+        "loadEditRecord"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/DataModel/getDefinition",
+      "status": "已定位",
+      "entries": [
+        "retrieve"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/DataModel/getDefinition",
+      "status": "已定位",
+      "entries": [
+        "页面预览 · getDefinition"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/DataModel/previewNamingMigration",
+      "status": "已定位",
+      "entries": [
+        "升级字段命名 · migrateNaming"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/Dict/list",
+      "status": "待核对",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:系统数据-字典::查询列表",
+      "refresh": 0,
+      "entries": [
+        "Select · @search · loadDictionaries",
+        "Button · 刷新字典 · @click · loadDictionaries",
+        "Button · 新增字段 · @click · editField",
+        "bodyCell · Button · 编辑 · @click · editField"
+      ],
+      "total": 5
+    }
+  ],
+  "modules/com_levin_oak_base/views/domain-ssl-cert/index.vue": [
+    {
+      "ref": "/DomainSslCert/retrieve",
+      "status": "已定位",
+      "entries": [
+        "手动配置证书"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/DomainSslCert/list",
+      "status": "共用",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:系统数据-域名SSL证书::查询列表",
+      "refresh": 0,
+      "entries": [
+        "onMounted",
+        "watch · route.query"
+      ],
+      "total": 2
+    },
+    {
+      "ref": "/DomainSslCert/create",
+      "status": "待核对",
+      "usage": "副作用",
+      "operation": "com.levin.oak.base:系统数据-域名SSL证书::新增",
+      "refresh": 0,
+      "entries": [
+        "onMounted",
+        "watch · route.query"
+      ],
+      "total": 2
+    }
+  ],
+  "modules/com_levin_oak_base/views/electronic-contract/index.vue": [
+    {
+      "ref": "/EContract/retrieve",
+      "status": "已定位",
+      "entries": [
+        "row-actions · Button · 预览合同 · @click · openPreview"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/EContract/syncSigningStatus",
+      "status": "已定位",
+      "entries": [
+        "row-actions · Button · 查询签署状态 · @click · syncSigningStatus"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/EContractTemplate/retrieve",
+      "status": "已定位",
+      "entries": [
+        "watch · props.templateId · props.tenantId"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/EContract/document",
+      "status": "已定位",
+      "entries": [
+        "ControlledDocumentPreview · :load-document · loadDocument"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/EContract/documentPage",
+      "status": "已定位",
+      "entries": [
+        "ControlledDocumentPreview · :load-document-page · loadDocumentPage"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/EContractTemplate/list",
+      "status": "已定位",
+      "entries": [
+        "templateId · loadOptions"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/LegalSubject/list",
+      "status": "已定位",
+      "entries": [
+        "partyALegalSubjectId · loadOptions"
+      ],
+      "total": 1
+    }
+  ],
+  "modules/com_levin_oak_base/views/electronic-invoice/index.vue": [
+    {
+      "ref": "/SupplierPartner/retrieve",
+      "status": "已定位",
+      "entries": [
+        "watch · props.modelValue"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/EInvoiceProviderConnection/list",
+      "status": "共用",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:系统数据-电子发票开票方通道授权::查询列表",
+      "refresh": 0,
+      "entries": [
+        "Button · 加载更多公司 · @click · loadPage",
+        "Button · 授权加载失败，重试 · @click · loadPage",
+        "watch · props.tenantId",
+        "onMounted"
+      ],
+      "total": 4
+    }
+  ],
+  "modules/com_levin_oak_base/views/email-relay-route/index.vue": [
+    {
+      "ref": "/Domain/list",
+      "status": "已定位",
+      "entries": [
+        "mailDomain · loadOptions"
+      ],
+      "total": 1
+    }
+  ],
+  "modules/com_levin_oak_base/views/inbox/index.vue": [
+    {
+      "ref": "/Inbox/retrieve",
+      "status": "待核对",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:系统数据-收件箱::查看详情",
+      "refresh": 0,
+      "entries": [
+        "row-actions · Button · 原文与受理 · @click · open",
+        "onMounted",
+        "watch · route.query"
+      ],
+      "total": 3
+    },
+    {
+      "ref": "/SupportMailboxSettingAction/list",
+      "status": "待核对",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:业务数据-客服邮箱设置::查询客服邮箱设置",
+      "refresh": 0,
+      "entries": [
+        "Button · 上一页 · @click · loadRules",
+        "Button · 下一页 · @click · loadRules",
+        "Button · 收件转工单 · @click · beginIntake"
+      ],
+      "total": 3
+    }
+  ],
+  "modules/com_levin_oak_base/views/invitation-link/index.vue": [
+    {
+      "ref": "/InvitationLink/list",
+      "status": "已定位",
+      "entries": [
+        "list"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/InvitationLink/retrieve",
+      "status": "已定位",
+      "entries": [
+        "retrieve"
+      ],
+      "total": 1
+    }
+  ],
+  "modules/com_levin_oak_base/views/menu/index.vue": [
+    {
+      "ref": "/Menu/create",
+      "status": "已定位",
+      "entries": [
+        "footer · Button · 确定 · @click · submit"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/Menu/list",
+      "status": "已定位",
+      "entries": [
+        "parentId · loadOptions"
+      ],
+      "total": 1
+    }
+  ],
+  "modules/com_levin_oak_base/views/my-handling-tickets/index.vue": [
+    {
+      "ref": "/TicketAction/message",
+      "status": "已定位",
+      "entries": [
+        "Button · 查看全文 · @click · showFullMessage"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/User/list",
+      "status": "已定位",
+      "entries": [
+        "UserOrgSelector · :user-load-api · loadUsers"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/TicketAction/categoryOptions",
+      "status": "共用",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:业务数据-客服工单::查询工单标签选项",
+      "refresh": 0,
+      "entries": [
+        "Select · @focus · loadCategories",
+        "SupportScopeSelector · @change · changeScope",
+        "watch · currentUserId",
+        "watch · route.path · route.query"
+      ],
+      "total": 7
+    },
+    {
+      "ref": "/TicketAction/tagOptions",
+      "status": "共用",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:业务数据-客服工单::查询工单标签选项",
+      "refresh": 0,
+      "entries": [
+        "Select · @focus · loadTagOptions",
+        "SupportScopeSelector · @change · changeScope",
+        "Button · 编辑标签 · @click · openTagEditor",
+        "watch · currentUserId"
+      ],
+      "total": 7
+    },
+    {
+      "ref": "/TicketAction/workbench",
+      "status": "共用",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:业务数据-客服工单::查询个人工单工作台",
+      "refresh": 0,
+      "entries": [
+        "Button · 刷新 · @click · refresh",
+        "SupportScopeSelector · @change · changeScope",
+        "Button · @click · selectTicket",
+        "Modal · @ok · createTicket"
+      ],
+      "total": 18
+    },
+    {
+      "ref": "/TicketAction/unreadTicketCounts",
+      "status": "共用",
+      "entries": [
+        "Button · 刷新 · @click · refresh",
+        "SupportScopeSelector · @change · changeScope",
+        "Button · @click · selectTicket",
+        "Modal · @ok · createTicket"
+      ],
+      "total": 18
+    },
+    {
+      "ref": "/TicketAction/retrieve",
+      "status": "共用",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:业务数据-客服工单::查看客服工单",
+      "refresh": 0,
+      "entries": [
+        "Button · 刷新 · @click · refresh",
+        "SupportScopeSelector · @change · changeScope",
+        "Button · @click · selectTicket",
+        "Modal · @ok · createTicket"
+      ],
+      "total": 18
+    },
+    {
+      "ref": "/TicketAction/messages",
+      "status": "共用",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:业务数据-客服工单::查询工单消息",
+      "refresh": 0,
+      "entries": [
+        "Button · 刷新 · @click · refresh",
+        "SupportScopeSelector · @change · changeScope",
+        "Button · @click · selectTicket",
+        "Modal · @ok · createTicket"
+      ],
+      "total": 18
+    },
+    {
+      "ref": "/TicketAction/markTicketRead",
+      "status": "待核对",
+      "usage": "副作用",
+      "operation": "com.levin.oak.base:业务数据-客服工单::确认工单消息已读",
+      "refresh": 0,
+      "entries": [
+        "Button · 刷新 · @click · refresh",
+        "SupportScopeSelector · @change · changeScope",
+        "Button · @click · selectTicket",
+        "Modal · @ok · createTicket"
+      ],
+      "total": 18
+    },
+    {
+      "ref": "/TicketAction/queueChoices",
+      "status": "待核对",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:业务数据-客服工单::查询工单受理小组选项",
+      "refresh": 0,
+      "entries": [
+        "Select · @focus · searchQueues",
+        "Select · @search · searchQueues",
+        "Select · @change · changeCreateCategory"
+      ],
+      "total": 3
+    }
+  ],
+  "modules/com_levin_oak_base/views/my-tickets/index.vue": [
+    {
+      "ref": "/TicketAction/message",
+      "status": "已定位",
+      "entries": [
+        "Button · 查看全文 · @click · showFullMessage"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/User/list",
+      "status": "已定位",
+      "entries": [
+        "UserOrgSelector · :user-load-api · loadUsers"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/TicketAction/categoryOptions",
+      "status": "共用",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:业务数据-客服工单::查询工单标签选项",
+      "refresh": 0,
+      "entries": [
+        "Select · @focus · loadCategories",
+        "SupportScopeSelector · @change · changeScope",
+        "watch · currentUserId",
+        "watch · route.path · route.query"
+      ],
+      "total": 7
+    },
+    {
+      "ref": "/TicketAction/tagOptions",
+      "status": "共用",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:业务数据-客服工单::查询工单标签选项",
+      "refresh": 0,
+      "entries": [
+        "Select · @focus · loadTagOptions",
+        "SupportScopeSelector · @change · changeScope",
+        "Button · 编辑标签 · @click · openTagEditor",
+        "watch · currentUserId"
+      ],
+      "total": 7
+    },
+    {
+      "ref": "/TicketAction/workbench",
+      "status": "共用",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:业务数据-客服工单::查询个人工单工作台",
+      "refresh": 0,
+      "entries": [
+        "Button · 刷新 · @click · refresh",
+        "SupportScopeSelector · @change · changeScope",
+        "Button · @click · selectTicket",
+        "Modal · @ok · createTicket"
+      ],
+      "total": 18
+    },
+    {
+      "ref": "/TicketAction/unreadTicketCounts",
+      "status": "共用",
+      "entries": [
+        "Button · 刷新 · @click · refresh",
+        "SupportScopeSelector · @change · changeScope",
+        "Button · @click · selectTicket",
+        "Modal · @ok · createTicket"
+      ],
+      "total": 18
+    },
+    {
+      "ref": "/TicketAction/retrieve",
+      "status": "共用",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:业务数据-客服工单::查看客服工单",
+      "refresh": 0,
+      "entries": [
+        "Button · 刷新 · @click · refresh",
+        "SupportScopeSelector · @change · changeScope",
+        "Button · @click · selectTicket",
+        "Modal · @ok · createTicket"
+      ],
+      "total": 18
+    },
+    {
+      "ref": "/TicketAction/messages",
+      "status": "共用",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:业务数据-客服工单::查询工单消息",
+      "refresh": 0,
+      "entries": [
+        "Button · 刷新 · @click · refresh",
+        "SupportScopeSelector · @change · changeScope",
+        "Button · @click · selectTicket",
+        "Modal · @ok · createTicket"
+      ],
+      "total": 18
+    },
+    {
+      "ref": "/TicketAction/markTicketRead",
+      "status": "待核对",
+      "usage": "副作用",
+      "operation": "com.levin.oak.base:业务数据-客服工单::确认工单消息已读",
+      "refresh": 0,
+      "entries": [
+        "Button · 刷新 · @click · refresh",
+        "SupportScopeSelector · @change · changeScope",
+        "Button · @click · selectTicket",
+        "Modal · @ok · createTicket"
+      ],
+      "total": 18
+    },
+    {
+      "ref": "/TicketAction/queueChoices",
+      "status": "待核对",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:业务数据-客服工单::查询工单受理小组选项",
+      "refresh": 0,
+      "entries": [
+        "Select · @focus · searchQueues",
+        "Select · @search · searchQueues",
+        "Select · @change · changeCreateCategory"
+      ],
+      "total": 3
+    }
+  ],
+  "modules/com_levin_oak_base/views/notice/index.vue": [
+    {
+      "ref": "/JobPost/list",
+      "status": "已定位",
+      "entries": [
+        "matchJobPostCodeList · loadOptions"
+      ],
+      "total": 1
+    }
+  ],
+  "modules/com_levin_oak_base/views/notification-audit/index.vue": [
+    {
+      "ref": "/NotificationAudit/list",
+      "status": "已定位",
+      "entries": [
+        "list"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/NotificationAudit/retrieve",
+      "status": "待核对",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:业务数据-通知投递::查看通知投递审计",
+      "refresh": 0,
+      "entries": [
+        "row-actions · Button · 查看详情 · @click · open",
+        "Modal · @ok · submit"
+      ],
+      "total": 2
+    }
+  ],
+  "modules/com_levin_oak_base/views/org-user/index.vue": [
+    {
+      "ref": "/Org/retrieve",
+      "status": "已定位",
+      "entries": [
+        "title · Button · @click · openEditOrgModal"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/Org/create",
+      "status": "已定位",
+      "entries": [
+        "Modal · @ok · submitOrgForm"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/User/retrieve",
+      "status": "已定位",
+      "entries": [
+        "DataPermissionDialog · :load-target · loadDataPermissionTarget"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/User/update",
+      "status": "已定位",
+      "entries": [
+        "DataPermissionDialog · :save-target · saveDataPermissionTarget"
+      ],
+      "total": 1
+    }
+  ],
+  "modules/com_levin_oak_base/views/pay-channel/index.vue": [
+    {
+      "ref": "/ServicePlugin/list",
+      "status": "已定位",
+      "entries": [
+        "onMounted"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/Dict/retrieveByCode",
+      "status": "已定位",
+      "entries": [
+        "onMounted"
+      ],
+      "total": 1
+    }
+  ],
+  "modules/com_levin_oak_base/views/pay-order/index.vue": [
+    {
+      "ref": "/PayChannel/list",
+      "status": "已定位",
+      "entries": [
+        "payChannelId · loadOptions"
+      ],
+      "total": 1
+    }
+  ],
+  "modules/com_levin_oak_base/views/report-center/index.vue": [
+    {
+      "ref": "/ReportDefinition/reviewPage",
+      "status": "已定位",
+      "entries": [
+        "审核预览 · reviewPage"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/ReportDefinition/history",
+      "status": "已定位",
+      "entries": [
+        "历史版本 · history"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/ReportDefinition/getDraft",
+      "status": "已定位",
+      "entries": [
+        "操作日志 · getDraft"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/ReportDefinition/generateMenu",
+      "status": "已定位",
+      "entries": [
+        "生成菜单 · generateMenu"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/ReportDefinition/getDraft",
+      "status": "已定位",
+      "entries": [
+        "生成菜单 · generateMenu"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/ReportDefinition/capabilities",
+      "status": "共用",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:平台数据-报表定义::查询列表",
+      "refresh": 0,
+      "entries": [
+        "watch · context",
+        "onActivated"
+      ],
+      "total": 2
+    }
+  ],
+  "modules/com_levin_oak_base/views/report-data-source/index.vue": [
+    {
+      "ref": "/ReportDataSource/testConnection",
+      "status": "已定位",
+      "entries": [
+        "测试连接"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/ReportDataSource/list",
+      "status": "已定位",
+      "entries": [
+        "list"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/ReportDataSource/retrieve",
+      "status": "已定位",
+      "entries": [
+        "retrieve"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/ReportDataSource/create",
+      "status": "已定位",
+      "entries": [
+        "create"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/ReportDataSource/tableModel",
+      "status": "待核对",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:平台数据-报表数据源::查看详情",
+      "refresh": 0,
+      "entries": [
+        "同步库表",
+        "查看库表"
+      ],
+      "total": 2
+    }
+  ],
+  "modules/com_levin_oak_base/views/report-designer/index.vue": [
+    {
+      "ref": "/ReportDefinition/getDraft",
+      "status": "已定位",
+      "entries": [
+        "Button · @click · save"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/ReportDefinition/workingPage",
+      "status": "已定位",
+      "entries": [
+        "Button · 预览当前设计 · @click · workingPreview"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/ReportDefinition/previewSlice",
+      "status": "已定位",
+      "entries": [
+        "ReportRuntimeView · :reader · previewReader"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/ReportDefinition/workingQuery",
+      "status": "已定位",
+      "entries": [
+        "ReportRuntimeView · :query · queryPreview"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/ReportDefinition/datasetQuery",
+      "status": "已定位",
+      "entries": [
+        "ReportRuntimeView · :query · queryPreview"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/ReportDefinition/query",
+      "status": "已定位",
+      "entries": [
+        "ReportRuntimeView · :query · queryPreview"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/ReportDataSource/list",
+      "status": "已定位",
+      "entries": [
+        "list"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/ReportDataSource/retrieve",
+      "status": "已定位",
+      "entries": [
+        "retrieve"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/ReportDataSource/create",
+      "status": "已定位",
+      "entries": [
+        "create"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/ReportDataset/list",
+      "status": "共用",
+      "entries": [
+        "ReportDesignEditor · @copy-shared-dataset · openShared",
+        "Button · 上一页 · @click · openShared",
+        "Button · 下一页 · @click · openShared"
+      ],
+      "total": 3
+    },
+    {
+      "ref": "/ReportDataset/published",
+      "status": "共用",
+      "entries": [
+        "Button · 引用数据集 · @click · copyShared",
+        "Button · 复制为本报表数据集 · @click · copyShared"
+      ],
+      "total": 2
+    },
+    {
+      "ref": "/ReportDefinition/getDraft",
+      "status": "共用",
+      "entries": [
+        "Button · 预览已保存草稿 · @click · preview",
+        "ReportDesignEditor · @preview-saved-dataset · preview"
+      ],
+      "total": 2
+    },
+    {
+      "ref": "/ReportDefinition/datasetPage",
+      "status": "共用",
+      "entries": [
+        "Button · 预览已保存草稿 · @click · preview",
+        "ReportDesignEditor · @preview-saved-dataset · preview"
+      ],
+      "total": 2
+    },
+    {
+      "ref": "/ReportDefinition/page",
+      "status": "共用",
+      "entries": [
+        "Button · 预览已保存草稿 · @click · preview",
+        "ReportDesignEditor · @preview-saved-dataset · preview"
+      ],
+      "total": 2
+    },
+    {
+      "ref": "/ReportDefinition/releaseEditLease",
+      "status": "待核对",
+      "usage": "副作用",
+      "operation": "com.levin.oak.base:平台数据-报表定义::更新",
+      "refresh": 0,
+      "entries": [
+        "onBeforeUnmount",
+        "watch · reportId · context",
+        "onActivated"
+      ],
+      "total": 3
+    },
+    {
+      "ref": "/ReportDefinition/acquireEditLease",
+      "status": "待核对",
+      "usage": "副作用",
+      "operation": "com.levin.oak.base:平台数据-报表定义::更新",
+      "refresh": 0,
+      "entries": [
+        "watch · reportId · context",
+        "onActivated"
+      ],
+      "total": 2
+    },
+    {
+      "ref": "/ReportDefinition/releaseEditLease",
+      "status": "待核对",
+      "usage": "副作用",
+      "operation": "com.levin.oak.base:平台数据-报表定义::更新",
+      "refresh": 0,
+      "entries": [
+        "watch · reportId · context",
+        "onActivated"
+      ],
+      "total": 2
+    },
+    {
+      "ref": "/ReportDefinition/renewEditLease",
+      "status": "待核对",
+      "usage": "副作用",
+      "operation": "com.levin.oak.base:平台数据-报表定义::更新",
+      "refresh": 0,
+      "entries": [
+        "watch · reportId · context",
+        "onActivated"
+      ],
+      "total": 2
+    },
+    {
+      "ref": "/ReportDefinition/designCapabilities",
+      "status": "待核对",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:平台数据-报表定义::更新",
+      "refresh": 0,
+      "entries": [
+        "watch · reportId · context",
+        "onActivated"
+      ],
+      "total": 2
+    },
+    {
+      "ref": "/ReportDefinition/designCatalog",
+      "status": "待核对",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:平台数据-报表定义::更新",
+      "refresh": 0,
+      "entries": [
+        "watch · reportId · context",
+        "onActivated"
+      ],
+      "total": 2
+    }
+  ],
+  "modules/com_levin_oak_base/views/report-shared-dataset/index.vue": [
+    {
+      "ref": "/ReportDataset/draft",
+      "status": "已定位",
+      "entries": [
+        "loadEditRecord"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/ReportDataset/draft",
+      "status": "已定位",
+      "entries": [
+        "retrieve"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/ReportDataset/draft",
+      "status": "已定位",
+      "entries": [
+        "update"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/ReportDataset/draft",
+      "status": "已定位",
+      "entries": [
+        "Modal · @ok · saveDraft"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/ReportDataSource/list",
+      "status": "已定位",
+      "entries": [
+        "list"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/ReportDataSource/retrieve",
+      "status": "已定位",
+      "entries": [
+        "retrieve"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/ReportDataSource/create",
+      "status": "已定位",
+      "entries": [
+        "create"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/ReportDataset/updateLocalCatalog",
+      "status": "待核对",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:平台数据-报表数据集::更新",
+      "refresh": 0,
+      "entries": [
+        "Button · 编辑草稿 · @click · editDraft",
+        "流程操作 · draft",
+        "设计"
+      ],
+      "total": 4
+    }
+  ],
+  "modules/com_levin_oak_base/views/report-view/index.vue": [
+    {
+      "ref": "/ReportDefinition/copy/capabilities",
+      "status": "待核对",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:平台数据-报表定义::新增",
+      "refresh": 0,
+      "entries": [
+        "actions · Button · 重新打开报表（重置筛选和图表选择） · @click · reopenReport",
+        "watch · reportId · context",
+        "onActivated"
+      ],
+      "total": 3
+    }
+  ],
+  "modules/com_levin_oak_base/views/role/index.vue": [
+    {
+      "ref": "/Role/retrieve",
+      "status": "已定位",
+      "entries": [
+        "ResourcePermissionDialog · :load-target · loadResourcePermissionTarget"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/User/list",
+      "status": "已定位",
+      "entries": [
+        "ResourcePermissionDialog · :load-impact · loadRoleImpact"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/Role/update",
+      "status": "已定位",
+      "entries": [
+        "ResourcePermissionDialog · :save-target · saveResourcePermissionTarget"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/Role/retrieve",
+      "status": "已定位",
+      "entries": [
+        "DataPermissionDialog · :load-target · loadDataPermissionTarget"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/Role/update",
+      "status": "已定位",
+      "entries": [
+        "DataPermissionDialog · :save-target · saveDataPermissionTarget"
+      ],
+      "total": 1
+    }
+  ],
+  "modules/com_levin_oak_base/views/scheduled-task/index.vue": [
+    {
+      "ref": "/ScheduledTask/executionContentCandidates",
+      "status": "已定位",
+      "entries": [
+        "watch · normalizedType"
+      ],
+      "total": 1
+    }
+  ],
+  "modules/com_levin_oak_base/views/service-plugin/index.vue": [
+    {
+      "ref": "/ServicePlugin/providerSelectionModes",
+      "status": "已定位",
+      "entries": [
+        "onMounted"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/ServicePlugin/providerSelectionModeOptions",
+      "status": "已定位",
+      "entries": [
+        "onMounted"
+      ],
+      "total": 1
+    }
+  ],
+  "modules/com_levin_oak_base/views/service-plugin-setting/index.vue": [
+    {
+      "ref": "/ServicePlugin/providerSelectionModes",
+      "status": "已定位",
+      "entries": [
+        "onMounted"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/ServicePlugin/list",
+      "status": "已定位",
+      "entries": [
+        "onMounted"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/ServicePluginSetting/checkConnectivity",
+      "status": "已定位",
+      "entries": [
+        "Modal.confirm · 确认"
+      ],
+      "total": 1
+    }
+  ],
+  "modules/com_levin_oak_base/views/settlement-order/index.vue": [
+    {
+      "ref": "/SettlementOrder/readFinancialDetails",
+      "status": "已定位",
+      "entries": [
+        "查看结算资料"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/SettlementOrder/readFinancialDetails",
+      "status": "已定位",
+      "entries": [
+        "watch · props.id · props.tenantId"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/LegalSubject/list",
+      "status": "共用",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:业务数据-法律主体::查询列表",
+      "refresh": 0,
+      "entries": [
+        "payerLegalSubjectId · loadOptions",
+        "payeeLegalSubjectId · loadOptions"
+      ],
+      "total": 2
+    },
+    {
+      "ref": "/SettlementOrder/retrieve",
+      "status": "共用",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:业务数据-结算单::查看详情",
+      "refresh": 0,
+      "entries": [
+        "confirm",
+        "invoice",
+        "returnInvoice",
+        "preparePayment"
+      ],
+      "total": 8
+    }
+  ],
+  "modules/com_levin_oak_base/views/supplier-partner/index.vue": [
+    {
+      "ref": "/LegalSubject/retrieve",
+      "status": "已定位",
+      "entries": [
+        "Button · @click · show"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/LegalSubject/retrieve",
+      "status": "已定位",
+      "entries": [
+        "watch · props.modelValue · props.tenantId"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/User/list",
+      "status": "已定位",
+      "entries": [
+        "UserOrgSelector · :user-load-api · loadUsers"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/BusinessRegistry/use/lookup",
+      "status": "已定位",
+      "entries": [
+        "Select · @change · selectCandidate"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/BusinessRegistry/use/search",
+      "status": "共用",
+      "entries": [
+        "Input · @press-enter · search",
+        "Button · 搜索 · @click · search",
+        "watch · form.searchName"
+      ],
+      "total": 3
+    }
+  ],
+  "modules/com_levin_oak_base/views/support-mailbox-setting/index.vue": [
+    {
+      "ref": "/SupportMailboxSettingAction/retrieve",
+      "status": "已定位",
+      "entries": [
+        "row-actions · Button · 修改 · @click · open"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/User/list",
+      "status": "已定位",
+      "entries": [
+        "UserOrgSelector · :user-load-api · loadUsers"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/TicketQueueAction/list",
+      "status": "共用",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:业务数据-工单受理队列::查询工单受理队列",
+      "refresh": 0,
+      "entries": [
+        "Select · @search · searchQueues",
+        "Select · @focus · searchQueues"
+      ],
+      "total": 2
+    }
+  ],
+  "modules/com_levin_oak_base/views/tenant-custom-menu/index.vue": [
+    {
+      "ref": "/Menu/list",
+      "status": "已定位",
+      "entries": [
+        "Modal · @ok · createLayout"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/TenantCustomMenu/create",
+      "status": "已定位",
+      "entries": [
+        "Modal · @ok · createLayout"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/Menu/list",
+      "status": "已定位",
+      "entries": [
+        "row-actions · Button · 调整菜单 · @click · openLayoutAdjuster"
+      ],
+      "total": 1
+    }
+  ],
+  "modules/com_levin_oak_base/views/tenant-plugin-setting/index.vue": [
+    {
+      "ref": "/ServicePlugin/providerSelectionModes",
+      "status": "已定位",
+      "entries": [
+        "onMounted"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/ServicePlugin/list",
+      "status": "已定位",
+      "entries": [
+        "onMounted"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/ServicePluginSetting/checkConnectivity",
+      "status": "已定位",
+      "entries": [
+        "Modal.confirm · 确认"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/ServicePluginSetting/list",
+      "status": "共用",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:系统数据-服务插件设置::查询列表",
+      "refresh": 0,
+      "entries": [
+        "Button · @click · loadSettings",
+        "Button · 重试 · @click · loadSettings",
+        "Modal · @ok · saveBasicSetting",
+        "Modal.confirm · 确认"
+      ],
+      "total": 7
+    }
+  ],
+  "modules/com_levin_oak_base/views/tenant-site/index.vue": [
+    {
+      "ref": "/Brand/list",
+      "status": "已定位",
+      "entries": [
+        "brandId · loadOptions"
+      ],
+      "total": 1
+    }
+  ],
+  "modules/com_levin_oak_base/views/ticket/index.vue": [
+    {
+      "ref": "/TicketAction/list",
+      "status": "已定位",
+      "entries": [
+        "list"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/TicketAction/message",
+      "status": "已定位",
+      "entries": [
+        "Button · 查看完整消息 · @click · fullMessage"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/User/list",
+      "status": "已定位",
+      "entries": [
+        "UserOrgSelector · :user-load-api · loadUsers"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/TicketAction/outbound",
+      "status": "待核对",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:业务数据-客服工单::查看工单外发结果",
+      "refresh": 0,
+      "entries": [
+        "Button · 刷新外发结果 · @click · refreshOutbound",
+        "Button · 查看外发结果 · @click · openOutbound"
+      ],
+      "total": 2
+    }
+  ],
+  "modules/com_levin_oak_base/views/ticket-queue/index.vue": [
+    {
+      "ref": "/TicketQueueAction/list",
+      "status": "已定位",
+      "entries": [
+        "list"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/User/list",
+      "status": "已定位",
+      "entries": [
+        "UserOrgSelector · :user-load-api · loadUsers"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/TicketQueueAction/retrieve",
+      "status": "共用",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:业务数据-工单受理队列::查看工单受理队列",
+      "refresh": 0,
+      "entries": [
+        "toolbar-extra · Button · 新建小组 · @click · open",
+        "row-actions · Button · 查看 · @click · open",
+        "row-actions · Button · 编辑 · @click · open"
+      ],
+      "total": 3
+    },
+    {
+      "ref": "/TicketAction/categoryOptions",
+      "status": "共用",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:业务数据-客服工单::查询工单标签选项",
+      "refresh": 0,
+      "entries": [
+        "Select · @focus · loadCategories",
+        "toolbar-extra · Button · 新建小组 · @click · open",
+        "row-actions · Button · 查看 · @click · open",
+        "row-actions · Button · 编辑 · @click · open"
+      ],
+      "total": 4
+    },
+    {
+      "ref": "/Role/list",
+      "status": "共用",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:系统数据-角色::查询列表",
+      "refresh": 0,
+      "entries": [
+        "Select · @search · searchRoles",
+        "Select · @focus · searchRoles"
+      ],
+      "total": 2
+    }
+  ],
+  "modules/com_levin_oak_base/views/user/index.vue": [
+    {
+      "ref": "/JobPost/list",
+      "status": "已定位",
+      "entries": [
+        "jobPostCode · loadOptions"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/User/retrieve",
+      "status": "已定位",
+      "entries": [
+        "DataPermissionDialog · :load-target · loadDataPermissionTarget"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/User/update",
+      "status": "已定位",
+      "entries": [
+        "DataPermissionDialog · :save-target · saveDataPermissionTarget"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/workflow-staff/employee",
+      "status": "共用",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:系统数据-用户::查看详情",
+      "refresh": 0,
+      "entries": [
+        "Button · 刷新 · @click · load",
+        "watch · props.employeeId · store.userInfo"
+      ],
+      "total": 2
+    }
+  ],
+  "modules/com_levin_oak_base/views/workflow-definition/index.vue": [
+    {
+      "ref": "/WorkflowDefinition/list",
+      "status": "已定位",
+      "entries": [
+        "list"
+      ],
+      "total": 1
+    }
+  ],
+  "modules/com_levin_oak_base/views/workflow-instance/index.vue": [
+    {
+      "ref": "/workflow-management/instance",
+      "status": "已定位",
+      "entries": [
+        "Button · 统计本页审批耗时 · @click · measure"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/workflow-management/instances",
+      "status": "已定位",
+      "entries": [
+        "list"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/workflow-management/instance",
+      "status": "待核对",
+      "usage": "读取候选",
+      "operation": "WorkflowManagement:业务数据-工作流实例管理::查看运行实例",
+      "refresh": 3,
+      "entries": [
+        "row-actions · Button · 查看实例 · @click · viewInstance",
+        "Button · · 查看原因与操作 · @click · viewInstance",
+        "AttentionPanel · @refresh · operationCompleted",
+        "WorkflowStateEvents · @completed · operationCompleted"
+      ],
+      "total": 5
+    }
+  ],
+  "modules/com_levin_oak_base/views/workflow-notification-route/index.vue": [
+    {
+      "ref": "/WorkflowNotificationRoute/list",
+      "status": "已定位",
+      "entries": [
+        "list"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/WorkflowNotificationRoute/create",
+      "status": "已定位",
+      "entries": [
+        "Modal · @ok · save"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/WorkflowDefinition/list",
+      "status": "待核对",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:平台数据-工作流定义::查询列表",
+      "refresh": 0,
+      "entries": [
+        "toolbar-extra · Button · 新增通知渠道 · @click · open",
+        "查看",
+        "编辑"
+      ],
+      "total": 3
+    },
+    {
+      "ref": "/WorkflowNotificationRoute/retrieve",
+      "status": "待核对",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:业务数据-工作流通知路由::查看详情",
+      "refresh": 0,
+      "entries": [
+        "查看",
+        "编辑"
+      ],
+      "total": 2
+    }
+  ],
+  "modules/com_levin_oak_base/views/workflow-request/index.vue": [
+    {
+      "ref": "/WorkflowRequest/retrieve",
+      "status": "已定位",
+      "entries": [
+        "row-actions · Button · 业务流程 · @click · openWorkflow"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/WorkflowRequest/retrieve",
+      "status": "共用",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:业务数据-流程业务申请::查看流程业务申请",
+      "refresh": 0,
+      "entries": [
+        "Button · 刷新业务结果 · @click · refreshRecord",
+        "WorkflowBusinessPanel · @started · afterGlobalStart",
+        "WorkflowBusinessPanel · @started · afterVersionAction",
+        "WorkflowBusinessPanel · @retried · afterVersionAction"
+      ],
+      "total": 5
+    }
+  ]
+}

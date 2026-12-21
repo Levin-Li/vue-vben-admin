@@ -376,11 +376,13 @@ export class ReportDefinitionManagementService extends ReportRequestService {
     return this.get<ReportSourceCatalog>('catalog', this.silentErrors ? { __silentError: true } : {});
   }
 
+  /** @permissionUsage read */
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '更新' })
   designCatalog(tenantId?: string): Promise<ReportSourceCatalog> {
     return this.get('designCatalog', { ...(tenantId ? { params: { tenantId } } : {}), ...(this.silentErrors ? { __silentError: true } : {}) });
   }
 
+  /** @permissionUsage read */
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '更新' })
   designCapabilities(tenantId?: string): ReturnType<ReportDefinitionManagementService['capabilities']> {
     return this.get('designCapabilities', { ...(tenantId ? { params: { tenantId } } : {}), ...(this.silentErrors ? { __silentError: true } : {}) });
@@ -410,8 +412,8 @@ export class ReportDefinitionManagementService extends ReportRequestService {
     name?: string;
     pageIndex: number;
     pageSize: number;
-  }): Promise<ReportManagementPage> {
-    return this.post<ReportManagementPage>('list', { data, ...(this.silentErrors ? { __silentError: true } : {}) });
+  }, headers?: Record<string,string>): Promise<ReportManagementPage> {
+    return this.post<ReportManagementPage>('list', { data, ...(headers ? {headers} : {}), ...(this.silentErrors ? { __silentError: true } : {}) });
   }
 
   @ResAuthorize({
@@ -423,6 +425,7 @@ export class ReportDefinitionManagementService extends ReportRequestService {
     return this.post<ReportManagementInfo>('getDraft', { data: { reportId, ...(tenantId ? { tenantId } : {}) }, ...(this.silentErrors ? { __silentError: true } : {}) });
   }
 
+  /** @permissionUsage effect */
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '更新' })
   async acquireEditLease(reportId: string, tenantId?: string): Promise<string> {
     const site = reportTenantView.value;
@@ -431,11 +434,13 @@ export class ReportDefinitionManagementService extends ReportRequestService {
     return leaseId;
   }
 
+  /** @permissionUsage effect */
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '更新' })
   async renewEditLease(reportId: string, leaseId: string, tenantId?: string): Promise<boolean> {
     return this.post<boolean>('editLease/renew', { data: { reportId, leaseId, ...(tenantId ? { tenantId } : {}) }, __reportSiteView: this.leaseViews.get(leaseId), timeout: 10_000, ...(this.silentErrors ? { __silentError: true } : {}) });
   }
 
+  /** @permissionUsage effect */
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '更新' })
   async releaseEditLease(reportId: string, leaseId: string): Promise<boolean> {
     const result = await this.post<boolean>('editLease/release', { data: { reportId, leaseId }, __reportSiteView: this.leaseViews.get(leaseId), ...(this.silentErrors ? { __silentError: true } : {}) });

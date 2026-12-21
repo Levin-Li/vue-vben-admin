@@ -59648,7 +59648,30 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
-    }
+    },
+    "valueFields" : [ {
+      "entityClass" : "com.levin.oak.base.entities.Customer",
+      "sourceKind" : "dict",
+      "sourceKey" : "com.levin.oak.base.entities.Customer.level",
+      "attribute" : "level",
+      "location" : "parameters",
+      "parameterIndex" : 0,
+      "modelPath" : [ "level" ],
+      "wirePath" : [ "level" ],
+      "mapped" : true,
+      "mappingStatus" : "mapped"
+    }, {
+      "entityClass" : "com.levin.oak.base.entities.Customer",
+      "sourceKind" : "enum",
+      "sourceKey" : "com.levin.oak.base.entities.Customer$Type",
+      "attribute" : "type",
+      "location" : null,
+      "parameterIndex" : -1,
+      "modelPath" : [ ],
+      "wirePath" : [ ],
+      "mapped" : false,
+      "mappingStatus" : "absent"
+    } ]
   }, {
     "id" : "327354ae-e9ac-35df-9899-3134f985fb48",
     "operation" : "com.levin.oak.base:业务数据-客户::调整归属",
@@ -63553,7 +63576,30 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
-    }
+    },
+    "valueFields" : [ {
+      "entityClass" : "com.levin.oak.base.entities.Customer",
+      "sourceKind" : "dict",
+      "sourceKey" : "com.levin.oak.base.entities.Customer.level",
+      "attribute" : "level",
+      "location" : "body",
+      "parameterIndex" : 1,
+      "modelPath" : [ "level" ],
+      "wirePath" : [ "level" ],
+      "mapped" : true,
+      "mappingStatus" : "mapped"
+    }, {
+      "entityClass" : "com.levin.oak.base.entities.Customer",
+      "sourceKind" : "enum",
+      "sourceKey" : "com.levin.oak.base.entities.Customer$Type",
+      "attribute" : "type",
+      "location" : null,
+      "parameterIndex" : -1,
+      "modelPath" : [ ],
+      "wirePath" : [ ],
+      "mapped" : false,
+      "mappingStatus" : "absent"
+    } ]
   }, {
     "id" : "c26fba30-607c-3eb9-aecd-c6eaeb63f6d8",
     "operation" : "com.levin.oak.base:业务数据-客户::更新客户",
@@ -64559,7 +64605,30 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
-    }
+    },
+    "valueFields" : [ {
+      "entityClass" : "com.levin.oak.base.entities.Customer",
+      "sourceKind" : "dict",
+      "sourceKey" : "com.levin.oak.base.entities.Customer.level",
+      "attribute" : "level",
+      "location" : "body",
+      "parameterIndex" : 0,
+      "modelPath" : [ "level" ],
+      "wirePath" : [ "level" ],
+      "mapped" : true,
+      "mappingStatus" : "mapped"
+    }, {
+      "entityClass" : "com.levin.oak.base.entities.Customer",
+      "sourceKind" : "enum",
+      "sourceKey" : "com.levin.oak.base.entities.Customer$Type",
+      "attribute" : "type",
+      "location" : "body",
+      "parameterIndex" : 0,
+      "modelPath" : [ "type" ],
+      "wirePath" : [ "type" ],
+      "mapped" : true,
+      "mappingStatus" : "mapped"
+    } ]
   }, {
     "id" : "587f339b-41d9-32f5-b2b5-eac0d83d72a4",
     "operation" : "com.levin.oak.base:业务数据-客户::绑定归属",
@@ -68473,7 +68542,30 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
-    }
+    },
+    "valueFields" : [ {
+      "entityClass" : "com.levin.oak.base.entities.Customer",
+      "sourceKind" : "dict",
+      "sourceKey" : "com.levin.oak.base.entities.Customer.level",
+      "attribute" : "level",
+      "location" : "parameters",
+      "parameterIndex" : 0,
+      "modelPath" : [ "level" ],
+      "wirePath" : [ "level" ],
+      "mapped" : true,
+      "mappingStatus" : "mapped"
+    }, {
+      "entityClass" : "com.levin.oak.base.entities.Customer",
+      "sourceKind" : "enum",
+      "sourceKey" : "com.levin.oak.base.entities.Customer$Type",
+      "attribute" : "type",
+      "location" : null,
+      "parameterIndex" : -1,
+      "modelPath" : [ ],
+      "wirePath" : [ ],
+      "mapped" : false,
+      "mappingStatus" : "absent"
+    } ]
   }, {
     "id" : "9ea4cba2-2a59-37c9-87ba-9017c15a0799",
     "operation" : "com.levin.oak.base:业务数据-客户::绑定归属",
@@ -72378,7 +72470,30 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
-    }
+    },
+    "valueFields" : [ {
+      "entityClass" : "com.levin.oak.base.entities.Customer",
+      "sourceKind" : "dict",
+      "sourceKey" : "com.levin.oak.base.entities.Customer.level",
+      "attribute" : "level",
+      "location" : "body",
+      "parameterIndex" : 1,
+      "modelPath" : [ "level" ],
+      "wirePath" : [ "level" ],
+      "mapped" : true,
+      "mappingStatus" : "mapped"
+    }, {
+      "entityClass" : "com.levin.oak.base.entities.Customer",
+      "sourceKind" : "enum",
+      "sourceKey" : "com.levin.oak.base.entities.Customer$Type",
+      "attribute" : "type",
+      "location" : null,
+      "parameterIndex" : -1,
+      "modelPath" : [ ],
+      "wirePath" : [ ],
+      "mapped" : false,
+      "mappingStatus" : "absent"
+    } ]
   }, {
     "id" : "667cbd43-30e3-3cde-b034-04bb72a05d79",
     "operation" : "com.levin.oak.base:业务数据-客户::清除缓存",
@@ -73479,7 +73594,30 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
-    }
+    },
+    "valueFields" : [ {
+      "entityClass" : "com.levin.oak.base.entities.Customer",
+      "sourceKind" : "dict",
+      "sourceKey" : "com.levin.oak.base.entities.Customer.level",
+      "attribute" : "level",
+      "location" : "body",
+      "parameterIndex" : 0,
+      "modelPath" : [ "partner", "level" ],
+      "wirePath" : [ "partner", "level" ],
+      "mapped" : true,
+      "mappingStatus" : "mapped"
+    }, {
+      "entityClass" : "com.levin.oak.base.entities.Customer",
+      "sourceKind" : "enum",
+      "sourceKey" : "com.levin.oak.base.entities.Customer$Type",
+      "attribute" : "type",
+      "location" : "body",
+      "parameterIndex" : 0,
+      "modelPath" : [ "partner", "type" ],
+      "wirePath" : [ "partner", "type" ],
+      "mapped" : true,
+      "mappingStatus" : "mapped"
+    } ]
   }, {
     "id" : "96395a7f-7565-3d51-a5ea-738c4a7444ee",
     "operation" : "com.levin.oak.base:业务数据-客户::查询列表",
@@ -79477,7 +79615,30 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
-    }
+    },
+    "valueFields" : [ {
+      "entityClass" : "com.levin.oak.base.entities.Customer",
+      "sourceKind" : "dict",
+      "sourceKey" : "com.levin.oak.base.entities.Customer.level",
+      "attribute" : "level",
+      "location" : "parameters",
+      "parameterIndex" : 0,
+      "modelPath" : [ "level" ],
+      "wirePath" : [ "level" ],
+      "mapped" : true,
+      "mappingStatus" : "mapped"
+    }, {
+      "entityClass" : "com.levin.oak.base.entities.Customer",
+      "sourceKind" : "enum",
+      "sourceKey" : "com.levin.oak.base.entities.Customer$Type",
+      "attribute" : "type",
+      "location" : "parameters",
+      "parameterIndex" : 0,
+      "modelPath" : [ "type" ],
+      "wirePath" : [ "type" ],
+      "mapped" : true,
+      "mappingStatus" : "mapped"
+    } ]
   }, {
     "id" : "ff06040f-cab9-3452-a62f-c8824117406c",
     "operation" : "com.levin.oak.base:业务数据-客户::新增我的客户",
@@ -82582,7 +82743,30 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
-    }
+    },
+    "valueFields" : [ {
+      "entityClass" : "com.levin.oak.base.entities.Customer",
+      "sourceKind" : "dict",
+      "sourceKey" : "com.levin.oak.base.entities.Customer.level",
+      "attribute" : "level",
+      "location" : null,
+      "parameterIndex" : -1,
+      "modelPath" : [ ],
+      "wirePath" : [ ],
+      "mapped" : false,
+      "mappingStatus" : "absent"
+    }, {
+      "entityClass" : "com.levin.oak.base.entities.Customer",
+      "sourceKind" : "enum",
+      "sourceKey" : "com.levin.oak.base.entities.Customer$Type",
+      "attribute" : "type",
+      "location" : null,
+      "parameterIndex" : -1,
+      "modelPath" : [ ],
+      "wirePath" : [ ],
+      "mapped" : false,
+      "mappingStatus" : "absent"
+    } ]
   }, {
     "id" : "b97a75c7-7b6c-34f1-9a08-b3d8ef7c5f6e",
     "operation" : "com.levin.oak.base:业务数据-客户::保存客户",
@@ -83588,7 +83772,30 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
-    }
+    },
+    "valueFields" : [ {
+      "entityClass" : "com.levin.oak.base.entities.Customer",
+      "sourceKind" : "dict",
+      "sourceKey" : "com.levin.oak.base.entities.Customer.level",
+      "attribute" : "level",
+      "location" : "body",
+      "parameterIndex" : 0,
+      "modelPath" : [ "level" ],
+      "wirePath" : [ "level" ],
+      "mapped" : true,
+      "mappingStatus" : "mapped"
+    }, {
+      "entityClass" : "com.levin.oak.base.entities.Customer",
+      "sourceKind" : "enum",
+      "sourceKey" : "com.levin.oak.base.entities.Customer$Type",
+      "attribute" : "type",
+      "location" : "body",
+      "parameterIndex" : 0,
+      "modelPath" : [ "type" ],
+      "wirePath" : [ "type" ],
+      "mapped" : true,
+      "mappingStatus" : "mapped"
+    } ]
   }, {
     "id" : "38ef70d4-c175-345a-bb23-544348ab6910",
     "operation" : "com.levin.oak.base:业务数据-客户::新增我的客户",
@@ -84594,7 +84801,30 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
-    }
+    },
+    "valueFields" : [ {
+      "entityClass" : "com.levin.oak.base.entities.Customer",
+      "sourceKind" : "dict",
+      "sourceKey" : "com.levin.oak.base.entities.Customer.level",
+      "attribute" : "level",
+      "location" : "body",
+      "parameterIndex" : 0,
+      "modelPath" : [ "level" ],
+      "wirePath" : [ "level" ],
+      "mapped" : true,
+      "mappingStatus" : "mapped"
+    }, {
+      "entityClass" : "com.levin.oak.base.entities.Customer",
+      "sourceKind" : "enum",
+      "sourceKey" : "com.levin.oak.base.entities.Customer$Type",
+      "attribute" : "type",
+      "location" : "body",
+      "parameterIndex" : 0,
+      "modelPath" : [ "type" ],
+      "wirePath" : [ "type" ],
+      "mapped" : true,
+      "mappingStatus" : "mapped"
+    } ]
   }, {
     "id" : "34bd2db7-84b7-367e-8ea0-1421ccf75ba6",
     "operation" : "com.levin.oak.base:业务数据-客户::统计",
@@ -88999,7 +89229,30 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
-    }
+    },
+    "valueFields" : [ {
+      "entityClass" : "com.levin.oak.base.entities.Customer",
+      "sourceKind" : "dict",
+      "sourceKey" : "com.levin.oak.base.entities.Customer.level",
+      "attribute" : "level",
+      "location" : "parameters",
+      "parameterIndex" : 0,
+      "modelPath" : [ "level" ],
+      "wirePath" : [ "level" ],
+      "mapped" : true,
+      "mappingStatus" : "mapped"
+    }, {
+      "entityClass" : "com.levin.oak.base.entities.Customer",
+      "sourceKind" : "enum",
+      "sourceKey" : "com.levin.oak.base.entities.Customer$Type",
+      "attribute" : "type",
+      "location" : "parameters",
+      "parameterIndex" : 0,
+      "modelPath" : [ "type" ],
+      "wirePath" : [ "type" ],
+      "mapped" : true,
+      "mappingStatus" : "mapped"
+    } ]
   }, {
     "id" : "cc8a2fbe-d4c9-300c-a4ee-e4d9e6479d65",
     "operation" : "com.levin.oak.base:业务数据-客户::更新客户",
@@ -92536,7 +92789,30 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
-    }
+    },
+    "valueFields" : [ {
+      "entityClass" : "com.levin.oak.base.entities.Customer",
+      "sourceKind" : "dict",
+      "sourceKey" : "com.levin.oak.base.entities.Customer.level",
+      "attribute" : "level",
+      "location" : "body",
+      "parameterIndex" : 0,
+      "modelPath" : [ "level" ],
+      "wirePath" : [ "level" ],
+      "mapped" : true,
+      "mappingStatus" : "mapped"
+    }, {
+      "entityClass" : "com.levin.oak.base.entities.Customer",
+      "sourceKind" : "enum",
+      "sourceKey" : "com.levin.oak.base.entities.Customer$Type",
+      "attribute" : "type",
+      "location" : "body",
+      "parameterIndex" : 0,
+      "modelPath" : [ "type" ],
+      "wirePath" : [ "type" ],
+      "mapped" : true,
+      "mappingStatus" : "mapped"
+    } ]
   }, {
     "id" : "fc9a94c7-994a-39bb-94dd-fd633251ea3a",
     "operation" : "com.levin.oak.base:系统数据-每日访问统计::查询每日访问及节点性能概览",

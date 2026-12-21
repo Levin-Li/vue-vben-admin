@@ -1,11 +1,14 @@
 import type { AgentSkill } from '@levin/admin-framework';
 import type { PermissionTreeNode } from '@levin/admin-framework/framework-commons/shared/data-permission-types';
+import { useAuthStore } from '@levin/admin-framework/framework-commons/app/store';
 import { useUserStore } from '@vben/runtime/stores';
 import { rbacService } from '@levin/admin-framework';
 import { usePermission } from '@levin/admin-framework/framework-commons/permission';
 import { projectOperationPermission } from '@levin/admin-framework/framework-commons/shared/api-scoped-grant';
 import { isPlatformUser } from '@levin/admin-framework/framework-commons/shared/user-identity';
 import { Modal } from 'ant-design-vue';
+import reviewIndex from './generated-menu-review.json';
+import operationIndex from './generated-operation-triggers.json';
 import { roleService } from './api/role-service';
 import { userService } from './api/user-service';
 import { oakBasePost } from './api/_module';
@@ -18,6 +21,7 @@ import { createAssignmentAccess } from './assignment-access';
 import {
   changeSet,
   fieldPlan,
+  treeRows,
   pagePlan,
   scopeToken,
   str,
@@ -137,6 +141,7 @@ async function probe(
     enabled: boolean;
     menuAccessible: boolean;
     missing: string[];
+    incompleteValueOperations?: string[];
     effectiveRoles: string[];
     groupAccessible?: boolean;
     inScope?: boolean;
@@ -146,8 +151,34 @@ async function probe(
     optional,
   );
 }
+// 操作权限与数据范围相互独立。只核对可见的本人所属范围和已授权菜单对应模块。
+async function scopeChecks(record: RecordData, domain?: string) {
+  const result: Record<string, boolean | string> = {};
+  for (const [dimension, label, value] of [
+    ['tenant', '所属租户', record.tenantId],
+    ['org', '所属组织', record.orgId],
+    ['domain', '业务领域', domain],
+  ] as const) {
+    if (!value) {
+      result[label] = '未核验';
+      continue;
+    }
+    try {
+      const state = await probe(String(record.id), [], undefined, {
+        dimension,
+        value: String(value),
+      });
+      result[label] = state.inScope ?? '未核验';
+    } catch {
+      result[label] = '未核验';
+    }
+  }
+  return result;
+}
+
 async function preview(args: Inputs) {
   const actor = context();
+  const waitForSession = useAuthStore().captureSessionGuard();
   function assertCurrent() {
     if (context() !== actor) throw Error('登录或操作范围已变化，请重新预览');
   }
@@ -234,6 +265,7 @@ async function preview(args: Inputs) {
   } else if (kind === 'page') {
     plan = pagePlan(await getTree(), args, original);
     next = plan.values;
+    const review=Object.entries(reviewFor(plan.audit.source));
     explanation =
       str(args.page) +
       ' ' +
@@ -242,7 +274,7 @@ async function preview(args: Inputs) {
       plan.dependencies.length +
       ' 项，待补 ' +
       plan.missing.length +
-      ' 项';
+      ' 项'+(review.length?'。以下线索需复核，未自动补权：'+review.map(([name,n])=>name+' '+n).join('、'):'');
   } else {
     next = fieldPlan(await getTree(), args, original);
     explanation = [args.resource, args.operation, args.field, args.value]
@@ -312,6 +344,7 @@ async function preview(args: Inputs) {
       if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
       assertCurrent();
       try {
+        await waitForSession();
         if (same(clean((await read())[field]), next)) return true;
       } catch (error) {
         if (wait === 1600) throw error;
@@ -443,9 +476,10 @@ async function preview(args: Inputs) {
             kind === 'group'
               ? projectOperationPermission(added[0] || removed[0] || '')
               : '';
+          const valueOp = kind==='values' ? projectOperationPermission(added[0] || removed[0] || '') : '';
           const actual = await probe(
             target,
-            plan?.expected ?? (groupOp ? [groupOp] : []),
+            plan?.expected ?? (groupOp ? [groupOp] : valueOp ? [valueOp] : []),
             plan && !remove ? plan.menuId : undefined,
             scope
               ? { dimension: kind, value: args.value }
@@ -453,6 +487,14 @@ async function preview(args: Inputs) {
                 ? { group: args.field }
                 : {},
           );
+          if (kind === 'roles' && !remove) {
+            const checks = await scopeChecks(record);
+            if (checks['所属租户'] === false || checks['所属组织'] === false)
+              result +=
+                ' 员工所属租户或组织不在有效数据范围内，请单独核对，尚未扩大范围。';
+          }
+          if(actual.incompleteValueOperations?.length)
+            result += ' 以下接口没有单个角色同时满足全部受控字段值，请分别核对允许值：' + actual.incompleteValueOperations.join('、');
           if (groupOp)
             result += actual.groupAccessible
               ? ' 目标用户拥有该操作下的字段组许可。'
@@ -485,7 +527,133 @@ async function preview(args: Inputs) {
   };
 }
 
+// 创建与授权分开。仅支持明确的租户、名称和编码，禁止模型附带权限、范围或脚本。
+const emptyRole: AgentSkill = {
+  id: prefix + 'createRole',
+  permission: '新建普通空白角色',
+  risk: 'confirm',
+  maxRecords: 1,
+  writeIntent: [
+    '创建角色',
+    '新建角色',
+    '新增角色',
+    '创建空白角色',
+    '创建一个角色',
+    '新增一个角色',
+    '新建一个角色',
+  ],
+  description:
+    '新建租户下的普通空白角色。code 是角色编码，name 是角色名称，tenantId 为目标租户 ID。需确认，不包含任何权限。',
+  inputSchema: {
+    required: ['code', 'name'],
+    properties: {
+      code: { ...text, maxLength: 48 },
+      name: { ...text, maxLength: 60 },
+      tenantId: text,
+    },
+  },
+  sourceBindings: agentServiceBindings(roleService, 'list', 'create'),
+  available: () =>
+    usePermission().canCall(roleService, 'list') &&
+    usePermission().canCall(roleService, 'create'),
+  async preview(args) {
+    const identity = context();
+    const waitForSession = useAuthStore().captureSessionGuard();
+    const code = str(args.code),
+      name = str(args.name);
+    const tenantId =
+      agentBusinessScope(args).tenantId || useUserStore().userInfo?.tenantId;
+    if (
+      !tenantId ||
+      !/^[A-Za-z][A-Za-z0-9_-]{2,47}$/.test(code) ||
+      !name ||
+      /[\r\n]/.test(name)
+    )
+      throw Error('请指定单一租户、普通角色名称及 3 至 48 位角色编码');
+    const until = Date.now() + 175000;
+    const guard = () => {
+      if (
+        context() !== identity ||
+        Date.now() >= until ||
+        !emptyRole.available?.()
+      )
+        throw Error('操作人、权限或范围已变化，或确认已过期');
+    };
+    const read = async () => {
+      guard();
+      await waitForSession();
+      guard();
+      const result = (await roleService.list(
+        agentGenericRequest({
+          tenantId,
+          code,
+          pageIndex: 1,
+          pageSize: 20,
+          requireTotals: true,
+        }),
+        optional,
+      )) as { items: RecordData[]; totals?: number };
+      guard();
+      if (!Array.isArray(result?.items) || Number(result.totals) > 20)
+        throw Error('角色目录不完整，请核对编码');
+      return result.items.filter((row) => row.code === code);
+    };
+    if ((await read()).length) throw Error('角色编码已存在，未创建');
+    const ticket = await oakBasePost<string>(
+      '/AgentAuthorization/prepare',
+      {
+        subject: 'role',
+        id: code,
+        version: 0,
+        field: 'createEmptyRole',
+        values: ['tenant:' + tenantId, 'name:' + name],
+      },
+      optional,
+    );
+    guard();
+    if (!ticket) throw Error('未取得创建角色确认凭据');
+    let created: unknown;
+    const recheck = async () => {
+      const matches = await read();
+      const row = matches[0];
+      return (
+        matches.length === 1 &&
+        !!row?.id &&
+        !!created &&
+        String(row.id) === String(created) &&
+        row.name === name &&
+        String(row.tenantId) === String(tenantId)
+      );
+    };
+    return {
+      description:
+        '创建空白角色「' +
+        name +
+        '」 · 编码 ' +
+        code +
+        ' · 租户 ' +
+        tenantId +
+        '。启用且可编辑，不分配权限、数据范围或用户。',
+      source: '授权管理 · 创建角色',
+      recheck,
+      finishAfterVerification: true,
+      async execute() {
+        if ((await read()).length) throw Error('角色已变化，停止创建');
+        guard();
+        created = await roleService.create(
+          agentGenericRequest({ code, name, tenantId }),
+          { ...optional, headers: { 'X-Oak-Agent-Approval': ticket } },
+        );
+        if (!(await recheck()))
+          throw Error('创建结果未核实，请核对角色目录，勿重复提交');
+        return '已创建并核验空白角色 ' + code + '，尚未授权。';
+      },
+    };
+  },
+};
+
 export const authorizationSkills: AgentSkill[] = [
+  emptyRole,
   {
     id: prefix + 'inspect',
     risk: 'read',
@@ -508,17 +676,51 @@ export const authorizationSkills: AgentSkill[] = [
     async execute(args) {
       const user = args.subject === 'user',
         r = await find(str(args.subject), str(args.target), user);
-      const grants = clean(r[user ? 'roleList' : 'permissionList']);
+      const field = user ? 'roleList' : 'permissionList';
+      // 列表投影会省略空集合。不能将不可见字段直接当作空授权。
+      const empty =
+        r[field] == null &&
+        (await oakBasePost<boolean>(
+          '/AgentAuthorization/inheritance',
+          {
+            subject: args.subject,
+            targetId: r.id,
+            version: r.optimisticLock,
+            field,
+          },
+          optional,
+        ));
+      const grants = clean(empty ? null : r[field]);
       const data: RecordData = { target: summary(r), count: grants.length };
       if (user) data.roles = grants.slice(0, 30);
       if (str(args.page)) {
-        const plan = pagePlan(await getTree(), args, user ? [] : grants);
+        const catalog=await getTree();
+        const plan = pagePlan(catalog, {...args,mode:'inspect'}, user ? [] : grants);
+        data.dependencyCheck=plan.audit.checked
+          ? {missingFromCatalog:plan.audit.missing, review:reviewFor(plan.audit.source),
+              triggers:operationHints(plan.audit.source,str(args.operations)),
+              notice:'触发入口来自静态分析，包含条件调用和共享回调。只核验已登记权限，不能据此自动补权或推断员工已实测。'}
+          : {notice:'该页没有唯一的本地依赖声明，仅检查已登记权限。'};
         if (user) {
           const state = await probe(String(r.id), plan.expected, plan.menuId);
           data.menuAccessible = state.menuAccessible;
+          data.incompleteValueOperations=state.incompleteValueOperations?.slice(0,12) ?? '服务端未核验';
+          data.controlledFields=treeRows(catalog).filter(({node,parents})=>
+              node.permissionExpr && plan.expected.includes(node.permissionExpr) &&
+              node.dataAttrs?.length && !parents.some(p=>p.nodeType==='Menu'))
+            .slice(0,12).map(({node})=>({operation:node.name,fields:node.dataAttrs!.slice(0,12).map(item=>item.name)}));
+          data.fieldNotice='受控值需在同一角色内同时满足。仅列出候选字段，不代表全部字段均缺失。';
+          data.scopeChecks = await scopeChecks(
+            r,
+            plan.expected[0]?.split(':')[0],
+          );
+          data.scopeWarning =
+            '操作缺失数仅统计菜单和接口；范围为 false 不能据此断言可读取业务数据。';
           data.checkedOperations = str(args.operations) || '页面基本权限';
           data.checkedCount = plan.expected.length;
-          data.missing = state.missing.slice(0, 12).map(x => x.split(':').slice(1).filter(Boolean).join(' / '));
+          data.missing = state.missing
+            .slice(0, 12)
+            .map((x) => x.split(':').slice(1).filter(Boolean).join(' / '));
           data.missingCount = state.missing.length;
         } else
           data.missingCount = plan.expected.filter(
@@ -572,3 +774,19 @@ export const authorizationSkills: AgentSkill[] = [
     preview,
   },
 ];
+
+function reviewFor(source?:string):Record<string,number>{
+  return source?(reviewIndex as Record<string,Record<string,number>>)[source]??{}:{};
+}
+
+// 仅提供编译时诊断证据，授权预览与提交始终使用服务端可转授目录。
+function operationHints(source: string | undefined, requested: string) {
+  const rows = source
+    ? (operationIndex as Record<string, { entries: string[]; ref: string; status: string; total: number }[]>)[source] ?? []
+    : [];
+  const terms = requested.split(/[、,，\s]+/).filter(Boolean);
+  const match = (row: (typeof rows)[number]) =>
+    terms.some((term) => row.ref.endsWith('/' + term) || row.entries.some((label) => label.includes(term)));
+  const ranked = [...rows.filter(match), ...rows.filter((row) => !match(row))];
+  return { total: rows.length, items: ranked.slice(0, 12) };
+}

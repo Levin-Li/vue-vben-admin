@@ -54,6 +54,9 @@ import {
   watch,
 } from 'vue';
 import { useRoute } from 'vue-router';
+import { toPathRouteName } from '../page-registry';
+import { canInput, convert, mergeSchema, parseValues, publicField, rangeValue, schemaFields, summary } from '../app/ai-agent/crud/fields';
+import { ordinaryResource, runApprovedTask, type PageWrite, type SubmitGuard } from '../app/ai-agent/crud/approval';
 import { registerPage } from '../app/ai-agent/page';
 import { useEffectiveRootFontSize } from '@vben-core/foundation/composables';
 import { CSS_VARIABLE_LAYOUT_CONTENT_HEIGHT } from '@vben-core/foundation/shared/constants';
@@ -405,6 +408,7 @@ import JsonEditorField from './json-editor-field.vue';
 import JsonSchemaEditorField from './json-schema-editor-field.vue';
 import {
   getJsonSchemaSourceInput,
+  resolveJsonSchemaSource,
   hasCrudFieldJsonSchema,
   isCrudFieldJsonSchemaInline,
 } from './json-schema-source';
@@ -539,7 +543,7 @@ const routeDefaultKeepAlive =
   route.matched.length > 0
     ? route.matched[route.matched.length - 1]?.meta.keepAlive === true
     : route.meta.keepAlive === true;
-const pageEntryPath = route.path;
+const pageEntryPath = route.matched?.at(-1)?.aliasOf?.path || route.path;
 // 固定条件属于当前页面实例，避免缓存页面读取后来激活的另一菜单条件。
 const menuFixedQuery = parseMenuFixedQuery(route.meta.fixedQuery);
 
@@ -4631,10 +4635,17 @@ function getTemplateIdentityParams(context: CrudExportTemplateContext) {
   };
 }
 
+function mayUseTemplate(action: 'list'|'create') {
+  const adapter=props.config.exportTemplateService;
+  if(!adapter?.[action])return false;
+  if(!adapter.permissionService)return true;
+  const permissions=buildApiMethodPermissions(adapter.permissionService,action);
+  return permissions.length>0&&hasPermission(permissions);
+}
 async function loadExportTemplates() {
   const list = props.config.exportTemplateService?.list;
 
-  if (!list) {
+  if (!list || !mayUseTemplate('list')) {
     exportTemplates.value = [];
     return;
   }
@@ -4674,7 +4685,7 @@ async function loadExportTemplates() {
 async function loadImportTemplates() {
   const list = props.config.exportTemplateService?.list;
 
-  if (!list) {
+  if (!list || !mayUseTemplate('list')) {
     importTemplates.value = [];
     return;
   }
@@ -4792,8 +4803,8 @@ async function saveExportTemplate(
 ) {
   const create = props.config.exportTemplateService?.create;
 
-  if (!create) {
-    message.warning('当前页面未配置导出模板保存接口');
+  if (!create || !mayUseTemplate('create')) {
+    message.warning('当前页面没有保存导出模板的权限或接口');
     return;
   }
 
@@ -5097,9 +5108,19 @@ function showExportLimitWarning() {
   message.warning('最多只能导出5万条记录，请缩小导出范围');
 }
 
+const canExportPage = computed(() => {
+  if (!canQuery.value || props.config.allowExport === false || cursorMode.value ||
+      !isListOperationVisible('tool:export') || !pageEntryPath) return false;
+  const moduleId = String(route.meta?.moduleId || 'com.levin.oak.base');
+  return hasPermission(moduleId + ':系统数据-页面操作:' + toPathRouteName(pageEntryPath) + ':export');
+});
+function requireExportPage() {
+  if (!pageActive.value || !canExportPage.value) throw new Error('当前页面未授权导出');
+}
 async function checkExportRecordLimit() {
+  requireExportPage();
   await dataAttrAccess.ensure('list');
-  const result = await requestList(buildListQueryParams(1, 1));
+  const result = await requestList(buildListQueryParams(1, 1), true);
   const total = Number(result.totals || 0);
 
   if (Number.isFinite(total) && total > EXPORT_MAX_RECORDS) {
@@ -5535,16 +5556,19 @@ async function handleImportConfirm() {
 
 // 列表和导出共用显式服务适配；页面指定路径时继续使用标准 HTTP 请求。
 function requestList(params: GenericRecord, exporting = false) {
+  if (exporting) requireExportPage();
+  const headers = exporting ? { 'X-Oak-Export-Page': encodeURIComponent(pageEntryPath) } : undefined;
   return props.config.apiService?.list &&
     !activeListTable.value?.listPath &&
     !props.config.listPath
     ? exporting && props.config.apiService.listForExport
-      ? props.config.apiService.listForExport(params)
-      : props.config.apiService.list(params)
+      ? props.config.apiService.listForExport(params, { headers })
+      : exporting ? props.config.apiService.list(params, { headers }) : props.config.apiService.list(params)
     : fetchCrudList<GenericRecord>(
         activeListPath.value,
         params,
         props.config.apiModuleBase,
+        { headers },
       );
 }
 
@@ -5607,6 +5631,7 @@ async function fetchExportRecords() {
 }
 
 async function handleExportConfirm() {
+  if (!canExportPage.value) return;
   const fields = selectedExportFields.value;
 
   if (fields.length === 0) {
@@ -5666,6 +5691,7 @@ async function handleExportConfirm() {
       worksheetName: props.config.title,
     });
     dataAttrAccess.assertCheckpoint(exportCheckpoint);
+    requireExportPage();
     downloadExcelXlsx(workbook, getExportFileName());
     exportModalOpen.value = false;
 
@@ -6095,7 +6121,8 @@ async function handleRetrieve(record: GenericRecord) {
   );
 }
 
-async function handleDelete(record: GenericRecord) {
+async function handleDelete(record: GenericRecord, approval?:SubmitGuard) {
+  if(agentTaskBusy&&!approval)return;
   if (!canOperateTenantRecord(record) || !canMutateCrudRecord(record)) return;
   try {
     await dataAttrAccess.ensure('delete');
@@ -6103,6 +6130,7 @@ async function handleDelete(record: GenericRecord) {
     dataAttrAccess.assertInput('delete', deleteParams);
     const recordId = deleteParams[recordKey.value];
 
+    if(approval){approval.verify(deleteParams);approval.attempted=true}
     const result = await (props.config.apiService?.delete &&
     !props.config.deletePath
       ? props.config.apiService.delete(deleteParams, undefined, record)
@@ -6113,6 +6141,7 @@ async function handleDelete(record: GenericRecord) {
           props.config.apiModuleBase,
         ));
     assertCrudMutationApplied(result, '删除');
+    if(approval)return true;
     message.success('删除成功');
     await loadList();
   } catch (error) {
@@ -6131,7 +6160,8 @@ function handleFormOk() {
   void handleSubmit();
 }
 
-async function handleSubmit() {
+async function handleSubmit(approval?:SubmitGuard) {
+  if(agentTaskBusy&&!approval)return;
   // 陈旧表单或自定义提交回调不得绕过原记录的只读标志。
   if (editingRecord.value && !canMutateCrudRecord(editingRecord.value)) {
     message.warning('当前记录不可编辑');
@@ -6435,6 +6465,7 @@ async function handleSubmit() {
       finalPayload,
       initialFieldValuePaths,
     );
+    if(approval){approval.verify(finalPayload);approval.attempted=true}
     let savedId = String(editingRecord.value?.[recordKey.value] ?? '');
     if (isCreating) {
       const created = await (props.config.apiService?.create &&
@@ -6472,6 +6503,7 @@ async function handleSubmit() {
       assertCrudMutationApplied(result, '更新');
     }
 
+    if(approval){modalOpen.value=false;return true}
     // 主记录已保存后附加操作失败属于部分成功，不再重提创建请求。
     let afterSaveWarning: string | undefined;
     if (props.config.afterSave) {
@@ -8741,6 +8773,8 @@ function hasSummary(record: GenericRecord, field: CrudFieldConfig): boolean {
   return (Array.isArray(value) ? value : [value]).some((id) => Boolean(userOrgSummaries.get(kind, id, summaryTenant(record))));
 }
 function summaryTenant(record: any): string | undefined {
+  // 租户用户由服务端注入范围，不提交仅平台可写的 tenantId。
+  if (!isPlatformUser.value) return undefined;
   return typeof record?.tenantId === 'string' && record.tenantId ? record.tenantId : undefined;
 }
 watch(() => [visibleDataSource.value, visibleTableFields.value, flattenedDetailData.value,
@@ -8767,133 +8801,856 @@ watch(() => [visibleDataSource.value, visibleTableFields.value, flattenedDetailD
 
 // 仅将当前页面已授权、实际展示的少量字段交给助手，行号不暴露内部 ID。
 const agentRowKey = ref<number | string>();
+const agentMarked = ref<Array<number | string>>([]);
 watch([dataSource, pageActive, activeListTableStateKey], () => {
   agentRowKey.value = undefined;
+  agentMarked.value = [];
 });
 function agentRowClass(record: GenericRecord) {
-  return agentRowKey.value !== undefined &&
-    record[recordKey.value] === agentRowKey.value
+  return agentMarked.value.includes(record[recordKey.value]) ||
+    (agentRowKey.value !== undefined &&
+      record[recordKey.value] === agentRowKey.value)
     ? 'agent-selected-row'
     : '';
 }
+// 只登记顶层页面。内嵌表格没有独立菜单，不得替父页接管用户指令。
+type NameSelector = {
+  resolveVisibleNames: (names: string[], check: () => void) => Promise<unknown>;
+};
+const agentSelectors = new Map<string, NameSelector>();
+function bindAgentSelector(key: string, instance: unknown) {
+  if (instance) agentSelectors.set(key, instance as NameSelector);
+  else agentSelectors.delete(key);
+}
+const agentHighlight = ref('');
+const agentChanges = new Map<string, { before: unknown; after: unknown }>();
+watch([modalOpen, jsonEditSession], () => agentChanges.clear(), {
+  flush: 'sync',
+});
+const agentRows = () => visibleDataSource.value.slice(0, 20) as GenericRecord[];
+const agentSelected = (row: GenericRecord) =>
+  !!agentRowClass(row) || selectedRowKeys.value.includes(row[recordKey.value]);
+const agentRevision = () =>
+  JSON.stringify([
+    listRequestGeneration,
+    activeListTableStateKey.value,
+    jsonEditSession.value,
+    modalOpen.value,
+    actionResultOpen.value,
+    getDataAttrPolicyEpoch(),
+    agentRows().map((row) => [
+      row[recordKey.value],
+      row.optimisticLock,
+      agentSelected(row),
+    ]),
+  ]);
+function agentSchema(field: CrudFieldConfig) {
+  if (
+    field.type !== 'json' ||
+    !shouldUseJsonSchemaEditor(field, formState[field.key])
+  )
+    return;
+  const source = resolveJsonSchemaSource(
+    getFormJsonSchemaSource(field, formState[field.key]),
+  );
+  return source?.kind === 'inline' ? source.schema : undefined;
+}
+function agentWritable(field: CrudFieldConfig) {
+  return (
+    canInput(field) &&
+    !hasFormFieldSlot(field) &&
+    !isFormFieldInteractionDisabled(field) &&
+    isComplexGroupEnabled(field) &&
+    !unsubmittedGroupKeys.value.has(field.key) &&
+    submittableFormFields.value.some((f) => f.key === field.key) &&
+    (field.type !== 'json' || schemaFields(agentSchema(field)).length > 0)
+  );
+}
+function agentSearchable(item: SearchFieldItem) {
+  return item.kind === 'range'
+    ? !getSearchRangeDisabled(item).some(Boolean)
+    : canInput(item.field, true) &&
+        item.field.type !== 'json' &&
+        !hasSearchFieldSlot(item.field) &&
+        !isSearchFieldInteractionDisabled(item.field);
+}
+function agentDescribe(field: CrudFieldConfig, form = false) {
+  const options =
+    field.type === 'select'
+      ? form
+        ? getFormFieldOptions(field)
+        : getFieldOptions(field, searchState)
+      : [];
+  return {
+    key: field.key,
+    label: (form ? getFormFieldLabel(field) : field.label).slice(0, 60),
+    type: field.type || 'text',
+    required: field.required || undefined,
+    multiple: isMultiUploadField(field) || undefined,
+    maxLength: field.maxLength,
+    options: options.length
+      ? options
+          .filter((o) => !o.disabled && typeof o.label === 'string')
+          .slice(0, 12)
+          .map((o) => o.label.slice(0, 40))
+      : undefined,
+  };
+}
+function agentSummary(fields: CrudFieldConfig[], record: GenericRecord) {
+  return Object.fromEntries(
+    fields.flatMap((f) => {
+      const value = summary(f, record[f.key]);
+      return value === undefined ? [] : [[f.key, value]];
+    }),
+  );
+}
+function agentContext(offset = 0) {
+  const title = props.config.title;
+  if (loading.value || !autoSearchReady.value) return { title, loading: true };
+  const windowFields = <T,>(all: T[]) => all.slice(offset, offset + 16);
+  if (actionResultOpen.value) {
+    if (!actionResultUsesRetrievePolicy.value) return { title, busy: true };
+    const fields = windowFields(getDetailDisplayFields().filter(publicField));
+    return {
+      title,
+      view: 'detail',
+      fields: fields.map((f) => agentDescribe(f)),
+      values: agentSummary(fields, flattenedDetailData.value || {}),
+    };
+  }
+  if (modalOpen.value) {
+    const fields = visibleFormFields.value.filter(publicField);
+    return {
+      title,
+      view: editingRecord.value ? 'edit' : 'create',
+      fieldCount: fields.length,
+      actions: ['fill', 'validate', 'diff', 'cancel'],
+      fields: windowFields(fields).map((f) => ({
+        ...agentDescribe(f, true),
+        writable: agentWritable(f),
+        missing:
+          (f.required && isEmptyChoiceValue(formState[f.key])) || undefined,
+        properties:
+          f.type === 'json' && agentWritable(f)
+            ? schemaFields(agentSchema(f))
+                .slice(0, 16)
+                .map((k) => agentDescribe(k))
+            : undefined,
+      })),
+      changes: fields
+        .filter((f) => agentChanges.has(f.key))
+        .map((f) => {
+          const diff = agentChanges.get(f.key)!;
+          return {
+            field: f.label,
+            before: summary(f, diff.before),
+            after: summary(f, formState[f.key]),
+          };
+        }),
+    };
+  }
+  const fields = orderedVisibleTableFields.value.filter(
+    (f) => publicField(f) && !hasTableCellSlot(f.key),
+  );
+  const queries = searchFieldItems.value.filter(
+    (i) => i.kind === 'range' || publicField(i.field),
+  );
+  const rows = agentRows();
+  return {
+    title,
+    view: 'list',
+    list: activeListTableName.value || undefined,
+    page: pagination.current,
+    total: cursorMode.value ? undefined : pagination.total,
+    count: visibleDataSource.value.length,
+    fieldCount: fields.length,
+    queryCount: queries.length,
+    actions: [
+      'read',
+      'refresh',
+      'query',
+      'reset',
+      'select',
+      'clearSelection',
+      'previousPage',
+      'nextPage',
+      'selectMultiple',
+      ...(showCreateButton.value || props.config.prepareAgentCreate
+        ? ['create']
+        : []),
+    ],
+    query: windowFields(queries).map((i) => ({
+      ...(i.kind === 'range'
+        ? { key: i.key, label: i.label, type: i.format + '-range' }
+        : agentDescribe(i.field)),
+      writable: agentSearchable(i),
+      hasValue: !isEmptyChoiceValue(searchState[i.key]) || undefined,
+    })),
+    fields: windowFields(fields).map((f) => ({
+      key: f.key,
+      label: f.label,
+      sortable: isTableFieldSortable(f) || undefined,
+    })),
+    rows: rows.map((r, i) => ({
+      ...agentSummary(windowFields(fields), r),
+      row: i + 1,
+      selected: agentSelected(r),
+      actions: [
+        ...(canShowBuiltinDetail(r) ? ['detail'] : []),
+        ...(canShowBuiltinEdit(r) ? ['edit'] : []),
+        ...(canShowBuiltinDelete(r) ? ['locateDelete'] : []),
+      ],
+    })),
+  };
+}
+
+async function agentInput(
+  field: CrudFieldConfig,
+  value: unknown,
+  form: boolean,
+  check: () => void,
+) {
+  const state = form ? formState : searchState;
+  if (field.type === 'json')
+    return mergeSchema(agentSchema(field), state[field.key], value);
+  if (field.type === 'org-tree-select' || field.type === 'user-tree-select') {
+    const selector = agentSelectors.get(
+      (form ? 'form:' : 'query:') + field.key,
+    );
+    const names = Array.isArray(value) ? value : [value];
+    if (
+      !selector ||
+      !names.length ||
+      names.length > 10 ||
+      names.some((v) => typeof v !== 'string' || !v.trim() || v.length > 80)
+    )
+      throw new Error('请展开选择器并指定完整名称');
+    return selector.resolveVisibleNames(names, check);
+  }
+  if (field.type === 'area-cascader')
+    await handleAreaCascaderDropdownVisibleChange(field, true, state);
+  else if (
+    field.loadOptions ||
+    field.tenantLoadOptions ||
+    getDefaultOptionsLoader(field)
+  ) {
+    const options = await loadFieldOptions(
+      field,
+      field.remoteSearch && typeof value === 'string' ? value : '',
+      form,
+    );
+    if (!options) throw new Error('候选加载失败，请手动选择');
+  }
+  check();
+  const options = form
+    ? getFormFieldOptions(field)
+    : getFieldOptions(field, state);
+  const converted = convert(
+    field,
+    value,
+    options,
+    isMultiUploadField(field),
+    !form,
+  );
+  if (form) {
+    const allowed = getFormValueScope(field);
+    if (allowed && [converted].flat().some((v) => !allowed.has(String(v))))
+      throw new Error('字段超出允许值范围');
+  }
+  return field.type === 'string-array' && Array.isArray(converted)
+    ? converted.join('\n')
+    : converted;
+}
+async function agentQuery(args: GenericRecord, check: () => void) {
+  await dataAttrAccess.ensure('list');
+  await nextTick();
+  check();
+  const values = parseValues(args);
+  const revision = agentRevision();
+  const changes: Array<() => void> = [];
+  if (values.size) {
+    searchExpanded.value = true;
+    await nextTick();
+    check();
+  }
+  for (const [key, raw] of values) {
+    const exact = searchFieldItems.value.filter((i) => i.key === key);
+    const items = exact.length
+      ? exact
+      : searchFieldItems.value.filter(
+          (i) =>
+            getSearchFieldLabel(i) === key ||
+            ((key === 'name' || key === 'containsName') &&
+              (i.key === 'containsName' || i.key === nameIdKey)),
+        );
+    const item = items[0];
+    if (items.length !== 1 || !item || !agentSearchable(item))
+      throw new Error('查询条件不可用或重名，请核对字段键');
+    if (item.key === nameIdKey && nameIdValues(raw).length > 20)
+      throw new Error('请限制在20个查询词以内');
+    const previous = JSON.stringify(searchState[item.key]);
+    const value =
+      item.kind === 'range'
+        ? rangeValue(item.format, raw)
+        : item.key === nameIdKey
+          ? nameIdValues(raw)
+          : await agentInput(item.field, raw, false, check);
+    check();
+    changes.push(() => {
+      if (
+        !agentSearchable(item) ||
+        previous !== JSON.stringify(searchState[item.key])
+      )
+        throw new Error('查询条件已变化');
+      if (item.kind === 'range') updateSearchRangeInput(item, value);
+      else updateSearchFieldInput(item.field, value);
+      agentHighlight.value = 'query:' + item.key;
+    });
+  }
+  check();
+  if (revision !== agentRevision())
+    throw new Error('页面数据已更新，请重新查询');
+  suppressAutoSearch = true;
+  try {
+    clearSingleTextQueryAutoSearchTimer();
+    for (const apply of changes) apply();
+    await nextTick();
+  } finally {
+    suppressAutoSearch = false;
+  }
+  check();
+}
+async function agentFill(args: GenericRecord, check: () => void) {
+  const changes = parseValues(args);
+  const session = jsonEditSession.value;
+  for (const [key, raw] of changes) {
+    const find = () =>
+      visibleFormFields.value.filter(
+        (f) => f.key === key || getFormFieldLabel(f) === key,
+      );
+    const fields = find();
+    const field = fields[0];
+    const guard = () => {
+      check();
+      const live = find();
+      if (
+        !modalOpen.value ||
+        session !== jsonEditSession.value ||
+        submitting.value ||
+        !field ||
+        live.length !== 1 ||
+        live[0]?.key !== field.key ||
+        !agentWritable(live[0])
+      )
+        throw new Error('表单或字段不可用，请核对已填内容');
+    };
+    guard();
+    if (!field) throw new Error('请指定可填写字段');
+    const before = formState[field.key];
+    const snapshot = currentFormSnapshot();
+    if (
+      args.action === 'fill' &&
+      !isEmptyChoiceValue(before) &&
+      (!agentChanges.has(field.key) ||
+        agentChanges.get(field.key)?.after !== before)
+    )
+      throw new Error('字段已有内容，请在原表单核对后手动覆盖');
+    await revealInvalidFormField(field);
+    guard();
+    const value = await agentInput(field, raw, true, guard);
+    guard();
+    if (snapshot !== currentFormSnapshot())
+      throw new Error('表单内容已变化，停止填写');
+    if (!agentChanges.has(field.key))
+      agentChanges.set(field.key, { before, after: value });
+    updateFormFieldInput(field, value);
+    if (field.type === 'select') handleSelectChange(field, value);
+    agentHighlight.value = 'form:' + field.key;
+    await nextTick();
+    check();
+  }
+  return '表单已准备，未保存。请核对变更并手动保存';
+}
+async function agentAct(args: GenericRecord, check: () => void) {
+  check();
+  const action = args.action;
+  if (
+    agentTaskBusy ||
+    !autoSearchReady.value ||
+    loading.value ||
+    submitting.value ||
+    closeConfirmationOpen ||
+    actionResultOpen.value
+  )
+    throw new Error('请等待加载完成或先关闭当前窗口');
+  if (modalOpen.value) {
+    if (action === 'cancel') {
+      requestFormClose();
+      return modalOpen.value ? '请在页面上确认是否放弃修改' : '表单已关闭';
+    }
+    if (action === 'validate')
+      return validateFormFields()
+        ? '通过当前页面校验，尚未保存'
+        : '校验未通过，请核对页面提示';
+    if (action === 'diff') return '请核对本次辅助填写的变更，尚未保存';
+    if (action === 'fill') return agentFill(args, check);
+    throw new Error('请先处理已打开的表单');
+  }
+  if (action === 'reset') {
+    resetSearch();
+    await nextTick();
+    check();
+    return '已重置查询条件';
+  }
+  if (
+    ['query', 'set', 'refresh', 'nextPage', 'previousPage', 'sort'].includes(
+      action,
+    )
+  ) {
+    if (action === 'sort') {
+      const field = orderedVisibleTableFields.value.find(
+        (f) =>
+          f.key === args.field && publicField(f) && isTableFieldSortable(f),
+      );
+      if (!field || !args.order) throw new Error('请指定可排序的列和方向');
+      copyReactiveRecord<any>(tableSorterState, {
+        field: getTableSortField(field),
+        order: args.order === 'asc' ? 'ascend' : 'descend',
+      });
+      resetCursorPage();
+    } else if (action === 'nextPage' || action === 'previousPage') {
+      const forward = action === 'nextPage';
+      if (cursorMode.value) {
+        if (
+          !moveCrudCursor(
+            activeCursorState.value,
+            forward ? 'next' : 'previous',
+          )
+        )
+          throw new Error('没有更多页面');
+        pagination.current = activeCursorState.value.index + 1;
+      } else {
+        const dest = pagination.current + (forward ? 1 : -1);
+        if (
+          dest < 1 ||
+          dest > Math.ceil(pagination.total / pagination.pageSize)
+        )
+          throw new Error('没有更多页面');
+        pagination.current = dest;
+      }
+    } else if (action !== 'refresh') {
+      await agentQuery(args, check);
+      if (action === 'set') return '已设置查询条件';
+      resetCursorPage();
+    }
+    check();
+    await loadList();
+    check();
+    if (listError.value || loading.value)
+      throw new Error('查询未完成，请检查页面');
+    return '已按当前条件查询';
+  }
+  if (action === 'create') {
+    if (!canCreate.value && !props.config.prepareAgentCreate)
+      throw new Error('无新增权限');
+    if (
+      props.config.prepareAgentCreate
+        ? !props.config.prepareAgentCreate(isListOperationVisible)
+        : !showCreateButton.value
+    )
+      throw new Error('当前页面未开放普通新增');
+    await nextTick();
+    check();
+    if (
+      modalOpen.value ||
+      actionResultOpen.value ||
+      (!props.config.prepareAgentCreate && !showCreateButton.value)
+    )
+      throw new Error('新增入口已变化');
+    await handleCreate();
+    check();
+    if (!modalOpen.value || editingRecord.value)
+      throw new Error('未打开新增表单');
+    return agentFill(args, check);
+  }
+  const rows = agentRows();
+  if (action === 'clearSelection') {
+    agentRowKey.value = undefined;
+    agentMarked.value = [];
+    rowSelection.value?.onChange([], []);
+    return '已取消选择';
+  }
+  if (action === 'selectMultiple') {
+    const indices = String(args.rows || '')
+      .split(',')
+      .map(Number);
+    const records = rows.filter((_, i) => indices.includes(i + 1));
+    if (
+      records.length !== indices.length ||
+      records.some((r) => r[recordKey.value] == null)
+    )
+      throw new Error('请指定当前页可多选的行号');
+    agentRowKey.value = undefined;
+    agentMarked.value = rowSelection.value
+      ? []
+      : records.map((r) => r[recordKey.value]);
+    rowSelection.value?.onChange(
+      records.map((r) => r[recordKey.value]),
+      records,
+    );
+    return '已选择指定记录';
+  }
+  const selected = rows.filter(agentSelected);
+  const record =
+    typeof args.row === 'number'
+      ? rows[args.row - 1]
+      : selected.length === 1
+        ? selected[0]
+        : undefined;
+  if (!record || record[recordKey.value] == null)
+    throw new Error('请指定当前页行号或选中一条记录');
+  if (action === 'detail' && canShowBuiltinDetail(record)) {
+    await handleRetrieve(record);
+    check();
+    if (!actionResultOpen.value) throw new Error('未能打开详情');
+    return '已打开详情';
+  }
+  if (action === 'select' || action === 'locateDelete') {
+    if (action === 'locateDelete' && !canShowBuiltinDelete(record))
+      throw new Error('当前记录不允许删除');
+    agentMarked.value = [];
+    if (rowSelection.value)
+      rowSelection.value.onChange([record[recordKey.value]], [record]);
+    else agentRowKey.value = record[recordKey.value];
+    return action === 'select'
+      ? '已选中记录'
+      : '仅定位目标，请核对后自行点击该行删除并确认，助手未删除数据';
+  }
+  if (action !== 'edit' || !canShowBuiltinEdit(record))
+    throw new Error('当前行操作不可用');
+  const target = record[recordKey.value];
+  const generation = listRequestGeneration;
+  await handleEdit(record);
+  check();
+  if (
+    !modalOpen.value ||
+    generation !== listRequestGeneration ||
+    editingRecord.value?.[recordKey.value] !== target ||
+    !canShowBuiltinEdit(record)
+  )
+    throw new Error('编辑目标已变化');
+  return agentFill(args, check);
+}
+// 本地预览，记录标识和变更明细不进入模型、历史或持久化授权。
+let agentTaskBusy = false;
+async function agentCommit(
+  input: PageWrite,
+  check: () => void,
+  ready?: () => Promise<void>,
+) {
+  if (
+    agentTaskBusy ||
+    submitting.value ||
+    loading.value ||
+    actionResultOpen.value ||
+    focusedJsonFieldKey.value ||
+    !ordinaryResource(props.config.apiBase + ' ' + props.config.title)
+  )
+    throw new Error('请使用原页面的专用授权流程');
+  const save = input.action === 'save';
+  const batch = input.action.startsWith('batch');
+  const deleting = input.action === 'delete' || input.action === 'batchDelete';
+  if (save !== modalOpen.value || closeConfirmationOpen)
+    throw new Error('请先核对当前表单状态');
+  if (
+    !deleting &&
+    (props.config.afterSave ||
+      props.config.transformSubmit ||
+      props.config.finalizeBriefSubmit ||
+      props.config.confirmUpdate ||
+      props.config.complexGroups?.length ||
+      props.config.loadEditRecord ||
+      props.config.prepareCreate)
+  )
+    throw new Error('该表单包含专用提交逻辑，请到原页面保存');
+  const key = recordKey.value;
+  const rows = agentRows();
+  const selected = rows.filter(agentSelected);
+  const targets = save
+    ? [editingRecord.value]
+    : batch
+      ? selected
+      : input.row
+        ? [rows[input.row - 1]]
+        : selected;
+  if (
+    !targets.length ||
+    targets.length > 20 ||
+    (!batch && targets.length !== 1) ||
+    (!save && targets.some((r) => !r || r[key] == null)) ||
+    (batch && selectedRowKeys.value.length > selected.length) ||
+    new Set(targets.map((r) => r?.[key])).size !== targets.length
+  )
+    throw new Error('请选择当前页的明确目标，不支持跨页或重复记录');
+  const create = save && !editingRecord.value;
+  if (!create && targets.some((r) => !r || r[key] == null))
+    throw new Error('记录没有稳定标识');
+  const op = create ? 'create' : deleting ? 'delete' : 'update';
+  if (
+    !props.config.apiService?.[op] ||
+    props.config[create ? 'createPath' : deleting ? 'deletePath' : 'updatePath']
+  )
+    throw new Error('仅支持已登记的标准服务，请在原页面操作');
+  const listVersion = listRequestGeneration;
+  const table = activeListTableStateKey.value;
+  const identity = JSON.stringify([
+    userStore.userInfo,
+    accessStore.accessCodes,
+  ]);
+  const checkpoint = dataAttrAccess.checkpoint();
+  const original = targets.map((t) => JSON.stringify(t));
+  const session = jsonEditSession.value;
+  const snapshot = save ? currentFormSnapshot() : '';
+  const validTarget = (record: GenericRecord | null | undefined) => {
+    if (create) return showCreateButton.value;
+    return (
+      !!record &&
+      (deleting ? canShowBuiltinDelete(record) : canShowBuiltinEdit(record))
+    );
+  };
+  const guard = () => {
+    check();
+    dataAttrAccess.assertCheckpoint(checkpoint);
+    if (
+      listRequestGeneration !== listVersion ||
+      table !== activeListTableStateKey.value ||
+      loading.value ||
+      identity !==
+        JSON.stringify([userStore.userInfo, accessStore.accessCodes]) ||
+      targets.some(
+        (r, i) => JSON.stringify(r) !== original[i] || !validTarget(r),
+      ) ||
+      (batch &&
+        JSON.stringify(
+          agentRows()
+            .filter(agentSelected)
+            .map((r) => r[key]),
+        ) !== JSON.stringify(targets.map((r) => r?.[key]))) ||
+      (save &&
+        (!modalOpen.value ||
+          session !== jsonEditSession.value ||
+          currentFormSnapshot() !== snapshot))
+    )
+      throw new Error('任务、权限或目标已变化，请重新预览');
+  };
+  const display = (v: unknown) =>
+    v == null || v === '' ? '（空）' : String(v);
+  const targetName = (row: GenericRecord | null | undefined) => {
+    if (!row) return '新增记录';
+    const index = rows.findIndex((r) => r[key] === row[key]);
+    const name = orderedVisibleTableFields.value.find(
+      (f) =>
+        ['name', 'title'].includes(f.key) &&
+        !hasTableCellSlot(f.key) &&
+        publicField(f),
+    );
+    return (
+      (index >= 0 ? '第 ' + (index + 1) + ' 行 · ' : '') +
+      String((name && row[name.key]) || '记录') +
+      ' · ' +
+      String(row[key])
+    );
+  };
+  const changes = parseValues({ ...input });
+  const updates = new Map<string, unknown>();
+  let fields: CrudFieldConfig[] = [];
+  if (save) {
+    if (!validateFormFields()) throw new Error('表单校验未通过');
+    fields = visibleFormFields.value.filter(
+      (f) =>
+        submittableFormFields.value.some((v) => v.key === f.key) &&
+        (create
+          ? !isEmptyChoiceValue(formState[f.key])
+          : agentChanges.has(f.key) ||
+            JSON.stringify(editingRecord.value?.[f.key]) !==
+              JSON.stringify(formState[f.key])),
+    );
+    fields = fields.filter(
+      (f) =>
+        !(
+          create &&
+          !canInput(f) &&
+          Object.hasOwn(props.config.defaultFormValues || {}, f.key) &&
+          props.config.defaultFormValues?.[f.key] === formState[f.key]
+        ),
+    );
+    if (
+      !fields.length ||
+      fields.some(
+        (f) =>
+          !agentWritable(f) ||
+          !publicField(f) ||
+          (typeof formState[f.key] === 'object' && formState[f.key] != null) ||
+          ['json', 'code', 'password', 'html', 'file', 'image'].includes(
+            f.type || '',
+          ) ||
+          String(formState[f.key] ?? '').length > 500,
+      )
+    )
+      throw new Error(
+        '表单没有可预览的普通变更，或包含复杂字段，请到原页面核对',
+      );
+    for (const field of fields) updates.set(field.key, formState[field.key]);
+  } else if (!deleting) {
+    if (!changes.size) throw new Error('请提供批量修改内容');
+    for (const [name, value] of changes) {
+      const f = orderedVisibleTableFields.value.find(
+        (item) => item.key === name,
+      );
+      if (
+        !f ||
+        hasTableCellSlot(f.key) ||
+        hasFormFieldSlot(f) ||
+        !canInput(f) ||
+        f.form === false ||
+        f.formEdit === false ||
+        f.formVisibleWhen ||
+        f.loadOptions ||
+        f.multiple ||
+        ![
+          'text',
+          'textarea',
+          'number',
+          'date',
+          'datetime',
+          'switch',
+          'select',
+        ].includes(f.type || 'text') ||
+        !dataAttrAccess.allowed('update', 'input', f) ||
+        getPageDisplayField('edit', name).hidden ||
+        targets.some((r) => !r || !Object.hasOwn(r, name)) ||
+        value == null
+      )
+        throw new Error('批量修改仅支持列表和编辑表单中均可用的普通字段');
+      fields.push(f);
+      updates.set(name, convert(f, value, f.options));
+    }
+  }
+  const previews = targets.map((row) =>
+    [
+      targetName(row),
+      ...fields.map(
+        (f) =>
+          f.label +
+          '：' +
+          (create ? '' : display(row?.[f.key]) + ' → ') +
+          display(updates.get(f.key)),
+      ),
+    ].join('\n'),
+  );
+  agentTaskBusy = true;
+  let attempted = false;
+  try {
+    const report = await runApprovedTask({
+      title:
+        props.config.title +
+        ' · ' +
+        (create ? '新增' : deleting ? '删除' : '修改') +
+        ' ' +
+        targets.length +
+        ' 条',
+      previews,
+      guard,
+      deletion: deleting ? { text: props.config.deleteConfirmText } : undefined,
+      async apply(index, attempt) {
+        const record = targets[index];
+        if (
+          submitting.value ||
+          actionResultOpen.value ||
+          (!save && modalOpen.value)
+        )
+          return false;
+        if (deleting && record) {
+          attempt.verify = () => {
+            guard();
+            if (modalOpen.value) throw new Error('页面已变化');
+          };
+          try {
+            return !!(await handleDelete(record, attempt));
+          } finally {
+            attempted ||= attempt.attempted;
+          }
+        }
+        if (batch && record) {
+          await handleEdit(record);
+          guard();
+          if (!modalOpen.value || editingRecord.value?.[key] !== record[key])
+            return false;
+          await agentFill({ ...input, action: 'edit' }, guard);
+        }
+        const activeSession = jsonEditSession.value;
+        const approved = currentFormSnapshot();
+        attempt.verify = (payload) => {
+          guard();
+          if (
+            activeSession !== jsonEditSession.value ||
+            !modalOpen.value ||
+            approved !== currentFormSnapshot() ||
+            (!create &&
+              (payload[key] !== record?.[key] ||
+                editingRecord.value?.[key] !== record?.[key])) ||
+            fields.some(
+              (f) =>
+                !visibleFormFields.value.some(
+                  (item) => item.key === f.key && agentWritable(item),
+                ) || payload[f.key] !== updates.get(f.key),
+            )
+          )
+            throw new Error('实际提交与预览不符');
+        };
+        try {
+          return !!(await handleSubmit(attempt));
+        } finally {
+          attempted ||= attempt.attempted;
+        }
+      },
+    });
+    if (attempted) {
+      try {
+        // 写操作可能更新授权版本。只等待会话自身的刷新，决不重试写入。
+        await ready?.();
+        await nextTick();
+        check();
+        await loadList();
+        await ready?.();
+        await nextTick();
+        check();
+        if (listError.value) throw new Error();
+      } catch {
+        return report + ' 列表或权限已变化，请在原页面刷新核对，勿重复提交。';
+      }
+    }
+    return report;
+  } finally {
+    agentTaskBusy = false;
+  }
+}
+
 const detachAgentPage = props.embedded
   ? undefined
   : registerPage(pageEntryPath, props.config.apiBase, {
+      title: props.config.title,
       active: () =>
         !props.embedded &&
         pageActive.value &&
-        route.path === pageEntryPath &&
+        (route.matched?.at(-1)?.aliasOf?.path || route.path) ===
+          pageEntryPath &&
         canQuery.value,
-      context() {
-        const keys = orderedVisibleTableFields.value
-          .map((f) => f.key)
-          .filter((k) => ['name', 'shortName', 'enable', 'status'].includes(k));
-        const filter = searchFields.value.find((f) => f.key === 'containsName');
-        return {
-          containsName:
-            filter && typeof searchState.containsName === 'string'
-              ? searchState.containsName.slice(0, 100)
-              : undefined,
-          loading: loading.value,
-          count: visibleDataSource.value.length,
-          rows: visibleDataSource.value
-            .slice(0, 20)
-            .map((record: GenericRecord, index: number) => ({
-              row: index + 1,
-              selected:
-                !!agentRowClass(record) ||
-                selectedRowKeys.value.includes(record[recordKey.value]),
-              ...Object.fromEntries(
-                keys.flatMap((key) => {
-                  const value = record[key];
-                  return ['string', 'boolean', 'number'].includes(typeof value)
-                    ? [[key, String(value).slice(0, 100)]]
-                    : [];
-                }),
-              ),
-            })),
-        };
-      },
-      async act(args, check) {
-        check();
-        if (loading.value || modalOpen.value || actionResultOpen.value)
-          throw new Error('请等待加载完成或先关闭当前表单');
-        const { action, name, row } = args;
-        if (action === 'query') {
-          if (name !== undefined) {
-            const field = searchFields.value.find(
-              (f) => f.key === 'containsName',
-            );
-            if (!field || isSearchFieldInteractionDisabled(field))
-              throw new Error('当前名称条件不可用');
-            searchState.containsName = name;
-          }
-          clearSingleTextQueryAutoSearchTimer();
-          resetCursorPage();
-          await loadList();
-          check();
-          if (listError.value || loading.value)
-            throw new Error('查询未完成，请检查页面');
-          return '已按当前条件查询';
-        }
-        if (action === 'create') {
-          if (!props.config.prepareAgentCreate?.(isListOperationVisible))
-            throw new Error('普通新增不可用');
-          await nextTick();
-          check();
-          if (modalOpen.value || actionResultOpen.value)
-            throw new Error('已有其他窗口打开');
-          await handleCreate();
-        } else {
-          const rows: GenericRecord[] = visibleDataSource.value.slice(0, 20);
-          const selected = rows.filter(
-            (r) =>
-              agentRowClass(r) ||
-              selectedRowKeys.value.includes(r[recordKey.value]),
-          );
-          const record =
-            typeof row === 'number'
-              ? rows[row - 1]
-              : selected.length === 1
-                ? selected[0]
-                : undefined;
-          if (!record || record[recordKey.value] == null)
-            throw new Error('请指定当前页行号或选中一条记录');
-          if (action === 'detail' && canShowBuiltinDetail(record)) {
-            await handleRetrieve(record);
-            return '已打开详情';
-          }
-          if (action === 'select' || action === 'locateDelete') {
-            if (action === 'locateDelete' && !canShowBuiltinDelete(record))
-              throw new Error('当前记录不允许删除');
-            if (rowSelection.value)
-              rowSelection.value.onChange([record[recordKey.value]], [record]);
-            else agentRowKey.value = record[recordKey.value];
-            return action === 'select'
-              ? '已选中记录'
-              : '仅定位目标，请核对后自行点击该行删除并确认，助手未删除数据';
-          }
-          if (action !== 'edit' || !canShowBuiltinEdit(record))
-            throw new Error('当前行操作不可用');
-          const target = record[recordKey.value];
-          await handleEdit(record);
-          if (editingRecord.value?.[recordKey.value] !== target)
-            throw new Error('编辑目标已变化');
-        }
-        check();
-        if (!modalOpen.value || (action === 'create' && editingRecord.value))
-          throw new Error('表单未能打开');
-        const fields = ['name', 'shortName'].filter(
-          (key) => args[key] !== undefined,
-        );
-        for (const key of fields) {
-          const field = visibleFormFields.value.find((f) => f.key === key);
-          if (!field || isFormFieldInteractionDisabled(field))
-            throw new Error('表单字段不可填写，请手动核对');
-        }
-        for (const key of fields) formState[key] = args[key];
-        return '已打开表单，尚未保存。请核对内容并补齐必填项后手动保存';
-      },
+      ready: () => autoSearchReady.value && !loading.value,
+      revision: agentRevision,
+      context: agentContext,
+      act: agentAct,
+      commit: agentCommit,
     });
 if (detachAgentPage) onUnmounted(detachAgentPage);
 onUnmounted(() => {
@@ -9092,6 +9849,7 @@ watch(
             <Form.Item
               v-for="item in visibleSearchFieldItems"
               :key="item.key"
+              :class="{ 'agent-field-focus': agentHighlight === 'query:' + item.key }"
               :label="getSearchFieldLabel(item)"
               class="mb-0 min-w-0"
               :style="getSearchItemStyle(item)"
@@ -9206,6 +9964,7 @@ watch(
                   item.field.type === 'org-tree-select' ||
                   item.field.type === 'user-tree-select'
                 "
+                :ref="(instance) => bindAgentSelector('query:' + item.field.key, instance)"
                 :key="`${item.field.key}:${queryTenantId(item.field) || ''}`"
                 :model-value="
                   getInteractionModelValue(
@@ -9545,10 +10304,7 @@ watch(
           <Space class="ml-auto">
             <Tooltip
               v-if="
-                config.allowExport !== false &&
-                !cursorMode &&
-                canQuery &&
-                isListOperationVisible('tool:export')
+                canExportPage
               "
               title="导出"
             >
@@ -10229,6 +10985,8 @@ watch(
 
     <CrudExportPanel
       v-model:open="exportModalOpen"
+      :can-list-templates="mayUseTemplate('list')"
+      :can-save-templates="mayUseTemplate('create')"
       :all-fields-selected="allExportFieldsSelected"
       :confirm-loading="exporting"
       :field-aliases="exportFieldAliases"
@@ -10547,6 +11305,7 @@ watch(
                         ? briefPlan.selectedKeys.has(field.key)
                         : quickFillPlan.requiredKeys.has(field.key))
                     "
+                    :data-agent-focus="agentHighlight === 'form:' + field.key"
                     :data-crud-form-field="field.key"
                     :label="getFormFieldLabel(field)"
                     :required="
@@ -10634,6 +11393,7 @@ watch(
                         field.type === 'org-tree-select' ||
                         field.type === 'user-tree-select'
                       "
+                      :ref="(instance) => bindAgentSelector('form:' + field.key, instance)"
                       :key="`${field.key}:${formTenantId(field) || ''}`"
                       :model-value="
                         getInteractionModelValue(
@@ -12000,6 +12760,11 @@ html .ant-modal-wrap.crud-content-shell .ant-modal-body { flex:1 1 auto; min-hei
 </style>
 
 <style scoped>
+.agent-field-focus, [data-agent-focus="true"] {
+  outline: 0.125rem solid hsl(var(--primary) / 65%);
+  outline-offset: 0.125rem;
+  border-radius: 0.25rem;
+}
 .vben-crud-table :deep(.agent-selected-row > td) {
   background: hsl(var(--primary) / 12%);
   box-shadow: inset 0 -0.125rem hsl(var(--primary));

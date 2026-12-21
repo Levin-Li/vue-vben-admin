@@ -1053,7 +1053,11 @@ function handleSearch(value: string) {
   }
 }
 
-async function searchUsers(keyword: string, generation: number) {
+async function searchUsers(
+  keyword: string,
+  generation: number,
+  guard?: () => void,
+) {
   try {
     if (!hasLoadedOrgTree.value) await loadOrgTree();
     if (generation !== searchGeneration) return;
@@ -1061,7 +1065,10 @@ async function searchUsers(keyword: string, generation: number) {
     const orgs = flattenUserOrgTreeNodes(orgTreeData.value).filter(
       (node) => node.kind === 'org' && node.canLoadUsers,
     );
+    if (guard && orgs.length > 30)
+      throw new Error('组织过多，请先缩小范围或手动选择');
     for (const org of orgs) {
+      guard?.();
       const users = await props.userSearchApi!({ orgId: org.id, keyword });
       if (generation !== searchGeneration) return;
       results.set(
@@ -1080,16 +1087,57 @@ async function searchUsers(keyword: string, generation: number) {
           ),
       );
     }
+    guard?.();
+    if (generation !== searchGeneration) return;
     searchUsersByOrg.value = results;
     treeExpandedKeys.value = getSearchExpandedKeys(
       displayTreeData.value,
       keyword,
     );
   } catch (error) {
+    if (guard) throw new Error('候选加载未完成，请手动选择');
     if (generation === searchGeneration) notifyApiErrorOnce(error);
   }
 }
 
+// 仅在当前选择器的授权候选中按名称解析。禁止把用户输入当作 ID。
+async function resolveVisibleNames(names: string[], check: () => void) {
+  if (props.disabled || (!effectiveMultiple.value && names.length !== 1))
+    throw new Error('选择器当前不可用');
+  const generation = ++searchGeneration;
+  clearTimeout(searchTimer);
+  if (!hasLoadedOrgTree.value) await loadOrgTree();
+  const ids = [];
+  for (const name of names) {
+    check();
+    if (allowSelectUserByMode.value && props.userSearchApi)
+      await searchUsers(name, generation, check);
+    check();
+    if (props.disabled || generation !== searchGeneration)
+      throw new Error('候选已变化');
+    const candidates = [
+      ...flattenUserOrgTreeNodes(orgTreeData.value),
+      ...[...searchUsersByOrg.value.values()].flat(),
+    ];
+    const matches = new Map(
+      candidates
+        .filter(
+          (node) =>
+            node.selectable &&
+            !node.disabled &&
+            props.selectableTypes.includes(node.kind) &&
+            (node.name === name || node.title === name),
+        )
+        .map((node) => [node.key, node]),
+    );
+    if (matches.size !== 1) throw new Error('候选缺失或重名，请在选择器中核对');
+    const node = [...matches.values()][0]!;
+    rememberSelectedRecord(toRecord(node));
+    ids.push(node.id);
+  }
+  return effectiveMultiple.value ? ids : ids[0];
+}
+defineExpose({ resolveVisibleNames });
 function filterTreeNode(input: string, node: Record<string, any>) {
   return matchesPinyinFuzzySearch(input, String(node.title || ''));
 }
