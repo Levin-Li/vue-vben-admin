@@ -12,6 +12,9 @@ export type SettingEditorKind =
   | 'video-url';
 
 export interface TenantSettingItem {
+  orgId?: null | string;
+  ownerId?: null | string;
+  tenantId?: null | string;
   categoryName?: null | string;
   code?: null | string;
   editable?: boolean;

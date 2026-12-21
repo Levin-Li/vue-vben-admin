@@ -5,7 +5,7 @@ import { OAK_BASE_API_MODULE } from './_module';
 @Service({
   basePath: '/UserPersonalSetting',
   controllerClass: 'com.levin.oak.base.controller.BizUserPersonalSettingController',
-  description: '仅维护当前登录用户的个性化设置',
+  description: '读取个人与可见公有设置，按授权范围维护',
   title: '用户个性化设置',
   type: '系统数据-用户个性化设置',
 })

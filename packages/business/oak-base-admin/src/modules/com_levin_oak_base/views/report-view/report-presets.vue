@@ -54,7 +54,7 @@ async function read() {
   const settings = await service();
   if (!active) return;
   const result = (await settings.list(
-    { code: props.code, categoryName: category, pageIndex: 1, pageSize: 2 },
+    { personalOnly: true, code: props.code, categoryName: category, pageIndex: 1, pageSize: 2 },
     { __silentError: true },
   )) as {
     items?: {

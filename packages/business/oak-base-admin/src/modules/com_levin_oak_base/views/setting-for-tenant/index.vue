@@ -22,6 +22,7 @@ import {
   Tooltip,
 } from 'ant-design-vue';
 
+import { scopeFor, scopeNames } from '../../api/setting-scope';
 import { settingService } from '../../api/setting-service';
 import SettingValueContentField from '../setting-value-content-field.vue';
 import { loadSettingListWithRetry } from './load-setting-list';
@@ -385,6 +386,7 @@ onMounted(() => {
                         </Tooltip>
                       </div>
                       <div class="tenant-setting-item-tags">
+                        <Tag v-if="service">{{ scopeNames[scopeFor(item)] }}</Tag>
                         <Tag
                           v-if="item.valueType"
                           class="tenant-setting-type-tag"

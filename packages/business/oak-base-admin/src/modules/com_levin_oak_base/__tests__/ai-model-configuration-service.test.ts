@@ -1,22 +1,112 @@
 import { beforeEach, expect, it, vi } from 'vitest';
+import {
+  aiModelConfigurationService as service,
+  providerDirectory,
+} from '../api/ai-model-configuration-service';
 
-import { aiModelConfigurationService } from '../api/ai-model-configuration-service';
-
-const post = vi.hoisted(() => vi.fn());
-vi.mock('../api/_module', () => ({ oakBasePost: post }));
-beforeEach(() => post.mockReset());
-it('仅使用本人加密接口，不发送身份或范围', async () => {
-  post.mockResolvedValue({ settings: [], version: 3 });
-  await aiModelConfigurationService.list();
-  await aiModelConfigurationService.remove('web-1', 3);
-  expect(post).toHaveBeenCalledWith(
-    '/UserPersonalSetting/webAgentConfig',
-    { operation: 'list' },
+const settings = vi.hoisted(() => ({
+  list: vi.fn(),
+  retrieve: vi.fn(),
+  create: vi.fn(),
+  update: vi.fn(),
+}));
+vi.mock('../api/user-personal-setting-service', () => ({
+  userPersonalSettingService: settings,
+}));
+function row(id: string, actor: object) {
+  const item = {
+    configId: id,
+    name: id,
+    baseUrl: 'https://example.test',
+    enabled: true,
+    providerCode: 'openai',
+    timeoutSeconds: 10,
+    models: { test: 'model' },
+    defaultModel: 'test',
+  };
+  return {
+    id,
+    ...actor,
+    optimisticLock: 2,
+    valueContent: JSON.stringify({
+      version: 3,
+      defaultConfigId: id,
+      configs: { [id]: item },
+    }),
+  };
+}
+const items = [
+  row('my', { ownerId: 'user' }),
+  row('org', { orgId: 'o' }),
+  row('tenant', { tenantId: 't' }),
+  row('platform', {}),
+];
+beforeEach(() => {
+  vi.clearAllMocks();
+  settings.list.mockResolvedValue({
+    items,
+    writableScopes: ['PERSONAL'],
+    publicScope: 'PERSONAL',
+  });
+});
+it('按编码取四级目录，个人优先，详情只取所选模型', async () => {
+  const data = await service.list();
+  expect(settings.list).toHaveBeenCalledWith(
+    { code: 'web-agent.model-config', pageIndex: 1, pageSize: 4 },
     expect.objectContaining({ __sensitiveResponse: true }),
   );
-  expect(post).toHaveBeenLastCalledWith(
-    '/UserPersonalSetting/webAgentConfig',
-    { operation: 'delete', configId: 'web-1', expectedVersion: 3 },
+  expect(data.defaultConfigId).toBe('my');
+  expect(data.settings.map((i) => i.scope)).toEqual([
+    'PERSONAL',
+    'ORGANIZATION',
+    'TENANT',
+    'PLATFORM',
+  ]);
+  expect(settings.retrieve).not.toHaveBeenCalled();
+  const doc = JSON.parse(items[1]!.valueContent);
+  doc.configs.org.apiKey = 'fixture';
+  settings.retrieve.mockResolvedValue({
+    id: 'org',
+    valueContent: JSON.stringify(doc),
+  });
+  const directory = await providerDirectory(undefined, true, 'org');
+  expect(settings.retrieve).toHaveBeenCalledWith(
+    { id: 'org', configId: 'org' },
     expect.objectContaining({ __sensitiveResponse: true }),
   );
+  expect(directory.map((item) => item.apiKey)).toEqual([
+    undefined,
+    'fixture',
+    undefined,
+    undefined,
+  ]);
+});
+it('只更新本人文档，保留版本校验，禁止改写上层公有配置', async () => {
+  const data = await service.list();
+  await expect(service.change(data, 'TENANT', 'tenant')).rejects.toThrow(
+    '无权',
+  );
+  await service.change(data, 'PERSONAL', 'my');
+  const [payload] = settings.update.mock.calls[0]!;
+  expect(payload).toMatchObject({ id: 'my', optimisticLock: 2 });
+  expect(JSON.parse(payload.valueContent)).toEqual({ configs: {}, version: 3 });
+});
+it('无配置时根据服务端可写范围创建，不提交身份字段', async () => {
+  settings.list.mockResolvedValue({
+    items: [],
+    writableScopes: ['TENANT'],
+    publicScope: 'TENANT',
+  });
+  const data = await service.list();
+  await service.change(data, 'TENANT', {
+    ...JSON.parse(items[0]!.valueContent).configs.my,
+    configId: undefined,
+    makeDefault: true,
+    apiKey: 'fixture',
+  });
+  const [payload, opts] = settings.create.mock.calls[0]!;
+  expect(opts.params).toBeUndefined();
+  expect(payload.privateOwned).toBe(false);
+  expect(payload).not.toHaveProperty('ownerId');
+  expect(JSON.parse(payload.valueContent).defaultConfigId).toBe('new');
 });

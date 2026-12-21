@@ -134,7 +134,7 @@ const canChat = computed(() =>
   local.value
     ? ready.value && !connecting.value
     : !providersLoading.value &&
-      availableProviders.value.length > 0 &&
+      !!webChoice.value &&
       !providerUnavailable.value,
 );
 const followConnection = ref(true);
@@ -239,6 +239,28 @@ function chooseModel(key: string) {
   modelSearch.value = '';
   modelOpen.value = false;
 }
+const directoryFailed = ref(false);
+const hasModels = computed(() =>
+  groups.value.some((group) => group.options.some((item) => item.choice)),
+);
+const modelWarning = computed(() => {
+  if (providersLoading.value || local.value) return '';
+  if (directoryFailed.value) return '模型加载失败，请重试';
+  if (!hasModels.value) return '暂无可用模型，请先配置模型';
+  if (providerUnavailable.value)
+    return '所选模型在当前范围不可用，请重新选择模型';
+  return webChoice.value ? '' : '尚未选择模型，请先选择模型';
+});
+function handleModelWarning() {
+  if (directoryFailed.value) return refreshProviders();
+  if (!hasModels.value && configurationComponent) {
+    if (popupBody.value) floating();
+    settingsOpen.value = true;
+  } else {
+    modelSearch.value = '';
+    modelOpen.value = true;
+  }
+}
 const providerStatus = ref('');
 const providersLoading = ref(false);
 const busy = ref(false);
@@ -279,7 +301,7 @@ const modelLabel = computed(() => {
       ? selected.value?.label || '本机 Codex'
       : '本机 Codex · ' + latestStatus.value;
   const group = groups.value.find((g) => g.provider === providerCode.value);
-  if (!group) return availableProviders.value.length ? '系统默认' : '选择模型';
+  if (!group) return '选择模型';
   const choice = webChoice.value;
   return choice
     ? group.label +
@@ -412,6 +434,7 @@ function clearConversation() {
 async function refreshProviders() {
   const identity = activeContextKey();
   const version = ++directoryVersion;
+  directoryFailed.value = false;
   providersLoading.value = true;
   providerStatus.value = '正在读取可用模型…';
   try {
@@ -435,6 +458,7 @@ async function refreshProviders() {
   } catch {
     if (identity !== activeContextKey() || version !== directoryVersion) return;
     availableProviders.value = [];
+    directoryFailed.value = true;
     providerStatus.value = '网页直连配置查询失败，请重新打开AI助手后重试';
   } finally {
     if (identity === activeContextKey() && version === directoryVersion)
@@ -593,11 +617,19 @@ async function send() {
         // 发出请求前即锁定为不确定态；异常可能发生在提交前或提交后，均禁止自动重发。
         if (pending.confirmRemoval) {
           const approved = await pending.confirmRemoval();
-          if (signal.aborted || currentTurn !== turnSequence || startingIdentity !== activeContextKey()) return;
+          if (
+            signal.aborted ||
+            currentTurn !== turnSequence ||
+            startingIdentity !== activeContextKey()
+          )
+            return;
           if (!approved) {
             pendingWrite.value = undefined;
             continuation.value = undefined;
-            messages.value.push({role:'Assistant',content:'已取消移除，没有提交变更。'});
+            messages.value.push({
+              role: 'Assistant',
+              content: '已取消移除，没有提交变更。',
+            });
             return;
           }
         }
@@ -626,7 +658,9 @@ async function send() {
               status: 'completed',
               source: pending.source,
             });
-          const resume = pending.finishAfterVerification ? undefined : continuation.value;
+          const resume = pending.finishAfterVerification
+            ? undefined
+            : continuation.value;
           continuation.value = undefined;
           if (resume && !signal.aborted) {
             acceptResult(
@@ -1130,7 +1164,7 @@ async function send() {
             </button>
           </div>
           <div
-            v-if="providerUnavailable && !providersLoading"
+            v-if="local && providerUnavailable && !providersLoading"
             class="session-tools"
             role="alert"
           >
@@ -1151,6 +1185,15 @@ async function send() {
               ><IconifyIcon
                 :icon="modelOpen ? 'lucide:chevron-down' : 'lucide:chevron-up'"
               />
+            </button>
+            <button
+              v-if="modelWarning"
+              type="button"
+              class="model-warning"
+              aria-live="polite"
+              @click="handleModelWarning"
+            >
+              {{ modelWarning }}
             </button>
             <small v-if="syncing">同步中</small>
             <Tooltip v-if="configurationComponent" title="模型配置">
@@ -1208,7 +1251,7 @@ async function send() {
                 <option v-if="providerUnavailable" :value="choiceKey" disabled>
                   {{ modelLabel }}
                 </option>
-                <option v-if="!modelSearch.trim()" value="">系统默认</option>
+                <option v-if="!modelSearch.trim()" value="">请选择模型</option>
                 <optgroup
                   v-for="group in matches"
                   :key="group.provider"
@@ -1893,6 +1936,13 @@ async function send() {
   gap: 0.375rem;
   min-width: 0;
   padding: 0 0.375rem;
+  margin-right: auto;
+}
+.model-bar .model-warning {
+  color: hsl(var(--destructive));
+  height: auto;
+  white-space: normal;
+  text-align: left;
   margin-right: auto;
 }
 .model-trigger small {
