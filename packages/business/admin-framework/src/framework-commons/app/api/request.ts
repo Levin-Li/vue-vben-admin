@@ -139,7 +139,7 @@ function responseHeader(headers: any, name: string) {
   return headers?.[name] || headers?.[name.toLowerCase()];
 }
 
-async function sha256(bytes: Uint8Array) {
+async function sha256(bytes: Uint8Array<ArrayBuffer>) {
   return new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
 }
 
@@ -212,7 +212,7 @@ function isAnonymousCryptoContext(config: any) {
   );
 }
 
-async function hmacSha256(keyBytes: Uint8Array, content: string) {
+async function hmacSha256(keyBytes: Uint8Array<ArrayBuffer>, content: string) {
   const key = await crypto.subtle.importKey(
     'raw',
     keyBytes,
@@ -707,14 +707,19 @@ function createRequestClient(baseURL: string, options?: RequestClientOptions) {
         currentGlobalDomainIds.value,
         globalDomainContextMultiple.value,
       );
-      const context = config.__globalUserOrgContext;
+      // 组织范围是框架自定义请求选项，继续逐个校验来源标识。
+      const scoped: typeof config & {
+        __skipGlobalUserOrgContext?: boolean;
+        __globalUserOrgContext?: { tenantId?:unknown;orgIds?:unknown;ownerIds?:unknown };
+      } = config;
+      const context = scoped.__globalUserOrgContext;
       const hasExplicitContext =
         context &&
         typeof context === 'object' &&
         ['tenantId', 'orgIds', 'ownerIds'].some((key) =>
           Object.hasOwn(context, key),
         );
-      if (!config.__skipGlobalUserOrgContext && hasExplicitContext) {
+      if (!scoped.__skipGlobalUserOrgContext && hasExplicitContext) {
         // 显式范围不继承顶部租户、组织或用户；服务端必须逐项授权。
         if (context.tenantId !== undefined) {
           config.headers['X-Oak-Tenant-Id'] = explicitContextIds([
@@ -732,7 +737,7 @@ function createRequestClient(baseURL: string, options?: RequestClientOptions) {
             config.headers['X-Oak-Owner-Id-List'] = ownerIds.join(',');
         }
       } else if (
-        !config.__skipGlobalUserOrgContext &&
+        !scoped.__skipGlobalUserOrgContext &&
         isGlobalUserOrgContextEnabled()
       ) {
         if (currentGlobalTenantId.value) {

@@ -214,3 +214,20 @@ describe('隔离体验的示例数据集', () => {
       demoEnumChoices(page, catalog))).toEqual({ state: 'PENDING' });
   });
 });
+
+// 本地示例不具备真实数据库窗口和公式编译器，禁止将未知统计错误地当成最大值。
+it('复杂公式和分析需要真实数据预览',()=>{
+ const page=design();
+ const item=page.datasets[0]!.fields[1]!;
+ item.aggregation='CALC';
+ expect(()=>queryDemoDataset(page,catalog,'first',{})).toThrow('真实');
+ item.aggregation='SUM';item.analysis={kind:'RANK'};
+ expect(()=>queryDemoDataset(page,catalog,'first',{})).toThrow('真实');
+});
+
+// 同一组织出现多次只计一次。
+it('示例数据按组织去重计数',()=>{
+ const page=design();
+ page.datasets[0]!.fields=[{name:'orgId',source:'sales',aggregation:'UNIQUE'}];
+ expect(queryDemoDataset(page,catalog,'first',{}).rows).toEqual([[2]]);
+});

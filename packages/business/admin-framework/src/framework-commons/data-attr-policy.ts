@@ -296,7 +296,7 @@ export async function materializeDataAttrTypeShard(
       ...policy.requestRoots.map((root) => root.nodeId),
       ...policy.viewRoots.request,
       ...policy.viewRoots.response,
-    ].filter(Boolean);
+    ].filter((value): value is string => Boolean(value));
     const visited = new Set<string>();
     while (pending.length > 0) {
       const batch = [...new Set(pending.splice(0))].filter(
@@ -313,7 +313,7 @@ export async function materializeDataAttrTypeShard(
             node.valueNodeId,
             node.selectorNodeId,
             ...(node.fields || []).map((field) => field.nodeId),
-          ].filter(Boolean),
+          ].filter((value): value is string => Boolean(value)),
         );
       });
     }
@@ -408,7 +408,7 @@ export function registerDataAttrStaticIndex(
     lazyLoaders.set(key, value),
   );
   RbacPermissionMatchUtils.registerApiOperations(
-    index.policies.map((entry) => entry.operation).filter(Boolean),
+    index.policies.map((entry) => entry.operation).filter((value): value is string => Boolean(value)),
   );
   enabled = true;
   staticMode = true;
@@ -591,7 +591,7 @@ export function registerDataAttrStaticContract(
       staticPolicyOrder.set(policy.id, nextStaticPolicyOrder++);
   });
   RbacPermissionMatchUtils.registerApiOperations(
-    definitions.map((policy) => policy.operation).filter(Boolean),
+    definitions.map((policy) => policy.operation).filter((value): value is string => Boolean(value)),
   );
   enabled = true;
   staticMode = true;

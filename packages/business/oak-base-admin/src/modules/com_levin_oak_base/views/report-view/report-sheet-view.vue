@@ -2,25 +2,37 @@
 import { computed } from 'vue';
 import {
   sheetError,
+  crossRegion,
+  regionValues,
   sheetValues,
   type Sheet,
 } from '../report-center/report-sheet';
 const props = defineProps<{
   sheet: Sheet;
+  partial?: boolean;
   fields: string[];
   rows: unknown[][];
 }>();
-const error = computed(() => sheetError(props.sheet, props.fields));
+const error = computed(() =>
+  props.partial && crossRegion(props.sheet)
+    ? '跨区域引用需要完整结果，请缩小筛选范围或增大每页条数'
+    : sheetError(props.sheet, props.fields),
+);
 // 一次只绘制有界区域，避免大数据量产生过多 DOM 节点。
 const capacity = computed(() =>
   Math.max(1, Math.floor(4096 / Math.max(1, props.sheet.flat().length))),
+);
+const regions = computed(() =>
+  regionValues(props.sheet, props.fields, props.rows),
 );
 const areas = computed(() =>
   error.value
     ? []
     : props.rows
         .slice(0, capacity.value)
-        .map((row) => sheetValues(props.sheet, props.fields, row)),
+        .map((row) =>
+          sheetValues(props.sheet, props.fields, row, regions.value),
+        ),
 );
 </script>
 <template>

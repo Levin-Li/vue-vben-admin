@@ -1,0 +1,1604 @@
+[
+  {
+    "object": "ReportParameter",
+    "key": "choices",
+    "type": "Array<{ label: string; value: string }>",
+    "optional": true
+  },
+  {
+    "object": "ReportParameter",
+    "key": "defaultContext",
+    "type": "ReportTextContext | 'CURRENT_ORG_ID'",
+    "optional": true
+  },
+  {
+    "object": "ReportParameter",
+    "key": "defaultValue",
+    "type": "string",
+    "optional": true
+  },
+  {
+    "object": "ReportParameter",
+    "key": "key",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "ReportParameter",
+    "key": "required",
+    "type": "boolean",
+    "optional": false
+  },
+  {
+    "object": "ReportParameter",
+    "key": "requiredForAll",
+    "type": "boolean",
+    "optional": false
+  },
+  {
+    "object": "ReportParameter",
+    "key": "title",
+    "type": "string",
+    "optional": true
+  },
+  {
+    "object": "ReportParameter",
+    "key": "owner",
+    "type": "string",
+    "optional": true
+  },
+  {
+    "object": "ReportParameter",
+    "key": "type",
+    "type": "ReportParameterType",
+    "optional": false
+  },
+  {
+    "object": "ReportCaseResult",
+    "key": "mode",
+    "type": "'FIELD' | 'VALUE' | 'NULL'",
+    "optional": false
+  },
+  {
+    "object": "ReportCaseResult",
+    "key": "value",
+    "type": "string",
+    "optional": true
+  },
+  {
+    "object": "ReportFormula",
+    "key": "op",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "ReportFormula",
+    "key": "args",
+    "type": "ReportFormula[]",
+    "optional": true
+  },
+  {
+    "object": "ReportFormula",
+    "key": "name",
+    "type": "string",
+    "optional": true
+  },
+  {
+    "object": "ReportFormula",
+    "key": "value",
+    "type": "string",
+    "optional": true
+  },
+  {
+    "object": "ReportAnalysis",
+    "key": "kind",
+    "type": "'YOY'|'PREVIOUS'|'RUNNING'|'SHARE'|'RANK'|'DENSE_RANK'|'ROW_NUMBER'|'MOVING_SUM'|'RUNNING_SHARE'|'MOVING_AVG'|'LAG'|'LEAD'|'TOP_N'|'ABC'|'PERCENTILE'|'VARIANCE'|'STDDEV'|'GROUP_TOTAL'|'FILL_ZERO'|'CLOSING_BALANCE'",
+    "optional": false
+  },
+  {
+    "object": "ReportAnalysis",
+    "key": "mode",
+    "type": "'VALUE'|'DIFF'|'GROWTH'",
+    "optional": true
+  },
+  {
+    "object": "ReportAnalysis",
+    "key": "direction",
+    "type": "'ASC'|'DESC'",
+    "optional": true
+  },
+  {
+    "object": "ReportAnalysis",
+    "key": "orderId",
+    "type": "string",
+    "optional": true
+  },
+  {
+    "object": "ReportAnalysis",
+    "key": "partitionIds",
+    "type": "string[]",
+    "optional": true
+  },
+  {
+    "object": "ReportAnalysis",
+    "key": "span",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "ReportDatasetField",
+    "key": "analysis",
+    "type": "ReportAnalysis",
+    "optional": true
+  },
+  {
+    "object": "ReportDatasetField",
+    "key": "via",
+    "type": "string",
+    "optional": true
+  },
+  {
+    "object": "ReportDatasetField",
+    "key": "reduce",
+    "type": "'COUNT'|'UNIQUE'|'SUM'|'AVG'|'MIN'|'MAX'",
+    "optional": true
+  },
+  {
+    "object": "ReportDatasetField",
+    "key": "formula",
+    "type": "ReportFormula",
+    "optional": true
+  },
+  {
+    "object": "ReportDatasetField",
+    "key": "formulaType",
+    "type": "'DECIMAL' | 'STRING'",
+    "optional": true
+  },
+  {
+    "object": "ReportDatasetField",
+    "key": "coalesce",
+    "type": "string[]",
+    "optional": true
+  },
+  {
+    "object": "ReportDatasetField",
+    "key": "branches",
+    "type": "{ match: 'ALL' | 'ANY'; conditions: ReportDatasetFilter[]; result: ReportCaseResult }[]",
+    "optional": true
+  },
+  {
+    "object": "ReportDatasetField",
+    "key": "otherwise",
+    "type": "ReportCaseResult",
+    "optional": true
+  },
+  {
+    "object": "ReportDatasetField",
+    "key": "fieldId",
+    "type": "string",
+    "optional": true
+  },
+  {
+    "object": "ReportDatasetField",
+    "key": "aggregation",
+    "type": "'CALC' | 'UNIQUE' | 'AVG' | 'COUNT' | 'MAX' | 'MIN' | 'NONE' | 'SUM'",
+    "optional": false
+  },
+  {
+    "object": "ReportDatasetField",
+    "key": "display",
+    "type": "'MONEY' | 'PLAIN' | 'QUANTITY'",
+    "optional": true
+  },
+  {
+    "object": "ReportDatasetField",
+    "key": "grain",
+    "type": "'DAY' | 'MONTH' | 'YEAR' | 'QUARTER' | 'WEEK'",
+    "optional": true
+  },
+  {
+    "object": "ReportDatasetField",
+    "key": "grainParameter",
+    "type": "string",
+    "optional": true
+  },
+  {
+    "object": "ReportDatasetField",
+    "key": "name",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "ReportDatasetField",
+    "key": "sort",
+    "type": "'ASC' | 'DESC'",
+    "optional": true
+  },
+  {
+    "object": "ReportDatasetField",
+    "key": "sortPriority",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "ReportDatasetField",
+    "key": "nulls",
+    "type": "'FIRST' | 'LAST'",
+    "optional": true
+  },
+  {
+    "object": "ReportDatasetField",
+    "key": "source",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "ReportDatasetField",
+    "key": "title",
+    "type": "null | string",
+    "optional": true
+  },
+  {
+    "object": "ReportDatasetField",
+    "key": "unit",
+    "type": "string",
+    "optional": true
+  },
+  {
+    "object": "ReportDatasetFilter",
+    "key": "groupPath",
+    "type": "string",
+    "optional": true
+  },
+  {
+    "object": "ReportDatasetFilter",
+    "key": "compareField",
+    "type": "string",
+    "optional": true
+  },
+  {
+    "object": "ReportDatasetFilter",
+    "key": "period",
+    "type": "string",
+    "optional": true
+  },
+  {
+    "object": "ReportDatasetFilter",
+    "key": "days",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "ReportDatasetFilter",
+    "key": "boundary",
+    "type": "'START' | 'END'",
+    "optional": true
+  },
+  {
+    "object": "ReportDatasetFilter",
+    "key": "context",
+    "type": "ReportTextContext | 'AUTHORIZED_ORG_IDS' | 'CURRENT_ORG_ID'",
+    "optional": true
+  },
+  {
+    "object": "ReportDatasetFilter",
+    "key": "literal",
+    "type": "string",
+    "optional": true
+  },
+  {
+    "object": "ReportDatasetFilter",
+    "key": "name",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "ReportDatasetFilter",
+    "key": "operator",
+    "type": "'EQ' | 'NE' | 'GT' | 'GE' | 'IN' | 'LE' | 'LT' | 'ONE_OF' | 'NOT_IN' | 'IS_NULL' | 'NOT_NULL' | 'CONTAINS' | 'PREFIX' | 'SUFFIX'",
+    "optional": false
+  },
+  {
+    "object": "ReportDatasetFilter",
+    "key": "literals",
+    "type": "string[]",
+    "optional": true
+  },
+  {
+    "object": "ReportDatasetFilter",
+    "key": "parameter",
+    "type": "string",
+    "optional": true
+  },
+  {
+    "object": "ReportDatasetFilter",
+    "key": "source",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "ReportHaving",
+    "key": "groupPath",
+    "type": "string",
+    "optional": true
+  },
+  {
+    "object": "ReportHaving",
+    "key": "fieldId",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "ReportHaving",
+    "key": "operator",
+    "type": "'EQ' | 'NE' | 'GT' | 'GE' | 'LT' | 'LE' | 'IS_NULL' | 'NOT_NULL'",
+    "optional": false
+  },
+  {
+    "object": "ReportHaving",
+    "key": "literal",
+    "type": "string",
+    "optional": true
+  },
+  {
+    "object": "ReportJoinRule",
+    "key": "title",
+    "type": "string",
+    "optional": true
+  },
+  {
+    "object": "ReportJoinRule",
+    "key": "mode",
+    "type": "'JOIN'|'SUMMARY'|'EXISTS'|'NOT_EXISTS'",
+    "optional": false
+  },
+  {
+    "object": "ReportJoinRule",
+    "key": "conditions",
+    "type": "Array<{name:string; operator:ReportDatasetFilter['operator']; literal:string}>",
+    "optional": true
+  },
+  {
+    "object": "ReportDataset",
+    "key": "joinRules",
+    "type": "Record<string,ReportJoinRule>",
+    "optional": true
+  },
+  {
+    "object": "ReportDataset",
+    "key": "filterMatch",
+    "type": "'ALL' | 'ANY'",
+    "optional": true
+  },
+  {
+    "object": "ReportDataset",
+    "key": "having",
+    "type": "ReportHaving[]",
+    "optional": true
+  },
+  {
+    "object": "ReportDataset",
+    "key": "havingMatch",
+    "type": "'ALL' | 'ANY'",
+    "optional": true
+  },
+  {
+    "object": "ReportDataset",
+    "key": "externalRelations",
+    "type": "Array<{ id: string; leftSource: string; leftField: string; rightSource: string; rightField: string }>",
+    "optional": true
+  },
+  {
+    "object": "ReportDataset",
+    "key": "aggregationMode",
+    "type": "'FACT_DISTINCT'",
+    "optional": true
+  },
+  {
+    "object": "ReportDataset",
+    "key": "fields",
+    "type": "ReportDatasetField[]",
+    "optional": false
+  },
+  {
+    "object": "ReportDataset",
+    "key": "filters",
+    "type": "ReportDatasetFilter[]",
+    "optional": false
+  },
+  {
+    "object": "ReportDataset",
+    "key": "id",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "ReportDataset",
+    "key": "title",
+    "type": "null | string",
+    "optional": true
+  },
+  {
+    "object": "ReportDataset",
+    "key": "limit",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "ReportDataset",
+    "key": "remark",
+    "type": "null | string",
+    "optional": true
+  },
+  {
+    "object": "ReportDataset",
+    "key": "parameterBindings",
+    "type": "Record<string, string>",
+    "optional": true
+  },
+  {
+    "object": "ReportDataset",
+    "key": "relations",
+    "type": "string[]",
+    "optional": false
+  },
+  {
+    "object": "ReportDataset",
+    "key": "leftRelations",
+    "type": "string[]",
+    "optional": true
+  },
+  {
+    "object": "ReportDataset",
+    "key": "root",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "ReportSpacing",
+    "key": "padding",
+    "type": "{ top: number; right: number; bottom: number; left: number }",
+    "optional": true
+  },
+  {
+    "object": "ReportSpacing",
+    "key": "radius",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "ReportDecoration",
+    "key": "direction",
+    "type": "'HORIZONTAL' | 'VERTICAL'",
+    "optional": false
+  },
+  {
+    "object": "ReportDecoration",
+    "key": "align",
+    "type": "'START' | 'CENTER' | 'END'",
+    "optional": false
+  },
+  {
+    "object": "ReportDecoration",
+    "key": "gap",
+    "type": "number",
+    "optional": false
+  },
+  {
+    "object": "ReportDecoration",
+    "key": "items",
+    "type": "Array<{ type: 'TEXT' | 'IMAGE' | 'ICON'; value: string; color?: string; fontScale?: number; size?: number }>",
+    "optional": false
+  },
+  {
+    "object": "PivotAxes",
+    "key": "rowIds",
+    "type": "string[]",
+    "optional": false
+  },
+  {
+    "object": "PivotAxes",
+    "key": "columnIds",
+    "type": "string[]",
+    "optional": false
+  },
+  {
+    "object": "PivotAxes",
+    "key": "metricIds",
+    "type": "string[]",
+    "optional": false
+  },
+  {
+    "object": "PivotOptions",
+    "key": "interactive",
+    "type": "boolean",
+    "optional": false
+  },
+  {
+    "object": "PivotOptions",
+    "key": "rowTotal",
+    "type": "boolean",
+    "optional": false
+  },
+  {
+    "object": "PivotOptions",
+    "key": "columnTotal",
+    "type": "boolean",
+    "optional": false
+  },
+  {
+    "object": "PivotOptions",
+    "key": "rowSubtotals",
+    "type": "boolean",
+    "optional": false
+  },
+  {
+    "object": "PivotOptions",
+    "key": "columnSubtotals",
+    "type": "boolean",
+    "optional": false
+  },
+  {
+    "object": "PivotOptions",
+    "key": "position",
+    "type": "'START' | 'END'",
+    "optional": false
+  },
+  {
+    "object": "PivotOptions",
+    "key": "subtotalLabel",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "PivotOptions",
+    "key": "totalLabel",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "PivotOptions",
+    "key": "emptyText",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "PivotOptions",
+    "key": "rowSort",
+    "type": "'ASC' | 'DESC'",
+    "optional": false
+  },
+  {
+    "object": "PivotOptions",
+    "key": "columnSort",
+    "type": "'ASC' | 'DESC'",
+    "optional": false
+  },
+  {
+    "object": "PivotOptions",
+    "key": "digits",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "ReportInteraction",
+    "key": "fieldId",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "ReportInteraction",
+    "key": "key",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "ReportInteraction",
+    "key": "mode",
+    "type": "'DRILL' | 'LINK'",
+    "optional": false
+  },
+  {
+    "object": "ReportInteraction",
+    "key": "target",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "ReportHeight",
+    "key": "heightMode",
+    "type": "ReportDimensionMode",
+    "optional": true
+  },
+  {
+    "object": "ReportHeight",
+    "key": "heightRem",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "ReportHeight",
+    "key": "heightPercent",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "ReportHeight",
+    "key": "minHeightRem",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "ReportHeight",
+    "key": "maxHeightRem",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "ReportWidth",
+    "key": "widthMode",
+    "type": "ReportDimensionMode",
+    "optional": true
+  },
+  {
+    "object": "ReportWidth",
+    "key": "widthRem",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "ReportWidth",
+    "key": "widthPercent",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "ReportWidth",
+    "key": "minWidthRem",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "ReportWidth",
+    "key": "maxWidthRem",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "ReportArrangement",
+    "key": "breakpoints",
+    "type": "Array<{ maxRem: number; columns: number }>",
+    "optional": true
+  },
+  {
+    "object": "ReportArrangement",
+    "key": "layoutMode",
+    "type": "'WEIGHT' | 'AUTO' | 'WRAP'",
+    "optional": true
+  },
+  {
+    "object": "ReportArrangement",
+    "key": "minColumnWidthRem",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "ReportArrangement",
+    "key": "maxColumns",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "ReportArrangement",
+    "key": "rowGapRem",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "ReportArrangement",
+    "key": "columnGapRem",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "ReportPieStyle",
+    "key": "type",
+    "type": "'PIE' | 'DONUT'",
+    "optional": false
+  },
+  {
+    "object": "ReportPieStyle",
+    "key": "holePercent",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "ReportComponent",
+    "key": "combine",
+    "type": "ReportCombination",
+    "optional": true
+  },
+  {
+    "object": "ReportComponent",
+    "key": "printOptions",
+    "type": "PrintOptions",
+    "optional": true
+  },
+  {
+    "object": "ReportComponent",
+    "key": "formatRules",
+    "type": "FormatRule[]",
+    "optional": true
+  },
+  {
+    "object": "ReportComponent",
+    "key": "interactions",
+    "type": "ReportInteraction[]",
+    "optional": true
+  },
+  {
+    "object": "ReportComponent",
+    "key": "pivot",
+    "type": "PivotAxes & PivotOptions",
+    "optional": true
+  },
+  {
+    "object": "ReportComponent",
+    "key": "background",
+    "type": "{ color?: string; gradient?: ReportGradient }",
+    "optional": true
+  },
+  {
+    "object": "ReportComponent",
+    "key": "bindings",
+    "type": "Record<string, string>",
+    "optional": false
+  },
+  {
+    "object": "ReportComponent",
+    "key": "dataset",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "ReportComponent",
+    "key": "selectedFields",
+    "type": "string[]",
+    "optional": true
+  },
+  {
+    "object": "ReportComponent",
+    "key": "chartSelection",
+    "type": "{ multiDimension: boolean; dimensionCandidates: string[]; metricCandidates: string[]; defaultDimensions: string[]; defaultMetrics: string[] }",
+    "optional": true
+  },
+  {
+    "object": "ReportComponent",
+    "key": "id",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "ReportComponent",
+    "key": "position",
+    "type": "{ height: number; width: number; x: number; y: number }",
+    "optional": false
+  },
+  {
+    "object": "ReportComponent",
+    "key": "title",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "ReportComponent",
+    "key": "tone",
+    "type": "'AMBER' | 'LAVENDER' | 'NEUTRAL' | 'ROSE'",
+    "optional": true
+  },
+  {
+    "object": "ReportComponent",
+    "key": "titleFontScale",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "ReportComponent",
+    "key": "aspectRatio",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "ReportComponent",
+    "key": "treeFields",
+    "type": "string[]",
+    "optional": true
+  },
+  {
+    "object": "ReportComponent",
+    "key": "sheet",
+    "type": "Sheet",
+    "optional": true
+  },
+  {
+    "object": "ReportComponent",
+    "key": "referenceLine",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "ReportComponent",
+    "key": "plotMode",
+    "type": "ExtendedPlot|'AREA'|'COMBO'|'DUAL'|'HORIZONTAL'|'PERCENT'|'STACK'",
+    "optional": true
+  },
+  {
+    "object": "ReportComponent",
+    "key": "pieStyle",
+    "type": "ReportPieStyle",
+    "optional": true
+  },
+  {
+    "object": "ReportComponent",
+    "key": "spacing",
+    "type": "ReportSpacing",
+    "optional": true
+  },
+  {
+    "object": "ReportComponent",
+    "key": "showTable",
+    "type": "boolean",
+    "optional": true
+  },
+  {
+    "object": "ReportComponent",
+    "key": "type",
+    "type": "'BAR' | 'LINE' | 'METRIC' | 'PIE' | 'TABLE' | 'DECORATION'",
+    "optional": false
+  },
+  {
+    "object": "ReportComponent",
+    "key": "decoration",
+    "type": "ReportDecoration",
+    "optional": true
+  },
+  {
+    "object": "ReportComponent",
+    "key": "extends",
+    "type": "ReportHeight",
+    "optional": false
+  },
+  {
+    "object": "ReportLayoutNode",
+    "key": "type",
+    "type": "'CHART'",
+    "optional": false
+  },
+  {
+    "object": "ReportLayoutNode",
+    "key": "componentId",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "ReportLayoutNode",
+    "key": "weight",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "ReportLayoutNode",
+    "key": "id",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "ReportLayoutNode",
+    "key": "type",
+    "type": "'HORIZONTAL' | 'VERTICAL'",
+    "optional": false
+  },
+  {
+    "object": "ReportLayoutNode",
+    "key": "children",
+    "type": "ReportLayoutNode[]",
+    "optional": false
+  },
+  {
+    "object": "ReportLayoutNode",
+    "key": "weight",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "ReportLayoutNode",
+    "key": "radius",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "ReportLayoutNode",
+    "key": "padding",
+    "type": "{ top: number; right: number; bottom: number; left: number }",
+    "optional": true
+  },
+  {
+    "object": "ReportLayoutNode",
+    "key": "background",
+    "type": "ReportPageDesign['background']",
+    "optional": true
+  },
+  {
+    "object": "ReportLayoutNode",
+    "key": "width",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "ReportLayoutNode",
+    "key": "height",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "ReportLayoutNode",
+    "key": "title",
+    "type": "string",
+    "optional": true
+  },
+  {
+    "object": "ReportLayoutNode",
+    "key": "horizontalAlign",
+    "type": "'START' | 'CENTER' | 'END'",
+    "optional": true
+  },
+  {
+    "object": "ReportLayoutNode",
+    "key": "verticalAlign",
+    "type": "'START' | 'CENTER' | 'END'",
+    "optional": true
+  },
+  {
+    "object": "ReportLayoutNode",
+    "key": "gap",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "ReportDashboard",
+    "key": "theme",
+    "type": "'DEFAULT' | 'NIGHT' | 'OCEAN'",
+    "optional": false
+  },
+  {
+    "object": "ReportDashboard",
+    "key": "refreshSeconds",
+    "type": "number",
+    "optional": false
+  },
+  {
+    "object": "ReportDashboard",
+    "key": "rotateSeconds",
+    "type": "number",
+    "optional": false
+  },
+  {
+    "object": "ReportDashboard",
+    "key": "tabs",
+    "type": "{title:string; componentIds:string[]}[]",
+    "optional": false
+  },
+  {
+    "object": "ReportDashboard",
+    "key": "links",
+    "type": "string[]",
+    "optional": true
+  },
+  {
+    "object": "ReportPageDesign",
+    "key": "metricLinks",
+    "type": "MetricLink[]",
+    "optional": true
+  },
+  {
+    "object": "ReportPageDesign",
+    "key": "dashboard",
+    "type": "ReportDashboard",
+    "optional": true
+  },
+  {
+    "object": "ReportPageDesign",
+    "key": "printTemplate",
+    "type": "PrintTemplate",
+    "optional": true
+  },
+  {
+    "object": "ReportPageDesign",
+    "key": "background",
+    "type": "{ color?: string; gradient?: ReportGradient; image?: string; imageFit?: 'COVER' | 'CONTAIN' | 'STRETCH' | 'TILE'; padding?: number; mode?: 'GRADIENT' | 'IMAGE' }",
+    "optional": false
+  },
+  {
+    "object": "ReportPageDesign",
+    "key": "components",
+    "type": "ReportComponent[]",
+    "optional": false
+  },
+  {
+    "object": "ReportPageDesign",
+    "key": "datasets",
+    "type": "ReportDataset[]",
+    "optional": false
+  },
+  {
+    "object": "ReportPageDesign",
+    "key": "filterLayout",
+    "type": "{ cascades?:ReportCascade[]; label: 'TITLE' | 'PLACEHOLDER'; direction: 'VERTICAL' | 'HORIZONTAL'; flow?: 'WRAP' | 'SCROLL'; queryMode?: 'AUTO' | 'MANUAL' }",
+    "optional": true
+  },
+  {
+    "object": "ReportPageDesign",
+    "key": "styleDefaults",
+    "type": "{ layout?: ReportSpacing; chart?: ReportSpacing }",
+    "optional": true
+  },
+  {
+    "object": "ReportPageDesign",
+    "key": "layout",
+    "type": "'CANVAS' | 'GRID'",
+    "optional": false
+  },
+  {
+    "object": "ReportPageDesign",
+    "key": "layoutRows",
+    "type": "ReportLayoutNode[]",
+    "optional": true
+  },
+  {
+    "object": "ReportPageDesign",
+    "key": "parameters",
+    "type": "ReportParameter[]",
+    "optional": false
+  },
+  {
+    "object": "ReportPageDesign",
+    "key": "title",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "ReportGradient",
+    "key": "direction",
+    "type": "'DIAGONAL' | 'HORIZONTAL' | 'VERTICAL'",
+    "optional": false
+  },
+  {
+    "object": "ReportGradient",
+    "key": "from",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "ReportGradient",
+    "key": "to",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "Test",
+    "key": "op",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "Test",
+    "key": "other",
+    "type": "string",
+    "optional": true
+  },
+  {
+    "object": "Test",
+    "key": "values",
+    "type": "string[]",
+    "optional": false
+  },
+  {
+    "object": "FormatRule",
+    "key": "fieldId",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "FormatRule",
+    "key": "type",
+    "type": "Kind",
+    "optional": false
+  },
+  {
+    "object": "FormatRule",
+    "key": "tests",
+    "type": "Test[]",
+    "optional": false
+  },
+  {
+    "object": "FormatRule",
+    "key": "match",
+    "type": "'ALL' | 'ANY'",
+    "optional": false
+  },
+  {
+    "object": "FormatRule",
+    "key": "scopes",
+    "type": "Scope[]",
+    "optional": false
+  },
+  {
+    "object": "FormatRule",
+    "key": "row",
+    "type": "boolean",
+    "optional": false
+  },
+  {
+    "object": "FormatRule",
+    "key": "bold",
+    "type": "boolean",
+    "optional": false
+  },
+  {
+    "object": "FormatRule",
+    "key": "icon",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "FormatRule",
+    "key": "color",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "FormatRule",
+    "key": "background",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "FormatRule",
+    "key": "effect",
+    "type": "'NONE' | 'GRADIENT' | 'BAR'",
+    "optional": false
+  },
+  {
+    "object": "FormatRule",
+    "key": "min",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "FormatRule",
+    "key": "max",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "FormatRule",
+    "key": "from",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "FormatRule",
+    "key": "to",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "SheetCell",
+    "key": "id",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "SheetCell",
+    "key": "span",
+    "type": "number",
+    "optional": false
+  },
+  {
+    "object": "SheetCell",
+    "key": "style",
+    "type": "keyof typeof sheetStyles",
+    "optional": false
+  },
+  {
+    "object": "SheetCell",
+    "key": "kind",
+    "type": "keyof typeof sheetKinds",
+    "optional": false
+  },
+  {
+    "object": "SheetCell",
+    "key": "field",
+    "type": "string",
+    "optional": true
+  },
+  {
+    "object": "SheetCell",
+    "key": "row",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "SheetCell",
+    "key": "text",
+    "type": "string",
+    "optional": true
+  },
+  {
+    "object": "SheetCell",
+    "key": "left",
+    "type": "string",
+    "optional": true
+  },
+  {
+    "object": "SheetCell",
+    "key": "right",
+    "type": "string",
+    "optional": true
+  },
+  {
+    "object": "ColumnPair",
+    "key": "left",
+    "type": "number",
+    "optional": false
+  },
+  {
+    "object": "ColumnPair",
+    "key": "right",
+    "type": "number",
+    "optional": false
+  },
+  {
+    "object": "ColumnPair",
+    "key": "aggregate",
+    "type": "'SUM' | 'MIN' | 'MAX' | 'COUNT'",
+    "optional": true
+  },
+  {
+    "object": "ReportCombination",
+    "key": "tree",
+    "type": "{ parent: number; root: string }",
+    "optional": true
+  },
+  {
+    "object": "ReportCombination",
+    "key": "mode",
+    "type": "'DESCENDANTS' | 'LEFT' | 'INNER' | 'UNION' | 'UNION_ALL'",
+    "optional": false
+  },
+  {
+    "object": "ReportCombination",
+    "key": "source",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "ReportCombination",
+    "key": "keys",
+    "type": "ColumnPair[]",
+    "optional": false
+  },
+  {
+    "object": "ReportCombination",
+    "key": "columns",
+    "type": "ColumnPair[]",
+    "optional": false
+  },
+  {
+    "object": "MetricLink",
+    "key": "dataset",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "MetricLink",
+    "key": "target",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "MetricLink",
+    "key": "left",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "MetricLink",
+    "key": "right",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "MetricLink",
+    "key": "op",
+    "type": "keyof typeof metricOps",
+    "optional": false
+  },
+  {
+    "object": "ReportCascade",
+    "key": "parent",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "ReportCascade",
+    "key": "child",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "ReportCascade",
+    "key": "when",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "ReportCascade",
+    "key": "allow",
+    "type": "string[]",
+    "optional": false
+  },
+  {
+    "object": "PrintTemplate",
+    "key": "paper",
+    "type": "'A3' | 'A4' | 'A5' | 'Letter' | 'CUSTOM'",
+    "optional": false
+  },
+  {
+    "object": "PrintTemplate",
+    "key": "direction",
+    "type": "'AUTO' | 'LANDSCAPE' | 'PORTRAIT'",
+    "optional": false
+  },
+  {
+    "object": "PrintTemplate",
+    "key": "layout",
+    "type": "'ORIGINAL' | 'STACK' | 'EACH'",
+    "optional": false
+  },
+  {
+    "object": "PrintTemplate",
+    "key": "width",
+    "type": "number",
+    "optional": false
+  },
+  {
+    "object": "PrintTemplate",
+    "key": "height",
+    "type": "number",
+    "optional": false
+  },
+  {
+    "object": "PrintTemplate",
+    "key": "margin",
+    "type": "number",
+    "optional": false
+  },
+  {
+    "object": "PrintTemplate",
+    "key": "scale",
+    "type": "number",
+    "optional": false
+  },
+  {
+    "object": "PrintTemplate",
+    "key": "font",
+    "type": "number",
+    "optional": false
+  },
+  {
+    "object": "PrintTemplate",
+    "key": "headerFont",
+    "type": "number",
+    "optional": false
+  },
+  {
+    "object": "PrintTemplate",
+    "key": "line",
+    "type": "number",
+    "optional": false
+  },
+  {
+    "object": "PrintTemplate",
+    "key": "gray",
+    "type": "boolean",
+    "optional": false
+  },
+  {
+    "object": "PrintTemplate",
+    "key": "background",
+    "type": "boolean",
+    "optional": false
+  },
+  {
+    "object": "PrintTemplate",
+    "key": "showTitle",
+    "type": "boolean",
+    "optional": false
+  },
+  {
+    "object": "PrintTemplate",
+    "key": "filters",
+    "type": "boolean",
+    "optional": false
+  },
+  {
+    "object": "PrintTemplate",
+    "key": "pageNumbers",
+    "type": "boolean",
+    "optional": false
+  },
+  {
+    "object": "PrintTemplate",
+    "key": "metadata",
+    "type": "boolean",
+    "optional": false
+  },
+  {
+    "object": "PrintTemplate",
+    "key": "title",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "PrintTemplate",
+    "key": "subtitle",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "PrintTemplate",
+    "key": "company",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "PrintTemplate",
+    "key": "logo",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "PrintTemplate",
+    "key": "signatures",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "PrintTemplate",
+    "key": "headerLeft",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "PrintTemplate",
+    "key": "headerCenter",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "PrintTemplate",
+    "key": "headerRight",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "PrintTemplate",
+    "key": "footerLeft",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "PrintTemplate",
+    "key": "footerCenter",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "PrintTemplate",
+    "key": "footerRight",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "PrintTemplate",
+    "key": "watermark",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "PrintTemplate",
+    "key": "forced",
+    "type": "boolean",
+    "optional": false
+  },
+  {
+    "object": "PrintTemplate",
+    "key": "opacity",
+    "type": "number",
+    "optional": false
+  },
+  {
+    "object": "PrintTemplate",
+    "key": "angle",
+    "type": "number",
+    "optional": false
+  },
+  {
+    "object": "Col",
+    "key": "id",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "Col",
+    "key": "width",
+    "type": "number",
+    "optional": false
+  },
+  {
+    "object": "Col",
+    "key": "repeat",
+    "type": "boolean",
+    "optional": false
+  },
+  {
+    "object": "Col",
+    "key": "blocked",
+    "type": "boolean",
+    "optional": false
+  },
+  {
+    "object": "Col",
+    "key": "hidden",
+    "type": "boolean",
+    "optional": true
+  },
+  {
+    "object": "PrintOptions",
+    "key": "groupBy",
+    "type": "string",
+    "optional": true
+  },
+  {
+    "object": "PrintOptions",
+    "key": "splitSheets",
+    "type": "boolean",
+    "optional": true
+  },
+  {
+    "object": "PrintOptions",
+    "key": "overlay",
+    "type": "boolean",
+    "optional": true
+  },
+  {
+    "object": "PrintOptions",
+    "key": "mode",
+    "type": "'DATA' | 'CHART' | 'BOTH'",
+    "optional": false
+  },
+  {
+    "object": "PrintOptions",
+    "key": "breakBefore",
+    "type": "boolean",
+    "optional": false
+  },
+  {
+    "object": "PrintOptions",
+    "key": "columns",
+    "type": "Col[]",
+    "optional": false
+  }
+]

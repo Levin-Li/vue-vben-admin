@@ -128,7 +128,7 @@ export function useReportEditorSession(
     // 切换基本图表时清理不再适用的系列样式。
     if ((chart.plotMode==='AREA'&&type!=='LINE')||(chart.plotMode!=='AREA'&&type!=='BAR')) delete chart.plotMode;
     if(type!=='BAR'&&type!=='LINE')delete chart.referenceLine;
-    if (type !== 'TABLE') delete chart.sheet;
+    if (type !== 'TABLE') {delete chart.sheet;delete chart.treeFields;}
     if (type !== 'PIE') delete chart.pieStyle;
     if (!['PIE','LINE','BAR'].includes(type)) delete chart.aspectRatio;
     if (type === 'DECORATION') {

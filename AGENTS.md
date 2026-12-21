@@ -89,3 +89,5 @@
 [独立 Go 连接助手源码、下载安装、局域网与兼容接口](tools/codex-connector/README.md)
 
 [6.1.0 管理端包发布与构建体积](docs/releases/20261217-610.md)
+
+[复杂报表双向配置发布记录](docs/releases/20261221-report-e2e.md)

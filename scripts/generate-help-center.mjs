@@ -26,9 +26,16 @@ const allowedTypes = new Set(['使用手册', '使用指南', '实现说明', '�
 const forbiddenPath =
   /(?:^|\/)(?:migrations|release|project-reference|frontend-rules)(?:\/|$)|验收记录|验证输出|安全审计|测试报告|迁移|发布说明|部署|运维|任务清单|日志|截图/i;
 
+const catalogFrontend = resolve(projectRoot, 'frontend/admin');
+function localPath(path) {
+  return path.startsWith(`${catalogFrontend}/`)
+    ? resolve(frontendRoot, relative(catalogFrontend, path))
+    : path;
+}
+
 function ensureWithinRoot(path) {
   const actual = realpathSync(path);
-  if (actual !== projectRoot && !actual.startsWith(`${projectRoot}/`)) {
+  if (![projectRoot, frontendRoot].some((root) => actual === root || actual.startsWith(`${root}/`))) {
     throw new Error(`帮助文档越出项目目录：${path}`);
   }
   return actual;
@@ -52,7 +59,7 @@ function resolveSource(source) {
   if (forbiddenPath.test(source) || extname(source) !== '.md') {
     throw new Error(`帮助文档不允许进入前端包：${source}`);
   }
-  const path = resolve(projectRoot, source);
+  const path = localPath(resolve(projectRoot, source));
   if (!existsSync(path)) throw new Error(`帮助文档不存在：${source}`);
   return ensureWithinRoot(path);
 }
@@ -108,7 +115,10 @@ export function rewriteLinks(markdown, source, sourceIds) {
       if (!rawPath) return original;
       let path;
       try {
-        path = resolve(dirname(source), decodeURIComponent(rawPath));
+        const logical = source.startsWith(`${frontendRoot}/`)
+          ? resolve(catalogFrontend, relative(frontendRoot, source))
+          : source;
+        path = localPath(resolve(dirname(logical), decodeURIComponent(rawPath)));
       } catch {
         throw new Error(
           `帮助文档链接编码无效：${relative(projectRoot, source)} → ${href}`,

@@ -64,11 +64,14 @@ onMounted(async () => {
       预览设计
     </button>
     <div v-if="ready" :style="{ width: `${size}%` }">
+      <details v-if="plan.changes?.length"><summary>查看 {{plan.changes.length}} 项变更</summary>
+        <ol><li v-for="(change,i) in plan.changes" :key="i">{{change}}</li></ol>
+      </details>
       <h3>{{ title }} · 示例数据</h3>
       <div v-for="c in plan.design.components" :key="c.id" class="sample">
         <ReportDesignPreviewCard
           v-if="c.type !== 'DECORATION'"
-          :catalog="plan.catalog"
+          :catalog="plan.catalogFor?.(c.dataset)??plan.catalog"
           :component="c"
           :dataset="plan.design.datasets.find((d) => d.id === c.dataset)"
         />

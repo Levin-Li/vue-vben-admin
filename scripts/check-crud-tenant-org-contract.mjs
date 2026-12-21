@@ -24,7 +24,10 @@ import {
 import { checkTenantVisibility } from './check-platform-tenant-fields.mjs';
 
 const frontendRoot = resolve(import.meta.dirname, '..');
-const backendRoot = resolve(frontendRoot, '../..');
+// 独立管理端工作树使用与规则同步器一致的配套后端目录，默认仍使用嵌套检出。
+const backendRoot = process.env.LEVIN_PROJECT_ROOT
+  ? resolve(process.env.LEVIN_PROJECT_ROOT)
+  : resolve(frontendRoot, '../..');
 const operationVerbs = {
   create: 'Post',
   list: 'Get',

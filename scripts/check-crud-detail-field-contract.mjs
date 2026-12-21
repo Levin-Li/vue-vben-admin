@@ -5,7 +5,10 @@ import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 
 const root = resolve(import.meta.dirname, '..');
-const repository = resolve(root, '../..');
+// 独立管理端工作树使用与规则同步器一致的配套后端目录，默认仍使用嵌套检出。
+const repository = process.env.LEVIN_PROJECT_ROOT
+  ? resolve(process.env.LEVIN_PROJECT_ROOT)
+  : resolve(root, '../..');
 const views = join(
   root,
   'packages/business/oak-base-admin/src/modules/com_levin_oak_base/views',

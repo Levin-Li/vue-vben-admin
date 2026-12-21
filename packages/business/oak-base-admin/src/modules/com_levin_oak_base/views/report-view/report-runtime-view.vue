@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {visibleChoices,resetChildren} from '../report-center/report-cascade';
 import { combinationInputs, combinationView } from '../report-center/report-combinations';
 import {sheetWorkbook} from './printing/sheet-workbook';
 import ReportViewport from '../report-center/report-viewport.vue';
@@ -60,7 +61,7 @@ const props = defineProps<{
   initialParameters?: Readonly<Record<string, string>>;
   initialContextKey?: string;
   exportComponent?: (componentId: string, parameters: Readonly<Record<string, string>>, selection?: ReportFieldSelection) => Promise<{
-    pivot?: PivotData;
+    pivot?: PivotData; hasMore?: boolean;
     title: string; columns: string[]; outputFieldIds?: null | string[];
     snapshotId?: string;
     formats: NonNullable<ReportRuntimePage['components'][number]['formats']>;
@@ -257,6 +258,7 @@ async function exportReport(pivotComponent?:ReportRuntimePage['components'][numb
     }
     // 以文本写入已有工作簿构造器，不把单元格文本当作 Excel 公式。
     if(component.sheet){
+      if(result.hasMore)throw new ReportExportTextError('自由格式表格需要完整结果，请改用后台导出');
       let bytes;
       try {
         bytes=buildExcelXlsx(sheetWorkbook(component.sheet,result.outputFieldIds??[],selected.map(f=>f.index),
@@ -359,6 +361,8 @@ function refreshComponent(id: string) {
   void runtime.value.refreshComponent(id);
 }
 function change(key:string,value:string){
+  // 一次提交父值与所有失效的子值，禁止短暂使用旧子项查询。
+  if(value!==sharedValues.value[key])for(const child of resetChildren(key,props.page.filterLayout?.cascades))draft.value[child]='';
   stage(key,value,props.page.parameters.find(p=>p.key===key)?.type);
 }
 function changeLocal(id:string,key:string,value:string){
@@ -474,7 +478,7 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
           v-else-if="parameter.type === 'ENUM'"
           :value="sharedValues[parameter.key] || (page.filterLayout?.label === 'PLACEHOLDER' ? undefined : '')"
           :placeholder="page.filterLayout?.label === 'PLACEHOLDER' ? (parameter.title || parameter.key) : undefined"
-          :options="[{ label: '全部', value: '' }, ...(parameter.choices || [])]"
+          :options="[{ label: '全部', value: '' }, ...visibleChoices(parameter,page.filterLayout?.cascades,sharedValues)]"
           :aria-label="parameter.title || parameter.key"
           @change="(value) => change(parameter.key, String(value))"
         />

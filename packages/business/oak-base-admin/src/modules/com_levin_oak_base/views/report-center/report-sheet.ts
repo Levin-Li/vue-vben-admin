@@ -3,6 +3,8 @@ import { decimal } from '../report-view/report-number-format';
 export const sheetKinds = {
   TEXT: '文字',
   FIELD: '字段',
+  COLUMN_SUM: '跨区域列合计',
+  ROW_VALUE: '指定区域值',
   ADD: '相加',
   SUB: '相减',
   MUL: '相乘',
@@ -21,6 +23,7 @@ export interface SheetCell {
   style: keyof typeof sheetStyles;
   kind: keyof typeof sheetKinds;
   field?: string;
+  row?: number;
   text?: string;
   left?: string;
   right?: string;
@@ -54,8 +57,12 @@ export function sheetError(rows: Sheet, fields: string[]) {
       if (
         cell.kind === 'TEXT'
           ? typeof cell.text !== 'string' || cell.text.length > 128
-          : cell.kind === 'FIELD'
-            ? !fields.includes(cell.field ?? '')
+          : ['FIELD', 'COLUMN_SUM', 'ROW_VALUE'].includes(cell.kind)
+            ? !fields.includes(cell.field ?? '') ||
+              (cell.kind === 'ROW_VALUE' &&
+                (!Number.isInteger(cell.row) ||
+                  cell.row! < 1 ||
+                  cell.row! > 100000))
             : !ids.has(cell.left ?? '') || !ids.has(cell.right ?? '')
       )
         return cell.id + ' 请检查文字、展示字段或之前的单元格';
@@ -93,13 +100,59 @@ function display(v: bigint) {
 }
 
 // 每个授权结果行独立展开。空值、非数值和零分母不产生虚假的零。
-export function sheetValues(sheet: Sheet, fields: string[], row: unknown[]) {
+export const crossRegion = (sheet: Sheet) =>
+  sheet.some((line) =>
+    line.some((c) => c.kind === 'COLUMN_SUM' || c.kind === 'ROW_VALUE'),
+  );
+
+// 先在已经选择并授权的列内汇总一次。无有效数字时留空，禁止以页合计替代全量。
+export function regionValues(
+  sheet: Sheet,
+  fields: string[],
+  rows: unknown[][],
+) {
+  const out = new Map<string, unknown>();
+  const sums = new Map<number, string | undefined>();
+  for (const c of sheet.flat()) {
+    if (c.kind !== 'ROW_VALUE' && c.kind !== 'COLUMN_SUM') continue;
+    const column = fields.indexOf(c.field ?? '');
+    if (column < 0) throw Error('跨区域字段不可用');
+    if (c.kind === 'ROW_VALUE') {
+      out.set(c.id, rows[c.row! - 1]?.[column]);
+      continue;
+    }
+    if (!sums.has(column)) {
+      let sum: bigint | undefined;
+      for (const row of rows) {
+        if (row[column] == null) continue;
+        const n = amount(row[column]);
+        if (n === undefined) {
+          sum = undefined;
+          break;
+        }
+        sum = (sum ?? 0n) + n;
+      }
+      sums.set(column, sum === undefined ? undefined : display(sum));
+    }
+    out.set(c.id, sums.get(column));
+  }
+  return out;
+}
+export function sheetValues(
+  sheet: Sheet,
+  fields: string[],
+  row: unknown[],
+  regions = new Map<string, unknown>(),
+) {
   const values = new Map<string, bigint>();
   return sheet.map((line) =>
     line.map((c) => {
       if (c.kind === 'TEXT') return c.text ?? '';
-      if (c.kind === 'FIELD') {
-        const raw = row[fields.indexOf(c.field!)];
+      if (['FIELD', 'COLUMN_SUM', 'ROW_VALUE'].includes(c.kind)) {
+        const raw =
+          c.kind === 'FIELD'
+            ? row[fields.indexOf(c.field!)]
+            : regions.get(c.id);
         const n = amount(raw);
         if (n !== undefined) values.set(c.id, n);
         return raw == null ? '' : String(raw);
@@ -183,11 +236,19 @@ export function sheetGrid(
   const merges: { r: number; c: number; rows: number; cols: number }[] = [];
   const lines: GridCell[][] = [];
   let length = 0;
+  const regions = crossRegion(sheet)
+    ? regionValues(
+        sheet,
+        allowed,
+        rows.map((row) => indices.map((i) => row[i])),
+      )
+    : new Map<string, unknown>();
   for (const row of rows) {
     const values = sheetValues(
       sheet,
       allowed,
       indices.map((i) => row[i]),
+      regions,
     );
     sheet.forEach((cells, i) => {
       const line: GridCell[] = [];

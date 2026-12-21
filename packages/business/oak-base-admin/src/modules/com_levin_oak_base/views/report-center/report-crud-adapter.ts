@@ -13,7 +13,7 @@ const reportStatusNames = new Map([
   ['Deleted-已删除', 'Deleted'],
 ]);
 
-function reportStatus(value?: string) {
+export function reportStatus(value?: string) {
   return value ? reportStatusNames.get(value) ?? value : value;
 }
 

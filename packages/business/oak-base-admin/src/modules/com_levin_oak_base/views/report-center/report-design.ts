@@ -23,6 +23,8 @@ import { manyValues, noValue, operators, validFixed } from './report-operators';
 import { resultErrors } from './report-result-rules';
 import { formulaFields,joinErrors,modeOf } from './report-join-rules';
 import { combinationErrors } from './report-combinations';
+import {cascadeIssue} from './report-cascade';
+import {metricError} from './report-metrics';
 import { sheetError } from './report-sheet';
 import { formulaInfo, specialOperand, crossesSources } from './report-formula';
 import { validReportLiteral } from './report-literal';
@@ -350,6 +352,8 @@ export function validateReportDesign(
   catalogForDataset: (dataset: ReportDataset) => ReportSourceCatalog = () => catalog,
 ): string[] {
   const errors: string[] = combinationErrors(design);
+  const derivedIssue=metricError(design);
+  if(derivedIssue)errors.push(derivedIssue);
   const keyPattern = /^[A-Z]\w{0,63}$/i;
   const reserved = new Set([
     'authorizedOrgIds',
@@ -704,6 +708,13 @@ export function validateReportDesign(
     if (component.aspectRatio!=null && (!['PIE','LINE','BAR'].includes(component.type) || !Number.isFinite(component.aspectRatio) || component.aspectRatio<0.25 || component.aspectRatio>8))
       errors.push(`组件 ${component.title} 的宽高比应在 0.25 到 8 之间`);
     // 自由格式表仅能绑定当前组件输出的列。
+    if(component.treeFields){
+      const available=component.selectedFields??design.datasets.find(ds=>ds.id===component.dataset)?.fields.map(f=>f.fieldId)??[];
+      const levels=component.treeFields;
+      if(component.type!=='TABLE'||component.combine||component.pivot||component.sheet||!Array.isArray(levels)||
+        !levels.length||levels.length>6||new Set(levels).size!==levels.length||levels.some(id=>!available.includes(id)))
+        errors.push('树表需要一至六个不重复的可见分组字段');
+    }
     if(component.sheet){
       const fields=component.selectedFields??design.datasets.find(ds=>ds.id===component.dataset)?.fields.map(f=>f.fieldId??'')??[];
       const issue=sheetError(component.sheet,fields);
@@ -768,6 +779,15 @@ export function validateReportDesign(
   if(design.dashboard){
     const problem=dashboardError(design.dashboard,new Set(design.components.map(item=>item.id)));
     if(problem)errors.push(problem);
+  }
+  if(design.filterLayout?.cascades?.length){
+    const allowed=new Map<string,string[]>();
+    for(const p of design.parameters){
+      const signature=enumChoices.get(p.key);
+      if(!p.owner&&signature)allowed.set(p.key,(JSON.parse(signature) as string[]).map(v=>JSON.parse(v)[0]));
+    }
+    const issue=cascadeIssue(design,allowed);
+    if(issue)errors.push(issue);
   }
   return [...new Set(errors)];
 }

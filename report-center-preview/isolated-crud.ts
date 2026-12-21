@@ -165,3 +165,8 @@ void initPreferences({ namespace: 'report-real-crud-fixture' }).then(async () =>
     root.textContent = '隔离演示无法打开：会话可能已在其他标签页使用，或演示服务已停止。请在原标签页继续，或重新启动隔离演示。';
   }
 });
+
+// 供回环验收脚本进入实际设计器，权限和租约仍由页面重新获取。
+Object.assign(window, {returnToReports:()=>router.push("/clob/V1/ReportDefinition"),async openFixtureDesigner(reportId:string){
+  await router.push({path:'/clob/V1/ReportDesigner',query:{reportId}});
+}});

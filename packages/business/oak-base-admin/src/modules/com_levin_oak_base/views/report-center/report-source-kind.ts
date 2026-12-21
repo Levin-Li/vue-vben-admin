@@ -18,3 +18,8 @@ export function hasInvalidLocalExternalRelations(
     (!Array.isArray(relations) || relations.length > 0)
   );
 }
+
+// 设计器与助手共用同一个受支持枚举映射，其他类型由能力目录明确给出。
+export function externalDesignType(value: string) {
+  return value === 'PostgreSQL-PostgreSQL' ? 'PostgreSQL' : value;
+}

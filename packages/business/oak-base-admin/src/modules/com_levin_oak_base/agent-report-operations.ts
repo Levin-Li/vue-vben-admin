@@ -1,3 +1,4 @@
+import { changeStructure } from './agent-report-structure';
 import type {
   ReportPageDesign,
   ReportSourceCatalog,
@@ -16,10 +17,10 @@ export const reportProperties = {
   field:
     'source name aggregation via reduce analysis formula formulaType coalesce branches otherwise display grain grainParameter sort sortPriority nulls title unit',
   component:
-    'title type dataset position heightMode heightRem heightPercent minHeightRem maxHeightRem selectedFields chartSelection bindings pivot sheet combine plotMode referenceLine pieStyle interactions formatRules background tone titleFontScale aspectRatio spacing showTable decoration printOptions',
+    'title type dataset position heightMode heightRem heightPercent minHeightRem maxHeightRem selectedFields chartSelection bindings pivot treeFields sheet combine plotMode referenceLine pieStyle interactions formatRules background tone titleFontScale aspectRatio spacing showTable decoration printOptions',
   parameter:
     'title type required requiredForAll defaultContext defaultValue choices owner',
-  page: 'dashboard layout filterLayout styleDefaults layoutRows background printTemplate',
+  page: 'metricLinks dashboard layout filterLayout styleDefaults layoutRows background printTemplate',
 } as const;
 type Item = Record<string, unknown>;
 function object(value: unknown): value is Item {
@@ -101,6 +102,13 @@ export function applyReportOperations(
     throw new Error('请指定本批操作中的有效序号，每个序号只能出现一次');
   for (const [index, op] of list.entries()) {
     if (chosen && !chosen.includes(index + 1)) continue;
+    if (
+      object(op) &&
+      ['copyAs', 'remove', 'moveTo'].some((k) => Object.hasOwn(op, k))
+    ) {
+      changes.push(String(index + 1) + '. ' + changeStructure(design, op));
+      continue;
+    }
     if (!object(op) || !object(op.set))
       throw new Error('每项操作需要目标和 set');
     const kind = Object.hasOwn(op, 'field')
@@ -114,7 +122,10 @@ export function applyReportOperations(
             : 'page';
     const id = op[kind];
     const set = { ...op.set };
-    const keys = kind === 'field' ? ['dataset', 'field', 'set'] : [kind, 'set'];
+    const keys =
+      kind === 'field'
+        ? ['dataset', 'field', 'set', 'at']
+        : [kind, 'set', 'at'];
     if (
       Object.keys(op).some((k) => !keys.includes(k)) ||
       typeof id !== 'string' ||
@@ -187,6 +198,60 @@ export function applyReportOperations(
     }
     // 只合并指定属性，保留未指定的样式和位置。明确置空用于撤销可选配置。
     const allowed = reportProperties[kind].split(' ');
+    // at 仅定位既有节点，首层仍受配置白名单限制。拒绝原型链、越界、标识变更和受保护字段。
+    if (op.at !== undefined) {
+      if (
+        !Array.isArray(op.at) ||
+        !op.at.length ||
+        op.at.length > 20 ||
+        !allowed.includes(op.at[0]) ||
+        !Object.keys(set).length
+      )
+        throw Error('嵌套属性路径无效');
+      let cursor: unknown = target;
+      for (const segment of op.at) {
+        if (Array.isArray(cursor)) {
+          if (
+            !Number.isSafeInteger(segment) ||
+            segment < 0 ||
+            segment >= cursor.length
+          )
+            throw Error('数组序号已失效');
+          cursor = cursor[segment];
+        } else {
+          if (
+            !object(cursor) ||
+            typeof segment !== 'string' ||
+            !Object.hasOwn(cursor, segment)
+          )
+            throw Error('配置路径已变化');
+          inspect({ [segment]: true });
+          cursor = cursor[segment];
+        }
+      }
+      if (!object(cursor)) throw Error('请定位到要调整的配置对象');
+      for (const [key, value] of Object.entries(set)) {
+        if (
+          !Object.hasOwn(cursor, key) ||
+          ['id', 'fieldId', 'componentId', 'key', 'dataset', 'target'].includes(
+            key,
+          )
+        )
+          throw Error('局部调整只允许修改已有的非标识属性');
+        if (value === null) delete cursor[key];
+        else cursor[key] = mergeStyle(cursor[key], value);
+      }
+      changes.push(
+        String(index + 1) +
+          '. ' +
+          id +
+          ' · ' +
+          op.at.join('.') +
+          ' · ' +
+          Object.keys(set).join('、'),
+      );
+      continue;
+    }
     if (!Object.keys(set).length) throw new Error('请指定变更属性');
     for (const [key, value] of Object.entries(set)) {
       if (!allowed.includes(key)) throw new Error('该目标不支持属性 ' + key);

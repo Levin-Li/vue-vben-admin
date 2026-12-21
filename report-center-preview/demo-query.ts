@@ -78,6 +78,9 @@ export function queryDemoDataset(design: ReportPageDesign, catalog: ReportSource
   const component = design.components.find((item) => item.id === componentId);
   const dataset = design.datasets.find((item) => item.id === component?.dataset);
   if (!component || !dataset || !sources[dataset.root]) throw new Error('示例数据集不可用');
+  // 固定样本仅验证基础统计，不用其他聚合替代未实现的计算。
+  if(dataset.fields.some(f=>f.aggregation==='CALC'||f.formula||f.analysis||f.branches||f.reduce||f.coalesce)||dataset.having?.length)
+    throw Error('高级分析请在报表设计器使用真实数据预览');
   const config = component.chartSelection;
   if (selection && !config) throw new Error('示例图表不支持字段切换');
   const picked = config ? selection || { dimensions: config.defaultDimensions, metrics: config.defaultMetrics } : undefined;
@@ -157,6 +160,7 @@ export function queryDemoDataset(design: ReportPageDesign, catalog: ReportSource
         values = [...facts.values()];
       }
       if (field.aggregation === 'COUNT') return values.length;
+      if (field.aggregation === 'UNIQUE') return new Set(values).size;
       if (values.length === 0) return null;
       if (field.aggregation === 'SUM' || field.aggregation === 'AVG') {
         if (values.some((item) => typeof item !== 'number')) throw new Error('示例聚合字段无效');

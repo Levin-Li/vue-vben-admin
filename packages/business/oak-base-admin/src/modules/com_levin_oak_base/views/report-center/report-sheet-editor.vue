@@ -61,20 +61,23 @@ function append(row?: SheetCell[]) {
 function change(cell: SheetCell, kind: SheetCell['kind']) {
   // 同类计算切换时保留两个引用，避免抹掉人工指定的口径。
   if (
-    !['TEXT', 'FIELD'].includes(cell.kind) &&
-    !['TEXT', 'FIELD'].includes(kind)
+    !['TEXT', 'FIELD', 'ROW_VALUE', 'COLUMN_SUM'].includes(cell.kind) &&
+    !['TEXT', 'FIELD', 'ROW_VALUE', 'COLUMN_SUM'].includes(kind)
   ) {
     cell.kind = kind;
     return;
   }
   delete cell.field;
+  delete cell.row;
   delete cell.left;
   delete cell.right;
   delete cell.text;
   cell.kind = kind;
   if (kind === 'TEXT') cell.text = '';
-  else if (kind === 'FIELD') cell.field = props.fields[0]?.id ?? '';
-  else {
+  else if (['FIELD', 'ROW_VALUE', 'COLUMN_SUM'].includes(kind)) {
+    cell.field = props.fields[0]?.id ?? '';
+    if (kind === 'ROW_VALUE') cell.row = 1;
+  } else {
     cell.left = '';
     cell.right = '';
   }
@@ -129,7 +132,7 @@ const before = (cell: SheetCell) =>
             maxlength="128"
           />
           <select
-            v-else-if="cell.kind === 'FIELD'"
+            v-else-if="['FIELD', 'ROW_VALUE', 'COLUMN_SUM'].includes(cell.kind)"
             v-model="cell.field"
             aria-label="单元格字段"
           >
@@ -150,6 +153,14 @@ const before = (cell: SheetCell) =>
               </option>
             </select>
           </template>
+          <label v-if="cell.kind === 'ROW_VALUE'"
+            >区域序号<input
+              v-model.number="cell.row"
+              min="1"
+              max="100000"
+              type="number"
+              class="w-20"
+          /></label>
           <label
             >跨列
             <input

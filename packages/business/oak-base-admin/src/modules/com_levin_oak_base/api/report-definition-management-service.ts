@@ -247,6 +247,7 @@ export interface ReportComponent extends ReportHeight {
   tone?: 'AMBER' | 'LAVENDER' | 'NEUTRAL' | 'ROSE';
   titleFontScale?: number;
   aspectRatio?: number;
+  treeFields?:string[];
   sheet?: import('../views/report-center/report-sheet').Sheet;
   referenceLine?: number;
   plotMode?: import('../views/report-center/report-plot-modes').ExtendedPlot|'AREA'|'COMBO'|'DUAL'|'HORIZONTAL'|'PERCENT'|'STACK';
@@ -269,12 +270,13 @@ export interface ReportDashboard {
   links?: string[];
 }
 export interface ReportPageDesign {
+  metricLinks?:import('../views/report-center/report-metrics').MetricLink[];
   dashboard?: ReportDashboard;
   printTemplate?: import('../views/report-view/printing/print-types').PrintTemplate;
   background: { color?: string; gradient?: ReportGradient; image?: string; imageFit?: 'COVER' | 'CONTAIN' | 'STRETCH' | 'TILE'; padding?: number; mode?: 'GRADIENT' | 'IMAGE' };
   components: ReportComponent[];
   datasets: ReportDataset[];
-  filterLayout?: { label: 'TITLE' | 'PLACEHOLDER'; direction: 'VERTICAL' | 'HORIZONTAL'; flow?: 'WRAP' | 'SCROLL'; queryMode?: 'AUTO' | 'MANUAL' };
+  filterLayout?: { cascades?:import('../views/report-center/report-cascade').ReportCascade[]; label: 'TITLE' | 'PLACEHOLDER'; direction: 'VERTICAL' | 'HORIZONTAL'; flow?: 'WRAP' | 'SCROLL'; queryMode?: 'AUTO' | 'MANUAL' };
   styleDefaults?: { layout?: ReportSpacing; chart?: ReportSpacing };
   layout: 'CANVAS' | 'GRID';
   layoutRows?: ReportLayoutNode[];

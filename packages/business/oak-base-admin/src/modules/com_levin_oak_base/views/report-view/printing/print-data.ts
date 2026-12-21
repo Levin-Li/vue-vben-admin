@@ -1,5 +1,5 @@
 import {
-  sheetGrid,
+  crossRegion, sheetGrid,
   sheetGroups,
   sheetPaint,
 } from '../../report-center/report-sheet';
@@ -150,6 +150,7 @@ export function prepare(job: Job): Part[] {
     );
     // 将授权列展开为独立区域，正文跨列与分页由打印布局统一处理。
     if (c.sheet) {
+      if(crossRegion(c.sheet)&&item.current&&(item.total==null||file.rows.length!==item.total))throw Error('跨区域引用需要打印全部授权结果');
       const grid = sheetGrid(c.sheet, ids, indices, file.rows);
       const breaks = sheetGroups(options.groupBy, ids, indices, file.rows, 600)
         .slice(1)

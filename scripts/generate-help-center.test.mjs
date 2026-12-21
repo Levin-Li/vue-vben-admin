@@ -13,12 +13,12 @@ const { test } = process.env.VITEST
   ? await import('vitest')
   : await import('node:test');
 
-const root = resolve(import.meta.dirname, '../../..');
+const root = process.env.LEVIN_PROJECT_ROOT || resolve(import.meta.dirname, '../../..');
 const catalog = JSON.parse(
   readFileSync(
     resolve(
-      root,
-      'frontend/admin/packages/business/oak-base-admin/help-center.catalog.json',
+      import.meta.dirname,
+      '../packages/business/oak-base-admin/help-center.catalog.json',
     ),
     'utf8',
   ),

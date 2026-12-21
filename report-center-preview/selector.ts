@@ -31,3 +31,7 @@ export const UserOrgSelector = defineComponent({
   },
 });
 export { runVirtualCursor } from '../packages/business/admin-framework/src/framework-commons/app/ai-agent/virtual-cursor';
+
+// 浏览器验收使用框架真实的技能参数检查与身份范围。
+export { agentExactKeys, agentId, agentLimit, AgentPlanError } from '../packages/business/admin-framework/src/framework-commons/app/ai-agent/skills';
+export { currentGlobalOrgId, currentGlobalTenantId } from '../packages/business/admin-framework/src/framework-commons/app/global-org-context-state';

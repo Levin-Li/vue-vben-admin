@@ -128,7 +128,7 @@ createReportRuntime 让组件查询与导出共用四个并发位置。服务端
 
 模块初始化时通过 reportSkills 注册 report.catalog、find、create 和 edit。agent-report-design 调用设计器构造与校验函数，普通网格可追加一个数据集与图表。虚拟光标由助手等待 present 阶段完成，业务页面提供输入、滑块和点击目标，取消或切换身份清除临时预览。新增设计的字段校验错误允许模型修正一次。编辑时检查目标、组织、租户视角、版本和租约，不接收模型传入的整份设计。创建沿用当前身份的 create 接口，不能指定其他租户。
 
-确认后核验草稿结构和版本，释放编辑租约。使用 previewPage 和 previewQuery 读取目标图表，仅回传预览行数，不发送查询明细。支持普通内置数据源，不支持外部或共享数据集、跨源关联生成和自动发布。无需数据库迁移。验证方法见[助手操作指南](ai-agent-business.md#用虚拟光标创建和调整报表)。
+确认后核验草稿结构和版本，释放编辑租约。使用 previewPage 和 previewQuery 读取目标图表，仅回传预览行数，不发送查询明细。快捷参数支持内置数据源，复杂操作按权限选择外部或已发布共享数据集。助手不自动发布。无需数据库迁移。验证方法见[助手操作指南](ai-agent-business.md#用虚拟光标创建和调整报表)。
 
 ## 响应式报表实现
 
@@ -143,3 +143,7 @@ ReportDesignValidator 校验 aspectRatio 和 breakpoints，ReportDatasetRuntime 
 ReportAnalysis 使用数据库窗口计算 MOVING_SUM 和 RUNNING_SHARE。ReportFormula 处理 MEDIAN、PERCENTILE、STDDEV_POP、VAR_POP、WEIGHTED_AVG。报表组件通过 plotMode 和 sheet 传递系列形式与区域，ReportSheet 在服务端验证并按授权重写绑定。ReportRuntimePage.Component 保留旧构造签名。没有新增数据库表。
 
 助手操作由 agent-report-operations 按目标和属性白名单作用于副本。agent-report-session 对照打开时快照，agent-report-verify 调用已有工作预览。目录只给摘要，复杂字段值不全量回传。自由格式合并和计算由 report-sheet 共享。当前没有通用跨源联算、跨区域单元格或自动对账。
+
+## 复杂报表配置补充
+
+report-recipes 生成分析字段、条件和组件，report-metrics 保存依赖并重算已有公式，report-tree 对已投影数据分层，report-sheet 负责跨行合计和区域取值。agent-report-create 仅对外部创建执行基础草稿、取回、租约和保存操作，未确认时不写入。agent-report-reconcile 用十进制复核同一结果中的派生指标，不向模型传递行数据。新属性要求同步升级服务端。旧版本不识别新属性时，先保留设计副本，再按旧版能力移除相应配置。
