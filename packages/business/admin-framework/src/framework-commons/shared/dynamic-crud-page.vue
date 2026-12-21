@@ -6503,7 +6503,7 @@ async function handleSubmit(approval?:SubmitGuard) {
       assertCrudMutationApplied(result, '更新');
     }
 
-    if(approval){modalOpen.value=false;return true}
+    if(approval){approval.savedId=savedId;modalOpen.value=false;return true}
     // 主记录已保存后附加操作失败属于部分成功，不再重提创建请求。
     let afterSaveWarning: string | undefined;
     if (props.config.afterSave) {
@@ -9401,6 +9401,12 @@ async function agentCommit(
     props.config[create ? 'createPath' : deleting ? 'deletePath' : 'updatePath']
   )
     throw new Error('仅支持已登记的标准服务，请在原页面操作');
+  // 写入前必须有可核验的标准读取路径。
+  if (deleting ? (!canQuery.value || key !== 'id' || !props.config.apiService?.list ||
+      activeListTable.value?.listPath || props.config.listPath)
+    : (!canRetrieve.value || !props.config.apiService?.retrieve || props.config.detailPath)) {
+    throw new Error('缺少读取权限或标准回读接口，请使用原页面');
+  }
   const listVersion = listRequestGeneration;
   const table = activeListTableStateKey.value;
   const identity = JSON.stringify([
@@ -9472,8 +9478,8 @@ async function agentCommit(
         (create
           ? !isEmptyChoiceValue(formState[f.key])
           : agentChanges.has(f.key) ||
-            JSON.stringify(editingRecord.value?.[f.key]) !==
-              JSON.stringify(formState[f.key])),
+            (!(isEmptyChoiceValue(editingRecord.value?.[f.key]) && isEmptyChoiceValue(formState[f.key])) &&
+              JSON.stringify(editingRecord.value?.[f.key]) !== JSON.stringify(formState[f.key]))),
     );
     fields = fields.filter(
       (f) =>
@@ -9550,6 +9556,34 @@ async function agentCommit(
   );
   agentTaskBusy = true;
   let attempted = false;
+  async function verifyResult(record: GenericRecord | null | undefined, savedId?:string) {
+    const verifyAccess=async()=>{
+      await ready?.();
+      check();
+      dataAttrAccess.assertCheckpoint(checkpoint);
+      if(identity!==JSON.stringify([userStore.userInfo,accessStore.accessCodes])||
+          table!==activeListTableStateKey.value||!props.config.apiService)throw new Error('当前范围已变化');
+    };
+    await verifyAccess();
+    if(deleting){
+      if(!record||!canQuery.value||!props.config.apiService?.list)return false;
+      const params={...buildCrudRetrieveParams(record,key),pageIndex:1,pageSize:1,requireTotals:true};
+      dataAttrAccess.assertInput('list',params);
+      const response=await props.config.apiService.list(params);
+      await verifyAccess();
+      return canQuery.value&&response?.totals===0&&Array.isArray(response.items)&&response.items.length===0;
+    }
+    if(!savedId||!canRetrieve.value||!props.config.apiService?.retrieve)return false;
+    await dataAttrAccess.ensure('retrieve');
+    await verifyAccess();
+    const params=buildCrudRetrieveParams({...record,[key]:savedId},key);
+    dataAttrAccess.assertInput('retrieve',params);
+    const raw=await props.config.apiService.retrieve(params);
+    await verifyAccess();
+    const actual=dataAttrAccess.pruneOutput('retrieve',raw);
+    return canRetrieve.value&&actual?.[key]!=null&&String(actual[key])===savedId&&
+      [...updates].every(([k,value])=>Object.hasOwn(actual,k)&&actual[k]===value);
+  }
   try {
     const report = await runApprovedTask({
       title:
@@ -9576,7 +9610,7 @@ async function agentCommit(
             if (modalOpen.value) throw new Error('页面已变化');
           };
           try {
-            return !!(await handleDelete(record, attempt));
+            return !!(await handleDelete(record, attempt)) && await verifyResult(record);
           } finally {
             attempted ||= attempt.attempted;
           }
@@ -9609,7 +9643,7 @@ async function agentCommit(
             throw new Error('实际提交与预览不符');
         };
         try {
-          return !!(await handleSubmit(attempt));
+          return !!(await handleSubmit(attempt)) && await verifyResult(record,attempt.savedId);
         } finally {
           attempted ||= attempt.attempted;
         }

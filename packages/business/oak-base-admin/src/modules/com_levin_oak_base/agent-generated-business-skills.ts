@@ -1,6 +1,27 @@
+import { useAuthStore } from '@levin/admin-framework/framework-commons/app/store';
+import {
+  getServiceMeta,
+  getResAuthorizeMeta,
+} from '@levin/admin-framework/framework-commons/api-authorize';
+import {
+  checkResourceQuery,
+  resourceOf,
+  resourceResult,
+  resolveQueryOptions,
+  publicParams,
+} from './agent-resource-policy';
 import type { AgentSkill } from '@levin/admin-framework';
 
-import { agentExactKeys, agentLimit } from '@levin/admin-framework';
+import {
+  agentExactKeys,
+  agentLimit,
+  isDataAttrPolicyEnabled,
+  loadDataAttrPolicy,
+  assertDataAttrInput,
+  pruneDataAttrOutput,
+  getDataAttrPolicyEpoch,
+  validatePolicy,
+} from '@levin/admin-framework';
 
 import {
   agentBusinessScope,
@@ -28,6 +49,7 @@ const fields = [
   'state',
   'createTime',
   'lastUpdateTime',
+  'optimisticLock',
 ];
 
 type Entry = (typeof catalog.candidates)[number];
@@ -37,7 +59,7 @@ function getEntry(
 ): { entry: Entry; service: object } {
   if (!/^[A-Z]\w{0,100}$/i.test(owner) || !/^[A-Z]\w{0,100}$/i.test(method))
     throw new Error('接口标识无效');
-  const { entry } = generatedEntry(owner, method);
+  const { entry, contract } = generatedEntry(owner, method);
   const service = generatedAgentServices[owner];
   if (
     !service ||
@@ -50,12 +72,32 @@ function getEntry(
     )
   )
     throw new Error('该接口需要专门的业务技能');
+  if (contract) {
+    for (const [related, action] of resourceOf(owner)!.dependencies) {
+      const target = generatedAgentServices[related];
+      if (!target || !agentPermission(target, action))
+        throw new Error('缺少页面依赖权限');
+    }
+    const meta = getServiceMeta(service);
+    const handler = Reflect.get(service, method);
+    const auth = getResAuthorizeMeta(handler);
+    if (
+      !auth ||
+      auth.ignored ||
+      auth.onlyRequireAuthenticated ||
+      auth.action !== entry.action ||
+      meta.controllerClass !== entry.controllerClass ||
+      meta.basePath !== resourceOf(owner)?.base
+    )
+      throw new Error('权限声明与接口绑定不一致');
+  }
   if (!agentPermission(service, method))
     throw new Error('当前用户无此接口权限');
   return { entry, service };
 }
 function isRead(entry: Entry) {
   return (
+    entry.method === 'overview' ||
     entry.method === 'list' ||
     entry.method === 'stat' ||
     entry.method === 'retrieve'
@@ -78,7 +120,23 @@ function input(args: Record<string, unknown>) {
   }
   if (!data || typeof data !== 'object' || Array.isArray(data))
     throw new Error('接口参数须为 JSON 对象');
-  generatedEntry(args.service, args.method);
+  const { contract } = generatedEntry(args.service, args.method);
+  if (contract) {
+    const params = checkResourceQuery(
+      contract,
+      args.method,
+      data as Record<string, unknown>,
+    );
+    const scope = agentBusinessScope({});
+    if (args.method === 'overview' && Object.keys(scope).length)
+      throw new Error('当前视图范围不适用于该概览');
+    return {
+      owner: args.service,
+      method: args.method,
+      data: agentGenericRequest({ ...params, ...scope }),
+      contract,
+    };
+  }
   validateGeneratedData(args.method, data as Record<string, unknown>);
 
   return {
@@ -109,10 +167,35 @@ function safeResult(raw: any): {
     data: { items },
   };
 }
-async function invoke(service: object, method: string, data: object) {
+async function invoke(
+  service: object,
+  method: string,
+  data: object,
+  before?: () => Promise<void>,
+) {
   const handler = (service as Record<string, unknown>)[method];
   if (typeof handler !== 'function') throw new Error('业务服务方法不可用');
-  return handler.call(service, data);
+  if (!isDataAttrPolicyEnabled()) {
+    await before?.();
+    return handler.call(service, data);
+  }
+  const epoch = getDataAttrPolicyEpoch();
+  const build = Reflect.get(service, 'buildRequestPath');
+  if (typeof build !== 'function') throw new Error('缺少可验证的业务接口路径');
+  const verb =
+    method === 'create' ? 'POST' : method === 'update' ? 'PUT' : 'GET';
+  const policy = await loadDataAttrPolicy(verb, build.call(service, method));
+  validatePolicy(policy);
+  assertDataAttrInput(policy, data);
+  await before?.();
+  if (epoch !== getDataAttrPolicyEpoch() || !agentPermission(service, method))
+    throw new Error('调用前权限已变化');
+  const result = await handler.call(service, data);
+  if (epoch !== getDataAttrPolicyEpoch())
+    throw new Error('查询期间字段权限已变化');
+  if (method === 'list' && Array.isArray(result?.items))
+    return { ...result, items: pruneDataAttrOutput(policy, result.items) };
+  return pruneDataAttrOutput(policy, result);
 }
 
 const properties = {
@@ -140,7 +223,7 @@ export const generatedBusinessSkills: AgentSkill[] = [
   {
     id: 'com.levin.oak.base.generatedApi.search',
     description:
-      '搜索当前用户有权使用的自动接入业务接口；返回服务、方法和操作类型。',
+      '无专用技能时，按业务关键词搜索可用的通用接口及允许参数；再用 generatedApi.read 查询。',
     risk: 'read',
     permission: '当前接口权限',
     maxRecords: 20,
@@ -172,15 +255,27 @@ export const generatedBusinessSkills: AgentSkill[] = [
           return false;
         }
       });
-      const items = found.slice((page - 1) * 20, page * 20).map((entry) => ({
-        service: entry.owner,
-        method: entry.method,
-        title: entry.title,
-        action: entry.action,
-        risk: isRead(entry) ? 'read' : 'confirm',
-        parameters: entry.parameters,
-        fields: generatedFields(entry.method!),
-      }));
+      const items = found.slice((page - 1) * 20, page * 20).map((entry) => {
+        const { contract } = generatedEntry(entry.owner!, entry.method!);
+        return {
+          service: entry.owner,
+          method: entry.method,
+          title: entry.title,
+          action: entry.action,
+          risk: isRead(entry) ? 'read' : 'confirm',
+          ...(contract
+            ? {
+                parameters: publicParams(contract),
+                required: contract.required,
+                outputs: contract.outputs,
+                labels: resourceOf(entry.owner!)?.labels,
+              }
+            : {
+                parameters: entry.parameters,
+                fields: generatedFields(entry.method!),
+              }),
+        };
+      });
       return {
         source: '授权业务接口目录',
         count: items.length,
@@ -196,14 +291,28 @@ export const generatedBusinessSkills: AgentSkill[] = [
     maxRecords: 20,
     inputSchema: schema,
     execute: async (args) => {
-      const { owner, method, data } = input(args);
+      const { owner, method, data, contract } = input(args);
+      const wait = useAuthStore().captureSessionGuard();
+      await wait();
       const { entry, service } = getEntry(owner, method);
       if (!isRead(entry)) throw new Error('此接口不是只读接口');
-      const result = await invoke(service, method, data);
+      if (JSON.stringify(input(args).data) !== JSON.stringify(data))
+        throw new Error('查询范围已改变');
+      const request = contract
+        ? await resolveQueryOptions(contract, data)
+        : data;
+      await wait();
+      getEntry(owner, method);
+      if (JSON.stringify(input(args).data) !== JSON.stringify(data))
+        throw new Error('查询范围已改变');
+      const result = await invoke(service, method, request);
+      await wait();
       getEntry(owner, method);
       if (JSON.stringify(input(args).data) !== JSON.stringify(data))
         throw new Error('查询期间范围已变化');
-      return safeResult(result);
+      return contract
+        ? resourceResult(contract, method, result, entry.title!)
+        : safeResult(result);
     },
   },
   {
@@ -213,33 +322,79 @@ export const generatedBusinessSkills: AgentSkill[] = [
     risk: 'confirm',
     permission: '当前接口权限',
     maxRecords: 1,
-    writeIntent: [
-      '创建',
-      '新增',
-      '修改',
-      '更新',
-      '设置',
-      '配置',
-      '保存',
-      '启用',
-      '停用',
-    ],
+    writeIntent: ['创建', '新增', '修改', '更新', '设置', '配置', '保存'],
     inputSchema: schema,
     preview: async (args) => {
       const { owner, method, data } = input(args);
       const { entry } = getEntry(owner, method);
       if (isRead(entry)) throw new Error('只读接口请使用查询技能');
+      const wait = useAuthStore().captureSessionGuard();
+      const assertReady = async () => {
+        await wait();
+        if (JSON.stringify(input(args).data) !== JSON.stringify(data))
+          throw new Error('当前范围已变化，请重新预览');
+        getEntry(owner, method);
+        return getEntry(owner, 'retrieve').service;
+      };
+      const service = await assertReady();
+      let id = method === 'update' ? String(data.id) : '';
+      const read = async () => {
+        if (!id || !/^[-.\w]{1,128}$/.test(id))
+          throw new Error('无法定位写入目标');
+        const target = await assertReady();
+        const row = await invoke(target, 'retrieve', {
+          ...agentGenericRequest(agentBusinessScope(data)),
+          id,
+        });
+        await assertReady();
+        if (!row || String(row.id) !== id)
+          throw new Error('记录不可见或标识不一致');
+        return row;
+      };
+      if (method === 'update') {
+        if (
+          !Number.isSafeInteger(data.optimisticLock) ||
+          typeof data.name !== 'string'
+        )
+          throw new Error('编辑必须指定名称和已读取的记录版本');
+        if ((await read()).optimisticLock !== data.optimisticLock)
+          throw new Error('记录已变化，需重新读取');
+      }
+      const recheck = async () => {
+        if (!id) return false;
+        const row = await read();
+        return (
+          ['name', 'code'].every(
+            (k) => !Object.hasOwn(data, k) || row[k] === data[k],
+          ) &&
+          (method === 'create' ||
+            (Number.isSafeInteger(row.optimisticLock) &&
+              row.optimisticLock > Number(data.optimisticLock)))
+        );
+      };
       return {
         description: `确认执行 ${entry.title ?? owner} / ${entry.action ?? method}，参数：${JSON.stringify(data)}`,
         source: '当前用户授权的业务接口',
-        // 通用映射没有目标读回契约，权限和参数未变也不能证明写入成功。
-        recheck: async () => false,
+        recheck,
         execute: async () => {
-          const { service } = getEntry(owner, method);
-          if (JSON.stringify(input(args).data) !== JSON.stringify(data))
-            throw new Error('当前范围已变化，请重新预览');
-          await invoke(service, method, data);
-          return '业务接口已执行，请在业务页面核对结果。';
+          await assertReady();
+          if (
+            method === 'update' &&
+            (await read()).optimisticLock !== data.optimisticLock
+          )
+            throw new Error('记录版本已变化');
+          const result = await invoke(service, method, data, async () => {
+            await assertReady();
+          });
+          if (method === 'create') {
+            const key = typeof result === 'object' ? result?.id : result;
+            if (typeof key !== 'string' && !Number.isSafeInteger(key))
+              throw new Error('缺少新增标识，请核对结果');
+            id = String(key);
+          } else if (result === false || result === 0 || result?.affected === 0)
+            throw new Error('未更新记录');
+          if (!(await recheck())) throw new Error('未能核实保存结果，请复查');
+          return '业务记录已保存并回读核验，ID ' + id;
         },
       };
     },

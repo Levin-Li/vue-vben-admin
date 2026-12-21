@@ -228,3 +228,22 @@ CRUD_PERMISSION_AUDIT=1 CRUD_AUDIT_RESOURCES=Customer CRUD_AUDIT_REQUIRE_ROWS=1 
 
 1. 标准页面无须添加用途标记。仅当常规声明难以说明接口用途时，可在服务方法装饰器上方添加 JSDoc 标签 `@permissionUsage read` 或 `@permissionUsage effect`。前者说明读取候选，后者说明会写入或改变状态。标记只用于诊断，不改变接口权限。
 2. 运行 pnpm run scan:menu-permissions 和 pnpm run check:page-permissions，核对未确定项的 request、usage 和调用路径。缺失或冲突时核对请求路径、方法、服务注解和当前后端契约。遇到多个入口共用同一接口时仍需按业务条件核实。尤其不能把标记已读、创建记录或租约操作随查询一并授权。
+
+## 标准 CRUD 自动识别与查询
+
+授权用户可直接询问“统计今天的访问日志数量”“查询系统菜单前 3 条的中文标签”“查询会员用户总数”或“查询后端今天的性能概览”。系统优先使用既有专用技能，再使用生成的业务接口。没有直接绑定的标准页仍可开启页面辅助，指定菜单并通过原生页面查询。权限不足时停止，不换通道绕过检查。列表最多返回 20 条投影结果，未返回总数时不能根据当前页推断全库数量。性能快照不完整或尚未采集时，不把零值解释为零访问。
+
+### 新页面开发与构建
+
+1. 按已有业务分组登记标准 CRUD 资源及视图，沿用模块的 api 服务、Service 和 ResAuthorize 声明、唯一导出服务实例和固定 GET 方法。视图同目录 config.ts 直接引用服务，apiBase 与资源路径一致。标明查询字段、表格列和必要的枚举、字典加载器。不需要维护 AI 业务名单。
+2. 从管理前端根目录运行 `pnpm run scan:menu-permissions`，再执行 `node scripts/scan-agent-api-candidates.mjs`。业务包构建已依序执行。生成的 agent-resource-contracts.json 与候选目录、固定服务绑定一起交付。用 `node scripts/scan-agent-api-candidates.mjs --check --dist` 对照构建产物。
+3. 编译器只解析同文件中可静态证明的对象、接口、类型别名、有限继承、枚举字面量和基础数组。any 或宽泛字典只能使用页面证明的安全参数。只有固定引用及页面公开的选项源可以解析中文名称，重名、不可用或不在范围内的值拒绝。自定义提交、二次包装、动态路径、仅登录或缺少页面权限依赖等情况不能推断为标准接口。
+4. 运行时用目录中的服务名和原始方法调用，重新检查菜单基础依赖、实际操作权限、范围和字段策略。新业务自动绑定只读查询，未审查的业务不能直接通过生成接口写入。新增、修改、删除及批量走已授权的标准页面；仍须满足普通业务、当前行、原生控件、后端校验、可回读和确认条件。既有专用操作不受此扫描自动扩权。
+5. 生成可检索的本地清单时，执行以下命令，输出文件名可自定。接口匹配或技能引用不表示当前账号已有执行权限。
+
+```sh
+AGENT_SKILL_REPORT=skills.json pnpm exec vitest run agent-skill-inventory.test.ts
+node scripts/report-agent-skills.mjs skills.json skills.html
+```
+
+清单将业务方法与页面操作分开显示，默认展示未绑定业务。导出、授权、审批、资金、凭证和对外发送等动作仍按专用授权规则处理。

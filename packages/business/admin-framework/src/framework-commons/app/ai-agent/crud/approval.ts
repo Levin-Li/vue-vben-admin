@@ -7,6 +7,7 @@ export interface PageWrite {
   values?: string;
 }
 export interface SubmitGuard {
+  savedId?: string;
   verify: (payload: Record<string, unknown>) => void;
   attempted: boolean;
 }

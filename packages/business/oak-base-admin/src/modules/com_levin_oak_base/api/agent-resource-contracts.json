@@ -1,0 +1,1931 @@
+{
+  "AccessLogService": {
+    "controller": "com.levin.oak.base.controller.BizAccessLogController",
+    "base": "/AccessLog",
+    "title": "访问日志",
+    "labels": {
+      "id": "日志ID",
+      "isException": "是否异常",
+      "gteCreateTime": "访问时间开始",
+      "lteCreateTime": "访问时间结束"
+    },
+    "ops": {
+      "list": {
+        "action": "查询列表",
+        "inputs": {
+          "id": "string",
+          "isException": "boolean",
+          "gteCreateTime": "datetime",
+          "lteCreateTime": "datetime",
+          "pageIndex": "number",
+          "pageSize": "number"
+        },
+        "required": [],
+        "outputs": [
+          "createTime"
+        ]
+      },
+      "retrieve": {
+        "action": "查看详情",
+        "inputs": {
+          "id": "string"
+        },
+        "required": [
+          "id"
+        ],
+        "outputs": [
+          "createTime"
+        ]
+      },
+      "stat": {
+        "action": "统计",
+        "inputs": {
+          "id": "string",
+          "isException": "boolean",
+          "gteCreateTime": "datetime",
+          "lteCreateTime": "datetime"
+        },
+        "required": [],
+        "outputs": []
+      }
+    },
+    "dependencies": [
+      [
+        "AccessLogService",
+        "list"
+      ]
+    ]
+  },
+  "AreaService": {
+    "controller": "com.levin.oak.base.controller.BizAreaController",
+    "base": "/Area",
+    "title": "区域",
+    "labels": {
+      "id": "区域编码",
+      "containsName": "名称",
+      "code": "自定义编码",
+      "inType": "类型",
+      "gteCreateTime": "创建时间开始",
+      "lteCreateTime": "创建时间结束",
+      "enable": "是否启用"
+    },
+    "ops": {
+      "list": {
+        "action": "查询列表",
+        "inputs": {
+          "id": "string",
+          "containsName": "string",
+          "code": "string",
+          "inType": {
+            "kind": "enum",
+            "ref": "com.levin.oak.base.entities.Area$Type",
+            "multiple": true,
+            "numeric": false
+          },
+          "gteCreateTime": "datetime",
+          "lteCreateTime": "datetime",
+          "enable": "boolean",
+          "pageIndex": "number",
+          "pageSize": "number"
+        },
+        "required": [],
+        "outputs": [
+          "id",
+          "code",
+          "name",
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      },
+      "retrieve": {
+        "action": "查看详情",
+        "inputs": {
+          "id": "string"
+        },
+        "required": [
+          "id"
+        ],
+        "outputs": [
+          "id",
+          "code",
+          "name",
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      },
+      "stat": {
+        "action": "统计",
+        "inputs": {
+          "id": "string",
+          "containsName": "string",
+          "code": "string",
+          "inType": {
+            "kind": "enum",
+            "ref": "com.levin.oak.base.entities.Area$Type",
+            "multiple": true,
+            "numeric": false
+          },
+          "gteCreateTime": "datetime",
+          "lteCreateTime": "datetime",
+          "enable": "boolean"
+        },
+        "required": [],
+        "outputs": []
+      }
+    },
+    "dependencies": [
+      [
+        "AreaService",
+        "list"
+      ]
+    ]
+  },
+  "ArticleChannelService": {
+    "controller": "com.levin.oak.base.controller.BizArticleChannelController",
+    "base": "/ArticleChannel",
+    "title": "资讯栏目",
+    "labels": {
+      "id": "栏目ID",
+      "containsName": "名称"
+    },
+    "ops": {
+      "list": {
+        "action": "查询列表",
+        "inputs": {
+          "id": "string",
+          "containsName": "string",
+          "pageIndex": "number",
+          "pageSize": "number"
+        },
+        "required": [],
+        "outputs": [
+          "id",
+          "name",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      },
+      "retrieve": {
+        "action": "查看详情",
+        "inputs": {
+          "id": "string"
+        },
+        "required": [
+          "id"
+        ],
+        "outputs": [
+          "id",
+          "name",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      },
+      "stat": {
+        "action": "统计",
+        "inputs": {
+          "id": "string",
+          "containsName": "string"
+        },
+        "required": [],
+        "outputs": []
+      }
+    },
+    "dependencies": [
+      [
+        "ArticleChannelService",
+        "list"
+      ]
+    ]
+  },
+  "ArticleService": {
+    "controller": "com.levin.oak.base.controller.BizArticleController",
+    "base": "/Article",
+    "title": "资讯",
+    "labels": {
+      "id": "文章ID"
+    },
+    "ops": {
+      "list": {
+        "action": "查询列表",
+        "inputs": {
+          "id": "string",
+          "pageIndex": "number",
+          "pageSize": "number"
+        },
+        "required": [],
+        "outputs": [
+          "id",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      },
+      "retrieve": {
+        "action": "查看详情",
+        "inputs": {
+          "id": "string"
+        },
+        "required": [
+          "id"
+        ],
+        "outputs": [
+          "id",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      },
+      "stat": {
+        "action": "统计",
+        "inputs": {
+          "id": "string"
+        },
+        "required": [],
+        "outputs": []
+      }
+    },
+    "dependencies": [
+      [
+        "ArticleService",
+        "list"
+      ],
+      [
+        "ArticleChannelService",
+        "list"
+      ]
+    ]
+  },
+  "AuditReportService": {
+    "controller": "com.levin.oak.base.controller.BizAuditReportController",
+    "base": "/AuditReport",
+    "title": "审计报告",
+    "labels": {
+      "id": "报告 ID",
+      "gteCreateTime": "创建时间起",
+      "lteCreateTime": "创建时间止"
+    },
+    "ops": {
+      "list": {
+        "action": "查询列表",
+        "inputs": {
+          "id": "string",
+          "gteCreateTime": "datetime",
+          "lteCreateTime": "datetime",
+          "pageIndex": "number",
+          "pageSize": "number"
+        },
+        "required": [],
+        "outputs": [
+          "createTime",
+          "enable"
+        ]
+      },
+      "retrieve": {
+        "action": "查看详情",
+        "inputs": {
+          "id": "string"
+        },
+        "required": [
+          "id"
+        ],
+        "outputs": [
+          "createTime",
+          "enable"
+        ]
+      }
+    },
+    "dependencies": [
+      [
+        "AuditReportService",
+        "list"
+      ],
+      [
+        "DictService",
+        "retrieveByCode"
+      ]
+    ]
+  },
+  "BackendFixedJobService": {
+    "controller": "com.levin.oak.base.controller.BizBackendFixedJobController",
+    "base": "/BackendFixedJob",
+    "title": "后端固定定时任务",
+    "labels": {
+      "containsName": "名称",
+      "enable": "是否启用",
+      "id": "定时任务类名"
+    },
+    "ops": {
+      "list": {
+        "action": "查询列表",
+        "inputs": {
+          "containsName": "string",
+          "enable": "boolean",
+          "id": "string",
+          "pageIndex": "number",
+          "pageSize": "number"
+        },
+        "required": [],
+        "outputs": [
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      },
+      "retrieve": {
+        "action": "查看详情",
+        "inputs": {
+          "id": "string"
+        },
+        "required": [
+          "id"
+        ],
+        "outputs": [
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      }
+    },
+    "dependencies": [
+      [
+        "BackendFixedJobService",
+        "list"
+      ]
+    ]
+  },
+  "BrandService": {
+    "controller": "com.levin.oak.base.controller.BizBrandController",
+    "base": "/Brand",
+    "title": "品牌",
+    "labels": {
+      "id": "品牌ID",
+      "name": "品牌名称",
+      "gteCreateTime": "创建时间开始",
+      "lteCreateTime": "创建时间结束",
+      "enable": "是否启用"
+    },
+    "ops": {
+      "list": {
+        "action": "查询列表",
+        "inputs": {
+          "id": "string",
+          "name": "string",
+          "gteCreateTime": "datetime",
+          "lteCreateTime": "datetime",
+          "enable": "boolean",
+          "pageIndex": "number",
+          "pageSize": "number"
+        },
+        "required": [],
+        "outputs": [
+          "id",
+          "name",
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      },
+      "retrieve": {
+        "action": "查看详情",
+        "inputs": {
+          "id": "string"
+        },
+        "required": [
+          "id"
+        ],
+        "outputs": [
+          "id",
+          "name",
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      },
+      "stat": {
+        "action": "统计",
+        "inputs": {
+          "id": "string",
+          "name": "string",
+          "gteCreateTime": "datetime",
+          "lteCreateTime": "datetime",
+          "enable": "boolean"
+        },
+        "required": [],
+        "outputs": []
+      }
+    },
+    "dependencies": [
+      [
+        "BrandService",
+        "list"
+      ]
+    ]
+  },
+  "ClientAppService": {
+    "controller": "com.levin.oak.base.controller.BizClientAppController",
+    "base": "/ClientApp",
+    "title": "客户端应用",
+    "labels": {
+      "id": "记录ID",
+      "name": "应用名称",
+      "enable": "是否启用"
+    },
+    "ops": {
+      "list": {
+        "action": "查询列表",
+        "inputs": {
+          "id": "string",
+          "name": "string",
+          "enable": "boolean",
+          "pageIndex": "number",
+          "pageSize": "number"
+        },
+        "required": [],
+        "outputs": [
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      },
+      "retrieve": {
+        "action": "查看详情",
+        "inputs": {
+          "id": "string"
+        },
+        "required": [
+          "id"
+        ],
+        "outputs": [
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      }
+    },
+    "dependencies": [
+      [
+        "ClientAppService",
+        "list"
+      ]
+    ]
+  },
+  "DailyAccessStatService": {
+    "controller": "com.levin.oak.base.controller.BizDailyAccessMonitorController",
+    "base": "/DailyAccessStat",
+    "title": "性能监控",
+    "labels": {},
+    "ops": {
+      "overview": {
+        "action": "查询每日访问及节点性能概览",
+        "inputs": {
+          "statDate": "date",
+          "accessSide": {
+            "options": [
+              "Backend",
+              "Frontend"
+            ]
+          }
+        },
+        "required": [
+          "statDate",
+          "accessSide"
+        ],
+        "outputs": [
+          "peakConcurrency",
+          "totalVisitCount"
+        ]
+      }
+    },
+    "dependencies": [
+      [
+        "DailyAccessStatService",
+        "overview"
+      ],
+      [
+        "DailyAccessStatService",
+        "top20"
+      ]
+    ]
+  },
+  "DataMaskingSettingService": {
+    "controller": "com.levin.oak.base.controller.BizDataMaskingSettingController",
+    "base": "/DataMaskingSetting",
+    "title": "数据脱敏设置",
+    "labels": {
+      "id": "配置 ID",
+      "containsName": "名称",
+      "enable": "是否启用"
+    },
+    "ops": {
+      "list": {
+        "action": "查询列表",
+        "inputs": {
+          "id": "string",
+          "containsName": "string",
+          "enable": "boolean",
+          "pageIndex": "number",
+          "pageSize": "number"
+        },
+        "required": [],
+        "outputs": [
+          "enable"
+        ]
+      },
+      "retrieve": {
+        "action": "查看详情",
+        "inputs": {
+          "id": "string"
+        },
+        "required": [
+          "id"
+        ],
+        "outputs": [
+          "enable"
+        ]
+      }
+    },
+    "dependencies": [
+      [
+        "DataMaskingSettingService",
+        "list"
+      ],
+      [
+        "DictService",
+        "retrieveByCode"
+      ]
+    ]
+  },
+  "DictService": {
+    "controller": "com.levin.oak.base.controller.BizDictController",
+    "base": "/Dict",
+    "title": "字典",
+    "labels": {
+      "id": "字典ID",
+      "containsName": "字典名称",
+      "gteCreateTime": "创建时间开始",
+      "lteCreateTime": "创建时间结束",
+      "enable": "是否启用"
+    },
+    "ops": {
+      "list": {
+        "action": "查询列表",
+        "inputs": {
+          "id": "string",
+          "containsName": "string",
+          "gteCreateTime": "datetime",
+          "lteCreateTime": "datetime",
+          "enable": "boolean",
+          "pageIndex": "number",
+          "pageSize": "number"
+        },
+        "required": [],
+        "outputs": [
+          "id",
+          "name",
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      },
+      "retrieve": {
+        "action": "查看详情",
+        "inputs": {
+          "id": "string"
+        },
+        "required": [
+          "id"
+        ],
+        "outputs": [
+          "id",
+          "name",
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      },
+      "stat": {
+        "action": "统计",
+        "inputs": {
+          "id": "string",
+          "containsName": "string",
+          "gteCreateTime": "datetime",
+          "lteCreateTime": "datetime",
+          "enable": "boolean"
+        },
+        "required": [],
+        "outputs": []
+      }
+    },
+    "dependencies": [
+      [
+        "DictService",
+        "list"
+      ]
+    ]
+  },
+  "I18nResService": {
+    "controller": "com.levin.oak.base.controller.BizI18nResController",
+    "base": "/I18nRes",
+    "title": "国际化资源",
+    "labels": {
+      "id": "资源ID",
+      "enable": "是否启用"
+    },
+    "ops": {
+      "list": {
+        "action": "查询列表",
+        "inputs": {
+          "id": "string",
+          "enable": "boolean",
+          "pageIndex": "number",
+          "pageSize": "number"
+        },
+        "required": [],
+        "outputs": [
+          "id",
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      },
+      "retrieve": {
+        "action": "查看详情",
+        "inputs": {
+          "id": "string"
+        },
+        "required": [
+          "id"
+        ],
+        "outputs": [
+          "id",
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      },
+      "stat": {
+        "action": "统计",
+        "inputs": {
+          "id": "string",
+          "enable": "boolean"
+        },
+        "required": [],
+        "outputs": []
+      }
+    },
+    "dependencies": [
+      [
+        "DictService",
+        "retrieveByCode"
+      ],
+      [
+        "I18nResService",
+        "list"
+      ]
+    ]
+  },
+  "ImportExportTemplateService": {
+    "controller": "com.levin.oak.base.controller.BizImportExportTemplateController",
+    "base": "/ImportExportTemplate",
+    "title": "导入导出模板",
+    "labels": {
+      "id": "模板ID",
+      "containsName": "模板名称",
+      "inType": "模板类型",
+      "inCategory": "分类",
+      "gteCreateTime": "创建时间开始",
+      "lteCreateTime": "创建时间结束",
+      "enable": "是否启用"
+    },
+    "ops": {
+      "list": {
+        "action": "查询列表",
+        "inputs": {
+          "id": "string",
+          "containsName": "string",
+          "inType": {
+            "kind": "enum",
+            "ref": "com.levin.oak.base.entities.ImportExportTemplate$TemplateType",
+            "multiple": true,
+            "numeric": false
+          },
+          "inCategory": {
+            "kind": "dict",
+            "ref": "com.levin.oak.base.entities.ImportExportTemplate.category",
+            "multiple": true,
+            "numeric": false
+          },
+          "gteCreateTime": "datetime",
+          "lteCreateTime": "datetime",
+          "enable": "boolean",
+          "pageIndex": "number",
+          "pageSize": "number"
+        },
+        "required": [],
+        "outputs": [
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      },
+      "retrieve": {
+        "action": "查看详情",
+        "inputs": {
+          "id": "string"
+        },
+        "required": [
+          "id"
+        ],
+        "outputs": [
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      }
+    },
+    "dependencies": [
+      [
+        "DictService",
+        "retrieveByCode"
+      ],
+      [
+        "ImportExportTemplateService",
+        "list"
+      ]
+    ]
+  },
+  "InboxService": {
+    "controller": "com.levin.oak.base.controller.BizInboxController",
+    "base": "/Inbox",
+    "title": "收件箱",
+    "labels": {},
+    "ops": {
+      "list": {
+        "action": "查询列表",
+        "inputs": {
+          "pageIndex": "number",
+          "pageSize": "number"
+        },
+        "required": [],
+        "outputs": []
+      }
+    },
+    "dependencies": [
+      [
+        "InboxService",
+        "list"
+      ]
+    ]
+  },
+  "JobPostService": {
+    "controller": "com.levin.oak.base.controller.BizJobPostController",
+    "base": "/JobPost",
+    "title": "工作岗位",
+    "labels": {
+      "id": "岗位ID",
+      "containsCode": "编码",
+      "containsName": "名称",
+      "inType": "类型",
+      "gteCreateTime": "创建时间开始",
+      "lteCreateTime": "创建时间结束",
+      "enable": "是否启用"
+    },
+    "ops": {
+      "list": {
+        "action": "查询列表",
+        "inputs": {
+          "id": "string",
+          "containsCode": "string",
+          "containsName": "string",
+          "inType": {
+            "kind": "enum",
+            "ref": "com.levin.oak.base.entities.JobPost$Type",
+            "multiple": true,
+            "numeric": false
+          },
+          "gteCreateTime": "datetime",
+          "lteCreateTime": "datetime",
+          "enable": "boolean",
+          "pageIndex": "number",
+          "pageSize": "number"
+        },
+        "required": [],
+        "outputs": [
+          "id",
+          "code",
+          "name",
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      },
+      "retrieve": {
+        "action": "查看详情",
+        "inputs": {
+          "id": "string"
+        },
+        "required": [
+          "id"
+        ],
+        "outputs": [
+          "id",
+          "code",
+          "name",
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      },
+      "stat": {
+        "action": "统计",
+        "inputs": {
+          "id": "string",
+          "containsCode": "string",
+          "containsName": "string",
+          "inType": {
+            "kind": "enum",
+            "ref": "com.levin.oak.base.entities.JobPost$Type",
+            "multiple": true,
+            "numeric": false
+          },
+          "gteCreateTime": "datetime",
+          "lteCreateTime": "datetime",
+          "enable": "boolean"
+        },
+        "required": [],
+        "outputs": []
+      }
+    },
+    "dependencies": [
+      [
+        "JobPostService",
+        "list"
+      ]
+    ]
+  },
+  "MemberUserService": {
+    "controller": "com.levin.oak.base.controller.BizMemberUserController",
+    "base": "/MemberUser",
+    "title": "会员用户",
+    "labels": {
+      "id": "会员用户ID",
+      "containsName": "名称",
+      "inState": "帐号状态",
+      "inLevel": "用户等级",
+      "level": "用户等级",
+      "enable": "是否启用"
+    },
+    "ops": {
+      "list": {
+        "action": "查询列表",
+        "inputs": {
+          "id": "string",
+          "containsName": "string",
+          "inState": {
+            "kind": "enum",
+            "ref": "com.levin.oak.base.entities.MemberUser$State",
+            "multiple": true,
+            "numeric": false
+          },
+          "inLevel": {
+            "kind": "dict",
+            "ref": "com.levin.oak.base.entities.MemberUser.level",
+            "multiple": true,
+            "numeric": true
+          },
+          "level": {
+            "kind": "dict",
+            "ref": "com.levin.oak.base.entities.MemberUser.level",
+            "multiple": false,
+            "numeric": true
+          },
+          "enable": "boolean",
+          "pageIndex": "number",
+          "pageSize": "number"
+        },
+        "required": [],
+        "outputs": [
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      },
+      "retrieve": {
+        "action": "查看详情",
+        "inputs": {
+          "id": "string"
+        },
+        "required": [
+          "id"
+        ],
+        "outputs": [
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      },
+      "stat": {
+        "action": "统计",
+        "inputs": {
+          "id": "string",
+          "containsName": "string",
+          "inState": {
+            "kind": "enum",
+            "ref": "com.levin.oak.base.entities.MemberUser$State",
+            "multiple": true,
+            "numeric": false
+          },
+          "inLevel": {
+            "kind": "dict",
+            "ref": "com.levin.oak.base.entities.MemberUser.level",
+            "multiple": true,
+            "numeric": true
+          },
+          "level": {
+            "kind": "dict",
+            "ref": "com.levin.oak.base.entities.MemberUser.level",
+            "multiple": false,
+            "numeric": true
+          },
+          "enable": "boolean"
+        },
+        "required": [],
+        "outputs": []
+      }
+    },
+    "dependencies": [
+      [
+        "DictService",
+        "retrieveByCode"
+      ],
+      [
+        "MemberUserService",
+        "list"
+      ]
+    ]
+  },
+  "MenuService": {
+    "controller": "com.levin.oak.base.controller.BizMenuController",
+    "base": "/Menu",
+    "title": "菜单",
+    "labels": {
+      "id": "菜单ID",
+      "containsName": "菜单名称",
+      "enable": "是否启用"
+    },
+    "ops": {
+      "list": {
+        "action": "查询列表",
+        "inputs": {
+          "id": "string",
+          "containsName": "string",
+          "enable": "boolean",
+          "pageIndex": "number",
+          "pageSize": "number"
+        },
+        "required": [],
+        "outputs": [
+          "id",
+          "name",
+          "label",
+          "enable"
+        ]
+      },
+      "retrieve": {
+        "action": "查看详情",
+        "inputs": {
+          "id": "string"
+        },
+        "required": [
+          "id"
+        ],
+        "outputs": [
+          "id",
+          "name",
+          "label",
+          "enable"
+        ]
+      },
+      "stat": {
+        "action": "统计",
+        "inputs": {
+          "id": "string",
+          "containsName": "string",
+          "enable": "boolean"
+        },
+        "required": [],
+        "outputs": []
+      }
+    },
+    "dependencies": [
+      [
+        "MenuService",
+        "list"
+      ]
+    ]
+  },
+  "NationService": {
+    "controller": "com.levin.oak.base.controller.BizNationController",
+    "base": "/Nation",
+    "title": "国家",
+    "labels": {
+      "id": "国家码",
+      "enable": "是否启用"
+    },
+    "ops": {
+      "list": {
+        "action": "查询列表",
+        "inputs": {
+          "id": "string",
+          "enable": "boolean",
+          "pageIndex": "number",
+          "pageSize": "number"
+        },
+        "required": [],
+        "outputs": [
+          "id",
+          "enable"
+        ]
+      },
+      "retrieve": {
+        "action": "查看详情",
+        "inputs": {
+          "id": "string"
+        },
+        "required": [
+          "id"
+        ],
+        "outputs": [
+          "id",
+          "enable"
+        ]
+      },
+      "stat": {
+        "action": "统计",
+        "inputs": {
+          "id": "string",
+          "enable": "boolean"
+        },
+        "required": [],
+        "outputs": []
+      }
+    },
+    "dependencies": [
+      [
+        "DictService",
+        "retrieveByCode"
+      ],
+      [
+        "NationService",
+        "list"
+      ]
+    ]
+  },
+  "NoticeProcessLogService": {
+    "controller": "com.levin.oak.base.controller.BizNoticeProcessLogController",
+    "base": "/NoticeProcessLog",
+    "title": "通知处理日志",
+    "labels": {
+      "id": "处理日志ID",
+      "inStatus": "处理状态"
+    },
+    "ops": {
+      "list": {
+        "action": "查询列表",
+        "inputs": {
+          "id": "string",
+          "inStatus": {
+            "kind": "enum",
+            "ref": "com.levin.oak.base.entities.NoticeProcessLog$Status",
+            "multiple": true,
+            "numeric": false
+          },
+          "pageIndex": "number",
+          "pageSize": "number"
+        },
+        "required": [],
+        "outputs": [
+          "createTime"
+        ]
+      },
+      "retrieve": {
+        "action": "查看详情",
+        "inputs": {
+          "id": "string"
+        },
+        "required": [
+          "id"
+        ],
+        "outputs": [
+          "createTime"
+        ]
+      },
+      "stat": {
+        "action": "统计",
+        "inputs": {
+          "id": "string",
+          "inStatus": {
+            "kind": "enum",
+            "ref": "com.levin.oak.base.entities.NoticeProcessLog$Status",
+            "multiple": true,
+            "numeric": false
+          }
+        },
+        "required": [],
+        "outputs": []
+      }
+    },
+    "dependencies": [
+      [
+        "NoticeProcessLogService",
+        "list"
+      ]
+    ]
+  },
+  "NoticeService": {
+    "controller": "com.levin.oak.base.controller.BizNoticeController",
+    "base": "/Notice",
+    "title": "通知",
+    "labels": {
+      "id": "通知ID",
+      "containsName": "名称",
+      "enable": "是否启用"
+    },
+    "ops": {
+      "list": {
+        "action": "查询列表",
+        "inputs": {
+          "id": "string",
+          "containsName": "string",
+          "enable": "boolean",
+          "pageIndex": "number",
+          "pageSize": "number"
+        },
+        "required": [],
+        "outputs": [
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      },
+      "retrieve": {
+        "action": "查看详情",
+        "inputs": {
+          "id": "string"
+        },
+        "required": [
+          "id"
+        ],
+        "outputs": [
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      },
+      "stat": {
+        "action": "统计",
+        "inputs": {
+          "id": "string",
+          "containsName": "string",
+          "enable": "boolean"
+        },
+        "required": [],
+        "outputs": []
+      }
+    },
+    "dependencies": [
+      [
+        "NoticeService",
+        "list"
+      ]
+    ]
+  },
+  "OpenAreaService": {
+    "controller": "com.levin.oak.base.controller.BizOpenAreaController",
+    "base": "/OpenArea",
+    "title": "开通区域",
+    "labels": {
+      "id": "配置ID",
+      "enable": "是否启用"
+    },
+    "ops": {
+      "list": {
+        "action": "查询列表",
+        "inputs": {
+          "id": "string",
+          "enable": "boolean",
+          "pageIndex": "number",
+          "pageSize": "number"
+        },
+        "required": [],
+        "outputs": [
+          "id",
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      },
+      "retrieve": {
+        "action": "查看详情",
+        "inputs": {
+          "id": "string"
+        },
+        "required": [
+          "id"
+        ],
+        "outputs": [
+          "id",
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      },
+      "stat": {
+        "action": "统计",
+        "inputs": {
+          "id": "string",
+          "enable": "boolean"
+        },
+        "required": [],
+        "outputs": []
+      }
+    },
+    "dependencies": [
+      [
+        "DictService",
+        "retrieveByCode"
+      ],
+      [
+        "OpenAreaService",
+        "list"
+      ]
+    ]
+  },
+  "OrgService": {
+    "controller": "com.levin.oak.base.controller.BizOrgController",
+    "base": "/Org",
+    "title": "机构",
+    "labels": {
+      "id": "组织ID",
+      "containsName": "名称",
+      "containsCode": "编码",
+      "enable": "是否启用"
+    },
+    "ops": {
+      "list": {
+        "action": "查询列表",
+        "inputs": {
+          "id": "string",
+          "containsName": "string",
+          "containsCode": "string",
+          "enable": "boolean",
+          "pageIndex": "number",
+          "pageSize": "number"
+        },
+        "required": [],
+        "outputs": [
+          "id",
+          "name",
+          "code",
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      },
+      "retrieve": {
+        "action": "查看详情",
+        "inputs": {
+          "id": "string"
+        },
+        "required": [
+          "id"
+        ],
+        "outputs": [
+          "id",
+          "name",
+          "code",
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      }
+    },
+    "dependencies": [
+      [
+        "DictService",
+        "retrieveByCode"
+      ],
+      [
+        "OrgService",
+        "list"
+      ]
+    ]
+  },
+  "PlatformDomainService": {
+    "controller": "com.levin.oak.base.controller.BizPlatformDomainController",
+    "base": "/PlatformDomain",
+    "title": "平台领域",
+    "labels": {
+      "id": "领域ID",
+      "containsName": "领域名称",
+      "enable": "是否启用"
+    },
+    "ops": {
+      "list": {
+        "action": "查询列表",
+        "inputs": {
+          "id": "string",
+          "containsName": "string",
+          "enable": "boolean",
+          "pageIndex": "number",
+          "pageSize": "number"
+        },
+        "required": [],
+        "outputs": [
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      },
+      "retrieve": {
+        "action": "查看详情",
+        "inputs": {
+          "id": "string"
+        },
+        "required": [
+          "id"
+        ],
+        "outputs": [
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      }
+    },
+    "dependencies": [
+      [
+        "PlatformDomainService",
+        "list"
+      ]
+    ]
+  },
+  "RobotNotifyGroupService": {
+    "controller": "com.levin.oak.base.controller.BizRobotNotifyGroupController",
+    "base": "/RobotNotifyGroup",
+    "title": "机器人通知群",
+    "labels": {
+      "name": "名称",
+      "enable": "是否启用"
+    },
+    "ops": {
+      "list": {
+        "action": "查询列表",
+        "inputs": {
+          "name": "string",
+          "enable": "boolean",
+          "pageIndex": "number",
+          "pageSize": "number",
+          "inPlatformType": {
+            "array": {
+              "options": [
+                "DingTalkWebhook",
+                "FeishuWebhook",
+                "WeComWebhook"
+              ]
+            }
+          }
+        },
+        "required": [
+          "pageIndex",
+          "pageSize"
+        ],
+        "outputs": [
+          "enable"
+        ]
+      },
+      "retrieve": {
+        "action": "查看详情",
+        "inputs": {
+          "id": "string"
+        },
+        "required": [
+          "id"
+        ],
+        "outputs": [
+          "enable"
+        ]
+      }
+    },
+    "dependencies": [
+      [
+        "RobotNotifyGroupService",
+        "list"
+      ]
+    ]
+  },
+  "SettingHistoryDataService": {
+    "controller": "com.levin.oak.base.controller.BizSettingHistoryDataController",
+    "base": "/SettingHistoryData",
+    "title": "设置历史数据",
+    "labels": {
+      "gteCreateTime": "版本时间开始",
+      "lteCreateTime": "版本时间结束"
+    },
+    "ops": {
+      "list": {
+        "action": "查询列表",
+        "inputs": {
+          "gteCreateTime": "datetime",
+          "lteCreateTime": "datetime",
+          "pageIndex": "number",
+          "pageSize": "number"
+        },
+        "required": [],
+        "outputs": [
+          "createTime"
+        ]
+      },
+      "retrieve": {
+        "action": "查看详情",
+        "inputs": {
+          "id": "string"
+        },
+        "required": [
+          "id"
+        ],
+        "outputs": [
+          "createTime"
+        ]
+      }
+    },
+    "dependencies": [
+      [
+        "DictService",
+        "retrieveByCode"
+      ],
+      [
+        "SettingHistoryDataService",
+        "list"
+      ]
+    ]
+  },
+  "SimpleApiService": {
+    "controller": "com.levin.oak.base.controller.BizSimpleApiController",
+    "base": "/SimpleApi",
+    "title": "简单动态接口",
+    "labels": {
+      "id": "接口ID",
+      "inType": "API类型",
+      "containsName": "名称",
+      "inCategory": "分类",
+      "gteCreateTime": "创建时间开始",
+      "lteCreateTime": "创建时间结束",
+      "enable": "是否启用"
+    },
+    "ops": {
+      "list": {
+        "action": "查询列表",
+        "inputs": {
+          "id": "string",
+          "inType": {
+            "kind": "enum",
+            "ref": "com.levin.oak.base.entities.SimpleApi$Type",
+            "multiple": true,
+            "numeric": false
+          },
+          "containsName": "string",
+          "inCategory": {
+            "kind": "dict",
+            "ref": "com.levin.oak.base.entities.SimpleApi.category",
+            "multiple": true,
+            "numeric": false
+          },
+          "gteCreateTime": "datetime",
+          "lteCreateTime": "datetime",
+          "enable": "boolean",
+          "pageIndex": "number",
+          "pageSize": "number"
+        },
+        "required": [],
+        "outputs": [
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      },
+      "retrieve": {
+        "action": "查看详情",
+        "inputs": {
+          "id": "string"
+        },
+        "required": [
+          "id"
+        ],
+        "outputs": [
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      },
+      "stat": {
+        "action": "统计",
+        "inputs": {
+          "id": "string",
+          "inType": {
+            "kind": "enum",
+            "ref": "com.levin.oak.base.entities.SimpleApi$Type",
+            "multiple": true,
+            "numeric": false
+          },
+          "containsName": "string",
+          "inCategory": {
+            "kind": "dict",
+            "ref": "com.levin.oak.base.entities.SimpleApi.category",
+            "multiple": true,
+            "numeric": false
+          },
+          "gteCreateTime": "datetime",
+          "lteCreateTime": "datetime",
+          "enable": "boolean"
+        },
+        "required": [],
+        "outputs": []
+      }
+    },
+    "dependencies": [
+      [
+        "DictService",
+        "retrieveByCode"
+      ],
+      [
+        "SimpleApiService",
+        "list"
+      ]
+    ]
+  },
+  "SimpleFormService": {
+    "controller": "com.levin.oak.base.controller.BizSimpleFormController",
+    "base": "/SimpleForm",
+    "title": "简单表单",
+    "labels": {
+      "id": "表单ID",
+      "inType": "类型",
+      "containsName": "名称",
+      "inCategory": "分类",
+      "gteCreateTime": "创建时间开始",
+      "lteCreateTime": "创建时间结束",
+      "enable": "是否启用"
+    },
+    "ops": {
+      "list": {
+        "action": "查询列表",
+        "inputs": {
+          "id": "string",
+          "inType": {
+            "kind": "enum",
+            "ref": "com.levin.oak.base.entities.SimpleForm$Type",
+            "multiple": true,
+            "numeric": false
+          },
+          "containsName": "string",
+          "inCategory": {
+            "kind": "dict",
+            "ref": "com.levin.oak.base.entities.SimpleForm.category",
+            "multiple": true,
+            "numeric": false
+          },
+          "gteCreateTime": "datetime",
+          "lteCreateTime": "datetime",
+          "enable": "boolean",
+          "pageIndex": "number",
+          "pageSize": "number"
+        },
+        "required": [],
+        "outputs": [
+          "id",
+          "name",
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      },
+      "retrieve": {
+        "action": "查看详情",
+        "inputs": {
+          "id": "string"
+        },
+        "required": [
+          "id"
+        ],
+        "outputs": [
+          "id",
+          "name",
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      },
+      "stat": {
+        "action": "统计",
+        "inputs": {
+          "id": "string",
+          "inType": {
+            "kind": "enum",
+            "ref": "com.levin.oak.base.entities.SimpleForm$Type",
+            "multiple": true,
+            "numeric": false
+          },
+          "containsName": "string",
+          "inCategory": {
+            "kind": "dict",
+            "ref": "com.levin.oak.base.entities.SimpleForm.category",
+            "multiple": true,
+            "numeric": false
+          },
+          "gteCreateTime": "datetime",
+          "lteCreateTime": "datetime",
+          "enable": "boolean"
+        },
+        "required": [],
+        "outputs": []
+      }
+    },
+    "dependencies": [
+      [
+        "DictService",
+        "retrieveByCode"
+      ],
+      [
+        "SimpleFormService",
+        "list"
+      ]
+    ]
+  },
+  "SimplePageService": {
+    "controller": "com.levin.oak.base.controller.BizSimplePageController",
+    "base": "/SimplePage",
+    "title": "简单页面",
+    "labels": {
+      "id": "页面ID",
+      "inType": "页面类型",
+      "containsName": "名称",
+      "inCategory": "分类",
+      "gteCreateTime": "创建时间开始",
+      "lteCreateTime": "创建时间结束",
+      "enable": "是否启用"
+    },
+    "ops": {
+      "list": {
+        "action": "查询列表",
+        "inputs": {
+          "id": "string",
+          "inType": {
+            "kind": "enum",
+            "ref": "com.levin.oak.base.entities.SimplePage$Type",
+            "multiple": true,
+            "numeric": false
+          },
+          "containsName": "string",
+          "inCategory": {
+            "kind": "dict",
+            "ref": "com.levin.oak.base.entities.SimplePage.category",
+            "multiple": true,
+            "numeric": false
+          },
+          "gteCreateTime": "datetime",
+          "lteCreateTime": "datetime",
+          "enable": "boolean",
+          "pageIndex": "number",
+          "pageSize": "number"
+        },
+        "required": [],
+        "outputs": [
+          "id",
+          "name",
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      },
+      "retrieve": {
+        "action": "查看详情",
+        "inputs": {
+          "id": "string"
+        },
+        "required": [
+          "id"
+        ],
+        "outputs": [
+          "id",
+          "name",
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      },
+      "stat": {
+        "action": "统计",
+        "inputs": {
+          "id": "string",
+          "inType": {
+            "kind": "enum",
+            "ref": "com.levin.oak.base.entities.SimplePage$Type",
+            "multiple": true,
+            "numeric": false
+          },
+          "containsName": "string",
+          "inCategory": {
+            "kind": "dict",
+            "ref": "com.levin.oak.base.entities.SimplePage.category",
+            "multiple": true,
+            "numeric": false
+          },
+          "gteCreateTime": "datetime",
+          "lteCreateTime": "datetime",
+          "enable": "boolean"
+        },
+        "required": [],
+        "outputs": []
+      }
+    },
+    "dependencies": [
+      [
+        "DictService",
+        "retrieveByCode"
+      ],
+      [
+        "SimplePageService",
+        "list"
+      ]
+    ]
+  },
+  "SocialUserService": {
+    "controller": "com.levin.oak.base.controller.BizSocialUserController",
+    "base": "/SocialUser",
+    "title": "第3方用户",
+    "labels": {
+      "id": "社交用户ID",
+      "enable": "是否启用"
+    },
+    "ops": {
+      "list": {
+        "action": "查询列表",
+        "inputs": {
+          "id": "string",
+          "enable": "boolean",
+          "pageIndex": "number",
+          "pageSize": "number"
+        },
+        "required": [],
+        "outputs": [
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      },
+      "retrieve": {
+        "action": "查看详情",
+        "inputs": {
+          "id": "string"
+        },
+        "required": [
+          "id"
+        ],
+        "outputs": [
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      },
+      "stat": {
+        "action": "统计",
+        "inputs": {
+          "id": "string",
+          "enable": "boolean"
+        },
+        "required": [],
+        "outputs": []
+      }
+    },
+    "dependencies": [
+      [
+        "SocialUserService",
+        "list"
+      ]
+    ]
+  },
+  "TenantCustomMenuService": {
+    "controller": "com.levin.oak.base.controller.BizTenantCustomMenuController",
+    "base": "/TenantCustomMenu",
+    "title": "租户自定义菜单",
+    "labels": {
+      "id": "布局ID",
+      "containsName": "名称",
+      "enable": "是否启用"
+    },
+    "ops": {
+      "list": {
+        "action": "查询列表",
+        "inputs": {
+          "id": "string",
+          "containsName": "string",
+          "enable": "boolean",
+          "pageIndex": "number",
+          "pageSize": "number"
+        },
+        "required": [],
+        "outputs": [
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      },
+      "retrieve": {
+        "action": "查看详情",
+        "inputs": {
+          "id": "string"
+        },
+        "required": [
+          "id"
+        ],
+        "outputs": [
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      },
+      "stat": {
+        "action": "统计",
+        "inputs": {
+          "id": "string",
+          "containsName": "string",
+          "enable": "boolean"
+        },
+        "required": [],
+        "outputs": []
+      }
+    },
+    "dependencies": [
+      [
+        "DictService",
+        "retrieveByCode"
+      ],
+      [
+        "TenantCustomMenuService",
+        "list"
+      ]
+    ]
+  },
+  "UiSettingService": {
+    "controller": "com.levin.oak.base.controller.BizUiSettingController",
+    "base": "/UiSetting",
+    "title": "界面设置",
+    "labels": {
+      "id": "界面设置 ID",
+      "containsName": "名称",
+      "enable": "是否启用"
+    },
+    "ops": {
+      "list": {
+        "action": "查询列表",
+        "inputs": {
+          "id": "string",
+          "containsName": "string",
+          "enable": "boolean",
+          "pageIndex": "number",
+          "pageSize": "number"
+        },
+        "required": [],
+        "outputs": [
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      },
+      "retrieve": {
+        "action": "查看详情",
+        "inputs": {
+          "id": "string"
+        },
+        "required": [
+          "id"
+        ],
+        "outputs": [
+          "enable",
+          "createTime",
+          "lastUpdateTime"
+        ]
+      }
+    },
+    "dependencies": [
+      [
+        "DictService",
+        "retrieveByCode"
+      ],
+      [
+        "UiSettingService",
+        "list"
+      ]
+    ]
+  }
+}

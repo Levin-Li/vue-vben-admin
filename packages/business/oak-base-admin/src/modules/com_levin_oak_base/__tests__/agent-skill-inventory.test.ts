@@ -1,0 +1,116 @@
+import { writeFileSync } from 'node:fs';
+import type { Router } from 'vue-router';
+import { expect, it, vi } from 'vitest';
+import { getServiceMeta } from '@levin/admin-framework/framework-commons/api-authorize';
+import inventory from '../../../../../../../scripts/admin-page-inventory.json';
+import { generatedBinding } from '../agent-generated-business-skills';
+import { generatedEntry } from '../agent-api-policy';
+import { oakBusinessSkills } from '../agent-business-skills';
+import { oakBaseAdminBackendRouteMappings as mappings } from '../backend-route-mappings';
+import catalog from '../api/agent-api-candidates.json';
+import { generatedAgentServices } from '../api/generated-agent-services';
+
+// 只核对服务和策略的结构，不用某一账号的权限代替全量目录。
+vi.mock('../agent-business-common', async (load) => ({
+  ...(await load<typeof import('../agent-business-common')>()),
+  agentPermission: () => true,
+}));
+it('业务技能覆盖可按控制器和页面单独核查，不从依赖推断按钮已接入', () => {
+  const skills = oakBusinessSkills({} as Router);
+  const rows = catalog.candidates.map((e) => {
+    const special = skills
+      .filter((s) =>
+        s.sourceBindings?.some(
+          (b) =>
+            b.controllerClass === e.controllerClass && b.method === e.method,
+        ),
+      )
+      .map((s) => s.id);
+    const service = e.owner && generatedAgentServices[e.owner];
+    const base = service ? getServiceMeta(service).basePath : undefined;
+    let direct = '',
+      reason = '';
+    try {
+      direct = generatedBinding(e);
+    } catch (error) {
+      reason = (error as Error).message;
+    }
+    let auto = false;
+    if (direct) auto = !!generatedEntry(e.owner!, e.method!).contract;
+    return {
+      title: e.title,
+      owner: e.owner,
+      method: e.method,
+      action: e.action,
+      controller: e.controllerClass,
+      base,
+      layer: e.file.split('/')[2],
+      special,
+      direct,
+      reason,
+      auto,
+    };
+  });
+  const pages = mappings.map((m) => {
+    const route = inventory.routes.find((r) => r.resource === m.resource);
+    const operations = (m.operations ?? []).map((op) => {
+      const matches = rows.filter(
+        (r) =>
+          r.base === '/' + m.resource &&
+          r.method === op.opName &&
+          op.apiMethods.includes(r.method),
+      );
+      const row = matches.length === 1 ? matches[0] : undefined;
+      return {
+        label: op.label,
+        op: op.opName,
+        direct: row?.direct ?? '',
+        refs: row?.special ?? [],
+      };
+    });
+    return {
+      path: m.path,
+      resource: m.resource,
+      title: m.title,
+      classification: route?.classification,
+      operations,
+    };
+  });
+  const business = rows.filter(
+    (r) => r.layer === 'oak-base-admin' && !!r.controller,
+  );
+  const groups = new Map<string, typeof business>();
+  for (const row of business)
+    if (row.title)
+      groups.set(row.title, [...(groups.get(row.title) ?? []), row]);
+  const missing = [...groups]
+    .filter(([, list]) =>
+      list.every((row) => !row.direct && !row.special.length),
+    )
+    .map(([name]) => name);
+  console.info(
+    '业务类别',
+    groups.size,
+    '未直接绑定',
+    missing.length,
+    missing.join('、'),
+    '自动绑定接口',
+    business.filter((r) => r.auto).length,
+  );
+  expect(business.length).toBeGreaterThan(0);
+  expect(rows.every((r) => !r.direct || !!r.controller)).toBe(true);
+  expect(
+    pages
+      .flatMap((p) => p.operations)
+      .every((o) => o.op !== 'export' || !o.direct),
+  ).toBe(true);
+  if (process.env.AGENT_SKILL_REPORT)
+    writeFileSync(
+      process.env.AGENT_SKILL_REPORT,
+      JSON.stringify(
+        { rows, pages, missing, unresolved: catalog.unresolved },
+        null,
+        2,
+      ),
+    );
+});

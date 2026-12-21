@@ -4995,7 +4995,7 @@
       "controllerClass": null,
       "method": "listProviders",
       "action": null,
-      "line": 88,
+      "line": 84,
       "parameters": [
         {
           "name": "signal",
@@ -5014,7 +5014,7 @@
       "controllerClass": null,
       "method": "chat",
       "action": null,
-      "line": 102,
+      "line": 98,
       "parameters": [
         {
           "name": "messages",
@@ -5040,6 +5040,11 @@
           "name": "choice",
           "type": null,
           "optional": false
+        },
+        {
+          "name": "image",
+          "type": null,
+          "optional": false
         }
       ],
       "permissionMetadata": false,
@@ -5053,7 +5058,7 @@
       "controllerClass": null,
       "method": "configuredModels",
       "action": null,
-      "line": 337,
+      "line": 345,
       "parameters": [
         {
           "name": "input",
@@ -5077,7 +5082,7 @@
       "controllerClass": null,
       "method": "checkAgentModel",
       "action": null,
-      "line": 344,
+      "line": 352,
       "parameters": [
         {
           "name": "input",
