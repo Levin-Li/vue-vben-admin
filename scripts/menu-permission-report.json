@@ -11589,6 +11589,8 @@
     "evidence": [],
     "authenticatedOnly": [
       "/UserPersonalSetting/list",
+      "/rbac/fetchAuthorizedOrgTree",
+      "/rbac/fetchAuthorizedOrgTreeByTenant",
       "EnumController"
     ],
     "review": []

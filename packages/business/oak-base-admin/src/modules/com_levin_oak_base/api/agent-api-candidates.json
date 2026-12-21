@@ -119,6 +119,7 @@
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/service-plugin-setting-service.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/session-directories.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/setting-history-data-service.ts",
+    "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/setting-scope.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/setting-service.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/settlement-order-service.ts",
     "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/simple-api-service.ts",
@@ -2478,7 +2479,7 @@
       "controllerClass": null,
       "method": "isClientCryptoPath",
       "action": null,
-      "line": 55,
+      "line": 56,
       "parameters": [
         {
           "name": "url",
@@ -4991,33 +4992,9 @@
       "owner": "oakBrowserAgentTransport",
       "title": null,
       "controllerClass": null,
-      "method": "history",
-      "action": null,
-      "line": 89,
-      "parameters": [
-        {
-          "name": "history",
-          "type": null,
-          "optional": false
-        },
-        {
-          "name": "signal",
-          "type": null,
-          "optional": false
-        }
-      ],
-      "permissionMetadata": false,
-      "dynamic": false,
-      "executable": false
-    },
-    {
-      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/ai-browser-agent-service.ts",
-      "owner": "oakBrowserAgentTransport",
-      "title": null,
-      "controllerClass": null,
       "method": "listProviders",
       "action": null,
-      "line": 102,
+      "line": 88,
       "parameters": [
         {
           "name": "signal",
@@ -5036,7 +5013,7 @@
       "controllerClass": null,
       "method": "chat",
       "action": null,
-      "line": 116,
+      "line": 102,
       "parameters": [
         {
           "name": "messages",
@@ -5075,7 +5052,7 @@
       "controllerClass": null,
       "method": "configuredModels",
       "action": null,
-      "line": 345,
+      "line": 337,
       "parameters": [
         {
           "name": "input",
@@ -5099,7 +5076,7 @@
       "controllerClass": null,
       "method": "checkAgentModel",
       "action": null,
-      "line": 352,
+      "line": 344,
       "parameters": [
         {
           "name": "input",
@@ -5224,70 +5201,51 @@
     },
     {
       "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/ai-model-configuration-service.ts",
-      "owner": "aiModelConfigurationService",
+      "owner": null,
       "title": null,
       "controllerClass": null,
-      "method": "list",
+      "method": "providerDirectory",
       "action": null,
-      "line": 36,
+      "line": 161,
       "parameters": [
         {
           "name": "signal",
           "type": "AbortSignal",
           "optional": true
-        }
-      ],
-      "permissionMetadata": false,
-      "dynamic": false,
-      "executable": false
-    },
-    {
-      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/ai-model-configuration-service.ts",
-      "owner": "aiModelConfigurationService",
-      "title": null,
-      "controllerClass": null,
-      "method": "save",
-      "action": null,
-      "line": 37,
-      "parameters": [
-        {
-          "name": "input",
-          "type": "AiModelConfigurationInput",
-          "optional": false
         },
         {
-          "name": "signal",
-          "type": "AbortSignal",
+          "name": "resolve",
+          "type": null,
           "optional": true
-        }
-      ],
-      "permissionMetadata": false,
-      "dynamic": false,
-      "executable": false
-    },
-    {
-      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/ai-model-configuration-service.ts",
-      "owner": "aiModelConfigurationService",
-      "title": null,
-      "controllerClass": null,
-      "method": "remove",
-      "action": null,
-      "line": 39,
-      "parameters": [
+        },
         {
           "name": "configId",
           "type": "string",
-          "optional": false
-        },
+          "optional": true
+        }
+      ],
+      "permissionMetadata": false,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/ai-model-configuration-service.ts",
+      "owner": null,
+      "title": null,
+      "controllerClass": null,
+      "method": "syncHistory",
+      "action": null,
+      "line": 205,
+      "parameters": [
         {
-          "name": "expectedVersion",
-          "type": "number",
+          "name": "history",
+          "type": null,
           "optional": false
         },
         {
           "name": "signal",
-          "type": "AbortSignal",
-          "optional": true
+          "type": null,
+          "optional": false
         }
       ],
       "permissionMetadata": false,
@@ -19549,6 +19507,25 @@
         }
       ],
       "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/setting-scope.ts",
+      "owner": null,
+      "title": null,
+      "controllerClass": null,
+      "method": "scopeFor",
+      "action": null,
+      "line": 8,
+      "parameters": [
+        {
+          "name": "row",
+          "type": "{\n  ownerId?: unknown;\n  orgId?: unknown;\n  tenantId?: unknown;\n}",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": false,
       "dynamic": false,
       "executable": false
     },
