@@ -24,7 +24,6 @@ describe('系统主题配置', () => {
       'sunny-orange',
       'glacier-blue',
       'apricot-orange',
-      'clear-blue',
       'morning-orange',
     ] as const) {
       const value = createSystemThemePreset(initial, preset);

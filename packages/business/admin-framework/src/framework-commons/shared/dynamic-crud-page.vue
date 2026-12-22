@@ -9820,6 +9820,12 @@ watch(
         'vben-crud-page--roomy': effectiveFontSize > 16 && !preferences.app?.compact,
       }"
     >
+      <h1
+        v-if="!embedded && preferences.theme.systemPreset === 'clear-blue' && config.title"
+        class="jade-page-title"
+      >
+        {{ route.meta.title || config.title }}
+      </h1>
       <div
         v-if="hasListTableTabs"
         ref="listTableTabsRef"

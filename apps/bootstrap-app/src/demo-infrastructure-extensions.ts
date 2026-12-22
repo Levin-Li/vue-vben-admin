@@ -6,6 +6,8 @@ import {
   addUserDropdownMenuItem,
 } from '@levin/admin-framework';
 
+import './jade-demo.css';
+
 function renderHeaderMarker(title: string, description: string) {
   return h(
     'div',
@@ -83,6 +85,7 @@ export function registerDemoInfrastructureExtensions() {
       panelProps: {
         defaultPlacement: 'top-left',
         defaultCollapsed: true,
+        panelClass: 'bootstrap-demo-marker',
         edgePadding: 16,
         initialPosition: {
           x: 24,

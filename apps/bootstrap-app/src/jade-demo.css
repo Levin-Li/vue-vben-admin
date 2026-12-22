@@ -1,0 +1,5 @@
+/* 仅调整示例应用的拖拽入口；不涉及业务浮窗。 */
+html[data-jade]
+  .bootstrap-demo-marker.is-collapsed:not(:hover, :focus-within, .is-dragging) {
+  opacity: 0;
+}

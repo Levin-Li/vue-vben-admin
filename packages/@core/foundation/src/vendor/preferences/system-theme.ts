@@ -11,6 +11,7 @@ import type {
   TransitionPreferences,
 } from './types';
 
+import { applyJadeLayout, JADE_PRESET, jadeColors } from './jade-theme';
 import { SIDEBAR_STYLE_PRESETS } from './sidebar-display-style';
 
 // Galaxy 只增加可选预设，保留旧标识和历史快照结构。
@@ -253,7 +254,7 @@ export function createSystemThemePreset(
         sidebar: '#fff5ea',
         base: '#fcf4ec',
       },
-      'clear-blue': { primary: '#1769e0', sidebar: '#f2f7ff', base: '#e8f1fc' },
+      'clear-blue': jadeColors,
       'morning-orange': {
         primary: '#ed7c1c',
         sidebar: '#fffaf4',
@@ -273,6 +274,13 @@ export function createSystemThemePreset(
       sidebarMenuBackgroundColor: colors.sidebar,
       sidebarMenuBackgroundColorTransparency: 0,
     };
+  }
+  if (target === JADE_PRESET) {
+    snapshot.theme.jadeVersion = 1;
+    snapshot.theme.semiDarkSidebar = true;
+    snapshot.theme.semiDarkSidebarColor = jadeColors.sidebar;
+    snapshot.navigation.gradientEnabled = false;
+    applyJadeLayout(snapshot);
   }
   // 所有系统主题共享侧栏默认宽度，其他样式仍由各主题独立决定。
   snapshot.sidebar.width = 260;
