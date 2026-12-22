@@ -10,6 +10,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 it.each([
   ['openai', 'https://api.openai.com/v1'],
+  ['qwen', 'https://dashscope.aliyuncs.com/compatible-mode/v1'],
   ['deepseek', 'https://api.deepseek.com'],
   ['kimi', 'https://api.moonshot.cn/v1'],
   ['glm', 'https://open.bigmodel.cn/api/paas/v4'],

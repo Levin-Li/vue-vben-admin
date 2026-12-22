@@ -3,6 +3,7 @@ import { agentProviderPreset } from '@levin/admin-framework';
 // 预置仅用于辅助输入，实际模型权限以供应商账号为准。
 const alternatives = new Map([
   ['deepseek', ['deepseek-v4-pro']],
+  ['qwen', ['qwen-max', 'qwen-turbo']],
   ['glm', ['glm-5.3-flash']],
   ['kimi', ['kimi-k3.1-pro-highspeed']],
   ['minimax', ['MiniMax-M4-Highspeed', 'MiniMax-M3.1-Flash']],

@@ -1,5 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { it, vi, expect } from 'vitest';
+import { AutoComplete, Select } from 'ant-design-vue';
 import ModelConfiguration from '../components/ai-model-configuration.vue';
 const api = vi.hoisted(() => ({
   list: vi.fn(),
@@ -58,9 +59,9 @@ it('同厂商配置独立，切换和另存均不回填密钥', async () => {
   const w = await setup();
   expect(w.findAll('.account')).toHaveLength(2);
   await w.findAll('.account')[1]!.trigger('click');
-  expect(w.get<HTMLInputElement>('[aria-label="模型 ID"]').element.value).toBe(
-    'second-model',
-  );
+  expect(
+    w.get<HTMLInputElement>('.ant-select-auto-complete input').element.value,
+  ).toBe('second-model');
   await w
     .findAll('button')
     .find((b) => b.text() === '另存为新配置')!
@@ -68,7 +69,10 @@ it('同厂商配置独立，切换和另存均不回填密钥', async () => {
   const key = w.get<HTMLInputElement>('input[type=password]');
   expect(key.element.value).toBe('');
   await key.setValue('test-secret');
-  await w.get('.fields select').setValue('deepseek');
+  const vendor = w.getComponent(Select);
+  vendor.vm.$emit('update:value', 'deepseek');
+  vendor.vm.$emit('change', 'deepseek');
+  await flushPromises();
   expect(key.element.value).toBe('');
   expect(w.get<HTMLInputElement>('input[type=url]').element.value).toBe(
     'https://api.deepseek.com',
@@ -144,5 +148,51 @@ it('全部组织访问权可单独提供租户公有，不展示当前组织或�
   ]);
   expect(w.text()).not.toContain('组织公有');
   expect(w.text()).not.toContain('平台公有');
+  w.unmount();
+});
+
+it('已选值不筛掉候选，搜索后重新展开恢复全部模型并允许自定义 ID', async () => {
+  const w = await setup();
+  const model = w.getComponent(AutoComplete);
+  const options = () => model.props('options')!.map((item) => item.value);
+  const all = options();
+  expect(all.length).toBeGreaterThan(1);
+  model.vm.$emit('search', 'NANO');
+  await flushPromises();
+  expect(options()).toEqual(['gpt-5-nano']);
+  model.vm.$emit('blur');
+  await flushPromises();
+  expect(options()).toEqual(all);
+  model.vm.$emit('update:value', 'custom-model-2');
+  await w.get('form').trigger('submit');
+  await flushPromises();
+  expect(api.change.mock.lastCall?.[2].models).toEqual({
+    custom: 'custom-model-2',
+  });
+  w.unmount();
+});
+
+it('密钥保护未配置时保留输入并仅展示安全提示', async () => {
+  const w = await setup();
+  api.change.mockRejectedValueOnce(
+    Object.assign(new Error('AI 模型密钥保护未配置'), {
+      response: {
+        data: { msg: 'AI 模型密钥保护未配置', detailMsg: 'sensitive-detail' },
+      },
+    }),
+  );
+  await w.get('input[placeholder="例如：日常助手"]').setValue('保留编辑');
+  await w.get('form').trigger('submit');
+  await flushPromises();
+  expect(w.text()).toContain('AI 模型密钥保护未配置');
+  expect(w.text()).not.toContain('sensitive-detail');
+  expect(
+    w.get<HTMLInputElement>('input[placeholder="例如：日常助手"]').element
+      .value,
+  ).toBe('保留编辑');
+  api.change.mockRejectedValueOnce(new Error('sensitive-detail'));
+  await w.get('form').trigger('submit');
+  await flushPromises();
+  expect(w.text()).not.toContain('sensitive-detail');
   w.unmount();
 });

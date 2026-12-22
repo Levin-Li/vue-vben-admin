@@ -14,7 +14,14 @@ interface BrowserProviderConfig {
   timeoutSeconds: number;
 }
 
-const PROVIDERS = new Set(['deepseek', 'glm', 'kimi', 'minimax', 'openai']);
+const PROVIDERS = new Set([
+  'qwen',
+  'deepseek',
+  'glm',
+  'kimi',
+  'minimax',
+  'openai',
+]);
 const MAX_REQUEST_BYTES = 128_000;
 const MAX_RESPONSE_BYTES = 128_000;
 
@@ -172,7 +179,9 @@ async function streamChat(
           stream: true,
           ...(config.vendor === 'deepseek'
             ? { max_tokens: maxTokens, reasoning_effort: 'none' }
-            : { max_completion_tokens: maxTokens }),
+            : config.vendor === 'qwen'
+              ? { max_tokens: maxTokens }
+              : { max_completion_tokens: maxTokens }),
         };
       },
       fetch: async (input, init) => {

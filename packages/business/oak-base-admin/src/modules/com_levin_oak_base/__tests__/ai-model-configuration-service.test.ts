@@ -111,3 +111,23 @@ it('无配置时根据服务端可写范围创建，不提交身份字段', asyn
   expect(payload).not.toHaveProperty('ownerId');
   expect(JSON.parse(payload.valueContent).defaultConfigId).toBe('new');
 });
+
+it('个人设置统一处理传输，创建和修改不额外加密 API Key', async () => {
+  const state = await service.list();
+  const input = {
+    ...JSON.parse(items[0]!.valueContent).configs.my,
+    apiKey: 'fixture-api-value',
+    makeDefault: true,
+  };
+  await service.change(state, 'PERSONAL', input);
+  const [payload] = settings.update.mock.calls[0]!;
+  expect(JSON.parse(payload.valueContent).configs.my.apiKey).toBe(input.apiKey);
+  await service.change({ ...state, groups: [] }, 'PERSONAL', {
+    ...input,
+    configId: undefined,
+  });
+  const [created] = settings.create.mock.calls[0]!;
+  expect(JSON.parse(created.valueContent).configs.new.apiKey).toBe(
+    input.apiKey,
+  );
+});

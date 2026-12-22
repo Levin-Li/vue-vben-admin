@@ -1,6 +1,14 @@
 // 与供应商编码解耦，未知供应商仍由服务端定义。
 const presets = new Map([
   [
+    'qwen',
+    {
+      name: '通义千问（阿里云百炼）',
+      baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+      model: 'qwen-plus',
+    },
+  ],
+  [
     'deepseek',
     {
       name: 'DeepSeek',

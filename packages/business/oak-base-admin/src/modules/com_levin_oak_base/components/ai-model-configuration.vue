@@ -4,6 +4,17 @@ import type {
   PersonalModels,
 } from '../api/ai-model-configuration-service';
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
+import {
+  Alert,
+  AutoComplete,
+  Button,
+  Checkbox,
+  Input,
+  InputNumber,
+  Radio,
+  Select,
+} from 'ant-design-vue';
+import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
 import { agentProviderPreset } from '@levin/admin-framework';
 import {
   checkAgentModel,
@@ -20,7 +31,7 @@ import {
 } from '../api/ai-model-configuration-service';
 
 const emit = defineEmits<{ close: []; saved: [] }>();
-const vendors = ['openai', 'deepseek', 'kimi', 'glm', 'minimax'];
+const vendors = ['openai', 'qwen', 'deepseek', 'kimi', 'glm', 'minimax'];
 type Account = PersonalModels['settings'][number];
 const data = ref<PersonalModels>({
   groups: [],
@@ -90,6 +101,20 @@ const message = ref('');
 const error = ref('');
 const life = new AbortController();
 const modal = ref<HTMLDialogElement>();
+const selectViewport = useSelectViewport();
+const locked = computed(() => !!busy.value || !ready.value || !writable.value);
+const providerOptions = vendors.map((value) => ({
+  value,
+  label: agentProviderPreset(value)?.name,
+}));
+// 原生 dialog 位于浏览器顶层，挂到 body 的选项会被遮住。
+function popupContainer(trigger: HTMLElement) {
+  return modal.value ?? trigger.parentElement!;
+}
+const modelSearch = ref('');
+function resetSearch() {
+  modelSearch.value = '';
+}
 onBeforeUnmount(() => {
   life.abort();
   key.value = '';
@@ -166,7 +191,24 @@ async function run(label: string, work: () => Promise<void>) {
   message.value = '';
   try {
     await work();
-  } catch {
+  } catch (cause) {
+    // 仅映射已知业务错误，避免展示供应商原文、请求内容或异常栈。
+    if (label === '保存' && cause instanceof Error) {
+      if (cause.message === 'AI 模型密钥保护未配置') {
+        error.value =
+          '服务器的 AI 模型密钥保护未配置，请联系管理员配置后重试。无需更换 API Key。';
+        return;
+      }
+      if (cause.message === 'AI 模型密钥保护文件不可用') {
+        error.value =
+          '服务器无法读取或创建密钥保护文件，请联系管理员检查存储权限或恢复原密钥。';
+        return;
+      }
+      if (cause.message === '模型配置版本已变化，请重新加载') {
+        error.value = '配置已被修改，请重新打开设置后再试。';
+        return;
+      }
+    }
     error.value =
       label +
       '失败。' +
@@ -206,6 +248,13 @@ function connection() {
 const candidates = computed(() => [
   ...new Set([...catalog.value, ...suggestedModels(form.value.providerCode)]),
 ]);
+const modelOptions = computed(() =>
+  candidates.value
+    .filter((id) =>
+      id.toLowerCase().includes(modelSearch.value.trim().toLowerCase()),
+    )
+    .map((value) => ({ value })),
+);
 const touched = ref(false);
 let pending: AbortController | undefined;
 watch(
@@ -302,6 +351,14 @@ function check() {
 function save() {
   if (!writable.value) return;
   const f = form.value;
+  if (
+    !Number.isInteger(f.timeoutSeconds) ||
+    f.timeoutSeconds < 1 ||
+    f.timeoutSeconds > 120
+  ) {
+    error.value = '超时时间请输入 1 至 120 的整数。';
+    return;
+  }
   const pairs = f.rows.map(
     (row) => [row.alias.trim() || row.id.trim(), row.id.trim()] as const,
   );
@@ -310,7 +367,9 @@ function save() {
     !pairs.length ||
     pairs.some(
       ([name, id]) =>
-        !id || ['__proto__', 'prototype', 'constructor'].includes(name),
+        !id ||
+        id.length > 256 ||
+        ['__proto__', 'prototype', 'constructor'].includes(name),
     ) ||
     new Set(pairs.map((p) => p[0])).size !== pairs.length
   ) {
@@ -374,35 +433,36 @@ function remove() {
     <header>
       <h2>AI 模型配置</h2>
       <span>Web Agent · {{ scopeNames[scope] }}</span
-      ><button
-        type="button"
+      ><Button
+        html-type="button"
+        type="text"
         aria-label="关闭"
         :disabled="!!busy"
         @click="discard() && emit('close')"
       >
         ×
-      </button>
+      </Button>
     </header>
     <div class="body">
       <aside>
         <h3>
           已保存的配置 <small>{{ data.settings.length }}</small>
         </h3>
-        <button
-          class="primary"
+        <Button
+          type="primary"
           :disabled="!!busy || !ready"
           @click="discard() && open()"
         >
           ＋ 新增配置
-        </button>
-        <input
-          v-model="search"
+        </Button>
+        <Input
+          v-model:value="search"
           type="search"
           placeholder="搜索配置名称或模型"
           aria-label="搜索配置"
         />
         <div class="accounts">
-          <button
+          <Button
             v-for="a in matches"
             :key="a.configId"
             :disabled="!!busy"
@@ -420,7 +480,7 @@ function remove() {
               >{{ scopeNames[a.scope] }} ·
               {{ a.enabled ? '已启用' : '已停用' }}</span
             >
-          </button>
+          </Button>
           <p v-if="ready && !matches.length">
             {{ search ? '没有匹配的配置' : '尚未保存配置' }}
           </p>
@@ -430,38 +490,40 @@ function remove() {
         }}</span>
       </aside>
       <form @submit.prevent="save">
-        <fieldset :disabled="!!busy || !ready || !writable">
+        <fieldset :disabled="locked">
           <div class="bar">
             <h3>{{ saved ? '编辑配置' : '新增配置' }}</h3>
-            <span v-if="dirty">未保存</span
-            ><label class="right">
-              <input
-                v-model="form.makeDefault"
-                :disabled="
-                  !form.enabled || (!!saved && form.configId === groupDefault)
-                "
-                type="checkbox"
-              />
-              设为默认配置</label
-            ><label
-              ><input v-model="form.enabled" type="checkbox" role="switch" />
-              启用配置</label
+            <span v-if="dirty">未保存</span>
+            <Checkbox
+              class="right"
+              v-model:checked="form.makeDefault"
+              :disabled="
+                locked ||
+                !form.enabled ||
+                (!!saved && form.configId === groupDefault)
+              "
+              >设为默认配置</Checkbox
+            >
+            <Checkbox v-model:checked="form.enabled" :disabled="locked"
+              >启用配置</Checkbox
             >
           </div>
           <div class="bar">
             <span>使用范围</span>
-            <template v-if="!saved">
-              <label v-for="level in data.writableScopes" :key="level">
-                <input
-                  v-model="scope"
-                  name="ownership"
-                  type="radio"
-                  :value="level"
-                  @change="form.makeDefault = !groupDefault"
-                />
-                {{ scopeNames[level] }}
-              </label>
-            </template>
+            <Radio.Group
+              v-if="!saved"
+              v-model:value="scope"
+              name="ownership"
+              :disabled="locked"
+              @change="form.makeDefault = !groupDefault"
+            >
+              <Radio
+                v-for="level in data.writableScopes"
+                :key="level"
+                :value="level"
+                >{{ scopeNames[level] }}</Radio
+              >
+            </Radio.Group>
             <strong v-else
               >{{ scopeNames[scope] }}{{ writable ? '' : ' · 只读' }}</strong
             >
@@ -474,163 +536,187 @@ function remove() {
           </div>
           <div class="fields">
             <label
-              >配置名称<input
-                v-model="form.name"
+              >配置名称<Input
+                v-model:value="form.name"
                 required
-                maxlength="256"
+                :maxlength="256"
+                :disabled="locked"
                 placeholder="例如：日常助手"
             /></label>
-            <label
-              >模型供应商<select
-                v-model="form.providerCode"
+            <div>
+              模型供应商<Select
+                v-model:value="form.providerCode"
+                v-bind="selectViewport.select"
+                aria-label="模型供应商"
+                :options="providerOptions"
+                :get-popup-container="popupContainer"
+                :disabled="locked"
                 @change="changeVendor"
-              >
-                <option v-for="v in vendors" :key="v" :value="v">
-                  {{ agentProviderPreset(v)?.name }}
-                </option>
-              </select></label
-            >
+              />
+            </div>
             <label
-              >HTTPS 接口地址<input
-                v-model="form.baseUrl"
+              >HTTPS 接口地址<Input
+                v-model:value="form.baseUrl"
                 type="url"
                 pattern="https://.+"
                 required
+                :disabled="locked"
                 @input="key = ''"
             /></label>
             <label
-              >超时时间（秒）<input
-                v-model.number="form.timeoutSeconds"
-                type="number"
-                min="1"
-                max="120"
+              >超时时间（秒）<InputNumber
+                v-model:value="form.timeoutSeconds"
+                :min="1"
+                :max="120"
+                :precision="0"
+                :disabled="locked"
                 required
             /></label>
           </div>
           <label>网页专用 API Key</label>
           <div class="bar">
-            <input
+            <Input.Password
               v-if="!same || replacing"
-              v-model="key"
-              type="password"
+              v-model:value="key"
+              :disabled="locked"
               autocomplete="new-password"
               placeholder="请输入 API Key"
               aria-label="API Key"
               required
             />
-            <input
+            <Input
               v-else
               disabled
               value="••••••••••••"
               aria-label="已保存的密钥"
             />
-            <button
+            <Button
               v-if="same"
-              type="button"
+              html-type="button"
               @click="
                 replacing = !replacing;
                 key = '';
               "
             >
               {{ replacing ? '取消更换' : '更换密钥' }}
-            </button>
+            </Button>
           </div>
           <p>浏览器直连供应商。请使用限额密钥，仅向可信地址发送请求。</p>
           <div class="bar">
             <h3>模型管理</h3>
-            <button
-              type="button"
+            <Button
+              html-type="button"
               class="right"
               :disabled="!catalogUrl(form.providerCode, url)"
               @click="fetchCatalog"
             >
               获取模型
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              html-type="button"
               @click="form.rows.push({ alias: '', id: '' })"
             >
               ＋ 手动添加
-            </button>
+            </Button>
           </div>
-          <datalist id="personal-models">
-            <option v-for="id in candidates" :key="id" :value="id" />
-          </datalist>
           <div class="headings grid">
             <span>模型 ID</span><span>显示名称</span><span>Agent 兼容性</span
             ><span>默认</span><span>操作</span>
           </div>
           <div v-for="(row, i) in form.rows" :key="i" class="grid">
-            <input
-              v-model="row.id"
-              @input="touched = true"
-              list="personal-models"
-              required
-              maxlength="256"
-              placeholder="供应商模型 ID"
+            <AutoComplete
+              v-model:value="row.id"
+              v-bind="selectViewport.select"
+              :options="modelOptions"
+              :filter-option="false"
+              :get-popup-container="popupContainer"
+              :disabled="locked"
+              :show-arrow="true"
+              :default-active-first-option="false"
               aria-label="模型 ID"
+              placeholder="供应商模型 ID"
+              @search="modelSearch = $event"
+              @blur="resetSearch"
+              @select="resetSearch"
+              @dropdown-visible-change="(open) => !open && resetSearch()"
+              @change="touched = true"
             />
-            <input
-              v-model="row.alias"
+            <Input
+              v-model:value="row.alias"
               placeholder="同模型 ID"
-              maxlength="256"
+              :maxlength="256"
               aria-label="显示名称"
+              :disabled="locked"
             />
             <span :class="{ ok: status[row.id.trim()] === '检测通过' }">{{
               status[row.id.trim()] || '未检测'
             }}</span>
-            <input
-              v-model="form.index"
-              type="radio"
-              :value="i"
+            <Radio
+              :checked="form.index === i"
+              :disabled="locked"
+              name="default-model"
               aria-label="默认模型"
+              @change="form.index = i"
             />
-            <button
-              type="button"
-              class="danger"
+            <Button
+              html-type="button"
+              danger
+              type="text"
               :disabled="form.rows.length === 1"
               @click="removeRow(i)"
             >
               删除
-            </button>
+            </Button>
           </div>
         </fieldset>
         <div class="feedback" role="status" :class="{ danger: error }">
-          {{ busy ? busy + '中…' : error || message }}
-          <button v-if="!ready && !busy" type="button" @click="load">
+          <Alert
+            v-if="error && !busy"
+            type="error"
+            show-icon
+            :message="error"
+          />
+          <template v-else>{{ busy ? busy + '中…' : message }}</template>
+          <Button v-if="!ready && !busy" html-type="button" @click="load">
             重试
-          </button>
+          </Button>
         </div>
         <footer>
-          <button
+          <Button
             v-if="saved && writable"
-            class="danger"
-            type="button"
+            danger
+            type="text"
+            html-type="button"
             :disabled="!!busy"
             @click="remove"
           >
             删除配置
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            html-type="button"
             class="right"
             title="仅检测默认模型，将向供应商发送一次测试请求，可能产生费用"
             :disabled="!!busy || !ready"
             @click="check"
           >
             检测兼容性
-          </button>
-          <button
+          </Button>
+          <Button
             v-if="saved"
-            type="button"
+            html-type="button"
             :disabled="!!busy"
             @click="duplicate"
           >
             另存为新配置
-          </button>
-          <button v-if="writable" class="primary" :disabled="!!busy || !ready">
+          </Button>
+          <Button
+            html-type="submit"
+            v-if="writable"
+            type="primary"
+            :disabled="!!busy || !ready"
+          >
             {{ saved ? '保存修改' : '保存配置' }}
-          </button>
+          </Button>
         </footer>
       </form>
     </div>
@@ -756,66 +842,33 @@ fieldset {
 }
 .fields {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem 1.25rem;
   margin: 1rem 0;
 }
-.fields label {
+.fields > * {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
   min-width: 0;
 }
-label {
-  display: block;
-  font-weight: 500;
-}
-input,
-select,
-button {
-  font: inherit;
-  border: 1px solid var(--line);
-  padding: 0.5rem 0.8rem;
-  border-radius: 0.45rem;
-  min-width: 0;
-  background: var(--fill);
-  color: inherit;
-  line-height: 1.45;
-}
-input,
-select {
+.fields .ant-select,
+.fields .ant-input-number,
+.grid .ant-select {
   width: 100%;
-  accent-color: var(--blue);
+  min-width: 0;
+  text-align: left;
 }
-.fields input,
-select,
 label + .bar {
   margin-top: 0.4rem;
 }
-input[type='radio'],
-input[type='checkbox'] {
-  width: 1rem;
-  height: 1rem;
-  vertical-align: middle;
+.bar .ant-input-affix-wrapper,
+.bar > .ant-input {
+  flex: 1;
+  min-width: 0;
 }
-button {
-  cursor: pointer;
-  white-space: nowrap;
-  flex: none;
-  font-weight: 500;
-}
-button:not(:disabled):hover,
-input:focus,
-select:focus {
-  border-color: var(--blue);
-  outline: none;
-  box-shadow: 0 0 0 0.12rem color-mix(in srgb, var(--blue) 12%, transparent);
-}
-button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.primary {
-  background: var(--blue);
-  color: white;
-  border-color: var(--blue);
+.account {
+  height: auto;
 }
 .right {
   margin-left: auto;
@@ -877,7 +930,7 @@ footer {
   .grid {
     grid-template-columns: 1fr 1fr 1fr;
   }
-  .grid input:not([type='radio']) {
+  .grid > :nth-child(-n + 2) {
     grid-column: 1/-1;
   }
   .headings {
@@ -886,10 +939,6 @@ footer {
   .bar,
   header {
     flex-wrap: wrap;
-  }
-  .bar input[type='password'],
-  .bar input[disabled] {
-    flex: 1;
   }
   fieldset {
     padding: 1rem;

@@ -461,3 +461,40 @@ it('网页模型仅在当前用户消息附带图片，不提供会话历史上�
   const body=JSON.parse(fetchMock.mock.calls[0]![1].body);
   expect(body.messages.at(-1).content).toContainEqual(expect.objectContaining({type:'image_url',image_url:expect.objectContaining({url:image})}));
 });
+
+it('千问使用百炼兼容端点流式调用并通过技能检测', async () => {
+  const baseUrl = 'https://dashscope.aliyuncs.com/compatible-mode/v1';
+  const input = {
+    ...config,
+    vendor: 'qwen',
+    providerCode: 'qwen',
+    baseUrl,
+    modelAliases: [{ alias: 'default', providerModelId: 'qwen-plus' }],
+  };
+  mocks.get.mockResolvedValue([input]);
+  expect(await oakBrowserAgentTransport.chat(messages, 'qwen')).toBe(
+    '测试回复',
+  );
+  const [url, init] = fetchMock.mock.calls[0]!;
+  expect(url).toBe(baseUrl + '/chat/completions');
+  expect(JSON.parse(init.body)).toMatchObject({
+    model: 'qwen-plus',
+    stream: true,
+    max_tokens: 4096,
+  });
+  expect(new Headers(init.headers).get('Authorization')).toBe(
+    'Bearer ' + input.apiKey,
+  );
+  fetchMock.mockResolvedValueOnce(
+    completionResponse(
+      JSON.stringify({
+        type: 'skill_call',
+        skill: 'demo.echo',
+        arguments: { text: 'agent-check' },
+      }),
+    ),
+  );
+  expect(
+    await checkAgentModel(input, 'qwen-plus', new AbortController().signal),
+  ).toBe(true);
+});
