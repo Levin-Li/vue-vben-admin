@@ -10,21 +10,37 @@ import type {
   ThemePreferences,
   TransitionPreferences,
 } from './types';
+
 import { SIDEBAR_STYLE_PRESETS } from './sidebar-display-style';
 
+// Galaxy 只增加可选预设，保留旧标识和历史快照结构。
+const galaxyPresets = {
+  'galaxy-glass': { mode: 'light', colorPrimary: '#594bdd' },
+  'galaxy-aurora': { mode: 'dark', colorPrimary: '#8366ed' },
+  'galaxy-soft': { mode: 'light', colorPrimary: '#345fe1' },
+} as const;
+
+export function isGalaxyPreset(
+  value: unknown,
+): value is keyof typeof galaxyPresets {
+  return typeof value === 'string' && Object.hasOwn(galaxyPresets, value);
+}
+
 export type SystemThemePreset =
-  | 'default'
-  | 'classic'
-  | 'cloud-blue'
-  | 'sunny-orange'
-  | 'glacier-blue'
   | 'apricot-orange'
+  | 'classic'
   | 'clear-blue'
-  | 'morning-orange';
+  | 'cloud-blue'
+  | 'default'
+  | 'glacier-blue'
+  | 'morning-orange'
+  | 'sunny-orange'
+  | keyof typeof galaxyPresets;
 export function isSystemThemePreset(
   value: unknown,
 ): value is SystemThemePreset {
   return (
+    isGalaxyPreset(value) ||
     value === 'default' ||
     value === 'classic' ||
     value === 'cloud-blue' ||
@@ -193,6 +209,24 @@ export function createSystemThemePreset(
       visualStyle: 'minimal',
       gradientEnabled: false,
     };
+  }
+  if (isGalaxyPreset(target)) {
+    // 用语义表面叠加材质，避免浅色内容底遮住背景或污染暗色模式。
+    snapshot.theme = {
+      ...snapshot.theme,
+      ...galaxyPresets[target],
+      builtinType: 'custom',
+      baseBackgroundColorCustom: false,
+      contentBackgroundColorCustom: false,
+      sidebarMenuBackgroundColorCustom: false,
+      headerMenuBackgroundColorCustom: false,
+      semiDarkHeader: false,
+      semiDarkSidebar: false,
+      semiDarkSidebarSub: false,
+      radius: '0.625',
+    };
+    snapshot.navigation.gradientEnabled = false;
+    snapshot.tabbar.backgroundColorCustom = false;
   }
   if (
     target === 'cloud-blue' ||

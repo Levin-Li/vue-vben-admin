@@ -15,6 +15,7 @@ import {
 } from '../shared/utils/design-length';
 import { resolveBackgroundColor } from './background-color';
 import { BUILT_IN_THEME_PRESETS } from './constants';
+import { isGalaxyPreset } from './system-theme';
 
 /**
  * 更新主题的 CSS 变量以及其他 CSS 变量
@@ -38,7 +39,19 @@ function updateCSSVariables(preferences: Preferences) {
 
   const theme = preferences?.theme ?? {};
 
-  const { builtinType, mode, radius } = theme;
+  const { builtinType, mode, radius, systemPreset } = theme;
+  // 弹层挂载在 body 下，与布局共用标记；切回原主题时清除。
+  if (isGalaxyPreset(systemPreset)) {
+    if (!root.dataset.galaxy) {
+      // 仅首次进入 Galaxy 时加载；模块缓存负责复用，加载失败仍可用基础配色。
+      void import('../design/css/galaxy.css').catch((error) => {
+        console.error('Galaxy 主题样式加载失败', error);
+      });
+    }
+    root.dataset.galaxy = systemPreset;
+  } else {
+    delete root.dataset.galaxy;
+  }
 
   // html 设置 dark 类
   if (Reflect.has(theme, 'mode')) {

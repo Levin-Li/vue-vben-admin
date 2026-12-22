@@ -86,6 +86,17 @@ const customized = computed(() => {
       >）</span
     >
   </ToggleItem>
+  <ToggleItem
+    v-model="systemTheme"
+    class="system-theme-selector galaxy-selector"
+    :items="[
+      { label: '玻璃拟态', value: 'galaxy-glass' },
+      { label: '极光科技', value: 'galaxy-aurora' },
+      { label: '轻拟物', value: 'galaxy-soft' },
+    ]"
+  >
+    Galaxy 系统主题
+  </ToggleItem>
 </template>
 
 <style scoped>
@@ -97,6 +108,9 @@ const customized = computed(() => {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   width: 100%;
+}
+.galaxy-selector :deep([role='group']) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .system-theme-custom {
   color: hsl(var(--muted-foreground));

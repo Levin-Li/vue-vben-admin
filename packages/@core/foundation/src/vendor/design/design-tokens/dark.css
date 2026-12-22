@@ -444,3 +444,16 @@
   --sidebar-deep: 224 71.4% 4.1%;
   --header: 224 71.4% 4.1%;
 }
+
+/* Ant 在主题切换时立即读取底色和边框，变量须先于按需加载的装饰样式生效。 */
+html.dark[data-galaxy='galaxy-aurora'] {
+  --background: 227 43% 13%;
+  --background-deep: 229 58% 8%;
+  --sidebar: var(--background);
+  --header: var(--background);
+  --card: var(--background);
+  --input-background: var(--background);
+  --popover: 228 38% 17%;
+  --border: 225 27% 26%;
+  --accent: 229 33% 23%;
+}
