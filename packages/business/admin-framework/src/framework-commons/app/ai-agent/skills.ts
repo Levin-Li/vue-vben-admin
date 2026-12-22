@@ -26,6 +26,8 @@ export interface PendingAgentWrite {
 }
 
 export interface AgentSkill {
+  /** 业务对象标题，用于本地检索和无筛选列表计数。 */
+  subject?: string;
   available?: () => boolean;
   description: string;
   execute?: (

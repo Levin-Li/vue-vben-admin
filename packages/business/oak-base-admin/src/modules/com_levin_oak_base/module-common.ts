@@ -18,6 +18,7 @@ import { registerProfileArrangements } from '@levin/admin-framework/framework-co
 
 import { packageVersion } from '../../../package-version.mjs';
 import { createOakBaseAdminCrudRoutes } from './admin-crud';
+import helpManifest from './help-content/manifest.json';
 import { oakBusinessSkills } from './agent-business-skills';
 import { OAK_BASE_API_MODULE, OAK_BASE_MODULE_NAME } from './api-module';
 import { oakBrowserAgentTransport } from './api/ai-browser-agent-service';
@@ -56,6 +57,7 @@ export function createOakBaseAdminModuleWithContract(
   return {
     apiModuleBase: OAK_BASE_API_MODULE,
     backendRouteMappings: oakBaseAdminBackendRouteMappings,
+    agentHelp: helpManifest.documents.map(({ title, pages }) => ({ title, pages })),
     locales: oakBaseAdminLocales,
     name: OAK_BASE_MODULE_NAME,
     order: 100,

@@ -44,7 +44,8 @@ export function reportDirectory(
         title: s.title,
         fields: s.fields
           .filter(
-            (f) => f.id === 'id' || f.type === 'DATE' || f.type === 'DATETIME',
+            (f) => f.id === 'id' || f.type === 'DATE' || f.type === 'DATETIME' ||
+              (f.id === 'state' && f.type === 'ENUM'),
           )
           .map(({ id, title, type }) => ({ id, title, type })),
       }));

@@ -24,6 +24,7 @@ interface Page {
   act: (args: Record<string, unknown>, check: () => void) => Promise<string>;
 }
 export interface Navigation {
+  directory?: () => import('./business-discovery').BusinessPage[];
   menus: Menu[];
   path: string;
   open: (path: string) => Promise<unknown>;

@@ -5045,6 +5045,11 @@
           "name": "image",
           "type": null,
           "optional": false
+        },
+        {
+          "name": "nativeTools",
+          "type": null,
+          "optional": false
         }
       ],
       "permissionMetadata": false,
@@ -5058,7 +5063,7 @@
       "controllerClass": null,
       "method": "configuredModels",
       "action": null,
-      "line": 354,
+      "line": 398,
       "parameters": [
         {
           "name": "input",
@@ -5082,7 +5087,7 @@
       "controllerClass": null,
       "method": "checkAgentModel",
       "action": null,
-      "line": 361,
+      "line": 405,
       "parameters": [
         {
           "name": "input",

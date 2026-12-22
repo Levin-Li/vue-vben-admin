@@ -1,4 +1,7 @@
 <script lang="ts" setup>
+import { localBusinessPages } from '../ai-agent/business-discovery';
+import { getEnabledFrontendModules } from '../options';
+import { useRbacAccess } from '../../rbac-access';
 import { designModalWidth } from '../../shared/design-scale';
 import { toDesignRem } from '@vben-core/foundation/shared/utils';
 import type { NotificationItem } from '@vben/layouts';
@@ -127,6 +130,16 @@ const headerTopSlots = computed(() => {
 const accessStore = useAccessStore();
 const router = useRouter();
 const { assistantDocked, dockAssistant } = useAssistantSidebar();
+const { hasAllPermissions: canUseAssistantOperation } = useRbacAccess();
+function assistantDirectory() {
+  return localBusinessPages({
+    menus: accessStore.accessMenus,
+    path: router.currentRoute.value.path,
+    resolve: resolveAssistantRoute,
+    resolveView: resolveAssistantView,
+    open: async () => undefined,
+  }, getEnabledFrontendModules(), canUseAssistantOperation);
+}
 function resolveAssistantView(path: string) {
   const route = router.resolve(path);
   const record = route.matched.at(-1);
@@ -1250,7 +1263,7 @@ watch(
     ref="agentPanel"
     @dock="dockAssistant"
     :access-token="accessStore.accessToken"
-    :navigation="{ menus: accessStore.accessMenus, captureSessionGuard: authStore.captureSessionGuard, resolve: resolveAssistantRoute, resolveView: resolveAssistantView, viewKey: router.currentRoute.value.fullPath, path: router.currentRoute.value.matched.at(-1)?.aliasOf?.path || router.currentRoute.value.path, open: (path: string) => router.push(path) }"
+    :navigation="{ directory: assistantDirectory, menus: accessStore.accessMenus, captureSessionGuard: authStore.captureSessionGuard, resolve: resolveAssistantRoute, resolveView: resolveAssistantView, viewKey: router.currentRoute.value.fullPath, path: router.currentRoute.value.matched.at(-1)?.aliasOf?.path || router.currentRoute.value.path, open: (path: string) => router.push(path) }"
     :current-path="router.currentRoute.value.path"
     :scope-key="
       JSON.stringify([

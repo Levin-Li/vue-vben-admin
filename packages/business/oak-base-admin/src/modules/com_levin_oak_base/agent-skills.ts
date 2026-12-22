@@ -156,6 +156,7 @@ function ticketSummary(item: {
 export const oakBaseAgentSkills: readonly AgentSkill[] = [
   {
     id: 'com.levin.oak.base.ticket.list',
+    subject: '工单',
     sourceBindings: agentServiceBindings(ticketService, 'list'),
     description:
       '分页分析当前用户有权查看的客服工单状态、优先级和队列。可指定 tenantId、orgId、status、queueId、limit、pageIndex。',

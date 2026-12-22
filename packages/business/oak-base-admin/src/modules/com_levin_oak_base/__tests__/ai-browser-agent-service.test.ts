@@ -498,3 +498,35 @@ it('千问使用百炼兼容端点流式调用并通过技能检测', async () =
     await checkAgentModel(input, 'qwen-plus', new AbortController().signal),
   ).toBe(true);
 });
+
+it('原生工具只返回一个待校验的技能建议，SDK 不执行任何业务操作', async () => {
+  const args = {skill:'com.levin.oak.base.report.catalog',arguments:{section:'statistics',keyword:'用户'}};
+  const event = (delta: unknown, finish: null | string) =>
+    'data: '+JSON.stringify({ id:'x', object:'chat.completion.chunk', created:1, model:'test', choices:[{index:0,delta,finish_reason:finish}]})+'\n\n';
+  const call = {index:0,id:'call_1',type:'function',function:{name:'request_skill',arguments:JSON.stringify(args)}};
+  fetchMock.mockResolvedValue(new Response(event({role:'assistant',tool_calls:[call]},null)+event({},'tool_calls')+'data: [DONE]\n\n',{headers:{'Content-Type':'text/event-stream'}}));
+  const result=await oakBrowserAgentTransport.chat(messages,'deepseek',undefined,undefined,undefined,undefined,true);
+  expect(JSON.parse(result)).toEqual({type:'skill_call',...args});
+  expect(JSON.parse(fetchMock.mock.calls[0]![1].body).tools[0].function.name).toBe('request_skill');
+  expect(fetchMock).toHaveBeenCalledOnce();
+});
+
+it('供应商明确不支持 tools 时仅降级一次，鉴权错误不能重试', async () => {
+  fetchMock.mockResolvedValueOnce(new Response('unsupported parameter: tools', {status:400})).mockResolvedValueOnce(completionResponse('已降级'));
+  const send=()=>oakBrowserAgentTransport.chat(messages,'deepseek',undefined,undefined,undefined,undefined,true);
+  expect(await send()).toBe('已降级');
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+  expect(JSON.parse(fetchMock.mock.calls[1]![1].body).tools).toBeUndefined();
+  expect(fetchMock.mock.calls[1]![1].redirect).toBe('error');
+  fetchMock.mockResolvedValueOnce(new Response('unauthorized',{status:401}));
+  await expect(send()).rejects.toThrow('网页模型请求失败');
+  expect(fetchMock).toHaveBeenCalledTimes(3);
+});
+
+it('拒绝多个原生建议，不能取其中一个执行',async()=>{
+  const calls=[0,1].map(index=>({index,id:'test-'+index,type:'function',function:{name:'request_skill',arguments:JSON.stringify({skill:'demo.read',arguments:{}})}}));
+  const event=(delta:unknown,finish:string|null)=>'data: '+JSON.stringify({id:'x',object:'chat.completion.chunk',created:1,model:'test',choices:[{index:0,delta,finish_reason:finish}]})+'\n\n';
+  fetchMock.mockResolvedValue(new Response(event({role:'assistant',tool_calls:calls},null)+event({},'tool_calls')+'data: [DONE]\n\n',{headers:{'Content-Type':'text/event-stream'}}));
+  await expect(oakBrowserAgentTransport.chat(messages,'deepseek',undefined,undefined,undefined,undefined,true)).rejects.toThrow();
+  expect(fetchMock).toHaveBeenCalledOnce();
+});
