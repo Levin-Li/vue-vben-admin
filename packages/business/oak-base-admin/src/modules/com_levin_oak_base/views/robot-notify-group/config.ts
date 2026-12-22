@@ -1,6 +1,11 @@
 import type { CrudPageConfig } from '@levin/admin-framework/framework-commons/shared/types';
 
-import { collectUserRoleIdentityValues } from '@levin/admin-framework/framework-commons/shared/user-identity';
+import {
+  collectUserRoleIdentityValues,
+  isPlatformUser,
+  isSuperAdminUser,
+  isTenantAdminUser,
+} from '@levin/admin-framework/framework-commons/shared/user-identity';
 
 import { robotNotifyGroupService } from '../../api/robot-notify-group-service';
 import { standardCrudDataAttrTargets } from '../../api/standard-crud-data-attr-targets';
@@ -25,13 +30,32 @@ export function canManageRobotWebhook(userInfo: unknown) {
   );
 }
 
-/** 仅对具备凭据维护身份且当前行已启用、地址非空的记录提供测试入口。 */
+/** 测试发送还须通过操作权限校验，普通平台角色不能仅凭前缀获得测试入口。 */
+export function isRobotTestAdministrator(userInfo: unknown) {
+  if (!userInfo || typeof userInfo !== 'object') return false;
+  const user = userInfo as Record<string, unknown>;
+  const roles = collectUserRoleIdentityValues(user);
+  return (
+    user.admin === true ||
+    user.isAdmin === true ||
+    user.platformAdmin === true ||
+    user.isPlatformAdmin === true ||
+    isSuperAdminUser(userInfo) ||
+    isTenantAdminUser(userInfo) ||
+    roles.has('R_ADMIN') ||
+    roles.has('R_PLATFORM_SA') ||
+    roles.has('R_PLATFORM_ADMIN')
+  );
+}
+
 export function canTestSendRobotNotifyGroup(
   record: Record<string, any>,
-  canManage: boolean,
+  userInfo: unknown,
 ) {
+  if (!isRobotTestAdministrator(userInfo)) return false;
+  const { tenantId } = userInfo as Record<string, unknown>;
   return (
-    canManage &&
+    (isPlatformUser(userInfo) || (!!tenantId && tenantId === record.tenantId)) &&
     record.enable === true &&
     typeof record.webhookUrl === 'string' &&
     record.webhookUrl.trim().length > 0
@@ -162,6 +186,29 @@ export const robotNotifyGroupPageCrudConfig: CrudPageConfig = {
       width: 190,
     },
     {
+      key: 'containsBizCategory',
+      label: '业务类别',
+      form: false,
+      detail: false,
+      table: false,
+      search: true,
+      maxLength: 128,
+      placeholder: '输入类别关键词',
+    },
+    {
+      key: 'bizCategory',
+      label: '业务类别',
+      layoutGroup: 'basic',
+      layoutGroupOrder: 10,
+      layoutGroupTitle: '基础信息',
+      layoutOrder: 45,
+      maxLength: 128,
+      placeholder: '例如系统维护、业务通知',
+      search: false,
+      table: true,
+      width: 160,
+    },
+    {
       key: 'bizType',
       label: '业务类型',
       layoutGroup: 'basic',
@@ -242,6 +289,20 @@ export const robotNotifyGroupPageCrudConfig: CrudPageConfig = {
       width: 160,
     },
     {
+      key: 'minSendIntervalMinutes',
+      label: '最小发送间隔（分钟）',
+      help: '同一租户、组织和业务类型在间隔内只发送一次。留空或填 0 不限制，测试发送不受影响。',
+      layoutGroup: 'connection',
+      layoutGroupOrder: 20,
+      layoutGroupTitle: '机器人接入',
+      layoutOrder: 40,
+      placeholder: '留空或填 0 不限制',
+      search: false,
+      table: true,
+      type: 'number',
+      width: 190,
+    },
+    {
       key: 'orgShared',
       label: '组织共享',
       layoutGroup: 'maintenance',
@@ -273,6 +334,29 @@ export const robotNotifyGroupPageCrudConfig: CrudPageConfig = {
     const next = { ...values };
     next.name = String(next.name ?? '').trim();
     next.bizType = String(next.bizType ?? '').trim();
+    if ('bizCategory' in next) {
+      next.bizCategory = String(next.bizCategory ?? '').trim() || null;
+      if (editingRecord && !next.bizCategory) {
+        next.forceUpdateFields = [
+          ...new Set(['bizCategory', ...(next.forceUpdateFields || [])]),
+        ];
+      }
+    }
+    if ('minSendIntervalMinutes' in next) {
+      const value = String(next.minSendIntervalMinutes ?? '').trim();
+      if (value && (!/^\d+$/.test(value) || Number(value) > 2_147_483_647)) {
+        throw new TypeError('最小发送间隔请输入 0 至 2147483647 的整数');
+      }
+      next.minSendIntervalMinutes = value ? Number(value) : null;
+      if (editingRecord && !value) {
+        next.forceUpdateFields = [
+          ...new Set([
+            'minSendIntervalMinutes',
+            ...(next.forceUpdateFields || []),
+          ]),
+        ];
+      }
+    }
     if ('quietHours' in next) {
       const quietHours = String(next.quietHours ?? '').trim();
       if (

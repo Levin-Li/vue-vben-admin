@@ -16,9 +16,11 @@ export type RobotNotifyPlatform =
   | 'WeComWebhook';
 
 export interface RobotNotifyGroupInput {
+  bizCategory?: null | string;
   bizType: string;
   description?: string;
   enable?: boolean;
+  minSendIntervalMinutes?: null | number;
   name: string;
   orgId?: string;
   orgShared?: boolean;
@@ -36,6 +38,7 @@ export interface RobotNotifyGroupRecord extends RobotNotifyGroupInput {
 
 export interface RobotNotifyGroupQuery {
   bizType?: string;
+  containsBizCategory?: string;
   enable?: boolean;
   inPlatformType?: RobotNotifyPlatform[];
   name?: string;

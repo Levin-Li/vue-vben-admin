@@ -6,7 +6,7 @@ import { computed, ref } from 'vue';
 import { useUserStore } from '@vben/runtime/stores';
 
 import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
-import { Form, Input, message, Modal } from 'ant-design-vue';
+import { Form, Input, InputNumber, message, Modal } from 'ant-design-vue';
 
 import { robotNotifyGroupService } from '../../api/robot-notify-group-service';
 import CrudPage from '../crud-page.vue';
@@ -76,14 +76,26 @@ const pageConfig = computed(() => ({
       reloadAfterAction: false,
       successMessage: false as const,
       visible: (record: Record<string, any>) =>
-        canTestSendRobotNotifyGroup(record, canManageCredential.value),
+        canTestSendRobotNotifyGroup(record, userStore.userInfo),
     },
   ],
 }));
 </script>
 
 <template>
-  <CrudPage :config="pageConfig" />
+  <CrudPage :config="pageConfig">
+    <template #form-field-minSendIntervalMinutes="{ disabled, formState }">
+      <InputNumber
+        v-model:value="formState.minSendIntervalMinutes"
+        :disabled="disabled"
+        :min="0"
+        :max="2147483647"
+        :step="1"
+        class="w-full"
+        placeholder="留空或填 0 不限制"
+      />
+    </template>
+  </CrudPage>
   <Modal
     width="32.5rem"
     :open="Boolean(testTarget)"
