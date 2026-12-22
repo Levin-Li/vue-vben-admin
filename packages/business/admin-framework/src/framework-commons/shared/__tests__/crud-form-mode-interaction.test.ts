@@ -623,12 +623,21 @@ describe('新增标准页面零适配', () => {
       { id: '01', name: '北仓', category: '原类别', enable: true },
       { id: '02', name: '南仓', category: '原类别', enable: true },
     ];
+    // 模拟后端独立存储，回读必须按实际 ID 和保存后的字段核验。
+    const db = new Map<string,Record<string,unknown>>(items.map(row=>[row.id,{...row}]));
     const apiService = {
-      list: vi.fn(async () => ({ items, totals: 22 })),
-      create: vi.fn(async () => ({ id: '03' })),
-      update: vi.fn(async () => 1),
-      delete: vi.fn(async () => 1),
-      retrieve: vi.fn(async () => items[0]),
+      list: vi.fn(async (params: Record<string,unknown>={}) => {
+        const records=[...db.values()].filter(row=>!params.id||params.id===row.id);
+        return {items:records.map(row=>({...row})),totals:params.id?records.length:22};
+      }),
+      create: vi.fn(async (data:Record<string,unknown>) => {
+        db.set('03',{...data,id:'03'});return {id:'03'};
+      }),
+      update: vi.fn(async (data:Record<string,unknown>) => {
+        const id=String(data.id); db.set(id,{...db.get(id),...data});return 1;
+      }),
+      delete: vi.fn(async (params:Record<string,unknown>) => Number(db.delete(String(params.id)))),
+      retrieve: vi.fn(async (params:Record<string,unknown>) => ({...db.get(String(params.id))})),
     };
     wrapper = mount(CrudPage, {
       attachTo: document.body,
@@ -710,6 +719,23 @@ describe('新增标准页面零适配', () => {
     );
     expect(apiService.create).toHaveBeenCalledOnce();
     await expect(task.confirmWrite({ action: 'save' })).rejects.toThrow();
+  });
+  it('仓库新增回读不一致时报告未确定，不能重复写入',async()=>{
+    const {apiService,turn}=await warehouse();
+    const task=turn('新增仓库并保存');
+    await task.skill.execute!({action:'create',values:'{"name":"西仓"}'},false);
+    apiService.retrieve.mockResolvedValueOnce({id:'03',name:'错误记录'});
+    answer(true);
+    expect(await task.confirmWrite({action:'save'})).toContain('结果不确定');
+    expect(apiService.create).toHaveBeenCalledOnce();
+    await expect(task.confirmWrite({action:'save'})).rejects.toThrow();
+  });
+  it('仓库删除后仅核对目标 ID，保留双确认',async()=>{
+    const {apiService,turn}=await warehouse();
+    const confirm=answer(true);
+    expect(await turn('删除第一行').confirmWrite({action:'delete',row:1})).toContain('已完成 1 条');
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(apiService.list).toHaveBeenCalledWith(expect.objectContaining({id:'01',pageSize:1}));
   });
   it('二次确认和逐行中止，不重复提交', async () => {
     const { apiService, turn } = await warehouse();

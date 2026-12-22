@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { registerAdminAgentSkills } from '../skills';
 import { runAgentTurn } from '../chat';
 import { findViewControl } from '../view-controls';
-import { captureView } from '../page';
+import { captureView, registerPage } from '../page';
 import type { Navigation } from '../page';
 
 const { operate } = vi.hoisted(() => ({ operate: vi.fn() }));
@@ -140,4 +140,35 @@ it('拒绝重名、禁用、表单内部和非页签控件，展开只认明确�
   root.innerHTML =
     '<details><summary style="visibility:visible">更多</summary></details>';
   expect(findViewControl({ label: '更多', kind: 'expand' })?.ready).toBe(false);
+});
+
+it('标准页面未就绪时也不能让模型改用通用查询按钮', async () => {
+  const unregister = registerPage('/monitor', '', {
+    active: () => true,
+    ready: () => false,
+    context: () => ({}),
+    act: vi.fn(),
+  });
+  try {
+    await run(vi.fn().mockResolvedValue(proposal), '点击查询按钮');
+    expect(operate).not.toHaveBeenCalled();
+  } finally {
+    unregister();
+  }
+});
+
+it('连续操作中途撤销共享时保留首步结果，停止后续动作', async () => {
+  let nav: Navigation | undefined = navigation();
+  operate.mockImplementationOnce(async () => {
+    nav = undefined;
+    return '已切换数据库';
+  });
+  const result = await run(
+    vi.fn().mockResolvedValue(proposal),
+    '切换到数据库页签，然后点击刷新按钮',
+    () => nav,
+  );
+  expect(operate).toHaveBeenCalledTimes(1);
+  expect(result.message.content).toContain('已切换数据库');
+  expect(result.message.content).not.toContain('已刷新');
 });

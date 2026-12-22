@@ -1,5 +1,6 @@
 import { PageAgentCore } from '@page-agent/core';
 import { PageController } from '@page-agent/page-controller';
+import { observePageAction } from '../../page-action-scope';
 import { nextTick } from 'vue';
 import { runVirtualCursor } from './virtual-cursor';
 import { findViewControl } from './view-controls';
@@ -12,6 +13,7 @@ const changed = () => new Error('控件或页面已变化，请重新确认当�
 // 不向模型传递页面正文、URL、属性、截图、输入值或 SDK 内置提示。
 class ViewController extends PageController {
   index?: number;
+  verified = false;
   constructor(
     private target: HTMLElement,
     private guard: Guard,
@@ -29,12 +31,34 @@ class ViewController extends PageController {
   }
   override async getBrowserState() {
     await this.guard();
+    if (this.verified)
+      return {
+        header: '',
+        footer: '',
+        title: '',
+        url: 'about:blank',
+        content: 'verified',
+      };
     const attr = 'data-oak-view-index';
     if (this.target.hasAttribute(attr)) throw changed();
     const marker = crypto.randomUUID().slice(0, 16);
     try {
       this.target.setAttribute(attr, marker);
-      const raw = await this.updateTree();
+      // 只在同步命中测试期间避开自己的悬浮面板，不隐藏业务弹窗或修改其他遮罩。
+      const panel = document.querySelector<HTMLElement>(
+        '.agent-floating-window',
+      );
+      const previous = panel?.style.getPropertyValue('visibility') ?? '';
+      const priority = panel?.style.getPropertyPriority('visibility');
+      let raw: string;
+      try {
+        panel?.style.setProperty('visibility', 'hidden', 'important');
+        raw = await this.updateTree();
+      } finally {
+        if (previous)
+          panel?.style.setProperty('visibility', previous, priority);
+        else panel?.style.removeProperty('visibility');
+      }
       const rows = raw
         .split('\n')
         .filter((line) => line.includes(attr + '=' + marker));
@@ -66,28 +90,83 @@ export async function operateView(
   await verify();
   const target = findViewControl(request);
   if (!target)
-    throw new Error('未找到唯一可用的页签或折叠项，请检查名称及当前页面。');
+    throw new Error(
+      '未找到唯一可用的控件，请核对页面、行号和名称。未执行此步骤。',
+    );
   const { el } = target;
+  const originalRow = el
+    .closest('[data-row-key]')
+    ?.getAttribute('data-row-key');
+  const initialValue =
+    el instanceof HTMLInputElement ||
+    el instanceof HTMLTextAreaElement ||
+    el instanceof HTMLSelectElement
+      ? el.value
+      : undefined;
   const state = () => {
     signal.throwIfAborted();
     const current = findViewControl(request);
-    if (current?.el !== el) throw changed();
+    if (
+      current?.el !== el ||
+      el.closest('[data-row-key]')?.getAttribute('data-row-key') !== originalRow
+    )
+      throw changed();
+    if (
+      initialValue !== undefined &&
+      (el as HTMLInputElement).value !== initialValue
+    )
+      throw changed();
     return current.ready;
   };
-  const guard = async () => {
-    await verify();
-    state();
-  };
-  const caption =
-    request.kind === 'tab'
-      ? '已切换到'
-      : request.kind === 'expand'
-        ? '已展开'
-        : '已收起';
-  if (target.ready) return '当前已是目标状态，无需重复操作。';
-  const controller = new ViewController(el, guard);
   let clicked = false,
     requested = false;
+  const guard = async () => {
+    await verify();
+    signal.throwIfAborted();
+    if (!clicked) state();
+  };
+  const caption = {
+    tab: '已切换到',
+    expand: '已展开',
+    collapse: '已收起',
+    query: '查询已返回',
+    detail: '已打开',
+    dialog: '已打开',
+    sort: '已排序',
+    page: '已翻到',
+    treeSelect: '已选中',
+    treeExpand: '已展开',
+    treeCollapse: '已收起',
+    input: '已填写',
+    select: '已选择',
+  }[request.kind];
+  if (target.ready) return '当前已是目标状态，无需重复操作。';
+  const controller = new ViewController(el, guard);
+  let failure: unknown;
+  const perform = async () => {
+    clicked = true;
+    try {
+      let reads = 0;
+      if (target.execute) await target.execute(guard, signal);
+      else reads = await observePageAction(() => el.click(), signal);
+      for (let i = 0; i < 30; i++) {
+        await nextTick();
+        await guard();
+        if (target.verify ? target.verify(reads) : state()) {
+          controller.verified = true;
+          return;
+        }
+        if (request.kind === 'query') break;
+        await new Promise((resolve) => setTimeout(resolve, 80));
+      }
+      throw new Error(
+        '页面操作已发出，但结果未能核实。请在原页面核对，不会重复执行。',
+      );
+    } catch (error) {
+      failure = error;
+      throw error;
+    }
+  };
   // 通过本轮的受控模型通道决策，SDK 没有独立的密钥或网络端点。
   const agent = new PageAgentCore({
     pageController: controller,
@@ -104,7 +183,7 @@ export async function operateView(
       if (index === undefined) throw changed();
       let action;
       if (clicked) {
-        if (!state()) throw changed();
+        if (!controller.verified) throw changed();
         action = { done: { success: true, text: 'verified' } };
       } else {
         if (requested || state()) throw changed();
@@ -155,8 +234,8 @@ export async function operateView(
           guard: async () => {
             await guard();
             if (state()) throw changed();
-            clicked = true;
           },
+          perform,
         },
       ]);
       await nextTick();
@@ -171,9 +250,17 @@ export async function operateView(
     signal.throwIfAborted();
     await agent.execute('view');
     await guard();
-    if (!clicked || !state())
+    if (failure) throw failure;
+    if (!clicked || !controller.verified)
       throw new Error('页面操作未能核验，请检查当前视图。');
-    return caption + '「' + request.label + '」。';
+    return (
+      caption +
+      '「' +
+      request.label +
+      '」' +
+      (request.value ? '（' + request.value + '）' : '') +
+      '。'
+    );
   } finally {
     signal.removeEventListener('abort', stop);
     agent.dispose();

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import ts from 'typescript';
+import { compileResources } from './agent-resource-contracts.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const business = path.join(root, 'packages/business');
@@ -155,6 +156,7 @@ export async function scanAgentApiCandidates(options = {}) {
     );
     if (source.parseDiagnostics.length > 0)
       throw new Error(`无法解析 ${relative}`);
+    options.sources?.set(relative, source);
     for (const node of source.statements) {
       if (ts.isClassDeclaration(node) && node.name) {
         if (classes.has(node.name.text)) {
@@ -286,7 +288,7 @@ export async function scanAgentApiCandidates(options = {}) {
 }
 
 // 固定绑定原始服务实例，模型不能指定模块路径。
-async function generateBusinessServiceBindings(result, repoRoot) {
+async function generateBusinessServiceBindings(result, sources, bindings) {
   const eligible = result.candidates.filter(
     (entry) =>
       entry.controllerClass &&
@@ -295,17 +297,10 @@ async function generateBusinessServiceBindings(result, repoRoot) {
         'packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/',
       ),
   );
-  const bindings = [];
   for (const file of [
     ...new Set(eligible.map((entry) => entry.file)),
   ].toSorted()) {
-    const source = ts.createSourceFile(
-      file,
-      await readFile(path.join(repoRoot, file), 'utf8'),
-      ts.ScriptTarget.Latest,
-      true,
-      ts.ScriptKind.TS,
-    );
+    const source = sources.get(file);
     for (const node of source.statements) {
       if (
         !ts.isVariableStatement(node) ||
@@ -422,16 +417,42 @@ export async function syncAgentCatalog({
   check = false,
   dist = false,
 } = {}) {
+  const sources = new Map();
   const result = await scanAgentApiCandidates({
+    sources,
     repoRoot,
     businessRoot: path.join(repoRoot, 'packages/business'),
   });
   const output = path.join(repoRoot, path.relative(root, target));
-  const bindings = await generateBusinessServiceBindings(result, repoRoot);
+  const services = [];
+  const bindings = await generateBusinessServiceBindings(
+    result,
+    sources,
+    services,
+  );
+  const inventory = await readOptional(
+    path.join(repoRoot, 'scripts/admin-page-inventory.json'),
+  );
+  const contracts = inventory
+    ? await compileResources({
+        sources,
+        repoRoot,
+        apiDir: path.dirname(output),
+        bindings: services,
+        inventory: JSON.parse(inventory),
+      })
+    : null;
+  if (!contracts && repoRoot === root) throw new Error('缺少页面清单');
+
   const files = [
     [output, `${JSON.stringify(result, null, 2)}\n`],
     [path.join(path.dirname(output), 'generated-agent-services.ts'), bindings],
   ];
+  if (contracts)
+    files.push([
+      path.join(path.dirname(output), 'agent-resource-contracts.json'),
+      JSON.stringify(contracts, null, 2) + '\n',
+    ]);
   let updated = 0;
   for (const [file, text] of files) {
     if ((await readOptional(file)) === text) continue;
@@ -444,6 +465,18 @@ export async function syncAgentCatalog({
       repoRoot,
       'packages/business/oak-base-admin/dist/modules/com_levin_oak_base/api',
     );
+    if (
+      contracts &&
+      JSON.stringify(
+        JSON.parse(
+          await readFile(
+            path.join(dir, 'agent-resource-contracts.json'),
+            'utf8',
+          ),
+        ),
+      ) !== JSON.stringify(contracts)
+    )
+      throw new Error('打包的业务能力与源码不一致');
     const packed = JSON.parse(
       await readFile(path.join(dir, 'agent-api-candidates.json'), 'utf8'),
     );

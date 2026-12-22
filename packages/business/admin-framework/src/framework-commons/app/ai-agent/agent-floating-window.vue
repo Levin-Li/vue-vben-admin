@@ -64,4 +64,8 @@ watch(
   border: none !important;
   box-shadow: none !important;
 }
+/* 允许共享时，标准表单的遮罩不能挡住输入框。实际授权弹窗仍在其上方。 */
+.vben-draggable-floating-panel.agent-floating-window:has(.agent-panel.page-sharing) {
+  z-index: 2100 !important;
+}
 </style>

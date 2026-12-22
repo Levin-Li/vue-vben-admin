@@ -1,9 +1,10 @@
+import { readOf, resourceOf } from './agent-resource-policy';
 import catalog from './api/agent-api-candidates.json';
 
 type Entry = (typeof catalog.candidates)[number];
 
 // 审查范围按业务服务登记，不以名字中没有敏感词推断为安全写入。
-const ordinary = new Set([
+const reviewedWrites = new Set([
   'AreaService',
   'ArticleChannelService',
   'BrandService',
@@ -14,7 +15,7 @@ const ordinary = new Set([
   'NationService',
   'SupplierPartnerService',
 ]);
-const summaryOnly = new Set([
+const legacyReads = new Set([
   'AddressService',
   'ArticleService',
   'DictService',
@@ -56,8 +57,20 @@ export function generatedEntry(owner: string, method: string) {
   )
     throw new Error('接口没有唯一的业务服务绑定');
   if (!entry.permissionMetadata) throw new Error('缺少权限声明');
-  if (!ordinary.has(owner) && !summaryOnly.has(owner))
-    throw new Error('该接口需要专门的业务技能');
+  // 旧版已审查过的服务保留原有策略；新资源必须通过页面和 API 编译契约。
+  if (!reviewedWrites.has(owner) && !legacyReads.has(owner)) {
+    const resource = resourceOf(owner);
+    const contract = readOf(owner, method);
+    if (
+      !resource ||
+      !contract ||
+      resource.controller !== entry.controllerClass ||
+      resource.title !== entry.title ||
+      contract.action !== entry.action
+    )
+      throw new Error('该接口需要专门的业务技能');
+    return { entry, risk: 'read' as const, contract };
+  }
   if (
     !entry.parameters[0] ||
     entry.parameters[0].type !== 'any' ||
@@ -71,7 +84,7 @@ export function generatedEntry(owner: string, method: string) {
   )
     return { entry, risk: 'read' as const };
   if (
-    ordinary.has(owner) &&
+    reviewedWrites.has(owner) &&
     ((method === 'create' &&
       /^(新增|保存客户|保存供应伙伴|保存渠道伙伴)$/.test(entry.action ?? '')) ||
       (method === 'update' &&

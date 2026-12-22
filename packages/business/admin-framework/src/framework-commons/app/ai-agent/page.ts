@@ -45,14 +45,14 @@ function current(path: string) {
   const active = pages.get(path)?.filter((p) => p.active());
   return active?.length === 1 ? active[0] : undefined;
 }
-function directory(nav: Navigation) {
+function directory(nav: Navigation, includeViews=false) {
   const entries = new Map<string, string>();
   function visit(menus: Menu[]) {
     for (const menu of menus) {
       if (menu.show === false || menu.disabled) continue;
       const path = menu.path;
       if (/^\/(?!\/)[^?#\\]+$/.test(path)) {
-        const route = nav.resolve?.(path);
+        const route = nav.resolve?.(path) ?? (includeViews?nav.resolveView?.(path):undefined);
         const canonical = route?.path || path;
         const page = current(canonical);
         const title =
@@ -100,7 +100,7 @@ const intents = {
   open: /打开|进入|切换|前往|查询|查找|查看|筛选|新增|编辑|删除|修改|查一下|帮我查/,
   describe:
     /说明|介绍|页面|功能|字段|表单|条件|能做|查询|查看|新增|编辑|填写|修改|筛选/,
-  read: /查看|读取|列表|统计|分析|查询|显示|选中|详情|总结/,
+  read: /查看|读取|列表|统计|分析|查询|显示|选中|详情|总结|修改|编辑|改名/,
   refresh: /刷新|重新加载/,
   query: /查询|查找|搜|筛选|查一下|帮我查|过滤/,
   set: /条件|填入|筛选|设置/,
@@ -113,7 +113,7 @@ const intents = {
   clearSelection: /取消选择|清空选择|取消选中/,
   detail: /详情|查看|打开/,
   create: /新建|新增|创建|添加/,
-  edit: /修改|编辑|更改|改为|改成/,
+  edit: /修改|编辑|更改|改为|改成|改名/,
   fill: /修改|编辑|更改|填写|填入|新增|新建|创建|添加|改为|改成/,
   validate: /校验|检查|验证|必填|没填/,
   diff: /差异|修改|变化|对比|改了/,
@@ -126,7 +126,7 @@ export function pageTools(
 ) {
   const nav = navigate();
   if (!nav) return;
-  const entries = directory(nav);
+  const entries = directory(nav,true);
   if (!entries.size) return;
   let path = nav.path;
   let page = current(path);
@@ -197,7 +197,7 @@ export function pageTools(
       const now = navigate();
       if (!now || now.path !== path || !intents[action].test(request))
         throw new Error('请明确指定页面和操作');
-      const live = directory(now);
+      const live = directory(now,true);
       const target = String(args.target || '');
       if (action === 'search')
         return {
@@ -221,13 +221,18 @@ export function pageTools(
             )
           )
             throw new Error('请先处理未关闭的表单');
+          const verify = now.captureSessionGuard?.();
+          await verify?.();
+          const fresh=navigate();
+          if(!fresh||fresh.path!==path||directory(fresh,true).get(dest)!==target)throw new Error('菜单授权已变化');
           await now.open(dest);
+          await verify?.();
         }
         path = dest;
         await nextTick();
         for (let i = 0; i < 100; i++) {
           const active = navigate();
-          if (!active || active.path !== path || !directory(active).has(path))
+          if (!active || active.path !== path || !directory(active,true).has(path))
             throw new Error('页面已切换或授权已失效');
           page = current(path);
           if (page && page.ready?.() !== false) break;
@@ -308,6 +313,7 @@ export function pageTools(
   }
   return {
     skill,
+    standardPage: !!pages.get(path)?.some(item=>item.active()),
     commit,
     confirmWrite,
     context: {
