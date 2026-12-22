@@ -480,6 +480,10 @@ const headerSlots = computed(() => {
 
 <template>
   <VbenAdminLayout
+    class="galaxy-layout"
+    :class="{
+      'custom-menu-hover': !isDark && preferences.theme.sidebarMenuHoverColorCustom,
+    }"
     v-model:sidebar-extra-visible="mixedSidebarExtraVisible"
     :style="baseLayoutStyle"
     :base-background-color="baseBackgroundColor"

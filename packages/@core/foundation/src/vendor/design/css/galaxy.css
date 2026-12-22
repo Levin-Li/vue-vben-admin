@@ -1,0 +1,401 @@
+/* 三套系统主题共享布局和弹层语义。只改变材质，不改变布局尺寸和定位。 */
+html[data-galaxy] {
+  --galaxy-base: hsl(var(--background-deep));
+  --galaxy-face: hsl(var(--background));
+  --galaxy-brand: hsl(var(--primary));
+  --galaxy-shine: color-mix(
+    in srgb,
+    var(--galaxy-brand) 72%,
+    hsl(275deg 80% 58%)
+  );
+  --galaxy-action: linear-gradient(
+    115deg,
+    var(--galaxy-brand),
+    var(--galaxy-shine)
+  );
+  --galaxy-panel: hsl(var(--background) / 76%);
+  --galaxy-edge: hsl(var(--foreground) / 10%);
+  --galaxy-shadow:
+    0 0.4rem 1.2rem hsl(var(--primary) / 9%), inset 0 0 0 1px var(--galaxy-edge);
+  --galaxy-head: color-mix(
+    in srgb,
+    var(--galaxy-face),
+    var(--galaxy-brand) 10%
+  );
+  --galaxy-glow: 0 0.2rem 0.65rem hsl(var(--primary) / 25%);
+  --galaxy-wall: none;
+}
+
+html[data-galaxy='galaxy-glass'] {
+  --galaxy-menu-hover: hsl(var(--primary) / 9%);
+  --galaxy-wall:
+    radial-gradient(
+      ellipse at 95% 5%,
+      hsl(334deg 94% 72% / 31%),
+      transparent 43%
+    ),
+    radial-gradient(
+      ellipse at 44% 0%,
+      hsl(var(--primary) / 29%),
+      transparent 57%
+    ),
+    radial-gradient(
+      ellipse at 0% 60%,
+      hsl(192deg 98% 59% / 33%),
+      transparent 62%
+    ),
+    linear-gradient(
+      148deg,
+      transparent 42%,
+      hsl(var(--background) / 58%) 42.2%,
+      hsl(var(--primary) / 17%) 92%
+    );
+  --galaxy-edge: hsl(var(--background) / 82%);
+  --galaxy-panel: hsl(var(--background) / 65%);
+}
+
+html[data-galaxy='galaxy-aurora'] {
+  --galaxy-menu-hover: hsl(var(--primary) / 16%);
+  --galaxy-wall:
+    radial-gradient(
+      ellipse 48% 29% at 88% 12%,
+      hsl(186deg 98% 51% / 31%),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 55% 32% at 64% 16%,
+      hsl(288deg 89% 60% / 38%),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 60% 55% at 20% 44%,
+      hsl(var(--primary) / 43%),
+      transparent
+    ),
+    radial-gradient(
+      ellipse at 84% 100%,
+      hsl(195deg 94% 52% / 19%),
+      transparent 48%
+    );
+  --galaxy-panel: hsl(var(--background) / 81%);
+  --galaxy-shine: color-mix(
+    in srgb,
+    var(--galaxy-brand),
+    hsl(288deg 75% 45%) 55%
+  );
+  --galaxy-edge: hsl(var(--primary) / 26%);
+  --galaxy-shadow:
+    inset 0 0 0 1px var(--galaxy-edge), inset 0 1px hsl(var(--primary) / 40%),
+    0 0.45rem 1.1rem hsl(var(--primary) / 12%);
+  --galaxy-glow: 0 0 1rem hsl(var(--primary) / 48%);
+}
+
+html[data-galaxy='galaxy-soft'] {
+  --galaxy-menu-hover: transparent;
+  --galaxy-face: color-mix(in srgb, var(--galaxy-base), var(--galaxy-brand) 4%);
+  --galaxy-panel: var(--galaxy-face);
+  --galaxy-shadow-dark: hsl(218deg 34% 56% / 30%);
+  --galaxy-shadow-light: hsl(var(--background) / 90%);
+  --galaxy-shadow:
+    0.23rem 0.27rem 0.6rem var(--galaxy-shadow-dark),
+    -0.23rem -0.27rem 0.6rem var(--galaxy-shadow-light);
+  --galaxy-inset:
+    inset 0.14rem 0.16rem 0.35rem var(--galaxy-shadow-dark),
+    inset -0.12rem -0.15rem 0.3rem var(--galaxy-shadow-light);
+  --galaxy-glow:
+    var(--galaxy-shadow), inset 1px 1px 2px hsl(var(--primary-foreground) / 35%);
+}
+
+html.dark[data-galaxy='galaxy-soft'] {
+  --galaxy-shadow-dark: hsl(220deg 45% 3% / 75%);
+  --galaxy-shadow-light: hsl(220deg 15% 29% / 55%);
+}
+
+/* 布局外壳负责背景。顶栏的定位容器保持实底，滚动时不透出文字。 */
+html[data-galaxy] .galaxy-layout {
+  background-image: var(--galaxy-wall);
+  background-size: 115% 115%;
+}
+
+html[data-galaxy] .galaxy-layout [class~='_scroll__fixed_'] {
+  background-image: var(--galaxy-wall);
+}
+
+html[data-galaxy]
+  .galaxy-layout
+  :is(
+    .layout-tabbar,
+    header.bg-header,
+    .layout-sidebar,
+    .layout-sidebar-extra
+  ) {
+  box-shadow: var(--galaxy-shadow);
+}
+
+html[data-galaxy]
+  .galaxy-layout
+  :is(.layout-tabbar, header.bg-header, .layout-sidebar) {
+  background-image: linear-gradient(
+    115deg,
+    hsl(var(--primary) / 9%),
+    transparent 84%
+  );
+}
+
+/* 侧栏的内部滚动容器自带底色，保留自定义菜单色并叠加主题光影。 */
+html[data-galaxy] .galaxy-layout .layout-sidebar-scrollbar {
+  background-image: linear-gradient(
+    150deg,
+    hsl(var(--primary) / 11%),
+    transparent 68%,
+    hsl(var(--primary) / 6%)
+  );
+}
+
+html.dark[data-galaxy='galaxy-aurora']
+  .galaxy-layout
+  :is(aside.dark, header.dark) {
+  --sidebar: 229 48% 11%;
+  --header: 229 48% 11%;
+}
+
+html[data-galaxy='galaxy-soft']:not(.dark)
+  .galaxy-layout
+  :is(aside.light, header.light) {
+  --sidebar: 216 39% 94%;
+  --header: var(--sidebar);
+}
+
+/* 仅收紧已展开的侧栏子列表，保留一级卡片和独立的选中指示层。 */
+html[data-galaxy]
+  .galaxy-layout
+  .vben-menu.is-vertical:not(.is-collapse)
+  .vben-menu {
+  --menu-item-margin-y: min(var(--sidebar-menu-item-gap, 0.1875rem), 0.1875rem);
+  --menu-item-background-color: transparent;
+  --menu-submenu-background-color: transparent;
+  --menu-submenu-active-background-color: transparent;
+}
+
+html[data-galaxy]
+  .galaxy-layout
+  .vben-menu.is-vertical:not(.is-collapse)
+  .vben-menu
+  :is(.vben-menu-item, .vben-sub-menu-content) {
+  border: 0;
+  transition: none;
+}
+
+html[data-galaxy]
+  .galaxy-layout
+  .vben-menu.is-vertical:not(.is-collapse)
+  .vben-menu
+  .vben-sub-menu.is-opened
+  > .vben-sub-menu-content {
+  font-weight: 500;
+  color: var(--menu-submenu-active-color);
+}
+
+/* 手动设置菜单悬停色时仍由布局提供颜色。 */
+html[data-galaxy]
+  .galaxy-layout:not(.custom-menu-hover)
+  .vben-menu.is-vertical:not(.is-collapse)
+  .vben-menu {
+  --menu-item-hover-background-color: var(--galaxy-menu-hover);
+  --menu-submenu-hover-background-color: var(--galaxy-menu-hover);
+}
+
+html[data-galaxy='galaxy-soft']
+  .galaxy-layout:not(.custom-menu-hover)
+  .vben-menu.is-vertical:not(.is-collapse)
+  .vben-menu
+  :is(.vben-menu-item, .vben-sub-menu-content):not(
+    .is-active,
+    .is-disabled
+  ):hover {
+  box-shadow: var(--galaxy-inset);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html.interaction-motion-enabled[data-galaxy]
+    .galaxy-layout
+    .vben-menu.is-vertical:not(.is-collapse)
+    .vben-menu
+    :is(.vben-menu-item, .vben-sub-menu-content) {
+    transition-timing-function: ease-out;
+    transition-duration: min(var(--sidebar-animation-duration), 160ms);
+    transition-property: background-color, color, box-shadow;
+  }
+}
+
+/* 动态样式可能先于布局加载，明确限定纵向菜单的选中层，避免与布局默认规则同权。 */
+html[data-galaxy]
+  .galaxy-layout
+  .vben-menu.is-vertical
+  > .menu-sliding-indicator,
+html[data-galaxy] .galaxy-layout .vben-menu-item.is-active {
+  color: hsl(var(--primary-foreground));
+  background-image: var(--galaxy-action);
+  box-shadow: var(--galaxy-glow);
+}
+
+html[data-galaxy]
+  .galaxy-layout
+  .layout-tabbar
+  .tabs-chrome__item.is-active
+  .tab-item-main {
+  font-weight: 600;
+  color: var(--galaxy-brand);
+}
+
+/* 表头和固定列必须有实底。用户设置的查询区、表头渐变继续优先。 */
+html[data-galaxy]
+  :is(
+    .ant-card,
+    .bg-card.text-card-foreground,
+    .vben-crud-section:not(.vben-crud-section--fullscreen)
+  ) {
+  background-color: var(--galaxy-panel);
+  box-shadow: var(--galaxy-shadow);
+}
+
+html[data-galaxy] .vben-crud-section .ant-table {
+  --galaxy-row: color-mix(in srgb, var(--galaxy-face), var(--galaxy-brand) 3%);
+
+  background-color: var(--galaxy-row);
+}
+
+html[data-galaxy]
+  .vben-crud-section
+  .ant-table-tbody
+  > tr:not(:hover, .ant-table-row-selected)
+  > td:is(.ant-table-cell-fix-left, .ant-table-cell-fix-right):not(
+    .ant-table-cell-row-hover
+  ) {
+  background-color: var(--galaxy-row);
+}
+
+/* 固定列表头在运行时有 important 规则，此处维持相同的不透明底色。 */
+html[data-galaxy]
+  .galaxy-layout:not(.admin-navigation-theme-gradient-crud-header)
+  .vben-crud-section
+  .ant-table-thead
+  > tr
+  > th.ant-table-cell {
+  background-color: var(--galaxy-head) !important;
+}
+
+html.dark[data-galaxy]
+  :is(
+    .ant-btn-link:not(:disabled, .ant-btn-dangerous),
+    .ant-pagination-item-active a,
+    .tabs-chrome__item.is-active .tab-item-main
+  ) {
+  color: color-mix(in srgb, var(--galaxy-brand), hsl(var(--foreground)) 40%);
+}
+
+html[data-galaxy]
+  :is(
+    .ant-table-thead > tr > th,
+    .vxe-table--header-wrapper,
+    .vxe-header--column
+  ) {
+  background-color: var(--galaxy-head);
+}
+
+html[data-galaxy]
+  :is(.ant-modal-content, .ant-drawer-content, [role='dialog'].bg-background) {
+  background-color: var(--galaxy-face);
+  background-image: linear-gradient(
+    155deg,
+    hsl(var(--primary) / 10%),
+    transparent 55%
+  );
+  box-shadow:
+    var(--galaxy-shadow),
+    0 1rem 4rem hsl(var(--foreground) / 12%);
+}
+
+html[data-galaxy] .ant-modal-content .ant-modal-header {
+  background: transparent;
+}
+
+html[data-galaxy]
+  :is(
+    .ant-btn-primary:not(.ant-btn-dangerous, .ant-btn-background-ghost),
+    .vben-motion-button.bg-primary,
+    .ant-switch-checked
+  ):not(:disabled, [aria-disabled='true'], .ant-btn-loading) {
+  background-image: var(--galaxy-action);
+  box-shadow: var(--galaxy-glow);
+}
+
+html[data-galaxy]
+  :is(
+    .name-id-input,
+    .ant-input,
+    .ant-input-affix-wrapper,
+    .ant-picker,
+    .ant-select-selector
+  ):focus-within:not([class*='status-']) {
+  outline: 0.15rem solid hsl(var(--primary) / 16%);
+  outline-offset: 1px;
+}
+
+html[data-galaxy='galaxy-soft']
+  .ant-btn-default:not(
+    :disabled,
+    .ant-btn-dangerous,
+    .ant-btn-background-ghost
+  ) {
+  background-color: var(--galaxy-face);
+  box-shadow: var(--galaxy-shadow);
+}
+
+html[data-galaxy='galaxy-soft']
+  :is(
+    .name-id-input,
+    .ant-input:not(.ant-input-affix-wrapper > input),
+    .ant-select-selector,
+    .ant-input-affix-wrapper,
+    .ant-picker,
+    .ant-btn:active
+  ):not(:disabled, [class*='status-']) {
+  box-shadow: var(--galaxy-inset);
+}
+
+html[data-galaxy='galaxy-glass']
+  :is(.ant-card, .vben-crud-section:not(.vben-crud-section--fullscreen)) {
+  background-image: linear-gradient(
+    125deg,
+    hsl(var(--background) / 48%),
+    transparent 65%
+  );
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  html[data-galaxy='galaxy-glass'] .ant-modal-mask {
+    backdrop-filter: blur(5px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html.interaction-motion-enabled[data-galaxy='galaxy-aurora'] .galaxy-layout {
+    animation: galaxy-drift 18s ease-in-out infinite alternate;
+  }
+
+  html.interaction-motion-enabled[data-galaxy]
+    .ant-btn-primary:not(
+      :disabled,
+      .ant-btn-loading,
+      .ant-btn-dangerous
+    ):hover {
+    filter: brightness(1.09);
+  }
+}
+
+@keyframes galaxy-drift {
+  to {
+    background-position: 100% 70%;
+  }
+}

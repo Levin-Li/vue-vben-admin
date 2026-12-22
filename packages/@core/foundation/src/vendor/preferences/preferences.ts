@@ -18,13 +18,13 @@ import {
   migrateSidebarPreferences,
   migrateSystemThemePreferences,
 } from './migrate-sidebar-preferences';
+import { isGalaxyPreset, migrateThemeLayoutStandard } from './system-theme';
 import { updateCSSVariables } from './update-css-variables';
 import {
   normalizeAntBodyMin,
   normalizeRemGrowth,
   normalizeRemMax,
 } from '../shared/utils/design-length';
-import { migrateThemeLayoutStandard } from './system-theme';
 
 const STORAGE_KEYS = {
   MAIN: 'preferences',
@@ -175,13 +175,23 @@ class PreferenceManager {
     const { theme } = mergedState;
     theme.remGrowthPercent = normalizeRemGrowth(theme.remGrowthPercent);
     theme.remMaxPx = normalizeRemMax(theme.remMaxPx);
+    // 主题切换后可能立即刷新。仅涉及 Galaxy 的切换需要同步落盘。
+    const previous = this.state.theme?.systemPreset;
+    const persistSwitch =
+      this.isInitialized &&
+      previous !== theme.systemPreset &&
+      (isGalaxyPreset(previous) || isGalaxyPreset(theme.systemPreset));
     Object.assign(this.state, mergedState);
 
     // 根据更新的值执行更新
     this.handleUpdates(migrateLayout ? mergedState : updates);
 
     // 保存到缓存
-    this.debouncedSave(this.state);
+    if (persistSwitch) {
+      this.saveToCache(this.state);
+    } else {
+      this.debouncedSave(this.state);
+    }
   };
 
   /**
