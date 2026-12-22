@@ -8,6 +8,7 @@ export default defineConfig({
     'interface-scale-real.spec.ts',
     'preferences-geometry-real.spec.ts',
     'preferences-galaxy-real.spec.ts',
+    'preferences-jade-real.spec.ts',
   ],
   workers: 1,
   retries: 0,

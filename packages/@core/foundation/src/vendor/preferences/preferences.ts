@@ -14,6 +14,7 @@ import {
 } from '@vueuse/core';
 
 import { defaultPreferences } from './config';
+import { JADE_PRESET, upgradeJadePreferences } from './jade-theme';
 import {
   migrateSidebarPreferences,
   migrateSystemThemePreferences,
@@ -171,16 +172,18 @@ class PreferenceManager {
         updates.theme?.layoutStandardVersion;
       mergedState = migrateThemeLayoutStandard(mergedState);
     }
+    if (completePreferences) upgradeJadePreferences(mergedState);
     mergedState.theme.antBodyMin = normalizeAntBodyMin(mergedState.theme.antBodyMin);
     const { theme } = mergedState;
     theme.remGrowthPercent = normalizeRemGrowth(theme.remGrowthPercent);
     theme.remMaxPx = normalizeRemMax(theme.remMaxPx);
-    // 主题切换后可能立即刷新。仅涉及 Galaxy 的切换需要同步落盘。
+    // 主题切换后可能立即刷新。涉及 Galaxy 或墨韵青时同步写入。
     const previous = this.state.theme?.systemPreset;
     const persistSwitch =
       this.isInitialized &&
       previous !== theme.systemPreset &&
-      (isGalaxyPreset(previous) || isGalaxyPreset(theme.systemPreset));
+      (isGalaxyPreset(previous) || isGalaxyPreset(theme.systemPreset) ||
+        previous === JADE_PRESET || theme.systemPreset === JADE_PRESET);
     Object.assign(this.state, mergedState);
 
     // 根据更新的值执行更新

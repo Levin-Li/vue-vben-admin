@@ -1,0 +1,467 @@
+/* 墨韵青：沿用主题色、布局缩放及组件语义，不改其它预设。 */
+html[data-jade] {
+  --jade-ink: 184 59% 12%;
+  --jade-mint: 160 81% 65%;
+  --jade-paper: hsl(var(--card));
+  --jade-header: color-mix(in srgb, var(--jade-paper), hsl(var(--primary)) 10%);
+  --jade-shadow:
+    0 0.25rem 0.95rem hsl(var(--jade-ink) / 7%),
+    0 1px 2px hsl(var(--jade-ink) / 4%);
+  --jade-button: linear-gradient(
+    163deg,
+    hsl(var(--primary)),
+    color-mix(in srgb, hsl(var(--primary)), hsl(var(--jade-ink)) 36%)
+  );
+}
+
+html[data-jade]:not(.dark) {
+  --background-deep: 160 25% 95%;
+  --foreground: 183 32% 12%;
+  --border: 165 18% 88%;
+}
+
+html.dark[data-jade] {
+  --background-deep: 189 36% 8%;
+  --background: 184 30% 12%;
+  --card: var(--background);
+  --header: var(--background);
+  --popover: 182 28% 15%;
+  --border: 182 20% 24%;
+  --accent: 182 24% 21%;
+}
+
+html[data-jade] .galaxy-layout {
+  background-image: radial-gradient(
+    ellipse at 28% 0,
+    hsl(var(--primary) / 7%),
+    transparent 55%
+  );
+}
+
+/* 墨青侧栏。底图只占滚动视口的内边距，菜单长时仍可滚至末项。 */
+html[data-jade]
+  .galaxy-layout
+  :is(aside.layout-sidebar, .layout-sidebar-extra) {
+  --sidebar: var(--jade-ink);
+  --foreground: 163 35% 95%;
+  --sidebar-menu-active-color: hsl(var(--jade-mint));
+  --jade-ridge: clamp(3rem, 10.5vh, 7rem);
+  --jade-nav: hsl(var(--sidebar-menu-background-color, var(--sidebar)));
+
+  color: hsl(var(--foreground));
+  background: var(--jade-nav);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+html[data-jade] .galaxy-layout aside.layout-sidebar .layout-sidebar-scrollbar {
+  padding-top: 0.375rem;
+  padding-bottom: var(--jade-ridge);
+  background-image:
+    url('./jade-mountains.svg'),
+    radial-gradient(
+      ellipse at 85% 100%,
+      hsl(166deg 92% 32% / 27%),
+      transparent 38%
+    ),
+    linear-gradient(190deg, transparent, hsl(192deg 70% 7% / 26%));
+  background-repeat: no-repeat;
+  background-position: bottom;
+  background-size:
+    100% var(--jade-ridge),
+    cover,
+    cover;
+  box-shadow:
+    inset 0 1px hsl(var(--foreground) / 17%),
+    inset 0 -1px hsl(var(--foreground) / 18%);
+}
+
+html[data-jade]
+  .galaxy-layout
+  aside.layout-sidebar:has(.is-collapse)
+  .layout-sidebar-scrollbar {
+  padding-bottom: 0;
+  background-image: none;
+}
+
+html[data-jade] .galaxy-layout aside.layout-sidebar div.layout-sidebar-brand,
+html[data-jade] .galaxy-layout aside.layout-sidebar a.layout-sidebar-brand {
+  color: hsl(var(--foreground)) !important;
+  background: transparent !important;
+  border: none;
+  box-shadow: none;
+}
+
+html[data-jade] .galaxy-layout aside.layout-sidebar a.layout-sidebar-brand {
+  gap: 0.875rem;
+  padding-inline: 1.25rem;
+  font-size: 1.4rem;
+}
+
+html[data-jade] .galaxy-layout aside:has(.is-collapse) a.layout-sidebar-brand {
+  padding-inline: 0.25rem;
+}
+
+html[data-jade] .galaxy-layout .local-favorites {
+  padding: 0 0.8125rem;
+}
+
+html[data-jade] .galaxy-layout aside .local-favorites__heading {
+  min-height: 2.75rem;
+  padding: 0.25rem 0.85rem;
+  font-weight: 500;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+html[data-jade] .galaxy-layout aside .local-favorites__title-icon {
+  width: 1.375rem;
+  height: 1.375rem;
+  font-size: 1.6rem;
+  background: none;
+}
+
+html[data-jade] .galaxy-layout .local-favorites__empty {
+  display: none;
+}
+
+html[data-jade] .galaxy-layout aside .local-favorites__heading button {
+  font-size: 1.2rem;
+  color: inherit;
+}
+
+html[data-jade] .galaxy-layout aside .sidebar-bottom-control {
+  color: hsl(var(--foreground) / 90%);
+}
+
+html[data-jade] .galaxy-layout .vben-menu.is-vertical {
+  --menu-item-color: hsl(var(--foreground) / 93%);
+  --menu-item-background-color: transparent;
+  --menu-submenu-background-color: transparent;
+  --menu-item-hover-color: hsl(var(--foreground));
+  --menu-submenu-active-color: hsl(var(--jade-mint));
+  --menu-submenu-active-background-color: transparent;
+  --menu-item-active-color: hsl(var(--foreground));
+  --menu-item-active-background-color: transparent;
+  --menu-item-radius: 0.5rem;
+  --menu-item-margin-x: 0.75rem;
+  --menu-item-icon-size: calc(var(--menu-unit) * 1.25);
+  --menu-item-height: calc(var(--menu-unit) * 2.55);
+  --menu-item-padding-y: 0;
+}
+
+html[data-jade] .galaxy-layout:not(.custom-menu-hover) .vben-menu.is-vertical {
+  --sidebar-menu-hover-background-color: 170 52% 60% / 20%;
+}
+
+html[data-jade] .galaxy-layout .vben-menu.is-vertical .vben-menu {
+  --menu-item-margin-x: 0.75rem;
+}
+
+html[data-jade]
+  .galaxy-layout
+  aside.layout-sidebar
+  .vben-menu.is-vertical:not(.is-collapse)
+  :is(.vben-menu-item, .vben-sub-menu-content) {
+  min-height: var(--menu-item-height);
+  padding-block: 0;
+  padding-inline-start: 0.95rem;
+  font-size: calc(var(--font-size-sidebar-menu) * 1.09) !important;
+  background-color: transparent;
+  border: none;
+  border-radius: var(--menu-item-radius);
+  box-shadow: none;
+}
+
+html[data-jade]
+  .galaxy-layout
+  aside.layout-sidebar
+  .vben-menu.is-vertical:not(.is-collapse)
+  .vben-menu__icon {
+  width: calc(1.25 * var(--menu-unit));
+  min-width: var(--menu-item-icon-size);
+  height: calc(1.25 * var(--menu-unit));
+  padding: 0;
+  margin-inline-end: 0.88rem;
+  background: none;
+  border: none;
+  box-shadow: none;
+}
+
+html[data-jade]
+  .galaxy-layout
+  aside.layout-sidebar
+  .vben-menu.is-vertical:not(.is-collapse)
+  > .vben-sub-menu
+  > .vben-sub-menu-content {
+  margin-top: 0.375rem;
+  font-size: calc(var(--font-size-sidebar-menu) * 1.2) !important;
+  font-weight: 650;
+  color: hsl(var(--foreground));
+}
+
+html[data-jade]
+  .galaxy-layout
+  aside.layout-sidebar
+  .vben-menu.is-vertical:not(.is-collapse)
+  > .vben-sub-menu
+  > .vben-sub-menu-content
+  > .vben-menu__icon {
+  display: none;
+}
+
+html[data-jade]
+  .galaxy-layout
+  .vben-menu.is-vertical
+  .vben-sub-menu.is-opened
+  > .vben-sub-menu-content {
+  font-weight: 600;
+  color: hsl(var(--jade-mint));
+}
+
+html[data-jade]
+  .galaxy-layout
+  aside.layout-sidebar
+  .vben-menu.is-vertical:not(.is-collapse)
+  .vben-menu
+  .vben-menu {
+  --menu-item-margin-x: 0.625rem;
+
+  margin-left: 1.375rem;
+  border-left: 1px solid hsl(var(--jade-mint) / 38%);
+}
+
+html[data-jade]
+  .galaxy-layout
+  aside.layout-sidebar
+  .vben-menu.is-vertical:not(.is-collapse)
+  .vben-menu
+  .vben-menu
+  :is(.vben-menu-item, .vben-sub-menu-content) {
+  height: calc(2.38 * var(--menu-unit));
+  min-height: calc(2.38 * var(--menu-unit));
+  padding-inline-start: 1rem;
+}
+
+html[data-jade]
+  .galaxy-layout
+  aside.layout-sidebar
+  .vben-menu.is-vertical
+  > .menu-sliding-indicator,
+html[data-jade]
+  .galaxy-layout
+  aside.layout-sidebar
+  .local-favorites__item.is-active {
+  background: linear-gradient(
+    167deg,
+    color-mix(in srgb, hsl(var(--primary)), hsl(var(--jade-mint)) 50%),
+    hsl(var(--primary)) 77%
+  );
+  border-radius: 0.5rem;
+  box-shadow:
+    inset 0 1px 1px hsl(var(--jade-mint) / 58%),
+    0 0.2rem 0.75rem hsl(var(--primary) / 16%);
+}
+
+html[data-jade] .galaxy-layout aside.layout-sidebar .vben-menu-item.is-active {
+  font-weight: 600;
+}
+
+/* 在侧栏展开时统一文字与图标的视觉基线，折叠时仍由菜单处理图标定位。 */
+html[data-jade]
+  .galaxy-layout
+  aside.layout-sidebar
+  .vben-menu.is-vertical:not(.is-collapse) {
+  --menu-font-size: calc(var(--font-size-sidebar-menu) * 1.15);
+}
+
+html[data-jade]
+  .galaxy-layout
+  aside.layout-sidebar
+  .vben-menu.is-vertical:not(.is-collapse)
+  > .vben-sub-menu
+  > .vben-sub-menu-content
+  .vben-sub-menu-content__title {
+  font-size: calc(var(--font-size-sidebar-menu) * 1.22) !important;
+}
+
+html[data-jade] .galaxy-layout .local-favorites__title-icon {
+  line-height: 1;
+}
+
+html[data-jade] .galaxy-layout .layout-tabbar {
+  box-shadow: 0 0.2rem 0.5rem hsl(var(--jade-ink) / 6%);
+}
+
+html[data-jade] .galaxy-layout header.bg-header {
+  box-shadow: inset 0 -1px hsl(var(--border));
+}
+
+html[data-jade] .galaxy-layout .layout-tabbar .tabs-chrome__item.is-active {
+  color: hsl(var(--primary));
+  box-shadow: inset 0 -3px hsl(var(--primary));
+}
+
+html[data-jade]
+  .galaxy-layout
+  .layout-tabbar
+  .tabs-chrome__item.is-active
+  .tabs-chrome__background-content {
+  background: hsl(var(--primary) / 10%);
+}
+
+html[data-jade]
+  .galaxy-layout
+  .layout-tabbar
+  .tabs-chrome__item.is-active
+  .tab-item-main {
+  font-weight: 600;
+}
+
+html[data-jade] .vben-crud-page:has(> .jade-page-title) {
+  gap: 1.1rem;
+  padding: clamp(0.65rem, 1.45vw, 1.6rem);
+}
+
+html[data-jade] .jade-page-title {
+  display: flex;
+  flex: none;
+  gap: 0.8rem;
+  align-items: center;
+  margin: 0;
+  font-size: calc(var(--font-size-heading, 1.125rem) * 1.38);
+  font-weight: 650;
+  line-height: 1.35;
+  color: hsl(var(--foreground));
+}
+
+html[data-jade] .jade-page-title::before {
+  width: 0.375rem;
+  height: 1.1em;
+  content: '';
+  background: linear-gradient(
+    165deg,
+    hsl(var(--primary)),
+    hsl(var(--primary) / 70%)
+  );
+  border-radius: 0.125rem;
+}
+
+html[data-jade]
+  .galaxy-layout
+  .vben-crud-page
+  > .vben-crud-section:not(.vben-crud-section--fullscreen),
+html[data-jade] .ant-card {
+  background-color: var(--jade-paper);
+  border: 1px solid hsl(var(--primary) / 8%);
+  border-radius: 0.875rem;
+  box-shadow: var(--jade-shadow);
+}
+
+html[data-jade] .galaxy-layout .vben-crud-page > .vben-crud-search-section {
+  padding: 1.25rem 1.375rem;
+}
+
+html[data-jade]
+  .galaxy-layout
+  .vben-crud-page
+  > .vben-crud-list-section:not(.vben-crud-section--fullscreen) {
+  padding: 1.375rem;
+}
+
+html[data-jade] .vben-crud-list-toolbar {
+  margin-bottom: 1.125rem;
+}
+
+html[data-jade] .vben-crud-page .ant-table-thead > tr > th.ant-table-cell {
+  font-weight: 600;
+  color: hsl(var(--foreground));
+  background-color: var(--jade-header) !important;
+}
+
+html[data-jade]:not(.custom-table-row-hover)
+  .ant-table-tbody
+  > tr:not(.ant-table-row-selected)
+  > td.ant-table-cell-row-hover {
+  background-color: color-mix(
+    in srgb,
+    var(--jade-paper),
+    hsl(var(--primary)) 7%
+  );
+}
+
+html[data-jade] :is(.ant-modal-content, .ant-drawer-content) {
+  border-radius: var(--radius);
+  box-shadow: 0 1.5rem 4rem hsl(var(--jade-ink) / 18%);
+}
+
+html[data-jade]
+  .ant-btn-primary:not(
+    :disabled,
+    .ant-btn-dangerous,
+    .ant-btn-background-ghost,
+    .ant-btn-loading
+  ),
+html[data-jade] .ant-switch-checked:not(:disabled) {
+  background-image: var(--jade-button);
+  border-color: transparent;
+  box-shadow:
+    0 2px 4px hsl(var(--primary) / 14%),
+    inset 0 1px hsl(var(--jade-mint) / 32%);
+}
+
+html[data-jade] .ant-pagination .ant-pagination-item-active a {
+  color: hsl(var(--primary-foreground));
+}
+
+html[data-jade] .ant-pagination .ant-pagination-item-active {
+  background: hsl(var(--primary));
+}
+
+html[data-jade]
+  :is(
+    .ant-input,
+    .ant-select-selector,
+    .ant-input-affix-wrapper,
+    .ant-picker
+  ):focus-within:not([class*='status-']) {
+  outline: 0.18rem solid hsl(var(--primary) / 12%);
+}
+
+html.dark[data-jade] .ant-btn-link:not(:disabled, .ant-btn-dangerous),
+html.dark[data-jade] .tabs-chrome__item.is-active .tab-item-main {
+  color: hsl(var(--jade-mint));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html.interaction-motion-enabled[data-jade]
+    .ant-btn-primary:not(:disabled, .ant-btn-loading):hover {
+    filter: brightness(1.09);
+  }
+}
+
+@media (max-width: 768px), (max-height: 620px) {
+  html[data-jade] .galaxy-layout .vben-crud-page:has(> .jade-page-title) {
+    gap: 0.5rem;
+    padding: 0.5rem;
+  }
+
+  html[data-jade]
+    .galaxy-layout
+    .vben-crud-page
+    > .vben-crud-section:not(.vben-crud-section--fullscreen) {
+    padding: 0.75rem;
+  }
+
+  html[data-jade] .jade-page-title {
+    font-size: 1.15rem;
+  }
+}
+
+/* 用户手动改用浅色菜单底时同步切换文字，避免浅底白字。 */
+html[data-jade] .galaxy-layout aside.light.layout-sidebar {
+  --foreground: 183 32% 12%;
+  --jade-mint: 170 88% 24%;
+  --sidebar: 170 29% 95%;
+}

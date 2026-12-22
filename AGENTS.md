@@ -95,3 +95,5 @@
 [标准 CRUD 助手与权限扫描发布记录](docs/releases/20261221-crud-agent-permissions.md)
 
 - Galaxy 系统主题的[使用说明](packages/effects/layouts/docs/sidebar-interactions.md#galaxy-系统主题)和[集成指南](packages/@core/foundation/docs/聚合包使用与迁移指南.md#galaxy-主题集成)。
+
+- 墨韵青系统主题的[使用说明](packages/effects/layouts/docs/sidebar-interactions.md#墨韵青)与[偏好兼容指南](packages/@core/foundation/docs/聚合包使用与迁移指南.md#墨韵青偏好兼容)。

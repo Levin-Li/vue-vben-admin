@@ -15,6 +15,7 @@ import {
 } from '../shared/utils/design-length';
 import { resolveBackgroundColor } from './background-color';
 import { BUILT_IN_THEME_PRESETS } from './constants';
+import { JADE_PRESET } from './jade-theme';
 import { isGalaxyPreset } from './system-theme';
 
 /**
@@ -40,6 +41,7 @@ function updateCSSVariables(preferences: Preferences) {
   const theme = preferences?.theme ?? {};
 
   const { builtinType, mode, radius, systemPreset } = theme;
+  root.toggleAttribute('data-jade', systemPreset === JADE_PRESET);
   // 弹层挂载在 body 下，与布局共用标记；切回原主题时清除。
   if (isGalaxyPreset(systemPreset)) {
     if (!root.dataset.galaxy) {

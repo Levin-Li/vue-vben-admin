@@ -416,6 +416,8 @@ interface ThemePreferences {
   /** 主题布局标准迁移版本。 */
   layoutStandardVersion?: number;
   /** 当前系统主题与各主题上次应用的配置 */
+  /** 墨韵青配置升级标识。 */
+  jadeVersion?: 1;
   systemPreset: SystemThemePreset;
   systemSnapshots?: Partial<Record<SystemThemePreset, SystemThemeSnapshot>>;
   /** 是否开启动效 */
