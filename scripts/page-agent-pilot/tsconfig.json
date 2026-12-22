@@ -1,0 +1,7 @@
+{
+  "extends": "../../packages/business/admin-framework/tsconfig.json",
+  "compilerOptions": {
+    "types": ["vite/client"]
+  },
+  "include": ["*.ts", "*.vue"]
+}

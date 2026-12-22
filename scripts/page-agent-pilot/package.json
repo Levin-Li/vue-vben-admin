@@ -1,0 +1,9 @@
+{
+  "name": "@levin/page-agent-pilot",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@page-agent/core": "1.12.4",
+    "@page-agent/page-controller": "1.12.4"
+  }
+}
