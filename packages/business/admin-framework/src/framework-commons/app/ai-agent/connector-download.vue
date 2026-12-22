@@ -3,7 +3,7 @@ import { onBeforeUnmount, ref } from 'vue';
 
 import { IconifyIcon } from '@vben/runtime/icons';
 
-import { downloads, fetchConnector } from './connector-download';
+import { ConnectorDownloadError, downloads, fetchConnector } from './connector-download';
 
 const currentSite = window.location.origin;
 const dialog = ref<HTMLDialogElement>();
@@ -12,6 +12,8 @@ const feedback = ref('');
 let active: AbortController | undefined;
 function close() {
   active?.abort();
+  active = undefined;
+  loading.value = '';
   dialog.value?.close();
   feedback.value = '';
 }
@@ -22,11 +24,9 @@ async function download(file: string) {
   loading.value = file;
   const operation = new AbortController();
   active = operation;
+  const timeout = setTimeout(() => operation.abort(), 90_000);
   try {
-    const blob = await fetchConnector(
-      file,
-      AbortSignal.any([operation.signal, AbortSignal.timeout(90_000)]),
-    );
+    const blob = await fetchConnector(file,operation.signal);
     if (operation.signal.aborted) return;
     const link = document.createElement('a');
     const url = URL.createObjectURL(blob);
@@ -37,12 +37,19 @@ async function download(file: string) {
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
     feedback.value = '已开始下载。完成后打开文件，按提示操作。';
-  } catch {
-    if (!operation.signal.aborted)
-      feedback.value = '下载失败，未保存文件。请重试，或使用“复制连接说明”。';
+  } catch (error) {
+    if (active !== operation) return;
+    feedback.value = operation.signal.aborted
+      ? '下载超时，请检查网络后重试。'
+      : error instanceof ConnectorDownloadError
+        ? error.message
+        : '无法连接下载地址，请检查网络或站点配置。';
   } finally {
-    loading.value = '';
-    active = undefined;
+    clearTimeout(timeout);
+    if (active === operation) {
+      loading.value = '';
+      active = undefined;
+    }
   }
 }
 </script>

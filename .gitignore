@@ -63,3 +63,6 @@ vite.config.ts.*
 # 本机连接助手的二进制文件和临时验收目录
 /apps/bootstrap-app/public/connection-assistant/
 /.tmp/bridge-build/
+
+# 发布器暂存的 npm 压缩包按保留期管理，正式连接助手文件在框架包目录内。
+/npm-packages/.publish-tarballs/

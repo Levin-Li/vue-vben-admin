@@ -1,4 +1,5 @@
 import { prepareLibrary } from './scripts/agency-zh.mjs';
+import { checkAssets } from './scripts/connector-assets.mjs';
 import { syncExperts } from './scripts/experts.mjs';
 import { defineBuildConfig } from 'unbuild';
 
@@ -8,6 +9,7 @@ export default defineBuildConfig({
   clean: true,
   hooks: {
     'build:before': async (ctx) => {
+      checkAssets(ctx.options.rootDir + '/connection-assistant');
       syncExperts(ctx.options.rootDir);
       await prepareLibrary(ctx.options.rootDir, { production: true });
     },

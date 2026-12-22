@@ -1,5 +1,7 @@
 # 后台前端模块发布说明
 
+[连接助手随框架交付与短剧隔离验收](releases/20261222-connector-npm.md)
+
 [AI 助手、工作流与复杂报表发布记录](releases/20261221-ai-workflow-reports.md)
 
 

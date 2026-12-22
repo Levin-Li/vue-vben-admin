@@ -56,4 +56,4 @@ pnpm exec playwright test --config apps/bootstrap-app/platform-name.playwright.c
 
 ## 连接助手下载
 
-[固定目录、构建环境、签名和验收](../../tools/codex-connector/README.md#随管理端构建和下载)。通用包无需指定网站，部署时保留 `dist/connection-assistant/`。
+[固定目录、构建环境、签名和验收](../../tools/codex-connector/README.md#随管理端构建和下载)。通用包由框架 npm 包提供，无需指定网站或在 public 手工准备资源。本示例部署时保留 `dist/connection-assistant/`。

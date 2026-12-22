@@ -63,7 +63,7 @@
 pnpm build:connector
 ```
 
-也可在此目录运行 bash build.sh。产物写到 apps/bootstrap-app/public/connection-assistant，包含 Mac 通用压缩包、Windows x64 / ARM64 安装程序和 manifest.json。管理网页按同源文件名、字节数、SHA-256 校验。该校验不能替代发布者签名。下载物不纳入 Git，换机器后请先构建或放入经批准的同版产物再打包管理应用。未提供文件时网页会明确提示，并保留复制方式。脚本只做 Mac 本地临时签名，正式分发需要组织签名、公证和 Windows 签名，并在签名后重新生成校验值。
+也可在此目录运行 bash build.sh。产物写到 packages/business/admin-framework/connection-assistant，包含 Mac 通用压缩包、Windows x64 / ARM64 安装程序和 manifest.json。管理网页按同源文件名、字节数、SHA-256 校验。该校验不能替代发布者签名。通用文件和清单随框架纳入 Git。升级客户端时重新生成，核对平台、签名和清单后整套提交。未提供文件时网页会明确提示，并保留复制方式。脚本只做 Mac 本地临时签名，正式分发需要组织签名、公证和 Windows 签名，并在签名后重新生成校验值。
 
 在当前目录运行 go test -race ./... 和 go vet ./...。标准客户端检查另外使用 Node 与官方 openai npm 包，安装在独立测试目录并复制 testdata/openai-check.mjs 到该目录，设置 LEVIN_SDK_TEST 为复制后的脚本绝对路径。运行 go test -count=1 -run TestOfficialClient -v。默认使用测试数据；显式设置 LEVIN_LIVE_CODEX=yes 才会发起真实推理并使用个人账号额度。程序的 --check 参数只检查登录和模型目录，不运行窗口。
 
@@ -75,11 +75,9 @@ pnpm build:connector
 pnpm build:bootstrap-app
 ```
 
-安装包固定放在 `apps/bootstrap-app/public/connection-assistant/`。首次构建目录为空时，Mac 会自动执行上面的 Go 打包脚本。其他平台或需要正式签名时，先将经过审核、与当前助手版本匹配的全套文件放入该目录。脚本只核对清单标记和文件完整性，不能验证签名或判断源码版本。首次从旧版迁移或升级助手时，请重新准备整套产物。若自行构建，可执行 `pnpm build:connector`，它会覆盖旧包。
+通用安装包随 @levin/admin-framework 的 connection-assistant/ 目录发布。仅维护客户端时需要 Mac 和 Go。框架构建与 npm 发布前分别检查工作区和实际 tarball 的逐站配对标记、大小与 SHA-256，缺失或校验错误立即中止。Windows 及 Mac 的发布者签名、公证仍需发布方另行准备。
 
-构建检查清单中的 `pairing: "per-origin"` 标记以及三个文件的大小和 SHA-256，写入后再次检查 `apps/bootstrap-app/dist/connection-assistant/`。旧版绑定网站的清单、残缺的预置包、摘要错误或输出缺失都会中止构建。开发服务器不自动打包。
-
-部署时完整保留以下四个文件，放在前端部署基路径的 `connection-assistant/` 下。静态服务器应直接返回文件，缺失时返回 404，避免回退到首页。
+项目使用框架的下载组件后，Vite 自动收集以下资源，部署时保留构建输出的完整目录。普通业务项目可使用哈希文件名，示例管理端保留部署基路径下的 connection-assistant/ 入口。禁止回退到首页冒充安装包。
 
 - `manifest.json`
 - `LevinConnector-macOS.zip`
@@ -87,3 +85,5 @@ pnpm build:bootstrap-app
 - `LevinConnector-Windows-arm64.exe`
 
 验收时打开同站点的清单，确认返回 JSON 且 pairing 为 per-origin。在“AI 助手 → 本机 Codex → 下载连接助手”分别下载三种文件，核对大小和摘要。下载不会授予网页连接权限，仍需人工核对配对数字。
+
+部署前可对隔离静态服务执行 `node scripts/check-connector-downloads.mjs <dist目录> <站点基地址>`，上线后对实际站点重复执行。请从管理前端源码仓库根运行，可直接传入业务项目构建目录及含部署子路径的地址。命令识别固定文件名与默认 Vite 哈希文件名，依次下载并逐字节对比本次构建，再核对 SHA-256。资源缺失、返回网页、重定向、重复版本或文件不一致均以非零状态退出。

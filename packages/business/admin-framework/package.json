@@ -1,6 +1,6 @@
 {
   "name": "@levin/admin-framework",
-  "version": "6.1.6",
+  "version": "6.1.7",
   "description": "Common admin application framework contracts for Levin frontend modules.",
   "license": "MIT",
   "type": "module",
@@ -14,6 +14,7 @@
     "levin-check-route-transition": "./scripts/check-route-transition-guard.mjs"
   },
   "files": [
+    "connection-assistant",
     "AGENTS.md",
     "docs",
     "dist",

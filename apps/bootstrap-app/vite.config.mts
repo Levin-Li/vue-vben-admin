@@ -5,7 +5,7 @@ import { defineConfig } from '@vben/vite-config';
 
 import { prepareLibrary } from '../../packages/business/admin-framework/scripts/agency-zh.mjs';
 import { syncExperts } from '../../packages/business/admin-framework/scripts/experts.mjs';
-import { connectorAssets } from './connector-assets';
+import { assetFileNames, connectorAssets } from './connector-assets';
 
 export default defineConfig(async (env) => {
   const framework = fileURLToPath(
@@ -40,6 +40,7 @@ export default defineConfig(async (env) => {
       },
       build: {
         target: 'esnext',
+        rollupOptions: {output:{assetFileNames}},
       },
       plugins: [
         connectorAssets(),

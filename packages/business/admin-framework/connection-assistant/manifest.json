@@ -1,0 +1,17 @@
+{
+  "pairing": "per-origin",
+  "files": {
+    "LevinConnector-Windows-amd64.exe": {
+      "size": 7488512,
+      "sha256": "66bf85e0203ba470a6c5d061c5d9a1fa0ca8da30f2ac35dd32d0031ef3795ccb"
+    },
+    "LevinConnector-Windows-arm64.exe": {
+      "size": 6788096,
+      "sha256": "efc0614a33ff0887682ceed4ba19801ea578b9dd857360fb2ced35d5e49b41c7"
+    },
+    "LevinConnector-macOS.zip": {
+      "size": 5848488,
+      "sha256": "8542633dbf61c68e8d2d174d7b1b2742c81938fc5cd692c70e0487b18d37ea50"
+    }
+  }
+}

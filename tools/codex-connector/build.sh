@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 umask 022
-out="$PWD/../../apps/bootstrap-app/public/connection-assistant"
+out="$PWD/../../packages/business/admin-framework/connection-assistant"
 mkdir -p "$out" build
 work=$(mktemp -d "$PWD/build/pack.XXXXXXXX")
 trap 'rm -r -- "$work"' EXIT
@@ -17,7 +17,7 @@ done
 lipo -create "$work/mac-arm64" "$work/mac-amd64" -output "$app/Contents/MacOS/connector"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
-ditto -c -k --keepParent "$app" "$work/LevinConnector-macOS.zip"
+COPYFILE_DISABLE=1 ditto -c -k --norsrc --keepParent "$app" "$work/LevinConnector-macOS.zip"
 for arch in amd64 arm64;do
  GOOS=windows GOARCH=$arch CGO_ENABLED=0 go build -p 4 -buildvcs=false -trimpath -ldflags="$flags -H=windowsgui" -o "$work/LevinConnector-Windows-$arch.exe" .
 done

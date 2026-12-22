@@ -33,6 +33,7 @@ it('只接受清单内匹配大小、摘要的安装包，拒绝错误页面和�
   const signal = new AbortController().signal;
   const manifest = () =>
     Response.json({
+      pairing: 'per-origin',
       files: {
         [file]: {
           size: 3,
@@ -55,5 +56,28 @@ it('只接受清单内匹配大小、摘要的安装包，拒绝错误页面和�
   const blob = await fetchConnector(file, signal);
   expect(blob.size).toBe(3);
   await expect(fetchConnector(file, signal)).rejects.toThrow('校验失败');
-  await expect(fetchConnector(file, signal)).rejects.toThrow('不可用');
+  await expect(fetchConnector(file, signal)).rejects.toThrow('网页');
+});
+
+it('识别下游站点首页回退、文件缺失及旧版清单', async () => {
+  const file = downloads[0].file;
+  const signal = new AbortController().signal;
+  const mocked = vi
+    .fn()
+    .mockResolvedValueOnce(
+      new Response('<html>', { headers: { 'Content-Type': 'text/html' } }),
+    )
+    .mockResolvedValueOnce(new Response('', { status: 404 }))
+    .mockResolvedValueOnce(
+      Response.json({
+        pairing: 'per-origin',
+        origin: 'https://old.invalid',
+        files: {},
+      }),
+    );
+  vi.stubGlobal('fetch', mocked);
+  await expect(fetchConnector(file, signal)).rejects.toThrow('网页');
+  await expect(fetchConnector(file, signal)).rejects.toThrow('404');
+  await expect(fetchConnector(file, signal)).rejects.toThrow('清单');
+  expect(mocked).toHaveBeenCalledTimes(3);
 });
