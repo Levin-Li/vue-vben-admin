@@ -63,6 +63,10 @@ function getUserIdentity() {
 
 function resetRuntimeState() {
   initializationVersion += 1;
+  contextRefreshVersion += 1;
+  stopOrgChangeListener?.();
+  stopOrgChangeListener = undefined;
+  for (const dispose of headerDisposers.splice(0)) dispose();
   runtimeState.enabled = false;
   runtimeState.loading = false;
   runtimeState.valueContent = undefined;
@@ -70,11 +74,9 @@ function resetRuntimeState() {
 }
 
 async function loadRuntimeSetting(userId: string) {
-  const version = ++initializationVersion;
+  resetRuntimeState();
+  const version = initializationVersion;
   runtimeState.loading = true;
-  runtimeState.enabled = false;
-  runtimeState.valueContent = undefined;
-  setGlobalUserOrgContextEnabled(false);
 
   try {
     const setting = await resolveUiSettingRuntime(
@@ -88,20 +90,19 @@ async function loadRuntimeSetting(userId: string) {
       return;
     }
 
-    runtimeState.valueContent = isNonEmptyRecord(valueContent)
-      ? valueContent
-      : undefined;
-    runtimeState.enabled = runtimeState.valueContent !== undefined;
-    setGlobalUserOrgContextEnabled(runtimeState.enabled);
+    // 总开关优先于个人偏好，关闭时不注册入口或组织变化监听。
+    if (!isNonEmptyRecord(valueContent) || valueContent.enabled === false) return;
+    runtimeState.valueContent = valueContent;
+    runtimeState.enabled = true;
+    setGlobalUserOrgContextEnabled(true);
+    mountSelector();
   } catch (error) {
     if (version !== initializationVersion) {
       return;
     }
 
     console.warn('加载全局组织与用户选择器配置失败', error);
-    runtimeState.enabled = false;
-    runtimeState.valueContent = undefined;
-    setGlobalUserOrgContextEnabled(false);
+    resetRuntimeState();
   } finally {
     if (version === initializationVersion) {
       runtimeState.loading = false;
@@ -109,8 +110,7 @@ async function loadRuntimeSetting(userId: string) {
   }
 }
 
-export function registerGlobalOrgSelectorRuntime() {
-  for (const dispose of headerDisposers.splice(0)) dispose();
+function mountSelector() {
   // 桌面保留中间长选择器，手机改用右侧紧凑入口，避免中间区域被挤出视口。
   headerDisposers = [
     addLayoutHeaderExtensionAreaItem('center', {
@@ -128,6 +128,12 @@ export function registerGlobalOrgSelectorRuntime() {
     }),
   ];
 
+  stopOrgChangeListener = onGlobalUserOrgContextChange(() => {
+    void refreshMenusAndActivePage();
+  });
+}
+
+export function registerGlobalOrgSelectorRuntime() {
   stopUserWatcher?.();
   stopUserWatcher = watch(
     getUserIdentity,
@@ -142,21 +148,13 @@ export function registerGlobalOrgSelectorRuntime() {
     { flush: 'sync', immediate: true },
   );
 
-  stopOrgChangeListener?.();
-  stopOrgChangeListener = onGlobalUserOrgContextChange(() => {
-    void refreshMenusAndActivePage();
-  });
-
   const stopDomainChangeListener = onGlobalDomainContextChange(() => {
     void refreshMenusAndActivePage();
   });
 
   return () => {
-    for (const dispose of headerDisposers.splice(0)) dispose();
     stopUserWatcher?.();
     stopUserWatcher = undefined;
-    stopOrgChangeListener?.();
-    stopOrgChangeListener = undefined;
     stopDomainChangeListener();
     resetRuntimeState();
   };

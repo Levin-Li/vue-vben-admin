@@ -87,6 +87,8 @@ const maxSelectCount = computed(() => {
 
 const selectorConfig = computed<Record<string, any>>(() => ({
   ...globalOrgSelectorRuntimeState.valueContent,
+  // 仅由新配置控制底层组件的交互，覆盖历史 JSON 中的同名组件属性。
+  disabled: globalOrgSelectorRuntimeState.valueContent?.disableUserSelection === true,
   // 平台用户默认允许三类节点；非平台用户不产生跨租户根节点。
   selectableTypes:
     globalOrgSelectorRuntimeState.valueContent?.selectableTypes ||
@@ -204,6 +206,7 @@ function handleSelectedRecords(records: UserOrgSelectorRecord[]) {
     class="border-border bg-card text-foreground flex size-9 shrink-0 items-center justify-center rounded-md border"
     data-testid="mobile-global-user-org-trigger"
     type="button"
+    :disabled="selectorConfig.disabled"
     @click="mobileSelectorOpen = true"
   >
     <IconifyIcon class="size-5" icon="lucide:users-round" />

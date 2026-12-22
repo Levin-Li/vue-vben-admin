@@ -3,6 +3,7 @@ import { defineComponent, h, ref } from 'vue';
 
 import { describe, expect, it, vi } from 'vitest';
 
+import { globalOrgSelectorRuntimeState } from '../global-org-selector-runtime';
 import GlobalOrgSelector from '../global-org-selector.vue';
 
 vi.mock('@vben/runtime/stores', () => ({
@@ -53,6 +54,23 @@ vi.mock('../global-org-selector-runtime', () => ({
 }));
 
 describe('global org selector', () => {
+  it('禁止手动选择时手机入口不可操作', async () => {
+    globalOrgSelectorRuntimeState.valueContent = { disableUserSelection: true };
+    const wrapper = mount(GlobalOrgSelector, {
+      props: { mobileOnly: true },
+      global: { stubs: { IconifyIcon: true } },
+    });
+    try {
+      const trigger = wrapper.get('button');
+      expect(trigger.attributes('disabled')).toBeDefined();
+      await trigger.trigger('click');
+      expect(wrapper.findComponent({ name: 'UserOrgSelector' }).exists()).toBe(false);
+    } finally {
+      wrapper.unmount();
+      globalOrgSelectorRuntimeState.valueContent = {};
+    }
+  });
+
   it('offers a mobile trigger that opens a usable selector panel', async () => {
     const wrapper = mount(GlobalOrgSelector, {
       props: { mobileOnly: true },

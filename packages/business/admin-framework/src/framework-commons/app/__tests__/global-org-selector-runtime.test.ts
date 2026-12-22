@@ -11,6 +11,8 @@ import {
 import {
   applyCurrentGlobalUserOrgContextToParams,
   getCurrentGlobalOrgId,
+  onGlobalUserOrgContextChange,
+  isGlobalUserOrgContextEnabled,
   setCurrentGlobalOrgId,
 } from '../global-org-context-state';
 import {
@@ -55,6 +57,42 @@ describe('全局选择器配置生命周期', () => {
   });
   afterEach(() => {
     dispose?.();
+  });
+
+  it('总开关关闭时不注册入口，迟到的选择也不能生效', async () => {
+    mocks.resolve.mockResolvedValue({ valueContent: { enabled: false, multiple: true } });
+    dispose = registerGlobalOrgSelectorRuntime();
+    await flushPromises();
+    expect(mocks.addHeader).not.toHaveBeenCalled();
+    expect(isGlobalUserOrgContextEnabled()).toBe(false);
+    expect(setCurrentGlobalOrgId('late')).toBe(false);
+    expect(getCurrentGlobalOrgId()).toBeUndefined();
+  });
+
+  it('关闭时注销两个入口并静默清空，重新开启不恢复旧选择', async () => {
+    mocks.resolve.mockResolvedValueOnce(enabled)
+      .mockResolvedValueOnce({ valueContent: { enabled: false } })
+      .mockResolvedValueOnce(enabled);
+    dispose = registerGlobalOrgSelectorRuntime();
+    await flushPromises();
+    setCurrentGlobalOrgId('old');
+    const listener = vi.fn();
+    const stop = onGlobalUserOrgContextChange(listener);
+    try {
+      mocks.user.id = 'user-b';
+      await flushPromises();
+      expect(mocks.addHeader).toHaveBeenCalledTimes(2);
+      for (const result of mocks.addHeader.mock.results) {
+        expect(result.value).toHaveBeenCalledOnce();
+      }
+      expect(listener).not.toHaveBeenCalled();
+      mocks.user.id = 'user-c';
+      await flushPromises();
+      expect(state.enabled).toBe(true);
+      expect(getCurrentGlobalOrgId()).toBeUndefined();
+    } finally {
+      stop();
+    }
   });
 
   it('界面偏好关闭时立即清除范围并丢弃迟到配置，重新开启后恢复', async () => {

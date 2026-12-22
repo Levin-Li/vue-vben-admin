@@ -37,7 +37,10 @@ let contextEnabled = false;
 export function setGlobalUserOrgContextEnabled(enabled: boolean) {
   contextEnabled = enabled;
   if (!enabled) {
-    setCurrentGlobalUserOrgRecord(undefined);
+    // 关闭集成时静默清空，避免触发菜单刷新和业务监听。
+    selectedRecordRef.value = undefined;
+    if (selectedRecordsRef.value.length) selectedRecordsRef.value = [];
+    multipleRef.value = false;
   }
 }
 
@@ -196,6 +199,7 @@ export function setCurrentGlobalUserOrgRecords(
   value: unknown,
   multiple = false,
 ) {
+  if (!contextEnabled) return false;
   const source = Array.isArray(value) ? value : [value];
   const records = source
     .map((item) => normalizeSelectedRecord(item))

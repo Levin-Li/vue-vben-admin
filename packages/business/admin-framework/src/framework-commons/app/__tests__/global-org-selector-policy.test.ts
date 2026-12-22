@@ -20,6 +20,7 @@ vi.mock('../../shared/user-org-selector.vue', () => ({
     name: 'UserOrgSelector',
     props: [
       'allowClear',
+      'disabled',
       'maxSelectCount',
       'selectableTypes',
       'multiple',
@@ -58,6 +59,19 @@ describe('global org selector policy', () => {
     state.user = {};
     setCurrentGlobalUserOrgRecords.mockReset();
   });
+  it.each([true, false])('仅由新字段决定手动操作限制 %s', (locked) => {
+    state.runtime.valueContent = { disabled: !locked, disableUserSelection: locked };
+    const wrapper = mount(GlobalOrgSelector);
+    const selector = wrapper.getComponent({ name: 'UserOrgSelector' });
+    expect(selector.props('disabled')).toBe(locked);
+  });
+
+  it('忽略旧 disabled 配置', () => {
+    state.runtime.valueContent = { disabled: true };
+    const wrapper = mount(GlobalOrgSelector);
+    expect(wrapper.getComponent({ name: 'UserOrgSelector' }).props('disabled')).toBe(false);
+  });
+
   it('服务端关闭时不挂载底层选择器', () => {
     state.runtime.enabled = false;
     const wrapper = mount(GlobalOrgSelector);
