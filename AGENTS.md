@@ -93,3 +93,5 @@
 [复杂报表双向配置发布记录](docs/releases/20261221-report-e2e.md)
 
 [标准 CRUD 助手与权限扫描发布记录](docs/releases/20261221-crud-agent-permissions.md)
+
+- [Page Agent 独立对照试验](scripts/page-agent-pilot/README.md)
