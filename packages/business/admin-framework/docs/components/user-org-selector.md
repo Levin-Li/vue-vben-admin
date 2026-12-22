@@ -249,6 +249,8 @@ const userLoadApi = async ({ org, orgId, userTypes }) => {
 
 平台用户操作声明了 `tenantId` 的 CRUD 表单时，组织和用户字段依照所选租户加载，未选租户时不可选择；切换租户会清除组织、用户及声明 `tenantDependent: true` 的关联字段，并使旧候选请求失效。授权组织使用 `authorizedOrgListByTenant`；用户候选使用受控 `User/selectorCandidates` 接口，服务端校验资源权限、租户、授权组织、领域和密级，输出仅含用户 ID 与名称；用户回显也使用目标租户授权组织范围。需要按租户获取自定义候选的字段提供 `tenantLoadOptions(tenantId, keyword)`，组织候选须包含 `tenantId`；普通关联候选加载器须自行核验租户归属与授权。
 
+普通下拉字段配置 `tenantDependent: true` 和 `allowWithoutTenant: true` 后，未选择租户时使用 `loadOptions(keyword)`，已选时使用 `tenantLoadOptions(tenantId, keyword)`。两个加载器都应遵循当前用户的数据权限。以租户站点的完整域名为例，切换租户应清空旧值，重新打开下拉时只列出新租户的域名。清空租户后请求应省略 `tenantId`。
+
 查询面板由页面按真实列表查询对象声明租户与组织字段。平台用户选定查询租户后，组织树只列该租户内已授权的组织；切换租户会清除旧组织条件，未选租户时沿用当前授权组织候选。`orgIdList` 等多选查询字段须与接口真实参数类型一致；前端候选过滤不能替代服务端对最终查询组织范围的校验。查询状态与新增、编辑表单状态相互独立。
 
 搜索只覆盖已展开并加载的组织用户，不支持跨组织远程搜索。需要跨组织远程搜索的业务应保留专门实现，直到选择器提供相应能力。

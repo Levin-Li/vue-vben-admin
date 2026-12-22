@@ -51,6 +51,7 @@ export interface DomainRecord {
   name?: string;
   neverExpires?: boolean;
   providerName?: string;
+  tenantId?: string;
 }
 
 export interface DomainVendor {
