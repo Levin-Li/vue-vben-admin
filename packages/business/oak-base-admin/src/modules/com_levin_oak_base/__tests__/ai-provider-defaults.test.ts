@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { it, vi, expect } from 'vitest';
 import { AutoComplete, Select } from 'ant-design-vue';
+import { configuredModels } from '../api/ai-browser-agent-service';
 import ModelConfiguration from '../components/ai-model-configuration.vue';
 const api = vi.hoisted(() => ({
   list: vi.fn(),
@@ -195,4 +196,43 @@ it('密钥保护未配置时保留输入并仅展示安全提示', async () => {
   await flushPromises();
   expect(w.text()).not.toContain('sensitive-detail');
   w.unmount();
+});
+
+it('重新编辑自动名称时跟随模型 ID，自定义名称和默认行保持正确', async () => {
+  const account = {
+    ...first,
+    models: { 自定义: 'first-id', 'old-id': 'old-id' },
+    defaultModel: 'old-id',
+  };
+  api.list.mockResolvedValueOnce({ ...data, settings: [account] });
+  api.change.mockResolvedValueOnce({ ...data, saved: account });
+  const w = mount(ModelConfiguration);
+  await flushPromises();
+  const edits = w.findAllComponents(AutoComplete);
+  edits[0]!.vm.$emit('update:value', 'changed-id');
+  edits[1]!.vm.$emit('update:value', 'new-id');
+  await w.get('form').trigger('submit');
+  await flushPromises();
+  expect(api.change.mock.lastCall?.[2]).toMatchObject({
+    models: { 自定义: 'changed-id', 'new-id': 'new-id' },
+    defaultModel: 'new-id',
+  });
+  w.unmount();
+});
+
+it('自动目录失败不覆盖保存结果', async () => {
+  vi.useFakeTimers();
+  const w = await setup();
+  try {
+    vi.mocked(configuredModels).mockRejectedValueOnce(new Error('offline'));
+    api.change.mockResolvedValueOnce({ ...data, saved: second });
+    await w.get('form').trigger('submit');
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(800);
+    expect(configuredModels).toHaveBeenCalled();
+    expect(w.text()).toContain('配置已保存');
+  } finally {
+    w.unmount();
+    vi.useRealTimers();
+  }
 });

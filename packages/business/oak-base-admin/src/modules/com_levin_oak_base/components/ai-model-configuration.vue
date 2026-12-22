@@ -131,7 +131,8 @@ function open(item?: Account) {
   scope.value = item?.scope ?? 'PERSONAL';
   touched.value = false;
   const rows = Object.entries(item?.models ?? {}).map(([alias, id]) => ({
-    alias,
+    // 存储时空名称使用 ID，重新编辑时恢复自动跟随，避免切换后仍显示旧 ID。
+    alias: alias === id ? '' : alias,
     id,
   }));
   form.value = item
@@ -146,7 +147,7 @@ function open(item?: Account) {
         rows,
         index: Math.max(
           0,
-          rows.findIndex((row) => row.alias === item.defaultModel),
+          rows.findIndex((row) => (row.alias || row.id) === item.defaultModel),
         ),
       }
     : { ...blank(), makeDefault: !groupDefault.value };
@@ -301,7 +302,7 @@ watch(
         )
           first.id = model;
       } catch {
-        if (!request.signal.aborted && !busy.value)
+        if (!request.signal.aborted && !busy.value && !message.value)
           message.value = '未能获取模型目录，可手动填写或重新获取。';
       }
     }, 750);
