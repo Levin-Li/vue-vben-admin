@@ -1,3 +1,4 @@
+import { expertTurn } from './experts';
 import { viewSteps } from './view-request';
 import { captureView, pageTools, type Navigation } from './page';
 import { registerHistory, type HistoryTransport } from './history';
@@ -16,6 +17,7 @@ import {
 
 export interface AgentQuestion {title:string;options:string[]}
 export interface AgentMessage {
+  expertId?: string;
   time?:string;
   questions?:AgentQuestion[];
   action?: PendingAgentWrite['resultAction'];
@@ -304,6 +306,10 @@ export async function runAgentTurn(
   const discoveryHint = offered.has('com.levin.oak.base.generatedApi.search')
     ? '今天是'+localToday+'。查询优先专用技能；没有合适技能时先用 com.levin.oak.base.generatedApi.search，query 只填业务关键词，再用 generatedApi.read 完整ID和搜索返回的 service、method、data（JSON字符串）。按天用本地期初期末 YYYY-MM-DD HH:mm:ss，优先 stat 或列表 total，不能把本页行数当总数。权限不足时停止，不改走其他通道。'
     : '';
+  const expert = expertTurn(
+    views || control.image || control.answering ? '' : operationalText.trim(),
+    history.findLast(item => item.role === 'Assistant')?.expertId,
+  );
   const conversation = [
     {
       role: 'System',
@@ -321,6 +327,9 @@ export async function runAgentTurn(
       : []),
     ...recentMessages(history),
   ];
+  const baseInstructions = conversation[0]!.content;
+  let expertList: { role: string; content: string } | undefined;
+  let expertStarted = false;
   const calls = new Set<string>();
   const configurationReads = new Set<string>();
   const sources: string[] = [];
@@ -340,6 +349,7 @@ export async function runAgentTurn(
     return {
       message: {
         role: 'Assistant',
+        ...(expert.id ? { expertId: expert.id } : {}),
         content: content.slice(0, MAX_MESSAGE_LENGTH),
         source: sources.length > 0 ? sources.join('；') : undefined,
       },
@@ -363,7 +373,17 @@ export async function runAgentTurn(
         abort?.throwIfAborted();
         await control.checkpoint?.(abort);
         abort?.throwIfAborted();
-        progress(`正在分析与规划（${step}/${stepLimit}）…`);
+        if (!expertStarted) {
+          expertStarted = true;
+          const guide = await expert.start(progress);
+          abort?.throwIfAborted();
+          if (guide) {
+            await control.checkpoint?.(abort);
+            abort?.throwIfAborted();
+            conversation[0]!.content += '\n' + guide;
+          }
+        }
+        progress(expert.name ? `正在使用${expert.name}的工作方法…` : `正在分析与规划（${step}/${stepLimit}）…`);
         const exhausted = step === stepLimit;
         const proposal = await chat(
           exhausted
@@ -399,6 +419,22 @@ export async function runAgentTurn(
           );
         } catch {
           /* 普通文本交由下方处理。 */
+        }
+        if (discovery?.type === 'skill_call' && typeof discovery.skill === 'string' &&
+            ['expert.search', 'expert.load'].includes(discovery.skill)) {
+          // 内部指引只在规划前段可用，不能进入真实数据来源、授权或操作链。
+          const note = exhausted || wrote || pageUsed || calls.size || corrected
+            ? false : await expert.invoke(discovery, progress);
+          abort?.throwIfAborted();
+          if (!note) return finish('未加载该专家。请核对任务目标和范围。');
+          step += 1;
+          // 选择结束后不再重复发送检索提示和候选描述。
+          if (expertList) expertList.content = '已完成本轮专家检索。';
+          if (discovery.skill === 'expert.load') conversation[0]!.content = baseInstructions;
+          const reply = { role: 'System', content: note };
+          if (discovery.skill === 'expert.search') expertList = reply;
+          conversation.push({ role: 'Assistant', content: proposal }, reply);
+          continue;
         }
         if(discovery?.type==='page_view'){
           if(!views || !checkView || calls.size || wrote || pageUsed || corrected || exhausted ||
@@ -650,6 +686,7 @@ export async function runAgentTurn(
             return {
               message: {
                 role: 'Assistant',
+                ...(expert.id ? { expertId: expert.id } : {}),
                 content: `${pendingWrite.description}\n如要执行，请输入“确认”；输入“取消”放弃。`,
                 source: pendingWrite.source,
               },

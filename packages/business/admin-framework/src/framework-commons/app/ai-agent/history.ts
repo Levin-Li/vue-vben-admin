@@ -47,8 +47,9 @@ export function snapshotSession(session: Session): Session {
       : undefined,
     title: redact(session.title).slice(0, 64),
     pinned: session.pinned,
-    messages: session.messages.slice(-100).map(({ role, content, time }) => ({
+    messages: session.messages.slice(-100).map(({ role, content, time, expertId }) => ({
       role,
+      ...(role === 'Assistant' && expertId && /^[a-z][a-z0-9-]{1,63}$/.test(expertId) ? { expertId } : {}),
       ...(time && /^\d{2}:\d{2}$/.test(time) ? { time } : {}),
       content:
         role === 'Assistant' && content.includes('如要执行，请输入“确认”')

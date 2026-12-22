@@ -67,6 +67,7 @@ export function registerAdminAgentSkills(
     new Set(skills.map((skill) => skill.id)).size !== skills.length ||
     skills.some(
       (skill) =>
+        ['expert.search', 'expert.load'].includes(skill.id) ||
         !skill.id.startsWith(`${moduleId}.`) ||
         !skill.inputSchema ||
         !Array.isArray(skill.inputSchema.required) ||

@@ -1,10 +1,14 @@
+import { syncExperts } from './scripts/experts.mjs';
 import { defineBuildConfig } from 'unbuild';
 
 import { convertPackageStyles } from '../../../scripts/build-design-rem.mjs';
 
 export default defineBuildConfig({
   clean: true,
-  hooks: { 'build:done': convertPackageStyles },
+  hooks: {
+    'build:before': (ctx) => syncExperts(ctx.options.rootDir),
+    'build:done': convertPackageStyles,
+  },
   declaration: true,
   entries: [
     {
