@@ -49,7 +49,7 @@ function ask(
     }, 250);
     const dialog = Modal.confirm({
       title,
-      zIndex: 2000,
+      zIndex: 2200,
       width: 'min(38rem, 94vw)',
       maskClosable: false,
       okText: deleting ? '确认删除' : '仅确认本次任务',

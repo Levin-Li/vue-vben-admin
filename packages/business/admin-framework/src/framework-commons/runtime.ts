@@ -1,3 +1,4 @@
+import { denyUnknownRequest, dispatchRequest } from './page-action-scope';
 import type { WorkflowMessageActionTarget } from './shared/user-message-target';
 
 export interface AdminRequestClient {
@@ -117,21 +118,28 @@ export function getAdminUserSecurityService() {
 // 通用传输不查询字段策略；页面读取会话快照，实际请求由服务端执行授权。
 export const requestClient: AdminRequestClient = {
   async delete(url, config) {
+    denyUnknownRequest();
     return getAdminRequestClient().delete(url, config);
   },
   async get(url, config) {
+    denyUnknownRequest();
     return getAdminRequestClient().get(url, config);
   },
   async post(url, data, config) {
+    denyUnknownRequest();
     return getAdminRequestClient().post(url, data, config);
   },
   async put(url, data, config) {
+    denyUnknownRequest();
     return getAdminRequestClient().put(url, data, config);
   },
   async request(urlOrConfig, config) {
-    return getAdminRequestClient().request(urlOrConfig, config);
+    return dispatchRequest(config, () =>
+      getAdminRequestClient().request(urlOrConfig, config),
+    );
   },
   async upload(url, data, config) {
+    denyUnknownRequest();
     const upload = getAdminRequestClient().upload;
     if (!upload) {
       throw new Error('The host requestClient does not support upload().');

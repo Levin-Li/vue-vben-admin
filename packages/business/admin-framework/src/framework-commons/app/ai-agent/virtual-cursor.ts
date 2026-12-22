@@ -1,6 +1,11 @@
 // 只有业务页面持有控件引用。模型不能指定选择器、坐标、路由或任意事件。
 type CursorStep =
-  | { action: 'view'; target: HTMLElement; guard: () => Promise<void> }
+  | {
+      action: 'view';
+      target: HTMLElement;
+      guard: () => Promise<void>;
+      perform: () => Promise<void>;
+    }
   | { action: 'click'; target: HTMLButtonElement }
   | { action: 'expand'; target: HTMLInputElement }
   | { action: 'input'; target: HTMLInputElement; value: string };
@@ -54,7 +59,7 @@ export async function runVirtualCursor(
         await move(step.target);
         await step.guard();
         check();
-        step.target.click();
+        await step.perform();
         continue;
       }
       if (step.action === 'click') {

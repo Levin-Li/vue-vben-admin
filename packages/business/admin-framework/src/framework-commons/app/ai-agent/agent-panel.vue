@@ -64,7 +64,7 @@ const effortNames: Record<string, string> = {
   max: '最深入',
 };
 const reportSteps: Record<string, string> = {
-  'page.view': '操作当前页面视图',
+  'page.view': '操作当前页面',
   'com.levin.oak.base.report.catalog': '查看报表可用数据',
   'com.levin.oak.base.report.find': '查找报表',
   'com.levin.oak.base.report.create': '创建报表',
@@ -83,7 +83,7 @@ const assistance = computed(() => {
     : '当前页面暂不支持';
 });
 const help =
-  '开启后，优先使用业务技能。缺少相应技能时，可在当前授权页切换指定页签、展开或收起内容。保存和批量操作仅按本次清单授权，删除需再次确认。请在原页面核对，最多 20 条。部分可见数据可能发送给所选模型服务商，不会录屏或截图。';
+  '开启后优先使用业务技能。缺少技能时，可在授权页操作查询、翻页、详情、树、页签和普通输入控件。保存和批量操作仅按本次清单授权，删除需再次确认。请在原页面核对，最多 20 条。部分可见数据可能发送给所选模型服务商，不会录屏或截图。';
 const settingsOpen = ref(false);
 const configurationComponent = getAgentConfigurationComponent();
 const draft = ref('');
@@ -973,7 +973,7 @@ async function send(answering = false) {
     <section
       v-else
       class="agent-panel"
-      :class="{ docked, detached: !!popupBody }"
+      :class="{ docked, detached: !!popupBody, 'page-sharing': shared }"
       aria-label="AI助手"
       @keydown.esc="closePanels"
     >
@@ -2018,6 +2018,7 @@ async function send(answering = false) {
   border-radius: 0;
   box-shadow: none;
 }
+.agent-panel.docked.page-sharing { z-index: 2100; }
 .agent-panel.docked {
   position: fixed;
   z-index: 1100;

@@ -45,14 +45,14 @@ function current(path: string) {
   const active = pages.get(path)?.filter((p) => p.active());
   return active?.length === 1 ? active[0] : undefined;
 }
-function directory(nav: Navigation) {
+function directory(nav: Navigation, includeViews=false) {
   const entries = new Map<string, string>();
   function visit(menus: Menu[]) {
     for (const menu of menus) {
       if (menu.show === false || menu.disabled) continue;
       const path = menu.path;
       if (/^\/(?!\/)[^?#\\]+$/.test(path)) {
-        const route = nav.resolve?.(path);
+        const route = nav.resolve?.(path) ?? (includeViews?nav.resolveView?.(path):undefined);
         const canonical = route?.path || path;
         const page = current(canonical);
         const title =
@@ -126,7 +126,7 @@ export function pageTools(
 ) {
   const nav = navigate();
   if (!nav) return;
-  const entries = directory(nav);
+  const entries = directory(nav,true);
   if (!entries.size) return;
   let path = nav.path;
   let page = current(path);
@@ -197,7 +197,7 @@ export function pageTools(
       const now = navigate();
       if (!now || now.path !== path || !intents[action].test(request))
         throw new Error('请明确指定页面和操作');
-      const live = directory(now);
+      const live = directory(now,true);
       const target = String(args.target || '');
       if (action === 'search')
         return {
@@ -221,13 +221,18 @@ export function pageTools(
             )
           )
             throw new Error('请先处理未关闭的表单');
+          const verify = now.captureSessionGuard?.();
+          await verify?.();
+          const fresh=navigate();
+          if(!fresh||fresh.path!==path||directory(fresh,true).get(dest)!==target)throw new Error('菜单授权已变化');
           await now.open(dest);
+          await verify?.();
         }
         path = dest;
         await nextTick();
         for (let i = 0; i < 100; i++) {
           const active = navigate();
-          if (!active || active.path !== path || !directory(active).has(path))
+          if (!active || active.path !== path || !directory(active,true).has(path))
             throw new Error('页面已切换或授权已失效');
           page = current(path);
           if (page && page.ready?.() !== false) break;
@@ -308,6 +313,7 @@ export function pageTools(
   }
   return {
     skill,
+    standardPage: !!pages.get(path)?.some(item=>item.active()),
     commit,
     confirmWrite,
     context: {

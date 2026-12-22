@@ -1,4 +1,9 @@
-import { getServiceMeta } from './api-authorize';
+import { markPageRead, withinPageAction } from './page-action-scope';
+import {
+  getResAuthorizeMeta,
+  getServiceMeta,
+  hasResAuthorizeMeta,
+} from './api-authorize';
 import { requestClient } from './runtime';
 import { encodeUrlPathSegments } from './url-encoding';
 
@@ -93,10 +98,30 @@ export class RequestService {
     const { path: _path, ...rawRequestOptions } = options;
     const requestOptions = withListQueryDefaults(rawRequestOptions);
 
-    return requestClient.request<T>(path, {
+    const config = {
       baseURL: '',
       responseReturn: 'data',
       ...requestOptions,
-    });
+    };
+    if (withinPageAction()) {
+      const method = Reflect.get(this, options.path);
+      const meta =
+        typeof method === 'function' && hasResAuthorizeMeta(method as object)
+          ? getResAuthorizeMeta(method as object)
+          : undefined;
+      markPageRead(
+        config,
+        options.method === 'GET' &&
+          /^(list|query|search|retrieve|detail|stat|overview|top20|tree|children|options)$/.test(
+            options.path,
+          ) &&
+          !!meta &&
+          !meta.ignored &&
+          !meta.onlyRequireAuthenticated &&
+          /^(查询|查看|统计|搜索|读取)/.test(meta.action || '') &&
+          !/保存|更新|删除|同步|导出|发送|重置/.test(meta.action || ''),
+      );
+    }
+    return requestClient.request<T>(path, config);
   }
 }
