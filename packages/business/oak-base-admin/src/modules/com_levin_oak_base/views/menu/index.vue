@@ -11,7 +11,6 @@ import { useRoute } from 'vue-router';
 import { Page } from '@vben/common-ui';
 import { IconifyIcon, Plus } from '@vben/runtime/icons';
 
-import { matchesPinyinFuzzySearch } from '@levin/admin-framework';
 import { useVbenVxeGrid } from '@levin/admin-framework/framework-commons/app/adapter/vxe-table';
 import { useSyncGridSize } from '@levin/admin-framework/framework-commons/app/layouts/use-sync-grid-size';
 import { notifyApiErrorOnce } from '@levin/admin-framework/framework-commons/app/api';
@@ -50,6 +49,7 @@ import {
   collectMenuSubtreeIds,
   collectMenuSubtreeIdsFromRows,
   copyMenuFormRecord,
+  filterMenuRows,
   flattenMenuRows,
   indexMenuTree,
   normalizeMenuTree,
@@ -141,29 +141,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
         query: async () => {
           const tree = await loadMenuTree();
           menuTree.value = tree;
-          const keyword = menuNameKeyword.value.trim().toLowerCase();
-          const rows = flattenMenuRows(tree);
-          if (!keyword) return rows;
-
-          const visibleIds = new Set(
-            rows
-              .filter((item) =>
-                matchesPinyinFuzzySearch(
-                  keyword,
-                  String(item.name || item.label || ''),
-                ),
-              )
-              .map((item) => item.id),
-          );
-          const rowById = new Map(rows.map((item) => [item.id, item]));
-          for (const id of [...visibleIds]) {
-            let parentId = rowById.get(id)?.parentId;
-            while (parentId && !visibleIds.has(parentId)) {
-              visibleIds.add(parentId);
-              parentId = rowById.get(parentId)?.parentId;
-            }
-          }
-          return rows.filter((item) => visibleIds.has(item.id));
+          return filterMenuRows(flattenMenuRows(tree), menuNameKeyword.value);
         },
       },
     },
@@ -862,7 +840,8 @@ function renderIcon(row: MenuRecord) {
               v-model:value="menuNameKeyword"
               allow-clear
               class="w-56 max-w-full"
-              placeholder="搜索菜单名称"
+              aria-label="菜单名称或 ID"
+              placeholder="菜单名称、拼音或 ID，可粘贴多项"
               @update:value="refresh"
             />
           </template>

@@ -1033,11 +1033,21 @@ const dataAttrAccess = useCrudDataAttrAccess(
       canShowActiveBuiltinAction,
     ),
 );
-watch(dataAttrAccess.supportsNameIdQuery, (supported) => {
-  nameIdAvailable.value = supported && !isFixedCrudQueryField(
-    { key: nameIdKey, label: '名称或 ID' }, menuFixedQuery,
-  );
-}, { immediate: true, flush: 'sync' });
+// 契约切换时先隐藏输入，只有解析完成且不再允许时才丢弃当前页的旧条件。
+watch(
+  [dataAttrAccess.supportsNameIdQuery, dataAttrAccess.listPolicyReady],
+  ([supported, ready]) => {
+    nameIdAvailable.value = supported && !isFixedCrudQueryField(
+      { key: nameIdKey, label: '名称或 ID' }, menuFixedQuery,
+    );
+    if (ready && !nameIdAvailable.value) {
+      delete searchState[nameIdKey];
+      const saved = listTableStates[activeListTableStateKey.value];
+      if (saved) delete saved.searchState[nameIdKey];
+    }
+  },
+  { immediate: true, flush: 'sync' },
+);
 const visibleDataSource = computed(
   () => dataAttrAccess.viewOutput('list', dataSource.value) || [],
 );
@@ -3910,6 +3920,8 @@ function shouldOmitEmptyChoiceFormField(field: CrudFieldConfig, value: any) {
 
 function buildSearchParams() {
   const params: GenericRecord = { ...props.config.defaultQuery };
+  // 列表和导出共用此入口，组合字段只从当前获准输入或菜单固定条件产生。
+  if (!nameIdAvailable.value) delete params[nameIdKey];
   const hiddenItems: SearchFieldItem[] = submittableSearchFields.value
     .filter((field) => getPageDisplayField('query', field.key).hidden)
     .map((field) => ({ key: field.key, kind: 'field', field }));

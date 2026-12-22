@@ -15,7 +15,10 @@ export function nameIdValues(value: unknown): string[] {
 
 export function withNameIdQuery(fields: CrudFieldConfig[], supported: boolean) {
   const existing = fields.find((field) => field.key === nameIdKey);
-  if (!supported || existing?.search === false) return fields;
+  if (!supported) {
+    return existing ? fields.filter((field) => field.key !== nameIdKey) : fields;
+  }
+  if (existing?.search === false) return fields;
   const combined: CrudFieldConfig = {
     label: '名称或 ID',
     searchOrder: -101,

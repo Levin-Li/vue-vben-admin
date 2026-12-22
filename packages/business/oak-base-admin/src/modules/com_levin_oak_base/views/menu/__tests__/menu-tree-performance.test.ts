@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   collectMenuSubtreeIds,
+  filterMenuRows,
   flattenMenuRows,
   indexMenuTree,
   normalizeMenuTree,
@@ -71,5 +72,21 @@ describe('菜单虚拟树的数据完整性', () => {
     const index = indexMenuTree([...source, { name: '无ID' }]);
     expect(index.positions.get('b')?.index).toBe(0);
     expect(index.positions.has('')).toBe(false);
+  });
+});
+
+describe('授权菜单的名称或 ID 组合筛选', () => {
+  const rows = [
+    { id: 'root', name: '系统' },
+    { id: '00123', name: '区域', parentId: 'root' },
+    { id: 'admin-X', name: '用户管理', parentId: 'root' },
+    { id: 'other', name: '设置', parentId: 'root' },
+  ];
+  it('按拼音、名称、长字符串标识混合匹配并保留祖先', () => {
+    expect(filterMenuRows(rows, 'yhgl，001	001')).toEqual(rows.slice(0, 3));
+    expect(filterMenuRows(rows, '区域 admin-x')).toEqual(rows.slice(0, 3));
+    expect(filterMenuRows(rows, '系统')).toEqual([rows[0]]);
+    expect(filterMenuRows(rows, '不可见')).toEqual([]);
+    expect(filterMenuRows(rows, ' ， ')).toBe(rows);
   });
 });

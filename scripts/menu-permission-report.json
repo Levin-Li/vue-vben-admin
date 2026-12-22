@@ -3454,7 +3454,7 @@
         "at": "views/menu/menu-form-drawer.vue:294",
         "actionName": "新增",
         "uses": [
-          "views/menu/index.vue:813 MenuFormDrawer"
+          "views/menu/index.vue:791 MenuFormDrawer"
         ],
         "issues": [
           "views/menu/menu-form-drawer.vue:294 /Menu/create 未定位到唯一触发操作"

@@ -3031,6 +3031,43 @@ it('摘要展示不预加载组织候选，选择控件仍可按需加载', asyn
 });
 
 describe('标准列表名称或 ID 查询', () => {
+  it('查询和导出保留相同的字符串列表，撤权后删除当前页与缓存中的旧条件', async () => {
+    const key = 'containsNameOrIdList';
+    const list = vi.fn().mockResolvedValue({ items: [{ id: '1', name: '甲' }], totals: 1 });
+    function configuration(allowed: boolean) {
+      const dto = policy();
+      dto.nodes.dto!.fields!.push({
+        name: key, wireName: key, nodeId: 'names',
+        groupIds: allowed ? [] : ['finance'],
+      });
+      dto.nodes.names = { kind: 'array', elementNodeId: 'value' };
+      return config({
+        apiService: { list },
+        dataAttrPolicyProvider: async () => dto,
+      });
+    }
+    const wrapper = shallowMount(CrudPage, { props: { config: configuration(true) } });
+    await flushPromises();
+    const vm = setupState(wrapper);
+    const terms = ['001', '甲', '90071992547409931234'];
+    vm.searchState[key] = ['001，甲', '001', terms[2]];
+    expect(vm.buildListQueryParams(1, 10)[key]).toEqual(terms);
+    vm.captureListTableState();
+    list.mockClear();
+    vm.exportSelectedFieldKeys = ['name'];
+    await vm.handleExportConfirm();
+    expect(list.mock.calls[0]?.[0]?.[key]).toEqual(terms);
+
+    await wrapper.setProps({ config: configuration(false) });
+    await flushPromises();
+    expect(vm.searchState[key]).toBeUndefined();
+    vm.restoreListTableState();
+    expect(vm.buildListQueryParams(1, 10)[key]).toBeUndefined();
+    await wrapper.setProps({ config: configuration(true) });
+    await flushPromises();
+    expect(vm.buildSearchParams()[key]).toBeUndefined();
+  });
+
   it.each(['available', 'missing', 'denied'])('按接口和权限决定查询项 %s', async (mode) => {
     const dto = policy();
     const key = 'containsNameOrIdList';

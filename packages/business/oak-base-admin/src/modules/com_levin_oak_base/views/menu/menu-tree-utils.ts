@@ -4,6 +4,34 @@ import type { MenuRecord } from './types';
 
 import { parseMenuFixedQuery } from '@levin/admin-framework/framework-commons/menu-fixed-query';
 
+import { nameIdValues } from '@levin/admin-framework/framework-commons/shared/crud-name-id';
+import { matchesPinyinFuzzySearch } from '@levin/admin-framework/framework-commons/shared/pinyin-fuzzy-search';
+
+/** 只筛选后端已经授权的行。命中子菜单时补齐可见祖先，不带出兄弟或下级。 */
+export function filterMenuRows(rows: MenuRecord[], keyword: string) {
+  const terms = nameIdValues(keyword.toLowerCase());
+  if (!terms.length) return rows;
+
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const visible = new Set<MenuRecord>();
+  for (const row of rows) {
+    const id = String(row.id ?? '').toLowerCase();
+    const name = row.name || row.label || '';
+    if (
+      !terms.some(
+        (term) => id.includes(term) || matchesPinyinFuzzySearch(term, name),
+      )
+    )
+      continue;
+    let current: MenuRecord | undefined = row;
+    while (current && !visible.has(current)) {
+      visible.add(current);
+      current = current.parentId ? byId.get(current.parentId) : undefined;
+    }
+  }
+  return rows.filter((row) => visible.has(row));
+}
+
 export function getMenuParentId(row: MenuRecord, fallbackParentId = '') {
   return row.parentId || row.parent?.id || fallbackParentId;
 }

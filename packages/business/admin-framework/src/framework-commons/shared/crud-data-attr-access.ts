@@ -441,6 +441,7 @@ export function useCrudDataAttrAccess(
     );
   }
   return {
+    listPolicyReady: () => Boolean(policies.list),
     supportsNameIdQuery,
     allowed,
     allowedValues,

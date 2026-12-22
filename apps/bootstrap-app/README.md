@@ -4,6 +4,12 @@
 
 本应用的企业 App 内授权交互验收入口为 [Playwright 独立配置](enterprise-inapp.playwright.config.ts) 和 [三家交互矩阵](tests/e2e/enterprise-inapp.spec.ts)，供应商边界配置见 [测试辅助程序](tests/e2e/support/enterprise-inapp-fixture.ts)。
 
+## 名称或 ID 组合查询验收
+
+在管理前端根目录执行 `pnpm -C apps/bootstrap-app exec playwright test -c common-search.playwright.config.ts`。先安装工作区依赖并构建 admin-framework 和 oak-base-admin，使用本机 Chrome。测试自动启动仅监听 127.0.0.1 的隔离服务，端口 5678 需空闲。服务使用业务页面组件和静态字段声明，身份及列表数据由本地夹具提供，无需登录业务库。
+
+[浏览器用例](tests/e2e/common-search.spec.ts)依次检查 25 个标准页面的组合查询、导出参数、下载和重置，以及菜单树的名称、拼音和 ID 匹配与未授权账号的入口限制。菜单沿用授权树，不新增导出权限。TenantApp 没有独立页面。端口冲突、字段缺失、错误请求或下载失败时应检查测试输出和相应的服务契约。
+
 ## 企业授权交互验收
 
 在 `frontend/admin` 工程根目录执行。先启动专用前端 `127.0.0.1:15667`、后端 `127.0.0.1:18082` 与供应商模拟服务 `127.0.0.1:18093`，使用专用 PostgreSQL/Redis 与虚构用户；不得对日常开发或生产数据库执行本矩阵。模拟服务的 `/control/config` 提供此次验收的应用地址及虚构账号。
