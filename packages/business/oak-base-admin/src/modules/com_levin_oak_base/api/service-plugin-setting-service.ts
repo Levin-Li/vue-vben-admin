@@ -18,7 +18,7 @@ export class ServicePluginSettingService extends RequestService {
     action: '查看详情',
   })
   async checkConnectivity(data: { id: string; tenantId?: null | string }, version: number) {
-    return this.post<{ valid: boolean; network: 'Connected' | 'Failed' | 'NotTested'; message: string }>(
+    return this.post<{ business?: 'Local' | 'Skipped' | 'Passed' | 'Rejected' | 'Limited' | 'Failed' | 'Unconfigured'; valid: boolean; network: 'Connected' | 'Failed' | 'NotTested'; message: string }>(
       'checkConnectivity', { data, params: { version } },
     );
   }

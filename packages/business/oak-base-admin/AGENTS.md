@@ -1,5 +1,7 @@
 # Published Package AGENTS.md
 
+[服务插件配置和分步检查](docs/服务插件配置指南使用说明.md)
+
 [工作流草稿、节点通知与审批](docs/ai-agent-business.md#用对话设计流程和节点通知)
 
 [AI 助手业务指南](docs/ai-agent-business.md#通过助手配置服务插件)说明服务插件的目录查询、范围选择和表单保存。

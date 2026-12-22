@@ -240,7 +240,7 @@ export function pluginSkills(
       available: canCheck,
       writeIntent: ['连通', '测试连接', '测试插件', '检测连接', '检查连接'],
       description:
-        '验证已保存配置的连通性。先用 servicePluginSetting.list 查询并核对设置 id。确认后仅执行本地配置结构检查与受信 TLS 握手，不测试凭据。',
+        '验证已保存配置的连通性。先用 servicePluginSetting.list 查询并核对设置 id。确认后由插件检查本地依赖或受信主机，支持只读查询的插件可使用已保存凭据。',
       inputSchema: {
         required: ['id'],
         properties: {
@@ -291,7 +291,7 @@ export function pluginSkills(
             id +
             ' / ' +
             snapshot.provider +
-            ' 的结构和受信 TLS 连通性；不发送密钥或业务请求。',
+            ' 的运行条件或主机连通性，插件可使用已保存凭据向供应商执行只读查询。',
           finishAfterVerification: true,
           recheck,
           async execute() {
@@ -303,6 +303,12 @@ export function pluginSkills(
             );
             guard();
             // 只返回固定状态文案，不透传响应内容或供应商错误。
+            if (result?.business === 'Local') return result.valid ? '本地检查通过。' : '本地检查未通过。';
+            if (result?.valid && result.network === 'Connected' && result.business) {
+              if (result.business === 'Passed') return '主机可达，业务查询成功。';
+              if (result.business === 'Skipped') return '主机可达，未验证业务接口。';
+              return '主机可达，业务检查未通过，请查看插件配置。';
+            }
             if (result?.valid === false && result.network === 'NotTested')
               return '配置结构无效，未检查网络。请核对保存记录。';
             if (result?.valid === true) {

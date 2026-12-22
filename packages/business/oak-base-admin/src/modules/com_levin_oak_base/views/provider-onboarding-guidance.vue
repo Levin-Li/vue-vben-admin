@@ -6,6 +6,7 @@ import { computed, ref, watch } from 'vue';
 import { oauthService } from '@levin/admin-framework/framework-commons/app/api/oauth-service';
 import { Button, Drawer, message } from 'ant-design-vue';
 
+import { OAK_BASE_API_MODULE } from '../api/_module';
 import { buildProviderCallbackUrl } from './provider-onboarding-guidance';
 import { renderSafeMarkdown } from './safe-markdown';
 
@@ -64,11 +65,21 @@ const documentationUrl = computed(() =>
 const prerequisites = computed(() => props.guidance?.prerequisites || []);
 const steps = computed(() => props.guidance?.steps || []);
 const guide = computed(() => props.guidance?.markdown?.trim() || '');
+const inboxUrl = computed(() =>
+  guide.value.includes('{{inboxUrl}}') && window.location.protocol === 'https:'
+    ? buildProviderCallbackUrl(
+        window.location.origin,
+        OAK_BASE_API_MODULE + '/Inbox/webhook/forward-email',
+      )
+    : '',
+);
 const html = computed(() => {
-  const markdown = guide.value.replaceAll(
-    /\{\{(callbackUrl|inAppCallbackUrl)\}\}/g,
-    (_, key: 'callbackUrl' | 'inAppCallbackUrl') => callbackUrls.value[key],
-  );
+  const markdown = guide.value
+    .replaceAll('{{inboxUrl}}', inboxUrl.value || '请向运维获取公网 HTTPS 地址')
+    .replaceAll(
+      /\{\{(callbackUrl|inAppCallbackUrl)\}\}/g,
+      (_, key: 'callbackUrl' | 'inAppCallbackUrl') => callbackUrls.value[key],
+    );
   return renderSafeMarkdown(markdown);
 });
 const shownCallbacks = computed(() =>
@@ -137,7 +148,7 @@ async function copyCallback(value: string) {
       </section>
       <section v-if="steps.length > 0">
         <h3 class="font-semibold">配置步骤</h3>
-        <ol class="mt-2 list-decimal pl-5">
+        <ol class="mt-2 list-decimal space-y-3 pl-5 leading-6">
           <li v-for="item in steps" :key="item">{{ item }}</li>
         </ol>
       </section>
@@ -145,6 +156,9 @@ async function copyCallback(value: string) {
       <!-- 安全渲染器先转义所有原始 HTML，只生成白名单 Markdown 标签。 -->
       <!-- eslint-disable-next-line vue/no-v-html -->
       <div v-if="guide" class="provider-guide-markdown" v-html="html"></div>
+      <Button v-if="inboxUrl" size="small" @click="copyCallback(inboxUrl)">
+        复制本站收件地址
+      </Button>
       <div
         v-for="key in shownCallbacks"
         :key="key"
