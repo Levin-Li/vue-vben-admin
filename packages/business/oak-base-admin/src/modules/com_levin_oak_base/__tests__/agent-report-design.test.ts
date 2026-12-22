@@ -271,3 +271,81 @@ it('验证组件时不泄露明细，权限变化后拒绝继续', async () => {
     }),
   ).rejects.toThrow('已切换');
 });
+
+it('按顺序布局多源统计，筛选仅收窄趋势的滚动窗口', () => {
+  const summary = {
+    source: 'users',
+    title: '人数',
+    chart: 'METRIC',
+    fields: 'id:COUNT',
+    width: 4,
+  };
+  const trend = {
+    source: 'events',
+    title: '趋势',
+    chart: 'LINE',
+    fields: 'date:NONE:DAY:ASC,id:COUNT',
+    width: 12,
+    dateField: 'date',
+    recentDays: 30,
+  };
+  const sources = [
+    catalog.sources[0]!,
+    { ...catalog.sources[0]!, id: 'events', title: '事件' },
+  ];
+  const build = (last: unknown) =>
+    planReport(
+      {
+        name: '分析',
+        charts: JSON.stringify([summary, summary, summary, last]),
+      },
+      { sources, relations: [] },
+    ).design;
+  const design = build(trend);
+  expect(design.components.map((c) => c.position.x)).toEqual([0, 4, 8, 0]);
+  expect(design.components[3]!.position.y).toBeGreaterThan(0);
+  expect(design.datasets[3]!.filters).toContainEqual({
+    source: 'events',
+    name: 'date',
+    operator: 'EQ',
+    period: 'RECENT',
+    days: 30,
+  });
+  expect(design.parameters).toHaveLength(1);
+  expect(
+    design.components.slice(0, 3).every((c) => !Object.keys(c.bindings).length),
+  ).toBe(true);
+  for (const invalid of [
+    { source: 'hidden' },
+    { recentDays: 0 },
+    { recentDays: 1.5 },
+    { dateField: 'id' },
+    { width: 15 },
+    { sql: 'unsafe' },
+  ])
+    expect(() => build({ ...trend, ...invalid })).toThrow();
+});
+
+it('一次只查询授权目录中指定来源的标识与日期', async () => {
+  const { reportDirectory } = await import('../agent-report-directory');
+  const source = catalog.sources[0]!;
+  const rows = reportDirectory(
+    {
+      sources: [
+        {
+          ...source,
+          fields: [
+            ...source.fields,
+            { id: 'secret', title: '姓名', type: 'STRING' },
+          ],
+        },
+        { ...source, id: 'other', title: '其他' },
+      ],
+      relations: [],
+    },
+    { section: 'statistics', keyword: '用户、未知' },
+  );
+  expect(rows).toEqual([
+    { source: 'users', title: '用户', fields: source.fields },
+  ]);
+});

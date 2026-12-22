@@ -60,7 +60,171 @@ export function planReport(
   let changes: string[] = [];
   if (args.accept !== undefined && !args.operations)
     throw new Error('局部接受需同时提供操作列表');
-  if (args.recipe !== undefined) {
+  function appendChart(args: Record<string, unknown>) {
+    const source = catalog.sources.find((s) => s.id === args.source);
+    if (!source || !args.fields)
+      throw new Error('请先从报表目录选择数据源和字段');
+    const ds = addDataset(design, source.id);
+    ds.fields = String(args.fields)
+      .split(',')
+      .map((token): ReportDatasetField => {
+        const [field, aggregation = 'NONE', grain, sort, ...extra] = token
+          .trim()
+          .split(':');
+        if (
+          !field ||
+          !source.fields.some((f) => f.id === field) ||
+          !['UNIQUE', 'AVG', 'COUNT', 'MAX', 'MIN', 'NONE', 'SUM'].includes(
+            aggregation,
+          ) ||
+          (grain &&
+            !['DAY', 'MONTH', 'YEAR', 'WEEK', 'QUARTER'].includes(grain)) ||
+          (sort && sort !== 'ASC' && sort !== 'DESC') ||
+          extra.length > 0
+        )
+          throw new Error('字段、统计方式或排序不在目录中');
+        return {
+          source: source.id,
+          name: field,
+          aggregation: aggregation as ReportDatasetField['aggregation'],
+          ...(grain ? { grain: grain as ReportDatasetField['grain'] } : {}),
+          ...(sort === 'ASC' || sort === 'DESC' ? { sort } : {}),
+        };
+      });
+    const component = addComponent(design, ds.id);
+    // 默认字号与未设置等价，老版本报表校验器不接受新增的字号字段。
+    if (component.titleFontScale === 1) delete component.titleFontScale;
+    component.title = name;
+    if (args.dateField) {
+      const f = source.fields.find((f) => f.id === args.dateField);
+      if (!f || (f.type !== 'DATE' && f.type !== 'DATETIME'))
+        throw new Error('请选择日期或时间字段');
+      if (args.recentDays !== undefined) {
+        const days = args.recentDays;
+        if (
+          typeof days !== 'number' ||
+          !Number.isInteger(days) ||
+          days < 1 ||
+          days > 90
+        )
+          throw new Error('最近天数应为 1 到 90 的整数');
+        ds.filters.push({
+          source: source.id,
+          name: f.id,
+          operator: 'EQ',
+          period: 'RECENT',
+          days,
+        });
+      }
+      const key = `${ds.id}Range`;
+      design.parameters.push({
+        key,
+        type: f.type === 'DATE' ? 'DATE_RANGE' : 'DATETIME_RANGE',
+        required: false,
+        requiredForAll: false,
+        title: args.recentDays
+          ? f.title + '（最近' + args.recentDays + '天内）'
+          : f.title,
+      });
+      for (const boundary of ['START', 'END'] as const) {
+        const parameter = key + boundary;
+        ds.filters.push({
+          boundary,
+          source: source.id,
+          name: f.id,
+          operator: boundary === 'START' ? 'GE' : 'LE',
+          parameter,
+        });
+        component.bindings[parameter] = key;
+      }
+    }
+    return component;
+  }
+  if (args.charts !== undefined) {
+    if (
+      current ||
+      typeof args.charts !== 'string' ||
+      Object.keys(args).some((key) => key !== 'name' && key !== 'charts')
+    )
+      throw new Error('多图新建只传 name 和 charts');
+    let charts: unknown;
+    try {
+      charts = JSON.parse(args.charts);
+    } catch {
+      throw new Error('charts 需要 JSON 数组字符串');
+    }
+    if (!Array.isArray(charts) || !charts.length || charts.length > 12)
+      throw new Error('一次可添加 1 到 12 个图表');
+    let x = 0,
+      y = 0,
+      rowHeight = 0;
+    for (const item of charts) {
+      if (
+        !item ||
+        typeof item !== 'object' ||
+        Array.isArray(item) ||
+        Object.keys(item).some(
+          (k) =>
+            ![
+              'source',
+              'fields',
+              'title',
+              'chart',
+              'width',
+              'dateField',
+              'recentDays',
+            ].includes(k),
+        ) ||
+        typeof item.title !== 'string' ||
+        !item.title.trim() ||
+        item.title.length > 128 ||
+        typeof item.fields !== 'string' ||
+        item.fields.length > 1200 ||
+        !chartTypes.includes(item.chart) ||
+        (item.recentDays !== undefined && !item.dateField)
+      )
+        throw new Error('请核对多图参数和日期字段');
+      const width = item.width ?? (item.chart === 'METRIC' ? 4 : 12);
+      if (!Number.isInteger(width) || width < 1 || width > 12)
+        throw new Error('图表宽度为 1 到 12');
+      if (x + width > 12) {
+        x = 0;
+        y += rowHeight;
+        rowHeight = 0;
+      }
+      const card = appendChart(item);
+      card.title = item.title.trim();
+      card.type = item.chart;
+      const height = item.chart === 'METRIC' ? 2 : 5;
+      card.position = { x, y, width, height };
+      x += width;
+      rowHeight = Math.max(rowHeight, height);
+      const chartNames = {
+        METRIC: '指标卡',
+        LINE: '折线图',
+        BAR: '柱状图',
+        PIE: '饼图',
+        TABLE: '表格',
+      };
+      const name = chartNames[card.type as keyof typeof chartNames];
+      const layout =
+        width === 12
+          ? '整行'
+          : 12 % width === 0
+            ? '每行 ' + 12 / width + ' 项'
+            : '占 ' + width + ' 格';
+      changes.push(
+        card.title +
+          ' · ' +
+          name +
+          ' · ' +
+          layout +
+          (item.recentDays && !card.title.includes(item.recentDays + '天')
+            ? ' · 最近' + item.recentDays + '天'
+            : ''),
+      );
+    }
+  } else if (args.recipe !== undefined) {
     if (
       typeof args.recipe !== 'string' ||
       args.recipe.length > 4000 ||
@@ -154,64 +318,7 @@ export function planReport(
   } else if (args.source) {
     if (component || design.layoutRows?.length || design.layout !== 'GRID')
       throw new Error('添加图表需要普通网格布局且不能覆盖已有组件');
-    const source = catalog.sources.find((s) => s.id === args.source);
-    if (!source || !args.fields)
-      throw new Error('请先从报表目录选择数据源和字段');
-    const ds = addDataset(design, source.id);
-    ds.fields = String(args.fields)
-      .split(',')
-      .map((token): ReportDatasetField => {
-        const [field, aggregation = 'NONE', grain, sort, ...extra] = token
-          .trim()
-          .split(':');
-        if (
-          !field ||
-          !source.fields.some((f) => f.id === field) ||
-          !['UNIQUE', 'AVG', 'COUNT', 'MAX', 'MIN', 'NONE', 'SUM'].includes(
-            aggregation,
-          ) ||
-          (grain &&
-            !['DAY', 'MONTH', 'YEAR', 'WEEK', 'QUARTER'].includes(grain)) ||
-          (sort && sort !== 'ASC' && sort !== 'DESC') ||
-          extra.length > 0
-        )
-          throw new Error('字段、统计方式或排序不在目录中');
-        return {
-          source: source.id,
-          name: field,
-          aggregation: aggregation as ReportDatasetField['aggregation'],
-          ...(grain ? { grain: grain as ReportDatasetField['grain'] } : {}),
-          ...(sort === 'ASC' || sort === 'DESC' ? { sort } : {}),
-        };
-      });
-    component = addComponent(design, ds.id);
-    // 默认字号与未设置等价，老版本报表校验器不接受新增的字号字段。
-    if (component.titleFontScale === 1) delete component.titleFontScale;
-    component.title = name;
-    if (args.dateField) {
-      const f = source.fields.find((f) => f.id === args.dateField);
-      if (!f || (f.type !== 'DATE' && f.type !== 'DATETIME'))
-        throw new Error('请选择日期或时间字段');
-      const key = `${ds.id}Range`;
-      design.parameters.push({
-        key,
-        type: f.type === 'DATE' ? 'DATE_RANGE' : 'DATETIME_RANGE',
-        required: false,
-        requiredForAll: false,
-        title: f.title,
-      });
-      for (const boundary of ['START', 'END'] as const) {
-        const parameter = key + boundary;
-        ds.filters.push({
-          boundary,
-          source: source.id,
-          name: f.id,
-          operator: boundary === 'START' ? 'GE' : 'LE',
-          parameter,
-        });
-        component.bindings[parameter] = key;
-      }
-    }
+    component = appendChart(args);
   } else if (!current || args.fields || args.dateField)
     throw new Error('新建图表需指定数据源和字段');
   if (args.chart || args.title || args.width) {
