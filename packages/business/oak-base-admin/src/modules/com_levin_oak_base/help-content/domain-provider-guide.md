@@ -23,7 +23,7 @@
 | MFA 验证码插件 | `MfaVerifyServicePlugin` | `GoogleMfaVerifyServicePlugin` |
 | 短信发送通道 | `SmsSendServicePlugin` | `Sms4JSmsSendServicePlugin`, `WlwxSmsSendServicePlugin` |
 | 邮箱发送通道 | `EmailSendServicePlugin` | `DefaultEmailSendServicePlugin` |
-| 域名服务插件 | `DomainApplyServicePlugin` | `CloudflareDomainApplyServicePlugin`, `DynadotDomainApplyServicePlugin`, `SpaceshipDomainApplyServicePlugin`, `DNSHeDomainApplyServicePlugin`, `DeSecDomainApplyServicePlugin`, `DynuDomainApplyServicePlugin`, `Dynv6DomainApplyServicePlugin`, `GnameDomainApplyServicePlugin`, `GoDaddyDomainApplyServicePlugin`, `NamecheapDomainApplyServicePlugin` |
+| 域名服务插件 | `DomainApplyServicePlugin` | `CloudflareDomainApplyServicePlugin`, `DynadotDomainApplyServicePlugin`, `SpaceshipDomainApplyServicePlugin`, `DNSHeDomainApplyServicePlugin`, `DeSecDomainApplyServicePlugin`, `DynuDomainApplyServicePlugin`, `Dynv6DomainApplyServicePlugin`, `GnameDomainApplyServicePlugin`, `GoDaddyDomainApplyServicePlugin`, `NamecheapDomainApplyServicePlugin`, `NameComDomainApplyServicePlugin` |
 
 ## 2. 插件选择与启停
 
@@ -326,6 +326,7 @@ API 动态访问控制由 `UrlAclInterceptor` 触发，用于对已经登录且�
 | `Dynv6DomainApplyServicePlugin` | `Dynv6ApiSetting` | `token` | 免费 Zone 申请与解析。 |
 | `GnameDomainApplyServicePlugin` | `GnameApiSetting` | `appId`、`appKey` | 付费注册、续期、状态查单和解析。 |
 | `GoDaddyDomainApplyServicePlugin` | `GoDaddyApiSetting` | PAT 或 API Key/Secret | v3 订单与状态、v1 查询和解析。 |
+| `NameComDomainApplyServicePlugin` | `NameComApiSetting` | `username`、`apiToken` | [Name.com API 设置](https://www.name.com/api-resources)创建测试令牌，默认沙箱使用带 -test 后缀的用户名。生产需关闭 sandbox 并更换用户名与令牌引用。仅普通域名一年期 USD 非锁价订单，续期前关闭自动续费。托管 DNS 后可用两条同名 TXT 验证单值删除，TTL 最低 300 秒。 |
 | `NamecheapDomainApplyServicePlugin` | `NamecheapApiSetting` | `apiUser`、`apiKey`、`clientIp` | XML API、IP 白名单，默认 Sandbox。 |
 | `DNSHeDomainApplyServicePlugin` | `DNSHeApiSetting` | `apiKey`, `apiSecret`, `supportedDomainSuffixes` | 免费子域名和 DNS API；使用 DNSHe V2 domain_hub 接口，后缀按账户授权。 |
 | `DeSecDomainApplyServicePlugin` | `DeSecApiSetting` | `token`, `supportedDomainSuffixes` | deSEC DNS 托管与记录管理，免费子域名开放情况见[官网](https://desec.io/)。 |
@@ -375,7 +376,7 @@ GET /api/TenantSite/availableSuffixes
 
 根域名和租户站点共用 `DomainVendor`。当插件声明 `FreeSubdomain` 能力时，`hasFreeDomain` 为 true，供应商选项和选中后的名称显示为“DNSHe（提供免费域名）”等。该提示不保证当前账号有剩余额度或某个后缀可用。旧接口缺少该字段时保持原名。申请时提交原始供应商名称及 `domainApplyApi`，不包含括号提示。
 
-“申请域名”的供应商下拉框从后端当前插件注册表动态读取，只列具备免费子域名申请、域名申请或域名注册能力的插件；当前可看到 Cloudflare、DNSHe、Dynadot、Spaceship、Dynu、dynv6、Gname、GoDaddy、Namecheap。Gname、GoDaddy 和 Namecheap 为付费供应商，需要服务端单笔授权（资料未收录在线帮助）。仅配置密钥不能付费，订单受理后请同步状态，未知结果务必先查单。选择供应商后，后缀下拉框只展示该供应商声明的后缀；例如选择 DNSHe 时，不会显示其它供应商的后缀。候选目录保留尚待配置的供应商及其接入指引，实际提交仍要求该插件已启用、配置可用并支持选中的后缀。DNSHe 使用[官方 V2 指南](https://my.dnshe.com/knowledgebase/13/DNSHE-Free-Domain-API-User-Guide-V2.0.html?language=english)中的 domain_hub 接口。后缀候选仅代表插件配置。账户若被拒绝使用某后缀，请核对该账户的免费注册资格。
+“申请域名”的供应商下拉框从后端当前插件注册表动态读取，只列具备免费子域名申请、域名申请或域名注册能力的插件；当前可看到 Cloudflare、DNSHe、Dynadot、Spaceship、Dynu、dynv6、Gname、GoDaddy、Namecheap、Name.com。Gname、GoDaddy、Namecheap 和 Name.com 为付费供应商，需要服务端单笔授权（资料未收录在线帮助）。仅配置密钥不能付费，订单受理后请同步状态，未知结果务必先查单。选择供应商后，后缀下拉框只展示该供应商声明的后缀；例如选择 DNSHe 时，不会显示其它供应商的后缀。候选目录保留尚待配置的供应商及其接入指引，实际提交仍要求该插件已启用、配置可用并支持选中的后缀。DNSHe 使用[官方 V2 指南](https://my.dnshe.com/knowledgebase/13/DNSHE-Free-Domain-API-User-Guide-V2.0.html?language=english)中的 domain_hub 接口。后缀候选仅代表插件配置。账户若被拒绝使用某后缀，请核对该账户的免费注册资格。
 
 ### 9.2 申请或登记域名
 
@@ -457,7 +458,7 @@ SSL 证书申请按域名统计失败次数：一小时内记录的失败达到 
 
 #### 加载核验和归属冲突
 
-服务从数据库生成证书文件，不使用磁盘文件作为其他租户的证书来源。证书文件变更时备份并逐文件原子替换。默认核对回环地址 443 端口的 SNI 叶子证书，可用 `levin.ssl.nginx.tls-port` 指定本机端口。只有应用进程以 root 身份运行，才会执行 `nginx -t`，通过后执行 `nginx -s reload`，再次通过本机 SNI 检查实际叶子证书。非 root 仅回读并发出需要人工处理的通知，不执行 sudo。文件更新、无法加载或回读失败会按该域名业务类型通知机器人。操作系统应限制私钥、备份和状态目录的读取。签发成功与外网已生效分别核对，反向代理、负载均衡或 CDN 可能使用独立证书。
+服务从数据库生成证书文件，不使用磁盘文件作为其他租户的证书来源。证书文件变更时备份并逐文件原子替换。默认核对回环地址 443 端口的 SNI 叶子证书，可用 `levin.ssl.nginx.tls-port` 指定本机端口。只有应用进程以 root 身份运行，才会执行 `nginx -t`，通过后执行 `nginx -s reload`，再次通过本机 SNI 检查实际叶子证书。普通进程只生成 .pending 候选和回读，不执行 sudo，不自动激活。文件更新、无法加载或回读失败会按该域名业务类型通知机器人。操作系统应限制私钥、备份和状态目录的读取。签发成功与外网已生效分别核对，反向代理、负载均衡或 CDN 可能使用独立证书。
 
 发现跨租户同名域名时，先只读核对租户站点、根域名、证书记录的租户、DNS 控制权、证书指纹与 Nginx 的实际 server_name 及证书路径。若为配置错误，修正错误的站点绑定。确需迁移时，先取得双方授权，备份并制定回滚清单，在维护窗口由管理员一致调整关联关系，目标租户单独管理其账户及证书材料。不得借用源租户私钥。完成后分别用对应身份核验数据隔离，并对比数据库、磁盘、本机及外部 TLS 终端指纹。未确认归属时不得迁移。
 
@@ -474,7 +475,9 @@ ssl_certificate_cache max=1000 inactive=60m valid=1m;
 
 动态模式为必选，不需要开关。最多缓存 1000 项，连续闲置 60 分钟的项被淘汰。缓存有效期过后，下一次需要证书的 TLS 握手才刷新或重新校验文件。现有连接不会因此重连。三个缓存参数固定在站点模板，应用没有缓存时长开关。首次修改模板需检查并加载一次配置。
 
-**部署要求为 Nginx 1.27.4 或更高版本。** 低版本必须先升级，不能直接使用新模板。运行 worker 的系统账号必须能逐层进入证书目录并读取证书与私钥。由运维核对专用组权限，例如只允许文件所有者读写和专用组读取的 0640。不要给所有用户开放私钥。文件替换保留原有组读权限，新私钥不会主动授权给任意组。应用通过本机 nginx -v 和 Linux 进程信息检查版本、worker 身份及路径权限。系统权限、容器边界、ACL 和安全模块可能影响结果，仍须检查真实 TLS 握手。
+**以实际候选配置检查和 TLS 回读为准。** 运行 worker 的系统账号必须能逐层进入证书目录并读取证书与私钥。由运维核对专用组权限，例如只允许文件所有者读写和专用组读取的 0640。不要给所有用户开放私钥。文件替换保留原有组读权限，新私钥不会主动授权给任意组。应用不探测版本，不按进程或权限位推断可读性。系统权限、容器边界、ACL 和安全模块可能影响结果，仍须检查真实 TLS 握手。
+
+自动发布适用于主配置 /etc/nginx/nginx.conf 单独一行直接包含站点目录的绝对路径通配符（例如 include /etc/nginx/conf.d/*.conf;）。其他布局保留候选，交运维用包含候选的完整配置校验。已有 HTTPS 不因缺文件降级。动态换证配置不变时不重载，首次不匹配会在 65 秒后复核。检查失败时核对原配置、链接、证书和回退告警，不重复申请。
 
 首次从旧模板迁移必须核对新配置并平滑加载一次。无法确认前置条件时不自动激活，也不生成固定证书路径来替代。已有配置予以保留，候选文件名追加 .pending。若站点配置曾被手动修改，先由管理员审阅差异并保留自定义内容。root 模式只管理当前站点链接，检查失败不执行重载。非 root 的应用不能重载，须由管理员处理首次变更。换证后机器人提示未生效时，等待超过一分钟后发起全新握手验证。若新指纹仍不一致，核对虚拟主机、缓存有效期、目录可读性、证书链、实际监听端口与前置代理。
 

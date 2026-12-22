@@ -18,6 +18,23 @@ const sharedGuidanceSource = readFileSync(
 );
 
 describe('供应商申请引导', () => {
+  it('保留 Name.com 的名称、沙箱地址与付费后缀', () => {
+    const api = 'https://api.dev.name.com/core/v1';
+    const options = buildTenantSiteCapabilityOptions([
+      {
+        domainApplyApi: api,
+        hasFreeDomain: false,
+        name: 'Name.com',
+        supportedDomainSuffixes: ['.com'],
+      },
+    ]);
+    expect(options.vendorOptions).toEqual([{ label: 'Name.com', value: 'Name.com' }]);
+    expect(options.vendorApplyApiMap['Name.com']).toBe(api);
+    expect(options.vendorSuffixOptionsMap['Name.com']).toEqual([
+      { label: '.com (Name.com)', value: '.com' },
+    ]);
+  });
+
   it('仅按免费能力追加显示文案，保留原始名称、顺序、后缀与申请地址', () => {
     const options = buildTenantSiteCapabilityOptions([
       { hasFreeDomain: false, name: '普通供应商' },
