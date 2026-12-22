@@ -120,6 +120,7 @@ async function change(
   if (!preferred || !configs[preferred]?.enabled)
     preferred = Object.values(configs).find((c) => c.enabled)?.configId;
   const valueContent = JSON.stringify({
+    scope: group ? undefined : scope,
     version: group?.document.version ?? 0,
     configs,
     defaultConfigId: preferred,
