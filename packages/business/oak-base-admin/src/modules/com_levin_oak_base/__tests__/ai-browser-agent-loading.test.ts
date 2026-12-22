@@ -21,23 +21,10 @@ it('基础入口、供应商目录和无效配置不加载模型SDK', async () =
   expect(state.loaded).toBe(0);
 });
 
-it('同步个人会话不下载模型客户端也不指定归属', async () => {
-  const { oakBrowserAgentTransport } =
-    await import('../api/ai-browser-agent-service');
-  const history = { revision: 'v1', threads: [] };
-  state.get.mockResolvedValue(history.revision);
-  const signal = new AbortController().signal;
-  expect(await oakBrowserAgentTransport.history!(history, signal)).toEqual(
-    history,
-  );
-  expect(state.get).toHaveBeenLastCalledWith(
-    {
-      code: 'web-agent.history',
-      categoryName: 'Web Agent',
-      valueType: 'Json',
-      valueContent: JSON.stringify(history),
-    },
-    { signal, __silentError: true, __sensitiveResponse: true },
-  );
+it('个人会话只在浏览器保存，不注册旧的服务器历史同步或下载模型客户端', async () => {
+  state.get.mockClear();
+  const { oakBrowserAgentTransport } = await import('../api/ai-browser-agent-service');
+  expect(oakBrowserAgentTransport.history).toBeUndefined();
+  expect(state.get).not.toHaveBeenCalled();
   expect(state.loaded).toBe(0);
 });

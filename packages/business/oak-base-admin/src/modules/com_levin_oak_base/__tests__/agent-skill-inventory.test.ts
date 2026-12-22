@@ -114,3 +114,66 @@ it('业务技能覆盖可按控制器和页面单独核查，不从依赖推断�
       ),
     );
 });
+
+it('用实际模块和帮助清单识别邮件中转及跨业务总数，不向模型发送菜单', async () => {
+  const { localBusinessPages, countSkills, countSubject } =
+    await import('@levin/admin-framework/framework-commons/app/ai-agent/business-discovery');
+  const { runAgentTurn } =
+    await import('@levin/admin-framework/framework-commons/app/ai-agent/chat');
+  const { default: manifest } = await import('../help-content/manifest.json');
+  const route = mappings.find((m) => m.resource === 'EmailRelayRoute')!;
+  const { path, title } = route;
+  const nav = {
+    path: '/',
+    open: vi.fn(),
+    menus: [
+      { name: '邮件服务', path: '/mail', children: [{ path, name: title }] },
+    ],
+    resolve: () => ({ path, title }),
+  };
+  const directory = () =>
+    localBusinessPages(
+      nav,
+      [
+        {
+          name: 'test',
+          title: '隔离模块',
+          backendRouteMappings: mappings,
+          agentHelp: manifest.documents,
+        },
+      ],
+      () => true,
+    );
+  const model = vi.fn();
+  const result = await runAgentTurn(
+    [{ role: 'User', content: '我要配置邮件中转' }],
+    '/',
+    false,
+    'test',
+    vi.fn(),
+    undefined,
+    undefined,
+    undefined,
+    model,
+    { directory },
+  );
+  expect(result.message.content).toContain('邮件服务 → 邮件中转');
+  expect(result.message.content).toContain('邮件中转路由指南');
+  expect(result.message.content).toContain('预检');
+  expect(model).not.toHaveBeenCalled();
+  expect(nav.open).not.toHaveBeenCalled();
+  const skills = oakBusinessSkills({} as Router);
+  for (const [question, id] of [
+    ['系统中有几个角色', 'role.list'],
+    ['现在系统中总共有多少个用户', 'user.list'],
+    ['组织总数', 'org.list'],
+    ['一共有多少条工单', 'ticket.list'],
+    ['有多少个租户', 'tenant.list'],
+  ] as const) {
+    const matched = countSkills(countSubject(question)!, skills);
+    expect(
+      matched.map((s) => s.id),
+      question,
+    ).toEqual(['com.levin.oak.base.' + id]);
+  }
+});

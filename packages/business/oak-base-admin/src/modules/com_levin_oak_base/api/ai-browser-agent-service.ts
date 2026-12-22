@@ -102,7 +102,7 @@ export const oakBrowserAgentTransport: AgentModelTransport = {
       }),
     );
   },
-  async chat(messages, providerCode, signal, onText, choice, image) {
+  async chat(messages, providerCode, signal, onText, choice, image, nativeTools) {
     const configs = await loadConfigs(signal, 'resolve', providerCode);
     // “系统默认”只在当前授权目录中选择首项，显式失效的供应商不能自动替换。
     const config = providerCode
@@ -139,6 +139,7 @@ export const oakBrowserAgentTransport: AgentModelTransport = {
       signal,
       onText,
       image,
+      nativeTools,
     );
   },
 };
@@ -153,6 +154,7 @@ async function streamChat(
   signal?: AbortSignal,
   onText?: (text: string) => void,
   image?: string,
+  nativeTools = false,
 ) {
   const controller = new AbortController();
   const onAbort = () => controller.abort();
@@ -163,7 +165,7 @@ async function streamChat(
     signal?.throwIfAborted();
     const url = completionUrl(config.baseUrl);
     // 仅在合法模型调用时加载包内浏览器产物，目录读取和模块初始化不加载 SDK。
-    const { createOpenAICompatible, streamText, wrapLanguageModel } =
+    const { createOpenAICompatible, streamText, wrapLanguageModel, dynamicTool, jsonSchema } =
       await loadBrowserRuntime(controller.signal);
     controller.signal.throwIfAborted();
     // 模型与供应商均显式指定，SDK 只负责协议生成和解析，不启用 Gateway。
@@ -197,7 +199,7 @@ async function streamChat(
           throw new Error('请求超过大小限制');
         }
         controller.signal.throwIfAborted();
-        const response = await fetch(url, {
+        const send = (body: string) => fetch(url, {
           method: 'POST',
           mode: 'cors',
           credentials: 'omit',
@@ -211,6 +213,19 @@ async function streamChat(
           body,
           signal: controller.signal,
         });
+        let response = await send(body);
+        if (nativeTools && !response.redirected && [400, 422].includes(response.status)) {
+          // 仅在端点明确拒绝 tools 参数时降级一次，沿用同一超时、地址和请求体限制。
+          const reader = response.body?.getReader();
+          const chunk = await reader?.read();
+          await reader?.cancel().catch(() => undefined);
+          if (chunk?.value && /(?:unsupported|not support|not allowed|unknown|unrecognized).{0,80}tools?\b|\btools?\b.{0,80}(?:unsupported|not support|not allowed|unknown|unrecognized)/i.test(new TextDecoder().decode(chunk.value.subarray(0, 2048)))) {
+            const plain = JSON.parse(body);
+            delete plain.tools;
+            delete plain.tool_choice;
+            response = await send(JSON.stringify(plain));
+          }
+        }
         if (!response.ok || response.redirected) {
           await response.body?.cancel().catch(() => undefined);
           throw new Error('网页模型响应无效');
@@ -253,7 +268,21 @@ async function streamChat(
         }),
       },
     });
+    // 只收集建议，不提供 execute。授权、参数、确认和执行统一由公共编排层处理。
     const result = streamText({
+      ...(nativeTools ? {
+        tools: {
+          request_skill: dynamicTool({
+            description: '只建议本轮目录中一个技能。skill 为完整标识，arguments 为扁平参数对象，不附加说明。',
+            inputSchema: jsonSchema({
+              type: 'object',
+              properties: { skill: { type: 'string' }, arguments: { type: 'object', additionalProperties: true } },
+              required: ['skill', 'arguments'],
+              additionalProperties: false,
+            }),
+          }),
+        },
+      } : {}),
       model: languageModel,
       messages: messages.map(({ content, role }, index) => {
         // 角色只能来自平台会话类型；保留可信系统消息在循环中的原始顺序。
@@ -313,6 +342,21 @@ async function streamChat(
     const finishReason = await result.finishReason;
     if (finishReason === 'error' || finishReason === 'other') {
       throw new Error('模型流未正常完成');
+    }
+    if (nativeTools) {
+      const calls = await result.toolCalls;
+      if (calls.length || finishReason === 'tool-calls') {
+        const call = calls[0];
+        if (calls.length !== 1 || !call || call.toolName !== 'request_skill' || call.invalid ||
+            /skill_call|tool_calls|skill_schema/.test(raw) || finishReason !== 'tool-calls') throw Error('模型调用不唯一或未完整结束');
+        const input = call.input as Record<string, unknown>;
+        if (!input || Object.keys(input).sort().join(',') !== 'arguments,skill' ||
+            typeof input.skill !== 'string' || !input.arguments || Array.isArray(input.arguments) ||
+            typeof input.arguments !== 'object') throw Error('技能调用格式无效');
+        const proposal = JSON.stringify({ type: 'skill_call', ...input });
+        if (proposal.length > 24000 || proposal.includes(config.apiKey)) throw Error('技能参数无效');
+        return proposal;
+      }
     }
     const answer = (visible + pending).replaceAll(
       config.apiKey,

@@ -78,7 +78,7 @@ export function reportSkills(
       permission: '报表查询',
       maxRecords: 80,
       description:
-        '多来源计数和趋势优先一次查 section=statistics，keyword 用逗号分隔多个业务对象名称，不加数量等后缀，返回各自source及标识、日期字段，直接交给 create 的 charts。复杂报表先查 section=operations 获取操作格式，section=schema 按 keyword 查嵌套属性，每页最多20条。section=templates 搜索模板与指标，keyword 可用样表业务字段标题，勿传原始数据。按 keyword 搜索内置源，source 指定字段目录，内置源默认每页20条，page 从1开始。section=relations 查关联，shared 查已发布共享版本，external 查连接，加 connection 查表，再加 source 查字段。仅用目录真实字段。',
+        '多来源计数和趋势优先一次查 section=statistics，keyword 用逗号分隔多个业务对象名称，不加数量等后缀，返回各自source及标识、日期与可用状态字段，直接交给 create 的 charts。复杂报表先查 section=operations 获取操作格式，section=schema 按 keyword 查嵌套属性，每页最多20条。section=templates 搜索模板与指标，keyword 可用样表业务字段标题，勿传原始数据。按 keyword 搜索内置源，source 指定字段目录，内置源默认每页20条，page 从1开始。section=relations 查关联，shared 查已发布共享版本，external 查连接，加 connection 查表，再加 source 查字段。仅用目录真实字段。',
       inputSchema: {
         required: [],
         properties: {
@@ -221,6 +221,9 @@ export function reportSkills(
           '新增',
           '配置',
           '做一个',
+          '做一张',
+          '做个',
+          '做张',
           '生成',
           '修改',
           '调整',

@@ -183,7 +183,7 @@ export function planReport(
         !chartTypes.includes(item.chart) ||
         (item.recentDays !== undefined && !item.dateField)
       )
-        throw new Error('请核对多图参数和日期字段');
+        throw new Error('charts 每项只允许 source、title、fields、chart、width、dateField、recentDays。必填非空 title，fields 为字符串，chart 为 METRIC、LINE、BAR、PIE 或 TABLE，recentDays 必须同时给出 dateField');
       const width = item.width ?? (item.chart === 'METRIC' ? 4 : 12);
       if (!Number.isInteger(width) || width < 1 || width > 12)
         throw new Error('图表宽度为 1 到 12');

@@ -194,6 +194,7 @@ export function agentReadSkills(options: AgentReadOptions): AgentSkill[] {
     } else properties.id = { type: 'string', maxLength: 128 };
     return {
       id: `com.levin.oak.base.${resource}.${action}`,
+      subject: title,
       sourceBindings:
         options[action] && !options.sameMethodAdapter
           ? []

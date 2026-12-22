@@ -326,7 +326,7 @@ it('按顺序布局多源统计，筛选仅收窄趋势的滚动窗口', () => {
     expect(() => build({ ...trend, ...invalid })).toThrow();
 });
 
-it('一次只查询授权目录中指定来源的标识与日期', async () => {
+it('一次只查询授权目录中指定来源的标识、状态与日期', async () => {
   const { reportDirectory } = await import('../agent-report-directory');
   const source = catalog.sources[0]!;
   const rows = reportDirectory(
@@ -337,6 +337,7 @@ it('一次只查询授权目录中指定来源的标识与日期', async () => {
           fields: [
             ...source.fields,
             { id: 'secret', title: '姓名', type: 'STRING' },
+            { id: 'state', title: '状态', type: 'ENUM' },
           ],
         },
         { ...source, id: 'other', title: '其他' },
@@ -346,6 +347,6 @@ it('一次只查询授权目录中指定来源的标识与日期', async () => {
     { section: 'statistics', keyword: '用户、未知' },
   );
   expect(rows).toEqual([
-    { source: 'users', title: '用户', fields: source.fields },
+    { source: 'users', title: '用户', fields: [...source.fields,{ id: 'state', title: '状态', type: 'ENUM' }] },
   ]);
 });

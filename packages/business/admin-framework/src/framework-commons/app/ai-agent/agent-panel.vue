@@ -894,6 +894,9 @@ async function send(answering = false) {
             groups.value.find((group) => group.provider !== localCode)
               ?.options[0]?.choice,
           checkpoint,
+          directory: () =>
+            currentTurn === turnSequence && !signal.aborted && startingIdentity === activeContextKey()
+              ? props.navigation?.directory?.() ?? [] : [],
           navigation: shared.value
             ? () =>
                 shared.value &&

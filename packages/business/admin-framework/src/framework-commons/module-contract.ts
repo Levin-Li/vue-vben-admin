@@ -83,6 +83,8 @@ export interface AdminFrontendModule<
 > {
   apiModuleBase?: string;
   backendRouteMappings?: AdminBackendRouteMapping[];
+  /** 仅在当前授权菜单内本地匹配的帮助标题，不向模型发送正文。 */
+  agentHelp?: Array<{ title: string; pages: Array<{ path: string }> }>;
   components?: Record<string, Component>;
   locales?: AdminLocaleMessagesMap;
   menus?: AdminMenuItem[];
