@@ -15,6 +15,8 @@ export interface DomainSslCertDnsRecordApply {
 }
 
 export interface DomainSslCertManualConfig {
+  replacementConfirmation?: string;
+  validateOnly?: boolean;
   id?: string;
   remark?: string;
   sslCertChainPem?: string;
@@ -31,6 +33,8 @@ export interface DomainSslCertRetrieve {
 }
 
 export interface DomainSslCertRecord {
+  sslApplyApi?: string;
+  exInfo?: {replacementConfirmation?: string; fingerprint?: string; oldExpiry?: string};
   domain?: string;
   id?: string;
   localSaveDir?: string;

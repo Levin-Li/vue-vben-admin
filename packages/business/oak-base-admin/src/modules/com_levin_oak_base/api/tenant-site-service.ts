@@ -17,6 +17,7 @@ export interface TenantSiteIdReq {
 }
 
 export interface ManualSslCertConfig {
+  replacementConfirmation?: string;
   certChainPem?: string;
   id?: string;
   privateKeyPem?: string;

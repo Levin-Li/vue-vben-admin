@@ -12,6 +12,7 @@ import { Form, Input, Modal, Spin, message } from 'ant-design-vue';
 
 import { domainSslCertService } from '../../api/domain-ssl-cert-service';
 
+import { getTenantSiteSslRenewBeforeDays, loadTenantSiteSslRenewBeforeDays } from '../api-module';
 import CrudPage from '../crud-page.vue';
 import { domainSslCertPageCrudConfig } from './config';
 
@@ -203,12 +204,13 @@ function canApplySslCert(record: Record<string, any>) {
     return false;
   }
 
-  if (record.sslApplyStatus === 'Failed' || !record.sslCertExpiredTime) {
+  if (record.sslApplyApi === 'manual://ssl-cert') return false;
+  if (!record.sslCertExpiredTime) {
     return true;
   }
 
   const expiredAt = parseDateTimeValue(record.sslCertExpiredTime);
-  const renewBeforeMs = 30 * 24 * 60 * 60 * 1000;
+  const renewBeforeMs = getTenantSiteSslRenewBeforeDays() * 24 * 60 * 60 * 1000;
   return Number.isNaN(expiredAt)
     ? false
     : expiredAt <= Date.now() + renewBeforeMs;
@@ -288,7 +290,28 @@ async function submitManual(loadList?: () => void | Promise<void>) {
 
   manualSubmitting.value = true;
   try {
-    await domainSslCertService.configManualSslCert(manualForm, {
+    const payload = { ...manualForm };
+    const preview = await domainSslCertService.configManualSslCert(
+      { ...payload, validateOnly: true },
+      { timeout: SSL_CERT_REQUEST_TIMEOUT_MS },
+    );
+    if (!manualOpen.value || manualTargetCert.value?.id !== payload.id) return;
+    const proof = preview.exInfo?.replacementConfirmation;
+    if (proof) {
+      const proceed = await new Promise<boolean>((resolve) => {
+        Modal.confirm({
+          title: '新证书的有效期更短，是否仍然替换？',
+          content: `${certDomain} 原证书到期时间 ${preview.exInfo?.oldExpiry}，新证书到期时间 ${preview.sslCertExpiredTime}。`,
+          okText: '确认替换',
+          cancelText: '保留原证书',
+          onOk: () => resolve(true),
+          onCancel: () => resolve(false),
+        });
+      });
+      if (!proceed || !manualOpen.value || manualTargetCert.value?.id !== payload.id) return;
+      payload.replacementConfirmation = proof;
+    }
+    await domainSslCertService.configManualSslCert(payload, {
       timeout: SSL_CERT_REQUEST_TIMEOUT_MS,
     });
     message.success('SSL证书已配置');
@@ -301,6 +324,7 @@ async function submitManual(loadList?: () => void | Promise<void>) {
 
 onMounted(async () => {
   resetManualForm();
+  void loadTenantSiteSslRenewBeforeDays().catch(() => undefined);
   try {
     await prepareCertRecordFromRoute();
   } finally {

@@ -9275,7 +9275,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDomainSslCertController",
       "method": "create",
       "action": "新增",
-      "line": 57,
+      "line": 61,
       "parameters": [
         {
           "name": "data",
@@ -9299,7 +9299,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDomainSslCertController",
       "method": "list",
       "action": "查询列表",
-      "line": 69,
+      "line": 73,
       "parameters": [
         {
           "name": "params",
@@ -9323,7 +9323,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDomainSslCertController",
       "method": "retrieve",
       "action": "查看详情",
-      "line": 81,
+      "line": 85,
       "parameters": [
         {
           "name": "params",
@@ -9347,7 +9347,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDomainSslCertController",
       "method": "applySslCert",
       "action": "申请SSL",
-      "line": 93,
+      "line": 97,
       "parameters": [
         {
           "name": "data",
@@ -9371,7 +9371,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDomainSslCertController",
       "method": "applyForDnsRecord",
       "action": "申请SSL",
-      "line": 105,
+      "line": 109,
       "parameters": [
         {
           "name": "data",
@@ -9395,7 +9395,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDomainSslCertController",
       "method": "configManualSslCert",
       "action": "配置SSL",
-      "line": 117,
+      "line": 121,
       "parameters": [
         {
           "name": "data",
@@ -9419,7 +9419,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDomainSslCertController",
       "method": "downloadCert",
       "action": "下载证书",
-      "line": 129,
+      "line": 133,
       "parameters": [
         {
           "name": "data",
@@ -22467,7 +22467,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizTenantSiteController",
       "method": "createDnsRecord",
       "action": "添加解析记录",
-      "line": 57,
+      "line": 58,
       "parameters": [
         {
           "name": "id",
@@ -22496,7 +22496,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizTenantSiteController",
       "method": "addDnsRecord",
       "action": null,
-      "line": 74,
+      "line": 75,
       "parameters": [
         {
           "name": "id",
@@ -22525,7 +22525,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizTenantSiteController",
       "method": "applyDomain",
       "action": "申请域名",
-      "line": 78,
+      "line": 79,
       "parameters": [
         {
           "name": "data",
@@ -22549,7 +22549,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizTenantSiteController",
       "method": "applyExistingDomain",
       "action": "申请域名",
-      "line": 90,
+      "line": 91,
       "parameters": [
         {
           "name": "id",
@@ -22578,7 +22578,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizTenantSiteController",
       "method": "availableSuffixes",
       "action": "获取所有可用域名后缀",
-      "line": 102,
+      "line": 103,
       "parameters": [
         {
           "name": "params",
@@ -22602,7 +22602,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizTenantSiteController",
       "method": "canApply",
       "action": "检查域名是否可注册",
-      "line": 114,
+      "line": 115,
       "parameters": [
         {
           "name": "data",
@@ -22626,7 +22626,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizTenantSiteController",
       "method": "configManualSslCert",
       "action": "配置SSL证书",
-      "line": 126,
+      "line": 127,
       "parameters": [
         {
           "name": "id",
@@ -22655,7 +22655,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizTenantSiteController",
       "method": "generateNginxConfig",
       "action": "生成NG配置",
-      "line": 148,
+      "line": 149,
       "parameters": [
         {
           "name": "id",
@@ -22684,7 +22684,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizTenantSiteController",
       "method": "generateSslCertFiles",
       "action": "生成证书文件",
-      "line": 165,
+      "line": 166,
       "parameters": [
         {
           "name": "id",
@@ -22713,7 +22713,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizTenantSiteController",
       "method": "clearCache",
       "action": "清除缓存",
-      "line": 182,
+      "line": 183,
       "parameters": [
         {
           "name": "params",
@@ -22737,7 +22737,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizTenantSiteController",
       "method": "create",
       "action": "新增",
-      "line": 194,
+      "line": 195,
       "parameters": [
         {
           "name": "data",
@@ -22761,7 +22761,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizTenantSiteController",
       "method": "delete",
       "action": "删除",
-      "line": 209,
+      "line": 210,
       "parameters": [
         {
           "name": "params",
@@ -22785,7 +22785,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizTenantSiteController",
       "method": "deleteDnsRecord",
       "action": "删除解析记录",
-      "line": 222,
+      "line": 223,
       "parameters": [
         {
           "name": "id",
@@ -22819,7 +22819,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizTenantSiteController",
       "method": "deleteDnsRecordById",
       "action": "删除解析记录",
-      "line": 240,
+      "line": 241,
       "parameters": [
         {
           "name": "id",
@@ -22853,7 +22853,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizTenantSiteController",
       "method": "list",
       "action": "查询列表",
-      "line": 265,
+      "line": 266,
       "parameters": [
         {
           "name": "params",
@@ -22877,7 +22877,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizTenantSiteController",
       "method": "publicIp",
       "action": "获取服务器公网IP",
-      "line": 281,
+      "line": 282,
       "parameters": [
         {
           "name": "params",
@@ -22901,7 +22901,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizTenantSiteController",
       "method": "sslRenewBeforeDays",
       "action": "获取SSL证书提前续期天数",
-      "line": 293,
+      "line": 294,
       "parameters": [
         {
           "name": "params",
@@ -22925,7 +22925,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizTenantSiteController",
       "method": "listDnsRecords",
       "action": "查询解析记录",
-      "line": 305,
+      "line": 306,
       "parameters": [
         {
           "name": "id",
@@ -22954,7 +22954,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizTenantSiteController",
       "method": "queryDnsRecord",
       "action": null,
-      "line": 323,
+      "line": 324,
       "parameters": [
         {
           "name": "id",
@@ -22983,7 +22983,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizTenantSiteController",
       "method": "renewDomain",
       "action": "续期域名",
-      "line": 327,
+      "line": 328,
       "parameters": [
         {
           "name": "id",
@@ -23012,7 +23012,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizTenantSiteController",
       "method": "retrieve",
       "action": "查看详情",
-      "line": 339,
+      "line": 340,
       "parameters": [
         {
           "name": "params",
@@ -23036,7 +23036,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizTenantSiteController",
       "method": "syncDomainStatus",
       "action": "同步域名状态",
-      "line": 354,
+      "line": 355,
       "parameters": [
         {
           "name": "id",
@@ -23065,7 +23065,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizTenantSiteController",
       "method": "applySslCert",
       "action": "申请SSL证书",
-      "line": 366,
+      "line": 367,
       "parameters": [
         {
           "name": "id",
@@ -23094,7 +23094,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizTenantSiteController",
       "method": "syncSslCertStatus",
       "action": "同步SSL证书状态",
-      "line": 378,
+      "line": 379,
       "parameters": [
         {
           "name": "id",
@@ -23123,7 +23123,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizTenantSiteController",
       "method": "update",
       "action": "更新",
-      "line": 390,
+      "line": 391,
       "parameters": [
         {
           "name": "data",
@@ -23147,7 +23147,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizTenantSiteController",
       "method": "updateDnsRecord",
       "action": "更新解析记录",
-      "line": 403,
+      "line": 404,
       "parameters": [
         {
           "name": "id",
@@ -23176,7 +23176,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizTenantSiteController",
       "method": "updateDnsRecordById",
       "action": "更新解析记录",
-      "line": 420,
+      "line": 421,
       "parameters": [
         {
           "name": "id",

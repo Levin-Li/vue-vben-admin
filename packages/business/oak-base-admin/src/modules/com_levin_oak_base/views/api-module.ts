@@ -438,7 +438,7 @@ const tenantSiteCapabilityState: {
   loadSslRenewBeforeDaysPromise: null,
   publicIp: '',
   publicIpLoaded: false,
-  sslRenewBeforeDays: 30,
+  sslRenewBeforeDays: 7,
   sslRenewBeforeDaysLoaded: false,
   suffixApplyApiMap: {},
   suffixDomainRenewBeforeDaysMap: {},
@@ -563,7 +563,7 @@ export async function loadTenantSiteSslRenewBeforeDays() {
       tenantSiteCapabilityState.sslRenewBeforeDays =
         Number.isFinite(normalizedDays) && normalizedDays >= 0
           ? normalizedDays
-          : 30;
+          : 7;
       tenantSiteCapabilityState.sslRenewBeforeDaysLoaded = true;
       return tenantSiteCapabilityState.sslRenewBeforeDays;
     })
