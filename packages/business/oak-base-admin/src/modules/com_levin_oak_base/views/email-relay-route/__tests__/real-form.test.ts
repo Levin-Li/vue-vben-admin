@@ -130,13 +130,10 @@ async function confirmTargetEditor(manager: any) {
 }
 
 async function fillBase(modal: any) {
-  await itemByLabel(modal, '路由名称').get('input').setValue('客服邮件');
   itemByLabel(modal, '邮件域名')
     .getComponent(Select)
     .vm.$emit('update:value', 'example.test');
-  itemByLabel(modal, '提供商')
-    .getComponent(Select)
-    .vm.$emit('update:value', 'forward-email');
+
   await flushPromises();
 }
 
@@ -150,6 +147,32 @@ async function save() {
 }
 
 describe('邮件中转真实标准表单', () => {
+  it('常用操作保持精简，展开高级操作可单独修复 DNS', async () => {
+    wrapper = mount(EmailRelayPage, {
+      attachTo: document.body,
+      global: {
+        plugins: [createPinia()],
+        stubs: { Page: { template: '<div><slot /></div>' } },
+      },
+    });
+    await flushPromises();
+    const labels = () =>
+      wrapper!
+        .findComponent(CrudPage)
+        .props('config')
+        .rowActions?.map((item: any) => item.label);
+    expect(labels()).toEqual(['自动配置', '测试配置']);
+    const toggle = wrapper
+      .findAllComponents(Button)
+      .find((button) => button.text() === '高级操作');
+    expect(toggle).toBeDefined();
+    await toggle!.trigger('click');
+    await flushPromises();
+    expect(labels()).toContain('同步/修复DNS');
+    expect(labels()).toContain('删除提供商资源');
+    expect(mocks.post).not.toHaveBeenCalled();
+  });
+
   it('从真实表格打开编辑，保留既有目标并保存修改后的地址', async () => {
     const record = {
       id: 'relay-existing',
@@ -261,7 +284,7 @@ describe('邮件中转真实标准表单', () => {
       String(path).endsWith('/EmailRelayRoute/create'),
     );
     expect(submitted?.[1].data).toMatchObject({
-      name: '客服邮件',
+      name: 'support@example.test',
       mailDomain: 'example.test',
       localPart: 'support',
       providerCode: 'forward-email',

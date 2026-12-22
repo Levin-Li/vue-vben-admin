@@ -80,13 +80,14 @@ export const emailRelayRoutePageCrudConfig: CrudPageConfig = {
     editable: true,
     enable: true,
     localPart: 'support',
+    providerCode: 'forward-email',
     orderCode: 100,
     syncStatus: 'Pending',
     targetList: [],
   },
   defaultQuery: { pageIndex: 1, pageSize: 10 },
   description:
-    '将自定义域名邮件路由至一个或多个外部邮箱和 HTTPS Webhook。DNS 按 Forward Email 验证记录手动配置；Webhook 由 Forward Email 原生投递，按其 X-Webhook-Signature 和重试语义处理。',
+    '选择托管域名、填写别名和投递目标。保存后点击「自动配置」，系统将添加域名、补齐收件 DNS 并验证别名。',
   // 单独声明详情字段，保留表格、查询和提交配置。
   detailExtraFields: [
     { key: 'syncVersion', label: '同步版本', detail: false },
@@ -179,8 +180,8 @@ export const emailRelayRoutePageCrudConfig: CrudPageConfig = {
       layoutGroupTitle: '基础信息',
       layoutGroup: 'basic',
       layoutGroupOrder: -10,
-      layoutOrder: 15,
-      required: true,
+      layoutOrder: 45,
+      help: '选填，留空使用完整邮箱地址。',
       search: true,
       table: true,
       width: 180,
@@ -195,7 +196,7 @@ export const emailRelayRoutePageCrudConfig: CrudPageConfig = {
       layoutOrder: 35,
       required: true,
       allowInput: true,
-      help: '可搜索并选择本系统已托管的根域名，也可手工输入外部域名；仅本地域名可自动同步 DNS。',
+      help: '请选择未用于其他收件服务的托管域名。手工输入的外部域名需自行管理 DNS。',
       loadOptions: domainOptionsLoader,
       remoteSearch: true,
       table: true,
@@ -206,6 +207,7 @@ export const emailRelayRoutePageCrudConfig: CrudPageConfig = {
     {
       key: 'localPart',
       label: '邮箱别名',
+      help: '仅填 @ 前的部分，例如 support。',
       layoutGroupTitle: '基础信息',
       layoutGroup: 'basic',
       layoutGroupOrder: -10,
@@ -222,7 +224,7 @@ export const emailRelayRoutePageCrudConfig: CrudPageConfig = {
       layoutGroup: 'basic',
       layoutGroupOrder: -10,
       layoutOrder: 20,
-      required: true,
+      form: false,
       search: true,
       table: true,
       type: 'select',
@@ -232,6 +234,7 @@ export const emailRelayRoutePageCrudConfig: CrudPageConfig = {
     {
       key: 'syncStatus',
       label: '同步状态',
+      form: false,
       layoutGroup: 'basic',
       layoutGroupOrder: -10,
       layoutGroupTitle: '基础信息',
@@ -312,9 +315,10 @@ export const emailRelayRoutePageCrudConfig: CrudPageConfig = {
     nextValues.localPart = String(nextValues.localPart || '')
       .trim()
       .toLowerCase();
-    nextValues.name = String(
-      nextValues.name || `${nextValues.localPart}@${nextValues.mailDomain}`,
-    ).trim();
+    nextValues.providerCode ||= 'forward-email';
+    nextValues.name =
+      String(nextValues.name || '').trim() ||
+      `${nextValues.localPart}@${nextValues.mailDomain}`;
     nextValues.editable = true;
     nextValues.enable = nextValues.enable !== false;
     nextValues.orderCode = nextValues.orderCode ?? 100;

@@ -1,7 +1,7 @@
 <script lang="ts" setup>
-import { computed } from 'vue';
+import { computed, h, ref } from 'vue';
 
-import { message, Modal } from 'ant-design-vue';
+import { Button, message, Modal } from 'ant-design-vue';
 
 import { emailRelayRouteService } from '../../api/email-relay-route-service';
 import CrudPage from '../crud-page.vue';
@@ -14,14 +14,41 @@ type RelayOperationResult = {
   message?: string;
   ready?: boolean;
   success?: boolean;
+  steps?: string[];
+  stage?: string;
   warnings?: string[];
 };
 
 type RelayRouteRecord = { id?: number | string };
 
+const advanced = ref(false);
 const pageConfig = computed(() => ({
   ...emailRelayRoutePageCrudConfig,
   rowActions: [
+    {
+      confirmText:
+        '确认在 Forward Email 添加或复用域名、补齐 MX 和验证 TXT，并在验证通过后同步别名？不会删除或覆盖已有 DNS。',
+      handler: async (record: RelayRouteRecord) => {
+        const result = (await emailRelayRouteService.autoConfigure({
+          id: record.id,
+        })) as RelayOperationResult;
+        const showResult = result?.success ? Modal.success : Modal.warning;
+        await showResult({
+          width: '26rem',
+          title: result?.success ? '自动配置完成' : '自动配置待继续',
+          content: h('div', [
+            ...(result?.steps ?? []).map((step, index) =>
+              h('p', `${index + 1}. ${step}`),
+            ),
+            h('strong', result?.message || '未返回自动配置结果。'),
+          ]),
+        });
+        return record;
+      },
+      label: '自动配置',
+      reloadAfterAction: true as const,
+      successMessage: false as const,
+    },
     {
       handler: async (record: RelayRouteRecord) => {
         const result = (await emailRelayRouteService.testConfiguration({
@@ -74,24 +101,6 @@ const pageConfig = computed(() => ({
       successMessage: false as const,
     },
     {
-      confirmText:
-        '确认同步中转路由并自动配置或补回可管理的 DNS 记录吗？系统不会删除 DNS 记录。',
-      handler: async (record: RelayRouteRecord) => {
-        const result = (await emailRelayRouteService.autoConfigure({
-          id: record.id,
-        })) as RelayOperationResult;
-        await Modal.info({
-          width: '26rem',
-          title: result?.success ? '自动配置完成' : '自动配置未完全完成',
-          content: result?.message || '未返回自动配置结果。',
-        });
-        return record;
-      },
-      label: '自动配置',
-      reloadAfterAction: false as const,
-      successMessage: false as const,
-    },
-    {
       confirmText: '确认将当前路由同步到邮件提供商吗？',
       handler: async (record: RelayRouteRecord) => {
         await emailRelayRouteService.sync({ id: record.id });
@@ -102,7 +111,7 @@ const pageConfig = computed(() => ({
     },
     {
       confirmText:
-        '确认同步或补回 Forward Email 验证记录吗？系统只会新增或更新，不会删除 DNS 记录。',
+        '确认同步或补回 Forward Email 验证记录吗？系统只补缺，不覆盖或删除记录。',
       handler: async (record: RelayRouteRecord) => {
         const result = (await emailRelayRouteService.syncDns({
           id: record.id,
@@ -128,12 +137,20 @@ const pageConfig = computed(() => ({
       },
       label: '删除提供商资源',
     },
-  ],
+  ].filter(
+    (action) =>
+      advanced.value || ['自动配置', '测试配置'].includes(action.label),
+  ),
 }));
 </script>
 
 <template>
   <CrudPage :config="pageConfig">
+    <template #toolbar-extra>
+      <Button :aria-pressed="advanced" @click="advanced = !advanced">
+        {{ advanced ? '收起高级操作' : '高级操作' }}
+      </Button>
+    </template>
     <template #form-field-targetList="{ disabled, formState }">
       <RelayTargetManager
         :disabled="disabled"

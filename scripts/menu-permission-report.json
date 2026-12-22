@@ -2590,7 +2590,7 @@
         "chain": [
           "domainOptionsLoader"
         ],
-        "entry": "views/email-relay-route/config.ts:199"
+        "entry": "views/email-relay-route/config.ts:200"
       }
     ],
     "shared": [],
@@ -2598,7 +2598,7 @@
     "declaredActions": {},
     "conditional": [
       {
-        "at": "views/email-relay-route/config.ts:147",
+        "at": "views/email-relay-route/config.ts:148",
         "endpoint": "/Tenant/list",
         "condition": "下拉 tenantId · 仅平台用户可见 · 查询",
         "operation": "com.levin.oak.base:平台数据-平台租户::查询列表"
