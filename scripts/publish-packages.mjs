@@ -36,6 +36,7 @@ import {
   verifyTarballRouteAssets,
 } from './publish-artifact-gate.mjs';
 import { cleanupOldReleaseArtifacts } from './release-artifact-cleanup.mjs';
+import { projectRoot } from './sync-frontend-rule-docs.mjs';
 
 const frontendRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const packagesRoot = resolve(frontendRoot, 'packages');
@@ -693,6 +694,12 @@ async function main() {
           tarball,
           '本地 tarball',
         );
+        // 对将要上传的同一个压缩包逐文件比对下游规范，任何候选失败均不上传。
+        run('python3', [
+          '-B',
+          resolve(projectRoot, 'scripts/verify-downstream-docs.py'),
+          tarball,
+        ]);
         verifyTarballManifest(packageInfo, tarball, expectedVersions);
         tarballs.set(name, tarball);
       },

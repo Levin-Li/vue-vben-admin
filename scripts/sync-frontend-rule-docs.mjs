@@ -1,4 +1,5 @@
 import { Buffer } from 'node:buffer';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   existsSync,
@@ -16,7 +17,7 @@ const frontendRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export function resolveProjectRoot(frontendDir, override) {
   return override ? resolve(override) : resolve(frontendDir, '..', '..');
 }
-const projectRoot = resolveProjectRoot(
+export const projectRoot = resolveProjectRoot(
   frontendRoot,
   process.env.LEVIN_PROJECT_ROOT,
 );
@@ -146,9 +147,16 @@ export function syncPackageDocuments(
   const docs = resolve(packageRoot, 'docs');
   const reference = resolve(docs, 'project-reference');
   const sources = collectReferenceDocuments(root, adminRoot);
-  const standard = readFileSync(
-    resolve(root, 'docs/release/MODULE-DEVELOPMENT-STANDARD.md'),
+  // 两端从相同的受控清单取文件，避免复制整个发布记录目录。
+  const kit = JSON.parse(
+    execFileSync(
+      'python3',
+      ['-B', resolve(root, 'scripts/verify-downstream-docs.py'), '--list'],
+      { encoding: 'utf8' },
+    ),
   );
+  const workflow =
+    '所有子项目必须遵循 [模块开发规范](docs/MODULE-DEVELOPMENT-STANDARD.md) 和 [开发规范总索引](docs/00-开发规范总索引.md)，统一执行 Git、OpenSpec 和 AI Agent 工作流程。按[接入手册](docs/manual/downstream.md)配置根入口和检查工具。';
   // 已发布包的 Agent 入口由同一模板生成，重新构建不能丢失直接使用指南链接。
   const usageDocuments = {
     '@vben/runtime':
@@ -166,8 +174,8 @@ export function syncPackageDocuments(
   };
   const usageDocument =
     usageDocuments[manifest.name] ??
-    (existsSync(resolve(docs, '聚合包使用与迁移指南.md'))
-      ? '聚合包公开入口与升级步骤见 [使用与迁移指南](docs/聚合包使用与迁移指南.md)。'
+    (existsSync(resolve(docs, '聚合包使用指南.md'))
+      ? '聚合包公开入口见 [使用指南](docs/聚合包使用指南.md)。'
       : '');
   let indexedUsageDocument = usageDocument;
   if (manifest.name === '@levin/admin-framework') {
@@ -251,12 +259,17 @@ export function syncPackageDocuments(
     rmSync(resolve(docs, 'frontend-rules'), { recursive: true, force: true });
     rmSync(reference, { recursive: true, force: true });
   }
-  output(resolve(docs, 'MODULE-DEVELOPMENT-STANDARD.md'), standard);
+  for (const file of kit) {
+    output(
+      resolve(docs, file),
+      readFileSync(resolve(root, 'docs/release', file)),
+    );
+  }
   output(resolve(reference, '.gitignore'), '*\n');
   output(resolve(reference, '.npmignore'), '');
   output(
     resolve(docs, '.gitignore'),
-    '/MODULE-DEVELOPMENT-STANDARD.md\n/project-reference/\n',
+    [...kit, 'project-reference/'].map((file) => `/${file}\n`).join(''),
   );
   output(resolve(docs, '.npmignore'), '');
   const inventory = [];
@@ -275,11 +288,11 @@ export function syncPackageDocuments(
   );
   output(
     resolve(reference, 'INDEX.md'),
-    `# 发布方项目参考资料\n\n这些设计、实现、使用指南和开发规范是发布方项目参考，不构成下游项目额外强制规范。下游规范见 [模块开发规范](../MODULE-DEVELOPMENT-STANDARD.md)。发布、验收、审计、迁移、部署、运维和执行记录不随包提供。\n\n完整文件及 SHA-256 清单：[manifest.json](manifest.json)。\n\n${inventory.map(({ path }) => `- [${path}](${encodeURI(path)})`).join('\n')}\n`,
+    `# 发布方项目参考资料\n\n背景资料不替代强制开发流程。子项目必须遵循 [模块开发规范](../MODULE-DEVELOPMENT-STANDARD.md)。发布、验收、审计、迁移、部署、运维和执行记录不随包提供。\n\n完整文件及 SHA-256 清单：[manifest.json](manifest.json)。\n\n${inventory.map(({ path }) => `- [${path}](${encodeURI(path)})`).join('\n')}\n`,
   );
   output(
     resolve(packageRoot, 'AGENTS.md'),
-    `# Published Package AGENTS.md\n\n${manualEntry}<INSTRUCTIONS>\n本文件随 ${manifest.name} npm 发布包分发。使用本包进行二次开发、扩展、配置、升级或发布的子项目，必须先读取并遵循 [模块开发规范](docs/MODULE-DEVELOPMENT-STANDARD.md)。规范仅约束公开入口、兼容扩展、安全、测试和升级，不要求采用发布方代码包名、目录或业务实现。\n\n${indexedUsageDocument}${interfaceScaleDocument}${profileDocument}${roleAssignmentDocument}${selectorDocument}${summaryEditorDocuments}${invitationDocument}${reportDocument}${helpCenterDocument}\n\n[项目设计和开发参考资料](docs/project-reference/INDEX.md) 为非规范性参考，不构成下游项目的强制要求。\n</INSTRUCTIONS>\n`,
+    `# Published Package AGENTS.md\n\n${manualEntry}<INSTRUCTIONS>\n本文件随 ${manifest.name} npm 发布包分发。\n\n${workflow}\n\n${indexedUsageDocument}${interfaceScaleDocument}${profileDocument}${roleAssignmentDocument}${selectorDocument}${summaryEditorDocuments}${invitationDocument}${reportDocument}${helpCenterDocument}\n\n[项目设计和开发参考资料](docs/project-reference/INDEX.md) 为非规范性参考，不构成下游项目的强制要求。\n</INSTRUCTIONS>\n`,
   );
   const readmePath = resolve(packageRoot, 'README.md');
   let readme = existsSync(readmePath)
@@ -287,7 +300,18 @@ export function syncPackageDocuments(
     : `# ${manifest.name}\n`;
   if (!readme.includes('docs/project-reference/INDEX.md')) {
     readme +=
-      '\n## 模块开发与设计资料\n\n使用本模块的子项目必须遵循 [模块开发规范](docs/MODULE-DEVELOPMENT-STANDARD.md)。[项目设计和开发参考资料](docs/project-reference/INDEX.md) 提供发布方的设计、需求及规则背景，不构成下游强制约束。\n';
+      '\n## 模块开发与设计资料\n\n[项目设计和开发参考资料](docs/project-reference/INDEX.md) 提供发布方的设计、需求及规则背景，不构成下游强制约束。\n';
+  }
+  readme = readme.replace(
+    '使用本模块的子项目必须遵循 [模块开发规范](docs/MODULE-DEVELOPMENT-STANDARD.md)。[项目设计和开发参考资料]',
+    '[项目设计和开发参考资料]',
+  );
+  if (!readme.includes(workflow)) {
+    readme = readme.replace(
+      /^(# [^\n]+\n)/,
+      (heading) => `${heading}\n${workflow}\n`,
+    );
+    if (!readme.includes(workflow)) readme = `${workflow}\n\n${readme}`;
   }
   output(readmePath, readme);
   return inventory;
@@ -306,10 +330,19 @@ if (
       readFileSync(resolve(args[inventoryIndex + 1]), 'utf8'),
     ).map(({ path }) => resolve(frontendRoot, path));
   else if (args.includes('--all'))
-    roots = [
-      'packages/business/admin-framework',
-      'packages/business/oak-base-admin',
-    ].map((path) => resolve(frontendRoot, path));
+    // 与发布器使用同一公开包清单，避免只检查两个业务包。
+    roots = execFileSync(
+      process.execPath,
+      [
+        resolve(frontendRoot, 'scripts/publish-packages.mjs'),
+        '--list',
+        '--no-version-sync',
+      ],
+      { cwd: frontendRoot, encoding: 'utf8' },
+    )
+      .trim()
+      .split(/\r?\n/)
+      .map((line) => resolve(frontendRoot, line.split('\t')[1]));
   for (const packageRoot of roots) {
     const files = syncPackageDocuments(packageRoot, { checkOnly });
     console.log(

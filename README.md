@@ -10,6 +10,10 @@
   <h1>Vue Vben Admin</h1>
 </div>
 
+## 子项目开发入口
+
+公共包的使用方必须遵循 [统一开发规范](../../docs/release/00-开发规范总索引.md) 和 [Git、OpenSpec、AI Agent 工作流程](../../docs/release/MODULE-DEVELOPMENT-STANDARD.md)。在安装包内从 README、AGENTS.md 或 docs/00-开发规范总索引.md 进入，按[接入手册](../../docs/release/manual/downstream.md)配置子项目根规则与 CI。维护者参阅[构件发布流程](docs/admin-modules-publish.md)。
+
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=vbenjs_vue-vben-admin&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=vbenjs_vue-vben-admin) [![codeql](https://github.com/vbenjs/vue-vben-admin/actions/workflows/codeql.yml/badge.svg)](https://github.com/vbenjs/vue-vben-admin/actions/workflows/codeql.yml) [![build](https://github.com/vbenjs/vue-vben-admin/actions/workflows/build.yml/badge.svg)](https://github.com/vbenjs/vue-vben-admin/actions/workflows/build.yml) [![ci](https://github.com/vbenjs/vue-vben-admin/actions/workflows/ci.yml/badge.svg)](https://github.com/vbenjs/vue-vben-admin/actions/workflows/ci.yml) [![deploy](https://github.com/vbenjs/vue-vben-admin/actions/workflows/deploy.yml/badge.svg)](https://github.com/vbenjs/vue-vben-admin/actions/workflows/deploy.yml)
 
 **English** | [中文](./README.zh-CN.md) | [日本語](./README.ja-JP.md)
@@ -158,7 +162,7 @@ If you think this project is helpful to you, you can help the author buy a cup o
 
 ## 模块开发与设计资料
 
-使用本模块的子项目必须遵循 [模块开发规范](docs/MODULE-DEVELOPMENT-STANDARD.md)。[项目设计和开发参考资料](docs/project-reference/INDEX.md) 提供发布方的设计、需求及规则背景，不构成下游强制约束。
+独立工作树通过 `LEVIN_PROJECT_ROOT` 指定配套后端根目录。上文跨仓链接按标准嵌套目录书写，独立检出时可从该根目录的 `docs/release` 读取相同规范。
 
 [前端模块构建与发布](docs/admin-modules-publish.md) · [界面缩放与 REM 接入指南](packages/business/admin-framework/docs/interface-scale.md)
 

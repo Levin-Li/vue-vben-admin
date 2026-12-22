@@ -1,9 +1,3 @@
-# Published Package AGENTS.md
+# 历史模块入口
 
-<INSTRUCTIONS>
-本文件随 @vben/plugins npm 发布包分发。使用本包进行二次开发、扩展、配置、升级或发布的子项目，必须先读取并遵循 [模块开发规范](docs/MODULE-DEVELOPMENT-STANDARD.md)。规范仅约束公开入口、兼容扩展、安全、测试和升级，不要求采用发布方代码包名、目录或业务实现。
-
-
-
-[项目设计和开发参考资料](docs/project-reference/INDEX.md) 为非规范性参考，不构成下游项目的强制要求。
-</INSTRUCTIONS>
+本目录已并入 [@vben/runtime](../../runtime/README.md)，不单独构建或发布。必须遵循[前端根规则](../../../AGENTS.md)及现行聚合包的 Git、OpenSpec 和 AI Agent 工作流程。按[导入映射](../../@core/foundation/docs/聚合包使用与迁移指南.md)定位现行公开入口，不能重新启用旧包。

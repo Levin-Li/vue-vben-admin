@@ -1,23 +1,3 @@
-# @vben/icons
+# @vben/icons（已合并）
 
-用于多个 `app` 公用的图标文件，继承了 `@vben-core/icons` 的所有能力。业务上有通用图标可以放在这里。
-
-## 用法
-
-### 添加依赖
-
-```bash
-# 进入目标应用目录，例如 apps/xxxx-app
-# cd apps/xxxx-app
-pnpm add @vben/icons
-```
-
-### 使用
-
-```ts
-import { X } from '@vben/icons';
-```
-
-## 模块开发与设计资料
-
-使用本模块的子项目必须遵循 [模块开发规范](docs/MODULE-DEVELOPMENT-STANDARD.md)。[项目设计和开发参考资料](docs/project-reference/INDEX.md) 提供发布方的设计、需求及规则背景，不构成下游强制约束。
+本目录仅保留历史定位。使用 [@vben/runtime](../runtime/README.md)，通过 `@vben/runtime/icons` 导入。通配符表示相应的公开子路径。安装和升级前阅读[聚合包导入映射](../@core/foundation/docs/聚合包使用与迁移指南.md)及[开发规则](../../AGENTS.md)。

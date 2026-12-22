@@ -1,5 +1,7 @@
 # @levin/admin-framework
 
+所有子项目必须遵循 [模块开发规范](docs/MODULE-DEVELOPMENT-STANDARD.md) 和 [开发规范总索引](docs/00-开发规范总索引.md)，统一执行 Git、OpenSpec 和 AI Agent 工作流程。按[接入手册](docs/manual/downstream.md)配置根入口和检查工具。
+
 API 方法权限的服务级默认值与覆盖规则见 [服务权限默认值使用指南](docs/service-permission-defaults.md)。
 
 [标准 CRUD 自动查询指南](docs/crud-auto-search.md)说明页面默认配置及已保存设置的优先级。
@@ -97,7 +99,7 @@ HTML 字段与独立页面的安全富文本编辑接入见[公共富文本编�
 
 ## 模块开发与设计资料
 
-使用本模块的子项目必须遵循 [模块开发规范](docs/MODULE-DEVELOPMENT-STANDARD.md)。[项目设计和开发参考资料](docs/project-reference/INDEX.md) 提供发布方的设计、需求及规则背景，不构成下游强制约束。
+[项目设计和开发参考资料](docs/project-reference/INDEX.md) 提供发布方的设计、需求及规则背景，不构成下游强制约束。
 
 公共组件：[通用行为验证码组件](docs/behavior-captcha.md)，登录与 API 二次验证共用，包含操作指引、题面刷新和验证结果事件。
 

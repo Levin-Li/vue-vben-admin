@@ -1,5 +1,7 @@
 # @levin/bpm-runtime-ui
 
+所有子项目必须遵循 [模块开发规范](docs/MODULE-DEVELOPMENT-STANDARD.md) 和 [开发规范总索引](docs/00-开发规范总索引.md)，统一执行 Git、OpenSpec 和 AI Agent 工作流程。按[接入手册](docs/manual/downstream.md)配置根入口和检查工具。
+
 独立流程执行 UI 包，提供待办详情和审批动作组件。宿主必须使用服务端返回的动作、表单与二次验证要求，不能自行放宽权限。
 
 流程图复用 `@levin/bpm-designer` 中的版本化画布（第三版树图、第四版状态图和第五版任务图），因此使用本包时还必须安装其 `peerDependencies` 声明的精确设计器版本。运行图始终以只读模式消费服务端授权的固定版本节点、连线和状态。
@@ -24,4 +26,4 @@
 
 ## 模块开发与设计资料
 
-使用本模块的子项目必须遵循 [模块开发规范](docs/MODULE-DEVELOPMENT-STANDARD.md)。[项目设计和开发参考资料](docs/project-reference/INDEX.md) 提供发布方的设计、需求及规则背景，不构成下游强制约束。
+[项目设计和开发参考资料](docs/project-reference/INDEX.md) 提供发布方的设计、需求及规则背景，不构成下游强制约束。

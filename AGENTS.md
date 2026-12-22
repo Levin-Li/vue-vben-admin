@@ -72,11 +72,11 @@
 [2026-11-15 管理前端全部可交付变更发布记录](docs/releases/20261115-all-changes.md)列出本批包版本、验证和部署边界。
 
 <INSTRUCTIONS>
-本文件随 vben-admin-monorepo npm 发布包分发。使用本包进行二次开发、扩展、配置、升级或发布的子项目，必须先读取并遵循 [模块开发规范](docs/MODULE-DEVELOPMENT-STANDARD.md)。规范仅约束公开入口、兼容扩展、安全、测试和升级，不要求采用发布方代码包名、目录或业务实现。
+管理端源码仓库按配套后端的[开发规范总索引](../../docs/release/00-开发规范总索引.md)和[模块开发规范](../../docs/release/MODULE-DEVELOPMENT-STANDARD.md)组织交付。所有子项目必须统一执行 Git、OpenSpec 和 AI Agent 工作流程。各公共包内的规范索引和接入手册分别位于 docs/00-开发规范总索引.md 和 docs/manual/downstream.md。
 
 
 
-[项目设计和开发参考资料](docs/project-reference/INDEX.md) 为非规范性参考，不构成下游项目的强制要求。
+[构件发布与文档检查](docs/admin-modules-publish.md)说明包内入口、版本与交付范围。
 </INSTRUCTIONS>
 [2026-11-25 已完成能力发布记录](docs/releases/20261125-completed-features.md)说明发布范围和未完成能力边界。
 
@@ -105,3 +105,5 @@
 - 墨韵青系统主题的[使用说明](packages/effects/layouts/docs/sidebar-interactions.md#墨韵青)与[偏好兼容指南](packages/@core/foundation/docs/聚合包使用与迁移指南.md#墨韵青偏好兼容)。
 
 - [Page Agent 独立对照试验](scripts/page-agent-pilot/README.md)
+
+- [2026-12-22 子项目统一规范与九包版本](docs/releases/20261222-downstream-standards.md)

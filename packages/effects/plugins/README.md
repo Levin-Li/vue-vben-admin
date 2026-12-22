@@ -1,32 +1,3 @@
-# @vben/plugins
+# @vben/plugins（已合并）
 
-该目录用于存放项目中集成的第三方库及其相关插件。每个插件都包含了可重用的逻辑、配置和组件，方便在项目中进行统一管理和调用。
-
-## 注意
-
-所有的第三方插件都必须以 `subpath` 形式引入，例：
-
-以 `echarts` 为例，引入方式如下：
-
-**packages.json**
-
-```json
-"exports": {
-    "./echarts": {
-      "types": "./src/echarts/index.ts",
-      "default": "./src/echarts/index.ts"
-    }
-  }
-```
-
-**使用方式**
-
-```ts
-import { useEcharts } from '@vben/plugins/echarts';
-```
-
-这样做的好处是，应用可以自行选择是否使用插件，而不会因为插件的引入及副作用而导致打包体积增大，只引入需要的插件即可。
-
-## 模块开发与设计资料
-
-使用本模块的子项目必须遵循 [模块开发规范](docs/MODULE-DEVELOPMENT-STANDARD.md)。[项目设计和开发参考资料](docs/project-reference/INDEX.md) 提供发布方的设计、需求及规则背景，不构成下游强制约束。
+本目录仅保留历史定位。使用 [@vben/runtime](../../runtime/README.md)，通过 `@vben/runtime/plugins/*` 导入。通配符表示相应的公开子路径。安装和升级前阅读[聚合包导入映射](../../@core/foundation/docs/聚合包使用与迁移指南.md)及[开发规则](../../../AGENTS.md)。

@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import {
+  cpSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -14,6 +15,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   collectReferenceDocuments,
   isReferenceDocument,
+  projectRoot,
   resolveProjectRoot,
   syncPackageDocuments,
 } from '../sync-frontend-rule-docs.mjs';
@@ -34,7 +36,22 @@ function fixture() {
     mkdirSync(join(target, '..'), { recursive: true });
     writeFileSync(target, value);
   }
-  put('docs/release/MODULE-DEVELOPMENT-STANDARD.md', '# Standard');
+  cpSync(
+    join(projectRoot, 'scripts/verify-downstream-docs.py'),
+    join(root, 'scripts/verify-downstream-docs.py'),
+  );
+  for (const file of JSON.parse(
+    execFileSync(
+      'python3',
+      ['-B', join(projectRoot, 'scripts/verify-downstream-docs.py'), '--list'],
+      { encoding: 'utf8' },
+    ),
+  )) {
+    cpSync(
+      join(projectRoot, 'docs/release', file),
+      join(root, 'docs/release', file),
+    );
+  }
   put('docs/design.md', '# Design');
   put('docs/images/diagram.svg', '<svg/>');
   put('docs/migrations/20260908-change.sql', 'select 1;');
@@ -211,6 +228,16 @@ describe('published reference documents', () => {
     );
     expect(paths).toContain('docs/project-reference/manifest.json');
     expect(paths).toContain('docs/MODULE-DEVELOPMENT-STANDARD.md');
+    expect(paths).toContain('docs/standards/01-git.md');
+    expect(paths).toContain('docs/standards/02-openspec.md');
+    expect(paths).toContain('docs/standards/03-agent.md');
+    expect(paths).toContain('docs/standards/check.py');
+    expect(paths).toContain('docs/examples/AGENTS.template.md');
+    for (const name of ['AGENTS.md', 'README.md']) {
+      expect(readFileSync(join(options.packageRoot, name), 'utf8')).toContain(
+        'Git、OpenSpec 和 AI Agent 工作流程',
+      );
+    }
     expect(
       paths.some(
         (path: string) =>

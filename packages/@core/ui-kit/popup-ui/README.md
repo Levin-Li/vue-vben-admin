@@ -1,5 +1,3 @@
-# @vben-core/popup-ui
+# @vben-core/popup-ui（已合并）
 
-## 模块开发与设计资料
-
-使用本模块的子项目必须遵循 [模块开发规范](docs/MODULE-DEVELOPMENT-STANDARD.md)。[项目设计和开发参考资料](docs/project-reference/INDEX.md) 提供发布方的设计、需求及规则背景，不构成下游强制约束。
+本目录仅保留历史定位。使用 [@vben-core/ui](../../ui/README.md)，通过 `@vben-core/ui/popup` 导入。通配符表示相应的公开子路径。安装和升级前阅读[聚合包导入映射](../../foundation/docs/聚合包使用与迁移指南.md)及[开发规则](../../../../AGENTS.md)。

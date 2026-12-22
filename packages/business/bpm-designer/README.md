@@ -1,5 +1,7 @@
 # @levin/bpm-designer
 
+所有子项目必须遵循 [模块开发规范](docs/MODULE-DEVELOPMENT-STANDARD.md) 和 [开发规范总索引](docs/00-开发规范总索引.md)，统一执行 Git、OpenSpec 和 AI Agent 工作流程。按[接入手册](docs/manual/downstream.md)配置根入口和检查工具。
+
 独立流程设计器包。它提供流程定义编辑组件和受控的定义契约；BPMN 转换、模拟和发布始终由后端工作流 API 执行。
 
 项目按原技术选型引入了 [lowflow-design 固定版本源码](third-party/lowflow-design/ORIGIN.md)及其 [MIT 许可证](third-party/lowflow-design/LICENSE)。该目录保留上游参考基线，演示接口、Element Plus 外壳和外部转换地址均未接入生产；适配工作及设计/运行共用画布以 OpenSpec 任务 4.1、4.2、4.5 的实际完成证据为准，不能因源码已引入就视为完成。
@@ -28,4 +30,4 @@ v3 图形结构编辑仅允许选择现有连线后原子插入审批、网关�
 
 ## 模块开发与设计资料
 
-使用本模块的子项目必须遵循 [模块开发规范](docs/MODULE-DEVELOPMENT-STANDARD.md)。[项目设计和开发参考资料](docs/project-reference/INDEX.md) 提供发布方的设计、需求及规则背景，不构成下游强制约束。
+[项目设计和开发参考资料](docs/project-reference/INDEX.md) 提供发布方的设计、需求及规则背景，不构成下游强制约束。
