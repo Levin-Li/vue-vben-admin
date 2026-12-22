@@ -499,7 +499,7 @@ onMounted(() => {
       </template>
 
       <template #row-actions="{ record, reload }">
-        <PluginConnectivity :record="record" />
+        <PluginConnectivity :plugin-name="getPluginName(record)" :record="record" />
         <Button
           :disabled="
             !modesReady ||

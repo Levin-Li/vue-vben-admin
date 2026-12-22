@@ -9281,20 +9281,20 @@
       },
       {
         "ref": "/ServicePluginSetting/checkConnectivity",
-        "at": "views/plugin-connectivity.vue:60",
+        "at": "views/plugin-connectivity.vue:66",
         "actionName": "查看详情",
         "uses": [
           "views/service-plugin-setting/index.vue:502 PluginConnectivity · row-actions"
         ],
         "issues": [
-          "views/plugin-connectivity.vue:60 /ServicePluginSetting/checkConnectivity 未定位到唯一触发操作"
+          "views/plugin-connectivity.vue:66 /ServicePluginSetting/checkConnectivity 未定位到唯一触发操作"
         ],
         "action": "Modal.confirm · 确认",
         "type": "弹窗确认",
         "chain": [
           "onOk"
         ],
-        "entry": "views/plugin-connectivity.vue:46"
+        "entry": "views/plugin-connectivity.vue:52"
       }
     ],
     "shared": [],
@@ -10600,20 +10600,20 @@
       },
       {
         "ref": "/ServicePluginSetting/checkConnectivity",
-        "at": "views/plugin-connectivity.vue:60",
+        "at": "views/plugin-connectivity.vue:66",
         "actionName": "查看详情",
         "uses": [
           "views/tenant-plugin-setting/index.vue:885 PluginConnectivity"
         ],
         "issues": [
-          "views/plugin-connectivity.vue:60 /ServicePluginSetting/checkConnectivity 未定位到唯一触发操作"
+          "views/plugin-connectivity.vue:66 /ServicePluginSetting/checkConnectivity 未定位到唯一触发操作"
         ],
         "action": "Modal.confirm · 确认",
         "type": "弹窗确认",
         "chain": [
           "onOk"
         ],
-        "entry": "views/plugin-connectivity.vue:46"
+        "entry": "views/plugin-connectivity.vue:52"
       }
     ],
     "shared": [

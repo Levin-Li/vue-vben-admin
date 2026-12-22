@@ -90,4 +90,39 @@ describe('已保存插件连通性检查', () => {
     await mock.confirm.mock.calls[0]![0].onOk();
     expect(mock.checkConnectivity).not.toHaveBeenCalled();
   });
+  it.each(['Rejected', 'Failed', 'Limited', 'Unconfigured'])(
+    '主机可达且业务为 %s 时不报成功',
+    async (business) => {
+      mock.checkConnectivity.mockResolvedValue({
+        valid: true,
+        network: 'Connected',
+        business,
+        message: '核对配置',
+      });
+      await render().get('button').trigger('click');
+      await mock.confirm.mock.calls[0]![0].onOk();
+      expect(mock.warning).toHaveBeenCalled();
+      expect(mock.success).not.toHaveBeenCalled();
+    },
+  );
+  it('域名查询成功时显示插件名和分项结果', async () => {
+    mock.checkConnectivity.mockResolvedValue({
+      valid: true,
+      network: 'Connected',
+      business: 'Passed',
+      message: '域名列表为空',
+    });
+    const wrapper = mount(PluginConnectivity, {
+      props: { record, pluginName: 'Forward Email' },
+    });
+    await wrapper.get('button').trigger('click');
+    await mock.confirm.mock.calls[0]![0].onOk();
+    const result = mock.success.mock.calls[0]![0];
+    expect(result.title).toContain('Forward Email');
+    expect(result.content.children.map((row: any) => row.children)).toEqual([
+      '1. 服务主机 · 可达',
+      '2. 业务接口 · 查询成功',
+      '域名列表为空',
+    ]);
+  });
 });

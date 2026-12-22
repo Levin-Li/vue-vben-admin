@@ -882,7 +882,7 @@ onMounted(() => {
                       }}
                     </div>
                     <div class="tenant-plugin-item-actions">
-                      <PluginConnectivity :record="(item as TenantPluginSettingItem).record" />
+                      <PluginConnectivity :plugin-name="(item as TenantPluginSettingItem).servicePluginName" :record="(item as TenantPluginSettingItem).record" />
                       <Button
                         @click="
                           openItemPreview(item as TenantPluginSettingItem)
