@@ -134,6 +134,9 @@ func widget(kind, id, x, y, w, h int, text string) {
 	case passwordField:
 		class = "EDIT"
 		style |= 0x008100a0
+	case readOnlyField:
+		class = "EDIT"
+		style |= 0x00810880 // selectable, read-only, horizontal scrolling
 	case field:
 		class = "EDIT"
 		style |= 0x00810080

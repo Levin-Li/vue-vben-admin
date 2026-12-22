@@ -44,11 +44,12 @@ void make(int kind,int ident,int x,int y,int w,int h,const char*text){
  if(ident==2||ident==1||ident==15)b.bezelColor=NSColor.controlAccentColor;
  v=b;
  }else{
- NSTextField *f=kind==2?[NSTextField textFieldWithString:str(text)]:[NSTextField wrappingLabelWithString:str(text)];
+ NSTextField *f=(kind==2||kind==8)?[NSTextField textFieldWithString:str(text)]:[NSTextField wrappingLabelWithString:str(text)];
  if(kind==1){f.font=[NSFont systemFontOfSize:17 weight:NSFontWeightSemibold];}
  else if(kind==5){f.font=[NSFont systemFontOfSize:12];f.textColor=NSColor.secondaryLabelColor;}
  if(ident==21)f.textColor=NSColor.controlAccentColor;
- if(kind==2)f.usesSingleLineMode=YES;
+ if(kind==2||kind==8)f.usesSingleLineMode=YES;
+ if(kind==8){f.editable=NO;f.selectable=YES;}
  v=f;
  }
  v.tag=ident;v.frame=NSMakeRect(x,height-y-h,w,h);

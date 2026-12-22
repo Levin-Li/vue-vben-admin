@@ -15,20 +15,27 @@ import (
 	"os/signal"
 	"regexp"
 	"runtime"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
 
 const address = "127.0.0.1:17653"
 
-// Filled by the local packaging command. A bundle is only valid for one site.
-var site = "http://127.0.0.1:15671"
-
 var pageID = regexp.MustCompile("^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$")
 
 func validSite(s string) bool {
 	u, err := url.Parse(s)
-	return err == nil && u.Hostname() != "" && u.User == nil && s == u.Scheme+"://"+u.Host && (u.Scheme == "https" || (u.Scheme == "http" && (u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1")))
+	if err != nil || u.Hostname() == "" || u.User != nil || s != u.Scheme+"://"+u.Host || (u.Scheme != "http" && u.Scheme != "https") || strings.ContainsAny(u.Host, ",;") || strings.HasSuffix(u.Host, ":") {
+		return false
+	}
+	if port := u.Port(); port != "" {
+		if _, err := strconv.ParseUint(port, 10, 16); err != nil {
+			return false
+		}
+	}
+	return true
 }
 
 type message struct {
@@ -79,7 +86,7 @@ func (b *bridge) serve(w http.ResponseWriter, r *http.Request, host string) {
 	}
 	ip, err := netip.ParseAddrPort(r.RemoteAddr)
 	b.mu.Lock()
-	origin, generation := b.origin, b.generation
+	generation := b.generation
 	allowed := err == nil && b.permitted(ip.Addr().Unmap(), host, r.TLS != nil)
 	b.mu.Unlock()
 	if !allowed || r.Host != host {
@@ -90,7 +97,8 @@ func (b *bridge) serve(w http.ResponseWriter, r *http.Request, host string) {
 		b.compatible(w, r, generation)
 		return
 	}
-	if len(r.Header.Values("Origin")) != 1 || r.Header.Get("Origin") != origin || r.Header.Get("Cookie") != "" || r.Header.Get("Authorization") != "" {
+	origin := r.Header.Get("Origin")
+	if len(r.Header.Values("Origin")) != 1 || !validSite(origin) || r.Header.Get("Cookie") != "" || r.Header.Get("Authorization") != "" {
 		fail(403, "origin")
 		return
 	}
@@ -141,7 +149,7 @@ func (b *bridge) serve(w http.ResponseWriter, r *http.Request, host string) {
 		fail(403, "origin")
 		return
 	}
-	key = host + "/" + ip.Addr().String() + "/" + key
+	key = origin + "|" + host + "/" + ip.Addr().String() + "/" + key
 	b.prune()
 	_, paired := b.clients[key]
 	if r.URL.Path == "/status" {
@@ -203,7 +211,7 @@ func (b *bridge) serve(w http.ResponseWriter, r *http.Request, host string) {
 		if !emit(event{"challenge": code}) {
 			return
 		}
-		if !b.approve(ctx, code, ip.Addr().String()) || ctx.Err() != nil {
+		if !b.approve(ctx, code, ip.Addr().String(), origin) || ctx.Err() != nil {
 			emit(event{"error": "pair"})
 			return
 		}
@@ -224,7 +232,7 @@ func (b *bridge) serve(w http.ResponseWriter, r *http.Request, host string) {
 	entry := b.clients[key]
 	if pair {
 		b.serial++
-		entry.label = fmt.Sprintf("网页 %d · %s", b.serial, ip.Addr())
+		entry.label = fmt.Sprintf("网页 %d · %s · %s", b.serial, origin, ip.Addr())
 		b.pairing = ""
 	}
 	entry.until = time.Now().Add(30 * time.Minute)
@@ -239,10 +247,6 @@ func (b *bridge) serve(w http.ResponseWriter, r *http.Request, host string) {
 
 func main() {
 	runtime.LockOSThread()
-	if !validSite(site) {
-		notify("网站地址无效，请联系管理员。")
-		return
-	}
 	if len(os.Args) > 1 && os.Args[1] == "--check" {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
@@ -269,7 +273,7 @@ func main() {
 	}
 	root, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	handler := &bridge{origin: site, run: runCodex, root: root}
+	handler := &bridge{run: runCodex, root: root}
 	srv := &http.Server{Handler: handler, BaseContext: func(net.Listener) context.Context { return root }, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 125 * time.Second, IdleTimeout: 15 * time.Second, MaxHeaderBytes: 8192}
 	go func() { _ = srv.Serve(listener); stop() }()
 	handler.runWindow()

@@ -17,16 +17,23 @@ import (
 	"time"
 )
 
-func (b *bridge) approve(ctx context.Context, code, peer string) bool {
+func (b *bridge) approve(ctx context.Context, code, peer, origin string) bool {
 	b.mu.Lock()
 	if ctx.Err() != nil {
 		b.mu.Unlock()
 		return false
 	}
 	answer := make(chan bool, 1)
-	b.code, b.peer, b.decision = code, peer, answer
+	b.code, b.peer, b.origin, b.decision = code, peer, origin, answer
 	b.mu.Unlock()
-	defer func() { b.mu.Lock(); b.code = ""; b.peer = ""; b.decision = nil; b.mu.Unlock() }()
+	defer func() {
+		b.mu.Lock()
+		b.code = ""
+		b.peer = ""
+		b.origin = ""
+		b.decision = nil
+		b.mu.Unlock()
+	}()
 	select {
 	case <-ctx.Done():
 		return false
@@ -84,19 +91,10 @@ func (b *bridge) disableLAN() {
 		old.Close()
 	}
 }
-func (b *bridge) configure(origin, raw, ips string, enabled bool) error {
+func (b *bridge) configure(raw, ips string, enabled bool) error {
 	b.disableLAN()
-	if !validSite(origin) {
-		return fmt.Errorf("请填写完整网站地址，不要带路径")
-	}
-	b.mu.Lock()
-	b.origin = origin
-	b.mu.Unlock()
 	if !enabled {
 		return nil
-	}
-	if !strings.HasPrefix(origin, "https://") {
-		return fmt.Errorf("局域网模式需要 HTTPS 网站")
 	}
 	host, allow, e := parseLAN(raw, ips)
 	if e != nil {

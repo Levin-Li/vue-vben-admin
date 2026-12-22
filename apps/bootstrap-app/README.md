@@ -53,3 +53,7 @@ pnpm exec playwright test --config apps/bootstrap-app/platform-name.playwright.c
 4. 只衡量独立编辑器的主线程与帧调度成本，不能替代真实角色详情请求、权限目录请求和完整页面验收。没有加载字段组或字典菜单，真实复杂树可能更慢。
 
 [连接助手使用、构建和配置](../../tools/codex-connector/README.md)
+
+## 连接助手下载
+
+[固定目录、构建环境、签名和验收](../../tools/codex-connector/README.md#随管理端构建和下载)。通用包无需指定网站，部署时保留 `dist/connection-assistant/`。

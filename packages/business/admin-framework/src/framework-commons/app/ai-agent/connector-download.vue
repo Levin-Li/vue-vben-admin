@@ -92,7 +92,9 @@ async function download(file: string) {
       <p>
         如果系统提示无法验证发布者，请联系管理员。启动后核对网站和数字，再点“允许连接”。
       </p>
-      <p>允许的网站应为 {{ currentSite }}。请只允许你认识的网站。</p>
+      <p>
+        请确认申请网站是 {{ currentSite }}，并核对六位数字。陌生请求请拒绝。
+      </p>
       <p v-if="feedback" role="status">{{ feedback }}</p>
     </dialog>
   </Teleport>
