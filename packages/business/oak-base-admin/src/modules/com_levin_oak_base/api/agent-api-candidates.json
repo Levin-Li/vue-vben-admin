@@ -4995,7 +4995,7 @@
       "controllerClass": null,
       "method": "listProviders",
       "action": null,
-      "line": 84,
+      "line": 91,
       "parameters": [
         {
           "name": "signal",
@@ -5014,7 +5014,7 @@
       "controllerClass": null,
       "method": "chat",
       "action": null,
-      "line": 98,
+      "line": 105,
       "parameters": [
         {
           "name": "messages",
@@ -5058,7 +5058,7 @@
       "controllerClass": null,
       "method": "configuredModels",
       "action": null,
-      "line": 345,
+      "line": 354,
       "parameters": [
         {
           "name": "input",
@@ -5082,7 +5082,7 @@
       "controllerClass": null,
       "method": "checkAgentModel",
       "action": null,
-      "line": 352,
+      "line": 361,
       "parameters": [
         {
           "name": "input",
@@ -5111,7 +5111,7 @@
       "controllerClass": null,
       "method": "suggestedModels",
       "action": null,
-      "line": 12,
+      "line": 13,
       "parameters": [
         {
           "name": "provider",
@@ -5130,7 +5130,7 @@
       "controllerClass": null,
       "method": "catalogUrl",
       "action": null,
-      "line": 18,
+      "line": 19,
       "parameters": [
         {
           "name": "provider",
@@ -5154,7 +5154,7 @@
       "controllerClass": null,
       "method": "fetchModelIds",
       "action": null,
-      "line": 28,
+      "line": 29,
       "parameters": [
         {
           "name": "provider",
@@ -5188,7 +5188,7 @@
       "controllerClass": null,
       "method": "preferredChatModel",
       "action": null,
-      "line": 66,
+      "line": 67,
       "parameters": [
         {
           "name": "provider",

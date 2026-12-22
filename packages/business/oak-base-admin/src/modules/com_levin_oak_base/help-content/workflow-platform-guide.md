@@ -16,7 +16,9 @@
 
 ## 模块与前置条件
 
-后端由 `workflow-api`、`workflow-flowable` 与现有实体/生成服务组成；业务模块只依赖
+从旧版本升级时，使用同版本的 `com.levin.oak.base` 构件。直接引用流程实体或服务契约时分别声明 `framework-base-workflow-entities` 或 `framework-base-workflow-services`。运行宿主引入 `framework-base-workflow-services-impl` 与 `framework-base-workflow-flowable`，管理端选 `framework-base-workflow-admin-api`，客户端选 `framework-base-workflow-client-api`。不要同时装配两套控制器。共享保护层 `framework-base-workflow-support` 随依赖引入。清理旧编译输出并整体升级，保留原包扫描范围，验证登录后的待办和无权访问拒绝结果。无需因目录迁移调整表名或权限标识。
+
+仅对接引擎抽象的业务模块依赖
 `workflow-api`，不得直接读取 Flowable `ACT_*` 表。管理端运行时入口为
 `/com.levin.oak.base/V1/api/workflow-runtime`。
 

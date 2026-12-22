@@ -13,8 +13,12 @@ const views = join(
   root,
   'packages/business/oak-base-admin/src/modules/com_levin_oak_base/views',
 );
-const controllers = join(repository, 'admin-api/src/main/java');
-const services = join(repository, 'services/src/main/java');
+function javaRoots(backend, layer) {
+  return ['', 'workflow/workflow-', 'report/report-']
+    .map((prefix) => join(backend, prefix + layer, 'src/main/java'))
+    .filter((directory) => existsSync(directory));
+}
+
 const modules = new Map();
 
 // 每项同时核对页面和预期的静态解析失败原因，其他失败仍阻断检查。
@@ -337,6 +341,16 @@ function resolveService(config, apiRoot) {
 }
 
 export function javaIndex(directory, include) {
+  if (Array.isArray(directory)) {
+    const index = new Map();
+    for (const root of directory) {
+      for (const [name, path] of javaIndex(root, include)) {
+        if (index.has(name)) throw new Error(`重复的 Java 类型 ${name}`);
+        index.set(name, path);
+      }
+    }
+    return index;
+  }
   return new Map(
     [...files(directory)]
       .filter((path) => include(path))
@@ -552,7 +566,7 @@ export function reportRecordFields(source, record) {
   return fields;
 }
 
-function reportDetailModel(page, config, apiRoot, controllerIndex, serviceRoot) {
+function reportDetailModel(page, config, apiRoot, controllerIndex, serviceIndex) {
   const [, operation, verb] = reportDetails.get(page);
   const api = parseModule(join(apiRoot, page + '-service.ts'));
   const service = api.statements.filter(ts.isClassDeclaration).map(serviceMetadata)
@@ -571,7 +585,7 @@ function reportDetailModel(page, config, apiRoot, controllerIndex, serviceRoot) 
   if (!match) throw new Error('无法核对报表详情控制器');
   const type = controller.match(new RegExp(String.raw`import\s+([\w.]+\.${match[1]});`))?.[1];
   if (!type) throw new Error('无法定位报表详情响应类型');
-  const model = join(serviceRoot, type.replaceAll('.', '/') + '.java');
+  const model = serviceIndex.get(type);
   return { model, fields: reportRecordFields(javaSource(model), match[2]) };
 }
 
@@ -579,16 +593,16 @@ export function check({
   frontendRoot = root,
   backendRoot = repository,
   viewsRoot = views,
-  controllerRoot = controllers,
-  serviceRoot = services,
+  controllerRoot = javaRoots(backendRoot, 'admin-api'),
+  serviceRoot = javaRoots(backendRoot, 'services'),
   apiRoot = resolve(viewsRoot, '../api'),
 } = {}) {
   const controllerIndex = javaIndex(controllerRoot, (path) =>
     path.endsWith('Controller.java'),
   );
-  const infoIndex = javaIndex(
-    serviceRoot,
-    (path) => path.includes('/info/') && path.endsWith('Info.java'),
+  const serviceIndex = javaIndex(serviceRoot, (path) => path.endsWith('.java'));
+  const infoIndex = new Map(
+    [...serviceIndex].filter(([, path]) => path.includes('/info/') && path.endsWith('Info.java')),
   );
   const results = [];
   const pageDirs = new Set(
@@ -634,7 +648,7 @@ export function check({
           result.excluded = '页面显式禁用标准详情';
           continue;
         }
-        const detail = special && reportDetailModel(page, config, apiRoot, controllerIndex, serviceRoot);
+        const detail = special && reportDetailModel(page, config, apiRoot, controllerIndex, serviceIndex);
         const model = detail?.model ?? retrieveModel(
           controllerIndex, infoIndex, controllerIndex.get(resolveService(config, apiRoot).path),
         );

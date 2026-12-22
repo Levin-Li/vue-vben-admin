@@ -1,5 +1,5 @@
 {
-  "version": "6.1.9",
+  "version": "6.1.10",
   "documents": [
     {
       "id": "system-user-manual",
@@ -43,7 +43,7 @@
           "view": "domain"
         }
       ],
-      "sha256": "718368e01026ca553343957b4afad37021674e28637aa3989050e69bd13d0345"
+      "sha256": "e1936b3a9f02e1ab6bc55e578d7755d0dc5e2644c29e284732fbc2ff81dcb36e"
     },
     {
       "id": "local-smtp-admin",
@@ -110,7 +110,7 @@
           "view": "my-workflow"
         }
       ],
-      "sha256": "35cebb83c99a8326c37bfc324b311b4e058698ac90a04fd3f836fedaf1d482e9"
+      "sha256": "b7bba3e061aade6927986b054c42dd83838c8da909a2fb354a2f10649b408ace"
     },
     {
       "id": "domain-provider-guide",

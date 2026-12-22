@@ -154,6 +154,7 @@ test('报表专用详情均从控制器返回的 record 核对，不能走例外
     assert.ok(result);
     assert.equal(result.unsupported, undefined);
     assert.equal(result.boundary, undefined);
+    assert.ok(result.model.startsWith('report/report-services/'));
     assert.ok(result.model.endsWith(type + '.java'));
     assert.deepEqual(result.issues, []);
   }
@@ -164,4 +165,12 @@ test('专用详情保留新增属性，解析不了的 record 不视为已检查
   assert.deepEqual([...reportRecordFields(model, 'Draft').keys()], ['name', 'data', 'added']);
   assert.throws(() => reportRecordFields(model, 'Unknown'), /无法解析/);
   assert.throws(() => reportRecordFields('record Draft(String[] values) {}', 'Draft'), /无法解析/);
+});
+
+test('工作流申请详情从独立服务模块解析，不能走例外', () => {
+  const result = check().find((item) => item.page === 'workflow-request');
+  assert.equal(result.unsupported, undefined);
+  assert.equal(result.boundary, undefined);
+  assert.ok(result.model.startsWith('workflow/workflow-services/'));
+  assert.deepEqual(result.issues, []);
 });
