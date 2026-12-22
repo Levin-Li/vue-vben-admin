@@ -33,3 +33,19 @@ import { Button, Form, Input, Table } from 'ant-design-vue';
 与 `DynamicCrudPage` 同级的业务弹窗可通过组件引用调用 `registerExternalFormElements`，按 `formId`、`formName`、`view`、字段 `key`、`label` 和实际接口字段 `fieldKeys` 声明字段；设置 `isolateDisplay: true` 后，同一视图中不同 `formId` 的同名字段分别保存。页面实例更换或重新挂载后需要重新登记。未启用该属性的既有表单继续使用原有字段键。
 
 页面可用 `getExternalFormDisplayField(view, formId, key)` 读取字段设置，用 `getExternalFormDisplayGroup(view, groupKey)` 读取引用的分组；宿主负责按设置实现标题、顺序、可见性、角色、表达式和提交行为。登记与读取只负责展示配置，宿主仍须为实际新增、编辑、详情接口分别加载属性权限，在读取和提交前重验授权与范围，不能用隐藏控件代替服务端校验。最小验证包括同名字段隔离、上传回显、权限撤销及未授权字段不提交。
+
+## 耗时操作的防重与进度条
+
+标准 CRUD 的自定义行、工具栏和批量按钮共用请求状态。明确声明 AJAX 且结果为提示或刷新、以及直接返回 Toast 的操作默认启用。自定义 handler 未声明操作类型时，用 `loading: true` 为单按钮启用，或以非空字符串指定互斥组。显式 `false` 关闭。打开编辑、详情、结果弹窗和跳转等操作不接入。
+
+```ts
+// 保留各自原有的 permission、visible 和 handler。
+const actions = [
+  { ...checkAction, loading: 'domain-request' },
+  { ...renewAction, loading: 'domain-request', beforeRequest: confirmRenew },
+];
+```
+
+同一页面内按表和记录主键隔离行操作，工具栏及批量操作分别隔离。使用稳定的 recordKey 和操作 displayKey。beforeRequest 异步返回 false 时取消，确认期间同组防重，确认后触发项显示循环进度条。handler 必须返回真实请求的 Promise，成功或失败后恢复，后续列表刷新不延长锁定。此机制只约束当前页面，服务端仍须校验权限、归属与幂等性。
+
+验证时让第一行请求保持等待，检查同组按钮禁用、其他行可点击，取消确认或模拟失败后应可重试。

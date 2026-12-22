@@ -1490,40 +1490,40 @@
     "triggers": [
       {
         "ref": "/Domain/syncDomainStatus",
-        "at": "views/domain/index.vue:146",
+        "at": "views/domain/index.vue:149",
         "actionName": "同步域名状态",
         "uses": [],
         "issues": [
-          "views/domain/index.vue:146 操作 syncDomainStatus domainService.syncDomainStatus /Domain/syncDomainStatus 需确认归属或动作"
+          "views/domain/index.vue:149 操作 syncDomainStatus domainService.syncDomainStatus /Domain/syncDomainStatus 需确认归属或动作"
         ],
         "action": "同步状态 · syncDomainStatus",
         "type": "页面动作",
         "chain": [
           "handler"
         ],
-        "entry": "views/domain/index.vue:143"
+        "entry": "views/domain/index.vue:146"
       },
       {
         "ref": "/Domain/renewDomain",
-        "at": "views/domain/index.vue:165",
+        "at": "views/domain/index.vue:168",
         "actionName": "续期域名",
         "uses": [],
         "issues": [
-          "views/domain/index.vue:165 操作 renewDomain domainService.renewDomain /Domain/renewDomain 需确认归属或动作"
+          "views/domain/index.vue:168 操作 renewDomain domainService.renewDomain /Domain/renewDomain 需确认归属或动作"
         ],
         "action": "续期域名 · renewDomain",
         "type": "页面动作",
         "chain": [
           "handler"
         ],
-        "entry": "views/domain/index.vue:153"
+        "entry": "views/domain/index.vue:167"
       },
       {
         "ref": "/Domain/publicIp",
         "at": "views/domain/dns-record-manager.vue:145",
         "actionName": "获取服务器公网IP",
         "uses": [
-          "views/domain/index.vue:498 DnsRecordManager · modals"
+          "views/domain/index.vue:502 DnsRecordManager · modals"
         ],
         "issues": [
           "views/domain/dns-record-manager.vue:145 /Domain/publicIp 未定位到唯一触发操作"
@@ -1542,7 +1542,7 @@
         "at": "views/domain/dns-record-manager.vue:215",
         "actionName": "查询解析记录",
         "uses": [
-          "views/domain/index.vue:498 DnsRecordManager · modals"
+          "views/domain/index.vue:502 DnsRecordManager · modals"
         ],
         "issues": [
           "views/domain/dns-record-manager.vue:215 /Domain/listDnsRecords 未定位到唯一触发操作"
@@ -1598,14 +1598,14 @@
     "unresolved": [
       {
         "ref": "/Domain/operationProfile",
-        "at": "views/domain/index.vue:214",
+        "at": "views/domain/index.vue:218",
         "actionName": "获取域名动态操作画像",
         "uses": [],
         "issues": [
-          "views/domain/index.vue:214 操作 listDnsRecords domainService .operationProfile /Domain/operationProfile 需确认归属或动作",
-          "views/domain/index.vue:214 操作 syncDomainStatus domainService .operationProfile /Domain/operationProfile 需确认归属或动作",
-          "views/domain/index.vue:214 操作 renewDomain domainService .operationProfile /Domain/operationProfile 需确认归属或动作",
-          "views/domain/index.vue:214 /Domain/operationProfile 未定位到唯一触发操作"
+          "views/domain/index.vue:218 操作 listDnsRecords domainService .operationProfile /Domain/operationProfile 需确认归属或动作",
+          "views/domain/index.vue:218 操作 syncDomainStatus domainService .operationProfile /Domain/operationProfile 需确认归属或动作",
+          "views/domain/index.vue:218 操作 renewDomain domainService .operationProfile /Domain/operationProfile 需确认归属或动作",
+          "views/domain/index.vue:218 /Domain/operationProfile 未定位到唯一触发操作"
         ],
         "request": {
           "kind": "read",
@@ -1618,7 +1618,7 @@
         "paths": [
           {
             "action": "域名解析 · listDnsRecords",
-            "at": "views/domain/index.vue:129",
+            "at": "views/domain/index.vue:132",
             "type": "页面动作",
             "chain": [
               "handler",
@@ -1629,7 +1629,7 @@
           },
           {
             "action": "同步状态 · syncDomainStatus",
-            "at": "views/domain/index.vue:143",
+            "at": "views/domain/index.vue:146",
             "type": "页面动作",
             "chain": [
               "handler",
@@ -1640,10 +1640,10 @@
           },
           {
             "action": "续期域名 · renewDomain",
-            "at": "views/domain/index.vue:153",
+            "at": "views/domain/index.vue:157",
             "type": "页面动作",
             "chain": [
-              "handler",
+              "beforeRequest",
               "ensureOperationEnabled",
               "loadOperationProfile"
             ],
@@ -1698,10 +1698,10 @@
     ],
     "authenticatedOnly": [],
     "review": [
-      "views/domain/index.vue:214 /Domain/operationProfile 未定位到唯一触发操作",
-      "views/domain/index.vue:214 操作 listDnsRecords domainService .operationProfile /Domain/operationProfile 需确认归属或动作",
-      "views/domain/index.vue:214 操作 renewDomain domainService .operationProfile /Domain/operationProfile 需确认归属或动作",
-      "views/domain/index.vue:214 操作 syncDomainStatus domainService .operationProfile /Domain/operationProfile 需确认归属或动作"
+      "views/domain/index.vue:218 /Domain/operationProfile 未定位到唯一触发操作",
+      "views/domain/index.vue:218 操作 listDnsRecords domainService .operationProfile /Domain/operationProfile 需确认归属或动作",
+      "views/domain/index.vue:218 操作 renewDomain domainService .operationProfile /Domain/operationProfile 需确认归属或动作",
+      "views/domain/index.vue:218 操作 syncDomainStatus domainService .operationProfile /Domain/operationProfile 需确认归属或动作"
     ]
   },
   "modules/com_levin_oak_base/views/domain-data-dynamic-model/index.vue": {

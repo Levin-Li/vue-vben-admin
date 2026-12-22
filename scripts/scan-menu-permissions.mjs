@@ -1467,6 +1467,8 @@ export function scan(project = root) {
               op,
             );
             operationOwners.set(op, owner);
+            const beforeRequest = property(n, 'beforeRequest');
+            if (beforeRequest) trace(src, beforeRequest, scope ? op : null, '操作 ' + op);
             trace(src, handler, scope ? op : null, '操作 ' + op);
             operationOwners.delete(op);
           }

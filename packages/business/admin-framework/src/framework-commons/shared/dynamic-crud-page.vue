@@ -6,6 +6,7 @@ import type { VNode } from 'vue';
 
 import type { UiSettingRuntimeRecord } from '../app/api/ui-setting-runtime';
 import type { NormalizedCrudAction } from './crud-action-model';
+import { useCrudActionLoading } from './crud-action-loading';
 import type { CrudCursorState } from './crud-cursor-pagination';
 import type {
   CrudFormElementDeclaration,
@@ -8151,6 +8152,11 @@ function getPageDisplayActionLabel(
 }
 
 // 所有可配置按钮共用渲染入口，保留各自已有的权限、确认和点击行为。
+const actionLoading = useCrudActionLoading();
+function rowLoadingScope(record: GenericRecord) {
+  return JSON.stringify(['row', activeListTableName.value, String(getRecordValue(record, recordKey.value) ?? '')]);
+}
+
 function getDisplayRowButtons(record: GenericRecord) {
   const buttons: Array<{
     badge?: number;
@@ -8163,6 +8169,8 @@ function getDisplayRowButtons(record: GenericRecord) {
     danger?: boolean;
     key: string;
     label: string;
+    busy?: boolean;
+    active?: boolean;
     run: () => unknown;
   }> = [];
   if (canShowBuiltinDetail(record))
@@ -8199,6 +8207,7 @@ function getDisplayRowButtons(record: GenericRecord) {
       badge: getActionBadgeCount(action, record),
       badges: getActionBadgeItems(action, record),
       confirm: getActionConfirm(action, record),
+      ...actionLoading.state(action, rowLoadingScope(record)),
       run: () => runRowAction(action, record),
     });
   const defaults = new Map(
@@ -8621,9 +8630,15 @@ const detailWidth = computed(() => {
   return configured ? modalLength(`min(calc(100vw - 2rem), ${configured}px)`) : modalLength(DEFAULT_DETAIL_MODAL_WIDTH);
 });
 
+function actionLoadingAttrs(action: CrudRowAction, scope: string) {
+  const { busy, active } = actionLoading.state(action, scope);
+  return { disabled: busy, 'aria-busy': active, class: { 'crud-action-progress': active } };
+}
+
 async function runRowAction(
   action: CrudRowAction,
   record: GenericRecord | GenericRecord[],
+  scope?: string,
 ) {
   if (!action) {
     return;
@@ -8637,22 +8652,28 @@ async function runRowAction(
     return;
   }
 
-  const rejectReason = await requestRejectReason(action, record);
-  if (
-    (action.reasonRequired || rejectReasonActionNames.has(action.label)) &&
-    !rejectReason
-  ) {
-    return;
-  }
-
   try {
-    const actionPayload = rejectReason
-      ? appendOperatorAction(record, rejectReason)
-      : record;
+    let actionPayload = record;
+    let response: any;
+    let completed = false;
+    await actionLoading.run(
+      action,
+      scope ?? (Array.isArray(record) ? 'batch' : rowLoadingScope(record)),
+      async () => {
+        response = await action.handler(actionPayload);
+        completed = true;
+      },
+      async () => {
+        const reason = await requestRejectReason(action, record);
+        if ((action.reasonRequired || rejectReasonActionNames.has(action.label)) && !reason) return false;
+        if (reason) actionPayload = appendOperatorAction(record, reason);
+        return action.beforeRequest ? action.beforeRequest(actionPayload) : true;
+      },
+    );
+    if (!completed) return;
     const operationLabel = Array.isArray(record)
       ? action.label
       : action.rowLabel?.(record) || action.label;
-    const response = await action.handler(actionPayload);
     const resultAction = resolveCrudActionAfterSuccess(
       action.action,
       action.successAction,
@@ -10337,24 +10358,27 @@ watch(
               :key="action.label"
               :danger="action.danger"
               :type="action.buttonType"
-              @click="runRowAction(action, {})"
+              v-bind="actionLoadingAttrs(action, 'toolbar')"
+              @click="runRowAction(action, {}, 'toolbar')"
             >
               {{ action.label }}
             </Button>
             <template v-for="action in getBatchActions()" :key="action.label">
               <Popconfirm
                 v-if="getActionConfirm(action, selectedRows).enabled"
+                :disabled="actionLoading.state(action, 'batch').busy"
                 :description="getActionConfirm(action, selectedRows).text"
                 :title="getActionConfirm(action, selectedRows).title"
                 @confirm="runRowAction(action, selectedRows)"
               >
-                <Button :danger="action.danger">
+                <Button :danger="action.danger" v-bind="actionLoadingAttrs(action, 'batch')">
                   {{ action.label }}（{{ selectedRows.length }}）
                 </Button>
               </Popconfirm>
               <Button
                 v-else
                 :danger="action.danger"
+                v-bind="actionLoadingAttrs(action, 'batch')"
                 @click="runRowAction(action, selectedRows)"
               >
                 {{ action.label }}（{{ selectedRows.length }}）
@@ -10603,12 +10627,16 @@ watch(
                 >
                   <Popconfirm
                     v-if="action.confirm?.enabled"
+                    :disabled="action.busy"
                     :description="action.confirm.text"
                     :title="action.confirm.title"
                     @confirm="action.run()"
                   >
                     <Button
                       class="vben-crud-configured-action"
+                      :disabled="action.busy"
+                      :aria-busy="action.active"
+                      :class="{ 'crud-action-progress': action.active }"
                       :style="
                         resolveActionButtonStyle(
                           getActionDisplayConfig(action.key),
@@ -10649,6 +10677,9 @@ watch(
                   <Button
                     v-else
                     class="vben-crud-configured-action"
+                    :disabled="action.busy"
+                    :aria-busy="action.active"
+                    :class="{ 'crud-action-progress': action.active }"
                     :style="
                       resolveActionButtonStyle(
                         getActionDisplayConfig(action.key),
@@ -12830,5 +12861,34 @@ html .ant-modal-wrap.crud-content-shell .ant-modal-body { flex:1 1 auto; min-hei
 .vben-crud-table :deep(.agent-selected-row > td) {
   background: hsl(var(--primary) / 12%);
   box-shadow: inset 0 -0.125rem hsl(var(--primary));
+}
+</style>
+
+<style scoped>
+.crud-action-progress {
+  position: relative;
+}
+
+.crud-action-progress::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 0.125rem;
+  content: '';
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--ant-color-primary, #1677ff), transparent) no-repeat;
+  background-size: 55% 100%;
+  animation: crud-request 1s linear infinite;
+}
+
+@keyframes crud-request {
+  from { background-position: -120% 0; }
+  to { background-position: 220% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crud-action-progress::after {
+    background-position: center;
+    animation: none;
+  }
 }
 </style>

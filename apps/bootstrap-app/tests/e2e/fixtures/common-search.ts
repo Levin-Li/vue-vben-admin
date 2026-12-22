@@ -42,6 +42,18 @@ const router = createRouter({
   ],
 });
 async function query(path: string, options: any = {}) {
+  if (/\/Domain\/(emailReceiving\/|syncStatus|renewDomain)/.test(path)) {
+    const response = await fetch('/__fixture__/domain-action', {
+      method: 'POST',
+      body: JSON.stringify({ path, id: options.data?.id }),
+    });
+    if (!response.ok) throw new Error('模拟域名请求失败');
+    return response.json();
+  }
+  if (path.endsWith('/operationProfile')) {
+    const allowed = { enabled: true, visible: true };
+    return { operations: { dnsRecords: allowed, renew: allowed, syncStatus: allowed } } as any;
+  }
   if (path.includes('/enums/'))
     return {
       fullName: decodeURIComponent(path.split('/').pop()!),

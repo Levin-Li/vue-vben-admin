@@ -85,6 +85,7 @@ const pageConfig = computed(() => ({
         return record;
       },
       label: '检查邮件接收',
+      loading: 'domain-request',
       permission: buildApiMethodPermissions(
         domainService,
         'checkEmailReceiving',
@@ -102,6 +103,7 @@ const pageConfig = computed(() => ({
         return record;
       },
       label: '开启邮件接收',
+      loading: 'domain-request',
       permission: buildApiMethodPermissions(
         domainService,
         'enableEmailReceiving',
@@ -118,6 +120,7 @@ const pageConfig = computed(() => ({
         return record;
       },
       label: '同步修复邮件接收',
+      loading: 'domain-request',
       permission: buildApiMethodPermissions(
         domainService,
         'syncEmailReceiving',
@@ -146,26 +149,27 @@ const pageConfig = computed(() => ({
         await domainService.syncDomainStatus(String(record.id || ''));
       },
       label: '同步状态',
+      loading: 'domain-request',
       permission: buildApiMethodPermissions(domainService, 'syncDomainStatus'),
       visible: (record: DomainRecord) => operationVisible(record, 'syncStatus'),
     },
     {
-      handler: async (record: DomainRecord) => {
-        if (!(await ensureOperationEnabled(record, 'renew'))) return record;
+      beforeRequest: async (record: DomainRecord) => {
+        if (!(await ensureOperationEnabled(record, 'renew'))) return false;
         if (!isDomainRenewDue(record)) {
           message.warning(
             `域名[${record.name || '-'}]还没有进入提前续期窗口，暂时无需续期`,
           );
-          return record;
+          return false;
         }
-        const confirmed = await confirmRenewDomain(record);
-        if (!confirmed) {
-          return record;
-        }
+        return confirmRenewDomain(record);
+      },
+      handler: async (record: DomainRecord) => {
         const result = await domainService.renewDomain(String(record.id || ''));
         showDomainOrderResult(result, '续期');
       },
       label: '续期域名',
+      loading: 'domain-request',
       permission: buildApiMethodPermissions(domainService, 'renewDomain'),
       successMessage: false as const,
       visible: (record: DomainRecord) => operationVisible(record, 'renew'),

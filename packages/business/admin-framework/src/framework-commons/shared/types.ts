@@ -402,6 +402,10 @@ export interface CrudPageDisplayConfig {
 }
 
 export interface CrudRowAction {
+  /** 直接请求防重。true 单按钮，非空字符串为同范围互斥组，false 显式关闭。 */
+  loading?: boolean | string;
+  /** 请求前的异步确认，取消时不执行 handler、成功提示或列表刷新。 */
+  beforeRequest?: (payload: any) => Promise<boolean>;
   action?: string;
   actionData?: string;
   /** 工具栏操作显式指定按钮主题；未声明时保留普通按钮。 */

@@ -228,7 +228,7 @@ export function resolveTriggers({
       const factory = enclosing(owner);
       if (factory?.parent?.expression?.text === 'computed') link(fn, factory);
     }
-    if (key === 'handler') {
+    if (key === 'handler' || key === 'beforeRequest') {
       const permission = prop(owner, 'permission');
       const op =
         permission &&
@@ -558,7 +558,7 @@ export function resolveTriggers({
       const sameCallback =
         candidates.length > 1 &&
         common.length &&
-        common[0] !== 'handler' &&
+        common[0] !== 'handler' && common[0] !== 'beforeRequest' &&
         common[0] !== '回调' &&
         (candidates.every((c) => principal(c).join('/') === common.join('/')) ||
           (direct && !enclosing(node).parameters.length));

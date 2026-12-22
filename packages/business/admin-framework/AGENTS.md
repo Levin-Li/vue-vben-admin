@@ -1,6 +1,8 @@
 # Published Package AGENTS.md
 
 <INSTRUCTIONS>
+
+[公共 CRUD 耗时操作与按钮防重](docs/crud-layout.md#耗时操作的防重与进度条)
 本文件随 @levin/admin-framework npm 发布包分发。
 
 所有子项目必须遵循 [模块开发规范](docs/MODULE-DEVELOPMENT-STANDARD.md) 和 [开发规范总索引](docs/00-开发规范总索引.md)，统一执行 Git、OpenSpec 和 AI Agent 工作流程。按[接入手册](docs/manual/downstream.md)配置根入口和检查工具。

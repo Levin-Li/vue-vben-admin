@@ -84,11 +84,13 @@ describe('域名行操作画像请求', () => {
         .findComponent({ name: 'CrudPage' })
         .props('config')
         .rowActions.find((action: any) => action.label === '续期域名');
-      await renew.handler({
+      const record = {
         id: 'pending-order',
         domainExpiredTime: new Date(),
         name: 'test.example',
-      });
+      };
+      expect(await renew.beforeRequest(record)).toBe(true);
+      await renew.handler(record);
       expect(info).toHaveBeenCalledWith(
         '域名续期已受理，请稍后同步状态，勿重复提交',
       );

@@ -162,3 +162,44 @@ test('没有列表权限的普通账号不能查询或导出', async ({ page }) 
   ).toHaveCount(0);
   expect(calls).toEqual([]);
 });
+
+test('域名耗时操作按行禁用，取消、失败及成功后恢复', async ({ page }) => {
+  const calls: string[] = [];
+  let release!: () => void;
+  const waiting = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/__fixture__/search', async (route) => {
+    const { path } = route.request().postDataJSON();
+    if (!path.endsWith('/Domain/list')) return route.continue();
+    const items = ['one', 'two'].map((id) => ({
+      id, name: id + '.example', enable: true, emailReceivingEnabled: id === 'two',
+      domainExpiredTime: '2020-01-01',
+    }));
+    await route.fulfill({ json: { items, totals: 2 } });
+  });
+  await page.route('**/__fixture__/domain-action', async (route) => {
+    const { id } = route.request().postDataJSON();
+    calls.push(id);
+    if (id === 'one') await waiting;
+    await route.fulfill({ status: id === 'two' ? 500 : 200, json: { ready: true } });
+  });
+  await page.goto(origin + '?page=domain');
+  const row = (id: string) => page.locator('tr[data-row-key="' + id + '"]').first();
+  const button = (id: string, name: string) => row(id).getByRole('button', { name, exact: true });
+  const check = button('one', '检查邮件接收');
+  await expect(check).toBeVisible({ timeout: 60_000 });
+  await check.evaluate((node: HTMLButtonElement) => { node.click(); node.click(); });
+  await expect(check).toHaveAttribute('aria-busy', 'true');
+  expect(await check.evaluate((node) => getComputedStyle(node, '::after').animationName)).toContain('crud-request');
+  for (const name of ['检查邮件接收', '开启邮件接收', '同步状态', '续期域名'])
+    await expect(button('one', name)).toBeDisabled();
+  await expect(button('one', '域名解析')).toBeEnabled();
+  await button('two', '检查邮件接收').click();
+  await expect.poll(() => calls).toEqual(['one', 'two']);
+  await expect(button('two', '同步修复邮件接收')).toBeEnabled();
+  release();
+  await expect(check).toBeEnabled();
+  await button('one', '续期域名').click();
+  await page.locator('.ant-modal-confirm').getByRole('button', { name: /取\s*消/ }).click();
+  await expect(check).toBeEnabled();
+  expect(calls).toEqual(['one', 'two']);
+});
