@@ -1885,6 +1885,8 @@ describe('标准 crud 的属性组策略', () => {
       });
       return { version: 1, policies: [result] };
     });
+    const unscoped = vi.fn(async () => []);
+    const scoped = vi.fn(async () => []);
     let resolveOld!: (value: { label: string; value: string }[]) => void;
     const tenantLoadOptions = vi.fn((tenantId: string) =>
       tenantId === 'tenant-a'
@@ -1911,6 +1913,16 @@ describe('标准 crud 的属性组策略', () => {
               tenantDependent: true,
               tenantLoadOptions,
             },
+            {
+              key: 'domain',
+              label: '完整域名',
+              type: 'select',
+              allowInput: true,
+              tenantDependent: true,
+              allowWithoutTenant: true,
+              loadOptions: unscoped,
+              tenantLoadOptions: scoped,
+            },
           ],
         }),
       },
@@ -1929,6 +1941,9 @@ describe('标准 crud 的属性组策略', () => {
     expect(state.formState.ownerId).toBe('user-a');
     state.updateFormFieldInput(field('partnerId'), 'partner-a');
     expect(state.isFormFieldInteractionDisabled(field('orgId'))).toBe(false);
+    state.updateFormFieldInput(field('domain'), 'a.test');
+    await state.hydrateInitialChoiceValue(field('domain'), state.formState);
+    expect(scoped).toHaveBeenCalledWith('tenant-a', '');
     const oldRequest = state.loadFieldOptions(field('partnerId'), '', true);
     state.updateFormFieldInput(field('tenantId'), 'tenant-b');
     await state.loadFieldOptions(field('partnerId'), '', true);
@@ -1940,6 +1955,22 @@ describe('标准 crud 的属性组策略', () => {
     expect(state.formState.orgId).toBeUndefined();
     expect(state.formState.ownerId).toBeUndefined();
     expect(state.formState.partnerId).toBeUndefined();
+    expect(state.formState.domain).toBeUndefined();
+    state.updateFormFieldInput(field('tenantId'), undefined);
+    expect(state.isFormFieldInteractionDisabled(field('domain'))).toBe(false);
+    await state.loadFieldOptions(field('domain'), '', true);
+    expect(unscoped).toHaveBeenCalledTimes(1);
+    await state.handleEdit({
+      id: 'site-b',
+      tenantId: 'tenant-b',
+      domain: 'manual.test',
+    });
+    await flushPromises();
+    expect(scoped).toHaveBeenLastCalledWith('tenant-b', '');
+    expect(state.formState.domain).toBe('manual.test');
+    state.modalOpen = false;
+    await flushPromises();
+    expect(state.optionLoadedState.domain).toBe(false);
   });
 
   it('用户字段在查询和表单使用仅用户单选，保持 ID 和自定义授权加载器', async () => {

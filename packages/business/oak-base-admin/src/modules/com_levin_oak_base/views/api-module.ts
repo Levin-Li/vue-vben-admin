@@ -168,8 +168,9 @@ export const domainOptionsLoader = buildModuleOptionsLoader(
   'name',
   'name',
 );
-export const tenantSiteDnsDomainOptionsLoader = async () => {
+export const tenantSiteDnsDomainOptionsLoader = async (tenantId?: string) => {
   const rootDomains = await moduleFetchCrudList<DomainRecord>('/Domain/list', {
+    ...(tenantId ? { tenantId } : {}),
     enable: true,
     pageIndex: 1,
     pageSize: 500,
@@ -178,7 +179,13 @@ export const tenantSiteDnsDomainOptionsLoader = async () => {
 
   await Promise.all(
     rootDomains.items
-      .filter((domain) => domain?.id && domain?.name && domain.enable !== false)
+      .filter(
+        (domain) =>
+          domain?.id &&
+          domain.name &&
+          domain.enable !== false &&
+          (!tenantId || domain.tenantId === tenantId),
+      )
       .map(async (domain) => {
         const rootDomain = String(domain.name || '')
           .trim()

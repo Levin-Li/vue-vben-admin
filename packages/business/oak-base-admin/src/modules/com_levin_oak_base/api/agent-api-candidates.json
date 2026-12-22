@@ -8750,7 +8750,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDomainController",
       "method": "operationProfile",
       "action": "获取域名动态操作画像",
-      "line": 98,
+      "line": 99,
       "parameters": [
         {
           "name": "id",
@@ -8774,7 +8774,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDomainController",
       "method": "checkEmailReceiving",
       "action": "检查邮件接收",
-      "line": 110,
+      "line": 111,
       "parameters": [
         {
           "name": "id",
@@ -8798,7 +8798,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDomainController",
       "method": "enableEmailReceiving",
       "action": "开启邮件接收",
-      "line": 123,
+      "line": 124,
       "parameters": [
         {
           "name": "id",
@@ -8822,7 +8822,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDomainController",
       "method": "syncEmailReceiving",
       "action": "同步修复邮件接收",
-      "line": 136,
+      "line": 137,
       "parameters": [
         {
           "name": "id",
@@ -8846,7 +8846,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDomainController",
       "method": "applyDomain",
       "action": "申请域名",
-      "line": 149,
+      "line": 150,
       "parameters": [
         {
           "name": "data",
@@ -8870,7 +8870,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDomainController",
       "method": "availableSuffixes",
       "action": "获取所有可用域名后缀",
-      "line": 161,
+      "line": 162,
       "parameters": [
         {
           "name": "params",
@@ -8894,7 +8894,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDomainController",
       "method": "canApply",
       "action": "检查域名是否可注册",
-      "line": 173,
+      "line": 174,
       "parameters": [
         {
           "name": "data",
@@ -8918,7 +8918,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDomainController",
       "method": "create",
       "action": "新增",
-      "line": 185,
+      "line": 186,
       "parameters": [
         {
           "name": "data",
@@ -8942,7 +8942,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDomainController",
       "method": "createDnsRecord",
       "action": "添加解析记录",
-      "line": 200,
+      "line": 201,
       "parameters": [
         {
           "name": "id",
@@ -8971,7 +8971,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDomainController",
       "method": "delete",
       "action": "删除",
-      "line": 217,
+      "line": 218,
       "parameters": [
         {
           "name": "params",
@@ -8995,7 +8995,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDomainController",
       "method": "deleteDnsRecordById",
       "action": "删除解析记录",
-      "line": 230,
+      "line": 231,
       "parameters": [
         {
           "name": "id",
@@ -9029,7 +9029,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDomainController",
       "method": "batchDeleteDnsRecords",
       "action": "批量删除解析记录",
-      "line": 251,
+      "line": 252,
       "parameters": [
         {
           "name": "id",
@@ -9058,7 +9058,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDomainController",
       "method": "list",
       "action": "查询列表",
-      "line": 271,
+      "line": 272,
       "parameters": [
         {
           "name": "params",
@@ -9082,7 +9082,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDomainController",
       "method": "listDnsRecords",
       "action": "查询解析记录",
-      "line": 286,
+      "line": 287,
       "parameters": [
         {
           "name": "id",
@@ -9111,7 +9111,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDomainController",
       "method": "publicIp",
       "action": "获取服务器公网IP",
-      "line": 304,
+      "line": 305,
       "parameters": [
         {
           "name": "params",
@@ -9135,7 +9135,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDomainController",
       "method": "renewDomain",
       "action": "续期域名",
-      "line": 316,
+      "line": 317,
       "parameters": [
         {
           "name": "id",
@@ -9164,7 +9164,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDomainController",
       "method": "retrieve",
       "action": "查看详情",
-      "line": 328,
+      "line": 329,
       "parameters": [
         {
           "name": "params",
@@ -9188,7 +9188,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDomainController",
       "method": "syncDomainStatus",
       "action": "同步域名状态",
-      "line": 343,
+      "line": 344,
       "parameters": [
         {
           "name": "id",
@@ -9217,7 +9217,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDomainController",
       "method": "update",
       "action": "更新",
-      "line": 355,
+      "line": 356,
       "parameters": [
         {
           "name": "data",
@@ -9241,7 +9241,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDomainController",
       "method": "updateDnsRecordById",
       "action": "更新解析记录",
-      "line": 368,
+      "line": 369,
       "parameters": [
         {
           "name": "id",
@@ -17952,7 +17952,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizRobotNotifyGroupController",
       "method": "clearCache",
       "action": "清除缓存",
-      "line": 61,
+      "line": 64,
       "parameters": [
         {
           "name": "params",
@@ -17971,7 +17971,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizRobotNotifyGroupController",
       "method": "create",
       "action": "新增",
-      "line": 73,
+      "line": 76,
       "parameters": [
         {
           "name": "data",
@@ -17990,7 +17990,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizRobotNotifyGroupController",
       "method": "delete",
       "action": "删除",
-      "line": 83,
+      "line": 86,
       "parameters": [
         {
           "name": "params",
@@ -18009,7 +18009,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizRobotNotifyGroupController",
       "method": "list",
       "action": "查询列表",
-      "line": 99,
+      "line": 102,
       "parameters": [
         {
           "name": "params",
@@ -18028,7 +18028,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizRobotNotifyGroupController",
       "method": "retrieve",
       "action": "查看详情",
-      "line": 113,
+      "line": 116,
       "parameters": [
         {
           "name": "params",
@@ -18047,7 +18047,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizRobotNotifyGroupController",
       "method": "sendTest",
       "action": "测试发送",
-      "line": 129,
+      "line": 132,
       "parameters": [
         {
           "name": "data",
@@ -18066,7 +18066,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizRobotNotifyGroupController",
       "method": "stat",
       "action": "统计",
-      "line": 144,
+      "line": 147,
       "parameters": [
         {
           "name": "params",
@@ -18085,7 +18085,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizRobotNotifyGroupController",
       "method": "update",
       "action": "更新",
-      "line": 153,
+      "line": 156,
       "parameters": [
         {
           "name": "data",

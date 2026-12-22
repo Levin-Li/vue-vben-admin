@@ -1167,9 +1167,13 @@ function queryTenantId(field: CrudFieldConfig): string | undefined {
   return String(searchState.tenantId || '').trim() || undefined;
 }
 
+function requiresFormTenant(field: CrudFieldConfig) {
+  return isTenantDependentField(field) && !field.allowWithoutTenant;
+}
+
 function isFormFieldInteractionDisabled(field: CrudFieldConfig) {
   return (
-    (isTenantDependentField(field) && !formTenantId(field)) ||
+    (requiresFormTenant(field) && !formTenantId(field)) ||
     (!editingRecord.value && isFixedCrudFormField(field, menuFixedQuery)) ||
     isFieldDisabledOnEdit(field) ||
     getPageDisplayField(editingRecord.value ? 'edit' : 'create', field.key)
@@ -1187,6 +1191,14 @@ function getInteractionModelValue(value: any, disabled: boolean) {
     : value;
 }
 
+function clearFieldOptions(field: CrudFieldConfig) {
+  optionRequestVersions[field.key] =
+    (optionRequestVersions[field.key] || 0) + 1;
+  optionState[field.key] = [];
+  optionLoadedState[field.key] = false;
+  optionLoadingState[field.key] = false;
+}
+
 function updateFormFieldInput(field: CrudFieldConfig, value: any) {
   const tenantChanged =
     field.key === 'tenantId' &&
@@ -1197,11 +1209,7 @@ function updateFormFieldInput(field: CrudFieldConfig, value: any) {
       isTenantDependentField(item),
     )) {
       formState[dependent.key] = undefined;
-      optionRequestVersions[dependent.key] =
-        (optionRequestVersions[dependent.key] || 0) + 1;
-      optionState[dependent.key] = [];
-      optionLoadedState[dependent.key] = false;
-      optionLoadingState[dependent.key] = false;
+      clearFieldOptions(dependent);
     }
   }
   updateCrudFieldInput(
@@ -1830,7 +1838,7 @@ const quickFillPlan = computed(() => {
   const canChooseTenant = tenant && !isFormFieldInteractionDisabled(tenant);
   const canFillAfterTenant = (field: CrudFieldConfig) =>
     field.required === true &&
-    isTenantDependentField(field) &&
+    requiresFormTenant(field) &&
     !(!editingRecord.value && isFixedCrudFormField(field, menuFixedQuery)) &&
     !isFieldDisabledOnEdit(field) &&
     getPageDisplayField(editingRecord.value ? 'edit' : 'create', field.key)
@@ -4194,11 +4202,7 @@ function resetForm(record?: GenericRecord) {
   for (const field of props.config.fields.filter((item) =>
     isTenantDependentField(item),
   )) {
-    optionRequestVersions[field.key] =
-      (optionRequestVersions[field.key] || 0) + 1;
-    optionState[field.key] = [];
-    optionLoadedState[field.key] = false;
-    optionLoadingState[field.key] = false;
+    clearFieldOptions(field);
   }
 
   for (const key of Object.keys(formState)) {
@@ -4280,7 +4284,7 @@ async function loadFieldOptions(
   forForm = false,
 ) {
   const tenantId = forForm ? formTenantId(field) : undefined;
-  if (forForm && isTenantDependentField(field) && !tenantId) return undefined;
+  if (forForm && requiresFormTenant(field) && !tenantId) return undefined;
   const tenantLoader = field.tenantLoadOptions;
   const loader =
     tenantId && tenantLoader
@@ -4344,7 +4348,7 @@ async function hydrateInitialChoiceValue(
     optionLoadedState[field.key] &&
     findMatchingCrudChoiceOption(field, initialValue, cachedOptions)
       ? cachedOptions
-      : await loadFieldOptions(field);
+      : await loadFieldOptions(field, '', state === formState);
   if (!options || !isCurrent()) return;
 
   const nextValue = reconcileInitialChoiceValue(
@@ -9702,6 +9706,11 @@ onUnmounted(() => {
 watch(modalOpen, (open) => {
   if (!open) {
     hoveredImageUploadTarget.value = null;
+    // 查询栏与表单共用候选缓存，关闭后恢复普通查询范围。
+    for (const field of props.config.fields) {
+      if (field.allowWithoutTenant && isTenantDependentField(field))
+        clearFieldOptions(field);
+    }
   }
 });
 
@@ -11742,6 +11751,7 @@ watch(
                       option-type="button"
                     />
                     <AutoComplete
+                      :key="`${field.key}:${formTenantId(field) || ''}`"
                       v-bind="selectViewport.select"
                       v-else-if="
                         (field.type === 'select' ||

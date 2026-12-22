@@ -5,10 +5,64 @@ import { robotNotifyGroupService } from '../../api/robot-notify-group-service';
 import {
   canManageRobotWebhook,
   canTestSendRobotNotifyGroup,
+  isRobotTestAdministrator,
   robotNotifyGroupPageCrudConfig,
 } from './config';
 
 describe('机器人通知群页面配置', () => {
+  it('业务类别可自由输入、筛选和清空，不改变业务类型', async () => {
+    const { fields, transformSubmit } = robotNotifyGroupPageCrudConfig;
+    expect(fields.find((item) => item.key === 'bizCategory')).toMatchObject({
+      search: false,
+      table: true,
+      maxLength: 128,
+    });
+    expect(
+      fields.find((item) => item.key === 'containsBizCategory'),
+    ).toMatchObject({
+      search: true,
+      form: false,
+      table: false,
+    });
+    if (!transformSubmit) throw new Error('缺少提交转换器');
+    const values = { name: '告警', bizType: 'alarm', enable: false };
+    expect(
+      await transformSubmit({ ...values, bizCategory: ' 系统维护 ' }, null),
+    ).toMatchObject({ bizCategory: '系统维护', bizType: 'alarm' });
+    expect(
+      await transformSubmit({ ...values, bizCategory: '' }, { id: 'old' }),
+    ).toMatchObject({ bizCategory: null, forceUpdateFields: ['bizCategory'] });
+  });
+
+  it('发送间隔默认留空，允许 0 和正整数，清空时覆盖旧值', async () => {
+    const { defaultFormValues, transformSubmit } =
+      robotNotifyGroupPageCrudConfig;
+    expect(defaultFormValues?.minSendIntervalMinutes).toBeUndefined();
+    if (!transformSubmit) throw new Error('缺少提交转换器');
+    const submit = async (minSendIntervalMinutes: null | number) =>
+      transformSubmit(
+        {
+          name: '告警',
+          bizType: 'alarm',
+          enable: false,
+          minSendIntervalMinutes,
+        },
+        { id: 'old' },
+      );
+    expect(await submit(null)).toMatchObject({
+      minSendIntervalMinutes: null,
+      forceUpdateFields: ['minSendIntervalMinutes'],
+    });
+    for (const minutes of [0, 5]) {
+      expect(await submit(minutes)).toMatchObject({
+        minSendIntervalMinutes: minutes,
+      });
+    }
+    for (const minutes of [-1, 1.5, 2147483648]) {
+      await expect(submit(minutes)).rejects.toThrow('最小发送间隔');
+    }
+  });
+
   it('新建默认免打扰，编辑可清空并强制更新', async () => {
     expect(robotNotifyGroupPageCrudConfig.defaultFormValues?.quietHours).toBe(
       '00:00-08:00',
@@ -31,19 +85,40 @@ describe('机器人通知群页面配置', () => {
       ),
     ).rejects.toThrow('免打扰时间格式');
   });
-  it('测试发送仅对有地址且已启用的当前行可见', () => {
+  it('普通平台角色不能测试发送，管理员可以', () => {
+    expect(isRobotTestAdministrator({ roles: ['R_PLATFORM_VIEWER'] })).toBe(
+      false,
+    );
+    expect(isRobotTestAdministrator({ roles: ['R_ADMIN'] })).toBe(true);
+    expect(isRobotTestAdministrator({ platformAdmin: true })).toBe(true);
+    expect(isRobotTestAdministrator({ tenantAdmin: true })).toBe(true);
+  });
+
+  it('租户管理员仅能测试本租户，平台管理员仍受启用和地址限制', () => {
     const configured = {
       enable: true,
+      tenantId: 'one',
       webhookUrl: 'https://open.feishu.cn/hook',
     };
-    expect(canTestSendRobotNotifyGroup(configured, true)).toBe(true);
+    const platform = { platformAdmin: true };
+    const tenant = { tenantAdmin: true, tenantId: 'one' };
+    expect(canTestSendRobotNotifyGroup(configured, platform)).toBe(true);
+    expect(canTestSendRobotNotifyGroup(configured, tenant)).toBe(true);
     expect(
-      canTestSendRobotNotifyGroup({ ...configured, webhookUrl: ' ' }, true),
+      canTestSendRobotNotifyGroup({ ...configured, tenantId: 'two' }, tenant),
     ).toBe(false);
     expect(
-      canTestSendRobotNotifyGroup({ ...configured, enable: false }, true),
+      canTestSendRobotNotifyGroup({ ...configured, tenantId: null }, tenant),
     ).toBe(false);
-    expect(canTestSendRobotNotifyGroup(configured, false)).toBe(false);
+    expect(
+      canTestSendRobotNotifyGroup({ ...configured, webhookUrl: ' ' }, platform),
+    ).toBe(false);
+    expect(
+      canTestSendRobotNotifyGroup({ ...configured, enable: false }, platform),
+    ).toBe(false);
+    expect(
+      canTestSendRobotNotifyGroup(configured, { roles: ['R_PLATFORM_VIEWER'] }),
+    ).toBe(false);
   });
   it('基础识别前置、接入独立、维护后置且采用可回落的两列布局', () => {
     const config = robotNotifyGroupPageCrudConfig;
@@ -62,10 +137,15 @@ describe('机器人通知群页面配置', () => {
       'orgId',
       'id',
       'name',
+      'bizCategory',
       'bizType',
       'platformType',
     ]);
-    expect(ordered('connection')).toEqual(['webhookUrl', 'quietHours']);
+    expect(ordered('connection')).toEqual([
+      'webhookUrl',
+      'quietHours',
+      'minSendIntervalMinutes',
+    ]);
     for (const field of config.fields.filter((field) => field.layoutGroup)) {
       expect(field.layoutGroupTitle).toBeTruthy();
     }
