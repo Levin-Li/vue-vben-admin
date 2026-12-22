@@ -14,10 +14,10 @@ pnpm exec vue-tsc --noEmit --skipLibCheck -p scripts/page-agent-pilot
 pnpm exec vite scripts/page-agent-pilot --config scripts/page-agent-pilot/vite.config.mjs
 ```
 
-打开 http://127.0.0.1:5797/ 。若要用真实模型，另启终端进入管理前端根目录，运行下列命令，核对页面和终端的来源及配对提示。会使用本人 Codex 额度，结束后停止两个进程。
+打开 http://127.0.0.1:5797/ 。若要用真实模型，另启终端进入管理前端根目录，运行下列命令，确认终端显示的请求来源为 `http://127.0.0.1:5797`，再按网页与终端提示人工配对。会使用本人 Codex 额度，结束后停止两个进程。
 
 ```sh
-node scripts/local-agent/server.mjs http://127.0.0.1:5797
+node scripts/local-agent/server.mjs
 ```
 
 1. 选择 Page Agent 或 Skills。打开助手，离线模式使用本地回放。真实模式取消勾选回放并选择本机 Codex，输入相同的样例任务。
