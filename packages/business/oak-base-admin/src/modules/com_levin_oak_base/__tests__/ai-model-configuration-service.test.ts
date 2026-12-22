@@ -106,6 +106,7 @@ it('无配置时根据服务端可写范围创建，不提交身份字段', asyn
   });
   const [payload, opts] = settings.create.mock.calls[0]!;
   expect(opts.params).toBeUndefined();
+  expect(JSON.parse(payload.valueContent).scope).toBe('TENANT');
   expect(payload.privateOwned).toBe(false);
   expect(payload).not.toHaveProperty('ownerId');
   expect(JSON.parse(payload.valueContent).defaultConfigId).toBe('new');

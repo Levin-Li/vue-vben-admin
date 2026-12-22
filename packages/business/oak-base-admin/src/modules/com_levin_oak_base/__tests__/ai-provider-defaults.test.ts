@@ -8,7 +8,12 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock('../api/ai-model-configuration-service', () => ({
   aiModelConfigurationService: api,
-  scopeNames: { PERSONAL: '私有', TENANT: '租户公有' },
+  scopeNames: {
+    PERSONAL: '私有',
+    ORGANIZATION: '组织公有',
+    TENANT: '租户公有',
+    PLATFORM: '平台公有',
+  },
 }));
 vi.mock('../api/ai-browser-agent-service', () => ({
   configuredModels: vi.fn(),
@@ -98,24 +103,46 @@ it('新增默认私有，普通用户不能选择公有', async () => {
     .find((b) => b.text().includes('新增配置'))!
     .trigger('click');
   const choices = w.findAll<HTMLInputElement>('input[name="ownership"]');
-  expect(choices).toHaveLength(2);
+  expect(choices).toHaveLength(1);
   expect(choices[0]!.element.checked).toBe(true);
-  expect(choices[1]!.element.disabled).toBe(true);
   w.unmount();
 });
 
-it('有权公有时只提供当前层级，提示密钥使用范围', async () => {
+it('仅提供授权范围，提示密钥使用范围', async () => {
   api.list.mockResolvedValue({
     ...data,
     settings: [],
+    writableScopes: ['PERSONAL', 'ORGANIZATION', 'TENANT'],
+  });
+  const w = mount(ModelConfiguration);
+  await flushPromises();
+  const choices = w.findAll<HTMLInputElement>('input[name="ownership"]');
+  expect(choices.map((item) => item.element.value)).toEqual([
+    'PERSONAL',
+    'ORGANIZATION',
+    'TENANT',
+  ]);
+  await choices[2]!.setValue();
+  expect(w.text()).toContain('租户公有');
+  expect(w.text()).toContain('从浏览器取得密钥');
+  w.unmount();
+});
+
+it('全部组织访问权可单独提供租户公有，不展示当前组织或平台选项', async () => {
+  api.list.mockResolvedValue({
+    ...data,
+    settings: [],
+    publicScope: 'ORGANIZATION',
     writableScopes: ['PERSONAL', 'TENANT'],
   });
   const w = mount(ModelConfiguration);
   await flushPromises();
   const choices = w.findAll<HTMLInputElement>('input[name="ownership"]');
-  expect(choices).toHaveLength(2);
-  await choices[1]!.setValue();
-  expect(w.text()).toContain('租户公有');
-  expect(w.text()).toContain('从浏览器取得密钥');
+  expect(choices.map((item) => item.element.value)).toEqual([
+    'PERSONAL',
+    'TENANT',
+  ]);
+  expect(w.text()).not.toContain('组织公有');
+  expect(w.text()).not.toContain('平台公有');
   w.unmount();
 });

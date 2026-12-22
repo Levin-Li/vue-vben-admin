@@ -451,25 +451,16 @@ function remove() {
           <div class="bar">
             <span>使用范围</span>
             <template v-if="!saved">
-              <label
-                ><input
+              <label v-for="level in data.writableScopes" :key="level">
+                <input
                   v-model="scope"
                   name="ownership"
                   type="radio"
-                  value="PERSONAL"
+                  :value="level"
                   @change="form.makeDefault = !groupDefault"
-                />私有</label
-              >
-              <label
-                ><input
-                  v-model="scope"
-                  name="ownership"
-                  type="radio"
-                  :value="data.publicScope"
-                  :disabled="!data.writableScopes.includes(data.publicScope)"
-                  @change="form.makeDefault = !groupDefault"
-                />公有</label
-              >
+                />
+                {{ scopeNames[level] }}
+              </label>
             </template>
             <strong v-else
               >{{ scopeNames[scope] }}{{ writable ? '' : ' · 只读' }}</strong
