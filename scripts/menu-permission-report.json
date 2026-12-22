@@ -8902,7 +8902,7 @@
     "declaredActions": {},
     "conditional": [
       {
-        "at": "views/robot-notify-group/config.ts:103",
+        "at": "views/robot-notify-group/config.ts:127",
         "endpoint": "/Tenant/list",
         "condition": "下拉 tenantId · 仅平台用户可见 · 查询",
         "operation": "com.levin.oak.base:平台数据-平台租户::查询列表"
@@ -8918,7 +8918,7 @@
     },
     "repeated": {},
     "evidence": [
-      "basic · /RobotNotifyGroup/list · CRUD 列表 · views/robot-notify-group/config.ts:47"
+      "basic · /RobotNotifyGroup/list · CRUD 列表 · views/robot-notify-group/config.ts:71"
     ],
     "authenticatedOnly": [
       "/rbac/fetchAuthorizedOrgTree",
