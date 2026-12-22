@@ -78,7 +78,7 @@ export function reportSkills(
       permission: '报表查询',
       maxRecords: 80,
       description:
-        '复杂报表先查 section=operations 获取操作格式，section=schema 按 keyword 查嵌套属性，每页最多20条。section=templates 搜索模板与指标，keyword 可用样表业务字段标题，勿传原始数据。按 keyword 搜索内置源，source 指定字段目录，内置源默认每页20条，page 从1开始。section=relations 查关联，shared 查已发布共享版本，external 查连接，加 connection 查表，再加 source 查字段。仅用目录真实字段。',
+        '多来源计数和趋势优先一次查 section=statistics，keyword 用逗号分隔多个业务对象名称，不加数量等后缀，返回各自source及标识、日期字段，直接交给 create 的 charts。复杂报表先查 section=operations 获取操作格式，section=schema 按 keyword 查嵌套属性，每页最多20条。section=templates 搜索模板与指标，keyword 可用样表业务字段标题，勿传原始数据。按 keyword 搜索内置源，source 指定字段目录，内置源默认每页20条，page 从1开始。section=relations 查关联，shared 查已发布共享版本，external 查连接，加 connection 查表，再加 source 查字段。仅用目录真实字段。',
       inputSchema: {
         required: [],
         properties: {
@@ -91,6 +91,7 @@ export function reportSkills(
             type: 'string',
             enum: [
               'sources',
+              'statistics',
               'relations',
               'operations',
               'schema',
@@ -208,13 +209,14 @@ export function reportSkills(
         risk: 'confirm',
         permission: `报表草稿${edit ? '修改' : '创建'}`,
         maxRecords: 1,
-        description: `业务分析用 recipe + source，外部表另传 connection，先查 catalog 的 operations。复杂配置用 operations（JSON数组字符串，先查 catalog 的 operations）。${
+        description: `${edit ? '' : '多图统计先查catalog section=statistics，创建只传name和charts。charts为JSON数组字符串，每项{source,title,fields,chart,width,dateField?,recentDays?}。字段用目录ID，指标卡chart为METRIC，fields为id:COUNT；每日曲线chart为LINE，fields为createTime:NONE:DAY:ASC,id:COUNT，并传dateField和最近天数recentDays整数1到90。每行宽12，顺序排列，指标均分，曲线占12。'}业务分析用 recipe + source，外部表另传 connection，先查 catalog 的 operations。复杂配置用 operations（JSON数组字符串，先查 catalog 的 operations）。${
           edit
             ? '修改报表草稿，传 reportId 和 version。name 改名，componentId 定位修改图表，传 source 新增图表。'
             : '创建报表草稿，name 名称，source 内置源。'
         }fields 用字段:聚合:粒度:排序，逗号分隔，例如 date:NONE:DAY:ASC,id:COUNT。聚合 NONE/COUNT/UNIQUE/SUM/AVG/MAX/MIN，粒度 YEAR/QUARTER/MONTH/WEEK/DAY。dateField 日期范围，chart 类型，title 图表标题。复杂报表用 operations 传 JSON 数组字符串，按 ID 局部设置，勿混用快捷参数，先查 catalog 的 operations。可用 sharedId+sharedVersion 或 connection+table 导入，asDataset 指定新 ID，copyShared 可复制。确认后应用。`,
         writeIntent: [
           '创建',
+          '制作',
           '新建',
           '新增',
           '配置',
@@ -250,6 +252,7 @@ export function reportSkills(
                   version: { type: 'integer' as const, minimum: 0 },
                 }
               : {}),
+            ...(!edit ? { charts: { ...text, maxLength: 12000 } } : {}),
             name: text,
             title: text,
             source: text,
@@ -536,40 +539,75 @@ export function reportSkills(
           };
           return {
             source,
-            description: [
-              current
-                ? `修改草稿 ${current.name}（${id}，版本 ${
-                    current.definitionVersion
-                  }）`
-                : '创建草稿',
-              name,
-              reportTenantView.value ? '站点视角' : '当前登录范围',
-              scope.orgId ? `组织 ${scope.orgId}` : '',
-              target?.title,
-              target && labels[target.type],
-              datasetSource?.title,
-              fields,
-              args.dateField
-                ? `支持按${
-                    datasetSource?.fields.find((f) => f.id === args.dateField)
-                      ?.title ?? '日期'
-                  }筛选`
-                : '',
-              createWithLease
-                ? '将先创建基础草稿，再取得编辑租约保存设计。中断时请按 ID 核对'
-                : '',
-              widthLabel,
-              verification,
-              ...resources.imports.map(
-                (ds) => '导入 ' + ds.id + ' ' + (ds.title ?? ds.root),
-              ),
-              ...changes,
-              session
-                ? '只应用到正在编辑的画布，可撤销，需手动保存'
-                : '仅保存草稿，不发布',
-            ]
-              .filter(Boolean)
-              .join(' · '),
+            description: args.charts
+              ? [
+                  '即将创建《' + name + '》草稿，不发布。',
+                  (reportTenantView.value ? '站点视角' : '当前登录范围') +
+                    (scope.orgId ? ' · 组织 ' + scope.orgId : ''),
+                  ...changes.map((line, i) => {
+                    const ds = design.datasets[i]!;
+                    const source = catalog.sources.find(
+                      (s) => s.id === ds.root,
+                    );
+                    const measures = ds.fields
+                      .map((f) =>
+                        [
+                          source?.fields.find((field) => field.id === f.name)
+                            ?.title,
+                          labels[f.aggregation],
+                          labels[f.grain ?? ''],
+                        ]
+                          .filter(Boolean)
+                          .join(''),
+                      )
+                      .join('、');
+                    return (
+                      i +
+                      1 +
+                      '. ' +
+                      line +
+                      '\n' +
+                      source?.title +
+                      ' · ' +
+                      measures
+                    );
+                  }),
+                ].join('\n')
+              : [
+                  current
+                    ? `修改草稿 ${current.name}（${id}，版本 ${
+                        current.definitionVersion
+                      }）`
+                    : '创建草稿',
+                  name,
+                  reportTenantView.value ? '站点视角' : '当前登录范围',
+                  scope.orgId ? `组织 ${scope.orgId}` : '',
+                  target?.title,
+                  target && labels[target.type],
+                  datasetSource?.title,
+                  fields,
+                  args.dateField
+                    ? `支持按${
+                        datasetSource?.fields.find(
+                          (f) => f.id === args.dateField,
+                        )?.title ?? '日期'
+                      }筛选`
+                    : '',
+                  createWithLease
+                    ? '将先创建基础草稿，再取得编辑租约保存设计。中断时请按 ID 核对'
+                    : '',
+                  widthLabel,
+                  verification,
+                  ...resources.imports.map(
+                    (ds) => '导入 ' + ds.id + ' ' + (ds.title ?? ds.root),
+                  ),
+                  ...changes,
+                  session
+                    ? '只应用到正在编辑的画布，可撤销，需手动保存'
+                    : '仅保存草稿，不发布',
+                ]
+                  .filter(Boolean)
+                  .join(' · '),
             dismiss,
             async present(signal: AbortSignal) {
               presentation = signal;

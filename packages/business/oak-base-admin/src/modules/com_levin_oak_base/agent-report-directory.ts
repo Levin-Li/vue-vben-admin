@@ -25,6 +25,30 @@ export function reportDirectory(
   const size = Number(args.pageSize ?? 20);
   const start = (Number(args.page ?? 1) - 1) * size;
   // 结构分页独立限流，说明设计器结构，不据此授予任何管理权限。
+  if (args.section === 'statistics') {
+    const names = q
+      .split(/[,，、]/)
+      .map((v) => v.trim())
+      .filter(Boolean);
+    return catalog.sources
+      .filter(
+        (s) =>
+          !names.length ||
+          names.some(
+            (n) => s.id.toLowerCase() === n || s.title.toLowerCase() === n,
+          ),
+      )
+      .slice(start, start + size)
+      .map((s) => ({
+        source: s.id,
+        title: s.title,
+        fields: s.fields
+          .filter(
+            (f) => f.id === 'id' || f.type === 'DATE' || f.type === 'DATETIME',
+          )
+          .map(({ id, title, type }) => ({ id, title, type })),
+      }));
+  }
   if (args.section === 'schema') {
     const limit = Math.min(size, 20);
     const offset = (Number(args.page ?? 1) - 1) * limit;
@@ -49,7 +73,8 @@ export function reportDirectory(
         cellKinds:
           'TEXT FIELD ADD SUB MUL DIV RATE，计算用 left 和 right 引用前格 ID',
         tree: '普通表格 treeFields 选择显示列 ID，按层级从外到内排列，最多 6 层。sheet 的 COLUMN_SUM 对完整结果求和，ROW_VALUE 使用从 1 开始的 row，二者使用 field 指定列。',
-        structure:'对 component 或 dataset 可单独传 copyAs 新标识，或对 component、dataset、parameter 单独传 moveTo 零起序号或 remove:true。只改当前设计，先解除依赖。移动列表顺序不改变网格坐标。',
+        structure:
+          '对 component 或 dataset 可单独传 copyAs 新标识，或对 component、dataset、parameter 单独传 moveTo 零起序号或 remove:true。只改当前设计，先解除依赖。移动列表顺序不改变网格坐标。',
         nested:
           'at 是数组路径，例如 {component:"main",at:["sheet",0,0],set:{text:"收入"}}。只修改已有非标识属性，序号从0开始。新属性用父层set。',
         cascades:
