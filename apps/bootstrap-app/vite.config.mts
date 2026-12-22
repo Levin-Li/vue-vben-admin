@@ -3,17 +3,17 @@ import { fileURLToPath, URL } from 'node:url';
 
 import { defineConfig } from '@vben/vite-config';
 
+import { prepareLibrary } from '../../packages/business/admin-framework/scripts/agency-zh.mjs';
 import { syncExperts } from '../../packages/business/admin-framework/scripts/experts.mjs';
 import { connectorAssets } from './connector-assets';
 
 export default defineConfig(async (env) => {
-  if (env?.command === 'serve') {
-    syncExperts(
-      fileURLToPath(
-        new URL('../../packages/business/admin-framework/', import.meta.url),
-      ),
-    );
-  }
+  const framework = fileURLToPath(
+    new URL('../../packages/business/admin-framework/', import.meta.url),
+  );
+  const production = env?.command === 'build';
+  if (!production) syncExperts(framework);
+  await prepareLibrary(framework, { production, dist: production });
   // 独立本机联调可指定另一端口；拒绝远端代理以免把浏览器认证信息转发出本机。
   const localBackendTarget =
     process.env.LEVIN_DEV_BACKEND_TARGET ?? 'http://127.0.0.1:8081';

@@ -204,6 +204,7 @@
     "@vueuse/core": "catalog:",
     "ant-design-vue": "catalog:",
     "dayjs": "catalog:",
+    "fflate": "0.8.4",
     "json-editor-vue": "0.18.1",
     "pinia": "catalog:",
     "vue": "catalog:",

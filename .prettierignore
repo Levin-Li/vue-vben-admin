@@ -19,3 +19,6 @@ public
 
 # 后端独立工具生成并校验字节一致性的静态字段契约。
 packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/data-attr-contract.json
+
+# 上游原文快照由同步脚本按角色逐行生成。
+packages/business/admin-framework/agency-zh.snapshot.json

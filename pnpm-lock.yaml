@@ -1237,6 +1237,9 @@ importers:
       dayjs:
         specifier: 'catalog:'
         version: 1.11.19
+      fflate:
+        specifier: 0.8.4
+        version: 0.8.4
       json-editor-vue:
         specifier: 0.18.1
         version: 0.18.1(@typescript-eslint/types@8.54.0)(vue@3.5.27(typescript@5.9.3))

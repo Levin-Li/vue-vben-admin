@@ -1,3 +1,4 @@
+import { prepareLibrary } from './scripts/agency-zh.mjs';
 import { syncExperts } from './scripts/experts.mjs';
 import { defineBuildConfig } from 'unbuild';
 
@@ -6,7 +7,10 @@ import { convertPackageStyles } from '../../../scripts/build-design-rem.mjs';
 export default defineBuildConfig({
   clean: true,
   hooks: {
-    'build:before': (ctx) => syncExperts(ctx.options.rootDir),
+    'build:before': async (ctx) => {
+      syncExperts(ctx.options.rootDir);
+      await prepareLibrary(ctx.options.rootDir, { production: true });
+    },
     'build:done': convertPackageStyles,
   },
   declaration: true,

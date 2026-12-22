@@ -13,7 +13,7 @@
     "scripts/*/src/**/*.ts",
     "scripts/*/src/**/*.json"
   ],
-  "globalEnv": ["NODE_ENV"],
+  "globalEnv": ["NODE_ENV", "AGENCY_EXPERTS_OFFLINE"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
@@ -31,6 +31,10 @@
     "build:analyze": {
       "dependsOn": ["^build"],
       "outputs": ["dist/**"]
+    },
+    "@levin/admin-framework#build": {
+      "dependsOn": ["^build"],
+      "cache": false
     },
     "@levin/bootstrap-app#build": {
       "dependsOn": ["^build"],

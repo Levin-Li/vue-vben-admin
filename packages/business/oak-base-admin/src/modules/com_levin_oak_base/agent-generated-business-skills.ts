@@ -7,6 +7,7 @@ import {
   checkResourceQuery,
   resourceOf,
   resourceResult,
+  statResult,
   resolveQueryOptions,
   publicParams,
 } from './agent-resource-policy';
@@ -310,6 +311,8 @@ export const generatedBusinessSkills: AgentSkill[] = [
       getEntry(owner, method);
       if (JSON.stringify(input(args).data) !== JSON.stringify(data))
         throw new Error('查询期间范围已变化');
+      if (!contract && method === 'stat')
+        return statResult(result, entry.title + ' · 统计');
       return contract
         ? resourceResult(contract, method, result, entry.title!)
         : safeResult(result);

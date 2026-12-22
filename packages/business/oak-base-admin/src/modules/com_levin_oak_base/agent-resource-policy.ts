@@ -159,6 +159,16 @@ export function publicParams(contract: ReadContract) {
     ]),
   );
 }
+// 老服务和编译发现的服务均只返回原统计接口的整数总量。
+export function statResult(value: unknown, source: string) {
+  const total = value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>).totals
+    : undefined;
+  if (typeof total !== 'number' || !Number.isSafeInteger(total) || total < 0)
+    throw new Error('统计未返回有效总数，请使用列表核对');
+  return { count: 1, source, data: { total } };
+}
+
 export function resourceResult(
   contract: ReadContract,
   method: string,
@@ -168,16 +178,12 @@ export function resourceResult(
   const source = title + ' · ' + contract.action;
   if (value == null || typeof value !== 'object' || Array.isArray(value))
     throw new Error('查询未返回可核对的结果');
+  if (method === 'stat') return statResult(value, source);
   const raw = value as Record<string, unknown>;
   const total =
     Number.isSafeInteger(raw.totals) && Number(raw.totals) >= 0
       ? Number(raw.totals)
       : undefined;
-  if (method === 'stat') {
-    if (total === undefined)
-      throw new Error('统计未返回有效总数，请使用列表核对');
-    return { count: 1, source, data: { total } };
-  }
   if (method === 'overview') {
     const data: Record<string, number | boolean> = {};
     for (const key of contract.outputs) {

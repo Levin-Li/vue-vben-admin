@@ -4,6 +4,8 @@ import { generatedBusinessSkills } from '../agent-generated-business-skills';
 
 const mocks = vi.hoisted(() => ({
   allowed: true,
+  stat: vi.fn(),
+  retrieve: vi.fn(),
   list: vi.fn(),
   update: vi.fn(),
   reportSourceList: vi.fn(),
@@ -11,9 +13,13 @@ const mocks = vi.hoisted(() => ({
   reportDatasetList: vi.fn(),
   scope: {} as Record<string, string>,
 }));
+vi.mock('@levin/admin-framework/framework-commons/app/store', () => ({
+  useAuthStore: () => ({ captureSessionGuard: () => async () => {} }),
+}));
 vi.mock('../api/generated-agent-services', () => ({
   generatedAgentServices: {
-    CustomerService: { list: mocks.list, update: mocks.update },
+    JobPostService: { stat: mocks.stat },
+    CustomerService: { list: mocks.list, update: mocks.update, retrieve: mocks.retrieve },
     ReportDataSourceService: { list: mocks.reportSourceList, create: mocks.reportSourceCreate },
     ReportSharedDatasetService: { list: mocks.reportDatasetList },
   },
@@ -52,7 +58,11 @@ beforeEach(() => {
   mocks.allowed = true;
   mocks.scope = {};
   mocks.list.mockReset();
-  mocks.update.mockReset();
+  mocks.retrieve.mockReset().mockResolvedValue({id:'1',name:'原名称',optimisticLock:1});
+  mocks.update.mockReset().mockImplementation(async () => {
+    mocks.retrieve.mockResolvedValue({id:'1',name:'新名称',optimisticLock:2});
+    return 1;
+  });
   mocks.reportSourceList.mockReset();
   mocks.reportSourceCreate.mockReset();
   mocks.reportDatasetList.mockReset();
@@ -99,25 +109,25 @@ describe('自动绑定的业务接口技能', () => {
     const pending = await writePreview({
       service: 'CustomerService',
       method: 'update',
-      data: '{"id":"1","name":"新名称"}',
+      data: '{"id":"1","name":"新名称","optimisticLock":1}',
     });
     expect(mocks.update).not.toHaveBeenCalled();
     mocks.allowed = false;
     await expect(pending.execute()).rejects.toThrow('权限');
     mocks.allowed = true;
     await pending.execute();
-    expect(await pending.recheck()).toBe(false);
-    expect(mocks.update).toHaveBeenCalledWith({ id: '1', name: '新名称' });
+    expect(await pending.recheck()).toBe(true);
+    expect(mocks.update).toHaveBeenCalledWith({ id: '1', name: '新名称', optimisticLock: 1 });
   });
   it('确认时选择范围发生变化则拒绝执行', async () => {
     mocks.scope = { tenantId: 'one' };
     const pending = await writePreview({
       service: 'CustomerService',
       method: 'update',
-      data: '{"id":"1"}',
+      data: '{"id":"1","name":"新名称","optimisticLock":1}',
     });
     mocks.scope = { tenantId: 'two' };
-    expect(await pending.recheck()).toBe(false);
+    await expect(pending.recheck()).rejects.toThrow('范围已变化');
     await expect(pending.execute()).rejects.toThrow('范围已变化');
     expect(mocks.update).not.toHaveBeenCalled();
   });
@@ -143,4 +153,21 @@ describe('自动绑定的业务接口技能', () => {
       }),
     ).rejects.toThrow();
   });
+});
+
+it('授权统计只保留总量，区分零和无效值，拒绝越权查询', async () => {
+  const args = {service:'JobPostService',method:'stat',data:'{}'};
+  for (const totals of [0,27]) {
+    mocks.stat.mockResolvedValue({totals, name:'不可泄漏',items:[{id:1}]});
+    const result=await readExecute!(args,false);
+    expect(result.data).toEqual({total:totals});
+  }
+  for (const totals of [null,undefined,-1,1.5,'9']) {
+    mocks.stat.mockResolvedValue({totals});
+    await expect(readExecute!(args,false)).rejects.toThrow('统计未返回有效总数');
+  }
+  mocks.allowed=false;
+  mocks.stat.mockClear();
+  await expect(readExecute!(args,false)).rejects.toThrow('权限');
+  expect(mocks.stat).not.toHaveBeenCalled();
 });
