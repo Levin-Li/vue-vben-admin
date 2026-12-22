@@ -1,5 +1,5 @@
 {
-  "version": "6.1.11",
+  "version": "6.1.12",
   "documents": [
     {
       "id": "system-user-manual",
@@ -43,7 +43,7 @@
           "view": "domain"
         }
       ],
-      "sha256": "e1936b3a9f02e1ab6bc55e578d7755d0dc5e2644c29e284732fbc2ff81dcb36e"
+      "sha256": "00f1f9cf1d799b0eaedf2803c5f699d78b6cc2f0dda32e81f05a6f26e499167d"
     },
     {
       "id": "local-smtp-admin",
@@ -120,7 +120,7 @@
       "type": "使用指南",
       "source": "docs/12-域名与验证码插件设计使用指南.md",
       "pages": [],
-      "sha256": "377ea9c18f466351c0fbc494d33d4857902961112fb7a210feb5a003521b996c"
+      "sha256": "e6e428c2e2840edecfa91c301e643eb3ddcc6e0ed163be6fbd7ee8511fb74be1"
     },
     {
       "id": "communication-workbench-dev",

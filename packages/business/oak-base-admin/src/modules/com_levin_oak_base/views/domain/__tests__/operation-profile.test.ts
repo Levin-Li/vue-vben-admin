@@ -8,6 +8,9 @@ import DomainPage from '../index.vue';
 
 const mocks = vi.hoisted(() => ({
   operationProfile: vi.fn(),
+  checkEmailReceiving: vi.fn(),
+  syncEmailReceiving: vi.fn(),
+  syncDomainStatus: vi.fn(),
   renewDomain: vi.fn(),
   providerOptions: vi.fn(async () => []),
   tenantOptions: vi.fn(async () => []),
@@ -27,6 +30,9 @@ vi.mock(
 vi.mock('../../../api/domain-service', () => ({
   domainService: {
     operationProfile: mocks.operationProfile,
+    checkEmailReceiving: mocks.checkEmailReceiving,
+    syncEmailReceiving: mocks.syncEmailReceiving,
+    syncDomainStatus: mocks.syncDomainStatus,
     renewDomain: mocks.renewDomain,
   },
 }));
@@ -67,6 +73,84 @@ beforeEach(() => {
 });
 
 describe('域名行操作画像请求', () => {
+  it.each([
+    ['检查邮件接收', 'checkEmailReceiving'],
+    ['同步修复邮件接收', 'syncEmailReceiving'],
+    ['同步状态', 'syncDomainStatus'],
+  ] as const)('%s 失败展示全部步骤，只允许确认关闭', async (label, method) => {
+    mocks.operationProfile.mockResolvedValue({
+      operations: { syncStatus: { visible: true, enabled: true } },
+    });
+    const warn = vi
+      .spyOn(Modal, 'warning')
+      .mockReturnValue({ destroy: vi.fn(), update: vi.fn() } as any);
+    const wrapper = createPage();
+    try {
+      const action = wrapper
+        .findComponent({ name: 'CrudPage' })
+        .props('config')
+        .rowActions.find((a: any) => a.label === label);
+      mocks[method].mockResolvedValue({
+        success: false,
+        steps: [
+          { name: '检查一', state: 'PASSED', detail: '正常' },
+          { name: '检查二', state: 'FAILED', detail: '超时' },
+          { name: '检查三', state: 'SKIPPED', detail: '前置条件未满足' },
+        ],
+      });
+      const record = { id: 'one', name: 'example.test' };
+      await Promise.all([action.handler(record), action.handler(record)]);
+      expect(mocks[method]).toHaveBeenCalledTimes(1);
+      expect(mocks[method].mock.calls[0]!.at(-1).params.diagnostics).toBe(true);
+      expect(warn).toHaveBeenCalledTimes(1);
+      const options = warn.mock.calls[0]![0];
+      expect(options).toMatchObject({
+        closable: false,
+        keyboard: false,
+        maskClosable: false,
+        okText: '确认',
+      });
+      const panel = mount(
+        defineComponent({ render: () => options.content as any }),
+      );
+      expect(panel.findAll('li')).toHaveLength(3);
+      expect(panel.text()).toContain('通过');
+      expect(panel.text()).toContain('失败');
+      expect(panel.text()).toContain('未执行');
+      panel.unmount();
+    } finally {
+      wrapper.unmount();
+      warn.mockRestore();
+    }
+  });
+
+  it('收件通过仅提示可用，网络中断仍需确认', async () => {
+    const success = vi.spyOn(message, 'success').mockImplementation(vi.fn());
+    const warn = vi
+      .spyOn(Modal, 'warning')
+      .mockReturnValue({ destroy: vi.fn(), update: vi.fn() } as any);
+    const wrapper = createPage();
+    try {
+      const check = wrapper.findComponent({ name: 'CrudPage' }).props('config')
+        .rowActions[0];
+      mocks.checkEmailReceiving.mockResolvedValueOnce({
+        success: true,
+        steps: [{ state: 'PASSED' }],
+      });
+      await check.handler({ id: 'test' });
+      expect(success).toHaveBeenCalledWith('邮件接收功能可用');
+      expect(warn).not.toHaveBeenCalled();
+      mocks.checkEmailReceiving.mockRejectedValueOnce(new Error('SECRET'));
+      await check.handler({ id: 'test' });
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(success).toHaveBeenCalledTimes(1);
+    } finally {
+      wrapper.unmount();
+      warn.mockRestore();
+      success.mockRestore();
+    }
+  });
+
   it('续期订单受理后只提示同步，不提前宣布成功', async () => {
     mocks.operationProfile.mockResolvedValue({
       operations: { renew: { enabled: true, visible: true } },

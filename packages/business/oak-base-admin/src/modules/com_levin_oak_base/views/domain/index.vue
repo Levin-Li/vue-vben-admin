@@ -5,6 +5,8 @@ import type {
   DomainRecord,
 } from '../../api/domain-service';
 
+import type { OperationReport } from '../operation-result';
+import { showOperationResult } from '../operation-result';
 import { computed, reactive, ref } from 'vue';
 
 import { IconifyIcon } from '@vben/runtime/icons';
@@ -73,16 +75,41 @@ const applyDomainForm = reactive({
   tenantId: undefined as string | undefined,
 });
 
+const running = new Set<string>();
+const diagnostics = { params: { diagnostics: true }, errorMessageMode: 'none' };
+
+async function runOperation(
+  record: DomainRecord,
+  action: string,
+  success: string,
+  execute: () => Promise<unknown>,
+) {
+  const id = String(record.id || '');
+  if (running.has(id)) return record;
+  running.add(id);
+  let report: OperationReport;
+  try {
+    report = (await execute()) as OperationReport;
+  } catch {
+    report = { message: '请求失败，未取得服务端检查结果。' };
+  } finally {
+    running.delete(id);
+  }
+  showOperationResult(action, record.name || '', success, report);
+  return record;
+}
+
 const pageConfig = computed(() => ({
   ...domainPageCrudConfig,
   rowActions: [
     {
       handler: async (record: DomainRecord) => {
-        const result = await domainService.checkEmailReceiving(
-          String(record.id || ''),
+        return runOperation(record, '检查邮件接收', '邮件接收功能可用', () =>
+          domainService.checkEmailReceiving(
+            String(record.id || ''),
+            diagnostics,
+          ),
         );
-        showEmailReceivingResult(result);
-        return record;
       },
       label: '检查邮件接收',
       loading: 'domain-request',
@@ -113,13 +140,19 @@ const pageConfig = computed(() => ({
     },
     {
       handler: async (record: DomainRecord) => {
-        const result = await domainService.syncEmailReceiving(
-          String(record.id || ''),
+        return runOperation(
+          record,
+          '同步修复邮件接收',
+          '同步修复完成，邮件接收功能可用',
+          () =>
+            domainService.syncEmailReceiving(
+              String(record.id || ''),
+              diagnostics,
+            ),
         );
-        showEmailReceivingResult(result);
-        return record;
       },
       label: '同步修复邮件接收',
+      successMessage: false as const,
       loading: 'domain-request',
       permission: buildApiMethodPermissions(
         domainService,
@@ -146,9 +179,32 @@ const pageConfig = computed(() => ({
       handler: async (record: DomainRecord) => {
         if (!(await ensureOperationEnabled(record, 'syncStatus')))
           return record;
-        await domainService.syncDomainStatus(String(record.id || ''));
+        const id = String(record.id || '');
+        if (running.has(id)) return record;
+        running.add(id);
+        try {
+          const result = await domainService.syncDomainStatus(
+            id,
+            undefined,
+            diagnostics,
+          );
+          showOperationResult(
+            '同步状态',
+            record.name || '',
+            '域名状态同步成功',
+            result as OperationReport,
+          );
+        } catch {
+          showOperationResult('同步状态', record.name || '', '', {
+            message: '请求失败，未取得服务端同步结果。',
+          });
+        } finally {
+          running.delete(id);
+        }
+        return record;
       },
       label: '同步状态',
+      successMessage: false as const,
       loading: 'domain-request',
       permission: buildApiMethodPermissions(domainService, 'syncDomainStatus'),
       visible: (record: DomainRecord) => operationVisible(record, 'syncStatus'),
@@ -216,7 +272,7 @@ async function loadOperationProfile(id: string) {
   if (pending) return pending;
 
   const request = domainService
-    .operationProfile(id)
+    .operationProfile(id, { timeout: 15_000 })
     .then(
       (profile) =>
         (operationProfiles[id] = profile || ({} as DomainOperationProfile)),
@@ -232,7 +288,28 @@ async function ensureOperationEnabled(record: DomainRecord, operation: string) {
   const profile = await loadOperationProfile(id);
   const state = profile.operations?.[operation];
   if (!state?.enabled) {
-    message.warning(state?.reason || '当前供应商不支持此操作或配置不可用');
+    if (operation === 'syncStatus') {
+      showOperationResult('同步状态', record.name || '', '', {
+        steps: [
+          {
+            name: '供应商能力',
+            state: 'UNSUPPORTED',
+            detail: state?.reason || '当前供应商未启用状态查询',
+          },
+          ...[
+            '供应商 API 连接与凭据',
+            '远端域名状态',
+            '到期时间',
+            '本地状态写入',
+          ].map((name) => ({
+            name,
+            state: 'SKIPPED' as const,
+            detail: '前置条件未满足',
+          })),
+        ],
+      });
+    } else
+      message.warning(state?.reason || '当前供应商不支持此操作或配置不可用');
     return false;
   }
   return true;
