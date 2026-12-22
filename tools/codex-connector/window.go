@@ -19,11 +19,12 @@ const (
 	muted
 	combo
 	passwordField
+	readOnlyField
 )
 const (
 	stateID = 21 + iota
 	addressID
-	siteID
+	_ // Preserve native certificate field IDs.
 	tlsID
 	ipsID
 	lanID
@@ -43,11 +44,11 @@ const (
 	certPasswordID
 )
 
-func initWindow(origin, lan string) {
+func initWindow(lan string) {
 	beginWindow(670, 696)
 	widget(heading, stateID, 22, 13, 497, 29, "等待网页连接")
 	widget(button, quit, 535, 10, 112, 32, "退出助手")
-	widget(muted, actualOriginID, 22, 47, 625, 23, "")
+	widget(readOnlyField, actualOriginID, 22, 44, 625, 26, "")
 	widget(button, grant, 21, 73, 110, 33, "允许连接")
 	widget(button, refuse, 135, 73, 74, 33, "拒绝")
 	widget(combo, pageListID, 219, 74, 306, 30, "")
@@ -55,8 +56,7 @@ func initWindow(origin, lan string) {
 	widget(heading, 0, 22, 120, 117, 28, "连接设置")
 	widget(label, addressID, 142, 124, 386, 24, "")
 	widget(button, copyAddress, 530, 117, 118, 33, "复制地址")
-	widget(label, 0, 22, 162, 102, 23, "允许的网站")
-	widget(field, siteID, 127, 157, 515, 29, origin)
+	widget(muted, 0, 22, 162, 625, 23, "每个网页都要单独确认。请核对网站、设备和六位数字，拒绝陌生请求。")
 	widget(toggle, lanID, 22, 193, 600, 27, "允许局域网连接（默认仅本机）")
 	widget(label, 0, 22, 234, 102, 23, "加密地址")
 	widget(field, tlsID, 127, 229, 515, 29, lan)
@@ -139,9 +139,10 @@ func setChoices(id int, ids []string, labels map[string]string, prev []string, e
 }
 
 func (b *bridge) runWindow() {
-	initWindow(site, suggestion())
+	initWindow(suggestion())
 	var certUI certificatePanel
-	var previous, hint, shownCode string
+	var previous, hint string
+	var shownDecision chan bool
 	var pageIDs, keys []string
 	for b.root.Err() == nil {
 		b.mu.Lock()
@@ -160,7 +161,7 @@ func (b *bridge) runWindow() {
 		if len(pages) > 0 {
 			status = fmt.Sprintf("已连接 %d 个网页", len(pages))
 		}
-		prompt := b.code
+		prompt, decision := b.code, b.decision
 		if prompt != "" {
 			status = "请核对数字 " + prompt + "　来自 " + b.peer
 		}
@@ -173,16 +174,19 @@ func (b *bridge) runWindow() {
 				mode = "全部局域网"
 			}
 		}
-		origin := b.origin
+		origin := "等待网页申请，连接前请核对网站"
+		if prompt != "" {
+			origin = "申请网站 " + b.origin
+		}
 		counts := fmt.Sprintf("网页 %d · 访问码 %d · 占用 %d/%d · 处理中 %d · 排队 %d", len(pages), len(clients), len(b.clients), b.limit.clients, len(b.running), len(b.queue))
 		b.mu.Unlock()
 		pageIDs = setChoices(pageListID, pages, labels, pageIDs, "暂无配对网页")
 		keys = setChoices(keyListID, clients, labels, keys, "尚未开启")
 		active := mode + " · " + endpoint
 		state := status + active + counts + hint + origin
-		if state != previous {
+		if state != previous || shownDecision != decision {
 			setText(stateID, status)
-			setText(actualOriginID, "本机 127.0.0.1   端口 17653    ·    当前网站 "+origin)
+			setText(actualOriginID, origin)
 			setText(addressID, active)
 			setText(countsID, counts)
 			setText(hintID, hint)
@@ -194,7 +198,7 @@ func (b *bridge) runWindow() {
 				enable(id, len(keys) > 0)
 			}
 			previous = state
-			shownCode = prompt
+			shownDecision = decision
 		}
 		certUI.refresh(&hint)
 		action := nextAction()
@@ -214,7 +218,7 @@ func (b *bridge) runWindow() {
 			return
 		case grant, refuse:
 			b.mu.Lock()
-			if shownCode != "" && shownCode == b.code && b.decision != nil {
+			if shownDecision != nil && shownDecision == b.decision {
 				select {
 				case b.decision <- action == grant:
 				default:
@@ -222,14 +226,14 @@ func (b *bridge) runWindow() {
 			}
 			b.mu.Unlock()
 		case save:
-			next, lan, ips, on := value(siteID), value(tlsID), value(ipsID), checked(lanID)
+			lan, ips, on := value(tlsID), value(ipsID), checked(lanID)
 			if on && strings.TrimSpace(ips) == "" && !ask("白名单为空，局域网内任何设备都能发起连接。网页仍须确认，兼容客户端仍须使用 API Key。继续吗？") {
 				continue
 			}
 			if len(keys)+len(pages) > 0 && !ask("应用设置将断开所有网页并停用全部访问码，继续吗？") {
 				continue
 			}
-			if err := b.configure(strings.TrimSpace(next), strings.TrimRight(strings.TrimSpace(lan), "/"), ips, on); err != nil {
+			if err := b.configure(strings.TrimRight(strings.TrimSpace(lan), "/"), ips, on); err != nil {
 				hint = err.Error()
 			} else {
 				hint = "设置已应用，请重新连接。"

@@ -16,10 +16,11 @@ import (
 	"time"
 )
 
+const site = "https://app.example.com"
 const page = "abbb1111-abbb-4567-9876-bbbb00000000"
 
 func demo() *bridge {
-	return &bridge{origin: site, run: func(ctx context.Context, req *request, emit func(event) bool) ([]model, string) {
+	return &bridge{run: func(ctx context.Context, req *request, emit func(event) bool) ([]model, string) {
 		if req == nil {
 			return []model{{ID: "fixture", Label: "Fixture", Efforts: []string{"low"}, Effort: "low", Default: true}}, ""
 		}
@@ -32,6 +33,9 @@ func demo() *bridge {
 	}}
 }
 func hit(b *bridge, path, body, key string) *httptest.ResponseRecorder {
+	return hitFrom(b, path, body, key, site)
+}
+func hitFrom(b *bridge, path, body, key, origin string) *httptest.ResponseRecorder {
 	method := "POST"
 	if path == "/v1/models" {
 		method = "GET"
@@ -43,7 +47,7 @@ func hit(b *bridge, path, body, key string) *httptest.ResponseRecorder {
 	if strings.HasPrefix(path, "/v1/") {
 		r.Header.Set("Authorization", "Bearer "+key)
 	} else {
-		r.Header.Set("Origin", site)
+		r.Header.Set("Origin", origin)
 		r.Header.Set("X-Levin-Page", key)
 	}
 	w := httptest.NewRecorder()
@@ -89,7 +93,7 @@ func TestLAN(t *testing.T) {
 	if check("192.168.1.3", true) {
 		t.Fatal("open by default")
 	}
-	if err := b.configure("https://admin.example.org", "https://"+host, "", true); err == nil || b.lan != nil {
+	if err := b.configure("https://"+host, "", true); err == nil || b.lan != nil {
 		t.Fatal("no cert")
 	}
 	for _, ip := range []string{"0.0.0.0", "8.8.8.8", "localhost", "127.0.0.1", "172.32.0.1"} {
@@ -223,5 +227,52 @@ func TestOfficialClient(t *testing.T) {
 	cmd.Stderr = io.Discard
 	if err := cmd.Run(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestOriginPairing(t *testing.T) {
+	b := demo()
+	pairTest(t, b, page)
+	for _, origin := range []string{"", "null", "*", "https://user@example.com", "https://example.com/path", "https://x,https://y"} {
+		if hitFrom(b, "/status", "{}", page, origin).Code != 403 {
+			t.Fatal(origin)
+		}
+	}
+	const other = "http://another.example:8080"
+	call := func(path string) *httptest.ResponseRecorder { return hitFrom(b, path, "{}", page, other) }
+	if w := call("/status"); w.Header().Get("Access-Control-Allow-Origin") != other || !strings.Contains(w.Body.String(), `"paired":false`) {
+		t.Fatal(w.Body.String())
+	}
+	for _, path := range []string{"/disconnect", "/models"} {
+		if call(path).Code != 403 {
+			t.Fatal(path)
+		}
+	}
+	for _, accept := range []bool{false, true} {
+		done := make(chan *httptest.ResponseRecorder, 1)
+		go func() { done <- call("/pair") }()
+		for deadline := time.Now().Add(time.Second); ; time.Sleep(time.Millisecond) {
+			b.mu.Lock()
+			answer, source, code := b.decision, b.origin, b.code
+			b.mu.Unlock()
+			if answer != nil {
+				if source != other || len(code) != 6 {
+					t.Fatal("prompt", source, code)
+				}
+				answer <- accept
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatal("no prompt")
+			}
+		}
+		w := <-done
+		if strings.Contains(w.Body.String(), "models") != accept || (call("/models").Code == 200) != accept {
+			t.Fatal(w.Body.String())
+		}
+	}
+	call("/disconnect")
+	if hit(b, "/models", "{}", page).Code != 200 || call("/models").Code != 403 {
+		t.Fatal("cross-origin disconnect")
 	}
 }

@@ -53,7 +53,7 @@ func TestCertificateAndTransport(t *testing.T) {
 	}
 	b := demo()
 	defer b.disableLAN()
-	if err = b.configure("https://app.example.com", "https://192.168.1.12:17653", "", true); err == nil || b.lan != nil {
+	if err = b.configure("https://192.168.1.12:17653", "", true); err == nil || b.lan != nil {
 		t.Fatal("certificate name mismatch accepted")
 	}
 	const host = "192.168.1.11:17653"
@@ -78,7 +78,7 @@ func TestCertificateAndTransport(t *testing.T) {
 		origin, list string
 		expected     int
 	}{
-		{"https://app.example.com", "", 204}, {"https://app.example.com", "192.168.1.14", 204}, {"https://app.example.com", "192.168.1.16", 403}, {"https://other.example.com", "", 403},
+		{"https://app.example.com", "", 204}, {"https://app.example.com", "192.168.1.14", 204}, {"https://app.example.com", "192.168.1.16", 403}, {"https://other.example.com", "", 204},
 	} {
 		_, allow, err := parseLAN("https://"+host, tc.list)
 		if err != nil {

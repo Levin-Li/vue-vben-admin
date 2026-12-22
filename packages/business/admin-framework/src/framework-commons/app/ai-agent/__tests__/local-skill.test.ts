@@ -12,7 +12,10 @@ it('只输出站点来源和安全的模型标识', () => {
     'bad\ncommand',
     'bad input',
   );
-  expect(text).toContain('pnpm agent:codex https://admin.example.org:8443');
+  expect(text).toContain('目标网页来源：https://admin.example.org:8443');
+  expect(text).toContain('pnpm agent:codex');
+  expect(text).not.toContain('agent:codex https://');
+  expect(text).toContain('实际 Origin 和六位数字');
   expect(text).not.toMatch(/private|command|bad input|#demo/);
   expect(text).toContain('/pair');
   expect(text).toContain('report.catalog');

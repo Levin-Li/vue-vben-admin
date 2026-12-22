@@ -9,8 +9,14 @@ import { publicModels } from './codex.mjs';
 import { createLocalAgent, validateOrigin } from './server.mjs';
 
 const origin = 'http://127.0.0.1:15671';
-it('限制来源和推理档位', () => {
-  for (const value of ['*', 'http://example.org', `${origin}/foo`])
+it('校验来源格式和推理档位', () => {
+  for (const value of [
+    '*',
+    'null',
+    'https://a,https://b',
+    'file:///tmp',
+    `${origin}/foo`,
+  ])
     assert.throws(() => validateOrigin(value));
   const [model] = publicModels([
     {
@@ -25,9 +31,12 @@ it('限制来源和推理档位', () => {
 });
 it('仅已确认的页面调用过滤后的文本流，登出使配对失效', async (t) => {
   let calls = 0;
+  const prompts = [];
   const server = createLocalAgent(
-    origin,
-    async () => true,
+    async (code, signal, source) => {
+      prompts.push([source, code]);
+      return source === origin || prompts.length > 2;
+    },
     async (body, signal, emit) => {
       if (body) {
         calls++;
@@ -55,10 +64,20 @@ it('仅已确认的页面调用过滤后的文本流，登出使配对失效', a
     const result = await post(...args);
     return result.status;
   };
-  assert.equal(await status('pair', key, 'https://example.org'), 403);
+  assert.equal(await status('pair', key, 'null'), 403);
   assert.equal(await status('chat'), 403);
   const pair = await post('pair');
   assert.match(await pair.text(), /models/);
+  const other = 'http://other.example:8080';
+  for (const path of ['chat', 'models', 'disconnect'])
+    assert.equal(await status(path, key, other), 403);
+  const rejected = await post('pair', key, other);
+  const denied = await rejected.text();
+  assert.match(denied, /"error":"pair"/);
+  assert.equal(prompts[1][0], other);
+  assert.match(prompts[1][1], /^\d{6}$/);
+  assert.ok(denied.includes(prompts[1][1]));
+  assert.equal(await status('models', key, other), 403);
   assert.equal(await status('chat', randomUUID()), 403);
   assert.equal(await status('rpc'), 404);
   assert.equal(await status('chat'), 400);
@@ -85,13 +104,17 @@ it('仅已确认的页面调用过滤后的文本流，登出使配对失效', a
   });
   assert.equal(await response.text(), '{"delta":"你好"}\n{"done":true}\n');
   assert.equal(calls, 1);
-  await post('disconnect');
+  const accepted = await post('pair', key, other);
+  assert.match(await accepted.text(), /models/);
+  assert.equal(await status('disconnect'), 403);
+  assert.equal(await status('models', key, other), 200);
+  await post('disconnect', key, other);
+  assert.equal(await status('models', key, other), 403);
   assert.equal(await status('models'), 403);
 });
 
-it('仅允许配置的网站跨域访问，探测不延长授权', async (t) => {
+it('按实际网站返回跨域预检，探测不延长授权', async (t) => {
   const server = createLocalAgent(
-    origin,
     async () => true,
     async () => [],
   );
@@ -115,7 +138,7 @@ it('仅允许配置的网站跨域访问，探测不延长授权', async (t) => 
   );
   const denied = await fetch(`${url}/status`, {
     method: 'OPTIONS',
-    headers: { Origin: 'https://untrusted.example' },
+    headers: { Origin: 'null' },
   });
   assert.equal(denied.status, 403);
   assert.equal(denied.headers.get('access-control-allow-origin'), null);

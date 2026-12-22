@@ -32,6 +32,14 @@
       "dependsOn": ["^build"],
       "outputs": ["dist/**"]
     },
+    "@levin/bootstrap-app#build": {
+      "dependsOn": ["^build"],
+      "cache": false
+    },
+    "@levin/bootstrap-app#build:analyze": {
+      "dependsOn": ["^build"],
+      "cache": false
+    },
     "@vben/backend-mock#build": {
       "dependsOn": ["^build"],
       "outputs": [".nitro/**", ".output/**"]

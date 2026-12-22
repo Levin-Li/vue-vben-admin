@@ -1,6 +1,9 @@
+import process from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
 
 import { defineConfig } from '@vben/vite-config';
+
+import { connectorAssets } from './connector-assets';
 
 export default defineConfig(async () => {
   // 独立本机联调可指定另一端口；拒绝远端代理以免把浏览器认证信息转发出本机。
@@ -31,6 +34,7 @@ export default defineConfig(async () => {
         target: 'esnext',
       },
       plugins: [
+        connectorAssets(),
         {
           enforce: 'pre',
           name: 'browser-jiti-shim',

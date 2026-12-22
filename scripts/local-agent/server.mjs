@@ -9,13 +9,8 @@ import { runCodex } from './codex.mjs';
 export const port = 17_653;
 export function validateOrigin(value) {
   const url = new URL(value);
-  if (
-    url.origin !== value ||
-    (!['127.0.0.1', 'localhost'].includes(url.hostname) &&
-      url.protocol !== 'https:') ||
-    !['http:', 'https:'].includes(url.protocol)
-  )
-    throw new Error('只接受一个明确的本机或 HTTPS 来源');
+  if (url.origin !== value || !['http:', 'https:'].includes(url.protocol))
+    throw new Error('需要明确的 HTTP 或 HTTPS 网页来源');
   return value;
 }
 function validateChat(body) {
@@ -55,8 +50,7 @@ function validateChat(body) {
     ...(image ? { image } : {}),
   };
 }
-export function createLocalAgent(origin, approve, run = runCodex) {
-  validateOrigin(origin);
+export function createLocalAgent(approve, run = runCodex) {
   let active;
   let expires = 0;
   let paired;
@@ -68,9 +62,17 @@ export function createLocalAgent(origin, approve, run = runCodex) {
     };
     if (
       req.headers.host !== `127.0.0.1:${server.address().port}` ||
-      req.headers.origin !== origin
+      req.headersDistinct.origin?.length !== 1 ||
+      req.headers.cookie !== undefined ||
+      req.headers.authorization !== undefined
     )
       return fail(403, 'origin');
+    let origin;
+    try {
+      origin = validateOrigin(req.headers.origin);
+    } catch {
+      return fail(403, 'origin');
+    }
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Vary', 'Origin');
@@ -84,14 +86,15 @@ export function createLocalAgent(origin, approve, run = runCodex) {
       res.writeHead(204);
       return res.end();
     }
-    const key = req.headers['x-levin-page'];
+    const page = req.headers['x-levin-page'];
     if (
       req.method !== 'POST' ||
       req.headers['content-type'] !== 'application/json' ||
-      typeof key !== 'string' ||
-      !/^[a-f0-9-]{36}$/.test(key)
+      typeof page !== 'string' ||
+      !/^[a-f0-9-]{36}$/.test(page)
     )
       return fail(400, 'request');
+    const key = `${origin}/${page}`;
     if (req.url === '/status')
       return res.end(
         JSON.stringify({
@@ -104,14 +107,14 @@ export function createLocalAgent(origin, approve, run = runCodex) {
       return fail(403, 'pair');
     if (req.url === '/disconnect') {
       paired = undefined;
-      active?.abort();
+      if (active?.key === key) active.task.abort();
       return res.end('{}');
     }
     if (!['/chat', '/models', '/pair'].includes(req.url))
       return fail(404, 'request');
     if (active) return fail(409, 'busy');
     const task = new AbortController();
-    active = task;
+    active = { key, task };
     const timer = setTimeout(
       () => task.abort(),
       req.url === '/pair' ? 100_000 : 120_000,
@@ -134,7 +137,8 @@ export function createLocalAgent(origin, approve, run = runCodex) {
       if (req.url === '/pair') {
         const challenge = String(randomInt(100_000, 1_000_000));
         emit({ challenge });
-        if (!(await approve(challenge, task.signal))) return fail(403, 'pair');
+        if (!(await approve(challenge, task.signal, origin)))
+          return fail(403, 'pair');
         task.signal.throwIfAborted();
       }
       if (req.url === '/chat') {
@@ -167,7 +171,7 @@ export function createLocalAgent(origin, approve, run = runCodex) {
       fail(400, task.signal.aborted ? 'timeout' : message);
     } finally {
       clearTimeout(timer);
-      if (active === task) active = undefined;
+      if (active?.task === task) active = undefined;
     }
   });
   return server;
@@ -177,15 +181,13 @@ if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
-  const origin = validateOrigin(process.argv[2] || 'http://127.0.0.1:15671');
   if (!process.stdin.isTTY) throw new Error('请从个人终端交互启动');
   const terminal = createInterface({
     input: process.stdin,
     output: process.stdout,
   });
   const server = createLocalAgent(
-    origin,
-    (code, signal) =>
+    (code, signal, origin) =>
       new Promise((resolve) => {
         console.log(
           `来自 ${origin} 的连接请求。核对网页数字一致后输入 ${
@@ -205,6 +207,8 @@ if (
     server.closeAllConnections();
   });
   server.listen(port, '127.0.0.1', () =>
-    console.log(`本机 Codex 服务已启动，仅允许 ${origin}。Ctrl+C 停止。`),
+    console.log(
+      `本机 Codex 服务已启动，每次配对请核对申请网站和六位数字。Ctrl+C 停止。`,
+    ),
   );
 }
