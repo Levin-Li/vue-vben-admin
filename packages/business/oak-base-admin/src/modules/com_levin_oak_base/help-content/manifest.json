@@ -1,5 +1,5 @@
 {
-  "version": "6.1.10",
+  "version": "6.1.11",
   "documents": [
     {
       "id": "system-user-manual",
@@ -63,7 +63,7 @@
       "type": "使用指南",
       "source": "docs/邮件中转路由使用指南.md",
       "pages": [],
-      "sha256": "0ae73bb42a785e215fc0ba1c91e6b9866a3d537830d12b9bcfdd5ca27a5fe331"
+      "sha256": "cb5bebf37cd9a06690d3b8a3dc6829b95385c2da2dbe039da68a892c5f016338"
     },
     {
       "id": "mail-ticket-design",
@@ -130,7 +130,7 @@
       "type": "开发指南",
       "source": "frontend/admin/packages/business/oak-base-admin/docs/communication-workbench.md",
       "pages": [],
-      "sha256": "4f449865fb8452bb2a880ca8cf9538c4f4d58b2ab897f8eb8fbbf426ea797387"
+      "sha256": "2706d6079ea561434c8d57155a328f57138976ab5279626b69b4d8d82c55df94"
     },
     {
       "id": "invitation-registration-admin",
