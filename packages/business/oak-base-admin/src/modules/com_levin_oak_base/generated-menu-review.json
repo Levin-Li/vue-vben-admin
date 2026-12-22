@@ -59,7 +59,7 @@
   },
   "modules/com_levin_oak_base/views/domain-ssl-cert/index.vue": {
     "操作归属待确认": 1,
-    "按条件读取": 1
+    "按条件读取": 2
   },
   "modules/com_levin_oak_base/views/electronic-contract/index.vue": {
     "按条件读取": 1
@@ -235,7 +235,7 @@
     "按条件读取": 1
   },
   "modules/com_levin_oak_base/views/tenant-site/index.vue": {
-    "按条件读取": 2
+    "按条件读取": 3
   },
   "modules/com_levin_oak_base/views/ticket/index.vue": {
     "操作归属待确认": 1,

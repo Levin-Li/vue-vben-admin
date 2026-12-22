@@ -80,7 +80,7 @@
     },
     "repeated": {},
     "evidence": [
-      "basic · /Dict/retrieveByCode · 下拉 nationCode 字典选项 · views/api-module.ts:332"
+      "basic · /Dict/retrieveByCode · 下拉 nationCode 字典选项 · views/api-module.ts:339"
     ],
     "authenticatedOnly": [
       "/Address/list",
@@ -1666,7 +1666,7 @@
         "operation": "com.levin.oak.base:平台数据-平台租户::查询列表"
       },
       {
-        "at": "views/api-module.ts:475",
+        "at": "views/api-module.ts:482",
         "endpoint": "/Domain/availableSuffixes",
         "condition": "下拉 providerName · 直接请求",
         "operation": "com.levin.oak.base:系统数据-根域名::获取所有可用域名后缀"
@@ -1994,11 +1994,11 @@
     "triggers": [
       {
         "ref": "/DomainSslCert/retrieve",
-        "at": "views/domain-ssl-cert/index.vue:238",
+        "at": "views/domain-ssl-cert/index.vue:240",
         "actionName": "查看详情",
         "uses": [],
         "issues": [
-          "views/domain-ssl-cert/index.vue:238 /DomainSslCert/retrieve 未定位到唯一触发操作"
+          "views/domain-ssl-cert/index.vue:240 /DomainSslCert/retrieve 未定位到唯一触发操作"
         ],
         "action": "手动配置证书",
         "type": "页面动作",
@@ -2006,17 +2006,17 @@
           "handler",
           "openManualConfig"
         ],
-        "entry": "views/domain-ssl-cert/index.vue:57"
+        "entry": "views/domain-ssl-cert/index.vue:58"
       }
     ],
     "shared": [
       {
         "ref": "/DomainSslCert/list",
-        "at": "views/domain-ssl-cert/index.vue:133",
+        "at": "views/domain-ssl-cert/index.vue:134",
         "actionName": "查询列表",
         "uses": [],
         "issues": [
-          "views/domain-ssl-cert/index.vue:133 页面初始化 domainSslCertService.list /DomainSslCert/list 需确认归属或动作"
+          "views/domain-ssl-cert/index.vue:134 页面初始化 domainSslCertService.list /DomainSslCert/list 需确认归属或动作"
         ],
         "request": {
           "kind": "read",
@@ -2029,7 +2029,7 @@
         "paths": [
           {
             "action": "onMounted",
-            "at": "views/domain-ssl-cert/index.vue:302",
+            "at": "views/domain-ssl-cert/index.vue:325",
             "type": "生命周期",
             "chain": [
               "onMounted",
@@ -2039,7 +2039,7 @@
           },
           {
             "action": "watch · route.query",
-            "at": "views/domain-ssl-cert/index.vue:311",
+            "at": "views/domain-ssl-cert/index.vue:335",
             "type": "字段监听",
             "chain": [
               "watch",
@@ -2053,11 +2053,11 @@
     "unresolved": [
       {
         "ref": "/DomainSslCert/create",
-        "at": "views/domain-ssl-cert/index.vue:147",
+        "at": "views/domain-ssl-cert/index.vue:148",
         "actionName": "新增",
         "uses": [],
         "issues": [
-          "views/domain-ssl-cert/index.vue:147 页面初始化 domainSslCertService.create /DomainSslCert/create 需确认归属或动作"
+          "views/domain-ssl-cert/index.vue:148 页面初始化 domainSslCertService.create /DomainSslCert/create 需确认归属或动作"
         ],
         "request": {
           "kind": "effect",
@@ -2070,7 +2070,7 @@
         "paths": [
           {
             "action": "onMounted",
-            "at": "views/domain-ssl-cert/index.vue:302",
+            "at": "views/domain-ssl-cert/index.vue:325",
             "type": "生命周期",
             "chain": [
               "onMounted",
@@ -2080,7 +2080,7 @@
           },
           {
             "action": "watch · route.query",
-            "at": "views/domain-ssl-cert/index.vue:311",
+            "at": "views/domain-ssl-cert/index.vue:335",
             "type": "字段监听",
             "chain": [
               "watch",
@@ -2099,6 +2099,12 @@
         "endpoint": "/Tenant/list",
         "condition": "下拉 tenantId · 仅平台用户可见 · 查询",
         "operation": "com.levin.oak.base:平台数据-平台租户::查询列表"
+      },
+      {
+        "at": "views/api-module.ts:564",
+        "endpoint": "/Domain/sslRenewBeforeDays",
+        "condition": "页面初始化 · 直接请求",
+        "operation": "com.levin.oak.base:系统数据-根域名::获取SSL证书提前续期天数"
       }
     ],
     "selectorBindings": [],
@@ -2112,16 +2118,16 @@
     "repeated": {
       "basic /DomainSslCert/list": [
         "views/domain-ssl-cert/config.ts:23",
-        "views/domain-ssl-cert/index.vue:133"
+        "views/domain-ssl-cert/index.vue:134"
       ]
     },
     "evidence": [
       "basic · /DomainSslCert/list · CRUD 列表 · views/domain-ssl-cert/config.ts:23",
-      "basic · /DomainSslCert/list · 页面初始化 domainSslCertService.list · views/domain-ssl-cert/index.vue:133"
+      "basic · /DomainSslCert/list · 页面初始化 domainSslCertService.list · views/domain-ssl-cert/index.vue:134"
     ],
     "authenticatedOnly": [],
     "review": [
-      "views/domain-ssl-cert/index.vue:147 页面初始化 domainSslCertService.create /DomainSslCert/create 需确认归属或动作"
+      "views/domain-ssl-cert/index.vue:148 页面初始化 domainSslCertService.create /DomainSslCert/create 需确认归属或动作"
     ]
   },
   "modules/com_levin_oak_base/views/electronic-contract/index.vue": {
@@ -2237,7 +2243,7 @@
       },
       {
         "ref": "/LegalSubject/list",
-        "at": "views/api-module.ts:305",
+        "at": "views/api-module.ts:312",
         "actionName": "查询列表",
         "uses": [],
         "issues": [],
@@ -2309,7 +2315,7 @@
       "basic · /EContract/list · 页面查询声明 · views/electronic-contract/config.ts:170",
       "create · /EContract/eSigningTechServiceProviders · 下拉 providerCode /EContract/eSigningTechServiceProviders · views/electronic-contract/config.ts:71",
       "create · /EContractTemplate/list · 下拉 templateId /EContractTemplate/list · views/electronic-contract/config.ts:65",
-      "create · /LegalSubject/list · 下拉 partyALegalSubjectId /LegalSubject/list · views/api-module.ts:305",
+      "create · /LegalSubject/list · 下拉 partyALegalSubjectId /LegalSubject/list · views/api-module.ts:312",
       "update · /EContract/eSigningTechServiceProviders · 下拉 eSigningTechServiceProviderCode /EContract/eSigningTechServiceProviders · views/electronic-contract/config.ts:71"
     ],
     "authenticatedOnly": [
@@ -3408,13 +3414,13 @@
     },
     "repeated": {
       "update /Dict/retrieveByCode": [
-        "views/api-module.ts:332",
-        "views/api-module.ts:336",
+        "views/api-module.ts:339",
+        "views/api-module.ts:343",
         "views/member-user/config.ts:27"
       ],
       "create /Dict/retrieveByCode": [
-        "views/api-module.ts:332",
-        "views/api-module.ts:336",
+        "views/api-module.ts:339",
+        "views/api-module.ts:343",
         "views/member-user/config.ts:27"
       ]
     },
@@ -3422,11 +3428,11 @@
       "basic · /Dict/retrieveByCode · 下拉 inLevel 字典选项 · views/member-user/config.ts:24",
       "basic · /Dict/retrieveByCode · 下拉 level 字典选项 · views/member-user/config.ts:24",
       "basic · /MemberUser/list · CRUD 列表 · views/member-user/config.ts:37",
-      "create · /Dict/retrieveByCode · 下拉 langCode 字典选项 · views/api-module.ts:336",
-      "create · /Dict/retrieveByCode · 下拉 nationCode 字典选项 · views/api-module.ts:332",
+      "create · /Dict/retrieveByCode · 下拉 langCode 字典选项 · views/api-module.ts:343",
+      "create · /Dict/retrieveByCode · 下拉 nationCode 字典选项 · views/api-module.ts:339",
       "create · /Dict/retrieveByCode · 下拉 phoneAreaCode 字典选项 · views/member-user/config.ts:27",
-      "update · /Dict/retrieveByCode · 下拉 langCode 字典选项 · views/api-module.ts:336",
-      "update · /Dict/retrieveByCode · 下拉 nationCode 字典选项 · views/api-module.ts:332",
+      "update · /Dict/retrieveByCode · 下拉 langCode 字典选项 · views/api-module.ts:343",
+      "update · /Dict/retrieveByCode · 下拉 nationCode 字典选项 · views/api-module.ts:339",
       "update · /Dict/retrieveByCode · 下拉 phoneAreaCode 字典选项 · views/member-user/config.ts:27"
     ],
     "authenticatedOnly": [
@@ -3462,7 +3468,7 @@
       },
       {
         "ref": "/Menu/list",
-        "at": "views/api-module.ts:292",
+        "at": "views/api-module.ts:299",
         "actionName": "查询列表",
         "uses": [],
         "issues": [],
@@ -3495,13 +3501,13 @@
     },
     "repeated": {
       "basic /Menu/list": [
-        "views/api-module.ts:292",
+        "views/api-module.ts:299",
         "views/menu/config.ts:28"
       ]
     },
     "evidence": [
       "basic · /Menu/list · CRUD 列表 · views/menu/config.ts:28",
-      "basic · /Menu/list · 下拉 parentId /Menu/list · views/api-module.ts:292"
+      "basic · /Menu/list · 下拉 parentId /Menu/list · views/api-module.ts:299"
     ],
     "authenticatedOnly": [
       "/rbac/fetchAuthorizedPermissionTree",
@@ -6604,13 +6610,13 @@
     },
     "repeated": {
       "basic /Dict/retrieveByCode": [
-        "views/api-module.ts:334",
-        "views/api-module.ts:336"
+        "views/api-module.ts:341",
+        "views/api-module.ts:343"
       ]
     },
     "evidence": [
-      "basic · /Dict/retrieveByCode · 下拉 currencyCode 字典选项 · views/api-module.ts:334",
-      "basic · /Dict/retrieveByCode · 下拉 language 字典选项 · views/api-module.ts:336",
+      "basic · /Dict/retrieveByCode · 下拉 currencyCode 字典选项 · views/api-module.ts:341",
+      "basic · /Dict/retrieveByCode · 下拉 language 字典选项 · views/api-module.ts:343",
       "basic · /Nation/list · CRUD 列表 · views/nation/config.ts:17"
     ],
     "authenticatedOnly": [],
@@ -6633,7 +6639,7 @@
     "triggers": [
       {
         "ref": "/JobPost/list",
-        "at": "views/api-module.ts:291",
+        "at": "views/api-module.ts:298",
         "actionName": "查询列表",
         "uses": [],
         "issues": [],
@@ -6674,22 +6680,22 @@
     },
     "repeated": {
       "update /Dict/retrieveByCode": [
-        "views/api-module.ts:315",
+        "views/api-module.ts:322",
         "views/notice/config.ts:33"
       ],
       "create /Dict/retrieveByCode": [
-        "views/api-module.ts:315",
+        "views/api-module.ts:322",
         "views/notice/config.ts:33"
       ]
     },
     "evidence": [
       "basic · /Notice/list · CRUD 列表 · views/notice/config.ts:72",
       "create · /Dict/retrieveByCode · 下拉 matchTypeList 字典选项 · views/notice/config.ts:33",
-      "create · /Dict/retrieveByCode · 下拉 orgCategoryList 字典选项 · views/api-module.ts:315",
-      "create · /JobPost/list · 下拉 matchJobPostCodeList /JobPost/list · views/api-module.ts:291",
+      "create · /Dict/retrieveByCode · 下拉 orgCategoryList 字典选项 · views/api-module.ts:322",
+      "create · /JobPost/list · 下拉 matchJobPostCodeList /JobPost/list · views/api-module.ts:298",
       "update · /Dict/retrieveByCode · 下拉 matchTypeList 字典选项 · views/notice/config.ts:33",
-      "update · /Dict/retrieveByCode · 下拉 orgCategoryList 字典选项 · views/api-module.ts:315",
-      "update · /JobPost/list · 下拉 matchJobPostCodeList /JobPost/list · views/api-module.ts:291"
+      "update · /Dict/retrieveByCode · 下拉 orgCategoryList 字典选项 · views/api-module.ts:322",
+      "update · /JobPost/list · 下拉 matchJobPostCodeList /JobPost/list · views/api-module.ts:298"
     ],
     "authenticatedOnly": [
       "/Role/listUserRoleCode",
@@ -6991,28 +6997,28 @@
     },
     "repeated": {
       "basic /Dict/retrieveByCode": [
-        "views/api-module.ts:312",
-        "views/api-module.ts:315",
-        "views/api-module.ts:319"
+        "views/api-module.ts:319",
+        "views/api-module.ts:322",
+        "views/api-module.ts:326"
       ],
       "update /Dict/retrieveByCode": [
-        "views/api-module.ts:312",
-        "views/api-module.ts:315"
+        "views/api-module.ts:319",
+        "views/api-module.ts:322"
       ],
       "create /Dict/retrieveByCode": [
-        "views/api-module.ts:312",
-        "views/api-module.ts:315"
+        "views/api-module.ts:319",
+        "views/api-module.ts:322"
       ]
     },
     "evidence": [
-      "basic · /Dict/retrieveByCode · 下拉 inCategory 字典选项 · views/api-module.ts:315",
-      "basic · /Dict/retrieveByCode · 下拉 inLevel 字典选项 · views/api-module.ts:312",
-      "basic · /Dict/retrieveByCode · 下拉 responsibility 字典选项 · views/api-module.ts:319",
+      "basic · /Dict/retrieveByCode · 下拉 inCategory 字典选项 · views/api-module.ts:322",
+      "basic · /Dict/retrieveByCode · 下拉 inLevel 字典选项 · views/api-module.ts:319",
+      "basic · /Dict/retrieveByCode · 下拉 responsibility 字典选项 · views/api-module.ts:326",
       "basic · /Org/list · CRUD 列表 · views/org/config.ts:22",
-      "create · /Dict/retrieveByCode · 下拉 category 字典选项 · views/api-module.ts:315",
-      "create · /Dict/retrieveByCode · 下拉 level 字典选项 · views/api-module.ts:312",
-      "update · /Dict/retrieveByCode · 下拉 category 字典选项 · views/api-module.ts:315",
-      "update · /Dict/retrieveByCode · 下拉 level 字典选项 · views/api-module.ts:312"
+      "create · /Dict/retrieveByCode · 下拉 category 字典选项 · views/api-module.ts:322",
+      "create · /Dict/retrieveByCode · 下拉 level 字典选项 · views/api-module.ts:319",
+      "update · /Dict/retrieveByCode · 下拉 category 字典选项 · views/api-module.ts:322",
+      "update · /Dict/retrieveByCode · 下拉 level 字典选项 · views/api-module.ts:319"
     ],
     "authenticatedOnly": [
       "/rbac/fetchAuthorizedOrgTree",
@@ -7132,7 +7138,7 @@
     },
     "repeated": {},
     "evidence": [
-      "basic · /Dict/retrieveByCode · 页面初始化 字典选项 · views/api-module.ts:315",
+      "basic · /Dict/retrieveByCode · 页面初始化 字典选项 · views/api-module.ts:322",
       "update · /User/retrieve · 编辑回显 userService.retrieve · views/org-user/index.vue:466"
     ],
     "authenticatedOnly": [
@@ -7220,29 +7226,29 @@
     },
     "repeated": {
       "basic /Dict/retrieveByCode": [
-        "views/api-module.ts:337",
-        "views/api-module.ts:342"
+        "views/api-module.ts:344",
+        "views/api-module.ts:349"
       ],
       "update /Dict/retrieveByCode": [
-        "views/api-module.ts:337",
-        "views/api-module.ts:342",
+        "views/api-module.ts:344",
+        "views/api-module.ts:349",
         "views/pay-channel/config.ts:17"
       ],
       "create /Dict/retrieveByCode": [
-        "views/api-module.ts:337",
-        "views/api-module.ts:342",
+        "views/api-module.ts:344",
+        "views/api-module.ts:349",
         "views/pay-channel/config.ts:17"
       ]
     },
     "evidence": [
-      "basic · /Dict/retrieveByCode · 下拉 inAgentCode 字典选项 · views/api-module.ts:342",
-      "basic · /Dict/retrieveByCode · 下拉 inCategory 字典选项 · views/api-module.ts:337",
+      "basic · /Dict/retrieveByCode · 下拉 inAgentCode 字典选项 · views/api-module.ts:349",
+      "basic · /Dict/retrieveByCode · 下拉 inCategory 字典选项 · views/api-module.ts:344",
       "basic · /PayChannel/list · CRUD 列表 · views/pay-channel/config.ts:25",
-      "create · /Dict/retrieveByCode · 下拉 agentCode 字典选项 · views/api-module.ts:342",
-      "create · /Dict/retrieveByCode · 下拉 category 字典选项 · views/api-module.ts:337",
+      "create · /Dict/retrieveByCode · 下拉 agentCode 字典选项 · views/api-module.ts:349",
+      "create · /Dict/retrieveByCode · 下拉 category 字典选项 · views/api-module.ts:344",
       "create · /Dict/retrieveByCode · 下拉 currencyCodeList 字典选项 · views/pay-channel/config.ts:17",
-      "update · /Dict/retrieveByCode · 下拉 agentCode 字典选项 · views/api-module.ts:342",
-      "update · /Dict/retrieveByCode · 下拉 category 字典选项 · views/api-module.ts:337",
+      "update · /Dict/retrieveByCode · 下拉 agentCode 字典选项 · views/api-module.ts:349",
+      "update · /Dict/retrieveByCode · 下拉 category 字典选项 · views/api-module.ts:344",
       "update · /Dict/retrieveByCode · 下拉 currencyCodeList 字典选项 · views/pay-channel/config.ts:17"
     ],
     "authenticatedOnly": [
@@ -7264,7 +7270,7 @@
     "triggers": [
       {
         "ref": "/PayChannel/list",
-        "at": "views/api-module.ts:294",
+        "at": "views/api-module.ts:301",
         "actionName": "查询列表",
         "uses": [],
         "issues": [],
@@ -7305,16 +7311,16 @@
     },
     "repeated": {
       "basic /Dict/retrieveByCode": [
-        "views/api-module.ts:337",
+        "views/api-module.ts:344",
         "views/pay-order/config.ts:23"
       ]
     },
     "evidence": [
       "basic · /Dict/retrieveByCode · 下拉 currencyCode 字典选项 · views/pay-order/config.ts:23",
-      "basic · /Dict/retrieveByCode · 下拉 inPayChannelCategory 字典选项 · views/api-module.ts:337",
-      "basic · /PayChannel/list · 下拉 payChannelId /PayChannel/list · views/api-module.ts:294",
+      "basic · /Dict/retrieveByCode · 下拉 inPayChannelCategory 字典选项 · views/api-module.ts:344",
+      "basic · /PayChannel/list · 下拉 payChannelId /PayChannel/list · views/api-module.ts:301",
       "basic · /PayOrder/list · CRUD 列表 · views/pay-order/config.ts:31",
-      "create · /Dict/retrieveByCode · 下拉 payChannelCategory 字典选项 · views/api-module.ts:337"
+      "create · /Dict/retrieveByCode · 下拉 payChannelCategory 字典选项 · views/api-module.ts:344"
     ],
     "authenticatedOnly": [
       "/rbac/fetchAuthorizedOrgTree",
@@ -9468,12 +9474,12 @@
     "shared": [
       {
         "ref": "/LegalSubject/list",
-        "at": "views/api-module.ts:305",
+        "at": "views/api-module.ts:312",
         "actionName": "查询列表",
         "uses": [],
         "issues": [
-          "views/api-module.ts:305 下拉 payerLegalSubjectId /LegalSubject/list /LegalSubject/list 需确认归属或动作",
-          "views/api-module.ts:305 下拉 payeeLegalSubjectId /LegalSubject/list /LegalSubject/list 需确认归属或动作"
+          "views/api-module.ts:312 下拉 payerLegalSubjectId /LegalSubject/list /LegalSubject/list 需确认归属或动作",
+          "views/api-module.ts:312 下拉 payeeLegalSubjectId /LegalSubject/list /LegalSubject/list 需确认归属或动作"
         ],
         "request": {
           "kind": "read",
@@ -9752,8 +9758,8 @@
     },
     "repeated": {},
     "evidence": [
-      "basic · /LegalSubject/list · 下拉 payeeLegalSubjectId /LegalSubject/list · views/api-module.ts:305",
-      "basic · /LegalSubject/list · 下拉 payerLegalSubjectId /LegalSubject/list · views/api-module.ts:305",
+      "basic · /LegalSubject/list · 下拉 payeeLegalSubjectId /LegalSubject/list · views/api-module.ts:312",
+      "basic · /LegalSubject/list · 下拉 payerLegalSubjectId /LegalSubject/list · views/api-module.ts:312",
       "basic · /SettlementOrder/list · CRUD 列表 · views/settlement-order/config.ts:180"
     ],
     "authenticatedOnly": [
@@ -10411,44 +10417,44 @@
     },
     "repeated": {
       "basic /Dict/retrieveByCode": [
-        "views/api-module.ts:322",
-        "views/api-module.ts:325",
+        "views/api-module.ts:329",
         "views/api-module.ts:332",
-        "views/api-module.ts:334",
-        "views/api-module.ts:336"
+        "views/api-module.ts:339",
+        "views/api-module.ts:341",
+        "views/api-module.ts:343"
       ],
       "update /Dict/retrieveByCode": [
-        "views/api-module.ts:322",
-        "views/api-module.ts:325",
+        "views/api-module.ts:329",
         "views/api-module.ts:332",
-        "views/api-module.ts:334",
-        "views/api-module.ts:336"
+        "views/api-module.ts:339",
+        "views/api-module.ts:341",
+        "views/api-module.ts:343"
       ],
       "create /Dict/retrieveByCode": [
-        "views/api-module.ts:322",
-        "views/api-module.ts:325",
+        "views/api-module.ts:329",
         "views/api-module.ts:332",
-        "views/api-module.ts:334",
-        "views/api-module.ts:336"
+        "views/api-module.ts:339",
+        "views/api-module.ts:341",
+        "views/api-module.ts:343"
       ]
     },
     "evidence": [
-      "basic · /Dict/retrieveByCode · 下拉 inCurrencyCode 字典选项 · views/api-module.ts:334",
-      "basic · /Dict/retrieveByCode · 下拉 inLanguageCode 字典选项 · views/api-module.ts:336",
-      "basic · /Dict/retrieveByCode · 下拉 inLevel 字典选项 · views/api-module.ts:325",
-      "basic · /Dict/retrieveByCode · 下拉 inNationCode 字典选项 · views/api-module.ts:332",
-      "basic · /Dict/retrieveByCode · 下拉 inType 字典选项 · views/api-module.ts:322",
+      "basic · /Dict/retrieveByCode · 下拉 inCurrencyCode 字典选项 · views/api-module.ts:341",
+      "basic · /Dict/retrieveByCode · 下拉 inLanguageCode 字典选项 · views/api-module.ts:343",
+      "basic · /Dict/retrieveByCode · 下拉 inLevel 字典选项 · views/api-module.ts:332",
+      "basic · /Dict/retrieveByCode · 下拉 inNationCode 字典选项 · views/api-module.ts:339",
+      "basic · /Dict/retrieveByCode · 下拉 inType 字典选项 · views/api-module.ts:329",
       "basic · /Tenant/list · CRUD 列表 · views/tenant/config.ts:21",
-      "create · /Dict/retrieveByCode · 下拉 currencyCode 字典选项 · views/api-module.ts:334",
-      "create · /Dict/retrieveByCode · 下拉 languageCode 字典选项 · views/api-module.ts:336",
-      "create · /Dict/retrieveByCode · 下拉 level 字典选项 · views/api-module.ts:325",
-      "create · /Dict/retrieveByCode · 下拉 nationCode 字典选项 · views/api-module.ts:332",
-      "create · /Dict/retrieveByCode · 下拉 type 字典选项 · views/api-module.ts:322",
-      "update · /Dict/retrieveByCode · 下拉 currencyCode 字典选项 · views/api-module.ts:334",
-      "update · /Dict/retrieveByCode · 下拉 languageCode 字典选项 · views/api-module.ts:336",
-      "update · /Dict/retrieveByCode · 下拉 level 字典选项 · views/api-module.ts:325",
-      "update · /Dict/retrieveByCode · 下拉 nationCode 字典选项 · views/api-module.ts:332",
-      "update · /Dict/retrieveByCode · 下拉 type 字典选项 · views/api-module.ts:322"
+      "create · /Dict/retrieveByCode · 下拉 currencyCode 字典选项 · views/api-module.ts:341",
+      "create · /Dict/retrieveByCode · 下拉 languageCode 字典选项 · views/api-module.ts:343",
+      "create · /Dict/retrieveByCode · 下拉 level 字典选项 · views/api-module.ts:332",
+      "create · /Dict/retrieveByCode · 下拉 nationCode 字典选项 · views/api-module.ts:339",
+      "create · /Dict/retrieveByCode · 下拉 type 字典选项 · views/api-module.ts:329",
+      "update · /Dict/retrieveByCode · 下拉 currencyCode 字典选项 · views/api-module.ts:341",
+      "update · /Dict/retrieveByCode · 下拉 languageCode 字典选项 · views/api-module.ts:343",
+      "update · /Dict/retrieveByCode · 下拉 level 字典选项 · views/api-module.ts:332",
+      "update · /Dict/retrieveByCode · 下拉 nationCode 字典选项 · views/api-module.ts:339",
+      "update · /Dict/retrieveByCode · 下拉 type 字典选项 · views/api-module.ts:329"
     ],
     "authenticatedOnly": [
       "EnumController"
@@ -10521,7 +10527,7 @@
         "operation": "com.levin.oak.base:平台数据-平台租户::查询列表"
       },
       {
-        "at": "views/api-module.ts:216",
+        "at": "views/api-module.ts:223",
         "endpoint": "/TenantSite/list",
         "condition": "下拉 domain · 封装请求",
         "operation": "com.levin.oak.base:系统数据-租户站点::查询列表"
@@ -10764,6 +10770,12 @@
         "endpoint": "/Tenant/list",
         "condition": "下拉 tenantId · 仅平台用户可见 · 查询",
         "operation": "com.levin.oak.base:平台数据-平台租户::查询列表"
+      },
+      {
+        "at": "views/api-module.ts:172",
+        "endpoint": "/Domain/list",
+        "condition": "租户联动候选 · 封装请求",
+        "operation": "com.levin.oak.base:系统数据-根域名::查询列表"
       },
       {
         "at": "views/api-module.ts:172",
@@ -11225,7 +11237,7 @@
         "operation": "com.levin.oak.base:平台数据-平台租户::查询列表"
       },
       {
-        "at": "views/api-module.ts:216",
+        "at": "views/api-module.ts:223",
         "endpoint": "/TenantSite/list",
         "condition": "下拉 domainList · 封装请求",
         "operation": "com.levin.oak.base:系统数据-租户站点::查询列表"
@@ -11339,7 +11351,7 @@
         "operation": "com.levin.oak.base:平台数据-平台租户::查询列表"
       },
       {
-        "at": "views/api-module.ts:216",
+        "at": "views/api-module.ts:223",
         "endpoint": "/TenantSite/list",
         "condition": "下拉 domainList · 封装请求",
         "operation": "com.levin.oak.base:系统数据-租户站点::查询列表"
