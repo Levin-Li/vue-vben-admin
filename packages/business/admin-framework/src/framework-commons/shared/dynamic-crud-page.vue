@@ -6,6 +6,7 @@ import type { VNode } from 'vue';
 
 import type { UiSettingRuntimeRecord } from '../app/api/ui-setting-runtime';
 import type { NormalizedCrudAction } from './crud-action-model';
+import CrudListLoading from './crud-list-loading.vue';
 import { useCrudActionLoading } from './crud-action-loading';
 import type { CrudCursorState } from './crud-cursor-pagination';
 import type {
@@ -129,7 +130,7 @@ import {
   UI_SETTING_RETRIEVE_PATH,
 } from '../app/api/ui-setting-runtime';
 import { getCurrentTenantSiteInfo } from '../app/tenant-site-admin-ui-base-setting';
-import { getDataAttrPolicyEpoch } from '../data-attr-policy';
+import { getDataAttrPolicyEpoch, subscribeDataAttrPolicyInvalidation } from '../data-attr-policy';
 import { mergeFixedQuery, parseMenuFixedQuery } from '../menu-fixed-query';
 import { usePermission } from '../permission';
 import { requestClient } from '../runtime';
@@ -2960,6 +2961,52 @@ const canQuery = computed(
         buildCrudOperationPermissions(props.config, 'list'),
     ),
 );
+
+const loadedTables = reactive(new Set<string>());
+const listPending = computed(() => pageActive.value && canQuery.value && (loading.value || !autoSearchReady.value));
+const listLocked = computed(() => listPending.value || !!listError.value);
+const showListLoading = ref(false);
+watch(listPending, (pending, _, cleanup) => {
+  showListLoading.value = false;
+  if (!pending) return;
+  const timer = setTimeout(() => { showListLoading.value = true; }, 150);
+  cleanup(() => clearTimeout(timer));
+}, { immediate: true });
+
+// 账号或授权变化时同步废弃当前请求和各页签缓存，避免旧行进入下一次加载。
+function clearListContext() {
+  listRequestGeneration++;
+  loading.value = false;
+  dataSource.value = [];
+  selectedRowKeys.value = [];
+  selectedRows.value = [];
+  pagination.current = 1;
+  pagination.total = 0;
+  loadedTables.clear();
+  for (const key of Object.keys(listTableStates)) delete listTableStates[key];
+  for (const key of Object.keys(cursorStates)) cursorStates[key] = createCrudCursorState();
+}
+function reloadListContext() {
+  const started = loading.value || autoSearchReady.value;
+  clearListContext();
+  const generation = listRequestGeneration;
+  if (!started) return;
+  void nextTick(() => {
+    if (!listUnmounted && generation === listRequestGeneration && canQuery.value) void loadList();
+  });
+}
+watch(
+  [() => userStore.userInfo?.id, () => userStore.userInfo?.tenantId,
+    () => JSON.stringify(accessStore.accessCodes), canQuery],
+  reloadListContext,
+  { flush: 'sync' },
+);
+let listPolicyEpoch = getDataAttrPolicyEpoch();
+onUnmounted(subscribeDataAttrPolicyInvalidation(() => {
+  if (listPolicyEpoch === getDataAttrPolicyEpoch()) return;
+  listPolicyEpoch = getDataAttrPolicyEpoch();
+  reloadListContext();
+}));
 
 // HTTP 路径只用于发送请求；按钮授权只采用 API 声明，避免菜单域通配符误匹配路径。
 const canCreate = computed(
@@ -5838,6 +5885,7 @@ async function loadListWithRetry(contextRetryCount: number) {
     const result = await requestList(listParams);
     if (!isCurrent()) return;
     dataSource.value = dataAttrAccess.pruneOutput('list', result.items || []);
+    loadedTables.add(tableKey);
     if (cursorMode.value) {
       acceptCrudCursor(activeCursorState.value, result);
       pagination.total = 0;
@@ -5862,9 +5910,10 @@ async function loadListWithRetry(contextRetryCount: number) {
       }
       return;
     }
-    dataSource.value = [];
-    pagination.total = 0;
-    if (cursorMode.value) acceptCrudCursor(activeCursorState.value, {});
+    const failure = error as { response?: { status?: number }; status?: number };
+    const status = failure?.response?.status ?? failure?.status;
+    if (status === 401 || status === 403) clearListContext();
+    // 同一权限范围内保留上次结果，失败后只允许重新查询。
     selectedRowKeys.value = [];
     selectedRows.value = [];
     listError.value =
@@ -8632,7 +8681,11 @@ const detailWidth = computed(() => {
 
 function actionLoadingAttrs(action: CrudRowAction, scope: string) {
   const { busy, active } = actionLoading.state(action, scope);
-  return { disabled: busy, 'aria-busy': active, class: { 'crud-action-progress': active } };
+  return {
+    disabled: busy || (scope === 'batch' && listLocked.value),
+    'aria-busy': active,
+    class: { 'crud-action-progress': active },
+  };
 }
 
 async function runRowAction(
@@ -8640,7 +8693,7 @@ async function runRowAction(
   record: GenericRecord | GenericRecord[],
   scope?: string,
 ) {
-  if (!action) {
+  if (!action || (scope !== 'toolbar' && listLocked.value)) {
     return;
   }
 
@@ -8943,7 +8996,7 @@ function agentSummary(fields: CrudFieldConfig[], record: GenericRecord) {
 }
 function agentContext(offset = 0) {
   const title = props.config.title;
-  if (loading.value || !autoSearchReady.value) return { title, loading: true };
+  if (listLocked.value || !autoSearchReady.value) return { title, loading: true };
   const windowFields = <T,>(all: T[]) => all.slice(offset, offset + 16);
   if (actionResultOpen.value) {
     if (!actionResultUsesRetrievePolicy.value) return { title, busy: true };
@@ -9214,7 +9267,7 @@ async function agentAct(args: GenericRecord, check: () => void) {
   if (
     agentTaskBusy ||
     !autoSearchReady.value ||
-    loading.value ||
+    listLocked.value ||
     submitting.value ||
     closeConfirmationOpen ||
     actionResultOpen.value
@@ -9388,7 +9441,7 @@ async function agentCommit(
   if (
     agentTaskBusy ||
     submitting.value ||
-    loading.value ||
+    listLocked.value ||
     actionResultOpen.value ||
     focusedJsonFieldKey.value ||
     !ordinaryResource(props.config.apiBase + ' ' + props.config.title)
@@ -9467,7 +9520,7 @@ async function agentCommit(
     if (
       listRequestGeneration !== listVersion ||
       table !== activeListTableStateKey.value ||
-      loading.value ||
+      listLocked.value ||
       identity !==
         JSON.stringify([userStore.userInfo, accessStore.accessCodes]) ||
       targets.some(
@@ -9717,7 +9770,7 @@ const detachAgentPage = props.embedded
         (route.matched?.at(-1)?.aliasOf?.path || route.path) ===
           pageEntryPath &&
         canQuery.value,
-      ready: () => autoSearchReady.value && !loading.value,
+      ready: () => autoSearchReady.value && !listLocked.value,
       revision: agentRevision,
       context: agentContext,
       act: agentAct,
@@ -10425,7 +10478,7 @@ watch(
                 aria-label="刷新"
                 class="vben-crud-table-tool-button"
                 shape="circle"
-                :loading="loading"
+                :disabled="listPending"
                 @click="refreshTable"
               >
                 <template #icon>
@@ -10579,10 +10632,11 @@ watch(
           </Space>
         </div>
 
+        <span class="sr-only" role="status">{{ showListLoading ? '正在加载数据…' : '' }}</span>
+        <div class="crud-list-frame" :inert="listLocked" :aria-busy="listPending">
         <Table
           :columns="resizeColumns"
           :data-source="visibleDataSource"
-          :loading="loading"
           :pagination="
             cursorMode
               ? false
@@ -10603,7 +10657,8 @@ watch(
           @resize-column="handleTableColumnResize"
           class="vben-crud-table"
         >
-          <template v-if="$slots.emptyText" #emptyText>
+          <template v-if="listPending" #emptyText><span></span></template>
+          <template v-else-if="$slots.emptyText" #emptyText>
             <slot name="emptyText"></slot>
           </template>
           <template #bodyCell="{ column, record }">
@@ -11054,9 +11109,16 @@ watch(
             </template>
           </template>
         </Table>
+        <Transition name="crud-list-fade">
+          <CrudListLoading
+            v-if="showListLoading"
+            :initial="!loadedTables.has(activeListTableStateKey)"
+          />
+        </Transition>
+        </div>
         <Space v-if="cursorMode" class="mt-4" aria-label="游标分页">
           <Button
-            :disabled="loading || activeCursorState.index === 0"
+            :disabled="listLocked || activeCursorState.index === 0"
             @click="changeCursorPage('previous')"
           >
             上一页
@@ -11066,7 +11128,7 @@ watch(
             {{ dataSource.length }} 条
           </span>
           <Button
-            :disabled="loading || !activeCursorState.hasMore"
+            :disabled="listLocked || !activeCursorState.hasMore"
             @click="changeCursorPage('next')"
           >
             下一页
@@ -12501,6 +12563,24 @@ html .ant-modal-wrap.crud-content-shell .ant-modal-body { flex:1 1 auto; min-hei
   overflow: auto;
   box-shadow: var(--shadow-lg);
 }
+
+.crud-list-frame {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  isolation: isolate;
+}
+
+.vben-crud-page--all-page-rows .crud-list-frame {
+  flex: none;
+}
+
+.vben-crud-page--all-page-rows .crud-list-frame[aria-busy="true"] { min-height: 12rem; }
+
+.crud-list-fade-leave-active { transition: opacity 150ms; }
+.crud-list-fade-leave-to { opacity: 0; }
 
 .vben-crud-table {
   flex: 1;

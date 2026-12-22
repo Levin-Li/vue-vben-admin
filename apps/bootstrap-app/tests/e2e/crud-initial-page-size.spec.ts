@@ -174,3 +174,74 @@ test('同一宽度下按高度选档，不使用业务传入的非标准条数',
   await page.reload();
   await expect.poll(() => sizes(page)).toEqual([25]);
 });
+
+test('公共列表首屏骨架、刷新遮罩、失败保护和重试', async ({ page }) => {
+  await setup(page, 'fit=500&delay&holdRefresh');
+  const frame = page.locator('.crud-list-frame');
+  const layer = page.locator('.crud-list-loading');
+  const table = page.locator('.vben-crud-table');
+  const rows = table.locator('tr.ant-table-row');
+  await expect(layer.locator('.dot i')).toHaveCount(4);
+  await expect(layer.locator('.crud-skeleton')).toBeVisible();
+  await expect(table.locator('.ant-empty')).toHaveCount(0);
+  await expect(layer).toHaveText('正在加载数据…');
+  await expect(frame).toHaveAttribute('inert');
+  await page.evaluate(() => window.returnFirstPage());
+  await expect(layer).toHaveCount(0);
+  await expect(rows.first()).toBeVisible();
+  await page.getByRole('button', { name: '刷新', exact: true }).click();
+  await expect(layer.locator('.dot')).toBeVisible();
+  await expect(layer.locator('.crud-skeleton')).toHaveCount(0);
+  await expect(rows.first()).toBeVisible();
+  await expect(frame).toHaveAttribute('inert');
+  await page.getByRole('button', { name: '全屏', exact: true }).click();
+  await expect(page.locator('.vben-crud-section--fullscreen')).toBeVisible();
+  for (const dark of [true, false]) {
+    await page.evaluate((dark) => {
+      document.documentElement.classList.toggle('dark', dark);
+      document.documentElement.style.setProperty(
+        '--primary',
+        dark ? '120 100% 50%' : '240 100% 50%',
+      );
+    }, dark);
+    const color = dark ? 'rgb(0, 255, 0)' : 'rgb(0, 0, 255)';
+    await expect(layer.locator('.dot i').first()).toHaveCSS(
+      'background-color',
+      color,
+    );
+    await expect(layer.getByText('正在加载数据…')).toHaveCSS('color', color);
+  }
+  await page.getByRole('button', { name: '退出全屏' }).click();
+  for (const zoom of [1, 1.25, 1.5, 2, 3.5, 4]) {
+    await page.setViewportSize({ width: 1500 * zoom, height: 900 * zoom });
+    await page.evaluate((value) => {
+      document.documentElement.style.zoom = String(value);
+    }, zoom);
+    await expect
+      .poll(async () =>
+        layer.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          const head = document
+            .querySelector('.ant-table-header')!
+            .getBoundingClientRect();
+          const body = document
+            .querySelector('.ant-table-body')!
+            .getBoundingClientRect();
+          const spin = el.querySelector('.dot')!.getBoundingClientRect();
+          return (
+            box.height > 400 &&
+            Math.abs(box.top - head.bottom) < 5 &&
+            box.bottom >= body.bottom - 5 &&
+            Math.abs(spin.left + spin.width / 2 - box.left - box.width / 2) < 5
+          );
+        }),
+      )
+      .toBe(true);
+  }
+  await page.evaluate(() => window.returnFirstPage());
+  await expect(layer).toHaveCount(0);
+  await expect(rows.first()).toBeVisible();
+  await expect(frame).toHaveAttribute('inert');
+  await page.evaluate(() => window.paginationDemo.refresh());
+  await expect(frame).not.toHaveAttribute('inert');
+});

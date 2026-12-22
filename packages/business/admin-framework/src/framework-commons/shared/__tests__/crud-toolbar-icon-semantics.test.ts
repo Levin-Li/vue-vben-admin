@@ -21,9 +21,14 @@ describe('crud toolbar import/export icons', () => {
     expect(source).toMatch(
       /props\.config\.createButtonVisible !== false\s*&&\s*canCreate\.value\s*&&\s*isListOperationVisible\('builtin:create'\)/,
     );
-    expect(source).toMatch(
-      /canQuery\s*&&\s*isListOperationVisible\('tool:export'\)/,
+    expect(source).toMatch(/v-if="\s*canExportPage\s*"\s*title="导出"/);
+    const exportGuard = source.slice(
+      source.indexOf('const canExportPage = computed('),
+      source.indexOf('});', source.indexOf('const canExportPage = computed(')),
     );
+    expect(exportGuard).toContain('!canQuery.value');
+    expect(exportGuard).toContain("!isListOperationVisible('tool:export')");
+    expect(exportGuard).toContain('return hasPermission(');
     expect(source).toContain(
       "canImport && isListOperationVisible('tool:import')",
     );
@@ -51,6 +56,8 @@ describe('crud toolbar import/export icons', () => {
     expect(getToolbarButtonBlock('导出')).toMatch(
       /<template #icon>\s*<IconifyIcon class="size-4" icon="lucide:upload"/,
     );
+    expect(getToolbarButtonBlock('刷新')).toContain(':disabled="listPending"');
+    expect(getToolbarButtonBlock('刷新')).not.toContain(':loading=');
     expect(getToolbarButtonBlock('刷新')).toMatch(
       /<template #icon>\s*<IconifyIcon class="size-4" icon="lucide:refresh-cw"/,
     );

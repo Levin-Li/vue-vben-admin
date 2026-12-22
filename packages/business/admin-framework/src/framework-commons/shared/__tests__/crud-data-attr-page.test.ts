@@ -2791,7 +2791,23 @@ describe('标准 CRUD 游标与默认分页兼容', () => {
     expect(list).toHaveBeenCalledTimes(count);
   });
 
-  it('错误清理旧列表，迟到及卸载响应不可恢复数据', async () => {
+  it('拒绝访问时清除原列表和选择，不能回显旧行', async () => {
+    const list = vi.fn().mockResolvedValue({ items: [{ id: 'old' }], totals: 1 });
+    const wrapper = await mountList({ apiService: { list } });
+    const vm = setupState(wrapper);
+    expect(vm.dataSource).toHaveLength(1);
+    vm.selectedRows = [...vm.dataSource];
+    vm.selectedRowKeys = ['old'];
+    list.mockRejectedValueOnce({ response: { status: 403 } });
+    await vm.loadList();
+    expect(vm.dataSource).toEqual([]);
+    expect(vm.selectedRows).toEqual([]);
+    expect(vm.selectedRowKeys).toEqual([]);
+    expect(vm.loading).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('刷新错误保留只读旧列表，迟到及卸载响应不可覆盖数据', async () => {
     const list = vi
       .fn()
       .mockResolvedValue({ items: [{ id: 'old' }], hasMore: false });
@@ -2810,11 +2826,12 @@ describe('标准 CRUD 游标与默认分页兼容', () => {
     await flushPromises();
     list.mockRejectedValueOnce(new Error('真实列表错误'));
     await (wrapper.vm as any).reload();
-    expect(setupState(wrapper).dataSource).toEqual([]);
+    expect(setupState(wrapper).dataSource).toEqual([{ id: 'old' }]);
     expect(setupState(wrapper).listError).toBe('真实列表错误');
+    expect(setupState(wrapper).listLocked).toBe(true);
     finishOld({ items: [{ id: 'late' }] });
     await oldRequest;
-    expect(setupState(wrapper).dataSource).toEqual([]);
+    expect(setupState(wrapper).dataSource).toEqual([{ id: 'old' }]);
     list.mockImplementationOnce(
       () =>
         new Promise((resolve) => {
@@ -2827,7 +2844,7 @@ describe('标准 CRUD 游标与默认分页兼容', () => {
     wrapper.unmount();
     finishOld({ items: [{ id: 'unmounted' }] });
     await lastRequest;
-    expect(vm.dataSource).toEqual([]);
+    expect(vm.dataSource).toEqual([{ id: 'old' }]);
   });
 });
 

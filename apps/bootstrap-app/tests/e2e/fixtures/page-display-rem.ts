@@ -101,6 +101,12 @@ const config = {
     create: async () => '1',
     list: async ({ pageIndex = 1, pageSize = 10 }: any) => {
       sizes.push(pageSize);
+      if (params.has('holdRefresh') && sizes.length === 2) {
+        await new Promise<void>((resolve) =>
+          Object.assign(window, { returnFirstPage: resolve }),
+        );
+        throw new Error('刷新失败，请重试');
+      }
       if (params.has('delay') && sizes.length === 1) {
         await new Promise<void>((resolve) =>
           Object.assign(window, { returnFirstPage: resolve }),
