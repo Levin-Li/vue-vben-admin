@@ -43,6 +43,7 @@ const items = [
 ];
 beforeEach(() => {
   vi.clearAllMocks();
+  settings.update.mockReset();
   settings.list.mockResolvedValue({
     items,
     writableScopes: ['PERSONAL'],
@@ -130,4 +131,57 @@ it('个人设置统一处理传输，创建和修改不额外加密 API Key', as
   expect(JSON.parse(created.valueContent).configs.new.apiKey).toBe(
     input.apiKey,
   );
+});
+
+it('删除默认账号时切换到剩余账号，删空后复用同一条个人设置', async () => {
+  const personal = row('deepseek', { ownerId: 'user' });
+  const doc = JSON.parse(personal.valueContent);
+  doc.configs.deepseek.providerCode = 'deepseek';
+  doc.configs.qwen = {
+    ...doc.configs.deepseek,
+    configId: 'qwen',
+    providerCode: 'qwen',
+    name: '千问',
+  };
+  personal.valueContent = JSON.stringify(doc);
+  settings.list.mockResolvedValue({
+    items: [personal],
+    writableScopes: ['PERSONAL'],
+    publicScope: 'PERSONAL',
+  });
+  settings.update.mockImplementation(async (payload) => {
+    expect(payload.id).toBe(personal.id);
+    expect(payload.optimisticLock).toBe(personal.optimisticLock);
+    personal.valueContent = payload.valueContent;
+    personal.optimisticLock++;
+  });
+  const after = await service.change(
+    await service.list(),
+    'PERSONAL',
+    'deepseek',
+  );
+  expect(after.defaultConfigId).toBe('qwen');
+  expect(JSON.parse(personal.valueContent)).toEqual({
+    configs: { qwen: doc.configs.qwen },
+    defaultConfigId: 'qwen',
+    version: doc.version,
+  });
+
+  const empty = await service.change(after, 'PERSONAL', 'qwen');
+  expect(empty.settings).toEqual([]);
+  expect(JSON.parse(personal.valueContent)).toEqual({
+    configs: {},
+    version: doc.version,
+  });
+  await service.change(empty, 'PERSONAL', {
+    ...doc.configs.deepseek,
+    configId: undefined,
+    makeDefault: true,
+    apiKey: 'fixture-recreated',
+  });
+  const rebuilt = JSON.parse(personal.valueContent);
+  expect(Object.keys(rebuilt.configs)).toEqual(['new']);
+  expect(rebuilt.defaultConfigId).toBe('new');
+  expect(settings.create).not.toHaveBeenCalled();
+  expect(settings.update).toHaveBeenCalledTimes(3);
 });
