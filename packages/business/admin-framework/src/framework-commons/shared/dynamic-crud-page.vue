@@ -758,7 +758,8 @@ const temporaryResizeBaseline = ref<null | {
 const columnSettingsOpen = ref(false);
 const dragColumn=ref('');
 const overColumn=ref('');
-function stopColumnDrag(){dragColumn.value='';overColumn.value=''}
+const dropAbove = ref(false);
+function stopColumnDrag(){dragColumn.value='';overColumn.value='';dropAbove.value=false}
 function dropColumn(key:string){
   if (dragColumn.value) draftOrderedTableColumnKeys.value=moveColumn(draftOrderedTableColumnKeys.value,dragColumn.value,key);
   stopColumnDrag();
@@ -771,28 +772,70 @@ function startColumnDrag(key:string,event:PointerEvent) {
   const row=event.currentTarget as HTMLElement;
   const list=row.parentElement!;
   const pointer=event.pointerId;
-  const controller=new AbortController();
-  const options={signal:controller.signal};
-  const cancel=()=>{
+  const controller = new AbortController();
+  const options = { signal: controller.signal };
+  let ghost: HTMLElement | undefined;
+  let scrollFrame = 0;
+  let clientY = event.clientY;
+  let clientX = event.clientX;
+  const origin = row.getBoundingClientRect();
+  const grabY = event.clientY - origin.top;
+  const cancel = () => {
     controller.abort();
-    if(row.hasPointerCapture(pointer))row.releasePointerCapture(pointer);
+    cancelAnimationFrame(scrollFrame);
+    ghost?.remove();
+    if (row.hasPointerCapture(pointer)) row.releasePointerCapture(pointer);
     stopColumnDrag();
-    cancelColumnPointer=undefined;
+    cancelColumnPointer = undefined;
   };
-  cancelColumnPointer=cancel;
-  function move(e:PointerEvent){
-    if(e.pointerId!==pointer)return;
-    if(!dragColumn.value){
-      if(Math.abs(e.clientY-event.clientY)<4)return;
-      dragColumn.value=key;
+  cancelColumnPointer = cancel;
+
+  function position() {
+    if (!ghost) return;
+    const rect = list.getBoundingClientRect();
+    const host = list.parentElement!.getBoundingClientRect();
+    const zoom = interfaceZoom();
+    const top = Math.max(rect.top, Math.min(clientY - grabY, rect.bottom - origin.height));
+    ghost.style.transform = 'translateY(' + (top - host.top) / zoom + 'px)';
+    const inside = clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom;
+    const hit = inside ? document.elementFromPoint(clientX, clientY)?.closest<HTMLElement>('[data-column-key]') : null;
+    overColumn.value = hit?.parentElement === list && hit !== row ? hit.dataset.columnKey ?? '' : '';
+    dropAbove.value = !!hit && !!(row.compareDocumentPosition(hit) & Node.DOCUMENT_POSITION_PRECEDING);
+    // 靠近边缘后即使指针不再移动，也持续滚动并更新目标。
+    const delta = !inside ? 0 : clientY < rect.top + 20 ? -6 : clientY > rect.bottom - 20 ? 6 : 0;
+    if (delta && !scrollFrame) {
+      scrollFrame = requestAnimationFrame(() => {
+        scrollFrame = 0;
+        const before = list.scrollTop;
+        list.scrollTop += delta;
+        if (list.scrollTop !== before) position();
+      });
+    }
+  }
+
+  function move(e: PointerEvent) {
+    if (e.pointerId !== pointer) return;
+    if (!ghost) {
+      if (Math.abs(e.clientY - event.clientY) < 4) return;
+      // 预览置于滚动列表外，不影响命中测试和草稿顺序。
+      ghost = row.cloneNode(true) as HTMLElement;
+      ghost.removeAttribute('data-column-key');
+      ghost.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+      ghost.inert = true;
+      ghost.setAttribute('aria-hidden', 'true');
+      ghost.classList.add('column-drag-preview');
+      ghost.style.width = row.offsetWidth + 'px';
+      list.parentElement!.append(ghost);
+      dragColumn.value = key;
       row.setPointerCapture(pointer);
     }
-    const rect=list.getBoundingClientRect();
-    if(e.clientY<rect.top+20)list.scrollTop-=12;
-    else if(e.clientY>rect.bottom-20)list.scrollTop+=12;
-    const hit=document.elementFromPoint(e.clientX,e.clientY)?.closest<HTMLElement>('[data-column-key]');
-    overColumn.value=hit?.parentElement===list ? hit.dataset.columnKey??'' : '';
+    clientY = e.clientY;
+    clientX = e.clientX;
+    position();
   }
+  window.addEventListener('keydown', e => {
+    if (e.key === 'Escape') cancel();
+  }, options);
   window.addEventListener('pointermove',move,options);
   window.addEventListener('pointerup',e=>{
     if(e.pointerId!==pointer)return;
@@ -1905,6 +1948,7 @@ const quickFillRequested = ref(false);
 const briefRequested = ref(false);
 const fullFormLayout = ref<'normal' | 'wizard'>('normal');
 const wizardStep = ref(0);
+const validatedSteps = ref(new Set<string>());
 const briefPlan = computed(() => {
   const view = editingRecord.value ? 'edit' : 'create';
   const requested = props.config.briefFields?.[view] || [];
@@ -2003,6 +2047,7 @@ function initializeFormMode(view: 'create' | 'edit') {
   });
   fullFormLayout.value = plan.layout;
   wizardStep.value = 0;
+  validatedSteps.value.clear();
   briefRequested.value = plan.compact === 'brief';
   quickFillRequested.value = plan.compact === 'quick';
   if (plan.reason) message.info(plan.reason);
@@ -2035,9 +2080,20 @@ function setWizardRequested(value: boolean) {
   fullFormLayout.value = value ? 'wizard' : 'normal';
 }
 
-// 返回上一分步时只切换显示，保留当前表单数据。
+// 手动导航只切换展示；下一步校验本步，保存校验全部可提交字段。
+async function selectWizardStep(index: number) {
+  const step = wizardSteps.value[index];
+  if (!wizardActive.value || submitting.value || !step) return;
+  validatedSteps.value.delete(step.key);
+  wizardStep.value = index;
+  await nextTick();
+  const body = formFieldsContainer.value?.closest('.ant-modal-body');
+  if (body) body.scrollTop = 0;
+}
+
+
 function previousWizardStep() {
-  wizardStep.value = Math.max(0, wizardStep.value - 1);
+  void selectWizardStep(wizardStep.value - 1);
 }
 
 function showCompleteForm() {
@@ -4398,6 +4454,7 @@ function resetForm(record?: GenericRecord) {
   quickFillRequested.value = false;
   fullFormLayout.value = 'normal';
   wizardStep.value = 0;
+  validatedSteps.value.clear();
   for (const key of Object.keys(groupSubmitChecked))
     delete groupSubmitChecked[key];
   const nextState = buildEmptyState();
@@ -6382,7 +6439,11 @@ function handleFormOk() {
     const keys = new Set(
       wizardSteps.value[wizardStep.value]?.fields.map((field) => field.key),
     );
-    if (validateFormFields(keys)) wizardStep.value += 1;
+    if (validateFormFields(keys)) {
+      const current = wizardSteps.value[wizardStep.value];
+      if (current) validatedSteps.value.add(current.key);
+      void selectWizardStep(wizardStep.value + 1);
+    }
     return;
   }
   void handleSubmit();
@@ -11003,7 +11064,7 @@ watch(
               overlay-class-name="vben-crud-column-popover"
             >
               <template #content>
-                <div class="w-[23.75rem] max-w-[80vw]">
+                <div class="relative w-[23.75rem] max-w-[80vw]">
                   <p class="text-muted-foreground mb-2 text-xs">
                     显示与排序仅保存在当前浏览器。
                   </p>
@@ -11025,7 +11086,7 @@ watch(
                       :key="field.key"
                       class="vben-crud-column-setting-row"
                       :data-column-key="field.key"
-                      :class="{'column-drop-target':overColumn===field.key,'column-dragging':dragColumn===field.key}"
+                      :class="{'column-drop-target':overColumn===field.key,'column-drop-above':dropAbove && overColumn===field.key,'column-dragging':dragColumn===field.key}"
                       @pointerdown="startColumnDrag(field.key,$event)"
                       @dragstart.prevent
                     >
@@ -11113,7 +11174,7 @@ watch(
           :inert="listLocked"
           :aria-busy="listPending"
           :style="showListLoading ? {
-            '--loading-body-limit': listHeightPolicy.showAllPageRows ? '6rem' : tableScrollY + 'px',
+            '--loading-body-limit': listHeightPolicy.showAllPageRows ? '9rem' : tableScrollY + 'px',
           } : undefined"
         >
         <Table
@@ -11657,14 +11718,20 @@ watch(
               :key="step.key"
               :class="{
                 'is-current': index === wizardStep,
-                'is-complete': index < wizardStep,
+                'is-complete': index !== wizardStep && validatedSteps.has(step.key),
               }"
-              :aria-current="index === wizardStep ? 'step' : undefined"
             >
-              <span class="vben-crud-step-number">{{
-                index < wizardStep ? '✓' : index + 1
-              }}</span>
-              <span>{{ step.title }}</span>
+              <button
+                type="button"
+                :aria-current="index === wizardStep ? 'step' : undefined"
+                :disabled="submitting"
+                @click="selectWizardStep(index)"
+              >
+                <span class="vben-crud-step-number" aria-hidden="true">{{
+                  index !== wizardStep && validatedSteps.has(step.key) ? '✓' : index + 1
+                }}</span>
+                <span>{{ step.title }}</span>
+              </button>
             </li>
           </ol>
         </nav>
@@ -12642,15 +12709,29 @@ html .ant-modal-wrap.crud-content-shell .ant-modal-body { flex:1 1 auto; min-hei
 }
 .vben-crud-step-nav li {
   position: relative;
+  border-radius: 0.375rem;
+  color: hsl(var(--muted-foreground));
+}
+.vben-crud-step-nav li > button {
+  width: 100%;
+  text-align: start;
+  color: inherit;
+  cursor: pointer;
   display: flex;
   align-items: center;
   gap: 0.5rem;
   min-height: 2.5rem;
   padding: 0.375rem;
   border-radius: 0.375rem;
-  color: hsl(var(--muted-foreground));
+}
+.vben-crud-step-nav li:not(.is-current) > button:hover {
+  background: hsl(var(--primary) / 7%);
+}
+.vben-crud-step-nav button:focus-visible {
+  outline: 0.125rem solid hsl(var(--primary));
 }
 .vben-crud-step-nav li:not(:last-child)::after {
+  pointer-events: none;
   position: absolute;
   z-index: 1;
   top: calc(50% + 0.75rem);
@@ -12715,7 +12796,7 @@ html .ant-modal-wrap.crud-content-shell .ant-modal-body { flex:1 1 auto; min-hei
     flex-direction: row;
     flex-wrap: wrap;
   }
-  .vben-crud-step-nav li {
+  .vben-crud-step-nav li > button {
     min-height: 2.25rem;
   }
   .vben-crud-step-nav li::after {
@@ -12995,6 +13076,8 @@ html .ant-modal-wrap.crud-content-shell .ant-modal-body { flex:1 1 auto; min-hei
 .crud-list-fade-leave-to { opacity: 0; }
 
 .vben-crud-table {
+  /* 限制固定列、吸顶表头等内部层级，加载遮罩与表格同级。 */
+  isolation: isolate;
   flex: 1;
   overflow: hidden;
   min-height: 0;
@@ -13018,7 +13101,7 @@ html .ant-modal-wrap.crud-content-shell .ant-modal-body { flex:1 1 auto; min-hei
 
 /* 只在慢请求显示遮罩时撑开表体，分页跟随表体下移，不超过可用高度。 */
 .crud-list-frame:has(.crud-list-loading) :deep(.ant-table-body) {
-  min-height: min(6rem, var(--loading-body-limit, 0px));
+  min-height: min(9rem, var(--loading-body-limit, 0px));
 }
 
 .vben-crud-table :deep(.ant-table-body) {
@@ -13069,8 +13152,34 @@ html .ant-modal-wrap.crud-content-shell .ant-modal-body { flex:1 1 auto; min-hei
 }
 
  .column-grip {cursor:grab;touch-action:none;color:hsl(var(--muted-foreground));padding:.2rem}
-.vben-crud-column-setting-row.column-dragging {opacity:.55}
-.vben-crud-column-setting-row.column-drop-target {box-shadow:inset 0 -0.125rem hsl(var(--primary));background:hsl(var(--primary)/8%)}
+.vben-crud-column-setting-row.column-dragging {
+  opacity: 0.25;
+  cursor: grabbing;
+}
+.vben-crud-column-setting-row.column-drag-preview {
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: 2;
+  pointer-events: none;
+  background: hsl(var(--card));
+  box-shadow: 0 0.25rem 0.75rem hsl(var(--foreground) / 18%);
+  outline: 1px solid hsl(var(--primary) / 60%);
+  opacity: 0.9;
+}
+.vben-crud-column-setting-row.column-drop-target {
+  position: relative;
+  background: hsl(var(--primary) / 10%);
+}
+.column-drop-target::after {
+  position: absolute;
+  z-index: 3;
+  inset: auto 0 0;
+  height: 0.1875rem;
+  background: hsl(var(--primary));
+  content: '';
+  pointer-events: none;
+}
+.column-drop-above::after { top: 0; bottom: auto; }
 .vben-crud-page--single .vben-crud-section{border-radius:.875rem;padding:1.25rem}
 .vben-crud-page .vben-crud-list-section--fit {
   padding-bottom: 0.5rem;

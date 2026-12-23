@@ -228,3 +228,107 @@ test('折叠侧栏跨越两级菜单间隙仍能进入角色管理', async ({ pa
   await role.click();
   await expect(page).toHaveURL(/clob\/V1\/Role/);
 });
+
+for (const mode of ['新增', '编辑']) {
+  test(`用户${mode}可直接切换步骤并保留输入`, async ({ page, baseURL }) => {
+    test.skip(
+      !baseURL?.startsWith('http://127.0.0.1:') ||
+        !process.env.INTERFACE_SCALE_ORIGIN,
+      '本地验收库',
+    );
+    await loginViaCurrentPasswordChallenge(page, { timeout: 60000 });
+    await page.goto('/clob/V1/User', { waitUntil: 'domcontentloaded' });
+    const btn = (name: string) =>
+      page.getByRole('button', { name, exact: true }).first();
+    await expect(btn('刷新')).toBeVisible();
+    if (mode === '编辑' && !(await btn('编辑').isVisible()))
+      await btn('刷新').click();
+    await btn(mode === '编辑' ? '编辑' : '新增').click({ timeout: 12000 });
+    const modal = page.locator('.ant-modal:visible').last();
+    const nav = modal.getByRole('navigation', { name: '填写步骤' });
+    if (!(await nav.isVisible()))
+      await modal
+        .getByText('分步填写', { exact: true })
+        .click({ timeout: 7000 });
+    const steps = nav.getByRole('button');
+    await expect(steps.first()).toBeVisible({ timeout: 7000 });
+    const name = modal.locator('[data-crud-form-field="name"] input').first();
+    await name.fill('步骤回跳验收');
+    await steps.last().click();
+    await expect(steps.last()).toHaveAttribute('aria-current', 'step');
+    await expect(nav.locator('.is-complete')).toHaveCount(0);
+    await steps.first().press('Enter');
+    await expect(name).toHaveValue('步骤回跳验收');
+    if (mode === '新增') {
+      await name.clear();
+      await steps.last().click();
+      await modal.getByRole('button', { name: /保\s*存/ }).click();
+      await expect(steps.first()).toHaveAttribute('aria-current', 'step');
+    }
+  });
+}
+test('列设置整行跟随指针，支持取消及保存', async ({ page, baseURL }) => {
+  test.skip(
+    !baseURL?.startsWith('http://127.0.0.1:') ||
+      !process.env.INTERFACE_SCALE_ORIGIN,
+    '本地验收库',
+  );
+  await loginViaCurrentPasswordChallenge(page, { timeout: 60000 });
+  await page.goto('/clob/V1/User', { waitUntil: 'domcontentloaded' });
+  const open = page.getByRole('button', { name: '列设置', exact: true });
+  const panel = page.locator('.vben-crud-column-popover:visible');
+  const rows = panel.locator('[data-column-key]');
+  const key = () => rows.first().getAttribute('data-column-key');
+  await open.click();
+  await expect(rows.first()).toBeVisible();
+  const initial = await key();
+  const second = await rows.nth(1).getAttribute('data-column-key');
+  const drag = async () => {
+    await rows.first().hover();
+    const a = (await rows.first().boundingBox())!,
+      b = (await rows.nth(3).boundingBox())!;
+    const x = a.x + a.width * 0.6;
+    await page.mouse.move(x, a.y + a.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x, b.y + b.height / 2, { steps: 10 });
+    const preview = panel.locator('.column-drag-preview');
+    await expect(preview).toBeVisible({ timeout: 3500 });
+    await expect
+      .poll(async () => Math.abs((await preview.boundingBox())!.y - b.y), {
+        timeout: 1800,
+      })
+      .toBeLessThan(3);
+    await expect(rows.nth(3)).toHaveClass(/column-drop-target/);
+    await page.mouse.up();
+    await expect(preview).toHaveCount(0);
+    await expect.poll(key).toBe(second);
+  };
+  await drag();
+  const moved = rows.nth(3);
+  const source = (await moved.boundingBox())!;
+  const target = (await rows.first().boundingBox())!;
+  const x = source.x + source.width / 2;
+  await page.mouse.move(x, source.y + source.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, target.y + target.height / 2, { steps: 8 });
+  await expect(rows.first()).toHaveClass(/column-drop-above/);
+  await page.mouse.up();
+  await expect.poll(key).toBe(initial);
+  const list = rows.first().locator('..');
+  const rect = (await list.boundingBox())!;
+  await page.mouse.down();
+  await page.mouse.move(x, rect.y + rect.height - 4, { steps: 12 });
+  await expect
+    .poll(() => list.evaluate((el) => el.scrollTop), { timeout: 2500 })
+    .toBeGreaterThan(30);
+  await page.mouse.up();
+  await panel.getByRole('button', { name: /取\s*消/ }).click();
+  await expect(panel).toBeHidden();
+  await open.click();
+  await expect.poll(key).toBe(initial);
+  await drag();
+  await panel.getByRole('button', { name: /保\s*存/ }).click();
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await open.click();
+  await expect.poll(key).toBe(second);
+});

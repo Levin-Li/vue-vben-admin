@@ -302,17 +302,23 @@ for (const count of [0, 1]) {
               const top = frame
                 .querySelector('.ant-table-header')!
                 .getBoundingClientRect().bottom;
-              const bottom = (
-                frame.querySelector('.ant-pagination') ?? frame
-              ).getBoundingClientRect().top;
+              const rect = frame.getBoundingClientRect();
+              const bottom =
+                frame.querySelector('.ant-pagination')?.getBoundingClientRect()
+                  .top ?? rect.bottom;
               const spin = el.querySelector('.dot')!.getBoundingClientRect();
               const text = el
                 .querySelector('.dot + div')!
                 .getBoundingClientRect();
               return (
                 spin.top >= top &&
-                text.bottom <=
-                  (bottom > top ? bottom : frame.getBoundingClientRect().bottom)
+                text.bottom <= bottom &&
+                Math.abs(
+                  (spin.left + spin.right - rect.left - rect.right) / 2,
+                ) < 2 &&
+                Math.abs((spin.top + text.bottom - top - bottom) / 2) < 6 &&
+                getComputedStyle(frame.querySelector('.vben-crud-table')!)
+                  .isolation === 'isolate'
               );
             }),
           { timeout: 3000 },
