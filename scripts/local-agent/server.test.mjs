@@ -41,6 +41,7 @@ it('仅已确认的页面调用过滤后的文本流，登出使配对失效', a
       if (body) {
         calls++;
         assert.equal(body.command, undefined);
+        if (body.pagePlan) return { tool: 'final', args: '{}', text: '完成' };
         emit('你好');
       }
       return [];
@@ -104,6 +105,25 @@ it('仅已确认的页面调用过滤后的文本流，登出使配对失效', a
   });
   assert.equal(await response.text(), '{"delta":"你好"}\n{"done":true}\n');
   assert.equal(calls, 1);
+  const plan = {
+    pagePlan: true,
+    model: 'x',
+    effort: 'low',
+    messages: [{ role: 'User', content: '查询列表' }],
+  };
+  const structured = await post('chat', key, origin, plan);
+  assert.deepEqual(await structured.json(), {
+    done: true,
+    decision: { tool: 'final', args: '{}', text: '完成' },
+  });
+  assert.equal(await status('chat', key, other, plan), 403);
+  assert.equal(
+    await status('chat', key, origin, {
+      ...plan,
+      image: 'data:image/png;base64,iVBORw0KGgoAA==',
+    }),
+    400,
+  );
   const accepted = await post('pair', key, other);
   assert.match(await accepted.text(), /models/);
   assert.equal(await status('disconnect'), 403);

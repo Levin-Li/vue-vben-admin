@@ -42,7 +42,12 @@ const instructions = [
 
 type Request = {
   history: AgentMessage[];
-  connection: BrowserModel;
+  connection:
+    | BrowserModel
+    | {
+        adapter: import('@openai/agents-core').Model;
+        redact: BrowserModel['redact'];
+      };
   superAdmin: boolean;
   control: TurnControl;
   signal?: AbortSignal;
@@ -385,6 +390,13 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
   function offerHelper(subject: string, item: Tool) {
     if (item.type !== 'function') throw Error('仅支持函数工具');
     const { name, description } = item;
+    if (
+      'adapter' in connection &&
+      ['find_page', 'view_control'].includes(name)
+    ) {
+      tools.push(item);
+      return;
+    }
     directory.register({
       name,
       subject,
@@ -505,9 +517,12 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
         ].join('\n')
       : instructions,
     tools,
-    model: new OpenAIChatCompletionsModel(connection.client, connection.model),
+    model:
+      'adapter' in connection
+        ? connection.adapter
+        : new OpenAIChatCompletionsModel(connection.client, connection.model),
     modelSettings: {
-      providerData: connection.settings,
+      providerData: 'settings' in connection ? connection.settings : undefined,
       ...(panel ? { parallelToolCalls: false } : {}),
     },
   });
@@ -560,7 +575,7 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
         stream: true,
         signal,
         session,
-        maxTurns: null,
+        maxTurns: 'adapter' in connection ? 16 : null,
       });
       for await (const event of result) {
         if (

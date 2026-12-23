@@ -276,3 +276,46 @@ func TestOriginPairing(t *testing.T) {
 		t.Fatal("cross-origin disconnect")
 	}
 }
+
+func TestPageDecision(t *testing.T) {
+	b := demo()
+	const body = `{"model":"fixture","effort":"low","messages":[{"role":"User","content":"查询"}],"pagePlan":true}`
+	if w := hit(b, "/chat", body, page); w.Code != 403 {
+		t.Fatal("未配对页面不应调用")
+	}
+	pairTest(t, b, page)
+	if !strings.Contains(hit(b, "/status", "{}", page).Body.String(), `"pageTools":true`) {
+		t.Fatal("缺少能力声明")
+	}
+	b.run = func(ctx context.Context, r *request, emit func(event) bool) ([]model, string) {
+		if r == nil || !r.PagePlan {
+			t.Fatal("不是页面请求")
+		}
+		r.decision = parseDecision(`{"tool":"page_assist","args":"{}","text":""}`)
+		return nil, ""
+	}
+	w := hit(b, "/chat", body, page)
+	if !strings.Contains(w.Body.String(), `"decision"`) || strings.Contains(w.Body.String(), `"delta"`) {
+		t.Fatal(w.Body.String())
+	}
+	if parseDecision(`{"tool":"shell","args":"{}","text":""}`) != nil || parseDecision("普通回复") != nil {
+		t.Fatal("非法工具")
+	}
+}
+
+func TestRealPagePlanner(t *testing.T) {
+	if os.Getenv("LEVIN_LIVE_CODEX") != "yes" {
+		t.Skip("仅本机显式实测")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	models, code := runCodex(ctx, nil, func(event) bool { return true })
+	if code != "" || len(models) == 0 {
+		t.Fatal("模型目录", code)
+	}
+	req := request{PagePlan: true, Model: models[0].ID, Effort: models[0].Efforts[0], Messages: []message{{Role: "User", Content: "只回复连接成功"}}}
+	_, code = runCodex(ctx, &req, func(event) bool { t.Fatal("不能将页面决策作为普通文本输出"); return false })
+	if code != "" || req.decision["tool"] != "final" {
+		t.Fatal("页面协议", code)
+	}
+}

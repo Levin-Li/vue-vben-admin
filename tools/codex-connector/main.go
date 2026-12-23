@@ -43,6 +43,8 @@ type message struct {
 	Content string `json:"content"`
 }
 type request struct {
+	PagePlan bool `json:"pagePlan,omitempty"`
+	decision event
 	Model    string    `json:"model"`
 	Effort   string    `json:"effort"`
 	Messages []message `json:"messages"`
@@ -154,7 +156,7 @@ func (b *bridge) serve(w http.ResponseWriter, r *http.Request, host string) {
 	_, paired := b.clients[key]
 	if r.URL.Path == "/status" {
 		b.mu.Unlock()
-		_ = json.NewEncoder(w).Encode(event{"version": 1, "paired": paired})
+		_ = json.NewEncoder(w).Encode(event{"version": 1, "paired": paired, "pageTools": true})
 		return
 	}
 	if r.URL.Path != "/pair" && !paired {
@@ -240,6 +242,12 @@ func (b *bridge) serve(w http.ResponseWriter, r *http.Request, host string) {
 	b.mu.Unlock()
 	if chat == nil {
 		emit(event{"models": models})
+	} else if chat.PagePlan {
+		if chat.decision == nil {
+			emit(event{"error": "protocol"})
+			return
+		}
+		emit(event{"done": true, "decision": chat.decision})
 	} else {
 		emit(event{"done": true})
 	}

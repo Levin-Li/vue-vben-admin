@@ -648,3 +648,35 @@ it('退出会话清理独立窗口', async () => {
     popup.mockRestore();
   }
 });
+
+it('无模型时只放行已授权的纯导航，按钮和回车共用判断', async () => {
+  mocks.loadProviders.mockResolvedValue([]);
+  mocks.runTurn.mockResolvedValue({
+    message: { role: 'Assistant', content: '已打开' },
+  });
+  const navigation = {
+    path: '/home',
+    menus: [{ path: '/help', name: '文档中心' }],
+    open: vi.fn(),
+  };
+  const wrapper = mount(AgentPanel, {
+    props: { accessToken: 'test', userId: 'local-nav', navigation },
+  });
+  await wrapper.get('.agent-launcher').trigger('click');
+  await flushPromises();
+  const input = wrapper.get('textarea');
+  const disabled = () =>
+    wrapper.get('button[type="submit"]').attributes('disabled') !== undefined;
+  await input.setValue('打开文档中心');
+  expect(disabled()).toBe(false);
+  await input.trigger('keydown.enter');
+  await flushPromises();
+  expect(mocks.runTurn).toHaveBeenCalledOnce();
+  expect(mocks.runTurn.mock.calls[0]![9].navigationOnly).toBe(true);
+  await input.setValue('普通问题');
+  expect(disabled()).toBe(true);
+  await input.setValue('打开文档中心');
+  await wrapper.get('.page-toggle input').setValue(false);
+  expect(disabled()).toBe(true);
+  wrapper.unmount();
+});
