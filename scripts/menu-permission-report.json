@@ -3363,6 +3363,45 @@
     ],
     "review": []
   },
+  "modules/com_levin_oak_base/views/member-management/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/User/list"
+      ]
+    },
+    "triggers": [],
+    "shared": [],
+    "unresolved": [],
+    "declaredActions": {},
+    "conditional": [],
+    "selectorBindings": [
+      "views/member-management/index.vue:114 · () => loadOrgs(searchState.tenantId) · 仅组织"
+    ],
+    "modelOperations": [],
+    "contracts": {
+      "/User/list": {
+        "operation": "com.levin.oak.base:系统数据-用户::查询列表",
+        "fieldGroups": [
+          "com.levin.oak.base.entities.User#用户数据权限范围",
+          "com.levin.oak.base.entities.User#用户机密等级",
+          "com.levin.oak.base.entities.User#用户登录凭据",
+          "com.levin.oak.base.entities.User#用户登录标识",
+          "com.levin.oak.base.entities.User#用户组织归属",
+          "com.levin.oak.base.entities.User#用户联系方式",
+          "com.levin.oak.base.entities.User#用户角色配置"
+        ]
+      }
+    },
+    "repeated": {},
+    "evidence": [
+      "basic · /User/list · CRUD 列表 · views/member-management/index.vue:68"
+    ],
+    "authenticatedOnly": [
+      "/rbac/fetchAuthorizedOrgTree",
+      "/rbac/fetchAuthorizedOrgTreeByTenant"
+    ],
+    "review": []
+  },
   "modules/com_levin_oak_base/views/member-user/index.vue": {
     "dependencies": {
       "basic": [
@@ -6976,7 +7015,104 @@
       }
     ],
     "selectorBindings": [
-      "views/org/index.vue:21 · \n          () => loadParentOptions(formState.tenantId, editingRecord?.id)\n         · 仅组织"
+      "views/org/index.vue:132 · () => loadParentFilter(searchState.tenantId) · 仅组织",
+      "views/org/index.vue:161 · \n          () => loadParentOptions(formState.tenantId, editingRecord?.id)\n         · 仅组织"
+    ],
+    "modelOperations": [],
+    "contracts": {
+      "/Org/list": {
+        "operation": "com.levin.oak.base:系统数据-组织机构::查询列表",
+        "fieldGroups": [
+          "com.levin.oak.base.entities.Org#组织业务归属",
+          "com.levin.oak.base.entities.Org#组织层级",
+          "com.levin.oak.base.entities.Org#组织机密等级",
+          "com.levin.oak.base.entities.Org#组织结算账户",
+          "com.levin.oak.base.entities.Org#组织联系资料"
+        ]
+      },
+      "/Dict/retrieveByCode": {
+        "operation": "com.levin.oak.base:通用数据-字典::通过编码查看详情",
+        "fieldGroups": []
+      }
+    },
+    "repeated": {
+      "basic /Dict/retrieveByCode": [
+        "views/api-module.ts:319",
+        "views/api-module.ts:322",
+        "views/api-module.ts:326"
+      ],
+      "update /Dict/retrieveByCode": [
+        "views/api-module.ts:319",
+        "views/api-module.ts:322"
+      ],
+      "create /Dict/retrieveByCode": [
+        "views/api-module.ts:319",
+        "views/api-module.ts:322"
+      ]
+    },
+    "evidence": [
+      "basic · /Dict/retrieveByCode · 下拉 inCategory 字典选项 · views/api-module.ts:322",
+      "basic · /Dict/retrieveByCode · 下拉 inLevel 字典选项 · views/api-module.ts:319",
+      "basic · /Dict/retrieveByCode · 下拉 responsibility 字典选项 · views/api-module.ts:326",
+      "basic · /Org/list · CRUD 列表 · views/org/config.ts:22",
+      "create · /Dict/retrieveByCode · 下拉 category 字典选项 · views/api-module.ts:322",
+      "create · /Dict/retrieveByCode · 下拉 level 字典选项 · views/api-module.ts:319",
+      "update · /Dict/retrieveByCode · 下拉 category 字典选项 · views/api-module.ts:322",
+      "update · /Dict/retrieveByCode · 下拉 level 字典选项 · views/api-module.ts:319"
+    ],
+    "authenticatedOnly": [
+      "/rbac/fetchAuthorizedOrgTree",
+      "/rbac/fetchAuthorizedOrgTreeByTenant",
+      "EnumController"
+    ],
+    "review": []
+  },
+  "modules/com_levin_oak_base/views/org-structure/index.vue": {
+    "dependencies": {
+      "basic": [
+        "/Dict/retrieveByCode",
+        "/Org/list"
+      ],
+      "create": [
+        "/Dict/retrieveByCode"
+      ],
+      "update": [
+        "/Dict/retrieveByCode"
+      ]
+    },
+    "triggers": [],
+    "shared": [],
+    "unresolved": [],
+    "declaredActions": {},
+    "conditional": [
+      {
+        "at": "views/org/config.ts:110",
+        "endpoint": "/Tenant/list",
+        "condition": "下拉 tenantId · 仅平台用户可见 · 查询",
+        "operation": "com.levin.oak.base:平台数据-平台租户::查询列表"
+      },
+      {
+        "at": "views/org/config.ts:235",
+        "endpoint": "/User/list",
+        "condition": "responsibleUserId · 查询用户",
+        "operation": "com.levin.oak.base:系统数据-用户::查询列表"
+      },
+      {
+        "at": "views/org/config.ts:235",
+        "endpoint": "/User/list",
+        "condition": "responsibleUserId · 表单用户 · 未指定租户",
+        "operation": "com.levin.oak.base:系统数据-用户::查询列表"
+      },
+      {
+        "at": "views/org/config.ts:235",
+        "endpoint": "/User/selectorCandidates",
+        "condition": "responsibleUserId · 表单用户 · 已指定租户",
+        "operation": "com.levin.oak.base:系统数据-用户::查询列表"
+      }
+    ],
+    "selectorBindings": [
+      "views/org/index.vue:132 · () => loadParentFilter(searchState.tenantId) · 仅组织",
+      "views/org/index.vue:161 · \n          () => loadParentOptions(formState.tenantId, editingRecord?.id)\n         · 仅组织"
     ],
     "modelOperations": [],
     "contracts": {
@@ -11402,7 +11538,7 @@
         "chain": [
           "jobPostOptionsLoader"
         ],
-        "entry": "views/user/config.ts:421"
+        "entry": "views/user/config.ts:422"
       },
       {
         "ref": "/User/retrieve",
@@ -11485,19 +11621,19 @@
     },
     "conditional": [
       {
-        "at": "views/user/config.ts:185",
+        "at": "views/user/config.ts:186",
         "endpoint": "/Tenant/list",
         "condition": "下拉 tenantId · 仅平台用户可见 · 查询",
         "operation": "com.levin.oak.base:平台数据-平台租户::查询列表"
       },
       {
-        "at": "views/user/config.ts:699",
+        "at": "views/user/config.ts:700",
         "endpoint": "/User/list",
         "condition": "referrerId · 表单用户 · 未指定租户",
         "operation": "com.levin.oak.base:系统数据-用户::查询列表"
       },
       {
-        "at": "views/user/config.ts:699",
+        "at": "views/user/config.ts:700",
         "endpoint": "/User/selectorCandidates",
         "condition": "referrerId · 表单用户 · 已指定租户",
         "operation": "com.levin.oak.base:系统数据-用户::查询列表"

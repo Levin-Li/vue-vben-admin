@@ -51,6 +51,8 @@ export const menuGroups = [
       'InvitationLink',
       'Role',
       'Org',
+      'OrgStructure',
+      'MemberManagement',
       'OrgUser',
       'RbacPermissionItem',
       'Menu',

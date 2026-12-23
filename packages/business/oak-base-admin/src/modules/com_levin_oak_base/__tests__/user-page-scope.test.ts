@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import { reactive } from 'vue';
+import { reactive, shallowRef } from 'vue';
 
 import { getServiceMeta } from '@levin/admin-framework';
 import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
@@ -7,8 +7,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { withUserPageScope } from '../api/user-page-scope';
 import { UserService, userService } from '../api/user-service';
+import { viewMembers } from '../views/org-structure/member-navigation';
+import MemberPage from '../views/member-management/index.vue';
 import UserPage from '../views/user/index.vue';
 
+const sessionRevision = shallowRef(0);
 const calls = vi.hoisted(() => ({
   request: vi.fn(),
   organizations: vi.fn(),
@@ -16,10 +19,13 @@ const calls = vi.hoisted(() => ({
   unmounted: vi.fn(),
   actor: {} as Record<string, unknown>,
 }));
+vi.mock('@levin/admin-framework/framework-commons/permission', () => ({
+  usePermission: () => ({ canCall: () => false }),
+}));
 vi.mock('@vben/runtime/stores', () => ({
   useUserStore: () => ({
     get userInfo() {
-      return calls.actor;
+      return { ...calls.actor, revision: sessionRevision.value };
     },
   }),
 }));
@@ -125,6 +131,75 @@ describe('普通用户原页面选择授权组织', () => {
       orgIdList: ['child'],
     });
     expect(params.orgIdList).toEqual(['parent', 'other']);
+  });
+
+  it('查看成员首次加载即限定来源组织，清除后不重复带入', async () => {
+    const router = {
+      push: vi.fn(),
+      currentRoute: { value: { path: '/clob/V1/MemberManagement' } },
+    };
+    await viewMembers(router as unknown as import('vue-router').Router, {
+      id: 'child',
+      tenantId: 'tenant',
+      name: '研发',
+    });
+    expect(router.push).toHaveBeenCalledWith('/clob/V1/MemberManagement');
+    const wrapper = mount(MemberPage);
+    const page = () =>
+      wrapper.findComponent({ name: 'CrudPage' }).props('config');
+    sessionRevision.value++;
+    await flushPromises();
+    expect(
+      (wrapper.findComponent({ name: 'CrudPage' }).vm as any).query,
+    ).toEqual({ tenantId: 'tenant', orgId: 'child' });
+    await page().apiService.list({});
+    expect(calls.request.mock.lastCall?.[0].params.orgIdList).toEqual([
+      'child',
+    ]);
+    wrapper
+      .findComponent({ name: 'UserOrgSelector' })
+      .vm.$emit('update:selectedRecords', []);
+    await flushPromises();
+    await page().apiService.list({});
+    expect(calls.request.mock.lastCall?.[0].params?.orgIdList).toBeUndefined();
+    wrapper.unmount();
+  });
+
+  it('缓存的成员管理接收新组织并可重置，不影响独立用户管理', async () => {
+    const router = {
+      push: vi.fn(),
+      currentRoute: { value: { path: '/clob/V1/MemberManagement' } },
+    };
+    const wrapper = mount({
+      components: { MemberPage },
+      data: () => ({ shown: true }),
+      template: '<KeepAlive><MemberPage v-if="shown" /></KeepAlive>',
+    });
+    const page = () =>
+      wrapper.findComponent({ name: 'CrudPage' }).props('config');
+    for (const id of ['child', 'peer']) {
+      await wrapper.setData({ shown: false });
+      await viewMembers(router as unknown as import('vue-router').Router, {
+        id,
+        tenantId: 'tenant',
+        name: id,
+      });
+      await wrapper.setData({ shown: true });
+      await flushPromises();
+      expect(await page().prepareCreate()).toEqual({
+        orgId: id,
+        tenantId: 'tenant',
+      });
+      await page().apiService.list({});
+      expect(calls.request.mock.lastCall?.[0].params.orgIdList).toEqual([id]);
+    }
+    const query = (wrapper.findComponent({ name: 'CrudPage' }).vm as any).query;
+    query.tenantId = undefined;
+    query.orgId = undefined;
+    await flushPromises();
+    expect(page().initialQuery).toBeUndefined();
+    expect(await page().prepareCreate()).toBeUndefined();
+    wrapper.unmount();
   });
 
   it('普通页面可选组织仅来自授权树，切换重新挂载旧记录与流程抽屉', async () => {

@@ -118,6 +118,23 @@ function toKebabCase(value: string) {
 }
 
 function getPageOperations(resource: string) {
+  if (resource === 'MemberManagement')
+    return buildAdminPageOperations(oakBaseApi.userService)
+      .filter(op => ['create', 'retrieve', 'update'].includes(op.opName));
+  // 两个组织页单独登记成员操作，组织查询不附带用户读取或写入权。
+  if (resource === 'OrgStructure' || resource === 'Org') {
+    return [
+      ...buildAdminPageOperations(oakBaseApi.orgService)
+        .filter(op => resource === 'Org' || op.opName !== 'delete'),
+      ...(['list', 'create'] as const).map(method => ({
+        apiMethods: [method === 'list' ? 'viewMembers' : 'addMember'],
+        label: method === 'list' ? '查看成员' : '添加成员',
+        description: method === 'list' ? '查询组织成员和人数' : '在组织内新增用户',
+        opName: method === 'list' ? 'viewMembers' : 'addMember',
+        requireAuthorizations: buildApiMethodPermissions(oakBaseApi.userService, method),
+      })),
+    ];
+  }
   // 组织与用户组合页仅复用用户编辑动作，不引入用户管理的其它专用权限。
   if (resource === 'OrgUser')
     return buildAdminPageOperations(oakBaseApi.userService).filter(op=>op.apiMethods.includes('update'));
@@ -237,7 +254,7 @@ function createCrudBackendRouteMapping(
     ...(oakWorkflowResources.includes(item.resource)
       ? { menuGroup: oakWorkflowMenuGroup }
       : {}),
-    ...(item.resource === 'UserPersonalSetting'
+    ...(['UserPersonalSetting', 'OrgStructure', 'MemberManagement'].includes(item.resource)
       ? {
           menuGroup: {
             icon: 'lucide:shield-check',
@@ -435,7 +452,9 @@ function applyScannedPermissions(mapping: ReportAwareRouteMapping): ReportAwareR
     ])],
   }));
   // 导出只绑定本页列表，绝不把关联下拉的读取权转换成导出权。
-  const services = apiServices.get('/' + mapping.resource);
+  const serviceResource = mapping.resource === 'OrgStructure' ? 'Org'
+    : mapping.resource === 'MemberManagement' ? 'User' : mapping.resource;
+  const services = apiServices.get('/' + serviceResource);
   const list = services?.length === 1
     ? buildApiMethodPermissions(services[0], 'list')
     : [];

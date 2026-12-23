@@ -339,6 +339,18 @@ export const oakBaseAdminCrudResources: OakBaseAdminCrudResource[] = [
     title: '在线代码生成',
   },
   {
+    icon: 'lucide:network',
+    name: 'OrgStructure',
+    resource: 'OrgStructure',
+    title: '组织机构',
+  },
+  {
+    icon: 'lucide:contact-round',
+    name: 'MemberManagement',
+    resource: 'MemberManagement',
+    title: '成员管理',
+  },
+  {
     icon: 'lucide:building-2',
     name: 'Org',
     resource: 'Org',
@@ -626,6 +638,8 @@ export const oakBaseAdminResourceViewMap: Record<
   Notice: () => import('./views/notice/index.vue'),
   NoticeProcessLog: () => import('./views/notice-process-log/index.vue'),
   OnlineCodeGen: () => import('./views/online-code-gen/index.vue'),
+  MemberManagement: () => import('./views/member-management/index.vue'),
+  OrgStructure: () => import('./views/org-structure/index.vue'),
   Org: () => import('./views/org/index.vue'),
   OrgUser: () => import('./views/org-user/index.vue'),
   PayChannel: () => import('./views/pay-channel/index.vue'),

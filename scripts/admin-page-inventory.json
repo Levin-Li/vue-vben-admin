@@ -254,6 +254,13 @@
       "reason": "使用 CrudPage；继续按接口和字段规则验收"
     },
     {
+      "resource": "MemberManagement",
+      "title": "成员管理",
+      "view": "./views/member-management/index.vue",
+      "classification": "shared-crud",
+      "reason": "复用用户服务及标准 CRUD，独立处理组织筛选及成员维护"
+    },
+    {
       "resource": "MemberUser",
       "title": "会员用户管理",
       "view": "./views/member-user/index.vue",
@@ -350,6 +357,13 @@
       "view": "./views/org/index.vue",
       "classification": "shared-crud",
       "reason": "使用 CrudPage；继续按接口和字段规则验收"
+    },
+    {
+      "resource": "OrgStructure",
+      "title": "组织机构",
+      "view": "./views/org-structure/index.vue",
+      "classification": "shared-crud",
+      "reason": "复用组织管理 CrudPage，按组织关系展示层级与直属成员"
     },
     {
       "resource": "OrgUser",

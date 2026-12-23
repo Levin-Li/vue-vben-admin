@@ -1,5 +1,7 @@
 # Published Package AGENTS.md
 
+[组织机构与成员管理使用指南](docs/组织机构与成员管理使用指南.md)
+
 [服务插件配置和分步检查](docs/服务插件配置指南使用说明.md)
 
 [工作流草稿、节点通知与审批](docs/ai-agent-business.md#用对话设计流程和节点通知)
