@@ -5,6 +5,7 @@
 
 /* eslint-disable vue/one-component-per-file */
 
+import { defineAdminAsyncComponent as defineAsyncComponent } from '../../../shared/async-component';
 import { designModalWidth } from '../../../shared/design-scale';
 import type {
   UploadChangeParam,
@@ -19,7 +20,6 @@ import type { Recordable } from '@vben/runtime/types';
 
 import {
   computed,
-  defineAsyncComponent,
   defineComponent,
   h,
   ref,

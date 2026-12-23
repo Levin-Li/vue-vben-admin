@@ -1,4 +1,4 @@
-import { defineAsyncComponent } from 'vue';
+import { defineAdminAsyncComponent as defineAsyncComponent } from './framework-commons/shared/async-component';
 
 export * from './framework-commons/api';
 export * from './framework-commons/api-authorize';

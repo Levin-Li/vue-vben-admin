@@ -1,7 +1,7 @@
 import type { AgentModelTransport } from '@levin/admin-framework';
 
 import { providerDirectory } from './ai-model-configuration-service';
-import { defineAsyncComponent } from 'vue';
+import { defineAdminAsyncComponent as defineAsyncComponent } from '@levin/admin-framework/framework-commons/shared/async-component';
 
 interface BrowserProviderConfig {
   apiKey: string;

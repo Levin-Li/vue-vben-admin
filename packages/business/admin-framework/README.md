@@ -143,3 +143,9 @@ API 字段分组的开发期静态声明、登录有效许可、本地合并及�
 界面缩放与 REM 的设置和本地偏好见 [使用指南](docs/interface-scale.md)。
 
 - [统一权限入口与操作字段判断](docs/authorization-context.md)
+
+## 异步组件加载
+
+在 Vue 页面中从 `@levin/admin-framework/framework-commons/shared/async-component` 导入 `defineAdminAsyncComponent`，传入只负责加载组件的函数，例如 `defineAdminAsyncComponent(() => import('./settings.vue'))`。不要在加载器内提交业务请求。
+
+组件资源加载失败时，框架在 300 毫秒后重试一次。仍失败时检查入口版本并询问是否刷新，取消可保留未保存内容。不会改变权限或重放业务操作。可在测试环境阻断组件脚本，检查刷新提示，解除阻断后刷新并重新打开组件。

@@ -4,7 +4,7 @@ import type { RouteRecordRaw } from 'vue-router';
 
 import type { CreateOakBaseAdminCrudRoutesOptions } from './admin-crud';
 
-import { defineAsyncComponent } from 'vue';
+import { defineAdminAsyncComponent as defineAsyncComponent } from '@levin/admin-framework/framework-commons/shared/async-component';
 
 import {
   addLayoutHeaderExtensionAreaItem,

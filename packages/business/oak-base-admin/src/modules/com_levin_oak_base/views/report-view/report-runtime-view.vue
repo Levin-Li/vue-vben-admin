@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { defineAdminAsyncComponent as defineAsyncComponent } from '@levin/admin-framework/framework-commons/shared/async-component';
 import {visibleChoices,resetChildren} from '../report-center/report-cascade';
 import { combinationInputs, combinationView } from '../report-center/report-combinations';
 import {sheetWorkbook} from './printing/sheet-workbook';
@@ -9,7 +10,7 @@ import type { UserOrgSelectorModelValue } from '@levin/admin-framework';
 
 import type { ReportReader, ReportFieldSelection, ReportRuntimePage, ReportRuntimeQuery } from './report-runtime';
 
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 
 import { UserOrgSelector } from '@levin/admin-framework';
 import { getCrudOrgLoadApi } from '@levin/admin-framework/framework-commons/shared/crud-org-selector';

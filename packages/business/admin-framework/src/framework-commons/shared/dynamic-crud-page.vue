@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { defineAdminAsyncComponent as defineAsyncComponent } from './async-component';
 import { readDisplayRem, runtimeDisplaySizes, saveDisplayRem } from './page-display-rem';
 import type { TableColumnsType, UploadFile } from 'ant-design-vue';
 
@@ -40,7 +41,6 @@ import type {
 import {
   cloneVNode,
   computed,
-  defineAsyncComponent,
   h,
   nextTick,
   onActivated,

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { defineAdminAsyncComponent as defineAsyncComponent } from '@levin/admin-framework/framework-commons/shared/async-component';
 import { designModalWidth } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import { notifyApiErrorOnce } from '@levin/admin-framework/framework-commons/app/api';
 import type {
@@ -12,7 +13,7 @@ import type {
 } from '../../api/data-model-service';
 import type { FieldSourceFilter } from './field-table';
 
-import { computed, ref, watch, defineAsyncComponent } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 
 import {

@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { defineAdminAsyncComponent as defineAsyncComponent } from '../../shared/async-component';
 import { localBusinessPages } from '../ai-agent/business-discovery';
 import { getEnabledFrontendModules } from '../options';
 import { useRbacAccess } from '../../rbac-access';
@@ -12,7 +13,6 @@ import type { AdminUiPreferencesScope } from '../admin-ui-preferences-setting';
 
 import {
   computed,
-  defineAsyncComponent,
   h,
   onBeforeUnmount,
   onMounted,
