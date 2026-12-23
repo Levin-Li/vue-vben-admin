@@ -58,7 +58,7 @@ describe('机器人通知群页面配置', () => {
         minSendIntervalMinutes: minutes,
       });
     }
-    for (const minutes of [-1, 1.5, 2147483648]) {
+    for (const minutes of [-1, 1.5, 2_147_483_648]) {
       await expect(submit(minutes)).rejects.toThrow('最小发送间隔');
     }
   });
@@ -79,6 +79,20 @@ describe('机器人通知群页面配置', () => {
       quietHours: null,
       forceUpdateFields: ['quietHours'],
     });
+    const input = ' 1 2:00 - 14:00 ；　22:00-08:00;09:00-10:00 ';
+    expect(await submit({ ...values, quietHours: input }, null)).toMatchObject({
+      quietHours: input.replace('；', ';'),
+    });
+    expect(
+      await submit({ ...values, quietHours: '　 \t' }, { id: 'old' }),
+    ).toMatchObject({ quietHours: null, forceUpdateFields: ['quietHours'] });
+    for (const suffix of ['', '12:00-12:00', '12:60-13:00', ';12:00-13:00']) {
+      await expect(
+        Promise.resolve().then(() =>
+          submit({ ...values, quietHours: `22:00-08:00；${suffix}` }, null),
+        ),
+      ).rejects.toThrow('免打扰时间格式');
+    }
     await expect(
       Promise.resolve().then(() =>
         submit({ ...values, quietHours: '25:00-08:00' }, null),

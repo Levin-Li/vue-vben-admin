@@ -55,7 +55,8 @@ export function canTestSendRobotNotifyGroup(
   if (!isRobotTestAdministrator(userInfo)) return false;
   const { tenantId } = userInfo as Record<string, unknown>;
   return (
-    (isPlatformUser(userInfo) || (!!tenantId && tenantId === record.tenantId)) &&
+    (isPlatformUser(userInfo) ||
+      (!!tenantId && tenantId === record.tenantId)) &&
     record.enable === true &&
     typeof record.webhookUrl === 'string' &&
     record.webhookUrl.trim().length > 0
@@ -84,7 +85,12 @@ export const robotNotifyGroupPageCrudConfig: CrudPageConfig = {
     '同一租户、组织和业务类型只配置一个通知群；精确配置优先，公共配置作为发送回退。',
   // 按详情响应模型补充公共审计字段，不改变新增、编辑及列表的字段契约。
   detailExtraFields: [
-    { visibleForPlatformUser: true, key: 'tenantName', label: '租户名称', detail: false },
+    {
+      visibleForPlatformUser: true,
+      key: 'tenantName',
+      label: '租户名称',
+      detail: false,
+    },
     { key: 'orgName', label: '组织名称', detail: false },
     { key: 'domainId', label: '领域标识', detail: false },
     {
@@ -278,13 +284,13 @@ export const robotNotifyGroupPageCrudConfig: CrudPageConfig = {
     {
       key: 'quietHours',
       label: '免打扰时间',
-      help: '每天此时间内不发送业务通知，清空后全天发送；支持跨午夜，例如 22:00-08:00。测试发送不受限制。',
+      help: '多个时段用半角或全角分号分隔，忽略空格，支持跨午夜。任一时段内暂停业务通知，清空后全天发送。测试发送不受限制。',
       layoutGroup: 'connection',
       layoutGroupOrder: 20,
       layoutGroupTitle: '机器人接入',
       layoutOrder: 30,
-      maxLength: 11,
-      placeholder: '例如 00:00-08:00',
+      maxLength: 255,
+      placeholder: '例如 12:00-14:00;22:00-08:00',
       table: true,
       width: 160,
     },
@@ -358,20 +364,27 @@ export const robotNotifyGroupPageCrudConfig: CrudPageConfig = {
       }
     }
     if ('quietHours' in next) {
-      const quietHours = String(next.quietHours ?? '').trim();
-      if (
-        quietHours &&
-        (!/^(?:[01]\d|2[0-3]):[0-5]\d-(?:[01]\d|2[0-3]):[0-5]\d$/.test(
-          quietHours,
-        ) ||
-          quietHours.slice(0, 5) === quietHours.slice(6))
-      ) {
-        throw new TypeError(
-          '免打扰时间格式应为 HH:mm-HH:mm，开始和结束时间不能相同',
-        );
+      const quietHours = String(next.quietHours ?? '').replaceAll('；', ';');
+      const compact = quietHours.replaceAll(/[\s\u0085]/gu, '');
+      if (quietHours.length > 255) {
+        throw new TypeError('免打扰时间最多 255 个字符');
       }
-      next.quietHours = quietHours || null;
-      if (editingRecord && !quietHours) {
+      if (compact) {
+        for (const period of compact.split(';')) {
+          if (
+            !/^(?:[01]\d|2[0-3]):[0-5]\d-(?:[01]\d|2[0-3]):[0-5]\d$/.test(
+              period,
+            ) ||
+            period.slice(0, 5) === period.slice(6)
+          ) {
+            throw new TypeError(
+              '免打扰时间格式应为 HH:mm-HH:mm，多段用分号分隔，起止时间不能相同',
+            );
+          }
+        }
+      }
+      next.quietHours = compact ? quietHours : null;
+      if (editingRecord && !compact) {
         next.forceUpdateFields = [
           ...new Set(['quietHours', ...(next.forceUpdateFields || [])]),
         ];
