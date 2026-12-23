@@ -3577,13 +3577,23 @@ function getElementOuterHeight(element: Element | null) {
   return element.getBoundingClientRect().height / interfaceZoom() + marginTop + marginBottom;
 }
 
+const fitPagedList = computed(() =>
+  !cursorMode.value && !tableFullscreen.value && !listHeightPolicy.value.showAllPageRows,
+);
+
 function availableBodyHeight(table: HTMLElement) {
   const zoom = interfaceZoom();
   const rect = table.getBoundingClientRect();
   const header = table.querySelector('.ant-table-header') || table.querySelector('.ant-table-thead');
-  const bottom = listHeightPolicy.value.showAllPageRows
+  let bottom = listHeightPolicy.value.showAllPageRows
     ? crudPageRef.value?.getBoundingClientRect().bottom ?? rect.bottom
     : rect.bottom;
+  // 短页卡片会随行数收缩，不能用它的当前高度限制下一页或首次分页测量。
+  if (fitPagedList.value && crudPageRef.value && listSectionRef.value) {
+    const style = getComputedStyle(listSectionRef.value);
+    const inset = parseFloat(style.paddingBottom) + parseFloat(style.borderBottomWidth);
+    bottom = crudPageRef.value.getBoundingClientRect().bottom - inset * zoom;
+  }
   const bodyTop = table.querySelector('.ant-table-body, .ant-table-tbody')?.getBoundingClientRect().top ??
     rect.top + (getElementOuterHeight(header) || TABLE_HEADER_HEIGHT) * zoom;
   // Ant 在首次请求前没有总数，分页栏尚未挂载，按标准控件高度和 0.5rem 上边距预留。
@@ -9000,6 +9010,7 @@ onMounted(async () => {
   if (typeof ResizeObserver !== 'undefined' && listSectionRef.value) {
     listSectionResizeObserver = new ResizeObserver(updateTableScrollY);
     listSectionResizeObserver.observe(listSectionRef.value);
+    if (crudPageRef.value) listSectionResizeObserver.observe(crudPageRef.value);
     for (const element of listSectionRef.value.querySelectorAll(
       '.vben-crud-table, .ant-table-header, .ant-pagination',
     )) listSectionResizeObserver.observe(element);
@@ -10794,7 +10805,10 @@ watch(
       <div
         ref="listSectionRef"
         class="vben-crud-section vben-crud-list-section flex min-h-0 flex-1 flex-col overflow-hidden"
-        :class="{ 'vben-crud-section--fullscreen': tableFullscreen }"
+        :class="{
+          'vben-crud-section--fullscreen': tableFullscreen,
+          'vben-crud-list-section--fit': fitPagedList,
+        }"
       >
         <div
           class="vben-crud-list-toolbar mb-3 flex flex-wrap items-center gap-2"
@@ -13040,6 +13054,16 @@ html .ant-modal-wrap.crud-content-shell .ant-modal-body { flex:1 1 auto; min-hei
 .vben-crud-column-setting-row.column-dragging {opacity:.55}
 .vben-crud-column-setting-row.column-drop-target {box-shadow:inset 0 -0.125rem hsl(var(--primary));background:hsl(var(--primary)/8%)}
 .vben-crud-page--single .vben-crud-section{border-radius:.875rem;padding:1.25rem}
+.vben-crud-page .vben-crud-list-section--fit {
+  padding-bottom: 0.5rem;
+}
+
+.vben-crud-list-section--fit,
+.vben-crud-list-section--fit .crud-list-frame,
+.vben-crud-list-section--fit .vben-crud-table {
+  flex: 0 1 auto;
+}
+
 .crud-query-dock {flex:1 1 20rem;min-width:0}
 .crud-inline-fields {display:flex;flex-wrap:wrap;align-items:center;gap:.625rem}
 .crud-inline-fields > :deep(.ant-form-item){flex:1 1 10rem;max-width:18rem;margin-bottom:0}

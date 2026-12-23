@@ -1,0 +1,126 @@
+import { expect, test } from '@playwright/test';
+import { loginViaCurrentPasswordChallenge } from './support/crud-acceptance';
+test('角色管理默认自动查询，分页卡片按内容收缩并只滚动表体', async ({
+  page,
+  baseURL,
+}) => {
+  test.skip(
+    !baseURL?.startsWith('http://127.0.0.1:') ||
+      !process.env.INTERFACE_SCALE_ORIGIN,
+    '使用初始化含 12 个角色、已同步菜单且无查询偏好的本地验收库',
+  );
+  await loginViaCurrentPasswordChallenge(page, { timeout: 60000 });
+  await page
+    .getByRole('button', { name: '稍后处理' })
+    .click({ timeout: 3000 })
+    .catch(() => {});
+  await page.goto('/clob/V1/Role', { waitUntil: 'domcontentloaded' });
+  await page.setViewportSize({ width: 1600, height: 920 });
+  const toggle = page.getByRole('button', { name: '标签栏', exact: true });
+  await expect(toggle).toBeVisible();
+  if ((await toggle.getAttribute('aria-pressed')) === 'true')
+    await toggle.click();
+  await page.setViewportSize({ width: 1102, height: 869 });
+  const card = page.locator('.vben-crud-list-section:visible');
+  const rows = card.locator('.ant-table-row');
+  const pager = card.locator('.ant-pagination');
+  await expect(rows.first()).toBeVisible();
+  const dimensions = () =>
+    card.evaluate((c) => {
+      const box = (s: string) => c.querySelector(s)!.getBoundingClientRect();
+      const b = c.querySelector('.ant-table-body')!;
+      const zoom =
+        parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+      const pad =
+        parseFloat(getComputedStyle(document.documentElement).fontSize) * 0.5;
+      return {
+        gap: Math.round(
+          (c.getBoundingClientRect().bottom - box('.ant-pagination').bottom) /
+            zoom -
+            pad,
+        ),
+        overflow: b.scrollHeight - b.clientHeight,
+        bottom: c.getBoundingClientRect().bottom,
+        limit: c.closest('.vben-crud-page')!.getBoundingClientRect().bottom,
+      };
+    });
+  await expect(pager).toBeVisible();
+  await pager.locator('.ant-select-selector').click();
+  await page
+    .locator('.ant-select-dropdown:visible .ant-select-item-option')
+    .filter({ hasText: /^10\s*条/ })
+    .first()
+    .click();
+  await expect(rows).toHaveCount(10);
+  await expect(card.getByRole('button', { name: /^查\s*询$/ })).toHaveCount(0);
+  const compact = async () =>
+    expect
+      .poll(async () => Math.abs((await dimensions()).gap))
+      .toBeLessThanOrEqual(2);
+  await compact();
+  await pager.locator('.ant-pagination-item-2').click();
+  await expect(rows).toHaveCount(2);
+  await compact();
+  expect((await dimensions()).bottom).toBeLessThan(
+    (await dimensions()).limit - 100,
+  );
+  await pager.locator('.ant-pagination-item-1').click();
+  await expect(rows).toHaveCount(10);
+  await page.setViewportSize({ width: 1102, height: 650 });
+  await expect
+    .poll(async () => (await dimensions()).overflow)
+    .toBeGreaterThan(50);
+  await compact();
+  const body = card.locator('.ant-table-body');
+  await expect(card.locator('.crud-list-frame')).toHaveAttribute(
+    'aria-busy',
+    'false',
+  );
+  const before = await pager.boundingBox();
+  // 翻页归顶动画期间再次滚动，直至表体发生位移。
+  await expect
+    .poll(async () => {
+      await body.hover();
+      await page.mouse.wheel(0, 500);
+      return body.evaluate((el) => el.scrollTop);
+    })
+    .toBeGreaterThan(0);
+  expect((await pager.boundingBox())!.y).toBeCloseTo(before!.y, 0);
+  await expect(pager).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 1600, height: 1100 });
+  await expect.poll(async () => (await dimensions()).overflow).toBe(0);
+  await compact();
+  const code = card.getByPlaceholder('请输入角色编码');
+  await code.fill('R_CUSTOMER_STAFF');
+  await expect(rows).toHaveCount(1);
+  await compact();
+  await code.fill('NO_SUCH_ROLE_000');
+  await expect(rows).toHaveCount(0);
+  await expect(card.locator('.ant-table-placeholder')).toBeVisible();
+  await card.locator('.crud-query-reset').click();
+  await expect(rows).toHaveCount(10);
+  await pager.locator('.ant-pagination-item-2').click();
+  await expect(rows).toHaveCount(2);
+  await card.locator('.crud-query-dock').getByRole('combobox').first().click();
+  await page
+    .locator('.ant-select-dropdown:visible .ant-select-item-option')
+    .filter({ hasText: '默认租户' })
+    .first()
+    .click();
+  await expect(rows).toHaveCount(10);
+  await compact();
+  await card.locator('.crud-query-reset').click();
+  await expect(rows).toHaveCount(10);
+  await expect(card.locator('.crud-list-frame')).toHaveAttribute(
+    'aria-busy',
+    'false',
+  );
+  await card.getByRole('button', { name: '页面展示设置' }).click();
+  await page.getByRole('tab', { name: '查询表单' }).click();
+  await expect(
+    page
+      .locator('.ant-form-item')
+      .filter({ hasText: '自动查询' })
+      .getByRole('switch'),
+  ).toHaveAttribute('aria-checked', 'true');
+});

@@ -68,7 +68,7 @@ export function resolveCellLines(
 /** 运行页面和设置面板共用的视图默认值，不修改传入的配置。 */
 export function resolveCrudPageDisplayDefaults(
   config?: CrudPageDisplayConfig,
-  defaultQueryAutoSearch = false,
+  defaultQueryAutoSearch = true,
   widthUnit: 'px' | 'rem' = 'px',
 ): CrudPageDisplayConfig {
   const resolved = {

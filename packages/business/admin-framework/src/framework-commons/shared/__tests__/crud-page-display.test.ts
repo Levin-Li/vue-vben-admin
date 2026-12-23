@@ -1033,7 +1033,8 @@ describe('运行与设置面板共用默认配置', () => {
       defaultOverflowStrategy: 'ellipsis',
       showAllPageRows: false,
     });
-    expect(defaults.query?.autoSearch).toBe(false);
+    expect(defaults.query?.autoSearch).toBe(true);
+    expect(resolveCrudPageDisplayDefaults(undefined, false).query?.autoSearch).toBe(false);
     expect(defaults.edit?.autoForceUpdateField).toBe(true);
     expect(defaults.detail?.showEmptyValues).toBe(true);
     expect(defaults.keepAlive).toBeUndefined();

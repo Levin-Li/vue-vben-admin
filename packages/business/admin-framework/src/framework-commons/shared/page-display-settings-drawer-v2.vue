@@ -2059,7 +2059,7 @@ watch(activeKey, () => {
 // 服务端配置和本地开发默认值都先经过同一补齐过程，再建立关闭比较基准。
 function initializeDraftFromProps() {
   pendingUpload = '';
-  draft.value = resolveCrudPageDisplayDefaults(clone(props.modelValue), false, 'rem');
+  draft.value = resolveCrudPageDisplayDefaults(clone(props.modelValue), undefined, 'rem');
   scope.value = normalizeScope(props.initialScope);
   for (const view of ['query', 'create', 'edit', 'detail'] as const) {
     ensureFields(view);

@@ -8,6 +8,7 @@ export default defineConfig({
     'interface-scale-real.spec.ts',
     'menu-search.spec.ts',
     'tabbar-crud-real.spec.ts',
+    'crud-fit-real.spec.ts',
     'preferences-geometry-real.spec.ts',
     'preferences-galaxy-real.spec.ts',
     'preferences-jade-real.spec.ts',
