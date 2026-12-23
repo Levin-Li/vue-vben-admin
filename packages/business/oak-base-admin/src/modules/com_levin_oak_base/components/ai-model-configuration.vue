@@ -194,21 +194,33 @@ async function run(label: string, work: () => Promise<void>) {
     await work();
   } catch (cause) {
     // 仅映射已知业务错误，避免展示供应商原文、请求内容或异常栈。
-    if (label === '保存' && cause instanceof Error) {
-      if (cause.message === 'AI 模型密钥保护未配置') {
-        error.value =
-          '服务器的 AI 模型密钥保护未配置，请联系管理员配置后重试。无需更换 API Key。';
-        return;
+    if (label === '保存') {
+      const failure = cause as {
+        message?: string;
+        msg?: string;
+        response?: { data?: { msg?: string } };
+      } | null;
+      const reason =
+        failure?.response?.data?.msg ?? failure?.msg ?? failure?.message;
+      switch (reason) {
+        case 'AI 模型密钥保护未配置':
+          error.value =
+            '服务器的 AI 模型密钥保护未配置，请联系管理员检查配置。无需更换 API Key。';
+          break;
+        case 'AI 模型密钥保护文件不可用':
+          error.value = '服务器无法读取模型密钥，请联系管理员检查服务端配置。';
+          break;
+        case '模型配置版本已变化，请重新加载':
+          error.value = '配置已被修改，请重新打开设置后再试。';
+          break;
+        case '无权在该范围创建设置':
+        case '无权维护此范围的设置':
+          error.value = '你没有权限保存到此范围，请选择其他使用范围。';
+          break;
+        default:
+          error.value = '模型配置保存失败，请稍后重试。';
       }
-      if (cause.message === 'AI 模型密钥保护文件不可用') {
-        error.value =
-          '服务器无法读取或创建密钥保护文件，请联系管理员检查存储权限或恢复原密钥。';
-        return;
-      }
-      if (cause.message === '模型配置版本已变化，请重新加载') {
-        error.value = '配置已被修改，请重新打开设置后再试。';
-        return;
-      }
+      return;
     }
     error.value =
       label +

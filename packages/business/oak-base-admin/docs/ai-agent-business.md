@@ -80,7 +80,7 @@ AI SDK 7.1.9 和兼容适配器 3.0.107 要求构建环境使用 Node.js 22 或�
 
 选择「通义千问（阿里云百炼）」时默认使用北京地域和 `qwen-plus`。请使用同地域的百炼凭据，优先采用短期、限额凭据。点击模型 ID 展开完整候选，输入关键词筛选，也可以直接输入账号已开通的模型 ID。切换供应商会清空旧密钥。具体地域和模型见[阿里云百炼接入说明](https://help.aliyun.com/zh/model-studio/get-api-key)。
 
-首次使用单机环境时由后端自动管理存储密钥，页面只需填写供应商 API Key。若提示「AI 模型密钥保护未配置」，请联系管理员检查服务端主密钥。无需更换供应商 API Key。关闭窗口或刷新前请留意尚未保存的内容。
+服务端配置完成后，页面只需填写供应商 API Key。若提示「AI 模型密钥保护未配置」，请联系管理员检查服务端主密钥。无需更换供应商 API Key。关闭窗口或刷新前请留意尚未保存的内容。
 
 预填参考 [OpenAI](https://developers.openai.com/api/docs/models/gpt-5-mini)、[DeepSeek](https://api-docs.deepseek.com/quick_start/pricing/)、[Kimi](https://platform.kimi.com/docs/get-api-key)、[GLM](https://docs.bigmodel.cn/cn/guide/start/quick-start)、[MiniMax](https://platform.minimax.cn/docs/api-reference/text-openai-api)。请按实际账号和区域核对地址。
 

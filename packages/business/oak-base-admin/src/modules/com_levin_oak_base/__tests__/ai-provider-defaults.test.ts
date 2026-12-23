@@ -173,6 +173,20 @@ it('已选值不筛掉候选，搜索后重新展开恢复全部模型并允许�
   w.unmount();
 });
 
+it.each([
+  { bizError: true, msg: 'AI 模型密钥保护未配置' },
+  { response: { data: { msg: 'AI 模型密钥保护未配置' } } },
+])('保存时识别业务响应并隐藏异常详情 %#', async (cause) => {
+  const w = await setup();
+  api.change.mockRejectedValueOnce({ ...cause, detailMsg: 'sensitive-detail' });
+  await w.get('form').trigger('submit');
+  await flushPromises();
+  expect(w.text()).toContain('AI 模型密钥保护未配置');
+  expect(w.text()).not.toContain('sensitive-detail');
+  expect(w.text()).not.toContain('检查配置和网络');
+  w.unmount();
+});
+
 it('密钥保护未配置时保留输入并仅展示安全提示', async () => {
   const w = await setup();
   api.change.mockRejectedValueOnce(
