@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
+import { defineAdminAsyncComponent } from '@levin/admin-framework/framework-commons/shared/async-component';
 import { useRoute, useRouter } from 'vue-router';
 
 import { Page } from '@vben/common-ui';
@@ -9,14 +10,17 @@ import { Button, Empty, Input, Select, Tag } from 'ant-design-vue';
 
 import {
   findHelpDocument,
+  readHelpDocument,
   HELP_CENTER_PATH,
   helpCenterVersion,
   helpDocuments,
   helpDocumentUrl,
 } from '../../help-center';
-import { renderHelpMarkdown } from '../../help-markdown';
 import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
 
+const MarkdownViewer = defineAdminAsyncComponent(
+  () => import('./markdown-viewer.vue'),
+);
 const selectViewport = useSelectViewport();
 
 // 目录只做阅读用途筛选；静态文档的公开边界在构建登记时决定。
@@ -29,10 +33,27 @@ const selectedId = computed(() =>
   typeof route.query.doc === 'string' ? route.query.doc : '',
 );
 const selectedDocument = computed(() => findHelpDocument(selectedId.value));
-const renderedBody = computed(() =>
-  selectedDocument.value
-    ? renderHelpMarkdown(selectedDocument.value.content)
-    : '',
+const body = ref('');
+const failed = ref(false);
+const reload = ref(0);
+watch(
+  [selectedId, reload],
+  async ([id], _, cleanup) => {
+    let current = true;
+    cleanup(() => {
+      current = false;
+    });
+    body.value = '';
+    failed.value = false;
+    if (!findHelpDocument(id)) return;
+    try {
+      const content = await readHelpDocument(id);
+      if (current) body.value = content;
+    } catch {
+      if (current) failed.value = true;
+    }
+  },
+  { immediate: true },
 );
 const moduleOptions = [
   ...new Set(helpDocuments.map((document) => document.module)),
@@ -50,24 +71,21 @@ const matchingDocuments = computed(() => {
       (!query ||
         matchesPinyinFuzzySearch(
           query,
-          `${document.title} ${document.module} ${document.content}`,
+          `${document.title} ${document.module} ${document.resource ?? ''} ${document.type} ${document.pages.map((p) => p.view).join(' ')}`,
         )),
   );
 });
 
 // 文档切换和直接打开章节链接时，在正文完成渲染后定位稳定标题 ID。
-watch(
-  [selectedId, () => route.hash],
-  async () => {
-    await nextTick();
-    const hash = route.hash.slice(1);
-    if (hash)
-      document
-        .querySelector(`#${CSS.escape(decodeURIComponent(hash))}`)
-        ?.scrollIntoView({ block: 'start' });
-  },
-  { immediate: true },
-);
+async function scrollToSection() {
+  await nextTick();
+  const hash = route.hash.slice(1);
+  if (hash)
+    document
+      .querySelector(`#${CSS.escape(decodeURIComponent(hash))}`)
+      ?.scrollIntoView({ block: 'start' });
+}
+watch(() => route.hash, scrollToSection);
 
 function openDocument(id: string) {
   return router.push(helpDocumentUrl(id));
@@ -102,7 +120,7 @@ function followDocumentLink(event: MouseEvent) {
         <Input
           v-model:value="keyword"
           allow-clear
-          placeholder="搜索标题或正文"
+          placeholder="搜索标题、模块或资源名"
           aria-label="搜索文档"
         />
         <div class="mt-3 grid gap-2">
@@ -121,7 +139,7 @@ function followDocumentLink(event: MouseEvent) {
             placeholder="按模块筛选"
           />
         </div>
-        <div class="mt-4 grid gap-1">
+        <div class="mt-4 grid max-h-[65vh] gap-1 overflow-y-auto">
           <Button
             v-for="item in matchingDocuments"
             :key="item.id"
@@ -143,7 +161,7 @@ function followDocumentLink(event: MouseEvent) {
         </div>
       </aside>
 
-      <!-- 原始 HTML 已在渲染器转义，正文中的站内链接仅指向登记过的文档 ID。 -->
+      <!-- 正文只在点击或直达时载入，正文中的站内链接仅指向登记过的文档 ID。 -->
       <main class="bg-card min-w-0 rounded-lg border p-5 lg:p-8">
         <template v-if="selectedDocument">
           <div class="mb-5 flex flex-wrap items-center gap-2">
@@ -157,13 +175,17 @@ function followDocumentLink(event: MouseEvent) {
           <p class="text-muted-foreground mb-6 text-sm">
             来源：{{ selectedDocument.source }}
           </p>
-          <!-- eslint-disable vue/no-v-html -->
-          <article
-            class="help-center__body"
-            v-html="renderedBody"
-            @click="followDocumentLink"
-          ></article>
-          <!-- eslint-enable vue/no-v-html -->
+          <div v-if="failed" role="alert">
+            文档加载失败。<Button @click="reload++">重试</Button>
+          </div>
+          <div v-else-if="!body" role="status">正在加载文档…</div>
+          <article v-else class="help-center__body" @click="followDocumentLink">
+            <MarkdownViewer
+              :key="selectedId"
+              :content="body"
+              @ready="scrollToSection"
+            />
+          </article>
         </template>
         <Empty
           v-else

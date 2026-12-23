@@ -119,6 +119,15 @@ function skill(
   return {
     ...base,
     risk: 'confirm',
+    taskWrite: (args) =>
+      [
+        'site.create',
+        'site.update',
+        'tenant.update',
+        'model',
+        'modelUpdate',
+        'field',
+      ].includes(id) && args.enable === undefined,
     writeIntent: [
       '配置',
       '设置',

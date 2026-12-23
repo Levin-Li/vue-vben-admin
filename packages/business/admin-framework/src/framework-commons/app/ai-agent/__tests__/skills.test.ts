@@ -5,7 +5,6 @@ import {
   confirmAgentWrite,
   executeAgentSkill,
   listAdminAgentSkills,
-  parseAgentSkillCall,
   previewAgentWrite,
   registerAdminAgentSkills,
 } from '../skills';
@@ -13,7 +12,7 @@ import {
 const inputSchema = { required: [], properties: {} };
 
 describe('系统 Agent 技能注册边界', () => {
-  it('拒绝未登记技能和额外请求字段', () => {
+  it('拒绝未登记技能和额外请求字段', async () => {
     registerAdminAgentSkills('example', [
       {
         id: 'example.read',
@@ -25,25 +24,18 @@ describe('系统 Agent 技能注册边界', () => {
         execute: async () => ({ count: 0, data: [], source: '示例' }),
       },
     ]);
-    expect(() =>
-      parseAgentSkillCall(
-        JSON.stringify({
-          type: 'skill_call',
-          skill: 'arbitrary_http',
-          arguments: { url: '/User/delete' },
-        }),
+    await expect(
+      executeAgentSkill(
+        { skill: 'arbitrary_http', arguments: { url: '/User/delete' } },
+        false,
       ),
-    ).toThrow('未获准');
-    expect(() =>
-      parseAgentSkillCall(
-        JSON.stringify({
-          type: 'skill_call',
-          skill: 'example.read',
-          arguments: {},
-          url: '/User/delete',
-        }),
+    ).rejects.toThrow('不可调用');
+    await expect(
+      executeAgentSkill(
+        { skill: 'example.read', arguments: { url: '/User/delete' } },
+        false,
       ),
-    ).toThrow('未登记字段');
+    ).rejects.toThrow('未登记字段');
   });
 
   it('非超级管理员无法调用受限技能', async () => {

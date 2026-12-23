@@ -150,11 +150,13 @@
     "@levin/bpm-designer": "workspace:*",
     "@levin/bpm-runtime-ui": "workspace:*",
     "@yudaocode/univer-pdf-fonts": "1.0.0",
-    "openai": "7.82.1",
     "docx-preview": "^0.4.0",
+    "dompurify": "3.5.2",
     "echarts": "catalog:",
     "html2canvas": "^1.4.1",
     "jspdf": "4.2.1",
+    "md-editor-v3": "7.2.0",
+    "openai": "7.82.1",
     "svg2pdf.js": "2.9.0"
   }
 }

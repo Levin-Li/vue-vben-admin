@@ -1,7 +1,4 @@
-import {
-  registerAdminAgentModelTransport,
-  registerAdminAgentSkills,
-} from '@levin/admin-framework';
+import { registerAdminAgentSkills } from '@levin/admin-framework';
 import { runAgentTurn } from '@levin/admin-framework/framework-commons/app/ai-agent/chat';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -39,24 +36,13 @@ describe('接口候选目录技能', () => {
       },
     ]);
     registerAdminAgentSkills('com.levin.oak.base', [agentApiCatalogSkill]);
-    const chat = vi
-      .fn()
-      .mockResolvedValueOnce(
-        JSON.stringify({
-          type: 'skill_call',
-          skill: agentApiCatalogSkill.id,
-          arguments: { query: 'Customer' },
-        }),
-      )
-      .mockResolvedValueOnce(
-        JSON.stringify({
-          type: 'skill_call',
-          skill: 'fixture.customer.list',
-          arguments: {},
-        }),
-      )
-      .mockResolvedValueOnce('查到一条客户记录');
-    registerAdminAgentModelTransport({ chat, listProviders: async () => [] });
+    const { connection } =
+      await import('../../../../../admin-framework/src/framework-commons/app/ai-agent/__tests__/native-fixture');
+    const requests = connection(
+      [['agentApi_searchCandidates', { query: 'Customer' }]],
+      [['fixture_customer_list', {}]],
+      '查到一条客户记录',
+    );
     const result = await runAgentTurn(
       [{ role: 'User', content: '查找客户接口并查询客户' }],
       '/',
@@ -66,12 +52,8 @@ describe('接口候选目录技能', () => {
     );
     expect(read).toHaveBeenCalledOnce();
     expect(result.message.content).toContain('查到一条客户记录');
-    expect(JSON.stringify(chat.mock.calls[1])).toContain(
-      'fixture.customer.list',
-    );
-    expect(JSON.stringify(chat.mock.calls[1])).not.toContain(
-      '仅候选，未授权执行',
-    );
+    expect(JSON.stringify(requests[1])).toContain('fixture.customer.list');
+    expect(JSON.stringify(requests[1])).not.toContain('仅候选，未授权执行');
   });
   it('实际客户查询技能绑定稳定控制器身份与固定方法', () => {
     const skills = agentReadSkills({

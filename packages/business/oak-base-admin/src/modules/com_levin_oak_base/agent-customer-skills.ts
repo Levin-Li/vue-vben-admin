@@ -84,6 +84,7 @@ function profileSkill(
     permission: `${title}更新权限`,
     available: allowed,
     risk: 'confirm',
+    taskWrite: (args) => args.enable === undefined,
     writeIntent: [
       `修改${title}`,
       `更新${title}`,

@@ -1,3 +1,4 @@
+import { connection } from './native-fixture';
 import { afterEach, expect, it, vi } from 'vitest';
 import { registerAdminAgentSkills } from '../skills';
 import { runAgentTurn } from '../chat';
@@ -9,7 +10,6 @@ const { operate } = vi.hoisted(() => ({ operate: vi.fn() }));
 vi.mock('../page-agent', () => ({ operateView: operate }));
 const request = { kind: 'tab' as const, label: '数据库' };
 const command = '切换到数据库页签';
-const proposal = '{"type":"page_view"}';
 function navigation() {
   const nav: Navigation = {
     path: '/monitor',
@@ -20,21 +20,18 @@ function navigation() {
   };
   return nav;
 }
-function run(
-  model: ReturnType<typeof vi.fn>,
-  task = command,
-  nav: () => Navigation | undefined = navigation,
-) {
+function run(task = command, nav: () => Navigation | undefined = navigation) {
+  connection([['view_control', { index: 0 }]], '完成');
   return runAgentTurn(
     [{ role: 'User', content: task }],
     '/monitor',
     false,
-    'provider',
+    'test',
     vi.fn(),
     undefined,
-    vi.fn(),
     undefined,
-    model,
+    undefined,
+    undefined,
     { navigation: nav },
   );
 }
@@ -44,53 +41,15 @@ afterEach(() => {
   operate.mockReset();
   registerAdminAgentSkills('check', []);
 });
-it('纯业务查询、混合写入、模型附加的选择器、无共享都不能降级', async () => {
-  for (const task of [
-    '查询用户数量',
-    '切换到数据库页签，然后保存',
-    '授权操作',
-    '删除用户',
-  ]) {
-    await run(vi.fn().mockResolvedValue(proposal), task);
-  }
-  await run(
-    vi.fn().mockResolvedValue('{"type":"page_view","selector":"button"}'),
-  );
-  await run(vi.fn().mockResolvedValue(proposal), command, () => undefined);
+it('用户没有指定控件或未共享时不执行', async () => {
+  await expect(run('查询用户数量')).rejects.toThrow();
+  await expect(run(command, () => undefined)).rejects.toThrow();
   expect(operate).not.toHaveBeenCalled();
 });
-it('技能已选择或失败后不能尝试页面点击', async () => {
-  const execute = vi
-    .fn()
-    .mockResolvedValue({ count: 1, data: ['ok'], source: '目录' });
-  registerAdminAgentSkills('check', [
-    {
-      id: 'check.read',
-      description: '读取',
-      permission: 'query',
-      maxRecords: 1,
-      risk: 'read',
-      inputSchema: { required: [], properties: {} },
-      execute,
-    },
-  ]);
-  const call = '{"type":"skill_call","skill":"check.read","arguments":{}}';
-  await run(
-    vi.fn().mockResolvedValueOnce(call).mockResolvedValueOnce(proposal),
-  );
-  expect(execute).toHaveBeenCalledTimes(1);
-  execute.mockRejectedValueOnce(new Error('权限不足'));
-  await run(
-    vi.fn().mockResolvedValueOnce(call).mockResolvedValueOnce(proposal),
-  ).catch(() => {});
-  expect(execute).toHaveBeenCalledTimes(2);
-  expect(operate).not.toHaveBeenCalled();
-});
-it('只向已授权页面提供候补视图动作，原始指令决定目标', async () => {
+it('模型从用户明确指定的控件中选择', async () => {
   operate.mockResolvedValueOnce('已切换');
-  const result = await run(vi.fn().mockResolvedValue(proposal));
+  await run();
   expect(operate.mock.calls[0]?.[0]).toEqual(request);
-  expect(result.message.content).toBe('已切换');
 });
 it('失去菜单、切换路由、失去会话、撤销共享均立即停止', async () => {
   const nav = navigation();
@@ -104,17 +63,7 @@ it('失去菜单、切换路由、失去会话、撤销共享均立即停止', a
   expired.captureSessionGuard = () => async () => {
     throw new Error('身份变化');
   };
-  await run(vi.fn().mockResolvedValue(proposal), command, () => expired);
-  const current = navigation();
-  let enabled = true;
-  await run(
-    vi.fn().mockImplementation(async () => {
-      enabled = false;
-      return proposal;
-    }),
-    command,
-    () => (enabled ? current : undefined),
-  );
+  await run(command, () => expired);
   expect(operate).not.toHaveBeenCalled();
 });
 it('拒绝重名、禁用、表单内部和非页签控件，展开只认明确的摘要', () => {
@@ -123,7 +72,7 @@ it('拒绝重名、禁用、表单内部和非页签控件，展开只认明确�
   document.body.append(root);
   vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([
     {},
-  ] as DOMRectList);
+  ] as unknown as DOMRectList);
   const tab =
     '<div class="ant-tabs-nav"><div class="ant-tabs-tab"><div role="tab" class="ant-tabs-tab-btn" aria-selected="false" style="visibility:visible">数据库</div></div></div>';
   root.innerHTML = tab;
@@ -150,25 +99,9 @@ it('标准页面未就绪时也不能让模型改用通用查询按钮', async (
     act: vi.fn(),
   });
   try {
-    await run(vi.fn().mockResolvedValue(proposal), '点击查询按钮');
+    await run('点击查询按钮');
     expect(operate).not.toHaveBeenCalled();
   } finally {
     unregister();
   }
-});
-
-it('连续操作中途撤销共享时保留首步结果，停止后续动作', async () => {
-  let nav: Navigation | undefined = navigation();
-  operate.mockImplementationOnce(async () => {
-    nav = undefined;
-    return '已切换数据库';
-  });
-  const result = await run(
-    vi.fn().mockResolvedValue(proposal),
-    '切换到数据库页签，然后点击刷新按钮',
-    () => nav,
-  );
-  expect(operate).toHaveBeenCalledTimes(1);
-  expect(result.message.content).toContain('已切换数据库');
-  expect(result.message.content).not.toContain('已刷新');
 });

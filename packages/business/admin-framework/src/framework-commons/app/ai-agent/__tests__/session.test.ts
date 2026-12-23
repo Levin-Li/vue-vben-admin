@@ -1,3 +1,4 @@
+import { connection } from './native-fixture';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 
@@ -124,12 +125,11 @@ it('计划后缺少必填参数主动追问，不调用接口', async () => {
     },
   ]);
   const plan = vi.fn();
-  const chat = vi
-    .fn()
-    .mockResolvedValueOnce('{"type":"plan","steps":["查询","汇总"]}')
-    .mockResolvedValueOnce(
-      '{"type":"skill_call","skill":"testSession.list","arguments":{}}',
-    );
+  connection(
+    [['show_plan', { steps: ['查询', '汇总'] }]],
+    [['testSession_list', {}]],
+    '请提供 name',
+  );
   const result = await runAgentTurn(
     [{ role: 'User', content: '查一下' }],
     '/',
@@ -139,7 +139,7 @@ it('计划后缺少必填参数主动追问，不调用接口', async () => {
     undefined,
     undefined,
     undefined,
-    chat,
+    undefined,
     { plan },
   );
   expect(plan).toHaveBeenCalledWith(['查询', '汇总']);
@@ -149,7 +149,7 @@ it('计划后缺少必填参数主动追问，不调用接口', async () => {
 it('暂停时取消阻止后续技能，已停止请求不提供自动重试', async () => {
   const controller = new AbortController();
   const retry = vi.fn();
-  const chat = vi.fn().mockResolvedValue('模型答案');
+  connection('模型答案');
   const checkpoint = vi
     .fn()
     .mockResolvedValueOnce(undefined)
@@ -163,7 +163,7 @@ it('暂停时取消阻止后续技能，已停止请求不提供自动重试', a
     controller.signal,
     undefined,
     undefined,
-    chat,
+    undefined,
     { checkpoint, retry },
   );
   expect(result.message.content).toContain('已停止');
@@ -279,11 +279,21 @@ it('浏览器模式不访问服务器，恢复选中会话并隔离其他用户'
   localStorage.removeItem(key + '-selected-false');
 });
 
-it('只核对非标准页的授权菜单导航，不提供页面记录和写入',async()=>{
- const nav={path:'/home',menus:[{path:'/stats',name:'监控'}],open:async(path:string)=>{nav.path=path},
- resolveView:(path:string)=>({path,title:'监控'}),captureSessionGuard:()=>async()=>{}};
- const tools=pageTools(()=>nav,'打开监控')!;
- const result=await tools.skill.execute!({action:'open',target:'监控'},false);
- expect(result.data).toEqual({opened:'监控',navigationOnly:true});
- expect(tools.commit).toBeUndefined();
+it('只核对非标准页的授权菜单导航，不提供页面记录和写入', async () => {
+  const nav = {
+    path: '/home',
+    menus: [{ path: '/stats', name: '监控' }],
+    open: async (path: string) => {
+      nav.path = path;
+    },
+    resolveView: (path: string) => ({ path, title: '监控' }),
+    captureSessionGuard: () => async () => {},
+  };
+  const tools = pageTools(() => nav, '打开监控')!;
+  const result = await tools.skill.execute!(
+    { action: 'open', target: '监控' },
+    false,
+  );
+  expect(result.data).toEqual({ opened: '监控', navigationOnly: true });
+  expect(tools.commit).toBeUndefined();
 });

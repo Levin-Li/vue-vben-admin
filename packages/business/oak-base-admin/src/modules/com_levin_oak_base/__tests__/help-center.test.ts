@@ -24,7 +24,8 @@ import { createOakBaseAdminModule } from '../module';
 describe('随包文档中心', () => {
   it('目录正文随模块载入并保留稳定业务页关联', () => {
     expect(helpDocuments.length).toBeGreaterThanOrEqual(3);
-    expect(findHelpDocument('mail-ticket-guide')?.content).toContain('工单');
+    expect(findHelpDocument('mail-ticket-guide')?.title).toContain('工单');
+    expect(findHelpDocument('mail-ticket-guide')).not.toHaveProperty('content');
     expect(findHelpDocument('mail-receiving-admin')?.pages).toEqual(
       expect.arrayContaining([{ path: '/clob/V1/Domain', view: 'domain' }]),
     );
@@ -121,4 +122,33 @@ describe('随包文档中心', () => {
     expect(html).toContain('href="?doc=mail-ticket-guide#工单配置"');
     expect(html).toContain('<table>');
   });
+});
+
+it('目录只包含元数据，正文按 ID 单独下载，失败可重试并共享并发请求', async () => {
+  const { readHelpDocument } = await import('../help-center');
+  const { vi } = await import('vitest');
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(
+      new Response('<html></html>', {
+        headers: { 'content-type': 'text/html' },
+      }),
+    )
+    .mockResolvedValueOnce(new Response('# 测试'));
+  vi.stubGlobal('fetch', fetcher);
+  try {
+    await expect(readHelpDocument('../unlisted')).rejects.toThrow();
+    expect(fetcher).not.toHaveBeenCalled();
+    const id = 'guide-domain-ssl-cert-user';
+    await expect(readHelpDocument(id)).rejects.toThrow();
+    const result = await Promise.all([
+      readHelpDocument(id),
+      readHelpDocument(id),
+    ]);
+    expect(result).toEqual(['# 测试', '# 测试']);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(fetcher.mock.calls[1]?.[0]).toMatch(/\.md(?:\?|$)/);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

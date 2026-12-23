@@ -262,6 +262,7 @@ describe('网页AI助手状态', () => {
       .mockResolvedValueOnce(true);
     mocks.runTurn.mockResolvedValue({
       message: { role: 'Assistant', content: '队列启停预览' },
+      approve: execute,
       pendingWrite: {
         description: '队列启停',
         source: '队列接口',
@@ -411,18 +412,24 @@ describe('网页AI助手状态', () => {
   });
 
   it('确认核验成功后继续原任务并保留执行记录', async () => {
-    const resume = vi.fn(async (_result, _progress, _signal, onTrace) => {
+    const resume = vi.fn(async (_signal, onTrace) => {
       onTrace({
         id: 1,
         skill: 'customer.change',
         status: 'completed',
         source: '客户接口',
       });
-      return { message: { role: 'Assistant', content: '继续分析完成' } };
+      return {
+        message: {
+          role: 'Assistant',
+          content: '客户已核验，继续分析完成',
+          source: '客户接口',
+        },
+      };
     });
     mocks.runTurn.mockResolvedValueOnce({
       message: { role: 'Assistant', content: '客户修改预览' },
-      continueAfterWrite: resume,
+      approve: resume,
       pendingWrite: {
         description: '修改客户',
         source: '客户接口',

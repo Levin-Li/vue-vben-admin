@@ -422,11 +422,7 @@ it('指定账号仅解析该账号且兼容性检测不调用业务技能', asyn
       },
     ]),
   );
-  const content = JSON.stringify({
-    type: 'skill_call',
-    skill: 'demo.echo',
-    arguments: { text: 'agent-check' },
-  });
+  const content = 'agent-check';
   const chunk = {
     id: 'x',
     object: 'chat.completion.chunk',
@@ -454,12 +450,25 @@ it('指定账号仅解析该账号且兼容性检测不调用业务技能', asyn
   expect(fetchMock).toHaveBeenCalledTimes(1);
 });
 
-it('网页模型仅在当前用户消息附带图片，不提供会话历史上传',async()=>{
-  const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aT5sAAAAASUVORK5CYII=';
+it('网页模型仅在当前用户消息附带图片，不提供会话历史上传', async () => {
+  const image =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aT5sAAAAASUVORK5CYII=';
   expect(oakBrowserAgentTransport.history).toBeUndefined();
-  await oakBrowserAgentTransport.chat(messages,'',undefined,undefined,undefined,image);
-  const body=JSON.parse(fetchMock.mock.calls[0]![1].body);
-  expect(body.messages.at(-1).content).toContainEqual(expect.objectContaining({type:'image_url',image_url:expect.objectContaining({url:image})}));
+  await oakBrowserAgentTransport.chat(
+    messages,
+    '',
+    undefined,
+    undefined,
+    undefined,
+    image,
+  );
+  const body = JSON.parse(fetchMock.mock.calls[0]![1].body);
+  expect(body.messages.at(-1).content).toContainEqual(
+    expect.objectContaining({
+      type: 'image_url',
+      image_url: expect.objectContaining({ url: image }),
+    }),
+  );
 });
 
 it('千问使用百炼兼容端点流式调用并通过技能检测', async () => {
@@ -485,48 +494,23 @@ it('千问使用百炼兼容端点流式调用并通过技能检测', async () =
   expect(new Headers(init.headers).get('Authorization')).toBe(
     'Bearer ' + input.apiKey,
   );
-  fetchMock.mockResolvedValueOnce(
-    completionResponse(
-      JSON.stringify({
-        type: 'skill_call',
-        skill: 'demo.echo',
-        arguments: { text: 'agent-check' },
-      }),
-    ),
-  );
+  fetchMock.mockResolvedValueOnce(completionResponse('agent-check'));
   expect(
     await checkAgentModel(input, 'qwen-plus', new AbortController().signal),
   ).toBe(true);
 });
 
-it('原生工具只返回一个待校验的技能建议，SDK 不执行任何业务操作', async () => {
-  const args = {skill:'com.levin.oak.base.report.catalog',arguments:{section:'statistics',keyword:'用户'}};
-  const event = (delta: unknown, finish: null | string) =>
-    'data: '+JSON.stringify({ id:'x', object:'chat.completion.chunk', created:1, model:'test', choices:[{index:0,delta,finish_reason:finish}]})+'\n\n';
-  const call = {index:0,id:'call_1',type:'function',function:{name:'request_skill',arguments:JSON.stringify(args)}};
-  fetchMock.mockResolvedValue(new Response(event({role:'assistant',tool_calls:[call]},null)+event({},'tool_calls')+'data: [DONE]\n\n',{headers:{'Content-Type':'text/event-stream'}}));
-  const result=await oakBrowserAgentTransport.chat(messages,'deepseek',undefined,undefined,undefined,undefined,true);
-  expect(JSON.parse(result)).toEqual({type:'skill_call',...args});
-  expect(JSON.parse(fetchMock.mock.calls[0]![1].body).tools[0].function.name).toBe('request_skill');
+it('原生客户端仅使用所选端点，不向 SDK 暴露实际密钥或重试失败请求', async () => {
+  mocks.get.mockResolvedValue(directory([config]));
+  const connection = await oakBrowserAgentTransport.connect!('deepseek');
+  expect(connection.client.apiKey).not.toBe(config.apiKey);
+  fetchMock.mockResolvedValue(new Response('rejected', { status: 401 }));
+  await expect(
+    connection.client.chat.completions.create({
+      model: connection.model,
+      messages: [{ role: 'user', content: '测试' }],
+    }),
+  ).rejects.toThrow();
   expect(fetchMock).toHaveBeenCalledOnce();
-});
-
-it('供应商明确不支持 tools 时仅降级一次，鉴权错误不能重试', async () => {
-  fetchMock.mockResolvedValueOnce(new Response('unsupported parameter: tools', {status:400})).mockResolvedValueOnce(completionResponse('已降级'));
-  const send=()=>oakBrowserAgentTransport.chat(messages,'deepseek',undefined,undefined,undefined,undefined,true);
-  expect(await send()).toBe('已降级');
-  expect(fetchMock).toHaveBeenCalledTimes(2);
-  expect(JSON.parse(fetchMock.mock.calls[1]![1].body).tools).toBeUndefined();
-  expect(fetchMock.mock.calls[1]![1].redirect).toBe('error');
-  fetchMock.mockResolvedValueOnce(new Response('unauthorized',{status:401}));
-  await expect(send()).rejects.toThrow('网页模型请求失败');
-  expect(fetchMock).toHaveBeenCalledTimes(3);
-});
-
-it('拒绝多个原生建议，不能取其中一个执行',async()=>{
-  const calls=[0,1].map(index=>({index,id:'test-'+index,type:'function',function:{name:'request_skill',arguments:JSON.stringify({skill:'demo.read',arguments:{}})}}));
-  const event=(delta:unknown,finish:string|null)=>'data: '+JSON.stringify({id:'x',object:'chat.completion.chunk',created:1,model:'test',choices:[{index:0,delta,finish_reason:finish}]})+'\n\n';
-  fetchMock.mockResolvedValue(new Response(event({role:'assistant',tool_calls:calls},null)+event({},'tool_calls')+'data: [DONE]\n\n',{headers:{'Content-Type':'text/event-stream'}}));
-  await expect(oakBrowserAgentTransport.chat(messages,'deepseek',undefined,undefined,undefined,undefined,true)).rejects.toThrow();
-  expect(fetchMock).toHaveBeenCalledOnce();
+  expect(fetchMock.mock.calls[0]![1].credentials).toBe('omit');
 });

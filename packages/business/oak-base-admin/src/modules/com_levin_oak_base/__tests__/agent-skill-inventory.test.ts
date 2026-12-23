@@ -144,7 +144,10 @@ it('用实际模块和帮助清单识别邮件中转及跨业务总数，不向�
       ],
       () => true,
     );
-  const model = vi.fn();
+  const { connection } =
+    await import('../../../../../admin-framework/src/framework-commons/app/ai-agent/__tests__/native-fixture');
+  const requests = connection([['find_page', { query: '邮件中转' }]], '已查阅');
+
   const result = await runAgentTurn(
     [{ role: 'User', content: '我要配置邮件中转' }],
     '/',
@@ -154,13 +157,15 @@ it('用实际模块和帮助清单识别邮件中转及跨业务总数，不向�
     undefined,
     undefined,
     undefined,
-    model,
+    undefined,
     { directory },
   );
-  expect(result.message.content).toContain('邮件服务 → 邮件中转');
-  expect(result.message.content).toContain('邮件中转路由指南');
-  expect(result.message.content).toContain('预检');
-  expect(model).not.toHaveBeenCalled();
+  expect(result.message.content).toBe('已查阅');
+  const guide = requests[1].messages.at(-1).content;
+  expect(guide).toContain('邮件服务 → 邮件中转');
+  expect(guide).toContain('邮件中转路由指南');
+  expect(guide).toContain('预检');
+  expect(JSON.stringify(requests[0].messages)).not.toContain('邮件服务 →');
   expect(nav.open).not.toHaveBeenCalled();
   const skills = oakBusinessSkills({} as Router);
   for (const [subject, id] of [
@@ -179,4 +184,23 @@ it('用实际模块和帮助清单识别邮件中转及跨业务总数，不向�
       [skill.subject, skill.description, skill.permission].join(' '),
     ).toContain(subject);
   }
+});
+
+it('原生工具名唯一且详情复用同构契约，不扩展授权来源', async () => {
+  const { businessContracts } =
+    await import('@levin/admin-framework/framework-commons/app/ai-agent/business-contracts');
+  const { toolName } =
+    await import('@levin/admin-framework/framework-commons/app/ai-agent/sdk-runner');
+  const all = oakBusinessSkills({} as Router);
+  const contracts = businessContracts(all, true);
+  const names = contracts.map((s) => toolName(s.id));
+  console.log(
+    '原生工具清单',
+    all.length,
+    names.length,
+    Math.max(...names.map((n) => n.length)),
+  );
+  expect(new Set(names).size).toEqual(names.length);
+  expect(names.every((n) => /^[a-zA-Z0-9_-]{1,64}$/.test(n))).toBe(true);
+  expect(names.length + 6).toBeLessThanOrEqual(128);
 });

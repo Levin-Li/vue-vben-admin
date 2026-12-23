@@ -13,7 +13,8 @@ const { test } = process.env.VITEST
   ? await import('vitest')
   : await import('node:test');
 
-const root = process.env.LEVIN_PROJECT_ROOT || resolve(import.meta.dirname, '../../..');
+const root =
+  process.env.LEVIN_PROJECT_ROOT || resolve(import.meta.dirname, '../../..');
 const catalog = JSON.parse(
   readFileSync(
     resolve(
@@ -61,4 +62,59 @@ test('文档链接转换为稳定地址，未登记内部资料不形成失效�
 
 test('生成内容与登记清单同步', () => {
   assert.equal(generateHelpCenter({ checkOnly: true }).length, catalog.length);
+});
+
+test('业务清单中每个资源、内嵌页、框架入口和别名都有两类文档', () => {
+  const inventory = JSON.parse(
+    readFileSync(
+      resolve(import.meta.dirname, 'admin-page-inventory.json'),
+      'utf8',
+    ),
+  );
+  const packageRoot = resolve(
+    import.meta.dirname,
+    '../packages/business/oak-base-admin',
+  );
+  const read = (entry) =>
+    readFileSync(
+      resolve(packageRoot, entry.source.split('oak-base-admin/')[1]),
+      'utf8',
+    );
+  for (const audience of ['用户', '开发者']) {
+    const guides = catalog.filter((d) => d.resource && d.audience === audience);
+    for (const { resource, title, view } of inventory.routes) {
+      const matched = guides.filter((d) => d.resource === resource);
+      assert.equal(matched.length, 1, resource + audience);
+      const body = read(matched[0]);
+      assert.ok(body.includes(title), title);
+      assert.ok(
+        body.includes(audience === '开发者' ? view : '核对结果与排错'),
+        title,
+      );
+    }
+    for (const resource of [
+      'Assistant',
+      'Home',
+      'HelpCenter',
+      'Account',
+      'PermissionPreview',
+      'SharedDemo',
+    ]) {
+      assert.ok(
+        guides.some((d) => d.resource === resource),
+        resource,
+      );
+    }
+    assert.equal(new Set(guides.map((d) => d.source)).size, guides.length);
+    if (audience === '开发者') {
+      const body = guides.map(read).join('\n');
+      for (const entry of [
+        ...inventory.frameworkRoutes,
+        ...inventory.frameworkAliases,
+        ...inventory.embedded.map((e) => e.view),
+      ]) {
+        assert.ok(body.includes('`' + entry + '`'), entry);
+      }
+    }
+  }
 });

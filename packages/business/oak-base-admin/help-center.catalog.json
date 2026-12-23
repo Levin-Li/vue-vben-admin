@@ -126,5 +126,2835 @@
         "view": "invitation-link"
       }
     ]
+  },
+  {
+    "title": "数据源管理 · 接入报表数据源",
+    "module": "报表中心",
+    "resource": "ReportDataSource",
+    "pages": [
+      {
+        "path": "/clob/V1/ReportDataSource",
+        "view": "report-data-source"
+      }
+    ],
+    "id": "guide-report-data-source-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/report-data-source-user.md"
+  },
+  {
+    "title": "数据源管理 · 开发与测试",
+    "module": "报表中心",
+    "resource": "ReportDataSource",
+    "pages": [
+      {
+        "path": "/clob/V1/ReportDataSource",
+        "view": "report-data-source"
+      }
+    ],
+    "id": "guide-report-data-source-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/report-data-source-dev.md"
+  },
+  {
+    "title": "数据集管理 · 建立可复用数据集",
+    "module": "报表中心",
+    "resource": "ReportDataset",
+    "pages": [
+      {
+        "path": "/clob/V1/ReportDataset",
+        "view": "report-shared-dataset"
+      }
+    ],
+    "id": "guide-report-dataset-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/report-dataset-user.md"
+  },
+  {
+    "title": "数据集管理 · 开发与测试",
+    "module": "报表中心",
+    "resource": "ReportDataset",
+    "pages": [
+      {
+        "path": "/clob/V1/ReportDataset",
+        "view": "report-shared-dataset"
+      }
+    ],
+    "id": "guide-report-dataset-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/report-dataset-dev.md"
+  },
+  {
+    "title": "报表管理 · 设计报表并核对预览",
+    "module": "报表中心",
+    "resource": "ReportDefinition",
+    "pages": [
+      {
+        "path": "/clob/V1/ReportDefinition",
+        "view": "report-center"
+      }
+    ],
+    "id": "guide-report-definition-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/report-definition-user.md"
+  },
+  {
+    "title": "报表管理 · 开发与测试",
+    "module": "报表中心",
+    "resource": "ReportDefinition",
+    "pages": [
+      {
+        "path": "/clob/V1/ReportDefinition",
+        "view": "report-center"
+      }
+    ],
+    "id": "guide-report-definition-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/report-definition-dev.md"
+  },
+  {
+    "title": "访问日志 · 追踪一次请求",
+    "module": "运维&审计",
+    "resource": "AccessLog",
+    "pages": [
+      {
+        "path": "/clob/V1/AccessLog",
+        "view": "access-log"
+      }
+    ],
+    "id": "guide-access-log-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/access-log-user.md"
+  },
+  {
+    "title": "访问日志 · 开发与测试",
+    "module": "运维&审计",
+    "resource": "AccessLog",
+    "pages": [
+      {
+        "path": "/clob/V1/AccessLog",
+        "view": "access-log"
+      }
+    ],
+    "id": "guide-access-log-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/access-log-dev.md"
+  },
+  {
+    "title": "地址管理 · 录入地址",
+    "module": "基础&设置",
+    "resource": "Address",
+    "pages": [
+      {
+        "path": "/clob/V1/Address",
+        "view": "address"
+      }
+    ],
+    "id": "guide-address-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/address-user.md"
+  },
+  {
+    "title": "地址管理 · 开发与测试",
+    "module": "基础&设置",
+    "resource": "Address",
+    "pages": [
+      {
+        "path": "/clob/V1/Address",
+        "view": "address"
+      }
+    ],
+    "id": "guide-address-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/address-dev.md"
+  },
+  {
+    "title": "常用组件测试 · 试用区域选择器",
+    "module": "开发&工具",
+    "resource": "AdministrativeAreaDemo",
+    "pages": [],
+    "id": "guide-administrative-area-demo-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/administrative-area-demo-user.md"
+  },
+  {
+    "title": "常用组件测试 · 开发与测试",
+    "module": "开发&工具",
+    "resource": "AdministrativeAreaDemo",
+    "pages": [],
+    "id": "guide-administrative-area-demo-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/administrative-area-demo-dev.md"
+  },
+  {
+    "title": "区域管理 · 维护行政区划",
+    "module": "开发&工具",
+    "resource": "Area",
+    "pages": [
+      {
+        "path": "/clob/V1/Area",
+        "view": "area"
+      }
+    ],
+    "id": "guide-area-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/area-user.md"
+  },
+  {
+    "title": "区域管理 · 开发与测试",
+    "module": "开发&工具",
+    "resource": "Area",
+    "pages": [
+      {
+        "path": "/clob/V1/Area",
+        "view": "area"
+      }
+    ],
+    "id": "guide-area-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/area-dev.md"
+  },
+  {
+    "title": "文章管理 · 编辑文章",
+    "module": "内容&资源",
+    "resource": "Article",
+    "pages": [
+      {
+        "path": "/clob/V1/Article",
+        "view": "article"
+      }
+    ],
+    "id": "guide-article-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/article-user.md"
+  },
+  {
+    "title": "文章管理 · 开发与测试",
+    "module": "内容&资源",
+    "resource": "Article",
+    "pages": [
+      {
+        "path": "/clob/V1/Article",
+        "view": "article"
+      }
+    ],
+    "id": "guide-article-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/article-dev.md"
+  },
+  {
+    "title": "文章栏目 · 设置文章栏目",
+    "module": "内容&资源",
+    "resource": "ArticleChannel",
+    "pages": [
+      {
+        "path": "/clob/V1/ArticleChannel",
+        "view": "article-channel"
+      }
+    ],
+    "id": "guide-article-channel-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/article-channel-user.md"
+  },
+  {
+    "title": "文章栏目 · 开发与测试",
+    "module": "内容&资源",
+    "resource": "ArticleChannel",
+    "pages": [
+      {
+        "path": "/clob/V1/ArticleChannel",
+        "view": "article-channel"
+      }
+    ],
+    "id": "guide-article-channel-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/article-channel-dev.md"
+  },
+  {
+    "title": "审计报告 · 查看审计报告",
+    "module": "运维&审计",
+    "resource": "AuditReport",
+    "pages": [
+      {
+        "path": "/clob/V1/AuditReport",
+        "view": "audit-report"
+      }
+    ],
+    "id": "guide-audit-report-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/audit-report-user.md"
+  },
+  {
+    "title": "审计报告 · 开发与测试",
+    "module": "运维&审计",
+    "resource": "AuditReport",
+    "pages": [
+      {
+        "path": "/clob/V1/AuditReport",
+        "view": "audit-report"
+      }
+    ],
+    "id": "guide-audit-report-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/audit-report-dev.md"
+  },
+  {
+    "title": "后端固定定时任务 · 检查固定任务",
+    "module": "运维&审计",
+    "resource": "BackendFixedJob",
+    "pages": [
+      {
+        "path": "/clob/V1/BackendFixedJob",
+        "view": "backend-fixed-job"
+      }
+    ],
+    "id": "guide-backend-fixed-job-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/backend-fixed-job-user.md"
+  },
+  {
+    "title": "后端固定定时任务 · 开发与测试",
+    "module": "运维&审计",
+    "resource": "BackendFixedJob",
+    "pages": [
+      {
+        "path": "/clob/V1/BackendFixedJob",
+        "view": "backend-fixed-job"
+      }
+    ],
+    "id": "guide-backend-fixed-job-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/backend-fixed-job-dev.md"
+  },
+  {
+    "title": "品牌管理 · 维护品牌",
+    "module": "内容&资源",
+    "resource": "Brand",
+    "pages": [
+      {
+        "path": "/clob/V1/Brand",
+        "view": "brand"
+      }
+    ],
+    "id": "guide-brand-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/brand-user.md"
+  },
+  {
+    "title": "品牌管理 · 开发与测试",
+    "module": "内容&资源",
+    "resource": "Brand",
+    "pages": [
+      {
+        "path": "/clob/V1/Brand",
+        "view": "brand"
+      }
+    ],
+    "id": "guide-brand-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/brand-dev.md"
+  },
+  {
+    "title": "渠道伙伴 · 登记渠道伙伴",
+    "module": "客户&伙伴",
+    "resource": "ChannelPartner",
+    "pages": [
+      {
+        "path": "/clob/V1/ChannelPartner",
+        "view": "channel-partner"
+      }
+    ],
+    "id": "guide-channel-partner-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/channel-partner-user.md"
+  },
+  {
+    "title": "渠道伙伴 · 开发与测试",
+    "module": "客户&伙伴",
+    "resource": "ChannelPartner",
+    "pages": [
+      {
+        "path": "/clob/V1/ChannelPartner",
+        "view": "channel-partner"
+      }
+    ],
+    "id": "guide-channel-partner-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/channel-partner-dev.md"
+  },
+  {
+    "title": "客户端应用 · 接入客户端",
+    "module": "应用&接入",
+    "resource": "ClientApp",
+    "pages": [
+      {
+        "path": "/clob/V1/ClientApp",
+        "view": "client-app"
+      }
+    ],
+    "id": "guide-client-app-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/client-app-user.md"
+  },
+  {
+    "title": "客户端应用 · 开发与测试",
+    "module": "应用&接入",
+    "resource": "ClientApp",
+    "pages": [
+      {
+        "path": "/clob/V1/ClientApp",
+        "view": "client-app"
+      }
+    ],
+    "id": "guide-client-app-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/client-app-dev.md"
+  },
+  {
+    "title": "客户 · 维护客户",
+    "module": "客户&伙伴",
+    "resource": "Customer",
+    "pages": [
+      {
+        "path": "/clob/V1/Customer",
+        "view": "customer"
+      }
+    ],
+    "id": "guide-customer-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/customer-user.md"
+  },
+  {
+    "title": "客户 · 开发与测试",
+    "module": "客户&伙伴",
+    "resource": "Customer",
+    "pages": [
+      {
+        "path": "/clob/V1/Customer",
+        "view": "customer"
+      }
+    ],
+    "id": "guide-customer-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/customer-dev.md"
+  },
+  {
+    "title": "性能监控 · 分析访问性能",
+    "module": "运维&审计",
+    "resource": "DailyAccessStat",
+    "pages": [
+      {
+        "path": "/clob/V1/DailyAccessStat",
+        "view": "daily-access-stat"
+      }
+    ],
+    "id": "guide-daily-access-stat-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/daily-access-stat-user.md"
+  },
+  {
+    "title": "性能监控 · 开发与测试",
+    "module": "运维&审计",
+    "resource": "DailyAccessStat",
+    "pages": [
+      {
+        "path": "/clob/V1/DailyAccessStat",
+        "view": "daily-access-stat"
+      }
+    ],
+    "id": "guide-daily-access-stat-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/daily-access-stat-dev.md"
+  },
+  {
+    "title": "领域数据动态模型 · 从定义到数据记录",
+    "module": "开发&工具",
+    "resource": "DomainDataDynamicModel",
+    "pages": [
+      {
+        "path": "/clob/V1/DomainDataDynamicModel",
+        "view": "domain-data-dynamic-model"
+      }
+    ],
+    "id": "guide-domain-data-dynamic-model-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/domain-data-dynamic-model-user.md"
+  },
+  {
+    "title": "领域数据动态模型 · 开发与测试",
+    "module": "开发&工具",
+    "resource": "DomainDataDynamicModel",
+    "pages": [
+      {
+        "path": "/clob/V1/DomainDataDynamicModel",
+        "view": "domain-data-dynamic-model"
+      }
+    ],
+    "id": "guide-domain-data-dynamic-model-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/domain-data-dynamic-model-dev.md"
+  },
+  {
+    "title": "示例管理 · 试用标准管理页",
+    "module": "开发&工具",
+    "resource": "Demo",
+    "pages": [
+      {
+        "path": "/clob/V1/Demo",
+        "view": "demo"
+      }
+    ],
+    "id": "guide-demo-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/demo-user.md"
+  },
+  {
+    "title": "示例管理 · 开发与测试",
+    "module": "开发&工具",
+    "resource": "Demo",
+    "pages": [
+      {
+        "path": "/clob/V1/Demo",
+        "view": "demo"
+      }
+    ],
+    "id": "guide-demo-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/demo-dev.md"
+  },
+  {
+    "title": "数据字典 · 维护数据字典",
+    "module": "基础&设置",
+    "resource": "Dict",
+    "pages": [
+      {
+        "path": "/clob/V1/Dict",
+        "view": "dict"
+      }
+    ],
+    "id": "guide-dict-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/dict-user.md"
+  },
+  {
+    "title": "数据字典 · 开发与测试",
+    "module": "基础&设置",
+    "resource": "Dict",
+    "pages": [
+      {
+        "path": "/clob/V1/Dict",
+        "view": "dict"
+      }
+    ],
+    "id": "guide-dict-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/dict-dev.md"
+  },
+  {
+    "title": "根域名管理 · 配置根域名和解析",
+    "module": "租户&域名",
+    "resource": "Domain",
+    "pages": [
+      {
+        "path": "/clob/V1/Domain",
+        "view": "domain"
+      }
+    ],
+    "id": "guide-domain-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/domain-user.md"
+  },
+  {
+    "title": "根域名管理 · 开发与测试",
+    "module": "租户&域名",
+    "resource": "Domain",
+    "pages": [
+      {
+        "path": "/clob/V1/Domain",
+        "view": "domain"
+      }
+    ],
+    "id": "guide-domain-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/domain-dev.md"
+  },
+  {
+    "title": "SSL证书管理 · 申请、续期与核验证书",
+    "module": "租户&域名",
+    "resource": "DomainSslCert",
+    "pages": [
+      {
+        "path": "/clob/V1/DomainSslCert",
+        "view": "domain-ssl-cert"
+      }
+    ],
+    "id": "guide-domain-ssl-cert-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/domain-ssl-cert-user.md"
+  },
+  {
+    "title": "SSL证书管理 · 开发与测试",
+    "module": "租户&域名",
+    "resource": "DomainSslCert",
+    "pages": [
+      {
+        "path": "/clob/V1/DomainSslCert",
+        "view": "domain-ssl-cert"
+      }
+    ],
+    "id": "guide-domain-ssl-cert-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/domain-ssl-cert-dev.md"
+  },
+  {
+    "title": "电子合同 · 准备电子合同",
+    "module": "支付&交易",
+    "resource": "EContract",
+    "pages": [
+      {
+        "path": "/clob/V1/EContract",
+        "view": "electronic-contract"
+      }
+    ],
+    "id": "guide-econtract-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/econtract-user.md"
+  },
+  {
+    "title": "电子合同 · 开发与测试",
+    "module": "支付&交易",
+    "resource": "EContract",
+    "pages": [
+      {
+        "path": "/clob/V1/EContract",
+        "view": "electronic-contract"
+      }
+    ],
+    "id": "guide-econtract-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/econtract-dev.md"
+  },
+  {
+    "title": "电子合同模板 · 维护合同模板",
+    "module": "支付&交易",
+    "resource": "EContractTemplate",
+    "pages": [
+      {
+        "path": "/clob/V1/EContractTemplate",
+        "view": "electronic-contract-template"
+      }
+    ],
+    "id": "guide-econtract-template-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/econtract-template-user.md"
+  },
+  {
+    "title": "电子合同模板 · 开发与测试",
+    "module": "支付&交易",
+    "resource": "EContractTemplate",
+    "pages": [
+      {
+        "path": "/clob/V1/EContractTemplate",
+        "view": "electronic-contract-template"
+      }
+    ],
+    "id": "guide-econtract-template-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/econtract-template-dev.md"
+  },
+  {
+    "title": "开票申请 · 核对开票申请",
+    "module": "支付&交易",
+    "resource": "EInvoice",
+    "pages": [
+      {
+        "path": "/clob/V1/EInvoice",
+        "view": "electronic-invoice"
+      }
+    ],
+    "id": "guide-einvoice-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/einvoice-user.md"
+  },
+  {
+    "title": "开票申请 · 开发与测试",
+    "module": "支付&交易",
+    "resource": "EInvoice",
+    "pages": [
+      {
+        "path": "/clob/V1/EInvoice",
+        "view": "electronic-invoice"
+      }
+    ],
+    "id": "guide-einvoice-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/einvoice-dev.md"
+  },
+  {
+    "title": "开票授权 · 配置开票授权",
+    "module": "支付&交易",
+    "resource": "EInvoiceProviderConnection",
+    "pages": [
+      {
+        "path": "/clob/V1/EInvoiceProviderConnection",
+        "view": "electronic-invoice-provider-connection"
+      }
+    ],
+    "id": "guide-einvoice-provider-connection-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/einvoice-provider-connection-user.md"
+  },
+  {
+    "title": "开票授权 · 开发与测试",
+    "module": "支付&交易",
+    "resource": "EInvoiceProviderConnection",
+    "pages": [
+      {
+        "path": "/clob/V1/EInvoiceProviderConnection",
+        "view": "electronic-invoice-provider-connection"
+      }
+    ],
+    "id": "guide-einvoice-provider-connection-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/einvoice-provider-connection-dev.md"
+  },
+  {
+    "title": "邮件中转路由 · 设置邮件中转",
+    "module": "应用&接入",
+    "resource": "EmailRelayRoute",
+    "pages": [
+      {
+        "path": "/clob/V1/EmailRelayRoute",
+        "view": "email-relay-route"
+      }
+    ],
+    "id": "guide-email-relay-route-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/email-relay-route-user.md"
+  },
+  {
+    "title": "邮件中转路由 · 开发与测试",
+    "module": "应用&接入",
+    "resource": "EmailRelayRoute",
+    "pages": [
+      {
+        "path": "/clob/V1/EmailRelayRoute",
+        "view": "email-relay-route"
+      }
+    ],
+    "id": "guide-email-relay-route-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/email-relay-route-dev.md"
+  },
+  {
+    "title": "文件资源库 · 管理文件资源",
+    "module": "内容&资源",
+    "resource": "FileRes",
+    "pages": [
+      {
+        "path": "/clob/V1/FileRes",
+        "view": "file-res"
+      }
+    ],
+    "id": "guide-file-res-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/file-res-user.md"
+  },
+  {
+    "title": "文件资源库 · 开发与测试",
+    "module": "内容&资源",
+    "resource": "FileRes",
+    "pages": [
+      {
+        "path": "/clob/V1/FileRes",
+        "view": "file-res"
+      }
+    ],
+    "id": "guide-file-res-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/file-res-dev.md"
+  },
+  {
+    "title": "资金账户 · 核对资金账户",
+    "module": "支付&交易",
+    "resource": "FundAccount",
+    "pages": [
+      {
+        "path": "/clob/V1/FundAccount",
+        "view": "fund-account"
+      }
+    ],
+    "id": "guide-fund-account-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/fund-account-user.md"
+  },
+  {
+    "title": "资金账户 · 开发与测试",
+    "module": "支付&交易",
+    "resource": "FundAccount",
+    "pages": [
+      {
+        "path": "/clob/V1/FundAccount",
+        "view": "fund-account"
+      }
+    ],
+    "id": "guide-fund-account-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/fund-account-dev.md"
+  },
+  {
+    "title": "资金账户日志 · 追溯账户变动",
+    "module": "支付&交易",
+    "resource": "FundAccountLog",
+    "pages": [
+      {
+        "path": "/clob/V1/FundAccountLog",
+        "view": "fund-account-log"
+      }
+    ],
+    "id": "guide-fund-account-log-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/fund-account-log-user.md"
+  },
+  {
+    "title": "资金账户日志 · 开发与测试",
+    "module": "支付&交易",
+    "resource": "FundAccountLog",
+    "pages": [
+      {
+        "path": "/clob/V1/FundAccountLog",
+        "view": "fund-account-log"
+      }
+    ],
+    "id": "guide-fund-account-log-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/fund-account-log-dev.md"
+  },
+  {
+    "title": "资金兑换规则 · 维护兑换规则",
+    "module": "支付&交易",
+    "resource": "FundExchangeRule",
+    "pages": [
+      {
+        "path": "/clob/V1/FundExchangeRule",
+        "view": "fund-exchange-rule"
+      }
+    ],
+    "id": "guide-fund-exchange-rule-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/fund-exchange-rule-user.md"
+  },
+  {
+    "title": "资金兑换规则 · 开发与测试",
+    "module": "支付&交易",
+    "resource": "FundExchangeRule",
+    "pages": [
+      {
+        "path": "/clob/V1/FundExchangeRule",
+        "view": "fund-exchange-rule"
+      }
+    ],
+    "id": "guide-fund-exchange-rule-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/fund-exchange-rule-dev.md"
+  },
+  {
+    "title": "全局组织与用户选择器 · 设置全局组织选择",
+    "module": "开发&工具",
+    "resource": "GlobalOrgSelectorSetting",
+    "pages": [
+      {
+        "path": "/clob/V1/GlobalOrgSelectorSetting",
+        "view": "global-org-selector-setting"
+      }
+    ],
+    "id": "guide-global-org-selector-setting-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/global-org-selector-setting-user.md"
+  },
+  {
+    "title": "全局组织与用户选择器 · 开发与测试",
+    "module": "开发&工具",
+    "resource": "GlobalOrgSelectorSetting",
+    "pages": [
+      {
+        "path": "/clob/V1/GlobalOrgSelectorSetting",
+        "view": "global-org-selector-setting"
+      }
+    ],
+    "id": "guide-global-org-selector-setting-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/global-org-selector-setting-dev.md"
+  },
+  {
+    "title": "国际化资源 · 维护多语言资源",
+    "module": "开发&工具",
+    "resource": "I18nRes",
+    "pages": [
+      {
+        "path": "/clob/V1/I18nRes",
+        "view": "i18n-res"
+      }
+    ],
+    "id": "guide-i18n-res-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/i18n-res-user.md"
+  },
+  {
+    "title": "国际化资源 · 开发与测试",
+    "module": "开发&工具",
+    "resource": "I18nRes",
+    "pages": [
+      {
+        "path": "/clob/V1/I18nRes",
+        "view": "i18n-res"
+      }
+    ],
+    "id": "guide-i18n-res-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/i18n-res-dev.md"
+  },
+  {
+    "title": "导入导出模板 · 配置导入导出",
+    "module": "开发&工具",
+    "resource": "ImportExportTemplate",
+    "pages": [
+      {
+        "path": "/clob/V1/ImportExportTemplate",
+        "view": "import-export-template"
+      }
+    ],
+    "id": "guide-import-export-template-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/import-export-template-user.md"
+  },
+  {
+    "title": "导入导出模板 · 开发与测试",
+    "module": "开发&工具",
+    "resource": "ImportExportTemplate",
+    "pages": [
+      {
+        "path": "/clob/V1/ImportExportTemplate",
+        "view": "import-export-template"
+      }
+    ],
+    "id": "guide-import-export-template-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/import-export-template-dev.md"
+  },
+  {
+    "title": "收件箱 · 处理收件箱",
+    "module": "应用&接入",
+    "resource": "Inbox",
+    "pages": [
+      {
+        "path": "/clob/V1/Inbox",
+        "view": "inbox"
+      }
+    ],
+    "id": "guide-inbox-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/inbox-user.md"
+  },
+  {
+    "title": "收件箱 · 开发与测试",
+    "module": "应用&接入",
+    "resource": "Inbox",
+    "pages": [
+      {
+        "path": "/clob/V1/Inbox",
+        "view": "inbox"
+      }
+    ],
+    "id": "guide-inbox-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/inbox-dev.md"
+  },
+  {
+    "title": "岗位管理 · 设置岗位",
+    "module": "基础&设置",
+    "resource": "JobPost",
+    "pages": [
+      {
+        "path": "/clob/V1/JobPost",
+        "view": "job-post"
+      }
+    ],
+    "id": "guide-job-post-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/job-post-user.md"
+  },
+  {
+    "title": "岗位管理 · 开发与测试",
+    "module": "基础&设置",
+    "resource": "JobPost",
+    "pages": [
+      {
+        "path": "/clob/V1/JobPost",
+        "view": "job-post"
+      }
+    ],
+    "id": "guide-job-post-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/job-post-dev.md"
+  },
+  {
+    "title": "法律主体 · 维护法律主体",
+    "module": "客户&伙伴",
+    "resource": "LegalSubject",
+    "pages": [
+      {
+        "path": "/clob/V1/LegalSubject",
+        "view": "legal-subject"
+      }
+    ],
+    "id": "guide-legal-subject-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/legal-subject-user.md"
+  },
+  {
+    "title": "法律主体 · 开发与测试",
+    "module": "客户&伙伴",
+    "resource": "LegalSubject",
+    "pages": [
+      {
+        "path": "/clob/V1/LegalSubject",
+        "view": "legal-subject"
+      }
+    ],
+    "id": "guide-legal-subject-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/legal-subject-dev.md"
+  },
+  {
+    "title": "会员用户管理 · 管理会员",
+    "module": "客户&伙伴",
+    "resource": "MemberUser",
+    "pages": [
+      {
+        "path": "/clob/V1/MemberUser",
+        "view": "member-user"
+      }
+    ],
+    "id": "guide-member-user-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/member-user-user.md"
+  },
+  {
+    "title": "会员用户管理 · 开发与测试",
+    "module": "客户&伙伴",
+    "resource": "MemberUser",
+    "pages": [
+      {
+        "path": "/clob/V1/MemberUser",
+        "view": "member-user"
+      }
+    ],
+    "id": "guide-member-user-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/member-user-dev.md"
+  },
+  {
+    "title": "菜单管理 · 维护菜单入口",
+    "module": "用户&权限",
+    "resource": "Menu",
+    "pages": [
+      {
+        "path": "/clob/V1/Menu",
+        "view": "menu"
+      }
+    ],
+    "id": "guide-menu-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/menu-user.md"
+  },
+  {
+    "title": "菜单管理 · 开发与测试",
+    "module": "用户&权限",
+    "resource": "Menu",
+    "pages": [
+      {
+        "path": "/clob/V1/Menu",
+        "view": "menu"
+      }
+    ],
+    "id": "guide-menu-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/menu-dev.md"
+  },
+  {
+    "title": "我的消息 · 查看个人消息",
+    "module": "个人&中心",
+    "resource": "MyMessages",
+    "pages": [
+      {
+        "path": "/clob/V1/MyMessages",
+        "view": "my-messages"
+      }
+    ],
+    "id": "guide-my-messages-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/my-messages-user.md"
+  },
+  {
+    "title": "我的消息 · 开发与测试",
+    "module": "个人&中心",
+    "resource": "MyMessages",
+    "pages": [
+      {
+        "path": "/clob/V1/MyMessages",
+        "view": "my-messages"
+      }
+    ],
+    "id": "guide-my-messages-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/my-messages-dev.md"
+  },
+  {
+    "title": "我提交的工单 · 跟踪提交的工单",
+    "module": "个人&中心",
+    "resource": "MyTickets",
+    "pages": [
+      {
+        "path": "/clob/V1/MyTickets",
+        "view": "my-tickets"
+      }
+    ],
+    "id": "guide-my-tickets-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/my-tickets-user.md"
+  },
+  {
+    "title": "我提交的工单 · 开发与测试",
+    "module": "个人&中心",
+    "resource": "MyTickets",
+    "pages": [
+      {
+        "path": "/clob/V1/MyTickets",
+        "view": "my-tickets"
+      }
+    ],
+    "id": "guide-my-tickets-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/my-tickets-dev.md"
+  },
+  {
+    "title": "待我处理的工单 · 办理分配的工单",
+    "module": "个人&中心",
+    "resource": "MyHandlingTickets",
+    "pages": [
+      {
+        "path": "/clob/V1/MyHandlingTickets",
+        "view": "my-handling-tickets"
+      }
+    ],
+    "id": "guide-my-handling-tickets-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/my-handling-tickets-user.md"
+  },
+  {
+    "title": "待我处理的工单 · 开发与测试",
+    "module": "个人&中心",
+    "resource": "MyHandlingTickets",
+    "pages": [
+      {
+        "path": "/clob/V1/MyHandlingTickets",
+        "view": "my-handling-tickets"
+      }
+    ],
+    "id": "guide-my-handling-tickets-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/my-handling-tickets-dev.md"
+  },
+  {
+    "title": "我的设置 · 维护个人偏好",
+    "module": "个人&中心",
+    "resource": "MySetting",
+    "pages": [
+      {
+        "path": "/clob/V1/MySetting",
+        "view": "my-setting"
+      }
+    ],
+    "id": "guide-my-setting-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/my-setting-user.md"
+  },
+  {
+    "title": "我的设置 · 开发与测试",
+    "module": "个人&中心",
+    "resource": "MySetting",
+    "pages": [
+      {
+        "path": "/clob/V1/MySetting",
+        "view": "my-setting"
+      }
+    ],
+    "id": "guide-my-setting-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/my-setting-dev.md"
+  },
+  {
+    "title": "我的流程 · 跟踪个人流程",
+    "module": "工作流",
+    "resource": "MyWorkflow",
+    "pages": [
+      {
+        "path": "/clob/V1/MyWorkflow",
+        "view": "my-workflow"
+      }
+    ],
+    "id": "guide-my-workflow-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/my-workflow-user.md"
+  },
+  {
+    "title": "我的流程 · 开发与测试",
+    "module": "工作流",
+    "resource": "MyWorkflow",
+    "pages": [
+      {
+        "path": "/clob/V1/MyWorkflow",
+        "view": "my-workflow"
+      }
+    ],
+    "id": "guide-my-workflow-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/my-workflow-dev.md"
+  },
+  {
+    "title": "国家地区 · 维护国家地区",
+    "module": "开发&工具",
+    "resource": "Nation",
+    "pages": [
+      {
+        "path": "/clob/V1/Nation",
+        "view": "nation"
+      }
+    ],
+    "id": "guide-nation-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/nation-user.md"
+  },
+  {
+    "title": "国家地区 · 开发与测试",
+    "module": "开发&工具",
+    "resource": "Nation",
+    "pages": [
+      {
+        "path": "/clob/V1/Nation",
+        "view": "nation"
+      }
+    ],
+    "id": "guide-nation-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/nation-dev.md"
+  },
+  {
+    "title": "通知公告 · 准备通知公告",
+    "module": "内容&资源",
+    "resource": "Notice",
+    "pages": [
+      {
+        "path": "/clob/V1/Notice",
+        "view": "notice"
+      }
+    ],
+    "id": "guide-notice-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/notice-user.md"
+  },
+  {
+    "title": "通知公告 · 开发与测试",
+    "module": "内容&资源",
+    "resource": "Notice",
+    "pages": [
+      {
+        "path": "/clob/V1/Notice",
+        "view": "notice"
+      }
+    ],
+    "id": "guide-notice-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/notice-dev.md"
+  },
+  {
+    "title": "通知处理日志 · 排查通知处理",
+    "module": "运维&审计",
+    "resource": "NoticeProcessLog",
+    "pages": [
+      {
+        "path": "/clob/V1/NoticeProcessLog",
+        "view": "notice-process-log"
+      }
+    ],
+    "id": "guide-notice-process-log-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/notice-process-log-user.md"
+  },
+  {
+    "title": "通知处理日志 · 开发与测试",
+    "module": "运维&审计",
+    "resource": "NoticeProcessLog",
+    "pages": [
+      {
+        "path": "/clob/V1/NoticeProcessLog",
+        "view": "notice-process-log"
+      }
+    ],
+    "id": "guide-notice-process-log-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/notice-process-log-dev.md"
+  },
+  {
+    "title": "通知投递 · 核验通知投递",
+    "module": "运维&审计",
+    "resource": "NotificationAudit",
+    "pages": [
+      {
+        "path": "/clob/V1/NotificationAudit",
+        "view": "notification-audit"
+      }
+    ],
+    "id": "guide-notification-audit-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/notification-audit-user.md"
+  },
+  {
+    "title": "通知投递 · 开发与测试",
+    "module": "运维&审计",
+    "resource": "NotificationAudit",
+    "pages": [
+      {
+        "path": "/clob/V1/NotificationAudit",
+        "view": "notification-audit"
+      }
+    ],
+    "id": "guide-notification-audit-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/notification-audit-dev.md"
+  },
+  {
+    "title": "在线代码生成 · 预览代码生成",
+    "module": "开发&工具",
+    "resource": "OnlineCodeGen",
+    "pages": [
+      {
+        "path": "/clob/V1/OnlineCodeGen",
+        "view": "online-code-gen"
+      }
+    ],
+    "id": "guide-online-code-gen-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/online-code-gen-user.md"
+  },
+  {
+    "title": "在线代码生成 · 开发与测试",
+    "module": "开发&工具",
+    "resource": "OnlineCodeGen",
+    "pages": [
+      {
+        "path": "/clob/V1/OnlineCodeGen",
+        "view": "online-code-gen"
+      }
+    ],
+    "id": "guide-online-code-gen-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/online-code-gen-dev.md"
+  },
+  {
+    "title": "开通区域 · 设置开通区域",
+    "module": "基础&设置",
+    "resource": "OpenArea",
+    "pages": [
+      {
+        "path": "/clob/V1/OpenArea",
+        "view": "open-area"
+      }
+    ],
+    "id": "guide-open-area-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/open-area-user.md"
+  },
+  {
+    "title": "开通区域 · 开发与测试",
+    "module": "基础&设置",
+    "resource": "OpenArea",
+    "pages": [
+      {
+        "path": "/clob/V1/OpenArea",
+        "view": "open-area"
+      }
+    ],
+    "id": "guide-open-area-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/open-area-dev.md"
+  },
+  {
+    "title": "组织管理 · 调整组织树",
+    "module": "用户&权限",
+    "resource": "Org",
+    "pages": [
+      {
+        "path": "/clob/V1/Org",
+        "view": "org"
+      }
+    ],
+    "id": "guide-org-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/org-user.md"
+  },
+  {
+    "title": "组织管理 · 开发与测试",
+    "module": "用户&权限",
+    "resource": "Org",
+    "pages": [
+      {
+        "path": "/clob/V1/Org",
+        "view": "org"
+      }
+    ],
+    "id": "guide-org-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/org-dev.md"
+  },
+  {
+    "title": "组织与用户 · 维护组织成员",
+    "module": "用户&权限",
+    "resource": "OrgUser",
+    "pages": [
+      {
+        "path": "/clob/V1/OrgUser",
+        "view": "org-user"
+      }
+    ],
+    "id": "guide-org-user-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/org-user-user.md"
+  },
+  {
+    "title": "组织与用户 · 开发与测试",
+    "module": "用户&权限",
+    "resource": "OrgUser",
+    "pages": [
+      {
+        "path": "/clob/V1/OrgUser",
+        "view": "org-user"
+      }
+    ],
+    "id": "guide-org-user-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/org-user-dev.md"
+  },
+  {
+    "title": "支付渠道 · 配置支付渠道",
+    "module": "支付&交易",
+    "resource": "PayChannel",
+    "pages": [
+      {
+        "path": "/clob/V1/PayChannel",
+        "view": "pay-channel"
+      }
+    ],
+    "id": "guide-pay-channel-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/pay-channel-user.md"
+  },
+  {
+    "title": "支付渠道 · 开发与测试",
+    "module": "支付&交易",
+    "resource": "PayChannel",
+    "pages": [
+      {
+        "path": "/clob/V1/PayChannel",
+        "view": "pay-channel"
+      }
+    ],
+    "id": "guide-pay-channel-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/pay-channel-dev.md"
+  },
+  {
+    "title": "支付模拟工作台 · 模拟交易",
+    "module": "开发&工具",
+    "resource": "PaymentSimulationWorkbench",
+    "pages": [
+      {
+        "path": "/clob/V1/PaymentSimulationWorkbench",
+        "view": "payment-simulation-workbench"
+      }
+    ],
+    "id": "guide-payment-simulation-workbench-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/payment-simulation-workbench-user.md"
+  },
+  {
+    "title": "支付模拟工作台 · 开发与测试",
+    "module": "开发&工具",
+    "resource": "PaymentSimulationWorkbench",
+    "pages": [
+      {
+        "path": "/clob/V1/PaymentSimulationWorkbench",
+        "view": "payment-simulation-workbench"
+      }
+    ],
+    "id": "guide-payment-simulation-workbench-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/payment-simulation-workbench-dev.md"
+  },
+  {
+    "title": "支付订单 · 查询支付订单",
+    "module": "支付&交易",
+    "resource": "PayOrder",
+    "pages": [
+      {
+        "path": "/clob/V1/PayOrder",
+        "view": "pay-order"
+      }
+    ],
+    "id": "guide-pay-order-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/pay-order-user.md"
+  },
+  {
+    "title": "支付订单 · 开发与测试",
+    "module": "支付&交易",
+    "resource": "PayOrder",
+    "pages": [
+      {
+        "path": "/clob/V1/PayOrder",
+        "view": "pay-order"
+      }
+    ],
+    "id": "guide-pay-order-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/pay-order-dev.md"
+  },
+  {
+    "title": "平台领域 · 划分平台领域",
+    "module": "基础&设置",
+    "resource": "PlatformDomain",
+    "pages": [
+      {
+        "path": "/clob/V1/PlatformDomain",
+        "view": "platform-domain"
+      }
+    ],
+    "id": "guide-platform-domain-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/platform-domain-user.md"
+  },
+  {
+    "title": "平台领域 · 开发与测试",
+    "module": "基础&设置",
+    "resource": "PlatformDomain",
+    "pages": [
+      {
+        "path": "/clob/V1/PlatformDomain",
+        "view": "platform-domain"
+      }
+    ],
+    "id": "guide-platform-domain-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/platform-domain-dev.md"
+  },
+  {
+    "title": "权限项定义 · 定义和排查权限项",
+    "module": "用户&权限",
+    "resource": "RbacPermissionItem",
+    "pages": [
+      {
+        "path": "/clob/V1/RbacPermissionItem",
+        "view": "rbac-permission-item"
+      }
+    ],
+    "id": "guide-rbac-permission-item-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/rbac-permission-item-user.md"
+  },
+  {
+    "title": "权限项定义 · 开发与测试",
+    "module": "用户&权限",
+    "resource": "RbacPermissionItem",
+    "pages": [
+      {
+        "path": "/clob/V1/RbacPermissionItem",
+        "view": "rbac-permission-item"
+      }
+    ],
+    "id": "guide-rbac-permission-item-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/rbac-permission-item-dev.md"
+  },
+  {
+    "title": "邀请链接 · 管理邀请注册",
+    "module": "用户&权限",
+    "resource": "InvitationLink",
+    "pages": [
+      {
+        "path": "/clob/V1/InvitationLink",
+        "view": "invitation-link"
+      }
+    ],
+    "id": "guide-invitation-link-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/invitation-link-user.md"
+  },
+  {
+    "title": "邀请链接 · 开发与测试",
+    "module": "用户&权限",
+    "resource": "InvitationLink",
+    "pages": [
+      {
+        "path": "/clob/V1/InvitationLink",
+        "view": "invitation-link"
+      }
+    ],
+    "id": "guide-invitation-link-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/invitation-link-dev.md"
+  },
+  {
+    "title": "机器人通知群 · 配置机器人通知群",
+    "module": "基础&设置",
+    "resource": "RobotNotifyGroup",
+    "pages": [
+      {
+        "path": "/clob/V1/RobotNotifyGroup",
+        "view": "robot-notify-group"
+      }
+    ],
+    "id": "guide-robot-notify-group-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/robot-notify-group-user.md"
+  },
+  {
+    "title": "机器人通知群 · 开发与测试",
+    "module": "基础&设置",
+    "resource": "RobotNotifyGroup",
+    "pages": [
+      {
+        "path": "/clob/V1/RobotNotifyGroup",
+        "view": "robot-notify-group"
+      }
+    ],
+    "id": "guide-robot-notify-group-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/robot-notify-group-dev.md"
+  },
+  {
+    "title": "角色管理 · 配置角色与授权",
+    "module": "用户&权限",
+    "resource": "Role",
+    "pages": [
+      {
+        "path": "/clob/V1/Role",
+        "view": "role"
+      }
+    ],
+    "id": "guide-role-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/role-user.md"
+  },
+  {
+    "title": "角色管理 · 开发与测试",
+    "module": "用户&权限",
+    "resource": "Role",
+    "pages": [
+      {
+        "path": "/clob/V1/Role",
+        "view": "role"
+      }
+    ],
+    "id": "guide-role-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/role-dev.md"
+  },
+  {
+    "title": "动态表单测试 · 检查动态表单",
+    "module": "开发&工具",
+    "resource": "RuntimeSchemaFormDemo",
+    "pages": [],
+    "id": "guide-runtime-schema-form-demo-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/runtime-schema-form-demo-user.md"
+  },
+  {
+    "title": "动态表单测试 · 开发与测试",
+    "module": "开发&工具",
+    "resource": "RuntimeSchemaFormDemo",
+    "pages": [],
+    "id": "guide-runtime-schema-form-demo-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/runtime-schema-form-demo-dev.md"
+  },
+  {
+    "title": "定时任务日志 · 定位任务执行问题",
+    "module": "运维&审计",
+    "resource": "ScheduledLog",
+    "pages": [
+      {
+        "path": "/clob/V1/ScheduledLog",
+        "view": "scheduled-log"
+      }
+    ],
+    "id": "guide-scheduled-log-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/scheduled-log-user.md"
+  },
+  {
+    "title": "定时任务日志 · 开发与测试",
+    "module": "运维&审计",
+    "resource": "ScheduledLog",
+    "pages": [
+      {
+        "path": "/clob/V1/ScheduledLog",
+        "view": "scheduled-log"
+      }
+    ],
+    "id": "guide-scheduled-log-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/scheduled-log-dev.md"
+  },
+  {
+    "title": "定时任务 · 设置定时任务",
+    "module": "运维&审计",
+    "resource": "ScheduledTask",
+    "pages": [
+      {
+        "path": "/clob/V1/ScheduledTask",
+        "view": "scheduled-task"
+      }
+    ],
+    "id": "guide-scheduled-task-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/scheduled-task-user.md"
+  },
+  {
+    "title": "定时任务 · 开发与测试",
+    "module": "运维&审计",
+    "resource": "ScheduledTask",
+    "pages": [
+      {
+        "path": "/clob/V1/ScheduledTask",
+        "view": "scheduled-task"
+      }
+    ],
+    "id": "guide-scheduled-task-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/scheduled-task-dev.md"
+  },
+  {
+    "title": "服务插件 · 查看服务插件能力",
+    "module": "开发&工具",
+    "resource": "ServicePlugin",
+    "pages": [
+      {
+        "path": "/clob/V1/ServicePlugin",
+        "view": "service-plugin"
+      }
+    ],
+    "id": "guide-service-plugin-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/service-plugin-user.md"
+  },
+  {
+    "title": "服务插件 · 开发与测试",
+    "module": "开发&工具",
+    "resource": "ServicePlugin",
+    "pages": [
+      {
+        "path": "/clob/V1/ServicePlugin",
+        "view": "service-plugin"
+      }
+    ],
+    "id": "guide-service-plugin-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/service-plugin-dev.md"
+  },
+  {
+    "title": "服务插件设置 · 配置供应商",
+    "module": "开发&工具",
+    "resource": "ServicePluginSetting",
+    "pages": [
+      {
+        "path": "/clob/V1/ServicePluginSetting",
+        "view": "service-plugin-setting"
+      }
+    ],
+    "id": "guide-service-plugin-setting-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/service-plugin-setting-user.md"
+  },
+  {
+    "title": "服务插件设置 · 开发与测试",
+    "module": "开发&工具",
+    "resource": "ServicePluginSetting",
+    "pages": [
+      {
+        "path": "/clob/V1/ServicePluginSetting",
+        "view": "service-plugin-setting"
+      }
+    ],
+    "id": "guide-service-plugin-setting-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/service-plugin-setting-dev.md"
+  },
+  {
+    "title": "系统设置 · 修改系统设置",
+    "module": "基础&设置",
+    "resource": "Setting",
+    "pages": [
+      {
+        "path": "/clob/V1/Setting",
+        "view": "setting"
+      }
+    ],
+    "id": "guide-setting-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/setting-user.md"
+  },
+  {
+    "title": "系统设置 · 开发与测试",
+    "module": "基础&设置",
+    "resource": "Setting",
+    "pages": [
+      {
+        "path": "/clob/V1/Setting",
+        "view": "setting"
+      }
+    ],
+    "id": "guide-setting-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/setting-dev.md"
+  },
+  {
+    "title": "租户系统设置 · 维护租户配置",
+    "module": "租户&域名",
+    "resource": "SettingForTenant",
+    "pages": [
+      {
+        "path": "/clob/V1/SettingForTenant",
+        "view": "setting-for-tenant"
+      }
+    ],
+    "id": "guide-setting-for-tenant-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/setting-for-tenant-user.md"
+  },
+  {
+    "title": "租户系统设置 · 开发与测试",
+    "module": "租户&域名",
+    "resource": "SettingForTenant",
+    "pages": [
+      {
+        "path": "/clob/V1/SettingForTenant",
+        "view": "setting-for-tenant"
+      }
+    ],
+    "id": "guide-setting-for-tenant-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/setting-for-tenant-dev.md"
+  },
+  {
+    "title": "设置历史数据 · 追踪配置变化",
+    "module": "开发&工具",
+    "resource": "SettingHistoryData",
+    "pages": [
+      {
+        "path": "/clob/V1/SettingHistoryData",
+        "view": "setting-history-data"
+      }
+    ],
+    "id": "guide-setting-history-data-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/setting-history-data-user.md"
+  },
+  {
+    "title": "设置历史数据 · 开发与测试",
+    "module": "开发&工具",
+    "resource": "SettingHistoryData",
+    "pages": [
+      {
+        "path": "/clob/V1/SettingHistoryData",
+        "view": "setting-history-data"
+      }
+    ],
+    "id": "guide-setting-history-data-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/setting-history-data-dev.md"
+  },
+  {
+    "title": "结算单 · 核对结算单",
+    "module": "支付&交易",
+    "resource": "SettlementOrder",
+    "pages": [
+      {
+        "path": "/clob/V1/SettlementOrder",
+        "view": "settlement-order"
+      }
+    ],
+    "id": "guide-settlement-order-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/settlement-order-user.md"
+  },
+  {
+    "title": "结算单 · 开发与测试",
+    "module": "支付&交易",
+    "resource": "SettlementOrder",
+    "pages": [
+      {
+        "path": "/clob/V1/SettlementOrder",
+        "view": "settlement-order"
+      }
+    ],
+    "id": "guide-settlement-order-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/settlement-order-dev.md"
+  },
+  {
+    "title": "简单接口 · 配置简单接口",
+    "module": "开发&工具",
+    "resource": "SimpleApi",
+    "pages": [
+      {
+        "path": "/clob/V1/SimpleApi",
+        "view": "simple-api"
+      }
+    ],
+    "id": "guide-simple-api-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/simple-api-user.md"
+  },
+  {
+    "title": "简单接口 · 开发与测试",
+    "module": "开发&工具",
+    "resource": "SimpleApi",
+    "pages": [
+      {
+        "path": "/clob/V1/SimpleApi",
+        "view": "simple-api"
+      }
+    ],
+    "id": "guide-simple-api-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/simple-api-dev.md"
+  },
+  {
+    "title": "简单表单 · 配置简单表单",
+    "module": "开发&工具",
+    "resource": "SimpleForm",
+    "pages": [
+      {
+        "path": "/clob/V1/SimpleForm",
+        "view": "simple-form"
+      }
+    ],
+    "id": "guide-simple-form-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/simple-form-user.md"
+  },
+  {
+    "title": "简单表单 · 开发与测试",
+    "module": "开发&工具",
+    "resource": "SimpleForm",
+    "pages": [
+      {
+        "path": "/clob/V1/SimpleForm",
+        "view": "simple-form"
+      }
+    ],
+    "id": "guide-simple-form-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/simple-form-dev.md"
+  },
+  {
+    "title": "简单页面 · 组合业务页面",
+    "module": "开发&工具",
+    "resource": "SimplePage",
+    "pages": [
+      {
+        "path": "/clob/V1/SimplePage",
+        "view": "simple-page"
+      }
+    ],
+    "id": "guide-simple-page-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/simple-page-user.md"
+  },
+  {
+    "title": "简单页面 · 开发与测试",
+    "module": "开发&工具",
+    "resource": "SimplePage",
+    "pages": [
+      {
+        "path": "/clob/V1/SimplePage",
+        "view": "simple-page"
+      }
+    ],
+    "id": "guide-simple-page-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/simple-page-dev.md"
+  },
+  {
+    "title": "社交用户 · 排查社交账号绑定",
+    "module": "用户&权限",
+    "resource": "SocialUser",
+    "pages": [
+      {
+        "path": "/clob/V1/SocialUser",
+        "view": "social-user"
+      }
+    ],
+    "id": "guide-social-user-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/social-user-user.md"
+  },
+  {
+    "title": "社交用户 · 开发与测试",
+    "module": "用户&权限",
+    "resource": "SocialUser",
+    "pages": [
+      {
+        "path": "/clob/V1/SocialUser",
+        "view": "social-user"
+      }
+    ],
+    "id": "guide-social-user-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/social-user-dev.md"
+  },
+  {
+    "title": "供应伙伴 · 维护供应伙伴",
+    "module": "客户&伙伴",
+    "resource": "SupplierPartner",
+    "pages": [
+      {
+        "path": "/clob/V1/SupplierPartner",
+        "view": "supplier-partner"
+      }
+    ],
+    "id": "guide-supplier-partner-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/supplier-partner-user.md"
+  },
+  {
+    "title": "供应伙伴 · 开发与测试",
+    "module": "客户&伙伴",
+    "resource": "SupplierPartner",
+    "pages": [
+      {
+        "path": "/clob/V1/SupplierPartner",
+        "view": "supplier-partner"
+      }
+    ],
+    "id": "guide-supplier-partner-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/supplier-partner-dev.md"
+  },
+  {
+    "title": "支持邮箱受理规则 · 配置支持邮箱",
+    "module": "应用&接入",
+    "resource": "SupportMailboxSetting",
+    "pages": [
+      {
+        "path": "/clob/V1/SupportMailboxSetting",
+        "view": "support-mailbox-setting"
+      }
+    ],
+    "id": "guide-support-mailbox-setting-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/support-mailbox-setting-user.md"
+  },
+  {
+    "title": "支持邮箱受理规则 · 开发与测试",
+    "module": "应用&接入",
+    "resource": "SupportMailboxSetting",
+    "pages": [
+      {
+        "path": "/clob/V1/SupportMailboxSetting",
+        "view": "support-mailbox-setting"
+      }
+    ],
+    "id": "guide-support-mailbox-setting-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/support-mailbox-setting-dev.md"
+  },
+  {
+    "title": "租户管理 · 建立租户及边界",
+    "module": "租户&域名",
+    "resource": "Tenant",
+    "pages": [
+      {
+        "path": "/clob/V1/Tenant",
+        "view": "tenant"
+      }
+    ],
+    "id": "guide-tenant-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/tenant-user.md"
+  },
+  {
+    "title": "租户管理 · 开发与测试",
+    "module": "租户&域名",
+    "resource": "Tenant",
+    "pages": [
+      {
+        "path": "/clob/V1/Tenant",
+        "view": "tenant"
+      }
+    ],
+    "id": "guide-tenant-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/tenant-dev.md"
+  },
+  {
+    "title": "租户自定义菜单 · 配置租户菜单",
+    "module": "租户&域名",
+    "resource": "TenantCustomMenu",
+    "pages": [
+      {
+        "path": "/clob/V1/TenantCustomMenu",
+        "view": "tenant-custom-menu"
+      }
+    ],
+    "id": "guide-tenant-custom-menu-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/tenant-custom-menu-user.md"
+  },
+  {
+    "title": "租户自定义菜单 · 开发与测试",
+    "module": "租户&域名",
+    "resource": "TenantCustomMenu",
+    "pages": [
+      {
+        "path": "/clob/V1/TenantCustomMenu",
+        "view": "tenant-custom-menu"
+      }
+    ],
+    "id": "guide-tenant-custom-menu-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/tenant-custom-menu-dev.md"
+  },
+  {
+    "title": "租户插件设置 · 设置租户插件",
+    "module": "租户&域名",
+    "resource": "TenantPluginSetting",
+    "pages": [
+      {
+        "path": "/clob/V1/TenantPluginSetting",
+        "view": "tenant-plugin-setting"
+      }
+    ],
+    "id": "guide-tenant-plugin-setting-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/tenant-plugin-setting-user.md"
+  },
+  {
+    "title": "租户插件设置 · 开发与测试",
+    "module": "租户&域名",
+    "resource": "TenantPluginSetting",
+    "pages": [
+      {
+        "path": "/clob/V1/TenantPluginSetting",
+        "view": "tenant-plugin-setting"
+      }
+    ],
+    "id": "guide-tenant-plugin-setting-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/tenant-plugin-setting-dev.md"
+  },
+  {
+    "title": "租户站点 · 配置租户站点",
+    "module": "租户&域名",
+    "resource": "TenantSite",
+    "pages": [
+      {
+        "path": "/clob/V1/TenantSite",
+        "view": "tenant-site"
+      }
+    ],
+    "id": "guide-tenant-site-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/tenant-site-user.md"
+  },
+  {
+    "title": "租户站点 · 开发与测试",
+    "module": "租户&域名",
+    "resource": "TenantSite",
+    "pages": [
+      {
+        "path": "/clob/V1/TenantSite",
+        "view": "tenant-site"
+      }
+    ],
+    "id": "guide-tenant-site-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/tenant-site-dev.md"
+  },
+  {
+    "title": "客服工单 · 管理客服工单",
+    "module": "客户&伙伴",
+    "resource": "Ticket",
+    "pages": [
+      {
+        "path": "/clob/V1/Ticket",
+        "view": "ticket"
+      }
+    ],
+    "id": "guide-ticket-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/ticket-user.md"
+  },
+  {
+    "title": "客服工单 · 开发与测试",
+    "module": "客户&伙伴",
+    "resource": "Ticket",
+    "pages": [
+      {
+        "path": "/clob/V1/Ticket",
+        "view": "ticket"
+      }
+    ],
+    "id": "guide-ticket-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/ticket-dev.md"
+  },
+  {
+    "title": "工单受理小组 · 配置受理小组",
+    "module": "客户&伙伴",
+    "resource": "TicketQueue",
+    "pages": [
+      {
+        "path": "/clob/V1/TicketQueue",
+        "view": "ticket-queue"
+      }
+    ],
+    "id": "guide-ticket-queue-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/ticket-queue-user.md"
+  },
+  {
+    "title": "工单受理小组 · 开发与测试",
+    "module": "客户&伙伴",
+    "resource": "TicketQueue",
+    "pages": [
+      {
+        "path": "/clob/V1/TicketQueue",
+        "view": "ticket-queue"
+      }
+    ],
+    "id": "guide-ticket-queue-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/ticket-queue-dev.md"
+  },
+  {
+    "title": "流控规则 · 设置流量控制",
+    "module": "运维&审计",
+    "resource": "TrafficControlRule",
+    "pages": [
+      {
+        "path": "/clob/V1/TrafficControlRule",
+        "view": "traffic-control-rule"
+      }
+    ],
+    "id": "guide-traffic-control-rule-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/traffic-control-rule-user.md"
+  },
+  {
+    "title": "流控规则 · 开发与测试",
+    "module": "运维&审计",
+    "resource": "TrafficControlRule",
+    "pages": [
+      {
+        "path": "/clob/V1/TrafficControlRule",
+        "view": "traffic-control-rule"
+      }
+    ],
+    "id": "guide-traffic-control-rule-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/traffic-control-rule-dev.md"
+  },
+  {
+    "title": "界面设置 · 调整界面偏好",
+    "module": "开发&工具",
+    "resource": "UiSetting",
+    "pages": [
+      {
+        "path": "/clob/V1/UiSetting",
+        "view": "ui-setting"
+      }
+    ],
+    "id": "guide-ui-setting-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/ui-setting-user.md"
+  },
+  {
+    "title": "界面设置 · 开发与测试",
+    "module": "开发&工具",
+    "resource": "UiSetting",
+    "pages": [
+      {
+        "path": "/clob/V1/UiSetting",
+        "view": "ui-setting"
+      }
+    ],
+    "id": "guide-ui-setting-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/ui-setting-dev.md"
+  },
+  {
+    "title": "数据脱敏设置 · 配置数据脱敏",
+    "module": "基础&设置",
+    "resource": "DataMaskingSetting",
+    "pages": [
+      {
+        "path": "/clob/V1/DataMaskingSetting",
+        "view": "data-masking-setting"
+      }
+    ],
+    "id": "guide-data-masking-setting-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/data-masking-setting-user.md"
+  },
+  {
+    "title": "数据脱敏设置 · 开发与测试",
+    "module": "基础&设置",
+    "resource": "DataMaskingSetting",
+    "pages": [
+      {
+        "path": "/clob/V1/DataMaskingSetting",
+        "view": "data-masking-setting"
+      }
+    ],
+    "id": "guide-data-masking-setting-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/data-masking-setting-dev.md"
+  },
+  {
+    "title": "访问控制 · 设置访问控制",
+    "module": "运维&审计",
+    "resource": "UrlExAcl",
+    "pages": [
+      {
+        "path": "/clob/V1/UrlExAcl",
+        "view": "url-ex-acl"
+      }
+    ],
+    "id": "guide-url-ex-acl-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/url-ex-acl-user.md"
+  },
+  {
+    "title": "访问控制 · 开发与测试",
+    "module": "运维&审计",
+    "resource": "UrlExAcl",
+    "pages": [
+      {
+        "path": "/clob/V1/UrlExAcl",
+        "view": "url-ex-acl"
+      }
+    ],
+    "id": "guide-url-ex-acl-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/url-ex-acl-dev.md"
+  },
+  {
+    "title": "用户管理 · 创建或调整账号",
+    "module": "用户&权限",
+    "resource": "User",
+    "pages": [
+      {
+        "path": "/clob/V1/User",
+        "view": "user"
+      }
+    ],
+    "id": "guide-user-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/user-user.md"
+  },
+  {
+    "title": "用户管理 · 开发与测试",
+    "module": "用户&权限",
+    "resource": "User",
+    "pages": [
+      {
+        "path": "/clob/V1/User",
+        "view": "user"
+      }
+    ],
+    "id": "guide-user-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/user-dev.md"
+  },
+  {
+    "title": "用户个性化设置 · 维护用户个性化配置",
+    "module": "用户&权限",
+    "resource": "UserPersonalSetting",
+    "pages": [
+      {
+        "path": "/clob/V1/UserPersonalSetting",
+        "view": "user-setting"
+      }
+    ],
+    "id": "guide-user-personal-setting-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/user-personal-setting-user.md"
+  },
+  {
+    "title": "用户个性化设置 · 开发与测试",
+    "module": "用户&权限",
+    "resource": "UserPersonalSetting",
+    "pages": [
+      {
+        "path": "/clob/V1/UserPersonalSetting",
+        "view": "user-setting"
+      }
+    ],
+    "id": "guide-user-personal-setting-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/user-personal-setting-dev.md"
+  },
+  {
+    "title": "流程设计 · 设计业务审批流程",
+    "module": "工作流",
+    "resource": "WorkflowDefinition",
+    "pages": [
+      {
+        "path": "/clob/V1/WorkflowDefinition",
+        "view": "workflow-definition"
+      }
+    ],
+    "id": "guide-workflow-definition-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/workflow-definition-user.md"
+  },
+  {
+    "title": "流程设计 · 开发与测试",
+    "module": "工作流",
+    "resource": "WorkflowDefinition",
+    "pages": [
+      {
+        "path": "/clob/V1/WorkflowDefinition",
+        "view": "workflow-definition"
+      }
+    ],
+    "id": "guide-workflow-definition-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/workflow-definition-dev.md"
+  },
+  {
+    "title": "工作流实例管理 · 排查流程实例",
+    "module": "工作流",
+    "resource": "WorkflowInstance",
+    "pages": [
+      {
+        "path": "/clob/V1/WorkflowInstance",
+        "view": "workflow-instance"
+      }
+    ],
+    "id": "guide-workflow-instance-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/workflow-instance-user.md"
+  },
+  {
+    "title": "工作流实例管理 · 开发与测试",
+    "module": "工作流",
+    "resource": "WorkflowInstance",
+    "pages": [
+      {
+        "path": "/clob/V1/WorkflowInstance",
+        "view": "workflow-instance"
+      }
+    ],
+    "id": "guide-workflow-instance-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/workflow-instance-dev.md"
+  },
+  {
+    "title": "工作流通知路由 · 配置流程通知路由",
+    "module": "工作流",
+    "resource": "WorkflowNotificationRoute",
+    "pages": [
+      {
+        "path": "/clob/V1/WorkflowNotificationRoute",
+        "view": "workflow-notification-route"
+      }
+    ],
+    "id": "guide-workflow-notification-route-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/workflow-notification-route-user.md"
+  },
+  {
+    "title": "工作流通知路由 · 开发与测试",
+    "module": "工作流",
+    "resource": "WorkflowNotificationRoute",
+    "pages": [
+      {
+        "path": "/clob/V1/WorkflowNotificationRoute",
+        "view": "workflow-notification-route"
+      }
+    ],
+    "id": "guide-workflow-notification-route-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/workflow-notification-route-dev.md"
+  },
+  {
+    "title": "流程申请样例 · 验证流程申请示例",
+    "module": "工作流",
+    "resource": "WorkflowRequest",
+    "pages": [
+      {
+        "path": "/clob/V1/WorkflowRequest",
+        "view": "workflow-request"
+      }
+    ],
+    "id": "guide-workflow-request-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/workflow-request-user.md"
+  },
+  {
+    "title": "流程申请样例 · 开发与测试",
+    "module": "工作流",
+    "resource": "WorkflowRequest",
+    "pages": [
+      {
+        "path": "/clob/V1/WorkflowRequest",
+        "view": "workflow-request"
+      }
+    ],
+    "id": "guide-workflow-request-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/workflow-request-dev.md"
+  },
+  {
+    "title": "发起流程 · 发起授权流程",
+    "module": "工作流",
+    "resource": "WorkflowStart",
+    "pages": [
+      {
+        "path": "/clob/V1/WorkflowStart",
+        "view": "workflow-start"
+      }
+    ],
+    "id": "guide-workflow-start-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/workflow-start-user.md"
+  },
+  {
+    "title": "发起流程 · 开发与测试",
+    "module": "工作流",
+    "resource": "WorkflowStart",
+    "pages": [
+      {
+        "path": "/clob/V1/WorkflowStart",
+        "view": "workflow-start"
+      }
+    ],
+    "id": "guide-workflow-start-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/workflow-start-dev.md"
+  },
+  {
+    "title": "AI 助手 · 用助手完成业务任务",
+    "module": "系统基础",
+    "resource": "Assistant",
+    "pages": [],
+    "id": "guide-assistant-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/assistant-user.md"
+  },
+  {
+    "title": "AI 助手 · 开发与测试",
+    "module": "系统基础",
+    "resource": "Assistant",
+    "pages": [],
+    "id": "guide-assistant-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/assistant-dev.md"
+  },
+  {
+    "title": "登录与注册 · 登录与账号恢复",
+    "module": "系统基础",
+    "resource": "Account",
+    "pages": [],
+    "id": "guide-account-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/account-user.md"
+  },
+  {
+    "title": "登录与注册 · 开发与测试",
+    "module": "系统基础",
+    "resource": "Account",
+    "pages": [],
+    "id": "guide-account-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/account-dev.md"
+  },
+  {
+    "title": "首页与个人资料 · 使用首页与个人资料",
+    "module": "系统基础",
+    "resource": "Home",
+    "pages": [],
+    "id": "guide-home-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/home-user.md"
+  },
+  {
+    "title": "首页与个人资料 · 开发与测试",
+    "module": "系统基础",
+    "resource": "Home",
+    "pages": [],
+    "id": "guide-home-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/home-dev.md"
+  },
+  {
+    "title": "文档中心 · 查找系统文档",
+    "module": "系统基础",
+    "resource": "HelpCenter",
+    "pages": [],
+    "id": "guide-help-center-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/help-center-user.md"
+  },
+  {
+    "title": "文档中心 · 开发与测试",
+    "module": "系统基础",
+    "resource": "HelpCenter",
+    "pages": [],
+    "id": "guide-help-center-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/help-center-dev.md"
+  },
+  {
+    "title": "数据权限预览 · 诊断数据权限",
+    "module": "系统基础",
+    "resource": "PermissionPreview",
+    "pages": [],
+    "id": "guide-permission-preview-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/permission-preview-user.md"
+  },
+  {
+    "title": "数据权限预览 · 开发与测试",
+    "module": "系统基础",
+    "resource": "PermissionPreview",
+    "pages": [],
+    "id": "guide-permission-preview-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/permission-preview-dev.md"
+  },
+  {
+    "title": "公共组件示例 · 检查公共组件示例",
+    "module": "系统基础",
+    "resource": "SharedDemo",
+    "pages": [],
+    "id": "guide-shared-demo-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/shared-demo-user.md"
+  },
+  {
+    "title": "公共组件示例 · 开发与测试",
+    "module": "系统基础",
+    "resource": "SharedDemo",
+    "pages": [],
+    "id": "guide-shared-demo-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/shared-demo-dev.md"
   }
 ]

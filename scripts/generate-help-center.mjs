@@ -87,7 +87,7 @@ export function validateCatalog(catalog) {
     for (const page of doc.pages || []) {
       if (
         !/^\/clob\/V1\/[A-Za-z][A-Za-z0-9]*$/.test(page.path || '') ||
-        !/^[a-z]+(?:-[a-z]+)*$/.test(page.view || '')
+        !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(page.view || '')
       ) {
         throw new Error(`帮助文档 ${doc.id} 的关联页面无效`);
       }
@@ -173,6 +173,7 @@ export function generateHelpCenter({ checkOnly = false } = {}) {
       type: doc.type,
       source: doc.source,
       pages: doc.pages || [],
+      ...(doc.resource ? {resource:doc.resource}:{}),
       sha256: createHash('sha256').update(markdown).digest('hex'),
     };
   });
