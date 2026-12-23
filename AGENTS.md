@@ -107,3 +107,7 @@
 - [Page Agent 独立对照试验](scripts/page-agent-pilot/README.md)
 
 - [2026-12-22 子项目统一规范与九包版本](docs/releases/20261222-downstream-standards.md)
+
+## AI 接口工具
+
+[Swagger 全量生成及权限验收](packages/business/oak-base-admin/docs/modules/assistant-dev.md#前端构建全量-swagger-工具) · [逐操作覆盖报告](scripts/agent-swagger.coverage.json)

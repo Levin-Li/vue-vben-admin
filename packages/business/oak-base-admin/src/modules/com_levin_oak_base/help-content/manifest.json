@@ -3048,7 +3048,7 @@
       "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/assistant-user.md",
       "pages": [],
       "resource": "Assistant",
-      "sha256": "ea50a1979d812befa5b0b6281d5ef1d62012342ee61e7ac6836625ec43329ae3"
+      "sha256": "ba6cb826f4f75b8aebc2c51718d373aec0f28b6f340c29c0a07f0ba8e9e954d1"
     },
     {
       "id": "guide-assistant-dev",
@@ -3059,7 +3059,7 @@
       "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/assistant-dev.md",
       "pages": [],
       "resource": "Assistant",
-      "sha256": "e09162563816ac562fdd209993fdbc2a0ac7e401638877bde7027a3cbb082415"
+      "sha256": "19987d26e4391049d7901ca74c7fa2d5a8b643f6db661a3ccaa612676fb08b39"
     },
     {
       "id": "guide-account-user",

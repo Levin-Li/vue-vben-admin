@@ -154,7 +154,7 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
       strict: false,
       parameters: {
         type: 'object' as const,
-        properties: skill.inputSchema.properties,
+        properties: skill.jsonInput?.properties ?? skill.inputSchema.properties,
         required: skill.inputSchema.required,
         // SDK 非严格模式允许可选字段；所有实参仍由登记契约拒绝额外字段。
         additionalProperties: true as const,
@@ -257,7 +257,9 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
               status: 'completed',
               source: approved.write.source,
             });
-            return { verified: connection.redact(verified) };
+            return approved.write.receiptOnly
+              ? { receipt: connection.redact(verified), verified: false }
+              : { verified: connection.redact(verified) };
           }
           const result =
             (page || skill.id.startsWith('records.')) && skill.execute

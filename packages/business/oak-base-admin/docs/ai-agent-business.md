@@ -266,4 +266,4 @@ node scripts/report-agent-skills.mjs skills.json skills.html
 
 ## 构建与使用接口工具
 
-浏览器通过 `swagger_search` 检索当前已授权的工具，按服务下载独立 JSON。请求沿用本地服务、字段投影与作用域，报表和工作流仍由专用工具负责业务校验。普通写入须有明确要求并读回核实，删除及高风险操作保留审批。接口和业务指南分别更新，详见[构建与回归](modules/assistant-dev.md)和[查询及核验](modules/assistant-user.md)。
+通过 `swagger_search` 按业务名称和操作检索 Swagger 工具，按模块下载独立 JSON。用 `swagger_describe` 查看深层输入与响应字段。请求沿用管理端客户端、字段权限与当前范围，最终授权由业务后端核验，报表和工作流仍由专用工具负责业务校验。普通写入须有明确要求并读回核实，删除及高风险操作保留审批。接口和业务指南分别更新，详见[构建与回归](modules/assistant-dev.md)和[查询及核验](modules/assistant-user.md)。

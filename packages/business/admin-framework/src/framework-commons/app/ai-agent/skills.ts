@@ -15,6 +15,8 @@ export interface AgentSkillResult {
 export interface PendingAgentWrite {
   /** 权限变更以本地核验为准，禁止模型自行确认移除或重述为未执行。 */
   confirmRemoval?: () => Promise<boolean>;
+  /** 普通接口回执只证明提交成功，业务状态由模型另行查询。 */
+  receiptOnly?: boolean;
   finishAfterVerification?: boolean;
   description: string;
   dismiss?: () => void;
@@ -37,6 +39,11 @@ export interface AgentSkill {
     superAdmin: boolean,
   ) => Promise<AgentSkillResult>;
   id: string;
+  /** 复杂契约由 SDK 使用 JSON Schema 公开，完整验证器保留在本地。 */
+  jsonInput?: {
+    properties: Record<string, object>;
+    validate: (args: Record<string, unknown>) => void;
+  };
   inputSchema: {
     properties: Record<
       string,
@@ -196,6 +203,10 @@ function requireSkill(
 // 在任何接口处理器之前统一校验，缺省字段不强行补值，具体业务仍执行自己的语义校验。
 export function validateAgentSkillArguments(skill: AgentSkill, value: unknown) {
   const args = agentObject(value);
+  if (skill.jsonInput) {
+    skill.jsonInput.validate(args);
+    return args;
+  }
   agentExactKeys(args, Object.keys(skill.inputSchema.properties));
   for (const key of skill.inputSchema.required) {
     if (args[key] === undefined || args[key] === null) {

@@ -1,93 +1,103 @@
 import { expect, it } from 'vitest';
-import {
-  parseOpenApi,
-  operationFor,
-  compileSwagger,
-} from './agent-swagger.mjs';
-const prefix = '/com.levin.oak.base/V1/api';
-const binding = {
-  owner: 'AreaService',
-  method: 'list',
-  path: '/Area/list',
-  verb: 'get',
-};
-function fixture() {
-  const request = {
-    type: 'object',
-    properties: {
-      pageSize: { type: 'integer', maximum: 50 },
-      pageIndex: { type: 'integer' },
-      secret: { type: 'string', example: 'private' },
-    },
-  };
-  const result = {
-    type: 'object',
-    properties: {
-      data: { type: 'object', properties: { items: { type: 'array' } } },
-    },
-  };
-  const get = {
-    parameters: [
-      {
-        in: 'query',
-        name: 'req',
-        schema: { $ref: '#/components/schemas/Request' },
+import { parseOpenApi, compileSwagger, classify } from './agent-swagger.mjs';
+import { readFileSync } from 'node:fs';
+it('无前端服务、页面和字段白名单也能按方法生成，保留数组、嵌套、枚举和响应', () => {
+  const models = {
+    Item: {
+      type: 'object',
+      properties: {
+        kind: { type: 'string', enum: ['A', 'B'], example: 'private' },
       },
-    ],
-    responses: { 200: { content: { 'application/json': { schema: result } } } },
-  };
-  const document = {
-    openapi: '3.1.0',
-    components: { schemas: { Request: request } },
-    paths: { [prefix + binding.path]: { get } },
-  };
-  const candidate = {
-    ...binding,
-    title: '区域',
-    action: '查询列表',
-    permissionMetadata: true,
-    controllerClass: 'Area',
-    parameters: [{ type: 'any' }],
-  };
-  const options = {
-    bindings: [binding],
-    contracts: {},
-    rules: {
-      reviewedWrites: [],
-      legacyReads: ['AreaService'],
-      fields: { list: ['pageSize', 'pageIndex'] },
-      required: {},
     },
-    candidates: [candidate],
   };
-  return { document, options, get, request };
-}
-it('编译 SpringDoc 导出，离线重建不泄漏未授权参数或示例', () => {
-  const { document, options } = fixture();
-  const text = JSON.stringify(document);
-  const raw = JSON.stringify(Buffer.from(text).toString('base64'));
-  expect(parseOpenApi(raw)).toEqual(parseOpenApi(text));
-  const result = compileSwagger({ ...options, document });
-  expect(
-    result.chunks.get('AreaService')[0].inputSchema.properties.pageSize.maximum,
-  ).toBe(20);
-  expect(JSON.stringify(result.snapshot)).not.toMatch(/secret|private/);
-  expect(
-    compileSwagger({ ...options, snapshot: result.snapshot }).chunks,
-  ).toEqual(result.chunks);
+  const schema = {
+    type: 'array',
+    items: { $ref: '#/components/schemas/Item' },
+  };
+  const content = { 'application/json': { schema } };
+  const op = { requestBody: { content }, responses: { 200: { content } } };
+  const doc = {
+    openapi: '3.0.0',
+    paths: {
+      '/Warehouse/submit': { post: op, patch: op },
+      '/Warehouse/**': { get: op },
+    },
+    components: { schemas: models },
+    servers: [{ url: 'https://invalid.example/' }],
+  };
+  const document = parseOpenApi(
+    JSON.stringify(Buffer.from(JSON.stringify(doc)).toString('base64')),
+  );
+  const result = compileSwagger({ document });
+  expect(result.report).toMatchObject({
+    paths: 2,
+    total: 3,
+    generated: 2,
+    missing: 1,
+  });
+  const chunk = result.chunks.get('WarehouseService');
+  expect(chunk.items[0].output.items.$ref).toBe('Item');
+  expect(chunk.models.Item.properties.kind.enum).toEqual(['A', 'B']);
+  expect(JSON.stringify(result.snapshot)).not.toMatch(
+    /private|invalid.example/,
+  );
+  expect(compileSwagger({ snapshot: result.snapshot })).toEqual(result);
 });
-it('拒绝缺失必填字段、歧义绑定、失效路径和外部引用', () => {
-  const { document, options, get, request } = fixture();
-  const compile = () => compileSwagger({ ...options, document }).index;
-  request.required = ['secret'];
-  expect(compile()).toEqual([]);
-  request.required = [];
-  options.candidates.push(options.candidates[0]);
-  expect(compile()).toEqual([]);
-  options.candidates.pop();
-  get.parameters[0].schema.$ref = 'https://invalid.example/schema';
-  expect(operationFor(document, binding, prefix)).toBeUndefined();
-  delete document.paths[prefix + binding.path];
-  expect(compile()).toEqual([]);
+it('外部引用不下载，未解析操作进入缺项报告', () => {
+  const doc = {
+    openapi: '3.1.0',
+    paths: {
+      '/Demo/list': {
+        get: {
+          parameters: [
+            {
+              in: 'query',
+              name: 'x',
+              schema: { $ref: 'https://invalid.example/test' },
+            },
+          ],
+        },
+      },
+    },
+  };
+  expect(compileSwagger({ document: doc }).report.rows[0].reason).toMatch(
+    /引用/,
+  );
   expect(() => parseOpenApi('{"openapi":"2.0"}')).toThrow();
+});
+it('风险与能否生成分离，非 DELETE 删除和 GET 清缓存仍审批', () => {
+  for (const [verb, path, summary] of [
+    ['POST', '/Demo/remove', '删除'],
+    ['DELETE', '/sample', '查询'],
+    ['GET', '/Demo/clearCache', '清除缓存'],
+    ['POST', '/ReportDefinition/publish', '发布'],
+    ['PUT', '/Role/update', '更新'],
+    ['POST', '/Account/transfer', '转账'],
+  ])
+    expect(classify({ verb, path, summary })).toBe('approval');
+  expect(
+    classify({ verb: 'POST', path: '/Demo/create', summary: '新增' }),
+  ).toBe('write');
+});
+it('全量覆盖清单逐方法对账，不遗漏或重复，工具名符合供应商限制', () => {
+  const read = (name) =>
+    JSON.parse(
+      readFileSync(
+        new URL('./agent-swagger.' + name + '.json', import.meta.url),
+        'utf8',
+      ),
+    );
+  const { rows, total, generated, missing } = read('coverage');
+  const source = read('snapshot');
+  expect(new Set(rows.map((r) => r.verb + ' ' + r.path))).toEqual(
+    new Set(source.operations.map((r) => r.verb + ' ' + r.path)),
+  );
+  expect(generated + missing).toBe(total);
+  expect(total).toBe(rows.length);
+  expect(rows.every((r) => r.reason || /^\w{1,56}$/.test(r.id))).toBe(true);
+  expect(
+    rows
+      .filter((r) => r.verb === 'DELETE' && r.id)
+      .every((r) => r.risk === 'approval'),
+  ).toBe(true);
 });

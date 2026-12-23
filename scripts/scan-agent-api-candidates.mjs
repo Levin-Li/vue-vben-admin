@@ -412,65 +412,58 @@ async function readOptional(file) {
   }
 }
 
-// 基础清单只记录前端已静态绑定的路径。运行时不执行 Swagger 提供的 URL。
-export function collectOpenApiBindings(sources, services) {
-  const rows = [];
-  const owners = new Set();
-  for (const { owner, file } of services) {
-    if (owners.has(owner)) throw new Error('重复的服务类：' + owner);
-    owners.add(owner);
-    const suffix = '/api/' + file + '.ts';
-    const source = [...sources].find(([name]) => name.endsWith(suffix))?.[1];
-    const cls = source?.statements.find(
-      (n) => ts.isClassDeclaration(n) && n.name?.text === owner,
-    );
-    if (!cls) continue;
-    const base = decoratorString(cls, 'Service', 'basePath');
-    if (!/^\/[A-Za-z][A-Za-z0-9]*$/.test(base ?? '')) continue;
-    for (const m of cls.members) {
-      if (
-        !ts.isMethodDeclaration(m) ||
-        !isPublicCallable(m) ||
-        !ts.isIdentifier(m.name) ||
-        !decoratorString(m, 'ResAuthorize', 'action')
-      )
-        continue;
-      const method = m.name.text;
-      const statements = m.body?.statements;
-      if (
-        !statements ||
-        statements.length !== 1 ||
-        !ts.isReturnStatement(statements[0])
-      )
-        continue;
-      const call = statements[0].expression;
-      if (
-        !call ||
-        !ts.isCallExpression(call) ||
-        !ts.isPropertyAccessExpression(call.expression) ||
-        call.expression.expression.kind !== ts.SyntaxKind.ThisKeyword
-      )
-        continue;
-      const verb = call.expression.name.text;
-      const endpoint = call.arguments[0];
-      if (
-        !['get', 'post', 'put'].includes(verb) ||
-        !endpoint ||
-        !ts.isStringLiteral(endpoint) ||
-        !/^[a-zA-Z][a-zA-Z0-9]*$/.test(endpoint.text) ||
-        endpoint.text !== method
-      )
-        continue;
-      rows.push({ owner, method, verb, path: base + '/' + endpoint.text });
+// 装饰器只补充与页面一致的 RBAC 表达式，不参与决定 Swagger 是否生成。
+export function collectAuthorization(sources) {
+  const permissions = new Map();
+  for (const [file, source] of sources) {
+    if (!file.includes('/com_levin_oak_base/api/')) continue;
+    for (const cls of source.statements) {
+      if (!ts.isClassDeclaration(cls)) continue;
+      const base = decoratorString(cls, 'Service', 'basePath') || '';
+      for (const member of cls.members) {
+        if (!ts.isMethodDeclaration(member) || !member.body) continue;
+        const get = (k) => decoratorString(member, 'ResAuthorize', k);
+        const action = get('action'),
+          domain = get('domain') || decoratorString(cls, 'Service', 'domain');
+        let type = get('type') || decoratorString(cls, 'Service', 'type');
+        if (!domain || !type || !action) continue;
+        if (type.endsWith('-'))
+          type += decoratorString(cls, 'Service', 'title') || '';
+        const expression = [domain, type, get('res') || '', action].join(':');
+        function visit(node) {
+          if (
+            ts.isCallExpression(node) &&
+            ts.isPropertyAccessExpression(node.expression) &&
+            node.expression.expression.kind === ts.SyntaxKind.ThisKeyword
+          ) {
+            const verb = {
+              get: 'GET',
+              post: 'POST',
+              put: 'PUT',
+              deleteRequest: 'DELETE',
+              patch: 'PATCH',
+            }[node.expression.name.text];
+            const path = node.arguments[0];
+            if (verb && path && ts.isStringLiteralLike(path)) {
+              const key =
+                verb +
+                ' /com.levin.oak.base/V1/api/' +
+                [base, path.text].filter(Boolean).join('/').replace(/^\/+/, '');
+              permissions.set(
+                key,
+                permissions.has(key) && permissions.get(key) !== expression
+                  ? null
+                  : expression,
+              );
+            }
+          }
+          ts.forEachChild(node, visit);
+        }
+        visit(member.body);
+      }
     }
   }
-  // 同一地址若对应多个服务方法，不能猜测应使用哪一个。
-  const counts = new Map();
-  for (const r of rows) {
-    const key = r.verb + r.path;
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
-  return rows.filter((r) => counts.get(r.verb + r.path) === 1);
+  return permissions;
 }
 
 // 每次以业务源码为准，不把生成的绑定当作新的业务服务。
@@ -517,41 +510,46 @@ export async function syncAgentCatalog({
     ]);
   const apiDir = path.dirname(output);
   const swaggerFiles = new Map();
-  // 临时资源契约测试只包含页面，无 Swagger 构建输入。正式仓库缺失配置必须失败。
-  if (
-    contracts &&
-    (repoRoot === root ||
-      (await readOptional(path.join(apiDir, '../agent-api-rules.json'))))
-  ) {
-    const snapshotFile = path.join(
-      repoRoot,
-      'scripts/agent-swagger.snapshot.json',
-    );
-    const rulesFile = path.join(apiDir, '../agent-api-rules.json');
+  const snapshotFile = path.join(
+    repoRoot,
+    'scripts/agent-swagger.snapshot.json',
+  );
+  if (repoRoot === root || (await readOptional(snapshotFile))) {
     const fromFile = process.env.LEVIN_AGENT_OPENAPI_FILE;
     const source = fromFile
       ? parseOpenApi(await readFile(fromFile, 'utf8'))
       : undefined;
-    const resultSet = compileSwagger({
-      bindings: collectOpenApiBindings(sources, services),
-      candidates: result.candidates,
-      contracts,
-      rules: JSON.parse(await readFile(rulesFile, 'utf8')),
+    const { index, chunks, snapshot, report } = compileSwagger({
       document: source,
+      permissions: collectAuthorization(sources),
       snapshot: source
         ? undefined
         : JSON.parse(await readFile(snapshotFile, 'utf8')),
     });
-    if (!resultSet.index.length)
-      throw Error('Swagger 不包含可安全绑定的操作，拒绝空工具包');
-    if (source)
-      files.push([
-        snapshotFile,
-        JSON.stringify(resultSet.snapshot, null, 2) + '\n',
-      ]);
-    swaggerFiles.set('index.json', JSON.stringify(resultSet.index) + '\n');
-    for (const [owner, tools] of resultSet.chunks)
-      swaggerFiles.set(owner + '.json', JSON.stringify(tools) + '\n');
+    if (!index.length) throw Error('Swagger 未生成可调用工具');
+    if (source) files.push([snapshotFile, JSON.stringify(snapshot) + '\n']);
+    files.push([
+      path.join(repoRoot, 'scripts/agent-swagger.coverage.json'),
+      JSON.stringify(report, null, 2) + '\n',
+    ]);
+    swaggerFiles.set('index.json', JSON.stringify(index) + '\n');
+    for (const [group, chunk] of chunks)
+      swaggerFiles.set(group + '.json', JSON.stringify(chunk) + '\n');
+    if (repoRoot === root)
+      console.log(
+        'OpenAPI 路径',
+        report.paths,
+        '操作',
+        report.total,
+        '已生成',
+        report.generated,
+        '未生成',
+        report.missing,
+        '模块',
+        report.modules,
+        '本地权限映射',
+        report.localPermissions,
+      );
     const directory = path.join(apiDir, 'swagger-tools');
     if (!check) await mkdir(directory, { recursive: true });
     for (const [file, text] of swaggerFiles)
