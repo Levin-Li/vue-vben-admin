@@ -156,6 +156,9 @@
   "modules/com_levin_oak_base/views/org/index.vue": {
     "按条件读取": 4
   },
+  "modules/com_levin_oak_base/views/org-structure/index.vue": {
+    "按条件读取": 4
+  },
   "modules/com_levin_oak_base/views/org-user/index.vue": {
     "按条件读取": 1
   },

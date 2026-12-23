@@ -225,6 +225,11 @@
       "/LegalSubject/list"
     ]
   },
+  "modules/com_levin_oak_base/views/member-management/index.vue": {
+    "basic": [
+      "/User/list"
+    ]
+  },
   "modules/com_levin_oak_base/views/member-user/index.vue": {
     "basic": [
       "/Dict/retrieveByCode",
@@ -289,6 +294,18 @@
     ]
   },
   "modules/com_levin_oak_base/views/org/index.vue": {
+    "basic": [
+      "/Dict/retrieveByCode",
+      "/Org/list"
+    ],
+    "create": [
+      "/Dict/retrieveByCode"
+    ],
+    "update": [
+      "/Dict/retrieveByCode"
+    ]
+  },
+  "modules/com_levin_oak_base/views/org-structure/index.vue": {
     "basic": [
       "/Dict/retrieveByCode",
       "/Org/list"
