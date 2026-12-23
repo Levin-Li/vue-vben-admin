@@ -285,3 +285,95 @@ for (const changes of [1, 2]) {
     }
   });
 }
+
+for (const count of [0, 1]) {
+  test(`慢加载提示不受表头遮挡，返回 ${count} 条后恢复高度`, async ({
+    page,
+  }) => {
+    await setup(page, `fit=${count}&delay&holdRefresh`);
+    const layer = page.locator('.crud-list-loading');
+    const check = async () => {
+      await expect(layer.getByText('正在加载数据…')).toBeVisible();
+      await expect
+        .poll(
+          () =>
+            layer.evaluate((el) => {
+              const frame = el.parentElement!;
+              const top = frame
+                .querySelector('.ant-table-header')!
+                .getBoundingClientRect().bottom;
+              const bottom = (
+                frame.querySelector('.ant-pagination') ?? frame
+              ).getBoundingClientRect().top;
+              const spin = el.querySelector('.dot')!.getBoundingClientRect();
+              const text = el
+                .querySelector('.dot + div')!
+                .getBoundingClientRect();
+              return (
+                spin.top >= top &&
+                text.bottom <=
+                  (bottom > top ? bottom : frame.getBoundingClientRect().bottom)
+              );
+            }),
+          { timeout: 3000 },
+        )
+        .toBe(true);
+    };
+    await check();
+    await page.evaluate(() => window.returnFirstPage());
+    await expect(layer).toHaveCount(0);
+    const frame = page.locator('.crud-list-frame');
+    const height = (await frame.boundingBox())!.height;
+    await page.getByRole('button', { name: '刷新', exact: true }).click();
+    await check();
+    await page.evaluate(() => window.returnFirstPage());
+    await expect(layer).toHaveCount(0);
+    await expect
+      .poll(async () => (await frame.boundingBox())!.height)
+      .toBeCloseTo(height, 0);
+  });
+}
+
+test('500 条数据只在表体滚动，滚到底仍显示分页和最后一行', async ({ page }) => {
+  await setup(page, 'fit=500');
+  await page.setViewportSize({ width: 1280, height: 640 });
+  const body = page.locator('.ant-table-body');
+  const pager = page.locator('.ant-pagination');
+  const header = page.locator('.ant-table-header');
+  await expect(body).toHaveCSS('overflow-y', 'auto');
+  await expect
+    .poll(() => body.evaluate((el) => el.scrollHeight - el.clientHeight))
+    .toBeGreaterThan(0);
+  await expect(pager).toBeInViewport({ ratio: 1 });
+  const positions = async () =>
+    Promise.all([header, pager].map(async (l) => (await l.boundingBox())!.y));
+  const before = await positions();
+  await body.hover();
+  await page.mouse.wheel(0, 5000);
+  await expect
+    .poll(() =>
+      body.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight),
+    )
+    .toBeLessThanOrEqual(1);
+  await expect(body.locator('tr.ant-table-row').last()).toBeInViewport();
+  expect(await positions()).toEqual(before);
+  const metrics = await body.evaluate((el) => {
+    const card = el.closest('.vben-crud-list-section')!;
+    const host = card.closest('.vben-crud-page')!;
+    return {
+      space:
+        host.getBoundingClientRect().bottom -
+        card.getBoundingClientRect().bottom,
+      offset: host.parentElement!.scrollTop,
+      scroll: el.scrollTop,
+      bar: el.offsetWidth - el.clientWidth,
+      last:
+        el.querySelector('tr.ant-table-row:last-child')!.getBoundingClientRect()
+          .bottom - el.getBoundingClientRect().bottom,
+    };
+  });
+  console.log('500 rows', metrics);
+  expect(metrics.offset).toBe(0);
+  expect(Math.abs(metrics.space)).toBeLessThan(3);
+  expect(metrics.last).toBeLessThanOrEqual(1);
+});

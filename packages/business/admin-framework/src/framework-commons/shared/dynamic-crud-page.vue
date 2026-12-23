@@ -8995,6 +8995,16 @@ function detachPageWindowListeners() {
 
 onMounted(async () => {
   attachPageWindowListeners();
+  // 慢请求返回前就需要可用表体高度，不能等数据到达后才监听布局。
+  if (typeof ResizeObserver !== 'undefined' && listSectionRef.value) {
+    listSectionResizeObserver = new ResizeObserver(updateTableScrollY);
+    listSectionResizeObserver.observe(listSectionRef.value);
+    if (crudPageRef.value) listSectionResizeObserver.observe(crudPageRef.value);
+    for (const element of listSectionRef.value.querySelectorAll(
+      '.vben-crud-table, .ant-table-header',
+    )) listSectionResizeObserver.observe(element);
+  }
+
   Object.assign(searchState, props.config.initialQuery || {});
   applyEditableSearchDefault();
   await loadPageDisplaySettings();
@@ -9008,14 +9018,9 @@ onMounted(async () => {
   await nextTick();
   restoreListTableTabsPosition();
 
-  if (typeof ResizeObserver !== 'undefined' && listSectionRef.value) {
-    listSectionResizeObserver = new ResizeObserver(updateTableScrollY);
-    listSectionResizeObserver.observe(listSectionRef.value);
-    if (crudPageRef.value) listSectionResizeObserver.observe(crudPageRef.value);
-    for (const element of listSectionRef.value.querySelectorAll(
-      '.vben-crud-table, .ant-table-header, .ant-pagination',
-    )) listSectionResizeObserver.observe(element);
-  }
+  // 分页控件在首次请求返回后才挂载。
+  const pager = listSectionRef.value?.querySelector('.ant-pagination');
+  if (pager) listSectionResizeObserver?.observe(pager);
 
   if (typeof ResizeObserver !== 'undefined' && searchPanelRef.value) {
     searchPanelResizeObserver = new ResizeObserver(updateSearchPanelWidth);
@@ -11103,7 +11108,14 @@ watch(
         </div>
 
         <span class="sr-only" role="status">{{ showListLoading ? '正在加载数据…' : '' }}</span>
-        <div class="crud-list-frame" :inert="listLocked" :aria-busy="listPending">
+        <div
+          class="crud-list-frame"
+          :inert="listLocked"
+          :aria-busy="listPending"
+          :style="showListLoading ? {
+            '--loading-body-limit': listHeightPolicy.showAllPageRows ? '6rem' : tableScrollY + 'px',
+          } : undefined"
+        >
         <Table
           :columns="resizeColumns"
           :data-source="visibleDataSource"
@@ -13002,6 +13014,11 @@ html .ant-modal-wrap.crud-content-shell .ant-modal-body { flex:1 1 auto; min-hei
 .vben-crud-table :deep(.ant-table-container) {
   position: relative;
   min-height: 0;
+}
+
+/* 只在慢请求显示遮罩时撑开表体，分页跟随表体下移，不超过可用高度。 */
+.crud-list-frame:has(.crud-list-loading) :deep(.ant-table-body) {
+  min-height: min(6rem, var(--loading-body-limit, 0px));
 }
 
 .vben-crud-table :deep(.ant-table-body) {

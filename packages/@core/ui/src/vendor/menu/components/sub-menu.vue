@@ -3,7 +3,14 @@ import type { HoverCardContentProps } from '@vben-core/ui/shadcn';
 
 import type { MenuItemRegistered, MenuProvider, SubMenuProps } from '../types';
 
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  ref,
+  watch,
+} from 'vue';
 
 import { useNamespace } from '@vben-core/foundation/composables';
 import { VbenHoverCard } from '@vben-core/ui/shadcn';
@@ -127,7 +134,60 @@ function handleClick() {
   }
 }
 
+const trigger = ref<HTMLElement>();
+const popup = ref<HTMLElement>();
+let gapEvents: AbortController | undefined;
+
+function stopGapTracking() {
+  gapEvents?.abort();
+  gapEvents = undefined;
+}
+
+// 浮层由 Portal 挂载，触发项与浮层间没有共同的悬停元素。
+// 仅在穿过实际空隙时监听位置，不增加覆盖其他控件的透明层。
+function leaveThroughGap(event: MouseEvent, fromPopup = false) {
+  const anchor = trigger.value;
+  const panel = popup.value?.parentElement;
+  if (!opened.value || mode.value !== 'vertical' || !anchor || !panel) {
+    handleMouseleave(fromPopup);
+    return;
+  }
+  const a = anchor.getBoundingClientRect();
+  const b = panel.getBoundingClientRect();
+  const [left, right] = b.left > a.left ? [a, b] : [b, a];
+  const inGap = ({ clientX: x, clientY: y }: MouseEvent) =>
+    right.left > left.right &&
+    x >= left.right - 1 &&
+    x <= right.left + 1 &&
+    y >= Math.min(a.top, b.top) &&
+    y <= Math.max(a.bottom, b.bottom);
+  if (!inGap(event)) {
+    handleMouseleave(fromPopup);
+    return;
+  }
+  stopGapTracking();
+  gapEvents = new AbortController();
+  const { signal } = gapEvents;
+  const leave = () => {
+    stopGapTracking();
+    handleMouseleave(fromPopup);
+  };
+  document.addEventListener(
+    'mousemove',
+    (e) => {
+      if (!inGap(e)) leave();
+    },
+    { capture: true, signal },
+  );
+  document.addEventListener('mouseleave', leave, { signal });
+  window.addEventListener('blur', leave, { signal });
+  window.addEventListener('resize', leave, { signal });
+}
+
+watch(opened, stopGapTracking);
+
 function handleMouseenter(event: FocusEvent | MouseEvent, showTimeout = 300) {
+  stopGapTracking();
   if (event.type === 'focus') {
     return;
   }
@@ -192,12 +252,15 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  stopGapTracking();
+  if (timer.value) window.clearTimeout(timer.value);
   subMenu?.removeSubMenu?.(item);
   rootMenu?.removeSubMenu?.(item);
 });
 </script>
 <template>
   <li
+    ref="trigger"
     :class="[
       b(),
       is('opened', opened),
@@ -206,7 +269,7 @@ onBeforeUnmount(() => {
     ]"
     @focus="handleMouseenter"
     @mouseenter="handleMouseenter"
-    @mouseleave="() => handleMouseleave()"
+    @mouseleave="leaveThroughGap($event)"
   >
     <template v-if="rootMenu.isMenuPopup">
       <VbenHoverCard
@@ -241,10 +304,11 @@ onBeforeUnmount(() => {
           </SubMenuContent>
         </template>
         <div
+          ref="popup"
           :class="[nsMenu.is(mode, true), nsMenu.e('popup')]"
           @focus="(e) => handleMouseenter(e, 100)"
           @mouseenter="(e) => handleMouseenter(e, 100)"
-          @mouseleave="() => handleMouseleave(true)"
+          @mouseleave="leaveThroughGap($event, true)"
         >
           <ul
             :class="[nsMenu.b(), is('rounded', rounded)]"

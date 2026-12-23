@@ -85,6 +85,7 @@ test('角色管理默认自动查询，分页卡片按内容收缩并只滚动�
   await checkTop();
   await pager.locator('.ant-pagination-item-2').click();
   await expect(rows).toHaveCount(2);
+  await expect.poll(async () => (await dimensions()).overflow).toBe(0);
   await compact();
   await checkTop();
   // 模拟翻页或焦点定位尝试把内容层向上滚动 22px。
@@ -166,4 +167,64 @@ test('角色管理默认自动查询，分页卡片按内容收缩并只滚动�
       .filter({ hasText: '自动查询' })
       .getByRole('switch'),
   ).toHaveAttribute('aria-checked', 'true');
+});
+
+test('折叠侧栏跨越两级菜单间隙仍能进入角色管理', async ({ page, baseURL }) => {
+  test.skip(
+    !baseURL?.startsWith('http://127.0.0.1:') ||
+      !process.env.INTERFACE_SCALE_ORIGIN,
+    '本地验收库',
+  );
+  await loginViaCurrentPasswordChallenge(page, { timeout: 60000 });
+  await page.goto('/clob/V1/User', { waitUntil: 'domcontentloaded' });
+  const sidebar = page.locator('aside.layout-sidebar:visible');
+  await expect(sidebar).toBeVisible();
+  const root = sidebar.locator('li.vben-sub-menu').first();
+  await expect(root).toBeVisible();
+
+  if ((await sidebar.boundingBox())!.width > 100)
+    await sidebar.locator('.sidebar-bottom-control.left-3').click();
+  await expect
+    .poll(async () => (await sidebar.boundingBox())!.width)
+    .toBeLessThan(100);
+  await root.hover();
+  const panes = page.locator('.vben-menu__popup-container:visible');
+  await expect(panes.first()).toBeVisible({ timeout: 4000 });
+
+  const first = panes.first();
+  const cross = async (from: typeof root, to: typeof root, count: number) => {
+    // 等浮层入场动画结束再取真实边界，在空隙停留超过关闭延时。
+    await to.evaluate(async (el) => {
+      await Promise.all(el.getAnimations().map((a) => a.finished));
+    });
+    const a = (await from.boundingBox())!,
+      b = (await to.boundingBox())!;
+    const x = (a.x + a.width + b.x) / 2,
+      y = a.y + a.height / 2;
+    expect(b.x).toBeGreaterThan(a.x + a.width);
+    await page.mouse.move(x, y, { steps: 12 });
+    await page.waitForTimeout(500);
+    await expect(panes).toHaveCount(count, { timeout: 1000 });
+    await page.mouse.move(x + 1, y + 12, { steps: 6 });
+    await page.waitForTimeout(450);
+    await expect(panes).toHaveCount(count, { timeout: 1000 });
+  };
+  await cross(root, first, 1);
+  const group = first
+    .locator('li.vben-sub-menu')
+    .filter({ hasText: '用户&权限' })
+    .first();
+  await group.hover();
+  await expect(panes).toHaveCount(2, { timeout: 3500 });
+  await cross(group, panes.last(), 2);
+  const role = panes.last().getByText('角色管理', { exact: true });
+  await role.hover();
+  await cross(group, panes.last(), 2);
+  await group.hover();
+  await page.mouse.move(1050, 720);
+  await expect(panes).toHaveCount(0, { timeout: 2000 });
+  await root.hover();
+  await group.hover();
+  await role.click();
+  await expect(page).toHaveURL(/clob\/V1\/Role/);
 });
