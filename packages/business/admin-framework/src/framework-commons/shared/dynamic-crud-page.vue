@@ -5910,6 +5910,7 @@ async function loadListWithRetry(contextRetryCount: number) {
     // 先应用列表切换导致的策略失效，再加载当前列表的真实字段策略。
     await nextTick();
     if (!isCurrent()) return;
+    let policyVersion = dataAttrAccess.listPolicyVersion();
     await dataAttrAccess.ensure('list');
     if (!isCurrent()) return;
     if (!cursorMode.value) {
@@ -5923,12 +5924,25 @@ async function loadListWithRetry(contextRetryCount: number) {
       }
       pagination.pageSize = sizes.get(key) ?? 10;
     }
+    // 布局等待期间字典或页面配置可能更新，必须用当前策略校验查询条件。
+    if (policyVersion !== dataAttrAccess.listPolicyVersion()) {
+      policyVersion = dataAttrAccess.listPolicyVersion();
+      await dataAttrAccess.ensure('list');
+      if (!isCurrent()) return;
+    }
+    const checkListPolicy = () => {
+      if (policyVersion !== dataAttrAccess.listPolicyVersion())
+        throw new CanceledError('列表字段权限已变化');
+    };
+    checkListPolicy();
     const listParams = buildListQueryParams(
       pagination.current,
       pagination.pageSize,
     );
     const result = await requestList(listParams);
     if (!isCurrent()) return;
+    // 即使新策略已就绪，也不能用它接收旧策略下查询的结果。
+    checkListPolicy();
     dataSource.value = dataAttrAccess.pruneOutput('list', result.items || []);
     loadedTables.add(tableKey);
     if (cursorMode.value) {

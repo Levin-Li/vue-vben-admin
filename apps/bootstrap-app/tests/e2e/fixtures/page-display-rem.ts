@@ -1,5 +1,5 @@
 import { updatePreferences } from '@vben-core/foundation/preferences';
-import { createApp, h, ref } from 'vue';
+import { createApp, h, nextTick, ref, shallowRef } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import {
@@ -78,6 +78,7 @@ const records = Array.from(
   }),
 );
 const longForm = location.search.includes('long');
+let layoutPolicyReady = false;
 const config = {
   apiBase: '/Fixture',
   defaultQuery: params.has('size')
@@ -100,7 +101,14 @@ const config = {
     }),
     create: async () => '1',
     list: async ({ pageIndex = 1, pageSize = 10 }: any) => {
+      if (params.has('layoutPolicy') && !layoutPolicyReady)
+        throw new Error('未等待新字段策略');
       sizes.push(pageSize);
+      const changes = Number(params.get('policyChanges'));
+      if (sizes.length <= changes) {
+        await replaceConfig();
+        return { items: [{ id: 'old', name: '过期响应' }], totals: 1 };
+      }
       if (params.has('holdRefresh') && sizes.length === 2) {
         await new Promise<void>((resolve) =>
           Object.assign(window, { returnFirstPage: resolve }),
@@ -179,6 +187,38 @@ const config = {
     })),
   ],
 };
+const currentConfig = shallowRef(config);
+async function replaceConfig() {
+  currentConfig.value = { ...config };
+  await nextTick();
+}
+if (params.has('layoutPolicy')) {
+  // 模拟首屏布局等待期间字典到达，配置被替换且新策略异步返回。
+  window.addEventListener(
+    'fixture-layout',
+    () => {
+      Object.assign(config, {
+        dataAttrPolicyProvider: async () => {
+          await new Promise<void>((resolve) => setTimeout(resolve, 500));
+          layoutPolicyReady = true;
+          return {
+            id: 'fixture',
+            operation: '',
+            restricted: false,
+            nodes: {},
+            methods: [],
+            pathPatterns: [],
+            groups: [],
+            requestRoots: [],
+            viewRoots: { request: [], response: [] },
+          };
+        },
+      });
+      void replaceConfig();
+    },
+    { once: true },
+  );
+}
 createApp({
   render: () =>
     h('div', { class: 'fixture' }, [
@@ -206,7 +246,9 @@ createApp({
           },
           {
             default: () =>
-              mounted.value ? h(CrudPage as any, { config, ref: page }) : null,
+              mounted.value
+                ? h(CrudPage as any, { config: currentConfig.value, ref: page })
+                : null,
           },
         ),
       ]),
