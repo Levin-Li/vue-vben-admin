@@ -53,6 +53,8 @@ export function reportFailure(skill: string, error: unknown) {
   };
   const status = value?.response?.status ?? value?.status;
   const message = error instanceof Error ? error.message : '';
+  if (message === '请先选择报表所属组织')
+    return '请先在管理端选择有权限的报表所属组织，再重新生成预览。尚未保存报表。';
   const reason =
     status === -1
       ? '请求未取得有效 HTTP 状态，请核对网络、会话和业务接口返回'
@@ -102,14 +104,14 @@ export function reportInstructions(offered: Set<string>) {
     const charts = [
       {
         source: 'SOURCE_ID',
-        title: '用户总数',
+        title: '对象总数',
         fields: 'id:COUNT',
         chart: 'METRIC',
         width: 12,
       },
       {
         source: 'SOURCE_ID',
-        title: '每日新增用户',
+        title: '每日新增',
         fields: 'createTime:NONE:DAY:ASC,id:COUNT',
         chart: 'LINE',
         width: 12,
@@ -118,14 +120,14 @@ export function reportInstructions(offered: Set<string>) {
       },
     ];
     hints.push(
-      '取得目录后必须继续调用 ' +
+      '仅在用户要求制作报表且已取得目录时调用 ' +
         reportCreate +
         ' 做设计预览，不能宣称已经保存。统计图表只传 name 和 charts。charts 必须为 JSON 数组字符串，每项必填 source、title、fields、chart。fields 是字符串，chart 仅 METRIC、LINE、BAR、PIE、TABLE。',
     );
     hints.push(
       '参数格式示例 ' +
-        JSON.stringify({ name: '用户统计', charts: JSON.stringify(charts) }) +
-        '。替换 SOURCE_ID 为本轮目录实际 source，核对字段。仅指定统计对象时先给当前可见范围的对象总数指标卡，不添加时间筛选。仅在明确要求趋势时添加折线，并采用用户指定的天数。用户明确要求状态分布且目录存在 state 时，加一张 chart=PIE，fields 用 state:NONE,id:COUNT。缺少必要口径用 questions 追问。',
+        JSON.stringify({ name: '统计报表', charts: JSON.stringify(charts) }) +
+        '。替换 SOURCE_ID、id、createTime 为当前授权目录中的实际来源、标识和日期字段，不得照抄示例。仅指定统计对象时先给当前可见范围的对象总数指标卡，不添加时间筛选。仅在明确要求趋势时添加折线，并采用用户指定的天数。用户明确要求状态分布且目录存在 state 时，加一张 chart=PIE，fields 用 state:NONE,id:COUNT。缺少必要口径用 questions 追问。',
     );
   }
   return hints.join('');

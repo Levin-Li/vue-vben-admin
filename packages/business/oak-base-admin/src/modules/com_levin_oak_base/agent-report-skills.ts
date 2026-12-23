@@ -74,6 +74,7 @@ export function reportSkills(
   return [
     {
       id: `${prefix}catalog`,
+      nextSkill: prefix + 'create',
       risk: 'read',
       permission: '报表查询',
       maxRecords: 80,
@@ -308,6 +309,15 @@ export function reportSkills(
         async preview(args) {
           const identity = context();
           const scope = agentBusinessScope({});
+          // 组织必须来自用户当前选择，不能让模型从目录样本推断写入范围。
+          if (
+            !edit &&
+            !scope.orgId &&
+            (scope.tenantId ||
+              useUserStore().userInfo?.tenantId ||
+              reportTenantView.value)
+          )
+            throw new Error('请先选择报表所属组织');
           const extra = [
             'createBasic',
             'acquireEditLease',

@@ -151,6 +151,39 @@ describe('网页AI助手状态', () => {
       wrapper.get('button[type="submit"]').attributes('disabled'),
     ).toBeDefined();
   });
+  it('执行中可用回车或按钮调整同一个任务，停止后不再收到补充', async () => {
+    let finish!: (value: unknown) => void;
+    mocks.runTurn.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const wrapper = mount(AgentPanel, {
+      props: { accessToken: 'token-a', userId: 'user-a' },
+    });
+    await flushPromises();
+    await wrapper.get('.agent-launcher').trigger('click');
+    await wrapper.get('textarea').setValue('查本周');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    const control = mocks.runTurn.mock.calls[0]![9];
+    await wrapper.get('textarea').setValue('改成上周');
+    await wrapper.get('textarea').trigger('keydown', { key: 'Enter' });
+    await wrapper.get('textarea').setValue('只看总数');
+    await wrapper.get('button[aria-label="发送调整"]').trigger('click');
+    await flushPromises();
+    expect(control.takeAdjustments()).toEqual(['改成上周', '只看总数']);
+    expect(control.takeAdjustments()).toEqual([]);
+    expect(mocks.runTurn).toHaveBeenCalledOnce();
+    await wrapper.get('textarea').setValue('再查前一天');
+    await wrapper.get('form').trigger('submit');
+    await wrapper.get('button[aria-label="停止当前任务"]').trigger('click');
+    expect(control.takeAdjustments()).toEqual([]);
+    finish({ message: { role: 'Assistant', content: '任务已停止' } });
+    await flushPromises();
+    wrapper.unmount();
+  });
   it('流式内容在完成前展示，结束后只保留最终消息', async () => {
     let finish!: (value: unknown) => void;
     mocks.runTurn.mockImplementation(

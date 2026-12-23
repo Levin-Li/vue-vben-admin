@@ -351,7 +351,9 @@ watch([local, ready], () => {
   if (local.value) modelOpen.value = false;
 });
 const shared = ref(false);
-const associated = computed(() => pageTitle(props.navigation) ?? viewTitle(props.navigation));
+const associated = computed(
+  () => pageTitle(props.navigation) ?? viewTitle(props.navigation),
+);
 const plan = ref<string[]>([]);
 // 仅本次打开的会话保存逐轮位置。旧历史仅有最近一组脱敏记录，不推断更早的归属。
 type Activity = { plan: string[]; entries: AgentExecutionTrace[] };
@@ -497,6 +499,31 @@ function answerChoice(value: string) {
 }
 const retry = ref('');
 const paused = ref(false);
+const acceptingChanges = ref(false);
+let adjustments: string[] = [];
+function adjustTask() {
+  const content = draft.value.trim();
+  if (
+    !acceptingChanges.value ||
+    turnController?.signal.aborted ||
+    !content ||
+    content.length > 4000 ||
+    reading.value ||
+    image.value
+  )
+    return;
+  adjustments.push(content);
+  messages.value.push({ role: 'User', content });
+  draft.value = '';
+  streamingText.value = '';
+  progress.value = '已收到调整，将在下一步前应用…';
+  unpause();
+  void scrollToLatest(true);
+}
+function clearAdjustments() {
+  acceptingChanges.value = false;
+  adjustments = [];
+}
 let resume: (() => void) | undefined;
 function unpause() {
   paused.value = false;
@@ -554,12 +581,14 @@ onBeforeUnmount(() => {
 
 // 停止只阻止模型和后续技能，不宣称撤销已发出的业务请求。
 function stop() {
+  clearAdjustments();
   unpause();
   turnController?.abort();
   progress.value = '已请求停止，正在收拢已完成结果…';
 }
 
 function clearConversation() {
+  clearAdjustments();
   unpause();
   history.reset();
   shared.value = false;
@@ -686,6 +715,7 @@ async function scrollToLatest(force = false) {
 }
 
 async function send(answering = false) {
+  if (busy.value && !answering) return adjustTask();
   if (reading.value || (image.value && pendingWrite.value)) return;
   const attachment = image.value;
   const content = draft.value.trim() || (attachment ? '请描述这张图片。' : '');
@@ -713,7 +743,8 @@ async function send(answering = false) {
   turnController = new AbortController();
   const signal = turnController.signal;
   const reportProgress = (value: string) => {
-    if (currentTurn === turnSequence) progress.value = value;
+    if (currentTurn === turnSequence && !adjustments.length)
+      progress.value = value;
   };
   const reportTrace = (entry: AgentExecutionTrace) => {
     if (currentTurn !== turnSequence) return;
@@ -871,6 +902,7 @@ async function send(answering = false) {
         messages.value.push({ role: 'Assistant', content: '任务已停止' });
         return;
       }
+      acceptingChanges.value = !local.value && !attachment && !answering;
       const result = await runAgentTurn(
         messages.value,
         props.currentPath || '/',
@@ -884,7 +916,7 @@ async function send(answering = false) {
             currentTurn === turnSequence &&
             startingIdentity === activeContextKey()
           ) {
-            streamingText.value = text;
+            if (!adjustments.length) streamingText.value = text;
           }
         },
         local.value ? localChat : undefined,
@@ -896,9 +928,18 @@ async function send(answering = false) {
             groups.value.find((group) => group.provider !== localCode)
               ?.options[0]?.choice,
           checkpoint,
+          takeAdjustments: () =>
+            currentTurn === turnSequence &&
+            startingIdentity === activeContextKey() &&
+            !signal.aborted
+              ? adjustments.splice(0)
+              : [],
           directory: () =>
-            currentTurn === turnSequence && !signal.aborted && startingIdentity === activeContextKey()
-              ? props.navigation?.directory?.() ?? [] : [],
+            currentTurn === turnSequence &&
+            !signal.aborted &&
+            startingIdentity === activeContextKey()
+              ? (props.navigation?.directory?.() ?? [])
+              : [],
           navigation: shared.value
             ? () =>
                 shared.value &&
@@ -945,6 +986,7 @@ async function send(answering = false) {
     }
   } finally {
     if (currentTurn === turnSequence) {
+      clearAdjustments();
       busy.value = false;
       unpause();
       void history.capture();
@@ -1262,7 +1304,9 @@ async function send(answering = false) {
             >
               <IconifyIcon icon="lucide:sparkles" aria-hidden="true" />
               <h3>今天想完成什么任务？</h3>
-              <p>我可以查询授权数据、分析结果或准备操作预览。写入前会请你确认。</p>
+              <p>
+                我可以查询授权数据、分析结果或准备操作预览。写入前会请你确认。
+              </p>
             </section>
             <template v-for="(item, index) in messages" :key="index">
               <article
@@ -1661,11 +1705,25 @@ async function send(answering = false) {
               v-model="draft"
               aria-label="输入任务"
               maxlength="4000"
-              placeholder="输入消息或描述任务…"
+              :placeholder="
+                acceptingChanges
+                  ? '补充要求，回车调整当前任务…'
+                  : '输入消息或描述任务…'
+              "
               rows="1"
               @paste="paste"
               @keydown.enter.exact="submitDraft"
             ></textarea>
+            <button
+              v-if="acceptingChanges && draft.trim()"
+              type="button"
+              @click="adjustTask"
+              aria-label="发送调整"
+              title="发送调整"
+              :disabled="reading || !!image"
+            >
+              <IconifyIcon icon="lucide:arrow-up" aria-hidden="true" />
+            </button>
             <Tooltip
               :title="busy ? '停止当前任务' : '发送'"
               v-bind="headerTip"
@@ -1693,7 +1751,9 @@ async function send(answering = false) {
             v-if="messages.length"
             type="button"
             class="agent-new-thread"
-            :disabled="busy || syncing || !!pendingWrite || sessions.length >= 30"
+            :disabled="
+              busy || syncing || !!pendingWrite || sessions.length >= 30
+            "
             @click="switchSession()"
           >
             <IconifyIcon icon="lucide:plus" aria-hidden="true" /> 新对话
@@ -2034,7 +2094,9 @@ async function send(answering = false) {
   border-radius: 0;
   box-shadow: none;
 }
-.agent-panel.docked.page-sharing { z-index: 2100; }
+.agent-panel.docked.page-sharing {
+  z-index: 2100;
+}
 .agent-panel.docked {
   position: fixed;
   z-index: 1100;

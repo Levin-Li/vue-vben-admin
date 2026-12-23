@@ -84,7 +84,8 @@ import {
   saveAdminUiPreferencesSetting,
 } from '../admin-ui-preferences-setting';
 import AgentFloatingWindow from '../ai-agent/agent-floating-window.vue';
-import { loadAssistantModules } from '../ai-agent/loader';
+import { loadAssistantModules, preloadAssistantModules } from '../ai-agent/loader';
+import { useAssistantPreload } from '../ai-agent/preload';
 import { useAssistantSidebar } from '../ai-agent/sidebar';
 import { notifyApiErrorOnce } from '../api/api-error-message';
 import { getFrontendBuildInfo } from '../frontend-build-versions';
@@ -153,10 +154,22 @@ function resolveAssistantRoute(path: string) {
   const record = route.matched.at(-1)!;
   return { path: record.aliasOf?.path || route.path, title: String(route.meta.title || '') };
 }
-const activated = ref(false);
+const loadAssistantPanel = () => import('../ai-agent/agent-panel.vue');
+const { activated, openAssistant } = useAssistantPreload(
+  () => accessStore.accessToken && !accessStore.isLockScreen && !accessStore.loginExpired
+    ? userStore.userInfo?.id?.toString()
+    : undefined,
+  () => router.currentRoute.value.path ===
+    router.resolve(userStore.userInfo?.homePath || preferences.app.defaultHomePath).path,
+  () => Promise.all([
+    loadAssistantPanel(),
+    import('../ai-agent/sdk-runner'),
+    preloadAssistantModules(),
+  ]),
+);
 const AgentPanel = defineAsyncComponent(async () => {
-  await loadAssistantModules();
-  return import('../ai-agent/agent-panel.vue');
+  const [panel] = await Promise.all([loadAssistantPanel(), loadAssistantModules()]);
+  return panel;
 });
 const agentPanel = ref<InstanceType<typeof AgentPanel> | null>(null);
 const { appName, copyright, loadAuthBrand, logo } = useAuthBrand();
@@ -1268,7 +1281,7 @@ watch(
     <AgentFloatingWindow v-if="!activated" :expanded="false"
       :user-id="userStore.userInfo?.id"
       :scope-key="JSON.stringify([currentGlobalTenantId, currentGlobalOrgId, currentGlobalDomainIds])">
-      <button class="agent-launcher" type="button" aria-label="展开AI助手" @click="activated = true">AI助手</button>
+      <button class="agent-launcher" type="button" aria-label="展开AI助手" @click="openAssistant">AI助手</button>
     </AgentFloatingWindow>
   <AgentPanel v-else initially-open
     ref="agentPanel"

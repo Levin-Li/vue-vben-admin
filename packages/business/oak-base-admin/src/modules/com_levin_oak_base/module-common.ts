@@ -100,14 +100,23 @@ export function createOakBaseAdminModuleWithContract(
       registerContract();
       // 会话统一加载目录，业务页面只消费内存结果。
       registerOakSessionDirectories();
-      registerAssistantLoader(OAK_BASE_MODULE_NAME, async () => {
-        const [{ oakBusinessSkills }, { oakBrowserAgentTransport }] = await Promise.all([
-          import('./agent-business-skills'),
-          import('./api/ai-browser-agent-service'),
-        ]);
-        registerAdminAgentSkills(OAK_BASE_MODULE_NAME, oakBusinessSkills(context.router));
-        registerAdminAgentModelTransport(oakBrowserAgentTransport);
-      });
+      // 后台只导入代码，等用户打开再注册技能与传输层。ESM 复用在途或已加载模块。
+      const loadTools = () => import('./agent-business-skills');
+      const loadTransport = () => import('./api/ai-browser-agent-service');
+      registerAssistantLoader(
+        OAK_BASE_MODULE_NAME,
+        async () => {
+          const [{ oakBusinessSkills }, { oakBrowserAgentTransport }] =
+            await Promise.all([loadTools(), loadTransport()]);
+          registerAdminAgentSkills(OAK_BASE_MODULE_NAME, oakBusinessSkills(context.router));
+          registerAdminAgentModelTransport(oakBrowserAgentTransport);
+        },
+        () => Promise.all([
+          loadTools(),
+          loadTransport(),
+          import('@levin/oak-base-admin/ai-sdk-browser'),
+        ]),
+      );
       // 模块初始化不处于 Vue 组件生命周期，使用应用级注册避免错误绑定自动卸载钩子。
       addLayoutHeaderExtensionAreaItem('center', {
         component: GlobalPlatformDomainSelector,

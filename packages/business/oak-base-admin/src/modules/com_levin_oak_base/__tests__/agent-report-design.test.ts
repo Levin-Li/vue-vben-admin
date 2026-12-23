@@ -347,6 +347,28 @@ it('一次只查询授权目录中指定来源的标识、状态与日期', asyn
     { section: 'statistics', keyword: '用户、未知' },
   );
   expect(rows).toEqual([
-    { source: 'users', title: '用户', fields: [...source.fields,{ id: 'state', title: '状态', type: 'ENUM' }] },
+    {
+      source: 'users',
+      title: '用户',
+      fields: [...source.fields, { id: 'state', title: '状态', type: 'ENUM' }],
+    },
   ]);
+});
+
+it('统计卡和按期折线图缺失度量时拒绝生成误导预览', () => {
+  expect(() => planReport({ ...args, fields: 'id' }, catalog)).toThrow(
+    '统计度量',
+  );
+  expect(() =>
+    planReport(
+      {
+        ...args,
+        fields: 'date',
+        chart: 'LINE',
+        dateField: 'date',
+        recentDays: 7,
+      },
+      catalog,
+    ),
+  ).toThrow('时间粒度');
 });

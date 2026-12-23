@@ -91,6 +91,15 @@ export function planReport(
           ...(sort === 'ASC' || sort === 'DESC' ? { sort } : {}),
         };
       });
+    const aggregated = ds.fields.some((field) => field.aggregation !== 'NONE');
+    if (args.chart === 'METRIC' && !aggregated)
+      throw new Error('指标卡必须指定统计度量，不能使用未聚合的明细字段');
+    if (
+      args.chart === 'LINE' &&
+      args.recentDays &&
+      (!aggregated || !ds.fields.some((field) => field.grain))
+    )
+      throw new Error('按期趋势图需要带时间粒度的日期字段和聚合度量');
     const component = addComponent(design, ds.id);
     // 默认字号与未设置等价，老版本报表校验器不接受新增的字号字段。
     if (component.titleFontScale === 1) delete component.titleFontScale;
@@ -183,7 +192,9 @@ export function planReport(
         !chartTypes.includes(item.chart) ||
         (item.recentDays !== undefined && !item.dateField)
       )
-        throw new Error('charts 每项只允许 source、title、fields、chart、width、dateField、recentDays。必填非空 title，fields 为字符串，chart 为 METRIC、LINE、BAR、PIE 或 TABLE，recentDays 必须同时给出 dateField');
+        throw new Error(
+          'charts 每项只允许 source、title、fields、chart、width、dateField、recentDays。必填非空 title，fields 为字符串，chart 为 METRIC、LINE、BAR、PIE 或 TABLE，recentDays 必须同时给出 dateField',
+        );
       const width = item.width ?? (item.chart === 'METRIC' ? 4 : 12);
       if (!Number.isInteger(width) || width < 1 || width > 12)
         throw new Error('图表宽度为 1 到 12');

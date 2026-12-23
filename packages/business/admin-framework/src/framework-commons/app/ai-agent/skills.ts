@@ -28,6 +28,8 @@ export interface PendingAgentWrite {
 export interface AgentSkill {
   /** 业务对象标题，用于本地检索和无筛选列表计数。 */
   subject?: string;
+  /** 只读发现成功后按权限补充其参数说明，不自动调用，也不授予新权限。 */
+  nextSkill?: string;
   available?: () => boolean;
   description: string;
   execute?: (

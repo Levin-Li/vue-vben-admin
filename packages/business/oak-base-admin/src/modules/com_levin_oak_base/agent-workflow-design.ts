@@ -464,6 +464,7 @@ const access = () =>
 export const workflowDesignSkills: AgentSkill[] = [
   {
     id: 'com.levin.oak.base.workflow.designCatalog',
+    nextSkill: 'com.levin.oak.base.workflow.designDraft',
     permission: '流程设计查询',
     sourceBindings: [
       ...agentServiceBindings(definitions, 'businessObjects'),
@@ -474,7 +475,7 @@ export const workflowDesignSkills: AgentSkill[] = [
     risk: 'read',
     maxRecords: 20,
     description:
-      '设计审批流程先查授权业务目录。entity 查状态和条件字段，people=true 查候选人员，definitionId 查流程版本，versionId 查人工节点。page从1开始。',
+      '每次只查一类：空参数查业务对象，entity 查状态和条件字段，people=true 仅查审批人。definitionId 查版本，versionId 查人工节点。page从1开始。',
     inputSchema: {
       required: [],
       properties: {
@@ -567,7 +568,16 @@ export const workflowDesignSkills: AgentSkill[] = [
         args.definitionId && !args.versionId && !args.people
           ? items.slice(0, 20)
           : items.slice(20 * (page - 1), 20 * page);
-      return { source, count: data.length, data };
+      const category = args.people
+        ? '审批候选人'
+        : args.versionId
+          ? '人工节点'
+          : args.definitionId
+            ? '流程版本'
+            : args.entity
+              ? '业务字段'
+              : '业务对象';
+      return { source: '流程目录 · ' + category, count: data.length, data };
     },
   },
   {
@@ -582,7 +592,7 @@ export const workflowDesignSkills: AgentSkill[] = [
       ...agentServiceBindings(userService, 'list'),
     ],
     description:
-      '新建流程传name、entity、state，仅手动状态需mapping为[{"label":"通过","value":1}]的JSON字符串。可传approved和rejected状态值。steps为JSON数组字符串，如[{"kind":"manager"},{"ids":["人员ID"],"when":{"amount":100},"copy":["抄送ID"],"notify":["Station"],"deadline":60,"reminder":10}]。kind可选person/all/any/manager/departmentHead。第2步起when数字≥或文本相等。修改已有版本传versionId，steps每项用node指定人工节点，按需替换ids/copy/notify/时限，另存草稿。空白版本可生成完整审批。',
+      '先用 designCatalog 分别查业务对象、字段和审批人，不得猜测 ID。新建流程传name、entity、state，仅手动状态需mapping为[{"label":"通过","value":1}]的JSON字符串。可传approved和rejected状态值。steps为JSON数组字符串，如[{"kind":"manager"},{"ids":["人员ID"],"when":{"amount":100},"copy":["抄送ID"],"notify":["Station"],"deadline":60,"reminder":10}]。kind可选person/all/any/manager/departmentHead。第2步起when数字≥或文本相等。修改已有版本传versionId，steps每项用node指定人工节点，按需替换ids/copy/notify/时限，另存草稿。空白版本可生成完整审批。',
     writeIntent: [
       '流程',
       '审批',

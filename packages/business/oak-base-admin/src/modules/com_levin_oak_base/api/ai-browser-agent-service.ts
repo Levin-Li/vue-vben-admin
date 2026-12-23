@@ -164,6 +164,7 @@ async function streamChat(
   image?: string,
   nativeTools = false,
 ) {
+  let multipleCalls = false;
   const controller = new AbortController();
   const onAbort = () => controller.abort();
   signal?.addEventListener('abort', onAbort, { once: true });
@@ -344,6 +345,7 @@ async function streamChat(
         throw Error('模型响应不唯一');
       if (choice.finish_reason) finishReason = choice.finish_reason;
       for (const call of choice.delta.tool_calls ?? []) {
+        if (nativeTools && call.index > 0) multipleCalls = true;
         if (
           !nativeTools ||
           call.index !== 0 ||
@@ -410,6 +412,10 @@ async function streamChat(
   } catch {
     if (signal?.aborted) throw new Error('当前会话已失效');
     if (controller.signal.aborted) throw new Error('网页模型请求超时');
+    if (multipleCalls)
+      throw Object.assign(new Error('网页模型请求失败：一次只能执行一个工具'), {
+        code: 'MULTIPLE_AGENT_CALLS',
+      });
     if (image)
       throw new Error('图片请求失败，请确认所选模型支持图片及当前图片大小。');
     throw new Error('网页模型请求失败，请检查浏览器跨域许可、端点和凭证配置');
