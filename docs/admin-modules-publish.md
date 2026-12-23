@@ -1,5 +1,7 @@
 # 后台前端模块发布说明
 
+[2026-12-24 管理端与工作流配套发布](releases/20261224-admin-workflow.md)
+
 [登录页与头像菜单发布记录](releases/20261223-avatar-tools.md)
 [2026-12-22 6.1.0 组织选择、名称或 ID 查询与 AI 配套发布](releases/20261222-domain-release.md)
 
