@@ -1,3 +1,4 @@
+import { showPageStep } from './virtual-cursor';
 import type { PageWrite } from './crud/approval';
 import type { AgentSkill } from './skills';
 import { nextTick, shallowReactive } from 'vue';
@@ -11,11 +12,13 @@ interface Menu {
   show?: boolean;
 }
 interface Page {
+  demonstrate?: (action: string) => Promise<void>;
   title?: string;
   commit?: (
     input: PageWrite,
     guard: () => void,
     ready?: () => Promise<void>,
+    request?: string,
   ) => Promise<string>;
   active: () => boolean;
   ready?: () => boolean;
@@ -24,13 +27,14 @@ interface Page {
   act: (args: Record<string, unknown>, check: () => void) => Promise<string>;
 }
 export interface Navigation {
+  home?: string;
   directory?: () => import('./business-discovery').BusinessPage[];
   menus: Menu[];
   path: string;
   open: (path: string) => Promise<unknown>;
   captureSessionGuard?: () => () => Promise<void>;
   viewKey?: string;
-  resolveView?: (path:string) => {path:string; title:string}|undefined;
+  resolveView?: (path: string) => { path: string; title: string } | undefined;
   resolve?: (path: string) => { path: string; title: string } | undefined;
 }
 const pages = shallowReactive(new Map<string, Page[]>());
@@ -46,14 +50,20 @@ function current(path: string) {
   const active = pages.get(path)?.filter((p) => p.active());
   return active?.length === 1 ? active[0] : undefined;
 }
-function directory(nav: Navigation, includeViews=false) {
+function directory(
+  nav: Navigation,
+  includeViews = false,
+  breadcrumbs?: Map<string, string>,
+) {
   const entries = new Map<string, string>();
-  function visit(menus: Menu[]) {
+  function visit(menus: Menu[], parents: string[] = []) {
     for (const menu of menus) {
       if (menu.show === false || menu.disabled) continue;
       const path = menu.path;
       if (/^\/(?!\/)[^?#\\]+$/.test(path)) {
-        const route = nav.resolve?.(path) ?? (includeViews?nav.resolveView?.(path):undefined);
+        const route =
+          nav.resolve?.(path) ??
+          (includeViews ? nav.resolveView?.(path) : undefined);
         const canonical = route?.path || path;
         const page = current(canonical);
         const title =
@@ -61,10 +71,16 @@ function directory(nav: Navigation, includeViews=false) {
           menu.name ||
           page?.title ||
           canonical.split('/').pop();
-        if (title && (route || page || (!nav.resolve && menu.name)))
+        if (title && (route || page || (!nav.resolve && menu.name))) {
           entries.set(canonical, title.slice(0, 80));
+          breadcrumbs?.set(
+            canonical,
+            [...parents, menu.name || title].join(' → '),
+          );
+        }
       }
-      if (menu.children) visit(menu.children);
+      if (menu.children)
+        visit(menu.children, menu.name ? [...parents, menu.name] : parents);
     }
   }
   visit(nav.menus);
@@ -73,7 +89,7 @@ function directory(nav: Navigation, includeViews=false) {
 // 非 CRUD 路由仅用于本页视图操作，不能进入标准 CRUD 菜单或获得提交能力。
 export function viewTitle(nav?: Navigation) {
   if (!nav?.resolveView || !nav.captureSessionGuard) return;
-  return directory({...nav,resolve:nav.resolveView}).get(nav.path);
+  return directory({ ...nav, resolve: nav.resolveView }).get(nav.path);
 }
 
 export function isStandardPage(path: string) {
@@ -81,16 +97,22 @@ export function isStandardPage(path: string) {
 }
 
 export function captureView(navigate: () => Navigation | undefined) {
-  const nav=navigate();
-  const title=viewTitle(nav);
+  const nav = navigate();
+  const title = viewTitle(nav);
   if (!nav || !title || !nav.captureSessionGuard) return;
-  const path=nav.path;
-  const key=nav.viewKey;
-  const validate=nav.captureSessionGuard();
+  const path = nav.path;
+  const key = nav.viewKey;
+  const validate = nav.captureSessionGuard();
   return async () => {
     await validate();
-    const live=navigate();
-    if (!live || live.path!==path || live.viewKey!==key || viewTitle(live)!==title) throw new Error('当前页面、共享或授权已变化');
+    const live = navigate();
+    if (
+      !live ||
+      live.path !== path ||
+      live.viewKey !== key ||
+      viewTitle(live) !== title
+    )
+      throw new Error('当前页面、共享或授权已变化');
   };
 }
 
@@ -101,13 +123,15 @@ export function pageTitle(nav?: Navigation) {
 }
 
 const intents = {
-  search: /页面|菜单|功能|查找|搜索/,
-  open: /打开|进入|切换|前往|查询|查找|查看|筛选|新增|编辑|删除|修改|查一下|帮我查/,
+  search:
+    /页面|菜单|功能|查找|搜索|打开|进入|查询|统计|多少|导出|新增|修改|编辑|删除|查看/,
+  open: /打开|进入|切换|跳转|转到|统计|多少|导出|新建|创建|添加|前往|查询|查找|查看|筛选|新增|编辑|删除|修改|查一下|帮我查/,
+  export: /导出/,
   describe:
-    /说明|介绍|页面|功能|字段|表单|条件|能做|查询|查看|新增|编辑|填写|修改|筛选/,
-  read: /查看|读取|列表|统计|分析|查询|显示|选中|详情|总结|修改|编辑|改名/,
+    /统计|多少|导出|创建|新建|说明|介绍|页面|功能|字段|表单|条件|能做|查询|查看|新增|编辑|填写|修改|筛选/,
+  read: /多少|总数|查看|读取|列表|统计|分析|查询|显示|选中|详情|总结|修改|编辑|改名/,
   refresh: /刷新|重新加载/,
-  query: /查询|查找|搜|筛选|查一下|帮我查|过滤/,
+  query: /统计|多少|总数|查询|查找|搜|筛选|查一下|帮我查|过滤/,
   set: /条件|填入|筛选|设置/,
   reset: /重置|清空查询/,
   nextPage: /下一页|翻页/,
@@ -120,18 +144,136 @@ const intents = {
   create: /新建|新增|创建|添加/,
   edit: /修改|编辑|更改|改为|改成|改名/,
   fill: /修改|编辑|更改|填写|填入|新增|新建|创建|添加|改为|改成/,
-  validate: /校验|检查|验证|必填|没填/,
+  validate: /保存|提交|新增|创建|修改|校验|检查|验证|必填|没填/,
   diff: /差异|修改|变化|对比|改了/,
   cancel: /取消|关闭表单|放弃/,
   locateDelete: /删除/,
 };
+const shortTitle = (text: string) =>
+  text.replace(/(?:管理|列表|维护|查询)$/, '');
+
+function menuMatches(nav: Navigation, text: string) {
+  const breadcrumbs = new Map<string, string>();
+  const menus = [...directory(nav, true, breadcrumbs)].map(([path, title]) => ({
+    path,
+    title,
+    label: breadcrumbs.get(path) ?? title,
+  }));
+  const normalize = (s: string) => s.replace(/[\s→>/]/g, '').toLowerCase();
+  const input = normalize(text);
+  const paths = menus.filter(
+    (item) =>
+      input.includes(normalize(item.label)) && item.label.includes(' → '),
+  );
+  if (paths.length) return paths;
+  const matches = menus.map((item) => {
+    const name = item.label.split(' → ').at(-1)!;
+    const names = [
+      item.title,
+      name,
+      shortTitle(item.title),
+      shortTitle(name),
+    ].map(normalize);
+    const score = Math.max(
+      0,
+      ...names.filter((n) => n && input.includes(n)).map((n) => n.length),
+    );
+    return { ...item, score };
+  });
+  const best = Math.max(0, ...matches.map((item) => item.score));
+  return matches.filter((item) => best && item.score === best);
+}
+
+export function navigationTarget(request: string) {
+  return request
+    .trim()
+    .match(
+      /^(?:请)?(?:帮我|给我)?(?:打开|进入|切换到|跳转到|前往|转到)\s*[「“]?([^，,。！？、\n]{1,80}?)[」”]?(?:页面|界面|菜单)?[。！]?$/,
+    )?.[1]
+    ?.trim();
+}
+
+// 纯导航直接执行，不依赖模型是否主动发现页面工具。复合任务交给规划器。
+export async function openRequestedPage(
+  navigate: () => Navigation | undefined,
+  request: string,
+  mode?: 'fast' | 'human',
+) {
+  const query = navigationTarget(request);
+  const nav = navigate();
+  if (!query || !nav) return;
+  if (
+    query === '首页' &&
+    nav.home &&
+    nav.captureSessionGuard &&
+    /^\/(?!\/)[^?#\\]+$/.test(nav.home)
+  ) {
+    const verify = nav.captureSessionGuard();
+    const dest = nav.home;
+    if (
+      current(nav.path)?.context &&
+      /^(create|edit|export)$/.test(
+        (current(nav.path)?.context() as { view?: string })?.view ?? '',
+      )
+    )
+      return '请先处理未关闭的表单';
+    if (mode === 'human') await showPageStep('首页');
+    await verify();
+    const before = navigate();
+    if (before?.path !== nav.path || before.home !== dest)
+      return '页面或首页配置已变化';
+    await nav.open(dest);
+    await nextTick();
+    await verify();
+    const after = navigate();
+    return after?.path === dest && after.home === dest
+      ? '已打开「首页」。'
+      : '未能核实首页已打开。';
+  }
+  const candidates = menuMatches(nav, query).filter((item) => {
+    const name = item.label.split(' → ').at(-1)!;
+    return [
+      item.title,
+      name,
+      shortTitle(item.title),
+      shortTitle(name),
+      item.label,
+    ].some(
+      (value) =>
+        value.replace(/[\s→>/]/g, '').toLowerCase() ===
+        query.replace(/[\s→>/]/g, '').toLowerCase(),
+    );
+  });
+  if (candidates.length > 1)
+    return (
+      '匹配到多个菜单，请指定完整路径：' +
+      candidates.map((item) => item.label).join('、')
+    );
+  const target = candidates[0]?.title;
+  if (!target) return;
+  const tools = pageTools(navigate, request, mode, true);
+  if (!tools?.skill.execute) return '页面授权已变化，无法打开。';
+  try {
+    await tools.skill.execute({ action: 'open', target }, false);
+    return '已打开「' + target + '」。';
+  } catch {
+    return (
+      '未能核实「' +
+      target +
+      '」已打开，请检查未关闭的表单、页面加载状态和菜单权限。'
+    );
+  }
+}
+
 export function pageTools(
   navigate: () => Navigation | undefined,
   request: string,
+  mode: 'fast' | 'human' = 'fast',
+  navigationOnly = false,
 ) {
   const nav = navigate();
   if (!nav) return;
-  const entries = directory(nav,true);
+  const entries = directory(nav, true);
   if (!entries.size) return;
   let path = nav.path;
   let page = current(path);
@@ -180,7 +322,7 @@ export function pageTools(
     risk: 'read',
     maxRecords: 20,
     description:
-      '授权页面导航、查询、选行、详情及表单准备，禁止提交。target=菜单标题，row=当前页行号，values=字段键值对象的 JSON 字符串，rows=逗号分隔行号，field=排序列，order=asc/desc。',
+      'search 查菜单，open 跳转，describe 查看字段，query 查询，export 打开导出设置。授权页面导航、查询、选行、详情及表单准备，禁止提交。target=菜单标题，row=当前页行号，values=字段键值对象的 JSON 字符串，rows=逗号分隔行号，field=排序列，order=asc/desc。',
     inputSchema: {
       required: ['action'],
       properties: {
@@ -202,7 +344,7 @@ export function pageTools(
       const now = navigate();
       if (!now || now.path !== path || !intents[action].test(request))
         throw new Error('请明确指定页面和操作');
-      const live = directory(now,true);
+      const live = directory(now, true);
       const target = String(args.target || '');
       if (action === 'search')
         return {
@@ -213,23 +355,32 @@ export function pageTools(
             .slice(0, 100),
         };
       if (action === 'open') {
-        const candidates = [...live].filter(([, t]) => t === target);
-        const short = target.replace(/管理$/, '');
-        if (candidates.length !== 1 || !short || !request.includes(short))
+        const candidates = menuMatches(now, request);
+        const selected = candidates[0];
+        if (!selected || candidates.length !== 1 || selected.title !== target)
           throw new Error('请明确指定唯一的授权菜单');
-        const dest = candidates[0]![0];
+        const dest = selected.path;
         if (path !== dest) {
           if (
             page &&
             (page.context() as { view?: string })?.view?.match(
-              /^(create|edit)$/,
+              /^(create|edit|export)$/,
             )
           )
             throw new Error('请先处理未关闭的表单');
+          if (mode === 'human') await showPageStep(target);
           const verify = now.captureSessionGuard?.();
           await verify?.();
-          const fresh=navigate();
-          if(!fresh||fresh.path!==path||directory(fresh,true).get(dest)!==target)throw new Error('菜单授权已变化');
+          const fresh = navigate();
+          const rechecked = fresh && menuMatches(fresh, request);
+          if (
+            !fresh ||
+            fresh.path !== path ||
+            directory(fresh, true).get(dest) !== target ||
+            rechecked?.length !== 1 ||
+            rechecked[0]?.path !== dest
+          )
+            throw new Error('菜单授权已变化');
           await now.open(dest);
           await verify?.();
         }
@@ -237,15 +388,27 @@ export function pageTools(
         await nextTick();
         for (let i = 0; i < 100; i++) {
           const active = navigate();
-          if (!active || active.path !== path || !directory(active,true).has(path))
+          if (
+            !active ||
+            active.path !== path ||
+            !directory(active, true).has(path)
+          )
             throw new Error('页面已切换或授权已失效');
           page = current(path);
           if (page && page.ready?.() !== false) break;
-          if (!page && i>=3 && viewTitle(active)===target && !/(填写|选中|填入|查询|查看详情|编辑|新增|删除|筛选|保存|排序)/.test(request)) {
-            const guard=captureView(navigate);
-            if(!guard)throw new Error('授权页面已变化');
+          if (
+            !page &&
+            (navigationOnly || !active.resolve?.(path)) &&
+            viewTitle(active) === target
+          ) {
+            const guard = captureView(navigate);
+            if (!guard) throw new Error('授权页面已变化');
             await guard();
-            return {count:1,source:'菜单导航',data:{opened:target,navigationOnly:true}};
+            return {
+              count: 1,
+              source: '菜单导航',
+              data: { opened: target, navigationOnly: true },
+            };
           }
           await new Promise((resolve) => setTimeout(resolve, 100));
         }
@@ -260,6 +423,11 @@ export function pageTools(
         throw new Error('请先进入指定页面');
       if (revision !== page.revision?.())
         throw new Error('数据或表单已变化，请重新核对目标');
+      if (mode === 'human' && !['read', 'describe'].includes(action)) {
+        await page.demonstrate?.(action);
+        check();
+        if (revision !== page.revision?.()) throw new Error('页面已变化');
+      }
       const result =
         action === 'describe' || action === 'read'
           ? '已读取授权页面'
@@ -277,7 +445,20 @@ export function pageTools(
   };
   const writes: PageWrite['action'][] = [];
   const batch = /批量|全部选中|选中的|多条|这几条|这些/.test(request);
-  if (/保存|提交/.test(request) && !batch) writes.push('save');
+  if (
+    /保存|提交|创建|新增|修改|更新/.test(request) &&
+    !/不(?:要|用|必|再|能|准|允许)?(?:提交|保存|创建|新增|修改)|预览|打开.*(?:窗口|表单)/.test(
+      request,
+    ) &&
+    (!/仅填写|只填|不要/.test(request) || /保存|提交/.test(request)) &&
+    !batch
+  )
+    writes.push('save');
+  if (
+    /导出/.test(request) &&
+    !/不导出|不要|仅查看|预览|打开.*(?:窗口|设置)/.test(request)
+  )
+    writes.push('export');
   if (/删除/.test(request)) writes.push(batch ? 'batchDelete' : 'delete');
   if (batch && /修改|改为|更新|更改|改成/.test(request))
     writes.push('batchEdit');
@@ -288,7 +469,7 @@ export function pageTools(
         risk: 'confirm',
         maxRecords: 20,
         description:
-          '仅请求一次人工授权。save 保存已打开表单，delete 指定 row，batchEdit 用 values 填写已选记录，batchDelete 删除已选记录。禁止自行确认。',
+          '仅请求一次人工授权。export 确认当前导出窗口，save 保存已打开表单，delete 指定 row，batchEdit 用 values 填写已选记录，batchDelete 删除已选记录。禁止自行确认。',
         inputSchema: {
           required: ['action'],
           properties: {
@@ -313,12 +494,17 @@ export function pageTools(
       (params.row !== undefined && params.action !== 'delete')
     )
       throw new Error('写入参数与任务不匹配');
+    if (mode === 'human') {
+      await page.demonstrate?.(params.action);
+      check();
+      if (page.revision?.() !== revision) throw new Error('表单已变化');
+    }
     consumed = true;
-    return page.commit(params, check, nav?.captureSessionGuard?.());
+    return page.commit(params, check, nav?.captureSessionGuard?.(), request);
   }
   return {
     skill,
-    standardPage: !!pages.get(path)?.some(item=>item.active()),
+    standardPage: !!pages.get(path)?.some((item) => item.active()),
     commit,
     confirmWrite,
     context: {

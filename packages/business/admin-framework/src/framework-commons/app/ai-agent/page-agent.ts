@@ -85,6 +85,7 @@ export async function operateView(
   verify: Guard,
   signal: AbortSignal,
   choose: (index: number) => Promise<number>,
+  mode: 'fast' | 'human' = 'fast',
 ) {
   signal.throwIfAborted();
   await verify();
@@ -227,17 +228,23 @@ export async function operateView(
     execute: async ({ index }: { index: number }) => {
       if (clicked || !requested || controller.index !== index || state())
         throw changed();
-      await runVirtualCursor(signal, [
-        {
-          action: 'view',
-          target: el,
-          guard: async () => {
-            await guard();
-            if (state()) throw changed();
+      if (mode === 'fast') {
+        await guard();
+        signal.throwIfAborted();
+        if (state()) throw changed();
+        await perform();
+      } else
+        await runVirtualCursor(signal, [
+          {
+            action: 'view',
+            target: el,
+            guard: async () => {
+              await guard();
+              if (state()) throw changed();
+            },
+            perform,
           },
-          perform,
-        },
-      ]);
+        ]);
       await nextTick();
       return 'checked';
     },

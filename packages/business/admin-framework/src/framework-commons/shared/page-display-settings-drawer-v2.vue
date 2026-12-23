@@ -2311,7 +2311,8 @@ onMounted(() => {
                 </Form.Item>
                 <Form.Item label="默认不展示标题" class="mb-0">
                   <Switch
-                    v-model:checked="queryHolder().defaultHideFieldTitle"
+                    :checked="queryHolder().defaultHideFieldTitle ?? true"
+                    @update:checked="queryHolder().defaultHideFieldTitle = Boolean($event)"
                   />
                 </Form.Item>
               </Tooltip>

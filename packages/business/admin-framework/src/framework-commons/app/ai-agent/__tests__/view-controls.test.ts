@@ -4,6 +4,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { operateView } from '../page-agent';
 import { findViewControl } from '../view-controls';
 
+// 模拟 Chrome 的 Navigation API，避免 SDK 为旧浏览器启动跨用例轮询。
+vi.hoisted(()=>{Object.defineProperty(window,'navigation',{configurable:true,value:new EventTarget()})});
+
 const request = { kind: 'expand' as const, label: '业务说明' };
 const guard = async () => {};
 const controller = new AbortController();
@@ -11,7 +14,7 @@ const choose = async (index: number) => index;
 
 beforeEach(() => {
   document.body.innerHTML = '<main id="__vben_main_content"><details><summary style="visibility:visible">业务说明</summary>摘要</details></main>';
-  vi.spyOn(HTMLElement.prototype,'getClientRects').mockReturnValue([{}] as DOMRectList);
+  vi.spyOn(HTMLElement.prototype,'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
   // DOM 布局和命中编号由真实浏览器提供，单元测试仅替代这一层。
   vi.spyOn(PageController.prototype,'updateTree').mockImplementation(async()=>{
     const marker = document.querySelector('summary')?.getAttribute('data-oak-view-index');

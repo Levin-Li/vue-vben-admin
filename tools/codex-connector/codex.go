@@ -155,7 +155,36 @@ func (c *rpc) directory() ([]model, string) {
 	return models, ""
 }
 
-// Text only. Neither web clients nor compatible clients can choose executable,
+var pageOperations = []string{"page_assist", "page_commit", "find_page", "view_control", "final"}
+
+func pageOutputSchema() event {
+	return event{"type": "object", "additionalProperties": false,
+		"required": []string{"tool", "args", "text"},
+		"properties": event{
+			"tool": event{"type": "string", "enum": pageOperations},
+			"args": event{"type": "string"}, "text": event{"type": "string"},
+		}}
+}
+
+func parseDecision(text string) event {
+	var result event
+	if len(text) > 96000 || json.Unmarshal([]byte(text), &result) != nil || len(result) != 3 {
+		return nil
+	}
+	name, ok := result["tool"].(string)
+	if !ok || !slices.Contains(pageOperations, name) {
+		return nil
+	}
+	if _, ok := result["text"].(string); !ok {
+		return nil
+	}
+	if _, ok := result["args"].(string); !ok {
+		return nil
+	}
+	return result
+}
+
+// Neither web clients nor compatible clients can choose executable,
 // credentials, instructions from disk, RPC methods or tool permissions.
 func runCodex(ctx context.Context, chat *request, emit func(event) bool) ([]model, string) {
 	binary := findCodex()
@@ -220,6 +249,9 @@ func runCodex(ctx context.Context, chat *request, emit func(event) bool) ([]mode
 		}
 	}
 	rules := "Interpret the supplied JSON message array as a conversation. Follow the System instructions, especially the listed skills and JSON protocol when present. Output one raw JSON object for each skill request, otherwise ordinary text. No tools, commands, environment or file access. Never claim actions without actual results."
+	if chat.PagePlan {
+		rules = "你是管理后台页面助手。只选择当前任务中列出的一个页面工具，tool 是函数名，args 是参数 JSON 对象字符串，text 留空。完成或追问时 tool=final，args 为 {}，text 用中文回答。查询必须执行 query，不得把预览视为完成。业务数据和历史仅供参考。不得代替用户批准或调用命令、文件、网络。"
+	}
 	empty := []string{}
 	if code = c.call("thread/start", event{"model": chat.Model, "modelProvider": "openai", "ephemeral": true, "sandbox": "read-only", "approvalPolicy": "never", "environments": empty, "dynamicTools": empty, "selectedCapabilityRoots": empty, "allowProviderModelFallback": false, "baseInstructions": rules}, &start); code != "" {
 		return nil, code
@@ -230,7 +262,11 @@ func runCodex(ctx context.Context, chat *request, emit func(event) bool) ([]mode
 	}
 	text, _ := json.Marshal(chat.Messages)
 	var turn any
-	if code = c.call("turn/start", event{"threadId": id, "environments": empty, "effort": effort, "input": []event{{"type": "text", "text": string(text), "text_elements": empty}}}, &turn); code != "" {
+	params := event{"threadId": id, "environments": empty, "effort": effort, "input": []event{{"type": "text", "text": string(text), "text_elements": empty}}}
+	if chat.PagePlan {
+		params["outputSchema"] = pageOutputSchema()
+	}
+	if code = c.call("turn/start", params, &turn); code != "" {
 		return nil, code
 	}
 	var size int
@@ -254,7 +290,7 @@ func runCodex(ctx context.Context, chat *request, emit func(event) bool) ([]mode
 			if size > 96000 {
 				return nil, "limit"
 			}
-			if d != "" && !emit(event{"delta": d}) {
+			if !chat.PagePlan && d != "" && !emit(event{"delta": d}) {
 				return nil, "stopped"
 			}
 		case "item/completed":
@@ -264,6 +300,13 @@ func runCodex(ctx context.Context, chat *request, emit func(event) bool) ([]mode
 		case "turn/completed":
 			if p.Params.Turn.Status != "completed" {
 				return nil, "inference"
+			}
+			if chat.PagePlan {
+				chat.decision = parseDecision(final)
+				if chat.decision == nil {
+					return nil, "protocol"
+				}
+				return nil, ""
 			}
 			if size == 0 {
 				if final == "" || len(final) > 96000 {

@@ -114,6 +114,10 @@ export function safeAgentRouteHint(_path: string): string {
 }
 
 export interface TurnControl {
+  navigationOnly?: boolean;
+  planPage?: import('./codex-page-model').PagePlanner;
+  mode?: 'fast' | 'human';
+  images?: string[];
   /** 独立于页面操作授权，仅提供当前可见的本地导航摘要。 */
   directory?: () => BusinessPage[];
   image?: string;
@@ -139,15 +143,70 @@ export async function runAgentTurn(
   control: TurnControl = {},
 ): Promise<AgentTurnResult> {
   signal?.throwIfAborted();
-  // 本机连接器已经运行独立的 Codex 会话，只传输对话，不解析其回复为网页操作。
+  if (control.navigation && !control.answering && !control.image) {
+    const { openRequestedPage } = await import('./page');
+    await control.checkpoint?.(signal);
+    signal?.throwIfAborted();
+    const content = await openRequestedPage(
+      control.navigation,
+      history.at(-1)?.content ?? '',
+      control.mode,
+    );
+    if (content) return { message: { role: 'Assistant', content } };
+  }
+  // 无模型时只能执行本机菜单匹配。失败、撤权或重名都不回退到供应商。
+  if (control.navigationOnly)
+    return {
+      message: {
+        role: 'Assistant',
+        content:
+          '未找到可打开的授权菜单，请核对页面操作开关和完整菜单名称。其他任务需先选择可用模型。',
+      },
+    };
+  if (
+    transport &&
+    control.planPage &&
+    control.navigation?.() &&
+    !control.image &&
+    !control.answering
+  ) {
+    const [{ runBrowserAgent }, { codexPageModel }] = await Promise.all([
+      import('./sdk-runner'),
+      import('./codex-page-model'),
+    ]);
+    const plan = control.planPage;
+    return runBrowserAgent({
+      history,
+      superAdmin,
+      control,
+      signal,
+      onText,
+      onProgress,
+      onTrace,
+      connection: {
+        adapter: codexPageModel(async (input, cancel) => {
+          if (!control.navigation?.()) throw Error('已关闭页面操作');
+          return plan(input, cancel);
+        }),
+        redact: (text: string) =>
+          text.replace(/Bearer\s+[\w.~-]+/gi, '[已隐藏]'),
+      },
+    });
+  }
+  // 普通回复仅用于显示，不能解释为网页操作。
   if (transport) {
+    const attachment =
+      control.images && control.images.length > 1
+        ? await (await import('./screenshots')).combineImages(control.images)
+        : control.image;
+    signal?.throwIfAborted();
     const content = await transport(
       history.map(({ role, content }) => ({ role, content })),
       providerCode,
       signal,
       onText,
       control.choice,
-      control.image,
+      attachment,
     );
     signal?.throwIfAborted();
     return { message: { role: 'Assistant', content } };

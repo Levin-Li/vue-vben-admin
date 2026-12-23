@@ -6,6 +6,7 @@ export default defineConfig({
   testDir: './tests/e2e',
   testMatch: [
     'interface-scale-real.spec.ts',
+    'menu-search.spec.ts',
     'preferences-geometry-real.spec.ts',
     'preferences-galaxy-real.spec.ts',
     'preferences-jade-real.spec.ts',

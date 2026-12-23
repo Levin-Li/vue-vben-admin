@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildCrudQueryItems, normalizeCrudBetweenParams, serializeCrudBetweenRange } from '../crud-query-items';
+import { queryOptions, querySelection, buildCrudQueryItems, normalizeCrudBetweenParams, serializeCrudBetweenRange } from '../crud-query-items';
 
 describe('标准 CRUD 时间范围查询项', () => {
   it('将 After/Before 后缀的日期时间字段合并为一个范围', () => {
@@ -71,5 +71,22 @@ describe('标准 CRUD 时间范围查询项', () => {
     normalizeCrudBetweenParams(params, fields);
     expect(params).toEqual({ betweenCreateTime: '2030-01-01T00:00:00,' });
     expect(() => normalizeCrudBetweenParams({ ...params, lteCreateTime: '2030-12-31T23:59:59' }, fields)).toThrow();
+  });
+});
+
+describe('公共查询的全部选项', () => {
+  it('首项仅用于清除筛选，不修改共享选项或误清零值', () => {
+    const options = [{ label: '零', value: 0 }, { label: '全部', value: '' }];
+    expect(queryOptions('状态', options)).toEqual([
+      { label: '全部状态', value: '' },
+      options[0],
+    ]);
+    expect(options).toHaveLength(2);
+    for (const value of ['', [0, ''], ['']]) {
+      expect(querySelection(value)).toBeUndefined();
+    }
+    for (const value of [0, false, 'false', [0], ['110000', '110100']]) {
+      expect(querySelection(value)).toEqual(value);
+    }
   });
 });

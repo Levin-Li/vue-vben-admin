@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { MenuRecordRaw } from '@vben/runtime/types';
 
-import { nextTick, onMounted, ref, shallowRef, watch } from 'vue';
+import { inject, nextTick, onMounted, ref, shallowRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { SearchX, X } from '@vben/runtime/icons';
@@ -35,44 +35,26 @@ const activeIndex = ref(-1);
 const searchItems = shallowRef<MenuRecordRaw[]>([]);
 const searchResults = ref<MenuRecordRaw[]>([]);
 
-const handleSearch = useThrottleFn(search, 200);
+// 由宿主提供公共拼音匹配，独立使用布局包时仍支持原有跳字搜索。
+const matchesMenu = inject<(keyword: string, text: string) => boolean>(
+  'vben:globalSearchMatcher',
+);
+const handleSearch = useThrottleFn(() => {
+  // 执行时读取最新输入，避免节流中的旧查询覆盖刚恢复的历史。
+  const keyword = props.keyword.trim().toLowerCase();
+  if (!keyword) return;
 
-// 搜索函数，用于根据搜索关键词查找匹配的菜单项
-function search(searchKey: string) {
-  // 去除搜索关键词的前后空格
-  searchKey = searchKey.trim();
-
-  // 如果搜索关键词为空，清空搜索结果并返回
-  if (!searchKey) {
-    searchResults.value = [];
-    return;
-  }
-
-  // 使用搜索关键词创建正则表达式
-  const reg = createSearchReg(searchKey);
-
-  // 初始化结果数组
+  const reg = createSearchReg(keyword);
   const results: MenuRecordRaw[] = [];
-
-  // 遍历搜索项
   traverseTreeValues(searchItems.value, (item) => {
-    // 如果菜单项的名称匹配正则表达式，将其添加到结果数组中
-    if (reg.test(item.name?.toLowerCase())) {
+    const name = item.name ?? '';
+    if (matchesMenu?.(keyword, name) || reg.test(name.toLowerCase())) {
       results.push(item);
     }
   });
-
-  // 更新搜索结果
-  searchResults.value = results;
-
-  // 如果有搜索结果，设置索引为 0
-  if (results.length > 0) {
-    activeIndex.value = 0;
-  }
-
-  // 赋值索引为 0
-  activeIndex.value = 0;
-}
+  searchResults.value = uniqueByField(results, 'path');
+  activeIndex.value = results.length > 0 ? 0 : -1;
+}, 200, true);
 
 // When the keyboard up and down keys move to an invisible place
 // the scroll bar needs to scroll automatically
@@ -193,11 +175,12 @@ function createSearchReg(key: string) {
 watch(
   () => props.keyword,
   (val) => {
-    if (val) {
-      handleSearch(val);
-    } else {
-      searchResults.value = [...searchHistory.value];
+    if (val.trim()) {
+      handleSearch();
+      return;
     }
+    searchResults.value = val ? [] : searchHistory.value;
+    activeIndex.value = -1;
   },
 );
 
@@ -255,7 +238,7 @@ onMounted(() => {
           {{ $t('ui.widgets.search.recent') }}
         </li>
         <li
-          v-for="(item, index) in uniqueByField(searchResults, 'path')"
+          v-for="(item, index) in searchResults"
           :key="item.path"
           :class="
             activeIndex === index
@@ -264,13 +247,13 @@ onMounted(() => {
           "
           :data-index="index"
           :data-search-item="index"
-          class="bg-accent flex-center group mb-3 w-full cursor-pointer rounded-lg px-4 py-4"
+          class="bg-accent flex-center group mb-1.5 w-full cursor-pointer rounded-lg px-3 py-2 text-sm"
           @click="handleEnter"
           @mouseenter="handleMouseenter"
         >
           <VbenIcon
             :icon="item.icon"
-            class="mr-2 size-5 flex-shrink-0"
+            class="mr-2 size-4 flex-shrink-0"
             fallback
           />
 

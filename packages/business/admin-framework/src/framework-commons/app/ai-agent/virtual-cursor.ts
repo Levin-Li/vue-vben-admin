@@ -127,3 +127,33 @@ export async function runVirtualCursor(
     pointer.remove();
   }
 }
+
+// 标准页面由已登记动作执行。指针只负责演示，不向 DOM 注入事件。
+export async function showPageStep(label: string, root?: HTMLElement) {
+  const area = root ?? document;
+  const target = [
+    ...area.querySelectorAll<HTMLElement>(
+      'button,a,[role="menuitem"],[role="tab"],.vben-menu-item',
+    ),
+  ].find(
+    (el) =>
+      el.getClientRects().length &&
+      (el.getAttribute('aria-label') || el.innerText || '').replace(
+        /\s/g,
+        '',
+      ) === label.replace(/\s/g, ''),
+  );
+  const anchor =
+    target ??
+    root ??
+    document.querySelector<HTMLElement>('#__vben_main_content');
+  if (!anchor?.getClientRects().length) return;
+  await runVirtualCursor(new AbortController().signal, [
+    {
+      action: 'view',
+      target: anchor,
+      guard: async () => {},
+      perform: async () => {},
+    },
+  ]);
+}

@@ -174,3 +174,20 @@ export function normalizeCrudBetweenParams(
     delete params[item.endKey];
   }
 }
+
+/** 空字符串只用作查询菜单的清空入口，不进入业务选项缓存。 */
+export function queryOptions<T extends { value?: unknown }>(
+  label: string,
+  options: T[],
+) {
+  return [
+    { label: `全部${label}`, value: '' },
+    ...options.filter((option) => option.value !== ''),
+  ];
+}
+
+export function querySelection(value: unknown) {
+  return value === '' || (Array.isArray(value) && value.includes(''))
+    ? undefined
+    : value;
+}

@@ -57,6 +57,8 @@ import {
 } from 'vue';
 import { useRoute } from 'vue-router';
 import { toPathRouteName } from '../page-registry';
+import { explicitCorrection, submissionIssue, PageSubmissionStopped, type FieldIssue } from '../app/ai-agent/crud/feedback';
+import { showPageStep } from '../app/ai-agent/virtual-cursor';
 import { canInput, convert, mergeSchema, parseValues, publicField, rangeValue, schemaFields, summary } from '../app/ai-agent/crud/fields';
 import { ordinaryResource, runApprovedTask, type PageWrite, type SubmitGuard } from '../app/ai-agent/crud/approval';
 import { registerPage } from '../app/ai-agent/page';
@@ -343,7 +345,7 @@ import {
 } from './crud-permissions';
 import { nameIdKey, nameIdValues, withNameIdQuery } from './crud-name-id';
 import CrudNameIdInput from './crud-name-id-input.vue';
-import { buildCrudQueryItems, normalizeCrudBetweenParams, serializeCrudBetweenRange } from './crud-query-items';
+import { queryOptions, querySelection, buildCrudQueryItems, normalizeCrudBetweenParams, serializeCrudBetweenRange } from './crud-query-items';
 import { resolveCrudQuickFill } from './crud-quick-fill';
 import {
   buildCrudDeleteParams,
@@ -1484,18 +1486,22 @@ function getPageDisplayInputDisplay(
   return getPageDisplayField(view, key)?.inputDisplay || 'default';
 }
 
-function getSearchFieldLabel(
-  item: (typeof visibleSearchFieldItems.value)[number],
-) {
-  const visibility =
-    getPageDisplayField('query', item.key)?.titleVisibility || 'default';
-  if (visibility === 'hidden') return '';
-  if (
-    visibility === 'default' &&
-    pageDisplayConfig.value.query?.defaultHideFieldTitle === true
-  )
-    return '';
+function searchFieldName(item: SearchFieldItem) {
   return item.kind === 'range' ? item.label : item.field.label;
+}
+
+function getSearchFieldLabel(item: SearchFieldItem) {
+  const visibility = getPageDisplayField('query', item.key)?.titleVisibility;
+  const visible = visibility === 'visible' ||
+    (visibility !== 'hidden' && pageDisplayConfig.value.query?.defaultHideFieldTitle === false);
+  return visible ? searchFieldName(item) : undefined;
+}
+
+function searchOptions(field: CrudFieldConfig) {
+  const options = field.type === 'switch'
+    ? [{ label: '是', value: 'true' }, { label: '否', value: 'false' }]
+    : getFieldOptions(field, searchState);
+  return queryOptions(field.label, options);
 }
 
 function isPageDisplayRoleVisible(
@@ -4214,7 +4220,7 @@ function serializeSubmittableFormValue(
   }
 }
 
-function validateFormFields(keys?: ReadonlySet<string>) {
+function validateFormFields(keys?: ReadonlySet<string>, invalid?: (field:CrudFieldConfig, reason:string)=>void) {
   for (const field of submittableFormFields.value) {
     if (keys && !keys.has(field.key)) continue;
     if (
@@ -4245,6 +4251,7 @@ function validateFormFields(keys?: ReadonlySet<string>) {
       formState,
     );
     if (validationMessage) {
+      invalid?.(field, '格式或取值不符合要求');
       void revealInvalidFormField(field);
       message.warning(getFormValidationMessage(field, validationMessage));
       return false;
@@ -4260,6 +4267,7 @@ function validateFormFields(keys?: ReadonlySet<string>) {
       value === null || value === undefined || String(value).trim() === '';
 
     if (isEmptyArray || isEmptyScalar) {
+      invalid?.(field, '缺少必填值');
       void revealInvalidFormField(field);
       message.warning(
         getFormValidationMessage(field, `请填写${getFormFieldLabel(field)}`),
@@ -5739,7 +5747,8 @@ async function fetchExportRecords() {
   return records;
 }
 
-async function handleExportConfirm() {
+async function handleExportConfirm(verify?: () => void) {
+  if (exporting.value) return;
   if (!canExportPage.value) return;
   const fields = selectedExportFields.value;
 
@@ -5801,6 +5810,7 @@ async function handleExportConfirm() {
     });
     dataAttrAccess.assertCheckpoint(exportCheckpoint);
     requireExportPage();
+    verify?.();
     downloadExcelXlsx(workbook, getExportFileName());
     exportModalOpen.value = false;
 
@@ -5809,10 +5819,11 @@ async function handleExportConfirm() {
     } catch (error) {
       console.error(error);
       message.warning(`导出成功，共 ${records.length} 条，列表刷新失败`);
-      return;
+      return true;
     }
 
     message.success(`导出成功，共 ${records.length} 条`);
+    return true;
   } catch (error) {
     if (
       error instanceof Error &&
@@ -6590,7 +6601,10 @@ async function handleSubmit(approval?:SubmitGuard) {
       finalPayload,
       initialFieldValuePaths,
     );
-    if(approval){approval.verify(finalPayload);approval.attempted=true}
+    if (approval) {
+      approval.verify(finalPayload);
+      approval.attempted = true;
+    }
     let savedId = String(editingRecord.value?.[recordKey.value] ?? '');
     if (isCreating) {
       const created = await (props.config.apiService?.create &&
@@ -6651,6 +6665,7 @@ async function handleSubmit(approval?:SubmitGuard) {
     modalOpen.value = false;
     await loadList();
   } catch (error) {
+    if (approval?.attempted) approval.onFailure?.(error);
     showCrudError(error, '保存失败');
   } finally {
     submitting.value = false;
@@ -8986,6 +9001,8 @@ const agentRevision = () =>
     activeListTableStateKey.value,
     jsonEditSession.value,
     modalOpen.value,
+    modalOpen.value ? currentFormSnapshot() : undefined,
+    exportModalOpen.value ? [exportSelectedFieldKeys.value, buildListQueryParams(1, EXPORT_PAGE_SIZE)] : null,
     actionResultOpen.value,
     getDataAttrPolicyEpoch(),
     agentRows().map((row) => [
@@ -9005,8 +9022,16 @@ function agentSchema(field: CrudFieldConfig) {
   );
   return source?.kind === 'inline' ? source.schema : undefined;
 }
+const userProfile = computed(() =>
+  props.config.agentProfile === 'user' && props.config.apiBase === '/User' &&
+  props.config.apiModuleBase === '/com.levin.oak.base/V1/api',
+);
+function userProfileKey(key: string, create: boolean) {
+  return key === 'name' || key === 'nickname' || (create && key === 'loginName');
+}
 function agentWritable(field: CrudFieldConfig) {
   return (
+    (!userProfile.value || userProfileKey(field.key, !editingRecord.value)) &&
     canInput(field) &&
     !hasFormFieldSlot(field) &&
     !isFormFieldInteractionDisabled(field) &&
@@ -9058,6 +9083,7 @@ function agentContext(offset = 0) {
   const title = props.config.title;
   if (listLocked.value || !autoSearchReady.value) return { title, loading: true };
   const windowFields = <T,>(all: T[]) => all.slice(offset, offset + 16);
+  if (exportModalOpen.value) return { title, view:'export' };
   if (actionResultOpen.value) {
     if (!actionResultUsesRetrievePolicy.value) return { title, busy: true };
     const fields = windowFields(getDetailDisplayFields().filter(publicField));
@@ -9125,6 +9151,7 @@ function agentContext(offset = 0) {
       'previousPage',
       'nextPage',
       'selectMultiple',
+      ...(canExportPage.value && exportableFields.value.length ? ['export'] : []),
       ...(showCreateButton.value || props.config.prepareAgentCreate
         ? ['create']
         : []),
@@ -9229,7 +9256,7 @@ async function agentQuery(args: GenericRecord, check: () => void) {
       ? exact
       : searchFieldItems.value.filter(
           (i) =>
-            getSearchFieldLabel(i) === key ||
+            searchFieldName(i) === key ||
             ((key === 'name' || key === 'containsName') &&
               (i.key === 'containsName' || i.key === nameIdKey)),
         );
@@ -9311,8 +9338,8 @@ async function agentFill(args: GenericRecord, check: () => void) {
     guard();
     if (snapshot !== currentFormSnapshot())
       throw new Error('表单内容已变化，停止填写');
-    if (!agentChanges.has(field.key))
-      agentChanges.set(field.key, { before, after: value });
+    const prior = agentChanges.get(field.key);
+    agentChanges.set(field.key, { before: prior ? prior.before : before, after: value });
     updateFormFieldInput(field, value);
     if (field.type === 'select') handleSelectChange(field, value);
     agentHighlight.value = 'form:' + field.key;
@@ -9345,6 +9372,17 @@ async function agentAct(args: GenericRecord, check: () => void) {
     if (action === 'diff') return '请核对本次辅助填写的变更，尚未保存';
     if (action === 'fill') return agentFill(args, check);
     throw new Error('请先处理已打开的表单');
+  }
+  if (exportModalOpen.value) throw new Error('请先处理导出窗口');
+  if (action === 'export') {
+    requireExportPage();
+    if (!exportableFields.value.length || exportLimitChecking.value) throw new Error('当前不可导出');
+    await openExportModal();
+    await nextTick();
+    check();
+    requireExportPage();
+    if (!exportModalOpen.value) throw new Error('未打开导出设置');
+    return '已打开导出设置，尚未下载，请核对字段和范围并确认导出';
   }
   if (action === 'reset') {
     resetSearch();
@@ -9498,14 +9536,30 @@ async function agentCommit(
   input: PageWrite,
   check: () => void,
   ready?: () => Promise<void>,
+  request = '',
 ) {
+  if (input.action === 'export') {
+    const revision = agentRevision();
+    const guardExport = () => {
+      check();
+      requireExportPage();
+      if (!exportModalOpen.value || modalOpen.value || !selectedExportFields.value.length ||
+          agentRevision() !== revision) throw new PageSubmissionStopped('导出设置已变化，请重新确认。');
+    };
+    await ready?.();
+    guardExport();
+    if (!(await handleExportConfirm(guardExport)))
+      throw new PageSubmissionStopped('导出未完成，请核对原页面的字段、权限和记录数量。');
+    return '本次任务已完成导出操作，已请求浏览器下载，请检查下载记录。';
+  }
   if (
     agentTaskBusy ||
     submitting.value ||
     listLocked.value ||
     actionResultOpen.value ||
     focusedJsonFieldKey.value ||
-    !ordinaryResource(props.config.apiBase + ' ' + props.config.title)
+    (!(userProfile.value && input.action === 'save') &&
+      !ordinaryResource(props.config.apiBase + ' ' + props.config.title))
   )
     throw new Error('请使用原页面的专用授权流程');
   const save = input.action === 'save';
@@ -9518,7 +9572,7 @@ async function agentCommit(
     (props.config.afterSave ||
       props.config.transformSubmit ||
       props.config.finalizeBriefSubmit ||
-      props.config.confirmUpdate ||
+      (props.config.confirmUpdate && !userProfile.value) ||
       props.config.complexGroups?.length ||
       props.config.loadEditRecord ||
       props.config.prepareCreate)
@@ -9546,6 +9600,10 @@ async function agentCommit(
   const create = save && !editingRecord.value;
   if (!create && targets.some((r) => !r || r[key] == null))
     throw new Error('记录没有稳定标识');
+  if (userProfile.value && !create && (editingRecord.value?.superAdmin ||
+      editingRecord.value?.platformAdmin || editingRecord.value?.tenantAdmin ||
+      editingRecord.value?.id === userStore.userInfo?.id))
+    throw new PageSubmissionStopped('管理员和本人资料请在原页面核对，未提交。');
   const op = create ? 'create' : deleting ? 'delete' : 'update';
   if (
     !props.config.apiService?.[op] ||
@@ -9621,8 +9679,32 @@ async function agentCommit(
   const changes = parseValues({ ...input });
   const updates = new Map<string, unknown>();
   let fields: CrudFieldConfig[] = [];
+  let failure: FieldIssue | undefined;
+  async function explainFailure(issue:FieldIssue):Promise<never> {
+    guard();
+    const field=visibleFormFields.value.find(f=>f.key===issue.field && publicField(f) && agentWritable(f));
+    const label=field && getFormFieldLabel(field);
+    const reason=(label ? '「'+label+'」' : '')+issue.reason+'。';
+    if(!issue.rejected) throw new PageSubmissionStopped(reason+'结果未核实，请先核对原页面，禁止重复提交。',true);
+    const replacement=label && explicitCorrection(request,label);
+    if(field && replacement && String(formState[field.key]??'')!==replacement &&
+      (isEmptyChoiceValue(formState[field.key]) || agentChanges.get(field.key)?.after===formState[field.key]) &&
+      ['text','number'].includes(field.type || 'text')) {
+      try {
+        await agentFill({action:'fill',values:JSON.stringify({[field.key]:replacement})},check);
+        check();
+        if(validateFormFields()) throw new PageSubmissionStopped(reason+'已按原指令修正并通过页面校验，尚未保存。请核对后重新发起保存并确认。');
+      } catch(error) {
+        if(error instanceof PageSubmissionStopped) throw error;
+      }
+    }
+    throw new PageSubmissionStopped(reason+'未保存，请核对表单并提供正确的值。');
+  }
   if (save) {
-    if (!validateFormFields()) throw new Error('表单校验未通过');
+    if (!validateFormFields(undefined,(field,reason)=>{failure={field:field.key,reason,rejected:true}}))
+      return explainFailure(failure ?? {reason:'表单校验未通过',rejected:true});
+    if (userProfile.value && create && !String(formState.loginName ?? '').trim())
+      return explainFailure({field:'loginName',reason:'新增用户需要登录名，手机或邮箱注册请在原页面办理',rejected:true});
     fields = visibleFormFields.value.filter(
       (f) =>
         submittableFormFields.value.some((v) => v.key === f.key) &&
@@ -9632,6 +9714,15 @@ async function agentCommit(
             (!(isEmptyChoiceValue(editingRecord.value?.[f.key]) && isEmptyChoiceValue(formState[f.key])) &&
               JSON.stringify(editingRecord.value?.[f.key]) !== JSON.stringify(formState[f.key]))),
     );
+    if (userProfile.value) {
+      const outside = fields.filter(f => !userProfileKey(f.key, create));
+      if (outside.some(f => !create || !Object.hasOwn(props.config.defaultFormValues ?? {}, f.key) ||
+          formState[f.key] !== props.config.defaultFormValues?.[f.key]))
+        throw new PageSubmissionStopped('表单包含其他用户属性，请在原页面核对，未提交。');
+      fields = fields.filter(f=>userProfileKey(f.key,create));
+      if (!fields.length || fields.some(f=>agentChanges.get(f.key)?.after !== formState[f.key]))
+        throw new PageSubmissionStopped('只能确认本次助手填写的用户资料，请在原页面核对。');
+    }
     fields = fields.filter(
       (f) =>
         !(
@@ -9658,6 +9749,27 @@ async function agentCommit(
         '表单没有可预览的普通变更，或包含复杂字段，请到原页面核对',
       );
     for (const field of fields) updates.set(field.key, formState[field.key]);
+    if (userProfile.value && create) {
+      // 仅验证清单里的登录名。失败关闭，不把已有用户记录传给助手。
+      const loginName = String(updates.get('loginName') ?? '').trim();
+      const verifyFailure = new PageSubmissionStopped('无法核验登录名，未提交。请在原页面核对权限和输入。');
+      if (!loginName || !canQuery.value || !props.config.apiService?.list) throw verifyFailure;
+      try {
+        await dataAttrAccess.ensure('list');
+        guard();
+        const params = { loginName, pageIndex:1, pageSize:1, requireTotals:true };
+        dataAttrAccess.assertInput('list',params);
+        const result = await props.config.apiService.list(params);
+        await ready?.();
+        guard();
+        if (!canQuery.value || !Array.isArray(result?.items)) throw verifyFailure;
+        if (result.items.length || Number(result.totals)>0)
+          return explainFailure({field:'loginName',reason:'已存在',rejected:true});
+        if (result.totals !== 0) throw verifyFailure;
+      } catch {
+        throw verifyFailure;
+      }
+    }
   } else if (!deleting) {
     if (!changes.size) throw new Error('请提供批量修改内容');
     for (const [name, value] of changes) {
@@ -9696,6 +9808,7 @@ async function agentCommit(
   const previews = targets.map((row) =>
     [
       targetName(row),
+      ...(userProfile.value && create ? ['新建普通用户，使用页面默认状态，不分配角色、密码和数据范围。'] : []),
       ...fields.map(
         (f) =>
           f.label +
@@ -9777,6 +9890,17 @@ async function agentCommit(
         const approved = currentFormSnapshot();
         attempt.verify = (payload) => {
           guard();
+          // 按清单收窄原页面生成的请求，严禁将未预览的角色、密码或清空标志一并发送。
+          if (userProfile.value) {
+            const fixed = ['category','state','enable','editable','orderCode'];
+            for (const k of Object.keys(payload)) {
+              if (updates.has(k)) continue;
+              if (create && fixed.includes(k) && Object.hasOwn(props.config.defaultFormValues ?? {}, k)
+                && payload[k] === props.config.defaultFormValues?.[k]) continue;
+              if (!create && [key,'optimisticLock','tenantId'].includes(k) && payload[k] === record?.[k]) continue;
+              delete payload[k];
+            }
+          }
           if (
             activeSession !== jsonEditSession.value ||
             !modalOpen.value ||
@@ -9794,12 +9918,17 @@ async function agentCommit(
             throw new Error('实际提交与预览不符');
         };
         try {
+          if(save) attempt.onFailure = error => {
+            failure=submissionIssue(error,fields.filter(publicField).map(f=>({key:f.key,label:getFormFieldLabel(f)})));
+          };
           return !!(await handleSubmit(attempt)) && await verifyResult(record,attempt.savedId);
         } finally {
           attempted ||= attempt.attempted;
         }
       },
     });
+    if (failure && save) return await explainFailure(failure);
+    if (!report.startsWith('本次任务已完成')) return report;
     if (attempted) {
       try {
         // 写操作可能更新授权版本。只等待会话自身的刷新，决不重试写入。
@@ -9832,6 +9961,10 @@ const detachAgentPage = props.embedded
           pageEntryPath &&
         canQuery.value,
       ready: () => autoSearchReady.value && !listLocked.value,
+      demonstrate: async (action) => {
+        const labels: Record<string,string> = {query:'查询',refresh:'刷新',reset:'重置',create:'新增',edit:'编辑',save:'保存',delete:'删除',export:'导出',detail:'详情',nextPage:'下一页',previousPage:'上一页'};
+        await showPageStep(labels[action] ?? action, crudPageRef.value ?? undefined);
+      },
       revision: agentRevision,
       context: agentContext,
       act: agentAct,
@@ -10047,6 +10180,8 @@ watch(
               :key="item.key"
               :class="{ 'agent-field-focus': agentHighlight === 'query:' + item.key }"
               :label="getSearchFieldLabel(item)"
+              role="group"
+              :aria-label="searchFieldName(item)"
               class="mb-0 min-w-0"
               :style="getSearchItemStyle(item)"
             >
@@ -10068,6 +10203,7 @@ watch(
               <CrudNameIdInput
                 v-else-if="item.kind === 'field' && item.field.key === nameIdKey"
                 :value="searchState[item.field.key]"
+                :aria-label="searchFieldName(item)"
                 :placeholder="getPlaceholder(item.field)"
                 :disabled="isSearchFieldInteractionDisabled(item.field)"
                 @update:value="updateSearchFieldInput(item.field, $event)"
@@ -10079,7 +10215,8 @@ watch(
                 @update:value="updateSearchRangeInput(item, $event)"
                 :allow-clear="true"
                 class="w-full"
-                :placeholder="['开始时间', '结束时间']"
+                :aria-label="searchFieldName(item)"
+                :placeholder="[`开始${item.label}`, `结束${item.label}`]"
                 :show-time="item.format === 'datetime'"
                 :value-format="
                   item.format === 'datetime'
@@ -10094,7 +10231,8 @@ watch(
                 @update:value="updateSearchRangeInput(item, $event)"
                 :allow-clear="true"
                 class="w-full"
-                :placeholder="['开始时间', '结束时间']"
+                :aria-label="searchFieldName(item)"
+                :placeholder="[`开始${item.label}`, `结束${item.label}`]"
                 value-format="HH:mm:ss"
               />
               <Checkbox.Group
@@ -10136,14 +10274,15 @@ watch(
                   )
                 "
                 :disabled="isSearchFieldInteractionDisabled(item.field)"
-                @update:value="updateSearchFieldInput(item.field, $event)"
+                @update:value="updateSearchFieldInput(item.field, querySelection($event))"
                 :allow-clear="true"
                 :change-on-select="
                   !isAreaCascaderLevelRestricted(item.field, searchState)
                 "
                 :loading="optionLoadingState[item.field.key]"
-                :options="getFieldOptions(item.field, searchState)"
-                :placeholder="getPlaceholder(item.field)"
+                :options="searchOptions(item.field)"
+                :aria-label="searchFieldName(item)"
+                :placeholder="`全部${item.field.label}`"
                 class="w-full"
                 show-search
                 @dropdown-visible-change="
@@ -10156,6 +10295,7 @@ watch(
                 "
               />
               <UserOrgSelector
+                :all-label="`全部${item.field.label}`"
                 v-else-if="
                   item.field.type === 'org-tree-select' ||
                   item.field.type === 'user-tree-select'
@@ -10203,7 +10343,8 @@ watch(
                     : undefined
                 "
                 :user-api-module-base="config.apiModuleBase ?? ''"
-                :placeholder="getPlaceholder(item.field)"
+                :aria-label="searchFieldName(item)"
+                :placeholder="`全部${item.field.label}`"
                 :selectable-types="[
                   item.field.type === 'user-tree-select' ? 'user' : 'org',
                 ]"
@@ -10224,10 +10365,11 @@ watch(
                   )
                 "
                 :disabled="isSearchFieldInteractionDisabled(item.field)"
-                @update:value="updateSearchFieldInput(item.field, $event)"
+                @update:value="updateSearchFieldInput(item.field, querySelection($event))"
                 :allow-clear="true"
-                :options="getFieldOptions(item.field)"
-                :placeholder="getPlaceholder(item.field)"
+                :options="searchOptions(item.field)"
+                :aria-label="searchFieldName(item)"
+                :placeholder="`全部${item.field.label}`"
                 :filter-option="
                   isRemoteSearchField(item.field)
                     ? false
@@ -10254,11 +10396,12 @@ watch(
                   )
                 "
                 :disabled="isSearchFieldInteractionDisabled(item.field)"
-                @update:value="updateSearchFieldInput(item.field, $event)"
+                @update:value="updateSearchFieldInput(item.field, querySelection($event))"
                 :allow-clear="true"
                 :mode="item.field.multiple ? 'multiple' : undefined"
-                :options="getFieldOptions(item.field)"
-                :placeholder="getPlaceholder(item.field)"
+                :options="searchOptions(item.field)"
+                :aria-label="searchFieldName(item)"
+                :placeholder="`全部${item.field.label}`"
                 :filter-option="
                   isRemoteSearchField(item.field)
                     ? false
@@ -10284,13 +10427,11 @@ watch(
                   )
                 "
                 :disabled="isSearchFieldInteractionDisabled(item.field)"
-                @update:value="updateSearchFieldInput(item.field, $event)"
+                @update:value="updateSearchFieldInput(item.field, querySelection($event))"
                 :allow-clear="true"
-                :options="[
-                  { label: '是', value: 'true' },
-                  { label: '否', value: 'false' },
-                ]"
-                :placeholder="getPlaceholder(item.field)"
+                :options="searchOptions(item.field)"
+                :aria-label="searchFieldName(item)"
+                :placeholder="`全部${item.field.label}`"
                 class="w-full"
               />
               <DatePicker
@@ -10307,6 +10448,7 @@ watch(
                 @update:value="updateSearchFieldInput(item.field, $event)"
                 :allow-clear="true"
                 class="w-full"
+                :aria-label="searchFieldName(item)"
                 :placeholder="getPlaceholder(item.field)"
                 :show-time="item.field.type === 'datetime'"
                 :value-format="
@@ -10327,6 +10469,7 @@ watch(
                 @update:value="updateSearchFieldInput(item.field, $event)"
                 :allow-clear="true"
                 class="w-full"
+                :aria-label="searchFieldName(item)"
                 :placeholder="getPlaceholder(item.field)"
                 value-format="HH:mm:ss"
               />
@@ -10341,6 +10484,7 @@ watch(
                 :disabled="isSearchFieldInteractionDisabled(item.field)"
                 @update:value="updateSearchFieldInput(item.field, $event)"
                 :allow-clear="true"
+                :aria-label="searchFieldName(item)"
                 :placeholder="getPlaceholder(item.field)"
                 class="w-full"
               />
@@ -10356,6 +10500,7 @@ watch(
                 @update:value="updateSearchFieldInput(item.field, $event)"
                 allow-clear
                 :maxlength="item.field.maxLength"
+                :aria-label="searchFieldName(item)"
                 :placeholder="getPlaceholder(item.field)"
                 class="w-full"
                 @press-enter="
@@ -11216,7 +11361,7 @@ watch(
       :template-loading="exportTemplateLoading"
       :template-options="exportTemplateOptions"
       :template-saving="exportTemplateSaving"
-      @confirm="handleExportConfirm"
+      @confirm="handleExportConfirm()"
       @delete-template="
         selectedExportTemplate &&
         deleteTemplate(selectedExportTemplate, 'export')

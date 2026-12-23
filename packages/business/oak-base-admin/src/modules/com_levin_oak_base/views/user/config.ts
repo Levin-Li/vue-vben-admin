@@ -99,6 +99,7 @@ export const userPageCrudConfig: CrudPageConfig = {
     original.enable === false ||
     confirmDisableReview(values, askBeforeDisabling),
   apiBase: '/User',
+  agentProfile: 'user',
   domainObject: true,
   apiModuleBase: OAK_BASE_API_MODULE,
   apiService: userService,
