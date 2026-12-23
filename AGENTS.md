@@ -94,6 +94,8 @@
 
 报表模型协作说明可直接复制 [levin-report-planner/SKILL.md](docs/skills/levin-report-planner/SKILL.md)。
 
+[连接助手独立下载配套 npm 发布及升级顺序](docs/releases/20261223-connector-static.md)
+
 [独立 Go 连接助手源码、下载安装、局域网与兼容接口](tools/codex-connector/README.md)
 
 [6.1.0 管理端包发布与构建体积](docs/releases/20261217-610.md)
