@@ -73,6 +73,7 @@ import {
 } from '../../runtime';
 import { getAdministrativeAreaOptions } from '../../shared/administrative-area-data';
 import { filterCrudLocalSelectOption } from '../../shared/crud-local-search';
+import { matchesPinyinFuzzySearch } from '../../shared/pinyin-fuzzy-search';
 import { isPlatformUser } from '../../shared/user-identity';
 import { getUserDropdownMenuItems } from '../../shared/user-dropdown-menu-service';
 import { formatPersonalMessageSummary } from '../../shared/user-message-summary';
@@ -126,6 +127,7 @@ const messagePriorityLabelMap: Record<string, string> = {
 };
 
 const userStore = useUserStore();
+provide('vben:globalSearchMatcher', matchesPinyinFuzzySearch);
 provide('vben:showGlobalSearch', computed(() => isPlatformUser(userStore.userInfo)));
 const authStore = useAuthStore();
 const slots = useSlots();
