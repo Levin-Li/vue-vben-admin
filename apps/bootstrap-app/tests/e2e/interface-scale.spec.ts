@@ -62,6 +62,7 @@ async function chooseCustom(page: Page, label: string) {
     for (let i = 0; i < index; i++) await page.keyboard.press('ArrowRight');
   }
   await page.keyboard.press('Escape');
+  await expect(slider).toBeHidden();
 }
 async function expectZoom(page: Page, value: string) {
   await expect(page.locator('html')).toHaveCSS('zoom', value);
@@ -291,6 +292,9 @@ test('平台超管顶部组件右侧菜单在 120%、125% 和 200% 可点击', a
   );
   await page.setViewportSize({ width: 3840, height: 2160 });
   await page.goto(url);
+  const trigger = page.getByText('平台超管', { exact: true }).first();
+  await expect(modeSelect(page)).toHaveCount(0);
+  await trigger.click();
   await chooseCustom(page, '200%');
   await expectZoom(page, '2');
   for (const [label, value] of [
@@ -298,9 +302,9 @@ test('平台超管顶部组件右侧菜单在 120%、125% 和 200% 可点击', a
     ['125%', '1.25'],
     ['200%', '2'],
   ] as const) {
+    if (!(await modeSelect(page).isVisible())) await trigger.click();
     await chooseCustom(page, label);
     await expectZoom(page, value);
-    await page.getByText('平台超管', { exact: true }).click();
     const menu = page.getByRole('menu');
     await expect(menu).toBeVisible();
     await expect
@@ -317,6 +321,8 @@ test('平台超管顶部组件右侧菜单在 120%、125% 和 200% 可点击', a
     if (!item) throw new Error('菜单项不可见');
     await page.mouse.click(item.x + item.width / 2, item.y + item.height / 2);
     await expect(page.getByTestId('header-selection')).toHaveText('已选择');
+    await expect(modeSelect(page)).toHaveCount(0);
+    await expectZoom(page, value);
   }
 });
 
@@ -974,3 +980,44 @@ test('图表缩放区间与图例在重排后保留',async({page})=>{
   await expect(page.locator('body')).toHaveAttribute('data-range','[30,60,false]');
  }
 });
+
+for (const role of ['super', 'platform', 'tenant']) {
+  test(`身份搜索和快捷键 ${role}`, async ({ page }) => {
+    const file = fileURLToPath(
+      new URL('fixtures/zoom-user-header.html', import.meta.url),
+    );
+    const url = `${origin}/@fs${file}`;
+    await page.route(url, async (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: await readFile(file, 'utf8'),
+      }),
+    );
+    await page.goto(`${url}#${role}`);
+    await expect(page.locator('.header-user-dropdown')).toBeVisible();
+    const enabled = role !== 'tenant';
+    await expect(page.locator('.header-global-search')).toHaveCount(
+      enabled ? 1 : 0,
+    );
+    const intercepted = await page.evaluate(
+      () =>
+        !window.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key: 'k',
+            metaKey: true,
+            cancelable: true,
+          }),
+        ),
+    );
+    expect(intercepted).toBe(enabled);
+    await page.locator('.header-user-dropdown').click();
+    await chooseMode(page, '自动');
+    await expect(modeSelect(page)).toContainText('界面自动缩放');
+    await page.mouse.click(2, 2);
+    await expect(modeSelect(page)).toHaveCount(0);
+    await page.setViewportSize({ width: 3840, height: 2160 });
+    await expectZoom(page, '1.3');
+    await page.reload();
+    await expectZoom(page, '1.3');
+  });
+}

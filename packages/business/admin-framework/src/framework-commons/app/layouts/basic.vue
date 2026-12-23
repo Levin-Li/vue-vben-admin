@@ -16,6 +16,7 @@ import {
   h,
   onBeforeUnmount,
   onMounted,
+  provide,
   reactive,
   ref,
   useSlots,
@@ -72,6 +73,7 @@ import {
 } from '../../runtime';
 import { getAdministrativeAreaOptions } from '../../shared/administrative-area-data';
 import { filterCrudLocalSelectOption } from '../../shared/crud-local-search';
+import { isPlatformUser } from '../../shared/user-identity';
 import { getUserDropdownMenuItems } from '../../shared/user-dropdown-menu-service';
 import { formatPersonalMessageSummary } from '../../shared/user-message-summary';
 import { resolvePersonalMessageSourceRoute } from '../../shared/user-message-target';
@@ -124,6 +126,7 @@ const messagePriorityLabelMap: Record<string, string> = {
 };
 
 const userStore = useUserStore();
+provide('vben:showGlobalSearch', computed(() => isPlatformUser(userStore.userInfo)));
 const authStore = useAuthStore();
 const slots = useSlots();
 const headerTopSlots = computed(() => {
@@ -244,6 +247,7 @@ const eventListenerManagerModalStyle = {
 };
 const { destroyWatermark, updateWatermark } = useWatermark();
 const showDot = computed(() => userMessageUnreadCount.value > 0);
+const scaleTarget = ref<HTMLElement | null>(null);
 const extensionUserDropdownMenus = getUserDropdownMenuItems();
 
 const canUploadPageRoutes = computed(() => {
@@ -383,6 +387,7 @@ const systemMenus = computed(() => builtInUserDropdownExtensionMenus.value);
 
 const menus = computed(() => {
   return extensionUserDropdownMenus.value
+    .filter((item) => !item.superAdminOnly || userStore.userInfo?.superAdmin === true)
     .map((item) => ({
       ...item,
       order: item.order ?? 1000,
@@ -1241,6 +1246,14 @@ watch(
         :description="userDropdownDescription"
         tag-text="Pro"
         @logout="handleLogout"
+      >
+        <template #afterProfile>
+          <div ref="scaleTarget" class="relative px-3 py-2"></div>
+        </template>
+      </UserDropdown>
+      <InterfaceScaleControl
+        :menu-target="scaleTarget"
+        :user-id="userStore.userInfo?.id || userStore.userInfo?.userId"
       />
     </template>
     <template #notification>
@@ -1256,9 +1269,6 @@ watch(
       />
     </template>
     <template #header-top-right>
-      <InterfaceScaleControl
-        :user-id="userStore.userInfo?.id || userStore.userInfo?.userId"
-      />
       <slot name="header-top-right"></slot>
     </template>
     <template v-for="item in headerTopSlots" #[item]>

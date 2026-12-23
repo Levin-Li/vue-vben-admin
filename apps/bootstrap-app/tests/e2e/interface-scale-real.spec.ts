@@ -1,4 +1,4 @@
-import { useViewportLimit } from './support/viewport-limit';
+import { closeScaleMenu, openScaleMenu, useViewportLimit } from './support/viewport-limit';
 import type { Page } from '@playwright/test';
 
 import process from 'node:process';
@@ -8,7 +8,7 @@ import { captureGeometry } from './support/rem-geometry';
 import { loginViaCurrentPasswordChallenge } from './support/crud-acceptance';
 
 async function chooseMode(page: Page, label: '不缩放' | '自动' | '自定义') {
-  await page.locator('.ant-select[aria-label="界面缩放模式"]').click();
+  await (await openScaleMenu(page)).click();
   await page
     .locator('.ant-select-dropdown:visible')
     .last()
@@ -34,6 +34,7 @@ async function chooseCustom(page: Page, value: string) {
   await page.keyboard.press('Home');
   for (let i = 0; i < count; i++) await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Escape');
+  await closeScaleMenu(page);
 }
 
 async function zoom(page: Page, value: string) {
@@ -53,8 +54,7 @@ test('实际管理页倍率、弹窗和窗口限幅恢复', async ({ page }) => 
   await page.setViewportSize({ width: 2880, height: 1620 });
   await loginViaCurrentPasswordChallenge(page, { timeout: 60_000 });
   await page.goto('/clob/V1/User', { waitUntil: 'domcontentloaded' });
-  const mode = page.locator('.ant-select[aria-label="界面缩放模式"]');
-  await expect(mode).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.header-user-dropdown')).toBeVisible({ timeout: 30_000 });
   const row = page.getByRole('row').filter({ hasText: '测试员工2' }).first();
   await expect(row).toBeVisible({ timeout: 30_000 });
   for (const [label, value] of [
@@ -99,13 +99,15 @@ test('实际管理页倍率、弹窗和窗口限幅恢复', async ({ page }) => 
   }
   await page.setViewportSize({ width: 1920, height: 1080 });
   await zoom(page, '1');
-  await expect(mode).toContainText('界面自定义缩放（100%）');
+  await expect(await openScaleMenu(page)).toContainText('界面自定义缩放（100%）');
+  await closeScaleMenu(page);
   await page.setViewportSize({ width: 2880, height: 1620 });
   await zoom(page, '1.5');
   await page.reload();
-  await expect(mode).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.header-user-dropdown')).toBeVisible({ timeout: 30_000 });
   await zoom(page, '1.5');
   await chooseMode(page, '自动');
+  await closeScaleMenu(page);
   await zoom(page, '1.15');
   await page.setViewportSize({ width: 2304, height: 1296 });
   await zoom(page, '1.06');
@@ -131,12 +133,11 @@ test('非管理员也能调整并恢复个人倍率', async ({ page }) => {
       }),
     )
     .toEqual({ tenantAdmin: false, platformUser: false });
-  const mode = page.locator('.ant-select[aria-label="界面缩放模式"]');
-  await expect(mode).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.header-user-dropdown')).toBeVisible({ timeout: 30_000 });
   await chooseCustom(page, '110%');
   await zoom(page, '1.1');
   await page.reload();
-  await expect(mode).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.header-user-dropdown')).toBeVisible({ timeout: 30_000 });
   await zoom(page, '1.1');
 });
 
@@ -154,7 +155,6 @@ test('真实业务页在多种视口下显示列表并保持分页可见', async
   });
   await loginViaCurrentPasswordChallenge(page, { timeout: 90_000 });
   await useViewportLimit(page);
-  const mode = page.locator('.ant-select[aria-label="界面缩放模式"]');
   const main = page.locator('#__vben_main_content');
   for (const [route, label] of [
     ['User', '登录名'],
@@ -174,7 +174,8 @@ test('真实业务页在多种视口下显示列表并保持分页可见', async
         const index = requests.length;
         await page.setViewportSize({ width: 3456, height: 1944 });
         await page.goto('/clob/V1/' + route, { waitUntil: 'domcontentloaded' });
-        await expect(mode).toContainText('180%', { timeout: 40_000 });
+        await expect(await openScaleMenu(page)).toContainText('180%', { timeout: 40_000 });
+        await closeScaleMenu(page);
         await expect(main).toContainText(label, { timeout: 30_000 });
         await expect(
           main.locator('table:visible, [role=tree]:visible').first(),
@@ -284,7 +285,8 @@ test('真实业务页在多种视口下显示列表并保持分页可见', async
           [1366, 768, 100],
         ] as const) {
           await page.setViewportSize({ width, height });
-          await expect(mode).toContainText(percent + '%');
+          await expect(await openScaleMenu(page)).toContainText(percent + '%');
+          await closeScaleMenu(page);
           await page.waitForTimeout(400);
           await check(String(width));
           if (route === 'User' && width === 3840) {

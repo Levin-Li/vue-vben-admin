@@ -140,6 +140,7 @@ export function createOakBaseAdminModuleWithContract(
         },
         icon: 'lucide:book-open',
         id: 'help-center',
+        superAdminOnly: true,
         order: 110,
         text: '文档中心',
       });

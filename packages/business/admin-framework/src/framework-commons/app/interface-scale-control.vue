@@ -20,7 +20,15 @@ import { useSelectViewport } from '../shared/select-viewport';
 
 const selectViewport = useSelectViewport();
 
-const props = defineProps<{ userId?: unknown }>();
+const props = defineProps<{
+  menuTarget?: HTMLElement | null;
+  userId?: unknown;
+}>();
+// 菜单关闭后继续处理窗口变化，只卸载交互控件。
+const popupContainer = computed(() => {
+  const target = props.menuTarget;
+  return target ? () => target : undefined;
+});
 const preference = ref<InterfaceScalePreference>({ mode: 'off', custom: '1' });
 const autoScale = ref(1);
 const customLimit = ref(1);
@@ -28,6 +36,13 @@ const currentScale = ref(1);
 const userKey = computed(() => interfaceScaleStorageKey(props.userId));
 const sliderOpen = ref(false);
 const sliderIndex = ref(0);
+watch(
+  () => props.menuTarget,
+  () => {
+    sliderOpen.value = false;
+    draftPercent.value = undefined;
+  },
+);
 let sliderPointer = false;
 const scaleValues = computed(() => {
   const values = availableInterfaceScales(customLimit.value);
@@ -50,6 +65,15 @@ function syncSlider() {
     (value) => Number(value) >= effective,
   );
   sliderIndex.value = index === -1 ? scaleValues.value.length - 1 : index;
+}
+function onControlKey(event: KeyboardEvent) {
+  // 收起选项后，下一次 Escape 交给头像菜单。
+  if (
+    event.key === 'Escape' &&
+    (event.target as HTMLElement).getAttribute('aria-expanded') !== 'true'
+  )
+    return;
+  event.stopPropagation();
 }
 function onModeSelect(mode: unknown) {
   draftPercent.value = undefined;
@@ -174,7 +198,8 @@ function updateScale() {
   const scale = resolveInterfaceScale(requested, width, height);
   if (currentScale.value !== scale) currentScale.value = scale;
   const root = document.documentElement;
-  if (root.dataset.adminScaleChoice !== requested) root.dataset.adminScaleChoice = requested;
+  if (root.dataset.adminScaleChoice !== requested)
+    root.dataset.adminScaleChoice = requested;
   // 即使生效倍率都是 100%，自定义和自动也不能叠加根字号增长。
   const adaptive = preference.value.mode === 'off';
   const modeChanged = root.hasAttribute('data-admin-rem-adaptive') !== adaptive;
@@ -281,72 +306,86 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <span class="flex items-center gap-1" aria-label="界面缩放">
-    <Popover
-      :open="sliderOpen"
-      trigger="click"
-      placement="bottomRight"
-      @open-change="!$event && (sliderOpen = false)"
+  <Teleport
+    v-if="menuTarget !== null"
+    :disabled="!menuTarget"
+    :to="menuTarget || 'body'"
+  >
+    <span
+      class="flex items-center gap-1"
+      aria-label="界面缩放"
+      @keydown="onControlKey"
     >
-      <template #content>
-        <div
-          class="interface-scale-slider"
-          @mousedown.capture="startSliderPointer"
-          @touchstart.capture="startSliderPointer"
-          @keydown.capture="onSliderKey"
-        >
-          <div class="interface-scale-slider-heading">
-            <span>自定义比例</span>
-            <span>{{ sliderPercent }}%</span>
-          </div>
-          <label class="flex items-center gap-2 text-sm">
-            输入比例
-            <input
-              class="bg-background min-w-0 flex-1 rounded border px-2 py-1"
-              type="number"
-              min="100"
-              :max="Math.round(customLimit * 100)"
-              :value="draftPercent ?? sliderPercent"
-              aria-label="自定义百分比"
-              @input="draftPercent = ($event.target as HTMLInputElement).value"
-              @blur="commitPercent"
-              @keydown.enter.prevent="
-                ($event.target as HTMLInputElement).blur()
-              "
+      <Popover
+        :get-popup-container="popupContainer"
+        :open="sliderOpen"
+        trigger="click"
+        placement="bottomRight"
+        @open-change="!$event && (sliderOpen = false)"
+      >
+        <template #content>
+          <div
+            class="interface-scale-slider"
+            @mousedown.capture="startSliderPointer"
+            @touchstart.capture="startSliderPointer"
+            @keydown.capture="onSliderKey"
+          >
+            <div class="interface-scale-slider-heading">
+              <span>自定义比例</span>
+              <span>{{ sliderPercent }}%</span>
+            </div>
+            <label class="flex items-center gap-2 text-sm">
+              输入比例
+              <input
+                class="bg-background min-w-0 flex-1 rounded border px-2 py-1"
+                type="number"
+                min="100"
+                :max="Math.round(customLimit * 100)"
+                :value="draftPercent ?? sliderPercent"
+                aria-label="自定义百分比"
+                @input="
+                  draftPercent = ($event.target as HTMLInputElement).value
+                "
+                @blur="commitPercent"
+                @keydown.enter.prevent="
+                  ($event.target as HTMLInputElement).blur()
+                "
+              />
+              %
+            </label>
+            <Slider
+              :value="sliderIndex"
+              :min="0"
+              :max="Math.max(0, scaleValues.length - 1)"
+              :disabled="scaleValues.length <= 1"
+              :tooltip-open="false"
+              aria-label-for-handle="自定义比例"
+              @change="previewScale"
+              @after-change="commitScale"
             />
-            %
-          </label>
-          <Slider
-            :value="sliderIndex"
-            :min="0"
-            :max="Math.max(0, scaleValues.length - 1)"
-            :disabled="scaleValues.length <= 1"
-            :tooltip-open="false"
-            aria-label-for-handle="自定义比例"
-            @change="previewScale"
-            @after-change="commitScale"
-          />
-          <div class="interface-scale-slider-heading">
-            <span>100%</span>
-            <span>{{ Math.round(Number(scaleValues.at(-1)) * 100) }}%</span>
+            <div class="interface-scale-slider-heading">
+              <span>100%</span>
+              <span>{{ Math.round(Number(scaleValues.at(-1)) * 100) }}%</span>
+            </div>
           </div>
-        </div>
-      </template>
-      <Select
-        v-bind="selectViewport.select"
-        :value="preference.mode"
-        aria-label="界面缩放模式"
-        class="interface-scale-select"
-        :class="{ 'interface-scale-percent': preference.mode !== 'off' }"
-        :dropdown-match-select-width="false"
-        :virtual="false"
-        style="width: 10.625rem"
-        :options="modeOptions"
-        @change="chooseMode"
-        @select="onModeSelect"
-      />
-    </Popover>
-  </span>
+        </template>
+        <Select
+          v-bind="selectViewport.select"
+          :get-popup-container="popupContainer"
+          :value="preference.mode"
+          aria-label="界面缩放模式"
+          class="interface-scale-select"
+          :class="{ 'interface-scale-percent': preference.mode !== 'off' }"
+          :dropdown-match-select-width="false"
+          :virtual="false"
+          :style="{ width: menuTarget ? '100%' : '10.625rem' }"
+          :options="modeOptions"
+          @change="chooseMode"
+          @select="onModeSelect"
+        />
+      </Popover>
+    </span>
+  </Teleport>
 </template>
 
 <style>
@@ -438,14 +477,19 @@ html:is([data-admin-interface-scale], [data-admin-rem-adaptive]) .ant-modal {
   max-width: calc(var(--admin-interface-viewport-width, 100vw) - 2rem);
   top: min(6.25rem, calc(var(--admin-interface-viewport-height, 100vh) * 0.04));
 }
-html:is([data-admin-interface-scale], [data-admin-rem-adaptive]) .ant-modal-content {
+html:is([data-admin-interface-scale], [data-admin-rem-adaptive])
+  .ant-modal-content {
   display: flex;
   flex-direction: column;
   max-height: calc(var(--admin-interface-viewport-height, 100vh) - 3rem);
 }
-html:is([data-admin-interface-scale], [data-admin-rem-adaptive]) .ant-modal-body {
+html:is([data-admin-interface-scale], [data-admin-rem-adaptive])
+  .ant-modal-body {
   min-height: 0;
-  max-height: max(4rem, calc(var(--admin-interface-viewport-height, 100vh) - 10rem)) !important;
+  max-height: max(
+    4rem,
+    calc(var(--admin-interface-viewport-height, 100vh) - 10rem)
+  ) !important;
   overflow-y: auto !important;
 }
 /* Drawer 的内联 vw 和固定高度也需以缩放后的可用空间为上限。 */

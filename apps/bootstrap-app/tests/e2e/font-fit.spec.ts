@@ -1,4 +1,4 @@
-import { useViewportLimit } from './support/viewport-limit';
+import { closeScaleMenu, openScaleMenu, useViewportLimit } from './support/viewport-limit';
 import {setBaseFont} from './support/base-font';
 import { expect, test } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
@@ -341,7 +341,7 @@ test('基础字号下顶栏扩展与面包屑的文字交叠', async ({ page }) 
       await expect(page.locator('html')).toHaveCSS('zoom', String(zoom));
       await page.waitForTimeout(550);
       if (width === 3456) {
-        const scale = header.locator('.ant-select[aria-label="界面缩放模式"]');
+        const scale = await openScaleMenu(page);
         await scale.click();
         const option = page
           .locator(
@@ -352,6 +352,7 @@ test('基础字号下顶栏扩展与面包屑的文字交叠', async ({ page }) 
         await expect(option).toBeInViewport();
         await page.keyboard.press('Escape');
         await expect(scale).toContainText('180%');
+        await closeScaleMenu(page);
       }
       const more = header.getByRole('button', { name: '更多顶栏操作' });
       const folded = await more.isVisible();

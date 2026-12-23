@@ -100,9 +100,10 @@ vi.mock('@vben/runtime/hooks', () => ({
 
 vi.mock('@vben/layouts', () => ({
   BasicLayout: {
+    inject: { showSearch: { from: 'vben:showGlobalSearch' } },
     emits: ['clickLogo'],
     template: `
-      <section data-testid="basic-layout">
+      <section data-testid="basic-layout" :data-search="showSearch">
         <button data-testid="logo-text" @click="$emit('clickLogo')"><slot name="logo-text" /></button>
         <div data-testid="footer"><slot name="footer" /></div>
         <slot name="user-dropdown" />
@@ -125,11 +126,11 @@ vi.mock('@vben/layouts', () => ({
   },
   registerPreferencesUploadAction: mocks.registerPreferencesUploadAction,
   UserDropdown: {
-    props: ['systemMenus'],
+    props: ['systemMenus', 'menus'],
     template: `
       <div>
         <button
-          v-for="menu in systemMenus"
+          v-for="menu in [...systemMenus, ...menus]"
           :key="menu.id"
           :data-testid="'system-menu-' + menu.id"
           @click="menu.handler"
@@ -159,7 +160,8 @@ vi.mock('@vben/runtime/stores', () => ({
 vi.mock('vue-router', () => ({
   useRouter: () => ({
     push: mocks.push,
-    currentRoute: { value: { path: mocks.routePath } },
+    resolve: (path: string) => ({ path, matched: [], meta: {} }),
+    currentRoute: { value: { path: mocks.routePath, matched: [] } },
   }),
 }));
 
@@ -197,7 +199,7 @@ vi.mock('../../../runtime', () => ({
 
 vi.mock('../../../shared/user-dropdown-menu-service', () => ({
   getUserDropdownMenuItems: () => ({
-    value: [],
+    value: [{ id: 'help-center', text: '文档中心', superAdminOnly: true }],
   }),
 }));
 
@@ -556,6 +558,22 @@ describe('basic layout tenant site brand', () => {
       unreadOnly: true,
     });
     wrapper.unmount();
+  });
+
+  it.each([
+    [true, true],
+    [false, true],
+    [false, false],
+  ])('头像文档与搜索按超管 %s 和平台身份 %s 显示', (superAdmin, platformUser) => {
+    mocks.userInfo.superAdmin = superAdmin;
+    mocks.userInfo.platformUser = platformUser;
+    const wrapper = mount(Basic, {
+      global: { stubs: ['Button', 'Checkbox', 'Empty', 'Modal', 'Popconfirm', 'Tag'] },
+    });
+    expect(wrapper.text().includes('文档中心')).toBe(superAdmin);
+    expect(wrapper.get('[data-testid="basic-layout"]').attributes('data-search')).toBe(String(platformUser));
+    wrapper.unmount();
+    delete mocks.userInfo.platformUser;
   });
 
   it.each([true, false])('登录提示仅限平台超管且布局重挂不重复，超管标志 %s', async (superAdmin) => {

@@ -58,6 +58,7 @@ describe('随包文档中心', () => {
       (item: UserDropdownMenuRecord) => item.id === 'help-center',
     );
 
+    expect(menu?.superAdminOnly).toBe(true);
     expect(page?.name).toBe('_clob_V1_HelpCenter');
     expect(page?.meta?.fullPathKey).toBe(false);
     expect(mapping).toMatchObject({

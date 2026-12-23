@@ -116,7 +116,8 @@ const refTrigger = useTemplateRef('refTrigger');
 const refContent = useTemplateRef('refContent');
 const [openPopover, hoverWatcher] = useHoverToggle(
   [refTrigger, refContent],
-  () => props.hoverDelay,
+  // 点击模式不保留初始的悬停关闭定时器。
+  () => (props.trigger === 'click' ? 0 : props.hoverDelay),
 );
 
 watch(
@@ -230,6 +231,7 @@ if (enableShortcutKey.value) {
     </DropdownMenuTrigger>
     <DropdownMenuContent
       class="mr-2 min-w-[15rem] p-0 pb-1"
+      :class="{ 'overflow-visible': $slots.afterProfile }"
       :style="{
         backgroundColor: 'hsl(var(--header-menu-background, var(--popover)))',
       }"
@@ -276,6 +278,10 @@ if (enableShortcutKey.value) {
         <DropdownMenuSeparator
           v-if="profileMenu && (systemMenus?.length || menus?.length)"
         />
+        <template v-if="$slots.afterProfile">
+          <slot name="afterProfile" />
+          <DropdownMenuSeparator />
+        </template>
         <DropdownMenuItem
           v-for="menu in systemMenus"
           :key="menu.id || menu.text"

@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import type { PropType, VNodeChild } from 'vue';
 
-import { computed, defineComponent, ref, useSlots, watch } from 'vue';
+import { computed, defineComponent, inject, ref, useSlots, watch } from 'vue';
 
 import { useRefresh } from '@vben/runtime/hooks';
 import { RotateCw } from '@vben/runtime/icons';
@@ -60,7 +60,7 @@ const showHeaderTopRight = computed(() => {
     slots['header-top-right'] || headerTopRightItems.value.length > 0,
   );
 });
-// 同一组控件始终只挂载一次，收纳时保留缩放选择器和扩展的状态。
+// 同一组控件始终只挂载一次，收纳时保留扩展的状态。
 // ResizeObserver 返回布局像素，不再乘除根元素的 zoom。
 const centerArea = ref<HTMLElement>();
 const centerItems = ref<HTMLElement>();
@@ -150,10 +150,12 @@ const quickActionSlots = computed(() => {
   return list;
 });
 
+// 未接入业务身份的独立布局沿用原有组件偏好。
+const showGlobalSearch = inject('vben:showGlobalSearch', computed(() => true));
 const ACCOUNT_INDEX = REFERENCE_VALUE + 100;
 const rightSlots = computed(() => {
   const list = [{ index: ACCOUNT_INDEX, name: 'user-dropdown' }];
-  if (preferences.widget.globalSearch) {
+  if (showGlobalSearch.value && preferences.widget.globalSearch) {
     list.push({
       index: REFERENCE_VALUE,
       name: 'global-search',

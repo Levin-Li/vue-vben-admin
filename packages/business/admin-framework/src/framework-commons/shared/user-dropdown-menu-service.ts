@@ -8,6 +8,7 @@ export interface UserDropdownMenuItem {
   icon?: Component | Function | string;
   id?: string;
   order?: number;
+  superAdminOnly?: boolean;
   text: string;
 }
 

@@ -1,4 +1,4 @@
-import { useViewportLimit } from './support/viewport-limit';
+import { closeScaleMenu, openScaleMenu, useViewportLimit } from './support/viewport-limit';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync, writeFileSync } from 'node:fs';
 import process from 'node:process';
@@ -353,7 +353,7 @@ test('公共控件组合', async ({ page }) => {
       const size = await pager.evaluate((el) =>
         parseFloat(getComputedStyle(el).fontSize),
       );
-      const scale = page.locator('.ant-select[aria-label="界面缩放模式"]');
+      const scale = await openScaleMenu(page);
       await scale.click({ timeout: 8000 });
       const option = page
         .locator('.ant-select-dropdown:visible .ant-select-item-option-content')
@@ -361,6 +361,7 @@ test('公共控件组合', async ({ page }) => {
         .last();
       await expect(option).toBeInViewport();
       await page.keyboard.press('Escape');
+      await closeScaleMenu(page);
       save('matrix-' + font + '-' + width, { ...m, size });
       expect.soft(m.root).toBe(font);
       expect.soft(size).toBeCloseTo(font * 0.875, 1);
