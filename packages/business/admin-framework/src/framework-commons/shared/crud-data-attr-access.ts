@@ -210,6 +210,7 @@ export function useCrudDataAttrAccess(
   >({});
   const pending = new Map<CrudDataAttrOperation, Promise<DataAttrPolicy>>();
   let generation = 0;
+  let listPolicyVersion = 0;
   let checkpointVersion = 0;
 
   function ensure(operation: CrudDataAttrOperation, reload = false) {
@@ -223,6 +224,7 @@ export function useCrudDataAttrAccess(
       return Promise.resolve(legacyPolicy);
     }
     if (reload) {
+      if (operation === 'list') listPolicyVersion++;
       checkpointVersion++;
       Reflect.deleteProperty(policies, operation);
       pending.delete(operation);
@@ -273,6 +275,7 @@ export function useCrudDataAttrAccess(
 
   function refresh() {
     generation++;
+    listPolicyVersion++;
     checkpointVersion++;
     pending.clear();
     for (const operation of operations)
@@ -441,6 +444,7 @@ export function useCrudDataAttrAccess(
     );
   }
   return {
+    listPolicyVersion: () => listPolicyVersion,
     listPolicyReady: () => Boolean(policies.list),
     listSortFields: () => policies.list?.sortFields,
     supportsNameIdQuery,

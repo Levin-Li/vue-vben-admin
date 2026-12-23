@@ -17,7 +17,7 @@ declare global {
     returnFirstPage: () => void;
   }
 }
-async function setup(page: Page, query = 'fit=500') {
+async function setup(page: Page, query = 'fit=500', expectedCalls = 1) {
   const url = `${
     process.env.INTERFACE_SCALE_ORIGIN || 'http://127.0.0.1:15669'
   }/tests/e2e/fixtures/page-display-rem.html?${query}`;
@@ -37,7 +37,9 @@ async function setup(page: Page, query = 'fit=500') {
     throw error;
   });
   await page.goto(url, { waitUntil: 'domcontentloaded' });
-  await expect.poll(() => sizes(page), { timeout: 20_000 }).toHaveLength(1);
+  await expect
+    .poll(() => sizes(page), { timeout: 20_000 })
+    .toHaveLength(expectedCalls);
   if (!query.includes('delay'))
     await expect(page.locator('.ant-spin-spinning')).toHaveCount(0);
 }
@@ -245,3 +247,41 @@ test('公共列表首屏骨架、刷新遮罩、失败保护和重试', async ({
   await page.evaluate(() => window.paginationDemo.refresh());
   await expect(frame).not.toHaveAttribute('inert');
 });
+
+test('字段策略在布局期间变化时等待新策略再查询', async ({ page }) => {
+  await page.addInitScript(() => {
+    const read = CSSStyleDeclaration.prototype.getPropertyValue;
+    CSSStyleDeclaration.prototype.getPropertyValue = function (key) {
+      if (
+        key === '--vben-content-height' &&
+        document.querySelector('.vben-crud-table')
+      ) {
+        CSSStyleDeclaration.prototype.getPropertyValue = read;
+        window.dispatchEvent(new Event('fixture-layout'));
+        return '0';
+      }
+      return read.call(this, key);
+    };
+  });
+  await setup(page, 'fit=500&layoutPolicy');
+  await expect(page.getByText('记录 1', { exact: true }).first()).toBeVisible();
+});
+
+for (const changes of [1, 2]) {
+  test(`字段策略在请求期间变化 ${changes} 次，丢弃旧响应且只重试一次`, async ({
+    page,
+  }) => {
+    await setup(page, `fit=500&policyChanges=${changes}`, 2);
+    await expect(page.getByText('过期响应')).toHaveCount(0);
+    if (changes === 1) {
+      await expect(
+        page.getByText('记录 1', { exact: true }).first(),
+      ).toBeVisible();
+    } else {
+      await expect(
+        page.getByText(/^(暂无数据|No data)$/).first(),
+      ).toBeVisible();
+      expect(await sizes(page)).toHaveLength(2);
+    }
+  });
+}
