@@ -4,7 +4,9 @@
 
 [2026-12-22 SSL 证书、机器人通知和租户站点发布记录](releases/20261222-ssl-lifecycle.md)
 
-[连接助手随框架交付与短剧隔离验收](releases/20261222-connector-npm.md)
+[连接助手独立发布与校验](../tools/codex-connector/README.md#独立发布和下载)。当前框架包禁止携带安装程序或下载清单。
+
+历史记录：[连接助手随框架交付与短剧隔离验收](releases/20261222-connector-npm.md)
 
 [AI 助手、工作流与复杂报表发布记录](releases/20261221-ai-workflow-reports.md)
 

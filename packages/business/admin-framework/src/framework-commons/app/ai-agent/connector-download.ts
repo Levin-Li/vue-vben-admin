@@ -1,8 +1,3 @@
-import macURL from '../../../../connection-assistant/LevinConnector-macOS.zip?url&no-inline';
-import x64URL from '../../../../connection-assistant/LevinConnector-Windows-amd64.exe?url&no-inline';
-import armURL from '../../../../connection-assistant/LevinConnector-Windows-arm64.exe?url&no-inline';
-import manifestURL from '../../../../connection-assistant/manifest.json?url&no-inline';
-
 export class ConnectorDownloadError extends Error {}
 
 export const localAddress = 'http://127.0.0.1:17653';
@@ -10,19 +5,16 @@ export const downloads = [
   {
     file: 'LevinConnector-macOS.zip',
     label: 'macOS',
-    url: macURL,
     note: '支持 Apple 芯片和 Intel',
   },
   {
     file: 'LevinConnector-Windows-amd64.exe',
     label: 'Windows x64',
-    url: x64URL,
     note: '大多数 Windows 电脑',
   },
   {
     file: 'LevinConnector-Windows-arm64.exe',
     label: 'Windows ARM64',
-    url: armURL,
     note: '使用 ARM 芯片的电脑',
   },
 ] as const;
@@ -44,13 +36,51 @@ export function validConnectorAddress(raw: string) {
   }
 }
 
+// 站点清单是受信任的校验依据，CDN 只提供所选二进制文件。
+export function connectorDirectory(base: string) {
+  const path = new URL(base || '/', window.location.origin).pathname;
+  const root = new URL(window.location.origin);
+  root.pathname = path.endsWith('/') ? path : path + '/';
+  return new URL('connection-assistant/', root);
+}
+export function connectorFileURL(
+  directory: URL,
+  version: unknown,
+  cdnBase: unknown,
+  file: string,
+) {
+  if (
+    typeof version !== 'string' ||
+    !/^\d+\.\d+\.\d+(?:-[a-zA-Z0-9_-]+)?$/.test(version) ||
+    !downloads.some((d) => d.file === file)
+  )
+    throw new ConnectorDownloadError('安装包清单版本或文件名无效');
+  let base = directory;
+  if (cdnBase !== undefined) {
+    try {
+      if (typeof cdnBase !== 'string') throw Error();
+      base = new URL(cdnBase);
+      if (
+        base.protocol !== 'https:' ||
+        base.username ||
+        base.password ||
+        base.search ||
+        base.hash
+      )
+        throw Error();
+      if (!base.pathname.endsWith('/')) base.pathname += '/';
+    } catch {
+      throw new ConnectorDownloadError('请管理员检查 HTTPS CDN 下载目录。');
+    }
+  }
+  return new URL(version + '/' + file, base);
+}
+
 export async function fetchConnector(file: string, signal: AbortSignal) {
   const entry = downloads.find((item) => item.file === file);
   if (!entry) throw new ConnectorDownloadError('无效版本');
-  async function read(path: string, label: string) {
-    const url = new URL(path, document.baseURI);
-    if (url.origin !== window.location.origin)
-      throw new ConnectorDownloadError('请从本站下载');
+  const directory = connectorDirectory(import.meta.env.BASE_URL);
+  async function read(url: URL, label: string) {
     const result = await fetch(url, {
       signal,
       redirect: 'error',
@@ -60,7 +90,10 @@ export async function fetchConnector(file: string, signal: AbortSignal) {
     });
     if (!result.ok)
       throw new ConnectorDownloadError(
-        label + '请求失败（HTTP ' + result.status + '），请检查站点部署。',
+        label +
+          '请求失败（HTTP ' +
+          result.status +
+          '），请检查连接助手独立静态目录。',
       );
     if (result.headers.get('content-type')?.toLowerCase().includes('text/html'))
       throw new ConnectorDownloadError(
@@ -68,9 +101,11 @@ export async function fetchConnector(file: string, signal: AbortSignal) {
       );
     return result;
   }
-  const manifest = await read(manifestURL, '下载清单');
+  const manifest = await read(new URL('manifest.json', directory), '下载清单');
   const entries = await manifest.json().catch(() => {
-    throw new ConnectorDownloadError('下载清单格式错误，请检查站点部署。');
+    throw new ConnectorDownloadError(
+      '下载清单格式错误，请检查连接助手独立静态目录。',
+    );
   });
   if (entries?.pairing !== 'per-origin' || 'origin' in entries)
     throw new ConnectorDownloadError('安装包清单版本不兼容');
@@ -84,7 +119,17 @@ export async function fetchConnector(file: string, signal: AbortSignal) {
     !/^[a-f\d]{64}$/.test(meta.sha256)
   )
     throw new ConnectorDownloadError('安装包清单无效');
-  const response = await read(entry.url, entry.label + ' 安装包');
+  const response = await read(
+    connectorFileURL(directory, entries.version, entries.cdnBase, file),
+    entry.label + ' 安装包',
+  );
+  const length = response.headers.get('content-length');
+  if (
+    length &&
+    !response.headers.get('content-encoding') &&
+    Number(length) !== meta.size
+  )
+    throw new ConnectorDownloadError('安装包不完整');
   const bytes = await response.arrayBuffer();
   if (bytes.byteLength !== meta.size)
     throw new ConnectorDownloadError('安装包不完整');

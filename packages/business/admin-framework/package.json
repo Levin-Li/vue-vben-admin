@@ -14,7 +14,6 @@
     "levin-check-route-transition": "./scripts/check-route-transition-guard.mjs"
   },
   "files": [
-    "connection-assistant",
     "AGENTS.md",
     "docs",
     "dist",

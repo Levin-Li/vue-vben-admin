@@ -149,3 +149,5 @@ API 字段分组的开发期静态声明、登录有效许可、本地合并及�
 在 Vue 页面中从 `@levin/admin-framework/framework-commons/shared/async-component` 导入 `defineAdminAsyncComponent`，传入只负责加载组件的函数，例如 `defineAdminAsyncComponent(() => import('./settings.vue'))`。不要在加载器内提交业务请求。
 
 组件资源加载失败时，框架在 300 毫秒后重试一次。仍失败时检查入口版本并询问是否刷新，取消可保留未保存内容。不会改变权限或重放业务操作。可在测试环境阻断组件脚本，检查刷新提示，解除阻断后刷新并重新打开组件。
+
+连接助手的[独立静态目录和 CDN 配置](docs/ai-agent.md#独立下载目录)需由站点单独提供。

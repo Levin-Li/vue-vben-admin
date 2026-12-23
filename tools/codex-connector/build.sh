@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 umask 022
-out="$PWD/../../packages/business/admin-framework/connection-assistant"
+out="$PWD/build/connection-assistant"
 mkdir -p "$out" build
 work=$(mktemp -d "$PWD/build/pack.XXXXXXXX")
 trap 'rm -r -- "$work"' EXIT
@@ -21,15 +21,5 @@ COPYFILE_DISABLE=1 ditto -c -k --norsrc --keepParent "$app" "$work/LevinConnecto
 for arch in amd64 arm64;do
  GOOS=windows GOARCH=$arch CGO_ENABLED=0 go build -p 4 -buildvcs=false -trimpath -ldflags="$flags -H=windowsgui" -o "$work/LevinConnector-Windows-$arch.exe" .
 done
-python3 - "$work" <<'PY'
-from pathlib import Path
-import sys,hashlib,json
-work=Path(sys.argv[1])
-files={}
-for p in sorted(work.glob("LevinConnector-*")):
- files[p.name]={"sha256":hashlib.sha256(p.read_bytes()).hexdigest(),"size":p.stat().st_size}
-(work/'manifest.json').write_text(json.dumps({"pairing":"per-origin","files":files},indent=2)+'\n')
-PY
-mv "$work"/LevinConnector-* "$out"/
-mv "$work/manifest.json" "$out/"
-cat "$out/manifest.json"
+version=${1:-$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Info.plist)}
+node assets.mjs "$work" "$out" "$version" ${CONNECTOR_CDN_URL:+"$CONNECTOR_CDN_URL"}

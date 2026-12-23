@@ -1,45 +1,27 @@
+import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import {
-  checkAssets,
-  packages,
-} from '../../packages/business/admin-framework/scripts/connector-assets.mjs';
 
-export { checkAssets };
-const directory = 'connection-assistant';
-
-// 示例应用保留稳定地址。业务项目可直接采用其构建器生成的哈希文件名。
+// 仅检查应用构建输出。安装包由独立静态目录提供，不能由 public 或组件隐式带入。
 export function connectorAssets() {
   let output: string;
   return {
-    name: 'levin-connector-assets',
+    name: 'levin-exclude-connector-installers',
     apply: 'build' as const,
     configResolved(config: { build: { outDir: string }; root: string }) {
-      checkAssets(
-        resolve(
-          config.root,
-          '../../packages/business/admin-framework',
-          directory,
-        ),
-      );
-      output = resolve(config.root, config.build.outDir, directory);
+      output = resolve(config.root, config.build.outDir);
     },
     writeBundle() {
-      checkAssets(output);
+      for (const file of readdirSync(output, {
+        recursive: true,
+        encoding: 'utf8',
+      })) {
+        if (
+          /(^|[/\\])connection-assistant[/\\]|(^|[/\\])LevinConnector-[^/\\]+\.(exe|zip)$/i.test(
+            file,
+          )
+        )
+          throw Error('请将连接助手移出应用构建目录：' + file);
+      }
     },
   };
-}
-export function assetFileNames(asset: {
-  names: string[];
-  originalFileNames: string[];
-}) {
-  const name = asset.names[0];
-  if (
-    name &&
-    [...packages, 'manifest.json'].includes(name) &&
-    asset.originalFileNames.some((file) =>
-      file.replaceAll('\\', '/').endsWith('/' + directory + '/' + name),
-    )
-  )
-    return directory + '/' + name;
-  return '[ext]/[name]-[hash].[ext]';
 }

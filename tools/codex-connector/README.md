@@ -57,33 +57,30 @@
 
 ## 构建与验收
 
-在 Mac 上准备 Go 1.26 或更高版本、Xcode Command Line Tools 和 Python 3。从管理前端根目录运行下列命令。同一套安装包可以部署到多个网站。
+在 Mac 上准备 Go 1.26 或更高版本、Xcode Command Line Tools 和 Node.js。从管理前端根目录运行下列命令。同一套安装包可以部署到多个网站。
 
 ```sh
 pnpm build:connector
 ```
 
-也可在此目录运行 bash build.sh。产物写到 packages/business/admin-framework/connection-assistant，包含 Mac 通用压缩包、Windows x64 / ARM64 安装程序和 manifest.json。管理网页按同源文件名、字节数、SHA-256 校验。该校验不能替代发布者签名。通用文件和清单随框架纳入 Git。升级客户端时重新生成，核对平台、签名和清单后整套提交。未提供文件时网页会明确提示，并保留复制方式。脚本只做 Mac 本地临时签名，正式分发需要组织签名、公证和 Windows 签名，并在签名后重新生成校验值。
+也可在本目录执行 `bash build.sh 1.0.1`，省略版本时使用 Info.plist 的短版本。新版本号必须唯一，不能覆盖已有版本目录。安装程序与清单输出到 `tools/codex-connector/build/connection-assistant/`，不提交生成文件。脚本沿用 Mac 本地临时签名，正式发布前由发布方完成适用的签名与公证。若签名改变了文件字节，请在签名后重新生成清单。使用已有三份成品时可直接执行 `node assets.mjs <成品目录> build/connection-assistant <版本> [HTTPS下载目录]`。
 
 在当前目录运行 go test -race ./... 和 go vet ./...。标准客户端检查另外使用 Node 与官方 openai npm 包，安装在独立测试目录并复制 testdata/openai-check.mjs 到该目录，设置 LEVIN_SDK_TEST 为复制后的脚本绝对路径。运行 go test -count=1 -run TestOfficialClient -v。默认使用测试数据；显式设置 LEVIN_LIVE_CODEX=yes 才会发起真实推理并使用个人账号额度。程序的 --check 参数只检查登录和模型目录，不运行窗口。
 
-## 随管理端构建和下载
+## 独立发布和下载
 
-管理端生产、分析和打包构建共用 [Vite 连接助手检查](../../apps/bootstrap-app/connector-assets.ts)。在管理前端根目录准备好工作区依赖和基础包后，执行以下命令。
+框架 npm 包和前端应用不携带清单、ZIP 或 EXE。使用方无需 Go 或 Xcode。静态服务单独挂载发布目录，不要放进应用 public、dist 或源码资源导入中。应用位于 /admin/ 时，同源目录为 /admin/connection-assistant/。部署根路径应用时去掉 /admin。示例如下。
 
-```sh
-pnpm build:bootstrap-app
+```text
+connection-assistant/
+  manifest.json
+  1.0.0/
+    LevinConnector-macOS.zip
+    LevinConnector-Windows-amd64.exe
+    LevinConnector-Windows-arm64.exe
 ```
 
-通用安装包随 @levin/admin-framework 的 connection-assistant/ 目录发布。仅维护客户端时需要 Mac 和 Go。框架构建与 npm 发布前分别检查工作区和实际 tarball 的逐站配对标记、大小与 SHA-256，缺失或校验错误立即中止。Windows 及 Mac 的发布者签名、公证仍需发布方另行准备。
-
-项目使用框架的下载组件后，Vite 自动收集以下资源，部署时保留构建输出的完整目录。普通业务项目可使用哈希文件名，示例管理端保留部署基路径下的 connection-assistant/ 入口。禁止回退到首页冒充安装包。
-
-- `manifest.json`
-- `LevinConnector-macOS.zip`
-- `LevinConnector-Windows-amd64.exe`
-- `LevinConnector-Windows-arm64.exe`
-
-验收时打开同站点的清单，确认返回 JSON 且 pairing 为 per-origin。在“AI 助手 → 本机 Codex → 下载连接助手”分别下载三种文件，核对大小和摘要。下载不会授予网页连接权限，仍需人工核对配对数字。
-
-部署前可对隔离静态服务执行 `node scripts/check-connector-downloads.mjs <dist目录> <站点基地址>`，上线后对实际站点重复执行。请从管理前端源码仓库根运行，可直接传入业务项目构建目录及含部署子路径的地址。命令识别固定文件名与默认 Vite 哈希文件名，依次下载并逐字节对比本次构建，再核对 SHA-256。资源缺失、返回网页、重定向、重复版本或文件不一致均以非零状态退出。
+1. 先上传版本目录，再替换站点清单。保留旧目录供正在下载的用户使用。回滚时切回原清单，不覆盖旧文件。清单应禁用长缓存，版本文件可长期缓存。独立目录不要被 SPA 首页回退覆盖。
+2. 默认同源。使用 CDN 时，在本站 manifest.json 顶层设置 `"cdnBase": "https://cdn.example.com/levin"`，或构建时设置 `CONNECTOR_CDN_URL`。版本文件放到该目录下的版本子目录。清单仍由站点同源提供。CDN 须允许站点跨域 GET，站点 CSP 的 connect-src 也须允许该来源。不传凭据，不跟随重定向，不支持带查询、片段或登录信息的目录地址。
+3. 用户选择平台后才取清单和选中的一个文件。清单要求 pairing 为 per-origin，不能预设 origin。网页检查固定文件名、版本、字节数和 SHA-256，拒绝错误页面与篡改文件。摘要不能代替发布者签名。下载不授予配对权限，仍须用户确认数字。
+4. 从管理前端根目录执行 `node scripts/check-connector-downloads.mjs tools/codex-connector/build/connection-assistant https://site.example/admin/connection-assistant/`，核对本站清单和三份实际下载。用浏览器分别检查首屏、打开对话框无请求，选择任意平台只取其安装包。检查失败时可用复制连接说明。

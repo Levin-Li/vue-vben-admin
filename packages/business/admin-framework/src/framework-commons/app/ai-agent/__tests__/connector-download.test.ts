@@ -1,6 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
 import {
+  connectorDirectory,
+  connectorFileURL,
   downloads,
   fetchConnector,
   localAddress,
@@ -33,6 +35,7 @@ it('只接受清单内匹配大小、摘要的安装包，拒绝错误页面和�
   const signal = new AbortController().signal;
   const manifest = () =>
     Response.json({
+      version: '1.0.0',
       pairing: 'per-origin',
       files: {
         [file]: {
@@ -70,6 +73,7 @@ it('识别下游站点首页回退、文件缺失及旧版清单', async () => {
     .mockResolvedValueOnce(new Response('', { status: 404 }))
     .mockResolvedValueOnce(
       Response.json({
+        version: '1.0.0',
         pairing: 'per-origin',
         origin: 'https://old.invalid',
         files: {},
@@ -80,4 +84,60 @@ it('识别下游站点首页回退、文件缺失及旧版清单', async () => {
   await expect(fetchConnector(file, signal)).rejects.toThrow('404');
   await expect(fetchConnector(file, signal)).rejects.toThrow('清单');
   expect(mocked).toHaveBeenCalledTimes(3);
+});
+
+it('子路径站点只取本机清单，点击后通过 HTTPS CDN 获取指定版本，不发送凭据', async () => {
+  const dir = connectorDirectory('/admin/');
+  expect(dir.href).toBe(location.origin + '/admin/connection-assistant/');
+  const file = downloads[1].file;
+  expect(connectorFileURL(dir, '1.0.0', undefined, file).href).toBe(
+    dir.href + '1.0.0/' + file,
+  );
+  const get = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json({
+        pairing: 'per-origin',
+        version: '1.1.0',
+        cdnBase: 'https://cdn.example/downloads',
+        files: {
+          [file]: {
+            size: 3,
+            sha256:
+              'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+          },
+        },
+      }),
+    )
+    .mockResolvedValueOnce(new Response('abc'));
+  vi.stubGlobal('fetch', get);
+  expect(get).not.toHaveBeenCalled();
+  await fetchConnector(file, new AbortController().signal);
+  expect(get.mock.calls.map(([url]) => url.href)).toEqual([
+    location.origin + '/connection-assistant/manifest.json',
+    'https://cdn.example/downloads/1.1.0/' + file,
+  ]);
+  for (const [, options] of get.mock.calls)
+    expect(options).toMatchObject({
+      credentials: 'omit',
+      redirect: 'error',
+      referrerPolicy: 'no-referrer',
+    });
+});
+it('拒绝路径穿越、非 HTTPS CDN 和携带凭据的地址', () => {
+  const dir = connectorDirectory('/');
+  for (const base of [
+    '//bad.invalid',
+    'http://bad.invalid',
+    'javascript:alert(1)',
+    'https://test@example.invalid',
+    'https://cdn.example/?id=1',
+    'https://cdn.example/#fragment',
+  ])
+    expect(() =>
+      connectorFileURL(dir, '1.0.0', base, downloads[0].file),
+    ).toThrow();
+  expect(() =>
+    connectorFileURL(dir, '../foo', undefined, downloads[0].file),
+  ).toThrow();
 });

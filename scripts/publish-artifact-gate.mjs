@@ -1,4 +1,3 @@
-import { verifyConnector } from '../packages/business/admin-framework/scripts/connector-assets.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
@@ -304,8 +303,13 @@ export function verifyTarballManifest(
       .map((entry) => entry.replace(/^package\//, '')),
   );
 
-  if (packageInfo.name === '@levin/admin-framework') {
-    verifyConnector((name) => execFileSync('tar', ['-xOf', tarballPath, 'package/connection-assistant/' + name], { maxBuffer: 64_000_000 }));
+  if (
+    packageInfo.name === '@levin/admin-framework' &&
+    [...entries].some((file) =>
+      /(^|\/)connection-assistant\/|(^|\/)LevinConnector-[^/]+\.(exe|zip)$/i.test(file),
+    )
+  ) {
+    throw new Error('框架包禁止包含连接助手安装程序或独立发布目录');
   }
   // 实际上传的包名、版本和内部依赖必须与本批候选清单完全一致。
   if (
