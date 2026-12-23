@@ -2,12 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { RouterView } from 'vue-router';
 
-import {
-  AuthenticationColorToggle,
-  AuthenticationLayoutToggle,
-  LanguageToggle,
-  ThemeToggle,
-} from '@vben/layouts';
+import { LanguageToggle, ThemeToggle } from '@vben/layouts';
 
 import { preferences, usePreferences } from '@vben-core/foundation/preferences';
 
@@ -123,8 +118,6 @@ onMounted(() => {
       <div
         class="auth-toolbar flex items-center gap-1 rounded-full px-3 py-1.5"
       >
-        <AuthenticationColorToggle />
-        <AuthenticationLayoutToggle />
         <LanguageToggle v-if="preferences.widget.languageToggle" />
         <ThemeToggle v-if="preferences.widget.themeToggle" />
       </div>

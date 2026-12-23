@@ -18,10 +18,10 @@ mocks.heroImageCandidates = ref<string[]>([]);
 mocks.techSupport = ref('租户技术支持');
 
 vi.mock('@vben/layouts', () => ({
-  AuthenticationColorToggle: { template: '<div />' },
-  AuthenticationLayoutToggle: { template: '<div />' },
-  LanguageToggle: { template: '<div />' },
-  ThemeToggle: { template: '<div />' },
+  AuthenticationColorToggle: { template: '<button>AuthenticationColorToggle</button>' },
+  AuthenticationLayoutToggle: { template: '<button>AuthenticationLayoutToggle</button>' },
+  LanguageToggle: { template: '<button>LanguageToggle</button>' },
+  ThemeToggle: { template: '<button>ThemeToggle</button>' },
 }));
 
 vi.mock('@vben-core/foundation/preferences', () => ({
@@ -29,7 +29,7 @@ vi.mock('@vben-core/foundation/preferences', () => ({
     logo: {
       source: '/logo.svg',
     },
-    widget: {},
+    widget: { languageToggle: true, themeToggle: true },
   },
   usePreferences: () => ({
     authPanelCenter: ref(false),
@@ -53,6 +53,13 @@ vi.mock(
 );
 
 describe('authentication layout login hero image', () => {
+  it('登录工具栏移除调色板和布局切换，保留语言和明暗模式', () => {
+    const wrapper = mount(AuthLayout, { global: { stubs: { RouterView: true } } });
+    expect(wrapper.get('.auth-toolbar').findAll('button').map((item) => item.text()))
+      .toEqual(['LanguageToggle', 'ThemeToggle']);
+    wrapper.unmount();
+  });
+
   it('keeps the mobile footer in normal flow and makes the form scrollable', () => {
     const source = readFileSync(
       resolve(

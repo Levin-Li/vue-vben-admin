@@ -115,3 +115,5 @@
 ## AI 接口工具
 
 [Swagger 全量生成及权限验收](packages/business/oak-base-admin/docs/modules/assistant-dev.md#前端构建全量-swagger-工具) · [逐操作覆盖报告](scripts/agent-swagger.coverage.json)
+
+[登录页与头像菜单发布记录](docs/releases/20261223-avatar-tools.md)

@@ -1,5 +1,6 @@
 # 后台前端模块发布说明
 
+[登录页与头像菜单发布记录](releases/20261223-avatar-tools.md)
 [2026-12-22 6.1.0 组织选择、名称或 ID 查询与 AI 配套发布](releases/20261222-domain-release.md)
 
 [2026-12-22 SSL 证书、机器人通知和租户站点发布记录](releases/20261222-ssl-lifecycle.md)
