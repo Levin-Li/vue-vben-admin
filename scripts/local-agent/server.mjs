@@ -33,6 +33,11 @@ function validateChat(body) {
   });
   const { image } = body;
   if (
+    body.pagePlan !== undefined &&
+    (body.pagePlan !== true || image !== undefined)
+  )
+    throw new Error('request');
+  if (
     image !== undefined &&
     (typeof image !== 'string' ||
       image.length > 4200000 ||
@@ -45,6 +50,7 @@ function validateChat(body) {
     throw new Error('request');
   return {
     messages,
+    ...(body.pagePlan ? { pagePlan: true } : {}),
     model: body.model,
     effort: body.effort,
     ...(image ? { image } : {}),
@@ -99,6 +105,7 @@ export function createLocalAgent(approve, run = runCodex) {
       return res.end(
         JSON.stringify({
           version: 1,
+          pageTools: true,
           images: true,
           paired: key === paired && Date.now() < expires,
         }),
@@ -143,8 +150,10 @@ export function createLocalAgent(approve, run = runCodex) {
       }
       if (req.url === '/chat') {
         const request = validateChat(body);
-        await run(request, task.signal, (delta) => emit({ delta }));
-        emit({ done: true });
+        const decision = await run(request, task.signal, (delta) =>
+          emit({ delta }),
+        );
+        emit({ done: true, ...(request.pagePlan ? { decision } : {}) });
       } else {
         const models = await run(null, task.signal);
         task.signal.throwIfAborted();

@@ -6601,7 +6601,10 @@ async function handleSubmit(approval?:SubmitGuard) {
       finalPayload,
       initialFieldValuePaths,
     );
-    if(approval){approval.verify(finalPayload);approval.attempted=true}
+    if (approval) {
+      approval.verify(finalPayload);
+      approval.attempted = true;
+    }
     let savedId = String(editingRecord.value?.[recordKey.value] ?? '');
     if (isCreating) {
       const created = await (props.config.apiService?.create &&
@@ -9019,8 +9022,16 @@ function agentSchema(field: CrudFieldConfig) {
   );
   return source?.kind === 'inline' ? source.schema : undefined;
 }
+const userProfile = computed(() =>
+  props.config.agentProfile === 'user' && props.config.apiBase === '/User' &&
+  props.config.apiModuleBase === '/com.levin.oak.base/V1/api',
+);
+function userProfileKey(key: string, create: boolean) {
+  return key === 'name' || key === 'nickname' || (create && key === 'loginName');
+}
 function agentWritable(field: CrudFieldConfig) {
   return (
+    (!userProfile.value || userProfileKey(field.key, !editingRecord.value)) &&
     canInput(field) &&
     !hasFormFieldSlot(field) &&
     !isFormFieldInteractionDisabled(field) &&
@@ -9327,8 +9338,8 @@ async function agentFill(args: GenericRecord, check: () => void) {
     guard();
     if (snapshot !== currentFormSnapshot())
       throw new Error('表单内容已变化，停止填写');
-    if (!agentChanges.has(field.key))
-      agentChanges.set(field.key, { before, after: value });
+    const prior = agentChanges.get(field.key);
+    agentChanges.set(field.key, { before: prior ? prior.before : before, after: value });
     updateFormFieldInput(field, value);
     if (field.type === 'select') handleSelectChange(field, value);
     agentHighlight.value = 'form:' + field.key;
@@ -9547,7 +9558,8 @@ async function agentCommit(
     listLocked.value ||
     actionResultOpen.value ||
     focusedJsonFieldKey.value ||
-    !ordinaryResource(props.config.apiBase + ' ' + props.config.title)
+    (!(userProfile.value && input.action === 'save') &&
+      !ordinaryResource(props.config.apiBase + ' ' + props.config.title))
   )
     throw new Error('请使用原页面的专用授权流程');
   const save = input.action === 'save';
@@ -9560,7 +9572,7 @@ async function agentCommit(
     (props.config.afterSave ||
       props.config.transformSubmit ||
       props.config.finalizeBriefSubmit ||
-      props.config.confirmUpdate ||
+      (props.config.confirmUpdate && !userProfile.value) ||
       props.config.complexGroups?.length ||
       props.config.loadEditRecord ||
       props.config.prepareCreate)
@@ -9588,6 +9600,10 @@ async function agentCommit(
   const create = save && !editingRecord.value;
   if (!create && targets.some((r) => !r || r[key] == null))
     throw new Error('记录没有稳定标识');
+  if (userProfile.value && !create && (editingRecord.value?.superAdmin ||
+      editingRecord.value?.platformAdmin || editingRecord.value?.tenantAdmin ||
+      editingRecord.value?.id === userStore.userInfo?.id))
+    throw new PageSubmissionStopped('管理员和本人资料请在原页面核对，未提交。');
   const op = create ? 'create' : deleting ? 'delete' : 'update';
   if (
     !props.config.apiService?.[op] ||
@@ -9687,6 +9703,8 @@ async function agentCommit(
   if (save) {
     if (!validateFormFields(undefined,(field,reason)=>{failure={field:field.key,reason,rejected:true}}))
       return explainFailure(failure ?? {reason:'表单校验未通过',rejected:true});
+    if (userProfile.value && create && !String(formState.loginName ?? '').trim())
+      return explainFailure({field:'loginName',reason:'新增用户需要登录名，手机或邮箱注册请在原页面办理',rejected:true});
     fields = visibleFormFields.value.filter(
       (f) =>
         submittableFormFields.value.some((v) => v.key === f.key) &&
@@ -9696,6 +9714,15 @@ async function agentCommit(
             (!(isEmptyChoiceValue(editingRecord.value?.[f.key]) && isEmptyChoiceValue(formState[f.key])) &&
               JSON.stringify(editingRecord.value?.[f.key]) !== JSON.stringify(formState[f.key]))),
     );
+    if (userProfile.value) {
+      const outside = fields.filter(f => !userProfileKey(f.key, create));
+      if (outside.some(f => !create || !Object.hasOwn(props.config.defaultFormValues ?? {}, f.key) ||
+          formState[f.key] !== props.config.defaultFormValues?.[f.key]))
+        throw new PageSubmissionStopped('表单包含其他用户属性，请在原页面核对，未提交。');
+      fields = fields.filter(f=>userProfileKey(f.key,create));
+      if (!fields.length || fields.some(f=>agentChanges.get(f.key)?.after !== formState[f.key]))
+        throw new PageSubmissionStopped('只能确认本次助手填写的用户资料，请在原页面核对。');
+    }
     fields = fields.filter(
       (f) =>
         !(
@@ -9722,6 +9749,27 @@ async function agentCommit(
         '表单没有可预览的普通变更，或包含复杂字段，请到原页面核对',
       );
     for (const field of fields) updates.set(field.key, formState[field.key]);
+    if (userProfile.value && create) {
+      // 仅验证清单里的登录名。失败关闭，不把已有用户记录传给助手。
+      const loginName = String(updates.get('loginName') ?? '').trim();
+      const verifyFailure = new PageSubmissionStopped('无法核验登录名，未提交。请在原页面核对权限和输入。');
+      if (!loginName || !canQuery.value || !props.config.apiService?.list) throw verifyFailure;
+      try {
+        await dataAttrAccess.ensure('list');
+        guard();
+        const params = { loginName, pageIndex:1, pageSize:1, requireTotals:true };
+        dataAttrAccess.assertInput('list',params);
+        const result = await props.config.apiService.list(params);
+        await ready?.();
+        guard();
+        if (!canQuery.value || !Array.isArray(result?.items)) throw verifyFailure;
+        if (result.items.length || Number(result.totals)>0)
+          return explainFailure({field:'loginName',reason:'已存在',rejected:true});
+        if (result.totals !== 0) throw verifyFailure;
+      } catch {
+        throw verifyFailure;
+      }
+    }
   } else if (!deleting) {
     if (!changes.size) throw new Error('请提供批量修改内容');
     for (const [name, value] of changes) {
@@ -9760,6 +9808,7 @@ async function agentCommit(
   const previews = targets.map((row) =>
     [
       targetName(row),
+      ...(userProfile.value && create ? ['新建普通用户，使用页面默认状态，不分配角色、密码和数据范围。'] : []),
       ...fields.map(
         (f) =>
           f.label +
@@ -9841,6 +9890,17 @@ async function agentCommit(
         const approved = currentFormSnapshot();
         attempt.verify = (payload) => {
           guard();
+          // 按清单收窄原页面生成的请求，严禁将未预览的角色、密码或清空标志一并发送。
+          if (userProfile.value) {
+            const fixed = ['category','state','enable','editable','orderCode'];
+            for (const k of Object.keys(payload)) {
+              if (updates.has(k)) continue;
+              if (create && fixed.includes(k) && Object.hasOwn(props.config.defaultFormValues ?? {}, k)
+                && payload[k] === props.config.defaultFormValues?.[k]) continue;
+              if (!create && [key,'optimisticLock','tenantId'].includes(k) && payload[k] === record?.[k]) continue;
+              delete payload[k];
+            }
+          }
           if (
             activeSession !== jsonEditSession.value ||
             !modalOpen.value ||

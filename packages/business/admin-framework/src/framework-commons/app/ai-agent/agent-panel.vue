@@ -25,7 +25,12 @@ import AgentQuestions from './agent-questions.vue';
 import { useAssistantDisplay } from './display';
 import { clipboardImages, prepareImage } from './screenshots';
 import { useHistory } from './history';
-import { pageTitle, viewTitle, type Navigation } from './page';
+import {
+  navigationTarget,
+  pageTitle,
+  viewTitle,
+  type Navigation,
+} from './page';
 import AgentFloatingWindow from './agent-floating-window.vue';
 import {
   getAgentConfigurationComponent,
@@ -96,6 +101,8 @@ const {
   waiting,
   automatic,
   chat: localChat,
+  pageTools: localPageTools,
+  planPage,
   connect,
   connecting,
   disconnect,
@@ -245,7 +252,10 @@ const hasModels = computed(() =>
 const modelWarning = computed(() => {
   if (providersLoading.value || local.value) return '';
   if (directoryFailed.value) return '模型加载失败，请重试';
-  if (!hasModels.value) return '暂无可用模型，请先配置模型';
+  if (!hasModels.value)
+    return shared.value && props.navigation
+      ? '暂无可用模型，可直接输入“打开菜单名”'
+      : '暂无可用模型，请先配置模型';
   if (providerUnavailable.value)
     return '所选模型在当前范围不可用，请重新选择模型';
   return webChoice.value ? '' : '尚未选择模型，请先选择模型';
@@ -735,6 +745,16 @@ async function scrollToLatest(force = false) {
   });
 }
 
+const localNavigation = computed(
+  () =>
+    !!(
+      shared.value &&
+      props.navigation &&
+      !image.value &&
+      navigationTarget(draft.value)
+    ),
+);
+
 async function send(answering = false) {
   if (busy.value && !answering) return adjustTask();
   if (reading.value || (image.value && pendingWrite.value)) return;
@@ -745,8 +765,13 @@ async function send(answering = false) {
   if (!content || busy.value || syncing.value || content.length > 4000) return;
   retry.value = '';
 
-  // 未取得可用配置时保留输入，避免发送空供应商并产生误导性的聊天错误。
-  if (!pendingWrite.value && !canChat.value) return;
+  const navigationOnly = !canChat.value;
+  if (
+    !pendingWrite.value &&
+    navigationOnly &&
+    (answering || !localNavigation.value)
+  )
+    return;
   expanded.value = false;
   modelOpen.value = false;
   draft.value = '';
@@ -930,6 +955,11 @@ async function send(answering = false) {
             !signal.aborted
               ? adjustments.splice(0)
               : [],
+          navigationOnly,
+          planPage:
+            local.value && localPageTools.value && shared.value
+              ? (input, signal) => planPage(input, signal, chosen.value)
+              : undefined,
           mode: mode.value,
           directory: () =>
             currentTurn === turnSequence &&
@@ -1102,7 +1132,7 @@ async function send(answering = false) {
           ></Tooltip>
         </div>
       </header>
-      <div v-if="navigation && !local" class="page-options">
+      <div v-if="navigation" class="page-options">
         <label
           class="page-toggle"
           :class="{
@@ -1762,7 +1792,7 @@ async function send(answering = false) {
                   (syncing ||
                     reading ||
                     (!draft.trim() && !image) ||
-                    (!pendingWrite && !canChat))
+                    (!pendingWrite && !canChat && !localNavigation))
                 "
                 @click="busy && stop()"
               >

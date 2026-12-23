@@ -563,6 +563,8 @@ export interface CrudListTableConfig {
 }
 
 export interface CrudPageConfig {
+  /** 用户页专用。仅允许带清单确认和回读的单条普通资料。 */
+  agentProfile?: 'user';
   /** 已登记页面在助手打开普通新增表单前，复核工具栏权限并切换业务模式。 */
   prepareAgentCreate?: (visible: (key: string) => boolean) => boolean;
   /** 实体实现 OrganizedObject 时显式声明，不能仅按字段名推断。 */

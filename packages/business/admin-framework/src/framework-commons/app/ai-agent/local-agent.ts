@@ -16,6 +16,8 @@ export interface LocalAgentModel {
 }
 interface LocalEvent {
   challenge?: string;
+  pageTools?: boolean;
+  decision?: unknown;
   delta?: string;
   done?: boolean;
   error?: string;
@@ -109,6 +111,7 @@ export function useLocalAgent(preferenceKey: () => string = () => '') {
   let failures = 0;
   let sending = false;
   let images = false;
+  const pageTools = ref(false);
   let previouslyConnected = false;
   // 只检测可用性，不重发已经提交的对话或业务动作。
   function schedule() {
@@ -213,6 +216,7 @@ export function useLocalAgent(preferenceKey: () => string = () => '') {
         () => {},
       );
     page = '';
+    pageTools.value = false;
     models.value = [];
     model.value = '';
     status.value = '已断开';
@@ -253,6 +257,7 @@ export function useLocalAgent(preferenceKey: () => string = () => '') {
       );
       signal.throwIfAborted();
       images = info.images === true;
+      pageTools.value = info.pageTools === true;
       if (info.version !== 1)
         throw new BridgeError('连接服务需要更新，请联系管理员。', 'protocol');
       if (probeOnly && (info.paired !== false || sending)) return;
@@ -376,14 +381,16 @@ export function useLocalAgent(preferenceKey: () => string = () => '') {
       }
     }
   }
-  const chat: AgentModelTransport['chat'] = async (
-    messages,
-    provider,
-    signal,
-    onText,
-    choice,
-    image,
+  const chat = async (
+    ...params: [
+      ...Parameters<AgentModelTransport['chat']>,
+      ((value: unknown) => void)?,
+    ]
   ) => {
+    const [messages, provider, signal, onText, choice, image, decision] =
+      params;
+    if (decision && !pageTools.value)
+      throw new BridgeError('本机连接器需要更新');
     if (image && (!images || selected.value?.images === false))
       throw new BridgeError('当前本机连接器不支持图片，请更新后重连');
     if (
@@ -406,9 +413,16 @@ export function useLocalAgent(preferenceKey: () => string = () => '') {
           model: model.value,
           effort: effort.value,
           ...(image ? { image } : {}),
+          ...(decision ? { pagePlan: true } : {}),
         },
         signal ? AbortSignal.any([signal, task]) : task,
         (event) => {
+          if (decision && event.done && event.decision) {
+            decision(event.decision);
+            done = true;
+            return;
+          }
+          if (decision) throw new BridgeError('本机页面响应格式无效');
           if (event.delta) {
             answer += event.delta;
             onText?.(answer);
@@ -416,7 +430,7 @@ export function useLocalAgent(preferenceKey: () => string = () => '') {
           if (event.done) done = true;
         },
       );
-      if (!done || !answer)
+      if (!done || (!decision && !answer))
         throw new BridgeError('本机回复中断，未执行后续操作');
       issues.value = [];
       status.value = '使用你的 ChatGPT 额度';
@@ -450,6 +464,26 @@ export function useLocalAgent(preferenceKey: () => string = () => '') {
     automatic,
     history,
     chat,
+    pageTools,
+    async planPage(
+      input: string,
+      signal?: AbortSignal,
+      choice?: Parameters<AgentModelTransport['chat']>[4],
+    ) {
+      let value: unknown;
+      await chat(
+        [{ role: 'User', content: input }],
+        localCode,
+        signal,
+        undefined,
+        choice,
+        undefined,
+        (result) => {
+          value = result;
+        },
+      );
+      return value;
+    },
     connect,
     connecting,
     disconnect,

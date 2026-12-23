@@ -145,6 +145,16 @@ function assistantDirectory() {
     open: async () => undefined,
   }, getEnabledFrontendModules(), canUseAssistantOperation);
 }
+// 用户资料用 / 代表未指定个人首页，不能把它当作页面地址或恢复最近访问页。
+function assistantHome() {
+  const home = [userStore.userInfo?.homePath,preferences.app.defaultHomePath, '/index']
+    .find(path => path && path !== '/' && /^\/(?!\/)[^?#\\]+$/.test(path));
+  if (!home) return;
+  const route=router.resolve(home);
+  const record=route.matched.at(-1);
+  if (!record || record.name==='FallbackNotFound' || record.redirect) return;
+  return record.aliasOf?.path ?? route.path;
+}
 function resolveAssistantView(path: string) {
   const route = router.resolve(path);
   const record = route.matched.at(-1);
@@ -1297,7 +1307,7 @@ watch(
     ref="agentPanel"
     @dock="dockAssistant"
     :access-token="accessStore.accessToken"
-    :navigation="{ directory: assistantDirectory, menus: accessStore.accessMenus, captureSessionGuard: authStore.captureSessionGuard, resolve: resolveAssistantRoute, resolveView: resolveAssistantView, viewKey: router.currentRoute.value.fullPath, path: router.currentRoute.value.matched.at(-1)?.aliasOf?.path || router.currentRoute.value.path, open: (path: string) => router.push(path) }"
+    :navigation="{ home: assistantHome(), directory: assistantDirectory, menus: accessStore.accessMenus, captureSessionGuard: authStore.captureSessionGuard, resolve: resolveAssistantRoute, resolveView: resolveAssistantView, viewKey: router.currentRoute.value.fullPath, path: router.currentRoute.value.matched.at(-1)?.aliasOf?.path || router.currentRoute.value.path, open: (path: string) => router.push(path) }"
     :current-path="router.currentRoute.value.path"
     :scope-key="
       JSON.stringify([

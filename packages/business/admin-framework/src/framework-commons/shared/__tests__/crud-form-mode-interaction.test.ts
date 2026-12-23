@@ -721,6 +721,47 @@ describe('新增标准页面零适配', () => {
     await wrapper!.setProps({config:{...config,allowExport:false}});
     await expect(task.confirmWrite({action:'export'})).rejects.toThrow();
   });
+  const userConfig = {
+    apiBase:'/User',apiModuleBase:'/com.levin.oak.base/V1/api',agentProfile:'user',
+    title:'用户管理',confirmUpdate:async()=>true,
+    defaultFormValues:{enable:true,category:'Staff'},
+    fields:[
+      {key:'name',label:'名称',required:true,table:true},
+      {key:'loginName',label:'登录名',table:true},
+      {key:'nickname',label:'昵称',table:true},
+      {key:'enable',label:'启用',type:'switch'},
+      {key:'password',label:'密码',type:'password'},
+      {key:'roleList',label:'角色'},
+    ],
+  };
+  it('用户专用清单只提交获准资料，登录名查重后逐条回读', async()=>{
+    const {turn,apiService}=await warehouse(userConfig);
+    const task=turn('新增用户，名称为甲，登录名为qaTest，保存');
+    await task.skill.execute!({action:'create',values:JSON.stringify({name:'甲',loginName:'qaTest'})},false);
+    apiService.list.mockResolvedValueOnce({items:[],totals:0});
+    answer(true);
+    expect(await task.confirmWrite({action:'save'})).toContain('已完成 1 条');
+    expect(apiService.list).toHaveBeenCalledWith(expect.objectContaining({loginName:'qaTest'}));
+    expect(apiService.create).toHaveBeenCalledWith({name:'甲',loginName:'qaTest',enable:true,category:'Staff'});
+    expect(apiService.retrieve).toHaveBeenCalledOnce();
+  });
+  it('用户登录名缺失只修正原指令明确值，重复时停止，身份字段不可写',async()=>{
+    const {turn,apiService}=await warehouse(userConfig);
+    const task=turn('新增用户，名称为甲，登录名为qaTest，保存');
+    await task.skill.execute!({action:'create',name:'甲'},false);
+    await expect(task.confirmWrite({action:'save'})).rejects.toThrow('修正');
+    for(const key of ['roleList','enable','password']) {
+      await expect(turn('填写当前表单').skill.execute!({action:'fill',values:JSON.stringify({[key]:'x'})},false)).rejects.toThrow();
+    }
+    await expect(turn('保存').confirmWrite({action:'save'})).rejects.toThrow('已存在');
+    expect(apiService.create).not.toHaveBeenCalled();
+    expect(apiService.list).toHaveBeenCalledWith(expect.objectContaining({loginName:'qaTest'}));
+  });
+  it('用户不允许以通用清单执行删除或批量修改',async()=>{
+    const {turn,apiService}=await warehouse(userConfig);
+    await expect(turn('删除第一行').confirmWrite({action:'delete',row:1})).rejects.toThrow('专用授权');
+    expect(apiService.delete).not.toHaveBeenCalled();
+  });
   it('按用户确认新增，只能执行一次', async () => {
     const { apiService, turn } = await warehouse();
     const task = turn('新增仓库并保存');

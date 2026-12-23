@@ -29,7 +29,7 @@ const server = await createServer({
           import {registerPage} from '${root}/page.ts';
           import {prepareImage,combineImages} from '${root}/screenshots.ts';
           window.images={prepareImage,combineImages};
-          registerAdminAgentModelTransport({listProviders:async()=>[{providerCode:'test',providerName:'测试',defaultModelAlias:'test',modelAliases:[{alias:'test',providerModelId:'test'}]}]});
+          registerAdminAgentModelTransport({listProviders:async()=>[]});
           const path='/customers';
           const nav=reactive({menus:[{name:'客户管理',path}],path:'/home',open:async dest=>{nav.path=dest;document.querySelector('main').textContent='客户管理'}});
           registerPage(path,'',{active:()=>nav.path===path,context:()=>({}),act:async()=>''});
@@ -57,7 +57,16 @@ try {
   await page.reload();
   assert.equal(await mode.inputValue(), 'human');
   const input = page.getByLabel('输入任务', { exact: true });
+  await input.fill('你好');
+  assert.equal(
+    await page.getByRole('button', { name: '发送', exact: true }).isEnabled(),
+    false,
+  );
   await input.fill('打开客户管理');
+  assert.equal(
+    await page.getByRole('button', { name: '发送', exact: true }).isEnabled(),
+    true,
+  );
   await input.press('Enter');
   await page.waitForSelector('.agent-virtual-cursor', { state: 'attached' });
   await page.waitForFunction(
@@ -80,15 +89,13 @@ try {
     const transfer = new DataTransfer();
     transfer.items.add(file);
     transfer.items.add(file);
-    document
-      .querySelector('textarea')
-      .dispatchEvent(
-        new ClipboardEvent('paste', {
-          clipboardData: transfer,
-          bubbles: true,
-          cancelable: true,
-        }),
-      );
+    document.querySelector('textarea').dispatchEvent(
+      new ClipboardEvent('paste', {
+        clipboardData: transfer,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
     return [
       file.size,
       ...[single, pair].map((url) => atob(url.split(',')[1]).length),

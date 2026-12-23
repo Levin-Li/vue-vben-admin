@@ -27,6 +27,7 @@ interface Page {
   act: (args: Record<string, unknown>, check: () => void) => Promise<string>;
 }
 export interface Navigation {
+  home?: string;
   directory?: () => import('./business-discovery').BusinessPage[];
   menus: Menu[];
   path: string;
@@ -183,20 +184,52 @@ function menuMatches(nav: Navigation, text: string) {
   return matches.filter((item) => best && item.score === best);
 }
 
+export function navigationTarget(request: string) {
+  return request
+    .trim()
+    .match(
+      /^(?:请)?(?:帮我|给我)?(?:打开|进入|切换到|跳转到|前往|转到)\s*[「“]?([^，,。！？、\n]{1,80}?)[」”]?(?:页面|界面|菜单)?[。！]?$/,
+    )?.[1]
+    ?.trim();
+}
+
 // 纯导航直接执行，不依赖模型是否主动发现页面工具。复合任务交给规划器。
 export async function openRequestedPage(
   navigate: () => Navigation | undefined,
   request: string,
   mode?: 'fast' | 'human',
 ) {
-  const match = request
-    .trim()
-    .match(
-      /^(?:请)?(?:帮我|给我)?(?:打开|进入|切换到|跳转到|前往|转到)\s*[「“]?([^，,。！？、\n]{1,80}?)[」”]?(?:页面|界面|菜单)?[。！]?$/,
-    );
-  const query = match?.[1]?.trim();
+  const query = navigationTarget(request);
   const nav = navigate();
   if (!query || !nav) return;
+  if (
+    query === '首页' &&
+    nav.home &&
+    nav.captureSessionGuard &&
+    /^\/(?!\/)[^?#\\]+$/.test(nav.home)
+  ) {
+    const verify = nav.captureSessionGuard();
+    const dest = nav.home;
+    if (
+      current(nav.path)?.context &&
+      /^(create|edit|export)$/.test(
+        (current(nav.path)?.context() as { view?: string })?.view ?? '',
+      )
+    )
+      return '请先处理未关闭的表单';
+    if (mode === 'human') await showPageStep('首页');
+    await verify();
+    const before = navigate();
+    if (before?.path !== nav.path || before.home !== dest)
+      return '页面或首页配置已变化';
+    await nav.open(dest);
+    await nextTick();
+    await verify();
+    const after = navigate();
+    return after?.path === dest && after.home === dest
+      ? '已打开「首页」。'
+      : '未能核实首页已打开。';
+  }
   const candidates = menuMatches(nav, query).filter((item) => {
     const name = item.label.split(' → ').at(-1)!;
     return [
@@ -218,7 +251,7 @@ export async function openRequestedPage(
     );
   const target = candidates[0]?.title;
   if (!target) return;
-  const tools = pageTools(navigate, request, mode);
+  const tools = pageTools(navigate, request, mode, true);
   if (!tools?.skill.execute) return '页面授权已变化，无法打开。';
   try {
     await tools.skill.execute({ action: 'open', target }, false);
@@ -236,6 +269,7 @@ export function pageTools(
   navigate: () => Navigation | undefined,
   request: string,
   mode: 'fast' | 'human' = 'fast',
+  navigationOnly = false,
 ) {
   const nav = navigate();
   if (!nav) return;
@@ -364,7 +398,7 @@ export function pageTools(
           if (page && page.ready?.() !== false) break;
           if (
             !page &&
-            !active.resolve?.(path) &&
+            (navigationOnly || !active.resolve?.(path)) &&
             viewTitle(active) === target
           ) {
             const guard = captureView(navigate);
@@ -413,7 +447,10 @@ export function pageTools(
   const batch = /批量|全部选中|选中的|多条|这几条|这些/.test(request);
   if (
     /保存|提交|创建|新增|修改|更新/.test(request) &&
-    !/不要|不提交|不保存|仅填写|只填|预览|打开.*(?:窗口|表单)/.test(request) &&
+    !/不(?:要|用|必|再|能|准|允许)?(?:提交|保存|创建|新增|修改)|预览|打开.*(?:窗口|表单)/.test(
+      request,
+    ) &&
+    (!/仅填写|只填|不要/.test(request) || /保存|提交/.test(request)) &&
     !batch
   )
     writes.push('save');

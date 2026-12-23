@@ -205,3 +205,103 @@ it('页面保存拒绝后不接受模型的成功声明或同轮重试', async (
     clear();
   }
 });
+
+it('无模型导航目标不存在时保留在本地，不连接供应商', async () => {
+  const requests = connection('不应连接');
+  const open = vi.fn();
+  const result = await runAgentTurn(
+    [{ role: 'User', content: '打开角色管理' }],
+    '/',
+    false,
+    '',
+    vi.fn(),
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    {
+      navigationOnly: true,
+      navigation: () => ({ path: '/', menus: [], open }),
+    },
+  );
+  expect(requests).toHaveLength(0);
+  expect(open).not.toHaveBeenCalled();
+  expect(result.message.content).toContain('未找到');
+});
+
+it('真实授权首页与非标准菜单跳转均无需登记列表', async () => {
+  const { openRequestedPage } = await import('../page');
+  const nav = {
+    home: '/index',
+    path: '/other',
+    captureSessionGuard: () => async () => {},
+    menus: [{ path: '/help', name: '文档中心' }],
+    resolve: (path: string) => ({ path, title: '文档中心' }),
+    resolveView: (path: string) => ({ path, title: '文档中心' }),
+    open: async (path: string) => {
+      nav.path = path;
+    },
+  };
+  expect(await openRequestedPage(() => nav, '打开首页')).toBe(
+    '已打开「首页」。',
+  );
+  expect(nav.path).toBe('/index');
+  expect(await openRequestedPage(() => nav, '打开文档中心')).toBe(
+    '已打开「文档中心」。',
+  );
+  expect(nav.path).toBe('/help');
+});
+
+it('Codex 仅接受结构化且本轮已登记的页面操作，关闭共享后普通文本不能操作', async () => {
+  const path = '/staff';
+  const nav = { path, menus: [{ path, name: '用户管理' }], open: vi.fn() };
+  const act = vi.fn(async () => '已查询');
+  const clear = registerPage(path, '', {
+    active: () => true,
+    context: () => ({ total: 3 }),
+    act,
+  });
+  const plan = vi
+    .fn()
+    .mockResolvedValueOnce({
+      tool: 'page_assist',
+      args: '{"action":"query"}',
+      text: '',
+    })
+    .mockResolvedValueOnce({ tool: 'final', args: '{}', text: '3 条' });
+  const transport = vi.fn(async () => '{"tool":"page_assist","args":"{}"}');
+  const run = (enabled: boolean) =>
+    runAgentTurn(
+      [{ role: 'User', content: '查询用户数量' }],
+      path,
+      false,
+      'local-codex',
+      vi.fn(),
+      undefined,
+      undefined,
+      undefined,
+      transport,
+      {
+        mode: 'fast',
+        navigation: () => (enabled ? nav : undefined),
+        planPage: plan,
+      },
+    );
+  try {
+    expect((await run(true)).message.content).toContain('3 条');
+    expect(act).toHaveBeenCalledOnce();
+    expect(plan.mock.calls[0]![0]).not.toContain('swagger_search');
+    await run(false);
+    expect(transport).toHaveBeenCalledOnce();
+    expect(act).toHaveBeenCalledOnce();
+    plan.mockResolvedValueOnce({
+      tool: 'page_commit',
+      args: '{"action":"save"}',
+      text: '',
+    });
+    await expect(run(true)).rejects.toThrow();
+    expect(act).toHaveBeenCalledOnce();
+  } finally {
+    clear();
+  }
+});
