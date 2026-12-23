@@ -50,13 +50,17 @@ registerAdminAgentSkills('example.module', skills);
 
 ## 模型传输扩展
 
-业务模块登记模型传输时，先通过受控配置 API 取得已保存的网页端点、独立网页凭证和别名映射。基础业务模块现使用 `ai@7.1.9` 的 `streamText` 与官方 `@ai-sdk/openai-compatible@3.0.107` 的 `createOpenAICompatible`，明确传入供应商模型对象，并注入受控独立原生 fetch 请求供应商 HTTPS API。此路径不使用默认 AI Gateway，不要求 Vercel 账号或托管服务；自动重试设为 0，遥测关闭。不得复用携带业务 Token/Cookie 的业务 HTTP 客户端向供应商发请求；不跟随重定向，限制超时与响应大小，脱敏上游错误。供应商 CORS 必须允许页面来源，页面 CSP 的 `connect-src` 须允许供应商；失败时明确报错，不通过后端代理或关闭浏览器保护绕过。Claude Code CLI 无法在纯网页运行，不得以普通 Claude 模型 API 冒充。
+业务模块登记模型传输时，先通过受控配置 API 取得已保存的网页端点、独立网页凭证和别名映射。基础业务模块使用 OpenAI 客户端的 Chat Completions 流式接口，明确传入供应商地址与实际模型 ID，并注入受控独立原生 fetch 请求供应商 HTTPS API。此路径不使用默认 AI Gateway，不要求 Vercel 账号或托管服务；自动重试设为 0，遥测关闭。不得复用携带业务 Token/Cookie 的业务 HTTP 客户端向供应商发请求；不跟随重定向，限制超时与响应大小，脱敏上游错误。供应商 CORS 必须允许页面来源，页面 CSP 的 `connect-src` 须允许供应商；失败时明确报错，不通过后端代理或关闭浏览器保护绕过。Claude Code CLI 无法在纯网页运行，不得以普通 Claude 模型 API 冒充。
 
 最小验证还需在浏览器 Network 检查供应商实际请求目的地、系统认证隔离、配置无持久缓存及作用域切换失效；模拟 CORS/CSP、认证与超时失败，确认没有请求本系统后端 `chat`/`stream`。
 
-## AI SDK 能力与采用范围
+## 网页 Agent 执行与用量
 
-[AI SDK](https://ai-sdk.dev/docs/introduction)按 [Apache-2.0](https://github.com/vercel/ai/blob/main/LICENSE)免费开源，模型供应商费用另计。它提供文本/流式生成、结构化输出、工具与 Agent 等能力；多模态和嵌入取决于供应商。当前接入支持文本和单张图片，现有 8 步循环、显式技能和写入确认继续由平台控制，未采用 `ToolLoopAgent`，普通聊天已支持流式展示，不表示已有图片生成或 RAG。接入兼容供应商参见[官方适配器文档](https://ai-sdk.dev/providers/openai-compatible-providers)。
+打开悬浮 AI 助手，选择已授权的网页模型后发送消息。首次打开才加载 Vue 面板及业务工具。首次网页任务再加载 OpenAI Agents SDK 的 Runner，实际调用模型时加载协议客户端。收起窗口保留会话。仅使用已配置的供应商端点，无需另配 OpenAI 凭证，关闭 SDK 追踪。模型供应商按实际用量计费。
+
+模型根据授权技能摘要选择操作。需要详细约束时只读取选定技能的参数。可以先生成最多六步的计划，再连续查询。一次任务默认最多八次技能或参数发现，模型轮数另有上限，确认后的配置任务可扩展至二十四步。无权限、重复调用或超过预算时停止，目录和计划均不算业务结果。写入只展示预览，确认后重新检查权限并核验结果。关闭共享后不会继续执行页面操作。
+
+接入新模块时在模块初始化阶段调用 registerAssistantLoader，用模块 ID 注册异步加载函数，在函数内动态导入工具并调用 registerAdminAgentSkills。模型适配器和历史服务仍通过 registerAdminAgentModelTransport 登记。首次加载失败可重新进入布局后重试。最小检查是在新会话中连续查询两个授权对象并查看执行记录，再请求一个写入预览并取消，核对无写入。Google ADK 仅为备选，未安装或启用。
 
 ### 网页模型未启用的排查
 

@@ -83,7 +83,8 @@ import {
   resolveAdminUiPreferencesUploadScope,
   saveAdminUiPreferencesSetting,
 } from '../admin-ui-preferences-setting';
-import AgentPanel from '../ai-agent/agent-panel.vue';
+import AgentFloatingWindow from '../ai-agent/agent-floating-window.vue';
+import { loadAssistantModules } from '../ai-agent/loader';
 import { useAssistantSidebar } from '../ai-agent/sidebar';
 import { notifyApiErrorOnce } from '../api/api-error-message';
 import { getFrontendBuildInfo } from '../frontend-build-versions';
@@ -152,6 +153,11 @@ function resolveAssistantRoute(path: string) {
   const record = route.matched.at(-1)!;
   return { path: record.aliasOf?.path || route.path, title: String(route.meta.title || '') };
 }
+const activated = ref(false);
+const AgentPanel = defineAsyncComponent(async () => {
+  await loadAssistantModules();
+  return import('../ai-agent/agent-panel.vue');
+});
 const agentPanel = ref<InstanceType<typeof AgentPanel> | null>(null);
 const { appName, copyright, loadAuthBrand, logo } = useAuthBrand();
 const LoginForm = defineAsyncComponent(
@@ -1258,8 +1264,13 @@ watch(
     </template>
   </BasicLayout>
   <!-- 全局 AI 助手跟随布局挂载，在业务页面切换期间保留会话。 -->
-  <AgentPanel
-    v-if="!accessStore.isLockScreen && !accessStore.loginExpired"
+  <template v-if="!accessStore.isLockScreen && !accessStore.loginExpired">
+    <AgentFloatingWindow v-if="!activated" :expanded="false"
+      :user-id="userStore.userInfo?.id"
+      :scope-key="JSON.stringify([currentGlobalTenantId, currentGlobalOrgId, currentGlobalDomainIds])">
+      <button class="agent-launcher" type="button" aria-label="展开AI助手" @click="activated = true">AI助手</button>
+    </AgentFloatingWindow>
+  <AgentPanel v-else initially-open
     ref="agentPanel"
     @dock="dockAssistant"
     :access-token="accessStore.accessToken"
@@ -1275,9 +1286,19 @@ watch(
     :user-id="userStore.userInfo?.id"
     :super-admin="userStore.userInfo?.superAdmin === true"
   />
+  </template>
 </template>
 
 <style scoped>
+.agent-launcher {
+  border: 0;
+  border-radius: 62.4375rem;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  padding: 0.875rem 1.125rem;
+  box-shadow: 0 0.375rem 1.25rem #0003;
+  cursor: pointer;
+}
 /* 为菜单和固定顶栏提供同一定位区域，不改变业务路由的挂载状态。 */
 .assistant-docked {
   contain: layout;

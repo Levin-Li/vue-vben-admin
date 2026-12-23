@@ -54,32 +54,36 @@ export function reportFailure(skill: string, error: unknown) {
   const status = value?.response?.status ?? value?.status;
   const message = error instanceof Error ? error.message : '';
   const reason =
-    message === '未启用报表写入'
-      ? '当前范围未启用报表写入，请联系管理员'
-      : message === '操作范围已变化'
-        ? '当前操作范围已变化，请重新查询'
-        : message === '无法打开报表设计预览'
-          ? '设计器未就绪，请检查报表菜单与路由'
-          : status === 401
-            ? '登录已失效，请重新登录'
-            : status === 403
-              ? '当前账号缺少权限，请核对报表查询及数据范围'
-              : status === 404
-                ? '未找到接口，请核对前后端版本及路由'
-                : status === 429
-                  ? '请求频率受限，请稍后重试'
-                  : status && status >= 500
-                    ? '报表服务异常，请核对服务端日志'
-                    : value?.code === 'ECONNABORTED' ||
-                        value?.code === 'ETIMEDOUT'
-                      ? '接口超时，请检查服务可用性'
-                      : status === 400
-                        ? '参数无效，请核对数据源、字段和统计口径'
-                        : '未取得有效结果，请核对报表入口和数据源后重试';
+    status === -1
+      ? '请求未取得有效 HTTP 状态，请核对网络、会话和业务接口返回'
+      : message === '未启用报表写入'
+        ? '当前范围未启用报表写入，请联系管理员'
+        : message === '操作范围已变化'
+          ? '当前操作范围已变化，请重新查询'
+          : message === '无法打开报表设计预览'
+            ? '设计器未就绪，请检查报表菜单与路由'
+            : status === 401
+              ? '登录已失效，请重新登录'
+              : status === 403
+                ? '当前账号缺少权限，请核对报表查询及数据范围'
+                : status === 404
+                  ? '未找到接口，请核对前后端版本及路由'
+                  : status === 429
+                    ? '请求频率受限，请稍后重试'
+                    : status && status >= 500
+                      ? '报表服务异常，请核对服务端日志'
+                      : value?.code === 'ECONNABORTED' ||
+                          value?.code === 'ETIMEDOUT'
+                        ? '接口超时，请检查服务可用性'
+                        : status === 400
+                          ? '参数无效，请核对数据源、字段和统计口径'
+                          : '未取得有效结果，请核对报表入口和数据源后重试';
   return (
     phase +
     '失败' +
-    (status && Number.isInteger(status) ? '（HTTP ' + status + '）' : '') +
+    (status && Number.isInteger(status) && status >= 100 && status <= 599
+      ? '（HTTP ' + status + '）'
+      : '') +
     '。' +
     reason +
     '。尚未保存报表。'

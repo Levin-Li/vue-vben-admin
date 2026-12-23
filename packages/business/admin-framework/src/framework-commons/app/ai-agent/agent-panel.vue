@@ -47,6 +47,7 @@ import {
 import { confirmAgentWrite } from './skills';
 
 const props = defineProps<{
+  initiallyOpen?: boolean;
   accessToken?: null | string;
   currentPath?: string;
   navigation?: Navigation;
@@ -660,6 +661,7 @@ function activeContextKey() {
 }
 
 onMounted(() => {
+  if (props.initiallyOpen) return openPanel();
   if (props.accessToken) void refreshProviders();
 });
 
@@ -1254,12 +1256,14 @@ async function send(answering = false) {
             @scroll="trackScroll"
             aria-live="polite"
           >
-            <p
+            <section
               v-if="messages.length === 0 && (!local || ready)"
-              class="agent-hint"
+              class="agent-welcome"
             >
-              告诉我你要查询或分析什么。我会通过已授权的系统技能获取数据。
-            </p>
+              <IconifyIcon icon="lucide:sparkles" aria-hidden="true" />
+              <h3>今天想完成什么任务？</h3>
+              <p>我可以查询授权数据、分析结果或准备操作预览。写入前会请你确认。</p>
+            </section>
             <template v-for="(item, index) in messages" :key="index">
               <article
                 class="agent-message"
@@ -1657,7 +1661,7 @@ async function send(answering = false) {
               v-model="draft"
               aria-label="输入任务"
               maxlength="4000"
-              placeholder="例如：分析今天的后端异常"
+              placeholder="输入消息或描述任务…"
               rows="1"
               @paste="paste"
               @keydown.enter.exact="submitDraft"
@@ -1681,10 +1685,19 @@ async function send(answering = false) {
                 @click="busy && stop()"
               >
                 <span v-if="busy" class="stop-square" aria-hidden="true"></span>
-                <IconifyIcon v-else icon="lucide:send" aria-hidden="true" />
+                <IconifyIcon v-else icon="lucide:arrow-up" aria-hidden="true" />
               </button>
             </Tooltip>
           </form>
+          <button
+            v-if="messages.length"
+            type="button"
+            class="agent-new-thread"
+            :disabled="busy || syncing || !!pendingWrite || sessions.length >= 30"
+            @click="switchSession()"
+          >
+            <IconifyIcon icon="lucide:plus" aria-hidden="true" /> 新对话
+          </button>
         </div>
       </div>
     </section>
@@ -2357,8 +2370,40 @@ async function send(answering = false) {
   flex-shrink: 0;
   background: hsl(var(--muted) / 28%);
 }
+.agent-welcome {
+  margin: auto;
+  max-width: 20rem;
+  padding: 1.5rem 1rem;
+  text-align: center;
+  line-height: 1.65;
+  color: hsl(var(--muted-foreground));
+}
+.agent-welcome > svg {
+  margin: 0 auto 0.75rem;
+  color: hsl(var(--primary));
+  font-size: 1.6rem;
+}
+.agent-welcome h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: hsl(var(--foreground));
+}
+.agent-new-thread {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0 auto 0.625rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 0.5rem;
+  color: hsl(var(--muted-foreground));
+}
+.agent-new-thread:hover:not(:disabled) {
+  color: hsl(var(--primary));
+  background: hsl(var(--muted));
+}
 .agent-compose {
-  padding: 0.25rem 0.75rem 0.875rem;
+  padding: 0.25rem 0.75rem 0.625rem;
   border: 0;
 }
 .drawer-shade,

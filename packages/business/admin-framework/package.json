@@ -216,11 +216,13 @@
     "@codemirror/lang-javascript": "^6.2.5",
     "@codemirror/state": "^6.6.0",
     "@codemirror/view": "^6.41.1",
+    "@openai/agents-core": "0.25.0",
     "@page-agent/core": "1.12.4",
     "@page-agent/page-controller": "1.12.4",
     "go-captcha-vue": "^2.0.7",
     "jsep": "^1.4.0",
     "pinyin-pro": "^3.29.5",
-    "postcss-value-parser": "4.2.0"
+    "postcss-value-parser": "4.2.0",
+    "zod": "4.6.7"
   }
 }

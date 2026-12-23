@@ -80,13 +80,13 @@ export default defineBuildConfig({
     },
     'build:before': function (context) {
       context.options.externals = context.options.externals.filter(
-        (id) => id !== 'ai' && id !== '@ai-sdk/openai-compatible',
+        (id) => id !== 'openai',
       );
     },
     // 类型引用保留官方声明；仅 JavaScript 运行时需要内联，避免重复打包第三方类型。
     'rollup:dts:options': function (_context, options) {
       options.external = (id) =>
-        id === 'ai' || id === '@ai-sdk/openai-compatible';
+        id === 'openai';
     },
   },
   rollup: {

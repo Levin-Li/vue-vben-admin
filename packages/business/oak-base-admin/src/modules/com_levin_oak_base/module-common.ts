@@ -9,6 +9,7 @@ import { defineAdminAsyncComponent as defineAsyncComponent } from '@levin/admin-
 import {
   addLayoutHeaderExtensionAreaItem,
   addUserDropdownMenuItem,
+  registerAssistantLoader,
   registerAdminAgentModelTransport,
   registerAdminAgentSkills,
 } from '@levin/admin-framework';
@@ -19,9 +20,7 @@ import { registerProfileArrangements } from '@levin/admin-framework/framework-co
 import { packageVersion } from '../../../package-version.mjs';
 import { createOakBaseAdminCrudRoutes } from './admin-crud';
 import helpManifest from './help-content/manifest.json';
-import { oakBusinessSkills } from './agent-business-skills';
 import { OAK_BASE_API_MODULE, OAK_BASE_MODULE_NAME } from './api-module';
-import { oakBrowserAgentTransport } from './api/ai-browser-agent-service';
 import { registerOakSessionDirectories } from './api/session-directories';
 import { ticketService } from './api/ticket-service';
 import { oakBaseAdminBackendRouteMappings } from './backend-route-mappings';
@@ -101,10 +100,14 @@ export function createOakBaseAdminModuleWithContract(
       registerContract();
       // 会话统一加载目录，业务页面只消费内存结果。
       registerOakSessionDirectories();
-      // 仅将本模块审核过的业务接口登记为 Agent 技能。
-      registerAdminAgentSkills(OAK_BASE_MODULE_NAME, oakBusinessSkills(context.router));
-      // 网页 Agent 读取独立网页配置后，由浏览器直接请求模型端点。
-      registerAdminAgentModelTransport(oakBrowserAgentTransport);
+      registerAssistantLoader(OAK_BASE_MODULE_NAME, async () => {
+        const [{ oakBusinessSkills }, { oakBrowserAgentTransport }] = await Promise.all([
+          import('./agent-business-skills'),
+          import('./api/ai-browser-agent-service'),
+        ]);
+        registerAdminAgentSkills(OAK_BASE_MODULE_NAME, oakBusinessSkills(context.router));
+        registerAdminAgentModelTransport(oakBrowserAgentTransport);
+      });
       // 模块初始化不处于 Vue 组件生命周期，使用应用级注册避免错误绑定自动卸载钩子。
       addLayoutHeaderExtensionAreaItem('center', {
         component: GlobalPlatformDomainSelector,

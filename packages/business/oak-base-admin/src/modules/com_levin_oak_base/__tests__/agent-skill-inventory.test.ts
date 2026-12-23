@@ -116,7 +116,7 @@ it('业务技能覆盖可按控制器和页面单独核查，不从依赖推断�
 });
 
 it('用实际模块和帮助清单识别邮件中转及跨业务总数，不向模型发送菜单', async () => {
-  const { localBusinessPages, countSkills, countSubject } =
+  const { localBusinessPages } =
     await import('@levin/admin-framework/framework-commons/app/ai-agent/business-discovery');
   const { runAgentTurn } =
     await import('@levin/admin-framework/framework-commons/app/ai-agent/chat');
@@ -163,17 +163,20 @@ it('用实际模块和帮助清单识别邮件中转及跨业务总数，不向�
   expect(model).not.toHaveBeenCalled();
   expect(nav.open).not.toHaveBeenCalled();
   const skills = oakBusinessSkills({} as Router);
-  for (const [question, id] of [
-    ['系统中有几个角色', 'role.list'],
-    ['现在系统中总共有多少个用户', 'user.list'],
-    ['组织总数', 'org.list'],
-    ['一共有多少条工单', 'ticket.list'],
-    ['有多少个租户', 'tenant.list'],
+  for (const [subject, id] of [
+    ['角色', 'role.list'],
+    ['用户', 'user.list'],
+    ['组织', 'org.list'],
+    ['工单', 'ticket.list'],
+    ['租户', 'tenant.list'],
   ] as const) {
-    const matched = countSkills(countSubject(question)!, skills);
+    const matched = skills.filter((s) => s.id === 'com.levin.oak.base.' + id);
+    expect(matched, subject).toHaveLength(1);
+    const skill = matched[0]!;
+    expect(skill.risk).toBe('read');
+    expect(skill.inputSchema.required).toEqual([]);
     expect(
-      matched.map((s) => s.id),
-      question,
-    ).toEqual(['com.levin.oak.base.' + id]);
+      [skill.subject, skill.description, skill.permission].join(' '),
+    ).toContain(subject);
   }
 });

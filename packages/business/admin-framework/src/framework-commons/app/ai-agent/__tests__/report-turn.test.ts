@@ -98,6 +98,15 @@ describe('现场对话回归', () => {
     expect(result.message.content).toMatch(/报表.*权限/);
     expect(result.message.content).not.toContain('secret');
   });
+  it('非 HTTP 状态不伪装为 HTTP 错误，也不会循环查目录', async () => {
+    const { chat, execute, turn } = fixture();
+    chat.mockResolvedValue(catalog);
+    execute.mockRejectedValue({ status: -1 });
+    const result = await turn();
+    expect(result.message.content).not.toContain('HTTP -1');
+    expect(result.message.content).toContain('未取得有效 HTTP 状态');
+    expect(execute).toHaveBeenCalledOnce();
+  });
   it('不能把角色数量、收入或订单统计的无依据回答当真', async () => {
     const { chat, turn } = fixture();
     for (const q of [
@@ -152,7 +161,25 @@ it.each([
       count: 1,
       data: { total, items: [{ name: '保密样本' }] },
     }));
-    const model = vi.fn().mockResolvedValue('猜测为 12');
+    const model = vi
+      .fn()
+      .mockResolvedValueOnce(
+        JSON.stringify({
+          type: 'skill_call',
+          skill: 'com.levin.oak.base.' + resource + '.list',
+          arguments: { limit: 1, pageIndex: 1 },
+        }),
+      )
+      .mockImplementation(
+        async (messages) =>
+          '核实总数 ' +
+          JSON.parse(
+            messages
+              .at(-1)
+              .content.split('<skill-result>')[1]
+              .split('</skill-result>')[0],
+          ).data.total,
+      );
     const moduleId = 'com.levin.oak.base.' + resource;
     registerAdminAgentSkills(moduleId, [
       {
@@ -184,7 +211,8 @@ it.each([
         undefined,
         model,
       );
-      expect(model).not.toHaveBeenCalled();
+      expect(model).toHaveBeenCalledTimes(total === undefined ? 1 : 2);
+      expect(JSON.stringify(model.mock.calls)).not.toContain('保密样本');
       expect(execute).toHaveBeenCalledWith({ limit: 1, pageIndex: 1 }, false);
       expect(result.message.content).toContain(
         total === undefined ? '未返回有效总数' : String(total),

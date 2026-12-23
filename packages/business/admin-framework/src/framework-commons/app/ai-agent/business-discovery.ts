@@ -1,6 +1,5 @@
 import type { AdminFrontendModule } from '../../module-contract';
 import type { Navigation } from './page';
-import type { AgentSkill } from './skills';
 
 export interface BusinessPage {
   actions: string[];
@@ -121,64 +120,4 @@ export function pageGuide(page: BusinessPage) {
   ]
     .filter(Boolean)
     .join('\n');
-}
-
-export function countSubject(text: string) {
-  const q = normalize(text).replace(
-    /^(?:请问|请帮我查一下|帮我查一下|请查询|查询)?(?:现在|目前|当前)?(?:系统中|系统里|系统内|系统|平台上|平台)?(?:现在|目前|当前)?(?:一共|总共|总计)?/,
-    '',
-  );
-  const name =
-    /^有?(?:多少|几)(?:个|条|笔|家|张|份|名)?([\p{L}\d_-]{2,40})$/u.exec(
-      q,
-    )?.[1] ??
-    /^([\p{L}\d_-]{2,40}?)(?:总数|数量|有多少(?:个|条|笔|家|张|份|名)?|有几个)$/u.exec(
-      q,
-    )?.[1];
-  return name?.replace(/^系统/, '');
-}
-
-function subject(skill: AgentSkill) {
-  return (
-    skill.subject || skill.permission.replace(/(?:查询|查看|读取)?权限$/, '')
-  );
-}
-
-export function countSkills(
-  name: string,
-  skills: AgentSkill[],
-  page?: BusinessPage,
-) {
-  const lists = skills.filter(
-    (s) =>
-      s.risk === 'read' &&
-      s.id.endsWith('.list') &&
-      !s.inputSchema.required.length &&
-      s.execute,
-  );
-  const exact = lists.filter((s) => {
-    const names = [subject(s), s.id.split('.').at(-2) ?? ''];
-    // 别名必须来自同一已授权页面。保留筛选修饰语，不把“已停用设备”当成全部设备。
-    const aliases = page?.names.some(
-      (n) => normalize(n) === name || shortName(n) === name,
-    )
-      ? page.names.map(normalize)
-      : [];
-    return names.some(
-      (n) =>
-        normalize(n) === name ||
-        shortName(n) === name ||
-        aliases.includes(normalize(n)),
-    );
-  });
-  return exact;
-}
-
-export function relevantSkills(text: string, skills: AgentSkill[]) {
-  const q = normalize(text);
-  return skills.filter((s) =>
-    [subject(s), shortName(subject(s))].some(
-      (n) => n.length >= 2 && q.includes(normalize(n)),
-    ),
-  );
 }

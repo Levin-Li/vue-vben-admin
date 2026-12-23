@@ -104,10 +104,9 @@ document.querySelector('#run').addEventListener('click', async () => {
   try {
     result.sdkResourcesBeforeCall = performance.getEntriesByType('resource').map((item) => item.name).filter((name) => /ai-sdk-browser|@vercel|oidc|@ai-sdk/.test(name));
     if (result.sdkResourcesBeforeCall.length > 0 || result.nodeGlobals.process !== 'undefined' || result.nodeGlobals.Buffer !== 'undefined') throw new Error('冷启动提前加载了 SDK 或依赖了 Node 全局');
-    const { createOpenAICompatible, generateText, wrapLanguageModel } = await import('@levin/oak-base-admin/ai-sdk-browser');
-    if ([createOpenAICompatible, generateText, wrapLanguageModel].some((value) => typeof value !== 'function')) throw new Error('公开导出缺失');
-    const provider = createOpenAICompatible({
-      name: 'browser-consumer-gate', apiKey: 'consumer-test-token', baseURL: location.origin + '/mock-model/v1',
+    const { OpenAI } = await import('@levin/oak-base-admin/ai-sdk-browser');
+    const client = new OpenAI({
+      dangerouslyAllowBrowser:true, maxRetries: 0, apiKey: 'consumer-test-token', baseURL: location.origin + '/mock-model/v1',
       fetch: async (url, init) => {
         const body = JSON.parse(String(init.body));
         result.requests.push({ url: String(url), model: body.model, messages: body.messages.length });
@@ -116,8 +115,8 @@ document.querySelector('#run').addEventListener('click', async () => {
         return fetch(url, { ...init, credentials: 'omit' });
       },
     });
-    const model = wrapLanguageModel({ model: provider.chatModel('consumer-test-model'), middleware: {} });
-    const reply = await generateText({ model, prompt: '测试公开浏览器入口', maxRetries: 0, telemetry: { isEnabled: false } });
+    const response = await client.chat.completions.create({model:'consumer-test-model',messages:[{role:'user',content:'测试公开浏览器入口'}]});
+    const reply = {text:response.choices[0]?.message.content};
     if (reply.text !== '浏览器 SDK 验收通过') throw new Error('SDK 返回值不正确');
     if (result.errors.length > 0) throw new Error('验收期间存在异常网络请求或页面错误');
     result.text = reply.text; result.status = 'passed';

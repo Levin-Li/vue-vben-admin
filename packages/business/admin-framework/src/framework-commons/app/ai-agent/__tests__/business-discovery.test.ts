@@ -31,6 +31,9 @@ const service: AgentSkill = {
     source: '水位观测列表',
   })),
 };
+const proposal = (skill: string, args: Record<string, unknown>) =>
+  JSON.stringify({ type: 'skill_call', skill, arguments: args });
+const list = proposal(service.id, { limit: 1, pageIndex: 1 });
 const chat = vi.fn(async () => '本轮未调用');
 function turn(content: string, source = nav) {
   return runAgentTurn(
@@ -111,6 +114,7 @@ describe('新增业务按模块声明发现，不依赖专用问句', () => {
     expect(nav.open).not.toHaveBeenCalled();
   });
   it('只使用已授权业务总数，撤权后不再查询', async () => {
+    chat.mockResolvedValueOnce(list).mockResolvedValueOnce('总数为79');
     let allowed = true;
     registerAdminAgentSkills('newModule', [
       { ...service, available: () => allowed },
@@ -140,6 +144,7 @@ it('真实拒绝后不走其他接口或页面，权限撤销后不显示旧入�
     },
   ]);
   try {
+    chat.mockResolvedValueOnce(list);
     const result = await turn('水位观测总数');
     expect(result.message.content).toContain('未能核实');
     expect(execute).toHaveBeenCalledOnce();
@@ -191,6 +196,16 @@ it('只读通用接口必须唯一且无必填条件，只相信服务端总数'
     },
   ]);
   try {
+    chat
+      .mockResolvedValueOnce(proposal(base + '.search', { query: '水位观测' }))
+      .mockResolvedValueOnce(
+        proposal(base + '.read', {
+          service: 'GaugeService',
+          method: 'list',
+          data: '{}',
+        }),
+      )
+      .mockResolvedValueOnce('总数为19');
     expect((await turn('水位观测总数')).message.content).toContain('19');
     expect(read).toHaveBeenCalledWith(
       { service: 'GaugeService', method: 'list', data: '{}' },
@@ -220,6 +235,9 @@ it('用户明确打开并且已共享页面时才允许导航，未共享时仅�
       '水务 → 水位观测',
     );
     expect(live.open).not.toHaveBeenCalled();
+    chat.mockResolvedValueOnce(
+      proposal('page.assist', { action: 'open', target: '水位观测' }),
+    );
     const result = await runAgentTurn(
       [{ role: 'User', content: '打开水位观测' }],
       '/',
@@ -242,17 +260,44 @@ it('用户明确打开并且已共享页面时才允许导航，未共享时仅�
   }
 });
 
-it('不丢弃查询条件，不能把筛选问题当成无条件总数', async () => {
-  const { countSubject, countSkills } = await import('../business-discovery');
-  expect(
-    countSkills(countSubject('有多少个已停用水位观测')!, [service]),
-  ).toEqual([]);
-  expect(countSubject('上周的新增水位观测有多少个')).not.toBe('水位观测');
+it('筛选查询保留模型根据用户要求提供的参数，不自行改为无条件计数', async () => {
+  const execute = vi.fn(async () => ({
+    count: 0,
+    data: { total: 0 },
+    source: '已停用水位观测',
+  }));
+  registerAdminAgentSkills('newModule', [
+    {
+      ...service,
+      execute,
+      inputSchema: {
+        required: [],
+        properties: { enabled: { type: 'boolean' } },
+      },
+    },
+  ]);
+  try {
+    chat
+      .mockResolvedValueOnce(proposal(service.id, { enabled: false }))
+      .mockResolvedValueOnce('已停用 0 个');
+    const result = await turn('有多少个已停用水位观测');
+    expect(execute).toHaveBeenCalledWith({ enabled: false }, false);
+    expect(result.message.content).toContain('已停用 0 个');
+  } finally {
+    registerAdminAgentSkills('newModule', []);
+  }
 });
 
-it('不能把名字后缀相同但范围不同的对象当成查询目标', async () => {
-  const { countSkills } = await import('../business-discovery');
-  expect(countSkills('用户', [{ ...service, subject: '社交用户' }])).toEqual(
-    [],
-  );
+it('名字后缀相同也不自动调用其他范围的列表', async () => {
+  const execute = vi.fn();
+  registerAdminAgentSkills('newModule', [
+    { ...service, subject: '社交用户', execute },
+  ]);
+  try {
+    const result = await turn('用户总数');
+    expect(execute).not.toHaveBeenCalled();
+    expect(result.message.content).toContain('无法核实');
+  } finally {
+    registerAdminAgentSkills('newModule', []);
+  }
 });

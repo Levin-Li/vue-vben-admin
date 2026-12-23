@@ -1,3 +1,5 @@
+export { registerAdminAgentModelTransport } from './framework-commons/app/ai-agent/transport';
+export { registerAssistantLoader } from './framework-commons/app/ai-agent/loader';
 import { defineAdminAsyncComponent as defineAsyncComponent } from './framework-commons/shared/async-component';
 
 export * from './framework-commons/api';
@@ -6,7 +8,6 @@ export {
   type AgentAvailableProvider,
   type AgentModelChoice,
   type AgentModelTransport,
-  registerAdminAgentModelTransport,
 } from './framework-commons/app/ai-agent/chat';
 export {
   agentExactKeys,
