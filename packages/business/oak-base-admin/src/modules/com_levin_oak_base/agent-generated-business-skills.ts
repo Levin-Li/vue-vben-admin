@@ -323,6 +323,7 @@ export const generatedBusinessSkills: AgentSkill[] = [
     description:
       '预览并确认执行搜索结果中的普通业务变更；data 是 JSON 对象字符串。',
     risk: 'confirm',
+    taskWrite: (args) => args.method === 'create' || args.method === 'update',
     permission: '当前接口权限',
     maxRecords: 1,
     writeIntent: ['创建', '新增', '修改', '更新', '设置', '配置', '保存'],

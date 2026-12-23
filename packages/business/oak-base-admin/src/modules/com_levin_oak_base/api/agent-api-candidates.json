@@ -5012,9 +5012,38 @@
       "owner": "oakBrowserAgentTransport",
       "title": null,
       "controllerClass": null,
+      "method": "connect",
+      "action": null,
+      "line": 106,
+      "parameters": [
+        {
+          "name": "providerCode",
+          "type": null,
+          "optional": false
+        },
+        {
+          "name": "signal",
+          "type": null,
+          "optional": false
+        },
+        {
+          "name": "choice",
+          "type": null,
+          "optional": false
+        }
+      ],
+      "permissionMetadata": false,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/ai-browser-agent-service.ts",
+      "owner": "oakBrowserAgentTransport",
+      "title": null,
+      "controllerClass": null,
       "method": "chat",
       "action": null,
-      "line": 105,
+      "line": 129,
       "parameters": [
         {
           "name": "messages",
@@ -5045,11 +5074,6 @@
           "name": "image",
           "type": null,
           "optional": false
-        },
-        {
-          "name": "nativeTools",
-          "type": null,
-          "optional": false
         }
       ],
       "permissionMetadata": false,
@@ -5063,7 +5087,7 @@
       "controllerClass": null,
       "method": "configuredModels",
       "action": null,
-      "line": 446,
+      "line": 379,
       "parameters": [
         {
           "name": "input",
@@ -5087,7 +5111,7 @@
       "controllerClass": null,
       "method": "checkAgentModel",
       "action": null,
-      "line": 453,
+      "line": 386,
       "parameters": [
         {
           "name": "input",

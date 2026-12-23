@@ -5,9 +5,7 @@ import type {
   AgentMessage,
   AgentModelChoice,
   AgentTurnResult,
-  AgentWriteContinuation,
 } from './chat';
-import type { PendingAgentWrite } from './skills';
 
 import {
   computed,
@@ -44,7 +42,6 @@ import {
   modelGroups,
   modelKey,
 } from './model-choice';
-import { confirmAgentWrite } from './skills';
 
 const props = defineProps<{
   initiallyOpen?: boolean;
@@ -270,8 +267,8 @@ const busy = ref(false);
 const progress = ref('');
 const streamingText = ref('');
 const messages = ref<AgentMessage[]>([]);
-const pendingWrite = ref<PendingAgentWrite>();
-const continuation = shallowRef<AgentWriteContinuation>();
+const pendingWrite = shallowRef<AgentTurnResult['pendingWrite']>();
+const approval = shallowRef<AgentTurnResult>();
 const traces = ref<AgentExecutionTrace[]>([]);
 const history = useHistory(messages, traces, local, {
   storageKey: () =>
@@ -573,7 +570,7 @@ let contextController = new AbortController();
 onBeforeUnmount(() => {
   turnSequence += 1;
   history.reset();
-  pendingWrite.value?.dismiss?.();
+  approval.value?.reject?.();
   disconnect();
   contextController.abort();
   turnController?.abort();
@@ -605,8 +602,8 @@ function clearConversation() {
   turnSequence += 1;
   messages.value = [];
   traces.value = [];
-  continuation.value = undefined;
-  pendingWrite.value?.dismiss?.();
+  approval.value?.reject?.();
+  approval.value = undefined;
   pendingWrite.value = undefined;
   pendingWriteStatus.value = 'preview';
   draft.value = '';
@@ -762,7 +759,7 @@ async function send(answering = false) {
     if (currentTurn !== turnSequence || startingIdentity !== activeContextKey())
       return;
     pendingWrite.value = result.pendingWrite;
-    continuation.value = result.continueAfterWrite;
+    approval.value = result.pendingWrite ? result : undefined;
     pendingWriteStatus.value = 'preview';
     streamingText.value = '';
     messages.value.push(result.message);
@@ -783,9 +780,9 @@ async function send(answering = false) {
           (entry) => entry.status === 'preview',
         );
         if (preview) reportTrace({ ...preview, status: 'stopped' });
-        pendingWrite.value?.dismiss?.();
+        approval.value?.reject?.();
         pendingWrite.value = undefined;
-        continuation.value = undefined;
+        approval.value = undefined;
         pendingWriteStatus.value = 'preview';
         messages.value.push({
           content: '已取消当前操作跟踪。',
@@ -802,8 +799,8 @@ async function send(answering = false) {
           startingIdentity === activeContextKey()
         ) {
           if (verified) {
-            continuation.value = undefined;
-            pendingWrite.value?.dismiss?.();
+            approval.value?.reject?.();
+            approval.value = undefined;
             pendingWrite.value = undefined;
             pendingWriteStatus.value = 'preview';
             messages.value.push({
@@ -832,8 +829,9 @@ async function send(answering = false) {
           )
             return;
           if (!approved) {
+            approval.value?.reject?.();
             pendingWrite.value = undefined;
-            continuation.value = undefined;
+            approval.value = undefined;
             messages.value.push({
               role: 'Assistant',
               content: '已取消移除，没有提交变更。',
@@ -843,43 +841,14 @@ async function send(answering = false) {
         }
         pendingWriteStatus.value = 'uncertain';
         progress.value = '正在执行并读回核验…';
-        const result = await confirmAgentWrite(pending);
+        const approve = approval.value?.approve;
+        if (!approve) throw Error('当前审批已失效');
+        const result = await approve(signal, reportTrace);
         if (
           currentTurn === turnSequence &&
           startingIdentity === activeContextKey()
         ) {
-          pendingWrite.value?.dismiss?.();
-          pendingWrite.value = undefined;
-          pendingWriteStatus.value = 'preview';
-          messages.value.push({
-            action: pending.resultAction,
-            content: result,
-            role: 'Assistant',
-            source: pending.source,
-          });
-          const writeTrace = traces.value.findLast(
-            (entry) => entry.status === 'preview',
-          );
-          if (writeTrace)
-            reportTrace({
-              ...writeTrace,
-              status: 'completed',
-              source: pending.source,
-            });
-          const resume = pending.finishAfterVerification
-            ? undefined
-            : continuation.value;
-          continuation.value = undefined;
-          if (resume && !signal.aborted) {
-            acceptResult(
-              await resume(result, reportProgress, signal, reportTrace),
-            );
-          } else if (signal.aborted) {
-            messages.value.push({
-              role: 'Assistant',
-              content: '修改已核验完成；已停止后续分析，停止不等于撤销。',
-            });
-          }
+          acceptResult(result);
         }
       } else {
         messages.value.push({

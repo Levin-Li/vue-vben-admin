@@ -28,7 +28,7 @@ export interface PendingAgentWrite {
 export interface AgentSkill {
   /** 业务对象标题，用于本地检索和无筛选列表计数。 */
   subject?: string;
-  /** 只读发现成功后按权限补充其参数说明，不自动调用，也不授予新权限。 */
+  /** 只读工具的关联技能元数据，仅供说明。是否调用由 SDK 和模型决定。 */
   nextSkill?: string;
   available?: () => boolean;
   description: string;
@@ -55,6 +55,9 @@ export interface AgentSkill {
   permission: string;
   preview?: (args: Record<string, unknown>) => Promise<PendingAgentWrite>;
   risk: 'confirm' | 'read';
+  /** 只有已审查的普通写入可以按任务直接提交。未声明或包含敏感动作时需人工审批。 */
+  writeKey?: (args: Record<string, unknown>) => string | undefined;
+  taskWrite?: (args: Record<string, unknown>) => boolean;
   sourceBindings?: readonly { controllerClass: string; method: string }[];
   writeIntent?: readonly string[];
 }
@@ -83,15 +86,21 @@ export function registerAdminAgentSkills(
   moduleSkills.set(moduleId, [...skills]);
 }
 
+export function skillAvailable(skill: AgentSkill, superAdmin: boolean) {
+  if (!superAdmin && skill.permission === 'superAdmin') return false;
+  try {
+    return (
+      [...moduleSkills.values()].some((entries) => entries.includes(skill)) &&
+      skill.available?.() !== false
+    );
+  } catch {
+    return false;
+  }
+}
 export function listAdminAgentSkills(superAdmin: boolean): AgentSkill[] {
-  return [...moduleSkills.values()].flat().filter((skill) => {
-    if (!superAdmin && skill.permission === 'superAdmin') return false;
-    try {
-      return skill.available?.() !== false;
-    } catch {
-      return false;
-    }
-  });
+  return [...moduleSkills.values()]
+    .flat()
+    .filter((skill) => skillAvailable(skill, superAdmin));
 }
 
 export function agentObject(value: unknown): Record<string, unknown> {
@@ -127,30 +136,6 @@ export function agentLimit(value: unknown, maximum: number): number {
     throw new Error(`查询条数必须在 1 到 ${maximum} 之间`);
   }
   return Number(limit);
-}
-
-// 只识别显式登记的单次技能调用；拒绝模型拼接任意路径或请求字段。
-export function parseAgentSkillCall(text: string, pageEnabled = false): AgentSkillCall | null {
-  const normalized = text.trim().replaceAll(/^```(?:json)?\s*|\s*```$/g, '');
-  let candidate: unknown;
-  try {
-    candidate = JSON.parse(normalized);
-  } catch {
-    return null;
-  }
-  if (!candidate || Array.isArray(candidate) || typeof candidate !== 'object')
-    return null;
-  const record = candidate as Record<string, unknown>;
-  if (record.type !== 'skill_call') return null;
-  agentExactKeys(record, ['type', 'skill', 'arguments']);
-  const id = record.skill;
-  if (
-    typeof id !== 'string' ||
-    (!(pageEnabled && (id === 'page.assist' || id === 'page.commit')) && ![...moduleSkills.values()].flat().some((skill) => skill.id === id))
-  ) {
-    throw new Error('模型建议的技能未获准执行');
-  }
-  return { arguments: agentObject(record.arguments), skill: id };
 }
 
 function requireSkill(call: AgentSkillCall, superAdmin: boolean): AgentSkill {

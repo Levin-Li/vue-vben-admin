@@ -76,6 +76,10 @@ export function viewTitle(nav?: Navigation) {
   return directory({...nav,resolve:nav.resolveView}).get(nav.path);
 }
 
+export function isStandardPage(path: string) {
+  return pages.get(path)?.some((item) => item.active()) ?? false;
+}
+
 export function captureView(navigate: () => Navigation | undefined) {
   const nav=navigate();
   const title=viewTitle(nav);

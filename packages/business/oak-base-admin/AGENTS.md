@@ -57,3 +57,5 @@
 
 [项目设计和开发参考资料](docs/project-reference/INDEX.md) 为非规范性参考，不构成下游项目的强制要求。
 </INSTRUCTIONS>
+
+[模块文档索引（用户与开发者）](docs/modules/README.md)

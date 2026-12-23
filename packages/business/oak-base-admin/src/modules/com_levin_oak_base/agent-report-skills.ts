@@ -208,6 +208,9 @@ export function reportSkills(
       return {
         id: prefix + operation,
         risk: 'confirm',
+        writeKey: (args) => (edit ? undefined : String(args.name ?? '').trim()),
+        taskWrite: (args) =>
+          !args.operations && !args.remove && !args.delete && !args.accept,
         permission: `报表草稿${edit ? '修改' : '创建'}`,
         maxRecords: 1,
         description: `${edit ? '' : '多图统计先查catalog section=statistics，创建只传name和charts。charts为JSON数组字符串，每项{source,title,fields,chart,width,dateField?,recentDays?}。字段用目录ID，指标卡chart为METRIC，fields为id:COUNT；每日曲线chart为LINE，fields为createTime:NONE:DAY:ASC,id:COUNT，并传dateField和最近天数recentDays整数1到90。每行宽12，顺序排列，指标均分，曲线占12。'}业务分析用 recipe + source，外部表另传 connection，先查 catalog 的 operations。复杂配置用 operations（JSON数组字符串，先查 catalog 的 operations）。${

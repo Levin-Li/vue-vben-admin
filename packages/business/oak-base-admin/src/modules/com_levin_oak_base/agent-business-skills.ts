@@ -1,6 +1,7 @@
 import type { AgentSkill } from '@levin/admin-framework';
 import type { Router } from 'vue-router';
 
+import { helpSkills } from './agent-help-skills';
 import { adminAgentSkills } from './agent-admin-skills';
 import { agentApiCatalogSkill } from './agent-api-catalog-skill';
 import { contentAgentSkills } from './agent-content-skills';
@@ -22,6 +23,7 @@ export function oakBusinessSkills(
   router: Pick<Router, 'push' | 'resolve' | 'currentRoute'>,
 ): AgentSkill[] {
   return [
+    ...helpSkills,
     ...authorizationSkills,
     ...oakBaseAgentSkills,
     ...reportSkills(async (path) => router.push(path)),

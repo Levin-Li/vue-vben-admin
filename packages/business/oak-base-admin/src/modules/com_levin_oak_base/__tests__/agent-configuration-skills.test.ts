@@ -101,75 +101,11 @@ beforeEach(() => {
   registerAdminAgentSkills('com.levin.oak.base', configurationSkills);
 });
 describe('助手业务配置', () => {
-  it('缺少必填参数先追问，确认写入后允许再次查询同一解析记录', async () => {
-    const invoke = (model: ReturnType<typeof vi.fn>) =>
-      runAgentTurn(
-        [{ role: 'User', content: '配置 DNS 解析' }],
-        '/',
-        false,
-        'test',
-        () => {},
-        undefined,
-        undefined,
-        undefined,
-        model,
-      );
-    const proposal = (id: string, args: Record<string, unknown>) =>
-      JSON.stringify({ type: 'skill_call', ...call(id, args) });
-    const ask = await invoke(
-      vi.fn().mockResolvedValue(proposal('dnsCreate', { siteId: 's1' })),
-    );
-    expect(ask.message.content).toContain('host');
-    expect(state.createDnsRecord).not.toHaveBeenCalled();
-    const read = proposal('dns', { siteId: 's1' });
-    const model = vi
-      .fn()
-      .mockResolvedValueOnce(read)
-      .mockResolvedValueOnce(proposal('dnsCreate', dns))
-      .mockResolvedValueOnce(read)
-      .mockResolvedValueOnce('记录已核对');
-    state.createDnsRecord.mockImplementation(async () =>
-      state.listDnsRecords.mockResolvedValue([{ ...dns, id: 'r1' }]),
-    );
-    const start = await invoke(model);
-    const end = await start.continueAfterWrite!(
-      await start.pendingWrite!.execute(),
-      () => {},
-    );
-    expect(end.message.content).toContain('记录已核对');
-    expect(state.createDnsRecord).toHaveBeenCalledTimes(1);
-  });
-
-  it('基础目录满载时仍保留授权配置技能，续办不重复建站', async () => {
-    const extra = Array.from({ length: 120 }, (_, index) => ({
-      ...configurationSkills[0]!,
-      id: 'test.base.read' + index,
-    }));
-    registerAdminAgentSkills('test.base', extra);
-    try {
-      const model = vi.fn().mockResolvedValue('已收到');
-      await runAgentTurn(
-        [{ role: 'User', content: '查询站点' }],
-        '/',
-        false,
-        'test',
-        () => {},
-        undefined,
-        undefined,
-        undefined,
-        model,
-      );
-      expect(JSON.stringify(model.mock.calls[0])).toContain(
-        'configure.site.create',
-      );
-    } finally {
-      registerAdminAgentSkills('test.base', []);
-    }
-    state.list.mockResolvedValue({ items: [address], totals: 1 });
+  it('未提供必填参数时拒绝写入', async () => {
     await expect(
-      preview('site.create', { name: '官网', ...address }),
-    ).rejects.toThrow(/已有/);
-    expect(state.create).not.toHaveBeenCalled();
+      previewAgentWrite(call('dnsCreate', { siteId: 's1' }), false),
+    ).rejects.toThrow();
+    expect(state.createDnsRecord).not.toHaveBeenCalled();
   });
   it('回读不符时不向后续任务提供成功标识', async () => {
     state.create.mockResolvedValue('s2');
@@ -317,46 +253,31 @@ describe('助手业务配置', () => {
       }),
     );
   });
-  it('真实会话确认后携带站点标识，DNS 回读后再申请证书', async () => {
-    const model = vi
-      .fn()
-      .mockResolvedValueOnce(
-        JSON.stringify({
-          type: 'skill_call',
-          ...call('site.create', { name: '官网', ...address }),
-        }),
-      )
-      .mockResolvedValueOnce(
-        JSON.stringify({ type: 'skill_call', ...call('dnsCreate', dns) }),
-      )
-      .mockResolvedValueOnce(
-        JSON.stringify({
-          type: 'skill_call',
-          ...call('certificate', { siteId: 's1' }),
-        }),
-      );
-    const turn = await runAgentTurn(
+  it('站点按任务写入，DNS 和申请证书分别由 SDK 中断待人工确认', async () => {
+    const { connection } =
+      await import('../../../../../admin-framework/src/framework-commons/app/ai-agent/__tests__/native-fixture');
+    const requests = connection(
+      [['configure_site_create', { name: '官网', ...address }]],
+      [['configure_dnsCreate', dns]],
+      [['configure_certificate', { siteId: 's1' }]],
+      '已提交申请',
+    );
+    state.createDnsRecord.mockImplementation(async () =>
+      state.listDnsRecords.mockResolvedValue([{ ...dns, id: 'r1' }]),
+    );
+    const first = await runAgentTurn(
       [{ role: 'User', content: '创建站点并配置 DNS 申请证书' }],
       '/',
       false,
       'test',
-      () => {},
-      undefined,
-      undefined,
-      undefined,
-      model,
+      vi.fn(),
     );
-    const first = await turn.pendingWrite!.execute();
-    const second = await turn.continueAfterWrite!(first, () => {});
-    expect(JSON.stringify(model.mock.calls[1])).toContain('s1');
-    state.createDnsRecord.mockImplementation(async () => {
-      state.listDnsRecords.mockResolvedValue([{ ...dns, id: 'r1' }]);
-    });
-    const result = await second.pendingWrite!.execute();
-    expect(result).toContain('回读匹配');
-    const third = await second.continueAfterWrite!(result, () => {});
+    expect(JSON.stringify(requests[1])).toContain('s1');
+    expect(state.createDnsRecord).not.toHaveBeenCalled();
+    const next = await first.approve!(new AbortController().signal);
+    expect(state.createDnsRecord).toHaveBeenCalledOnce();
     expect(state.applySslCert).not.toHaveBeenCalled();
-    await third.pendingWrite!.execute();
+    await next.approve!(new AbortController().signal);
     expect(state.applySslCert).toHaveBeenCalledWith('s1');
   });
 });

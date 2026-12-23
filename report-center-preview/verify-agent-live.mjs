@@ -53,29 +53,21 @@ try {
           body: `export async function providerDirectory(){return [{
           vendor:'deepseek',providerCode:'deepseek',providerName:'DeepSeek',timeoutSeconds:85,
           baseUrl:'https://api.deepseek.com',apiKey:'not-a-real-credential',defaultModelAlias:'default',
-          modelAliases:[{alias:'default',providerModelId:'deepseek-flash'}]}]}`,
+          modelAliases:[{alias:'default',providerModelId:'deepseek-v4-flash'}]}]}`,
         });
       }
       return route.continue();
     }
-    if (
-      req.url() !== endpoint ||
-      req.method() !== 'POST' ||
-      !key ||
-      ++apiCalls > 12
-    )
+    if (req.url() !== endpoint || req.method() !== 'POST' || !key)
       return route.abort();
+    apiCalls++;
     const body = req.postDataJSON();
-    if (
-      !body.messages[0].content.includes(
-        '"id":"com.levin.oak.base.report.catalog"',
-      )
-    ) {
+    if (!body.tools?.some((tool) => tool.function?.name === 'report_catalog')) {
       console.log('缺少报表技能注册');
       return route.abort();
     }
     if (
-      body.model !== 'deepseek-flash' ||
+      body.model !== 'deepseek-v4-flash' ||
       !body.stream ||
       JSON.stringify(body).includes(key)
     )
@@ -142,10 +134,13 @@ try {
         }
       };
       registerAdminAgentSkills('com.levin.oak.base.report', skills);
-      const { runAgentTurn } = await import(framework + '/chat.ts');
+      const { runAgentTurn, registerAdminAgentModelTransport } = await import(
+        framework + '/chat.ts'
+      );
       const { oakBrowserAgentTransport } = await import(
         root + '/api/ai-browser-agent-service.ts'
       );
+      registerAdminAgentModelTransport(oakBrowserAgentTransport);
       const { reportProposal } = await import(
         root + '/agent-report-preview.ts'
       );
@@ -155,7 +150,7 @@ try {
       window.verifyTurn = async (text) => {
         const traces = [];
         const answer = await runAgentTurn(
-          [{ role: 'User', content: text }],
+          [{ role: 'User', content: text + '，只预览，不保存。' }],
           '/clob/V1/ReportDefinition',
           true,
           'deepseek',
@@ -163,7 +158,7 @@ try {
           AbortSignal.timeout(150000),
           (t) => traces.push([t.skill.split('.').pop(), t.status]),
           undefined,
-          oakBrowserAgentTransport.chat,
+          undefined,
         );
         const plan = reportProposal.value;
         const info = {

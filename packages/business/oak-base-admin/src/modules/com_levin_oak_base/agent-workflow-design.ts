@@ -585,6 +585,9 @@ export const workflowDesignSkills: AgentSkill[] = [
     permission: '创建流程草稿',
     available,
     risk: 'confirm',
+    writeKey: (args) =>
+      JSON.stringify([args.entity, args.state, args.name, args.versionId]),
+    taskWrite: () => true,
     maxRecords: 1,
     sourceBindings: [
       ...agentServiceBindings(definitions, 'businessObjects', 'createBound'),
@@ -592,7 +595,7 @@ export const workflowDesignSkills: AgentSkill[] = [
       ...agentServiceBindings(userService, 'list'),
     ],
     description:
-      '先用 designCatalog 分别查业务对象、字段和审批人，不得猜测 ID。新建流程传name、entity、state，仅手动状态需mapping为[{"label":"通过","value":1}]的JSON字符串。可传approved和rejected状态值。steps为JSON数组字符串，如[{"kind":"manager"},{"ids":["人员ID"],"when":{"amount":100},"copy":["抄送ID"],"notify":["Station"],"deadline":60,"reminder":10}]。kind可选person/all/any/manager/departmentHead。第2步起when数字≥或文本相等。修改已有版本传versionId，steps每项用node指定人工节点，按需替换ids/copy/notify/时限，另存草稿。空白版本可生成完整审批。',
+      '先用 designCatalog 分别查业务对象、字段和审批人，不得猜测 ID。新建流程传name、entity、state，禁止给固定状态传 mapping；仅手动状态需mapping为[{"label":"通过","value":1}]的JSON字符串。可传approved和rejected状态值。steps为JSON数组字符串，如[{"kind":"manager"},{"ids":["人员ID"],"when":{"amount":100},"copy":["抄送ID"],"notify":["Station"],"deadline":60,"reminder":10}]。kind可选person/all/any/manager/departmentHead。第2步起when数字≥或文本相等。修改已有版本传versionId，steps每项用node指定人工节点，按需替换ids/copy/notify/时限，另存草稿。空白版本可生成完整审批。',
     writeIntent: [
       '流程',
       '审批',
@@ -725,7 +728,7 @@ export const workflowDesignSkills: AgentSkill[] = [
             design.name +
             '》第 ' +
             versionNo +
-            ' 版草稿。请在流程设计中打开、试跑，确认后另行发布。'
+            ' 版草稿。已读回版本及状态 Draft，未发布或启动。'
           );
         },
       };
