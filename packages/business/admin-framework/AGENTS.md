@@ -2,6 +2,8 @@
 
 <INSTRUCTIONS>
 
+[表头排序与虚拟列映射](docs/crud-sort-settings.md)
+
 [公共 CRUD 耗时操作与按钮防重](docs/crud-layout.md#耗时操作的防重与进度条)
 本文件随 @levin/admin-framework npm 发布包分发。
 

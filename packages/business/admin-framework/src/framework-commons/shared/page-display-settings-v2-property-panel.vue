@@ -50,6 +50,8 @@ const props = defineProps<{
   roleLoading?: boolean;
   roleOptions: Array<{ label: string; value: string }>;
   sourceField?: CrudFieldConfig;
+  sortTargets?: import('./crud-table-sort-eligibility').CrudSortTarget[];
+  sortFieldPrefix?: string;
   title: string;
   view: 'create' | 'detail' | 'edit' | 'list' | 'query';
 }>();
@@ -138,21 +140,37 @@ const columnFixedPosition = computed(() => {
     ? props.sourceField.fixed
     : 'none';
 });
+const sortTarget = computed(() => {
+  const name = props.sourceField?.sortField || props.sourceField?.key;
+  const prefix = props.sortFieldPrefix;
+  const key =
+    prefix && name?.startsWith(prefix) ? name.slice(prefix.length) : name;
+  return props.sortTargets?.find((target) => target.value === key);
+});
 const canConfigureColumnSort = computed(
   () =>
     props.kind === 'field' &&
     props.view === 'list' &&
-    column.value.virtual !== true &&
-    Boolean(props.sourceField && canSortCrudTableField(props.sourceField)),
+    (column.value.virtual
+      ? Boolean(props.sortTargets?.length || column.value.sortable)
+      : Boolean(
+          props.sourceField &&
+          canSortCrudTableField(props.sourceField, sortTarget.value),
+        )),
 );
-const columnSortable = computed(
-  () =>
-    canConfigureColumnSort.value &&
-    Boolean(
-      props.sourceField &&
-      isCrudTableFieldSortable(props.sourceField, column.value.sortable),
-    ),
+const columnSortable = computed(() =>
+  column.value.virtual
+    ? column.value.sortable === true
+    : Boolean(
+        props.sourceField &&
+        isCrudTableFieldSortable(
+          props.sourceField,
+          column.value.sortable,
+          sortTarget.value,
+        ),
+      ),
 );
+
 const expandedRowsOptions = [
   { label: '展开所有字段', value: 'all' },
   ...Array.from({ length: 10 }, (_, index) => ({
@@ -404,6 +422,15 @@ function scriptLabel(expression?: string) {
             un-checked-children="否"
             aria-label="是否可排序"
             @update:checked="patchProperty('sortable', $event === true)"
+          />
+        </Form.Item>
+        <Form.Item v-if="kind === 'field' && column.virtual && columnSortable" label="排序字段" required>
+          <Select
+            aria-label="排序字段"
+            placeholder="请选择真实排序字段"
+            :options="sortTargets"
+            :value="sortTargets?.find(target => target.value === column.sortField)?.value"
+            @update:value="patchProperty('sortField', $event)"
           />
         </Form.Item>
         <Form.Item

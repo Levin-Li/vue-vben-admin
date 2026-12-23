@@ -198,8 +198,56 @@ test('域名耗时操作按行禁用，取消、失败及成功后恢复', async
   await expect(button('two', '同步修复邮件接收')).toBeEnabled();
   release();
   await expect(check).toBeEnabled();
+  // 两次检查均弹出结果，依次关闭，避免遮住后续列表操作。
+  const results = page.getByRole('dialog').filter({ hasText: '检查邮件接收' });
+  await expect(results).toHaveCount(2);
+  for (const remaining of [1, 0]) {
+    await results.last().getByRole('button', { name: /确\s*认/ }).click();
+    await expect(results).toHaveCount(remaining);
+  }
   await button('one', '续期域名').click();
   await page.locator('.ant-modal-confirm').getByRole('button', { name: /取\s*消/ }).click();
   await expect(check).toBeEnabled();
   expect(calls).toEqual(['one', 'two']);
+});
+
+test('岗位管理先展示租户，编码按实体字段升降序查询', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (entry) => {
+    if (entry.type() === 'error') errors.push(entry.text());
+  });
+  await page.goto(origin + '?page=job-post');
+  const input = page
+    .getByRole('textbox', { name: '名称或 ID', exact: true })
+    .first();
+  await expect(input).toBeVisible({ timeout: 90_000 });
+  const tenant = page.getByText('归属租户', { exact: true }).first();
+  await expect(tenant).toBeVisible();
+  expect((await tenant.boundingBox())!.x).toBeLessThan(
+    (await input.boundingBox())!.x,
+  );
+  const column = page
+    .locator('th.ant-table-column-has-sorters')
+    .filter({ hasText: '编码' })
+    .first();
+  await expect(column).toBeVisible();
+  for (const direction of ['Asc', 'Desc']) {
+    const response = page.waitForResponse(
+      (res) => {
+        if (!res.url().endsWith('/__fixture__/search') || !res.ok())
+          return false;
+        const { path, params } = res.request().postDataJSON();
+        return (
+          path.endsWith('/JobPost/list') &&
+          params.orderBy === 'code' &&
+          params.orderDir === direction
+        );
+      },
+      { timeout: 10_000 },
+    );
+    await column.click();
+    await response;
+  }
+  expect(errors).toEqual([]);
 });

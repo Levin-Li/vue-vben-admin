@@ -493,6 +493,7 @@ interface ListTableRuntimeState {
   sorter: TableSorterState;
 }
 interface TableSorterState {
+  columnKey?: string;
   field?: string;
   order?: TableSortOrder;
 }
@@ -2186,7 +2187,6 @@ const virtualTableFields = computed<CrudFieldConfig[]>(() =>
       export: false,
       key: header.key,
       label: header.title || header.label || '虚拟字段',
-      sortable: false,
       table: true,
       type: 'text',
       valueType: 'string',
@@ -2761,7 +2761,9 @@ const tableColumns = computed<TableColumnsType>(() => {
         sorter: isTableFieldSortable(field),
         sortField: getTableSortField(field),
         sortOrder:
-          tableSorterState.field === String(getTableSortField(field))
+          isTableFieldSortable(field) &&
+          (tableSorterState.columnKey ?? tableSorterState.field) === field.key &&
+          tableSorterState.field === getTableSortField(field)
             ? tableSorterState.order
             : undefined,
         title: () =>
@@ -3127,18 +3129,60 @@ const visibleSearchFieldItems = computed(() => {
   return searchFieldItems.value.slice(0, effectiveSearchCollapsedCount.value);
 });
 
+// 只有当前列表的实体映射可以成为排序目标。配置中的表达式不会直接进入请求。
+const sortTargets = computed(() => {
+  const fields = new Map(
+    effectiveFields.value.map((field) => [field.key, field]),
+  );
+  return Object.entries(dataAttrAccess.listSortFields() ?? {}).flatMap(
+    ([key, meta]) => {
+      const field = fields.get(key);
+      if (
+        !field ||
+        field.sortable === false ||
+        field.hasBackingField === false ||
+        !isFieldVisible(field) ||
+        !platformAllows('list', key) ||
+        !headerRoleAllows(getPageDisplayHeader(key)) ||
+        !dataAttrAccess.allowed('list', 'input', key) ||
+        !dataAttrAccess.allowed('list', 'output', field) ||
+        !dataAttrAccess.allowed('list', 'output', key)
+      )
+        return [];
+      return [
+        {
+          value: key,
+          label: field.label || key,
+          stringLength: meta.stringLength,
+        },
+      ];
+    },
+  );
+});
+const sortTargetMap = computed(
+  () => new Map(sortTargets.value.map((target) => [target.value, target])),
+);
+
 function getTableSortField(field: CrudFieldConfig) {
-  // 页面可为 join 或计算字段声明精确排序表达式；其余字段按当前实体别名前缀限定。
+  const header = getPageDisplayHeader(field.key);
+  if (header?.virtual)
+    return header.sortField
+      ? `${props.config.sortFieldPrefix || ''}${header.sortField}`
+      : '';
   return field.sortField || `${props.config.sortFieldPrefix || ''}${field.key}`;
 }
 
 function isTableFieldSortable(field: CrudFieldConfig) {
   const header = getPageDisplayHeader(field.key);
-  return (
-    header?.virtual !== true &&
-    dataAttrAccess.allowed('list', 'input', getTableSortField(field)) &&
-    isCrudTableFieldSortable(field, header?.sortable)
+  const name = getTableSortField(field);
+  const prefix = props.config.sortFieldPrefix;
+  const target = sortTargetMap.value.get(
+    prefix && name.startsWith(prefix) ? name.slice(prefix.length) : name,
   );
+  if (!target || !dataAttrAccess.allowed('list', 'input', name)) return false;
+  return header?.virtual
+    ? header.sortable === true
+    : isCrudTableFieldSortable(field, header?.sortable, target);
 }
 
 // 表单列数和推荐宽度按设计单位计算，DOM 测量值只在边界处转换一次。
@@ -4489,8 +4533,9 @@ function buildSortParams() {
 
   // 展示设置关闭排序后，旧的排序状态也不能继续进入列表请求。
   if (
-    !effectiveFields.value.some(
+    !tableFields.value.some(
       (field) =>
+        (tableSorterState.columnKey === undefined || tableSorterState.columnKey === field.key) &&
         getTableSortField(field) === tableSorterState.field &&
         isTableFieldSortable(field),
     )
@@ -6679,6 +6724,7 @@ function normalizeTableSorter(sorter: any): TableSorterState {
   }
 
   return {
+    columnKey: sorterItem?.columnKey ?? sorterItem?.column?.key,
     field: String(Array.isArray(field) ? field.join('.') : field),
     order,
   };
@@ -9304,6 +9350,7 @@ async function agentAct(args: GenericRecord, check: () => void) {
       );
       if (!field || !args.order) throw new Error('请指定可排序的列和方向');
       copyReactiveRecord<any>(tableSorterState, {
+        columnKey: field.key,
         field: getTableSortField(field),
         order: args.order === 'asc' ? 'ascend' : 'descend',
       });
@@ -12160,6 +12207,8 @@ watch(
       :default-keep-alive="routeDefaultKeepAlive"
       :domain-object="props.config.domainObject"
       :fields="effectiveFields"
+      :sort-targets="sortTargets"
+      :sort-field-prefix="props.config.sortFieldPrefix"
       :complex-groups="props.config.complexGroups"
       :form-elements="formElementRegistry.elements"
       :detail-fields="detailSettingsFields"

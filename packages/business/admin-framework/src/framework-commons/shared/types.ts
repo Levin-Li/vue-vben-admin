@@ -329,6 +329,8 @@ export interface CrudPageDisplayQueryViewConfig extends CrudPageDisplayGroupedVi
 export interface CrudPageDisplayHeaderConfig extends CrudPageDisplayFieldConfig {
   /** 前端展示专用列，不映射后端实体字段。 */
   virtual?: boolean;
+  /** 虚拟列引用的真实字段键，不接受表达式。 */
+  sortField?: string;
   /** 列固定位置；缺失时继承页面字段默认，none 用于明确取消默认固定。 */
   fixed?: 'left' | 'none' | 'right';
   /** 是否允许表头排序；缺失时继承页面静态字段的排序能力。 */

@@ -192,7 +192,72 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "bizKey" : {
+        "stringLength" : null
+      },
+      "bizType" : {
+        "stringLength" : null
+      },
+      "browserName" : {
+        "stringLength" : 128
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "deviceName" : {
+        "stringLength" : 128
+      },
+      "domain" : {
+        "stringLength" : null
+      },
+      "executeTime" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "isException" : {
+        "stringLength" : null
+      },
+      "logType" : {
+        "stringLength" : 64
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "remoteAddr" : {
+        "stringLength" : 128
+      },
+      "requestMethod" : {
+        "stringLength" : 32
+      },
+      "requestTraceId" : {
+        "stringLength" : 128
+      },
+      "responseStatus" : {
+        "stringLength" : null
+      },
+      "responseTraceId" : {
+        "stringLength" : 128
+      },
+      "serverAddr" : {
+        "stringLength" : 64
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "title" : {
+        "stringLength" : 255
+      },
+      "visitor" : {
+        "stringLength" : 64
+      }
+    }
   }, {
     "id" : "7a58ab8c-3aae-3a65-8985-60e4139eeed9",
     "operation" : "com.levin.oak.base:系统数据-访问日志::查看详情",
@@ -1802,6 +1867,68 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
+    },
+    "sortFields" : {
+      "category" : {
+        "stringLength" : null
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "deleted" : {
+        "stringLength" : null
+      },
+      "districtCode" : {
+        "stringLength" : 24
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "groupName" : {
+        "stringLength" : 128
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "isDefault" : {
+        "stringLength" : null
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : 64
+      },
+      "nationCode" : {
+        "stringLength" : 24
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "ownerId" : {
+        "stringLength" : 64
+      },
+      "postalCode" : {
+        "stringLength" : 32
+      },
+      "telephone" : {
+        "stringLength" : 20
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      }
     }
   }, {
     "id" : "312e28d1-e03b-3199-a535-ece87225f4bc",
@@ -3348,6 +3475,50 @@
         "elementNodeId" : null,
         "valueNodeId" : null,
         "selectorNodeId" : null
+      }
+    },
+    "sortFields" : {
+      "code" : {
+        "stringLength" : null
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "icon" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "parentId" : {
+        "stringLength" : 64
+      },
+      "postalCode" : {
+        "stringLength" : 32
+      },
+      "type" : {
+        "stringLength" : null
       }
     }
   }, {
@@ -5460,6 +5631,89 @@
         "elementNodeId" : "n8",
         "valueNodeId" : null,
         "selectorNodeId" : null
+      }
+    },
+    "sortFields" : {
+      "author" : {
+        "stringLength" : 64
+      },
+      "bizObjId" : {
+        "stringLength" : 128
+      },
+      "category" : {
+        "stringLength" : 128
+      },
+      "channelId" : {
+        "stringLength" : 128
+      },
+      "collectCount" : {
+        "stringLength" : null
+      },
+      "commentCount" : {
+        "stringLength" : null
+      },
+      "confidentialLevel" : {
+        "stringLength" : null
+      },
+      "contentType" : {
+        "stringLength" : null
+      },
+      "coverLayout" : {
+        "stringLength" : null
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "expiredTime" : {
+        "stringLength" : null
+      },
+      "forwardCount" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "likeCount" : {
+        "stringLength" : null
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "ownerId" : {
+        "stringLength" : 64
+      },
+      "readCount" : {
+        "stringLength" : null
+      },
+      "shareCount" : {
+        "stringLength" : null
+      },
+      "status" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "title" : {
+        "stringLength" : 128
       }
     }
   }, {
@@ -10553,6 +10807,89 @@
         "elementNodeId" : null,
         "valueNodeId" : null,
         "selectorNodeId" : null
+      }
+    },
+    "sortFields" : {
+      "author" : {
+        "stringLength" : 64
+      },
+      "bizObjId" : {
+        "stringLength" : 128
+      },
+      "category" : {
+        "stringLength" : 128
+      },
+      "channelId" : {
+        "stringLength" : 128
+      },
+      "collectCount" : {
+        "stringLength" : null
+      },
+      "commentCount" : {
+        "stringLength" : null
+      },
+      "confidentialLevel" : {
+        "stringLength" : null
+      },
+      "contentType" : {
+        "stringLength" : null
+      },
+      "coverLayout" : {
+        "stringLength" : null
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "expiredTime" : {
+        "stringLength" : null
+      },
+      "forwardCount" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "likeCount" : {
+        "stringLength" : null
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "ownerId" : {
+        "stringLength" : 64
+      },
+      "readCount" : {
+        "stringLength" : null
+      },
+      "shareCount" : {
+        "stringLength" : null
+      },
+      "status" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "title" : {
+        "stringLength" : 128
       }
     }
   }, {
@@ -19879,6 +20216,74 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
+    },
+    "sortFields" : {
+      "collectCount" : {
+        "stringLength" : null
+      },
+      "commentCount" : {
+        "stringLength" : null
+      },
+      "coverLayout" : {
+        "stringLength" : null
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "expiredTime" : {
+        "stringLength" : null
+      },
+      "forwardCount" : {
+        "stringLength" : null
+      },
+      "icon" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "likeCount" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "ownerId" : {
+        "stringLength" : 64
+      },
+      "parentId" : {
+        "stringLength" : 64
+      },
+      "readCount" : {
+        "stringLength" : null
+      },
+      "shareCount" : {
+        "stringLength" : null
+      },
+      "status" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      }
     }
   }, {
     "id" : "d0d837db-c360-3244-a5cb-db1998d65ea4",
@@ -24364,7 +24769,54 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "confidentialLevel" : {
+        "stringLength" : null
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "endTime" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "startTime" : {
+        "stringLength" : null
+      },
+      "targetId" : {
+        "stringLength" : 128
+      },
+      "targetType" : {
+        "stringLength" : 64
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      }
+    }
   }, {
     "id" : "d7c4bee8-f0ec-3e26-84f8-3f2ee524bce5",
     "operation" : "com.levin.oak.base:平台数据-审计报告::查看详情",
@@ -24458,6 +24910,32 @@
         "elementNodeId" : null,
         "valueNodeId" : null,
         "selectorNodeId" : null
+      }
+    },
+    "sortFields" : {
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
       }
     }
   }, {
@@ -24596,7 +25074,66 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "bannerImg" : {
+        "stringLength" : null
+      },
+      "bigImg" : {
+        "stringLength" : null
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "logo" : {
+        "stringLength" : 255
+      },
+      "mainImg" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : 64
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "ownerName" : {
+        "stringLength" : 128
+      },
+      "shortcutIcon" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "title" : {
+        "stringLength" : null
+      },
+      "titleImg" : {
+        "stringLength" : null
+      }
+    }
   }, {
     "id" : "b901aeca-e0b6-384f-970a-0ab5bf828d54",
     "operation" : "com.levin.oak.base:系统数据-品牌::查看详情",
@@ -46168,6 +46705,104 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
+    },
+    "sortFields" : {
+      "aftersalesOrgId" : {
+        "stringLength" : 64
+      },
+      "aftersalesUserId" : {
+        "stringLength" : 64
+      },
+      "bankAccountHash" : {
+        "stringLength" : 128
+      },
+      "businessOrgId" : {
+        "stringLength" : 64
+      },
+      "businessUserId" : {
+        "stringLength" : 64
+      },
+      "certificationStatus" : {
+        "stringLength" : null
+      },
+      "confidentialLevel" : {
+        "stringLength" : null
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "expiredTime" : {
+        "stringLength" : null
+      },
+      "financeOrgId" : {
+        "stringLength" : 64
+      },
+      "financeUserId" : {
+        "stringLength" : 64
+      },
+      "groupName" : {
+        "stringLength" : 128
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "investmentRelation" : {
+        "stringLength" : null
+      },
+      "invoiceInfoHash" : {
+        "stringLength" : 128
+      },
+      "lastStatusTime" : {
+        "stringLength" : null
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "legalSubjectId" : {
+        "stringLength" : 64
+      },
+      "level" : {
+        "stringLength" : 64
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "presalesOrgId" : {
+        "stringLength" : 64
+      },
+      "presalesUserId" : {
+        "stringLength" : 64
+      },
+      "shippingInfoHash" : {
+        "stringLength" : 128
+      },
+      "shortName" : {
+        "stringLength" : 64
+      },
+      "subjectOrgId" : {
+        "stringLength" : 64
+      },
+      "subjectUserId" : {
+        "stringLength" : 64
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "type" : {
+        "stringLength" : null
+      }
     }
   }, {
     "id" : "e73e9940-01e8-3fd3-abfa-2c29eda5599a",
@@ -55510,7 +56145,54 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "expiredTime" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastAccessTime" : {
+        "stringLength" : null
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "serviceUserId" : {
+        "stringLength" : 64
+      },
+      "signType" : {
+        "stringLength" : 32
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      }
+    }
   }, {
     "id" : "eafa988d-2a5a-3422-9642-713b31eb1ea0",
     "operation" : "com.levin.oak.base:系统数据-客户端应用::查看详情",
@@ -55594,7 +56276,72 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "atomicAmount" : {
+        "stringLength" : 78
+      },
+      "chainEventIndex" : {
+        "stringLength" : 64
+      },
+      "confirmationCount" : {
+        "stringLength" : null
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "network" : {
+        "stringLength" : 64
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "payChannelId" : {
+        "stringLength" : 64
+      },
+      "payOrderId" : {
+        "stringLength" : 64
+      },
+      "providerCode" : {
+        "stringLength" : 64
+      },
+      "providerPaymentId" : {
+        "stringLength" : 128
+      },
+      "quoteExpireTime" : {
+        "stringLength" : null
+      },
+      "requiredConfirmationCount" : {
+        "stringLength" : null
+      },
+      "status" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      }
+    }
   }, {
     "id" : "01a199fd-ab44-3dba-a429-ca566ad4786f",
     "operation" : "com.levin.oak.base:系统数据-数字货币支付订单::查看详情",
@@ -55692,7 +56439,60 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "cryptoPayOrderId" : {
+        "stringLength" : 64
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "occurredAt" : {
+        "stringLength" : null
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "payloadDigest" : {
+        "stringLength" : 128
+      },
+      "providerEventId" : {
+        "stringLength" : 192
+      },
+      "providerStatus" : {
+        "stringLength" : null
+      },
+      "signatureValid" : {
+        "stringLength" : null
+      },
+      "status" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      }
+    }
   }, {
     "id" : "1cbbc70a-4fea-31b4-a029-a311c6aff035",
     "operation" : "com.levin.oak.base:系统数据-数字货币结算事件::查看详情",
@@ -79638,7 +80438,117 @@
       "wirePath" : [ "type" ],
       "mapped" : true,
       "mappingStatus" : "mapped"
-    } ]
+    } ],
+    "sortFields" : {
+      "aftersalesOrgId" : {
+        "stringLength" : 64
+      },
+      "aftersalesUserId" : {
+        "stringLength" : 64
+      },
+      "bankAccountHash" : {
+        "stringLength" : 128
+      },
+      "businessOrgId" : {
+        "stringLength" : 64
+      },
+      "businessUserId" : {
+        "stringLength" : 64
+      },
+      "certificationStatus" : {
+        "stringLength" : null
+      },
+      "channelPartnerId" : {
+        "stringLength" : 64
+      },
+      "confidentialLevel" : {
+        "stringLength" : null
+      },
+      "contactEmail" : {
+        "stringLength" : 128
+      },
+      "contactName" : {
+        "stringLength" : 64
+      },
+      "contactPhone" : {
+        "stringLength" : 32
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "expiredTime" : {
+        "stringLength" : null
+      },
+      "financeOrgId" : {
+        "stringLength" : 64
+      },
+      "financeUserId" : {
+        "stringLength" : 64
+      },
+      "groupName" : {
+        "stringLength" : 128
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "investmentRelation" : {
+        "stringLength" : null
+      },
+      "invoiceInfoHash" : {
+        "stringLength" : 128
+      },
+      "lastStatusTime" : {
+        "stringLength" : null
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "legalSubjectId" : {
+        "stringLength" : 64
+      },
+      "level" : {
+        "stringLength" : 64
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "presalesOrgId" : {
+        "stringLength" : 64
+      },
+      "presalesUserId" : {
+        "stringLength" : 64
+      },
+      "shippingInfoHash" : {
+        "stringLength" : 128
+      },
+      "shortName" : {
+        "stringLength" : 64
+      },
+      "subjectOrgId" : {
+        "stringLength" : 64
+      },
+      "subjectUserId" : {
+        "stringLength" : 64
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "type" : {
+        "stringLength" : null
+      }
+    }
   }, {
     "id" : "ff06040f-cab9-3452-a62f-c8824117406c",
     "operation" : "com.levin.oak.base:业务数据-客户::新增我的客户",
@@ -92949,6 +93859,53 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
+    },
+    "sortFields" : {
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "domain" : {
+        "stringLength" : 255
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgCategory" : {
+        "stringLength" : 128
+      },
+      "orgType" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "userCategory" : {
+        "stringLength" : null
+      },
+      "userType" : {
+        "stringLength" : 64
+      }
     }
   }, {
     "id" : "8dbd7a75-7302-34d4-acc0-3a1b9ed1c59c",
@@ -93086,7 +94043,39 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      }
+    }
   }, {
     "id" : "0497df01-bd30-3b97-8ab5-d2b910dc14e1",
     "operation" : "com.levin.oak.base:系统数据-数据迁移任务::查看详情",
@@ -93534,7 +94523,111 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "areaCode" : {
+        "stringLength" : null
+      },
+      "conditionData" : {
+        "stringLength" : null
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "email" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "fileUrl" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "imageUrl" : {
+        "stringLength" : null
+      },
+      "imageUrls" : {
+        "stringLength" : null
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "localDate" : {
+        "stringLength" : null
+      },
+      "localDateTime" : {
+        "stringLength" : null
+      },
+      "localTime" : {
+        "stringLength" : null
+      },
+      "location" : {
+        "stringLength" : null
+      },
+      "mobile" : {
+        "stringLength" : null
+      },
+      "multiSelect" : {
+        "stringLength" : null
+      },
+      "num" : {
+        "stringLength" : null
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "orgShared" : {
+        "stringLength" : null
+      },
+      "ownerId" : {
+        "stringLength" : 64
+      },
+      "pdfFileUrl" : {
+        "stringLength" : null
+      },
+      "qrCode" : {
+        "stringLength" : null
+      },
+      "singleSelect" : {
+        "stringLength" : null
+      },
+      "slider" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "tenantShared" : {
+        "stringLength" : null
+      },
+      "timeRange" : {
+        "stringLength" : null
+      },
+      "transfer" : {
+        "stringLength" : null
+      },
+      "treeOrg" : {
+        "stringLength" : null
+      },
+      "url" : {
+        "stringLength" : null
+      }
+    }
   }, {
     "id" : "5c4939a8-be1b-3204-9566-152ef7b1bd45",
     "operation" : "com.levin.oak.base:专家数据-Demo::查看详情",
@@ -93867,6 +94960,50 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
+    },
+    "sortFields" : {
+      "category" : {
+        "stringLength" : 128
+      },
+      "code" : {
+        "stringLength" : 128
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "groupName" : {
+        "stringLength" : 128
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "type" : {
+        "stringLength" : null
+      }
     }
   }, {
     "id" : "44310210-668f-37d3-887c-728a13f99bf1",
@@ -94118,7 +95255,7 @@
     },
     "nodes" : { }
   }, {
-    "id" : "ace01f95-4006-3e3a-95e8-a90c422cc088",
+    "id" : "f304d51e-4b97-3c9d-8648-fe4a5ea354bf",
     "operation" : "com.levin.oak.base:系统数据-根域名::检查邮件接收",
     "methods" : [ "POST" ],
     "pathPatterns" : [ "/com.levin.oak.base/V1/api/Domain/emailReceiving/check" ],
@@ -94146,7 +95283,7 @@
     },
     "nodes" : { }
   }, {
-    "id" : "32f0815e-cfa0-39c3-9ad1-04e9a0296bd2",
+    "id" : "2d547204-3188-3683-98a2-f4c4dfb6cc0f",
     "operation" : "com.levin.oak.base:系统数据-根域名::同步修复邮件接收",
     "methods" : [ "POST" ],
     "pathPatterns" : [ "/com.levin.oak.base/V1/api/Domain/emailReceiving/sync" ],
@@ -94210,6 +95347,71 @@
         "elementNodeId" : null,
         "valueNodeId" : null,
         "selectorNodeId" : null
+      }
+    },
+    "sortFields" : {
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "dnsRecordsSyncTime" : {
+        "stringLength" : null
+      },
+      "domainApplyApi" : {
+        "stringLength" : null
+      },
+      "domainApplyStatus" : {
+        "stringLength" : null
+      },
+      "domainExpiredTime" : {
+        "stringLength" : null
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "emailReceivingEnabled" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "lifecycleStatus" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "providerCorrelationId" : {
+        "stringLength" : null
+      },
+      "providerDomainId" : {
+        "stringLength" : 128
+      },
+      "providerName" : {
+        "stringLength" : 128
+      },
+      "providerRequestId" : {
+        "stringLength" : null
+      },
+      "providerZoneId" : {
+        "stringLength" : 128
+      },
+      "tenantId" : {
+        "stringLength" : 128
       }
     }
   }, {
@@ -94283,7 +95485,7 @@
     },
     "nodes" : { }
   }, {
-    "id" : "1c42fbfa-060c-3410-8ebc-5faf8a1b50fe",
+    "id" : "0fa59d63-9215-321a-944b-11dabf17ee9f",
     "operation" : "com.levin.oak.base:系统数据-根域名::同步域名状态",
     "methods" : [ "POST" ],
     "pathPatterns" : [ "/com.levin.oak.base/V1/api/Domain/syncStatus" ],
@@ -94459,6 +95661,50 @@
         "elementNodeId" : null,
         "valueNodeId" : null,
         "selectorNodeId" : null
+      }
+    },
+    "sortFields" : {
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "localSaveDir" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "sslApplyApi" : {
+        "stringLength" : null
+      },
+      "sslApplyStatus" : {
+        "stringLength" : null
+      },
+      "sslCertExpiredTime" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
       }
     }
   }, {
@@ -103569,6 +104815,131 @@
         "elementNodeId" : null,
         "valueNodeId" : null,
         "selectorNodeId" : null
+      }
+    },
+    "sortFields" : {
+      "archivedTime" : {
+        "stringLength" : null
+      },
+      "bizOrderId" : {
+        "stringLength" : 128
+      },
+      "bizType" : {
+        "stringLength" : 128
+      },
+      "canceledTime" : {
+        "stringLength" : null
+      },
+      "category" : {
+        "stringLength" : 128
+      },
+      "completedTime" : {
+        "stringLength" : null
+      },
+      "confidentialLevel" : {
+        "stringLength" : null
+      },
+      "contentHash" : {
+        "stringLength" : 128
+      },
+      "contractNo" : {
+        "stringLength" : 128
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "eSigningTechServiceProviderCode" : {
+        "stringLength" : 64
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "expireTime" : {
+        "stringLength" : null
+      },
+      "fileResId" : {
+        "stringLength" : 64
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastCallbackTime" : {
+        "stringLength" : null
+      },
+      "lastStatusTime" : {
+        "stringLength" : null
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "merchantAuthorizationId" : {
+        "stringLength" : 64
+      },
+      "mimeType" : {
+        "stringLength" : 128
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "ownerId" : {
+        "stringLength" : 64
+      },
+      "providerFlowId" : {
+        "stringLength" : 192
+      },
+      "requestNo" : {
+        "stringLength" : 128
+      },
+      "serviceMode" : {
+        "stringLength" : 32
+      },
+      "signedFileHash" : {
+        "stringLength" : 128
+      },
+      "signedFileMimeType" : {
+        "stringLength" : 128
+      },
+      "signedFileResId" : {
+        "stringLength" : 64
+      },
+      "signingAccountFingerprint" : {
+        "stringLength" : 64
+      },
+      "signingProviderFileHash" : {
+        "stringLength" : 64
+      },
+      "signingProviderFileId" : {
+        "stringLength" : 192
+      },
+      "signingRecoveryKey" : {
+        "stringLength" : 64
+      },
+      "signingSubmissionPhase" : {
+        "stringLength" : 32
+      },
+      "status" : {
+        "stringLength" : null
+      },
+      "submittedTime" : {
+        "stringLength" : null
+      },
+      "templateId" : {
+        "stringLength" : 64
+      },
+      "tenantId" : {
+        "stringLength" : 128
       }
     }
   }, {
@@ -122917,6 +124288,65 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
+    },
+    "sortFields" : {
+      "category" : {
+        "stringLength" : 128
+      },
+      "confidentialLevel" : {
+        "stringLength" : null
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "fileHash" : {
+        "stringLength" : 128
+      },
+      "fileResId" : {
+        "stringLength" : 64
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastStatusTime" : {
+        "stringLength" : null
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "mimeType" : {
+        "stringLength" : 128
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "ownerId" : {
+        "stringLength" : 64
+      },
+      "status" : {
+        "stringLength" : null
+      },
+      "templateNo" : {
+        "stringLength" : 128
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      }
     }
   }, {
     "id" : "4077a3df-cbae-3a46-a908-13ec33dda1d9",
@@ -132242,6 +133672,98 @@
         "elementNodeId" : "n10",
         "valueNodeId" : null,
         "selectorNodeId" : null
+      }
+    },
+    "sortFields" : {
+      "amountWithTax" : {
+        "stringLength" : null
+      },
+      "amountWithTaxUppercase" : {
+        "stringLength" : 128
+      },
+      "amountWithoutTax" : {
+        "stringLength" : null
+      },
+      "bizOrderId" : {
+        "stringLength" : 128
+      },
+      "bizType" : {
+        "stringLength" : 128
+      },
+      "confidentialLevel" : {
+        "stringLength" : null
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "direction" : {
+        "stringLength" : null
+      },
+      "drawerName" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "invoiceNo" : {
+        "stringLength" : 64
+      },
+      "invoiceType" : {
+        "stringLength" : 64
+      },
+      "issuedTime" : {
+        "stringLength" : null
+      },
+      "issuerChannelAuthorizationId" : {
+        "stringLength" : 64
+      },
+      "lastStatusTime" : {
+        "stringLength" : null
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "originalInvoiceId" : {
+        "stringLength" : 64
+      },
+      "ownerId" : {
+        "stringLength" : 64
+      },
+      "partnerId" : {
+        "stringLength" : 64
+      },
+      "requestNo" : {
+        "stringLength" : 128
+      },
+      "status" : {
+        "stringLength" : null
+      },
+      "taxAmount" : {
+        "stringLength" : null
+      },
+      "techServiceProviderCode" : {
+        "stringLength" : 64
+      },
+      "tenantId" : {
+        "stringLength" : 128
       }
     }
   }, {
@@ -143397,6 +144919,59 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
+    },
+    "sortFields" : {
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "expiredTime" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "legalSubjectId" : {
+        "stringLength" : 64
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "ownerId" : {
+        "stringLength" : 64
+      },
+      "providerCode" : {
+        "stringLength" : 64
+      },
+      "providerMerchantId" : {
+        "stringLength" : 192
+      },
+      "status" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "terminalRef" : {
+        "stringLength" : 192
+      }
     }
   }, {
     "id" : "8962e6bc-f0b2-3c94-a645-7b1cfc91dd72",
@@ -143467,7 +145042,54 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastSyncedTime" : {
+        "stringLength" : null
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "localPart" : {
+        "stringLength" : 128
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "providerCode" : {
+        "stringLength" : 192
+      },
+      "syncStatus" : {
+        "stringLength" : null
+      },
+      "syncVersion" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      }
+    }
   }, {
     "id" : "168cb665-2346-3f37-8cad-96e5fe28dfb9",
     "operation" : "com.levin.oak.base:系统数据-邮件中转路由::预检邮件中转",
@@ -143677,7 +145299,81 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "bizObjId" : {
+        "stringLength" : 128
+      },
+      "bizType" : {
+        "stringLength" : 255
+      },
+      "category" : {
+        "stringLength" : 128
+      },
+      "confidentialLevel" : {
+        "stringLength" : null
+      },
+      "coverUrl" : {
+        "stringLength" : null
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "deleted" : {
+        "stringLength" : null
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "groupName" : {
+        "stringLength" : 255
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "mimeType" : {
+        "stringLength" : 128
+      },
+      "name" : {
+        "stringLength" : 255
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "orgShared" : {
+        "stringLength" : null
+      },
+      "ownerId" : {
+        "stringLength" : 64
+      },
+      "publishable" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "tenantShared" : {
+        "stringLength" : null
+      },
+      "type" : {
+        "stringLength" : null
+      }
+    }
   }, {
     "id" : "3c9478ad-ee72-375c-aff0-148774390f57",
     "operation" : null,
@@ -143691,7 +145387,81 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "bizObjId" : {
+        "stringLength" : 128
+      },
+      "bizType" : {
+        "stringLength" : 255
+      },
+      "category" : {
+        "stringLength" : 128
+      },
+      "confidentialLevel" : {
+        "stringLength" : null
+      },
+      "coverUrl" : {
+        "stringLength" : null
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "deleted" : {
+        "stringLength" : null
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "groupName" : {
+        "stringLength" : 255
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "mimeType" : {
+        "stringLength" : 128
+      },
+      "name" : {
+        "stringLength" : 255
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "orgShared" : {
+        "stringLength" : null
+      },
+      "ownerId" : {
+        "stringLength" : 64
+      },
+      "publishable" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "tenantShared" : {
+        "stringLength" : null
+      },
+      "type" : {
+        "stringLength" : null
+      }
+    }
   }, {
     "id" : "d68d5dac-fa82-3b5c-8797-93e7defb71e0",
     "operation" : "com.levin.oak.base:通用数据-文件资源库::查看详情",
@@ -145216,6 +146986,68 @@
         "elementNodeId" : null,
         "valueNodeId" : null,
         "selectorNodeId" : null
+      }
+    },
+    "sortFields" : {
+      "balance" : {
+        "stringLength" : null
+      },
+      "confidentialLevel" : {
+        "stringLength" : null
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "creditBalance" : {
+        "stringLength" : null
+      },
+      "creditLimit" : {
+        "stringLength" : null
+      },
+      "currencyCode" : {
+        "stringLength" : 32
+      },
+      "currencyType" : {
+        "stringLength" : null
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "freezeBalance" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "ownerId" : {
+        "stringLength" : 64
+      },
+      "status" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
       }
     }
   }, {
@@ -148338,6 +150170,68 @@
         "elementNodeId" : null,
         "valueNodeId" : null,
         "selectorNodeId" : null
+      }
+    },
+    "sortFields" : {
+      "balance" : {
+        "stringLength" : null
+      },
+      "confidentialLevel" : {
+        "stringLength" : null
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "creditBalance" : {
+        "stringLength" : null
+      },
+      "creditLimit" : {
+        "stringLength" : null
+      },
+      "currencyCode" : {
+        "stringLength" : 32
+      },
+      "currencyType" : {
+        "stringLength" : null
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "freezeBalance" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "ownerId" : {
+        "stringLength" : 64
+      },
+      "status" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
       }
     }
   }, {
@@ -151489,6 +153383,89 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
+    },
+    "sortFields" : {
+      "afterBalance" : {
+        "stringLength" : null
+      },
+      "beforeBalance" : {
+        "stringLength" : null
+      },
+      "bizOrderType" : {
+        "stringLength" : 128
+      },
+      "confidentialLevel" : {
+        "stringLength" : null
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "ownerId" : {
+        "stringLength" : 64
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "tradeAccountId" : {
+        "stringLength" : 128
+      },
+      "tradeAccountName" : {
+        "stringLength" : 128
+      },
+      "tradeAmount" : {
+        "stringLength" : null
+      },
+      "tradeCurrencyCode" : {
+        "stringLength" : 32
+      },
+      "tradeCurrencyType" : {
+        "stringLength" : null
+      },
+      "tradeExpiredTime" : {
+        "stringLength" : null
+      },
+      "tradePeerAccountId" : {
+        "stringLength" : 128
+      },
+      "tradePeerAccountName" : {
+        "stringLength" : 128
+      },
+      "tradeResultDesc" : {
+        "stringLength" : null
+      },
+      "tradeStatus" : {
+        "stringLength" : null
+      },
+      "tradeTitle" : {
+        "stringLength" : null
+      },
+      "tradeType" : {
+        "stringLength" : null
+      }
     }
   }, {
     "id" : "d6d6fce9-c9d8-33ca-b8f7-f8face4b0328",
@@ -153236,6 +155213,71 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
+    },
+    "sortFields" : {
+      "category" : {
+        "stringLength" : 64
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "deleted" : {
+        "stringLength" : null
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "expiredTime" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "sourceCurrencyAmount" : {
+        "stringLength" : null
+      },
+      "sourceCurrencyCode" : {
+        "stringLength" : 32
+      },
+      "sourceCurrencyOnlyFromRecharge" : {
+        "stringLength" : null
+      },
+      "sourceCurrencyType" : {
+        "stringLength" : null
+      },
+      "targetCurrencyAmount" : {
+        "stringLength" : null
+      },
+      "targetCurrencyCode" : {
+        "stringLength" : 32
+      },
+      "targetCurrencyDuration" : {
+        "stringLength" : null
+      },
+      "targetCurrencyType" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      }
     }
   }, {
     "id" : "7d625f90-2668-3576-a6f4-d085d2fdc1d0",
@@ -153373,7 +155415,69 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "appCode" : {
+        "stringLength" : 128
+      },
+      "appVersion" : {
+        "stringLength" : 128
+      },
+      "category" : {
+        "stringLength" : 128
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "domain" : {
+        "stringLength" : null
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "languageCode" : {
+        "stringLength" : 32
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "moduleId" : {
+        "stringLength" : 128
+      },
+      "nationCode" : {
+        "stringLength" : 32
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "resKey" : {
+        "stringLength" : 255
+      },
+      "siteId" : {
+        "stringLength" : 64
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "tenantShared" : {
+        "stringLength" : null
+      },
+      "terminalType" : {
+        "stringLength" : null
+      }
+    }
   }, {
     "id" : "1814f721-424e-31a7-b883-118015414ffc",
     "operation" : "com.levin.oak.base:系统数据-国际化资源::查看详情",
@@ -153527,7 +155631,66 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "category" : {
+        "stringLength" : 128
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "fileType" : {
+        "stringLength" : null
+      },
+      "groupName" : {
+        "stringLength" : 128
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "orgShared" : {
+        "stringLength" : null
+      },
+      "ownerId" : {
+        "stringLength" : 64
+      },
+      "templateFileResId" : {
+        "stringLength" : 128
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "tenantShared" : {
+        "stringLength" : null
+      },
+      "type" : {
+        "stringLength" : null
+      }
+    }
   }, {
     "id" : "badf753d-3d92-3a3a-95e0-19b367a3cdee",
     "operation" : "com.levin.oak.base:业务数据-导入导出模板::查看详情",
@@ -155122,6 +157285,68 @@
         "elementNodeId" : null,
         "valueNodeId" : null,
         "selectorNodeId" : null
+      }
+    },
+    "sortFields" : {
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "emailRelayRouteId" : {
+        "stringLength" : 64
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "inboundChannel" : {
+        "stringLength" : null
+      },
+      "inboundKey" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "mailDomainId" : {
+        "stringLength" : 64
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "ownerId" : {
+        "stringLength" : 64
+      },
+      "parseStatus" : {
+        "stringLength" : null
+      },
+      "rawMimeFileId" : {
+        "stringLength" : 64
+      },
+      "rawMimeSha256" : {
+        "stringLength" : 64
+      },
+      "receivedTime" : {
+        "stringLength" : null
+      },
+      "status" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
       }
     }
   }, {
@@ -160724,6 +162949,44 @@
         "elementNodeId" : null,
         "valueNodeId" : null,
         "selectorNodeId" : null
+      }
+    },
+    "sortFields" : {
+      "code" : {
+        "stringLength" : 64
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "type" : {
+        "stringLength" : null
       }
     }
   }, {
@@ -180812,6 +183075,86 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
+    },
+    "sortFields" : {
+      "bankAccountHash" : {
+        "stringLength" : 128
+      },
+      "businessOrgId" : {
+        "stringLength" : 64
+      },
+      "businessUserId" : {
+        "stringLength" : 64
+      },
+      "certificationStatus" : {
+        "stringLength" : null
+      },
+      "cityCode" : {
+        "stringLength" : 6
+      },
+      "confidentialLevel" : {
+        "stringLength" : null
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "expiredTime" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "identityType" : {
+        "stringLength" : null
+      },
+      "invoiceInfoHash" : {
+        "stringLength" : 128
+      },
+      "lastStatusTime" : {
+        "stringLength" : null
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "logo" : {
+        "stringLength" : null
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "shippingInfoHash" : {
+        "stringLength" : 128
+      },
+      "shortName" : {
+        "stringLength" : 32
+      },
+      "subjectOrgId" : {
+        "stringLength" : 64
+      },
+      "subjectType" : {
+        "stringLength" : null
+      },
+      "subjectUserId" : {
+        "stringLength" : 64
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "unifiedCreditNo" : {
+        "stringLength" : 64
+      }
     }
   }, {
     "id" : "f11f5e3d-6572-3cf3-b842-3a2f578da724",
@@ -197432,6 +199775,116 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
+    },
+    "sortFields" : {
+      "avatar" : {
+        "stringLength" : null
+      },
+      "birthday" : {
+        "stringLength" : null
+      },
+      "category" : {
+        "stringLength" : 64
+      },
+      "confidentialLevel" : {
+        "stringLength" : null
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "email" : {
+        "stringLength" : 128
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "expiredTime" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "joinDate" : {
+        "stringLength" : null
+      },
+      "langCode" : {
+        "stringLength" : 12
+      },
+      "lastLoginTime" : {
+        "stringLength" : null
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "level" : {
+        "stringLength" : null
+      },
+      "lockExpiredTime" : {
+        "stringLength" : null
+      },
+      "loginName" : {
+        "stringLength" : 128
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "nationCode" : {
+        "stringLength" : 12
+      },
+      "nickname" : {
+        "stringLength" : 32
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "phoneAreaCode" : {
+        "stringLength" : 7
+      },
+      "postcode" : {
+        "stringLength" : null
+      },
+      "referrerId" : {
+        "stringLength" : 128
+      },
+      "referrerName" : {
+        "stringLength" : 128
+      },
+      "registerChannel" : {
+        "stringLength" : null
+      },
+      "registerDomain" : {
+        "stringLength" : null
+      },
+      "registerIp" : {
+        "stringLength" : 128
+      },
+      "sex" : {
+        "stringLength" : null
+      },
+      "signature" : {
+        "stringLength" : 255
+      },
+      "state" : {
+        "stringLength" : null
+      },
+      "telephone" : {
+        "stringLength" : 20
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      }
     }
   }, {
     "id" : "ec5b1428-fe15-3594-b969-2de70107ce92",
@@ -199223,6 +201676,68 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
+    },
+    "sortFields" : {
+      "actionType" : {
+        "stringLength" : null
+      },
+      "alwaysShow" : {
+        "stringLength" : null
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "domain" : {
+        "stringLength" : null
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "icon" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "label" : {
+        "stringLength" : 255
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "moduleId" : {
+        "stringLength" : 128
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "pageType" : {
+        "stringLength" : null
+      },
+      "parentId" : {
+        "stringLength" : 64
+      },
+      "publicAccess" : {
+        "stringLength" : null
+      },
+      "target" : {
+        "stringLength" : 64
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      }
     }
   }, {
     "id" : "3408bf21-62e8-31e5-b399-b476d091848f",
@@ -199388,7 +201903,48 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "cnName" : {
+        "stringLength" : null
+      },
+      "continent" : {
+        "stringLength" : null
+      },
+      "currencyCode" : {
+        "stringLength" : null
+      },
+      "currencyName" : {
+        "stringLength" : null
+      },
+      "currencySymbol" : {
+        "stringLength" : null
+      },
+      "enName" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "iso3Letter" : {
+        "stringLength" : null
+      },
+      "language" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "telephoneAreaCode" : {
+        "stringLength" : null
+      },
+      "timezone" : {
+        "stringLength" : null
+      }
+    }
   }, {
     "id" : "e0189c76-7a48-390b-b06e-0d82005fc11c",
     "operation" : "com.levin.oak.base:系统数据-国家::查看详情",
@@ -199580,6 +202136,62 @@
         "elementNodeId" : null,
         "valueNodeId" : null,
         "selectorNodeId" : null
+      }
+    },
+    "sortFields" : {
+      "category" : {
+        "stringLength" : 64
+      },
+      "content" : {
+        "stringLength" : null
+      },
+      "contentType" : {
+        "stringLength" : null
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "exType" : {
+        "stringLength" : 64
+      },
+      "expiredTime" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "level" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "publishTime" : {
+        "stringLength" : null
+      },
+      "status" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
       }
     }
   }, {
@@ -201090,6 +203702,32 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
+    },
+    "sortFields" : {
+      "createTime" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "noticeId" : {
+        "stringLength" : 128
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "ownerId" : {
+        "stringLength" : 128
+      },
+      "status" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      }
     }
   }, {
     "id" : "92d810c3-6964-3644-a326-6fbe6cd4e87f",
@@ -202570,7 +205208,45 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "bizType" : {
+        "stringLength" : 32
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "expiredTime" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      }
+    }
   }, {
     "id" : "967ffedd-d8cb-3e78-8939-091b98acdcf0",
     "operation" : "com.levin.oak.base:系统数据-开通区域::查看详情",
@@ -206157,6 +208833,83 @@
         "elementNodeId" : null,
         "valueNodeId" : null,
         "selectorNodeId" : null
+      }
+    },
+    "sortFields" : {
+      "bankAccountHash" : {
+        "stringLength" : null
+      },
+      "category" : {
+        "stringLength" : 128
+      },
+      "code" : {
+        "stringLength" : 64
+      },
+      "confidentialLevel" : {
+        "stringLength" : null
+      },
+      "contractPerson" : {
+        "stringLength" : 32
+      },
+      "contractPhone" : {
+        "stringLength" : 32
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "expiredTime" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "level" : {
+        "stringLength" : 128
+      },
+      "logo" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "parentId" : {
+        "stringLength" : 64
+      },
+      "responsibility" : {
+        "stringLength" : 128
+      },
+      "responsibleUserId" : {
+        "stringLength" : 64
+      },
+      "shortName" : {
+        "stringLength" : 32
+      },
+      "state" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "type" : {
+        "stringLength" : null
       }
     }
   }, {
@@ -218883,6 +221636,98 @@
         "elementNodeId" : "n7",
         "valueNodeId" : null,
         "selectorNodeId" : null
+      }
+    },
+    "sortFields" : {
+      "aftersalesOrgId" : {
+        "stringLength" : 64
+      },
+      "aftersalesUserId" : {
+        "stringLength" : 64
+      },
+      "bankAccountHash" : {
+        "stringLength" : 128
+      },
+      "businessOrgId" : {
+        "stringLength" : 64
+      },
+      "businessUserId" : {
+        "stringLength" : 64
+      },
+      "certificationStatus" : {
+        "stringLength" : null
+      },
+      "confidentialLevel" : {
+        "stringLength" : null
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "expiredTime" : {
+        "stringLength" : null
+      },
+      "financeOrgId" : {
+        "stringLength" : 64
+      },
+      "financeUserId" : {
+        "stringLength" : 64
+      },
+      "groupName" : {
+        "stringLength" : 128
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "investmentRelation" : {
+        "stringLength" : null
+      },
+      "invoiceInfoHash" : {
+        "stringLength" : 128
+      },
+      "lastStatusTime" : {
+        "stringLength" : null
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "legalSubjectId" : {
+        "stringLength" : 64
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "presalesOrgId" : {
+        "stringLength" : 64
+      },
+      "presalesUserId" : {
+        "stringLength" : 64
+      },
+      "shippingInfoHash" : {
+        "stringLength" : 128
+      },
+      "shortName" : {
+        "stringLength" : 64
+      },
+      "subjectOrgId" : {
+        "stringLength" : 64
+      },
+      "subjectUserId" : {
+        "stringLength" : 64
+      },
+      "tenantId" : {
+        "stringLength" : 128
       }
     }
   }, {
@@ -238451,7 +241296,66 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "agentCode" : {
+        "stringLength" : 64
+      },
+      "category" : {
+        "stringLength" : 64
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "currencyType" : {
+        "stringLength" : null
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "expiredTime" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "logo" : {
+        "stringLength" : null
+      },
+      "merchantId" : {
+        "stringLength" : 64
+      },
+      "merchantName" : {
+        "stringLength" : 64
+      },
+      "name" : {
+        "stringLength" : 64
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "providerCode" : {
+        "stringLength" : 64
+      },
+      "rate" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      }
+    }
   }, {
     "id" : "516b19a2-4370-3867-8eed-94e68e1292b2",
     "operation" : "com.levin.oak.base:系统数据-支付通道::查看详情",
@@ -240344,6 +243248,161 @@
         "elementNodeId" : null,
         "valueNodeId" : "n1",
         "selectorNodeId" : null
+      }
+    },
+    "sortFields" : {
+      "amount" : {
+        "stringLength" : null
+      },
+      "bankOrderNo" : {
+        "stringLength" : 128
+      },
+      "bankSerialNo" : {
+        "stringLength" : 128
+      },
+      "bizObjId" : {
+        "stringLength" : 128
+      },
+      "bizOrderNo" : {
+        "stringLength" : 255
+      },
+      "bizType" : {
+        "stringLength" : 255
+      },
+      "channelOrderNo" : {
+        "stringLength" : 128
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "currencyCode" : {
+        "stringLength" : 32
+      },
+      "currencyType" : {
+        "stringLength" : null
+      },
+      "deleteTimeForUnpaid" : {
+        "stringLength" : null
+      },
+      "discountAmount" : {
+        "stringLength" : null
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "ownerId" : {
+        "stringLength" : 64
+      },
+      "payAppName" : {
+        "stringLength" : 128
+      },
+      "payCallbackRetries" : {
+        "stringLength" : null
+      },
+      "payCallbackSuccessTime" : {
+        "stringLength" : null
+      },
+      "payCallbackTopic" : {
+        "stringLength" : null
+      },
+      "payCallbackUrl" : {
+        "stringLength" : null
+      },
+      "payChannelAgentCode" : {
+        "stringLength" : 64
+      },
+      "payChannelCategory" : {
+        "stringLength" : 32
+      },
+      "payChannelId" : {
+        "stringLength" : 64
+      },
+      "payChannelProviderCode" : {
+        "stringLength" : 64
+      },
+      "payResultDesc" : {
+        "stringLength" : null
+      },
+      "payStatus" : {
+        "stringLength" : null
+      },
+      "payTime" : {
+        "stringLength" : null
+      },
+      "payTradeNo" : {
+        "stringLength" : 128
+      },
+      "payWay" : {
+        "stringLength" : null
+      },
+      "platformOrderNo" : {
+        "stringLength" : 128
+      },
+      "prepayId" : {
+        "stringLength" : 128
+      },
+      "productCnt" : {
+        "stringLength" : null
+      },
+      "productId" : {
+        "stringLength" : 255
+      },
+      "productPrice" : {
+        "stringLength" : null
+      },
+      "productTitle" : {
+        "stringLength" : 255
+      },
+      "productType" : {
+        "stringLength" : 128
+      },
+      "refundAmount" : {
+        "stringLength" : null
+      },
+      "refundApplicant" : {
+        "stringLength" : 128
+      },
+      "refundAuditor" : {
+        "stringLength" : 128
+      },
+      "refundNo" : {
+        "stringLength" : 128
+      },
+      "refundRemark" : {
+        "stringLength" : null
+      },
+      "refundStatus" : {
+        "stringLength" : null
+      },
+      "refundTime" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "title" : {
+        "stringLength" : 255
       }
     }
   }, {
@@ -256827,6 +259886,32 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
+    },
+    "sortFields" : {
+      "confidentialLevel" : {
+        "stringLength" : null
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "expiredTime" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "state" : {
+        "stringLength" : null
+      },
+      "type" : {
+        "stringLength" : 64
+      }
     }
   }, {
     "id" : "f0d9efd4-a07d-3416-8bc3-111f94a6ef5c",
@@ -257020,7 +260105,51 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "category" : {
+        "stringLength" : null
+      },
+      "confidentialLevel" : {
+        "stringLength" : null
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "icon" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "ignored" : {
+        "stringLength" : null
+      },
+      "isAndMode" : {
+        "stringLength" : null
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "onlyRequireAuthenticated" : {
+        "stringLength" : null
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      }
+    }
   }, {
     "id" : "9298cff3-58a5-3628-a81b-eeeae9bd3ea6",
     "operation" : "com.levin.oak.base:平台数据-权限项定义::查看详情",
@@ -257146,7 +260275,57 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "bizCategory" : {
+        "stringLength" : 128
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "minSendIntervalMinutes" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "orgShared" : {
+        "stringLength" : null
+      },
+      "platformType" : {
+        "stringLength" : null
+      },
+      "quietHours" : {
+        "stringLength" : 255
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      }
+    }
   }, {
     "id" : "ea3240cb-1c7c-3f4e-bb36-aa56b56ddab3",
     "operation" : "com.levin.oak.base:业务数据-机器人通知群::查看详情",
@@ -261361,6 +264540,59 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
+    },
+    "sortFields" : {
+      "assignPreCondition" : {
+        "stringLength" : null
+      },
+      "code" : {
+        "stringLength" : 64
+      },
+      "confidentialDataAccessLevel" : {
+        "stringLength" : null
+      },
+      "confidentialLevel" : {
+        "stringLength" : null
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "expiredTime" : {
+        "stringLength" : null
+      },
+      "icon" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "type" : {
+        "stringLength" : 64
+      }
     }
   }, {
     "id" : "8977fee5-f949-3195-b335-3f397d8d1b77",
@@ -264281,7 +267513,33 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "createTime" : {
+        "stringLength" : null
+      },
+      "executionCycle" : {
+        "stringLength" : 64
+      },
+      "id" : {
+        "stringLength" : null
+      },
+      "isError" : {
+        "stringLength" : null
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "taskId" : {
+        "stringLength" : 64
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      }
+    }
   }, {
     "id" : "49572bd8-a04e-3d9f-965f-85b014ee9bb1",
     "operation" : "com.levin.oak.base:系统数据-调度日志::查看详情",
@@ -264407,7 +267665,114 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "bizId" : {
+        "stringLength" : 128
+      },
+      "bizType" : {
+        "stringLength" : 128
+      },
+      "category" : {
+        "stringLength" : 128
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "cron" : {
+        "stringLength" : 255
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "exType" : {
+        "stringLength" : 64
+      },
+      "executionContentType" : {
+        "stringLength" : null
+      },
+      "executionCount" : {
+        "stringLength" : null
+      },
+      "groupName" : {
+        "stringLength" : 128
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastActualExecutionTime" : {
+        "stringLength" : null
+      },
+      "lastCompletionTime" : {
+        "stringLength" : null
+      },
+      "lastScheduledExecutionTime" : {
+        "stringLength" : null
+      },
+      "lastScheduledLogId" : {
+        "stringLength" : null
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "misfirePolicy" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "nextExecutionTime" : {
+        "stringLength" : null
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "parallelExecution" : {
+        "stringLength" : null
+      },
+      "retryCount" : {
+        "stringLength" : null
+      },
+      "retryIntervalSeconds" : {
+        "stringLength" : null
+      },
+      "schedulerAppName" : {
+        "stringLength" : 128
+      },
+      "schedulerJobId" : {
+        "stringLength" : 128
+      },
+      "schedulerType" : {
+        "stringLength" : null
+      },
+      "taskVersion" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "timeZone" : {
+        "stringLength" : 96
+      },
+      "timeoutSeconds" : {
+        "stringLength" : null
+      },
+      "triggerTimeoutSeconds" : {
+        "stringLength" : null
+      }
+    }
   }, {
     "id" : "e265e8eb-4519-3ce7-ae08-674d24aa97ea",
     "operation" : "com.levin.oak.base:系统数据-调度任务::查看详情",
@@ -264572,6 +267937,62 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
+    },
+    "sortFields" : {
+      "allowMultipleConfigurations" : {
+        "stringLength" : null
+      },
+      "categoryName" : {
+        "stringLength" : 64
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "domain" : {
+        "stringLength" : null
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "expiredTime" : {
+        "stringLength" : null
+      },
+      "groupName" : {
+        "stringLength" : 64
+      },
+      "icon" : {
+        "stringLength" : null
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "pluginImplType" : {
+        "stringLength" : 255
+      },
+      "pluginType" : {
+        "stringLength" : 255
+      },
+      "pluginTypeName" : {
+        "stringLength" : 255
+      },
+      "providerSelectionMode" : {
+        "stringLength" : 64
+      }
     }
   }, {
     "id" : "2448ea60-717e-33fc-9d0d-a3313857c0fa",
@@ -264625,6 +268046,62 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
+    },
+    "sortFields" : {
+      "allowMultipleConfigurations" : {
+        "stringLength" : null
+      },
+      "categoryName" : {
+        "stringLength" : 64
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "domain" : {
+        "stringLength" : null
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "expiredTime" : {
+        "stringLength" : null
+      },
+      "groupName" : {
+        "stringLength" : 64
+      },
+      "icon" : {
+        "stringLength" : null
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "pluginImplType" : {
+        "stringLength" : 255
+      },
+      "pluginType" : {
+        "stringLength" : 255
+      },
+      "pluginTypeName" : {
+        "stringLength" : 255
+      },
+      "providerSelectionMode" : {
+        "stringLength" : 64
+      }
     }
   }, {
     "id" : "c90fe2c8-9fb6-34ab-b4b5-904a4112c2d2",
@@ -264677,6 +268154,62 @@
         "elementNodeId" : null,
         "valueNodeId" : null,
         "selectorNodeId" : null
+      }
+    },
+    "sortFields" : {
+      "allowMultipleConfigurations" : {
+        "stringLength" : null
+      },
+      "categoryName" : {
+        "stringLength" : 64
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "domain" : {
+        "stringLength" : null
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "expiredTime" : {
+        "stringLength" : null
+      },
+      "groupName" : {
+        "stringLength" : 64
+      },
+      "icon" : {
+        "stringLength" : null
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "pluginImplType" : {
+        "stringLength" : 255
+      },
+      "pluginType" : {
+        "stringLength" : 255
+      },
+      "pluginTypeName" : {
+        "stringLength" : 255
+      },
+      "providerSelectionMode" : {
+        "stringLength" : 64
       }
     }
   }, {
@@ -264910,7 +268443,51 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "domain" : {
+        "stringLength" : null
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "servicePluginId" : {
+        "stringLength" : 128
+      },
+      "servicePluginProviderCode" : {
+        "stringLength" : 128
+      },
+      "servicePluginProviderInstanceCode" : {
+        "stringLength" : 128
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "usageCount" : {
+        "stringLength" : null
+      },
+      "usageWeight" : {
+        "stringLength" : null
+      }
+    }
   }, {
     "id" : "e14de039-6266-31ff-81bd-6fc41a35114e",
     "operation" : "com.levin.oak.base:系统数据-服务插件设置::保护已有电子合同密钥",
@@ -265089,6 +268666,56 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
+    },
+    "sortFields" : {
+      "categoryName" : {
+        "stringLength" : 255
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "domain" : {
+        "stringLength" : null
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "groupName" : {
+        "stringLength" : null
+      },
+      "icon" : {
+        "stringLength" : null
+      },
+      "inputPlaceholder" : {
+        "stringLength" : null
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "nullable" : {
+        "stringLength" : null
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "valueType" : {
+        "stringLength" : null
+      }
     }
   }, {
     "id" : "b8977b6f-06e6-3977-80c1-2261f98254df",
@@ -265212,7 +268839,24 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "title" : {
+        "stringLength" : 255
+      }
+    }
   }, {
     "id" : "01c5d8cb-b26f-31df-967c-956c22cbf226",
     "operation" : "com.levin.oak.base:平台数据-设置历史数据::恢复数据",
@@ -300446,6 +304090,86 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
+    },
+    "sortFields" : {
+      "businessOrgId" : {
+        "stringLength" : 64
+      },
+      "businessUserId" : {
+        "stringLength" : 64
+      },
+      "confidentialLevel" : {
+        "stringLength" : null
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "currencyCode" : {
+        "stringLength" : 3
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "endTime" : {
+        "stringLength" : null
+      },
+      "financeOrgId" : {
+        "stringLength" : 64
+      },
+      "financeUserId" : {
+        "stringLength" : 64
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "initialSettlementAmount" : {
+        "stringLength" : null
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "paidAmount" : {
+        "stringLength" : null
+      },
+      "partnerId" : {
+        "stringLength" : 64
+      },
+      "payeeLegalSubjectId" : {
+        "stringLength" : 64
+      },
+      "payeeOrgId" : {
+        "stringLength" : 64
+      },
+      "payeeUserId" : {
+        "stringLength" : 64
+      },
+      "payerLegalSubjectId" : {
+        "stringLength" : 64
+      },
+      "settlementAmount" : {
+        "stringLength" : null
+      },
+      "startTime" : {
+        "stringLength" : null
+      },
+      "status" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      }
     }
   }, {
     "id" : "9ca1a3a7-31db-3368-a742-5e74a709fbf8",
@@ -306548,6 +310272,86 @@
         "elementNodeId" : null,
         "valueNodeId" : null,
         "selectorNodeId" : null
+      }
+    },
+    "sortFields" : {
+      "businessOrgId" : {
+        "stringLength" : 64
+      },
+      "businessUserId" : {
+        "stringLength" : 64
+      },
+      "confidentialLevel" : {
+        "stringLength" : null
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "currencyCode" : {
+        "stringLength" : 3
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "endTime" : {
+        "stringLength" : null
+      },
+      "financeOrgId" : {
+        "stringLength" : 64
+      },
+      "financeUserId" : {
+        "stringLength" : 64
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "initialSettlementAmount" : {
+        "stringLength" : null
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "paidAmount" : {
+        "stringLength" : null
+      },
+      "partnerId" : {
+        "stringLength" : 64
+      },
+      "payeeLegalSubjectId" : {
+        "stringLength" : 64
+      },
+      "payeeOrgId" : {
+        "stringLength" : 64
+      },
+      "payeeUserId" : {
+        "stringLength" : 64
+      },
+      "payerLegalSubjectId" : {
+        "stringLength" : 64
+      },
+      "settlementAmount" : {
+        "stringLength" : null
+      },
+      "startTime" : {
+        "stringLength" : null
+      },
+      "status" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
       }
     }
   }, {
@@ -325667,6 +329471,74 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
+    },
+    "sortFields" : {
+      "category" : {
+        "stringLength" : 128
+      },
+      "confidentialLevel" : {
+        "stringLength" : null
+      },
+      "contentHashcode" : {
+        "stringLength" : 128
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "domain" : {
+        "stringLength" : null
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "groupName" : {
+        "stringLength" : 128
+      },
+      "icon" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "language" : {
+        "stringLength" : null
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "methods" : {
+        "stringLength" : 16
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "path" : {
+        "stringLength" : 255
+      },
+      "status" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "type" : {
+        "stringLength" : null
+      },
+      "versionName" : {
+        "stringLength" : 32
+      }
     }
   }, {
     "id" : "d053b3e6-b7ba-3518-9d68-a1155be2ff2e",
@@ -325955,6 +329827,71 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
+    },
+    "sortFields" : {
+      "category" : {
+        "stringLength" : 128
+      },
+      "commitApi" : {
+        "stringLength" : null
+      },
+      "confidentialLevel" : {
+        "stringLength" : null
+      },
+      "contentHashcode" : {
+        "stringLength" : 128
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "domain" : {
+        "stringLength" : null
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "groupName" : {
+        "stringLength" : 128
+      },
+      "icon" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "path" : {
+        "stringLength" : 255
+      },
+      "status" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "type" : {
+        "stringLength" : null
+      },
+      "versionName" : {
+        "stringLength" : 32
+      }
     }
   }, {
     "id" : "e39bce45-204c-38d8-9eb3-845917b3a832",
@@ -326228,6 +330165,68 @@
         "elementNodeId" : null,
         "valueNodeId" : null,
         "selectorNodeId" : null
+      }
+    },
+    "sortFields" : {
+      "category" : {
+        "stringLength" : 128
+      },
+      "confidentialLevel" : {
+        "stringLength" : null
+      },
+      "contentHashcode" : {
+        "stringLength" : 128
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "domain" : {
+        "stringLength" : null
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "groupName" : {
+        "stringLength" : 128
+      },
+      "icon" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "path" : {
+        "stringLength" : 255
+      },
+      "status" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "type" : {
+        "stringLength" : null
+      },
+      "versionName" : {
+        "stringLength" : 32
       }
     }
   }, {
@@ -328361,6 +332360,80 @@
         "elementNodeId" : "n7",
         "valueNodeId" : null,
         "selectorNodeId" : null
+      }
+    },
+    "sortFields" : {
+      "accessCode" : {
+        "stringLength" : 128
+      },
+      "avatar" : {
+        "stringLength" : null
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "email" : {
+        "stringLength" : 64
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "innerMemberUserId" : {
+        "stringLength" : 64
+      },
+      "innerUserId" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "location" : {
+        "stringLength" : null
+      },
+      "nickname" : {
+        "stringLength" : 64
+      },
+      "openId" : {
+        "stringLength" : 64
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "registerSource" : {
+        "stringLength" : null
+      },
+      "sex" : {
+        "stringLength" : null
+      },
+      "sourcePlatform" : {
+        "stringLength" : 128
+      },
+      "telephone" : {
+        "stringLength" : 20
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "uid" : {
+        "stringLength" : 128
+      },
+      "unionId" : {
+        "stringLength" : 64
+      },
+      "username" : {
+        "stringLength" : 64
       }
     }
   }, {
@@ -351719,6 +355792,104 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
+    },
+    "sortFields" : {
+      "aftersalesOrgId" : {
+        "stringLength" : 64
+      },
+      "aftersalesUserId" : {
+        "stringLength" : 64
+      },
+      "bankAccountHash" : {
+        "stringLength" : 128
+      },
+      "businessOrgId" : {
+        "stringLength" : 64
+      },
+      "businessUserId" : {
+        "stringLength" : 64
+      },
+      "certificationStatus" : {
+        "stringLength" : null
+      },
+      "confidentialLevel" : {
+        "stringLength" : null
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "expiredTime" : {
+        "stringLength" : null
+      },
+      "financeOrgId" : {
+        "stringLength" : 64
+      },
+      "financeUserId" : {
+        "stringLength" : 64
+      },
+      "groupName" : {
+        "stringLength" : 128
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "investmentRelation" : {
+        "stringLength" : null
+      },
+      "invoiceInfoHash" : {
+        "stringLength" : 128
+      },
+      "lastStatusTime" : {
+        "stringLength" : null
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "legalSubjectId" : {
+        "stringLength" : 64
+      },
+      "level" : {
+        "stringLength" : 64
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "presalesOrgId" : {
+        "stringLength" : 64
+      },
+      "presalesUserId" : {
+        "stringLength" : 64
+      },
+      "shippingInfoHash" : {
+        "stringLength" : 128
+      },
+      "shortName" : {
+        "stringLength" : 64
+      },
+      "subjectOrgId" : {
+        "stringLength" : 64
+      },
+      "subjectUserId" : {
+        "stringLength" : 64
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "type" : {
+        "stringLength" : null
+      }
     }
   }, {
     "id" : "ad6b1a0a-d2d4-3771-82bb-a8839d872bd0",
@@ -361047,7 +365218,66 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "defaultAssigneeId" : {
+        "stringLength" : 64
+      },
+      "defaultOrgId" : {
+        "stringLength" : 64
+      },
+      "defaultPriority" : {
+        "stringLength" : null
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "emailRelayRouteId" : {
+        "stringLength" : 64
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "enabled" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "inboundChannel" : {
+        "stringLength" : null
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "mailDomainId" : {
+        "stringLength" : 64
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "outboundConfigRef" : {
+        "stringLength" : 128
+      },
+      "queueId" : {
+        "stringLength" : 64
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      }
+    }
   }, {
     "id" : "71751a16-738a-32a5-84a4-4a956038200d",
     "operation" : "com.levin.oak.base:业务数据-客服邮箱设置::查看客服邮箱设置",
@@ -361183,6 +365413,92 @@
         "elementNodeId" : null,
         "valueNodeId" : null,
         "selectorNodeId" : null
+      }
+    },
+    "sortFields" : {
+      "appAuthDomain" : {
+        "stringLength" : 128
+      },
+      "appId" : {
+        "stringLength" : 64
+      },
+      "areaCode" : {
+        "stringLength" : 64
+      },
+      "balance" : {
+        "stringLength" : null
+      },
+      "code" : {
+        "stringLength" : 128
+      },
+      "confidentialLevel" : {
+        "stringLength" : null
+      },
+      "contractPerson" : {
+        "stringLength" : 32
+      },
+      "contractPhone" : {
+        "stringLength" : 32
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "currencyCode" : {
+        "stringLength" : 32
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "expiredTime" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "languageCode" : {
+        "stringLength" : 32
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "level" : {
+        "stringLength" : 64
+      },
+      "licenseCnt" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "nationCode" : {
+        "stringLength" : 32
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "remainingLicenseCnt" : {
+        "stringLength" : null
+      },
+      "sysLogo" : {
+        "stringLength" : null
+      },
+      "sysName" : {
+        "stringLength" : 128
+      },
+      "tenantKey" : {
+        "stringLength" : 128
+      },
+      "type" : {
+        "stringLength" : 64
       }
     }
   }, {
@@ -361360,6 +365676,65 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
+    },
+    "sortFields" : {
+      "appAuthDomain" : {
+        "stringLength" : 128
+      },
+      "code" : {
+        "stringLength" : 128
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "entryUrl" : {
+        "stringLength" : null
+      },
+      "expiredTime" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "infoUrl" : {
+        "stringLength" : null
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "logo" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orderNo" : {
+        "stringLength" : null
+      },
+      "purchasePrice" : {
+        "stringLength" : null
+      },
+      "salePrice" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      }
     }
   }, {
     "id" : "4d34c608-8c8f-3000-8521-7ce47fb614b3",
@@ -361535,6 +365910,53 @@
         "elementNodeId" : null,
         "valueNodeId" : null,
         "selectorNodeId" : null
+      }
+    },
+    "sortFields" : {
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "domain" : {
+        "stringLength" : 255
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgCategory" : {
+        "stringLength" : 128
+      },
+      "orgType" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "userCategory" : {
+        "stringLength" : null
+      },
+      "userType" : {
+        "stringLength" : 64
       }
     }
   }, {
@@ -361841,7 +366263,51 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "brandId" : {
+        "stringLength" : 64
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "expiredTime" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : 32
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "type" : {
+        "stringLength" : 64
+      }
+    }
   }, {
     "id" : "223c4ded-ce2e-3963-a676-52012a092998",
     "operation" : "com.levin.oak.base:系统数据-租户站点::获取服务器公网IP",
@@ -362037,7 +366503,87 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "assigneeId" : {
+        "stringLength" : 64
+      },
+      "category" : {
+        "stringLength" : 64
+      },
+      "closedTime" : {
+        "stringLength" : null
+      },
+      "confirmedContactBy" : {
+        "stringLength" : 128
+      },
+      "confirmedContactTime" : {
+        "stringLength" : null
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastActivityTime" : {
+        "stringLength" : null
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "openedTime" : {
+        "stringLength" : null
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "overdueReminderBasis" : {
+        "stringLength" : null
+      },
+      "priority" : {
+        "stringLength" : null
+      },
+      "queueId" : {
+        "stringLength" : 64
+      },
+      "requesterId" : {
+        "stringLength" : 64
+      },
+      "requesterOrgId" : {
+        "stringLength" : 64
+      },
+      "resolvedTime" : {
+        "stringLength" : null
+      },
+      "sourceInboxId" : {
+        "stringLength" : 64
+      },
+      "status" : {
+        "stringLength" : null
+      },
+      "supportMailboxSettingId" : {
+        "stringLength" : 64
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      }
+    }
   }, {
     "id" : "9dc7add2-d793-3e78-ac21-952b2db6f1b9",
     "operation" : "com.levin.oak.base:业务数据-客服工单::确认工单消息已读",
@@ -363041,7 +367587,87 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "assigneeId" : {
+        "stringLength" : 64
+      },
+      "category" : {
+        "stringLength" : 64
+      },
+      "closedTime" : {
+        "stringLength" : null
+      },
+      "confirmedContactBy" : {
+        "stringLength" : 128
+      },
+      "confirmedContactTime" : {
+        "stringLength" : null
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastActivityTime" : {
+        "stringLength" : null
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "openedTime" : {
+        "stringLength" : null
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "overdueReminderBasis" : {
+        "stringLength" : null
+      },
+      "priority" : {
+        "stringLength" : null
+      },
+      "queueId" : {
+        "stringLength" : 64
+      },
+      "requesterId" : {
+        "stringLength" : 64
+      },
+      "requesterOrgId" : {
+        "stringLength" : 64
+      },
+      "resolvedTime" : {
+        "stringLength" : null
+      },
+      "sourceInboxId" : {
+        "stringLength" : 64
+      },
+      "status" : {
+        "stringLength" : null
+      },
+      "supportMailboxSettingId" : {
+        "stringLength" : 64
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      }
+    }
   }, {
     "id" : "e765a93a-f2ad-3dc7-a962-12e12865e763",
     "operation" : "com.levin.oak.base:业务数据-工单受理队列::查询工单受理队列",
@@ -363055,7 +367681,51 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "code" : {
+        "stringLength" : 64
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "enabled" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "scopeKey" : {
+        "stringLength" : 160
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      }
+    }
   }, {
     "id" : "39c99e9b-ded5-32a1-9c3e-6080a27a3fcf",
     "operation" : "com.levin.oak.base:业务数据-工单受理队列::查看工单受理队列",
@@ -363191,6 +367861,53 @@
         "elementNodeId" : null,
         "valueNodeId" : null,
         "selectorNodeId" : null
+      }
+    },
+    "sortFields" : {
+      "algorithm" : {
+        "stringLength" : null
+      },
+      "burstCount" : {
+        "stringLength" : null
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "limitCount" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "rejectMessage" : {
+        "stringLength" : 255
+      },
+      "rejectStatus" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "windowSeconds" : {
+        "stringLength" : null
       }
     }
   }, {
@@ -363329,7 +368046,60 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "code" : {
+        "stringLength" : 255
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "domain" : {
+        "stringLength" : 255
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgCategory" : {
+        "stringLength" : 128
+      },
+      "orgType" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "type" : {
+        "stringLength" : 32
+      },
+      "userCategory" : {
+        "stringLength" : null
+      },
+      "userType" : {
+        "stringLength" : 64
+      }
+    }
   }, {
     "id" : "12027f4b-4a6f-3b69-8595-c60d180a167a",
     "operation" : "com.levin.oak.base:平台数据-界面设置::查询列表",
@@ -363381,6 +368151,59 @@
         "elementNodeId" : null,
         "valueNodeId" : null,
         "selectorNodeId" : null
+      }
+    },
+    "sortFields" : {
+      "code" : {
+        "stringLength" : 255
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "domain" : {
+        "stringLength" : 255
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgCategory" : {
+        "stringLength" : 128
+      },
+      "orgType" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "type" : {
+        "stringLength" : 32
+      },
+      "userCategory" : {
+        "stringLength" : null
+      },
+      "userType" : {
+        "stringLength" : 64
       }
     }
   }, {
@@ -363610,6 +368433,41 @@
         "elementNodeId" : null,
         "valueNodeId" : null,
         "selectorNodeId" : null
+      }
+    },
+    "sortFields" : {
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "interceptType" : {
+        "stringLength" : null
+      },
+      "interceptor" : {
+        "stringLength" : null
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
       }
     }
   }, {
@@ -369084,6 +373942,122 @@
         "elementNodeId" : "n1",
         "valueNodeId" : null,
         "selectorNodeId" : null
+      }
+    },
+    "sortFields" : {
+      "aliOpenId" : {
+        "stringLength" : 64
+      },
+      "areaCode" : {
+        "stringLength" : 64
+      },
+      "avatar" : {
+        "stringLength" : null
+      },
+      "birthday" : {
+        "stringLength" : null
+      },
+      "category" : {
+        "stringLength" : null
+      },
+      "confidentialDataAccessLevel" : {
+        "stringLength" : null
+      },
+      "confidentialLevel" : {
+        "stringLength" : null
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "email" : {
+        "stringLength" : 128
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "expiredTime" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "jobPostCode" : {
+        "stringLength" : 128
+      },
+      "joinDate" : {
+        "stringLength" : null
+      },
+      "lastLoginTime" : {
+        "stringLength" : null
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "level" : {
+        "stringLength" : null
+      },
+      "lockExpiredTime" : {
+        "stringLength" : null
+      },
+      "loginName" : {
+        "stringLength" : 128
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "nickname" : {
+        "stringLength" : 32
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "referrerId" : {
+        "stringLength" : 128
+      },
+      "referrerName" : {
+        "stringLength" : 128
+      },
+      "registerIp" : {
+        "stringLength" : 128
+      },
+      "registerSource" : {
+        "stringLength" : null
+      },
+      "sex" : {
+        "stringLength" : null
+      },
+      "signature" : {
+        "stringLength" : 255
+      },
+      "staffNo" : {
+        "stringLength" : 32
+      },
+      "state" : {
+        "stringLength" : null
+      },
+      "telephone" : {
+        "stringLength" : 20
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "type" : {
+        "stringLength" : 64
+      },
+      "wxOpenId" : {
+        "stringLength" : 64
       }
     }
   }, {
@@ -376408,6 +381382,56 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
+    },
+    "sortFields" : {
+      "categoryName" : {
+        "stringLength" : 255
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "groupName" : {
+        "stringLength" : null
+      },
+      "icon" : {
+        "stringLength" : null
+      },
+      "inputPlaceholder" : {
+        "stringLength" : null
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "nullable" : {
+        "stringLength" : null
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "ownerId" : {
+        "stringLength" : 64
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "valueType" : {
+        "stringLength" : null
+      }
     }
   }, {
     "id" : "b623fe3a-38d0-3e2e-8e8d-78f7b5599766",
@@ -377874,7 +382898,48 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "businessType" : {
+        "stringLength" : 128
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "processKey" : {
+        "stringLength" : 128
+      },
+      "stateField" : {
+        "stringLength" : 128
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      }
+    }
   }, {
     "id" : "e1353180-5ab5-3920-a4c7-9d2f7dadca94",
     "operation" : "com.levin.oak.base:平台数据-工作流定义::查看详情",
@@ -377986,7 +383051,57 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "flowableDeploymentId" : {
+        "stringLength" : 128
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastSimulationPassedTime" : {
+        "stringLength" : null
+      },
+      "lastStatusTime" : {
+        "stringLength" : null
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "lifecycle" : {
+        "stringLength" : null
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "versionNo" : {
+        "stringLength" : null
+      },
+      "workflowDefinitionId" : {
+        "stringLength" : 64
+      }
+    }
   }, {
     "id" : "f492f77c-5607-3487-a8ad-e93fe6a7a911",
     "operation" : "com.levin.oak.base:平台数据-工作流定义版本::发布流程版本",
@@ -378154,7 +383269,51 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "claimantId" : {
+        "stringLength" : 64
+      },
+      "claimedAmount" : {
+        "stringLength" : null
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "receiptsReady" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "verifiedAmount" : {
+        "stringLength" : null
+      }
+    }
   }, {
     "id" : "f7cc3ade-28be-3341-9e21-41895f8d7617",
     "operation" : "com.levin.oak.base:业务数据-流程报销核对::查看流程报销核对",
@@ -378196,7 +383355,57 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "attemptCount" : {
+        "stringLength" : null
+      },
+      "channel" : {
+        "stringLength" : null
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "deliveredTime" : {
+        "stringLength" : null
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastAttemptTime" : {
+        "stringLength" : null
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "routeId" : {
+        "stringLength" : 64
+      },
+      "status" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      }
+    }
   }, {
     "id" : "52df490c-6d5e-380d-95e7-1000170e2e40",
     "operation" : "com.levin.oak.base:平台数据-工作流通知投递审计::查看详情",
@@ -378266,7 +383475,60 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "channel" : {
+        "stringLength" : null
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "eventName" : {
+        "stringLength" : 128
+      },
+      "forceOverride" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "nodeKey" : {
+        "stringLength" : 128
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "priority" : {
+        "stringLength" : null
+      },
+      "processKey" : {
+        "stringLength" : 128
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "workflowDefinitionVersionId" : {
+        "stringLength" : 64
+      }
+    }
   }, {
     "id" : "d5ba2095-3b3a-37aa-a127-b6fd405ba8d2",
     "operation" : "com.levin.oak.base:业务数据-工作流通知路由::查看详情",
@@ -379743,6 +385005,50 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
+    },
+    "sortFields" : {
+      "amount" : {
+        "stringLength" : null
+      },
+      "category" : {
+        "stringLength" : 64
+      },
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "documentsComplete" : {
+        "stringLength" : null
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "ownerId" : {
+        "stringLength" : 64
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      }
     }
   }, {
     "id" : "b65e2f99-3ebe-3aa4-827c-3bdb3ecc6025",
@@ -381104,7 +386410,54 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "createTime" : {
+        "stringLength" : null
+      },
+      "creator" : {
+        "stringLength" : 128
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "finishedTime" : {
+        "stringLength" : null
+      },
+      "flowableTestInstanceId" : {
+        "stringLength" : 128
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastUpdateTime" : {
+        "stringLength" : null
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orderCode" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "startedTime" : {
+        "stringLength" : null
+      },
+      "status" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "workflowDefinitionVersionId" : {
+        "stringLength" : 64
+      }
+    }
   }, {
     "id" : "831f3dfa-7d0f-37e6-81a4-ac2618dcd9db",
     "operation" : "com.levin.oak.base:平台数据-工作流模拟运行::查看详情",

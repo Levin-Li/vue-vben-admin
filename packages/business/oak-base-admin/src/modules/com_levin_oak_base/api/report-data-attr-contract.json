@@ -1270,6 +1270,56 @@
         "valueNodeId" : null,
         "selectorNodeId" : null
       }
+    },
+    "sortFields" : {
+      "databaseName" : {
+        "stringLength" : 255
+      },
+      "databaseType" : {
+        "stringLength" : null
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "host" : {
+        "stringLength" : 255
+      },
+      "id" : {
+        "stringLength" : 64
+      },
+      "lastSyncStatus" : {
+        "stringLength" : 16
+      },
+      "lastSyncTime" : {
+        "stringLength" : null
+      },
+      "maxPoolSize" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : 128
+      },
+      "optimisticLock" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : 128
+      },
+      "port" : {
+        "stringLength" : null
+      },
+      "schemaName" : {
+        "stringLength" : 255
+      },
+      "tenantId" : {
+        "stringLength" : 128
+      },
+      "username" : {
+        "stringLength" : 255
+      }
     }
   }, {
     "id" : "ae417500-771d-3b61-9dd1-ca363a74592d",

@@ -109,6 +109,8 @@ const props = defineProps<{
   detailFields?: CrudFieldConfig[];
   domainObject?: boolean;
   fields: CrudFieldConfig[];
+  sortTargets?: import('./crud-table-sort-eligibility').CrudSortTarget[];
+  sortFieldPrefix?: string;
   formElements?: CrudFormElementDeclaration[];
   initialScope?: Scope;
   listOperationCandidates?: CrudListOperationCandidate[];
@@ -1796,6 +1798,17 @@ function validateDisplayConfig(): undefined | { message: string; view: View } {
     ) {
       return { message: `虚拟字段“${title}”的字段编码重复。`, view: 'list' };
     }
+    if (
+      header.virtual &&
+      header.sortable &&
+      !props.sortTargets?.some((target) => target.value === header.sortField)
+    ) {
+      return {
+        message: `请为虚拟字段“${title}”选择有效的排序字段。`,
+        view: 'list',
+      };
+    }
+
     if (header.virtual === true && !header.valueDisplay?.expression?.trim()) {
       return {
         message: `虚拟字段“${title}”必须填写值展示脚本。`,
@@ -2839,6 +2852,8 @@ onMounted(() => {
               :view="view"
               :title="selectedTitle"
               :source-field="selectedSourceField"
+              :sort-targets="sortTargets"
+              :sort-field-prefix="sortFieldPrefix"
               :platform-locked="platformOnly(selectedEntry.item.key)"
               :field-options="fieldOptions"
               :role-options="roleVisibilityOptions"

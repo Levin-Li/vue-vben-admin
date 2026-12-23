@@ -6,6 +6,41 @@ import { nameIdKey, nameIdValues, withNameIdQuery } from '../crud-name-id';
 import CrudNameIdInput from '../crud-name-id-input.vue';
 
 describe('名称或 ID', () => {
+  it('按可用租户、组织、组合查询、其他字段排序，保留页面指定的顺序', () => {
+    const query = (key: string, searchOrder?: number) => ({
+      key,
+      label: key,
+      search: true,
+      searchOrder,
+    });
+    const keys = (...fields: ReturnType<typeof query>[]) =>
+      withNameIdQuery(fields, true)
+        .map((f, index) => ({ key: f.key, order: f.searchOrder ?? index }))
+        .toSorted((a, b) => a.order - b.order)
+        .map((f) => f.key);
+    expect(keys(query('code'), query('orgIdList'), query('tenantId'))).toEqual([
+      'tenantId',
+      'orgIdList',
+      nameIdKey,
+      'code',
+    ]);
+    expect(keys(query('tenantId'), query('code'))).toEqual([
+      'tenantId',
+      nameIdKey,
+      'code',
+    ]);
+    expect(keys(query('orgId'))).toEqual(['orgId', nameIdKey]);
+    expect(keys(query('code'))).toEqual([nameIdKey, 'code']);
+    expect(keys(query('orgIdList', -10), query('tenantId', -20))).toEqual([
+      'tenantId',
+      'orgIdList',
+      nameIdKey,
+    ]);
+    expect(keys(query(nameIdKey, -500), query('tenantId'))).toEqual([
+      nameIdKey,
+      'tenantId',
+    ]);
+  });
   it('混合分隔、去重、前导零和长 ID', () => {
     expect(
       nameIdValues([' 甲，乙,甲  001\t\r\n', '90071992547409931234']),

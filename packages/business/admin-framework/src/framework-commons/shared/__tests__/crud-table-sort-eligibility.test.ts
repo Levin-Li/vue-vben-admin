@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  canSortCrudTableField,
-  isCrudTableFieldSortable,
+  canSortCrudTableField as canSort,
+  isCrudTableFieldSortable as isSortable,
 } from '../crud-table-sort-eligibility';
 
+const target = { value: 'amount', label: '金额' };
+const canSortCrudTableField = (f: Parameters<typeof canSort>[0]) =>
+  canSort(f, target);
+const isCrudTableFieldSortable = (
+  f: Parameters<typeof isSortable>[0],
+  ui?: boolean,
+) => isSortable(f, ui, target);
 const field = (overrides: Record<string, unknown> = {}) => ({
   key: 'amount',
   label: '金额',
@@ -13,6 +20,32 @@ const field = (overrides: Record<string, unknown> = {}) => ({
 });
 
 describe('公共 CRUD 列表排序资格', () => {
+  it('仅实体长度决定短字符串条件，且独立于其他默认条件', () => {
+    const code = { key: 'code', label: '编码', maxLength: 500 };
+    const column = (stringLength?: number) => ({
+      ...code,
+      value: 'code',
+      stringLength,
+    });
+    for (const n of [1, 127, 128])
+      expect(isSortable(code, undefined, column(n))).toBe(true);
+    for (const n of [0, 129, undefined])
+      expect(isSortable({ ...code, maxLength: 32 }, undefined, column(n))).toBe(
+        false,
+      );
+    expect(
+      isSortable({ key: 'name', label: '名称' }, undefined, column(255)),
+    ).toBe(true);
+    expect(
+      isSortable({ key: 'remark', label: '备注' }, undefined, column(64)),
+    ).toBe(false);
+    expect(
+      isSortable({ ...code, label: '用途说明' }, undefined, column(64)),
+    ).toBe(false);
+    expect(isSortable(code, false, column(64))).toBe(false);
+    expect(isSortable(code, true)).toBe(false);
+    expect(isSortable({ ...code, sortField: 'fake' }, true)).toBe(false);
+  });
   it('名称、类型、类别、日期时间及枚举字典默认开启', () => {
     for (const [key, label] of [
       ['name', '名称'],
@@ -79,7 +112,7 @@ describe('公共 CRUD 列表排序资格', () => {
       { type: 'file' },
       { type: 'tags' },
       { type: 'textarea' },
-      { maxLength: 1000 },
+
       { hasBackingField: false },
       { complexValue: true },
       { tableValue: () => '展示值' },

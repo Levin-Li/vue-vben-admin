@@ -2247,6 +2247,74 @@ describe('标准 crud 的属性组策略', () => {
     expect(payload).not.toHaveProperty('amount');
   });
 
+  it('组合列只提交所选真实字段，撤销映射或选择无权字段后不复用旧排序', async () => {
+    const list = {
+      ...policy(),
+      sortFields: {
+        name: { stringLength: 128 },
+        amount: {},
+        code: { stringLength: 64 },
+      },
+    };
+    const wrapper = shallowMount(CrudPage, {
+      props: {
+        config: config({
+          dataAttrPolicyProvider: async () => list,
+          fields: [
+            ...config().fields,
+            { key: 'code', label: '编码', table: true },
+            { key: 'fakeName', label: '前端名称', table: true, sortable: true },
+          ],
+        }),
+      },
+    });
+    await flushPromises();
+    const vm = setupState(wrapper);
+    expect(vm.sortTargets.map((item: { value: string }) => item.value)).toEqual(
+      ['name', 'code'],
+    );
+    expect(
+      vm.isTableFieldSortable({
+        key: 'fakeName',
+        label: '前端名称',
+        sortable: true,
+      }),
+    ).toBe(false);
+    const header = {
+      key: 'virtual_combo',
+      label: '组合显示',
+      virtual: true,
+      sortable: true,
+      sortField: 'code',
+    };
+    vm.previewPageDisplay({ version: 1, list: { headers: [header] } });
+    await flushPromises();
+    const column = vm.tableFields.find(
+      (item: { key: string }) => item.key === header.key,
+    );
+    expect(vm.isTableFieldSortable(column)).toBe(true);
+    Object.assign(
+      vm.tableSorterState,
+      vm.normalizeTableSorter({
+        columnKey: header.key,
+        column: { sortField: vm.getTableSortField(column) },
+        order: 'ascend',
+      }),
+    );
+    expect(vm.buildSortParams()).toEqual({ orderBy: 'code', orderDir: 'Asc' });
+    vm.tableSorterState.order = 'descend';
+    expect(vm.buildSortParams()).toEqual({ orderBy: 'code', orderDir: 'Desc' });
+    for (const sortField of ['amount', 'fakeName', 'name,code', '']) {
+      vm.previewPageDisplay({
+        version: 1,
+        list: { headers: [{ ...header, sortField }] },
+      });
+      await flushPromises();
+      expect(vm.isTableFieldSortable(column)).toBe(false);
+      expect(vm.buildSortParams()).toEqual({});
+    }
+  });
+
   it('固定条件和查询草稿含受限属性时阻止发送，旧排序不携带受限字段', async () => {
     mocks.route.meta = { fixedQuery: { amount: 100 } };
     const wrapper = shallowMount(CrudPage, {
@@ -3048,6 +3116,45 @@ it('摘要展示不预加载组织候选，选择控件仍可按需加载', asyn
 });
 
 describe('标准列表名称或 ID 查询', () => {
+  it('公共查询栏把归属条件放在名称或 ID 之前，尊重已保存顺序', async () => {
+    Object.assign(mocks.user.userInfo, { platformUser: true });
+    const key = 'containsNameOrIdList';
+    const dto = policy();
+    dto.nodes.dto!.fields!.push({
+      name: key,
+      wireName: key,
+      nodeId: 'names',
+      groupIds: [],
+    });
+    dto.nodes.names = { kind: 'array', elementNodeId: 'value' };
+    const fields = ['code', 'orgIdList', 'tenantId'].map((name) => ({
+      key: name,
+      label: name,
+      search: true,
+    }));
+    const wrapper = shallowMount(CrudPage, {
+      props: {
+        config: config({ fields, dataAttrPolicyProvider: async () => dto }),
+      },
+    });
+    await flushPromises();
+    const vm = setupState(wrapper);
+    const keys = () =>
+      vm.searchFields.map((field: { key: string }) => field.key);
+    expect(keys()).toEqual(['tenantId', 'orgIdList', key, 'code']);
+    vm.previewPageDisplay({
+      version: 1,
+      query: {
+        fields: [key, 'code', 'tenantId', 'orgIdList'].map((name, order) => ({
+          key: name,
+          order,
+        })),
+      },
+    });
+    await flushPromises();
+    expect(keys()[0]).toBe(key);
+  });
+
   it('查询和导出保留相同的字符串列表，撤权后删除当前页与缓存中的旧条件', async () => {
     const key = 'containsNameOrIdList';
     const list = vi.fn().mockResolvedValue({ items: [{ id: '1', name: '甲' }], totals: 1 });

@@ -977,7 +977,59 @@ describe('页面展示设置', () => {
     }
   });
 
-  it('虚拟字段始终显示为不可排序', async () => {
+  it('虚拟字段开启排序必须从候选项选择，保存真实字段键', async () => {
+    const wrapper = mountEditor({
+      version: 1,
+      list: {
+        headers: [
+          {
+            key: 'virtual_test',
+            label: '组合展示',
+            virtual: true,
+            valueDisplay: { mode: 'script', expression: 'record.field_0' },
+          },
+        ],
+      },
+    });
+    try {
+      await wrapper.setProps({
+        sortTargets: [{ value: 'field_0', label: '字段 0' }],
+      });
+      await clickTab('展示列表');
+      fieldRow('virtual_test').click();
+      await flushPromises();
+      const panel = wrapper.findComponent(PropertyPanel);
+      expect(document.body.textContent).not.toContain('请选择真实排序字段');
+      panel.vm.$emit('patch', { sortable: true });
+      await flushPromises();
+      expect(document.body.textContent).toContain('排序字段');
+      upload();
+      await flushPromises();
+      expect(wrapper.emitted('save')).toBeUndefined();
+      panel.vm.$emit('patch', { sortField: 'field_0' });
+      await flushPromises();
+      upload();
+      await flushPromises();
+      expect(wrapper.emitted('save')?.at(-1)?.[0]).toMatchObject({
+        config: {
+          list: {
+            headers: expect.arrayContaining([
+              expect.objectContaining({
+                key: 'virtual_test',
+                sortable: true,
+                sortField: 'field_0',
+              }),
+            ]),
+          },
+        },
+      });
+    } finally {
+      wrapper.unmount();
+      document.body.innerHTML = '';
+    }
+  });
+
+  it('没有可选实体字段时虚拟列不能开启排序', async () => {
     const wrapper = mountEditor();
     try {
       await clickTab('展示列表');

@@ -442,6 +442,7 @@ export function useCrudDataAttrAccess(
   }
   return {
     listPolicyReady: () => Boolean(policies.list),
+    listSortFields: () => policies.list?.sortFields,
     supportsNameIdQuery,
     allowed,
     allowedValues,
