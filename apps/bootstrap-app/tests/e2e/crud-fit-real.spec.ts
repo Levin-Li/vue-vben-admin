@@ -25,6 +25,30 @@ test('角色管理默认自动查询，分页卡片按内容收缩并只滚动�
   const rows = card.locator('.ant-table-row');
   const pager = card.locator('.ant-pagination');
   await expect(rows.first()).toBeVisible();
+  const checkTop = async () => {
+    await expect
+      .poll(() =>
+        card.evaluate((section) => {
+          const host = section.closest('.vben-crud-page')!.parentElement!;
+          const top = host.getBoundingClientRect().top;
+          const rect = section.getBoundingClientRect();
+          const toolbar = section.querySelector('.vben-crud-list-toolbar')!;
+          return {
+            offset: host.scrollTop,
+            cardOffset: section.scrollTop,
+            cardVisible: rect.top >= top - 1,
+            toolsVisible:
+              toolbar.getBoundingClientRect().top >= Math.max(top, rect.top),
+          };
+        }),
+      )
+      .toEqual({
+        offset: 0,
+        cardOffset: 0,
+        cardVisible: true,
+        toolsVisible: true,
+      });
+  };
   const dimensions = () =>
     card.evaluate((c) => {
       const box = (s: string) => c.querySelector(s)!.getBoundingClientRect();
@@ -58,9 +82,16 @@ test('角色管理默认自动查询，分页卡片按内容收缩并只滚动�
       .poll(async () => Math.abs((await dimensions()).gap))
       .toBeLessThanOrEqual(2);
   await compact();
+  await checkTop();
   await pager.locator('.ant-pagination-item-2').click();
   await expect(rows).toHaveCount(2);
   await compact();
+  await checkTop();
+  // 模拟翻页或焦点定位尝试把内容层向上滚动 22px。
+  await card.evaluate((section) => {
+    section.closest('.vben-crud-page')!.parentElement!.scrollTop = 22;
+  });
+  await checkTop();
   expect((await dimensions()).bottom).toBeLessThan(
     (await dimensions()).limit - 100,
   );
@@ -71,6 +102,15 @@ test('角色管理默认自动查询，分页卡片按内容收缩并只滚动�
     .poll(async () => (await dimensions()).overflow)
     .toBeGreaterThan(50);
   await compact();
+  await checkTop();
+  const expand = page.getByRole('button', { name: '展开', exact: true });
+  await expand.click();
+  const collapse = page.getByRole('button', { name: '收起', exact: true });
+  await expect(collapse).toBeVisible();
+  await checkTop();
+  await collapse.click();
+  await expect(expand).toBeVisible();
+  await checkTop();
   const body = card.locator('.ant-table-body');
   await expect(card.locator('.crud-list-frame')).toHaveAttribute(
     'aria-busy',
@@ -90,10 +130,12 @@ test('角色管理默认自动查询，分页卡片按内容收缩并只滚动�
   await page.setViewportSize({ width: 1600, height: 1100 });
   await expect.poll(async () => (await dimensions()).overflow).toBe(0);
   await compact();
+  await checkTop();
   const code = card.getByPlaceholder('请输入角色编码');
   await code.fill('R_CUSTOMER_STAFF');
   await expect(rows).toHaveCount(1);
   await compact();
+  await checkTop();
   await code.fill('NO_SUCH_ROLE_000');
   await expect(rows).toHaveCount(0);
   await expect(card.locator('.ant-table-placeholder')).toBeVisible();
@@ -109,6 +151,7 @@ test('角色管理默认自动查询，分页卡片按内容收缩并只滚动�
     .click();
   await expect(rows).toHaveCount(10);
   await compact();
+  await checkTop();
   await card.locator('.crud-query-reset').click();
   await expect(rows).toHaveCount(10);
   await expect(card.locator('.crud-list-frame')).toHaveAttribute(

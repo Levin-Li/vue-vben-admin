@@ -852,7 +852,8 @@ const pageContentClass = computed(() =>
     '!bg-transparent min-w-0 !p-0',
     listHeightPolicy.value.pageScrollable
       ? '!overflow-x-hidden !overflow-y-auto'
-      : '!overflow-hidden',
+      // hidden 仍允许焦点定位滚动外层，翻页后会裁掉查询栏。
+      : '!overflow-clip',
   ].join(' '),
 );
 
@@ -10804,7 +10805,7 @@ watch(
       </Teleport>
       <div
         ref="listSectionRef"
-        class="vben-crud-section vben-crud-list-section flex min-h-0 flex-1 flex-col overflow-hidden"
+        class="vben-crud-section vben-crud-list-section flex min-h-0 flex-1 flex-col overflow-clip"
         :class="{
           'vben-crud-section--fullscreen': tableFullscreen,
           'vben-crud-list-section--fit': fitPagedList,

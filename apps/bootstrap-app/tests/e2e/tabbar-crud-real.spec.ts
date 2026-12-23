@@ -28,8 +28,10 @@ test('真实登录后切换单页布局，检查表格和详情抽屉', async ({
   const main = page.locator('main');
   await expect(main.locator('h1')).toBeVisible();
   await expect(main.getByText('全部租户', { exact: true })).toBeVisible();
-  if (!(await button('详情').first().isVisible()))
-    await button('查 询').click();
+  if (!(await button('详情').first().isVisible())) {
+    const query = button('查 询');
+    await (await query.isVisible() ? query : button('刷新')).click();
+  }
   await expect(button('详情').first()).toBeVisible();
   for (const scale of [1, 1.25, 1.5, 2, 3.5, 4]) {
     await page.setViewportSize({ width: 1920 * scale, height: 1080 * scale });
@@ -50,6 +52,10 @@ test('真实登录后切换单页布局，检查表格和详情抽屉', async ({
     await expect(
       main.locator('.vben-crud-list-toolbar .vben-crud-search-section'),
     ).toBeVisible();
+    await expect(button('页面展示设置')).toBeInViewport({ ratio: 1 });
+    await expect(main.getByText('全部租户', { exact: true })).toBeInViewport({
+      ratio: 1,
+    });
     await button('更多操作').first().hover();
     await expect(page.locator('.crud-more-popover:visible')).toBeVisible();
     await toggle.hover();
