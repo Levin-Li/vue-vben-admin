@@ -22,6 +22,7 @@ import {
   TreeSelect,
 } from 'ant-design-vue';
 
+import { rememberMenuCopy } from '@levin/admin-framework/framework-commons/shared/menu-copy';
 import { menuService } from '../../api/menu-service';
 import FixedQueryEditor from './fixed-query-editor.vue';
 import MenuIconPicker from './menu-icon-picker.vue';
@@ -149,6 +150,8 @@ function resetForm(record: MenuRecord) {
     icon: record.icon || '',
     id: record.id,
     label: record.label || '',
+    pageTitle:record.pageTitle ?? null,
+    pageDescription:record.pageDescription ?? null,
     moduleId: record.moduleId || '',
     name: record.name || '',
     optimisticLock: record.optimisticLock,
@@ -195,6 +198,10 @@ function buildPayload() {
     enable: formState.enable ?? true,
     icon: formState.icon || '',
     label: formState.label || '',
+    ...(isSuperAdmin.value ? {
+      pageTitle:formState.pageTitle?.trim()??null,
+      pageDescription:formState.pageDescription?.trim()??null,
+    } : {}),
     moduleId: formState.moduleId || '',
     name: String(formState.name || '').trim(),
     orderCode: formState.orderCode ?? 100,
@@ -235,6 +242,7 @@ function buildPayload() {
       'enable',
       'icon',
       'label',
+      ...(isSuperAdmin.value ? ['pageTitle','pageDescription'] : []),
       'moduleId',
       'name',
       'orderCode',
@@ -288,6 +296,7 @@ async function submit() {
     }
     if (isEdit.value) {
       await menuService.update(buildPayload());
+      if(formState.id) rememberMenuCopy(formState.id,formState);
       await clearMenuCacheSilently();
       message.success('菜单更新成功');
     } else {
@@ -347,6 +356,14 @@ function filterTreeNode(input: string, node: Record<string, any>) {
         </Form.Item>
         <Form.Item label="菜单标签">
           <Input v-model:value="formState.label" placeholder="请输入菜单标签" />
+        </Form.Item>
+        <Form.Item v-if="isSuperAdmin" label="页面标题">
+          <Input :value="formState.pageTitle ?? (formState.label || formState.name)" @update:value="formState.pageTitle=$event" :maxlength="128" placeholder="清空后隐藏" />
+          <Button type="link" size="small" :disabled="formState.pageTitle==null" @click="formState.pageTitle=null">恢复默认标题</Button>
+        </Form.Item>
+        <Form.Item v-if="isSuperAdmin" label="页面描述">
+          <Input.TextArea :value="formState.pageDescription ?? formState.remark" @update:value="formState.pageDescription=$event" :maxlength="500" :rows="3" placeholder="默认使用备注，清空后隐藏" />
+          <Button type="link" size="small" :disabled="formState.pageDescription==null" @click="formState.pageDescription=null">恢复默认描述</Button>
         </Form.Item>
         <Form.Item label="页面类型" required>
           <Select

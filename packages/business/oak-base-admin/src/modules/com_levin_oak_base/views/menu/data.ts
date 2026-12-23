@@ -42,6 +42,7 @@ function resolveBooleanLabel(value?: boolean) {
 export function useColumns(
   tablePx: (value: number) => number = (value) => value,
   pinColumns = true,
+  actionWidth = 220,
 ): VxeTableGridOptions<MenuRecord>['columns'] {
   return [
     {
@@ -138,8 +139,7 @@ export function useColumns(
       showOverflow: false,
       slots: { default: 'operation' },
       title: '操作',
-      // 六个操作、计数徽标及单元格留白需在固定列内完整显示。
-      width: tablePx(440),
+      width: tablePx(actionWidth),
     },
   ];
 }

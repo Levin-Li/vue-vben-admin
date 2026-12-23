@@ -40,6 +40,10 @@ function updateConfig(patch: Partial<CrudPageDisplayListConfig>) {
   <!-- 专属设置融入主抽屉工具区，避免重复外框和外围间距。 -->
   <section class="contents">
     <Form layout="inline" :style="{ display: 'contents' }">
+      <Form.Item label="点击行打开详情" class="mb-0">
+        <Switch aria-label="点击行打开详情" :checked="config.clickRowDetail !== false"
+          @update:checked="value=>updateConfig({clickRowDetail:value===true})" />
+      </Form.Item>
       <Popover placement="bottomLeft" title="展示字段清单" trigger="hover">
         <template #content>
           <div class="flex max-w-80 flex-wrap gap-2">

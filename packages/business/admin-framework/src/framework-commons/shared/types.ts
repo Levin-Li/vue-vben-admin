@@ -390,6 +390,9 @@ export interface CrudPageDisplayConfig {
   detail?: CrudPageDisplayDetailViewConfig;
   edit?: CrudPageDisplayEditViewConfig;
   list?: {
+    clickRowDetail?: boolean;
+    actionDisplay?: 'auto' | 'fixed';
+    visibleActionCount?: number;
     actions?: CrudPageDisplayActionConfig[];
     defaultMaxColumnWidth?: number;
     defaultMinColumnWidth?: number;

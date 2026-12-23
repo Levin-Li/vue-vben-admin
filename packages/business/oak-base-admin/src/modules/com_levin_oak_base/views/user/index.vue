@@ -474,7 +474,8 @@ watch(dialogOpen, (open) => {
         :multiple="false"
         value-mode="record"
         :load-org-tree="() => loadAuthorizedOrganizations(searchState)"
-        placeholder="当前默认组织，可选择一个已授权组织"
+        all-label="全部组织"
+        placeholder="全部组织"
         class="w-full"
         @update:selected-records="
           !disabled && changeOrganization($event, searchState)

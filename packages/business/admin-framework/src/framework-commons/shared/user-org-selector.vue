@@ -1260,6 +1260,7 @@ function handleInlineExpand(keys: Array<number | string>) {
     :loading="loading"
     :multiple="effectiveMultiple"
     :dropdown-match-select-width="false"
+    :data-query-all="allLabel ? true : undefined"
     :placeholder="placeholder"
     :popup-class-name="`user-org-selector__dropdown ${dropdownClass}`"
     :show-search="showSearch"
@@ -1432,5 +1433,12 @@ function handleInlineExpand(keys: Array<number | string>) {
 
 .user-org-selector__dropdown .ant-select-tree-node-content-wrapper {
   white-space: nowrap;
+}
+</style>
+
+<style scoped>
+:deep([data-query-all]:not(.ant-select-disabled) .ant-select-selection-placeholder) {
+  color: hsl(var(--foreground));
+  opacity: 1;
 }
 </style>

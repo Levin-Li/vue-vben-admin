@@ -16,6 +16,8 @@ export interface BackendMenuInfo {
   icon?: null | string;
   id?: string;
   label?: null | string;
+  pageTitle?: null | string;
+  pageDescription?: null | string;
   name?: string;
   opButtonList?: any[] | null;
   orderCode?: number;
@@ -159,6 +161,8 @@ function toMeta(
     icon: resolveBackendMenuIcon(item, normalizedPath, DEFAULT_LEAF_MENU_ICON),
     hideInMenu: item.hidden === true,
     menuActionType: normalizeActionType(item.actionType),
+    pageMenuId: item.id,
+    pageCopy: {name:item.name, label:item.label, remark:item.remark, pageTitle:item.pageTitle,pageDescription:item.pageDescription},
     pageDescription: item.remark || '',
     pageName: item.name || '',
     pageOperations: item.opButtonList || [],
@@ -338,6 +342,8 @@ function convertLeafRoute(
         menuActionType: actionType,
         menuPageType: pageType,
         order: item.orderCode,
+        pageMenuId: item.id,
+        pageCopy: {name:item.name, label:item.label, remark:item.remark, pageTitle:item.pageTitle,pageDescription:item.pageDescription},
         pageDescription: item.remark || mapping.description,
         pageName: item.name || mapping.name,
         pageOperations: item.opButtonList || mapping.operations || [],

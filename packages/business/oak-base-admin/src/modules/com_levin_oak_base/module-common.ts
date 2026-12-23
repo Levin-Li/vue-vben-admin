@@ -13,6 +13,8 @@ import {
   registerAdminAgentModelTransport,
   registerAdminAgentSkills,
 } from '@levin/admin-framework';
+import type {MenuCopyEditor} from '@levin/admin-framework/framework-commons/shared/menu-copy';
+import {menuService} from './api/menu-service';
 import { registerCrudHelpAction } from '@levin/admin-framework/framework-commons/shared/crud-help-action';
 import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
 import { registerProfileArrangements } from '@levin/admin-framework/framework-commons/shared/profile-arrangements';
@@ -68,6 +70,11 @@ export function createOakBaseAdminModuleWithContract(
     queryConfigLoaders: oakBaseQueryConfigLoaders,
     routes,
     setup: (context) => {
+      context.app?.provide('levin:menu-copy',{
+        permissions:[...buildApiMethodPermissions(menuService,'retrieve'),...buildApiMethodPermissions(menuService,'update')],
+        read:(id)=>menuService.retrieve({id}) as ReturnType<MenuCopyEditor['read']>,
+        write:(id,copy,optimisticLock)=>menuService.update({id,...copy,optimisticLock,autoForceUpdateField:false,forceUpdateFields:['pageTitle','pageDescription']}),
+      } satisfies MenuCopyEditor);
       registerProfileArrangements(
         defineAsyncComponent(
           () => import('./views/user/approval-arrangements.vue'),

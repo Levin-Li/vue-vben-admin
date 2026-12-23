@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { SelectOption } from '@vben/runtime/types';
 
-import { computed } from 'vue';
+import type { TabMode } from '../../../../basic/page-mode';
+import { computed, inject } from 'vue';
 
 import { $t } from '@vben/runtime/locales';
 
@@ -16,7 +17,9 @@ defineOptions({
 
 defineProps<{ disabled?: boolean }>();
 
-const tabbarEnable = defineModel<boolean>('tabbarEnable');
+const originalEnable = defineModel<boolean>('tabbarEnable');
+const mode=inject<TabMode|null>('levin:tab-mode',null);
+const tabbarEnable=computed({get:()=>mode?.visible.value ?? originalEnable.value,set:(v)=>{if(mode)mode.change(!!v);else originalEnable.value=v}});
 const tabbarHeight = defineModel<number>('tabbarHeight');
 const tabbarMarginTop = defineModel<number>('tabbarMarginTop');
 const tabbarMarginRight = defineModel<number>('tabbarMarginRight');

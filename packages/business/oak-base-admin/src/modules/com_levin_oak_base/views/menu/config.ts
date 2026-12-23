@@ -47,6 +47,8 @@ export const menuPageCrudConfig: CrudPageConfig = {
   description: '菜单默认按当前租户可见数据维护，权限字段支持按行输入。',
   // 单独声明详情字段，保留表格、查询和提交配置。
   detailExtraFields: [
+    { key: 'pageTitle', label: '页面标题' },
+    { key: 'pageDescription', label: '页面描述' },
     {
       visibleForPlatformUser: true,
       key: 'tenantName',

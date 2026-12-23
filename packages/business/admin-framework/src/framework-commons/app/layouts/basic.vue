@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import MenuPageHeading from "../../shared/menu-page-heading.vue";
+import { menuCopyChanges } from "../../shared/menu-copy";
 import { defineAdminAsyncComponent as defineAsyncComponent } from '../../shared/async-component';
 import { localBusinessPages } from '../ai-agent/business-discovery';
 import { getEnabledFrontendModules } from '../options';
@@ -126,7 +128,11 @@ const messagePriorityLabelMap: Record<string, string> = {
   VeryVeryUrgent: '非常非常紧急',
 };
 
+const pageActions=ref<HTMLElement>();
+provide('levin:page-actions',pageActions);
 const userStore = useUserStore();
+menuCopyChanges.clear();
+watch(()=>userStore.userInfo?.id,()=>menuCopyChanges.clear());
 provide('vben:globalSearchMatcher', matchesPinyinFuzzySearch);
 provide('vben:showGlobalSearch', computed(() => isPlatformUser(userStore.userInfo)));
 const authStore = useAuthStore();
@@ -957,6 +963,7 @@ watch(
     :style="navigationGradientStyle"
     @click-logo="handleClickLogo"
   >
+    <template #page-heading><MenuPageHeading><div ref="pageActions" class="ml-auto flex flex-wrap items-center justify-end gap-2" /></MenuPageHeading></template>
     <template #logo-text>
       {{ appName }}
     </template>

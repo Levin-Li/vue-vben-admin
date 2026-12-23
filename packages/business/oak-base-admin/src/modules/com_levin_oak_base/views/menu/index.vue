@@ -1,4 +1,12 @@
 <script lang="ts" setup>
+import {useUserStore} from '@vben/runtime/stores';
+import {isSuperAdminUser} from '@levin/admin-framework/framework-commons/shared/user-identity';
+import CrudActionStrip from '@levin/admin-framework/framework-commons/shared/crud-action-strip';
+import CrudActionSettings from '@levin/admin-framework/framework-commons/shared/crud-action-settings.vue';
+import {resolvePageDisplayContextKey} from '@levin/admin-framework/framework-commons/shared/crud-page-display';
+import {resolveUiSettingRuntimeWithScope} from '@levin/admin-framework/framework-commons/app/api/ui-setting-runtime';
+import {resolveUiSettingRecordScope} from '@levin/admin-framework/framework-commons/app/api/ui-setting-record-scope';
+import {saveUiSettingWithCandidates} from '@levin/admin-framework/framework-commons/app/api/ui-setting-candidate-save';
 import { designModalWidth } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import type { VxeTableGridOptions } from '@levin/admin-framework/framework-commons/app/adapter/vxe-table';
 import type { PermissionTreeNode } from '@levin/admin-framework/framework-commons/shared/data-permission-types';
@@ -111,7 +119,47 @@ const permissionModalTitle = computed(() =>
 );
 
 const { bindGridBox, pinColumns, tablePx } = useSyncGridSize(920);
-const menuColumns = computed(() => useColumns(tablePx, pinColumns.value));
+const userStore=useUserStore();
+const code=route.path;
+const contextKey=computed(()=>resolvePageDisplayContextKey(userStore.userInfo ?? undefined,window.location.hostname));
+const superAdmin=computed(()=>isSuperAdminUser(userStore.userInfo));
+type Policy={actionDisplay?:'fixed'|'auto';visibleActionCount?:number};
+const policy=ref<Policy>({});
+const draft=ref<Policy>({});
+const policyOpen=ref(false);
+const saving=ref(false);
+async function loadPolicy(refresh=false) {
+  const context=contextKey.value;
+  const result=await resolveUiSettingRuntimeWithScope(code,context,{refresh});
+  if(context!==contextKey.value)return;
+  const list=result.setting?.valueContent?.pageDisplay?.list;
+  policy.value={actionDisplay:list?.actionDisplay??'auto',visibleActionCount:list?.visibleActionCount??2};
+  return result;
+}
+watch(contextKey,()=>{
+  policyOpen.value=false;
+  policy.value={};
+  void loadPolicy().catch(notifyApiErrorOnce);
+},{immediate:true});
+async function savePolicy(){
+  if(!superAdmin.value || saving.value)return;
+  saving.value=true;
+  try{
+    const result=await loadPolicy(true);
+    if(!result || !policyOpen.value || !superAdmin.value)return;
+    const value=result.setting?.valueContent??{};
+    const display=value.pageDisplay??{};
+    await saveUiSettingWithCandidates({
+      code,name:'菜单管理页面展示设置',type:'PageDisplay',...resolveUiSettingRecordScope(result),
+      valueContent:{...value,pageDisplay:{...display,list:{...display.list,...draft.value}}},
+    },async()=>{throw new Error('存在多条配置，请先在界面设置中核对适用范围')});
+    await loadPolicy(true);
+    policyOpen.value=false;
+    message.success('已更新操作列');
+  }catch(error){notifyApiErrorOnce(error)}finally{saving.value=false}
+}
+const menuColumns = computed(() => useColumns(tablePx, pinColumns.value,
+  policy.value.actionDisplay==='fixed'?440:Math.min(440,80+(policy.value.visibleActionCount??2)*76)));
 
 const [Grid, gridApi] = useVbenVxeGrid({
   gridEvents: {
@@ -235,7 +283,23 @@ async function clearMenuCacheSilently() {
   }
 }
 
+// 菜单树由维护接口一次返回。VXE 会改写行的层次关系，每轮只交给它新副本。
+let filterRevision=0;
+async function filterLoadedMenus(value:string) {
+  menuNameKeyword.value=value;
+  const grid=gridApi.grid;
+  if(!grid)return;
+  const revision=++filterRevision;
+  selectedMenuRows.value=[];
+  await grid.clearCheckboxRow?.();
+  if(revision!==filterRevision)return;
+  const rows=filterMenuRows(flattenMenuRows(menuTree.value),value);
+  await grid.reloadData(rows);
+  if(revision===filterRevision && value.trim())await grid.setAllTreeExpand?.(true);
+}
+
 async function refresh() {
+  filterRevision++;
   gridApi.grid?.clearCheckboxRow?.();
   selectedMenuRows.value = [];
   await gridApi.query();
@@ -788,6 +852,9 @@ function renderIcon(row: MenuRecord) {
     auto-content-height
     content-class="!bg-transparent !p-0 min-w-0 !overflow-hidden"
   >
+    <Modal v-model:open="policyOpen" title="菜单管理 · 操作按钮" ok-text="保存" :confirm-loading="saving" @ok="savePolicy">
+      <CrudActionSettings v-model:strategy="draft.actionDisplay" v-model:count="draft.visibleActionCount"/>
+    </Modal>
     <MenuFormDrawer
       v-model:open="formOpen"
       :action-type-options="actionTypeOptions"
@@ -841,12 +908,17 @@ function renderIcon(row: MenuRecord) {
               allow-clear
               class="w-56 max-w-full"
               aria-label="菜单名称或 ID"
-              placeholder="菜单名称、拼音或 ID，可粘贴多项"
-              @update:value="refresh"
+              placeholder="名称、标题、拼音或 ID"
+              @update:value="filterLoadedMenus"
             />
           </template>
           <template #toolbar-tools>
             <Space wrap>
+              <Tooltip v-if="superAdmin" title="页面展示设置" :mouse-enter-delay="0.1">
+                <Button shape="circle" aria-label="页面展示设置" @click="draft={...policy};policyOpen=true">
+                  <IconifyIcon icon="lucide:panel-right" class="size-4"/>
+                </Button>
+              </Tooltip>
               <Button
                 v-if="canBatchDeleteMenu"
                 danger
@@ -966,7 +1038,8 @@ function renderIcon(row: MenuRecord) {
           </template>
 
           <template #operation="{ row }">
-            <div class="flex justify-end gap-1">
+            <div class="flex flex-wrap items-center justify-end gap-1">
+              <CrudActionStrip :fixed="policy.actionDisplay==='fixed'" :count="policy.visibleActionCount">
               <Button
                 v-if="canCreateMenu"
                 size="small"
@@ -1036,6 +1109,7 @@ function renderIcon(row: MenuRecord) {
               >
                 删除
               </Button>
+              </CrudActionStrip>
             </div>
           </template>
         </Grid>

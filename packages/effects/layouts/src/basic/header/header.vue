@@ -4,7 +4,8 @@ import type { PropType, VNodeChild } from 'vue';
 import { computed, defineComponent, inject, ref, useSlots, watch } from 'vue';
 
 import { useRefresh } from '@vben/runtime/hooks';
-import { RotateCw } from '@vben/runtime/icons';
+import type { TabMode } from '../page-mode';
+import { IconifyIcon, RotateCw } from '@vben/runtime/icons';
 import { $t } from '@vben/runtime/locales';
 import { useAccessStore, useUserStore } from '@vben/runtime/stores';
 
@@ -42,6 +43,7 @@ withDefaults(defineProps<Props>(), {
 });
 
 const REFERENCE_VALUE = 50;
+const tabMode=inject<TabMode | null>('levin:tab-mode',null);
 
 const accessStore = useAccessStore();
 const userStore = useUserStore();
@@ -162,6 +164,7 @@ const rightSlots = computed(() => {
     });
   }
 
+  if (tabMode) list.push({index:REFERENCE_VALUE+5,name:'tabbar-switch'});
   if (quickActionSlots.value.length > 0) {
     list.push({
       index: REFERENCE_VALUE + 10,
@@ -254,7 +257,7 @@ const leftSlots = computed(() => {
     <div
       v-if="showHeaderTopCenter || showHeaderTopRight || actionSlots.length > 0"
       ref="centerArea"
-      class="header-center mx-1 flex h-full min-w-8 items-center justify-end"
+      class="header-center ml-1 flex h-full min-w-8 items-center justify-end"
       :class="{ relative: !compactRight }"
       :style="{ flexBasis: `${required}px` }"
       data-testid="header-top-center-extensions"
@@ -336,10 +339,21 @@ const leftSlots = computed(() => {
                 <GlobalSearch
                   :enable-shortcut-key="globalSearchShortcutKey"
                   :menus="accessStore.accessMenus"
-                  class="mr-1 hidden 2xl:mr-4 2xl:block"
+                  class="mr-1 hidden 2xl:block"
                 />
               </template>
 
+              <VbenTooltip v-else-if="slot.name === 'tabbar-switch' && tabMode" :delay-duration="100">
+                <template #trigger>
+                  <VbenIconButton class="header-theme-control rounded-md" aria-label="标签栏"
+                    :aria-pressed="tabMode.visible.value"
+                    :class="{'bg-primary/10 text-primary':tabMode.visible.value}"
+                    @click="tabMode.change(!tabMode.visible.value)">
+                    <IconifyIcon class="size-4" icon="lucide:panel-top" />
+                  </VbenIconButton>
+                </template>
+                标签栏
+              </VbenTooltip>
               <template v-else-if="slot.name === 'quick-actions'">
                 <div
                   :aria-label="$t('ui.widgets.quickActions')"
@@ -492,10 +506,10 @@ const leftSlots = computed(() => {
 }
 
 .header-quick-actions {
-  @apply relative z-30 mr-1 flex size-8 shrink-0 items-start justify-end;
+  @apply relative z-30 flex size-8 shrink-0 items-start justify-end;
 
   &__list {
-    @apply absolute right-0 top-0 flex max-h-8 flex-col items-center overflow-hidden rounded-md border border-transparent bg-transparent transition-[max-height,box-shadow,background-color] duration-200;
+    @apply absolute -right-px top-0 flex max-h-8 flex-col items-center overflow-hidden rounded-md border border-transparent bg-transparent transition-[max-height,box-shadow,background-color] duration-200;
   }
 
   &__item {

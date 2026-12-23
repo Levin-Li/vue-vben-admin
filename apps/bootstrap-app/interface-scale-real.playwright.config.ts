@@ -7,6 +7,7 @@ export default defineConfig({
   testMatch: [
     'interface-scale-real.spec.ts',
     'menu-search.spec.ts',
+    'tabbar-crud-real.spec.ts',
     'preferences-geometry-real.spec.ts',
     'preferences-galaxy-real.spec.ts',
     'preferences-jade-real.spec.ts',

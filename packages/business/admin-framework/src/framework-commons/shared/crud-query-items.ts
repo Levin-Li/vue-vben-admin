@@ -175,13 +175,17 @@ export function normalizeCrudBetweenParams(
   }
 }
 
+export function allQueryLabel(label:string) {
+  return '全部' + label.trim().replace(/^(?:全部)?(?:所属|归属)(?=.)|^全部(?=.)/u,'');
+}
+
 /** 空字符串只用作查询菜单的清空入口，不进入业务选项缓存。 */
 export function queryOptions<T extends { value?: unknown }>(
   label: string,
   options: T[],
 ) {
   return [
-    { label: `全部${label}`, value: '' },
+    { label: allQueryLabel(label), value: '' },
     ...options.filter((option) => option.value !== ''),
   ];
 }

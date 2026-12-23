@@ -17,6 +17,7 @@ import {
 import { acceptHMRUpdate, defineStore } from 'pinia';
 
 interface TabbarState {
+  retainedOnly: boolean;
   /**
    * @zh_CN 当前打开的标签页列表缓存
    */
@@ -65,6 +66,15 @@ const MAX_VISIT_HISTORY = 50;
  */
 export const useTabbarStore = defineStore('core-tabbar', {
   actions: {
+    // 切换单页时固定标签也关闭，保留当前组件的缓存标识和访问状态。
+    retainCurrentTab(route: TabDefinition) {
+      const current=this.addTab(route);
+      this.tabs=isTabShown(current)?[current]:[];
+      this.retainedOnly=true;
+      this.visitHistory=createStack<string>(true, MAX_VISIT_HISTORY);
+      if(isVisitHistory() && current.key) this.visitHistory.push(current.key);
+      void this.updateCacheTabs();
+    },
     /**
      * Close tabs in bulk
      */
@@ -633,7 +643,7 @@ export const useTabbarStore = defineStore('core-tabbar', {
   persist: [
     // tabs不需要保存在localStorage
     {
-      pick: ['tabs', 'visitHistory'],
+      pick: ['tabs', 'visitHistory', 'retainedOnly'],
       storage: sessionStorage,
       serializer: {
         serialize: JSON.stringify,
@@ -655,6 +665,7 @@ export const useTabbarStore = defineStore('core-tabbar', {
     },
   ],
   state: (): TabbarState => ({
+    retainedOnly:false,
     visitHistory: createStack<string>(true, MAX_VISIT_HISTORY),
     cachedTabs: new Set(),
     dragEndIndex: 0,

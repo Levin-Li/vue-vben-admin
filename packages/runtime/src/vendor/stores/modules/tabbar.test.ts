@@ -397,3 +397,21 @@ describe('useAccessStore', () => {
     expect(store.cachedTabs).toEqual(new Set(['Dashboard', 'OrderList']));
   });
 });
+
+describe('单页模式',()=>{
+  it('移除固定首页和其他缓存，只保留当前的路径和查询参数',()=>{
+    setActivePinia(createPinia());
+    const store=useTabbarStore();
+    const tab=(name:string,affixTab=false)=>({path:'/'+name,fullPath:'/'+name+'?page=3',query:{page:'3'},name,meta:{keepAlive:true,affixTab},matched:[]} as any);
+    store.addTab(tab('Home',true));
+    store.addTab(tab('Video'));
+    store.addTab(tab('Team'));
+    store.retainCurrentTab(tab('Team'));
+    expect(store.getTabs.map(item=>item.name)).toEqual(['Team']);
+    expect(store.getTabs[0]?.query).toEqual({page:'3'});
+    expect([...store.cachedTabs]).toEqual(['Team']);
+    store.retainCurrentTab(tab('Video'));
+    expect(store.getTabs.map(item=>item.name)).toEqual(['Video']);
+    expect([...store.cachedTabs]).toEqual(['Video']);
+  });
+});

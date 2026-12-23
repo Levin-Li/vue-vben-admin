@@ -4,7 +4,7 @@ import type { RouteLocationNormalizedLoaded } from 'vue-router';
 
 import type { MenuRecordRaw } from '@vben/runtime/types';
 
-import { computed, onMounted, useSlots, watch } from 'vue';
+import { computed, onMounted, ref, useSlots, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
 import { useRefresh } from '@vben/runtime/hooks';
@@ -42,6 +42,8 @@ import {
   useExtraMenu,
   useMixedMenu,
 } from './menu';
+import {useResizeObserver} from '@vueuse/core';
+import { usePageMode } from './page-mode';
 import { LayoutTabbar } from './tabbar';
 import LocalFavorites from './menu/local-favorites.vue';
 import { resolveSidebarMenuTheme } from './menu/sidebar-menu-theme';
@@ -459,6 +461,13 @@ watch(
 );
 
 const tabbarStore = useTabbarStore();
+const showTabs=usePageMode();
+const pageViewport=ref<HTMLElement>();
+// Page 使用局部可用高度，排除标题和多行描述，不改变外层遮罩的尺寸。
+useResizeObserver(pageViewport,()=>{
+  const el=pageViewport.value;
+  if(el?.clientHeight)el.style.setProperty('--vben-content-height',el.clientHeight+'px');
+});
 
 function refreshAll() {
   tabbarStore.cachedTabs.clear();
@@ -491,10 +500,10 @@ const headerSlots = computed(() => {
     :content-compact-width="preferences.app.contentCompactWidth"
     :content-background-color="contentBackgroundColor"
     :content-padding="preferences.app.contentPadding"
-    :content-margin-bottom="preferences.app.contentMarginBottom"
-    :content-margin-left="preferences.app.contentMarginLeft"
-    :content-margin-right="preferences.app.contentMarginRight"
-    :content-margin-top="preferences.app.contentMarginTop"
+    :content-margin-bottom="showTabs ? preferences.app.contentMarginBottom : 24"
+    :content-margin-left="showTabs ? preferences.app.contentMarginLeft : 24"
+    :content-margin-right="showTabs ? preferences.app.contentMarginRight : 24"
+    :content-margin-top="showTabs ? preferences.app.contentMarginTop : 24"
     :content-radius-top-left="preferences.app.contentRadiusTopLeft"
     :content-radius-top-right="preferences.app.contentRadiusTopRight"
     :content-radius-bottom-right="preferences.app.contentRadiusBottomRight"
@@ -567,7 +576,7 @@ const headerSlots = computed(() => {
     :sidebar-border-bottom-width="preferences.sidebar.borderBottomWidth"
     :sidebar-border-left-width="preferences.sidebar.borderLeftWidth"
     :side-collapse-width="preferences.sidebar.collapseWidth"
-    :tabbar-enable="preferences.tabbar.enable"
+    :tabbar-enable="showTabs"
     :tabbar-background-color="tabbarBackgroundColor"
     :tabbar-height="preferences.tabbar.height"
     :tabbar-margin-top="preferences.tabbar.marginTop"
@@ -752,7 +761,7 @@ const headerSlots = computed(() => {
 
     <template #tabbar>
       <LayoutTabbar
-        v-if="preferences.tabbar.enable"
+        v-if="showTabs"
         :show-icon="preferences.tabbar.showIcon"
         :theme="theme"
       />
@@ -760,7 +769,10 @@ const headerSlots = computed(() => {
 
     <!-- 主体内容 -->
     <template #content>
-      <LayoutContent />
+      <div class="flex h-full min-h-0 flex-col">
+        <div v-show="!showTabs" class="shrink-0"><slot name="page-heading" /></div>
+        <div ref="pageViewport" class="min-h-0 flex-1"><LayoutContent /></div>
+      </div>
     </template>
 
     <template v-if="preferences.transition.loading" #content-overlay>

@@ -106,7 +106,7 @@ function navigateTo(
     content-class="notification-popover-content relative right-2 w-[22.5rem] p-0"
   >
     <template #trigger>
-      <div class="flex-center mr-2 h-full" @click.stop="toggle()">
+      <div class="flex-center h-full" @click.stop="toggle()">
         <VbenIconButton class="bell-button text-foreground relative">
           <span
             v-if="displayCount"

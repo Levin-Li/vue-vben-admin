@@ -7,6 +7,9 @@ import type { VNode } from 'vue';
 
 import type { UiSettingRuntimeRecord } from '../app/api/ui-setting-runtime';
 import type { NormalizedCrudAction } from './crud-action-model';
+import {createReusableTemplate} from '@vueuse/core';
+import CrudActionStrip from './crud-action-strip';
+import {mergeQuery,moveColumn,isDetailRowClick} from './crud-list-presentation';
 import CrudListLoading from './crud-list-loading.vue';
 import { useCrudActionLoading } from './crud-action-loading';
 import type { CrudCursorState } from './crud-cursor-pagination';
@@ -48,6 +51,7 @@ import {
   onMounted,
   onUnmounted,
   provide,
+  inject,
   reactive,
   readonly,
   ref,
@@ -90,6 +94,7 @@ import {
   Input,
   InputNumber,
   message,
+  Drawer,
   Modal,
   Popconfirm,
   Popover,
@@ -345,7 +350,7 @@ import {
 } from './crud-permissions';
 import { nameIdKey, nameIdValues, withNameIdQuery } from './crud-name-id';
 import CrudNameIdInput from './crud-name-id-input.vue';
-import { queryOptions, querySelection, buildCrudQueryItems, normalizeCrudBetweenParams, serializeCrudBetweenRange } from './crud-query-items';
+import { allQueryLabel, queryOptions, querySelection, buildCrudQueryItems, normalizeCrudBetweenParams, serializeCrudBetweenRange } from './crud-query-items';
 import { resolveCrudQuickFill } from './crud-quick-fill';
 import {
   buildCrudDeleteParams,
@@ -544,6 +549,16 @@ const accessStore = useAccessStore();
 const route = useRoute();
 const tabbarStore = useTabbarStore();
 const tabKey = getTabKey(route);
+const singlePage = inject('levin:single-page',ref(false));
+const standalonePage = computed(()=>singlePage.value && !props.embedded);
+const pageActions = inject('levin:page-actions',ref<HTMLElement>());
+const moveActions=computed(()=>standalonePage.value && !!pageActions.value && pageActive.value && !tableFullscreen.value);
+const queryDock=ref<HTMLElement>();
+const inlineQuery=computed(()=>canQuery.value && mergeQuery(standalonePage.value,visibleSearchFieldItems.value.length));
+const [DefineButtons,RowButtons]=createReusableTemplate<{record:GenericRecord;footer:boolean}>();
+const registerDraft=inject<((key:string,dirty:()=>boolean)=>()=>void)|null>('levin:page-draft',null);
+const unregisterDraft=registerDraft?.(tabKey,()=>modalOpen.value && currentFormSnapshot()!==initialFormSnapshot);
+if(unregisterDraft) onUnmounted(unregisterDraft);
 const routeDefaultKeepAlive =
   route.matched.length > 0
     ? route.matched[route.matched.length - 1]?.meta.keepAlive === true
@@ -647,6 +662,16 @@ const searchExpanded = ref(false);
 const selectedRowKeys = ref<Array<number | string>>([]);
 const selectedRows = ref<GenericRecord[]>([]);
 const actionResultOpen = ref(false);
+const detailSource=ref<GenericRecord>();
+const activeDetailSource=computed(()=>{
+  const source=detailSource.value;
+  if(!source || !pageActive.value || listLocked.value)return;
+  const key=recordKey.value;
+  const id=getRecordValue(source,key);
+  const rows=(visibleDataSource.value as GenericRecord[]).filter(row=>
+    row===source || (id!=null && getRecordValue(row,key)===id && row.tenantId===source.tenantId));
+  return rows.length===1 && canOperateTenantRecord(rows[0]!) ? rows[0] : undefined;
+});
 const actionResultTitle = ref('');
 // 详情初始过滤空值，用户可通过标题栏开关调整。
 const actionResultHideEmptyValues = ref(true);
@@ -731,6 +756,59 @@ const temporaryResizeBaseline = ref<null | {
   widths: number[];
 }>(null);
 const columnSettingsOpen = ref(false);
+const dragColumn=ref('');
+const overColumn=ref('');
+function stopColumnDrag(){dragColumn.value='';overColumn.value=''}
+function dropColumn(key:string){
+  if (dragColumn.value) draftOrderedTableColumnKeys.value=moveColumn(draftOrderedTableColumnKeys.value,dragColumn.value,key);
+  stopColumnDrag();
+}
+// 区分轻点和整行拖动；移动达到阈值才捕获指针，保留复选框和箭头的原生点击。
+let cancelColumnPointer: (()=>void) | undefined;
+function startColumnDrag(key:string,event:PointerEvent) {
+  if (event.button!==0 || event.isPrimary===false) return;
+  cancelColumnPointer?.();
+  const row=event.currentTarget as HTMLElement;
+  const list=row.parentElement!;
+  const pointer=event.pointerId;
+  const controller=new AbortController();
+  const options={signal:controller.signal};
+  const cancel=()=>{
+    controller.abort();
+    if(row.hasPointerCapture(pointer))row.releasePointerCapture(pointer);
+    stopColumnDrag();
+    cancelColumnPointer=undefined;
+  };
+  cancelColumnPointer=cancel;
+  function move(e:PointerEvent){
+    if(e.pointerId!==pointer)return;
+    if(!dragColumn.value){
+      if(Math.abs(e.clientY-event.clientY)<4)return;
+      dragColumn.value=key;
+      row.setPointerCapture(pointer);
+    }
+    const rect=list.getBoundingClientRect();
+    if(e.clientY<rect.top+20)list.scrollTop-=12;
+    else if(e.clientY>rect.bottom-20)list.scrollTop+=12;
+    const hit=document.elementFromPoint(e.clientX,e.clientY)?.closest<HTMLElement>('[data-column-key]');
+    overColumn.value=hit?.parentElement===list ? hit.dataset.columnKey??'' : '';
+  }
+  window.addEventListener('pointermove',move,options);
+  window.addEventListener('pointerup',e=>{
+    if(e.pointerId!==pointer)return;
+    if(dragColumn.value){
+      // 拖动结束时浏览器还会合成一次 click，不能把这一列意外勾掉。
+      const block=(ev:MouseEvent)=>{ev.preventDefault();ev.stopPropagation()};
+      list.addEventListener('click',block,{capture:true,once:true});
+      setTimeout(()=>list.removeEventListener('click',block,true),0);
+      dropColumn(overColumn.value);
+    }
+    cancel();
+  },options);
+  window.addEventListener('pointercancel',cancel,options);
+  window.addEventListener('blur',cancel,options);
+}
+onUnmounted(()=>cancelColumnPointer?.());
 // 两版编辑抽屉仅在点击后挂载，普通页面只解析实际应用的展示配置。
 const PageDisplaySettingsDrawerV2 = defineAsyncComponent(
   () => import('./page-display-settings-drawer-v2.vue'),
@@ -3123,6 +3201,7 @@ const effectiveSearchCollapsedCount = computed(() => {
 
 const showAdvancedSearchToggle = computed(
   () =>
+    !mergeQuery(standalonePage.value,searchFieldItems.value.length) &&
     queryCollapsedRows.value !== 'all' &&
     searchFieldItems.value.length > effectiveSearchCollapsedCount.value,
 );
@@ -3472,7 +3551,8 @@ let listSectionResizeObserver: null | ResizeObserver = null;
 let searchPanelResizeObserver: null | ResizeObserver = null;
 
 function updateSearchPanelWidth() {
-  const panel = searchPanelRef.value;
+  // 工具栏内按外层可用宽度算折叠列数，避免在两个容器之间反复切换。
+  const panel = standalonePage.value ? listSectionRef.value : searchPanelRef.value;
   if (!panel || !panel.clientWidth) {
     searchPanelWidth.value = viewportWidth.value;
     return;
@@ -6245,6 +6325,7 @@ async function handleRetrieve(record: GenericRecord) {
       record: response,
     };
   }
+  detailSource.value=record;
   openActionResult(
     `${getBusinessTitle(props.config.title)}详情`,
     'showForm',
@@ -7108,7 +7189,6 @@ function moveDraftTableColumn(key: string, offset: -1 | 1) {
   next[index] = target;
   next[targetIndex] = key;
   draftOrderedTableColumnKeys.value = next;
-  syncDraftTableColumnSettingsToTable();
 }
 
 function setDraftTableColumnVisible(key: string, visible: boolean) {
@@ -8281,6 +8361,14 @@ function rowLoadingScope(record: GenericRecord) {
   return JSON.stringify(['row', activeListTableName.value, String(getRecordValue(record, recordKey.value) ?? '')]);
 }
 
+function invokeRowButton(action:{busy?:boolean;run:()=>unknown},footer:boolean) {
+  if(action.busy || listLocked.value || !pageActive.value)return;
+  if(footer){
+    if(!activeDetailSource.value)return;
+    actionResultOpen.value=false;
+  }
+  return action.run();
+}
 function getDisplayRowButtons(record: GenericRecord) {
   const buttons: Array<{
     badge?: number;
@@ -8578,6 +8666,18 @@ async function updateBooleanEnableField(
   }
 }
 
+let openingRowDetail=false;
+function detailRow(record:GenericRecord){
+  const enabled=()=>pageDisplayConfig.value.list?.clickRowDetail!==false &&
+    !listLocked.value && canShowBuiltinDetail(record);
+  if(!enabled())return {};
+  return {class:'crud-row-opens-detail',onClick:async(event:MouseEvent)=>{
+    if(openingRowDetail || !enabled() || !isDetailRowClick(event))return;
+    openingRowDetail=true;
+    try{await handleRetrieve(record)}catch(error){notifyApiErrorOnce(error)}
+    finally{openingRowDetail=false}
+  }};
+}
 function canShowBuiltinDetail(record: GenericRecord) {
   return (
     canRetrieve.value &&
@@ -8908,6 +9008,7 @@ onMounted(async () => {
   if (typeof ResizeObserver !== 'undefined' && searchPanelRef.value) {
     searchPanelResizeObserver = new ResizeObserver(updateSearchPanelWidth);
     searchPanelResizeObserver.observe(searchPanelRef.value);
+    if(listSectionRef.value)searchPanelResizeObserver.observe(listSectionRef.value);
   }
 
   updateSearchPanelWidth();
@@ -9995,6 +10096,9 @@ watch(modalOpen, (open) => {
 });
 
 watch(columnSettingsOpen, (open) => {
+  cancelColumnPointer?.();
+  stopColumnDrag();
+  if(!open && columnSettingsSnapshot.value)cancelTableColumnSettings();
   if (open) {
     if (!canCustomizeTableColumnsLocally.value) {
       columnSettingsOpen.value = false;
@@ -10029,7 +10133,7 @@ watch(
 );
 
 watch(
-  [searchExpanded, searchFieldItems, tableFullscreen, listHeightPolicy],
+  [standalonePage,inlineQuery,searchExpanded, searchFieldItems, tableFullscreen, listHeightPolicy],
   updateTableScrollY,
 );
 
@@ -10096,6 +10200,125 @@ watch(
 </script>
 
 <template>
+  <DefineButtons v-slot="{record,footer}">
+    <CrudActionStrip v-if="record" :fixed="footer || pageDisplayConfig.list?.actionDisplay === 'fixed'" :count="pageDisplayConfig.list?.visibleActionCount">
+                <template
+                  v-for="action in getDisplayRowButtons(record).filter(item=>!footer||item.key!==CRUD_ROW_ACTION_DETAIL_KEY)"
+                  :key="action.key"
+                >
+                  <Popconfirm
+                    v-if="action.confirm?.enabled"
+                    :disabled="action.busy"
+                    :description="action.confirm.text"
+                    :title="action.confirm.title"
+                    @confirm="invokeRowButton(action,footer)"
+                  >
+                    <Button
+                      class="vben-crud-configured-action"
+                      :disabled="action.busy"
+                      :aria-busy="action.active"
+                      :class="{ 'crud-action-progress': action.active }"
+                      :style="
+                        resolveActionButtonStyle(
+                          getActionDisplayConfig(action.key),
+                        'rem',
+                        )
+                      "
+                      :danger="action.danger"
+                      :size="footer?'middle':'small'"
+                      data-confirm
+                      :type="footer?'default':'link'"
+                    >
+                      <span class="vben-crud-action-label">{{
+                        getPageDisplayActionLabel(
+                          action.key,
+                          action.label,
+                          record,
+                        )
+                      }}</span>
+                      <sup
+                        v-if="action.badge"
+                        class="vben-crud-row-action-badge"
+                        >{{ action.badge }}</sup
+                      >
+                      <span
+                        v-if="action.badges?.length"
+                        class="vben-crud-row-action-badges"
+                      >
+                        <sup
+                          v-for="badge in action.badges"
+                          :key="badge.label"
+                          :aria-label="`${badge.label} ${badge.count}`"
+                          :class="`vben-crud-row-action-badge--${badge.tone}`"
+                          :title="`${badge.label}：${badge.count}`"
+                          v-text="badge.count"
+                        ></sup>
+                      </span>
+                    </Button>
+                  </Popconfirm>
+                  <Button
+                    v-else
+                    class="vben-crud-configured-action"
+                    :disabled="action.busy"
+                    :aria-busy="action.active"
+                    :class="{ 'crud-action-progress': action.active }"
+                    :style="
+                      resolveActionButtonStyle(
+                        getActionDisplayConfig(action.key),
+                        'rem',
+                      )
+                    "
+                    :danger="action.danger"
+                    :size="footer?'middle':'small'"
+                    :type="footer?(action.key===CRUD_ROW_ACTION_EDIT_KEY?'primary':'default'):'link'"
+                    @click="invokeRowButton(action,footer)"
+                  >
+                    <span class="vben-crud-action-label">{{
+                      getPageDisplayActionLabel(
+                        action.key,
+                        action.label,
+                        record,
+                      )
+                    }}</span>
+                    <sup
+                      v-if="action.badge"
+                      class="vben-crud-row-action-badge"
+                      >{{ action.badge }}</sup
+                    >
+                    <span
+                      v-if="action.badges?.length"
+                      class="vben-crud-row-action-badges"
+                    >
+                      <sup
+                        v-for="badge in action.badges"
+                        :key="badge.label"
+                        :aria-label="`${badge.label} ${badge.count}`"
+                        :class="`vben-crud-row-action-badge--${badge.tone}`"
+                        :title="`${badge.label}：${badge.count}`"
+                        v-text="badge.count"
+                      ></sup>
+                    </span>
+                  </Button>
+                </template>
+                <Button
+                  v-for="field in getRowJsonSchemaFields(record)"
+                  :key="field.key"
+                  size="small"
+                  type="link"
+                  @click="()=>{if(footer)actionResultOpen=false;handleJsonFieldEdit(record,field)}"
+                >
+                  编辑{{ field.label }}
+                </Button>
+                <slot
+                  v-if="canOperateTenantRecord(record)"
+                  name="row-actions"
+                  :can-create="showCreateButton"
+                  :open-create="handleCreate"
+                  :record="record"
+                  :reload="loadList"
+                ></slot>
+    </CrudActionStrip>
+  </DefineButtons>
   <Page
     :auto-content-height="!embedded"
     :class="embedded ? '!min-h-0 flex-1' : undefined"
@@ -10105,12 +10328,13 @@ watch(
       ref="crudPageRef"
       class="vben-crud-page relative flex h-full flex-col gap-1.5"
       :class="{
+        'vben-crud-page--single':standalonePage,
         'vben-crud-page--all-page-rows': listHeightPolicy.showAllPageRows,
         'vben-crud-page--roomy': effectiveFontSize > 16 && !preferences.app?.compact,
       }"
     >
       <h1
-        v-if="!embedded && preferences.theme.systemPreset === 'clear-blue' && config.title"
+        v-if="!standalonePage && !embedded && preferences.theme.systemPreset === 'clear-blue' && config.title"
         class="jade-page-title"
       >
         {{ route.meta.title || config.title }}
@@ -10168,13 +10392,15 @@ watch(
         </Tabs>
       </div>
 
+      <Teleport :to="queryDock || 'body'" :disabled="!inlineQuery || !queryDock">
       <div
         v-if="canQuery && searchFieldItems.length > 0"
         ref="searchPanelRef"
-        class="vben-crud-section vben-crud-search-section"
+        class="vben-crud-search-section"
+        :class="inlineQuery ? 'crud-inline-query' : 'vben-crud-section'"
       >
         <Form class="vben-crud-search-form" :colon="false">
-          <div class="grid gap-x-4 gap-y-4" :style="searchGridStyle">
+          <div class="grid gap-x-4 gap-y-4" :class="{'crud-inline-fields':inlineQuery}" :style="inlineQuery?undefined:searchGridStyle">
             <Form.Item
               v-for="item in visibleSearchFieldItems"
               :key="item.key"
@@ -10282,7 +10508,8 @@ watch(
                 :loading="optionLoadingState[item.field.key]"
                 :options="searchOptions(item.field)"
                 :aria-label="searchFieldName(item)"
-                :placeholder="`全部${item.field.label}`"
+                data-query-all="true"
+                :placeholder="allQueryLabel(item.field.label)"
                 class="w-full"
                 show-search
                 @dropdown-visible-change="
@@ -10295,7 +10522,7 @@ watch(
                 "
               />
               <UserOrgSelector
-                :all-label="`全部${item.field.label}`"
+                :all-label="allQueryLabel(item.field.label)"
                 v-else-if="
                   item.field.type === 'org-tree-select' ||
                   item.field.type === 'user-tree-select'
@@ -10344,7 +10571,8 @@ watch(
                 "
                 :user-api-module-base="config.apiModuleBase ?? ''"
                 :aria-label="searchFieldName(item)"
-                :placeholder="`全部${item.field.label}`"
+                data-query-all="true"
+                :placeholder="allQueryLabel(item.field.label)"
                 :selectable-types="[
                   item.field.type === 'user-tree-select' ? 'user' : 'org',
                 ]"
@@ -10369,7 +10597,8 @@ watch(
                 :allow-clear="true"
                 :options="searchOptions(item.field)"
                 :aria-label="searchFieldName(item)"
-                :placeholder="`全部${item.field.label}`"
+                data-query-all="true"
+                :placeholder="allQueryLabel(item.field.label)"
                 :filter-option="
                   isRemoteSearchField(item.field)
                     ? false
@@ -10401,7 +10630,8 @@ watch(
                 :mode="item.field.multiple ? 'multiple' : undefined"
                 :options="searchOptions(item.field)"
                 :aria-label="searchFieldName(item)"
-                :placeholder="`全部${item.field.label}`"
+                data-query-all="true"
+                :placeholder="allQueryLabel(item.field.label)"
                 :filter-option="
                   isRemoteSearchField(item.field)
                     ? false
@@ -10431,7 +10661,8 @@ watch(
                 :allow-clear="true"
                 :options="searchOptions(item.field)"
                 :aria-label="searchFieldName(item)"
-                :placeholder="`全部${item.field.label}`"
+                data-query-all="true"
+                :placeholder="allQueryLabel(item.field.label)"
                 class="w-full"
               />
               <DatePicker
@@ -10529,14 +10760,18 @@ watch(
                   查询
                 </Button>
                 <Button
-                  v-if="!singleTextQueryAutoSearchEnabled"
+                  v-if="inlineQuery || !singleTextQueryAutoSearchEnabled"
+                  class="crud-query-reset"
+                  :type="inlineQuery?'text':'default'"
                   @click="resetSearch"
                 >
                   重置
                 </Button>
+                <Tooltip v-if="showAdvancedSearchToggle" :title="searchExpanded ? '收起' : '展开'" :mouse-enter-delay="0.1">
                 <Button
-                  v-if="showAdvancedSearchToggle"
                   type="link"
+                  class="crud-query-toggle"
+                  :aria-label="searchExpanded ? '收起' : '展开'"
                   :aria-expanded="searchExpanded"
                   @click="toggleSearchExpanded"
                 >
@@ -10547,14 +10782,15 @@ watch(
                       aria-hidden="true"
                     />
                   </template>
-                  {{ searchExpanded ? '收起' : '展开' }}
                 </Button>
+                </Tooltip>
               </div>
             </div>
           </div>
         </Form>
       </div>
 
+      </Teleport>
       <div
         ref="listSectionRef"
         class="vben-crud-section vben-crud-list-section flex min-h-0 flex-1 flex-col overflow-hidden"
@@ -10563,6 +10799,8 @@ watch(
         <div
           class="vben-crud-list-toolbar mb-3 flex flex-wrap items-center gap-2"
         >
+          <div v-show="inlineQuery" ref="queryDock" class="crud-query-dock"></div>
+          <Teleport :to="pageActions || 'body'" :disabled="!moveActions">
           <div class="flex flex-wrap items-center gap-2">
             <Tooltip
               v-if="crudHelpAction && hasPermission(crudHelpAction.permissions)"
@@ -10589,6 +10827,10 @@ watch(
             >
               <span class="crud-help-progress__bar"></span>
             </div>
+            <template v-if="moveActions">
+              <Button v-if="canExportPage" :disabled="exportableFields.length===0 || exportLimitChecking" :loading="exportLimitChecking" @click="openExportModal"><IconifyIcon icon="lucide:download" /> 导出</Button>
+              <Button v-if="canImport && isListOperationVisible('tool:import')" type="primary" @click="openImportModal"><IconifyIcon icon="lucide:upload" /> 批量导入</Button>
+            </template>
             <slot
               name="toolbar-before-create"
               :is-list-operation-visible="isListOperationVisible"
@@ -10599,11 +10841,11 @@ watch(
             ></slot>
             <Button
               v-if="showCreateButton"
-              type="primary"
+              :type="moveActions && canImport && isListOperationVisible('tool:import') ? 'default' : 'primary'"
               @click="handleCreate"
             >
               <Plus class="size-4" />
-              新增
+              {{ moveActions ? '新增'+getBusinessTitle(config.title) : '新增' }}
             </Button>
             <slot
               name="toolbar-extra"
@@ -10645,10 +10887,11 @@ watch(
             </template>
           </div>
 
+          </Teleport>
           <Space class="ml-auto">
-            <Tooltip
+            <Tooltip :mouse-enter-delay="0.1"
               v-if="
-                canExportPage
+                !moveActions && canExportPage
               "
               title="导出"
             >
@@ -10666,7 +10909,7 @@ watch(
               </Button>
             </Tooltip>
 
-            <Tooltip title="导入">
+            <Tooltip :mouse-enter-delay="0.1" v-if="!moveActions" title="导入">
               <Button
                 v-if="canImport && isListOperationVisible('tool:import')"
                 aria-label="导入"
@@ -10678,7 +10921,7 @@ watch(
               </Button>
             </Tooltip>
 
-            <Tooltip title="刷新">
+            <Tooltip :mouse-enter-delay="0.1" title="刷新">
               <Button
                 v-if="isListOperationVisible('tool:refresh')"
                 aria-label="刷新"
@@ -10693,7 +10936,7 @@ watch(
               </Button>
             </Tooltip>
 
-            <Tooltip
+            <Tooltip :mouse-enter-delay="0.1"
               v-if="
                 canManagePageDisplaySettings &&
                 (previewRem || isListOperationVisible('settings:display-v2'))
@@ -10712,7 +10955,7 @@ watch(
               </Button>
             </Tooltip>
 
-            <Tooltip :title="tableFullscreen ? '退出全屏' : '全屏'">
+            <Tooltip :mouse-enter-delay="0.1" :title="tableFullscreen ? '退出全屏' : '全屏'">
               <Button
                 v-if="isListOperationVisible('tool:fullscreen')"
                 :aria-label="tableFullscreen ? '退出全屏' : '全屏'"
@@ -10753,7 +10996,7 @@ watch(
                           setAllDraftTableColumnsVisible(event.target.checked)
                       "
                     >
-                      全部
+                      全部显示
                     </Checkbox>
                   </div>
                   <div class="flex max-h-96 flex-col overflow-auto">
@@ -10761,7 +11004,14 @@ watch(
                       v-for="(field, index) in draftTableColumnFields"
                       :key="field.key"
                       class="vben-crud-column-setting-row"
+                      :data-column-key="field.key"
+                      :class="{'column-drop-target':overColumn===field.key,'column-dragging':dragColumn===field.key}"
+                      @pointerdown="startColumnDrag(field.key,$event)"
+                      @dragstart.prevent
                     >
+                      <span class="column-grip" aria-hidden="true">
+                        <IconifyIcon icon="lucide:grip-vertical" class="size-4"/>
+                      </span>
                       <Checkbox
                         :checked="isDraftTableColumnVisible(field.key)"
                         @change="
@@ -10826,14 +11076,13 @@ watch(
                   </div>
                 </div>
               </template>
-              <Button
-                aria-label="列设置"
-                class="vben-crud-table-tool-button"
-                shape="circle"
-                title="列设置"
-              >
-                <IconifyIcon class="size-4" icon="lucide:settings-2" />
-              </Button>
+              <span class="inline-flex">
+                <Tooltip :title="columnSettingsOpen ? undefined : '显示列'" :mouse-enter-delay="0.1">
+                  <Button aria-label="列设置" class="vben-crud-table-tool-button" shape="circle">
+                    <IconifyIcon class="size-4" icon="lucide:settings-2" />
+                  </Button>
+                </Tooltip>
+              </span>
             </Popover>
           </Space>
         </div>
@@ -10856,6 +11105,7 @@ watch(
                 }
           "
           :row-class-name="agentRowClass"
+          :custom-row="detailRow"
           :row-selection="rowSelection"
           :scroll="tableScroll"
           :row-key="recordKey"
@@ -10880,122 +11130,10 @@ watch(
             <template v-else-if="column.key === '__actions'">
               <div
                 class="flex flex-wrap items-center gap-1"
+                data-no-row-detail
                 :class="{ 'vben-crud-large-actions': actionFontSize > 14 }"
               >
-                <template
-                  v-for="action in getDisplayRowButtons(record)"
-                  :key="action.key"
-                >
-                  <Popconfirm
-                    v-if="action.confirm?.enabled"
-                    :disabled="action.busy"
-                    :description="action.confirm.text"
-                    :title="action.confirm.title"
-                    @confirm="action.run()"
-                  >
-                    <Button
-                      class="vben-crud-configured-action"
-                      :disabled="action.busy"
-                      :aria-busy="action.active"
-                      :class="{ 'crud-action-progress': action.active }"
-                      :style="
-                        resolveActionButtonStyle(
-                          getActionDisplayConfig(action.key),
-                        'rem',
-                        )
-                      "
-                      :danger="action.danger"
-                      size="small"
-                      type="link"
-                    >
-                      <span class="vben-crud-action-label">{{
-                        getPageDisplayActionLabel(
-                          action.key,
-                          action.label,
-                          record,
-                        )
-                      }}</span>
-                      <sup
-                        v-if="action.badge"
-                        class="vben-crud-row-action-badge"
-                        >{{ action.badge }}</sup
-                      >
-                      <span
-                        v-if="action.badges?.length"
-                        class="vben-crud-row-action-badges"
-                      >
-                        <sup
-                          v-for="badge in action.badges"
-                          :key="badge.label"
-                          :aria-label="`${badge.label} ${badge.count}`"
-                          :class="`vben-crud-row-action-badge--${badge.tone}`"
-                          :title="`${badge.label}：${badge.count}`"
-                          v-text="badge.count"
-                        ></sup>
-                      </span>
-                    </Button>
-                  </Popconfirm>
-                  <Button
-                    v-else
-                    class="vben-crud-configured-action"
-                    :disabled="action.busy"
-                    :aria-busy="action.active"
-                    :class="{ 'crud-action-progress': action.active }"
-                    :style="
-                      resolveActionButtonStyle(
-                        getActionDisplayConfig(action.key),
-                        'rem',
-                      )
-                    "
-                    :danger="action.danger"
-                    size="small"
-                    type="link"
-                    @click="action.run()"
-                  >
-                    <span class="vben-crud-action-label">{{
-                      getPageDisplayActionLabel(
-                        action.key,
-                        action.label,
-                        record,
-                      )
-                    }}</span>
-                    <sup
-                      v-if="action.badge"
-                      class="vben-crud-row-action-badge"
-                      >{{ action.badge }}</sup
-                    >
-                    <span
-                      v-if="action.badges?.length"
-                      class="vben-crud-row-action-badges"
-                    >
-                      <sup
-                        v-for="badge in action.badges"
-                        :key="badge.label"
-                        :aria-label="`${badge.label} ${badge.count}`"
-                        :class="`vben-crud-row-action-badge--${badge.tone}`"
-                        :title="`${badge.label}：${badge.count}`"
-                        v-text="badge.count"
-                      ></sup>
-                    </span>
-                  </Button>
-                </template>
-                <Button
-                  v-for="field in getRowJsonSchemaFields(record)"
-                  :key="field.key"
-                  size="small"
-                  type="link"
-                  @click="handleJsonFieldEdit(record, field)"
-                >
-                  编辑{{ field.label }}
-                </Button>
-                <slot
-                  v-if="canOperateTenantRecord(record)"
-                  name="row-actions"
-                  :can-create="showCreateButton"
-                  :open-create="handleCreate"
-                  :record="record"
-                  :reload="loadList"
-                ></slot>
+                <RowButtons :record="record" :footer="false"/>
               </div>
             </template>
             <template v-else>
@@ -12228,7 +12366,24 @@ watch(
       </template>
     </Modal>
 
-    <Modal
+    <Drawer v-if="actionResultUsesRetrievePolicy && actionResultMode==='showForm'"
+      v-model:open="actionResultOpen" placement="right" :closable="false" :mask-closable="true" :keyboard="true"
+      :width="detailModalConfig?.modalMaxWidth ? detailWidth : 'min(100vw, max(35rem, 58vw))'"
+      :body-style="{overflowY:'auto',...(detailModalWrapClass ? modalGradientBackground : {})}"
+      class="crud-detail-drawer"
+    >
+      <template #title><div class="flex flex-wrap items-center justify-between gap-2">
+        <span>{{ actionResultTitle }}</span>
+        <Checkbox v-if="actionResultEntries.length>10" v-model:checked="actionResultHideEmptyValues">不展示空值</Checkbox>
+      </div></template>
+      <DetailDisplayPanel :entries="actionResultEntries" v-model:hide-empty-values="actionResultHideEmptyValues"/>
+      <template #footer>
+        <div class="flex flex-wrap items-center justify-end gap-2">
+          <RowButtons v-if="activeDetailSource" :record="activeDetailSource" :footer="true"/>
+        </div>
+      </template>
+    </Drawer>
+    <Modal v-else
       v-model:open="actionResultOpen"
       :body-style="detailModalBodyStyle"
       :class="detailModalWrapClass"
@@ -12385,6 +12540,12 @@ watch(
 </template>
 
 <style>
+.vben-crud-table .crud-row-opens-detail{cursor:pointer}
+.crud-detail-drawer .detail-grid {grid-template-columns:minmax(0,1fr)}
+.crud-detail-drawer .ant-drawer-footer{padding:1rem 1.25rem}
+.crud-detail-drawer .ant-drawer-title{margin-inline-end:1rem}
+.crud-more-popover .ant-btn {text-align:start;width:100%}
+
 /* 标题和操作区按真实高度占位，只有正文分配剩余高度并滚动。 */
 .crud-content-shell .ant-modal { padding-bottom:0; }
 html .ant-modal-wrap.crud-content-shell .ant-modal-content {
@@ -12727,6 +12888,17 @@ html .ant-modal-wrap.crud-content-shell .ant-modal-body { flex:1 1 auto; min-hei
   transition: transform 150ms ease;
 }
 
+.vben-crud-search-actions .crud-query-toggle.ant-btn {margin-inline-start:-.5rem}
+.crud-inline-fields .crud-query-reset.ant-btn {padding-inline:.25rem}
+.crud-query-toggle.ant-btn {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:2rem;
+  height:2rem;
+  padding:0;
+}
+.crud-query-toggle .vben-crud-toggle-icon{margin:0}
 .vben-crud-toggle-icon.is-expanded {
   transform: rotate(180deg);
 }
@@ -12747,6 +12919,11 @@ html .ant-modal-wrap.crud-content-shell .ant-modal-body { flex:1 1 auto; min-hei
   min-height: 2rem;
 }
 
+.vben-crud-search-form :deep([data-query-all]:not(.ant-select-disabled) .ant-select-selection-placeholder),
+.vben-crud-search-form :deep([data-query-all]:not(.ant-select-disabled) input:not(:disabled)::placeholder) {
+  color: hsl(var(--foreground));
+  opacity: 1;
+}
 .vben-crud-search-form :deep(.ant-form-item-row) {
   flex-wrap: nowrap;
 }
@@ -12859,7 +13036,18 @@ html .ant-modal-wrap.crud-content-shell .ant-modal-body { flex:1 1 auto; min-hei
   margin-bottom: 0;
 }
 
+ .column-grip {cursor:grab;touch-action:none;color:hsl(var(--muted-foreground));padding:.2rem}
+.vben-crud-column-setting-row.column-dragging {opacity:.55}
+.vben-crud-column-setting-row.column-drop-target {box-shadow:inset 0 -0.125rem hsl(var(--primary));background:hsl(var(--primary)/8%)}
+.vben-crud-page--single .vben-crud-section{border-radius:.875rem;padding:1.25rem}
+.crud-query-dock {flex:1 1 20rem;min-width:0}
+.crud-inline-fields {display:flex;flex-wrap:wrap;align-items:center;gap:.625rem}
+.crud-inline-fields > :deep(.ant-form-item){flex:1 1 10rem;max-width:18rem;margin-bottom:0}
+.crud-inline-fields .vben-crud-search-actions{margin-inline-start:0}
 .vben-crud-column-setting-row {
+  touch-action:none;
+  user-select:none;
+  cursor:grab;
   display: flex;
   gap: 0.5rem;
   align-items: center;

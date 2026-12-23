@@ -16,10 +16,10 @@ export function filterMenuRows(rows: MenuRecord[], keyword: string) {
   const visible = new Set<MenuRecord>();
   for (const row of rows) {
     const id = String(row.id ?? '').toLowerCase();
-    const name = row.name || row.label || '';
+    const names = [row.label, row.name, row.pageTitle];
     if (
       !terms.some(
-        (term) => id.includes(term) || matchesPinyinFuzzySearch(term, name),
+        (term) => id.includes(term) || names.some(name => name && matchesPinyinFuzzySearch(term, name)),
       )
     )
       continue;

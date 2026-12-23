@@ -1,5 +1,6 @@
 <!-- 第二版独立副本：来源 stable/page-display-settings-performance-20260912，后续界面修改仅维护本文件。 -->
 <script lang="ts" setup>
+import CrudActionSettings from './crud-action-settings.vue';
 import { modalInput } from './page-display-rem';
 import type { UiSettingRuntimeRecord } from '../app/api/ui-setting-runtime';
 import type { CrudFormElementDeclaration } from './crud-form-elements';
@@ -2733,7 +2734,12 @@ onMounted(() => {
                     v-if="view === 'list' && filteredActionRows.length > 0"
                     class="bg-muted/60 border-border border-y"
                   >
-                    <td colspan="3" class="px-3 py-2 font-medium">操作按钮</td>
+                    <td colspan="3" class="px-3 py-2 font-medium">
+                      <div class="flex flex-wrap items-center gap-3">
+                        操作按钮
+                        <CrudActionSettings v-if="draft.list" v-model:strategy="draft.list.actionDisplay" v-model:count="draft.list.visibleActionCount"/>
+                      </div>
+                    </td>
                   </tr>
                   <tr
                     v-for="action in filteredActionRows"

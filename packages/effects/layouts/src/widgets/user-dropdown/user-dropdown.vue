@@ -23,6 +23,8 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
   VbenAvatar,
+  VbenIconButton,
+  VbenTooltip,
   VbenIcon,
 } from '@vben-core/ui/shadcn';
 
@@ -193,6 +195,14 @@ if (enableShortcutKey.value) {
 </script>
 
 <template>
+  <VbenTooltip v-if="preferences.widget.lockScreen" :delay-duration="100">
+    <template #trigger>
+      <VbenIconButton class="header-theme-control rounded-md" :aria-label="$t('ui.widgets.lockScreen.title')" @click="handleOpenLock">
+        <LockKeyhole class="size-4" aria-hidden="true"/>
+      </VbenIconButton>
+    </template>
+    {{ $t('ui.widgets.lockScreen.title') }}
+  </VbenTooltip>
   <LockModal
     v-if="preferences.widget.lockScreen"
     :avatar="avatar"

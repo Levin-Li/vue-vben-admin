@@ -90,3 +90,10 @@ describe('授权菜单的名称或 ID 组合筛选', () => {
     expect(filterMenuRows(rows, ' ， ')).toBe(rows);
   });
 });
+
+it('内部路由名不遮挡菜单标签和独立标题的中文、简拼及全拼',()=>{
+  const item={id:'u',name:'_clob_V1_User',label:'用户管理',pageTitle:'用户资料管理'};
+  for(const key of ['用户管理','yhgl','yonghuguanli','yhzlgl','_clob_V1_User']) {
+    expect(filterMenuRows([item],key)).toEqual([item]);
+  }
+});

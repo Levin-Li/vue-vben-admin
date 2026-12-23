@@ -25,6 +25,8 @@ export interface MenuRecord {
   opButtonList?: MenuOpButton[];
   optimisticLock?: number;
   orderCode?: number;
+  pageTitle?: string|null;
+  pageDescription?: string|null;
   pageType?: string;
   params?: MenuFixedQuery;
   paramsEditor?: string;

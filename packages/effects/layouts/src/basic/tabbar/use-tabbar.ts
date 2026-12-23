@@ -61,7 +61,7 @@ export function useTabbar() {
     ],
     ([tabs]) => {
       currentTabs.value = tabs.map((item) => wrapperTabLocale(item));
-    },
+    }, { immediate: true },
   );
 
   /**
@@ -98,7 +98,7 @@ export function useTabbar() {
   watch(
     () => accessStore.accessMenus,
     () => {
-      initAffixTabs();
+      if (!tabbarStore.retainedOnly) initAffixTabs();
     },
     { immediate: true },
   );
