@@ -1748,7 +1748,7 @@
       },
       {
         "ref": "/DataModel/getDefinition",
-        "at": "views/domain-data-dynamic-model/index.vue:278",
+        "at": "views/domain-data-dynamic-model/index.vue:279",
         "actionName": "查询",
         "uses": [],
         "issues": [],
@@ -1757,33 +1757,33 @@
         "chain": [
           "handler"
         ],
-        "entry": "views/domain-data-dynamic-model/index.vue:277"
+        "entry": "views/domain-data-dynamic-model/index.vue:278"
       },
       {
         "ref": "/DataModel/previewNamingMigration",
-        "at": "views/domain-data-dynamic-model/index.vue:341",
+        "at": "views/domain-data-dynamic-model/index.vue:342",
         "actionName": "同步结构",
         "uses": [],
         "issues": [
-          "views/domain-data-dynamic-model/index.vue:341 操作 migrateNaming dataModelService.previewNamingMigration /DataModel/previewNamingMigration 需确认归属或动作"
+          "views/domain-data-dynamic-model/index.vue:342 操作 migrateNaming dataModelService.previewNamingMigration /DataModel/previewNamingMigration 需确认归属或动作"
         ],
         "action": "升级字段命名 · migrateNaming",
         "type": "页面动作",
         "chain": [
           "handler"
         ],
-        "entry": "views/domain-data-dynamic-model/index.vue:338"
+        "entry": "views/domain-data-dynamic-model/index.vue:339"
       }
     ],
     "shared": [],
     "unresolved": [
       {
         "ref": "/Dict/list",
-        "at": "views/domain-data-dynamic-model/index.vue:633",
+        "at": "views/domain-data-dynamic-model/index.vue:634",
         "actionName": "查询列表",
         "uses": [],
         "issues": [
-          "views/domain-data-dynamic-model/index.vue:633 /Dict/list 未定位到唯一触发操作"
+          "views/domain-data-dynamic-model/index.vue:634 /Dict/list 未定位到唯一触发操作"
         ],
         "request": {
           "kind": "read",
@@ -1796,7 +1796,7 @@
         "paths": [
           {
             "action": "Select · @search · loadDictionaries",
-            "at": "views/domain-data-dynamic-model/index.vue:1372",
+            "at": "views/domain-data-dynamic-model/index.vue:1373",
             "type": "模板事件",
             "chain": [
               "loadDictionaries"
@@ -1805,7 +1805,7 @@
           },
           {
             "action": "Button · 刷新字典 · @click · loadDictionaries",
-            "at": "views/domain-data-dynamic-model/index.vue:1378",
+            "at": "views/domain-data-dynamic-model/index.vue:1379",
             "type": "模板事件",
             "chain": [
               "loadDictionaries"
@@ -1814,7 +1814,7 @@
           },
           {
             "action": "Button · 新增字段 · @click · editField",
-            "at": "views/domain-data-dynamic-model/index.vue:1069",
+            "at": "views/domain-data-dynamic-model/index.vue:1070",
             "type": "模板事件",
             "emptyCall": true,
             "chain": [
@@ -1825,7 +1825,7 @@
           },
           {
             "action": "bodyCell · Button · 编辑 · @click · editField",
-            "at": "views/domain-data-dynamic-model/index.vue:1176",
+            "at": "views/domain-data-dynamic-model/index.vue:1177",
             "type": "模板事件",
             "chain": [
               "editField",
@@ -1835,7 +1835,7 @@
           },
           {
             "action": "Select · @update:value · changeOptionSource",
-            "at": "views/domain-data-dynamic-model/index.vue:1357",
+            "at": "views/domain-data-dynamic-model/index.vue:1358",
             "type": "模板事件",
             "chain": [
               "changeOptionSource",
@@ -1848,11 +1848,11 @@
       },
       {
         "ref": "/Dict/list",
-        "at": "views/domain-data-dynamic-model/index.vue:637",
+        "at": "views/domain-data-dynamic-model/index.vue:638",
         "actionName": "查询列表",
         "uses": [],
         "issues": [
-          "views/domain-data-dynamic-model/index.vue:637 /Dict/list 未定位到唯一触发操作"
+          "views/domain-data-dynamic-model/index.vue:638 /Dict/list 未定位到唯一触发操作"
         ],
         "request": {
           "kind": "read",
@@ -1865,7 +1865,7 @@
         "paths": [
           {
             "action": "Select · @search · loadDictionaries",
-            "at": "views/domain-data-dynamic-model/index.vue:1372",
+            "at": "views/domain-data-dynamic-model/index.vue:1373",
             "type": "模板事件",
             "chain": [
               "loadDictionaries"
@@ -1874,7 +1874,7 @@
           },
           {
             "action": "Button · 刷新字典 · @click · loadDictionaries",
-            "at": "views/domain-data-dynamic-model/index.vue:1378",
+            "at": "views/domain-data-dynamic-model/index.vue:1379",
             "type": "模板事件",
             "chain": [
               "loadDictionaries"
@@ -1883,7 +1883,7 @@
           },
           {
             "action": "Button · 新增字段 · @click · editField",
-            "at": "views/domain-data-dynamic-model/index.vue:1069",
+            "at": "views/domain-data-dynamic-model/index.vue:1070",
             "type": "模板事件",
             "emptyCall": true,
             "chain": [
@@ -1894,7 +1894,7 @@
           },
           {
             "action": "bodyCell · Button · 编辑 · @click · editField",
-            "at": "views/domain-data-dynamic-model/index.vue:1176",
+            "at": "views/domain-data-dynamic-model/index.vue:1177",
             "type": "模板事件",
             "chain": [
               "editField",
@@ -1904,7 +1904,7 @@
           },
           {
             "action": "Select · @update:value · changeOptionSource",
-            "at": "views/domain-data-dynamic-model/index.vue:1357",
+            "at": "views/domain-data-dynamic-model/index.vue:1358",
             "type": "模板事件",
             "chain": [
               "changeOptionSource",
@@ -1966,23 +1966,23 @@
     },
     "repeated": {
       "getDefinition /DataModel/getDefinition": [
-        "views/domain-data-dynamic-model/index.vue:278",
-        "views/domain-data-dynamic-model/index.vue:472"
+        "views/domain-data-dynamic-model/index.vue:279",
+        "views/domain-data-dynamic-model/index.vue:473"
       ]
     },
     "evidence": [
       "basic · /DataModel/queryModels · 页面查询声明 · views/domain-data-dynamic-model/definition-crud-adapter.ts:86",
-      "getDefinition · /DataModel/getDefinition · 操作 getDefinition dataModelService.getDefinition · views/domain-data-dynamic-model/index.vue:278",
-      "getDefinition · /DataModel/getDefinition · 操作 getDefinition dataModelService.getDefinition · views/domain-data-dynamic-model/index.vue:472",
+      "getDefinition · /DataModel/getDefinition · 操作 getDefinition dataModelService.getDefinition · views/domain-data-dynamic-model/index.vue:279",
+      "getDefinition · /DataModel/getDefinition · 操作 getDefinition dataModelService.getDefinition · views/domain-data-dynamic-model/index.vue:473",
       "save · /DataModel/getDefinition · 编辑回显 dataModelService.getDefinition · views/domain-data-dynamic-model/definition-crud-adapter.ts:114",
-      "saveFields · /DataModel/getDefinition · 操作 saveFields dataModelService.getDefinition · views/domain-data-dynamic-model/index.vue:432"
+      "saveFields · /DataModel/getDefinition · 操作 saveFields dataModelService.getDefinition · views/domain-data-dynamic-model/index.vue:433"
     ],
     "authenticatedOnly": [
       "EnumController"
     ],
     "review": [
-      "views/domain-data-dynamic-model/index.vue:633 /Dict/list 未定位到唯一触发操作",
-      "views/domain-data-dynamic-model/index.vue:637 /Dict/list 未定位到唯一触发操作"
+      "views/domain-data-dynamic-model/index.vue:634 /Dict/list 未定位到唯一触发操作",
+      "views/domain-data-dynamic-model/index.vue:638 /Dict/list 未定位到唯一触发操作"
     ]
   },
   "modules/com_levin_oak_base/views/domain-ssl-cert/index.vue": {
@@ -7606,8 +7606,8 @@
     "selectorBindings": [
       "views/report-view/report-runtime-card.vue:133 · orgLoadApi · 仅组织",
       "views/report-view/report-runtime-card.vue:133 · 未传入可选组织加载器，回退到授权组织树",
-      "views/report-view/report-runtime-card.vue:133 · 转发 orgLoadApi · packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-view.vue:575",
-      "views/report-view/report-runtime-view.vue:455 · orgLoadApi · 仅组织"
+      "views/report-view/report-runtime-card.vue:133 · 转发 orgLoadApi · packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-view.vue:576",
+      "views/report-view/report-runtime-view.vue:456 · orgLoadApi · 仅组织"
     ],
     "modelOperations": [],
     "contracts": {
@@ -8550,8 +8550,8 @@
     "selectorBindings": [
       "views/report-view/report-runtime-card.vue:133 · orgLoadApi · 仅组织",
       "views/report-view/report-runtime-card.vue:133 · 未传入可选组织加载器，回退到授权组织树",
-      "views/report-view/report-runtime-card.vue:133 · 转发 orgLoadApi · packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-view.vue:575",
-      "views/report-view/report-runtime-view.vue:455 · orgLoadApi · 仅组织"
+      "views/report-view/report-runtime-card.vue:133 · 转发 orgLoadApi · packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-view.vue:576",
+      "views/report-view/report-runtime-view.vue:456 · orgLoadApi · 仅组织"
     ],
     "modelOperations": [],
     "contracts": {},
@@ -8880,8 +8880,8 @@
       "views/report-view/index.vue:291 · 默认组织树 · 仅组织",
       "views/report-view/report-runtime-card.vue:133 · orgLoadApi · 仅组织",
       "views/report-view/report-runtime-card.vue:133 · 未传入可选组织加载器，回退到授权组织树",
-      "views/report-view/report-runtime-card.vue:133 · 转发 orgLoadApi · packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-view.vue:575",
-      "views/report-view/report-runtime-view.vue:455 · orgLoadApi · 仅组织"
+      "views/report-view/report-runtime-card.vue:133 · 转发 orgLoadApi · packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-view.vue:576",
+      "views/report-view/report-runtime-view.vue:456 · orgLoadApi · 仅组织"
     ],
     "modelOperations": [],
     "contracts": {},
@@ -8908,7 +8908,7 @@
     "declaredActions": {},
     "conditional": [
       {
-        "at": "views/robot-notify-group/config.ts:127",
+        "at": "views/robot-notify-group/config.ts:133",
         "endpoint": "/Tenant/list",
         "condition": "下拉 tenantId · 仅平台用户可见 · 查询",
         "operation": "com.levin.oak.base:平台数据-平台租户::查询列表"
@@ -8924,7 +8924,7 @@
     },
     "repeated": {},
     "evidence": [
-      "basic · /RobotNotifyGroup/list · CRUD 列表 · views/robot-notify-group/config.ts:71"
+      "basic · /RobotNotifyGroup/list · CRUD 列表 · views/robot-notify-group/config.ts:72"
     ],
     "authenticatedOnly": [
       "/rbac/fetchAuthorizedOrgTree",

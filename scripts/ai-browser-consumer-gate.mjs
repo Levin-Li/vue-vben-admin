@@ -180,6 +180,7 @@ export function prepareConsumer(tarballs, directory) {
     const absolute = resolve(tarball);
     const readEntry = (file) =>
       execFileSync('tar', ['-xOf', absolute, `package/${file}`], {
+        maxBuffer: 16 * 1024 * 1024,
         encoding: 'utf8',
       });
     const manifest = JSON.parse(readEntry('package.json'));

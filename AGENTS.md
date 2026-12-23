@@ -34,6 +34,8 @@
 
 [新页面权限入口强制规则](前端页面开发规则.md#新页面权限入口强制)与[使用示例](packages/business/admin-framework/docs/authorization-context.md)。
 
+[2026-12-23 AI 助手与管理端配套发布](docs/releases/20261223-agent-discovery.md)
+
 [2026-12-18 管理端 6.1.1 增量发布](docs/releases/20261218-611.md)记录本批构件、验证及范围。
 
 

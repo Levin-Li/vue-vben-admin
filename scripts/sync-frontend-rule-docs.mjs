@@ -202,9 +202,18 @@ export function syncPackageDocuments(
     indexedUsageDocument +=
       '\n\n[权限变化、角色来源与刷新说明](docs/role-permission-preview.md)';
   }
+  const frameworkGuides =
+    manifest.name === '@levin/admin-framework'
+      ? '\n\n[表头排序与虚拟列映射](docs/crud-sort-settings.md)\n\n[公共 CRUD 耗时操作与按钮防重](docs/crud-layout.md#耗时操作的防重与进度条)'
+      : '';
+  const moduleGuide =
+    manifest.name === '@levin/oak-base-admin'
+      ? '\n[模块文档索引（用户与开发者）](docs/modules/README.md)\n'
+      : '';
   const manualEntry =
     manifest.name === '@levin/oak-base-admin'
-      ? '[工作流草稿、节点通知与审批](docs/ai-agent-business.md#用对话设计流程和节点通知)\n\n' +
+      ? '[服务插件配置和分步检查](docs/服务插件配置指南使用说明.md)\n\n' +
+        '[工作流草稿、节点通知与审批](docs/ai-agent-business.md#用对话设计流程和节点通知)\n\n' +
         '[AI 助手业务指南](docs/ai-agent-business.md#通过助手配置服务插件)说明服务插件的目录查询、范围选择和表单保存。\n\n' +
         '[复杂报表对话示例](docs/ai-agent-business.md#复杂报表对话示例)\n\n' +
         '[域名与验证码插件指南](src/modules/com_levin_oak_base/help-content/domain-provider-guide.md)说明免费域名标识、供应商申请条件和已有域名的解析管理。\n\n' +
@@ -292,7 +301,7 @@ export function syncPackageDocuments(
   );
   output(
     resolve(packageRoot, 'AGENTS.md'),
-    `# Published Package AGENTS.md\n\n${manualEntry}<INSTRUCTIONS>\n本文件随 ${manifest.name} npm 发布包分发。\n\n${workflow}\n\n${indexedUsageDocument}${interfaceScaleDocument}${profileDocument}${roleAssignmentDocument}${selectorDocument}${summaryEditorDocuments}${invitationDocument}${reportDocument}${helpCenterDocument}\n\n[项目设计和开发参考资料](docs/project-reference/INDEX.md) 为非规范性参考，不构成下游项目的强制要求。\n</INSTRUCTIONS>\n`,
+    `# Published Package AGENTS.md\n\n${manualEntry}<INSTRUCTIONS>${frameworkGuides}\n本文件随 ${manifest.name} npm 发布包分发。\n\n${workflow}\n\n${indexedUsageDocument}${interfaceScaleDocument}${profileDocument}${roleAssignmentDocument}${selectorDocument}${summaryEditorDocuments}${invitationDocument}${reportDocument}${helpCenterDocument}\n\n[项目设计和开发参考资料](docs/project-reference/INDEX.md) 为非规范性参考，不构成下游项目的强制要求。\n</INSTRUCTIONS>\n${moduleGuide}`,
   );
   const readmePath = resolve(packageRoot, 'README.md');
   let readme = existsSync(readmePath)
