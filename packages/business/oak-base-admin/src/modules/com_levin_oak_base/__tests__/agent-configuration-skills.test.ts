@@ -257,6 +257,16 @@ describe('助手业务配置', () => {
     const { connection } =
       await import('../../../../../admin-framework/src/framework-commons/app/ai-agent/__tests__/native-fixture');
     const requests = connection(
+      [
+        [
+          'find_tools',
+          {
+            query:
+              'configure_site_create, configure_dnsCreate, configure_certificate',
+          },
+        ],
+      ],
+
       [['configure_site_create', { name: '官网', ...address }]],
       [['configure_dnsCreate', dns]],
       [['configure_certificate', { siteId: 's1' }]],
@@ -272,7 +282,7 @@ describe('助手业务配置', () => {
       'test',
       vi.fn(),
     );
-    expect(JSON.stringify(requests[1])).toContain('s1');
+    expect(JSON.stringify(requests[2])).toContain('s1');
     expect(state.createDnsRecord).not.toHaveBeenCalled();
     const next = await first.approve!(new AbortController().signal);
     expect(state.createDnsRecord).toHaveBeenCalledOnce();

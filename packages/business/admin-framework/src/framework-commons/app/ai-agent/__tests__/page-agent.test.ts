@@ -21,7 +21,11 @@ function navigation() {
   return nav;
 }
 function run(task = command, nav: () => Navigation | undefined = navigation) {
-  connection([['view_control', { index: 0 }]], '完成');
+  connection(
+    [['find_tools', { query: 'view_control' }]],
+    [['view_control', { index: 0 }]],
+    '完成',
+  );
   return runAgentTurn(
     [{ role: 'User', content: task }],
     '/monitor',

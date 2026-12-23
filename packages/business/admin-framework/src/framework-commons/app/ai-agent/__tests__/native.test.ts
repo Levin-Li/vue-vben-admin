@@ -29,6 +29,8 @@ it('原生 Runner 将并行调用和真实结果按 callId 交回模型', async 
     { ...base, id: 'fixture.read', risk: 'read', execute },
   ]);
   const requests = connection(
+    [['find_tools', { query: 'fixture' }]],
+
     [
       ['fixture_read', { id: 1 }],
       ['fixture_read', { id: 2 }],
@@ -38,10 +40,10 @@ it('原生 Runner 将并行调用和真实结果按 callId 交回模型', async 
   const reply = await turn();
   expect(reply.message.content).toBe('101和102');
   expect(
-    requests[1].messages
+    requests[2].messages
       .filter((m: any) => m.role === 'tool')
       .map((m: any) => m.tool_call_id),
-  ).toEqual(['c1_0', 'c1_1']);
+  ).toEqual(['c1_0', 'c2_0', 'c2_1']);
   expect(execute).toHaveBeenCalledTimes(2);
 });
 it('原生 RunState 必须逐次批准，写后由 SDK 继续核对', async () => {
@@ -59,13 +61,17 @@ it('原生 RunState 必须逐次批准，写后由 SDK 继续核对', async () =
       }),
     },
   ]);
-  const requests = connection([['fixture_create', { id: 1 }]], '已核对');
+  const requests = connection(
+    [['find_tools', { query: 'fixture' }]],
+    [['fixture_create', { id: 1 }]],
+    '已核对',
+  );
   const reply = await turn();
   expect(execute).not.toHaveBeenCalled();
   expect(reply.approve).toBeDefined();
   const done = await reply.approve!(new AbortController().signal);
   expect(execute).toHaveBeenCalledOnce();
-  expect(requests[1].messages.at(-1).content).toContain('已读回');
+  expect(requests[2].messages.at(-1).content).toContain('已读回');
   expect(done.message.content).toContain('已核对');
   await expect(reply.approve!(new AbortController().signal)).rejects.toThrow();
 });
@@ -98,6 +104,8 @@ it('任务写入与敏感动作并存时仅提交普通草稿，审批与后续�
     },
   ]);
   const asks = connection(
+    [['find_tools', { query: 'fixture' }]],
+
     [
       ['fixture_save', { id: 1 }],
       ['fixture_remove', { id: 2 }],
@@ -116,8 +124,11 @@ it('任务写入与敏感动作并存时仅提交普通草稿，审批与后续�
   await first.approve!(new AbortController().signal);
   expect(draft).toHaveBeenCalledOnce();
   expect(remove).toHaveBeenCalledOnce();
-  expect(asks).toHaveLength(2);
-  connection([['fixture_remove', { id: 2 }]]);
+  expect(asks).toHaveLength(3);
+  connection(
+    [['find_tools', { query: 'fixture' }]],
+    [['fixture_remove', { id: 2 }]],
+  );
   const other = await turn();
   expect(other.pendingWrite).toBeDefined();
   expect(remove).toHaveBeenCalledOnce();
@@ -128,7 +139,55 @@ it('原生工具拒绝未声明参数，授权服务不会收到额外字段', a
   registerAdminAgentSkills('fixture', [
     { ...base, id: 'fixture.read', risk: 'read', execute },
   ]);
-  connection([['fixture_read', { id: 1, url: '/delete' }]], '入参无效');
+  connection(
+    [['find_tools', { query: 'fixture' }]],
+    [['fixture_read', { id: 1, url: '/delete' }]],
+    '入参无效',
+  );
   await turn();
   expect(execute).not.toHaveBeenCalled();
+});
+
+it('并行检索后只暴露命中工具，撤权、重复检索与下一次运行不泄漏权限', async () => {
+  let active = true;
+  const execute = vi.fn(async () => ({
+    count: 1,
+    source: '验收',
+    data: { id: 1 },
+  }));
+  registerAdminAgentSkills(
+    'fixture',
+    ['one', 'two', 'other'].map((name) => ({
+      ...base,
+      id: 'fixture.' + name,
+      risk: 'read' as const,
+      execute,
+      available: () => name !== 'one' || active,
+    })),
+  );
+  const requests = connection(
+    [
+      ['find_tools', { query: 'fixture_one' }],
+      ['find_tools', { query: 'fixture_two' }],
+    ],
+    () => {
+      active = false;
+      return [['find_tools', { query: 'fixture_two' }]];
+    },
+    [['fixture_two', { id: 2 }]],
+    '完成',
+  );
+  await turn();
+  const selected = (r: any) =>
+    r.tools
+      .map((t: any) => t.function.name)
+      .filter((name: string) => name.startsWith('fixture_'))
+      .sort();
+  expect(selected(requests[0])).toEqual([]);
+  expect(selected(requests[1])).toEqual(['fixture_one', 'fixture_two']);
+  expect(selected(requests[2])).toEqual(['fixture_two']);
+  expect(execute).toHaveBeenCalledOnce();
+  const next = connection('新任务');
+  await turn();
+  expect(selected(next[0])).toEqual([]);
 });

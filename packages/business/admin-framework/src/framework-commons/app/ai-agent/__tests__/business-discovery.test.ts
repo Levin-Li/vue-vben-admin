@@ -107,6 +107,8 @@ it('撤权后不再提供对应函数，统计时只传总数', async () => {
   ]);
   try {
     const req = connection(
+      [['find_tools', { query: 'newModule' }]],
+
       [['newModule_gauge_list', { limit: 1, pageIndex: 1 }]],
       '79',
     );
@@ -119,7 +121,7 @@ it('撤权后不再提供对应函数，统计时只传总数', async () => {
         vi.fn(),
       );
     expect((await run()).message.content).toContain('79');
-    expect(req[1].messages.at(-1).content).toContain('79');
+    expect(req[2].messages.at(-1).content).toContain('79');
     active = false;
     const next = connection('没有权限');
     await run();

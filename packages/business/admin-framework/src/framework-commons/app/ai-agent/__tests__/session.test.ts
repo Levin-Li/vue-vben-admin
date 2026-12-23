@@ -126,6 +126,8 @@ it('计划后缺少必填参数主动追问，不调用接口', async () => {
   ]);
   const plan = vi.fn();
   connection(
+    [['find_tools', { query: 'testSession' }]],
+
     [['show_plan', { steps: ['查询', '汇总'] }]],
     [['testSession_list', {}]],
     '请提供 name',

@@ -39,6 +39,13 @@ describe('接口候选目录技能', () => {
     const { connection } =
       await import('../../../../../admin-framework/src/framework-commons/app/ai-agent/__tests__/native-fixture');
     const requests = connection(
+      [
+        [
+          'find_tools',
+          { query: 'agentApi_searchCandidates,fixture_customer_list' },
+        ],
+      ],
+
       [['agentApi_searchCandidates', { query: 'Customer' }]],
       [['fixture_customer_list', {}]],
       '查到一条客户记录',
@@ -52,8 +59,8 @@ describe('接口候选目录技能', () => {
     );
     expect(read).toHaveBeenCalledOnce();
     expect(result.message.content).toContain('查到一条客户记录');
-    expect(JSON.stringify(requests[1])).toContain('fixture.customer.list');
-    expect(JSON.stringify(requests[1])).not.toContain('仅候选，未授权执行');
+    expect(JSON.stringify(requests[2])).toContain('fixture.customer.list');
+    expect(JSON.stringify(requests[2])).not.toContain('仅候选，未授权执行');
   });
   it('实际客户查询技能绑定稳定控制器身份与固定方法', () => {
     const skills = agentReadSkills({

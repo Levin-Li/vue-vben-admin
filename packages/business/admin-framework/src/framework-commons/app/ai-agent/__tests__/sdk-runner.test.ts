@@ -39,6 +39,8 @@ it('用户调整时拒绝旧工具建议，保留已完成的结果，不把调�
   ]);
   const { connection } = await import('./native-fixture');
   const requests = connection(
+    [['find_tools', { query: 'step' }]],
+
     [['step_read', { id: 1 }]],
     () => {
       changes.push('把第二项改成3');

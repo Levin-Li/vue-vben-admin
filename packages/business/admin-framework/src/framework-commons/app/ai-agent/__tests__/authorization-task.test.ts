@@ -40,6 +40,8 @@ function setup() {
 it('批量审批只批准列出的调用，下一批仍须确认，取消不会执行', async () => {
   const { commit } = setup();
   connection(
+    [['find_tools', { query: 'restricted' }]],
+
     [
       ['restricted_delete', { id: 'a' }],
       ['restricted_delete', { id: 'b' }],
@@ -60,7 +62,11 @@ it('批量审批只批准列出的调用，下一批仍须确认，取消不会�
 });
 it('确认时撤权不得执行', async () => {
   const { commit, revoke } = setup();
-  connection([['restricted_delete', { id: 'x' }]], '已拒绝');
+  connection(
+    [['find_tools', { query: 'restricted' }]],
+    [['restricted_delete', { id: 'x' }]],
+    '已拒绝',
+  );
   const first = await run();
   revoke();
   await first.approve!(new AbortController().signal).catch(() => undefined);

@@ -146,7 +146,11 @@ it('用实际模块和帮助清单识别邮件中转及跨业务总数，不向�
     );
   const { connection } =
     await import('../../../../../admin-framework/src/framework-commons/app/ai-agent/__tests__/native-fixture');
-  const requests = connection([['find_page', { query: '邮件中转' }]], '已查阅');
+  const requests = connection(
+    [['find_tools', { query: 'find_page' }]],
+    [['find_page', { query: '邮件中转' }]],
+    '已查阅',
+  );
 
   const result = await runAgentTurn(
     [{ role: 'User', content: '我要配置邮件中转' }],
@@ -161,7 +165,7 @@ it('用实际模块和帮助清单识别邮件中转及跨业务总数，不向�
     { directory },
   );
   expect(result.message.content).toBe('已查阅');
-  const guide = requests[1].messages.at(-1).content;
+  const guide = requests[2].messages.at(-1).content;
   expect(guide).toContain('邮件服务 → 邮件中转');
   expect(guide).toContain('邮件中转路由指南');
   expect(guide).toContain('预检');
@@ -186,21 +190,69 @@ it('用实际模块和帮助清单识别邮件中转及跨业务总数，不向�
   }
 });
 
-it('原生工具名唯一且详情复用同构契约，不扩展授权来源', async () => {
-  const { businessContracts } =
-    await import('@levin/admin-framework/framework-commons/app/ai-agent/business-contracts');
+it('业务函数名唯一且满足供应商长度要求', async () => {
   const { toolName } =
     await import('@levin/admin-framework/framework-commons/app/ai-agent/sdk-runner');
-  const all = oakBusinessSkills({} as Router);
-  const contracts = businessContracts(all, true);
-  const names = contracts.map((s) => toolName(s.id));
-  console.log(
-    '原生工具清单',
-    all.length,
-    names.length,
-    Math.max(...names.map((n) => n.length)),
-  );
+  const names = oakBusinessSkills({} as Router).map((s) => toolName(s.id));
   expect(new Set(names).size).toEqual(names.length);
   expect(names.every((n) => /^[a-zA-Z0-9_-]{1,64}$/.test(n))).toBe(true);
-  expect(names.length + 6).toBeLessThanOrEqual(128);
+});
+
+it('全业务目录下首轮模型请求只包含基础工具', async () => {
+  const { runAgentTurn } =
+    await import('@levin/admin-framework/framework-commons/app/ai-agent/chat');
+  const { registerAdminAgentSkills } =
+    await import('@levin/admin-framework/framework-commons/app/ai-agent/skills');
+  const { connection } =
+    await import('../../../../../admin-framework/src/framework-commons/app/ai-agent/__tests__/native-fixture');
+  const all = oakBusinessSkills({} as Router).map((s) => ({
+    ...s,
+    available: () => true,
+  }));
+  registerAdminAgentSkills('com.levin.oak.base', all);
+  try {
+    const requests = connection(
+      [
+        ['find_tools', { query: '报表' }],
+        ['find_tools', { query: '工作流' }],
+        ['find_tools', { query: '文档' }],
+      ],
+      '找到工具',
+    );
+    await runAgentTurn(
+      [{ role: 'User', content: '你好' }],
+      '/',
+      true,
+      'test',
+      vi.fn(),
+    );
+    const names = requests[1].tools.map((t: any) => t.function.name);
+    expect(names).toEqual(
+      expect.arrayContaining([
+        'report_catalog',
+        'report_create',
+        'workflow_designCatalog',
+        'workflow_designDraft',
+        'docs_search',
+        'docs_read',
+      ]),
+    );
+    expect(names).not.toContain('user_list');
+    const tools = requests[0].tools;
+    expect(tools.map((t: any) => t.function.name).sort()).toEqual([
+      'find_tools',
+      'show_plan',
+    ]);
+    expect(new TextEncoder().encode(JSON.stringify(tools)).length).toBeLessThan(
+      1500,
+    );
+    console.log(
+      '首轮工具统计',
+      all.length,
+      tools.length,
+      new TextEncoder().encode(JSON.stringify(tools)).length,
+    );
+  } finally {
+    registerAdminAgentSkills('com.levin.oak.base', []);
+  }
 });

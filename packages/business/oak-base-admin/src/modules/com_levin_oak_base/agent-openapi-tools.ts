@@ -180,6 +180,7 @@ export async function swaggerTools(
   const pageSize = 4;
   const search: AgentSkill = {
     id: prefix + 'search',
+    discovery: true,
     risk: 'read',
     permission: '当前登录范围',
     maxRecords: pageSize,
@@ -267,6 +268,8 @@ export async function swaggerTools(
   };
   const inspect: AgentSkill = {
     id: prefix + 'describe',
+    discovery: true,
+    available: () => visible.size > 0,
     risk: 'read',
     permission: '当前登录范围',
     maxRecords: 1,

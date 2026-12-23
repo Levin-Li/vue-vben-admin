@@ -3,6 +3,7 @@ import type { AgentSkill } from '@levin/admin-framework';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { oakBusinessSkills } from '../agent-business-skills';
 import { swaggerTools, needsApprovalForInput } from '../agent-openapi-tools';
 import { projectCounts } from '../agent-report-skills';
 import {
@@ -136,4 +137,48 @@ it('普通写入中夹带的逻辑删除、嵌套移除或发布必须审批', (
     true,
   );
   expect(needsApprovalForInput({ body: { status: 'Published' } })).toBe(true);
+});
+
+it('含接口检索的首轮仅发送三个基础定义，不提前下载接口契约', async () => {
+  const { registerAdminAgentSkills } =
+    await import('@levin/admin-framework/framework-commons/app/ai-agent/skills');
+  const { runAgentTurn } =
+    await import('@levin/admin-framework/framework-commons/app/ai-agent/chat');
+  const { connection } =
+    await import('../../../../../admin-framework/src/framework-commons/app/ai-agent/__tests__/native-fixture');
+  const all = oakBusinessSkills({} as import('vue-router').Router).map(
+    (skill) => ({ ...skill, available: () => true }),
+  );
+  registerAdminAgentSkills('com.levin.oak.base', all, swaggerTools);
+  const fetch = vi.fn();
+  vi.stubGlobal('fetch', fetch);
+  try {
+    const calls = connection([['find_tools', { query: '报表' }]], '已发现');
+    await runAgentTurn(
+      [{ role: 'User', content: '创建报表需要哪些工具' }],
+      '/',
+      false,
+      'test',
+      vi.fn(),
+    );
+    const tools = calls[0].tools;
+    expect(tools.map((t: any) => t.function.name).sort()).toEqual([
+      'find_tools',
+      'show_plan',
+      'swagger_search',
+    ]);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(calls[1].tools.map((t: any) => t.function.name)).toContain(
+      'report_create',
+    );
+    expect(JSON.stringify(calls[1].tools)).not.toContain(
+      'workflow_designDraft',
+    );
+    console.log(
+      '含API检索的首轮工具字节数',
+      new TextEncoder().encode(JSON.stringify(tools)).length,
+    );
+  } finally {
+    registerAdminAgentSkills('com.levin.oak.base', []);
+  }
 });

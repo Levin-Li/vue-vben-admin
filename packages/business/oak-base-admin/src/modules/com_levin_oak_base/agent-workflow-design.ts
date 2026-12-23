@@ -465,6 +465,7 @@ export const workflowDesignSkills: AgentSkill[] = [
   {
     id: 'com.levin.oak.base.workflow.designCatalog',
     nextSkill: 'com.levin.oak.base.workflow.designDraft',
+    subject: '工作流设计',
     permission: '流程设计查询',
     sourceBindings: [
       ...agentServiceBindings(definitions, 'businessObjects'),
@@ -609,6 +610,7 @@ export const workflowDesignSkills: AgentSkill[] = [
   },
   {
     id: 'com.levin.oak.base.workflow.designDraft',
+    subject: '工作流设计',
     permission: '创建流程草稿',
     available,
     risk: 'confirm',

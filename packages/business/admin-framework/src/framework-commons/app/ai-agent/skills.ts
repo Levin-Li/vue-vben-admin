@@ -28,6 +28,8 @@ export interface PendingAgentWrite {
 }
 
 export interface AgentSkill {
+  /** 仅模块的只读检索入口可作为基础函数；业务能力须按会话发现。 */
+  discovery?: boolean;
   /** 业务对象标题，用于本地检索和无筛选列表计数。 */
   subject?: string;
   /** 只读工具的关联技能元数据，仅供说明。是否调用由 SDK 和模型决定。 */

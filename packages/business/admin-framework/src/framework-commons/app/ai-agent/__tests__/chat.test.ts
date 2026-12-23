@@ -62,6 +62,8 @@ it('超过旧的八次工具预算，允许验证性重复查询并由 SDK 正�
     },
   ]);
   const requests = connection(
+    [['find_tools', { query: 'sample' }]],
+
     ...Array.from(
       { length: 12 },
       (): Array<[string, object]> => [['sample_read', {}]],
@@ -70,7 +72,7 @@ it('超过旧的八次工具预算，允许验证性重复查询并由 SDK 正�
   );
   expect((await run('逐项核对')).message.content).toBe('已核对');
   expect(execute).toHaveBeenCalledTimes(12);
-  expect(requests).toHaveLength(13);
+  expect(requests).toHaveLength(14);
 });
 it('权限撤销时不执行，参数和业务异常不能把凭据泄漏给模型', async () => {
   const execute = vi.fn().mockRejectedValue(Error('SENSITIVE_TEST_TOKEN'));
@@ -88,6 +90,8 @@ it('权限撤销时不执行，参数和业务异常不能把凭据泄漏给模�
     },
   ]);
   const requests = connection(
+    [['find_tools', { query: 'sample' }]],
+
     [['sample_read', {}]],
     () => {
       allowed = false;
