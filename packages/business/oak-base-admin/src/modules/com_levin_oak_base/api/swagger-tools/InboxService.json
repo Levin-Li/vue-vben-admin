@@ -1,0 +1,1 @@
+[{"name":"swagger_InboxService_list","method":"list","httpMethod":"GET","path":"/Inbox/list","description":"收件箱 · 查询列表","inputSchema":{"properties":{"pageIndex":{"type":"integer","description":"页面索引","minimum":1,"maximum":1000},"pageSize":{"type":"integer","description":"页面大小","minimum":1,"maximum":20}},"required":[]},"risk":"read","output":"object"}]

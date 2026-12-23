@@ -1,8 +1,9 @@
-import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { readdir, readFile, writeFile, mkdir, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import ts from 'typescript';
+import { compileSwagger, parseOpenApi } from './agent-swagger.mjs';
 import { compileResources } from './agent-resource-contracts.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -411,6 +412,67 @@ async function readOptional(file) {
   }
 }
 
+// 基础清单只记录前端已静态绑定的路径。运行时不执行 Swagger 提供的 URL。
+export function collectOpenApiBindings(sources, services) {
+  const rows = [];
+  const owners = new Set();
+  for (const { owner, file } of services) {
+    if (owners.has(owner)) throw new Error('重复的服务类：' + owner);
+    owners.add(owner);
+    const suffix = '/api/' + file + '.ts';
+    const source = [...sources].find(([name]) => name.endsWith(suffix))?.[1];
+    const cls = source?.statements.find(
+      (n) => ts.isClassDeclaration(n) && n.name?.text === owner,
+    );
+    if (!cls) continue;
+    const base = decoratorString(cls, 'Service', 'basePath');
+    if (!/^\/[A-Za-z][A-Za-z0-9]*$/.test(base ?? '')) continue;
+    for (const m of cls.members) {
+      if (
+        !ts.isMethodDeclaration(m) ||
+        !isPublicCallable(m) ||
+        !ts.isIdentifier(m.name) ||
+        !decoratorString(m, 'ResAuthorize', 'action')
+      )
+        continue;
+      const method = m.name.text;
+      const statements = m.body?.statements;
+      if (
+        !statements ||
+        statements.length !== 1 ||
+        !ts.isReturnStatement(statements[0])
+      )
+        continue;
+      const call = statements[0].expression;
+      if (
+        !call ||
+        !ts.isCallExpression(call) ||
+        !ts.isPropertyAccessExpression(call.expression) ||
+        call.expression.expression.kind !== ts.SyntaxKind.ThisKeyword
+      )
+        continue;
+      const verb = call.expression.name.text;
+      const endpoint = call.arguments[0];
+      if (
+        !['get', 'post', 'put'].includes(verb) ||
+        !endpoint ||
+        !ts.isStringLiteral(endpoint) ||
+        !/^[a-zA-Z][a-zA-Z0-9]*$/.test(endpoint.text) ||
+        endpoint.text !== method
+      )
+        continue;
+      rows.push({ owner, method, verb, path: base + '/' + endpoint.text });
+    }
+  }
+  // 同一地址若对应多个服务方法，不能猜测应使用哪一个。
+  const counts = new Map();
+  for (const r of rows) {
+    const key = r.verb + r.path;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return rows.filter((r) => counts.get(r.verb + r.path) === 1);
+}
+
 // 每次以业务源码为准，不把生成的绑定当作新的业务服务。
 export async function syncAgentCatalog({
   repoRoot = root,
@@ -453,6 +515,54 @@ export async function syncAgentCatalog({
       path.join(path.dirname(output), 'agent-resource-contracts.json'),
       JSON.stringify(contracts, null, 2) + '\n',
     ]);
+  const apiDir = path.dirname(output);
+  const swaggerFiles = new Map();
+  // 临时资源契约测试只包含页面，无 Swagger 构建输入。正式仓库缺失配置必须失败。
+  if (
+    contracts &&
+    (repoRoot === root ||
+      (await readOptional(path.join(apiDir, '../agent-api-rules.json'))))
+  ) {
+    const snapshotFile = path.join(
+      repoRoot,
+      'scripts/agent-swagger.snapshot.json',
+    );
+    const rulesFile = path.join(apiDir, '../agent-api-rules.json');
+    const fromFile = process.env.LEVIN_AGENT_OPENAPI_FILE;
+    const source = fromFile
+      ? parseOpenApi(await readFile(fromFile, 'utf8'))
+      : undefined;
+    const resultSet = compileSwagger({
+      bindings: collectOpenApiBindings(sources, services),
+      candidates: result.candidates,
+      contracts,
+      rules: JSON.parse(await readFile(rulesFile, 'utf8')),
+      document: source,
+      snapshot: source
+        ? undefined
+        : JSON.parse(await readFile(snapshotFile, 'utf8')),
+    });
+    if (!resultSet.index.length)
+      throw Error('Swagger 不包含可安全绑定的操作，拒绝空工具包');
+    if (source)
+      files.push([
+        snapshotFile,
+        JSON.stringify(resultSet.snapshot, null, 2) + '\n',
+      ]);
+    swaggerFiles.set('index.json', JSON.stringify(resultSet.index) + '\n');
+    for (const [owner, tools] of resultSet.chunks)
+      swaggerFiles.set(owner + '.json', JSON.stringify(tools) + '\n');
+    const directory = path.join(apiDir, 'swagger-tools');
+    if (!check) await mkdir(directory, { recursive: true });
+    for (const [file, text] of swaggerFiles)
+      files.push([path.join(directory, file), text]);
+    for (const name of await readdir(directory)) {
+      if (swaggerFiles.has(name)) continue;
+      if (check || !/^[A-Za-z][A-Za-z0-9_]*Service\.json$/.test(name))
+        throw Error('Swagger 工具分片未同步：' + name);
+      await unlink(path.join(directory, name));
+    }
+  }
   let updated = 0;
   for (const [file, text] of files) {
     if ((await readOptional(file)) === text) continue;
@@ -477,6 +587,19 @@ export async function syncAgentCatalog({
       ) !== JSON.stringify(contracts)
     )
       throw new Error('打包的业务能力与源码不一致');
+    if (swaggerFiles.size) {
+      const folder = path.join(dir, 'swagger-tools');
+      if ((await readdir(folder)).length !== swaggerFiles.size)
+        throw Error('打包的 Swagger 分片数量不一致');
+      for (const [file, text] of swaggerFiles) {
+        if (
+          JSON.stringify(
+            JSON.parse(await readFile(path.join(folder, file), 'utf8')),
+          ) !== JSON.stringify(JSON.parse(text))
+        )
+          throw Error('打包的 Swagger 工具与源码不一致：' + file);
+      }
+    }
     const packed = JSON.parse(
       await readFile(path.join(dir, 'agent-api-candidates.json'), 'utf8'),
     );

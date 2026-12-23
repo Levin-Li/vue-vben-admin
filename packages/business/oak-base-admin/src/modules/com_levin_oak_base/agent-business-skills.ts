@@ -7,7 +7,7 @@ import { agentApiCatalogSkill } from './agent-api-catalog-skill';
 import { contentAgentSkills } from './agent-content-skills';
 import { customerAgentSkills } from './agent-customer-skills';
 import { financeAgentSkills } from './agent-finance-skills';
-import { generatedBusinessSkills } from './agent-generated-business-skills';
+export { swaggerTools } from './agent-openapi-tools';
 import { messageAgentSkills } from './agent-message-skills';
 import { authorizationSkills } from './agent-authorization-skills';
 import { configurationSkills } from './agent-configuration-skills';
@@ -43,6 +43,5 @@ export function oakBusinessSkills(
       return current.fullPath === target.fullPath && current.matched.length > 0;
     }),
     agentApiCatalogSkill,
-    ...generatedBusinessSkills,
   ];
 }

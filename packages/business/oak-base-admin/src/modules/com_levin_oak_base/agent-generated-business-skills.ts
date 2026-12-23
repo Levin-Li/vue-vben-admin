@@ -54,7 +54,7 @@ const fields = [
 ];
 
 type Entry = (typeof catalog.candidates)[number];
-function getEntry(
+export function getEntry(
   owner: string,
   method: string,
 ): { entry: Entry; service: object } {
@@ -165,7 +165,12 @@ function safeResult(raw: any): {
   return {
     source: '当前用户授权的业务接口',
     count: items.length,
-    data: { items },
+    data: {
+      items,
+      ...(Number.isSafeInteger(raw?.totals) && raw.totals >= 0
+        ? { total: raw.totals }
+        : {}),
+    },
   };
 }
 async function invoke(
@@ -404,3 +409,7 @@ export const generatedBusinessSkills: AgentSkill[] = [
     },
   },
 ];
+
+export { generatedEntry };
+export const generatedRead = generatedBusinessSkills[1]!;
+export const generatedWrite = generatedBusinessSkills[2]!;

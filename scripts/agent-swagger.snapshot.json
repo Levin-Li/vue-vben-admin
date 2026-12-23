@@ -1,0 +1,2356 @@
+{
+  "openapi": "3.1.0",
+  "operations": {
+    "GET /com.levin.oak.base/V1/api/AccessLog/list": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "isException": {
+          "type": "boolean",
+          "description": "是否有异常"
+        },
+        "gteCreateTime": {
+          "type": "string",
+          "description": "创建时间开始"
+        },
+        "lteCreateTime": {
+          "type": "string",
+          "description": "创建时间结束"
+        },
+        "pageIndex": {
+          "type": "integer",
+          "description": "页面索引"
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "页面大小"
+        }
+      },
+      "required": [],
+      "summary": "查询列表",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/AccessLog/retrieve": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "查看详情",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/AccessLog/stat": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "isException": {
+          "type": "boolean",
+          "description": "是否有异常"
+        },
+        "gteCreateTime": {
+          "type": "string",
+          "description": "创建时间开始"
+        },
+        "lteCreateTime": {
+          "type": "string",
+          "description": "创建时间结束"
+        }
+      },
+      "required": [],
+      "summary": "统计",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/Address/list": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "description": "收寄件人姓名",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "containsName": {
+          "type": "string",
+          "description": "收寄件人姓名",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        },
+        "pageIndex": {
+          "type": "integer",
+          "description": "页面索引"
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "页面大小"
+        }
+      },
+      "required": [],
+      "summary": "查询列表",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/Address/retrieve": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "查看详情",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/Address/stat": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "description": "收寄件人姓名",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "containsName": {
+          "type": "string",
+          "description": "收寄件人姓名",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        }
+      },
+      "required": [],
+      "summary": "统计",
+      "result": "object"
+    },
+    "POST /com.levin.oak.base/V1/api/Area/create": {
+      "fields": {
+        "code": {
+          "type": "string",
+          "description": "自定义编码"
+        },
+        "name": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "name"
+      ],
+      "summary": "新增",
+      "result": "string"
+    },
+    "GET /com.levin.oak.base/V1/api/Area/list": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "编码",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "code": {
+          "type": "string",
+          "description": "自定义编码"
+        },
+        "name": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "containsName": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        },
+        "pageIndex": {
+          "type": "integer",
+          "description": "页面索引"
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "页面大小"
+        }
+      },
+      "required": [],
+      "summary": "查询列表",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/Area/retrieve": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "编码"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "查看详情",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/Area/stat": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "编码",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "code": {
+          "type": "string",
+          "description": "自定义编码"
+        },
+        "name": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "containsName": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        }
+      },
+      "required": [],
+      "summary": "统计",
+      "result": "object"
+    },
+    "PUT /com.levin.oak.base/V1/api/Area/update": {
+      "fields": {
+        "name": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "optimisticLock": {
+          "type": "integer",
+          "description": "乐观锁版本号"
+        },
+        "id": {
+          "type": "string",
+          "description": "编码"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "更新",
+      "result": "void"
+    },
+    "POST /com.levin.oak.base/V1/api/ArticleChannel/create": {
+      "fields": {
+        "name": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "status",
+        "name"
+      ],
+      "summary": "新增",
+      "result": "string"
+    },
+    "GET /com.levin.oak.base/V1/api/ArticleChannel/list": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "containsName": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        },
+        "pageIndex": {
+          "type": "integer",
+          "description": "页面索引"
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "页面大小"
+        }
+      },
+      "required": [],
+      "summary": "查询列表",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/ArticleChannel/retrieve": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "查看详情",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/ArticleChannel/stat": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "containsName": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        }
+      },
+      "required": [],
+      "summary": "统计",
+      "result": "object"
+    },
+    "PUT /com.levin.oak.base/V1/api/ArticleChannel/update": {
+      "fields": {
+        "name": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "optimisticLock": {
+          "type": "integer",
+          "description": "乐观锁版本号"
+        },
+        "id": {
+          "type": "string",
+          "description": "id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "更新",
+      "result": "void"
+    },
+    "GET /com.levin.oak.base/V1/api/Article/list": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        },
+        "pageIndex": {
+          "type": "integer",
+          "description": "页面索引"
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "页面大小"
+        }
+      },
+      "required": [],
+      "summary": "查询列表",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/Article/retrieve": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "查看详情",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/Article/stat": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        }
+      },
+      "required": [],
+      "summary": "统计",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/AuditReport/list": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "gteCreateTime": {
+          "type": "string",
+          "description": "创建时间开始"
+        },
+        "lteCreateTime": {
+          "type": "string",
+          "description": "创建时间结束"
+        },
+        "pageIndex": {
+          "type": "integer",
+          "description": "页面索引"
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "页面大小"
+        }
+      },
+      "required": [],
+      "summary": "查询列表",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/AuditReport/retrieve": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "查看详情",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/BackendFixedJob/list": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "定时任务类名",
+          "minLength": 0,
+          "maxLength": 384
+        },
+        "containsName": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        },
+        "pageIndex": {
+          "type": "integer",
+          "description": "页面索引"
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "页面大小"
+        }
+      },
+      "required": [],
+      "summary": "查询列表",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/BackendFixedJob/retrieve": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "定时任务类名"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "查看详情",
+      "result": "object"
+    },
+    "POST /com.levin.oak.base/V1/api/Brand/create": {
+      "fields": {
+        "name": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "name",
+        "logo"
+      ],
+      "summary": "新增",
+      "result": "string"
+    },
+    "GET /com.levin.oak.base/V1/api/Brand/list": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        },
+        "pageIndex": {
+          "type": "integer",
+          "description": "页面索引"
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "页面大小"
+        }
+      },
+      "required": [],
+      "summary": "查询列表",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/Brand/retrieve": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "查看详情",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/Brand/stat": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        }
+      },
+      "required": [],
+      "summary": "统计",
+      "result": "object"
+    },
+    "PUT /com.levin.oak.base/V1/api/Brand/update": {
+      "fields": {
+        "name": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "optimisticLock": {
+          "type": "integer",
+          "description": "乐观锁版本号"
+        },
+        "id": {
+          "type": "string",
+          "description": "id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "更新",
+      "result": "void"
+    },
+    "GET /com.levin.oak.base/V1/api/ChannelPartner/list": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "description": "合作伙伴名称",
+          "minLength": 0,
+          "maxLength": 256
+        },
+        "containsName": {
+          "type": "string",
+          "description": "合作伙伴名称",
+          "minLength": 0,
+          "maxLength": 256
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        },
+        "pageIndex": {
+          "type": "integer",
+          "description": "页面索引"
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "页面大小"
+        }
+      },
+      "required": [],
+      "summary": "查询列表",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/ClientApp/list": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "应用Id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "description": "应用名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        },
+        "pageIndex": {
+          "type": "integer",
+          "description": "页面索引"
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "页面大小"
+        }
+      },
+      "required": [],
+      "summary": "查询列表",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/ClientApp/retrieve": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "应用Id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "查看详情",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/Customer/list": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "description": "合作伙伴名称",
+          "minLength": 0,
+          "maxLength": 256
+        },
+        "containsName": {
+          "type": "string",
+          "description": "合作伙伴名称",
+          "minLength": 0,
+          "maxLength": 256
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        },
+        "pageIndex": {
+          "type": "integer",
+          "description": "页面索引"
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "页面大小"
+        }
+      },
+      "required": [],
+      "summary": "查询列表",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/DailyAccessStat/overview": {
+      "fields": {
+        "statDate": {
+          "type": "string"
+        },
+        "accessSide": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "statDate",
+        "accessSide"
+      ],
+      "summary": "查询每日访问及节点性能概览",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/DataMaskingSetting/list": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "containsName": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        },
+        "pageIndex": {
+          "type": "integer",
+          "description": "页面索引"
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "页面大小"
+        }
+      },
+      "required": [],
+      "summary": "查询列表",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/DataMaskingSetting/retrieve": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "查看详情",
+      "result": "object"
+    },
+    "POST /com.levin.oak.base/V1/api/Demo/create": {
+      "fields": {},
+      "required": [],
+      "summary": "新增",
+      "result": "string"
+    },
+    "GET /com.levin.oak.base/V1/api/Demo/list": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        },
+        "pageIndex": {
+          "type": "integer",
+          "description": "页面索引"
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "页面大小"
+        }
+      },
+      "required": [],
+      "summary": "查询列表",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/Demo/retrieve": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "查看详情",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/Demo/stat": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        }
+      },
+      "required": [],
+      "summary": "统计",
+      "result": "object"
+    },
+    "PUT /com.levin.oak.base/V1/api/Demo/update": {
+      "fields": {
+        "optimisticLock": {
+          "type": "integer",
+          "description": "乐观锁版本号"
+        },
+        "id": {
+          "type": "string",
+          "description": "id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "更新",
+      "result": "void"
+    },
+    "GET /com.levin.oak.base/V1/api/Dict/list": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "code": {
+          "type": "string",
+          "description": "字典编码",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "containsName": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        },
+        "pageIndex": {
+          "type": "integer",
+          "description": "页面索引"
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "页面大小"
+        }
+      },
+      "required": [],
+      "summary": "查询列表",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/Dict/retrieve": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "查看详情",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/Dict/stat": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "code": {
+          "type": "string",
+          "description": "字典编码",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "containsName": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        }
+      },
+      "required": [],
+      "summary": "统计",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/I18nRes/list": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        },
+        "pageIndex": {
+          "type": "integer",
+          "description": "页面索引"
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "页面大小"
+        }
+      },
+      "required": [],
+      "summary": "查询列表",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/I18nRes/retrieve": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "查看详情",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/I18nRes/stat": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        }
+      },
+      "required": [],
+      "summary": "统计",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/ImportExportTemplate/list": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "gteCreateTime": {
+          "type": "string",
+          "description": "创建时间开始"
+        },
+        "lteCreateTime": {
+          "type": "string",
+          "description": "创建时间结束"
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        },
+        "pageIndex": {
+          "type": "integer",
+          "description": "页面索引"
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "页面大小"
+        }
+      },
+      "required": [],
+      "summary": "查询列表",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/ImportExportTemplate/retrieve": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "查看详情",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/Inbox/list": {
+      "fields": {
+        "pageIndex": {
+          "type": "integer",
+          "description": "页面索引"
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "页面大小"
+        }
+      },
+      "required": [],
+      "summary": "查询列表",
+      "result": "object"
+    },
+    "POST /com.levin.oak.base/V1/api/JobPost/create": {
+      "fields": {
+        "code": {
+          "type": "string",
+          "description": "编码",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "code",
+        "type",
+        "name"
+      ],
+      "summary": "新增",
+      "result": "string"
+    },
+    "GET /com.levin.oak.base/V1/api/JobPost/list": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "code": {
+          "type": "string",
+          "description": "编码",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "containsName": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        },
+        "pageIndex": {
+          "type": "integer",
+          "description": "页面索引"
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "页面大小"
+        }
+      },
+      "required": [],
+      "summary": "查询列表",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/JobPost/retrieve": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "查看详情",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/JobPost/stat": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "code": {
+          "type": "string",
+          "description": "编码",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "containsName": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        }
+      },
+      "required": [],
+      "summary": "统计",
+      "result": "object"
+    },
+    "PUT /com.levin.oak.base/V1/api/JobPost/update": {
+      "fields": {
+        "name": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "optimisticLock": {
+          "type": "integer",
+          "description": "乐观锁版本号"
+        },
+        "id": {
+          "type": "string",
+          "description": "id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "更新",
+      "result": "void"
+    },
+    "GET /com.levin.oak.base/V1/api/LegalSubject/list": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        },
+        "pageIndex": {
+          "type": "integer",
+          "description": "页面索引"
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "页面大小"
+        }
+      },
+      "required": [],
+      "summary": "查询列表",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/LegalSubject/retrieve": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "查看详情",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/MemberUser/list": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "ID",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "level": {
+          "type": "integer",
+          "description": "用户等级"
+        },
+        "containsName": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        },
+        "pageIndex": {
+          "type": "integer",
+          "description": "页面索引"
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "页面大小"
+        }
+      },
+      "required": [],
+      "summary": "查询列表",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/MemberUser/retrieve": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "ID"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "查看详情",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/MemberUser/stat": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "ID",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "level": {
+          "type": "integer",
+          "description": "用户等级"
+        },
+        "containsName": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        }
+      },
+      "required": [],
+      "summary": "统计",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/Menu/list": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "containsName": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        },
+        "pageIndex": {
+          "type": "integer",
+          "description": "页面索引"
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "页面大小"
+        }
+      },
+      "required": [],
+      "summary": "查询列表",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/Menu/retrieve": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "查看详情",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/Menu/stat": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "containsName": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        }
+      },
+      "required": [],
+      "summary": "统计",
+      "result": "object"
+    },
+    "POST /com.levin.oak.base/V1/api/Nation/create": {
+      "fields": {},
+      "required": [
+        "id"
+      ],
+      "summary": "新增",
+      "result": "string"
+    },
+    "GET /com.levin.oak.base/V1/api/Nation/list": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "国家码",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        },
+        "pageIndex": {
+          "type": "integer",
+          "description": "页面索引"
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "页面大小"
+        }
+      },
+      "required": [],
+      "summary": "查询列表",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/Nation/retrieve": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "国家码"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "查看详情",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/Nation/stat": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "国家码",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        }
+      },
+      "required": [],
+      "summary": "统计",
+      "result": "object"
+    },
+    "PUT /com.levin.oak.base/V1/api/Nation/update": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "国家码"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "更新",
+      "result": "void"
+    },
+    "GET /com.levin.oak.base/V1/api/NoticeProcessLog/list": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "pageIndex": {
+          "type": "integer",
+          "description": "页面索引"
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "页面大小"
+        }
+      },
+      "required": [],
+      "summary": "查询列表",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/NoticeProcessLog/retrieve": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "查看详情",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/NoticeProcessLog/stat": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        }
+      },
+      "required": [],
+      "summary": "统计",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/Notice/list": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "containsName": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        },
+        "pageIndex": {
+          "type": "integer",
+          "description": "页面索引"
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "页面大小"
+        }
+      },
+      "required": [],
+      "summary": "查询列表",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/Notice/retrieve": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "查看详情",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/Notice/stat": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "containsName": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        }
+      },
+      "required": [],
+      "summary": "统计",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/OpenArea/list": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "ID",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        },
+        "pageIndex": {
+          "type": "integer",
+          "description": "页面索引"
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "页面大小"
+        }
+      },
+      "required": [],
+      "summary": "查询列表",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/OpenArea/retrieve": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "ID"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "查看详情",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/OpenArea/stat": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "ID",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        }
+      },
+      "required": [],
+      "summary": "统计",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/Org/list": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "ID",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "code": {
+          "type": "string",
+          "description": "组织编码",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "containsName": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        },
+        "pageIndex": {
+          "type": "integer",
+          "description": "页面索引"
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "页面大小"
+        }
+      },
+      "required": [],
+      "summary": "查询列表",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/Org/retrieve": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "ID"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "查看详情",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/Partner/list": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "description": "合作伙伴名称",
+          "minLength": 0,
+          "maxLength": 256
+        },
+        "containsName": {
+          "type": "string",
+          "description": "合作伙伴名称",
+          "minLength": 0,
+          "maxLength": 256
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        },
+        "pageIndex": {
+          "type": "integer",
+          "description": "页面索引"
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "页面大小"
+        }
+      },
+      "required": [],
+      "summary": "查询列表",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/Partner/retrieve": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "查看详情",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/PlatformDomain/list": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "领域ID",
+          "minLength": 0,
+          "maxLength": 384
+        },
+        "containsName": {
+          "type": "string",
+          "description": "领域名称",
+          "minLength": 0,
+          "maxLength": 512
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        },
+        "pageIndex": {
+          "type": "integer",
+          "description": "页面索引"
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "页面大小"
+        }
+      },
+      "required": [],
+      "summary": "查询列表",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/PlatformDomain/retrieve": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "领域ID"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "查看详情",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/RobotNotifyGroup/list": {
+      "fields": {
+        "name": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        },
+        "pageIndex": {
+          "type": "integer",
+          "description": "页面索引"
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "页面大小"
+        }
+      },
+      "required": [],
+      "summary": "查询列表",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/RobotNotifyGroup/retrieve": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "通知群标识"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "查看详情",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/SettingHistoryData/list": {
+      "fields": {
+        "gteCreateTime": {
+          "type": "string",
+          "description": "创建时间开始"
+        },
+        "lteCreateTime": {
+          "type": "string",
+          "description": "创建时间结束"
+        },
+        "pageIndex": {
+          "type": "integer",
+          "description": "页面索引"
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "页面大小"
+        }
+      },
+      "required": [],
+      "summary": "查询列表",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/SettingHistoryData/retrieve": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "查看详情",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/SimpleApi/list": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "containsName": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "gteCreateTime": {
+          "type": "string",
+          "description": "创建时间开始"
+        },
+        "lteCreateTime": {
+          "type": "string",
+          "description": "创建时间结束"
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        },
+        "pageIndex": {
+          "type": "integer",
+          "description": "页面索引"
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "页面大小"
+        }
+      },
+      "required": [],
+      "summary": "查询列表",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/SimpleApi/retrieve": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "查看详情",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/SimpleApi/stat": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "containsName": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "gteCreateTime": {
+          "type": "string",
+          "description": "创建时间开始"
+        },
+        "lteCreateTime": {
+          "type": "string",
+          "description": "创建时间结束"
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        }
+      },
+      "required": [],
+      "summary": "统计",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/SimpleForm/list": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "containsName": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        },
+        "pageIndex": {
+          "type": "integer",
+          "description": "页面索引"
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "页面大小"
+        }
+      },
+      "required": [],
+      "summary": "查询列表",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/SimpleForm/retrieve": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "查看详情",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/SimpleForm/stat": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "containsName": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        }
+      },
+      "required": [],
+      "summary": "统计",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/SimplePage/list": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "containsName": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        },
+        "pageIndex": {
+          "type": "integer",
+          "description": "页面索引"
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "页面大小"
+        }
+      },
+      "required": [],
+      "summary": "查询列表",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/SimplePage/retrieve": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "查看详情",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/SimplePage/stat": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "containsName": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        }
+      },
+      "required": [],
+      "summary": "统计",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/SocialUser/list": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        },
+        "pageIndex": {
+          "type": "integer",
+          "description": "页面索引"
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "页面大小"
+        }
+      },
+      "required": [],
+      "summary": "查询列表",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/SocialUser/retrieve": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "查看详情",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/SocialUser/stat": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        }
+      },
+      "required": [],
+      "summary": "统计",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/SupplierPartner/list": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "description": "合作伙伴名称",
+          "minLength": 0,
+          "maxLength": 256
+        },
+        "containsName": {
+          "type": "string",
+          "description": "合作伙伴名称",
+          "minLength": 0,
+          "maxLength": 256
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        },
+        "pageIndex": {
+          "type": "integer",
+          "description": "页面索引"
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "页面大小"
+        }
+      },
+      "required": [],
+      "summary": "查询列表",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/TenantCustomMenu/list": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "containsName": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        },
+        "pageIndex": {
+          "type": "integer",
+          "description": "页面索引"
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "页面大小"
+        }
+      },
+      "required": [],
+      "summary": "查询列表",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/TenantCustomMenu/retrieve": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "查看详情",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/TenantCustomMenu/stat": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "containsName": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        }
+      },
+      "required": [],
+      "summary": "统计",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/UiSetting/list": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "containsName": {
+          "type": "string",
+          "description": "名称",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "enable": {
+          "type": "boolean",
+          "description": "是否启用"
+        },
+        "pageIndex": {
+          "type": "integer",
+          "description": "页面索引"
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "页面大小"
+        }
+      },
+      "required": [],
+      "summary": "查询列表",
+      "result": "object"
+    },
+    "GET /com.levin.oak.base/V1/api/UiSetting/retrieve": {
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "summary": "查看详情",
+      "result": "object"
+    }
+  }
+}

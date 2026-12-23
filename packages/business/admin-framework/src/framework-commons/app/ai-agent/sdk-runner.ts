@@ -24,6 +24,7 @@ import { viewSteps } from './view-request';
 import {
   AgentPlanError,
   skillAvailable,
+  sessionSkills,
   executeAgentSkill,
   listAdminAgentSkills,
   previewAgentWrite,
@@ -186,6 +187,7 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
               : await previewAgentWrite(
                   { skill: skill.id, arguments: args },
                   superAdmin,
+                  skill,
                 );
           await checkpoint();
           if (changed) {
@@ -213,6 +215,7 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
       execute: async (raw, _, details) => {
         await checkpoint();
         if (changed) return rejectStale;
+        if (!page && !available(skill)) throw Error('工具已失效或无权使用');
         const id = details?.toolCall?.callId ?? '';
         const entry: AgentExecutionTrace = prepared.get(id)?.entry ?? {
           id: ++seq,
@@ -262,6 +265,7 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
               : await executeAgentSkill(
                   { skill: skill.id, arguments: args },
                   superAdmin,
+                  skill,
                 );
           signal?.throwIfAborted();
           if (!page && !available(skill)) throw Error('权限已改变');
@@ -307,6 +311,12 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
   }
   for (const skill of businessContracts(registry, superAdmin))
     tools.push(bind(skill));
+  // SDK 每次请求会重新读取 Agent.tools，并按 isEnabled 检查当前权限。
+  const runtime = await sessionSkills(superAdmin, signal, (items) => {
+    for (const item of items)
+      if (!names.has(toolName(item.id))) tools.push(bind(item));
+  });
+  for (const skill of runtime) tools.push(bind(skill));
   if (shared && !control.answering && !control.image) {
     tools.push(bind(shared.skill));
     if (shared.commit) tools.push(bind(shared.commit));

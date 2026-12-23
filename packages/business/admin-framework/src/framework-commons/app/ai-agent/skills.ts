@@ -41,6 +41,7 @@ export interface AgentSkill {
     properties: Record<
       string,
       {
+        description?: string;
         enum?: readonly (boolean | number | string)[];
         maximum?: number;
         maxLength?: number;
@@ -62,12 +63,44 @@ export interface AgentSkill {
   writeIntent?: readonly string[];
 }
 
+// 运行时工具只属于创建它的 SDK 会话。只缓存工厂，不把当次用户的可见项写回全局目录。
+type Expose = (skills: AgentSkill[]) => void;
+type ToolSource = (
+  signal: AbortSignal | undefined,
+  expose: Expose,
+) => Promise<AgentSkill[]>;
+const sources = new Map<string, ToolSource>();
+const scoped = new WeakMap<AgentSkill, () => boolean>();
+export async function sessionSkills(
+  superAdmin: boolean,
+  signal: AbortSignal | undefined,
+  expose: Expose,
+) {
+  const calls = [...sources].map(async ([moduleId, factory]) => {
+    const check = (tools: AgentSkill[]) => {
+      signal?.throwIfAborted();
+      for (const tool of tools) {
+        if (!tool.id.startsWith(moduleId + '.'))
+          throw Error('运行时工具缺少所属模块');
+        scoped.set(
+          tool,
+          () => sources.get(moduleId) === factory && !signal?.aborted,
+        );
+      }
+      return tools.filter((t) => superAdmin || t.permission !== 'superAdmin');
+    };
+    return check(await factory(signal, (items) => expose(check(items))));
+  });
+  return (await Promise.all(calls)).flat();
+}
+
 const moduleSkills = new Map<string, readonly AgentSkill[]>();
 
 // 业务模块逐项注册真实接口处理器；菜单、页面动作和模型输出均不是技能注册源。
 export function registerAdminAgentSkills(
   moduleId: string,
   skills: readonly AgentSkill[],
+  source?: ToolSource,
 ) {
   if (
     !moduleId ||
@@ -84,13 +117,18 @@ export function registerAdminAgentSkills(
     throw new Error('Agent 技能 ID 不得重复，必须带所属模块前缀与输入 Schema');
   }
   moduleSkills.set(moduleId, [...skills]);
+  if (source) sources.set(moduleId, source);
+  else sources.delete(moduleId);
 }
 
 export function skillAvailable(skill: AgentSkill, superAdmin: boolean) {
   if (!superAdmin && skill.permission === 'superAdmin') return false;
   try {
     return (
-      [...moduleSkills.values()].some((entries) => entries.includes(skill)) &&
+      (scoped.get(skill)?.() ??
+        [...moduleSkills.values()].some((entries) =>
+          entries.includes(skill),
+        )) &&
       skill.available?.() !== false
     );
   } catch {
@@ -138,7 +176,16 @@ export function agentLimit(value: unknown, maximum: number): number {
   return Number(limit);
 }
 
-function requireSkill(call: AgentSkillCall, superAdmin: boolean): AgentSkill {
+function requireSkill(
+  call: AgentSkillCall,
+  superAdmin: boolean,
+  bound?: AgentSkill,
+): AgentSkill {
+  if (bound) {
+    if (bound.id !== call.skill || !skillAvailable(bound, superAdmin))
+      throw Error('当前用户不可调用此技能');
+    return bound;
+  }
   const skill = listAdminAgentSkills(superAdmin).find(
     (entry) => entry.id === call.skill,
   );
@@ -189,8 +236,9 @@ export function validateAgentSkillArguments(skill: AgentSkill, value: unknown) {
 export async function executeAgentSkill(
   call: AgentSkillCall,
   superAdmin: boolean,
+  bound?: AgentSkill,
 ) {
-  const skill = requireSkill(call, superAdmin);
+  const skill = requireSkill(call, superAdmin, bound);
   if (skill.risk !== 'read' || !skill.execute)
     throw new Error('此技能不允许直接执行');
   return skill.execute(
@@ -202,8 +250,9 @@ export async function executeAgentSkill(
 export async function previewAgentWrite(
   call: AgentSkillCall,
   superAdmin: boolean,
+  bound?: AgentSkill,
 ) {
-  const skill = requireSkill(call, superAdmin);
+  const skill = requireSkill(call, superAdmin, bound);
   if (skill.risk !== 'confirm' || !skill.preview)
     throw new Error('不是已登记的写入技能');
   const args = { ...validateAgentSkillArguments(skill, call.arguments) };
@@ -215,13 +264,13 @@ export async function previewAgentWrite(
     ...pending,
     execute: async () => {
       if (consumed) throw new Error('本次写入已尝试提交，禁止重复执行');
-      requireSkill(call, superAdmin);
+      requireSkill(call, superAdmin, skill);
       validateAgentSkillArguments(skill, args);
       consumed = true;
       return pending.execute();
     },
     recheck: async () => {
-      requireSkill(call, superAdmin);
+      requireSkill(call, superAdmin, skill);
       return pending.recheck();
     },
   };

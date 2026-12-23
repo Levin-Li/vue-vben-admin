@@ -68,6 +68,21 @@ function canonical(value: unknown): string {
       : v,
   );
 }
+// 只允许按日计数或单列计数，不回传原始响应、详情字段或任意维度值。
+export function projectCounts(raw: unknown[][], daily: boolean) {
+  return raw.slice(0, 20).map((row) => {
+    const value = row.at(-1);
+    if (
+      row.length !== (daily ? 2 : 1) ||
+      !['string', 'number'].includes(typeof value) ||
+      !/^\d+$/.test(String(value)) ||
+      (daily &&
+        (typeof row[0] !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(row[0])))
+    )
+      throw Error('预览数据不是计数');
+    return { count: String(value), ...(daily ? { day: row[0] } : {}) };
+  });
+}
 export function reportSkills(
   navigate: (path: string) => Promise<unknown>,
 ): AgentSkill[] {
@@ -138,7 +153,7 @@ export function reportSkills(
       maxRecords: 20,
       available: () => can('list', 'getDraft'),
       description:
-        '按完整 name 精确搜索报表。传 reportId 查草稿组件和版本，加 datasetId 查字段和指标，componentId 查组件，page 和 pageSize 分页，selectedComponentId 为最近编辑的组件，修改前先读取，重名需用户选择。',
+        '按完整 name 精确搜索报表。核对保存的计数图表实际值请传 reportId、componentId 和 previewCounts=true，每次一个组件，最多20行，不支持明细。传 reportId 查草稿组件和版本，加 datasetId 查字段和指标，componentId 查组件，page 和 pageSize 分页，selectedComponentId 为最近编辑的组件，修改前先读取，重名需用户选择。',
       inputSchema: {
         required: [],
         properties: {
@@ -146,13 +161,17 @@ export function reportSkills(
           reportId: text,
           datasetId: text,
           componentId: text,
+          previewCounts: { type: 'boolean' },
           page: { type: 'integer', minimum: 1, maximum: 10000 },
           pageSize: { type: 'integer', minimum: 1, maximum: 20 },
         },
       },
       sourceBindings: agentServiceBindings(service, 'list', 'getDraft'),
       async execute(args) {
-        if (!args.reportId && (args.datasetId || args.componentId))
+        if (
+          !args.reportId &&
+          (args.datasetId || args.componentId || args.previewCounts)
+        )
           throw new Error('查看配置需先指定报表');
         if (args.reportId) {
           const before = context();
@@ -160,6 +179,76 @@ export function reportSkills(
           if (!can('list', 'getDraft') || before !== context())
             throw new Error('操作范围已变化');
           checkScope(d);
+          if (args.previewCounts) {
+            const verifyScope = () => {
+              if (
+                before !== context() ||
+                !can('list', 'getDraft') ||
+                !agentPermission(viewer, 'page') ||
+                !agentPermission(viewer, 'query')
+              )
+                throw Error('预览权限或范围变化');
+              checkScope(d);
+            };
+            verifyScope();
+            const component = d.draft?.components.find(
+              (c) => c.id === args.componentId,
+            );
+            const dataset = d.draft?.datasets.find(
+              (ds) => ds.id === component?.dataset,
+            );
+            if (
+              !component ||
+              !dataset ||
+              dataset.sharedDatasetId ||
+              dataset.dataSourceId
+            )
+              throw Error('仅支持内置源计数');
+            const columns = dataset.fields;
+            const daily =
+              columns.length === 2 &&
+              columns[0]?.grain === 'DAY' &&
+              columns[0].aggregation === 'NONE';
+            if (
+              (columns.length !== 1 && !daily) ||
+              columns.at(-1)?.aggregation !== 'COUNT'
+            )
+              throw Error('只允许计数或日期与计数');
+            const v = version(d);
+            const page = await viewer.page(v);
+            verifyScope();
+            const target = page.components.find((c) => c.id === component.id);
+            if (
+              !target ||
+              target.outputRestricted ||
+              [...page.parameters, ...(target.localParameters ?? [])].some(
+                (p) => p.required || p.requiredForAll,
+              )
+            )
+              throw Error('组件不可用或需要填入筛选条件');
+            const result = await viewer.query(v, component.id, {});
+            verifyScope();
+            if (
+              result.pivot ||
+              !target.outputFieldIds?.length ||
+              target.outputFieldIds.length !== columns.length ||
+              JSON.stringify(target.outputFieldIds) !==
+                JSON.stringify(result.outputFieldIds)
+            )
+              throw Error('预览列不一致');
+            const rows = projectCounts(result.rows, daily);
+            return {
+              source: '已保存草稿 · 实际预览',
+              count: rows.length,
+              data: {
+                reportId: d.reportId,
+                version: d.definitionVersion,
+                componentId: component.id,
+                rows,
+                hasMore: result.rows.length > 20,
+              },
+            };
+          }
           const session = openReportSession(
             d.reportId,
             d.definitionVersion,

@@ -1,0 +1,1 @@
+[{"name":"swagger_DailyAccessStatService_overview","method":"overview","httpMethod":"GET","path":"/DailyAccessStat/overview","description":"性能监控 · 查询每日访问及节点性能概览","inputSchema":{"properties":{"statDate":{"type":"string","maxLength":128},"accessSide":{"type":"string","maxLength":128}},"required":["statDate","accessSide"]},"risk":"read","output":"object"}]

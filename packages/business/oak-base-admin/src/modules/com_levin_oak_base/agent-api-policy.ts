@@ -1,38 +1,12 @@
+import rules from './agent-api-rules.json';
 import { readOf, resourceOf } from './agent-resource-policy';
 import catalog from './api/agent-api-candidates.json';
 
 type Entry = (typeof catalog.candidates)[number];
 
 // 审查范围按业务服务登记，不以名字中没有敏感词推断为安全写入。
-const reviewedWrites = new Set([
-  'AreaService',
-  'ArticleChannelService',
-  'BrandService',
-  'ChannelPartnerService',
-  'CustomerService',
-  'DemoService',
-  'JobPostService',
-  'NationService',
-  'SupplierPartnerService',
-]);
-const legacyReads = new Set([
-  'AddressService',
-  'ArticleService',
-  'DictService',
-  'I18nResService',
-  'LegalSubjectService',
-  'NoticeService',
-  'OpenAreaService',
-  'OrgService',
-  'PartnerService',
-  'SimpleFormService',
-  'SimplePageService',
-  'TicketQueueService',
-  'TicketService',
-  'WorkflowDefinitionService',
-  'WorkflowExpenseService',
-  'WorkflowRequestService',
-]);
+const reviewedWrites = new Set(rules.reviewedWrites);
+const legacyReads = new Set(rules.legacyReads);
 
 const byOwner = new Map<string, Entry[]>();
 const controllers = new Map<string, number>();
@@ -95,30 +69,13 @@ export function generatedEntry(owner: string, method: string) {
 }
 
 export function generatedFields(method: string) {
-  const scope = ['tenantId', 'orgId'];
-  switch (method) {
-    case 'retrieve':
-      return [...scope, 'id'];
-    case 'list':
-      return [
-        ...scope,
-        'id',
-        'name',
-        'code',
-        'containsName',
-        'enable',
-        'pageIndex',
-        'pageSize',
-      ];
-    case 'stat':
-      return [...scope, 'id', 'name', 'code', 'containsName', 'enable'];
-    case 'create':
-      return [...scope, 'name', 'code'];
-    case 'update':
-      return [...scope, 'id', 'name', 'optimisticLock'];
-    default:
-      throw new Error('该操作需要专门的业务技能');
-  }
+  if (!Object.hasOwn(rules.fields, method))
+    throw new Error('该操作需要专门的业务技能');
+  return [
+    'tenantId',
+    'orgId',
+    ...rules.fields[method as keyof typeof rules.fields],
+  ];
 }
 
 export function validateGeneratedData(

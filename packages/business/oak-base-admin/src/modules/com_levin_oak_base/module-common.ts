@@ -56,7 +56,10 @@ export function createOakBaseAdminModuleWithContract(
   return {
     apiModuleBase: OAK_BASE_API_MODULE,
     backendRouteMappings: oakBaseAdminBackendRouteMappings,
-    agentHelp: helpManifest.documents.map(({ title, pages }) => ({ title, pages })),
+    agentHelp: helpManifest.documents.map(({ title, pages }) => ({
+      title,
+      pages,
+    })),
     locales: oakBaseAdminLocales,
     name: OAK_BASE_MODULE_NAME,
     order: 100,
@@ -106,16 +109,23 @@ export function createOakBaseAdminModuleWithContract(
       registerAssistantLoader(
         OAK_BASE_MODULE_NAME,
         async () => {
-          const [{ oakBusinessSkills }, { oakBrowserAgentTransport }] =
-            await Promise.all([loadTools(), loadTransport()]);
-          registerAdminAgentSkills(OAK_BASE_MODULE_NAME, oakBusinessSkills(context.router));
+          const [
+            { oakBusinessSkills, swaggerTools },
+            { oakBrowserAgentTransport },
+          ] = await Promise.all([loadTools(), loadTransport()]);
+          registerAdminAgentSkills(
+            OAK_BASE_MODULE_NAME,
+            oakBusinessSkills(context.router),
+            swaggerTools,
+          );
           registerAdminAgentModelTransport(oakBrowserAgentTransport);
         },
-        () => Promise.all([
-          loadTools(),
-          loadTransport(),
-          import('@levin/oak-base-admin/ai-sdk-browser'),
-        ]),
+        () =>
+          Promise.all([
+            loadTools(),
+            loadTransport(),
+            import('@levin/oak-base-admin/ai-sdk-browser'),
+          ]),
       );
       // 模块初始化不处于 Vue 组件生命周期，使用应用级注册避免错误绑定自动卸载钩子。
       addLayoutHeaderExtensionAreaItem('center', {

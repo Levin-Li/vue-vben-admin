@@ -1,0 +1,74 @@
+{
+  "reviewedWrites": [
+    "AreaService",
+    "ArticleChannelService",
+    "BrandService",
+    "ChannelPartnerService",
+    "CustomerService",
+    "DemoService",
+    "JobPostService",
+    "NationService",
+    "SupplierPartnerService"
+  ],
+  "legacyReads": [
+    "AddressService",
+    "ArticleService",
+    "DictService",
+    "I18nResService",
+    "LegalSubjectService",
+    "NoticeService",
+    "OpenAreaService",
+    "OrgService",
+    "PartnerService",
+    "SimpleFormService",
+    "SimplePageService",
+    "TicketQueueService",
+    "TicketService",
+    "WorkflowDefinitionService",
+    "WorkflowExpenseService",
+    "WorkflowRequestService"
+  ],
+  "fields": {
+    "retrieve": [
+      "id"
+    ],
+    "list": [
+      "id",
+      "name",
+      "code",
+      "containsName",
+      "enable",
+      "pageIndex",
+      "pageSize"
+    ],
+    "stat": [
+      "id",
+      "name",
+      "code",
+      "containsName",
+      "enable"
+    ],
+    "create": [
+      "name",
+      "code"
+    ],
+    "update": [
+      "id",
+      "name",
+      "optimisticLock"
+    ]
+  },
+  "required": {
+    "retrieve": [
+      "id"
+    ],
+    "create": [
+      "name"
+    ],
+    "update": [
+      "id",
+      "name",
+      "optimisticLock"
+    ]
+  }
+}
