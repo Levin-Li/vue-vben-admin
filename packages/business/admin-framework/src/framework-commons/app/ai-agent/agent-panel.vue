@@ -23,6 +23,7 @@ import { Tooltip } from 'ant-design-vue';
 
 import AgentQuestions from './agent-questions.vue';
 import { useAssistantDisplay } from './display';
+import { clipboardImages, prepareImage } from './screenshots';
 import { useHistory } from './history';
 import { pageTitle, viewTitle, type Navigation } from './page';
 import AgentFloatingWindow from './agent-floating-window.vue';
@@ -81,7 +82,7 @@ const assistance = computed(() => {
     : '当前页面暂不支持';
 });
 const help =
-  '开启后优先使用业务技能。缺少技能时，可在授权页操作查询、翻页、详情、树、页签和普通输入控件。保存和批量操作仅按本次清单授权，删除需再次确认。请在原页面核对，最多 20 条。部分可见数据可能发送给所选模型服务商，不会录屏或截图。';
+  '默认通过授权页面操作查询、翻页、详情、树、页签和普通输入控件。保存和批量操作仅按本次清单授权，删除需再次确认。请在原页面核对，最多 20 条。部分可见数据可能发送给所选模型服务商，不会录屏或截图。';
 const settingsOpen = ref(false);
 const configurationComponent = getAgentConfigurationComponent();
 const draft = ref('');
@@ -124,7 +125,6 @@ function applyAddress() {
   if (next !== address.value) {
     history.select();
     draft.value = '';
-    shared.value = false;
     streamingText.value = '';
   }
   void switchAddress(next);
@@ -163,7 +163,6 @@ watch(local, (enabled) => {
   // 两个渠道不能静默共享先前对话。
   history.restore();
   draft.value = '';
-  shared.value = false;
   streamingText.value = '';
   addressVisible.value = false;
   if (enabled) void connect();
@@ -347,7 +346,32 @@ watch([open, busy], () => {
 watch([local, ready], () => {
   if (local.value) modelOpen.value = false;
 });
-const shared = ref(false);
+const shared = ref(true);
+const mode = ref<'fast' | 'human'>('fast');
+const modeKey = computed(() =>
+  props.userId
+    ? JSON.stringify(['assistant-mode', props.userId, props.scopeKey ?? ''])
+    : '',
+);
+watch(
+  modeKey,
+  (key) => {
+    mode.value = 'fast';
+    try {
+      if (key && localStorage.getItem(key) === 'human') mode.value = 'human';
+    } catch {
+      /* 浏览器禁用存储时仅当前会话有效 */
+    }
+  },
+  { immediate: true, flush: 'sync' },
+);
+function rememberMode() {
+  try {
+    if (modeKey.value) localStorage.setItem(modeKey.value, mode.value);
+  } catch {
+    /* 保留内存选择 */
+  }
+}
 const associated = computed(
   () => pageTitle(props.navigation) ?? viewTitle(props.navigation),
 );
@@ -384,44 +408,46 @@ watch(
   },
   { deep: true },
 );
-const image = ref('');
+const images = ref<string[]>([]);
+const image = computed(() => images.value[0]);
 const imageError = ref('');
 const reading = ref(false);
 let pasteSequence = 0;
+let pendingImages = Promise.resolve();
 function removeImage() {
   pasteSequence++;
   reading.value = false;
-  image.value = '';
+  images.value = [];
   imageError.value = '';
 }
 function paste(event: ClipboardEvent) {
-  const file = Array.from(event.clipboardData?.files ?? []).find((f) =>
-    f.type.startsWith('image/'),
-  );
-  if (!file) return;
+  const files = clipboardImages(event.clipboardData);
+  if (!files.length) return;
   event.preventDefault();
-  removeImage();
   if (pendingWrite.value || busy.value) {
     imageError.value = '请在当前操作结束后粘贴图片';
     return;
   }
-  if (
-    !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
-    file.size > 3 * 1024 * 1024
-  ) {
-    imageError.value = '请粘贴 3 MB 以内的 PNG、JPEG 或 WebP 图片';
-    return;
-  }
   const seq = pasteSequence;
-  const reader = new FileReader();
   reading.value = true;
-  reader.onloadend = () => {
-    if (seq !== pasteSequence) return;
-    reading.value = false;
-    if (typeof reader.result === 'string') image.value = reader.result;
-    else imageError.value = '无法读取图片，请重新粘贴';
-  };
-  reader.readAsDataURL(file);
+  imageError.value = '';
+  const job = pendingImages.then(async () => {
+    for (const file of files) {
+      if (seq !== pasteSequence) return;
+      try {
+        const url = await prepareImage(file);
+        if (seq === pasteSequence) images.value.push(url);
+      } catch {
+        if (seq === pasteSequence)
+          imageError.value =
+            '无法读取或压缩截图，请粘贴 PNG、JPEG 或 WebP 图片';
+      }
+    }
+  });
+  pendingImages = job;
+  void job.finally(() => {
+    if (seq === pasteSequence && job === pendingImages) reading.value = false;
+  });
 }
 watch([local, providerCode, current], removeImage);
 const copied = ref<number>();
@@ -546,13 +572,11 @@ function switchSession(id?: string) {
   history.activate(channelSessions.value.find((s) => s.id === id));
   draft.value = '';
   plan.value = [];
-  shared.value = false;
   retry.value = '';
   void scrollToLatest();
 }
 watch(current, (id, old) => {
   if (old && old !== id) {
-    shared.value = false;
     draft.value = '';
     retry.value = '';
     plan.value = [];
@@ -588,7 +612,6 @@ function clearConversation() {
   clearAdjustments();
   unpause();
   history.reset();
-  shared.value = false;
   retry.value = '';
   plan.value = [];
   addressVisible.value = false;
@@ -695,6 +718,7 @@ onMounted(() => {
 watch(activeContextKey, (identity, previousIdentity) => {
   if (identity !== previousIdentity) {
     clearConversation();
+    shared.value = true;
     if (props.accessToken) void refreshProviders();
   }
 });
@@ -715,7 +739,8 @@ async function send(answering = false) {
   if (busy.value && !answering) return adjustTask();
   if (reading.value || (image.value && pendingWrite.value)) return;
   const attachment = image.value;
-  const content = draft.value.trim() || (attachment ? '请描述这张图片。' : '');
+  const attachments = images.value.slice();
+  const content = draft.value.trim() || (attachment ? '请分析所附截图。' : '');
   if (!current.value && sessions.value.length >= 30) return;
   if (!content || busy.value || syncing.value || content.length > 4000) return;
   retry.value = '';
@@ -736,7 +761,8 @@ async function send(answering = false) {
   messages.value.push({ content, role: 'User' });
   busy.value = true;
   const startingIdentity = activeContextKey();
-  const currentTurn = ++turnSequence;
+  // 批准是对同一任务的续办，原页面守卫仍须核对身份、授权与最新取消信号。
+  const currentTurn = pendingWrite.value ? turnSequence : ++turnSequence;
   turnController = new AbortController();
   const signal = turnController.signal;
   const reportProgress = (value: string) => {
@@ -892,6 +918,7 @@ async function send(answering = false) {
         {
           answering,
           image: attachment || undefined,
+          images: attachments,
           choice:
             chosen.value ??
             groups.value.find((group) => group.provider !== localCode)
@@ -903,6 +930,7 @@ async function send(answering = false) {
             !signal.aborted
               ? adjustments.splice(0)
               : [],
+          mode: mode.value,
           directory: () =>
             currentTurn === turnSequence &&
             !signal.aborted &&
@@ -912,6 +940,7 @@ async function send(answering = false) {
           navigation: shared.value
             ? () =>
                 shared.value &&
+                !turnController?.signal.aborted &&
                 currentTurn === turnSequence &&
                 !signal.aborted &&
                 startingIdentity === activeContextKey()
@@ -1073,25 +1102,37 @@ async function send(answering = false) {
           ></Tooltip>
         </div>
       </header>
-      <label
-        v-if="navigation"
-        class="page-toggle"
-        :class="{
-          sharing: shared,
-          unsupported: shared && navigation.path && !associated,
-        }"
-        :title="help + (shared ? ' 点击关闭页面辅助。' : '')"
-      >
-        <input
-          v-model="shared"
-          type="checkbox"
-          :disabled="!!pendingWrite || (busy && !shared)"
-          :aria-label="shared ? assistance + '，点击关闭页面辅助' : assistance"
-          :aria-description="help"
-        />
-        <IconifyIcon icon="lucide:mouse-pointer-click" />
-        <span>{{ assistance }}</span>
-      </label>
+      <div v-if="navigation && !local" class="page-options">
+        <label
+          class="page-toggle"
+          :class="{
+            sharing: shared,
+            unsupported: shared && navigation.path && !associated,
+          }"
+          :title="help + (shared ? ' 点击关闭页面辅助。' : '')"
+        >
+          <input
+            v-model="shared"
+            type="checkbox"
+            :disabled="!!pendingWrite || (busy && !shared)"
+            :aria-label="
+              shared ? assistance + '，点击关闭页面辅助' : assistance
+            "
+            :aria-description="help"
+          />
+          <IconifyIcon icon="lucide:mouse-pointer-click" />
+          <span>{{ assistance }}</span>
+        </label>
+        <select
+          v-model="mode"
+          aria-label="界面操作模式"
+          :disabled="busy || !!pendingWrite || !shared"
+          @change="rememberMode"
+        >
+          <option value="fast">快速操作</option>
+          <option value="human">模拟人操作</option>
+        </select>
+      </div>
       <div v-if="notice" role="status">{{ notice }}</div>
       <div class="agent-workspace">
         <button
@@ -1658,14 +1699,28 @@ async function send(answering = false) {
             </form>
           </div>
           <div v-if="image || imageError || reading" class="paste-preview">
-            <img v-if="image" :src="image" alt="待发送图片" />
+            <div v-for="(url, index) in images" :key="index" class="screenshot">
+              <img :src="url" :alt="'待发送截图 ' + (index + 1)" />
+              <button
+                type="button"
+                :aria-label="'移除截图 ' + (index + 1)"
+                @click="images.splice(index, 1)"
+              >
+                ×
+              </button>
+            </div>
             <span role="status">{{
               imageError ||
               (reading
                 ? '正在读取图片'
-                : '发送时将图片交给当前模型，仅本轮使用')
+                : '发送后仅供当前模型本轮分析，每张不超过 1 MB')
             }}</span>
-            <button type="button" aria-label="移除图片" @click="removeImage">
+            <button
+              v-if="imageError"
+              type="button"
+              aria-label="清除提示"
+              @click="imageError = ''"
+            >
               ×
             </button>
           </div>
@@ -1677,7 +1732,7 @@ async function send(answering = false) {
               :placeholder="
                 acceptingChanges
                   ? '补充要求，回车调整当前任务…'
-                  : '输入消息或描述任务…'
+                  : '输入任务或粘贴截图…'
               "
               rows="1"
               @paste="paste"
@@ -2018,10 +2073,29 @@ async function send(answering = false) {
 .thread-head button {
   flex-shrink: 0;
 }
+.page-options {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  padding-inline: 0.75rem;
+  gap: 0.375rem;
+}
+.page-options select {
+  background: hsl(var(--muted));
+  color: inherit;
+  font-size: 0.75rem;
+  border-radius: 0.375rem;
+  padding: 0.25rem;
+}
+.page-toggle span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .page-toggle {
+  max-width: 100%;
   display: flex;
   align-self: flex-start;
-  margin: 0.375rem 0.75rem;
+  margin: 0.375rem 0;
   align-items: center;
   gap: 0.25rem;
   cursor: pointer;
@@ -2263,7 +2337,25 @@ async function send(answering = false) {
 .message-meta button:hover {
   color: hsl(var(--foreground));
 }
+.screenshot {
+  position: relative;
+  flex: none;
+}
+.screenshot button {
+  position: absolute;
+  top: 0;
+  right: 0;
+  border-radius: 50%;
+  line-height: 1;
+  width: 1.25rem;
+  height: 1.25rem;
+  background: hsl(var(--foreground));
+  color: hsl(var(--background));
+}
 .paste-preview {
+  flex-wrap: wrap;
+  max-height: 9rem;
+  overflow: auto;
   font-size: 0.75rem;
   padding: 0.375rem 0.75rem;
 }

@@ -573,11 +573,22 @@ it('供应商分组搜索和切换，同一会话保留上下文，新会话沿�
 it('页面辅助按菜单权限切换提示，关闭后取消授权', async () => {
   const path = '/clob/V1/Customer';
   const navigation = { path, menus: [{ path, name: '客户' }], open: vi.fn() };
-  const view = mount(AgentPanel, { props: { navigation } });
+  const view = mount(AgentPanel, {
+    props: { navigation, userId: 'mode-test' },
+  });
   await view.get('.agent-launcher').trigger('click');
+
+  const mode = () => view.get<HTMLSelectElement>('[aria-label="界面操作模式"]');
+  expect(mode().element.value).toBe('fast');
+  await mode().setValue('human');
+  await view.setProps({ userId: 'another' });
+  await view.get('.agent-launcher').trigger('click');
+  expect(mode().element.value).toBe('fast');
+  await view.setProps({ userId: 'mode-test' });
+  await view.get('.agent-launcher').trigger('click');
+  expect(mode().element.value).toBe('human');
+  await mode().setValue('fast');
   const toggle = view.get('.page-toggle');
-  expect(toggle.text()).toContain('允许 AI 操作页面');
-  await toggle.get('input').setValue(true);
   expect(toggle.text()).toContain('正在协助操作 · 客户');
   await view.setProps({ navigation: { ...navigation, menus: [] } });
   expect(toggle.text()).toContain('当前页面暂不支持');

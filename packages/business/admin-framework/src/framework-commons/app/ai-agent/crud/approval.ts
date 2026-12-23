@@ -2,12 +2,13 @@ import { h } from 'vue';
 import { Modal } from 'ant-design-vue';
 
 export interface PageWrite {
-  action: 'save' | 'delete' | 'batchEdit' | 'batchDelete';
+  action: 'save' | 'export' | 'delete' | 'batchEdit' | 'batchDelete';
   row?: number;
   values?: string;
 }
 export interface SubmitGuard {
   savedId?: string;
+  onFailure?: (error:unknown) => void;
   verify: (payload: Record<string, unknown>) => void;
   attempted: boolean;
 }

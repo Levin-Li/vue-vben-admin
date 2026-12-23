@@ -685,7 +685,14 @@ describe('新增标准页面零适配', () => {
     });
   }
   it('通用查询、排序、翻页、定位、编辑、查看差异与校验', async () => {
-    const { apiService, turn } = await warehouse();
+    const { apiService, turn } = await warehouse({
+      // 真实列表必须同时有后端字段排序映射。
+      dataAttrPolicyProvider: (operation:string) => ({
+        id: 'warehouse', operation, methods: ['GET'], pathPatterns: ['/Warehouse/list'],
+        restricted: false, groups: [], nodes: {}, requestRoots: [],
+        viewRoots: { request: [], response: [] }, sortFields: {name:{stringLength:128}},
+      }),
+    });
     const tools = turn('查询仓库，排序，下一页，选中并编辑，检查差异');
     const execute = (action: string, args = {}) =>
       tools.skill.execute!({ action, ...args }, false);
@@ -705,6 +712,15 @@ describe('新增标准页面零适配', () => {
     expect(JSON.stringify(await execute('validate'))).toContain('通过');
     expect(apiService.update).not.toHaveBeenCalled();
   });
+  it('导出必须先打开已授权的设置窗口，撤销权限后不能下载',async()=>{
+    const {turn}=await warehouse();
+    const task=turn('导出仓库');
+    const response=await task.skill.execute!({action:'export'},false);
+    expect(JSON.stringify(response)).toContain('尚未下载');
+    const { config } = wrapper!.props() as { config: object };
+    await wrapper!.setProps({config:{...config,allowExport:false}});
+    await expect(task.confirmWrite({action:'export'})).rejects.toThrow();
+  });
   it('按用户确认新增，只能执行一次', async () => {
     const { apiService, turn } = await warehouse();
     const task = turn('新增仓库并保存');
@@ -719,6 +735,27 @@ describe('新增标准页面零适配', () => {
     );
     expect(apiService.create).toHaveBeenCalledOnce();
     await expect(task.confirmWrite({ action: 'save' })).rejects.toThrow();
+  });
+  it('缺少必填值时从原指令修正表单，重新校验后等待新的确认',async()=>{
+    const {apiService,turn}=await warehouse();
+    const task=turn('新增仓库，仓库名称为西仓，保存');
+    await task.skill.execute!({action:'create'},false);
+    await expect(task.confirmWrite({action:'save'})).rejects.toThrow('已按原指令修正');
+    expect(apiService.create).not.toHaveBeenCalled();
+    await expect(task.confirmWrite({action:'save'})).rejects.toThrow();
+    answer(true);
+    expect(await turn('保存').confirmWrite({action:'save'})).toContain('已完成 1 条');
+    expect(apiService.create).toHaveBeenCalledWith(expect.objectContaining({name:'西仓'}));
+  });
+  it('业务拒绝时仅报告授权字段和错误类别，不重复创建',async()=>{
+    const {apiService,turn}=await warehouse();
+    const task=turn('新增仓库，仓库名称为北仓，保存');
+    await task.skill.execute!({action:'create',name:'北仓'},false);
+    apiService.create.mockRejectedValueOnce({response:{status:200,data:{code:10001,successful:false,msg:'仓库名称已存在 private-token'}}});
+    answer(true);
+    await expect(task.confirmWrite({action:'save'})).rejects.toThrow(/^「仓库名称」存在重复值。未保存，请核对表单并提供正确的值。$/);
+    expect(apiService.create).toHaveBeenCalledOnce();
+    await expect(task.confirmWrite({action:'save'})).rejects.toThrow();
   });
   it('仓库新增回读不一致时报告未确定，不能重复写入',async()=>{
     const {apiService,turn}=await warehouse();

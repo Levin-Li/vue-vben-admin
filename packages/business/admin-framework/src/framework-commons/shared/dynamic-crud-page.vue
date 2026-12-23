@@ -57,6 +57,8 @@ import {
 } from 'vue';
 import { useRoute } from 'vue-router';
 import { toPathRouteName } from '../page-registry';
+import { explicitCorrection, submissionIssue, PageSubmissionStopped, type FieldIssue } from '../app/ai-agent/crud/feedback';
+import { showPageStep } from '../app/ai-agent/virtual-cursor';
 import { canInput, convert, mergeSchema, parseValues, publicField, rangeValue, schemaFields, summary } from '../app/ai-agent/crud/fields';
 import { ordinaryResource, runApprovedTask, type PageWrite, type SubmitGuard } from '../app/ai-agent/crud/approval';
 import { registerPage } from '../app/ai-agent/page';
@@ -4214,7 +4216,7 @@ function serializeSubmittableFormValue(
   }
 }
 
-function validateFormFields(keys?: ReadonlySet<string>) {
+function validateFormFields(keys?: ReadonlySet<string>, invalid?: (field:CrudFieldConfig, reason:string)=>void) {
   for (const field of submittableFormFields.value) {
     if (keys && !keys.has(field.key)) continue;
     if (
@@ -4245,6 +4247,7 @@ function validateFormFields(keys?: ReadonlySet<string>) {
       formState,
     );
     if (validationMessage) {
+      invalid?.(field, '格式或取值不符合要求');
       void revealInvalidFormField(field);
       message.warning(getFormValidationMessage(field, validationMessage));
       return false;
@@ -4260,6 +4263,7 @@ function validateFormFields(keys?: ReadonlySet<string>) {
       value === null || value === undefined || String(value).trim() === '';
 
     if (isEmptyArray || isEmptyScalar) {
+      invalid?.(field, '缺少必填值');
       void revealInvalidFormField(field);
       message.warning(
         getFormValidationMessage(field, `请填写${getFormFieldLabel(field)}`),
@@ -5739,7 +5743,8 @@ async function fetchExportRecords() {
   return records;
 }
 
-async function handleExportConfirm() {
+async function handleExportConfirm(verify?: () => void) {
+  if (exporting.value) return;
   if (!canExportPage.value) return;
   const fields = selectedExportFields.value;
 
@@ -5801,6 +5806,7 @@ async function handleExportConfirm() {
     });
     dataAttrAccess.assertCheckpoint(exportCheckpoint);
     requireExportPage();
+    verify?.();
     downloadExcelXlsx(workbook, getExportFileName());
     exportModalOpen.value = false;
 
@@ -5809,10 +5815,11 @@ async function handleExportConfirm() {
     } catch (error) {
       console.error(error);
       message.warning(`导出成功，共 ${records.length} 条，列表刷新失败`);
-      return;
+      return true;
     }
 
     message.success(`导出成功，共 ${records.length} 条`);
+    return true;
   } catch (error) {
     if (
       error instanceof Error &&
@@ -6651,6 +6658,7 @@ async function handleSubmit(approval?:SubmitGuard) {
     modalOpen.value = false;
     await loadList();
   } catch (error) {
+    if (approval?.attempted) approval.onFailure?.(error);
     showCrudError(error, '保存失败');
   } finally {
     submitting.value = false;
@@ -8986,6 +8994,8 @@ const agentRevision = () =>
     activeListTableStateKey.value,
     jsonEditSession.value,
     modalOpen.value,
+    modalOpen.value ? currentFormSnapshot() : undefined,
+    exportModalOpen.value ? [exportSelectedFieldKeys.value, buildListQueryParams(1, EXPORT_PAGE_SIZE)] : null,
     actionResultOpen.value,
     getDataAttrPolicyEpoch(),
     agentRows().map((row) => [
@@ -9058,6 +9068,7 @@ function agentContext(offset = 0) {
   const title = props.config.title;
   if (listLocked.value || !autoSearchReady.value) return { title, loading: true };
   const windowFields = <T,>(all: T[]) => all.slice(offset, offset + 16);
+  if (exportModalOpen.value) return { title, view:'export' };
   if (actionResultOpen.value) {
     if (!actionResultUsesRetrievePolicy.value) return { title, busy: true };
     const fields = windowFields(getDetailDisplayFields().filter(publicField));
@@ -9125,6 +9136,7 @@ function agentContext(offset = 0) {
       'previousPage',
       'nextPage',
       'selectMultiple',
+      ...(canExportPage.value && exportableFields.value.length ? ['export'] : []),
       ...(showCreateButton.value || props.config.prepareAgentCreate
         ? ['create']
         : []),
@@ -9346,6 +9358,17 @@ async function agentAct(args: GenericRecord, check: () => void) {
     if (action === 'fill') return agentFill(args, check);
     throw new Error('请先处理已打开的表单');
   }
+  if (exportModalOpen.value) throw new Error('请先处理导出窗口');
+  if (action === 'export') {
+    requireExportPage();
+    if (!exportableFields.value.length || exportLimitChecking.value) throw new Error('当前不可导出');
+    await openExportModal();
+    await nextTick();
+    check();
+    requireExportPage();
+    if (!exportModalOpen.value) throw new Error('未打开导出设置');
+    return '已打开导出设置，尚未下载，请核对字段和范围并确认导出';
+  }
   if (action === 'reset') {
     resetSearch();
     await nextTick();
@@ -9498,7 +9521,22 @@ async function agentCommit(
   input: PageWrite,
   check: () => void,
   ready?: () => Promise<void>,
+  request = '',
 ) {
+  if (input.action === 'export') {
+    const revision = agentRevision();
+    const guardExport = () => {
+      check();
+      requireExportPage();
+      if (!exportModalOpen.value || modalOpen.value || !selectedExportFields.value.length ||
+          agentRevision() !== revision) throw new PageSubmissionStopped('导出设置已变化，请重新确认。');
+    };
+    await ready?.();
+    guardExport();
+    if (!(await handleExportConfirm(guardExport)))
+      throw new PageSubmissionStopped('导出未完成，请核对原页面的字段、权限和记录数量。');
+    return '本次任务已完成导出操作，已请求浏览器下载，请检查下载记录。';
+  }
   if (
     agentTaskBusy ||
     submitting.value ||
@@ -9621,8 +9659,30 @@ async function agentCommit(
   const changes = parseValues({ ...input });
   const updates = new Map<string, unknown>();
   let fields: CrudFieldConfig[] = [];
+  let failure: FieldIssue | undefined;
+  async function explainFailure(issue:FieldIssue):Promise<never> {
+    guard();
+    const field=visibleFormFields.value.find(f=>f.key===issue.field && publicField(f) && agentWritable(f));
+    const label=field && getFormFieldLabel(field);
+    const reason=(label ? '「'+label+'」' : '')+issue.reason+'。';
+    if(!issue.rejected) throw new PageSubmissionStopped(reason+'结果未核实，请先核对原页面，禁止重复提交。',true);
+    const replacement=label && explicitCorrection(request,label);
+    if(field && replacement && String(formState[field.key]??'')!==replacement &&
+      (isEmptyChoiceValue(formState[field.key]) || agentChanges.get(field.key)?.after===formState[field.key]) &&
+      ['text','number'].includes(field.type || 'text')) {
+      try {
+        await agentFill({action:'fill',values:JSON.stringify({[field.key]:replacement})},check);
+        check();
+        if(validateFormFields()) throw new PageSubmissionStopped(reason+'已按原指令修正并通过页面校验，尚未保存。请核对后重新发起保存并确认。');
+      } catch(error) {
+        if(error instanceof PageSubmissionStopped) throw error;
+      }
+    }
+    throw new PageSubmissionStopped(reason+'未保存，请核对表单并提供正确的值。');
+  }
   if (save) {
-    if (!validateFormFields()) throw new Error('表单校验未通过');
+    if (!validateFormFields(undefined,(field,reason)=>{failure={field:field.key,reason,rejected:true}}))
+      return explainFailure(failure ?? {reason:'表单校验未通过',rejected:true});
     fields = visibleFormFields.value.filter(
       (f) =>
         submittableFormFields.value.some((v) => v.key === f.key) &&
@@ -9794,12 +9854,17 @@ async function agentCommit(
             throw new Error('实际提交与预览不符');
         };
         try {
+          if(save) attempt.onFailure = error => {
+            failure=submissionIssue(error,fields.filter(publicField).map(f=>({key:f.key,label:getFormFieldLabel(f)})));
+          };
           return !!(await handleSubmit(attempt)) && await verifyResult(record,attempt.savedId);
         } finally {
           attempted ||= attempt.attempted;
         }
       },
     });
+    if (failure && save) return await explainFailure(failure);
+    if (!report.startsWith('本次任务已完成')) return report;
     if (attempted) {
       try {
         // 写操作可能更新授权版本。只等待会话自身的刷新，决不重试写入。
@@ -9832,6 +9897,10 @@ const detachAgentPage = props.embedded
           pageEntryPath &&
         canQuery.value,
       ready: () => autoSearchReady.value && !listLocked.value,
+      demonstrate: async (action) => {
+        const labels: Record<string,string> = {query:'查询',refresh:'刷新',reset:'重置',create:'新增',edit:'编辑',save:'保存',delete:'删除',export:'导出',detail:'详情',nextPage:'下一页',previousPage:'上一页'};
+        await showPageStep(labels[action] ?? action, crudPageRef.value ?? undefined);
+      },
       revision: agentRevision,
       context: agentContext,
       act: agentAct,
@@ -11216,7 +11285,7 @@ watch(
       :template-loading="exportTemplateLoading"
       :template-options="exportTemplateOptions"
       :template-saving="exportTemplateSaving"
-      @confirm="handleExportConfirm"
+      @confirm="handleExportConfirm()"
       @delete-template="
         selectedExportTemplate &&
         deleteTemplate(selectedExportTemplate, 'export')

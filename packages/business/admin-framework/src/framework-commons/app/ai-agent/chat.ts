@@ -114,6 +114,8 @@ export function safeAgentRouteHint(_path: string): string {
 }
 
 export interface TurnControl {
+  mode?: 'fast' | 'human';
+  images?: string[];
   /** 独立于页面操作授权，仅提供当前可见的本地导航摘要。 */
   directory?: () => BusinessPage[];
   image?: string;
@@ -141,16 +143,32 @@ export async function runAgentTurn(
   signal?.throwIfAborted();
   // 本机连接器已经运行独立的 Codex 会话，只传输对话，不解析其回复为网页操作。
   if (transport) {
+    const attachment =
+      control.images && control.images.length > 1
+        ? await (await import('./screenshots')).combineImages(control.images)
+        : control.image;
+    signal?.throwIfAborted();
     const content = await transport(
       history.map(({ role, content }) => ({ role, content })),
       providerCode,
       signal,
       onText,
       control.choice,
-      control.image,
+      attachment,
     );
     signal?.throwIfAborted();
     return { message: { role: 'Assistant', content } };
+  }
+  if (control.navigation && !control.answering && !control.image) {
+    const { openRequestedPage } = await import('./page');
+    await control.checkpoint?.(signal);
+    signal?.throwIfAborted();
+    const content = await openRequestedPage(
+      control.navigation,
+      history.at(-1)?.content ?? '',
+      control.mode,
+    );
+    if (content) return { message: { role: 'Assistant', content } };
   }
   const connect = requireTransport().connect;
   if (!connect) throw Error('网页模型需要原生工具调用接口');
