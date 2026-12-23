@@ -2893,7 +2893,7 @@
         }
       ],
       "resource": "WorkflowDefinition",
-      "sha256": "0ab449ce29f68f50d1816bd43fe88ce08f9b2e9f93ba9227197677f72c155c0b"
+      "sha256": "373b76ceea7ace4f31253770c8bafdb85cdf1cc61fa4b25048a284b5d418b54a"
     },
     {
       "id": "guide-workflow-definition-dev",
@@ -2909,7 +2909,7 @@
         }
       ],
       "resource": "WorkflowDefinition",
-      "sha256": "4a65edcb665ef234ef77425374e9ce4c03903d2926409b5f8260ac84566db299"
+      "sha256": "42359aa9e9c1a1d14dc8df292f0d7e384de3d8b4d1b60f072822ec400af8d948"
     },
     {
       "id": "guide-workflow-instance-user",

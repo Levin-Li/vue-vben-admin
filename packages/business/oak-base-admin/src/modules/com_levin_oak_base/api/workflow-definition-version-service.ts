@@ -11,6 +11,7 @@ import { CRUD, ResAuthorize, Service } from '@levin/admin-framework';
 import { WorkflowDesignerService } from '@levin/bpm-designer';
 
 export type ManagedWorkflowVersion = WorkflowDefinitionVersion & {
+  flowableDeploymentId?: string | null;
   supportEventsByCurrentStatus?: string[];
 };
 

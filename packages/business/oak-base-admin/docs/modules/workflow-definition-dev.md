@@ -6,6 +6,27 @@
 
 基础访问权限标识为 `/WorkflowDefinition/businessObjects`、`/WorkflowDefinition/list`。操作权限需要单独核对。
 
+## 助手的业务契约
+
+| 目标 | 工具参数或接口 | 验证依据 |
+| --- | --- | --- |
+| 查对象 | workflow_designCatalog 空参数 | 只选择当前可用的 entityKey。目录分页从 1 开始，可继续翻页 |
+| 查字段 | 同一工具传 entity | 核对 state、condition、bound、manualMappingRequired 和 options。固定映射不接受重写 |
+| 查审批人 | 同一工具传 people=true | 单独查人员。使用当前授权 ID，重名时请用户区分，不把业务对象 ID 当人员 ID |
+| 保存 | workflow_designDraft | 新建时使用 name、entity、state、steps。steps 是 JSON 数组字符串，只有手动映射才传 mapping。另存版本传 versionId，不能覆盖已发布版 |
+| 查版本清单 | 传 definitionId，底层 GET WorkflowDefinitionVersion/list 的 workflowDefinitionId | 列表结果应归属该定义，versionNo 只是显示序号 |
+| 读回草稿 | 传 versionId，底层 GET WorkflowDefinitionVersion/retrieve 的 id | 以返回的 definitionId、versionId、版本号、状态、可见人员和分支条件为准 |
+
+例如已确认数值字段为 num，第一步无条件，第二步要求数值至少 500，steps 字符串的内容为：
+
+```json
+[{"ids":["FIRST_USER_ID"]},{"ids":["SECOND_USER_ID"],"when":{"num":500}}]
+```
+
+示例标识必须替换成实际授权目录值。数值条件使用 gte，文本使用 eq。分支的跳过连线通常是条件取反，不能只读连线标题。复杂图未能还原为串行步骤时，请检查原图，不能只根据数组顺序下结论。
+
+新建定义和保存版本是两次服务调用。拿到定义 ID 后如创建版本失败，先按该 ID 查版本，切勿再次创建定义。保存回执必须保留定义 ID、版本 ID 和版本号。核对目标版本仍是 Draft、无部署 ID、实际图与提交快照等价。校验时对象键顺序可不同，节点、连线、条件、绑定、候选人和变量内容不可被静默改变。模拟、发布、启动均不属于草稿复查。
+
 ## 实现与回归
 
 用 businessObjects 获取可选对象和字段，createBound 创建绑定，版本服务 create 后 retrieve 核对 Draft、schemaVersion、版本号与节点。区分业务对象、字段、人员三种目录。只读检查不得启动流程。

@@ -2,6 +2,7 @@ export { default as LowflowFlowDesign } from '../third-party/lowflow-design/src/
 export {
   createDefinition,
   createTreeDefinition,
+  definitionFingerprint,
   getLatestWorkflowBusinessType,
   validateDefinition,
   validateTreeDefinition,
@@ -25,6 +26,7 @@ export {
   workflowVerificationLabel,
   workflowVerificationOptions,
 } from './workflow-labels';
+export { approvalRouteCriteria } from './workflow-approval-routes';
 export * from './workflow-quick-approval';
 
 export * from './workflow-state-graph';

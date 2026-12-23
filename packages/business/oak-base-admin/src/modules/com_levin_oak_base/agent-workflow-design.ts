@@ -475,7 +475,7 @@ export const workflowDesignSkills: AgentSkill[] = [
     risk: 'read',
     maxRecords: 20,
     description:
-      '每次只查一类：空参数查业务对象，entity 查状态和条件字段，people=true 仅查审批人。definitionId 查版本，versionId 查人工节点。page从1开始。',
+      '每次只查一类：空参数查业务对象，entity 查状态和条件字段，people=true 仅查审批人。definitionId 查版本列表；按保存回执中的 versionId 查实际版本、节点、可见审批人及可还原的审批条件，不得用业务对象标识替代。page从1开始。',
     inputSchema: {
       required: [],
       properties: {
@@ -503,35 +503,62 @@ export const workflowDesignSkills: AgentSkill[] = [
       else if (args.definitionId || args.versionId) {
         if (!readable()) throw new Error('无版本查询权限');
         if (args.versionId) {
-          const graph = (
-            await versions.retrieve({ id: agentId(args.versionId, '版本') })
-          ).lowflowDefinition;
+          const versionId = agentId(args.versionId, '版本');
+          const version = await versions.retrieve({ id: versionId });
+          if (
+            version.id !== versionId ||
+            !version.workflowDefinitionId ||
+            (args.definitionId &&
+              version.workflowDefinitionId !== args.definitionId)
+          )
+            throw new Error('版本归属错误');
+          const graph = version.lowflowDefinition;
           if (graph?.schemaVersion !== 5)
             throw new Error('仅支持第五版任务流程');
+          const { quickApprovalSettings, approvalRouteCriteria } =
+            await import('@levin/bpm-designer');
+          const plan = quickApprovalSettings(graph);
+          // 只返回当前人员目录中可见的候选人，不将流程全图或用户其他属性传给模型。
+          const visible = agentPermission(userService, 'list')
+            ? await users()
+            : [];
+          const labels = new Map(visible.map((u) => [u.id, u.name]));
           items = graph.nodes
             .filter((n) => n.type === 'userTask')
-            .map(
-              ({
-                id,
-                name,
-                deadlineMinutes,
-                reminderMinutes,
-                notifications,
-              }) => ({
-                id,
-                name,
-                deadlineMinutes,
-                reminderMinutes,
-                channels: notifications?.map((n) => n.channels),
-              }),
-            );
+            .map((node, index) => ({
+              definitionId: version.workflowDefinitionId,
+              versionId,
+              versionNo: version.versionNo,
+              lifecycle: version.lifecycle,
+              entity: graph.businessBinding.businessEntityKey,
+              state: graph.businessBinding.stateField,
+              id: node.id,
+              name: node.name,
+              step: plan ? index + 1 : undefined,
+              approvers: (node.candidateUsers ?? [])
+                .filter((id) => labels.has(id))
+                .map((id) => ({ id, name: labels.get(id) })),
+              candidateCount: node.candidateUsers?.length ?? 0,
+              criteria: approvalRouteCriteria(graph, node.id),
+              deadlineMinutes: node.deadlineMinutes,
+              reminderMinutes: node.reminderMinutes,
+              channels: node.notifications?.map((n) => n.channels),
+            }));
         } else {
           const list = await versions.list({
             workflowDefinitionId: agentId(args.definitionId, '定义'),
             pageIndex: page,
             pageSize: 20,
           });
+          if (
+            list.items.some(
+              (item) => item.workflowDefinitionId !== args.definitionId,
+            )
+          )
+            throw new Error('版本归属错误');
           items = list.items.map(({ id, lifecycle, versionNo }) => ({
+            definitionId: args.definitionId,
+            versionId: id,
             id,
             lifecycle,
             versionNo,
@@ -625,7 +652,31 @@ export const workflowDesignSkills: AgentSkill[] = [
         JSON.stringify(await prepare(input, processKey)) ===
           JSON.stringify(plan) &&
         before === access();
+      const { definitionFingerprint } = await import('@levin/bpm-designer');
       let saved: string | undefined;
+      let workflowDefinitionId = plan.definitionId;
+      let expectedDesign: string | undefined;
+      // 第一次提交和结果不明后的复查必须使用同一套判据，不能只看返回 ID。
+      async function recheck() {
+        if (
+          !saved ||
+          !workflowDefinitionId ||
+          !expectedDesign ||
+          before !== access()
+        )
+          return false;
+        const actual = await versions.retrieve({ id: saved });
+        return (
+          before === access() &&
+          actual.id === saved &&
+          actual.workflowDefinitionId === workflowDefinitionId &&
+          actual.versionNo === versionNo &&
+          actual.lifecycle === 'Draft' &&
+          !actual.flowableDeploymentId &&
+          actual.lowflowDefinition?.schemaVersion === 5 &&
+          definitionFingerprint(actual.lowflowDefinition) === expectedDesign
+        );
+      }
       return {
         source,
         finishAfterVerification: true,
@@ -659,14 +710,11 @@ export const workflowDesignSkills: AgentSkill[] = [
           '\n' +
           plan.summary +
           '\n原版本保留，需进入流程设计核对、试跑并另行发布。',
-        recheck: async () =>
-          !!saved &&
-          before === access() &&
-          (await versions.retrieve({ id: saved })).id === saved,
+        recheck,
         async execute() {
           if (!(await verify()))
             throw new Error('流程、版本、人员或权限已变化，请重新预览');
-          let workflowDefinitionId = plan.definitionId;
+
           if (!workflowDefinitionId) {
             const wait = useAuthStore().captureSessionGuard();
             const created = await definitions.createBound({
@@ -702,22 +750,13 @@ export const workflowDesignSkills: AgentSkill[] = [
           if (!available() || before !== access())
             throw new Error('授权已变化，请核对流程设计列表');
           try {
+            expectedDesign = definitionFingerprint(design);
             saved = await versions.create({
               workflowDefinitionId,
               versionNo,
               lowflowDefinition: design,
             });
-            if (!saved || before !== access()) throw new Error('请核实版本');
-            const result = await versions.retrieve({ id: saved });
-            if (
-              before !== access() ||
-              result.id !== saved ||
-              result.workflowDefinitionId !== workflowDefinitionId ||
-              result.versionNo !== versionNo ||
-              result.lifecycle !== 'Draft' ||
-              result.lowflowDefinition?.schemaVersion !== 5
-            )
-              throw new Error('请核实版本');
+            if (!(await recheck())) throw new Error('请核实版本');
           } catch {
             throw new Error(
               '流程定义已存在，草稿创建结果待核实。请到流程设计查看版本，请勿重复提交。',
@@ -728,7 +767,12 @@ export const workflowDesignSkills: AgentSkill[] = [
             design.name +
             '》第 ' +
             versionNo +
-            ' 版草稿。已读回版本及状态 Draft，未发布或启动。'
+            ' 版草稿。已按版本读回，状态 Draft，无部署标识，业务绑定、节点及连线与提交设计一致。' +
+            '\ndefinitionId=' +
+            workflowDefinitionId +
+            '，versionId=' +
+            saved +
+            '。如需查询节点与条件，请用此 versionId。'
           );
         },
       };

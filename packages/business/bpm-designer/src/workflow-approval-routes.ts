@@ -7,6 +7,58 @@ export interface ApprovalCriterion {
   type: 'decimal' | 'enum' | 'integer' | 'string';
   value?: number | string;
 }
+// 按实际连线还原标准条件分支。带抄送或提醒的图可能无法重建整份快捷设计，
+// 不能据此把条件当作不存在，也不能只相信可编辑的 metadata。
+export function approvalRouteCriteria(
+  graph: WorkflowTaskGraph,
+  nodeId: string,
+) {
+  const incoming = graph.edges.filter((e) => e.target === nodeId);
+  const enter = incoming[0];
+  if (incoming.length !== 1 || !enter?.default || enter.condition) return;
+  const outgoing = graph.edges.filter((e) => e.source === enter.source);
+  const skip = outgoing.find((e) => e.id === enter.source + '_skip');
+  const conditions = skip?.condition?.all;
+  const tests = conditions?.at(-1)?.not?.all;
+  if (
+    outgoing.length !== 2 ||
+    !tests?.length ||
+    !conditions ||
+    conditions.length !== tests.length + 1
+  )
+    return;
+  const result = [];
+  for (const [i, test] of tests.entries()) {
+    const operands = test.gte ?? test.eq;
+    const alias = operands?.[0]?.variable;
+    const value = operands?.[1]?.literal;
+    const variable = alias && graph.variables?.[alias];
+    if (
+      !alias ||
+      !variable ||
+      variable.readAt !== 'start' ||
+      !variable.source.startsWith('business.') ||
+      conditions[i]?.exists?.variable !== alias ||
+      operands?.length !== 2 ||
+      (typeof value !== 'string' && typeof value !== 'number')
+    )
+      return;
+    const numeric = variable.type === 'integer' || variable.type === 'decimal';
+    if (
+      numeric
+        ? !test.gte || typeof value !== 'number'
+        : !test.eq || typeof value !== 'string'
+    )
+      return;
+    result.push({
+      field: variable.source.slice('business.'.length),
+      type: variable.type,
+      operator: numeric ? 'gte' : 'eq',
+      value,
+    });
+  }
+  return result;
+}
 export type Example = Record<string, number | string | undefined>;
 export function needsReview(step: ApprovalStep, data: Example) {
   return (step.criteria ?? []).every((rule) => {

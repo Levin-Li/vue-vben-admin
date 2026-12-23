@@ -25152,7 +25152,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowDefinitionVersionController",
       "method": "archive",
       "action": "归档流程版本",
-      "line": 25,
+      "line": 26,
       "parameters": [
         {
           "name": "params",
@@ -25171,7 +25171,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowDefinitionVersionController",
       "method": "create",
       "action": "新增",
-      "line": 38,
+      "line": 39,
       "parameters": [
         {
           "name": "data",
@@ -25190,7 +25190,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowDefinitionVersionController",
       "method": "deleteSimulationRun",
       "action": "删除模拟报告",
-      "line": 55,
+      "line": 56,
       "parameters": [
         {
           "name": "args",
@@ -25209,7 +25209,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowDefinitionVersionController",
       "method": "finishRetire",
       "action": "完成流程版本下线",
-      "line": 66,
+      "line": 67,
       "parameters": [
         {
           "name": "params",
@@ -25228,7 +25228,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowDefinitionVersionController",
       "method": "list",
       "action": "查询列表",
-      "line": 79,
+      "line": 80,
       "parameters": [
         {
           "name": "params",
@@ -25247,7 +25247,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowDefinitionVersionController",
       "method": "publishAfterSimulation",
       "action": "发布流程版本",
-      "line": 99,
+      "line": 100,
       "parameters": [
         {
           "name": "args",
@@ -25266,7 +25266,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowDefinitionVersionController",
       "method": "restore",
       "action": "恢复流程版本上线",
-      "line": 111,
+      "line": 112,
       "parameters": [
         {
           "name": "params",
@@ -25285,7 +25285,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowDefinitionVersionController",
       "method": "retire",
       "action": "开始下线流程版本",
-      "line": 123,
+      "line": 124,
       "parameters": [
         {
           "name": "params",
@@ -25304,7 +25304,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowDefinitionVersionController",
       "method": "retrieve",
       "action": "查看流程设计版本",
-      "line": 136,
+      "line": 137,
       "parameters": [
         {
           "name": "params",
@@ -25323,7 +25323,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowDefinitionVersionController",
       "method": "saveDraft",
       "action": "保存流程设计",
-      "line": 149,
+      "line": 150,
       "parameters": [
         {
           "name": "args",
@@ -25342,7 +25342,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowDefinitionVersionController",
       "method": "simulationRun",
       "action": "查看模拟报告",
-      "line": 162,
+      "line": 163,
       "parameters": [
         {
           "name": "args",
@@ -25361,7 +25361,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowDefinitionVersionController",
       "method": "simulationRuns",
       "action": "查看模拟历史",
-      "line": 173,
+      "line": 174,
       "parameters": [
         {
           "name": "args",
@@ -25380,7 +25380,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizWorkflowDefinitionVersionController",
       "method": "startSimulation",
       "action": "开始流程版本模拟测试",
-      "line": 184,
+      "line": 185,
       "parameters": [
         {
           "name": "args",
