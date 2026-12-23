@@ -5241,7 +5241,7 @@
       "controllerClass": null,
       "method": "providerDirectory",
       "action": null,
-      "line": 162,
+      "line": 167,
       "parameters": [
         {
           "name": "signal",
@@ -5270,7 +5270,7 @@
       "controllerClass": null,
       "method": "syncHistory",
       "action": null,
-      "line": 206,
+      "line": 226,
       "parameters": [
         {
           "name": "history",

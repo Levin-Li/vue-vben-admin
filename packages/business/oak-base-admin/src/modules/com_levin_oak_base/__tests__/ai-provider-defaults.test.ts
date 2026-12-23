@@ -250,3 +250,24 @@ it('自动目录失败不覆盖保存结果', async () => {
     vi.useRealTimers();
   }
 });
+
+it.each([false, true])(
+  '平台公有模型可使用，维护权限为 %s',
+  async (editable) => {
+    api.list.mockResolvedValueOnce({
+      ...data,
+      settings: [{ ...first, scope: 'PLATFORM' }],
+      groups: [{ ...data.groups[0], scope: 'PLATFORM' }],
+      writableScopes: editable ? ['PERSONAL', 'PLATFORM'] : ['PERSONAL'],
+    });
+    const w = mount(ModelConfiguration);
+    await flushPromises();
+    expect(w.text()).toContain('平台公有');
+    expect(w.text()).toContain('检测兼容性');
+    expect(w.get<HTMLInputElement>('input[type=url]').element.disabled).toBe(
+      !editable,
+    );
+    expect(w.text().includes('平台公有 · 只读')).toBe(!editable);
+    w.unmount();
+  },
+);

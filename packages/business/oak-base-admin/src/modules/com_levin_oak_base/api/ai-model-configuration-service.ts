@@ -43,6 +43,7 @@ interface Row {
   optimisticLock: number;
   valueContent: string;
   enable?: boolean;
+  editable?: boolean;
 }
 interface Page {
   items: Row[];
@@ -88,7 +89,11 @@ async function list(signal?: AbortSignal): Promise<PersonalModels> {
   return {
     groups,
     settings: accounts,
-    writableScopes: page.writableScopes,
+    writableScopes: (page.writableScopes ?? []).filter((scope) =>
+      page.items.every(
+        (row) => scopeFor(row) !== scope || row.editable === true,
+      ),
+    ),
     publicScope: page.publicScope,
     defaultConfigId: accounts.find((a) => a.enabled)?.configId,
   };
@@ -158,7 +163,7 @@ async function change(
 
 export const aiModelConfigurationService = { list, change };
 
-// 列表仅含目录。详情按记录和配置标识取单个密钥，不在响应式状态中保留凭据。
+// 普通列表仅含目录。按记录和配置标识再次查询列表取单个密钥，不在响应式状态中保留凭据。
 export async function providerDirectory(
   signal?: AbortSignal,
   resolve = false,
@@ -173,14 +178,29 @@ export async function providerDirectory(
   let key: string | undefined;
   if (resolve && selected) {
     const group = state.groups.find((g) => g.scope === selected.scope)!;
-    const row = (await settings.retrieve(
-      { id: group.id, configId: selected.configId },
+    const page = (await settings.list(
+      {
+        code,
+        id: group.id,
+        configId: selected.configId,
+        pageIndex: 1,
+        pageSize: 1,
+      },
       options(signal),
-    )) as Row;
+    )) as Page;
+    signal?.throwIfAborted();
+    const row = page.items[0];
+    if (
+      !row ||
+      page.items.length !== 1 ||
+      row.id !== group.id ||
+      row.enable === false
+    )
+      throw new Error('模型配置已变化，请重新选择');
     const doc = JSON.parse(row.valueContent);
     const entry = doc.configs[selected.configId];
     if (
-      row.id !== group.id ||
+      entry?.configId !== selected.configId ||
       doc.version !== group.document.version ||
       !entry?.enabled ||
       entry.baseUrl !== selected.baseUrl ||

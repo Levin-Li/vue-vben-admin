@@ -26,6 +26,7 @@ function row(id: string, actor: object) {
   };
   return {
     id,
+    editable: true,
     ...actor,
     optimisticLock: 2,
     valueContent: JSON.stringify({
@@ -50,7 +51,7 @@ beforeEach(() => {
     publicScope: 'PERSONAL',
   });
 });
-it('按编码取四级目录，个人优先，详情只取所选模型', async () => {
+it('按编码取四级目录，个人优先，再次查询列表只取所选模型', async () => {
   const data = await service.list();
   expect(settings.list).toHaveBeenCalledWith(
     { code: 'web-agent.model-config', pageIndex: 1, pageSize: 4 },
@@ -66,13 +67,21 @@ it('按编码取四级目录，个人优先，详情只取所选模型', async (
   expect(settings.retrieve).not.toHaveBeenCalled();
   const doc = JSON.parse(items[1]!.valueContent);
   doc.configs.org.apiKey = 'fixture';
-  settings.retrieve.mockResolvedValue({
-    id: 'org',
-    valueContent: JSON.stringify(doc),
-  });
+  settings.list
+    .mockResolvedValueOnce({ items, writableScopes: ['PERSONAL'] })
+    .mockResolvedValueOnce({
+      items: [{ id: 'org', valueContent: JSON.stringify(doc) }],
+    });
   const directory = await providerDirectory(undefined, true, 'org');
-  expect(settings.retrieve).toHaveBeenCalledWith(
-    { id: 'org', configId: 'org' },
+  expect(settings.retrieve).not.toHaveBeenCalled();
+  expect(settings.list).toHaveBeenLastCalledWith(
+    {
+      code: 'web-agent.model-config',
+      id: 'org',
+      configId: 'org',
+      pageIndex: 1,
+      pageSize: 1,
+    },
     expect.objectContaining({ __sensitiveResponse: true }),
   );
   expect(directory.map((item) => item.apiKey)).toEqual([
@@ -184,4 +193,27 @@ it('删除默认账号时切换到剩余账号，删空后复用同一条个人�
   expect(rebuilt.defaultConfigId).toBe('new');
   expect(settings.create).not.toHaveBeenCalled();
   expect(settings.update).toHaveBeenCalledTimes(3);
+});
+
+it('即使范围可写也不能修改只读行', async () => {
+  settings.list.mockResolvedValueOnce({
+    items: [row('platform', { editable: false })],
+    writableScopes: ['PLATFORM'],
+  });
+  const state = await service.list();
+  expect(state.writableScopes).toEqual([]);
+  await expect(service.change(state, 'PLATFORM', 'platform')).rejects.toThrow(
+    '无权',
+  );
+  expect(settings.update).not.toHaveBeenCalled();
+});
+
+it('选中模型被撤权后不回退，也不读取详情', async () => {
+  settings.list
+    .mockResolvedValueOnce({ items, writableScopes: ['PERSONAL'] })
+    .mockResolvedValueOnce({ items: [] });
+  await expect(providerDirectory(undefined, true, 'platform')).rejects.toThrow(
+    '配置已变化',
+  );
+  expect(settings.retrieve).not.toHaveBeenCalled();
 });
