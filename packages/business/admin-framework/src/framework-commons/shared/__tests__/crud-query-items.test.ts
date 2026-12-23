@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { queryOptions, querySelection, buildCrudQueryItems, normalizeCrudBetweenParams, serializeCrudBetweenRange } from '../crud-query-items';
+import { allQueryLabel, queryOptions, querySelection, buildCrudQueryItems, normalizeCrudBetweenParams, serializeCrudBetweenRange } from '../crud-query-items';
 
 describe('标准 CRUD 时间范围查询项', () => {
   it('将 After/Before 后缀的日期时间字段合并为一个范围', () => {
@@ -89,4 +89,18 @@ describe('公共查询的全部选项', () => {
       expect(querySelection(value)).toEqual(value);
     }
   });
+});
+
+it('布尔筛选的占位和清空入口使用字段名，否仍是有效值', () => {
+  const options = [{ label: '是', value: 'true' }, { label: '否', value: 'false' }];
+  for (const field of [
+    { key: 'editable', label: '是否可编辑', type: 'switch' },
+    { key: 'shared', label: '共享', type: 'select', valueType: 'boolean' },
+  ] as const) {
+    expect(allQueryLabel(field)).toBe(field.label);
+    expect(queryOptions(field, options)).toEqual([{ label: field.label, value: '' }, ...options]);
+  }
+  expect(querySelection('false')).toBe('false');
+  expect(querySelection('')).toBeUndefined();
+  expect(allQueryLabel({ key: 'tenantId', label: '归属租户', type: 'select' })).toBe('全部租户');
 });

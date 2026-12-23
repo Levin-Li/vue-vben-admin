@@ -203,7 +203,7 @@ test('折叠侧栏跨越两级菜单间隙仍能进入角色管理', async ({ pa
       y = a.y + a.height / 2;
     expect(b.x).toBeGreaterThan(a.x + a.width);
     await page.mouse.move(x, y, { steps: 12 });
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(700);
     await expect(panes).toHaveCount(count, { timeout: 1000 });
     await page.mouse.move(x + 1, y + 12, { steps: 6 });
     await page.waitForTimeout(450);
@@ -221,6 +221,21 @@ test('折叠侧栏跨越两级菜单间隙仍能进入角色管理', async ({ pa
   await role.hover();
   await cross(group, panes.last(), 2);
   await group.hover();
+  await page.mouse.move(1050, 720);
+  await page.waitForTimeout(400);
+  await expect(
+    page.locator('.vben-menu__popup-container[data-state="open"]'),
+  ).toHaveCount(2);
+  await role.hover();
+  await page.waitForTimeout(700);
+  await expect(role).toBeVisible();
+  await first.getByText('应用&接入', { exact: true }).hover();
+  const apps = page
+    .locator('.vben-menu__popup-container[data-state="open"]')
+    .getByText('客户端应用', { exact: true });
+  await expect(apps).toBeVisible({ timeout: 3000 });
+  await page.waitForTimeout(700);
+  await expect(apps).toBeVisible();
   await page.mouse.move(1050, 720);
   await expect(panes).toHaveCount(0, { timeout: 2000 });
   await root.hover();
@@ -331,4 +346,81 @@ test('列设置整行跟随指针，支持取消及保存', async ({ page, baseU
   await page.reload({ waitUntil: 'domcontentloaded' });
   await open.click();
   await expect.poll(key).toBe(second);
+});
+
+test('布尔筛选不加全部，标签栏开关刷新后保留选中样式', async ({
+  page,
+  baseURL,
+}) => {
+  test.skip(
+    !baseURL?.startsWith('http://127.0.0.1:') ||
+      !process.env.INTERFACE_SCALE_ORIGIN,
+    '本地验收库',
+  );
+  await loginViaCurrentPasswordChallenge(page, { timeout: 60000 });
+  await page.goto('/clob/V1/OrgStructure', { waitUntil: 'domcontentloaded' });
+  const toggle = page.getByRole('button', { name: '标签栏', exact: true });
+  const read = () =>
+    toggle.evaluate((el) => {
+      const css = getComputedStyle(el);
+      return [
+        css.backgroundColor,
+        css.color,
+        css.boxShadow,
+        getComputedStyle(el.querySelector('svg')!).color,
+      ];
+    });
+  for (const enabled of [true, false]) {
+    await expect(toggle).toBeVisible();
+    if ((await toggle.getAttribute('aria-pressed')) !== String(enabled))
+      await toggle.click();
+    await page.mouse.move(400, 300);
+    await toggle.hover();
+    await expect(page.getByText('标签栏', { exact: true }).first()).toBeVisible(
+      { timeout: 5000 },
+    );
+    await page.mouse.move(400, 300);
+    await expect(toggle).toHaveAttribute('aria-pressed', String(enabled));
+    await expect
+      .poll(async () => (await read())[2].includes('inset'))
+      .toBe(enabled);
+    await toggle.evaluate(async (el) => {
+      await Promise.all(el.getAnimations().map((a) => a.finished));
+    });
+    const style = await read();
+    expect(style[0] === 'rgba(0, 0, 0, 0)').toBe(!enabled);
+    expect(style[3]).toBe(style[1]);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(toggle).toHaveAttribute('aria-pressed', String(enabled));
+    await expect.poll(read).toEqual(style);
+  }
+  const expand = page.getByRole('button', { name: '展开', exact: true });
+  if (await expand.isVisible()) await expand.click();
+  const main = page.locator('main .vben-crud-search-section');
+  await expect(main.getByText('全部租户', { exact: true })).toBeVisible();
+  const field = main.locator('.ant-select[aria-label="是否可编辑"]');
+  await expect(field).toHaveText('是否可编辑');
+  const frame = page.locator('main .crud-list-frame').filter({
+    has: page.getByRole('columnheader', { name: /组织名称/ }),
+  });
+  const rows = frame.locator('.ant-table-row');
+  await expect(frame).toHaveAttribute('aria-busy', 'false');
+  const initial = await rows.count();
+  for (const label of ['是', '否', '是否可编辑']) {
+    await field.click();
+    const items = page.locator(
+      '.ant-select-dropdown:visible .ant-select-item-option-content',
+    );
+    await expect(items).toHaveText(['是否可编辑', '是', '否']);
+    const request = page.waitForResponse(
+      (r) => new URL(r.url()).pathname.endsWith('/Org/list') && r.ok(),
+      { timeout: 8000 },
+    );
+    await items.filter({ hasText: new RegExp('^' + label + '$') }).click();
+    await request;
+    await expect(field.locator('.ant-select-selector')).toHaveText(label);
+    await expect(frame).toHaveAttribute('aria-busy', 'false');
+    console.log(label, await rows.count());
+  }
+  await expect(rows).toHaveCount(initial);
 });

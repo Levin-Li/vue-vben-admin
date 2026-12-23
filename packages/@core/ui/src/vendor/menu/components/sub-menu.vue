@@ -227,9 +227,14 @@ function handleMouseleave(deepDispatch = false) {
   if (subMenu) {
     subMenu.mouseInChild.value = false;
   }
+  const closeDelay =
+    mode.value === 'vertical' && rootMenu?.props.collapse ? 600 : 300;
   timer.value = setTimeout(() => {
-    !mouseInChild.value && rootMenu?.closeMenu(props.path, parentPaths.value);
-  }, 300);
+    // 切换分组后，旧的关闭计时器不能重置新分组的展开状态。
+    if (opened.value && !mouseInChild.value) {
+      rootMenu?.closeMenu(props.path, parentPaths.value);
+    }
+  }, closeDelay);
 
   if (deepDispatch) {
     subMenu?.handleMouseleave?.(true);

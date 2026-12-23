@@ -1623,7 +1623,7 @@ function searchOptions(field: CrudFieldConfig) {
   const options = field.type === 'switch'
     ? [{ label: '是', value: 'true' }, { label: '否', value: 'false' }]
     : getFieldOptions(field, searchState);
-  return queryOptions(field.label, options);
+  return queryOptions(field, options);
 }
 
 function isPageDisplayRoleVisible(
@@ -10587,7 +10587,7 @@ watch(
                 :options="searchOptions(item.field)"
                 :aria-label="searchFieldName(item)"
                 data-query-all="true"
-                :placeholder="allQueryLabel(item.field.label)"
+                :placeholder="allQueryLabel(item.field)"
                 class="w-full"
                 show-search
                 @dropdown-visible-change="
@@ -10600,7 +10600,7 @@ watch(
                 "
               />
               <UserOrgSelector
-                :all-label="allQueryLabel(item.field.label)"
+                :all-label="allQueryLabel(item.field)"
                 v-else-if="
                   item.field.type === 'org-tree-select' ||
                   item.field.type === 'user-tree-select'
@@ -10650,7 +10650,7 @@ watch(
                 :user-api-module-base="config.apiModuleBase ?? ''"
                 :aria-label="searchFieldName(item)"
                 data-query-all="true"
-                :placeholder="allQueryLabel(item.field.label)"
+                :placeholder="allQueryLabel(item.field)"
                 :selectable-types="[
                   item.field.type === 'user-tree-select' ? 'user' : 'org',
                 ]"
@@ -10676,7 +10676,7 @@ watch(
                 :options="searchOptions(item.field)"
                 :aria-label="searchFieldName(item)"
                 data-query-all="true"
-                :placeholder="allQueryLabel(item.field.label)"
+                :placeholder="allQueryLabel(item.field)"
                 :filter-option="
                   isRemoteSearchField(item.field)
                     ? false
@@ -10709,7 +10709,7 @@ watch(
                 :options="searchOptions(item.field)"
                 :aria-label="searchFieldName(item)"
                 data-query-all="true"
-                :placeholder="allQueryLabel(item.field.label)"
+                :placeholder="allQueryLabel(item.field)"
                 :filter-option="
                   isRemoteSearchField(item.field)
                     ? false
@@ -10740,7 +10740,7 @@ watch(
                 :options="searchOptions(item.field)"
                 :aria-label="searchFieldName(item)"
                 data-query-all="true"
-                :placeholder="allQueryLabel(item.field.label)"
+                :placeholder="allQueryLabel(item.field)"
                 class="w-full"
               />
               <DatePicker

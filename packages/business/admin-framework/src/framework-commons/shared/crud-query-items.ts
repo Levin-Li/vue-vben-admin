@@ -1,5 +1,7 @@
 import type { CrudFieldConfig } from './types';
 
+import { isCrudBooleanField } from './crud-boolean-display';
+
 export type SearchFieldItem =
   | {
       endKey: string;
@@ -175,17 +177,23 @@ export function normalizeCrudBetweenParams(
   }
 }
 
-export function allQueryLabel(label:string) {
+type QueryLabelSource = string | CrudFieldConfig;
+
+export function allQueryLabel(field: QueryLabelSource) {
+  if (typeof field !== 'string' && isCrudBooleanField(field)) {
+    return field.label.trim();
+  }
+  const label = typeof field === 'string' ? field : field.label;
   return '全部' + label.trim().replace(/^(?:全部)?(?:所属|归属)(?=.)|^全部(?=.)/u,'');
 }
 
 /** 空字符串只用作查询菜单的清空入口，不进入业务选项缓存。 */
 export function queryOptions<T extends { value?: unknown }>(
-  label: string,
+  field: QueryLabelSource,
   options: T[],
 ) {
   return [
-    { label: allQueryLabel(label), value: '' },
+    { label: allQueryLabel(field), value: '' },
     ...options.filter((option) => option.value !== ''),
   ];
 }

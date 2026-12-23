@@ -345,9 +345,8 @@ const leftSlots = computed(() => {
 
               <VbenTooltip v-else-if="slot.name === 'tabbar-switch' && tabMode" :delay-duration="100">
                 <template #trigger>
-                  <VbenIconButton class="header-theme-control rounded-md" aria-label="标签栏"
+                  <VbenIconButton class="header-theme-control tabbar-toggle rounded-md" aria-label="标签栏"
                     :aria-pressed="tabMode.visible.value"
-                    :class="{'bg-primary/10 text-primary':tabMode.visible.value}"
                     @click="tabMode.change(!tabMode.visible.value)">
                     <IconifyIcon class="size-4" icon="lucide:panel-top" />
                   </VbenIconButton>
@@ -440,6 +439,18 @@ const leftSlots = computed(() => {
 </template>
 
 <style scoped>
+.tabbar-toggle {
+  --header-control-background: transparent;
+}
+
+.tabbar-toggle[aria-pressed='true'] {
+  --header-control-background: hsl(var(--primary) / 12%);
+  --header-control-background-hover: hsl(var(--primary) / 18%);
+  --header-control-foreground: hsl(var(--primary));
+
+  box-shadow: inset 0 0.0625rem 0.1875rem hsl(var(--primary) / 24%);
+}
+
 .header-center {
   flex-shrink: 10000;
 }

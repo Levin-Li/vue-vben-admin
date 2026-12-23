@@ -8,7 +8,7 @@ import SubMenu from '../sub-menu.vue';
 afterEach(() => vi.useRealTimers());
 
 describe('折叠菜单浮出层', () => {
-  it('悬停时打开、离开后关闭并使用 8px 偏移', async () => {
+  it('折叠侧栏离开 600ms 后关闭，期间返回取消关闭，保留 8px 间距', async () => {
     vi.useFakeTimers();
     const wrapper = mount(Menu, {
       props: { mode: 'vertical', collapse: true },
@@ -33,8 +33,17 @@ describe('折叠菜单浮出层', () => {
     vi.advanceTimersByTime(300);
     await nextTick();
     expect(popup.props('open')).toBe(true);
-    await wrapper.get('li.vben-sub-menu').trigger('mouseleave');
-    vi.advanceTimersByTime(300);
+    const trigger = wrapper.get('li.vben-sub-menu');
+    await trigger.trigger('mouseleave');
+    vi.advanceTimersByTime(599);
+    await nextTick();
+    expect(popup.props('open')).toBe(true);
+    await trigger.trigger('mouseenter');
+    vi.advanceTimersByTime(650);
+    await nextTick();
+    expect(popup.props('open')).toBe(true);
+    await trigger.trigger('mouseleave');
+    vi.advanceTimersByTime(600);
     await nextTick();
     expect(popup.props('open')).toBe(false);
     wrapper.unmount();
