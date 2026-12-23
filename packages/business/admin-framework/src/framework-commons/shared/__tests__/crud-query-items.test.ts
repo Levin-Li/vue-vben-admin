@@ -91,14 +91,14 @@ describe('公共查询的全部选项', () => {
   });
 });
 
-it('布尔筛选的占位和清空入口使用字段名，否仍是有效值', () => {
+it('布尔筛选仅占位使用字段名，否仍是有效值', () => {
   const options = [{ label: '是', value: 'true' }, { label: '否', value: 'false' }];
   for (const field of [
     { key: 'editable', label: '是否可编辑', type: 'switch' },
     { key: 'shared', label: '共享', type: 'select', valueType: 'boolean' },
   ] as const) {
     expect(allQueryLabel(field)).toBe(field.label);
-    expect(queryOptions(field, options)).toEqual([{ label: field.label, value: '' }, ...options]);
+    expect(queryOptions(field, [{ label: '不限', value: '' }, ...options])).toEqual(options);
   }
   expect(querySelection('false')).toBe('false');
   expect(querySelection('')).toBeUndefined();

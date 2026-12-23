@@ -81,6 +81,7 @@ const longForm = location.search.includes('long');
 let layoutPolicyReady = false;
 const config = {
   apiBase: '/Fixture',
+  paginationMode: params.has('cursor') ? 'cursor' : undefined,
   defaultQuery: params.has('size')
     ? { pageSize: Number(params.get('size')) }
     : undefined,
@@ -100,7 +101,8 @@ const config = {
       ),
     }),
     create: async () => '1',
-    list: async ({ pageIndex = 1, pageSize = 10 }: any) => {
+    list: async ({ pageIndex = 1, pageSize = 10, cursor, size }: any) => {
+      if (params.has('cursor')) pageSize = size;
       if (params.has('layoutPolicy') && !layoutPolicyReady)
         throw new Error('未等待新字段策略');
       sizes.push(pageSize);
@@ -119,6 +121,15 @@ const config = {
         await new Promise<void>((resolve) =>
           Object.assign(window, { returnFirstPage: resolve }),
         );
+      }
+      if (params.has('cursor')) {
+        const start = Number(cursor ?? 0);
+        const end = start + pageSize;
+        return {
+          items: records.slice(start, end),
+          hasMore: end < records.length,
+          nextCursor: end < records.length ? String(end) : undefined,
+        };
       }
       return {
         items: records.slice((pageIndex - 1) * pageSize, pageIndex * pageSize),

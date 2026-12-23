@@ -328,7 +328,7 @@ let pendingVersion = 0;
 let verificationVersion = 0;
 
 // 分栏切换后移除旧分栏详情，防止我发起实例在抄送分栏继续展示。
-const listRefs: Partial<Record<TabKey, { reload: () => Promise<unknown> }>> =
+const listRefs: Partial<Record<TabKey, { reload: () => Promise<unknown>; searchFromFirstPage?: () => void }>> =
   {};
 function registerList(key: TabKey, instance: unknown) {
   listRefs[key] = instance as (typeof listRefs)[TabKey];
@@ -352,18 +352,31 @@ function resetFilters() {
   flowLoading.value = false;
   flowKeyword.value = '';
   ++flowOptionsVersion;
-  applyFilters();
+  applyFilters(true);
 }
 
-function applyFilters() {
-  ++refreshVersion;
+let filterTimer: ReturnType<typeof setTimeout> | undefined;
+function scheduleFilters() {
+  clearTimeout(filterTimer);
+  filterTimer = setTimeout(() => applyFilters(), 350);
+}
+onBeforeUnmount(() => clearTimeout(filterTimer));
+
+function applyFilters(remount = false) {
+  clearTimeout(filterTimer);
   filters.value = {
     keyword: searchText.value.trim() || undefined,
     flowId: selectedFlow.value || undefined,
     timeFrom: personalPeriodStart(period.value),
   };
-  clearSelection();
-  clearPages();
+  const search = listRefs[activeKey.value as TabKey]?.searchFromFirstPage;
+  if (remount || !search) {
+    ++refreshVersion;
+    clearSelection();
+    clearPages();
+  } else {
+    search();
+  }
 }
 
 /** 候选只来自当前分栏受权记录；空页也保留继续读取入口。 */
@@ -705,6 +718,7 @@ watch(
 );
 
 function refresh() {
+  clearTimeout(filterTimer);
   ++refreshVersion;
   clearSelection();
   clearPages();
@@ -1121,66 +1135,6 @@ defineExpose({ refresh });
       type="info"
       :message="verificationMessage"
     />
-    <!-- 搜索只传给服务端，候选继续读取不会仅局限于当前结果页。 -->
-    <div class="vben-crud-section workflow-workbench-search">
-      <AForm
-        id="workflow-workbench-search"
-        name="workflow-workbench-search"
-        data-form-id="workflow-workbench-search"
-        data-form-name="工作流工作台查询"
-        :label-col="{ style: { width: '5.5rem' } }"
-      >
-        <div class="workflow-workbench-search-grid">
-          <AForm.Item label="关键词" class="mb-0 min-w-0">
-            <AInput
-              v-model:value="searchText"
-              allow-clear
-              :maxlength="80"
-              placeholder="搜索业务标题或发起人"
-              @press-enter="applyFilters"
-            />
-          </AForm.Item>
-          <AForm.Item label="流程" class="mb-0 min-w-0">
-            <ASelect
-              v-bind="selectViewport.select"
-              v-model:value="selectedFlow"
-              allow-clear
-              show-search
-              :filter-option="false"
-              :options="flowOptions"
-              :loading="flowLoading"
-              placeholder="全部流程"
-              @focus="loadFlowOptions()"
-              @search="loadFlowOptions($event)"
-            />
-          </AForm.Item>
-          <AForm.Item label="时间" class="mb-0 min-w-0">
-            <ASelect
-              v-bind="selectViewport.select"
-              v-model:value="period"
-              :options="[
-                { label: '近 7 天', value: 'week' },
-                { label: '近 30 天', value: 'month' },
-                { label: '近半年', value: 'halfYear' },
-                { label: '近一年', value: 'year' },
-                { label: '全部时间', value: 'all' },
-              ]"
-            />
-          </AForm.Item>
-          <div class="workflow-workbench-actions">
-            <AButton type="primary" @click="applyFilters">查询</AButton>
-            <AButton @click="resetFilters">重置</AButton>
-            <AButton
-              v-if="flowHasMore"
-              :loading="flowLoading"
-              @click="loadFlowOptions(flowKeyword, true)"
-            >
-              加载更多流程
-            </AButton>
-          </div>
-        </div>
-      </AForm>
-    </div>
     <AAlert
       v-if="canBatch && batchResult"
       :message="batchResult"
@@ -1229,11 +1183,80 @@ defineExpose({ refresh });
       </template>
       <ATabPane v-for="tab in tabs" :key="tab.key" :tab="tab.label">
         <CrudPage
+          v-if="activeKey === tab.key"
           embedded
+          clear-on-list-error
+          :list-query-count="3"
+          :row-detail="(record) => openListRecord(tab.key, record)"
           :ref="(instance) => registerList(tab.key, instance)"
           :key="`${tab.key}:${listEpoch}`"
           :config="listConfigs[tab.key]!"
         >
+          <template #list-query="{ autoSearch, inline }">
+            <AForm
+              id="workflow-workbench-search"
+              name="workflow-workbench-search"
+              data-form-id="workflow-workbench-search"
+              data-form-name="工作流工作台查询"
+              :label-col="{ style: { width: '5.5rem' } }"
+            >
+              <div class="workflow-workbench-search-grid">
+                <AForm.Item :label="inline ? undefined : '关键词'" class="mb-0 min-w-0">
+                  <AInput
+                    v-model:value="searchText"
+                    aria-label="关键词"
+                    @input="autoSearch && scheduleFilters()"
+                    allow-clear
+                    :maxlength="80"
+                    placeholder="搜索业务标题或发起人"
+                    @press-enter="applyFilters()"
+                  />
+                </AForm.Item>
+                <AForm.Item :label="inline ? undefined : '流程'" class="mb-0 min-w-0">
+                  <ASelect
+                    v-bind="selectViewport.select"
+                    v-model:value="selectedFlow"
+                    aria-label="流程"
+                    @change="autoSearch && applyFilters()"
+                    allow-clear
+                    show-search
+                    :filter-option="false"
+                    :options="flowOptions"
+                    :loading="flowLoading"
+                    placeholder="全部流程"
+                    @focus="loadFlowOptions()"
+                    @search="loadFlowOptions($event)"
+                  />
+                </AForm.Item>
+                <AForm.Item :label="inline ? undefined : '时间'" class="mb-0 min-w-0">
+                  <ASelect
+                    v-bind="selectViewport.select"
+                    v-model:value="period"
+                    aria-label="时间"
+                    @change="autoSearch && applyFilters()"
+                    :options="[
+                      { label: '近 7 天', value: 'week' },
+                      { label: '近 30 天', value: 'month' },
+                      { label: '近半年', value: 'halfYear' },
+                      { label: '近一年', value: 'year' },
+                      { label: '全部时间', value: 'all' },
+                    ]"
+                  />
+                </AForm.Item>
+                <div class="workflow-workbench-actions">
+                  <AButton v-if="!autoSearch" type="primary" @click="applyFilters()">查询</AButton>
+                  <AButton :type="inline ? 'text' : 'default'" @click="resetFilters">重置</AButton>
+                  <AButton
+                    v-if="flowHasMore"
+                    :loading="flowLoading"
+                    @click="loadFlowOptions(flowKeyword, true)"
+                  >
+                    加载更多流程
+                  </AButton>
+                </div>
+              </div>
+            </AForm>
+          </template>
           <template #row-actions="{ record }">
             <AButton
               :aria-label="`查看${workflowTitle(record)}${tab.key === 'started' ? '实例' : tab.key === 'copied' ? '抄送实例' : ''}`"
@@ -1560,49 +1583,22 @@ defineExpose({ refresh });
 </template>
 
 <style scoped>
-.workflow-workbench-tabs :deep(.ant-table-body > table) {
-  width: max(100%, 55.625rem) !important;
-  table-layout: fixed !important;
+/* 表头、表体和操作列的宽度统一交给公共表格计算。 */
+.workflow-workbench-search-grid :deep(.ant-select-selection-placeholder) {
+  color: hsl(var(--foreground));
+  opacity: 1;
 }
-
-/* 个人工作台每行只有少量动作，收紧操作列以优先显示业务信息。 */
-.workflow-workbench-tabs
-  :deep(.ant-table-body > table > colgroup > col:last-child) {
-  width: 6.25rem !important;
-}
-
-/* 限定长文本在本列内截断，避免覆盖环节、状态和时间。 */
-.workflow-workbench-tabs
-  :deep(.ant-table-tbody > tr > td:not(.ant-table-cell-fix-right)) {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.workflow-workbench-tabs
-  :deep(.ant-table-tbody > tr > td:not(.ant-table-cell-fix-right) > span) {
-  display: block;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.workflow-workbench-tabs
-  :deep(
-    .ant-table-tbody > tr > td:not(.ant-table-cell-fix-right) > span > span
-  ) {
-  max-width: 100%;
-}
-
-.workflow-workbench-search {
-  margin-bottom: 0.5rem;
-}
-
 .workflow-workbench-search-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-  gap: 1rem;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+}
+.workflow-workbench-search-grid > .ant-form-item {
+  flex: 1 1 7rem;
+}
+.workflow-workbench-search-grid > .ant-form-item:first-child {
+  flex-basis: 11rem;
 }
 
 .workflow-workbench-actions {
@@ -1616,7 +1612,7 @@ defineExpose({ refresh });
 .workflow-workbench-list {
   display: flex;
   flex-direction: column;
-  height: var(--vben-content-height);
+  height: var(--vben-content-height, 100%);
 }
 .workflow-workbench-list > :not(.workflow-workbench-tabs) {
   flex-shrink: 0;
@@ -1632,10 +1628,14 @@ defineExpose({ refresh });
 
 .workflow-workbench-tabs {
   flex: 1;
-  min-height: 14rem;
-  padding: 0 1rem 1rem;
-  background: hsl(var(--background));
-  border-radius: 0.5rem;
+  min-height: 0;
+}
+.workflow-workbench-tabs :deep(.ant-tabs-content-holder) {
+  min-height: 0;
+}
+.workflow-workbench-list > .ant-card {
+  max-height: 35%;
+  overflow: auto;
 }
 
 .workflow-detail-container,

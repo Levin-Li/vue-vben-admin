@@ -38,6 +38,7 @@ export default defineComponent({
     onMounted(reload);
     return () =>
       h('section', [
+        slots['list-query']?.({ autoSearch: false, inline: false }),
         h(
           'div',
           { class: 'ant-card-extra' },

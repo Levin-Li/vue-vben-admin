@@ -407,20 +407,148 @@ test('布尔筛选不加全部，标签栏开关刷新后保留选中样式', as
   await expect(frame).toHaveAttribute('aria-busy', 'false');
   const initial = await rows.count();
   for (const label of ['是', '否', '是否可编辑']) {
-    await field.click();
     const items = page.locator(
       '.ant-select-dropdown:visible .ant-select-item-option-content',
     );
-    await expect(items).toHaveText(['是否可编辑', '是', '否']);
+
     const request = page.waitForResponse(
       (r) => new URL(r.url()).pathname.endsWith('/Org/list') && r.ok(),
       { timeout: 8000 },
     );
-    await items.filter({ hasText: new RegExp('^' + label + '$') }).click();
+    if (label === '是否可编辑') {
+      await field.hover();
+      await field.locator('.ant-select-clear').click();
+    } else {
+      await field.click();
+      await expect(items).toHaveText(['是', '否']);
+      await items.filter({ hasText: new RegExp('^' + label + '$') }).click();
+    }
     await request;
     await expect(field.locator('.ant-select-selector')).toHaveText(label);
     await expect(frame).toHaveAttribute('aria-busy', 'false');
     console.log(label, await rows.count());
   }
   await expect(rows).toHaveCount(initial);
+});
+
+test('工作流表格与机构抽屉使用公共布局', async ({ page, baseURL }) => {
+  test.skip(
+    !baseURL?.startsWith('http://127.0.0.1:') ||
+      !process.env.INTERFACE_SCALE_ORIGIN,
+    '本地验收库',
+  );
+  await loginViaCurrentPasswordChallenge(page, { timeout: 60000 });
+  await page.goto('/clob/V1/Org', { waitUntil: 'domcontentloaded' });
+  const toggle = page.getByRole('button', { name: '标签栏', exact: true });
+  await expect(toggle).toBeVisible();
+  if ((await toggle.getAttribute('aria-pressed')) === 'true')
+    await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  const card = page.locator('main .vben-crud-list-section:visible').first();
+  await card.getByRole('button', { name: '详情', exact: true }).first().click();
+  const actions = page.locator('.crud-detail-actions:visible');
+  await expect(actions).toBeVisible();
+  await expect
+    .poll(() =>
+      actions.evaluate((el) => {
+        const buttons = Array.from(el.querySelectorAll('button'), (b) =>
+          b.getBoundingClientRect(),
+        );
+        const gap =
+          parseFloat(getComputedStyle(document.documentElement).fontSize) *
+          0.75;
+        return (
+          buttons.length >= 3 &&
+          buttons
+            .slice(1)
+            .every(
+              (b, i) =>
+                b.top !== buttons[i]!.top ||
+                Math.abs(b.left - buttons[i]!.right - gap) < 1,
+            )
+        );
+      }),
+    )
+    .toBe(true);
+  await page.keyboard.press('Escape');
+  for (const route of ['MyWorkflow', 'WorkflowInstance']) {
+    const my = route === 'MyWorkflow';
+    await page.goto('/clob/V1/' + route, { waitUntil: 'domcontentloaded' });
+    const pager = card.locator('.crud-cursor-footer');
+    await expect(pager).toBeVisible({ timeout: 15000 });
+    const input = card.getByPlaceholder(
+      my ? '搜索业务标题或发起人' : '流程或业务关键词',
+    );
+    await expect(input).toBeVisible();
+    const frame = card.locator('.crud-list-frame');
+    await expect(frame).toHaveAttribute('aria-busy', 'false');
+    await expect(card.getByRole('button', { name: /^查\s*询$/ })).toHaveCount(
+      0,
+    );
+    const response = page.waitForResponse(
+      (r) =>
+        new URL(r.url()).pathname.endsWith(
+          my ? '/workflow-runtime/todo' : '/workflow-management/instances',
+        ) && r.ok(),
+      { timeout: 8000 },
+    );
+    await input.fill('列表筛选验收');
+    await response;
+    await expect(input).toHaveValue('列表筛选验收');
+    await expect(frame).toHaveAttribute('aria-busy', 'false');
+    await expect(frame.locator('.crud-list-loading')).toHaveCount(0);
+    for (const size of [
+      { width: 1440, height: 900 },
+      { width: 1102, height: 640 },
+    ]) {
+      await page.setViewportSize(size);
+      await expect(pager).toBeInViewport({ ratio: 1 });
+      await expect
+        .poll(() =>
+          card.evaluate((el) => {
+            const parent = el.closest('.vben-crud-page')!;
+            const body = el.querySelector('.ant-table-body')!;
+            return [
+              parent.parentElement!.scrollTop,
+              body.scrollHeight - body.clientHeight,
+            ];
+          }),
+        )
+        .toEqual([0, 0]);
+      await expect
+        .poll(() =>
+          card.locator('.ant-table-body').evaluate((e) => e.clientHeight),
+        )
+        .toBeGreaterThan(70);
+      await expect
+        .poll(() =>
+          card.evaluate(
+            (el) =>
+              el.closest('.vben-crud-page')!.getBoundingClientRect().bottom -
+              el.getBoundingClientRect().bottom,
+          ),
+        )
+        .toBeGreaterThan(5);
+    }
+    if (my) {
+      await page.getByRole('tab', { name: '我已处理' }).click();
+      await expect(input).toHaveValue('');
+      await expect(card.getByText('近半年', { exact: true })).toBeVisible();
+    } else {
+      await page.getByRole('button', { name: '展开', exact: true }).click();
+      await expect(
+        page.locator('main .vben-crud-search-section.vben-crud-section'),
+      ).toBeVisible();
+      await expect(pager).toBeInViewport({ ratio: 1 });
+    }
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(
+      page.locator('main .vben-crud-search-section.vben-crud-section:visible'),
+    ).toBeVisible();
+    await expect(pager).toBeInViewport({ ratio: 1 });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  }
 });

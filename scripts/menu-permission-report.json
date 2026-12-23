@@ -3490,20 +3490,20 @@
     "triggers": [
       {
         "ref": "/Menu/create",
-        "at": "views/menu/menu-form-drawer.vue:294",
+        "at": "views/menu/menu-form-drawer.vue:303",
         "actionName": "新增",
         "uses": [
-          "views/menu/index.vue:791 MenuFormDrawer"
+          "views/menu/index.vue:858 MenuFormDrawer"
         ],
         "issues": [
-          "views/menu/menu-form-drawer.vue:294 /Menu/create 未定位到唯一触发操作"
+          "views/menu/menu-form-drawer.vue:303 /Menu/create 未定位到唯一触发操作"
         ],
         "action": "footer · Button · 确定 · @click · submit",
         "type": "模板事件",
         "chain": [
           "submit"
         ],
-        "entry": "views/menu/menu-form-drawer.vue:467"
+        "entry": "views/menu/menu-form-drawer.vue:484"
       },
       {
         "ref": "/Menu/list",
@@ -3516,7 +3516,7 @@
         "chain": [
           "menuOptionsLoader"
         ],
-        "entry": "views/menu/config.ts:147"
+        "entry": "views/menu/config.ts:149"
       }
     ],
     "shared": [],
@@ -3524,7 +3524,7 @@
     "declaredActions": {},
     "conditional": [
       {
-        "at": "views/menu/config.ts:114",
+        "at": "views/menu/config.ts:116",
         "endpoint": "/Tenant/list",
         "condition": "下拉 tenantId · 仅平台用户可见 · 查询",
         "operation": "com.levin.oak.base:平台数据-平台租户::查询列表"
@@ -11554,7 +11554,7 @@
           "loadDataPermissionTarget",
           "loadTarget"
         ],
-        "entry": "views/user/index.vue:503"
+        "entry": "views/user/index.vue:504"
       },
       {
         "ref": "/User/update",
@@ -11570,7 +11570,7 @@
           "saveDataPermissionTarget",
           "saveTarget"
         ],
-        "entry": "views/user/index.vue:505"
+        "entry": "views/user/index.vue:506"
       }
     ],
     "shared": [
@@ -11579,7 +11579,7 @@
         "at": "views/user/approval-arrangements.vue:41",
         "actionName": "查看详情",
         "uses": [
-          "views/user/index.vue:493 ApprovalArrangements"
+          "views/user/index.vue:494 ApprovalArrangements"
         ],
         "issues": [
           "views/user/approval-arrangements.vue:41 /workflow-staff/employee 未定位到唯一触发操作"
@@ -11831,7 +11831,7 @@
         "chain": [
           "measure"
         ],
-        "entry": "views/workflow-instance/index.vue:369"
+        "entry": "views/workflow-instance/index.vue:373"
       },
       {
         "ref": "/workflow-management/instances",
@@ -11868,7 +11868,7 @@
         "paths": [
           {
             "action": "row-actions · Button · 查看实例 · @click · viewInstance",
-            "at": "views/workflow-instance/index.vue:343",
+            "at": "views/workflow-instance/index.vue:346",
             "type": "模板事件",
             "chain": [
               "viewInstance"
@@ -11877,7 +11877,7 @@
           },
           {
             "action": "Button · · 查看原因与操作 · @click · viewInstance",
-            "at": "views/workflow-instance/index.vue:387",
+            "at": "views/workflow-instance/index.vue:391",
             "type": "模板事件",
             "chain": [
               "viewInstance"
@@ -11886,7 +11886,7 @@
           },
           {
             "action": "AttentionPanel · @refresh · operationCompleted",
-            "at": "views/workflow-instance/index.vue:406",
+            "at": "views/workflow-instance/index.vue:410",
             "type": "模板事件",
             "refresh": true,
             "chain": [
@@ -11897,7 +11897,7 @@
           },
           {
             "action": "WorkflowStateEvents · @completed · operationCompleted",
-            "at": "views/workflow-instance/index.vue:471",
+            "at": "views/workflow-instance/index.vue:475",
             "type": "模板事件",
             "refresh": true,
             "chain": [
@@ -11908,7 +11908,7 @@
           },
           {
             "action": "WorkflowInstanceOperations · @completed · operationCompleted",
-            "at": "views/workflow-instance/index.vue:491",
+            "at": "views/workflow-instance/index.vue:495",
             "type": "模板事件",
             "refresh": true,
             "chain": [
@@ -11924,14 +11924,14 @@
     "declaredActions": {},
     "conditional": [
       {
-        "at": "views/workflow-instance/index.vue:326",
+        "at": "views/workflow-instance/index.vue:329",
         "endpoint": "/User/list",
         "condition": "展开用户 · 默认列表",
         "operation": "com.levin.oak.base:系统数据-用户::查询列表"
       }
     ],
     "selectorBindings": [
-      "views/workflow-instance/index.vue:326 · loadWorkflowRequestOrgTree · 列表路径"
+      "views/workflow-instance/index.vue:329 · loadWorkflowRequestOrgTree · 列表路径"
     ],
     "modelOperations": [],
     "contracts": {

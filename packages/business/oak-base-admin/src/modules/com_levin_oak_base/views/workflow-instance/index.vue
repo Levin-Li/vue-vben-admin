@@ -305,7 +305,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="flex min-w-0 flex-col gap-2">
+  <div class="flex h-full min-h-0 min-w-0 flex-col gap-2">
     <Alert
       v-if="!canQuery"
       type="warning"
@@ -316,40 +316,44 @@ onBeforeUnmount(() => {
       type="info"
       message="请先选择授权业务范围。"
     />
-    <CrudPage
-      v-else
-      ref="crudPage"
-      :key="scopeKey + (routeDefinitionId || '')"
-      :config="crudConfig"
-    >
-      <template #search-field-orgId="slot">
-        <UserOrgSelector
-          :model-value="selectedRange"
-          :disabled="slot.disabled"
-          :selectable-types="['tenant', 'org']"
-          value-mode="record"
-          :multiple="false"
-          :show-tenant-nodes="true"
-          :load-org-tree="loadWorkflowRequestOrgTree"
-          placeholder="全部授权范围，可选租户或组织"
-          @update:selected-records="!slot.disabled && changeRange($event, slot)"
-        />
-      </template>
-      <template v-if="canDetail" #row-actions="{ record }">
-        <Button
-          v-if="canDetail"
-          size="small"
-          type="link"
-          @click="viewInstance(record.instanceId)"
-        >
-          查看实例
-        </Button>
-      </template>
-      <template #emptyText>
-        <Empty description="当前授权范围和筛选条件下暂无运行实例" />
-      </template>
-    </CrudPage>
-    <section v-if="canQuery && pageRows.length > 0" aria-label="审批运行看板">
+    <div v-else class="min-h-0 flex-1">
+      <CrudPage
+        fit-parent
+        clear-on-list-error
+        :row-detail="canDetail ? (record) => viewInstance(record.instanceId) : undefined"
+        ref="crudPage"
+        :key="scopeKey + (routeDefinitionId || '')"
+        :config="crudConfig"
+      >
+        <template #search-field-orgId="slot">
+          <UserOrgSelector
+            :model-value="selectedRange"
+            :disabled="slot.disabled"
+            :selectable-types="['tenant', 'org']"
+            value-mode="record"
+            :multiple="false"
+            :show-tenant-nodes="true"
+            :load-org-tree="loadWorkflowRequestOrgTree"
+            placeholder="全部授权范围，可选租户或组织"
+            @update:selected-records="!slot.disabled && changeRange($event, slot)"
+          />
+        </template>
+        <template v-if="canDetail" #row-actions="{ record }">
+          <Button
+            v-if="canDetail"
+            size="small"
+            type="link"
+            @click="viewInstance(record.instanceId)"
+          >
+            查看实例
+          </Button>
+        </template>
+        <template #emptyText>
+          <Empty description="当前授权范围和筛选条件下暂无运行实例" />
+        </template>
+      </CrudPage>
+    </div>
+    <section v-if="canQuery && pageRows.length > 0" class="order-first max-h-[30%] shrink-0 overflow-auto" aria-label="审批运行看板">
       <strong>本页 {{ pageRows.length }} 个流程</strong> · 运行中
       {{
         pageRows.filter(

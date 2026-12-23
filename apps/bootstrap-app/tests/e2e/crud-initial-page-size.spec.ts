@@ -383,3 +383,40 @@ test('500 条数据只在表体滚动，滚到底仍显示分页和最后一行'
   expect(Math.abs(metrics.space)).toBeLessThan(3);
   expect(metrics.last).toBeLessThanOrEqual(1);
 });
+
+test('工作流游标分页在长短页间收缩并保持分页完整可见', async ({ page }) => {
+  await page.setViewportSize({ width: 1102, height: 640 });
+  await setup(page, 'fit=22&size=20&cursor&delay');
+  const pager = page.locator('.crud-cursor-footer');
+  const body = page.locator('.ant-table-body');
+  const rows = body.locator('tr.ant-table-row');
+  const layer = page.locator('.crud-list-loading');
+  await expect(layer.locator('.dot')).toBeVisible();
+  await expect(pager).toBeInViewport({ ratio: 1 });
+  await page.evaluate(() => window.returnFirstPage());
+  await expect(rows).toHaveCount(20);
+  await expect(layer).toHaveCount(0);
+  await expect
+    .poll(() => body.evaluate((el) => el.scrollHeight - el.clientHeight))
+    .toBeGreaterThan(30);
+  const y = (await pager.boundingBox())!.y;
+  await body.hover();
+  await page.mouse.wheel(0, 3000);
+  await expect
+    .poll(() =>
+      body.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight),
+    )
+    .toBeLessThanOrEqual(1);
+  await expect(rows.last()).toBeInViewport();
+  expect((await pager.boundingBox())!.y).toBeCloseTo(y, 0);
+  await pager.getByText('下一页').click();
+  await expect(rows).toHaveCount(2);
+  await expect
+    .poll(async () => (await pager.boundingBox())!.y)
+    .toBeLessThan(y - 100);
+  await pager.getByText('上一页').click();
+  await expect(rows).toHaveCount(20);
+  await expect
+    .poll(async () => (await pager.boundingBox())!.y)
+    .toBeCloseTo(y, 0);
+});

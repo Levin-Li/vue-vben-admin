@@ -348,7 +348,7 @@ describe('管理侧运行实例', () => {
     expect(state.instances).toHaveBeenCalledWith(
       expect.objectContaining({ tenantId: undefined, orgId: undefined }),
     );
-    await button(wrapper, '展开').trigger('click');
+    await wrapper.get('button[aria-label="展开"]').trigger('click');
     await flushPromises();
     const selector = wrapper.findComponent({ name: 'UserOrgSelector' });
     selector.vm.$emit('update:selectedRecords', {
@@ -390,7 +390,7 @@ describe('管理侧运行实例', () => {
     state.actor = reactive({ platformUser: true, roleList: ['R_PLATFORM_SA'] });
     const wrapper = mountPage();
     await flushPromises();
-    await button(wrapper, '展开').trigger('click');
+    await wrapper.get('button[aria-label="展开"]').trigger('click');
     await flushPromises();
     const selector = wrapper.findComponent({ name: 'UserOrgSelector' });
     expect(selector.props('selectableTypes')).toEqual(['tenant', 'org']);

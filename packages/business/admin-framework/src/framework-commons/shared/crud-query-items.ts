@@ -192,9 +192,11 @@ export function queryOptions<T extends { value?: unknown }>(
   field: QueryLabelSource,
   options: T[],
 ) {
+  const choices = options.filter((option) => option.value !== '');
+  if (typeof field !== 'string' && isCrudBooleanField(field)) return choices;
   return [
     { label: allQueryLabel(field), value: '' },
-    ...options.filter((option) => option.value !== ''),
+    ...choices,
   ];
 }
 

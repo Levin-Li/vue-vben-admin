@@ -441,6 +441,14 @@ const props = defineProps<{
    * Render inside a parent page that owns the available height.
    */
   embedded?: boolean;
+  /** 由业务容器为顶部看板等内容分配空间，仍保留独立页面行为。 */
+  fitParent?: boolean;
+  /** 授权范围敏感的列表请求失败时丢弃旧结果。 */
+  clearOnListError?: boolean;
+  /** 自定义查询区域当前展示的条件数。 */
+  listQueryCount?: number;
+  /** 工作流等专用详情沿用列表行点击开关。 */
+  rowDetail?: (record: Record<string, any>) => unknown;
 }>();
 
 // 页面初始化期统一收集 schema 与自定义表单元素，展示设置不依赖实际 DOM 挂载状态。
@@ -554,7 +562,12 @@ const standalonePage = computed(()=>singlePage.value && !props.embedded);
 const pageActions = inject('levin:page-actions',ref<HTMLElement>());
 const moveActions=computed(()=>standalonePage.value && !!pageActions.value && pageActive.value && !tableFullscreen.value);
 const queryDock=ref<HTMLElement>();
-const inlineQuery=computed(()=>canQuery.value && mergeQuery(standalonePage.value,visibleSearchFieldItems.value.length));
+const inlineQuery = computed(() =>
+  canQuery.value && mergeQuery(
+    singlePage.value && (!props.embedded || !!props.listQueryCount),
+    props.listQueryCount ?? visibleSearchFieldItems.value.length,
+  ),
+);
 const [DefineButtons,RowButtons]=createReusableTemplate<{record:GenericRecord;footer:boolean}>();
 const registerDraft=inject<((key:string,dirty:()=>boolean)=>()=>void)|null>('levin:page-draft',null);
 const unregisterDraft=registerDraft?.(tabKey,()=>modalOpen.value && currentFormSnapshot()!==initialFormSnapshot);
@@ -3635,7 +3648,7 @@ function getElementOuterHeight(element: Element | null) {
 }
 
 const fitPagedList = computed(() =>
-  !cursorMode.value && !tableFullscreen.value && !listHeightPolicy.value.showAllPageRows,
+  !tableFullscreen.value && !listHeightPolicy.value.showAllPageRows,
 );
 
 function availableBodyHeight(table: HTMLElement) {
@@ -3654,7 +3667,9 @@ function availableBodyHeight(table: HTMLElement) {
   const bodyTop = table.querySelector('.ant-table-body, .ant-table-tbody')?.getBoundingClientRect().top ??
     rect.top + (getElementOuterHeight(header) || TABLE_HEADER_HEIGHT) * zoom;
   // Ant 在首次请求前没有总数，分页栏尚未挂载，按标准控件高度和 0.5rem 上边距预留。
-  const footer = getElementOuterHeight(table.querySelector('.ant-pagination')) ||
+  const footer = getElementOuterHeight(cursorMode.value
+    ? listSectionRef.value?.querySelector('.crud-cursor-footer') ?? null
+    : table.querySelector('.ant-pagination')) ||
     antTypography(effectiveFontSize.value, preferences.theme?.antBodyMin).controlHeight + effectiveFontSize.value * 0.5;
   return (Math.min(bottom, window.innerHeight) - bodyTop) / zoom - footer;
 }
@@ -6130,8 +6145,8 @@ async function loadListWithRetry(contextRetryCount: number) {
     }
     const failure = error as { response?: { status?: number }; status?: number };
     const status = failure?.response?.status ?? failure?.status;
-    if (status === 401 || status === 403) clearListContext();
-    // 同一权限范围内保留上次结果，失败后只允许重新查询。
+    if (status === 401 || status === 403 || props.clearOnListError) clearListContext();
+    // 普通列表在相同权限范围保留上次结果，失败后只允许重新查询。
     selectedRowKeys.value = [];
     selectedRows.value = [];
     listError.value =
@@ -6149,6 +6164,7 @@ async function loadListWithRetry(contextRetryCount: number) {
 // 外部动作读取弹窗状态，避免替换正在编辑的创建目标。
 defineExpose({
   reload: loadList,
+  searchFromFirstPage: loadSearchFromFirstPage,
   openCreate: handleCreate,
   isFormOpen: () => modalOpen.value,
   // 供同页面专用表单登记字段并读取其独立展示配置；权限仍由调用方按实际接口校验。
@@ -8740,14 +8756,22 @@ async function updateBooleanEnableField(
 
 let openingRowDetail=false;
 function detailRow(record:GenericRecord){
-  const enabled=()=>pageDisplayConfig.value.list?.clickRowDetail!==false &&
-    !listLocked.value && canShowBuiltinDetail(record);
+  const enabled = () =>
+    pageDisplayConfig.value.list?.clickRowDetail !== false &&
+    !listLocked.value &&
+    (props.rowDetail ? canOperateTenantRecord(record) : canShowBuiltinDetail(record));
   if(!enabled())return {};
   return {class:'crud-row-opens-detail',onClick:async(event:MouseEvent)=>{
     if(openingRowDetail || !enabled() || !isDetailRowClick(event))return;
     openingRowDetail=true;
-    try{await handleRetrieve(record)}catch(error){notifyApiErrorOnce(error)}
-    finally{openingRowDetail=false}
+    try {
+      if (props.rowDetail) await props.rowDetail(record);
+      else await handleRetrieve(record);
+    } catch (error) {
+      notifyApiErrorOnce(error);
+    } finally {
+      openingRowDetail = false;
+    }
   }};
 }
 function canShowBuiltinDetail(record: GenericRecord) {
@@ -9062,7 +9086,7 @@ onMounted(async () => {
     listSectionResizeObserver.observe(listSectionRef.value);
     if (crudPageRef.value) listSectionResizeObserver.observe(crudPageRef.value);
     for (const element of listSectionRef.value.querySelectorAll(
-      '.vben-crud-table, .ant-table-header',
+      '.vben-crud-table, .ant-table-header, .crud-cursor-footer, .vben-crud-list-toolbar',
     )) listSectionResizeObserver.observe(element);
   }
 
@@ -10398,15 +10422,15 @@ watch(
     </CrudActionStrip>
   </DefineButtons>
   <Page
-    :auto-content-height="!embedded"
-    :class="embedded ? '!min-h-0 flex-1' : undefined"
+    :auto-content-height="!embedded && !fitParent"
+    :class="embedded ? '!min-h-0 flex-1' : fitParent ? 'h-full !min-h-0' : undefined"
     :content-class="pageContentClass"
   >
     <div
       ref="crudPageRef"
       class="vben-crud-page relative flex h-full flex-col gap-1.5"
       :class="{
-        'vben-crud-page--single':standalonePage,
+        'vben-crud-page--single': standalonePage || (singlePage && !!listQueryCount),
         'vben-crud-page--all-page-rows': listHeightPolicy.showAllPageRows,
         'vben-crud-page--roomy': effectiveFontSize > 16 && !preferences.app?.compact,
       }"
@@ -10472,7 +10496,14 @@ watch(
 
       <Teleport :to="queryDock || 'body'" :disabled="!inlineQuery || !queryDock">
       <div
-        v-if="canQuery && searchFieldItems.length > 0"
+        v-if="canQuery && slots['list-query']"
+        class="vben-crud-search-section"
+        :class="inlineQuery ? 'crud-inline-query' : 'vben-crud-section'"
+      >
+        <slot name="list-query" :auto-search="autoSearchEnabled" :inline="inlineQuery" />
+      </div>
+      <div
+        v-else-if="canQuery && searchFieldItems.length > 0"
         ref="searchPanelRef"
         class="vben-crud-search-section"
         :class="inlineQuery ? 'crud-inline-query' : 'vben-crud-section'"
@@ -10586,7 +10617,7 @@ watch(
                 :loading="optionLoadingState[item.field.key]"
                 :options="searchOptions(item.field)"
                 :aria-label="searchFieldName(item)"
-                data-query-all="true"
+                :data-query-all="isCrudBooleanField(item.field) ? undefined : 'true'"
                 :placeholder="allQueryLabel(item.field)"
                 class="w-full"
                 show-search
@@ -10649,7 +10680,7 @@ watch(
                 "
                 :user-api-module-base="config.apiModuleBase ?? ''"
                 :aria-label="searchFieldName(item)"
-                data-query-all="true"
+                :data-query-all="isCrudBooleanField(item.field) ? undefined : 'true'"
                 :placeholder="allQueryLabel(item.field)"
                 :selectable-types="[
                   item.field.type === 'user-tree-select' ? 'user' : 'org',
@@ -10675,7 +10706,7 @@ watch(
                 :allow-clear="true"
                 :options="searchOptions(item.field)"
                 :aria-label="searchFieldName(item)"
-                data-query-all="true"
+                :data-query-all="isCrudBooleanField(item.field) ? undefined : 'true'"
                 :placeholder="allQueryLabel(item.field)"
                 :filter-option="
                   isRemoteSearchField(item.field)
@@ -10708,7 +10739,7 @@ watch(
                 :mode="item.field.multiple ? 'multiple' : undefined"
                 :options="searchOptions(item.field)"
                 :aria-label="searchFieldName(item)"
-                data-query-all="true"
+                :data-query-all="isCrudBooleanField(item.field) ? undefined : 'true'"
                 :placeholder="allQueryLabel(item.field)"
                 :filter-option="
                   isRemoteSearchField(item.field)
@@ -10739,7 +10770,7 @@ watch(
                 :allow-clear="true"
                 :options="searchOptions(item.field)"
                 :aria-label="searchFieldName(item)"
-                data-query-all="true"
+                :data-query-all="isCrudBooleanField(item.field) ? undefined : 'true'"
                 :placeholder="allQueryLabel(item.field)"
                 class="w-full"
               />
@@ -11171,6 +11202,7 @@ watch(
         <span class="sr-only" role="status">{{ showListLoading ? '正在加载数据…' : '' }}</span>
         <div
           class="crud-list-frame"
+          :class="{ 'crud-cursor-frame': cursorMode }"
           :inert="listLocked"
           :aria-busy="listPending"
           :style="showListLoading ? {
@@ -11548,7 +11580,7 @@ watch(
           />
         </Transition>
         </div>
-        <Space v-if="cursorMode" class="mt-4" aria-label="游标分页">
+        <Space v-if="cursorMode" class="crud-cursor-footer mt-2 flex shrink-0 flex-wrap justify-end" aria-label="游标分页">
           <Button
             :disabled="listLocked || activeCursorState.index === 0"
             @click="changeCursorPage('previous')"
@@ -12472,7 +12504,7 @@ watch(
       </div></template>
       <DetailDisplayPanel :entries="actionResultEntries" v-model:hide-empty-values="actionResultHideEmptyValues"/>
       <template #footer>
-        <div class="flex flex-wrap items-center justify-end gap-2">
+        <div class="crud-detail-actions flex flex-wrap items-center justify-end">
           <RowButtons v-if="activeDetailSource" :record="activeDetailSource" :footer="true"/>
         </div>
       </template>
@@ -12637,6 +12669,16 @@ watch(
 .vben-crud-table .crud-row-opens-detail{cursor:pointer}
 .crud-detail-drawer .detail-grid {grid-template-columns:minmax(0,1fr)}
 .crud-detail-drawer .ant-drawer-footer{padding:1rem 1.25rem}
+.crud-detail-drawer .crud-detail-actions {
+  gap: 0.75rem;
+}
+.crud-detail-drawer .crud-detail-actions .ant-btn {
+  margin-inline: 0;
+}
+.crud-detail-drawer .crud-detail-actions .ant-btn-link {
+  padding-inline: 0;
+  border-inline-width: 0;
+}
 .crud-detail-drawer .ant-drawer-title{margin-inline-end:1rem}
 .crud-more-popover .ant-btn {text-align:start;width:100%}
 
@@ -13102,6 +13144,12 @@ html .ant-modal-wrap.crud-content-shell .ant-modal-body { flex:1 1 auto; min-hei
 /* 只在慢请求显示遮罩时撑开表体，分页跟随表体下移，不超过可用高度。 */
 .crud-list-frame:has(.crud-list-loading) :deep(.ant-table-body) {
   min-height: min(9rem, var(--loading-body-limit, 0px));
+}
+
+/* Ant 固定空态容器的默认负边距与紧凑单元格不匹配，会出现多余纵向滚动。 */
+.crud-cursor-frame :deep(.ant-table-placeholder .ant-table-expanded-row-fixed) {
+  margin-block: 0 !important;
+  padding-block: 0 !important;
 }
 
 .vben-crud-table :deep(.ant-table-body) {
