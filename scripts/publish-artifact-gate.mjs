@@ -1,3 +1,4 @@
+import { acceptsVersion } from './internal-version-range.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
@@ -326,13 +327,18 @@ export function verifyTarballManifest(
     'peerDependencies',
     'devDependencies',
   ]) {
-    for (const [name, version] of Object.entries(manifest[section] || {})) {
+    for (const [name, target] of expectedVersions) {
+      const version = manifest[section]?.[name];
+      const source = packageInfo.packageJson?.[section]?.[name];
+      if (version === undefined && source === undefined) continue;
+      const declared =
+        source === 'workspace:*' ? target : source?.replace(/^workspace:/, '');
       if (
-        expectedVersions.has(name) &&
-        version !== expectedVersions.get(name)
+        !acceptsVersion(version, target, name) ||
+        (packageInfo.packageJson && declared !== version)
       ) {
         throw new Error(
-          `${packageInfo.name} ${section}.${name} 内部依赖版本不匹配：${version} != ${expectedVersions.get(name)}`,
+          `${packageInfo.name} ${section}.${name} 内部依赖版本不匹配，声明 ${declared}，制品 ${version}，目标 ${target}`,
         );
       }
     }
@@ -618,7 +624,7 @@ function stageConsumerTarballs(
   return localTarballs;
 }
 
-/** pnpm 的解析图也必须指向本地制品，确保间接精确依赖不会回退查询 Nexus。 */
+/** pnpm 的解析图也必须指向本地制品，确保同批间接依赖不会回退查询 Nexus。 */
 function getBatchTarballPnpmConfig(batchTarballs) {
   const overrides = getBatchTarballDependencies(batchTarballs);
   return Object.keys(overrides).length === 0 ? undefined : { overrides };

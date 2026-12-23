@@ -1,3 +1,4 @@
+import { syncedDependency } from './internal-version-range.mjs';
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -76,6 +77,7 @@ function syncLocalPackageReferences(packageJson, packageJsonPath) {
     'dependencies',
     'devDependencies',
     'optionalDependencies',
+    'peerDependencies',
   ];
 
   for (const section of dependencySections) {
@@ -90,40 +92,21 @@ function syncLocalPackageReferences(packageJson, packageJsonPath) {
         continue;
       }
 
-      if (dependencies[dependencyName] !== 'workspace:*') {
+      const expected = syncedDependency(
+        section,
+        dependencies[dependencyName],
+        resolvePackageVersion(dependencyName, versionConfig),
+        dependencyName,
+      );
+      if (dependencies[dependencyName] !== expected) {
         changedPackages.push({
           from: dependencies[dependencyName],
           name: `${packageJson.name} ${section}.${dependencyName}`,
           path: relative(frontendRoot, packageJsonPath),
-          to: 'workspace:*',
+          to: expected,
         });
-        dependencies[dependencyName] = 'workspace:*';
+        dependencies[dependencyName] = expected;
       }
-    }
-  }
-
-  const peerDependencies = packageJson.peerDependencies;
-
-  if (!peerDependencies) {
-    return;
-  }
-
-  for (const dependencyName of Object.keys(peerDependencies)) {
-    if (!publishablePackageNames.has(dependencyName)) {
-      continue;
-    }
-
-    const nextVersion = resolvePackageVersion(dependencyName, versionConfig);
-    assertVersion(nextVersion, dependencyName);
-
-    if (peerDependencies[dependencyName] !== nextVersion) {
-      changedPackages.push({
-        from: peerDependencies[dependencyName],
-        name: `${packageJson.name} peerDependencies.${dependencyName}`,
-        path: relative(frontendRoot, packageJsonPath),
-        to: nextVersion,
-      });
-      peerDependencies[dependencyName] = nextVersion;
     }
   }
 }
@@ -147,10 +130,6 @@ for (const { packageJson, packageJsonPath } of packageJsonItems) {
   }
 
   syncLocalPackageReferences(packageJson, packageJsonPath);
-
-  if (!checkOnly) {
-    writeJson(packageJsonPath, packageJson);
-  }
 }
 
 if (changedPackages.length === 0) {
@@ -160,6 +139,17 @@ if (changedPackages.length === 0) {
   process.exit(0);
 }
 
+if (!checkOnly) {
+  for (const { packageJson, packageJsonPath } of packageJsonItems) {
+    if (
+      changedPackages.some(
+        (item) => item.path === relative(frontendRoot, packageJsonPath),
+      )
+    ) {
+      writeJson(packageJsonPath, packageJson);
+    }
+  }
+}
 for (const item of changedPackages) {
   console.log(`${item.name}: ${item.from || '<empty>'} -> ${item.to}`);
 }

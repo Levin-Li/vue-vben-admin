@@ -126,10 +126,10 @@
     }
   },
   "peerDependencies": {
-    "@levin/admin-framework": "6.1.13",
-    "@vben-core/ui": "6.1.2",
-    "@vben/common-ui": "6.1.2",
-    "@vben/runtime": "6.1.2",
+    "@levin/admin-framework": "~6.1.13",
+    "@vben-core/ui": "~6.1.2",
+    "@vben/common-ui": "~6.1.2",
+    "@vben/runtime": "~6.1.2",
     "ant-design-vue": ">=4.0.0",
     "pinia": ">=3.0.0",
     "vue": ">=3.5.0",
@@ -147,8 +147,8 @@
     "vue-router": "catalog:"
   },
   "dependencies": {
-    "@levin/bpm-designer": "workspace:*",
-    "@levin/bpm-runtime-ui": "workspace:*",
+    "@levin/bpm-designer": "workspace:~6.1.13",
+    "@levin/bpm-runtime-ui": "workspace:~6.1.13",
     "@yudaocode/univer-pdf-fonts": "1.0.0",
     "docx-preview": "^0.4.0",
     "dompurify": "3.5.2",

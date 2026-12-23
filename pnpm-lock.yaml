@@ -1147,7 +1147,7 @@ importers:
   packages/@core/ui:
     dependencies:
       '@vben-core/foundation':
-        specifier: workspace:*
+        specifier: workspace:~6.1.1
         version: link:../foundation
       '@vee-validate/zod':
         specifier: 'catalog:'
@@ -1301,10 +1301,10 @@ importers:
   packages/business/oak-base-admin:
     dependencies:
       '@levin/bpm-designer':
-        specifier: workspace:*
+        specifier: workspace:~6.1.13
         version: link:../bpm-designer
       '@levin/bpm-runtime-ui':
-        specifier: workspace:*
+        specifier: workspace:~6.1.13
         version: link:../bpm-runtime-ui
       '@yudaocode/univer-pdf-fonts':
         specifier: 1.0.0
@@ -1365,13 +1365,13 @@ importers:
   packages/effects/common-ui:
     dependencies:
       '@vben-core/foundation':
-        specifier: workspace:*
+        specifier: workspace:~6.1.1
         version: link:../../@core/foundation
       '@vben-core/ui':
-        specifier: workspace:*
+        specifier: workspace:~6.1.2
         version: link:../../@core/ui
       '@vben/runtime':
-        specifier: workspace:*
+        specifier: workspace:~6.1.2
         version: link:../../runtime
       '@vueuse/core':
         specifier: 'catalog:'
@@ -1408,13 +1408,13 @@ importers:
   packages/effects/layouts:
     dependencies:
       '@vben-core/foundation':
-        specifier: workspace:*
+        specifier: workspace:~6.1.1
         version: link:../../@core/foundation
       '@vben-core/ui':
-        specifier: workspace:*
+        specifier: workspace:~6.1.2
         version: link:../../@core/ui
       '@vben/runtime':
-        specifier: workspace:*
+        specifier: workspace:~6.1.2
         version: link:../../runtime
       '@vueuse/core':
         specifier: 'catalog:'
@@ -1435,10 +1435,10 @@ importers:
         specifier: 'catalog:'
         version: 11.2.8
       '@vben-core/foundation':
-        specifier: workspace:*
+        specifier: workspace:~6.1.1
         version: link:../@core/foundation
       '@vben-core/ui':
-        specifier: workspace:*
+        specifier: workspace:~6.1.2
         version: link:../@core/ui
       '@vueuse/core':
         specifier: 'catalog:'

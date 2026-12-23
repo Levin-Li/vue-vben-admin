@@ -16,7 +16,7 @@ describe('internal peer dependency guard', () => {
         {
           name: '@levin/oak-base-admin',
           packageJson: {
-            peerDependencies: { '@levin/admin-framework': '5.6.68' },
+            peerDependencies: { '@levin/admin-framework': '~5.6.63' },
           },
         },
         new Map(),
@@ -31,12 +31,12 @@ describe('internal peer dependency guard', () => {
         {
           name: '@levin/oak-base-admin',
           packageJson: {
-            peerDependencies: { '@levin/admin-framework': '5.6.67' },
+            peerDependencies: { '@levin/admin-framework': '~5.6.69' },
           },
         },
         new Map(),
         versionConfig,
       ),
-    ).toThrow('@levin/admin-framework: 5.6.67 -> 5.6.68');
+    ).toThrow('@levin/admin-framework: ~5.6.69 -> 5.6.68');
   });
 });

@@ -72,9 +72,9 @@
     }
   },
   "dependencies": {
-    "@vben-core/foundation": "workspace:*",
-    "@vben-core/ui": "workspace:*",
-    "@vben/runtime": "workspace:*",
+    "@vben-core/foundation": "workspace:~6.1.1",
+    "@vben-core/ui": "workspace:~6.1.2",
+    "@vben/runtime": "workspace:~6.1.2",
     "@vueuse/core": "catalog:",
     "@vueuse/integrations": "catalog:",
     "json-bigint": "catalog:",

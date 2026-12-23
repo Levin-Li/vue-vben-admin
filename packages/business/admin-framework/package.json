@@ -181,11 +181,11 @@
     }
   },
   "peerDependencies": {
-    "@vben-core/foundation": "6.1.1",
-    "@vben-core/ui": "6.1.2",
-    "@vben/common-ui": "6.1.2",
-    "@vben/layouts": "6.1.3",
-    "@vben/runtime": "6.1.2",
+    "@vben-core/foundation": "~6.1.1",
+    "@vben-core/ui": "~6.1.2",
+    "@vben/common-ui": "~6.1.2",
+    "@vben/layouts": "~6.1.3",
+    "@vben/runtime": "~6.1.2",
     "@vueuse/core": ">=12.0.0",
     "ant-design-vue": ">=4.0.0",
     "dayjs": ">=1.11.0",

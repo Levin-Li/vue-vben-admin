@@ -78,7 +78,7 @@
 
 
 
-[构件发布与文档检查](docs/admin-modules-publish.md)说明包内入口、版本与交付范围。
+[模块开发与集成](docs/frontend-module-development-rules.md)及[构件发布与文档检查](docs/admin-modules-publish.md)说明包内入口、版本与交付范围。
 </INSTRUCTIONS>
 [2026-11-25 已完成能力发布记录](docs/releases/20261125-completed-features.md)说明发布范围和未完成能力边界。
 

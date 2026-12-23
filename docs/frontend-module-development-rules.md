@@ -602,7 +602,7 @@ package-versions.json
 
 - 不直接手工改各子包的 `package.json.version`。
 - 修改版本时先改 `package-versions.json`。
-- 内部普通依赖使用 `workspace:*`，内部 `peerDependencies` 由同步脚本统一写入 `package-versions.json` 中的精确当前版本，例如 `@vben/request: 5.6.7`。这些包是同一套内部发布物，入口应用应按 peer 声明安装配套版本，不使用宽松范围混装不同补丁版本。
+- 内部依赖采用[补丁兼容范围](admin-modules-publish.md#内部依赖的补丁兼容规则)，最低版本不随每次补丁更新。
 - 发布前必须同步并校验版本。
 
 命令：
@@ -658,76 +658,9 @@ npm-packages/
 
 ## 发布到 NPM 私服
 
-发布后台模块包：
-
-```bash
-NPM_REGISTRY=http://你的npm私服地址/ \
-NPM_TOKEN=你的token \
-pnpm run publish:admin-modules
-```
-
-只发布指定后台模块包：
-
-```bash
-NPM_REGISTRY=http://你的npm私服地址/ \
-NPM_TOKEN=你的token \
-node ./scripts/publish-admin-modules.mjs --publish --only=@levin/admin-framework
-```
-
-```bash
-NPM_REGISTRY=http://你的npm私服地址/ \
-NPM_TOKEN=你的token \
-node ./scripts/publish-admin-modules.mjs --publish --only=@levin/oak-base-admin
-```
-
-发布 `packages` 下所有公共包：
-
-```bash
-NPM_REGISTRY=http://你的npm私服地址/ \
-NPM_TOKEN=你的token \
-pnpm run publish:packages
-```
-
-只发布指定公共包：
-
-```bash
-NPM_REGISTRY=http://你的npm私服地址/ \
-NPM_TOKEN=你的token \
-node ./scripts/publish-packages.mjs --publish --only=@vben/common-ui,@vben/styles
-```
-
-发布标签：
-
-```bash
-NPM_TAG=next \
-NPM_REGISTRY=http://你的npm私服地址/ \
-NPM_TOKEN=你的token \
-pnpm run publish:admin-modules
-```
+统一执行[按需正式版本发布流程](admin-modules-publish.md#按需正式版本发布流程)。在前端根目录预览候选并核对上次发布基线、包文件和版本。发布器负责实际打包及验证，不在模块目录单独上传。
 
 ## 复用 Maven 私服凭证
-
-如果 NPM 私服和 Maven 私服共用同一个 Nexus 账号，可以复用 `~/.m2/settings.xml` 中的 server 凭证。
-
-命令：
-
-```bash
-NPM_REGISTRY=http://你的npm私服地址/ \
-NPM_AUTH_FROM_MAVEN=true \
-MAVEN_SERVER_ID=dist-repo \
-pnpm run publish:admin-modules
-```
-
-发布所有公共包：
-
-```bash
-NPM_REGISTRY=http://你的npm私服地址/ \
-NPM_AUTH_FROM_MAVEN=true \
-MAVEN_SERVER_ID=dist-repo \
-pnpm run publish:packages
-```
-
-规则：
 
 - `MAVEN_SERVER_ID` 默认是 `dist-repo`。
 - 发布脚本会读取 `~/.m2/settings.xml`。
@@ -765,28 +698,7 @@ dedupe-peer-dependents=true
 
 认证信息不要提交到 `.npmrc`，使用环境变量或用户级 npm 配置。
 
-## 发布前检查清单
-
-后台模块发布前必须执行：
-
-```bash
-pnpm install
-pnpm run sync:package-versions
-pnpm run check:package-versions
-pnpm run build:admin-modules
-pnpm run pack:admin-modules
-pnpm run publish:admin-modules
-```
-
-发布全部公共包前必须执行：
-
-```bash
-pnpm install
-pnpm run sync:package-versions
-pnpm run check:package-versions
-pnpm run pack:packages
-pnpm run publish:packages
-```
+## 主应用部署前检查
 
 最终主应用发布部署前必须执行：
 

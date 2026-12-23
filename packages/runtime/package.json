@@ -92,7 +92,7 @@
     }
   },
   "dependencies": {
-    "@vben-core/foundation": "workspace:*",
+    "@vben-core/foundation": "workspace:~6.1.1",
     "@vueuse/core": "catalog:",
     "@vueuse/motion": "catalog:",
     "@vxe-ui/core": "catalog:",
@@ -109,7 +109,7 @@
     "@intlify/core-base": "catalog:",
     "vue-i18n": "catalog:",
     "qs": "catalog:",
-    "@vben-core/ui": "workspace:*"
+    "@vben-core/ui": "workspace:~6.1.2"
   },
   "devDependencies": {
     "@types/qs": "catalog:",

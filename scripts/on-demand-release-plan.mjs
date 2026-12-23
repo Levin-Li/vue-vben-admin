@@ -1,3 +1,11 @@
+import { isDeepStrictEqual } from 'node:util';
+
+import {
+  compareVersions,
+  parseVersion,
+  syncedDependency,
+} from './internal-version-range.mjs';
+
 const dependencySections = [
   'dependencies',
   'optionalDependencies',
@@ -9,6 +17,21 @@ function internalDependencies(packageInfo, knownNames) {
   return dependencySections.flatMap((section) =>
     Object.keys(manifest[section] || {}).filter((name) => knownNames.has(name)),
   );
+}
+
+// 只排除自身版本和生成时间，依赖下限、导出等实际变化仍需发布。
+export function isGeneratedMetadataOnly(path, previous, current) {
+  if (path.endsWith('/package.json')) {
+    const before = JSON.parse(previous);
+    const after = JSON.parse(current);
+    delete before.version;
+    delete after.version;
+    return isDeepStrictEqual(before, after);
+  }
+  if (!path.endsWith('/package-version.mjs')) return false;
+  const normalize = (value) =>
+    value.replace(/^ *(?:buildTime|version): '[^']*', *$/gm, '').trim();
+  return normalize(previous) === normalize(current);
 }
 
 function isDeliveryPath(path) {
@@ -41,30 +64,29 @@ export function collectChangedPackages(packages, changedPaths) {
     .map(({ name }) => name);
 }
 
-export function expandExactConsumerClosure(packages, seedNames) {
-  const knownNames = new Set(packages.map(({ name }) => name));
+export function selectReleasePackages(packages, seedNames, current, baseline) {
+  const known = new Set(packages.map(({ name }) => name));
   const selected = new Set(seedNames);
   for (const name of selected) {
-    if (!knownNames.has(name)) throw new Error(`未知可发布包：${name}`);
+    if (!known.has(name)) throw new Error('未知可发布包：' + name);
   }
 
-  // 精确内部版本变化会改变消费者的 tarball 元数据，持续扩展直到闭包稳定。
-  let changed = true;
-  while (changed) {
-    changed = false;
-    for (const packageInfo of packages) {
-      if (selected.has(packageInfo.name)) continue;
-      if (
-        internalDependencies(packageInfo, knownNames).some((name) =>
-          selected.has(name),
-        )
-      ) {
-        selected.add(packageInfo.name);
-        changed = true;
+  // Set 会继续遍历新增候选。每次只向下检查一条直接依赖边。
+  for (const upstream of selected) {
+    const target = preparePackageVersions(current, baseline, [upstream])
+      .packages[upstream];
+    for (const consumer of packages) {
+      for (const section of dependencySections) {
+        const declared = consumer.packageJson[section]?.[upstream];
+        if (
+          declared !== undefined &&
+          syncedDependency(section, declared, target, upstream) !== declared
+        ) {
+          selected.add(consumer.name);
+        }
       }
     }
   }
-
   return packages
     .filter(({ name }) => selected.has(name))
     .map(({ name }) => name);
@@ -94,23 +116,6 @@ export function topologicalLayers(packages, selectedNames) {
   }
 
   return layers;
-}
-
-function parseVersion(version, name) {
-  const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(String(version || ''));
-  if (!match) throw new Error(`${name} 缺少稳定的 x.y.z 版本`);
-  return match.slice(1).map(Number);
-}
-
-function compareVersions(left, right, name) {
-  const leftParts = parseVersion(left, name);
-  const rightParts = parseVersion(right, name);
-  for (let index = 0; index < 3; index += 1) {
-    if (leftParts[index] !== rightParts[index]) {
-      return leftParts[index] - rightParts[index];
-    }
-  }
-  return 0;
 }
 
 export function preparePackageVersions(

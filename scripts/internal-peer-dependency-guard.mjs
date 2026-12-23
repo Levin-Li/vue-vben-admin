@@ -1,3 +1,4 @@
+import { acceptsVersion } from './internal-version-range.mjs';
 const INTERNAL_PACKAGE_PATTERN = /^@(?:levin|vben|vben-core)\//;
 
 export function validateInternalPeerVersions(
@@ -24,7 +25,7 @@ export function validateInternalPeerVersions(
       continue;
     }
 
-    if (declaredVersion !== expectedVersion) {
+    if (!acceptsVersion(declaredVersion, expectedVersion, dependencyName)) {
       mismatches.push(
         `${dependencyName}: ${declaredVersion} -> ${expectedVersion}`,
       );
@@ -33,7 +34,7 @@ export function validateInternalPeerVersions(
 
   if (mismatches.length > 0) {
     throw new Error(
-      `${packageInfo.name} 的内部 peerDependencies 未精确跟随当前内部发布版本：\n${mismatches
+      `${packageInfo.name} 的内部 peerDependencies 与当前内部发布版本不兼容：\n${mismatches
         .map((item) => `- ${item}`)
         .join(
           '\n',

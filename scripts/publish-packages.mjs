@@ -19,8 +19,9 @@ import {
 } from './on-demand-release-execution.mjs';
 import {
   collectChangedPackages,
-  expandExactConsumerClosure,
+  isGeneratedMetadataOnly,
   preparePackageVersions,
+  selectReleasePackages,
   topologicalLayers,
 } from './on-demand-release-plan.mjs';
 import {
@@ -281,24 +282,48 @@ function readGitOutput(commandArgs) {
   return result.stdout.trim();
 }
 
-function getPendingPackagePaths(baselineRef) {
-  const committedAndPending = readGitOutput([
+function getPendingPackagePaths(baselineRef, packages) {
+  // NUL 分隔保留中文路径。跨包移动按删除和新增分别归属。
+  const changes = readGitOutput([
     'diff',
-    '--name-only',
+    '--name-status',
+    '--no-renames',
+    '-z',
     baselineRef,
     '--',
     'packages',
-  ]);
-  const untracked = readGitOutput([
+  ]).split('\0');
+  const paths = readGitOutput([
     'ls-files',
+    '-z',
     '--others',
     '--exclude-standard',
     '--',
     'packages',
-  ]);
-  return [committedAndPending, untracked].flatMap((value) =>
-    value.split(/\r?\n/).filter(Boolean),
+  ])
+    .split('\0')
+    .filter(Boolean);
+  const metadata = new Set(
+    packages.flatMap(({ path }) => [
+      path + '/package.json',
+      path + '/package-version.mjs',
+    ]),
   );
+  for (let i = 0; i + 1 < changes.length; i += 2) {
+    const path = changes[i + 1];
+    if (
+      changes[i] === 'M' &&
+      metadata.has(path) &&
+      isGeneratedMetadataOnly(
+        path,
+        readGitOutput(['show', baselineRef + ':' + path]),
+        readFileSync(resolve(frontendRoot, path), 'utf8'),
+      )
+    )
+      continue;
+    paths.push(path);
+  }
+  return paths;
 }
 
 async function packWorkspacePackageAsync(packageInfo, destination) {
@@ -537,7 +562,10 @@ async function main() {
           .find((arg) => arg.startsWith('--since='))
           ?.slice('--since='.length) || 'HEAD';
       const availablePackages = getPublishablePackages();
-      const changedPaths = getPendingPackagePaths(baselineRef);
+      const changedPaths = getPendingPackagePaths(
+        baselineRef,
+        availablePackages,
+      );
       const currentConfig = readJson(
         resolve(frontendRoot, 'package-versions.json'),
       );
@@ -555,23 +583,25 @@ async function main() {
           }),
         );
       }
-      const versionChangedNames = availablePackages
-        .filter(
-          ({ name }) =>
-            currentConfig.packages?.[name] !==
-            (baselineConfig.packages?.[name] || baselineConfig.releaseVersion),
-        )
-        .map(({ name }) => name);
-      const seeds =
-        onlyPackages.length > 0
-          ? [...new Set([...onlyPackages, ...versionChangedNames])]
-          : [
-              ...new Set([
-                ...collectChangedPackages(availablePackages, changedPaths),
-                ...versionChangedNames,
-              ]),
-            ];
-      selectedNames = expandExactConsumerClosure(availablePackages, seeds);
+      const changed = collectChangedPackages(availablePackages, changedPaths);
+      for (const name of onlyPackages) {
+        if (!availablePackages.some((item) => item.name === name))
+          throw new Error('未知可发布包：' + name);
+      }
+      // --only 只缩小实际变更范围，不能强制重发未变更包。
+      const seeds = initialRelease
+        ? onlyPackages.length
+          ? onlyPackages
+          : availablePackages.map(({ name }) => name)
+        : changed.filter(
+            (name) => !onlyPackages.length || onlyPackages.includes(name),
+          );
+      selectedNames = selectReleasePackages(
+        availablePackages,
+        seeds,
+        currentConfig,
+        baselineConfig,
+      );
 
       if (selectedNames.length === 0) {
         console.log('没有可发布包的交付变更，本次不构建、不上传。');

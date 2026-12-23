@@ -266,6 +266,38 @@ describe('publish artifact gate', () => {
     );
   });
 
+  it('实际压缩包必须保留声明的最低版本并覆盖目标补丁', () => {
+    const info = {
+      name: '@scope/test',
+      version: '1.0.0',
+      packageJson: {
+        dependencies: { '@scope/core': 'workspace:~6.1.13' },
+      },
+    };
+    const versions = new Map([['@scope/core', '6.1.15']]);
+    const verify = (range?: string) =>
+      verifyTarballManifest(
+        info,
+        createTarball({
+          name: info.name,
+          version: info.version,
+          dependencies: { '@scope/core': range },
+        }),
+        versions,
+      );
+    expect(() => verify('~6.1.13')).not.toThrow();
+    for (const invalid of [
+      '~6.1.14',
+      '^6.1.13',
+      '~6.1.16',
+      '~6.0.13',
+      'workspace:~6.1.13',
+      undefined,
+    ]) {
+      expect(() => verify(invalid)).toThrow('内部依赖版本不匹配');
+    }
+  });
+
   it('requires the module development standard and a README reference', () => {
     const manifest = { name: '@scope/test-package', version: '1.0.0' };
     const packageInfo = {
@@ -428,13 +460,13 @@ describe('publish artifact gate', () => {
         encoding: 'utf8',
       }),
     );
-    const packageVersions = JSON.parse(
-      readFileSync(resolve('package-versions.json'), 'utf8'),
+    const source = JSON.parse(
+      readFileSync(join(packageInfo.dir, 'package.json'), 'utf8'),
     );
-    expect(manifest.dependencies).toMatchObject({
-      '@vben-core/foundation':
-        packageVersions.packages['@vben-core/foundation'],
-    });
+    expect(manifest.dependencies['@vben-core/foundation']).toBe(
+      source.dependencies['@vben-core/foundation'].replace(/^workspace:/, ''),
+    );
+    expect(manifest.dependencies['@vben-core/foundation']).toMatch(/^~/);
   });
 
   it.each(['install', 'vite'])(
@@ -551,14 +583,14 @@ fs.appendFileSync(process.env.CAPTURE_CONSUMER_ENV, JSON.stringify({
     ).not.toThrow();
   }, 30_000);
 
-  it('installs exact internal peers from same-batch tarballs without a published version', () => {
+  it.each(['9.8.7', '~9.8.5'])('独立消费者从本批压缩包安装符合 %s 的内部 peer', (range) => {
     const dependency = createTarball({
       name: '@scope/local-peer',
       version: '9.8.7',
     });
     const consumer = createTarball({
       name: '@scope/local-consumer',
-      peerDependencies: { '@scope/local-peer': '9.8.7' },
+      peerDependencies: { '@scope/local-peer': range },
       version: '1.0.0',
     });
     const batchTarballs = new Map([
