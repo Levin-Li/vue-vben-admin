@@ -222,7 +222,7 @@ test('岗位管理先展示租户，编码按实体字段升降序查询', async
     .getByRole('textbox', { name: '名称或 ID', exact: true })
     .first();
   await expect(input).toBeVisible({ timeout: 90_000 });
-  const tenant = page.getByText('归属租户', { exact: true }).first();
+  const tenant = page.locator('.vben-crud-search-form').getByText('全部归属租户', { exact: true });
   await expect(tenant).toBeVisible();
   expect((await tenant.boundingBox())!.x).toBeLessThan(
     (await input.boundingBox())!.x,
@@ -249,5 +249,49 @@ test('岗位管理先展示租户，编码按实体字段升降序查询', async
     await column.click();
     await response;
   }
+  expect(errors).toEqual([]);
+});
+
+test('开票申请隐藏查询标题，全部选项清除状态', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  page.on('response', (response) => {
+    if (response.status() >= 400) errors.push(response.url());
+  });
+  const panel = page.locator('.vben-crud-search-form');
+  const status = panel.getByRole('group', { name: '开票状态', exact: true });
+  const query = async () => {
+    const pending = page.waitForRequest((req) =>
+      req.url().endsWith('/__fixture__/search') &&
+      Boolean(req.postDataJSON().params?.requireResultList),
+    );
+    await panel.getByRole('button', { name: /^查\s*询$/ }).click();
+    return (await pending).postDataJSON().params;
+  };
+  await page.goto(origin + '?page=electronic-invoice');
+  await expect(panel.getByText('全部归属租户')).toBeVisible({ timeout: 60000 });
+  await expect(panel.getByPlaceholder('请输入申请号')).toBeVisible();
+  await expect(panel.locator('.ant-form-item-label')).toHaveCount(0);
+  const more = panel.getByRole('button', { name: /展\s*开/ });
+  if (await more.isVisible()) await more.click();
+  await expect(status.getByText('全部开票状态')).toBeVisible();
+  await status.click({ timeout: 8000 });
+  const options = page.locator('.ant-select-dropdown:visible .ant-select-item-option-content');
+  await expect(options.first()).toHaveText('全部开票状态');
+  await options.filter({ hasText: /^草稿$/ }).click({ timeout: 8000 });
+  expect((await query()).status).toBe('Draft');
+  await status.click({ timeout: 8000 });
+  await options.first().click();
+  expect(await query()).not.toHaveProperty('status');
+  await expect(status.getByText('全部开票状态')).toBeVisible();
+  await status.click({ timeout: 8000 });
+  await options.filter({ hasText: /^草稿$/ }).click();
+  await panel.getByRole('button', { name: /^重\s*置$/ }).click();
+  await expect(status.getByText('全部开票状态')).toBeVisible();
+  await page.setViewportSize({ width: 680, height: 900 });
+  await expect.poll(() => panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   expect(errors).toEqual([]);
 });

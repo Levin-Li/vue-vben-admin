@@ -137,6 +137,7 @@ const props = defineProps({
     default: () => [],
     type: Array as PropType<string[]>,
   },
+  allLabel: String,
   placeholder: {
     default: '请选择用户或组织',
     type: String,
@@ -358,6 +359,17 @@ const displayTreeData = computed(() => {
   }
   const nodes = addSearchUsers(orgTreeData.value);
   return selectedGroup ? [selectedGroup, ...nodes] : nodes;
+});
+
+// 仅下拉查询使用。清空节点不加入业务节点索引或已选记录。
+const clearKey = 'query:clear';
+const dropdownTreeData = computed(() => {
+  const title = props.allLabel;
+  if (!title) return displayTreeData.value;
+  return [
+    { title, label: title, key: clearKey, value: clearKey, isLeaf: true },
+    ...displayTreeData.value,
+  ];
 });
 
 const inlineTreeData = computed(() => {
@@ -734,8 +746,11 @@ function buildOrgLoadContext(
 // TreeSelect 独立勾选时返回带标签的对象；对外仍只按受信节点键解析记录。
 function handleChange(value?: string | Array<string | { value: string }>) {
   const values = Array.isArray(value) ? value : value ? [value] : [];
+  const clear = props.allLabel && values.some(
+    (item) => (typeof item === 'string' ? item : item.value) === clearKey,
+  );
   const records = enforceSelectionLimit(
-    values
+    (clear ? [] : values)
       .map((item) => getRecordByKey(typeof item === 'string' ? item : item.value))
       .filter(Boolean) as UserOrgSelectorRecord[],
   );
@@ -1250,7 +1265,7 @@ function handleInlineExpand(keys: Array<number | string>) {
     :show-search="showSearch"
     :tree-checkable="effectiveMultiple"
     :tree-check-strictly="independentOrgChecks"
-    :tree-data="displayTreeData"
+    :tree-data="dropdownTreeData"
     :value="treeValue"
     :virtual="false"
     class="w-full"
@@ -1271,7 +1286,7 @@ function handleInlineExpand(keys: Array<number | string>) {
         ]"
       >
         <IconifyIcon
-          v-if="showNodeIcons"
+          v-if="showNodeIcons && node.key !== clearKey"
           :icon="getUserOrgSelectorNodeIcon(node)"
           class="user-org-selector__node-icon"
         />

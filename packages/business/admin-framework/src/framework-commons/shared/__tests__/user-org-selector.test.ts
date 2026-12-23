@@ -136,6 +136,23 @@ describe('userOrgSelector', () => {
     fetchCrudList.mockResolvedValue({ items: [] });
   });
 
+  it('查询树的全部节点清空多选，不返回虚拟记录', async () => {
+    const wrapper = mountSelector({
+      allLabel: '全部所属组织',
+      multiple: true,
+      selectableTypes: ['org'],
+      orgLoadApi: async () => [{ id: 'root', name: '集团' }],
+    });
+    await openSelector(wrapper);
+    const tree = wrapper.findComponent(treeSelectStub);
+    const [all, org] = tree.props('treeData') as any[];
+    expect(all.title).toBe('全部所属组织');
+    tree.vm.$emit('change', [org.value, { value: all.value }]);
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([[]]);
+    expect(wrapper.emitted('update:selectedRecords')?.at(-1)).toEqual([[]]);
+    wrapper.unmount();
+  });
+
   it('组织树延迟加载完成后展开当前拼音搜索命中的路径', async () => {
     let finishTree!: (items: Record<string, any>[]) => void;
     const orgLoadApi = vi.fn(

@@ -345,7 +345,7 @@ import {
 } from './crud-permissions';
 import { nameIdKey, nameIdValues, withNameIdQuery } from './crud-name-id';
 import CrudNameIdInput from './crud-name-id-input.vue';
-import { buildCrudQueryItems, normalizeCrudBetweenParams, serializeCrudBetweenRange } from './crud-query-items';
+import { queryOptions, querySelection, buildCrudQueryItems, normalizeCrudBetweenParams, serializeCrudBetweenRange } from './crud-query-items';
 import { resolveCrudQuickFill } from './crud-quick-fill';
 import {
   buildCrudDeleteParams,
@@ -1486,18 +1486,22 @@ function getPageDisplayInputDisplay(
   return getPageDisplayField(view, key)?.inputDisplay || 'default';
 }
 
-function getSearchFieldLabel(
-  item: (typeof visibleSearchFieldItems.value)[number],
-) {
-  const visibility =
-    getPageDisplayField('query', item.key)?.titleVisibility || 'default';
-  if (visibility === 'hidden') return '';
-  if (
-    visibility === 'default' &&
-    pageDisplayConfig.value.query?.defaultHideFieldTitle === true
-  )
-    return '';
+function searchFieldName(item: SearchFieldItem) {
   return item.kind === 'range' ? item.label : item.field.label;
+}
+
+function getSearchFieldLabel(item: SearchFieldItem) {
+  const visibility = getPageDisplayField('query', item.key)?.titleVisibility;
+  const visible = visibility === 'visible' ||
+    (visibility !== 'hidden' && pageDisplayConfig.value.query?.defaultHideFieldTitle === false);
+  return visible ? searchFieldName(item) : undefined;
+}
+
+function searchOptions(field: CrudFieldConfig) {
+  const options = field.type === 'switch'
+    ? [{ label: '是', value: 'true' }, { label: '否', value: 'false' }]
+    : getFieldOptions(field, searchState);
+  return queryOptions(field.label, options);
 }
 
 function isPageDisplayRoleVisible(
@@ -9241,7 +9245,7 @@ async function agentQuery(args: GenericRecord, check: () => void) {
       ? exact
       : searchFieldItems.value.filter(
           (i) =>
-            getSearchFieldLabel(i) === key ||
+            searchFieldName(i) === key ||
             ((key === 'name' || key === 'containsName') &&
               (i.key === 'containsName' || i.key === nameIdKey)),
         );
@@ -10116,6 +10120,8 @@ watch(
               :key="item.key"
               :class="{ 'agent-field-focus': agentHighlight === 'query:' + item.key }"
               :label="getSearchFieldLabel(item)"
+              role="group"
+              :aria-label="searchFieldName(item)"
               class="mb-0 min-w-0"
               :style="getSearchItemStyle(item)"
             >
@@ -10137,6 +10143,7 @@ watch(
               <CrudNameIdInput
                 v-else-if="item.kind === 'field' && item.field.key === nameIdKey"
                 :value="searchState[item.field.key]"
+                :aria-label="searchFieldName(item)"
                 :placeholder="getPlaceholder(item.field)"
                 :disabled="isSearchFieldInteractionDisabled(item.field)"
                 @update:value="updateSearchFieldInput(item.field, $event)"
@@ -10148,7 +10155,8 @@ watch(
                 @update:value="updateSearchRangeInput(item, $event)"
                 :allow-clear="true"
                 class="w-full"
-                :placeholder="['开始时间', '结束时间']"
+                :aria-label="searchFieldName(item)"
+                :placeholder="[`开始${item.label}`, `结束${item.label}`]"
                 :show-time="item.format === 'datetime'"
                 :value-format="
                   item.format === 'datetime'
@@ -10163,7 +10171,8 @@ watch(
                 @update:value="updateSearchRangeInput(item, $event)"
                 :allow-clear="true"
                 class="w-full"
-                :placeholder="['开始时间', '结束时间']"
+                :aria-label="searchFieldName(item)"
+                :placeholder="[`开始${item.label}`, `结束${item.label}`]"
                 value-format="HH:mm:ss"
               />
               <Checkbox.Group
@@ -10205,14 +10214,15 @@ watch(
                   )
                 "
                 :disabled="isSearchFieldInteractionDisabled(item.field)"
-                @update:value="updateSearchFieldInput(item.field, $event)"
+                @update:value="updateSearchFieldInput(item.field, querySelection($event))"
                 :allow-clear="true"
                 :change-on-select="
                   !isAreaCascaderLevelRestricted(item.field, searchState)
                 "
                 :loading="optionLoadingState[item.field.key]"
-                :options="getFieldOptions(item.field, searchState)"
-                :placeholder="getPlaceholder(item.field)"
+                :options="searchOptions(item.field)"
+                :aria-label="searchFieldName(item)"
+                :placeholder="`全部${item.field.label}`"
                 class="w-full"
                 show-search
                 @dropdown-visible-change="
@@ -10225,6 +10235,7 @@ watch(
                 "
               />
               <UserOrgSelector
+                :all-label="`全部${item.field.label}`"
                 v-else-if="
                   item.field.type === 'org-tree-select' ||
                   item.field.type === 'user-tree-select'
@@ -10272,7 +10283,8 @@ watch(
                     : undefined
                 "
                 :user-api-module-base="config.apiModuleBase ?? ''"
-                :placeholder="getPlaceholder(item.field)"
+                :aria-label="searchFieldName(item)"
+                :placeholder="`全部${item.field.label}`"
                 :selectable-types="[
                   item.field.type === 'user-tree-select' ? 'user' : 'org',
                 ]"
@@ -10293,10 +10305,11 @@ watch(
                   )
                 "
                 :disabled="isSearchFieldInteractionDisabled(item.field)"
-                @update:value="updateSearchFieldInput(item.field, $event)"
+                @update:value="updateSearchFieldInput(item.field, querySelection($event))"
                 :allow-clear="true"
-                :options="getFieldOptions(item.field)"
-                :placeholder="getPlaceholder(item.field)"
+                :options="searchOptions(item.field)"
+                :aria-label="searchFieldName(item)"
+                :placeholder="`全部${item.field.label}`"
                 :filter-option="
                   isRemoteSearchField(item.field)
                     ? false
@@ -10323,11 +10336,12 @@ watch(
                   )
                 "
                 :disabled="isSearchFieldInteractionDisabled(item.field)"
-                @update:value="updateSearchFieldInput(item.field, $event)"
+                @update:value="updateSearchFieldInput(item.field, querySelection($event))"
                 :allow-clear="true"
                 :mode="item.field.multiple ? 'multiple' : undefined"
-                :options="getFieldOptions(item.field)"
-                :placeholder="getPlaceholder(item.field)"
+                :options="searchOptions(item.field)"
+                :aria-label="searchFieldName(item)"
+                :placeholder="`全部${item.field.label}`"
                 :filter-option="
                   isRemoteSearchField(item.field)
                     ? false
@@ -10353,13 +10367,11 @@ watch(
                   )
                 "
                 :disabled="isSearchFieldInteractionDisabled(item.field)"
-                @update:value="updateSearchFieldInput(item.field, $event)"
+                @update:value="updateSearchFieldInput(item.field, querySelection($event))"
                 :allow-clear="true"
-                :options="[
-                  { label: '是', value: 'true' },
-                  { label: '否', value: 'false' },
-                ]"
-                :placeholder="getPlaceholder(item.field)"
+                :options="searchOptions(item.field)"
+                :aria-label="searchFieldName(item)"
+                :placeholder="`全部${item.field.label}`"
                 class="w-full"
               />
               <DatePicker
@@ -10376,6 +10388,7 @@ watch(
                 @update:value="updateSearchFieldInput(item.field, $event)"
                 :allow-clear="true"
                 class="w-full"
+                :aria-label="searchFieldName(item)"
                 :placeholder="getPlaceholder(item.field)"
                 :show-time="item.field.type === 'datetime'"
                 :value-format="
@@ -10396,6 +10409,7 @@ watch(
                 @update:value="updateSearchFieldInput(item.field, $event)"
                 :allow-clear="true"
                 class="w-full"
+                :aria-label="searchFieldName(item)"
                 :placeholder="getPlaceholder(item.field)"
                 value-format="HH:mm:ss"
               />
@@ -10410,6 +10424,7 @@ watch(
                 :disabled="isSearchFieldInteractionDisabled(item.field)"
                 @update:value="updateSearchFieldInput(item.field, $event)"
                 :allow-clear="true"
+                :aria-label="searchFieldName(item)"
                 :placeholder="getPlaceholder(item.field)"
                 class="w-full"
               />
@@ -10425,6 +10440,7 @@ watch(
                 @update:value="updateSearchFieldInput(item.field, $event)"
                 allow-clear
                 :maxlength="item.field.maxLength"
+                :aria-label="searchFieldName(item)"
                 :placeholder="getPlaceholder(item.field)"
                 class="w-full"
                 @press-enter="

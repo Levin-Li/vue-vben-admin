@@ -57,7 +57,14 @@ async function query(path: string, options: any = {}) {
   if (path.includes('/enums/'))
     return {
       fullName: decodeURIComponent(path.split('/').pop()!),
-      options: [],
+      options: decodeURIComponent(path).includes('EInvoice$Status')
+        ? ['Draft', 'Applied', 'Processing', 'Issued', 'Failed', 'Cancelled'].map(
+            (value, i) => ({
+              value,
+              label: ['草稿', '已申请', '处理中', '已开具', '开票失败', '已取消'][i],
+            }),
+          )
+        : [],
     } as any;
   if (options.responseReturn === 'raw')
     return { status: 200, data: { itemList: [] } } as any;
