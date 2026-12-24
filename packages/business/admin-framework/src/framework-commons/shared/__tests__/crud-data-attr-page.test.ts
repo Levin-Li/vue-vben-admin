@@ -3452,3 +3452,37 @@ it('详情定档仅计算当前记录可见且已授权的底部操作，排除�
     wrapper.unmount();
   }
 });
+
+it('授权列降序起排、单列切换回首页，重置还原无排序请求', async () => {
+  const list = vi.fn().mockResolvedValue({ items: [{ id: '1', name: 'A' }], totals: 100 });
+  const wrapper = shallowMount(CrudPage, {
+    global: { config: { errorHandler: () => {} } },
+    props: { config: config({
+      apiService: { list },
+      fields: ['name', 'code', 'readonly'].map(key => ({ key, label: key, table: true, sortable: true })),
+      dataAttrPolicyProvider: async () => ({
+        ...policy(), restricted: false, groups: [], requestRoots: [], responseRoot: null,
+        nodes: {}, viewRoots: { request: [], response: [] },
+        sortFields: { name: { stringLength: 128 }, code: { stringLength: 64 } },
+      }),
+    }) },
+  });
+  try {
+    await flushPromises();
+    const vm = setupState(wrapper);
+    const column = (key: string) => vm.tableColumns.find((c: any) => c.key === key);
+    expect(column('readonly').sorter).toBe(false);
+    expect(column('name').sortDirections).toEqual(['descend', 'ascend', 'descend']);
+    for (const [key, order] of [['name', 'descend'], ['name', 'ascend'], ['code', 'descend']] as const) {
+      vm.handleTableChange({ current: 2, pageSize: 10 }, {}, { column: column(key), columnKey: key, order }, { action: 'sort' });
+      await flushPromises();
+      expect(list.mock.lastCall?.[0]).toMatchObject({ pageIndex: 1, orderBy: key, orderDir: order === 'ascend' ? 'Asc' : 'Desc' });
+      expect(column(key).sortOrder).toBe(order);
+    }
+    expect(column('name').sortOrder).toBeUndefined();
+    vm.resetSearch();
+    await flushPromises();
+    expect(vm.buildSortParams()).toEqual({});
+    expect(list.mock.lastCall?.[0]).not.toHaveProperty('orderBy');
+  } finally { wrapper.unmount(); }
+});

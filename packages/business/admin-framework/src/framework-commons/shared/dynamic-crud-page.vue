@@ -433,6 +433,7 @@ import UserOrgSelector from './user-org-selector.vue';
 
 import './crud-group-display.css';
 import './crud-layout.css';
+import './crud-record-table.css';
 import { useSelectViewport } from './select-viewport';
 
 const selectViewport = useSelectViewport();
@@ -2878,6 +2879,11 @@ const tableColumns = computed<TableColumnsType>(() => {
           ? defaultMinColumnWidth
           : 80);
 
+      const sortable = isTableFieldSortable(field);
+      const sortField = getTableSortField(field);
+      const sortOrder = sortable &&
+        (tableSorterState.columnKey ?? tableSorterState.field) === field.key &&
+        tableSorterState.field === sortField ? tableSorterState.order : undefined;
       return {
         align: isNumericField(field) ? 'right' : undefined,
         dataIndex: field.key,
@@ -2890,14 +2896,11 @@ const tableColumns = computed<TableColumnsType>(() => {
         maxWidth: maximumWidth,
         minWidth: Math.min(configuredMinimum, width),
         resizable: index < orderedVisibleTableFields.value.length - 1,
-        sorter: isTableFieldSortable(field),
-        sortField: getTableSortField(field),
-        sortOrder:
-          isTableFieldSortable(field) &&
-          (tableSorterState.columnKey ?? tableSorterState.field) === field.key &&
-          tableSorterState.field === getTableSortField(field)
-            ? tableSorterState.order
-            : undefined,
+        sorter: sortable,
+        sortField,
+        sortOrder,
+        // 重复首项让 Ant 按降序和升序循环，重置操作负责清除排序。
+        sortDirections: sortable ? ['descend', 'ascend', 'descend'] as TableSortOrder[] : undefined,
         title: () =>
           h('span', { class: 'vben-crud-table-header-content' }, [
             h(
@@ -2916,6 +2919,9 @@ const tableColumns = computed<TableColumnsType>(() => {
                   ),
               },
             ),
+            sortable && (sortOrder
+              ? h('span', { class: 'crud-sort-arrow', 'aria-hidden': true }, sortOrder === 'ascend' ? '↑' : '↓')
+              : h(IconifyIcon, { icon: 'lucide:arrow-up-down', class: 'crud-sort-idle', 'aria-hidden': true })),
             renderFieldFixedToggle(field),
           ]),
         width,
@@ -6016,17 +6022,19 @@ function pageSizeKey() {
 function measureFirstPage() {
   const table = listSectionRef.value?.querySelector<HTMLElement>('.vben-crud-table');
   const body = table?.querySelector<HTMLElement>('.ant-table-body, .ant-table-content');
-  // 空表的占位单元格与数据单元格共用字号和内边距。只读单行样式，不读空状态图或记录高度。
+  // 首屏按普通行最小高度估算，不读取空状态图或多行记录的实际高度。
   const cell = body?.querySelector<HTMLElement>('.ant-table-placeholder > td') ??
     table?.querySelector<HTMLElement>('.ant-table-thead > tr > th');
   const fallback = getInitialListTablePageSize();
   if (!table?.clientWidth || !body || !cell) return fallback;
   const style = getComputedStyle(cell);
-  const rowHeight =
+  const rowHeight = Math.max(
+    3.5 * effectiveFontSize.value,
     Number.parseFloat(style.lineHeight) +
-    Number.parseFloat(style.paddingTop) +
-    Number.parseFloat(style.paddingBottom) +
-    Number.parseFloat(style.borderBottomWidth);
+      Number.parseFloat(style.paddingTop) +
+      Number.parseFloat(style.paddingBottom) +
+      Number.parseFloat(style.borderBottomWidth),
+  );
   const scrollbar = Math.max(0, body.offsetHeight - body.clientHeight);
   const available = availableBodyHeight(table) - scrollbar - effectiveFontSize.value;
   return initialPageSize(available, rowHeight, fallback);
@@ -6852,6 +6860,8 @@ async function handleSubmit(approval?:SubmitGuard) {
 
 function resetSearch() {
   suppressAutoSearch = true;
+  const hadSort = Boolean(tableSorterState.order);
+  resetReactiveRecord(tableSorterState);
   for (const field of submittableSearchFields.value)
     searchState[field.key] = undefined;
   for (const item of searchFieldItems.value) {
@@ -6870,7 +6880,7 @@ function resetSearch() {
     void hydrateInitialChoiceValue(field, searchState);
 
   resetCursorPage();
-  if (!cursorMode.value && !props.config.initialQuery) void loadList();
+  if (hadSort || (!cursorMode.value && !props.config.initialQuery)) void loadList();
   void nextTick(() => {
     suppressAutoSearch = false;
   });
@@ -6937,14 +6947,14 @@ function normalizeTableSorter(sorter: any): TableSorterState {
   };
 }
 
-function handleTableChange(page: any, _filters: any, sorter: any) {
+function handleTableChange(page: any, _filters: any, sorter: any, extra?: { action?: string }) {
   if (cursorMode.value) {
     copyReactiveRecord<any>(tableSorterState, normalizeTableSorter(sorter));
     resetCursorPage();
     void loadList();
     return;
   }
-  pagination.current = page.current || 1;
+  pagination.current = extra?.action === 'sort' ? 1 : page.current || 1;
   if (CRUD_PAGE_SIZES.includes(String(page.pageSize))) {
     pagination.pageSize = Number(page.pageSize);
   }
@@ -10468,7 +10478,6 @@ watch(
       :class="{
         'vben-crud-page--single': standalonePage || (singlePage && !!listQueryCount),
         'vben-crud-page--all-page-rows': listHeightPolicy.showAllPageRows,
-        'vben-crud-page--roomy': effectiveFontSize > 16 && !preferences.app?.compact,
       }"
     >
       <h1
@@ -11245,7 +11254,7 @@ watch(
           :row-key="recordKey"
           @change="handleTableChange"
           @resize-column="handleTableColumnResize"
-          class="vben-crud-table"
+          class="vben-crud-table crud-record-table"
         >
           <template v-if="listPending" #emptyText><span></span></template>
           <template v-else-if="$slots.emptyText" #emptyText>
@@ -11263,7 +11272,7 @@ watch(
             </template>
             <template v-else-if="column.key === '__actions'">
               <div
-                class="flex flex-wrap items-center gap-1"
+                class="crud-record-actions flex flex-wrap items-center"
                 data-no-row-detail
                 :class="{ 'vben-crud-large-actions': actionFontSize > 14 }"
               >
@@ -11349,6 +11358,7 @@ watch(
                   </div>
                 </template>
                 <Tag
+                  class="crud-status"
                   :color="
                     getStatusTagColor(
                       getTableField(column.key),
@@ -11365,6 +11375,7 @@ watch(
                 </Tag>
               </Tooltip>
               <Tag
+                class="crud-status"
                 v-else-if="
                   isStatusLikeField(getTableField(column.key)) &&
                   shouldRenderStatusTag(
@@ -12902,17 +12913,6 @@ html .ant-modal-wrap.crud-content-shell .ant-modal-body { flex:1 1 auto; min-hei
   height: 100%;
   min-height: 0;
   contain: inline-size;
-}
-
-.vben-crud-table :deep(.ant-table-thead > tr > th),
-.vben-crud-table :deep(.ant-table-tbody > tr > td) {
-  padding-block: var(--crud-row-padding, 0.5rem);
-  line-height: 1.5;
-}
-
-/* 普通模式放大后给表头、固定列和多行内容留出相同的上下空间。 */
-.vben-crud-page--roomy {
-  --crud-row-padding: 0.75rem;
 }
 
 @media (max-width: 40rem) {

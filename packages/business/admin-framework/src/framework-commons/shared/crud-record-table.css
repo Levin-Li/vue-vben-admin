@@ -1,0 +1,133 @@
+/* 仅标准列表的表格内核。分区、查询区、工具栏和分页沿用宿主样式。 */
+.crud-record-table {
+  --record-heading: #697891;
+  --record-header: #f6f8fc;
+  --record-text: #344158;
+  --record-line: #edf1f6;
+  --record-hover: #f7f9ff;
+  --record-sort: #a7b3c8;
+  --record-shadow: rgb(34 60 104 / 17%);
+}
+
+.dark .crud-record-table {
+  --record-heading: hsl(var(--muted-foreground));
+  --record-header: hsl(var(--muted));
+  --record-text: hsl(var(--foreground));
+  --record-line: hsl(var(--border));
+  --record-sort: hsl(var(--muted-foreground) / 75%);
+  --record-shadow: rgb(0 0 0 / 40%);
+}
+
+.crud-record-table .ant-table-thead > tr > th.ant-table-cell {
+  height: 2.625rem;
+  padding: 0 0.875rem;
+  color: var(--record-heading);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.55;
+  border-bottom: 0;
+}
+
+html:not([data-galaxy], [data-jade]) .crud-record-table .ant-table-thead > tr > th.ant-table-cell {
+  background-color: var(--record-header) !important;
+}
+
+.crud-record-table .ant-table-thead > tr > th.ant-table-cell::before {
+  display: none;
+}
+
+.crud-record-table .ant-table-thead > tr > th:first-child {
+  border-start-start-radius: 0.5rem;
+  border-end-start-radius: 0.5rem;
+}
+
+.crud-record-table .ant-table-thead > tr > th:last-child {
+  border-start-end-radius: 0.5rem;
+  border-end-end-radius: 0.5rem;
+}
+
+.crud-record-table .ant-table-thead .ant-table-column-sorter {
+  display: none;
+}
+
+.crud-record-table .ant-table-thead .vben-crud-table-header-content {
+  gap: 0.3125rem;
+}
+
+.crud-record-table .crud-sort-idle {
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  color: var(--record-sort);
+}
+
+.crud-record-table .ant-table-thead > tr > th.ant-table-cell[aria-sort],
+.crud-record-table .ant-table-column-has-sorters:hover .vben-crud-table-header-content {
+  color: hsl(var(--primary));
+}
+
+.crud-record-table .ant-table-tbody > tr.ant-table-row > td.ant-table-cell {
+  height: 3.5rem;
+  padding: 0.375rem 0.875rem;
+  color: var(--record-text);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  border-bottom: 1px solid var(--record-line);
+}
+
+.crud-record-table .ant-table-tbody > tr:not(.ant-table-row-selected) > td.ant-table-column-sort {
+  background-color: hsl(var(--card));
+}
+
+html:not(.dark, .custom-table-row-hover, [data-jade]) .crud-record-table
+  .ant-table-tbody > tr.ant-table-row:not(.ant-table-row-selected, .agent-selected-row)
+  > td.ant-table-cell-row-hover {
+  background-color: var(--record-hover);
+}
+
+/* 只在横向有内容被遮挡时为固定操作组绘制一层阴影。 */
+.crud-record-table .ant-table-ping-right .ant-table-cell-fix-right-first::after {
+  box-shadow: inset -0.5rem 0 0.75rem -0.625rem var(--record-shadow);
+}
+
+.crud-record-table .crud-record-actions {
+  gap: 0.25rem 0.875rem;
+}
+
+.crud-record-table .crud-record-actions .ant-btn.ant-btn-link {
+  padding-inline: 0;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  border: 0;
+  border-radius: 0.3125rem;
+}
+
+.crud-record-table .crud-record-actions .crud-action-more {
+  color: var(--record-heading);
+  letter-spacing: 0.125rem;
+}
+
+.crud-record-table .ant-tag.crud-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.1875rem 0.5625rem;
+  margin-inline-end: 0;
+  font-size: 0.78125rem;
+  line-height: 1.55;
+  border: 0;
+  border-radius: 0.375rem;
+}
+
+.crud-record-table .crud-status::before {
+  width: 0.3125rem;
+  height: 0.3125rem;
+  content: '';
+  background: currentColor;
+  border-radius: 50%;
+}
+
+html:not(.dark) .crud-record-table .crud-status.ant-tag-green {
+  color: #0d8269;
+  background: #e7f8f1;
+}
