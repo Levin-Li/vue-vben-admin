@@ -199,6 +199,8 @@ export interface CrudFieldConfig {
   requiredByView?: Partial<Record<'create' | 'edit', boolean>>;
   search?: boolean;
   searchOrder?: number;
+  /** 空查询选项的业务含义，缺省沿用全部加字段名。 */
+  emptyQueryLabel?: string;
   searchParamName?: string;
   /** 成对时间控件提交的范围参数；仅在后端明确支持该参数时配置。 */
   rangeQueryKey?: string;
@@ -696,6 +698,10 @@ export interface CrudPageConfig {
   // eslint-disable-next-line @typescript-eslint/no-invalid-void-type
   prepareCreate?: () => Promise<Record<string, any> | void>;
   queryPermission?: string | string[];
+  /** 未配置页面展示数量时，操作列默认直接显示的按钮数。 */
+  defaultVisibleActionCount?: number;
+  /** 新增成功后回到第一页，平台用户同步所属租户查询条件。 */
+  followCreatedTenant?: boolean;
   rowActions?: CrudRowAction[];
   searchCollapsedCount?: number;
   /** 当前实体排序字段别名前缀；用于同实体 join 下限定默认排序字段。 */

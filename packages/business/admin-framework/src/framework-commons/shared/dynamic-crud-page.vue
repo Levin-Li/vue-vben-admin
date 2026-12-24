@@ -6805,6 +6805,14 @@ async function handleSubmit(approval?:SubmitGuard) {
           : '资料已更新，后续操作未完成，请在列表中重试';
       }
     }
+    if (isCreating && savedId && props.config.followCreatedTenant) {
+      resetCursorPage();
+      const tenant = submittableSearchFields.value.find((field) => field.key === 'tenantId');
+      if (isPlatformUser.value && tenant && !isSearchFieldInteractionDisabled(tenant)) {
+        updateSearchFieldInput(tenant, finalPayload.tenantId || undefined);
+        void hydrateInitialChoiceValue(tenant, searchState);
+      }
+    }
     if (afterSaveWarning) message.warning(afterSaveWarning);
     else message.success(isCreating ? '创建成功' : '更新成功');
 
@@ -10267,7 +10275,7 @@ watch(
 
 <template>
   <DefineButtons v-slot="{record,footer}">
-    <CrudActionStrip v-if="record" :fixed="footer || pageDisplayConfig.list?.actionDisplay === 'fixed'" :count="pageDisplayConfig.list?.visibleActionCount">
+    <CrudActionStrip v-if="record" :fixed="footer || pageDisplayConfig.list?.actionDisplay === 'fixed'" :count="pageDisplayConfig.list?.visibleActionCount ?? props.config.defaultVisibleActionCount">
                 <template
                   v-for="action in displayedButtons(record,footer)"
                   :key="action.key"

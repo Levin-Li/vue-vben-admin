@@ -104,3 +104,9 @@ it('布尔筛选仅占位使用字段名，否仍是有效值', () => {
   expect(querySelection('')).toBeUndefined();
   expect(allQueryLabel({ key: 'tenantId', label: '归属租户', type: 'select' })).toBe('全部租户');
 });
+
+it('空租户筛选可以标明实际数据范围，不改变空值语义', () => {
+  const field = { key: 'tenantId', label: '所属租户', type: 'select' as const, emptyQueryLabel: '平台公共' };
+  expect(allQueryLabel(field)).toBe('平台公共');
+  expect(queryOptions(field, [])).toEqual([{ label: '平台公共', value: '' }]);
+});

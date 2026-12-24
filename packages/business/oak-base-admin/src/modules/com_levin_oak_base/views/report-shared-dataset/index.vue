@@ -67,6 +67,7 @@ let historyRequest = 0;
 let deleteSequence = 0;
 let selectionRevision = 0;
 let listSequence = 0;
+let createdDatasetId: string | undefined;
 let datasetTenants = new Map<string, string>();
 const tenantNames = new Map<string, string>();
 const loadTenantOptions: typeof tenantOptionsLoader = async (keyword) => {
@@ -155,6 +156,10 @@ const crudConfig = computed<CrudPageConfig>(() => ({
         ...(item.tenantId && tenantNames.has(item.tenantId) ? { tenantName: tenantNames.get(item.tenantId) } : {}) }));
       if (normalList) {
         datasetTenants = new Map(items.filter((item) => item.tenantId).map((item) => [item.id, item.tenantId!]));
+        if (createdDatasetId && !items.some((item) => item.id === createdDatasetId)) {
+          message.warning('数据集已创建，当前页未显示。请核对所属租户、组织和筛选条件，按名称查询。');
+        }
+        createdDatasetId = undefined;
         rows.value = items; totals.value = total ?? 0; page.value = requestedPage;
       }
       return { items, totals: total ?? 0, pageIndex: requestedPage, pageSize: size };
@@ -165,7 +170,11 @@ const crudConfig = computed<CrudPageConfig>(() => ({
       return service.draft(id, datasetTenants.get(id));
     },
     async create(data) {
-      return service.createBasic({ name: String(data?.name ?? ''), orgId: data?.orgId || null, tenantId: data?.tenantId || null });
+      const serial = generation;
+      const id = await service.createBasic({ name: String(data?.name ?? ''), orgId: data?.orgId || null, tenantId: data?.tenantId || null });
+      if (typeof id !== 'string' || !id.trim()) throw new Error('未能确认数据集已创建，请先刷新查询，避免重复新增');
+      if (serial === generation) createdDatasetId = id;
+      return id;
     },
     async update(data) {
       const id = String(data?.id ?? ''), expectedLock = data?.optimisticLock, tenantId = data?.tenantId || null;
@@ -184,6 +193,7 @@ const crudConfig = computed<CrudPageConfig>(() => ({
   allowCreate: !scopeUnavailable.value, allowEdit: !scopeUnavailable.value, allowDelete: false, allowRetrieve: true,
   editVisibleOn: "draftReviewStatus == 'Draft' || draftReviewStatus == 'AuditRejected' || draftReviewStatus == 'Published' || draftReviewStatus == 'Offline'",
   loadEditRecord: async (record) => service.draft(String(record.id), record.tenantId),
+  followCreatedTenant: true,
   briefFields: { create: ['tenantId', 'orgId'] },
   recordKey: 'id', title: '数据集管理', defaultQuery: { pageIndex: 1, pageSize: 20 },
   fields: [
@@ -191,7 +201,7 @@ const crudConfig = computed<CrudPageConfig>(() => ({
     // 创建者、排序代码、启用、可编辑和备注是继承基础字段，本页按审核及上线状态管理，不单独查询。
     { key: 'id', label: '数据集标识', form: false, table: false, detail: false },
     { key: 'tenantId', label: '所属租户', type: 'select', disabledOnEdit: true, table: false, search: true, searchOrder: -200,
-      loadOptions: loadTenantOptions, remoteSearch: true, visibleForPlatformUser: true },
+      emptyQueryLabel: reportTenantView.value ? '当前站点租户' : '平台公共', loadOptions: loadTenantOptions, remoteSearch: true, visibleForPlatformUser: true },
     { key: '__tenant', label: '所属租户', type: 'tenant', form: false, detail: false, table: true, fixed: 'left', width: 180,
       tableValue: (record) => record.tenantId, visibleForPlatformUser: true, sortable: false },
     { key: 'orgId', label: '所属组织', type: 'org-tree-select', disabledOnEdit: true, table: true, fixed: 'left', width: 150, sortable: false, tenantDependent: true },
@@ -440,6 +450,7 @@ onMounted(() => {
     .then((options) => { statusOptions.value = options; }).catch(() => { statusOptions.value = []; });
 });
 function clearStaleState() {
+  createdDatasetId = undefined;
   generation += 1; rows.value = []; totals.value = 0; selected.value = undefined; history.value = []; actionRemark.value = '';
   listSequence += 1; datasetTenants.clear(); tenantNames.clear();
   crudRevision.value += 1;
