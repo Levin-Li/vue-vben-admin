@@ -107,7 +107,7 @@ function navigateTo(
   >
     <template #trigger>
       <div class="flex-center h-full" @click.stop="toggle()">
-        <VbenIconButton class="bell-button text-foreground relative">
+        <VbenIconButton class="bell-button vben-tool-feedback text-foreground relative rounded-md">
           <span
             v-if="displayCount"
             class="bg-primary text-primary-foreground absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[0.625rem] font-semibold leading-4"
@@ -240,7 +240,7 @@ function navigateTo(
       --header-control-background-hover,
       hsl(var(--accent))
     );
-    color: var(--header-control-foreground, hsl(var(--accent-foreground)));
+    color: var(--header-control-foreground, hsl(var(--foreground)));
 
     svg {
       animation: bell-ring 1s both;
@@ -250,7 +250,7 @@ function navigateTo(
 
 :deep([data-state='open'] .bell-button) {
   background-color: var(--header-control-background-hover, hsl(var(--accent)));
-  color: var(--header-control-foreground, hsl(var(--accent-foreground)));
+  color: var(--header-control-foreground, hsl(var(--foreground)));
 }
 
 @keyframes bell-ring {

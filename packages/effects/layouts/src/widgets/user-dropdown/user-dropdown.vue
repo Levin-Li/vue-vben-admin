@@ -197,7 +197,7 @@ if (enableShortcutKey.value) {
 <template>
   <VbenTooltip v-if="preferences.widget.lockScreen" :delay-duration="100">
     <template #trigger>
-      <VbenIconButton class="header-theme-control rounded-md" :aria-label="$t('ui.widgets.lockScreen.title')" @click="handleOpenLock">
+      <VbenIconButton class="header-theme-control vben-tool-feedback rounded-md" :aria-label="$t('ui.widgets.lockScreen.title')" @click="handleOpenLock">
         <LockKeyhole class="size-4" aria-hidden="true"/>
       </VbenIconButton>
     </template>

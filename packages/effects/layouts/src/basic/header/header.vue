@@ -343,7 +343,7 @@ const leftSlots = computed(() => {
                 />
               </template>
 
-              <VbenTooltip v-else-if="slot.name === 'tabbar-switch' && tabMode" :delay-duration="100">
+              <VbenTooltip v-else-if="slot.name === 'tabbar-switch' && tabMode" :delay-duration="600">
                 <template #trigger>
                   <VbenIconButton class="header-theme-control tabbar-toggle rounded-md" aria-label="标签栏"
                     :aria-pressed="tabMode.visible.value"
@@ -351,7 +351,7 @@ const leftSlots = computed(() => {
                     <IconifyIcon class="size-4" icon="lucide:panel-top" />
                   </VbenIconButton>
                 </template>
-                标签栏
+                {{ tabMode.visible.value ? '隐藏标签栏' : '显示标签栏' }}
               </VbenTooltip>
               <template v-else-if="slot.name === 'quick-actions'">
                 <div

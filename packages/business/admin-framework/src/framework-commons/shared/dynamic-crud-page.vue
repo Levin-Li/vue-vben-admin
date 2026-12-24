@@ -11036,7 +11036,7 @@ watch(
           </div>
 
           </Teleport>
-          <Space class="ml-auto">
+          <Space class="vben-tool-strip ml-auto">
             <Tooltip :mouse-enter-delay="0.1"
               v-if="
                 !moveActions && canExportPage
@@ -11046,7 +11046,6 @@ watch(
               <Button
                 aria-label="导出"
                 class="vben-crud-table-tool-button"
-                shape="circle"
                 :disabled="exportableFields.length === 0 || exportLimitChecking"
                 :loading="exportLimitChecking"
                 @click="openExportModal"
@@ -11062,7 +11061,6 @@ watch(
                 v-if="canImport && isListOperationVisible('tool:import')"
                 aria-label="导入"
                 class="vben-crud-table-tool-button"
-                shape="circle"
                 @click="openImportModal"
               >
                 <IconifyIcon class="size-4" icon="lucide:download" />
@@ -11074,7 +11072,6 @@ watch(
                 v-if="isListOperationVisible('tool:refresh')"
                 aria-label="刷新"
                 class="vben-crud-table-tool-button"
-                shape="circle"
                 :disabled="listPending"
                 @click="refreshTable"
               >
@@ -11094,7 +11091,6 @@ watch(
               <Button
                 aria-label="页面展示设置"
                 class="vben-crud-table-tool-button"
-                shape="circle"
                 @click="pageDisplaySettingsOpen = true"
               >
                 <template #icon>
@@ -11108,7 +11104,7 @@ watch(
                 v-if="isListOperationVisible('tool:fullscreen')"
                 :aria-label="tableFullscreen ? '退出全屏' : '全屏'"
                 class="vben-crud-table-tool-button"
-                shape="circle"
+                :aria-pressed="tableFullscreen"
                 @click="toggleTableFullscreen"
               >
                 <IconifyIcon
@@ -11208,7 +11204,7 @@ watch(
               </template>
               <span class="inline-flex">
                 <Tooltip :title="columnSettingsOpen ? undefined : '显示列'" :mouse-enter-delay="0.1">
-                  <Button aria-label="列设置" class="vben-crud-table-tool-button" shape="circle">
+                  <Button aria-label="列设置" :aria-expanded="columnSettingsOpen" class="vben-crud-table-tool-button">
                     <IconifyIcon class="size-4" icon="lucide:settings-2" />
                   </Button>
                 </Tooltip>

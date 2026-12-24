@@ -10,7 +10,7 @@ import Preferences from './preferences.vue';
   <Preferences>
     <VbenIconButton
       :aria-label="$t('preferences.title')"
-      class="hover:animate-[shrink_0.3s_ease-in-out]"
+      class="vben-tool-feedback rounded-md"
     >
       <Settings class="text-foreground size-4" />
     </VbenIconButton>
