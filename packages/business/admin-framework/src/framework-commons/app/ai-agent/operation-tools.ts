@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { operationSession } from '../../shared/page-operations';
 import type { Navigation } from './page';
 import { exclusive, taskJournal, watchDecision } from './action-task';
-import { directory, openSidebar } from './page';
+import { directory, openSidebar, pageLoading } from './page';
 import { AgentPlanError } from './skills';
 
 interface Context {
@@ -224,6 +224,14 @@ export function operationTools(ctx: Context) {
   async function snapshot(offset = 0, delta = false) {
     const ui = await observer();
     const nav = authorized() ?? fail('当前页未授权，请从菜单进入');
+    const deadline = Date.now() + 12000;
+    while (pageLoading(nav.path)) {
+      if (Date.now() > deadline) fail('列表尚未就绪，无法判断记录数，请复查');
+      await pause(100);
+      const live = authorized();
+      if (live?.path !== nav.path || live.viewKey !== nav.viewKey)
+        fail('页面已切换，请重新观察');
+    }
     lastView = nav.viewKey;
     const page = session.inspect(offset);
     const dom = ui.inspect(offset);
@@ -248,6 +256,8 @@ export function operationTools(ctx: Context) {
       actions: current,
       actionCount: current.length,
       messages: dom.messages,
+      visibleChoices: dom.choices.length ? dom.choices : undefined,
+      visibleFieldLabels: dom.fields.length ? dom.fields : undefined,
       next:
         page.next == null
           ? dom.next
@@ -366,7 +376,19 @@ export function operationTools(ctx: Context) {
           );
 
           await settle();
-          return { result, page: await snapshot() };
+          let page = await snapshot();
+          for (
+            let i = 0;
+            i < 12 &&
+            'actions' in page &&
+            ((!page.actions?.length && !page.messages?.length) ||
+              page.summary === '加载中');
+            i++
+          ) {
+            await pause(160);
+            page = await snapshot();
+          }
+          return { result, page };
         }),
     }),
     tool({

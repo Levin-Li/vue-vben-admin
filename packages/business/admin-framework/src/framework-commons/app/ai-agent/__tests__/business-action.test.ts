@@ -64,3 +64,46 @@ it('专用按钮共用原始点击、行对象与禁用状态，撤权和卸载�
   }
   expect(session.inspect().actions).toHaveLength(0);
 });
+
+it('外壳禁用鼠标但内容可交互的弹窗必须拦截旧页面按钮', async () => {
+  const click = vi.fn(),
+    path = '/page';
+  const directive = createBusinessAction(() => path);
+  const wrapper = mount(
+    defineComponent({
+      setup: () => () =>
+        withDirectives(h('button', { onClick: click }, '后台按钮'), [
+          [directive],
+        ]),
+    }),
+    { attachTo: document.body },
+  );
+  const off = registerBusinessButtons(() => path);
+  const session = operationSession(
+    () => ({ path, captureSessionGuard: () => async () => {} }),
+    async () => true,
+  );
+  const dialog = document.createElement('div');
+  dialog.className = 'ant-modal';
+  dialog.style.pointerEvents = 'none';
+  dialog.innerHTML =
+    '<div class="ant-modal-content" style="pointer-events:auto">普通表单</div>';
+  try {
+    for (const el of [wrapper.element as HTMLElement, dialog]) {
+      el.style.visibility = 'visible';
+      vi.spyOn(el, 'getClientRects').mockReturnValue([
+        { width: 30 },
+      ] as unknown as DOMRectList);
+    }
+    const old = session.inspect().actions[0]!.id;
+    document.body.append(dialog);
+    await expect(session.execute(old)).rejects.toThrow();
+    expect(session.inspect().actions).toEqual([]);
+    expect(click).not.toHaveBeenCalled();
+  } finally {
+    off();
+    wrapper.unmount();
+    dialog.remove();
+    vi.restoreAllMocks();
+  }
+});

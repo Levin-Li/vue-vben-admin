@@ -263,24 +263,42 @@ export function registerBusinessButtons(current: () => string) {
       ([el, state]) => state.path === path && eligible(el),
     );
     const top = visible.map(([el]) => dialogFor(el)).findLast(Boolean);
-    const foreground = [
+    // Ant 弹窗外壳 pointer-events 为 none，内容层才接收事件。遮挡判断只看可见性。
+    const dialogs = [
       ...document.querySelectorAll<HTMLElement>(
-        '.ant-modal:not(.ant-modal-confirm),.ant-drawer-content',
+        'dialog[open],[role=dialog],[role=alertdialog],.ant-modal,.ant-drawer-content,.ant-popconfirm',
       ),
-    ]
-      .filter(eligible)
-      .at(-1);
+    ].filter(
+      (el) =>
+        !el.closest('.agent-floating-window,.agent-panel') &&
+        el.getClientRects().length &&
+        getComputedStyle(el).visibility === 'visible',
+    );
+    const front = dialogs.filter(
+      (el) => !dialogs.some((other) => other !== el && el.contains(other)),
+    );
+    const foreground = front[0];
     if (
-      foreground &&
-      (!top || !(foreground.contains(top) || top.contains(foreground)))
+      front.length > 1 ||
+      (foreground &&
+        (!top || !(foreground.contains(top) || top.contains(foreground))))
     )
       return {
         path,
         dialog: true,
         controls: true,
-        title: '当前对话框',
+        title:
+          (front.length === 1 &&
+            text(
+              foreground?.querySelector('.ant-modal-title,.ant-drawer-title')
+                ?.textContent,
+            )) ||
+          '当前对话框',
         revision: 'blocked',
-        summary: '当前对话框没有可可靠定位的控件，不可操作后台页面',
+        summary:
+          front.length > 1
+            ? '多个对话框重叠，不能执行后台操作'
+            : '当前弹窗只允许操作本次列出的前台控件',
         actions: [],
       };
     const actions: PageOperation[] = [];

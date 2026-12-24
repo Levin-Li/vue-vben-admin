@@ -10145,6 +10145,12 @@ if (!props.embedded) usePageOperations(()=>{
   if (!detail) {
     actions.push(...sharedListButtons('toolbar'),...sharedListButtons('batch'));
     const search: PageOperation[]=[];
+    if(showCreateButton.value)search.push({
+      key:'builtin:create',
+      label:moveActions.value?'新增'+getBusinessTitle(props.config.title):'新增',
+      readOnly:true,
+      run:handleCreate,
+    });
     if(!slots['list-query'] && searchFieldItems.value.length) {
       for(const item of visibleSearchFieldItems.value){
         if(!agentSearchable(item) || (item.kind!=='range' && !publicField(item.field)))continue;
@@ -10162,7 +10168,7 @@ if (!props.embedded) usePageOperations(()=>{
   }
   return {path:pageEntryPath,title:props.config.title,dialog:detail,
     revision:JSON.stringify([agentRevision(),searchState,rows.map(row=>[rowLoadingScope(row),row.tenantId,row.optimisticLock,row.definitionVersion]),selectedRows.value.map(row=>[rowLoadingScope(row),row.tenantId,row.optimisticLock])]),
-    summary:JSON.stringify(rows.map((r,i)=>({row:i+1,...agentSummary(orderedVisibleTableFields.value.filter(f=>!hasTableCellSlot(f.key)),r)}))),
+    summary:(detail?'详情':'当前页记录数 '+visibleDataSource.value.length+'，展示前 '+rows.length+' 条')+JSON.stringify(rows.map((r,i)=>({row:i+1,...agentSummary(orderedVisibleTableFields.value.filter(f=>!hasTableCellSlot(f.key)),r)}))),
     actions};
 });
 const detachAgentPage = props.embedded

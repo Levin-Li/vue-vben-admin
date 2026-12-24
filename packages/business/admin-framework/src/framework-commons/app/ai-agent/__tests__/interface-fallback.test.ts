@@ -131,3 +131,40 @@ it('拖拽重验双方并遵循目标是否接受 drop', async () => {
   await ui.act(String(pair[0]!.id), String(pair[1]!.id));
   expect(drop).toHaveBeenCalledOnce();
 });
+
+it('只读表单标签和可操作引用分开，敏感标签与实际值不进入观察', () => {
+  const { ui, button, hit } = setup();
+  button.parentElement!.innerHTML =
+    '<div role="dialog"><div class="ant-form-item-label"><label>名称</label></div><input disabled value="原始数据"><div class="ant-form-item-label"><label>登录密码</label></div></div>';
+  const labels = document.querySelectorAll('.ant-form-item-label');
+  hit.mockReturnValue(labels[0]!);
+  const data = ui.inspect();
+  expect(data.fields).toEqual(['名称']);
+  expect(data.controls).toEqual([]);
+  expect(JSON.stringify(data)).not.toMatch(/登录密码|原始数据/);
+});
+
+it('助手仅遮住标签中心时读取仍可命中的部分，完全遮挡则隐藏', () => {
+  const { ui, button, hit } = setup();
+  button.parentElement!.innerHTML =
+    '<div role="dialog"><div class="ant-form-item-label"><label>名称</label></div></div><div class="agent-panel"></div>';
+  const panel = document.querySelector('.agent-panel')!,
+    field = document.querySelector('.ant-form-item-label')!;
+  hit.mockImplementation((x) => (x > 40 ? field : panel));
+  expect(ui.inspect().fields).toEqual(['名称']);
+  hit.mockReturnValue(panel);
+  expect(ui.inspect().fields).toEqual([]);
+});
+
+it('弹窗中只读取可见复选项文本和状态，不读取原始值', () => {
+  const { ui, button, hit } = setup();
+  button.parentElement!.innerHTML =
+    '<div role="dialog"><label><input type="checkbox" value="hidden-id">查看订单</label><label><input type="checkbox">登录密码</label></div>';
+  const input = document.querySelector('input')!;
+  hit.mockReturnValue(input);
+  expect(ui.inspect().choices).toEqual([{ label: '查看订单', checked: false }]);
+  input.checked = true;
+  const after = ui.inspect();
+  expect(after.choices).toEqual([{ label: '查看订单', checked: true }]);
+  expect(JSON.stringify(after)).not.toContain('hidden-id');
+});

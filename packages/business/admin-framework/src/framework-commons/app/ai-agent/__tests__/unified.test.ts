@@ -246,3 +246,81 @@ it('侧栏刷新期间用户改口后不能再打开原目标', async () => {
   expect(nav.refreshMenus).toHaveBeenCalledOnce();
   expect(nav.selectSidebar).not.toHaveBeenCalled();
 });
+
+it('列表未就绪期间不把空 DOM 当成空结果，等首屏完成', async () => {
+  const { registerPage } = await import('../page');
+  let ready = false;
+  const nav = {
+    path: '/cold',
+    menus: [{ name: '慢列表', path: '/cold' }],
+    open: vi.fn(),
+    selectSidebar: vi.fn(),
+    captureSessionGuard: () => async () => {},
+  };
+  const detach = registerPage('/cold', '', {
+    active: () => true,
+    ready: () => ready,
+    context: () => ({}),
+    act: vi.fn(),
+  });
+  const off = registerOperationSurface(() =>
+    ready
+      ? { title: '已加载的记录', path: '/cold', revision: '1', actions: [] }
+      : undefined,
+  );
+  const calls = connection([['observe', { offset: 0 }]], '核实完成');
+  const timer = setTimeout(() => {
+    ready = true;
+  }, 200);
+  try {
+    await runAgentTurn(
+      [{ role: 'User', content: '核实名单' }],
+      '/cold',
+      false,
+      'test',
+      vi.fn(),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { navigation: () => nav },
+    );
+    expect(JSON.stringify(calls[1].messages)).toContain('已加载的记录');
+  } finally {
+    clearTimeout(timer);
+    off();
+    detach();
+  }
+});
+
+it.each(['我先观察当前页面。', '已进入，当前页记录数为 10 条。'])(
+  '无本轮操作证据的答复自动复核 %s',
+  async (answer) => {
+    const calls = connection(
+      answer,
+      [['observe', { offset: 0 }]],
+      '实际已核实',
+    );
+    const nav = {
+      path: '/cold',
+      menus: [{ name: '列表', path: '/cold' }],
+      open: vi.fn(),
+      selectSidebar: vi.fn(),
+      captureSessionGuard: () => async () => {},
+    };
+    const result = await runAgentTurn(
+      [{ role: 'User', content: '请核查当前列表' }],
+      '/cold',
+      false,
+      'test',
+      vi.fn(),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { navigation: () => nav },
+    );
+    expect(calls).toHaveLength(3);
+    expect(result.message.content).toBe('实际已核实');
+  },
+);

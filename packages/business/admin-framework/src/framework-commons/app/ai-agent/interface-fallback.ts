@@ -22,7 +22,7 @@ function visible(el: HTMLElement) {
     if (
       style.visibility !== 'visible' ||
       style.display === 'none' ||
-      style.pointerEvents === 'none' ||
+      (n === el && style.pointerEvents === 'none') ||
       style.opacity === '0'
     )
       return false;
@@ -76,11 +76,32 @@ function areas() {
   }
   return result;
 }
-function point(area: Area, el: HTMLElement, x = 0.5, y = 0.5) {
+function point(
+  area: Area,
+  el: HTMLElement,
+  x = 0.5,
+  y = 0.5,
+): { clientX: number; clientY: number } | undefined {
   const rect = el.getBoundingClientRect();
   const clientX = rect.left + x * rect.width,
     clientY = rect.top + y * rect.height;
   const hit = el.ownerDocument.elementFromPoint(clientX, clientY);
+  // 仅助手挡住中心时，检查控件仍露出的边缘。图像坐标不能移动。
+  if (
+    x === 0.5 &&
+    y === 0.5 &&
+    !area.frame &&
+    !el.matches('img,canvas') &&
+    hit?.closest(
+      '.agent-panel,.agent-floating-window,.vben-draggable-floating-panel',
+    ) &&
+    !el.contains(hit)
+  ) {
+    for (const side of [0.9, 0.1]) {
+      const edge = point(area, el, side, y);
+      if (edge) return edge;
+    }
+  }
   if (!hit || !el.contains(hit)) return;
   if (area.frame) {
     const f = area.frame,
@@ -289,6 +310,8 @@ export function interfaceSession(ctx: Context) {
     path = nav.path;
     view = nav.viewKey;
     guard = nav.captureSessionGuard();
+    const choices: { label: string; checked: boolean }[] = [];
+    const fields = new Set<string>();
     const controls: Record<string, unknown>[] = [],
       messages: string[] = [];
     const register = (
@@ -311,6 +334,36 @@ export function interfaceSession(ctx: Context) {
       images = 0,
       next: number | undefined;
     for (const area of areas()) {
+      if (area.root.matches(dialogSelector)) {
+        for (const box of area.root.querySelectorAll<HTMLInputElement>(
+          'input[type=checkbox]',
+        )) {
+          if (choices.length >= 20) break;
+          const owner = box.labels?.[0];
+          if (
+            !owner ||
+            !area.root.contains(owner) ||
+            !visible(owner) ||
+            !point(area, owner)
+          )
+            continue;
+          const name = short(owner.innerText || owner.textContent);
+          if (name) choices.push({ label: name, checked: box.checked });
+        }
+        for (const label of area.root.querySelectorAll<HTMLElement>(
+          '.ant-form-item-label,label[for]',
+        )) {
+          if (fields.size >= 30) break;
+          if (
+            !visible(label) ||
+            !point(area, label) ||
+            label.querySelector('input,textarea,select')
+          )
+            continue;
+          const name = short(label.innerText || label.textContent);
+          if (name) fields.add(name);
+        }
+      }
       for (const el of area.root.querySelectorAll<HTMLElement>(
         'h1,h2,h3,legend,output,[role=status],[role=alert],.ant-alert-message',
       )) {
@@ -406,6 +459,8 @@ export function interfaceSession(ctx: Context) {
         return false;
       }),
       messages,
+      fields: [...fields],
+      choices,
       next,
     };
   }
