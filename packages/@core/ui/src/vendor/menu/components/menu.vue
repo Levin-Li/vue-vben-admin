@@ -402,6 +402,30 @@ function getActivePaths() {
 
   return activeItem.parentPaths;
 }
+// 仅从已挂载的侧栏菜单定位，不允许选择器、文本模糊匹配或直接路由回退。
+async function clickVisible(path:string,check:()=>Promise<void>){
+  await nextTick();
+  const item=items.value[path];
+  if(!item || props.mode!=='vertical'||props.collapse)throw Error('当前侧栏不可用');
+  for(const ancestor of item.parentPaths){
+    const group=subMenus.value[ancestor];
+    if(group)openMenu(ancestor,group.parentPaths);
+  }
+  await nextTick();
+  const locate=()=>{
+    const matches=[...(menu.value?.querySelectorAll<HTMLElement>('li[role="menuitem"]')??[])].filter(el=>el.dataset.menuPath===path);
+    const el=matches[0];
+    if(matches.length!==1||!el||!el.isConnected||el.closest('.is-disabled,[inert],[aria-disabled=true],[hidden]'))throw Error('没有唯一的可用菜单项');
+    return el;
+  };
+  const el=locate();
+  await Promise.all(el.getAnimations?.().map(a=>a.finished.catch(()=>{}))??[]);
+  el.scrollIntoView?.({block:'nearest',inline:'nearest'});
+  await check();
+  if(locate()!==el||items.value[path]!==item||!el.getClientRects().length||getComputedStyle(el).visibility==='hidden')throw Error('菜单已变化');
+  el.click();
+}
+defineExpose({clickVisible});
 </script>
 <template>
   <ul

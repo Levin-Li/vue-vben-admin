@@ -47,15 +47,21 @@ export function snapshotSession(session: Session): Session {
       : undefined,
     title: redact(session.title).slice(0, 64),
     pinned: session.pinned,
-    messages: session.messages.slice(-100).map(({ role, content, time, expertId }) => ({
-      role,
-      ...(role === 'Assistant' && expertId && /^[a-z][a-z0-9-]{1,63}$/.test(expertId) ? { expertId } : {}),
-      ...(time && /^\d{2}:\d{2}$/.test(time) ? { time } : {}),
-      content:
-        role === 'Assistant' && content.includes('如要执行，请输入“确认”')
-          ? '历史操作预览已失效，需要重新发起。'
-          : redact(content).slice(0, 4000),
-    })),
+    messages: session.messages
+      .slice(-100)
+      .map(({ role, content, time, expertId }) => ({
+        role,
+        ...(role === 'Assistant' &&
+        expertId &&
+        /^[a-z][a-z0-9-]{1,63}$/.test(expertId)
+          ? { expertId }
+          : {}),
+        ...(time && /^\d{2}:\d{2}$/.test(time) ? { time } : {}),
+        content:
+          role === 'Assistant' && content.includes('如要执行，请输入“确认”')
+            ? '历史操作预览已失效，需要重新发起。'
+            : redact(content).slice(0, 4000),
+      })),
     traces: session.traces.slice(-24).map(({ id, skill, status }) => ({
       id,
       skill,
@@ -208,7 +214,11 @@ export function useHistory(
       if (!signal.aborted) syncing.value = false;
     }
   }
-  function capture(running = false) {
+  function capture(running = false, stages: string[] = []) {
+    // 在原账号范围的中断提示中保存进度，不序列化表单、控件引用或审批能力。
+    const progress = stages
+      .filter((s) => /^(?:已核实|待办) [一-龥]{1,12}$/.test(s))
+      .join('、');
     const previous = channelSessions.value.find((s) => s.id === current.value);
     const id =
       previous?.id ??
@@ -231,7 +241,8 @@ export function useHistory(
             {
               role: 'Assistant',
               content:
-                '该任务尚无最终结果，请核对已执行的操作。历史记录不会自动继续。',
+                '该任务尚无最终结果，请核对已执行的操作。历史记录不会自动继续。' +
+                (progress ? ' 上次进度为 ' + progress : ' ').trimEnd(),
             },
           ]
         : messages.value,

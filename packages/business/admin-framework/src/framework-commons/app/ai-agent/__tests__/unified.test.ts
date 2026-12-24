@@ -515,3 +515,107 @@ it('局部错误优先于没有证据的整页成功结论', async () => {
     document.body.replaceChildren();
   }
 });
+
+it('返回工作页后的再次返回可执行，轨迹保留操作前页面和弹窗', async () => {
+  const { Modal } = await import('ant-design-vue');
+  vi.spyOn(Modal, 'confirm').mockImplementation((config: any) => {
+    queueMicrotask(() => {
+      config.onOk();
+      config.afterClose();
+    });
+    return { destroy: vi.fn(), update: vi.fn() };
+  });
+  const nav = {
+    path: '/work',
+    viewKey: '/work',
+    menus: [
+      { name: '工作页', path: '/work' },
+      { name: '列表', path: '/list' },
+    ],
+    open: vi.fn(),
+    selectSidebar: vi.fn(),
+    captureSessionGuard: () => async () => {},
+  };
+  const back = vi.fn(() => {
+    nav.path = nav.viewKey = '/list';
+  });
+  const off = registerOperationSurface(() => ({
+    title: '详细设置',
+    dialog: true,
+    path: nav.path,
+    revision: nav.path,
+    actions:
+      nav.path === '/work'
+        ? [{ key: 'back', label: '返回列表', run: back }]
+        : [
+            {
+              key: 'open',
+              label: '进入',
+              readOnly: true,
+              run: () => {
+                nav.path = nav.viewKey = '/work';
+              },
+            },
+          ],
+  }));
+  try {
+    const step = (name: string) =>
+      [['act', { id: '@' + name, value: '' }]] as [
+        string,
+        Record<string, string>,
+      ][];
+    connection(
+      [['observe', { offset: 0 }]],
+      step('返回列表'),
+      step('进入'),
+      step('返回列表'),
+      '完成',
+    );
+    const trace = vi.fn();
+    await runAgentTurn(
+      [{ role: 'User', content: '返回两次' }],
+      '/work',
+      false,
+      'test',
+      vi.fn(),
+      undefined,
+      trace,
+      undefined,
+      undefined,
+      { navigation: () => nav },
+    );
+    expect(back).toHaveBeenCalledTimes(2);
+    expect(trace.mock.calls.map(([entry]) => entry.source)).toContain(
+      '工作页 · 详细设置 · 返回列表',
+    );
+  } finally {
+    off();
+  }
+});
+
+it('请求的字段和动作进入首屏，不以同名按钮猜选', () => {
+  const off = registerOperationSurface(() => ({
+    title: '字段',
+    dialog: true,
+    path: '/work',
+    revision: '1',
+    actions: Array.from({ length: 60 }, (_, i) => ({
+      label: '分组',
+      key: String(i),
+      target: i === 56 ? '⠿ 负责人 文本' : '字段' + i,
+      run: vi.fn(),
+    })),
+  }));
+  try {
+    const s = operationSession(
+      () => ({ path: '/work', captureSessionGuard: () => async () => {} }),
+      async () => true,
+    );
+    expect(s.inspect(0, '按负责人分组').actions[0]?.target).toBe(
+      '⠿ 负责人 文本',
+    );
+    expect(s.uniqueLabel('分组')).toBe(false);
+  } finally {
+    off();
+  }
+});

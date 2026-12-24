@@ -60,6 +60,7 @@ export function createBusinessAction(
       !path ||
       !el.tagName ||
       (mode !== 'field' &&
+        mode !== 'choice' &&
         (el.tagName !== 'BUTTON' || typeof vnode.props?.onClick !== 'function'))
     ) {
       registry.delete(el);
@@ -157,7 +158,10 @@ function field(el: HTMLElement, state: State): PageOperation | undefined {
       el.closest('label')?.firstChild?.textContent?.trim() ||
       input.labels?.[0]?.innerText ||
       el.closest('.ant-form-item')?.querySelector('label')?.textContent ||
-      input.getAttribute('placeholder'),
+      input.getAttribute('placeholder') ||
+      selector?.querySelector('.ant-select-selection-placeholder')
+        ?.textContent ||
+      selector?.querySelector('.ant-select-selection-item')?.textContent,
   );
   if (
     !title ||
@@ -233,7 +237,7 @@ function field(el: HTMLElement, state: State): PageOperation | undefined {
               /^YYYY-MM-DD[THms:\- ]*$/.test(input.placeholder)
             ? input.placeholder
             : undefined,
-    readOnly: true,
+    readOnly: state.mode !== 'choice',
     display: !sensitive.test(display) ? text(display) : undefined,
     kind: selector || options ? '选择' : '输入',
     options: options?.slice(0, 30),
@@ -247,13 +251,15 @@ function field(el: HTMLElement, state: State): PageOperation | undefined {
       )
         return false;
       if (selector) {
-        if (value && selection().includes(value)) return true;
+        if (value && selection().includes(value) && state.mode !== 'choice')
+          return true;
         if (input instanceof HTMLInputElement)
           input.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
         if (input.getAttribute('aria-expanded') !== 'true')
           (
             selector.querySelector('.ant-select-selector') ?? input
           ).dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        let searched = false;
         for (let n = 0; n < 25; n++) {
           const list =
             input.getAttribute('aria-controls') ||
@@ -270,6 +276,7 @@ function field(el: HTMLElement, state: State): PageOperation | undefined {
               selector.classList.contains('ant-select-show-search')
             ) {
               check?.();
+              searched = true;
               input.value = value;
               input.dispatchEvent(new Event('input', { bubbles: true }));
               continue;
@@ -292,12 +299,50 @@ function field(el: HTMLElement, state: State): PageOperation | undefined {
               for (let i = 0; i < 20; i++) {
                 await new Promise((resolve) => setTimeout(resolve, 35));
                 check?.();
-                if (selection().includes(value)) return true;
+                if (
+                  selection().includes(value) ||
+                  (state.mode === 'choice' &&
+                    input.getAttribute('aria-expanded') === 'false' &&
+                    !eligible(matches[0]!))
+                )
+                  return true;
               }
               return false;
             }
           }
           await new Promise((resolve) => setTimeout(resolve, 40));
+        }
+        // 有部分匹配时保留真实候选供重新选择，不能按片段直接点击。
+        const list =
+          input.getAttribute('aria-controls') ||
+          input.getAttribute('aria-owns');
+        const matches =
+          list &&
+          document
+            .getElementById(list)
+            ?.closest('.ant-select-dropdown')
+            ?.querySelectorAll<HTMLElement>(
+              '.ant-select-item-option:not(.ant-select-item-option-disabled)',
+            );
+        if (
+          !(
+            matches &&
+            Array.from(matches).some(
+              (option) =>
+                eligible(option) && text(option.textContent).includes(value),
+            )
+          ) &&
+          searched &&
+          input instanceof HTMLInputElement &&
+          input.value === value &&
+          eligible(selector) &&
+          registry.get(el)?.id === state.id &&
+          input.getAttribute('aria-expanded') === 'true'
+        ) {
+          check?.();
+          input.value = '';
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          await new Promise((resolve) => setTimeout(resolve, 100));
         }
         return false;
       }
@@ -333,6 +378,30 @@ function rowCaption(el: HTMLElement) {
   if (!parent) return;
   const title = parent.firstElementChild;
   if (
+    title instanceof HTMLElement &&
+    title.matches('.ant-select') &&
+    dialogFor(el) &&
+    eligible(title)
+  ) {
+    const selected = text(
+      title.querySelector('.ant-select-selection-item')?.textContent,
+    );
+    const peers = Array.from(parent.parentElement?.children ?? []).filter(
+      (row) =>
+        row.firstElementChild?.matches('.ant-select') &&
+        row instanceof HTMLElement &&
+        eligible(row),
+    );
+    if (
+      selected &&
+      !sensitive.test(selected) &&
+      peers.length > 1 &&
+      peers.includes(parent)
+    ) {
+      return '第' + (peers.indexOf(parent) + 1) + '组 · ' + selected;
+    }
+  }
+  if (
     !(title instanceof HTMLElement) ||
     title === el ||
     !title.matches('span,strong,label,h3,h4,h5,legend') ||
@@ -344,6 +413,19 @@ function rowCaption(el: HTMLElement) {
     return;
   const label = text(title.innerText || title.textContent);
   if (!label || sensitive.test(label)) return;
+  const section = parent.closest('section');
+  const header = section?.firstElementChild;
+  if (
+    header instanceof HTMLElement &&
+    header !== parent &&
+    header.matches('button[aria-expanded=true]') &&
+    header.getClientRects().length &&
+    !header.closest('[hidden],[aria-hidden=true],[inert]') &&
+    getComputedStyle(header).visibility !== 'hidden'
+  ) {
+    const branch = text(header.innerText || header.textContent);
+    if (branch && !sensitive.test(branch)) return text(label + ' · ' + branch);
+  }
   return label;
 }
 function dialogFor(el: HTMLElement) {
@@ -398,7 +480,7 @@ export function registerBusinessButtons(current: () => string) {
     const actions: PageOperation[] = [];
     for (const [el, state] of visible) {
       if (dialogFor(el) !== top && !!(top || dialogFor(el))) continue;
-      if (state.mode === 'field') {
+      if (state.mode === 'field' || state.mode === 'choice') {
         const item = field(el, state);
         if (item) actions.push({ ...item, target: rowCaption(el) });
         continue;
@@ -421,6 +503,12 @@ export function registerBusinessButtons(current: () => string) {
       actions.push({
         element: el,
         key: 'button:' + state.id,
+        display:
+          el.getAttribute('aria-expanded') === 'true'
+            ? '已展开'
+            : el.getAttribute('aria-expanded') === 'false'
+              ? '已收起'
+              : undefined,
         label,
         target,
         readOnly: state.mode === 'local',

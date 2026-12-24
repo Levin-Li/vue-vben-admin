@@ -369,7 +369,11 @@ const {
   mixHeaderMenus,
   sidebarVisible,
 } = useMixedMenu();
-defineExpose({ selectSidebar: (path: string) => handleMenuSelect(path, "vertical") });
+const sidebarRef=ref<{clickVisible:(path:string,check:()=>Promise<void>)=>Promise<void>}>();
+defineExpose({selectSidebar(path:string,check:()=>Promise<void>){
+  if(!sidebarRef.value)throw Error('当前布局未显示侧栏');
+  return sidebarRef.value.clickVisible(path,check);
+}});
 
 // 侧边多列菜单
 const {
@@ -693,6 +697,7 @@ const headerSlots = computed(() => {
         @select="(path) => handleMenuSelect(path, 'vertical')"
       />
       <LayoutMenu
+        ref="sidebarRef"
         :accordion="preferences.navigation.accordion"
         :collapse="preferences.sidebar.collapsed"
         :collapse-show-title="preferences.sidebar.collapsedShowTitle"

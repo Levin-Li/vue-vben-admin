@@ -24,9 +24,11 @@ import { Tooltip } from 'ant-design-vue';
 import AgentQuestions from './agent-questions.vue';
 import { useAssistantDisplay } from './display';
 import { clipboardImages, prepareImage } from './screenshots';
+import { traceGroups } from './trace-groups';
 import { useHistory } from './history';
 import {
   navigationTarget,
+  canOperateCurrent,
   pageTitle,
   viewTitle,
   type Navigation,
@@ -379,7 +381,10 @@ function rememberMode() {
   }
 }
 const associated = computed(
-  () => pageTitle(props.navigation) ?? viewTitle(props.navigation),
+  () => {
+    const nav=props.navigation;
+    return pageTitle(nav) ?? viewTitle(nav) ?? (nav && canOperateCurrent(nav) ? nav.resolve?.(nav.path)?.title : undefined);
+  },
 );
 const plan = ref<string[]>([]);
 // 仅本次打开的会话保存逐轮位置。旧历史仅有最近一组脱敏记录，不推断更早的归属。
@@ -989,7 +994,11 @@ async function send(answering = false) {
                   : undefined
             : undefined,
           plan: (steps) => {
-            if (currentTurn === turnSequence) plan.value = steps;
+            if (currentTurn !== turnSequence || startingIdentity !== activeContextKey()) return;
+            if (plan.value.join('\n')===steps.join('\n')) return;
+            plan.value = steps;
+            if (steps.some(step=>step.startsWith('已核实 ')) && !syncing.value)
+              void history.capture(true, steps);
           },
           retry: () => {
             if (currentTurn === turnSequence) retry.value = content;
@@ -1429,7 +1438,7 @@ async function send(answering = false) {
                   </ol>
                 </details>
                 <details
-                  v-for="entry in activity[index]?.entries"
+                  v-for="entry in traceGroups(activity[index]?.entries)"
                   :key="entry.id + ':' + entry.skill"
                   class="agent-step"
                   :data-state="entry.status"
@@ -1445,15 +1454,16 @@ async function send(answering = false) {
                     <span class="step-state">{{
                       stepStatus[entry.status]
                     }}</span>
+                    <span v-if="entry.items.length>1" class="step-repeats">×{{entry.items.length}}</span>
                   </summary>
-                  <small
-                    >{{
-                      entry.source ??
-                      (props.superAdmin ? entry.skill : '当前任务')
-                    }}<span v-if="entry.count !== undefined">
-                      · {{ entry.count }} 条</span
-                    ></small
-                  >
+                  <ol v-if="entry.items.length>1">
+                    <li v-for="step in entry.items" :key="step.id">
+                      {{step.detail || step.source || stepStatus[step.status]}}<span v-if="step.count!==undefined"> · {{step.count}} 条</span>
+                    </li>
+                  </ol>
+                  <small v-else>
+                    {{entry.detail || entry.source || (props.superAdmin ? entry.skill : '当前任务')}}<span v-if="entry.count!==undefined"> · {{entry.count}} 条</span>
+                  </small>
                 </details>
               </div>
             </template>
@@ -2483,6 +2493,13 @@ async function send(answering = false) {
 .agent-step[data-state='failed'],
 .agent-step[data-state='uncertain'] {
   color: hsl(var(--destructive));
+}
+.step-repeats {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  padding: 0 0.35rem;
+  border-radius: 0.375rem;
+  background: hsl(var(--muted));
 }
 .step-state {
   white-space: nowrap;

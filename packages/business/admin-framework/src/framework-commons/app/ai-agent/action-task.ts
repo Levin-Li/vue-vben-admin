@@ -32,7 +32,8 @@ export function taskJournal() {
     dispatched = true;
     window.addEventListener('offline', interrupted);
   }
-  function finish() {
+  function finish(localEdit?: string) {
+    if (localEdit && dispatched && !offline) attempted.delete(localEdit);
     window.removeEventListener('offline', interrupted);
     dispatched = false;
     sessionStorage.removeItem(key);

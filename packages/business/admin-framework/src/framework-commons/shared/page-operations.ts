@@ -87,7 +87,7 @@ export function operationSession(
     string,
     { provider: Provider; key: string; element?: HTMLElement }
   >();
-  const labels = new Set<string>();
+  const labels = new Map<string, number>();
   const covered = new Set<HTMLElement>();
   const signature = (a: PageOperation) =>
     JSON.stringify([
@@ -101,7 +101,7 @@ export function operationSession(
       seen.set(signature(item), (seen.get(signature(item)) ?? 0) + 1);
     return actions.filter((item) => seen.get(signature(item)) === 1);
   }
-  function inspect(offset = 0) {
+  function inspect(offset = 0, request = '') {
     pending.clear();
     bindings.clear();
     covered.clear();
@@ -113,10 +113,30 @@ export function operationSession(
     const { provider, view } = current;
     const scope = nav.scope?.();
     for (const a of view.actions) {
-      labels.add(a.label);
+      const name = a.label.slice(0, 100);
+      labels.set(name, (labels.get(name) ?? 0) + 1);
       if (a.element) covered.add(a.element);
     }
     const available = unique(view.actions);
+    if (request && view.dialog) {
+      const rank = (a: PageOperation) => {
+        if (a.kind) return 3;
+        if (!a.element?.hasAttribute('aria-expanded')) {
+          const field = a.target?.match(/^⠿\s*(\S+)/u)?.[1];
+          return field && field.length > 1 && request.includes(field)
+            ? request.includes(a.label)
+              ? 2.5
+              : 1
+            : 0;
+        }
+        return a.label
+          .split(/[^\p{L}\p{N}]+/u)
+          .some((word) => word.length > 1 && request.includes(word))
+          ? 2
+          : 0;
+      };
+      available.sort((a, b) => rank(b) - rank(a));
+    }
     const guard = nav.captureSessionGuard();
     const path = nav.path,
       route = nav.viewKey;
@@ -205,6 +225,7 @@ export function operationSession(
     });
     return {
       title: view.title,
+      surface: view.dialog ? '弹窗' : '当前页面',
       summary:
         view.summary && view.summary.length > 3200
           ? view.summary.slice(0, 3000) + '…（截断，不能据此核对末尾数据）'
@@ -235,5 +256,6 @@ export function operationSession(
     binding: (id: string) => bindings.get(id),
     covered: (el: HTMLElement) => covered.has(el),
     hasLabel: (label: string) => labels.has(label),
+    uniqueLabel: (name: string) => labels.get(name) === 1,
   };
 }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref } from 'vue';
 import type { MenuRecordRaw } from '@vben-core/foundation/typings';
 
 import type { MenuProps } from './types';
@@ -21,10 +22,15 @@ const props = withDefaults(defineProps<Props>(), {
 });
 
 const forward = useForwardProps(props);
+const menuRef=ref<{clickVisible:(path:string,check:()=>Promise<void>)=>Promise<void>}>();
+defineExpose({clickVisible(path:string,check:()=>Promise<void>){
+ if(!menuRef.value)throw Error('侧栏尚未就绪');
+ return menuRef.value.clickVisible(path,check);
+}});
 </script>
 
 <template>
-  <Menu v-bind="forward">
+  <Menu ref="menuRef" v-bind="forward">
     <template v-for="menu in menus" :key="menu.path">
       <SubMenu :menu="menu" />
     </template>

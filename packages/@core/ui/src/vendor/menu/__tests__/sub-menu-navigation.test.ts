@@ -78,3 +78,20 @@ describe('submenu navigation', () => {
   });
 
 });
+
+it('opens parent then clicks the rendered leaf once and accepts no stale or disabled target',async()=>{
+ const wrapper=mount(Menu,{attachTo:document.body,props:{mode:'vertical'},slots:{default:()=>h(SubMenu,{menu:{path:'/parent',name:'示例',children:[{path:'/child',name:'子项'},{path:'/off',name:'关闭',disabled:true}]}})}});
+ try{
+ const el=wrapper.findAll('[role=menuitem]')[0]!.element as HTMLElement;
+ const clicks:string[]=[];
+ el.addEventListener('click',()=>clicks.push('click'));
+ for(const n of wrapper.findAll('[role=menuitem]'))Object.defineProperty(n.element,'getClientRects',{value:()=>[new DOMRect(0,0,90,30)]});
+ const menu=wrapper.vm as unknown as {clickVisible:(path:string,guard:()=>Promise<void>)=>Promise<void>};
+ await expect(menu.clickVisible('/child',async()=>{throw Error('stale')})).rejects.toThrow('stale');
+ await expect(menu.clickVisible('/off',async()=>{})).rejects.toThrow();
+ await menu.clickVisible('/child',async()=>{});
+ expect(clicks).toEqual(['click']);
+ expect(wrapper.emitted('select')).toEqual([['/child',['/parent','/child']]]);
+ expect(wrapper.emitted('open')).toBeTruthy();
+ }finally{wrapper.unmount()}
+});

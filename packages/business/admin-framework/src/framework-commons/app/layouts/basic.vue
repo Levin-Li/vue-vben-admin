@@ -146,7 +146,7 @@ const accessStore = useAccessStore();
 const router = useRouter();
 const { assistantDocked, dockAssistant } = useAssistantSidebar();
 const { hasAllPermissions: canUseAssistantOperation } = useRbacAccess();
-const layoutMenu = ref<{selectSidebar:(path:string)=>void}>();
+const layoutMenu = ref<{selectSidebar:(path:string,check:()=>Promise<void>)=>Promise<void>}>();
 async function refreshAuthorizedMenus() {
   const check=authStore.captureSessionGuard();
   await check();
@@ -159,11 +159,11 @@ async function refreshAuthorizedMenus() {
   if(target!==router.currentRoute.value.fullPath)await router.replace(target);
   await nextTick();
 }
-function selectSidebar(path:string) {
+function selectSidebar(path:string,check:()=>Promise<void>) {
   const target=router.resolve(path);
   if(!layoutMenu.value || !target.matched.length || target.meta.link || target.meta.openInNewWindow || target.redirectedFrom)
     throw Error('侧栏目标不可用');
-  layoutMenu.value.selectSidebar(path);
+  return layoutMenu.value.selectSidebar(path,check);
 }
 function assistantScope() {
   return JSON.stringify([

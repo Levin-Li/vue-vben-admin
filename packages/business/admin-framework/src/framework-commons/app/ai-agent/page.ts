@@ -39,7 +39,10 @@ export interface Navigation {
     timezone: string;
   };
   refreshMenus?: () => Promise<void>;
-  selectSidebar?: (path: string) => void;
+  selectSidebar?: (
+    path: string,
+    check: () => Promise<void>,
+  ) => Promise<void> | void;
   home?: string;
   directory?: () => import('./business-discovery').BusinessPage[];
   menus: Menu[];
@@ -608,7 +611,20 @@ export async function openSidebar(
     throw new AgentPlanError(
       '未找到唯一的已授权菜单，请核对完整标题和发布状态',
     );
-  nav.selectSidebar(dest);
+  await nav.selectSidebar(dest, async () => {
+    await guard();
+    signal?.throwIfAborted();
+    await checkpoint?.();
+    const current = navigate();
+    if (
+      !current ||
+      current.path !== path ||
+      current.viewKey !== key ||
+      current.scope?.() !== scope ||
+      directory(current, true).get(dest) !== title.trim()
+    )
+      throw new AgentPlanError('菜单或当前授权已经变化');
+  });
   for (let attempt = 0; attempt < 100; attempt++) {
     signal?.throwIfAborted();
     const now = navigate();

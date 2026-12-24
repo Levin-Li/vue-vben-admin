@@ -51,6 +51,11 @@ export function inspectButtons(source, filename = 'view.vue') {
       prop('on', 'change');
     const field =
       interactive.includes(node.tag) && !!(prop('model') || controlledSelect);
+    const choice =
+      !field &&
+      ['Select', 'ASelect', 'a-select'].includes(node.tag) &&
+      !!prop('bind', 'options') &&
+      !!prop('on', 'change')?.exp;
     const forbidden = node.props.some(
       (p) =>
         p.type === 6 &&
@@ -58,13 +63,15 @@ export function inspectButtons(source, filename = 'view.vue') {
         ['submit', 'password', 'file', 'hidden'].includes(p.value?.content),
     );
     if (marker) invalid.push(node.loc.start.line);
-    if (!marker && !forbidden && ((button && click?.exp) || field)) {
+    if (!marker && !forbidden && ((button && click?.exp) || field || choice)) {
       const handler = click?.exp?.content?.trim() || '';
-      const mode = field
-        ? 'field'
-        : /^[a-zA-Z_$][\w$]*\s*=\s*(true|false|item)$/.test(handler)
-          ? 'local'
-          : 'button';
+      const mode = choice
+        ? 'choice'
+        : field
+          ? 'field'
+          : /^[a-zA-Z_$][\w$]*\s*=\s*(true|false|item)$/.test(handler)
+            ? 'local'
+            : 'button';
       const hint =
         parent && ['Tooltip', 'ATooltip', 'a-tooltip'].includes(parent.tag)
           ? parent.props.find((p) => p.type === 6 && p.name === 'title')?.value

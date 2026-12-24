@@ -89,6 +89,7 @@ onBeforeUnmount(() => {
       is('disabled', disabled),
       is('collapse-show-title', collapseShowTitle),
     ]"
+    :data-menu-path="props.path"
     role="menuitem"
     @click.stop="handleClick"
     @selectstart.prevent

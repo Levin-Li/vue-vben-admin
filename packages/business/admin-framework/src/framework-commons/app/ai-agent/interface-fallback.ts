@@ -300,6 +300,7 @@ function stamp(el: HTMLElement) {
 }
 export function interfaceSession(ctx: Context) {
   const pending = new Map<string, Candidate>();
+  const names=new Map<string,number>();
   let seq = 0,
     path = '',
     view: string | undefined,
@@ -307,7 +308,7 @@ export function interfaceSession(ctx: Context) {
   function inspect(offset = 0) {
     const nav = ctx.navigate();
     if (!nav?.captureSessionGuard) throw stale();
-    pending.clear();
+    pending.clear();names.clear();
     path = nav.path;
     view = nav.viewKey;
     guard = nav.captureSessionGuard();
@@ -521,6 +522,7 @@ export function interfaceSession(ctx: Context) {
           const record =
             row && short(row.querySelector('td,[role=cell]')?.textContent);
           const target = record || undefined;
+          names.set(name,(names.get(name)??0)+1);
           const key = signature(name, kind, target);
           counts.set(key, (counts.get(key) ?? 0) + 1);
           if (total++ < offset) continue;
@@ -749,6 +751,7 @@ export function interfaceSession(ctx: Context) {
   return {
     inspect,
     act,
+    uniqueLabel:(name:string)=>names.get(name)===1,
     binding: (id: string) => {
       const item = pending.get(id);
       return (

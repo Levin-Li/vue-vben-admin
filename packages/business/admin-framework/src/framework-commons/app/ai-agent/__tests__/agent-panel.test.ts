@@ -404,6 +404,41 @@ describe('网页AI助手状态', () => {
     expect(execute).not.toHaveBeenCalled();
     expect(mocks.runTurn).toHaveBeenCalledTimes(2);
   });
+  it('连续相同成功记录折叠，页面和详情变化或失败独立显示', async () => {
+    mocks.runTurn.mockImplementationOnce(async (...args) => {
+      const emit = (
+        id: number,
+        source = '业务管理 · 保存',
+        status = 'completed',
+        detail = '版本已读回',
+      ) => args[6]({ id, source, skill: 'page.operation', status, detail });
+      emit(1);
+      emit(2);
+      emit(3);
+      emit(4, '组织 · 保存');
+      emit(5, undefined, 'failed');
+      emit(6, undefined, 'failed');
+      emit(7);
+      emit(8, undefined, 'completed', '另一次变更');
+      return { message: { role: 'Assistant', content: '检查结束' } };
+    });
+    const wrapper = mount(AgentPanel, {
+      props: { accessToken: 'token', userId: 'trace-isolated' },
+    });
+    await flushPromises();
+    await wrapper.find('.agent-launcher').trigger('click');
+    await submit(wrapper, '查看业务');
+    expect(wrapper.findAll('.agent-step')).toHaveLength(6);
+    const step = wrapper.get('.agent-step');
+    expect(step.get('summary').text()).toContain('×3');
+    expect(step.get('summary').text()).toContain('业务管理 · 保存');
+    expect(step.attributes('open')).toBeUndefined();
+    await step.get('summary').trigger('click');
+    expect(step.findAll('li')).toHaveLength(3);
+    expect(wrapper.findAll('.agent-step[data-state="failed"]')).toHaveLength(2);
+    wrapper.unmount();
+  });
+
   it('进度跟随本轮消息，下一轮保留之前的结果且不重复记录', async () => {
     mocks.runTurn
       .mockImplementationOnce(async (...args) => {
@@ -615,7 +650,19 @@ it('页面辅助按菜单权限切换提示，关闭后取消授权', async () =
   await mode().setValue('fast');
   const toggle = view.get('.page-toggle');
   expect(toggle.text()).toContain('正在协助操作 · 客户');
-  await view.setProps({ navigation: { ...navigation, menus: [] } });
+  const work = {
+    ...navigation,
+    path: '/work',
+    resolve: (id: string) => ({
+      path: id,
+      resource: 'customers',
+      title: id === path ? '客户' : '客户设计',
+      hidden: id !== path,
+    }),
+  };
+  await view.setProps({ navigation: work });
+  expect(toggle.text()).toContain('正在协助操作 · 客户设计');
+  await view.setProps({ navigation: { ...work, menus: [] } });
   expect(toggle.text()).toContain('当前页面暂不支持');
   await toggle.get('input').setValue(false);
   expect(toggle.text()).toContain('允许 AI 操作页面');

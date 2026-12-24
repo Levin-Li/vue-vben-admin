@@ -87,3 +87,11 @@ test('同名按钮使用已有的静态工具提示消歧，动态提示不二�
   assert.match(result, /v-business-action:button=.*新建一行/);
   assert.equal(result.match(/describe\(\)/g).length, 1);
 });
+test('追加型选择器使用原事件，保留确认，不作为普通输入', () => {
+  const source =
+    '<template><Select :options="choices" @change="add" /><Select @change="unknown" /></template>';
+  assert.equal(
+    connectButtons(source, 'Editor.vue'),
+    source.replace('<Select ', '<Select v-business-action:choice '),
+  );
+});

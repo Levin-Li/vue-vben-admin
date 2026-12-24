@@ -25,6 +25,7 @@ export interface AgentMessage {
 }
 
 export interface AgentExecutionTrace {
+  detail?: string;
   count?: number;
   id: number;
   skill: string;
