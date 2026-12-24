@@ -1,4 +1,7 @@
-import { applySurfaceGradients } from './surface-gradients';
+import {
+  applySurfaceGradients,
+  activeSurfaceGradients,
+} from './surface-gradients';
 import type { Preferences } from './types';
 
 import {
@@ -62,7 +65,50 @@ function updateCSSVariables(preferences: Preferences) {
     root.classList.toggle('dark', dark);
   }
 
-  applySurfaceGradients(root, root.classList.contains('dark') ? undefined : theme.surfaceGradients);
+  // 公共配色与 --surface-* 位于同一节点，避免继承自 html 的变量无法读取子级配色。
+  const navigation = preferences.navigation;
+  const gradientEnd = navigation.gradientEndColor || '#fff4f5';
+  if (navigation.gradientStartColorEnabled) {
+    root.style.setProperty(
+      '--navigation-gradient-start-color',
+      navigation.gradientStartColor || '#ffffff',
+    );
+  } else root.style.removeProperty('--navigation-gradient-start-color');
+  root.style.setProperty('--navigation-gradient-end-color', gradientEnd);
+  root.style.setProperty(
+    '--navigation-gradient-transition-color',
+    navigation.gradientTransitionColorEnabled
+      ? navigation.gradientTransitionColor || gradientEnd
+      : gradientEnd,
+  );
+  root.style.setProperty(
+    '--navigation-gradient-transition-position',
+    navigation.gradientTransitionColorEnabled ? '52%' : '100%',
+  );
+  root.style.setProperty(
+    '--navigation-gradient-tabbar-base',
+    preferences.tabbar.backgroundColorCustom
+      ? resolveBackgroundColor(
+          preferences.tabbar.backgroundColor,
+          preferences.tabbar.backgroundTransparency,
+        )
+      : 'hsl(var(--background))',
+  );
+  root.style.setProperty(
+    '--navigation-gradient-content-base',
+    theme.contentBackgroundColorCustom
+      ? resolveBackgroundColor(
+          theme.contentBackgroundColor,
+          theme.contentBackgroundTransparency,
+        )
+      : 'hsl(var(--background))',
+  );
+  applySurfaceGradients(
+    root,
+    root.classList.contains('dark')
+      ? undefined
+      : activeSurfaceGradients(preferences),
+  );
 
   // html 设置 data-theme=[builtinType]
   if (Reflect.has(theme, 'builtinType')) {

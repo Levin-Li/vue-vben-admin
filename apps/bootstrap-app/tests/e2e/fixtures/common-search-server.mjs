@@ -21,6 +21,7 @@ const menus = [
 ];
 const server = await createServer({
   root,
+  resolve: {alias: {'@levin/oak-base-admin/ai-sdk-browser':fileURLToPath(new URL('../../../../../packages/business/oak-base-admin/src/ai-sdk-browser.ts',import.meta.url))}},
   server: { middlewareMode: true, hmr: false },
   plugins: [
     {

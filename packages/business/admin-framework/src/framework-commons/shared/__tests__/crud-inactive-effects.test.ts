@@ -168,6 +168,14 @@ beforeEach(() => {
 });
 
 describe('cRUD 缓存页的前台副作用', () => {
+  it.each([undefined, false, true])('未声明路由缓存时默认保留，显式值=%s', async (value) => {
+    if (value !== undefined) mocks.route.meta.keepAlive = value;
+    const wrapper = shallowMount(CrudPage, { props: { config: config() } });
+    await flushPromises();
+    expect(mocks.setPageKeepAlive).toHaveBeenCalledWith('/contracts', undefined, value !== false);
+    wrapper.unmount();
+  });
+
   it('失活时移除全局粘贴监听，激活复用同一实例且不重复订阅', async () => {
     const visible = ref(true);
     const pageConfig = config();

@@ -21,16 +21,16 @@ describe('系统主题配置', () => {
     const set = () => manager.updatePreferences({ theme: { surfaceGradients: { tableHover: gradient } } });
     set();
     manager.updatePreferences(buildSystemThemeUpdate(read(), defaultPreferences, 'cloud-blue')!);
-    expect(read().theme.surfaceGradients).toEqual({});
+    expect(read().theme.surfaceGradients?.tableHover).toBeUndefined();
     manager.updatePreferences(buildSystemThemeUpdate(read(), defaultPreferences, 'default')!);
     expect(read().theme.surfaceGradients?.tableHover).toEqual(gradient);
     manager.updatePreferences(buildSystemThemeResetUpdate(read(), defaultPreferences));
-    expect(read().theme.surfaceGradients).toEqual({});
+    expect(read().theme.surfaceGradients?.tableHover).toBeUndefined();
     set();
     const legacy = structuredClone(defaultPreferences);
     delete legacy.theme.surfaceGradients;
     manager.updatePreferences(legacy);
-    expect(read().theme.surfaceGradients).toEqual({});
+    expect(read().theme.surfaceGradients?.tableHover).toBeUndefined();
   });
 
   it('所有主题切换和恢复默认都保留统一字号，旧快照不能覆盖', () => {
@@ -213,7 +213,7 @@ describe('系统主题配置', () => {
     expect(
       buildSystemThemeUpdate(result, defaultPreferences, 'classic')?.theme
         .layoutStandardVersion,
-    ).toBe(8);
+    ).toBe(9);
   });
   it('只更新旧版非经典主题的标签栏上边距', () => {
     const old = structuredClone(defaultPreferences);
@@ -549,7 +549,7 @@ it('升级时关闭当前及各主题背景自定义，保留基础颜色、布�
   }
   const migrated = migrateThemeLayoutStandard(initial);
   expect(migrated.theme).toMatchObject({
-    layoutStandardVersion: 8,
+    layoutStandardVersion: 9,
     baseBackgroundColor: '#123456',
     baseBackgroundTransparency: 27,
     baseBackgroundColorCustom: false,

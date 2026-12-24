@@ -32,6 +32,7 @@ import { getCrudMoneyUnitHint } from './crud-money-display';
 import { CRUD_TOOLTIP_MOUSE_ENTER_DELAY } from './crud-tooltip-preview';
 import {
   formatDetailDisplayValue,
+  isLargeDetailDisplayField as isLargeDisplayField,
   formatDetailJsonText,
   isDetailJsonValue,
   isEmptyDetailValue,
@@ -104,7 +105,7 @@ const layoutFields = computed<CrudFieldConfig[]>(() =>
     })),
   ),
 );
-defineExpose({ layoutFields });
+defineExpose({ layoutFields, sourceEntries:computed(()=>props.entries), collapsedGroups, expandedEntries });
 
 function drawerItemStyle(entry: DetailDisplayEntry) {
   const field = entry.field;
@@ -168,21 +169,6 @@ async function toggleEntry(key: string) {
   measureOverflow();
 }
 
-function isLargeDisplayField(field: CrudFieldConfig | undefined, value: any) {
-  if (!field) return value && typeof value === 'object';
-  return (
-    field.fullRow ||
-    field.span === -1 ||
-    field.type === 'textarea' ||
-    field.type === 'string-array' ||
-    field.type === 'tags' ||
-    field.type === 'code' ||
-    field.type === 'css' ||
-    field.type === 'html' ||
-    field.type === 'json' ||
-    field.type === 'qrcode'
-  );
-}
 
 function openJsonViewer(entry: DetailDisplayEntry) {
   jsonViewerTitle.value = entry.label;

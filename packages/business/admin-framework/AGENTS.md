@@ -23,6 +23,8 @@ API 属性组权限的轻量分配、后端元数据契约与保存语义见 [�
 
 标准删除确认框的业务说明见 [CRUD 删除确认说明](docs/crud-delete-confirmation.md)。
 
+标准 CRUD 查询、详情和新增编辑布局见 [布局使用指南](docs/crud-layout.md)。
+
 标准 CRUD 标签缓存接入与失效边界见 [标签缓存接入指南](docs/crud-tab-cache.md)。
 
 标准 CRUD 帮助入口注册与权限边界见 [帮助入口接入指南](docs/crud-help-action.md)。

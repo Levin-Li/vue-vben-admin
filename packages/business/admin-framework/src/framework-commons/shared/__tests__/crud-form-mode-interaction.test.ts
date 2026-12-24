@@ -247,7 +247,7 @@ describe('标准表单首次模式交互', () => {
       items.find((item) => item.props('label') === '结算目标')?.isVisible(),
     ).toBe(true);
   });
-  it('编辑默认不进入快捷，手动开启后可恢复完整表单及输入', async () => {
+  it('编辑默认进入快捷，手动开启后可恢复完整表单及输入', async () => {
     const modal = await openEdit([
       { key: 'name', label: '名称', required: true },
       { key: 'note', label: '备注' },
@@ -256,7 +256,7 @@ describe('标准表单首次模式交互', () => {
       .findAllComponents({ name: 'ACheckbox' })
       .find((item) => item.text().includes('快捷填写'));
     if (!quick) throw new Error('缺少快捷填写开关');
-    expect(quick.props('checked')).toBe(false);
+    expect(quick.props('checked')).toBe(true);
     quick.vm.$emit('update:checked', true);
     await flushPromises();
     const name = modal
@@ -301,7 +301,7 @@ describe('标准表单首次模式交互', () => {
         { key: 'note', label: '备注' },
         { key: 'extra', label: '扩展' },
       ],
-      { briefFields: { create: ['note'] } },
+      { briefFields: { create: ['note'] }, autoQuickFill: false },
     );
     const brief = modal
       .findAllComponents({ name: 'ACheckbox' })

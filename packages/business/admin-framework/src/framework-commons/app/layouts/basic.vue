@@ -38,9 +38,8 @@ import {
 import { useWatermark } from '@vben/runtime/hooks';
 import { useAccessStore, useUserStore } from '@vben/runtime/stores';
 
-import {
+import { surfaceGradientValue,
   preferences,
-  resolveBackgroundColor,
   usePreferences,
 } from '@vben-core/foundation/preferences';
 
@@ -470,51 +469,16 @@ const navigationThemeClass = computed(() => [
     ? ['admin-system-theme-card']
     : ['admin-system-theme-classic']),
   ...(isDark.value ? [] : getNavigationGradientClasses(preferences.navigation)),
-  ...(!isDark.value && preferences.navigation.gradientEnabled &&
-  preferences.navigation.gradientSidebarEnabled &&
-  preferences.theme.sidebarMenuBackgroundColorCustom
-    ? ['admin-navigation-theme-gradient-custom-menu']
-    : []),
-]);
-const navigationGradientStyle = computed(() => {
-  const navigation = preferences.navigation;
-  const endColor = navigation.gradientEndColor || '#fff4f5';
+  { 'admin-navigation-theme-gradient-sidebar': !isDark.value && preferences.navigation.gradientEnabled &&
+      surfaceGradientValue(preferences,'sidebar').enabled },
 
-  return {
-    // CRUD 分区与内容区复用同一组可配置圆角。
-    '--admin-content-radius-top-left': toDesignRem(preferences.app.contentRadiusTopLeft),
-    '--admin-content-radius-top-right': toDesignRem(preferences.app.contentRadiusTopRight),
-    '--admin-content-radius-bottom-right': toDesignRem(preferences.app.contentRadiusBottomRight),
-    '--admin-content-radius-bottom-left': toDesignRem(preferences.app.contentRadiusBottomLeft),
-    ...(navigation.gradientStartColorEnabled
-      ? {
-          '--navigation-gradient-start-color':
-            navigation.gradientStartColor || '#ffffff',
-        }
-      : {}),
-    '--navigation-gradient-end-color': endColor,
-    '--navigation-gradient-transition-position':
-      navigation.gradientTransitionColorEnabled ? '52%' : '100%',
-    '--navigation-gradient-tabbar-base': preferences.tabbar
-      .backgroundColorCustom
-      ? resolveBackgroundColor(
-          preferences.tabbar.backgroundColor,
-          preferences.tabbar.backgroundTransparency,
-        )
-      : 'hsl(var(--background))',
-    '--navigation-gradient-content-base': preferences.theme
-      .contentBackgroundColorCustom
-      ? resolveBackgroundColor(
-          preferences.theme.contentBackgroundColor,
-          preferences.theme.contentBackgroundTransparency,
-        )
-      : 'hsl(var(--background))',
-    '--navigation-gradient-transition-color':
-      navigation.gradientTransitionColorEnabled
-        ? navigation.gradientTransitionColor || endColor
-        : endColor,
-  };
-});
+]);
+const layoutRadiusStyle = computed(() => ({
+  '--admin-content-radius-top-left':toDesignRem(preferences.app.contentRadiusTopLeft),
+  '--admin-content-radius-top-right':toDesignRem(preferences.app.contentRadiusTopRight),
+  '--admin-content-radius-bottom-right':toDesignRem(preferences.app.contentRadiusBottomRight),
+  '--admin-content-radius-bottom-left':toDesignRem(preferences.app.contentRadiusBottomLeft),
+}));
 
 async function handleLogout() {
   agentPanel.value?.clearConversation();
@@ -994,7 +958,7 @@ watch(
   <BasicLayout
     ref="layoutMenu"
     :class="[navigationThemeClass, { 'assistant-docked': assistantDocked }]"
-    :style="navigationGradientStyle"
+    :style="layoutRadiusStyle"
     @click-logo="handleClickLogo"
   >
     <template #page-heading><MenuPageHeading><div ref="pageActions" class="ml-auto flex flex-wrap items-center justify-end gap-2" /></MenuPageHeading></template>
@@ -1383,42 +1347,6 @@ watch(
   width: calc(100% - 23rem);
 }
 
-/* 渐变由当前侧栏纯色开始，不覆盖边距、边框或阴影。 */
-.admin-navigation-theme-gradient-sidebar :deep(aside.layout-sidebar),
-.admin-navigation-theme-gradient-sidebar :deep(.layout-sidebar-extra) {
-  background-image: linear-gradient(
-    165deg,
-    var(--navigation-gradient-start-color, hsl(var(--sidebar))) 0%,
-    var(--navigation-gradient-transition-color)
-      var(--navigation-gradient-transition-position),
-    var(--navigation-gradient-end-color) 100%
-  ) !important;
-}
-.admin-navigation-theme-gradient-sidebar
-  :deep(aside.layout-sidebar .layout-sidebar-scrollbar),
-.admin-navigation-theme-gradient-sidebar
-  :deep(.layout-sidebar-extra .layout-sidebar-scrollbar) {
-  background-color: transparent !important;
-}
-
-/* 单独配置菜单背景时，其滚动区域从菜单纯色开始渐变。 */
-.admin-navigation-theme-gradient-custom-menu
-  :deep(aside.layout-sidebar .layout-sidebar-scrollbar),
-.admin-navigation-theme-gradient-custom-menu
-  :deep(.layout-sidebar-extra .layout-sidebar-scrollbar) {
-  background-image: linear-gradient(
-    165deg,
-    var(
-        --navigation-gradient-start-color,
-        hsl(var(--sidebar-menu-background-color, var(--sidebar)))
-      )
-      0%,
-    var(--navigation-gradient-transition-color)
-      var(--navigation-gradient-transition-position),
-    var(--navigation-gradient-end-color) 100%
-  ) !important;
-}
-
 /* 渐变横跨明暗时，为文字提供随侧栏明暗适配的可读底面。 */
 .admin-navigation-theme-gradient-sidebar
   :deep(aside.layout-sidebar.dark .vben-menu-item:not(.is-active)),
@@ -1495,29 +1423,6 @@ watch(
   border-color: transparent !important;
 }
 
-/* 顶栏和标签栏各自使用当前纯色作为渐变起点。 */
-.admin-navigation-theme-gradient-header :deep(header.bg-header) {
-  background-image: linear-gradient(
-    165deg,
-    var(--navigation-gradient-start-color, hsl(var(--header))) 0%,
-    var(--navigation-gradient-transition-color)
-      var(--navigation-gradient-transition-position),
-    var(--navigation-gradient-end-color) 100%
-  ) !important;
-}
-.admin-navigation-theme-gradient-tabbar :deep(.layout-tabbar) {
-  background-image: linear-gradient(
-    165deg,
-    var(
-        --navigation-gradient-start-color,
-        var(--navigation-gradient-tabbar-base)
-      )
-      0%,
-    var(--navigation-gradient-transition-color)
-      var(--navigation-gradient-transition-position),
-    var(--navigation-gradient-end-color) 100%
-  ) !important;
-}
 /* 菜单和滚动层透明，让实际侧栏渐变可见，选中项保留原样。 */
 .admin-navigation-theme-gradient-sidebar :deep(aside.layout-sidebar .vben-menu),
 .admin-navigation-theme-gradient-sidebar

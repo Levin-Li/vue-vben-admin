@@ -71,7 +71,7 @@ export function getResponsiveFormColumnLimit(
   targetCount: number,
   viewportWidth: number,
 ) {
-  const target = clampInteger(targetCount, 1, 5);
+  const target = clampInteger(targetCount, 1, 3);
 
   if (viewportWidth < 768) {
     return 1;
@@ -335,37 +335,5 @@ export function resolveFormColumnCount({
 }
 
 
-/** 输入为去除界面缩放后的布局尺寸，按表单设计基准规划列数。 */
-export function resolveDetailDrawerLayout({
-  actionCount,
-  configuredMaxColumns,
-  configuredMaxWidth,
-  fields,
-  rootSize,
-  viewportHeight,
-  viewportWidth,
-}: {
-  actionCount: number;
-  configuredMaxColumns?: number;
-  configuredMaxWidth?: number;
-  fields: CrudFieldConfig[];
-  rootSize: number;
-  viewportHeight: number;
-  viewportWidth: number;
-}) {
-  const scale = rootSize / 16;
-  const available = Math.min(
-    viewportWidth * 0.8,
-    configuredMaxWidth || getFormModalRecommendedMaxWidth(4) * scale,
-  );
-  const columns = resolveFormColumnCount({
-    fields,
-    minimumItemCount: actionCount,
-    configuredMaxColumns,
-    modalAvailableWidth: available / scale,
-    viewportWidth: viewportWidth / scale,
-    viewportHeight: viewportHeight / scale,
-  });
-  const width = Math.min(available, getFormModalRecommendedMaxWidth(columns) * scale);
-  return { columns, width: `${width / rootSize}rem` };
-}
+// Detail planning has its own policy. Editing form layout above is unchanged.
+export { planDetailDrawer as resolveDetailDrawerLayout } from './detail-drawer-layout';

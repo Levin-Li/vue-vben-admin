@@ -90,6 +90,14 @@ describe('menu route conversion', () => {
     expect(article?.meta?.keepAlive).toBeUndefined();
   });
 
+  it('保留路由显式关闭缓存，避免标准 CRUD 默认值覆盖', () => {
+    const mapping = { ...testBackendRouteMappings[0]!, keepAlive: false };
+    const route = convertMenuNodeForTest(
+      { pageType: 'LocalPage', path: mapping.path }, [mapping],
+    );
+    expect(route?.meta?.keepAlive).toBe(false);
+  });
+
   it('caches the parent RouteView of a cached CRUD page', () => {
     const root = convertMenuNodeForTest(
       {

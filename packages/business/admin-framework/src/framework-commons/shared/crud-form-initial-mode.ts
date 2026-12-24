@@ -33,7 +33,12 @@ export function resolveCrudFormMode(
   const layout = options.wizard && mode !== 'normal' ? 'wizard' : 'normal';
   let compact: 'brief' | 'quick' | undefined;
   let reason: string | undefined;
-  if (mode === 'brief' || (mode === 'auto' && options.brief)) {
+  if (
+    mode === 'brief' ||
+    (mode === 'auto' &&
+      options.brief &&
+      (!options.quick || options.autoQuickFill === false))
+  ) {
     if (options.brief) compact = 'brief';
     else reason = '简要表单当前不可用，已显示完整表单';
   } else if (mode === 'wizard' && !options.wizard) {
@@ -43,7 +48,6 @@ export function resolveCrudFormMode(
     else reason = '没有可填写的必填字段，已显示完整表单';
   } else if (
     mode === 'auto' &&
-    options.view === 'create' &&
     options.quick &&
     options.autoQuickFill !== false
   ) {

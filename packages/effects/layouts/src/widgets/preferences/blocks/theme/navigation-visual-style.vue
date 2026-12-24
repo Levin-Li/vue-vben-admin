@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { preferences, updatePreferences, surfaceGradientValue } from '@vben-core/foundation/preferences';
+import type { GradientTarget } from '@vben-core/foundation/preferences';
 
 import { Switch } from '@vben-core/ui/shadcn';
 
@@ -9,7 +11,7 @@ defineOptions({
   name: 'PreferenceNavigationVisualStyle',
 });
 
-defineProps<{ disabled?: boolean }>();
+const props = defineProps<{ disabled?: boolean }>();
 
 const navigationGradientEnabled = defineModel<boolean>(
   'navigationGradientEnabled',
@@ -41,13 +43,13 @@ const navigationGradientCrudTableEnabled = defineModel<boolean>(
 const navigationGradientCrudRowsEnabled = defineModel<boolean>(
   'navigationGradientCrudRowsEnabled',
 );
-const navigationGradientSidebarEnabled = defineModel<boolean>(
+defineModel<boolean>(
   'navigationGradientSidebarEnabled',
 );
-const navigationGradientHeaderEnabled = defineModel<boolean>(
+defineModel<boolean>(
   'navigationGradientHeaderEnabled',
 );
-const navigationGradientTabbarEnabled = defineModel<boolean>(
+defineModel<boolean>(
   'navigationGradientTabbarEnabled',
 );
 const navigationGradientCrudQueryEnabled = defineModel<boolean>(
@@ -68,24 +70,15 @@ const emit = defineEmits<{
   ];
 }>();
 
-const sidebarGradientEnabled = computed({
-  get: () => navigationGradientSidebarEnabled.value !== false,
-  set: (value: boolean) => {
-    navigationGradientSidebarEnabled.value = value;
-  },
-});
-const headerGradientEnabled = computed({
-  get: () => navigationGradientHeaderEnabled.value !== false,
-  set: (value: boolean) => {
-    navigationGradientHeaderEnabled.value = value;
-  },
-});
-const tabbarGradientEnabled = computed({
-  get: () => navigationGradientTabbarEnabled.value === true,
-  set: (value: boolean) => {
-    navigationGradientTabbarEnabled.value = value;
-  },
-});
+function regionToggle(target:GradientTarget) {
+  return computed({
+    get:()=>!props.disabled && preferences.navigation.gradientEnabled && surfaceGradientValue(preferences,target).enabled,
+    set:(enabled:boolean)=>updatePreferences({theme:{surfaceGradients:{[target]:{...surfaceGradientValue(preferences,target),enabled}}}}),
+  });
+}
+const sidebarGradientEnabled = regionToggle('sidebar');
+const headerGradientEnabled = regionToggle('header');
+const tabbarGradientEnabled = regionToggle('tabbarBackground');
 const crudHeaderGradientEnabled = computed({
   get: () => navigationGradientCrudHeaderEnabled.value !== false,
   set: (value: boolean) => {
@@ -130,6 +123,7 @@ const crudHeaderGradientEnabled = computed({
       <span>过渡色</span>
       <div class="gradient-color-controls">
         <Switch
+            :disabled="disabled"
           v-model="navigationGradientTransitionColorEnabled"
           aria-label="过渡色开关"
         />
@@ -170,17 +164,19 @@ const crudHeaderGradientEnabled = computed({
         <label>
           <span>工具栏</span>
           <Switch
+            :disabled="disabled"
             v-model="navigationGradientCrudToolbarEnabled"
             aria-label="工具栏渐变"
           />
         </label>
         <label>
           <span>表头</span>
-          <Switch v-model="crudHeaderGradientEnabled" aria-label="表头渐变" />
+          <Switch :disabled="disabled" v-model="crudHeaderGradientEnabled" aria-label="表头渐变" />
         </label>
         <label>
           <span>整表</span>
           <Switch
+            :disabled="disabled"
             v-model="navigationGradientCrudTableEnabled"
             aria-label="整个表格渐变"
           />
@@ -188,6 +184,7 @@ const crudHeaderGradientEnabled = computed({
         <label>
           <span>表行</span>
           <Switch
+            :disabled="disabled"
             v-model="navigationGradientCrudRowsEnabled"
             aria-label="表行渐变"
           />
@@ -200,6 +197,7 @@ const crudHeaderGradientEnabled = computed({
         <label>
           <span>查询</span>
           <Switch
+            :disabled="disabled"
             v-model="navigationGradientCrudQueryEnabled"
             aria-label="查询面板渐变"
           />
@@ -207,6 +205,7 @@ const crudHeaderGradientEnabled = computed({
         <label>
           <span>新增</span>
           <Switch
+            :disabled="disabled"
             v-model="navigationGradientCrudCreateFormEnabled"
             aria-label="新增表单渐变"
           />
@@ -214,6 +213,7 @@ const crudHeaderGradientEnabled = computed({
         <label>
           <span>编辑</span>
           <Switch
+            :disabled="disabled"
             v-model="navigationGradientCrudEditFormEnabled"
             aria-label="编辑表单渐变"
           />
@@ -221,6 +221,7 @@ const crudHeaderGradientEnabled = computed({
         <label>
           <span>详情</span>
           <Switch
+            :disabled="disabled"
             v-model="navigationGradientCrudDetailFormEnabled"
             aria-label="详情表单渐变"
           />
@@ -232,15 +233,15 @@ const crudHeaderGradientEnabled = computed({
       <div class="gradient-table-controls">
         <label>
           <span>侧边栏</span>
-          <Switch v-model="sidebarGradientEnabled" aria-label="侧边栏渐变" />
+          <Switch :disabled="disabled" v-model="sidebarGradientEnabled" aria-label="侧边栏渐变" />
         </label>
         <label>
           <span>顶栏</span>
-          <Switch v-model="headerGradientEnabled" aria-label="顶栏渐变" />
+          <Switch :disabled="disabled" v-model="headerGradientEnabled" aria-label="顶栏渐变" />
         </label>
         <label>
           <span>标签栏</span>
-          <Switch v-model="tabbarGradientEnabled" aria-label="标签栏渐变" />
+          <Switch :disabled="disabled" v-model="tabbarGradientEnabled" aria-label="标签栏渐变" />
         </label>
       </div>
     </div>

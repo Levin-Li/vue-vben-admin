@@ -26,9 +26,6 @@ export function getNavigationGradientClasses(
 ): string[] {
   if (!navigation.gradientEnabled) return [];
   const mappings: Array<[boolean, string]> = [
-    [navigation.gradientSidebarEnabled !== false, 'sidebar'],
-    [navigation.gradientHeaderEnabled !== false, 'header'],
-    [!!navigation.gradientTabbarEnabled, 'tabbar'],
     [navigation.gradientCrudHeaderEnabled !== false, 'crud-header'],
     [!!navigation.gradientCrudToolbarEnabled, 'crud-toolbar'],
     [!!navigation.gradientCrudTableEnabled, 'crud-table'],

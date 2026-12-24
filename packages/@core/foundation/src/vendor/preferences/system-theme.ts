@@ -1,3 +1,4 @@
+import { migrateSurfaceGradients } from './surface-gradients';
 import type {
   AppPreferences,
   BreadcrumbPreferences,
@@ -301,6 +302,7 @@ export function createSystemThemePreset(
   // 所有系统主题共享侧栏默认宽度，其他样式仍由各主题独立决定。
   snapshot.sidebar.width = 260;
   snapshot.theme.baseBackgroundColorCustom = false;
+  if((initial.theme.layoutStandardVersion??0)<9)migrateSurfaceGradients(snapshot);
   return snapshot;
 }
 
@@ -309,7 +311,7 @@ export function migrateThemeLayoutStandard(
   preferences: Preferences,
 ): Preferences {
   const version = preferences.theme.layoutStandardVersion ?? 0;
-  if (version >= 8) return preferences;
+  if (version >= 9) return preferences;
   const standard = createSystemThemePreset(preferences, 'default');
   const geometryKeys = [
     'marginTop',
@@ -369,11 +371,14 @@ export function migrateThemeLayoutStandard(
         result.app.contentMarginTop = standard.app.contentMarginTop;
       }
     }
-    result.theme.baseBackgroundColorCustom = false;
-    result.theme.contentBackgroundColorCustom = false;
-    if (result.theme.surfaceGradients?.contentBackground) {
-      result.theme.surfaceGradients.contentBackground.enabled = false;
+    if (version < 8) {
+      result.theme.baseBackgroundColorCustom = false;
+      result.theme.contentBackgroundColorCustom = false;
+      if (result.theme.surfaceGradients?.contentBackground) {
+        result.theme.surfaceGradients.contentBackground.enabled = false;
+      }
     }
+    migrateSurfaceGradients(result);
     return result;
   };
   const snapshots = { ...preferences.theme.systemSnapshots };
@@ -394,7 +399,7 @@ export function migrateThemeLayoutStandard(
       ...globalSizes(preferences.theme),
       systemPreset: preferences.theme.systemPreset,
       systemSnapshots: snapshots,
-      layoutStandardVersion: 8,
+      layoutStandardVersion: 9,
     },
   };
 }

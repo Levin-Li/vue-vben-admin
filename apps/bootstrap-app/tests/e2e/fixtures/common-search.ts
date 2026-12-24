@@ -1,4 +1,4 @@
-import { createApp, h, shallowRef } from 'vue';
+import { createApp, h, ref, shallowRef } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import { createPinia, setActivePinia } from 'pinia';
 import { useAccessStore, useUserStore } from '@vben/runtime/stores';
@@ -102,9 +102,19 @@ async function openPage(name: string) {
   current.value = mod.default;
 }
 Object.assign(window, { openPage });
+const fixtureWidth=Number(new URLSearchParams(location.search).get('width'));
+if(fixtureWidth>0)document.getElementById('app')!.style.maxWidth=fixtureWidth+'px';
+const unified=new URLSearchParams(location.search).get('fixture')==='unified';
+if(unified){
+  await router.push('/fixture');await router.isReady();
+  const {mountUnifiedLayout}=await import('./unified-layout');
+  mountUnifiedLayout(pinia,router);
+}else{
 await openPage(new URLSearchParams(location.search).get('page') || 'area');
 await router.isReady();
 createApp({ render: () => (current.value ? h(current.value) : null) })
+  .provide('levin:single-page',ref(new URLSearchParams(location.search).get('single')==='true'))
   .use(pinia)
   .use(router)
   .mount('#app');
+}

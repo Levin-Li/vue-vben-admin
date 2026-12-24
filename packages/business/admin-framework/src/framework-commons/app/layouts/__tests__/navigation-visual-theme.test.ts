@@ -16,11 +16,11 @@ describe('导航视觉主题', () => {
     nav.visualStyle = 'floating';
     nav.gradientEnabled = true;
     expect(getNavigationGradientClasses(nav)).toContain(
-      'admin-navigation-theme-gradient-sidebar',
+      'admin-navigation-theme-gradient-crud-header',
     );
     nav.visualStyle = 'minimal';
     expect(getNavigationGradientClasses(nav)).toContain(
-      'admin-navigation-theme-gradient-sidebar',
+      'admin-navigation-theme-gradient-crud-header',
     );
     nav.gradientEnabled = false;
     expect(getNavigationGradientClasses(nav)).toEqual([]);

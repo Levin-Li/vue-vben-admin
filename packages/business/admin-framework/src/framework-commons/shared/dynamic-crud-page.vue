@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { queryPanelLayout, inlineQueryVisibleCount, defaultCrudKeepAlive } from './crud-query-layout';
 import { defineAdminAsyncComponent as defineAsyncComponent } from './async-component';
 import { readDisplayRem, runtimeDisplaySizes, saveDisplayRem } from './page-display-rem';
 import type { TableColumnsType, UploadFile } from 'ant-design-vue';
@@ -82,7 +83,7 @@ import {
 import { cloneDeep } from '@vben/runtime/utils';
 
 import { designModalWidth, getConfiguredModalMaxWidthPx, modalLength, interfaceZoom, toDesignRem, viewportToLayout } from './design-scale';
-import { preferences } from '@vben-core/foundation/preferences';
+import { preferences, usePreferences } from '@vben-core/foundation/preferences';
 
 import {
   AutoComplete,
@@ -243,13 +244,10 @@ import {
 import { resolveCrudFormGroupCollapse } from './crud-form-group-collapse';
 import { resolveCrudFormMode } from './crud-form-initial-mode';
 import {
-  getContainerColumnCount,
   getFormFieldColumnSpan,
   getFormGridContentMaxWidth,
   getFormModalRecommendedMaxWidth,
   getWizardNavigationWidth,
-  MAX_SEARCH_COLUMN_COUNT,
-  MIN_SEARCH_COLUMN_WIDTH,
   getSearchContentWidth,
   resolveDetailDrawerLayout,
   resolveFormColumnCount,
@@ -333,7 +331,6 @@ import {
   resolvePageDisplayContextKey,
   resolvePageDisplaySettingCode,
   resolvePageDisplayViewTitle,
-  resolveQueryCollapsedFieldCount,
   resolveQueryCollapsedRows,
   resolveRuntimeDisplayField,
   resolveRuntimeDisplayHeader,
@@ -408,6 +405,7 @@ import { canOperateTenantRecord as hasTenantRecordAccess } from './crud-tenant-r
 import { evaluateCrudVisibleOn } from './crud-visible-on';
 import {
   buildDetailDisplayEntries,
+  detailDrawerData,
   flattenCrudComplexDetailRecord,
   getUndeclaredDetailKeys,
   resolveDetailFields,
@@ -529,6 +527,7 @@ const LIST_TABLE_TABS_DRAG_THRESHOLD = 4;
 const LIST_TABLE_TABS_EDGE_PADDING = 8;
 
 const { hasPermission } = usePermission();
+const { isDark } = usePreferences();
 const loadPageRoleOptions = createPageRoleOptionsLoader();
 // 缓存页离开前台后停止策略预取和辅助元数据加载，避免后台错误持续扰动当前页。
 const pageActive = ref(true);
@@ -562,9 +561,9 @@ const pageActions = inject('levin:page-actions',ref<HTMLElement>());
 const moveActions=computed(()=>standalonePage.value && !!pageActions.value && pageActive.value && !tableFullscreen.value);
 const queryDock=ref<HTMLElement>();
 const inlineQuery = computed(() =>
-  canQuery.value && mergeQuery(
+  !searchExpanded.value && canQuery.value && mergeQuery(
     singlePage.value && (!props.embedded || !!props.listQueryCount),
-    props.listQueryCount ?? visibleSearchFieldItems.value.length,
+    props.listQueryCount ?? Math.min(4, searchFieldItems.value.length),
   ),
 );
 const [DefineButtons,RowButtons]=createReusableTemplate<{record:GenericRecord;footer:boolean}>();
@@ -573,8 +572,8 @@ const unregisterDraft=registerDraft?.(tabKey,()=>modalOpen.value && currentFormS
 if(unregisterDraft) onUnmounted(unregisterDraft);
 const routeDefaultKeepAlive =
   route.matched.length > 0
-    ? route.matched[route.matched.length - 1]?.meta.keepAlive === true
-    : route.meta.keepAlive === true;
+    ? defaultCrudKeepAlive(route.matched[route.matched.length - 1]?.meta.keepAlive)
+    : defaultCrudKeepAlive(route.meta.keepAlive);
 const pageEntryPath = route.matched?.at(-1)?.aliasOf?.path || route.path;
 // 固定条件属于当前页面实例，避免缓存页面读取后来激活的另一菜单条件。
 const menuFixedQuery = parseMenuFixedQuery(route.meta.fixedQuery);
@@ -888,8 +887,9 @@ const pageDisplayConfig = computed(() =>
 watch(
   () => displayEditorConfig.value.keepAlive,
   (keepAlive) => {
-    tabbarStore.setPageKeepAlive(tabKey, keepAlive, routeDefaultKeepAlive);
+    if(!props.embedded)tabbarStore.setPageKeepAlive(tabKey, keepAlive, routeDefaultKeepAlive);
   },
+  {immediate:true},
 );
 const listHeightPolicy = computed(() =>
   resolveCrudListHeight(pageDisplayConfig.value.list, tableFullscreen.value),
@@ -3245,28 +3245,25 @@ const queryCollapsedRows = computed(() =>
   resolveQueryCollapsedRows(pageDisplayConfig.value),
 );
 
+const queryNativeWidths = ref<Record<string, number>>({});
+const queryActionWidth = ref(96);
+const queryDisclosureWidth = ref(32);
+const searchActionsRef = ref<HTMLElement>();
+const queryPanelPlan = computed(() => queryPanelLayout(
+  searchPanelWidth.value / designScale.value,
+  searchFieldItems.value.map(item=>item.kind==='range'?2:1),
+));
 const effectiveSearchCollapsedCount = computed(() => {
-  return resolveQueryCollapsedFieldCount(
-    searchFieldItems.value.length,
-    searchColumnCount.value,
-    queryCollapsedRows.value,
-  );
+  if(!inlineQuery.value)return queryCollapsedRows.value==='all'?searchFieldItems.value.length:queryPanelPlan.value.visible;
+  return inlineQueryVisibleCount(
+    searchFieldItems.value.map(item=>queryNativeWidths.value[item.key]??(item.kind==='range'?400:192)),
+    searchPanelWidth.value/designScale.value,queryActionWidth.value,queryDisclosureWidth.value);
 });
-
-const showAdvancedSearchToggle = computed(
-  () =>
-    !mergeQuery(standalonePage.value,searchFieldItems.value.length) &&
-    queryCollapsedRows.value !== 'all' &&
-    searchFieldItems.value.length > effectiveSearchCollapsedCount.value,
-);
-
-const visibleSearchFieldItems = computed(() => {
-  if (searchExpanded.value || !showAdvancedSearchToggle.value) {
-    return searchFieldItems.value;
-  }
-
-  return searchFieldItems.value.slice(0, effectiveSearchCollapsedCount.value);
-});
+const showAdvancedSearchToggle = computed(() => searchExpanded.value ||
+  searchFieldItems.value.length>effectiveSearchCollapsedCount.value);
+const visibleSearchFieldItems = computed(() => searchExpanded.value || (!inlineQuery.value && queryCollapsedRows.value==='all')
+  ? searchFieldItems.value : searchFieldItems.value.slice(0,effectiveSearchCollapsedCount.value));
+const renderedSearchFieldItems = computed(()=>inlineQuery.value?searchFieldItems.value:visibleSearchFieldItems.value);
 
 // 只有当前列表的实体映射可以成为排序目标。配置中的表达式不会直接进入请求。
 const sortTargets = computed(() => {
@@ -3339,35 +3336,19 @@ function getModalAvailableWidth() {
   return Math.min(viewportWidth.value * 0.8, configuredMaxWidth);
 }
 
-const searchColumnCount = computed(() =>
-  getContainerColumnCount(
-    searchPanelWidth.value / designScale.value,
-    MIN_SEARCH_COLUMN_WIDTH,
-    MAX_SEARCH_COLUMN_COUNT,
-  ),
-);
-
-const searchGridStyle = computed(() => {
-  // 展开时两列各有 16rem 即可并排，不改变折叠字段数和原有多列布局。
-  const columns = searchExpanded.value && searchColumnCount.value === 1
-    ? getContainerColumnCount(searchPanelWidth.value / designScale.value, 256, 2)
-    : searchColumnCount.value;
-  return { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` };
-});
-
-function getSearchItemStyle(item: SearchFieldItem) {
-  if (item.kind !== 'field') return undefined;
-  const group = getPageDisplayField('query', item.field.key)?.layoutGroup;
-  if (!group) return undefined;
-  const index = visibleSearchFieldItems.value.indexOf(item);
-  const previous = visibleSearchFieldItems.value[index - 1];
-  const previousGroup =
-    previous?.kind === 'field'
-      ? getPageDisplayField('query', previous.field.key)?.layoutGroup
-      : undefined;
-  return shouldStartQueryGroupOnNewLine(group, previousGroup)
-    ? { gridColumnStart: 1 }
-    : undefined;
+const searchColumnCount = computed(()=>queryPanelPlan.value.columns);
+const searchGridStyle = computed(()=>({gridTemplateColumns:`repeat(${searchColumnCount.value}, minmax(0, 1fr))`}));
+function getSearchItemStyle(item:SearchFieldItem) {
+  if(inlineQuery.value)return undefined;
+  const style:Record<string,string|number>={};
+  if(item.kind==='range')style.gridColumn=`span ${Math.min(2,searchColumnCount.value)}`;
+  if(searchExpanded.value && item.kind==='field'){
+    const group=getPageDisplayField('query',item.field.key)?.layoutGroup;
+    const index=visibleSearchFieldItems.value.indexOf(item),prev=visibleSearchFieldItems.value[index-1];
+    const previousGroup=prev?.kind==='field'?getPageDisplayField('query',prev.field.key)?.layoutGroup:undefined;
+    if(group&&shouldStartQueryGroupOnNewLine(group,previousGroup))style.gridColumnStart=1;
+  }
+  return style;
 }
 
 const wizardNavigationWidth = computed(() =>
@@ -3500,7 +3481,7 @@ const modalGradientVariables = computed(() => {
   };
 });
 const formModalWrapClass = computed(() => {
-  if (preferences.navigation.visualStyle !== 'brand-gradient') {
+  if (!preferences.navigation.gradientEnabled || isDark.value) {
     return undefined;
   }
 
@@ -3513,7 +3494,7 @@ const formModalWrapClass = computed(() => {
       : undefined;
 });
 const detailModalWrapClass = computed(() =>
-  preferences.navigation.visualStyle === 'brand-gradient' &&
+  preferences.navigation.gradientEnabled && !isDark.value &&
   preferences.navigation.gradientCrudDetailFormEnabled &&
   actionResultMode.value === 'showForm'
     ? 'vben-crud-detail-form-modal'
@@ -3610,7 +3591,7 @@ let searchPanelResizeObserver: null | ResizeObserver = null;
 
 function updateSearchPanelWidth() {
   // 工具栏内按外层可用宽度算折叠列数，避免在两个容器之间反复切换。
-  const panel = standalonePage.value ? listSectionRef.value : searchPanelRef.value;
+  const panel = searchPanelRef.value || listSectionRef.value;
   if (!panel || !panel.clientWidth) {
     searchPanelWidth.value = viewportWidth.value;
     return;
@@ -3621,6 +3602,41 @@ function updateSearchPanelWidth() {
     Number.parseFloat(style.paddingLeft) || 0,
     Number.parseFloat(style.paddingRight) || 0,
   );
+  if(inlineQuery.value){
+    const scale=interfaceZoom()*designScale.value;
+    const measured:Record<string,number>={};
+    for(const el of panel.querySelectorAll<HTMLElement>('[data-query-item]')){
+      const outer=(el.closest('.ant-form-item')||el) as HTMLElement;
+      const selector=outer.querySelector<HTMLElement>('.ant-select');
+      const placeholder=selector?.querySelector<HTMLElement>('.ant-select-selection-placeholder');
+      const frame=selector?.querySelector<HTMLElement>('.ant-select-selector');
+      if(placeholder && frame && (!selector?.style.width || selector.style.width==='100%') &&
+         (!outer.style.minWidth || outer.dataset.queryMeasuredMin==='true')){
+        const range=document.createRange();range.selectNodeContents(placeholder);
+        const native=getComputedStyle(frame);
+        const desired=range.getBoundingClientRect().width/interfaceZoom()+
+          parseFloat(native.paddingLeft)+parseFloat(native.paddingRight)+
+          parseFloat(native.borderLeftWidth)+parseFloat(native.borderRightWidth);
+        outer.style.minWidth=Math.ceil(desired)+'px';
+        outer.dataset.queryMeasuredMin='true';
+      }else if(!placeholder && outer.dataset.queryMeasuredMin==='true'){
+        outer.style.removeProperty('min-width');delete outer.dataset.queryMeasuredMin;
+      }
+      measured[el.dataset.queryItem!]=outer.getBoundingClientRect().width/scale;
+    }
+    if(JSON.stringify(measured)!==JSON.stringify(queryNativeWidths.value))queryNativeWidths.value=measured;
+  }
+  const controls=searchActionsRef.value;
+  if(controls && inlineQuery.value){
+    const toggle=controls.querySelector('.crud-query-toggle');
+    const total=controls.firstElementChild?.getBoundingClientRect().width??controls.getBoundingClientRect().width;
+    const toggleStyle=toggle?getComputedStyle(toggle):undefined;
+    const margins=(parseFloat(toggleStyle?.marginLeft||'0')+parseFloat(toggleStyle?.marginRight||'0'));
+    const extra=toggle?toggle.getBoundingClientRect().width+(margins+8*designScale.value)*interfaceZoom():0;
+    const width=(total-extra)/(interfaceZoom()*designScale.value);
+    if(toggle)queryDisclosureWidth.value=extra/(interfaceZoom()*designScale.value);
+    if(Math.abs(queryActionWidth.value-width)>.5)queryActionWidth.value=Math.max(0,width);
+  }
 }
 
 function getElementOuterHeight(element: Element | null) {
@@ -7073,6 +7089,7 @@ watch(
   { deep: true },
 );
 
+watch([inlineQuery,searchExpanded,showAdvancedSearchToggle],()=>{void nextTick(updateSearchPanelWidth)});
 watch(singleTextQueryAutoSearchEnabled, (enabled) => {
   if (!enabled) {
     clearSingleTextQueryAutoSearchTimer();
@@ -8929,15 +8946,33 @@ const drawerPanel = ref<InstanceType<typeof DetailDisplayPanel>>();
 const drawerButtons = computed(() => activeDetailSource.value
   ? displayedButtons(activeDetailSource.value, true)
   : []);
-const drawerLayout = computed(() => resolveDetailDrawerLayout({
-  fields: drawerPanel.value?.layoutFields ?? [],
-  actionCount: drawerButtons.value.length,
-  configuredMaxColumns: props.config.formMaxColumns,
-  configuredMaxWidth: detailMaxWidth.value,
-  rootSize: effectiveFontSize.value,
-  viewportWidth: viewportWidth.value,
-  viewportHeight: viewportHeight.value,
-}));
+let detailTextContext:CanvasRenderingContext2D|null|undefined;
+function measureDetailText(text:string){
+  if(detailTextContext===undefined){
+    try { detailTextContext=document.createElement('canvas').getContext('2d'); } catch { detailTextContext=null; }
+
+  }
+  // Canvas 采用当前 REM 字号测量，再还原设计像素供布局计算。
+  if(detailTextContext)detailTextContext.font=`0.875rem ${getComputedStyle(document.body).fontFamily}`;
+  return detailTextContext ? detailTextContext.measureText(text).width/designScale.value :
+    Array.from(text).reduce((n,ch)=>n+(ch.charCodeAt(0)>255?14:7),0);
+}
+const drawerLayout = computed(() => {
+  const same=drawerPanel.value?.sourceEntries===actionResultEntries.value;
+  const layout=detailDrawerData(actionResultEntries.value,actionResultHideEmptyValues.value,
+    same?drawerPanel.value?.collapsedGroups:{},same?drawerPanel.value?.expandedEntries:{});
+  return resolveDetailDrawerLayout({
+    ...layout,
+    actionCount:drawerButtons.value.length,
+    actionWidths:drawerButtons.value.map(button=>measureDetailText(String(button.label||''))+24),
+    configuredMaxColumns:props.config.formMaxColumns,
+    configuredMaxWidth:detailMaxWidth.value,
+    rootSize:effectiveFontSize.value,
+    viewportWidth:viewportWidth.value,
+    viewportHeight:viewportHeight.value,
+    measureText:measureDetailText,
+  });
+});
 const detailWidth = computed(() => {
   const configured = detailMaxWidth.value;
   return configured ? modalLength(`min(calc(100vw - 2rem), ${configured}px)`) : modalLength(DEFAULT_DETAIL_MODAL_WIDTH);
@@ -9074,6 +9109,7 @@ function detachPageWindowListeners() {
 }
 
 onMounted(async () => {
+  if(!props.embedded)tabbarStore.setPageKeepAlive(tabKey,displayEditorConfig.value.keepAlive,routeDefaultKeepAlive);
   attachPageWindowListeners();
   // 慢请求返回前就需要可用表体高度，不能等数据到达后才监听布局。
   if (typeof ResizeObserver !== 'undefined' && listSectionRef.value) {
@@ -9106,6 +9142,9 @@ onMounted(async () => {
     searchPanelResizeObserver = new ResizeObserver(updateSearchPanelWidth);
     searchPanelResizeObserver.observe(searchPanelRef.value);
     if(listSectionRef.value)searchPanelResizeObserver.observe(listSectionRef.value);
+    if(searchActionsRef.value)searchPanelResizeObserver.observe(searchActionsRef.value);
+    const dock=queryDock.value;
+    if(dock)searchPanelResizeObserver.observe(dock);
   }
 
   updateSearchPanelWidth();
@@ -10567,14 +10606,16 @@ watch(
         <Form class="vben-crud-search-form" :colon="false">
           <div class="grid gap-x-4 gap-y-4" :class="{'crud-inline-fields':inlineQuery}" :style="inlineQuery?undefined:searchGridStyle">
             <Form.Item
-              v-for="item in visibleSearchFieldItems"
+              v-for="item in renderedSearchFieldItems"
               :key="item.key"
-              :class="{ 'agent-field-focus': agentHighlight === 'query:' + item.key }"
+              :data-query-item="item.key"
+              :inert="inlineQuery && !visibleSearchFieldItems.includes(item)"
+              :aria-hidden="inlineQuery && !visibleSearchFieldItems.includes(item) || undefined"
+              :class="{ 'agent-field-focus': agentHighlight === 'query:' + item.key, 'crud-query-overflow':inlineQuery && !visibleSearchFieldItems.includes(item), 'crud-query-span-two':!inlineQuery && item.kind==='range' && searchColumnCount>1, 'crud-query-start-row':getSearchItemStyle(item)?.gridColumnStart===1 }"
               :label="getSearchFieldLabel(item)"
               role="group"
               :aria-label="searchFieldName(item)"
               class="mb-0 min-w-0"
-              :style="getSearchItemStyle(item)"
             >
               <div
                 v-if="item.kind === 'field' && hasSearchFieldSlot(item.field)"
@@ -10905,7 +10946,7 @@ watch(
                 "
               />
             </Form.Item>
-            <div class="vben-crud-search-actions min-w-0">
+            <div ref="searchActionsRef" class="vben-crud-search-actions min-w-0">
               <div class="flex flex-wrap items-center justify-end gap-2">
                 <Button
                   v-if="
@@ -11725,7 +11766,7 @@ watch(
         wizardActive && wizardStep < wizardSteps.length - 1 ? '下一步' : '保存'
       "
       :style="[modalStyle, modalGradientVariables]"
-      :wrap-class-name="['crud-content-shell', formModalWrapClass].filter(Boolean).join(' ')"
+      :wrap-class-name="['crud-content-shell', 'crud-form-content-shell', formModalWrapClass].filter(Boolean).join(' ')"
       :width="modalWidth"
       destroy-on-close
       @cancel="requestFormClose"
@@ -11810,11 +11851,8 @@ watch(
           autocomplete="off"
           :style="formContainerStyle"
         >
-          <div v-if="wizardActive" class="mb-4">
-            <div class="text-base font-semibold">
-              {{ wizardSteps[wizardStep]?.title }}
-            </div>
-            <span>{{ wizardStep + 1 }} / {{ wizardSteps.length }}</span>
+          <div v-if="wizardActive" class="mb-3 text-xs text-muted-foreground" aria-live="polite">
+            {{ wizardStep + 1 }} / {{ wizardSteps.length }}
           </div>
           <div
             ref="formFieldsContainer"
@@ -12739,6 +12777,7 @@ html .ant-modal-wrap.crud-content-shell .ant-modal-content {
   max-height:var(--crud-shell-height);
   box-sizing:border-box;
 }
+html .ant-modal-wrap.crud-form-content-shell .ant-modal-body {padding-block-start:1rem}
 .crud-content-shell .ant-modal-header,
 .crud-content-shell .ant-modal-footer { flex:none; }
 html .ant-modal-wrap.crud-content-shell .ant-modal-body { flex:1 1 auto; min-height:0; max-height:none !important; overscroll-behavior:contain; }
@@ -13106,12 +13145,15 @@ html .ant-modal-wrap.crud-content-shell .ant-modal-body { flex:1 1 auto; min-hei
   margin-inline-end: 0;
 }
 
+.vben-crud-search-form :deep(.crud-query-span-two) {grid-column:span 2}
+.vben-crud-search-form :deep(.crud-query-start-row) {grid-column-start:1}
 .vben-crud-search-actions {
   display: flex;
   grid-column: -2 / -1;
-  align-items: flex-start;
+  align-self: end;
+  align-items: center;
   justify-content: flex-end;
-  min-height: 2rem;
+  min-height: 2.25rem;
 }
 
 .vben-crud-search-form :deep([data-query-all]:not(.ant-select-disabled) .ant-select-selection-placeholder),
@@ -13285,9 +13327,11 @@ html .ant-modal-wrap.crud-content-shell .ant-modal-body { flex:1 1 auto; min-hei
 }
 
 .crud-query-dock {flex:1 1 20rem;min-width:0}
-.crud-inline-fields {display:flex;flex-wrap:wrap;align-items:center;gap:.625rem}
-.crud-inline-fields > :deep(.ant-form-item){flex:1 1 10rem;max-width:18rem;margin-bottom:0}
-.crud-inline-fields .vben-crud-search-actions{margin-inline-start:0}
+.crud-inline-fields {position:relative;display:flex;flex-wrap:nowrap;align-items:center;gap:.625rem}
+.crud-inline-fields > :deep(.ant-form-item){flex:0 0 auto;width:max-content;max-width:100%;margin-bottom:0}
+.crud-inline-fields .vben-crud-search-actions{margin-inline-start:auto;flex:none}
+.crud-inline-fields > :deep(.crud-query-overflow){position:absolute;visibility:hidden;pointer-events:none;inset:0 auto auto 0;max-width:none}
+
 .vben-crud-column-setting-row {
   touch-action:none;
   user-select:none;

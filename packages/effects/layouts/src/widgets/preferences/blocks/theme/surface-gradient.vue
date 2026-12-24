@@ -8,6 +8,7 @@ import { computed } from 'vue';
 import { TinyColor } from '@vben/runtime/utils';
 import {
   gradientImage,
+  surfaceGradientValue,
   preferences,
   updatePreferences,
 } from '@vben-core/foundation/preferences';
@@ -23,22 +24,27 @@ const props = defineProps<{
 const value = computed<SurfaceGradient>(() => {
   const color = new TinyColor(props.color);
   const start = color.isValid ? color.toHexString() : '#ffffff';
+  const raw=surfaceGradientValue(preferences,props.target);
+  const navigation=preferences.navigation;
+  const saved=preferences.theme.surfaceGradients?.[props.target];
   return {
-    enabled: false,
-    angle: 120,
-    start,
-    end: new TinyColor(start)
-      .mix(preferences.theme.colorPrimary || '#5366ce', 22)
-      .toHexString(),
-    transparency: 0,
-    ...preferences.theme.surfaceGradients?.[props.target],
+    ...raw,
+    start:saved?.start??start,
+    end:saved?.end??new TinyColor(start).mix(preferences.theme.colorPrimary || '#5366ce',22).toHexString(),
+    ...(raw.palette==='navigation'?{
+      start:navigation.gradientStartColorEnabled?navigation.gradientStartColor:start,
+      end:navigation.gradientEndColor || '#fff4f5',
+      middle:navigation.gradientTransitionColorEnabled?navigation.gradientTransitionColor:undefined,
+    }:{}),
   };
 });
 
 function change(patch: Partial<SurfaceGradient>) {
   updatePreferences({
     theme: {
-      surfaceGradients: { [props.target]: { ...value.value, ...patch } },
+      surfaceGradients: { [props.target]: Object.keys(patch).every(key=>key==='enabled')
+        ? {...surfaceGradientValue(preferences,props.target),...patch}
+        : {...value.value,...patch,palette:'custom'} },
     },
   });
 }
@@ -51,13 +57,13 @@ function change(patch: Partial<SurfaceGradient>) {
       <span class="opacity-70">渐变</span>
       <Switch
         :aria-label="label + '渐变'"
-        :disabled="disabled"
-        :model-value="!disabled && value.enabled"
+        :disabled="disabled || !preferences.navigation.gradientEnabled"
+        :model-value="!disabled && preferences.navigation.gradientEnabled && value.enabled"
         @update:model-value="change({ enabled: $event })"
       />
     </div>
     <div
-      v-if="!disabled && value.enabled"
+      v-if="!disabled && preferences.navigation.gradientEnabled && value.enabled"
       class="col-span-2 grid gap-2 rounded-md border p-3 text-xs"
     >
       <div class="flex items-center gap-2">
@@ -78,7 +84,7 @@ function change(patch: Partial<SurfaceGradient>) {
         </label>
         <span
           class="h-6 flex-1 rounded border"
-          :style="{ backgroundImage: gradientImage(value) }"
+          :style="{ backgroundImage: gradientImage({...value,palette:'custom'}) }"
         ></span>
       </div>
       <label

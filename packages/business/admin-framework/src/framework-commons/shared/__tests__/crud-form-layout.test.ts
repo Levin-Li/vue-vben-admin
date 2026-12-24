@@ -282,7 +282,7 @@ describe('crud form layout', () => {
     expect(getWizardNavigationWidth(false, 1440)).toBe(0);
   });
 
-  it('allows four form columns on desktop-width modals', () => {
+  it('caps form columns at three on desktop-width modals', () => {
     expect(
       resolveFormColumnCount({
         fields: Array.from({ length: 24 }, (_, index) =>
@@ -292,7 +292,7 @@ describe('crud form layout', () => {
         viewportHeight: 900,
         viewportWidth: 1440,
       }),
-    ).toBe(4);
+    ).toBe(3);
   });
 
   it('falls back through the recommended width tiers when the modal is too narrow', () => {
@@ -325,7 +325,7 @@ describe('crud form layout', () => {
         viewportHeight: 900,
         viewportWidth: 1440,
       }),
-    ).toBe(4);
+    ).toBe(3);
   });
 
   it('keeps a nine-field form single-column on a narrow viewport', () => {
@@ -524,30 +524,36 @@ describe('crud form layout', () => {
   });
 });
 
-describe('详情抽屉的自适应布局', () => {
-  function layout(count: number, actions: number, overrides = {}) {
+
+describe('detail drawer width and height planning',()=>{
+  function layout(count:number, overrides:Record<string,unknown>={}){
     return resolveDetailDrawerLayout({
-      fields: Array.from({ length: count }, (_, i) => ({ key: String(i), label: '名称' })),
-      actionCount: actions,
-      viewportWidth: 1800, viewportHeight: 1080, rootSize: 16,
+      fields:Array.from({length:count},(_,i)=>({key:String(i),label:'Name'})),
+      actionCount:0,viewportWidth:1800,viewportHeight:1080,rootSize:16,
       ...overrides,
     });
   }
-
-  it.each([
-    [0, 0, 1, '35rem'], [5, 6, 1, '35rem'], [5, 8, 2, '60rem'],
-    [8, 5, 2, '60rem'], [10, 10, 2, '60rem'], [11, 1, 3, '70rem'],
-    [1, 19, 4, '80rem'], [31, 1, 4, '80rem'],
-  ] as const)('字段 %i、按钮 %i 按较大数量定档', (fields, actions, columns, width) => {
-    expect(layout(fields, actions)).toEqual({ columns, width });
+  it('prefers one column, increases only for height pressure, never exceeds three',()=>{
+    expect(layout(14)).toEqual({columns:1,width:'35rem'});
+    expect(layout(18)).toEqual({columns:2,width:'60rem'});
+    expect(layout(40)).toEqual({columns:3,width:'67.5rem'});
+    expect(layout(100)).toEqual({columns:3,width:'67.5rem'});
+    expect(layout(20,{viewportHeight:1440}).columns).toBe(1);
   });
-
-  it('受页面配置、可用宽度、根字号和响应式列数约束', () => {
-    expect(layout(2, 19, { configuredMaxWidth: 1024 })).toEqual({ columns: 2, width: '60rem' });
-    expect(layout(2, 19, { configuredMaxWidth: 480 })).toEqual({ columns: 1, width: '30rem' });
-    expect(layout(19, 1, { viewportWidth: 400 })).toEqual({ columns: 1, width: '20rem' });
-    expect(layout(19, 1, { rootSize: 20 })).toEqual({ columns: 3, width: '70rem' });
-    expect(layout(5, 12, { configuredMaxColumns: 1 })).toEqual({ columns: 1, width: '35rem' });
-    expect(layout(2, 31, { viewportWidth: 2000, configuredMaxWidth: 1520 })).toEqual({ columns: 5, width: '92.5rem' });
+  it('keeps width between 25% and 60% of the viewport',()=>{
+    expect(layout(5,{viewportWidth:400})).toEqual({columns:1,width:'15rem'});
+    expect(layout(5,{viewportWidth:3000})).toEqual({columns:1,width:'46.875rem'});
+    expect(layout(100,{configuredMaxWidth:480})).toEqual({columns:2,width:'30rem'});
+    expect(layout(100,{configuredMaxColumns:5}).columns).toBe(3);
+  });
+  it('accounts for real text, images and action footer without changing edit layout',()=>{
+    const fields=Array.from({length:10},(_,i)=>({key:String(i),label:'Image',type:'image' as const}));
+    const content=Object.fromEntries(fields.map(field=>[field.key,{text:'',imageCount:1}]));
+    expect(layout(10).columns).toBe(1);
+    expect(layout(10,{fields,content}).columns).toBe(2);
+    const textFields=Array.from({length:4},(_,i)=>({key:String(i),label:'Description',fullRow:true}));
+    const long=Object.fromEntries(textFields.map(field=>[field.key,{text:'x'.repeat(800),expanded:true}]));
+    expect(layout(4,{fields:textFields,content:long}).columns).toBe(2);
+    expect(layout(100,{configuredMaxColumns:1}).columns).toBe(1);
   });
 });

@@ -3442,7 +3442,7 @@ it('详情定档仅计算当前记录可见且已授权的底部操作，排除�
     expect(vm.drawerLayout.width).toBe('35rem');
     vm.dataSource = [{ ...record, extra: true }];
     expect(vm.drawerButtons).toHaveLength(7);
-    expect(vm.drawerLayout.width).toBe('60rem');
+    expect(vm.drawerLayout.width).toBe('35rem');
     vm.dataSource = [];
     expect(vm.drawerButtons).toHaveLength(0);
     expect(vm.drawerLayout.width).toBe('35rem');

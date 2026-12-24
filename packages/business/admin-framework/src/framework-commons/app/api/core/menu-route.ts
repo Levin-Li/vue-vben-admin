@@ -338,7 +338,7 @@ function convertLeafRoute(
         hideInMenu:
           item.hidden === true ||
           (mapping.hideInMenu === true && normalizedPath === mapping.path),
-        ...(mapping.keepAlive ? { keepAlive: true } : {}),
+        ...(typeof mapping.keepAlive === 'boolean' ? { keepAlive: mapping.keepAlive } : {}),
         menuActionType: actionType,
         menuPageType: pageType,
         order: item.orderCode,

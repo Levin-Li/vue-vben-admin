@@ -42,7 +42,7 @@ describe('首次填写模式兼容', () => {
     ).toBe('wizard');
   });
 
-  it('新增默认优先简要，再快捷；编辑不自动快捷', () => {
+  it('新增编辑默认优先快捷，保留分步布局及简要回退', () => {
     const base = {
       view: 'create' as const,
       brief: false,
@@ -55,13 +55,13 @@ describe('首次填写模式兼容', () => {
     });
     expect(
       resolveCrudFormMode(undefined, { ...base, view: 'edit' }),
-    ).toMatchObject({ layout: 'normal', compact: undefined });
+    ).toMatchObject({ layout: 'normal', compact: 'quick' });
     expect(
       resolveCrudFormMode(undefined, { ...base, wizard: true }),
     ).toMatchObject({ layout: 'wizard', compact: 'quick' });
     expect(
       resolveCrudFormMode(undefined, { ...base, brief: true, wizard: true }),
-    ).toMatchObject({ layout: 'wizard', compact: 'brief' });
+    ).toMatchObject({ layout: 'wizard', compact: 'quick' });
   });
 
   it('显式向导不足三组直接回普通；旧关闭仍保留已有简要默认', () => {

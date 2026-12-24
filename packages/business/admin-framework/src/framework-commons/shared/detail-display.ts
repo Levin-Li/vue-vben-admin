@@ -363,3 +363,80 @@ export function buildDetailDisplayEntries(
         }) satisfies DetailDisplayEntry,
     );
 }
+
+export function isLargeDetailDisplayField(
+  field: CrudFieldConfig | undefined,
+  value: unknown,
+) {
+  if (!field) return !!value && typeof value === 'object';
+  return !!(
+    field.fullRow ||
+    field.span === -1 ||
+    [
+      'textarea',
+      'string-array',
+      'tags',
+      'code',
+      'css',
+      'html',
+      'json',
+      'qrcode',
+    ].includes(field.type || '')
+  );
+}
+export function detailDrawerData(
+  entries: DetailDisplayEntry[],
+  hideEmpty: boolean,
+  collapsed: Record<string, boolean> = {},
+  expanded: Record<string, boolean> = {},
+) {
+  const groups = new Map<string, DetailDisplayEntry[]>();
+  for (const entry of entries) {
+    if (hideEmpty && isEmptyDetailValue(entry.value, entry.field)) continue;
+    const group = entry.field?.displayGroup;
+    const key = group?.key || '__ungrouped';
+    const list = groups.get(key) || [];
+    list.push(entry);
+    groups.set(key, list);
+  }
+  const fields: CrudFieldConfig[] = [];
+  const content = Object.create(null) as Record<
+    string,
+    import('./detail-drawer-layout').DetailLayoutContent
+  >;
+  let sectionOverhead = 0,
+    groupIndex = 0;
+  for (const items of groups.values()) {
+    const group = items[0]?.field?.displayGroup;
+    sectionOverhead += (group?.title ? 24 : 0) + (groupIndex++ ? 24 : 0);
+    if (
+      collapsed[group?.key || '__ungrouped'] ??
+      group?.defaultExpanded === false
+    )
+      continue;
+    items.forEach((entry, index) => {
+      fields.push({
+        ...entry.field,
+        key: entry.key,
+        label: entry.label,
+        fullRow: isLargeDetailDisplayField(entry.field, entry.value),
+        layoutNewRow: index === 0 || entry.field?.layoutNewRow,
+      });
+      content[entry.key] = {
+        text:
+          entry.kind === 'json'
+            ? formatDetailJsonText(entry.value)
+            : formatDetailDisplayValue(entry),
+        imageCount:
+          entry.field?.type === 'image' &&
+          !isEmptyDetailValue(entry.value, entry.field)
+            ? Array.isArray(entry.value)
+              ? entry.value.length
+              : 1
+            : 0,
+        expanded: expanded[entry.key],
+      };
+    });
+  }
+  return { fields, content, sectionOverhead };
+}

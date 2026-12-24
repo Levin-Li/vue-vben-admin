@@ -1,3 +1,4 @@
+import { synchronizeSurfaceGradients } from './surface-gradients';
 import type { DeepPartial } from '@vben-core/foundation/typings';
 
 import type { InitialOptions, Preferences } from './types';
@@ -103,7 +104,7 @@ class PreferenceManager {
     // 老缓存一次性应用新的主题布局，之后保留用户的再次调整。
     if (
       cachedPreferences.theme &&
-      cachedPreferences.theme.layoutStandardVersion !== 7
+      cachedPreferences.theme.layoutStandardVersion !== 9
     ) {
       mergedPreference.theme.layoutStandardVersion =
         cachedPreferences.theme.layoutStandardVersion;
@@ -148,7 +149,7 @@ class PreferenceManager {
     const migrateLayout =
       completePreferences &&
       updates.app?.accessMode !== undefined &&
-      updates.theme?.layoutStandardVersion !== 7;
+      updates.theme?.layoutStandardVersion !== 9;
     if (completePreferences) {
       updates = migrateSystemThemePreferences(
         migrateSidebarPreferences(updates),
@@ -179,6 +180,7 @@ class PreferenceManager {
       mergedState = migrateThemeLayoutStandard(mergedState);
     }
     if (completePreferences) upgradeJadePreferences(mergedState);
+    synchronizeSurfaceGradients(mergedState, completePreferences ? {} : updates);
     mergedState.theme.antBodyMin = normalizeAntBodyMin(mergedState.theme.antBodyMin);
     const { theme } = mergedState;
     theme.remGrowthPercent = normalizeRemGrowth(theme.remGrowthPercent);
@@ -208,13 +210,14 @@ class PreferenceManager {
    * @param updates - 更新的偏好设置
    */
   private handleUpdates(updates: DeepPartial<Preferences>) {
-    const { theme, app, footer, sidebar, navigation } = updates;
+    const { theme, app, footer, sidebar, navigation, tabbar } = updates;
 
     if (
       (theme &&
         (Object.keys(theme).length > 0 || Reflect.has(theme, 'fontSize'))) ||
       (sidebar && Reflect.has(sidebar, 'animationDuration')) ||
-      (navigation && Reflect.has(navigation, 'visualStyle')) ||
+      (navigation && Object.keys(navigation).some(key=>key==='visualStyle'||key.startsWith('gradient'))) ||
+      (tabbar && ['backgroundColor','backgroundColorCustom','backgroundTransparency'].some(key=>Reflect.has(tabbar,key))) ||
       (footer && Object.keys(footer).length > 0)
     ) {
       updateCSSVariables(this.state);
