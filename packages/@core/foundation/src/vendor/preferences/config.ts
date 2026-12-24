@@ -201,7 +201,7 @@ const defaultPreferences: Preferences = {
     wheelable: true,
   },
   theme: {
-    layoutStandardVersion: 7,
+    layoutStandardVersion: 8,
     systemPreset: 'default',
     surfaceGradients: {},
     systemSnapshots: {},

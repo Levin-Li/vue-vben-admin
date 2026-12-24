@@ -300,6 +300,7 @@ export function createSystemThemePreset(
   }
   // 所有系统主题共享侧栏默认宽度，其他样式仍由各主题独立决定。
   snapshot.sidebar.width = 260;
+  snapshot.theme.baseBackgroundColorCustom = false;
   return snapshot;
 }
 
@@ -308,7 +309,7 @@ export function migrateThemeLayoutStandard(
   preferences: Preferences,
 ): Preferences {
   const version = preferences.theme.layoutStandardVersion ?? 0;
-  if (version >= 7) return preferences;
+  if (version >= 8) return preferences;
   const standard = createSystemThemePreset(preferences, 'default');
   const geometryKeys = [
     'marginTop',
@@ -358,7 +359,7 @@ export function migrateThemeLayoutStandard(
     }
     if (!classic && version < 4) result.tabbar.marginTop = 0;
     if (version < 5) result.sidebar.width = 260;
-    if (classic) {
+    if (classic && version < 7) {
       // 版本 6 已允许用户把右间距手动调回零。
       const previousGap = version < 6 ? 0 : 4;
       if (result.sidebar.marginRight === previousGap) {
@@ -367,6 +368,11 @@ export function migrateThemeLayoutStandard(
       if (result.app.contentMarginTop === 0) {
         result.app.contentMarginTop = standard.app.contentMarginTop;
       }
+    }
+    result.theme.baseBackgroundColorCustom = false;
+    result.theme.contentBackgroundColorCustom = false;
+    if (result.theme.surfaceGradients?.contentBackground) {
+      result.theme.surfaceGradients.contentBackground.enabled = false;
     }
     return result;
   };
@@ -388,7 +394,7 @@ export function migrateThemeLayoutStandard(
       ...globalSizes(preferences.theme),
       systemPreset: preferences.theme.systemPreset,
       systemSnapshots: snapshots,
-      layoutStandardVersion: 7,
+      layoutStandardVersion: 8,
     },
   };
 }

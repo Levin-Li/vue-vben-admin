@@ -213,7 +213,7 @@ describe('系统主题配置', () => {
     expect(
       buildSystemThemeUpdate(result, defaultPreferences, 'classic')?.theme
         .layoutStandardVersion,
-    ).toBe(7);
+    ).toBe(8);
   });
   it('只更新旧版非经典主题的标签栏上边距', () => {
     const old = structuredClone(defaultPreferences);
@@ -502,4 +502,75 @@ it('所有新预设默认内容透明，不继承自定义底色或内容渐变�
   }
   expect(initial.theme.contentBackgroundColorCustom).toBe(true);
   expect(initial.theme.surfaceGradients.contentBackground.enabled).toBe(true);
+});
+
+it('升级时关闭当前及各主题背景自定义，保留基础颜色、布局及后续主动设置', () => {
+  const initial = structuredClone(defaultPreferences);
+  initial.theme.layoutStandardVersion = 7;
+  initial.theme.systemPreset = 'classic';
+  initial.sidebar.marginRight = 0;
+  initial.app.contentMarginTop = 0;
+  initial.theme.baseBackgroundColor = '#123456';
+  initial.theme.baseBackgroundTransparency = 27;
+  initial.theme.baseBackgroundColorCustom = true;
+  initial.theme.contentBackgroundColorCustom = true;
+  initial.theme.surfaceGradients = {
+    contentBackground: {
+      enabled: true,
+      start: '#111111',
+      end: '#222222',
+      angle: 90,
+      transparency: 0,
+    },
+  };
+  initial.theme.systemSnapshots = {};
+  const themes = [
+    'default',
+    'classic',
+    'cloud-blue',
+    'sunny-orange',
+    'glacier-blue',
+    'apricot-orange',
+    'clear-blue',
+    'morning-orange',
+    'galaxy-glass',
+    'galaxy-aurora',
+    'galaxy-soft',
+  ] as const;
+  for (const name of themes) {
+    const snapshot = createSystemThemePreset(initial, name);
+    snapshot.theme.baseBackgroundColor = '#345678';
+    snapshot.theme.baseBackgroundColorCustom = true;
+    snapshot.theme.contentBackgroundColorCustom = true;
+    snapshot.theme.surfaceGradients = structuredClone(
+      initial.theme.surfaceGradients,
+    );
+    initial.theme.systemSnapshots[name] = snapshot;
+  }
+  const migrated = migrateThemeLayoutStandard(initial);
+  expect(migrated.theme).toMatchObject({
+    layoutStandardVersion: 8,
+    baseBackgroundColor: '#123456',
+    baseBackgroundTransparency: 27,
+    baseBackgroundColorCustom: false,
+    contentBackgroundColorCustom: false,
+  });
+  expect(migrated.app.contentMarginTop).toBe(0);
+  expect(migrated.sidebar.marginRight).toBe(0);
+  for (const name of themes) {
+    expect(migrated.theme.systemSnapshots[name]?.theme).toMatchObject({
+      baseBackgroundColor: '#345678',
+      baseBackgroundColorCustom: false,
+      contentBackgroundColorCustom: false,
+    });
+    expect(
+      migrated.theme.systemSnapshots[name]?.theme.surfaceGradients
+        ?.contentBackground?.enabled,
+    ).toBe(false);
+  }
+  expect(initial.theme.baseBackgroundColorCustom).toBe(true);
+  migrated.theme.baseBackgroundColorCustom = true;
+  expect(
+    migrateThemeLayoutStandard(migrated).theme.baseBackgroundColorCustom,
+  ).toBe(true);
 });
