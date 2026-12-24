@@ -3,6 +3,7 @@ import type { ReportDataset, ReportManagementInfo, ReportPageDesign, ReportSourc
 import type { ReportRuntimePage, ReportRuntimeQuery } from '../report-view/report-runtime';
 import { hasInvalidLocalExternalRelations, isExternalReportDataSource } from '../report-center/report-source-kind';
 
+import { releaseDesign, waitForRelease } from './release';
 import { computed, onActivated, onBeforeUnmount, onMounted, onDeactivated, ref, watch } from 'vue';
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router';
 import { Page } from '@vben/common-ui';
@@ -213,31 +214,31 @@ let previewGeneration = 0;
 let inactive = false;
 let lease: { reportId: string; id: string; tenantId?: string } | undefined;
 let timer: ReturnType<typeof setInterval> | undefined;
-let releasePending: Promise<void> = Promise.resolve();
 let loadedContext = '';
 let loadedReportId = '';
 let unresolvedSave = false;
 
 // 同一编辑页面只持有自己的租约；关闭和身份切换均尝试释放。
+function releaseOwned(reportId: string, id: string) {
+  return releaseDesign(reportId, () => service.releaseEditLease(reportId, id),
+    () => message.warning('未确认设计锁已释放。如暂时无法编辑，请稍后重新打开。'));
+}
 function releaseLease() {
   if (timer) clearInterval(timer);
   timer = undefined;
   const held = lease;
   lease = undefined;
-  if (held) {
-    let deadline: ReturnType<typeof setTimeout> | undefined;
-    const timeout = new Promise<void>((resolve) => { deadline = setTimeout(resolve, 3000); });
-    const release = service.releaseEditLease(held.reportId, held.id).then(() => {}).catch(() => {});
-    releasePending = Promise.race([release, timeout]).finally(() => { if (deadline) clearTimeout(deadline); });
-  }
-  return releasePending;
+  if (held) void releaseOwned(held.reportId, held.id);
+  return waitForRelease(reportId.value);
 }
 
 async function acquireLease(id: string, serial: number) {
+  await waitForRelease(id);
+  if (serial !== generation || inactive) return false;
   const targetTenant = tenantId.value || undefined;
   const leaseId = await (targetTenant ? service.acquireEditLease(id, targetTenant) : service.acquireEditLease(id));
   if (serial !== generation || inactive) {
-    void service.releaseEditLease(id, leaseId).catch(() => {});
+    void releaseOwned(id, leaseId);
     return false;
   }
   lease = { reportId: id, id: leaseId, tenantId: targetTenant };
@@ -499,19 +500,42 @@ onBeforeRouteLeave(confirmLeave);
 onBeforeRouteUpdate((to, from) => to.query.reportId === from.query.reportId && to.query.tenantId === from.query.tenantId ? true : confirmLeave());
 watch(()=>canChangeHistory.value ? JSON.stringify(design.value) : undefined,snapshot=>{if(snapshot) remember(snapshot);},{flush:'post'});
 watch([reportId, context], () => { if (!inactive) void load(); }, { immediate: true, flush: 'sync' });
-onDeactivated(() => {
+function suspendDesigner() {
+  if (inactive) return;
   inactive = true; generation += 1;
   closeShare();
   if (saving.value) unresolvedSave = true;
   saving.value = false; releaseLease(); closePreview();
   if (current.value) { readonly.value = true; blocked.value = true; }
-});
-onActivated(() => {
+}
+function resumeDesigner() {
   if (!inactive) return;
   inactive = false;
   // 有未保存内容时保留画布；身份或范围变化时先清除旧上下文并重新授权。
   if (!current.value || loadedContext !== context.value || loadedReportId !== reportId.value
       || (!unresolvedSave && JSON.stringify(design.value) === savedSnapshot.value)) void load();
+}
+onDeactivated(suspendDesigner);
+onActivated(resumeDesigner);
+// pagehide 发生在确认离开之后。仅恢复被该事件停用的页面，不唤醒缓存中的其他标签。
+let suspendedByBrowser = false;
+function hideDesigner() {
+  if (inactive) return;
+  suspendedByBrowser = true;
+  suspendDesigner();
+}
+function restoreDesigner() {
+  if (!suspendedByBrowser) return;
+  suspendedByBrowser = false;
+  resumeDesigner();
+}
+onMounted(() => {
+  window.addEventListener('pagehide', hideDesigner);
+  window.addEventListener('pageshow', restoreDesigner);
+});
+onBeforeUnmount(() => {
+  window.removeEventListener('pagehide', hideDesigner);
+  window.removeEventListener('pageshow', restoreDesigner);
 });
 onBeforeUnmount(() => { unregisterViewBlocker(); inactive = true; generation += 1; closeShare(); releaseLease(); closePreview(); });
 </script>

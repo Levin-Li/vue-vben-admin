@@ -71,8 +71,12 @@ describe('通用 CRUD 字段与操作边界', () => {
     ])
       expect(publicField({ key, label: key })).toBe(false);
     expect(summary({ key: 'id', label: '主键' }, 123)).toBeUndefined();
+    expect(summary({ key: 'description', label: '介绍' }, '普通说明')).toBe(
+      '普通说明',
+    );
+    expect(summary({ key: 'regionLabel', label: '地区' }, '华南')).toBe('华南');
     expect(
-      summary({ key: 'description', label: '介绍' }, '不外发'),
+      summary({ key: 'description', label: '介绍' }, '临时密码'),
     ).toBeUndefined();
     for (const name of [
       'Role',

@@ -68,6 +68,20 @@ describe('独立报表设计页面', () => {
     state.sharedCopy.mockResolvedValue('shared-id'); state.sharedList.mockResolvedValue({ items: [], totals: 0 });
   });
 
+  it('浏览器离开只释放当前锁一次，返回缓存页重新获取', async () => {
+    const wrapper = mount(Designer, {global:{stubs}});
+    try {
+      await flushPromises();
+      window.dispatchEvent(new Event('pagehide'));
+      window.dispatchEvent(new Event('pagehide'));
+      await flushPromises();
+      expect(state.releaseEditLease).toHaveBeenCalledTimes(1);
+      expect(state.releaseEditLease).toHaveBeenCalledWith('report-1','lease-1');
+      window.dispatchEvent(new Event('pageshow'));
+      await flushPromises();
+      expect(state.acquireEditLease).toHaveBeenCalledTimes(2);
+    } finally { wrapper.unmount(); }
+  });
   it('当前设计独立预览，撤销和重做不调用保存', async () => {
     state.capabilities.mockResolvedValue({writeEnabled:true,savedPreviewEnabled:true});
     state.workingPage.mockResolvedValue({ title:'未保存的预览',components:[] });

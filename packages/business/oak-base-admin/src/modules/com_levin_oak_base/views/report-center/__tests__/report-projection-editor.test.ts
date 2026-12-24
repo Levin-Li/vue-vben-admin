@@ -113,5 +113,8 @@ it('交叉表配置随行列移动同步展示顺序，可切回普通表格',as
   expect(component.selectedFields).toEqual(['amount','group','total']);
   await wrapper.find('input[type=checkbox]').setValue(false);
   expect(component.pivot).toBeUndefined();
-  expect(wrapper.text()).toContain('展示字段');
+  expect(wrapper.text()).toContain('表格显示列');
+  expect(wrapper.text()).toContain('分组维度');
+  expect(wrapper.find('select[aria-label="添加树表层级"]').exists()).toBe(false);
+  expect(wrapper.find('[aria-label="搜索图表字段"]').exists()).toBe(false);
 });

@@ -2,7 +2,7 @@ import { showPageStep } from './virtual-cursor';
 import type { PageWrite } from './crud/approval';
 import type { AgentSkill } from './skills';
 import { nextTick, shallowReactive } from 'vue';
-import { validateAgentSkillArguments } from './skills';
+import { AgentPlanError, validateAgentSkillArguments } from './skills';
 
 interface Menu {
   path: string;
@@ -123,15 +123,14 @@ export function pageTitle(nav?: Navigation) {
 }
 
 const intents = {
-  search:
-    /页面|菜单|功能|查找|搜索|打开|进入|查询|统计|多少|导出|新增|修改|编辑|删除|查看/,
-  open: /打开|进入|切换|跳转|转到|统计|多少|导出|新建|创建|添加|前往|查询|查找|查看|筛选|新增|编辑|删除|修改|查一下|帮我查/,
+  // 标准只读操作依据当前授权菜单、活动页和表单状态，不要求用户使用指定动词。
+  search: /[\s\S]/,
+  open: /[\s\S]/,
   export: /导出/,
-  describe:
-    /统计|多少|导出|创建|新建|说明|介绍|页面|功能|字段|表单|条件|能做|查询|查看|新增|编辑|填写|修改|筛选/,
-  read: /多少|总数|查看|读取|列表|统计|分析|查询|显示|选中|详情|总结|修改|编辑|改名/,
+  describe: /[\s\S]/,
+  read: /[\s\S]/,
   refresh: /刷新|重新加载/,
-  query: /统计|多少|总数|查询|查找|搜|筛选|查一下|帮我查|过滤/,
+  query: /[\s\S]/,
   set: /条件|填入|筛选|设置/,
   reset: /重置|清空查询/,
   nextPage: /下一页|翻页/,
@@ -270,11 +269,28 @@ export function pageTools(
   request: string,
   mode: 'fast' | 'human' = 'fast',
   navigationOnly = false,
+  previous: string[] = [],
 ) {
   const nav = navigate();
   if (!nav) return;
   const entries = directory(nav, true);
   if (!entries.size) return;
+  // 只复用连续用户补充中的菜单目标。历史文本不参与写入、控件或表单授权。
+  let goal = request;
+  for (const text of previous) {
+    if (
+      menuMatches(nav, goal).length ||
+      !/^(按|改成按|改为按|再加|加上|只看|最近|昨天|今天|上周|本月|继续|分组|维度|时间范围)/.test(
+        goal.trim(),
+      ) ||
+      /取消|停止|不要|别再|删除|保存|提交|授权|不要再|禁止|不查|不允许/.test(
+        text + goal,
+      )
+    )
+      break;
+    goal = text;
+  }
+  const targetText = goal;
   let path = nav.path;
   let page = current(path);
   let revision = page?.revision?.();
@@ -343,7 +359,7 @@ export function pageTools(
       const action = args.action as keyof typeof intents;
       const now = navigate();
       if (!now || now.path !== path || !intents[action].test(request))
-        throw new Error('请明确指定页面和操作');
+        throw new AgentPlanError('请明确指定页面和操作');
       const live = directory(now, true);
       const target = String(args.target || '');
       if (action === 'search')
@@ -355,10 +371,10 @@ export function pageTools(
             .slice(0, 100),
         };
       if (action === 'open') {
-        const candidates = menuMatches(now, request);
+        const candidates = menuMatches(now, targetText);
         const selected = candidates[0];
         if (!selected || candidates.length !== 1 || selected.title !== target)
-          throw new Error('请明确指定唯一的授权菜单');
+          throw new AgentPlanError('请明确指定唯一的授权菜单');
         const dest = selected.path;
         if (path !== dest) {
           if (
@@ -367,12 +383,12 @@ export function pageTools(
               /^(create|edit|export)$/,
             )
           )
-            throw new Error('请先处理未关闭的表单');
+            throw new AgentPlanError('请先处理未关闭的表单');
           if (mode === 'human') await showPageStep(target);
           const verify = now.captureSessionGuard?.();
           await verify?.();
           const fresh = navigate();
-          const rechecked = fresh && menuMatches(fresh, request);
+          const rechecked = fresh && menuMatches(fresh, targetText);
           if (
             !fresh ||
             fresh.path !== path ||
@@ -380,7 +396,7 @@ export function pageTools(
             rechecked?.length !== 1 ||
             rechecked[0]?.path !== dest
           )
-            throw new Error('菜单授权已变化');
+            throw new AgentPlanError('菜单授权已变化');
           await now.open(dest);
           await verify?.();
         }
@@ -393,7 +409,7 @@ export function pageTools(
             active.path !== path ||
             !directory(active, true).has(path)
           )
-            throw new Error('页面已切换或授权已失效');
+            throw new AgentPlanError('页面已切换或授权已失效');
           page = current(path);
           if (page && page.ready?.() !== false) break;
           if (
@@ -402,7 +418,7 @@ export function pageTools(
             viewTitle(active) === target
           ) {
             const guard = captureView(navigate);
-            if (!guard) throw new Error('授权页面已变化');
+            if (!guard) throw new AgentPlanError('授权页面已变化');
             await guard();
             return {
               count: 1,
@@ -414,19 +430,20 @@ export function pageTools(
         }
         check();
         if (!page || page.ready?.() === false)
-          throw new Error('页面尚未就绪或没有可用的标准操作');
+          throw new AgentPlanError('页面尚未就绪或没有可用的标准操作');
         revision = page.revision?.();
         return response(page, '菜单导航', { opened: target });
       }
       check();
       if (!page || (target && target !== live.get(path)))
-        throw new Error('请先进入指定页面');
+        throw new AgentPlanError('请先进入指定页面');
       if (revision !== page.revision?.())
-        throw new Error('数据或表单已变化，请重新核对目标');
+        throw new AgentPlanError('数据或表单已变化，请重新核对目标');
       if (mode === 'human' && !['read', 'describe'].includes(action)) {
         await page.demonstrate?.(action);
         check();
-        if (revision !== page.revision?.()) throw new Error('页面已变化');
+        if (revision !== page.revision?.())
+          throw new AgentPlanError('页面已变化');
       }
       const result =
         action === 'describe' || action === 'read'

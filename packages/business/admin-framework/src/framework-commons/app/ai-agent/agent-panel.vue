@@ -772,6 +772,21 @@ async function send(answering = false) {
     (answering || !localNavigation.value)
   )
     return;
+  // 调整草稿先作废旧审批，不能把新要求当作同意，也不能重复处理结果不确定的写入。
+  if (
+    pendingWrite.value &&
+    pendingWriteStatus.value === 'preview' &&
+    !['确认', '取消'].includes(content) &&
+    approval.value?.reject &&
+    canChat.value
+  ) {
+    approval.value.reject();
+    approval.value = undefined;
+    pendingWrite.value = undefined;
+    traces.value = traces.value.map((entry) =>
+      entry.status === 'preview' ? { ...entry, status: 'stopped' } : entry,
+    );
+  }
   expanded.value = false;
   modelOpen.value = false;
   draft.value = '';
@@ -1762,7 +1777,11 @@ async function send(answering = false) {
               :placeholder="
                 acceptingChanges
                   ? '补充要求，回车调整当前任务…'
-                  : '输入任务或粘贴截图…'
+                  : pendingWrite && pendingWriteStatus === 'preview'
+                    ? '可补充要求，发送后原确认失效…'
+                    : messages.at(-1)?.questions?.length
+                      ? '可直接输入其他要求…'
+                      : '输入任务或粘贴截图…'
               "
               rows="1"
               @paste="paste"

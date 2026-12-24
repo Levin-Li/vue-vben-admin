@@ -336,7 +336,7 @@ it('一次只查询授权目录中指定来源的标识、状态与日期', asyn
           ...source,
           fields: [
             ...source.fields,
-            { id: 'secret', title: '姓名', type: 'STRING' },
+            { id: 'name', title: '姓名', type: 'STRING' },
             { id: 'state', title: '状态', type: 'ENUM' },
           ],
         },
@@ -350,7 +350,12 @@ it('一次只查询授权目录中指定来源的标识、状态与日期', asyn
     {
       source: 'users',
       title: '用户',
-      fields: [...source.fields, { id: 'state', title: '状态', type: 'ENUM' }],
+      fieldCount: 4,
+      fields: [
+        ...source.fields,
+        { id: 'name', title: '姓名', type: 'STRING' },
+        { id: 'state', title: '状态', type: 'ENUM' },
+      ],
     },
   ]);
 });
@@ -371,4 +376,57 @@ it('统计卡和按期折线图缺失度量时拒绝生成误导预览', () => {
       catalog,
     ),
   ).toThrow('时间粒度');
+});
+
+it('按天和 IP 汇总访问次数、耗时和错误率，缺少依赖字段拒绝生成', () => {
+  const log = {
+    id: 'accessLogs',
+    title: '访问日志',
+    fields: [
+      { id: 'createTime', title: '创建时间', type: 'DATETIME' as const },
+      { id: 'remoteAddr', title: 'IP', type: 'STRING' as const },
+      { id: 'id', title: '标识', type: 'STRING' as const },
+      { id: 'executeTime', title: '耗时', type: 'INTEGER' as const },
+      { id: 'responseStatus', title: '状态码', type: 'INTEGER' as const },
+      { id: 'isException', title: '异常', type: 'BOOLEAN' as const },
+    ],
+  };
+  const input = { name: '访问统计', accessSummary: 'DAY_IP' };
+  const catalog = { sources: [log], relations: [] };
+  const { design } = planReport(input, catalog);
+  expect(design.datasets[0]?.filters[0]).toMatchObject({
+    days: 7,
+    period: 'RECENT',
+  });
+  expect(design.datasets[0]?.fields.map((f) => f.aggregation)).toEqual([
+    'NONE',
+    'NONE',
+    'COUNT',
+    'AVG',
+    'AVG',
+  ]);
+  expect(design.datasets[0]?.fields[4]?.branches?.[0]?.match).toBe('ANY');
+  log.fields.pop();
+  expect(() => planReport(input, catalog)).toThrow('异常标志');
+});
+
+it('统计目录按账号可见字段分页并给出续查参数', async () => {
+  const { reportDirectory } = await import('../agent-report-directory');
+  const source = {
+    ...catalog.sources[0]!,
+    fields: Array.from({ length: 31 }, (_, i) => ({
+      id: 'custom' + i,
+      title: '业务字段' + i,
+      type: 'STRING' as const,
+    })),
+  };
+  const actual = { sources: [source], relations: [] };
+  const [row] = reportDirectory(actual, {
+    section: 'statistics',
+    keyword: '用户',
+  }) as { more: Record<string, unknown>; fieldCount: number }[];
+  expect(row?.fieldCount).toBe(31);
+  expect(reportDirectory(actual, row!.more)[0]).toMatchObject({
+    fields: source.fields.slice(20),
+  });
 });

@@ -443,7 +443,7 @@ export class ReportDefinitionManagementService extends ReportRequestService {
   /** @permissionUsage effect */
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '更新' })
   async releaseEditLease(reportId: string, leaseId: string): Promise<boolean> {
-    const result = await this.post<boolean>('editLease/release', { data: { reportId, leaseId }, __reportSiteView: this.leaseViews.get(leaseId), ...(this.silentErrors ? { __silentError: true } : {}) });
+    const result = await this.post<boolean>('editLease/release', { adapter: 'fetch', fetchOptions: { keepalive: true }, data: { reportId, leaseId }, __reportSiteView: this.leaseViews.get(leaseId), ...(this.silentErrors ? { __silentError: true } : {}) });
     if (result) this.leaseViews.delete(leaseId);
     return result;
   }

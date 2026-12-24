@@ -30,25 +30,41 @@ export function reportDirectory(
       .split(/[,，、]/)
       .map((v) => v.trim())
       .filter(Boolean);
-    return catalog.sources
-      .filter(
-        (s) =>
-          !names.length ||
+    const matches = catalog.sources.filter(
+      (s) =>
+        (!selected || s.id === selected.id) &&
+        (!names.length ||
           names.some(
             (n) => s.id.toLowerCase() === n || s.title.toLowerCase() === n,
-          ),
-      )
-      .slice(start, start + size)
-      .map((s) => ({
-        source: s.id,
-        title: s.title,
-        fields: s.fields
-          .filter(
-            (f) => f.id === 'id' || f.type === 'DATE' || f.type === 'DATETIME' ||
-              (f.id === 'state' && f.type === 'ENUM'),
-          )
-          .map(({ id, title, type }) => ({ id, title, type })),
-      }));
+          )),
+    );
+    // 多来源分摊输出预算。单来源用 source 和 page 继续翻页，不能静默省略列。
+    const page = selected ? matches : matches.slice(start, start + size);
+    const limit = selected
+      ? Math.min(size, 20)
+      : Math.max(1, Math.floor(20 / Math.max(1, page.length)));
+    const offset = selected ? (Number(args.page ?? 1) - 1) * limit : 0;
+    return page.map((s) => ({
+      source: s.id,
+      title: s.title,
+      fieldCount: s.fields.length,
+      fields: s.fields
+        .slice(offset, offset + limit)
+        .map(({ id, title, type }) => ({ id, title, type })),
+      ...(offset + limit < s.fields.length
+        ? {
+            more: {
+              section: 'statistics',
+              source: s.id,
+              pageSize: limit,
+              page: offset / limit + 2,
+            },
+            remainingPages: Math.ceil(
+              (s.fields.length - offset - limit) / limit,
+            ),
+          }
+        : {}),
+    }));
   }
   if (args.section === 'schema') {
     const limit = Math.min(size, 20);

@@ -281,6 +281,21 @@ function setPageMode(value: unknown) {
     design.value.background.gradient = { from: color, to: color, direction: 'DIAGONAL' };
   }
 }
+function seriesOptions(type: ReportComponent['type']) {
+  const modes = type === 'LINE'
+    ? [['AREA','面积图']]
+    : [['HORIZONTAL','横向条形'],['STACK','堆叠柱'],['PERCENT','百分比堆叠'],
+       ['COMBO','柱线组合'],['DUAL','柱线双轴'],
+       ...Object.entries(extendedPlots).map(([key,info]) => [key,info[0]])];
+  return [['DEFAULT','默认'], ...modes].map(([value,label]) => ({value,label}));
+}
+function setSeries(component: ReportComponent, value: string) {
+  if (!seriesOptions(component.type).some(item => item.value === value)) return;
+  if (value === 'DEFAULT') delete component.plotMode;
+  else component.plotMode = value as ReportComponent['plotMode'];
+  if (!allowsReference(component.plotMode)) delete component.referenceLine;
+}
+
 function setAspect(item:ReportComponent,value:string){
   if(value==='auto') delete item.aspectRatio;
   else item.aspectRatio=value==='custom'?1.5:Number(value);
@@ -1246,17 +1261,10 @@ function copyDataset(index: number) {
           <label>最大高度 (rem) <InputNumber v-model:value="component.maxHeightRem" :disabled="disabled" :min="0.01" placeholder="不限" aria-label="图表最大高度"/><ReportPixels :rem="component.maxHeightRem" /></label>
         </div>
         <!-- 系列样式只影响展示，金额、占比等指标仍可从下方数据表核对。 -->
-        <label v-if="component.type==='BAR'||component.type==='LINE'" class="flex items-center gap-2">系列样式
-          <select aria-label="系列样式" :disabled="disabled" :value="component.plotMode||''"
-            @change="e=>{component.plotMode=((e.target as HTMLSelectElement).value||undefined) as ReportComponent['plotMode'];if(!allowsReference(component.plotMode))delete component.referenceLine}">
-            <option value="">默认</option>
-            <option v-if="component.type==='LINE'" value="AREA">面积图</option>
-            <template v-else>
-              <option v-for="(info,key) in extendedPlots" :key="key" :value="key">{{info[0]}}</option>
-              <option value="HORIZONTAL">横向条形</option><option value="STACK">堆叠柱</option>
-              <option value="PERCENT">百分比堆叠</option><option value="COMBO">柱线组合</option><option value="DUAL">柱线双轴</option>
-            </template>
-          </select>
+        <label v-if="component.type==='BAR'||component.type==='LINE'" class="flex flex-wrap items-center gap-2">系列样式
+          <Select v-bind="selectViewport.select" aria-label="系列样式" class="w-36 max-w-full"
+            :disabled="disabled" :value="component.plotMode || 'DEFAULT'"
+            :options="seriesOptions(component.type)" @change="value => setSeries(component, String(value))" />
           <small v-if="isExtendedPlot(component.plotMode)">{{extendedPlots[component.plotMode][1]}}</small>
           <small v-if="component.plotMode==='COMBO'||component.plotMode==='DUAL'">首个指标画柱，后续指标画线。双轴时折线使用右轴。</small>
         </label>

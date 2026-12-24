@@ -254,6 +254,31 @@ describe('网页AI助手状态', () => {
     expect(wrapper.find('.from-agent .agent-speaker').text()).toBe('AI助手');
     expect(wrapper.text()).not.toContain('系统 AI');
   });
+  it('等待确认时发送其他要求会撤销旧审批并继续会话', async () => {
+    const reject = vi.fn();
+    const approve = vi.fn();
+    mocks.runTurn
+      .mockResolvedValueOnce({
+        message: { role: 'Assistant', content: '草稿预览' },
+        reject,
+        approve,
+        pendingWrite: { description: '草稿', source: '报表', recheck: vi.fn() },
+      })
+      .mockResolvedValueOnce({
+        message: { role: 'Assistant', content: '按新要求预览' },
+      });
+    const wrapper = mount(AgentPanel, {
+      props: { accessToken: 'token-a', userId: 'user-a' },
+    });
+    await flushPromises();
+    await wrapper.find('.agent-launcher').trigger('click');
+    await submit(wrapper, '做一张报表');
+    await submit(wrapper, '按天和IP来汇总');
+    expect(reject).toHaveBeenCalledOnce();
+    expect(approve).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain('按新要求预览');
+    wrapper.unmount();
+  });
   it('写入结果不确定时保留复查状态且绝不重复提交', async () => {
     const execute = vi.fn().mockRejectedValue(new Error('核验连接中断'));
     const recheck = vi

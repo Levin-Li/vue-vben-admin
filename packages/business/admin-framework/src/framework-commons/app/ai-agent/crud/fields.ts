@@ -1,7 +1,7 @@
 import type { CrudFieldConfig as Field } from '../../../shared/types';
 import dayjs from 'dayjs';
 
-// 可见不代表适合发给模型。未识别的文本仅提供字段结构。
+// 可见不代表适合发给模型。凭据不外发，字段名不作为普通业务文本的白名单。
 const privateField =
   /password|pwd|secret|credential|token|api.?key|access.?key|private.?key|authorization|cookie|signature|certificat|encryptKey|authCode|securityCode|pinCode|session|contact|address|mobile|phone|email|idcard|bank|salt|captcha|密钥|口令|密码|令牌|凭据|证件|身份证|手机号|电话|邮箱|银行卡|签名|验证码|密文/i;
 const unsafe = /^(?:__proto__|constructor|prototype)$/i;
@@ -55,10 +55,10 @@ export function summary(f: Field, value: unknown) {
   )
     return;
   if (
-    /^(?:name|shortName|title|status|state|type|category|enable|price|amount|quantity|count|createTime|updateTime|createDate|updateDate)$/i.test(
-      f.key,
-    ) ||
-    ['date', 'time', 'datetime', 'number'].includes(f.type || '')
+    !/Bearer|password|secret|cookie|token|密钥|口令|密码|凭据|验证码|sk-[a-z0-9]/i.test(
+      value,
+    ) &&
+    !['code', 'html', 'css', 'file', 'image', 'qrcode'].includes(f.type || '')
   )
     return value;
 }

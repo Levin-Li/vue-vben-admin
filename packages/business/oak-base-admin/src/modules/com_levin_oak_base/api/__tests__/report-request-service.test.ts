@@ -42,7 +42,7 @@ describe('报表租户视角请求', () => {
     const lease = await service.acquireEditLease('report');
     setReportTenantView(false, false);
     await service.releaseEditLease('report', lease);
-    expect(request.mock.calls[1]?.[0]).toMatchObject({ headers: { 'X-Report-Tenant-View': 'site' } });
+    expect(request.mock.calls[1]?.[0]).toMatchObject({ adapter: 'fetch', fetchOptions: { keepalive: true }, headers: { 'X-Report-Tenant-View': 'site' } });
   });
   it('打开编辑器时拒绝切换，身份失效仍可强制重置', () => {
     expect(setReportTenantView(true, true)).toBe(true);

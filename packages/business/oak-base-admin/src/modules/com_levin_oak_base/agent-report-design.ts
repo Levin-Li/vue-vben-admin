@@ -35,6 +35,28 @@ export function planReport(
     imports: ReportDataset[];
   } = { metadata: {}, imports: [] },
 ) {
+  if (args.accessSummary !== undefined) {
+    if (
+      args.accessSummary !== 'DAY_IP' ||
+      current ||
+      Object.keys(args).some(
+        (k) => !['name', 'accessSummary', 'recentDays'].includes(k),
+      )
+    )
+      throw new Error(
+        '按日和 IP 新建访问统计只传 name、accessSummary 和可选 recentDays',
+      );
+    args = {
+      name: args.name,
+      source: 'accessLogs',
+      chart: 'TABLE',
+      dateField: 'createTime',
+      fields:
+        'createTime:NONE:DAY:ASC,remoteAddr,id:COUNT,executeTime:AVG,responseStatus:AVG',
+      recentDays: args.recentDays ?? 7,
+      accessSummary: args.accessSummary,
+    };
+  }
   const name = String(args.name ?? current?.name ?? '').trim();
   if (!name || name.length > 128 || /[\r\n]/.test(name))
     throw new Error('请提供有效报表名称');
@@ -91,6 +113,48 @@ export function planReport(
           ...(sort === 'ASC' || sort === 'DESC' ? { sort } : {}),
         };
       });
+    if (args.accessSummary === 'DAY_IP') {
+      if (
+        !source.fields.some(
+          (f) => f.id === 'isException' && f.type === 'BOOLEAN',
+        )
+      )
+        throw new Error(
+          '访问日志目录缺少异常标志或无权查看，请检查报表数据权限',
+        );
+      const titles = [
+        '日期',
+        'IP',
+        '访问次数',
+        '平均耗时（毫秒）',
+        '错误率（%）',
+      ];
+      ds.fields.forEach((field, index) => {
+        field.title = titles[index];
+      });
+      // 每个请求只进入一个分支，异常且状态码 >= 400 也只算一次。
+      ds.fields[4]!.branches = [
+        {
+          match: 'ANY',
+          conditions: [
+            {
+              source: source.id,
+              name: 'isException',
+              operator: 'EQ',
+              literal: 'true',
+            },
+            {
+              source: source.id,
+              name: 'responseStatus',
+              operator: 'GE',
+              literal: '400',
+            },
+          ],
+          result: { mode: 'VALUE', value: '100' },
+        },
+      ];
+      ds.fields[4]!.otherwise = { mode: 'VALUE', value: '0' };
+    }
     const aggregated = ds.fields.some((field) => field.aggregation !== 'NONE');
     if (args.chart === 'METRIC' && !aggregated)
       throw new Error('指标卡必须指定统计度量，不能使用未聚合的明细字段');

@@ -88,13 +88,14 @@ export function reportSkills(
 ): AgentSkill[] {
   return [
     {
+      designPreview: true,
       id: `${prefix}catalog`,
       nextSkill: prefix + 'create',
       risk: 'read',
       permission: '报表查询',
       maxRecords: 80,
       description:
-        '多来源计数和趋势优先一次查 section=statistics，keyword 用逗号分隔多个业务对象名称，不加数量等后缀，返回各自source及标识、日期与可用状态字段，直接交给 create 的 charts。复杂报表先查 section=operations 获取操作格式，section=schema 按 keyword 查嵌套属性，每页最多20条。section=templates 搜索模板与指标，keyword 可用样表业务字段标题，勿传原始数据。按 keyword 搜索内置源，source 指定字段目录，内置源默认每页20条，page 从1开始。section=relations 查关联，shared 查已发布共享版本，external 查连接，加 connection 查表，再加 source 查字段。仅用目录真实字段。',
+        '多来源计数和趋势优先一次查 section=statistics，keyword 用逗号分隔多个业务对象名称，不加数量等后缀，返回各自source、授权字段和fieldCount，若有more请按其参数续查字段，不得把分页当成全部。复杂报表先查 section=operations 获取操作格式，section=schema 按 keyword 查嵌套属性，每页最多20条。section=templates 搜索模板与指标，keyword 可用样表业务字段标题，勿传原始数据。按 keyword 搜索内置源，source 指定字段目录，内置源默认每页20条，page 从1开始。section=relations 查关联，shared 查已发布共享版本，external 查连接，加 connection 查表，再加 source 查字段。仅用目录真实字段。',
       inputSchema: {
         required: [],
         properties: {
@@ -147,6 +148,7 @@ export function reportSkills(
       },
     },
     {
+      designPreview: true,
       id: `${prefix}find`,
       risk: 'read',
       permission: '报表查询',
@@ -295,6 +297,7 @@ export function reportSkills(
         ? ['acquireEditLease', 'saveDraft', 'releaseEditLease']
         : ['create'];
       return {
+        designPreview: true,
         id: prefix + operation,
         risk: 'confirm',
         writeKey: (args) => (edit ? undefined : String(args.name ?? '').trim()),
@@ -302,7 +305,7 @@ export function reportSkills(
           !args.operations && !args.remove && !args.delete && !args.accept,
         permission: `报表草稿${edit ? '修改' : '创建'}`,
         maxRecords: 1,
-        description: `${edit ? '' : '多图统计先查catalog section=statistics，创建只传name和charts。charts为JSON数组字符串，每项{source,title,fields,chart,width,dateField?,recentDays?}。字段用目录ID，指标卡chart为METRIC，fields为id:COUNT；每日曲线chart为LINE，fields为createTime:NONE:DAY:ASC,id:COUNT，并传dateField和最近天数recentDays整数1到90。每行宽12，顺序排列，指标均分，曲线占12。'}业务分析用 recipe + source，外部表另传 connection，先查 catalog 的 operations。复杂配置用 operations（JSON数组字符串，先查 catalog 的 operations）。${
+        description: `${edit ? '' : '访问日志按日和IP统计访问次数、平均耗时、错误率时只传 name、accessSummary="DAY_IP"、可选 recentDays（默认7）。多图统计先查catalog section=statistics，创建只传name和charts。charts为JSON数组字符串，每项{source,title,fields,chart,width,dateField?,recentDays?}。字段用目录ID，指标卡chart为METRIC，fields为id:COUNT；每日曲线chart为LINE，fields为createTime:NONE:DAY:ASC,id:COUNT，并传dateField和最近天数recentDays整数1到90。每行宽12，顺序排列，指标均分，曲线占12。'}业务分析用 recipe + source，外部表另传 connection，先查 catalog 的 operations。复杂配置用 operations（JSON数组字符串，先查 catalog 的 operations）。${
           edit
             ? '修改报表草稿，传 reportId 和 version。name 改名，componentId 定位修改图表，传 source 新增图表。'
             : '创建报表草稿，name 名称，source 内置源。'
@@ -348,7 +351,17 @@ export function reportSkills(
                   version: { type: 'integer' as const, minimum: 0 },
                 }
               : {}),
-            ...(!edit ? { charts: { ...text, maxLength: 12000 } } : {}),
+            ...(!edit
+              ? {
+                  accessSummary: { type: 'string' as const, enum: ['DAY_IP'] },
+                  recentDays: {
+                    type: 'integer' as const,
+                    minimum: 1,
+                    maximum: 90,
+                  },
+                  charts: { ...text, maxLength: 12000 },
+                }
+              : {}),
             name: text,
             title: text,
             source: text,
@@ -615,10 +628,10 @@ export function reportSkills(
           const fields = dataset?.fields
             .map((field) => {
               const title =
+                field.title ??
                 displayCatalog.sources
                   .find((source) => source.id === field.source)
                   ?.fields.find((item) => item.id === field.name)?.title ??
-                field.title ??
                 field.name;
               return [
                 title,
@@ -687,6 +700,11 @@ export function reportSkills(
                   name,
                   reportTenantView.value ? '站点视角' : '当前登录范围',
                   scope.orgId ? `组织 ${scope.orgId}` : '',
+                  args.accessSummary === 'DAY_IP'
+                    ? '最近' +
+                      String(args.recentDays ?? 7) +
+                      '天，错误率按发生异常或 HTTP 状态码 ≥ 400 的访问占比去重统计'
+                    : '',
                   target?.title,
                   target && labels[target.type],
                   datasetSource?.title,

@@ -28,6 +28,8 @@ export interface PendingAgentWrite {
 }
 
 export interface AgentSkill {
+  /** 设计器模块登记的目录、草稿预览及回读入口。写入必须提供页面预览与审批。 */
+  designPreview?: boolean;
   /** 仅模块的只读检索入口可作为基础函数；业务能力须按会话发现。 */
   discovery?: boolean;
   /** 业务对象标题，用于本地检索和无筛选列表计数。 */

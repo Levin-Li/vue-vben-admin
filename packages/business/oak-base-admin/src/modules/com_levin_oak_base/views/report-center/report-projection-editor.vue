@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ReportComponent, ReportDataset, ReportPageDesign, ReportSourceCatalog } from '../../api/report-definition-management-service';
 import { computed, ref } from 'vue';
-import { Button, Checkbox, Input, Select } from 'ant-design-vue';
+import { Button, Checkbox, Input, Select, Tooltip } from 'ant-design-vue';
 import ReportSheetEditor from './report-sheet-editor.vue';
 import ReportPivotEditor from './report-pivot-editor.vue';
 import { defaultProjection, ensureFieldIds, filterCatalogOption, projectionOptions } from './report-projection';
@@ -12,6 +12,17 @@ const props = defineProps<{ design: ReportPageDesign; component: ReportComponent
 const options = computed(() => props.dataset ? projectionOptions(props.dataset, props.catalog) : []);
 const selected = computed(() => props.component.selectedFields || (props.dataset ? defaultProjection(props.component, props.dataset, props.catalog) : []));
 const search = ref('');
+const layers = computed(() => options.value
+  .filter(item => selected.value.includes(item.id) && !props.component.treeFields?.includes(item.id))
+  .map(item => ({ label: item.label, value: item.id })));
+function addLayer(value: unknown) {
+  const { dataset, component, design, disabled } = props;
+  if (!dataset || disabled || (component.treeFields?.length ?? 0) >= 6 ||
+      !layers.value.some(item => item.value === value)) return;
+  ensureFieldIds(design, dataset);
+  component.treeFields = [...(component.treeFields ?? []), String(value)];
+}
+
 const visibleOptions = computed(() => options.value.filter((item) => filterCatalogOption(search.value, { label: item.label, value: item.id })));
 function clearFields() {
   props.component.selectedFields = [];
@@ -79,28 +90,33 @@ defineExpose({ ensure: () => { if (props.dataset) ensureFieldIds(props.design, p
 <template>
   <div v-if="dataset" class="projection-editor">
     <fieldset v-if="component.type==='TABLE'&&!component.pivot&&!component.sheet&&!component.combine" class="flex flex-wrap gap-2" :disabled="disabled">
-      <label>树表分组
-        <select aria-label="添加树表层级" :disabled="(component.treeFields?.length||0)>=6" class="bg-background rounded border"
-          @focus="ensureFieldIds(design,dataset)" @change="e=>{const el=e.target as HTMLSelectElement;if(el.value)component.treeFields=[...(component.treeFields||[]),el.value];el.value=''}">
-          <option value="">按选择顺序添加层级</option>
-          <option v-for="item in options.filter(f=>selected.includes(f.id)&&!component.treeFields?.includes(f.id))" :key="item.id" :value="item.id">{{item.label}}</option>
-        </select>
+      <label>分组维度
+        <Tooltip title="数据库统计维度决定如何汇总数据。这里仅调整表格的分组顺序，不改变汇总结果。">
+          <button type="button" class="group-help" aria-label="分组维度说明">?</button>
+        </Tooltip>
+        <Select v-bind="selectViewport.select" class="projection-select" aria-label="选择分组维度"
+          :disabled="disabled || !layers.length || (component.treeFields?.length ?? 0) >= 6"
+          :value="undefined" :options="layers" show-search :filter-option="filterCatalogOption"
+          :placeholder="component.treeFields?.length ? '添加分组维度' : '选择分组维度（可选）'"
+          @change="addLayer" />
       </label>
-      <button v-for="(id,i) in component.treeFields" :key="id" type="button"
-       @click="component.treeFields!.splice(i,1);if(!component.treeFields?.length)delete component.treeFields">
-        {{i+1}} · {{options.find(f=>f.id===id)?.label||'字段已失效'}} ×
-      </button>
-      <small v-if="component.treeFields">按本页分组，打印和导出保留明细。</small>
+      <div v-if="component.treeFields?.length" class="projection-options">
+        <Button v-for="(id,i) in component.treeFields" :key="id" size="small" :disabled="disabled"
+          :aria-label="'移除第' + (i+1) + '级分组'"
+          @click="component.treeFields!.splice(i,1);if(!component.treeFields?.length)delete component.treeFields">
+          第 {{i+1}} 级 · {{options.find(f=>f.id===id)?.label||'字段已失效'}} ×
+        </Button>
+      </div>
     </fieldset>
     <ReportSheetEditor v-if="!component.treeFields&&component.type==='TABLE'&&!component.pivot" :component="component" :fields="options.filter(f=>selected.includes(f.id))" :disabled="disabled" @prepare="ensureFieldIds(design,dataset)" />
     <ReportPivotEditor v-if="!component.treeFields&&component.type === 'TABLE'&&!component.sheet" v-bind="props" :dataset="dataset" :options="options" />
     <template v-if="!component.pivot">
     <div class="projection-options">
-      <strong>图表字段</strong>
+      <strong>{{ component.type === 'TABLE' ? '表格显示列' : component.type === 'METRIC' ? '卡片指标' : '图表分组与指标' }}</strong>
       <Button v-if="component.type === 'TABLE'" size="small" aria-label="全选展示字段" :disabled="disabled || !options.length" @click="component.selectedFields = options.map((item) => item.id)">全选</Button>
-      <Button size="small" aria-label="清空已选字段" :disabled="disabled" @click="clearFields">清空</Button>
+      <Button size="small" aria-label="清空已选字段" :disabled="disabled" @click="clearFields">{{ component.type === 'TABLE' ? '取消全选' : '清空' }}</Button>
     </div>
-    <Input v-if="component.type !== 'METRIC' && !selection" v-model:value="search" allow-clear aria-label="搜索图表字段" placeholder="搜索字段名称、拼音或标识" />
+    <Input v-if="component.type !== 'METRIC' && !selection && (options.length > 8 || !!search)" v-model:value="search" allow-clear aria-label="搜索图表字段" :placeholder="component.type === 'TABLE' ? '查找列名或拼音' : '查找字段名称或拼音'"  />
     <p v-if="invalid" class="projection-warning">报表字段已变化，请重新选择。</p>
     <template v-if="component.type === 'LINE' || component.type === 'BAR' || component.type === 'PIE'">
       <Checkbox :checked="!!selection" :disabled="disabled" @change="(event) => setInteractive(event.target.checked)">允许查看者切换分组字段和指标</Checkbox>
@@ -120,14 +136,16 @@ defineExpose({ ensure: () => { if (props.dataset) ensureFieldIds(props.design, p
       </template>
     </template>
     <label v-else-if="component.type === 'METRIC'">统计指标 <Select v-bind="selectViewport.select" show-search :filter-option="filterCatalogOption" :value="options.some((item) => item.id === selected[0] && item.numeric) ? selected[0] : undefined" :disabled="disabled" aria-label="统计指标" class="projection-select" placeholder="选择数值指标" :options="options.filter((item) => item.numeric).map((item) => ({ label: item.label, value: item.id }))" @change="(value) => chooseMetric(String(value))" /></label>
-    <template v-else><span>展示字段</span><div class="projection-options"><Checkbox v-for="field in visibleOptions" :key="field.id" :checked="selected.includes(field.id)" :disabled="disabled" @change="(event) => toggle(field.id, event.target.checked)">{{ field.label }}</Checkbox></div></template>
+    <template v-else><small class="text-muted-foreground">勾选要显示的列。隐藏列不会改变统计结果。</small><div class="projection-options"><Checkbox v-for="field in visibleOptions" :key="field.id" :checked="selected.includes(field.id)" :disabled="disabled" @change="(event) => toggle(field.id, event.target.checked)">{{ field.label }}</Checkbox></div></template>
     </template>
   </div>
 </template>
 <style scoped>
+.group-help { border: 1px solid currentColor; border-radius: 50%; width: 1rem; height: 1rem; font-size: .75rem; line-height: 1; color: hsl(var(--muted-foreground)); cursor: help; }
+.group-help:hover, .group-help:focus-visible { color: hsl(var(--primary)); }
 .projection-editor { display: flex; flex-direction: column; gap: 0.5rem; }
 .projection-editor label { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
-.projection-select { min-width: 13.75rem; }
+.projection-select { width: min(15rem, 100%); min-width: 0; }
 .projection-options { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .projection-note { color: #8190a5; font-size: 0.75rem; }
 .projection-warning { color: #c96d24; }

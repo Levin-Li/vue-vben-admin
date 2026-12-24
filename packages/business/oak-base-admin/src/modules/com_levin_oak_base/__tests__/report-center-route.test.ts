@@ -8,9 +8,9 @@ import { omitReportMenu } from '../views/report-view/report-menu-visibility';
 
 describe('报表中心导航', () => {
   it.each([
-    ['ReportDataSource', '报表数据源', { create: '新增', update: '更新', delete: '删除',
+    ['ReportDataSource', '报表数据源', { export:'查询列表', create: '新增', update: '更新', delete: '删除',
       syncMetadata: '更新', tableModel: '查看详情', testConnection: '查看详情' }],
-    ['ReportDataset', '报表数据集', { createBasic: '新增', updateBasic: '更新', save: '更新', delete: '删除',
+    ['ReportDataset', '报表数据集', { draft:'查看详情', history:'查看详情', export:'查询列表', createBasic: '新增', updateBasic: '更新', save: '更新', delete: '删除',
       submit: '提交审核', approve: '审核通过', reject: '审核拒绝', offline: '下线', online: '发布', restore: '发布' }],
     ['ReportDefinition', '报表定义', { createBasic: '新增', updateBasic: '更新', saveDraft: '更新', deleteDraft: '删除',
       submitReview: '提交审核', approveReview: '审核通过', rejectReview: '审核拒绝', offline: '下线', online: '发布', rollbackPublished: '发布' }],
@@ -20,8 +20,9 @@ describe('报表中心导航', () => {
     expect(ops.map((op) => op.opName).sort()).toEqual(Object.keys(actions).sort());
     for (const [method, action] of Object.entries(actions)) {
       expect(ops.find((op) => op.opName === method)).toMatchObject({
-        apiMethods: [method],
-        requireAuthorizations: [`com.levin.oak.base:平台数据-${type}::${action}`],
+        apiMethods: [method === 'export' ? 'list' : method],
+        requireAuthorizations: [`com.levin.oak.base:平台数据-${type}::${action}`,
+          ...(resource === 'ReportDataset' && method === 'updateBasic' ? [`com.levin.oak.base:平台数据-${type}::查看详情`] : [])],
       });
     }
   });
