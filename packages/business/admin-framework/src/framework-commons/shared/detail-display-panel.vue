@@ -26,6 +26,7 @@ import {
 } from 'ant-design-vue';
 
 import { DEFAULT_CONTENT_MODAL_BODY_STYLE } from './config-helpers';
+import { getFormFieldColumnSpan } from './crud-form-layout';
 import { getCrudGroupTitleClass } from './crud-group-display';
 import { getCrudMoneyUnitHint } from './crud-money-display';
 import { CRUD_TOOLTIP_MOUSE_ENTER_DELAY } from './crud-tooltip-preview';
@@ -44,6 +45,7 @@ const qrPixels = useTableDesignPixels();
 
 const props = defineProps<{
   entries: DetailDisplayEntry[];
+  drawerColumns?: number;
   hideEmptyValues?: boolean;
 }>();
 const emit = defineEmits<{ 'update:hideEmptyValues': [value: boolean] }>();
@@ -89,6 +91,30 @@ const sections = computed(() => {
   }
   return values;
 });
+
+// 和实际渲染共用分组及空值过滤，收起分组的内容不参与抽屉定宽。
+const layoutFields = computed<CrudFieldConfig[]>(() =>
+  sections.value.flatMap((section) => collapsedGroups[section.key] ? [] :
+    section.entries.map((entry, index) => ({
+      ...entry.field,
+      key: entry.key,
+      label: entry.label,
+      fullRow: Boolean(isLargeDisplayField(entry.field, entry.value)),
+      layoutNewRow: index === 0 || entry.field?.layoutNewRow,
+    })),
+  ),
+);
+defineExpose({ layoutFields });
+
+function drawerItemStyle(entry: DetailDisplayEntry) {
+  const field = entry.field;
+  if (!props.drawerColumns || !field || isLargeDisplayField(field, entry.value)) return;
+  const span = getFormFieldColumnSpan(field, props.drawerColumns);
+  return {
+    gridColumnStart: field.layoutNewRow ? '1' : undefined,
+    gridColumnEnd: span > 1 ? `span ${span}` : undefined,
+  };
+}
 
 function measureOverflow() {
   panel.value
@@ -170,9 +196,9 @@ function formatArrayItem(entry: DetailDisplayEntry, value: unknown) {
 </script>
 
 <template>
-  <div ref="panel" class="detail-display-panel">
+  <div ref="panel" class="detail-display-panel" :class="{ 'detail-drawer-panel': drawerColumns }">
     <div
-      v-if="entries.length === 0"
+      v-if="sections.length === 0"
       class="text-muted-foreground py-8 text-center"
       role="status"
     >
@@ -207,11 +233,16 @@ function formatArrayItem(entry: DetailDisplayEntry, value: unknown) {
           {{ collapsedGroups[section.key] ? '展开' : '收起' }}
         </Button>
       </div>
-      <dl v-show="!collapsedGroups[section.key]" class="detail-grid">
+      <dl
+        v-show="!collapsedGroups[section.key]"
+        class="detail-grid"
+        :style="drawerColumns ? { gridTemplateColumns: `repeat(${drawerColumns}, minmax(0, 1fr))` } : undefined"
+      >
         <div
           v-for="entry in section.entries"
           :key="entry.key"
           class="detail-entry"
+          :style="drawerItemStyle(entry)"
           :class="{
             'detail-entry-full': isLargeDisplayField(entry.field, entry.value),
           }"
@@ -349,6 +380,14 @@ function formatArrayItem(entry: DetailDisplayEntry, value: unknown) {
   margin-inline: auto;
   container-type: inline-size;
   color: hsl(var(--foreground));
+}
+
+.detail-drawer-panel {
+  max-width: none;
+}
+
+.detail-drawer-panel .detail-grid {
+  column-gap: 1rem;
 }
 
 .detail-section + .detail-section {

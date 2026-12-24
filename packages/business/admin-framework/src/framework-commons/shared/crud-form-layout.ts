@@ -266,18 +266,25 @@ export function estimateFormVisualRows(
 
 export function resolveFormColumnCount({
   configuredMaxColumns,
+  minimumItemCount = 0,
   fields,
   modalAvailableWidth,
   viewportHeight,
   viewportWidth,
 }: {
   configuredMaxColumns?: number;
+  minimumItemCount?: number;
   fields: CrudFieldConfig[];
   modalAvailableWidth: number;
   viewportHeight: number;
   viewportWidth: number;
 }) {
-  const totalWeight = fields.length;
+  const totalWeight = Math.max(fields.length, minimumItemCount);
+  // 操作与正文共用数量档位，不将操作追加为字段。正文仍按跨列和换行估算。
+  const visualRows = (count: number) => Math.max(
+    estimateFormVisualRows(fields, count),
+    Math.ceil(minimumItemCount / count),
+  );
   const normalizedConfiguredMaxColumns =
     configuredMaxColumns !== undefined && Number.isFinite(configuredMaxColumns)
       ? configuredMaxColumns
@@ -300,7 +307,7 @@ export function resolveFormColumnCount({
 
   columns = Math.min(columns, maxColumns);
 
-  while (columns > 1 && estimateFormVisualRows(fields, columns) < 3) {
+  while (columns > 1 && visualRows(columns) < 3) {
     columns -= 1;
   }
 
@@ -313,7 +320,7 @@ export function resolveFormColumnCount({
 
   while (
     columns < maxColumns &&
-    estimateFormVisualRows(fields, columns) * DEFAULT_FORM_ROW_HEIGHT >
+    visualRows(columns) * DEFAULT_FORM_ROW_HEIGHT >
       viewportHeight * 0.75
   ) {
     const nextColumns = columns + 1;
@@ -325,4 +332,40 @@ export function resolveFormColumnCount({
   }
 
   return columns;
+}
+
+
+/** 输入为去除界面缩放后的布局尺寸，按表单设计基准规划列数。 */
+export function resolveDetailDrawerLayout({
+  actionCount,
+  configuredMaxColumns,
+  configuredMaxWidth,
+  fields,
+  rootSize,
+  viewportHeight,
+  viewportWidth,
+}: {
+  actionCount: number;
+  configuredMaxColumns?: number;
+  configuredMaxWidth?: number;
+  fields: CrudFieldConfig[];
+  rootSize: number;
+  viewportHeight: number;
+  viewportWidth: number;
+}) {
+  const scale = rootSize / 16;
+  const available = Math.min(
+    viewportWidth * 0.8,
+    configuredMaxWidth || getFormModalRecommendedMaxWidth(4) * scale,
+  );
+  const columns = resolveFormColumnCount({
+    fields,
+    minimumItemCount: actionCount,
+    configuredMaxColumns,
+    modalAvailableWidth: available / scale,
+    viewportWidth: viewportWidth / scale,
+    viewportHeight: viewportHeight / scale,
+  });
+  const width = Math.min(available, getFormModalRecommendedMaxWidth(columns) * scale);
+  return { columns, width: `${width / rootSize}rem` };
 }

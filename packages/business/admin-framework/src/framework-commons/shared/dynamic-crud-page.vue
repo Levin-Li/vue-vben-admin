@@ -251,6 +251,7 @@ import {
   MAX_SEARCH_COLUMN_COUNT,
   MIN_SEARCH_COLUMN_WIDTH,
   getSearchContentWidth,
+  resolveDetailDrawerLayout,
   resolveFormColumnCount,
   resolveFormModalMaxWidth,
   resolveWizardFormColumns,
@@ -8876,9 +8877,25 @@ const actionResultMediaUrl = computed(() => {
 
 const detailModalConfig = computed(() => pageDisplayConfig.value.detail);
 const detailHeightLimit = computed(() => modalHeightLimit(detailModalConfig.value?.modalMaxHeight));
+const detailMaxWidth = computed(() =>
+  getConfiguredModalMaxWidthPx(detailModalConfig.value?.modalMaxWidth,
+    effectiveFontSize.value, logicalViewport.value),
+);
+const drawerPanel = ref<InstanceType<typeof DetailDisplayPanel>>();
+const drawerButtons = computed(() => activeDetailSource.value
+  ? displayedButtons(activeDetailSource.value, true)
+  : []);
+const drawerLayout = computed(() => resolveDetailDrawerLayout({
+  fields: drawerPanel.value?.layoutFields ?? [],
+  actionCount: drawerButtons.value.length,
+  configuredMaxColumns: props.config.formMaxColumns,
+  configuredMaxWidth: detailMaxWidth.value,
+  rootSize: effectiveFontSize.value,
+  viewportWidth: viewportWidth.value,
+  viewportHeight: viewportHeight.value,
+}));
 const detailWidth = computed(() => {
-  const configured = getConfiguredModalMaxWidthPx(detailModalConfig.value?.modalMaxWidth,
-    effectiveFontSize.value,logicalViewport.value);
+  const configured = detailMaxWidth.value;
   return configured ? modalLength(`min(calc(100vw - 2rem), ${configured}px)`) : modalLength(DEFAULT_DETAIL_MODAL_WIDTH);
 });
 
@@ -10277,7 +10294,7 @@ watch(
   <DefineButtons v-slot="{record,footer}">
     <CrudActionStrip v-if="record" :fixed="footer || pageDisplayConfig.list?.actionDisplay === 'fixed'" :count="pageDisplayConfig.list?.visibleActionCount ?? props.config.defaultVisibleActionCount">
                 <template
-                  v-for="action in displayedButtons(record,footer)"
+                  v-for="action in (footer ? drawerButtons : displayedButtons(record, false))"
                   :key="action.key"
                 >
                   <Popconfirm
@@ -12448,7 +12465,7 @@ watch(
 
     <Drawer v-if="actionResultUsesRetrievePolicy && actionResultMode==='showForm'"
       v-model:open="actionResultOpen" placement="right" :closable="false" :mask-closable="true" :keyboard="true"
-      :width="detailModalConfig?.modalMaxWidth ? detailWidth : 'min(100vw, max(35rem, 58vw))'"
+      :width="drawerLayout.width"
       :body-style="{overflowY:'auto',...(detailModalWrapClass ? modalGradientBackground : {})}"
       class="crud-detail-drawer"
     >
@@ -12456,8 +12473,13 @@ watch(
         <span>{{ actionResultTitle }}</span>
         <Checkbox v-if="actionResultEntries.length>10" v-model:checked="actionResultHideEmptyValues">不展示空值</Checkbox>
       </div></template>
-      <DetailDisplayPanel :entries="actionResultEntries" v-model:hide-empty-values="actionResultHideEmptyValues"/>
-      <template #footer>
+      <DetailDisplayPanel
+        ref="drawerPanel"
+        v-model:hide-empty-values="actionResultHideEmptyValues"
+        :entries="actionResultEntries"
+        :drawer-columns="drawerLayout.columns"
+      />
+      <template v-if="drawerButtons.length" #footer>
         <div class="crud-detail-actions flex flex-wrap items-center justify-end">
           <RowButtons v-if="activeDetailSource" :record="activeDetailSource" :footer="true"/>
         </div>
@@ -12621,12 +12643,20 @@ watch(
 
 <style>
 .vben-crud-table .crud-row-opens-detail{cursor:pointer}
-.crud-detail-drawer .detail-grid {grid-template-columns:minmax(0,1fr)}
-.crud-detail-drawer .ant-drawer-footer{padding:1rem 1.25rem}
+.crud-detail-drawer .ant-drawer-footer {
+  max-height: 40%;
+  overflow-y: auto;
+  padding: 1rem 1.25rem;
+}
 .crud-detail-drawer .crud-detail-actions {
   gap: 0.75rem;
 }
 .crud-detail-drawer .crud-detail-actions .ant-btn {
+  max-width: 100%;
+  height: auto;
+  min-height: 2rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
   margin-inline: 0;
 }
 .crud-detail-drawer .crud-detail-actions .ant-btn-link {

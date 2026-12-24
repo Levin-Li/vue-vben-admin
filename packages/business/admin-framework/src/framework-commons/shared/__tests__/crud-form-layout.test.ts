@@ -13,6 +13,7 @@ import {
   getSearchContentWidth,
   getWizardNavigationWidth,
   resolveFormColumnCount,
+  resolveDetailDrawerLayout,
   resolveFormModalMaxWidth,
   resolveSearchCollapsedCount,
   resolveWizardFormColumns,
@@ -520,5 +521,33 @@ describe('crud form layout', () => {
       'a2',
       'b1',
     ]);
+  });
+});
+
+describe('详情抽屉的自适应布局', () => {
+  function layout(count: number, actions: number, overrides = {}) {
+    return resolveDetailDrawerLayout({
+      fields: Array.from({ length: count }, (_, i) => ({ key: String(i), label: '名称' })),
+      actionCount: actions,
+      viewportWidth: 1800, viewportHeight: 1080, rootSize: 16,
+      ...overrides,
+    });
+  }
+
+  it.each([
+    [0, 0, 1, '35rem'], [5, 6, 1, '35rem'], [5, 8, 2, '60rem'],
+    [8, 5, 2, '60rem'], [10, 10, 2, '60rem'], [11, 1, 3, '70rem'],
+    [1, 19, 4, '80rem'], [31, 1, 4, '80rem'],
+  ] as const)('字段 %i、按钮 %i 按较大数量定档', (fields, actions, columns, width) => {
+    expect(layout(fields, actions)).toEqual({ columns, width });
+  });
+
+  it('受页面配置、可用宽度、根字号和响应式列数约束', () => {
+    expect(layout(2, 19, { configuredMaxWidth: 1024 })).toEqual({ columns: 2, width: '60rem' });
+    expect(layout(2, 19, { configuredMaxWidth: 480 })).toEqual({ columns: 1, width: '30rem' });
+    expect(layout(19, 1, { viewportWidth: 400 })).toEqual({ columns: 1, width: '20rem' });
+    expect(layout(19, 1, { rootSize: 20 })).toEqual({ columns: 3, width: '70rem' });
+    expect(layout(5, 12, { configuredMaxColumns: 1 })).toEqual({ columns: 1, width: '35rem' });
+    expect(layout(2, 31, { viewportWidth: 2000, configuredMaxWidth: 1520 })).toEqual({ columns: 5, width: '92.5rem' });
   });
 });

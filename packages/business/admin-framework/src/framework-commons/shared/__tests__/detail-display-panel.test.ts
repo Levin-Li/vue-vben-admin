@@ -385,3 +385,20 @@ describe('公共详情展示', () => {
     wrapper.unmount();
   });
 });
+
+it('抽屉只用展开且可见的字段排版，长文本独占一行', async () => {
+  const entries = buildDetailDisplayEntries({ a: '', b: '长文本', c: '姓名' }, [
+    { key: 'a', label: '空项' },
+    { key: 'b', label: '说明', type: 'textarea' },
+    { key: 'c', label: '姓名', displayGroup: { key: 'basic', title: '基本', defaultExpanded: false } },
+  ]);
+  const wrapper = mount(DetailDisplayPanel, { props: { entries, hideEmptyValues: true, drawerColumns: 2 } });
+  expect(wrapper.vm.layoutFields.map((field) => field.key)).toEqual(['b']);
+  expect(wrapper.vm.layoutFields[0]?.fullRow).toBe(true);
+  expect(wrapper.get('.detail-grid').attributes('style')).toContain('repeat(2');
+  await wrapper.get('[data-test="detail-group-toggle"]').trigger('click');
+  expect(wrapper.vm.layoutFields).toHaveLength(2);
+  await wrapper.setProps({ hideEmptyValues: false });
+  expect(wrapper.vm.layoutFields).toHaveLength(3);
+  wrapper.unmount();
+});

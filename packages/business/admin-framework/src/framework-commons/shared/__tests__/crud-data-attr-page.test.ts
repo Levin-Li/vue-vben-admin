@@ -1439,6 +1439,8 @@ describe('标准 crud 的属性组策略', () => {
       global: { config: { errorHandler: () => {} } },
       props: {
         config: config({
+          // 手动查询场景：修改条件时不另发首页请求，单独验证导出快照。
+          defaultQueryAutoSearch: false,
           apiService: { list },
           dataAttrPolicyProvider: async () => policy(),
           fields: [
@@ -2783,7 +2785,11 @@ describe('标准 CRUD 游标与默认分页兼容', () => {
       .fn()
       .mockResolvedValueOnce({ items: [{ id: 'first' }], totals: 100 })
       .mockReturnValueOnce(pendingPage);
-    const wrapper = await mountList({ apiService: { list }, listTables: [] });
+    const wrapper = await mountList({
+      apiService: { list },
+      defaultQueryAutoSearch: false,
+      listTables: [],
+    });
     const vm = setupState(wrapper);
     vm.searchState.name = '测试';
     vm.handleTableChange({ current: 5, pageSize: 10 }, {}, {});
@@ -3398,4 +3404,51 @@ it('共享业务按钮按行、详情、工具栏及批量位置发现，撤权�
     await expect(session.execute(id)).rejects.toThrow();
     expect(handler).toHaveBeenCalledOnce();
   }finally{mocks.permissionAllowed=true; wrapper.unmount()}
+});
+
+
+it('详情定档仅计算当前记录可见且已授权的底部操作，排除详情自身和工具栏', async () => {
+  const record = { id: 'drawer', name: '合同' };
+  const handler = vi.fn();
+  mocks.permissionCodes = ['contract:合同::查看'];
+  const wrapper = shallowMount(CrudPage, {
+    global: { config: { errorHandler: () => {} } },
+    props: { config: config({
+      allowEdit: false, allowDelete: false, allowRetrieve: true,
+      apiService: { list: async () => ({ items: [record], totals: 1 }) },
+      dataAttrPolicyProvider: async () => ({
+        ...policy(), restricted: false, groups: [], nodes: {}, requestRoots: [],
+        responseRoot: null, viewRoots: { request: [], response: [] },
+      }),
+      rowActions: [
+        ...Array.from({ length: 6 }, (_, i) => ({ label: '操作' + i, handler })),
+        { label: '禁用操作', handler, permission: 'contract:合同::修改' },
+        { label: '隐藏操作', handler, visible: () => false },
+        { label: '列表操作', handler, opRefTargetType: 'ListTable' },
+        { label: '额外操作', handler, visible: (row) => row.extra === true },
+      ],
+    }) },
+  });
+  try {
+    await flushPromises();
+    const vm = setupState(wrapper);
+    vm.viewportWidth = 1600;
+    vm.viewportHeight = 1000;
+    vm.dataSource = [record];
+    vm.listError = '';
+    vm.loading = false;
+    vm.detailSource = vm.visibleDataSource[0];
+    expect(vm.drawerButtons).toHaveLength(6);
+    expect(vm.drawerLayout.width).toBe('35rem');
+    vm.dataSource = [{ ...record, extra: true }];
+    expect(vm.drawerButtons).toHaveLength(7);
+    expect(vm.drawerLayout.width).toBe('60rem');
+    vm.dataSource = [];
+    expect(vm.drawerButtons).toHaveLength(0);
+    expect(vm.drawerLayout.width).toBe('35rem');
+    expect(handler).not.toHaveBeenCalled();
+  } finally {
+    mocks.permissionCodes = null;
+    wrapper.unmount();
+  }
 });
