@@ -68,15 +68,35 @@ describe('系统主题配置', () => {
     old.theme.systemSnapshots = { classic };
     const migrated = migrateThemeLayoutStandard(old);
     expect(migrated.sidebar).toEqual(old.sidebar);
-    expect(migrated.theme.systemSnapshots?.classic?.sidebar.marginRight).toBe(4);
+    expect(migrated.theme.systemSnapshots?.classic?.sidebar.marginRight).toBe(8);
     old.theme.systemPreset = 'classic';
     old.sidebar.marginRight = 7;
     expect(migrateThemeLayoutStandard(old).sidebar.marginRight).toBe(7);
     old.sidebar.marginRight = 0;
     const current = migrateThemeLayoutStandard(old);
-    expect(current.sidebar.marginRight).toBe(4);
+    expect(current.sidebar.marginRight).toBe(8);
     current.sidebar.marginRight = 0;
     expect(migrateThemeLayoutStandard(current).sidebar.marginRight).toBe(0);
+  });
+
+  it('经典主题当前值和快照只升级旧默认间距', () => {
+    const old = structuredClone(defaultPreferences);
+    old.theme.layoutStandardVersion = 6;
+    old.theme.systemPreset = 'classic';
+    old.sidebar.marginRight = 4;
+    old.app.contentMarginTop = 0;
+    const classic = captureSystemTheme(old);
+    old.theme.systemSnapshots = { classic };
+    const next = migrateThemeLayoutStandard(old);
+    expect(next.sidebar.marginRight).toBe(8);
+    expect(next.app.contentMarginTop).toBe(6);
+    expect(next.theme.systemSnapshots?.classic?.sidebar.marginRight).toBe(8);
+    expect(next.theme.systemSnapshots?.classic?.app.contentMarginTop).toBe(6);
+    old.sidebar.marginRight = 0;
+    old.app.contentMarginTop = 12;
+    const custom = migrateThemeLayoutStandard(old);
+    expect(custom.sidebar.marginRight).toBe(0);
+    expect(custom.app.contentMarginTop).toBe(12);
   });
 
   it('仅经典预设使用经典式侧栏，其他主题默认卡片式', () => {
@@ -137,13 +157,14 @@ describe('系统主题配置', () => {
     expect(classic.navigation.visualStyle).toBe('minimal');
     expect(classic.sidebar.radiusTopLeft).toBe(0);
     expect(classic.sidebar.width).toBe(260);
-    expect(classic.sidebar.marginRight).toBe(4);
+    expect(classic.sidebar.marginRight).toBe(8);
     expect(classic.header).toMatchObject({
       marginTop: 0,
       marginRight: 0,
       radiusTopLeft: 0,
     });
     expect(classic.app).toMatchObject({
+      contentMarginTop: 6,
       contentMarginBottom: 0,
       contentMarginRight: 0,
       contentRadiusTopLeft: 0,
@@ -192,7 +213,7 @@ describe('系统主题配置', () => {
     expect(
       buildSystemThemeUpdate(result, defaultPreferences, 'classic')?.theme
         .layoutStandardVersion,
-    ).toBe(6);
+    ).toBe(7);
   });
   it('只更新旧版非经典主题的标签栏上边距', () => {
     const old = structuredClone(defaultPreferences);

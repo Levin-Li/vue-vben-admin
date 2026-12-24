@@ -222,7 +222,7 @@ exports[`defaultPreferences immutability test > should not modify the config obj
     "headerMenuThemeColor": "hsl(210 40% 96%)",
     "headerMenuThemeColorCustom": false,
     "headingFontSizeScale": 1.125,
-    "layoutStandardVersion": 6,
+    "layoutStandardVersion": 7,
     "mode": "light",
     "radius": "0.5",
     "remGrowthPercent": 75,

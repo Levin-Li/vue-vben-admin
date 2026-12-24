@@ -160,7 +160,7 @@ export function createSystemThemePreset(
   };
   snapshot.app = {
     ...snapshot.app,
-    contentMarginTop: gap,
+    contentMarginTop: 6,
     contentMarginRight: outer,
     contentMarginBottom: gap,
     contentMarginLeft: 0,
@@ -216,7 +216,7 @@ export function createSystemThemePreset(
     snapshot.sidebar = {
       ...snapshot.sidebar,
       ...SIDEBAR_STYLE_PRESETS.minimal,
-      marginRight: 4,
+      marginRight: SIDEBAR_STYLE_PRESETS.floating.marginRight,
       styleSnapshots: {},
     };
     snapshot.navigation = {
@@ -306,7 +306,7 @@ export function migrateThemeLayoutStandard(
   preferences: Preferences,
 ): Preferences {
   const version = preferences.theme.layoutStandardVersion ?? 0;
-  if (version >= 6) return preferences;
+  if (version >= 7) return preferences;
   const standard = createSystemThemePreset(preferences, 'default');
   const geometryKeys = [
     'marginTop',
@@ -356,8 +356,15 @@ export function migrateThemeLayoutStandard(
     }
     if (!classic && version < 4) result.tabbar.marginTop = 0;
     if (version < 5) result.sidebar.width = 260;
-    if (classic && result.sidebar.marginRight === 0) {
-      result.sidebar.marginRight = 4;
+    if (classic) {
+      // 版本 6 已允许用户把右间距手动调回零。
+      const previousGap = version < 6 ? 0 : 4;
+      if (result.sidebar.marginRight === previousGap) {
+        result.sidebar.marginRight = standard.sidebar.marginRight;
+      }
+      if (result.app.contentMarginTop === 0) {
+        result.app.contentMarginTop = standard.app.contentMarginTop;
+      }
     }
     return result;
   };
@@ -379,7 +386,7 @@ export function migrateThemeLayoutStandard(
       ...globalSizes(preferences.theme),
       systemPreset: preferences.theme.systemPreset,
       systemSnapshots: snapshots,
-      layoutStandardVersion: 6,
+      layoutStandardVersion: 7,
     },
   };
 }

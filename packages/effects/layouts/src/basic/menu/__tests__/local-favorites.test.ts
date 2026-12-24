@@ -18,7 +18,7 @@ const menus = [
 describe('本地菜单收藏', () => {
   beforeEach(() => localStorage.clear());
 
-  it.each(['vben-menu-item', 'vben-sub-menu-content'])('跟随一级菜单 %s 实际高度变化', async (menuClass) => {
+  it.each(['vben-menu-item', 'vben-sub-menu-content'])('空提示跟随一级菜单 %s 实际高度变化', async (menuClass) => {
     let resizeCallback: (() => void) | undefined;
     const original = globalThis.ResizeObserver;
     vi.stubGlobal(

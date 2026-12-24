@@ -27,7 +27,7 @@ let menuResizeObserver: ResizeObserver | undefined;
 let menuMutationObserver: MutationObserver | undefined;
 let observedMenuItem: Element | undefined;
 
-// 直接跟随当前侧栏实际菜单项高度，配置变化时同步收藏项。
+// 空提示沿用一级菜单高度，收藏子项使用独立的紧凑高度。
 function observeMenuItemHeight() {
   const sidebar = favoritesSection.value?.closest('aside');
   if (!sidebar) return;
@@ -340,7 +340,7 @@ function reorder(path: string, target: string) {
 <style scoped>
 /* 本地收藏采用独立卡片，操作可通过键盘聚焦。 */
 .local-favorites {
-  --favorite-row-height: var(--favorite-menu-height, 2.625rem);
+  --favorite-empty-height: var(--favorite-menu-height, 2.625rem);
   --favorite-unit: calc(var(--font-size-sidebar-menu, 0.875rem) / 0.875);
   padding: 0.25rem 0.5rem 0.3125rem;
   color: hsl(var(--foreground));
@@ -395,10 +395,10 @@ function reorder(path: string, target: string) {
   opacity: 0.7;
   font-size: 0.75rem;
 }
-/* 空收藏提示与收藏项保持相同高度，并在两个方向居中。 */
+/* 空提示与一级菜单等高。 */
 .local-favorites__empty {
   display: flex;
-  min-height: var(--favorite-row-height);
+  min-height: var(--favorite-empty-height);
   align-items: center;
   justify-content: center;
   margin: 0.4375rem 0 0.125rem;
@@ -407,7 +407,7 @@ function reorder(path: string, target: string) {
 .local-favorites__item {
   display: flex;
   align-items: center;
-  min-height: var(--favorite-row-height);
+  height: 3rem;
   margin: 0.4375rem 0 0.125rem 0.875rem;
   border-radius: 0.5rem;
   background: transparent;
