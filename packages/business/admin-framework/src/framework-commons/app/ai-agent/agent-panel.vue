@@ -83,7 +83,7 @@ const assistance = computed(() => {
     : '当前页面暂不支持';
 });
 const help =
-  '默认通过授权页面操作查询、翻页、详情、树、页签和普通输入控件。保存和批量操作仅按本次清单授权，删除需再次确认。请在原页面核对，最多 20 条。部分可见数据可能发送给所选模型服务商，不会录屏或截图。';
+  '默认通过授权页面操作查询、翻页、详情、树、页签和普通输入控件。保存和批量操作仅按本次清单授权，删除需再次确认。请在原页面核对，最多 20 条。部分可见数据可能发送给所选模型服务商，陌生页面可在本机识别图像，分享局部图片前会另行确认。';
 const settingsOpen = ref(false);
 const configurationComponent = getAgentConfigurationComponent();
 const draft = ref('');

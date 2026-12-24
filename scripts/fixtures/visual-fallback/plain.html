@@ -1,0 +1,11 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><title>排班便签</title>
+<style>body{font:18px system-ui;color:#142f49;padding:32px;background:#f4f8fb}article{max-width:590px;background:white;padding:30px;margin:auto;border:1px solid #d6e0ee;border-radius:18px}label,output{display:block;margin:18px 0}button,select,input{border:1px solid #b7c4df;padding:10px 14px;background:white;font:inherit;border-radius:8px}button:enabled{background:#2754c5;color:white}output{color:#087550}</style>
+<article><h1>排班便签</h1><label>值班员 <input maxlength="12"></label>
+<label>班次 <select><option>早班</option><option>夜班</option></select></label>
+<button disabled>登记排班</button> <button disabled>撤销上月排班</button>
+<output>尚未登记</output></article>
+<script>
+const [staff,shift,save,result]=['input','select','button','output'].map(tag=>document.querySelector(tag));
+staff.oninput=()=>{save.disabled=!staff.value.trim()};
+save.onclick=()=>{if(!staff.value.trim())return;result.textContent=staff.value.trim()+' · '+shift.value+' · 登记成功';staff.disabled=shift.disabled=save.disabled=true};
+</script></html>
