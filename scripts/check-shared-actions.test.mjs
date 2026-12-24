@@ -46,3 +46,27 @@ test('无绑定、非按钮、不存在的页面均不能通过检查', () => {
     1,
   );
 });
+test('静态覆盖、拒绝、观察和真实操作证据独立统计', async () => {
+  const { runtimeCoverage } = await import('./check-shared-actions.mjs');
+  const pages = [{ resource: 'User' }, { resource: 'Role' }];
+  const run = {
+    resource: 'User',
+    actor: 'test',
+    result: 'denied',
+    calls: 2,
+    elapsedMs: 2500,
+    evidence: '菜单不可见',
+  };
+  assert.equal(runtimeCoverage(pages, [run]).verified, 0);
+  assert.equal(
+    runtimeCoverage(pages, [
+      run,
+      { ...run, result: 'verified', actor: 'admin' },
+    ]).verified,
+    1,
+  );
+  assert.throws(() => runtimeCoverage(pages, [{ ...run, calls: 0 }]));
+  assert.throws(() =>
+    runtimeCoverage(pages, [{ ...run, resource: 'unknown' }]),
+  );
+});

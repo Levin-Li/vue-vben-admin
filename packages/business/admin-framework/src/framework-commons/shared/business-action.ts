@@ -110,6 +110,7 @@ function field(el: HTMLElement, state: State): PageOperation | undefined {
         ? toggle.checked
         : toggle.getAttribute('aria-checked') === 'true';
     return {
+      element: toggle,
       key: 'toggle:' + state.id,
       label,
       kind: '选择',
@@ -156,9 +157,17 @@ function field(el: HTMLElement, state: State): PageOperation | undefined {
   if (
     !selector &&
     ((!(input instanceof HTMLSelectElement) && input.readOnly) ||
-      !['text', 'search', 'textarea', 'number', 'select-one'].includes(
-        input.type,
-      ))
+      ![
+        'text',
+        'search',
+        'textarea',
+        'number',
+        'date',
+        'time',
+        'datetime-local',
+        'month',
+        'select-one',
+      ].includes(input.type))
   )
     return;
   const options = selector
@@ -169,13 +178,14 @@ function field(el: HTMLElement, state: State): PageOperation | undefined {
       ? [...input.options].filter((i) => !i.disabled).map((i) => i.label)
       : undefined;
   return {
+    element: input,
     key: 'field:' + state.id,
     label: title,
     readOnly: true,
     display: !sensitive.test(input.value) ? text(input.value) : undefined,
     kind: selector || options ? '选择' : '输入',
     options: options?.slice(0, 30),
-    run: async (value = '') => {
+    run: async (value = '', check) => {
       if (
         !eligible(input) ||
         registry.get(el)?.id !== state.id ||
@@ -207,8 +217,12 @@ function field(el: HTMLElement, state: State): PageOperation | undefined {
               eligible(input) &&
               registry.get(el)?.id === state.id
             ) {
+              check?.();
               matches[0]!.click();
-              return true;
+              await Promise.resolve();
+              return [
+                ...selector.querySelectorAll('.ant-select-selection-item'),
+              ].some((i) => text(i.textContent) === value);
             }
           }
           await new Promise((resolve) => setTimeout(resolve, 40));
@@ -256,7 +270,10 @@ export function registerBusinessButtons(current: () => string) {
     ]
       .filter(eligible)
       .at(-1);
-    if (foreground && !top)
+    if (
+      foreground &&
+      (!top || !(foreground.contains(top) || top.contains(foreground)))
+    )
       return {
         path,
         dialog: true,
@@ -288,6 +305,7 @@ export function registerBusinessButtons(current: () => string) {
               ?.textContent,
       );
       actions.push({
+        element: el,
         key: 'button:' + state.id,
         label,
         target,
@@ -345,7 +363,13 @@ export function registerBusinessButtons(current: () => string) {
       actions,
       summary,
       revision: JSON.stringify([
-        actions.map((a) => [a.key, a.label, a.target]),
+        actions.map((a) => [
+          a.key,
+          a.label,
+          a.target,
+          a.element?.closest('tr')?.getAttribute('data-row-key'),
+          a.element?.closest('tr')?.innerText,
+        ]),
         top
           ? [...top.querySelectorAll<HTMLInputElement>('input,textarea,select')]
               .filter((e) => !sensitive.test(e.type))

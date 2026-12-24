@@ -27,14 +27,17 @@ interface Page {
   act: (args: Record<string, unknown>, check: () => void) => Promise<string>;
 }
 export interface Navigation {
+  scope?: () => string;
   identity?: () => {
     user: string;
     tenant?: string;
     organization?: string;
+    domains?: string[];
+    owners?: string[];
+    organizations?: string[];
     locale: string;
     timezone: string;
   };
-  checkPermission?: (names: string[], all: boolean) => boolean;
   refreshMenus?: () => Promise<void>;
   selectSidebar?: (path: string) => void;
   home?: string;
@@ -60,7 +63,7 @@ function current(path: string) {
   const active = pages.get(path)?.filter((p) => p.active());
   return active?.length === 1 ? active[0] : undefined;
 }
-function directory(
+export function directory(
   nav: Navigation,
   includeViews = false,
   breadcrumbs?: Map<string, string>,
@@ -554,11 +557,13 @@ export async function openSidebar(
   navigate: () => Navigation | undefined,
   title: string,
   signal?: AbortSignal,
+  checkpoint?: () => Promise<void>,
 ) {
   const before = navigate();
   const guard = before?.captureSessionGuard?.();
   if (!before?.selectSidebar || !guard || !title.trim())
     throw new AgentPlanError('侧栏不可用');
+  const scope = before.scope?.();
   const path = before.path,
     key = before.viewKey;
   await guard();
@@ -566,8 +571,14 @@ export async function openSidebar(
   await before.refreshMenus?.();
   await guard();
   signal?.throwIfAborted();
+  await checkpoint?.();
   const nav = navigate();
-  if (!nav?.selectSidebar || nav.path !== path || key !== nav.viewKey)
+  if (
+    !nav?.selectSidebar ||
+    nav.scope?.() !== scope ||
+    nav.path !== path ||
+    key !== nav.viewKey
+  )
     throw new AgentPlanError('页面已变化');
   const matches = [...directory(nav, true)].filter(
     ([, label]) => label === title.trim(),

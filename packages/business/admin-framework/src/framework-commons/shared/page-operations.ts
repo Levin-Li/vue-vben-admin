@@ -2,6 +2,7 @@ import { nextTick, onBeforeUnmount } from 'vue';
 
 /** 已经按当前页面、对象和权限过滤的操作。key 和 revision 只留在浏览器内。 */
 export interface PageOperation {
+  element?: HTMLElement;
   key: string;
   label: string;
   target?: string;
@@ -10,7 +11,7 @@ export interface PageOperation {
   kind?: '输入' | '选择';
   options?: string[];
   display?: string;
-  run: (value?: string) => unknown;
+  run: (value?: string, check?: () => void) => unknown;
 }
 export interface OperationSurface {
   path: string;
@@ -23,6 +24,7 @@ export interface OperationSurface {
 }
 type Provider = () => OperationSurface | undefined;
 type Navigation = {
+  scope?: () => string;
   path: string;
   viewKey?: string;
   captureSessionGuard?: () => () => Promise<void>;
@@ -75,27 +77,62 @@ const changed = () => new Error('页面、对象、权限或可用操作已变�
 export function operationSession(
   navigate: () => Navigation | undefined,
   confirm: Confirm,
+  beforeRun?: (action: PageOperation) => void,
 ) {
   let sequence = 0,
     busy = false;
   const pending = new Map<string, (value?: string) => Promise<string>>();
+  const bindings = new Map<
+    string,
+    { provider: Provider; key: string; element?: HTMLElement }
+  >();
+  const labels = new Set<string>();
+  const covered = new Set<HTMLElement>();
+  const signature = (a: PageOperation) =>
+    JSON.stringify([
+      a.kind ?? '按钮',
+      a.label.slice(0, 100),
+      a.target?.slice(0, 140) ?? '',
+    ]);
+  function unique(actions: PageOperation[]) {
+    const seen = new Map<string, number>();
+    for (const item of actions)
+      seen.set(signature(item), (seen.get(signature(item)) ?? 0) + 1);
+    return actions.filter((item) => seen.get(signature(item)) === 1);
+  }
   function inspect(offset = 0) {
     pending.clear();
+    bindings.clear();
+    covered.clear();
+    labels.clear();
     const nav = navigate();
     const current = nav && active(nav.path);
     if (!nav || !current || !nav.captureSessionGuard)
       return { title: '暂无可用页面操作', actions: [] };
     const { provider, view } = current;
+    const scope = nav.scope?.();
+    for (const a of view.actions) {
+      labels.add(a.label);
+      if (a.element) covered.add(a.element);
+    }
+    const available = unique(view.actions);
     const guard = nav.captureSessionGuard();
     const path = nav.path,
       route = nav.viewKey;
     const start = Number.isSafeInteger(offset) && offset >= 0 ? offset : 0;
-    const actions = view.actions.slice(start, start + 32).map((action) => {
+    const actions = available.slice(start, start + 32).map((action) => {
       const id = 'op' + ++sequence;
       const { key, label, target, readOnly, confirm: reason } = action;
+      bindings.set(id, { provider, key, element: action.element });
       const resolve = () => {
         const now = navigate();
-        if (!now || now.path !== path || now.viewKey !== route) throw changed();
+        if (
+          !now ||
+          now.scope?.() !== scope ||
+          now.path !== path ||
+          now.viewKey !== route
+        )
+          throw changed();
         const next = active(path);
         if (
           !next ||
@@ -103,7 +140,7 @@ export function operationSession(
           next.view.revision !== view.revision
         )
           throw changed();
-        const matches = next.view.actions.filter((a) => a.key === key);
+        const matches = unique(next.view.actions).filter((a) => a.key === key);
         const found = matches[0];
         if (
           matches.length !== 1 ||
@@ -112,6 +149,8 @@ export function operationSession(
           found.target !== target ||
           found.readOnly !== readOnly ||
           found.confirm !== reason ||
+          found.element !== action.element ||
+          JSON.stringify(found.options) !== JSON.stringify(action.options) ||
           found.display !== action.display
         )
           throw changed();
@@ -131,7 +170,18 @@ export function operationSession(
         )
           return '用户取消，未执行，停止该操作';
         await guard();
-        const result = await resolve().run(value);
+        const live = resolve();
+        beforeRun?.(live);
+        const result = await live.run(value, () => {
+          const now = navigate();
+          if (
+            !now ||
+            now.path !== path ||
+            now.viewKey !== route ||
+            now.scope?.() !== scope
+          )
+            throw changed();
+        });
         await nextTick();
         await guard();
         if (!navigate()) throw changed();
@@ -157,9 +207,10 @@ export function operationSession(
           ? view.summary.slice(0, 3000) + '…（截断，不能据此核对末尾数据）'
           : view.summary,
       actions,
-      actionCount: view.actions.length,
+      ambiguous: view.actions.length - available.length || undefined,
+      actionCount: available.length,
       next:
-        start + actions.length < view.actions.length
+        start + actions.length < available.length
           ? start + actions.length
           : undefined,
     };
@@ -175,5 +226,11 @@ export function operationSession(
       busy = false;
     }
   }
-  return { inspect, execute };
+  return {
+    inspect,
+    execute,
+    binding: (id: string) => bindings.get(id),
+    covered: (el: HTMLElement) => covered.has(el),
+    hasLabel: (label: string) => labels.has(label),
+  };
 }

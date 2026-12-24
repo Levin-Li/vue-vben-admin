@@ -63,3 +63,71 @@ it.each(['切页', '遮挡', '禁用', '重绘'])(
     expect(click).not.toHaveBeenCalled();
   },
 );
+
+it('原生日期和树节点按可见名称操作，日期回读', async () => {
+  const { ui, button, hit } = setup();
+  button.outerHTML =
+    '<input aria-label="日期" type="date"><div role="treeitem" aria-label="北区"></div>';
+  const input = document.querySelector('input[type=date]') as HTMLInputElement;
+  hit.mockReturnValue(input);
+  const field = ui.inspect().controls[0]!;
+  expect(field.label).toBe('日期');
+  await ui.act(String(field.id), '2026-12-24');
+  expect(input.value).toBe('2026-12-24');
+  const tree = document.querySelector('[role=treeitem]') as HTMLElement;
+  hit.mockReturnValue(tree);
+  const click = vi.fn();
+  tree.onclick = click;
+  const node = ui.inspect().controls[0]!;
+  await ui.act(String(node.id));
+  expect(click).toHaveBeenCalledOnce();
+});
+
+it('虚拟列表只滚动一屏，滚动后原引用失效', async () => {
+  const confirm = vi.fn(async () => true);
+  const { ui, button, hit } = setup(confirm);
+  button.outerHTML = '<div class="rc-virtual-list-holder"></div>';
+  const el = document.querySelector('.rc-virtual-list-holder') as HTMLElement;
+  Object.defineProperties(el, {
+    scrollHeight: { value: 800 },
+    clientHeight: { value: 100 },
+  });
+  hit.mockReturnValue(el);
+  const id = String(ui.inspect().controls[0]!.id);
+  await ui.act(id, '下');
+  expect(el.scrollTop).toBe(80);
+  expect(confirm).not.toHaveBeenCalled();
+  await expect(ui.act(id, '下')).rejects.toThrow();
+});
+
+it('同名 DOM 控件跨页也不能凭顺序选取', () => {
+  const { ui, button, hit } = setup();
+  const nodes = Array.from({ length: 33 }, (_, i) => {
+    const el = document.createElement('button');
+    el.setAttribute('aria-label', i % 32 ? '记录' + i : '删除');
+    el.getBoundingClientRect = () => new DOMRect(0, i * 10, 10, 10);
+    return el;
+  });
+  button.parentElement!.replaceChildren(...nodes);
+  hit.mockImplementation((_x, y) => nodes[Math.floor(y / 10)]!);
+  expect(ui.inspect().controls.some((c) => c.label === '删除')).toBe(false);
+  expect(ui.inspect(32).controls).toEqual([]);
+});
+
+it('拖拽重验双方并遵循目标是否接受 drop', async () => {
+  const { ui, button, hit } = setup();
+  button.outerHTML =
+    '<div draggable="true" aria-label="甲"></div><div draggable="true" aria-label="乙"></div>';
+  const [start, end] = [
+    ...document.querySelectorAll<HTMLElement>('[draggable]'),
+  ];
+  end!.getBoundingClientRect = () => new DOMRect(120, 10, 50, 50);
+  hit.mockImplementation((x) => (x > 100 ? end! : start!));
+  const drop = vi.fn();
+  end!.addEventListener('dragover', (event) => event.preventDefault());
+  end!.addEventListener('drop', drop);
+  const pair = ui.inspect().controls;
+  expect(pair).toHaveLength(2);
+  await ui.act(String(pair[0]!.id), String(pair[1]!.id));
+  expect(drop).toHaveBeenCalledOnce();
+});

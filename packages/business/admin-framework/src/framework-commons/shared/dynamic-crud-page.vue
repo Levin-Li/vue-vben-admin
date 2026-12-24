@@ -10142,9 +10142,26 @@ if (!props.embedded) usePageOperations(()=>{
   if(detail && (!source || !actionResultUsesRetrievePolicy.value)) return;
   const rows=detail ? [source!] : agentRows();
   const actions=rows.flatMap((row,i)=>sharedButtons(row,detail?-1:i,detail));
-  if (!detail) actions.push(...sharedListButtons('toolbar'),...sharedListButtons('batch'));
+  if (!detail) {
+    actions.push(...sharedListButtons('toolbar'),...sharedListButtons('batch'));
+    const search: PageOperation[]=[];
+    if(!slots['list-query'] && searchFieldItems.value.length) {
+      for(const item of visibleSearchFieldItems.value){
+        if(!agentSearchable(item) || (item.kind!=='range' && !publicField(item.field)))continue;
+        const options=item.kind==='range'?undefined:agentDescribe(item.field).options;
+        search.push({
+          key:'query:'+item.key, label:searchFieldName(item), target:'查询条件', readOnly:true,
+          kind:options?'选择':'输入', options,
+          display:item.kind==='range'?undefined:String(summary(item.field,searchState[item.key])??''),
+          run:(value,check)=>agentQuery({values:JSON.stringify({[item.key]:value})},check!),
+        });
+      }
+      search.push({key:'list:query',label:'查询',readOnly:true,run:(_,check)=>agentAct({action:'query'},check!)});
+    }
+    actions.unshift(...search);
+  }
   return {path:pageEntryPath,title:props.config.title,dialog:detail,
-    revision:JSON.stringify([agentRevision(),rows.map(row=>[rowLoadingScope(row),row.tenantId,row.optimisticLock,row.definitionVersion]),selectedRows.value.map(row=>[rowLoadingScope(row),row.tenantId,row.optimisticLock])]),
+    revision:JSON.stringify([agentRevision(),searchState,rows.map(row=>[rowLoadingScope(row),row.tenantId,row.optimisticLock,row.definitionVersion]),selectedRows.value.map(row=>[rowLoadingScope(row),row.tenantId,row.optimisticLock])]),
     summary:JSON.stringify(rows.map((r,i)=>({row:i+1,...agentSummary(orderedVisibleTableFields.value.filter(f=>!hasTableCellSlot(f.key)),r)}))),
     actions};
 });
