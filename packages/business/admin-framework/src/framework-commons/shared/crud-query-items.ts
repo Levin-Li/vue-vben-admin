@@ -183,6 +183,7 @@ export function allQueryLabel(field: QueryLabelSource) {
   if (typeof field !== 'string' && isCrudBooleanField(field)) {
     return field.label.trim();
   }
+  if (typeof field !== 'string' && field.emptyQueryLabel?.trim()) return field.emptyQueryLabel.trim();
   const label = typeof field === 'string' ? field : field.label;
   return '全部' + label.trim().replace(/^(?:全部)?(?:所属|归属)(?=.)|^全部(?=.)/u,'');
 }

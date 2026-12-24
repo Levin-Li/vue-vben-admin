@@ -136,10 +136,10 @@ export function dataSourceCrudConfig(options: {
     allowCreate: true, allowEdit: true, allowDelete: false, allowRetrieve: true,
     // 所属租户和默认组织可为空，但新增时需要与必填连接字段一起优先展示。
     briefFields: { create: ['tenantId', 'orgId', 'username', 'password'] },
-    ...(!options.quick ? { rowActions: [options.deleteAction, options.connectionAction, ...(options.modelActions ?? [])]
+    ...(!options.quick ? { defaultVisibleActionCount: 4, followCreatedTenant: true, rowActions: [options.deleteAction, options.connectionAction, ...(options.modelActions ?? [])]
       .filter((action): action is CrudRowAction => !!action) } : {}),
     editVisibleOn: 'systemDefault != true', recordKey: 'id', title: '数据源管理',
-    description: '管理本项目默认数据源和外部数据库连接。', defaultQuery: { pageIndex: 1, pageSize: 10 },
+    description: '管理本系统数据源和外部数据库连接。', defaultQuery: { pageIndex: 1, pageSize: 10 },
     ...(options.afterCreate ? { afterSave: async ({ created, id, formState }) => { if (created && id) options.afterCreate?.(id, formState); return undefined; } } : {}),
     fields: [
       // 生成标识（含集合）用于内部定位，连接池容量用于运行配置，均不作为普通查询条件。

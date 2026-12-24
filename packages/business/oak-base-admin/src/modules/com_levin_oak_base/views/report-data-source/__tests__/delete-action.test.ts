@@ -47,7 +47,7 @@ import {
   resetReportTenantView,
   setReportTenantView,
 } from '../../../api/report-request-service';
-import { setCurrentGlobalOrgId } from '@levin/admin-framework/framework-commons/app/global-org-context-state';
+import { setCurrentGlobalOrgId, setGlobalUserOrgContextEnabled } from '@levin/admin-framework/framework-commons/app/global-org-context-state';
 
 const CrudStub = defineComponent({
   props: ['config'],
@@ -66,6 +66,7 @@ const row = () => ({
 
 describe('数据源标准 CRUD 删除候选', () => {
   beforeEach(() => {
+    setGlobalUserOrgContextEnabled(true);
     vi.clearAllMocks();
     access.accessToken = 'one';
     access.accessCodes = ['delete'];
@@ -146,6 +147,7 @@ describe('数据源标准 CRUD 删除候选', () => {
     const { wrapper, config, success } = await setup();
     try {
       const action = config.rowActions.find((item: any) => item.label === '测试连接');
+      expect(config.rowActions.indexOf(action) + 2).toBeLessThan(config.defaultVisibleActionCount);
       const source = { ...row(), tenantId: 'tenant-a', enable: true, databaseType: 'PostgreSQL' };
       api.list.mockResolvedValue({ items: [source], totals: 1 });
       const page = await config.apiService.list({ pageIndex: 1, pageSize: 10 });

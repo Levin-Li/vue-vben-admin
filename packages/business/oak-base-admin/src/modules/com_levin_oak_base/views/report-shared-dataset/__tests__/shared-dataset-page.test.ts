@@ -15,7 +15,7 @@ vi.mock('@levin/admin-framework/framework-commons/rbac-access', () => ({ useRbac
   !access.denied.includes(value) && (value !== 'delete' || permissions.deleteAllowed) }) }));
 vi.mock('@levin/admin-framework/framework-commons/shared/crud-permissions', () => ({ buildApiMethodPermissions: (_: unknown, name: string) => name === 'delete' && !permissions.metadataPresent ? [] : [name] }));
 import Page from '../index.vue';
-import { setCurrentGlobalOrgId } from '@levin/admin-framework/framework-commons/app/global-org-context-state';
+import { setCurrentGlobalOrgId, setGlobalUserOrgContextEnabled } from '@levin/admin-framework/framework-commons/app/global-org-context-state';
 import { resetReportTenantView, setReportTenantView } from '../../../api/report-request-service';
 
 const stubs = {
@@ -37,6 +37,7 @@ const stubs = {
 };
 describe('共享数据集管理页面', () => {
   beforeEach(() => {
+    setGlobalUserOrgContextEnabled(true);
     vi.clearAllMocks(); listErrors.length = 0; resetReportTenantView(); access.accessToken = 'one'; access.accessCodes = []; access.denied = []; setCurrentGlobalOrgId(undefined); permissions.deleteAllowed = true; permissions.metadataPresent = true;
     api.list.mockResolvedValue({ items: [], totals: 0 });
     api.createLocalCatalog.mockResolvedValue({ sources: [{ id: 'users', title: '用户', fields: [] }], conditionSources: [], relations: [] });
@@ -139,6 +140,22 @@ describe('共享数据集管理页面', () => {
     expect(api.draft).toHaveBeenLastCalledWith('visible', 'tenant-new');
     wrapper.unmount();
   });
+  it('新增记录不在当前页时只提示一次，导出不消耗提示', async () => {
+    const wrapper = mount(Page, { global: { stubs } }); await flushPromises();
+    const config = wrapper.findComponent(stubs.DynamicCrudPage).props('config');
+    const warning = vi.spyOn(message, 'warning').mockImplementation(() => ({}) as any);
+    try {
+      api.createBasic.mockResolvedValueOnce('new-id');
+      api.list.mockResolvedValue({ items: [], totals: 0 });
+      await config.apiService.create({ name: '新数据集' });
+      await config.apiService.listForExport({});
+      expect(warning).not.toHaveBeenCalled();
+      await config.apiService.list({});
+      await config.apiService.list({});
+      expect(warning).toHaveBeenCalledOnce();
+      expect(warning).toHaveBeenCalledWith(expect.stringContaining('按名称查询'));
+    } finally { warning.mockRestore(); wrapper.unmount(); }
+  });
   it('基本信息使用公共 CRUD 并传递租户、组织和版本', async () => {
     api.createBasic.mockResolvedValue('new-id'); api.updateBasic.mockResolvedValue(undefined);
     api.draft.mockResolvedValue({ id: 'd1', optimisticLock: 2, definitionVersion: 3 });
@@ -146,7 +163,10 @@ describe('共享数据集管理页面', () => {
     const config = wrapper.findComponent(stubs.DynamicCrudPage).props('config');
     expect(config.allowCreate).toBe(true); expect(config.allowEdit).toBe(true); expect(config.allowRetrieve).toBe(true);
     expect(config.briefFields.create).toEqual(['tenantId', 'orgId']);
-    await config.apiService.create({ name: '数据集', tenantId: 'tenant', orgId: 'org' });
+    expect(config.followCreatedTenant).toBe(true);
+    api.createBasic.mockResolvedValueOnce('');
+    await expect(config.apiService.create({ name: '数据集' })).rejects.toThrow('未能确认');
+    await expect(config.apiService.create({ name: '数据集', tenantId: 'tenant', orgId: 'org' })).resolves.toBe('new-id');
     expect(api.createBasic).toHaveBeenCalledWith({ name: '数据集', tenantId: 'tenant', orgId: 'org' });
     await config.apiService.update({ id: 'd1', name: '新名称', optimisticLock: 2, definitionVersion: 3, tenantId: 'tenant' });
     expect(api.updateBasic).toHaveBeenCalledWith({ id: 'd1', name: '新名称', expectedLock: 2, expectedDefinitionVersion: 3, tenantId: 'tenant' });
