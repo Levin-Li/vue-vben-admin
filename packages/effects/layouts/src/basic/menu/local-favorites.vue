@@ -31,7 +31,9 @@ let observedMenuItem: Element | undefined;
 function observeMenuItemHeight() {
   const sidebar = favoritesSection.value?.closest('aside');
   if (!sidebar) return;
-  const candidates = sidebar.querySelectorAll<HTMLElement>('.vben-menu-item');
+  const candidates = sidebar.querySelectorAll<HTMLElement>(
+    '.vben-menu-item, .vben-sub-menu-content',
+  );
   const item = [...candidates].find((element) => {
     return element.offsetHeight > 0 && !element.closest('.local-favorites');
   });
@@ -338,7 +340,7 @@ function reorder(path: string, target: string) {
 <style scoped>
 /* 本地收藏采用独立卡片，操作可通过键盘聚焦。 */
 .local-favorites {
-  --favorite-row-height: calc(var(--favorite-menu-height, 2.625rem) + 0.3rem);
+  --favorite-row-height: var(--favorite-menu-height, 2.625rem);
   --favorite-unit: calc(var(--font-size-sidebar-menu, 0.875rem) / 0.875);
   padding: 0.25rem 0.5rem 0.3125rem;
   color: hsl(var(--foreground));

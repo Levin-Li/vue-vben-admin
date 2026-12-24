@@ -18,7 +18,7 @@ const menus = [
 describe('本地菜单收藏', () => {
   beforeEach(() => localStorage.clear());
 
-  it('跟随普通菜单项实际高度变化', async () => {
+  it.each(['vben-menu-item', 'vben-sub-menu-content'])('跟随一级菜单 %s 实际高度变化', async (menuClass) => {
     let resizeCallback: (() => void) | undefined;
     const original = globalThis.ResizeObserver;
     vi.stubGlobal(
@@ -36,7 +36,7 @@ describe('本地菜单收藏', () => {
     const container = document.createElement('div');
     const menuItem = document.createElement('div');
     let height = 42;
-    menuItem.className = 'vben-menu-item';
+    menuItem.className = menuClass;
     Object.defineProperty(menuItem, 'offsetHeight', { get: () => height });
     menuItem.getBoundingClientRect = () => ({ height: height * 4 }) as DOMRect;
     sidebar.append(container, menuItem);
