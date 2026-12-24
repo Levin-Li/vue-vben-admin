@@ -3,6 +3,7 @@ import type { MenuRecordRaw } from '@vben/runtime/types';
 
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 
+import { useEffectiveRootFontSize } from '@vben-core/foundation/composables';
 import { VbenIcon } from '@vben-core/ui/shadcn';
 
 // 收藏仅记录路径，展示内容始终从当前授权菜单重新取得。
@@ -20,7 +21,8 @@ const editingPath = ref('');
 const draftName = ref('');
 const editInputs = ref<HTMLInputElement[]>([]);
 const favoritesSection = ref<HTMLElement>();
-const menuItemHeight = ref(42);
+const rootFontSize = useEffectiveRootFontSize();
+const menuItemHeightRem = ref(2.625);
 let menuResizeObserver: ResizeObserver | undefined;
 let menuMutationObserver: MutationObserver | undefined;
 let observedMenuItem: Element | undefined;
@@ -33,9 +35,12 @@ function observeMenuItemHeight() {
   const item = [...candidates].find((element) => {
     return element.offsetHeight > 0 && !element.closest('.local-favorites');
   });
-  if (!item) return;
-  // CSS 变量需要布局高度，不能再次使用已包含全局 zoom 的可视高度。
-  menuItemHeight.value = item.offsetHeight;
+  if (!item) {
+    menuItemHeightRem.value = 2.625;
+    return;
+  }
+  // 按当前根字号换算布局高度，避免把全局缩放重复计入收藏行。
+  menuItemHeightRem.value = item.offsetHeight / rootFontSize.value;
   if (item !== observedMenuItem) {
     if (observedMenuItem) menuResizeObserver?.unobserve(observedMenuItem);
     observedMenuItem = item;
@@ -43,6 +48,7 @@ function observeMenuItemHeight() {
   }
 }
 
+watch(rootFontSize, observeMenuItemHeight, { flush: 'post' });
 watch(
   favoritesSection,
   (section) => {
@@ -223,7 +229,7 @@ function reorder(path: string, target: string) {
     ref="favoritesSection"
     class="local-favorites"
     aria-label="我的收藏"
-    :style="{ '--favorite-menu-height': `${menuItemHeight}px` }"
+    :style="{ '--favorite-menu-height': `${menuItemHeightRem}rem` }"
   >
     <div class="local-favorites__heading">
       <span class="local-favorites__title"
@@ -332,6 +338,7 @@ function reorder(path: string, target: string) {
 <style scoped>
 /* 本地收藏采用独立卡片，操作可通过键盘聚焦。 */
 .local-favorites {
+  --favorite-row-height: calc(var(--favorite-menu-height, 2.625rem) + 0.3rem);
   --favorite-unit: calc(var(--font-size-sidebar-menu, 0.875rem) / 0.875);
   padding: 0.25rem 0.5rem 0.3125rem;
   color: hsl(var(--foreground));
@@ -344,7 +351,7 @@ function reorder(path: string, target: string) {
   justify-content: space-between;
   padding: calc(0.5 * var(--favorite-unit));
   font-weight: 600;
-  border: 1px solid hsl(var(--foreground) / 13%);
+  border: 0.0625rem solid hsl(var(--foreground) / 13%);
   border-radius: 0.625rem;
   background: hsl(var(--foreground) / 6%);
 }
@@ -389,7 +396,7 @@ function reorder(path: string, target: string) {
 /* 空收藏提示与收藏项保持相同高度，并在两个方向居中。 */
 .local-favorites__empty {
   display: flex;
-  min-height: calc(var(--favorite-menu-height, 2.625rem) + 0.5rem);
+  min-height: var(--favorite-row-height);
   align-items: center;
   justify-content: center;
   margin: 0.4375rem 0 0.125rem;
@@ -398,8 +405,7 @@ function reorder(path: string, target: string) {
 .local-favorites__item {
   display: flex;
   align-items: center;
-  /* 在普通菜单项当前实际高度基础上增加 8px。 */
-  min-height: calc(var(--favorite-menu-height, 2.625rem) + 0.5rem);
+  min-height: var(--favorite-row-height);
   margin: 0.4375rem 0 0.125rem 0.875rem;
   border-radius: 0.5rem;
   background: transparent;
@@ -429,7 +435,7 @@ function reorder(path: string, target: string) {
   padding: 0.25rem 0.375rem;
   color: hsl(var(--foreground));
   background: hsl(var(--background));
-  border: 1px solid hsl(var(--primary));
+  border: 0.0625rem solid hsl(var(--primary));
   border-radius: 0.25rem;
 }
 .local-favorites__editor button {

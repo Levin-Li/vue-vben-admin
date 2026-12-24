@@ -47,13 +47,13 @@ describe('本地菜单收藏', () => {
     });
     await wrapper.vm.$nextTick();
     expect(wrapper.get('.local-favorites').attributes('style')).toContain(
-      '--favorite-menu-height: 42px',
+      '--favorite-menu-height: 2.625rem',
     );
     height = 54;
     resizeCallback?.();
     await wrapper.vm.$nextTick();
     expect(wrapper.get('.local-favorites').attributes('style')).toContain(
-      '--favorite-menu-height: 54px',
+      '--favorite-menu-height: 3.375rem',
     );
     wrapper.unmount();
     sidebar.remove();
