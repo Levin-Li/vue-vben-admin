@@ -21,9 +21,12 @@ export function taskJournal() {
     offline = true;
   };
   const pending = () => sessionStorage.getItem(key) !== null;
-  function begin(signature: string) {
+  function check(signature: string) {
     if (pending() || attempted.has(signature) || navigator.onLine === false)
       throw new AgentPlanError('上次操作未核实或已执行，请复核，禁止重放');
+  }
+  function begin(signature: string) {
+    check(signature);
     sessionStorage.setItem(key, 'pending');
     attempted.add(signature);
     dispatched = true;
@@ -40,6 +43,7 @@ export function taskJournal() {
   }
   return {
     pending,
+    check,
     begin,
     finish,
     unknown,

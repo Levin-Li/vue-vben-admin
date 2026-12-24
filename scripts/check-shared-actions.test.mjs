@@ -70,3 +70,20 @@ test('静态覆盖、拒绝、观察和真实操作证据独立统计', async ()
     runtimeCoverage(pages, [{ ...run, resource: 'unknown' }]),
   );
 });
+
+test('受控选择框能复用原始 change，未监听变更的展示控件不注入', () => {
+  const source =
+    '<template><Select :value="selected" :options="items" @change="change"/><Select :value="fixed" /></template>';
+  assert.equal(
+    connectButtons(source, 'Editor.vue'),
+    source.replace('<Select ', '<Select v-business-action:field '),
+  );
+});
+
+test('同名按钮使用已有的静态工具提示消歧，动态提示不二次执行', () => {
+  const code =
+    '<template><Tooltip title="新建一行"><Button @click="add()">添加</Button></Tooltip><Tooltip :title="describe()"><Button @click="insert()">添加</Button></Tooltip></template>';
+  const result = connectButtons(code);
+  assert.match(result, /v-business-action:button=.*新建一行/);
+  assert.equal(result.match(/describe\(\)/g).length, 1);
+});

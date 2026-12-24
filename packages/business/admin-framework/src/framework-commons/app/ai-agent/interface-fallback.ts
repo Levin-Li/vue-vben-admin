@@ -1,3 +1,4 @@
+import { browserValue } from '../../shared/control-value';
 import { AgentPlanError } from './skills';
 import { imageRegions } from './image-regions';
 import type { Navigation } from './page';
@@ -311,7 +312,9 @@ export function interfaceSession(ctx: Context) {
     view = nav.viewKey;
     guard = nav.captureSessionGuard();
     const choices: { label: string; checked: boolean }[] = [];
+    const sections: { title: string; rows: number; state: string }[] = [];
     const fields = new Set<string>();
+    const errors = new Set<string>();
     const controls: Record<string, unknown>[] = [],
       messages: string[] = [];
     const register = (
@@ -334,7 +337,81 @@ export function interfaceSession(ctx: Context) {
       images = 0,
       next: number | undefined;
     for (const area of areas()) {
+      // 非标准空态和行数只读取完全匹配的短文本，不采集相邻业务值。
+      for (const hint of area.root.querySelectorAll<HTMLElement>(
+        'div,span,p,small',
+      )) {
+        if (messages.length >= 8) break;
+        if (
+          hint.childElementCount ||
+          hint.closest('button,option,td,[role=option]')
+        )
+          continue;
+        const value = hint.textContent?.trim();
+        if (
+          !value ||
+          !/^(?:暂无数据|暂无记录|没有数据|无匹配结果|no data|no results|(?:\d+(?:\.\d+)?\s*ms\s*·\s*)?\d{1,9}\s*行)$/i.test(
+            value,
+          )
+        )
+          continue;
+        if (!visible(hint) || !point(area, hint)) continue;
+        if (!messages.includes(value)) messages.push(value);
+        const match = value.match(/(\d+)\s*行$/);
+        if (match && sections.length < 16) {
+          const headings = hint.parentElement?.querySelectorAll<HTMLElement>(
+            'h1,h2,h3,h4,h5,h6,[role=heading]',
+          );
+          const heading = headings?.length === 1 ? headings[0] : undefined;
+          if (heading && visible(heading)) {
+            const title = short(heading.innerText || heading.textContent);
+            const rows = Number(match[1]);
+            if (title)
+              sections.push({
+                title,
+                rows,
+                state: rows > 0 ? '有数据' : '暂无数据',
+              });
+          }
+        }
+      }
+      // 局部加载失败可能出现在正常内容之后，不能被普通标题数量上限截掉。
+      for (const alert of area.root.querySelectorAll<HTMLElement>(
+        '[role=alert],.ant-alert-error,.ant-form-item-explain-error',
+      )) {
+        if (errors.size >= 6) break;
+        if (!visible(alert) || !point(area, alert)) continue;
+        const msg = short(alert.innerText || alert.textContent);
+        if (
+          alert.matches('.ant-alert-error,.ant-form-item-explain-error') ||
+          /失败|无权|拒绝|不可用|出错|错误|failed|denied/i.test(msg)
+        )
+          errors.add(msg || '当前页面有错误提示');
+      }
       if (area.root.matches(dialogSelector)) {
+        for (const value of area.root.querySelectorAll<HTMLElement>(
+          'dt + dd',
+        )) {
+          const key = value.previousElementSibling as HTMLElement;
+          const name = short(key.innerText || key.textContent);
+          if (
+            !/(状态|版本|版本号|进度|阶段)$/.test(name) ||
+            !visible(key) ||
+            !visible(value) ||
+            !point(area, value)
+          )
+            continue;
+          const display = short(value.innerText || value.textContent);
+          if (
+            display &&
+            display.length <= 32 &&
+            !value.querySelector(
+              'input,textarea,select,[hidden],[aria-hidden=true]',
+            ) &&
+            messages.length < 12
+          )
+            messages.push(name + '：' + display);
+        }
         for (const box of area.root.querySelectorAll<HTMLInputElement>(
           'input[type=checkbox]',
         )) {
@@ -398,10 +475,21 @@ export function interfaceSession(ctx: Context) {
             continue;
           }
           const { data } = frame;
+          let coloredPixels = 0;
+          for (let i = 0; i < data.data.length; i += 4) {
+            const r = data.data[i]!,
+              g = data.data[i + 1]!,
+              b = data.data[i + 2]!;
+            if (
+              data.data[i + 3]! > 128 &&
+              Math.max(r, g, b) - Math.min(r, g, b) > 75
+            )
+              coloredPixels++;
+          }
           const base = { area, el, stamp: stamp(el), bitmap: frame };
           register(
             { ...base, kind: '图像', name: el.tagName + ' ' + images },
-            { width: data.width, height: data.height },
+            { width: data.width, height: data.height, coloredPixels },
           );
           for (const region of imageRegions(
             data.data,
@@ -459,6 +547,8 @@ export function interfaceSession(ctx: Context) {
         return false;
       }),
       messages,
+      sections,
+      errors: [...errors],
       fields: [...fields],
       choices,
       next,
@@ -609,7 +699,9 @@ export function interfaceSession(ctx: Context) {
           value!.length > (input as HTMLInputElement).maxLength
         )
           throw stale();
-        input.value = value!;
+        value = browserValue(input as HTMLInputElement, value!);
+        if (value === undefined) throw stale();
+        input.value = value;
         if (input.value !== value) throw stale();
       }
       input.dispatchEvent(new win.Event('input', { bubbles: true }));

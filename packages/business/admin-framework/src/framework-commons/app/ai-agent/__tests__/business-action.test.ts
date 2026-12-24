@@ -107,3 +107,129 @@ it('外壳禁用鼠标但内容可交互的弹窗必须拦截旧页面按钮', a
     vi.restoreAllMocks();
   }
 });
+
+it('把重复行中的普通按钮和前置标题配对，不丢弃两行或混淆目标', async () => {
+  const path = '/editor',
+    change = vi.fn();
+  const d = createBusinessAction(() => path);
+  const page = mount(
+    defineComponent({
+      setup: () => () =>
+        h(
+          'main',
+          ['收入', '成本'].map((name) =>
+            h('div', [
+              h('span', name),
+              withDirectives(
+                h('button', { onClick: () => change(name) }, '分组'),
+                [[d]],
+              ),
+            ]),
+          ),
+        ),
+    }),
+    { attachTo: document.body },
+  );
+  const off = registerBusinessButtons(() => path);
+  try {
+    for (const el of (
+      page.element as HTMLElement
+    ).querySelectorAll<HTMLElement>('button,span')) {
+      el.style.visibility = 'visible';
+      vi.spyOn(el, 'getClientRects').mockReturnValue([
+        { width: 30 },
+      ] as unknown as DOMRectList);
+    }
+    const session = operationSession(
+      () => ({ path, captureSessionGuard: () => async () => {} }),
+      async () => true,
+    );
+    const actions = session.inspect().actions;
+    expect(actions.map((a) => a.target)).toEqual(['收入', '成本']);
+    await session.execute(actions[1]!.id);
+    expect(change).toHaveBeenCalledExactlyOnceWith('成本');
+  } finally {
+    off();
+    page.unmount();
+    vi.restoreAllMocks();
+  }
+});
+
+it('选择器用渲染标签匹配，忽略禁用候选并确认标签更新', async () => {
+  const path = '/picker',
+    d = createBusinessAction(() => path);
+  const item = ref('饼图');
+  const page = mount(
+    defineComponent({
+      setup: () => () =>
+        h('main', [
+          withDirectives(
+            h('div', { class: 'ant-select', 'aria-label': '类别' }, [
+              h('div', { class: 'ant-select-selector' }, [
+                h('input', {
+                  role: 'combobox',
+                  readonly: true,
+                  style: 'opacity:0',
+                  'aria-controls': 'options',
+                  'aria-expanded': 'true',
+                }),
+                h('span', { class: 'ant-select-selection-item' }, item.value),
+              ]),
+            ]),
+            [[d, undefined, 'field']],
+          ),
+          h('div', { class: 'ant-select-dropdown' }, [
+            h('div', { id: 'options' }),
+            h(
+              'div',
+              {
+                class: 'ant-select-item-option ant-select-item-option-disabled',
+              },
+              '柱状图',
+            ),
+            h(
+              'div',
+              {
+                class: 'ant-select-item-option',
+                onClick: () => {
+                  item.value = '柱状图';
+                },
+              },
+              '柱状图',
+            ),
+          ]),
+        ]),
+    }),
+    { attachTo: document.body },
+  );
+  const off = registerBusinessButtons(() => path);
+  try {
+    for (const el of (
+      page.element as HTMLElement
+    ).querySelectorAll<HTMLElement>('*')) {
+      el.style.visibility = 'visible';
+      vi.spyOn(el, 'getClientRects').mockReturnValue([
+        { width: 40 },
+      ] as unknown as DOMRectList);
+    }
+    const session = operationSession(
+      () => ({ path, captureSessionGuard: () => async () => {} }),
+      async () => true,
+    );
+    const select = session.inspect().actions[0]!;
+    expect(select.options).toEqual(['柱状图']);
+    expect(select).toMatchObject({
+      kind: '选择',
+      label: '类别',
+      display: '饼图',
+    });
+    await expect(session.execute(select.id, '柱状图')).resolves.toContain(
+      '已触发',
+    );
+    expect(session.inspect().actions[0]?.display).toBe('柱状图');
+  } finally {
+    off();
+    page.unmount();
+    vi.restoreAllMocks();
+  }
+});

@@ -72,6 +72,8 @@ afterEach(() => {
 
 it('中断状态跨任务生效，复核后原任务仍不能重放，参数不进存储', () => {
   const journal = taskJournal();
+  journal.check('私有参数');
+  expect(journal.pending()).toBe(false);
   journal.begin('私有参数');
   expect(JSON.stringify(sessionStorage)).not.toContain('私有参数');
   window.dispatchEvent(new Event('offline'));
@@ -80,6 +82,7 @@ it('中断状态跨任务生效，复核后原任务仍不能重放，参数不�
   const next = taskJournal();
   expect(() => next.begin('另一次写入')).toThrow();
   next.finish();
+  expect(() => journal.check('私有参数')).toThrow(/禁止重放/);
   expect(() => journal.begin('私有参数')).toThrow();
 });
 it('并发轮次互斥且失败后释放', async () => {
@@ -324,3 +327,191 @@ it.each(['我先观察当前页面。', '已进入，当前页记录数为 10 �
     expect(result.message.content).toBe('实际已核实');
   },
 );
+
+it('隐藏工作页仅能在已授权同一资源的前台观察，不能作为菜单入口', async () => {
+  const { canOperateCurrent, directory } = await import('../page');
+  const view = {
+    path: '/editor',
+    title: '明细编辑',
+    resource: 'item',
+    hidden: true,
+  };
+  const entry = {
+    path: '/list',
+    title: '业务列表',
+    resource: 'item',
+    hidden: false,
+  };
+  const nav = {
+    path: view.path,
+    menus: [{ path: entry.path, name: entry.title, disabled: false }],
+    open: vi.fn(),
+    resolve: (path: string) =>
+      path === view.path ? view : path === entry.path ? entry : undefined,
+  };
+  expect(directory(nav, true).has(view.path)).toBe(false);
+  expect(canOperateCurrent(nav)).toBe(true);
+  view.resource = 'other';
+  expect(canOperateCurrent(nav)).toBe(false);
+  view.resource = 'item';
+  nav.menus[0]!.disabled = true;
+  expect(canOperateCurrent(nav)).toBe(false);
+});
+
+it('长任务只精简已经过期的控件快照，保留最新观察、原始指令和历史执行结论', async () => {
+  const { compactObservations } = await import('../observation-history');
+  const raw = {
+    actions: [{ id: 'op-old', label: '重复控件'.repeat(500) }],
+    summary: '历史状态',
+  };
+  const first = {
+    type: 'function_call_result' as const,
+    callId: 'a',
+    name: 'act',
+    status: 'completed' as const,
+    output: JSON.stringify({ result: '已触发，待核验', page: raw }),
+  };
+  const last = {
+    ...first,
+    callId: 'b',
+    output: JSON.stringify({ ...raw, actions: [{ id: 'op-new' }] }),
+  };
+  const entries = [first, last];
+  const compact = compactObservations(entries);
+  expect(JSON.stringify(compact)).not.toContain('op-old');
+  expect(JSON.stringify(compact)).toContain('已触发，待核验');
+  expect(compact[1]).toEqual(last);
+  expect(first.output).toContain('op-old');
+  expect(compact[0]).toMatchObject({ callId: 'a' });
+});
+
+it('SDK 发送给模型的历史操作保留调用配对，旧观察不再包含失效引用', async () => {
+  const off = registerOperationSurface(() => ({
+    path: '/edit',
+    title: '编辑',
+    revision: '1',
+    actions: [{ key: 'edit', label: '当前按钮', readOnly: true, run: vi.fn() }],
+  }));
+  try {
+    const nav = {
+      path: '/edit',
+      menus: [{ path: '/edit', name: '编辑' }],
+      selectSidebar: vi.fn(),
+      open: vi.fn(),
+      captureSessionGuard: () => async () => {},
+    };
+    const calls = connection(
+      [['observe', { offset: 0 }]],
+      [['observe', { offset: 0 }]],
+      '核实完成',
+    );
+    await runAgentTurn(
+      [{ role: 'User', content: '核对页面' }],
+      '/edit',
+      false,
+      'test',
+      vi.fn(),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { navigation: () => nav },
+    );
+    const replies = calls.at(-1).messages.filter((m: any) => m.role === 'tool');
+    expect(replies).toHaveLength(2);
+    expect(replies[0].content).toContain('previousControlIdsOmitted');
+    expect(replies[0].content).not.toContain('当前按钮');
+    expect(replies[1].content).toContain('当前按钮');
+  } finally {
+    off();
+  }
+});
+
+it.each([
+  ['业务对象', 1],
+  ['错误文案', 0],
+])('准确编号的按钮只兼容自身文案 %s', async (value, count) => {
+  const run = vi.fn();
+  const off = registerOperationSurface(() => ({
+    path: '/items',
+    title: '对象目录',
+    revision: '1',
+    actions: [{ key: 'target', label: '业务对象', readOnly: true, run }],
+  }));
+  try {
+    const nav = {
+      path: '/items',
+      menus: [{ path: '/items', name: '目录' }],
+      open: vi.fn(),
+      selectSidebar: vi.fn(),
+      captureSessionGuard: () => async () => {},
+    };
+    const requests: any[] = connection(
+      [['observe', { offset: 0 }]],
+      () => {
+        const answer = JSON.parse(requests.at(-1).messages.at(-1).content);
+        return [['act', { id: answer.actions[0].id, value }]];
+      },
+      '检查结束',
+    );
+    await runAgentTurn(
+      [{ role: 'User', content: '选中业务对象' }],
+      '/items',
+      false,
+      'test',
+      vi.fn(),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { navigation: () => nav },
+    );
+    expect(run).toHaveBeenCalledTimes(count);
+  } finally {
+    off();
+  }
+});
+
+it('局部错误优先于没有证据的整页成功结论', async () => {
+  document.body.innerHTML = '<main><div role="alert">组件加载失败</div></main>';
+  const alert = document.querySelector('[role=alert]') as HTMLElement;
+  vi.spyOn(document, 'elementFromPoint').mockReturnValue(alert);
+  vi.spyOn(alert, 'getClientRects').mockReturnValue([
+    new DOMRect(0, 0, 100, 40),
+  ] as unknown as DOMRectList);
+  vi.spyOn(alert, 'getBoundingClientRect').mockReturnValue(
+    new DOMRect(0, 0, 100, 40),
+  );
+  vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+    visibility: 'visible',
+    display: 'block',
+    opacity: '1',
+    pointerEvents: 'auto',
+  } as CSSStyleDeclaration);
+  const nav = {
+    path: '/preview',
+    menus: [{ path: '/preview', name: '预览' }],
+    open: vi.fn(),
+    selectSidebar: vi.fn(),
+    captureSessionGuard: () => async () => {},
+  };
+  try {
+    connection([['observe', { offset: 0 }]], '已成功');
+    const result = await runAgentTurn(
+      [{ role: 'User', content: '预览并核对' }],
+      '/preview',
+      false,
+      'test',
+      vi.fn(),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { navigation: () => nav },
+    );
+    expect(result.message.content).toContain('组件加载失败');
+    expect(result.message.content).not.toContain('已成功');
+  } finally {
+    document.body.replaceChildren();
+  }
+});
