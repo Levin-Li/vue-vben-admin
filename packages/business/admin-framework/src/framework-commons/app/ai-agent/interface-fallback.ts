@@ -3,7 +3,7 @@ import { imageRegions } from './image-regions';
 import type { Navigation } from './page';
 
 const deny =
-  '.agent-panel,.agent-floating-window,.vben-draggable-floating-panel,[inert],[hidden],[aria-disabled=true],[aria-hidden=true],[aria-busy=true],:disabled,[contenteditable],.ant-modal-confirm,.ant-popconfirm,[role=alertdialog],a[href],.ant-select-disabled';
+  '.agent-panel,.agent-floating-window,.vben-draggable-floating-panel,[inert],[hidden],[aria-disabled=true],[aria-hidden=true],[aria-busy=true],:disabled,[contenteditable],.ant-modal-confirm,.ant-popconfirm,[role=alertdialog],a[href],.ant-select-disabled,.ant-select-item-option-disabled,.ant-tree-treenode-disabled,.ant-picker-cell-disabled';
 const sensitive =
   /密码|口令|密钥|令牌|验证码|验证挑战|签名|银行卡|身份证|手机号|邮箱|password|passcode|captcha|token|secret|api.?key|credential|private.?key|authorization|cookie|session|one-time-code|cc-number|bearer |sk-[a-z0-9]|[\w-]{32}|\d{11}|@/i;
 const short = (value?: string | null) => {
@@ -22,7 +22,7 @@ function visible(el: HTMLElement) {
     if (
       style.visibility !== 'visible' ||
       style.display === 'none' ||
-      style.pointerEvents === 'none' ||
+      (n === el && style.pointerEvents === 'none') ||
       style.opacity === '0'
     )
       return false;
@@ -56,6 +56,12 @@ function areas() {
       document.querySelector('main'),
   );
   if (!root) return [];
+  const popups = [
+    ...document.querySelectorAll<HTMLElement>(
+      '.ant-select-dropdown,.ant-picker-dropdown',
+    ),
+  ].filter((el) => visible(el) && !el.closest('.agent-panel'));
+  if (popups.length) return popups.length === 1 ? [{ root: popups[0]! }] : [];
   const result: Area[] = [{ root }];
   for (const frame of root.querySelectorAll('iframe')) {
     if (!visible(frame)) continue;
@@ -70,11 +76,32 @@ function areas() {
   }
   return result;
 }
-function point(area: Area, el: HTMLElement, x = 0.5, y = 0.5) {
+function point(
+  area: Area,
+  el: HTMLElement,
+  x = 0.5,
+  y = 0.5,
+): { clientX: number; clientY: number } | undefined {
   const rect = el.getBoundingClientRect();
   const clientX = rect.left + x * rect.width,
     clientY = rect.top + y * rect.height;
   const hit = el.ownerDocument.elementFromPoint(clientX, clientY);
+  // 仅助手挡住中心时，检查控件仍露出的边缘。图像坐标不能移动。
+  if (
+    x === 0.5 &&
+    y === 0.5 &&
+    !area.frame &&
+    !el.matches('img,canvas') &&
+    hit?.closest(
+      '.agent-panel,.agent-floating-window,.vben-draggable-floating-panel',
+    ) &&
+    !el.contains(hit)
+  ) {
+    for (const side of [0.9, 0.1]) {
+      const edge = point(area, el, side, y);
+      if (edge) return edge;
+    }
+  }
   if (!hit || !el.contains(hit)) return;
   if (area.frame) {
     const f = area.frame,
@@ -110,9 +137,15 @@ function label(el: HTMLElement) {
       .join(' ')
       .trim();
   return short(
-    el.getAttribute('aria-label') ||
+    (el.matches('.ant-tree-switcher')
+      ? '展开或折叠 ' +
+        (el.parentElement?.querySelector('.ant-tree-title')?.textContent ?? '')
+      : '') ||
+      el.getAttribute('aria-label') ||
       by ||
       own ||
+      el.closest('[role=group]')?.getAttribute('aria-label') ||
+      el.closest('.ant-form-item')?.querySelector('label')?.textContent ||
       el.getAttribute('placeholder') ||
       el.getAttribute('title') ||
       (el.tagName === 'INPUT' ? '' : el.innerText),
@@ -132,15 +165,43 @@ function description(el: HTMLElement) {
     )
   )
     return;
+  if (
+    el.matches('.rc-virtual-list-holder,[role=listbox]') &&
+    el.scrollHeight > el.clientHeight
+  )
+    return {
+      name: short(el.getAttribute('aria-label')) || '可滚动列表',
+      kind: '滚动',
+      position: el.scrollTop,
+    };
   const name = label(el);
+  if (name && el.getAttribute('draggable') === 'true' && el.tagName !== 'IMG')
+    return { name, kind: '拖拽' };
   if (!name) return;
   if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
     const input = el as HTMLInputElement;
+    if (
+      input.closest('.ant-picker,.ant-select') &&
+      input.getAttribute('aria-expanded') !== 'true'
+    )
+      return { name, kind: '点击', expanded: false };
     if (input.readOnly) return;
     if (['checkbox', 'radio'].includes(input.type))
       return { name, kind: '点击', checked: input.checked };
-    if (!['text', 'search', 'number', 'textarea'].includes(input.type)) return;
-    return { name, kind: '输入', filled: !!input.value };
+    if (
+      ![
+        'text',
+        'search',
+        'number',
+        'textarea',
+        'date',
+        'datetime-local',
+        'time',
+        'month',
+      ].includes(input.type)
+    )
+      return;
+    return { name, kind: '输入', filled: !!input.value, format: input.type };
   }
   if (el.tagName === 'SELECT') {
     const select = el as HTMLSelectElement;
@@ -156,7 +217,13 @@ function description(el: HTMLElement) {
         .slice(0, 40),
     };
   }
-  return { name, kind: '点击' };
+  return {
+    name,
+    kind: '点击',
+    expanded: el.getAttribute('aria-expanded') ?? undefined,
+    selected: el.getAttribute('aria-selected') ?? undefined,
+    checked: el.getAttribute('aria-checked') ?? undefined,
+  };
 }
 type Raster = HTMLCanvasElement | HTMLImageElement;
 function pixels(el: Raster) {
@@ -187,6 +254,7 @@ type Candidate = {
   name: string;
   kind: string;
   stamp: string;
+  record?: string;
   bitmap?: ReturnType<typeof pixels>;
   x?: number;
   y?: number;
@@ -194,12 +262,14 @@ type Candidate = {
 type Context = {
   navigate: () => Navigation | undefined;
   ready: () => Promise<boolean>;
+  covered?: (el: HTMLElement) => boolean;
+  beforeRun?: (kind: string) => void;
   confirm: (name: string, reason: string) => Promise<boolean>;
   share?: (uri: string) => Promise<boolean>;
   send?: (uri: string, verify: () => Promise<void>) => void;
 };
 const selectors =
-  'button,input,select,textarea,summary,[role=button],[role=tab],[role=checkbox],[role=radio],[role=switch],[role=option],[role=treeitem],canvas,img';
+  'button,input,select,textarea,summary,[role=button],[role=tab],[role=checkbox],[role=radio],[role=switch],[role=option],[role=treeitem],[role=listbox],.rc-virtual-list-holder,[draggable=true],.ant-tree-switcher:not(.ant-tree-switcher-noop),.ant-tree-title,.ant-select-item-option,.ant-picker-cell-in-view[title],canvas,img';
 function stamp(el: HTMLElement) {
   const r = el.getBoundingClientRect();
   return JSON.stringify([
@@ -208,6 +278,11 @@ function stamp(el: HTMLElement) {
     r.width,
     r.height,
     el.getAttribute('aria-checked'),
+    el.getAttribute('aria-expanded'),
+    el.getAttribute('aria-selected'),
+    el.scrollTop,
+    el.scrollHeight,
+    el.closest<HTMLElement>('[role=row]')?.innerText,
     el.closest('tr')?.innerText,
     el.closest('[data-row-key]')?.getAttribute('data-row-key'),
     (el as HTMLInputElement).value,
@@ -235,6 +310,8 @@ export function interfaceSession(ctx: Context) {
     path = nav.path;
     view = nav.viewKey;
     guard = nav.captureSessionGuard();
+    const choices: { label: string; checked: boolean }[] = [];
+    const fields = new Set<string>();
     const controls: Record<string, unknown>[] = [],
       messages: string[] = [];
     const register = (
@@ -250,10 +327,43 @@ export function interfaceSession(ctx: Context) {
         ...more,
       });
     };
+    const counts = new Map<string, number>();
+    const signature = (name: string, kind: string, record?: string) =>
+      JSON.stringify([name, kind, record]);
     let total = 0,
       images = 0,
       next: number | undefined;
     for (const area of areas()) {
+      if (area.root.matches(dialogSelector)) {
+        for (const box of area.root.querySelectorAll<HTMLInputElement>(
+          'input[type=checkbox]',
+        )) {
+          if (choices.length >= 20) break;
+          const owner = box.labels?.[0];
+          if (
+            !owner ||
+            !area.root.contains(owner) ||
+            !visible(owner) ||
+            !point(area, owner)
+          )
+            continue;
+          const name = short(owner.innerText || owner.textContent);
+          if (name) choices.push({ label: name, checked: box.checked });
+        }
+        for (const label of area.root.querySelectorAll<HTMLElement>(
+          '.ant-form-item-label,label[for]',
+        )) {
+          if (fields.size >= 30) break;
+          if (
+            !visible(label) ||
+            !point(area, label) ||
+            label.querySelector('input,textarea,select')
+          )
+            continue;
+          const name = short(label.innerText || label.textContent);
+          if (name) fields.add(name);
+        }
+      }
       for (const el of area.root.querySelectorAll<HTMLElement>(
         'h1,h2,h3,legend,output,[role=status],[role=alert],.ant-alert-message',
       )) {
@@ -264,7 +374,7 @@ export function interfaceSession(ctx: Context) {
         }
       }
       for (const el of area.root.querySelectorAll<HTMLElement>(selectors)) {
-        if (!visible(el)) continue;
+        if (!visible(el) || ctx.covered?.(el)) continue;
         const bitmap = el.tagName === 'CANVAS' || el.tagName === 'IMG';
         if (bitmap) {
           if (
@@ -318,22 +428,39 @@ export function interfaceSession(ctx: Context) {
         } else {
           const info = description(el);
           if (!info || !point(area, el)) continue;
+          const { name, kind, ...more } = info;
+          const row = el.closest('tr,[role=row]');
+          const record =
+            row && short(row.querySelector('td,[role=cell]')?.textContent);
+          const target = record || undefined;
+          const key = signature(name, kind, target);
+          counts.set(key, (counts.get(key) ?? 0) + 1);
           if (total++ < offset) continue;
           if (next != null || controls.length >= 32) {
             next ??= total - 1;
             continue;
           }
-          const { name, kind, ...more } = info;
-          register({ area, el, stamp: stamp(el), name, kind }, more);
+          register(
+            { area, el, stamp: stamp(el), name, kind, record: target },
+            { ...more, target },
+          );
         }
       }
     }
     return {
-      tool: 'interact_interface',
-      instruction:
-        'ui 编号只用于 interact_interface，点击时 value 传空字符串。',
-      controls,
+      controls: controls.filter((c) => {
+        const key = signature(
+          String(c.label),
+          String(c.kind),
+          c.target as string | undefined,
+        );
+        if ((counts.get(key) ?? 0) < 2) return true;
+        pending.delete(String(c.id));
+        return false;
+      }),
       messages,
+      fields: [...fields],
+      choices,
       next,
     };
   }
@@ -343,6 +470,8 @@ export function interfaceSession(ctx: Context) {
     if (!target || !validate) throw stale();
     const originalPath = path,
       originalView = view;
+    const destination =
+      target.kind === '拖拽' && value ? pending.get(value) : undefined;
     pending.clear();
     const { area, el, kind, name, bitmap, x, y } = target;
     async function check() {
@@ -391,10 +520,22 @@ export function interfaceSession(ctx: Context) {
     if (kind === '输入' || kind === '选择') {
       if (!value || value.length > 300 || sensitive.test(value))
         throw new AgentPlanError('请提供普通字段的有效值');
+    } else if (kind === '滚动') {
+      if (value !== '上' && value !== '下') throw stale();
+    } else if (kind === '拖拽') {
+      if (
+        !destination ||
+        destination === target ||
+        destination.kind !== '拖拽' ||
+        destination.area !== area
+      )
+        throw stale();
+      value = destination.name;
     } else if (value) throw new AgentPlanError('点击操作不接收额外参数');
     if (
+      kind !== '滚动' &&
       !(await ctx.confirm(
-        name,
+        [name, target.record].filter(Boolean).join(' · '),
         [
           kind,
           value,
@@ -415,6 +556,45 @@ export function interfaceSession(ctx: Context) {
     const at = point(area, el, x, y);
     if (!at) throw stale();
     const win = el.ownerDocument.defaultView!;
+    if (kind === '滚动') {
+      const previous = el.scrollTop;
+      el.scrollTop +=
+        (value === '上' ? -1 : 1) *
+        Math.max(1, Math.floor(el.clientHeight * 0.8));
+      return previous === el.scrollTop ? '列表已到边界' : '已滚动，请核验';
+    }
+    if (destination) {
+      const end = destination.el;
+      if (
+        !visible(end) ||
+        !area.root.contains(end) ||
+        stamp(end) !== destination.stamp ||
+        description(end)?.name !== destination.name ||
+        !point(area, end)
+      )
+        throw stale();
+      const dataTransfer = new win.DataTransfer();
+      ctx.beforeRun?.(kind);
+      const dispatch = (node: HTMLElement, type: string) =>
+        node.dispatchEvent(
+          new win.DragEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            dataTransfer,
+          }),
+        );
+      if (!dispatch(el, 'dragstart')) throw stale();
+      try {
+        dispatch(end, 'dragenter');
+        if (dispatch(end, 'dragover') || !visible(end) || !point(area, end))
+          throw stale();
+        dispatch(end, 'drop');
+      } finally {
+        dispatch(el, 'dragend');
+      }
+      return '已触发拖拽，须复核顺序';
+    }
+    ctx.beforeRun?.(kind);
     if (kind === '输入' || kind === '选择') {
       const input = el as HTMLInputElement | HTMLSelectElement;
       if (kind === '选择') {
@@ -434,6 +614,12 @@ export function interfaceSession(ctx: Context) {
       }
       input.dispatchEvent(new win.Event('input', { bubbles: true }));
       input.dispatchEvent(new win.Event('change', { bubbles: true }));
+      if (
+        (kind === '选择'
+          ? (input as HTMLSelectElement).selectedOptions[0]?.label
+          : input.value) !== value
+      )
+        throw stale();
     } else if (bitmap) {
       for (const type of [
         'pointerdown',
@@ -456,8 +642,26 @@ export function interfaceSession(ctx: Context) {
           }),
         );
       }
-    } else el.click();
+    } else {
+      if (el.closest('.ant-select'))
+        el.dispatchEvent(
+          new win.MouseEvent('mousedown', { bubbles: true, ...at }),
+        );
+      else {
+        el.focus();
+        el.click();
+      }
+    }
     return '已触发原控件，须按最新消息或图像变化核验';
   }
-  return { inspect, act };
+  return {
+    inspect,
+    act,
+    binding: (id: string) => {
+      const item = pending.get(id);
+      return (
+        item && { element: item.el, key: item.stamp, provider: item.area.root }
+      );
+    },
+  };
 }

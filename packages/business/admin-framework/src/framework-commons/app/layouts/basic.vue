@@ -95,8 +95,9 @@ import { useAssistantPreload } from '../ai-agent/preload';
 import { useAssistantSidebar } from '../ai-agent/sidebar';
 import { notifyApiErrorOnce } from '../api/api-error-message';
 import { getFrontendBuildInfo } from '../frontend-build-versions';
-import { currentGlobalDomainIds } from '../global-domain-context-state';
+import { currentGlobalDomainIds, globalDomainContextRevision } from '../global-domain-context-state';
 import {
+  currentGlobalOrgIds, currentGlobalOwnerIds, globalOrgContextRevision,
   currentGlobalOrgId,
   currentGlobalTenantId,
 } from '../global-org-context-state';
@@ -144,7 +145,7 @@ const headerTopSlots = computed(() => {
 const accessStore = useAccessStore();
 const router = useRouter();
 const { assistantDocked, dockAssistant } = useAssistantSidebar();
-const { hasAllPermissions: canUseAssistantOperation, hasPermission:canUseAny } = useRbacAccess();
+const { hasAllPermissions: canUseAssistantOperation } = useRbacAccess();
 const layoutMenu = ref<{selectSidebar:(path:string)=>void}>();
 async function refreshAuthorizedMenus() {
   const check=authStore.captureSessionGuard();
@@ -164,10 +165,16 @@ function selectSidebar(path:string) {
     throw Error('侧栏目标不可用');
   layoutMenu.value.selectSidebar(path);
 }
+function assistantScope() {
+  return JSON.stringify([
+    userStore.userInfo?.id, currentIdentity(), globalOrgContextRevision.value,
+    globalDomainContextRevision.value, accessStore.accessCodes,
+  ]);
+}
 function currentIdentity(){
   return {user:String(userStore.userInfo?.realName||userStore.userInfo?.name||userStore.userInfo?.username||'当前用户'),
     tenant:currentGlobalTenantId.value||userStore.userInfo?.tenantId||undefined,
-    organization:currentGlobalOrgId.value||undefined,locale:navigator.language,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone};
+    organizations:currentGlobalOrgIds.value,owners:currentGlobalOwnerIds.value,domains:[...currentGlobalDomainIds.value],organization:currentGlobalOrgId.value||undefined,locale:navigator.language,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone};
 }
 function assistantDirectory() {
   return localBusinessPages({
@@ -1335,19 +1342,20 @@ watch(
   <template v-if="!accessStore.isLockScreen && !accessStore.loginExpired">
     <AgentFloatingWindow v-if="!activated" :expanded="false"
       :user-id="userStore.userInfo?.id"
-      :scope-key="JSON.stringify([currentGlobalTenantId, currentGlobalOrgId, currentGlobalDomainIds])">
+      :scope-key="JSON.stringify([currentGlobalTenantId, currentGlobalOrgIds, currentGlobalOwnerIds, currentGlobalDomainIds])">
       <button class="agent-launcher" type="button" aria-label="展开AI助手" @click="openAssistant">AI助手</button>
     </AgentFloatingWindow>
   <AgentPanel v-else initially-open
     ref="agentPanel"
     @dock="dockAssistant"
     :access-token="accessStore.accessToken"
-    :navigation="{ identity:currentIdentity, checkPermission:(names:string[],all:boolean)=>all?canUseAssistantOperation(names):canUseAny(names), refreshMenus:refreshAuthorizedMenus, selectSidebar, home: assistantHome(), directory: assistantDirectory, menus: accessStore.accessMenus, captureSessionGuard: authStore.captureSessionGuard, resolve: resolveAssistantRoute, resolveView: resolveAssistantView, viewKey: router.currentRoute.value.fullPath, path: router.currentRoute.value.matched.at(-1)?.aliasOf?.path || router.currentRoute.value.path, open: (path: string) => router.push(path) }"
+    :navigation="{ identity:currentIdentity, scope:assistantScope, refreshMenus:refreshAuthorizedMenus, selectSidebar, home: assistantHome(), directory: assistantDirectory, menus: accessStore.accessMenus, captureSessionGuard: authStore.captureSessionGuard, resolve: resolveAssistantRoute, resolveView: resolveAssistantView, viewKey: router.currentRoute.value.fullPath, path: router.currentRoute.value.matched.at(-1)?.aliasOf?.path || router.currentRoute.value.path, open: (path: string) => router.push(path) }"
     :current-path="router.currentRoute.value.path"
     :scope-key="
       JSON.stringify([
         currentGlobalTenantId,
-        currentGlobalOrgId,
+        currentGlobalOrgIds,
+        currentGlobalOwnerIds,
         currentGlobalDomainIds,
       ])
     "

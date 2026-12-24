@@ -1,0 +1,326 @@
+import { expect, it, vi } from 'vitest';
+import {
+  operationSession,
+  registerOperationSurface,
+} from '../../../shared/page-operations';
+import { operationTools } from '../operation-tools';
+
+it('无可区分记录的同名操作跨页拒绝，确认期间范围变化拒绝', async () => {
+  let scope = '甲';
+  const run = vi.fn();
+  const actions = Array.from({ length: 34 }, (_, i) => ({
+    key: String(i),
+    label: i === 33 ? '保存' : i === 32 ? '删除' : i === 0 ? '删除' : String(i),
+    run,
+  }));
+  const off = registerOperationSurface(() => ({
+    title: '用户',
+    path: '/u',
+    revision: '1',
+    actions,
+  }));
+  try {
+    const s = operationSession(
+      () => ({
+        path: '/u',
+        scope: () => scope,
+        captureSessionGuard: () => async () => {},
+      }),
+      async () => {
+        scope = '乙';
+        return true;
+      },
+    );
+    expect(s.inspect().actions.some((a) => a.label === '删除')).toBe(false);
+    await expect(
+      s.execute(s.inspect().actions.find((a) => a.label === '保存')!.id),
+    ).rejects.toThrow();
+    expect(run).not.toHaveBeenCalled();
+  } finally {
+    off();
+  }
+});
+it('只暴露统一操作语义', () => {
+  const tools = operationTools({
+    navigate: () => undefined,
+    signal: () => undefined,
+
+    checkpoint: async () => true,
+    trace: vi.fn(),
+    stop: vi.fn(),
+    redact: (s) => s,
+  });
+  expect(tools.map((t) => t.name).sort()).toEqual([
+    'act',
+    'batch',
+    'context',
+    'navigate',
+    'observe',
+    'verify',
+  ]);
+});
+
+import { afterEach } from 'vitest';
+import { exclusive, taskJournal } from '../action-task';
+import { connection } from './native-fixture';
+import { runAgentTurn } from '../chat';
+afterEach(() => {
+  sessionStorage.clear();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+it('中断状态跨任务生效，复核后原任务仍不能重放，参数不进存储', () => {
+  const journal = taskJournal();
+  journal.begin('私有参数');
+  expect(JSON.stringify(sessionStorage)).not.toContain('私有参数');
+  window.dispatchEvent(new Event('offline'));
+  expect(journal.interrupted()).toBe(true);
+  expect(journal.unknown()).toBe(true);
+  const next = taskJournal();
+  expect(() => next.begin('另一次写入')).toThrow();
+  next.finish();
+  expect(() => journal.begin('私有参数')).toThrow();
+});
+it('并发轮次互斥且失败后释放', async () => {
+  await expect(
+    exclusive(async () => {
+      await expect(exclusive(async () => 1)).rejects.toThrow();
+      throw Error('stop');
+    }),
+  ).rejects.toThrow('stop');
+  expect(await exclusive(async () => 2)).toBe(2);
+});
+it('实际管理端的模型请求只含六个入口，读取当前可见授权菜单', async () => {
+  const requests = connection([['context', { keyword: '' }]], '查完了');
+  const nav = {
+    path: '/home',
+    menus: [
+      { path: '/one', name: '授权菜单' },
+      { path: '/two', name: '禁止菜单', disabled: true },
+    ],
+    open: vi.fn(),
+    selectSidebar: vi.fn(),
+    captureSessionGuard: () => async () => {},
+  };
+  await runAgentTurn(
+    [{ role: 'User', content: '查看可用菜单' }],
+    '/home',
+    false,
+    'test',
+    vi.fn(),
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    { navigation: () => nav },
+  );
+  expect(requests[0].tools.map((t: any) => t.function.name).sort()).toEqual([
+    'act',
+    'batch',
+    'context',
+    'navigate',
+    'observe',
+    'verify',
+  ]);
+  expect(JSON.stringify(requests[1].messages)).toContain('授权菜单');
+  expect(JSON.stringify(requests[1].messages)).not.toContain('禁止菜单');
+});
+
+it('批量复用最新控件，增量核验无变化只返回新引用，旧编号不能重放', async () => {
+  const values = ['', ''];
+  const apply = vi.fn((i: number, value?: string) => {
+    values[i] = value!;
+  });
+  const off = registerOperationSurface(() => ({
+    title: '填表',
+    path: '/form',
+    revision: JSON.stringify(values),
+    actions: values.map((display, i) => ({
+      key: String(i),
+      kind: '输入' as const,
+      label: '字段' + i,
+      display,
+      readOnly: true,
+      run: (value?: string) => apply(i, value),
+    })),
+  }));
+  const nav = {
+    path: '/form',
+    viewKey: 'form',
+    menus: [{ name: '填表', path: '/form' }],
+    open: vi.fn(),
+    selectSidebar: vi.fn(),
+    captureSessionGuard: () => async () => {},
+  };
+  try {
+    const last = () =>
+      JSON.parse(
+        requests
+          .at(-1)
+          .messages.filter((m: any) => m.role === 'tool')
+          .at(-1).content,
+      );
+    let first = '';
+    const requests: any[] = connection(
+      [['observe', { offset: 0 }]],
+      () => {
+        const data = last();
+        first = data.actions[0].id;
+        return [
+          [
+            'batch',
+            {
+              items: data.actions.map((item: any, i: number) => ({
+                id: item.id,
+                value: '值' + i,
+              })),
+            },
+          ],
+        ];
+      },
+      [['verify', {}]],
+      () => [['act', { id: first, value: '不应执行' }]],
+      '完成',
+    );
+    await runAgentTurn(
+      [{ role: 'User', content: '填入两个值' }],
+      '/form',
+      false,
+      'test',
+      vi.fn(),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { navigation: () => nav },
+    );
+    expect(values).toEqual(['值0', '值1']);
+    expect(apply).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(requests.at(-1).messages)).toContain('unchanged');
+    expect(JSON.stringify(requests.at(-1).messages)).toContain('引用失效');
+  } finally {
+    off();
+  }
+});
+
+it('业务确认关闭未批准不会误判成功', async () => {
+  const { watchDecision } = await import('../action-task');
+  const state = watchDecision();
+  const el = document.createElement('div');
+  el.className = 'ant-modal-confirm';
+  el.getClientRects = () =>
+    [new DOMRect(0, 0, 20, 20)] as unknown as DOMRectList;
+  document.body.append(el);
+  try {
+    expect(state.waiting()).toBe(true);
+    el.remove();
+    expect(state.waiting()).toBe(false);
+    expect(state.cancelled()).toBe(true);
+  } finally {
+    state.close();
+    el.remove();
+  }
+});
+
+it('侧栏刷新期间用户改口后不能再打开原目标', async () => {
+  const { openSidebar } = await import('../page');
+  const nav = {
+    path: '/home',
+    menus: [{ path: '/one', name: '第一项' }],
+    open: vi.fn(),
+    selectSidebar: vi.fn(),
+    refreshMenus: vi.fn(),
+    captureSessionGuard: () => async () => {},
+  };
+  await expect(
+    openSidebar(
+      () => nav,
+      '第一项',
+      undefined,
+      async () => {
+        throw Error('改口');
+      },
+    ),
+  ).rejects.toThrow('改口');
+  expect(nav.refreshMenus).toHaveBeenCalledOnce();
+  expect(nav.selectSidebar).not.toHaveBeenCalled();
+});
+
+it('列表未就绪期间不把空 DOM 当成空结果，等首屏完成', async () => {
+  const { registerPage } = await import('../page');
+  let ready = false;
+  const nav = {
+    path: '/cold',
+    menus: [{ name: '慢列表', path: '/cold' }],
+    open: vi.fn(),
+    selectSidebar: vi.fn(),
+    captureSessionGuard: () => async () => {},
+  };
+  const detach = registerPage('/cold', '', {
+    active: () => true,
+    ready: () => ready,
+    context: () => ({}),
+    act: vi.fn(),
+  });
+  const off = registerOperationSurface(() =>
+    ready
+      ? { title: '已加载的记录', path: '/cold', revision: '1', actions: [] }
+      : undefined,
+  );
+  const calls = connection([['observe', { offset: 0 }]], '核实完成');
+  const timer = setTimeout(() => {
+    ready = true;
+  }, 200);
+  try {
+    await runAgentTurn(
+      [{ role: 'User', content: '核实名单' }],
+      '/cold',
+      false,
+      'test',
+      vi.fn(),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { navigation: () => nav },
+    );
+    expect(JSON.stringify(calls[1].messages)).toContain('已加载的记录');
+  } finally {
+    clearTimeout(timer);
+    off();
+    detach();
+  }
+});
+
+it.each(['我先观察当前页面。', '已进入，当前页记录数为 10 条。'])(
+  '无本轮操作证据的答复自动复核 %s',
+  async (answer) => {
+    const calls = connection(
+      answer,
+      [['observe', { offset: 0 }]],
+      '实际已核实',
+    );
+    const nav = {
+      path: '/cold',
+      menus: [{ name: '列表', path: '/cold' }],
+      open: vi.fn(),
+      selectSidebar: vi.fn(),
+      captureSessionGuard: () => async () => {},
+    };
+    const result = await runAgentTurn(
+      [{ role: 'User', content: '请核查当前列表' }],
+      '/cold',
+      false,
+      'test',
+      vi.fn(),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { navigation: () => nav },
+    );
+    expect(calls).toHaveLength(3);
+    expect(result.message.content).toBe('实际已核实');
+  },
+);

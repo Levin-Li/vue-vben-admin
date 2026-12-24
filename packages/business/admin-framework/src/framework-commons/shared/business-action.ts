@@ -110,6 +110,7 @@ function field(el: HTMLElement, state: State): PageOperation | undefined {
         ? toggle.checked
         : toggle.getAttribute('aria-checked') === 'true';
     return {
+      element: toggle,
       key: 'toggle:' + state.id,
       label,
       kind: '选择',
@@ -156,9 +157,17 @@ function field(el: HTMLElement, state: State): PageOperation | undefined {
   if (
     !selector &&
     ((!(input instanceof HTMLSelectElement) && input.readOnly) ||
-      !['text', 'search', 'textarea', 'number', 'select-one'].includes(
-        input.type,
-      ))
+      ![
+        'text',
+        'search',
+        'textarea',
+        'number',
+        'date',
+        'time',
+        'datetime-local',
+        'month',
+        'select-one',
+      ].includes(input.type))
   )
     return;
   const options = selector
@@ -169,13 +178,14 @@ function field(el: HTMLElement, state: State): PageOperation | undefined {
       ? [...input.options].filter((i) => !i.disabled).map((i) => i.label)
       : undefined;
   return {
+    element: input,
     key: 'field:' + state.id,
     label: title,
     readOnly: true,
     display: !sensitive.test(input.value) ? text(input.value) : undefined,
     kind: selector || options ? '选择' : '输入',
     options: options?.slice(0, 30),
-    run: async (value = '') => {
+    run: async (value = '', check) => {
       if (
         !eligible(input) ||
         registry.get(el)?.id !== state.id ||
@@ -207,8 +217,12 @@ function field(el: HTMLElement, state: State): PageOperation | undefined {
               eligible(input) &&
               registry.get(el)?.id === state.id
             ) {
+              check?.();
               matches[0]!.click();
-              return true;
+              await Promise.resolve();
+              return [
+                ...selector.querySelectorAll('.ant-select-selection-item'),
+              ].some((i) => text(i.textContent) === value);
             }
           }
           await new Promise((resolve) => setTimeout(resolve, 40));
@@ -249,21 +263,42 @@ export function registerBusinessButtons(current: () => string) {
       ([el, state]) => state.path === path && eligible(el),
     );
     const top = visible.map(([el]) => dialogFor(el)).findLast(Boolean);
-    const foreground = [
+    // Ant 弹窗外壳 pointer-events 为 none，内容层才接收事件。遮挡判断只看可见性。
+    const dialogs = [
       ...document.querySelectorAll<HTMLElement>(
-        '.ant-modal:not(.ant-modal-confirm),.ant-drawer-content',
+        'dialog[open],[role=dialog],[role=alertdialog],.ant-modal,.ant-drawer-content,.ant-popconfirm',
       ),
-    ]
-      .filter(eligible)
-      .at(-1);
-    if (foreground && !top)
+    ].filter(
+      (el) =>
+        !el.closest('.agent-floating-window,.agent-panel') &&
+        el.getClientRects().length &&
+        getComputedStyle(el).visibility === 'visible',
+    );
+    const front = dialogs.filter(
+      (el) => !dialogs.some((other) => other !== el && el.contains(other)),
+    );
+    const foreground = front[0];
+    if (
+      front.length > 1 ||
+      (foreground &&
+        (!top || !(foreground.contains(top) || top.contains(foreground))))
+    )
       return {
         path,
         dialog: true,
         controls: true,
-        title: '当前对话框',
+        title:
+          (front.length === 1 &&
+            text(
+              foreground?.querySelector('.ant-modal-title,.ant-drawer-title')
+                ?.textContent,
+            )) ||
+          '当前对话框',
         revision: 'blocked',
-        summary: '当前对话框没有可可靠定位的控件，不可操作后台页面',
+        summary:
+          front.length > 1
+            ? '多个对话框重叠，不能执行后台操作'
+            : '当前弹窗只允许操作本次列出的前台控件',
         actions: [],
       };
     const actions: PageOperation[] = [];
@@ -288,6 +323,7 @@ export function registerBusinessButtons(current: () => string) {
               ?.textContent,
       );
       actions.push({
+        element: el,
         key: 'button:' + state.id,
         label,
         target,
@@ -345,7 +381,13 @@ export function registerBusinessButtons(current: () => string) {
       actions,
       summary,
       revision: JSON.stringify([
-        actions.map((a) => [a.key, a.label, a.target]),
+        actions.map((a) => [
+          a.key,
+          a.label,
+          a.target,
+          a.element?.closest('tr')?.getAttribute('data-row-key'),
+          a.element?.closest('tr')?.innerText,
+        ]),
         top
           ? [...top.querySelectorAll<HTMLInputElement>('input,textarea,select')]
               .filter((e) => !sensitive.test(e.type))

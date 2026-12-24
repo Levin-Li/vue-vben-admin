@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -82,6 +82,35 @@ export function coverage(file, seen = new Set()) {
   return rows;
 }
 
+// 静态扫描只证明模板可连接。独立验收提供按账号逐条记录的证据。
+export function runtimeCoverage(pages, runs) {
+  const byResource = new Map(pages.map((page) => [page.resource, []]));
+  for (const run of runs) {
+    const records = byResource.get(run.resource);
+    if (
+      !records ||
+      !['observed', 'denied', 'verified', 'failed'].includes(run.result) ||
+      !Number.isSafeInteger(run.calls) ||
+      run.calls < 1 ||
+      !Number.isFinite(run.elapsedMs) ||
+      run.elapsedMs <= 0 ||
+      ![run.evidence, run.actor].every((x) => typeof x === 'string' && x.trim())
+    )
+      throw Error(
+        '真实验收记录缺少有效路由、账号、结果、耗时、模型调用或独立证据',
+      );
+    records.push(run);
+  }
+  const verified = [...byResource.values()].filter((rows) =>
+    rows.some((row) => row.result === 'verified'),
+  ).length;
+  return {
+    verified,
+    unverified: byResource.size - verified,
+    byResource: Object.fromEntries(byResource),
+  };
+}
+
 export function checkRoutes(routes) {
   const failures = [],
     pages = [];
@@ -126,11 +155,42 @@ if (
     ).includes('registerBusinessButtons(')
   )
     data.failures.push('应用缺少业务模板插件或运行时指令');
+  const modules = join(root, 'packages/business');
+  data.templates = [];
+  for (const name of readdirSync(modules)) {
+    if (name === 'admin-framework') continue;
+    const src = join(modules, name, 'src');
+    if (!existsSync(src)) continue;
+    for (const file of readdirSync(src, { recursive: true })
+      .filter((p) => p.endsWith('.vue'))
+      .sort()) {
+      const path = join(src, file);
+      const result = inspectPage(read(path), path);
+      data.templates.push({
+        file: relative(root, path),
+        controls: result.buttons,
+        diagnostics: result.unsupported,
+      });
+      if (result.invalid.length || result.missing.length)
+        data.failures.push(relative(root, path) + ' 绑定异常');
+    }
+  }
+  const evidence = process.argv.find((arg) => arg.startsWith('--runs='));
+  data.runtime = runtimeCoverage(
+    data.pages,
+    evidence ? JSON.parse(read(evidence.slice(7))) : [],
+  );
   const count = (kind) => data.pages.filter(kind).length;
   if (process.argv.includes('--json'))
     console.log(JSON.stringify(data, null, 2));
   else
     console.log(
+      '静态模板',
+      data.templates.length,
+      '独立核验通过的路由',
+      data.runtime.verified,
+      '未核验通过',
+      data.runtime.unverified,
       '业务路由',
       data.pages.length,
       '公共 CRUD',
