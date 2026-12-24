@@ -7,8 +7,8 @@ import type {
 import { computed, ref, watch } from 'vue';
 import { Button, Empty, Input, Modal, Select, message } from 'ant-design-vue';
 import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
-import { planReport } from '../../agent-report-design';
-import { reportTemplateDirectory } from '../../agent-report-templates';
+import { planReport } from '../../report-plan';
+import { reportTemplateDirectory } from '../../report-templates';
 import { filterCatalogOption } from './report-projection';
 
 const props = defineProps<{
@@ -52,10 +52,11 @@ function append(item: (typeof results.value)[number]) {
     const current = design.value;
     const { design: next } = planReport(
       {
+        ...(item.accessSummary ? { accessSummary:item.accessSummary } : {
         source: item.source,
         fields: item.fields,
         chart: item.chart,
-        title: item.title,
+        title: item.title, }),
       },
       props.catalog,
       {

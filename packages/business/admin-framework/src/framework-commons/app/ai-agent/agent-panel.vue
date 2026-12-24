@@ -67,12 +67,8 @@ const effortNames: Record<string, string> = {
   xhigh: '更深入',
   max: '最深入',
 };
-const reportSteps: Record<string, string> = {
+const operationLabels: Record<string, string> = {
   'page.view': '操作当前页面',
-  'com.levin.oak.base.report.catalog': '查看报表可用数据',
-  'com.levin.oak.base.report.find': '查找报表',
-  'com.levin.oak.base.report.create': '创建报表',
-  'com.levin.oak.base.report.edit': '修改报表',
 };
 const open = ref(false);
 const emit = defineEmits<{ dock: [enabled: boolean] }>();
@@ -1444,7 +1440,7 @@ async function send(answering = false) {
                       icon="lucide:square-terminal"
                       aria-hidden="true"
                     /><span>{{
-                      reportSteps[entry.skill] ?? entry.source ?? '执行操作'
+                      operationLabels[entry.skill] ?? entry.source ?? '执行操作'
                     }}</span>
                     <span class="step-state">{{
                       stepStatus[entry.status]

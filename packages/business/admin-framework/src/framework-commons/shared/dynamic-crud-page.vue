@@ -65,6 +65,7 @@ import { explicitCorrection, submissionIssue, PageSubmissionStopped, type FieldI
 import { showPageStep } from '../app/ai-agent/virtual-cursor';
 import { canInput, convert, mergeSchema, parseValues, publicField, rangeValue, schemaFields, summary } from '../app/ai-agent/crud/fields';
 import { ordinaryResource, runApprovedTask, type PageWrite, type SubmitGuard } from '../app/ai-agent/crud/approval';
+import { usePageOperations, type PageOperation } from './page-operations';
 import { registerPage } from '../app/ai-agent/page';
 import { useEffectiveRootFontSize } from '@vben-core/foundation/composables';
 import { CSS_VARIABLE_LAYOUT_CONTENT_HEIGHT } from '@vben-core/foundation/shared/constants';
@@ -8388,11 +8389,13 @@ function getDisplayRowButtons(record: GenericRecord) {
     label: string;
     busy?: boolean;
     active?: boolean;
+    readOnly?: boolean;
     run: () => unknown;
   }> = [];
   if (canShowBuiltinDetail(record))
     buttons.push({
       key: CRUD_ROW_ACTION_DETAIL_KEY,
+      readOnly: true,
       label: props.config.retrieveLabel || '详情',
       run: () => handleRetrieve(record),
     });
@@ -8419,6 +8422,7 @@ function getDisplayRowButtons(record: GenericRecord) {
   for (const action of getRowActions(record))
     buttons.push({
       key: getCrudRowActionDisplayKey(action),
+      readOnly: action.readOnly,
       label: action.rowLabel?.(record) || action.label,
       danger: action.danger,
       badge: getActionBadgeCount(action, record),
@@ -8437,6 +8441,9 @@ function getDisplayRowButtons(record: GenericRecord) {
         defaults.get(right.key) ??
         0),
   );
+}
+function displayedButtons(record: GenericRecord, footer: boolean) {
+  return getDisplayRowButtons(record).filter(item=>!footer||item.key!==CRUD_ROW_ACTION_DETAIL_KEY);
 }
 function getRowActions(record: GenericRecord) {
   // 公共记录只允许明确声明的只读查看，仍需满足操作权限和当前记录的可见条件。
@@ -8911,7 +8918,7 @@ async function runRowAction(
         return action.beforeRequest ? action.beforeRequest(actionPayload) : true;
       },
     );
-    if (!completed) return;
+    if (!completed) return false;
     const operationLabel = Array.isArray(record)
       ? action.label
       : action.rowLabel?.(record) || action.label;
@@ -8971,9 +8978,11 @@ async function runRowAction(
     ) {
       await loadList();
     }
+    return response;
   } catch (error) {
     console.error(error);
     showCrudError(error, `${action.label}失败`);
+    return false;
   }
 }
 
@@ -9210,6 +9219,7 @@ function agentContext(offset = 0) {
     return {
       title,
       view: 'detail',
+      actions: activeDetailSource.value ? sharedButtons(activeDetailSource.value,-1,true).map(item=>item.label) : [],
       fields: fields.map((f) => agentDescribe(f)),
       values: agentSummary(fields, flattenedDetailData.value || {}),
     };
@@ -9292,11 +9302,9 @@ function agentContext(offset = 0) {
       ...agentSummary(windowFields(fields), r),
       row: i + 1,
       selected: agentSelected(r),
-      actions: [
-        ...(canShowBuiltinDetail(r) ? ['detail'] : []),
-        ...(canShowBuiltinEdit(r) ? ['edit'] : []),
-        ...(canShowBuiltinDelete(r) ? ['locateDelete'] : []),
-      ],
+      actions: displayedButtons(r,false).filter(button=>!button.busy).map(button=>
+        button.key===CRUD_ROW_ACTION_DETAIL_KEY?'detail':button.key===CRUD_ROW_ACTION_EDIT_KEY?'edit':
+          button.key===CRUD_ROW_ACTION_DELETE_KEY?'locateDelete':getPageDisplayActionLabel(button.key,button.label,r)),
     })),
   };
 }
@@ -10070,6 +10078,51 @@ async function agentCommit(
   }
 }
 
+// 模板和自动化复用同一批按钮、可见性、禁用条件、动态文案与 handler。
+function operationTitle(record: GenericRecord, index: number) {
+  const fields = orderedVisibleTableFields.value.filter(f=>publicField(f)&&!hasTableCellSlot(f.key));
+  const title = fields.find(f=>['name','title','shortName'].includes(f.key));
+  const display = title && summary(title, record[title.key]);
+  return [props.config.title, index >= 0 ? '第'+(index+1)+'行' : '详情', display].filter(Boolean).join(' · ');
+}
+function sharedButtons(record: GenericRecord, index: number, footer: boolean): PageOperation[] {
+  return displayedButtons(record, footer).filter(button=>!button.busy).map(button=>({
+    key: JSON.stringify([footer?'detail':'row',index,rowLoadingScope(record),button.key]),
+    target: operationTitle(record,index),
+    label: getPageDisplayActionLabel(button.key,button.label,record),
+    readOnly: button.readOnly && !button.danger,
+    confirm: button.confirm?.enabled ? [button.confirm.title,button.confirm.text].filter(Boolean).join(' ') : undefined,
+    run:()=>invokeRowButton(button,footer),
+  }));
+}
+function sharedListButtons(scope:'toolbar'|'batch'):PageOperation[] {
+  const batch=scope==='batch';
+  const records=batch ? selectedRows.value : {};
+  return (batch ? getBatchActions() : getToolbarActions())
+    .filter(action=>!actionLoading.state(action,scope).busy)
+    .map(action=>{
+      const prompt=getActionConfirm(action,records);
+      return {key:JSON.stringify([scope,action.displayKey||action.label]),label:action.label,
+        target:batch ? props.config.title+' · 已选 '+selectedRows.value.length+' 条' : props.config.title,
+        readOnly:!batch && action.readOnly && !action.danger,
+        confirm:prompt.enabled?[prompt.title,prompt.text].filter(Boolean).join(' '):undefined,
+        run:()=>runRowAction(action,records,batch?undefined:'toolbar')};
+    });
+}
+if (!props.embedded) usePageOperations(()=>{
+  if (!pageActive.value || !canQuery.value || listLocked.value || !autoSearchReady.value ||
+      (route.matched?.at(-1)?.aliasOf?.path || route.path)!==pageEntryPath || modalOpen.value || exportModalOpen.value) return;
+  const detail=actionResultOpen.value;
+  const source=activeDetailSource.value;
+  if(detail && (!source || !actionResultUsesRetrievePolicy.value)) return;
+  const rows=detail ? [source!] : agentRows();
+  const actions=rows.flatMap((row,i)=>sharedButtons(row,detail?-1:i,detail));
+  if (!detail) actions.push(...sharedListButtons('toolbar'),...sharedListButtons('batch'));
+  return {path:pageEntryPath,title:props.config.title,dialog:detail,
+    revision:JSON.stringify([agentRevision(),rows.map(row=>[rowLoadingScope(row),row.tenantId,row.optimisticLock,row.definitionVersion]),selectedRows.value.map(row=>[rowLoadingScope(row),row.tenantId,row.optimisticLock])]),
+    summary:JSON.stringify(rows.map((r,i)=>({row:i+1,...agentSummary(orderedVisibleTableFields.value.filter(f=>!hasTableCellSlot(f.key)),r)}))),
+    actions};
+});
 const detachAgentPage = props.embedded
   ? undefined
   : registerPage(pageEntryPath, props.config.apiBase, {
@@ -10216,7 +10269,7 @@ watch(
   <DefineButtons v-slot="{record,footer}">
     <CrudActionStrip v-if="record" :fixed="footer || pageDisplayConfig.list?.actionDisplay === 'fixed'" :count="pageDisplayConfig.list?.visibleActionCount">
                 <template
-                  v-for="action in getDisplayRowButtons(record).filter(item=>!footer||item.key!==CRUD_ROW_ACTION_DETAIL_KEY)"
+                  v-for="action in displayedButtons(record,footer)"
                   :key="action.key"
                 >
                   <Popconfirm

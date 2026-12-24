@@ -3,6 +3,7 @@ import { fileURLToPath, URL } from 'node:url';
 
 import { defineConfig } from '@vben/vite-config';
 
+import { businessActions } from '../../packages/business/admin-framework/scripts/business-actions.mjs';
 import { prepareLibrary } from '../../packages/business/admin-framework/scripts/agency-zh.mjs';
 import { syncExperts } from '../../packages/business/admin-framework/scripts/experts.mjs';
 import { connectorAssets } from './connector-assets';
@@ -42,6 +43,11 @@ export default defineConfig(async (env) => {
         target: 'esnext',
       },
       plugins: [
+        businessActions(id => {
+          // 仅处理本项目业务模块及其已安装的同名包，框架自身的审批、登录、助手控件不参与。
+          const file = id.replaceAll('\\', '/');
+          return /\/(?:packages\/business\/(?!admin-framework\/)[^/]+|node_modules\/@levin\/(?:oak-base-admin|bpm-runtime-ui|bpm-designer))\/(?:src|dist)\//.test(file);
+        }),
         connectorAssets(),
         {
           enforce: 'pre',

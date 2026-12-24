@@ -11,7 +11,6 @@ import {
   addUserDropdownMenuItem,
   registerAssistantLoader,
   registerAdminAgentModelTransport,
-  registerAdminAgentSkills,
 } from '@levin/admin-framework';
 import type {MenuCopyEditor} from '@levin/admin-framework/framework-commons/shared/menu-copy';
 import {menuService} from './api/menu-service';
@@ -110,29 +109,15 @@ export function createOakBaseAdminModuleWithContract(
       registerContract();
       // 会话统一加载目录，业务页面只消费内存结果。
       registerOakSessionDirectories();
-      // 后台只导入代码，等用户打开再注册技能与传输层。ESM 复用在途或已加载模块。
-      const loadTools = () => import('./agent-business-skills');
+      // 面板只加载模型连接。业务请求由用户当前界面原有的事件处理函数发起。
       const loadTransport = () => import('./api/ai-browser-agent-service');
       registerAssistantLoader(
         OAK_BASE_MODULE_NAME,
         async () => {
-          const [
-            { oakBusinessSkills, swaggerTools },
-            { oakBrowserAgentTransport },
-          ] = await Promise.all([loadTools(), loadTransport()]);
-          registerAdminAgentSkills(
-            OAK_BASE_MODULE_NAME,
-            oakBusinessSkills(context.router),
-            swaggerTools,
-          );
+          const { oakBrowserAgentTransport } = await loadTransport();
           registerAdminAgentModelTransport(oakBrowserAgentTransport);
         },
-        () =>
-          Promise.all([
-            loadTools(),
-            loadTransport(),
-            import('@levin/oak-base-admin/ai-sdk-browser'),
-          ]),
+        () => Promise.all([loadTransport(),import('@levin/oak-base-admin/ai-sdk-browser')]),
       );
       // 模块初始化不处于 Vue 组件生命周期，使用应用级注册避免错误绑定自动卸载钩子。
       addLayoutHeaderExtensionAreaItem('center', {

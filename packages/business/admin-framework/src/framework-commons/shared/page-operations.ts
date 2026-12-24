@@ -1,0 +1,179 @@
+import { nextTick, onBeforeUnmount } from 'vue';
+
+/** 已经按当前页面、对象和权限过滤的操作。key 和 revision 只留在浏览器内。 */
+export interface PageOperation {
+  key: string;
+  label: string;
+  target?: string;
+  readOnly?: boolean;
+  confirm?: string;
+  kind?: '输入' | '选择';
+  options?: string[];
+  display?: string;
+  run: (value?: string) => unknown;
+}
+export interface OperationSurface {
+  path: string;
+  title: string;
+  revision: string;
+  dialog?: boolean;
+  controls?: boolean;
+  summary?: string;
+  actions: PageOperation[];
+}
+type Provider = () => OperationSurface | undefined;
+type Navigation = {
+  path: string;
+  viewKey?: string;
+  captureSessionGuard?: () => () => Promise<void>;
+};
+const surfaces = new Set<Provider>();
+export function registerOperationSurface(provider: Provider) {
+  surfaces.add(provider);
+  return () => {
+    surfaces.delete(provider);
+  };
+}
+export function usePageOperations(provider: Provider) {
+  onBeforeUnmount(registerOperationSurface(provider));
+}
+
+function active(path: string) {
+  const all = Array.from(surfaces, (provider) => ({
+    provider,
+    view: provider(),
+  })).filter((item) => item.view?.path === path);
+  const dialogs = all.filter((item) => item.view?.dialog);
+  const current = dialogs.length ? dialogs : all;
+  const owners = current.filter((item) => !item.view?.controls);
+  if (owners.length > 1 || !current.length) return;
+  const primary = owners[0] ?? current[0]!;
+  const view = primary.view!;
+  const rest = current.filter((item) => item !== primary);
+  if (!rest.length) return { provider: primary.provider, view };
+  return {
+    provider: primary.provider,
+    view: {
+      ...view,
+      summary: current
+        .map((item) => item.view?.summary)
+        .filter(Boolean)
+        .join('\n'),
+      revision: JSON.stringify(current.map((item) => item.view!.revision)),
+      actions: [...view.actions, ...rest.flatMap((item) => item.view!.actions)],
+    },
+  };
+}
+
+type Confirm = (
+  label: string,
+  target: string,
+  reason: string,
+) => Promise<boolean>;
+const changed = () => new Error('页面、对象、权限或可用操作已变化，请重新查看');
+/** 每轮独立持有引用，不接受调用者传入函数、URL、对象 ID 或权限。 */
+export function operationSession(
+  navigate: () => Navigation | undefined,
+  confirm: Confirm,
+) {
+  let sequence = 0,
+    busy = false;
+  const pending = new Map<string, (value?: string) => Promise<string>>();
+  function inspect(offset = 0) {
+    pending.clear();
+    const nav = navigate();
+    const current = nav && active(nav.path);
+    if (!nav || !current || !nav.captureSessionGuard)
+      return { title: '暂无可用页面操作', actions: [] };
+    const { provider, view } = current;
+    const guard = nav.captureSessionGuard();
+    const path = nav.path,
+      route = nav.viewKey;
+    const start = Number.isSafeInteger(offset) && offset >= 0 ? offset : 0;
+    const actions = view.actions.slice(start, start + 32).map((action) => {
+      const id = 'op' + ++sequence;
+      const { key, label, target, readOnly, confirm: reason } = action;
+      const resolve = () => {
+        const now = navigate();
+        if (!now || now.path !== path || now.viewKey !== route) throw changed();
+        const next = active(path);
+        if (
+          !next ||
+          next.provider !== provider ||
+          next.view.revision !== view.revision
+        )
+          throw changed();
+        const matches = next.view.actions.filter((a) => a.key === key);
+        const found = matches[0];
+        if (
+          matches.length !== 1 ||
+          !found ||
+          found.label !== label ||
+          found.target !== target ||
+          found.readOnly !== readOnly ||
+          found.confirm !== reason ||
+          found.display !== action.display
+        )
+          throw changed();
+        return found;
+      };
+      pending.set(id, async (value) => {
+        if (Boolean(action.kind) !== (value !== undefined)) throw changed();
+        await guard();
+        resolve();
+        if (
+          (!readOnly || reason) &&
+          !(await confirm(
+            label,
+            target || view.title,
+            [reason, value].filter(Boolean).join(' '),
+          ))
+        )
+          return '用户取消，未执行，停止该操作';
+        await guard();
+        const result = await resolve().run(value);
+        await nextTick();
+        await guard();
+        if (!navigate()) throw changed();
+
+        return result === false
+          ? '操作未确认完成，先检查当前状态，不要重复提交'
+          : '已触发界面操作，须以最新状态核验结果';
+      });
+      return {
+        id,
+        kind: action.kind ?? '按钮',
+        options: action.options,
+        display: action.display,
+        label: label.slice(0, 100),
+        target: target?.slice(0, 140),
+        confirmation: !readOnly || !!reason,
+      };
+    });
+    return {
+      title: view.title,
+      summary:
+        view.summary && view.summary.length > 3200
+          ? view.summary.slice(0, 3000) + '…（截断，不能据此核对末尾数据）'
+          : view.summary,
+      actions,
+      actionCount: view.actions.length,
+      next:
+        start + actions.length < view.actions.length
+          ? start + actions.length
+          : undefined,
+    };
+  }
+  async function execute(id: string, value?: string) {
+    const perform = pending.get(id);
+    if (!perform || busy) throw changed();
+    pending.clear();
+    busy = true;
+    try {
+      return await perform(value);
+    } finally {
+      busy = false;
+    }
+  }
+  return { inspect, execute };
+}

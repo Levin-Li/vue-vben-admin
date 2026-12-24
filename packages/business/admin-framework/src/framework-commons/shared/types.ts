@@ -407,6 +407,8 @@ export interface CrudPageDisplayConfig {
 }
 
 export interface CrudRowAction {
+  /** 仅展示界面或读取数据。未声明的扩展操作一律要求用户确认。 */
+  readOnly?: boolean;
   /** 直接请求防重。true 单按钮，非空字符串为同范围互斥组，false 显式关闭。 */
   loading?: boolean | string;
   /** 请求前的异步确认，取消时不执行 handler、成功提示或列表刷新。 */

@@ -97,7 +97,7 @@ it('超过十六轮仍能完成正常页面任务', async () => {
   expect(calls).toHaveLength(21);
 });
 
-it('其他业务模块可发现当前账号的查询，不能绕过模块权限', async () => {
+it('页面共享开启也隔离独立业务注册表及接口目录', async () => {
   const { registerAdminAgentSkills } = await import('../skills');
   const execute = vi.fn(async () => ({
     count: 1,
@@ -121,12 +121,14 @@ it('其他业务模块可发现当前账号的查询，不能绕过模块权限'
   try {
     const first = connection(
       [['find_tools', { query: '销售' }]],
-      [['sales_orders', {}]],
-      '已核验',
+      '没有可用工具',
     );
     await run(nav(), '查看销售', '查询销售明细');
-    expect(execute).toHaveBeenCalledOnce();
-    expect(first.at(-1).messages.at(-1).content).toContain('华南');
+    expect(execute).not.toHaveBeenCalled();
+    for(const request of first){
+      expect(request.tools.map((t:any)=>t.function.name).join(',')).not.toMatch(/sales_orders|swagger_|^report_|,report_/);
+      expect(request.messages[0].content).not.toContain('report_create');
+    }
     allowed = false;
     const next = connection([['find_tools', { query: '销售' }]], '无权限');
     await run(nav(), '查看销售', '查询销售明细');

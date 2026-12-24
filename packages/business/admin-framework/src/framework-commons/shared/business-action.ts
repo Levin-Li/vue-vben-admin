@@ -1,0 +1,357 @@
+import type { ObjectDirective } from 'vue';
+import {
+  registerOperationSurface,
+  type PageOperation,
+} from './page-operations';
+
+type State = {
+  owner: object;
+  path: string;
+  id: number;
+  mode: string;
+  version: unknown;
+};
+const sensitive =
+  /Bearer |sk-[a-z0-9]|[A-Za-z\d_-]{32}|\d{11}|[<>@]|密码|口令|验证码|证件|令牌|密钥|手机|邮箱|身份证|银行卡|password|passcode|token|credential|secret|private.?key|api.?key|authorization|captcha|cookie|pinCode|otp|session/i;
+const text = (s: string | null | undefined) =>
+  s?.trim().replace(/\s+/g, ' ').slice(0, 120) || '';
+// 完整传递数值结果。过长的片段明确标记，绝不在数字中间截断后仍当作完整结果。
+function notice(node: HTMLElement) {
+  const content = node.innerText?.trim().replace(/\s+/g, ' ') ?? '';
+  if (!content || sensitive.test(content)) return '';
+  return content.length > 480
+    ? '内容过长，未完整展示，请在原页面核验'
+    : content;
+}
+const blocked =
+  '[hidden],[inert],[aria-hidden="true"],[aria-disabled="true"],[aria-busy="true"],.ant-btn-loading,.ant-modal-confirm,.ant-popconfirm,.ant-select-disabled,.agent-panel';
+function eligible(el: HTMLElement) {
+  if (
+    !el.isConnected ||
+    el.matches(':disabled') ||
+    el.closest(blocked) ||
+    !el.getClientRects().length
+  )
+    return false;
+  const css = getComputedStyle(el);
+  return (
+    css.visibility === 'visible' &&
+    css.pointerEvents !== 'none' &&
+    css.opacity !== '0'
+  );
+}
+const registry = new Map<HTMLElement, State>();
+let serial = 0;
+export function createBusinessAction(
+  current: () => string | undefined,
+): ObjectDirective<HTMLElement> {
+  const bind: NonNullable<ObjectDirective<HTMLElement>['mounted']> = (
+    el,
+    binding,
+    vnode,
+  ) => {
+    const owner = binding.instance,
+      path = current() ?? owner?.$route?.path;
+    const mode = binding.arg || 'button';
+    if (
+      !owner ||
+      !path ||
+      !el.tagName ||
+      (mode !== 'field' &&
+        (el.tagName !== 'BUTTON' || typeof vnode.props?.onClick !== 'function'))
+    ) {
+      registry.delete(el);
+      return;
+    }
+    const prev = registry.get(el);
+    const version =
+      vnode.key ?? el.closest('[data-row-key]')?.getAttribute('data-row-key');
+    const unchanged =
+      prev &&
+      prev.owner === owner &&
+      prev.path === path &&
+      prev.version === version &&
+      prev.mode === mode;
+    registry.set(el, {
+      owner,
+      path,
+      version,
+      mode,
+      id: unchanged ? prev.id : ++serial,
+    });
+  };
+  return {
+    mounted: bind,
+    updated: (el, binding, node) => bind(el, binding, node, null),
+    beforeUnmount(el) {
+      registry.delete(el);
+    },
+  };
+}
+function field(el: HTMLElement, state: State): PageOperation | undefined {
+  const toggle = el.matches('[role="switch"],input[type="checkbox"]')
+    ? el
+    : el.querySelector<HTMLElement>('[role="switch"],input[type="checkbox"]');
+  if (toggle instanceof HTMLElement) {
+    const label = text(
+      el.getAttribute('aria-label') ||
+        toggle.getAttribute('aria-label') ||
+        el.closest('label')?.innerText ||
+        el.closest('.ant-form-item')?.querySelector('label')?.textContent,
+    );
+    if (
+      !label ||
+      sensitive.test(label) ||
+      toggle.matches(':disabled,[aria-disabled="true"]')
+    )
+      return;
+    const checked = () =>
+      toggle instanceof HTMLInputElement
+        ? toggle.checked
+        : toggle.getAttribute('aria-checked') === 'true';
+    return {
+      key: 'toggle:' + state.id,
+      label,
+      kind: '选择',
+      display: checked() ? '开' : '关',
+      options: ['开', '关'],
+      run: async (value) => {
+        if (
+          !['开', '关'].includes(value ?? '') ||
+          !eligible(el) ||
+          registry.get(el)?.id !== state.id
+        )
+          return false;
+        if (checked() !== (value === '开')) toggle.click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        return checked() === (value === '开');
+      },
+    };
+  }
+  const input = el.matches('input,textarea,select')
+    ? el
+    : el.querySelector('input,textarea,select');
+  if (
+    !(
+      input instanceof HTMLInputElement ||
+      input instanceof HTMLTextAreaElement ||
+      input instanceof HTMLSelectElement
+    ) ||
+    !eligible(input)
+  )
+    return;
+  const title = text(
+    el.getAttribute('aria-label') ||
+      input.getAttribute('aria-label') ||
+      input.labels?.[0]?.innerText ||
+      el.closest('.ant-form-item')?.querySelector('label')?.textContent ||
+      input.getAttribute('placeholder'),
+  );
+  if (
+    !title ||
+    sensitive.test([title, input.name, input.id, input.autocomplete].join(' '))
+  )
+    return;
+  const selector = el.closest('.ant-select') || el.querySelector('.ant-select');
+  if (
+    !selector &&
+    ((!(input instanceof HTMLSelectElement) && input.readOnly) ||
+      !['text', 'search', 'textarea', 'number', 'select-one'].includes(
+        input.type,
+      ))
+  )
+    return;
+  const options = selector
+    ? [...selector.querySelectorAll('.ant-select-selection-item')].map((i) =>
+        text(i.textContent),
+      )
+    : input instanceof HTMLSelectElement
+      ? [...input.options].filter((i) => !i.disabled).map((i) => i.label)
+      : undefined;
+  return {
+    key: 'field:' + state.id,
+    label: title,
+    readOnly: true,
+    display: !sensitive.test(input.value) ? text(input.value) : undefined,
+    kind: selector || options ? '选择' : '输入',
+    options: options?.slice(0, 30),
+    run: async (value = '') => {
+      if (
+        !eligible(input) ||
+        registry.get(el)?.id !== state.id ||
+        value.length > 500 ||
+        sensitive.test(value)
+      )
+        return false;
+      if (selector) {
+        (selector.querySelector('.ant-select-selector') ?? input).dispatchEvent(
+          new MouseEvent('mousedown', { bubbles: true }),
+        );
+        for (let n = 0; n < 25; n++) {
+          const list =
+            input.getAttribute('aria-controls') ||
+            input.getAttribute('aria-owns');
+          const popup =
+            list &&
+            document.getElementById(list)?.closest('.ant-select-dropdown');
+          if (popup) {
+            const matches = [
+              ...popup.querySelectorAll<HTMLElement>(
+                '.ant-select-item-option:not(.ant-select-item-option-disabled)',
+              ),
+            ].filter(
+              (item) => eligible(item) && text(item.textContent) === value,
+            );
+            if (
+              matches.length === 1 &&
+              eligible(input) &&
+              registry.get(el)?.id === state.id
+            ) {
+              matches[0]!.click();
+              return true;
+            }
+          }
+          await new Promise((resolve) => setTimeout(resolve, 40));
+        }
+        return false;
+      }
+      if (input instanceof HTMLSelectElement) {
+        const matches = [...input.options].filter(
+          (item) => !item.disabled && item.label === value,
+        );
+        if (matches.length !== 1) return false;
+        input.value = matches[0]!.value;
+      } else {
+        if (input.maxLength >= 0 && value.length > input.maxLength)
+          return false;
+        input.focus();
+        input.value = value;
+        if (input.value !== value) return false;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      input.blur();
+      await Promise.resolve();
+      return input instanceof HTMLSelectElement
+        ? input.selectedOptions[0]?.label === value
+        : input.value === value;
+    },
+  };
+}
+function dialogFor(el: HTMLElement) {
+  return el.closest('[role="dialog"],.ant-modal,.ant-drawer-content');
+}
+export const businessAction = createBusinessAction(() => undefined);
+export function registerBusinessButtons(current: () => string) {
+  return registerOperationSurface(() => {
+    const path = current();
+    const visible = [...registry].filter(
+      ([el, state]) => state.path === path && eligible(el),
+    );
+    const top = visible.map(([el]) => dialogFor(el)).findLast(Boolean);
+    const foreground = [
+      ...document.querySelectorAll<HTMLElement>(
+        '.ant-modal:not(.ant-modal-confirm),.ant-drawer-content',
+      ),
+    ]
+      .filter(eligible)
+      .at(-1);
+    if (foreground && !top)
+      return {
+        path,
+        dialog: true,
+        controls: true,
+        title: '当前对话框',
+        revision: 'blocked',
+        summary: '当前对话框没有可可靠定位的控件，不可操作后台页面',
+        actions: [],
+      };
+    const actions: PageOperation[] = [];
+    for (const [el, state] of visible) {
+      if (dialogFor(el) !== top && !!(top || dialogFor(el))) continue;
+      if (state.mode === 'field') {
+        const item = field(el, state);
+        if (item) actions.push(item);
+        continue;
+      }
+      if (el instanceof HTMLButtonElement && el.type === 'submit' && el.form)
+        continue;
+      const label = text(
+        el.getAttribute('aria-label') || el.innerText || el.textContent,
+      );
+      if (!label || sensitive.test(label)) continue;
+      const row = el.closest('tr');
+      const target = text(
+        row
+          ? '第' + (row.rowIndex + 1) + '行'
+          : top?.querySelector('.ant-modal-title,.ant-drawer-title')
+              ?.textContent,
+      );
+      actions.push({
+        key: 'button:' + state.id,
+        label,
+        target,
+        readOnly: state.mode === 'local',
+        run: () => {
+          if (
+            !eligible(el) ||
+            registry.get(el)?.id !== state.id ||
+            current() !== path
+          )
+            return false;
+          el.click();
+        },
+      });
+    }
+    const root = top ?? document.querySelector('main');
+    if (!actions.length && !root) return;
+    const title =
+      text(
+        top?.querySelector('.ant-modal-title,.ant-drawer-title')?.textContent ||
+          document.title,
+      ) || '当前页面';
+    const selectors =
+      'h2,h3,[role="status"],[role="alert"],.ant-alert-message,.ant-table-thead th,.ant-table-placeholder,.ant-form-item-explain-error' +
+      (top ? ',p,strong,.ant-form-item-label' : '');
+    const lines = [...(root?.querySelectorAll<HTMLElement>(selectors) ?? [])]
+      .filter(eligible)
+      .map(notice)
+      .filter(Boolean);
+    const rows = root?.querySelectorAll('tbody tr.ant-table-row').length;
+    const progress = root?.querySelector(
+      '.ant-spin-spinning,.ant-btn-loading,[aria-busy="true"]',
+    );
+    const notices = [
+      ...document.querySelectorAll<HTMLElement>(
+        '.ant-message-success,.ant-message-error,.ant-message-warning',
+      ),
+    ]
+      .filter(eligible)
+      .map(notice)
+      .filter(Boolean);
+    const summary = progress
+      ? '加载中'
+      : JSON.stringify({
+          title,
+          notices: notices.slice(-3),
+          visible: [...new Set(lines)].slice(0, 24),
+          rows,
+        });
+    return {
+      path,
+      controls: true,
+      title,
+      dialog: !!top,
+      actions,
+      summary,
+      revision: JSON.stringify([
+        actions.map((a) => [a.key, a.label, a.target]),
+        top
+          ? [...top.querySelectorAll<HTMLInputElement>('input,textarea,select')]
+              .filter((e) => !sensitive.test(e.type))
+              .map((e) => e.value)
+          : [],
+      ]),
+    };
+  });
+}

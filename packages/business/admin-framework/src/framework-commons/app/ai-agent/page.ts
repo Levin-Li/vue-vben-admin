@@ -27,6 +27,16 @@ interface Page {
   act: (args: Record<string, unknown>, check: () => void) => Promise<string>;
 }
 export interface Navigation {
+  identity?: () => {
+    user: string;
+    tenant?: string;
+    organization?: string;
+    locale: string;
+    timezone: string;
+  };
+  checkPermission?: (names: string[], all: boolean) => boolean;
+  refreshMenus?: () => Promise<void>;
+  selectSidebar?: (path: string) => void;
   home?: string;
   directory?: () => import('./business-discovery').BusinessPage[];
   menus: Menu[];
@@ -521,6 +531,13 @@ export function pageTools(
   }
   return {
     skill,
+    syncLocation: () => {
+      const active = navigate();
+      if (!active || !directory(active, true).has(active.path)) return;
+      path = active.path;
+      page = current(path);
+      revision = page?.revision?.();
+    },
     standardPage: !!pages.get(path)?.some((item) => item.active()),
     commit,
     confirmWrite,
@@ -530,4 +547,47 @@ export function pageTools(
       data: entries.has(path) && page ? bounded(page) : undefined,
     },
   };
+}
+
+// 仅按授权树中的业务名称解析，不接受模型传入的路由、脚本或外部链接。
+export async function openSidebar(
+  navigate: () => Navigation | undefined,
+  title: string,
+  signal?: AbortSignal,
+) {
+  const before = navigate();
+  const guard = before?.captureSessionGuard?.();
+  if (!before?.selectSidebar || !guard || !title.trim())
+    throw new AgentPlanError('侧栏不可用');
+  const path = before.path,
+    key = before.viewKey;
+  await guard();
+  signal?.throwIfAborted();
+  await before.refreshMenus?.();
+  await guard();
+  signal?.throwIfAborted();
+  const nav = navigate();
+  if (!nav?.selectSidebar || nav.path !== path || key !== nav.viewKey)
+    throw new AgentPlanError('页面已变化');
+  const matches = [...directory(nav, true)].filter(
+    ([, label]) => label === title.trim(),
+  );
+  const dest = matches[0]?.[0];
+  if (!dest || matches.length !== 1)
+    throw new AgentPlanError(
+      '未找到唯一的已授权菜单，请核对完整标题和发布状态',
+    );
+  nav.selectSidebar(dest);
+  for (let attempt = 0; attempt < 100; attempt++) {
+    signal?.throwIfAborted();
+    const now = navigate();
+    if (!now) break;
+    if (now.path === dest && directory(now, true).get(dest) === title.trim()) {
+      await guard();
+      await nextTick();
+      return '已从侧栏选择并进入' + title + '，请核对当前页面结果';
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new AgentPlanError('未能核验侧栏打开结果');
 }

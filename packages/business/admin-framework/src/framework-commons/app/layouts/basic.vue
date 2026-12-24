@@ -23,6 +23,7 @@ import {
   ref,
   useSlots,
   watch,
+  nextTick,
 } from 'vue';
 import { useRouter } from 'vue-router';
 
@@ -143,7 +144,31 @@ const headerTopSlots = computed(() => {
 const accessStore = useAccessStore();
 const router = useRouter();
 const { assistantDocked, dockAssistant } = useAssistantSidebar();
-const { hasAllPermissions: canUseAssistantOperation } = useRbacAccess();
+const { hasAllPermissions: canUseAssistantOperation, hasPermission:canUseAny } = useRbacAccess();
+const layoutMenu = ref<{selectSidebar:(path:string)=>void}>();
+async function refreshAuthorizedMenus() {
+  const check=authStore.captureSessionGuard();
+  await check();
+  const [{prepareAccessRefresh},{resetRoutes}]=await Promise.all([import('../router/refresh-access'),import('../router')]);
+  const prepared=await prepareAccessRefresh(userStore.userInfo?.roles ?? []);
+  await check();
+  const target=prepared.install(router,resetRoutes);
+  accessStore.setAccessMenus(prepared.accessibleMenus);
+  accessStore.setAccessRoutes(prepared.accessibleRoutes);
+  if(target!==router.currentRoute.value.fullPath)await router.replace(target);
+  await nextTick();
+}
+function selectSidebar(path:string) {
+  const target=router.resolve(path);
+  if(!layoutMenu.value || !target.matched.length || target.meta.link || target.meta.openInNewWindow || target.redirectedFrom)
+    throw Error('侧栏目标不可用');
+  layoutMenu.value.selectSidebar(path);
+}
+function currentIdentity(){
+  return {user:String(userStore.userInfo?.realName||userStore.userInfo?.name||userStore.userInfo?.username||'当前用户'),
+    tenant:currentGlobalTenantId.value||userStore.userInfo?.tenantId||undefined,
+    organization:currentGlobalOrgId.value||undefined,locale:navigator.language,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone};
+}
 function assistantDirectory() {
   return localBusinessPages({
     menus: accessStore.accessMenus,
@@ -959,6 +984,7 @@ watch(
 
 <template>
   <BasicLayout
+    ref="layoutMenu"
     :class="[navigationThemeClass, { 'assistant-docked': assistantDocked }]"
     :style="navigationGradientStyle"
     @click-logo="handleClickLogo"
@@ -1316,7 +1342,7 @@ watch(
     ref="agentPanel"
     @dock="dockAssistant"
     :access-token="accessStore.accessToken"
-    :navigation="{ home: assistantHome(), directory: assistantDirectory, menus: accessStore.accessMenus, captureSessionGuard: authStore.captureSessionGuard, resolve: resolveAssistantRoute, resolveView: resolveAssistantView, viewKey: router.currentRoute.value.fullPath, path: router.currentRoute.value.matched.at(-1)?.aliasOf?.path || router.currentRoute.value.path, open: (path: string) => router.push(path) }"
+    :navigation="{ identity:currentIdentity, checkPermission:(names:string[],all:boolean)=>all?canUseAssistantOperation(names):canUseAny(names), refreshMenus:refreshAuthorizedMenus, selectSidebar, home: assistantHome(), directory: assistantDirectory, menus: accessStore.accessMenus, captureSessionGuard: authStore.captureSessionGuard, resolve: resolveAssistantRoute, resolveView: resolveAssistantView, viewKey: router.currentRoute.value.fullPath, path: router.currentRoute.value.matched.at(-1)?.aliasOf?.path || router.currentRoute.value.path, open: (path: string) => router.push(path) }"
     :current-path="router.currentRoute.value.path"
     :scope-key="
       JSON.stringify([

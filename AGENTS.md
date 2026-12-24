@@ -112,7 +112,11 @@
 
 - [2026-12-22 子项目统一规范与九包版本](docs/releases/20261222-downstream-standards.md)
 
-## AI 接口工具
+## 页面操作
+
+业务页面只需正常编写控件、事件和权限，不手写助手标记或注册业务工具。参阅[共用界面操作](packages/business/admin-framework/docs/ai-agent.md#共用界面操作)及[覆盖检查](scripts/check-shared-actions.mjs)。
+
+## 独立 SDK 兼容资料（助手面板不加载）
 
 [Swagger 全量生成及权限验收](packages/business/oak-base-admin/docs/modules/assistant-dev.md#前端构建全量-swagger-工具) · [逐操作覆盖报告](scripts/agent-swagger.coverage.json)
 

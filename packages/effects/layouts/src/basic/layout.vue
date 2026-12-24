@@ -367,6 +367,7 @@ const {
   mixHeaderMenus,
   sidebarVisible,
 } = useMixedMenu();
+defineExpose({ selectSidebar: (path: string) => handleMenuSelect(path, "vertical") });
 
 // 侧边多列菜单
 const {

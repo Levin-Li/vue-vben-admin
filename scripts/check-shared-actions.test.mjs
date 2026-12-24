@@ -1,0 +1,48 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { inspectPage, checkRoutes } from './check-shared-actions.mjs';
+import {
+  connectButtons,
+  businessActions,
+} from '../packages/business/admin-framework/scripts/business-actions.mjs';
+test('原模板无需重复绑定，禁用条件和唯一点击处理函数保留', () => {
+  const code =
+    '<template><!-- <Button @click="x"/> --><Button v-if="allowed" :disabled="busy" @click="settle(row)">结算</Button></template>';
+  const next = connectButtons(code, 'Order.vue');
+  assert.equal(
+    next,
+    code.replace('--><Button ', '--><Button v-business-action:button '),
+  );
+  assert.equal(connectButtons(next, 'Order.vue'), next);
+  assert.equal(inspectPage(code).missing.length, 0);
+});
+test('非业务文件、动态 HTML、表单原生提交及普通容器不自动开放', () => {
+  const code =
+    '<template><div v-html="raw" @click="handler"/><button type="submit" @click="submit"/></template>';
+  assert.equal(connectButtons(code, 'X.vue'), code);
+  assert.equal(
+    businessActions(() => false).transform(
+      '<template><Button @click="save"/></template>',
+      'Outside.vue',
+    ),
+    undefined,
+  );
+});
+test('无绑定、非按钮、不存在的页面均不能通过检查', () => {
+  assert.equal(
+    inspectPage('<template><Button v-business-action /></template>').invalid
+      .length,
+    1,
+  );
+  assert.equal(
+    inspectPage('<template><div v-business-action @click="save"/></template>')
+      .invalid.length,
+    1,
+  );
+  assert.equal(
+    checkRoutes([
+      { view: './absent.vue', resource: 'absent', classification: 'tree' },
+    ]).failures.length,
+    1,
+  );
+});

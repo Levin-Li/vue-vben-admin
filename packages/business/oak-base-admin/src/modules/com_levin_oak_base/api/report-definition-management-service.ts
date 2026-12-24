@@ -421,6 +421,7 @@ export class ReportDefinitionManagementService extends ReportRequestService {
     type: '平台数据-报表定义',
     action: '查看详情',
   })
+  @CRUD.Op({ label: '核对报表数据' })
   async getDraft(reportId: string, tenantId?: null | string): Promise<ReportManagementInfo> {
     return this.post<ReportManagementInfo>('getDraft', { data: { reportId, ...(tenantId ? { tenantId } : {}) }, ...(this.silentErrors ? { __silentError: true } : {}) });
   }

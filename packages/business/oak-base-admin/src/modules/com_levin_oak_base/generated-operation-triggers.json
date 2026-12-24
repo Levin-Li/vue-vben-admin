@@ -819,6 +819,14 @@
   ],
   "modules/com_levin_oak_base/views/report-center/index.vue": [
     {
+      "ref": "/ReportDefinition/getDraft",
+      "status": "已定位",
+      "entries": [
+        "核对数据 · getDraft"
+      ],
+      "total": 1
+    },
+    {
       "ref": "/ReportDefinition/reviewPage",
       "status": "已定位",
       "entries": [
@@ -1039,30 +1047,11 @@
     {
       "ref": "/ReportDefinition/releaseEditLease",
       "status": "待核对",
-      "usage": "副作用",
-      "operation": "com.levin.oak.base:平台数据-报表定义::更新",
-      "refresh": 0,
-      "entries": [
-        "onBeforeUnmount",
-        "watch · reportId · context",
-        "onActivated"
-      ],
-      "total": 3
+      "entries": [],
+      "total": 0
     },
     {
       "ref": "/ReportDefinition/acquireEditLease",
-      "status": "待核对",
-      "usage": "副作用",
-      "operation": "com.levin.oak.base:平台数据-报表定义::更新",
-      "refresh": 0,
-      "entries": [
-        "watch · reportId · context",
-        "onActivated"
-      ],
-      "total": 2
-    },
-    {
-      "ref": "/ReportDefinition/releaseEditLease",
       "status": "待核对",
       "usage": "副作用",
       "operation": "com.levin.oak.base:平台数据-报表定义::更新",

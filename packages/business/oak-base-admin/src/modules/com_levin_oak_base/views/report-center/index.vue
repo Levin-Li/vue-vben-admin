@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { reportProposal } from '../../agent-report-preview';
-import AgentReportPreview from './agent-report-preview.vue';
+import TemplateCreate from './template-create.vue';
+import { checkSavedReport } from './report-check';
 import { designModalWidth, useTableDesignPixels } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
@@ -66,6 +66,8 @@ const reviewPreviewEnabled = ref(false);
 const reviewTarget = ref<ReportVersion>();
 const reviewPage = ref<ReportRuntimePage>();
 const reviewRemark = ref('');
+const checkMessage=ref('');
+
 const historyTarget = ref<ReportVersion>();
 const historyVersions = ref<ReportPublicationVersion[]>([]);
 const tablePx = useTableDesignPixels();
@@ -192,6 +194,28 @@ const config = computed(() => {
     openDesign: openDesigner,
   });
   const rowActions = [...(base.rowActions || []), {
+    displayKey:'report:check-data',label:'核对数据',readOnly:true,reloadAfterAction:false,successMessage:false as const,
+    permission:buildApiMethodPermissions(service,'getDraft'),
+    visible: (row:Record<string,any>)=>!row.__selectedTenant && !reportTenantView.value && canCheckData(),
+    handler: async (row:Record<string,any>)=>{
+      const target=versionOf(row),epoch=context.value,serial=generation;
+      const guard=()=>{
+        if (inactive || serial!==generation || epoch!==context.value || !canCheckData()) throw Error('范围或权限已变化');
+      };
+      checkMessage.value='';
+      try{
+        guard();
+        const info=await service.getDraft(target.reportId);
+        guard();
+        const text=await checkSavedReport(info,target,previewService,guard);
+        checkMessage.value=info.name+' · '+text;
+        return true;
+      }catch{
+        if(epoch===context.value && !inactive)checkMessage.value='数据核对未通过，请检查报表版本、日期范围、明细和统计值。目前仅支持按天与 IP 的访问统计表，空结果、截断或权限不足不能确认。';
+        return false;
+      }
+    },
+  }, {
     displayKey: 'report:duplicate', label: '复制', permission: buildApiMethodPermissions(copies, 'duplicate'),
     visible: (record: Record<string, any>) => writeEnabled.value && record.draftReviewStatus !== 'Deleted'
       && hasPermission(buildApiMethodPermissions(service, 'getDraft')),
@@ -217,7 +241,7 @@ const config = computed(() => {
       await runSimpleWrite(() => service.deleteDraft(versionOf(record)), '报表已删除');
     },
   }, {
-    displayKey: 'report:review', label: '审核预览', permission: buildApiMethodPermissions(previewService, 'reviewPage'),
+    displayKey: 'report:review', readOnly:true, label: '审核预览', permission: buildApiMethodPermissions(previewService, 'reviewPage'),
     visible: (record: Record<string, any>) => reviewPreviewEnabled.value && (!record.__selectedTenant || targetAllows(record.__selectedTenant, 'review')) && record.draftReviewStatus === 'AuditPending',
     reloadAfterAction: false, successMessage: false as const,
     handler: async (record: Record<string, any>) => {
@@ -385,6 +409,11 @@ const queryReview = computed<ReportRuntimeQuery>(() => {
     return selection ? previewService.reviewQuery(target, component, parameters, selection) : previewService.reviewQuery(target, component, parameters);
   };
 });
+function canCheckData(){
+  return reviewPreviewEnabled.value && hasPermission(buildApiMethodPermissions(service,'getDraft'))
+    && hasPermission(buildApiMethodPermissions(previewService,'workingQuery'))
+    && hasPermission(buildApiMethodPermissions(previewService,'query'));
+}
 function decideReview(approve: boolean) {
   const target = reviewTarget.value;
   if (!targetAllows(target?.tenantId, 'review') || !target || !writeEnabled.value || busy.value) return;
@@ -418,6 +447,7 @@ function decideReview(approve: boolean) {
 }
 
 watch(context, () => {
+  checkMessage.value='';
   closeDialogs();
   resetBusy();
   // 销毁旧列表以清除上一身份或组织范围的数据和未完成请求。
@@ -459,8 +489,12 @@ onActivated(() => {
   </Modal>
   <Alert v-if="!writeEnabled" type="info" show-icon
     :message="capabilityError ? '无法确认报表写入能力，当前只允许查看。' : capabilityKnown ? '当前报表写入暂不可用，可查看基本信息。' : '正在确认报表写入能力，确认前只允许查看。'" />
-  <AgentReportPreview v-if="reportProposal" :plan="reportProposal" />
-  <DynamicCrudPage :key="reloadKey" ref="crudPage" :config="config" />
+  <Alert v-if="checkMessage" closable :message="checkMessage" @close="checkMessage=''" />
+  <DynamicCrudPage :key="reloadKey" ref="crudPage" :config="config">
+    <template #toolbar-before-create="{ isListOperationVisible }">
+      <TemplateCreate v-if="!reportTenantView && writeEnabled && isListOperationVisible('builtin:create')" :key="context" :service="service" @created="crudPage?.reload()"/>
+    </template>
+  </DynamicCrudPage>
   <Modal :open="!!reviewPage" title="审核预览" width="90%" :footer="null" @cancel="closeReview">
     <Alert v-if="reportTenantView && !siteLocalReviewEnabled" type="info" show-icon message="当前站点租户视角仅可预览，审核操作暂不可用。" />
     <ReportRuntimeView v-if="reviewPage && reviewTarget" :target-tenant-id="reviewTarget.tenantId" :page="reviewPage" :context-key="JSON.stringify(reviewTarget)" :query="queryReview" />

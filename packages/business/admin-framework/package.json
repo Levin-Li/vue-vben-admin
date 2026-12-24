@@ -41,6 +41,7 @@
   "types": "./dist/index.d.ts",
   "publishConfig": {
     "exports": {
+      "./business-actions": { "types": "./scripts/business-actions.d.mts", "default": "./scripts/business-actions.mjs" },
       "./postcss-design-rem": "./scripts/postcss-design-rem.cjs",
       ".": {
         "types": "./dist/index.d.ts",
@@ -105,6 +106,7 @@
     }
   },
   "exports": {
+    "./business-actions": { "types": "./scripts/business-actions.d.mts", "default": "./scripts/business-actions.mjs" },
     "./postcss-design-rem": "./scripts/postcss-design-rem.cjs",
     ".": {
       "development": "./src/index.ts",

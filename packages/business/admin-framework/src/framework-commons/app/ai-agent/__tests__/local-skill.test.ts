@@ -18,7 +18,7 @@ it('只输出站点来源和安全的模型标识', () => {
   expect(text).toContain('实际 Origin 和六位数字');
   expect(text).not.toMatch(/private|command|bad input|#demo/);
   expect(text).toContain('/pair');
-  expect(text).toContain('report.catalog');
+  expect(text).not.toContain('report.catalog');
 });
 it('未连接时复制启动说明，连接后读取当前模型和档位', async () => {
   const writeText = vi.fn().mockResolvedValue(undefined);

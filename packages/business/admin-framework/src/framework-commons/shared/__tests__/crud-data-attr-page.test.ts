@@ -3352,3 +3352,50 @@ describe('页面助手继承真实 CRUD 权限投影', () => {
     expect(pageTools(nav,'查询合同')).toBeUndefined();
   });
 });
+
+it('共享业务按钮按行、详情、工具栏及批量位置发现，撤权不执行旧动作', async () => {
+  const { operationSession } = await import('../page-operations');
+  const handler = vi.fn().mockResolvedValue(undefined);
+  const record = { id: 'order-1', name: '合同甲', optimisticLock: 1 };
+  const wrapper = shallowMount(CrudPage, {
+    global: { config: { errorHandler: () => {} } },
+    props: { config: config({
+      apiService: {list:vi.fn().mockResolvedValue({items:[record],totals:1})},
+      dataAttrPolicyProvider: async () => ({ ...policy(), restricted:false, groups:[], nodes:{}, requestRoots:[],responseRoot:null,viewRoots:{request:[],response:[]} }),
+      rowActions: [
+        {label:'核对订单',handler,permission:'check',reloadAfterAction:false},
+        {label:'生成清单',handler,opRefTargetType:'ListTable'},
+        {label:'批量核对',handler,opRefTargetType:'MultipleRow'},
+        {label:'隐藏操作',handler,visible:()=>false},
+      ]
+    }) },
+  });
+  try{
+    await flushPromises();
+    const vm = setupState(wrapper);
+    // 使用已完成加载的授权快照，独立验证操作发现与撤权。
+    await vm.dataAttrAccess.ensure('list');
+    vm.dataSource = [record];
+    vm.listError = '';
+    vm.loading = false;
+    await flushPromises();
+    const session=operationSession(()=>({path:'/contracts',captureSessionGuard:()=>async()=>{}}),async()=>true);
+    const labels=()=>session.inspect().actions.map(item=>item.label);
+    expect(labels()).toContain('核对订单');
+    expect(labels()).toContain('生成清单');
+    expect(labels()).not.toContain('批量核对');
+    expect(labels()).not.toContain('隐藏操作');
+    vm.selectedRows=[record]; vm.selectedRowKeys=['order-1'];
+    expect(labels()).toContain('批量核对');
+    const find=()=>session.inspect().actions.find(action=>action.label==='核对订单')!.id;
+    await session.execute(find());
+    expect(handler).toHaveBeenCalledOnce();
+    vm.detailSource=vm.visibleDataSource[0];vm.actionResultUsesRetrievePolicy=true;vm.actionResultOpen=true;
+    expect(labels()).toContain('核对订单');
+    expect(labels()).not.toContain('生成清单');
+    const id=find();
+    mocks.permissionAllowed=false;
+    await expect(session.execute(id)).rejects.toThrow();
+    expect(handler).toHaveBeenCalledOnce();
+  }finally{mocks.permissionAllowed=true; wrapper.unmount()}
+});

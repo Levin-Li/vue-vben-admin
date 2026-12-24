@@ -410,7 +410,7 @@ describe('网页AI助手状态', () => {
         args[9].plan(['读取数据', '汇总']);
         const step = {
           id: 1,
-          skill: 'com.levin.oak.base.report.catalog',
+          skill: 'page.operation',
           source: '授权目录',
         };
         args[6]({ ...step, status: 'running' });
@@ -430,7 +430,7 @@ describe('网页AI助手状态', () => {
     const log = wrapper.get('.agent-messages');
     expect(log.findAll('.agent-step')).toHaveLength(1);
     expect(log.text()).toMatch(
-      /开始汇总.*查看报表可用数据.*已完成.*完成汇总.*再来一次.*下一轮完成/s,
+      /开始汇总.*授权目录.*已完成.*完成汇总.*再来一次.*下一轮完成/s,
     );
     expect(log.text()).not.toContain('执行中');
     expect(wrapper.find('.agent-traces').exists()).toBe(false);

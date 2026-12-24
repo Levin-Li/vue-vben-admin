@@ -362,6 +362,9 @@
     "basic": [
       "/ReportDefinition/capabilities",
       "/ReportDefinition/list"
+    ],
+    "getDraft": [
+      "/ReportDefinition/getDraft"
     ]
   },
   "modules/com_levin_oak_base/views/report-data-source/index.vue": {

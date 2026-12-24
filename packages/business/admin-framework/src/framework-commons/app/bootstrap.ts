@@ -39,6 +39,7 @@ import {
 } from './views/_core/profile/oauth-bind-callback';
 
 import './styles/antd-message.css';
+import { createBusinessAction, registerBusinessButtons } from '../shared/business-action';
 
 async function bootstrap(namespace: string) {
   // 任何站点/用户初始化请求前清掉短期授权码，随后由已认证的个人中心一次性恢复。
@@ -64,6 +65,8 @@ async function bootstrap(namespace: string) {
   // });
 
   const app = createApp(App);
+  app.directive('business-action',createBusinessAction(()=>router.currentRoute.value.path));
+  app.onUnmount(registerBusinessButtons(()=>router.currentRoute.value.path));
 
   // 注册v-loading指令
   registerLoadingDirective(app, {
