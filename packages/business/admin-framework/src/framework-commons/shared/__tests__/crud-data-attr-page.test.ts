@@ -1,5 +1,5 @@
 import type { DataAttrPolicy } from '../../data-attr-policy';
-import type { CrudPageConfig } from '../types';
+import type { CrudFieldConfig, CrudPageConfig } from '../types';
 
 import {
   enableAutoUnmount,
@@ -1284,9 +1284,19 @@ describe('标准 crud 的属性组策略', () => {
     await flushPromises();
     const firstKey = vm.tableColumnPreferenceStorageKey;
     expect(firstKey).not.toBe(legacyKey);
-    vm.hiddenTableColumnKeys = ['name'];
-    vm.orderedTableColumnKeys = ['other', 'name'];
-    vm.saveTableColumnPreference();
+    vm.columnSettingsOpen = true;
+    await flushPromises();
+    vm.shiftTableColumn(0, 1);
+    const fieldKey = (field: CrudFieldConfig) => field.key;
+    expect(vm.orderedTableFields.map(fieldKey)).toEqual(['other', 'name']);
+    expect(JSON.parse(window.localStorage.getItem(firstKey)!)).toMatchObject({
+      hiddenKeys: [],
+      orderedKeys: ['other', 'name'],
+    });
+    vm.setTableColumnVisible('name', false);
+    vm.columnSettingsOpen = false;
+    await flushPromises();
+    expect(vm.visibleTableFields.map(fieldKey)).toEqual(['other']);
     await wrapper.setProps({
       config: configuration('/models/local-columns-b'),
     });
@@ -1294,15 +1304,21 @@ describe('标准 crud 的属性组策略', () => {
     const secondKey = vm.tableColumnPreferenceStorageKey;
     expect(secondKey).not.toBe(firstKey);
     expect(vm.hiddenTableColumnKeys).toEqual([]);
-    vm.hiddenTableColumnKeys = ['other'];
-    vm.orderedTableColumnKeys = ['name', 'other'];
-    vm.saveTableColumnPreference();
+    vm.setTableColumnVisible('other', false);
     await wrapper.setProps({
       config: configuration('/models/local-columns-a'),
     });
     await flushPromises();
     expect(vm.hiddenTableColumnKeys).toEqual(['name']);
     expect(vm.orderedTableColumnKeys).toEqual(['other', 'name']);
+    vm.setAllTableColumnsVisible(true);
+    expect(JSON.parse(window.localStorage.getItem(firstKey)!)).toMatchObject({
+      hiddenKeys: [],
+      orderedKeys: ['other', 'name'],
+    });
+    vm.resetTableColumns();
+    expect(window.localStorage.getItem(firstKey)).toBeNull();
+    expect(window.localStorage.getItem(secondKey)).not.toBeNull();
     await wrapper.setProps({ config: configuration() });
     await flushPromises();
     expect(vm.tableColumnPreferenceStorageKey).toBe(legacyKey);
@@ -3295,7 +3311,7 @@ describe('平台字段运行范围', () => {
         visible: { mode: 'script', expression: 'true' },
       }));
       expect(vm.tableFields).toHaveLength(platformUser ? 2 : 0);
-      expect(vm.draftTableColumnFields).toHaveLength(platformUser ? 2 : 0);
+      expect(vm.orderedTableFields).toHaveLength(platformUser ? 2 : 0);
       expect(vm.exportableFields).toHaveLength(platformUser ? 2 : 0);
       vm.displayRem.query.fields[0].visibleForPlatformUser = false;
       expect(vm.searchFields.map((f: { key: string }) => f.key)).toContain(
