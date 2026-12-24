@@ -489,3 +489,17 @@ describe('系统主题配置', () => {
     expect(migrated.sidebar?.marginLeft).toBe(5);
   });
 });
+
+it('所有新预设默认内容透明，不继承自定义底色或内容渐变，也不修改传入快照',()=>{
+  const initial=structuredClone(defaultPreferences);
+  initial.theme.contentBackgroundColorCustom=true;
+  initial.theme.contentBackgroundColor='#123456';
+  initial.theme.surfaceGradients={contentBackground:{enabled:true,start:'#111111',end:'#222222',angle:90,transparency:0}};
+  for(const name of ['default','classic','cloud-blue','sunny-orange','glacier-blue','apricot-orange','clear-blue','morning-orange','galaxy-glass','galaxy-aurora','galaxy-soft'] as const){
+    const result=createSystemThemePreset(initial,name);
+    expect(result.theme.contentBackgroundColorCustom,name).toBe(false);
+    expect(result.theme.surfaceGradients?.contentBackground?.enabled,name).not.toBe(true);
+  }
+  expect(initial.theme.contentBackgroundColorCustom).toBe(true);
+  expect(initial.theme.surfaceGradients.contentBackground.enabled).toBe(true);
+});

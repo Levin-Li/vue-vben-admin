@@ -180,13 +180,15 @@ export function createSystemThemePreset(
     radiusBottomRight: radius,
     radiusBottomLeft: radius,
   };
-  if (card) {
-    snapshot.theme = {
-      ...snapshot.theme,
-      contentBackgroundColor: '#ffffff',
-      contentBackgroundColorCustom: false,
-      contentBackgroundTransparency: 0,
-    };
+  // 各主题的新预设/恢复默认统一透明，不能从工程默认的自定义底色继承。
+  snapshot.theme = {
+    ...snapshot.theme,
+    contentBackgroundColor: '#ffffff',
+    contentBackgroundColorCustom: false,
+    contentBackgroundTransparency: 0,
+  };
+  if (snapshot.theme.surfaceGradients?.contentBackground) {
+    snapshot.theme.surfaceGradients.contentBackground.enabled = false;
   }
   if (target !== 'classic') {
     snapshot.sidebar = {

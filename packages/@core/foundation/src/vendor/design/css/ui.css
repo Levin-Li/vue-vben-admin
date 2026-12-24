@@ -183,3 +183,14 @@ header .vben-tool-feedback.sidebar-switch[aria-expanded='false']:hover {
     transform: scale(0.96);
   }
 }
+
+/* 单行输入用 rem 定高，保留 TextArea 自身的行数、留白和自适应规则。 */
+input.ant-input:not(.ant-input-affix-wrapper > input),
+.ant-input-affix-wrapper,
+.ant-picker,
+.ant-input-search .ant-input-search-button {
+  height: 2.25rem;
+}
+.ant-input-affix-wrapper > input.ant-input {
+  height: auto;
+}

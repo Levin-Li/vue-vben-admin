@@ -53,6 +53,8 @@ export function antControlTheme(
   compact: boolean,
 ) {
   const scale = Number.isFinite(root) && root > 0 ? root / DESIGN_ROOT_SIZE : 1;
+  // Ant 主题 API 接收布局像素，2.25rem 按实际根字号换算；不改全局按钮和多行文本行数。
+  const singleLine = { controlHeight: 2.25 * DESIGN_ROOT_SIZE * scale };
   return {
     algorithm: compact ? compactDimensions : normalDimensions,
     token: {
@@ -64,6 +66,8 @@ export function antControlTheme(
     components: {
       // 紧凑输入框两侧有固定的最小垂直留白。按 14 字号配 20 行高，避免高于同排按钮。
       ...(compact ? { Input: { lineHeight: 20 / 14 } } : {}),
+      Select: { ...singleLine },
+      TreeSelect: { ...singleLine },
       Calendar: {
         yearControlWidth: 80 * scale,
         monthControlWidth: 70 * scale,
@@ -83,13 +87,18 @@ export function antControlTheme(
       Result: { imageWidth: 250 * scale, imageHeight: 295 * scale },
       Spin: { contentHeight: 400 * scale },
       List: { contentWidth: 220 * scale },
-      InputNumber: { controlWidth: 90 * scale },
+      InputNumber: { ...singleLine, controlWidth: 90 * scale },
       Cascader: {
+        ...singleLine,
         controlWidth: 184 * scale,
         controlItemWidth: 111 * scale,
         dropdownHeight: 180 * scale,
       },
-      DatePicker: { presetsWidth: 120 * scale, presetsMaxWidth: 200 * scale },
+      DatePicker: {
+        ...singleLine,
+        presetsWidth: 120 * scale,
+        presetsMaxWidth: 200 * scale,
+      },
     },
   };
 }

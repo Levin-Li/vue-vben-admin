@@ -96,3 +96,23 @@ describe('公共控件尺寸', () => {
     );
   });
 });
+
+it.each([true, false])(
+  '单行控件默认统一 2.25rem，普通按钮及多行规则保持原契约，compact=%s',
+  (compact) => {
+    for (const root of [16, 18, 22, 32]) {
+      const result = antControlTheme(root, 14, compact);
+      for (const name of [
+        'InputNumber',
+        'Select',
+        'TreeSelect',
+        'Cascader',
+        'DatePicker',
+      ] as const) {
+        expect(result.components[name].controlHeight).toBe(2.25 * root);
+      }
+      expect(result.components.Input ?? {}).not.toHaveProperty('controlHeight');
+      expect(result.token.controlHeight).toBe(2 * root);
+    }
+  },
+);
