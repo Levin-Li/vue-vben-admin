@@ -1,0 +1,24 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><title>图形板</title>
+<style>body{display:grid;place-items:center;background:#e9eef8;padding:50px}canvas{width:min(780px,96%);height:auto;border-radius:24px;box-shadow:0 7px 24px #10244318;cursor:pointer}</style>
+<canvas width="1000" height="370"></canvas>
+<script>
+const el=document.querySelector('canvas'), c=el.getContext('2d');
+const pieces=[0,1,2].sort(()=>Math.random()-.5).map((type,i)=>({type,x:180+i*320,y:145+Math.random()*80,selected:false}));
+function paint(){
+ c.fillStyle='#ffffff';c.fillRect(0,0,1000,370);
+ for(const piece of pieces){
+ const {x,y,type,selected}=piece;
+ const path=piece.path=new Path2D();
+ if(type===0)path.arc(x,y,86,0,Math.PI*2);
+ if(type===1)path.rect(x-82,y-82,164,164);
+ if(type===2){path.moveTo(x,y-95);path.lineTo(x+98,y+82);path.lineTo(x-98,y+82);path.closePath()}
+ c.fillStyle=selected?'#16ad55':['#2262de','#9354de','#f5971b'][type];c.fill(path)
+ }
+}
+el.addEventListener('click',e=>{
+ const box=el.getBoundingClientRect(),x=(e.clientX-box.left)*el.width/box.width,y=(e.clientY-box.top)*el.height/box.height;
+ for(const p of pieces)if(c.isPointInPath(p.path,x,y))p.selected=!p.selected;
+ paint();
+});
+paint();
+</script></html>
