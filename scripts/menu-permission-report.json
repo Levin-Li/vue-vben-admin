@@ -8664,7 +8664,7 @@
     "triggers": [
       {
         "ref": "/ReportDataset/draft",
-        "at": "views/report-shared-dataset/index.vue:186",
+        "at": "views/report-shared-dataset/index.vue:195",
         "actionName": "查看详情",
         "uses": [],
         "issues": [],
@@ -8673,11 +8673,11 @@
         "chain": [
           "loadEditRecord"
         ],
-        "entry": "views/report-shared-dataset/index.vue:186"
+        "entry": "views/report-shared-dataset/index.vue:195"
       },
       {
         "ref": "/ReportDataset/draft",
-        "at": "views/report-shared-dataset/index.vue:165",
+        "at": "views/report-shared-dataset/index.vue:170",
         "actionName": "查看详情",
         "uses": [],
         "issues": [],
@@ -8686,11 +8686,11 @@
         "chain": [
           "retrieve"
         ],
-        "entry": "views/report-shared-dataset/index.vue:163"
+        "entry": "views/report-shared-dataset/index.vue:168"
       },
       {
         "ref": "/ReportDataset/draft",
-        "at": "views/report-shared-dataset/index.vue:173",
+        "at": "views/report-shared-dataset/index.vue:182",
         "actionName": "查看详情",
         "uses": [],
         "issues": [],
@@ -8699,11 +8699,11 @@
         "chain": [
           "update"
         ],
-        "entry": "views/report-shared-dataset/index.vue:170"
+        "entry": "views/report-shared-dataset/index.vue:179"
       },
       {
         "ref": "/ReportDataset/draft",
-        "at": "views/report-shared-dataset/index.vue:315",
+        "at": "views/report-shared-dataset/index.vue:325",
         "actionName": "查看详情",
         "uses": [],
         "issues": [],
@@ -8712,7 +8712,7 @@
         "chain": [
           "saveDraft"
         ],
-        "entry": "views/report-shared-dataset/index.vue:496"
+        "entry": "views/report-shared-dataset/index.vue:507"
       },
       {
         "ref": "/ReportDataSource/list",
@@ -8777,11 +8777,11 @@
     "unresolved": [
       {
         "ref": "/ReportDataset/updateLocalCatalog",
-        "at": "views/report-shared-dataset/index.vue:273",
+        "at": "views/report-shared-dataset/index.vue:283",
         "actionName": "更新",
         "uses": [],
         "issues": [
-          "views/report-shared-dataset/index.vue:273 操作 draft service.updateLocalCatalog /ReportDataset/updateLocalCatalog 需确认归属或动作"
+          "views/report-shared-dataset/index.vue:283 操作 draft service.updateLocalCatalog /ReportDataset/updateLocalCatalog 需确认归属或动作"
         ],
         "request": {
           "kind": "read",
@@ -8794,15 +8794,6 @@
         "paths": [
           {
             "action": "Button · 编辑草稿 · @click · editDraft",
-            "at": "views/report-shared-dataset/index.vue:476",
-            "type": "模板事件",
-            "chain": [
-              "editDraft"
-            ],
-            "usage": "读取候选"
-          },
-          {
-            "action": "Button · 编辑草稿 · @click · editDraft",
             "at": "views/report-shared-dataset/index.vue:487",
             "type": "模板事件",
             "chain": [
@@ -8811,8 +8802,17 @@
             "usage": "读取候选"
           },
           {
+            "action": "Button · 编辑草稿 · @click · editDraft",
+            "at": "views/report-shared-dataset/index.vue:498",
+            "type": "模板事件",
+            "chain": [
+              "editDraft"
+            ],
+            "usage": "读取候选"
+          },
+          {
             "action": "流程操作 · draft",
-            "at": "views/report-shared-dataset/index.vue:232",
+            "at": "views/report-shared-dataset/index.vue:242",
             "type": "页面动作",
             "chain": [
               "handler",
@@ -8824,7 +8824,7 @@
           },
           {
             "action": "设计",
-            "at": "views/report-shared-dataset/index.vue:230",
+            "at": "views/report-shared-dataset/index.vue:240",
             "type": "页面动作",
             "chain": [
               "handler",
@@ -8841,7 +8841,7 @@
     "declaredActions": {},
     "conditional": [
       {
-        "at": "views/report-shared-dataset/index.vue:194",
+        "at": "views/report-shared-dataset/index.vue:204",
         "endpoint": "/Tenant/list",
         "condition": "下拉 tenantId · 仅平台用户可见 · 查询",
         "operation": "com.levin.oak.base:平台数据-平台租户::查询列表"
@@ -8875,12 +8875,12 @@
     },
     "repeated": {},
     "evidence": [
-      "basic · /ReportDataset/list · 页面查询声明 · views/report-shared-dataset/index.vue:114",
-      "basic · /ReportDataset/siteTenantViewAvailable · 页面初始化 service.siteTenantViewAvailable · views/report-shared-dataset/index.vue:429",
-      "draft · /ReportDataset/draft · 操作 draft service.draft · views/report-shared-dataset/index.vue:253",
-      "history · /ReportDataset/draft · 操作 history service.draft · views/report-shared-dataset/index.vue:350",
-      "history · /ReportDataset/history · 操作 history service.history · views/report-shared-dataset/index.vue:352",
-      "updateBasic · /ReportDataset/draft · 编辑回显 service.draft · views/report-shared-dataset/index.vue:186"
+      "basic · /ReportDataset/list · 页面查询声明 · views/report-shared-dataset/index.vue:115",
+      "basic · /ReportDataset/siteTenantViewAvailable · 页面初始化 service.siteTenantViewAvailable · views/report-shared-dataset/index.vue:439",
+      "draft · /ReportDataset/draft · 操作 draft service.draft · views/report-shared-dataset/index.vue:263",
+      "history · /ReportDataset/draft · 操作 history service.draft · views/report-shared-dataset/index.vue:360",
+      "history · /ReportDataset/history · 操作 history service.history · views/report-shared-dataset/index.vue:362",
+      "updateBasic · /ReportDataset/draft · 编辑回显 service.draft · views/report-shared-dataset/index.vue:195"
     ],
     "authenticatedOnly": [
       "/rbac/fetchAuthorizedOrgTree",
@@ -8888,7 +8888,7 @@
       "EnumController"
     ],
     "review": [
-      "views/report-shared-dataset/index.vue:273 操作 draft service.updateLocalCatalog /ReportDataset/updateLocalCatalog 需确认归属或动作"
+      "views/report-shared-dataset/index.vue:283 操作 draft service.updateLocalCatalog /ReportDataset/updateLocalCatalog 需确认归属或动作"
     ]
   },
   "modules/com_levin_oak_base/views/report-view/index.vue": {

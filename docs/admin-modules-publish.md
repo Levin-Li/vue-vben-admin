@@ -459,3 +459,5 @@ export default {
 [标准 CRUD 助手及权限扫描发布记录](releases/20261221-crud-agent-permissions.md)
 
 - [2026-12-22 子项目统一规范与九包版本](releases/20261222-downstream-standards.md)
+
+[助手界面操作与报表配套发布](releases/20261224-assistant-ui-release.md)
