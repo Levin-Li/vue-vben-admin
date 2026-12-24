@@ -139,7 +139,12 @@ html:not(.dark) .crud-record-table .crud-status.ant-tag-green {
   border-bottom-width: 0;
 }
 
-/* 保留平台的滚动条占位宽度，确保固定表头与表体列宽同步。 */
+/* 让表头按同一占位宽度预留滚动列，滑块透明留白也可拖动。 */
+.crud-record-table .ant-table-body::-webkit-scrollbar {
+  width: 0.625rem;
+  height: 0.625rem;
+}
+
 .crud-record-table .ant-table-body::-webkit-scrollbar,
 .crud-record-table .ant-table-body::-webkit-scrollbar-track,
 .crud-record-table .ant-table-body::-webkit-scrollbar-track-piece,
@@ -150,22 +155,24 @@ html:not(.dark) .crud-record-table .crud-status.ant-tag-green {
 }
 
 .crud-record-table .ant-table-body::-webkit-scrollbar-thumb {
-  background: rgb(148 156 170 / 50%);
-  border: 0;
-  border-radius: 1rem;
+  background: #a7b5cc;
+  background-clip: padding-box;
+  border: 0.125rem solid transparent;
+  border-radius: 0.75rem;
   box-shadow: none;
 }
 
 .crud-record-table .ant-table-body::-webkit-scrollbar-thumb:hover {
-  background: rgb(118 128 146 / 80%);
+  background-color: #788ba9;
 }
 
 @supports not selector(::-webkit-scrollbar) {
   .crud-record-table .ant-table-body {
-    scrollbar-color: rgb(148 156 170 / 50%) transparent;
+    scrollbar-width: thin;
+    scrollbar-color: #a7b5cc transparent;
   }
 
   .crud-record-table .ant-table-body:hover {
-    scrollbar-color: rgb(118 128 146 / 80%) transparent;
+    scrollbar-color: #788ba9 transparent;
   }
 }
