@@ -28,13 +28,13 @@ const delegatedProps = computed(() => {
       cn(
         'flex touch-none select-none transition-colors',
         orientation === 'vertical' &&
-          'h-full w-2.5 border-l border-l-transparent p-px',
+          'h-full w-[var(--admin-scroll-size)] px-[var(--admin-scroll-inset)]',
         orientation === 'horizontal' &&
-          'h-2.5 flex-col border-t border-t-transparent p-px',
+          'h-[var(--admin-scroll-size)] flex-col py-[var(--admin-scroll-inset)]',
         props.class,
       )
     "
   >
-    <ScrollAreaThumb class="relative flex-1 rounded-full bg-border" />
+    <ScrollAreaThumb class="relative flex-1 rounded-full bg-[var(--admin-scroll-thumb)] hover:bg-[var(--admin-scroll-hover)]" />
   </ScrollAreaScrollbar>
 </template>

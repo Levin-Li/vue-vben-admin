@@ -3347,9 +3347,13 @@ const searchColumnCount = computed(() =>
   ),
 );
 
-const searchGridStyle = computed(() => ({
-  gridTemplateColumns: `repeat(${searchColumnCount.value}, minmax(0, 1fr))`,
-}));
+const searchGridStyle = computed(() => {
+  // 展开时两列各有 16rem 即可并排，不改变折叠字段数和原有多列布局。
+  const columns = searchExpanded.value && searchColumnCount.value === 1
+    ? getContainerColumnCount(searchPanelWidth.value / designScale.value, 256, 2)
+    : searchColumnCount.value;
+  return { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` };
+});
 
 function getSearchItemStyle(item: SearchFieldItem) {
   if (item.kind !== 'field') return undefined;
@@ -3669,7 +3673,10 @@ function availableBodyHeight(table: HTMLElement) {
   if (fitPagedList.value && crudPageRef.value && listSectionRef.value) {
     const style = getComputedStyle(listSectionRef.value);
     const inset = parseFloat(style.paddingBottom) + parseFloat(style.borderBottomWidth);
-    bottom = crudPageRef.value.getBoundingClientRect().bottom - inset * zoom;
+    const page = crudPageRef.value;
+    const pageStyle = getComputedStyle(page);
+    const pageInset = parseFloat(pageStyle.paddingBottom) + parseFloat(pageStyle.borderBottomWidth);
+    bottom = page.getBoundingClientRect().bottom - (pageInset + inset + page.scrollTop) * zoom;
   }
   const bodyTop = table.querySelector('.ant-table-body, .ant-table-tbody')?.getBoundingClientRect().top ??
     rect.top + (getElementOuterHeight(header) || TABLE_HEADER_HEIGHT) * zoom;
@@ -3697,7 +3704,11 @@ function updateTableScrollY() {
     tableAvailableWidth.value = Math.max(0, Math.min(rect.width, visibleWidth)) / zoom;
     if (listHeightPolicy.value.showAllPageRows) return;
 
-    tableScrollY.value = Math.max(1, Math.floor(availableBodyHeight(table)));
+    const independentQuery = fitPagedList.value &&
+      crudPageRef.value?.querySelector(':scope > .vben-crud-search-section');
+    // 查询条件超出可用高度时，至少保留一行及滚动条，避免表体缩为一条线。
+    const minBody = independentQuery ? effectiveFontSize.value * 4.25 : 1;
+    tableScrollY.value = Math.max(minBody, Math.floor(availableBodyHeight(table)));
   });
 }
 
@@ -12923,10 +12934,17 @@ html .ant-modal-wrap.crud-content-shell .ant-modal-body { flex:1 1 auto; min-hei
   }
 }
 
-/* 展开的查询项过多时仅查询区滚动，为表头、表体和分页保留空间。 */
-.vben-crud-page:not(.vben-crud-page--all-page-rows) > .vben-crud-search-section {
-  max-height: 55%;
+/* 查询面板按字段自然撑开，空间不足时整页滚动，不能压缩或裁切分页。 */
+.vben-crud-page > .vben-crud-search-section {
+  flex: none;
+}
+
+.vben-crud-page:not(.vben-crud-page--all-page-rows):has(> .vben-crud-search-section) {
   overflow-y: auto;
+}
+
+.vben-crud-page > .vben-crud-search-section ~ .vben-crud-list-section--fit {
+  flex-shrink: 0;
 }
 
 .vben-crud-page--all-page-rows {

@@ -491,6 +491,5 @@ function updateTestValue(value: string) {
 }
 
 .pattern-list-editor__list {
-  scrollbar-width: thin;
 }
 </style>

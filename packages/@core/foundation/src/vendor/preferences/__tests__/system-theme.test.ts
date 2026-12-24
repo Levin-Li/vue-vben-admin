@@ -33,6 +33,52 @@ describe('系统主题配置', () => {
     expect(read().theme.surfaceGradients).toEqual({});
   });
 
+  it('所有主题切换和恢复默认都保留统一字号，旧快照不能覆盖', () => {
+    const manager = new PreferenceManager();
+    const read = () => manager.getPreferences();
+    const sizes = {
+      fontSize: 17, remGrowthPercent: 60, remMaxPx: 24, antBodyMin: 14,
+      headingFontSizeScale: 1.3, sidebarMenuFontSizeScale: 1.05,
+      headerMenuFontSizeScale: 0.95, tabbarFontSizeScale: 1.1,
+      breadcrumbFontSizeScale: 0.9, footerFontSizeScale: 0.8,
+    };
+    const old = createSystemThemePreset(defaultPreferences, 'classic');
+    Object.assign(old.theme, { fontSize: 13, sidebarMenuFontSizeScale: 1.5 });
+    manager.updatePreferences({ theme: { ...sizes, systemSnapshots: { classic: old } } });
+    for (const target of [
+      'classic', 'clear-blue', 'cloud-blue', 'sunny-orange', 'glacier-blue',
+      'apricot-orange', 'morning-orange', 'galaxy-glass', 'galaxy-aurora',
+      'galaxy-soft', 'default',
+    ] as const) {
+      manager.updatePreferences(buildSystemThemeUpdate(read(), defaultPreferences, target)!);
+      expect(read().theme).toMatchObject(sizes);
+      const snapshot = captureSystemTheme(read());
+      for (const key of Object.keys(sizes)) expect(snapshot.theme).not.toHaveProperty(key);
+      manager.updatePreferences(buildSystemThemeResetUpdate(read(), defaultPreferences));
+      expect(read().theme).toMatchObject(sizes);
+    }
+  });
+
+  it('仅迁移经典主题零间距，保留宽度、自定义间距和后续手动归零', () => {
+    const old = structuredClone(defaultPreferences);
+    old.theme.layoutStandardVersion = 5;
+    old.sidebar.width = 295;
+    const classic = createSystemThemePreset(old, 'classic');
+    classic.sidebar.marginRight = 0;
+    old.theme.systemSnapshots = { classic };
+    const migrated = migrateThemeLayoutStandard(old);
+    expect(migrated.sidebar).toEqual(old.sidebar);
+    expect(migrated.theme.systemSnapshots?.classic?.sidebar.marginRight).toBe(4);
+    old.theme.systemPreset = 'classic';
+    old.sidebar.marginRight = 7;
+    expect(migrateThemeLayoutStandard(old).sidebar.marginRight).toBe(7);
+    old.sidebar.marginRight = 0;
+    const current = migrateThemeLayoutStandard(old);
+    expect(current.sidebar.marginRight).toBe(4);
+    current.sidebar.marginRight = 0;
+    expect(migrateThemeLayoutStandard(current).sidebar.marginRight).toBe(0);
+  });
+
   it('仅经典预设使用经典式侧栏，其他主题默认卡片式', () => {
     const initial = structuredClone(defaultPreferences);
     initial.navigation.visualStyle = 'minimal';
@@ -91,6 +137,7 @@ describe('系统主题配置', () => {
     expect(classic.navigation.visualStyle).toBe('minimal');
     expect(classic.sidebar.radiusTopLeft).toBe(0);
     expect(classic.sidebar.width).toBe(260);
+    expect(classic.sidebar.marginRight).toBe(4);
     expect(classic.header).toMatchObject({
       marginTop: 0,
       marginRight: 0,
@@ -145,7 +192,7 @@ describe('系统主题配置', () => {
     expect(
       buildSystemThemeUpdate(result, defaultPreferences, 'classic')?.theme
         .layoutStandardVersion,
-    ).toBe(5);
+    ).toBe(6);
   });
   it('只更新旧版非经典主题的标签栏上边距', () => {
     const old = structuredClone(defaultPreferences);

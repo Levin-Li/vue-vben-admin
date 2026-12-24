@@ -465,6 +465,7 @@ const { isDark } = usePreferences();
 
 const navigationThemeClass = computed(() => [
   getNavigationVisualThemeClass(preferences.navigation.visualStyle),
+  { 'admin-system-theme-default': preferences.theme.systemPreset === 'default' },
   ...(preferences.theme.systemPreset !== 'classic'
     ? ['admin-system-theme-card']
     : ['admin-system-theme-classic']),
@@ -1919,17 +1920,6 @@ watch(
   background: hsl(var(--header));
 }
 
-/* 两种导航主题统一收紧租户名称，Logo 图标仍由组件独立尺寸控制。 */
-.admin-navigation-theme-brand-gradient
-  :deep(aside.light div.layout-sidebar-brand.light),
-.admin-navigation-theme-brand-gradient
-  :deep(aside.light div.layout-sidebar-brand.light > a.layout-sidebar-brand),
-.admin-system-theme-classic :deep(aside.light div.layout-sidebar-brand.light),
-.admin-system-theme-classic
-  :deep(aside.light div.layout-sidebar-brand.light > a.layout-sidebar-brand) {
-  font-size: 0.9375rem !important;
-}
-
 /* 菜单选中和悬停不依赖边框，主题切换时也不会闪现边框颜色。 */
 .admin-navigation-theme-brand-gradient
   :deep(
@@ -2137,7 +2127,14 @@ watch(
   margin-right: 0;
 }
 
-/* 叶子选中层随菜单切换移动，描边与阴影一并移动。 */
+/* 默认主题只保留选中层外阴影，其他卡片主题沿用描边。 */
+.admin-system-theme-default.admin-navigation-theme-floating {
+  --menu-selection-outline: 0 0 transparent;
+}
+.admin-system-theme-default.admin-navigation-theme-floating
+  :deep(aside.layout-sidebar .vben-menu.is-vertical > .vben-menu-item.is-active) {
+  border-color: transparent;
+}
 .admin-navigation-theme-floating
   :deep(aside.layout-sidebar .menu-sliding-indicator),
 .admin-navigation-theme-floating
@@ -2159,8 +2156,9 @@ watch(
       color-mix(in srgb, hsl(var(--primary)) 78%, black)
     );
   box-shadow:
-    inset 0.1875rem 0 0 hsl(var(--primary-foreground) / 80%),
-    inset 0 0 0 1px hsl(var(--primary-foreground) / 50%),
+    var(--menu-selection-outline,
+      inset 0.1875rem 0 0 hsl(var(--primary-foreground) / 80%),
+      inset 0 0 0 1px hsl(var(--primary-foreground) / 50%)),
     0 0.375rem 1rem rgb(5 12 35 / 46%),
     0 0.125rem 0.4375rem hsl(var(--primary) / 36%);
 }

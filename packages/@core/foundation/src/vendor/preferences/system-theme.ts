@@ -71,6 +71,18 @@ const APP_LAYOUT_KEYS = [
   'contentBorderLeftWidth',
 ] as const;
 type AppLayoutSettings = Pick<AppPreferences, (typeof APP_LAYOUT_KEYS)[number]>;
+// 字号跨主题共享，快照不持有副本，也不参与主题自定义状态比较。
+const SIZE_KEYS = [
+  'fontSize', 'remGrowthPercent', 'remMaxPx', 'antBodyMin',
+  'headingFontSizeScale', 'sidebarMenuFontSizeScale', 'headerMenuFontSizeScale',
+  'tabbarFontSizeScale', 'breadcrumbFontSizeScale', 'footerFontSizeScale',
+] as const satisfies readonly (keyof ThemePreferences)[];
+type SizeKey = (typeof SIZE_KEYS)[number];
+
+function globalSizes(theme: ThemePreferences) {
+  return Object.fromEntries(SIZE_KEYS.map((key) => [key, theme[key]])) as Pick<ThemePreferences, SizeKey>;
+}
+
 export interface SystemThemeSnapshot {
   app: AppLayoutSettings;
   breadcrumb: BreadcrumbPreferences;
@@ -79,7 +91,7 @@ export interface SystemThemeSnapshot {
   navigation: NavigationPreferences;
   sidebar: SidebarPreferences;
   tabbar: TabbarPreferences;
-  theme: Omit<ThemePreferences, 'systemPreset' | 'systemSnapshots'>;
+  theme: Omit<ThemePreferences, 'systemPreset' | 'systemSnapshots' | SizeKey>;
   transition: TransitionPreferences;
 }
 
@@ -92,6 +104,7 @@ export function captureSystemTheme(
     systemSnapshots: _snapshots,
     ...theme
   } = preferences.theme;
+  for (const key of SIZE_KEYS) Reflect.deleteProperty(theme, key);
   const app = Object.fromEntries(
     APP_LAYOUT_KEYS.map((key) => [key, preferences.app[key]]),
   ) as AppLayoutSettings;
@@ -203,6 +216,7 @@ export function createSystemThemePreset(
     snapshot.sidebar = {
       ...snapshot.sidebar,
       ...SIDEBAR_STYLE_PRESETS.minimal,
+      marginRight: 4,
       styleSnapshots: {},
     };
     snapshot.navigation = {
@@ -292,7 +306,7 @@ export function migrateThemeLayoutStandard(
   preferences: Preferences,
 ): Preferences {
   const version = preferences.theme.layoutStandardVersion ?? 0;
-  if (version >= 5) return preferences;
+  if (version >= 6) return preferences;
   const standard = createSystemThemePreset(preferences, 'default');
   const geometryKeys = [
     'marginTop',
@@ -341,7 +355,10 @@ export function migrateThemeLayoutStandard(
       result.tabbar.borderBottomWidth = 0;
     }
     if (!classic && version < 4) result.tabbar.marginTop = 0;
-    result.sidebar.width = 260;
+    if (version < 5) result.sidebar.width = 260;
+    if (classic && result.sidebar.marginRight === 0) {
+      result.sidebar.marginRight = 4;
+    }
     return result;
   };
   const snapshots = { ...preferences.theme.systemSnapshots };
@@ -359,9 +376,10 @@ export function migrateThemeLayoutStandard(
     app: { ...preferences.app, ...current.app },
     theme: {
       ...current.theme,
+      ...globalSizes(preferences.theme),
       systemPreset: preferences.theme.systemPreset,
       systemSnapshots: snapshots,
-      layoutStandardVersion: 5,
+      layoutStandardVersion: 6,
     },
   };
 }
@@ -386,6 +404,7 @@ export function buildSystemThemeUpdate(
     theme: {
       // 旧主题快照没有新增颜色字段时，使用默认值而非继承上一个主题。
       ...next.theme,
+      ...globalSizes(preferences.theme),
       sidebarMenuHoverColor: next.theme.sidebarMenuHoverColor ?? initial.theme.sidebarMenuHoverColor,
       sidebarMenuHoverColorCustom: next.theme.sidebarMenuHoverColorCustom ?? false,
       tableRowHoverColor: next.theme.tableRowHoverColor ?? initial.theme.tableRowHoverColor,
@@ -414,6 +433,7 @@ export function buildSystemThemeResetUpdate(
     ...preset,
     theme: {
       ...preset.theme,
+      ...globalSizes(preferences.theme),
       layoutStandardVersion: preferences.theme.layoutStandardVersion,
       systemPreset: current,
       systemSnapshots: snapshots,
