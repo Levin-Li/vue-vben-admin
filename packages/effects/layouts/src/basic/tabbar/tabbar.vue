@@ -68,7 +68,7 @@ if (!preferences.tabbar.persist) {
     @unpin="unpinTab"
     @update:active="handleClick"
   />
-  <div class="flex-center h-full">
+  <div class="vben-tool-strip vben-tab-tools flex-center h-full">
     <TabsToolMore v-if="preferences.tabbar.showMore" :menus="menus" />
     <TabsToolRefresh
       v-if="preferences.tabbar.showRefresh"

@@ -14,7 +14,7 @@ import {
   useLayoutHeaderStyle,
 } from '@vben-core/foundation/composables';
 import { IconifyIcon, PanelLeft } from '@vben-core/foundation/icons';
-import { VbenIconButton } from '@vben-core/ui/shadcn';
+import { VbenIconButton, VbenTooltip } from '@vben-core/ui/shadcn';
 import { ELEMENT_ID_MAIN_CONTENT } from '@vben-core/foundation/shared/constants';
 
 import { useMouse, useScroll, useThrottleFn } from '@vueuse/core';
@@ -514,6 +514,10 @@ function handleClickMask() {
   sidebarCollapse.value = true;
 }
 
+const menuToggleLabel = computed(() =>
+  props.isMobile || !showSidebar.value || sidebarCollapse.value ? '展开菜单' : '折叠菜单',
+);
+
 function handleHeaderToggle() {
   if (props.isMobile) {
     sidebarCollapse.value = false;
@@ -643,17 +647,21 @@ const idMainContent = ELEMENT_ID_MAIN_CONTENT;
           </template>
 
           <template #toggle-button>
-            <VbenIconButton
-              v-if="showHeaderToggleButton"
-              class="header-theme-control my-0 mr-1 rounded-md"
-              :aria-label="isMobile || !showSidebar || sidebarCollapse ? '展开侧栏' : '折叠侧栏'"
-              :aria-expanded="showSidebar && !sidebarCollapse"
-              @click="handleHeaderToggle"
-            >
-              <PanelLeft v-if="!isMobile" class="size-4" aria-hidden="true" />
-              <IconifyIcon v-else-if="showSidebar" icon="ep:fold" />
-              <IconifyIcon v-else icon="ep:expand" />
-            </VbenIconButton>
+            <VbenTooltip v-if="showHeaderToggleButton" :delay-duration="600" side="bottom">
+              <template #trigger>
+                <VbenIconButton
+                  class="header-theme-control sidebar-switch vben-tool-feedback my-0 ml-2 mr-1 rounded-md"
+                  :aria-label="menuToggleLabel"
+                  :aria-expanded="showSidebar && !sidebarCollapse"
+                  @click="handleHeaderToggle"
+                >
+                  <PanelLeft v-if="!isMobile" class="size-4" aria-hidden="true" />
+                  <IconifyIcon v-else-if="showSidebar" icon="ep:fold" />
+                  <IconifyIcon v-else icon="ep:expand" />
+                </VbenIconButton>
+              </template>
+              {{ menuToggleLabel }}
+            </VbenTooltip>
           </template>
           <slot name="header"></slot>
         </LayoutHeader>
@@ -742,6 +750,17 @@ const idMainContent = ELEMENT_ID_MAIN_CONTENT;
 </template>
 
 <style lang="scss">
+.header-theme-control.vben-tool-feedback {
+  color: var(--header-control-foreground, inherit) !important;
+}
+
+.sidebar-switch[aria-expanded='false'] {
+  --header-control-background: hsl(var(--primary) / 12%);
+  --header-control-foreground: hsl(var(--primary));
+
+  box-shadow: inset 0 0.0625rem 0.1875rem hsl(var(--primary) / 24%);
+}
+
 .header-theme-control {
   background-color: var(--header-control-background, transparent) !important;
   color: var(--header-control-foreground, inherit);

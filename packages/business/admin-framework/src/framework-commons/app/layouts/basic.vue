@@ -1644,22 +1644,6 @@ watch(
   background-attachment: fixed;
 }
 
-/* 工具栏图标静止时不叠加圆形表面，交互时与顶栏使用同强度主题色。 */
-.admin-navigation-theme-brand-gradient :deep(.vben-crud-table-tool-button) {
-  background: transparent !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
-}
-
-.admin-navigation-theme-brand-gradient
-  :deep(.vben-crud-table-tool-button:hover),
-.admin-navigation-theme-brand-gradient
-  :deep(.vben-crud-table-tool-button:focus-visible) {
-  color: hsl(var(--primary)) !important;
-  background: hsl(var(--primary) / 36%) !important;
-  border-color: transparent !important;
-}
-
 /* CRUD 操作栏只作轻量承接，不抢占新增和工具按钮的操作层级。 */
 .admin-navigation-theme-gradient-crud-toolbar
   :deep(.vben-crud-page > .vben-crud-section:nth-of-type(2) > .mb-3.flex) {

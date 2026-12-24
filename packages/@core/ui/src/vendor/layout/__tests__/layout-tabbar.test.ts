@@ -2,6 +2,8 @@ import { mount } from '@vue/test-utils';
 
 import { describe, expect, it } from 'vitest';
 
+import { VbenTooltip } from '@vben-core/ui/shadcn';
+
 import LayoutSidebar from '../components/layout-sidebar.vue';
 import LayoutTabbar from '../components/layout-tabbar.vue';
 import VbenLayout from '../vben-layout.vue';
@@ -149,5 +151,20 @@ it('四种侧栏布局的内容外层透明，切回垂直布局恢复传入底�
     }
     await wrapper.setProps({ layout: 'sidebar-nav' });
     expect(wrapper.get('main').element.style.backgroundColor).toBe('red');
+  } finally { wrapper.unmount(); }
+});
+
+it('菜单开关跟随实际折叠状态，延迟提示下一步动作', async () => {
+  const wrapper = mount(VbenLayout, {
+    props: { layout: 'sidebar-nav', sidebarCollapse: true },
+  });
+  try {
+    const toggle = () => wrapper.get('.sidebar-switch');
+    expect(toggle().attributes('aria-expanded')).toBe('false');
+    expect(wrapper.getComponent(VbenTooltip).props('delayDuration')).toBe(600);
+    expect(toggle().attributes('aria-label')).toBe('展开菜单');
+    await wrapper.setProps({ sidebarCollapse: false });
+    expect(toggle().attributes('aria-expanded')).toBe('true');
+    expect(toggle().attributes('aria-label')).toBe('折叠菜单');
   } finally { wrapper.unmount(); }
 });

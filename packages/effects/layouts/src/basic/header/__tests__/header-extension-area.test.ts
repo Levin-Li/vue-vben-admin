@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 
 import { mount } from '@vue/test-utils';
-import { computed, defineComponent, h, nextTick } from 'vue';
+import { computed, defineComponent, h, nextTick, ref } from 'vue';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -40,6 +40,7 @@ vi.mock('@vben/runtime/hooks', () => ({
 }));
 
 vi.mock('@vben/runtime/icons', () => ({
+  IconifyIcon: defineComponent({ setup: () => () => h('span') }),
   RotateCw: defineComponent({
     name: 'RotateCw',
     setup: () => () => h('span'),
@@ -498,4 +499,19 @@ describe('layout header extension area', () => {
     );
     expect(wrapper.find('[data-testid="header-right-new"]').text()).toBe('new');
   });
+});
+
+it('标签栏开关按当前可见状态提示下一步动作，延迟 600 毫秒', async () => {
+  const visible = ref(true);
+  const wrapper = mount(LayoutHeader, {
+    global: {
+      provide: { 'levin:tab-mode': { visible, change: (value: boolean) => { visible.value = value; } } },
+      stubs: { VbenTooltip: { template: '<div><slot name="trigger"/><slot/></div>' } },
+    },
+  });
+  try {
+    expect(wrapper.get('[delay-duration="600"]').text()).toContain('隐藏标签栏');
+    await wrapper.get('.tabbar-toggle').trigger('click');
+    expect(wrapper.get('[delay-duration="600"]').text()).toContain('显示标签栏');
+  } finally { wrapper.unmount(); }
 });

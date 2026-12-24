@@ -747,36 +747,22 @@ describe('basic layout tenant site brand', () => {
     expect(headerControlSection).not.toContain('hsl(var(--primary) / 10%)');
   });
 
-  it('仅在交互时为主题渐变 CRUD 工具栏图标显示选中态主题色', () => {
-    const source = readFileSync(
-      'packages/business/admin-framework/src/framework-commons/app/layouts/basic.vue',
-      'utf8',
+  it('工具组采用浅渐变，悬停和聚焦只改变底色与内阴影', () => {
+    const css = readFileSync(
+      'packages/@core/foundation/src/vendor/design/css/ui.css', 'utf8',
     );
-    const toolbarControlSection = source.slice(
-      source.indexOf(
-        '/* 工具栏图标静止时不叠加圆形表面，交互时与顶栏使用同强度主题色。 */',
-      ),
-      source.indexOf(
-        '/* CRUD 操作栏只作轻量承接，不抢占新增和工具按钮的操作层级。 */',
-      ),
+    const feedback = css.slice(css.indexOf('/* 工具按钮交互 */'));
+    expect(css).toContain('.vben-tool-strip::before');
+    expect(css).toContain('hsl(var(--primary) / 5%) 46%');
+    expect(feedback).toContain(':not(:disabled):hover');
+    expect(feedback).toContain(':focus-visible');
+    expect(feedback).toContain('hsl(var(--primary) / 12%)');
+    expect(feedback).toContain('inset 0 0.0625rem 0.1875rem');
+    expect(feedback).not.toMatch(/(?:^|\s)color:/m);
+    const layout = readFileSync(
+      'packages/business/admin-framework/src/framework-commons/app/layouts/basic.vue', 'utf8',
     );
-
-    // 统一工具栏类覆盖导入、导出、刷新、展示设置、全屏和列设置。
-    expect(toolbarControlSection).toContain(
-      ':deep(.vben-crud-table-tool-button) {',
-    );
-    expect(toolbarControlSection).toContain(
-      'background: transparent !important;',
-    );
-    expect(toolbarControlSection).toContain(
-      ':deep(.vben-crud-table-tool-button:hover)',
-    );
-    expect(toolbarControlSection).toContain(
-      ':deep(.vben-crud-table-tool-button:focus-visible)',
-    );
-    expect(toolbarControlSection).toContain(
-      'background: hsl(var(--primary) / 36%) !important;',
-    );
+    expect(layout).not.toContain(':deep(.vben-crud-table-tool-button:hover)');
   });
 
   it('navigates to the current user home path when the layout logo is clicked', async () => {
