@@ -282,7 +282,7 @@ for (const mode of ['新增', '编辑']) {
     }
   });
 }
-test('列设置整行跟随指针，支持取消及保存', async ({ page, baseURL }) => {
+test('列设置整行跟随指针，松开后自动保存', async ({ page, baseURL }) => {
   test.skip(
     !baseURL?.startsWith('http://127.0.0.1:') ||
       !process.env.INTERFACE_SCALE_ORIGIN,
@@ -337,12 +337,11 @@ test('列设置整行跟随指针，支持取消及保存', async ({ page, baseU
     .poll(() => list.evaluate((el) => el.scrollTop), { timeout: 2500 })
     .toBeGreaterThan(30);
   await page.mouse.up();
-  await panel.getByRole('button', { name: /取\s*消/ }).click();
-  await expect(panel).toBeHidden();
-  await open.click();
+  await panel.getByRole('button', { name: '恢复默认' }).click();
   await expect.poll(key).toBe(initial);
   await drag();
-  await panel.getByRole('button', { name: /保\s*存/ }).click();
+  await open.click();
+  await expect(panel).toBeHidden();
   await page.reload({ waitUntil: 'domcontentloaded' });
   await open.click();
   await expect.poll(key).toBe(second);

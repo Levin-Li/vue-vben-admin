@@ -459,10 +459,6 @@ const slots = useSlots();
 type GenericRecord = Record<string, any>;
 type TableSortOrder = 'ascend' | 'descend';
 type CrudBuiltinAction = 'create' | 'delete' | 'edit' | 'retrieve';
-interface TableColumnSettingsSnapshot {
-  hiddenKeys: string[];
-  orderedKeys: string[];
-}
 function getCrudErrorMessage(error: unknown, fallback: string) {
   const text = (error as null | { message?: unknown })?.message;
   if (typeof text === 'string' && text.trim()) {
@@ -773,10 +769,6 @@ const dragColumn=ref('');
 const overColumn=ref('');
 const dropAbove = ref(false);
 function stopColumnDrag(){dragColumn.value='';overColumn.value='';dropAbove.value=false}
-function dropColumn(key:string){
-  if (dragColumn.value) draftOrderedTableColumnKeys.value=moveColumn(draftOrderedTableColumnKeys.value,dragColumn.value,key);
-  stopColumnDrag();
-}
 // 区分轻点和整行拖动；移动达到阈值才捕获指针，保留复选框和箭头的原生点击。
 let cancelColumnPointer: (()=>void) | undefined;
 function startColumnDrag(key:string,event:PointerEvent) {
@@ -830,7 +822,7 @@ function startColumnDrag(key:string,event:PointerEvent) {
     if (e.pointerId !== pointer) return;
     if (!ghost) {
       if (Math.abs(e.clientY - event.clientY) < 4) return;
-      // 预览置于滚动列表外，不影响命中测试和草稿顺序。
+      // 预览置于滚动列表外，不影响命中测试和列顺序。
       ghost = row.cloneNode(true) as HTMLElement;
       ghost.removeAttribute('data-column-key');
       ghost.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
@@ -857,7 +849,7 @@ function startColumnDrag(key:string,event:PointerEvent) {
       const block=(ev:MouseEvent)=>{ev.preventDefault();ev.stopPropagation()};
       list.addEventListener('click',block,{capture:true,once:true});
       setTimeout(()=>list.removeEventListener('click',block,true),0);
-      dropColumn(overColumn.value);
+      moveTableColumn(dragColumn.value, overColumn.value);
     }
     cancel();
   },options);
@@ -1081,9 +1073,6 @@ async function selectPageDisplaySettingCandidate(
     });
   });
 }
-const columnSettingsSnapshot = ref<null | TableColumnSettingsSnapshot>(null);
-const draftHiddenTableColumnKeys = ref<string[]>([]);
-const draftOrderedTableColumnKeys = ref<string[]>([]);
 const hasStoredTableColumnPreference = ref(false);
 const hoveredImageUploadTarget = ref<null | {
   field: CrudFieldConfig;
@@ -2724,34 +2713,21 @@ const tableColumnPreferenceStorageKey = computed(() => {
   );
 });
 
-const allDraftTableColumnsVisible = computed(
+const allTableColumnsVisible = computed(
   () =>
     tableFields.value.length > 0 &&
     tableFields.value.every((field) =>
-      isDraftTableColumnVisible(String(field.key)),
+      isTableColumnVisible(String(field.key)),
     ),
 );
 
-const draftTableColumnsIndeterminate = computed(
+const tableColumnsIndeterminate = computed(
   () =>
-    !allDraftTableColumnsVisible.value &&
+    !allTableColumnsVisible.value &&
     tableFields.value.some((field) =>
-      isDraftTableColumnVisible(String(field.key)),
+      isTableColumnVisible(String(field.key)),
     ),
 );
-const draftTableColumnFields = computed(() => {
-  const fieldsByKey = new Map(
-    tableFields.value.map((field) => [getTableFieldKey(field), field]),
-  );
-  const keys =
-    draftOrderedTableColumnKeys.value.length > 0
-      ? draftOrderedTableColumnKeys.value
-      : tableFields.value.map((field) => getTableFieldKey(field));
-  return keys
-    .map((key) => fieldsByKey.get(key))
-    .filter((field): field is CrudFieldConfig => field !== undefined);
-});
-
 const canCustomizeTableColumnsLocally = computed(() =>
   canUseLocalTableColumnSettings(
     pageDisplayConfig.value,
@@ -7181,10 +7157,7 @@ function clearTableColumnPreference() {
 function resetTableColumnPreferenceState() {
   hiddenTableColumnKeys.value = [];
   orderedTableColumnKeys.value = [];
-  draftHiddenTableColumnKeys.value = [];
-  draftOrderedTableColumnKeys.value = [];
   hasStoredTableColumnPreference.value = false;
-  columnSettingsSnapshot.value = null;
 }
 
 function loadTableColumnPreference() {
@@ -7224,64 +7197,35 @@ function loadTableColumnPreference() {
   }
 }
 
-function getTableColumnSettingsSnapshot(): TableColumnSettingsSnapshot {
-  return {
-    hiddenKeys: [...hiddenTableColumnKeys.value],
-    orderedKeys: [...orderedTableColumnKeys.value],
-  };
-}
-
-function restoreTableColumnSettings(snapshot: TableColumnSettingsSnapshot) {
-  hiddenTableColumnKeys.value = [...snapshot.hiddenKeys];
-  orderedTableColumnKeys.value = [...snapshot.orderedKeys];
-  openTableColumnSettings(false);
+function commitTableColumns() {
   updateTableScrollY();
+  saveTableColumnPreference();
 }
 
-function syncDraftTableColumnSettingsToTable() {
-  hiddenTableColumnKeys.value = [...draftHiddenTableColumnKeys.value];
-  orderedTableColumnKeys.value = [...draftOrderedTableColumnKeys.value];
-  updateTableScrollY();
+function isTableColumnVisible(key: string) {
+  return !hiddenTableColumnKeys.value.includes(String(key));
 }
 
-function openTableColumnSettings(captureSnapshot = true) {
-  if (captureSnapshot) {
-    columnSettingsSnapshot.value = getTableColumnSettingsSnapshot();
-  }
+function moveTableColumn(key: string, target: string) {
+  const keys = orderedTableFields.value.map(getTableFieldKey);
+  const next = moveColumn(keys, key, target);
+  if (next === keys) return;
+  orderedTableColumnKeys.value = next;
+  commitTableColumns();
+}
 
-  draftHiddenTableColumnKeys.value = [...hiddenTableColumnKeys.value];
-  draftOrderedTableColumnKeys.value = [...orderedTableColumnKeys.value];
-  if (draftOrderedTableColumnKeys.value.length === 0) {
-    draftOrderedTableColumnKeys.value = tableFields.value.map((field) =>
-      getTableFieldKey(field),
-    );
+function shiftTableColumn(index: number, offset: -1 | 1) {
+  const fields = orderedTableFields.value;
+  const field = fields[index];
+  const target = fields[index + offset];
+  if (field && target) {
+    moveTableColumn(getTableFieldKey(field), getTableFieldKey(target));
   }
 }
 
-function isDraftTableColumnVisible(key: string) {
-  return !draftHiddenTableColumnKeys.value.includes(String(key));
-}
-
-function moveDraftTableColumn(key: string, offset: -1 | 1) {
-  const index = draftOrderedTableColumnKeys.value.indexOf(key);
-  const targetIndex = index + offset;
-  if (
-    index < 0 ||
-    targetIndex < 0 ||
-    targetIndex >= draftOrderedTableColumnKeys.value.length
-  )
-    return;
-  const next = [...draftOrderedTableColumnKeys.value];
-  const target = next[targetIndex];
-  if (!target) return;
-  next[index] = target;
-  next[targetIndex] = key;
-  draftOrderedTableColumnKeys.value = next;
-}
-
-function setDraftTableColumnVisible(key: string, visible: boolean) {
+function setTableColumnVisible(key: string, visible: boolean) {
   const columnKey = String(key);
-  const nextHiddenKeys = draftHiddenTableColumnKeys.value.filter(
+  const nextHiddenKeys = hiddenTableColumnKeys.value.filter(
     (hiddenKey) => hiddenKey !== columnKey,
   );
 
@@ -7297,14 +7241,14 @@ function setDraftTableColumnVisible(key: string, visible: boolean) {
     nextHiddenKeys.push(columnKey);
   }
 
-  draftHiddenTableColumnKeys.value = nextHiddenKeys;
-  syncDraftTableColumnSettingsToTable();
+  hiddenTableColumnKeys.value = nextHiddenKeys;
+  commitTableColumns();
 }
 
-function setAllDraftTableColumnsVisible(visible: boolean) {
+function setAllTableColumnsVisible(visible: boolean) {
   if (visible) {
-    draftHiddenTableColumnKeys.value = [];
-    syncDraftTableColumnSettingsToTable();
+    hiddenTableColumnKeys.value = [];
+    commitTableColumns();
     return;
   }
 
@@ -7313,43 +7257,16 @@ function setAllDraftTableColumnsVisible(visible: boolean) {
     return;
   }
 
-  draftHiddenTableColumnKeys.value = tableFields.value
+  hiddenTableColumnKeys.value = tableFields.value
     .slice(1)
     .map((field) => String(field.key));
-  syncDraftTableColumnSettingsToTable();
-}
-
-function applyTableColumnSettings() {
-  if (!canCustomizeTableColumnsLocally.value) {
-    return;
-  }
-
-  syncDraftTableColumnSettingsToTable();
-  saveTableColumnPreference();
-  columnSettingsSnapshot.value = null;
-  columnSettingsOpen.value = false;
-  updateTableScrollY();
-}
-
-function cancelTableColumnSettings() {
-  if (columnSettingsSnapshot.value) {
-    restoreTableColumnSettings(columnSettingsSnapshot.value);
-  } else {
-    openTableColumnSettings(false);
-  }
-
-  columnSettingsSnapshot.value = null;
-  columnSettingsOpen.value = false;
+  commitTableColumns();
 }
 
 function resetTableColumns() {
-  draftHiddenTableColumnKeys.value = [];
-  draftOrderedTableColumnKeys.value = tableFields.value.map((field) =>
-    getTableFieldKey(field),
-  );
-  syncDraftTableColumnSettingsToTable();
+  hiddenTableColumnKeys.value = [];
+  orderedTableColumnKeys.value = [];
   clearTableColumnPreference();
-  columnSettingsSnapshot.value = getTableColumnSettingsSnapshot();
   updateTableScrollY();
 }
 
@@ -10200,14 +10117,8 @@ watch(modalOpen, (open) => {
 watch(columnSettingsOpen, (open) => {
   cancelColumnPointer?.();
   stopColumnDrag();
-  if(!open && columnSettingsSnapshot.value)cancelTableColumnSettings();
-  if (open) {
-    if (!canCustomizeTableColumnsLocally.value) {
-      columnSettingsOpen.value = false;
-      return;
-    }
-
-    openTableColumnSettings();
+  if (open && !canCustomizeTableColumnsLocally.value) {
+    columnSettingsOpen.value = false;
   }
 });
 
@@ -11097,15 +11008,15 @@ watch(
               <template #content>
                 <div class="relative w-[23.75rem] max-w-[80vw]">
                   <p class="text-muted-foreground mb-2 text-xs">
-                    显示与排序仅保存在当前浏览器。
+                    调整后自动保存，仅在当前浏览器生效。
                   </p>
                   <div class="border-border mb-2 border-b pb-2">
                     <Checkbox
-                      :checked="allDraftTableColumnsVisible"
-                      :indeterminate="draftTableColumnsIndeterminate"
+                      :checked="allTableColumnsVisible"
+                      :indeterminate="tableColumnsIndeterminate"
                       @change="
                         (event) =>
-                          setAllDraftTableColumnsVisible(event.target.checked)
+                          setAllTableColumnsVisible(event.target.checked)
                       "
                     >
                       全部显示
@@ -11113,7 +11024,7 @@ watch(
                   </div>
                   <div class="flex max-h-96 flex-col overflow-auto">
                     <div
-                      v-for="(field, index) in draftTableColumnFields"
+                      v-for="(field, index) in orderedTableFields"
                       :key="field.key"
                       class="vben-crud-column-setting-row"
                       :data-column-key="field.key"
@@ -11125,10 +11036,10 @@ watch(
                         <IconifyIcon icon="lucide:grip-vertical" class="size-4"/>
                       </span>
                       <Checkbox
-                        :checked="isDraftTableColumnVisible(field.key)"
+                        :checked="isTableColumnVisible(field.key)"
                         @change="
                           (event) =>
-                            setDraftTableColumnVisible(
+                            setTableColumnVisible(
                               field.key,
                               event.target.checked,
                             )
@@ -11143,48 +11054,30 @@ watch(
                           size="small"
                           :aria-label="`上移${field.label}`"
                           :disabled="index === 0"
-                          @click="
-                            moveDraftTableColumn(getTableFieldKey(field), -1)
-                          "
+                          @click="shiftTableColumn(index, -1)"
                           >↑</Button
                         >
                         <Button
                           size="small"
                           :aria-label="`下移${field.label}`"
                           :disabled="
-                            index === draftTableColumnFields.length - 1
+                            index === orderedTableFields.length - 1
                           "
-                          @click="
-                            moveDraftTableColumn(getTableFieldKey(field), 1)
-                          "
+                          @click="shiftTableColumn(index, 1)"
                           >↓</Button
                         >
                       </span>
                     </div>
                   </div>
-                  <div
-                    class="border-border mt-3 flex items-center justify-between border-t pt-3"
-                  >
+                  <div class="border-border mt-3 flex border-t pt-3">
                     <Button
                       type="link"
                       class="p-0"
                       :disabled="!hasStoredTableColumnPreference"
                       @click="resetTableColumns"
                     >
-                      清空设置
+                      恢复默认
                     </Button>
-                    <Space>
-                      <Button size="small" @click="cancelTableColumnSettings">
-                        取消
-                      </Button>
-                      <Button
-                        size="small"
-                        type="primary"
-                        @click="applyTableColumnSettings"
-                      >
-                        保存
-                      </Button>
-                    </Space>
                   </div>
                 </div>
               </template>
