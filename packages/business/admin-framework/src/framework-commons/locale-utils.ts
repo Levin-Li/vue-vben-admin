@@ -1,3 +1,5 @@
+import type { AdminFrontendModule } from './module-contract';
+
 export type AdminLocaleMessages = Record<string, unknown>;
 export type AdminLocaleMessagesMap = Record<string, AdminLocaleMessages>;
 export type AdminLocaleModuleRecord = Record<string, unknown>;
@@ -117,6 +119,13 @@ export function defineAdminModuleLocales(
   return locales;
 }
 
+// 兼容从模块契约入口直接传入完整模块对象字面量的调用。
+export function collectAdminModuleLocales(
+  modules: AdminFrontendModule[],
+): AdminLocaleMessagesMap;
+export function collectAdminModuleLocales(
+  modules: AdminModuleLocalesSource[],
+): AdminLocaleMessagesMap;
 export function collectAdminModuleLocales(
   modules: AdminModuleLocalesSource[],
 ): AdminLocaleMessagesMap {

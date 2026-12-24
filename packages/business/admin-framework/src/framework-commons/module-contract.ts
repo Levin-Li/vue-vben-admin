@@ -7,7 +7,7 @@ import type { AdminLocaleMessagesMap } from './locale-utils';
 import type { AdminPageMap } from './page-registry';
 import type { CrudPageConfig } from './shared/types';
 
-import { collectAdminModuleLocales as collectModuleLocales } from './locale-utils';
+export { collectAdminModuleLocales } from './locale-utils';
 
 export interface AdminMenuItem {
   badge?: number | string;
@@ -131,12 +131,6 @@ export function collectAdminModulePageMap(
   modules: AdminFrontendModule[],
 ): AdminPageMap {
   return Object.assign({}, ...modules.map((module) => module.pageMap || {}));
-}
-
-export function collectAdminModuleLocales(
-  modules: AdminFrontendModule[],
-): AdminLocaleMessagesMap {
-  return collectModuleLocales(modules);
 }
 
 export async function setupAdminModules<RequestClient, UserInfo>(

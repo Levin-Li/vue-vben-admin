@@ -5,7 +5,8 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "build": "node ../../../scripts/sync-framework-package-metadata.mjs --package . && node ../../../scripts/sync-frontend-rule-docs.mjs && pnpm unbuild",
+    "build": "node ../../../scripts/sync-framework-package-metadata.mjs --package . && node ../../../scripts/sync-frontend-rule-docs.mjs && pnpm unbuild && pnpm run check:exports",
+    "check:exports": "node ../../../scripts/check-framework-exports.mjs && tsc --noEmit --strict --skipLibCheck --module esnext --moduleResolution bundler --target esnext locale-consumer.ts",
     "check:route-transition": "node ./scripts/check-route-transition-guard.mjs .",
     "prepublishOnly": "pnpm run build",
     "prepack": "node ../../../scripts/sync-framework-package-metadata.mjs --package ."

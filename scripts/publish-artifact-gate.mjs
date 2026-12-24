@@ -14,6 +14,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { isInternalProcessReference } from './sync-frontend-rule-docs.mjs';
 
 export function getDynamicRouteVueAssets(packageInfo) {
@@ -494,14 +495,28 @@ export function verifyTarballStandaloneViteBuild(
       resolve(consumerDir, 'index.html'),
       '<div id="app"></div><script type="module" src="/src/main.ts"></script>\n',
     );
+    const scriptsDir = dirname(fileURLToPath(import.meta.url));
+    copyFileSync(
+      resolve(scriptsDir, 'export-warnings.mjs'),
+      resolve(consumerDir, 'export-warnings.mjs'),
+    );
     writeFileSync(
       resolve(consumerDir, 'vite.config.mjs'),
-      "import vue from '@vitejs/plugin-vue';\nimport { defineConfig } from 'vite';\nexport default defineConfig({ plugins: [vue()] });\n",
+      "import vue from '@vitejs/plugin-vue';\nimport { defineConfig } from 'vite';\nimport { checkExportWarning } from './export-warnings.mjs';\nexport default defineConfig({ build: { rollupOptions: { onwarn: checkExportWarning } }, plugins: [vue()] });\n",
     );
     mkdirSync(resolve(consumerDir, 'src'));
     writeFileSync(
       resolve(consumerDir, 'src/main.ts'),
-      `import * as entry from '${entrypoint}';\ndocument.getElementById('app')!.textContent = String(entry);\n`,
+      (entrypoint === '@levin/admin-framework'
+        ? readFileSync(
+            resolve(
+              scriptsDir,
+              '../packages/business/admin-framework/locale-consumer.ts',
+            ),
+            'utf8',
+          )
+        : '') +
+        `import * as entry from '${entrypoint}';\ndocument.getElementById('app')!.textContent = String(entry);\n`,
     );
     writeStandaloneConsumerNpmrc(consumerDir, extraEnv);
 

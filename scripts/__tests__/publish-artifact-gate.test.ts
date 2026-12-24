@@ -491,6 +491,7 @@ fs.appendFileSync(process.env.CAPTURE_CONSUMER_ENV, JSON.stringify({
  args: process.argv.slice(2),
  overrides: Object.keys(process.env).filter(key => /^npm_config_(registry|userconfig|fallback_registry)$/i.test(key)),
  npmrc: fs.readFileSync('.npmrc', 'utf8'),
+ guard: fs.existsSync('export-warnings.mjs') && fs.readFileSync('vite.config.mjs', 'utf8').includes('onwarn: checkExportWarning'),
 }) + '\n');
 `,
       );
@@ -528,6 +529,7 @@ fs.appendFileSync(process.env.CAPTURE_CONSUMER_ENV, JSON.stringify({
         .map((line) => JSON.parse(line));
       expect(records).toHaveLength(mode === 'install' ? 1 : 2);
       for (const record of records) {
+        if (mode === 'vite') expect(record.guard).toBe(true);
         expect(record.overrides).toEqual([]);
         expect(record.npmrc).toContain('registry=https://registry.npmjs.org/');
         expect(record.npmrc).toContain(
