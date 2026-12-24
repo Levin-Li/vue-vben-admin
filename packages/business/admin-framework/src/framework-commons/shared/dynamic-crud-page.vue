@@ -4406,8 +4406,15 @@ function initializeFormGroupCollapse() {
   );
   Object.assign(pageDisplayGroupExpandedRows, state.rows);
   Object.assign(complexGroupCollapsed, state.collapsed);
-  // 对象组按页面展示设置的默认展开状态初始化，不覆盖用户随后手动切换。
+  // 显式默认展开设置优先于自动折叠，不覆盖用户随后手动切换。
   const view = editingRecord.value ? 'edit' : 'create';
+  for (const group of pageDisplayConfig.value[view]?.groups || []) {
+    if (group.defaultExpandedRows !== undefined) {
+      pageDisplayGroupExpandedRows[group.key] = group.defaultExpandedRows;
+    } else if (group.defaultExpanded !== undefined) {
+      pageDisplayGroupExpandedRows[group.key] = group.defaultExpanded ? 'all' : 1;
+    }
+  }
   for (const group of props.config.complexGroups || []) {
     const configured = getPageDisplayGroup(
       view,
@@ -9371,6 +9378,27 @@ function agentSummary(fields: CrudFieldConfig[], record: GenericRecord) {
     }),
   );
 }
+// Keep observation aligned with the Form.Item rendering conditions below.
+function agentFormFieldRendered(field: CrudFieldConfig) {
+  if (!displayedFormFields.value.some((item) => item.key === field.key))
+    return false;
+  if (compactFormActive.value) {
+    return briefActive.value
+      ? briefPlan.value.selectedKeys.has(field.key)
+      : quickFillPlan.value.requiredKeys.has(field.key);
+  }
+  const groups = new Map(
+    (props.config.complexGroups || []).map((group) => [group.key, group]),
+  );
+  const visited = new Set<string>();
+  let key = field.complexGroupKey;
+  while (key) {
+    if (visited.has(key) || complexGroupCollapsed[key]) return false;
+    visited.add(key);
+    key = groups.get(key)?.parentKey;
+  }
+  return wizardActive.value || isPageDisplayGroupFieldVisible(field);
+}
 function agentContext(offset = 0) {
   const title = props.config.title;
   if (listLocked.value || !autoSearchReady.value) return { title, loading: true };
@@ -9393,9 +9421,20 @@ function agentContext(offset = 0) {
       title,
       view: editingRecord.value ? 'edit' : 'create',
       fieldCount: fields.length,
+      formMode: briefActive.value
+        ? 'brief'
+        : quickFillActive.value
+          ? 'quick'
+          : wizardActive.value
+            ? 'wizard'
+            : 'normal',
+      observedRenderedFieldCount: fields.filter(agentFormFieldRendered).length,
+      values: agentSummary(windowFields(fields), formState),
+      observationGuide: 'fields lists authorized available fields; rendered means displayed in the current mode and step. values may include fields currently hidden by the mode. Counts cover only these safe authorized fields and exclude protected controls such as passwords; never describe them as the total form count. Do not claim rendered visibility from availability or values.',
       actions: ['fill', 'validate', 'diff', 'cancel'],
       fields: windowFields(fields).map((f) => ({
         ...agentDescribe(f, true),
+        rendered: agentFormFieldRendered(f),
         writable: agentWritable(f),
         missing:
           (f.required && isEmptyChoiceValue(formState[f.key])) || undefined,

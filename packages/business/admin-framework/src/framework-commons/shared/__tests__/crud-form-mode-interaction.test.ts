@@ -980,3 +980,70 @@ it('转换器清空隐藏必填值时，在最终载荷处阻止请求', async (
   await vm.handleCreate(); await flushPromises(); await vm.handleSubmit();
   expect(create).not.toHaveBeenCalled();
 });
+
+
+it('助手区分快捷填写实际呈现字段并回读非敏感0和false', async () => {
+  await open([
+    { key: 'name', label: '名称', required: true },
+    { key: 'count', label: '数量', type: 'number' },
+    { key: 'enabled', label: '启用', type: 'switch', valueType: 'boolean' },
+    { key: 'password', label: '密码', type: 'password' },
+  ]);
+  const vm = (wrapper!.vm as any).$.setupState;
+  vm.formState.count = 0;
+  vm.formState.enabled = false;
+  vm.formState.password = 'must-not-observe';
+  const observed = vm.agentContext();
+  expect(observed.formMode).toBe('quick');
+  expect(observed.fields.find((f: any) => f.key === 'name').rendered).toBe(true);
+  expect(observed.fields.find((f: any) => f.key === 'count').rendered).toBe(false);
+  expect(observed.fields.find((f: any) => f.key === 'enabled').rendered).toBe(false);
+  expect(observed.values).toMatchObject({ count: 0, enabled: false });
+  expect(JSON.stringify(observed)).not.toContain('must-not-observe');
+  vm.showCompleteForm();
+  await flushPromises();
+  const complete = vm.agentContext();
+  expect(complete.formMode).toBe('normal');
+  expect(complete.fields.find((f: any) => f.key === 'count').rendered).toBe(true);
+});
+
+
+it('助手分步观察只标记当前步骤实际呈现字段', async () => {
+  const modal = await open(wizardFields());
+  const wizard = modal.findAllComponents({ name: 'ACheckbox' }).find(item => item.text().includes('分步填写'));
+  expect(wizard).toBeTruthy();
+  wizard!.vm.$emit('update:checked', true);
+  await flushPromises();
+  const vm = (wrapper!.vm as any).$.setupState;
+  const observed = vm.agentContext();
+  expect(observed.formMode).toBe('wizard');
+  expect(observed.fields.find((f: any) => f.key === 'name').rendered).toBe(true);
+  expect(observed.fields.find((f: any) => f.key === 'contact')).toBeUndefined();
+  expect(observed.fields.find((f: any) => f.key === 'c2').rendered).toBe(false);
+});
+
+
+it.each(['create', 'edit'] as const)('%s 显式分组全部展开覆盖自动折叠', async view => {
+  const fields = ['a', 'b', 'c', 'status'].map(key => ({ key, label: key, layoutGroup: key, layoutGroupTitle: key }));
+  await open(fields, { autoQuickFill: false });
+  const vm = (wrapper!.vm as any).$.setupState;
+  vm.previewPageDisplay({ version: 1, [view]: { fields: [], initialMode: 'normal', groups: [{ key: 'status', title: 'status', defaultExpandedRows: 'all' }] } });
+  if (view === 'edit') await vm.handleEdit({ id: '1', status: '已有值' });
+  else await vm.handleCreate();
+  await flushPromises();
+  expect(vm.pageDisplayGroupExpandedRows.status).toBe('all');
+  expect(vm.agentContext().fields.find((f: any) => f.key === 'status').rendered).toBe(true);
+});
+
+it('助手观察尊重复杂分组祖先折叠', async () => {
+  await open([{ key: 'nestedTitle', label: '子标题', complexGroupKey: 'child' }], {
+    autoQuickFill: false,
+    complexGroups: [{ key: 'parent', title: '父对象', submitKey: 'parent', fieldMappings: {} }, { key: 'child', title: '子对象', submitKey: 'parent.child', parentKey: 'parent', fieldMappings: { nestedTitle: 'title' } }],
+  });
+  const vm = (wrapper!.vm as any).$.setupState;
+  vm.complexGroupCollapsed.parent = true;
+  vm.complexGroupCollapsed.child = false;
+  expect(vm.agentContext().fields.find((f: any) => f.key === 'nestedTitle').rendered).toBe(false);
+  vm.complexGroupCollapsed.parent = false;
+  expect(vm.agentContext().fields.find((f: any) => f.key === 'nestedTitle').rendered).toBe(true);
+});

@@ -1858,7 +1858,7 @@ const uploadTooltip = computed(() => {
     }
   }
   const scopeText = [
-    scope.value.tenantId ? '指定租户' : '当前租户',
+    scope.value.tenantId ? '指定租户' : '任意租户',
     scope.value.domain ? '指定站点' : '任意站点',
   ].join('、');
   return `上传到${scopeText}。字段状态：隐藏提交 ${counts.hidden}、置灰提交 ${counts.disabled}、不提交 ${counts.omitted}；上传前会校验尺寸、分组、引用和脚本。`;

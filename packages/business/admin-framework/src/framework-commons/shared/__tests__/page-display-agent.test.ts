@@ -214,7 +214,7 @@ it('真实组件经统一操作通道完成五视图、必填配置、字段强�
         },
       },
     });
-    expect(f.confirm).toHaveBeenCalled();
+    expect(f.confirm).toHaveBeenCalledWith(expect.any(String), expect.any(String), expect.stringContaining('任意租户'));
     expect(f.session.inspect().summary).toContain('保存目标回读一致');
   } finally {
     f.wrapper.unmount();
