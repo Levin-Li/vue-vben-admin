@@ -33,3 +33,8 @@
   white-space: nowrap;
   background: hsl(var(--muted));
 }
+
+/* 工具栏和表格共用右边界，渐变无需再向外延伸。 */
+.vben-crud-list-toolbar .vben-tool-strip::before {
+  inset-inline-end: 0;
+}

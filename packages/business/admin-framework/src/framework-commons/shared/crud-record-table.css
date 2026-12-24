@@ -133,3 +133,39 @@ html:not(.dark) .crud-record-table .crud-status.ant-tag-green {
   color: #0d8269;
   background: #e7f8f1;
 }
+
+/* 只在两行之间画线，避免末行与滚动轨道之间出现外框。 */
+.crud-record-table .ant-table-tbody > tr.ant-table-row:last-child > td.ant-table-cell {
+  border-bottom-width: 0;
+}
+
+/* 保留平台的滚动条占位宽度，确保固定表头与表体列宽同步。 */
+.crud-record-table .ant-table-body::-webkit-scrollbar,
+.crud-record-table .ant-table-body::-webkit-scrollbar-track,
+.crud-record-table .ant-table-body::-webkit-scrollbar-track-piece,
+.crud-record-table .ant-table-body::-webkit-scrollbar-corner {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+.crud-record-table .ant-table-body::-webkit-scrollbar-thumb {
+  background: rgb(148 156 170 / 50%);
+  border: 0;
+  border-radius: 1rem;
+  box-shadow: none;
+}
+
+.crud-record-table .ant-table-body::-webkit-scrollbar-thumb:hover {
+  background: rgb(118 128 146 / 80%);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .crud-record-table .ant-table-body {
+    scrollbar-color: rgb(148 156 170 / 50%) transparent;
+  }
+
+  .crud-record-table .ant-table-body:hover {
+    scrollbar-color: rgb(118 128 146 / 80%) transparent;
+  }
+}

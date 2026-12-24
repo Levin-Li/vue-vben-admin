@@ -21,6 +21,7 @@ it('普通列和固定列的相邻行合计只有一条 1px 分隔线', () => {
     const [first, second] = container.querySelectorAll('tr');
     for (const cell of second!.cells) {
       expect(getComputedStyle(cell).borderTopWidth).toBe('0px');
+      expect(getComputedStyle(cell).borderBottomWidth).toBe('0px');
       expect(
         getComputedStyle(first!.cells[cell.cellIndex]!).borderBottomWidth,
       ).toBe('1px');
