@@ -28,6 +28,7 @@ import {
   TinyColor,
 } from '@vben/runtime/utils';
 
+import { DESIGN_ROOT_SIZE } from '@vben-core/foundation/shared/utils';
 import { VbenAdminLayout } from '@vben-core/ui/layout';
 import { VbenBackTop, VbenLogo } from '@vben-core/ui/shadcn';
 
@@ -461,7 +462,9 @@ watch(
 );
 
 const tabbarStore = useTabbarStore();
-const showTabs=usePageMode();
+const showTabs = usePageMode();
+// 布局接收设计单位，再由 LayoutContent 统一换算为 rem。
+const singlePageMargin = 1.3 * DESIGN_ROOT_SIZE;
 const pageViewport=ref<HTMLElement>();
 // Page 使用局部可用高度，排除标题和多行描述，不改变外层遮罩的尺寸。
 useResizeObserver(pageViewport,()=>{
@@ -500,10 +503,10 @@ const headerSlots = computed(() => {
     :content-compact-width="preferences.app.contentCompactWidth"
     :content-background-color="contentBackgroundColor"
     :content-padding="preferences.app.contentPadding"
-    :content-margin-bottom="showTabs ? preferences.app.contentMarginBottom : 24"
-    :content-margin-left="showTabs ? preferences.app.contentMarginLeft : 24"
-    :content-margin-right="showTabs ? preferences.app.contentMarginRight : 24"
-    :content-margin-top="showTabs ? preferences.app.contentMarginTop : 24"
+    :content-margin-bottom="showTabs ? preferences.app.contentMarginBottom : singlePageMargin"
+    :content-margin-left="showTabs ? preferences.app.contentMarginLeft : singlePageMargin"
+    :content-margin-right="showTabs ? preferences.app.contentMarginRight : singlePageMargin"
+    :content-margin-top="showTabs ? preferences.app.contentMarginTop : singlePageMargin"
     :content-radius-top-left="preferences.app.contentRadiusTopLeft"
     :content-radius-top-right="preferences.app.contentRadiusTopRight"
     :content-radius-bottom-right="preferences.app.contentRadiusBottomRight"
