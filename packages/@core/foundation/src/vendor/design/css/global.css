@@ -113,8 +113,8 @@
   :root {
     --admin-scroll-size: 0.625rem;
     --admin-scroll-inset: 0.125rem;
-    --admin-scroll-thumb: #a7b5cc;
-    --admin-scroll-hover: #788ba9;
+    --admin-scroll-thumb: #c4c7cc;
+    --admin-scroll-hover: #aeb3ba;
   }
 
   ::-webkit-scrollbar {
