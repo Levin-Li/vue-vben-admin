@@ -46,6 +46,7 @@ import {useResizeObserver} from '@vueuse/core';
 import { usePageMode } from './page-mode';
 import { LayoutTabbar } from './tabbar';
 import LocalFavorites from './menu/local-favorites.vue';
+import { nextSidebarState } from './menu/sidebar-toggle';
 import { resolveSidebarMenuTheme } from './menu/sidebar-menu-theme';
 import { automaticMenuHoverColor } from './menu/automatic-menu-hover-color';
 import {
@@ -405,9 +406,7 @@ function wrapperMenus(menus: MenuRecordRaw[], deep: boolean = true) {
 
 function toggleSidebar() {
   updatePreferences({
-    sidebar: {
-      hidden: !preferences.sidebar.hidden,
-    },
+    sidebar: nextSidebarState(preferences.sidebar),
   });
 }
 

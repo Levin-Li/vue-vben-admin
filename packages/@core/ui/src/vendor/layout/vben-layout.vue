@@ -13,7 +13,7 @@ import {
   useLayoutFooterStyle,
   useLayoutHeaderStyle,
 } from '@vben-core/foundation/composables';
-import { IconifyIcon } from '@vben-core/foundation/icons';
+import { IconifyIcon, PanelLeft } from '@vben-core/foundation/icons';
 import { VbenIconButton } from '@vben-core/ui/shadcn';
 import { ELEMENT_ID_MAIN_CONTENT } from '@vben-core/foundation/shared/constants';
 
@@ -678,9 +678,12 @@ const idMainContent = ELEMENT_ID_MAIN_CONTENT;
             <VbenIconButton
               v-if="showHeaderToggleButton"
               class="header-theme-control my-0 mr-1 rounded-md"
+              :aria-label="isMobile || !showSidebar || sidebarCollapse ? '展开侧栏' : '折叠侧栏'"
+              :aria-expanded="showSidebar && !sidebarCollapse"
               @click="handleHeaderToggle"
             >
-              <IconifyIcon v-if="showSidebar" icon="ep:fold" />
+              <PanelLeft v-if="!isMobile" class="size-4" aria-hidden="true" />
+              <IconifyIcon v-else-if="showSidebar" icon="ep:fold" />
               <IconifyIcon v-else icon="ep:expand" />
             </VbenIconButton>
           </template>
