@@ -72,6 +72,8 @@ html:not([data-galaxy], [data-jade]) .crud-record-table .ant-table-thead > tr > 
   color: var(--record-text);
   font-size: 0.875rem;
   line-height: 1.5;
+  /* Ant 无外框表格从第二行起自带顶边，行间只保留本表的底边。 */
+  border-top-width: 0;
   border-bottom: 1px solid var(--record-line);
 }
 
