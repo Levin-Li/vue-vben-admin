@@ -293,6 +293,15 @@ const sidebarHorizontalMargins = computed(() => {
  */
 const maskVisible = computed(() => !sidebarCollapse.value && props.isMobile);
 
+// 与 LayoutSidebar 的正文占位一致。临时悬浮展开不挤动正文。
+const sidebarOccupiedWidth = computed(() => {
+  if (!showSidebar.value || props.isMobile) return 0;
+  const width = sidebarExpandOnHovering.value && !sidebarExpandOnHover.value
+    ? getSideCollapseWidth.value
+    : getSidebarWidth.value;
+  return width + sidebarHorizontalMargins.value;
+});
+
 const mainStyle = computed(() => {
   let width = '100%';
   let sidebarAndExtraWidth = 'unset';
@@ -322,10 +331,7 @@ const mainStyle = computed(() => {
       sidebarAndExtraWidth = toDesignRem(sideCollapseWidth + sideWidth + sidebarHorizontalMargins.value * 2);
       width = `calc(100% - ${sidebarAndExtraWidth})`;
     } else {
-      sidebarAndExtraWidth =
-        sidebarExpandOnHovering.value && !sidebarExpandOnHover.value
-          ? toDesignRem(getSideCollapseWidth.value + sidebarHorizontalMargins.value)
-          : toDesignRem(getSidebarWidth.value + sidebarHorizontalMargins.value);
+      sidebarAndExtraWidth = toDesignRem(sidebarOccupiedWidth.value);
       width = `calc(100% - ${sidebarAndExtraWidth})`;
     }
   }
@@ -337,6 +343,11 @@ const mainStyle = computed(() => {
 
 // 计算 tabbar 的结构定位偏移
 const tabbarLayout = computed(() => {
+  if (currentLayout.value === 'header-sidebar-nav') {
+    const offset = sidebarOccupiedWidth.value;
+    return { marginLeft: offset, widthOffset: offset };
+  }
+
   let marginLeft = 0;
   let widthOffset = 0;
 
