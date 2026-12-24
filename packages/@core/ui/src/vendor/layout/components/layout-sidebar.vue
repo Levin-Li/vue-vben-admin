@@ -8,6 +8,7 @@ import { VbenScrollbar } from '@vben-core/ui/shadcn';
 
 import { useScrollLock } from '@vueuse/core';
 
+import { sidebarFootprint } from '../hooks/use-layout';
 import { SidebarCollapseButton, SidebarFixedButton } from './widgets';
 
 interface Props {
@@ -427,21 +428,16 @@ const collapseStyle = computed((): CSSProperties => {
 function calcMenuWidthStyle(isHiddenDom: boolean): CSSProperties {
   const { extraWidth, extraGap, marginLeft, marginRight, show, width } = props;
 
-  let widthValue = width === 0 ? '0px' : toDesignRem(width);
-
   const { collapseWidth } = props;
-
-  if (isHiddenDom && expandOnHovering.value && !expandOnHover.value) {
-    widthValue = toDesignRem(collapseWidth);
-  }
-
-  const hasExtraMenu = isHiddenDom && shouldShowExtra.value && show;
-  const placeholderWidth =
-    isHiddenDom && show
-      ? hasExtraMenu
-        ? `calc(${widthValue} + ${toDesignRem(marginLeft + extraGap + extraWidth + marginRight)})`
-        : `calc(${widthValue} + ${toDesignRem(marginLeft + marginRight)})`
-      : widthValue;
+  const widthValue = width === 0 ? '0px' : toDesignRem(width);
+  const placeholderWidth = isHiddenDom && show
+    ? toDesignRem(sidebarFootprint(
+        expandOnHovering.value && !expandOnHover.value ? collapseWidth : width,
+        marginLeft,
+        marginRight,
+        shouldShowExtra.value ? { gap: extraGap, width: extraWidth } : undefined,
+      ))
+    : widthValue;
 
   return {
     ...(placeholderWidth === '0px' ? { overflow: 'hidden' } : {}),

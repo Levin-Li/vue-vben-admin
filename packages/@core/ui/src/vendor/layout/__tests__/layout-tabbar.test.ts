@@ -90,3 +90,64 @@ it.each(['header-sidebar-nav', 'mixed-nav'] as const)('%s 仅在桌面通栏与�
     expect(sidebar()).toMatchObject({ marginTop: 7, radiusTopLeft: 4, radiusTopRight: 6 });
   } finally { wrapper.unmount(); }
 });
+
+it.each(['sidebar-mixed-nav', 'header-mixed-nav'] as const)(
+  '%s 固定顶栏与标签栏跟随两列菜单真实占位',
+  async (layout) => {
+    const wrapper = mount(VbenLayout, {
+      global: { stubs: { LayoutHeader: true } },
+      props: {
+        layout,
+        sidebarExpandOnHover: true,
+        sidebarMixedWidth: 80,
+        sidebarWidth: 260,
+        sidebarExtraVisible: true,
+        sidebarExtraMenuVisible: true,
+        sidebarExtraCollapsedWidth: 60,
+        sidebarMarginLeft: 6,
+        sidebarMarginRight: 8,
+        sidebarMixedMenuGap: 1,
+      },
+    });
+    function check(offset: number) {
+      const header = wrapper.getComponent(LayoutTabbar).element.parentElement!;
+      expect(header.style.left).toBe(`${offset / 16}rem`);
+      expect(header.style.width).toBe(`calc(100% - ${offset / 16}rem)`);
+      expect(wrapper.getComponent(LayoutTabbar).props('layoutMarginLeft')).toBe(0);
+    }
+    try {
+      check(355);
+      await wrapper.setProps({ sidebarExtraCollapse: true });
+      check(155);
+      await wrapper.setProps({ sidebarMixedMenuGap: 0, sidebarMarginLeft: 10, sidebarMarginRight: 14 });
+      check(164);
+      await wrapper.setProps({ sidebarExtraMenuVisible: false });
+      check(104);
+      await wrapper.setProps({ sidebarExtraVisible: false, sidebarExtraMenuVisible: true });
+      check(104);
+      await wrapper.setProps({ sidebarExtraVisible: true, sidebarMixedMenuGap: 7, sidebarExpandOnHover: false });
+      wrapper.getComponent(LayoutSidebar).vm.$emit('update:expandOnHovering', true);
+      await wrapper.vm.$nextTick();
+      check(171);
+      await wrapper.setProps({ sidebarHidden: true });
+      expect(wrapper.getComponent(LayoutTabbar).element.parentElement!.style.width).toBe('100%');
+    } finally { wrapper.unmount(); }
+  },
+);
+
+it('四种侧栏布局的内容外层透明，切回垂直布局恢复传入底色', async () => {
+  const wrapper = mount(VbenLayout, {
+    global: { stubs: { LayoutHeader: true } },
+    props: { contentBackgroundColor: 'red' },
+    slots: { content: '<article style="background-color: white">统计卡片</article>' },
+  });
+  try {
+    for (const layout of ['header-sidebar-nav', 'mixed-nav', 'sidebar-mixed-nav', 'header-mixed-nav'] as const) {
+      await wrapper.setProps({ layout });
+      expect(wrapper.get('main').element.style.backgroundColor).toBe('transparent');
+      expect(wrapper.get('article').element.style.backgroundColor).toBe('white');
+    }
+    await wrapper.setProps({ layout: 'sidebar-nav' });
+    expect(wrapper.get('main').element.style.backgroundColor).toBe('red');
+  } finally { wrapper.unmount(); }
+});

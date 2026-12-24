@@ -51,3 +51,13 @@ export function useLayout(props: VbenLayoutProps) {
     isSidebarMixedNav,
   };
 }
+
+/** 固定顶栏和正文占位共用同一个宽度。两列共用一组外边距。 */
+export function sidebarFootprint(
+  width: number,
+  marginLeft: number,
+  marginRight: number,
+  extra?: { gap: number; width: number },
+) {
+  return marginLeft + width + (extra ? extra.gap + extra.width : 0) + marginRight;
+}

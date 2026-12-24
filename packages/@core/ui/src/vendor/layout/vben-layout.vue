@@ -26,7 +26,7 @@ import {
   LayoutSidebar,
   LayoutTabbar,
 } from './components';
-import { useLayout } from './hooks/use-layout';
+import { sidebarFootprint, useLayout } from './hooks/use-layout';
 
 interface Props extends VbenLayoutProps {}
 
@@ -285,12 +285,8 @@ const sidebarOffsetTop = computed(() => {
   return joinedSidebar.value ? props.headerMarginTop + props.headerHeight : 0;
 });
 
-const sidebarHorizontalMargins = computed(() => {
-  if (!showSidebar.value || props.isMobile) {
-    return 0;
-  }
-  return props.sidebarMarginLeft + props.sidebarMarginRight;
-});
+const doubleColumn = computed(() => isSidebarMixedNav.value || isHeaderMixedNav.value);
+const transparentContent = computed(() => isMixedNav.value || doubleColumn.value);
 
 /**
  * 遮罩可见性
@@ -303,7 +299,13 @@ const sidebarOccupiedWidth = computed(() => {
   const width = sidebarExpandOnHovering.value && !sidebarExpandOnHover.value
     ? getSideCollapseWidth.value
     : getSidebarWidth.value;
-  return width + sidebarHorizontalMargins.value;
+  const showExtra = doubleColumn.value && sidebarExtraVisible.value && props.sidebarExtraMenuVisible;
+  return sidebarFootprint(
+    width,
+    props.sidebarMarginLeft,
+    props.sidebarMarginRight,
+    showExtra ? { gap: props.sidebarMixedMenuGap, width: sidebarExtraWidth.value } : undefined,
+  );
 });
 
 const mainStyle = computed(() => {
@@ -317,27 +319,8 @@ const mainStyle = computed(() => {
     showSidebar.value &&
     !props.isMobile
   ) {
-    // fixed模式下生效
-    const isSideNavEffective =
-      (isSidebarMixedNav.value || isHeaderMixedNav.value) &&
-      sidebarExtraVisible.value &&
-      props.sidebarExtraMenuVisible;
-
-    if (isSideNavEffective) {
-      const sideCollapseWidth = sidebarCollapse.value
-        ? getSideCollapseWidth.value
-        : props.sidebarMixedWidth;
-      const sideWidth = sidebarExtraCollapse.value
-        ? props.sidebarExtraCollapsedWidth
-        : props.sidebarWidth;
-
-      // 100% - 侧边菜单混合宽度 - 菜单宽度
-      sidebarAndExtraWidth = toDesignRem(sideCollapseWidth + sideWidth + sidebarHorizontalMargins.value * 2);
-      width = `calc(100% - ${sidebarAndExtraWidth})`;
-    } else {
-      sidebarAndExtraWidth = toDesignRem(sidebarOccupiedWidth.value);
-      width = `calc(100% - ${sidebarAndExtraWidth})`;
-    }
+    sidebarAndExtraWidth = toDesignRem(sidebarOccupiedWidth.value);
+    width = `calc(100% - ${sidebarAndExtraWidth})`;
   }
   return {
     sidebarAndExtraWidth,
@@ -705,7 +688,7 @@ const idMainContent = ELEMENT_ID_MAIN_CONTENT;
         :id="idMainContent"
         :content-compact="contentCompact"
         :content-compact-width="contentCompactWidth"
-        :background-color="contentBackgroundColor"
+        :background-color="transparentContent ? 'transparent' : contentBackgroundColor"
         :offset-top="contentOffsetTop"
         :padding="contentPadding"
         :margin-bottom="contentMarginBottom"
