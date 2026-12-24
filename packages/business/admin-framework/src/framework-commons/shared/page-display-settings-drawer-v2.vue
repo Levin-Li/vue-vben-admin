@@ -51,6 +51,7 @@ import {
 import { fetchDictOptions, fetchEnumOptions, fetchOptions } from '../api';
 import { OAK_BASE_API_MODULE, roleOptionsLoader } from './config-helpers';
 import { externalCrudFormDisplayKey, stringifyCrudDisplaySnapshot } from './crud-form-elements';
+import { displaySubmitFilters, requiredSubmitModeError, requiredSubmitHidden } from './crud-required-submit';
 import { isCrudFormFieldRequired } from './crud-form-field-visibility';
 import {
   crudInitialModeOptions,
@@ -65,6 +66,7 @@ import {
   getDefaultFieldHidden,
   getDefaultVisibleRoleCodes,
   getDisplaySubmitMode,
+  setDisplaySubmitMode,
   initializeFieldHidden,
   initializeVisibleRoleCodes,
   isEligibleStaticDisplayGroup,
@@ -83,6 +85,10 @@ import PageDisplaySettingsListTab from './page-display-settings-list-tab-v2.vue'
 import PageDisplaySettingsV2PropertyPanel from './page-display-settings-v2-property-panel.vue';
 import { matchesPinyinFuzzySearch } from './pinyin-fuzzy-search';
 import ScriptWorkbenchDialog from './script-workbench-dialog.vue';
+import { usePageOperations, type PageOperation } from './page-operations';
+import { parseSettingsPatch, settingsOperationSurface, type SettingsAgentContext, type SettingsPatchKind } from './page-display-agent';
+import { AgentPlanError } from '../app/ai-agent/skills';
+import { publicField, summary as safeFieldSummary } from '../app/ai-agent/crud/fields';
 import { useSelectViewport } from './select-viewport';
 
 const selectViewport = useSelectViewport();
@@ -102,7 +108,8 @@ type Scope = {
   userType?: string;
 };
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
+  agentContext?: SettingsAgentContext;
   actionCandidates?: CrudPageDisplayActionCandidate[];
   code: string;
   complexGroups?: CrudComplexGroupConfig[];
@@ -123,7 +130,7 @@ const props = defineProps<{
   scriptTestContext?: Record<string, any>;
   settingRecord?: null | UiSettingRuntimeRecord;
   showOperationColumn?: boolean;
-}>();
+}>(), { defaultKeepAlive: undefined });
 
 const emit = defineEmits<{
   load: [];
@@ -737,12 +744,19 @@ function getRowsForView(view: View) {
 }
 
 const rows = computed(() => getRowsForView(activeKey.value));
+// 过滤只影响当前视图清单，保存与草稿仍保留全部字段。
+const submitModeFilters = reactive<Record<string, string>>({});
+const submitFilterActive = computed(() => ['query', 'create', 'edit'].includes(activeKey.value) && !!submitModeFilters[activeKey.value] && submitModeFilters[activeKey.value] !== 'all');
+function viewDefaultState(view: Exclude<View, 'list'>) {
+  return Object.fromEntries(ensureFields(view).map(field => [field.key, field.defaultValue?.value]));
+}
 function matchesFieldSearch(
   row:
     | CrudPageDisplayActionConfig
     | CrudPageDisplayFieldConfig
     | CrudPageDisplayHeaderConfig,
 ) {
+  if (submitFilterActive.value && getDisplaySubmitMode(row as CrudPageDisplayFieldConfig) !== submitModeFilters[activeKey.value]) return false;
   const keyword = normalizedFieldSearch.value;
   if (!keyword) return true;
   // 同时匹配原始名称和当前别名，未挂载的行也通过完整配置参与搜索。
@@ -908,7 +922,7 @@ function getSourceFieldTitle(key: string) {
 }
 
 function isSourceFieldRequired(key: string, view: 'create' | 'edit') {
-  return props.fields.some(
+  return getAllowedFields(view).some(
     (field) =>
       field.key === key &&
       field.form !== false &&
@@ -1024,7 +1038,7 @@ function getRenderedRowGroups(view: View) {
       ...group,
       rows: group.rows.filter((row) => matchesFieldSearch(row)),
     }))
-    .filter((group) => !normalizedFieldSearch.value || group.rows.length > 0)
+    .filter((group) => (!normalizedFieldSearch.value && !submitFilterActive.value) || group.rows.length > 0)
     .map((group) => {
       const rows = group.rows.slice(0, Math.max(remaining, 0));
       remaining -= rows.length;
@@ -1666,7 +1680,8 @@ function getInputDisplayOptions(row: CrudPageDisplayFieldConfig) {
     : defaultInputDisplayOptions;
 }
 
-function viewTitle(view: Exclude<View, 'list'>) {
+function viewTitle(view: View) {
+  if (view === 'list') return '展示列表';
   return view === 'query'
     ? '查询表单'
     : view === 'create'
@@ -1720,6 +1735,8 @@ function validateView(view: Exclude<View, 'list'>) {
     getAllowedFields(view).map((field) => [field.key, field]),
   );
   for (const field of fields) {
+    const requiredError = requiredSubmitModeError(sourceByKey.get(field.key), field, view, viewDefaultState(view));
+    if (requiredError) return `${viewTitle(view)}字段“${sourceByKey.get(field.key)?.label || field.key}”：${requiredError}`;
     // 开发默认字段可能同名，不能阻止无关配置上传；自定义别名新增冲突仍需拒绝。
     const sourceTitle = sourceByKey.get(field.key)?.label?.trim() || field.key;
     const title = field.label?.trim() || sourceTitle;
@@ -1844,10 +1861,10 @@ const uploadTooltip = computed(() => {
     scope.value.tenantId ? '指定租户' : '当前租户',
     scope.value.domain ? '指定站点' : '任意站点',
   ].join('、');
-  return `上传到${scopeText}。字段状态：隐提 ${counts.hidden}、禁提 ${counts.disabled}、不提 ${counts.omitted}；上传前会校验尺寸、分组、引用和脚本。`;
+  return `上传到${scopeText}。字段状态：隐藏提交 ${counts.hidden}、置灰提交 ${counts.disabled}、不提交 ${counts.omitted}；上传前会校验尺寸、分组、引用和脚本。`;
 });
 
-function applyDraft(preview = false) {
+function applyDraft(preview = false, agentSave?: SettingsAgentContext['save']) {
   closePromptOpen.value = false;
   for (const [key, operation] of Object.entries(
     draft.value.listOperations || {},
@@ -1878,7 +1895,9 @@ function applyDraft(preview = false) {
     return;
   }
   pendingUpload = currentSnapshot();
-  emit('save', { config: clone(draft.value), scope: { ...scope.value } });
+  const payload = { config: clone(draft.value), scope: { ...scope.value } };
+  if (agentSave) return agentSave(payload);
+  emit('save', payload);
 }
 
 type SelectedKind = 'action' | 'field' | 'group';
@@ -1907,9 +1926,7 @@ const selectedEntry = computed(() => {
 });
 const selectedSourceField = computed(() => {
   const key = selectedEntry.value?.item.key;
-  return (
-    activeKey.value === 'detail' ? props.detailFields : props.fields
-  )?.find((field) => field.key === key);
+  return (activeKey.value === 'list' ? props.fields : getAllowedFields(activeKey.value)).find((field) => field.key === key);
 });
 const selectedTitle = computed(() => {
   const entry = selectedEntry.value;
@@ -1930,7 +1947,7 @@ const visibleRowGroups = computed(() =>
       ...group,
       rows: group.rows.filter((row) => matchesFieldSearch(row)),
     }))
-    .filter((group) => !normalizedFieldSearch.value || group.rows.length > 0),
+    .filter((group) => (!normalizedFieldSearch.value && !submitFilterActive.value) || group.rows.length > 0),
 );
 
 function selectItem(kind: SelectedKind, key: string) {
@@ -1938,9 +1955,15 @@ function selectItem(kind: SelectedKind, key: string) {
 }
 function patchSelectedItem(patch: Record<string, unknown>) {
   const selected = selectedEntry.value;
-  if (!selected) return;
-  if ('visibleForPlatformUser' in patch && platformOnly(selected.item.key)) return;
+  if (!selected) return false;
+  if ('visibleForPlatformUser' in patch && platformOnly(selected.item.key)) return false;
+  if (patch.required === false && (activeKey.value === 'create' || activeKey.value === 'edit') && isSourceFieldRequired(selected.item.key, activeKey.value)) return false;
+  if (selected.kind === 'field' && (activeKey.value === 'create' || activeKey.value === 'edit')) {
+    const error = requiredSubmitModeError(selectedSourceField.value, { ...selected.item, ...patch }, activeKey.value, viewDefaultState(activeKey.value));
+    if (error && ['hidden', 'disabled', 'submitWhenHidden', 'defaultValue'].some(key => key in patch)) { message.warning(error); return false; }
+  }
   Object.assign(selected.item, patch);
+  return true;
 }
 function removeGroupFromList(group: CrudPageDisplayGroupConfig) {
   const view = activeKey.value;
@@ -1985,6 +2008,10 @@ function isConfiguredVisible(
     | CrudPageDisplayHeaderConfig,
   view: View,
 ) {
+  if ((view === 'create' || view === 'edit')) {
+    const source = getAllowedFields(view).find(field => field.key === item.key);
+    if (source && requiredSubmitHidden(source, item as CrudPageDisplayFieldConfig, view)) return false;
+  }
   // 这里只反映配置开关，不执行角色或脚本判断；左侧标记不承担状态修改职责。
   return view === 'list'
     ? (item as CrudPageDisplayHeaderConfig).visible?.mode !== 'hidden'
@@ -2144,6 +2171,500 @@ watch(normalizedFieldSearch, () => {
   if (fieldScrollRef.value) fieldScrollRef.value.scrollTop = 0;
 });
 
+// 设置动作复用统一助手通道；模型只能修改已有草稿，不能提供请求地址或执行函数。
+const agentSettingsResult = ref('尚未上传；当前为配置草稿');
+const agentUploadUncertain = ref(false);
+function settingsHasModal() {
+  return (
+    typeof document !== 'undefined' &&
+    [...document.querySelectorAll<HTMLElement>('.ant-modal-wrap')].some(
+      (el) =>
+        el.getClientRects().length > 0 &&
+        getComputedStyle(el).display !== 'none' &&
+        getComputedStyle(el).visibility !== 'hidden',
+    )
+  );
+}
+function guardSettingsAgent(check?: () => void) {
+  check?.();
+  if (
+    !props.open ||
+    props.saving ||
+    !props.agentContext?.authorized() ||
+    closePromptOpen.value ||
+    scriptOpen.value ||
+    settingsHasModal()
+  )
+    throw new AgentPlanError('页面配置授权或前台上下文已变化，请重新观察');
+}
+function safeSelectedSettings() {
+  const selected = selectedEntry.value;
+  if (!selected) return undefined;
+  const item = JSON.parse(JSON.stringify(selected.item)) as Record<string, any>;
+  if ('defaultValue' in item) {
+    const source = selectedSourceField.value;
+    const value = item.defaultValue?.value;
+    if (
+      !source ||
+      !publicField(source) ||
+      (value != null && safeFieldSummary(source, value) === undefined)
+    )
+      item.defaultValue = { configured: value !== undefined };
+  }
+  // 已保存脚本可能包含敏感常量，摘要只说明有无脚本，不把全文提供给模型。
+  const scrub = (value: any): any => {
+    if (!value || typeof value !== 'object') return value;
+    if (Array.isArray(value)) return value.map(scrub);
+    return Object.fromEntries(
+      Object.entries(value).map(([key, child]) => [
+        key,
+        key === 'expression' ? (child ? '已配置表达式' : '') : scrub(child),
+      ]),
+    );
+  };
+  return scrub(item);
+}
+function settingsAgentActions(): PageOperation[] {
+  const context = props.agentContext!;
+  const selected = selectedEntry.value;
+  const change = (
+    label: string,
+    format: string,
+    run: (value: string) => void,
+    confirm = false,
+  ): PageOperation => ({
+    key: label,
+    label,
+    target: '页面展示设置 · ' + viewTitle(activeKey.value),
+    kind: '输入',
+    readOnly: !confirm,
+    format,
+    run: (value, check) => {
+      guardSettingsAgent(check);
+      run(value || '');
+      agentSettingsResult.value = '已修改配置草稿，尚未上传';
+    },
+  });
+  const actions: PageOperation[] = [
+    {
+      key: 'settings:view',
+      label: '选择配置视图',
+      kind: '选择',
+      readOnly: true,
+      options: ['查询表单', '新增表单', '编辑表单', '详情表单', '展示列表'],
+      display: viewTitle(activeKey.value),
+      run: (value, check) => {
+        guardSettingsAgent(check);
+        const view = (
+          ['query', 'create', 'edit', 'detail', 'list'] as View[]
+        ).find((view) => viewTitle(view) === value);
+        if (!view) throw new AgentPlanError('请选择已列出的配置视图');
+        activeKey.value = view;
+      },
+    },
+    change('搜索配置字段', '名称、编码或别名；空字符串清除', (value) => {
+      fieldSearchKeywords[activeKey.value] = value;
+    }),
+  ];
+  const choices = [
+    ...rows.value.map((row) => ({
+      label: getSourceFieldTitle(row.key) + ' [' + row.key + ']',
+      key: row.key,
+      kind: 'field' as SelectedKind,
+    })),
+    ...(activeKey.value === 'list' ? actionRows.value : []).map((row) => ({
+      label: '操作 ' + row.label + ' [' + row.key + ']',
+      key: row.key,
+      kind: 'action' as SelectedKind,
+    })),
+    ...(activeKey.value === 'list'
+      ? []
+      : ensureGroups(activeKey.value as GroupView).map((group) => ({
+          label: '分组 ' + (group.title || group.key) + ' [' + group.key + ']',
+          key: group.key,
+          kind: 'group' as SelectedKind,
+        }))),
+  ];
+  actions.push({
+    key: 'settings:select',
+    label: '选择配置字段或分组',
+    kind: '选择',
+    readOnly: true,
+    options: choices.map((item) => item.label),
+    run: (value, check) => {
+      guardSettingsAgent(check);
+      const item = choices.find((item) => item.label === value);
+      if (!item) throw new AgentPlanError('目标不在当前配置候选中');
+      fieldSearchKeywords[activeKey.value] = '';
+      submitModeFilters[activeKey.value] = 'all';
+      selectItem(item.kind, item.key);
+    },
+  });
+  if (selected) {
+    const kind: SettingsPatchKind =
+      selected.kind === 'field' && activeKey.value === 'list'
+        ? 'column'
+        : selected.kind;
+    const format =
+      kind === 'field'
+        ? 'JSON局部补丁：label别名、defaultValue原类型值、forceUpdate(null继承/true/false，仅编辑)、order顺序、layoutGroup分组键、inputDisplay、visibleForPlatformUser、visibleRoleCodes数组、visibility依赖/互斥。不能取消接口必填；提交方式用单独选项。'
+        : kind === 'group'
+          ? 'JSON局部补丁：title、order、displayStyle(divider/card/border)、defaultExpanded、defaultExpandedRows(1..10/all)、showSubmitCheckbox、visibleRoleCodes、visibility'
+          : 'JSON局部补丁：title、order、width/minWidth/maxWidth(数字rem或auto)、overflowStrategy、visible(mode:always/hidden/script)、valueDisplay、visibleRoleCodes；列另可设fixed、sortable、sortField、wrapLines';
+    actions.push(
+      change(
+        '修改当前配置项',
+        format,
+        (value) => {
+          const patch = parseSettingsPatch(kind, value);
+          if (['visibility', 'visible', 'valueDisplay'].some(key => patch[key] && typeof patch[key] === 'object' && 'expression' in (patch[key] as object))) throw new AgentPlanError('表达式请使用修改配置表达式入口，需单独核对确认');
+          if (kind === 'field') {
+            if ('forceUpdate' in patch && activeKey.value !== 'edit')
+              throw new AgentPlanError('字段强制更新仅在编辑表单配置');
+            if ('hidden' in patch && activeKey.value !== 'detail')
+              throw new AgentPlanError('请使用设置字段提交方式');
+            if ('defaultValue' in patch) {
+              const source = selectedSourceField.value;
+              if (!source || !publicField(source))
+                throw new AgentPlanError('受保护字段默认值请在原界面维护，不向模型暴露');
+              patch.defaultValue = {
+                ...(selected.item as CrudPageDisplayFieldConfig).defaultValue,
+                value: patch.defaultValue,
+              };
+            }
+          }
+          if (kind === 'field' && 'layoutGroup' in patch) {
+            if (
+              activeKey.value === 'list' ||
+              getComplexObjectGroupKey(activeKey.value, selected.item.key)
+            )
+              throw new AgentPlanError('当前字段分组由开发契约固定');
+            if (
+              patch.layoutGroup !== undefined &&
+              !ensureGroups(activeKey.value).some(
+                (group) => group.key === patch.layoutGroup,
+              )
+            )
+              throw new AgentPlanError('分组不在当前视图中，请先添加或选择已有分组');
+            patch.layoutGroupExcluded = patch.layoutGroup === undefined;
+          }
+          for (const key of ['visibility', 'visible', 'valueDisplay']) {
+            if (patch[key] && typeof patch[key] === 'object')
+              patch[key] = {
+                ...(selected.item as any)[key],
+                ...(patch[key] as object),
+              };
+          }
+          if (!patchSelectedItem(patch))
+            throw new AgentPlanError(
+              '配置修改不满足字段约束，请检查接口必填、默认值和平台限制',
+            );
+        },
+        false,
+      ),
+    );
+    actions.push(change('修改配置表达式', 'JSON补丁：字段/分组使用visibility.expression；列表列/操作使用visible或valueDisplay，mode为script且expression为表达式。仅修改当前配置对象，需确认，不运行在线测试。', value => {
+      const patch = parseSettingsPatch(kind, value);
+      const allowedKeys = kind === 'field' || kind === 'group' ? ['visibility'] : ['visible', 'valueDisplay'];
+      if (Object.keys(patch).some(key => !allowedKeys.includes(key))) throw new AgentPlanError('表达式入口只能修改显示或值表达式');
+      for (const [key, nested] of Object.entries(patch)) {
+        const expression = (nested as { expression?: string }).expression;
+        if (typeof expression !== 'string') throw new AgentPlanError('请明确提供expression字符串，清空使用空字符串');
+        const error = validateExpression(expression, '配置表达式'); if (error) throw new AgentPlanError(error);
+        patch[key] = { ...(selected.item as any)[key], ...(nested as object) };
+      }
+      if (!patchSelectedItem(patch)) throw new AgentPlanError('当前配置对象不可修改表达式');
+    }, true));
+    if (
+      selected.kind === 'field' &&
+      ['query', 'create', 'edit'].includes(activeKey.value)
+    ) {
+      const field = selected.item as CrudPageDisplayFieldConfig;
+      const modes = displaySubmitFilters.filter(
+        (item) =>
+          item.value !== 'all' &&
+          !requiredSubmitModeError(
+            selectedSourceField.value,
+            field,
+            activeKey.value,
+            viewDefaultState(activeKey.value as Exclude<View, 'list'>),
+            item.value as import('./crud-page-display').CrudDisplaySubmitMode,
+          ),
+      );
+      actions.push({
+        key: 'settings:submit-mode',
+        label: '设置字段提交方式',
+        target: selectedTitle.value,
+        kind: '选择',
+        readOnly: true,
+        options: modes.map((item) => item.label),
+        display: displaySubmitFilters.find(
+          (item) => item.value === getDisplaySubmitMode(field),
+        )?.label,
+        run: (value, check) => {
+          guardSettingsAgent(check);
+          const mode = modes.find((item) => item.label === value);
+          if (!mode)
+            throw new AgentPlanError('提交方式当前不可选，必填字段须先设合法默认值');
+          const next = { ...field };
+          setDisplaySubmitMode(
+            next,
+            mode.value as import('./crud-page-display').CrudDisplaySubmitMode,
+          );
+          if (
+            !patchSelectedItem({
+              hidden: next.hidden,
+              disabled: next.disabled,
+              submitWhenHidden: next.submitWhenHidden,
+              ...(next.tenantSubmitModeExplicit
+                ? { tenantSubmitModeExplicit: true }
+                : {}),
+            })
+          )
+            throw new AgentPlanError('提交方式修改被字段约束拒绝');
+        },
+      });
+    }
+  }
+  actions.push(
+    change(
+      '修改当前视图基础配置',
+      'JSON局部补丁。查询:autoSearch/defaultHideFieldTitle/collapsedRows/defaultExpanded；表单:modalMaxWidth/modalMaxHeight，新增编辑:initialMode(auto/brief/wizard/quick/normal)，编辑:autoForceUpdateField，详情:showEmptyValues；列表:actionDisplay/visibleActionCount/defaultMinColumnWidth/defaultMaxColumnWidth/defaultOverflowStrategy/defaultWrapLines/showAllPageRows/clickRowDetail',
+      (value) => {
+        const patch = parseSettingsPatch(activeKey.value, value);
+        Object.assign(
+          activeKey.value === 'list'
+            ? (draft.value.list ||= { headers: [] })
+            : activeKey.value === 'query'
+              ? queryHolder()
+              : formHolder(activeKey.value),
+          patch,
+        );
+      },
+    ),
+  );
+  actions.push({
+    key: 'settings:keepAlive',
+    label: '设置返回页面是否自动刷新',
+    kind: '选择',
+    readOnly: true,
+    options: ['不自动刷新', '自动刷新', '恢复路由默认'],
+    run: (value, check) => {
+      guardSettingsAgent(check);
+      if (!['不自动刷新', '自动刷新', '恢复路由默认'].includes(value || ''))
+        throw new AgentPlanError('刷新策略无效');
+      draft.value.keepAlive =
+        value === '恢复路由默认' ? undefined : value === '不自动刷新';
+    },
+  });
+  const scopes = [
+    ['tenantId', '适用租户', tenantScopeOptions.value],
+    ['domain', '适用站点', siteScopeOptions.value],
+    ['userType', '适用用户类型', userTypeScopeOptions.value],
+    ['userCategory', '适用用户类别', userCategoryScopeOptions.value],
+    ['orgCategory', '适用组织类别', orgCategoryScopeOptions.value],
+    ['orgType', '适用组织类型', orgTypeScopeOptions.value],
+  ] as const;
+  for (const [key, label, options] of scopes)
+    actions.push({
+      key: 'settings:scope:' + key,
+      label: '配置' + label,
+      kind: '选择',
+      readOnly: true,
+      options: [
+        '匹配任意',
+        ...options.map((option) => option.label + ' [' + option.value + ']'),
+      ],
+      run: (value, check) => {
+        guardSettingsAgent(check);
+        const chosen = options.find(
+          (option) => option.label + ' [' + option.value + ']' === value,
+        );
+        if (value !== '匹配任意' && !chosen)
+          throw new AgentPlanError('作用范围不在当前已加载候选中');
+        scope.value[key] = chosen?.value;
+        if (key === 'tenantId') handleTenantScopeChange();
+      },
+    });
+  actions.push({
+    key: 'settings:roles',
+    label: '加载配置可见角色',
+    readOnly: true,
+    run: async (_, check) => {
+      guardSettingsAgent(check);
+      await loadRoleVisibilityOptions();
+      guardSettingsAgent(check);
+    },
+  });
+  if (selected?.kind === 'group' && !selected.item.key.startsWith('complex:'))
+    actions.push({
+      key: 'settings:deleteGroup',
+      label: '删除当前配置分组',
+      readOnly: false,
+      confirm: '字段将回到未分组；须在原界面再次核对分组后确认',
+      run: (_, check) => {
+        guardSettingsAgent(check);
+        removeGroupFromList(selected.item as CrudPageDisplayGroupConfig);
+      },
+    });
+  if (activeKey.value !== 'list')
+    actions.push({
+      key: 'settings:addGroup',
+      label: '添加配置分组',
+      readOnly: true,
+      run: (_, check) => {
+        guardSettingsAgent(check);
+        addGroup();
+      },
+    });
+  else
+    actions.push({
+      key: 'settings:addColumn',
+      label: '添加配置虚拟列',
+      readOnly: true,
+      run: (_, check) => {
+        guardSettingsAgent(check);
+        addVirtualHeader();
+      },
+    });
+  if (activeKey.value !== 'list')
+    actions.push({
+      key: 'settings:restoreGroups',
+      label: '恢复配置开发默认分组',
+      readOnly: false,
+      confirm: '将重置当前视图分组草稿，尚未上传',
+      run: (_, check) => {
+        guardSettingsAgent(check);
+        restoreDevelopmentDefaultGroups(activeKey.value as GroupView);
+      },
+    });
+  if (activeKey.value === 'list')
+    for (const operation of listOperationCandidates.value)
+      actions.push(
+        change(
+          '配置列表工具「' + operation.label + '」显示规则',
+          'JSON对象 {"expression":"布尔表达式"}，仅修改显示规则，不执行业务动作',
+          (value) => {
+            const patch = JSON.parse(value || '{}');
+            if (
+              Object.keys(patch).some((key) => key !== 'expression') ||
+              typeof patch.expression !== 'string' ||
+              patch.expression.length > 300
+            )
+              throw new AgentPlanError('显示规则必须为expression字符串');
+            const error = validateExpression(
+              patch.expression,
+              operation.label + '显示规则',
+            );
+            if (error) throw new AgentPlanError(error);
+            (draft.value.listOperations ||= {})[operation.key] = {
+              expression: patch.expression,
+            };
+          },
+          true,
+        ),
+      );
+  actions.push({
+    key: 'settings:preview',
+    label: '预览当前页面配置',
+    readOnly: true,
+    run: (_, check) => {
+      guardSettingsAgent(check);
+      const error = validateDisplayConfig();
+      if (error) throw new AgentPlanError(error.message);
+      applyDraft(true);
+      agentSettingsResult.value = '已在当前页面内存预览，未上传';
+    },
+  });
+  if (!agentUploadUncertain.value)
+    actions.push({
+      key: 'settings:upload',
+      label: '保存并上传页面展示配置',
+      readOnly: false,
+      confirm: uploadTooltip.value,
+      run: async (_, check) => {
+        guardSettingsAgent(check);
+        const error = validateDisplayConfig();
+        if (error) throw new AgentPlanError(error.message);
+        agentSettingsResult.value = '正在上传；结果未核实前禁止重复上传';
+        let result;
+        try {
+          result = await applyDraft(false, context.save);
+        } catch (error) {
+          agentUploadUncertain.value = true;
+          agentSettingsResult.value =
+            '上传结果未确定；先核对保存记录，禁止重复上传';
+          throw error;
+        }
+        if (!result) {
+          agentSettingsResult.value = '配置校验失败，未上传';
+          throw new AgentPlanError('配置校验失败，未上传');
+        }
+        agentSettingsResult.value = result.message;
+        if (!result.verified) {
+          agentUploadUncertain.value = true;
+          throw new AgentPlanError(result.message);
+        }
+      },
+    });
+  actions.push({ key: 'settings:close', label: '关闭页面展示设置', readOnly: true, run: (_, check) => { guardSettingsAgent(check); requestClose(); } });
+  return actions;
+}
+function settingsAgentBase() {
+  const holder = draft.value[activeKey.value] || {};
+  const allowed = ['modalMaxWidth', 'modalMaxHeight', 'initialMode', 'quickFill', 'autoForceUpdateField', 'showEmptyValues', 'autoSearch', 'defaultHideFieldTitle', 'collapsedRows', 'defaultExpanded', 'unassignedExpandedRows', 'clickRowDetail', 'actionDisplay', 'visibleActionCount', 'defaultMinColumnWidth', 'defaultMaxColumnWidth', 'defaultOverflowStrategy', 'defaultWrapLines', 'showAllPageRows'];
+  return Object.fromEntries(Object.entries(holder).filter(([key]) => allowed.includes(key)).map(([key, value]) => [key,
+    typeof value === 'string' && !/^(?:[0-9.]+(?:rem|px|vw|vh|vmin|vmax|%)?|auto|brief|wizard|quick|normal|all|fixed|ellipsis|wrap)$/.test(value) ? '需在原界面核对' : value]));
+}
+usePageOperations(() => {
+  const context = props.agentContext;
+  if (
+    !context ||
+    !props.open ||
+    props.saving ||
+    closePromptOpen.value ||
+    scriptOpen.value ||
+    settingsHasModal() ||
+    !context.authorized()
+  )
+    return;
+  return settingsOperationSurface({
+    context,
+    active:
+      props.open &&
+      !props.saving &&
+      !closePromptOpen.value &&
+      !scriptOpen.value &&
+      !settingsHasModal(),
+    revision:
+      currentSnapshot() +
+      activeKey.value +
+      JSON.stringify(selectedItem.value) +
+      agentSettingsResult.value,
+    summary: JSON.stringify({
+      code: props.code,
+      scope: normalizeScope(scope.value),
+      view: viewTitle(activeKey.value),
+      selected: selectedEntry.value?.kind,
+      base: settingsAgentBase(),
+      keepAlive: draft.value.keepAlive ?? (props.defaultKeepAlive !== false),
+      sourceRequired: (activeKey.value === 'create' || activeKey.value === 'edit') && selectedEntry.value?.kind === 'field' ? isSourceFieldRequired(selectedEntry.value.item.key, activeKey.value) : false,
+      canSetDefault: selectedSourceField.value ? publicField(selectedSourceField.value) : false,
+      item: safeSelectedSettings(),
+      groups:
+        activeKey.value === 'list'
+          ? []
+          : ensureGroups(activeKey.value as GroupView).map((group) => ({
+              key: group.key,
+              title: group.title,
+            })),
+      roles: roleVisibilityOptions.value,
+      result: agentSettingsResult.value,
+    }),
+    actions: settingsAgentActions(),
+  });
+});
+
 onUnmounted(() => {
   previewResizeObserver?.disconnect();
   observedPreviewElement = null;
@@ -2241,6 +2762,7 @@ onMounted(() => {
         <Button class="flex-1" @click="emit('load')">加载设置</Button>
         <Tooltip :title="uploadTooltip" class="flex-1">
           <Button
+            data-agent-exclude
             type="primary"
             class="w-full"
             :disabled="saving"
@@ -2256,10 +2778,10 @@ onMounted(() => {
     <div class="mb-2 flex flex-wrap items-center gap-3 px-1 text-sm">
       <Switch
         data-test="page-display-v2-keep-alive"
-        :checked="draft.keepAlive ?? Boolean(defaultKeepAlive)"
+        :checked="draft.keepAlive ?? (defaultKeepAlive !== false)"
         @update:checked="draft.keepAlive = Boolean($event)"
       />
-      <span>切换标签时保留页面</span>
+      <span>本页面被切换回来后不自动刷新</span>
       <Button
         v-if="draft.keepAlive !== undefined"
         size="small"
@@ -2382,15 +2904,17 @@ onMounted(() => {
                 v-if="view === 'create' || view === 'edit'"
                 title="选择表单首次打开的视图；填写期间仍可切换。"
               >
-                <Form.Item label="首次填写模式" class="mb-0">
+                <Form.Item label="填写模式" class="mb-0">
                   <Select
                     v-bind="selectViewport.select"
                     :value="
                       resolveCrudInitialMode(formHolder(view as FormView))
                     "
                     :options="crudInitialModeOptions"
-                    aria-label="首次填写模式"
-                    class="w-[7.5rem]"
+                    aria-label="填写模式"
+                    class="w-[11rem] min-w-[11rem]"
+                    :dropdown-match-select-width="false"
+                    :dropdown-style="{ minWidth: '11rem' }"
                     @update:value="
                       setInitialMode(
                         view as FormView,
@@ -2508,7 +3032,16 @@ onMounted(() => {
                 </colgroup>
                 <thead class="bg-muted sticky top-0 z-10 text-left">
                   <tr>
-                    <th scope="col" class="px-3 py-3">字段</th>
+                    <th scope="col" class="px-3 py-3">
+                      <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span>字段</span>
+                        <Select v-if="view === 'query' || view === 'create' || view === 'edit'"
+                          v-bind="selectViewport.select" :value="submitModeFilters[view] || 'all'"
+                          :options="displaySubmitFilters" class="w-[11rem] max-w-full font-normal"
+                          :dropdown-match-select-width="false" :dropdown-style="{ minWidth: '11rem' }"
+                          aria-label="筛选提交方式" @update:value="submitModeFilters[view] = String($event || 'all')" />
+                      </div>
+                    </th>
                     <th scope="col" class="px-2 py-3">标题别名</th>
                     <th scope="col" class="px-2 py-3">
                       {{ view === 'list' ? '是否展示' : '所属分组' }}
@@ -2658,6 +3191,9 @@ onMounted(() => {
                               <span v-if="platformOnly(row.key) || row.visibleForPlatformUser" class="text-primary ml-1">仅平台用户可见</span>
                             </div>
                           </div>
+                          <Tooltip v-if="(view === 'create' || view === 'edit') && isSourceFieldRequired(row.key, view)" title="接口必填">
+                            <span class="shrink-0 whitespace-nowrap text-xs text-destructive" :aria-label="`${row.key}接口必填`">* 必填</span>
+                          </Tooltip>
                           <span
                             v-if="view !== 'list'"
                             data-test="page-display-v2-visibility"
@@ -2859,6 +3395,7 @@ onMounted(() => {
               :view="view"
               :title="selectedTitle"
               :source-field="selectedSourceField"
+              :default-state="view === 'list' ? undefined : viewDefaultState(view)"
               :sort-targets="sortTargets"
               :sort-field-prefix="sortFieldPrefix"
               :platform-locked="platformOnly(selectedEntry.item.key)"

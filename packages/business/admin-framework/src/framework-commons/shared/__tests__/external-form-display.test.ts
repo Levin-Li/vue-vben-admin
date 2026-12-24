@@ -84,7 +84,7 @@ it('上传专用表单设置并收到相同配置后可以直接关闭', async (
   const row = document.body.querySelector<HTMLElement>(`[data-field-key="${externalCrudFormDisplayKey('first', 'remark')}"]`);
   if (!row) throw new Error('缺少表单字段');
   row.click(); await flushPromises();
-  const radio = [...document.body.querySelectorAll<HTMLElement>('label')].find((item) => item.textContent?.trim() === '不提');
+  const radio = [...document.body.querySelectorAll<HTMLElement>('label')].find((item) => item.textContent?.trim() === '不提交');
   if (!radio) throw new Error('缺少隐藏提交选项');
   radio.click(); await flushPromises();
   const upload = [...document.body.querySelectorAll<HTMLButtonElement>('button')].find((item) => item.textContent?.includes('上传设置'));

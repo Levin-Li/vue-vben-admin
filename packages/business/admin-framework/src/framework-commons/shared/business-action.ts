@@ -26,7 +26,7 @@ function notice(node: HTMLElement) {
     : content;
 }
 const blocked =
-  '[hidden],[inert],[aria-hidden="true"],[aria-disabled="true"],[aria-busy="true"],.ant-btn-loading,.ant-modal-confirm,.ant-popconfirm,.ant-select-disabled,.agent-panel';
+  '[data-agent-exclude],[hidden],[inert],[aria-hidden="true"],[aria-disabled="true"],[aria-busy="true"],.ant-btn-loading,.ant-modal-confirm,.ant-popconfirm,.ant-select-disabled,.agent-panel';
 function eligible(el: HTMLElement) {
   if (
     !el.isConnected ||

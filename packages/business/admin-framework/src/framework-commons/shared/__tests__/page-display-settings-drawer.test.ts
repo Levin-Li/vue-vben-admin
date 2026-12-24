@@ -345,7 +345,7 @@ describe('页面展示设置抽屉', () => {
         input.value = scene.alias;
         input.dispatchEvent(new Event('input', { bubbles: true }));
         const mode = document.body.querySelector<HTMLInputElement>(
-          `input[value="${scene.mode}"]`,
+          `[aria-label="展示与提交"] input[value="${scene.mode}"]`,
         );
         if (!mode) throw new Error('缺少字段提交状态');
         mode.click();
@@ -359,7 +359,7 @@ describe('页面展示设置抽屉', () => {
         expect(getTitleAliasInput().value).toBe(scene.alias);
         expect(
           document.body.querySelector<HTMLInputElement>(
-            `input[value="${scene.mode}"]`,
+            `[aria-label="展示与提交"] input[value="${scene.mode}"]`,
           )?.checked,
         ).toBe(true);
       }
@@ -638,7 +638,7 @@ describe('页面展示设置抽屉', () => {
   it.each([
     ['create', '新增表单'],
     ['edit', '编辑表单'],
-  ] as const)('%s 首次填写模式默认自动，选择快捷后保存回显', async (view, title) => {
+  ] as const)('%s 填写模式默认自动，选择快捷后保存回显', async (view, title) => {
     const wrapper = mountDrawer(false);
     await flushPromises();
     getTab(title).click();
@@ -646,7 +646,7 @@ describe('页面展示设置抽屉', () => {
     const initialMode = () =>
       wrapper
         .findAllComponents(Select)
-        .find((component) => component.attributes('aria-label') === '首次填写模式');
+        .find((component) => component.attributes('aria-label') === '填写模式');
     expect(initialMode()).toBeDefined();
     expect(initialMode()?.props('value')).toBe('auto');
     initialMode()?.vm.$emit('update:value', 'quick');

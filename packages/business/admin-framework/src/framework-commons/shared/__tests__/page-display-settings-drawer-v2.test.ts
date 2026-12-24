@@ -838,10 +838,10 @@ describe('页面展示设置', () => {
         [...document.body.querySelectorAll('th')].map(
           (item) => item.textContent,
         ),
-      ).toEqual(['字段', '标题别名', '所属分组']);
+      ).toEqual(['字段全部提交方式', '标题别名', '所属分组']);
       expect(
         document.body.querySelectorAll(
-          '[data-test="page-display-v2-field-list"] .ant-select',
+          '[data-test="page-display-v2-field-list"] tbody .ant-select',
         ),
       ).toHaveLength(0);
       expect(
@@ -1199,7 +1199,7 @@ describe('仅平台用户可见', () => {
   });
 });
 
-it('归属租户历史不提恢复展提，主动再选不提后重开保留，身份开关仍锁定', async () => {
+it('归属租户历史不提交恢复展示提交，主动再选不提交后重开保留，身份开关仍锁定', async () => {
   const fields = [
     {
       key: 'tenantId',
@@ -1234,7 +1234,7 @@ it('归属租户历史不提恢复展提，主动再选不提后重开保留，�
       expect(current()).toBe('display-submit');
     }
     document.body
-      .querySelector<HTMLInputElement>('input[value="hidden-omit"]')!
+      .querySelector<HTMLInputElement>('[aria-label="展示与提交"] input[value="hidden-omit"]')!
       .click();
     await flushPromises();
     expect(current()).toBe('hidden-omit');
@@ -1257,4 +1257,67 @@ it('归属租户历史不提恢复展提，主动再选不提后重开保留，�
   } finally {
     wrapper.unmount();
   }
+});
+
+it('新增编辑的接口必填标记、四态筛选与填写模式完整宽度', async () => {
+  const wrapper = mount(PageDisplaySettingsDrawerV2, { attachTo: document.body, props: {
+    code: '/Test', fields: [
+      { key: 'name', label: '名称', required: true },
+      { key: 'note', label: '备注' },
+    ], detailFields: [{ key: 'name', label: '名称' }], open: true,
+    modelValue: { version: 1, create: { fields: [{ key: 'name', disabled: true, defaultValue: { value: '默认名称' } }, { key: 'note' }] } },
+  } });
+  try {
+    await flushPromises(); await clickTab('新增表单');
+    expect(fieldRow('name').textContent).toContain('* 必填');
+    expect(fieldRow('name').querySelector('[data-test="page-display-v2-visibility"]')?.textContent).toContain('隐藏');
+    const mode = wrapper.findAllComponents((await import('ant-design-vue')).Select).find(item => item.attributes('aria-label') === '填写模式')!;
+    expect(mode.classes()).toContain('min-w-[11rem]');
+    expect(mode.props('dropdownMatchSelectWidth')).toBe(false);
+    const filter = wrapper.findAllComponents((await import('ant-design-vue')).Select).find(item => item.attributes('aria-label') === '筛选提交方式')!;
+    expect(filter.element.closest('thead')).toBeTruthy();
+    filter.vm.$emit('update:value', 'disabled-submit'); await flushPromises();
+    expect(document.body.querySelectorAll('[data-test="page-display-v2-field-row"]')).toHaveLength(1);
+    expect(fieldRow('name')).toBeTruthy();
+    await clickTab('编辑表单');
+    expect(fieldRow('name').textContent).toContain('* 必填');
+  } finally { wrapper.unmount(); document.body.innerHTML = ''; }
+});
+
+it('页面返回不刷新默认开启，已保存关闭和显式路由关闭保持关闭', async () => {
+  const wrapper = mountEditor();
+  try {
+    await flushPromises();
+    const checked = () => document.body.querySelector('[data-test="page-display-v2-keep-alive"]')?.getAttribute('aria-checked');
+    expect(checked()).toBe('true');
+    expect(document.body.textContent).toContain('本页面被切换回来后不自动刷新');
+    await wrapper.setProps({ defaultKeepAlive: false });
+    expect(checked()).toBe('false');
+    await wrapper.setProps({ open: false });
+    await wrapper.setProps({ open: true, defaultKeepAlive: true, modelValue: { version: 1, keepAlive: false } });
+    await flushPromises(); expect(checked()).toBe('false');
+  } finally { wrapper.unmount(); document.body.innerHTML = ''; }
+});
+
+it('上传与预览不能跳过接口必填默认值校验，字段强制更新三态可保存回读', async () => {
+  const wrapper = mount(PageDisplaySettingsDrawerV2, { attachTo: document.body, props: {
+    code: '/Test', fields: [{ key: 'count', label: '数量', type: 'number', required: true }],
+    detailFields: [{ key: 'count', label: '数量' }], open: true,
+    modelValue: { version: 1, create: { fields: [{ key: 'count', disabled: true }] } },
+  } });
+  try {
+    await flushPromises(); upload(); await flushPromises();
+    expect(wrapper.emitted('save')).toBeUndefined();
+    const panel = wrapper.findComponent(PropertyPanel);
+    panel.vm.$emit('patch', { defaultValue: { value: 0 } }); await flushPromises();
+    upload(); await flushPromises();
+    expect(wrapper.emitted('save')).toHaveLength(1);
+    await clickTab('编辑表单'); fieldRow('count').click(); await flushPromises();
+    for (const forceUpdate of [true, false, undefined]) {
+      wrapper.findComponent(PropertyPanel).vm.$emit('patch', { forceUpdate }); await flushPromises();
+      upload(); await flushPromises();
+      const saved = wrapper.emitted('save')?.at(-1)?.[0] as { config: CrudPageDisplayConfig };
+      expect(saved.config.edit?.fields.find(item => item.key === 'count')?.forceUpdate).toBe(forceUpdate);
+    }
+  } finally { wrapper.unmount(); document.body.innerHTML = ''; }
 });

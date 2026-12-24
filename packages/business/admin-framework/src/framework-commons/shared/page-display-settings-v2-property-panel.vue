@@ -8,13 +8,14 @@ import type {
   CrudPageDisplayHeaderConfig,
 } from './types';
 
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 
 import {
   Button,
   Form,
   Input,
   InputNumber,
+  message,
   Radio,
   Select,
   Switch,
@@ -34,11 +35,15 @@ import {
   isCrudTableFieldSortable,
 } from './crud-table-sort-eligibility';
 import { useSelectViewport } from './select-viewport';
+import { publicField } from '../app/ai-agent/crud/fields';
+
+import { requiredSubmitModeError, isRequiredSubmitField } from './crud-required-submit';
 
 const selectViewport = useSelectViewport();
 
 // 第二版仅接收当前选中项；所有修改交给父级草稿，读取属性时不补写响应式对象。
 const props = defineProps<{
+  defaultState?: Record<string, unknown>;
   fieldOptions: Array<{ label: string; value: string }>;
   item:
     | CrudPageDisplayActionConfig
@@ -107,6 +112,11 @@ const valueTooltip = computed(() =>
 const emptyKeys: string[] = [];
 
 // 固定选项保持稳定引用，避免切换字段时让选择器进行无意义的深层更新。
+const forceUpdateOptions = [
+  { label: '跟随表单', value: 'inherit' },
+  { label: '强制更新', value: 'force' },
+  { label: '不强制更新', value: 'skip' },
+];
 const defaultInputOptions = [{ label: '默认', value: 'default' }];
 const inlineInputOptions = [
   ...defaultInputOptions,
@@ -184,7 +194,19 @@ function patchProperty(key: string, value: unknown) {
   emit('patch', { [key]: value });
 }
 
+const defaultEditorKey = ref(0);
+const sourceRequired = computed(() => isRequiredSubmitField(props.sourceField, props.view));
+function modeError(mode: CrudDisplaySubmitMode) {
+  return requiredSubmitModeError(props.sourceField, field.value, props.view, props.defaultState, mode);
+}
 function updateDefaultValue(value: unknown) {
+  const next = { ...field.value, defaultValue: { ...field.value.defaultValue, value } };
+  const error = requiredSubmitModeError(props.sourceField, next, props.view, props.defaultState);
+  if (error && getDisplaySubmitMode(field.value) !== 'hidden-omit') {
+    message.warning(error);
+    defaultEditorKey.value++;
+    return;
+  }
   emit('patch', { defaultValue: { ...field.value.defaultValue, value } });
 }
 
@@ -198,6 +220,8 @@ function updateRelation(key: 'dependsOn' | 'exclusiveWith', value: unknown) {
 }
 
 function updateSubmitMode(value: CrudDisplaySubmitMode) {
+  const error = modeError(value);
+  if (error) { message.warning(error); return; }
   const next = { ...field.value };
   setDisplaySubmitMode(next, value);
   emit('patch', {
@@ -261,22 +285,22 @@ function scriptLabel(expression?: string) {
           >
             <Radio.Button value="display-submit">
               <Tooltip title="展示控件并参与提交">
-                <span>展提</span>
+                <span>展示提交</span>
               </Tooltip>
             </Radio.Button>
-            <Radio.Button value="hidden-submit">
-              <Tooltip title="不展示控件仍参与提交">
-                <span>隐提</span>
+            <Radio.Button value="hidden-submit" :disabled="!!modeError('hidden-submit')">
+              <Tooltip :title="modeError('hidden-submit') || '不展示控件仍参与提交'">
+                <span>隐藏提交</span>
               </Tooltip>
             </Radio.Button>
-            <Radio.Button value="disabled-submit">
-              <Tooltip title="展示控件但不可修改仍参与提交">
-                <span>禁提</span>
+            <Radio.Button value="disabled-submit" :disabled="!!modeError('disabled-submit')">
+              <Tooltip :title="modeError('disabled-submit') || (sourceRequired ? '接口必填字段不显示控件，仍参与提交' : '表单项可见但是不可编辑')">
+                <span>置灰提交</span>
               </Tooltip>
             </Radio.Button>
-            <Radio.Button value="hidden-omit">
-              <Tooltip title="不展示控件也不参与校验和提交">
-                <span>不提</span>
+            <Radio.Button value="hidden-omit" :disabled="!!modeError('hidden-omit')">
+              <Tooltip :title="modeError('hidden-omit') || '不展示控件也不参与校验和提交'">
+                <span>不提交</span>
               </Tooltip>
             </Radio.Button>
           </Radio.Group>
@@ -302,11 +326,19 @@ function scriptLabel(expression?: string) {
           </Radio.Group>
         </Form.Item>
         <Form.Item label="默认值">
+          <div :data-agent-exclude="sourceField && !publicField(sourceField) ? '' : undefined">
           <CrudDefaultValueEditor
+            :key="defaultEditorKey"
             :value="field.defaultValue?.value"
             :field="sourceField"
             @update:value="updateDefaultValue"
           />
+          </div>
+        </Form.Item>
+        <Form.Item v-if="view === 'edit'" label="强制更新">
+          <Select v-bind="selectViewport.select" aria-label="字段强制更新" :options="forceUpdateOptions"
+            :value="field.forceUpdate === undefined ? 'inherit' : field.forceUpdate ? 'force' : 'skip'"
+            @update:value="patchProperty('forceUpdate', $event === 'inherit' ? undefined : $event === 'force')" />
         </Form.Item>
         <Form.Item label="展示方式">
           <Select

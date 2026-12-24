@@ -876,3 +876,41 @@ export function operationTools(ctx: Context) {
     }),
   ];
 }
+
+
+// 旧连接器仍使用view_control工具名；只桥接配置操作面，不开放通用业务写入。
+export function configurationSession(ctx: Context) {
+  const authorized = () => {
+    const nav = ctx.navigate();
+    return !ctx.signal()?.aborted && nav && canOperateCurrent(nav) ? nav : undefined;
+  };
+  const session = operationSession(authorized, async (label, target, reason) => {
+    if (!(await confirmOperation(ctx, label, [target, reason].filter(Boolean).join(' · ')))) return false;
+    return ctx.checkpoint();
+  });
+  let current: Array<{ id: string; label: string; kind: string }> = [];
+  async function inspect(offset = 0) {
+    if (!(await ctx.checkpoint()) || !authorized()) throw new AgentPlanError('页面配置授权已失效');
+    const view = session.inspect(offset);
+    current = view.actions.filter(item => ('purpose' in view && view.purpose === 'page-display-settings') || session.binding(item.id)?.key === 'settings:open');
+    return ctx.redact(JSON.stringify('purpose' in view && view.purpose === 'page-display-settings' ? { ...view, actions: current } : { title: '当前页面的配置入口', actions: current }));
+  }
+  return {
+    inspect,
+    async act(id: string, value = '') {
+      if (!(await ctx.checkpoint()) || !authorized()) throw new AgentPlanError('页面配置授权已失效');
+      const matches = current.filter(item => id.startsWith('@') ? item.label === id.slice(1) : item.id === id);
+      const target = matches.length === 1 ? matches[0] : undefined;
+      if (!target) throw new AgentPlanError('配置目标未观察、已过期或不唯一');
+      current = [];
+      try {
+        const result = await session.execute(target.id, target.kind === '按钮' ? undefined : value);
+        ctx.trace(target.label, true);
+        return JSON.stringify({ result, configuration: JSON.parse(await inspect()) });
+      } catch (error) {
+        ctx.trace(target.label, false, true);
+        throw error;
+      }
+    },
+  };
+}

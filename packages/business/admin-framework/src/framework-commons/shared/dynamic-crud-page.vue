@@ -1,4 +1,7 @@
 <script lang="ts" setup>
+import { verifySavedPageDisplay } from './page-display-verification';
+import { applyCrudFieldForceUpdates } from './crud-submit-fields';
+import { isRequiredSubmitField, requiredSubmitModeError, requiredSubmitValueError, requiredSubmitHidden } from './crud-required-submit';
 import { queryPanelLayout, inlineQueryVisibleCount, defaultCrudKeepAlive } from './crud-query-layout';
 import { defineAdminAsyncComponent as defineAsyncComponent } from './async-component';
 import { readDisplayRem, runtimeDisplaySizes, saveDisplayRem } from './page-display-rem';
@@ -939,7 +942,7 @@ const pageDisplayContextKey = computed(() => {
   );
 });
 
-async function loadPageDisplaySettings(force = false, updateTitle = false) {
+async function loadPageDisplaySettings(force = false, updateTitle = false, verify?: () => void) {
   if (updateTitle) pageDisplayTitleRecord.value = null;
   const code = pageDisplaySettingCode.value;
   if (!code) {
@@ -955,6 +958,7 @@ async function loadPageDisplaySettings(force = false, updateTitle = false) {
       pageDisplayContextKey.value,
       { refresh: force },
     );
+    verify?.();
     const setting = resolution.setting;
     pageDisplaySettingRecord.value = setting;
     if (updateTitle) pageDisplayTitleRecord.value = setting;
@@ -982,9 +986,9 @@ async function loadPageDisplaySettings(force = false, updateTitle = false) {
 async function savePageDisplaySettings(payload: {
   config: CrudPageDisplayConfig;
   scope: Record<string, any>;
-}) {
+}, verify?: () => void): Promise<{ verified: boolean; message: string }> {
   const code = pageDisplaySettingCode.value;
-  if (!code || pageDisplaySettingSaving.value) return;
+  if (!code || pageDisplaySettingSaving.value) return { verified: false, message: '配置不可保存或正在保存，未发起重复上传' };
 
   pageDisplaySettingSaving.value = true;
   try {
@@ -1000,28 +1004,36 @@ async function savePageDisplaySettings(payload: {
       userType: payload.scope.userType || null,
       valueContent: { pageDisplay: saveDisplayRem(payload.config) },
     };
+    verify?.();
     const saved = await saveUiSettingWithCandidates(
       data,
-      selectPageDisplaySettingCandidate,
+      async (candidates, total) => { const chosen = await selectPageDisplaySettingCandidate(candidates, total); verify?.(); return chosen; },
     );
+    verify?.();
+    let verified = false;
     // 写入返回值不含最新时间，按实际保存 ID 回查，不使用当前用户适配记录。
     try {
-      pageDisplayTitleRecord.value =
-        await requestClient.get<UiSettingRuntimeRecord>(
-          UI_SETTING_RETRIEVE_PATH,
-          { params: { id: saved.id } },
-        );
+      const retrieved = await requestClient.get<UiSettingRuntimeRecord>(
+        UI_SETTING_RETRIEVE_PATH, { params: { id: saved.id } },
+      );
+      verify?.();
+      pageDisplayTitleRecord.value = retrieved;
+      verified = verifySavedPageDisplay({ id: String(saved.id), code, config: data.valueContent.pageDisplay, scope: payload.scope }, pageDisplayTitleRecord.value);
     } catch (error) {
       // 上传已成功但回查失败，清除旧时间并明确提示，避免误报上传失败。
+      verify?.();
       pageDisplayTitleRecord.value = { ...saved, lastUpdateTime: undefined };
       notifyApiErrorOnce(error);
     }
     // 保存目标可不同于当前登录人，重新解析当前上下文，避免把目标配置错误套用到当前页面。
-    await loadPageDisplaySettings(true);
+    verify?.();
+    await loadPageDisplaySettings(true, false, verify);
     message.success('当前配置已上传');
+    return { verified, message: verified ? '页面配置已上传，保存目标及作用范围回读一致' : '页面配置已上传，但保存目标回读未核验一致；请先检查，不要重复上传' };
   } catch (error) {
     console.error('上传当前页面展示配置失败。', error);
     notifyApiErrorOnce(error);
+    return { verified: false, message: '页面配置上传结果未确定；请先检查保存记录，不要重复上传' };
   } finally {
     pageDisplaySettingSaving.value = false;
   }
@@ -1717,9 +1729,12 @@ function applyPageDisplayFields(
     field.complexGroupKey && view !== 'query'
       ? getComplexObjectDisplayGroupKey(field.complexGroupKey)
       : getPageDisplayField(view, field.key).layoutGroup || field.layoutGroup;
-  const configuredFields = fields.map((field) =>
-    getPageDisplayField(view, field.key),
-  );
+  const configuredFields = fields.map((field) => {
+    const configured = getPageDisplayField(view, field.key);
+    // 历史必填不提交仍进入受权限和条件约束的校验集合，保存时明确阻止漏传。
+    return includeHiddenSubmit && isRequiredSubmitField(field, view) && configured.hidden && !configured.submitWhenHidden
+      ? { ...configured, submitWhenHidden: true } : configured;
+  });
   let values = formState;
   if (view === 'query') values = searchState;
   else if (view === 'detail') values = visibleActionResultData.value ?? {};
@@ -1929,6 +1944,7 @@ const visibleFormFields = computed(() =>
   activeFormFields.value.filter(
     (field) =>
       isCrudFormFieldConditionMet(field, formState) &&
+      !requiredSubmitHidden(effectiveFields.value.find(source => source.key === field.key) || field, getPageDisplayField(editingRecord.value ? 'edit' : 'create', field.key), editingRecord.value ? 'edit' : 'create') &&
       !(editingRecord.value && isFixedCrudFormField(field, menuFixedQuery)) &&
       !getPageDisplayField(editingRecord.value ? 'edit' : 'create', field.key)
         .hidden,
@@ -2763,6 +2779,21 @@ const canManagePageDisplaySettings = computed(
     isSuperAdminUser(userStore.userInfo) &&
     Boolean(pageDisplaySettingCode.value),
 );
+const pageDisplayAgentContext = {
+  path: pageEntryPath,
+  authorized: () => canManagePageDisplaySettings.value && isSuperAdminUser(userStore.userInfo) && pageActive.value &&
+    (route.matched?.at(-1)?.aliasOf?.path || route.path) === pageEntryPath,
+  save: async (payload: { config: CrudPageDisplayConfig; scope: Record<string, unknown> }) => {
+    const identity = JSON.stringify([userStore.userInfo?.id, pageDisplayContextKey.value]);
+    const verify = () => {
+      if (!pageDisplayAgentContext.authorized() || identity !== JSON.stringify([userStore.userInfo?.id, pageDisplayContextKey.value])) throw Error('页面配置账号或权限已变化，停止操作');
+    };
+    verify();
+    const result = await savePageDisplaySettings(payload, verify);
+    verify();
+    return result;
+  },
+};
 
 watch(
   [pageDisplaySettingCode, pageDisplayContextKey, canManagePageDisplaySettings, () => userStore.userInfo?.id],
@@ -4395,7 +4426,7 @@ function getFormValidationMessage(field: CrudFieldConfig, reason: string) {
   if (!visibleFormFields.value.some((item) => item.key === field.key))
     return `隐藏提交字段“${getFormFieldLabel(field)}”：${reason}，请检查默认值或字段设置`;
   if (isFormFieldInteractionDisabled(field))
-    return `禁提字段“${getFormFieldLabel(field)}”不可直接修改：${reason}，请检查默认值或字段设置`;
+    return `置灰提交字段“${getFormFieldLabel(field)}”不可直接修改：${reason}，请检查默认值或字段设置`;
   return reason;
 }
 
@@ -4424,6 +4455,20 @@ function validateFormFields(keys?: ReadonlySet<string>, invalid?: (field:CrudFie
       unsubmittedGroupKeys.value.has(field.key)
     ) {
       continue;
+    }
+
+    const view = editingRecord.value ? 'edit' : 'create';
+    const source = effectiveFields.value.find(item => item.key === field.key);
+    const configured = getPageDisplayField(view, field.key);
+    const configuredSource = pageDisplayConfig.value[view]?.fields.find(item => item.key === field.key);
+    const modeError = configuredSource ? requiredSubmitModeError(source, configured, view, formState) : undefined;
+    const valueError = isRequiredSubmitField(source, view)
+      ? requiredSubmitValueError(field, formState[field.key], formState) : undefined;
+    if (modeError || valueError) {
+      invalid?.(field, modeError || valueError!);
+      if (valueError && !modeError) void revealInvalidFormField(field);
+      message.warning(getFormValidationMessage(field, modeError || valueError!));
+      return false;
     }
 
     const maxUploadCount = getUploadMaxCount(field);
@@ -6753,9 +6798,6 @@ async function handleSubmit(approval?:SubmitGuard) {
         finalPayload.optimisticLock = editingRecord.value.optimisticLock;
     }
 
-    if (!isCreating && shouldAutoForceUpdateField(pageDisplayConfig.value)) {
-      finalPayload.autoForceUpdateField = true;
-    }
 
     if (focusedJsonFieldKey.value && editingRecord.value) {
       finalPayload = buildCrudJsonFieldUpdatePayload(
@@ -6801,11 +6843,24 @@ async function handleSubmit(approval?:SubmitGuard) {
       ),
       Object.keys(menuFixedQuery),
     );
+    if (!isCreating) finalPayload = applyCrudFieldForceUpdates(
+      finalPayload, allowedFields, pageDisplayConfig.value.edit?.fields || [],
+      shouldAutoForceUpdateField(pageDisplayConfig.value), props.config.complexGroups,
+    );
     dataAttrAccess.assertValueAssignment(
       isCreating ? 'create' : 'update',
       finalPayload,
       initialFieldValuePaths,
     );
+    // 最终载荷在转换及权限投影后重验，不能把已验证的必填值改成空值再发送。
+    for (const field of allowedFields) {
+      const source = effectiveFields.value.find(item => item.key === field.key);
+      if (!isRequiredSubmitField(source, isCreating ? 'create' : 'edit')) continue;
+      const group = props.config.complexGroups?.find(item => item.key === field.complexGroupKey);
+      const path = group ? `${group.submitKey}.${group.fieldMappings[field.key]}` : field.key;
+      const error = requiredSubmitValueError(field, getRecordValue(finalPayload, path), finalPayload);
+      if (error) { message.warning(getFormValidationMessage(field, error)); return; }
+    }
     if (approval) {
       approval.verify(finalPayload);
       approval.attempted = true;
@@ -10228,6 +10283,7 @@ if (!props.embedded) usePageOperations(()=>{
   if (!detail) {
     actions.push(...sharedListButtons('toolbar'),...sharedListButtons('batch'));
     const search: PageOperation[]=[];
+    if(canManagePageDisplaySettings.value)search.push({key:'settings:open',label:'打开页面展示设置',readOnly:true,run:()=>{pageDisplaySettingsOpen.value=true;}});
     if(showCreateButton.value)search.push({
       key:'builtin:create',
       label:moveActions.value?'新增'+getBusinessTitle(props.config.title):'新增',
@@ -12717,6 +12773,7 @@ watch(
     <PageDisplaySettingsDrawerV2
       v-if="canManagePageDisplaySettings && (pageDisplaySettingsOpen || previewRem)"
       :open="pageDisplaySettingsOpen"
+      :agent-context="pageDisplayAgentContext"
       :previewing="!!previewRem"
       @preview="previewPageDisplay"
       @update:open="closePageDisplay"

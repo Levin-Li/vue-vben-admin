@@ -113,3 +113,12 @@ describe('页面展示设置默认值编辑器', () => {
     warning.mockRestore();
   });
 });
+
+
+it('布尔默认值使用是或否并保留 false 类型', () => {
+  const wrapper = mount(CrudDefaultValueEditor, { props: { field: { key: 'enabled', label: '启用', type: 'switch' } } });
+  const select = wrapper.findComponent(Select);
+  select.vm.$emit('update:value', '1');
+  expect(wrapper.emitted('update:value')?.[0]).toEqual([false]);
+  wrapper.unmount();
+});

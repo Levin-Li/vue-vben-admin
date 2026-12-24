@@ -244,6 +244,8 @@ export interface CrudDisplayDefaultValue {
 }
 
 export interface CrudPageDisplayFieldConfig {
+  /** 编辑字段覆盖表单强制更新默认；未设置为跟随表单。 */
+  forceUpdate?: boolean;
   /** 区分早期默认不提和管理员在新面板中主动选择的租户提交方式。 */
   tenantSubmitModeExplicit?: boolean;
   /** 仅收紧当前视图的显示范围，不能覆盖源字段的平台身份要求。 */

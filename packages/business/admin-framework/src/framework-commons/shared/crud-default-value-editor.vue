@@ -23,9 +23,10 @@ const emit = defineEmits<{ 'update:value': [value: unknown] }>();
 
 // 仅使用页面声明的选项来源；未知字段不能从名称或当前值猜成数值。
 const optionSource = computed(() => props.field?.loadOptions?.optionSource);
+const isBoolean = computed(() => props.field?.valueType === 'boolean' || props.field?.type === 'switch');
 const hasChoices = computed(
   () =>
-    Array.isArray(props.field?.options) ||
+    isBoolean.value || Array.isArray(props.field?.options) ||
     optionSource.value === 'enum' ||
     optionSource.value === 'dictionary',
 );
@@ -77,7 +78,7 @@ watch(
 const choices = computed(() => {
   const field = props.field;
   if (!field) return [];
-  const staticOptions = normalizeCrudChoiceOptions(field, field.options || []);
+  const staticOptions = normalizeCrudChoiceOptions(field, field.options || (isBoolean.value ? [{ label: '是', value: true }, { label: '否', value: false }] : []));
   const options = [...staticOptions, ...loadedOptions.value];
   const current = props.value;
   if (

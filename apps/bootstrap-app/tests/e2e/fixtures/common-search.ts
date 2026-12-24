@@ -105,7 +105,11 @@ Object.assign(window, { openPage });
 const fixtureWidth=Number(new URLSearchParams(location.search).get('width'));
 if(fixtureWidth>0)document.getElementById('app')!.style.maxWidth=fixtureWidth+'px';
 const unified=new URLSearchParams(location.search).get('fixture')==='unified';
-if(unified){
+if(new URLSearchParams(location.search).get('fixture')==='required-submit'){
+  await router.push('/required-submit');await router.isReady();
+  const {mountRequiredSubmit}=await import('./required-submit');
+  mountRequiredSubmit(pinia,router);
+}else if(unified){
   await router.push('/fixture');await router.isReady();
   const {mountUnifiedLayout}=await import('./unified-layout');
   mountUnifiedLayout(pinia,router);

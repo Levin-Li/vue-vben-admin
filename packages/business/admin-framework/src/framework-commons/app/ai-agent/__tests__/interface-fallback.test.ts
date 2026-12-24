@@ -238,3 +238,14 @@ it('按同一分区的标题绑定行数，不用画布像素多少判断空数�
     { title: '来源', rows: 0, state: '暂无数据' },
   ]);
 });
+
+it('兜底扫描尊重排除区域，既不暴露默认值也不允许原生上传旁路', async () => {
+  const { ui } = setup();
+  document.querySelector('main')!.insertAdjacentHTML('beforeend', '<section data-agent-exclude><input aria-label="默认值" value="tiny-demo-value"><button>上传设置</button></section>');
+  const result = ui.inspect();
+  expect(result.controls.some(item => item.label === '默认值' || item.label === '上传设置')).toBe(false);
+  expect(JSON.stringify(result)).not.toContain('tiny-demo-value');
+  const old = result.controls[0]!.id;
+  document.querySelector('main')!.setAttribute('data-agent-exclude', '');
+  await expect(ui.act(String(old), '')).rejects.toThrow();
+});

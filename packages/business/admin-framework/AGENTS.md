@@ -5,6 +5,10 @@
 [表头排序与虚拟列映射](docs/crud-sort-settings.md)
 
 [公共 CRUD 耗时操作与按钮防重](docs/crud-layout.md#耗时操作的防重与进度条)
+
+[公共 CRUD 查询、详情与表单布局](docs/crud-layout.md)
+
+页面展示设置与助手操作：[使用说明](docs/page-display-setting-record.md)、[设计](docs/page-display-agent-design.md)、[实现](docs/page-display-agent-implementation.md)。
 本文件随 @levin/admin-framework npm 发布包分发。
 
 所有子项目必须遵循 [模块开发规范](docs/MODULE-DEVELOPMENT-STANDARD.md) 和 [开发规范总索引](docs/00-开发规范总索引.md)，统一执行 Git、OpenSpec 和 AI Agent 工作流程。按[接入手册](docs/manual/downstream.md)配置根入口和检查工具。
@@ -22,8 +26,6 @@ API 属性组权限的轻量分配、后端元数据契约与保存语义见 [�
 公共 CRUD 新增时生成的隐藏必需字段见 [CRUD 隐藏字段提交指南](docs/crud-create-hidden-fields.md)。
 
 标准删除确认框的业务说明见 [CRUD 删除确认说明](docs/crud-delete-confirmation.md)。
-
-标准 CRUD 查询、详情和新增编辑布局见 [布局使用指南](docs/crud-layout.md)。
 
 标准 CRUD 标签缓存接入与失效边界见 [标签缓存接入指南](docs/crud-tab-cache.md)。
 

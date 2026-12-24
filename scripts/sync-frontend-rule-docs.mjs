@@ -204,7 +204,7 @@ export function syncPackageDocuments(
   }
   const frameworkGuides =
     manifest.name === '@levin/admin-framework'
-      ? '\n\n[表头排序与虚拟列映射](docs/crud-sort-settings.md)\n\n[公共 CRUD 耗时操作与按钮防重](docs/crud-layout.md#耗时操作的防重与进度条)'
+      ? '\n\n[表头排序与虚拟列映射](docs/crud-sort-settings.md)\n\n[公共 CRUD 耗时操作与按钮防重](docs/crud-layout.md#耗时操作的防重与进度条)\n\n[公共 CRUD 查询、详情与表单布局](docs/crud-layout.md)\n\n页面展示设置与助手操作：[使用说明](docs/page-display-setting-record.md)、[设计](docs/page-display-agent-design.md)、[实现](docs/page-display-agent-implementation.md)。'
       : '';
   const moduleGuide =
     manifest.name === '@levin/oak-base-admin'

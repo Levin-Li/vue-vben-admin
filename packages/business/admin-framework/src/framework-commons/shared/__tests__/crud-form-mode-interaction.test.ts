@@ -923,3 +923,60 @@ describe('新增标准页面零适配', () => {
     expect(apiService.delete).not.toHaveBeenCalled();
   });
 });
+
+it.each(['create', 'edit'] as const)('%s 必填隐提禁提不显示，保留0、false及编辑原值并实际提交', async view => {
+  const service = { create: vi.fn(async (_payload: Record<string, any>) => 'new'), update: vi.fn(async (_payload: Record<string, any>) => 1), list: vi.fn(async () => ({ items: [], total: 0 })) };
+  await open([
+    { key: 'name', label: '名称', required: true },
+    { key: 'count', label: '数量', type: 'number', required: true },
+    { key: 'enabled', label: '启用', type: 'switch', valueType: 'boolean', required: true },
+  ], { apiService: service });
+  const vm = (wrapper!.vm as any).$.setupState;
+  vm.previewPageDisplay({ version: 1, [view]: { fields: [
+    { key: 'name' },
+    { key: 'count', disabled: true, defaultValue: { value: 0 } },
+    { key: 'enabled', hidden: true, submitWhenHidden: true, defaultValue: { value: false } },
+  ] } });
+  if (view === 'edit') await vm.handleEdit({ id: '1', name: '原名称', count: 9, enabled: true });
+  else await vm.handleCreate();
+  await flushPromises();
+  expect(vm.visibleFormFields.map((field: any) => field.key)).toEqual(['name']);
+  vm.formState.name = '名称';
+  await vm.handleSubmit();
+  const save = view === 'create' ? service.create : service.update;
+  expect(save).toHaveBeenCalledOnce();
+  expect(save.mock.calls[0]?.[0]).toMatchObject(view === 'edit' ? { count: 9, enabled: true } : { count: 0, enabled: false });
+});
+
+it('历史必填不提或非法隐提默认值都阻止请求', async () => {
+  const create = vi.fn(async () => 'new');
+  await open([{ key: 'count', label: '数量', type: 'number', required: true }], { apiService: { create } });
+  const vm = (wrapper!.vm as any).$.setupState;
+  for (const configured of [{ key: 'count', hidden: true }, { key: 'count', disabled: true, defaultValue: { value: 'bad' } }]) {
+    vm.previewPageDisplay({ version: 1, create: { fields: [configured] } });
+    await vm.handleCreate(); await flushPromises(); await vm.handleSubmit();
+    expect(create).not.toHaveBeenCalled();
+  }
+});
+
+
+it.each([true, false])('编辑字段强制更新覆盖表单默认 %s，合法载荷才可发送', async autoForce => {
+  const update = vi.fn(async (_payload: Record<string, any>) => 1);
+  await open([{ key: 'name', label: '名称', required: true }, { key: 'note', label: '备注' }], { apiService: { update } });
+  const vm = (wrapper!.vm as any).$.setupState;
+  vm.previewPageDisplay({ version: 1, edit: { autoForceUpdateField: autoForce, fields: [{ key: 'name', forceUpdate: false }, { key: 'note', forceUpdate: true }] } });
+  await vm.handleEdit({ id: '1', name: '已有名称', note: '原备注' }); await flushPromises();
+  vm.formState.note = null;
+  await vm.handleSubmit();
+  expect(update).toHaveBeenCalledOnce();
+  expect(update.mock.calls[0]?.[0]).toMatchObject({ autoForceUpdateField: false, forceUpdateFields: ['note'], note: null });
+});
+
+it('转换器清空隐藏必填值时，在最终载荷处阻止请求', async () => {
+  const create = vi.fn(async (_payload: Record<string, any>) => 'new');
+  await open([{ key: 'name', label: '名称', required: true }], { apiService: { create }, transformSubmit: () => ({ name: '' }) });
+  const vm = (wrapper!.vm as any).$.setupState;
+  vm.previewPageDisplay({ version: 1, create: { fields: [{ key: 'name', hidden: true, submitWhenHidden: true, defaultValue: { value: '合法名称' } }] } });
+  await vm.handleCreate(); await flushPromises(); await vm.handleSubmit();
+  expect(create).not.toHaveBeenCalled();
+});

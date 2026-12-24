@@ -26,6 +26,7 @@ type PolicyQuery = Parameters<
 >[0];
 
 const mocks = vi.hoisted(() => ({
+  saveSettings: vi.fn(),
   get: vi.fn(),
   post: vi.fn(),
   put: vi.fn(),
@@ -47,6 +48,7 @@ const mocks = vi.hoisted(() => ({
   user: { userInfo: { id: 'tester' } },
   access: { accessCodes: [] as string[] },
 }));
+vi.mock('../../app/api/ui-setting-candidate-save', () => ({ saveUiSettingWithCandidates: mocks.saveSettings }));
 vi.mock('../crud-file-export', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../crud-file-export')>()),
   downloadExcelXlsx: mocks.download,
@@ -3485,4 +3487,54 @@ it('授权列降序起排、单列切换回首页，重置还原无排序请求'
     expect(vm.buildSortParams()).toEqual({});
     expect(list.mock.lastCall?.[0]).not.toHaveProperty('orderBy');
   } finally { wrapper.unmount(); }
+});
+
+
+it('助手配置保存由真实宿主按保存ID回读，而不是拿当前账号适配配置作证', async () => {
+  Object.assign(mocks.user.userInfo, { superAdmin: true, platformUser: true });
+  let stored: Record<string, any>;
+  mocks.saveSettings.mockImplementationOnce(async (data: Record<string, any>) => { stored = { ...data, id: 'saved-config' }; return { id: 'saved-config' }; });
+  const originalGet = mocks.get.getMockImplementation();
+  mocks.get.mockImplementation(async (path: string, options: any) => options?.params?.id === 'saved-config' ? stored : originalGet?.(path, options));
+  const wrapper = shallowMount(CrudPage, { props: { config: config({ allowQuery: false }) } });
+  await flushPromises();
+  const vm = (wrapper.vm as any).$.setupState;
+  const result = await vm.pageDisplayAgentContext.save({ config: { version: 1, keepAlive: true, edit: { fields: [{ key: 'name', forceUpdate: false }] } }, scope: { tenantId: 'target-tenant' } });
+  expect(result.verified).toBe(true);
+  expect(mocks.saveSettings).toHaveBeenCalledOnce();
+  expect(mocks.get).toHaveBeenCalledWith(expect.any(String), { params: { id: 'saved-config' } });
+});
+
+it('助手配置保存结果不明不伪报成功，非超管不能调用宿主保存入口', async () => {
+  Object.assign(mocks.user.userInfo, { superAdmin: true, platformUser: true });
+  mocks.saveSettings.mockRejectedValueOnce(new Error('测试上传中断'));
+  const wrapper = shallowMount(CrudPage, { props: { config: config({ allowQuery: false }) } });
+  await flushPromises(); const vm = (wrapper.vm as any).$.setupState;
+  const payload = { config: { version: 1 }, scope: {} };
+  const result = await vm.pageDisplayAgentContext.save(payload);
+  expect(result).toMatchObject({ verified: false });
+  expect(result.message).toContain('未确定');
+  mocks.saveSettings.mockClear();
+  Object.assign(mocks.user.userInfo, { superAdmin: false, roles: [], roleList: [] });
+  await expect(vm.pageDisplayAgentContext.save(payload)).rejects.toThrow();
+  expect(mocks.saveSettings).not.toHaveBeenCalled();
+});
+
+it('配置已写入后撤权时停止回读应用，不把旧账号配置带到新上下文', async () => {
+  Object.assign(mocks.user.userInfo, { superAdmin: true, platformUser: true });
+  let stored: Record<string, any>;
+  mocks.saveSettings.mockImplementationOnce(async (data: Record<string, any>) => { stored = { ...data, id: 'saved-before-revoke' }; return { id: 'saved-before-revoke' }; });
+  const originalGet = mocks.get.getMockImplementation();
+  mocks.get.mockImplementation(async (path: string, options: any) => {
+    if (options?.params?.id === 'saved-before-revoke') {
+      Object.assign(mocks.user.userInfo, { superAdmin: false });
+      return stored;
+    }
+    return originalGet?.(path, options);
+  });
+  const wrapper = shallowMount(CrudPage, { props: { config: config({ allowQuery: false }) } });
+  await flushPromises(); const vm = (wrapper.vm as any).$.setupState;
+  await expect(vm.pageDisplayAgentContext.save({ config: { version: 1 }, scope: {} })).rejects.toThrow('权限');
+  expect(mocks.saveSettings).toHaveBeenCalledOnce();
+  expect(vm.pageDisplayTitleRecord?.id).not.toBe('saved-before-revoke');
 });

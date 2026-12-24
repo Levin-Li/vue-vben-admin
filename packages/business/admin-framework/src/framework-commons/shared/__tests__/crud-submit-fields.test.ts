@@ -108,3 +108,17 @@ describe('最终提交范围复核', () => {
     });
   });
 });
+
+// 字段覆盖在最终权限过滤之后执行，不能恢复未参与提交的业务字段。
+import { applyCrudFieldForceUpdates } from '../crud-submit-fields';
+it('编辑字段强制更新覆盖表单默认，仅标记实际提交项', () => {
+  const fields = ['name', 'note', 'enabled'].map(key => ({ key, label: key }));
+  expect(applyCrudFieldForceUpdates({ name: '名称', note: null, enabled: false }, fields,
+    [{ key: 'note', forceUpdate: false }], true)).toEqual({
+      name: '名称', note: null, enabled: false, autoForceUpdateField: false, forceUpdateFields: ['name', 'enabled'],
+    });
+  expect(applyCrudFieldForceUpdates({ name: '名称', note: null }, fields,
+    [{ key: 'note', forceUpdate: true }, { key: 'secret', forceUpdate: true }], false)).toMatchObject({
+      autoForceUpdateField: false, forceUpdateFields: ['note'],
+    });
+});

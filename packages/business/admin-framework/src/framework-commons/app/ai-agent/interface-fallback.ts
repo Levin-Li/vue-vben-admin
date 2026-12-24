@@ -4,7 +4,7 @@ import { imageRegions } from './image-regions';
 import type { Navigation } from './page';
 
 const deny =
-  '.agent-panel,.agent-floating-window,.vben-draggable-floating-panel,[inert],[hidden],[aria-disabled=true],[aria-hidden=true],[aria-busy=true],:disabled,[contenteditable],.ant-modal-confirm,.ant-popconfirm,[role=alertdialog],a[href],.ant-select-disabled,.ant-select-item-option-disabled,.ant-tree-treenode-disabled,.ant-picker-cell-disabled';
+  '[data-agent-exclude],.agent-panel,.agent-floating-window,.vben-draggable-floating-panel,[inert],[hidden],[aria-disabled=true],[aria-hidden=true],[aria-busy=true],:disabled,[contenteditable],.ant-modal-confirm,.ant-popconfirm,[role=alertdialog],a[href],.ant-select-disabled,.ant-select-item-option-disabled,.ant-tree-treenode-disabled,.ant-picker-cell-disabled';
 const sensitive =
   /密码|口令|密钥|令牌|验证码|验证挑战|签名|银行卡|身份证|手机号|邮箱|password|passcode|captcha|token|secret|api.?key|credential|private.?key|authorization|cookie|session|one-time-code|cc-number|bearer |sk-[a-z0-9]|[\w-]{32}|\d{11}|@/i;
 const short = (value?: string | null) => {

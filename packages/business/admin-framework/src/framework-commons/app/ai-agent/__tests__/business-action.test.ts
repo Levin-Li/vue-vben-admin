@@ -297,3 +297,26 @@ it('选择器用渲染标签匹配，忽略禁用候选并确认标签更新', a
     vi.restoreAllMocks();
   }
 });
+
+it('排除标记阻止默认值和原生上传暴露，动态加标记后旧引用失效', async () => {
+  const excluded = ref(true), click = vi.fn();
+  const directive = createBusinessAction(() => '/config');
+  const Page = defineComponent({ setup: () => () => h('div', { 'data-agent-exclude': excluded.value ? '' : undefined }, [
+    withDirectives(h('input', { 'aria-label': '默认值', value: 'tiny-demo-value', type: 'text' }), [[directive, '', 'field']]),
+    withDirectives(h('button', { onClick: click }, '上传设置'), [[directive]]),
+  ]) });
+  const wrapper = mount(Page, { attachTo: document.body });
+  vi.spyOn(window, 'getComputedStyle').mockReturnValue({ visibility: 'visible', display: 'block', pointerEvents: 'auto', opacity: '1' } as CSSStyleDeclaration);
+  vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([new DOMRect(0, 0, 100, 30)] as unknown as DOMRectList);
+  const off = registerBusinessButtons(() => '/config');
+  const session = operationSession(() => ({ path: '/config', captureSessionGuard: () => async () => {} }), async () => true);
+  try {
+    expect(session.inspect().actions).toEqual([]);
+    expect(JSON.stringify(session.inspect())).not.toContain('tiny-demo-value');
+    excluded.value = false; await nextTick();
+    const old = session.inspect().actions.find(item => item.label === '上传设置')!.id;
+    excluded.value = true; await nextTick();
+    await expect(session.execute(old)).rejects.toThrow();
+    expect(click).not.toHaveBeenCalled();
+  } finally { off(); wrapper.unmount(); vi.restoreAllMocks(); }
+});

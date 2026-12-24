@@ -226,3 +226,31 @@ describe('界面 UI 设置 2 单项属性面板', () => {
     wrapper.unmount();
   });
 });
+
+it.each(['create', 'edit'] as const)('%s 接口必填标记限制，默认值合法后才可隐藏提交置灰提交，清空被拒绝', async view => {
+  const sourceField = { key: 'count', label: '数量', type: 'number' as const, required: true };
+  const wrapper = mount(PageDisplaySettingsV2PropertyPanel, { props: {
+    ...commonProps, sourceField, item: { key: 'count' }, kind: 'field', view,
+  } });
+  const button = (value: string) => wrapper.findAllComponents(Radio.Button).find(item => item.props('value') === value)!;
+  expect(button('hidden-omit').props('disabled')).toBe(true);
+  expect(button('hidden-submit').props('disabled')).toBe(true);
+  expect(button('disabled-submit').props('disabled')).toBe(true);
+  await wrapper.setProps({ item: { key: 'count', defaultValue: { value: 0 } } });
+  expect(button('hidden-submit').props('disabled')).toBe(false);
+  expect(button('disabled-submit').props('disabled')).toBe(false);
+  await wrapper.setProps({ item: { key: 'count', disabled: true, defaultValue: { value: 0 } } });
+  wrapper.findComponent(InputNumber).vm.$emit('update:value', null);
+  expect(wrapper.emitted('patch')).toBeUndefined();
+  expect(wrapper.find('[aria-label="字段强制更新"]').exists()).toBe(view === 'edit');
+  wrapper.unmount();
+});
+
+
+it('受保护默认值所在区域带排除标记，普通字段默认值仍可由助手操作', async () => {
+  const wrapper = mount(PageDisplaySettingsV2PropertyPanel, { props: { ...commonProps, sourceField: { key: 'password', label: '密码', type: 'password' }, item: { key: 'password', defaultValue: { value: 'tiny-demo-value' } }, kind: 'field', view: 'edit' } });
+  expect(wrapper.findComponent(Input).element.closest('[data-agent-exclude]')).toBeTruthy();
+  await wrapper.setProps({ sourceField: { key: 'name', label: '名称' }, item: { key: 'name' } });
+  expect(wrapper.findComponent(Input).element.closest('[data-agent-exclude]')).toBeNull();
+  wrapper.unmount();
+});

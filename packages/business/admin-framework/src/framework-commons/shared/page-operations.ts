@@ -15,6 +15,7 @@ export interface PageOperation {
   run: (value?: string, check?: () => void) => unknown;
 }
 export interface OperationSurface {
+  purpose?: 'page-display-settings';
   path: string;
   title: string;
   revision: string;
@@ -68,6 +69,21 @@ function active(path: string) {
   };
 }
 
+export function activePageOperationPurpose(path: string) {
+  return active(path)?.view.purpose;
+}
+
+interface OperationObservation {
+  title: string;
+  purpose?: 'page-display-settings';
+  surface?: string;
+  summary?: string;
+  actionCount?: number;
+  ambiguous?: number;
+  next?: number;
+  actions: Array<{ id: string; kind: string; label: string; target?: string; options?: string[]; display?: string; format?: string; confirmation?: boolean }>;
+}
+
 type Confirm = (
   label: string,
   target: string,
@@ -101,7 +117,7 @@ export function operationSession(
       seen.set(signature(item), (seen.get(signature(item)) ?? 0) + 1);
     return actions.filter((item) => seen.get(signature(item)) === 1);
   }
-  function inspect(offset = 0, request = '') {
+  function inspect(offset = 0, request = ''): OperationObservation {
     pending.clear();
     bindings.clear();
     covered.clear();
@@ -158,6 +174,7 @@ export function operationSession(
         if (
           !next ||
           next.provider !== provider ||
+          next.view.purpose !== view.purpose ||
           next.view.revision !== view.revision
         )
           throw changed();
@@ -225,6 +242,7 @@ export function operationSession(
     });
     return {
       title: view.title,
+      ...(view.purpose ? { purpose: view.purpose } : {}),
       surface: view.dialog ? '弹窗' : '当前页面',
       summary:
         view.summary && view.summary.length > 3200
