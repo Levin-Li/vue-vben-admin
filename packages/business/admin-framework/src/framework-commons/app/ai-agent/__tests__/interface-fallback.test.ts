@@ -168,3 +168,73 @@ it('弹窗中只读取可见复选项文本和状态，不读取原始值', () =
   expect(after.choices).toEqual([{ label: '查看订单', checked: true }]);
   expect(JSON.stringify(after)).not.toContain('hidden-id');
 });
+
+it('只读取前台详情中的可见状态或版本，不带其它原始内容', () => {
+  const { ui, button, hit } = setup();
+  button.parentElement!.innerHTML =
+    '<div role="dialog"><dl><dt>流程状态</dt><dd>待审核</dd><dt>密码状态</dt><dd>保密</dd><dt>其他</dt><dd>未授权</dd></dl></div>';
+  const dd = document.querySelector('dd')!;
+  hit.mockReturnValue(dd);
+  expect(ui.inspect().messages).toEqual(['流程状态：待审核']);
+});
+
+it('日期时间按浏览器规范化零秒，无效输入不清空已有日期', async () => {
+  const { ui, button, hit } = setup();
+  button.outerHTML = '<input aria-label="日期时间" type="datetime-local">';
+  const input = document.querySelector(
+    'input[type=datetime-local]',
+  ) as HTMLInputElement;
+  hit.mockReturnValue(input);
+  const event = vi.fn();
+  input.addEventListener('change', event);
+  await ui.act(String(ui.inspect().controls[0]!.id), '2026-12-24T15:25:00');
+  expect(input.value).toMatch(/^2026-12-24T15:25(:00)?$/);
+  const previous = input.value;
+  await expect(
+    ui.act(String(ui.inspect().controls[0]!.id), 'invalid'),
+  ).rejects.toThrow();
+  expect(input.value).toBe(previous);
+  expect(event).toHaveBeenCalledOnce();
+});
+
+it('可见局部错误独立于普通消息和控件计数，消失后清除', () => {
+  const { ui, button, hit } = setup();
+  button.outerHTML = '<div role="alert">组件加载失败</div>';
+  const alert = document.querySelector('[role=alert]')!;
+  hit.mockReturnValue(alert);
+  expect(ui.inspect().errors).toEqual(['组件加载失败']);
+  alert.remove();
+  expect(ui.inspect().errors).toEqual([]);
+});
+
+it('普通空结果、行数与报错分开，不读取邻近的任意明细', () => {
+  const { ui, button, hit } = setup();
+  button.parentElement!.innerHTML =
+    '<div>暂无数据</div><div>23 ms · 1 行</div><div>敏感明细</div>';
+  const nodes = [...document.querySelectorAll('main div')];
+  nodes.forEach((node, i) =>
+    vi
+      .spyOn(node, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(0, i * 10, 10, 10)),
+  );
+  hit.mockImplementation((_x, y) => nodes[Math.floor(y / 10)]!);
+  expect(ui.inspect().messages).toEqual(['暂无数据', '23 ms · 1 行']);
+  expect(ui.inspect().errors).toEqual([]);
+});
+
+it('按同一分区的标题绑定行数，不用画布像素多少判断空数据', () => {
+  const { ui, button, hit } = setup();
+  button.parentElement!.innerHTML =
+    '<section><h3>趋势</h3><div>18 ms · 1 行</div></section><section><h3>来源</h3><div>8 ms · 0 行</div></section>';
+  const nodes = [...document.querySelectorAll('main section div')];
+  nodes.forEach((node, i) =>
+    vi
+      .spyOn(node, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(0, i * 10, 10, 10)),
+  );
+  hit.mockImplementation((_x, y) => nodes[Math.floor(y / 10)] ?? document.body);
+  expect(ui.inspect().sections).toEqual([
+    { title: '趋势', rows: 1, state: '有数据' },
+    { title: '来源', rows: 0, state: '暂无数据' },
+  ]);
+});

@@ -11,6 +11,7 @@ export interface PageOperation {
   kind?: '输入' | '选择';
   options?: string[];
   display?: string;
+  format?: string;
   run: (value?: string, check?: () => void) => unknown;
 }
 export interface OperationSurface {
@@ -151,6 +152,7 @@ export function operationSession(
           found.confirm !== reason ||
           found.element !== action.element ||
           JSON.stringify(found.options) !== JSON.stringify(action.options) ||
+          found.format !== action.format ||
           found.display !== action.display
         )
           throw changed();
@@ -195,6 +197,7 @@ export function operationSession(
         kind: action.kind ?? '按钮',
         options: action.options,
         display: action.display,
+        format: action.format,
         label: label.slice(0, 100),
         target: target?.slice(0, 140),
         confirmation: !readOnly || !!reason,

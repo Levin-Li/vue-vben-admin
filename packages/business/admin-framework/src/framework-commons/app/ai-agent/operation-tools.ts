@@ -4,11 +4,12 @@ import { z } from 'zod';
 import { operationSession } from '../../shared/page-operations';
 import type { Navigation } from './page';
 import { exclusive, taskJournal, watchDecision } from './action-task';
-import { directory, openSidebar, pageLoading } from './page';
+import { canOperateCurrent, directory, openSidebar, pageLoading } from './page';
 import { AgentPlanError } from './skills';
 
 interface Context {
   generation?: () => number;
+  onErrors?: (items: string[]) => void;
   queueImage?: (image: string, verify: () => Promise<void>) => void;
   navigate: () => Navigation | undefined;
   signal: () => AbortSignal | undefined;
@@ -81,8 +82,7 @@ export function operationTools(ctx: Context) {
   const scope = ctx.navigate()?.scope?.();
   function authorized() {
     const nav = ctx.navigate();
-    if (nav && scope === nav.scope?.() && directory(nav, true).has(nav.path))
-      return nav;
+    if (nav && scope === nav.scope?.() && canOperateCurrent(nav)) return nav;
   }
   const session = operationSession(
     () => (valid && !ctx.signal()?.aborted ? authorized() : undefined),
@@ -235,8 +235,23 @@ export function operationTools(ctx: Context) {
     lastView = nav.viewKey;
     const page = session.inspect(offset);
     const dom = ui.inspect(offset);
+    ctx.onErrors?.(dom.errors);
     const items: Item[] = [...page.actions];
-    const extras = dom.controls as Item[];
+    // 展开的候选项属于原选择器，单独点击会因确认框抢焦点导致候选关闭。
+    const activeSelect = items.find(
+      (item) =>
+        item.kind === '选择' &&
+        Array.isArray(item.options) &&
+        session.binding(item.id)?.element?.getAttribute('aria-expanded') ===
+          'true',
+    );
+    const extras = (dom.controls as Item[]).filter(
+      (item) => !activeSelect || item.kind === '滚动',
+    );
+    if (activeSelect && activeSelect.options instanceof Array) {
+      activeSelect.instruction =
+        '用这个选择框的 id 传完整选项名称。列表经过虚拟化，可直接传目标名称搜索。';
+    }
     const counts = new Map<string, number>();
     for (const item of extras)
       counts.set(identity(item), (counts.get(identity(item)) ?? 0) + 1);
@@ -256,6 +271,8 @@ export function operationTools(ctx: Context) {
       actions: current,
       actionCount: current.length,
       messages: dom.messages,
+      sections: dom.sections.length ? dom.sections : undefined,
+      errors: dom.errors.length ? dom.errors : undefined,
       visibleChoices: dom.choices.length ? dom.choices : undefined,
       visibleFieldLabels: dom.fields.length ? dom.fields : undefined,
       next:
@@ -276,6 +293,8 @@ export function operationTools(ctx: Context) {
       return {
         revision,
         unchanged: true,
+        sections: data.sections,
+        errors: data.errors,
         ids: current.map((a) => a.id),
         pending: data.pending,
       };
@@ -286,10 +305,15 @@ export function operationTools(ctx: Context) {
     if (lastView !== nav.viewKey || journal.pending())
       fail('页面已改变或存在未核实操作，请先 verify');
     current = [];
+    // 有些模型会把按钮原文也填入 value。只能在引用已定位且文案完全一致时按空值处理。
+    if ((item.kind === '按钮' || item.kind === '点击') && value === item.label)
+      value = '';
     signature = JSON.stringify([nav.viewKey, nav.path, identity(item), value]);
+    if (item.confirmation) journal.check(signature);
     const before = previous;
     const ref = references.get(item.id) ?? fail('目标已过期');
-    if (item.kind === '按钮' && value) fail('点击无需参数');
+    if (item.kind === '按钮' && value)
+      fail('按钮只能传空字符串，请重新观察后按最新 id 点击');
     const argument =
       item.kind === '拖拽'
         ? (references.get(value) ?? fail('目标已过期'))
@@ -297,6 +321,12 @@ export function operationTools(ctx: Context) {
     const result = ref.startsWith('ui')
       ? await (await observer()).act(ref, argument)
       : await session.execute(ref, item.kind === '按钮' ? undefined : value);
+    if (
+      result.includes('未确认') &&
+      !item.confirmation &&
+      ['输入', '选择'].includes(item.kind)
+    )
+      fail('未能读回字段，请重新观察当前候选项或校验提示。不要重复提交。');
     if (/取消|未确认|未执行/.test(result)) {
       if (valid && !result.includes('取消')) ctx.stop(result);
       fail(result);
@@ -394,14 +424,14 @@ export function operationTools(ctx: Context) {
     tool({
       name: 'observe',
       description:
-        '观察前台内容、记录、可用操作、选项与图形。offset 从 0 开始，按 next 续查。仅最新 id 有效。',
+        '观察前台内容、记录、可用操作、选项与图形。coloredPixels 是缩放图中彩色像素数量，仅作绘制证据，点状图可能没有独立形状编号。空结果不同于错误。offset 从 0 开始，按 next 续查。仅最新 id 有效。',
       parameters: z.object({ offset: z.number().int().nonnegative() }),
       execute: ({ offset }) => guarded('观察页面', () => snapshot(offset)),
     }),
     tool({
       name: 'act',
       description:
-        '按最新 id 执行。点击传空串，填写或选择传文字，滚动传上或下，拖拽传目标 id。图片仅明确需要时传分享。等待本人确认。',
+        '按最新 id 执行。点击传空串，填写或选择传完整可见文字，组合选择框优先直接传目标完整名称，已知名称时不必展开滚动，展开后仍用选择框编号；滚动传上或下，拖拽传目标 id。图片仅明确需要时传分享。等待本人确认。',
       parameters: step,
       execute: ({ id, value }) =>
         guarded('操作页面', () => perform(locate(id), value)),

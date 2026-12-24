@@ -7,9 +7,9 @@ export function inspectButtons(source, filename = 'view.vue') {
   const controls = [],
     invalid = [],
     unsupported = [];
-  function walk(node) {
+  function walk(node, parent) {
     if (node.type !== 1) {
-      for (const child of node.children ?? []) walk(child);
+      for (const child of node.children ?? []) walk(child, node);
       return;
     }
     const prop = (n, arg) =>
@@ -45,7 +45,12 @@ export function inspectButtons(source, filename = 'view.vue') {
       'ACheckbox',
       'a-checkbox',
     ];
-    const field = interactive.includes(node.tag) && !!prop('model');
+    const controlledSelect =
+      ['Select', 'ASelect', 'a-select'].includes(node.tag) &&
+      prop('bind', 'value') &&
+      prop('on', 'change');
+    const field =
+      interactive.includes(node.tag) && !!(prop('model') || controlledSelect);
     const forbidden = node.props.some(
       (p) =>
         p.type === 6 &&
@@ -60,7 +65,13 @@ export function inspectButtons(source, filename = 'view.vue') {
         : /^[a-zA-Z_$][\w$]*\s*=\s*(true|false|item)$/.test(handler)
           ? 'local'
           : 'button';
+      const hint =
+        parent && ['Tooltip', 'ATooltip', 'a-tooltip'].includes(parent.tag)
+          ? parent.props.find((p) => p.type === 6 && p.name === 'title')?.value
+              ?.content
+          : undefined;
       controls.push({
+        hint,
         line: node.loc.start.line,
         offset: node.loc.start.offset + 1 + node.tag.length,
         mode,
@@ -71,18 +82,27 @@ export function inspectButtons(source, filename = 'view.vue') {
       !['Modal', 'Tabs', 'Drawer', 'Input.Password'].includes(node.tag)
     )
       unsupported.push({ line: node.loc.start.line, tag: node.tag });
-    for (const child of node.children ?? []) walk(child);
+    for (const child of node.children ?? []) walk(child, node);
   }
   if (descriptor.template?.ast) walk(descriptor.template.ast);
   return { descriptor, controls, invalid, unsupported };
 }
 export function connectButtons(source, filename) {
   const { controls } = inspectButtons(source, filename);
-  for (const { offset, mode } of controls.reverse()) {
+  for (const { offset, mode, hint } of controls.reverse()) {
     source =
       source.slice(0, offset) +
       ' v-business-action:' +
       mode +
+      (hint && hint.length <= 100
+        ? '="' +
+          JSON.stringify(hint)
+            .replaceAll('&', '&amp;')
+            .replaceAll('"', '&quot;')
+            .replaceAll('<', '&lt;')
+            .replaceAll('>', '&gt;') +
+          '"'
+        : '') +
       source.slice(offset);
   }
   return source;
@@ -95,7 +115,7 @@ export function businessActions(include) {
       if (
         !id.endsWith('.vue') ||
         !include(id) ||
-        !/@click|v-on:click|v-model/.test(source)
+        !/@click|v-on:click|v-model|@change|v-on:change/.test(source)
       )
         return;
       const code = connectButtons(source, id);

@@ -48,7 +48,11 @@ export interface Navigation {
   captureSessionGuard?: () => () => Promise<void>;
   viewKey?: string;
   resolveView?: (path: string) => { path: string; title: string } | undefined;
-  resolve?: (path: string) => { path: string; title: string } | undefined;
+  resolve?: (
+    path: string,
+  ) =>
+    | { path: string; title: string; resource?: string; hidden?: boolean }
+    | undefined;
 }
 const pages = shallowReactive(new Map<string, Page[]>());
 export function registerPage(path: string, _base: string, page: Page) {
@@ -63,6 +67,18 @@ function current(path: string) {
   const active = pages.get(path)?.filter((p) => p.active());
   return active?.length === 1 ? active[0] : undefined;
 }
+// 从有权列表打开的隐藏工作页沿用同一资源。它不成为可直接导航的菜单。
+export function canOperateCurrent(nav: Navigation) {
+  const entries = directory(nav, true);
+  if (entries.has(nav.path)) return true;
+  const view = nav.resolve?.(nav.path);
+  if (!view?.hidden || view.path !== nav.path || !view.resource) return false;
+  return [...entries.keys()].some((path) => {
+    const parent = nav.resolve?.(path);
+    return !!parent && !parent.hidden && parent.resource === view.resource;
+  });
+}
+
 export function directory(
   nav: Navigation,
   includeViews = false,

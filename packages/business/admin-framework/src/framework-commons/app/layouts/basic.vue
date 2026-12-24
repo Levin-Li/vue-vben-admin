@@ -205,7 +205,7 @@ function resolveAssistantRoute(path: string) {
   const route = router.resolve(path);
   if (!route.meta.crudResource || !route.matched.length) return;
   const record = route.matched.at(-1)!;
-  return { path: record.aliasOf?.path || route.path, title: String(route.meta.title || '') };
+  return { path: record.aliasOf?.path || route.path, title: String(route.meta.title || ''), resource:String(route.meta.crudResource),hidden:route.meta.hideInMenu===true };
 }
 const loadAssistantPanel = () => import('../ai-agent/agent-panel.vue');
 const { activated, openAssistant } = useAssistantPreload(

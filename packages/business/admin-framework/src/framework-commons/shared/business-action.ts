@@ -1,3 +1,4 @@
+import { browserValue } from './control-value';
 import type { ObjectDirective } from 'vue';
 import {
   registerOperationSurface,
@@ -10,6 +11,7 @@ type State = {
   id: number;
   mode: string;
   version: unknown;
+  hint?: string;
 };
 const sensitive =
   /Bearer |sk-[a-z0-9]|[A-Za-z\d_-]{32}|\d{11}|[<>@]|密码|口令|验证码|证件|令牌|密钥|手机|邮箱|身份证|银行卡|password|passcode|token|credential|secret|private.?key|api.?key|authorization|captcha|cookie|pinCode|otp|session/i;
@@ -77,6 +79,10 @@ export function createBusinessAction(
       path,
       version,
       mode,
+      hint:
+        typeof binding.value === 'string' && !sensitive.test(binding.value)
+          ? text(binding.value)
+          : undefined,
       id: unchanged ? prev.id : ++serial,
     });
   };
@@ -129,6 +135,9 @@ function field(el: HTMLElement, state: State): PageOperation | undefined {
       },
     };
   }
+  const selector =
+    el.closest<HTMLElement>('.ant-select') ||
+    el.querySelector<HTMLElement>('.ant-select');
   const input = el.matches('input,textarea,select')
     ? el
     : el.querySelector('input,textarea,select');
@@ -138,12 +147,14 @@ function field(el: HTMLElement, state: State): PageOperation | undefined {
       input instanceof HTMLTextAreaElement ||
       input instanceof HTMLSelectElement
     ) ||
-    !eligible(input)
+    !eligible(selector ?? input) ||
+    input.matches(':disabled,[aria-disabled=true]')
   )
     return;
   const title = text(
     el.getAttribute('aria-label') ||
       input.getAttribute('aria-label') ||
+      el.closest('label')?.firstChild?.textContent?.trim() ||
       input.labels?.[0]?.innerText ||
       el.closest('.ant-form-item')?.querySelector('label')?.textContent ||
       input.getAttribute('placeholder'),
@@ -153,7 +164,7 @@ function field(el: HTMLElement, state: State): PageOperation | undefined {
     sensitive.test([title, input.name, input.id, input.autocomplete].join(' '))
   )
     return;
-  const selector = el.closest('.ant-select') || el.querySelector('.ant-select');
+
   if (
     !selector &&
     ((!(input instanceof HTMLSelectElement) && input.readOnly) ||
@@ -170,33 +181,79 @@ function field(el: HTMLElement, state: State): PageOperation | undefined {
       ].includes(input.type))
   )
     return;
-  const options = selector
-    ? [...selector.querySelectorAll('.ant-select-selection-item')].map((i) =>
-        text(i.textContent),
-      )
+  const selection = () =>
+    selector
+      ? [...selector.querySelectorAll('.ant-select-selection-item')]
+          .map((i) => text(i.getAttribute('title') || i.textContent))
+          .filter(Boolean)
+      : [];
+  const listId =
+    input.getAttribute('aria-controls') || input.getAttribute('aria-owns');
+  const openList =
+    selector && input.getAttribute('aria-expanded') === 'true' && listId
+      ? document
+          .getElementById(listId)
+          ?.closest<HTMLElement>('.ant-select-dropdown')
+      : null;
+  const options =
+    openList && eligible(openList)
+      ? [
+          ...openList.querySelectorAll<HTMLElement>(
+            '.ant-select-item-option:not(.ant-select-item-option-disabled)',
+          ),
+        ]
+          .filter(eligible)
+          .map((i) => text(i.textContent))
+          .filter((v) => v && !sensitive.test(v))
+      : input instanceof HTMLSelectElement
+        ? [...input.options]
+            .filter(
+              (i) =>
+                !i.matches(':disabled') &&
+                !i.hidden &&
+                !sensitive.test(i.label),
+            )
+            .map((i) => i.label)
+        : undefined;
+  const display = selector
+    ? selection().join('、')
     : input instanceof HTMLSelectElement
-      ? [...input.options].filter((i) => !i.disabled).map((i) => i.label)
-      : undefined;
+      ? (input.selectedOptions[0]?.label ?? '')
+      : input.value;
   return {
     element: input,
     key: 'field:' + state.id,
     label: title,
+    format:
+      input.type === 'datetime-local'
+        ? 'YYYY-MM-DDTHH:mm[:ss]'
+        : input.type === 'date'
+          ? 'YYYY-MM-DD'
+          : input instanceof HTMLInputElement &&
+              /^YYYY-MM-DD[THms:\- ]*$/.test(input.placeholder)
+            ? input.placeholder
+            : undefined,
     readOnly: true,
-    display: !sensitive.test(input.value) ? text(input.value) : undefined,
+    display: !sensitive.test(display) ? text(display) : undefined,
     kind: selector || options ? '选择' : '输入',
     options: options?.slice(0, 30),
     run: async (value = '', check) => {
       if (
-        !eligible(input) ||
+        !eligible(selector ?? input) ||
+        input.matches(':disabled,[aria-disabled=true]') ||
         registry.get(el)?.id !== state.id ||
         value.length > 500 ||
         sensitive.test(value)
       )
         return false;
       if (selector) {
-        (selector.querySelector('.ant-select-selector') ?? input).dispatchEvent(
-          new MouseEvent('mousedown', { bubbles: true }),
-        );
+        if (value && selection().includes(value)) return true;
+        if (input instanceof HTMLInputElement)
+          input.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+        if (input.getAttribute('aria-expanded') !== 'true')
+          (
+            selector.querySelector('.ant-select-selector') ?? input
+          ).dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
         for (let n = 0; n < 25; n++) {
           const list =
             input.getAttribute('aria-controls') ||
@@ -205,6 +262,18 @@ function field(el: HTMLElement, state: State): PageOperation | undefined {
             list &&
             document.getElementById(list)?.closest('.ant-select-dropdown');
           if (popup) {
+            if (!value) return true;
+            if (
+              n === 2 &&
+              input instanceof HTMLInputElement &&
+              !input.readOnly &&
+              selector.classList.contains('ant-select-show-search')
+            ) {
+              check?.();
+              input.value = value;
+              input.dispatchEvent(new Event('input', { bubbles: true }));
+              continue;
+            }
             const matches = [
               ...popup.querySelectorAll<HTMLElement>(
                 '.ant-select-item-option:not(.ant-select-item-option-disabled)',
@@ -214,15 +283,18 @@ function field(el: HTMLElement, state: State): PageOperation | undefined {
             );
             if (
               matches.length === 1 &&
-              eligible(input) &&
+              eligible(selector) &&
+              !input.matches(':disabled,[aria-disabled=true]') &&
               registry.get(el)?.id === state.id
             ) {
               check?.();
               matches[0]!.click();
-              await Promise.resolve();
-              return [
-                ...selector.querySelectorAll('.ant-select-selection-item'),
-              ].some((i) => text(i.textContent) === value);
+              for (let i = 0; i < 20; i++) {
+                await new Promise((resolve) => setTimeout(resolve, 35));
+                check?.();
+                if (selection().includes(value)) return true;
+              }
+              return false;
             }
           }
           await new Promise((resolve) => setTimeout(resolve, 40));
@@ -238,6 +310,9 @@ function field(el: HTMLElement, state: State): PageOperation | undefined {
       } else {
         if (input.maxLength >= 0 && value.length > input.maxLength)
           return false;
+        const normalized = browserValue(input, value);
+        if (normalized === undefined) return false;
+        value = normalized;
         input.focus();
         input.value = value;
         if (input.value !== value) return false;
@@ -251,6 +326,25 @@ function field(el: HTMLElement, state: State): PageOperation | undefined {
         : input.value === value;
     },
   };
+}
+// 同一行的普通标题只能用于区分重名操作，不对外暴露组件变量、隐藏节点或输入值。
+function rowCaption(el: HTMLElement) {
+  const parent = el.parentElement;
+  if (!parent) return;
+  const title = parent.firstElementChild;
+  if (
+    !(title instanceof HTMLElement) ||
+    title === el ||
+    !title.matches('span,strong,label,h3,h4,h5,legend') ||
+    title.querySelector(
+      'input,textarea,select,button,[hidden],[aria-hidden=true]',
+    ) ||
+    !eligible(title)
+  )
+    return;
+  const label = text(title.innerText || title.textContent);
+  if (!label || sensitive.test(label)) return;
+  return label;
 }
 function dialogFor(el: HTMLElement) {
   return el.closest('[role="dialog"],.ant-modal,.ant-drawer-content');
@@ -306,7 +400,7 @@ export function registerBusinessButtons(current: () => string) {
       if (dialogFor(el) !== top && !!(top || dialogFor(el))) continue;
       if (state.mode === 'field') {
         const item = field(el, state);
-        if (item) actions.push(item);
+        if (item) actions.push({ ...item, target: rowCaption(el) });
         continue;
       }
       if (el instanceof HTMLButtonElement && el.type === 'submit' && el.form)
@@ -319,8 +413,10 @@ export function registerBusinessButtons(current: () => string) {
       const target = text(
         row
           ? '第' + (row.rowIndex + 1) + '行'
-          : top?.querySelector('.ant-modal-title,.ant-drawer-title')
-              ?.textContent,
+          : rowCaption(el) ||
+              state.hint ||
+              top?.querySelector('.ant-modal-title,.ant-drawer-title')
+                ?.textContent,
       );
       actions.push({
         element: el,
@@ -339,6 +435,15 @@ export function registerBusinessButtons(current: () => string) {
         },
       });
     }
+    // 先呈现选择器和表单，再列举大量重复项，保留原顺序以便分页。
+    if (top) {
+      const frequency = new Map<string, number>();
+      for (const item of actions)
+        frequency.set(item.label, (frequency.get(item.label) ?? 0) + 1);
+      const rank = (item: PageOperation) =>
+        item.kind ? 0 : (frequency.get(item.label) ?? 0) > 1 ? 2 : 1;
+      actions.sort((a, b) => rank(a) - rank(b));
+    }
     const root = top ?? document.querySelector('main');
     if (!actions.length && !root) return;
     const title =
@@ -353,7 +458,8 @@ export function registerBusinessButtons(current: () => string) {
       .filter(eligible)
       .map(notice)
       .filter(Boolean);
-    const rows = root?.querySelectorAll('tbody tr.ant-table-row').length;
+    const table = root?.querySelector('.ant-table');
+    const rows = table?.querySelectorAll('tbody tr.ant-table-row').length;
     const progress = root?.querySelector(
       '.ant-spin-spinning,.ant-btn-loading,[aria-busy="true"]',
     );
