@@ -375,7 +375,7 @@ html[data-galaxy='galaxy-glass']
 
 @supports (backdrop-filter: blur(1px)) {
   html[data-galaxy='galaxy-glass'] .ant-modal-mask {
-    backdrop-filter: blur(5px);
+    backdrop-filter: blur(0.3125rem);
   }
 }
 

@@ -28,6 +28,12 @@ const publicConverter = postcss([
   }),
 ]);
 const baseline = postcss([designRem()]);
+// 两份主题保留阴影原值。按仓库相对路径和声明筛选，普通布局尺寸仍参与检查。
+const themeDir = 'packages/@core/foundation/src/vendor/design/css';
+const preservedShadows = new Map([
+  [`${themeDir}/galaxy.css`, new Set(['--galaxy-glow', '--galaxy-shadow', '--galaxy-inset', 'box-shadow'])],
+  [`${themeDir}/jade.css`, new Set(['--jade-shadow', 'box-shadow'])],
+]);
 // Tailwind arbitrary values encode spaces as underscores, including grid tracks.
 const units = /(?:\d*\.?\d+|\})px(?:\b|(?=_[^\s\[\]]*\]))/g;
 
@@ -58,7 +64,9 @@ export async function migrateSource(source, file) {
     const actual = declarations(root);
     assert.equal(actual.length, proposed.length, file);
     assert.equal(actual.length, expected.length, file);
+    const preserved = preservedShadows.get(file);
     for (const [i, decl] of actual.entries()) {
+      if (preserved?.has(decl.prop)) continue;
       if (decl.prop.startsWith('$') || /\$|#\{/.test(decl.value)) continue;
       // postcss-pxtorem skips var() fallbacks. Use the existing token parser there.
       const next = decl.value.includes('var(')

@@ -441,7 +441,7 @@ html.dark[data-jade] .tabs-chrome__item.is-active .tab-item-main {
   }
 }
 
-@media (max-width: 768px), (max-height: 620px) {
+@media (max-width: 48rem), (max-height: 38.75rem) {
   html[data-jade] .galaxy-layout .vben-crud-page:has(> .jade-page-title) {
     gap: 0.5rem;
     padding: 0.5rem;

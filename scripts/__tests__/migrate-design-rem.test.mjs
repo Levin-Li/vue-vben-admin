@@ -70,3 +70,19 @@ it('阻止组件与配置回退到固定设计尺寸，保留列宽和外部值'
   ].join('\n');
   expect(fixedDesignSizes(input)).toEqual([1, 2, 3, 4]);
 });
+
+it('仅保留指定主题的阴影，继续检查同一规则内的普通尺寸和其他文件', async () => {
+  const dir = 'packages/@core/foundation/src/vendor/design/css';
+  for (const [theme, prop] of [
+    ['galaxy', '--galaxy-glow'],
+    ['jade', '--jade-shadow'],
+    ['jade', 'box-shadow'],
+  ]) {
+    const source = `.card{${prop}:inset 0 -3px 4px var(--color);border:1px solid;outline-offset:-1px;padding:8px;backdrop-filter:blur(5px)}`;
+    const expected = source.replace('8px', '0.5rem').replace('5px', '0.3125rem');
+    expect(await migrateSource(source, `${dir}/${theme}.css`)).toBe(expected);
+    expect(await migrateSource(source, `other/${theme}.css`)).toBe(
+      expected.replace('-3px 4px', '-0.1875rem 0.25rem'),
+    );
+  }
+});
