@@ -203,6 +203,7 @@ const defaultPreferences: Preferences = {
   theme: {
     layoutStandardVersion: 5,
     systemPreset: 'default',
+    surfaceGradients: {},
     systemSnapshots: {},
     animationEnabled: true,
     baseBackgroundColor: 'hsl(210 40% 96%)',

@@ -14,6 +14,25 @@ import {
 } from '../system-theme';
 
 describe('系统主题配置', () => {
+  it('渐变按系统主题隔离，恢复默认及载入旧偏好清空当前配置', () => {
+    const manager = new PreferenceManager();
+    const read = () => manager.getPreferences();
+    const gradient = { angle: 45, enabled: true, end: '#123456', start: '#ffffff', transparency: 20 };
+    const set = () => manager.updatePreferences({ theme: { surfaceGradients: { tableHover: gradient } } });
+    set();
+    manager.updatePreferences(buildSystemThemeUpdate(read(), defaultPreferences, 'cloud-blue')!);
+    expect(read().theme.surfaceGradients).toEqual({});
+    manager.updatePreferences(buildSystemThemeUpdate(read(), defaultPreferences, 'default')!);
+    expect(read().theme.surfaceGradients?.tableHover).toEqual(gradient);
+    manager.updatePreferences(buildSystemThemeResetUpdate(read(), defaultPreferences));
+    expect(read().theme.surfaceGradients).toEqual({});
+    set();
+    const legacy = structuredClone(defaultPreferences);
+    delete legacy.theme.surfaceGradients;
+    manager.updatePreferences(legacy);
+    expect(read().theme.surfaceGradients).toEqual({});
+  });
+
   it('仅经典预设使用经典式侧栏，其他主题默认卡片式', () => {
     const initial = structuredClone(defaultPreferences);
     initial.navigation.visualStyle = 'minimal';
@@ -36,7 +55,7 @@ describe('系统主题配置', () => {
         marginLeft: 6,
         radiusTopLeft: 6,
       });
-      expect(value.theme.contentBackgroundColorCustom).toBe(true);
+      expect(value.theme.contentBackgroundColorCustom).toBe(false);
       expect(value.theme.contentBackgroundColor).toBe('#ffffff');
       expect(value.header).toMatchObject({
         marginTop: 6,

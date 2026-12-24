@@ -9,6 +9,7 @@
 
 :where(.vben-crud-page, .vben-crud-layout)
   .vben-crud-section:has(.vben-crud-table) {
+  border-width: 0;
   padding-bottom: 0.5rem;
 }
 

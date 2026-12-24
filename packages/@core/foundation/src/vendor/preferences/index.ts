@@ -15,6 +15,7 @@ export const preferences: Preferences = getPreferences();
 export { preferencesManager };
 
 export * from './background-color';
+export * from './surface-gradients';
 export * from './constants';
 export * from './sidebar-display-style';
 export * from './system-theme';

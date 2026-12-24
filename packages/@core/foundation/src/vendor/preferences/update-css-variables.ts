@@ -1,3 +1,4 @@
+import { applySurfaceGradients } from './surface-gradients';
 import type { Preferences } from './types';
 
 import {
@@ -60,6 +61,8 @@ function updateCSSVariables(preferences: Preferences) {
     const dark = isDarkTheme(mode);
     root.classList.toggle('dark', dark);
   }
+
+  applySurfaceGradients(root, root.classList.contains('dark') ? undefined : theme.surfaceGradients);
 
   // html 设置 data-theme=[builtinType]
   if (Reflect.has(theme, 'builtinType')) {

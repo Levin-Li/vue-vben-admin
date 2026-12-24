@@ -286,7 +286,6 @@ const sidebarOffsetTop = computed(() => {
 });
 
 const doubleColumn = computed(() => isSidebarMixedNav.value || isHeaderMixedNav.value);
-const transparentContent = computed(() => isMixedNav.value || doubleColumn.value);
 
 /**
  * 遮罩可见性
@@ -696,7 +695,7 @@ const idMainContent = ELEMENT_ID_MAIN_CONTENT;
         :id="idMainContent"
         :content-compact="contentCompact"
         :content-compact-width="contentCompactWidth"
-        :background-color="transparentContent ? 'transparent' : contentBackgroundColor"
+        :background-color="contentBackgroundColor"
         :offset-top="contentOffsetTop"
         :padding="contentPadding"
         :margin-bottom="contentMarginBottom"

@@ -171,7 +171,7 @@ export function createSystemThemePreset(
     snapshot.theme = {
       ...snapshot.theme,
       contentBackgroundColor: '#ffffff',
-      contentBackgroundColorCustom: true,
+      contentBackgroundColorCustom: false,
       contentBackgroundTransparency: 0,
     };
   }

@@ -419,6 +419,7 @@ interface ThemePreferences {
   /** 墨韵青配置升级标识。 */
   jadeVersion?: 1;
   systemPreset: SystemThemePreset;
+  surfaceGradients?: import('./surface-gradients').SurfaceGradients;
   systemSnapshots?: Partial<Record<SystemThemePreset, SystemThemeSnapshot>>;
   /** 是否开启动效 */
   animationEnabled: boolean;

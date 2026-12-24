@@ -1,0 +1,93 @@
+/* 只在用户启用时叠加背景图，关闭后自动恢复主题和纯色设置。 */
+html[data-surface-gradients~='baseBackground'] .galaxy-layout {
+  background-image: var(--surface-baseBackground) !important;
+}
+
+html[data-surface-gradients~='baseBackground'] .galaxy-layout ._scroll__fixed_ {
+  background-color: transparent !important;
+}
+
+html[data-surface-gradients~='contentBackground'] main[data-vben-layout] {
+  background-image: var(--surface-contentBackground) !important;
+}
+
+html[data-surface-gradients~='tabbarBackground'] .galaxy-layout .layout-tabbar {
+  background-image: var(--surface-tabbarBackground) !important;
+}
+
+html[data-surface-gradients~='footerBackground']
+  .galaxy-layout
+  footer.bottom-0 {
+  background-image: var(--surface-footerBackground) !important;
+}
+
+html[data-surface-gradients~='sidebar']
+  .galaxy-layout
+  :is(aside.layout-sidebar, .layout-sidebar-extra) {
+  background-image: var(--surface-sidebar) !important;
+}
+
+html[data-surface-gradients~='sidebar']
+  .galaxy-layout
+  .layout-sidebar-scrollbar {
+  background-color: transparent !important;
+}
+
+html[data-surface-gradients~='menuBackground']
+  .galaxy-layout
+  .layout-sidebar-scrollbar {
+  background-image: var(--surface-menuBackground) !important;
+}
+
+html:is(
+    [data-surface-gradients~='sidebar'],
+    [data-surface-gradients~='menuBackground']
+  )
+  .galaxy-layout
+  :is(.layout-sidebar, .layout-sidebar-extra)
+  :is(.vben-menu, .vben-sub-menu) {
+  background-color: transparent !important;
+}
+
+html[data-surface-gradients~='menuHover']
+  .galaxy-layout
+  :is(.layout-sidebar, .layout-sidebar-extra)
+  :is(.vben-menu-item, .vben-sub-menu-content, .local-favorites__item):not(
+    .is-active
+  ):hover {
+  background-image: var(--surface-menuHover) !important;
+}
+
+html[data-surface-gradients~='header'] .galaxy-layout header.bg-header {
+  background-image: var(--surface-header) !important;
+}
+
+html[data-surface-gradients~='headerMenuBackground']
+  .galaxy-layout
+  header.bg-header
+  .vben-menu {
+  background-image: var(--surface-headerMenuBackground) !important;
+}
+
+html[data-surface-gradients~='headerMenuTheme']
+  .galaxy-layout
+  header.bg-header
+  :is(.vben-menu-item, .vben-sub-menu-content, .vben-motion-button):is(
+    .is-active,
+    :hover,
+    [aria-pressed='true']
+  ) {
+  background-image: var(--surface-headerMenuTheme) !important;
+}
+
+/* 固定列和普通单元格共用同一个渐变坐标系，选中行保留选中反馈。 */
+html[data-surface-gradients~='tableHover']
+  .ant-table-tbody
+  > tr.ant-table-row:not(.ant-table-row-selected, .agent-selected-row):hover
+  > td,
+html[data-surface-gradients~='tableHover']
+  .vxe-body--row.row--hover:not(.row--checked)
+  > td {
+  background-image: var(--surface-tableHover) !important;
+  background-attachment: fixed !important;
+}

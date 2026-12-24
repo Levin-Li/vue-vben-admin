@@ -162,6 +162,12 @@ class PreferenceManager {
         JSON.stringify(updates.sidebar.styleSnapshots),
       );
     }
+    // 完整偏好及主题快照的渐变配置不能继承上一个主题的键。
+    if (completePreferences || updates.theme?.systemSnapshots !== undefined) {
+      mergedState.theme.surfaceGradients = JSON.parse(
+        JSON.stringify(updates.theme?.surfaceGradients ?? {}),
+      );
+    }
     if (updates.theme?.systemSnapshots !== undefined) {
       mergedState.theme.systemSnapshots = JSON.parse(
         JSON.stringify(updates.theme.systemSnapshots),

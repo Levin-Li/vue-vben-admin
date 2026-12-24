@@ -18,6 +18,7 @@ import { TinyColor } from '@vben/runtime/utils';
 import SwitchItem from '../switch-item.vue';
 import NumberFieldItem from '../number-field-item.vue';
 import NavigationVisualStyle from './navigation-visual-style.vue';
+import SurfaceGradient from './surface-gradient.vue';
 import SystemTheme from './system-theme.vue';
 
 type ThemeColorTarget =
@@ -410,172 +411,186 @@ function openColorSettings(target: 'header' | 'sidebar' | ThemeColorTarget) {
       @open-color-settings="openColorSettings"
     />
 
-    <SwitchItem
-      v-model="lightBaseBackground"
-      :disabled="isDark"
-      shortcut-class="semi-dark-shortcut"
-    >
-      {{ $t('preferences.theme.baseBackgroundColor') }}
-      <template #before-switch>
-        <span class="semi-dark-color-name">
-          {{ $t('preferences.theme.builtin.custom') }}
-        </span>
-      </template>
-      <template #shortcut>
-        <button
-          :aria-label="$t('preferences.theme.baseBackgroundColor')"
-          :disabled="isDark || !themeBaseBackgroundColorCustom"
-          class="navigation-menu-color-preview"
-          type="button"
-          @click.stop="openColorSettings('baseBackground')"
-        >
-          <span :style="{ backgroundColor: themeBaseBackgroundColor }"></span>
-        </button>
-      </template>
-    </SwitchItem>
+    <SurfaceGradient target="baseBackground" :label="$t('preferences.theme.baseBackgroundColor')" :color="themeBaseBackgroundColor" :disabled="isDark">
+      <SwitchItem
+        v-model="lightBaseBackground"
+        :disabled="isDark"
+        shortcut-class="semi-dark-shortcut"
+      >
+        {{ $t('preferences.theme.baseBackgroundColor') }}
+        <template #before-switch>
+          <span class="semi-dark-color-name">
+            {{ $t('preferences.theme.builtin.custom') }}
+          </span>
+        </template>
+        <template #shortcut>
+          <button
+            :aria-label="$t('preferences.theme.baseBackgroundColor')"
+            :disabled="isDark || !themeBaseBackgroundColorCustom"
+            class="navigation-menu-color-preview"
+            type="button"
+            @click.stop="openColorSettings('baseBackground')"
+          >
+            <span :style="{ backgroundColor: themeBaseBackgroundColor }"></span>
+          </button>
+        </template>
+      </SwitchItem>
+    </SurfaceGradient>
 
-    <SwitchItem
-      v-model="lightContentBackground"
-      :disabled="isDark"
-      shortcut-class="semi-dark-shortcut"
-    >
-      {{ $t('preferences.theme.contentBackgroundColor') }}
-      <template #before-switch>
-        <span class="semi-dark-color-name">
-          {{ $t('preferences.theme.builtin.custom') }}
-        </span>
-      </template>
-      <template #shortcut>
-        <button
-          :aria-label="$t('preferences.theme.contentBackgroundColor')"
-          :disabled="isDark || !themeContentBackgroundColorCustom"
-          class="navigation-menu-color-preview"
-          type="button"
-          @click.stop="openColorSettings('contentBackground')"
-        >
-          <span
-            :style="{ backgroundColor: themeContentBackgroundColor }"
-          ></span>
-        </button>
-      </template>
-    </SwitchItem>
+    <SurfaceGradient target="contentBackground" :label="$t('preferences.theme.contentBackgroundColor')" :color="themeContentBackgroundColor" :disabled="isDark">
+      <SwitchItem
+        v-model="lightContentBackground"
+        :disabled="isDark"
+        shortcut-class="semi-dark-shortcut"
+      >
+        {{ $t('preferences.theme.contentBackgroundColor') }}
+        <template #before-switch>
+          <span class="semi-dark-color-name">
+            {{ $t('preferences.theme.builtin.custom') }}
+          </span>
+        </template>
+        <template #shortcut>
+          <button
+            :aria-label="$t('preferences.theme.contentBackgroundColor')"
+            :disabled="isDark || !themeContentBackgroundColorCustom"
+            class="navigation-menu-color-preview"
+            type="button"
+            @click.stop="openColorSettings('contentBackground')"
+          >
+            <span
+              :style="{ backgroundColor: themeContentBackgroundColor }"
+            ></span>
+          </button>
+        </template>
+      </SwitchItem>
+    </SurfaceGradient>
 
-    <SwitchItem
-      v-model="lightTabbarBackground"
-      :disabled="isDark"
-      shortcut-class="semi-dark-shortcut"
-    >
-      {{ $t('preferences.tabbar.backgroundColor') }}
-      <template #before-switch>
-        <span class="semi-dark-color-name">
-          {{ $t('preferences.theme.builtin.custom') }}
-        </span>
-      </template>
-      <template #shortcut>
-        <button
-          :aria-label="$t('preferences.tabbar.backgroundColor')"
-          :disabled="isDark || !tabbarBackgroundColorCustom"
-          class="navigation-menu-color-preview"
-          type="button"
-          @click.stop="openColorSettings('tabbarBackground')"
-        >
-          <span :style="{ backgroundColor: tabbarBackgroundColor }"></span>
-        </button>
-      </template>
-    </SwitchItem>
+    <SurfaceGradient target="tabbarBackground" :label="$t('preferences.tabbar.backgroundColor')" :color="tabbarBackgroundColor" :disabled="isDark">
+      <SwitchItem
+        v-model="lightTabbarBackground"
+        :disabled="isDark"
+        shortcut-class="semi-dark-shortcut"
+      >
+        {{ $t('preferences.tabbar.backgroundColor') }}
+        <template #before-switch>
+          <span class="semi-dark-color-name">
+            {{ $t('preferences.theme.builtin.custom') }}
+          </span>
+        </template>
+        <template #shortcut>
+          <button
+            :aria-label="$t('preferences.tabbar.backgroundColor')"
+            :disabled="isDark || !tabbarBackgroundColorCustom"
+            class="navigation-menu-color-preview"
+            type="button"
+            @click.stop="openColorSettings('tabbarBackground')"
+          >
+            <span :style="{ backgroundColor: tabbarBackgroundColor }"></span>
+          </button>
+        </template>
+      </SwitchItem>
+    </SurfaceGradient>
 
-    <SwitchItem
-      v-model="themeSemiDarkSidebar"
-      :disabled="
-        modelValue === 'dark' ||
-        layout === 'header-nav' ||
-        layout === 'full-content'
-      "
-      :tip="$t('preferences.theme.darkSidebarTip')"
-      class="mt-6"
-      shortcut-class="semi-dark-shortcut"
-    >
-      {{ $t('preferences.theme.darkSidebar') }}
-      <template #before-switch>
-        <span class="semi-dark-color-name">
-          {{ semiDarkSidebarColorName }}
-        </span>
-      </template>
-      <template #shortcut>
-        <button
-          :aria-label="$t('preferences.theme.darkSidebarColor')"
-          :disabled="!themeSemiDarkSidebar || modelValue === 'dark'"
-          class="semi-dark-color-button semi-dark-color-preview-button"
-          type="button"
-          @click.stop="openColorSettings('sidebar')"
-        >
-          <span
-            :style="{ backgroundColor: themeSemiDarkSidebarColor }"
-            class="semi-dark-color-preview"
-          ></span>
-        </button>
-      </template>
-    </SwitchItem>
+    <SurfaceGradient target="sidebar" :label="$t('preferences.theme.darkSidebar')" :color="themeSemiDarkSidebar ? themeSemiDarkSidebarColor : '#ffffff'" :disabled="isDark">
+      <SwitchItem
+        v-model="themeSemiDarkSidebar"
+        :disabled="
+          modelValue === 'dark' ||
+          layout === 'header-nav' ||
+          layout === 'full-content'
+        "
+        :tip="$t('preferences.theme.darkSidebarTip')"
+        class="mt-6"
+        shortcut-class="semi-dark-shortcut"
+      >
+        {{ $t('preferences.theme.darkSidebar') }}
+        <template #before-switch>
+          <span class="semi-dark-color-name">
+            {{ semiDarkSidebarColorName }}
+          </span>
+        </template>
+        <template #shortcut>
+          <button
+            :aria-label="$t('preferences.theme.darkSidebarColor')"
+            :disabled="!themeSemiDarkSidebar || modelValue === 'dark'"
+            class="semi-dark-color-button semi-dark-color-preview-button"
+            type="button"
+            @click.stop="openColorSettings('sidebar')"
+          >
+            <span
+              :style="{ backgroundColor: themeSemiDarkSidebarColor }"
+              class="semi-dark-color-preview"
+            ></span>
+          </button>
+        </template>
+      </SwitchItem>
+    </SurfaceGradient>
     <!-- 菜单默认跟随主题色；表格默认沿用原有悬停样式。 -->
-    <SwitchItem v-model="menuHoverCustom" :disabled="isDark" shortcut-class="semi-dark-shortcut">
-      菜单项悬停颜色
-      <template #before-switch
-        ><span class="semi-dark-color-name">自定义</span></template
+    <SurfaceGradient target="menuHover" label="菜单项悬停颜色" :color="menuHoverCustom ? menuHoverColor : themeSemiDarkSidebar ? themeSemiDarkSidebarColor : menuHoverColor" :disabled="isDark">
+      <SwitchItem v-model="menuHoverCustom" :disabled="isDark" shortcut-class="semi-dark-shortcut">
+        菜单项悬停颜色
+        <template #before-switch
+          ><span class="semi-dark-color-name">自定义</span></template
+        >
+        <template #shortcut>
+          <button
+            type="button"
+            aria-label="菜单项悬停颜色"
+            :disabled="!menuHoverCustom"
+            class="navigation-menu-color-preview"
+            @click.stop="openColorSettings('menuHover')"
+          >
+            <span :style="{ backgroundColor: menuHoverColor }"></span>
+          </button>
+        </template>
+      </SwitchItem>
+    </SurfaceGradient>
+    <SurfaceGradient target="tableHover" label="表格行悬停颜色" :color="tableHoverColor" :disabled="isDark">
+      <SwitchItem v-model="tableHoverCustom" :disabled="isDark" shortcut-class="semi-dark-shortcut">
+        表格行悬停颜色
+        <template #before-switch
+          ><span class="semi-dark-color-name">自定义</span></template
+        >
+        <template #shortcut>
+          <button
+            type="button"
+            aria-label="表格行悬停颜色"
+            :disabled="!tableHoverCustom"
+            class="navigation-menu-color-preview"
+            @click.stop="openColorSettings('tableHover')"
+          >
+            <span :style="{ backgroundColor: tableHoverColor }"></span>
+          </button>
+        </template>
+      </SwitchItem>
+    </SurfaceGradient>
+    <SurfaceGradient target="menuBackground" :label="$t('preferences.theme.navigationMenuBackgroundColor')" :color="themeSidebarMenuBackgroundColorCustom ? themeSidebarMenuBackgroundColor : themeSemiDarkSidebar ? themeSemiDarkSidebarColor : '#ffffff'" :disabled="isDark">
+      <SwitchItem
+        v-model="lightMenuBackground"
+        :disabled="isDark"
+        shortcut-class="semi-dark-shortcut"
       >
-      <template #shortcut>
-        <button
-          type="button"
-          aria-label="菜单项悬停颜色"
-          :disabled="!menuHoverCustom"
-          class="navigation-menu-color-preview"
-          @click.stop="openColorSettings('menuHover')"
-        >
-          <span :style="{ backgroundColor: menuHoverColor }"></span>
-        </button>
-      </template>
-    </SwitchItem>
-    <SwitchItem v-model="tableHoverCustom" :disabled="isDark" shortcut-class="semi-dark-shortcut">
-      表格行悬停颜色
-      <template #before-switch
-        ><span class="semi-dark-color-name">自定义</span></template
-      >
-      <template #shortcut>
-        <button
-          type="button"
-          aria-label="表格行悬停颜色"
-          :disabled="!tableHoverCustom"
-          class="navigation-menu-color-preview"
-          @click.stop="openColorSettings('tableHover')"
-        >
-          <span :style="{ backgroundColor: tableHoverColor }"></span>
-        </button>
-      </template>
-    </SwitchItem>
-    <SwitchItem
-      v-model="lightMenuBackground"
-      :disabled="isDark"
-      shortcut-class="semi-dark-shortcut"
-    >
-      {{ $t('preferences.theme.navigationMenuBackgroundColor') }}
-      <template #before-switch>
-        <span class="semi-dark-color-name">
-          {{ $t('preferences.theme.builtin.custom') }}
-        </span>
-      </template>
-      <template #shortcut>
-        <button
-          :aria-label="$t('preferences.theme.navigationMenuBackgroundColor')"
-          :disabled="isDark || !themeSidebarMenuBackgroundColorCustom"
-          class="navigation-menu-color-preview"
-          type="button"
-          @click.stop="openColorSettings('menuBackground')"
-        >
-          <span
-            :style="{ backgroundColor: themeSidebarMenuBackgroundColor }"
-          ></span>
-        </button>
-      </template>
-    </SwitchItem>
+        {{ $t('preferences.theme.navigationMenuBackgroundColor') }}
+        <template #before-switch>
+          <span class="semi-dark-color-name">
+            {{ $t('preferences.theme.builtin.custom') }}
+          </span>
+        </template>
+        <template #shortcut>
+          <button
+            :aria-label="$t('preferences.theme.navigationMenuBackgroundColor')"
+            :disabled="isDark || !themeSidebarMenuBackgroundColorCustom"
+            class="navigation-menu-color-preview"
+            type="button"
+            @click.stop="openColorSettings('menuBackground')"
+          >
+            <span
+              :style="{ backgroundColor: themeSidebarMenuBackgroundColor }"
+            ></span>
+          </button>
+        </template>
+      </SwitchItem>
+    </SurfaceGradient>
     <SwitchItem
       v-model="themeSemiDarkSidebarSub"
       :disabled="
@@ -587,117 +602,125 @@ function openColorSettings(target: 'header' | 'sidebar' | ThemeColorTarget) {
     >
       {{ $t('preferences.theme.darkSidebarSub') }}
     </SwitchItem>
-    <SwitchItem
-      v-model="themeSemiDarkHeader"
-      :disabled="modelValue === 'dark'"
-      shortcut-class="semi-dark-shortcut"
-    >
-      {{ $t('preferences.theme.darkHeader') }}
-      <template #before-switch>
-        <span class="semi-dark-color-name">
-          {{ semiDarkHeaderColorName }}
-        </span>
-      </template>
-      <template #shortcut>
-        <button
-          :aria-label="$t('preferences.theme.darkHeaderColor')"
-          :disabled="!themeSemiDarkHeader || modelValue === 'dark'"
-          class="semi-dark-color-button semi-dark-color-preview-button"
-          type="button"
-          @click.stop="openColorSettings('header')"
-        >
-          <span
-            :style="{ backgroundColor: themeSemiDarkHeaderColor }"
-            class="semi-dark-color-preview"
-          ></span>
-        </button>
-      </template>
-    </SwitchItem>
-    <SwitchItem
-      v-model="themeHeaderMenuThemeColorCustom"
-      :disabled="modelValue === 'dark' || !themeSemiDarkHeader"
-      shortcut-class="semi-dark-shortcut"
-    >
-      {{ $t('preferences.theme.headerThemeColor') }}
-      <template #before-switch>
-        <span class="semi-dark-color-name">
-          {{ $t('preferences.theme.builtin.custom') }}
-        </span>
-      </template>
-      <template #shortcut>
-        <button
-          :aria-label="$t('preferences.theme.headerThemeColor')"
-          :disabled="
-            !themeHeaderMenuThemeColorCustom ||
-            !themeSemiDarkHeader ||
-            modelValue === 'dark'
-          "
-          class="semi-dark-color-button semi-dark-color-preview-button"
-          type="button"
-          @click.stop="openColorSettings('headerMenuTheme')"
-        >
-          <span
-            :style="{ backgroundColor: themeHeaderMenuThemeColor }"
-            class="semi-dark-color-preview"
-          ></span>
-        </button>
-      </template>
-    </SwitchItem>
-    <SwitchItem
-      v-model="themeHeaderMenuBackgroundColorCustom"
-      :disabled="modelValue === 'dark' || !themeSemiDarkHeader"
-      shortcut-class="semi-dark-shortcut"
-    >
-      {{ $t('preferences.theme.headerNavigationMenuBackgroundColor') }}
-      <template #before-switch>
-        <span class="semi-dark-color-name">
-          {{ $t('preferences.theme.builtin.custom') }}
-        </span>
-      </template>
-      <template #shortcut>
-        <button
-          :aria-label="
-            $t('preferences.theme.headerNavigationMenuBackgroundColor')
-          "
-          :disabled="
-            !themeHeaderMenuBackgroundColorCustom ||
-            !themeSemiDarkHeader ||
-            modelValue === 'dark'
-          "
-          class="semi-dark-color-button semi-dark-color-preview-button"
-          type="button"
-          @click.stop="openColorSettings('headerMenuBackground')"
-        >
-          <span
-            :style="{ backgroundColor: themeHeaderMenuBackgroundColor }"
-            class="semi-dark-color-preview"
-          ></span>
-        </button>
-      </template>
-    </SwitchItem>
+    <SurfaceGradient target="header" :label="$t('preferences.theme.darkHeader')" :color="themeSemiDarkHeader ? themeSemiDarkHeaderColor : '#ffffff'" :disabled="isDark">
+      <SwitchItem
+        v-model="themeSemiDarkHeader"
+        :disabled="modelValue === 'dark'"
+        shortcut-class="semi-dark-shortcut"
+      >
+        {{ $t('preferences.theme.darkHeader') }}
+        <template #before-switch>
+          <span class="semi-dark-color-name">
+            {{ semiDarkHeaderColorName }}
+          </span>
+        </template>
+        <template #shortcut>
+          <button
+            :aria-label="$t('preferences.theme.darkHeaderColor')"
+            :disabled="!themeSemiDarkHeader || modelValue === 'dark'"
+            class="semi-dark-color-button semi-dark-color-preview-button"
+            type="button"
+            @click.stop="openColorSettings('header')"
+          >
+            <span
+              :style="{ backgroundColor: themeSemiDarkHeaderColor }"
+              class="semi-dark-color-preview"
+            ></span>
+          </button>
+        </template>
+      </SwitchItem>
+    </SurfaceGradient>
+    <SurfaceGradient target="headerMenuTheme" :label="$t('preferences.theme.headerThemeColor')" :color="themeSemiDarkHeader && !themeHeaderMenuThemeColorCustom ? themeSemiDarkHeaderColor : themeHeaderMenuThemeColor" :disabled="isDark">
+      <SwitchItem
+        v-model="themeHeaderMenuThemeColorCustom"
+        :disabled="modelValue === 'dark' || !themeSemiDarkHeader"
+        shortcut-class="semi-dark-shortcut"
+      >
+        {{ $t('preferences.theme.headerThemeColor') }}
+        <template #before-switch>
+          <span class="semi-dark-color-name">
+            {{ $t('preferences.theme.builtin.custom') }}
+          </span>
+        </template>
+        <template #shortcut>
+          <button
+            :aria-label="$t('preferences.theme.headerThemeColor')"
+            :disabled="
+              !themeHeaderMenuThemeColorCustom ||
+              !themeSemiDarkHeader ||
+              modelValue === 'dark'
+            "
+            class="semi-dark-color-button semi-dark-color-preview-button"
+            type="button"
+            @click.stop="openColorSettings('headerMenuTheme')"
+          >
+            <span
+              :style="{ backgroundColor: themeHeaderMenuThemeColor }"
+              class="semi-dark-color-preview"
+            ></span>
+          </button>
+        </template>
+      </SwitchItem>
+    </SurfaceGradient>
+    <SurfaceGradient target="headerMenuBackground" :label="$t('preferences.theme.headerNavigationMenuBackgroundColor')" :color="themeSemiDarkHeader ? themeHeaderMenuBackgroundColor : '#ffffff'" :disabled="isDark">
+      <SwitchItem
+        v-model="themeHeaderMenuBackgroundColorCustom"
+        :disabled="modelValue === 'dark' || !themeSemiDarkHeader"
+        shortcut-class="semi-dark-shortcut"
+      >
+        {{ $t('preferences.theme.headerNavigationMenuBackgroundColor') }}
+        <template #before-switch>
+          <span class="semi-dark-color-name">
+            {{ $t('preferences.theme.builtin.custom') }}
+          </span>
+        </template>
+        <template #shortcut>
+          <button
+            :aria-label="
+              $t('preferences.theme.headerNavigationMenuBackgroundColor')
+            "
+            :disabled="
+              !themeHeaderMenuBackgroundColorCustom ||
+              !themeSemiDarkHeader ||
+              modelValue === 'dark'
+            "
+            class="semi-dark-color-button semi-dark-color-preview-button"
+            type="button"
+            @click.stop="openColorSettings('headerMenuBackground')"
+          >
+            <span
+              :style="{ backgroundColor: themeHeaderMenuBackgroundColor }"
+              class="semi-dark-color-preview"
+            ></span>
+          </button>
+        </template>
+      </SwitchItem>
+    </SurfaceGradient>
 
-    <SwitchItem
-      v-model="lightFooterBackground"
-      :disabled="isDark"
-      shortcut-class="semi-dark-shortcut"
-    >
-      {{ $t('preferences.footer.backgroundColor') }}
-      <template #before-switch>
-        <span class="semi-dark-color-name">
-          {{ $t('preferences.theme.builtin.custom') }}
-        </span>
-      </template>
-      <template #shortcut>
-        <button
-          :disabled="isDark || !footerBackgroundColorCustom"
-          class="navigation-menu-color-preview"
-          type="button"
-          @click.stop="openColorSettings('footerBackground')"
-        >
-          <span :style="{ backgroundColor: footerBackgroundColor }"></span>
-        </button>
-      </template>
-    </SwitchItem>
+    <SurfaceGradient target="footerBackground" :label="$t('preferences.footer.backgroundColor')" :color="footerBackgroundColor" :disabled="isDark">
+      <SwitchItem
+        v-model="lightFooterBackground"
+        :disabled="isDark"
+        shortcut-class="semi-dark-shortcut"
+      >
+        {{ $t('preferences.footer.backgroundColor') }}
+        <template #before-switch>
+          <span class="semi-dark-color-name">
+            {{ $t('preferences.theme.builtin.custom') }}
+          </span>
+        </template>
+        <template #shortcut>
+          <button
+            :disabled="isDark || !footerBackgroundColorCustom"
+            class="navigation-menu-color-preview"
+            type="button"
+            @click.stop="openColorSettings('footerBackground')"
+          >
+            <span :style="{ backgroundColor: footerBackgroundColor }"></span>
+          </button>
+        </template>
+      </SwitchItem>
+    </SurfaceGradient>
   </div>
 </template>
 
@@ -706,7 +729,7 @@ function openColorSettings(target: 'header' | 'sidebar' | ThemeColorTarget) {
   display: flex;
   flex: 0 0 auto;
   justify-content: flex-end;
-  margin-left: 0.75rem;
+  margin-left: 0.375rem;
   margin-right: 0;
   min-width: 0;
 }
@@ -732,11 +755,11 @@ function openColorSettings(target: 'header' | 'sidebar' | ThemeColorTarget) {
   border-radius: 0.375rem;
   flex: 0 0 auto;
   height: 1.75rem;
-  width: 3.5rem;
+  width: 2rem;
 }
 
 .semi-dark-color-preview-button {
-  min-width: 3.5rem;
+  min-width: 2rem;
 }
 
 .semi-dark-color-name {
@@ -753,7 +776,7 @@ function openColorSettings(target: 'header' | 'sidebar' | ThemeColorTarget) {
   border-radius: 0.375rem;
   height: 1.75rem;
   overflow: hidden;
-  width: 3.5rem;
+  width: 2rem;
 }
 
 .navigation-menu-color-preview:disabled {

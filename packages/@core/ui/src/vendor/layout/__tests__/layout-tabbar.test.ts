@@ -137,20 +137,20 @@ it.each(['sidebar-mixed-nav', 'header-mixed-nav'] as const)(
   },
 );
 
-it('四种侧栏布局的内容外层透明，切回垂直布局恢复传入底色', async () => {
+it('侧栏布局默认透明，允许显式设置内容底色', async () => {
   const wrapper = mount(VbenLayout, {
     global: { stubs: { LayoutHeader: true } },
-    props: { contentBackgroundColor: 'red' },
     slots: { content: '<article style="background-color: white">统计卡片</article>' },
   });
   try {
     for (const layout of ['header-sidebar-nav', 'mixed-nav', 'sidebar-mixed-nav', 'header-mixed-nav'] as const) {
       await wrapper.setProps({ layout });
       expect(wrapper.get('main').element.style.backgroundColor).toBe('transparent');
+      await wrapper.setProps({ contentBackgroundColor: 'red' });
+      expect(wrapper.get('main').element.style.backgroundColor).toBe('red');
+      await wrapper.setProps({ contentBackgroundColor: 'transparent' });
       expect(wrapper.get('article').element.style.backgroundColor).toBe('white');
     }
-    await wrapper.setProps({ layout: 'sidebar-nav' });
-    expect(wrapper.get('main').element.style.backgroundColor).toBe('red');
   } finally { wrapper.unmount(); }
 });
 
