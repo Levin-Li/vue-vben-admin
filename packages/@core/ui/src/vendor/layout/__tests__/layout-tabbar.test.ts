@@ -62,8 +62,31 @@ it('侧边导航的标签栏与正文使用相同占位，独立保留标签栏�
     await wrapper.setProps({ sidebarHidden: false, layout: 'sidebar-nav' });
     expectOffset(0);
     await wrapper.setProps({ layout: 'mixed-nav', sidebarCollapse: false });
-    expectOffset(260);
+    expectOffset(284);
     await wrapper.setProps({ layout: 'header-sidebar-nav', isMobile: true });
     expectOffset(0);
+  } finally { wrapper.unmount(); }
+});
+
+it.each(['header-sidebar-nav', 'mixed-nav'] as const)('%s 仅在桌面通栏与可见菜单之间消除接缝', async (layout) => {
+  const wrapper = mount(VbenLayout, {
+    global: { stubs: { LayoutHeader: true } },
+    props: {
+      layout, sidebarMarginLeft: 9, sidebarMarginTop: 7, sidebarMarginRight: 11,
+      headerMarginLeft: 1, headerMarginTop: 5, headerMarginBottom: 3, headerHeight: 50,
+      sidebarRadiusTopLeft: 4, sidebarRadiusTopRight: 6, sidebarRadiusBottomLeft: 8,
+      headerRadiusBottomLeft: 6, headerRadiusTopLeft: 8,
+    },
+  });
+  const header = () => wrapper.getComponent({ name: 'LayoutHeader' }).props();
+  const sidebar = () => wrapper.getComponent(LayoutSidebar).props();
+  try {
+    expect(header()).toMatchObject({ marginLeft: 9, radiusBottomLeft: 0, radiusTopLeft: 8 });
+    expect(sidebar()).toMatchObject({ offsetTop: 55, marginTop: 0, radiusTopLeft: 0, radiusTopRight: 0, radiusBottomLeft: 8 });
+    await wrapper.setProps({ sidebarHidden: true });
+    expect(header()).toMatchObject({ marginLeft: 1, radiusBottomLeft: 6 });
+    await wrapper.setProps({ sidebarHidden: false, layout: 'sidebar-nav' });
+    expect(header()).toMatchObject({ marginLeft: 1, radiusBottomLeft: 6 });
+    expect(sidebar()).toMatchObject({ marginTop: 7, radiusTopLeft: 4, radiusTopRight: 6 });
   } finally { wrapper.unmount(); }
 });

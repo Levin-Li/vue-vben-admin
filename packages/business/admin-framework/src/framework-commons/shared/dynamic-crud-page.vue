@@ -285,7 +285,7 @@ import {
   initialPageSize,
   tabPageSizes,
 } from './crud-initial-page-size';
-import { getCrudListScroll, resolveCrudListHeight } from './crud-list-height';
+import { getCrudListScroll, observeListViewport, resolveCrudListHeight } from './crud-list-height';
 import {
   buildListOperationCandidates,
   getListOperationKey,
@@ -3627,6 +3627,29 @@ function getElementOuterHeight(element: Element | null) {
 
 const fitPagedList = computed(() =>
   !tableFullscreen.value && !listHeightPolicy.value.showAllPageRows,
+);
+
+const remainingHeight = ref<number>();
+const pageHeightStyle = computed(() => remainingHeight.value === undefined ? undefined : {
+  minHeight: 0,
+  [CSS_VARIABLE_LAYOUT_CONTENT_HEIGHT]: `${remainingHeight.value / effectiveFontSize.value}rem`,
+});
+
+const fittedPage = computed(() =>
+  pageActive.value && fitPagedList.value && !props.embedded && !props.fitParent
+    ? crudPageRef.value : null,
+);
+watch(
+  [fittedPage, effectiveFontSize, viewportHeight],
+  ([page], _, onCleanup) => {
+    remainingHeight.value = undefined;
+    if (!page || typeof ResizeObserver === 'undefined') return;
+    const stop = observeListViewport(page, (height) => {
+      remainingHeight.value = height;
+    }, interfaceZoom);
+    if (stop) onCleanup(stop);
+  },
+  { flush: 'post' },
 );
 
 function availableBodyHeight(table: HTMLElement) {
@@ -10414,6 +10437,7 @@ watch(
     :auto-content-height="!embedded && !fitParent"
     :class="embedded ? '!min-h-0 flex-1' : fitParent ? 'h-full !min-h-0' : undefined"
     :content-class="pageContentClass"
+    :style="pageHeightStyle"
   >
     <div
       ref="crudPageRef"

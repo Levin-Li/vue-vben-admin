@@ -205,14 +205,6 @@ const sidebarEnableState = computed(() => {
 });
 
 /**
- * 侧边区域离顶部高度
- */
-const sidebarOffsetTop = computed(() => {
-  const { isMobile } = props;
-  return isMixedNav.value && !isMobile ? headerOuterHeight.value : 0;
-});
-
-/**
  * 动态获取侧边宽度
  */
 const getSidebarWidth = computed(() => {
@@ -281,6 +273,18 @@ const showSidebar = computed(() => {
   return isSideMode.value && sidebarEnable.value && !props.sidebarHidden;
 });
 
+const joinedSidebar = computed(() =>
+  isMixedNav.value && showSidebar.value && props.headerVisible && !props.headerHidden,
+);
+
+/**
+ * 侧边区域离顶部高度
+ */
+const sidebarOffsetTop = computed(() => {
+  // 菜单紧接顶栏下沿，顶栏底部留白仅用于右侧标签栏和内容区。
+  return joinedSidebar.value ? props.headerMarginTop + props.headerHeight : 0;
+});
+
 const sidebarHorizontalMargins = computed(() => {
   if (!showSidebar.value || props.isMobile) {
     return 0;
@@ -341,38 +345,8 @@ const mainStyle = computed(() => {
   };
 });
 
-// 计算 tabbar 的结构定位偏移
-const tabbarLayout = computed(() => {
-  if (currentLayout.value === 'header-sidebar-nav') {
-    const offset = sidebarOccupiedWidth.value;
-    return { marginLeft: offset, widthOffset: offset };
-  }
-
-  let marginLeft = 0;
-  let widthOffset = 0;
-
-  if (isMixedNav.value && !props.sidebarHidden && sidebarEnable.value) {
-    // 鼠标在侧边栏上时，且侧边栏展开时的宽度
-    const onHoveringWidth = sidebarExpandOnHover.value
-      ? props.sidebarWidth
-      : getSideCollapseWidth.value;
-
-    // 设置 marginLeft，根据侧边栏是否折叠来决定
-    marginLeft = sidebarCollapse.value
-      ? getSideCollapseWidth.value
-      : onHoveringWidth;
-
-    widthOffset = sidebarCollapse.value
-      ? getSidebarWidth.value
-      : onHoveringWidth;
-  }
-
-  return {
-    marginLeft,
-    widthOffset,
-  };
-});
-
+// 顶部通栏横跨整个视口，标签栏须独立扣除正文左侧的实际占位。
+const tabbarOffset = computed(() => isMixedNav.value ? sidebarOccupiedWidth.value : 0);
 const contentStyle = computed((): CSSProperties => {
   const { footerEnable, footerFixed, footerHeight } = props;
   return {
@@ -601,9 +575,9 @@ const idMainContent = ELEMENT_ID_MAIN_CONTENT;
       :margin-bottom="sidebarMarginBottom"
       :margin-left="sidebarMarginLeft"
       :margin-right="sidebarMarginRight"
-      :margin-top="sidebarMarginTop"
-      :radius-top-left="sidebarRadiusTopLeft"
-      :radius-top-right="sidebarRadiusTopRight"
+      :margin-top="joinedSidebar ? 0 : sidebarMarginTop"
+      :radius-top-left="joinedSidebar ? 0 : sidebarRadiusTopLeft"
+      :radius-top-right="joinedSidebar ? 0 : sidebarRadiusTopRight"
       :radius-bottom-right="sidebarRadiusBottomRight"
       :radius-bottom-left="sidebarRadiusBottomLeft"
       :border-top-width="sidebarBorderTopWidth"
@@ -664,11 +638,11 @@ const idMainContent = ELEMENT_ID_MAIN_CONTENT;
           :margin-top="headerMarginTop"
           :margin-right="headerMarginRight"
           :margin-bottom="headerMarginBottom"
-          :margin-left="headerMarginLeft"
+          :margin-left="joinedSidebar ? sidebarMarginLeft : headerMarginLeft"
           :radius-top-left="headerRadiusTopLeft"
           :radius-top-right="headerRadiusTopRight"
           :radius-bottom-right="headerRadiusBottomRight"
-          :radius-bottom-left="headerRadiusBottomLeft"
+          :radius-bottom-left="joinedSidebar ? 0 : headerRadiusBottomLeft"
           :border-top-width="headerBorderTopWidth"
           :border-right-width="headerBorderRightWidth"
           :border-bottom-width="headerBorderBottomWidth"
@@ -710,8 +684,8 @@ const idMainContent = ELEMENT_ID_MAIN_CONTENT;
           :border-right-width="tabbarBorderRightWidth"
           :border-top-width="tabbarBorderTopWidth"
           :height="tabbarHeight"
-          :layout-margin-left="tabbarLayout.marginLeft"
-          :layout-width-offset="tabbarLayout.widthOffset"
+          :layout-margin-left="tabbarOffset"
+          :layout-width-offset="tabbarOffset"
           :margin-bottom="tabbarMarginBottom"
           :margin-left="tabbarMarginLeft"
           :margin-right="tabbarMarginRight"
@@ -727,6 +701,7 @@ const idMainContent = ELEMENT_ID_MAIN_CONTENT;
 
       <!-- </div> -->
       <LayoutContent
+        :data-vben-layout="currentLayout"
         :id="idMainContent"
         :content-compact="contentCompact"
         :content-compact-width="contentCompactWidth"
