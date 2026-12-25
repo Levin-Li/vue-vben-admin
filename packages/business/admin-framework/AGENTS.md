@@ -49,6 +49,8 @@ API 属性组权限的轻量分配、后端元数据契约与保存语义见 [�
 
 本地长期与临时上传 API 见 [本地文件上传 API 使用指南](docs/local-file-storage-upload.md)。
 
+列表美化显示：[使用与集成指南](docs/list-beautify-guide.md)、[设计](docs/list-beautify-design.md)、[实现说明](docs/list-beautify-implementation.md)。
+
 API 方法权限的服务级默认值与覆盖规则见 [服务权限默认值使用指南](docs/service-permission-defaults.md)。
 
 默认主动加密路径及协议边界见 [使用指南](docs/url-acl-default-crypto-paths.md)。

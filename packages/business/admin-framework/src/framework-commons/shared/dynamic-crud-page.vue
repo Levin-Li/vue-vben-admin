@@ -16,6 +16,8 @@ import {createReusableTemplate} from '@vueuse/core';
 import CrudActionStrip from './crud-action-strip';
 import {mergeQuery,moveColumn,isDetailRowClick} from './crud-list-presentation';
 import CrudListLoading from './crud-list-loading.vue';
+import ListBeautifyCell from './list-beautify-cell.vue';
+import { isListBeautifyScalar, resolveListBeautifyMode } from './list-beautify';
 import { useCrudActionLoading } from './crud-action-loading';
 import type { CrudCursorState } from './crud-cursor-pagination';
 import type {
@@ -8218,6 +8220,34 @@ function formatNumericValue(
   }).format(numberValue);
 }
 
+function getTableBeautifyProps(key: unknown, record: GenericRecord) {
+  const field = getTableField(key);
+  const header = field ? getPageDisplayHeader(field.key) : undefined;
+  return {
+    field,
+    title: header?.title || field?.label || '',
+    value: getTableCellValue(record, key),
+    listDisplay: pageDisplayConfig.value.list?.beautifyDisplay,
+    columnDisplay: header?.beautifyDisplay ?? field?.beautifyDisplay,
+    loading: field ? isTableDisplayOptionLoading(field) : false,
+    formatValue: (value: unknown) => field
+      ? isNumericField(field) ? formatNumericValue(field, value, 'list') : formatCellValue(field, value)
+      : String(value ?? '-'),
+  };
+}
+
+function shouldBeautifyTableCell(key: unknown, record: GenericRecord) {
+  const config = getTableBeautifyProps(key, record);
+  const field = config.field;
+  if (!field || config.loading || !config.title.trim() ||
+      field.userOrgSummary || field.complexValue ||
+      ['tenant', 'org-tree-select', 'user-select', 'role-select', 'file', 'image', 'json', 'html', 'qrcode', 'code', 'css', 'cron', 'password'].includes(field.type || '') ||
+      isLinkField(field, config.value)) return false;
+  const values = Array.isArray(config.value) ? config.value : [config.value];
+  return resolveListBeautifyMode(config) !== 'none' && values.some(value =>
+    isListBeautifyScalar(value) && (!isCrudBooleanField(field) || typeof value === 'boolean'));
+}
+
 function isStatusLikeField(field: CrudFieldConfig | undefined) {
   if (!field) {
     return false;
@@ -11577,7 +11607,12 @@ watch(
                     </div>
                   </div>
                 </template>
+                <ListBeautifyCell
+                  v-if="shouldBeautifyTableCell(column.key, record)"
+                  v-bind="getTableBeautifyProps(column.key, record)"
+                />
                 <Tag
+                  v-else
                   class="crud-status"
                   :color="
                     getStatusTagColor(
@@ -11594,6 +11629,10 @@ watch(
                   }}
                 </Tag>
               </Tooltip>
+              <ListBeautifyCell
+                v-else-if="shouldBeautifyTableCell(column.key, record)"
+                v-bind="getTableBeautifyProps(column.key, record)"
+              />
               <Tag
                 class="crud-status"
                 v-else-if="

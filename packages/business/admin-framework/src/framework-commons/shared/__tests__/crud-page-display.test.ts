@@ -1027,6 +1027,7 @@ describe('运行与设置面板共用默认配置', () => {
     expect(defaults).toEqual(resolveCrudPageDisplayDefaults({ version: 1 }));
     expect(defaults.list).toEqual({
       actions: [],
+      beautifyDisplay: 'default',
       headers: [],
       defaultMinColumnWidth: 60,
       defaultMaxColumnWidth: 360,

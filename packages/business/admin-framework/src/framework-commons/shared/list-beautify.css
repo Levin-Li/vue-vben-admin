@@ -1,0 +1,112 @@
+/* 公共十色色板的唯一入口；颜色与主题主色、文字、背景混合，不在业务页面硬编码。 */
+.list-beautify {
+  --list-beautify-seed: #3b82f6;
+  --list-beautify-color: color-mix(
+    in srgb,
+    var(--list-beautify-seed) 94%,
+    hsl(var(--primary))
+  );
+  --list-beautify-text: color-mix(
+    in srgb,
+    var(--list-beautify-color) 58%,
+    hsl(var(--foreground))
+  );
+  --list-beautify-background: color-mix(
+    in srgb,
+    var(--list-beautify-color) 18%,
+    hsl(var(--background))
+  );
+  --list-beautify-border: color-mix(
+    in srgb,
+    var(--list-beautify-color) 38%,
+    hsl(var(--background))
+  );
+
+  display: inline-flex;
+  max-width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 0.375rem;
+  vertical-align: middle;
+}
+.list-beautify[data-beautify-color='1'] {
+  --list-beautify-seed: #06b6d4;
+}
+.list-beautify[data-beautify-color='2'] {
+  --list-beautify-seed: #14b8a6;
+}
+.list-beautify[data-beautify-color='3'] {
+  --list-beautify-seed: #22c55e;
+}
+.list-beautify[data-beautify-color='4'] {
+  --list-beautify-seed: #84cc16;
+}
+.list-beautify[data-beautify-color='5'] {
+  --list-beautify-seed: #eab308;
+}
+.list-beautify[data-beautify-color='6'] {
+  --list-beautify-seed: #f59e0b;
+}
+.list-beautify[data-beautify-color='7'] {
+  --list-beautify-seed: #fb7185;
+}
+.list-beautify[data-beautify-color='8'] {
+  --list-beautify-seed: #ec4899;
+}
+.list-beautify[data-beautify-color='9'] {
+  --list-beautify-seed: #a78bfa;
+}
+.list-beautify[data-beautify-boolean='true'] {
+  --list-beautify-color: hsl(var(--success));
+}
+.list-beautify[data-beautify-boolean='false'] {
+  --list-beautify-color: hsl(var(--muted-foreground));
+}
+.list-beautify-items {
+  display: inline-flex;
+  max-width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+.list-beautify-tag {
+  padding: 0.125rem 0.5rem;
+  border: 1px solid var(--list-beautify-border);
+  border-radius: 0.375rem;
+  color: var(--list-beautify-text);
+  font-size: inherit;
+  line-height: 1.25rem;
+}
+.list-beautify-tag.list-beautify-filled {
+  border-color: transparent;
+  background: var(--list-beautify-background);
+}
+.list-beautify-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.list-beautify-dot {
+  width: 0.375rem;
+  height: 0.375rem;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+}
+.list-beautify-initial {
+  user-select: none;
+  display: inline-flex;
+  width: 1.875rem;
+  height: 1.875rem;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--list-beautify-background);
+  color: color-mix(
+    in srgb,
+    var(--list-beautify-color) 80%,
+    hsl(var(--foreground))
+  );
+  font-size: 0.875rem;
+  font-weight: 500;
+}
