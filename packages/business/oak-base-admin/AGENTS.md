@@ -51,6 +51,8 @@
 
 [权限变化、角色来源与刷新说明](docs/role-permission-preview.md)
 
+[用户与角色普通资料编辑指南](docs/profile-authorization-edit.md)
+
 用户角色分配和选项刷新见 [使用指南](docs/role-assignment-refresh.md)。
 
 邀请链接查看租户筛选与签发权限边界见 [邀请链接使用指南](docs/invitation-registration.md)。

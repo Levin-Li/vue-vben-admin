@@ -147,6 +147,11 @@ export function mountFormChoice(pinia: Pinia, router: Router) {
       rangeEndPlaceholder: '选择截止日期',
     });
   }
+  if (params.has('dynamic-placeholder')) {
+    config.fields.find((field: any) => field.key === 'name').placeholder = (values: Record<string, unknown>) => values.name ? '动态提示变长后仍保持初始化宽度，不应引起表单跳动' : '短提示';
+    delete state.query.fields.find((field: any) => field.key === 'name').placeholder;
+    delete state.create.fields.find((field: any) => field.key === 'name').placeholder;
+  }
   (window as any).remoteTerms = [];
   const page = ref<any>();
   const app = createApp({

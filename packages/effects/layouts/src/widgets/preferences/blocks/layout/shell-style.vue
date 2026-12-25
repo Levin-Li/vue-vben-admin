@@ -61,7 +61,12 @@ const groups = [
       <span>{{ $t(`preferences.shell.${group.name}`) }}</span>
       <small>{{ group.name === 'border' ? 'px' : 'rem' }}</small>
     </div>
-    <div class="grid grid-cols-2 gap-2">
+    <!-- 边框四个方向集中一排，其余间距和圆角保留原分组。 -->
+    <div
+      class="grid gap-2"
+      :class="group.name === 'border' ? 'grid-cols-4' : 'grid-cols-2'"
+      :data-shell-style-group="group.name"
+    >
       <label
         v-for="field in group.fields"
         :key="field.label"

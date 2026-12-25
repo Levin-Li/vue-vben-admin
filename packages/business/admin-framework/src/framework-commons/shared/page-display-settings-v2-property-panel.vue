@@ -431,6 +431,16 @@ function scriptLabel(expression?: string) {
             @update:value="patchProperty('maxWidth', $event)"
           />
         </Form.Item>
+        <Form.Item v-if="kind === 'field'" label="美化显示">
+          <Radio.Group
+            aria-label="字段美化显示"
+            button-style="solid"
+            option-type="button"
+            :value="column.beautifyDisplay ?? sourceField?.beautifyDisplay ?? 'default'"
+            :options="[{ label: '默认', value: 'default' }, { label: '开启', value: 'on' }]"
+            @update:value="patchProperty('beautifyDisplay', $event)"
+          />
+        </Form.Item>
         <Form.Item label="超宽展示样式">
           <Radio.Group
             :value="column.overflowStrategy"

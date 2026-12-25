@@ -1,4 +1,7 @@
 <script lang="ts" setup>
+import { useCrudRowBackground } from './crud-row-background';
+import { surfaceGradientValue, surfaceBackgroundImage } from '@vben-core/foundation/preferences';
+import type { TaskAuthorization } from '../app/ai-agent/authorization';
 import { verifySavedPageDisplay } from './page-display-verification';
 import { applyCrudFieldForceUpdates } from './crud-submit-fields';
 import { isRequiredSubmitField, requiredSubmitModeError, requiredSubmitValueError, requiredSubmitHidden } from './crud-required-submit';
@@ -15,6 +18,8 @@ import {createReusableTemplate} from '@vueuse/core';
 import CrudActionStrip from './crud-action-strip';
 import {mergeQuery,moveColumn,isDetailRowClick} from './crud-list-presentation';
 import CrudListLoading from './crud-list-loading.vue';
+import ListBeautifyCell from './list-beautify-cell.vue';
+import { isListBeautifyScalar, resolveListBeautifyMode } from './list-beautify';
 import { useCrudActionLoading } from './crud-action-loading';
 import type { CrudCursorState } from './crud-cursor-pagination';
 import type {
@@ -85,7 +90,7 @@ import {
 } from '@vben/runtime/stores';
 import { cloneDeep } from '@vben/runtime/utils';
 
-import { designModalWidth, getConfiguredModalMaxWidthPx, modalLength, interfaceZoom, toDesignRem, viewportToLayout } from './design-scale';
+import { designModalWidth, getConfiguredModalMaxWidthPx, modalLength, interfaceZoom, toDesignRem, toFixedPx, viewportToLayout } from './design-scale';
 import { preferences, usePreferences } from '@vben-core/foundation/preferences';
 
 import {
@@ -744,6 +749,10 @@ const pageDisplayGroupExpandedRows = reactive<
 >({});
 const submitting = ref(false);
 const crudPageRef = ref<HTMLElement | null>(null);
+// 行与悬停渐变共用可见行坐标，不以整个表体或浏览器视口作为纵向渐变画布。
+useCrudRowBackground(crudPageRef, () => pageActive.value && (
+  surfaceGradientValue(preferences, 'crudRows').enabled || surfaceGradientValue(preferences, 'tableHover').enabled
+));
 const listTableTabsRef = ref<HTMLElement | null>(null);
 const listSectionRef = ref<HTMLElement | null>(null);
 const tableScrollY = ref(360);
@@ -3301,7 +3310,7 @@ const queryPanelPlan = computed(() => queryPanelLayout(
 const effectiveSearchCollapsedCount = computed(() => {
   if(!naturalQuery.value || (!inlineQuery.value && queryCollapsedRows.value !== 1))return queryCollapsedRows.value==='all'?searchFieldItems.value.length:queryPanelPlan.value.visible;
   return inlineQueryVisibleCount(
-    searchFieldItems.value.map(item=>queryNativeWidths.value[item.key]??(item.kind==='range'?measureQueryText(getRangePlaceholders(item).join(' 至 '))+52:measureQueryText(getPlaceholder(item.field, 'query'))+52)),
+    searchFieldItems.value.map(item=>queryNativeWidths.value[item.key]??(stableSearchWidth(item))),
     searchPanelWidth.value/designScale.value,queryActionWidth.value,queryDisclosureWidth.value);
 });
 const showAdvancedSearchToggle = computed(() => searchExpanded.value ||
@@ -3381,6 +3390,32 @@ function getModalAvailableWidth() {
   return Math.min(viewportWidth.value * 0.8, configuredMaxWidth);
 }
 
+// 初次展示后缓存控件尺寸；输入和动态提示只改文案，不改变已确定的宽度。
+const stableControlWidths = new Map<string, number>();
+const presentationWidthRevision = ref(0);
+watch([pageDisplayConfig, effectiveFontSize, actionFontSize, viewportWidth, searchPanelWidth, activeListTableKey], () => {
+  stableControlWidths.clear();
+  presentationWidthRevision.value++;
+}, { deep: true, flush: 'sync' });
+watch(modalOpen, (open) => {
+  if (open) {
+    for (const key of stableControlWidths.keys()) if (!key.startsWith('query:')) stableControlWidths.delete(key);
+    presentationWidthRevision.value++;
+  }
+}, { flush: 'sync' });
+function stableControlWidth(view: string, key: string, measure: () => number) {
+  void presentationWidthRevision.value;
+  const identity = `${view}:${key}`;
+  if (!stableControlWidths.has(identity)) stableControlWidths.set(identity, measure());
+  return stableControlWidths.get(identity)!;
+}
+function stableSearchWidth(item: SearchFieldItem) {
+  return stableControlWidth('query', item.key, () => {
+    const text = item.kind === 'field' ? getPlaceholder(item.field, 'query') || searchFieldName(item) : getRangePlaceholders(item).join(' 至 ');
+    return measureQueryText(text) + (getSearchFieldLabel(item) ? measureQueryText(searchFieldName(item)) : 0) + 52;
+  });
+}
+
 let queryTextCanvas: HTMLCanvasElement | undefined;
 function measureQueryText(text: string) {
   if (typeof document === 'undefined') return text.length * 14;
@@ -3389,7 +3424,9 @@ function measureQueryText(text: string) {
   if (!context) return text.length * 14;
   const input = searchPanelRef.value?.querySelector('input');
   const style = getComputedStyle(input || searchPanelRef.value || document.body);
-  context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  // Canvas 字形测量使用当前主题的布局像素，界面尺寸仍按 rem 输出。
+  const measurementFont = `${style.fontWeight} ${toFixedPx(actionFontSize.value)} ${style.fontFamily}`;
+  context.font = measurementFont;
   return Math.ceil(context.measureText(text).width / designScale.value);
 }
 const queryActionsStyle = computed(() => {
@@ -3404,8 +3441,7 @@ const queryActionsStyle = computed(() => {
 });
 const searchColumnCount = computed(() => {
   const minimum = Math.max(1, ...visibleSearchFieldItems.value.map(item => {
-    const text = item.kind === 'field' ? getPlaceholder(item.field, 'query') : getRangePlaceholders(item).join(' 至 ');
-    return (measureQueryText(text) + 52) / (item.kind === 'range' ? 2 : 1);
+    return stableSearchWidth(item) / (item.kind === 'range' ? 2 : 1);
   }));
   const fitting = Math.max(1, Math.floor((searchPanelWidth.value / designScale.value + 16) / (minimum + 16)));
   return Math.min(queryPanelPlan.value.columns, fitting);
@@ -3413,10 +3449,7 @@ const searchColumnCount = computed(() => {
 const searchGridStyle = computed(()=>({gridTemplateColumns:`repeat(${searchColumnCount.value}, minmax(0, 1fr))`}));
 function getSearchItemStyle(item:SearchFieldItem) {
   if(naturalQuery.value) {
-    const field = item.kind === 'field' ? item.field : undefined;
-    const text = field ? getPlaceholder(field, 'query') || searchFieldName(item) : getRangePlaceholders(item).join(' 至 ');
-    const width = measureQueryText(text) + (getSearchFieldLabel(item) ? measureQueryText(searchFieldName(item)) : 0) + 52;
-    return { width: `${Math.max(80, width) / 16}rem`, maxWidth: '100%' };
+    return { width: `${Math.max(80, stableSearchWidth(item)) / 16}rem`, maxWidth: '100%' };
   }
   const style:Record<string,string|number>={};
   if(item.kind==='range')style.gridColumn=`span ${Math.min(2,searchColumnCount.value)}`;
@@ -3445,7 +3478,7 @@ const formColumnCount = computed(() => {
     viewportWidth: availableWidth,
   });
   const minimum = Math.max(1, ...visibleFormFields.value.map(field =>
-    (measureQueryText(getPlaceholder(field) || getFormFieldLabel(field)) + 52) / getFormFieldColumnSpan(field, normalColumns)));
+    stableControlWidth(editingRecord.value ? 'edit' : 'create', field.key, () => measureQueryText(getPlaceholder(field) || getFormFieldLabel(field)) + 52) / getFormFieldColumnSpan(field, normalColumns)));
   const fitting = Math.max(1, Math.floor((normalWidth + 16) / (minimum + 16)));
   return resolveWizardFormColumns(
     Math.min(normalColumns, fitting),
@@ -3561,45 +3594,28 @@ const modalGradientVariables = computed(() => {
         : endColor,
   };
 });
-const formModalWrapClass = computed(() => {
-  if (!preferences.navigation.gradientEnabled || isDark.value) {
-    return undefined;
-  }
-
-  return editingRecord.value
-    ? preferences.navigation.gradientCrudEditFormEnabled
-      ? 'vben-crud-form-modal--edit'
-      : undefined
-    : preferences.navigation.gradientCrudCreateFormEnabled
-      ? 'vben-crud-form-modal--create'
-      : undefined;
-});
-const detailModalWrapClass = computed(() =>
-  preferences.navigation.gradientEnabled && !isDark.value &&
-  preferences.navigation.gradientCrudDetailFormEnabled &&
-  actionResultMode.value === 'showForm'
-    ? 'vben-crud-detail-form-modal'
-    : undefined,
-);
-const modalGradientBackground = computed(() => {
-  const navigation = preferences.navigation;
-  const endColor = navigation.gradientEndColor || '#fff4f5';
-  const transitionColor = navigation.gradientTransitionColorEnabled
-    ? navigation.gradientTransitionColor || endColor
-    : endColor;
-
-  return {
-    backgroundColor: 'hsl(var(--background))',
-    backgroundImage: `linear-gradient(125deg, hsl(var(--primary) / 7%) 0%, ${transitionColor} 52%, ${endColor} 100%)`,
-  };
-});
+// 模式来自各表单的独立区域配置，不再检查总渐变开关。
+function hasBackground(target: 'crudCreateForm' | 'crudEditForm' | 'crudDetailForm') {
+  const value = surfaceGradientValue(preferences, target);
+  return !isDark.value && (value.enabled || value.solidEnabled);
+}
+const formModalWrapClass = computed(() => editingRecord.value
+  ? hasBackground('crudEditForm') ? 'vben-crud-form-modal--edit' : undefined
+  : hasBackground('crudCreateForm') ? 'vben-crud-form-modal--create' : undefined);
+const detailModalWrapClass = computed(() => hasBackground('crudDetailForm') && actionResultMode.value === 'showForm' ? 'vben-crud-detail-form-modal' : undefined);
+function formBackground(wrapClass?: string) {
+  const target = wrapClass?.includes('detail') ? 'crudDetailForm' : wrapClass?.includes('--edit') ? 'crudEditForm' : 'crudCreateForm';
+  return { backgroundColor: 'hsl(var(--background))', backgroundImage: surfaceBackgroundImage(surfaceGradientValue(preferences, target), target) };
+}
+const modalGradientBackground = computed(() => formBackground(formModalWrapClass.value));
+const detailGradientBackground = computed(() => formBackground(detailModalWrapClass.value));
 const formModalBodyStyle = computed(() => ({
   ...fittedBodyStyle,
   ...(formModalWrapClass.value ? modalGradientBackground.value : {}),
 }));
 const detailModalBodyStyle = computed(() => ({
   ...(actionResultMode.value === 'showForm' ? fittedBodyStyle : modalBodyStyle),
-  ...(detailModalWrapClass.value ? modalGradientBackground.value : {}),
+  ...(detailModalWrapClass.value ? detailGradientBackground.value : {}),
 }));
 function renderGradientModal(
   wrapClass: string | undefined,
@@ -3608,7 +3624,7 @@ function renderGradientModal(
   return wrapClass
     ? cloneVNode(originVNode, {
         class: [originVNode.props?.class, wrapClass],
-        style: [originVNode.props?.style, modalGradientBackground.value],
+        style: [originVNode.props?.style, formBackground(wrapClass)],
       })
     : originVNode;
 }
@@ -3627,7 +3643,7 @@ function applyGradientModalBackground(wrapClass: string | undefined) {
     const modalContents = document.querySelectorAll<HTMLElement>(
       `.${wrapClass} .ant-modal-content, .ant-modal-content.${wrapClass}`,
     );
-    const { backgroundColor, backgroundImage } = modalGradientBackground.value;
+    const { backgroundColor, backgroundImage } = formBackground(wrapClass);
 
     for (const content of modalContents) {
       content.style.backgroundColor = backgroundColor;
@@ -8193,6 +8209,34 @@ function formatNumericValue(
   }).format(numberValue);
 }
 
+function getTableBeautifyProps(key: unknown, record: GenericRecord) {
+  const field = getTableField(key);
+  const header = field ? getPageDisplayHeader(field.key) : undefined;
+  return {
+    field,
+    title: header?.title || field?.label || '',
+    value: getTableCellValue(record, key),
+    listDisplay: pageDisplayConfig.value.list?.beautifyDisplay,
+    columnDisplay: header?.beautifyDisplay ?? field?.beautifyDisplay,
+    loading: field ? isTableDisplayOptionLoading(field) : false,
+    formatValue: (value: unknown) => field
+      ? isNumericField(field) ? formatNumericValue(field, value, 'list') : formatCellValue(field, value)
+      : String(value ?? '-'),
+  };
+}
+
+function shouldBeautifyTableCell(key: unknown, record: GenericRecord) {
+  const config = getTableBeautifyProps(key, record);
+  const field = config.field;
+  if (!field || config.loading || !config.title.trim() ||
+      field.userOrgSummary || field.complexValue ||
+      ['tenant', 'org-tree-select', 'user-select', 'role-select', 'file', 'image', 'json', 'html', 'qrcode', 'code', 'css', 'cron', 'password'].includes(field.type || '') ||
+      isLinkField(field, config.value)) return false;
+  const values = Array.isArray(config.value) ? config.value : [config.value];
+  return resolveListBeautifyMode(config) !== 'none' && values.some(value =>
+    isListBeautifyScalar(value) && (!isCrudBooleanField(field) || typeof value === 'boolean'));
+}
+
 function isStatusLikeField(field: CrudFieldConfig | undefined) {
   if (!field) {
     return false;
@@ -9908,6 +9952,7 @@ async function agentCommit(
   check: () => void,
   ready?: () => Promise<void>,
   request = '',
+  authorization?: TaskAuthorization,
 ) {
   if (input.action === 'export') {
     const revision = agentRevision();
@@ -10221,6 +10266,7 @@ async function agentCommit(
   }
   try {
     const report = await runApprovedTask({
+      automatic: () => !!authorization?.automatic(props.config.apiBase, deleting ? 'delete' : 'save'),
       title:
         props.config.title +
         ' · ' +
@@ -10666,12 +10712,6 @@ watch(
         'vben-crud-page--all-page-rows': listHeightPolicy.showAllPageRows,
       }"
     >
-      <h1
-        v-if="!standalonePage && !embedded && preferences.theme.systemPreset === 'clear-blue' && config.title"
-        class="jade-page-title"
-      >
-        {{ route.meta.title || config.title }}
-      </h1>
       <div
         v-if="hasListTableTabs"
         ref="listTableTabsRef"
@@ -11550,7 +11590,12 @@ watch(
                     </div>
                   </div>
                 </template>
+                <ListBeautifyCell
+                  v-if="shouldBeautifyTableCell(column.key, record)"
+                  v-bind="getTableBeautifyProps(column.key, record)"
+                />
                 <Tag
+                  v-else
                   class="crud-status"
                   :color="
                     getStatusTagColor(
@@ -11567,6 +11612,10 @@ watch(
                   }}
                 </Tag>
               </Tooltip>
+              <ListBeautifyCell
+                v-else-if="shouldBeautifyTableCell(column.key, record)"
+                v-bind="getTableBeautifyProps(column.key, record)"
+              />
               <Tag
                 class="crud-status"
                 v-else-if="
@@ -12711,7 +12760,7 @@ watch(
     <Drawer v-if="actionResultUsesRetrievePolicy && actionResultMode==='showForm'"
       v-model:open="actionResultOpen" placement="right" :closable="false" :mask-closable="true" :keyboard="true"
       :width="drawerLayout.width"
-      :body-style="{overflowY:'auto',...(detailModalWrapClass ? modalGradientBackground : {})}"
+      :body-style="{overflowY:'auto',...(detailModalWrapClass ? detailGradientBackground : {})}"
       class="crud-detail-drawer"
     >
       <template #title><div class="flex flex-wrap items-center justify-between gap-2">
@@ -13663,13 +13712,12 @@ html .ant-modal-wrap.crud-content-shell .ant-modal-body { flex:1 1 auto; min-hei
   .ant-modal-content.vben-crud-detail-form-modal
 ) {
   background-color: hsl(var(--background)) !important;
-  background-image: linear-gradient(
-    125deg,
-    hsl(var(--primary) / 7%) 0%,
-    var(--crud-gradient-transition-color) 52%,
-    var(--crud-gradient-end-color) 100%
-  ) !important;
+
 }
+
+:global(.vben-crud-form-modal--create .ant-modal-content, .ant-modal-content.vben-crud-form-modal--create) { background-image: var(--surface-crudCreateForm) !important; }
+:global(.vben-crud-form-modal--edit .ant-modal-content, .ant-modal-content.vben-crud-form-modal--edit) { background-image: var(--surface-crudEditForm) !important; }
+:global(.vben-crud-detail-form-modal .ant-modal-content, .ant-modal-content.vben-crud-detail-form-modal) { background-image: var(--surface-crudDetailForm) !important; }
 
 :global(
   .vben-crud-form-modal--create .ant-modal-header,

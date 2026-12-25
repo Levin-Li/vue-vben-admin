@@ -31,6 +31,16 @@ export class UserService extends RequestService {
     super(OAK_BASE_API_MODULE);
   }
 
+  // 沿用更新操作，只返回目标授权资格；不能代替实际保存的服务端校验。
+  @ResAuthorize({
+    domain: 'com.levin.oak.base',
+    type: '系统数据-用户',
+    action: '更新',
+  })
+  async canEditAuthorization(params: { id: unknown }) {
+    return this.get('canEditAuthorization', { params });
+  }
+
   @CRUD.Op()
   @ResAuthorize({
     domain: 'com.levin.oak.base',

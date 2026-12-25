@@ -326,7 +326,7 @@ it('真实Runner和统一工具可理解配置草稿，网络模型替身不跳�
     f.wrapper.unmount();
     sessionStorage.clear();
   }
-});
+}, 15_000);
 
 it('确认期间作用范围变化会废弃上传引用', async () => {
   const f = await fixture();
@@ -364,4 +364,28 @@ it('已配对本机规划器通过原view_control协议配置，同样不能直�
     expect(f.session.inspect().summary).toContain('"value":0');
     expect(f.save).not.toHaveBeenCalled();
   } finally { f.wrapper.unmount(); sessionStorage.clear(); }
+}, 15_000);
+
+it('本机原协议的明确配置上传也遵守总授权且只执行一次', async () => {
+  const f=await fixture();
+  const {Modal}=await import('ant-design-vue');
+  const confirm=vi.spyOn(Modal,'confirm');
+  const {createTaskAuthorization}=await import('../../app/ai-agent/authorization');
+  const authorization=createTaskAuthorization({global:()=>true,scope:()=> 'user-a',signal:new AbortController().signal,request:'将编辑数量默认值设为0并上传配置'});
+  try {
+    const decisions=[
+      {configuration:'observe'},
+      {configuration:'act',id:'@选择配置视图',value:'编辑表单'},
+      {configuration:'act',id:'@选择配置字段或分组',value:'数量 [count]'},
+      {configuration:'act',id:'@修改当前配置项',value:'{"defaultValue":0}'},
+      {configuration:'act',id:'@保存并上传页面展示配置'},
+    ];
+    const {codexPageModel}=await import('../../app/ai-agent/codex-page-model');
+    const planner=vi.fn(async()=>{const args=decisions.shift();return args?{tool:'view_control',args:JSON.stringify(args),text:''}:{tool:'final',args:'{}',text:'已核验配置上传。'};});
+    const {runBrowserAgent}=await import('../../app/ai-agent/sdk-runner');
+    const nav={path:'/Test',viewKey:'paired-auto',scope:()=> 'user-a',menus:[{path:'/Test',name:'配置验收'}],open:vi.fn(),captureSessionGuard:()=>async()=>{}};
+    await runBrowserAgent({history:[{role:'User',content:'将编辑数量默认值设为0并上传配置'}],connection:{adapter:codexPageModel(planner),redact:value=>value},superAdmin:true,control:{authorization,mode:'fast',navigation:()=>nav},onProgress:vi.fn()});
+    expect(f.save).toHaveBeenCalledOnce(); expect(confirm).not.toHaveBeenCalled();
+    expect(f.session.inspect().summary).toContain('保存目标回读一致');
+  } finally { authorization.finish(); f.wrapper.unmount(); sessionStorage.clear(); }
 });

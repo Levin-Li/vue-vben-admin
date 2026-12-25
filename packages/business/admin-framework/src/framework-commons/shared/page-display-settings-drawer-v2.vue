@@ -2311,7 +2311,7 @@ function settingsAgentActions(): PageOperation[] {
         ? 'JSON局部补丁：label别名、placeholder占位符、rangeStartPlaceholder/rangeEndPlaceholder范围提示、emptyQueryLabel全部选项标题、defaultValue原类型值、forceUpdate(null继承/true/false，仅编辑)、order顺序、layoutGroup分组键、inputDisplay、visibleForPlatformUser、visibleRoleCodes数组、visibility依赖/互斥。不能取消接口必填；提交方式用单独选项。'
         : kind === 'group'
           ? 'JSON局部补丁：title、order、displayStyle(divider/card/border)、defaultExpanded、defaultExpandedRows(1..10/all)、showSubmitCheckbox、visibleRoleCodes、visibility'
-          : 'JSON局部补丁：title、order、width/minWidth/maxWidth(数字rem或auto)、overflowStrategy、visible(mode:always/hidden/script)、valueDisplay、visibleRoleCodes；列另可设fixed、sortable、sortField、wrapLines';
+          : 'JSON局部补丁：title、order、width/minWidth/maxWidth(数字rem或auto)、overflowStrategy、visible(mode:always/hidden/script)、valueDisplay、visibleRoleCodes；列另可设beautifyDisplay(default/on)、fixed、sortable、sortField、wrapLines';
     actions.push(
       change(
         '修改当前配置项',
@@ -2430,7 +2430,7 @@ function settingsAgentActions(): PageOperation[] {
   actions.push(
     change(
       '修改当前视图基础配置',
-      'JSON局部补丁。查询:autoSearch/addAllOption/multiRowLayout/defaultHideFieldTitle/collapsedRows/defaultExpanded；表单:modalMaxWidth/modalMaxHeight，新增编辑:initialMode(auto/brief/wizard/quick/normal)，编辑:autoForceUpdateField，详情:showEmptyValues；列表:actionDisplay/visibleActionCount/defaultMinColumnWidth/defaultMaxColumnWidth/defaultOverflowStrategy/defaultWrapLines/showAllPageRows/clickRowDetail',
+      'JSON局部补丁。查询:autoSearch/addAllOption/multiRowLayout/defaultHideFieldTitle/collapsedRows/defaultExpanded；表单:modalMaxWidth/modalMaxHeight，新增编辑:initialMode(auto/brief/wizard/quick/normal)，编辑:autoForceUpdateField，详情:showEmptyValues；列表:beautifyDisplay(default/off)/actionDisplay/visibleActionCount/defaultMinColumnWidth/defaultMaxColumnWidth/defaultOverflowStrategy/defaultWrapLines/showAllPageRows/clickRowDetail',
       (value) => {
         const patch = parseSettingsPatch(activeKey.value, value);
         Object.assign(
@@ -2613,9 +2613,9 @@ function settingsAgentActions(): PageOperation[] {
 }
 function settingsAgentBase() {
   const holder = draft.value[activeKey.value] || {};
-  const allowed = ['modalMaxWidth', 'modalMaxHeight', 'initialMode', 'quickFill', 'autoForceUpdateField', 'showEmptyValues', 'autoSearch', 'addAllOption', 'multiRowLayout', 'defaultHideFieldTitle', 'collapsedRows', 'defaultExpanded', 'unassignedExpandedRows', 'clickRowDetail', 'actionDisplay', 'visibleActionCount', 'defaultMinColumnWidth', 'defaultMaxColumnWidth', 'defaultOverflowStrategy', 'defaultWrapLines', 'showAllPageRows'];
+  const allowed = ['beautifyDisplay', 'modalMaxWidth', 'modalMaxHeight', 'initialMode', 'quickFill', 'autoForceUpdateField', 'showEmptyValues', 'autoSearch', 'addAllOption', 'multiRowLayout', 'defaultHideFieldTitle', 'collapsedRows', 'defaultExpanded', 'unassignedExpandedRows', 'clickRowDetail', 'actionDisplay', 'visibleActionCount', 'defaultMinColumnWidth', 'defaultMaxColumnWidth', 'defaultOverflowStrategy', 'defaultWrapLines', 'showAllPageRows'];
   return Object.fromEntries(Object.entries(holder).filter(([key]) => allowed.includes(key)).map(([key, value]) => [key,
-    typeof value === 'string' && !/^(?:[0-9.]+(?:rem|px|vw|vh|vmin|vmax|%)?|auto|brief|wizard|quick|normal|all|fixed|ellipsis|wrap|equal|natural)$/.test(value) ? '需在原界面核对' : value]));
+    typeof value === 'string' && !/^(?:[0-9.]+(?:rem|px|vw|vh|vmin|vmax|%)?|auto|brief|wizard|quick|normal|all|fixed|ellipsis|wrap|equal|natural|default|off|on)$/.test(value) ? '需在原界面核对' : value]));
 }
 usePageOperations(() => {
   const context = props.agentContext;

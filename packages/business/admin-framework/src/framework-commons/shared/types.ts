@@ -84,6 +84,8 @@ export type CrudOptionLoader = ((
 };
 
 export interface CrudFieldConfig {
+  /** 列表单字段显式开启美化；默认按列表策略识别名称及有限选项。 */
+  beautifyDisplay?: 'default' | 'on';
   /** 将字段值作为组织或用户 ID 摘要展示，不改变表单类型。 */
   userOrgSummary?: 'org' | 'user';
   '@JsonSchema'?: Record<string, any> | string;
@@ -343,6 +345,7 @@ export interface CrudPageDisplayQueryViewConfig extends CrudPageDisplayGroupedVi
 }
 
 export interface CrudPageDisplayHeaderConfig extends CrudPageDisplayFieldConfig {
+  beautifyDisplay?: 'default' | 'on';
   /** 前端展示专用列，不映射后端实体字段。 */
   virtual?: boolean;
   /** 虚拟列引用的真实字段键，不接受表达式。 */
@@ -406,6 +409,8 @@ export interface CrudPageDisplayConfig {
   detail?: CrudPageDisplayDetailViewConfig;
   edit?: CrudPageDisplayEditViewConfig;
   list?: {
+    /** 默认仅美化名称与有限选项；关闭可由单列显式开启覆盖。 */
+    beautifyDisplay?: 'default' | 'off';
     clickRowDetail?: boolean;
     actionDisplay?: 'auto' | 'fixed';
     visibleActionCount?: number;

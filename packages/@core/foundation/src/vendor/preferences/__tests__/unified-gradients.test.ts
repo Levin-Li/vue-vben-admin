@@ -11,7 +11,7 @@ import {
   migrateThemeLayoutStandard,
 } from '../system-theme';
 
-it('上下入口与旧兼容入口共享区域配置，总开关暂停后不丢配色', () => {
+it('旧入口仍能读回配置，独立区域不再受总开关门控', () => {
   const manager = new PreferenceManager();
   manager.updatePreferences({
     navigation: { gradientEnabled: true, gradientSidebarEnabled: false },
@@ -36,7 +36,7 @@ it('上下入口与旧兼容入口共享区域配置，总开关暂停后不丢�
     '#123456',
   );
   manager.updatePreferences({ navigation: { gradientEnabled: false } });
-  expect(activeSurfaceGradients(manager.getPreferences())).toBeUndefined();
+  expect(activeSurfaceGradients(manager.getPreferences()).sidebar?.enabled).toBe(true);
   manager.updatePreferences({ navigation: { gradientEnabled: true } });
   expect(activeSurfaceGradients(manager.getPreferences())?.sidebar?.start).toBe(
     '#123456',
@@ -69,7 +69,6 @@ it('旧配置优先保留显式关闭与独立颜色，覆盖当前及全部主�
     'sunny-orange',
     'glacier-blue',
     'apricot-orange',
-    'clear-blue',
     'morning-orange',
     'galaxy-glass',
     'galaxy-aurora',

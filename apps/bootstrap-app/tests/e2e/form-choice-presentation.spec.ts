@@ -191,6 +191,8 @@ test('新增编辑独立占位符，缩放后所有单行高度一致', async ({
         es.map((e) => e.getBoundingClientRect().height).filter((h) => h > 0),
       );
     expect(heights.every((h) => Math.abs(h - 2.25 * root) <= 2)).toBe(true);
+    const rows = await page.locator('.ant-modal:visible .ant-form-item-control-input').evaluateAll(es => es.map(e => e.getBoundingClientRect().height).filter(height => height > 0));
+    expect(rows.every(height => Math.abs(height - 2.25 * root) <= 2)).toBe(true);
   }
 });
 
@@ -262,4 +264,24 @@ test('用户手册可在文档中心检索并完整展示十六个章节', async
     '字段自定义全部标题始终优先查询总开关',
   );
   expect(errors).toEqual([]);
+});
+
+test('动态占位符随值变化，查询和新增已展示宽度保持稳定', async ({ page }) => {
+  await page.goto(url + '&dynamic-placeholder');
+  await expect(page.locator('.ant-table-row')).toHaveCount(1);
+  const expand = page.getByRole('button', { name: '展开', exact: true });
+  if (await expand.isVisible()) await expand.click();
+  const input = page.locator('[data-query-item="name"] input');
+  const before = (await input.boundingBox())!.width;
+  await input.fill('动态变化');
+  await expect(input).toHaveAttribute('placeholder', /动态提示变长/);
+  expect((await input.boundingBox())!.width).toBe(before);
+  await input.fill('');
+  await page.getByRole('button', { name: /^新\s*增$/ }).click();
+  await page.waitForFunction(() => !document.querySelector('.ant-zoom-enter-active, .ant-zoom-appear-active'));
+  const formInput = page.locator('.ant-modal:visible [data-crud-form-field="name"] input');
+  const formWidth = (await formInput.boundingBox())!.width;
+  await formInput.fill('动态变化');
+  await expect(formInput).toHaveAttribute('placeholder', /动态提示变长/);
+  expect((await formInput.boundingBox())!.width).toBe(formWidth);
 });

@@ -3,14 +3,27 @@ import { describe, expect, it } from 'vitest';
 import {
   defineAdminModuleLocales,
   defineAdminPageOverrides,
+  getListBeautifyPreset,
+  ListBeautifyCell,
   matchPatternList,
   PatternListEditor,
   useDraggableFloatingPanels,
   useLayoutHeaderExtensionArea,
   useUserDropdownMenuItems,
 } from '../index';
+import {
+  getListBeautifyPreset as frameworkPreset,
+  ListBeautifyCell as FrameworkCell,
+} from '../framework-commons';
 
 describe('@levin/admin-framework public entry', () => {
+  it('两个公开入口复用同一列表美化组件与稳定映射', () => {
+    expect(ListBeautifyCell).toBe(FrameworkCell);
+    expect(getListBeautifyPreset).toBe(frameworkPreset);
+    expect(getListBeautifyPreset('名称', '客户一', 'other')).toEqual(
+      frameworkPreset('名称', '客户一', 'other'),
+    );
+  });
   it('exports downstream extension helpers from the package root', () => {
     expect(typeof defineAdminModuleLocales).toBe('function');
     expect(typeof defineAdminPageOverrides).toBe('function');

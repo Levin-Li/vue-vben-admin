@@ -4,6 +4,8 @@ export * from './app/views/_core/authentication/behavior-captcha';
 export * from './app/options';
 export * from './event-bus';
 export * from './locale-utils';
+export * from './shared/list-beautify';
+export { default as ListBeautifyCell } from './shared/list-beautify-cell.vue';
 export * from './menu-fixed-query';
 export * from './module-contract';
 export * from './page-operation-metadata';

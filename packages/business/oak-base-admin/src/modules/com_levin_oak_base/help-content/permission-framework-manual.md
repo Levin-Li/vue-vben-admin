@@ -226,3 +226,5 @@
 
 144. [角色管理](?doc=guide-role-user)、[用户管理](?doc=guide-user-user)、[菜单管理](?doc=guide-menu-user)、[权限项定义](?doc=guide-rbac-permission-item-user)提供各页面入口。
 145. [角色权限变更预览](?doc=role-permission-preview)、[角色分配与选项刷新](?doc=role-assignment-refresh)、AI 助手业务指南（资料未收录在线帮助）说明对应操作及确认流程。
+
+146. 普通资料编辑与授权维护分开判断：资料字段按实际开放的白名单和基本管理资格维护，不以能修改姓名或备注推断可转授权限。角色、权限、数据范围及机密等级等授权字段在资格不足时仍须只读，分配和保存继续走本手册的专用授权检查。

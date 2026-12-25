@@ -468,7 +468,7 @@ const navigationThemeClass = computed(() => [
   ...(preferences.theme.systemPreset !== 'classic'
     ? ['admin-system-theme-card']
     : ['admin-system-theme-classic']),
-  ...(isDark.value ? [] : getNavigationGradientClasses(preferences.navigation)),
+  ...(isDark.value ? [] : getNavigationGradientClasses(preferences.navigation, preferences)),
   { 'admin-navigation-theme-gradient-sidebar': !isDark.value && preferences.navigation.gradientEnabled &&
       surfaceGradientValue(preferences,'sidebar').enabled },
 
@@ -1495,17 +1495,7 @@ watch(
 
 /* 标准 CRUD 的多种表格实现共用低饱和主题渐变表头。 */
 .admin-navigation-theme-gradient-crud-header {
-  --admin-crud-header-gradient: linear-gradient(
-    125deg,
-    var(
-        --navigation-gradient-start-color,
-        var(--navigation-gradient-content-base)
-      )
-      0%,
-    var(--navigation-gradient-transition-color)
-      var(--navigation-gradient-transition-position),
-    var(--navigation-gradient-end-color) 100%
-  );
+  --admin-crud-header-gradient: var(--surface-crudHeader);
 }
 
 .admin-navigation-theme-gradient-crud-header
@@ -1550,80 +1540,34 @@ watch(
   background-attachment: fixed;
 }
 
+/* 滚动条占位列由表头外层统一裁剪，避免独立圆角和浅色阴影切断渐变。 */
+.admin-navigation-theme-gradient-crud-header :deep(.ant-table-thead > tr > th.ant-table-cell-scrollbar) {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
 /* CRUD 操作栏只作轻量承接，不抢占新增和工具按钮的操作层级。 */
 .admin-navigation-theme-gradient-crud-toolbar
-  :deep(.vben-crud-page > .vben-crud-section:nth-of-type(2) > .mb-3.flex) {
-  background: linear-gradient(
-    125deg,
-    var(
-        --navigation-gradient-start-color,
-        var(--navigation-gradient-content-base)
-      )
-      0%,
-    var(--navigation-gradient-transition-color)
-      var(--navigation-gradient-transition-position),
-    var(--navigation-gradient-end-color) 100%
-  );
+  :deep(.vben-crud-list-toolbar) {
+  background-image: var(--surface-crudToolbar);
   border-radius: calc(var(--radius) + 0.15rem);
 }
 
-.admin-navigation-theme-gradient-crud-table
-  :deep(.vben-crud-page > .vben-crud-section:nth-of-type(2)) {
-  background: linear-gradient(
-    125deg,
-    var(
-        --navigation-gradient-start-color,
-        var(--navigation-gradient-content-base)
-      )
-      0%,
-    var(--navigation-gradient-transition-color)
-      var(--navigation-gradient-transition-position),
-    var(--navigation-gradient-end-color) 100%
-  );
-  border-radius: calc(var(--radius) + 0.2rem);
-}
-
+/* 每一行独立绘制，普通列和固定列使用共享横坐标，选中行保留原反馈。 */
 .admin-navigation-theme-gradient-crud-rows
-  :deep(
-    .ant-table-tbody > tr,
-    .vxe-table--body-wrapper .vxe-body--row,
-    table tbody > tr
-  ) {
-  background: linear-gradient(
-    125deg,
-    var(
-        --navigation-gradient-start-color,
-        var(--navigation-gradient-content-base)
-      )
-      0%,
-    var(--navigation-gradient-transition-color)
-      var(--navigation-gradient-transition-position),
-    var(--navigation-gradient-end-color) 100%
-  ) !important;
-}
-
-.admin-navigation-theme-gradient-crud-rows
-  :deep(
-    .ant-table-tbody > tr > td,
-    .vxe-table--body-wrapper .vxe-body--row > td,
-    table tbody > tr > td
-  ) {
-  background: transparent !important;
+  :deep(.ant-table-tbody > tr:not(.ant-table-row-selected, .agent-selected-row) > td,
+    .vxe-table--body-wrapper .vxe-body--row:not(.row--checked) > td,
+    table tbody > tr:not(.ant-table-row-selected, .agent-selected-row) > td) {
+  background-color: hsl(var(--background)) !important;
+  background-image: var(--surface-crudRows) !important;
+  background-attachment: scroll !important;
+  background-size: var(--crud-row-background-size, 100% 100%) !important;
+  background-position: var(--crud-row-background-position, 0 0) !important;
 }
 
 .admin-navigation-theme-gradient-crud-query
-  :deep(.vben-crud-page > .vben-crud-section:nth-of-type(1)) {
-  background: linear-gradient(
-    125deg,
-    var(
-        --navigation-gradient-start-color,
-        var(--navigation-gradient-content-base)
-      )
-      0%,
-    var(--navigation-gradient-transition-color)
-      var(--navigation-gradient-transition-position),
-    var(--navigation-gradient-end-color) 100%
-  );
+  :deep(.vben-crud-search-section) {
+  background-image: var(--surface-crudQuery);
   border-radius: calc(var(--radius) + 0.15rem);
 }
 
@@ -1639,24 +1583,10 @@ watch(
   border-top-width: 0;
 }
 
-.admin-navigation-theme-gradient-crud-create-form
-  :deep(.vben-crud-form-modal--create .ant-modal-content),
-.admin-navigation-theme-gradient-crud-edit-form
-  :deep(.vben-crud-form-modal--edit .ant-modal-content),
-.admin-navigation-theme-gradient-crud-detail-form
-  :deep(.vben-crud-detail-form-modal .ant-modal-content) {
-  background: linear-gradient(
-    125deg,
-    var(
-        --navigation-gradient-start-color,
-        var(--navigation-gradient-content-base)
-      )
-      0%,
-    var(--navigation-gradient-transition-color)
-      var(--navigation-gradient-transition-position),
-    var(--navigation-gradient-end-color) 100%
-  );
-}
+/* 每种表单分别使用自己的背景变量。 */
+.admin-navigation-theme-gradient-crud-create-form :deep(.vben-crud-form-modal--create .ant-modal-content) { background-image: var(--surface-crudCreateForm); }
+.admin-navigation-theme-gradient-crud-edit-form :deep(.vben-crud-form-modal--edit .ant-modal-content) { background-image: var(--surface-crudEditForm); }
+.admin-navigation-theme-gradient-crud-detail-form :deep(.vben-crud-detail-form-modal .ant-modal-content) { background-image: var(--surface-crudDetailForm); }
 
 .admin-navigation-theme-gradient-crud-create-form
   :deep(

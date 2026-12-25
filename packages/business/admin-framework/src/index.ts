@@ -42,6 +42,8 @@ export * from './framework-commons/request-service';
 export * from './framework-commons/runtime';
 export * from './framework-commons/shared/administrative-area-data';
 export * from './framework-commons/shared/crud-form-elements';
+export * from './framework-commons/shared/list-beautify';
+export { default as ListBeautifyCell } from './framework-commons/shared/list-beautify-cell.vue';
 export * from './framework-commons/shared/crud-list-operations';
 export * from './framework-commons/shared/draggable-floating-panel-service';
 export * from './framework-commons/shared/mp4-json-metadata';

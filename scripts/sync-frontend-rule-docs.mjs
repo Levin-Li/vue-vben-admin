@@ -47,6 +47,7 @@ export function isReferenceDocument(path) {
   const normalized = path.replaceAll('\\', '/');
   const name = basename(path);
   const frontendRules = new Set([
+    '公共组件登记.md',
     '前端API开发规则.md',
     '前端查询表单规则.md',
     '前端模块开发规则.md',
@@ -183,6 +184,7 @@ export function syncPackageDocuments(
       'API 属性组权限的轻量分配、后端元数据契约与保存语义见 [属性组授权接入指南](docs/api-attribute-group-permissions.md)。',
       'API 属性组权限的轻量分配、后端元数据契约与保存语义见 [属性组授权接入指南](docs/api-attribute-group-permissions.md)。\n\n字段契约按需加载见 [设计](docs/data-attr-shards-design.md)、[实现说明](docs/data-attr-shards-implementation.md) 和 [使用与二次开发指南](docs/data-attr-shards-usage.md)。',
     );
+    indexedUsageDocument += '\n\n列表美化显示：[使用与集成指南](docs/list-beautify-guide.md)、[设计](docs/list-beautify-design.md)、[实现说明](docs/list-beautify-implementation.md)。';
     indexedUsageDocument +=
       '\n\nAPI 方法权限的服务级默认值与覆盖规则见 [服务权限默认值使用指南](docs/service-permission-defaults.md)。';
     indexedUsageDocument +=
@@ -200,7 +202,7 @@ export function syncPackageDocuments(
       '\n\n[权限变化、角色来源与刷新说明](docs/api-scoped-attribute-grants.md)\n\n[统一权限入口与操作字段判断](docs/authorization-context.md)\n\n[AI 助手使用与本机 Codex 连接](docs/ai-agent.md)';
   } else if (manifest.name === '@levin/oak-base-admin') {
     indexedUsageDocument +=
-      '\n\n[权限变化、角色来源与刷新说明](docs/role-permission-preview.md)';
+      '\n\n[权限变化、角色来源与刷新说明](docs/role-permission-preview.md)\n\n[用户与角色普通资料编辑指南](docs/profile-authorization-edit.md)';
   }
   const frameworkGuides =
     manifest.name === '@levin/admin-framework'
@@ -227,7 +229,7 @@ export function syncPackageDocuments(
     '@levin/admin-framework':
       '\n\n个人中心手机布局与操作见 [使用指南](docs/profile-mobile.md)。',
     '@vben/common-ui':
-      '\n\n个人中心组件响应式布局与接入方式见 [组件指南](docs/profile-component.md)。',
+      '\n\n个人中心组件响应式布局与接入方式见 [组件指南](docs/profile-component.md)。\n\n单色与多色渐变选择：[使用手册](docs/color-picker.md)、[设计](docs/color-picker-design.md)、[实现](docs/color-picker-implementation.md)。',
   };
   const profileDocument = profileDocuments[manifest.name] || '';
   const roleAssignmentDocument =

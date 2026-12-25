@@ -1,5 +1,5 @@
 {
-  "version": "6.1.17",
+  "version": "6.1.19",
   "documents": [
     {
       "id": "system-user-manual",
@@ -19,7 +19,7 @@
       "type": "使用指南",
       "source": "docs/help/authorization/权限框架-AI使用指南.md",
       "pages": [],
-      "sha256": "8f7fd92b64e09d9987fc6191784fe42a22e72ba52773efa728ab9780b1cfb3be"
+      "sha256": "1b2aa2edb14e76268379e94d5a2ccb469cc22e975e6bc358aaed3c916e6a3a46"
     },
     {
       "id": "permission-framework-manual",
@@ -46,7 +46,7 @@
           "view": "rbac-permission-item"
         }
       ],
-      "sha256": "b21f71644ec24d635893204f7b4d8768c8f511ba05b82e0a58c2c09dba91aa3d"
+      "sha256": "096793795bfd6bff8f1abf7b61193b3381965f2d4b0abe6356b4b4d534a5ea03"
     },
     {
       "id": "role-assignment-refresh",
@@ -3236,7 +3236,7 @@
       "type": "使用手册",
       "source": "frontend/admin/packages/business/admin-framework/docs/page-display-settings-user-guide.md",
       "pages": [],
-      "sha256": "4deed2a27367cee7b729c009becebcdd2db576098eca9c0931b59f9b6e5ead48"
+      "sha256": "63f820c43074b0580a8719a1257aea55e1833180e4f4de3598e1bd8e7d9682a6"
     }
   ]
 }

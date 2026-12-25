@@ -40,6 +40,16 @@ function updateConfig(patch: Partial<CrudPageDisplayListConfig>) {
   <!-- 专属设置融入主抽屉工具区，避免重复外框和外围间距。 -->
   <section class="contents">
     <Form layout="inline" :style="{ display: 'contents' }">
+      <Form.Item label="美化显示" class="mb-0">
+        <Radio.Group
+          aria-label="列表美化显示"
+            button-style="solid"
+            option-type="button"
+          :value="config.beautifyDisplay ?? 'default'"
+          :options="[{ label: '默认', value: 'default' }, { label: '关闭', value: 'off' }]"
+          @update:value="value => updateConfig({ beautifyDisplay: value })"
+        />
+      </Form.Item>
       <Form.Item label="点击行打开详情" class="mb-0">
         <Switch aria-label="点击行打开详情" :checked="config.clickRowDetail !== false"
           @update:checked="value=>updateConfig({clickRowDetail:value===true})" />

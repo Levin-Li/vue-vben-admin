@@ -1,3 +1,4 @@
+import { isAgentTenant } from '../../agent-operation-policy';
 import type { AdminFrontendModule } from '../../module-contract';
 import type { Navigation } from './page';
 
@@ -39,7 +40,7 @@ export function localBusinessPages(
       const route = nav.resolve?.(node.path) ?? nav.resolveView?.(node.path);
       if (!route && (nav.resolve || nav.resolveView)) continue;
       const path = route?.path ?? node.path;
-      if (!internal(path)) continue;
+      if (!internal(path) || isAgentTenant((route as { resource?: string })?.resource || path)) continue;
       const title = route?.title || label;
       if (!title) continue;
       const matches = mappings.filter((m) => m.path === path && !m.hideInMenu);
