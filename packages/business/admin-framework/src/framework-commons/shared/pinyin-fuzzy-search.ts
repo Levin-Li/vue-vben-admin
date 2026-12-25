@@ -13,7 +13,6 @@ export function matchesPinyinFuzzySearch(
 
   // 优先按原文本执行包含匹配，中文关键字也保留直接查找。
   if (originalText.toLowerCase().includes(normalizedKeyword)) return true;
-  if (/\p{Script=Han}/u.test(normalizedKeyword)) return false;
 
   let fullSpelling = '';
   let initials = '';

@@ -1,0 +1,265 @@
+import { test, expect } from '@playwright/test';
+
+const url = 'http://127.0.0.1:5678/common-search?fixture=form-choice';
+
+test('单行自然宽度、统一高度、按钮右下及单条数据无无效滚动', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto(url);
+  await expect(page.locator('.ant-table-row')).toHaveCount(1);
+  const fields = page.locator('[data-query-item]');
+  const widths = await fields.evaluateAll((es) =>
+    es.map((e) => e.getBoundingClientRect().width),
+  );
+  expect(new Set(widths).size).toBeGreaterThan(1);
+  const heights = await fields.evaluateAll((es) =>
+    es.map((e) => e.getBoundingClientRect().height),
+  );
+  expect(heights.every((height) => Math.abs(height - 36) <= 1)).toBe(true);
+  const actions = await page.locator('.vben-crud-search-actions').boundingBox();
+  const panel = await page
+    .locator('.vben-crud-search-form > div')
+    .boundingBox();
+  expect(
+    Math.abs(actions!.x + actions!.width - panel!.x - panel!.width),
+  ).toBeLessThan(5);
+  const input = page.getByPlaceholder('输入名称或编号，支持完整关键字');
+  const before = await input.boundingBox();
+  await input.fill('一个很长很长的输入值'.repeat(10));
+  expect((await input.boundingBox())!.width).toBe(before!.width);
+  const scroll = await page.locator('.ant-table-body').evaluate((e) => ({
+    c: e.clientHeight,
+    s: e.scrollHeight,
+    w: e.clientWidth,
+    sw: e.scrollWidth,
+  }));
+  expect(scroll.s).toBeLessThanOrEqual(scroll.c);
+  expect(scroll.sw).toBeLessThanOrEqual(scroll.w);
+  await page.setViewportSize({ width: 480, height: 800 });
+  await expect(
+    page.getByRole('button', { name: '展开', exact: true }),
+  ).toBeVisible();
+  expect(
+    await page.locator('body').evaluate((e) => e.scrollWidth),
+  ).toBeLessThanOrEqual(481);
+  expect(errors).toEqual([]);
+});
+
+test('全部自定义标题独立总开关；本地三种搜索与远程逻辑', async ({ page }) => {
+  await page.goto(url);
+  await expect(page.locator('.ant-table-row')).toHaveCount(1);
+  const choice = page.locator('[data-query-item="choice"] .ant-select');
+  await expect(choice).toContainText('请选择服务插件');
+  await choice.click();
+  await expect(
+    page
+      .locator('.ant-select-item-option-content')
+      .filter({ hasText: /^任意服务插件$/ }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  const status = page.locator('[data-query-item="status"] .ant-select');
+  await status.click();
+  await expect(
+    page
+      .locator('.ant-select-item-option-content')
+      .filter({ hasText: /^全部/ }),
+  ).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  const local = page.locator('[data-test="all-choices"] .ant-select').first();
+  const input = local.locator('input');
+  for (const word of ['户管', 'yonghu', 'YHGL']) {
+    await input.fill(word);
+    await expect(
+      page.locator(
+        '.ant-select-dropdown:visible .ant-select-item-option-content',
+      ),
+    ).toHaveText(['用户管理']);
+  }
+  await page.keyboard.press('Escape');
+  const remote = page.locator('[data-query-item="remote"] input');
+  await remote.fill('远程关键词');
+  await expect
+    .poll(() => page.evaluate(() => (window as any).remoteTerms))
+    .toContain('远程关键词');
+  await expect(
+    page.locator(
+      '.ant-select-dropdown:visible .ant-select-item-option-content',
+    ),
+  ).toHaveCount(3);
+});
+
+test('所有类型下拉自适应至50rem，实际截断才显示完整提示', async ({ page }) => {
+  await page.goto(url);
+  await expect(page.locator('.ant-table-row')).toHaveCount(1);
+  for (const index of [0, 1, 3]) {
+    const control = page
+      .locator('[data-test="all-choices"] .ant-select')
+      .nth(index);
+    await control.click();
+    const listId = await control.locator('input').getAttribute('aria-controls');
+    const popup =
+      index === 3
+        ? page.locator('.ant-tree-select-dropdown:visible')
+        : page
+            .locator('.ant-select-dropdown')
+            .filter({ has: page.locator('#' + listId) });
+    await expect(popup).toBeVisible();
+    await expect
+      .poll(() => popup.evaluate((e) => e.getBoundingClientRect().width))
+      .toBeLessThanOrEqual(800);
+    const label = popup
+      .locator('.ant-select-item-option-content, .ant-select-tree-title')
+      .filter({ hasText: '百度智能云' })
+      .first();
+    await label.hover();
+    await expect(page.locator('.levin-choice-tooltip')).toBeVisible();
+    await expect(page.locator('.levin-choice-tooltip')).toContainText(
+      '完整业务说明',
+    );
+    await popup
+      .locator('.ant-select-item-option-content, .ant-select-tree-title')
+      .filter({ hasText: /^短名称$/ })
+      .first()
+      .hover();
+    await expect(page.locator('.levin-choice-tooltip')).toBeHidden();
+    await page.keyboard.press('Escape');
+  }
+  const cascader = page.locator('[data-test="all-choices"] .ant-cascader');
+  await cascader.locator('input').fill('yhgl');
+  await expect(page.locator('.ant-cascader-menu-item-content')).toContainText(
+    '用户管理',
+  );
+});
+
+test('等宽与自然多行、空态底线和滚动条透明至悬停', async ({ page }) => {
+  await page.setViewportSize({ width: 950, height: 1000 });
+  for (const mode of ['equal', 'natural']) {
+    await page.goto(url + '&expanded&layout=' + mode + '&empty');
+    await expect(page.locator('.ant-table-placeholder')).toBeVisible();
+    const expand = page.getByRole('button', { name: '展开', exact: true });
+    if (await expand.isVisible()) await expand.click();
+    await expect(
+      page.locator('[data-query-item="name"] input'),
+    ).toHaveAttribute('placeholder', '输入名称或编号，支持完整关键字');
+
+    const widths = await page
+      .locator('[data-query-item]')
+      .evaluateAll((es) => es.map((e) => e.getBoundingClientRect().width));
+    expect(Math.max(...widths) - Math.min(...widths) <= 1).toBe(
+      mode === 'equal',
+    );
+    const border = await page
+      .locator('.ant-table-placeholder td')
+      .evaluate((e) => getComputedStyle(e).borderBottomWidth);
+    expect(border).toBe('0px');
+    await page.mouse.move(0, 0);
+    const body = page.locator('.ant-table-body');
+    const before = await body.evaluate(
+      (e) => getComputedStyle(e).scrollbarColor,
+    );
+    await body.hover();
+    expect(
+      await body.evaluate((e) => getComputedStyle(e).scrollbarColor),
+    ).not.toBe(before);
+  }
+});
+
+test('新增编辑独立占位符，缩放后所有单行高度一致', async ({ page }) => {
+  for (const root of [16, 20, 24, 32, 56, 64]) {
+    await page.goto(url + '&root=' + root);
+    await expect(page.locator('.ant-table-row')).toHaveCount(1);
+    await page.getByRole('button', { name: /^新\s*增$/ }).click();
+    await expect(page.getByPlaceholder('新增名称提示')).toBeVisible();
+    const input = page.getByPlaceholder('新增名称提示');
+    await page.waitForFunction(
+      () =>
+        !document.querySelector(
+          '.ant-zoom-enter-active, .ant-zoom-appear-active',
+        ),
+    );
+    const width = (await input.boundingBox())!.width;
+    await input.fill('随意输入较长内容'.repeat(5));
+    expect((await input.boundingBox())!.width).toBe(width);
+    const heights = await page
+      .locator('.ant-modal:visible')
+      .locator(
+        '.ant-input:not(textarea), .ant-select-selector, .ant-picker, .ant-input-number',
+      )
+      .evaluateAll((es) =>
+        es.map((e) => e.getBoundingClientRect().height).filter((h) => h > 0),
+      );
+    expect(heights.every((h) => Math.abs(h - 2.25 * root) <= 2)).toBe(true);
+  }
+});
+
+test('界面倍率变化后浮层不超视口且长项仍可悬停', async ({ page }) => {
+  for (const zoom of [1, 1.25, 1.5, 2, 3.5, 4]) {
+    await page.goto(url + '&zoom=' + zoom);
+    await expect(page.locator('.ant-table-row')).toHaveCount(1);
+    const control = page
+      .locator('[data-test="all-choices"] .ant-select')
+      .first();
+    await control.click();
+    const id = await control.locator('input').getAttribute('aria-controls');
+    const popup = page
+      .locator('.ant-select-dropdown')
+      .filter({ has: page.locator('#' + id) });
+    await expect(popup).toBeVisible();
+    await expect
+      .poll(async () => (await popup.boundingBox())!.width)
+      .toBeLessThanOrEqual(1710);
+    await expect
+      .poll(async () => {
+        const box = (await popup.boundingBox())!;
+        return box.x + box.width;
+      })
+      .toBeLessThanOrEqual(1711);
+    await popup
+      .locator('.ant-select-item-option-content')
+      .filter({ hasText: '百度智能云' })
+      .hover();
+    await expect(page.locator('.levin-choice-tooltip')).toBeVisible();
+  }
+});
+
+test('合并范围读取字段配置中的独立起止占位符', async ({ page }) => {
+  await page.setViewportSize({ width: 950, height: 1000 });
+  await page.goto(url + '&range');
+  await expect(page.locator('.ant-table-row')).toHaveCount(1);
+  const expand = page.getByRole('button', { name: '展开', exact: true });
+  if (await expand.isVisible()) await expand.click();
+  const range = page.locator('.vben-crud-search-section .ant-picker-range');
+  await expect(range.locator('input').first()).toHaveAttribute(
+    'placeholder',
+    '选择起始日期',
+  );
+  await expect(range.locator('input').last()).toHaveAttribute(
+    'placeholder',
+    '选择截止日期',
+  );
+});
+
+test('用户手册可在文档中心检索并完整展示十六个章节', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('http://127.0.0.1:5678/common-search?page=help-center');
+  await page.getByPlaceholder('搜索标题、模块或资源名').fill('页面展示设置');
+  await page.getByText('页面展示设置用户手册', { exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: /这项功能解决什么问题/ }),
+  ).toBeVisible();
+  const sections = await page
+    .getByRole('heading', { level: 2 })
+    .allTextContents();
+  expect(sections.filter(title => /^\d+\./.test(title))).toHaveLength(16);
+  await expect(page.getByRole('heading', { name: 'AI 助手快速执行规则', exact: true })).toBeAttached();
+  await expect(
+    page.getByRole('heading', { name: /用 AI 助手配置/ }),
+  ).toBeAttached();
+  await expect(page.locator('body')).toContainText(
+    '字段自定义全部标题始终优先查询总开关',
+  );
+  expect(errors).toEqual([]);
+});

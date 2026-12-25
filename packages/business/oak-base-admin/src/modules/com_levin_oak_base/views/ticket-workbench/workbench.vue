@@ -853,7 +853,7 @@ watch(
         v-bind="selectViewport.select"
         :value="categoryFilter"
         :options="categoryOptions"
-        placeholder="全部分类"
+        placeholder="请选择分类"
         not-found-content="暂无分类，请联系管理员配置"
         allow-clear
         style="width: 10rem"

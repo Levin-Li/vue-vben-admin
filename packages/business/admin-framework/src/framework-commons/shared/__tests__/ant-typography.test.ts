@@ -103,6 +103,8 @@ it.each([true, false])(
     for (const root of [16, 18, 22, 32]) {
       const result = antControlTheme(root, 14, compact);
       for (const name of [
+        'Input',
+        'AutoComplete',
         'InputNumber',
         'Select',
         'TreeSelect',
@@ -111,7 +113,7 @@ it.each([true, false])(
       ] as const) {
         expect(result.components[name].controlHeight).toBe(2.25 * root);
       }
-      expect(result.components.Input ?? {}).not.toHaveProperty('controlHeight');
+      expect(result.components.Input.controlHeight).toBe(2.25 * root);
       expect(result.token.controlHeight).toBe(2 * root);
     }
   },

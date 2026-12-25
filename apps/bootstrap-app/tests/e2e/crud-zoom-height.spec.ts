@@ -41,7 +41,11 @@ test('公共 CRUD 缩放后限制可用高度，分页跟随表格且保留固�
   const pagination = section.locator('.ant-pagination');
   const body = section.locator('.ant-table-body');
   await expect(pagination).toBeVisible({ timeout: 30_000 });
-  await expect(pagination).toContainText('1-20');
+  // 首屏条数按实际可用高度计算，不把某一旧字号下的 20 条写死。
+  await expect(pagination).toContainText(/第 1-\d+ 条 \/ 共 55 条/);
+  const initialRows = await body.locator('.ant-table-row').count();
+  expect(initialRows).toBeGreaterThanOrEqual(10);
+  expect(initialRows).toBeLessThanOrEqual(50);
   // 首屏扩容之后手动切回短表，继续核对分页位置及下方留白。
   await pagination.locator('.ant-select').click();
   await page.getByText('10 / page', { exact: true }).last().click();
@@ -51,9 +55,8 @@ test('公共 CRUD 缩放后限制可用高度，分页跟随表格且保留固�
     const sectionElement = document.querySelector('.vben-crud-list-section');
     if (!paginationElement || !sectionElement) throw new Error('列表未渲染');
     const p = paginationElement.getBoundingClientRect();
-    const s = sectionElement.getBoundingClientRect();
     return {
-      space: s.bottom - p.bottom,
+      space: window.innerHeight - p.bottom,
       position: getComputedStyle(paginationElement).position,
     };
   });
@@ -259,8 +262,7 @@ test('公共 CRUD 缩放后限制可用高度，分页跟随表格且保留固�
   const lastPagination = await pagination.boundingBox();
   if (!lastSection || !lastPagination) throw new Error('末页分页不可见');
   expect(
-    lastSection.y +
-      lastSection.height -
+    (await page.evaluate(() => window.innerHeight)) -
       (lastPagination.y + lastPagination.height),
   ).toBeGreaterThan(400);
   // 按真实加载路径读取展示设置，避免直接修改组件内部计算结果。

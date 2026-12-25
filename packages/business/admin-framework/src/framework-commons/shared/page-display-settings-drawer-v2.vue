@@ -43,6 +43,7 @@ import {
   Modal,
   Popover,
   Select,
+  Radio,
   Switch,
   Tabs,
   Tooltip,
@@ -2307,7 +2308,7 @@ function settingsAgentActions(): PageOperation[] {
         : selected.kind;
     const format =
       kind === 'field'
-        ? 'JSON局部补丁：label别名、defaultValue原类型值、forceUpdate(null继承/true/false，仅编辑)、order顺序、layoutGroup分组键、inputDisplay、visibleForPlatformUser、visibleRoleCodes数组、visibility依赖/互斥。不能取消接口必填；提交方式用单独选项。'
+        ? 'JSON局部补丁：label别名、placeholder占位符、rangeStartPlaceholder/rangeEndPlaceholder范围提示、emptyQueryLabel全部选项标题、defaultValue原类型值、forceUpdate(null继承/true/false，仅编辑)、order顺序、layoutGroup分组键、inputDisplay、visibleForPlatformUser、visibleRoleCodes数组、visibility依赖/互斥。不能取消接口必填；提交方式用单独选项。'
         : kind === 'group'
           ? 'JSON局部补丁：title、order、displayStyle(divider/card/border)、defaultExpanded、defaultExpandedRows(1..10/all)、showSubmitCheckbox、visibleRoleCodes、visibility'
           : 'JSON局部补丁：title、order、width/minWidth/maxWidth(数字rem或auto)、overflowStrategy、visible(mode:always/hidden/script)、valueDisplay、visibleRoleCodes；列另可设fixed、sortable、sortField、wrapLines';
@@ -2429,7 +2430,7 @@ function settingsAgentActions(): PageOperation[] {
   actions.push(
     change(
       '修改当前视图基础配置',
-      'JSON局部补丁。查询:autoSearch/defaultHideFieldTitle/collapsedRows/defaultExpanded；表单:modalMaxWidth/modalMaxHeight，新增编辑:initialMode(auto/brief/wizard/quick/normal)，编辑:autoForceUpdateField，详情:showEmptyValues；列表:actionDisplay/visibleActionCount/defaultMinColumnWidth/defaultMaxColumnWidth/defaultOverflowStrategy/defaultWrapLines/showAllPageRows/clickRowDetail',
+      'JSON局部补丁。查询:autoSearch/addAllOption/multiRowLayout/defaultHideFieldTitle/collapsedRows/defaultExpanded；表单:modalMaxWidth/modalMaxHeight，新增编辑:initialMode(auto/brief/wizard/quick/normal)，编辑:autoForceUpdateField，详情:showEmptyValues；列表:actionDisplay/visibleActionCount/defaultMinColumnWidth/defaultMaxColumnWidth/defaultOverflowStrategy/defaultWrapLines/showAllPageRows/clickRowDetail',
       (value) => {
         const patch = parseSettingsPatch(activeKey.value, value);
         Object.assign(
@@ -2612,9 +2613,9 @@ function settingsAgentActions(): PageOperation[] {
 }
 function settingsAgentBase() {
   const holder = draft.value[activeKey.value] || {};
-  const allowed = ['modalMaxWidth', 'modalMaxHeight', 'initialMode', 'quickFill', 'autoForceUpdateField', 'showEmptyValues', 'autoSearch', 'defaultHideFieldTitle', 'collapsedRows', 'defaultExpanded', 'unassignedExpandedRows', 'clickRowDetail', 'actionDisplay', 'visibleActionCount', 'defaultMinColumnWidth', 'defaultMaxColumnWidth', 'defaultOverflowStrategy', 'defaultWrapLines', 'showAllPageRows'];
+  const allowed = ['modalMaxWidth', 'modalMaxHeight', 'initialMode', 'quickFill', 'autoForceUpdateField', 'showEmptyValues', 'autoSearch', 'addAllOption', 'multiRowLayout', 'defaultHideFieldTitle', 'collapsedRows', 'defaultExpanded', 'unassignedExpandedRows', 'clickRowDetail', 'actionDisplay', 'visibleActionCount', 'defaultMinColumnWidth', 'defaultMaxColumnWidth', 'defaultOverflowStrategy', 'defaultWrapLines', 'showAllPageRows'];
   return Object.fromEntries(Object.entries(holder).filter(([key]) => allowed.includes(key)).map(([key, value]) => [key,
-    typeof value === 'string' && !/^(?:[0-9.]+(?:rem|px|vw|vh|vmin|vmax|%)?|auto|brief|wizard|quick|normal|all|fixed|ellipsis|wrap)$/.test(value) ? '需在原界面核对' : value]));
+    typeof value === 'string' && !/^(?:[0-9.]+(?:rem|px|vw|vh|vmin|vmax|%)?|auto|brief|wizard|quick|normal|all|fixed|ellipsis|wrap|equal|natural)$/.test(value) ? '需在原界面核对' : value]));
 }
 usePageOperations(() => {
   const context = props.agentContext;
@@ -2647,6 +2648,7 @@ usePageOperations(() => {
       view: viewTitle(activeKey.value),
       selected: selectedEntry.value?.kind,
       base: settingsAgentBase(),
+      guide: { title: '页面展示设置用户手册', documentId: 'page-display-settings-guide', read: '文档中心搜索或按文档ID读取' },
       keepAlive: draft.value.keepAlive ?? (props.defaultKeepAlive !== false),
       sourceRequired: (activeKey.value === 'create' || activeKey.value === 'edit') && selectedEntry.value?.kind === 'field' ? isSourceFieldRequired(selectedEntry.value.item.key, activeKey.value) : false,
       canSetDefault: selectedSourceField.value ? publicField(selectedSourceField.value) : false,
@@ -2839,6 +2841,22 @@ onMounted(() => {
                   />
                 </Form.Item>
               </Tooltip>
+              <!-- 总开关只为未自定义标题的字段提供默认值。 -->
+              <Form.Item label="下拉选择添加全部xxx选项" class="mb-0">
+                <Tooltip title="为未自定义全部选项标题的下拉字段添加‘全部＋字段名’选项。字段已配置自定义标题时，始终添加，不受此开关影响。">
+                  <Switch aria-label="下拉选择添加全部xxx选项"
+                    :checked="queryHolder().addAllOption ?? false"
+                    @update:checked="queryHolder().addAllOption = Boolean($event)" />
+                </Tooltip>
+              </Form.Item>
+              <Form.Item label="面板多行排列模式" class="mb-0">
+                <Radio.Group aria-label="面板多行排列模式"
+                  :value="queryHolder().multiRowLayout ?? 'equal'"
+                  @update:value="queryHolder().multiRowLayout = $event">
+                  <Radio.Button value="equal">等宽排列</Radio.Button>
+                  <Radio.Button value="natural">自然排列</Radio.Button>
+                </Radio.Group>
+              </Form.Item>
             </Form>
           </section>
 

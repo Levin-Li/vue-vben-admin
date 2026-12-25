@@ -325,6 +325,26 @@ function scriptLabel(expression?: string) {
             <Radio.Button value="hidden">不展示</Radio.Button>
           </Radio.Group>
         </Form.Item>
+        <template v-if="view !== 'detail'">
+          <Form.Item label="占位符">
+            <Input :value="field.placeholder" aria-label="占位符" placeholder="留空使用默认提示"
+              @update:value="patchProperty('placeholder', $event)" />
+          </Form.Item>
+          <Form.Item label="范围起始占位符">
+            <Input :value="field.rangeStartPlaceholder" aria-label="范围起始占位符" placeholder="范围控件生效"
+              @update:value="patchProperty('rangeStartPlaceholder', $event)" />
+          </Form.Item>
+          <Form.Item label="范围结束占位符">
+            <Input :value="field.rangeEndPlaceholder" aria-label="范围结束占位符" placeholder="范围控件生效"
+              @update:value="patchProperty('rangeEndPlaceholder', $event)" />
+          </Form.Item>
+          <Form.Item v-if="view === 'query'" label="全部选项标题">
+            <Tooltip title="填写后，使用此标题添加全部选项，即使查询表单总开关关闭也生效；留空则跟随总开关。">
+              <Input :value="field.emptyQueryLabel" aria-label="全部选项标题" placeholder="留空跟随总开关"
+                @update:value="patchProperty('emptyQueryLabel', $event)" />
+            </Tooltip>
+          </Form.Item>
+        </template>
         <Form.Item label="默认值">
           <div :data-agent-exclude="sourceField && !publicField(sourceField) ? '' : undefined">
           <CrudDefaultValueEditor

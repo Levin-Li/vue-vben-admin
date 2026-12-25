@@ -13,3 +13,8 @@ export function filterCrudLocalSelectOption(
     value.toLowerCase().includes(input.trim().toLowerCase())
   );
 }
+
+/** 级联候选的每一级分别匹配，保留完整候选路径。 */
+export function filterCrudLocalCascaderOption(input: string, path: Array<{ label?: unknown; value?: unknown }>) {
+  return path.some(option => filterCrudLocalSelectOption(input, option));
+}

@@ -52,7 +52,8 @@ function resolveSource(source) {
   }
   if (
     !source.startsWith('docs/') &&
-    !source.startsWith('frontend/admin/packages/business/oak-base-admin/docs/')
+    !source.startsWith('frontend/admin/packages/business/oak-base-admin/docs/') &&
+    source !== 'frontend/admin/packages/business/admin-framework/docs/page-display-settings-user-guide.md'
   ) {
     throw new Error(`帮助文档来源不在允许目录：${source}`);
   }
