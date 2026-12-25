@@ -2,10 +2,10 @@
   "packages": {
     "@vben-core/foundation": "6.1.3",
     "@vben-core/ui": "6.1.4",
-    "@levin/admin-framework": "6.1.17",
+    "@levin/admin-framework": "6.1.18",
     "@levin/bpm-designer": "6.1.14",
     "@levin/bpm-runtime-ui": "6.1.14",
-    "@levin/oak-base-admin": "6.1.17",
+    "@levin/oak-base-admin": "6.1.18",
     "@vben/common-ui": "6.1.3",
     "@vben/layouts": "6.1.6",
     "@vben/runtime": "6.1.3"

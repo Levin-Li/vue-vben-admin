@@ -17314,7 +17314,7 @@
       "controllerClass": null,
       "method": "setReportTenantView",
       "action": null,
-      "line": 11,
+      "line": 13,
       "parameters": [
         {
           "name": "site",
@@ -17338,7 +17338,7 @@
       "controllerClass": null,
       "method": "resetReportTenantView",
       "action": null,
-      "line": 17,
+      "line": 19,
       "parameters": [],
       "permissionMetadata": false,
       "dynamic": false,
@@ -17351,7 +17351,7 @@
       "controllerClass": null,
       "method": "registerReportTenantViewBlocker",
       "action": null,
-      "line": 20,
+      "line": 22,
       "parameters": [
         {
           "name": "blocked",
@@ -17370,7 +17370,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizReportRuntimeController",
       "method": "slice",
       "action": "分批查询报表",
-      "line": 20,
+      "line": 34,
       "parameters": [
         {
           "name": "reportId",
@@ -17404,7 +17404,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizReportRuntimeController",
       "method": "cancel",
       "action": "取消本人的报表请求",
-      "line": 24,
+      "line": 39,
       "parameters": [
         {
           "name": "reportId",
@@ -17428,7 +17428,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizReportRuntimeController",
       "method": "page",
       "action": "读取报表页面",
-      "line": 32,
+      "line": 47,
       "parameters": [
         {
           "name": "reportId",
@@ -17447,7 +17447,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizReportRuntimeController",
       "method": "query",
       "action": "查询报表组件",
-      "line": 44,
+      "line": 62,
       "parameters": [
         {
           "name": "reportId",
@@ -17481,7 +17481,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizReportRuntimeController",
       "method": "exportComponent",
       "action": "导出报表组件",
-      "line": 62,
+      "line": 81,
       "parameters": [
         {
           "name": "reportId",

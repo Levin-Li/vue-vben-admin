@@ -1,3 +1,5 @@
+import { ordinaryAgentConfirmation, recordAgentManualConfirmation, withAgentOperation } from '../../agent-operation-policy';
+import type { TaskAuthorization } from './authorization';
 import { h } from 'vue';
 import { tool } from '@openai/agents-core';
 import { z } from 'zod';
@@ -14,6 +16,7 @@ import {
 import { AgentPlanError } from './skills';
 
 interface Context {
+  authorization?: TaskAuthorization;
   provideObservation?: (observe: () => Promise<string>) => void;
   goal?: ReturnType<typeof executionGoal>;
   generation?: () => number;
@@ -39,11 +42,19 @@ async function confirmOperation(
   reason: string,
   image?: string,
 ) {
+  const nav = ctx.navigate();
+  const resource = nav?.resolve?.(nav.path)?.resource || nav?.path || '';
+  ctx.authorization?.assert(resource, label);
+  const ordinary = !image && ordinaryAgentConfirmation(resource, label);
+  if (ordinary && ctx.authorization?.automatic(resource, label)) {
+    return ctx.checkpoint();
+  }
   const { Modal } = await import('ant-design-vue');
   const signal = ctx.signal();
   signal?.throwIfAborted();
   return new Promise<boolean>((resolve) => {
     let accepted = false;
+    let task = false;
     const cancel = () => {
       accepted = false;
       modal.destroy();
@@ -61,12 +72,14 @@ async function confirmOperation(
               style: 'max-width:100%',
             }),
           ])
-        : reason,
+        : h('div', [h('p', reason), ...(ordinary && ctx.authorization ? [h('label', { style: 'display:flex;gap:.5rem;align-items:center' }, [h('input', { type:'checkbox', onChange: (event: Event) => { task = (event.target as HTMLInputElement).checked; } }), h('span', '\u81ea\u52a8\u6388\u6743\u672c\u4efb\u52a1')])] : [])]),
       okText: image ? '分享一次' : '确认执行',
       cancelText: '取消',
       maskClosable: false,
       onOk: () => {
         accepted = true;
+        if (task) ctx.authorization?.grant();
+        recordAgentManualConfirmation(label + ' ' + reason, resource);
       },
       onCancel: () => {
         accepted = false;
@@ -215,6 +228,10 @@ export function operationTools(ctx: Context) {
       : label.slice(0, 70);
   }
   async function guarded(title: string, work: () => Promise<unknown>) {
+    const nav = ctx.navigate();
+    return withAgentOperation(() => guardedOperation(title, work), nav?.resolve?.(nav.path)?.resource || nav?.path, ctx.signal());
+  }
+  async function guardedOperation(title: string, work: () => Promise<unknown>) {
     const origin = describe(title);
     let executing = false;
     try {
@@ -904,7 +921,7 @@ export function configurationSession(ctx: Context) {
       if (!target) throw new AgentPlanError('配置目标未观察、已过期或不唯一');
       current = [];
       try {
-        const result = await session.execute(target.id, target.kind === '按钮' ? undefined : value);
+        const result = await withAgentOperation(() => session.execute(target.id, target.kind === '按钮' ? undefined : value), ctx.navigate()?.resolve?.(ctx.navigate()!.path)?.resource || ctx.navigate()?.path, ctx.signal());
         ctx.trace(target.label, true);
         return JSON.stringify({ result, configuration: JSON.parse(await inspect()) });
       } catch (error) {

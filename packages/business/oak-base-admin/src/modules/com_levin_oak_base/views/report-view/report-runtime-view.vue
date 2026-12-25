@@ -425,6 +425,7 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
   <Teleport :to="screenTarget || 'body'" :disabled="!screenTarget">
   <ConfigProvider :get-popup-container="popupParent">
   <section
+    :data-agent-exclude="page.agentRestricted !== false ? 'report-source-unverified' : undefined"
     :ref="bindRuntime"
     :class="{'report-screen-fit':fitScreen, 'inside-simulator':screenTarget}"
     :key="JSON.stringify([contextKey, targetTenantId])"

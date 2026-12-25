@@ -51,6 +51,31 @@ const settings = defineComponent({
 });
 
 describe('网页AI助手状态', () => {
+  it('总授权按用户保存，任务结束和停止后临时授权作废', async () => {
+    localStorage.removeItem('admin.assistant.auto-authorization.v1:auto-user');
+    let finish!: (value: unknown) => void;
+    mocks.runTurn.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+    const nav = { path:'/reports', menus:[{path:'/reports',name:'报表'}], open:vi.fn() };
+    const wrapper = mount(AgentPanel,{props:{accessToken:'auto-test',userId:'auto-user',navigation:nav}});
+    await wrapper.get('.agent-launcher').trigger('click'); await flushPromises();
+    const toggle = wrapper.get('input[aria-label="授权所有操作"]');
+    expect((toggle.element as HTMLInputElement).checked).toBe(false);
+    await toggle.setValue(true);
+    expect(localStorage.getItem('admin.assistant.auto-authorization.v1:auto-user')).toBe('true');
+    await submit(wrapper,'配置当前报表');
+    const task = mocks.runTurn.mock.calls[0]![9].authorization;
+    expect(task.automatic('ReportDefinition','字段与统计')).toBe(true);
+    await toggle.setValue(false);
+    expect(task.automatic('ReportDefinition','字段与统计')).toBe(false);
+    await wrapper.get('.task-authorization').trigger('click');
+    expect(task.automatic('ReportDefinition','字段与统计')).toBe(true);
+    await wrapper.get('button[aria-label="停止当前任务"]').trigger('click');
+    expect(task.automatic('ReportDefinition','字段与统计')).toBe(false);
+    finish({message:{role:'Assistant',content:'已停止'}}); await flushPromises();
+    await wrapper.setProps({userId:'other-auto-user'});
+    expect((toggle.element as HTMLInputElement).checked).toBe(false);
+    wrapper.unmount();
+  });
   it('无模型时显示配置入口并拒绝发送', async () => {
     mocks.configuration.mockReturnValue(settings);
     mocks.loadProviders.mockResolvedValue([]);
