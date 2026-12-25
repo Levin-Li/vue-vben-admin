@@ -1,4 +1,5 @@
-import { assertAgentRequest, withinAgentOperation } from './agent-operation-policy';
+import { assertAgentRequest } from './agent-operation-policy';
+import { isAiOperationMarked } from './ai-operation-marker';
 import { denyUnknownRequest, dispatchRequest } from './page-action-scope';
 import type { WorkflowMessageActionTarget } from './shared/user-message-target';
 
@@ -124,7 +125,7 @@ function agentRequestConfig(config?: Record<string, any>) {
   else Object.assign(headers, typeof raw?.toJSON === 'function' ? raw.toJSON() : raw);
   for (const key of Object.keys(headers))
     if (key.toLowerCase() === 'x-levin-ai-operation') delete headers[key];
-  if (withinAgentOperation()) headers['X-Levin-AI-Operation'] = '1';
+  if (isAiOperationMarked()) headers['X-Levin-AI-Operation'] = '1';
   if (!raw && !Object.keys(headers).length) return config;
   return { ...config, headers };
 }

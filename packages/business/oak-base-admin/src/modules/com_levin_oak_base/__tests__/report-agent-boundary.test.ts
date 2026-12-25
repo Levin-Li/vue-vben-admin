@@ -42,7 +42,7 @@ describe('报表不能成为租户对象的间接入口', () => {
     });
     expect(catalog.sources).toHaveLength(2);
   });
-  it('人工流程原样通过，AI租户设计在调用父服务前拒绝且带只收紧标记', async () => {
+  it('人工流程原样通过，AI租户设计在父服务前拒绝，模块不重复处理标记', async () => {
     const request = vi
       .spyOn(RequestService.prototype as any, 'request')
       .mockResolvedValue({ ok: true });
@@ -62,9 +62,7 @@ describe('报表不能成为租户对象的间接入口', () => {
         () => new Probe().send({ datasets: [{ root: 'users' }] }),
         'ReportDefinition',
       );
-      expect(request).toHaveBeenLastCalledWith(
-        expect.objectContaining({ headers: { 'X-Levin-AI-Operation': '1' } }),
-      );
+      expect(request.mock.calls.at(-1)?.[0]).not.toHaveProperty('headers.X-Levin-AI-Operation');
     } finally {
       request.mockRestore();
     }

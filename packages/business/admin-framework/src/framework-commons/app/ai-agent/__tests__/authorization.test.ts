@@ -85,6 +85,8 @@ describe('两级授权与对象硬限制', () => {
         'X-Existing': 'kept',
         'x-levin-ai-operation': 'forged',
       });
+      vi.useFakeTimers({toFake:['Date']});
+      vi.setSystemTime(Date.now()+15_001);
       await requestClient.get('/Demo/list', config);
       expect((send.mock.calls.at(-1) as unknown[])[1]).toMatchObject({
         headers: { 'X-Existing': 'kept' },
@@ -93,6 +95,7 @@ describe('两级授权与对象硬限制', () => {
         'headers.X-Levin-AI-Operation',
       );
     } finally {
+      vi.useRealTimers();
       setAdminFrameworkRuntime(before!);
     }
   });

@@ -1,5 +1,6 @@
 import type { RequestClientOptions } from '@vben/runtime/request';
-import { assertAgentRequest, withinAgentOperation } from '../../agent-operation-policy';
+import { assertAgentRequest } from '../../agent-operation-policy';
+import { isAiOperationMarked } from '../../ai-operation-marker';
 
 import { useAppConfig } from '@vben/runtime/hooks';
 import {
@@ -343,7 +344,7 @@ async function secureClientRequest(config: any) {
     for (const key of Object.keys(config.headers))
       if (key.toLowerCase() === 'x-levin-ai-operation') Reflect.deleteProperty(config.headers, key);
   }
-  if (withinAgentOperation()) {
+  if (isAiOperationMarked()) {
     config.headers ||= {};
     config.headers['X-Levin-AI-Operation'] = '1';
   }

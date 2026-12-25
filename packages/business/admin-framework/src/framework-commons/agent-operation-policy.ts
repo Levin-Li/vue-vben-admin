@@ -1,3 +1,4 @@
+import { markAiOperation } from './ai-operation-marker';
 /** 仅由本地执行链使用，不接受模型声明资源或授权。 */
 export function agentResource(value = '') {
   let text = value;
@@ -62,6 +63,7 @@ export async function withAgentOperation<T>(
   if (executing.size)
     throw new Error('另一项 AI 操作尚未结束，请等待后重新观察');
   signal?.throwIfAborted();
+  markAiOperation();
   const scope: Dispatch = {
     resource,
     manualDelete: new Set(),

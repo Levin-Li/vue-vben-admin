@@ -35,7 +35,6 @@ export class ReportRequestService extends RequestService {
     const site = typeof __reportSiteView === 'boolean' ? __reportSiteView : siteTenantView.value;
     const headers = { ...(request.headers || {}) };
     delete headers['X-Report-Tenant-View'];
-    if (assistant) headers['X-Levin-AI-Operation'] = '1';
     if (site) headers['X-Report-Tenant-View'] = 'site';
     const result = await super.request<T>(Object.keys(headers).length ? { ...request, headers } : request);
     assertAgentReportProjection(result, assistant);
