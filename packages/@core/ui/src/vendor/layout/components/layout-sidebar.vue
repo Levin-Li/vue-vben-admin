@@ -246,7 +246,7 @@ const menuBackgroundVariables = computed((): CSSProperties => {
 });
 
 const colorVariables = computed((): CSSProperties => {
-  if (props.theme !== 'dark' || !props.themeColor) {
+  if (!props.themeColor) {
     return menuBackgroundVariables.value;
   }
 

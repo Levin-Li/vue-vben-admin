@@ -5,6 +5,7 @@ html[data-surface-gradients~='baseBackground'] .galaxy-layout {
 
 html[data-surface-gradients~='baseBackground'] .galaxy-layout ._scroll__fixed_ {
   background-color: transparent !important;
+  background-image: none !important;
 }
 
 html[data-surface-gradients~='contentBackground'] main[data-vben-layout] {
@@ -17,7 +18,7 @@ html[data-surface-gradients~='tabbarBackground'] .galaxy-layout .layout-tabbar {
 
 html[data-surface-gradients~='footerBackground']
   .galaxy-layout
-  footer.bottom-0 {
+  footer {
   background-image: var(--surface-footerBackground) !important;
 }
 
@@ -89,5 +90,25 @@ html[data-surface-gradients~='tableHover']
   .vxe-body--row.row--hover:not(.row--checked)
   > td {
   background-image: var(--surface-tableHover) !important;
-  background-attachment: fixed !important;
+  background-attachment: var(--crud-row-background-attachment, fixed) !important;
+  background-size: var(--crud-row-background-size, auto) !important;
+  background-position: var(--crud-row-background-position, 0 0) !important;
 }
+
+/* 明确选择单色悬停时覆盖行渐变，避免背景图挡住悬停颜色。 */
+html[data-surface-solids~='tableHover'] .ant-table-tbody > tr.ant-table-row:not(.ant-table-row-selected, .agent-selected-row):hover > td,
+html[data-surface-solids~='tableHover'] .vxe-body--row.row--hover:not(.row--checked) > td { background-image: none !important; }
+
+/* 单色覆盖不叠加主题自带的光影；默认模式保留主题材质。 */
+html[data-surface-solids~='baseBackground'] .galaxy-layout,
+html[data-surface-solids~='contentBackground'] main[data-vben-layout],
+html[data-surface-solids~='tabbarBackground'] .galaxy-layout .layout-tabbar,
+html[data-surface-solids~='sidebar'] .galaxy-layout :is(aside.layout-sidebar, .layout-sidebar-extra),
+html[data-surface-solids~='menuBackground'] .galaxy-layout .layout-sidebar-scrollbar,
+html[data-surface-solids~='header'] .galaxy-layout header.bg-header,
+html[data-surface-solids~='headerMenuBackground'] .galaxy-layout header.bg-header .vben-menu,
+html[data-surface-solids~='footerBackground'] .galaxy-layout footer { background-image: none !important; }
+html[data-surface-solids~='menuHover'] .galaxy-layout :is(.layout-sidebar, .layout-sidebar-extra) :is(.vben-menu-item, .vben-sub-menu-content, .local-favorites__item):not(.is-active):hover,
+html[data-surface-solids~='headerMenuTheme'] .galaxy-layout header.bg-header :is(.vben-menu-item, .vben-sub-menu-content, .vben-motion-button):is(.is-active, :hover, [aria-pressed='true']) { background-image: none !important; }
+
+html[data-surface-solids~='baseBackground'] .galaxy-layout [class~='_scroll__fixed_'] { background-color: transparent !important; background-image: none !important; }

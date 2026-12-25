@@ -1,6 +1,10 @@
+import { DEFAULT_GRADIENT_PRESETS } from './surface-gradients';
 import type { Preferences } from './types';
 
-import { ANT_BODY_MIN, DEFAULT_REM_GROWTH } from '../shared/utils/design-length';
+import {
+  ANT_BODY_MIN,
+  DEFAULT_REM_GROWTH,
+} from '../shared/utils/design-length';
 
 const defaultPreferences: Preferences = {
   app: {
@@ -186,7 +190,7 @@ const defaultPreferences: Preferences = {
     borderBottomWidth: 0,
     borderLeftWidth: 0,
     draggable: true,
-    enable: true,
+    enable: false,
     height: 40,
     keepAlive: true,
     maxCount: 0,
@@ -203,6 +207,7 @@ const defaultPreferences: Preferences = {
   theme: {
     layoutStandardVersion: 9,
     systemPreset: 'default',
+    gradientPresets: DEFAULT_GRADIENT_PRESETS,
     surfaceGradients: {},
     systemSnapshots: {},
     animationEnabled: true,
@@ -234,6 +239,7 @@ const defaultPreferences: Preferences = {
     semiDarkHeaderColor: 'hsl(222 10% 12%)',
     semiDarkHeaderColorTransparency: 0,
     headerMenuThemeColor: 'hsl(210 40% 96%)',
+    headerMenuThemeColorTransparency: 0,
     headerMenuThemeColorCustom: false,
     headerMenuBackgroundColor: 'hsl(222 10% 12%)',
     headerMenuBackgroundColorCustom: false,

@@ -47,6 +47,7 @@ export function isReferenceDocument(path) {
   const normalized = path.replaceAll('\\', '/');
   const name = basename(path);
   const frontendRules = new Set([
+    '公共组件登记.md',
     '前端API开发规则.md',
     '前端查询表单规则.md',
     '前端模块开发规则.md',
@@ -227,7 +228,7 @@ export function syncPackageDocuments(
     '@levin/admin-framework':
       '\n\n个人中心手机布局与操作见 [使用指南](docs/profile-mobile.md)。',
     '@vben/common-ui':
-      '\n\n个人中心组件响应式布局与接入方式见 [组件指南](docs/profile-component.md)。',
+      '\n\n个人中心组件响应式布局与接入方式见 [组件指南](docs/profile-component.md)。\n\n单色与多色渐变选择：[使用手册](docs/color-picker.md)、[设计](docs/color-picker-design.md)、[实现](docs/color-picker-implementation.md)。',
   };
   const profileDocument = profileDocuments[manifest.name] || '';
   const roleAssignmentDocument =

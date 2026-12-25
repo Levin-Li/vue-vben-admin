@@ -15,12 +15,15 @@ import {
 } from '@vueuse/core';
 
 import { defaultPreferences } from './config';
-import { JADE_PRESET, upgradeJadePreferences } from './jade-theme';
 import {
   migrateSidebarPreferences,
   migrateSystemThemePreferences,
 } from './migrate-sidebar-preferences';
-import { isGalaxyPreset, migrateThemeLayoutStandard } from './system-theme';
+import {
+  buildSystemThemeUpdate,
+  isGalaxyPreset,
+  migrateThemeLayoutStandard,
+} from './system-theme';
 import { updateCSSVariables } from './update-css-variables';
 import {
   normalizeAntBodyMin,
@@ -33,6 +36,33 @@ const STORAGE_KEYS = {
   LOCALE: 'preferences-locale',
   THEME: 'preferences-theme',
 } as const;
+
+// 普通对象保持既有合并语义，仅渐变列表和每个区域的颜色数组采用覆盖。
+function replaceGradientArrays(
+  state: Preferences,
+  source: DeepPartial<Preferences>,
+) {
+  if (source.theme?.gradientPresets !== undefined) {
+    state.theme.gradientPresets = JSON.parse(
+      JSON.stringify(source.theme.gradientPresets),
+    );
+  }
+  for (const [target, value] of Object.entries(
+    source.theme?.surfaceGradients ?? {},
+  )) {
+    if (value?.mode === 'theme') {
+      state.theme.surfaceGradients![
+        target as keyof NonNullable<Preferences['theme']['surfaceGradients']>
+      ] = JSON.parse(JSON.stringify(value));
+      continue;
+    }
+    if (value?.colors !== undefined) {
+      state.theme.surfaceGradients![
+        target as keyof NonNullable<Preferences['theme']['surfaceGradients']>
+      ]!.colors = JSON.parse(JSON.stringify(value.colors));
+    }
+  }
+}
 
 class PreferenceManager {
   private cache: StorageManager;
@@ -90,6 +120,7 @@ class PreferenceManager {
 
     // 合并初始偏好设置
     this.initialPreferences = merge({}, overrides, defaultPreferences);
+    replaceGradientArrays(this.initialPreferences, overrides ?? {});
 
     // 加载缓存的偏好设置并与初始配置合并
     const cachedPreferences = migrateSystemThemePreferences(
@@ -100,6 +131,7 @@ class PreferenceManager {
       cachedPreferences,
       this.initialPreferences,
     );
+    replaceGradientArrays(mergedPreference, cachedPreferences);
 
     // 老缓存一次性应用新的主题布局，之后保留用户的再次调整。
     if (
@@ -157,6 +189,34 @@ class PreferenceManager {
     }
     // 深度合并更新内容和当前状态
     let mergedState = merge({}, updates, markRaw(this.state));
+    // 颜色和列表按完整数组替换，避免 defu 拼接导致回读和删除异常。
+    replaceGradientArrays(mergedState, updates);
+    // 切换或恢复主题时，完整外观片段替换旧覆盖，避免废弃字段被深合并残留。
+    // app 仍按布局键覆盖，保留账号、认证、权限和非主题功能设置。
+    if (
+      updates.theme?.systemSnapshots !== undefined &&
+      updates.theme.systemPreset &&
+      updates.navigation &&
+      updates.sidebar
+    ) {
+      for (const key of [
+        'theme',
+        'navigation',
+        'sidebar',
+        'header',
+        'tabbar',
+        'footer',
+        'breadcrumb',
+        'transition',
+      ] as const) {
+        if (updates[key] !== undefined)
+          Reflect.set(
+            mergedState,
+            key,
+            JSON.parse(JSON.stringify(updates[key])),
+          );
+      }
+    }
     // 两层快照是完整值，不能把另一套主题的子键深度合并进来。
     if (updates.sidebar?.styleSnapshots !== undefined) {
       mergedState.sidebar.styleSnapshots = JSON.parse(
@@ -179,19 +239,48 @@ class PreferenceManager {
         updates.theme?.layoutStandardVersion;
       mergedState = migrateThemeLayoutStandard(mergedState);
     }
-    if (completePreferences) upgradeJadePreferences(mergedState);
-    synchronizeSurfaceGradients(mergedState, completePreferences ? {} : updates);
-    mergedState.theme.antBodyMin = normalizeAntBodyMin(mergedState.theme.antBodyMin);
+    // 移除的预设回到已有默认快照，不能把其外观写成默认主题的自定义。
+    if (String(mergedState.theme.systemPreset) === 'clear-blue') {
+      const fallback = buildSystemThemeUpdate(
+        mergedState,
+        this.initialPreferences,
+        'default',
+      );
+      if (fallback)
+        mergedState = {
+          ...mergedState,
+          ...fallback,
+          app: { ...mergedState.app, ...fallback.app },
+        };
+    }
+    if (
+      mergedState.theme.systemSnapshots &&
+      Object.hasOwn(mergedState.theme.systemSnapshots, 'clear-blue')
+    ) {
+      mergedState.theme.systemSnapshots = {
+        ...mergedState.theme.systemSnapshots,
+      };
+      Reflect.deleteProperty(mergedState.theme.systemSnapshots, 'clear-blue');
+    }
+    Reflect.deleteProperty(mergedState.theme, 'jadeVersion');
+    synchronizeSurfaceGradients(
+      mergedState,
+      completePreferences ? {} : updates,
+    );
+    mergedState.theme.antBodyMin = normalizeAntBodyMin(
+      mergedState.theme.antBodyMin,
+    );
     const { theme } = mergedState;
     theme.remGrowthPercent = normalizeRemGrowth(theme.remGrowthPercent);
     theme.remMaxPx = normalizeRemMax(theme.remMaxPx);
-    // 主题切换后可能立即刷新。涉及 Galaxy 或墨韵青时同步写入。
+    // 主题切换后可能立即刷新。涉及 Galaxy 或移除主题回退时同步写入。
     const previous = this.state.theme?.systemPreset;
     const persistSwitch =
       this.isInitialized &&
       previous !== theme.systemPreset &&
-      (isGalaxyPreset(previous) || isGalaxyPreset(theme.systemPreset) ||
-        previous === JADE_PRESET || theme.systemPreset === JADE_PRESET);
+      (isGalaxyPreset(previous) ||
+        isGalaxyPreset(theme.systemPreset) ||
+        String(previous) === 'clear-blue');
     Object.assign(this.state, mergedState);
 
     // 根据更新的值执行更新
@@ -216,8 +305,16 @@ class PreferenceManager {
       (theme &&
         (Object.keys(theme).length > 0 || Reflect.has(theme, 'fontSize'))) ||
       (sidebar && Reflect.has(sidebar, 'animationDuration')) ||
-      (navigation && Object.keys(navigation).some(key=>key==='visualStyle'||key.startsWith('gradient'))) ||
-      (tabbar && ['backgroundColor','backgroundColorCustom','backgroundTransparency'].some(key=>Reflect.has(tabbar,key))) ||
+      (navigation &&
+        Object.keys(navigation).some(
+          (key) => key === 'visualStyle' || key.startsWith('gradient'),
+        )) ||
+      (tabbar &&
+        [
+          'backgroundColor',
+          'backgroundColorCustom',
+          'backgroundTransparency',
+        ].some((key) => Reflect.has(tabbar, key))) ||
       (footer && Object.keys(footer).length > 0)
     ) {
       updateCSSVariables(this.state);

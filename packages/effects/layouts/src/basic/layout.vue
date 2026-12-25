@@ -84,8 +84,9 @@ const floatingSidebar = computed(
 );
 
 const sidebarTheme = computed(() => {
-  const dark = isDark.value || preferences.theme.semiDarkSidebar;
-  return dark ? 'dark' : 'light';
+  if (isDark.value) return 'dark';
+  if (preferences.theme.surfaceGradients?.sidebar?.mode === 'solid' && preferences.theme.semiDarkSidebar) return new TinyColor(preferences.theme.semiDarkSidebarColor).getLuminance() <= .179 ? 'dark' : 'light';
+  return preferences.theme.semiDarkSidebar ? 'dark' : 'light';
 });
 
 const sidebarThemeSub = computed(() => {
@@ -109,8 +110,9 @@ const sidebarThemeSub = computed(() => {
 });
 
 const headerTheme = computed(() => {
-  const dark = isDark.value || preferences.theme.semiDarkHeader;
-  return dark ? 'dark' : 'light';
+  if (isDark.value) return 'dark';
+  if (preferences.theme.surfaceGradients?.header?.mode === 'solid' && preferences.theme.semiDarkHeader) return new TinyColor(preferences.theme.semiDarkHeaderColor).getLuminance() <= .179 ? 'dark' : 'light';
+  return preferences.theme.semiDarkHeader ? 'dark' : 'light';
 });
 
 const semiDarkSidebarStyleColor = computed(() => {
@@ -139,45 +141,40 @@ const semiDarkHeaderStyleColor = computed(() => {
   );
 });
 
+// 菜单背景和交互色与顶栏本体解耦，按实际颜色选择可读文字。
 const headerMenuPopupStyle = computed((): CSSProperties => {
-  if (isDark.value || !preferences.theme.semiDarkHeader) {
-    return {};
-  }
-
+  if (isDark.value) return {};
+  const theme = preferences.theme;
+  const backgroundEnabled = theme.semiDarkHeader || theme.headerMenuBackgroundColorCustom;
+  const activeEnabled = theme.semiDarkHeader || theme.headerMenuThemeColorCustom;
+  const foreground = (color: string) => new TinyColor(color).getLuminance() > .179 ? '#172033' : '#ffffff';
+  const normalForeground = theme.headerMenuBackgroundColorCustom ? foreground(theme.headerMenuBackgroundColor) : headerTheme.value === 'dark' ? 'hsl(var(--primary-foreground))' : 'hsl(var(--foreground))';
+  const activeForeground = theme.headerMenuThemeColorCustom ? foreground(theme.headerMenuThemeColor) : 'hsl(var(--primary-foreground))';
   return {
-    '--menu-background-color': 'hsl(var(--header-menu-background))',
-    '--sidebar-menu-background-color': 'var(--header-menu-background)',
-    '--menu-item-active-background-color':
-      'hsl(var(--header-menu-theme-color, var(--primary)))',
-    '--menu-item-active-color': 'hsl(var(--primary-foreground))',
-    '--menu-item-color': 'hsl(var(--primary-foreground))',
-    '--menu-item-hover-background-color':
-      'hsl(var(--header-menu-theme-color, var(--primary)))',
-    '--menu-item-hover-color': 'hsl(var(--primary-foreground))',
-    '--menu-submenu-active-background-color':
-      'hsl(var(--header-menu-theme-color, var(--primary)))',
-    '--menu-submenu-active-color': 'hsl(var(--primary-foreground))',
-    '--menu-submenu-hover-background-color':
-      'hsl(var(--header-menu-theme-color, var(--primary)))',
-    '--menu-submenu-hover-color': 'hsl(var(--primary-foreground))',
+    ...(backgroundEnabled ? {
+      '--menu-background-color': 'hsl(var(--header-menu-background))',
+      '--sidebar-menu-background-color': 'var(--header-menu-background)',
+      '--menu-item-color': normalForeground,
+    } : {}),
+    ...(activeEnabled ? {
+      '--menu-item-active-background-color': 'hsl(var(--header-menu-theme-color, var(--primary)))',
+      '--menu-item-hover-background-color': 'hsl(var(--header-menu-theme-color, var(--primary)))',
+      '--menu-submenu-active-background-color': 'hsl(var(--header-menu-theme-color, var(--primary)))',
+      '--menu-submenu-hover-background-color': 'hsl(var(--header-menu-theme-color, var(--primary)))',
+      '--menu-item-active-color': activeForeground,
+      '--menu-item-hover-color': activeForeground,
+      '--menu-submenu-active-color': activeForeground,
+      '--menu-submenu-hover-color': activeForeground,
+    } : {}),
   };
 });
-
-const headerMenuStyle = computed((): CSSProperties => {
-  const fontSizeStyle = {
-    '--menu-font-size': 'var(--font-size-header-menu)',
-  };
-
-  if (isDark.value || !preferences.theme.semiDarkHeader) {
-    return fontSizeStyle;
-  }
-
-  return {
-    ...fontSizeStyle,
-    ...headerMenuPopupStyle.value,
-    '--menu-background-color': 'transparent',
-  };
-});
+const headerMenuStyle = computed((): CSSProperties => ({
+  '--menu-font-size': 'var(--font-size-header-menu)',
+  ...headerMenuPopupStyle.value,
+  ...(!isDark.value && preferences.theme.headerMenuBackgroundColorCustom
+    ? { backgroundColor: 'hsl(var(--header-menu-background))' }
+    : preferences.theme.semiDarkHeader && !isDark.value ? { '--menu-background-color': 'transparent' } : {}),
+}));
 
 const sidebarMenuStyleColors = computed(() => {
   // 用户自定义优先，自动模式基于实际菜单底色与主题选中色。
@@ -192,7 +189,7 @@ const sidebarMenuStyleColors = computed(() => {
           preferences.theme.sidebarMenuBackgroundColor,
           preferences.theme.sidebarMenuBackgroundColorTransparency,
         )
-      : !isDark.value && sidebarTheme.value === 'dark'
+      : !isDark.value && preferences.theme.semiDarkSidebar
         ? resolveBackgroundColor(
             preferences.theme.semiDarkSidebarColor,
             preferences.theme.semiDarkSidebarColorTransparency,
@@ -200,7 +197,7 @@ const sidebarMenuStyleColors = computed(() => {
         : `hsl(${rootColors.getPropertyValue('--sidebar').trim()})`;
   const effectivePrimary = `hsl(${rootColors.getPropertyValue('--primary').trim()})`;
   // 侧栏的明暗和文字色独立于页面，浅色页面也可能使用深色侧栏。
-  const isDarkMenu = new TinyColor(automaticBackground.replace(/deg\b/g, '')).isDark();
+  const isDarkMenu = new TinyColor(automaticBackground.replace(/deg\b/g, '')).getLuminance() <= .179;
   const menuForeground = isDarkMenu
     ? '#ffffff'
     : `hsl(${rootColors.getPropertyValue('--foreground').trim()})`;
@@ -209,7 +206,7 @@ const sidebarMenuStyleColors = computed(() => {
     : automaticMenuHoverColor(automaticBackground, effectivePrimary, isDarkMenu, menuForeground);
   if (
     isDark.value ||
-    (sidebarTheme.value !== 'dark' &&
+    (!preferences.theme.semiDarkSidebar &&
       !preferences.theme.sidebarMenuBackgroundColorCustom)
   ) {
     return { hoverBackground };
@@ -228,7 +225,7 @@ const sidebarMenuStyleColors = computed(() => {
   return {
     background: convertToHslCssVar(menuBackgroundColor),
     hoverBackground,
-    darkBackground: new TinyColor(menuBackgroundColor).isDark(),
+    darkBackground: new TinyColor(menuBackgroundColor).getLuminance() <= .179,
   };
 });
 
@@ -271,6 +268,14 @@ const sidebarMenuPopupStyle = computed(() => {
           '--sidebar-menu-active-color': 'hsl(var(--primary))',
         }),
   } as CSSProperties;
+});
+
+const sidebarMainMenuStyle = computed((): CSSProperties => {
+  if (isDark.value || !['sidebar','menuBackground'].some(target => preferences.theme.surfaceGradients?.[target as 'sidebar' | 'menuBackground']?.mode === 'solid')) return {};
+  const vars = Object.fromEntries(Object.entries(sidebarMenuPopupStyle.value).filter(([key]) => key.startsWith('--')));
+  const background = sidebarMenuStyleColors.value.background;
+  const dark = background ? new TinyColor(`hsl(${background})`).getLuminance() <= .179 : sidebarTheme.value === 'dark';
+  return { ...vars, '--foreground': dark ? '0 0% 95%' : '222 47% 11%', '--accent-foreground': dark ? '0 0% 95%' : '222 47% 11%' };
 });
 
 const baseBackgroundColor = computed(() => {
@@ -698,6 +703,7 @@ const headerSlots = computed(() => {
       />
       <LayoutMenu
         ref="sidebarRef"
+        :style="sidebarMainMenuStyle"
         :accordion="preferences.navigation.accordion"
         :collapse="preferences.sidebar.collapsed"
         :collapse-show-title="preferences.sidebar.collapsedShowTitle"
