@@ -20,5 +20,6 @@ export * from './surface-gradients';
 export * from './constants';
 export * from './sidebar-display-style';
 export * from './system-theme';
+export * from './legacy-theme-helpers';
 export type * from './types';
 export * from './use-preferences';
