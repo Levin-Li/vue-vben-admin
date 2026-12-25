@@ -1,5 +1,22 @@
 /* 三套系统主题共享布局和弹层语义。只改变材质，不改变布局尺寸和定位。 */
 html[data-galaxy] {
+  --galaxy-layout-overlay: linear-gradient(
+    115deg,
+    hsl(var(--primary) / 9%),
+    transparent 84%
+  );
+  --galaxy-menu-overlay: linear-gradient(
+    150deg,
+    hsl(var(--primary) / 11%),
+    transparent 68%,
+    hsl(var(--primary) / 6%)
+  );
+  --galaxy-dialog-overlay: linear-gradient(
+    155deg,
+    hsl(var(--primary) / 10%),
+    transparent 55%
+  );
+  --galaxy-section-overlay: none;
   --galaxy-base: hsl(var(--background-deep));
   --galaxy-face: hsl(var(--background));
   --galaxy-brand: hsl(var(--primary));
@@ -27,6 +44,11 @@ html[data-galaxy] {
 }
 
 html[data-galaxy='galaxy-glass'] {
+  --galaxy-section-overlay: linear-gradient(
+    125deg,
+    hsl(var(--background) / 48%),
+    transparent 65%
+  );
   --galaxy-menu-hover: hsl(var(--primary) / 9%);
   --galaxy-wall:
     radial-gradient(
@@ -135,21 +157,12 @@ html[data-galaxy]
 html[data-galaxy]
   .galaxy-layout
   :is(.layout-tabbar, header.bg-header, .layout-sidebar) {
-  background-image: linear-gradient(
-    115deg,
-    hsl(var(--primary) / 9%),
-    transparent 84%
-  );
+  background-image: var(--galaxy-layout-overlay);
 }
 
 /* 侧栏的内部滚动容器自带底色，保留自定义菜单色并叠加主题光影。 */
 html[data-galaxy] .galaxy-layout .layout-sidebar-scrollbar {
-  background-image: linear-gradient(
-    150deg,
-    hsl(var(--primary) / 11%),
-    transparent 68%,
-    hsl(var(--primary) / 6%)
-  );
+  background-image: var(--galaxy-menu-overlay);
 }
 
 html.dark[data-galaxy='galaxy-aurora']
@@ -306,11 +319,7 @@ html[data-galaxy]
 html[data-galaxy]
   :is(.ant-modal-content, .ant-drawer-content, [role='dialog'].bg-background) {
   background-color: var(--galaxy-face);
-  background-image: linear-gradient(
-    155deg,
-    hsl(var(--primary) / 10%),
-    transparent 55%
-  );
+  background-image: var(--galaxy-dialog-overlay);
   box-shadow:
     var(--galaxy-shadow),
     0 1rem 4rem hsl(var(--foreground) / 12%);
@@ -366,11 +375,7 @@ html[data-galaxy='galaxy-soft']
 
 html[data-galaxy='galaxy-glass']
   :is(.ant-card, .vben-crud-section:not(.vben-crud-section--fullscreen)) {
-  background-image: linear-gradient(
-    125deg,
-    hsl(var(--background) / 48%),
-    transparent 65%
-  );
+  background-image: var(--galaxy-section-overlay);
 }
 
 @supports (backdrop-filter: blur(1px)) {

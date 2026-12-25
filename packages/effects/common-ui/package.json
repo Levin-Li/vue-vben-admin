@@ -49,6 +49,11 @@
     "./package-version": {
       "types": "./package-version.d.mts",
       "default": "./package-version.mjs"
+    },
+    "./color-picker": {
+      "types": "./src/components/color-picker/index.ts",
+      "development": "./src/components/color-picker/index.ts",
+      "default": "./dist/components/color-picker/index.mjs"
     }
   },
   "publishConfig": {
@@ -68,6 +73,10 @@
       "./package-version": {
         "types": "./package-version.d.mts",
         "default": "./package-version.mjs"
+      },
+      "./color-picker": {
+        "types": "./dist/components/color-picker/index.d.ts",
+        "default": "./dist/components/color-picker/index.mjs"
       }
     }
   },
@@ -83,7 +92,8 @@
     "vue": "catalog:",
     "vue-json-viewer": "catalog:",
     "vue-router": "catalog:",
-    "vue-tippy": "catalog:"
+    "vue-tippy": "catalog:",
+    "ant-design-vue": "catalog:"
   },
   "devDependencies": {
     "@types/qrcode": "catalog:"

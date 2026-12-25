@@ -34,3 +34,5 @@ export {
 
 export type { FlattenedItem } from '@vben-core/ui/shadcn';
 export { globalShareState } from '@vben-core/foundation/shared/global-state';
+
+export * from './color-picker';

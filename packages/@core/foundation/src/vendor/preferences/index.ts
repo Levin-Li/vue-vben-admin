@@ -10,7 +10,8 @@ export const {
   initPreferences,
 } = preferencesManager;
 
-export const preferences: Preferences = getPreferences();
+// 管理器运行时保持只读；公开结构沿用 Preferences，更新仍经由管理器执行。
+export const preferences: Preferences = getPreferences() as Preferences;
 
 export { preferencesManager };
 

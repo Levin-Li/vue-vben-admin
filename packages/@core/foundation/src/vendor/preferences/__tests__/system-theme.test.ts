@@ -46,7 +46,7 @@ describe('系统主题配置', () => {
     Object.assign(old.theme, { fontSize: 13, sidebarMenuFontSizeScale: 1.5 });
     manager.updatePreferences({ theme: { ...sizes, systemSnapshots: { classic: old } } });
     for (const target of [
-      'classic', 'clear-blue', 'cloud-blue', 'sunny-orange', 'glacier-blue',
+      'classic',  'cloud-blue', 'sunny-orange', 'glacier-blue',
       'apricot-orange', 'morning-orange', 'galaxy-glass', 'galaxy-aurora',
       'galaxy-soft', 'default',
     ] as const) {
@@ -495,7 +495,7 @@ it('所有新预设默认内容透明，不继承自定义底色或内容渐变�
   initial.theme.contentBackgroundColorCustom=true;
   initial.theme.contentBackgroundColor='#123456';
   initial.theme.surfaceGradients={contentBackground:{enabled:true,start:'#111111',end:'#222222',angle:90,transparency:0}};
-  for(const name of ['default','classic','cloud-blue','sunny-orange','glacier-blue','apricot-orange','clear-blue','morning-orange','galaxy-glass','galaxy-aurora','galaxy-soft'] as const){
+  for(const name of ['default','classic','cloud-blue','sunny-orange','glacier-blue','apricot-orange','morning-orange','galaxy-glass','galaxy-aurora','galaxy-soft'] as const){
     const result=createSystemThemePreset(initial,name);
     expect(result.theme.contentBackgroundColorCustom,name).toBe(false);
     expect(result.theme.surfaceGradients?.contentBackground?.enabled,name).not.toBe(true);
@@ -531,7 +531,6 @@ it('升级时关闭当前及各主题背景自定义，保留基础颜色、布�
     'sunny-orange',
     'glacier-blue',
     'apricot-orange',
-    'clear-blue',
     'morning-orange',
     'galaxy-glass',
     'galaxy-aurora',

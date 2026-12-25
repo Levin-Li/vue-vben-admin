@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import { useCrudRowBackground } from './crud-row-background';
+import { surfaceGradientValue, surfaceBackgroundImage } from '@vben-core/foundation/preferences';
 import type { TaskAuthorization } from '../app/ai-agent/authorization';
 import { verifySavedPageDisplay } from './page-display-verification';
 import { applyCrudFieldForceUpdates } from './crud-submit-fields';
@@ -747,6 +749,10 @@ const pageDisplayGroupExpandedRows = reactive<
 >({});
 const submitting = ref(false);
 const crudPageRef = ref<HTMLElement | null>(null);
+// 行与悬停渐变共用可见行坐标，不以整个表体或浏览器视口作为纵向渐变画布。
+useCrudRowBackground(crudPageRef, () => pageActive.value && (
+  surfaceGradientValue(preferences, 'crudRows').enabled || surfaceGradientValue(preferences, 'tableHover').enabled
+));
 const listTableTabsRef = ref<HTMLElement | null>(null);
 const listSectionRef = ref<HTMLElement | null>(null);
 const tableScrollY = ref(360);
@@ -3588,45 +3594,28 @@ const modalGradientVariables = computed(() => {
         : endColor,
   };
 });
-const formModalWrapClass = computed(() => {
-  if (!preferences.navigation.gradientEnabled || isDark.value) {
-    return undefined;
-  }
-
-  return editingRecord.value
-    ? preferences.navigation.gradientCrudEditFormEnabled
-      ? 'vben-crud-form-modal--edit'
-      : undefined
-    : preferences.navigation.gradientCrudCreateFormEnabled
-      ? 'vben-crud-form-modal--create'
-      : undefined;
-});
-const detailModalWrapClass = computed(() =>
-  preferences.navigation.gradientEnabled && !isDark.value &&
-  preferences.navigation.gradientCrudDetailFormEnabled &&
-  actionResultMode.value === 'showForm'
-    ? 'vben-crud-detail-form-modal'
-    : undefined,
-);
-const modalGradientBackground = computed(() => {
-  const navigation = preferences.navigation;
-  const endColor = navigation.gradientEndColor || '#fff4f5';
-  const transitionColor = navigation.gradientTransitionColorEnabled
-    ? navigation.gradientTransitionColor || endColor
-    : endColor;
-
-  return {
-    backgroundColor: 'hsl(var(--background))',
-    backgroundImage: `linear-gradient(125deg, hsl(var(--primary) / 7%) 0%, ${transitionColor} 52%, ${endColor} 100%)`,
-  };
-});
+// 模式来自各表单的独立区域配置，不再检查总渐变开关。
+function hasBackground(target: 'crudCreateForm' | 'crudEditForm' | 'crudDetailForm') {
+  const value = surfaceGradientValue(preferences, target);
+  return !isDark.value && (value.enabled || value.solidEnabled);
+}
+const formModalWrapClass = computed(() => editingRecord.value
+  ? hasBackground('crudEditForm') ? 'vben-crud-form-modal--edit' : undefined
+  : hasBackground('crudCreateForm') ? 'vben-crud-form-modal--create' : undefined);
+const detailModalWrapClass = computed(() => hasBackground('crudDetailForm') && actionResultMode.value === 'showForm' ? 'vben-crud-detail-form-modal' : undefined);
+function formBackground(wrapClass?: string) {
+  const target = wrapClass?.includes('detail') ? 'crudDetailForm' : wrapClass?.includes('--edit') ? 'crudEditForm' : 'crudCreateForm';
+  return { backgroundColor: 'hsl(var(--background))', backgroundImage: surfaceBackgroundImage(surfaceGradientValue(preferences, target), target) };
+}
+const modalGradientBackground = computed(() => formBackground(formModalWrapClass.value));
+const detailGradientBackground = computed(() => formBackground(detailModalWrapClass.value));
 const formModalBodyStyle = computed(() => ({
   ...fittedBodyStyle,
   ...(formModalWrapClass.value ? modalGradientBackground.value : {}),
 }));
 const detailModalBodyStyle = computed(() => ({
   ...(actionResultMode.value === 'showForm' ? fittedBodyStyle : modalBodyStyle),
-  ...(detailModalWrapClass.value ? modalGradientBackground.value : {}),
+  ...(detailModalWrapClass.value ? detailGradientBackground.value : {}),
 }));
 function renderGradientModal(
   wrapClass: string | undefined,
@@ -3635,7 +3624,7 @@ function renderGradientModal(
   return wrapClass
     ? cloneVNode(originVNode, {
         class: [originVNode.props?.class, wrapClass],
-        style: [originVNode.props?.style, modalGradientBackground.value],
+        style: [originVNode.props?.style, formBackground(wrapClass)],
       })
     : originVNode;
 }
@@ -3654,7 +3643,7 @@ function applyGradientModalBackground(wrapClass: string | undefined) {
     const modalContents = document.querySelectorAll<HTMLElement>(
       `.${wrapClass} .ant-modal-content, .ant-modal-content.${wrapClass}`,
     );
-    const { backgroundColor, backgroundImage } = modalGradientBackground.value;
+    const { backgroundColor, backgroundImage } = formBackground(wrapClass);
 
     for (const content of modalContents) {
       content.style.backgroundColor = backgroundColor;
@@ -10723,12 +10712,6 @@ watch(
         'vben-crud-page--all-page-rows': listHeightPolicy.showAllPageRows,
       }"
     >
-      <h1
-        v-if="!standalonePage && !embedded && preferences.theme.systemPreset === 'clear-blue' && config.title"
-        class="jade-page-title"
-      >
-        {{ route.meta.title || config.title }}
-      </h1>
       <div
         v-if="hasListTableTabs"
         ref="listTableTabsRef"
@@ -12777,7 +12760,7 @@ watch(
     <Drawer v-if="actionResultUsesRetrievePolicy && actionResultMode==='showForm'"
       v-model:open="actionResultOpen" placement="right" :closable="false" :mask-closable="true" :keyboard="true"
       :width="drawerLayout.width"
-      :body-style="{overflowY:'auto',...(detailModalWrapClass ? modalGradientBackground : {})}"
+      :body-style="{overflowY:'auto',...(detailModalWrapClass ? detailGradientBackground : {})}"
       class="crud-detail-drawer"
     >
       <template #title><div class="flex flex-wrap items-center justify-between gap-2">
@@ -13729,13 +13712,12 @@ html .ant-modal-wrap.crud-content-shell .ant-modal-body { flex:1 1 auto; min-hei
   .ant-modal-content.vben-crud-detail-form-modal
 ) {
   background-color: hsl(var(--background)) !important;
-  background-image: linear-gradient(
-    125deg,
-    hsl(var(--primary) / 7%) 0%,
-    var(--crud-gradient-transition-color) 52%,
-    var(--crud-gradient-end-color) 100%
-  ) !important;
+
 }
+
+:global(.vben-crud-form-modal--create .ant-modal-content, .ant-modal-content.vben-crud-form-modal--create) { background-image: var(--surface-crudCreateForm) !important; }
+:global(.vben-crud-form-modal--edit .ant-modal-content, .ant-modal-content.vben-crud-form-modal--edit) { background-image: var(--surface-crudEditForm) !important; }
+:global(.vben-crud-detail-form-modal .ant-modal-content, .ant-modal-content.vben-crud-detail-form-modal) { background-image: var(--surface-crudDetailForm) !important; }
 
 :global(
   .vben-crud-form-modal--create .ant-modal-header,

@@ -44,6 +44,18 @@ const customized = computed(() => {
     preferencesManager.getInitialPreferences(),
     systemTheme.value,
   );
+  // 默认模式不是自定义覆盖，比较时以该主题定义替代临时恢复记录。
+  for (const [target, value] of Object.entries(
+    current.theme.surfaceGradients ?? {},
+  )) {
+    if (value?.mode !== 'theme') continue;
+    const key = target as keyof NonNullable<
+      typeof current.theme.surfaceGradients
+    >;
+    const defined = preset.theme.surfaceGradients?.[key];
+    if (defined) current.theme.surfaceGradients![key] = defined;
+    else delete current.theme.surfaceGradients![key];
+  }
   // 每种侧栏样式的历史快照只是恢复信息，不是当前展示值。
   delete current.sidebar.styleSnapshots;
   delete preset.sidebar.styleSnapshots;
@@ -62,7 +74,6 @@ const customized = computed(() => {
       { label: '经典', value: 'classic' },
       { label: '云海浅蓝', value: 'cloud-blue' },
       { label: '冰川蓝', value: 'glacier-blue' },
-      { label: '墨韵青', value: 'clear-blue' },
       { label: '晴空橙', value: 'sunny-orange' },
       { label: '暖杏橙', value: 'apricot-orange' },
       { label: '晨光橙', value: 'morning-orange' },

@@ -12,7 +12,6 @@ import type {
   TransitionPreferences,
 } from './types';
 
-import { applyJadeLayout, JADE_PRESET, jadeColors } from './jade-theme';
 import { SIDEBAR_STYLE_PRESETS } from './sidebar-display-style';
 
 // Galaxy 只增加可选预设，保留旧标识和历史快照结构。
@@ -31,7 +30,6 @@ export function isGalaxyPreset(
 export type SystemThemePreset =
   | 'apricot-orange'
   | 'classic'
-  | 'clear-blue'
   | 'cloud-blue'
   | 'default'
   | 'glacier-blue'
@@ -49,7 +47,6 @@ export function isSystemThemePreset(
     value === 'sunny-orange' ||
     value === 'glacier-blue' ||
     value === 'apricot-orange' ||
-    value === 'clear-blue' ||
     value === 'morning-orange'
   );
 }
@@ -74,14 +71,25 @@ const APP_LAYOUT_KEYS = [
 type AppLayoutSettings = Pick<AppPreferences, (typeof APP_LAYOUT_KEYS)[number]>;
 // 字号跨主题共享，快照不持有副本，也不参与主题自定义状态比较。
 const SIZE_KEYS = [
-  'fontSize', 'remGrowthPercent', 'remMaxPx', 'antBodyMin',
-  'headingFontSizeScale', 'sidebarMenuFontSizeScale', 'headerMenuFontSizeScale',
-  'tabbarFontSizeScale', 'breadcrumbFontSizeScale', 'footerFontSizeScale',
+  'gradientPresets',
+  'fontSize',
+  'remGrowthPercent',
+  'remMaxPx',
+  'antBodyMin',
+  'headingFontSizeScale',
+  'sidebarMenuFontSizeScale',
+  'headerMenuFontSizeScale',
+  'tabbarFontSizeScale',
+  'breadcrumbFontSizeScale',
+  'footerFontSizeScale',
 ] as const satisfies readonly (keyof ThemePreferences)[];
 type SizeKey = (typeof SIZE_KEYS)[number];
 
 function globalSizes(theme: ThemePreferences) {
-  return Object.fromEntries(SIZE_KEYS.map((key) => [key, theme[key]])) as Pick<ThemePreferences, SizeKey>;
+  return Object.fromEntries(SIZE_KEYS.map((key) => [key, theme[key]])) as Pick<
+    ThemePreferences,
+    SizeKey
+  >;
 }
 
 export interface SystemThemeSnapshot {
@@ -110,17 +118,20 @@ export function captureSystemTheme(
     APP_LAYOUT_KEYS.map((key) => [key, preferences.app[key]]),
   ) as AppLayoutSettings;
   return JSON.parse(
-    JSON.stringify({
-      app,
-      breadcrumb: preferences.breadcrumb,
-      footer: preferences.footer,
-      header: preferences.header,
-      navigation: preferences.navigation,
-      sidebar: preferences.sidebar,
-      tabbar: preferences.tabbar,
-      theme,
-      transition: preferences.transition,
-    }, (key, value) => key === '@type' ? undefined : value),
+    JSON.stringify(
+      {
+        app,
+        breadcrumb: preferences.breadcrumb,
+        footer: preferences.footer,
+        header: preferences.header,
+        navigation: preferences.navigation,
+        sidebar: preferences.sidebar,
+        tabbar: preferences.tabbar,
+        theme,
+        transition: preferences.transition,
+      },
+      (key, value) => (key === '@type' ? undefined : value),
+    ),
   ) as SystemThemeSnapshot;
 }
 
@@ -251,7 +262,6 @@ export function createSystemThemePreset(
     target === 'sunny-orange' ||
     target === 'glacier-blue' ||
     target === 'apricot-orange' ||
-    target === 'clear-blue' ||
     target === 'morning-orange'
   ) {
     const colors = {
@@ -271,7 +281,6 @@ export function createSystemThemePreset(
         sidebar: '#fff5ea',
         base: '#fcf4ec',
       },
-      'clear-blue': jadeColors,
       'morning-orange': {
         primary: '#ed7c1c',
         sidebar: '#fffaf4',
@@ -292,17 +301,11 @@ export function createSystemThemePreset(
       sidebarMenuBackgroundColorTransparency: 0,
     };
   }
-  if (target === JADE_PRESET) {
-    snapshot.theme.jadeVersion = 1;
-    snapshot.theme.semiDarkSidebar = true;
-    snapshot.theme.semiDarkSidebarColor = jadeColors.sidebar;
-    snapshot.navigation.gradientEnabled = false;
-    applyJadeLayout(snapshot);
-  }
   // 所有系统主题共享侧栏默认宽度，其他样式仍由各主题独立决定。
   snapshot.sidebar.width = 260;
   snapshot.theme.baseBackgroundColorCustom = false;
-  if((initial.theme.layoutStandardVersion??0)<9)migrateSurfaceGradients(snapshot);
+  if ((initial.theme.layoutStandardVersion ?? 0) < 9)
+    migrateSurfaceGradients(snapshot);
   return snapshot;
 }
 
@@ -413,11 +416,11 @@ export function buildSystemThemeUpdate(
   const current = isSystemThemePreset(preferences.theme.systemPreset)
     ? preferences.theme.systemPreset
     : 'default';
-  if (current === target) return null;
-  const snapshots = {
-    ...preferences.theme.systemSnapshots,
-    [current]: captureSystemTheme(preferences),
-  };
+  const validCurrent = isSystemThemePreset(preferences.theme.systemPreset);
+  if (validCurrent && current === target) return null;
+  const snapshots = { ...preferences.theme.systemSnapshots };
+  if (validCurrent) snapshots[current] = captureSystemTheme(preferences);
+  Reflect.deleteProperty(snapshots, 'clear-blue');
   const next = snapshots[target] || createSystemThemePreset(initial, target);
   return {
     ...next,
@@ -425,9 +428,12 @@ export function buildSystemThemeUpdate(
       // 旧主题快照没有新增颜色字段时，使用默认值而非继承上一个主题。
       ...next.theme,
       ...globalSizes(preferences.theme),
-      sidebarMenuHoverColor: next.theme.sidebarMenuHoverColor ?? initial.theme.sidebarMenuHoverColor,
-      sidebarMenuHoverColorCustom: next.theme.sidebarMenuHoverColorCustom ?? false,
-      tableRowHoverColor: next.theme.tableRowHoverColor ?? initial.theme.tableRowHoverColor,
+      sidebarMenuHoverColor:
+        next.theme.sidebarMenuHoverColor ?? initial.theme.sidebarMenuHoverColor,
+      sidebarMenuHoverColorCustom:
+        next.theme.sidebarMenuHoverColorCustom ?? false,
+      tableRowHoverColor:
+        next.theme.tableRowHoverColor ?? initial.theme.tableRowHoverColor,
       tableRowHoverColorCustom: next.theme.tableRowHoverColorCustom ?? false,
       layoutStandardVersion: preferences.theme.layoutStandardVersion,
       systemPreset: target,

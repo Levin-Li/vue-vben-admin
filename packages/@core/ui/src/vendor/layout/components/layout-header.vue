@@ -110,6 +110,7 @@ const style = computed((): CSSProperties => {
   const hasCustomDarkTheme = theme === 'dark' && Boolean(themeColor);
 
   return {
+    ...(themeColor ? { '--header': themeColor } : {}),
     ...(hasCustomDarkTheme
       ? {
           '--header': themeColor,

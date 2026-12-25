@@ -416,9 +416,9 @@ interface ThemePreferences {
   /** 主题布局标准迁移版本。 */
   layoutStandardVersion?: number;
   /** 当前系统主题与各主题上次应用的配置 */
-  /** 墨韵青配置升级标识。 */
-  jadeVersion?: 1;
   systemPreset: SystemThemePreset;
+  /** 可选渐变列表随偏好保存，不携带归属或独立标识。 */
+  gradientPresets?: import('./surface-gradients').GradientPreset[];
   surfaceGradients?: import('./surface-gradients').SurfaceGradients;
   systemSnapshots?: Partial<Record<SystemThemePreset, SystemThemeSnapshot>>;
   /** 是否开启动效 */
@@ -479,6 +479,8 @@ interface ThemePreferences {
   semiDarkHeaderColorTransparency: number;
   /** 顶栏菜单主题色 */
   headerMenuThemeColor: string;
+  /** 顶栏主题色透明度，0 为不透明 */
+  headerMenuThemeColorTransparency: number;
   /** 是否自定义顶栏菜单主题色 */
   headerMenuThemeColorCustom: boolean;
   /** 顶栏导航菜单背景色 */

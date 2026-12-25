@@ -88,7 +88,6 @@ describe('系统主题隔离 · Galaxy', () => {
     'sunny-orange',
     'glacier-blue',
     'apricot-orange',
-    'clear-blue',
     'morning-orange',
   ] as const) {
     it.each(['galaxy-glass', 'galaxy-aurora', 'galaxy-soft'] as const)(

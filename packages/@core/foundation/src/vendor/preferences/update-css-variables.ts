@@ -19,7 +19,6 @@ import {
 } from '../shared/utils/design-length';
 import { resolveBackgroundColor } from './background-color';
 import { BUILT_IN_THEME_PRESETS } from './constants';
-import { JADE_PRESET } from './jade-theme';
 import { isGalaxyPreset } from './system-theme';
 
 /**
@@ -45,7 +44,8 @@ function updateCSSVariables(preferences: Preferences) {
   const theme = preferences?.theme ?? {};
 
   const { builtinType, mode, radius, systemPreset } = theme;
-  root.toggleAttribute('data-jade', systemPreset === JADE_PRESET);
+  // 清除废弃主题留下的 DOM 标记。
+  root.removeAttribute('data-jade');
   // 弹层挂载在 body 下，与布局共用标记；切回原主题时清除。
   if (isGalaxyPreset(systemPreset)) {
     if (!root.dataset.galaxy) {
@@ -286,49 +286,46 @@ function setOptionalLength(
 function updateHeaderMenuThemeVariables(preferences: Preferences) {
   const root = document.documentElement;
   const theme = preferences.theme;
-
-  if (isDarkTheme(theme.mode) || !theme.semiDarkHeader) {
+  // 两个菜单设置独立生效；深色模式才统一暂停浅色自定义。
+  if (isDarkTheme(theme.mode)) {
     root.style.removeProperty('--header-menu-background');
     root.style.removeProperty('--header-menu-theme-color');
     return;
   }
-
-  let menuBackgroundColor: string;
-  if (theme.headerMenuBackgroundColorCustom) {
-    menuBackgroundColor = resolveBackgroundColor(
-      theme.headerMenuBackgroundColor,
-      theme.headerMenuBackgroundColorTransparency,
+  if (theme.semiDarkHeader || theme.headerMenuBackgroundColorCustom) {
+    const menuBackgroundColor = theme.headerMenuBackgroundColorCustom
+      ? resolveBackgroundColor(
+          theme.headerMenuBackgroundColor,
+          theme.headerMenuBackgroundColorTransparency,
+        )
+      : theme.sidebarMenuBackgroundColorCustom
+        ? resolveBackgroundColor(
+            theme.sidebarMenuBackgroundColor,
+            theme.sidebarMenuBackgroundColorTransparency,
+          )
+        : resolveBackgroundColor(
+            theme.semiDarkSidebarColor,
+            theme.semiDarkSidebarColorTransparency,
+          );
+    root.style.setProperty(
+      '--header-menu-background',
+      convertToHslCssVar(menuBackgroundColor),
     );
-  } else if (theme.sidebarMenuBackgroundColorCustom) {
-    menuBackgroundColor = resolveBackgroundColor(
-      theme.sidebarMenuBackgroundColor,
-      theme.sidebarMenuBackgroundColorTransparency,
+  } else root.style.removeProperty('--header-menu-background');
+  if (theme.semiDarkHeader || theme.headerMenuThemeColorCustom) {
+    const color = theme.headerMenuThemeColorCustom
+      ? resolveBackgroundColor(
+          theme.headerMenuThemeColor,
+          theme.headerMenuThemeColorTransparency,
+        )
+      : theme.baseBackgroundColorCustom
+        ? theme.baseBackgroundColor
+        : brightenColor(theme.semiDarkHeaderColor, 40);
+    root.style.setProperty(
+      '--header-menu-theme-color',
+      convertToHslCssVar(color),
     );
-  } else {
-    menuBackgroundColor = resolveBackgroundColor(
-      theme.semiDarkSidebarColor,
-      theme.semiDarkSidebarColorTransparency,
-    );
-  }
-
-  root.style.setProperty(
-    '--header-menu-background',
-    convertToHslCssVar(menuBackgroundColor),
-  );
-
-  let headerThemeColor: string;
-  if (theme.headerMenuThemeColorCustom) {
-    headerThemeColor = theme.headerMenuThemeColor;
-  } else if (theme.baseBackgroundColorCustom) {
-    headerThemeColor = theme.baseBackgroundColor;
-  } else {
-    headerThemeColor = brightenColor(theme.semiDarkHeaderColor, 40);
-  }
-
-  root.style.setProperty(
-    '--header-menu-theme-color',
-    convertToHslCssVar(headerThemeColor),
-  );
+  } else root.style.removeProperty('--header-menu-theme-color');
 }
 
 /**

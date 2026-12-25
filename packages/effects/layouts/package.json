@@ -69,6 +69,7 @@
     "@vueuse/core": "catalog:",
     "ant-design-vue": "catalog:",
     "vue": "catalog:",
-    "vue-router": "catalog:"
+    "vue-router": "catalog:",
+    "@vben/common-ui": "workspace:~6.1.3"
   }
 }

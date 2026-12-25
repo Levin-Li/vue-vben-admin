@@ -11,3 +11,5 @@
 ## Tippy 提示尺寸
 
 应用安装 `initTippy(app)` 后，指令和组件沿用默认 21.875rem 宽度上限、1rem 箭头与 0.625rem 弹出距离。可通过组件选项覆盖 maxWidth、offset 或关闭 arrow。保留组件样式入口和 arrow.css，避免将三角形边宽当作固定线宽。切换字号后分别从上下左右触发提示，确认尖端对齐且不遮挡触发元素。仅向允许 HTML 的提示传递可信内容。
+
+单色与多色渐变选择：[使用手册](docs/color-picker.md)、[设计](docs/color-picker-design.md)、[实现](docs/color-picker-implementation.md)。
