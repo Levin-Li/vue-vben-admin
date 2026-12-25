@@ -265,3 +265,23 @@ test('用户手册可在文档中心检索并完整展示十六个章节', async
   );
   expect(errors).toEqual([]);
 });
+
+test('动态占位符随值变化，查询和新增已展示宽度保持稳定', async ({ page }) => {
+  await page.goto(url + '&dynamic-placeholder');
+  await expect(page.locator('.ant-table-row')).toHaveCount(1);
+  const expand = page.getByRole('button', { name: '展开', exact: true });
+  if (await expand.isVisible()) await expand.click();
+  const input = page.locator('[data-query-item="name"] input');
+  const before = (await input.boundingBox())!.width;
+  await input.fill('动态变化');
+  await expect(input).toHaveAttribute('placeholder', /动态提示变长/);
+  expect((await input.boundingBox())!.width).toBe(before);
+  await input.fill('');
+  await page.getByRole('button', { name: /^新\s*增$/ }).click();
+  await page.waitForFunction(() => !document.querySelector('.ant-zoom-enter-active, .ant-zoom-appear-active'));
+  const formInput = page.locator('.ant-modal:visible [data-crud-form-field="name"] input');
+  const formWidth = (await formInput.boundingBox())!.width;
+  await formInput.fill('动态变化');
+  await expect(formInput).toHaveAttribute('placeholder', /动态提示变长/);
+  expect((await formInput.boundingBox())!.width).toBe(formWidth);
+});

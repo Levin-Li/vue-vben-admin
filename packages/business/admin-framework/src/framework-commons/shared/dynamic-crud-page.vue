@@ -85,7 +85,7 @@ import {
 } from '@vben/runtime/stores';
 import { cloneDeep } from '@vben/runtime/utils';
 
-import { designModalWidth, getConfiguredModalMaxWidthPx, modalLength, interfaceZoom, toDesignRem, viewportToLayout } from './design-scale';
+import { designModalWidth, getConfiguredModalMaxWidthPx, modalLength, interfaceZoom, toDesignRem, toFixedPx, viewportToLayout } from './design-scale';
 import { preferences, usePreferences } from '@vben-core/foundation/preferences';
 
 import {
@@ -3301,7 +3301,7 @@ const queryPanelPlan = computed(() => queryPanelLayout(
 const effectiveSearchCollapsedCount = computed(() => {
   if(!naturalQuery.value || (!inlineQuery.value && queryCollapsedRows.value !== 1))return queryCollapsedRows.value==='all'?searchFieldItems.value.length:queryPanelPlan.value.visible;
   return inlineQueryVisibleCount(
-    searchFieldItems.value.map(item=>queryNativeWidths.value[item.key]??(item.kind==='range'?measureQueryText(getRangePlaceholders(item).join(' 至 '))+52:measureQueryText(getPlaceholder(item.field, 'query'))+52)),
+    searchFieldItems.value.map(item=>queryNativeWidths.value[item.key]??(stableSearchWidth(item))),
     searchPanelWidth.value/designScale.value,queryActionWidth.value,queryDisclosureWidth.value);
 });
 const showAdvancedSearchToggle = computed(() => searchExpanded.value ||
@@ -3381,6 +3381,32 @@ function getModalAvailableWidth() {
   return Math.min(viewportWidth.value * 0.8, configuredMaxWidth);
 }
 
+// 初次展示后缓存控件尺寸；输入和动态提示只改文案，不改变已确定的宽度。
+const stableControlWidths = new Map<string, number>();
+const presentationWidthRevision = ref(0);
+watch([pageDisplayConfig, effectiveFontSize, actionFontSize, viewportWidth, searchPanelWidth, activeListTableKey], () => {
+  stableControlWidths.clear();
+  presentationWidthRevision.value++;
+}, { deep: true, flush: 'sync' });
+watch(modalOpen, (open) => {
+  if (open) {
+    for (const key of stableControlWidths.keys()) if (!key.startsWith('query:')) stableControlWidths.delete(key);
+    presentationWidthRevision.value++;
+  }
+}, { flush: 'sync' });
+function stableControlWidth(view: string, key: string, measure: () => number) {
+  void presentationWidthRevision.value;
+  const identity = `${view}:${key}`;
+  if (!stableControlWidths.has(identity)) stableControlWidths.set(identity, measure());
+  return stableControlWidths.get(identity)!;
+}
+function stableSearchWidth(item: SearchFieldItem) {
+  return stableControlWidth('query', item.key, () => {
+    const text = item.kind === 'field' ? getPlaceholder(item.field, 'query') || searchFieldName(item) : getRangePlaceholders(item).join(' 至 ');
+    return measureQueryText(text) + (getSearchFieldLabel(item) ? measureQueryText(searchFieldName(item)) : 0) + 52;
+  });
+}
+
 let queryTextCanvas: HTMLCanvasElement | undefined;
 function measureQueryText(text: string) {
   if (typeof document === 'undefined') return text.length * 14;
@@ -3389,7 +3415,9 @@ function measureQueryText(text: string) {
   if (!context) return text.length * 14;
   const input = searchPanelRef.value?.querySelector('input');
   const style = getComputedStyle(input || searchPanelRef.value || document.body);
-  context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  // Canvas 字形测量使用当前主题的布局像素，界面尺寸仍按 rem 输出。
+  const measurementFont = `${style.fontWeight} ${toFixedPx(actionFontSize.value)} ${style.fontFamily}`;
+  context.font = measurementFont;
   return Math.ceil(context.measureText(text).width / designScale.value);
 }
 const queryActionsStyle = computed(() => {
@@ -3404,8 +3432,7 @@ const queryActionsStyle = computed(() => {
 });
 const searchColumnCount = computed(() => {
   const minimum = Math.max(1, ...visibleSearchFieldItems.value.map(item => {
-    const text = item.kind === 'field' ? getPlaceholder(item.field, 'query') : getRangePlaceholders(item).join(' 至 ');
-    return (measureQueryText(text) + 52) / (item.kind === 'range' ? 2 : 1);
+    return stableSearchWidth(item) / (item.kind === 'range' ? 2 : 1);
   }));
   const fitting = Math.max(1, Math.floor((searchPanelWidth.value / designScale.value + 16) / (minimum + 16)));
   return Math.min(queryPanelPlan.value.columns, fitting);
@@ -3413,10 +3440,7 @@ const searchColumnCount = computed(() => {
 const searchGridStyle = computed(()=>({gridTemplateColumns:`repeat(${searchColumnCount.value}, minmax(0, 1fr))`}));
 function getSearchItemStyle(item:SearchFieldItem) {
   if(naturalQuery.value) {
-    const field = item.kind === 'field' ? item.field : undefined;
-    const text = field ? getPlaceholder(field, 'query') || searchFieldName(item) : getRangePlaceholders(item).join(' 至 ');
-    const width = measureQueryText(text) + (getSearchFieldLabel(item) ? measureQueryText(searchFieldName(item)) : 0) + 52;
-    return { width: `${Math.max(80, width) / 16}rem`, maxWidth: '100%' };
+    return { width: `${Math.max(80, stableSearchWidth(item)) / 16}rem`, maxWidth: '100%' };
   }
   const style:Record<string,string|number>={};
   if(item.kind==='range')style.gridColumn=`span ${Math.min(2,searchColumnCount.value)}`;
@@ -3445,7 +3469,7 @@ const formColumnCount = computed(() => {
     viewportWidth: availableWidth,
   });
   const minimum = Math.max(1, ...visibleFormFields.value.map(field =>
-    (measureQueryText(getPlaceholder(field) || getFormFieldLabel(field)) + 52) / getFormFieldColumnSpan(field, normalColumns)));
+    stableControlWidth(editingRecord.value ? 'edit' : 'create', field.key, () => measureQueryText(getPlaceholder(field) || getFormFieldLabel(field)) + 52) / getFormFieldColumnSpan(field, normalColumns)));
   const fitting = Math.max(1, Math.floor((normalWidth + 16) / (minimum + 16)));
   return resolveWizardFormColumns(
     Math.min(normalColumns, fitting),
