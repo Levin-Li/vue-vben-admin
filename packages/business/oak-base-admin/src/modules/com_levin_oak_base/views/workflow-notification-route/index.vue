@@ -1474,7 +1474,7 @@ onMounted(() => {
         <SupportScopeSelector
           v-else
           :model-value="scopeSelection(searchScopeState(slot))"
-          placeholder="全部授权范围"
+          placeholder="请选择授权范围"
           @change="changeScope($event, searchScopeState(slot))"
         />
       </template>
@@ -1687,7 +1687,7 @@ onMounted(() => {
                   :filter-option="filterCrudLocalSelectOption"
                   allow-clear
                   show-search
-                  placeholder="所有流程定义（默认）"
+                  placeholder="请选择流程定义"
                   @update:value="
                     changeProcess(
                       typeof $event === 'string' ? $event : undefined,
@@ -1867,7 +1867,7 @@ onMounted(() => {
                       :filter-option="filterCrudLocalSelectOption"
                       allow-clear
                       show-search
-                      placeholder="全部版本（默认）"
+                      placeholder="请选择流程版本"
                       @update:value="
                         changeVersion(
                           typeof $event === 'string' ? $event : undefined,
@@ -1896,7 +1896,7 @@ onMounted(() => {
                       :filter-option="filterCrudLocalSelectOption"
                       allow-clear
                       show-search
-                      placeholder="全部节点（默认）"
+                      placeholder="请选择流程节点"
                       @update:value="
                         draft.nodeKey = typeof $event === 'string' ? $event : ''
                       "

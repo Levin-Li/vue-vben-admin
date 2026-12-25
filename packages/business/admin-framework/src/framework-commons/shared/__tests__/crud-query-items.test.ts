@@ -77,7 +77,7 @@ describe('标准 CRUD 时间范围查询项', () => {
 describe('公共查询的全部选项', () => {
   it('首项仅用于清除筛选，不修改共享选项或误清零值', () => {
     const options = [{ label: '零', value: 0 }, { label: '全部', value: '' }];
-    expect(queryOptions('状态', options)).toEqual([
+    expect(queryOptions('状态', options, true)).toEqual([
       { label: '全部状态', value: '' },
       options[0],
     ]);
@@ -109,4 +109,12 @@ it('空租户筛选可以标明实际数据范围，不改变空值语义', () =
   const field = { key: 'tenantId', label: '所属租户', type: 'select' as const, emptyQueryLabel: '平台公共' };
   expect(allQueryLabel(field)).toBe('平台公共');
   expect(queryOptions(field, [])).toEqual([{ label: '平台公共', value: '' }]);
+});
+
+it('默认不添加全部，显式标题优先总开关，包括布尔字段', () => {
+  const options = [{ label: '启用', value: 1 }];
+  expect(queryOptions('状态', options)).toEqual(options);
+  const field = { key: 'enabled', label: '启用', type: 'switch' as const, emptyQueryLabel: '任意状态' };
+  for (const enabled of [false, true]) expect(queryOptions(field, options, enabled)[0]).toEqual({ label: '任意状态', value: '' });
+  expect(queryOptions({ ...field, emptyQueryLabel: ' ' }, options, false)).toEqual(options);
 });

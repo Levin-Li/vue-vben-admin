@@ -21,6 +21,8 @@
 
 字段契约分片的入口、使用和二次开发见 [字段契约按需加载指南](docs/data-attr-shards.md)。
 
+[页面展示设置用户手册](src/modules/com_levin_oak_base/help-content/page-display-settings-guide.md) 可在文档中心和 AI 助手中检索。
+
 [租户站点登录组织范围指南](docs/tenant-site-org-login.md)说明登录组织范围与验证步骤。
 
 [新租户管理员创建指南](docs/tenant-admin-creation.md)说明管理员创建与验证步骤。

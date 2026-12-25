@@ -189,6 +189,9 @@ export interface CrudFieldConfig {
   maxUploadCount?: number | ((formState: Record<string, any>) => number);
   options?: SelectOption[];
   placeholder?: CrudDynamicText;
+  /** 范围控件的两端占位提示。 */
+  rangeStartPlaceholder?: string;
+  rangeEndPlaceholder?: string;
   remoteSearch?: boolean;
   /** 仅有读取方法、没有对应设置方法的属性；详情默认隐藏但可由展示设置显式开启。 */
   readOnly?: boolean;
@@ -199,7 +202,7 @@ export interface CrudFieldConfig {
   requiredByView?: Partial<Record<'create' | 'edit', boolean>>;
   search?: boolean;
   searchOrder?: number;
-  /** 空查询选项的业务含义，缺省沿用全部加字段名。 */
+  /** 空查询选项的自定义标题，非空时始终添加，缺省跟随查询总开关。 */
   emptyQueryLabel?: string;
   searchParamName?: string;
   /** 成对时间控件提交的范围参数；仅在后端明确支持该参数时配置。 */
@@ -244,6 +247,12 @@ export interface CrudDisplayDefaultValue {
 }
 
 export interface CrudPageDisplayFieldConfig {
+  /** 留空继承控件默认；各表单视图独立保存。 */
+  placeholder?: string;
+  rangeStartPlaceholder?: string;
+  rangeEndPlaceholder?: string;
+  /** 显式非空时始终添加全部选项，不受查询总开关影响。 */
+  emptyQueryLabel?: string;
   /** 编辑字段覆盖表单强制更新默认；未设置为跟随表单。 */
   forceUpdate?: boolean;
   /** 区分早期默认不提和管理员在新面板中主动选择的租户提交方式。 */
@@ -324,6 +333,9 @@ export interface CrudPageDisplayEditViewConfig extends CrudPageDisplayFormViewCo
 
 export interface CrudPageDisplayQueryViewConfig extends CrudPageDisplayGroupedViewConfig {
   autoSearch?: boolean;
+  /** 仅控制未自定义全部标题的字段，默认关闭。 */
+  addAllOption?: boolean;
+  multiRowLayout?: 'equal' | 'natural';
   /** 开启后，未明确覆盖的查询字段默认不展示标题。 */
   defaultHideFieldTitle?: boolean;
   collapsedRows?: CrudPageDisplayQueryCollapsedRows;

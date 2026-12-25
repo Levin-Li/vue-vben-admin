@@ -118,3 +118,33 @@ test('业务清单中每个资源、内嵌页、框架入口和别名都有两�
     }
   }
 });
+
+test('页面展示设置手册正文真实入包，五视图与助手边界可发现', () => {
+  const entry = catalog.find((doc) => doc.id === 'page-display-settings-guide');
+  assert.ok(entry);
+  assert.equal(entry.audience, '管理员');
+  assert.equal(entry.type, '使用手册');
+  const body = readFileSync(
+    resolve(
+      import.meta.dirname,
+      '../packages/business/oak-base-admin/src/modules/com_levin_oak_base/help-content/page-display-settings-guide.md',
+    ),
+    'utf8',
+  );
+  for (const phrase of [
+    '查询表单',
+    '新增表单',
+    '编辑表单',
+    '详情表单',
+    '展示列表',
+    '作用范围',
+    '去查看效果',
+    '上传设置',
+    '全部选项标题',
+    '占位符',
+    'AI 助手',
+    '不构成修改权限',
+  ])
+    assert.ok(body.includes(phrase), phrase);
+  assert.ok(body.length > 3500);
+});

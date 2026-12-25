@@ -62,7 +62,7 @@ describe('列表模式', () => {
 it('“全部”选项去掉所属和归属，保留业务限定词', async () => {
   const { allQueryLabel, queryOptions } = await import('../crud-query-items');
   expect(allQueryLabel('所属组织')).toBe('全部组织');
-  expect(queryOptions('归属租户', [])[0]?.label).toBe('全部租户');
+  expect(queryOptions('归属租户', [], true)[0]?.label).toBe('全部租户');
   expect(allQueryLabel('上级部门')).toBe('全部上级部门');
 });
 

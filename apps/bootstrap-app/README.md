@@ -63,3 +63,7 @@ pnpm exec playwright test --config apps/bootstrap-app/platform-name.playwright.c
 ## 连接助手下载
 
 [独立发布和下载](../../tools/codex-connector/README.md#独立发布和下载)。站点在应用基路径下将 connection-assistant/ 映射到独立静态目录。可在同源清单设置 cdnBase。安装程序和清单不得放进 public 或 dist。用户选定平台后才开始下载。
+
+## 表单选择展示验收
+
+按启动规则刷新依赖并构建 admin-framework、oak-base-admin。在管理前端根执行 `pnpm exec playwright test -c apps/bootstrap-app/form-choice.playwright.config.ts`。使用仅监听 127.0.0.1:5678 的隔离真实组件服务，不写业务数据。覆盖布局、全部标题、匹配、远程调用、长项提示、空态、单条滚动、占位符和缩放高度。属于本地组件补充验收，不替代生产站点、真实后端和用户当前浏览器。证据目录为 `/tmp/levin-form-choice-results`。

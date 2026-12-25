@@ -109,6 +109,10 @@ if(new URLSearchParams(location.search).get('fixture')==='required-submit'){
   await router.push('/required-submit');await router.isReady();
   const {mountRequiredSubmit}=await import('./required-submit');
   mountRequiredSubmit(pinia,router);
+}else if(new URLSearchParams(location.search).get('fixture') === 'form-choice'){
+  await router.push('/form-choice'); await router.isReady();
+  const { mountFormChoice } = await import('./form-choice-presentation');
+  mountFormChoice(pinia, router);
 }else if(unified){
   await router.push('/fixture');await router.isReady();
   const {mountUnifiedLayout}=await import('./unified-layout');

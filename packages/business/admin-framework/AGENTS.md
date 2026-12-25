@@ -13,6 +13,8 @@
 
 所有子项目必须遵循 [模块开发规范](docs/MODULE-DEVELOPMENT-STANDARD.md) 和 [开发规范总索引](docs/00-开发规范总索引.md)，统一执行 Git、OpenSpec 和 AI Agent 工作流程。按[接入手册](docs/manual/downstream.md)配置根入口和检查工具。
 
+页面展示设置：[用户手册](docs/page-display-settings-user-guide.md)、[设计](docs/form-choice-design.md)、[实现](docs/form-choice-implementation.md)。
+
 全局选择器 Header 与授权契约见 [docs/global-selector-header-contract.md](docs/global-selector-header-contract.md)；业务应用公共启动入口及界面偏好加载见 [docs/admin-bootstrap.md](docs/admin-bootstrap.md)。
 
 个人消息服务与可信来源导航：[接入指南](docs/personal-message-integration.md)。

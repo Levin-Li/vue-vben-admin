@@ -39,6 +39,8 @@ import {
 } from './views/_core/profile/oauth-bind-callback';
 
 import './styles/antd-message.css';
+import './styles/form-control-presentation.css';
+import { installFormControlPresentation } from '../shared/form-control-presentation';
 import { createBusinessAction, registerBusinessButtons } from '../shared/business-action';
 
 async function bootstrap(namespace: string) {
@@ -65,6 +67,7 @@ async function bootstrap(namespace: string) {
   // });
 
   const app = createApp(App);
+  installFormControlPresentation(app);
   app.directive('business-action',createBusinessAction(()=>router.currentRoute.value.path));
   app.onUnmount(registerBusinessButtons(()=>router.currentRoute.value.path));
 

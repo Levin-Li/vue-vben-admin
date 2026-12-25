@@ -180,10 +180,10 @@ export function normalizeCrudBetweenParams(
 type QueryLabelSource = string | CrudFieldConfig;
 
 export function allQueryLabel(field: QueryLabelSource) {
+  if (typeof field !== 'string' && field.emptyQueryLabel?.trim()) return field.emptyQueryLabel.trim();
   if (typeof field !== 'string' && isCrudBooleanField(field)) {
     return field.label.trim();
   }
-  if (typeof field !== 'string' && field.emptyQueryLabel?.trim()) return field.emptyQueryLabel.trim();
   const label = typeof field === 'string' ? field : field.label;
   return '全部' + label.trim().replace(/^(?:全部)?(?:所属|归属)(?=.)|^全部(?=.)/u,'');
 }
@@ -192,9 +192,10 @@ export function allQueryLabel(field: QueryLabelSource) {
 export function queryOptions<T extends { value?: unknown }>(
   field: QueryLabelSource,
   options: T[],
+  addAllOption = false,
 ) {
   const choices = options.filter((option) => option.value !== '');
-  if (typeof field !== 'string' && isCrudBooleanField(field)) return choices;
+  if (!hasQueryAllOption(field, addAllOption)) return choices;
   return [
     { label: allQueryLabel(field), value: '' },
     ...choices,
@@ -205,4 +206,10 @@ export function querySelection(value: unknown) {
   return value === '' || (Array.isArray(value) && value.includes(''))
     ? undefined
     : value;
+}
+
+/** 自定义标题是字段级显式意图，优先于查询总开关。 */
+export function hasQueryAllOption(field: QueryLabelSource, enabled = false) {
+  if (typeof field !== 'string' && field.emptyQueryLabel?.trim()) return true;
+  return enabled && (typeof field === 'string' || !isCrudBooleanField(field));
 }
