@@ -70,6 +70,30 @@ const statusField = {
 
 组件接收 `title`、原始 `value`、可选 `columnType`、可选 `field/options`、`listDisplay`、`columnDisplay`、`loading` 和只读 `formatValue`。枚举和字典应传带来源声明的字段及已加载选项；异步候选加载时传 `loading`，不将加载文案当成选项哈希。多值默认显示前三项加剩余数量，完整内容沿用原有详情，原数组和导出不裁剪。默认插槽可保留原链接等内容，但调用方仍负责链接及操作权限。需要自行渲染时，使用公开 `resolveListBeautifyMode`、三参数 `getListBeautifyPreset`、`getListNameInitial`；布尔值按返回的 `booleanValue` 消费固定语义，不把缺省的 index 当作某个颜色。
 
+## 子项目必要覆盖
+
+公共方法是默认视觉规则。子项目确有品牌、业务语义或展示需要时，可以在自己的代码中封装或改写同样三个参数的方法，并从自定义列表、单元格 slot 或既有页面覆盖入口显式调用；未改写的部分继续调用默认实现。不要直接修改 `node_modules`、上游源码或只读模块导出，也不要把在线配置脚本当作算法注册机制。
+
+默认 `ListBeautifyCell` 内部仍调用公共方法，不会自动查找子项目同名函数。需要改算法时，由子项目自己的单元格组件消费自定义描述并渲染；这属于已有列表/页面扩展，不表示存在全局替换或在线脚本覆盖 API。
+
+```ts
+import { getListBeautifyPreset } from '@levin/admin-framework';
+
+export const getProjectListPreset: typeof getListBeautifyPreset = (
+  columnName, columnValue, columnType,
+) => {
+  const defaults = getListBeautifyPreset(columnName, columnValue, columnType);
+  // 示例：本项目已明确约定合作等级统一使用丁香实心标签。
+  if (columnName === '合作等级' && columnType === 'enum') {
+    return { ...defaults, colorIndex: 9, filled: true, dotted: false,
+      styleIndex: 1, index: 37 };
+  }
+  return defaults;
+};
+```
+
+覆盖须有本项目可追溯的业务理由与验证，不改变接口原始值、字段授权、流程动作或导出边界；保持主题适配、可读文字、空值与同值稳定性。单纯开关需求优先使用已有美化设置，不必重写算法。
+
 ## 最小验证
 
 准备名称、两态枚举、字典、布尔和普通金额/备注列，检查默认仅前四类美化；总设置关闭后原展示保留，指定字段开启后仅该列美化。上传后重新加载验证回显；刷新、分页、排序后同列同值预设不变。切换主题和深浅模式，检查文字与浅底可辨、索引不变；空值、emoji 首字、数字与字符串值及导出沿用真实契约。
