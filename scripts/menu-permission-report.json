@@ -9105,7 +9105,7 @@
     "declaredActions": {},
     "conditional": [
       {
-        "at": "views/role/config.ts:158",
+        "at": "views/role/config.ts:163",
         "endpoint": "/Tenant/list",
         "condition": "下拉 tenantId · 仅平台用户可见 · 查询",
         "operation": "com.levin.oak.base:平台数据-平台租户::查询列表"
@@ -9130,12 +9130,18 @@
         "fieldGroups": []
       }
     },
-    "repeated": {},
+    "repeated": {
+      "basic /Role/list": [
+        "views/role/config.ts:517",
+        "views/role/config.ts:72"
+      ]
+    },
     "evidence": [
-      "basic · /Dict/retrieveByCode · 下拉 inType 字典选项 · views/role/config.ts:26",
-      "basic · /Role/list · CRUD 列表 · views/role/config.ts:67",
-      "create · /Dict/retrieveByCode · 下拉 type 字典选项 · views/role/config.ts:26",
-      "update · /Dict/retrieveByCode · 下拉 type 字典选项 · views/role/config.ts:26"
+      "basic · /Dict/retrieveByCode · 下拉 inType 字典选项 · views/role/config.ts:31",
+      "basic · /Role/list · CRUD 列表 · views/role/config.ts:517",
+      "basic · /Role/list · CRUD 列表 · views/role/config.ts:72",
+      "create · /Dict/retrieveByCode · 下拉 type 字典选项 · views/role/config.ts:31",
+      "update · /Dict/retrieveByCode · 下拉 type 字典选项 · views/role/config.ts:31"
     ],
     "authenticatedOnly": [
       "/Role/listUserRoleCode",
@@ -11491,7 +11497,7 @@
           "loadDataPermissionTarget",
           "loadTarget"
         ],
-        "entry": "views/user/index.vue:504"
+        "entry": "views/user/index.vue:506"
       },
       {
         "ref": "/User/update",
@@ -11507,7 +11513,7 @@
           "saveDataPermissionTarget",
           "saveTarget"
         ],
-        "entry": "views/user/index.vue:506"
+        "entry": "views/user/index.vue:508"
       }
     ],
     "shared": [
@@ -11516,7 +11522,7 @@
         "at": "views/user/approval-arrangements.vue:41",
         "actionName": "查看详情",
         "uses": [
-          "views/user/index.vue:494 ApprovalArrangements"
+          "views/user/index.vue:496 ApprovalArrangements"
         ],
         "issues": [
           "views/user/approval-arrangements.vue:41 /workflow-staff/employee 未定位到唯一触发操作"
@@ -11578,7 +11584,7 @@
     ],
     "selectorBindings": [
       "framework/shared/data-permission-dialog.vue:1608 · loadOrgTreeForSelector · 仅组织",
-      "views/user/index.vue:469 · () => loadAuthorizedOrganizations(searchState) · 仅组织",
+      "views/user/index.vue:471 · () => loadAuthorizedOrganizations(searchState) · 仅组织",
       "views/user/password-reset-field-access.ts:19 · 校验字段策略 /User/resetPassword"
     ],
     "modelOperations": [],
@@ -11626,7 +11632,7 @@
     "repeated": {
       "basic /User/list": [
         "views/user/config.ts:97",
-        "views/user/index.vue:130"
+        "views/user/index.vue:132"
       ],
       "basic /Dict/retrieveByCode": [
         "views/user/config.ts:61",
@@ -11646,7 +11652,7 @@
       "basic · /Dict/retrieveByCode · 下拉 inType 字典选项 · views/user/config.ts:64",
       "basic · /JobPost/list · 下拉 jobPostCode /JobPost/list · views/user/config.ts:67",
       "basic · /User/list · CRUD 列表 · views/user/config.ts:97",
-      "basic · /User/list · CRUD 列表 · views/user/index.vue:130",
+      "basic · /User/list · CRUD 列表 · views/user/index.vue:132",
       "create · /Dict/retrieveByCode · 下拉 level 字典选项 · views/user/config.ts:61",
       "create · /Dict/retrieveByCode · 下拉 type 字典选项 · views/user/config.ts:64",
       "update · /Dict/retrieveByCode · 下拉 level 字典选项 · views/user/config.ts:61",

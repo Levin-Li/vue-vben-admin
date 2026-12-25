@@ -200,7 +200,7 @@ export function syncPackageDocuments(
       '\n\n[权限变化、角色来源与刷新说明](docs/api-scoped-attribute-grants.md)\n\n[统一权限入口与操作字段判断](docs/authorization-context.md)\n\n[AI 助手使用与本机 Codex 连接](docs/ai-agent.md)';
   } else if (manifest.name === '@levin/oak-base-admin') {
     indexedUsageDocument +=
-      '\n\n[权限变化、角色来源与刷新说明](docs/role-permission-preview.md)';
+      '\n\n[权限变化、角色来源与刷新说明](docs/role-permission-preview.md)\n\n[用户与角色普通资料编辑指南](docs/profile-authorization-edit.md)';
   }
   const frameworkGuides =
     manifest.name === '@levin/admin-framework'

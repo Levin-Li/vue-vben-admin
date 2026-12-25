@@ -38,6 +38,7 @@ import { usePageRolePermissionRecords } from '../load-role-permission-records';
 import { getUserDataPermissionBadgeItems } from '../permission-action-counts';
 import ApprovalArrangements from './approval-arrangements.vue';
 import { userPageCrudConfig } from './config';
+import { useProfileAuthorizationEdit, userAuthorizationFields } from '../../profile-authorization-edit';
 import { canInputResetPassword } from './password-reset-field-access';
 import { canShowPasswordResetAction } from './password-reset-visibility';
 import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
@@ -61,6 +62,7 @@ const selectedScope = computed(() =>
     : undefined,
 );
 const scopedUserService = new UserService(() => selectedScope.value);
+const profileEdit = useProfileAuthorizationEdit(scopedUserService, userAuthorizationFields);
 const scopeKey = computed(() =>
   JSON.stringify([
     currentUser.userInfo?.id,
@@ -128,7 +130,7 @@ function mayViewArrangements(record: Record<string, any>) {
 const userListConfig = computed(() => {
   const roleRecords = permissionRoleRecords.value;
   return {
-    ...userPageCrudConfig,
+    ...profileEdit.decorate(userPageCrudConfig),
     apiService: scopedUserService,
     initialQuery: initialQuery.value,
     rowActions: [

@@ -14,6 +14,11 @@ vi.mock(
 );
 
 vi.mock('../../../api/role-service', () => ({
+  RoleService: class {
+    buildRequestPath(path: string) { return `/com.levin.oak.base/V1/api/Role/${path}`; }
+    async list() { return {items: []}; }
+    async maintenanceList() { return {items: []}; }
+  },
   roleService: {
     buildRequestPath: (path: string) =>
       `/com.levin.oak.base/V1/api/Role/${path}`,
@@ -84,7 +89,7 @@ describe('role page config', () => {
         method: 'DELETE',
         path: '/com.levin.oak.base/V1/api/Role/delete',
       },
-      list: { method: 'GET', path: '/com.levin.oak.base/V1/api/Role/list' },
+      list: { method: 'GET', path: '/com.levin.oak.base/V1/api/Role/maintenanceList' },
       retrieve: {
         method: 'GET',
         path: '/com.levin.oak.base/V1/api/Role/retrieve',
