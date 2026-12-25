@@ -1,4 +1,6 @@
 import type { RequestClientOptions } from '@vben/runtime/request';
+import { assertAgentRequest } from '../../agent-operation-policy';
+import { isAiOperationMarked } from '../../ai-operation-marker';
 
 import { useAppConfig } from '@vben/runtime/hooks';
 import {
@@ -337,6 +339,15 @@ async function signClientRequest(config: any) {
 
 /** 加密完成后再按原始明文体签名，两个协商路径始终复用这一个公共入口。 */
 async function secureClientRequest(config: any) {
+  assertAgentRequest(config.url, config.method, config.baseURL);
+  if (config.headers) {
+    for (const key of Object.keys(config.headers))
+      if (key.toLowerCase() === 'x-levin-ai-operation') Reflect.deleteProperty(config.headers, key);
+  }
+  if (isAiOperationMarked()) {
+    config.headers ||= {};
+    config.headers['X-Levin-AI-Operation'] = '1';
+  }
   // 登录初始化只检查会话是否就绪，不为业务请求重复查询字段策略。
   const path = String(config.url || '');
   const route = dataAttrRequestPath(path, config.baseURL).split('?')[0] || '';

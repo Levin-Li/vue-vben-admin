@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tenantReportSource } from '../../report-agent-boundary';
 import { extendedPlots,allowsReference,isExtendedPlot } from './report-plot-modes';
 import ReportMetricEditor from './report-metric-editor.vue';
 import ReportRecipeEditor from './report-recipe-editor.vue';
@@ -671,7 +672,7 @@ function copyDataset(index: number) {
 </script>
 
 <template>
-  <div class="design-boundary">
+  <div class="design-boundary" :data-agent-exclude="tenantReportSource(design) ? 'tenant-source' : undefined">
   <div class="report-design-workspace" :class="{'has-panels':!datasetOnly}" :data-panel="panel" data-testid="report-design-editor">
     <nav v-if="!datasetOnly" class="panel-switch">
       <button :aria-expanded="panel==='data'" @click="panel=panel==='data'?undefined:'data'">数据集</button>

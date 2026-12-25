@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import { useCrudRowBackground } from './crud-row-background';
 import { surfaceGradientValue, surfaceBackgroundImage } from '@vben-core/foundation/preferences';
+import type { TaskAuthorization } from '../app/ai-agent/authorization';
 import { verifySavedPageDisplay } from './page-display-verification';
 import { applyCrudFieldForceUpdates } from './crud-submit-fields';
 import { isRequiredSubmitField, requiredSubmitModeError, requiredSubmitValueError, requiredSubmitHidden } from './crud-required-submit';
@@ -9921,6 +9922,7 @@ async function agentCommit(
   check: () => void,
   ready?: () => Promise<void>,
   request = '',
+  authorization?: TaskAuthorization,
 ) {
   if (input.action === 'export') {
     const revision = agentRevision();
@@ -10234,6 +10236,7 @@ async function agentCommit(
   }
   try {
     const report = await runApprovedTask({
+      automatic: () => !!authorization?.automatic(props.config.apiBase, deleting ? 'delete' : 'save'),
       title:
         props.config.title +
         ' · ' +

@@ -1,3 +1,5 @@
+import { assertAgentRequest } from './agent-operation-policy';
+import { isAiOperationMarked } from './ai-operation-marker';
 import { denyUnknownRequest, dispatchRequest } from './page-action-scope';
 import type { WorkflowMessageActionTarget } from './shared/user-message-target';
 
@@ -116,35 +118,53 @@ export function getAdminUserSecurityService() {
 }
 
 // 通用传输不查询字段策略；页面读取会话快照，实际请求由服务端执行授权。
+function agentRequestConfig(config?: Record<string, any>) {
+  const raw = config?.headers;
+  const headers: Record<string, any> = {};
+  if (typeof raw?.forEach === 'function') raw.forEach((value: unknown, key: string) => { headers[key] = value; });
+  else Object.assign(headers, typeof raw?.toJSON === 'function' ? raw.toJSON() : raw);
+  for (const key of Object.keys(headers))
+    if (key.toLowerCase() === 'x-levin-ai-operation') delete headers[key];
+  if (isAiOperationMarked()) headers['X-Levin-AI-Operation'] = '1';
+  if (!raw && !Object.keys(headers).length) return config;
+  return { ...config, headers };
+}
 export const requestClient: AdminRequestClient = {
   async delete(url, config) {
+    assertAgentRequest(url, 'DELETE', config?.baseURL);
     denyUnknownRequest();
-    return getAdminRequestClient().delete(url, config);
+    return getAdminRequestClient().delete(url, agentRequestConfig(config));
   },
   async get(url, config) {
+    assertAgentRequest(url, 'GET', config?.baseURL);
     denyUnknownRequest();
-    return getAdminRequestClient().get(url, config);
+    return getAdminRequestClient().get(url, agentRequestConfig(config));
   },
   async post(url, data, config) {
+    assertAgentRequest(url, 'POST', config?.baseURL);
     denyUnknownRequest();
-    return getAdminRequestClient().post(url, data, config);
+    return getAdminRequestClient().post(url, data, agentRequestConfig(config));
   },
   async put(url, data, config) {
+    assertAgentRequest(url, 'PUT', config?.baseURL);
     denyUnknownRequest();
-    return getAdminRequestClient().put(url, data, config);
+    return getAdminRequestClient().put(url, data, agentRequestConfig(config));
   },
   async request(urlOrConfig, config) {
-    return dispatchRequest(config, () =>
-      getAdminRequestClient().request(urlOrConfig, config),
-    );
+    assertAgentRequest(urlOrConfig, (config as { method?: string })?.method || (urlOrConfig as { method?: string })?.method, config?.baseURL);
+    return dispatchRequest(config, () => getAdminRequestClient().request(
+      typeof urlOrConfig === 'string' ? urlOrConfig : agentRequestConfig(urlOrConfig)!,
+      typeof urlOrConfig !== 'string' && config === undefined ? undefined : agentRequestConfig(config),
+    ));
   },
   async upload(url, data, config) {
+    assertAgentRequest(url, 'UPLOAD', config?.baseURL);
     denyUnknownRequest();
     const upload = getAdminRequestClient().upload;
     if (!upload) {
       throw new Error('The host requestClient does not support upload().');
     }
 
-    return upload(url, data, config);
+    return upload(url, data, agentRequestConfig(config));
   },
 };

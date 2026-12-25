@@ -1,3 +1,4 @@
+import { isAgentTenant } from '../../agent-operation-policy';
 // 仅业务适配器在尚未写入、可由模型纠正的参数错误上显式抛出。
 export class AgentPlanError extends Error {}
 
@@ -133,6 +134,7 @@ export function registerAdminAgentSkills(
 }
 
 export function skillAvailable(skill: AgentSkill, superAdmin: boolean) {
+  if (isAgentTenant(skill.id) || skill.sourceBindings?.some(binding => isAgentTenant(binding.controllerClass))) return false;
   if (!superAdmin && skill.permission === 'superAdmin') return false;
   try {
     return (

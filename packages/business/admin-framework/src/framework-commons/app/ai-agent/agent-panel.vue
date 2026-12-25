@@ -22,6 +22,7 @@ import { IconifyIcon } from '@vben/runtime/icons';
 import { Tooltip } from 'ant-design-vue';
 
 import AgentQuestions from './agent-questions.vue';
+import { authorizationStorageKey, createTaskAuthorization, type TaskAuthorization } from './authorization';
 import { useAssistantDisplay } from './display';
 import { clipboardImages, prepareImage } from './screenshots';
 import { traceGroups } from './trace-groups';
@@ -60,6 +61,23 @@ const props = defineProps<{
   superAdmin?: boolean;
   userId?: string;
 }>();
+const globalAuthorization = ref(false);
+const taskAutomatic = ref(false);
+let activeAuthorization: TaskAuthorization | undefined;
+watch(() => props.userId, (user) => {
+  activeAuthorization?.finish();
+  globalAuthorization.value = false;
+  if (user) {
+    try { globalAuthorization.value = localStorage.getItem(authorizationStorageKey(user)) === 'true'; } catch { /* 存储不可用时默认逐步确认 */ }
+  }
+}, { immediate: true, flush: 'sync' });
+watch(() => props.scopeKey, () => activeAuthorization?.finish(), { flush: 'sync' });
+function changeGlobalAuthorization() {
+  if (!props.userId) { globalAuthorization.value = false; return; }
+  try { localStorage.setItem(authorizationStorageKey(props.userId), String(globalAuthorization.value)); } catch { globalAuthorization.value = false; }
+  if (globalAuthorization.value) activeAuthorization?.grant();
+  else activeAuthorization?.revoke();
+}
 const effortNames: Record<string, string> = {
   none: '直接回答',
   minimal: '简短',
@@ -603,6 +621,7 @@ let turnSequence = 0;
 let contextController = new AbortController();
 
 onBeforeUnmount(() => {
+  activeAuthorization?.finish();
   turnSequence += 1;
   history.reset();
   approval.value?.reject?.();
@@ -613,6 +632,7 @@ onBeforeUnmount(() => {
 
 // 停止只阻止模型和后续技能，不宣称撤销已发出的业务请求。
 function stop() {
+  activeAuthorization?.finish();
   clearAdjustments();
   unpause();
   turnController?.abort();
@@ -620,6 +640,7 @@ function stop() {
 }
 
 function clearConversation() {
+  activeAuthorization?.finish();
   clearAdjustments();
   unpause();
   history.reset();
@@ -806,6 +827,16 @@ async function send(answering = false) {
   const currentTurn = pendingWrite.value ? turnSequence : ++turnSequence;
   turnController = new AbortController();
   const signal = turnController.signal;
+  if (!pendingWrite.value || !activeAuthorization) {
+    activeAuthorization?.finish();
+    activeAuthorization = createTaskAuthorization({
+      global: () => globalAuthorization.value,
+      scope: activeContextKey,
+      signal,
+      request: content,
+      changed: (value) => { taskAutomatic.value = value; },
+    });
+  }
   const reportProgress = (value: string) => {
     if (currentTurn === turnSequence && !adjustments.length)
       progress.value = value;
@@ -957,6 +988,7 @@ async function send(answering = false) {
         },
         local.value ? localChat : undefined,
         {
+          authorization: activeAuthorization,
           answering,
           image: attachment || undefined,
           images: attachments,
@@ -1034,6 +1066,7 @@ async function send(answering = false) {
     }
   } finally {
     if (currentTurn === turnSequence) {
+      if (!pendingWrite.value || pendingWriteStatus.value === 'uncertain') activeAuthorization?.finish();
       clearAdjustments();
       busy.value = false;
       unpause();
@@ -1182,6 +1215,13 @@ async function send(answering = false) {
           <option value="fast">快速操作</option>
           <option value="human">模拟人操作</option>
         </select>
+        <label data-agent-exclude class="authorization-toggle" title="仅自动授权任务范围内的普通操作；租户对象禁止操作，删除用户、租户站点、域名及其它高风险操作仍需人工确认。">
+          <input v-model="globalAuthorization" type="checkbox" role="switch" aria-label="授权所有操作" :disabled="!userId" @change="changeGlobalAuthorization" />
+          <span>授权所有操作</span>
+        </label>
+        <button v-if="busy && activeAuthorization" data-agent-exclude type="button" class="task-authorization" :aria-pressed="taskAutomatic" @click="taskAutomatic ? activeAuthorization.revoke() : activeAuthorization.grant()">
+          {{ taskAutomatic ? '本任务自动授权中' : '仅授权本任务' }}
+        </button>
       </div>
       <div v-if="notice" role="status">{{ notice }}</div>
       <div class="agent-workspace">
@@ -2129,6 +2169,7 @@ async function send(answering = false) {
   flex-shrink: 0;
 }
 .page-options {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -2141,6 +2182,48 @@ async function send(answering = false) {
   font-size: 0.75rem;
   border-radius: 0.375rem;
   padding: 0.25rem;
+}
+.authorization-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-inline-start: auto;
+  font-size: 0.75rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.authorization-toggle input {
+  appearance: none;
+  position: relative;
+  inline-size: 1.75rem;
+  block-size: 1rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 1rem;
+  background: hsl(var(--muted));
+  cursor: pointer;
+}
+.authorization-toggle input::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0.0625rem;
+  inset-inline-start: 0.0625rem;
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+  border-radius: 50%;
+  background: hsl(var(--foreground));
+}
+.authorization-toggle input:checked { background: hsl(var(--primary)); }
+.authorization-toggle input:checked::before {
+  inset-inline-start: 0.8125rem;
+  background: hsl(var(--primary-foreground));
+}
+.authorization-toggle input:focus-visible { outline: 2px solid hsl(var(--ring)); }
+.task-authorization {
+  font-size: 0.75rem;
+  padding: 0.2rem 0.4rem;
+  color: hsl(var(--primary));
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.375rem;
 }
 .page-toggle span {
   overflow: hidden;

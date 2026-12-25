@@ -1,3 +1,4 @@
+import { recordAgentManualDelete } from '../../../agent-operation-policy';
 import { h } from 'vue';
 import { Modal } from 'ant-design-vue';
 
@@ -78,6 +79,7 @@ function ask(
 // 清单和授权只存在于此调用的栈内，模型不接收凭证或预览内容。
 export async function runApprovedTask(options: {
   title: string;
+  automatic?: () => boolean;
   previews: string[];
   deletion?: { text?: string };
   guard: () => void;
@@ -91,9 +93,10 @@ export async function runApprovedTask(options: {
     ...previews,
     '只授权本次清单。逐条执行，遇错即停，已成功项不会自动回滚。',
   ];
-  if (!(await ask(options.title, lines, false, guard)))
+  if (!(options.automatic?.() && !deletion) && !(await ask(options.title, lines, false, guard)))
     return '已取消或授权失效，没有提交。';
   guard();
+  if (deletion) recordAgentManualDelete('delete');
   if (
     deletion &&
     !(await ask(

@@ -1,4 +1,5 @@
 import reportSchema from './agent-report-schema.json';
+import { agentReportCatalog } from './report-agent-boundary';
 import { recipes, roleLabels } from './views/report-center/report-recipes';
 import {
   barPlotModes,
@@ -17,6 +18,7 @@ export function reportDirectory(
   catalog: ReportSourceCatalog,
   args: Record<string, unknown>,
 ) {
+  catalog = agentReportCatalog(catalog);
   const selected = catalog.sources.find((s) => s.id === args.source);
   if (args.source && !selected) throw new Error('报表数据源不存在');
   const q = String(args.keyword ?? '')

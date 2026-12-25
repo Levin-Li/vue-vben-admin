@@ -1,4 +1,5 @@
 import { nextTick, onBeforeUnmount } from 'vue';
+import { isAgentTenant } from '../agent-operation-policy';
 
 /** 已经按当前页面、对象和权限过滤的操作。key 和 revision 只留在浏览器内。 */
 export interface PageOperation {
@@ -26,6 +27,7 @@ export interface OperationSurface {
 }
 type Provider = () => OperationSurface | undefined;
 type Navigation = {
+  resolve?: (path: string) => { resource?: string } | undefined;
   scope?: () => string;
   path: string;
   viewKey?: string;
@@ -123,6 +125,8 @@ export function operationSession(
     covered.clear();
     labels.clear();
     const nav = navigate();
+    if (nav && isAgentTenant(nav.resolve?.(nav.path)?.resource || nav.path))
+      return { title: '租户对象禁止 AI 操作', actions: [] };
     const current = nav && active(nav.path);
     if (!nav || !current || !nav.captureSessionGuard)
       return { title: '暂无可用页面操作', actions: [] };

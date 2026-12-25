@@ -115,6 +115,7 @@ export function safeAgentRouteHint(_path: string): string {
 }
 
 export interface TurnControl {
+  authorization?: import('./authorization').TaskAuthorization;
   navigationOnly?: boolean;
   planPage?: import('./codex-page-model').PagePlanner;
   mode?: 'fast' | 'human';

@@ -1,3 +1,5 @@
+import { isAgentTenant } from '../../agent-operation-policy';
+import type { TaskAuthorization } from './authorization';
 import { showPageStep } from './virtual-cursor';
 import type { PageWrite } from './crud/approval';
 import type { AgentSkill } from './skills';
@@ -12,6 +14,7 @@ interface Menu {
   show?: boolean;
 }
 interface Page {
+  resource?: string;
   demonstrate?: (action: string) => Promise<void>;
   title?: string;
   commit?: (
@@ -19,6 +22,7 @@ interface Page {
     guard: () => void,
     ready?: () => Promise<void>,
     request?: string,
+    authorization?: TaskAuthorization,
   ) => Promise<string>;
   active: () => boolean;
   ready?: () => boolean;
@@ -59,6 +63,7 @@ export interface Navigation {
 }
 const pages = shallowReactive(new Map<string, Page[]>());
 export function registerPage(path: string, _base: string, page: Page) {
+  page.resource = _base;
   pages.set(path, [...(pages.get(path) || []), page]);
   return () => {
     const rest = pages.get(path)?.filter((p) => p !== page);
@@ -67,11 +72,14 @@ export function registerPage(path: string, _base: string, page: Page) {
   };
 }
 function current(path: string) {
+  if (pages.get(path)?.some(page => isAgentTenant(page.resource))) return;
   const active = pages.get(path)?.filter((p) => p.active());
   return active?.length === 1 ? active[0] : undefined;
 }
 // 从有权列表打开的隐藏工作页沿用同一资源。它不成为可直接导航的菜单。
 export function canOperateCurrent(nav: Navigation) {
+  if (isAgentTenant(nav.resolve?.(nav.path)?.resource || nav.path)) return false;
+  if (pages.get(nav.path)?.some(page => isAgentTenant(page.resource))) return false;
   const entries = directory(nav, true);
   if (entries.has(nav.path)) return true;
   const view = nav.resolve?.(nav.path);
@@ -97,6 +105,8 @@ export function directory(
           nav.resolve?.(path) ??
           (includeViews ? nav.resolveView?.(path) : undefined);
         const canonical = route?.path || path;
+        if (isAgentTenant((route as { resource?: string })?.resource || canonical) ||
+            pages.get(canonical)?.some(page => isAgentTenant(page.resource))) continue;
         const page = current(canonical);
         const title =
           route?.title ||
@@ -306,6 +316,7 @@ export function pageTools(
   mode: 'fast' | 'human' = 'fast',
   navigationOnly = false,
   previous: string[] = [],
+  authorization?: TaskAuthorization,
 ) {
   const nav = navigate();
   if (!nav) return;
@@ -553,7 +564,7 @@ export function pageTools(
       if (page.revision?.() !== revision) throw new Error('表单已变化');
     }
     consumed = true;
-    return page.commit(params, check, nav?.captureSessionGuard?.(), request);
+    return page.commit(params, check, nav?.captureSessionGuard?.(), request, authorization);
   }
   return {
     skill,

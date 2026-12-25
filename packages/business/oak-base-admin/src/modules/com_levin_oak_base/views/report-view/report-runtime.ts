@@ -12,6 +12,7 @@ import { reportHint } from './report-errors';
 
 /** 运行页只需要展示元数据，不能包含数据集关联或服务端查询配置。 */
 export interface ReportRuntimePage {
+  agentRestricted?: boolean;
   combinations?: Record<string, import('../report-center/report-combinations').ReportCombination & {restricted?:boolean}>;
   dashboard?: import('../../api/report-definition-management-service').ReportDashboard;
   printTemplate?:import('./printing/print-types').PrintTemplate;
