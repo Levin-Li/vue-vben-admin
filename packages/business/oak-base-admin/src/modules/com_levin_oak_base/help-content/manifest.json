@@ -19,7 +19,7 @@
       "type": "使用指南",
       "source": "docs/help/authorization/权限框架-AI使用指南.md",
       "pages": [],
-      "sha256": "9698bb74ecda78469cae0979c2727ab585f132d4d32761919e7f8722ae9220bf"
+      "sha256": "8f7fd92b64e09d9987fc6191784fe42a22e72ba52773efa728ab9780b1cfb3be"
     },
     {
       "id": "permission-framework-manual",
@@ -46,7 +46,7 @@
           "view": "rbac-permission-item"
         }
       ],
-      "sha256": "863d585a3dcb43002ad80c5a8de5a8975acea6592b16c01100aa339f7a87c6bd"
+      "sha256": "b21f71644ec24d635893204f7b4d8768c8f511ba05b82e0a58c2c09dba91aa3d"
     },
     {
       "id": "role-assignment-refresh",
