@@ -141,6 +141,68 @@ export function resolveListBeautifyMode({
   return forced ? 'tag' : 'none';
 }
 
+/** 跨列表和详情共用的链接字段排除，避免两处资格判断漂移。 */
+export function isListBeautifyLinkField(
+  field: CrudFieldConfig | undefined,
+  value: unknown,
+): boolean {
+  if (!field || value === null || value === undefined || value === '') {
+    return false;
+  }
+
+  return (
+    /(?:url|link)$/i.test(field.key) ||
+    /链接|入口|回调|网址/.test(field.label) ||
+    /^https?:\/\//i.test(String(value))
+  );
+}
+
+/**
+ * 列表和详情共用的可美化资格。
+ *
+ * 资格只读取列表字段元数据与已生效的显示设置；详情附加的 options 仅用于文案，
+ * 不能作为有限选项证据（普通详情字段也会携带空数组）。
+ */
+export function isListBeautifyCellEligible(
+  config: ListBeautifyCellConfig,
+): boolean {
+  const field = config.field;
+  if (
+    !field ||
+    config.loading ||
+    !config.title.trim() ||
+    field.userOrgSummary ||
+    field.complexValue ||
+    [
+      'tenant',
+      'org-tree-select',
+      'user-select',
+      'role-select',
+      'file',
+      'image',
+      'json',
+      'html',
+      'qrcode',
+      'code',
+      'css',
+      'cron',
+      'password',
+    ].includes(field.type || '') ||
+    isListBeautifyLinkField(field, config.value)
+  ) {
+    return false;
+  }
+  const values = Array.isArray(config.value) ? config.value : [config.value];
+  return (
+    resolveListBeautifyMode(config) !== 'none' &&
+    values.some(
+      (value) =>
+        isListBeautifyScalar(value) &&
+        (!isCrudBooleanField(field) || typeof value === 'boolean'),
+    )
+  );
+}
+
 /** 缺值和短横线占位符只作普通文本，不能生成装饰。0、false 保留。 */
 export function isListBeautifyEmptyValue(value: unknown): boolean {
   return value == null ||

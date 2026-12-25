@@ -40,7 +40,7 @@ it('列表与详情仅显示枚举名称，说明独立、可聚焦，原值哈�
   expect(cell.get('[data-enum-description]').attributes('tabindex')).toBe('0');
   expect(cell.get('[data-enum-description]').attributes('data-enum-description')).toContain('企业法人等组织');
   const entry = { key: 'type', label: '主体类型', field, kind: 'scalar' as const, value: 'Legal' };
-  const detail = mount(DetailPanel, { props: { entries: [entry], beautify: item => resolveDetailListBeautifyConfig(item) } });
+  const detail = mount(DetailPanel, { props: { entries: [entry], beautify: item => resolveDetailListBeautifyConfig(item, field) } });
   expect(detail.get('.list-beautify-label').text()).toBe('法人');
   expect(detail.get('[data-beautify-preset]').attributes('data-beautify-preset')).toBe(cell.get('[data-beautify-preset]').attributes('data-beautify-preset'));
   expect(getEnumValueDescription(options, 'Legal')).toBe('法人：企业法人等组织');

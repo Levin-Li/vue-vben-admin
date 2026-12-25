@@ -4,6 +4,8 @@ import { defineComponent, h, nextTick } from 'vue';
 import { Tag, Tooltip } from 'ant-design-vue';
 import { describe, expect, it, vi } from 'vitest';
 
+import type { CrudFieldConfig } from '../types';
+
 import {
   getCrudGroupTitleClass,
   normalizeCrudGroupDisplayStyle,
@@ -51,9 +53,10 @@ describe('公共详情展示', () => {
   it('详情名称首字与列表一致、多值完整显示且不裁剪为前三项', () => {
     const name = { key: 'name', label: '客户名称' };
     const choices = { key: 'types', label: '类别', multiple: true, type: 'select' as const, options: ['a','b','c','d'].map(value => ({ value, label: value })) };
+    const listFields = [name, choices];
     const wrapper = mount(DetailDisplayPanel, { props: {
       entries: buildDetailDisplayEntries({ name: '柠檬', types: ['a','b','c','d'] }, [name, choices]),
-      beautify: entry => resolveDetailListBeautifyConfig(entry),
+      beautify: entry => resolveDetailListBeautifyConfig(entry, listFields.find(field => field.key === entry.key)),
     } });
     expect(wrapper.get('.list-beautify-initial').text()).toBe('柠');
     expect(wrapper.findAll('.list-beautify-tag')).toHaveLength(4);
@@ -62,16 +65,61 @@ describe('公共详情展示', () => {
   });
 
   it('详情空值不装饰，专用摘要和自定义格式化优先，零和否不被隐藏', () => {
-    const entries = buildDetailDisplayEntries({ empty: null, blank: '', zero: 0, valid: false }, [
+    const listFields: CrudFieldConfig[] = [
       { key: 'empty', label: '名称' }, { key: 'blank', label: '空名称' },
       { key: 'zero', label: '零', beautifyDisplay: 'on' }, { key: 'valid', label: '是否有效', valueType: 'boolean' },
-    ]);
-    const wrapper = mount(DetailDisplayPanel, { props: { entries, beautify: entry => resolveDetailListBeautifyConfig(entry) } });
+    ];
+    const entries = buildDetailDisplayEntries({ empty: null, blank: '', zero: 0, valid: false }, listFields);
+    const beautify = (entry: any) => resolveDetailListBeautifyConfig(entry, listFields.find(field => field.key === entry.key));
+    const wrapper = mount(DetailDisplayPanel, { props: { entries, beautify } });
     expect(wrapper.findAll('.list-beautify')).toHaveLength(2);
     expect(wrapper.findAll('[data-test="detail-display-value"]').map(node => node.text())).toEqual(['-', '-', '0', '否']);
     const custom = { key: 'custom', label: '名称', kind: 'scalar' as const, value: '自定义', field: { key: 'custom', label: '名称', detailFormatter: () => '自定义' } };
-    expect(resolveDetailListBeautifyConfig(custom)).toBeUndefined();
-    expect(resolveDetailListBeautifyConfig({ ...entries[0]!, summaryId: '123' })).toBeUndefined();
+    expect(resolveDetailListBeautifyConfig(custom, custom.field)).toBeUndefined();
+    expect(resolveDetailListBeautifyConfig({ ...entries[0]!, summaryId: '123' }, listFields[0])).toBeUndefined();
+    wrapper.unmount();
+  });
+
+  it('详情只美化列表有资格的字段，详情附加的空 options 不算有限选项', () => {
+    const listFields: CrudFieldConfig[] = [
+      { key: 'name', label: '名称' },
+      { key: 'enable', label: '是否启用', valueType: 'boolean' as const },
+      { key: 'createBy', label: '创建者' },
+      { key: 'createTime', label: '创建时间' },
+      { key: 'menuText', label: '菜单列表' },
+    ];
+    const entries = buildDetailDisplayEntries(
+      {
+        name: '内部员工端-菜单',
+        enable: true,
+        createBy: '727835759594334208',
+        createTime: '2026-09-07 03:37:49.230874',
+        menuText: '首页',
+      },
+      listFields,
+    ).map((entry) => ({ ...entry, field: { ...entry.field!, options: [] } }));
+    const beautify = (entry: any) =>
+      resolveDetailListBeautifyConfig(entry, listFields.find((field) => field.key === entry.key));
+
+    expect(beautify(entries.find((entry) => entry.key === 'name'))).toBeTruthy();
+    expect(beautify(entries.find((entry) => entry.key === 'enable'))).toBeTruthy();
+    expect(beautify(entries.find((entry) => entry.key === 'createBy'))).toBeUndefined();
+    expect(beautify(entries.find((entry) => entry.key === 'createTime'))).toBeUndefined();
+    expect(beautify(entries.find((entry) => entry.key === 'menuText'))).toBeUndefined();
+    expect(
+      beautify({
+        key: 'detailName',
+        label: '名称',
+        kind: 'scalar',
+        value: '只出现在详情',
+        field: { key: 'detailName', label: '名称' },
+      }),
+    ).toBeUndefined();
+
+    const wrapper = mount(DetailDisplayPanel, { props: { entries, beautify } });
+    expect(wrapper.findAll('.list-beautify')).toHaveLength(2);
+    expect(wrapper.text()).toContain('727835759594334208');
+    expect(wrapper.text()).toContain('2026-09-07 03:37:49.230874');
     wrapper.unmount();
   });
 

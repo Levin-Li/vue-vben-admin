@@ -7,58 +7,41 @@ import type {
 } from './list-beautify';
 
 import { formatDetailDisplayValue } from './detail-display';
-import { resolveListBeautifyMode } from './list-beautify';
+import { isListBeautifyCellEligible } from './list-beautify';
 
-/** 按字段键继承列表元数据，详情标题别名不改变预设，专用显示继续优先。 */
+/**
+ * 按字段键继承列表元数据，详情标题别名不改变预设。
+ *
+ * 详情只有存在对应列表字段且通过列表同一套资格判断时才美化；详情附加的
+ * options（普通字段也会带空数组）只用于展示文案与说明，不能作为有限选项证据。
+ */
 export function resolveDetailListBeautifyConfig(
   entry: DetailDisplayEntry,
   listField?: CrudFieldConfig,
   column?: { title?: string; beautifyDisplay?: ColumnBeautifyDisplay },
   listDisplay?: ListBeautifyDisplay,
+  loading = false,
 ): ListBeautifyCellConfig | undefined {
-  const field = listField
-    ? {
-        ...entry.field,
-        ...listField,
-        options: entry.field?.options ?? listField.options,
-      }
-    : entry.field;
+  if (!listField) return;
+
   if (
     entry.summaryId ||
     entry.summaryParts ||
     entry.field?.detailFormatter ||
-    field?.userOrgSummary ||
-    field?.complexValue ||
-    /(?:url|link)$/i.test(entry.key) ||
-    /链接|入口|回调|网址/.test(field?.label || entry.label) ||
-    /^https?:\/\//i.test(String(entry.value)) ||
-    !['scalar', 'array'].includes(entry.kind) ||
-    [
-      'tenant',
-      'org-tree-select',
-      'user-select',
-      'role-select',
-      'file',
-      'image',
-      'json',
-      'html',
-      'qrcode',
-      'code',
-      'css',
-      'cron',
-      'password',
-    ].includes(field?.type || '')
+    !['scalar', 'array'].includes(entry.kind)
   )
     return;
   const config: ListBeautifyCellConfig = {
-    field,
-    title: column?.title || listField?.label || entry.label,
+    field: listField,
+    options: entry.field?.options ?? listField.options,
+    title: column?.title || listField.label || entry.label,
     value: entry.value,
     listDisplay,
-    columnDisplay: column?.beautifyDisplay ?? field?.beautifyDisplay,
+    columnDisplay: column?.beautifyDisplay ?? listField.beautifyDisplay,
+    loading,
     maxItems: Number.POSITIVE_INFINITY,
     formatValue: (value) =>
       formatDetailDisplayValue({ ...entry, kind: 'scalar', value }),
   };
-  return resolveListBeautifyMode(config) === 'none' ? undefined : config;
+  return isListBeautifyCellEligible(config) ? config : undefined;
 }

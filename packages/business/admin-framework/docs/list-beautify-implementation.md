@@ -14,7 +14,7 @@
 
 ## 空值与详情继承
 
-`isListBeautifyEmptyValue` 在格式化前识别缺值和短横线占位符；列表在状态标签及快捷开关前显示普通 `-`，0、false保留。`detail-list-beautify.ts` 按字段键解析列表开关、列设置、标题和类型，并使用详情真实值；标题别名不改变预设。两个详情入口传入解析函数，面板保留专用呈现和隐藏空值，复用组件且 `maxItems=Infinity` 显示完整多值。验证见[使用指南](list-beautify-guide.md#详情跟随列表)。
+`isListBeautifyEmptyValue` 在格式化前识别缺值和短横线占位符；列表在状态标签及快捷开关前显示普通 `-`，0、false保留。`detail-list-beautify.ts` 按字段键解析列表开关、列设置、标题和类型，并使用详情真实值；标题别名不改变预设。资格与列表共用 `isListBeautifyCellEligible`：详情必须存在对应列表字段并传入该字段判定，详情构造时附加的空 `options` 不再被 `isFiniteChoiceField` 当成有限选项；列表不存在的详情字段不进入美化。两个详情入口传入解析函数，面板保留专用呈现和隐藏空值，复用组件且 `maxItems=Infinity` 显示完整多值。验证见[使用指南](list-beautify-guide.md#详情跟随列表)。
 
 ## 全局枚举说明
 

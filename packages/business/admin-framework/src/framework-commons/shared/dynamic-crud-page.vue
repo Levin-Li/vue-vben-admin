@@ -19,7 +19,7 @@ import CrudActionStrip from './crud-action-strip';
 import {mergeQuery,moveColumn,isDetailRowClick} from './crud-list-presentation';
 import CrudListLoading from './crud-list-loading.vue';
 import ListBeautifyCell from './list-beautify-cell.vue';
-import { isListBeautifyEmptyValue, isListBeautifyScalar, resolveListBeautifyMode } from './list-beautify';
+import { isListBeautifyCellEligible, isListBeautifyEmptyValue, isListBeautifyLinkField } from './list-beautify';
 import { useCrudActionLoading } from './crud-action-loading';
 import type { CrudCursorState } from './crud-cursor-pagination';
 import type {
@@ -8248,15 +8248,7 @@ function getTableBeautifyProps(key: unknown, record: GenericRecord) {
 }
 
 function shouldBeautifyTableCell(key: unknown, record: GenericRecord) {
-  const config = getTableBeautifyProps(key, record);
-  const field = config.field;
-  if (!field || config.loading || !config.title.trim() ||
-      field.userOrgSummary || field.complexValue ||
-      ['tenant', 'org-tree-select', 'user-select', 'role-select', 'file', 'image', 'json', 'html', 'qrcode', 'code', 'css', 'cron', 'password'].includes(field.type || '') ||
-      isLinkField(field, config.value)) return false;
-  const values = Array.isArray(config.value) ? config.value : [config.value];
-  return resolveListBeautifyMode(config) !== 'none' && values.some(value =>
-    isListBeautifyScalar(value) && (!isCrudBooleanField(field) || typeof value === 'boolean'));
+  return isListBeautifyCellEligible(getTableBeautifyProps(key, record));
 }
 
 function isStatusLikeField(field: CrudFieldConfig | undefined) {
@@ -8342,18 +8334,6 @@ function getActionLogTooltipItems(record: GenericRecord) {
 function getWorkflowActionLog(record: GenericRecord) {
   // 各领域的历史字段统一复用默认时间线，优先使用标准 actionLog。
   return record.actionLog ?? record.signingLog ?? record.certificationLog;
-}
-
-function isLinkField(field: CrudFieldConfig | undefined, value: any) {
-  if (!field || value === null || value === undefined || value === '') {
-    return false;
-  }
-
-  return (
-    /(?:url|link)$/i.test(field.key) ||
-    /链接|入口|回调|网址/.test(field.label) ||
-    /^https?:\/\//i.test(String(value))
-  );
 }
 
 function getTableField(key: unknown) {
@@ -9047,11 +9027,14 @@ function getDetailDisplayFields() {
 // 详情只继承列表视觉设置，仍使用已授权详情响应及其文案。
 function getDetailBeautifyConfig(entry: DetailDisplayEntry) {
   const field = getTableField(entry.key);
-  const config = resolveDetailListBeautifyConfig(
-    entry, field, getPageDisplayHeader(entry.key), pageDisplayConfig.value.list?.beautifyDisplay,
+  if (!field) return;
+  return resolveDetailListBeautifyConfig(
+    entry,
+    field,
+    getPageDisplayHeader(entry.key),
+    pageDisplayConfig.value.list?.beautifyDisplay,
+    isTableDisplayOptionLoading(field),
   );
-  if (config) config.loading = field ? isTableDisplayOptionLoading(field) : false;
-  return config;
 }
 
 const actionResultEntries = computed((): DetailDisplayEntry[] => {
@@ -11709,7 +11692,7 @@ watch(
               </a>
               <a
                 v-else-if="
-                  isLinkField(
+                  isListBeautifyLinkField(
                     getTableField(column.key),
                     getTableCellValue(record, column.key),
                   )
