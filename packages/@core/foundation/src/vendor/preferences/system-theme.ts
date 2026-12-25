@@ -386,6 +386,10 @@ export function migrateThemeLayoutStandard(
   };
   const snapshots = { ...preferences.theme.systemSnapshots };
   for (const key of Object.keys(snapshots) as SystemThemePreset[]) {
+    if (!isSystemThemePreset(key)) {
+      Reflect.deleteProperty(snapshots, key);
+      continue;
+    }
     if (snapshots[key])
       snapshots[key] = apply(snapshots[key]!, key === 'classic');
   }
@@ -420,7 +424,9 @@ export function buildSystemThemeUpdate(
   if (validCurrent && current === target) return null;
   const snapshots = { ...preferences.theme.systemSnapshots };
   if (validCurrent) snapshots[current] = captureSystemTheme(preferences);
-  Reflect.deleteProperty(snapshots, 'clear-blue');
+  for (const key of Object.keys(snapshots)) {
+    if (!isSystemThemePreset(key)) Reflect.deleteProperty(snapshots, key);
+  }
   const next = snapshots[target] || createSystemThemePreset(initial, target);
   return {
     ...next,

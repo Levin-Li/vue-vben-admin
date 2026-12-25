@@ -44,8 +44,6 @@ function updateCSSVariables(preferences: Preferences) {
   const theme = preferences?.theme ?? {};
 
   const { builtinType, mode, radius, systemPreset } = theme;
-  // 清除废弃主题留下的 DOM 标记。
-  root.removeAttribute('data-jade');
   // 弹层挂载在 body 下，与布局共用标记；切回原主题时清除。
   if (isGalaxyPreset(systemPreset)) {
     if (!root.dataset.galaxy) {

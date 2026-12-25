@@ -22,6 +22,7 @@ import {
 import {
   buildSystemThemeUpdate,
   isGalaxyPreset,
+  isSystemThemePreset,
   migrateThemeLayoutStandard,
 } from './system-theme';
 import { updateCSSVariables } from './update-css-variables';
@@ -240,7 +241,8 @@ class PreferenceManager {
       mergedState = migrateThemeLayoutStandard(mergedState);
     }
     // 移除的预设回到已有默认快照，不能把其外观写成默认主题的自定义。
-    if (String(mergedState.theme.systemPreset) === 'clear-blue') {
+    const missingTheme = !isSystemThemePreset(mergedState.theme.systemPreset);
+    if (missingTheme) {
       const fallback = buildSystemThemeUpdate(
         mergedState,
         this.initialPreferences,
@@ -253,16 +255,13 @@ class PreferenceManager {
           app: { ...mergedState.app, ...fallback.app },
         };
     }
-    if (
-      mergedState.theme.systemSnapshots &&
-      Object.hasOwn(mergedState.theme.systemSnapshots, 'clear-blue')
-    ) {
-      mergedState.theme.systemSnapshots = {
-        ...mergedState.theme.systemSnapshots,
-      };
-      Reflect.deleteProperty(mergedState.theme.systemSnapshots, 'clear-blue');
+    if (mergedState.theme.systemSnapshots) {
+      mergedState.theme.systemSnapshots = Object.fromEntries(
+        Object.entries(mergedState.theme.systemSnapshots).filter(([key]) =>
+          isSystemThemePreset(key),
+        ),
+      );
     }
-    Reflect.deleteProperty(mergedState.theme, 'jadeVersion');
     synchronizeSurfaceGradients(
       mergedState,
       completePreferences ? {} : updates,
@@ -277,10 +276,9 @@ class PreferenceManager {
     const previous = this.state.theme?.systemPreset;
     const persistSwitch =
       this.isInitialized &&
-      previous !== theme.systemPreset &&
-      (isGalaxyPreset(previous) ||
-        isGalaxyPreset(theme.systemPreset) ||
-        String(previous) === 'clear-blue');
+      (missingTheme ||
+        (previous !== theme.systemPreset &&
+          (isGalaxyPreset(previous) || isGalaxyPreset(theme.systemPreset))));
     Object.assign(this.state, mergedState);
 
     // 根据更新的值执行更新

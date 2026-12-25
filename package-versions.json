@@ -1,6 +1,6 @@
 {
   "packages": {
-    "@vben-core/foundation": "6.1.5",
+    "@vben-core/foundation": "6.1.6",
     "@vben-core/ui": "6.1.5",
     "@levin/admin-framework": "6.1.20",
     "@levin/bpm-designer": "6.1.14",

@@ -417,8 +417,6 @@ interface ThemePreferences {
   layoutStandardVersion?: number;
   /** 当前系统主题与各主题上次应用的配置 */
   systemPreset: SystemThemePreset;
-  /** @deprecated 历史读取兼容字段，管理器会清理，不再用于激活或升级旧主题。 */
-  jadeVersion?: 1;
   /** 可选渐变列表随偏好保存，不携带归属或独立标识。 */
   gradientPresets?: import('./surface-gradients').GradientPreset[];
   surfaceGradients?: import('./surface-gradients').SurfaceGradients;
