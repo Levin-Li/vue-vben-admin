@@ -97,7 +97,7 @@ function append(item: (typeof results.value)[number]) {
         allow-clear
         :options="options"
         :filter-option="filterCatalogOption"
-        placeholder="全部授权数据源"
+        placeholder="请选择数据源"
         aria-label="模板数据源"
       />
       <Input

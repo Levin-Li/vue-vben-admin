@@ -342,7 +342,7 @@ watch(treeRows, (data) => {
           v-model:value="uploadContext.terminalType"
           allow-clear
           :options="terminalTypeOptions"
-          placeholder="全部终端"
+          placeholder="请选择终端类型"
         />
       </label>
       <label class="sync-i18n-label-context-field">

@@ -153,3 +153,21 @@ it('目录只包含元数据，正文按 ID 单独下载，失败可重试并共
     vi.unstubAllGlobals();
   }
 });
+
+it('AI 助手能够检索页面展示设置用户手册并获取稳定文档ID', async () => {
+  const { setActivePinia } = await import('pinia');
+  const { useAccessStore } = await import('@vben/runtime/stores');
+  const { helpSkills } = await import('../agent-help-skills');
+  const pinia = createPinia();
+  setActivePinia(pinia);
+  const access = useAccessStore(pinia);
+  access.setAccessToken('local-doc-guide-test');
+  try {
+    const search = helpSkills.find(skill => skill.id.endsWith('.docs.search'))!;
+    expect(search.available?.()).toBe(true);
+    const result = await search.execute({ query: '页面展示设置' }) as any;
+    expect(result.data.items).toContainEqual({ id: 'page-display-settings-guide', title: '页面展示设置用户手册', audience: '管理员' });
+    expect(findHelpDocument('page-display-settings-guide')?.source).toContain('admin-framework/docs/page-display-settings-user-guide.md');
+    expect(createOakBaseAdminModule().agentHelp).toContainEqual({ title: '页面展示设置用户手册', pages: [] });
+  } finally { access.setAccessToken(null); }
+});

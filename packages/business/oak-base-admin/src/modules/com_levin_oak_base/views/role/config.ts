@@ -7,8 +7,9 @@ import { computed, ref, watch } from 'vue';
 import { rbacService } from '@levin/admin-framework/framework-commons/app/api/rbac-service';
 import { buildCrudOperationPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
 
-import { roleService } from '../../api/role-service';
-import { standardCrudDataAttrTargets } from '../../api/standard-crud-data-attr-targets';
+import { roleService, RoleService } from '../../api/role-service';
+import { standardCrudDataAttrTargets, fixedCrudDataAttrTargets } from '../../api/standard-crud-data-attr-targets';
+import { useProfileAuthorizationEdit, roleAuthorizationFields } from '../../profile-authorization-edit';
 import {
   confidentialLevelOptionsLoader,
   DEFAULT_CRUD_MODAL_WIDTH,
@@ -21,6 +22,10 @@ import {
   getResourcePermissionBadgeItems,
 } from '../permission-action-counts';
 import { formatScope } from './scope-display';
+
+// 页面专用的无状态服务实例；原角色分配服务及方法权限元数据保持独立。
+const roleMaintenanceService = new RoleService();
+roleMaintenanceService.list = roleMaintenanceService.maintenanceList;
 
 const roleTypeOptionsLoader = () =>
   moduleFetchDictOptions('com.levin.oak.base.entities.Role.type');
@@ -81,7 +86,7 @@ export const rolePageCrudConfig: CrudPageConfig = {
     pageSize: 10,
   },
   description:
-    '角色权限列表与当前登录用户权限同步收敛，避免越权创建、编辑或删除。',
+    '普通资料与授权变更分别校验；覆盖不足时权限字段只读，实际修改授权将整次拒绝。',
   detailExtraFields: [
     { visibleForPlatformUser: true, key: 'tenantName', label: '租户名称', detail: false },
     {
@@ -508,8 +513,16 @@ export function useRolePageConfig(entry?: {
     null,
   );
 
+  const profileEdit = useProfileAuthorizationEdit(roleService, roleAuthorizationFields);
   const config = computed(() => ({
-    ...rolePageCrudConfig,
+    ...profileEdit.decorate(rolePageCrudConfig),
+    apiService: roleMaintenanceService,
+    dataAttrTargets: {
+      ...standardCrudDataAttrTargets(roleMaintenanceService),
+      ...fixedCrudDataAttrTargets(roleMaintenanceService, {
+        list: { method: 'GET', path: 'maintenanceList' },
+      }),
+    },
     detailExtraFields: rolePageCrudConfig.detailExtraFields?.map((field) => {
       let kind: ScopeKind | undefined;
       if (/^(?:denied)?tenantScopeList$/i.test(field.key)) kind = 'tenant';

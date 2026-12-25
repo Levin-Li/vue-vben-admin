@@ -21,7 +21,22 @@ const menus = [
 ];
 const server = await createServer({
   root,
-  resolve: {alias: {'@levin/oak-base-admin/ai-sdk-browser':fileURLToPath(new URL('../../../../../packages/business/oak-base-admin/src/ai-sdk-browser.ts',import.meta.url))}},
+  optimizeDeps: {
+    include: [
+      '@levin/oak-base-admin > md-editor-v3',
+      '@levin/oak-base-admin > dompurify',
+    ],
+  },
+  resolve: {
+    alias: {
+      '@levin/oak-base-admin/ai-sdk-browser': fileURLToPath(
+        new URL(
+          '../../../../../packages/business/oak-base-admin/src/ai-sdk-browser.ts',
+          import.meta.url,
+        ),
+      ),
+    },
+  },
   server: { middlewareMode: true, hmr: false },
   plugins: [
     {

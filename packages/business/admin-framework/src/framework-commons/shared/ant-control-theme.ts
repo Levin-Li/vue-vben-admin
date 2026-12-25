@@ -64,8 +64,11 @@ export function antControlTheme(
       controlPaddingHorizontalSM: 8 * scale,
     },
     components: {
+      Form: { ...singleLine },
       // 紧凑输入框两侧有固定的最小垂直留白。按 14 字号配 20 行高，避免高于同排按钮。
-      ...(compact ? { Input: { lineHeight: 20 / 14 } } : {}),
+      Input: { ...singleLine, ...(compact ? { lineHeight: 20 / 14 } : {}) },
+      AutoComplete: { ...singleLine },
+      Mentions: { ...singleLine, dropdownHeight: 250 * scale, controlItemWidth: 100 * scale },
       Select: { ...singleLine },
       TreeSelect: { ...singleLine },
       Calendar: {
@@ -83,7 +86,6 @@ export function antControlTheme(
       Message: { height: 150 * scale },
       Notification: { width: 384 * scale },
       Menu: { dropdownWidth: 160 * scale },
-      Mentions: { dropdownHeight: 250 * scale, controlItemWidth: 100 * scale },
       Result: { imageWidth: 250 * scale, imageHeight: 295 * scale },
       Spin: { contentHeight: 400 * scale },
       List: { contentWidth: 220 * scale },

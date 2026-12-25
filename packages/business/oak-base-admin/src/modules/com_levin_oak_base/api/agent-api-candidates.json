@@ -18131,9 +18131,52 @@
       "owner": "RoleService",
       "title": "角色",
       "controllerClass": "com.levin.oak.base.controller.BizRoleController",
+      "method": "maintenanceList",
+      "action": "查询列表",
+      "line": 19,
+      "parameters": [
+        {
+          "name": "params",
+          "type": "any",
+          "optional": true
+        },
+        {
+          "name": "options",
+          "type": "any",
+          "optional": true
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/role-service.ts",
+      "owner": "RoleService",
+      "title": "角色",
+      "controllerClass": "com.levin.oak.base.controller.BizRoleController",
+      "method": "canEditAuthorization",
+      "action": "更新",
+      "line": 24,
+      "parameters": [
+        {
+          "name": "params",
+          "type": "{ id: unknown }",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/role-service.ts",
+      "owner": "RoleService",
+      "title": "角色",
+      "controllerClass": "com.levin.oak.base.controller.BizRoleController",
       "method": "batchCreate",
       "action": "批量新增",
-      "line": 17,
+      "line": 33,
       "parameters": [
         {
           "name": "data",
@@ -18157,7 +18200,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizRoleController",
       "method": "batchDelete",
       "action": "批量删除",
-      "line": 29,
+      "line": 45,
       "parameters": [
         {
           "name": "params",
@@ -18181,7 +18224,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizRoleController",
       "method": "batchUpdate",
       "action": "批量更新",
-      "line": 44,
+      "line": 60,
       "parameters": [
         {
           "name": "data",
@@ -18205,7 +18248,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizRoleController",
       "method": "clearCache",
       "action": "清除缓存",
-      "line": 56,
+      "line": 72,
       "parameters": [
         {
           "name": "params",
@@ -18229,7 +18272,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizRoleController",
       "method": "create",
       "action": "新增",
-      "line": 68,
+      "line": 84,
       "parameters": [
         {
           "name": "data",
@@ -18253,7 +18296,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizRoleController",
       "method": "delete",
       "action": "删除",
-      "line": 83,
+      "line": 99,
       "parameters": [
         {
           "name": "params",
@@ -18277,7 +18320,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizRoleController",
       "method": "list",
       "action": "查询列表",
-      "line": 96,
+      "line": 112,
       "parameters": [
         {
           "name": "params",
@@ -18301,7 +18344,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizRoleController",
       "method": "listUserRoleCode",
       "action": "查询用户能访问的角色编码列表",
-      "line": 111,
+      "line": 127,
       "parameters": [
         {
           "name": "params",
@@ -18325,7 +18368,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizRoleController",
       "method": "retrieve",
       "action": "查看详情",
-      "line": 124,
+      "line": 140,
       "parameters": [
         {
           "name": "params",
@@ -18349,7 +18392,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizRoleController",
       "method": "update",
       "action": "更新",
-      "line": 139,
+      "line": 155,
       "parameters": [
         {
           "name": "data",
@@ -24784,9 +24827,28 @@
       "owner": "UserService",
       "title": "用户",
       "controllerClass": "com.levin.oak.base.controller.BizUserController",
+      "method": "canEditAuthorization",
+      "action": "更新",
+      "line": 35,
+      "parameters": [
+        {
+          "name": "params",
+          "type": "{ id: unknown }",
+          "optional": false
+        }
+      ],
+      "permissionMetadata": true,
+      "dynamic": false,
+      "executable": false
+    },
+    {
+      "file": "packages/business/oak-base-admin/src/modules/com_levin_oak_base/api/user-service.ts",
+      "owner": "UserService",
+      "title": "用户",
+      "controllerClass": "com.levin.oak.base.controller.BizUserController",
       "method": "assignRoles",
       "action": "分配角色",
-      "line": 34,
+      "line": 44,
       "parameters": [
         {
           "name": "data",
@@ -24810,7 +24872,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizUserController",
       "method": "clearCache",
       "action": "清除缓存",
-      "line": 48,
+      "line": 58,
       "parameters": [
         {
           "name": "params",
@@ -24834,7 +24896,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizUserController",
       "method": "create",
       "action": "新增",
-      "line": 60,
+      "line": 70,
       "parameters": [
         {
           "name": "data",
@@ -24858,7 +24920,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizUserController",
       "method": "delete",
       "action": "删除",
-      "line": 76,
+      "line": 86,
       "parameters": [
         {
           "name": "params",
@@ -24882,7 +24944,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizUserController",
       "method": "list",
       "action": "查询列表",
-      "line": 89,
+      "line": 99,
       "parameters": [
         {
           "name": "params",
@@ -24906,7 +24968,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizUserController",
       "method": "resetMfaSecretKey",
       "action": "重置MFA密钥",
-      "line": 105,
+      "line": 115,
       "parameters": [
         {
           "name": "params",
@@ -24930,7 +24992,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizUserController",
       "method": "resetPassword",
       "action": "重置密码",
-      "line": 123,
+      "line": 133,
       "parameters": [
         {
           "name": "data",
@@ -24954,7 +25016,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizUserController",
       "method": "retrieve",
       "action": "查看详情",
-      "line": 137,
+      "line": 147,
       "parameters": [
         {
           "name": "params",
@@ -24978,7 +25040,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizUserController",
       "method": "update",
       "action": "更新",
-      "line": 152,
+      "line": 162,
       "parameters": [
         {
           "name": "data",
@@ -25002,7 +25064,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizUserController",
       "method": "viewMfaQrCode",
       "action": "MFA二维码",
-      "line": 165,
+      "line": 175,
       "parameters": [
         {
           "name": "params",
@@ -25026,7 +25088,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizUserController",
       "method": "viewMyMfaQrCode",
       "action": "查看我的MFA二维码",
-      "line": 181,
+      "line": 191,
       "parameters": [
         {
           "name": "params",

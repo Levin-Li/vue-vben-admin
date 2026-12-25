@@ -1223,7 +1223,7 @@ defineExpose({ refresh });
                     :filter-option="false"
                     :options="flowOptions"
                     :loading="flowLoading"
-                    placeholder="全部流程"
+                    placeholder="请选择流程"
                     @focus="loadFlowOptions()"
                     @search="loadFlowOptions($event)"
                   />

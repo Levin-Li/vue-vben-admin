@@ -14,6 +14,22 @@ export class RoleService extends RequestService {
     super(OAK_BASE_API_MODULE);
   }
 
+  // 沿用更新操作，只返回目标授权资格；不能代替实际保存的服务端校验。
+  // 普通维护页面使用，角色分配下拉仍调用原 list。
+  @ResAuthorize({ domain: 'com.levin.oak.base', type: '系统数据-角色', action: '查询列表' })
+  async maintenanceList(params?: any, options?: any) {
+    return this.get('maintenanceList', { ...options, params });
+  }
+
+  @ResAuthorize({
+    domain: 'com.levin.oak.base',
+    type: '系统数据-角色',
+    action: '更新',
+  })
+  async canEditAuthorization(params: { id: unknown }) {
+    return this.get('canEditAuthorization', { params });
+  }
+
   @ResAuthorize({
     domain: 'com.levin.oak.base',
     type: '系统数据-角色',

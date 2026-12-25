@@ -53,6 +53,10 @@ const schemas = {
   field: z
     .object({
       label: resetText.optional(),
+      placeholder: resetText.optional(),
+      rangeStartPlaceholder: resetText.optional(),
+      rangeEndPlaceholder: resetText.optional(),
+      emptyQueryLabel: resetText.optional(),
       order: order.optional(),
       layoutGroup: resetText.optional(),
       forceUpdate: flag.optional(),
@@ -91,6 +95,8 @@ const schemas = {
   query: z
     .object({
       autoSearch: z.boolean().optional(),
+      addAllOption: z.boolean().optional(),
+      multiRowLayout: z.enum(['equal', 'natural']).optional(),
       defaultHideFieldTitle: z.boolean().optional(),
       collapsedRows: rows.optional(),
       defaultExpanded: z.boolean().optional(),

@@ -138,7 +138,7 @@ async function loadParentOptions(tenantId?: string, currentId?: string) {
         value-mode="id"
         load-on-initial-value
         :load-org-tree="() => loadParentFilter(searchState.tenantId)"
-        placeholder="全部上级组织"
+        placeholder="请选择上级组织"
         @update:selected-records="
           !disabled && chooseParent(searchState, $event)
         "

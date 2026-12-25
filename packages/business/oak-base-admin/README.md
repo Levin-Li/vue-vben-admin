@@ -116,3 +116,5 @@ export const enabledFrontendModules: AdminFrontendModule[] = [
 验证时打开用户管理，核对列表、岗位下拉及字典查询。检查电子合同的模板选择仅随新增和编辑关联。重复上传后确认已补充的同名操作权限仍在。用户缺少任一必要的基本权限可能导致菜单不可见。
 
 [菜单管理、标题和描述](docs/menu-page-copy.md)
+
+- [用户与角色普通资料编辑指南](docs/profile-authorization-edit.md)

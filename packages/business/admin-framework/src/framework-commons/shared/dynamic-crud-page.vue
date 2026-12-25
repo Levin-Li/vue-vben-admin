@@ -86,7 +86,7 @@ import {
 } from '@vben/runtime/stores';
 import { cloneDeep } from '@vben/runtime/utils';
 
-import { designModalWidth, getConfiguredModalMaxWidthPx, modalLength, interfaceZoom, toDesignRem, viewportToLayout } from './design-scale';
+import { designModalWidth, getConfiguredModalMaxWidthPx, modalLength, interfaceZoom, toDesignRem, toFixedPx, viewportToLayout } from './design-scale';
 import { preferences, usePreferences } from '@vben-core/foundation/preferences';
 
 import {
@@ -293,7 +293,7 @@ import {
   getListOperationKey,
   isListOperationVisible as resolveListOperationVisible,
 } from './crud-list-operations';
-import { filterCrudLocalSelectOption } from './crud-local-search';
+import { filterCrudLocalCascaderOption, filterCrudLocalSelectOption } from './crud-local-search';
 import {
   formatCrudMoneyValue,
   getCrudMoneyUnitHint,
@@ -353,7 +353,7 @@ import {
 } from './crud-permissions';
 import { nameIdKey, nameIdValues, withNameIdQuery } from './crud-name-id';
 import CrudNameIdInput from './crud-name-id-input.vue';
-import { allQueryLabel, queryOptions, querySelection, buildCrudQueryItems, normalizeCrudBetweenParams, serializeCrudBetweenRange } from './crud-query-items';
+import { allQueryLabel, hasQueryAllOption, queryOptions, querySelection, buildCrudQueryItems, normalizeCrudBetweenParams, serializeCrudBetweenRange } from './crud-query-items';
 import { resolveCrudQuickFill } from './crud-quick-fill';
 import {
   buildCrudDeleteParams,
@@ -1637,11 +1637,21 @@ function getSearchFieldLabel(item: SearchFieldItem) {
   return visible ? searchFieldName(item) : undefined;
 }
 
+// 字段级标题独立于总开关，placeholder 始终由自身配置解析。
+function queryChoiceField(field: CrudFieldConfig) {
+  return { ...field, emptyQueryLabel: getPageDisplayField('query', field.key).emptyQueryLabel?.trim() || field.emptyQueryLabel };
+}
+function queryAllTitle(field: CrudFieldConfig) {
+  const effective = queryChoiceField(field);
+  return hasQueryAllOption(effective, pageDisplayConfig.value.query?.addAllOption === true)
+    ? allQueryLabel(effective) : undefined;
+}
+
 function searchOptions(field: CrudFieldConfig) {
   const options = field.type === 'switch'
     ? [{ label: '是', value: 'true' }, { label: '否', value: 'false' }]
     : getFieldOptions(field, searchState);
-  return queryOptions(field, options);
+  return queryOptions(queryChoiceField(field), options, pageDisplayConfig.value.query?.addAllOption === true);
 }
 
 function isPageDisplayRoleVisible(
@@ -3277,6 +3287,10 @@ const queryCollapsedRows = computed(() =>
   resolveQueryCollapsedRows(pageDisplayConfig.value),
 );
 
+const naturalQuery = computed(() => inlineQuery.value ||
+  (!searchExpanded.value && queryCollapsedRows.value === 1) ||
+  pageDisplayConfig.value.query?.multiRowLayout === 'natural');
+watch(pageDisplayConfig, () => { if (typeof window !== 'undefined') window.dispatchEvent(new Event('levin:form-presentation-reset')); }, { deep: true, flush: 'post' });
 const queryNativeWidths = ref<Record<string, number>>({});
 const queryActionWidth = ref(96);
 const queryDisclosureWidth = ref(32);
@@ -3286,9 +3300,9 @@ const queryPanelPlan = computed(() => queryPanelLayout(
   searchFieldItems.value.map(item=>item.kind==='range'?2:1),
 ));
 const effectiveSearchCollapsedCount = computed(() => {
-  if(!inlineQuery.value)return queryCollapsedRows.value==='all'?searchFieldItems.value.length:queryPanelPlan.value.visible;
+  if(!naturalQuery.value || (!inlineQuery.value && queryCollapsedRows.value !== 1))return queryCollapsedRows.value==='all'?searchFieldItems.value.length:queryPanelPlan.value.visible;
   return inlineQueryVisibleCount(
-    searchFieldItems.value.map(item=>queryNativeWidths.value[item.key]??(item.kind==='range'?400:192)),
+    searchFieldItems.value.map(item=>queryNativeWidths.value[item.key]??(stableSearchWidth(item))),
     searchPanelWidth.value/designScale.value,queryActionWidth.value,queryDisclosureWidth.value);
 });
 const showAdvancedSearchToggle = computed(() => searchExpanded.value ||
@@ -3368,10 +3382,67 @@ function getModalAvailableWidth() {
   return Math.min(viewportWidth.value * 0.8, configuredMaxWidth);
 }
 
-const searchColumnCount = computed(()=>queryPanelPlan.value.columns);
+// 初次展示后缓存控件尺寸；输入和动态提示只改文案，不改变已确定的宽度。
+const stableControlWidths = new Map<string, number>();
+const presentationWidthRevision = ref(0);
+watch([pageDisplayConfig, effectiveFontSize, actionFontSize, viewportWidth, searchPanelWidth, activeListTableKey], () => {
+  stableControlWidths.clear();
+  presentationWidthRevision.value++;
+}, { deep: true, flush: 'sync' });
+watch(modalOpen, (open) => {
+  if (open) {
+    for (const key of stableControlWidths.keys()) if (!key.startsWith('query:')) stableControlWidths.delete(key);
+    presentationWidthRevision.value++;
+  }
+}, { flush: 'sync' });
+function stableControlWidth(view: string, key: string, measure: () => number) {
+  void presentationWidthRevision.value;
+  const identity = `${view}:${key}`;
+  if (!stableControlWidths.has(identity)) stableControlWidths.set(identity, measure());
+  return stableControlWidths.get(identity)!;
+}
+function stableSearchWidth(item: SearchFieldItem) {
+  return stableControlWidth('query', item.key, () => {
+    const text = item.kind === 'field' ? getPlaceholder(item.field, 'query') || searchFieldName(item) : getRangePlaceholders(item).join(' 至 ');
+    return measureQueryText(text) + (getSearchFieldLabel(item) ? measureQueryText(searchFieldName(item)) : 0) + 52;
+  });
+}
+
+let queryTextCanvas: HTMLCanvasElement | undefined;
+function measureQueryText(text: string) {
+  if (typeof document === 'undefined') return text.length * 14;
+  queryTextCanvas ??= document.createElement('canvas');
+  const context = queryTextCanvas.getContext('2d');
+  if (!context) return text.length * 14;
+  const input = searchPanelRef.value?.querySelector('input');
+  const style = getComputedStyle(input || searchPanelRef.value || document.body);
+  // Canvas 字形测量使用当前主题的布局像素，界面尺寸仍按 rem 输出。
+  const measurementFont = `${style.fontWeight} ${toFixedPx(actionFontSize.value)} ${style.fontFamily}`;
+  context.font = measurementFont;
+  return Math.ceil(context.measureText(text).width / designScale.value);
+}
+const queryActionsStyle = computed(() => {
+  if (naturalQuery.value) return undefined;
+  const columns = searchColumnCount.value;
+  const used = visibleSearchFieldItems.value.reduce((total, item) => {
+    const span = Math.min(columns, item.kind === 'range' ? 2 : 1);
+    if (total % columns + span > columns) total += columns - total % columns;
+    return total + span;
+  }, 0);
+  return { gridColumn: `span ${columns - used % columns}` };
+});
+const searchColumnCount = computed(() => {
+  const minimum = Math.max(1, ...visibleSearchFieldItems.value.map(item => {
+    return stableSearchWidth(item) / (item.kind === 'range' ? 2 : 1);
+  }));
+  const fitting = Math.max(1, Math.floor((searchPanelWidth.value / designScale.value + 16) / (minimum + 16)));
+  return Math.min(queryPanelPlan.value.columns, fitting);
+});
 const searchGridStyle = computed(()=>({gridTemplateColumns:`repeat(${searchColumnCount.value}, minmax(0, 1fr))`}));
 function getSearchItemStyle(item:SearchFieldItem) {
-  if(inlineQuery.value)return undefined;
+  if(naturalQuery.value) {
+    return { width: `${Math.max(80, stableSearchWidth(item)) / 16}rem`, maxWidth: '100%' };
+  }
   const style:Record<string,string|number>={};
   if(item.kind==='range')style.gridColumn=`span ${Math.min(2,searchColumnCount.value)}`;
   if(searchExpanded.value && item.kind==='field'){
@@ -3398,8 +3469,11 @@ const formColumnCount = computed(() => {
     viewportHeight: viewportHeight.value / designScale.value,
     viewportWidth: availableWidth,
   });
+  const minimum = Math.max(1, ...visibleFormFields.value.map(field =>
+    stableControlWidth(editingRecord.value ? 'edit' : 'create', field.key, () => measureQueryText(getPlaceholder(field) || getFormFieldLabel(field)) + 52) / getFormFieldColumnSpan(field, normalColumns)));
+  const fitting = Math.max(1, Math.floor((normalWidth + 16) / (minimum + 16)));
   return resolveWizardFormColumns(
-    normalColumns,
+    Math.min(normalColumns, fitting),
     normalWidth,
     availableWidth,
     wizardNavigationWidth.value,
@@ -3639,21 +3713,6 @@ function updateSearchPanelWidth() {
     const measured:Record<string,number>={};
     for(const el of panel.querySelectorAll<HTMLElement>('[data-query-item]')){
       const outer=(el.closest('.ant-form-item')||el) as HTMLElement;
-      const selector=outer.querySelector<HTMLElement>('.ant-select');
-      const placeholder=selector?.querySelector<HTMLElement>('.ant-select-selection-placeholder');
-      const frame=selector?.querySelector<HTMLElement>('.ant-select-selector');
-      if(placeholder && frame && (!selector?.style.width || selector.style.width==='100%') &&
-         (!outer.style.minWidth || outer.dataset.queryMeasuredMin==='true')){
-        const range=document.createRange();range.selectNodeContents(placeholder);
-        const native=getComputedStyle(frame);
-        const desired=range.getBoundingClientRect().width/interfaceZoom()+
-          parseFloat(native.paddingLeft)+parseFloat(native.paddingRight)+
-          parseFloat(native.borderLeftWidth)+parseFloat(native.borderRightWidth);
-        outer.style.minWidth=Math.ceil(desired)+'px';
-        outer.dataset.queryMeasuredMin='true';
-      }else if(!placeholder && outer.dataset.queryMeasuredMin==='true'){
-        outer.style.removeProperty('min-width');delete outer.dataset.queryMeasuredMin;
-      }
       measured[el.dataset.queryItem!]=outer.getBoundingClientRect().width/scale;
     }
     if(JSON.stringify(measured)!==JSON.stringify(queryNativeWidths.value))queryNativeWidths.value=measured;
@@ -3724,7 +3783,10 @@ function availableBodyHeight(table: HTMLElement) {
     const page = crudPageRef.value;
     const pageStyle = getComputedStyle(page);
     const pageInset = parseFloat(pageStyle.paddingBottom) + parseFloat(pageStyle.borderBottomWidth);
-    bottom = page.getBoundingClientRect().bottom - (pageInset + inset + page.scrollTop) * zoom;
+    // 主工作区短卡片不能用自身自然高度当表体上限，否则分页高度被重复扣除。
+    const main = page.closest<HTMLElement>('main');
+    const mainBottom = main?.getBoundingClientRect().bottom || window.innerHeight;
+    bottom = Math.max(page.getBoundingClientRect().bottom, mainBottom) - (pageInset + inset) * zoom;
   }
   const bodyTop = table.querySelector('.ant-table-body, .ant-table-tbody')?.getBoundingClientRect().top ??
     rect.top + (getElementOuterHeight(header) || TABLE_HEADER_HEIGHT) * zoom;
@@ -7527,6 +7589,8 @@ function resolveCrudDynamicText(value: CrudDynamicText | undefined) {
 }
 
 function getFormFieldLabel(field: CrudFieldConfig) {
+  const configured = getPageDisplayField(editingRecord.value ? 'edit' : 'create', field.key).label;
+  if (configured) return configured;
   if (briefActive.value && field.briefLabel) return field.briefLabel;
   return resolveCrudDynamicText(field.formLabel) || field.label;
 }
@@ -7535,24 +7599,25 @@ function getFormFieldHelp(field: CrudFieldConfig) {
   return resolveCrudDynamicText(field.help);
 }
 
-function getPlaceholder(field: CrudFieldConfig) {
-  const placeholder = resolveCrudDynamicText(field.placeholder);
-  const label = getFormFieldLabel(field);
-  if (placeholder) {
-    return placeholder;
-  }
-
-  if (
-    field.type === 'area-cascader' ||
-    field.type === 'org-tree-select' ||
-    field.type === 'user-tree-select' ||
-    field.type === 'role-select' ||
-    field.type === 'select'
-  ) {
-    return `请选择${label}`;
-  }
-
-  return `请输入${label}`;
+// 三个输入视图独立消费展示覆盖；默认提示仍来自字段原配置。
+function getPlaceholder(field: CrudFieldConfig, view: 'query' | 'create' | 'edit' = editingRecord.value ? 'edit' : 'create') {
+  const configured = getPageDisplayField(view, field.key);
+  const placeholder = configured.placeholder?.trim() || resolveCrudDynamicTextWithState(field.placeholder, view === 'query' ? searchState : formState);
+  if (placeholder) return placeholder;
+  const label = configured.label || (view === 'query' ? field.label : getFormFieldLabel(field));
+  const selection = ['area-cascader', 'org-tree-select', 'user-tree-select', 'role-select', 'select', 'switch'].includes(field.type || '');
+  return `${selection ? '请选择' : '请输入'}${label}`;
+}
+function getRangePlaceholders(item: SearchFieldItem): [string, string] {
+  const configured = getPageDisplayField('query', item.key);
+  const startKey = item.kind === 'range' ? item.startKey : item.key;
+  const endKey = item.kind === 'range' ? item.endKey : item.key;
+  const startField = effectiveFields.value.find(field => field.key === startKey);
+  const endField = effectiveFields.value.find(field => field.key === endKey);
+  return [
+    configured.rangeStartPlaceholder?.trim() || getPageDisplayField('query', startKey).rangeStartPlaceholder?.trim() || getPageDisplayField('query', startKey).placeholder?.trim() || startField?.rangeStartPlaceholder || resolveCrudDynamicTextWithState(startField?.placeholder, searchState) || `开始${searchFieldName(item)}`,
+    configured.rangeEndPlaceholder?.trim() || getPageDisplayField('query', startKey).rangeEndPlaceholder?.trim() || getPageDisplayField('query', endKey).rangeEndPlaceholder?.trim() || getPageDisplayField('query', endKey).placeholder?.trim() || endField?.rangeEndPlaceholder || resolveCrudDynamicTextWithState(endField?.placeholder, searchState) || `结束${searchFieldName(item)}`,
+  ];
 }
 
 function getSearchFieldSlotName(field: CrudFieldConfig) {
@@ -10702,15 +10767,17 @@ watch(
         :class="inlineQuery ? 'crud-inline-query' : 'vben-crud-section'"
       >
         <Form class="vben-crud-search-form" :colon="false">
-          <div class="grid gap-x-4 gap-y-4" :class="{'crud-inline-fields':inlineQuery}" :style="inlineQuery?undefined:searchGridStyle">
+          <div class="grid gap-x-4 gap-y-4" :class="{'crud-inline-fields':inlineQuery, 'crud-natural-fields':naturalQuery}" :style="naturalQuery?undefined:searchGridStyle">
             <Form.Item
               v-for="item in renderedSearchFieldItems"
               :key="item.key"
               :data-query-item="item.key"
+              :data-control-placeholder="item.kind === 'field' ? getPlaceholder(item.field, 'query') : getRangePlaceholders(item).join(' 至 ')"
               :inert="inlineQuery && !visibleSearchFieldItems.includes(item)"
               :aria-hidden="inlineQuery && !visibleSearchFieldItems.includes(item) || undefined"
               :class="{ 'agent-field-focus': agentHighlight === 'query:' + item.key, 'crud-query-overflow':inlineQuery && !visibleSearchFieldItems.includes(item), 'crud-query-span-two':!inlineQuery && item.kind==='range' && searchColumnCount>1, 'crud-query-start-row':getSearchItemStyle(item)?.gridColumnStart===1 }"
               :label="getSearchFieldLabel(item)"
+              :style="getSearchItemStyle(item)"
               role="group"
               :aria-label="searchFieldName(item)"
               class="mb-0 min-w-0"
@@ -10734,7 +10801,7 @@ watch(
                 v-else-if="item.kind === 'field' && item.field.key === nameIdKey"
                 :value="searchState[item.field.key]"
                 :aria-label="searchFieldName(item)"
-                :placeholder="getPlaceholder(item.field)"
+                :placeholder="getPlaceholder(item.field, 'query')"
                 :disabled="isSearchFieldInteractionDisabled(item.field)"
                 @update:value="updateSearchFieldInput(item.field, $event)"
               />
@@ -10746,7 +10813,7 @@ watch(
                 :allow-clear="true"
                 class="w-full"
                 :aria-label="searchFieldName(item)"
-                :placeholder="[`开始${item.label}`, `结束${item.label}`]"
+                :placeholder="getRangePlaceholders(item)"
                 :show-time="item.format === 'datetime'"
                 :value-format="
                   item.format === 'datetime'
@@ -10762,7 +10829,7 @@ watch(
                 :allow-clear="true"
                 class="w-full"
                 :aria-label="searchFieldName(item)"
-                :placeholder="[`开始${item.label}`, `结束${item.label}`]"
+                :placeholder="getRangePlaceholders(item)"
                 value-format="HH:mm:ss"
               />
               <Checkbox.Group
@@ -10812,10 +10879,10 @@ watch(
                 :loading="optionLoadingState[item.field.key]"
                 :options="searchOptions(item.field)"
                 :aria-label="searchFieldName(item)"
-                :data-query-all="isCrudBooleanField(item.field) ? undefined : 'true'"
-                :placeholder="allQueryLabel(item.field)"
+                :data-query-all="queryAllTitle(item.field) ? 'true' : undefined"
+                :placeholder="getPlaceholder(item.field, 'query')"
                 class="w-full"
-                show-search
+                :show-search="{ filter: filterCrudLocalCascaderOption }"
                 @dropdown-visible-change="
                   (open) =>
                     handleAreaCascaderDropdownVisibleChange(
@@ -10826,7 +10893,7 @@ watch(
                 "
               />
               <UserOrgSelector
-                :all-label="allQueryLabel(item.field)"
+                :all-label="queryAllTitle(item.field)"
                 v-else-if="
                   item.field.type === 'org-tree-select' ||
                   item.field.type === 'user-tree-select'
@@ -10875,8 +10942,8 @@ watch(
                 "
                 :user-api-module-base="config.apiModuleBase ?? ''"
                 :aria-label="searchFieldName(item)"
-                :data-query-all="isCrudBooleanField(item.field) ? undefined : 'true'"
-                :placeholder="allQueryLabel(item.field)"
+                :data-query-all="queryAllTitle(item.field) ? 'true' : undefined"
+                :placeholder="getPlaceholder(item.field, 'query')"
                 :selectable-types="[
                   item.field.type === 'user-tree-select' ? 'user' : 'org',
                 ]"
@@ -10901,8 +10968,8 @@ watch(
                 :allow-clear="true"
                 :options="searchOptions(item.field)"
                 :aria-label="searchFieldName(item)"
-                :data-query-all="isCrudBooleanField(item.field) ? undefined : 'true'"
-                :placeholder="allQueryLabel(item.field)"
+                :data-query-all="queryAllTitle(item.field) ? 'true' : undefined"
+                :placeholder="getPlaceholder(item.field, 'query')"
                 :filter-option="
                   isRemoteSearchField(item.field)
                     ? false
@@ -10934,8 +11001,8 @@ watch(
                 :mode="item.field.multiple ? 'multiple' : undefined"
                 :options="searchOptions(item.field)"
                 :aria-label="searchFieldName(item)"
-                :data-query-all="isCrudBooleanField(item.field) ? undefined : 'true'"
-                :placeholder="allQueryLabel(item.field)"
+                :data-query-all="queryAllTitle(item.field) ? 'true' : undefined"
+                :placeholder="getPlaceholder(item.field, 'query')"
                 :filter-option="
                   isRemoteSearchField(item.field)
                     ? false
@@ -10965,8 +11032,8 @@ watch(
                 :allow-clear="true"
                 :options="searchOptions(item.field)"
                 :aria-label="searchFieldName(item)"
-                :data-query-all="isCrudBooleanField(item.field) ? undefined : 'true'"
-                :placeholder="allQueryLabel(item.field)"
+                :data-query-all="queryAllTitle(item.field) ? 'true' : undefined"
+                :placeholder="getPlaceholder(item.field, 'query')"
                 class="w-full"
               />
               <DatePicker
@@ -10984,7 +11051,7 @@ watch(
                 :allow-clear="true"
                 class="w-full"
                 :aria-label="searchFieldName(item)"
-                :placeholder="getPlaceholder(item.field)"
+                :placeholder="getPlaceholder(item.field, 'query')"
                 :show-time="item.field.type === 'datetime'"
                 :value-format="
                   item.field.type === 'datetime'
@@ -11005,7 +11072,7 @@ watch(
                 :allow-clear="true"
                 class="w-full"
                 :aria-label="searchFieldName(item)"
-                :placeholder="getPlaceholder(item.field)"
+                :placeholder="getPlaceholder(item.field, 'query')"
                 value-format="HH:mm:ss"
               />
               <InputNumber
@@ -11020,7 +11087,7 @@ watch(
                 @update:value="updateSearchFieldInput(item.field, $event)"
                 :allow-clear="true"
                 :aria-label="searchFieldName(item)"
-                :placeholder="getPlaceholder(item.field)"
+                :placeholder="getPlaceholder(item.field, 'query')"
                 class="w-full"
               />
               <Input
@@ -11036,7 +11103,7 @@ watch(
                 allow-clear
                 :maxlength="item.field.maxLength"
                 :aria-label="searchFieldName(item)"
-                :placeholder="getPlaceholder(item.field)"
+                :placeholder="getPlaceholder(item.field, 'query')"
                 class="w-full"
                 @press-enter="
                   singleTextQueryAutoSearchEnabled &&
@@ -11044,6 +11111,8 @@ watch(
                 "
               />
             </Form.Item>
+            <!-- 外层占剩余空间，内层按钮右下对齐，不以自动外边距代替容器。 -->
+            <div class="vben-crud-search-actions-space" :style="queryActionsStyle">
             <div ref="searchActionsRef" class="vben-crud-search-actions min-w-0">
               <div class="flex flex-wrap items-center justify-end gap-2">
                 <Button
@@ -11089,6 +11158,7 @@ watch(
                 </Button>
                 </Tooltip>
               </div>
+            </div>
             </div>
           </div>
         </Form>
@@ -12103,6 +12173,7 @@ watch(
                     "
                     :data-agent-focus="agentHighlight === 'form:' + field.key"
                     :data-crud-form-field="field.key"
+                    :data-control-placeholder="getPlaceholder(field)"
                     :label="getFormFieldLabel(field)"
                     :required="
                       (field.required ||
@@ -12174,7 +12245,7 @@ watch(
                       :options="getFieldOptions(field, formState)"
                       :placeholder="getPlaceholder(field)"
                       class="w-full"
-                      show-search
+                      :show-search="{ filter: filterCrudLocalCascaderOption }"
                       @dropdown-visible-change="
                         (open) =>
                           handleAreaCascaderDropdownVisibleChange(
@@ -13248,18 +13319,13 @@ html .ant-modal-wrap.crud-content-shell .ant-modal-body { flex:1 1 auto; min-hei
 .vben-crud-search-form :deep(.crud-query-start-row) {grid-column-start:1}
 .vben-crud-search-actions {
   display: flex;
-  grid-column: -2 / -1;
   align-self: end;
   align-items: center;
   justify-content: flex-end;
   min-height: 2.25rem;
 }
 
-.vben-crud-search-form :deep([data-query-all]:not(.ant-select-disabled) .ant-select-selection-placeholder),
-.vben-crud-search-form :deep([data-query-all]:not(.ant-select-disabled) input:not(:disabled)::placeholder) {
-  color: hsl(var(--foreground));
-  opacity: 1;
-}
+
 .vben-crud-search-form :deep(.ant-form-item-row) {
   flex-wrap: nowrap;
 }
@@ -13428,7 +13494,7 @@ html .ant-modal-wrap.crud-content-shell .ant-modal-body { flex:1 1 auto; min-hei
 .crud-query-dock {flex:1 1 20rem;min-width:0}
 .crud-inline-fields {position:relative;display:flex;flex-wrap:nowrap;align-items:center;gap:.625rem}
 .crud-inline-fields > :deep(.ant-form-item){flex:0 0 auto;width:max-content;max-width:100%;margin-bottom:0}
-.crud-inline-fields .vben-crud-search-actions{margin-inline-start:auto;flex:none}
+.crud-inline-fields .vben-crud-search-actions{flex:none}
 .crud-inline-fields > :deep(.crud-query-overflow){position:absolute;visibility:hidden;pointer-events:none;inset:0 auto auto 0;max-width:none}
 
 .vben-crud-column-setting-row {
@@ -13754,4 +13820,27 @@ html .ant-modal-wrap.crud-content-shell .ant-modal-body { flex:1 1 auto; min-hei
     animation: none;
   }
 }
+</style>
+
+<style scoped>
+/* 自然模式字段各占内容宽度；按钮容器吞掉余量，组内右下对齐。 */
+.crud-natural-fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .625rem; }
+.crud-natural-fields > :deep(.ant-form-item) { flex: 0 1 auto; min-width: 0; margin-bottom: 0; }
+.vben-crud-search-actions-space { display: flex; min-width: max-content; align-self: stretch; align-items: flex-end; justify-content: flex-end; }
+.crud-natural-fields > .vben-crud-search-actions-space { flex: 1 0 auto; }
+/* 固定列阴影 bottom:-1px 会制造一像素纵向溢出，再挤出横向滚动条。 */
+.vben-crud-table :deep(.ant-table-cell-fix-left-first::after),
+.vben-crud-table :deep(.ant-table-cell-fix-left-last::after),
+.vben-crud-table :deep(.ant-table-cell-fix-right-first::after),
+.vben-crud-table :deep(.ant-table-cell-fix-right-last::after) { bottom: 0; }
+/* 空态仅去底线，滚动能力保留。默认透明避免改变滚动条占位。 */
+.vben-crud-table :deep(.ant-table-placeholder > td) { border-bottom: 0 !important; }
+.vben-crud-table :deep(.ant-table-container:has(.ant-table-placeholder)) { border-bottom: 0 !important; }
+.vben-crud-table :deep(.ant-table-body), .vben-crud-table :deep(.ant-table-content) { scrollbar-color: transparent transparent; }
+.vben-crud-table:hover :deep(.ant-table-body), .vben-crud-table:hover :deep(.ant-table-content),
+.vben-crud-table:focus-within :deep(.ant-table-body), .vben-crud-table:focus-within :deep(.ant-table-content) { scrollbar-color: hsl(var(--muted-foreground) / .35) transparent; }
+.vben-crud-table :deep(*::-webkit-scrollbar-thumb) { background-color: transparent; }
+.vben-crud-table:hover :deep(*::-webkit-scrollbar-thumb), .vben-crud-table:focus-within :deep(*::-webkit-scrollbar-thumb) { background-color: hsl(var(--muted-foreground) / .35); }
+.vben-crud-table :deep(.ant-table-sticky-scroll) { opacity: 0; }
+.vben-crud-table:hover :deep(.ant-table-sticky-scroll), .vben-crud-table:focus-within :deep(.ant-table-sticky-scroll) { opacity: 1; }
 </style>

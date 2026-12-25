@@ -249,8 +249,18 @@ it.each(['create', 'edit'] as const)('%s 接口必填标记限制，默认值合
 
 it('受保护默认值所在区域带排除标记，普通字段默认值仍可由助手操作', async () => {
   const wrapper = mount(PageDisplaySettingsV2PropertyPanel, { props: { ...commonProps, sourceField: { key: 'password', label: '密码', type: 'password' }, item: { key: 'password', defaultValue: { value: 'tiny-demo-value' } }, kind: 'field', view: 'edit' } });
-  expect(wrapper.findComponent(Input).element.closest('[data-agent-exclude]')).toBeTruthy();
+  expect(wrapper.findComponent({ name: 'CrudDefaultValueEditor' }).element.closest('[data-agent-exclude]')).toBeTruthy();
   await wrapper.setProps({ sourceField: { key: 'name', label: '名称' }, item: { key: 'name' } });
-  expect(wrapper.findComponent(Input).element.closest('[data-agent-exclude]')).toBeNull();
+  expect(wrapper.findComponent({ name: 'CrudDefaultValueEditor' }).element.closest('[data-agent-exclude]')).toBeNull();
+  wrapper.unmount();
+});
+
+it.each(['query', 'create', 'edit'] as const)('占位符按 %s 视图编辑且查询全部标题单独提示覆盖', async (view) => {
+  const wrapper = mount(PageDisplaySettingsV2PropertyPanel, { props: { ...commonProps, item: { key: 'name', placeholder: '自定义提示' }, kind: 'field', view } });
+  const input = wrapper.findComponent('[aria-label="占位符"]');
+  expect(input.props('value')).toBe('自定义提示');
+  input.vm.$emit('update:value', '新提示');
+  expect(wrapper.emitted('patch')?.at(-1)).toEqual([{ placeholder: '新提示' }]);
+  expect(wrapper.find('[aria-label="全部选项标题"]').exists()).toBe(view === 'query');
   wrapper.unmount();
 });

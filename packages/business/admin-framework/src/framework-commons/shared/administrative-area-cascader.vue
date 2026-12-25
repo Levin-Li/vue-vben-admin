@@ -4,6 +4,7 @@ import type { AdministrativeAreaLevel } from './administrative-area-data';
 import { computed, ref, watch } from 'vue';
 
 import { Cascader, message } from 'ant-design-vue';
+import { filterCrudLocalCascaderOption } from './crud-local-search';
 
 import { notifyApiErrorOnce } from '../app/api/api-error-message';
 import {
@@ -174,7 +175,7 @@ function handleChange(nextValue: unknown) {
     :options="cascaderOptions"
     :placeholder="placeholder"
     class="w-full"
-    show-search
+    :show-search="{ filter: filterCrudLocalCascaderOption }"
     @change="handleChange"
     @dropdown-visible-change="handleDropdownVisibleChange"
   />
