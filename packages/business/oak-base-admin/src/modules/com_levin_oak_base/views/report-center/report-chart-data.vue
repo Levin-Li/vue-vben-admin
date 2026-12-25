@@ -178,7 +178,7 @@ function changeOperation(value: QuickChart['operation']) {
       <template v-else>
         <label v-if="type !== 'METRIC'" class="grid gap-1">按什么分组
           <Select v-bind="selectViewport.select" aria-label="按什么分组" show-search :filter-option="filterCatalogOption" :disabled="disabled" :allow-clear="type === 'TABLE'"
-            :placeholder="type === 'TABLE' ? '不分组，统计全部' : '选择分类或日期'" :options="options" :value="draft.group || undefined"
+            placeholder="请选择分组字段" :options="options" :value="draft.group || undefined"
             @change="value => { draft.group = String(value ?? ''); delete draft.grain; }" />
         </label>
         <label class="grid gap-1">统计字段

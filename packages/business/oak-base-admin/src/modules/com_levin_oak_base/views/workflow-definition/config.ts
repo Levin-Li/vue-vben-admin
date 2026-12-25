@@ -93,7 +93,7 @@ export function createWorkflowDefinitionCrudConfig(options: {
         key: 'businessObject',
         label: '适用业务',
         type: 'select',
-        placeholder: '全部适用业务',
+        placeholder: '请选择适用业务',
         options: options.businessOptions,
         search: true,
         table: false,

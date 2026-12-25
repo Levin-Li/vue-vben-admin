@@ -3170,6 +3170,16 @@
       "pages": [],
       "resource": "SharedDemo",
       "sha256": "a53ce8680542f8062674c053401014d4c0211b62862359bfe1c7a9e58e87007e"
+    },
+    {
+      "id": "page-display-settings-guide",
+      "title": "页面展示设置用户手册",
+      "module": "页面展示设置",
+      "audience": "管理员",
+      "type": "使用手册",
+      "source": "frontend/admin/packages/business/admin-framework/docs/page-display-settings-user-guide.md",
+      "pages": [],
+      "sha256": "e8fb4762d3c39d3bfada74ae4b37353b4f713ce0ba9a520befb46aa0214ce89e"
     }
   ]
 }

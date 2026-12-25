@@ -153,3 +153,7 @@ API 字段分组的开发期静态声明、登录有效许可、本地合并及�
 连接助手的[独立静态目录和 CDN 配置](docs/ai-agent.md#独立下载目录)需由站点单独提供。
 
 AI 助手调整页面展示配置见[使用说明](docs/page-display-setting-record.md#通过-ai-助手配置)、[设计](docs/page-display-agent-design.md)与[实现](docs/page-display-agent-implementation.md)。
+
+公共表单选择展示：[设计](docs/form-choice-design.md)、[实现](docs/form-choice-implementation.md)、[使用](docs/crud-layout.md#查询排列占位符与全部选项)。
+
+[页面展示设置用户手册](docs/page-display-settings-user-guide.md) 是管理员和 AI 助手的完整操作说明。

@@ -477,7 +477,7 @@ watch(dialogOpen, (open) => {
         value-mode="record"
         :load-org-tree="() => loadAuthorizedOrganizations(searchState)"
         all-label="全部组织"
-        placeholder="全部组织"
+        placeholder="请选择组织"
         class="w-full"
         @update:selected-records="
           !disabled && changeOrganization($event, searchState)

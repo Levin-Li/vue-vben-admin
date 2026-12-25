@@ -1,4 +1,6 @@
 import { createApp, h } from 'vue';
+import { installFormControlPresentation } from '../../../../../packages/business/admin-framework/src/framework-commons/shared/form-control-presentation';
+import '../../../../../packages/business/admin-framework/src/framework-commons/app/styles/form-control-presentation.css';
 import { createPinia, setActivePinia } from 'pinia';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import { useAccessStore, useUserStore } from '@vben/runtime/stores';
@@ -25,4 +27,6 @@ const config = {
   apiService:{list:async ({pageIndex=1,pageSize=10}:any)=>({items:records.slice((pageIndex-1)*pageSize,pageIndex*pageSize),totals:records.length})},
   fields:[{key:'name',label:'名称',table:true,width:400,fixed:'left'},{key:'detail',label:'内容',table:true,width:1500},{key:'owner',label:'负责人',table:true,width:400,fixed:'right'}],
 };
-createApp({render:()=>h('div',{class:'fixture'},[h('header',[h(InterfaceScaleControl,{userId:'crud-height'})]),h('div',{class:'fixture-main'},[h(LayoutContent as any,{contentCompact:'wide',contentCompactWidth:1200,padding:0,marginTop:0,marginBottom:0,marginLeft:0,marginRight:0},{default:()=>h(CrudPage as any,{config})})])])}).use(pinia).use(router).mount('#app');
+const app = createApp({render:()=>h('div',{class:'fixture'},[h('header',[h(InterfaceScaleControl,{userId:'crud-height'})]),h('div',{class:'fixture-main'},[h(LayoutContent as any,{contentCompact:'wide',contentCompactWidth:1200,padding:0,marginTop:0,marginBottom:0,marginLeft:0,marginRight:0},{default:()=>h(CrudPage as any,{config})})])])});
+installFormControlPresentation(app);
+app.use(pinia).use(router).mount('#app');

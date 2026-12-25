@@ -281,7 +281,7 @@ onMounted(async () => {
       <template #search-field-orgId="slot">
         <SupportScopeSelector
           :model-value="scopeSelection(searchScopeState(slot))"
-          placeholder="全部授权范围"
+          placeholder="请选择授权范围"
           @change="changeScope($event, searchScopeState(slot))"
         />
       </template>

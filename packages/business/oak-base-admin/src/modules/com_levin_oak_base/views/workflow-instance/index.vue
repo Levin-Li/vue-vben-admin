@@ -334,7 +334,7 @@ onBeforeUnmount(() => {
             :multiple="false"
             :show-tenant-nodes="true"
             :load-org-tree="loadWorkflowRequestOrgTree"
-            placeholder="全部授权范围，可选租户或组织"
+            placeholder="请选择授权范围"
             @update:selected-records="!slot.disabled && changeRange($event, slot)"
           />
         </template>

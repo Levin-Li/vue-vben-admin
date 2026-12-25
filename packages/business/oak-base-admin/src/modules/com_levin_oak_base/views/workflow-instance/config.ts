@@ -146,7 +146,7 @@ export function createWorkflowInstanceCrudConfig(options: {
         key: 'definitionId',
         label: '流程',
         type: 'select',
-        placeholder: '全部已浏览流程',
+        placeholder: '请选择流程',
         loadOptions: options.loadDefinitions,
         search: true,
         table: false,

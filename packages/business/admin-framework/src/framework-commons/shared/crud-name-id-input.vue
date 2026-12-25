@@ -98,7 +98,8 @@ function clear() {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem;
-  min-height: 2rem;
+  min-height: 2.25rem;
+  box-sizing: border-box;
   max-height: 7rem;
   overflow: auto;
   width: 100%;
