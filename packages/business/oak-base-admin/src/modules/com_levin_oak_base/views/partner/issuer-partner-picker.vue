@@ -24,6 +24,8 @@ type PartnerSummary = {
 
 const props = defineProps<{
   disabled?: boolean;
+  /** 表头查询横向展示两个联动控件，整体参与公共收起计算。 */
+  inline?: boolean;
   modelValue?: number | string;
   tenantId?: number | string;
 }>();
@@ -180,7 +182,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="flex flex-col gap-2">
+  <div class="flex gap-2" :class="inline ? 'issuer-partner-picker--inline' : 'flex-col'" :data-query-inline-width="inline ? 480 : undefined">
     <Select
       v-bind="selectViewport.select"
       :value="selectedSubjectId"
@@ -256,3 +258,10 @@ onMounted(() => {
     </Button>
   </div>
 </template>
+
+<style scoped>
+/* 行内复合查询保留每个输入的操作空间，宽度不足由公共查询整体收起。 */
+.issuer-partner-picker--inline { flex-direction: row; flex-wrap: nowrap; align-items: center; min-width: 30rem; }
+.issuer-partner-picker--inline > :deep(.ant-select) { flex: 1 1 0; width: 0; min-width: 0; }
+.issuer-partner-picker--inline > :deep(.ant-btn) { flex: 0 0 auto; }
+</style>

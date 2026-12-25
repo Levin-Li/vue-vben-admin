@@ -2410,20 +2410,20 @@
     "triggers": [
       {
         "ref": "/SupplierPartner/retrieve",
-        "at": "views/partner/issuer-partner-picker.vue:140",
+        "at": "views/partner/issuer-partner-picker.vue:142",
         "actionName": "查看详情",
         "uses": [
           "views/electronic-invoice/index.vue:111 IssuerPartnerPicker · search-field-partnerId"
         ],
         "issues": [
-          "views/partner/issuer-partner-picker.vue:140 /SupplierPartner/retrieve 未定位到唯一触发操作"
+          "views/partner/issuer-partner-picker.vue:142 /SupplierPartner/retrieve 未定位到唯一触发操作"
         ],
         "action": "watch · props.modelValue",
         "type": "字段监听",
         "chain": [
           "watch"
         ],
-        "entry": "views/partner/issuer-partner-picker.vue:134"
+        "entry": "views/partner/issuer-partner-picker.vue:136"
       }
     ],
     "shared": [
@@ -2432,7 +2432,7 @@
         "at": "views/electronic-invoice/authorization-picker.vue:30",
         "actionName": "查询列表",
         "uses": [
-          "views/electronic-invoice/index.vue:117 AuthorizationPicker · form-field-issuerChannelAuthorizationId"
+          "views/electronic-invoice/index.vue:118 AuthorizationPicker · form-field-issuerChannelAuthorizationId"
         ],
         "issues": [
           "views/electronic-invoice/authorization-picker.vue:30 页面初始化 electronicInvoiceProviderConnectionService.list /EInvoiceProviderConnection/list 需确认归属或动作",

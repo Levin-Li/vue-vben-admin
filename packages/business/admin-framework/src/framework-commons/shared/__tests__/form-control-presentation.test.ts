@@ -73,3 +73,40 @@ it('初次测量最小宽度，输入后不重算，显式展示设置变化才�
   }
   expect(document.querySelector('[role="tooltip"]')).toBeNull();
 });
+
+it.each([
+  ['普通下拉', 'ant-select', 'ant-select-dropdown', 'listbox', 1, 400, 1200, 400],
+  ['自动完成', 'ant-select ant-select-auto-complete', 'ant-select-dropdown', 'listbox', 1, 360, 1200, 360],
+  ['树选择', 'ant-select ant-tree-select', 'ant-select-dropdown', 'tree', 1, 400, 1200, 400],
+  ['级联', 'ant-select ant-cascader', 'ant-cascader-dropdown', 'menu', 1, 400, 1200, 400],
+  ['两倍缩放', 'ant-select', 'ant-select-dropdown', 'listbox', 2, 600, 1200, 300],
+  ['窄视口优先', 'ant-select', 'ant-select-dropdown', 'listbox', 1, 400, 320, 304],
+  ['宽控件超过50rem', 'ant-select', 'ant-select-dropdown', 'listbox', 1, 900, 1200, 900],
+])('%s浮层保持触发框最小宽度并遵守缩放和视口', async (_, triggerClass, popupClass, role, zoom, triggerWidth, viewport, expected) => {
+  const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ measureText: (text: string) => ({ width: text.length * 14 }) } as any);
+  const previousZoom = document.documentElement.style.zoom;
+  const previousFont = document.documentElement.style.fontSize;
+  const viewportMock = vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(Number(viewport));
+  document.documentElement.style.fontSize = '16px';
+  document.documentElement.style.zoom = String(zoom);
+  document.body.innerHTML = `<div class="ant-select"><input aria-expanded="true" aria-controls="unrelated"></div><div class="${triggerClass}"><input aria-expanded="true" aria-controls="test-choices"></div><div class="${popupClass}"><div id="test-choices" role="${role}"><span class="ant-select-item-option-content">短</span></div></div>`;
+  const trigger = document.querySelectorAll<HTMLElement>('.ant-select')[1]!;
+  vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue({ width: Number(triggerWidth), left: 20, bottom: 100, top: 64 } as DOMRect);
+  const popup = document.querySelector<HTMLElement>(`.${String(popupClass).split(' ')[0]}`)!;
+  Object.defineProperty(popup, 'offsetWidth', { configurable: true, value: 100 });
+  const stop = observeFormControlPresentation();
+  try {
+    await vi.waitFor(() => expect(popup.style.width).toBe(`${expected}px`));
+    expect(popup.style.minWidth).toBe(`${expected}px`);
+    // 异步长选项返回后允许扩张，但仍不超出上限。
+    popup.querySelector('span')!.textContent = '长'.repeat(100);
+    await vi.waitFor(() => expect(Number.parseFloat(popup.style.width)).toBe(Math.min(Math.max(800, Number(triggerWidth) / Number(zoom)), Number(viewport) / Number(zoom) - 16)));
+  } finally {
+    stop();
+    context.mockRestore();
+    viewportMock.mockRestore();
+    document.documentElement.style.zoom = previousZoom;
+    document.documentElement.style.fontSize = previousFont;
+    document.body.innerHTML = '';
+  }
+});

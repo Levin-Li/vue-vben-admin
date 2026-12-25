@@ -2,7 +2,7 @@ import { matchesPinyinFuzzySearch } from './pinyin-fuzzy-search';
 
 export function filterCrudLocalSelectOption(
   input: string,
-  option?: { label?: unknown; value?: unknown },
+  option?: { label?: unknown; value?: unknown; enumFullLabel?: unknown },
 ) {
   const label = String(option?.label ?? '');
   const value = String(option?.value ?? '');
@@ -10,6 +10,7 @@ export function filterCrudLocalSelectOption(
   // 选项值只作既有兜底；显示文本始终参与匹配。
   return (
     matchesPinyinFuzzySearch(input, label) ||
+    (!!option?.enumFullLabel && matchesPinyinFuzzySearch(input, String(option.enumFullLabel))) ||
     value.toLowerCase().includes(input.trim().toLowerCase())
   );
 }

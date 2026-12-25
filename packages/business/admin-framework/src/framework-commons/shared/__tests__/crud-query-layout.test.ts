@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
 import {
   queryPanelLayout,
+  singleRowQueryScale,
+  naturalQueryRangeWidth,
   inlineQueryVisibleCount,
   defaultCrudKeepAlive,
 } from '../crud-query-layout';
@@ -27,4 +29,27 @@ it('CRUD 未声明策略时默认保留，显式关闭仍有效', () => {
   expect(defaultCrudKeepAlive(undefined)).toBe(true);
   expect(defaultCrudKeepAlive(true)).toBe(true);
   expect(defaultCrudKeepAlive(false)).toBe(false);
+});
+
+it('单行余量按同比例分配且严格限制1.5倍，固定宽度与按钮不参与扩张', () => {
+  const fields = [{ width: 100 }, { width: 200 }, { width: 100, fixed: true }];
+  expect(singleRowQueryScale(fields, 700, 100)).toBe(1.5);
+  expect(singleRowQueryScale(fields, 10000, 100)).toBe(1.5);
+  expect(singleRowQueryScale(fields, 590, 100)).toBe(1.2);
+  expect(singleRowQueryScale(fields, 500, 100)).toBe(1);
+  expect(singleRowQueryScale(fields, 300, 100)).toBe(1);
+  expect(singleRowQueryScale([{ width: 200, fixed: true }], 1000, 100)).toBe(1);
+  expect(singleRowQueryScale([], 1000, 100)).toBe(1);
+});
+
+it('自然范围按完整格式、分隔符及图标测宽，未知类型按日期时间且至少两倍日期', () => {
+  const measure = (text: string) => text.length * 8;
+  const date = naturalQueryRangeWidth('date', measure);
+  const datetime = naturalQueryRangeWidth('datetime', measure);
+  expect(date).toBeGreaterThan(measure('2000-12-31 至 2000-12-31'));
+  expect(datetime).toBeGreaterThanOrEqual(date * 2);
+  expect(datetime).toBeGreaterThan(measure('2000-12-31 23:59:59 至 2000-12-31 23:59:59'));
+  expect(naturalQueryRangeWidth(undefined, measure)).toBe(datetime);
+  expect(naturalQueryRangeWidth('unknown', measure)).toBe(datetime);
+  expect(naturalQueryRangeWidth('time', measure)).toBeLessThan(date);
 });

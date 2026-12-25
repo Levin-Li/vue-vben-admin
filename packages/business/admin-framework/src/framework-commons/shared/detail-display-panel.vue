@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { ListBeautifyCellConfig } from './list-beautify';
 import type { DetailDisplayEntry } from './detail-display';
 import type { CrudFieldConfig, CrudPageDisplayGroupConfig } from './types';
 
@@ -38,6 +39,9 @@ import {
   isEmptyDetailValue,
 } from './detail-display';
 import DetailMediaField from './detail-media-field.vue';
+import ListBeautifyCell from './list-beautify-cell.vue';
+import { getEnumValueDescription } from './enum-option-presentation';
+import { isListBeautifyEmptyValue } from './list-beautify';
 
 import './crud-group-display.css';
 import { useTableDesignPixels } from './design-scale';
@@ -46,6 +50,7 @@ const qrPixels = useTableDesignPixels();
 
 const props = defineProps<{
   entries: DetailDisplayEntry[];
+  beautify?: (entry: DetailDisplayEntry) => ListBeautifyCellConfig | undefined;
   drawerColumns?: number;
   hideEmptyValues?: boolean;
 }>();
@@ -68,6 +73,7 @@ const sections = computed(() => {
   const values: Array<{
     displayStyle?: CrudPageDisplayGroupConfig['displayStyle'];
     entries: DetailDisplayEntry[];
+  beautify?: (entry: DetailDisplayEntry) => ListBeautifyCellConfig | undefined;
     key: string;
     title?: string;
   }> = [];
@@ -235,7 +241,10 @@ function formatArrayItem(entry: DetailDisplayEntry, value: unknown) {
           data-test="detail-display-entry"
         >
           <dt class="detail-label">{{ entry.label }}</dt>
-          <dd class="detail-value">
+          <dd class="detail-value"
+            :data-enum-description="getEnumValueDescription(entry.field?.options, entry.value)"
+            :tabindex="getEnumValueDescription(entry.field?.options, entry.value) ? 0 : undefined"
+          >
             <div
               v-if="isEmptyDetailValue(entry.value, entry.field)"
               class="text-muted-foreground"
@@ -244,7 +253,7 @@ function formatArrayItem(entry: DetailDisplayEntry, value: unknown) {
               {{
                 entry.kind === 'json'
                   ? formatDetailJsonText(entry.value).trim() || '—'
-                  : '—'
+                  : '-'
               }}
             </div>
             <DetailMediaField
@@ -273,6 +282,12 @@ function formatArrayItem(entry: DetailDisplayEntry, value: unknown) {
                 data-test="detail-display-qrcode"
               />
             </div>
+            <span v-else-if="isListBeautifyEmptyValue(entry.value)" data-test="detail-display-value">-</span>
+            <ListBeautifyCell
+              v-else-if="beautify?.(entry)"
+              v-bind="beautify(entry)!"
+              data-test="detail-display-value"
+            />
             <Space
               v-else-if="
                 entry.kind === 'array' &&

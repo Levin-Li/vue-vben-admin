@@ -5,7 +5,7 @@ import type { TaskAuthorization } from '../app/ai-agent/authorization';
 import { verifySavedPageDisplay } from './page-display-verification';
 import { applyCrudFieldForceUpdates } from './crud-submit-fields';
 import { isRequiredSubmitField, requiredSubmitModeError, requiredSubmitValueError, requiredSubmitHidden } from './crud-required-submit';
-import { queryPanelLayout, inlineQueryVisibleCount, defaultCrudKeepAlive } from './crud-query-layout';
+import { queryPanelLayout, inlineQueryVisibleCount, singleRowQueryScale, naturalQueryRangeWidth, defaultCrudKeepAlive } from './crud-query-layout';
 import { defineAdminAsyncComponent as defineAsyncComponent } from './async-component';
 import { readDisplayRem, runtimeDisplaySizes, saveDisplayRem } from './page-display-rem';
 import type { TableColumnsType, UploadFile } from 'ant-design-vue';
@@ -19,7 +19,7 @@ import CrudActionStrip from './crud-action-strip';
 import {mergeQuery,moveColumn,isDetailRowClick} from './crud-list-presentation';
 import CrudListLoading from './crud-list-loading.vue';
 import ListBeautifyCell from './list-beautify-cell.vue';
-import { isListBeautifyScalar, resolveListBeautifyMode } from './list-beautify';
+import { isListBeautifyEmptyValue, isListBeautifyScalar, resolveListBeautifyMode } from './list-beautify';
 import { useCrudActionLoading } from './crud-action-loading';
 import type { CrudCursorState } from './crud-cursor-pagination';
 import type {
@@ -419,6 +419,8 @@ import {
   resolveDetailFields,
 } from './detail-display';
 import DetailDisplayPanel from './detail-display-panel.vue';
+import { getEnumValueDescription } from './enum-option-presentation';
+import { resolveDetailListBeautifyConfig } from './detail-list-beautify';
 import { usePageUserOrgSummaryCache, formatUserOrgSummary } from './page-user-org-summary';
 import { evaluateJavaScriptExpression } from './javascript-expression';
 import JsonEditorField from './json-editor-field.vue';
@@ -3410,10 +3412,15 @@ function stableControlWidth(view: string, key: string, measure: () => number) {
   return stableControlWidths.get(identity)!;
 }
 function stableSearchWidth(item: SearchFieldItem) {
-  return stableControlWidth('query', item.key, () => {
+  if (item.kind === 'field' && hasSearchFieldSlot(item.field) && queryNativeWidths.value[item.key]) return queryNativeWidths.value[item.key]!;
+  const base = stableControlWidth('query', item.key, () => {
     const text = item.kind === 'field' ? getPlaceholder(item.field, 'query') || searchFieldName(item) : getRangePlaceholders(item).join(' 至 ');
     return measureQueryText(text) + (getSearchFieldLabel(item) ? measureQueryText(searchFieldName(item)) : 0) + 52;
   });
+  // 等宽网格保持原跨列策略，仅自然排列为完整起止日期时间预留宽度。
+  return naturalQuery.value && item.kind === 'range'
+    ? Math.max(base, naturalQueryRangeWidth(item.format, measureQueryText))
+    : base;
 }
 
 let queryTextCanvas: HTMLCanvasElement | undefined;
@@ -3447,9 +3454,23 @@ const searchColumnCount = computed(() => {
   return Math.min(queryPanelPlan.value.columns, fitting);
 });
 const searchGridStyle = computed(()=>({gridTemplateColumns:`repeat(${searchColumnCount.value}, minmax(0, 1fr))`}));
+// 用稳定的自然宽度分配单行余量，不读取放大后的 DOM 作为下一轮基准。
+const singleRowSearchScale = computed(() => {
+  if (!naturalQuery.value) return 1;
+  return singleRowQueryScale(
+    visibleSearchFieldItems.value.map(item => ({
+      width: Math.max(80, stableSearchWidth(item)),
+      fixed: item.kind === 'field' && hasSearchFieldSlot(item.field),
+    })),
+    searchPanelWidth.value / designScale.value,
+    queryActionWidth.value + (showAdvancedSearchToggle.value ? queryDisclosureWidth.value : 0),
+  );
+});
+
 function getSearchItemStyle(item:SearchFieldItem) {
   if(naturalQuery.value) {
-    return { width: `${Math.max(80, stableSearchWidth(item)) / 16}rem`, maxWidth: '100%' };
+    const grow = visibleSearchFieldItems.value.includes(item) && !(item.kind === 'field' && hasSearchFieldSlot(item.field));
+    return { width: `${Math.max(80, stableSearchWidth(item)) * (grow ? singleRowSearchScale.value : 1) / 16}rem`, maxWidth: '100%' };
   }
   const style:Record<string,string|number>={};
   if(item.kind==='range')style.gridColumn=`span ${Math.min(2,searchColumnCount.value)}`;
@@ -3704,12 +3725,13 @@ function updateSearchPanelWidth() {
     const measured:Record<string,number>={};
     for(const el of panel.querySelectorAll<HTMLElement>('[data-query-item]')){
       const outer=(el.closest('.ant-form-item')||el) as HTMLElement;
-      measured[el.dataset.queryItem!]=outer.getBoundingClientRect().width/scale;
+      const declared = el.querySelector<HTMLElement>('[data-query-inline-width]')?.dataset.queryInlineWidth;
+      measured[el.dataset.queryItem!]=Number(declared)||Number(el.dataset.queryBaseWidth)||outer.getBoundingClientRect().width/scale;
     }
     if(JSON.stringify(measured)!==JSON.stringify(queryNativeWidths.value))queryNativeWidths.value=measured;
   }
   const controls=searchActionsRef.value;
-  if(controls && inlineQuery.value){
+  if(controls){
     const toggle=controls.querySelector('.crud-query-toggle');
     const total=controls.firstElementChild?.getBoundingClientRect().width??controls.getBoundingClientRect().width;
     const toggleStyle=toggle?getComputedStyle(toggle):undefined;
@@ -8298,7 +8320,8 @@ function getStatusTagText(field: CrudFieldConfig | undefined, value: any) {
 }
 
 function shouldRenderStatusTag(field: CrudFieldConfig | undefined, value: any) {
-  return !isCrudBooleanField(field) || typeof value === 'boolean';
+  return !isListBeautifyEmptyValue(value) &&
+    (!isCrudBooleanField(field) || typeof value === 'boolean');
 }
 
 function shouldShowActionLogTooltip(
@@ -8431,6 +8454,11 @@ function getDisplayTagValues(field: CrudFieldConfig | undefined, value: any) {
     (value) =>
       findMatchingCrudChoiceOption(field, value, options)?.label || value,
   );
+}
+
+// 描述提示独立于装饰开关，使用同一份已授权选项元数据。
+function getEnumCellDescription(field: CrudFieldConfig | undefined, value: unknown) {
+  return getEnumValueDescription(field ? getTableDisplayFieldOptions(field) : undefined, value);
 }
 
 function getTagTooltipText(field: CrudFieldConfig | undefined, value: any) {
@@ -9014,6 +9042,16 @@ function getDetailDisplayFields() {
         options: getTableDisplayFieldOptions(field),
       }))
   );
+}
+
+// 详情只继承列表视觉设置，仍使用已授权详情响应及其文案。
+function getDetailBeautifyConfig(entry: DetailDisplayEntry) {
+  const field = getTableField(entry.key);
+  const config = resolveDetailListBeautifyConfig(
+    entry, field, getPageDisplayHeader(entry.key), pageDisplayConfig.value.list?.beautifyDisplay,
+  );
+  if (config) config.loading = field ? isTableDisplayOptionLoading(field) : false;
+  return config;
 }
 
 const actionResultEntries = computed((): DetailDisplayEntry[] => {
@@ -10785,6 +10823,7 @@ watch(
               v-for="item in renderedSearchFieldItems"
               :key="item.key"
               :data-query-item="item.key"
+              :data-query-base-width="Math.max(80, stableSearchWidth(item))"
               :data-control-placeholder="item.kind === 'field' ? getPlaceholder(item.field, 'query') : getRangePlaceholders(item).join(' 至 ')"
               :inert="inlineQuery && !visibleSearchFieldItems.includes(item)"
               :aria-hidden="inlineQuery && !visibleSearchFieldItems.includes(item) || undefined"
@@ -10801,6 +10840,7 @@ watch(
               >
                 <slot
                   :name="resolveSearchFieldSlotName(item.field)"
+                  :inline="inlineQuery"
                   :field="item.field"
                   :search-state="
                     isSearchFieldInteractionDisabled(item.field)
@@ -11124,7 +11164,7 @@ watch(
                 "
               />
             </Form.Item>
-            <!-- 外层占剩余空间，内层按钮右下对齐，不以自动外边距代替容器。 -->
+            <!-- 独立面板按钮靠右；表头行内按钮紧跟查询字段，工具按钮另行靠右。 -->
             <div class="vben-crud-search-actions-space" :style="queryActionsStyle">
             <div ref="searchActionsRef" class="vben-crud-search-actions min-w-0">
               <div class="flex flex-wrap items-center justify-end gap-2">
@@ -11188,6 +11228,7 @@ watch(
       >
         <div
           class="vben-crud-list-toolbar mb-3 flex flex-wrap items-center gap-2"
+          :class="{ 'vben-crud-list-toolbar--inline-query': inlineQuery }"
         >
           <div v-show="inlineQuery" ref="queryDock" class="crud-query-dock"></div>
           <Teleport :to="pageActions || 'body'" :disabled="!moveActions">
@@ -11518,6 +11559,8 @@ watch(
                 class="m-0 whitespace-pre-wrap break-words text-sm leading-6"
                 >{{ getTableCellValue(record, column.key) }}</pre
               >
+              <!-- 空值先显示普通占位符，避免进入美化、状态标签或快捷开关。 -->
+              <span v-else-if="isListBeautifyEmptyValue(getTableCellValue(record, column.key))">-</span>
               <Switch
                 v-else-if="
                   canQuickUpdateBooleanEnableField(
@@ -11597,6 +11640,8 @@ watch(
                 <Tag
                   v-else
                   class="crud-status"
+                  :data-enum-description="getEnumCellDescription(getTableField(column.key), getTableCellValue(record, column.key))"
+                  :tabindex="getEnumCellDescription(getTableField(column.key), getTableCellValue(record, column.key)) ? 0 : undefined"
                   :color="
                     getStatusTagColor(
                       getTableField(column.key),
@@ -11618,6 +11663,8 @@ watch(
               />
               <Tag
                 class="crud-status"
+                  :data-enum-description="getEnumCellDescription(getTableField(column.key), getTableCellValue(record, column.key))"
+                  :tabindex="getEnumCellDescription(getTableField(column.key), getTableCellValue(record, column.key)) ? 0 : undefined"
                 v-else-if="
                   isStatusLikeField(getTableField(column.key)) &&
                   shouldRenderStatusTag(
@@ -11766,6 +11813,8 @@ watch(
                   >
                     <span
                       class="vben-crud-cell-text"
+                      :data-enum-description="getEnumCellDescription(getTableField(column.key), getTableCellValue(record, column.key))"
+                      :tabindex="getEnumCellDescription(getTableField(column.key), getTableCellValue(record, column.key)) ? 0 : undefined"
                       :style="cellTextStyle(getTableField(column.key))"
                     >
                       {{
@@ -11776,7 +11825,10 @@ watch(
                       }}
                     </span>
                   </Tooltip>
-                  <Space v-else style="gap: 0.25rem" wrap>
+                  <Space v-else style="gap: 0.25rem" wrap
+                    :data-enum-description="getEnumCellDescription(getTableField(column.key), getTableCellValue(record, column.key))"
+                    :tabindex="getEnumCellDescription(getTableField(column.key), getTableCellValue(record, column.key)) ? 0 : undefined"
+                  >
                     <Tag
                       v-for="tag in getDisplayTagValues(
                         getTableField(column.key),
@@ -11824,6 +11876,8 @@ watch(
                 >
                   <span
                     class="vben-crud-cell-text"
+                      :data-enum-description="getEnumCellDescription(getTableField(column.key), getTableCellValue(record, column.key))"
+                      :tabindex="getEnumCellDescription(getTableField(column.key), getTableCellValue(record, column.key)) ? 0 : undefined"
                     :style="cellTextStyle(getTableField(column.key))"
                   >
                     {{ getCellDisplayText(getTableField(column.key), getTableCellValue(record, column.key)) }}
@@ -11832,6 +11886,8 @@ watch(
                 <span
                   v-else
                   class="vben-crud-cell-text"
+                      :data-enum-description="getEnumCellDescription(getTableField(column.key), getTableCellValue(record, column.key))"
+                      :tabindex="getEnumCellDescription(getTableField(column.key), getTableCellValue(record, column.key)) ? 0 : undefined"
                   :style="cellTextStyle(getTableField(column.key))"
                 >
                   {{ getCellDisplayText(getTableField(column.key), getTableCellValue(record, column.key)) }}
@@ -12771,6 +12827,7 @@ watch(
         ref="drawerPanel"
         v-model:hide-empty-values="actionResultHideEmptyValues"
         :entries="actionResultEntries"
+        :beautify="getDetailBeautifyConfig"
         :drawer-columns="drawerLayout.columns"
       />
       <template v-if="drawerButtons.length" #footer>
@@ -12859,6 +12916,7 @@ watch(
           !Array.isArray(visibleActionResultData)
         "
         :entries="actionResultEntries"
+        :beautify="getDetailBeautifyConfig"
         v-model:hide-empty-values="actionResultHideEmptyValues"
       />
       <div
@@ -13502,7 +13560,10 @@ html .ant-modal-wrap.crud-content-shell .ant-modal-body { flex:1 1 auto; min-hei
   pointer-events: none;
 }
 .column-drop-above::after { top: 0; bottom: auto; }
-.vben-crud-page--single .vben-crud-section{border-radius:.875rem;padding:1.25rem}
+.vben-crud-page--single .vben-crud-section{--crud-list-top-gap:1.25rem;border-radius:.875rem;padding:1.25rem}
+/* 行内查询上下留白共用列表顶部尺寸，避免紧贴表头。 */
+.vben-crud-list-toolbar.vben-crud-list-toolbar--inline-query { flex-wrap: nowrap; margin-bottom: var(--crud-list-top-gap, .75rem); }
+.vben-crud-list-toolbar--inline-query > :not(.crud-query-dock) { flex-shrink: 0; flex-wrap: nowrap; }
 .vben-crud-page .vben-crud-list-section--fit {
   padding-bottom: 0.5rem;
 }
@@ -13517,6 +13578,7 @@ html .ant-modal-wrap.crud-content-shell .ant-modal-body { flex:1 1 auto; min-hei
 .crud-inline-fields {position:relative;display:flex;flex-wrap:nowrap;align-items:center;gap:.625rem}
 .crud-inline-fields > :deep(.ant-form-item){flex:0 0 auto;width:max-content;max-width:100%;margin-bottom:0}
 .crud-inline-fields .vben-crud-search-actions{flex:none}
+.crud-inline-fields .vben-crud-search-actions > div { flex-wrap: nowrap; white-space: nowrap; }
 .crud-inline-fields > :deep(.crud-query-overflow){position:absolute;visibility:hidden;pointer-events:none;inset:0 auto auto 0;max-width:none}
 
 .vben-crud-column-setting-row {
@@ -13849,6 +13911,7 @@ html .ant-modal-wrap.crud-content-shell .ant-modal-body { flex:1 1 auto; min-hei
 .crud-natural-fields > :deep(.ant-form-item) { flex: 0 1 auto; min-width: 0; margin-bottom: 0; }
 .vben-crud-search-actions-space { display: flex; min-width: max-content; align-self: stretch; align-items: flex-end; justify-content: flex-end; }
 .crud-natural-fields > .vben-crud-search-actions-space { flex: 1 0 auto; }
+.crud-inline-fields.crud-natural-fields > .vben-crud-search-actions-space { flex: 0 0 auto; }
 /* 固定列阴影 bottom:-1px 会制造一像素纵向溢出，再挤出横向滚动条。 */
 .vben-crud-table :deep(.ant-table-cell-fix-left-first::after),
 .vben-crud-table :deep(.ant-table-cell-fix-left-last::after),

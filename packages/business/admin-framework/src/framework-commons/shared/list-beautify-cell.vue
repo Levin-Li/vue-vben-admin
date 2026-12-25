@@ -1,11 +1,5 @@
 <script setup lang="ts">
-import type { CrudFieldConfig } from './types';
-import type { SelectOption } from '../api';
-import type {
-  ColumnBeautifyDisplay,
-  ListBeautifyColumnType,
-  ListBeautifyDisplay,
-} from './list-beautify';
+import type { ListBeautifyCellConfig } from './list-beautify';
 
 import { computed } from 'vue';
 
@@ -15,29 +9,22 @@ import {
   getListBeautifyColumnType,
   getListNameInitial,
   isListBeautifyScalar,
+  isListBeautifyEmptyValue,
   resolveListBeautifyMode,
 } from './list-beautify';
+import { getEnumValueDescription } from './enum-option-presentation';
 import './list-beautify.css';
 
-const props = defineProps<{
-  columnDisplay?: ColumnBeautifyDisplay;
-  columnType?: ListBeautifyColumnType;
-  field?: CrudFieldConfig;
-  formatValue?: (value: unknown) => string;
-  listDisplay?: ListBeautifyDisplay;
-  loading?: boolean;
-  options?: SelectOption[];
-  title: string;
-  value: unknown;
-}>();
+const props = defineProps<ListBeautifyCellConfig>();
+const limit = computed(() => props.maxItems ?? 3);
 
 const mode = computed(() => resolveListBeautifyMode(props));
 const columnType = computed(
   () => props.columnType ?? getListBeautifyColumnType(props.field),
 );
 function text(value: unknown): string {
+  if (isListBeautifyEmptyValue(value)) return '-';
   if (props.formatValue) return props.formatValue(value);
-  if (value == null || value === '') return '-';
   const booleanLabel =
     columnType.value === 'boolean'
       ? getCrudBooleanDisplayText(
@@ -58,6 +45,7 @@ const items = computed(() => {
     .filter(
       (value) =>
         isListBeautifyScalar(value) &&
+        !isListBeautifyEmptyValue(text(value)) &&
         (columnType.value !== 'boolean' || typeof value === 'boolean'),
     )
     .map((value) => {
@@ -68,6 +56,7 @@ const items = computed(() => {
       return {
         key: JSON.stringify([typeof normalized, normalized]),
         label: text(value),
+        description: getEnumValueDescription(props.options ?? props.field?.options, value),
         initial: getListNameInitial(String(normalized)),
         preset: getListBeautifyPreset(
           props.title,
@@ -83,13 +72,14 @@ const items = computed(() => {
 </script>
 
 <template>
+  <span v-if="isListBeautifyEmptyValue(value)">-</span>
   <span
-    v-if="items.length"
+    v-else-if="items.length"
     class="list-beautify-items"
     :data-beautify-mode="mode"
   >
     <span
-      v-for="(item, index) in items.slice(0, 3)"
+      v-for="(item, index) in items.slice(0, limit)"
       :key="`${item.key}:${index}`"
       class="list-beautify"
       :class="{
@@ -97,6 +87,8 @@ const items = computed(() => {
         'list-beautify-tag': mode === 'tag',
         'list-beautify-filled': item.preset.filled,
       }"
+      :data-enum-description="item.description"
+      :tabindex="item.description ? 0 : undefined"
       :data-beautify-color="item.preset.colorIndex"
       :data-beautify-preset="item.preset.index"
       :data-beautify-tone="item.preset.tone"
@@ -121,7 +113,7 @@ const items = computed(() => {
         ><slot>{{ item.label }}</slot></span
       >
     </span>
-    <span v-if="items.length > 3" class="list-beautify-overflow" :aria-label="`另有${items.length - 3}项`">+{{ items.length - 3 }}</span>
+    <span v-if="items.length > limit" class="list-beautify-overflow" :aria-label="`另有${items.length - limit}项`">+{{ items.length - limit }}</span>
   </span>
   <slot v-else>{{
     Array.isArray(value) ? value.map(text).join(', ') || '-' : text(value)

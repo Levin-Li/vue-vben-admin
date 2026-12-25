@@ -1,3 +1,4 @@
+import { normalizeEnumOption } from './shared/enum-option-presentation';
 import { requestClient } from './runtime';
 import { encodeUrlParamValue } from './url-encoding';
 
@@ -26,6 +27,9 @@ export interface SelectOption {
   [key: string]: any;
   children?: SelectOption[];
   disabled?: boolean;
+  /** 枚举名称和完整说明分离，原始值保持不变。 */
+  enumDescription?: string;
+  enumFullLabel?: string;
   label: string;
   value: boolean | number | string;
 }
@@ -318,7 +322,7 @@ export async function fetchEnumOptions(enumName: string, moduleBase?: string) {
   const enumInfo =
     cachedEnumInfo || (await fetchSingleEnumInfo(enumName, moduleBase));
 
-  return normalizeOptions(enumInfo?.options || [], 'label', 'value');
+  return normalizeOptions(enumInfo?.options || [], 'label', 'value').map(normalizeEnumOption);
 }
 
 /**

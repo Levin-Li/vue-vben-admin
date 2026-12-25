@@ -51,6 +51,38 @@ export function inlineQueryVisibleCount(
   return all === widths.length ? all : fit(actions + disclosure);
 }
 
+/** 仅单行可容纳时按同倍率分配余量；基准来自自然宽度，禁止递归放大。 */
+export function singleRowQueryScale(
+  fields: { width: number; fixed?: boolean }[],
+  available: number,
+  actions: number,
+  gap = 10,
+) {
+  if (!fields.length || !Number.isFinite(available)) return 1;
+  const fixed = fields
+    .filter((field) => field.fixed)
+    .reduce((sum, field) => sum + field.width, 0);
+  const flexible = fields
+    .filter((field) => !field.fixed)
+    .reduce((sum, field) => sum + field.width, 0);
+  const remaining =
+    available - Math.max(0, actions) - gap * fields.length - fixed;
+  if (!flexible || remaining <= flexible) return 1;
+  return Math.min(1.5, remaining / flexible);
+}
+
+/** 自然排列的范围输入按完整两端值测量；未知类型按日期时间保守预留。 */
+export function naturalQueryRangeWidth(
+  format: string | undefined,
+  measure: (text: string) => number,
+) {
+  const extra = measure(' 至 ') + 84;
+  const date = 2 * measure('2000-12-31') + extra;
+  if (format === 'date') return date;
+  if (format === 'time') return 2 * measure('23:59:59') + extra;
+  return Math.max(date * 2, 2 * measure('2000-12-31 23:59:59') + extra);
+}
+
 /** 标准 CRUD 默认保留列表状态，尊重路由显式关闭。 */
 export function defaultCrudKeepAlive(value: unknown) {
   return value !== false;

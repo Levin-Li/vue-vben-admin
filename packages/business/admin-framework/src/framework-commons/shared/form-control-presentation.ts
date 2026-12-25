@@ -1,4 +1,5 @@
 import type { App } from 'vue';
+import { installEnumSelectMetadata } from './enum-option-presentation';
 import { AutoComplete, Cascader, Select, TreeSelect } from 'ant-design-vue';
 import {
   filterCrudLocalCascaderOption,
@@ -18,6 +19,7 @@ export function installChoiceDefaults() {
     }
   };
   for (const component of [Select, AutoComplete]) {
+    installEnumSelectMetadata(component);
     defaults(component, {
       showSearch: true,
       filterOption: filterCrudLocalSelectOption,
@@ -93,10 +95,22 @@ export function observeFormControlPresentation() {
     '.ant-select-dropdown, .ant-select-tree-dropdown, .ant-cascader-dropdown';
   const show = (target: HTMLElement | null) => {
     hide();
-    const element = target?.closest<HTMLElement>(labels);
-    if (!element || element.scrollWidth <= element.clientWidth + 1) return;
-    if (tooltip.textContent !== element.textContent)
-      tooltip.textContent = element.textContent;
+    const element = target?.closest<HTMLElement>(`${labels}, [data-enum-description], .ant-select-selection-item`) ||
+      target?.closest<HTMLInputElement>('input')?.closest<HTMLElement>('[data-levin-enum-selected]');
+    if (!element) return;
+    let description = element.closest<HTMLElement>('[data-enum-description]')?.dataset.enumDescription;
+    const selected = element.closest<HTMLElement>('[data-levin-enum-selected]')?.dataset.levinEnumSelected;
+    if (!description && selected) {
+      try {
+        const items: { label: string; description: string }[] = JSON.parse(selected);
+        const text = element.querySelector('.ant-select-selection-item-content')?.textContent || element.textContent;
+        description = items.filter(item => element.matches('[data-levin-enum-selected]') || item.label === text?.trim())
+          .map(item => `${item.label}：${item.description}`).join('\n');
+      } catch { /* 元数据无效时保留原有溢出提示。 */ }
+    }
+    if (!description && element.scrollWidth <= element.clientWidth + 1) return;
+    const text = description || element.textContent;
+    if (tooltip.textContent !== text) tooltip.textContent = text;
     tooltip.hidden = false;
     const rect = element.getBoundingClientRect();
     const zoom =
@@ -167,7 +181,22 @@ export function observeFormControlPresentation() {
       );
       const zoom =
         Number.parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
-      width = Math.min(width, 50 * root, window.innerWidth / zoom - root);
+      const expandedInputs = [
+        ...document.querySelectorAll<HTMLInputElement>('input[aria-expanded="true"]'),
+      ];
+      // 通过受控节点归属匹配，避免同时打开的其他选择器影响面板宽度。
+      const input = expandedInputs.find(node =>
+        (node.getAttribute('aria-controls') || '').split(/\s+/).some(id => {
+          const controlled = id && document.getElementById(id);
+          return controlled && popup.contains(controlled);
+        }),
+      ) ?? (expandedInputs.length === 1 ? expandedInputs[0] : undefined);
+      const trigger = input?.closest<HTMLElement>('.ant-select, .ant-cascader');
+      // 触发框是最小宽度基准；显示像素按根 zoom 还原，最终以视口为边界。
+      const triggerWidth = trigger ? trigger.getBoundingClientRect().width / zoom : 0;
+      const maximumWidth = Math.max(0, Math.min(Math.max(50 * root, triggerWidth), window.innerWidth / zoom - root));
+      const minimumWidth = Math.min(Math.max(2 * root, triggerWidth), maximumWidth);
+      width = Math.min(Math.max(width, minimumWidth), maximumWidth);
       const setStyle = (
         key: 'width' | 'minWidth' | 'maxWidth' | 'position' | 'left' | 'top',
         value: string,
@@ -175,20 +204,9 @@ export function observeFormControlPresentation() {
         if (popup.style[key] !== value) popup.style[key] = value;
       };
       setStyle('width', `${width}px`);
-      setStyle('minWidth', '2rem');
-      setStyle('maxWidth', 'min(50rem, calc(100vw - 1rem))');
+      setStyle('minWidth', `${minimumWidth}px`);
+      setStyle('maxWidth', `${maximumWidth}px`);
       // rc-align 在根 CSS zoom 下使用的定位坐标可能被再次放大；以触发框的实际边界定位。
-      const listId = popup.querySelector('[role="listbox"]')?.id;
-      const input = [
-        ...document.querySelectorAll<HTMLInputElement>(
-          'input[aria-expanded="true"]',
-        ),
-      ].find((node) =>
-        listId
-          ? node.getAttribute('aria-controls') === listId
-          : node.closest('.ant-tree-select, .ant-cascader'),
-      );
-      const trigger = input?.closest<HTMLElement>('.ant-select, .ant-cascader');
       if (trigger) {
         const bounds = trigger.getBoundingClientRect();
         const margin = (root * zoom) / 2;

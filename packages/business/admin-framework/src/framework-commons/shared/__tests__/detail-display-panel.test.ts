@@ -10,6 +10,8 @@ import {
 } from '../crud-group-display';
 import { buildDetailDisplayEntries } from '../detail-display';
 import DetailDisplayPanel from '../detail-display-panel.vue';
+import ListBeautifyCell from '../list-beautify-cell.vue';
+import { resolveDetailListBeautifyConfig } from '../detail-list-beautify';
 
 vi.mock('@vben/common-ui', () => ({
   JsonViewer: defineComponent({
@@ -29,6 +31,50 @@ vi.mock('@vben/common-ui', () => ({
 }));
 
 describe('公共详情展示', () => {
+  it('详情继承列表美化和标题哈希，列表关闭及列显式开启即时生效', async () => {
+    const field = { key: 'status', label: '合作状态', type: 'select' as const, options: [{ value: 'ok', label: '操作成功' }] };
+    const entries = buildDetailDisplayEntries({ status: 'ok' }, [{ ...field, label: '详情别名' }]);
+    const header = { title: '申请状态' };
+    const beautify = (entry: any) => resolveDetailListBeautifyConfig(entry, field, header);
+    const wrapper = mount(DetailDisplayPanel, { props: { entries, beautify } });
+    const list = mount(ListBeautifyCell, { props: { title: header.title, field, value: 'ok' } });
+    expect(wrapper.text()).toContain('详情别名');
+    expect(wrapper.get('.list-beautify-label').text()).toBe('操作成功');
+    expect(wrapper.get('[data-beautify-preset]').attributes('data-beautify-preset')).toBe(list.get('[data-beautify-preset]').attributes('data-beautify-preset'));
+    await wrapper.setProps({ beautify: entry => resolveDetailListBeautifyConfig(entry, field, header, 'off') });
+    expect(wrapper.find('.list-beautify').exists()).toBe(false);
+    await wrapper.setProps({ beautify: entry => resolveDetailListBeautifyConfig(entry, field, { ...header, beautifyDisplay: 'on' }, 'off') });
+    expect(wrapper.find('.list-beautify').exists()).toBe(true);
+    list.unmount(); wrapper.unmount();
+  });
+
+  it('详情名称首字与列表一致、多值完整显示且不裁剪为前三项', () => {
+    const name = { key: 'name', label: '客户名称' };
+    const choices = { key: 'types', label: '类别', multiple: true, type: 'select' as const, options: ['a','b','c','d'].map(value => ({ value, label: value })) };
+    const wrapper = mount(DetailDisplayPanel, { props: {
+      entries: buildDetailDisplayEntries({ name: '柠檬', types: ['a','b','c','d'] }, [name, choices]),
+      beautify: entry => resolveDetailListBeautifyConfig(entry),
+    } });
+    expect(wrapper.get('.list-beautify-initial').text()).toBe('柠');
+    expect(wrapper.findAll('.list-beautify-tag')).toHaveLength(4);
+    expect(wrapper.find('.list-beautify-overflow').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('详情空值不装饰，专用摘要和自定义格式化优先，零和否不被隐藏', () => {
+    const entries = buildDetailDisplayEntries({ empty: null, blank: '', zero: 0, valid: false }, [
+      { key: 'empty', label: '名称' }, { key: 'blank', label: '空名称' },
+      { key: 'zero', label: '零', beautifyDisplay: 'on' }, { key: 'valid', label: '是否有效', valueType: 'boolean' },
+    ]);
+    const wrapper = mount(DetailDisplayPanel, { props: { entries, beautify: entry => resolveDetailListBeautifyConfig(entry) } });
+    expect(wrapper.findAll('.list-beautify')).toHaveLength(2);
+    expect(wrapper.findAll('[data-test="detail-display-value"]').map(node => node.text())).toEqual(['-', '-', '0', '否']);
+    const custom = { key: 'custom', label: '名称', kind: 'scalar' as const, value: '自定义', field: { key: 'custom', label: '名称', detailFormatter: () => '自定义' } };
+    expect(resolveDetailListBeautifyConfig(custom)).toBeUndefined();
+    expect(resolveDetailListBeautifyConfig({ ...entries[0]!, summaryId: '123' })).toBeUndefined();
+    wrapper.unmount();
+  });
+
   it('多个摘要只对明确禁用的名称添加删除线', () => {
     const wrapper = mount(DetailDisplayPanel, { props: { entries: [{ key: 'users', label: '用户', kind: 'scalar', value: '甲, 乙, 未知', summaryId: '1, 2, 3', summaryParts: [{ id: '1', label: '甲', disabled: false }, { id: '2', label: '乙', disabled: true }, { id: '3', label: '未知', disabled: false }] }] } });
     const value = wrapper.get('[data-test="detail-display-value"]');

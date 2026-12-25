@@ -15,7 +15,8 @@
 
 /* 标准 CRUD 列表紧凑留白；工具栏高度仍随按钮和换行自适应。 */
 :where(.vben-crud-page) .vben-crud-list-section {
-  padding-top: 0.75rem;
+  --crud-list-top-gap: 0.75rem;
+  padding-top: var(--crud-list-top-gap);
 }
 
 :where(.vben-crud-page) .vben-crud-list-toolbar {

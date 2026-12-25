@@ -107,9 +107,10 @@ function openInvoiceFile(url?: string) {
   <div class="electronic-invoice-page">
     <!-- 开票申请使用标准 CRUD，特殊办理保留在记录操作中。 -->
     <CrudPage :config="pageConfig">
-      <template #search-field-partnerId="{ searchState }">
+      <template #search-field-partnerId="{ searchState, inline }">
         <IssuerPartnerPicker
           v-model="searchState.partnerId"
+          :inline="inline"
           :tenant-id="searchState.tenantId"
         />
       </template>

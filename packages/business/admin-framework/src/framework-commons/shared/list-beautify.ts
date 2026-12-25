@@ -1,3 +1,4 @@
+import type { SelectOption } from '../api';
 import type { CrudFieldConfig } from './types';
 
 import { isCrudBooleanField } from './crud-boolean-display';
@@ -20,6 +21,20 @@ export type ListBeautifyValue =
       /** 既有选项映射或格式化文案，仅用于状态语义，不参与哈希。 */
       label?: string;
     };
+
+/** 列表和详情共用同一渲染契约；详情可显示完整多值。 */
+export interface ListBeautifyCellConfig {
+  columnDisplay?: ColumnBeautifyDisplay;
+  columnType?: ListBeautifyColumnType;
+  field?: CrudFieldConfig;
+  formatValue?: (value: unknown) => string;
+  listDisplay?: ListBeautifyDisplay;
+  loading?: boolean;
+  maxItems?: number;
+  options?: SelectOption[];
+  title: string;
+  value: unknown;
+}
 
 export interface ListBeautifyPreset {
   booleanValue?: boolean;
@@ -126,13 +141,19 @@ export function resolveListBeautifyMode({
   return forced ? 'tag' : 'none';
 }
 
+/** 缺值和短横线占位符只作普通文本，不能生成装饰。0、false 保留。 */
+export function isListBeautifyEmptyValue(value: unknown): boolean {
+  return value == null ||
+    (typeof value === 'string' && ['', '-'].includes(value.trim()));
+}
+
 export function isListBeautifyScalar(
   value: unknown,
 ): value is boolean | number | string {
   return (
     typeof value === 'boolean' ||
     (typeof value === 'number' && Number.isFinite(value)) ||
-    (typeof value === 'string' && value.trim() !== '')
+    (typeof value === 'string' && !isListBeautifyEmptyValue(value))
   );
 }
 

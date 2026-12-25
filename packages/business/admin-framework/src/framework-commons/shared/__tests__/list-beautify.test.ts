@@ -344,6 +344,37 @@ describe('列表自动美化', () => {
     wrapper.unmount();
   });
 
+  it.each([null, undefined, '', '   ', '-'])('空值 %s 在格式化及插槽前显示普通短横线', async (value) => {
+    for (const props of [
+      { title: '生命周期', field: status },
+      { title: '客户名称' },
+      { title: '备注', columnDisplay: 'on' as const },
+      { title: '是否有效', columnType: 'boolean' as const },
+    ]) {
+      const wrapper = mount(Cell, {
+        props: { ...props, value, formatValue: () => '不应调用空值格式化' },
+        slots: { default: '<b>不应渲染空值插槽</b>' },
+      });
+      expect(wrapper.text()).toBe('-');
+      expect(wrapper.find('.list-beautify').exists()).toBe(false);
+      expect(wrapper.find('b').exists()).toBe(false);
+      wrapper.unmount();
+    }
+  });
+
+  it('格式化后的短横线不装饰，数字零及布尔否继续正常美化', async () => {
+    const wrapper = mount(Cell, {
+      props: { title: status.label, field: status, value: 'missing', formatValue: () => '-' },
+    });
+    expect(wrapper.text()).toBe('-');
+    expect(wrapper.find('.list-beautify').exists()).toBe(false);
+    await wrapper.setProps({ value: 0, formatValue: undefined });
+    expect(wrapper.get('.list-beautify-label').text()).toBe('0');
+    await wrapper.setProps({ value: false, columnType: 'boolean', field: { key: 'valid', label: '有效', valueType: 'boolean' } });
+    expect(wrapper.get('.list-beautify-label').text()).toBe('否');
+    wrapper.unmount();
+  });
+
   it('只读装饰保留链接插槽，关闭不包装，复杂值不强制装饰', async () => {
     const wrapper = mount(Cell, {
       props: { title: '名称', value: '公司', listDisplay: 'off' },
