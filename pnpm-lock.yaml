@@ -1365,7 +1365,7 @@ importers:
   packages/effects/common-ui:
     dependencies:
       '@vben-core/foundation':
-        specifier: workspace:~6.1.1
+        specifier: workspace:~6.1.4
         version: link:../../@core/foundation
       '@vben-core/ui':
         specifier: workspace:~6.1.2
@@ -1411,13 +1411,13 @@ importers:
   packages/effects/layouts:
     dependencies:
       '@vben-core/foundation':
-        specifier: workspace:~6.1.1
+        specifier: workspace:~6.1.4
         version: link:../../@core/foundation
       '@vben-core/ui':
         specifier: workspace:~6.1.2
         version: link:../../@core/ui
       '@vben/common-ui':
-        specifier: workspace:~6.1.3
+        specifier: workspace:~6.1.4
         version: link:../common-ui
       '@vben/runtime':
         specifier: workspace:~6.1.3

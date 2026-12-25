@@ -1,5 +1,7 @@
 # 后台前端模块发布说明
 
+[2026-12-25 列表美化及配套模块发布](releases/20261225-list-beautify.md)
+
 [2026-12-25 页面展示设置、AI配置及区域渐变配套发布](releases/20261225-page-display-agent.md)
 
 [2026-12-24 管理端与工作流配套发布](releases/20261224-admin-workflow.md)

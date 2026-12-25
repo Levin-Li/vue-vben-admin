@@ -1,6 +1,6 @@
 {
   "name": "@levin/admin-framework",
-  "version": "6.1.19",
+  "version": "6.1.20",
   "description": "Common admin application framework contracts for Levin frontend modules.",
   "license": "MIT",
   "type": "module",
@@ -190,7 +190,7 @@
     }
   },
   "peerDependencies": {
-    "@vben-core/foundation": "~6.1.1",
+    "@vben-core/foundation": "~6.1.4",
     "@vben-core/ui": "~6.1.2",
     "@vben/common-ui": "~6.1.2",
     "@vben/layouts": "~6.1.4",

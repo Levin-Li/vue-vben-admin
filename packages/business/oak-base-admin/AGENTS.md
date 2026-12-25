@@ -1,7 +1,5 @@
 # Published Package AGENTS.md
 
-[AI 决策入口](src/modules/com_levin_oak_base/help-content/permission-framework-ai-guide.md)和[权限框架使用手册](src/modules/com_levin_oak_base/help-content/permission-framework-manual.md)说明对象关系、资源与数据权限、角色及用户配置、转授失败和 AI 阅读方法。
-
 [服务插件配置和分步检查](docs/服务插件配置指南使用说明.md)
 
 [工作流草稿、节点通知与审批](docs/ai-agent-business.md#用对话设计流程和节点通知)

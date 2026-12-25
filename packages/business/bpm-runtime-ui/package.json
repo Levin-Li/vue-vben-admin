@@ -1,6 +1,6 @@
 {
   "name": "@levin/bpm-runtime-ui",
-  "version": "6.1.14",
+  "version": "6.1.15",
   "description": "Levin workflow runtime and approval UI package.",
   "license": "MIT",
   "type": "module",
