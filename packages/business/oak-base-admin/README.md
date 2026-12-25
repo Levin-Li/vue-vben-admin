@@ -1,5 +1,7 @@
 # @levin/oak-base-admin
 
+[AI 决策入口](src/modules/com_levin_oak_base/help-content/permission-framework-ai-guide.md)和[权限框架使用手册](src/modules/com_levin_oak_base/help-content/permission-framework-manual.md)说明对象关系、资源与数据权限、角色及用户配置、转授失败和 AI 阅读方法。
+
 [组织机构与成员管理使用指南](docs/组织机构与成员管理使用指南.md)
 
 所有子项目必须遵循 [模块开发规范](docs/MODULE-DEVELOPMENT-STANDARD.md) 和 [开发规范总索引](docs/00-开发规范总索引.md)，统一执行 Git、OpenSpec 和 AI Agent 工作流程。按[接入手册](docs/manual/downstream.md)配置根入口和检查工具。

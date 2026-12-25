@@ -9,7 +9,64 @@
       "type": "使用手册",
       "source": "docs/使用手册.md",
       "pages": [],
-      "sha256": "575f7b08fbeca7d03195482b78c355cab3a118a19d393a82d6ad9988c3568dc6"
+      "sha256": "8ffaa477e22889773784ae6480d030e12ac89870af22575dc22288eb8333d19d"
+    },
+    {
+      "id": "permission-framework-ai-guide",
+      "title": "权限框架 AI 使用指南 · 任务路由、配置配方与失败决策",
+      "module": "用户&权限",
+      "audience": "管理员",
+      "type": "使用指南",
+      "source": "docs/help/authorization/权限框架-AI使用指南.md",
+      "pages": [],
+      "sha256": "9698bb74ecda78469cae0979c2727ab585f132d4d32761919e7f8722ae9220bf"
+    },
+    {
+      "id": "permission-framework-manual",
+      "title": "权限框架使用手册 · 基础逻辑、角色菜单授权、用户数据权限与分配失败",
+      "module": "用户&权限",
+      "audience": "管理员",
+      "type": "使用手册",
+      "source": "docs/help/authorization/权限框架-使用手册.md",
+      "pages": [
+        {
+          "path": "/clob/V1/Role",
+          "view": "role"
+        },
+        {
+          "path": "/clob/V1/User",
+          "view": "user"
+        },
+        {
+          "path": "/clob/V1/OrgUser",
+          "view": "org-user"
+        },
+        {
+          "path": "/clob/V1/RbacPermissionItem",
+          "view": "rbac-permission-item"
+        }
+      ],
+      "sha256": "863d585a3dcb43002ad80c5a8de5a8975acea6592b16c01100aa339f7a87c6bd"
+    },
+    {
+      "id": "role-assignment-refresh",
+      "title": "用户角色分配与选项刷新",
+      "module": "用户&权限",
+      "audience": "管理员",
+      "type": "使用指南",
+      "source": "frontend/admin/packages/business/oak-base-admin/docs/role-assignment-refresh.md",
+      "pages": [],
+      "sha256": "6c7f3718b7c4f85eb931f8074e5e4bee2ca3d6a16788f01a05546b1d874ba187"
+    },
+    {
+      "id": "role-permission-preview",
+      "title": "角色权限变更预览与分配入口权限",
+      "module": "用户&权限",
+      "audience": "管理员",
+      "type": "使用指南",
+      "source": "frontend/admin/packages/business/oak-base-admin/docs/role-permission-preview.md",
+      "pages": [],
+      "sha256": "01c248b167dafbfb034ced3e874fee1e64eee161ae158ee99883b8a7fd5bd202"
     },
     {
       "id": "mail-ticket-guide",
@@ -1335,7 +1392,7 @@
         }
       ],
       "resource": "Menu",
-      "sha256": "7a724fde63d231681cf7522cbf9141ba96f127fcbc4c5706ba8d6674657dc247"
+      "sha256": "4f3deff4c4e5a7c6363f1c6adb492488e77bac68c276797c9b0ddc9073c0bc92"
     },
     {
       "id": "guide-menu-dev",
@@ -1751,7 +1808,7 @@
         }
       ],
       "resource": "OrgUser",
-      "sha256": "9803c6d268dc88be0b7180efdfe8d2cff6d488227d7b34215228bf14a163af69"
+      "sha256": "8be745e5a63910596364ee0c122f33eef3917b79022d8468b2e7fa4b8ca6c0a3"
     },
     {
       "id": "guide-org-user-dev",
@@ -1911,7 +1968,7 @@
         }
       ],
       "resource": "RbacPermissionItem",
-      "sha256": "a9dcad5245aa393cc8effa07b576b4d59fca0473f19f47f49324bb846541863b"
+      "sha256": "60753d198b0c3260f62a80a95ba25e0b35fe932a42dddb04ec817025b7002258"
     },
     {
       "id": "guide-rbac-permission-item-dev",
@@ -2007,7 +2064,7 @@
         }
       ],
       "resource": "Role",
-      "sha256": "14121d335228449311c3001fa3aec96d69753e054747a38c3f530a0d23a32af9"
+      "sha256": "06837269a79113b1b4872fe9bc2fe9f2916e20c918d1ee7680e8fa3281ab5f75"
     },
     {
       "id": "guide-role-dev",
@@ -2829,7 +2886,7 @@
         }
       ],
       "resource": "User",
-      "sha256": "a86db5b07fcc8606c9086261817d394fc9c3040eefd13336f1098d977d109e08"
+      "sha256": "cdbc44ba6b8b19ab65bb1127752caa53978441d9b85f14b105527454264062c8"
     },
     {
       "id": "guide-user-dev",
@@ -3136,7 +3193,7 @@
       "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/permission-preview-user.md",
       "pages": [],
       "resource": "PermissionPreview",
-      "sha256": "00c1a25b1278a9aa121f6d392fd6b659b31a307d47468bdb4ef85c1bdd0ffa61"
+      "sha256": "d447886e47e173b6701b42d191589f77a5c22175c2ae51cc007037e9a88af23a"
     },
     {
       "id": "guide-permission-preview-dev",
@@ -3147,7 +3204,7 @@
       "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/permission-preview-dev.md",
       "pages": [],
       "resource": "PermissionPreview",
-      "sha256": "00ffcf1620016368d74110aab0d8b3f98e51dd91c056e34ea0e64cc93ebd47b5"
+      "sha256": "c645bd58f174efc6a62e65309c9b2e6267975574941d62e98def334aa90ba53c"
     },
     {
       "id": "guide-shared-demo-user",

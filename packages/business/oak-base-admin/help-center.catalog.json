@@ -8,6 +8,56 @@
     "source": "docs/使用手册.md"
   },
   {
+    "id": "permission-framework-ai-guide",
+    "title": "权限框架 AI 使用指南 · 任务路由、配置配方与失败决策",
+    "module": "用户&权限",
+    "audience": "管理员",
+    "type": "使用指南",
+    "source": "docs/help/authorization/权限框架-AI使用指南.md"
+  },
+  {
+    "id": "permission-framework-manual",
+    "title": "权限框架使用手册 · 基础逻辑、角色菜单授权、用户数据权限与分配失败",
+    "module": "用户&权限",
+    "audience": "管理员",
+    "type": "使用手册",
+    "source": "docs/help/authorization/权限框架-使用手册.md",
+    "pages": [
+      {
+        "path": "/clob/V1/Role",
+        "view": "role"
+      },
+      {
+        "path": "/clob/V1/User",
+        "view": "user"
+      },
+      {
+        "path": "/clob/V1/OrgUser",
+        "view": "org-user"
+      },
+      {
+        "path": "/clob/V1/RbacPermissionItem",
+        "view": "rbac-permission-item"
+      }
+    ]
+  },
+  {
+    "id": "role-assignment-refresh",
+    "title": "用户角色分配与选项刷新",
+    "module": "用户&权限",
+    "audience": "管理员",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/role-assignment-refresh.md"
+  },
+  {
+    "id": "role-permission-preview",
+    "title": "角色权限变更预览与分配入口权限",
+    "module": "用户&权限",
+    "audience": "管理员",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/role-permission-preview.md"
+  },
+  {
     "id": "mail-ticket-guide",
     "title": "邮件与工单操作手册",
     "module": "邮件与工单",
