@@ -64,6 +64,7 @@ export function antControlTheme(
       controlPaddingHorizontalSM: 8 * scale,
     },
     components: {
+      Form: { ...singleLine },
       // 紧凑输入框两侧有固定的最小垂直留白。按 14 字号配 20 行高，避免高于同排按钮。
       Input: { ...singleLine, ...(compact ? { lineHeight: 20 / 14 } : {}) },
       AutoComplete: { ...singleLine },

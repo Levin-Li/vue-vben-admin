@@ -103,6 +103,7 @@ it.each([true, false])(
     for (const root of [16, 18, 22, 32]) {
       const result = antControlTheme(root, 14, compact);
       for (const name of [
+        'Form',
         'Input',
         'AutoComplete',
         'InputNumber',

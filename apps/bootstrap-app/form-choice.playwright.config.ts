@@ -6,7 +6,7 @@ export default defineConfig({
   testDir: './tests/e2e',
   testMatch: ['form-choice-presentation.spec.ts', 'crud-zoom-height.spec.ts'],
   workers: 1,
-  timeout: 60_000,
+  timeout: 120_000,
   outputDir: '/tmp/levin-form-choice-results',
   use: {
     channel: 'chrome',

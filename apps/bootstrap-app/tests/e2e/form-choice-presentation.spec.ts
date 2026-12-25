@@ -191,6 +191,8 @@ test('新增编辑独立占位符，缩放后所有单行高度一致', async ({
         es.map((e) => e.getBoundingClientRect().height).filter((h) => h > 0),
       );
     expect(heights.every((h) => Math.abs(h - 2.25 * root) <= 2)).toBe(true);
+    const rows = await page.locator('.ant-modal:visible .ant-form-item-control-input').evaluateAll(es => es.map(e => e.getBoundingClientRect().height).filter(height => height > 0));
+    expect(rows.every(height => Math.abs(height - 2.25 * root) <= 2)).toBe(true);
   }
 });
 

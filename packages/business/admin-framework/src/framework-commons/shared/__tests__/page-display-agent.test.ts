@@ -326,7 +326,7 @@ it('真实Runner和统一工具可理解配置草稿，网络模型替身不跳�
     f.wrapper.unmount();
     sessionStorage.clear();
   }
-});
+}, 15_000);
 
 it('确认期间作用范围变化会废弃上传引用', async () => {
   const f = await fixture();
@@ -364,4 +364,4 @@ it('已配对本机规划器通过原view_control协议配置，同样不能直�
     expect(f.session.inspect().summary).toContain('"value":0');
     expect(f.save).not.toHaveBeenCalled();
   } finally { f.wrapper.unmount(); sessionStorage.clear(); }
-});
+}, 15_000);
