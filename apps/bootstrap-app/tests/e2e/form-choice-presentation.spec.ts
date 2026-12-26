@@ -195,7 +195,14 @@ test('表格横纵滚动条按方向显示，横向悬停 800ms 后出现', asyn
   await expect(table).toHaveClass(/crud-table-scroll-active-x/, { timeout: 2000 });
   await expect(table).not.toHaveClass(/crud-table-scroll-active-y/);
   await page.mouse.move(0, 0);
-  await expect(table).not.toHaveClass(/crud-table-scroll-active-x/);
+  await page.waitForTimeout(300);
+  await expect(table).toHaveClass(/crud-table-scroll-active-x/);
+  await body.hover();
+  await page.waitForTimeout(500);
+  await expect(table).toHaveClass(/crud-table-scroll-active-x/);
+  await page.mouse.move(0, 0);
+  await expect(table).toHaveClass(/crud-table-scroll-active-x/);
+  await expect(table).not.toHaveClass(/crud-table-scroll-active-x/, { timeout: 2000 });
 
   await body.evaluate((e) => {
     e.scrollLeft = Math.min(40, e.scrollWidth - e.clientWidth);

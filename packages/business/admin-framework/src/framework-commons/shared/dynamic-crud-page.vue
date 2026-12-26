@@ -812,10 +812,21 @@ function clearTableScrollActive() {
 
 function handleCrudTableMouseEnter() {
   if (tableHorizontalHoverTimer) clearTimeout(tableHorizontalHoverTimer);
-  tableHorizontalHoverVisible.value = false;
+  tableHorizontalHoverTimer = undefined;
+  if (tableHorizontalHoverVisible.value) return;
   tableHorizontalHoverTimer = setTimeout(() => {
     tableHorizontalHoverTimer = undefined;
     tableHorizontalHoverVisible.value = true;
+  }, TABLE_SCROLL_HOVER_DELAY);
+}
+
+function handleCrudTableMouseLeave() {
+  if (tableHorizontalHoverTimer) clearTimeout(tableHorizontalHoverTimer);
+  tableHorizontalHoverTimer = undefined;
+  if (!tableHorizontalHoverVisible.value) return;
+  tableHorizontalHoverTimer = setTimeout(() => {
+    tableHorizontalHoverTimer = undefined;
+    tableHorizontalHoverVisible.value = false;
   }, TABLE_SCROLL_HOVER_DELAY);
 }
 
@@ -11673,7 +11684,7 @@ watch(
           :inert="listLocked"
           :aria-busy="listPending"
           @mouseenter="handleCrudTableMouseEnter"
-          @mouseleave="clearTableHorizontalHover"
+          @mouseleave="handleCrudTableMouseLeave"
           @scroll.capture="handleCrudTableScrollActivity"
           @wheel.capture="handleCrudTableScrollActivity"
           @touchstart.capture="handleCrudTableScrollActivity"
