@@ -55,10 +55,11 @@ it('CRUD 未声明策略时默认保留，显式关闭仍有效', () => {
   expect(defaultCrudKeepAlive(false)).toBe(false);
 });
 
-it('单行余量按同比例分配且严格限制1.5倍，固定宽度与按钮不参与扩张', () => {
+it('单行余量按同比例分配且严格限制2倍，固定宽度与按钮不参与扩张', () => {
   const fields = [{ width: 100 }, { width: 200 }, { width: 100, fixed: true }];
-  expect(singleRowQueryScale(fields, 700, 100)).toBe(1.5);
-  expect(singleRowQueryScale(fields, 10000, 100)).toBe(1.5);
+  expect(singleRowQueryScale(fields, 800, 100)).toBeCloseTo(1.9);
+  expect(singleRowQueryScale(fields, 900, 100)).toBe(2);
+  expect(singleRowQueryScale(fields, 10000, 100)).toBe(2);
   expect(singleRowQueryScale(fields, 590, 100)).toBe(1.2);
   expect(singleRowQueryScale(fields, 500, 100)).toBe(1);
   expect(singleRowQueryScale(fields, 300, 100)).toBe(1);

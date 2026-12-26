@@ -71,7 +71,7 @@ export function singleRowQueryScale(
   const remaining =
     available - Math.max(0, actions) - gap * fields.length - fixed;
   if (!flexible || remaining <= flexible) return 1;
-  return Math.min(1.5, remaining / flexible);
+  return Math.min(2, remaining / flexible);
 }
 
 /** 自然排列的范围输入按完整两端值测量；未知类型按日期时间保守预留。 */
