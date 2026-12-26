@@ -87,3 +87,44 @@ export function naturalQueryRangeWidth(
 export function defaultCrudKeepAlive(value: unknown) {
   return value !== false;
 }
+
+export interface QueryRowRect {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+/**
+ * 可见的查询内容是否已经占用多个视觉行。
+ * 以中心点聚成一行的方式判断，避免不同控件高度或文字基线造成的细微 top 差被误判；
+ * 容差取可见矩形高度中位数的一半，正常单行的中心偏差远小于它。
+ */
+export function inlineQueryRectsSpanMultipleRows(
+  rects: readonly QueryRowRect[],
+) {
+  const visible = rects.filter((rect) => rect.bottom - rect.top > 1);
+  if (!visible.length) return false;
+  const heights = visible
+    .map((rect) => rect.bottom - rect.top)
+    .sort((a, b) => a - b);
+  const tolerance = Math.max(6, heights[Math.floor(heights.length / 2)]! * 0.5);
+  const centers = visible
+    .map((rect) => (rect.top + rect.bottom) / 2)
+    .sort((a, b) => a - b);
+  const anchor = centers[0]!;
+  return centers.some((center) => center - anchor > tolerance);
+}
+
+/** 可见的查询控件是否越过当前表头查询区域的左右边界。 */
+export function inlineQueryRectsOverflowHorizontally(
+  rects: readonly QueryRowRect[],
+  bounds: QueryRowRect,
+  tolerance = 1,
+) {
+  return rects.some(
+    (rect) =>
+      rect.left < bounds.left - tolerance ||
+      rect.right > bounds.right + tolerance,
+  );
+}

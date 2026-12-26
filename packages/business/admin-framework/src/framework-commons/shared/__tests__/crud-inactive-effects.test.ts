@@ -253,4 +253,140 @@ describe('cRUD 缓存页的前台副作用', () => {
     clearTimer.mockRestore();
     scheduleTimer.mockRestore();
   });
+
+  it('表头行内查询的内存回退标记只在当次打开生效，重新激活后清除', async () => {
+    const visible = ref(true);
+    const singlePage = ref(true);
+    const queryConfig = config({
+      fields: [
+        {
+          key: 'name',
+          label: '名称',
+          form: true,
+          table: true,
+          search: true,
+        },
+      ],
+    });
+    const Host = defineComponent({
+      setup: () => () =>
+        h(KeepAlive, null, {
+          default: () =>
+            visible.value ? h(CrudPage, { config: queryConfig }) : null,
+        }),
+    });
+    const host = shallowMount(Host, {
+      global: {
+        plugins: [createPinia()],
+        provide: { 'levin:single-page': singlePage },
+        config: {
+          errorHandler: (error) => {
+            throw error;
+          },
+        },
+        stubs: {
+          KeepAlive: false,
+          DynamicCrudPage: false,
+          Page: { template: '<div><slot /></div>' },
+          ATable: { inheritAttrs: false, template: '<div />' },
+        },
+      },
+    });
+    await flushPromises();
+    let vm = setupState(host.findComponent(CrudPage));
+    expect(vm.inlineQuery).toBe(true);
+    vm.fallbackInlineQueryToPanel();
+    await nextTick();
+    expect(vm.inlineQueryFallback).toBe(true);
+    expect(vm.inlineQuery).toBe(false);
+
+    visible.value = false;
+    await nextTick();
+    visible.value = true;
+    await flushPromises();
+    vm = setupState(host.findComponent(CrudPage));
+    expect(vm.inlineQueryFallback).toBe(false);
+    expect(vm.inlineQuery).toBe(true);
+    host.unmount();
+  });
+
+  it('表头行内查询实测出现第二行时立即回退并保持未展开', async () => {
+    const singlePage = ref(true);
+    const queryConfig = config({
+      fields: [
+        {
+          key: 'name',
+          label: '名称',
+          form: true,
+          table: true,
+          search: true,
+        },
+      ],
+    });
+    const host = shallowMount(CrudPage, {
+      props: { config: queryConfig },
+      global: {
+        plugins: [createPinia()],
+        provide: { 'levin:single-page': singlePage },
+        config: {
+          errorHandler: (error) => {
+            throw error;
+          },
+        },
+        stubs: {
+          DynamicCrudPage: false,
+          Page: { template: '<div><slot /></div>' },
+          ATable: { inheritAttrs: false, template: '<div />' },
+        },
+      },
+    });
+    await flushPromises();
+    const vm = setupState(host);
+    expect(vm.inlineQuery).toBe(true);
+    expect(vm.searchExpanded).toBe(false);
+    const panel = document.createElement('div');
+    vm.searchPanelRef = panel;
+    const box = (top: number, bottom: number, right: number) =>
+      ({
+        top,
+        bottom,
+        left: 0,
+        right,
+        width: right,
+        height: bottom - top,
+        x: 0,
+        y: top,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    const first = document.createElement('button');
+    const second = document.createElement('button');
+    const firstRect = vi
+      .spyOn(first, 'getBoundingClientRect')
+      .mockReturnValue(box(0, 36, 100));
+    const secondRect = vi
+      .spyOn(second, 'getBoundingClientRect')
+      .mockReturnValue(box(46, 82, 100));
+    const controls = vi
+      .spyOn(panel, 'querySelectorAll')
+      .mockReturnValue([first, second] as unknown as NodeListOf<HTMLElement>);
+    const walker = vi
+      .spyOn(document, 'createTreeWalker')
+      .mockReturnValue({ nextNode: () => false } as unknown as TreeWalker);
+    const bounds = vi
+      .spyOn(panel, 'getBoundingClientRect')
+      .mockReturnValue(box(0, 100, 300));
+    expect(vm.inlineQueryLayoutNeedsFallback()).toBe(true);
+    vm.scheduleInlineQueryFitCheck();
+    await nextTick();
+    await nextTick();
+    expect(vm.inlineQueryFallback).toBe(true);
+    expect(vm.inlineQuery).toBe(false);
+    expect(vm.searchExpanded).toBe(false);
+    firstRect.mockRestore();
+    secondRect.mockRestore();
+    controls.mockRestore();
+    walker.mockRestore();
+    bounds.mockRestore();
+    host.unmount();
+  });
 });

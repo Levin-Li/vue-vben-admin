@@ -5,7 +5,8 @@ import type { TaskAuthorization } from '../app/ai-agent/authorization';
 import { verifySavedPageDisplay } from './page-display-verification';
 import { applyCrudFieldForceUpdates } from './crud-submit-fields';
 import { isRequiredSubmitField, requiredSubmitModeError, requiredSubmitValueError, requiredSubmitHidden } from './crud-required-submit';
-import { queryPanelLayout, inlineQueryVisibleCount, singleRowQueryScale, naturalQueryRangeWidth, defaultCrudKeepAlive } from './crud-query-layout';
+import { queryPanelLayout, inlineQueryVisibleCount, singleRowQueryScale, naturalQueryRangeWidth, defaultCrudKeepAlive, inlineQueryRectsSpanMultipleRows, inlineQueryRectsOverflowHorizontally } from './crud-query-layout';
+import type { QueryRowRect } from './crud-query-layout';
 import { defineAdminAsyncComponent as defineAsyncComponent } from './async-component';
 import { readDisplayRem, runtimeDisplaySizes, saveDisplayRem } from './page-display-rem';
 import type { TableColumnsType, UploadFile } from 'ant-design-vue';
@@ -541,8 +542,11 @@ const { isDark } = usePreferences();
 const loadPageRoleOptions = createPageRoleOptionsLoader();
 // 缓存页离开前台后停止策略预取和辅助元数据加载，避免后台错误持续扰动当前页。
 const pageActive = ref(true);
+// 一次页面打开内表头行内查询实测多行后的回退标记；只在内存中，重新激活时重新检测。
+const inlineQueryFallback = ref(false);
 onActivated(() => {
   pageActive.value = true;
+  inlineQueryFallback.value = false;
   attachPageWindowListeners();
   if (listRefreshOnActivate) {
     listRefreshOnActivate = false;
@@ -571,7 +575,7 @@ const pageActions = inject('levin:page-actions',ref<HTMLElement>());
 const moveActions=computed(()=>standalonePage.value && !!pageActions.value && pageActive.value && !tableFullscreen.value);
 const queryDock=ref<HTMLElement>();
 const inlineQuery = computed(() =>
-  !searchExpanded.value && canQuery.value && mergeQuery(
+  !inlineQueryFallback.value && !searchExpanded.value && canQuery.value && mergeQuery(
     singlePage.value && (!props.embedded || !!props.listQueryCount),
     props.listQueryCount ?? Math.min(4, searchFieldItems.value.length),
   ),
@@ -3741,6 +3745,63 @@ function updateSearchPanelWidth() {
     if(toggle)queryDisclosureWidth.value=extra/(interfaceZoom()*designScale.value);
     if(Math.abs(queryActionWidth.value-width)>.5)queryActionWidth.value=Math.max(0,width);
   }
+  if (inlineQuery.value) scheduleInlineQueryFitCheck();
+}
+
+let inlineQueryLayoutCheckScheduled = false;
+
+function fallbackInlineQueryToPanel() {
+  inlineQueryFallback.value = true;
+}
+
+function scheduleInlineQueryFitCheck() {
+  if (!inlineQuery.value || inlineQueryLayoutCheckScheduled) return;
+  inlineQueryLayoutCheckScheduled = true;
+  void nextTick(() => {
+    inlineQueryLayoutCheckScheduled = false;
+    if (!inlineQuery.value || !inlineQueryLayoutNeedsFallback()) return;
+    fallbackInlineQueryToPanel();
+  });
+}
+
+/** 获取当前行内查询区域里真正可见的文字和控件矩形，排除收起后仍离屏参与测宽的字段。 */
+function collectInlineQueryVisibleRects(panel: HTMLElement) {
+  const textRects: QueryRowRect[] = [];
+  const controlRects: QueryRowRect[] = [];
+  const add = (target: QueryRowRect[], rect: DOMRect) => {
+    if (rect.width > 0.5 && rect.height > 0.5)
+      target.push({ top: rect.top, right: rect.right, bottom: rect.bottom, left: rect.left });
+  };
+  const hidden = (element: Element) => {
+    const style = getComputedStyle(element);
+    return style.display === 'none' || style.visibility === 'hidden';
+  };
+  const walker = document.createTreeWalker(panel, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode as Text;
+    if (!node.textContent?.trim()) continue;
+    const parent = node.parentElement;
+    if (!parent || hidden(parent)) continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    for (const rect of Array.from(range.getClientRects())) add(textRects, rect);
+  }
+  for (const element of panel.querySelectorAll<HTMLElement>(
+    'input, textarea, select, button, .ant-select-selector, .ant-picker, .ant-input-number, .ant-checkbox-wrapper, .ant-radio-wrapper, .ant-switch',
+  )) {
+    if (hidden(element)) continue;
+    add(controlRects, element.getBoundingClientRect());
+  }
+  return { textRects, controlRects };
+}
+
+function inlineQueryLayoutNeedsFallback() {
+  const panel = searchPanelRef.value;
+  if (!panel) return false;
+  const { textRects, controlRects } = collectInlineQueryVisibleRects(panel);
+  if (!textRects.length && !controlRects.length) return false;
+  if (inlineQueryRectsSpanMultipleRows([...textRects, ...controlRects])) return true;
+  return inlineQueryRectsOverflowHorizontally(controlRects, panel.getBoundingClientRect());
 }
 
 function getElementOuterHeight(element: Element | null) {
@@ -7227,7 +7288,7 @@ watch(
   { deep: true },
 );
 
-watch([inlineQuery,searchExpanded,showAdvancedSearchToggle],()=>{void nextTick(updateSearchPanelWidth)});
+watch([inlineQuery,searchExpanded,showAdvancedSearchToggle,searchFieldItems,actionFontSize],()=>{void nextTick(updateSearchPanelWidth)});
 watch(singleTextQueryAutoSearchEnabled, (enabled) => {
   if (!enabled) {
     clearSingleTextQueryAutoSearchTimer();
@@ -10789,6 +10850,7 @@ watch(
       <Teleport :to="queryDock || 'body'" :disabled="!inlineQuery || !queryDock">
       <div
         v-if="canQuery && slots['list-query']"
+        ref="searchPanelRef"
         class="vben-crud-search-section"
         :class="inlineQuery ? 'crud-inline-query' : 'vben-crud-section'"
       >

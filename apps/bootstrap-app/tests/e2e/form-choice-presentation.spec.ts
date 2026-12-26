@@ -285,3 +285,80 @@ test('动态占位符随值变化，查询和新增已展示宽度保持稳定',
   await expect(formInput).toHaveAttribute('placeholder', /动态提示变长/);
   expect((await formInput.boundingBox())!.width).toBe(formWidth);
 });
+
+test('表头查询实测多行后当次打开立即回退，重新打开重新检测', async ({
+  page,
+}) => {
+  const inlineUrl =
+    'http://127.0.0.1:5678/common-search?page=area&single=true';
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto(inlineUrl);
+  await expect(page.locator('.crud-inline-fields')).toBeVisible();
+  await page
+    .locator('[data-query-item="containsNameOrIdList"] input')
+    .fill('保留的查询值 001');
+  const storageBefore = await page.evaluate(() => Object.keys(localStorage));
+  const forcedWrapStyle = `
+    .crud-inline-fields { flex-wrap: wrap !important; align-items: flex-start !important; }
+    .crud-inline-fields > .ant-form-item:first-child { flex: 0 0 100% !important; width: 100% !important; max-width: 100% !important; }
+    .crud-inline-fields > .ant-form-item:first-child .ant-form-item-control { width: 100% !important; }
+    .crud-inline-fields > .ant-form-item { height: 80px !important; }
+    .crud-inline-fields > .ant-form-item .ant-form-item-control { padding-top: 20px; }
+  `;
+  await page.addStyleTag({ content: forcedWrapStyle });
+  await expect(page.locator('.crud-inline-fields')).toHaveCount(0);
+  await expect(page.locator('.crud-inline-query')).toHaveCount(0);
+  await expect(
+    page.locator('.vben-crud-page > .vben-crud-search-section'),
+  ).toBeVisible();
+  await expect(page.locator('.crud-query-toggle')).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
+  await expect(
+    page.locator('[data-query-item="containsNameOrIdList"]'),
+  ).toContainText('保留的查询值');
+  expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(
+    storageBefore,
+  );
+  await page.setViewportSize({ width: 2400, height: 1000 });
+  await page.waitForTimeout(500);
+  await expect(page.locator('.crud-inline-fields')).toHaveCount(0);
+
+  await page.addInitScript((styleText: string) => {
+    (window as any).__inlineQuerySeen = false;
+    const install = () => {
+      const style = document.createElement('style');
+      style.id = 'inline-query-force-wrap';
+      style.textContent = styleText;
+      (document.head || document.documentElement).appendChild(style);
+      new MutationObserver(() => {
+        if (document.querySelector('.crud-inline-fields'))
+          (window as any).__inlineQuerySeen = true;
+      }).observe(document.documentElement, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ['class'],
+      });
+    };
+    if (document.documentElement) install();
+    else document.addEventListener('DOMContentLoaded', install);
+  }, forcedWrapStyle);
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.reload();
+  await expect
+    .poll(() => page.evaluate(() => (window as any).__inlineQuerySeen))
+    .toBe(true);
+  await expect(page.locator('.crud-inline-fields')).toHaveCount(0);
+  await expect(
+    page.locator('.vben-crud-page > .vben-crud-search-section'),
+  ).toBeVisible();
+  await expect(page.locator('.crud-query-toggle')).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
+  expect(errors).toEqual([]);
+});

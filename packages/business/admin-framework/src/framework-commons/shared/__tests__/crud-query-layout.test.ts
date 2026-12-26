@@ -5,6 +5,8 @@ import {
   naturalQueryRangeWidth,
   inlineQueryVisibleCount,
   defaultCrudKeepAlive,
+  inlineQueryRectsSpanMultipleRows,
+  inlineQueryRectsOverflowHorizontally,
 } from '../crud-query-layout';
 
 it('面板按格数预留按钮，范围占两格，默认不自动增加条件行', () => {
@@ -52,4 +54,55 @@ it('自然范围按完整格式、分隔符及图标测宽，未知类型按日�
   expect(naturalQueryRangeWidth(undefined, measure)).toBe(datetime);
   expect(naturalQueryRangeWidth('unknown', measure)).toBe(datetime);
   expect(naturalQueryRangeWidth('time', measure)).toBeLessThan(date);
+});
+
+it('表头查询按中心点判断多行，不同高度和基线的同一行不算换行', () => {
+  const rect = (top: number, bottom: number, left = 0, right = 100) => ({
+    top,
+    bottom,
+    left,
+    right,
+  });
+  expect(inlineQueryRectsSpanMultipleRows([])).toBe(false);
+  expect(
+    inlineQueryRectsSpanMultipleRows([
+      rect(10, 46),
+      rect(12, 42),
+      rect(11, 45),
+    ]),
+  ).toBe(false);
+  expect(
+    inlineQueryRectsSpanMultipleRows([rect(10, 46), rect(56, 92)]),
+  ).toBe(true);
+  // 自定义按钮组内部的第二行：即使外层字段仍占一个盒子，也要回退。
+  expect(
+    inlineQueryRectsSpanMultipleRows([
+      rect(10, 30, 0, 60),
+      rect(34, 54, 0, 60),
+      rect(12, 42, 70, 120),
+    ]),
+  ).toBe(true);
+});
+
+it('表头查询可见控件越过容器左右边界时判定越界', () => {
+  const bounds = { top: 0, bottom: 40, left: 0, right: 300 };
+  expect(
+    inlineQueryRectsOverflowHorizontally(
+      [{ top: 0, bottom: 36, left: 0, right: 300 }],
+      bounds,
+    ),
+  ).toBe(false);
+  expect(
+    inlineQueryRectsOverflowHorizontally(
+      [{ top: 0, bottom: 36, left: 0, right: 302 }],
+      bounds,
+    ),
+  ).toBe(true);
+  expect(
+    inlineQueryRectsOverflowHorizontally(
+      [{ top: 0, bottom: 36, left: -2, right: 100 }],
+      bounds,
+    ),
+  ).toBe(true);
+  expect(inlineQueryRectsOverflowHorizontally([], bounds)).toBe(false);
 });
