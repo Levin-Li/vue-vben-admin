@@ -522,6 +522,7 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
             page.filterLayout?.label === 'PLACEHOLDER' ? (parameter.title || parameter.key) : parameter.type === 'DATE' ? '请选择日期' : '请选择日期时间'
           "
           :aria-label="parameter.title || parameter.key"
+          :style="{ minWidth: `${reportParameterMinimumWidthRem(parameter.type)}rem` }"
           @change="
             (value) =>
               change(parameter.key, typeof value === 'string' ? value : '')

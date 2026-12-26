@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
 
 import ReportRuntimeView from '../report-runtime-view.vue';
+import { reportParameterMinimumWidthRem } from '../report-parameter-width';
 
 const excel = vi.hoisted(() => ({ build: vi.fn((_options: unknown) => new Uint8Array([1])), download: vi.fn() }));
 vi.mock('@levin/admin-framework/framework-commons/shared/crud-file-export', () => ({
@@ -709,7 +710,15 @@ describe('报表运行页面', () => {
     expect(wrapper.text()).toContain(`two:${window}`);
     wrapper.unmount();
   });
-  it('日期范围和日期时间范围筛选使用不同的最小栅格宽度', async () => {
+  it('日期时间范围最小宽度为单值两倍并按类型预留栅格列', async () => {
+    expect(reportParameterMinimumWidthRem('DATE')).toBe(8.125);
+    expect(reportParameterMinimumWidthRem('DATETIME')).toBe(16.25);
+    expect(reportParameterMinimumWidthRem('DATE_RANGE')).toBe(
+      reportParameterMinimumWidthRem('DATE') * 2,
+    );
+    expect(reportParameterMinimumWidthRem('DATETIME_RANGE')).toBe(
+      reportParameterMinimumWidthRem('DATETIME') * 2,
+    );
     const rangePage = (type: 'DATE_RANGE' | 'DATETIME_RANGE'): ReportRuntimePage => ({
       ...page,
       parameters: [{ key: 'window', title: '时间范围', type, required: true, requiredForAll: true }],
