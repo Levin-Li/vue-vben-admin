@@ -146,6 +146,7 @@ export function observeFormControlPresentation() {
   };
   const update = () => {
     frame = 0;
+    if (described?.closest('.ant-select-open')) hide();
     const rootSize = getComputedStyle(document.documentElement).fontSize;
     if (rootSize !== lastRootSize) {
       widths = new WeakMap();

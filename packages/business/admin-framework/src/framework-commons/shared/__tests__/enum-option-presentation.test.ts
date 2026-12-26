@@ -89,7 +89,7 @@ it('全局单选和多选保存说明元数据，清空或异步选项更新不�
   multiple.unmount();
 });
 
-it('枚举说明提示只在文本被截断时显示，下拉展开时不重复提示已选值', () => {
+it('枚举说明提示只在文本被截断时显示，下拉展开时不重复提示已选值', async () => {
   document.body.innerHTML = '<div class="ant-select" data-levin-enum-selected=\'[{"label":"法人","description":"完整说明"}]\'><span class="ant-select-selection-item">法人</span><input></div><div data-enum-description="候选说明"><span class="ant-select-item-option-content">法人</span></div>';
   const stop = observeFormControlPresentation();
   try {
@@ -112,6 +112,8 @@ it('枚举说明提示只在文本被截断时显示，下拉展开时不重复�
     expect(tooltip.textContent).toBe('法人：完整说明');
 
     root.classList.add('ant-select-open');
+    document.querySelector('input')!.setAttribute('aria-expanded', 'true');
+    await vi.waitFor(() => expect(tooltip.hidden).toBe(true));
     selected.dispatchEvent(new Event('pointerover', { bubbles: true }));
     expect(tooltip.hidden).toBe(true);
     document.querySelector('input')!.dispatchEvent(new Event('focusin', { bubbles: true }));
