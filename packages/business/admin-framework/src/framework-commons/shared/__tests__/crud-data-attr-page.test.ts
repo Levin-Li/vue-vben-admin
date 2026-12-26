@@ -2260,7 +2260,8 @@ describe('标准 crud 的属性组策略', () => {
     const payload = mocks.put.mock.calls.at(-1)?.[1];
     expect(payload).toMatchObject({
       id: '1',
-      name: '',
+      // 文本输入默认把完全为空的值提交为 null，仍作为显式空值参与更新。
+      name: null,
       optimisticLock: 2,
       forceUpdateFields: ['name'],
     });
