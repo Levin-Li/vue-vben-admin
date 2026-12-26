@@ -20,10 +20,10 @@ describe('shared CRUD content spacing', () => {
 
   it('supports an embedded layout that fills the parent remaining height', () => {
     expect(source).toContain('embedded?: boolean;');
-    expect(source).toContain(':auto-content-height="!embedded"');
-    expect(source).toContain("embedded ? '!min-h-0 flex-1' : undefined");
+    expect(source).toContain(':auto-content-height="!embedded && !fitParent"');
     expect(source).toContain(
-      "'flex min-h-0 flex-1 flex-col'",
+      ":class=\"embedded ? '!min-h-0 flex-1' : fitParent ? 'h-full !min-h-0' : undefined\"",
     );
+    expect(source).toContain("'flex min-h-0 flex-1 flex-col'");
   });
 });

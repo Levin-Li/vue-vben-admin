@@ -35,8 +35,11 @@ export function remainingListHeight(main: HTMLElement, page: HTMLElement, zoom: 
   return Math.max(0, Math.floor((bottom - top) / zoom));
 }
 
-/** 统计卡片等在 CRUD 外部，行高变化时列表自身的 ResizeObserver 不一定会触发。 */
-export function observeListViewport(page: HTMLElement, update: (height?: number) => void, zoom: () => number) {
+/**
+ * 统计卡片、标题和查询区都在 CRUD 外部，尺寸变化时列表自身的
+ * ResizeObserver 不一定会触发。所有布局统一按同一个主内容区下沿测算。
+ */
+export function observeListViewport(page: HTMLElement, update: (height: number) => void, zoom: () => number) {
   const main = page.closest<HTMLElement>('main[data-vben-layout]');
   if (!main) return;
   const measure = () => update(remainingListHeight(main, page, zoom()));
@@ -46,17 +49,11 @@ export function observeListViewport(page: HTMLElement, update: (height?: number)
   const bind = () => {
     resize.disconnect();
     changes.disconnect();
-    const mode = main.dataset.vbenLayout;
-    const active = mode === 'header-sidebar-nav' || mode === 'mixed-nav';
     changes.observe(main, {
       attributes: true,
       attributeFilter: ['data-vben-layout'],
-      childList: active,
+      childList: true,
     });
-    if (!active) {
-      update();
-      return;
-    }
 
     resize.observe(main);
     // 只监听沿途容器的直接子节点和前置区域，避免表格数据变化触发整页监听。
@@ -65,7 +62,8 @@ export function observeListViewport(page: HTMLElement, update: (height?: number)
       const parent = node.parentElement;
       if (parent !== main) changes.observe(parent, { childList: true });
       for (let prev = node.previousElementSibling; prev; prev = prev.previousElementSibling) {
-        resize.observe(prev);
+        // 前置区域的边框盒尺寸才决定 CRUD 的起点；padding 变化也必须触发重算。
+        resize.observe(prev, { box: 'border-box' });
       }
       node = parent;
     }
