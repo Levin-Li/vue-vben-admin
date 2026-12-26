@@ -1,5 +1,7 @@
 # 后台前端模块发布说明
 
+[2026-12-26 选择项提示仅在截断且列表收起时显示发布](releases/20261226-choice-tooltip-overflow.md)
+
 [2026-12-26 组织用户选择器弹层宽度修复发布](releases/20261226-user-org-selector-width.md)
 
 [2026-12-26 组织用户选择器搜索弹层闪烁修复发布](releases/20261226-user-org-selector-flicker.md)
