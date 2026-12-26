@@ -113,5 +113,11 @@ describe('locale fallback resolution', () => {
     expect(messages['en-US']?.preferences?.theme.headingFontSizeScale).toBe(
       'Heading Font Scale',
     );
+    expect(messages['zh-CN']?.preferences?.theme.pageHeadingFontSize).toBe(
+      '页面标题字号',
+    );
+    expect(messages['en-US']?.preferences?.theme.pageHeadingFontSize).toBe(
+      'Page Heading Font Size',
+    );
   });
 });

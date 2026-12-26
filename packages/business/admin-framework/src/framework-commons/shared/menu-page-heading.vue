@@ -190,7 +190,7 @@ async function save() {
   gap: 0.625rem;
 }
 h1 {
-  font-size: 1.5rem;
+  font-size: var(--font-size-page-heading, 1.5rem);
   line-height: 1.5;
   font-weight: 650;
   margin: 0;

@@ -457,6 +457,8 @@ interface ThemePreferences {
   fontFamily: string;
   /** 标题字号相对基础字号的倍率 */
   headingFontSizeScale: number;
+  /** 页面主标题的字号（设计单位 px，按 16px 基准换算 rem） */
+  pageHeadingFontSize: number;
   /** 左侧菜单字号相对基础字号的倍率 */
   sidebarMenuFontSizeScale: number;
   /** 顶部导航字号相对基础字号的倍率 */

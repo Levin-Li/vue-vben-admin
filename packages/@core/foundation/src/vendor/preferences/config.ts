@@ -230,6 +230,7 @@ const defaultPreferences: Preferences = {
     antBodyMin: ANT_BODY_MIN,
     fontFamily: '',
     headingFontSizeScale: 1.125,
+    pageHeadingFontSize: 24,
     sidebarMenuFontSizeScale: 0.875,
     headerMenuFontSizeScale: 0.875,
     tabbarFontSizeScale: 0.875,

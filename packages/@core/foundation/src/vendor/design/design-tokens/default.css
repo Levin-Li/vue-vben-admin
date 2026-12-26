@@ -94,6 +94,7 @@
   /* 基本文字大小 */
   --font-size-base: 16px;
   --font-size-heading: calc(1rem * 1.125);
+  --font-size-page-heading: 1.5rem;
   --font-size-sidebar-menu: calc(1rem * 0.875);
   --font-size-header-menu: calc(1rem * 0.875);
   --font-size-tabbar: calc(1rem * 0.875);

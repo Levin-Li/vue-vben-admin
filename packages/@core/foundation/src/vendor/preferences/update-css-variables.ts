@@ -153,6 +153,7 @@ function updateCSSVariables(preferences: Preferences) {
   if (Reflect.has(theme, 'fontSize')) {
     const fontSize = theme.fontSize;
     const headingFontSizeScale = theme.headingFontSizeScale ?? 1.125;
+    const pageHeadingFontSize = theme.pageHeadingFontSize ?? 24;
     const sidebarMenuFontSizeScale = theme.sidebarMenuFontSizeScale ?? 0.875;
     const headerMenuFontSizeScale = theme.headerMenuFontSizeScale ?? 0.875;
     const tabbarFontSizeScale = theme.tabbarFontSizeScale ?? 0.875;
@@ -174,6 +175,10 @@ function updateCSSVariables(preferences: Preferences) {
     document.documentElement.style.setProperty(
       '--font-size-heading',
       `calc(1rem * ${headingFontSizeScale})`,
+    );
+    document.documentElement.style.setProperty(
+      '--font-size-page-heading',
+      toDesignRem(pageHeadingFontSize),
     );
     document.documentElement.style.setProperty(
       '--font-size-sidebar-menu',

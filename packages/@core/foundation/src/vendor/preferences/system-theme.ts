@@ -77,6 +77,7 @@ const SIZE_KEYS = [
   'remMaxPx',
   'antBodyMin',
   'headingFontSizeScale',
+  'pageHeadingFontSize',
   'sidebarMenuFontSizeScale',
   'headerMenuFontSizeScale',
   'tabbarFontSizeScale',

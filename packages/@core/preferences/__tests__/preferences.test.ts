@@ -163,6 +163,7 @@ describe('preferences', () => {
     const preferences = structuredClone(defaultPreferences);
     preferences.theme.fontSize = 18;
     preferences.theme.headingFontSizeScale = 1.25;
+    preferences.theme.pageHeadingFontSize = 30;
     preferences.theme.sidebarMenuFontSizeScale = 0.8;
     preferences.theme.headerMenuFontSizeScale = 1.1;
     preferences.theme.tabbarFontSizeScale = 1.2;
@@ -175,6 +176,9 @@ describe('preferences', () => {
     expect(style.getPropertyValue('--font-size-base')).toBe('18px');
     expect(style.getPropertyValue('--font-size-heading')).toBe(
       'calc(1rem * 1.25)',
+    );
+    expect(style.getPropertyValue('--font-size-page-heading')).toBe(
+      '1.875rem',
     );
     expect(style.getPropertyValue('--font-size-sidebar-menu')).toBe(
       'calc(1rem * 0.8)',

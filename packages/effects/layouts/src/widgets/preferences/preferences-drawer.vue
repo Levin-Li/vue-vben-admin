@@ -147,6 +147,10 @@ const themeRemGrowthPercent = defineModel<number>('themeRemGrowthPercent', {
 });
 const themeRemMaxPx = defineModel<number>('themeRemMaxPx', { default: 0 });
 const themeFontSize = defineModel<number>('themeFontSize', { default: 16 });
+const themePageHeadingFontSize = defineModel<number>(
+  'themePageHeadingFontSize',
+  { default: 24 },
+);
 const themeFontFamily = defineModel<string>('themeFontFamily');
 const themeHeadingFontSizeScale = defineModel<number>(
   'themeHeadingFontSizeScale',
@@ -770,6 +774,13 @@ function openColorSettings(
                 :min="ANT_BODY_MIN"
                 :max="ANT_BODY_MIN_MAX"
                 :tip="$t('preferences.theme.antBodyMinTip')"
+              />
+              <FontSize
+                v-model="themePageHeadingFontSize"
+                :label="$t('preferences.theme.pageHeadingFontSize')"
+                :min="16"
+                :max="48"
+                :tip="$t('preferences.theme.pageHeadingFontSizeTip')"
               />
             </div>
             <RemGrowth

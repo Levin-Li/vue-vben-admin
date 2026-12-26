@@ -167,6 +167,8 @@
     "fontSizeTip": "基础字号会同时影响文字和布局尺寸。近似值为自适应后的根字号，不含整页缩放。",
     "fontSizeScale": "字号倍率",
     "headingFontSizeScale": "标题字号倍率",
+    "pageHeadingFontSize": "页面标题字号",
+    "pageHeadingFontSizeTip": "控制页面主标题的字号；输入单位为 rem，按 16px 设计基准换算。",
     "sidebarMenuFontSizeScale": "左侧菜单字号倍率",
     "headerMenuFontSizeScale": "顶部栏字号倍率",
     "tabbarFontSizeScale": "标签栏字号倍率",

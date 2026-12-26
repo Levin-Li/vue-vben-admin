@@ -38,7 +38,7 @@ describe('系统主题配置', () => {
     const read = () => manager.getPreferences();
     const sizes = {
       fontSize: 17, remGrowthPercent: 60, remMaxPx: 24, antBodyMin: 14,
-      headingFontSizeScale: 1.3, sidebarMenuFontSizeScale: 1.05,
+      headingFontSizeScale: 1.3, pageHeadingFontSize: 28, sidebarMenuFontSizeScale: 1.05,
       headerMenuFontSizeScale: 0.95, tabbarFontSizeScale: 1.1,
       breadcrumbFontSizeScale: 0.9, footerFontSizeScale: 0.8,
     };

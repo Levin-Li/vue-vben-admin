@@ -167,6 +167,8 @@
     "fontSizeTip": "The base size affects text and layout. The pixel estimate reflects the adaptive root size before page scaling.",
     "fontSizeScale": "Font Scales",
     "headingFontSizeScale": "Heading Font Scale",
+    "pageHeadingFontSize": "Page Heading Font Size",
+    "pageHeadingFontSizeTip": "Controls the page main heading size. Enter rem values, converted from the 16px design base.",
     "sidebarMenuFontSizeScale": "Sidebar Menu Font Scale",
     "headerMenuFontSizeScale": "Top Bar Font Scale",
     "tabbarFontSizeScale": "Tab Bar Font Scale",
