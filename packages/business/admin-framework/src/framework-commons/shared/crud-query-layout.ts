@@ -80,10 +80,19 @@ export function naturalQueryRangeWidth(
   measure: (text: string) => number,
 ) {
   const extra = measure(' 至 ') + 84;
-  const date = 2 * measure('2000-12-31') + extra;
-  if (format === 'date') return date;
+  if (format === 'date') return 2 * measure('2000-12-31') + extra;
   if (format === 'time') return 2 * measure('23:59:59') + extra;
-  return Math.max(date * 2, 2 * measure('2000-12-31 23:59:59') + extra);
+  return 2 * measure('2000-12-31 23:59:59') + extra;
+}
+
+/** 单值日期/日期时间/时间控件的最小宽度，范围取同一基数的两倍。 */
+export function naturalQuerySingleWidth(
+  format: string | undefined,
+  measure: (text: string) => number,
+) {
+  if (format === 'date') return Math.ceil((2 * measure('2000-12-31') + measure(' 至 ') + 84) / 2);
+  if (format === 'time') return Math.ceil((2 * measure('23:59:59') + measure(' 至 ') + 84) / 2);
+  return Math.ceil((2 * measure('2000-12-31 23:59:59') + measure(' 至 ') + 84) / 2);
 }
 
 /** 标准 CRUD 默认保留列表状态，尊重路由显式关闭。 */

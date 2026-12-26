@@ -172,6 +172,14 @@ export function mountFormChoice(pinia: Pinia, router: Router) {
       rangeEndPlaceholder: '选择截止日期',
     });
   }
+  if (params.has('datetime')) {
+    config.fields.push({
+      key: 'occurredAt',
+      label: '发生时间',
+      type: 'datetime',
+      table: true,
+    });
+  }
   if (params.has('textarea')) {
     config.fields.push({ key: 'notes', label: '备注', type: 'textarea' });
   }

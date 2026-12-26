@@ -4,6 +4,7 @@ import {
   queryPanelLayout,
   singleRowQueryScale,
   naturalQueryRangeWidth,
+  naturalQuerySingleWidth,
   inlineQueryVisibleCount,
   defaultCrudKeepAlive,
   inlineQueryRectsSpanMultipleRows,
@@ -67,16 +68,19 @@ it('单行余量按同比例分配且严格限制2倍，固定宽度与按钮不
   expect(singleRowQueryScale([], 1000, 100)).toBe(1);
 });
 
-it('自然范围按完整格式、分隔符及图标测宽，未知类型按日期时间且至少两倍日期', () => {
+it('自然范围按完整格式、分隔符及图标测宽，日期时间不再被日期宽度两倍下限撑宽', () => {
   const measure = (text: string) => text.length * 8;
   const date = naturalQueryRangeWidth('date', measure);
   const datetime = naturalQueryRangeWidth('datetime', measure);
   expect(date).toBeGreaterThan(measure('2000-12-31 至 2000-12-31'));
-  expect(datetime).toBeGreaterThanOrEqual(date * 2);
   expect(datetime).toBeGreaterThan(measure('2000-12-31 23:59:59 至 2000-12-31 23:59:59'));
+  expect(datetime).toBeLessThan(date * 2);
   expect(naturalQueryRangeWidth(undefined, measure)).toBe(datetime);
   expect(naturalQueryRangeWidth('unknown', measure)).toBe(datetime);
   expect(naturalQueryRangeWidth('time', measure)).toBeLessThan(date);
+  expect(naturalQuerySingleWidth('date', measure)).toBe(date / 2);
+  expect(naturalQuerySingleWidth('datetime', measure)).toBe(datetime / 2);
+  expect(naturalQuerySingleWidth('time', measure)).toBe(naturalQueryRangeWidth('time', measure) / 2);
 });
 
 it('表头查询按中心点判断多行，不同高度和基线的同一行不算换行', () => {

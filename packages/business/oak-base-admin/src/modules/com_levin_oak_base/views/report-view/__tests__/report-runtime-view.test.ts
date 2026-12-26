@@ -712,7 +712,7 @@ describe('报表运行页面', () => {
   });
   it('日期时间范围最小宽度为单值两倍并按类型预留栅格列', async () => {
     expect(reportParameterMinimumWidthRem('DATE')).toBe(8.125);
-    expect(reportParameterMinimumWidthRem('DATETIME')).toBe(16.25);
+    expect(reportParameterMinimumWidthRem('DATETIME')).toBe(12.125);
     expect(reportParameterMinimumWidthRem('DATE_RANGE')).toBe(
       reportParameterMinimumWidthRem('DATE') * 2,
     );
@@ -737,7 +737,7 @@ describe('报表运行页面', () => {
     expect(wrapper.get('.report-parameters label').classes()).toContain('is-range');
     await wrapper.setProps({ page: rangePage('DATETIME_RANGE') });
     expect(wrapper.get('.report-parameters').attributes('style')).toContain(
-      '--report-parameter-min-width: 32.5rem',
+      '--report-parameter-min-width: 24.25rem',
     );
     wrapper.unmount();
   });

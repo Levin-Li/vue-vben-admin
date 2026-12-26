@@ -5,7 +5,7 @@ import type { TaskAuthorization } from '../app/ai-agent/authorization';
 import { verifySavedPageDisplay } from './page-display-verification';
 import { applyCrudFieldForceUpdates } from './crud-submit-fields';
 import { isRequiredSubmitField, requiredSubmitModeError, requiredSubmitValueError, requiredSubmitHidden } from './crud-required-submit';
-import { queryPanelLayout, inlineQueryVisibleCount, singleRowQueryScale, naturalQueryRangeWidth, defaultCrudKeepAlive, inlineQueryRectsSpanMultipleRows, inlineQueryRectsOverflowHorizontally } from './crud-query-layout';
+import { queryPanelLayout, inlineQueryVisibleCount, singleRowQueryScale, naturalQueryRangeWidth, naturalQuerySingleWidth, defaultCrudKeepAlive, inlineQueryRectsSpanMultipleRows, inlineQueryRectsOverflowHorizontally } from './crud-query-layout';
 import type { QueryRowRect } from './crud-query-layout';
 import { isCrudSingleLineTextInputField, isCrudTextValueField, resolveCrudTextInputSetting, trimCrudSingleLineInputValue } from './crud-input-normalization';
 import { crudQueryFieldHoverTitle } from './crud-query-field-hint';
@@ -3633,10 +3633,21 @@ function stableSearchWidth(item: SearchFieldItem) {
     const text = item.kind === 'field' ? getPlaceholder(item.field, 'query') || searchFieldName(item) : getRangePlaceholders(item).join(' 至 ');
     return measureQueryText(text) + (getSearchFieldLabel(item) ? measureQueryText(searchFieldName(item)) : 0) + 52;
   });
-  // 等宽网格保持原跨列策略，仅自然排列为完整起止日期时间预留宽度。
-  return naturalQuery.value && item.kind === 'range'
-    ? Math.max(base, naturalQueryRangeWidth(item.format, measureQueryText))
-    : base;
+  if (item.kind === 'range') {
+    return Math.max(base, naturalQueryRangeWidth(item.format, measureQueryText));
+  }
+  if (
+    item.kind === 'field' &&
+    (item.field.type === 'date' ||
+      item.field.type === 'datetime' ||
+      item.field.type === 'time')
+  ) {
+    return Math.max(
+      base,
+      naturalQuerySingleWidth(item.field.type, measureQueryText),
+    );
+  }
+  return base;
 }
 
 let queryTextCanvas: HTMLCanvasElement | undefined;
@@ -3714,8 +3725,20 @@ const formColumnCount = computed(() => {
     viewportHeight: viewportHeight.value / designScale.value,
     viewportWidth: availableWidth,
   });
-  const minimum = Math.max(1, ...visibleFormFields.value.map(field =>
-    stableControlWidth(editingRecord.value ? 'edit' : 'create', field.key, () => measureQueryText(getPlaceholder(field) || getFormFieldLabel(field)) + 52) / getFormFieldColumnSpan(field, normalColumns)));
+  const minimum = Math.max(1, ...visibleFormFields.value.map(field => {
+    const base = stableControlWidth(
+      editingRecord.value ? 'edit' : 'create',
+      field.key,
+      () => measureQueryText(getPlaceholder(field) || getFormFieldLabel(field)) + 52,
+    );
+    const dateMinimum =
+      field.type === 'date' ||
+      field.type === 'datetime' ||
+      field.type === 'time'
+        ? naturalQuerySingleWidth(field.type, measureQueryText)
+        : 0;
+    return Math.max(base, dateMinimum) / getFormFieldColumnSpan(field, normalColumns);
+  }));
   const fitting = Math.max(1, Math.floor((normalWidth + 16) / (minimum + 16)));
   return resolveWizardFormColumns(
     Math.min(normalColumns, fitting),

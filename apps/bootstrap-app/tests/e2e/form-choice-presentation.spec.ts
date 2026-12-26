@@ -583,3 +583,36 @@ test('页面展示设置提供文本输入策略开关', async ({ page }) => {
     page.locator('[aria-label="表单文本自动去首尾空格"]'),
   ).toBeVisible();
 });
+
+test('等宽查询和新增表单的日期时间控件保留完整值最小宽度', async ({
+  page,
+}) => {
+  await page.goto(`${url}&range&expanded`);
+  await expect(page.locator('.ant-table-row')).toHaveCount(1);
+  const toggle = page.locator('.crud-query-toggle');
+  if (await toggle.count()) await toggle.first().click();
+  const range = page.locator('[data-query-item="gteTime__lteTime"]');
+  await expect(range).toBeVisible();
+  expect(Number(await range.getAttribute('data-query-base-width'))).toBe(388);
+  expect((await range.boundingBox())!.width).toBeGreaterThanOrEqual(388);
+
+  await page.goto(`${url}&datetime`);
+  await expect(page.locator('.ant-table-row')).toHaveCount(1);
+  await page.getByRole('button', { name: '新增' }).click();
+  const modal = page.locator('.ant-modal:visible');
+  const datetime = modal.locator('[data-crud-form-field="occurredAt"]');
+  await expect(datetime).toBeVisible();
+  await page.waitForTimeout(500);
+  expect((await datetime.boundingBox())!.width).toBeGreaterThanOrEqual(194);
+  await expect(modal.getByPlaceholder('请输入发生时间')).toBeVisible();
+
+  await page.goto(`${url}&datetime`);
+  await expect(page.locator('.ant-table-row')).toHaveCount(1);
+  await page.getByRole('button', { name: '编辑' }).first().click();
+  const editDatetime = page
+    .locator('.ant-modal:visible')
+    .locator('[data-crud-form-field="occurredAt"]');
+  await expect(editDatetime).toBeVisible();
+  await page.waitForTimeout(500);
+  expect((await editDatetime.boundingBox())!.width).toBeGreaterThanOrEqual(194);
+});
