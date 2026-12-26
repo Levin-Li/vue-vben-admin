@@ -44,6 +44,7 @@ import ReportSurface from './report-surface.vue';
 import { formatReportNumber } from './report-number-format';
 import { createReportRuntime } from './report-runtime';
 import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
+import { reportParameterMinimumWidthRem, reportParametersMinimumWidthRem } from './report-parameter-width';
 
 const selectViewport = useSelectViewport();
 
@@ -97,6 +98,9 @@ const expandedFilters=ref(false);
 const {container:runtimeElement,remWidth}=useReportWidth();
 function bindRuntime(el:unknown){runtimeElement.value=el as HTMLElement}
 const filterCapacity=computed(()=>Math.max(1,Math.floor((remWidth.value||60)/16)));
+const reportParameterMinWidth = computed(
+  () => `${reportParametersMinimumWidthRem(props.page.parameters)}rem`,
+);
 watch([fitScreen,runtimeElement,remWidth,screenTarget],measureAvailable,{flush:'post'});
 watch(fitScreen,(fit,_,cleanup)=>{
   if(!fit)return;
@@ -445,8 +449,8 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
       <Button v-if="dirty" @click="discard">撤销修改</Button>
       <span v-if="dirty" role="status">筛选待应用，当前仍显示上次结果</span>
     </div>
-    <div v-if="page.parameters.length" :key="String(!!screenTarget)" class="report-parameters" :class="{ 'is-scroll': page.filterLayout?.flow === 'SCROLL' }">
-      <label v-for="(parameter,index) in page.parameters" v-show="expandedFilters || parameter.required || index<filterCapacity || page.filterLayout?.flow==='SCROLL' " :key="parameter.key" :class="{ 'is-horizontal': page.filterLayout?.direction === 'HORIZONTAL' && page.filterLayout?.label !== 'PLACEHOLDER' }">
+    <div v-if="page.parameters.length" :key="String(!!screenTarget)" class="report-parameters" :class="{ 'is-scroll': page.filterLayout?.flow === 'SCROLL' }" :style="{ '--report-parameter-min-width': reportParameterMinWidth }">
+      <label v-for="(parameter,index) in page.parameters" v-show="expandedFilters || parameter.required || index<filterCapacity || page.filterLayout?.flow==='SCROLL' " :key="parameter.key" :class="{ 'is-horizontal': page.filterLayout?.direction === 'HORIZONTAL' && page.filterLayout?.label !== 'PLACEHOLDER', 'is-range': parameter.type === 'DATE_RANGE' || parameter.type === 'DATETIME_RANGE' }">
         <span
           v-if="page.filterLayout?.label !== 'PLACEHOLDER' || parameter.type === 'TIME_GRAIN'"
           v-text="
@@ -502,6 +506,7 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
           :value="rangeValue(parameter.key)"
           :show-time="parameter.type === 'DATETIME_RANGE'"
           :value-format="parameter.type === 'DATE_RANGE' ? 'YYYY-MM-DD' : 'YYYY-MM-DDTHH:mm:ss'"
+          :style="{ minWidth: `${reportParameterMinimumWidthRem(parameter.type)}rem` }"
           :aria-label="parameter.title || parameter.key"
           :placeholder="page.filterLayout?.label === 'PLACEHOLDER' ? [`${parameter.title || parameter.key}开始`, `${parameter.title || parameter.key}结束`] : undefined"
           @change="(value) => setRange(parameter.key, value)"
@@ -615,6 +620,7 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
   background-position: center;
 }
 .report-parameters {
+  --report-parameter-min-width: 14rem;
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
@@ -627,6 +633,7 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
 }
 .report-parameters.is-scroll { flex-wrap: nowrap; overflow-x: auto; }
 .report-parameters.is-scroll > * { flex-shrink: 0; }
+.report-parameters.is-scroll label.is-range { min-width: var(--report-parameter-min-width); }
 .report-parameters label {
   display: flex;
   flex-direction: column;
@@ -648,7 +655,7 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
 .screen-tools button,.report-parameters :deep(button){max-width:100%;white-space:normal;overflow-wrap:anywhere;height:auto}
 .screen-tools button{font-size:.875rem;color:hsl(var(--primary));padding:.25rem .5rem;border-radius:.35rem;border:1px solid hsl(var(--border))}
 .screen-tools button[aria-pressed=true]{background:hsl(var(--primary));color:hsl(var(--primary-foreground))}
-.report-parameters:not(.is-scroll){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))}
+.report-parameters:not(.is-scroll){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,var(--report-parameter-min-width)),1fr))}
 .report-parameters:not(.is-scroll) label{min-width:0;max-width:100%;flex-wrap:wrap;overflow-wrap:anywhere}
 .report-parameters:not(.is-scroll) label :deep(> *){max-width:100%;min-width:0}
 .report-runtime.report-screen-fit{display:flex;flex-direction:column;min-height:0;height:100%;max-height:var(--admin-interface-viewport-height,100dvh);overflow:auto;gap:.4rem}

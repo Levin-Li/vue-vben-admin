@@ -709,6 +709,29 @@ describe('报表运行页面', () => {
     expect(wrapper.text()).toContain(`two:${window}`);
     wrapper.unmount();
   });
+  it('日期范围和日期时间范围筛选使用不同的最小栅格宽度', async () => {
+    const rangePage = (type: 'DATE_RANGE' | 'DATETIME_RANGE'): ReportRuntimePage => ({
+      ...page,
+      parameters: [{ key: 'window', title: '时间范围', type, required: true, requiredForAll: true }],
+    });
+    const wrapper = mount(ReportRuntimeView, {
+      props: {
+        page: rangePage('DATE_RANGE'),
+        query: async () => ({ rows: [], hasMore: false }),
+        contextKey: 'user',
+      },
+      global: { stubs },
+    });
+    expect(wrapper.get('.report-parameters').attributes('style')).toContain(
+      '--report-parameter-min-width: 16.25rem',
+    );
+    expect(wrapper.get('.report-parameters label').classes()).toContain('is-range');
+    await wrapper.setProps({ page: rangePage('DATETIME_RANGE') });
+    expect(wrapper.get('.report-parameters').attributes('style')).toContain(
+      '--report-parameter-min-width: 32.5rem',
+    );
+    wrapper.unmount();
+  });
   it('时间粒度默认按日并可切换按月联动组件', async () => {
     const grainPage: ReportRuntimePage = { ...page, parameters: [{ key: 'period', title: '粒度', type: 'TIME_GRAIN', required: true,
       requiredForAll: true, choices: [{ value: 'DAY', label: '按日' }, { value: 'MONTH', label: '按月' }] }] };
