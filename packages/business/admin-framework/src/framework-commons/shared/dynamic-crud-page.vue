@@ -7,6 +7,8 @@ import { applyCrudFieldForceUpdates } from './crud-submit-fields';
 import { isRequiredSubmitField, requiredSubmitModeError, requiredSubmitValueError, requiredSubmitHidden } from './crud-required-submit';
 import { queryPanelLayout, inlineQueryVisibleCount, singleRowQueryScale, naturalQueryRangeWidth, defaultCrudKeepAlive, inlineQueryRectsSpanMultipleRows, inlineQueryRectsOverflowHorizontally } from './crud-query-layout';
 import type { QueryRowRect } from './crud-query-layout';
+import { isCrudSingleLineTextInputField, isCrudTextValueField, resolveCrudTextInputSetting, trimCrudSingleLineInputValue } from './crud-input-normalization';
+import { crudQueryFieldHoverTitle } from './crud-query-field-hint';
 import { defineAdminAsyncComponent as defineAsyncComponent } from './async-component';
 import { readDisplayRem, runtimeDisplaySizes, saveDisplayRem } from './page-display-rem';
 import type { TableColumnsType, UploadFile } from 'ant-design-vue';
@@ -1558,6 +1560,47 @@ function updateSearchRangeInput(
   );
 }
 
+function trimSearchTextInput(item: SearchFieldItem) {
+  if (
+    item.kind !== 'field' ||
+    !isCrudSingleLineTextInputField(item.field) ||
+    !getSearchTrimTextInputEnabled(item.field)
+  ) {
+    return;
+  }
+  const value = searchState[item.field.key];
+  if (typeof value !== 'string') return;
+  const trimmed = trimCrudSingleLineInputValue(value);
+  if (trimmed !== value) searchState[item.field.key] = trimmed;
+}
+
+function handleSearchFormFocusOut(event: FocusEvent) {
+  const target = event.target;
+  if (!(target instanceof HTMLElement)) return;
+  const key = target.closest<HTMLElement>('[data-query-item]')?.dataset
+    .queryItem;
+  if (!key) return;
+  const item = renderedSearchFieldItems.value.find((entry) => entry.key === key);
+  if (item) trimSearchTextInput(item);
+}
+
+function trimSearchTextParams(params: GenericRecord) {
+  for (const field of submittableSearchFields.value) {
+    if (
+      !isCrudSingleLineTextInputField(field) ||
+      !getSearchTrimTextInputEnabled(field)
+    ) {
+      continue;
+    }
+    const value = params[field.key];
+    if (typeof value !== 'string') continue;
+    const trimmed = trimCrudSingleLineInputValue(value);
+    if (trimmed) params[field.key] = trimmed;
+    else delete params[field.key];
+  }
+  return params;
+}
+
 function shouldUseJsonSchemaEditor(field: CrudFieldConfig, value?: any) {
   return (
     field.type === 'json' &&
@@ -1777,6 +1820,47 @@ function getSearchFieldLabel(item: SearchFieldItem) {
   const visible = visibility === 'visible' ||
     (visibility !== 'hidden' && pageDisplayConfig.value.query?.defaultHideFieldTitle === false);
   return visible ? searchFieldName(item) : undefined;
+}
+
+function getSearchFieldContent(item: SearchFieldItem) {
+  return item.kind === 'range'
+    ? searchState[item.key]
+    : searchState[item.field.key];
+}
+
+function getSearchFieldHoverTitle(item: SearchFieldItem) {
+  return crudQueryFieldHoverTitle(
+    searchFieldName(item),
+    Boolean(getSearchFieldLabel(item)),
+    getSearchFieldContent(item),
+  );
+}
+
+function getSearchTrimTextInputEnabled(field: CrudFieldConfig) {
+  return resolveCrudTextInputSetting(
+    getPageDisplayField('query', field.key).trimTextInput,
+    pageDisplayConfig.value.query?.trimTextInput,
+  );
+}
+
+function getFormTrimTextInputEnabled(
+  view: 'create' | 'edit',
+  field: CrudFieldConfig,
+) {
+  return resolveCrudTextInputSetting(
+    getPageDisplayField(view, field.key).trimTextInput,
+    pageDisplayConfig.value[view]?.trimTextInput,
+  );
+}
+
+function getFormEmptyTextAsNullEnabled(
+  view: 'create' | 'edit',
+  field: CrudFieldConfig,
+) {
+  return resolveCrudTextInputSetting(
+    getPageDisplayField(view, field.key).emptyTextAsNull,
+    pageDisplayConfig.value[view]?.emptyTextAsNull,
+  );
 }
 
 // 字段级标题独立于总开关，placeholder 始终由自身配置解析。
@@ -4619,12 +4703,12 @@ function buildSearchParams() {
   const eligible = new Set(
     submittableSearchFields.value.map((field) => field.key),
   );
-  return omitExcludedCrudFields(
+  return trimSearchTextParams(omitExcludedCrudFields(
     params,
     effectiveFields.value.filter(
       (field) => field.search && !eligible.has(field.key),
     ),
-  );
+  ));
 }
 
 const formFieldsContainer = ref<HTMLElement>();
@@ -4708,7 +4792,18 @@ function serializeSubmittableFormValue(
   preserveEmptyValue: boolean,
 ) {
   try {
-    return serializeFormValue(field, value, preserveEmptyValue);
+    const serialized = serializeFormValue(field, value, preserveEmptyValue);
+    if (
+      isCrudTextValueField(field) &&
+      getFormEmptyTextAsNullEnabled(
+        preserveEmptyValue ? 'edit' : 'create',
+        field,
+      ) &&
+      (serialized === undefined || serialized === null || serialized === '')
+    ) {
+      return null;
+    }
+    return serialized;
   } catch (error) {
     throw new TypeError(
       getFormValidationMessage(
@@ -4719,7 +4814,49 @@ function serializeSubmittableFormValue(
   }
 }
 
+function trimFormTextInputOnBlur(field: CrudFieldConfig) {
+  const view = editingRecord.value ? 'edit' : 'create';
+  if (
+    !isCrudSingleLineTextInputField(field) ||
+    !getFormTrimTextInputEnabled(view, field)
+  ) {
+    return;
+  }
+  const value = formState[field.key];
+  if (typeof value !== 'string') return;
+  const trimmed = trimCrudSingleLineInputValue(value);
+  if (trimmed !== value) formState[field.key] = trimmed;
+}
+
+function trimFormTextInputs(keys?: ReadonlySet<string>) {
+  const view = editingRecord.value ? 'edit' : 'create';
+  for (const field of submittableFormFields.value) {
+    if (keys && !keys.has(field.key)) continue;
+    if (
+      !isCrudSingleLineTextInputField(field) ||
+      !getFormTrimTextInputEnabled(view, field)
+    ) {
+      continue;
+    }
+    const value = formState[field.key];
+    if (typeof value !== 'string') continue;
+    const trimmed = trimCrudSingleLineInputValue(value);
+    if (trimmed !== value) formState[field.key] = trimmed;
+  }
+}
+
+function handleFormFieldsFocusOut(event: FocusEvent) {
+  const target = event.target;
+  if (!(target instanceof HTMLElement)) return;
+  const key = target.closest<HTMLElement>('[data-crud-form-field]')?.dataset
+    .crudFormField;
+  if (!key) return;
+  const field = effectiveFields.value.find((entry) => entry.key === key);
+  if (field) trimFormTextInputOnBlur(field);
+}
+
 function validateFormFields(keys?: ReadonlySet<string>, invalid?: (field:CrudFieldConfig, reason:string)=>void) {
+  trimFormTextInputs(keys);
   for (const field of submittableFormFields.value) {
     if (keys && !keys.has(field.key)) continue;
     if (
@@ -10999,10 +11136,15 @@ watch(
         :class="inlineQuery ? 'crud-inline-query' : 'vben-crud-section'"
       >
         <Form class="vben-crud-search-form" :colon="false">
-          <div class="grid gap-x-4 gap-y-4" :class="{'crud-inline-fields':inlineQuery, 'crud-natural-fields':naturalQuery}" :style="naturalQuery?undefined:searchGridStyle">
-            <Form.Item
+          <div class="grid gap-x-4 gap-y-4" :class="{'crud-inline-fields':inlineQuery, 'crud-natural-fields':naturalQuery}" :style="naturalQuery?undefined:searchGridStyle" @focusout="handleSearchFormFocusOut">
+            <Tooltip
               v-for="item in renderedSearchFieldItems"
               :key="item.key"
+              :title="getSearchFieldHoverTitle(item)"
+              :trigger="['hover', 'focus']"
+              :mouse-enter-delay="0.1"
+            >
+            <Form.Item
               :data-query-item="item.key"
               :data-query-base-width="Math.max(80, stableSearchWidth(item))"
               :data-control-placeholder="item.kind === 'field' ? getPlaceholder(item.field, 'query') : getRangePlaceholders(item).join(' 至 ')"
@@ -11345,6 +11487,7 @@ watch(
                 "
               />
             </Form.Item>
+            </Tooltip>
             <!-- 独立面板按钮靠右；表头行内按钮紧跟查询字段，工具按钮另行靠右。 -->
             <div class="vben-crud-search-actions-space" :class="inlineQuery ? 'crud-query-actions-inline' : 'crud-query-actions-panel'" :style="queryActionsStyle">
             <div ref="searchActionsRef" class="vben-crud-search-actions min-w-0">
@@ -12311,6 +12454,7 @@ watch(
             ref="formFieldsContainer"
             class="grid gap-x-4 gap-y-4"
             :style="formGridStyle"
+            @focusout="handleFormFieldsFocusOut"
           >
             <CrudFormBlockTree
               :blocks="displayedFormBlocks"

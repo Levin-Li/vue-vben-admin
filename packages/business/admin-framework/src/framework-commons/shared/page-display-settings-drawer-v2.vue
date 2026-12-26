@@ -2430,7 +2430,7 @@ function settingsAgentActions(): PageOperation[] {
   actions.push(
     change(
       '修改当前视图基础配置',
-      'JSON局部补丁。查询:autoSearch/addAllOption/multiRowLayout/defaultHideFieldTitle/collapsedRows/defaultExpanded；表单:modalMaxWidth/modalMaxHeight，新增编辑:initialMode(auto/brief/wizard/quick/normal)，编辑:autoForceUpdateField，详情:showEmptyValues；列表:taggingDisplay(default/off)/actionDisplay/visibleActionCount/defaultMinColumnWidth/defaultMaxColumnWidth/defaultOverflowStrategy/defaultWrapLines/showAllPageRows/clickRowDetail',
+      'JSON局部补丁。查询:autoSearch/addAllOption/multiRowLayout/defaultHideFieldTitle/trimTextInput/collapsedRows/defaultExpanded；表单:modalMaxWidth/modalMaxHeight，新增编辑:initialMode(auto/brief/wizard/quick/normal)/trimTextInput/emptyTextAsNull，编辑:autoForceUpdateField，详情:showEmptyValues；列表:taggingDisplay(default/off)/actionDisplay/visibleActionCount/defaultMinColumnWidth/defaultMaxColumnWidth/defaultOverflowStrategy/defaultWrapLines/showAllPageRows/clickRowDetail',
       (value) => {
         const patch = parseSettingsPatch(activeKey.value, value);
         Object.assign(
@@ -2613,7 +2613,7 @@ function settingsAgentActions(): PageOperation[] {
 }
 function settingsAgentBase() {
   const holder = draft.value[activeKey.value] || {};
-  const allowed = ['taggingDisplay', 'modalMaxWidth', 'modalMaxHeight', 'initialMode', 'quickFill', 'autoForceUpdateField', 'showEmptyValues', 'autoSearch', 'addAllOption', 'multiRowLayout', 'defaultHideFieldTitle', 'collapsedRows', 'defaultExpanded', 'unassignedExpandedRows', 'clickRowDetail', 'actionDisplay', 'visibleActionCount', 'defaultMinColumnWidth', 'defaultMaxColumnWidth', 'defaultOverflowStrategy', 'defaultWrapLines', 'showAllPageRows'];
+  const allowed = ['taggingDisplay', 'modalMaxWidth', 'modalMaxHeight', 'initialMode', 'quickFill', 'autoForceUpdateField', 'showEmptyValues', 'autoSearch', 'addAllOption', 'multiRowLayout', 'defaultHideFieldTitle', 'trimTextInput', 'emptyTextAsNull', 'collapsedRows', 'defaultExpanded', 'unassignedExpandedRows', 'clickRowDetail', 'actionDisplay', 'visibleActionCount', 'defaultMinColumnWidth', 'defaultMaxColumnWidth', 'defaultOverflowStrategy', 'defaultWrapLines', 'showAllPageRows'];
   return Object.fromEntries(Object.entries(holder).filter(([key]) => allowed.includes(key)).map(([key, value]) => [key,
     typeof value === 'string' && !/^(?:[0-9.]+(?:rem|px|vw|vh|vmin|vmax|%)?|auto|brief|wizard|quick|normal|all|fixed|ellipsis|wrap|equal|natural|default|off|on)$/.test(value) ? '需在原界面核对' : value]));
 }
@@ -2841,6 +2841,15 @@ onMounted(() => {
                   />
                 </Form.Item>
               </Tooltip>
+              <Form.Item label="文本自动去首尾空格" class="mb-0">
+                <Tooltip title="查询表单的单行文本、密码输入失焦和查询前自动去除首尾空格，默认开启。">
+                  <Switch
+                    aria-label="查询文本自动去首尾空格"
+                    :checked="queryHolder().trimTextInput ?? true"
+                    @update:checked="queryHolder().trimTextInput = Boolean($event)"
+                  />
+                </Tooltip>
+              </Form.Item>
               <!-- 总开关只为未自定义标题的字段提供默认值。 -->
               <Form.Item label="下拉选择添加全部xxx选项" class="mb-0">
                 <Tooltip title="为未自定义全部选项标题的下拉字段添加‘全部＋字段名’选项。字段已配置自定义标题时，始终添加，不受此开关影响。">
@@ -2954,6 +2963,28 @@ onMounted(() => {
                   />
                 </Form.Item>
               </Tooltip>
+              <Form.Item label="文本自动去首尾空格" class="mb-0">
+                <Tooltip title="新增、编辑表单的单行文本、密码输入失焦和提交前自动去除首尾空格，默认开启。">
+                  <Switch
+                    aria-label="表单文本自动去首尾空格"
+                    :checked="formHolder(view as FormView).trimTextInput ?? true"
+                    @update:checked="
+                      formHolder(view as FormView).trimTextInput = Boolean($event)
+                    "
+                  />
+                </Tooltip>
+              </Form.Item>
+              <Form.Item label="空文本按 null 提交" class="mb-0">
+                <Tooltip title="文本字段完全为空时提交 null，默认开启。关闭时保持现有行为：新建省略空字段，编辑提交空字符串；多行文本域只有完全为空时才转换。">
+                  <Switch
+                    aria-label="空文本按 null 提交"
+                    :checked="formHolder(view as FormView).emptyTextAsNull ?? true"
+                    @update:checked="
+                      formHolder(view as FormView).emptyTextAsNull = Boolean($event)
+                    "
+                  />
+                </Tooltip>
+              </Form.Item>
             </Form>
           </section>
         </div>

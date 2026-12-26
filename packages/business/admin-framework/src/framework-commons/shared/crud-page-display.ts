@@ -98,6 +98,11 @@ export function resolveCrudPageDisplayDefaults(
   }
   if (typeof resolved.keepAlive !== 'boolean') delete resolved.keepAlive;
   resolved.query.autoSearch ??= defaultQueryAutoSearch;
+  resolved.query.trimTextInput ??= true;
+  resolved.create.trimTextInput ??= true;
+  resolved.create.emptyTextAsNull ??= true;
+  resolved.edit.trimTextInput ??= true;
+  resolved.edit.emptyTextAsNull ??= true;
   resolved.edit.autoForceUpdateField ??= true;
   resolved.detail.showEmptyValues ??= true;
   const divisor = widthUnit === 'rem' ? DESIGN_ROOT_SIZE : 1;

@@ -43,6 +43,16 @@ export function mountFormChoice(pinia: Pinia, router: Router) {
     edit: { fields: [{ key: 'name', placeholder: '编辑名称提示' }] },
     list: { headers: [] },
   };
+  if (params.has('queryTitles')) state.query.defaultHideFieldTitle = false;
+  if (params.get('trim') === 'off') {
+    state.query.trimTextInput = false;
+    state.create.trimTextInput = false;
+    state.edit.trimTextInput = false;
+  }
+  if (params.get('emptyNull') === 'off') {
+    state.create.emptyTextAsNull = false;
+    state.edit.emptyTextAsNull = false;
+  }
   const nil = async () => null as any;
   const rowCount = Number(params.get('rows')) || 0;
   const listItems = params.has('empty')
@@ -97,12 +107,18 @@ export function mountFormChoice(pinia: Pinia, router: Router) {
     allowDelete: false,
     allowExport: false,
     apiService: {
-      list: async () => ({
-        items: listItems,
-        totals: listItems.length,
-      }),
-      create: nil,
-      update: nil,
+      list: async (...args: unknown[]) => {
+        (window as any).__lastListArgs = args;
+        return { items: listItems, totals: listItems.length };
+      },
+      create: async (payload: unknown) => {
+        (window as any).__lastCreatePayload = payload;
+        return null;
+      },
+      update: async (...args: unknown[]) => {
+        (window as any).__lastUpdateArgs = args;
+        return null;
+      },
     },
     fields: [
       {
@@ -155,6 +171,9 @@ export function mountFormChoice(pinia: Pinia, router: Router) {
       rangeStartPlaceholder: '选择起始日期',
       rangeEndPlaceholder: '选择截止日期',
     });
+  }
+  if (params.has('textarea')) {
+    config.fields.push({ key: 'notes', label: '备注', type: 'textarea' });
   }
   if (params.has('dynamic-placeholder')) {
     config.fields.find((field: any) => field.key === 'name').placeholder = (values: Record<string, unknown>) => values.name ? '动态提示变长后仍保持初始化宽度，不应引起表单跳动' : '短提示';

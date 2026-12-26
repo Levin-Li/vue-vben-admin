@@ -264,3 +264,22 @@ it.each(['query', 'create', 'edit'] as const)('占位符按 %s 视图编辑且�
   expect(wrapper.find('[aria-label="全部选项标题"]').exists()).toBe(view === 'query');
   wrapper.unmount();
 });
+
+it('文本字段按视图提供去首尾空格和空文本转 null 的字段级覆盖', async () => {
+  const sourceField = { key: 'name', label: '名称', type: 'text' as const };
+  const wrapper = mount(PageDisplaySettingsV2PropertyPanel, {
+    props: { ...commonProps, sourceField, item: { key: 'name' }, kind: 'field', view: 'create' },
+  });
+  expect(wrapper.find('[aria-label="自动去首尾空格"]').exists()).toBe(true);
+  expect(wrapper.find('[aria-label="空文本按 null 提交"]').exists()).toBe(true);
+  await wrapper.setProps({ view: 'query' });
+  expect(wrapper.find('[aria-label="自动去首尾空格"]').exists()).toBe(true);
+  expect(wrapper.find('[aria-label="空文本按 null 提交"]').exists()).toBe(false);
+  await wrapper.setProps({ view: 'create', sourceField: { key: 'notes', label: '备注', type: 'textarea' } });
+  expect(wrapper.find('[aria-label="自动去首尾空格"]').exists()).toBe(false);
+  expect(wrapper.find('[aria-label="空文本按 null 提交"]').exists()).toBe(true);
+  await wrapper.setProps({ sourceField: { key: 'count', label: '数量', type: 'number' } });
+  expect(wrapper.find('[aria-label="自动去首尾空格"]').exists()).toBe(false);
+  expect(wrapper.find('[aria-label="空文本按 null 提交"]').exists()).toBe(false);
+  wrapper.unmount();
+});

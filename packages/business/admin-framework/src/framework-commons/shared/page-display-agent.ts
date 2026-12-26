@@ -66,6 +66,8 @@ const schemas = {
       visibleForPlatformUser: z.boolean().optional(),
       visibleRoleCodes: keys.optional(),
       titleVisibility: z.enum(['default', 'hidden', 'visible']).optional(),
+      trimTextInput: z.boolean().optional(),
+      emptyTextAsNull: z.boolean().optional(),
       visibility: rule.optional(),
     })
     .strict(),
@@ -96,6 +98,7 @@ const schemas = {
   query: z
     .object({
       autoSearch: z.boolean().optional(),
+      trimTextInput: z.boolean().optional(),
       addAllOption: z.boolean().optional(),
       multiRowLayout: z.enum(['equal', 'natural']).optional(),
       defaultHideFieldTitle: z.boolean().optional(),
@@ -111,6 +114,8 @@ const schemas = {
       initialMode: z
         .enum(['auto', 'brief', 'wizard', 'quick', 'normal'])
         .optional(),
+      trimTextInput: z.boolean().optional(),
+      emptyTextAsNull: z.boolean().optional(),
       unassignedExpandedRows: rows.optional(),
     })
     .strict(),
@@ -122,6 +127,8 @@ const schemas = {
         .enum(['auto', 'brief', 'wizard', 'quick', 'normal'])
         .optional(),
       autoForceUpdateField: z.boolean().optional(),
+      trimTextInput: z.boolean().optional(),
+      emptyTextAsNull: z.boolean().optional(),
       unassignedExpandedRows: rows.optional(),
     })
     .strict(),

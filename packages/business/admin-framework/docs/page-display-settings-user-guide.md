@@ -34,6 +34,7 @@
 
 - 五视图键：`query`、`create`、`edit`、`detail`、`list`，互相独立。
 - 查询默认：`autoSearch`；`defaultHideFieldTitle` 缺省 true；`addAllOption` 缺省 false；`multiRowLayout` 为 `equal`（缺省）或 `natural`。
+- 文本输入：`trimTextInput` 在查询/新增/编辑视图缺省 true，只裁剪单行文本和密码输入的首尾空白，文本域保留原值；查询视图也支持页面级和字段级 `trimTextInput`。`emptyTextAsNull` 在新增/编辑视图缺省 true，适用于 text、password、textarea，字段可覆盖为跟随页面默认/开启/关闭；关闭时保持新建省略空字段、编辑提交空字符串的旧行为。
 - 字段提示：`placeholder`；范围两端用 `rangeStartPlaceholder`、`rangeEndPlaceholder`。留空沿用开发默认；下拉开发默认是“请选择＋字段名称”。
 - 全部选项：字段 `emptyQueryLabel` 非空时始终添加，不受 `query.addAllOption` 影响；留空才跟随总开关。全部标题不会替代空值占位符，不改变选项原值或查询范围。
 - 字段标题：`label` 是别名；查询 `titleVisibility` 可为 `default`、`visible`、`hidden`。稳定 `key` 不随别名改变。

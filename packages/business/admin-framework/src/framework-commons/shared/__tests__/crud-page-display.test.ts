@@ -1035,10 +1035,28 @@ describe('运行与设置面板共用默认配置', () => {
       showAllPageRows: false,
     });
     expect(defaults.query?.autoSearch).toBe(true);
+    expect(defaults.query?.trimTextInput).toBe(true);
+    expect(defaults.create?.trimTextInput).toBe(true);
+    expect(defaults.create?.emptyTextAsNull).toBe(true);
+    expect(defaults.edit?.trimTextInput).toBe(true);
+    expect(defaults.edit?.emptyTextAsNull).toBe(true);
     expect(resolveCrudPageDisplayDefaults(undefined, false).query?.autoSearch).toBe(false);
     expect(defaults.edit?.autoForceUpdateField).toBe(true);
     expect(defaults.detail?.showEmptyValues).toBe(true);
     expect(defaults.keepAlive).toBeUndefined();
+  });
+  it('保留显式关闭的文本输入开关', () => {
+    const resolved = resolveCrudPageDisplayDefaults({
+      version: 1,
+      query: { fields: [], trimTextInput: false },
+      create: { fields: [], trimTextInput: false, emptyTextAsNull: false },
+      edit: { fields: [], trimTextInput: false, emptyTextAsNull: false },
+    });
+    expect(resolved.query?.trimTextInput).toBe(false);
+    expect(resolved.create?.trimTextInput).toBe(false);
+    expect(resolved.create?.emptyTextAsNull).toBe(false);
+    expect(resolved.edit?.trimTextInput).toBe(false);
+    expect(resolved.edit?.emptyTextAsNull).toBe(false);
   });
   it('页面自动查询默认值不覆盖用户保存的选择', () => {
     expect(

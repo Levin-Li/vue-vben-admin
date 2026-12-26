@@ -274,6 +274,10 @@ export interface CrudPageDisplayFieldConfig {
   label?: string;
   /** 查询字段标题展示策略；default 继承查询表单默认值。 */
   titleVisibility?: 'default' | 'hidden' | 'visible';
+  /** 覆盖当前视图的文本输入去首尾空白；未设置时跟随该视图页面默认。 */
+  trimTextInput?: boolean;
+  /** 覆盖当前视图的完全为空文本是否按 null 提交；未设置时跟随页面默认。 */
+  emptyTextAsNull?: boolean;
   layoutGroup?: string;
   /** 显式取消开发阶段默认分组。 */
   layoutGroupExcluded?: boolean;
@@ -319,6 +323,10 @@ export interface CrudPageDisplayFormViewConfig extends CrudPageDisplayGroupedVie
   modalMaxWidth?: string;
   /** 首次打开表单的模式；未设置时采用自动规则。 */
   initialMode?: CrudFormInitialMode;
+  /** 新增/编辑表单单行文本输入默认去除首尾空白。默认开启。 */
+  trimTextInput?: boolean;
+  /** 新增/编辑表单完全为空的文本默认提交 null；关闭时保留旧空值序列化。默认开启。 */
+  emptyTextAsNull?: boolean;
   /** 旧版快捷开关；仅在未设置 initialMode 时兼容读取。 */
   quickFill?: boolean;
 }
@@ -335,6 +343,8 @@ export interface CrudPageDisplayEditViewConfig extends CrudPageDisplayFormViewCo
 
 export interface CrudPageDisplayQueryViewConfig extends CrudPageDisplayGroupedViewConfig {
   autoSearch?: boolean;
+  /** 查询字段单行文本输入默认去除首尾空白。默认开启。 */
+  trimTextInput?: boolean;
   /** 仅控制未自定义全部标题的字段，默认关闭。 */
   addAllOption?: boolean;
   multiRowLayout?: 'equal' | 'natural';

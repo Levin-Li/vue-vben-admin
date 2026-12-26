@@ -31,6 +31,10 @@ import {
   supportsInlineChoiceOptions,
 } from './crud-page-display';
 import {
+  isCrudSingleLineTextInputField,
+  isCrudTextValueField,
+} from './crud-input-normalization';
+import {
   canSortCrudTableField,
   isCrudTableFieldSortable,
 } from './crud-table-sort-eligibility';
@@ -117,6 +121,11 @@ const forceUpdateOptions = [
   { label: '强制更新', value: 'force' },
   { label: '不强制更新', value: 'skip' },
 ];
+const textInputSwitchOptions = [
+  { label: '跟随页面默认', value: 'inherit' },
+  { label: '开启', value: 'on' },
+  { label: '关闭', value: 'off' },
+];
 const defaultInputOptions = [{ label: '默认', value: 'default' }];
 const inlineInputOptions = [
   ...defaultInputOptions,
@@ -196,6 +205,18 @@ function patchProperty(key: string, value: unknown) {
 
 const defaultEditorKey = ref(0);
 const sourceRequired = computed(() => isRequiredSubmitField(props.sourceField, props.view));
+const showTextTrimSetting = computed(
+  () =>
+    ['query', 'create', 'edit'].includes(props.view) &&
+    !!props.sourceField &&
+    isCrudSingleLineTextInputField(props.sourceField),
+);
+const showEmptyTextAsNullSetting = computed(
+  () =>
+    (props.view === 'create' || props.view === 'edit') &&
+    !!props.sourceField &&
+    isCrudTextValueField(props.sourceField),
+);
 function modeError(mode: CrudDisplaySubmitMode) {
   return requiredSubmitModeError(props.sourceField, field.value, props.view, props.defaultState, mode);
 }
@@ -324,6 +345,36 @@ function scriptLabel(expression?: string) {
             <Radio.Button value="visible">展示</Radio.Button>
             <Radio.Button value="hidden">不展示</Radio.Button>
           </Radio.Group>
+        </Form.Item>
+        <Form.Item v-if="showTextTrimSetting" label="自动去首尾空格">
+          <Select
+            v-bind="selectViewport.select"
+            aria-label="自动去首尾空格"
+            :options="textInputSwitchOptions"
+            :value="field.trimTextInput === undefined ? 'inherit' : field.trimTextInput ? 'on' : 'off'"
+            @update:value="
+              (value) =>
+                patchProperty(
+                  'trimTextInput',
+                  value === 'inherit' ? undefined : value === 'on',
+                )
+            "
+          />
+        </Form.Item>
+        <Form.Item v-if="showEmptyTextAsNullSetting" label="空文本按 null 提交">
+          <Select
+            v-bind="selectViewport.select"
+            aria-label="空文本按 null 提交"
+            :options="textInputSwitchOptions"
+            :value="field.emptyTextAsNull === undefined ? 'inherit' : field.emptyTextAsNull ? 'on' : 'off'"
+            @update:value="
+              (value) =>
+                patchProperty(
+                  'emptyTextAsNull',
+                  value === 'inherit' ? undefined : value === 'on',
+                )
+            "
+          />
         </Form.Item>
         <template v-if="view !== 'detail'">
           <Form.Item label="占位符">

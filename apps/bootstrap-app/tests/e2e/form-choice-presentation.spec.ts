@@ -449,3 +449,137 @@ test('表头查询实测多行后当次打开立即回退，重新打开重新�
   );
   expect(errors).toEqual([]);
 });
+
+test('隐藏标题的已填查询字段悬停显示原标题，空值或标题可见时不提示', async ({
+  page,
+}) => {
+  await page.goto(url);
+  await expect(page.locator('.ant-table-row')).toHaveCount(1);
+  const input = page.locator('[data-query-item="name"] input');
+  await input.hover();
+  await page.waitForTimeout(350);
+  await expect(page.locator('.ant-tooltip:visible')).toHaveCount(0);
+  await input.fill('查询内容');
+  await page.mouse.move(0, 0);
+  await input.hover();
+  await expect(page.locator('.ant-tooltip:visible')).toHaveCount(1);
+  await expect(page.locator('.ant-tooltip:visible')).toContainText('名称');
+  await input.fill('');
+  await page.mouse.move(0, 0);
+  await expect(page.locator('.ant-tooltip:visible')).toHaveCount(0);
+
+  await page.goto(`${url}&queryTitles`);
+  await expect(page.locator('.ant-table-row')).toHaveCount(1);
+  const titledField = page.locator('[data-query-item="name"]');
+  await expect(titledField.locator('.ant-form-item-label')).toContainText(
+    '名称',
+  );
+  const titledInput = titledField.locator('input');
+  await titledInput.fill('查询内容');
+  await titledInput.hover();
+  await page.waitForTimeout(350);
+  await expect(page.locator('.ant-tooltip:visible')).toHaveCount(0);
+});
+
+test('查询和新增编辑文本输入默认去首尾空格，空文本按 null 提交，文本域保留原值', async ({
+  page,
+}) => {
+  await page.goto(`${url}&textarea`);
+  await expect(page.locator('.ant-table-row')).toHaveCount(1);
+  const queryName = page.locator('[data-query-item="name"] input');
+  await queryName.fill('  查询内容  ');
+  await queryName.blur();
+  await expect(queryName).toHaveValue('查询内容');
+  await page.getByRole('button', { name: /查\s*询/ }).first().click();
+  await expect
+    .poll(() =>
+      page.evaluate(() => (window as any).__lastListArgs?.[0]?.name),
+    )
+    .toBe('查询内容');
+
+  await page.getByRole('button', { name: '新增' }).click();
+  const createModal = page.locator('.ant-modal:visible');
+  const createName = createModal.getByPlaceholder('新增名称提示');
+  const notes = createModal.getByPlaceholder('请输入备注');
+  await createName.fill('  张三  ');
+  await createName.blur();
+  await expect(createName).toHaveValue('张三');
+  await notes.fill('  第一行\n第二行  ');
+  await notes.blur();
+  await expect(notes).toHaveValue('  第一行\n第二行  ');
+  await createName.fill('');
+  await createModal.getByRole('button', { name: /保\s*存/ }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(() => (window as any).__lastCreatePayload?.name),
+    )
+    .toBeNull();
+  expect(
+    await page.evaluate(() => (window as any).__lastCreatePayload?.notes),
+  ).toBe('  第一行\n第二行  ');
+
+  await page.goto(`${url}&textarea`);
+  await expect(page.locator('.ant-table-row')).toHaveCount(1);
+  await page.getByRole('button', { name: '编辑' }).first().click();
+  const editModal = page.locator('.ant-modal:visible');
+  const editName = editModal.getByPlaceholder('编辑名称提示');
+  await editName.fill('');
+  await editModal.getByRole('button', { name: /保\s*存/ }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(() => (window as any).__lastUpdateArgs?.[0]?.name),
+    )
+    .toBeNull();
+
+  await page.goto(`${url}&textarea&emptyNull=off`);
+  await expect(page.locator('.ant-table-row')).toHaveCount(1);
+  await page.getByRole('button', { name: '新增' }).click();
+  const emptyModal = page.locator('.ant-modal:visible');
+  await emptyModal.getByRole('button', { name: /保\s*存/ }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(() => JSON.stringify((window as any).__lastCreatePayload)),
+    )
+    .toContain('"enabled":false');
+  expect(
+    await page.evaluate(() => {
+      const payload = JSON.parse(
+        JSON.stringify((window as any).__lastCreatePayload),
+      );
+      return 'name' in payload;
+    }),
+  ).toBe(false);
+
+  await page.goto(`${url}&trim=off`);
+  await expect(page.locator('.ant-table-row')).toHaveCount(1);
+  const untrimmed = page.locator('[data-query-item="name"] input');
+  await untrimmed.fill('  保留  ');
+  await untrimmed.blur();
+  await expect(untrimmed).toHaveValue('  保留  ');
+});
+
+test('页面展示设置提供文本输入策略开关', async ({ page }) => {
+  await page.goto(url);
+  await expect(page.locator('.ant-table-row')).toHaveCount(1);
+  await page.getByRole('button', { name: '页面展示设置' }).click();
+  await expect(
+    page.locator('[aria-label="查询文本自动去首尾空格"]'),
+  ).toBeVisible();
+  await page
+    .locator('.ant-drawer:visible [role="tab"]')
+    .filter({ hasText: '新增表单' })
+    .click();
+  await expect(
+    page.locator('[aria-label="表单文本自动去首尾空格"]'),
+  ).toBeVisible();
+  await expect(
+    page.locator('.ant-drawer:visible').getByText('空文本按 null 提交'),
+  ).not.toHaveCount(0);
+  await page
+    .locator('.ant-drawer:visible [role="tab"]')
+    .filter({ hasText: '编辑表单' })
+    .click();
+  await expect(
+    page.locator('[aria-label="表单文本自动去首尾空格"]'),
+  ).toBeVisible();
+});
