@@ -436,9 +436,9 @@ function scriptLabel(expression?: string) {
             aria-label="字段标签化显示"
             button-style="solid"
             option-type="button"
-            :value="column.beautifyDisplay ?? sourceField?.beautifyDisplay ?? 'default'"
+            :value="column.taggingDisplay ?? sourceField?.taggingDisplay ?? 'default'"
             :options="[{ label: '默认', value: 'default' }, { label: '开启', value: 'on' }]"
-            @update:value="patchProperty('beautifyDisplay', $event)"
+            @update:value="patchProperty('taggingDisplay', $event)"
           />
         </Form.Item>
         <Form.Item label="超宽展示样式">

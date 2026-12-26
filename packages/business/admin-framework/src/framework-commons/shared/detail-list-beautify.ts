@@ -18,7 +18,7 @@ import { isListBeautifyCellEligible } from './list-beautify';
 export function resolveDetailListBeautifyConfig(
   entry: DetailDisplayEntry,
   listField?: CrudFieldConfig,
-  column?: { title?: string; beautifyDisplay?: ColumnBeautifyDisplay },
+  column?: { title?: string; taggingDisplay?: ColumnBeautifyDisplay },
   listDisplay?: ListBeautifyDisplay,
   loading = false,
 ): ListBeautifyCellConfig | undefined {
@@ -37,7 +37,7 @@ export function resolveDetailListBeautifyConfig(
     title: column?.title || listField.label || entry.label,
     value: entry.value,
     listDisplay,
-    columnDisplay: column?.beautifyDisplay ?? listField.beautifyDisplay,
+    columnDisplay: column?.taggingDisplay ?? listField.taggingDisplay,
     loading,
     maxItems: Number.POSITIVE_INFINITY,
     formatValue: (value) =>

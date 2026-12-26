@@ -8427,8 +8427,8 @@ function getTableBeautifyProps(key: unknown, record: GenericRecord) {
     field,
     title: header?.title || field?.label || '',
     value: getTableCellValue(record, key),
-    listDisplay: pageDisplayConfig.value.list?.beautifyDisplay,
-    columnDisplay: header?.beautifyDisplay ?? field?.beautifyDisplay,
+    listDisplay: pageDisplayConfig.value.list?.taggingDisplay,
+    columnDisplay: header?.taggingDisplay ?? field?.taggingDisplay,
     loading: field ? isTableDisplayOptionLoading(field) : false,
     maxLines: cellTextLines(field),
     formatValue: (value: unknown) => field
@@ -9227,7 +9227,7 @@ function getDetailBeautifyConfig(entry: DetailDisplayEntry) {
     entry,
     field,
     getPageDisplayHeader(entry.key),
-    pageDisplayConfig.value.list?.beautifyDisplay,
+    pageDisplayConfig.value.list?.taggingDisplay,
     isTableDisplayOptionLoading(field),
   );
 }

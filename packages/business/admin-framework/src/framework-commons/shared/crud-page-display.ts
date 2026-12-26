@@ -105,7 +105,7 @@ export function resolveCrudPageDisplayDefaults(
   resolved.list.defaultMaxColumnWidth ??= 360 / divisor;
   resolved.list.defaultOverflowStrategy ??= 'ellipsis';
   resolved.list.showAllPageRows ??= false;
-  resolved.list.beautifyDisplay ??= 'default';
+  resolved.list.taggingDisplay ??= 'default';
   return resolved;
 }
 

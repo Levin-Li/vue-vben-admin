@@ -45,13 +45,13 @@ describe('公共详情展示', () => {
     expect(wrapper.get('[data-beautify-preset]').attributes('data-beautify-preset')).toBe(list.get('[data-beautify-preset]').attributes('data-beautify-preset'));
     await wrapper.setProps({ beautify: entry => resolveDetailListBeautifyConfig(entry, field, header, 'off') });
     expect(wrapper.find('.list-beautify').exists()).toBe(false);
-    await wrapper.setProps({ beautify: entry => resolveDetailListBeautifyConfig(entry, field, { ...header, beautifyDisplay: 'on' }, 'off') });
+    await wrapper.setProps({ beautify: entry => resolveDetailListBeautifyConfig(entry, field, { ...header, taggingDisplay: 'on' }, 'off') });
     expect(wrapper.find('.list-beautify').exists()).toBe(true);
     list.unmount(); wrapper.unmount();
   });
 
   it('详情名称首字与列表一致、多值完整显示且不裁剪为前三项', () => {
-    const name = { key: 'name', label: '客户名称' };
+    const name = { key: 'name', label: '姓名' };
     const choices = { key: 'types', label: '类别', multiple: true, type: 'select' as const, options: ['a','b','c','d'].map(value => ({ value, label: value })) };
     const listFields = [name, choices];
     const wrapper = mount(DetailDisplayPanel, { props: {
@@ -67,7 +67,7 @@ describe('公共详情展示', () => {
   it('详情空值不装饰，专用摘要和自定义格式化优先，零和否不被隐藏', () => {
     const listFields: CrudFieldConfig[] = [
       { key: 'empty', label: '名称' }, { key: 'blank', label: '空名称' },
-      { key: 'zero', label: '零', beautifyDisplay: 'on' }, { key: 'valid', label: '是否有效', valueType: 'boolean' },
+      { key: 'zero', label: '零', taggingDisplay: 'on' }, { key: 'valid', label: '是否有效', valueType: 'boolean' },
     ];
     const entries = buildDetailDisplayEntries({ empty: null, blank: '', zero: 0, valid: false }, listFields);
     const beautify = (entry: any) => resolveDetailListBeautifyConfig(entry, listFields.find(field => field.key === entry.key));
