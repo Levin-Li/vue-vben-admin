@@ -98,6 +98,8 @@ export function observeFormControlPresentation() {
     const element = target?.closest<HTMLElement>(`${labels}, [data-enum-description], .ant-select-selection-item`) ||
       target?.closest<HTMLInputElement>('input')?.closest<HTMLElement>('[data-levin-enum-selected]');
     if (!element) return;
+    // 下拉已展开时完整选项正在显示，不再重复提示已选值。
+    if (element.closest('.ant-select-open')) return;
     let description = element.closest<HTMLElement>('[data-enum-description]')?.dataset.enumDescription;
     const selected = element.closest<HTMLElement>('[data-levin-enum-selected]')?.dataset.levinEnumSelected;
     if (!description && selected) {
@@ -108,7 +110,7 @@ export function observeFormControlPresentation() {
           .map(item => `${item.label}：${item.description}`).join('\n');
       } catch { /* 元数据无效时保留原有溢出提示。 */ }
     }
-    if (!description && element.scrollWidth <= element.clientWidth + 1) return;
+    if (element.scrollWidth <= element.clientWidth + 1) return;
     const text = description || element.textContent;
     if (tooltip.textContent !== text) tooltip.textContent = text;
     tooltip.hidden = false;

@@ -89,16 +89,40 @@ it('全局单选和多选保存说明元数据，清空或异步选项更新不�
   multiple.unmount();
 });
 
-it('未截断的枚举说明也能通过悬停和输入聚焦查看，Escape清除提示', async () => {
+it('枚举说明提示只在文本被截断时显示，下拉展开时不重复提示已选值', () => {
   document.body.innerHTML = '<div class="ant-select" data-levin-enum-selected=\'[{"label":"法人","description":"完整说明"}]\'><span class="ant-select-selection-item">法人</span><input></div><div data-enum-description="候选说明"><span class="ant-select-item-option-content">法人</span></div>';
   const stop = observeFormControlPresentation();
   try {
     const tooltip = document.querySelector<HTMLElement>('.levin-choice-tooltip')!;
-    document.querySelector('.ant-select-selection-item')!.dispatchEvent(new Event('pointerover', { bubbles: true }));
-    expect(tooltip.hidden).toBe(false); expect(tooltip.textContent).toBe('法人：完整说明');
-    document.querySelector('input')!.dispatchEvent(new Event('focusin', { bubbles: true }));
+    const selected = document.querySelector<HTMLElement>('.ant-select-selection-item')!;
+    const option = document.querySelector<HTMLElement>('.ant-select-item-option-content')!;
+    const root = document.querySelector<HTMLElement>('.ant-select')!;
+    const setBox = (element: HTMLElement, scrollWidth: number) => {
+      Object.defineProperty(element, 'scrollWidth', { configurable: true, value: scrollWidth });
+      Object.defineProperty(element, 'clientWidth', { configurable: true, value: 80 });
+    };
+
+    setBox(selected, 80);
+    selected.dispatchEvent(new Event('pointerover', { bubbles: true }));
+    expect(tooltip.hidden).toBe(true);
+
+    setBox(selected, 200);
+    selected.dispatchEvent(new Event('pointerover', { bubbles: true }));
+    expect(tooltip.hidden).toBe(false);
     expect(tooltip.textContent).toBe('法人：完整说明');
-    document.querySelector('.ant-select-item-option-content')!.dispatchEvent(new Event('pointerover', { bubbles: true }));
+
+    root.classList.add('ant-select-open');
+    selected.dispatchEvent(new Event('pointerover', { bubbles: true }));
+    expect(tooltip.hidden).toBe(true);
+    document.querySelector('input')!.dispatchEvent(new Event('focusin', { bubbles: true }));
+    expect(tooltip.hidden).toBe(true);
+    root.classList.remove('ant-select-open');
+
+    setBox(option, 80);
+    option.dispatchEvent(new Event('pointerover', { bubbles: true }));
+    expect(tooltip.hidden).toBe(true);
+    setBox(option, 200);
+    option.dispatchEvent(new Event('pointerover', { bubbles: true }));
     expect(tooltip.textContent).toBe('候选说明');
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(tooltip.hidden).toBe(true);
