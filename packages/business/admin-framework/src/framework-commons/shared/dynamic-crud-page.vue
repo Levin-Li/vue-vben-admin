@@ -11215,7 +11215,7 @@ watch(
               />
             </Form.Item>
             <!-- 独立面板按钮靠右；表头行内按钮紧跟查询字段，工具按钮另行靠右。 -->
-            <div class="vben-crud-search-actions-space" :style="queryActionsStyle">
+            <div class="vben-crud-search-actions-space" :class="inlineQuery ? 'crud-query-actions-inline' : 'crud-query-actions-panel'" :style="queryActionsStyle">
             <div ref="searchActionsRef" class="vben-crud-search-actions min-w-0">
               <div class="flex flex-wrap items-center justify-end gap-2">
                 <Button
@@ -13962,6 +13962,11 @@ html .ant-modal-wrap.crud-content-shell .ant-modal-body { flex:1 1 auto; min-hei
 .vben-crud-search-actions-space { display: flex; min-width: max-content; align-self: stretch; align-items: flex-end; justify-content: flex-end; }
 .crud-natural-fields > .vben-crud-search-actions-space { flex: 1 0 auto; }
 .crud-inline-fields.crud-natural-fields > .vben-crud-search-actions-space { flex: 0 0 auto; }
+/* 独立面板用额外容器占满该行余量并在容器内靠右；表头行内只按按钮内容宽度，紧跟字段靠左。 */
+.crud-query-actions-panel { margin-inline-start: auto; }
+.crud-query-actions-panel > .vben-crud-search-actions { margin-inline-start: auto; }
+.crud-query-actions-inline { flex: 0 0 auto; justify-content: flex-start; margin-inline-start: 0; }
+.crud-query-actions-inline > .vben-crud-search-actions { margin-inline-start: 0; }
 /* 固定列阴影 bottom:-1px 会制造一像素纵向溢出，再挤出横向滚动条。 */
 .vben-crud-table :deep(.ant-table-cell-fix-left-first::after),
 .vben-crud-table :deep(.ant-table-cell-fix-left-last::after),

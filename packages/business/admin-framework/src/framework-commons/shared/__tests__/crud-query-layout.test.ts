@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import {
   queryPanelLayout,
@@ -8,6 +9,20 @@ import {
   inlineQueryRectsSpanMultipleRows,
   inlineQueryRectsOverflowHorizontally,
 } from '../crud-query-layout';
+
+it('独立查询面板与表头行内查询的按钮组使用不同的剩余空间策略', () => {
+  const source = readFileSync(
+    __dirname + '/../dynamic-crud-page.vue',
+    'utf8',
+  );
+  expect(source).toContain(
+    `:class="inlineQuery ? 'crud-query-actions-inline' : 'crud-query-actions-panel'"`,
+  );
+  expect(source).toContain('.crud-query-actions-panel { margin-inline-start: auto; }');
+  expect(source).toContain('.crud-query-actions-panel > .vben-crud-search-actions { margin-inline-start: auto; }');
+  expect(source).toContain('.crud-query-actions-inline { flex: 0 0 auto; justify-content: flex-start; margin-inline-start: 0; }');
+  expect(source).toContain('.crud-query-actions-inline > .vben-crud-search-actions { margin-inline-start: 0; }');
+});
 
 it('面板按格数预留按钮，范围占两格，默认不自动增加条件行', () => {
   const spans = [1, 2, 1, 1, 1, 1];
