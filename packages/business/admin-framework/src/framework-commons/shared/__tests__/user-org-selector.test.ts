@@ -796,18 +796,14 @@ describe('userOrgSelector', () => {
     expect(treeSelect.props('treeExpandedKeys')).toEqual([]);
   });
 
-  it('keeps dropdown min-width out of resize-driven inline writes', () => {
+  it('keeps the dropdown minimum width at the current trigger width within the viewport', () => {
     const source = readFileSync(
       'packages/business/admin-framework/src/framework-commons/shared/user-org-selector.vue',
       'utf8',
     );
-    const styles = source.slice(source.indexOf('<style'));
 
-    expect(styles).toMatch(
-      /\.user-org-selector__dropdown\s*\{[^}]*min-width:\s*0\s*!important;/,
-    );
-    expect(source).not.toContain(
-      "popup.style.setProperty('min-width', '0', 'important');",
+    expect(source).toContain(
+      "popup.style.setProperty('min-width', `${viewportToLayout(Math.min(trigger.width, widthLimit))}px`, 'important');",
     );
   });
 });

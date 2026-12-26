@@ -155,7 +155,8 @@ test('选择器：无匹配搜索时弹层尺寸不反复抖动', async ({ page 
   const before = (await popup.boundingBox())!;
   await page.waitForTimeout(300);
   const after = (await popup.boundingBox())!;
-  expect(after.width).toBeGreaterThan(0);
+  const triggerBox = (await trigger.boundingBox())!;
+  expect(after.width).toBeGreaterThanOrEqual(triggerBox.width - 1);
   expect(Math.abs(after.width - before.width)).toBeLessThan(1);
   expect(Math.abs(after.height - before.height)).toBeLessThan(1);
   expect(errors).toEqual([]);

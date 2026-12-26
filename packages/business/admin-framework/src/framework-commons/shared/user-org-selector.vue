@@ -234,11 +234,9 @@ function updatePopupPosition() {
     // 尺寸上限使用变换前的布局长度，固定变换原点以免向上翻转时二次偏移。
     popup.style.setProperty('transform-origin', 'top left', 'important');
     popup.style.setProperty('position', 'fixed', 'important');
-    popup.style.setProperty(
-      'max-width',
-      `${viewportToLayout(Math.max(0, width - margin * 2))}px`,
-      'important',
-    );
+    const widthLimit = Math.max(0, width - margin * 2);
+    popup.style.setProperty('max-width', `${viewportToLayout(widthLimit)}px`, 'important');
+    popup.style.setProperty('min-width', `${viewportToLayout(Math.min(trigger.width, widthLimit))}px`, 'important');
     popup.style.setProperty('max-height', `${viewportToLayout(available)}px`, 'important');
     popup.style.setProperty('overflow', 'auto');
     const rect = popup.getBoundingClientRect();
@@ -1417,8 +1415,6 @@ function handleInlineExpand(keys: Array<number | string>) {
 .user-org-selector__dropdown {
   width: max-content !important;
   max-width: min(40rem, calc(100vw - 2rem));
-  /* AntD 搜索或尺寸变化时会重写内联 min-width；在样式表约束可避免与 ResizeObserver 互相反复触发并闪烁。 */
-  min-width: 0 !important;
 }
 
 .user-org-selector__dropdown .ant-select-tree-list-holder {
