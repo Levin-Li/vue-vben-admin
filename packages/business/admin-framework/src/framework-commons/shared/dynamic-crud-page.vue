@@ -3313,7 +3313,7 @@ const queryActionWidth = ref(96);
 const queryDisclosureWidth = ref(32);
 const searchActionsRef = ref<HTMLElement>();
 const queryPanelPlan = computed(() => queryPanelLayout(
-  searchPanelWidth.value / designScale.value,
+  searchPanelWidth.value / designScale.value / 16,
   searchFieldItems.value.map(item=>item.kind==='range'?2:1),
 ));
 const effectiveSearchCollapsedCount = computed(() => {

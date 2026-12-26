@@ -1,18 +1,21 @@
-/** 尺寸统一使用界面缩放前的逻辑像素。 */
-export function queryPanelLayout(width: number, spans: number[]) {
-  const gap = 16,
-    preferred = 256,
-    minimum = 192;
-  const safe = Number.isFinite(width) ? Math.max(0, width) : 0;
+/** width、间距和列宽统一以 rem 计算；调用方只在边界由设计像素换算一次。 */
+export function queryPanelLayout(widthRem: number, spans: number[]) {
+  const gapRem = 1,
+    preferredColumnRem = 16,
+    minimumColumnRem = 12;
+  const safe = Number.isFinite(widthRem) ? Math.max(0, widthRem) : 0;
   const units = spans.reduce(
     (n, span) => n + Math.min(2, Math.max(1, span)),
     1,
   );
   let columns = Math.max(
     1,
-    Math.min(5, units, Math.ceil((safe + gap) / (preferred + gap))),
+    Math.min(units, Math.ceil((safe + gapRem) / (preferredColumnRem + gapRem))),
   );
-  while (columns > 1 && (safe - (columns - 1) * gap) / columns < minimum)
+  while (
+    columns > 1 &&
+    (safe - (columns - 1) * gapRem) / columns < minimumColumnRem
+  )
     columns--;
   let used = 0,
     visible = 0;
