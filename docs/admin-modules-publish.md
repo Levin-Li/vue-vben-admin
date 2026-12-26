@@ -1,5 +1,7 @@
 # 后台前端模块发布说明
 
+[2026-12-26 单行查询扩张上限与日期范围最小宽度发布](releases/20261226-query-width-report-range.md)
+
 [2026-12-26 查询面板、页面标题字号与滚动条批次发布](releases/20261226-query-scroll-title-batch.md)
 
 [2026-12-26 普通分页剩余高度与查询面板自适应发布](releases/20261226-crud-remaining-height.md)
