@@ -8,6 +8,7 @@ import Cell from '../list-beautify-cell.vue';
 import {
   getListBeautifyPreset,
   getListNameInitial,
+  isCrudEmptyTableCellPlaceholder,
   LIST_BEAUTIFY_COLORS,
   LIST_BEAUTIFY_STYLES,
   resolveListBeautifyMode,
@@ -476,5 +477,20 @@ describe('列表自动美化', () => {
     expect(column.find('[aria-label="字段美化显示"]').exists()).toBe(false);
     column.unmount();
     list.unmount();
+  });
+});
+
+describe('表格通用空值占位符', () => {
+  it('租户虚拟列不因没有同名字段值而提前显示短横线', () => {
+    const field: CrudFieldConfig = {
+      key: '__tenant',
+      label: '归属租户',
+      type: 'tenant',
+    };
+    expect(isCrudEmptyTableCellPlaceholder(field, undefined)).toBe(false);
+    expect(isCrudEmptyTableCellPlaceholder(field, '')).toBe(false);
+    expect(isCrudEmptyTableCellPlaceholder({ key: 'name', label: '名称' }, undefined)).toBe(true);
+    expect(isCrudEmptyTableCellPlaceholder({ key: 'name', label: '名称' }, '-')).toBe(true);
+    expect(isCrudEmptyTableCellPlaceholder({ key: 'name', label: '名称' }, '优鲸文化')).toBe(false);
   });
 });

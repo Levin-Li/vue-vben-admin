@@ -48,11 +48,16 @@ export function getEnumValueDescription(
       (option) =>
         option.value === item || String(option.value) === String(item),
     );
-    return option?.enumDescription
-      ? [`${option.label}：${option.enumDescription}`]
-      : [];
+    const description = getOptionDescription(option);
+    return option && description ? [`${option.label}：${description}`] : [];
   });
   return descriptions.length ? descriptions.join('\n') : undefined;
+}
+
+function getOptionDescription(option: SelectOption | undefined): string {
+  return String(
+    option?.enumDescription ?? option?.description ?? option?.remark ?? '',
+  ).trim();
 }
 
 const installed = new WeakSet<object>();
@@ -74,7 +79,7 @@ export function installEnumSelectMetadata(component: any) {
       const options: SelectOption[] = props.options || [];
       const selected = options.filter(
         (option) =>
-          option.enumDescription &&
+          getOptionDescription(option) &&
           values.some((value) => value === option.value),
       );
       return isVNode(node) && selected.length
@@ -82,7 +87,7 @@ export function installEnumSelectMetadata(component: any) {
             'data-levin-enum-selected': JSON.stringify(
               selected.map((option) => ({
                 label: option.label,
-                description: option.enumDescription,
+                description: getOptionDescription(option),
               })),
             ),
           })

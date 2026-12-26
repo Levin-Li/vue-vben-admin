@@ -20,7 +20,7 @@ import CrudActionStrip from './crud-action-strip';
 import {mergeQuery,moveColumn,isDetailRowClick} from './crud-list-presentation';
 import CrudListLoading from './crud-list-loading.vue';
 import ListBeautifyCell from './list-beautify-cell.vue';
-import { isListBeautifyCellEligible, isListBeautifyEmptyValue, isListBeautifyLinkField } from './list-beautify';
+import { isCrudEmptyTableCellPlaceholder, isListBeautifyCellEligible, isListBeautifyEmptyValue, isListBeautifyLinkField } from './list-beautify';
 import { useCrudActionLoading } from './crud-action-loading';
 import type { CrudCursorState } from './crud-cursor-pagination';
 import type {
@@ -8305,6 +8305,7 @@ function getTableBeautifyProps(key: unknown, record: GenericRecord) {
     formatValue: (value: unknown) => field
       ? isNumericField(field) ? formatNumericValue(field, value, 'list') : formatCellValue(field, value)
       : String(value ?? '-'),
+    options: field ? getTableDisplayFieldOptions(field) : undefined,
   };
 }
 
@@ -11605,7 +11606,7 @@ watch(
                 >{{ getTableCellValue(record, column.key) }}</pre
               >
               <!-- 空值先显示普通占位符，避免进入美化、状态标签或快捷开关。 -->
-              <span v-else-if="isListBeautifyEmptyValue(getTableCellValue(record, column.key))">-</span>
+              <span v-else-if="isCrudEmptyTableCellPlaceholder(getTableField(column.key), getTableCellValue(record, column.key))">-</span>
               <Switch
                 v-else-if="
                   canQuickUpdateBooleanEnableField(
