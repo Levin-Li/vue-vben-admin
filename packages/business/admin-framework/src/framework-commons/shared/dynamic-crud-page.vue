@@ -772,6 +772,9 @@ const tableScrollIdleTimers: Record<'x' | 'y', ReturnType<typeof setTimeout> | u
   y: undefined,
 };
 const TABLE_SCROLL_IDLE_DELAY = 800;
+const TABLE_SCROLL_HOVER_DELAY = 800;
+const tableHorizontalHoverVisible = ref(false);
+let tableHorizontalHoverTimer: ReturnType<typeof setTimeout> | undefined;
 const tableScrollPositions = new WeakMap<HTMLElement, { left: number; top: number }>();
 let tableTouchStart: { clientX: number; clientY: number; scrollBox: HTMLElement } | null = null;
 
@@ -803,7 +806,23 @@ function clearTableScrollActive() {
     tableScrollIdleTimers[axis] = undefined;
     tableScrollActive[axis] = false;
   }
+  clearTableHorizontalHover();
   tableTouchStart = null;
+}
+
+function handleCrudTableMouseEnter() {
+  if (tableHorizontalHoverTimer) clearTimeout(tableHorizontalHoverTimer);
+  tableHorizontalHoverVisible.value = false;
+  tableHorizontalHoverTimer = setTimeout(() => {
+    tableHorizontalHoverTimer = undefined;
+    tableHorizontalHoverVisible.value = true;
+  }, TABLE_SCROLL_HOVER_DELAY);
+}
+
+function clearTableHorizontalHover() {
+  if (tableHorizontalHoverTimer) clearTimeout(tableHorizontalHoverTimer);
+  tableHorizontalHoverTimer = undefined;
+  tableHorizontalHoverVisible.value = false;
 }
 
 function handleCrudTableScrollActivity(event: Event) {
@@ -11653,6 +11672,8 @@ watch(
           :class="{ 'crud-cursor-frame': cursorMode }"
           :inert="listLocked"
           :aria-busy="listPending"
+          @mouseenter="handleCrudTableMouseEnter"
+          @mouseleave="clearTableHorizontalHover"
           @scroll.capture="handleCrudTableScrollActivity"
           @wheel.capture="handleCrudTableScrollActivity"
           @touchstart.capture="handleCrudTableScrollActivity"
@@ -11685,7 +11706,7 @@ watch(
           @resize-column="handleTableColumnResize"
           class="vben-crud-table crud-record-table"
           :class="{
-            'crud-table-scroll-active-x': tableScrollActive.x,
+            'crud-table-scroll-active-x': tableScrollActive.x || tableHorizontalHoverVisible,
             'crud-table-scroll-active-y': tableScrollActive.y,
           }"
         >
