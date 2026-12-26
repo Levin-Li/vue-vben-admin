@@ -48,6 +48,30 @@ it('列表与详情仅显示枚举名称，说明独立、可聚焦，原值哈�
   cell.unmount(); detail.unmount();
 });
 
+it('字典项备注作为说明，标签仍只显示名称', () => {
+  const options = [
+    { label: '民营企业', value: 'Private', remark: '需补充经营资质说明' },
+    { label: '国有企业', value: 'StateOwned', remark: '' },
+  ];
+  expect(getEnumValueDescription(options, 'Private')).toBe('民营企业：需补充经营资质说明');
+  expect(getEnumValueDescription(options, 'StateOwned')).toBeUndefined();
+  const cell = mount(Cell, {
+    props: {
+      title: '企业性质',
+      field: { key: 'nature', label: '企业性质', type: 'select' as const },
+      options,
+      value: 'Private',
+    },
+  });
+  expect(cell.text()).toBe('民营企业');
+  expect(cell.get('[data-enum-description]').attributes('data-enum-description')).toContain('需补充经营资质说明');
+  cell.unmount();
+  installChoiceDefaults();
+  const select = mount(Select, { props: { options, value: 'Private' }, attachTo: document.body });
+  expect(select.get('.ant-select').attributes('data-levin-enum-selected')).toContain('需补充经营资质说明');
+  select.unmount();
+});
+
 it('全局单选和多选保存说明元数据，清空或异步选项更新不残留旧说明', async () => {
   installChoiceDefaults();
   const options = [normalizeEnumOption({ label: '法人(说明甲)', value: 'Legal' }), normalizeEnumOption({ label: '自然人（说明乙）', value: 'Individual' })];

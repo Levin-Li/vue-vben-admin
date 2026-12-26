@@ -209,6 +209,14 @@ export function isListBeautifyEmptyValue(value: unknown): boolean {
     (typeof value === 'string' && ['', '-'].includes(value.trim()));
 }
 
+/** 租户列的真实展示值由 tenantName 提供，不能被通用的虚拟列空值占位拦截。 */
+export function isCrudEmptyTableCellPlaceholder(
+  field: CrudFieldConfig | undefined,
+  value: unknown,
+): boolean {
+  return field?.type !== 'tenant' && isListBeautifyEmptyValue(value);
+}
+
 export function isListBeautifyScalar(
   value: unknown,
 ): value is boolean | number | string {
