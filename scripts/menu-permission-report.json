@@ -7758,7 +7758,7 @@
     "selectorBindings": [
       "views/report-view/report-runtime-card.vue:134 · orgLoadApi · 仅组织",
       "views/report-view/report-runtime-card.vue:134 · 未传入可选组织加载器，回退到授权组织树",
-      "views/report-view/report-runtime-card.vue:134 · 转发 orgLoadApi · packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-view.vue:582",
+      "views/report-view/report-runtime-card.vue:134 · 转发 orgLoadApi · packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-view.vue:583",
       "views/report-view/report-runtime-view.vue:461 · orgLoadApi · 仅组织"
     ],
     "modelOperations": [],
@@ -8624,7 +8624,7 @@
     "selectorBindings": [
       "views/report-view/report-runtime-card.vue:134 · orgLoadApi · 仅组织",
       "views/report-view/report-runtime-card.vue:134 · 未传入可选组织加载器，回退到授权组织树",
-      "views/report-view/report-runtime-card.vue:134 · 转发 orgLoadApi · packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-view.vue:582",
+      "views/report-view/report-runtime-card.vue:134 · 转发 orgLoadApi · packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-view.vue:583",
       "views/report-view/report-runtime-view.vue:461 · orgLoadApi · 仅组织"
     ],
     "modelOperations": [],
@@ -8953,7 +8953,7 @@
       "views/report-view/index.vue:291 · 默认组织树 · 仅组织",
       "views/report-view/report-runtime-card.vue:134 · orgLoadApi · 仅组织",
       "views/report-view/report-runtime-card.vue:134 · 未传入可选组织加载器，回退到授权组织树",
-      "views/report-view/report-runtime-card.vue:134 · 转发 orgLoadApi · packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-view.vue:582",
+      "views/report-view/report-runtime-card.vue:134 · 转发 orgLoadApi · packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-view.vue:583",
       "views/report-view/report-runtime-view.vue:461 · orgLoadApi · 仅组织"
     ],
     "modelOperations": [],

@@ -1,5 +1,7 @@
 # 后台前端模块发布说明
 
+[2026-12-26 范围选择器单值最小宽度补发](releases/20261226-range-single-min-6130.md)
+
 [2026-12-26 单行查询扩张上限与日期范围最小宽度发布](releases/20261226-query-width-report-range.md)
 
 [2026-12-26 查询面板、页面标题字号与滚动条批次发布](releases/20261226-query-scroll-title-batch.md)
