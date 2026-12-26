@@ -133,7 +133,7 @@ test('所有类型下拉自适应至50rem，实际截断才显示完整提示', 
   );
 });
 
-test('等宽与自然多行、空态底线和滚动条透明至悬停', async ({ page }) => {
+test('等宽与自然多行、空态底线和滚动条不随悬停显示', async ({ page }) => {
   await page.setViewportSize({ width: 950, height: 1000 });
   for (const mode of ['equal', 'natural']) {
     await page.goto(url + '&expanded&layout=' + mode + '&empty');
@@ -156,14 +156,82 @@ test('等宽与自然多行、空态底线和滚动条透明至悬停', async ({
     expect(border).toBe('0px');
     await page.mouse.move(0, 0);
     const body = page.locator('.ant-table-body');
-    const before = await body.evaluate(
-      (e) => getComputedStyle(e).scrollbarColor,
-    );
+    const table = page.locator('.vben-crud-table');
+    await expect(table).not.toHaveClass(/crud-table-scroll-active/);
     await body.hover();
+    await expect(table).not.toHaveClass(/crud-table-scroll-active/);
     expect(
       await body.evaluate((e) => getComputedStyle(e).scrollbarColor),
-    ).not.toBe(before);
+    ).toBe('auto');
   }
+});
+
+test('表格横纵滚动条只在滚动或滚动尝试时显示', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 800, height: 600 });
+  await page.goto(url + '&rows=40');
+  await expect(page.locator('.ant-table-row').first()).toBeVisible();
+  const table = page.locator('.vben-crud-table');
+  const body = page.locator('.ant-table-body');
+  const geometry = await body.evaluate((e) => ({
+    clientHeight: e.clientHeight,
+    clientWidth: e.clientWidth,
+    scrollHeight: e.scrollHeight,
+    scrollWidth: e.scrollWidth,
+  }));
+  expect(geometry.scrollWidth).toBeGreaterThan(geometry.clientWidth);
+  expect(geometry.scrollHeight).toBeGreaterThan(geometry.clientHeight);
+  await body.hover();
+  await expect(table).not.toHaveClass(/crud-table-scroll-active-[xy]/);
+
+  await body.evaluate((e) => {
+    e.scrollLeft = Math.min(40, e.scrollWidth - e.clientWidth);
+  });
+  await expect(table).toHaveClass(/crud-table-scroll-active-x/);
+  await expect(table).not.toHaveClass(/crud-table-scroll-active-y/);
+  await page.waitForTimeout(900);
+  await expect(table).not.toHaveClass(/crud-table-scroll-active-[xy]/);
+
+  await body.evaluate((e) => {
+    e.scrollTop = Math.min(40, e.scrollHeight - e.clientHeight);
+  });
+  await expect(table).toHaveClass(/crud-table-scroll-active-y/);
+  await expect(table).not.toHaveClass(/crud-table-scroll-active-x/);
+  await page.waitForTimeout(900);
+  await expect(table).not.toHaveClass(/crud-table-scroll-active-[xy]/);
+
+  await body.evaluate((e) =>
+    e.dispatchEvent(
+      new WheelEvent('wheel', {
+        bubbles: true,
+        cancelable: true,
+        deltaX: 10,
+      }),
+    ),
+  );
+  await expect(table).toHaveClass(/crud-table-scroll-active-x/);
+  await expect(table).not.toHaveClass(/crud-table-scroll-active-y/);
+  await page.waitForTimeout(900);
+  await expect(table).not.toHaveClass(/crud-table-scroll-active-[xy]/);
+
+  await body.evaluate((e) =>
+    e.dispatchEvent(
+      new WheelEvent('wheel', {
+        bubbles: true,
+        cancelable: true,
+        deltaY: 10,
+      }),
+    ),
+  );
+  await expect(table).toHaveClass(/crud-table-scroll-active-y/);
+  await expect(table).not.toHaveClass(/crud-table-scroll-active-x/);
+  await page.waitForTimeout(900);
+  await expect(table).not.toHaveClass(/crud-table-scroll-active-[xy]/);
+  expect(
+    await body.evaluate((e) => getComputedStyle(e).scrollbarColor),
+  ).toBe('auto');
+  expect(errors).toEqual([]);
 });
 
 test('新增编辑独立占位符，缩放后所有单行高度一致', async ({ page }) => {

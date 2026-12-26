@@ -44,6 +44,17 @@ export function mountFormChoice(pinia: Pinia, router: Router) {
     list: { headers: [] },
   };
   const nil = async () => null as any;
+  const rowCount = Number(params.get('rows')) || 0;
+  const listItems = params.has('empty')
+    ? []
+    : rowCount > 0
+      ? Array.from({ length: rowCount }, (_, index) => ({
+          id: String(index + 1),
+          name: `第 ${index + 1} 条数据`,
+          choice: 'users',
+          remote: 'users',
+        }))
+      : [{ id: '1', name: '一条数据', choice: 'users', remote: 'users' }];
   setAdminFrameworkRuntime({
     requestClient: {
       get: async (path: string) =>
@@ -87,10 +98,8 @@ export function mountFormChoice(pinia: Pinia, router: Router) {
     allowExport: false,
     apiService: {
       list: async () => ({
-        items: params.has('empty')
-          ? []
-          : [{ id: '1', name: '一条数据', choice: 'users', remote: 'users' }],
-        totals: params.has('empty') ? 0 : 1,
+        items: listItems,
+        totals: listItems.length,
       }),
       create: nil,
       update: nil,

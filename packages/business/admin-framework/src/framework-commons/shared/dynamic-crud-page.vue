@@ -561,6 +561,7 @@ onDeactivated(() => {
   detachPageWindowListeners();
   clearSingleTextQueryAutoSearchTimer();
   cancelListTableTabsDrag();
+  clearTableScrollActive();
   listRequestGeneration++;
   if (loading.value) {
     listRefreshOnActivate = true;
@@ -765,6 +766,100 @@ useCrudRowBackground(crudPageRef, () => pageActive.value && (
 const listTableTabsRef = ref<HTMLElement | null>(null);
 const listSectionRef = ref<HTMLElement | null>(null);
 const tableScrollY = ref(360);
+const tableScrollActive = reactive({ x: false, y: false });
+const tableScrollIdleTimers: Record<'x' | 'y', ReturnType<typeof setTimeout> | undefined> = {
+  x: undefined,
+  y: undefined,
+};
+const TABLE_SCROLL_IDLE_DELAY = 800;
+const tableScrollPositions = new WeakMap<HTMLElement, { left: number; top: number }>();
+let tableTouchStart: { clientX: number; clientY: number; scrollBox: HTMLElement } | null = null;
+
+function getCrudTableScrollBox(target: EventTarget | null) {
+  const element = target instanceof Element
+    ? target.closest<HTMLElement>('.ant-table-body, .ant-table-content')
+    : null;
+  return element?.closest('.vben-crud-table') ? element : null;
+}
+
+function rememberCrudTableScrollPosition(target: HTMLElement) {
+  tableScrollPositions.set(target, { left: target.scrollLeft, top: target.scrollTop });
+}
+
+function markTableScrollActive(axis: 'x' | 'y') {
+  tableScrollActive[axis] = true;
+  const timer = tableScrollIdleTimers[axis];
+  if (timer) clearTimeout(timer);
+  tableScrollIdleTimers[axis] = setTimeout(() => {
+    tableScrollActive[axis] = false;
+    tableScrollIdleTimers[axis] = undefined;
+  }, TABLE_SCROLL_IDLE_DELAY);
+}
+
+function clearTableScrollActive() {
+  for (const axis of ['x', 'y'] as const) {
+    const timer = tableScrollIdleTimers[axis];
+    if (timer) clearTimeout(timer);
+    tableScrollIdleTimers[axis] = undefined;
+    tableScrollActive[axis] = false;
+  }
+  tableTouchStart = null;
+}
+
+function handleCrudTableScrollActivity(event: Event) {
+  if (event.type === 'scroll') {
+    const target = getCrudTableScrollBox(event.target);
+    if (!target) return;
+    const previous = tableScrollPositions.get(target);
+    if (target.scrollLeft !== (previous?.left ?? 0)) markTableScrollActive('x');
+    if (target.scrollTop !== (previous?.top ?? 0)) markTableScrollActive('y');
+    rememberCrudTableScrollPosition(target);
+    return;
+  }
+
+  if (event.type === 'wheel') {
+    const target = getCrudTableScrollBox(event.target);
+    if (!target) return;
+    const wheel = event as WheelEvent;
+    const dx = Math.abs(wheel.deltaX);
+    const dy = Math.abs(wheel.deltaY);
+    // 触控板的横向滑动与 Shift+滚轮都视为横向滚动尝试。
+    if (wheel.shiftKey || dx > dy) {
+      if ((dx > 0 || dy > 0) && target.scrollWidth > target.clientWidth) markTableScrollActive('x');
+    } else if (dy > 0 && target.scrollHeight > target.clientHeight) {
+      markTableScrollActive('y');
+    }
+    rememberCrudTableScrollPosition(target);
+    return;
+  }
+
+  if (event.type === 'touchstart') {
+    const touch = (event as TouchEvent).touches[0];
+    const target = getCrudTableScrollBox(event.target);
+    if (touch && target) {
+      tableTouchStart = { clientX: touch.clientX, clientY: touch.clientY, scrollBox: target };
+      rememberCrudTableScrollPosition(target);
+    }
+    return;
+  }
+
+  if (event.type === 'touchmove') {
+    const touch = (event as TouchEvent).touches[0];
+    const start = tableTouchStart;
+    if (!touch || !start) return;
+    const target = getCrudTableScrollBox(event.target);
+    if (!target || target !== start.scrollBox) return;
+    const dx = Math.abs(touch.clientX - start.clientX);
+    const dy = Math.abs(touch.clientY - start.clientY);
+    if (dx > dy) {
+      if (dx > 0 && target.scrollWidth > target.clientWidth) markTableScrollActive('x');
+    } else if (dy > 0 && target.scrollHeight > target.clientHeight) {
+      markTableScrollActive('y');
+    }
+    tableTouchStart = { ...start, clientX: touch.clientX, clientY: touch.clientY };
+  }
+}
+
 const tableAvailableWidth = ref(0);
 const effectiveFontSize = useEffectiveRootFontSize();
 const designScale = computed(() => effectiveFontSize.value / 16);
@@ -10553,6 +10648,7 @@ onUnmounted(() => {
   listSectionResizeObserver = null;
   searchPanelResizeObserver?.disconnect();
   searchPanelResizeObserver = null;
+  clearTableScrollActive();
 });
 
 watch(modalOpen, (open) => {
@@ -11552,6 +11648,10 @@ watch(
           :class="{ 'crud-cursor-frame': cursorMode }"
           :inert="listLocked"
           :aria-busy="listPending"
+          @scroll.capture="handleCrudTableScrollActivity"
+          @wheel.capture="handleCrudTableScrollActivity"
+          @touchstart.capture="handleCrudTableScrollActivity"
+          @touchmove.capture="handleCrudTableScrollActivity"
           :style="showListLoading ? {
             '--loading-body-limit': listHeightPolicy.showAllPageRows ? '9rem' : tableScrollY + 'px',
           } : undefined"
@@ -11579,6 +11679,10 @@ watch(
           @change="handleTableChange"
           @resize-column="handleTableColumnResize"
           class="vben-crud-table crud-record-table"
+          :class="{
+            'crud-table-scroll-active-x': tableScrollActive.x,
+            'crud-table-scroll-active-y': tableScrollActive.y,
+          }"
         >
           <template v-if="listPending" #emptyText><span></span></template>
           <template v-else-if="$slots.emptyText" #emptyText>
@@ -13975,11 +14079,19 @@ html .ant-modal-wrap.crud-content-shell .ant-modal-body { flex:1 1 auto; min-hei
 /* 空态仅去底线，滚动能力保留。默认透明避免改变滚动条占位。 */
 .vben-crud-table :deep(.ant-table-placeholder > td) { border-bottom: 0 !important; }
 .vben-crud-table :deep(.ant-table-container:has(.ant-table-placeholder)) { border-bottom: 0 !important; }
-.vben-crud-table :deep(.ant-table-body), .vben-crud-table :deep(.ant-table-content) { scrollbar-color: transparent transparent; }
-.vben-crud-table:hover :deep(.ant-table-body), .vben-crud-table:hover :deep(.ant-table-content),
-.vben-crud-table:focus-within :deep(.ant-table-body), .vben-crud-table:focus-within :deep(.ant-table-content) { scrollbar-color: hsl(var(--muted-foreground) / .35) transparent; }
 .vben-crud-table :deep(*::-webkit-scrollbar-thumb) { background-color: transparent; }
-.vben-crud-table:hover :deep(*::-webkit-scrollbar-thumb), .vben-crud-table:focus-within :deep(*::-webkit-scrollbar-thumb) { background-color: hsl(var(--muted-foreground) / .35); }
-.vben-crud-table :deep(.ant-table-sticky-scroll) { opacity: 0; }
-.vben-crud-table:hover :deep(.ant-table-sticky-scroll), .vben-crud-table:focus-within :deep(.ant-table-sticky-scroll) { opacity: 1; }
+/* 横纵滚动条沿用全局 --admin-scroll-* 细条标准，各自只在对应方向滚动或滚动尝试期间显示。 */
+.vben-crud-table.crud-table-scroll-active-x :deep(*::-webkit-scrollbar-thumb:horizontal),
+.vben-crud-table.crud-table-scroll-active-y :deep(*::-webkit-scrollbar-thumb:vertical) { background-color: var(--admin-scroll-thumb); }
+.vben-crud-table.crud-table-scroll-active-x :deep(*::-webkit-scrollbar-thumb:horizontal:hover),
+.vben-crud-table.crud-table-scroll-active-y :deep(*::-webkit-scrollbar-thumb:vertical:hover) { background-color: var(--admin-scroll-hover); }
+/* Chrome 中 scrollbar-color 非 auto 会禁用 ::-webkit-scrollbar，回退限定在无该能力的浏览器。 */
+@supports not selector(::-webkit-scrollbar) {
+  .vben-crud-table :deep(.ant-table-body),
+  .vben-crud-table :deep(.ant-table-content) { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+  .vben-crud-table:is(.crud-table-scroll-active-x, .crud-table-scroll-active-y) :deep(.ant-table-body),
+  .vben-crud-table:is(.crud-table-scroll-active-x, .crud-table-scroll-active-y) :deep(.ant-table-content) { scrollbar-color: var(--admin-scroll-thumb) transparent; }
+  .vben-crud-table:is(.crud-table-scroll-active-x, .crud-table-scroll-active-y) :deep(.ant-table-body:hover),
+  .vben-crud-table:is(.crud-table-scroll-active-x, .crud-table-scroll-active-y) :deep(.ant-table-content:hover) { scrollbar-color: var(--admin-scroll-hover) transparent; }
+}
 </style>
