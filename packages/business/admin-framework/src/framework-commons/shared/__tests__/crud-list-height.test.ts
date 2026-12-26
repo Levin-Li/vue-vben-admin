@@ -53,11 +53,11 @@ it('按照主内容区下沿扣除留白、边框和统计区域，缩放与已�
   } finally { main.remove(); }
 });
 
-it('切换通栏布局或在表格前插入统计卡片时重新计算，离开后释放监听', async () => {
+it('默认侧边导航及所有布局统一按剩余高度测算，切换布局或在表格前插入统计卡片时重算，离开后释放监听', async () => {
   const main = document.createElement('main');
   const host = document.createElement('div');
   const page = document.createElement('div');
-  main.dataset.vbenLayout = 'header-sidebar-nav';
+  main.dataset.vbenLayout = 'sidebar-nav';
   host.append(page);
   main.append(host);
   document.body.append(main);
@@ -67,11 +67,21 @@ it('切换通栏布局或在表格前插入统计卡片时重新计算，离开�
   const stop = observeListViewport(page, update, () => 1);
   try {
     expect(update).toHaveBeenLastCalledWith(530);
+    for (const layout of [
+      'header-sidebar-nav',
+      'mixed-nav',
+      'sidebar-mixed-nav',
+      'header-mixed-nav',
+      'header-nav',
+      'full-content',
+    ]) {
+      update.mockClear();
+      main.dataset.vbenLayout = layout;
+      await vi.waitFor(() => expect(update).toHaveBeenCalledWith(530));
+    }
     host.prepend(document.createElement('section'));
     await vi.waitFor(() => expect(update).toHaveBeenLastCalledWith(400));
     main.dataset.vbenLayout = 'sidebar-nav';
-    await vi.waitFor(() => expect(update).toHaveBeenLastCalledWith());
-    main.dataset.vbenLayout = 'mixed-nav';
     await vi.waitFor(() => expect(update).toHaveBeenLastCalledWith(400));
     stop?.();
     update.mockClear();

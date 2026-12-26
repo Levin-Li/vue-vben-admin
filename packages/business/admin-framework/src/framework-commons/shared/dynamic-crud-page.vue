@@ -463,6 +463,9 @@ const props = defineProps<{
   rowDetail?: (record: Record<string, any>) => unknown;
 }>();
 
+// 根模板同时包含行操作定义与 Page，必须显式把调用方属性交给 Page 根节点。
+defineOptions({ inheritAttrs: false });
+
 // 页面初始化期统一收集 schema 与自定义表单元素，展示设置不依赖实际 DOM 挂载状态。
 const formElementRegistry = createCrudFormElementRegistry();
 provide(CRUD_FORM_ELEMENT_REGISTRY_KEY, formElementRegistry);
@@ -10782,6 +10785,7 @@ watch(
     </CrudActionStrip>
   </DefineButtons>
   <Page
+    v-bind="$attrs"
     :auto-content-height="!embedded && !fitParent"
     :class="embedded ? '!min-h-0 flex-1' : fitParent ? 'h-full !min-h-0' : undefined"
     :content-class="pageContentClass"
