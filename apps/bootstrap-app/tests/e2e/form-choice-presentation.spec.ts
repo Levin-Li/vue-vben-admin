@@ -133,7 +133,7 @@ test('所有类型下拉自适应至50rem，实际截断才显示完整提示', 
   );
 });
 
-test('等宽与自然多行、空态底线和滚动条不随悬停显示', async ({ page }) => {
+test('等宽与自然多行、空态底线和滚动条不随悬停立即显示', async ({ page }) => {
   await page.setViewportSize({ width: 950, height: 1000 });
   for (const mode of ['equal', 'natural']) {
     await page.goto(url + '&expanded&layout=' + mode + '&empty');
@@ -160,13 +160,14 @@ test('等宽与自然多行、空态底线和滚动条不随悬停显示', async
     await expect(table).not.toHaveClass(/crud-table-scroll-active/);
     await body.hover();
     await expect(table).not.toHaveClass(/crud-table-scroll-active/);
+    await page.mouse.move(0, 0);
     expect(
       await body.evaluate((e) => getComputedStyle(e).scrollbarColor),
     ).toBe('auto');
   }
 });
 
-test('表格横纵滚动条只在滚动或滚动尝试时显示', async ({ page }) => {
+test('表格横纵滚动条按方向显示，横向悬停 800ms 后出现', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.setViewportSize({ width: 800, height: 600 });
@@ -182,8 +183,19 @@ test('表格横纵滚动条只在滚动或滚动尝试时显示', async ({ page 
   }));
   expect(geometry.scrollWidth).toBeGreaterThan(geometry.clientWidth);
   expect(geometry.scrollHeight).toBeGreaterThan(geometry.clientHeight);
+  await page.mouse.move(0, 0);
   await body.hover();
+  await page.waitForTimeout(400);
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(500);
   await expect(table).not.toHaveClass(/crud-table-scroll-active-[xy]/);
+  await body.hover();
+  await page.waitForTimeout(400);
+  await expect(table).not.toHaveClass(/crud-table-scroll-active-[xy]/);
+  await expect(table).toHaveClass(/crud-table-scroll-active-x/, { timeout: 2000 });
+  await expect(table).not.toHaveClass(/crud-table-scroll-active-y/);
+  await page.mouse.move(0, 0);
+  await expect(table).not.toHaveClass(/crud-table-scroll-active-x/);
 
   await body.evaluate((e) => {
     e.scrollLeft = Math.min(40, e.scrollWidth - e.clientWidth);
