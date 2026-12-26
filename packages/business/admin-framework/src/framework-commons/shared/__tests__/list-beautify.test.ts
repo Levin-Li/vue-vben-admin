@@ -39,7 +39,13 @@ describe('列表自动标签化', () => {
     expect(
       resolve({ key: 'active', label: '有效', valueType: 'boolean' }),
     ).toBe('tag');
+    expect(resolve({ key: 'x', label: '姓名' })).toBe('name');
+    expect(resolve({ key: 'x', label: '用户名' })).toBe('name');
+    expect(resolve({ key: 'x', label: '名称' })).toBe('name');
     expect(resolve({ key: 'x', label: '客户名称' })).toBe('name');
+    for (const label of ['所属组织', '联系人姓名', '用户名', '业务部门', '合作机构', '集团公司', '门店员工', '项目 成员']) {
+      expect(resolve({ key: 'x', label }), label).toBe('name');
+    }
     expect(resolve({ key: 'name', label: '普通字段' })).toBe('none');
     expect(resolve({ key: 'status', label: '状态说明' })).toBe('none');
     expect(resolve({ key: 'amount', label: '金额', type: 'number' })).toBe(
@@ -285,7 +291,7 @@ describe('列表自动标签化', () => {
 
   it('标签文字沿用列表列的行数策略，未传时不改变换行', async () => {
     const wrapper = mount(Cell, {
-      props: { title: '客户名称', value: '一段很长的客户名称' },
+      props: { title: '姓名', value: '一段很长的姓名' },
     });
     expect(wrapper.get('.list-beautify-label').classes()).not.toContain(
       'list-beautify-label-clamped',
@@ -312,6 +318,16 @@ describe('列表自动标签化', () => {
     wrapper.unmount();
   });
 
+  it('名称标签的首字仅用于界面，导出保留不带首字的原展示文本', () => {
+    const source = readFileSync(__dirname + '/../dynamic-crud-page.vue', 'utf8');
+    const start = source.indexOf('function formatExportCellValue');
+    const end = source.indexOf('function buildListQueryParams', start);
+    const exportFn = source.slice(start, end);
+    expect(exportFn).toContain('getCellDisplayText(field, value)');
+    expect(exportFn).not.toContain('getListNameInitial');
+    expect(exportFn).not.toContain('ListBeautifyCell');
+  });
+
   it('列表把原有行列数传给标签，并给标签单元格补完整文本悬停提示', () => {
     const source = readFileSync(__dirname + '/../dynamic-crud-page.vue', 'utf8');
     expect(source).toContain('maxLines: cellTextLines(field),');
@@ -332,7 +348,7 @@ describe('列表自动标签化', () => {
     expect(getListNameInitial(' 👨‍👩‍👧‍👦家庭 ')).toBe('👨‍👩‍👧‍👦');
     expect(getListNameInitial('e\u0301clair')).toBe('e\u0301');
     const wrapper = mount(Cell, {
-      props: { title: '客户名称', value: '柠檬放映室' },
+      props: { title: '姓名', value: '柠檬放映室' },
     });
     expect(wrapper.get('.list-beautify-initial').text()).toBe('柠');
     expect(wrapper.get('.list-beautify-label').text()).toBe('柠檬放映室');
@@ -429,48 +445,54 @@ describe('列表自动标签化', () => {
     wrapper.unmount();
   });
 
-  it('旧配置缺省兼容，新配置经保存序列化与尺寸回读保持优先级', () => {
-    expect(resolveCrudPageDisplayDefaults().list?.beautifyDisplay).toBe(
+  it('未配置时缺省，新配置经保存序列化与尺寸回读保持优先级', () => {
+    expect(resolveCrudPageDisplayDefaults().list?.taggingDisplay).toBe(
       'default',
     );
     const input: CrudPageDisplayConfig = {
       version: 1,
       list: {
-        beautifyDisplay: 'off',
-        headers: [{ key: 'status', beautifyDisplay: 'on', width: 12 }],
+        taggingDisplay: 'off',
+        headers: [{ key: 'status', taggingDisplay: 'on', width: 12 }],
       },
     };
     const restored = readDisplayRem(
       JSON.parse(JSON.stringify(saveDisplayRem(input))),
       16,
     );
-    expect(restored.list?.beautifyDisplay).toBe('off');
-    expect(restored.list?.headers[0]?.beautifyDisplay).toBe('on');
+    expect(restored.list?.taggingDisplay).toBe('off');
+    expect(restored.list?.headers[0]?.taggingDisplay).toBe('on');
     expect(
       resolve(status, {
-        listDisplay: restored.list?.beautifyDisplay,
-        columnDisplay: restored.list?.headers[0]?.beautifyDisplay,
+        listDisplay: restored.list?.taggingDisplay,
+        columnDisplay: restored.list?.headers[0]?.taggingDisplay,
       }),
     ).toBe('tag');
-    expect(parseSettingsPatch('list', '{"beautifyDisplay":"off"}')).toEqual({
-      beautifyDisplay: 'off',
+    expect(parseSettingsPatch('list', '{"taggingDisplay":"off"}')).toEqual({
+      taggingDisplay: 'off',
     });
-    expect(parseSettingsPatch('column', '{"beautifyDisplay":"on"}')).toEqual({
-      beautifyDisplay: 'on',
+    expect(parseSettingsPatch('column', '{"taggingDisplay":"on"}')).toEqual({
+      taggingDisplay: 'on',
     });
     expect(() =>
-      parseSettingsPatch('list', '{"beautifyDisplay":"on"}'),
+      parseSettingsPatch('list', '{"taggingDisplay":"on"}'),
     ).toThrow();
     expect(() =>
-      parseSettingsPatch('column', '{"beautifyDisplay":"off"}'),
+      parseSettingsPatch('column', '{"taggingDisplay":"off"}'),
     ).toThrow();
     expect(() =>
-      parseSettingsPatch('field', '{"beautifyDisplay":"on"}'),
+      parseSettingsPatch('field', '{"taggingDisplay":"on"}'),
+    ).toThrow();
+    expect(() =>
+      parseSettingsPatch('list', '{"beautifyDisplay":"off"}'),
+    ).toThrow();
+    expect(() =>
+      parseSettingsPatch('column', '{"beautifyDisplay":"on"}'),
     ).toThrow();
   });
 
   it('列表与每列面板展示正确选项并只发送补丁，不突变父配置', async () => {
-    const config = { headers: [], beautifyDisplay: 'default' as const };
+    const config = { headers: [], taggingDisplay: 'default' as const };
     const list = mount(ListSettings, {
       props: { config, headers: [], previewLabel: (item) => item.key },
     });
@@ -485,9 +507,9 @@ describe('列表自动标签化', () => {
     ]);
     group.vm.$emit('update:value', 'off');
     expect(list.emitted('update:config')?.at(-1)?.[0]).toMatchObject({
-      beautifyDisplay: 'off',
+      taggingDisplay: 'off',
     });
-    expect(config.beautifyDisplay).toBe('default');
+    expect(config.taggingDisplay).toBe('default');
     const column = mount(ColumnSettings, {
       props: {
         fieldOptions: [],
@@ -509,7 +531,7 @@ describe('列表自动标签化', () => {
     ]);
     setting.vm.$emit('update:value', 'on');
     expect(column.emitted('patch')?.at(-1)).toEqual([
-      { beautifyDisplay: 'on' },
+      { taggingDisplay: 'on' },
     ]);
     await column.setProps({ view: 'edit' });
     expect(column.find('[aria-label="字段标签化显示"]').exists()).toBe(false);

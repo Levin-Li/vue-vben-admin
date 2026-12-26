@@ -72,7 +72,7 @@ const schemas = {
   column: z
     .object({
       ...sharedColumn,
-      beautifyDisplay: z.enum(['default', 'on']).optional(),
+      taggingDisplay: z.enum(['default', 'on']).optional(),
       fixed: z.enum(['left', 'none', 'right']).nullable().optional(),
       sortable: flag.optional(),
       sortField: resetText.optional(),
@@ -135,7 +135,7 @@ const schemas = {
     .strict(),
   list: z
     .object({
-      beautifyDisplay: z.enum(['default', 'off']).optional(),
+      taggingDisplay: z.enum(['default', 'off']).optional(),
       clickRowDetail: z.boolean().optional(),
       actionDisplay: z.enum(['auto', 'fixed']).optional(),
       visibleActionCount: order.optional(),

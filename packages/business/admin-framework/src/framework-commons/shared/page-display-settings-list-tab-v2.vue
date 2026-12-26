@@ -45,9 +45,9 @@ function updateConfig(patch: Partial<CrudPageDisplayListConfig>) {
           aria-label="列表标签化显示"
             button-style="solid"
             option-type="button"
-          :value="config.beautifyDisplay ?? 'default'"
+          :value="config.taggingDisplay ?? 'default'"
           :options="[{ label: '默认', value: 'default' }, { label: '关闭', value: 'off' }]"
-          @update:value="value => updateConfig({ beautifyDisplay: value })"
+          @update:value="value => updateConfig({ taggingDisplay: value })"
         />
       </Form.Item>
       <Form.Item label="点击行打开详情" class="mb-0">

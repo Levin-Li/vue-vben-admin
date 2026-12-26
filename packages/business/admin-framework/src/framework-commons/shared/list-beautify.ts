@@ -121,6 +121,11 @@ export function isFiniteChoiceField(field?: CrudFieldConfig): boolean {
   );
 }
 
+/** 标题以名称/姓名/用户名/组织/人员/部门/机构/公司/员工/成员结尾时默认启用首字名称样式，保留 xxx名称。 */
+export function isListNameTitle(title: string) {
+  return /(?:名称|姓名|用户名|组织|人员|部门|机构|公司|员工|成员)$/.test(title.trim());
+}
+
 /** 只识别已声明的选项来源；普通字段仅在列级显式开启时装饰。 */
 export function resolveListBeautifyMode({
   columnDisplay,
@@ -139,7 +144,7 @@ export function resolveListBeautifyMode({
   if (listDisplay === 'off' && !forced) return 'none';
   if ((columnType && columnType !== 'other') || isFiniteChoiceField(field))
     return 'tag';
-  if (/名称$/.test(title.trim())) return 'name';
+  if (isListNameTitle(title)) return 'name';
   return forced ? 'tag' : 'none';
 }
 
@@ -266,7 +271,7 @@ export function getListBeautifyPreset(
   const tone = state ? statusTone(label) : 'normal';
   const filled = hash % 2 === 1;
   const styleIndex = (state ? 2 : 0) + (filled ? 1 : 0);
-  const decorativeName = columnType === 'other' && /名称$/.test(columnTitle);
+  const decorativeName = columnType === 'other' && isListNameTitle(columnTitle);
   const pool: readonly number[] = decorativeName
     ? LIST_BEAUTIFY_COLORS.map((_, index) => index)
     : LIST_BEAUTIFY_TONE_COLORS[tone];
