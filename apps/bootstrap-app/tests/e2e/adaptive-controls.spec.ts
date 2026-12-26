@@ -131,6 +131,36 @@ test('选择器：可见区域、向上翻转、缩放和手机软键盘', async
   expect(errors).toEqual([]);
 });
 
+test('选择器：无匹配搜索时弹层尺寸不反复抖动', async ({ page }) => {
+  test.setTimeout(120000);
+  const errors = await setup(page);
+  await page.locator('nav').getByText('org', { exact: true }).click();
+  const trigger = page.locator('#org .ant-select-selector');
+  await trigger.click();
+  const popup = page.locator('.user-org-selector__dropdown:visible').first();
+  await expect(popup).toBeVisible();
+  await page.locator('#org input').fill('不存在的组织关键字');
+  await expect(popup).toContainText(/No data|暂无数据/);
+  const writes = await popup.evaluate(async (element) => {
+    let count = 0;
+    const observer = new MutationObserver((records) => {
+      count += records.length;
+    });
+    observer.observe(element, { attributes: true, attributeFilter: ['style'] });
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    observer.disconnect();
+    return count;
+  });
+  expect(writes).toBeLessThan(20);
+  const before = (await popup.boundingBox())!;
+  await page.waitForTimeout(300);
+  const after = (await popup.boundingBox())!;
+  expect(after.width).toBeGreaterThan(0);
+  expect(Math.abs(after.width - before.width)).toBeLessThan(1);
+  expect(Math.abs(after.height - before.height)).toBeLessThan(1);
+  expect(errors).toEqual([]);
+});
+
 test('悬浮面板：偏好恢复、拖动、调整尺寸和边界', async ({ page }) => {
   const errors = await setup(page);
   const panel = page.locator('.vben-draggable-floating-panel');

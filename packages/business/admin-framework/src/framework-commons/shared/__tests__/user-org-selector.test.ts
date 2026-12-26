@@ -1,5 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 
+import { readFileSync } from 'node:fs';
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { encodeUserOrgSelectorKey } from '../user-org-selector-utils';
@@ -792,5 +794,20 @@ describe('userOrgSelector', () => {
     treeSelect.vm.$emit('search', '');
     await flushPromises();
     expect(treeSelect.props('treeExpandedKeys')).toEqual([]);
+  });
+
+  it('keeps dropdown min-width out of resize-driven inline writes', () => {
+    const source = readFileSync(
+      'packages/business/admin-framework/src/framework-commons/shared/user-org-selector.vue',
+      'utf8',
+    );
+    const styles = source.slice(source.indexOf('<style'));
+
+    expect(styles).toMatch(
+      /\.user-org-selector__dropdown\s*\{[^}]*min-width:\s*0\s*!important;/,
+    );
+    expect(source).not.toContain(
+      "popup.style.setProperty('min-width', '0', 'important');",
+    );
   });
 });

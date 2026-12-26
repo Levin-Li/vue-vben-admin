@@ -239,7 +239,6 @@ function updatePopupPosition() {
       `${viewportToLayout(Math.max(0, width - margin * 2))}px`,
       'important',
     );
-    popup.style.setProperty('min-width', '0', 'important');
     popup.style.setProperty('max-height', `${viewportToLayout(available)}px`, 'important');
     popup.style.setProperty('overflow', 'auto');
     const rect = popup.getBoundingClientRect();
@@ -1418,6 +1417,8 @@ function handleInlineExpand(keys: Array<number | string>) {
 .user-org-selector__dropdown {
   width: max-content !important;
   max-width: min(40rem, calc(100vw - 2rem));
+  /* AntD 搜索或尺寸变化时会重写内联 min-width；在样式表约束可避免与 ResizeObserver 互相反复触发并闪烁。 */
+  min-width: 0 !important;
 }
 
 .user-org-selector__dropdown .ant-select-tree-list-holder {
