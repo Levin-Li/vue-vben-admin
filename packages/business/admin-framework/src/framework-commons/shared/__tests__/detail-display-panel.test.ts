@@ -33,7 +33,7 @@ vi.mock('@vben/common-ui', () => ({
 }));
 
 describe('公共详情展示', () => {
-  it('详情继承列表美化和标题哈希，列表关闭及列显式开启即时生效', async () => {
+  it('详情继承列表标签化和标题哈希，列表关闭及列显式开启即时生效', async () => {
     const field = { key: 'status', label: '合作状态', type: 'select' as const, options: [{ value: 'ok', label: '操作成功' }] };
     const entries = buildDetailDisplayEntries({ status: 'ok' }, [{ ...field, label: '详情别名' }]);
     const header = { title: '申请状态' };
@@ -80,7 +80,7 @@ describe('公共详情展示', () => {
     wrapper.unmount();
   });
 
-  it('详情只美化列表有资格的字段，详情附加的空 options 不算有限选项', () => {
+  it('详情只标签化列表有资格的字段，详情附加的空 options 不算有限选项', () => {
     const listFields: CrudFieldConfig[] = [
       { key: 'name', label: '名称' },
       { key: 'enable', label: '是否启用', valueType: 'boolean' as const },

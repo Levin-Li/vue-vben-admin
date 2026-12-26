@@ -1,8 +1,8 @@
-# 列表美化及配套模块发布记录
+# 列表标签化及配套模块发布记录
 
 ## 范围与比较基线
 
-以最近 AI 请求标记发布源码 `22712db6a` 为比较基线，按标准 `publish:packages --since=22712db6a` 选择包。候选归属覆盖该基线以来的真实交付文件：列表美化、权限手册及公共表单展示集中在管理框架和基础业务包；多色主题、颜色选择器及布局背景涉及 foundation、core UI、common UI、layouts；工作流运行台有查询占位符的实际变更。无变化的工作流设计器和 runtime 不重发。
+以最近 AI 请求标记发布源码 `22712db6a` 为比较基线，按标准 `publish:packages --since=22712db6a` 选择包。候选归属覆盖该基线以来的真实交付文件：列表标签化、权限手册及公共表单展示集中在管理框架和基础业务包；多色主题、颜色选择器及布局背景涉及 foundation、core UI、common UI、layouts；工作流运行台有查询占位符的实际变更。无变化的工作流设计器和 runtime 不重发。
 
 | 包 | 原版本 | 候选版本 | 变更归属 |
 | --- | --- | --- | --- |
@@ -10,17 +10,17 @@
 | `@vben-core/ui` | 6.1.4 | 6.1.5 | 顶栏和侧栏自定义背景 |
 | `@vben/common-ui` | 6.1.3 | 6.1.4 | 单色/渐变选择器与功能文档 |
 | `@vben/layouts` | 6.1.6 | 6.1.7 | 新颜色选择器和偏好/布局接入 |
-| `@levin/admin-framework` | 6.1.19 | 6.1.20 | 列表美化及规则/指南、公共表单、权限专家 |
+| `@levin/admin-framework` | 6.1.19 | 6.1.20 | 列表标签化及规则/指南、公共表单、权限专家 |
 | `@levin/bpm-runtime-ui` | 6.1.14 | 6.1.15 | 查询占位符与公共展示约定对齐 |
 | `@levin/oak-base-admin` | 6.1.19 | 6.1.20 | 配套业务页面、权限手册与文档中心 |
 
 ## 接入和兼容
 
-列表美化接入见 [使用指南](../../packages/business/admin-framework/docs/list-beautify-guide.md)、[设计](../../packages/business/admin-framework/docs/list-beautify-design.md)、[实现](../../packages/business/admin-framework/docs/list-beautify-implementation.md)。管理框架提供三参数方法、四类列类型、稳定预设、三种状态色系、固定布尔配色、名称首字及两级美化设置，保留子项目必要覆盖说明。
+列表标签化接入见 [使用指南](../../packages/business/admin-framework/docs/list-beautify-guide.md)、[设计](../../packages/business/admin-framework/docs/list-beautify-design.md)、[实现](../../packages/business/admin-framework/docs/list-beautify-implementation.md)。管理框架提供三参数方法、四类列类型、稳定预设、三种状态色系、固定布尔配色、名称首字及两级标签化设置，保留子项目必要覆盖说明。
 
 新增底层公开接口的实际消费者提高最低依赖：common-ui/layouts 及管理框架要求 foundation 至少 6.1.4，layouts 要求 common-ui 至少 6.1.4。其他补丁仍在兼容范围的依赖下限保持原值，不因统一批次重发消费者。
 
-子项目升级 `@levin/admin-framework@~6.1.20`；需要基础业务页和新手册时同时升级 `@levin/oak-base-admin@~6.1.20`，更新锁文件并重新构建。公共列表按保存设置及默认规则生效，自定义列表需按指南接入公开组件。列表美化不新增数据库迁移，其他业务能力继续使用配套后端契约。
+子项目升级 `@levin/admin-framework@~6.1.20`；需要基础业务页和新手册时同时升级 `@levin/oak-base-admin@~6.1.20`，更新锁文件并重新构建。公共列表按保存设置及默认规则生效，自定义列表需按指南接入公开组件。列表标签化不新增数据库迁移，其他业务能力继续使用配套后端契约。
 
 ## 发布与验证
 
@@ -60,7 +60,7 @@
 
 ## 本轮界面修复：6.1.21
 
-本轮仅管理框架与基础业务包更新到6.1.21，其他成功包不重发。范围包含空值普通短横线、详情继承列表美化、下拉面板最小触发框宽度、单行自然查询最多1.5倍同比例扩张、行内按钮紧跟条件、上下均衡留白、开票复合查询严格单行、自然日期时间范围足够宽，以及全局枚举名称与描述分离提示。等宽范围沿用原有处理；原值、提交、授权和业务接口不变。Oak的管理框架最低依赖提高为~6.1.21，安装时同步更新锁文件。
+本轮仅管理框架与基础业务包更新到6.1.21，其他成功包不重发。范围包含空值普通短横线、详情继承列表标签化、下拉面板最小触发框宽度、单行自然查询最多1.5倍同比例扩张、行内按钮紧跟条件、上下均衡留白、开票复合查询严格单行、自然日期时间范围足够宽，以及全局枚举名称与描述分离提示。等宽范围沿用原有处理；原值、提交、授权和业务接口不变。Oak的管理框架最低依赖提高为~6.1.21，安装时同步更新锁文件。
 
 ```bash
 pnpm add @levin/admin-framework@~6.1.21 @levin/oak-base-admin@~6.1.21

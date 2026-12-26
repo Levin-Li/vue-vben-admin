@@ -10,9 +10,9 @@
 
 [2026-12-26 组织用户选择器搜索弹层闪烁修复发布](releases/20261226-user-org-selector-flicker.md)
 
-[2026-12-26 详情美化资格修复发布](releases/20261226-detail-beautify-eligibility.md)
+[2026-12-26 详情标签化资格修复发布](releases/20261226-detail-beautify-eligibility.md)
 
-[2026-12-25 列表美化及配套模块发布](releases/20261225-list-beautify.md)
+[2026-12-25 列表标签化及配套模块发布](releases/20261225-list-beautify.md)
 
 [2026-12-25 页面展示设置、AI配置及区域渐变配套发布](releases/20261225-page-display-agent.md)
 

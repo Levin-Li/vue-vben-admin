@@ -40,9 +40,9 @@ function updateConfig(patch: Partial<CrudPageDisplayListConfig>) {
   <!-- 专属设置融入主抽屉工具区，避免重复外框和外围间距。 -->
   <section class="contents">
     <Form layout="inline" :style="{ display: 'contents' }">
-      <Form.Item label="美化显示" class="mb-0">
+      <Form.Item label="标签化显示" class="mb-0">
         <Radio.Group
-          aria-label="列表美化显示"
+          aria-label="列表标签化显示"
             button-style="solid"
             option-type="button"
           :value="config.beautifyDisplay ?? 'default'"

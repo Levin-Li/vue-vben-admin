@@ -30,6 +30,8 @@ export interface ListBeautifyCellConfig {
   formatValue?: (value: unknown) => string;
   listDisplay?: ListBeautifyDisplay;
   loading?: boolean;
+  /** 列表沿用该列原有换行/截断策略的最大行数；详情不传，保留完整展示。 */
+  maxLines?: number;
   maxItems?: number;
   options?: SelectOption[];
   title: string;
@@ -158,7 +160,7 @@ export function isListBeautifyLinkField(
 }
 
 /**
- * 列表和详情共用的可美化资格。
+ * 列表和详情共用的可标签化资格。
  *
  * 资格只读取列表字段元数据与已生效的显示设置；详情附加的 options 仅用于文案，
  * 不能作为有限选项证据（普通详情字段也会携带空数组）。
@@ -234,9 +236,9 @@ export function getListBeautifyPreset(
   columnType: ListBeautifyColumnType,
 ): ListBeautifyPreset {
   const columnTitle = title.trim();
-  if (!columnTitle) throw new Error('美化显示需要非空列名');
+  if (!columnTitle) throw new Error('标签化显示需要非空列名');
   if (!['boolean', 'enum', 'dictionary', 'other'].includes(columnType)) {
-    throw new Error('美化显示需要明确的列类型');
+    throw new Error('标签化显示需要明确的列类型');
   }
   const rawValue = typeof value === 'object' ? value.value : value;
   const label =
@@ -244,7 +246,7 @@ export function getListBeautifyPreset(
       ? (value.label ?? String(rawValue))
       : String(rawValue);
   if (!isListBeautifyScalar(rawValue))
-    throw new Error('美化显示需要非空标量列值');
+    throw new Error('标签化显示需要非空标量列值');
   if (columnType === 'boolean') {
     if (typeof rawValue !== 'boolean') throw new Error('布尔列需要真实布尔值');
     return {

@@ -1,8 +1,8 @@
 # @levin/admin-framework
 
-[列表美化显示指南](docs/list-beautify-guide.md)说明列表与字段配置、40 套稳定预设及自定义列表接入。
+[列表标签化显示指南](docs/list-beautify-guide.md)说明列表与字段配置、40 套稳定预设及自定义列表接入。
 
-列表美化显示的 [设计](docs/list-beautify-design.md) 与 [实现说明](docs/list-beautify-implementation.md)。
+列表标签化显示的 [设计](docs/list-beautify-design.md) 与 [实现说明](docs/list-beautify-implementation.md)。
 
 所有子项目必须遵循 [模块开发规范](docs/MODULE-DEVELOPMENT-STANDARD.md) 和 [开发规范总索引](docs/00-开发规范总索引.md)，统一执行 Git、OpenSpec 和 AI Agent 工作流程。按[接入手册](docs/manual/downstream.md)配置根入口和检查工具。
 

@@ -85,6 +85,13 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.list-beautify-label-clamped {
+  display: -webkit-box;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--list-beautify-lines, 1);
+}
 .list-beautify-dot {
   width: 0.375rem;
   height: 0.375rem;

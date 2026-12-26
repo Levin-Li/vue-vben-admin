@@ -8400,6 +8400,7 @@ function getTableBeautifyProps(key: unknown, record: GenericRecord) {
     listDisplay: pageDisplayConfig.value.list?.beautifyDisplay,
     columnDisplay: header?.beautifyDisplay ?? field?.beautifyDisplay,
     loading: field ? isTableDisplayOptionLoading(field) : false,
+    maxLines: cellTextLines(field),
     formatValue: (value: unknown) => field
       ? isNumericField(field) ? formatNumericValue(field, value, 'list') : formatCellValue(field, value)
       : String(value ?? '-'),
@@ -8624,10 +8625,14 @@ function getCellTooltipText(field: CrudFieldConfig | undefined, value: any) {
 }
 
 // 让浏览器依据单元格实际宽度裁剪。字体、缩放和拖动列宽都不需要重算字符数。
-function cellTextStyle(field?: CrudFieldConfig) {
-  const lines = !field || field.cellSingleLine
+function cellTextLines(field?: CrudFieldConfig) {
+  return !field || field.cellSingleLine
     ? 1
     : resolveCellLines(pageDisplayConfig.value.list, getPageDisplayHeader(field.key));
+}
+
+function cellTextStyle(field?: CrudFieldConfig) {
+  const lines = cellTextLines(field);
   return lines === 1 ? undefined : { WebkitLineClamp: lines };
 }
 
@@ -11713,7 +11718,7 @@ watch(
                 class="m-0 whitespace-pre-wrap break-words text-sm leading-6"
                 >{{ getTableCellValue(record, column.key) }}</pre
               >
-              <!-- 空值先显示普通占位符，避免进入美化、状态标签或快捷开关。 -->
+              <!-- 空值先显示普通占位符，避免进入标签化、状态标签或快捷开关。 -->
               <span v-else-if="isCrudEmptyTableCellPlaceholder(getTableField(column.key), getTableCellValue(record, column.key))">-</span>
               <Switch
                 v-else-if="
@@ -11811,10 +11816,26 @@ watch(
                   }}
                 </Tag>
               </Tooltip>
-              <ListBeautifyCell
+              <Tooltip
                 v-else-if="shouldBeautifyTableCell(column.key, record)"
-                v-bind="getTableBeautifyProps(column.key, record)"
-              />
+                :mouse-enter-delay="CRUD_TOOLTIP_MOUSE_ENTER_DELAY"
+                overlay-class-name="vben-crud-cell-tooltip"
+                :title="
+                  shouldUseCellTooltip(
+                    getTableField(column.key),
+                    getTableCellValue(record, column.key),
+                  )
+                    ? getCellTooltipText(
+                        getTableField(column.key),
+                        getTableCellValue(record, column.key),
+                      )
+                    : undefined
+                "
+              >
+                <ListBeautifyCell
+                  v-bind="getTableBeautifyProps(column.key, record)"
+                />
+              </Tooltip>
               <Tag
                 class="crud-status"
                   :data-enum-description="getEnumCellDescription(getTableField(column.key), getTableCellValue(record, column.key))"

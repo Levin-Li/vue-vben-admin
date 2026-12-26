@@ -54,7 +54,7 @@ afterEach(() => {
 });
 
 describe('列表单元格说明与租户列', () => {
-  it('列表美化随字段传入已加载的选项，而不是只传字段上的静态 options', async () => {
+  it('列表标签化随字段传入已加载的选项，而不是只传字段上的静态 options', async () => {
     const options = [
       { label: '法人', value: 'Legal', enumDescription: '企业法人等组织' },
     ];

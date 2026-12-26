@@ -1,5 +1,7 @@
 import type { CrudFieldConfig, CrudPageDisplayConfig } from '../types';
 
+import { readFileSync } from 'node:fs';
+
 import { mount } from '@vue/test-utils';
 import { Radio } from 'ant-design-vue';
 import { describe, expect, it } from 'vitest';
@@ -19,7 +21,7 @@ import { parseSettingsPatch } from '../page-display-agent';
 import ListSettings from '../page-display-settings-list-tab-v2.vue';
 import ColumnSettings from '../page-display-settings-v2-property-panel.vue';
 
-describe('列表自动美化', () => {
+describe('列表自动标签化', () => {
   const status: CrudFieldConfig = {
     key: 'status',
     label: '合作状态',
@@ -32,7 +34,7 @@ describe('列表自动美化', () => {
   const resolve = (field: CrudFieldConfig, extra = {}) =>
     resolveListBeautifyMode({ title: field.label, field, ...extra });
 
-  it('默认仅美化名称及有限选项，不按字段名猜测有限状态', () => {
+  it('默认仅标签化名称及有限选项，不按字段名猜测有限状态', () => {
     expect(resolve(status)).toBe('tag');
     expect(
       resolve({ key: 'active', label: '有效', valueType: 'boolean' }),
@@ -281,6 +283,42 @@ describe('列表自动美化', () => {
     }
   });
 
+  it('标签文字沿用列表列的行数策略，未传时不改变换行', async () => {
+    const wrapper = mount(Cell, {
+      props: { title: '客户名称', value: '一段很长的客户名称' },
+    });
+    expect(wrapper.get('.list-beautify-label').classes()).not.toContain(
+      'list-beautify-label-clamped',
+    );
+    await wrapper.setProps({ maxLines: 1 });
+    expect(wrapper.get('.list-beautify-label').classes()).toContain(
+      'list-beautify-label-clamped',
+    );
+    expect(
+      wrapper.get('.list-beautify-label').element.style.getPropertyValue(
+        '--list-beautify-lines',
+      ),
+    ).toBe('1');
+    await wrapper.setProps({ maxLines: 3 });
+    expect(
+      wrapper.get('.list-beautify-label').element.style.getPropertyValue(
+        '--list-beautify-lines',
+      ),
+    ).toBe('3');
+    await wrapper.setProps({ maxLines: undefined });
+    expect(wrapper.get('.list-beautify-label').classes()).not.toContain(
+      'list-beautify-label-clamped',
+    );
+    wrapper.unmount();
+  });
+
+  it('列表把原有行列数传给标签，并给标签单元格补完整文本悬停提示', () => {
+    const source = readFileSync(__dirname + '/../dynamic-crud-page.vue', 'utf8');
+    expect(source).toContain('maxLines: cellTextLines(field),');
+    expect(source).toContain('overlay-class-name="vben-crud-cell-tooltip"');
+    expect(source).toContain('getCellTooltipText(');
+  });
+
   it('多值沿用前三项和剩余数量的摘要，不裁剪原始数组', () => {
     const values = ['a', 'b', 'c', 'd', 'e'];
     const wrapper = mount(Cell, { props: { title: '类型', value: values, columnType: 'enum' } });
@@ -363,7 +401,7 @@ describe('列表自动美化', () => {
     }
   });
 
-  it('格式化后的短横线不装饰，数字零及布尔否继续正常美化', async () => {
+  it('格式化后的短横线不装饰，数字零及布尔否继续正常标签化', async () => {
     const wrapper = mount(Cell, {
       props: { title: status.label, field: status, value: 'missing', formatValue: () => '-' },
     });
@@ -438,7 +476,7 @@ describe('列表自动美化', () => {
     });
     const group = list
       .findAllComponents(Radio.Group)
-      .find((item) => item.attributes('aria-label') === '列表美化显示')!;
+      .find((item) => item.attributes('aria-label') === '列表标签化显示')!;
     expect(group.props('optionType')).toBe('button');
     expect(group.props('buttonStyle')).toBe('solid');
     expect(group.props('options')).toEqual([
@@ -462,7 +500,7 @@ describe('列表自动美化', () => {
     });
     const setting = column
       .findAllComponents(Radio.Group)
-      .find((item) => item.attributes('aria-label') === '字段美化显示')!;
+      .find((item) => item.attributes('aria-label') === '字段标签化显示')!;
     expect(setting.props('optionType')).toBe('button');
     expect(setting.props('buttonStyle')).toBe('solid');
     expect(setting.props('options')).toEqual([
@@ -474,7 +512,7 @@ describe('列表自动美化', () => {
       { beautifyDisplay: 'on' },
     ]);
     await column.setProps({ view: 'edit' });
-    expect(column.find('[aria-label="字段美化显示"]').exists()).toBe(false);
+    expect(column.find('[aria-label="字段标签化显示"]').exists()).toBe(false);
     column.unmount();
     list.unmount();
   });

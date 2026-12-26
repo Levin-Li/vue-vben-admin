@@ -17,7 +17,7 @@ import {
 } from '../framework-commons';
 
 describe('@levin/admin-framework public entry', () => {
-  it('两个公开入口复用同一列表美化组件与稳定映射', () => {
+  it('两个公开入口复用同一列表标签化组件与稳定映射', () => {
     expect(ListBeautifyCell).toBe(FrameworkCell);
     expect(getListBeautifyPreset).toBe(frameworkPreset);
     expect(getListBeautifyPreset('名称', '客户一', 'other')).toEqual(

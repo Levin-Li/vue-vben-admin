@@ -17,6 +17,12 @@ import './list-beautify.css';
 
 const props = defineProps<ListBeautifyCellConfig>();
 const limit = computed(() => props.maxItems ?? 3);
+const lineClamp = computed(() => {
+  const lines = props.maxLines;
+  return typeof lines === 'number' && Number.isFinite(lines) && lines > 0
+    ? Math.max(1, Math.trunc(lines))
+    : undefined;
+});
 
 const mode = computed(() => resolveListBeautifyMode(props));
 const columnType = computed(
@@ -109,7 +115,10 @@ const items = computed(() => {
         class="list-beautify-dot"
         aria-hidden="true"
       ></span>
-      <span class="list-beautify-label"
+      <span
+        class="list-beautify-label"
+        :class="{ 'list-beautify-label-clamped': lineClamp }"
+        :style="lineClamp ? { '--list-beautify-lines': String(lineClamp) } : undefined"
         ><slot>{{ item.label }}</slot></span
       >
     </span>
