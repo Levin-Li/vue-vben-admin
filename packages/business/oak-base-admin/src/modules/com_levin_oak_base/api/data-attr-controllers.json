@@ -278,6 +278,7 @@
   "4b1a23e8-36e0-36cc-844d-0ea92afd2870" : "com.levin.oak.base.controller.BizSettingController",
   "4b25ebb2-ae05-3337-b03a-06c16509e8df" : "com.levin.oak.base.controller.admin.AmisEditorController",
   "4b2e844a-54de-34af-bc9c-9d4c428e5358" : "com.levin.oak.base.controller.BizTenantSiteController",
+  "4b4faa02-8f4a-35b9-b08c-64b141b7789f" : "com.levin.oak.base.controller.BizUiSettingRuntimeController",
   "4b521b6a-77b9-3105-8625-e1912ecd38f0" : "com.levin.oak.base.controller.InvitationLinkAdminController",
   "4b7be3ff-dcd0-365d-8cca-5fefa97bcd3f" : "com.levin.oak.base.controller.BizSimpleFormController",
   "4b93d403-0dce-30ef-9043-b69775c643b3" : "com.levin.oak.base.controller.BizUrlExAclController",

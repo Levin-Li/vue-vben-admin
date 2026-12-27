@@ -3490,20 +3490,20 @@
     "triggers": [
       {
         "ref": "/Menu/create",
-        "at": "views/menu/menu-form-drawer.vue:303",
+        "at": "views/menu/menu-form-drawer.vue:307",
         "actionName": "新增",
         "uses": [
           "views/menu/index.vue:858 MenuFormDrawer"
         ],
         "issues": [
-          "views/menu/menu-form-drawer.vue:303 /Menu/create 未定位到唯一触发操作"
+          "views/menu/menu-form-drawer.vue:307 /Menu/create 未定位到唯一触发操作"
         ],
         "action": "footer · Button · 确定 · @click · submit",
         "type": "模板事件",
         "chain": [
           "submit"
         ],
-        "entry": "views/menu/menu-form-drawer.vue:484"
+        "entry": "views/menu/menu-form-drawer.vue:488"
       },
       {
         "ref": "/Menu/list",
@@ -3516,7 +3516,7 @@
         "chain": [
           "menuOptionsLoader"
         ],
-        "entry": "views/menu/config.ts:152"
+        "entry": "views/menu/config.ts:151"
       }
     ],
     "shared": [],
@@ -3524,7 +3524,7 @@
     "declaredActions": {},
     "conditional": [
       {
-        "at": "views/menu/config.ts:119",
+        "at": "views/menu/config.ts:118",
         "endpoint": "/Tenant/list",
         "condition": "下拉 tenantId · 仅平台用户可见 · 查询",
         "operation": "com.levin.oak.base:平台数据-平台租户::查询列表"

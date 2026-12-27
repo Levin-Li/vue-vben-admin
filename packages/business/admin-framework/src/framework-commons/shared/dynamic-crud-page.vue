@@ -1019,6 +1019,7 @@ const pageDisplaySettingsOpen = ref(false);
 const pageDisplaySettingSaving = ref(false);
 // 设置抽屉保持独立的 REM 草稿。根字号变化只重算运行列宽，不触发重新加载或覆盖编辑。
 const displayRem = ref<CrudPageDisplayConfig>();
+const displayBaseSettings = ref<Record<string, any>>();
 // 临时预览只覆盖当前页面的渲染输入，不更新已加载记录或上传基线。
 const previewRem = ref<CrudPageDisplayConfig>();
 function previewPageDisplay(config: CrudPageDisplayConfig) {
@@ -1101,16 +1102,28 @@ async function loadPageDisplaySettings(force = false, updateTitle = false, verif
     return;
   }
   const meta = route.meta as Record<string, any>;
-  if (meta.displaySettings !== undefined || meta.displaySettingsBase !== undefined) {
+  if (meta.displayDerived) {
     pageDisplaySettingRecord.value = null;
     pageDisplayTitleRecord.value = null;
+    let baseSettings: Record<string, any> | undefined;
+    const baseId = String(meta.displayBaseSettingId || '');
+    if (baseId) {
+      try {
+        const basePayload: any = await requestClient.get('/UiSetting/use/base', { params: { id: baseId } });
+        baseSettings = basePayload?.valueContent?.pageDisplay;
+      } catch (error) {
+        console.warn('加载展示基础配置失败，将按开发默认处理。', error);
+      }
+    }
+    displayBaseSettings.value = baseSettings;
     displayRem.value = mergeDisplaySettings(
-      meta.displaySettingsBase ? readDisplayRem(meta.displaySettingsBase) : undefined,
+      baseSettings ? readDisplayRem(baseSettings) : undefined,
       meta.displaySettings ? readDisplayRem(meta.displaySettings) : undefined,
     );
     if (force) previewRem.value = undefined;
     return;
   }
+  displayBaseSettings.value = undefined;
 
   try {
     const resolution = await resolveUiSettingRuntimeWithScope(
@@ -1145,18 +1158,21 @@ async function loadPageDisplaySettings(force = false, updateTitle = false, verif
 
 async function savePageDisplaySettings(payload: {
   config: CrudPageDisplayConfig;
+  displayBaseOverride?: Record<string, any>;
+  displayDefaultOverride?: Record<string, any>;
   scope: Record<string, any>;
 }, verify?: () => void): Promise<{ verified: boolean; message: string }> {
   const code = pageDisplaySettingCode.value;
   if (!code || pageDisplaySettingSaving.value) return { verified: false, message: '配置不可保存或正在保存，未发起重复上传' };
   const menuId = String(route.meta.pageMenuId || '');
-  if (menuId) {
+  const derived = Boolean((route.meta as any).displayDerived);
+  if (menuId && derived) {
     pageDisplaySettingSaving.value = true;
     try {
       const meta = route.meta as Record<string, any>;
-      const base = meta.displaySettingsBase ? readDisplayRem(meta.displaySettingsBase) : undefined;
+      const base = displayBaseSettings.value ? readDisplayRem(displayBaseSettings.value) : undefined;
       const current = saveDisplayRem(payload.config);
-      const override = diffDisplaySettings(base, current) ?? {};
+      const override = payload.displayBaseOverride ?? diffDisplaySettings(base, current) ?? {};
       verify?.();
       const before: any = await requestClient.get('/Menu/retrieve', { params: { id: menuId } });
       verify?.();
@@ -1198,7 +1214,7 @@ async function savePageDisplaySettings(payload: {
       tenantId: payload.scope.tenantId || null,
       type: 'PageDisplay',
       userType: payload.scope.userType || null,
-      valueContent: { pageDisplay: saveDisplayRem(payload.config) },
+      valueContent: { pageDisplay: payload.displayDefaultOverride ?? saveDisplayRem(payload.config) },
     };
     verify?.();
     const saved = await saveUiSettingWithCandidates(
@@ -3049,6 +3065,10 @@ const pageDisplaySettingCode = computed(
     props.config.pageDisplaySettingCode ||
     resolvePageDisplaySettingCode(pageEntryPath),
 );
+const displayDerived = computed(() => Boolean((route.meta as any).displayDerived));
+const displayBaseSettingCode = computed(
+  () => String((route.meta as any).displayBaseSettingCode || pageDisplaySettingCode.value || ''),
+);
 const pageDisplayScriptTestContext = computed(() => {
   // 脚本工作台复用列表运行时上下文；无列表数据时显式保留空 row/form。
   const firstRecord = dataSource.value[0] || {};
@@ -3071,7 +3091,7 @@ const pageDisplayAgentContext = {
   path: pageEntryPath,
   authorized: () => canManagePageDisplaySettings.value && isSuperAdminUser(userStore.userInfo) && pageActive.value &&
     (route.matched?.at(-1)?.aliasOf?.path || route.path) === pageEntryPath,
-  save: async (payload: { config: CrudPageDisplayConfig; scope: Record<string, unknown> }) => {
+  save: async (payload: { config: CrudPageDisplayConfig; displayBaseOverride?: Record<string, any>; displayDefaultOverride?: Record<string, any>; scope: Record<string, unknown> }) => {
     const identity = JSON.stringify([userStore.userInfo?.id, pageDisplayContextKey.value]);
     const verify = () => {
       if (!pageDisplayAgentContext.authorized() || identity !== JSON.stringify([userStore.userInfo?.id, pageDisplayContextKey.value])) throw Error('页面配置账号或权限已变化，停止操作');
@@ -13426,10 +13446,11 @@ watch(
       :list-operation-candidates="listOperationCandidates"
       :code="pageDisplaySettingCode"
       :menu-id="String(route.meta.pageMenuId || '')"
-      :display-settings-base="(route.meta as any).displaySettingsBase"
+      :default-query-auto-search="props.config.defaultQueryAutoSearch"
+      :display-base-settings="displayBaseSettings"
+      :display-base-setting-code="displayBaseSettingCode"
+      :display-derived="displayDerived"
       :display-settings-override="(route.meta as any).displaySettings"
-      :display-source-menu-id="String((route.meta as any).displaySourceMenuId || '')"
-      :display-origin-menu-id="String((route.meta as any).displayOriginMenuId || '')"
       :default-keep-alive="routeDefaultKeepAlive"
       :domain-object="props.config.domainObject"
       :fields="effectiveFields"

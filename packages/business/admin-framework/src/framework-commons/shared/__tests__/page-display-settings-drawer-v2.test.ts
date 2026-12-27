@@ -1321,3 +1321,62 @@ it('上传与预览不能跳过接口必填默认值校验，字段强制更新�
     }
   } finally { wrapper.unmount(); document.body.innerHTML = ''; }
 });
+
+it('保存时相对开发默认仅输出实际差异', async () => {
+  const wrapper = mount(PageDisplaySettingsDrawerV2, {
+    attachTo: document.body,
+    props: {
+      code: '/Test',
+      fields: [{ key: 'name', label: '名称', search: true }],
+      detailFields: [{ key: 'name', label: '名称' }],
+      open: true,
+      modelValue: { version: 1, query: { autoSearch: false } },
+    },
+  });
+  try {
+    await flushPromises();
+    upload();
+    await flushPromises();
+    const saved = wrapper.emitted('save')?.at(-1)?.[0] as {
+      config: CrudPageDisplayConfig;
+      displayDefaultOverride?: Record<string, any>;
+    };
+    expect(saved.displayDefaultOverride).toEqual({
+      query: { autoSearch: false },
+    });
+    expect(saved.config.query?.autoSearch).toBe(false);
+  } finally {
+    wrapper.unmount();
+    document.body.innerHTML = '';
+  }
+});
+
+it('保存时相对所选基础配置计算增量，不把继承值写成覆盖', async () => {
+  const wrapper = mount(PageDisplaySettingsDrawerV2, {
+    attachTo: document.body,
+    props: {
+      code: '/Test',
+      displayBaseSettings: { query: { autoSearch: false } },
+      fields: [{ key: 'name', label: '名称', search: true }],
+      detailFields: [{ key: 'name', label: '名称' }],
+      open: true,
+      modelValue: { version: 1, query: { autoSearch: false } },
+    },
+  });
+  try {
+    await flushPromises();
+    upload();
+    await flushPromises();
+    const saved = wrapper.emitted('save')?.at(-1)?.[0] as {
+      displayBaseOverride?: Record<string, any>;
+      displayDefaultOverride?: Record<string, any>;
+    };
+    expect(saved.displayDefaultOverride).toEqual({
+      query: { autoSearch: false },
+    });
+    expect(saved.displayBaseOverride).toEqual({});
+  } finally {
+    wrapper.unmount();
+    document.body.innerHTML = '';
+  }
+});

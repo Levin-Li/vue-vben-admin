@@ -8,6 +8,8 @@ export interface SettingsAgentContext {
   authorized: () => boolean;
   save: (payload: {
     config: import('./types').CrudPageDisplayConfig;
+    displayBaseOverride?: Record<string, any>;
+    displayDefaultOverride?: Record<string, any>;
     scope: Record<string, unknown>;
   }) => Promise<{ verified: boolean; message: string }>;
 }

@@ -28,9 +28,8 @@ export interface BackendMenuInfo {
   replacePath?: null | string;
   requireAuthorizations?: null | string[];
   viewPath?: null | string;
+  displayBaseSettingId?: null | string;
   displaySettings?: Record<string, any> | null;
-  sourceMenuId?: null | string;
-  originMenuId?: null | string;
 }
 
 interface RouteMappingLookup {
@@ -274,7 +273,7 @@ function convertLeafRoute(
   const routePath =
     independentEntry || fixedQueryError
       ? instancePath || (
-          !fixedQueryError && item.sourceMenuId && normalizedPath.startsWith('/')
+          !fixedQueryError && isSeparatePageEntry && (item.displayBaseSettingId || (item.displaySettings !== undefined && item.displaySettings !== null)) && normalizedPath.startsWith('/')
             ? normalizedPath
             : `/menu/${encodeURIComponent(item.id || normalizedPath)}`
         )
@@ -509,14 +508,21 @@ export function buildMenuRoutes(
       const menu = route.meta?.pageMenuId
         ? menuById.get(String(route.meta.pageMenuId))
         : undefined;
-      if (menu && (menu.displaySettings || menu.originMenuId || menu.sourceMenuId)) {
-        const origin = menu.originMenuId ? menuById.get(String(menu.originMenuId)) : undefined;
+      const baseMapping = menu?.viewPath
+        ? lookup.byViewPath.get(String(menu.viewPath))
+        : undefined;
+      const menuPath = normalizePath(menu?.path);
+      const derived = Boolean(
+        menu && baseMapping && menuPath && menuPath !== normalizePath(baseMapping.path)
+        && (menu.displayBaseSettingId || (menu.displaySettings !== undefined && menu.displaySettings !== null)),
+      );
+      if (menu && derived) {
         route.meta = {
           ...route.meta,
-          displaySettings: menu.displaySettings ?? undefined,
-          displaySettingsBase: origin?.displaySettings ?? undefined,
-          displaySourceMenuId: menu.sourceMenuId ?? undefined,
-          displayOriginMenuId: menu.originMenuId ?? undefined,
+          displayBaseSettingCode: baseMapping?.path,
+          displayBaseSettingId: menu.displayBaseSettingId ?? undefined,
+          displayDerived: true,
+          displaySettings: menu.displaySettings ?? {},
         };
       }
       if (route.children) attachDisplaySettings(route.children as RouteRecordStringComponent[]);

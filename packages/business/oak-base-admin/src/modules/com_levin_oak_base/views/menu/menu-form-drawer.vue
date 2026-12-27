@@ -276,6 +276,10 @@ async function clearMenuCacheSilently() {
 
 async function submit() {
   if (!String(formState.name || '').trim()) {
+    message.warning('缺少菜单内部标识');
+    return;
+  }
+  if (!String(formState.label || '').trim()) {
     message.warning('请输入菜单名称');
     return;
   }
@@ -352,10 +356,10 @@ function filterTreeNode(input: string, node: Record<string, any>) {
           />
         </Form.Item>
         <Form.Item label="菜单名称" required>
-          <Input v-model:value="formState.name" placeholder="请输入菜单名称" />
+          <Input v-model:value="formState.label" placeholder="请输入菜单名称" />
         </Form.Item>
-        <Form.Item label="菜单标签">
-          <Input v-model:value="formState.label" placeholder="请输入菜单标签" />
+        <Form.Item label="内部标识">
+          <Input v-model:value="formState.name" placeholder="系统内部标识" />
         </Form.Item>
         <Form.Item v-if="isSuperAdmin" label="页面标题">
           <Input :value="formState.pageTitle ?? (formState.label || formState.name)" @update:value="formState.pageTitle=$event" :maxlength="128" placeholder="清空后隐藏" />

@@ -50,8 +50,7 @@ export const menuPageCrudConfig: CrudPageConfig = {
     { key: 'pageTitle', label: '页面标题' },
     { key: 'pageDescription', label: '页面描述' },
     { key: 'displaySettings', label: '展示设置', detail: false },
-    { key: 'sourceMenuId', label: '来源菜单', detail: false },
-    { key: 'originMenuId', label: '原始页面菜单', detail: false },
+    { key: 'displayBaseSettingId', label: '展示基础配置', detail: false },
     {
       visibleForPlatformUser: true,
       key: 'tenantName',
@@ -143,7 +142,7 @@ export const menuPageCrudConfig: CrudPageConfig = {
       width: 180,
     },
     { key: 'containsName', label: '菜单名称', form: false, search: true },
-    { key: 'name', label: '菜单名称', required: true, table: true, width: 150 },
+    { key: 'name', label: '内部标识', required: true, table: true, width: 150 },
     { key: 'containsPath', label: '路径', form: false, search: true },
     { key: 'path', label: '路径', required: true, table: true, width: 220 },
     {
@@ -198,7 +197,7 @@ export const menuPageCrudConfig: CrudPageConfig = {
       type: 'select',
       width: 130,
     },
-    { key: 'label', label: '菜单标签', table: true, width: 160 },
+    { key: 'label', label: '菜单名称', table: true, width: 160 },
     { key: 'target', label: '目标', table: true, width: 120 },
     { key: 'icon', label: '图标', table: true, type: 'image', width: 90 },
     {

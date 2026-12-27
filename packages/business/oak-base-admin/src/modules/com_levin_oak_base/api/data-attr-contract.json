@@ -201690,6 +201690,9 @@
       "creator" : {
         "stringLength" : 128
       },
+      "displayBaseSettingId" : {
+        "stringLength" : 64
+      },
       "domain" : {
         "stringLength" : null
       },
@@ -201723,9 +201726,6 @@
       "orderCode" : {
         "stringLength" : null
       },
-      "originMenuId" : {
-        "stringLength" : 64
-      },
       "pageTitle" : {
         "stringLength" : 128
       },
@@ -201737,9 +201737,6 @@
       },
       "publicAccess" : {
         "stringLength" : null
-      },
-      "sourceMenuId" : {
-        "stringLength" : 64
       },
       "target" : {
         "stringLength" : 64
@@ -369734,6 +369731,20 @@
     "operation" : "com.levin.oak.base:平台数据-界面设置::更新",
     "methods" : [ "PUT" ],
     "pathPatterns" : [ "/com.levin.oak.base/V1/api/UiSetting/update" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "4b4faa02-8f4a-35b9-b08c-64b141b7789f",
+    "operation" : null,
+    "methods" : [ "GET" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/UiSetting/use/base" ],
     "restricted" : false,
     "groups" : [ ],
     "requestRoots" : [ ],
