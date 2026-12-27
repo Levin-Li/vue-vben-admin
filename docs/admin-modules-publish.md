@@ -1,5 +1,7 @@
 # 后台前端模块发布说明
 
+[2026-12-27 菜单展示设置、详情操作与菜单表单修复发布](releases/20261227-menu-display-settings.md)
+
 [2026-12-27 查询输入可辨识、文本输入策略与日期时间最小宽度发布](releases/20261227-query-input-clarity.md)
 
 [2026-12-26 范围选择器单值最小宽度补发](releases/20261226-range-single-min-6130.md)

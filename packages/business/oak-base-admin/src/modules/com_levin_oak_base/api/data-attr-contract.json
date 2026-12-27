@@ -201723,6 +201723,9 @@
       "orderCode" : {
         "stringLength" : null
       },
+      "originMenuId" : {
+        "stringLength" : 64
+      },
       "pageTitle" : {
         "stringLength" : 128
       },
@@ -201734,6 +201737,9 @@
       },
       "publicAccess" : {
         "stringLength" : null
+      },
+      "sourceMenuId" : {
+        "stringLength" : 64
       },
       "target" : {
         "stringLength" : 64

@@ -49,6 +49,9 @@ export const menuPageCrudConfig: CrudPageConfig = {
   detailExtraFields: [
     { key: 'pageTitle', label: '页面标题' },
     { key: 'pageDescription', label: '页面描述' },
+    { key: 'displaySettings', label: '展示设置', detail: false },
+    { key: 'sourceMenuId', label: '来源菜单', detail: false },
+    { key: 'originMenuId', label: '原始页面菜单', detail: false },
     {
       visibleForPlatformUser: true,
       key: 'tenantName',
