@@ -2,7 +2,7 @@
 import type { MenuFixedQuery } from '@levin/admin-framework/framework-commons/menu-fixed-query';
 import type { CrudPageConfig } from '@levin/admin-framework/framework-commons/shared/types';
 
-import { computed, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 
 import { useUserStore } from '@vben/runtime/stores';
 
@@ -92,6 +92,18 @@ const items = computed(() =>
       .toSorted((a, b) => (a.searchOrder ?? 0) - (b.searchOrder ?? 0)),
   ),
 );
+const formQueryKeys = computed(
+  () => new Set(items.value.flatMap((item) => queryItemKeys(item))),
+);
+async function preloadQueryConfig() {
+  if (props.paramsEditor?.trim() || !props.loadConfig || config.value) return;
+  try {
+    config.value = await props.loadConfig();
+  } catch {
+    // 加载失败仍可走扩展条件或 JSON 回退。
+  }
+}
+onMounted(() => { void preloadQueryConfig(); });
 const extensionFieldOptions = computed(() => [
   ...new Map(
     (config.value?.fields || []).map((field) => [
@@ -178,17 +190,21 @@ async function edit(extension = false) {
   Object.keys(pending).forEach((key) => delete pending[key]);
   try {
     if (extension) {
-      extensionRows.value = Object.entries(rawDraft.value).map(
-        ([key, value]) => ({
-          key,
-          type: isKnownExtensionField(key)
-            ? getExtensionFieldType(key)
-            : typeof value === 'number'
-              ? 'number'
-              : 'text',
-          value: typeof value === 'string' ? value : JSON.stringify(value),
-        }),
-      );
+      await preloadQueryConfig();
+      if (session !== current) return;
+      extensionRows.value = Object.entries(rawDraft.value)
+        .filter(([key]) => !formQueryKeys.value.has(key))
+        .map(
+          ([key, value]) => ({
+            key,
+            type: isKnownExtensionField(key)
+              ? getExtensionFieldType(key)
+              : typeof value === 'number'
+                ? 'number'
+                : 'text',
+            value: typeof value === 'string' ? value : JSON.stringify(value),
+          }),
+        );
       return;
     }
     if (!extension && props.paramsEditor?.trim()) {
@@ -314,12 +330,11 @@ function save() {
       .map((key) => optionErrors[key])
       .filter(Boolean);
     if (failed.length > 0) throw new Error(failed.join('；'));
-    const merged = serializeFixedQueryItems(
-      items.value,
-      selected.value,
-      values,
-      options,
-    );
+    const merged = editingExtension.value
+      ? Object.fromEntries(
+          Object.entries(rawDraft.value).filter(([key]) => formQueryKeys.value.has(key)),
+        )
+      : serializeFixedQueryItems(items.value, selected.value, values, options);
     for (const row of extensionRows.value) {
       const key = row.key.trim();
       if (!key || Object.hasOwn(merged, key)) continue;

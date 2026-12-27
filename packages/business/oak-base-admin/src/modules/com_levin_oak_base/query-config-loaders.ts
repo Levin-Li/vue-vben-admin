@@ -36,6 +36,10 @@ export const oakBaseQueryConfigLoaders: NonNullable<
     import('./views/member-user/config').then(
       (module) => module.memberUserPageCrudConfig,
     ),
+  '/system/com_levin_oak_base/customer/index.vue': () =>
+    import('./views/customer/config').then(
+      (module) => module.customerPageCrudConfig,
+    ),
   '/system/com_levin_oak_base/demo/index.vue': () =>
     import('./views/demo/config').then((module) => module.demoPageCrudConfig),
   '/system/com_levin_oak_base/dict/index.vue': () =>

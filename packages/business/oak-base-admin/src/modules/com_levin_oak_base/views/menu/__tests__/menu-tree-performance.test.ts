@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  buildParentTreeOptions,
   collectMenuSubtreeIds,
   filterMenuRows,
   flattenMenuRows,
@@ -12,6 +13,13 @@ function required<T>(value: T | undefined): T {
   if (value === undefined) throw new Error('缺少测试数据');
   return value;
 }
+
+it('上级菜单选择器优先显示菜单标签而不是内部名称', () => {
+  const nodes = buildParentTreeOptions([
+    { id: 'customer', name: '_clob_V1_Customer', label: '客户', children: [] },
+  ] as any);
+  expect(nodes[0]?.title).toBe('客户');
+});
 
 describe('菜单虚拟树的数据完整性', () => {
   const tree = () =>

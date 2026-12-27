@@ -144,7 +144,7 @@ export function buildParentTreeOptions(
       ),
       disabled,
       key: row.id || '',
-      title: row.name || row.label || row.path || row.id || '未命名菜单',
+      title: row.label || row.name || row.path || row.id || '未命名菜单',
       value: row.id || '',
     };
   });

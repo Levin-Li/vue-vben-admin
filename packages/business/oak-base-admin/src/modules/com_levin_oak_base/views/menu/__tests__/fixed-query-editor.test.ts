@@ -91,4 +91,25 @@ describe('菜单参数编辑器回退', () => {
     expect(wrapper.emitted('update:modelValue')?.[0]).toEqual([{ count: 0 }]);
     wrapper.unmount();
   });
+
+  it('表单已配置的固定条件不会重复计入扩展条件，扩展保存也不丢它', async () => {
+    const loadConfig = vi.fn().mockResolvedValue({
+      fields: [{ key: 'name', label: '名称', search: true, type: 'text' }],
+    });
+    const wrapper = shallowMount(FixedQueryEditor, {
+      props: { modelValue: { name: '客户甲' }, loadConfig },
+      global: { renderStubDefaultSlot: true },
+    });
+    await flushPromises();
+    const vm = wrapper.vm as any;
+    expect(vm.formCount).toBe(1);
+    expect(vm.extensionCount).toBe(0);
+    await vm.edit(true);
+    expect(vm.extensionRows).toHaveLength(0);
+    vm.save();
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([
+      { name: '客户甲' },
+    ]);
+    wrapper.unmount();
+  });
 });
