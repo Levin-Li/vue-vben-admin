@@ -57,6 +57,9 @@ import {
   cloneVNode,
   computed,
   h,
+  Comment as VueCommentNode,
+  Fragment as VueFragmentNode,
+  Text as VueTextNode,
   nextTick,
   onActivated,
   onDeactivated,
@@ -9469,6 +9472,33 @@ const drawerPanel = ref<InstanceType<typeof DetailDisplayPanel>>();
 const drawerButtons = computed(() => activeDetailSource.value
   ? displayedButtons(activeDetailSource.value, true)
   : []);
+function hasRenderableActionNodes(nodes: VNode[]): boolean {
+  return nodes.some((node) => {
+    if (node.type === VueCommentNode) return false;
+    if (node.type === VueTextNode) return Boolean(String(node.children ?? '').trim());
+    if (node.type === VueFragmentNode)
+      return hasRenderableActionNodes(node.children as VNode[]);
+    return true;
+  });
+}
+const drawerSlotHasActions = computed(() => {
+  const record = activeDetailSource.value;
+  const slot = slots['row-actions'];
+  if (!record || !slot || !canOperateTenantRecord(record)) return false;
+  return hasRenderableActionNodes(
+    slot({
+      canCreate: showCreateButton.value,
+      openCreate: handleCreate,
+      record,
+      reload: loadList,
+    }),
+  );
+});
+const drawerHasActions = computed(() =>
+  Boolean(drawerButtons.value.length ||
+    (activeDetailSource.value && getRowJsonSchemaFields(activeDetailSource.value).length) ||
+    drawerSlotHasActions.value),
+);
 let detailTextContext:CanvasRenderingContext2D|null|undefined;
 function measureDetailText(text:string){
   if(detailTextContext===undefined){
@@ -13204,7 +13234,7 @@ watch(
         :beautify="getDetailBeautifyConfig"
         :drawer-columns="drawerLayout.columns"
       />
-      <template v-if="drawerButtons.length" #footer>
+      <template v-if="drawerHasActions" #footer>
         <div class="crud-detail-actions flex flex-wrap items-center justify-end">
           <RowButtons v-if="activeDetailSource" :record="activeDetailSource" :footer="true"/>
         </div>

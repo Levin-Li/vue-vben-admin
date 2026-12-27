@@ -3456,6 +3456,48 @@ it('详情定档仅计算当前记录可见且已授权的底部操作，排除�
   }
 });
 
+it('仅通过自定义行操作插槽提供的按钮，也会按当前记录带进详情底部', async () => {
+  const record = { id: 'slot-only', name: '合同', showAction: true };
+  const wrapper = shallowMount(CrudPage, {
+    global: { config: { errorHandler: () => {} } },
+    props: { config: config({
+      allowRetrieve: true, allowEdit: false, allowDelete: false,
+      apiService: { list: async () => ({ items: [record], totals: 1 }) },
+      dataAttrPolicyProvider: async () => ({
+        ...policy(), restricted: false, groups: [], nodes: {}, requestRoots: [],
+        responseRoot: null, viewRoots: { request: [], response: [] },
+      }),
+    }) },
+    slots: {
+      'row-actions': (props: any) => props.record.showAction
+        ? h('button', { class: 'custom-detail-action' }, '专属操作')
+        : null,
+    },
+  });
+  try {
+    await flushPromises();
+    const vm = setupState(wrapper);
+    vm.dataSource = [record];
+    vm.listError = '';
+    vm.loading = false;
+    await flushPromises();
+    vm.detailSource = vm.visibleDataSource[0];
+    vm.actionResultUsesRetrievePolicy = true;
+    vm.actionResultMode = 'showForm';
+    vm.actionResultOpen = true;
+    expect(vm.drawerButtons).toHaveLength(0);
+    expect(vm.drawerSlotHasActions).toBe(true);
+    expect(vm.drawerHasActions).toBe(true);
+
+    vm.dataSource = [{ ...record, showAction: false }];
+    vm.detailSource = vm.visibleDataSource[0];
+    expect(vm.drawerSlotHasActions).toBe(false);
+    expect(vm.drawerHasActions).toBe(false);
+  } finally {
+    wrapper.unmount();
+  }
+});
+
 it('授权列降序起排、单列切换回首页，重置还原无排序请求', async () => {
   const list = vi.fn().mockResolvedValue({ items: [{ id: '1', name: 'A' }], totals: 100 });
   const wrapper = shallowMount(CrudPage, {
