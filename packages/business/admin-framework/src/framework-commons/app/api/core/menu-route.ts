@@ -28,6 +28,9 @@ export interface BackendMenuInfo {
   replacePath?: null | string;
   requireAuthorizations?: null | string[];
   viewPath?: null | string;
+  displaySettings?: Record<string, any> | null;
+  sourceMenuId?: null | string;
+  originMenuId?: null | string;
 }
 
 interface RouteMappingLookup {
@@ -270,7 +273,11 @@ function convertLeafRoute(
   }
   const routePath =
     independentEntry || fixedQueryError
-      ? instancePath || `/menu/${encodeURIComponent(item.id || normalizedPath)}`
+      ? instancePath || (
+          !fixedQueryError && item.sourceMenuId && normalizedPath.startsWith('/')
+            ? normalizedPath
+            : `/menu/${encodeURIComponent(item.id || normalizedPath)}`
+        )
       : mapping?.path || finalPath;
   if (fixedQueryError) {
     return {
@@ -487,6 +494,35 @@ export function buildMenuRoutes(
   const routes = backendMenus
     .map((item) => convertMenuNode(item, lookup))
     .filter(Boolean) as RouteRecordStringComponent[];
+
+  // 菜单拥有自己的展示设置；繁衍页面以最原始页面为系统级基础。
+  const menuById = new Map<string, BackendMenuInfo>();
+  const collectMenus = (items: BackendMenuInfo[]) => {
+    for (const item of items) {
+      if (item.id) menuById.set(String(item.id), item);
+      if (item.children) collectMenus(item.children);
+    }
+  };
+  collectMenus(backendMenus);
+  const attachDisplaySettings = (items: RouteRecordStringComponent[]) => {
+    for (const route of items) {
+      const menu = route.meta?.pageMenuId
+        ? menuById.get(String(route.meta.pageMenuId))
+        : undefined;
+      if (menu && (menu.displaySettings || menu.originMenuId || menu.sourceMenuId)) {
+        const origin = menu.originMenuId ? menuById.get(String(menu.originMenuId)) : undefined;
+        route.meta = {
+          ...route.meta,
+          displaySettings: menu.displaySettings ?? undefined,
+          displaySettingsBase: origin?.displaySettings ?? undefined,
+          displaySourceMenuId: menu.sourceMenuId ?? undefined,
+          displayOriginMenuId: menu.originMenuId ?? undefined,
+        };
+      }
+      if (route.children) attachDisplaySettings(route.children as RouteRecordStringComponent[]);
+    }
+  };
+  attachDisplaySettings(routes);
 
   // 不允许多个菜单占用同一业务实例地址，避免路由覆盖和身份混淆。
   const instances = new Map<string, RouteRecordStringComponent[]>();

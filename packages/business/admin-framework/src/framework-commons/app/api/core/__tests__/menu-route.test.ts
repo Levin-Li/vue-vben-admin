@@ -960,4 +960,33 @@ describe('自定义菜单入口替换', () => {
       '_clob_V1_Role',
     );
   });
+
+  it('繁衍菜单使用可读路径并从原始菜单取系统级展示设置', () => {
+    const root = {
+      id: 'root-menu',
+      name: 'Role',
+      pageType: 'LocalPage',
+      path: '/clob/V1/Role',
+      viewPath: testBackendRouteMappings[0]!.viewPath,
+      displaySettings: { list: { headers: [{ key: 'name', width: 240 }] } },
+    };
+    const child = {
+      id: 'child-menu',
+      name: 'Role',
+      pageType: 'LocalPage',
+      parentId: 'root-menu',
+      path: '/clob/V1/Role_sales_lite',
+      sourceMenuId: 'root-menu',
+      originMenuId: 'root-menu',
+      viewPath: testBackendRouteMappings[0]!.viewPath,
+      displaySettings: { list: { headers: [{ key: 'name', hidden: true }] } },
+    } as any;
+    const route = buildMenuRoutes([root as any, child], testBackendRouteMappings)
+      .find((item) => item.meta?.pageMenuId === 'child-menu');
+    expect(route?.path).toBe('/clob/V1/Role_sales_lite');
+    expect(route?.meta?.displaySettings).toEqual(child.displaySettings);
+    expect(route?.meta?.displaySettingsBase).toEqual(root.displaySettings);
+    expect(route?.meta?.displaySourceMenuId).toBe('root-menu');
+    expect(route?.meta?.displayOriginMenuId).toBe('root-menu');
+  });
 });

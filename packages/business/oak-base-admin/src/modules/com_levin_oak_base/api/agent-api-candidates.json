@@ -566,7 +566,7 @@
       "controllerClass": null,
       "method": "convertMenuNode",
       "action": null,
-      "line": 394,
+      "line": 401,
       "parameters": [
         {
           "name": "item",
@@ -595,7 +595,7 @@
       "controllerClass": null,
       "method": "buildMenuRoutes",
       "action": null,
-      "line": 482,
+      "line": 489,
       "parameters": [
         {
           "name": "backendMenus",
@@ -619,7 +619,7 @@
       "controllerClass": null,
       "method": "convertMenuNodeForTest",
       "action": null,
-      "line": 576,
+      "line": 612,
       "parameters": [
         {
           "name": "item",

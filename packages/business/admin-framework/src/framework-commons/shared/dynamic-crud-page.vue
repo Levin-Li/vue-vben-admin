@@ -11,6 +11,7 @@ import { isCrudSingleLineTextInputField, isCrudTextValueField, resolveCrudTextIn
 import { crudQueryFieldHoverTitle } from './crud-query-field-hint';
 import { defineAdminAsyncComponent as defineAsyncComponent } from './async-component';
 import { readDisplayRem, runtimeDisplaySizes, saveDisplayRem } from './page-display-rem';
+import { diffDisplaySettings, mergeDisplaySettings } from './page-display-inheritance';
 import type { TableColumnsType, UploadFile } from 'ant-design-vue';
 
 import type { VNode } from 'vue';
@@ -1099,6 +1100,17 @@ async function loadPageDisplaySettings(force = false, updateTitle = false, verif
     pageDisplayScopeLoadVersion.value += 1;
     return;
   }
+  const meta = route.meta as Record<string, any>;
+  if (meta.displaySettings !== undefined || meta.displaySettingsBase !== undefined) {
+    pageDisplaySettingRecord.value = null;
+    pageDisplayTitleRecord.value = null;
+    displayRem.value = mergeDisplaySettings(
+      meta.displaySettingsBase ? readDisplayRem(meta.displaySettingsBase) : undefined,
+      meta.displaySettings ? readDisplayRem(meta.displaySettings) : undefined,
+    );
+    if (force) previewRem.value = undefined;
+    return;
+  }
 
   try {
     const resolution = await resolveUiSettingRuntimeWithScope(
@@ -1137,6 +1149,42 @@ async function savePageDisplaySettings(payload: {
 }, verify?: () => void): Promise<{ verified: boolean; message: string }> {
   const code = pageDisplaySettingCode.value;
   if (!code || pageDisplaySettingSaving.value) return { verified: false, message: '配置不可保存或正在保存，未发起重复上传' };
+  const menuId = String(route.meta.pageMenuId || '');
+  if (menuId) {
+    pageDisplaySettingSaving.value = true;
+    try {
+      const meta = route.meta as Record<string, any>;
+      const base = meta.displaySettingsBase ? readDisplayRem(meta.displaySettingsBase) : undefined;
+      const current = saveDisplayRem(payload.config);
+      const override = diffDisplaySettings(base, current) ?? {};
+      verify?.();
+      const before: any = await requestClient.get('/Menu/retrieve', { params: { id: menuId } });
+      verify?.();
+      await requestClient.put('/Menu/update', {
+        autoForceUpdateField: false,
+        displaySettings: override,
+        forceUpdateFields: ['displaySettings'],
+        id: menuId,
+        optimisticLock: before?.optimisticLock,
+      });
+      verify?.();
+      const after: any = await requestClient.get('/Menu/retrieve', { params: { id: menuId } });
+      verify?.();
+      const verified = JSON.stringify(after?.displaySettings ?? {}) === JSON.stringify(override);
+      meta.displaySettings = override;
+      displayRem.value = mergeDisplaySettings(base, override);
+      pageDisplaySettingRecord.value = null;
+      pageDisplayTitleRecord.value = null;
+      message.success(verified ? '展示设置已保存到当前菜单' : '展示设置已保存，但回读未核验一致；请先检查');
+      return { verified, message: verified ? '展示设置已保存到当前菜单' : '展示设置已保存，但回读未核验一致；请先检查' };
+    } catch (error) {
+      console.error('保存当前菜单展示设置失败。', error);
+      notifyApiErrorOnce(error);
+      return { verified: false, message: '展示设置保存结果未确定；请先检查菜单记录，不要重复保存' };
+    } finally {
+      pageDisplaySettingSaving.value = false;
+    }
+  }
 
   pageDisplaySettingSaving.value = true;
   try {
@@ -13377,6 +13425,11 @@ watch(
       :action-candidates="actionDisplayCandidates"
       :list-operation-candidates="listOperationCandidates"
       :code="pageDisplaySettingCode"
+      :menu-id="String(route.meta.pageMenuId || '')"
+      :display-settings-base="(route.meta as any).displaySettingsBase"
+      :display-settings-override="(route.meta as any).displaySettings"
+      :display-source-menu-id="String((route.meta as any).displaySourceMenuId || '')"
+      :display-origin-menu-id="String((route.meta as any).displayOriginMenuId || '')"
       :default-keep-alive="routeDefaultKeepAlive"
       :domain-object="props.config.domainObject"
       :fields="effectiveFields"

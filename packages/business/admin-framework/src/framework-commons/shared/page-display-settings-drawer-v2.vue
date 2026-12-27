@@ -1,7 +1,8 @@
 <!-- 第二版独立副本：来源 stable/page-display-settings-performance-20260912，后续界面修改仅维护本文件。 -->
 <script lang="ts" setup>
 import CrudActionSettings from './crud-action-settings.vue';
-import { modalInput } from './page-display-rem';
+import { modalInput, readDisplayRem } from './page-display-rem';
+import { diffDisplaySettings } from './page-display-inheritance';
 import type { UiSettingRuntimeRecord } from '../app/api/ui-setting-runtime';
 import type { CrudFormElementDeclaration } from './crud-form-elements';
 import type { CrudListOperationCandidate } from './crud-list-operations';
@@ -32,6 +33,7 @@ import {
 } from 'vue';
 
 import { IconifyIcon } from '@vben/runtime/icons';
+import { requestClient } from '../runtime';
 
 import {
   AutoComplete,
@@ -113,6 +115,11 @@ const props = withDefaults(defineProps<{
   agentContext?: SettingsAgentContext;
   actionCandidates?: CrudPageDisplayActionCandidate[];
   code: string;
+  displaySettingsBase?: Record<string, any>;
+  displaySettingsOverride?: Record<string, any>;
+  displayOriginMenuId?: string;
+  displaySourceMenuId?: string;
+  menuId?: string;
   complexGroups?: CrudComplexGroupConfig[];
   defaultKeepAlive?: boolean;
   detailFields?: CrudFieldConfig[];
@@ -1901,6 +1908,109 @@ function applyDraft(preview = false, agentSave?: SettingsAgentContext['save']) {
   emit('save', payload);
 }
 
+const forkList = ref<Array<Record<string, any>>>([]);
+const forkBusy = ref(false);
+const forkPathName = ref('');
+const forkDiff = ref<Record<string, any>>({});
+const forkSelected = ref<Record<string, boolean>>({});
+const forkSource = ref<Record<string, any> | null>(null);
+const forkOrigin = ref<Record<string, any> | null>(null);
+const lineageOriginId = computed(() =>
+  String(props.displayOriginMenuId || props.menuId || ''),
+);
+const forkDescendants = computed(() =>
+  forkList.value.filter((item) =>
+    String(item.originMenuId || '') === lineageOriginId.value &&
+    String(item.id) !== String(props.menuId || ''),
+  ),
+);
+const forkSourceLabel = computed(() => {
+  const sourceId = String(props.displaySourceMenuId || '');
+  const source = forkList.value.find((item) => String(item.id) === sourceId);
+  return source ? String(source.label || source.name || '') : '';
+});
+async function loadForkList() {
+  if (!props.menuId) return;
+  try {
+    const response: any = await requestClient.get('/Menu/list', {
+      params: { pageIndex: 1, pageSize: 500 },
+    });
+    forkList.value = Array.isArray(response?.items)
+      ? response.items
+      : Array.isArray(response)
+        ? response
+        : [];
+  } catch {
+    forkList.value = [];
+  }
+}
+watch(() => props.open, (open) => { if (open) void loadForkList(); }, { immediate: true });
+async function openSaveAsNewPage() {
+  const menuId = String(props.menuId || '');
+  const baseRaw = props.displaySettingsBase ?? props.displaySettingsOverride;
+  if (!menuId) return message.warning('当前页面未关联菜单，不能另存为新页面');
+  if (!baseRaw) return message.warning('请先保存当前页面的展示设置，建立系统级基础后再另存');
+  forkBusy.value = true;
+  try {
+    const source: any = await requestClient.get('/Menu/retrieve', { params: { id: menuId } });
+    const originId = String(source.originMenuId || source.id || menuId);
+    const origin: any = originId === String(source.id)
+      ? source
+      : await requestClient.get('/Menu/retrieve', { params: { id: originId } });
+    const diff = diffDisplaySettings(readDisplayRem(baseRaw), draft.value) ?? {};
+    forkDiff.value = diff;
+    forkSelected.value = Object.fromEntries(Object.keys(diff).map((key) => [key, true]));
+    forkPathName.value = '';
+    forkSource.value = source;
+    forkOrigin.value = origin;
+    await loadForkList();
+    const labels: Record<string, string> = { list: '展示列表', query: '查询表单', create: '新增表单', edit: '编辑表单', detail: '详情表单', listOperations: '列表操作', keepAlive: '标签缓存' };
+    const keys = Object.keys(diff);
+    Modal.confirm({
+      title: '另存为新页面',
+      width: 'min(34rem, 95vw)',
+      content: h('div', { class: 'grid gap-3' }, [
+        h('div', { class: 'text-sm text-muted-foreground' }, `路径前缀：${String(origin.path || '').replace(/\/+$/, '')}_`),
+        h(Input, { value: forkPathName.value, 'onUpdate:value': (value: any) => { forkPathName.value = String(value || ''); }, placeholder: '英文短名，例如 sales_lite' }),
+        h('div', { class: 'text-sm text-muted-foreground' }, '只列出与系统级基准不同的覆盖或新增项；未勾选的不保存，继续继承。'),
+        ...keys.map((key) => h('label', { class: 'flex items-center gap-2' }, [
+          h('input', { type: 'checkbox', checked: forkSelected.value[key], onChange: (event: Event) => { forkSelected.value[key] = (event.target as HTMLInputElement).checked; } }),
+          `${labels[key] || key}`,
+        ])),
+      ]),
+      async onOk() {
+        if (forkBusy.value) throw new Error('正在创建，请稍候');
+        const shortName = forkPathName.value.trim();
+        if (!/^[A-Za-z0-9_-]+$/.test(shortName)) throw new Error('路径名只能填写英文字母、数字、下划线和连字符');
+        const originPath = String(forkOrigin.value?.path || '').replace(/\/+$/, '');
+        if (!originPath) throw new Error('来源页面没有可用路径前缀');
+        const path = `${originPath}_${shortName}`;
+        if (forkList.value.some((item) => String(item.path) === path)) throw new Error('入口路径已存在，请更换路径名');
+        forkBusy.value = true;
+        try {
+          const { id: _id, createTime: _createTime, lastUpdateTime: _lastUpdateTime,
+            optimisticLock: _optimisticLock, children: _children, parent: _parent,
+            displaySettings: _displaySettings, ...sourceFields } = forkSource.value || {};
+          await requestClient.post('/Menu/create', {
+            ...sourceFields,
+            displaySettings: Object.fromEntries(keys.filter((key) => forkSelected.value[key]).map((key) => [key, forkDiff.value[key]])),
+            originMenuId: forkOrigin.value?.id,
+            path,
+            sourceMenuId: forkSource.value?.id,
+          });
+          message.success('已另存为新页面');
+          await loadForkList();
+        } finally {
+          forkBusy.value = false;
+        }
+      },
+    });
+  } catch (error: any) {
+    message.error(error?.message || '无法打开另存为新页面');
+  } finally {
+    forkBusy.value = false;
+  }
+}
 type SelectedKind = 'action' | 'field' | 'group';
 const selectedItem = ref<{ key: string; kind: SelectedKind }>();
 
@@ -2775,6 +2885,13 @@ onMounted(() => {
           </Button>
         </Tooltip>
       </div>
+    </div>
+    <div v-if="menuId" class="mb-2 flex flex-wrap items-center gap-3 px-1 text-sm">
+      <Button size="small" :loading="forkBusy" @click="openSaveAsNewPage">另存为新页面</Button>
+      <span v-if="forkSourceLabel" class="text-muted-foreground">来源：{{ forkSourceLabel }}</span>
+      <span v-if="forkDescendants.length" class="text-muted-foreground">
+        繁衍页面：{{ forkDescendants.map((item) => item.label || item.name).join('、') }}
+      </span>
     </div>
     <!-- 标签缓存属于整页设置，放在各表单与列表页签之外。 -->
     <div class="mb-2 flex flex-wrap items-center gap-3 px-1 text-sm">
