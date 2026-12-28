@@ -7,6 +7,7 @@ import type { ReportNumberFormat } from './report-number-format';
 import { decimal, formatReportNumber } from './report-number-format';
 
 export interface PivotData extends PivotOptions {
+  metricSorted?: boolean;
   rowCount: number;
   columnCount: number;
   levels: { axes: number[]; values: unknown[][] }[];
@@ -31,6 +32,7 @@ function entries(
   start: boolean,
   closed: Set<string>,
   side: string,
+  ranks?: (prefix: unknown[]) => number | undefined,
 ) {
   const list: unknown[][] = [];
   function visit(prefix: unknown[], items: unknown[][]) {
@@ -44,8 +46,11 @@ function entries(
         groups.get(path[n])!.push(path);
       }
       const sorted = [...groups.keys()].sort(
-        (a, b) =>
-          (desc ? -1 : 1) * collator.compare(String(a ?? ''), String(b ?? '')),
+        (a, b) => {
+          const left = ranks?.([...prefix, a]), right = ranks?.([...prefix, b]);
+          return left !== undefined && right !== undefined ? left - right
+            : (desc ? -1 : 1) * collator.compare(String(a ?? ''), String(b ?? ''));
+        },
       );
       for (const value of sorted) visit([...prefix, value], groups.get(value)!);
     }
@@ -118,6 +123,17 @@ export function pivotGrid(
       ids.map((id) => record[order.indexOf(id)]),
     );
   }
+  // 服务端已对每个完整汇总层级排序；按其序号组织分组，不在浏览器重算指标。
+  function serverRanks(ids: number[]) {
+    if (!data.metricSorted) return undefined;
+    const ranks = new Map<string, number>();
+    for (let depth = 1; depth <= ids.length; depth++) {
+      const prefixIds = ids.slice(0, depth), canonical = [...prefixIds].sort((a, b) => a - b);
+      const level = data.levels.find((candidate) => candidate.axes.join() === canonical.join());
+      level?.values.forEach((row, index) => ranks.set(key(prefixIds.map((id) => row[canonical.indexOf(id)])), index));
+    }
+    return (prefix: unknown[]) => ranks.get(key(prefix));
+  }
   const first = data.position === 'START';
   const rowPaths = entries(
     paths(rows),
@@ -128,6 +144,7 @@ export function pivotGrid(
     first,
     closed,
     'r',
+    serverRanks(rows),
   );
   const colPaths = entries(
     paths(cols),
@@ -138,6 +155,7 @@ export function pivotGrid(
     first,
     closed,
     'c',
+    serverRanks(cols),
   );
   const width = colPaths.length * metrics.length;
   if (width > 160 || rowPaths.length > 2000 || width * rowPaths.length > 50000)

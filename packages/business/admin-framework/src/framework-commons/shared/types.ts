@@ -735,6 +735,8 @@ export interface CrudPageConfig {
   searchCollapsedCount?: number;
   /** 当前实体排序字段别名前缀；用于同实体 join 下限定默认排序字段。 */
   sortFieldPrefix?: string;
+  /** 从当前后端动态模型取得的有权排序能力；不能用前端字段类型代替。 */
+  sortFields?: Record<string, { stringLength?: null | number; permissionFields?: string[] }>;
   tableName?: string;
   title: string;
   transformSubmit?: (

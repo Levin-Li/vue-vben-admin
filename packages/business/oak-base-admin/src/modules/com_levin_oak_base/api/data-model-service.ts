@@ -74,6 +74,8 @@ export type DataModelContextVariable =
   | 'currentUserId';
 
 export interface DataModelDefinition {
+  /** 当前生效版本与当前授权下的排序能力，执行时服务端重新验证。 */
+  sortFields?: string[];
   createdAt?: string;
   creator?: string;
   description?: string;

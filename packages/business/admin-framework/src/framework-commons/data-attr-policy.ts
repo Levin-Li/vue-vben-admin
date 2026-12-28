@@ -59,7 +59,7 @@ export interface DataAttrPolicy {
   }[];
   responseRoot?: null | string;
   restricted: boolean;
-  sortFields?: Record<string, { stringLength?: null | number }>;
+  sortFields?: Record<string, { stringLength?: null | number; permissionFields?: string[] }>;
   valueFields?: DataAttrValueFieldBinding[];
   viewRoots: { request: string[]; response: string[] };
 }

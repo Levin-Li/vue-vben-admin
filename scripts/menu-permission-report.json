@@ -971,14 +971,15 @@
       ]
     },
     "triggers": [],
-    "shared": [
+    "shared": [],
+    "unresolved": [
       {
         "ref": "/DailyAccessStat/top20",
-        "at": "views/daily-access-stat/index.vue:155",
+        "at": "views/daily-access-stat/index.vue:168",
         "actionName": "查询 IP 或用户访问 Top 20",
         "uses": [],
         "issues": [
-          "views/daily-access-stat/index.vue:155 页面初始化 dailyAccessStatService.top20 /DailyAccessStat/top20 需确认归属或动作"
+          "views/daily-access-stat/index.vue:168 页面初始化 dailyAccessStatService.top20 /DailyAccessStat/top20 需确认归属或动作"
         ],
         "request": {
           "kind": "read",
@@ -991,24 +992,6 @@
         "paths": [
           {
             "action": "DatePicker · @change · load",
-            "at": "views/daily-access-stat/index.vue:207",
-            "type": "模板事件",
-            "chain": [
-              "load"
-            ],
-            "usage": "读取候选"
-          },
-          {
-            "action": "Button · 刷新 · @click · load",
-            "at": "views/daily-access-stat/index.vue:209",
-            "type": "模板事件",
-            "chain": [
-              "load"
-            ],
-            "usage": "读取候选"
-          },
-          {
-            "action": "Select · @change · load",
             "at": "views/daily-access-stat/index.vue:223",
             "type": "模板事件",
             "chain": [
@@ -1017,8 +1000,46 @@
             "usage": "读取候选"
           },
           {
+            "action": "Button · 刷新 · @click · load",
+            "at": "views/daily-access-stat/index.vue:225",
+            "type": "模板事件",
+            "chain": [
+              "load"
+            ],
+            "usage": "读取候选"
+          },
+          {
+            "action": "Select · @change · load",
+            "at": "views/daily-access-stat/index.vue:239",
+            "type": "模板事件",
+            "chain": [
+              "load"
+            ],
+            "usage": "读取候选"
+          },
+          {
+            "action": "Table · @change · changeSort",
+            "at": "views/daily-access-stat/index.vue:285",
+            "type": "模板事件",
+            "chain": [
+              "changeSort",
+              "load"
+            ],
+            "usage": "读取候选"
+          },
+          {
+            "action": "Table · @change · changeSort",
+            "at": "views/daily-access-stat/index.vue:307",
+            "type": "模板事件",
+            "chain": [
+              "changeSort",
+              "load"
+            ],
+            "usage": "读取候选"
+          },
+          {
             "action": "onMounted",
-            "at": "views/daily-access-stat/index.vue:181",
+            "at": "views/daily-access-stat/index.vue:197",
             "type": "生命周期",
             "chain": [
               "onMounted",
@@ -1026,15 +1047,16 @@
             ],
             "usage": "读取候选"
           }
-        ]
+        ],
+        "reason": "多个触发入口"
       },
       {
         "ref": "/DailyAccessStat/top20",
-        "at": "views/daily-access-stat/index.vue:160",
+        "at": "views/daily-access-stat/index.vue:174",
         "actionName": "查询 IP 或用户访问 Top 20",
         "uses": [],
         "issues": [
-          "views/daily-access-stat/index.vue:160 页面初始化 dailyAccessStatService.top20 /DailyAccessStat/top20 需确认归属或动作"
+          "views/daily-access-stat/index.vue:174 页面初始化 dailyAccessStatService.top20 /DailyAccessStat/top20 需确认归属或动作"
         ],
         "request": {
           "kind": "read",
@@ -1047,24 +1069,6 @@
         "paths": [
           {
             "action": "DatePicker · @change · load",
-            "at": "views/daily-access-stat/index.vue:207",
-            "type": "模板事件",
-            "chain": [
-              "load"
-            ],
-            "usage": "读取候选"
-          },
-          {
-            "action": "Button · 刷新 · @click · load",
-            "at": "views/daily-access-stat/index.vue:209",
-            "type": "模板事件",
-            "chain": [
-              "load"
-            ],
-            "usage": "读取候选"
-          },
-          {
-            "action": "Select · @change · load",
             "at": "views/daily-access-stat/index.vue:223",
             "type": "模板事件",
             "chain": [
@@ -1073,8 +1077,46 @@
             "usage": "读取候选"
           },
           {
+            "action": "Button · 刷新 · @click · load",
+            "at": "views/daily-access-stat/index.vue:225",
+            "type": "模板事件",
+            "chain": [
+              "load"
+            ],
+            "usage": "读取候选"
+          },
+          {
+            "action": "Select · @change · load",
+            "at": "views/daily-access-stat/index.vue:239",
+            "type": "模板事件",
+            "chain": [
+              "load"
+            ],
+            "usage": "读取候选"
+          },
+          {
+            "action": "Table · @change · changeSort",
+            "at": "views/daily-access-stat/index.vue:285",
+            "type": "模板事件",
+            "chain": [
+              "changeSort",
+              "load"
+            ],
+            "usage": "读取候选"
+          },
+          {
+            "action": "Table · @change · changeSort",
+            "at": "views/daily-access-stat/index.vue:307",
+            "type": "模板事件",
+            "chain": [
+              "changeSort",
+              "load"
+            ],
+            "usage": "读取候选"
+          },
+          {
             "action": "onMounted",
-            "at": "views/daily-access-stat/index.vue:181",
+            "at": "views/daily-access-stat/index.vue:197",
             "type": "生命周期",
             "chain": [
               "onMounted",
@@ -1082,15 +1124,16 @@
             ],
             "usage": "读取候选"
           }
-        ]
+        ],
+        "reason": "多个触发入口"
       },
       {
         "ref": "/DailyAccessStat/overview",
-        "at": "views/daily-access-stat/index.vue:165",
+        "at": "views/daily-access-stat/index.vue:180",
         "actionName": "查询每日访问及节点性能概览",
         "uses": [],
         "issues": [
-          "views/daily-access-stat/index.vue:165 页面初始化 dailyAccessStatService.overview /DailyAccessStat/overview 需确认归属或动作"
+          "views/daily-access-stat/index.vue:180 页面初始化 dailyAccessStatService.overview /DailyAccessStat/overview 需确认归属或动作"
         ],
         "request": {
           "kind": "read",
@@ -1103,24 +1146,6 @@
         "paths": [
           {
             "action": "DatePicker · @change · load",
-            "at": "views/daily-access-stat/index.vue:207",
-            "type": "模板事件",
-            "chain": [
-              "load"
-            ],
-            "usage": "读取候选"
-          },
-          {
-            "action": "Button · 刷新 · @click · load",
-            "at": "views/daily-access-stat/index.vue:209",
-            "type": "模板事件",
-            "chain": [
-              "load"
-            ],
-            "usage": "读取候选"
-          },
-          {
-            "action": "Select · @change · load",
             "at": "views/daily-access-stat/index.vue:223",
             "type": "模板事件",
             "chain": [
@@ -1129,8 +1154,46 @@
             "usage": "读取候选"
           },
           {
+            "action": "Button · 刷新 · @click · load",
+            "at": "views/daily-access-stat/index.vue:225",
+            "type": "模板事件",
+            "chain": [
+              "load"
+            ],
+            "usage": "读取候选"
+          },
+          {
+            "action": "Select · @change · load",
+            "at": "views/daily-access-stat/index.vue:239",
+            "type": "模板事件",
+            "chain": [
+              "load"
+            ],
+            "usage": "读取候选"
+          },
+          {
+            "action": "Table · @change · changeSort",
+            "at": "views/daily-access-stat/index.vue:285",
+            "type": "模板事件",
+            "chain": [
+              "changeSort",
+              "load"
+            ],
+            "usage": "读取候选"
+          },
+          {
+            "action": "Table · @change · changeSort",
+            "at": "views/daily-access-stat/index.vue:307",
+            "type": "模板事件",
+            "chain": [
+              "changeSort",
+              "load"
+            ],
+            "usage": "读取候选"
+          },
+          {
             "action": "onMounted",
-            "at": "views/daily-access-stat/index.vue:181",
+            "at": "views/daily-access-stat/index.vue:197",
             "type": "生命周期",
             "chain": [
               "onMounted",
@@ -1138,10 +1201,10 @@
             ],
             "usage": "读取候选"
           }
-        ]
+        ],
+        "reason": "多个触发入口"
       }
     ],
-    "unresolved": [],
     "declaredActions": {},
     "conditional": [],
     "selectorBindings": [],
@@ -1158,17 +1221,21 @@
     },
     "repeated": {
       "basic /DailyAccessStat/top20": [
-        "views/daily-access-stat/index.vue:155",
-        "views/daily-access-stat/index.vue:160"
+        "views/daily-access-stat/index.vue:168",
+        "views/daily-access-stat/index.vue:174"
       ]
     },
     "evidence": [
-      "basic · /DailyAccessStat/overview · 页面初始化 dailyAccessStatService.overview · views/daily-access-stat/index.vue:165",
-      "basic · /DailyAccessStat/top20 · 页面初始化 dailyAccessStatService.top20 · views/daily-access-stat/index.vue:155",
-      "basic · /DailyAccessStat/top20 · 页面初始化 dailyAccessStatService.top20 · views/daily-access-stat/index.vue:160"
+      "basic · /DailyAccessStat/overview · 页面初始化 dailyAccessStatService.overview · views/daily-access-stat/index.vue:180",
+      "basic · /DailyAccessStat/top20 · 页面初始化 dailyAccessStatService.top20 · views/daily-access-stat/index.vue:168",
+      "basic · /DailyAccessStat/top20 · 页面初始化 dailyAccessStatService.top20 · views/daily-access-stat/index.vue:174"
     ],
     "authenticatedOnly": [],
-    "review": []
+    "review": [
+      "views/daily-access-stat/index.vue:168 页面初始化 dailyAccessStatService.top20 /DailyAccessStat/top20 需确认归属或动作",
+      "views/daily-access-stat/index.vue:174 页面初始化 dailyAccessStatService.top20 /DailyAccessStat/top20 需确认归属或动作",
+      "views/daily-access-stat/index.vue:180 页面初始化 dailyAccessStatService.overview /DailyAccessStat/overview 需确认归属或动作"
+    ]
   },
   "modules/com_levin_oak_base/views/data-masking-setting/index.vue": {
     "dependencies": {
@@ -1277,35 +1344,35 @@
     "selectorBindings": [
       "views/data-model-record/relation-select.vue:286 · loadOrgs · loadUsers",
       "views/data-model-record/scope-fields.vue:87 · loadOrgs · loadUsers",
-      "views/data-model-record/standard-crud-adapter.ts:340 · 字段联动 loadContext → /DataModel/formContext"
+      "views/data-model-record/standard-crud-adapter.ts:334 · 字段联动 loadContext → /DataModel/formContext"
     ],
     "modelOperations": [
       {
-        "at": "views/data-model-record/standard-crud-adapter.ts:580",
+        "at": "views/data-model-record/standard-crud-adapter.ts:574",
         "action": "queryPermission",
         "code": "QUERY",
         "source": "运行时模型 permissionExpr"
       },
       {
-        "at": "views/data-model-record/standard-crud-adapter.ts:581",
+        "at": "views/data-model-record/standard-crud-adapter.ts:575",
         "action": "createPermission",
         "code": "CREATE",
         "source": "运行时模型 permissionExpr"
       },
       {
-        "at": "views/data-model-record/standard-crud-adapter.ts:582",
+        "at": "views/data-model-record/standard-crud-adapter.ts:576",
         "action": "editPermission",
         "code": "EDIT",
         "source": "运行时模型 permissionExpr"
       },
       {
-        "at": "views/data-model-record/standard-crud-adapter.ts:584",
+        "at": "views/data-model-record/standard-crud-adapter.ts:578",
         "action": "detailPermission",
         "code": "DETAIL",
         "source": "运行时模型 permissionExpr"
       },
       {
-        "at": "views/data-model-record/standard-crud-adapter.ts:583",
+        "at": "views/data-model-record/standard-crud-adapter.ts:577",
         "action": "deletePermission",
         "code": "DELETE",
         "source": "运行时模型 permissionExpr"
@@ -1345,35 +1412,35 @@
     "selectorBindings": [
       "views/data-model-record/relation-select.vue:286 · loadOrgs · loadUsers",
       "views/data-model-record/scope-fields.vue:87 · loadOrgs · loadUsers",
-      "views/data-model-record/standard-crud-adapter.ts:340 · 字段联动 loadContext → /DataModel/formContext"
+      "views/data-model-record/standard-crud-adapter.ts:334 · 字段联动 loadContext → /DataModel/formContext"
     ],
     "modelOperations": [
       {
-        "at": "views/data-model-record/standard-crud-adapter.ts:580",
+        "at": "views/data-model-record/standard-crud-adapter.ts:574",
         "action": "queryPermission",
         "code": "QUERY",
         "source": "运行时模型 permissionExpr"
       },
       {
-        "at": "views/data-model-record/standard-crud-adapter.ts:581",
+        "at": "views/data-model-record/standard-crud-adapter.ts:575",
         "action": "createPermission",
         "code": "CREATE",
         "source": "运行时模型 permissionExpr"
       },
       {
-        "at": "views/data-model-record/standard-crud-adapter.ts:582",
+        "at": "views/data-model-record/standard-crud-adapter.ts:576",
         "action": "editPermission",
         "code": "EDIT",
         "source": "运行时模型 permissionExpr"
       },
       {
-        "at": "views/data-model-record/standard-crud-adapter.ts:584",
+        "at": "views/data-model-record/standard-crud-adapter.ts:578",
         "action": "detailPermission",
         "code": "DETAIL",
         "source": "运行时模型 permissionExpr"
       },
       {
-        "at": "views/data-model-record/standard-crud-adapter.ts:583",
+        "at": "views/data-model-record/standard-crud-adapter.ts:577",
         "action": "deletePermission",
         "code": "DELETE",
         "source": "运行时模型 permissionExpr"
@@ -7756,10 +7823,10 @@
       }
     ],
     "selectorBindings": [
-      "views/report-view/report-runtime-card.vue:134 · orgLoadApi · 仅组织",
-      "views/report-view/report-runtime-card.vue:134 · 未传入可选组织加载器，回退到授权组织树",
-      "views/report-view/report-runtime-card.vue:134 · 转发 orgLoadApi · packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-view.vue:583",
-      "views/report-view/report-runtime-view.vue:461 · orgLoadApi · 仅组织"
+      "views/report-view/report-runtime-card.vue:154 · orgLoadApi · 仅组织",
+      "views/report-view/report-runtime-card.vue:154 · 未传入可选组织加载器，回退到授权组织树",
+      "views/report-view/report-runtime-card.vue:154 · 转发 orgLoadApi · packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-view.vue:589",
+      "views/report-view/report-runtime-view.vue:467 · orgLoadApi · 仅组织"
     ],
     "modelOperations": [],
     "contracts": {
@@ -8622,10 +8689,10 @@
       }
     ],
     "selectorBindings": [
-      "views/report-view/report-runtime-card.vue:134 · orgLoadApi · 仅组织",
-      "views/report-view/report-runtime-card.vue:134 · 未传入可选组织加载器，回退到授权组织树",
-      "views/report-view/report-runtime-card.vue:134 · 转发 orgLoadApi · packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-view.vue:583",
-      "views/report-view/report-runtime-view.vue:461 · orgLoadApi · 仅组织"
+      "views/report-view/report-runtime-card.vue:154 · orgLoadApi · 仅组织",
+      "views/report-view/report-runtime-card.vue:154 · 未传入可选组织加载器，回退到授权组织树",
+      "views/report-view/report-runtime-card.vue:154 · 转发 orgLoadApi · packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-view.vue:589",
+      "views/report-view/report-runtime-view.vue:467 · orgLoadApi · 仅组织"
     ],
     "modelOperations": [],
     "contracts": {},
@@ -8951,10 +9018,10 @@
     "conditional": [],
     "selectorBindings": [
       "views/report-view/index.vue:291 · 默认组织树 · 仅组织",
-      "views/report-view/report-runtime-card.vue:134 · orgLoadApi · 仅组织",
-      "views/report-view/report-runtime-card.vue:134 · 未传入可选组织加载器，回退到授权组织树",
-      "views/report-view/report-runtime-card.vue:134 · 转发 orgLoadApi · packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-view.vue:583",
-      "views/report-view/report-runtime-view.vue:461 · orgLoadApi · 仅组织"
+      "views/report-view/report-runtime-card.vue:154 · orgLoadApi · 仅组织",
+      "views/report-view/report-runtime-card.vue:154 · 未传入可选组织加载器，回退到授权组织树",
+      "views/report-view/report-runtime-card.vue:154 · 转发 orgLoadApi · packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-view.vue:589",
+      "views/report-view/report-runtime-view.vue:467 · orgLoadApi · 仅组织"
     ],
     "modelOperations": [],
     "contracts": {},

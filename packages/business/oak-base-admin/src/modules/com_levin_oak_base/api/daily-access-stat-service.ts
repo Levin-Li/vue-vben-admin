@@ -21,12 +21,16 @@ export interface DailyAccessStat {
 }
 
 export interface DailyAccessTop20Query {
+  orderBy?: 'dimensionValue' | 'visitCount' | 'peakConcurrency';
+  orderDir?: 'Asc' | 'Desc';
   accessSide: AccessSide;
   dimensionType: AccessDimensionType;
   statDate: string;
 }
 
 export interface DailyAccessOverviewQuery {
+  orderBy?: 'requestPath' | 'visitCount' | 'averageMillis' | 'maxMillis';
+  orderDir?: 'Asc' | 'Desc';
   accessSide: AccessSide;
   statDate: string;
 }

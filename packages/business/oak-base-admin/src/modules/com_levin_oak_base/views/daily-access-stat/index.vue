@@ -64,6 +64,19 @@ watch(error, (value) => {
   if (value) message.error(value);
 });
 const user = useUserStore();
+// 各榜单独立保存排序；服务端对完整的已定义榜单排序，保留前二十名入选口径。
+const sorting = ref<Record<string, { orderBy: string; orderDir: 'Asc' | 'Desc' }>>({});
+function sortableColumns<T extends { key: string }>(items: T[], section: string) {
+  return items.map((item) => ({ ...item, sorter: item.key !== 'rank' && item.key !== 'tenantId',
+    sortOrder: sorting.value[section]?.orderBy === item.key ? sorting.value[section]!.orderDir === 'Asc' ? 'ascend' as const : 'descend' as const : null,
+    sortDirections: ['descend', 'ascend', 'descend'] as Array<'ascend' | 'descend'> }));
+}
+function changeSort(section: string, sorter: any) {
+  const item = Array.isArray(sorter) ? sorter.find((value) => value.order) : sorter;
+  if (!item?.columnKey || !item.order) return;
+  sorting.value[section] = { orderBy: item.columnKey, orderDir: item.order === 'ascend' ? 'Asc' : 'Desc' };
+  void load();
+}
 const columns = computed(() => [
   { title: '排名', key: 'rank', width: 80 },
   ...(isPlatformUser(user.userInfo)
@@ -77,7 +90,7 @@ const columns = computed(() => [
     key: 'peakConcurrency',
   },
 ]);
-const slowUrlColumns = [
+const slowUrlColumns = computed(() => sortableColumns([
   { title: '排名', key: 'rank', width: 80 },
   { title: 'URL 路径', dataIndex: 'requestPath', key: 'requestPath' },
   { title: '请求次数', dataIndex: 'visitCount', key: 'visitCount' },
@@ -87,7 +100,7 @@ const slowUrlColumns = [
     key: 'averageMillis',
   },
   { title: '最长响应时间（毫秒）', dataIndex: 'maxMillis', key: 'maxMillis' },
-];
+], 'slowUrls'));
 const osColumns = [
   { title: '节点', dataIndex: 'nodeId', key: 'nodeId' },
   { title: '平均 CPU', key: 'averageCpuPercent' },
@@ -156,13 +169,16 @@ async function load(periodic = false) {
         statDate: statDate.value,
         accessSide: accessSide.value,
         dimensionType: 'Ip',
+        ...sorting.value.Ip as any,
       }),
       dailyAccessStatService.top20({
         statDate: statDate.value,
         accessSide: accessSide.value,
         dimensionType: 'User',
+        ...sorting.value.User as any,
       }),
       dailyAccessStatService.overview({
+        ...sorting.value.slowUrls as any,
         statDate: statDate.value,
         accessSide: accessSide.value,
       }),
@@ -266,7 +282,7 @@ onUnmounted(() => {
                 (record: DailyAccessStat) =>
                   `${record.tenantId}:${record.dimensionValue}`
               "
-              :columns="columns"
+              :columns="sortableColumns(columns, dimension)" @change="(_page, _filters, sorter) => changeSort(dimension, sorter)"
               :data-source="rows[dimension]"
               :loading="loading"
               :pagination="false"
@@ -288,7 +304,7 @@ onUnmounted(() => {
             </h2>
             <Table
               row-key="requestPath"
-              :columns="slowUrlColumns"
+              :columns="slowUrlColumns" @change="(_page, _filters, sorter) => changeSort('slowUrls', sorter)"
               :data-source="overview?.slowUrls || []"
               :loading="loading"
               :pagination="false"

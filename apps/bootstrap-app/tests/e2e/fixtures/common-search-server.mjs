@@ -43,6 +43,18 @@ const server = await createServer({
       name: 'common-search-fixture',
       enforce: 'pre',
       configureServer(vite) {
+        vite.middlewares.use('/__fixture__/sorting', async (req, res) => {
+          let body = ''; for await (const chunk of req) body += chunk;
+          const input = JSON.parse(body || '{}');
+          const items = [9, 100, 2, 25, 4, 70, ...Array.from({ length: 20 }, (_, index) => index + 21)].map((amount, index) => ({ id: String(index + 1), name: `样例${index + 1}`, amount, secretAmount: amount * 10 }));
+          const key = input.orderBy ?? input.sortBy;
+          const direction = String(input.orderDir ?? input.sortDirection ?? 'ASC').toUpperCase() === 'DESC' ? -1 : 1;
+          if (key && !['name', 'amount', 'secretAmount'].includes(key)) { res.writeHead(400).end(); return; }
+          if (key) items.sort((left, right) => direction * (typeof left[key] === 'number' ? left[key] - right[key] : String(left[key]).localeCompare(String(right[key]))));
+          const size = Number(input.pageSize ?? input.size ?? 2), page = Number(input.pageIndex ?? (input.page ?? 0) + 1);
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ items: items.slice((page - 1) * size, page * size), totals: items.length }));
+        });
         vite.middlewares.use('/__fixture__/search', async (req, res) => {
           if (req.method !== 'POST') {
             res.writeHead(405).end();

@@ -64,13 +64,8 @@ const sortableTypes = new Set([
 ]);
 const identityFields = ['id', 'optimisticLock'];
 
-function modelFieldSortable(
-  type: string,
-  optionSource?: DataModelDefinition['fields'][number]['optionSource'],
-): boolean | undefined {
-  if (!sortableTypes.has(type)) return false;
-  if (optionSource === 'DICT' || optionSource === 'ENUM') return true;
-  return undefined;
+function modelFieldSortable(type: string): boolean {
+  return sortableTypes.has(type);
 }
 
 function recordRequest<T>(request: Promise<T>, fallback: string, onFailure?: () => void): Promise<T> {
@@ -254,7 +249,6 @@ export function createDynamicCrudAdapter(
       search: false,
       sortable: modelFieldSortable(
         business?.type || system?.type || '',
-        business?.optionSource,
       ),
       defaultHidden: {
         list: !business && !['createTime', 'enable'].includes(name),
@@ -607,6 +601,7 @@ export function createDynamicCrudAdapter(
         Object.entries(input).filter(([key]) => !unchanged.has(key)),
       );
     },
+    sortFields: Object.fromEntries((model.sortFields ?? []).map((key) => [key, {}])),
     apiService: {
       list: async (input: Record<string, unknown> = {}) => {
         assertOperation('QUERY');
@@ -618,6 +613,7 @@ export function createDynamicCrudAdapter(
           const sortedField = config.fields.find(
             (field) =>
               field.key === input.orderBy &&
+              (model.sortFields ?? []).includes(field.key) &&
               field.table !== false &&
               field.sortable !== false,
           );

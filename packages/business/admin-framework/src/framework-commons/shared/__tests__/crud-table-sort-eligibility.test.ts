@@ -20,31 +20,16 @@ const field = (overrides: Record<string, unknown> = {}) => ({
 });
 
 describe('公共 CRUD 列表排序资格', () => {
-  it('仅实体长度决定短字符串条件，且独立于其他默认条件', () => {
-    const code = { key: 'code', label: '编码', maxLength: 500 };
-    const column = (stringLength?: number) => ({
-      ...code,
-      value: 'code',
-      stringLength,
-    });
-    for (const n of [1, 127, 128])
-      expect(isSortable(code, undefined, column(n))).toBe(true);
-    for (const n of [0, 129, undefined])
-      expect(isSortable({ ...code, maxLength: 32 }, undefined, column(n))).toBe(
-        false,
-      );
-    expect(
-      isSortable({ key: 'name', label: '名称' }, undefined, column(255)),
-    ).toBe(true);
-    expect(
-      isSortable({ key: 'remark', label: '备注' }, undefined, column(64)),
-    ).toBe(false);
-    expect(
-      isSortable({ ...code, label: '用途说明' }, undefined, column(64)),
-    ).toBe(false);
-    expect(isSortable(code, false, column(64))).toBe(false);
-    expect(isSortable(code, true)).toBe(false);
-    expect(isSortable({ ...code, sortField: 'fake' }, true)).toBe(false);
+  it('有效后端能力默认开启，不再按字符串长度和标题关闭', () => {
+    for (const stringLength of [0, 1, 128, 129, 500, undefined]) {
+      for (const label of ['编码', '备注', '用途说明']) {
+        const column = { key: 'code', label, maxLength: 32 };
+        const target = { value: 'code', label, stringLength };
+        expect(isSortable(column, undefined, target)).toBe(true);
+        expect(isSortable(column, false, target)).toBe(false);
+      }
+    }
+    expect(isSortable({ key: 'code', label: '编码', sortable: true })).toBe(false);
   });
   it('名称、类型、类别、日期时间及枚举字典默认开启', () => {
     for (const [key, label] of [
@@ -86,9 +71,9 @@ describe('公共 CRUD 列表排序资格', () => {
     ).toBe(true);
   });
 
-  it('其他后端标量字段默认关闭，但展示设置可开启和关闭', () => {
+  it('其他后端标量字段默认开启，展示设置仍可关闭', () => {
     expect(canSortCrudTableField(field())).toBe(true);
-    expect(isCrudTableFieldSortable(field())).toBe(false);
+    expect(isCrudTableFieldSortable(field())).toBe(true);
     expect(isCrudTableFieldSortable(field(), true)).toBe(true);
     expect(
       isCrudTableFieldSortable(
@@ -98,7 +83,7 @@ describe('公共 CRUD 列表排序资格', () => {
     ).toBe(false);
     expect(
       isCrudTableFieldSortable(field({ type: 'select', key: 'ownerId' })),
-    ).toBe(false);
+    ).toBe(true);
     expect(
       isCrudTableFieldSortable(field({ type: 'select', key: 'ownerId' }), true),
     ).toBe(true);
@@ -111,16 +96,19 @@ describe('公共 CRUD 列表排序资格', () => {
       { type: 'image' },
       { type: 'file' },
       { type: 'tags' },
-      { type: 'textarea' },
 
       { hasBackingField: false },
       { complexValue: true },
-      { tableValue: () => '展示值' },
       { sortable: false },
     ]) {
       expect(canSortCrudTableField(field(overrides))).toBe(false);
       expect(isCrudTableFieldSortable(field(overrides), true)).toBe(false);
     }
+  });
+
+  it('后端已确认的标量不因前端格式化失去排序', () => {
+    expect(isCrudTableFieldSortable(field({ tableValue: () => '格式化金额' }))).toBe(true);
+    expect(isCrudTableFieldSortable(field({ type: 'textarea' }))).toBe(true);
   });
 
   it('特殊展示列使用开发者指定的后端排序字段', () => {

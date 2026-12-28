@@ -62,7 +62,7 @@ export function createReportCrudConfig(
         searchOrder: -200, loadOptions: loadTenantOptions, remoteSearch: true, visibleForPlatformUser: true },
       { key: '__tenant', label: '所属租户', type: 'tenant', form: false, detail: false, table: true, fixed: 'left', width: 180,
         tableValue: (record) => record.tenantId, visibleForPlatformUser: true, sortable: false },
-      { key: 'orgId', label: '所属组织', type: 'org-tree-select', disabledOnEdit: true, table: true, fixed: 'left', width: 150, tenantDependent: true, sortable: false,
+      { key: 'orgId', label: '所属组织', type: 'org-tree-select', disabledOnEdit: true, table: true, fixed: 'left', width: 150, tenantDependent: true,
         ...(options.siteTenantView ? { placeholder: '留空使用当前站点组织' } : {}) },
       { key: 'orgIdList', label: '所属组织', type: 'org-tree-select', multiple: true, form: false, table: false, detail: false,
         search: true, searchOrder: -190, tenantDependent: true, orgCheckStrictly: true } as CrudFieldConfig & { orgCheckStrictly: boolean },

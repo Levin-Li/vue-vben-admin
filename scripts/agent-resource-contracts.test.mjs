@@ -162,3 +162,23 @@ it('临时标准仓库从源码绑定到现有通用 Skill，无单独技能、�
     await rm(root, { recursive: true, force: true });
   }
 });
+
+
+it('概览可选枚举排序保留既有读取契约，不开放额外助手输入', () => {
+  const code = `
+    interface Query {statDate:string;accessSide:'Backend'|'Frontend';orderBy?:'averageMillis'|'maxMillis';orderDir?:'Asc'|'Desc'}
+    interface Result {totalVisitCount:number;peakConcurrency:number}
+    @Service({basePath:'/AccessMonitor',controllerClass:'example.AccessMonitorController',title:'访问监控',type:'系统数据-监控'})
+    class AccessMonitorService extends RequestService {
+      @ResAuthorize({domain:'com.levin.oak.base',type:'系统数据-监控',action:'查询监控概览'})
+      async overview(params:Query):Promise<Result>{return this.get('overview',{params})}
+    }`;
+  function inspect(text) {
+    const source = parse(text);
+    return identifyContract(source, source.statements.find(ts.isClassDeclaration),
+      {resource:'AccessMonitor',classification:'dashboard'}, undefined, 'monitorService');
+  }
+  expect(inspect(code).ops.overview.inputs).toEqual({statDate:'date',accessSide:{options:['Backend','Frontend']}});
+  for (const invalid of [code.replace('orderBy?:', 'orderBy:'), code.replace("orderDir?:'Asc'|'Desc'", 'tenantId?:string'),
+    code.replace("orderBy?:'averageMillis'|'maxMillis'", 'orderBy?:string')]) expect(inspect(invalid)).toBeUndefined();
+});

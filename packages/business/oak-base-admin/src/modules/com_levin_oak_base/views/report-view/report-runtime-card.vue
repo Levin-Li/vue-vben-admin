@@ -6,7 +6,7 @@ import { cardSize } from '../report-center/report-size';
 import './report-card-size.css';
 import { reportFontSize } from '../report-center/report-font';
 import type { UserOrgSelectorLoadOrgTree } from '@levin/admin-framework';
-import type { ReportComponentState, ReportRuntimePage, ReportFieldSelection } from './report-runtime';
+import type { ReportComponentState, ReportRuntimePage, ReportFieldSelection, ReportSort } from './report-runtime';
 import { computed, h, ref } from 'vue';
 import { Card, CardContent, CardHeader, CardTitle } from '@vben-core/ui/shadcn';
 import { effectiveSpacing, reportSpacing } from '../report-center/report-spacing';
@@ -26,8 +26,8 @@ import { useSelectViewport } from '@levin/admin-framework/framework-commons/shar
 const selectViewport = useSelectViewport();
 
 type Component = ReportRuntimePage['components'][number];
-const props = defineProps<{ simulated?:boolean; bounded?: boolean; printing?:boolean; restoredPivot?:PivotAxes; paged?:boolean; diagnostics?:boolean; orgLoadApi?: UserOrgSelectorLoadOrgTree; component: Component; componentState?: ReportComponentState; localValues: Record<string, string>; selection?: ReportFieldSelection; layout: 'GRID' | 'CANVAS'; missingRequired: boolean; exportEnabled: boolean; spacingDefaults?: Component['spacing'] }>();
-const emit = defineEmits<{ print:[string]; pieChange:[string,number]; printPage:[string,{start:number;size:number;closed:string[]}]; layoutChange:[string,PivotAxes]; interact:[string,unknown[]]; cancelQuery:[string]; turn:[string,number,number,boolean?]; refresh: [string]; export: [Component,PivotAxes?]; localChange: [string, string]; selectionChange: [ReportFieldSelection] }>();
+const props = defineProps<{ sorting?: ReportSort; simulated?:boolean; bounded?: boolean; printing?:boolean; restoredPivot?:PivotAxes; paged?:boolean; diagnostics?:boolean; orgLoadApi?: UserOrgSelectorLoadOrgTree; component: Component; componentState?: ReportComponentState; localValues: Record<string, string>; selection?: ReportFieldSelection; layout: 'GRID' | 'CANVAS'; missingRequired: boolean; exportEnabled: boolean; spacingDefaults?: Component['spacing'] }>();
+const emit = defineEmits<{ sortChange:[string, ReportSort | undefined]; print:[string]; pieChange:[string,number]; printPage:[string,{start:number;size:number;closed:string[]}]; layoutChange:[string,PivotAxes]; interact:[string,unknown[]]; cancelQuery:[string]; turn:[string,number,number,boolean?]; refresh: [string]; export: [Component,PivotAxes?]; localChange: [string, string]; selectionChange: [ReportFieldSelection] }>();
 const pivotAxes=ref<PivotAxes>();
 const openData = ref<boolean>();
 const selectionRevision = ref(0);
@@ -63,8 +63,28 @@ const indexes=computed(()=>actions.value.map(a=>result.value?.outputFieldIds?.in
 function pick(row:unknown[]) {
   if(actions.value.length && result.value && !props.componentState?.loading)emit('interact',props.component.id,row);
 }
+function sortTable(_page: unknown, _filters: unknown, sorter: any) {
+  const item = Array.isArray(sorter) ? sorter.find((value) => value.order) : sorter;
+  const match = /^c(\d+)$/.exec(String(item?.columnKey ?? ''));
+  const sortBy = match && result.value?.outputFieldIds?.[Number(match[1])];
+  if (sortBy && item.order) emit('sortChange', props.component.id, { sortBy, sortDirection: item.order === 'ascend' ? 'ASC' : 'DESC' });
+}
+const pivotSortOptions = computed(() => {
+  const cube = result.value?.pivot;
+  if (!cube) return [];
+  return (result.value?.outputFieldIds ?? []).flatMap((id, index) => index >= cube.rowCount + cube.columnCount && props.component.sortableFields?.includes(id)
+    ? [{ label: titles.value[index] ?? id, value: id }] : []);
+});
+function sortPivot(value: string) {
+  emit('sortChange', props.component.id, value ? { sortBy: value, sortDirection: props.sorting?.sortDirection ?? 'DESC' } : undefined);
+}
 const columns = computed(() => titles.value.map((title, index) => ({
   title, dataIndex: `c${index}`, key: `c${index}`,
+  // 有版本绑定的授权输出标识才提供服务端排序，旧响应不猜测字段。
+  sorter: Boolean(result.value?.outputFieldIds?.[index] && props.component.sortableFields?.includes(result.value.outputFieldIds[index]!)),
+  sortOrder: props.sorting && props.sorting.sortBy === result.value?.outputFieldIds?.[index]
+    ? props.sorting.sortDirection === 'ASC' ? 'ascend' as const : 'descend' as const : null,
+  sortDirections: ['descend', 'ascend', 'descend'] as Array<'ascend' | 'descend'>,
   customCell: (record:{key:number})=>({style:css(styles.value[record.key]?.[index])}),
   customRender: ({ text, record }: { text: unknown; record:{key:number} }) => {
     const display = formatReportCell(text, formats.value?.[index]);
@@ -152,6 +172,12 @@ function changeMetrics(value: string | string[]) {
     <ReportDecoration v-if="component.type === 'DECORATION'" :decoration="component.decoration" />
     <div v-else-if="component.outputRestricted" role="status" class="text-muted-foreground p-3">{{ component.type === 'TABLE' ? '没有可查看的表格字段' : '无权查看此图表所需的字段' }}</div>
     <Spin v-else :spinning="componentState?.loading || false">
+      <div v-if="pivotSortOptions.length" class="dimension-setting">
+        <label>指标排序 <select aria-label="交叉表排序指标" :value="sorting?.sortBy ?? ''" @change="sortPivot(($event.target as HTMLSelectElement).value)">
+          <option value="">初始顺序</option><option v-for="option in pivotSortOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+        </select></label>
+        <button v-if="sorting" type="button" @click="emit('sortChange', component.id, { ...sorting, sortDirection: sorting.sortDirection === 'ASC' ? 'DESC' : 'ASC' })">{{ sorting.sortDirection === 'ASC' ? '升序' : '降序' }}</button>
+      </div>
       <div v-if="componentState?.cancelled" role="status">查询已取消</div>
       <div v-else-if="componentState?.versionMismatch" role="alert" class="text-destructive p-3">报表已更新，请重新打开报表。</div>
       <div v-else-if="componentState?.error" role="alert" class="text-destructive p-3">{{componentState.hint||'报表加载失败或无权访问'}}</div>
@@ -165,14 +191,14 @@ function changeMetrics(value: string | string[]) {
         <template v-else>
           <div v-if="repeatedGroups" role="status" class="report-hint">当前维度组合有重复，已按原分组显示数据。</div>
           <ReportChart :reference-line="component.referenceLine" :plot-mode="component.plotMode" :pie-style="component.pieStyle" v-else-if="component.type === 'BAR' || component.type === 'LINE' || component.type === 'PIE'" @pie-change="emit('pieChange',component.id,$event)" :paints="styles" @pick="pick" :type="component.type" :columns="titles" :formats="formats" :dimension-count="selection?.dimensions.length || 1" :rows="result.rows" :aspect-ratio="!size.height && (!component.heightMode || component.heightMode==='AUTO') ? component.aspectRatio : undefined" :height="size.plot" />
-          <div v-if="component.type !== 'TABLE' && (repeatedGroups || isDataOpen)" class="report-data-details"><Table :columns="columns" :data-source="rows" :pagination="false" size="small" :scroll="{ x: true }" /></div>
+          <div v-if="component.type !== 'TABLE' && (repeatedGroups || isDataOpen)" class="report-data-details"><Table @change="sortTable" :columns="columns" :data-source="rows" :pagination="false" size="small" :scroll="{ x: true }" /></div>
           <div v-if="component.type==='TABLE'" :ref="bindTable" class="report-responsive-table">
             <details v-if="tableColumns.length<columns.length || allColumns" class="column-priority">
               <summary>显示 {{tableColumns.length}} / {{columns.length}} 列 · 重要列</summary>
               <label><input type="checkbox" v-model="allColumns"> 展开全部</label>
               <label v-for="(title,i) in titles" :key="i"><input type="checkbox" v-model="preferred" :value="i"> {{title}}</label>
             </details>
-            <div class="table-scroll"><Table :columns="tableColumns" :data-source="rows" :pagination="false" size="small" /></div>
+            <div class="table-scroll"><Table @change="sortTable" :columns="tableColumns" :data-source="rows" :pagination="false" size="small" /></div>
           </div>
         </template>
         <div v-if="!result.pivot && result.stats && component.type==='TABLE'" class="flex flex-wrap items-center justify-end gap-3 pt-2 text-sm">

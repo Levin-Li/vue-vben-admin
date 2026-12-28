@@ -3610,7 +3610,7 @@ const sortTargets = computed(() => {
         !isFieldVisible(field) ||
         !platformAllows('list', key) ||
         !headerRoleAllows(getPageDisplayHeader(key)) ||
-        !dataAttrAccess.allowed('list', 'input', key) ||
+        !(meta.permissionFields?.length ? meta.permissionFields : [key]).every((path) => dataAttrAccess.allowed('list', 'input', path) && dataAttrAccess.allowed('list', 'output', path)) ||
         !dataAttrAccess.allowed('list', 'output', field) ||
         !dataAttrAccess.allowed('list', 'output', key)
       )
@@ -3620,6 +3620,7 @@ const sortTargets = computed(() => {
           value: key,
           label: field.label || key,
           stringLength: meta.stringLength,
+          permissionFields: meta.permissionFields,
         },
       ];
     },
@@ -3645,7 +3646,7 @@ function isTableFieldSortable(field: CrudFieldConfig) {
   const target = sortTargetMap.value.get(
     prefix && name.startsWith(prefix) ? name.slice(prefix.length) : name,
   );
-  if (!target || !dataAttrAccess.allowed('list', 'input', name)) return false;
+  if (!target || !(target.permissionFields?.length ? target.permissionFields : [name]).every((path) => dataAttrAccess.allowed('list', 'input', path) && dataAttrAccess.allowed('list', 'output', path))) return false;
   return header?.virtual
     ? header.sortable === true
     : isCrudTableFieldSortable(field, header?.sortable, target);

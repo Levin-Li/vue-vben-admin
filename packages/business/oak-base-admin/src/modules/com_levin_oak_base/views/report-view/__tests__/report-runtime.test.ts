@@ -444,3 +444,42 @@ it('提示只显示受控原因，不暴露内部文本',async()=>{
  expect(reportHint({msg:'外部数据集查询不可用：内部连接地址'})).toBeUndefined();
  expect(reportHint(Error('内部堆栈'))).toBeUndefined();
 });
+
+it('表头排序只改变所属组件，分页刷新和文件请求复用同一字段标识', async () => {
+  const source: ReportRuntimePage = { ...page, parameters: [], components: page.components.map(component => ({
+    ...component, outputFieldIds: ['field-0'], sortableFields: ['field-0'],
+  })) };
+  const read = vi.fn(async (input: any) => ({ result: { rows: [['值']], hasMore: false, outputFieldIds: ['field-0'] },
+    total: 101, pageIndex: input.pageIndex, pageSize: input.pageSize, elapsedMs: 1, reused: false, diagnostics: [] }));
+  const runtime = createReportRuntime(source, vi.fn(), { read, cancel: vi.fn(async () => {}) });
+  await runtime.refresh({});
+  read.mockClear();
+  await runtime.changeSort('first', { sortBy: 'field-0', sortDirection: 'DESC' });
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(read.mock.calls[0]![0]).toMatchObject({ componentId: 'first', pageIndex: 1,
+    selection: { dimensions: [], metrics: [], sortBy: 'field-0', sortDirection: 'DESC' } });
+  await runtime.turn('first', 2, 20);
+  expect(read.mock.lastCall![0]).toMatchObject({ pageIndex: 2, selection: { sortBy: 'field-0', sortDirection: 'DESC' } });
+  expect(runtime.requestSelection('first')).toEqual({ dimensions: [], metrics: [], sortBy: 'field-0', sortDirection: 'DESC' });
+  expect(runtime.requestSelection('second')).toBeUndefined();
+  await runtime.changeSort('first', { sortBy: 'field-0', sortDirection: 'ASC' });
+  expect(read.mock.lastCall![0]).toMatchObject({ pageIndex: 1, pageSize: 20, selection: { sortDirection: 'ASC' } });
+  const calls = read.mock.calls.length;
+  await runtime.changeSort('first', { sortBy: 'hidden', sortDirection: 'ASC' });
+  expect(read).toHaveBeenCalledTimes(calls);
+  await runtime.refreshComponent('first');
+  expect(read.mock.lastCall![0].selection.sortBy).toBe('field-0');
+  runtime.dispose();
+});
+
+it('旧页面缺少排序能力声明时不根据列标识猜测排序', async () => {
+  const source: ReportRuntimePage = { ...page, parameters: [], components: [{ ...page.components[0]!, outputFieldIds: ['field-0'] }] };
+  const query = vi.fn(async () => ({ rows: [['值']], hasMore: false, outputFieldIds: ['field-0'] }));
+  const runtime = createReportRuntime(source, query);
+  await runtime.refresh({});
+  query.mockClear();
+  await runtime.changeSort('first', { sortBy: 'field-0', sortDirection: 'DESC' });
+  expect(query).not.toHaveBeenCalled();
+  expect(runtime.requestSelection('first')).toBeUndefined();
+  runtime.dispose();
+});

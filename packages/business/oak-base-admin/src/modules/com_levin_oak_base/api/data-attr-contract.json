@@ -194,6 +194,9 @@
     },
     "nodes" : { },
     "sortFields" : {
+      "accessRegion" : {
+        "stringLength" : 512
+      },
       "bizKey" : {
         "stringLength" : null
       },
@@ -211,6 +214,9 @@
       },
       "domain" : {
         "stringLength" : null
+      },
+      "domainId" : {
+        "stringLength" : 384
       },
       "executeTime" : {
         "stringLength" : null
@@ -239,6 +245,9 @@
       "requestTraceId" : {
         "stringLength" : 128
       },
+      "requestUri" : {
+        "stringLength" : 768
+      },
       "responseStatus" : {
         "stringLength" : null
       },
@@ -253,6 +262,9 @@
       },
       "title" : {
         "stringLength" : 255
+      },
+      "userAgent" : {
+        "stringLength" : 1800
       },
       "visitor" : {
         "stringLength" : 64
@@ -1869,6 +1881,12 @@
       }
     },
     "sortFields" : {
+      "address" : {
+        "stringLength" : 384
+      },
+      "bizType" : {
+        "stringLength" : 384
+      },
       "category" : {
         "stringLength" : null
       },
@@ -1883,6 +1901,9 @@
       },
       "districtCode" : {
         "stringLength" : 24
+      },
+      "domainId" : {
+        "stringLength" : 384
       },
       "editable" : {
         "stringLength" : null
@@ -1922,6 +1943,9 @@
       },
       "postalCode" : {
         "stringLength" : 32
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "telephone" : {
         "stringLength" : 20
@@ -3487,6 +3511,9 @@
       "creator" : {
         "stringLength" : 128
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -3516,6 +3543,9 @@
       },
       "postalCode" : {
         "stringLength" : 32
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "type" : {
         "stringLength" : null
@@ -5634,6 +5664,9 @@
       }
     },
     "sortFields" : {
+      "auditRemark" : {
+        "stringLength" : 512
+      },
       "author" : {
         "stringLength" : 64
       },
@@ -5666,6 +5699,9 @@
       },
       "creator" : {
         "stringLength" : 128
+      },
+      "domainId" : {
+        "stringLength" : 384
       },
       "editable" : {
         "stringLength" : null
@@ -5703,11 +5739,20 @@
       "readCount" : {
         "stringLength" : null
       },
+      "remark" : {
+        "stringLength" : 512
+      },
       "shareCount" : {
         "stringLength" : null
       },
+      "source" : {
+        "stringLength" : 512
+      },
       "status" : {
         "stringLength" : null
+      },
+      "summary" : {
+        "stringLength" : 512
       },
       "tenantId" : {
         "stringLength" : 128
@@ -10810,6 +10855,9 @@
       }
     },
     "sortFields" : {
+      "auditRemark" : {
+        "stringLength" : 512
+      },
       "author" : {
         "stringLength" : 64
       },
@@ -10842,6 +10890,9 @@
       },
       "creator" : {
         "stringLength" : 128
+      },
+      "domainId" : {
+        "stringLength" : 384
       },
       "editable" : {
         "stringLength" : null
@@ -10879,11 +10930,20 @@
       "readCount" : {
         "stringLength" : null
       },
+      "remark" : {
+        "stringLength" : 512
+      },
       "shareCount" : {
         "stringLength" : null
       },
+      "source" : {
+        "stringLength" : 512
+      },
       "status" : {
         "stringLength" : null
+      },
+      "summary" : {
+        "stringLength" : 512
       },
       "tenantId" : {
         "stringLength" : 128
@@ -20233,6 +20293,9 @@
       "creator" : {
         "stringLength" : 128
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -20260,6 +20323,9 @@
       "name" : {
         "stringLength" : 128
       },
+      "nodePath" : {
+        "stringLength" : 1800
+      },
       "optimisticLock" : {
         "stringLength" : null
       },
@@ -20275,11 +20341,17 @@
       "readCount" : {
         "stringLength" : null
       },
+      "remark" : {
+        "stringLength" : 512
+      },
       "shareCount" : {
         "stringLength" : null
       },
       "status" : {
         "stringLength" : null
+      },
+      "summary" : {
+        "stringLength" : 1800
       },
       "tenantId" : {
         "stringLength" : 128
@@ -24771,6 +24843,12 @@
     },
     "nodes" : { },
     "sortFields" : {
+      "bizCategory" : {
+        "stringLength" : 384
+      },
+      "bizType" : {
+        "stringLength" : 384
+      },
       "confidentialLevel" : {
         "stringLength" : null
       },
@@ -24779,6 +24857,9 @@
       },
       "creator" : {
         "stringLength" : 128
+      },
+      "domainId" : {
+        "stringLength" : 384
       },
       "editable" : {
         "stringLength" : null
@@ -24804,6 +24885,9 @@
       "orgId" : {
         "stringLength" : 128
       },
+      "remark" : {
+        "stringLength" : 512
+      },
       "startTime" : {
         "stringLength" : null
       },
@@ -24815,6 +24899,9 @@
       },
       "tenantId" : {
         "stringLength" : 128
+      },
+      "title" : {
+        "stringLength" : 384
       }
     }
   }, {
@@ -24919,11 +25006,17 @@
       "creator" : {
         "stringLength" : 128
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
       "enable" : {
         "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 384
       },
       "lastUpdateTime" : {
         "stringLength" : null
@@ -24936,6 +25029,9 @@
       },
       "orderCode" : {
         "stringLength" : null
+      },
+      "remark" : {
+        "stringLength" : 512
       }
     }
   }, {
@@ -25088,6 +25184,9 @@
       "creator" : {
         "stringLength" : 128
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -25120,6 +25219,9 @@
       },
       "ownerName" : {
         "stringLength" : 128
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "shortcutIcon" : {
         "stringLength" : null
@@ -46734,11 +46836,17 @@
       "creator" : {
         "stringLength" : 128
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
       "enable" : {
         "stringLength" : null
+      },
+      "exInfoEditor" : {
+        "stringLength" : 384
       },
       "expiredTime" : {
         "stringLength" : null
@@ -46761,6 +46869,9 @@
       "invoiceInfoHash" : {
         "stringLength" : 128
       },
+      "lastStatusDesc" : {
+        "stringLength" : 512
+      },
       "lastStatusTime" : {
         "stringLength" : null
       },
@@ -46773,6 +46884,9 @@
       "level" : {
         "stringLength" : 64
       },
+      "name" : {
+        "stringLength" : 256
+      },
       "optimisticLock" : {
         "stringLength" : null
       },
@@ -46784,6 +46898,9 @@
       },
       "presalesUserId" : {
         "stringLength" : 64
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "shippingInfoHash" : {
         "stringLength" : 128
@@ -56153,6 +56270,9 @@
       "creator" : {
         "stringLength" : 128
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -56182,6 +56302,9 @@
       },
       "orgId" : {
         "stringLength" : 128
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "serviceUserId" : {
         "stringLength" : 64
@@ -56278,11 +56401,17 @@
     },
     "nodes" : { },
     "sortFields" : {
+      "assetId" : {
+        "stringLength" : 256
+      },
       "atomicAmount" : {
         "stringLength" : 78
       },
       "chainEventIndex" : {
         "stringLength" : 64
+      },
+      "chainTransactionHash" : {
+        "stringLength" : 256
       },
       "confirmationCount" : {
         "stringLength" : null
@@ -56292,6 +56421,9 @@
       },
       "creator" : {
         "stringLength" : 128
+      },
+      "domainId" : {
+        "stringLength" : 384
       },
       "editable" : {
         "stringLength" : null
@@ -56331,6 +56463,12 @@
       },
       "quoteExpireTime" : {
         "stringLength" : null
+      },
+      "receiveAddress" : {
+        "stringLength" : 256
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "requiredConfirmationCount" : {
         "stringLength" : null
@@ -56450,6 +56588,9 @@
       "cryptoPayOrderId" : {
         "stringLength" : 64
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -56482,6 +56623,9 @@
       },
       "providerStatus" : {
         "stringLength" : null
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "signatureValid" : {
         "stringLength" : null
@@ -80479,11 +80623,17 @@
       "creator" : {
         "stringLength" : 128
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
       "enable" : {
         "stringLength" : null
+      },
+      "exInfoEditor" : {
+        "stringLength" : 384
       },
       "expiredTime" : {
         "stringLength" : null
@@ -80506,6 +80656,9 @@
       "invoiceInfoHash" : {
         "stringLength" : 128
       },
+      "lastStatusDesc" : {
+        "stringLength" : 512
+      },
       "lastStatusTime" : {
         "stringLength" : null
       },
@@ -80518,6 +80671,9 @@
       "level" : {
         "stringLength" : 64
       },
+      "name" : {
+        "stringLength" : 256
+      },
       "optimisticLock" : {
         "stringLength" : null
       },
@@ -80529,6 +80685,9 @@
       },
       "presalesUserId" : {
         "stringLength" : 64
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "shippingInfoHash" : {
         "stringLength" : 128
@@ -93736,7 +93895,21 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "averageMillis" : {
+        "stringLength" : null
+      },
+      "maxMillis" : {
+        "stringLength" : null
+      },
+      "requestPath" : {
+        "stringLength" : null
+      },
+      "visitCount" : {
+        "stringLength" : null
+      }
+    }
   }, {
     "id" : "3a1f8b4f-b9aa-3973-9e3d-89e306a2b68c",
     "operation" : "com.levin.oak.base:系统数据-每日访问统计::查询 IP 或用户访问 Top 20",
@@ -93750,7 +93923,18 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "dimensionValue" : {
+        "stringLength" : null
+      },
+      "peakConcurrency" : {
+        "stringLength" : null
+      },
+      "visitCount" : {
+        "stringLength" : null
+      }
+    }
   }, {
     "id" : "dde331a9-a1ab-3078-97d9-8c4f61fdaf0d",
     "operation" : "com.levin.oak.base:系统数据-数据脱敏设置::清除缓存",
@@ -93870,6 +94054,9 @@
       "domain" : {
         "stringLength" : 255
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -93896,6 +94083,9 @@
       },
       "orgType" : {
         "stringLength" : null
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "tenantId" : {
         "stringLength" : 128
@@ -94045,11 +94235,17 @@
     },
     "nodes" : { },
     "sortFields" : {
+      "bizType" : {
+        "stringLength" : 384
+      },
       "createTime" : {
         "stringLength" : null
       },
       "creator" : {
         "stringLength" : 128
+      },
+      "domainId" : {
+        "stringLength" : 384
       },
       "editable" : {
         "stringLength" : null
@@ -94072,8 +94268,14 @@
       "orgId" : {
         "stringLength" : 128
       },
+      "remark" : {
+        "stringLength" : 512
+      },
       "tenantId" : {
         "stringLength" : 128
+      },
+      "title" : {
+        "stringLength" : 384
       }
     }
   }, {
@@ -94313,7 +94515,30 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "createdAt" : {
+        "stringLength" : null
+      },
+      "enabled" : {
+        "stringLength" : null
+      },
+      "key" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : null
+      },
+      "syncedVersion" : {
+        "stringLength" : null
+      },
+      "title" : {
+        "stringLength" : null
+      },
+      "version" : {
+        "stringLength" : null
+      }
+    }
   }, {
     "id" : "da5b7da3-c110-31ce-b25d-a0ad08bfc4b6",
     "operation" : "com.levin.oak.base:系统数据-数据模型::过滤查询动态记录",
@@ -94537,6 +94762,9 @@
       "creator" : {
         "stringLength" : 128
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -94602,6 +94830,9 @@
       },
       "qrCode" : {
         "stringLength" : null
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "singleSelect" : {
         "stringLength" : null
@@ -94974,6 +95205,9 @@
       "creator" : {
         "stringLength" : 128
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -94997,6 +95231,9 @@
       },
       "orderCode" : {
         "stringLength" : null
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "tenantId" : {
         "stringLength" : 128
@@ -95368,6 +95605,9 @@
       "domainExpiredTime" : {
         "stringLength" : null
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -95409,6 +95649,9 @@
       },
       "providerZoneId" : {
         "stringLength" : 128
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "tenantId" : {
         "stringLength" : 128
@@ -95670,6 +95913,12 @@
       "creator" : {
         "stringLength" : 128
       },
+      "domain" : {
+        "stringLength" : 384
+      },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -95693,6 +95942,12 @@
       },
       "orderCode" : {
         "stringLength" : null
+      },
+      "remark" : {
+        "stringLength" : 512
+      },
+      "rootDomain" : {
+        "stringLength" : 384
       },
       "sslApplyApi" : {
         "stringLength" : null
@@ -104851,6 +105106,9 @@
       "creator" : {
         "stringLength" : 128
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "eSigningTechServiceProviderCode" : {
         "stringLength" : 64
       },
@@ -104863,14 +105121,23 @@
       "expireTime" : {
         "stringLength" : null
       },
+      "fileName" : {
+        "stringLength" : 256
+      },
       "fileResId" : {
         "stringLength" : 64
+      },
+      "fileUrl" : {
+        "stringLength" : 1024
       },
       "id" : {
         "stringLength" : 64
       },
       "lastCallbackTime" : {
         "stringLength" : null
+      },
+      "lastStatusDesc" : {
+        "stringLength" : 512
       },
       "lastStatusTime" : {
         "stringLength" : null
@@ -104883,6 +105150,9 @@
       },
       "mimeType" : {
         "stringLength" : 128
+      },
+      "name" : {
+        "stringLength" : 256
       },
       "optimisticLock" : {
         "stringLength" : null
@@ -104899,6 +105169,9 @@
       "providerFlowId" : {
         "stringLength" : 192
       },
+      "remark" : {
+        "stringLength" : 512
+      },
       "requestNo" : {
         "stringLength" : 128
       },
@@ -104911,8 +105184,14 @@
       "signedFileMimeType" : {
         "stringLength" : 128
       },
+      "signedFileName" : {
+        "stringLength" : 256
+      },
       "signedFileResId" : {
         "stringLength" : 64
+      },
+      "signedFileUrl" : {
+        "stringLength" : 1024
       },
       "signingAccountFingerprint" : {
         "stringLength" : 64
@@ -104925,6 +105204,9 @@
       },
       "signingRecoveryKey" : {
         "stringLength" : 64
+      },
+      "signingSettingId" : {
+        "stringLength" : 384
       },
       "signingSubmissionPhase" : {
         "stringLength" : 32
@@ -124302,6 +124584,12 @@
       "creator" : {
         "stringLength" : 128
       },
+      "domain" : {
+        "stringLength" : 256
+      },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -124311,11 +124599,20 @@
       "fileHash" : {
         "stringLength" : 128
       },
+      "fileName" : {
+        "stringLength" : 256
+      },
       "fileResId" : {
         "stringLength" : 64
       },
+      "fileUrl" : {
+        "stringLength" : 1024
+      },
       "id" : {
         "stringLength" : 64
+      },
+      "lastStatusDesc" : {
+        "stringLength" : 512
       },
       "lastStatusTime" : {
         "stringLength" : null
@@ -124325,6 +124622,9 @@
       },
       "mimeType" : {
         "stringLength" : 128
+      },
+      "name" : {
+        "stringLength" : 256
       },
       "optimisticLock" : {
         "stringLength" : null
@@ -124337,6 +124637,9 @@
       },
       "ownerId" : {
         "stringLength" : 64
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "status" : {
         "stringLength" : null
@@ -133702,6 +134005,9 @@
       "direction" : {
         "stringLength" : null
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "drawerName" : {
         "stringLength" : 128
       },
@@ -133714,8 +134020,17 @@
       "id" : {
         "stringLength" : 64
       },
+      "invoiceFileUrl" : {
+        "stringLength" : 1024
+      },
       "invoiceNo" : {
         "stringLength" : 64
+      },
+      "invoiceQrCode" : {
+        "stringLength" : 1024
+      },
+      "invoiceReceiveEmail" : {
+        "stringLength" : 256
       },
       "invoiceType" : {
         "stringLength" : 64
@@ -133725,6 +134040,9 @@
       },
       "issuerChannelAuthorizationId" : {
         "stringLength" : 64
+      },
+      "lastStatusDesc" : {
+        "stringLength" : 512
       },
       "lastStatusTime" : {
         "stringLength" : null
@@ -133749,6 +134067,9 @@
       },
       "partnerId" : {
         "stringLength" : 64
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "requestNo" : {
         "stringLength" : 128
@@ -144921,11 +145242,17 @@
       }
     },
     "sortFields" : {
+      "authorizationRef" : {
+        "stringLength" : 384
+      },
       "createTime" : {
         "stringLength" : null
       },
       "creator" : {
         "stringLength" : 128
+      },
+      "domainId" : {
+        "stringLength" : 384
       },
       "editable" : {
         "stringLength" : null
@@ -144962,6 +145289,9 @@
       },
       "providerMerchantId" : {
         "stringLength" : 192
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "status" : {
         "stringLength" : null
@@ -145050,6 +145380,9 @@
       "creator" : {
         "stringLength" : 128
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -145068,6 +145401,9 @@
       "localPart" : {
         "stringLength" : 128
       },
+      "mailDomain" : {
+        "stringLength" : 384
+      },
       "name" : {
         "stringLength" : 128
       },
@@ -145079,6 +145415,12 @@
       },
       "providerCode" : {
         "stringLength" : 192
+      },
+      "providerRouteId" : {
+        "stringLength" : 384
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "syncStatus" : {
         "stringLength" : null
@@ -145325,6 +145667,9 @@
       "deleted" : {
         "stringLength" : null
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -145363,6 +145708,9 @@
       },
       "publishable" : {
         "stringLength" : null
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "tenantId" : {
         "stringLength" : 128
@@ -145413,6 +145761,9 @@
       "deleted" : {
         "stringLength" : null
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -145451,6 +145802,9 @@
       },
       "publishable" : {
         "stringLength" : null
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "tenantId" : {
         "stringLength" : 128
@@ -147013,6 +147367,9 @@
       "currencyType" : {
         "stringLength" : null
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -147042,6 +147399,9 @@
       },
       "ownerId" : {
         "stringLength" : 64
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "status" : {
         "stringLength" : null
@@ -150197,6 +150557,9 @@
       "currencyType" : {
         "stringLength" : null
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -150226,6 +150589,9 @@
       },
       "ownerId" : {
         "stringLength" : 64
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "status" : {
         "stringLength" : null
@@ -153391,6 +153757,9 @@
       "beforeBalance" : {
         "stringLength" : null
       },
+      "bizOrderNo" : {
+        "stringLength" : 256
+      },
       "bizOrderType" : {
         "stringLength" : 128
       },
@@ -153402,6 +153771,9 @@
       },
       "creator" : {
         "stringLength" : 128
+      },
+      "domainId" : {
+        "stringLength" : 384
       },
       "editable" : {
         "stringLength" : null
@@ -153426,6 +153798,9 @@
       },
       "ownerId" : {
         "stringLength" : 64
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "tenantId" : {
         "stringLength" : 128
@@ -155227,6 +155602,9 @@
       "deleted" : {
         "stringLength" : null
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -155250,6 +155628,9 @@
       },
       "orderCode" : {
         "stringLength" : null
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "sourceCurrencyAmount" : {
         "stringLength" : null
@@ -155435,6 +155816,9 @@
       "domain" : {
         "stringLength" : null
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -155443,6 +155827,9 @@
       },
       "id" : {
         "stringLength" : 64
+      },
+      "label" : {
+        "stringLength" : 1800
       },
       "languageCode" : {
         "stringLength" : 32
@@ -155461,6 +155848,9 @@
       },
       "orderCode" : {
         "stringLength" : null
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "resKey" : {
         "stringLength" : 255
@@ -155636,11 +156026,17 @@
       "category" : {
         "stringLength" : 128
       },
+      "code" : {
+        "stringLength" : 384
+      },
       "createTime" : {
         "stringLength" : null
       },
       "creator" : {
         "stringLength" : 128
+      },
+      "domainId" : {
+        "stringLength" : 384
       },
       "editable" : {
         "stringLength" : null
@@ -155678,8 +156074,17 @@
       "ownerId" : {
         "stringLength" : 64
       },
+      "remark" : {
+        "stringLength" : 512
+      },
+      "targetType" : {
+        "stringLength" : 384
+      },
       "templateFileResId" : {
         "stringLength" : 128
+      },
+      "templateFileUrl" : {
+        "stringLength" : 768
       },
       "tenantId" : {
         "stringLength" : 128
@@ -157294,6 +157699,9 @@
       "creator" : {
         "stringLength" : 128
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -157303,8 +157711,14 @@
       "enable" : {
         "stringLength" : null
       },
+      "fromEmail" : {
+        "stringLength" : 256
+      },
       "id" : {
         "stringLength" : 64
+      },
+      "inReplyToHeader" : {
+        "stringLength" : 512
       },
       "inboundChannel" : {
         "stringLength" : null
@@ -157317,6 +157731,9 @@
       },
       "mailDomainId" : {
         "stringLength" : 64
+      },
+      "messageIdHeader" : {
+        "stringLength" : 512
       },
       "optimisticLock" : {
         "stringLength" : null
@@ -157333,6 +157750,12 @@
       "parseStatus" : {
         "stringLength" : null
       },
+      "processError" : {
+        "stringLength" : 1024
+      },
+      "providerMessageId" : {
+        "stringLength" : 256
+      },
       "rawMimeFileId" : {
         "stringLength" : 64
       },
@@ -157342,8 +157765,20 @@
       "receivedTime" : {
         "stringLength" : null
       },
+      "recipientEmail" : {
+        "stringLength" : 256
+      },
+      "referencesHeader" : {
+        "stringLength" : 4096
+      },
+      "remark" : {
+        "stringLength" : 512
+      },
       "status" : {
         "stringLength" : null
+      },
+      "subject" : {
+        "stringLength" : 512
       },
       "tenantId" : {
         "stringLength" : 128
@@ -162961,6 +163396,9 @@
       "creator" : {
         "stringLength" : 128
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -162981,6 +163419,9 @@
       },
       "orderCode" : {
         "stringLength" : null
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "tenantId" : {
         "stringLength" : 128
@@ -183101,11 +183542,17 @@
       "creator" : {
         "stringLength" : 128
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
       "enable" : {
         "stringLength" : null
+      },
+      "exInfoEditor" : {
+        "stringLength" : 384
       },
       "expiredTime" : {
         "stringLength" : null
@@ -183118,6 +183565,9 @@
       },
       "invoiceInfoHash" : {
         "stringLength" : 128
+      },
+      "lastStatusDesc" : {
+        "stringLength" : 512
       },
       "lastStatusTime" : {
         "stringLength" : null
@@ -183134,11 +183584,17 @@
       "orderCode" : {
         "stringLength" : null
       },
+      "remark" : {
+        "stringLength" : 512
+      },
       "shippingInfoHash" : {
         "stringLength" : 128
       },
       "shortName" : {
         "stringLength" : 32
+      },
+      "subjectName" : {
+        "stringLength" : 256
       },
       "subjectOrgId" : {
         "stringLength" : 64
@@ -199795,6 +200251,9 @@
       "creator" : {
         "stringLength" : 128
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -199869,6 +200328,9 @@
       },
       "registerIp" : {
         "stringLength" : 128
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "sex" : {
         "stringLength" : null
@@ -201696,6 +202158,9 @@
       "domain" : {
         "stringLength" : null
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -201720,11 +202185,17 @@
       "name" : {
         "stringLength" : 128
       },
+      "nodePath" : {
+        "stringLength" : 1800
+      },
       "optimisticLock" : {
         "stringLength" : null
       },
       "orderCode" : {
         "stringLength" : null
+      },
+      "pageDescription" : {
+        "stringLength" : 500
       },
       "pageTitle" : {
         "stringLength" : 128
@@ -201735,14 +202206,26 @@
       "parentId" : {
         "stringLength" : 64
       },
+      "path" : {
+        "stringLength" : 512
+      },
       "publicAccess" : {
         "stringLength" : null
+      },
+      "remark" : {
+        "stringLength" : 512
+      },
+      "sourceFilePath" : {
+        "stringLength" : 512
       },
       "target" : {
         "stringLength" : 64
       },
       "tenantId" : {
         "stringLength" : 128
+      },
+      "viewPath" : {
+        "stringLength" : 512
       }
     }
   }, {
@@ -202145,6 +202628,9 @@
       }
     },
     "sortFields" : {
+      "auditRemark" : {
+        "stringLength" : 512
+      },
       "category" : {
         "stringLength" : 64
       },
@@ -202159,6 +202645,9 @@
       },
       "creator" : {
         "stringLength" : 128
+      },
+      "domainId" : {
+        "stringLength" : 384
       },
       "editable" : {
         "stringLength" : null
@@ -202193,11 +202682,20 @@
       "publishTime" : {
         "stringLength" : null
       },
+      "remark" : {
+        "stringLength" : 512
+      },
       "status" : {
         "stringLength" : null
       },
+      "subtitle" : {
+        "stringLength" : 512
+      },
       "tenantId" : {
         "stringLength" : 128
+      },
+      "title" : {
+        "stringLength" : 384
       }
     }
   }, {
@@ -203713,6 +204211,9 @@
       "createTime" : {
         "stringLength" : null
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "id" : {
         "stringLength" : 64
       },
@@ -203727,6 +204228,9 @@
       },
       "ownerId" : {
         "stringLength" : 128
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "status" : {
         "stringLength" : null
@@ -205225,6 +205729,12 @@
       "creator" : {
         "stringLength" : 128
       },
+      "domain" : {
+        "stringLength" : 384
+      },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -205248,6 +205758,9 @@
       },
       "orgId" : {
         "stringLength" : 128
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "tenantId" : {
         "stringLength" : 128
@@ -208854,6 +209367,9 @@
       "confidentialLevel" : {
         "stringLength" : null
       },
+      "contractEmail" : {
+        "stringLength" : 256
+      },
       "contractPerson" : {
         "stringLength" : 32
       },
@@ -208865,6 +209381,9 @@
       },
       "creator" : {
         "stringLength" : 128
+      },
+      "domainId" : {
+        "stringLength" : 384
       },
       "editable" : {
         "stringLength" : null
@@ -208890,6 +209409,9 @@
       "name" : {
         "stringLength" : 128
       },
+      "nodePath" : {
+        "stringLength" : 1800
+      },
       "optimisticLock" : {
         "stringLength" : null
       },
@@ -208898,6 +209420,9 @@
       },
       "parentId" : {
         "stringLength" : 64
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "responsibility" : {
         "stringLength" : 128
@@ -221672,11 +222197,17 @@
       "creator" : {
         "stringLength" : 128
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
       "enable" : {
         "stringLength" : null
+      },
+      "exInfoEditor" : {
+        "stringLength" : 384
       },
       "expiredTime" : {
         "stringLength" : null
@@ -221699,6 +222230,9 @@
       "invoiceInfoHash" : {
         "stringLength" : 128
       },
+      "lastStatusDesc" : {
+        "stringLength" : 512
+      },
       "lastStatusTime" : {
         "stringLength" : null
       },
@@ -221707,6 +222241,9 @@
       },
       "legalSubjectId" : {
         "stringLength" : 64
+      },
+      "name" : {
+        "stringLength" : 256
       },
       "optimisticLock" : {
         "stringLength" : null
@@ -221719,6 +222256,9 @@
       },
       "presalesUserId" : {
         "stringLength" : 64
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "shippingInfoHash" : {
         "stringLength" : 128
@@ -241319,6 +241859,9 @@
       "currencyType" : {
         "stringLength" : null
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -241357,6 +241900,9 @@
       },
       "rate" : {
         "stringLength" : null
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "tenantId" : {
         "stringLength" : 128
@@ -243296,6 +243842,9 @@
       "discountAmount" : {
         "stringLength" : null
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -243374,6 +243923,9 @@
       "productId" : {
         "stringLength" : 255
       },
+      "productImg" : {
+        "stringLength" : 768
+      },
       "productPrice" : {
         "stringLength" : null
       },
@@ -243392,6 +243944,9 @@
       "refundAuditor" : {
         "stringLength" : 128
       },
+      "refundErrorInfo" : {
+        "stringLength" : 500
+      },
       "refundNo" : {
         "stringLength" : 128
       },
@@ -243403,6 +243958,9 @@
       },
       "refundTime" : {
         "stringLength" : null
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "tenantId" : {
         "stringLength" : 128
@@ -259906,11 +260464,23 @@
       "enable" : {
         "stringLength" : null
       },
+      "exInfoEditor" : {
+        "stringLength" : 384
+      },
       "expiredTime" : {
         "stringLength" : null
       },
+      "id" : {
+        "stringLength" : 384
+      },
+      "name" : {
+        "stringLength" : 512
+      },
       "orderCode" : {
         "stringLength" : null
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "state" : {
         "stringLength" : null
@@ -260113,6 +260683,9 @@
     },
     "nodes" : { },
     "sortFields" : {
+      "action" : {
+        "stringLength" : 384
+      },
       "category" : {
         "stringLength" : null
       },
@@ -260124,6 +260697,12 @@
       },
       "creator" : {
         "stringLength" : 128
+      },
+      "domain" : {
+        "stringLength" : 384
+      },
+      "domainId" : {
+        "stringLength" : 384
       },
       "editable" : {
         "stringLength" : null
@@ -260154,6 +260733,18 @@
       },
       "orderCode" : {
         "stringLength" : null
+      },
+      "remark" : {
+        "stringLength" : 512
+      },
+      "res" : {
+        "stringLength" : 512
+      },
+      "type" : {
+        "stringLength" : 384
+      },
+      "verifyExpression" : {
+        "stringLength" : 1800
       }
     }
   }, {
@@ -260286,11 +260877,20 @@
       "bizCategory" : {
         "stringLength" : 128
       },
+      "bizType" : {
+        "stringLength" : 384
+      },
       "createTime" : {
         "stringLength" : null
       },
       "creator" : {
         "stringLength" : 128
+      },
+      "description" : {
+        "stringLength" : 1024
+      },
+      "domainId" : {
+        "stringLength" : 384
       },
       "editable" : {
         "stringLength" : null
@@ -260328,8 +260928,14 @@
       "quietHours" : {
         "stringLength" : 255
       },
+      "remark" : {
+        "stringLength" : 512
+      },
       "tenantId" : {
         "stringLength" : 128
+      },
+      "webhookUrl" : {
+        "stringLength" : 768
       }
     }
   }, {
@@ -264580,6 +265186,9 @@
       "creator" : {
         "stringLength" : 128
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -264606,6 +265215,9 @@
       },
       "orderCode" : {
         "stringLength" : null
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "tenantId" : {
         "stringLength" : 128
@@ -267068,6 +267680,9 @@
       "creator" : {
         "stringLength" : 128
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -267094,6 +267709,9 @@
       },
       "orderCode" : {
         "stringLength" : null
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "tenantId" : {
         "stringLength" : 128
@@ -268971,8 +269589,17 @@
       "createTime" : {
         "stringLength" : null
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "executionCycle" : {
         "stringLength" : 64
+      },
+      "executionResult" : {
+        "stringLength" : 4000
+      },
+      "executionSnapshot" : {
+        "stringLength" : 4000
       },
       "id" : {
         "stringLength" : null
@@ -269123,6 +269750,12 @@
       "bizId" : {
         "stringLength" : 128
       },
+      "bizKey" : {
+        "stringLength" : 256
+      },
+      "bizName" : {
+        "stringLength" : 256
+      },
       "bizType" : {
         "stringLength" : 128
       },
@@ -269138,6 +269771,9 @@
       "cron" : {
         "stringLength" : 255
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -269147,6 +269783,9 @@
       "exType" : {
         "stringLength" : 64
       },
+      "executionContent" : {
+        "stringLength" : 2600
+      },
       "executionContentType" : {
         "stringLength" : null
       },
@@ -269155,6 +269794,9 @@
       },
       "groupName" : {
         "stringLength" : 128
+      },
+      "handlerName" : {
+        "stringLength" : 256
       },
       "id" : {
         "stringLength" : 64
@@ -269194,6 +269836,9 @@
       },
       "parallelExecution" : {
         "stringLength" : null
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "retryCount" : {
         "stringLength" : null
@@ -269407,6 +270052,9 @@
       "domain" : {
         "stringLength" : null
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -269421,6 +270069,9 @@
       },
       "icon" : {
         "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 384
       },
       "lastUpdateTime" : {
         "stringLength" : null
@@ -269445,6 +270096,9 @@
       },
       "providerSelectionMode" : {
         "stringLength" : 64
+      },
+      "remark" : {
+        "stringLength" : 512
       }
     }
   }, {
@@ -269516,6 +270170,9 @@
       "domain" : {
         "stringLength" : null
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -269530,6 +270187,9 @@
       },
       "icon" : {
         "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 384
       },
       "lastUpdateTime" : {
         "stringLength" : null
@@ -269554,6 +270214,9 @@
       },
       "providerSelectionMode" : {
         "stringLength" : 64
+      },
+      "remark" : {
+        "stringLength" : 512
       }
     }
   }, {
@@ -269625,6 +270288,9 @@
       "domain" : {
         "stringLength" : null
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -269639,6 +270305,9 @@
       },
       "icon" : {
         "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 384
       },
       "lastUpdateTime" : {
         "stringLength" : null
@@ -269663,6 +270332,9 @@
       },
       "providerSelectionMode" : {
         "stringLength" : 64
+      },
+      "remark" : {
+        "stringLength" : 512
       }
     }
   }, {
@@ -269907,11 +270579,17 @@
       "domain" : {
         "stringLength" : null
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
       "enable" : {
         "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 384
       },
       "lastUpdateTime" : {
         "stringLength" : null
@@ -269921,6 +270599,9 @@
       },
       "orderCode" : {
         "stringLength" : null
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "servicePluginId" : {
         "stringLength" : 128
@@ -270124,6 +270805,9 @@
       "categoryName" : {
         "stringLength" : 255
       },
+      "code" : {
+        "stringLength" : 384
+      },
       "createTime" : {
         "stringLength" : null
       },
@@ -270132,6 +270816,9 @@
       },
       "domain" : {
         "stringLength" : null
+      },
+      "domainId" : {
+        "stringLength" : 384
       },
       "editable" : {
         "stringLength" : null
@@ -270144,6 +270831,9 @@
       },
       "icon" : {
         "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 384
       },
       "inputPlaceholder" : {
         "stringLength" : null
@@ -270162,6 +270852,9 @@
       },
       "orderCode" : {
         "stringLength" : null
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "tenantId" : {
         "stringLength" : 128
@@ -270294,6 +270987,12 @@
     },
     "nodes" : { },
     "sortFields" : {
+      "bizDataId" : {
+        "stringLength" : 384
+      },
+      "bizType" : {
+        "stringLength" : 384
+      },
       "createTime" : {
         "stringLength" : null
       },
@@ -270302,6 +271001,9 @@
       },
       "id" : {
         "stringLength" : 64
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "tenantId" : {
         "stringLength" : 128
@@ -305563,6 +306265,9 @@
       "currencyCode" : {
         "stringLength" : 3
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -305610,6 +306315,9 @@
       },
       "payerLegalSubjectId" : {
         "stringLength" : 64
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "settlementAmount" : {
         "stringLength" : null
@@ -311746,6 +312454,9 @@
       "currencyCode" : {
         "stringLength" : 3
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -311793,6 +312504,9 @@
       },
       "payerLegalSubjectId" : {
         "stringLength" : 64
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "settlementAmount" : {
         "stringLength" : null
@@ -330926,6 +331640,9 @@
       }
     },
     "sortFields" : {
+      "auditRemark" : {
+        "stringLength" : 384
+      },
       "category" : {
         "stringLength" : 128
       },
@@ -330943,6 +331660,9 @@
       },
       "domain" : {
         "stringLength" : null
+      },
+      "domainId" : {
+        "stringLength" : 384
       },
       "editable" : {
         "stringLength" : null
@@ -330979,6 +331699,9 @@
       },
       "path" : {
         "stringLength" : 255
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "status" : {
         "stringLength" : null
@@ -331282,6 +332005,9 @@
       }
     },
     "sortFields" : {
+      "auditRemark" : {
+        "stringLength" : 384
+      },
       "category" : {
         "stringLength" : 128
       },
@@ -331302,6 +332028,9 @@
       },
       "domain" : {
         "stringLength" : null
+      },
+      "domainId" : {
+        "stringLength" : 384
       },
       "editable" : {
         "stringLength" : null
@@ -331332,6 +332061,9 @@
       },
       "path" : {
         "stringLength" : 255
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "status" : {
         "stringLength" : null
@@ -331621,6 +332353,9 @@
       }
     },
     "sortFields" : {
+      "auditRemark" : {
+        "stringLength" : 384
+      },
       "category" : {
         "stringLength" : 128
       },
@@ -331638,6 +332373,9 @@
       },
       "domain" : {
         "stringLength" : null
+      },
+      "domainId" : {
+        "stringLength" : 384
       },
       "editable" : {
         "stringLength" : null
@@ -331668,6 +332406,9 @@
       },
       "path" : {
         "stringLength" : 255
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "status" : {
         "stringLength" : null
@@ -333828,6 +334569,9 @@
       "creator" : {
         "stringLength" : 128
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -333866,6 +334610,9 @@
       },
       "registerSource" : {
         "stringLength" : null
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "sex" : {
         "stringLength" : null
@@ -357274,11 +358021,17 @@
       "creator" : {
         "stringLength" : 128
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
       "enable" : {
         "stringLength" : null
+      },
+      "exInfoEditor" : {
+        "stringLength" : 384
       },
       "expiredTime" : {
         "stringLength" : null
@@ -357301,6 +358054,9 @@
       "invoiceInfoHash" : {
         "stringLength" : 128
       },
+      "lastStatusDesc" : {
+        "stringLength" : 512
+      },
       "lastStatusTime" : {
         "stringLength" : null
       },
@@ -357313,6 +358069,9 @@
       "level" : {
         "stringLength" : 64
       },
+      "name" : {
+        "stringLength" : 256
+      },
       "optimisticLock" : {
         "stringLength" : null
       },
@@ -357324,6 +358083,9 @@
       },
       "presalesUserId" : {
         "stringLength" : 64
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "shippingInfoHash" : {
         "stringLength" : 128
@@ -366688,8 +367450,14 @@
       "defaultPriority" : {
         "stringLength" : null
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
+      },
+      "email" : {
+        "stringLength" : 256
       },
       "emailRelayRouteId" : {
         "stringLength" : 64
@@ -366726,6 +367494,9 @@
       },
       "queueId" : {
         "stringLength" : 64
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "tenantId" : {
         "stringLength" : 128
@@ -366887,6 +367658,9 @@
       "confidentialLevel" : {
         "stringLength" : null
       },
+      "contractEmail" : {
+        "stringLength" : 256
+      },
       "contractPerson" : {
         "stringLength" : 32
       },
@@ -366902,11 +367676,17 @@
       "currencyCode" : {
         "stringLength" : 32
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
       "enable" : {
         "stringLength" : null
+      },
+      "encryptKey" : {
+        "stringLength" : 1800
       },
       "expiredTime" : {
         "stringLength" : null
@@ -366940,6 +367720,9 @@
       },
       "remainingLicenseCnt" : {
         "stringLength" : null
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "sysLogo" : {
         "stringLength" : null
@@ -367143,6 +367926,9 @@
       "creator" : {
         "stringLength" : 128
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -367181,6 +367967,9 @@
       },
       "purchasePrice" : {
         "stringLength" : null
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "salePrice" : {
         "stringLength" : null
@@ -367375,6 +368164,9 @@
       "domain" : {
         "stringLength" : 255
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -367401,6 +368193,9 @@
       },
       "orgType" : {
         "stringLength" : null
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "tenantId" : {
         "stringLength" : 128
@@ -367727,6 +368522,12 @@
       "creator" : {
         "stringLength" : 128
       },
+      "domain" : {
+        "stringLength" : 384
+      },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -367753,6 +368554,9 @@
       },
       "orgId" : {
         "stringLength" : 128
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "tenantId" : {
         "stringLength" : 128
@@ -367970,6 +368774,9 @@
       "confirmedContactBy" : {
         "stringLength" : 128
       },
+      "confirmedContactEmail" : {
+        "stringLength" : 256
+      },
       "confirmedContactTime" : {
         "stringLength" : null
       },
@@ -367978,6 +368785,9 @@
       },
       "creator" : {
         "stringLength" : 128
+      },
+      "domainId" : {
+        "stringLength" : 384
       },
       "editable" : {
         "stringLength" : null
@@ -368015,6 +368825,12 @@
       "queueId" : {
         "stringLength" : 64
       },
+      "remark" : {
+        "stringLength" : 512
+      },
+      "requesterEmail" : {
+        "stringLength" : 256
+      },
       "requesterId" : {
         "stringLength" : 64
       },
@@ -368027,14 +368843,26 @@
       "sourceInboxId" : {
         "stringLength" : 64
       },
+      "sourcePagePath" : {
+        "stringLength" : 512
+      },
+      "sourcePageTitle" : {
+        "stringLength" : 256
+      },
       "status" : {
         "stringLength" : null
+      },
+      "supportEmail" : {
+        "stringLength" : 256
       },
       "supportMailboxSettingId" : {
         "stringLength" : 64
       },
       "tenantId" : {
         "stringLength" : 128
+      },
+      "title" : {
+        "stringLength" : 512
       }
     }
   }, {
@@ -369054,6 +369882,9 @@
       "confirmedContactBy" : {
         "stringLength" : 128
       },
+      "confirmedContactEmail" : {
+        "stringLength" : 256
+      },
       "confirmedContactTime" : {
         "stringLength" : null
       },
@@ -369062,6 +369893,9 @@
       },
       "creator" : {
         "stringLength" : 128
+      },
+      "domainId" : {
+        "stringLength" : 384
       },
       "editable" : {
         "stringLength" : null
@@ -369099,6 +369933,12 @@
       "queueId" : {
         "stringLength" : 64
       },
+      "remark" : {
+        "stringLength" : 512
+      },
+      "requesterEmail" : {
+        "stringLength" : 256
+      },
       "requesterId" : {
         "stringLength" : 64
       },
@@ -369111,14 +369951,26 @@
       "sourceInboxId" : {
         "stringLength" : 64
       },
+      "sourcePagePath" : {
+        "stringLength" : 512
+      },
+      "sourcePageTitle" : {
+        "stringLength" : 256
+      },
       "status" : {
         "stringLength" : null
+      },
+      "supportEmail" : {
+        "stringLength" : 256
       },
       "supportMailboxSettingId" : {
         "stringLength" : 64
       },
       "tenantId" : {
         "stringLength" : 128
+      },
+      "title" : {
+        "stringLength" : 512
       }
     }
   }, {
@@ -369144,6 +369996,9 @@
       },
       "creator" : {
         "stringLength" : 128
+      },
+      "domainId" : {
+        "stringLength" : 384
       },
       "editable" : {
         "stringLength" : null
@@ -369171,6 +370026,9 @@
       },
       "orgId" : {
         "stringLength" : 128
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "scopeKey" : {
         "stringLength" : 160
@@ -369329,11 +370187,20 @@
       "creator" : {
         "stringLength" : 128
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
       "enable" : {
         "stringLength" : null
+      },
+      "exInfoEditor" : {
+        "stringLength" : 384
+      },
+      "id" : {
+        "stringLength" : 384
       },
       "lastUpdateTime" : {
         "stringLength" : null
@@ -369355,6 +370222,9 @@
       },
       "rejectStatus" : {
         "stringLength" : null
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "tenantId" : {
         "stringLength" : 128
@@ -369513,6 +370383,9 @@
       "domain" : {
         "stringLength" : 255
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -369539,6 +370412,9 @@
       },
       "orgType" : {
         "stringLength" : null
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "tenantId" : {
         "stringLength" : 128
@@ -369619,6 +370495,9 @@
       "domain" : {
         "stringLength" : 255
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -369645,6 +370524,9 @@
       },
       "orgType" : {
         "stringLength" : null
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "tenantId" : {
         "stringLength" : 128
@@ -369909,11 +370791,20 @@
       "creator" : {
         "stringLength" : 128
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
       "enable" : {
         "stringLength" : null
+      },
+      "exInfoEditor" : {
+        "stringLength" : 384
+      },
+      "id" : {
+        "stringLength" : 384
       },
       "interceptType" : {
         "stringLength" : null
@@ -369932,6 +370823,9 @@
       },
       "orderCode" : {
         "stringLength" : null
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "tenantId" : {
         "stringLength" : 128
@@ -375994,6 +376888,9 @@
       "creator" : {
         "stringLength" : 128
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -376056,6 +376953,9 @@
       },
       "registerSource" : {
         "stringLength" : null
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "sex" : {
         "stringLength" : null
@@ -383409,11 +384309,17 @@
       "categoryName" : {
         "stringLength" : 255
       },
+      "code" : {
+        "stringLength" : 384
+      },
       "createTime" : {
         "stringLength" : null
       },
       "creator" : {
         "stringLength" : 128
+      },
+      "domainId" : {
+        "stringLength" : 384
       },
       "editable" : {
         "stringLength" : null
@@ -383426,6 +384332,9 @@
       },
       "icon" : {
         "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : 384
       },
       "inputPlaceholder" : {
         "stringLength" : null
@@ -383447,6 +384356,9 @@
       },
       "ownerId" : {
         "stringLength" : 64
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "tenantId" : {
         "stringLength" : 128
@@ -384922,6 +385834,9 @@
     },
     "nodes" : { },
     "sortFields" : {
+      "businessEntityKey" : {
+        "stringLength" : 512
+      },
       "businessType" : {
         "stringLength" : 128
       },
@@ -384930,6 +385845,9 @@
       },
       "creator" : {
         "stringLength" : 128
+      },
+      "domainId" : {
+        "stringLength" : 384
       },
       "editable" : {
         "stringLength" : null
@@ -384943,6 +385861,9 @@
       "lastUpdateTime" : {
         "stringLength" : null
       },
+      "name" : {
+        "stringLength" : 256
+      },
       "optimisticLock" : {
         "stringLength" : null
       },
@@ -384954,6 +385875,9 @@
       },
       "processKey" : {
         "stringLength" : 128
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "stateField" : {
         "stringLength" : 128
@@ -385081,6 +386005,9 @@
       "creator" : {
         "stringLength" : 128
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -385095,6 +386022,9 @@
       },
       "lastSimulationPassedTime" : {
         "stringLength" : null
+      },
+      "lastStatusDesc" : {
+        "stringLength" : 512
       },
       "lastStatusTime" : {
         "stringLength" : null
@@ -385113,6 +386043,9 @@
       },
       "orgId" : {
         "stringLength" : 128
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "tenantId" : {
         "stringLength" : 128
@@ -385305,6 +386238,9 @@
       "creator" : {
         "stringLength" : 128
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -385328,6 +386264,18 @@
       },
       "receiptsReady" : {
         "stringLength" : null
+      },
+      "remark" : {
+        "stringLength" : 512
+      },
+      "resultSummary" : {
+        "stringLength" : 512
+      },
+      "reviewNote" : {
+        "stringLength" : 1024
+      },
+      "subject" : {
+        "stringLength" : 256
       },
       "tenantId" : {
         "stringLength" : 128
@@ -385394,11 +386342,20 @@
       "deliveredTime" : {
         "stringLength" : null
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
       "enable" : {
         "stringLength" : null
+      },
+      "eventKey" : {
+        "stringLength" : 256
+      },
+      "failureSummary" : {
+        "stringLength" : 512
       },
       "id" : {
         "stringLength" : 64
@@ -385417,6 +386374,9 @@
       },
       "orgId" : {
         "stringLength" : 128
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "routeId" : {
         "stringLength" : 64
@@ -385508,6 +386468,9 @@
       "creator" : {
         "stringLength" : 128
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -385543,6 +386506,9 @@
       },
       "processKey" : {
         "stringLength" : 128
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "tenantId" : {
         "stringLength" : 128
@@ -387044,6 +388010,9 @@
       "documentsComplete" : {
         "stringLength" : null
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -387068,8 +388037,17 @@
       "ownerId" : {
         "stringLength" : 64
       },
+      "remark" : {
+        "stringLength" : 512
+      },
+      "resultSummary" : {
+        "stringLength" : 512
+      },
       "tenantId" : {
         "stringLength" : 128
+      },
+      "title" : {
+        "stringLength" : 256
       }
     }
   }, {
@@ -388440,6 +389418,9 @@
       "creator" : {
         "stringLength" : 128
       },
+      "domainId" : {
+        "stringLength" : 384
+      },
       "editable" : {
         "stringLength" : null
       },
@@ -388466,6 +389447,9 @@
       },
       "orgId" : {
         "stringLength" : 128
+      },
+      "remark" : {
+        "stringLength" : 512
       },
       "startedTime" : {
         "stringLength" : null

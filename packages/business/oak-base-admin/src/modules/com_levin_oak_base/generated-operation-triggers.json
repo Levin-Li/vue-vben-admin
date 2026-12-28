@@ -146,7 +146,7 @@
   "modules/com_levin_oak_base/views/daily-access-stat/index.vue": [
     {
       "ref": "/DailyAccessStat/top20",
-      "status": "共用",
+      "status": "待核对",
       "usage": "读取候选",
       "operation": "com.levin.oak.base:系统数据-每日访问统计::查询 IP 或用户访问 Top 20",
       "refresh": 0,
@@ -154,13 +154,13 @@
         "DatePicker · @change · load",
         "Button · 刷新 · @click · load",
         "Select · @change · load",
-        "onMounted"
+        "Table · @change · changeSort"
       ],
-      "total": 4
+      "total": 6
     },
     {
       "ref": "/DailyAccessStat/overview",
-      "status": "共用",
+      "status": "待核对",
       "usage": "读取候选",
       "operation": "com.levin.oak.base:系统数据-每日访问统计::查询每日访问及节点性能概览",
       "refresh": 0,
@@ -168,9 +168,9 @@
         "DatePicker · @change · load",
         "Button · 刷新 · @click · load",
         "Select · @change · load",
-        "onMounted"
+        "Table · @change · changeSort"
       ],
-      "total": 4
+      "total": 6
     }
   ],
   "modules/com_levin_oak_base/views/data-masking-setting/index.vue": [

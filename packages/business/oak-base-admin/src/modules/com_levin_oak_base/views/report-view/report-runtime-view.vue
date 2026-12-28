@@ -8,7 +8,7 @@ import {useReportWidth} from '../report-center/report-container';
 import { toDesignRem } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import type { UserOrgSelectorModelValue } from '@levin/admin-framework';
 
-import type { ReportReader, ReportFieldSelection, ReportRuntimePage, ReportRuntimeQuery } from './report-runtime';
+import type { ReportReader, ReportFieldSelection, ReportSort, ReportRuntimePage, ReportRuntimeQuery } from './report-runtime';
 
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 
@@ -158,7 +158,7 @@ function openPrint(target?:string,pdf=false) {
  });
  printJob.value=JSON.parse(JSON.stringify({sources,target,pdf}));
 }
-watch(()=>[props.page,props.contextKey,props.reader,state.value.parameters,state.value.localParameters,state.value.selections],()=>{printJob.value=undefined;},{deep:true});
+watch(()=>[props.page,props.contextKey,props.reader,state.value.parameters,state.value.localParameters,state.value.selections,state.value.sorting],()=>{printJob.value=undefined;},{deep:true});
 const componentById = computed(() => Object.fromEntries(props.page.components.map((component) => [component.id, component])));
 defineExpose({ getParameters: () => ({ ...state.value.parameters }) });
 const exportTarget = ref<ReportRuntimePage['components'][number]>();
@@ -172,7 +172,7 @@ function backgroundExport(){
   const component=exportTarget.value;
   const columns=exportFields.value.filter(c=>c.selected).map(c=>({...c}));
   if(!props.reader||!props.page.snapshotId||!component||props.page.combinations?.[component.id]||!columns.length)return;
-  const input={componentId:component.id,parameters:runtime.value.componentParameters(component),selection:state.value.selections[component.id]};
+  const input={componentId:component.id,parameters:runtime.value.componentParameters(component),selection:runtime.value.requestSelection(component.id)};
   void job.start({reader:props.reader,component:JSON.parse(JSON.stringify(component)),columns,input,version:props.page.snapshotId});
   exportTarget.value=undefined;
 }
@@ -228,7 +228,7 @@ async function exportReport(pivotComponent?:ReportRuntimePage['components'][numb
   const serial = exportGeneration;
   exporting.value = true;
   try {
-    const selection = state.value.selections[component.id];
+    const selection = runtime.value.requestSelection(component.id);
     const send = props.exportComponent;
     const current = () => serial === exportGeneration && snapshot === JSON.stringify(runtime.value.componentParameters(component));
     let result = await runtime.value.schedule(component.serialQuery === true, current, () =>
@@ -376,6 +376,12 @@ function changeLocal(id:string,key:string,value:string){
 function turnPage(...args:Parameters<typeof runtime.value.turn>){
   if(!dirty.value)void runtime.value.turn(...args);
   else message.warning('请先应用筛选条件');
+}
+function changeSort(id: string, sorting?: ReportSort) {
+  if (dirty.value) return void message.warning('请先应用筛选条件');
+  job.stop();
+  exportGeneration += 1; exporting.value = false; exportTarget.value = undefined;
+  void runtime.value.changeSort(id, sorting);
 }
 function changeSelection(id: string, selection: ReportFieldSelection) {
   if(dirty.value)return void message.warning('请先应用筛选条件');
@@ -580,7 +586,7 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
     </Modal>
     <ReportSurface :components="surface.components" :layout="page.layout" :layout-rows="surface.layoutRows" :layout-defaults="page.styleDefaults?.layout">
       <template #default="{ componentId, position, bounded }">
-          <ReportRuntimeCard :simulated="!!screenTarget" :bounded="bounded" :style="position" :printing="canPrint" @print="openPrint" @print-page="(id,value)=>state.pivotPages[id]=value" @pie-change="(id,value)=>state.pie[id]=value" :restored-pivot="state.pivots[componentId]" @layout-change="(id,axes)=>state.pivots[id]=axes" :org-load-api="orgLoadApi" v-if="componentById[componentId]" :key="`${contextKey}:${componentId}`" :component="componentById[componentId]!" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[componentId]" :local-values="localValues(componentId)" :selection="state.selections[componentId]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent && !dirty" @refresh="refreshComponent" :paged="!!reader" :diagnostics="reader?.diagnostics" @turn="turnPage" @cancel-query="runtime.cancel" @interact="interact" @export="openExport" @local-change="(key, value) => changeLocal(componentId, key, value)" @selection-change="(value) => changeSelection(componentId, value)" />
+          <ReportRuntimeCard :sorting="state.sorting[componentId]" @sort-change="changeSort" :simulated="!!screenTarget" :bounded="bounded" :style="position" :printing="canPrint" @print="openPrint" @print-page="(id,value)=>state.pivotPages[id]=value" @pie-change="(id,value)=>state.pie[id]=value" :restored-pivot="state.pivots[componentId]" @layout-change="(id,axes)=>state.pivots[id]=axes" :org-load-api="orgLoadApi" v-if="componentById[componentId]" :key="`${contextKey}:${componentId}`" :component="componentById[componentId]!" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[componentId]" :local-values="localValues(componentId)" :selection="state.selections[componentId]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent && !dirty" @refresh="refreshComponent" :paged="!!reader" :diagnostics="reader?.diagnostics" @turn="turnPage" @cancel-query="runtime.cancel" @interact="interact" @export="openExport" @local-change="(key, value) => changeLocal(componentId, key, value)" @selection-change="(value) => changeSelection(componentId, value)" />
       </template>
     </ReportSurface>
     <PrintPanel v-if="printJob && reader" v-bind="printJob" :page="page" :reader="reader" :user="printUser||''" :org="printOrg||''" :org-id="printOrgId" :code="presetCode?.replace('report.filters.v1.','report.print.v1.')" @close="printJob=undefined"/>

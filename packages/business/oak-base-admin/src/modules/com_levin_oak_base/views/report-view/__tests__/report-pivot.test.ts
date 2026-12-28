@@ -124,3 +124,14 @@ it('钻取按原始维度取值，跳过合计缺失维度、空分组及无数�
   expect(grid.point(1,3,[0,1])).toBeUndefined();
   expect(grid.point(1,3,[0])?.[0]).toBe('华南');
 });
+
+it('指标排序沿用服务端完整汇总层级顺序，保持总计位置', () => {
+  const data = example();
+  data.metricSorted = true;
+  data.levels[1]!.values = [['华南', '9'], [null, '2']];
+  data.levels[2]!.values = [['2', '9'], ['1', '2']];
+  const grid = pivotGrid(data, titles, undefined);
+  expect(grid.rowPaths).toEqual([['华南'], [null], []]);
+  expect(grid.colPaths).toEqual([['2'], ['1'], []]);
+  expect(grid.body.at(-1)?.[0]).toBe('总计');
+});

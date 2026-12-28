@@ -29,6 +29,9 @@
   "modules/com_levin_oak_base/views/customer/index.vue": {
     "按条件读取": 14
   },
+  "modules/com_levin_oak_base/views/daily-access-stat/index.vue": {
+    "操作归属待确认": 3
+  },
   "modules/com_levin_oak_base/views/data-masking-setting/index.vue": {
     "按条件读取": 1
   },

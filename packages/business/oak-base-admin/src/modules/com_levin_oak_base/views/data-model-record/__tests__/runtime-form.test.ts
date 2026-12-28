@@ -482,10 +482,10 @@ describe('后端元数据适配公共CRUD', () => {
     ).toBe(true);
   });
   it('公共表头排序只映射已授权LIST标量字段，JSON与未返回字段拒绝', async () => {
-    const adapter = createDynamicCrudAdapter(model(), () => 'actor');
+    const adapter = createDynamicCrudAdapter({ ...model(), sortFields: ['amount'] }, () => 'actor');
     expect(
       adapter.config.fields.find((item) => item.key === 'amount')?.sortable,
-    ).toBeUndefined();
+    ).toBe(true);
     await adapter.config.apiService!.list!({
       orderBy: 'amount',
       orderDir: 'Desc',

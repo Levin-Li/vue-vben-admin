@@ -1273,7 +1273,7 @@
     },
     "sortFields" : {
       "databaseName" : {
-        "stringLength" : 255
+        "stringLength" : null
       },
       "databaseType" : {
         "stringLength" : null
@@ -1285,40 +1285,37 @@
         "stringLength" : null
       },
       "host" : {
-        "stringLength" : 255
-      },
-      "id" : {
-        "stringLength" : 64
-      },
-      "lastSyncStatus" : {
-        "stringLength" : 16
-      },
-      "lastSyncTime" : {
         "stringLength" : null
       },
-      "maxPoolSize" : {
+      "id" : {
         "stringLength" : null
       },
       "name" : {
-        "stringLength" : 128
+        "stringLength" : null
       },
       "optimisticLock" : {
         "stringLength" : null
       },
       "orgId" : {
-        "stringLength" : 128
+        "stringLength" : null
       },
       "port" : {
         "stringLength" : null
       },
+      "remark" : {
+        "stringLength" : null
+      },
       "schemaName" : {
-        "stringLength" : 255
+        "stringLength" : null
+      },
+      "systemDefault" : {
+        "stringLength" : null
       },
       "tenantId" : {
-        "stringLength" : 128
+        "stringLength" : null
       },
       "username" : {
-        "stringLength" : 255
+        "stringLength" : null
       }
     }
   }, {
@@ -2725,7 +2722,46 @@
       "request" : [ ],
       "response" : [ ]
     },
-    "nodes" : { }
+    "nodes" : { },
+    "sortFields" : {
+      "definitionVersion" : {
+        "stringLength" : null
+      },
+      "draftReviewStatus" : {
+        "stringLength" : null
+      },
+      "editable" : {
+        "stringLength" : null
+      },
+      "enable" : {
+        "stringLength" : null
+      },
+      "id" : {
+        "stringLength" : null,
+        "permissionFields" : [ "reportId" ]
+      },
+      "menuId" : {
+        "stringLength" : null
+      },
+      "name" : {
+        "stringLength" : null
+      },
+      "orgId" : {
+        "stringLength" : null
+      },
+      "publishedOnline" : {
+        "stringLength" : null
+      },
+      "publishedVersion" : {
+        "stringLength" : null
+      },
+      "reportId" : {
+        "stringLength" : null
+      },
+      "tenantId" : {
+        "stringLength" : null
+      }
+    }
   }, {
     "id" : "ba3ba6ed-cf61-3105-8e82-493ef7a80d32",
     "operation" : "com.levin.oak.base:平台数据-报表定义::下线",

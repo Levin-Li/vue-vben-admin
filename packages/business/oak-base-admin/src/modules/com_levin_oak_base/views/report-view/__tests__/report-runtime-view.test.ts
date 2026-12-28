@@ -952,3 +952,21 @@ it('自由格式普通导出保留表头及文本精度',async()=>{
   expect(excel.build.mock.calls.at(-1)?.[0]).toMatchObject({headerRows:[['收入',''],['1000000000000000.33','']],headerMerges:[{r:0,c:0,cols:2,rows:1},{r:1,c:0,cols:2,rows:1}]});
   wrapper.unmount();
 });
+
+
+it('统计表头排序与导出使用相同的有权输出字段标识', async () => {
+  const sortedPage: ReportRuntimePage = { ...page, parameters: [], components: [{ ...page.components[0]!, outputFieldIds: ['field-0'], sortableFields: ['field-0'] }] };
+  const query = vi.fn(async () => ({ rows: [['结果']], hasMore: false, outputFieldIds: ['field-0'] }));
+  const exportComponent = vi.fn(async () => ({ title: '统计表', columns: ['名称'], formats: [{ kind: 'PLAIN' as const }],
+    rows: [['结果']], outputFieldIds: ['field-0'] }));
+  const wrapper = mount(ReportRuntimeView, { props: { page: sortedPage, query, exportComponent, contextKey: 'sort' }, global: { stubs } });
+  await flushPromises();
+  wrapper.findComponent({ name: 'ReportRuntimeCard' }).vm.$emit('sortChange', 'one', { sortBy: 'field-0', sortDirection: 'DESC' });
+  await flushPromises();
+  expect(query).toHaveBeenLastCalledWith('one', {}, { dimensions: [], metrics: [], sortBy: 'field-0', sortDirection: 'DESC' });
+  await wrapper.findAll('button').find(button => button.attributes('title') === '导出')!.trigger('click');
+  await wrapper.get('[data-export-confirm]').trigger('click');
+  await flushPromises();
+  expect(exportComponent).toHaveBeenCalledWith('one', {}, { dimensions: [], metrics: [], sortBy: 'field-0', sortDirection: 'DESC' });
+  wrapper.unmount();
+});

@@ -7482,7 +7482,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDailyAccessMonitorController",
       "method": "overview",
       "action": "查询每日访问及节点性能概览",
-      "line": 113,
+      "line": 117,
       "parameters": [
         {
           "name": "params",
@@ -7501,7 +7501,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDailyAccessMonitorController",
       "method": "top20",
       "action": "查询 IP 或用户访问 Top 20",
-      "line": 125,
+      "line": 129,
       "parameters": [
         {
           "name": "params",
@@ -7666,7 +7666,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "catalog",
       "action": null,
-      "line": 345,
+      "line": 347,
       "parameters": [],
       "permissionMetadata": true,
       "dynamic": false,
@@ -7679,7 +7679,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "createRecord",
       "action": null,
-      "line": 350,
+      "line": 352,
       "parameters": [
         {
           "name": "key",
@@ -7713,7 +7713,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "deleteModel",
       "action": "删除定义",
-      "line": 364,
+      "line": 366,
       "parameters": [
         {
           "name": "key",
@@ -7737,7 +7737,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "deleteRecord",
       "action": null,
-      "line": 380,
+      "line": 382,
       "parameters": [
         {
           "name": "key",
@@ -7766,7 +7766,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "editRecord",
       "action": null,
-      "line": 397,
+      "line": 399,
       "parameters": [
         {
           "name": "key",
@@ -7790,7 +7790,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "executeOperation",
       "action": null,
-      "line": 402,
+      "line": 404,
       "parameters": [
         {
           "name": "key",
@@ -7839,7 +7839,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "formContext",
       "action": null,
-      "line": 426,
+      "line": 428,
       "parameters": [
         {
           "name": "key",
@@ -7873,7 +7873,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "generateMenu",
       "action": "生成菜单",
-      "line": 438,
+      "line": 440,
       "parameters": [
         {
           "name": "key",
@@ -7892,7 +7892,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "getDefinition",
       "action": "查询",
-      "line": 448,
+      "line": 450,
       "parameters": [
         {
           "name": "key",
@@ -7911,7 +7911,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "list",
       "action": "查询",
-      "line": 458,
+      "line": 460,
       "parameters": [],
       "permissionMetadata": true,
       "dynamic": false,
@@ -7924,7 +7924,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "migrateNaming",
       "action": "同步结构",
-      "line": 467,
+      "line": 469,
       "parameters": [
         {
           "name": "key",
@@ -7953,7 +7953,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "preview",
       "action": "预览结构",
-      "line": 483,
+      "line": 485,
       "parameters": [
         {
           "name": "key",
@@ -7972,7 +7972,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "previewNamingMigration",
       "action": "同步结构",
-      "line": 493,
+      "line": 495,
       "parameters": [
         {
           "name": "key",
@@ -7991,7 +7991,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "queryModels",
       "action": "查询",
-      "line": 502,
+      "line": 504,
       "parameters": [
         {
           "name": "params",
@@ -8010,7 +8010,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "queryRecords",
       "action": null,
-      "line": 514,
+      "line": 516,
       "parameters": [
         {
           "name": "key",
@@ -8034,7 +8034,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "record",
       "action": null,
-      "line": 548,
+      "line": 550,
       "parameters": [
         {
           "name": "key",
@@ -8058,7 +8058,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "records",
       "action": null,
-      "line": 553,
+      "line": 555,
       "parameters": [
         {
           "name": "key",
@@ -8082,7 +8082,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "save",
       "action": "维护",
-      "line": 566,
+      "line": 568,
       "parameters": [
         {
           "name": "data",
@@ -8101,7 +8101,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "saveFields",
       "action": "维护字段",
-      "line": 579,
+      "line": 581,
       "parameters": [
         {
           "name": "data",
@@ -8120,7 +8120,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "saveOperations",
       "action": "维护字段",
-      "line": 593,
+      "line": 595,
       "parameters": [
         {
           "name": "key",
@@ -8149,7 +8149,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "setEnabled",
       "action": null,
-      "line": 609,
+      "line": 611,
       "parameters": [
         {
           "name": "key",
@@ -8183,7 +8183,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "setModelEnabled",
       "action": "启停模型",
-      "line": 623,
+      "line": 625,
       "parameters": [
         {
           "name": "key",
@@ -8207,7 +8207,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "sync",
       "action": "同步结构",
-      "line": 639,
+      "line": 641,
       "parameters": [
         {
           "name": "key",
@@ -8236,7 +8236,7 @@
       "controllerClass": "com.levin.oak.base.controller.BizDataModelController",
       "method": "updateRecord",
       "action": null,
-      "line": 656,
+      "line": 658,
       "parameters": [
         {
           "name": "key",

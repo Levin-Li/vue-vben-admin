@@ -105,7 +105,11 @@ Object.assign(window, { openPage });
 const fixtureWidth=Number(new URLSearchParams(location.search).get('width'));
 if(fixtureWidth>0)document.getElementById('app')!.style.maxWidth=fixtureWidth+'px';
 const unified=new URLSearchParams(location.search).get('fixture')==='unified';
-if(new URLSearchParams(location.search).get('fixture')==='required-submit'){
+if(new URLSearchParams(location.search).get('fixture')==='list-sort'){
+  await router.push('/sort-acceptance'); await router.isReady();
+  const {mountListSort}=await import('./list-sort-acceptance');
+  mountListSort(pinia,router);
+}else if(new URLSearchParams(location.search).get('fixture')==='required-submit'){
   await router.push('/required-submit');await router.isReady();
   const {mountRequiredSubmit}=await import('./required-submit');
   mountRequiredSubmit(pinia,router);

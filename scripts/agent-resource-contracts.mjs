@@ -453,7 +453,16 @@ export function identifyContract(source, cls, route, config, instance) {
       if (
         !metrics.length ||
         Object.keys(type.fields).some(
-          (k) => !['statDate', 'accessSide'].includes(k),
+          (k) => {
+            if (['statDate', 'accessSide'].includes(k)) return false;
+            // 可选枚举排序不改变概览统计口径；助手输入仍只保留日期与访问端。
+            const field = type.fields[k];
+            const options = field.type?.options;
+            return field.required || !options || !options.length || !(
+              k === 'orderBy' && options.every(value => /^[A-Za-z_][A-Za-z0-9_]*$/.test(value)) ||
+              k === 'orderDir' && options.every(value => ['Asc', 'Desc', 'ASC', 'DESC'].includes(value))
+            );
+          },
         ) ||
         !type.fields.accessSide?.type?.options ||
         type.fields.statDate?.type !== 'string'
