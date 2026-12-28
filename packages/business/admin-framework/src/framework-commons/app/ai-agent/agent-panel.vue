@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import {summarizeCost,type CostSample} from './turn-cost';
 import type {
   AgentAvailableProvider,
   AgentExecutionTrace,
@@ -295,6 +296,8 @@ const messages = ref<AgentMessage[]>([]);
 const pendingWrite = shallowRef<AgentTurnResult['pendingWrite']>();
 const approval = shallowRef<AgentTurnResult>();
 const traces = ref<AgentExecutionTrace[]>([]);
+const costEvents=ref<CostSample[]>([]);
+const cost=computed(()=>summarizeCost(costEvents.value));
 const history = useHistory(messages, traces, local, {
   storageKey: () =>
     props.userId
@@ -640,6 +643,7 @@ function stop() {
 }
 
 function clearConversation() {
+  costEvents.value=[];
   activeAuthorization?.finish();
   clearAdjustments();
   unpause();
@@ -816,6 +820,7 @@ async function send(answering = false) {
     if (anchor.value >= 0)
       past.value[anchor.value] = { plan: plan.value, entries: traces.value };
     anchor.value = messages.value.length;
+    costEvents.value=[];
     plan.value = [];
     traces.value = [];
   }
@@ -988,6 +993,9 @@ async function send(answering = false) {
         },
         local.value ? localChat : undefined,
         {
+          measure: (sample) => {
+            if (currentTurn===turnSequence && startingIdentity===activeContextKey())costEvents.value.push(sample);
+          },
           authorization: activeAuthorization,
           answering,
           image: attachment || undefined,
@@ -1527,6 +1535,10 @@ async function send(answering = false) {
               :retry-at="retryAt"
               :waiting="waiting"
             />
+            <details v-if="cost.requests" class="text-muted-foreground text-xs" data-agent-exclude="cost">
+              <summary>本轮 {{cost.requests}} 次请求 · {{(cost.modelMs/1000).toFixed(1)}} 秒模型耗时 · {{cost.measured ? (cost.input+cost.output).toLocaleString()+' Token' : '用量未返回'}}</summary>
+              <div>已计量 {{cost.measured}}/{{cost.requests}}，输入 {{cost.input}}（缓存命中 {{cost.hitSamples ? cost.hit : '未知'}}），输出 {{cost.output}}，请求 {{cost.bytes}} 字节。工具 {{cost.tools}} 次，耗时 {{(cost.toolMs/1000).toFixed(1)}} 秒，失败 {{cost.failedTools}} 次，恢复 {{cost.recoveries}} 次。</div>
+            </details>
             <p
               v-if="busy && !streamingText"
               class="agent-progress"

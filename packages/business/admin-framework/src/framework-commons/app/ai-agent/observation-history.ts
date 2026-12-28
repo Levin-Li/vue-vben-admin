@@ -4,13 +4,14 @@ import type { AgentInputItem } from '@openai/agents-core';
 export function compactObservations(input: AgentInputItem[]): AgentInputItem[] {
   const documents = new Set<string>();
   const evidence = new Set<string>();
+  const summaries = new Set<string>();
   let hasNewer = false;
   const result = input.slice();
   for (let i = input.length - 1; i >= 0; i--) {
     const item = input[i];
     if (
       item?.type !== 'function_call_result' ||
-      !['act', 'observe', 'batch', 'verify', 'navigate', 'lookup'].includes(
+      !['act', 'observe', 'batch', 'verify', 'navigate', 'lookup', 'lookup_many', 'structured_input', 'local_operations'].includes(
         item.name,
       )
     )
@@ -25,7 +26,7 @@ export function compactObservations(input: AgentInputItem[]): AgentInputItem[] {
             : undefined;
       if (!raw) continue;
       const value = JSON.parse(raw);
-      if (item.name === 'lookup') {
+      if (item.name === 'lookup' || item.name === 'lookup_many') {
         // 只折叠完全相同的成功结果。不同片段、续读与错误必须保留。
         if (!value?.content && !Array.isArray(value?.items)) continue;
         if (documents.has(raw)) {
@@ -55,8 +56,11 @@ export function compactObservations(input: AgentInputItem[]): AgentInputItem[] {
       if (feedback) evidence.add(feedback);
       if (!hasNewer) {
         hasNewer = true;
+        if (typeof page.summary === 'string') summaries.add(page.summary);
         continue;
       }
+      const summary = typeof page.summary === 'string' && !summaries.has(page.summary) ? page.summary : undefined;
+      if (typeof page.summary === 'string') summaries.add(page.summary);
       const status = {
         title: page.title,
         revision: page.revision,
@@ -65,8 +69,8 @@ export function compactObservations(input: AgentInputItem[]): AgentInputItem[] {
         previousControlIdsOmitted: true,
         feedback,
         summary:
-          typeof page.summary === 'string'
-            ? page.summary.slice(0, 230)
+          typeof summary === 'string'
+            ? summary.slice(0, 230)
             : undefined,
         messages: page.messages?.slice?.(0, 3),
       };
@@ -82,6 +86,7 @@ export function compactObservations(input: AgentInputItem[]): AgentInputItem[] {
       // 失败与取消等纯文字结果必须完整保留。
     }
   }
+  // 原始调用参数是后续比对、修正及重建工作副本的依据，不改写为配置占位符。
   return fitObservations(result);
 }
 

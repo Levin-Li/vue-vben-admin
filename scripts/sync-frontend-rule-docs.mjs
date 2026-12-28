@@ -199,7 +199,7 @@ export function syncPackageDocuments(
   // 生成包入口时保留权限指南和在线帮助的使用入口。
   if (manifest.name === '@levin/admin-framework') {
     indexedUsageDocument +=
-      '\n\n[权限变化、角色来源与刷新说明](docs/api-scoped-attribute-grants.md)\n\n[统一权限入口与操作字段判断](docs/authorization-context.md)\n\n[AI 助手使用与本机 Codex 连接](docs/ai-agent.md)';
+      '\n\n[权限变化、角色来源与刷新说明](docs/api-scoped-attribute-grants.md)\n\n[统一权限入口与操作字段判断](docs/authorization-context.md)\n\n[AI 助手统一索引与按需加载](docs/ai-agent.md#统一索引入口)\n\n[AI 助手使用与本机 Codex 连接](docs/ai-agent.md)';
   } else if (manifest.name === '@levin/oak-base-admin') {
     indexedUsageDocument +=
       '\n\n[权限变化、角色来源与刷新说明](docs/role-permission-preview.md)\n\n[用户与角色普通资料编辑指南](docs/profile-authorization-edit.md)';
@@ -214,7 +214,8 @@ export function syncPackageDocuments(
       : '';
   const manualEntry =
     manifest.name === '@levin/oak-base-admin'
-      ? '[服务插件配置和分步检查](docs/服务插件配置指南使用说明.md)\n\n' +
+      ? '报表前端必须遵守[统计计算边界](docs/report-center-development.md#统计计算边界强制)。\n\n' +
+        '[服务插件配置和分步检查](docs/服务插件配置指南使用说明.md)\n\n' +
         '[工作流草稿、节点通知与审批](docs/ai-agent-business.md#用对话设计流程和节点通知)\n\n' +
         '[AI 助手业务指南](docs/ai-agent-business.md#通过助手配置服务插件)说明服务插件的目录查询、范围选择和表单保存。\n\n' +
         '[复杂报表对话示例](docs/ai-agent-business.md#复杂报表对话示例)\n\n' +

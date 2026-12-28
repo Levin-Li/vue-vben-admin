@@ -935,14 +935,6 @@
       "total": 1
     },
     {
-      "ref": "/ReportDefinition/workingPage",
-      "status": "已定位",
-      "entries": [
-        "Button · 预览当前设计 · @click · workingPreview"
-      ],
-      "total": 1
-    },
-    {
       "ref": "/ReportDefinition/previewSlice",
       "status": "已定位",
       "entries": [
@@ -1014,6 +1006,15 @@
       "entries": [
         "Button · 引用数据集 · @click · copyShared",
         "Button · 复制为本报表数据集 · @click · copyShared"
+      ],
+      "total": 2
+    },
+    {
+      "ref": "/ReportDefinition/workingPage",
+      "status": "共用",
+      "entries": [
+        "Button · 预览当前设计 · @click · workingPreview",
+        "ReportDesignEditor · @preview-step · workingPreview"
       ],
       "total": 2
     },

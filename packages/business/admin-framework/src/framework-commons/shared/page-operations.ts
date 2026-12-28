@@ -15,6 +15,12 @@ export interface PageOperation {
   format?: string;
   maxLength?: number;
   structured?: boolean;
+  /** 公共组件明确支持的本地编辑或只读查询，可逐项组合，不包含持久化写入。 */
+  composable?: boolean;
+  /** 结构化引用的对象、版本及权限边界，仅保留在浏览器内。 */
+  structuredScope?: string;
+  /** 公共组件提供的同对象、版本及权限范围，仅限只读或本地工作副本。 */
+  referenceScope?: string;
   run: (value?: string, check?: () => void) => unknown;
 }
 export interface OperationSurface {
@@ -108,7 +114,7 @@ export function operationSession(
   const pending = new Map<string, (value?: string) => Promise<string>>();
   const bindings = new Map<
     string,
-    { provider: Provider; key: string; element?: HTMLElement }
+    { provider: Provider; key: string; element?: HTMLElement; structuredScope?: string; referenceScope?: string }
   >();
   const labels = new Map<string, number>();
   const covered = new Set<HTMLElement>();
@@ -169,7 +175,7 @@ export function operationSession(
     const actions = available.slice(start, start + 32).map((action) => {
       const id = 'op' + ++sequence;
       const { key, label, target, readOnly, confirm: reason } = action;
-      bindings.set(id, { provider, key, element: action.element });
+      bindings.set(id, { provider, key, element: action.element, structuredScope: action.structuredScope, referenceScope: readOnly && !reason ? action.referenceScope : undefined });
       const resolve = () => {
         const now = navigate();
         if (
@@ -201,6 +207,9 @@ export function operationSession(
           found.format !== action.format ||
           found.maxLength !== action.maxLength ||
           found.structured !== action.structured ||
+          found.composable !== action.composable ||
+          found.structuredScope !== action.structuredScope ||
+          found.referenceScope !== action.referenceScope ||
           found.display !== action.display
         )
           throw changed();
@@ -248,6 +257,7 @@ export function operationSession(
         format: action.format,
         maxLength: action.maxLength,
         structured: action.structured,
+        composable: action.composable === true && readOnly === true && !reason,
         label: label.slice(0, 100),
         target: target?.slice(0, 140),
         confirmation: !readOnly || !!reason,

@@ -126,7 +126,7 @@
     }
   },
   "peerDependencies": {
-    "@levin/admin-framework": "~6.1.21",
+    "@levin/admin-framework": "~6.1.33",
     "@vben-core/ui": "~6.1.2",
     "@vben/common-ui": "~6.1.2",
     "@vben/runtime": "~6.1.2",

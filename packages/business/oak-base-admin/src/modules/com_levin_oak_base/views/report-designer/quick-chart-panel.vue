@@ -91,7 +91,9 @@ const available = () =>
 function lookup(value: string) {
   query.value = value;
   expanded.value = true;
-  status.value = describeSources(props.catalog, value);
+  const queries = value.split(/[;；]/).map(v => v.trim()).filter(Boolean);
+  if (queries.length > 6) { status.value = '最多同时检索6个来源'; return false; }
+  status.value = (queries.length ? queries : ['']).map(q => describeSources(props.catalog, q)).join('\n');
 }
 function apply() {
   if (!available()) return false;
@@ -103,6 +105,7 @@ function apply() {
     status.value = '已更新本地工作副本，请核实后使用原“保存设计”。';
   } catch (e) {
     status.value = e instanceof Error ? e.message : '请检查输入格式';
+    return false;
   }
 }
 function configuration() {
@@ -284,6 +287,7 @@ async function preview(checkOnly: boolean, guard?: () => void) {
       (page.components.length > 12 ? '\n仅前12张，其他未验证' : '');
   } catch {
     if (token === serial) status.value = '未核实。' + reason;
+    return false;
   } finally {
     if (token === serial) busy.value = false;
   }
@@ -315,7 +319,7 @@ usePageOperations(() => {
       label: '检索来源和字段',
       kind: '输入',
       format:
-        '填业务名称或来源标识，关联字段可另查目标来源；来源标识 空格 字段词可缩小范围',
+        '填业务名称或来源标识，关联字段可另查目标来源；来源标识 空格 字段词可缩小范围；分号分隔可同时检索多个来源',
       readOnly: true,
       run: (v) => lookup(v ?? ''),
     },
@@ -326,6 +330,7 @@ usePageOperations(() => {
       format,
       maxLength: 12000,
       structured: true,
+      structuredScope: revision.value,
       readOnly: true,
       run: (v) => {
         json.value = v ?? '';
@@ -344,11 +349,13 @@ usePageOperations(() => {
         } catch (e) {
           status.value =
             '配置未通过：' + (e instanceof Error ? e.message : '请重填');
+          return false;
         }
       },
     },
     {
       key: 'inspect',
+      composable: true,
       label: '检查工作副本',
       readOnly: true,
       run: () => {
@@ -360,6 +367,7 @@ usePageOperations(() => {
   if (json.value) {
     actions.push({
       key: 'append',
+      composable: true,
       label: '追加图表到工作副本',
       readOnly: true,
       run: apply,
@@ -367,6 +375,7 @@ usePageOperations(() => {
     if (props.canRead)
       actions.push({
         key: 'trial',
+      composable: true,
         label: '独立试算配置（不保存）',
         readOnly: true,
         run: (_, guard) => preview(true, guard),
@@ -375,6 +384,7 @@ usePageOperations(() => {
   if (props.canRead && !props.dirty)
     actions.push({
       key: 'results',
+      composable: true,
       label: '读取已保存图表实际汇总',
       readOnly: true,
       run: (_, guard) => preview(false, guard),
@@ -383,7 +393,7 @@ usePageOperations(() => {
     path: route.path,
     title: props.draft.name,
     revision: JSON.stringify([revision.value, json.value]),
-    actions,
+    actions: actions.map(action=>({...action,referenceScope:revision.value})),
     feedback: status.value,
     summary: [
       '版本 ' +

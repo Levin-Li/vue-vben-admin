@@ -601,7 +601,14 @@ export function validateReportDesign(
         !boundaryValid || (filter.literals != null && !manyValues(filter.operator)) ||
         (filter.literal != null && !literalValid) || (filter.parameter != null && !parameterValid) || (filter.context != null && filter.parameter != null)
       )
-        errors.push(`数据集 ${dataset.id} 包含不可用筛选字段`);
+      {
+        const reason=!metadata ? '字段不在当前条件目录'
+          : !operators(metadata.type,external).some(item=>item.value===filter.operator) ? '该类型不支持此运算'
+          : filter.literal!=null && !literalValid ? '固定值格式不匹配'
+          : '条件参数或上下文与字段不匹配';
+        const hint=({DATE:'YYYY-MM-DD',DATETIME:'YYYY-MM-DDTHH:mm:ss',INTEGER:'整数字符串',DECIMAL:'十进制数字字符串，不附单位',BOOLEAN:'true 或 false',ENUM:'目录中的枚举值',STRING:'普通文字'} as Record<string,string>)[metadata?.type ?? ''];
+        errors.push(`数据集 ${dataset.id} 包含不可用筛选字段：${filter.source}.${filter.name} ${filter.operator}，类型 ${metadata?.type ?? "未知"}；${reason}${hint ? '，固定值格式：'+hint : ''}`);
+      }
       if (filter.parameter) {
         if (localBoundaries.has(filter.parameter) && localBoundaries.get(filter.parameter) !== filter.boundary)
           errors.push(`数据集 ${dataset.id} 的筛选项边界不一致`);

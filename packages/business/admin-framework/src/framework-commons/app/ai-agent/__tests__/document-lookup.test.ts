@@ -162,3 +162,19 @@ it('只折叠重复正文，保留最新片段、其他章节、出错信息和�
   expect(result[0]).not.toEqual(entries[0]);
   expect(result.slice(1)).toEqual(entries.slice(1));
 });
+
+it('同轮多个独立说明查询按序完成，不把互斥冲突误报为参数错误',async()=>{
+ const {modules,nav}=fixture();
+ configureAdminApplication({modules});
+ try{
+  const requests:any[]=connection([
+   ['context',{keyword:''}],
+   ['lookup',{query:'测流',ref:'',offset:0}],
+   ['lookup',{query:'没有相关章节',ref:'',offset:0}],
+  ],'已完成查询');
+  await runAgentTurn([{role:'User',content:'查阅当前页面操作说明'}],'/gauge',false,'test',vi.fn(),undefined,undefined,undefined,undefined,{navigation:()=>nav});
+  const outputs=requests.at(-1).messages.filter((message:any)=>message.role==='tool').map((message:any)=>message.content);
+  expect(outputs.filter((value:string)=>value.includes('"items"'))).toHaveLength(2);
+  expect(outputs.join('')).not.toContain('检索参数需要');
+ }finally{configureAdminApplication({});}
+});

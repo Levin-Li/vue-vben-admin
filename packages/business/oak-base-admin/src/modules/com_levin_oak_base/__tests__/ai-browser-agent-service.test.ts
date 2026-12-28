@@ -514,3 +514,35 @@ it('原生客户端仅使用所选端点，不向 SDK 暴露实际密钥或重�
   expect(fetchMock).toHaveBeenCalledOnce();
   expect(fetchMock.mock.calls[0]![1].credentials).toBe('omit');
 });
+
+it('流式统计在消费结束后记录完整响应时长与实际 usage，不在响应头提前结算',async()=>{
+ let source!:ReadableStreamDefaultController<Uint8Array>;
+ const encoder=new TextEncoder();
+ const event=(value:object)=>encoder.encode('data: '+JSON.stringify(value)+'\r\n\r\n');
+ fetchMock.mockResolvedValue(new Response(new ReadableStream<Uint8Array>({
+  start(controller){source=controller;controller.enqueue(event({id:'s',object:'chat.completion.chunk',created:1,model:'test',choices:[{index:0,delta:{content:'开始'},finish_reason:null}]}));}
+ }),{headers:{'Content-Type':'text/event-stream'}}));
+ const measure=vi.fn();
+ const connection=await oakBrowserAgentTransport.connect!('deepseek',undefined,undefined,measure);
+ const stream=await connection.client.chat.completions.create({model:'test',messages:[{role:'user',content:'hello'}],stream:true});
+ const iterator=stream[Symbol.asyncIterator]();
+ await iterator.next();expect(measure).not.toHaveBeenCalled();
+ source.enqueue(event({id:'s',object:'chat.completion.chunk',created:1,model:'test',choices:[],usage:{prompt_tokens:2,completion_tokens:3,prompt_cache_hit_tokens:1,total_tokens:5}}));
+ source.enqueue(encoder.encode('data: [DONE]\n\n'));source.close();
+ while(!(await iterator.next()).done){}
+ expect(measure).toHaveBeenCalledTimes(1);
+ expect(measure.mock.calls[0]?.[0]).toMatchObject({kind:'request',failed:false,usage:{input:2,output:3,hit:1}});
+ expect(measure.mock.calls[0]?.[0].received).toBeGreaterThan(0);
+});
+it('非流式使用供应商实际用量，失败请求只记一次且不估算 Token',async()=>{
+ const measure=vi.fn();
+ fetchMock.mockResolvedValue(new Response(JSON.stringify({id:'n',object:'chat.completion',created:1,model:'test',choices:[{index:0,message:{role:'assistant',content:'完成'},finish_reason:'stop'}],usage:{prompt_tokens:7,completion_tokens:2,total_tokens:9}}),{headers:{'Content-Type':'application/json'}}));
+ const connection=await oakBrowserAgentTransport.connect!('deepseek',undefined,undefined,measure);
+ await connection.client.chat.completions.create({model:'test',messages:[{role:'user',content:'hello'}],stream:false});
+ expect(measure.mock.calls[0]?.[0]).toMatchObject({kind:'request',failed:false,usage:{input:7,output:2}});
+ fetchMock.mockResolvedValue(new Response('unavailable',{status:402}));
+ await expect(connection.client.chat.completions.create({model:'test',messages:[{role:'user',content:'hello'}],stream:false})).rejects.toThrow();
+ expect(measure).toHaveBeenCalledTimes(2);
+ expect(measure.mock.calls[1]?.[0]).toMatchObject({kind:'request',failed:true});
+ expect(measure.mock.calls[1]?.[0].usage).toBeUndefined();
+});

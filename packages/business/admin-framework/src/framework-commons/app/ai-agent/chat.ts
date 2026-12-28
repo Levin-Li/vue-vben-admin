@@ -75,6 +75,7 @@ export interface AgentModelTransport {
     provider: string,
     signal?: AbortSignal,
     choice?: AgentModelChoice,
+    measure?: TurnControl['measure'],
   ) => Promise<BrowserModel>;
   chat: (
     messages: Array<{ content: string; role: string }>,
@@ -117,6 +118,7 @@ export function safeAgentRouteHint(_path: string): string {
 }
 
 export interface TurnControl {
+  measure?: (event:import('./turn-cost').CostSample)=>void;
   authorization?: import('./authorization').TaskAuthorization;
   navigationOnly?: boolean;
   planPage?: import('./codex-page-model').PagePlanner;
@@ -219,7 +221,7 @@ export async function runAgentTurn(
   if (!connect) throw Error('网页模型需要原生工具调用接口');
   const [{ runBrowserAgent }, connection] = await Promise.all([
     import('./sdk-runner'),
-    connect(providerCode, signal, control.choice),
+    connect(providerCode, signal, control.choice, control.measure),
   ]);
   return runBrowserAgent({
     history,

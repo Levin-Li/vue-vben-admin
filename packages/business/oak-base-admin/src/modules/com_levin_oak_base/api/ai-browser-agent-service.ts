@@ -1,3 +1,4 @@
+import { readUsage } from '@levin/admin-framework/framework-commons/app/ai-agent/turn-cost';
 import type { AgentModelTransport } from '@levin/admin-framework';
 
 import { providerDirectory } from './ai-model-configuration-service';
@@ -103,11 +104,12 @@ export const oakBrowserAgentTransport: AgentModelTransport = {
     );
   },
 
-  async connect(providerCode, signal, choice) {
+  async connect(providerCode, signal, choice, measure) {
     const { config, model } = await selectedModel(providerCode, signal, choice);
     const client = await browserClient(
       config,
       signal ?? new AbortController().signal,
+      measure,
     );
     return {
       client,
@@ -173,7 +175,7 @@ type Endpoint = Pick<
   BrowserProviderConfig,
   'apiKey' | 'baseUrl' | 'vendor' | 'timeoutSeconds'
 >;
-async function browserClient(config: Endpoint, signal: AbortSignal) {
+async function browserClient(config: Endpoint, signal: AbortSignal,measure?:Parameters<NonNullable<AgentModelTransport['connect']>>[3]) {
   const url = completionUrl(config.baseUrl);
   const { OpenAI } = await loadBrowserRuntime(signal);
   signal.throwIfAborted();
@@ -219,6 +221,17 @@ async function browserClient(config: Endpoint, signal: AbortSignal) {
           body,
           signal: requestSignal,
         });
+      const started=performance.now();
+      let total=0, reported=false;
+      const streaming=JSON.parse(body).stream===true;
+      let streamedUsage:ReturnType<typeof readUsage>;
+      const decoder=new TextDecoder();
+      let pending='';
+      const done=(failed:boolean,usage?:unknown)=>{
+        if(reported)return;reported=true;
+        measure?.({kind:'request',ms:Math.round(performance.now()-started),bytes:new TextEncoder().encode(body).byteLength,received:total,failed,usage:readUsage(usage)??streamedUsage});
+      };
+      try {
       const response = await send(body);
       if (!response.ok || response.redirected) {
         await response.body?.cancel().catch(() => undefined);
@@ -230,22 +243,56 @@ async function browserClient(config: Endpoint, signal: AbortSignal) {
       }
       // SDK 直接消费响应流；解压后的字节仍须在每个分片上限流。
       if (!response.body) throw new Error('模型未返回有效回复');
-      let total = 0;
       const bounded = response.body.pipeThrough(
         new TransformStream({
           transform(chunk, stream) {
             total += chunk.byteLength;
             if (total > MAX_RESPONSE_BYTES)
               throw new Error('模型回复超过大小限制');
+            if(measure && streaming){
+              pending+=decoder.decode(chunk,{stream:true});
+              pending=pending.replace(/\r\n/g,'\n');
+              let end:number;
+              while((end=pending.indexOf('\n\n'))>=0){
+                const event=pending.slice(0,end);pending=pending.slice(end+2);
+                const data=event.split(/\r?\n/).filter(line=>line.startsWith('data:')).map(line=>line.slice(5).trim()).join('\n');
+                if(data==='[DONE]'){done(false);continue;}
+                try{const value=JSON.parse(data);const usage=readUsage(value.usage);if(usage)streamedUsage=usage;}catch{}
+              }
+            }
             stream.enqueue(chunk);
           },
         }),
         { signal: requestSignal },
       );
-      return new Response(bounded, {
+      let observed:ReadableStream<Uint8Array>=bounded;
+      if(measure){
+        const reader=bounded.getReader();
+        observed=new ReadableStream<Uint8Array>({
+          async pull(controller){
+            try{
+              const part=await reader.read();
+              if(part.done){if(streaming)done(false);controller.close();}
+              else controller.enqueue(part.value);
+            }catch(error){done(true);controller.error(error);}
+          },
+          async cancel(reason){done(true);await reader.cancel(reason);}
+        });
+      }
+      const checked = new Response(observed, {
         status: response.status,
         headers: response.headers,
       });
+      // 只观察已有边界后的响应，不二次请求；缺失 usage 时不按字符估算。
+      if(measure){
+        if(!streaming){
+          const copy=checked.clone();
+          const usage=await copy.json().then(v=>v?.usage).catch(()=>undefined);
+          done(false,usage);
+        }
+      }
+      return checked;
+      } catch(e){done(true);throw e}
     },
   });
 }

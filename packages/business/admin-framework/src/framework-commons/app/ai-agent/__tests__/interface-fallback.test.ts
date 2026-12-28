@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { interfaceSession } from '../interface-fallback';
+import {registerLocalUiControl} from '../../../shared/ui-semantics';
 import type { Navigation } from '../page';
 
 afterEach(() => {
@@ -248,4 +249,46 @@ it('兜底扫描尊重排除区域，既不暴露默认值也不允许原生上�
   const old = result.controls[0]!.id;
   document.querySelector('main')!.setAttribute('data-agent-exclude', '');
   await expect(ui.act(String(old), '')).rejects.toThrow();
+});
+
+it('框架明确标记的本地展开折叠不请求业务确认，未标记控件仍确认',async()=>{
+ const confirm=vi.fn(async()=>false);
+ const {ui,button,click}=setup(confirm);
+ const unregister=registerLocalUiControl(button);
+ button.setAttribute('aria-expanded','false');
+ button.onclick=()=>{click();button.setAttribute('aria-expanded','true');};
+ const item=ui.inspect().controls[0]!;
+ expect(item.readOnly).toBe(true);
+ await ui.act(String(item.id));expect(click).toHaveBeenCalledTimes(1);expect(confirm).not.toHaveBeenCalled();
+ unregister();
+ const ordinary=ui.inspect().controls[0]!;
+ expect(ordinary.readOnly).toBeUndefined();
+ await ui.act(String(ordinary.id));expect(confirm).toHaveBeenCalledTimes(1);expect(click).toHaveBeenCalledTimes(1);
+});
+it('本地展开折叠的语义标记改变后旧引用不能执行',async()=>{
+ const {ui,button,click}=setup();
+ const unregister=registerLocalUiControl(button);button.setAttribute('aria-expanded','false');
+ const item=ui.inspect().controls[0]!;
+ unregister();
+ await expect(ui.act(String(item.id))).rejects.toThrow();
+ expect(click).not.toHaveBeenCalled();
+});
+
+it('DOM 自行伪造界面效果属性不能跳过确认',async()=>{
+ const confirm=vi.fn(async()=>false);const {ui,button,click}=setup(confirm);
+ button.setAttribute('data-ui-local-disclosure','');button.setAttribute('aria-expanded','false');
+ const control=ui.inspect().controls[0]!;
+ expect(control.readOnly).toBeUndefined();await ui.act(String(control.id));
+ expect(confirm).toHaveBeenCalledOnce();expect(click).not.toHaveBeenCalled();
+});
+
+it('共用本地列选框的原生输入继承已登记控件语义，普通业务选框不继承',async()=>{
+ const confirm=vi.fn(async()=>false);const {ui,button,hit}=setup(confirm);
+ const label=document.createElement('label');label.textContent='示例列';
+ const input=document.createElement('input');input.type='checkbox';label.append(input);button.replaceWith(label);
+ hit.mockReturnValue(input);const unregister=registerLocalUiControl(label);
+ const control=ui.inspect().controls.find(x=>x.label==='示例列')!;
+ expect(control.readOnly).toBe(true);await ui.act(String(control.id));expect(input.checked).toBe(true);expect(confirm).not.toHaveBeenCalled();
+ unregister();const ordinary=ui.inspect().controls.find(x=>x.label==='示例列')!;
+ expect(ordinary.readOnly).toBeUndefined();await ui.act(String(ordinary.id));expect(confirm).toHaveBeenCalledOnce();expect(input.checked).toBe(true);
 });

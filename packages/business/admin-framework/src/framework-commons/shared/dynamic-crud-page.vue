@@ -83,6 +83,7 @@ import { showPageStep } from '../app/ai-agent/virtual-cursor';
 import { canInput, convert, mergeSchema, parseValues, publicField, rangeValue, schemaFields, summary } from '../app/ai-agent/crud/fields';
 import { ordinaryResource, runApprovedTask, type PageWrite, type SubmitGuard } from '../app/ai-agent/crud/approval';
 import { usePageOperations, type PageOperation } from './page-operations';
+import {vUiLocal} from './ui-semantics';
 import { registerPage } from '../app/ai-agent/page';
 import { useEffectiveRootFontSize } from '@vben-core/foundation/composables';
 import { CSS_VARIABLE_LAYOUT_CONTENT_HEIGHT } from '@vben-core/foundation/shared/constants';
@@ -10868,6 +10869,18 @@ if (!props.embedded) usePageOperations(()=>{
   if(detail && (!source || !actionResultUsesRetrievePolicy.value)) return;
   const rows=detail ? [source!] : agentRows();
   const actions=rows.flatMap((row,i)=>sharedButtons(row,detail?-1:i,detail));
+  if(columnSettingsOpen.value && canCustomizeTableColumnsLocally.value){
+    const popups=[...document.querySelectorAll<HTMLElement>('.vben-crud-column-popover')].filter(element=>element.getClientRects().length&&getComputedStyle(element).visibility!=='hidden');
+    if(popups.length===1)actions.unshift({key:'columns:close',label:'关闭列设置',element:popups[0],readOnly:true,run:()=>{columnSettingsOpen.value=false;}});
+  }
+  if(detail && actionResultMode.value==='showForm'){
+    const panel=drawerPanel.value?.element;
+    const dialogs=[...document.querySelectorAll<HTMLElement>('[role=dialog],.ant-modal,.ant-drawer-content')]
+      .filter(element=>element.getClientRects().length && getComputedStyle(element).visibility!=='hidden' && element.getAttribute('aria-hidden')!=='true' && !element.closest('.agent-panel,.agent-floating-window'));
+    const front=dialogs.filter(element=>!dialogs.some(other=>other!==element&&element.contains(other)));
+    if(panel instanceof HTMLElement && panel.isConnected && front.length===1 && front[0]!.contains(panel))
+      actions.unshift({key:'detail:close',label:'关闭详情',target:props.config.title,element:panel,readOnly:true,run:()=>{actionResultOpen.value=false;}});
+  }
   if (!detail) {
     actions.push(...sharedListButtons('toolbar'),...sharedListButtons('batch'));
     const search: PageOperation[]=[];
@@ -10889,7 +10902,7 @@ if (!props.embedded) usePageOperations(()=>{
           run:(value,check)=>agentQuery({values:JSON.stringify({[item.key]:value})},check!),
         });
       }
-      search.push({key:'list:query',label:'查询',readOnly:true,run:(_,check)=>agentAct({action:'query'},check!)});
+      search.push({key:'list:query',label:'查询',readOnly:true,composable:true,run:(_,check)=>agentAct({action:'query'},check!)});
     }
     actions.unshift(...search);
   }
@@ -11631,6 +11644,7 @@ watch(
                   type="link"
                   class="crud-query-toggle"
                   :aria-label="searchExpanded ? '收起' : '展开'"
+                  v-ui-local
                   :aria-expanded="searchExpanded"
                   @click="toggleSearchExpanded"
                 >
@@ -11849,6 +11863,7 @@ watch(
                   </p>
                   <div class="border-border mb-2 border-b pb-2">
                     <Checkbox
+                      v-ui-local
                       :checked="allTableColumnsVisible"
                       :indeterminate="tableColumnsIndeterminate"
                       @change="
@@ -11873,6 +11888,7 @@ watch(
                         <IconifyIcon icon="lucide:grip-vertical" class="size-4"/>
                       </span>
                       <Checkbox
+                        v-ui-local
                         :checked="isTableColumnVisible(field.key)"
                         @change="
                           (event) =>
@@ -11889,6 +11905,7 @@ watch(
                       <span class="ml-auto flex shrink-0 gap-1">
                         <Button
                           size="small"
+                          v-ui-local
                           :aria-label="`上移${field.label}`"
                           :disabled="index === 0"
                           @click="shiftTableColumn(index, -1)"
@@ -11896,6 +11913,7 @@ watch(
                         >
                         <Button
                           size="small"
+                          v-ui-local
                           :aria-label="`下移${field.label}`"
                           :disabled="
                             index === orderedTableFields.length - 1
@@ -11911,6 +11929,7 @@ watch(
                       type="link"
                       class="p-0"
                       :disabled="!hasStoredTableColumnPreference"
+                      v-ui-local
                       @click="resetTableColumns"
                     >
                       恢复默认
@@ -11920,7 +11939,7 @@ watch(
               </template>
               <span class="inline-flex">
                 <Tooltip :title="columnSettingsOpen ? undefined : '显示列'" :mouse-enter-delay="0.1">
-                  <Button aria-label="列设置" :aria-expanded="columnSettingsOpen" class="vben-crud-table-tool-button">
+                  <Button v-ui-local aria-label="列设置" :aria-expanded="columnSettingsOpen" class="vben-crud-table-tool-button">
                     <IconifyIcon class="size-4" icon="lucide:settings-2" />
                   </Button>
                 </Tooltip>
@@ -12596,6 +12615,7 @@ watch(
                     </span>
                   </template>
                   <Button
+                    v-ui-local
                     class="vben-crud-complex-toggle ml-auto"
                     type="link"
                     size="small"
@@ -12674,6 +12694,7 @@ watch(
                       <Button
                         type="link"
                         size="small"
+                        v-ui-local
                         :aria-expanded="
                           isPageDisplayGroupExpanded(field.displayGroup.key)
                         "

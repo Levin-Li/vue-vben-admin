@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {vUiLocal} from './ui-semantics';
 import type { ListBeautifyCellConfig } from './list-beautify';
 import type { DetailDisplayEntry } from './detail-display';
 import type { CrudFieldConfig, CrudPageDisplayGroupConfig } from './types';
@@ -111,7 +112,7 @@ const layoutFields = computed<CrudFieldConfig[]>(() =>
     })),
   ),
 );
-defineExpose({ layoutFields, sourceEntries:computed(()=>props.entries), collapsedGroups, expandedEntries });
+defineExpose({ element:panel, layoutFields, sourceEntries:computed(()=>props.entries), collapsedGroups, expandedEntries });
 
 function drawerItemStyle(entry: DetailDisplayEntry) {
   const field = entry.field;
@@ -215,6 +216,7 @@ function formatArrayItem(entry: DetailDisplayEntry, value: unknown) {
           size="small"
           :aria-label="`${collapsedGroups[section.key] ? '展开' : '收起'}${section.title}`"
           :aria-expanded="!collapsedGroups[section.key]"
+          v-ui-local
           data-test="detail-group-toggle"
           @click="toggleGroup(section.key)"
         >
@@ -342,6 +344,7 @@ function formatArrayItem(entry: DetailDisplayEntry, value: unknown) {
                 size="small"
                 :aria-label="`${expandedEntries[entry.key] ? '收起' : '展开全文'}：${entry.label}`"
                 :aria-expanded="!!expandedEntries[entry.key]"
+                v-ui-local
                 data-test="detail-display-toggle"
                 @click="toggleEntry(entry.key)"
               >

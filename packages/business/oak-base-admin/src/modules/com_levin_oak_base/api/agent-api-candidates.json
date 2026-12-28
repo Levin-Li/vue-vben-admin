@@ -4995,7 +4995,7 @@
       "controllerClass": null,
       "method": "listProviders",
       "action": null,
-      "line": 91,
+      "line": 92,
       "parameters": [
         {
           "name": "signal",
@@ -5014,7 +5014,7 @@
       "controllerClass": null,
       "method": "connect",
       "action": null,
-      "line": 106,
+      "line": 107,
       "parameters": [
         {
           "name": "providerCode",
@@ -5030,6 +5030,11 @@
           "name": "choice",
           "type": null,
           "optional": false
+        },
+        {
+          "name": "measure",
+          "type": null,
+          "optional": false
         }
       ],
       "permissionMetadata": false,
@@ -5043,7 +5048,7 @@
       "controllerClass": null,
       "method": "chat",
       "action": null,
-      "line": 129,
+      "line": 132,
       "parameters": [
         {
           "name": "messages",
@@ -5087,7 +5092,7 @@
       "controllerClass": null,
       "method": "configuredModels",
       "action": null,
-      "line": 379,
+      "line": 427,
       "parameters": [
         {
           "name": "input",
@@ -5111,7 +5116,7 @@
       "controllerClass": null,
       "method": "checkAgentModel",
       "action": null,
-      "line": 386,
+      "line": 434,
       "parameters": [
         {
           "name": "input",
@@ -16531,7 +16536,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "catalog",
       "action": "查询列表",
-      "line": 370,
+      "line": 372,
       "parameters": [],
       "permissionMetadata": true,
       "dynamic": false,
@@ -16544,7 +16549,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "designCatalog",
       "action": "更新",
-      "line": 380,
+      "line": 382,
       "parameters": [
         {
           "name": "tenantId",
@@ -16563,7 +16568,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "designCapabilities",
       "action": "更新",
-      "line": 386,
+      "line": 388,
       "parameters": [
         {
           "name": "tenantId",
@@ -16582,7 +16587,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "designDataSources",
       "action": "更新",
-      "line": 391,
+      "line": 393,
       "parameters": [
         {
           "name": "tenantId",
@@ -16601,7 +16606,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "designDataSourceMetadata",
       "action": "更新",
-      "line": 394,
+      "line": 396,
       "parameters": [
         {
           "name": "id",
@@ -16625,7 +16630,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "capabilities",
       "action": "查询列表",
-      "line": 397,
+      "line": 399,
       "parameters": [],
       "permissionMetadata": true,
       "dynamic": false,
@@ -16638,7 +16643,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "list",
       "action": "查询列表",
-      "line": 406,
+      "line": 408,
       "parameters": [
         {
           "name": "data",
@@ -16662,7 +16667,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "getDraft",
       "action": "查看详情",
-      "line": 419,
+      "line": 421,
       "parameters": [
         {
           "name": "reportId",
@@ -16686,7 +16691,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "acquireEditLease",
       "action": "更新",
-      "line": 430,
+      "line": 432,
       "parameters": [
         {
           "name": "reportId",
@@ -16710,7 +16715,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "renewEditLease",
       "action": "更新",
-      "line": 439,
+      "line": 441,
       "parameters": [
         {
           "name": "reportId",
@@ -16739,7 +16744,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "releaseEditLease",
       "action": "更新",
-      "line": 445,
+      "line": 447,
       "parameters": [
         {
           "name": "reportId",
@@ -16763,7 +16768,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "create",
       "action": "新增",
-      "line": 452,
+      "line": 454,
       "parameters": [
         {
           "name": "data",
@@ -16782,7 +16787,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "createBasic",
       "action": "新增",
-      "line": 461,
+      "line": 463,
       "parameters": [
         {
           "name": "data",
@@ -16801,7 +16806,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "updateBasic",
       "action": "更新",
-      "line": 467,
+      "line": 469,
       "parameters": [
         {
           "name": "data",
@@ -16820,7 +16825,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "saveDraft",
       "action": "更新",
-      "line": 473,
+      "line": 475,
       "parameters": [
         {
           "name": "data",
@@ -16839,7 +16844,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "publish",
       "action": "发布",
-      "line": 483,
+      "line": 485,
       "parameters": [
         {
           "name": "data",
@@ -16858,7 +16863,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "submitReview",
       "action": "提交审核",
-      "line": 492,
+      "line": 494,
       "parameters": [
         {
           "name": "data",
@@ -16877,7 +16882,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "approveReview",
       "action": "审核通过",
-      "line": 498,
+      "line": 500,
       "parameters": [
         {
           "name": "data",
@@ -16901,7 +16906,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "rejectReview",
       "action": "审核拒绝",
-      "line": 504,
+      "line": 506,
       "parameters": [
         {
           "name": "data",
@@ -16925,7 +16930,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "deleteDraft",
       "action": "删除",
-      "line": 510,
+      "line": 512,
       "parameters": [
         {
           "name": "data",
@@ -16944,7 +16949,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "history",
       "action": "查看详情",
-      "line": 516,
+      "line": 518,
       "parameters": [
         {
           "name": "reportId",
@@ -16968,7 +16973,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "rollbackPublished",
       "action": "发布",
-      "line": 521,
+      "line": 523,
       "parameters": [
         {
           "name": "data",
@@ -16992,7 +16997,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "offline",
       "action": "下线",
-      "line": 527,
+      "line": 529,
       "parameters": [
         {
           "name": "data",
@@ -17011,7 +17016,7 @@
       "controllerClass": "com.levin.oak.base.controller.ReportDefinitionManagementController",
       "method": "online",
       "action": "发布",
-      "line": 533,
+      "line": 535,
       "parameters": [
         {
           "name": "data",

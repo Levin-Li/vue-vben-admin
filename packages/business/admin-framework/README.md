@@ -163,3 +163,5 @@ AI 助手调整页面展示配置见[使用说明](docs/page-display-setting-rec
 [页面展示设置用户手册](docs/page-display-settings-user-guide.md) 是管理员和 AI 助手的完整操作说明。
 
 页面配置与另存：[使用说明](docs/page-display-settings-user-guide.md#基础配置页面配置与另存为新页面)、[设计](docs/page-save-as-design.md)、[实现与接入](docs/page-save-as-implementation.md)。
+
+网页助手通用交互：[使用指南](docs/ai-agent.md)、[设计](docs/ai-agent-interaction-design.md)、[实现说明](docs/ai-agent-interaction-implementation.md)。

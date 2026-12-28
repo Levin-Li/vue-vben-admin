@@ -134,3 +134,16 @@ it('自然日范围与 OR 分组同时使用仍为交集，末日下一天零点
   });
   expect(d.filters.slice(2).map((f) => f.groupPath)).toEqual(['O1', 'O1']);
 });
+
+it('条件失败指出字段、运算和类型，固定值不进入诊断文本',()=>{
+ const secret='private-diagnostic-value';
+ try{
+  buildCharts(newReportDesign('测试'),catalog,JSON.stringify({...query,where:['kind','GE',secret]}));
+  throw new Error('expected validation rejection');
+ }catch(error){
+  const message=(error as Error).message;
+  expect(message).toContain('orders.kind GE');
+  expect(message).toContain('STRING');
+  expect(message).not.toContain(secret);
+ }
+});

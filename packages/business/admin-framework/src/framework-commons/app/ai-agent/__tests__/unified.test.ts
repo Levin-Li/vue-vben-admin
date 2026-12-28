@@ -54,6 +54,8 @@ it('只暴露统一操作语义', () => {
     'act',
     'batch',
     'context',
+    'local_operations',
+    'lookup_many',
     'navigate',
     'observe',
     'verify',
@@ -94,7 +96,7 @@ it('并发轮次互斥且失败后释放', async () => {
   ).rejects.toThrow('stop');
   expect(await exclusive(async () => 2)).toBe(2);
 });
-it('实际管理端的模型请求只含六个入口，读取当前可见授权菜单', async () => {
+it('实际管理端的模型请求只含通用入口，读取当前可见授权菜单', async () => {
   const requests = connection([['context', { keyword: '' }]], '查完了');
   const nav = {
     path: '/home',
@@ -122,6 +124,8 @@ it('实际管理端的模型请求只含六个入口，读取当前可见授权�
     'act',
     'batch',
     'context',
+    'local_operations',
+    'lookup_many',
     'navigate',
     'observe',
     'verify',

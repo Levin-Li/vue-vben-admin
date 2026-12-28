@@ -184,14 +184,14 @@ describe('报表设计草稿', () => {
     addComponent(design, dataset.id);
     expect(validateReportDesign(design, catalog)).toEqual([]);
     dataset.filters[0]!.name = 'name';
-    expect(validateReportDesign(design, catalog)).toContain('数据集 dataset1 包含不可用筛选字段');
+    expect(validateReportDesign(design, catalog).join('；')).toContain('数据集 dataset1 包含不可用筛选字段');
     dataset.filters[0]!.name = 'orgId';
     dataset.filters[0]!.operator = 'EQ';
-    expect(validateReportDesign(design, catalog)).toContain('数据集 dataset1 包含不可用筛选字段');
+    expect(validateReportDesign(design, catalog).join('；')).toContain('数据集 dataset1 包含不可用筛选字段');
     delete dataset.filters[0]!.context;
     dataset.filters[0]!.parameter = 'forged';
     dataset.filters[0]!.operator = 'IN';
-    expect(validateReportDesign(design, catalog)).toContain('数据集 dataset1 包含不可用筛选字段');
+    expect(validateReportDesign(design, catalog).join('；')).toContain('数据集 dataset1 包含不可用筛选字段');
   });
   it('仅主键已证明的一对多明细允许聚合', () => {
     const relations: ReportSourceCatalog = { sources: [
@@ -227,7 +227,7 @@ describe('报表设计草稿', () => {
     parameter.type = 'DATE_RANGE';
     expect(validateReportDesign(design, timeCatalog)).toContain('组件 新报表 的共享条件类型不匹配');
     parameter.type = 'DATETIME_RANGE'; dataset.filters[1]!.operator = 'GE';
-    expect(validateReportDesign(design, timeCatalog)).toContain('数据集 dataset1 包含不可用筛选字段');
+    expect(validateReportDesign(design, timeCatalog).join('；')).toContain('数据集 dataset1 包含不可用筛选字段');
   });
   it('枚举字段可以展示、分组或计数，但不能求和', () => {
     const enumCatalog: ReportSourceCatalog = { sources: [{ id: 'items', title: '申请', fields: [
@@ -352,12 +352,12 @@ describe('报表设计草稿', () => {
       expect(validateReportDesign(design, catalog)).toEqual([]);
     }
     filter.parameter = 'forged';
-    expect(validateReportDesign(design, catalog)).toContain(
+    expect(validateReportDesign(design, catalog).join('；')).toContain(
       '数据集 dataset1 包含不可用筛选字段',
     );
     delete filter.parameter;
     filter.context = 'CURRENT_ORG_ID';
-    expect(validateReportDesign(design, catalog)).toContain(
+    expect(validateReportDesign(design, catalog).join('；')).toContain(
       '数据集 dataset1 包含不可用筛选字段',
     );
   });

@@ -1,6 +1,8 @@
 import { browserValue } from '../../shared/control-value';
 import { AgentPlanError } from './skills';
 import { imageRegions } from './image-regions';
+import { localText } from './local-text';
+import {isLocalUiControl} from '../../shared/ui-semantics';
 import type { Navigation } from './page';
 
 const deny =
@@ -11,6 +13,10 @@ const short = (value?: string | null) => {
   const s = value?.trim().replace(/\s+/g, ' ') ?? '';
   return !s || s.length > 180 || sensitive.test(s) ? '' : s;
 };
+const localDisclosure = (el:HTMLElement) =>
+  isLocalUiControl(el) &&
+  el.matches('button,[role=button],input[type=checkbox],input[type=radio],[role=checkbox],[role=radio]') &&
+  !el.matches('button[type=submit]');
 const stale = () =>
   new AgentPlanError('当前目标、画面或权限已变化，请重新观察。');
 function visible(el: HTMLElement) {
@@ -24,7 +30,7 @@ function visible(el: HTMLElement) {
       style.visibility !== 'visible' ||
       style.display === 'none' ||
       (n === el && style.pointerEvents === 'none') ||
-      style.opacity === '0'
+      (style.opacity === '0' && !(n===el && localDisclosure(el) && el.matches('input[type=checkbox],input[type=radio]')))
     )
       return false;
   }
@@ -59,7 +65,7 @@ function areas() {
   if (!root) return [];
   const popups = [
     ...document.querySelectorAll<HTMLElement>(
-      '.ant-select-dropdown,.ant-picker-dropdown',
+      '.ant-select-dropdown,.ant-picker-dropdown,.ant-popover',
     ),
   ].filter((el) => visible(el) && !el.closest('.agent-panel'));
   if (popups.length) return popups.length === 1 ? [{ root: popups[0]! }] : [];
@@ -188,7 +194,7 @@ function description(el: HTMLElement) {
       return { name, kind: '点击', expanded: false };
     if (input.readOnly) return;
     if (['checkbox', 'radio'].includes(input.type))
-      return { name, kind: '点击', checked: input.checked };
+      return { name, kind: '点击', checked: input.checked, readOnly:localDisclosure(el)||undefined };
     if (
       ![
         'text',
@@ -221,6 +227,7 @@ function description(el: HTMLElement) {
   return {
     name,
     kind: '点击',
+    readOnly: localDisclosure(el) || undefined,
     expanded: el.getAttribute('aria-expanded') ?? undefined,
     selected: el.getAttribute('aria-selected') ?? undefined,
     checked: el.getAttribute('aria-checked') ?? undefined,
@@ -257,6 +264,7 @@ type Candidate = {
   stamp: string;
   record?: string;
   bitmap?: ReturnType<typeof pixels>;
+  text?: string[];
   x?: number;
   y?: number;
 };
@@ -264,8 +272,9 @@ type Context = {
   navigate: () => Navigation | undefined;
   ready: () => Promise<boolean>;
   covered?: (el: HTMLElement) => boolean;
-  beforeRun?: (kind: string) => void;
+  beforeRun?: (kind: string, readOnly?:boolean) => void;
   confirm: (name: string, reason: string) => Promise<boolean>;
+  shareText?: (text:string) => Promise<boolean>;
   share?: (uri: string) => Promise<boolean>;
   send?: (uri: string, verify: () => Promise<void>) => void;
 };
@@ -280,6 +289,7 @@ function stamp(el: HTMLElement) {
     r.height,
     el.getAttribute('aria-checked'),
     el.getAttribute('aria-expanded'),
+    localDisclosure(el),
     el.getAttribute('aria-selected'),
     el.scrollTop,
     el.scrollHeight,
@@ -299,8 +309,11 @@ function stamp(el: HTMLElement) {
   ]);
 }
 export function interfaceSession(ctx: Context) {
+  const recognized = new WeakMap<HTMLElement,{text:string[];data:ImageData}>();
   const pending = new Map<string, Candidate>();
   const names=new Map<string,number>();
+  let overlay:HTMLElement|undefined;
+  let blocked=false;
   let seq = 0,
     path = '',
     view: string | undefined,
@@ -309,6 +322,9 @@ export function interfaceSession(ctx: Context) {
     const nav = ctx.navigate();
     if (!nav?.captureSessionGuard) throw stale();
     pending.clear();names.clear();
+    const activeAreas=areas();
+    blocked=rootOf(document,document.body)===null;
+    overlay=activeAreas.length===1 && activeAreas[0]!.root.matches('.ant-select-dropdown,.ant-picker-dropdown,.ant-popover')?activeAreas[0]!.root:undefined;
     path = nav.path;
     view = nav.viewKey;
     guard = nav.captureSessionGuard();
@@ -337,7 +353,7 @@ export function interfaceSession(ctx: Context) {
     let total = 0,
       images = 0,
       next: number | undefined;
-    for (const area of areas()) {
+    for (const area of activeAreas) {
       // 非标准空态和行数只读取完全匹配的短文本，不采集相邻业务值。
       for (const hint of area.root.querySelectorAll<HTMLElement>(
         'div,span,p,small',
@@ -600,6 +616,24 @@ export function interfaceSession(ctx: Context) {
     }
     await check();
     if (kind === '图像') {
+      if (value === '识字' && bitmap) {
+        try {
+          const lines = (await localText(bitmap.copy)).filter(v=>!sensitive.test(v));
+          await check();
+          // 结果保存在当前候选内，不自动传给模型。新观察会销毁候选。
+          recognized.set(el,{text:lines,data:bitmap.data});
+          return '本地识别到'+lines.length+'项非敏感文字；尚未分享。仅当前图像引用可用“分享文字”单独请求人工确认，识字不能作为业务核算证据。';
+        } catch { return '本地识字不可用或图像已变化，可继续读取 DOM 或经批准分享图像'; }
+      }
+      if (value === '分享文字') {
+        const cached=recognized.get(el);
+        const lines=cached && bitmap && cached.data.width===bitmap.data.width && cached.data.height===bitmap.data.height && cached.data.data.every((v,i)=>v===bitmap.data.data[i]) ? cached.text : undefined;
+        if(!lines?.length||!ctx.shareText)throw new AgentPlanError('请先本地识字，或此图像引用已过期');
+        const text=lines.join('\n');
+        if(!(await ctx.shareText(text)))return '未分享识别文字';
+        await check();
+        return '经本人确认的本地识字线索（可能有误，不代表业务记录）：'+text;
+      }
       if (value !== '分享' || !bitmap || !ctx.share || !ctx.send)
         throw new AgentPlanError('当前连接不支持分享图像，请使用本地识别结果');
       const uri = bitmap.copy.toDataURL('image/png');
@@ -626,6 +660,7 @@ export function interfaceSession(ctx: Context) {
     } else if (value) throw new AgentPlanError('点击操作不接收额外参数');
     if (
       kind !== '滚动' &&
+      !localDisclosure(el) &&
       !(await ctx.confirm(
         [name, target.record].filter(Boolean).join(' · '),
         [
@@ -666,7 +701,7 @@ export function interfaceSession(ctx: Context) {
       )
         throw stale();
       const dataTransfer = new win.DataTransfer();
-      ctx.beforeRun?.(kind);
+      ctx.beforeRun?.(kind,localDisclosure(el));
       const dispatch = (node: HTMLElement, type: string) =>
         node.dispatchEvent(
           new win.DragEvent(type, {
@@ -686,7 +721,7 @@ export function interfaceSession(ctx: Context) {
       }
       return '已触发拖拽，须复核顺序';
     }
-    ctx.beforeRun?.(kind);
+    ctx.beforeRun?.(kind,localDisclosure(el));
     if (kind === '输入' || kind === '选择') {
       const input = el as HTMLInputElement | HTMLSelectElement;
       if (kind === '选择') {
@@ -751,6 +786,8 @@ export function interfaceSession(ctx: Context) {
   return {
     inspect,
     act,
+    overlayRoot:()=>overlay,
+    blocked:()=>blocked,
     uniqueLabel:(name:string)=>names.get(name)===1,
     binding: (id: string) => {
       const item = pending.get(id);
