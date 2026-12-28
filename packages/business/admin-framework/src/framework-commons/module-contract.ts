@@ -83,6 +83,8 @@ export interface AdminFrontendModule<
 > {
   apiModuleBase?: string;
   backendRouteMappings?: AdminBackendRouteMapping[];
+  /** 由文档中心在框架侧统一提供。只在检索时加载章节元数据。 */
+  agentDocuments?: () => Promise<import('./app/ai-agent/document-lookup').DocumentSource>;
   /** 仅在当前授权菜单内本地匹配的帮助标题，不向模型发送正文。 */
   agentHelp?: Array<{ title: string; pages: Array<{ path: string }> }>;
   components?: Record<string, Component>;

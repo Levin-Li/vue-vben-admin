@@ -148,3 +148,39 @@ test('页面展示设置手册正文真实入包，五视图与助手边界可�
     assert.ok(body.includes(phrase), phrase);
   assert.ok(body.length > 3500);
 });
+
+test('索引按最终正文定位同名章节，保留导语，跳过围栏内伪标题', async () => {
+  const { indexSections } = await import('./generate-help-center.mjs');
+  const text =
+    '开头\r\n## 使用\r\n内容\r\n~~~js\r\n# 示例\r\n~~~\r\n## 使用\r\n结束';
+  const entries = indexSections(text);
+  assert.deepEqual(
+    entries.map((s) => s.title),
+    ['导语', '使用', '使用'],
+  );
+  assert.equal(entries.map((s) => text.slice(s.start, s.end)).join(''), text);
+  assert.equal(text.slice(entries[2].start), '## 使用\r\n结束');
+  assert.equal(indexSections('单段')[0].end, 2);
+});
+
+test('章节索引限于已发布手册且不含正文', () => {
+  const root = resolve(
+    import.meta.dirname,
+    '../packages/business/oak-base-admin/src/modules/com_levin_oak_base/help-content',
+  );
+  const index = JSON.parse(
+    readFileSync(resolve(root, 'sections.json'), 'utf8'),
+  );
+  assert.deepEqual(
+    Object.keys(index),
+    catalog.map((d) => d.id),
+  );
+  const id = 'guide-report-definition-user';
+  const part = index[id].find((s) => s.title === '核对结果与排错');
+  assert.ok(
+    readFileSync(resolve(root, id + '.md'), 'utf8')
+      .slice(part.start, part.end)
+      .startsWith('## 核对结果与排错'),
+  );
+  assert.ok(!JSON.stringify(index).includes('逐日核对数值'));
+});

@@ -6,6 +6,8 @@
 
 | 模块 | 用户 | 开发者 |
 | --- | --- | --- |
+| 用户&权限 | [成员管理](./member-management-user.md) | [成员管理](./member-management-dev.md) |
+| 用户&权限 | [组织机构](./org-structure-user.md) | [组织机构](./org-structure-dev.md) |
 | 报表中心 | [数据源管理](./report-data-source-user.md) | [数据源管理](./report-data-source-dev.md) |
 | 报表中心 | [数据集管理](./report-dataset-user.md) | [数据集管理](./report-dataset-dev.md) |
 | 报表中心 | [报表管理](./report-definition-user.md) | [报表管理](./report-definition-dev.md) |

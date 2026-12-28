@@ -36,7 +36,7 @@ it('隔离无关记录和敏感响应，不让页面变化替代保存回读', (
     expect(
       state.evaluate('保存设计', receipt.read(), { title: '已变化' }).verified,
     ).toBe(false);
-    expect(state.pending()).toContain('保存');
+    expect(state.summary().verified).not.toContain('保存');
     expect(JSON.stringify(state.summary())).not.toContain('错误对象');
   } finally {
     receipt.close();
@@ -52,7 +52,7 @@ it('不同版本、部分组件和空白预览不通过，合法空结果与错�
     ).toBe(true);
     event(record);
     state.evaluate('保存设计', receipt.read(), { title: '编辑' });
-    expect(state.pending()).not.toContain('保存');
+    expect(state.summary().verified).toContain('保存');
     event(
       { title: '样例', snapshotId: '2', components: record.draft.components },
       { data: { itemId: '7' } },
@@ -77,9 +77,9 @@ it('不同版本、部分组件和空白预览不通过，合法空结果与错�
       }).verified,
     ).toBe(false);
     expect(state.evaluate('预览', receipt.read(), preview).verified).toBe(true);
-    expect(state.pending()).toContain('发布');
-    expect(state.pending()).toContain('正式访问');
-    expect(() => state.before('通过并发布')).toThrow();
+    expect(state.summary().verified).not.toContain('发布');
+    expect(state.summary().verified).not.toContain('正式访问');
+    expect(state.pending()).toEqual([]);
   } finally {
     receipt.close();
   }
@@ -136,7 +136,7 @@ it('逐版本走完创建、保存、预览、送审、发布、正式访问，�
   expect(confirm('保存设计', record)).toBe(true);
   expect(render('预览', '8', 2)).toBe(false);
   expect(render('预览', '7', 1)).toBe(false);
-  expect(() => state.before('生成菜单')).toThrow();
+  expect(() => state.before('生成菜单')).not.toThrow();
   expect(render('预览', '7', 2)).toBe(true);
   const window = observeReceipts(() => nav);
   try {
@@ -153,7 +153,7 @@ it('逐版本走完创建、保存、预览、送审、发布、正式访问，�
       items: [{ ...record, menuId: 'm', draftReviewStatus: 'AuditPending' }],
     }),
   ).toBe(true);
-  expect(() => state.before('通过并发布')).toThrow();
+  expect(state.summary().verified).not.toContain('审核预览');
   expect(render('审核预览', '7', 2)).toBe(true);
   expect(() => state.before('通过并发布')).not.toThrow();
   expect(
@@ -169,9 +169,12 @@ it('逐版本走完创建、保存、预览、送审、发布、正式访问，�
       ],
     }),
   ).toBe(true);
-  expect(state.pending()).toEqual(['正式访问']);
+  expect(state.summary().verified).toContain('发布');
+  expect(() => state.before('通过并发布')).toThrow(/重复/);
+  expect(state.summary().verified).not.toContain('正式访问');
   expect(render('页面', '7', 2, '别的页面')).toBe(false);
   expect(render('页面', '7', 2, '样例')).toBe(true);
+  expect(state.summary().verified).toContain('正式访问');
   expect(state.pending()).toEqual([]);
 });
 
@@ -201,11 +204,15 @@ function turn(prompt: string, plan = vi.fn()) {
   );
 }
 it('模型空转时根据未完成目标自动续办，没有回执就不能声称成功', async () => {
-  const calls = connection('全部已完成', '全部已完成');
+  const calls = connection(
+    [['progress', { remaining: ['核实客户数量'] }]],
+    '全部已完成',
+    '全部已完成',
+  );
   const show = vi.fn();
   const result = await turn(goal, show);
   expect(show).toHaveBeenCalled();
-  expect(calls.length).toBe(2);
+  expect(calls.length).toBe(3);
   expect(result.message.content).toContain('未全部核实');
   expect(result.message.content).not.toContain('全部已完成');
 });
@@ -293,29 +300,68 @@ it('模型传输中断后自动保留原始唯一请求和进度，不以新用�
   expect(JSON.stringify(messages)).toContain('待办');
 });
 
-it('填写阶段主动核对显式命名，默认标题不能通过送审闸门', () => {
-  const state = executionGoal(goal + '，分别名为“成本”和“收入”', vi.fn());
+it('不会从用户文案预编排、代填标题或强制前置步骤，仍校验对象', () => {
+  const show = vi.fn();
+  const state = executionGoal(goal + '，分别名为“成本”和“收入”', show);
+  expect(show).not.toHaveBeenCalled();
+  expect(state.pending()).toEqual([]);
   const events = observeReceipts(() => nav);
   try {
-    event({ ...record, definitionVersion: 1, draft: { components: [] } });
-    state.evaluate('保存', events.read(), { title: '编辑' });
-    const form = [
-      { kind: '输入', label: '标题', target: '组件 2', display: '新建' },
-    ];
-    expect(() => state.before('完成', '', form)).toThrow(/收入/);
-    form[0]!.display = '收入';
-    expect(() => state.before('完成', '', form)).not.toThrow();
     event(record);
     state.evaluate('保存设计', events.read(), {});
-    expect(state.pending()).toContain('保存');
-    expect(() => state.before('提交审核')).toThrow();
+    expect(() => state.before('完成')).not.toThrow();
+    expect(() => state.before('提交审核', '第1行·其他对象')).toThrow(/对象/);
+    expect(() => state.before('提交审核', '第1行·样例')).not.toThrow();
+    expect(state.summary().verified).not.toContain('送审');
   } finally {
     events.close();
   }
 });
 
-it('普通审核任务不附加组件、菜单或预览要求', () => {
-  expect(executionGoal('新建通知，提交审核并发布', vi.fn()).enabled).toBe(
-    false,
+it('普通任务同样恢复，改动计划不伪造执行进度，用户调整后旧待办失效', () => {
+  const state = executionGoal('比对两地水位', vi.fn());
+  expect(state.pending()).toEqual([]);
+  state.plan(['乙站', '甲站']);
+  expect(state.recover('interrupted')).toBe(true);
+  state.plan(['甲站']);
+  expect(state.recover('interrupted')).toBe(false);
+  state.note('读取甲站', '1');
+  expect(state.recover('interrupted')).toBe(true);
+  state.amend('只查乙站');
+  expect(state.pending()).toEqual([]);
+  expect(state.focus()).toBe('只查乙站');
+});
+
+it('无报表关键词也能保留用户原话，断流后主动观察，用户改口优先', async () => {
+  const calls = connection(
+    () => {
+      throw Error('stream interrupted');
+    },
+    [['observe', { offset: 0 }]],
+    '核对结束',
   );
+  const result = await turn('查一下北站水位');
+  expect(calls).toHaveLength(3);
+  expect(JSON.stringify(calls[1].messages)).toContain('查一下北站水位');
+  expect(result.message.content).toContain('核对结束');
+});
+
+it('模型能自由调整和清空自己的计划，计划不会自己点击、写入或导航', async () => {
+  const calls = connection(
+    [['progress', { remaining: ['先看乙站', '核对甲站'] }]],
+    [['progress', { remaining: ['先看甲站'] }]],
+    [['observe', { offset: 0 }]],
+    [['progress', { remaining: [] }]],
+    '没有找到读数，尚未核实',
+  );
+  const show = vi.fn();
+  const result = await turn('对比两地水位', show);
+  expect(show.mock.calls.map(([steps]) => steps)).toEqual([
+    ['待办 先看乙站', '待办 核对甲站'],
+    ['待办 先看甲站'],
+    [],
+  ]);
+  expect(calls).toHaveLength(5);
+  expect(result.message.content).toContain('尚未核实');
+  expect(taskJournal().pending()).toBe(false);
 });

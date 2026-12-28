@@ -3,6 +3,7 @@ import type { AdminFrontendModule } from '../../module-contract';
 import type { Navigation } from './page';
 
 export interface BusinessPage {
+  path?: string;
   actions: string[];
   breadcrumb: string;
   help: string[];
@@ -71,6 +72,7 @@ export function localBusinessPages(
             names.some((n) => n.length >= 3 && doc.title.includes(n))),
       );
       pages.push({
+        path,
         title,
         names,
         actions: [...new Set(actions)],
