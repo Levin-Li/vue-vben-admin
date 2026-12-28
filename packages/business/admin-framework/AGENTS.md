@@ -63,6 +63,8 @@ API 方法权限的服务级默认值与覆盖规则见 [服务权限默认值�
 
 [统一权限入口与操作字段判断](docs/authorization-context.md)
 
+[AI 助手统一索引与按需加载](docs/ai-agent.md#统一索引入口)
+
 [AI 助手使用与本机 Codex 连接](docs/ai-agent.md)
 
 界面缩放与 REM 的设置和本地偏好见 [使用指南](docs/interface-scale.md)。
