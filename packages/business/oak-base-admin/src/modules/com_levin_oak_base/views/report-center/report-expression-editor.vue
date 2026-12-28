@@ -110,7 +110,7 @@ function move<T>(list: T[], index: number, delta: number) {
             <button v-if="!simple" type="button" :disabled="i + 1 === field.branches.length" @click="move(field.branches!,i,1)">下移</button>
             <button type="button" v-if="field.branches.length > 1" @click="field.branches!.splice(i,1)">移除分支</button>
           </div>
-          <ReportLogicEditor :rows="branch.conditions" :labels="branch.conditions.map(f=>metadata(f.name)?.title??'失效字段')" :any="branch.match==='ANY'" :disabled="disabled" />
+          <ReportLogicEditor :append="()=>{if(branch.conditions.length<8)branch.conditions.push(condition())}" :rows="branch.conditions" :labels="branch.conditions.map(f=>metadata(f.name)?.title??'失效字段')" :any="branch.match==='ANY'" :disabled="disabled" />
           <div v-for="(test,k) in branch.conditions" :key="k" class="flex flex-wrap items-center gap-2">
             <span>{{ k+1 }}</span><select aria-label="分支条件字段" v-model="test.name" @change="setOperator(test,'NOT_NULL')">
               <option v-for="f in fields" :key="f.id" :value="f.id">{{ f.title }}</option>
@@ -128,8 +128,8 @@ function move<T>(list: T[], index: number, delta: number) {
                 <option v-if="test.operator==='EQ' && ['DATE','DATETIME'].includes(metadata(test.name)?.type??'')" value="PERIOD">动态日期</option>
               </select>
               <select v-if="test.compareField!=null" v-model="test.compareField" aria-label="分支比较字段"><option v-for="f in comparable(test.name)" :key="f.id" :value="f.id">{{f.title}}</option></select>
-              <template v-else-if="test.period"><select v-model="test.period" aria-label="分支动态日期" @change="test.period==='RECENT'?test.days=7:delete test.days"><option v-for="(title,key) in periods" :key="key" :value="key">{{title}}</option></select>
-                <input v-if="test.period==='RECENT'" aria-label="分支最近天数" v-model.number="test.days" type="number" min="1" max="36500" />
+              <template v-else-if="test.period"><select v-model="test.period" aria-label="分支动态日期" @change="['RECENT','COMPLETE'].includes(test.period??'')?test.days=7:delete test.days"><option v-for="(title,key) in periods" :key="key" :value="key">{{title}}</option></select>
+                <input v-if="['RECENT','COMPLETE'].includes(test.period??'')" aria-label="分支最近天数" v-model.number="test.days" type="number" min="1" max="36500" />
               </template>
               <select v-else-if="valueOptions(metadata(test.name))" aria-label="分支选项" v-model="test.literal">
                 <option v-for="o in valueOptions(metadata(test.name))" :value="o.value" :key="o.value">{{ o.label }}</option>

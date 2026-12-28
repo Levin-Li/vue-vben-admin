@@ -106,7 +106,7 @@ export function describeReport(d:ReportDataset,c:ReportSourceCatalog){
   }
   const active=d.filters.filter(f=>!f.context);
   const combine=(items:{groupPath?:string}[],any:boolean,labels:string[])=>logicText(items,any).replace(/\d+/g,i=>labels[Number(i)-1]??'失效条件');
-  const condition=(f:ReportDataset['filters'][number])=>title(f.source,f.name)+(f.period?f.period==='RECENT'?'最近'+f.days+'天':periods[f.period]:cmp(f.operator)+(f.compareField?title(f.source,f.compareField):f.parameter?'输入参数':(f.literal!=null?[f.literal]:f.literals??[]).map(value=>display(f.source,f.name,value)).join('、')));
+  const condition=(f:ReportDataset['filters'][number])=>title(f.source,f.name)+(f.period?f.period==='COMPLETE'?'过去'+f.days+'个完整自然日（不含今天）':f.period==='RECENT'?'最近'+f.days+'天':periods[f.period]:cmp(f.operator)+(f.compareField?title(f.source,f.compareField):f.parameter?'输入参数':(f.literal!=null?[f.literal]:f.literals??[]).map(value=>display(f.source,f.name,value)).join('、')));
   if(active.length)parts.push('筛选'+combine(active,d.filterMatch==='ANY',active.map(condition)));
   const metricText=fields.map((name,i)=>{
     const f=d.fields[i]!;

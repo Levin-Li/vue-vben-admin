@@ -172,6 +172,10 @@ function changeMetrics(value: string | string[]) {
     <ReportDecoration v-if="component.type === 'DECORATION'" :decoration="component.decoration" />
     <div v-else-if="component.outputRestricted" role="status" class="text-muted-foreground p-3">{{ component.type === 'TABLE' ? '没有可查看的表格字段' : '无权查看此图表所需的字段' }}</div>
     <Spin v-else :spinning="componentState?.loading || false">
+      <details v-if="result?.changes?.length" class="mb-2 rounded border p-2 text-sm">
+        <summary>查看每一步的数据变化</summary>
+        <ol><li v-for="(line,index) in result.changes" :key="index">{{index+1}}. {{line}}</li></ol>
+      </details>
       <div v-if="pivotSortOptions.length" class="dimension-setting">
         <label>指标排序 <select aria-label="交叉表排序指标" :value="sorting?.sortBy ?? ''" @change="sortPivot(($event.target as HTMLSelectElement).value)">
           <option value="">初始顺序</option><option v-for="option in pivotSortOptions" :key="option.value" :value="option.value">{{ option.label }}</option>

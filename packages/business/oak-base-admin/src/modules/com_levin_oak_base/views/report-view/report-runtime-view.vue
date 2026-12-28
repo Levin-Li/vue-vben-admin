@@ -243,7 +243,7 @@ async function exportReport(pivotComponent?:ReportRuntimePage['components'][numb
     if (props.page.combinations?.[component.id]) {
       const needed=combinationInputs(props.page,new Set([component.id]));
       const outputs:Record<string,import('./report-runtime').ReportComponentState>={};
-      outputs[component.id]={error:false,loading:false,versionMismatch:false,result:{...result,hasMore:false}};
+      outputs[component.id]={error:false,loading:false,versionMismatch:false,result:{...result,hasMore:!!result.hasMore}};
       for (const id of needed) {
         if(id===component.id)continue;
         const source=componentById.value[id];
@@ -255,7 +255,7 @@ async function exportReport(pivotComponent?:ReportRuntimePage['components'][numb
           ||JSON.stringify(source.outputFieldIds)!==JSON.stringify(file.outputFieldIds)
           ||JSON.stringify(input)!==JSON.stringify(runtime.value.componentParameters(source)))
           throw new ReportExportTextError('组合来源已变化，请刷新后重试');
-        outputs[id]={error:false,loading:false,versionMismatch:false,result:{...file,hasMore:false}};
+        outputs[id]={error:false,loading:false,versionMismatch:false,result:{...file,hasMore:!!file.hasMore}};
       }
       const combined=combinationView(props.page,outputs)[component.id];
       if(!combined?.result) throw new ReportExportTextError(combined?.hint||'无法组合导出结果');

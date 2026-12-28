@@ -1,3 +1,4 @@
+import { runSteps, stepError, type BusinessStep } from './report-business';
 import type {
   ReportComponent,
   ReportPageDesign,
@@ -15,12 +16,24 @@ export interface ColumnPair {
 }
 export interface ReportCombination {
   tree?: { parent: number; root: string };
-  mode: 'DESCENDANTS' | 'LEFT' | 'INNER' | 'UNION' | 'UNION_ALL';
+  steps?: BusinessStep[];
+  mode:
+    | 'LOCAL'
+    | 'EXCLUDE'
+    | 'INTERSECT'
+    | 'DESCENDANTS'
+    | 'LEFT'
+    | 'INNER'
+    | 'UNION'
+    | 'UNION_ALL';
   source: string;
   keys: ColumnPair[];
   columns: ColumnPair[];
 }
 export const combinationModes = {
+  EXCLUDE: '排除另一批中出现的记录',
+  INTERSECT: '只保留两批都有的记录',
+  LOCAL: '只处理当前结果',
   DESCENDANTS: '选择组织及其全部下级',
   LEFT: '保留主表全部行',
   INNER: '只保留匹配行',
@@ -36,7 +49,13 @@ export function outputColumns(design: ReportPageDesign, c: ReportComponent) {
   ).map((field, i) => field?.title || field?.name || '第' + (i + 1) + '列');
 }
 export function eligibleTable(c: ReportComponent) {
-  return c.type === 'TABLE' && !c.pivot && !c.chartSelection && !c.sheet;
+  return (
+    ['TABLE', 'LINE', 'BAR', 'PIE', 'METRIC'].includes(c.type) &&
+    !c.treeFields &&
+    !c.pivot &&
+    !c.chartSelection &&
+    !c.sheet
+  );
 }
 export function combinationErrors(design: ReportPageDesign) {
   const errors: string[] = [];
@@ -47,7 +66,7 @@ export function combinationErrors(design: ReportPageDesign) {
     const source = byId.get(spec.source);
     const path = new Set<string>();
     let item: ReportComponent | undefined = c;
-    while (item?.combine) {
+    while (item?.combine && item.combine.mode !== 'LOCAL') {
       if (path.has(item.id) || path.size >= 8) {
         errors.push(c.title + ' 的表格组合存在循环或超过八层');
         break;
@@ -70,6 +89,28 @@ export function combinationErrors(design: ReportPageDesign) {
       right = outputColumns(design, source).length;
     const union = spec.mode.startsWith('UNION');
     const pairs = [...spec.keys, ...spec.columns];
+    const membership = ['INTERSECT', 'EXCLUDE'].includes(spec.mode);
+    const local = spec.mode === 'LOCAL';
+    if (spec.steps || membership || local) {
+      const base = design.datasets.find((d) => d.id === c.dataset);
+      for (const id of path) {
+        const upstream = byId.get(byId.get(id)?.combine?.source ?? '');
+        const data = design.datasets.find((d) => d.id === upstream?.dataset);
+        if (!data || data.limit || data.dataSourceId !== base?.dataSourceId) {
+          errors.push(c.title + ' 的上游结果必须同源且未限榜');
+          break;
+        }
+      }
+      const a = design.datasets.find((d) => d.id === c.dataset);
+      const b = design.datasets.find((d) => d.id === source.dataset);
+      if (!a || !b || a.dataSourceId !== b.dataSourceId || a.limit || b.limit)
+        errors.push(c.title + ' 请使用同一数据源，并取消限榜');
+      const issue = stepError(spec.steps ?? [], left);
+      if ((spec.steps || local) && issue) errors.push(c.title + ' ' + issue);
+      if (local && (source !== c || spec.keys.length || spec.columns.length))
+        errors.push('当前结果不能引用其他表格');
+      if (local) continue;
+    }
     const recursive = spec.mode === 'DESCENDANTS';
     if (
       recursive &&
@@ -84,7 +125,9 @@ export function combinationErrors(design: ReportPageDesign) {
     )
       errors.push(c.title + ' 请检查组织标识、上级标识与根组织');
     if (
-      (!recursive && !spec.columns.length) ||
+      (membership
+        ? !!spec.columns.length
+        : !recursive && !spec.columns.length) ||
       spec.keys.length > 8 ||
       union !== (spec.keys.length === 0) ||
       (union && spec.columns.length !== left) ||
@@ -189,6 +232,20 @@ export function combineRows(
   spec: ReportCombination,
   leftWidth: number,
   rightWidth: number,
+  trace?: (name: string, before: number, after: number) => void,
+) {
+  const rows = mergeRows(left, right, spec, leftWidth, rightWidth);
+  if (spec.mode !== 'LOCAL')
+    trace?.(combinationModes[spec.mode], left.rows.length, rows.length);
+  return spec.steps ? runSteps(rows, spec.steps, leftWidth, trace) : rows;
+}
+
+function mergeRows(
+  left: ReportRuntimeResult,
+  right: ReportRuntimeResult,
+  spec: ReportCombination,
+  leftWidth: number,
+  rightWidth: number,
 ) {
   check(left, leftWidth);
   check(right, rightWidth);
@@ -198,6 +255,16 @@ export function combineRows(
   function push(row: unknown[]) {
     if (rows.length >= 1999) throw new Error(incomplete);
     rows.push(row);
+  }
+  if (spec.mode === 'LOCAL') return left.rows;
+  if (spec.mode === 'EXCLUDE' || spec.mode === 'INTERSECT') {
+    const ids = new Set(right.rows.map((r) => key(r, spec.keys, 'right')));
+    if (ids.has(undefined)) throw Error('来源标识为空，无法确定是否匹配');
+    return left.rows.filter((r) => {
+      const id = key(r, spec.keys, 'left');
+      if (!id) throw Error('当前标识为空，无法确定是否匹配');
+      return ids.has(id) === (spec.mode === 'INTERSECT');
+    });
   }
   if (spec.mode === 'DESCENDANTS') {
     const keyPair = spec.keys[0];
@@ -288,7 +355,7 @@ export function combinationView(
     path.add(id);
     let view: ReportComponentState = { ...left, result: null };
     try {
-      const right = visit(spec.source);
+      const right = spec.mode === 'LOCAL' ? left : visit(spec.source);
       const a = byId.get(id),
         b = byId.get(spec.source);
       if (
@@ -301,6 +368,7 @@ export function combinationView(
         throw new Error('组合所需的表格或列不可用');
       if (left.loading || right?.loading) view.loading = true;
       else if (left.result && right?.result) {
+        const changes: string[] = [];
         view.result = {
           ...left.result,
           rows: combineRows(
@@ -309,7 +377,10 @@ export function combinationView(
             spec,
             a.columns.length,
             b.columns.length,
+            (name, before, after) =>
+              changes.push(name + ' · ' + before + ' 行 → ' + after + ' 行'),
           ),
+          changes,
           stats: undefined,
         };
       } else if (

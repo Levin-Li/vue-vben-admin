@@ -24,7 +24,8 @@ import type { ReportDatabaseType } from '../../api/report-data-source-service';
 import type { SharedDatasetSummary } from '../../api/report-shared-dataset-service';
 import { bindReportEditor } from '../../agent-report-session';
 import ReportDesignEditor from '../report-center/report-design-editor.vue';
-import { newReportDesign, validateReportDesign } from '../report-center/report-design';
+import {appendLayoutItem} from '../report-center/report-layout';
+import { addComponent, newReportDesign, validateReportDesign } from '../report-center/report-design';
 import { reconcileSavedScopeConditions, syncScopeConditions } from '../report-center/report-scope-conditions';
 import { canCopyScopeConditions, copySharedDataset, referenceSharedDataset } from './shared-dataset-copy';
 import { datasetPreviewPage } from '../report-view/report-runtime';
@@ -394,16 +395,29 @@ async function save() {
   } finally { if (serial === generation) saving.value = false; }
 }
 
-async function workingPreview() {
+const previewStepTitle=ref('');
+async function workingPreview(stepId?:string,before=false,chartId?:string,through?:number) {
   const draft=current.value;
-  if(!draft || !canChangeHistory.value || !canPreview.value) return;
-  const issues=validateReportDesign(design.value,catalog.value,dataset=>designEditor.value?.catalogFor?.(dataset) ?? catalog.value);
+  if(!draft || !canPreview.value || (stepId ? readonly.value || blocked.value || loading.value || saving.value || previewOpen.value || imagePending.value || externalMetadataLoading.value : !canChangeHistory.value)) return;
+  const snapshot:ReportPageDesign=JSON.parse(JSON.stringify(design.value));
+  const dataset=stepId?snapshot.datasets.find(d=>d.id===stepId):undefined;
+  if(dataset && !snapshot.components.some(c=>c.dataset===dataset.id)){
+    const temp=addComponent(snapshot,dataset.id);
+    temp.title=dataset.title||'当前数据';
+    if(snapshot.layoutRows?.length)appendLayoutItem(snapshot,{type:'CHART',componentId:temp.id});
+  }
+  const combine=chartId?snapshot.components.find(c=>c.id===chartId)?.combine:undefined;
+  if(combine?.steps && through)combine.steps=combine.steps.slice(0,through);
+  if(before && dataset && !dataset.sharedDatasetId){
+    delete dataset.having; delete dataset.havingMatch; delete dataset.limit;
+  }
+  const issues=validateReportDesign(snapshot,catalog.value,dataset=>designEditor.value?.catalogFor?.(dataset) ?? catalog.value);
   if(issues.length) return void message.warning(issues[0]);
   closePreview();
   const serial=++previewGeneration;
   const version:ReportVersion={reportId:draft.reportId,expectedLock:draft.optimisticLock,expectedDefinitionVersion:draft.definitionVersion,
     ...(tenantId.value?{tenantId:tenantId.value}:{})};
-  const snapshot:ReportPageDesign=JSON.parse(JSON.stringify(design.value));
+  previewStepTitle.value=dataset?(dataset.title||dataset.id)+(through?' · 至第 '+through+' 步':before?' · 统计结果筛选及限榜前':' · 当前步骤')+'（真实数据，未保存）':'';
   previewOpen.value=true; previewLoading.value=true; working.value=snapshot;
   try {
     const page=await previewService.workingPage({...version,design:snapshot});
@@ -560,14 +574,14 @@ onBeforeUnmount(() => { unregisterViewBlocker(); inactive = true; generation += 
           <Button @click="designEditor?.openSimulator(user.userInfo?.id)">分辨率模拟预览</Button>
           <Button :disabled="!canChangeHistory || cursor<1" @click="travel(-1)">撤销</Button>
           <Button :disabled="!canChangeHistory || cursor+1>=history.length" @click="travel(1)">重做</Button>
-          <Button v-if="canPreview && !readonly" :disabled="!canChangeHistory" @click="workingPreview">预览当前设计</Button>
+          <Button v-if="canPreview && !readonly" :disabled="!canChangeHistory" @click="workingPreview()">预览当前设计</Button>
           <Button v-if="canPreview" :disabled="saving || externalMetadataLoading" @click="preview()">预览已保存草稿</Button>
           <Button type="primary" :loading="saving" :disabled="readonly || blocked || imagePending || externalMetadataLoading" @click="save">{{ externalMetadataLoading ? '正在读取外部目录' : '保存设计' }}</Button>
         </div>
       </div>
       <Spin :spinning="loading || saving">
         <template v-if="current">
-          <ReportDesignEditor ref="designEditor" v-model="design" :catalog="catalog" :disabled="readonly || blocked || saving"
+          <ReportDesignEditor @preview-step="workingPreview" ref="designEditor" v-model="design" :catalog="catalog" :disabled="readonly || blocked || saving"
             :allow-external-data-sources="canUseExternal"
             :external-database-types="externalDatasetTypes"
             :external-source-provider="externalSourceProvider"
@@ -579,7 +593,7 @@ onBeforeUnmount(() => { unregisterViewBlocker(); inactive = true; generation += 
         </template>
       </Spin>
     </div>
-    <Modal :open="previewOpen" :title="working ? '当前设计预览（真实数据，未保存）' : '已保存草稿预览'"  :footer="null" width="75rem" destroy-on-close @cancel="closePreview">
+    <Modal :open="previewOpen" :title="working ? previewStepTitle || '当前设计预览（真实数据，未保存）' : '已保存草稿预览'"  :footer="null" width="75rem" destroy-on-close @cancel="closePreview">
       <Spin :spinning="previewLoading"><ReportRuntimeView v-if="previewPage" :simulation-owner="String(user.userInfo?.id||'')" :simulation-source="working?'当前设计 · 真实数据':'已保存草稿 · 真实数据'" :target-tenant-id="previewVersion?.tenantId" :page="previewPage" :query="queryPreview" :reader="previewReader" :context-key="context" /></Spin>
     </Modal>
     <Modal width="32.5rem" :open="sharedOpen" title="选择数据集" :footer="null" @cancel="sharedOpen = false">

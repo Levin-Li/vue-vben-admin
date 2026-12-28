@@ -9,7 +9,7 @@ export const functions: Record<string,string> = {
 };
 export const aggregates = ['MEDIAN','PERCENTILE','WEIGHTED_AVG','STDDEV_POP','VAR_POP','SUM','AVG','COUNT','UNIQUE','MIN','MAX'];
 export const periods: Record<string,string> = {
-  TODAY:'今天',YESTERDAY:'昨天',WEEK:'本周',LAST_WEEK:'上周',MONTH:'本月',LAST_MONTH:'上月',YEAR:'今年',RECENT:'最近 N 天',
+  TODAY:'今天',YESTERDAY:'昨天',WEEK:'本周',LAST_WEEK:'上周',MONTH:'本月',LAST_MONTH:'上月',YEAR:'今年',RECENT:'最近 N 天（含今天）',COMPLETE:'过去 N 个完整自然日（不含今天）',
 };
 const numeric = (type:string) => ['DECIMAL','INTEGER'].includes(type) ? 'DECIMAL' : type;
 type Info = { type:string; row:boolean; aggregate:boolean; label:string };
@@ -69,7 +69,7 @@ export function specialOperand(filter:ReportDatasetFilter, fields:ReportSourceFi
   const input=fields.find(f=>f.id===filter.name);
   if (!input || filter.context || filter.parameter || filter.literal!=null || filter.literals || filter.boundary) return false;
   if (filter.period) return !filter.compareField && filter.operator==='EQ' && ['DATE','DATETIME'].includes(input.type)
-    && Object.hasOwn(periods,filter.period) && (filter.period!=='RECENT' || (Number.isInteger(filter.days) && filter.days!>=1 && filter.days!<=36500));
+    && Object.hasOwn(periods,filter.period) && (!['RECENT','COMPLETE'].includes(filter.period) || (Number.isInteger(filter.days) && filter.days!>=1 && filter.days!<=36500));
   return !!filter.compareField && fields.some(f=>f.id===filter.compareField && f.type===input.type)
     && (['EQ','NE'].includes(filter.operator) || ['INTEGER','DECIMAL','DATE','DATETIME'].includes(input.type) && ['LT','LE','GT','GE'].includes(filter.operator));
 }
@@ -94,7 +94,7 @@ export function logicText(items:Row[],any:boolean) {
       if(!key){terms.push(String(++i));continue;}
       let j=i+1;
       while(j<end && paths[j]?.[depth]===key) j++;
-      terms.push('('+show(i,j,depth+1,key.startsWith('O'))+')');
+      terms.push((key.startsWith('N')?'排除':'')+'('+show(i,j,depth+1,key.startsWith('O'))+')');
       i=j;
     }
     return terms.join(or?' 或 ':' 且 ');

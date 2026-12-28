@@ -192,6 +192,7 @@ export function duplicateComponent(design: ReportPageDesign, index: number): Rep
   const copy = JSON.parse(JSON.stringify(source)) as ReportComponent;
   copy.id = nextKey('component', design.components.map((item) => item.id));
   copy.title = `${copy.title.slice(0, 124)}（副本）`;
+  if(copy.combine?.mode==='LOCAL')copy.combine.source=copy.id;
   copy.position = position;
   design.components.splice(index + 1, 0, copy);
   return copy;

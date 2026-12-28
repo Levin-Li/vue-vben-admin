@@ -86,6 +86,7 @@ export interface ReportReader {
 export function readId(){ return Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16).padStart(8,'0')).join(''); }
 
 export interface ReportRuntimeResult {
+  changes?:string[];
   pivot?: import('./report-pivot').PivotData;
   stats?:Omit<SliceResponse,'result'|'file'>;
   snapshotId?: string;

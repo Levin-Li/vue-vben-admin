@@ -6,6 +6,7 @@ import type {
   ReportPageDesign,
   ReportSourceCatalog,
 } from '../../api/report-definition-management-service';
+import { stats } from './report-join-rules';
 import { ensureFieldIds } from './report-projection';
 import {
   metricOps,
@@ -47,7 +48,7 @@ const options = computed(() =>
       {
         id: f.fieldId,
         label:
-          index + 1 + ' · ' + (f.title || source.title) + ' ' + f.aggregation,
+          index + 1 + ' · ' + (f.title || source.title) + ' ' + stats[f.aggregation],
       },
     ];
   }),
@@ -119,7 +120,7 @@ function add() {
       }
     "
   >
-    <summary>派生指标</summary>
+    <summary>用已有指标计算比例、差额或人均值</summary>
     <fieldset :disabled="disabled" class="grid gap-2">
       <small
         >先汇总再计算。比率按百分数保留两位，分母为零时留空。依赖列变动后请重新核对。</small
@@ -137,7 +138,7 @@ function add() {
           aria-label="派生指标名称"
         />
         <select v-model="left" aria-label="第一个指标">
-          <option value="">第一个指标</option>
+          <option value="">{{ op==='RATE'?'选其中一部分':op==='DIV'?'选总额':'第一个指标' }}</option>
           <option v-for="item in options" :key="item.id" :value="item.id">
             {{ item.label }}
           </option>
@@ -148,7 +149,7 @@ function add() {
           </option>
         </select>
         <select v-model="right" aria-label="第二个指标">
-          <option value="">第二个指标</option>
+          <option value="">{{ op==='RATE'?'选全部':op==='DIV'?'选人数或笔数':'第二个指标' }}</option>
           <option v-for="item in options" :key="item.id" :value="item.id">
             {{ item.label }}
           </option>
@@ -160,7 +161,7 @@ function add() {
           "
           @click="add"
         >
-          添加派生指标
+          添加计算指标
         </button>
         <button v-if="links.length" type="button" @click="refresh">
           刷新计算

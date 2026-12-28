@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import ReportBusinessEditor from './report-business-editor.vue';
 import type {
   ReportComponent,
   ReportPageDesign,
+  ReportSourceCatalog,
 } from '../../api/report-definition-management-service';
 import type { ReportCombination } from './report-combinations';
 import { computed } from 'vue';
@@ -10,10 +12,13 @@ import {
   eligibleTable,
   outputColumns,
 } from './report-combinations';
+const emit = defineEmits<{ preview: [number] }>();
 const props = defineProps<{
   design: ReportPageDesign;
   component: ReportComponent;
   disabled?: boolean;
+  canPreview?: boolean;
+  catalogFor?: (component: ReportComponent) => ReportSourceCatalog;
 }>();
 const choices = computed(() =>
   props.design.components.filter(
@@ -21,17 +26,55 @@ const choices = computed(() =>
   ),
 );
 const spec = computed(() => props.component.combine);
+const local = computed(() => spec.value?.mode === 'LOCAL');
+const membership = computed(() =>
+  ['INTERSECT', 'EXCLUDE'].includes(spec.value?.mode ?? ''),
+);
 const union = computed(() => spec.value?.mode.startsWith('UNION'));
-const left = computed(() => outputColumns(props.design, props.component));
+function labels(c: ReportComponent) {
+  const dataset = props.design.datasets.find((d) => d.id === c.dataset);
+  const catalog = props.catalogFor?.(c);
+  return outputColumns(props.design, c).map((fallback, i) => {
+    const f = c.selectedFields
+      ? dataset?.fields.find((item) => item.fieldId === c.selectedFields?.[i])
+      : dataset?.fields[i];
+    if (!f || f.title) return fallback;
+    const meta = catalog?.sources
+      .find((s) => s.id === f.source)
+      ?.fields.find((m) => m.id === f.name);
+    const stat = {
+      COUNT: '计数',
+      UNIQUE: '去重计数',
+      AVG: '平均值',
+      MAX: '最大值',
+      MIN: '最小值',
+      SUM: '合计',
+      NONE: '',
+      CALC: '计算值',
+    }[f.aggregation];
+    return (meta?.title || fallback) + (stat ? '（' + stat + '）' : '');
+  });
+}
+const left = computed(() => labels(props.component));
 const right = computed(() => {
   const c = choices.value.find((item) => item.id === spec.value?.source);
-  return c ? outputColumns(props.design, c) : [];
+  return c ? labels(c) : [];
 });
 function reset(id: string, mode: ReportCombination['mode']) {
   if (props.disabled) return;
+  const steps = spec.value?.steps;
+  if (mode === 'LOCAL') mode = 'LEFT';
   const source = choices.value.find((c) => c.id === id);
   if (!source) {
-    delete props.component.combine;
+    if (steps)
+      props.component.combine = {
+        mode: 'LOCAL',
+        source: props.component.id,
+        steps,
+        keys: [],
+        columns: [],
+      };
+    else delete props.component.combine;
     return;
   }
   const width = outputColumns(props.design, source).length;
@@ -39,6 +82,7 @@ function reset(id: string, mode: ReportCombination['mode']) {
   const append = mode.startsWith('UNION');
   if (mode === 'DESCENDANTS') {
     props.component.combine = {
+      steps,
       mode,
       source: id,
       keys: [row(0)],
@@ -48,14 +92,17 @@ function reset(id: string, mode: ReportCombination['mode']) {
     return;
   }
   props.component.combine = {
+    steps,
     mode,
     source: id,
     keys: append ? [] : [row(0)],
-    columns: append
-      ? left.value.map((_, i) => row(i))
-      : left.value.length > 1
-        ? [row(1)]
-        : [],
+    columns: ['INTERSECT', 'EXCLUDE'].includes(mode)
+      ? []
+      : append
+        ? left.value.map((_, i) => row(i))
+        : left.value.length > 1
+          ? [row(1)]
+          : [],
   };
 }
 function add(which: 'keys' | 'columns') {
@@ -74,16 +121,19 @@ function add(which: 'keys' | 'columns') {
 </script>
 <template>
   <details
-    v-if="component.combine || (eligibleTable(component) && choices.length)"
+    v-if="
+      (component.combine && !local) ||
+      (eligibleTable(component) && choices.length)
+    "
     class="mt-3 rounded border p-3"
   >
-    <summary>组合其他表格的数据</summary>
+    <summary>组合其他图表的数据</summary>
     <fieldset class="mt-2 grid gap-2" :disabled="disabled">
       <label
         >来源表格
         <select
           aria-label="来源表格"
-          :value="spec?.source || ''"
+          :value="local ? '' : spec?.source || ''"
           @change="
             reset(
               ($event.target as HTMLSelectElement).value,
@@ -97,7 +147,7 @@ function add(which: 'keys' | 'columns') {
           </option>
         </select>
       </label>
-      <template v-if="spec">
+      <template v-if="spec && !local">
         <label
           >组合方式
           <select
@@ -113,6 +163,7 @@ function add(which: 'keys' | 'columns') {
           >
             <option
               v-for="(label, mode) in combinationModes"
+              :hidden="mode === 'LOCAL'"
               :key="mode"
               :value="mode"
             >
@@ -121,10 +172,12 @@ function add(which: 'keys' | 'columns') {
           </select>
         </label>
         <p class="text-muted-foreground text-sm">
-          两张表都要在第一页显示完整结果。{{
+          参与的图表必须完整返回，超过一页请先分组或缩小范围。{{
             union
               ? '逐列指定追加内容。'
-              : '多项条件必须同时匹配。填充列会替换目标列的值，未匹配时留空。'
+              : membership
+                ? '按标识判断是否出现，来源重复不会增加当前行数。'
+                : '多项条件必须同时匹配。填充列会替换目标列的值，未匹配时留空。'
           }}
         </p>
         <div v-if="spec.tree" class="grid gap-2">
@@ -151,7 +204,7 @@ function add(which: 'keys' | 'columns') {
         <div
           v-for="section in ['keys', 'columns'] as const"
           :key="section"
-          v-show="section === 'columns' ? !spec.tree : !union"
+          v-show="section === 'columns' ? !spec.tree && !membership : !union"
           class="grid gap-2"
         >
           <strong>{{ section === 'keys' ? '匹配条件' : '列对应' }}</strong>
@@ -211,4 +264,12 @@ function add(which: 'keys' | 'columns') {
       </template>
     </fieldset>
   </details>
+  <ReportBusinessEditor
+    @preview="emit('preview', $event)"
+    v-if="eligibleTable(component)"
+    :component="component"
+    :columns="left"
+    :can-preview="canPreview"
+    :disabled="disabled"
+  />
 </template>

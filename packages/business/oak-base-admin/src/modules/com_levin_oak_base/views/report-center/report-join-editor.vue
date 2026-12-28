@@ -42,7 +42,7 @@ function title(id:string,text:string) {
           :value="dataset.joinRules?.[edge.id]?.title" @input="e=>title(edge.id,(e.target as HTMLInputElement).value)" />
         <select :value="modeOf(dataset,edge.id)" :aria-label="'关联处理 '+(index+1)"
           @change="e=>switchMode(dataset,catalog,edge.id,(e.target as HTMLSelectElement).value as ReportJoinRule['mode'])">
-          <option v-for="(name,key) in joinModes" :key="key" :value="key">{{name}}</option>
+          <option v-for="(_name,key) in joinModes" :key="key" :value="key">{{ ({JOIN:'查看每一条相关记录',SUMMARY:'先按主记录分别统计',EXISTS:'只看发生过的',NOT_EXISTS:'只看没有发生过的'})[key] }}</option>
         </select>
         <button type="button" class="text-primary" :disabled="!fields(edge.rightSource).length || (dataset.joinRules?.[edge.id]?.conditions?.length??0)>=16"
           @click="addCondition(edge.id,edge.rightSource)">＋ 匹配条件</button>

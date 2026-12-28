@@ -49,6 +49,8 @@ import ReportPrintEditor from './report-print-editor.vue';
 import ReportFormatEditor from './report-format-editor.vue';
 import ReportDashboardEditor from './report-dashboard-editor.vue';
 import ReportInteractionEditor from './report-interaction-editor.vue';
+import ReportReuse from './report-reuse.vue';
+import ReportEventTemplate from './report-event-template.vue';
 import ReportCombinationEditor from './report-combination-editor.vue';
 import ReportProjectionEditor from './report-projection-editor.vue';
 import ReportViewport from './report-viewport.vue';
@@ -73,7 +75,7 @@ const props = defineProps<{
   externalDatabaseTypes?: ReportDatabaseType[];
   externalSourceProvider?: ReportExternalSourceProvider;
 }>();
-const emit = defineEmits<{ 'image-pending': [boolean]; 'external-loading': [boolean]; 'preview-saved-dataset': [string]; 'share-dataset': [string]; 'copy-shared-dataset': [] }>();
+const emit = defineEmits<{ 'preview-step':[string,boolean,string?,number?]; 'image-pending': [boolean]; 'external-loading': [boolean]; 'preview-saved-dataset': [string]; 'share-dataset': [string]; 'copy-shared-dataset': [] }>();
 // 页面草稿只在本地编辑；保存与发布由上层统一调用后端服务。
 const design = defineModel<ReportPageDesign>({ required: true });
 // 未提供身份与组织上下文键时，即使调用方误开开关也不加载外部目录。
@@ -786,14 +788,21 @@ function copyDataset(index: number) {
             </Button>
           </Popconfirm>
         </div>
+        <ReportReuse v-if="!datasetOnly" :design="design" :dataset="dataset" :catalog="catalogFor(dataset)" :disabled="disabled"/>
+        <ReportEventTemplate v-if="!isExternalReportDataSource(dataset.dataSourceId)" :key="dataset.root" :design="design" :dataset="dataset" :catalog="catalogFor(dataset)" :disabled="disabled"/>
         <!-- 每个数据集可独立切换编辑步骤；示例预览始终保留。 -->
         <nav class="flex flex-wrap gap-2" :aria-label="`数据集 ${index + 1} 编辑步骤`">
           <Button v-for="step in datasetStepOptions" :key="step.value" size="small"
             :type="(datasetSteps[dataset.id] || 'ALL') === step.value ? 'primary' : 'default'"
             :aria-pressed="(datasetSteps[dataset.id] || 'ALL') === step.value"
             :aria-label="`数据集 ${index + 1} ${step.label}`"
-            @click="datasetSteps[dataset.id] = step.value">{{ step.label }}</Button>
+            @click="datasetSteps[dataset.id] = step.value">{{ ({ALL:'全部配置',RELATIONS:'关联哪些数据',FIELDS:'按什么统计、算什么',FILTERS:'先筛选哪些记录',RESULT:'只保留哪些统计结果'})[step.value] }}</Button>
         </nav>
+        <div v-if="allowSavedDataPreview && !datasetOnly && !disabled" class="my-2 flex flex-wrap items-center gap-2">
+          <Button size="small" @click="emit('preview-step',dataset.id,false)">预览当前步骤（真实数据）</Button>
+          <Button v-if="!dataset.sharedDatasetId && (dataset.having?.length || dataset.limit)" size="small" @click="emit('preview-step',dataset.id,true)">对比筛选及限榜前的统计</Button>
+          <small>按当前已填内容预览整张报表，不保存草稿。</small>
+        </div>
         <p class="bg-muted mb-3 rounded px-3 py-2 text-sm" aria-label="统计口径"><strong>统计口径　</strong>{{ describeReport(dataset,catalogFor(dataset)) }}</p>
         <div v-show="showDatasetStep(dataset.id, 'RELATIONS')" :data-report-step="'relations'">
         <div class="flex flex-wrap items-center gap-2">
@@ -1031,14 +1040,14 @@ function copyDataset(index: number) {
               添加筛选
             </Button>
           </div>
-          <div v-if="dataset.root !== 'dailyAccess' && dataset.filters.filter(f => !f.context).length > 1" class="mb-2 grid gap-2">
+          <div v-if="dataset.root !== 'dailyAccess'" class="mb-2 grid gap-2">
             <label>明细条件组合
               <select class="bg-background rounded border p-1" aria-label="明细条件组合" :disabled="disabled" :value="dataset.filterMatch ?? 'ALL'"
                 @change="e=>dataset.filterMatch=(e.target as HTMLSelectElement).value as 'ALL'|'ANY'">
                 <option value="ALL">全部满足</option><option value="ANY">任一满足</option>
               </select>
             </label>
-            <ReportLogicEditor :rows="dataset.filters" :labels="dataset.filters.filter(f=>!f.context).map(f=>datasetConditionFields(dataset,catalogFor(dataset)).find(meta=>meta.source===f.source && meta.id===f.name)?.title??'失效字段')" :disabled="disabled" :any="dataset.filterMatch==='ANY'" />
+            <ReportLogicEditor :append="()=>appendFilter(dataset)" :rows="dataset.filters" :labels="dataset.filters.filter(f=>!f.context).map(f=>datasetConditionFields(dataset,catalogFor(dataset)).find(meta=>meta.source===f.source && meta.id===f.name)?.title??'失效字段')" :disabled="disabled" :any="dataset.filterMatch==='ANY'" />
           </div>
           <div
             v-for="(filter, filterIndex) in dataset.filters"
@@ -1095,10 +1104,10 @@ function copyDataset(index: number) {
               v-if="filter.compareField != null" v-model:value="filter.compareField" aria-label="比较字段" class="w-52" :disabled="disabled"
               :options="catalogFor(dataset).sources.find(s=>s.id===filter.source)?.fields.filter(f=>f.id!==filter.name && f.type===filterFieldType(dataset,filter)).map(f=>({label:f.title,value:f.id}))" />
             <select v-if="filter.period" aria-label="动态日期" v-model="filter.period" class="bg-background rounded border p-1" :disabled="disabled"
-              @change="filter.period==='RECENT' ? filter.days=7 : delete filter.days">
+              @change="['RECENT','COMPLETE'].includes(filter.period??'') ? filter.days=7 : delete filter.days">
               <option v-for="(title,key) in periods" :key="key" :value="key">{{ title }}</option>
             </select>
-            <input v-if="filter.period==='RECENT'" v-model.number="filter.days" aria-label="最近天数" type="number" min="1" max="36500" :disabled="disabled" class="bg-background w-24 rounded border p-1" />
+            <input v-if="['RECENT','COMPLETE'].includes(filter.period??'')" v-model.number="filter.days" aria-label="最近天数" type="number" min="1" max="36500" :disabled="disabled" class="bg-background w-24 rounded border p-1" />
             <Select
               v-bind="selectViewport.select"
               v-if="manyValues(filter.operator)" aria-label="多选筛选值" :disabled="disabled" class="min-w-52"
@@ -1237,7 +1246,7 @@ function copyDataset(index: number) {
         </label>
         <ReportDecorationEditor v-if="component.type === 'DECORATION' && component.decoration" :value="component.decoration" :disabled="disabled" @image-pending="(value) => emit('image-pending', value)" />
         <ReportProjectionEditor v-if="component.type !== 'DECORATION' && !quickChart" :design="design" :component="component" :dataset="design.datasets.find((item) => item.id === component.dataset)" :catalog="catalogFor(design.datasets.find((item) => item.id === component.dataset))" :disabled="disabled" />
-        <ReportCombinationEditor v-if="!quickChart && !datasetOnly" :design="design" :component="component" :disabled="disabled" />
+        <ReportCombinationEditor :catalog-for="c=>catalogFor(design.datasets.find(d=>d.id===c.dataset))" :can-preview="allowSavedDataPreview" @preview="emit('preview-step',component.dataset,false,component.id,$event)" v-if="!quickChart && !datasetOnly" :design="design" :component="component" :disabled="disabled" />
         <ReportFormatEditor v-if="!quickChart && !datasetOnly && component.type!=='DECORATION'" :design="design" :component="component" :catalog="catalogFor(design.datasets.find(item=>item.id===component.dataset))" :disabled="disabled" />
         <ReportInteractionEditor v-if="!quickChart && !datasetOnly && ['TABLE','LINE','BAR','PIE'].includes(component.type)" :design="design" :component="component" :catalog="catalogFor(design.datasets.find(item => item.id === component.dataset))" :disabled="disabled" />
         <ReportChartFilterEditor v-if="component.type !== 'DECORATION' && !quickChart" :design="design" :component="component" :catalog="catalogFor(design.datasets.find((item) => item.id === component.dataset))" :disabled="disabled" />

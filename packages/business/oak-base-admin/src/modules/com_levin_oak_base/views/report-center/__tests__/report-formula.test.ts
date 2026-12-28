@@ -45,3 +45,7 @@ it('高级统计拒绝越界分位与非数值权重',async()=>{
   for(const text of ['PERCENTILE(@,1.1)','WEIGHTED_AVG(@,[s])','MEDIAN(SUM(@))'])
     expect(()=>formulaInfo(parseFormula(text,fields),fields,'DECIMAL')).toThrow();
 });
+
+it('排除整个条件组，保留内部任一条件',()=>{
+  expect(logicText([{}, {groupPath:'N1/O2'}, {groupPath:'N1/O2'}],false)).toBe('1 且 排除((2 或 3))');
+});

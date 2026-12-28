@@ -147,3 +147,11 @@ ReportAnalysis 使用数据库窗口计算 MOVING_SUM 和 RUNNING_SHARE。Report
 ## 复杂报表配置补充
 
 report-recipes 生成分析字段、条件和组件，report-metrics 保存依赖并重算已有公式，report-tree 对已投影数据分层，report-sheet 负责跨行合计和区域取值。agent-report-create 仅对外部创建执行基础草稿、取回、租约和保存操作，未确认时不写入。agent-report-reconcile 用十进制复核同一结果中的派生指标，不向模型传递行数据。新属性要求同步升级服务端。旧版本不识别新属性时，先保留设计副本，再按旧版能力移除相应配置。
+
+## 自助查询实现
+
+ReportLogic 与 ReportQueryFilters 处理排除组 N 和过去完整自然日 COMPLETE。ReportCombinations 校验组合图、同源、列位置和操作白名单。ReportRuntimePage 返回受控步骤，字段裁剪后不返回受限步骤内容。原有定义缺省不带 steps，无需数据库迁移。前后端配套升级后再保存新定义，旧版本不能识别新增操作。
+
+report-event-template 生成可编辑条件统计。report-reuse 复制同对象指标及固定条件。report-business-editor 维护步骤。report-combinations 在预览、运行、普通导出时检查完整性并按依赖执行，report-business 只处理已授权输出，金额按十进制对齐，日期采用无时区日历。每步输入输出行数用于解释变化，不保留额外明细副本。运行时列按位置引用，修改列顺序需同步核对。报表定义中的组合属于展示处理，直接调用原始单组件查询接口得到组合前的数据。
+
+扩展时同时更新两端白名单、列校验、中文控件和报表回归。最小验证包括近期流失的两列独立计数、复购同刻排除、分母为零、来源重复及截断拒绝。共用状态补充 Schema 描述，状态名与默认 JSON 编码不变，使用字符串展示时包含中文。
