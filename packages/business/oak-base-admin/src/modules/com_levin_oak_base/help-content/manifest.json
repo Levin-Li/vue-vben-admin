@@ -3237,6 +3237,70 @@
       "source": "frontend/admin/packages/business/admin-framework/docs/page-display-settings-user-guide.md",
       "pages": [],
       "sha256": "deb729e646353dfabc4f24c536760d4185932b14f3d9405d7bf6ed273783db99"
+    },
+    {
+      "id": "guide-member-management-user",
+      "title": "成员管理 · 查询与核对",
+      "module": "用户&权限",
+      "audience": "用户",
+      "type": "使用指南",
+      "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/member-management-user.md",
+      "pages": [
+        {
+          "path": "/clob/V1/MemberManagement",
+          "view": "member-management"
+        }
+      ],
+      "resource": "MemberManagement",
+      "sha256": "05b700f495d2f935018dbcfcc715bd34e3efa5881fc39e783f75734516993688"
+    },
+    {
+      "id": "guide-member-management-dev",
+      "title": "成员管理 · 开发与测试",
+      "module": "用户&权限",
+      "audience": "开发者",
+      "type": "开发指南",
+      "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/member-management-dev.md",
+      "pages": [
+        {
+          "path": "/clob/V1/MemberManagement",
+          "view": "member-management"
+        }
+      ],
+      "resource": "MemberManagement",
+      "sha256": "d1bacd4aa396f13e9eac6e1fc67fdfd8dddc443be82c15ed3c70109f5e81c124"
+    },
+    {
+      "id": "guide-org-structure-user",
+      "title": "组织机构 · 查询与核对",
+      "module": "用户&权限",
+      "audience": "用户",
+      "type": "使用指南",
+      "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/org-structure-user.md",
+      "pages": [
+        {
+          "path": "/clob/V1/OrgStructure",
+          "view": "org-structure"
+        }
+      ],
+      "resource": "OrgStructure",
+      "sha256": "fbbcd981279c14c66e18692ed4b1d3455c42f9d35b06314af9405a8b12a2e60e"
+    },
+    {
+      "id": "guide-org-structure-dev",
+      "title": "组织机构 · 开发与测试",
+      "module": "用户&权限",
+      "audience": "开发者",
+      "type": "开发指南",
+      "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/org-structure-dev.md",
+      "pages": [
+        {
+          "path": "/clob/V1/OrgStructure",
+          "view": "org-structure"
+        }
+      ],
+      "resource": "OrgStructure",
+      "sha256": "6646d06dddb2462422dc84c271985fb94e81407fa43a73dcc1124b27141eb681"
     }
   ]
 }

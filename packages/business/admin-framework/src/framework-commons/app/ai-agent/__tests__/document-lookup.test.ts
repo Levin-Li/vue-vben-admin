@@ -1,0 +1,164 @@
+import { expect, it, vi } from 'vitest';
+import { createDocumentLookup } from '../document-lookup';
+import { configureAdminApplication } from '../../options';
+import { connection } from './native-fixture';
+import { runAgentTurn } from '../chat';
+
+function fixture() {
+  const section = {
+    title: '开闸操作',
+    start: 0,
+    end: 1210,
+    keywords: ['测流'],
+  };
+  const page = {
+    title: '水位',
+    path: '/gauge',
+    actions: ['刷新'],
+    names: ['水位'],
+    breadcrumb: '站点 → 水位',
+    help: [],
+  };
+  const pages = [page];
+  const doc = {
+    id: 'water',
+    title: '闸门使用指南',
+    audience: '用户',
+    module: '水文',
+    sha256: 'v1',
+    pages: [page],
+  };
+  const read = vi.fn(
+    async () => '水'.repeat(1200) + '位'.repeat(10) + '未请求章节',
+  );
+  const source = {
+    version: '1',
+    documents: [
+      doc,
+      { ...doc, id: 'hidden', pages: [{ path: '/other' }] },
+      { ...doc, id: 'tenant', resource: 'Tenant' },
+    ],
+    sections: { water: [section], hidden: [section], tenant: [section] },
+    read,
+  };
+  const modules = [
+    { name: 'station', title: '水文', agentDocuments: async () => source },
+  ];
+  const nav = {
+    path: '/gauge',
+    directory: () => pages,
+    menus: [{ name: '水位', path: '/gauge' }],
+    selectSidebar: vi.fn(),
+    open: vi.fn(),
+    captureSessionGuard: () => async () => {},
+  };
+  return {
+    nav,
+    modules,
+    doc,
+    read,
+    pages,
+    lookup: createDocumentLookup(
+      () => modules,
+      () => nav,
+    ),
+  };
+}
+const empty = { query: '', ref: '', offset: 0 };
+
+it('按词或页面检索，不预加载正文；仅本轮可见章节可续读', async () => {
+  const { lookup, read, pages, doc } = fixture();
+  expect((await lookup({ ...empty, query: '水位 测流' })).items).toHaveLength(
+    1,
+  );
+  const list = await lookup(empty);
+  expect(list.items).toHaveLength(1);
+  expect(read).not.toHaveBeenCalled();
+  const ref = list.items![0]!.ref;
+  expect(await lookup({ ...empty, ref })).toMatchObject({
+    content: '水'.repeat(1200),
+    next: 1200,
+  });
+  expect(await lookup({ ...empty, ref, offset: 1200 })).toMatchObject({
+    content: '位'.repeat(10),
+    next: null,
+  });
+  expect((await lookup({ ...empty, ref, offset: 1210 })).error).toBeTruthy();
+  expect((await fixture().lookup({ ...empty, ref })).error).toBeTruthy();
+  doc.sha256 = 'v2';
+  expect((await lookup({ ...empty, ref })).error).toBeTruthy();
+  doc.sha256 = 'v1';
+  pages.pop();
+  expect((await lookup({ ...empty, ref })).error).toBeTruthy();
+  expect(read).toHaveBeenCalledTimes(2);
+});
+
+it('读取期间撤权，正文不返回', async () => {
+  const { lookup, read, pages } = fixture();
+  const ref = (await lookup(empty)).items![0]!.ref;
+  read.mockImplementationOnce(async () => {
+    pages.pop();
+    return '机密';
+  });
+  expect(await lookup({ ...empty, ref })).toMatchObject({
+    error: expect.any(String),
+  });
+});
+
+it('网页通道只发送匹配摘要和选中片段，保留观察工具', async () => {
+  const { nav, modules, read } = fixture();
+  configureAdminApplication({ modules });
+  try {
+    const calls: any[] = connection(
+      [['lookup', { ...empty, query: '开闸' }]],
+      () => {
+        const output = JSON.parse(calls.at(-1).messages.at(-1).content);
+        return [['lookup', { ...empty, ref: output.items[0].ref }]];
+      },
+      '已阅读',
+    );
+    await runAgentTurn(
+      [{ role: 'User', content: '查一下闸门操作说明' }],
+      nav.path,
+      false,
+      'test',
+      vi.fn(),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { navigation: () => nav },
+    );
+    expect(calls[0].tools.map((t: any) => t.function.name)).toEqual(
+      expect.arrayContaining(['lookup', 'observe', 'act']),
+    );
+    expect(JSON.stringify(calls[1].messages)).not.toContain('水水水');
+    expect(read).toHaveBeenCalledWith('water');
+    expect(JSON.stringify(calls[2].messages)).toContain('水水水');
+    expect(JSON.stringify(calls[2].messages)).not.toContain('未请求章节');
+  } finally {
+    configureAdminApplication({});
+  }
+});
+
+it('只折叠重复正文，保留最新片段、其他章节、出错信息和配对编号', async () => {
+  const { compactObservations } = await import('../observation-history');
+  const entries = ['甲段', '乙段', '甲段', '错误'].map((content, index) => ({
+    type: 'function_call_result' as const,
+    name: 'lookup',
+    status: 'completed' as const,
+    callId: String(index),
+    output: JSON.stringify(
+      index === 3 ? { error: content } : { source: '文档', content },
+    ),
+  }));
+  const result = compactObservations(entries);
+  expect(result.map((i) => ('callId' in i ? i.callId : ''))).toEqual([
+    '0',
+    '1',
+    '2',
+    '3',
+  ]);
+  expect(result[0]).not.toEqual(entries[0]);
+  expect(result.slice(1)).toEqual(entries.slice(1));
+});

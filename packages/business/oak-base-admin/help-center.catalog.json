@@ -3015,5 +3015,65 @@
     "type": "使用手册",
     "source": "frontend/admin/packages/business/admin-framework/docs/page-display-settings-user-guide.md",
     "pages": []
+  },
+  {
+    "title": "成员管理 · 查询与核对",
+    "module": "用户&权限",
+    "resource": "MemberManagement",
+    "pages": [
+      {
+        "path": "/clob/V1/MemberManagement",
+        "view": "member-management"
+      }
+    ],
+    "id": "guide-member-management-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/member-management-user.md"
+  },
+  {
+    "title": "成员管理 · 开发与测试",
+    "module": "用户&权限",
+    "resource": "MemberManagement",
+    "pages": [
+      {
+        "path": "/clob/V1/MemberManagement",
+        "view": "member-management"
+      }
+    ],
+    "id": "guide-member-management-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/member-management-dev.md"
+  },
+  {
+    "title": "组织机构 · 查询与核对",
+    "module": "用户&权限",
+    "resource": "OrgStructure",
+    "pages": [
+      {
+        "path": "/clob/V1/OrgStructure",
+        "view": "org-structure"
+      }
+    ],
+    "id": "guide-org-structure-user",
+    "audience": "用户",
+    "type": "使用指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/org-structure-user.md"
+  },
+  {
+    "title": "组织机构 · 开发与测试",
+    "module": "用户&权限",
+    "resource": "OrgStructure",
+    "pages": [
+      {
+        "path": "/clob/V1/OrgStructure",
+        "view": "org-structure"
+      }
+    ],
+    "id": "guide-org-structure-dev",
+    "audience": "开发者",
+    "type": "开发指南",
+    "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/org-structure-dev.md"
   }
 ]

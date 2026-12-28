@@ -57,6 +57,13 @@ export function createOakBaseAdminModuleWithContract(
   return {
     apiModuleBase: OAK_BASE_API_MODULE,
     backendRouteMappings: oakBaseAdminBackendRouteMappings,
+    agentDocuments: async () => {
+      const [{ default: sections }, help] = await Promise.all([
+        import('./help-content/sections.json'),
+        import('./help-center'),
+      ]);
+      return { sections, documents: help.helpDocuments, version: help.helpCenterVersion, read: help.readHelpDocument };
+    },
     agentHelp: helpManifest.documents.map(({ title, pages }) => ({
       title,
       pages,

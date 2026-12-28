@@ -171,3 +171,14 @@ it('AI 助手能够检索页面展示设置用户手册并获取稳定文档ID',
     expect(createOakBaseAdminModule().agentHelp).toContainEqual({ title: '页面展示设置用户手册', pages: [] });
   } finally { access.setAccessToken(null); }
 });
+
+it('网页统一入口复用真实文档中心清单与章节，不在搜索时获取正文', async () => {
+  const module = createOakBaseAdminModule();
+  const fetchSpy = vi.spyOn(globalThis, 'fetch');
+  try {
+    const catalog = await module.agentDocuments!();
+    expect(catalog.documents).toHaveLength(helpDocuments.length);
+    expect(catalog.sections['guide-report-definition-user']?.some(s=>s.title==='核对结果与排错')).toBe(true);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  } finally {fetchSpy.mockRestore()}
+});

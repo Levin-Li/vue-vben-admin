@@ -1,3 +1,5 @@
+import { indexSections } from './help-sections.mjs';
+export { indexSections };
 import { createHash } from 'node:crypto';
 import {
   existsSync,
@@ -158,6 +160,7 @@ export function generateHelpCenter({ checkOnly = false } = {}) {
   const version = JSON.parse(
     readFileSync(resolve(packageRoot, 'package.json'), 'utf8'),
   ).version;
+  const sections = Object.create(null);
   const manifest = catalog.map((doc) => {
     const source = resolveSource(doc.source);
     const markdown = rewriteLinks(
@@ -165,6 +168,7 @@ export function generateHelpCenter({ checkOnly = false } = {}) {
       source,
       sourceIds,
     );
+    sections[doc.id] = indexSections(markdown);
     writeExpected(resolve(outputDir, `${doc.id}.md`), markdown, checkOnly);
     return {
       id: doc.id,
@@ -183,7 +187,9 @@ export function generateHelpCenter({ checkOnly = false } = {}) {
     `${JSON.stringify({ version, documents: manifest }, null, 2)}\n`,
     checkOnly,
   );
+  writeExpected(resolve(outputDir, 'sections.json'), JSON.stringify(sections) + '\n', checkOnly);
   const expectedFiles = new Set([
+    'sections.json',
     'manifest.json',
     ...catalog.map((doc) => `${doc.id}.md`),
   ]);
