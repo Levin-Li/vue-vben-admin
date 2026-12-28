@@ -13,6 +13,8 @@ export interface PageOperation {
   options?: string[];
   display?: string;
   format?: string;
+  maxLength?: number;
+  structured?: boolean;
   run: (value?: string, check?: () => void) => unknown;
 }
 export interface OperationSurface {
@@ -22,6 +24,8 @@ export interface OperationSurface {
   revision: string;
   dialog?: boolean;
   controls?: boolean;
+  /** 当前授权页面允许分享的操作反馈，与临时控件引用分开。 */
+  feedback?: string;
   summary?: string;
   actions: PageOperation[];
 }
@@ -76,6 +80,7 @@ export function activePageOperationPurpose(path: string) {
 }
 
 interface OperationObservation {
+  feedback?: string;
   title: string;
   purpose?: 'page-display-settings';
   surface?: string;
@@ -194,6 +199,8 @@ export function operationSession(
           found.element !== action.element ||
           JSON.stringify(found.options) !== JSON.stringify(action.options) ||
           found.format !== action.format ||
+          found.maxLength !== action.maxLength ||
+          found.structured !== action.structured ||
           found.display !== action.display
         )
           throw changed();
@@ -239,6 +246,8 @@ export function operationSession(
         options: action.options,
         display: action.display,
         format: action.format,
+        maxLength: action.maxLength,
+        structured: action.structured,
         label: label.slice(0, 100),
         target: target?.slice(0, 140),
         confirmation: !readOnly || !!reason,
@@ -248,6 +257,7 @@ export function operationSession(
       title: view.title,
       ...(view.purpose ? { purpose: view.purpose } : {}),
       surface: view.dialog ? '弹窗' : '当前页面',
+      ...(view.feedback ? {feedback:view.feedback.length<=2400?view.feedback:'结果过长，未完整展示，需缩小范围后复查'}:{}),
       summary:
         view.summary && view.summary.length > 3200
           ? view.summary.slice(0, 3000) + '…（截断，不能据此核对末尾数据）'

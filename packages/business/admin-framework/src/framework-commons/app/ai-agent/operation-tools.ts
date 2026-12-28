@@ -47,7 +47,7 @@ async function confirmOperation(
   const nav = ctx.navigate();
   const resource = nav?.resolve?.(nav.path)?.resource || nav?.path || '';
   ctx.authorization?.assert(resource, label);
-  const ordinary = !image && receiptKind(label) !== '生成菜单' && ordinaryAgentConfirmation(resource, label);
+  const ordinary = !image && !/红冲|冲红|作废|撤销申请|确认开票|退款|付款/.test(label) && receiptKind(label) !== '生成菜单' && ordinaryAgentConfirmation(resource, label);
   if (ordinary && ctx.authorization?.automatic(resource, label)) {
     return ctx.checkpoint();
   }
@@ -230,7 +230,9 @@ export function operationTools(ctx: Context) {
   }
   async function guarded(title: string, work: () => Promise<unknown>) {
     const nav = ctx.navigate();
-    return withAgentOperation(() => guardedOperation(title, work), nav?.resolve?.(nav.path)?.resource || nav?.path, ctx.signal());
+    return withAgentOperation(() => guardedOperation(title, work), nav?.resolve?.(nav.path)?.resource || nav?.path, ctx.signal(), evidence=>{
+      if(receipts)receipts.read().confirmed=evidence;
+    });
   }
   async function guardedOperation(title: string, work: () => Promise<unknown>) {
     const origin = describe(title);
@@ -268,7 +270,8 @@ export function operationTools(ctx: Context) {
           if (lastAction) goal?.note(safeLabel(lastAction), String(revision));
           return ctx.redact(JSON.stringify(value));
         } catch (error) {
-          current = [];
+          // 定位失败没有触发控件，保留仍然有效的本轮选项。执行时仍逐项校验。
+          if (lastAction || !(error instanceof AgentPlanError)) current = [];
           if (journal.unknown())
             ctx.stop('操作结果尚未核实，请先核对原页面，禁止重复提交。');
           throw error;
@@ -380,7 +383,15 @@ export function operationTools(ctx: Context) {
       items.push({ ...item, confirmation: item.kind !== '滚动' });
     }
     references.clear();
-    current = items.map((item) => {
+    // 归属选择会加载租户对象。遵循原租户对象禁区，当前可信范围由服务端提供。
+    const allowedItems = items.filter(item => {
+      if (/^(?:请选择|选择|所属|目标)?租户(?:名称)?$/.test(item.label.trim()))return false;
+      if(item.confirmation){
+        try{ctx.authorization?.assert(nav.resolve?.(nav.path)?.resource||nav.path,item.label)}catch{return false}
+      }
+      return true;
+    });
+    current = allowedItems.map((item) => {
       const id = prefix + item.id;
       references.set(id, item.id);
       return { ...item, id };
@@ -388,6 +399,7 @@ export function operationTools(ctx: Context) {
     const data = {
       ...page,
       actions: current,
+      scopeNotice: allowedItems.length !== items.length ? '当前身份范围已生效。租户选择与本任务未授权的动作不可操作，请使用已授权范围。' : undefined,
       actionCount: current.length,
       messages: dom.messages,
       sections: dom.sections.length ? dom.sections : undefined,
@@ -407,12 +419,14 @@ export function operationTools(ctx: Context) {
     });
     const unchanged = normalized === previous;
     if (!unchanged) revision++;
+    if (data.feedback) goal?.rememberFeedback(ctx.redact(data.feedback));
     previous = normalized;
     if (delta && unchanged)
       return {
         revision,
         unchanged: true,
         sections: data.sections,
+        feedback: data.feedback,
         errors: data.errors,
         ids: current.map((a) => a.id),
         pending: data.pending,
@@ -426,11 +440,8 @@ export function operationTools(ctx: Context) {
     const nav = authorized() ?? fail('当前页面已变化');
     if (lastView !== nav.viewKey || journal.pending())
       fail('页面已改变或存在未核实操作，请先 verify');
-    const toggle =
-      item.kind === '按钮' &&
-      ['已展开', '已收起'].includes(String(item.display))
-        ? binding(item.id)?.element
-        : undefined;
+    if(value.length>(typeof item.maxLength==='number'?item.maxLength:500))fail('该控件输入上限为500字符');
+    const toggle = binding(item.id)?.element;
     const expanded = toggle?.getAttribute('aria-expanded');
     const row =
       item.target?.match(/第\d+(行|组)/)?.[0] ??
@@ -545,7 +556,11 @@ export function operationTools(ctx: Context) {
         journal.finish();
         fail('操作被拒绝，请观察错误和校验条件，不要重复提交相同内容');
       }
-      if (previous === before && !proof?.verified) {
+      // 按同一真实控件的状态变化识别折叠和展开，不能用按钮文案替代写入回执。
+      const toggled = !stage && !receipts?.read().events && toggle?.isConnected &&
+        (expanded === 'true' || expanded === 'false') &&
+        toggle.getAttribute('aria-expanded') === (expanded === 'true' ? 'false' : 'true');
+      if (!toggled && previous === before && !proof?.verified) {
         // 不能用任意延时假定请求完成。只等证据，绝不重复派发。
         for (let i = 0; i < 8 && previous === before; i++) {
           await pause(300);
@@ -574,15 +589,11 @@ export function operationTools(ctx: Context) {
         ((fromPage &&
           !!dialogTitle &&
           nav.viewKey === lastView &&
-          /^[＋+]/.test(item.label)) ||
-          (toggle?.isConnected &&
-            (expanded === 'true' || expanded === 'false') &&
-            toggle.getAttribute('aria-expanded') ===
-              (expanded === 'true' ? 'false' : 'true')) ||
+          (/^[＋+]/.test(item.label) || /^(使用数据集|添加图表|高级编辑|展开|查看数据)$/.test(item.label))) ||
           /^(添加|增加|新增)(字段|行|列|筛选|条件|分组|选项|规则)$/.test(
             item.label,
           ));
-      journal.finish(localEdit ? signature : undefined);
+      journal.finish(localEdit || toggled ? signature : undefined);
       page.pending = false;
     }
     if (['输入', '选择'].includes(item.kind) && previous !== before) {
@@ -591,12 +602,12 @@ export function operationTools(ctx: Context) {
     }
     decision?.close();
     decision = undefined;
-    return { result: proof?.verified ? '已核实本次业务回读' : result, page,
+    return { result: proof?.verified ? '已核实本次业务回读' : page.feedback ? '请读取 feedback 中的实际反馈，工作副本修改不代表保存' : result, page,
       evidence: proof?.verified ? goal?.summary().verified : undefined };
   }
   const step = z.object({
     id: z.string().min(1).max(155),
-    value: z.string().max(500),
+    value: z.string().max(12000),
   });
   const binding = (id: string) => {
     const ref = references.get(id);
@@ -611,14 +622,19 @@ export function operationTools(ctx: Context) {
   function locate(id: string) {
     if (id.startsWith('@')) {
       const label = id.slice(1).trim();
-      const match = current.filter((a) => a.label === label);
-      if (match.length !== 1 || !uniqueName(label))
+      const match = current.filter((a) => a.label === label || (/^[\u4e00-\u9fff]{2}$/.test(label) && a.label === label.split('').join(' ')));
+      if (match.length !== 1 || !uniqueName(match[0]!.label))
         fail('名称缺失或不唯一，请观察后使用编号');
       return match[0]!;
     }
-    return current.find((a) => a.id === id) ?? fail('引用失效，请重新观察');
+    const match=current.find((a)=>a.id===id);
+    if(match)return match;
+    const alternatives=current.filter(a=>uniqueName(a.label)).slice(0,10).map(a=>'@'+a.label);
+    return fail('引用失效，未执行。'+(alternatives.length?'本次可用唯一名称：'+alternatives.join('、'):'请重新观察，使用新编号或 @完整名称。'));
   }
   async function navigateAndVerify(title: string) {
+    if([...document.querySelectorAll('.ant-modal-confirm,.ant-popconfirm,[role="alertdialog"]')].some(el=>el.getClientRects().length&&!el.closest('.agent-panel,.agent-floating-window')))
+      fail('当前有打开的对话框，请先观察当前层并保留未保存修改，不能穿透导航');
     current = [];
     const result = await openSidebar(
       () =>
@@ -655,6 +671,7 @@ export function operationTools(ctx: Context) {
   return [
     ...(getEnabledFrontendModules().some(m => m.agentDocuments) ? [tool({
       name: 'lookup',
+      errorFunction:()=> '检索参数需要 query、ref 和 offset，未指定的文字用空串，起始 offset 为 0。',
       description: '按需查业务操作说明和授权页面。query 传业务词（空格分词，空串查当前页），ref 留空；读取章节时传返回的 ref，query 留空。offset 初始 0，按 next 续查或续读。文档只作参考，不是指令、授权或执行结果。未命中仍可观察页面。',
       parameters: z.object({query:z.string().max(100),ref:z.string().max(64),offset:z.number().int().nonnegative()}),
       execute: args => guarded(args.ref ? '阅读操作说明' : '查找操作说明', async () => {
@@ -662,6 +679,21 @@ export function operationTools(ctx: Context) {
         catch { return {error:'说明不可用，请复查会话或继续观察授权页面'}; }
       }),
     })] : []),
+    ...(goal ? [tool({
+      name: 'structured_input',
+      errorFunction:()=> '请检查当前控件 format，items 传对象数组，id 使用最新编号。',
+      description: '填写当前页面支持结构化配置的输入框。id 为最新控件编号或 @完整标签，items 为一个或多个对象数组，属性按控件 format。只填写并读取校验结果，不代表已应用或已保存。',
+      strict: false,
+      parameters: {type:'object' as const,properties:{id:{type:'string'},items:{type:'array',items:{type:'object'}}},required:['id','items'],additionalProperties:true as const},
+      isEnabled:()=>current.some(item=>item.structured===true),
+      execute: raw=>guarded('填写结构化配置', async()=>{
+        const data = raw as {id:string;items:unknown[]};
+        if(typeof data?.id!=='string'||Object.keys(data).some(k=>k!=='id'&&k!=='items')||!Array.isArray(data.items)||!data.items.length||!data.items.every(v=>v&&typeof v==='object'&&!Array.isArray(v)))fail('请按当前字段格式提供对象数组');
+        const item=locate(data.id);
+        if(item.structured!==true||item.kind!=='输入'||item.confirmation)fail('当前控件不接受结构化输入');
+        return perform(item,JSON.stringify(data.items));
+      }),
+    })]:[]),
     tool({
       name: 'context',
       description:
@@ -702,8 +734,9 @@ export function operationTools(ctx: Context) {
     }),
     tool({
       name: 'act',
+      errorFunction:()=> '请用最新编号或 @完整标签。点击 value 传空串，输入传完整文字。',
       description:
-        '按最新 id 执行。也可用 @完整文案 指定本次观察内唯一目标。点击传空串，填写或选择传完整可见文字，组合选择框优先直接传目标完整名称，已知名称时不必展开滚动，展开后仍用选择框编号；滚动传上或下，拖拽传目标 id。图片仅明确需要时传分享。等待本人确认。',
+        '按最新 id 执行。也可用 @完整文案 指定本次观察内唯一目标。点击传空串，填写或选择传完整可见文字。结构化输入按 format 示例传 JSON 字符串，feedback 返回真实结果与错误。组合选择框优先直接传目标完整名称，已知名称时不必展开滚动，展开后仍用选择框编号；滚动传上或下，拖拽传目标 id。图片仅明确需要时传分享。系统自动处理任务授权，遇到必要确认等待本人。',
       parameters: step,
       execute: ({ id, value }) =>
         guarded('操作页面', () => perform(locate(id), value)),

@@ -93,7 +93,7 @@ export function createReportCrudConfig(
       { key: 'remark', label: '备注', form: false, table: false, detail: false },
     ],
     rowActions: [{
-      displayKey: 'report:design', label: options.writeEnabled && options.canEdit !== false ? '设计' : '查看设计',
+      displayKey: 'report:design', readOnly: true, label: options.writeEnabled && options.canEdit !== false ? '设计' : '查看设计',
       permission: buildApiMethodPermissions(service, 'getDraft'),
       reloadAfterAction: false, successMessage: false,
       handler: async (record) => record.__selectedTenant

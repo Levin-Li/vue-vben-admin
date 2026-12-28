@@ -49,6 +49,8 @@ export interface AgentTurnResult {
   reject?: () => void;
 }
 export interface BrowserModel {
+  /** 工具调用采用一次性原生响应，避免长参数的逐分片包装开销。 */
+  compactToolReplies?: boolean;
   client: OpenAI;
   model: string;
   settings?: Record<string, unknown>;

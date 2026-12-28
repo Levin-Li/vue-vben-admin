@@ -112,6 +112,7 @@ export const oakBrowserAgentTransport: AgentModelTransport = {
     return {
       client,
       model,
+      compactToolReplies: config.vendor === 'deepseek',
       // 仅显示已排除跨分片凭据前缀的文本，SDK 的工具参数也不能带回凭据。
       redact: (value, complete = true) => {
         let safe = value.replaceAll(config.apiKey, '[凭证已隐藏]');

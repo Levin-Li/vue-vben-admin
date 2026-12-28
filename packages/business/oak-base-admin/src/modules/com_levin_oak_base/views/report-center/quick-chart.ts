@@ -1,0 +1,426 @@
+import { validReportLiteral } from './report-literal';
+import type {
+  ReportSourceCatalog,
+  ReportPageDesign,
+  ReportDatasetFilter,
+  ReportDatasetField,
+  ReportHaving,
+  ReportSource,
+} from '../../api/report-definition-management-service';
+import {
+  addComponent,
+  addDataset,
+  validateReportDesign,
+} from './report-design';
+import { appendLayoutItem } from './report-layout';
+import { syncScopeConditions } from './report-scope-conditions';
+import { tenantReportSource } from '../../report-agent-boundary';
+
+function check(value: unknown, message: string): asserts value {
+  if (!value) throw Error(message);
+}
+const allowed = (s: ReportSource) =>
+  s.id !== 'tenants' && !tenantReportSource(s);
+const sensitive =
+  /密码|口令|密钥|令牌|验证码|手机|电话|邮箱|证件|身份证|银行卡|密码|地址|账号|银行|token|passwd|password|secret|credential|hash|email|phone/i;
+export function publicField(field: { id: string; title: string }) {
+  return !sensitive.test(field.id + field.title);
+}
+function find<T extends { id: string; title: string }>(
+  items: T[],
+  key: unknown,
+) {
+  check(typeof key === 'string' && key, '请填写来源或字段');
+  const exact = items.find((s) => s.id === key);
+  if (exact) return exact;
+  const hits = items.filter((s) => s.title === key);
+  check(
+    hits.length === 1,
+    '名称不存在或不唯一，请查目录使用精确标识：' + key.slice(0, 55),
+  );
+  return hits[0]!;
+}
+export function describeSources(catalog: ReportSourceCatalog, query: string) {
+  const terms = query
+    .trim()
+    .split(/[,，、\s]+/)
+    .filter(Boolean);
+  if (!terms.length) terms.push('');
+  const search = terms[0]!.toLowerCase();
+  const hits = catalog.sources.filter(
+    (s) => allowed(s) && (s.title + s.id).toLowerCase().includes(search),
+  );
+  if (!hits.length && search.length >= 3) {
+    const parts = Array.from({ length: search.length - 1 }, (_, i) =>
+      search.slice(i, i + 2),
+    );
+    const near = catalog.sources
+      .filter(allowed)
+      .map((s) => ({ s, n: parts.filter((q) => s.title.includes(q)).length }))
+      .filter((r) => r.n > 0)
+      .sort((a, b) => b.n - a.n)
+      .slice(0, 6);
+    if (near.length)
+      return (
+        '仅名称相似，请自行选择并按标识检索：' +
+        near.map(({ s }) => s.title + '=' + s.id).join('，')
+      );
+  }
+  const exact = hits.find((s) => s.id === terms[0] || s.title === terms[0]);
+  if (!exact && hits.length !== 1)
+    return hits.length
+      ? '匹配来源（可输入标识查看字段） ' +
+          hits
+            .slice(0, 15)
+            .map((s) => s.title + '=' + s.id)
+            .join('，') +
+          (hits.length > 15 ? '，请缩小检索范围' : '')
+      : '未找到可用来源，请换短词';
+  const s = exact ?? hits[0]!;
+  const wanted = terms.slice(1);
+  const all = s.fields
+    .filter((f) => !sensitive.test(f.id + f.title))
+    .sort((a, b) => Number(b.id === 'id') - Number(a.id === 'id'));
+  const matches = all.filter((f) =>
+    wanted.some((q) =>
+      (f.title + f.id).toLowerCase().includes(q.toLowerCase()),
+    ),
+  );
+  const fields = matches.length ? matches : all;
+  const links = catalog.relations.filter(
+    (r) =>
+      r.leftSource === s.id &&
+      catalog.sources.some((t) => t.id === r.rightSource && allowed(t)),
+  );
+  return [
+    s.title + '=' + s.id,
+    '关联 join：' +
+      links
+        .slice(0, 16)
+        .map(
+          (r) =>
+            r.id +
+            '→' +
+            r.rightSource +
+            '(' +
+            r.leftField +
+            (r.multipliesLeft ? '，多条' : '') +
+            ')',
+        )
+        .join('，'),
+    '字段（标识=名称:类型[枚举]）：' +
+      fields
+        .slice(0, 45)
+        .map(
+          (f) =>
+            f.id +
+            '=' +
+            f.title +
+            ':' +
+            f.type +
+            (f.choices?.length
+              ? '[' +
+                f.choices
+                  .slice(0, 12)
+                  .map((v) => v.label + '=' + v.value)
+                  .join(',') +
+                ']'
+              : ''),
+        )
+        .join('，'),
+    fields.length > 45 ? '更多字段请用“来源标识 字段词”检索' : '',
+  ].join('\n');
+}
+
+export const format =
+  '快捷制图 JSON，可一次输入一张或数组多张。完整自然日用 dateRange:[时间字段,首日,末日]，两端均含；不要同时在 where 重复时间。{ "title":"标题","source":"来源标识","join":["关系标识"],"group":"分组字段","metric":["SUM","金额字段"],"dateRange":["时间字段","YYYY-MM-DD","YYYY-MM-DD"],"where":["AND",["字段","EQ","值"],["OR",["字段","GE","10"],["字段","LT","5"]]],"having":["COUNT","主键字段","GE","2"] }。join、dateRange、where、having 均可省略。关联字段写 来源标识.字段。where 可多层嵌套 AND/OR，比较 EQ NE GE GT LE LT。时间用 YYYY-MM-DD 或 ISO 本地时间。metric 可 COUNT UNIQUE SUM AVG MIN MAX。type 可 BAR LINE PIE TABLE，默认 BAR。';
+type Spec = Record<string, unknown>;
+function tuple(v: unknown, n: number): unknown[] {
+  check(Array.isArray(v) && v.length === n, '条件或指标数组长度错误');
+  return v;
+}
+function scalar(v: unknown) {
+  check(
+    typeof v === 'string' || (typeof v === 'number' && Number.isSafeInteger(v)),
+    '数值小数请用字符串，字段值不可为空',
+  );
+  return String(v);
+}
+function compare(v: unknown) {
+  check(
+    typeof v === 'string' && ['EQ', 'NE', 'GE', 'GT', 'LE', 'LT'].includes(v),
+    '比较方式无效',
+  );
+  return v as ReportHaving['operator'];
+}
+export function buildCharts(
+  original: ReportPageDesign,
+  catalog: ReportSourceCatalog,
+  raw: string,
+) {
+  check(raw.length <= 12000, '输入过长，请分批添加');
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw Error('请填写有效 JSON。' + format);
+  }
+  const entries = Array.isArray(parsed) ? parsed : [parsed];
+  check(entries.length && entries.length <= 12, '每批支持 1 至 12 张图');
+  const design: ReportPageDesign = JSON.parse(JSON.stringify(original));
+  const sources = catalog.sources.filter(allowed);
+  for (const x of entries) {
+    check(x && typeof x === 'object' && !Array.isArray(x), '需要图表对象');
+    const spec = x as Spec;
+    for (const k of Object.keys(spec))
+      check(
+        [
+          'title',
+          'source',
+          'join',
+          'group',
+          'metric',
+          'dateRange',
+          'where',
+          'having',
+          'type',
+        ].includes(k),
+        '不支持的属性：' + k.slice(0, 36),
+      );
+    const {
+      title,
+      source,
+      join = [],
+      group,
+      metric,
+      dateRange,
+      where,
+      having,
+      type = 'BAR',
+    } = spec;
+    check(
+      typeof title === 'string' && title.trim() && title.length <= 100,
+      '请输入图表标题',
+    );
+    check(
+      !design.components.some((c) => c.title === title),
+      '同名图表已存在。请用原编辑器修改或撤销后重试',
+    );
+    check(
+      type === 'BAR' || type === 'LINE' || type === 'PIE' || type === 'TABLE',
+      '图表类型无效',
+    );
+    const root = find(sources, source);
+    const dataset = addDataset(design, root.id);
+    dataset.title = title;
+    const scope = [root];
+    check(Array.isArray(join) && join.length <= 8, '关联必须是关系标识数组');
+    for (const id of join) {
+      const rel = catalog.relations.find(
+        (r) => r.id === id && scope.some((s) => s.id === r.leftSource),
+      );
+      check(
+        rel && !scope.some((s) => s.id === rel.rightSource),
+        '关联无效或顺序错误，请查目录',
+      );
+      scope.push(find(sources, rel.rightSource));
+      dataset.relations.push(rel.id);
+    }
+    function field(raw: unknown) {
+      check(typeof raw === 'string', '字段必须是文字');
+      const dot = raw.lastIndexOf('.');
+      const origin = dot < 0 ? root : find(scope, raw.slice(0, dot));
+      const meta = find(origin.fields, raw.slice(dot + 1));
+      check(!sensitive.test(meta.title + meta.id), '请勿使用敏感字段');
+      return { ref: { source: origin.id, name: meta.id }, meta };
+    }
+    function measure(op: unknown, key: unknown) {
+      check(
+        typeof op === 'string' &&
+          ['SUM', 'AVG', 'MIN', 'MAX', 'COUNT', 'UNIQUE'].includes(op),
+        '统计方式无效',
+      );
+      const { ref } = field(key);
+      const prior = dataset.fields.find(
+        (f) =>
+          f.aggregation === op &&
+          f.source === ref.source &&
+          f.name === ref.name,
+      );
+      if (prior) return prior.fieldId!;
+      const fieldId = 'field' + (dataset.fields.length + 1);
+      dataset.fields.push({
+        ...ref,
+        fieldId,
+        aggregation: op as ReportDatasetField['aggregation'],
+      });
+      return fieldId;
+    }
+    const dimension = field(group);
+    dataset.fields.push({
+      ...dimension.ref,
+      fieldId: 'field1',
+      aggregation: 'NONE',
+    });
+    const [op, key] = tuple(metric, 2);
+    const metricId = measure(op, key);
+    let serial = 0;
+    function addFilter(item: unknown, path: string[] = [], top = false) {
+      check(
+        Array.isArray(item) && path.length <= 6 && dataset.filters.length < 64,
+        '请检查条件分组，最多六层、64 项',
+      );
+      if (item[0] === 'AND' || item[0] === 'OR') {
+        check(item.length > 1, '条件组不能为空');
+        if (top) dataset.filterMatch = item[0] === 'OR' ? 'ANY' : 'ALL';
+        const child = top
+          ? path
+          : [...path, (item[0] === 'OR' ? 'O' : 'A') + ++serial];
+        for (const part of item.slice(1)) addFilter(part, child);
+        return;
+      }
+      const [name, operator, val] = tuple(item, 3);
+      const { ref, meta } = field(name);
+      let literal = scalar(val);
+      let comparison = compare(operator);
+      if (meta.type === 'DATETIME')
+        literal = literal.replace(/^(\d{4}-\d{2}-\d{2}) /, '$1T');
+      if (meta.type === 'DATETIME' && /^\d{4}-\d{2}-\d{2}$/.test(literal)) {
+        check(validReportLiteral(literal, 'DATE'), '日期格式无效');
+        if (comparison === 'LE' || comparison === 'GT') {
+          const tomorrow = new Date(literal + 'T00:00:00Z');
+          tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+          check(tomorrow.getUTCFullYear() <= 9999, '超出日期范围');
+          literal = tomorrow.toISOString().slice(0, 10);
+          comparison = comparison === 'LE' ? 'LT' : 'GE';
+        }
+        literal += 'T00:00:00';
+      }
+      if (meta.choices?.length)
+        literal =
+          meta.choices.find((c) => c.label === literal || c.value === literal)
+            ?.value ?? literal;
+      if (meta.type === 'DATETIME' || meta.type === 'DATE')
+        check(
+          validReportLiteral(literal, meta.type),
+          '日期时间无效：请用 YYYY-MM-DD 或 YYYY-MM-DDTHH:mm:ss',
+        );
+      if (meta.choices?.length)
+        check(
+          meta.choices.some((c) => c.value === literal),
+          '选项无效，请检索字段并选择枚举值：' + meta.title,
+        );
+      const filter: ReportDatasetFilter = {
+        ...ref,
+        operator: comparison,
+        literal,
+      };
+      if (path.length) filter.groupPath = path.join('/');
+      dataset.filters.push(filter);
+    }
+    if (dateRange !== undefined) {
+      const [time, first, last] = tuple(dateRange, 3);
+      check(
+        ['DATE', 'DATETIME'].includes(field(time).meta.type) &&
+          validReportLiteral(first, 'DATE') &&
+          validReportLiteral(last, 'DATE') &&
+          first <= last,
+        '日期区间需要日期字段、首日和末日，格式为 YYYY-MM-DD',
+      );
+      addFilter(['AND', [time, 'GE', first], [time, 'LE', last]], [], true);
+      if (where !== undefined) addFilter(where, [], false);
+    } else if (where !== undefined) addFilter(where, [], true);
+    if (having !== undefined) {
+      const [fn, f, operator, v] = tuple(having, 4);
+      dataset.having = [
+        {
+          fieldId: measure(fn, f),
+          operator: compare(operator),
+          literal: scalar(v),
+        },
+      ];
+    }
+    syncScopeConditions(dataset, catalog);
+    const chart = addComponent(design, dataset.id);
+    chart.title = title;
+    chart.type = type;
+    chart.selectedFields = ['field1', metricId];
+    if (design.layoutRows?.length)
+      check(
+        appendLayoutItem(design, { type: 'CHART', componentId: chart.id }),
+        '当前布局无法容纳新图',
+      );
+  }
+  const issues = validateReportDesign(design, catalog);
+  check(!issues.length, issues[0] ?? '配置无效');
+  return design;
+}
+
+export function previewSummary(
+  data: {
+    rows: unknown[][];
+    hasMore?: boolean;
+    stats?: { total?: number; pageIndex?: number };
+  },
+  labels: string[],
+) {
+  check(
+    labels.length >= 2 &&
+      data.rows.every((row) => row.length === labels.length),
+    '列与结果不符',
+  );
+  const partial =
+    data.hasMore ||
+    (data.stats?.total ?? 0) > data.rows.length ||
+    (data.stats?.pageIndex ?? 1) !== 1 ||
+    data.rows.length > 12;
+  const rows = data.rows.slice(0, 12).map((row) =>
+    row.map((value) => {
+      if (
+        (typeof value === 'number' && Number.isFinite(value)) ||
+        value == null
+      )
+        return value;
+      check(
+        typeof value === 'string' &&
+          value.length <= 80 &&
+          !sensitive.test(value) &&
+          !/@|\d{9}|https?:|<|sk-/i.test(value),
+        '内容不适合分享，请在原页面查看',
+      );
+      return value;
+    }),
+  );
+  return [
+    partial
+      ? '部分结果，不可全量核对'
+      : rows.length
+        ? '完整查询结果，口径待核对'
+        : '空结果，未核实',
+    labels.join(' / '),
+    JSON.stringify(rows),
+  ].join(' ');
+}
+
+export function timeBounds(design: ReportPageDesign) {
+  const entries = new Set<string>();
+  for (const dataset of design.datasets) {
+    for (const f of dataset.filters) {
+      if (!f.literal || !/^\d{4}-\d{2}-\d{2}(?:T[\d:.]+)?$/.test(f.literal))
+        continue;
+      const midnight =
+        f.operator === 'LE' && /T00:00(?::00(?:\.0+)?)?$/.test(f.literal);
+      entries.add(
+        f.name +
+          ' ' +
+          f.operator +
+          ' ' +
+          f.literal +
+          (midnight
+            ? '（含此日零点，跨日时请核对是否应使用 LT 或 dateRange）'
+            : ''),
+      );
+    }
+  }
+  return [...entries].slice(0, 8).join('，');
+}

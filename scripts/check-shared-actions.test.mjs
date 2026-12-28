@@ -95,3 +95,11 @@ test('追加型选择器使用原事件，保留确认，不作为普通输入',
     source.replace('<Select ', '<Select v-business-action:choice '),
   );
 });
+
+test('分组页签和展开开关可重复操作，具有调用副作用的按钮继续确认', () => {
+  const source =
+    '<template><button :aria-pressed="chosen[row.id]===item.value" @click="chosen[row.id] = item.value">分区</button><button :aria-expanded="expanded" @click="open = !expanded">展开</button><button :aria-pressed="enabled" @click="submit(row)">提交</button></template>';
+  const compiled = connectButtons(source, 'ordinary.vue');
+  assert.equal(compiled.match(/v-business-action:local/g)?.length, 2);
+  assert.equal(compiled.match(/v-business-action:button/g)?.length, 1);
+});

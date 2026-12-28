@@ -365,3 +365,41 @@ it('模型能自由调整和清空自己的计划，计划不会自己点击、�
   expect(result.message.content).toContain('尚未核实');
   expect(taskJournal().pending()).toBe(false);
 });
+
+it('创建后以同次请求标识和同版本回读关联，不依赖模型在本轮填写名称', () => {
+  const goal = executionGoal('保存当前修改', vi.fn());
+  const receipt = observeReceipts(() => nav);
+  try {
+    event(record);
+    expect(goal.evaluate('保存设计', receipt.read(), {}).verified).toBe(false);
+    receipt.read().confirmed = { id: '7', version: 2 };
+    expect(goal.evaluate('保存设计', receipt.read(), {}).verified).toBe(true);
+  } finally {
+    receipt.close();
+  }
+});
+
+it('列表摘要晚于完整回读也不能抹掉成功证据，另一对象或版本不能冒充', () => {
+  const state = executionGoal('保存当前设计', vi.fn());
+  const r = observeReceipts(() => nav);
+  try {
+    event(record);
+    event({ items: [{ ...record, draft: undefined }] });
+    r.read().confirmed = { id: '7', version: 2 };
+    expect(state.evaluate('保存', r.read(), {}).verified).toBe(true);
+    r.read().confirmed = { id: '8', version: 3 };
+    expect(state.evaluate('保存', r.read(), {}).verified).toBe(false);
+  } finally {
+    r.close();
+  }
+});
+
+it('恢复上下文只保留近期不重复的反馈，任务变更丢弃过期证据', () => {
+  const state = executionGoal('查询销售趋势', vi.fn());
+  for (const v of ['过期', '一', '二', '三', '四', '四'])
+    state.rememberFeedback(v);
+  expect(state.next()).not.toContain('过期');
+  expect(state.next()).toContain('["一","二","三","四"]');
+  state.amend('改查数量');
+  expect(state.next()).not.toContain('["一","二","三","四"]');
+});

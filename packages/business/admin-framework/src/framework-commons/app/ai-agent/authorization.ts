@@ -39,6 +39,10 @@ export function createTaskAuthorization(options: {
   const assert = (resource: string, text: string) => {
     if (!live()) throw new Error('本任务授权已失效，请重新发起任务');
     assertAgentResource(resource);
+    // 财务动作必须有明确授权，提及禁止事项或只读上下文不构成授权。
+    if (/申请红冲|红字冲销|发起退款|确认付款/.test(text) && (!request ||
+      /只读|仅查|禁止|严禁|不得|不要|不修改|仅修改|只操作/.test(request) || !request.includes(text.trim())))
+      throw new Error('该操作会改变业务数据，超出本任务授权，仅可查看');
     if (
       saving(text) &&
       request &&

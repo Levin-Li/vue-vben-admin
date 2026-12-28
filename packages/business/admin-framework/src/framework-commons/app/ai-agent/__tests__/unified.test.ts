@@ -619,3 +619,85 @@ it('请求的字段和动作进入首屏，不以同名按钮猜选', () => {
     off();
   }
 });
+
+it('过期控件历史保留仍有用的字段和结果，重复值只发送最近一份', async () => {
+  const { compactObservations } = await import('../observation-history');
+  const record = (i: number, feedback: string) => ({
+    type: 'function_call_result' as const,
+    name: 'act',
+    status: 'completed' as const,
+    callId: String(i),
+    output: JSON.stringify({
+      page: { actions: [{ id: i }], summary: '摘要'.repeat(300), feedback },
+    }),
+  });
+  const data = compactObservations([
+    record(1, '目录值'),
+    record(2, '目录值'),
+    record(3, '试算值'),
+  ]);
+  expect(JSON.stringify(data).match(/目录值/g)).toHaveLength(1);
+  expect(JSON.stringify(data)).toContain('试算值');
+});
+
+it('模型可按控件格式填写结构化数据，普通输入框拒绝该能力', async () => {
+  const fill = vi.fn();
+  const plain = vi.fn();
+  const off = registerOperationSurface(() => ({
+    title: '演示',
+    path: '/form',
+    revision: 'a',
+    actions: [
+      {
+        key: 'sample',
+        label: '配置',
+        structured: true,
+        kind: '输入' as const,
+        format: '对象数组',
+        readOnly: true,
+        run: fill,
+      },
+      {
+        key: 'text',
+        label: '备注',
+        kind: '输入' as const,
+        readOnly: true,
+        run: plain,
+      },
+    ],
+  }));
+  try {
+    const requests = connection(
+      [['observe', { offset: 0 }]],
+      [['structured_input', { id: '@配置', items: [{ count: 2 }] }]],
+      [['structured_input', { id: '@备注', items: [{ ignored: true }] }]],
+      '完成观察',
+    );
+    const nav = {
+      path: '/form',
+      menus: [{ name: '演示', path: '/form' }],
+      captureSessionGuard: () => async () => {},
+      open: vi.fn(),
+      selectSidebar: vi.fn(),
+    };
+    await runAgentTurn(
+      [{ role: 'User', content: '填写示例' }],
+      '/form',
+      false,
+      'test',
+      vi.fn(),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { navigation: () => nav },
+    );
+    expect(fill.mock.calls[0]?.[0]).toBe('[{"count":2}]');
+    expect(plain).not.toHaveBeenCalled();
+    expect(JSON.stringify(requests.at(-1).messages)).toContain(
+      '不接受结构化输入',
+    );
+  } finally {
+    off();
+  }
+});

@@ -69,6 +69,9 @@ export function inspectButtons(source, filename = 'view.vue') {
         ? 'choice'
         : field
           ? 'field'
+          : /^(?:[a-zA-Z_$][\w$]*\[[a-zA-Z_$][\w$]*\.id\]\s*=\s*[a-zA-Z_$][\w$]*\.value|[a-zA-Z_$][\w$]*\s*=\s*![a-zA-Z_$][\w$]*)$/.test(handler) &&
+            (prop('bind','aria-pressed') || prop('bind','aria-expanded'))
+            ? 'local'
           : /^[a-zA-Z_$][\w$]*\s*=\s*(true|false|item)$/.test(handler)
             ? 'local'
             : 'button';

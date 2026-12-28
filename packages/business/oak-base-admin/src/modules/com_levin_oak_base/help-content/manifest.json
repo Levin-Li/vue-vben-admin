@@ -282,7 +282,7 @@
         }
       ],
       "resource": "ReportDefinition",
-      "sha256": "a9042fd6064fb92f80d97d4de36c64f579fd6e031e1eb32dda1b87a0c6dae2d1"
+      "sha256": "49bf08e1363ea788be5cc053aae5b46a929d04e5457662a12dde39e3786c332c"
     },
     {
       "id": "guide-report-definition-dev",

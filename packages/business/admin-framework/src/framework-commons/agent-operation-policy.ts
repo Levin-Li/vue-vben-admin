@@ -44,13 +44,24 @@ function protectedFamily(resource: string) {
   if (parts.some((part) => /^TenantSite$/i.test(part))) return 'TenantSite';
   if (parts.some((part) => /^[a-z]*Domain$/i.test(part))) return 'Domain';
 }
+export interface WriteEvidence { id: string; version: number }
 type Dispatch = {
+  readback?: (evidence: WriteEvidence) => void;
   resource: string;
   manualDelete: Set<string>;
   manualWrite: Set<string>;
   signal?: AbortSignal;
 };
 const executing = new Set<Dispatch>();
+/** 只接受同一执行栈内经原业务页面回读确认的对象与版本，回调不能跨操作复用。 */
+export function captureWriteEvidence(){
+  const [scope]=executing;
+  if(!scope?.readback)return;
+  return (id:string,version:number)=>{
+    if(executing.has(scope)&&!scope.signal?.aborted&&id&&Number.isSafeInteger(version)&&version>0)
+      scope.readback?.({id,version});
+  };
+}
 export function withinAgentOperation() {
   return executing.size > 0;
 }
@@ -59,12 +70,14 @@ export async function withAgentOperation<T>(
   work: () => Promise<T>,
   resource = '',
   signal?: AbortSignal,
+  readback?: (evidence: WriteEvidence)=>void,
 ) {
   if (executing.size)
     throw new Error('另一项 AI 操作尚未结束，请等待后重新观察');
   signal?.throwIfAborted();
   markAiOperation();
   const scope: Dispatch = {
+    readback,
     resource,
     manualDelete: new Set(),
     manualWrite: new Set(),

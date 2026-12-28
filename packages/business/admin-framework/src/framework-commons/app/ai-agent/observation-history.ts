@@ -3,6 +3,7 @@ import type { AgentInputItem } from '@openai/agents-core';
 // 引用在下一次观察时已失效。只改本次模型输入，不改 SDK 会话、调用编号或用户消息。
 export function compactObservations(input: AgentInputItem[]): AgentInputItem[] {
   const documents = new Set<string>();
+  const evidence = new Set<string>();
   let hasNewer = false;
   const result = input.slice();
   for (let i = input.length - 1; i >= 0; i--) {
@@ -46,6 +47,12 @@ export function compactObservations(input: AgentInputItem[]): AgentInputItem[] {
       }
       const page = value?.page ?? value;
       if (!Array.isArray(page?.actions)) continue;
+      // 控件编号会失效，已授权的字段说明和操作结果不随编号一起截断。
+      const feedback =
+        typeof page.feedback === 'string' && !evidence.has(page.feedback)
+          ? page.feedback
+          : undefined;
+      if (feedback) evidence.add(feedback);
       if (!hasNewer) {
         hasNewer = true;
         continue;
@@ -56,6 +63,7 @@ export function compactObservations(input: AgentInputItem[]): AgentInputItem[] {
         pending: page.pending,
         errors: page.errors,
         previousControlIdsOmitted: true,
+        feedback,
         summary:
           typeof page.summary === 'string'
             ? page.summary.slice(0, 230)
@@ -73,6 +81,44 @@ export function compactObservations(input: AgentInputItem[]): AgentInputItem[] {
     } catch {
       // 失败与取消等纯文字结果必须完整保留。
     }
+  }
+  return fitObservations(result);
+}
+
+// 只压缩发给模型的副本。保留用户要求、最新观察、每个调用与其配对回执和有意义的差异。
+function fitObservations(input: AgentInputItem[]) {
+  const encoder = new TextEncoder();
+  if (encoder.encode(JSON.stringify(input)).byteLength < 64000) return input;
+
+  const result = input.slice();
+  for (let i = result.length - 1; i >= 0; i--) {
+    const item = result[i];
+    if (
+      i >= result.length - 10 ||
+      item?.type !== 'function_call_result' ||
+      typeof item.output !== 'string'
+    )
+      continue;
+    try {
+      const data = JSON.parse(item.output),
+        page = data.page ?? data;
+      if (!page.previousControlIdsOmitted) continue;
+      const { errors, pending, feedback, messages } = page;
+      const summary = {
+        feedback,
+        errors,
+        pending: pending || undefined,
+        messages: messages?.length ? messages : undefined,
+        result: data.result,
+        evidence: data.evidence,
+      };
+      if (
+        typeof data.result === 'string' &&
+        data.result.startsWith('请读取 feedback')
+      )
+        delete summary.result;
+      result[i] = { ...item, output: JSON.stringify(summary) };
+    } catch {}
   }
   return result;
 }

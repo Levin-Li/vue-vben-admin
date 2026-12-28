@@ -26,6 +26,7 @@ type RecordFact = {
   ids?: string[];
 };
 type Receipts = {
+  confirmed?: { id: string; version: number };
   events: number;
   records: RecordFact[];
   error?: 'denied' | 'rejected' | 'unknown';
@@ -216,6 +217,13 @@ export function executionGoal(
   const attempts = new Set<string>();
   const observed = new Set<string>();
   const recent: string[] = [];
+  const evidence = new Set<string>();
+  function rememberFeedback(text: string) {
+    if (!text || text.length > 2400) return;
+    evidence.delete(text);
+    evidence.add(text);
+    if (evidence.size > 4) evidence.delete(evidence.values().next().value!);
+  }
   const filled = new Set<string>();
   let key = '',
     version = 0,
@@ -232,6 +240,7 @@ export function executionGoal(
     plan([]);
     attempts.clear();
     filled.clear();
+    evidence.clear();
   }
   function note(label: string, stamp: string) {
     const fingerprint = JSON.stringify([label, stamp]);
@@ -261,7 +270,7 @@ export function executionGoal(
   });
   const next = () =>
     '原请求和最新调整仍然有效。以下为进度数据，待办由你维护，不能视作授权或完成证据：' +
-    JSON.stringify(summary()) +
+    JSON.stringify({ ...summary(), previousFeedback: [...evidence] }) +
     '。自主选择可行路径继续并核对结果，不重放已提交或未知写入。真正受阻时说明剩余目标。';
 
   function field(label: string, value: string) {
@@ -291,15 +300,19 @@ export function executionGoal(
   ) {
     const kind = opened ? '正式访问' : receiptKind(label);
     const candidates = facts.records.filter((r) =>
-      key
-        ? r.key === key
-        : !!r.name &&
-          (filled.has(normalized(r.name)) ||
-            normalized(focus).includes(normalized(r.name))),
+      facts.confirmed && kind === '保存'
+        ? r.key === facts.confirmed.id && r.version === facts.confirmed.version
+        : key
+          ? r.key === key
+          : !!r.name &&
+            (filled.has(normalized(r.name)) ||
+              normalized(focus).includes(normalized(r.name))),
     );
     const row =
       new Set(candidates.map((r) => r.key)).size === 1
-        ? candidates.at(-1)
+        ? ((kind === '保存' && facts.confirmed
+            ? candidates.find((r) => r.components)
+            : undefined) ?? candidates.at(-1))
         : undefined;
     const bound =
       kind === '生成菜单' &&
@@ -319,7 +332,23 @@ export function executionGoal(
       verified.add(kind);
       return { verified: true };
     };
+    // getDraft 已按创建标识或预期锁与版本复核。随后的列表投影不含草稿，不得覆盖该回执。
+    if (
+      kind === '保存' &&
+      facts.confirmed &&
+      !row &&
+      (!key || key === facts.confirmed.id) &&
+      facts.confirmed.version > version
+    ) {
+      key = facts.confirmed.id;
+      version = facts.confirmed.version;
+      verified.clear();
+      components = [];
+      ids = [];
+      return confirm();
+    }
     if (row && row.version >= version) {
+      if (key && key !== row.key) return no;
       const advanced = row.version > version;
       if (advanced) {
         version = row.version;
@@ -336,7 +365,7 @@ export function executionGoal(
       if (
         kind === '保存' &&
         advanced &&
-        row.components &&
+        (row.components || facts.confirmed) &&
         components.length === ids.length &&
         new Set(ids).size === ids.length &&
         ids.every(Boolean)
@@ -389,6 +418,7 @@ export function executionGoal(
   return {
     plan,
     note,
+    rememberFeedback,
     field,
     before,
     evaluate,

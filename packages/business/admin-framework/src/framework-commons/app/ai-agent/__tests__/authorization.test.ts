@@ -327,3 +327,21 @@ describe('两级授权与对象硬限制', () => {
       expect(ordinaryAgentConfirmation(resource, '确定')).toBe(false);
   });
 });
+
+it('任务授权与全局授权都不能把禁止的业务写入当成普通点击',async()=>{
+ const auth=createTaskAuthorization({request:'仅修改这份草稿，不要申请红冲',scope:()=> 'test',global:()=>true,signal:new AbortController().signal});
+ expect(()=>auth.assert('EInvoice','申请红冲')).toThrow(/超出/);
+ auth.grant();
+ expect(()=>auth.automatic('EInvoice','申请红冲')).toThrow(/超出/);
+ const {captureWriteEvidence}=await import('../../../agent-operation-policy');
+ const read=vi.fn();
+ let late:ReturnType<typeof captureWriteEvidence>;
+ await withAgentOperation(async()=>{
+   late=captureWriteEvidence();
+   late?.('a',1);
+   late?.('',1);
+ },'Page',undefined,read);
+ late!?.('b',2);
+ expect(read).toHaveBeenCalledTimes(1);
+ expect(read).toHaveBeenCalledWith({id:'a',version:1});
+});

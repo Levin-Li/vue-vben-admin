@@ -749,12 +749,12 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
     });
     try {
       onProgress('正在处理任务…');
-      const result = await runner.run(agent, value, {
-        stream: true,
-        signal,
-        session,
-        maxTurns: null,
-      });
+      const compact = !!goal && 'compactToolReplies' in connection && connection.compactToolReplies;
+      const options = { signal, session, maxTurns:null };
+      const result = compact
+        ? await runner.run(agent, value, { ...options, stream:false })
+        : await runner.run(agent, value, { ...options, stream:true });
+      if ('completed' in result) {
       for await (const event of result) {
         if (
           event.type === 'raw_model_stream_event' &&
@@ -771,6 +771,7 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
         if (event.type === 'run_item_stream_event') text = '';
       }
       await result.completed;
+      }
       await checkpoint();
       if (stopped) return { message: message(stopped) };
       const item = result.interruptions[0];

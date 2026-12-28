@@ -1,3 +1,4 @@
+import {captureWriteEvidence} from '@levin/admin-framework/framework-commons/agent-operation-policy';
 import type { CrudApiService } from '@levin/admin-framework/framework-commons/shared/types';
 import type { ReportDefinitionManagementService, ReportManagementInfo, ReportManagementSummary } from '../../api/report-definition-management-service';
 
@@ -91,7 +92,17 @@ export function createReportCrudAdapter(service: ReportDefinitionManagementServi
       return basicRecord(await service.getDraft(id, tenants.get(id)));
     },
     async create(data) {
-      return service.createBasic({ name: String(data?.name ?? ''), orgId: data?.orgId || null, ...(data?.tenantId ? { tenantId: data.tenantId } : {}) });
+      const confirm=captureWriteEvidence();
+      const name=String(data?.name??'');
+      const id=await service.createBasic({name,orgId:data?.orgId||null,...(data?.tenantId?{tenantId:data.tenantId}:{})});
+      if(confirm&&id){
+        // 回读失败不把已成功的创建误报为可重新提交。
+        const saved=await service.getDraft(id,data?.tenantId||undefined).catch(()=>undefined);
+        if(saved?.reportId===id && saved.name===name && saved.definitionVersion===1 &&
+          (!data?.tenantId||saved.tenantId===data.tenantId)&&(!data?.orgId||saved.orgId===data.orgId)&&saved.draft)
+          confirm(id,saved.definitionVersion);
+      }
+      return id;
     },
     async update(data) {
       const reportId = String(data?.reportId ?? '');

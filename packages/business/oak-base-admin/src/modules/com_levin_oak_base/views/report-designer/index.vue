@@ -23,6 +23,8 @@ import { reportDataSourceService } from '../../api/report-data-source-service';
 import type { ReportDatabaseType } from '../../api/report-data-source-service';
 import type { SharedDatasetSummary } from '../../api/report-shared-dataset-service';
 import { bindReportEditor } from '../../agent-report-session';
+import QuickChartPanel from './quick-chart-panel.vue';
+import {captureWriteEvidence,withinAgentOperation} from '@levin/admin-framework/framework-commons/agent-operation-policy';
 import ReportDesignEditor from '../report-center/report-design-editor.vue';
 import {appendLayoutItem} from '../report-center/report-layout';
 import { addComponent, newReportDesign, validateReportDesign } from '../report-center/report-design';
@@ -352,6 +354,7 @@ async function load() {
 
 // 保存只提交设计与当前版本；成功后重新获取版本并保留请求期间的新修改。
 async function save() {
+  const confirm=captureWriteEvidence();
   const draft = current.value;
   const held = lease;
   if (!draft || !held || held.reportId !== draft.reportId || (held.tenantId || '') !== tenantId.value || readonly.value || blocked.value || saving.value) return;
@@ -374,6 +377,7 @@ async function save() {
     written = true;
     const latest = await (held.tenantId ? service.getDraft(draft.reportId, held.tenantId) : service.getDraft(draft.reportId));
     if (serial !== generation || inactive) return;
+    if (latest.reportId !== draft.reportId || (held.tenantId && latest.tenantId !== held.tenantId)) throw Error('回读对象不符');
     if (latest.optimisticLock !== draft.optimisticLock + 1 || latest.definitionVersion !== draft.definitionVersion + 1)
       throw new Error('报表版本已变化');
     const submitted = JSON.parse(snapshot) as ReportPageDesign;
@@ -382,6 +386,7 @@ async function save() {
     reconcileSavedScopeConditions(design.value, submitted, latest.draft);
     savedSnapshot.value = JSON.stringify(confirmed);
     current.value = latest;
+    confirm?.(latest.reportId,latest.definitionVersion);
     message.success('报表设计已保存');
   } catch (cause) {
     if (serial !== generation) return;
@@ -485,12 +490,18 @@ const queryPreview = computed<ReportRuntimeQuery>(() => {
 });
 
 // 离开或切换报表时确认未保存内容，避免无意丢失设计。
+let leaving=false;
 function confirmLeave() {
   if (saving.value) return false;
   if (!current.value || JSON.stringify(design.value) === savedSnapshot.value) return true;
+  if(leaving || withinAgentOperation()) {
+    if(!leaving) message.warning('有未保存的修改，请留在当前页面核对，不要重复导航');
+    return false;
+  }
+  leaving=true;
   return new Promise<boolean>((resolve) => Modal.confirm({ width: '26rem', title: '放弃未保存的修改？',
     content: '离开后，本次尚未保存的报表设计将丢失。', okText: '放弃修改', cancelText: '继续编辑',
-    onOk: () => resolve(true), onCancel: () => resolve(false) }));
+    onOk: () => resolve(true), onCancel: () => resolve(false) })).finally(()=>{leaving=false});
 }
 // 助手仅能替换当前可编辑的画布副本。沿用设计器撤销历史和人工保存入口。
 const unbindEditor=bindReportEditor({
@@ -581,6 +592,10 @@ onBeforeUnmount(() => { unregisterViewBlocker(); inactive = true; generation += 
       </div>
       <Spin :spinning="loading || saving">
         <template v-if="current">
+          <QuickChartPanel v-if="!readonly && !catalogUnavailable" :draft="current" :design="design" :catalog="catalog"
+            :context="context" :tenant="tenantId" :viewer="previewService" :dirty="JSON.stringify(design)!==savedSnapshot"
+            :enabled="canChangeHistory && !sharedOpen && !shareTarget && loadedContext===context"
+            :can-read="canPreview" @replace="design=$event" />
           <ReportDesignEditor @preview-step="workingPreview" ref="designEditor" v-model="design" :catalog="catalog" :disabled="readonly || blocked || saving"
             :allow-external-data-sources="canUseExternal"
             :external-database-types="externalDatasetTypes"

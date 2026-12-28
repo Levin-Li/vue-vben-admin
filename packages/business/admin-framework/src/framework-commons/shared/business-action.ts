@@ -503,7 +503,7 @@ export function registerBusinessButtons(current: () => string) {
       actions.push({
         element: el,
         key: 'button:' + state.id,
-        display:
+        display: el.hasAttribute('aria-pressed') ? (el.getAttribute('aria-pressed') === 'true' ? '已选中' : '未选中') :
           el.getAttribute('aria-expanded') === 'true'
             ? '已展开'
             : el.getAttribute('aria-expanded') === 'false'
