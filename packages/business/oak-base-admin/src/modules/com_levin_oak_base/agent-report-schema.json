@@ -278,7 +278,7 @@
   {
     "object": "ReportDatasetFilter",
     "key": "context",
-    "type": "ReportTextContext | 'AUTHORIZED_ORG_IDS' | 'CURRENT_ORG_ID'",
+    "type": "ReportTextContext | 'AUTHORIZED_ORG_IDS' | 'CURRENT_ORG_ID' | 'AUTHORIZED_USER_IDS' | 'CURRENT_CONFIDENTIAL_LEVEL'",
     "optional": true
   },
   {

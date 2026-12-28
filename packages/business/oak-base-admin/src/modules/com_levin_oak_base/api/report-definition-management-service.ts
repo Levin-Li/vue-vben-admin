@@ -40,7 +40,7 @@ export interface ReportSourceField {
 
 export interface ReportSource {
   entityName?: null | string;
-  scopeCapabilities?: { tenant: boolean; organization: boolean };
+  scopeCapabilities?: { tenant: boolean; organization: boolean; personal?: boolean; confidential?: boolean; defaultKinds?: Array<NonNullable<ReportDataset['scopeConditions']>[number]['kind']> };
   description?: null | string;
   fields: ReportSourceField[];
   id: string;
@@ -67,7 +67,8 @@ export interface SelectedTenantOperations {
 
 export interface ReportSourceCatalog {
   conditionSources?: ReportSource[];
-  scopeConditionPermissions?: { canDisableTenant: boolean; canDisableOrganization: boolean };
+  scopeConditionPermissions?: { canDisableTenant: boolean; canDisableOrganization: boolean; canDisablePersonal?: boolean; canDisableConfidential?: boolean };
+  filterVariables?: Array<{ id:string; title:string; description:string; type:ReportFieldType; operator:ReportDatasetFilter['operator']; groupable:boolean }>;
   sharedExternalAvailable?: boolean;
   sharedExternalTypes?: string[];
   relations: ReportRelation[];
@@ -126,7 +127,7 @@ export interface ReportDatasetFilter {
   period?: string;
   days?: number;
   boundary?: 'START' | 'END';
-  context?: ReportTextContext | 'AUTHORIZED_ORG_IDS' | 'CURRENT_ORG_ID';
+  context?: ReportTextContext | 'AUTHORIZED_ORG_IDS' | 'CURRENT_ORG_ID' | 'AUTHORIZED_USER_IDS' | 'CURRENT_CONFIDENTIAL_LEVEL';
   /** 固定常量以字符串传递，由服务端按字段类型解析，不能由页面参数覆盖。 */
   literal?: string;
   name: string;
@@ -155,7 +156,7 @@ export interface ReportDataset {
   havingMatch?: 'ALL' | 'ANY';
   dataSourceId?: string;
   externalRelations?: Array<{ id: string; leftSource: string; leftField: string; rightSource: string; rightField: string }>;
-  scopeConditions?: Array<{ source: string; kind: 'TENANT' | 'ORGANIZATION'; enabled: boolean }>;
+  scopeConditions?: Array<{ source: string; kind: 'TENANT' | 'ORGANIZATION' | 'ORG_ACCESS' | 'PERSONAL' | 'CONFIDENTIAL'; enabled: boolean }>;
   sharedDatasetId?: string;
   sharedDatasetVersion?: number;
   aggregationMode?: 'FACT_DISTINCT';

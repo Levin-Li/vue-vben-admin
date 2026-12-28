@@ -572,14 +572,19 @@ export function validateReportDesign(
         CURRENT_TENANT_ID: 'STRING',
         CURRENT_ORG_ID: 'ORGANIZATION',
         AUTHORIZED_ORG_IDS: 'ORGANIZATION',
+        AUTHORIZED_USER_IDS: 'STRING',
+        CURRENT_CONFIDENTIAL_LEVEL: 'INTEGER',
       };
       const expectedContextType = isExternalReportDataSource(dataset.dataSourceId) && ['CURRENT_ORG_ID', 'AUTHORIZED_ORG_IDS'].includes(filter.context || '')
         ? 'STRING' : contexts[filter.context || ''];
+      const variable=catalog.filterVariables?.find(v=>v.id===filter.context);
       const contextValid =
         filter.context &&
         metadata &&
         expectedContextType === metadata.type &&
-        filter.operator === (filter.context === 'AUTHORIZED_ORG_IDS' ? 'IN' : 'EQ');
+        (!filter.groupPath || (variable?.groupable && !filter.groupPath.includes('N') && !isExternalReportDataSource(dataset.dataSourceId))) &&
+        (!['AUTHORIZED_USER_IDS','CURRENT_CONFIDENTIAL_LEVEL'].includes(filter.context) || !!variable && !isExternalReportDataSource(dataset.dataSourceId)) &&
+        filter.operator === (variable?.operator ?? (filter.context === 'AUTHORIZED_ORG_IDS' ? 'IN' : 'EQ'));
       const external = isExternalReportDataSource(dataset.dataSourceId);
       const parameterValid = filter.parameter && keyPattern.test(filter.parameter) && metadata &&
         !manyValues(filter.operator) && !noValue(filter.operator) && operators(metadata.type, external).some(o => o.value === filter.operator);
@@ -592,7 +597,7 @@ export function validateReportDesign(
         !metadata ||
         [contextValid, parameterValid, literalValid].filter(Boolean).length !== 1 ||
         (filter.context && !contextValid) ||
-        (filter.operator === 'IN' && filter.context !== 'AUTHORIZED_ORG_IDS') ||
+        (filter.operator === 'IN' && filter.context !== 'AUTHORIZED_ORG_IDS' && filter.context !== 'AUTHORIZED_USER_IDS') ||
         !boundaryValid || (filter.literals != null && !manyValues(filter.operator)) ||
         (filter.literal != null && !literalValid) || (filter.parameter != null && !parameterValid) || (filter.context != null && filter.parameter != null)
       )

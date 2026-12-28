@@ -1,3 +1,4 @@
+import { canDisableScope } from '../report-center/report-scope-conditions';
 import type { ReportDataset, ReportSourceCatalog } from '../../api/report-definition-management-service';
 
 /** 服务端实体的可选 null 按报表 JSON 约定转为缺省；保留 false、0 和空数组。 */
@@ -8,7 +9,7 @@ export function cloneReportDatasetDefinition(definition: ReportDataset): ReportD
 /** 独立副本重新接受当前主体的范围校验，不擅自改变共享快照中的关闭条件。 */
 export function canCopyScopeConditions(definition: ReportDataset, catalog: ReportSourceCatalog): boolean {
   return (definition.scopeConditions || []).every((condition) => condition.enabled ||
-    (condition.kind === 'TENANT' ? !!catalog.scopeConditionPermissions?.canDisableTenant : !!catalog.scopeConditionPermissions?.canDisableOrganization));
+    canDisableScope(condition.kind,catalog));
 }
 
 /** 复制配置而不保留共享对象引用；报表中的标识必须唯一。 */

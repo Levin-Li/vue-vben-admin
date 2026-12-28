@@ -25,7 +25,8 @@ import { datasetConditionFields, availableRelations, changeLayout, datasetFields
 import { backgroundImage, isReportColor, reportBackground } from '../report-view/report-background';
 import { layoutRowsForDesign, removeLayoutItem, setLayoutDirection, setLayoutPadding, setLayoutRadius } from './report-layout';
 import { filterCatalogOption } from './report-projection';
-import { syncScopeConditions } from './report-scope-conditions';
+import { contextTitle } from './report-context-options';
+import { syncScopeConditions, scopeNames, scopeShort, canDisableScope } from './report-scope-conditions';
 import { canCopyScopeConditions } from '../report-designer/shared-dataset-copy';
 import { removeDatasetBranch, reportDatasetCatalog, setExternalDatasetSource } from './report-dataset-catalog';
 import { hasInvalidLocalExternalRelations, isExternalReportDataSource } from './report-source-kind';
@@ -1024,12 +1025,13 @@ function copyDataset(index: number) {
         <div v-show="showDatasetStep(dataset.id, 'FILTERS')" :data-report-step="'filters'">
           <div v-if="dataset.scopeConditions?.length" class="mb-3 rounded border p-2" aria-label="默认数据范围条件">
             <div class="mb-2">默认数据范围条件</div>
+            <p class="text-muted-foreground text-sm">这些条件单独生效。关闭后，仍须遵守业务数据本身的访问限制。</p>
             <div v-for="condition in dataset.scopeConditions" :key="`${condition.source}:${condition.kind}`" class="flex items-center gap-2 py-1">
               <span>{{ catalog.sources.find((source) => source.id === condition.source)?.title || condition.source }}</span>
-              <span>{{ condition.kind === 'TENANT' ? '当前租户' : '当前组织' }}</span>
+              <span>{{ scopeNames[condition.kind] }}</span>
               <Tag :color="condition.enabled ? 'blue' : undefined">{{ condition.enabled ? '已启用' : '已关闭' }}</Tag>
-              <Button size="small" :disabled="disabled || (condition.enabled && !(condition.kind === 'TENANT' ? catalog.scopeConditionPermissions?.canDisableTenant : catalog.scopeConditionPermissions?.canDisableOrganization))"
-                :aria-label="`${condition.enabled ? '关闭' : '恢复'}${condition.kind === 'TENANT' ? '租户' : '组织'}条件 ${condition.source}`"
+              <Button size="small" :disabled="disabled || (condition.enabled && !canDisableScope(condition.kind,catalog))"
+                :aria-label="`${condition.enabled ? '关闭' : '恢复'}${scopeShort[condition.kind]}条件 ${condition.source}`"
                 @click="condition.enabled = !condition.enabled">{{ condition.enabled ? '关闭' : '恢复' }}</Button>
             </div>
           </div>
@@ -1050,14 +1052,15 @@ function copyDataset(index: number) {
                 <option value="ALL">全部满足</option><option value="ANY">任一满足</option>
               </select>
             </label>
-            <ReportLogicEditor :append="()=>appendFilter(dataset)" :rows="dataset.filters" :labels="dataset.filters.filter(f=>!f.context).map(f=>datasetConditionFields(dataset,catalogFor(dataset)).find(meta=>meta.source===f.source && meta.id===f.name)?.title??'失效字段')" :disabled="disabled" :any="dataset.filterMatch==='ANY'" />
+            <small v-if="catalog.filterVariables?.length && !isExternalReportDataSource(dataset.dataSourceId)" class="text-muted-foreground">多个组织或人员满足其一时，先添加“任一满足”条件组，再为组内各行选择变量。未入组的身份条件始终单独生效。</small>
+            <ReportLogicEditor :append="()=>appendFilter(dataset)" :rows="dataset.filters" :labels="dataset.filters.filter(f=>!f.context||!!f.groupPath).map(f=>(datasetConditionFields(dataset,catalogFor(dataset)).find(meta=>meta.source===f.source && meta.id===f.name)?.title??'失效字段')+(f.context?' · '+(contextTitle(f.context,catalog)):''))" :disabled="disabled" :any="dataset.filterMatch==='ANY'" />
           </div>
           <div
             v-for="(filter, filterIndex) in dataset.filters"
             :key="filterIndex"
             class="mb-2 flex flex-wrap gap-2"
           >
-            <span class="text-muted-foreground self-center">{{ filter.context ? '身份' : dataset.filters.slice(0,filterIndex+1).filter(f=>!f.context).length }}</span>
+            <span class="text-muted-foreground self-center">{{ filter.context && !filter.groupPath ? '身份' : dataset.filters.slice(0,filterIndex+1).filter(f=>!f.context||!!f.groupPath).length }}</span>
             <Select
               v-bind="selectViewport.select"
               :value="filter.source + ':' + filter.name"
@@ -1102,7 +1105,9 @@ function copyDataset(index: number) {
               @change="
                 (value) => setFilterValue(dataset, filter, String(value))
               "
-            /><Select
+            />
+            <small v-if="filter.context" class="text-muted-foreground">{{ catalog.filterVariables?.find(v=>v.id===filter.context)?.description }}</small>
+            <Select
               v-bind="selectViewport.select"
               v-if="filter.compareField != null" v-model:value="filter.compareField" aria-label="比较字段" class="w-52" :disabled="disabled"
               :options="catalogFor(dataset).sources.find(s=>s.id===filter.source)?.fields.filter(f=>f.id!==filter.name && f.type===filterFieldType(dataset,filter)).map(f=>({label:f.title,value:f.id}))" />

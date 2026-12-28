@@ -1478,6 +1478,25 @@ describe('报表可视化设计器', () => {
     expect(design.parameters).toHaveLength(0);
     wrapper.unmount();
   });
+  it('我的组织只匹配单值，我有权限的组织匹配集合，变量可在任一满足组中切换',async()=>{
+    const design=reactive(newReportDesign('组织'));
+    const data=addDataset(design,'users');
+    data.filters.push({source:'users',name:'orgId',operator:'EQ',parameter:'org',groupPath:'O1'});
+    const catalog:ReportSourceCatalog={relations:[],sources:[{id:'users',title:'用户',fields:[
+      {id:'orgId',type:'ORGANIZATION',title:'所属组织'}]}],filterVariables:[
+      {id:'CURRENT_ORG_ID',title:'我的组织',description:'只匹配当前所属组织',type:'ORGANIZATION',operator:'EQ',groupable:true},
+      {id:'AUTHORIZED_ORG_IDS',title:'我有权限的组织',description:'按有效组织权限匹配',type:'ORGANIZATION',operator:'IN',groupable:true},
+    ]};
+    const w=mount(ReportDesignEditor,{props:{modelValue:design,catalog},global:{stubs}});
+    const control=w.findAll('select').find(item=>item.text().includes('我有权限的组织'))!;
+    await control.setValue('CURRENT_ORG_ID');
+    expect(data.filters[0]).toMatchObject({context:'CURRENT_ORG_ID',operator:'EQ',groupPath:'O1'});
+    expect(w.text()).toContain('只匹配当前所属组织');
+    await control.setValue('AUTHORIZED_ORG_IDS');
+    expect(data.filters[0]).toMatchObject({context:'AUTHORIZED_ORG_IDS',operator:'IN',groupPath:'O1'});
+    expect(w.text()).toContain('按有效组织权限匹配');
+    w.unmount();
+  });
   it('授权组织列表只能用于组织字段，并切回页面条件时恢复等于', async () => {
     const design = reactive(newReportDesign('组织'));
     const dataset = addDataset(design, 'users');
@@ -1486,7 +1505,7 @@ describe('报表可视化设计器', () => {
       { id: 'orgId', title: '所属组织', type: 'ORGANIZATION' },
     ] }] };
     const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog: orgCatalog }, global: { stubs } });
-    const selector = wrapper.findAll('select').find((item) => item.text().includes('当前授权组织列表'))!;
+    const selector = wrapper.findAll('select').find((item) => item.text().includes('我有权限的组织'))!;
     await selector.setValue('AUTHORIZED_ORG_IDS');
     expect(dataset.filters[0]).toEqual({ source: 'users', name: 'orgId', operator: 'IN', context: 'AUTHORIZED_ORG_IDS' });
     await selector.setValue('PARAMETER');
@@ -1684,7 +1703,7 @@ describe('报表可视化设计器', () => {
     });
     const selector = wrapper
       .findAll('select')
-      .find((item) => item.text().includes('当前用户 ID'));
+      .find((item) => item.text().includes('当前登录用户'));
     expect(selector).toBeDefined();
     if (!selector) throw new Error('找不到身份筛选入口');
     await selector.setValue('CURRENT_USER_ID');
@@ -1700,8 +1719,8 @@ describe('报表可视化设计器', () => {
   it.each([
     ['name', 'STRING', 'CURRENT_USER_NAME', '当前用户名称'],
     ['name', 'STRING', 'CURRENT_ORG_NAME', '当前组织名称'],
-    ['name', 'STRING', 'CURRENT_TENANT_ID', '当前租户 ID'],
-    ['org', 'ORGANIZATION', 'CURRENT_ORG_ID', '当前用户组织'],
+    ['name', 'STRING', 'CURRENT_TENANT_ID', '当前租户'],
+    ['org', 'ORGANIZATION', 'CURRENT_ORG_ID', '我的组织'],
   ] as const)('可信上下文 %s 只在兼容字段上提供并保存', async (name, type, value, label) => {
     const design = reactive(newReportDesign('可信条件'));
     const dataset = addDataset(design, 'users');
