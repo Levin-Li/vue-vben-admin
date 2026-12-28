@@ -11,7 +11,8 @@ import { isCrudSingleLineTextInputField, isCrudTextValueField, resolveCrudTextIn
 import { crudQueryFieldHoverTitle } from './crud-query-field-hint';
 import { defineAdminAsyncComponent as defineAsyncComponent } from './async-component';
 import { readDisplayRem, runtimeDisplaySizes, saveDisplayRem } from './page-display-rem';
-import { diffDisplaySettings, mergeDisplaySettings } from './page-display-inheritance';
+import { mergeDisplaySettings } from './page-display-inheritance';
+import { loadPageDisplayRuntime } from './page-display-runtime';
 import type { TableColumnsType, UploadFile } from 'ant-design-vue';
 
 import type { VNode } from 'vue';
@@ -150,7 +151,6 @@ import { createPageRoleOptionsLoader } from '../app/api/session-role-options';
 import { saveUiSettingWithCandidates } from '../app/api/ui-setting-candidate-save';
 import { resolveUiSettingRecordScope } from '../app/api/ui-setting-record-scope';
 import {
-  resolveUiSettingRuntimeWithScope,
   UI_SETTING_RETRIEVE_PATH,
 } from '../app/api/ui-setting-runtime';
 import { getCurrentTenantSiteInfo } from '../app/tenant-site-admin-ui-base-setting';
@@ -1102,35 +1102,17 @@ async function loadPageDisplaySettings(force = false, updateTitle = false, verif
     return;
   }
   const meta = route.meta as Record<string, any>;
-  if (meta.displayDerived) {
-    pageDisplaySettingRecord.value = null;
-    pageDisplayTitleRecord.value = null;
-    let baseSettings: Record<string, any> | undefined;
-    const baseId = String(meta.displayBaseSettingId || '');
-    if (baseId) {
-      try {
-        const basePayload: any = await requestClient.get('/UiSetting/use/base', { params: { id: baseId } });
-        baseSettings = basePayload?.valueContent?.pageDisplay;
-      } catch (error) {
-        console.warn('加载展示基础配置失败，将按开发默认处理。', error);
-      }
-    }
-    displayBaseSettings.value = baseSettings;
-    displayRem.value = mergeDisplaySettings(
-      baseSettings ? readDisplayRem(baseSettings) : undefined,
-      meta.displaySettings ? readDisplayRem(meta.displaySettings) : undefined,
-    );
-    if (force) previewRem.value = undefined;
-    return;
-  }
+  // 新页面和普通页面使用相同的路径及上下文匹配；页面自己的明确配置最后覆盖。
   displayBaseSettings.value = undefined;
 
   try {
-    const resolution = await resolveUiSettingRuntimeWithScope(
+    const loaded = await loadPageDisplayRuntime(
       code,
       pageDisplayContextKey.value,
-      { refresh: force },
+      meta.displayDerived ? meta.displaySettings : undefined,
+      force,
     );
+    const { resolution } = loaded;
     verify?.();
     const setting = resolution.setting;
     pageDisplaySettingRecord.value = setting;
@@ -1139,8 +1121,8 @@ async function loadPageDisplaySettings(force = false, updateTitle = false, verif
     pageDisplayScope.value = resolveUiSettingRecordScope(resolution);
     // 通知已打开的设置抽屉用本次记录范围整体替换旧表单值。
     pageDisplayScopeLoadVersion.value += 1;
-    const stored = setting?.valueContent?.pageDisplay;
-    displayRem.value = stored ? readDisplayRem(stored) : undefined;
+    displayBaseSettings.value = loaded.baseSettings;
+    displayRem.value = loaded.config;
     if (force) previewRem.value = undefined;
     if (force && !setting) {
       message.warning('无适配设置');
@@ -1152,7 +1134,11 @@ async function loadPageDisplaySettings(force = false, updateTitle = false, verif
       pageDisplayScope.value = {};
       pageDisplayScopeLoadVersion.value += 1;
     }
-    console.warn('加载页面展示设置失败，将使用页面默认配置。', error);
+    displayBaseSettings.value = undefined;
+    displayRem.value = meta.displayDerived && meta.displaySettings
+      ? readDisplayRem(meta.displaySettings)
+      : undefined;
+    console.warn('加载页面展示设置失败，将使用页面默认配置及页面自身配置。', error);
   }
 }
 
@@ -1172,7 +1158,8 @@ async function savePageDisplaySettings(payload: {
       const meta = route.meta as Record<string, any>;
       const base = displayBaseSettings.value ? readDisplayRem(displayBaseSettings.value) : undefined;
       const current = saveDisplayRem(payload.config);
-      const override = payload.displayBaseOverride ?? diffDisplaySettings(base, current) ?? {};
+      // 保存当前明确配置，不能因与当次系统匹配结果相等而丢失覆盖值。
+      const override = current;
       verify?.();
       const before: any = await requestClient.get('/Menu/retrieve', { params: { id: menuId } });
       verify?.();
@@ -1188,7 +1175,7 @@ async function savePageDisplaySettings(payload: {
       verify?.();
       const verified = JSON.stringify(after?.displaySettings ?? {}) === JSON.stringify(override);
       meta.displaySettings = override;
-      displayRem.value = mergeDisplaySettings(base, override);
+      displayRem.value = mergeDisplaySettings(base, readDisplayRem(override));
       pageDisplaySettingRecord.value = null;
       pageDisplayTitleRecord.value = null;
       message.success(verified ? '展示设置已保存到当前菜单' : '展示设置已保存，但回读未核验一致；请先检查');

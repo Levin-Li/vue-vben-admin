@@ -3,7 +3,7 @@
 import CrudActionSettings from './crud-action-settings.vue';
 import { modalInput, readDisplayRem, saveDisplayRem } from './page-display-rem';
 import { diffDisplaySettings, mergeDisplaySettings } from './page-display-inheritance';
-import { toPathRouteName } from '../page-registry';
+import PageDisplaySaveAsDialog from './page-display-save-as-dialog.vue';
 import type { UiSettingRuntimeRecord } from '../app/api/ui-setting-runtime';
 import type { CrudFormElementDeclaration } from './crud-form-elements';
 import type { CrudListOperationCandidate } from './crud-list-operations';
@@ -24,7 +24,6 @@ import type {
 import {
   computed,
   defineComponent,
-  getCurrentInstance,
   h,
   nextTick,
   onMounted,
@@ -35,7 +34,6 @@ import {
 } from 'vue';
 
 import { IconifyIcon } from '@vben/runtime/icons';
-import { requestClient } from '../runtime';
 
 import {
   AutoComplete,
@@ -1934,142 +1932,11 @@ function applyDraft(preview = false, agentSave?: SettingsAgentContext['save']) {
   emit('save', payload);
 }
 
-const forkList = ref<Array<Record<string, any>>>([]);
-const forkBusy = ref(false);
-const forkPathName = ref('');
-const forkMenuName = ref('');
-const forkBaseId = ref('');
-const forkBaseCandidates = ref<Array<Record<string, any>>>([]);
-const forkSource = ref<Record<string, any> | null>(null);
-async function loadForkList() {
-  if (!props.menuId) return;
-  try {
-    const response: any = await requestClient.get('/Menu/list', {
-      params: { pageIndex: 1, pageSize: 500 },
-    });
-    forkList.value = Array.isArray(response?.items)
-      ? response.items
-      : Array.isArray(response)
-        ? response
-        : [];
-  } catch {
-    forkList.value = [];
-  }
-}
-function baseCandidateLabel(item: Record<string, any>) {
-  const scope = [
-    item.tenantId ? `租户 ${item.tenantId}` : '',
-    item.domain ? `站点 ${item.domain}` : '',
-    item.userType ? `用户类型 ${item.userType}` : '',
-    item.userCategory ? `用户类别 ${item.userCategory}` : '',
-    item.orgCategory ? `组织类别 ${item.orgCategory}` : '',
-    item.orgType ? `组织类型 ${item.orgType}` : '',
-  ].filter(Boolean).join('，');
-  const title = `${item.name || '页面展示设置'}${item.id ? ` · ${item.id}` : ''}`;
-  return `${title}${scope ? `（${scope}）` : ''}`;
-}
-async function loadBaseCandidates(code: string) {
-  try {
-    const response: any = await requestClient.get('/UiSetting/list', {
-      params: { code, pageIndex: 1, pageSize: 500, type: 'PageDisplay' },
-    });
-    forkBaseCandidates.value = Array.isArray(response?.items)
-      ? response.items
-      : Array.isArray(response)
-        ? response
-        : [];
-  } catch {
-    forkBaseCandidates.value = [];
-  }
-}
-async function openSaveAsNewPage() {
-  const menuId = String(props.menuId || '');
-  if (!menuId) return message.warning('当前页面未关联菜单，不能另存为新页面');
-  forkBusy.value = true;
-  try {
-    const baseCode = String(props.displayBaseSettingCode || props.code || '').trim();
-    if (!baseCode) throw new Error('当前页面没有可用的原始页面路径');
-    const source: any = await requestClient.get('/Menu/retrieve', { params: { id: menuId } });
-    await Promise.all([loadForkList(), loadBaseCandidates(baseCode)]);
-    forkSource.value = source;
-    forkMenuName.value = String(source.label || source.pageTitle || source.name || '');
-    forkPathName.value = '';
-    const currentBaseId = String(source.displayBaseSettingId || '');
-    forkBaseId.value = forkBaseCandidates.value.some((item) => String(item.id) === currentBaseId)
-      ? currentBaseId
-      : '';
-    const prefix = baseCode.replace(/\/+$/, '');
-    Modal.confirm({
-      title: '另存为新页面',
-      width: 'min(40rem, 95vw)',
-      content: h('div', { class: 'grid gap-3' }, [
-        h('div', { class: 'text-sm text-muted-foreground' }, '选择新页面的基础配置。可以选择一条，也可以不使用基础配置（按开发默认）。'),
-        h(Select, {
-          ...selectViewport.select,
-          allowClear: true,
-          class: 'w-full',
-          filterOption: filterCrudLocalSelectOption,
-          options: forkBaseCandidates.value.map((item) => ({ label: baseCandidateLabel(item), value: String(item.id) })),
-          placeholder: forkBaseCandidates.value.length ? '不使用基础配置（按开发默认）' : '没有可选基础配置，将按开发默认',
-          showSearch: true,
-          value: forkBaseId.value || undefined,
-          'onUpdate:value': (value: any) => { forkBaseId.value = String(value || ''); },
-        }),
-        h('div', { class: 'text-sm text-muted-foreground' }, `路径前缀：${prefix}_`),
-        h(Input, { value: forkMenuName.value, 'onUpdate:value': (value: any) => { forkMenuName.value = String(value || ''); }, placeholder: '菜单名称（显示在菜单中）' }),
-        h(Input, { value: forkPathName.value, 'onUpdate:value': (value: any) => { forkPathName.value = String(value || ''); }, placeholder: '英文路径短名，例如 sales_lite' }),
-        h('div', { class: 'text-sm text-muted-foreground' }, '将自动保存当前页面相对所选基础配置的全部覆盖和新增项，并沿用当前菜单的上级、访问授权和操作按钮。'),
-      ]),
-      async onOk() {
-        if (!forkSource.value) throw new Error('未取得当前菜单信息');
-        const menuName = forkMenuName.value.trim();
-        if (!menuName) throw new Error('请输入菜单名称');
-        const shortName = forkPathName.value.trim();
-        if (!/^[A-Za-z0-9_-]+$/.test(shortName)) throw new Error('路径名只能填写英文字母、数字、下划线和连字符');
-        const path = `${prefix}_${shortName}`;
-        await loadForkList();
-        if (forkList.value.some((item) => String(item.path) === path)) throw new Error('入口路径已存在，请更换路径名');
-        const baseId = forkBaseId.value.trim();
-        let baseStored: Record<string, any> | undefined;
-        if (baseId) {
-          const basePayload: any = await requestClient.get('/UiSetting/use/base', { params: { id: baseId } });
-          baseStored = basePayload?.valueContent?.pageDisplay;
-        }
-        const developer = buildDeveloperDefaultDraft();
-        const baseline = mergeDisplaySettings(developer, baseStored ? readDisplayRem(baseStored) : undefined);
-        const displaySettings = saveDisplayRem(diffDisplaySettings(baseline, draft.value) ?? {});
-        const {
-          id: _id, createTime: _createTime, lastUpdateTime: _lastUpdateTime,
-          optimisticLock: _optimisticLock, children: _children, parent: _parent,
-          displaySettings: _displaySettings, displayBaseSettingId: _displayBaseSettingId,
-          ...sourceFields
-        } = forkSource.value || {};
-        await requestClient.post('/Menu/create', {
-          ...sourceFields,
-          displayBaseSettingId: baseId || null,
-          displaySettings,
-          label: menuName,
-          name: toPathRouteName(path),
-          path,
-        });
-        try { await requestClient.get('/Menu/clearCache'); } catch { /* 新窗口仍按正常登录获取菜单 */ }
-        const router = (getCurrentInstance()?.appContext.config.globalProperties as any)?.$router;
-        const href = router?.resolve?.(path)?.href || path;
-        Modal.confirm({
-          title: '新页面已创建',
-          width: 'min(32rem, 95vw)',
-          content: `页面路径：${path}`,
-          okText: '打开新页面',
-          cancelText: '留在此页',
-          onOk() { window.open(href, '_blank', 'noopener,noreferrer'); },
-        });
-      },
-    });
-  } catch (error: any) {
-    message.error(error?.message || '无法打开另存为新页面');
-  } finally {
-    forkBusy.value = false;
-  }
+// 另存弹窗独立维护表单和提交状态，当前抽屉草稿始终保持不变。
+const saveAsOpen = ref(false);
+function openSaveAsNewPage() {
+  if (!props.menuId) return message.warning('当前页面未关联菜单，不能另存为新页面');
+  saveAsOpen.value = true;
 }
 type SelectedKind = 'action' | 'field' | 'group';
 const selectedItem = ref<{ key: string; kind: SelectedKind }>();
@@ -2847,6 +2714,13 @@ onMounted(() => {
 </script>
 
 <template>
+  <PageDisplaySaveAsDialog
+    v-if="menuId"
+    v-model:open="saveAsOpen"
+    :menu-id="menuId"
+    :code="displayBaseSettingCode || code"
+    :config="draft"
+  />
   <Drawer
     :open="open"
     width="min(calc(var(--admin-interface-viewport-width, 100vw) * 0.9), 112.5rem)"
@@ -2877,7 +2751,7 @@ onMounted(() => {
           >
             保存设置
           </Button>
-          <Button size="small" :loading="forkBusy" @click="openSaveAsNewPage">另存为新页面</Button>
+          <Button size="small" :disabled="saving" @click="openSaveAsNewPage">另存为新页面</Button>
         </div>
       </div>
     </template>

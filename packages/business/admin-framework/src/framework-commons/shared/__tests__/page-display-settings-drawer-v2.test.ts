@@ -1380,3 +1380,22 @@ it('保存时相对所选基础配置计算增量，不把继承值写成覆盖'
     document.body.innerHTML = '';
   }
 });
+
+it('另存为新页面仅出现在抽屉标题栏右侧，内容区没有重复入口', async () => {
+  const wrapper = mount(PageDisplaySettingsDrawerV2, {
+    attachTo: document.body,
+    props: { code: '/clob/V1/Org', menuId: 'org-menu', fields: [], open: true },
+  });
+  try {
+    await flushPromises();
+    const buttons = [...document.body.querySelectorAll('button')].filter(
+      (button) => button.textContent?.trim() === '另存为新页面',
+    );
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]?.closest('.ant-drawer-header')).not.toBeNull();
+    expect(document.querySelector('.ant-drawer-body')?.textContent).not.toContain('另存为新页面');
+  } finally {
+    wrapper.unmount();
+    document.body.innerHTML = '';
+  }
+});
