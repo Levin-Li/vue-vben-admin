@@ -10,12 +10,14 @@ const files = {
     'ReportParameter ReportCaseResult ReportFormula ReportAnalysis ReportDatasetField ReportDatasetFilter ReportHaving ReportJoinRule ReportDataset ReportSpacing ReportDecoration PivotAxes PivotOptions ReportInteraction ReportHeight ReportWidth ReportArrangement ReportPieStyle ReportComponent ReportLayoutNode ReportDashboard ReportPageDesign ReportGradient',
   'views/report-center/report-formats.ts': 'Test FormatRule',
   'views/report-center/report-sheet.ts': 'SheetCell',
+  'views/report-center/report-business.ts': 'BusinessStep',
   'views/report-center/report-combinations.ts': 'ColumnPair ReportCombination',
   'views/report-center/report-metrics.ts': 'MetricLink',
   'views/report-center/report-cascade.ts': 'ReportCascade',
   'views/report-view/printing/print-types.ts': 'PrintTemplate Col PrintOptions',
 };
 const protectedFields = new Set([
+  'queryOnly',
   'scopeConditions',
   'dataSourceId',
   'sharedDatasetId',

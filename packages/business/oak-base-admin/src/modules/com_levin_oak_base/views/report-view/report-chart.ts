@@ -57,10 +57,9 @@ export function chartData(
   }
   if (type === 'PIE') {
     const values = series[0] || [];
-    const total = values.reduce((sum, value) => sum + value, 0);
-    if (!Number.isFinite(total)) {
-      // 仅在总和溢出时等比例缩放；悬停仍读取原始数据而非缩放值。
-      const maximum = Math.max(...values);
+    // 仅将超出绘图库坐标范围的数据等比例缩放，不产生业务分母或标签。
+    const maximum = Math.max(...values);
+    if (maximum > Number.MAX_VALUE / values.length) {
       const scaled = values.map((value) => value / maximum);
       if (scaled.some((value, index) => value === 0 && values[index] !== 0)) {
         return { error: '数值比例超出图表范围，请查看结果表格' } as const;

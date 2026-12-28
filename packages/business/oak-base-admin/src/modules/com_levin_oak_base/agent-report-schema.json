@@ -1248,6 +1248,42 @@
     "optional": true
   },
   {
+    "object": "BusinessStep",
+    "key": "op",
+    "type": "keyof typeof operations",
+    "optional": false
+  },
+  {
+    "object": "BusinessStep",
+    "key": "a",
+    "type": "number",
+    "optional": false
+  },
+  {
+    "object": "BusinessStep",
+    "key": "b",
+    "type": "number",
+    "optional": false
+  },
+  {
+    "object": "BusinessStep",
+    "key": "n",
+    "type": "number",
+    "optional": false
+  },
+  {
+    "object": "BusinessStep",
+    "key": "name",
+    "type": "string",
+    "optional": false
+  },
+  {
+    "object": "BusinessStep",
+    "key": "disabled",
+    "type": "boolean",
+    "optional": true
+  },
+  {
     "object": "ColumnPair",
     "key": "left",
     "type": "number",
@@ -1273,8 +1309,14 @@
   },
   {
     "object": "ReportCombination",
+    "key": "steps",
+    "type": "BusinessStep[]",
+    "optional": true
+  },
+  {
+    "object": "ReportCombination",
     "key": "mode",
-    "type": "'DESCENDANTS' | 'LEFT' | 'INNER' | 'UNION' | 'UNION_ALL'",
+    "type": "| 'LOCAL' | 'EXCLUDE' | 'INTERSECT' | 'DESCENDANTS' | 'LEFT' | 'INNER' | 'UNION' | 'UNION_ALL'",
     "optional": false
   },
   {

@@ -443,6 +443,8 @@ it('提示只显示受控原因，不暴露内部文本',async()=>{
  expect(reportHint({response:{status:408}})).toContain('超时');
  expect(reportHint({msg:'外部数据集查询不可用：内部连接地址'})).toBeUndefined();
  expect(reportHint(Error('内部堆栈'))).toBeUndefined();
+ expect(reportHint(Error('统计依赖字段不可见，请核对授权'))).toContain('权限');
+ expect(reportHint(Error('数据库统计执行失败，请检查来源、匹配条件和字段类型：敏感信息'))).toBeUndefined();
 });
 
 it('表头排序只改变所属组件，分页刷新和文件请求复用同一字段标识', async () => {

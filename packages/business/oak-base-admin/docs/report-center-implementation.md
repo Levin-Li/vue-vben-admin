@@ -46,7 +46,7 @@ ReportInteractions 校验同页目标与私有等值条件，按当前授权列�
 
 表格的 pivot 保存字段标识、合计、排序与显示设置。查询和导出中的 pivot.levels 使用可见列位置标识维度，values 依次保存该层级的维度和可见指标。普通 rows 在交叉表中为空。内置查询沿用 simple-dao，外部查询沿用受信数据源编译器。每层单独分组，按原有数据范围、关联、筛选和统计后条件执行。权限不足时裁剪指标，缺少行列维度时拒绝展示。
 
-每层最多 5000 组，全部层级最多 10 万个值和 400 万字节的值数据，外部源另受原有读取限制。展开布局含小计和总计，最多 2000 行、160 个动态指标列、5 万个指标交点。页面翻页和折叠只影响显示。交叉表使用完整受限导出，不走普通表格的分批导出。限榜、窗口分析、特殊事实汇总和需要在应用层归并的来源不支持交叉表。
+每层最多 5000 组，全部层级最多 10 万个值和 400 万字节的值数据，外部源另受原有读取限制。展开布局含小计和总计，最多 2000 行、160 个动态指标列、5 万个指标交点。页面翻页和折叠只影响显示。交叉表使用完整受限导出，不走普通表格的分批导出。限榜、窗口分析、特殊事实汇总和不支持交叉统计的来源不得强行叠加交叉表。
 
 ## 查询和分析执行
 
@@ -142,16 +142,18 @@ ReportDesignValidator 校验 aspectRatio 和 breakpoints，ReportDatasetRuntime 
 
 ReportAnalysis 使用数据库窗口计算 MOVING_SUM 和 RUNNING_SHARE。ReportFormula 处理 MEDIAN、PERCENTILE、STDDEV_POP、VAR_POP、WEIGHTED_AVG。报表组件通过 plotMode 和 sheet 传递系列形式与区域，ReportSheet 在服务端验证并按授权重写绑定。ReportRuntimePage.Component 保留旧构造签名。没有新增数据库表。
 
-助手操作由 agent-report-operations 按目标和属性白名单作用于副本。agent-report-session 对照打开时快照，agent-report-verify 调用已有工作预览。目录只给摘要，复杂字段值不全量回传。自由格式合并和计算由 report-sheet 共享。当前没有通用跨源联算、跨区域单元格或自动对账。
+助手操作由 agent-report-operations 按目标和属性白名单作用于副本。agent-report-session 对照打开时快照，agent-report-verify 调用已有工作预览。目录只给摘要，复杂字段值不全量回传。自由格式的业务单元格由服务端提供，report-sheet 组织展示结构。当前不提供通用跨源联算或自动对账。
 
 ## 复杂报表配置补充
 
-report-recipes 生成分析字段、条件和组件，report-metrics 保存依赖并重算已有公式，report-tree 对已投影数据分层，report-sheet 负责跨行合计和区域取值。agent-report-create 仅对外部创建执行基础草稿、取回、租约和保存操作，未确认时不写入。agent-report-reconcile 用十进制复核同一结果中的派生指标，不向模型传递行数据。新属性要求同步升级服务端。旧版本不识别新属性时，先保留设计副本，再按旧版能力移除相应配置。
+report-recipes 生成分析字段、条件和组件，report-metrics 保存依赖并重算已有公式，report-tree 对已投影数据分层，report-sheet 读取服务端返回的跨行合计和区域值。agent-report-create 仅对外部创建执行基础草稿、取回、租约和保存操作，未确认时不写入。agent-report-reconcile 用十进制复核同一结果中的派生指标，不向模型传递行数据。新属性要求同步升级服务端。旧版本不识别新属性时，先保留设计副本，再按旧版能力移除相应配置。
 
 ## 自助查询实现
 
 ReportLogic 与 ReportQueryFilters 处理排除组 N 和过去完整自然日 COMPLETE。ReportCombinations 校验组合图、同源、列位置和操作白名单。ReportRuntimePage 返回受控步骤，字段裁剪后不返回受限步骤内容。原有定义缺省不带 steps，无需数据库迁移。前后端配套升级后再保存新定义，旧版本不能识别新增操作。
 
-report-event-template 生成可编辑条件统计。report-reuse 复制同对象指标及固定条件。report-business-editor 维护步骤。report-combinations 在预览、运行、普通导出时检查完整性并按依赖执行，report-business 只处理已授权输出，金额按十进制对齐，日期采用无时区日历。每步输入输出行数用于解释变化，不保留额外明细副本。运行时列按位置引用，修改列顺序需同步核对。报表定义中的组合属于展示处理，直接调用原始单组件查询接口得到组合前的数据。
+report-event-template 生成可编辑条件统计。report-reuse 复制同对象指标及固定条件。report-business-editor 维护步骤。report-combinations 校验同源、组合方式、匹配列和依赖，report-business 只维护操作名称与参数约束。report-query-inputs 汇集各节点的参数依赖，report-runtime 仅为可见目标请求最终页。普通导出、后台导出、打印和 PDF 沿用相同参数与排序，不按来源追加请求来拼接行。queryOnly 节点仅用于授权计划，不创建图表、工作表或打印区域。调整列顺序后需重新核对列对应。
+
+有组合定义的组件必须由运行页元数据明确声明 database 为 true。服务版本过旧、来源缺失、受限或依赖成环时，运行页拒绝该组件的查询和导出。访问日志核对用相同授权和时间区间重新申请数据库基准汇总，对比日期、IP、次数、平均耗时和错误率，不获取原始日志。
 
 扩展时同时更新两端白名单、列校验、中文控件和报表回归。最小验证包括近期流失的两列独立计数、复购同刻排除、分母为零、来源重复及截断拒绝。共用状态补充 Schema 描述，状态名与默认 JSON 编码不变，使用字符串展示时包含中文。

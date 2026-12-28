@@ -970,3 +970,20 @@ it('统计表头排序与导出使用相同的有权输出字段标识', async (
   expect(exportComponent).toHaveBeenCalledWith('one', {}, { dimensions: [], metrics: [], sortBy: 'field-0', sortDirection: 'DESC' });
   wrapper.unmount();
 });
+
+it('隐藏的查询来源不绘制、不读取，不参与前端导出拼接',async()=>{
+  const plan:ReportRuntimePage={...page,parameters:[{key:'period',defaultValue:'2026',type:'TEXT',required:false,requiredForAll:false}],
+    components:[{...page.components[0]!,parameterKeys:[]},{...page.components[1]!,queryOnly:true,parameterKeys:['period']}],
+    combinations:{one:{mode:'INTERSECT',source:'two',keys:[{left:0,right:0}],columns:[],database:true}}};
+  const query=vi.fn(async()=>({rows:[['结果']],hasMore:false}));
+  const exportComponent=vi.fn(async()=>({title:'结果',columns:['名称'],formats:[{kind:'PLAIN' as const}],rows:[['结果']]}));
+  const wrapper=mount(ReportRuntimeView,{props:{page:plan,query,exportComponent,contextKey:'server-result'},global:{stubs}});
+  await flushPromises();
+  expect(query).toHaveBeenCalledExactlyOnceWith('one',{period:'2026'});
+  expect(wrapper.find('[aria-label="导出two"]').exists()).toBe(false);
+  await wrapper.get('[aria-label="导出one"]').trigger('click');
+  await wrapper.get('[data-export-confirm]').trigger('click');
+  await flushPromises();
+  expect(exportComponent).toHaveBeenCalledExactlyOnceWith('one',{period:'2026'});
+  wrapper.unmount();
+});

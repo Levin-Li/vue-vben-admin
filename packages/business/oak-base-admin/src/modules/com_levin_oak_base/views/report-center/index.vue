@@ -211,7 +211,7 @@ const config = computed(() => {
         checkMessage.value=info.name+' · '+text;
         return true;
       }catch{
-        if(epoch===context.value && !inactive)checkMessage.value='数据核对未通过，请检查报表版本、日期范围、明细和统计值。目前仅支持按天与 IP 的访问统计表，空结果、截断或权限不足不能确认。';
+        if(epoch===context.value && !inactive)checkMessage.value='数据核对未通过，请检查报表版本、日期范围、基准汇总和统计值。目前仅支持按天与 IP 的访问统计表，空结果、截断或权限不足不能确认。';
         return false;
       }
     },

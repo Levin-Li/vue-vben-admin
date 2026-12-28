@@ -1,3 +1,4 @@
+import {queryInputs} from './views/report-view/report-query-inputs';
 import { reportDatasetCatalog } from './views/report-center/report-dataset-catalog';
 import { reportStatus } from './views/report-center/report-crud-adapter';
 import { saveNewExternalDesign } from './agent-report-create';
@@ -200,7 +201,7 @@ export function reportSkills(
               (ds) => ds.id === component?.dataset,
             );
             if (
-              !component ||
+              !component || component.queryOnly || component.combine ||
               !dataset ||
               dataset.sharedDatasetId ||
               dataset.dataSourceId
@@ -221,7 +222,7 @@ export function reportSkills(
             verifyScope();
             const target = page.components.find((c) => c.id === component.id);
             if (
-              !target ||
+              !target || target.queryOnly ||
               target.outputRestricted ||
               [...page.parameters, ...(target.localParameters ?? [])].some(
                 (p) => p.required || p.requiredForAll,
@@ -502,7 +503,7 @@ export function reportSkills(
           }
           const { name, design, component, changes } = plan;
           const target =
-            component ?? design.components.find((c) => c.type !== 'DECORATION');
+            component ?? design.components.find((c) => !c.queryOnly && c.type !== 'DECORATION');
           // 现有草稿先预览，新建必须等用户确认基础草稿后才有真实版本可用。
           let verification = '';
           const canVerify = () =>
@@ -885,13 +886,15 @@ export function reportSkills(
                 assertContext();
                 const actual = page.components.find((c) => c.id === target.id);
                 if (
-                  !actual ||
+                  !actual || actual.queryOnly ||
                   actual.outputRestricted ||
                   !agentPermission(viewer, 'query')
                 )
                   return saved + '预览组件不可用。';
+                const plan=queryInputs(page,actual);
+                if(plan.error)return saved+plan.error;
                 if (
-                  [...page.parameters, ...(actual.localParameters ?? [])].some(
+                  [...page.parameters,...plan.inputs.flatMap(c=>c.localParameters??[])].some(
                     (p) => p.required || p.requiredForAll,
                   )
                 )

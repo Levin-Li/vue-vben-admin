@@ -24,16 +24,17 @@ const rows = [
   ['A', '0.1'],
   ['B', '0.3'],
 ];
-it('完整授权区间跨区域引用、缺列和不完整分页', () => {
+const cells = rows.map(()=>({s0:'0.3',s1:'0.4',s2:'75%'}));
+it('跨页引用仅使用服务端结果，缺少值或无权字段拒绝显示', () => {
   const fields = ['area', 'amount'];
   expect(
-    sheetGrid(sheet, fields, [1], rows).lines[0]?.map((c) => c.text),
+    sheetGrid(sheet, fields, [1], rows, cells).lines[0]?.map((c) => c.text),
   ).toEqual(['0.3', '0.4', '75%']);
   expect(() => sheetGrid(sheet, fields, [0], rows)).toThrow('受限');
   expect(
     mount(SheetView, { props: { fields, sheet, rows, partial: true } }).text(),
-  ).toContain('完整结果');
-  expect(mount(SheetView, { props: { fields, sheet, rows } }).text()).toContain(
+  ).toContain('数据库');
+  expect(mount(SheetView, { props: { fields, sheet, rows:rows.slice(0,1),partial:true,cells:cells.slice(0,1) } }).text()).toContain(
     '75%',
   );
   const component = {
@@ -51,7 +52,7 @@ it('完整授权区间跨区域引用、缺列和不完整分页', () => {
       template: defaults(),
       parts: [{ component, options, file: { rows }, current: true, total: 3 }],
     } as any),
-  ).toThrow('全部授权');
+  ).toThrow('数据库');
 });
 it('多级树折叠保留原行点击参数，受限层级不展示', async () => {
   const w = mount(Tree, {

@@ -41,6 +41,8 @@ export function changeStructure(
     (item) => ('key' in item ? item.key : item.id) === id,
   );
   if (index < 0) throw Error('目标已不存在，请重读设计');
+  if(kind==='component' && design.components[index]?.queryOnly)
+    throw Error('查询依赖由设计器管理，请操作展示图表');
   if (action === 'moveTo') {
     const position = op.moveTo;
     if (

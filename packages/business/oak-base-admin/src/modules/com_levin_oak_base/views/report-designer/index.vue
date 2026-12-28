@@ -401,7 +401,7 @@ async function workingPreview(stepId?:string,before=false,chartId?:string,throug
   if(!draft || !canPreview.value || (stepId ? readonly.value || blocked.value || loading.value || saving.value || previewOpen.value || imagePending.value || externalMetadataLoading.value : !canChangeHistory.value)) return;
   const snapshot:ReportPageDesign=JSON.parse(JSON.stringify(design.value));
   const dataset=stepId?snapshot.datasets.find(d=>d.id===stepId):undefined;
-  if(dataset && !snapshot.components.some(c=>c.dataset===dataset.id)){
+  if(dataset && !snapshot.components.some(c=>!c.queryOnly && c.dataset===dataset.id)){
     const temp=addComponent(snapshot,dataset.id);
     temp.title=dataset.title||'当前数据';
     if(snapshot.layoutRows?.length)appendLayoutItem(snapshot,{type:'CHART',componentId:temp.id});
@@ -442,7 +442,7 @@ async function preview(datasetId?: string) {
       throw new Error('报表归属已变化，请重新打开');
     const version: ReportVersion = { reportId: draft.reportId, expectedLock: draft.optimisticLock, expectedDefinitionVersion: draft.definitionVersion,
       ...(targetTenant ? { tenantId: targetTenant } : {}) };
-    const components = datasetId ? (draft.draft?.components || []).filter((item) => item.dataset === datasetId) : undefined;
+    const components = datasetId ? (draft.draft?.components || []).filter((item) => !item.queryOnly && item.dataset === datasetId) : undefined;
     const page = datasetId && !components?.length ? await previewService.datasetPage(version, datasetId) : await previewService.page(version);
     if (serial !== previewGeneration) return;
     if (datasetId && !components?.length) previewDataset.value = datasetId;

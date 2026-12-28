@@ -98,7 +98,7 @@ const before = (cell: SheetCell) =>
     </button>
     <template v-else>
       <small
-        >每条结果重复一个区域。跨列数决定宽度，各行总宽度需相同。计算只能选择前面的单元格。</small
+        >每条结果重复一个区域。跨列数决定宽度，各行总宽度需相同。计算只能选择前面的单元格，最多嵌套 32 层。合计和指定区域由数据库基于完整结果计算，真实预览可核对数值。</small
       >
       <div
         v-for="(row, i) in component.sheet"

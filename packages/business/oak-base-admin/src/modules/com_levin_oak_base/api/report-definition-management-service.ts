@@ -231,6 +231,7 @@ export interface ReportArrangement {
 export interface ReportPieStyle { type: 'PIE' | 'DONUT'; holePercent?: number }
 
 export interface ReportComponent extends ReportHeight {
+  queryOnly?: boolean;
   combine?: import('../views/report-center/report-combinations').ReportCombination;
   printOptions?: import('../views/report-view/printing/print-types').PrintOptions;
   formatRules?: import('../views/report-center/report-formats').FormatRule[];

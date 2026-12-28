@@ -1,3 +1,4 @@
+import {operations as businessOperations} from './views/report-center/report-business';
 import reportSchema from './agent-report-schema.json';
 import { agentReportCatalog } from './report-agent-boundary';
 import { recipes, roleLabels } from './views/report-center/report-recipes';
@@ -114,8 +115,9 @@ export function reportDirectory(
           extendedPlots,
           referenceLine: '普通柱线、水平、组合、堆叠、面积及瀑布可设数值参考线',
         },
+        businessOperations,
         combine:
-          '表格联用 combine.source 为来源表格ID，mode 为 LEFT/INNER/UNION/UNION_ALL，keys 和 columns 用 left、right 零起列号。关联的 columns 可带 aggregate SUM/MAX/MIN/COUNT；联合 keys 为空。组织及全部下级用 DESCENDANTS，keys 仅一项（目标组织、来源组织），columns 为空，tree 为 parent 上级列号、root 根组织标识，仅处理已授权完整结果。',
+          '只在同一数据源内组合。combine.source 为来源图表 ID，mode 为 LEFT/INNER/UNION/UNION_ALL/INTERSECT/EXCLUDE。交集和排除使用 keys 且 columns 为空。LOCAL 仅处理当前图表，source 取自身 ID，keys、columns 都为空。steps 按顺序至多 16 步，每项含 name、op、a、b、n，可选 disabled，操作见 businessOperations。a、b 为零起列号，n 为正整数。分页只作用于最终结果。keys 和 columns 用 left、right 零起列号。关联的 columns 可带 aggregate SUM/MAX/MIN/COUNT；联合 keys 为空。组织及全部下级用 DESCENDANTS，keys 仅一项（目标组织、来源组织），columns 为空，tree 为 parent 上级列号、root 根组织标识，仅处理已授权完整结果。',
         dashboard:
           'page.dashboard 支持 theme DEFAULT/NIGHT/OCEAN、refreshSeconds、rotateSeconds、tabs [{title,componentIds}]、links 授权内链。刷新 0 或 30-3600 秒，轮播 0 或 5-3600 秒。',
         printing:
@@ -197,7 +199,7 @@ export function reportSummary(
   const slice = <T>(rows: T[]) => rows.slice(start, start + size);
   if (args.componentId) {
     if (id) throw new Error('一次仅检查一个组件或数据集');
-    const c = d.components.find((v) => v.id === args.componentId);
+    const c = d.components.find((v) => !v.queryOnly && v.id === args.componentId);
     if (!c) throw new Error('报表组件不存在');
     const {
       title,
@@ -306,7 +308,7 @@ export function reportSummary(
     counts: {
       datasets: d.datasets.length,
       parameters: d.parameters.length,
-      components: d.components.length,
+      components: d.components.filter(c=>!c.queryOnly).length,
     },
     datasets: slice(d.datasets).map(({ id, title, root }) => ({
       id,
@@ -318,7 +320,7 @@ export function reportSummary(
       title,
       type,
     })),
-    components: slice(d.components).map(({ id, title, type, dataset }) => ({
+    components: slice(d.components.filter(c=>!c.queryOnly)).map(({ id, title, type, dataset }) => ({
       id,
       title,
       type,

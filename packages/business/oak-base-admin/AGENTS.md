@@ -1,5 +1,7 @@
 # Published Package AGENTS.md
 
+报表前端必须遵守[统计计算边界](docs/report-center-development.md#统计计算边界强制)。
+
 [服务插件配置和分步检查](docs/服务插件配置指南使用说明.md)
 
 [工作流草稿、节点通知与审批](docs/ai-agent-business.md#用对话设计流程和节点通知)

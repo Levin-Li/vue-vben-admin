@@ -90,6 +90,7 @@ export function printRead(
     const first = await read(source, start, size,transferId,current);
     const { file, total, key } = first;
     const all: unknown[][] = [];
+    const computedCells: Record<string,string>[] = [];
     function append(part: DataFile, page: number) {
       if (
         !pivot &&
@@ -102,6 +103,8 @@ export function printRead(
       chars += JSON.stringify(part).length;
       if (rows > 100000 || cells > 600000 || chars > 12000000)
         throw Error('超过打印容量，请减少组件、列数或筛选范围');
+      if(!!file.cells!==!!part.cells||part.cells&&part.cells.length!==part.rows.length)throw invalid();
+      if(part.cells)computedCells.push(...part.cells);
       all.push(...part.rows);
     }
     append(file, start);
@@ -119,7 +122,7 @@ export function printRead(
       current,transferId,
       key,
       total,
-      file: { ...file, rows: all },
+      file: { ...file, rows: all, cells: file.cells?computedCells:undefined },
     };
   }
   async function confirm(data: SourceData) {

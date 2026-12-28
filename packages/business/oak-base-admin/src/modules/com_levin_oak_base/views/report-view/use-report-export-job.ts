@@ -67,9 +67,9 @@ export function useReportExportJob(){
         const {file,count}=await read(job,index,500,serial);
         if(index===1)total.value=count;
         if(count!==total.value || file.rows.length!==Math.min(500,count-progress.value))throw new Error();
-        // 自由格式表先按授权选择投影，保留未格式化数值供 Worker 跨批次计算和分组。
+        // 自由格式表先按授权选择投影，传输已计算的数据库结果。
         if(job.component.sheet){
-          await send({sheetRows:file.rows.map(row=>job.columns.map(c=>row[c.index]))});
+          await send({sheetRows:file.rows.map(row=>job.columns.map(c=>row[c.index])),sheetCells:file.cells});
           if(serial!==ticket)return;
           progress.value+=file.rows.length;
           continue;

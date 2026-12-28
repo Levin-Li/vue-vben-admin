@@ -121,6 +121,7 @@ export type Cell = {
   depth?: number;
 };
 export type Chart = {
+  stacked?: boolean;
   kind: 'BAR' | 'LINE' | 'PIE';
   labels: string[];
   series: {

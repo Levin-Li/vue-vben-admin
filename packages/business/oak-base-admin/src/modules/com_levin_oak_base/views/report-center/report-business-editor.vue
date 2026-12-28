@@ -56,8 +56,7 @@ function move(i: number, j: number) {
   <fieldset :disabled="disabled" class="my-3 grid gap-2 rounded border p-3">
     <legend class="px-1 font-semibold">对查询结果继续分析</legend>
     <p class="text-muted-foreground text-sm">
-      仅处理完整的一页结果，分页查询最多 100
-      行。先按需要筛选、分组，再选择下面的业务操作。计算会替换所选列，分组后其他列留空，请为结果列设置对应标题。
+      每一步都使用上一步的全部结果，最后再分页。先按需要筛选、分组，再选择业务操作。计算会替换所选列，分组后其他列留空，请为结果列设置对应标题。
     </p>
     <div class="flex flex-wrap gap-2">
       <select v-model="op" aria-label="分析方式">

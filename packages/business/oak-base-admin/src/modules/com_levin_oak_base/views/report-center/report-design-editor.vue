@@ -51,6 +51,7 @@ import ReportDashboardEditor from './report-dashboard-editor.vue';
 import ReportInteractionEditor from './report-interaction-editor.vue';
 import ReportReuse from './report-reuse.vue';
 import ReportEventTemplate from './report-event-template.vue';
+import {pruneQueryInputs} from './report-combinations';
 import ReportCombinationEditor from './report-combination-editor.vue';
 import ReportProjectionEditor from './report-projection-editor.vue';
 import ReportViewport from './report-viewport.vue';
@@ -258,6 +259,7 @@ const {
   copyChart,
   setComponentDataset,
 } = useReportEditorSession(design, props, catalogFor, externalEnabled, externalPickerDataset, loadExternalMetadata);
+const visibleCharts=computed(()=>design.value.components.filter(c=>!c.queryOnly));
 const visibleRows = computed(() => layoutRowsForDesign(design.value));
 const pageParameters = computed(() => design.value.parameters.filter((item) => !item.owner));
 function makeDatasetLocal(dataset: ReportDataset) {
@@ -572,7 +574,7 @@ function clearDatasetComponentBindings(dataset: ReportDataset) {
   const charts = design.value.components.filter((item) => item.dataset === dataset.id);
   const chartIds = new Set(charts.map((item) => item.id));
   design.value.parameters = design.value.parameters.filter((item) => !item.owner || !chartIds.has(item.owner));
-  for (const item of charts) { item.bindings = {}; item.selectedFields = []; delete item.chartSelection; }
+  for (const item of charts) { item.bindings = {}; if(item.queryOnly)delete item.selectedFields; else item.selectedFields = []; delete item.chartSelection; }
 }
 
 function useLocalSource(dataset: ReportDataset) {
@@ -662,6 +664,7 @@ function removeDataset(index: number) {
     if (design.value.layoutRows) for (const componentId of charts) removeLayoutItem(design.value, { type: 'CHART', componentId });
     const removedCharts = new Set(design.value.components.filter(item=>item.dataset===removed.id).map(item=>item.id));
     design.value.components = design.value.components.filter((item) => item.dataset !== removed.id);
+    pruneQueryInputs(design.value);
     for(const source of design.value.components) if(source.interactions) source.interactions=source.interactions.filter(a=>!removedCharts.has(a.target));
     design.value.parameters = design.value.parameters.filter((item) => !item.owner || !charts.includes(item.owner));
   }
@@ -685,7 +688,7 @@ function copyDataset(index: number) {
       v-model="design" :catalog="catalog" :disabled="disabled" :external="externalEnabled" :types="externalDatabaseTypes"
       :provider="externalSourceProvider" :queue-metadata="queueMetadata" :metadata="externalMetadata"
       :context-key="externalContextKey||''" @directory="m=>externalMetadata={...externalMetadata,[m.dataSourceId]:m}"/>
-    <section v-if="!datasetOnly && !design.components.length && design.layout === 'GRID'" class="bg-card flex flex-wrap items-center gap-3 rounded-lg border p-3">
+    <section v-if="!datasetOnly && !visibleCharts.length && design.layout === 'GRID'" class="bg-card flex flex-wrap items-center gap-3 rounded-lg border p-3">
       <Button type="primary" :disabled="disabled" @click="beginAddChart()">添加图表</Button>
       <span class="text-muted-foreground">先选图表和业务数据，再设置分组与统计。已有数据可以直接使用。</span>
     </section>
@@ -1298,8 +1301,8 @@ function copyDataset(index: number) {
         <div class="legacy-layout-note"><span>此报表使用旧自由画布，转换后可按行编辑。</span><Button size="small" :disabled="disabled" @click="selectLayout('GRID')">转换为按行布局</Button></div>
         <!-- 历史自由画布按原坐标展示，打开时不转换或改写布局。 -->
         <div class="legacy-canvas" data-testid="legacy-design-canvas">
-          <div class="legacy-canvas-content" :style="{ width: `${Math.max(800, ...design.components.map((item) => item.position.x + item.position.width))}px`, height: `${Math.max(384, ...design.components.map((item) => item.position.y + item.position.height))}px` }">
-            <div v-for="component in design.components" :key="component.id" class="legacy-canvas-chart" :style="{ left: `${component.position.x}px`, top: `${component.position.y}px`, width: `${component.position.width}px`, height: `${component.position.height}px` }">
+          <div class="legacy-canvas-content" :style="{ width: `${Math.max(800, ...visibleCharts.map((item) => item.position.x + item.position.width))}px`, height: `${Math.max(384, ...visibleCharts.map((item) => item.position.y + item.position.height))}px` }">
+            <div v-for="component in visibleCharts" :key="component.id" class="legacy-canvas-chart" :style="{ left: `${component.position.x}px`, top: `${component.position.y}px`, width: `${component.position.width}px`, height: `${component.position.height}px` }">
               <ReportDesignPreviewCard :spacing-defaults="design.styleDefaults?.chart" :component="component" :dataset="design.datasets.find((item) => item.id === component.dataset)" :catalog="catalogFor(design.datasets.find((item) => item.id === component.dataset))" />
               <div class="legacy-chart-actions"><ReportChartSpacingControl :value="component.spacing" :defaults="design.styleDefaults?.chart" :disabled="disabled" @change="(side, value) => setChartSpacing(component, side, value)" /><Button size="small" :disabled="disabled" @click="openChart(component.id)">编辑</Button></div>
             </div>
@@ -1307,7 +1310,7 @@ function copyDataset(index: number) {
         </div>
       </div>
       <div v-else class="design-rows">
-        <ReportDesignBranch v-for="row in visibleRows" :key="row.id" :node="row" :components="design.components" :datasets="design.datasets" :parameters="design.parameters" :catalog="catalog" :catalog-for-dataset="catalogFor" :disabled="disabled" :layout-defaults="design.styleDefaults?.layout" :chart-defaults="design.styleDefaults?.chart" root @edit="openChart" @remove="removeNode" @add-chart="beginAddChart" @add-container="(id, type) => addContainer(type, id)" @direction="(id, direction) => !disabled && setLayoutDirection(design, id, direction)" @padding="(id, side, value) => !disabled && setLayoutPadding(design, id, side, value)" @radius="(id, value) => !disabled && setLayoutRadius(design, id, value)" @chart-spacing="changeChartSpacing" @image-pending="(value) => emit('image-pending', value)" @prepare="(id, type) => !design.layoutRows && setLayoutDirection(design, id, type)" />
+        <ReportDesignBranch v-for="row in visibleRows" :key="row.id" :node="row" :components="visibleCharts" :datasets="design.datasets" :parameters="design.parameters" :catalog="catalog" :catalog-for-dataset="catalogFor" :disabled="disabled" :layout-defaults="design.styleDefaults?.layout" :chart-defaults="design.styleDefaults?.chart" root @edit="openChart" @remove="removeNode" @add-chart="beginAddChart" @add-container="(id, type) => addContainer(type, id)" @direction="(id, direction) => !disabled && setLayoutDirection(design, id, direction)" @padding="(id, side, value) => !disabled && setLayoutPadding(design, id, side, value)" @radius="(id, value) => !disabled && setLayoutRadius(design, id, value)" @chart-spacing="changeChartSpacing" @image-pending="(value) => emit('image-pending', value)" @prepare="(id, type) => !design.layoutRows && setLayoutDirection(design, id, type)" />
         <div v-if="!visibleRows.length" class="design-empty-page">从添加图表开始设计报表</div>
         <div class="flex flex-wrap gap-2"><Tooltip title="新建一行横向布局并添加图表"><Button :disabled="disabled" @click="beginAddChart()">＋ 图表</Button></Tooltip><Button :disabled="disabled" @click="addContainer('HORIZONTAL')">＋ 布局</Button></div>
       </div>
@@ -1326,7 +1329,7 @@ function copyDataset(index: number) {
         </label>
       </div>
       <ReportSurface
-        :components="design.components"
+        :components="visibleCharts"
         :layout="design.layout"
         :layout-rows="design.layoutRows"
         :layout-defaults="design.styleDefaults?.layout"

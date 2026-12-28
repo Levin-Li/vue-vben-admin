@@ -75,6 +75,7 @@ try {
         data.outputFieldIds,
         data.outputFieldIds.map((_, i) => i),
         data.rows,
+        data.cells,
       );
       const levels = p.components.find(
         (c) => c.id === 'analysis1Rows',

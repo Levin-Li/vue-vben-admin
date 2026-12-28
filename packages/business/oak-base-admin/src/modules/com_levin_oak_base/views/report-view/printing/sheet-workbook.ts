@@ -16,8 +16,9 @@ export function sheetWorkbook(
   title: string,
   options: PrintOptions | undefined,
   checked: (s: string) => string,
+  cells?: Record<string,string>[],
 ): BuildExcelXlsxOptions<Record<string, string>> {
-  const grid = sheetGrid(sheet, ids, indices, rows);
+  const grid = sheetGrid(sheet, ids, indices, rows, cells);
   if (!grid.lines.length) throw Error('没有可导出的数据');
   const group = options?.splitSheets ? options.groupBy : undefined;
   if (

@@ -13,7 +13,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { EchartsUI, useEcharts } from '@vben/runtime/plugins/echarts';
 
 import { categoryLabel, chartData } from './report-chart';
-import { multidimensionalChartData } from './report-multidimensional-chart';
+import { multidimensionalChartData, percentageSeries } from './report-multidimensional-chart';
 import { formatReportAxis, formatReportNumber } from './report-number-format';
 
 const props = withDefaults(
@@ -28,6 +28,8 @@ const props = withDefaults(
     plotMode?: import('../../api/report-definition-management-service').ReportComponent['plotMode'];
     pieStyle?: ReportPieStyle;
     rows: unknown[][];
+    cells?: Record<string,string>[];
+    partial?: boolean;
     type: 'BAR' | 'LINE' | 'PIE';
   }>(),
   { height: '16.25rem', formats: () => [], dimensionCount: 1 },
@@ -94,8 +96,9 @@ const originalData = computed<{ error: string } | { categories: string[]; series
     : chartData(props.type, props.columns, props.rows);
   return 'error' in result ? { error: result.error || '图表数据不可用' } : result;
 });
-// 百分比按类目独立归一化。没有有效分母时不画柱，提示框仍读取原值。
+// 图形只使用完整分类及数据库返回的百分比。鼠标提示保留原始值。
 const data=computed(()=>{
+  if(props.partial)return {error:'图表需要完整分类，请缩小筛选范围或明确选择前几名'};
   const raw=originalData.value;
   if('error' in raw)return raw;
   if((props.plotMode==='COMBO'||props.plotMode==='DUAL')&&props.columns.length-props.dimensionCount<2)
@@ -106,10 +109,11 @@ const data=computed(()=>{
     if(error)return {error};
   }
   if(props.plotMode!=='PERCENT')return raw;
-  const totals=raw.categories.map((_,i)=>raw.series.reduce((sum,values)=>sum+(values[i]??0),0));
-  if(raw.series.some(values=>values.some(v=>v!=null&&v<0))||totals.some(n=>!Number.isFinite(n)))
-    return {error:'百分比堆叠需要非负且合计有效的数据'};
-  return {categories:raw.categories,series:raw.series.map(values=>values.map((v,i)=>v==null||!totals[i]?null:v/totals[i]!*100))};
+  if(raw.series.some(values=>values.some(v=>v!=null&&v<0)))return {error:'百分比堆叠需要非负指标'};
+  const metrics=props.columns.slice(props.dimensionCount).map((_,i)=>i+props.dimensionCount);
+  const series=percentageSeries(props.rows,props.cells,props.dimensionCount,metrics,multiData.value);
+  if(!series)return {error:'缺少完整的数据库占比，请重新预览'};
+  return {categories:raw.categories,series};
 });
 const failed = ref(false);
 const colors = [
@@ -174,7 +178,7 @@ onBeforeUnmount(() => {
 });
 
 watch(
-  [data, chartRef, () => props.paints, rootSize, plotHeight, plotWidth, () => props.pieStyle?.type, () => props.pieStyle?.holePercent, () => props.plotMode, () => props.referenceLine],
+  [data, chartRef, () => props.paints, rootSize, plotHeight, plotWidth, () => props.pieStyle?.type, () => props.pieStyle?.holePercent, () => props.plotMode, () => props.referenceLine,()=>props.cells],
   ([value, target, paints, root, height], previous) => {
     const current = ++revision;
     if ('error' in value || !target) {
@@ -260,9 +264,10 @@ watch(
                   show: true,
                   position: 'outside' as const,
                   width:pie.labelWidth,overflow:'truncate' as const,
-                  formatter: (item: { name?: unknown; percent?: unknown }) => {
-                    const percent = Number(item.percent);
-                    return `${safeLabel(item.name, 20)}\n${Number.isFinite(percent) ? percent : 0}%`;
+                  formatter: (item: { name?: unknown; dataIndex: number }) => {
+                    const percent = props.cells?.[item.dataIndex]?.['percent'+pieMetric.value];
+                    const label=safeLabel(item.name,20);
+                    return percent&&/^\d+(?:\.\d+)?$/.test(percent)&&Number(percent)<=100 ? label+'\n'+percent+'%' : label;
                   },
                 },
                 labelLine: { length: root / 2, length2: root / 2 },

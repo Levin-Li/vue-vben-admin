@@ -40,7 +40,7 @@ function open() {
   template.value = { ...defaults(), ...copy.printTemplate };
   items.value = copy.components.flatMap((c) => {
     const ds = copy.datasets.find((d) => d.id === c.dataset);
-    if (!ds || c.type === 'DECORATION') return [];
+    if (!ds || c.queryOnly || c.type === 'DECORATION') return [];
     ensureFieldIds(copy, ds);
     const candidates = c.chartSelection
       ? [
