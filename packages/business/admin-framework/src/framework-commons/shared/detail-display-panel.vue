@@ -128,10 +128,13 @@ function measureOverflow() {
     ?.querySelectorAll<HTMLElement>('[data-detail-key]')
     .forEach((element) => {
       const key = element.dataset.detailKey!;
-      if (!expandedEntries[key] && element.clientHeight > 0) {
-        overflowingEntries[key] =
-          element.scrollHeight > element.clientHeight + 1;
-      }
+      if (!element.clientHeight) return;
+
+      // 两行摘要加按钮已占三行，只有全文更高时折叠才节省空间。
+      const lineHeight = Number.parseFloat(getComputedStyle(element).lineHeight);
+      const needsToggle = lineHeight > 0 && element.scrollHeight > 3 * lineHeight + 1;
+      overflowingEntries[key] = needsToggle;
+      if (!needsToggle) delete expandedEntries[key];
     });
 }
 
@@ -316,7 +319,10 @@ function formatArrayItem(entry: DetailDisplayEntry, value: unknown) {
               >
                 <div
                   class="detail-text"
-                  :class="{ 'line-clamp-2': !expandedEntries[entry.key], 'detail-text--summary': entry.summaryId }"
+                  :class="{
+                    'line-clamp-2': overflowingEntries[entry.key] && !expandedEntries[entry.key],
+                    'detail-text--summary': entry.summaryId,
+                  }"
                   :data-detail-key="entry.key"
                   :tabindex="entry.summaryId ? 0 : undefined"
                   data-test="detail-display-value"

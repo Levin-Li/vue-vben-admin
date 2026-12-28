@@ -242,9 +242,8 @@ describe('公共详情展示', () => {
 
     const valueBlocks = wrapper.findAll('[data-test="detail-display-value"]');
     expect(valueBlocks).toHaveLength(2);
-    expect(
-      valueBlocks.every((block) => block.classes().includes('line-clamp-2')),
-    ).toBe(true);
+    expect(valueBlocks[0].classes()).not.toContain('line-clamp-2');
+    expect(valueBlocks[1].classes()).toContain('line-clamp-2');
     expect(valueBlocks[1].text()).toBe('{"enabled":true,"limits":[1,2]}');
 
     const tooltips = wrapper.findAllComponents(Tooltip);
@@ -279,20 +278,41 @@ describe('公共详情展示', () => {
 
     wrapper.unmount();
   });
-  it('溢出的正文支持展开、收起和记录切换重置', async () => {
+  it('正文跨越三行边界时重算折叠，支持展开、收起和记录切换重置', async () => {
+    let resize!: () => void;
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(private callback: () => void) {}
+      observe(element: HTMLElement) {
+        if (element.querySelector('[data-detail-key]')) resize = this.callback;
+      }
+      disconnect() {}
+      unobserve() {}
+    });
     const height = vi
       .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
       .mockReturnValue(48);
     const scrollHeight = vi
       .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
-      .mockReturnValue(120);
+      .mockReturnValue(72);
     const entries = buildDetailDisplayEntries({ note: '长内容'.repeat(100) }, [
       { key: 'note', label: '备注', type: 'textarea' },
     ]);
-    const wrapper = mount(DetailDisplayPanel, { props: { entries } });
+    const wrapper = mount(DetailDisplayPanel, { attachTo: document.body, props: { entries } });
     try {
       await nextTick();
-      const toggle = wrapper.get('[data-test="detail-display-toggle"]');
+      const value = wrapper.get<HTMLElement>('[data-detail-key]');
+      value.element.style.lineHeight = '24px';
+      const selector = '[data-test="detail-display-toggle"]';
+      resize();
+      await nextTick();
+      expect(wrapper.find(selector).exists()).toBe(false);
+      expect(value.classes()).not.toContain('line-clamp-2');
+
+      scrollHeight.mockReturnValue(96);
+      resize();
+      await nextTick();
+      const toggle = wrapper.get(selector);
+      expect(value.classes()).toContain('line-clamp-2');
       expect(toggle.text()).toBe('展开全文');
       await toggle.trigger('click');
       expect(toggle.attributes('aria-expanded')).toBe('true');
@@ -305,6 +325,16 @@ describe('公共详情展示', () => {
         wrapper.get('[data-test="detail-display-value"]').classes(),
       ).toContain('line-clamp-2');
       await toggle.trigger('click');
+      scrollHeight.mockReturnValue(72);
+      resize();
+      await nextTick();
+      expect(wrapper.find(selector).exists()).toBe(false);
+      expect(value.classes()).not.toContain('line-clamp-2');
+      scrollHeight.mockReturnValue(96);
+      resize();
+      await nextTick();
+      expect(wrapper.get(selector).text()).toBe('展开全文');
+      await wrapper.get(selector).trigger('click');
       scrollHeight.mockReturnValue(24);
       await wrapper.setProps({
         entries: buildDetailDisplayEntries({ note: '短内容' }, [
@@ -318,6 +348,7 @@ describe('公共详情展示', () => {
       expect(wrapper.text()).toContain('短内容');
     } finally {
       wrapper.unmount();
+      vi.unstubAllGlobals();
       height.mockRestore();
       scrollHeight.mockRestore();
     }
