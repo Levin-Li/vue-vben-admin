@@ -7,20 +7,20 @@ import type {
 } from '../../api/report-definition-management-service';
 
 import { computed, reactive } from 'vue';
-import { combinationInputs, combinationView } from '../report-center/report-combinations';
+import { queryInputs } from './report-query-inputs';
 import { reportHint } from './report-errors';
 
 /** 运行页只需要展示元数据，不能包含数据集关联或服务端查询配置。 */
 export interface ReportRuntimePage {
   agentRestricted?: boolean;
-  combinations?: Record<string, import('../report-center/report-combinations').ReportCombination & {restricted?:boolean}>;
+  combinations?: Record<string, import('../report-center/report-combinations').ReportCombination & {restricted?:boolean; database?:boolean}>;
   dashboard?: import('../../api/report-definition-management-service').ReportDashboard;
   printTemplate?:import('./printing/print-types').PrintTemplate;
   snapshotId?: string;
   global?: boolean;
   background: { color?: string; gradient?: ReportGradient; image?: string; imageFit?: 'COVER' | 'CONTAIN' | 'STRETCH' | 'TILE'; padding?: number; mode?: 'GRADIENT' | 'IMAGE' };
   components: Array<
-    Pick<ReportComponent, 'printOptions' | 'formatRules' | 'interactions' | 'background' | 'heightMode' | 'heightRem' | 'heightPercent' | 'minHeightRem' | 'maxHeightRem' | 'aspectRatio' | 'treeFields' | 'sheet' | 'referenceLine' | 'plotMode' | 'pieStyle' | 'id' | 'position' | 'title' | 'titleFontScale' | 'tone' | 'showTable' | 'type' | 'spacing' | 'decoration'> & {
+    Pick<ReportComponent, 'queryOnly' | 'printOptions' | 'formatRules' | 'interactions' | 'background' | 'heightMode' | 'heightRem' | 'heightPercent' | 'minHeightRem' | 'maxHeightRem' | 'aspectRatio' | 'treeFields' | 'sheet' | 'referenceLine' | 'plotMode' | 'pieStyle' | 'id' | 'position' | 'title' | 'titleFontScale' | 'tone' | 'showTable' | 'type' | 'spacing' | 'decoration'> & {
       columns: string[];
       outputRestricted?: boolean;
       serialQuery?: boolean;
@@ -43,8 +43,11 @@ export interface ReportRuntimePage {
 /** 仅裁剪预览的展示结构，保留原始绑定、强制条件、列顺序和组件标识。 */
 export function datasetPreviewPage(page: ReportRuntimePage, saved: Pick<ReportComponent, 'id' | 'bindings'>[]): ReportRuntimePage {
   const ids = new Set(saved.map((item) => item.id));
-  const components = page.components.filter((item) => ids.has(item.id));
+  const components = page.components.filter((item) => ids.has(item.id) && !item.queryOnly);
   const visible = new Set(components.map((item) => item.id));
+  // 预览保留依赖的筛选元数据，不把来源图表作为展示或查询目标。
+  const dependencies=new Set(components.flatMap(c=>queryInputs(page,c).inputs.map(input=>input.id)));
+  for(const c of page.components) if(!visible.has(c.id)&&dependencies.has(c.id)) components.push({...c,queryOnly:true});
   const keys = new Set(saved.filter((item) => visible.has(item.id)).flatMap((item) => Object.values(item.bindings)));
   for (const item of components) for (const key of item.parameterKeys ?? []) keys.add(key);
 
@@ -86,7 +89,7 @@ export interface ReportReader {
 export function readId(){ return Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16).padStart(8,'0')).join(''); }
 
 export interface ReportRuntimeResult {
-  changes?:string[];
+  cells?:Record<string,string>[];
   pivot?: import('./report-pivot').PivotData;
   stats?:Omit<SliceResponse,'result'|'file'>;
   snapshotId?: string;
@@ -131,7 +134,7 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
   }
   async function turn(id:string,pageIndex:number,pageSize:number,diagnostic=false){
     const component=page.components.find(c=>c.id===id);
-    if(!reader||disposed||state.missingRequired||!component||!Number.isInteger(pageIndex)||pageIndex<1||pageSize<1||pageSize>100)return;
+    if(!reader||disposed||state.missingRequired||!component||component.queryOnly||!Number.isInteger(pageIndex)||pageIndex<1||pageSize<1||pageSize>100)return;
     paging.set(id,{pageIndex,pageSize,diagnostic});
     await replace(component,state.parameters,true);
   }
@@ -149,16 +152,19 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     selections: {} as Record<string, ReportFieldSelection>,
     sorting: {} as Record<string, ReportSort>,
   });
-  const displayComponents = computed(()=>combinationView(page,state.components));
-  const combinedInputs = new Set([...Object.keys(page.combinations??{}), ...Object.values(page.combinations??{}).map(v=>v.source)]);
+  const displayComponents = computed(()=>state.components);
+  const visible=page.components.filter(c=>!c.queryOnly);
+  const plans=new Map(visible.map(c=>[c.id,queryInputs(page,c)]));
+  function canQuery(id:string){const plan=plans.get(id);return !!plan&&!plan.error;}
   const allowed = new Set(page.parameters.map((parameter) => parameter.key));
   const globalKeys = new Set(page.parameters.filter((item) => item.requiredForAll).map((item) => item.key));
   // 查询与导出只提交当前组件使用的值。旧页面缺少依赖清单时继续传递整页输入。
   function componentParameters(component: ReportRuntimePage['components'][number], parameters = state.parameters) {
-    const keys = component.parameterKeys;
-    const shared = keys == null ? parameters : Object.fromEntries(Object.entries(parameters)
-      .filter(([key]) => globalKeys.has(key) || keys.includes(key)));
-    return Object.freeze({ ...shared, ...state.localParameters[component.id] });
+    const inputs=plans.get(component.id)?.inputs??[];
+    const keys=new Set(inputs.flatMap(c=>c.parameterKeys??[]));
+    const shared=inputs.some(c=>c.parameterKeys==null)?parameters:Object.fromEntries(Object.entries(parameters)
+      .filter(([key])=>globalKeys.has(key)||keys.has(key)));
+    return Object.freeze(Object.assign({...shared}, ...inputs.map(c=>state.localParameters[c.id]))) as Readonly<Record<string,string>>;
   }
   const revisions = new Map<string, number>();
   let generation = 0, active = 0, disposed = false;
@@ -217,13 +223,17 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     // 缺少图表必要输出权限时不发起查询，其他组件仍正常运行。
     const target = state.components[component.id];
     if (!target || component.type === 'DECORATION' || component.outputRestricted) return;
-    const own = state.localParameters[component.id] || {};
-    if ((component.localParameters || []).some((item) => item.required && !own[item.key])
-      || page.parameters.some((item) => item.required && component.parameterKeys?.includes(item.key) && !parameters[item.key])) {
-      target.missingRequired = true;
-      const missing=[...(component.localParameters??[]).filter(p=>p.required&&!own[p.key]),
-        ...page.parameters.filter(p=>p.required&&component.parameterKeys?.includes(p.key)&&!parameters[p.key])];
-      target.hint='请填写必填条件 '+missing.map(p=>p.title||p.key).join('、');
+    const plan=plans.get(component.id);
+    if(!plan)return;
+    if(plan.error){target.error=true;target.hint=plan.error;return;}
+    const requiredKeys=new Set(plan.inputs.flatMap(c=>c.parameterKeys??[]));
+    const missingInputs=[
+      ...plan.inputs.flatMap(c=>(c.localParameters??[]).filter(p=>p.required&&!state.localParameters[c.id]?.[p.key])),
+      ...page.parameters.filter(p=>p.required&&requiredKeys.has(p.key)&&!parameters[p.key])
+    ];
+    if(missingInputs.length){
+      target.missingRequired=true;
+      target.hint='请填写必填条件 '+missingInputs.map(p=>p.title||p.key).join('、');
       return;
     }
     const snapshot = componentParameters(component, parameters);
@@ -232,9 +242,9 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     try {
       const selection = state.selections[component.id];
       const requested = requestSelection(component.id);
-      const result = await schedule<ReportRuntimeResult>(component.serialQuery === true, valid, async () => {
+      const result = await schedule<ReportRuntimeResult>(plan.inputs.some(c=>c.serialQuery), valid, async () => {
         if(!reader)return requested ? query(component.id, snapshot, requested) : query(component.id, snapshot);
-        const input=paging.get(component.id)??{pageIndex:1,pageSize:component.type==='TABLE'&&!combinedInputs.has(component.id)?50:100};
+        const input=paging.get(component.id)??{pageIndex:1,pageSize:component.type==='TABLE'?50:100};
         const requestId=readId(),controller=new AbortController();
         pending.set(component.id,{requestId,controller});
         try {
@@ -295,7 +305,7 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
   }
   function reloadTargets(ids:Set<string>) {
     if(disposed || state.missingRequired)return;
-    return Promise.all(page.components.filter(c=>ids.has(c.id)).map(c=>replace(c,state.parameters)));
+    return Promise.all(visible.filter(c=>plans.get(c.id)?.inputs.some(input=>ids.has(input.id))).map(c=>replace(c,state.parameters)));
   }
   function clearLinks() {return reloadTargets(restoreLinks());}
 
@@ -314,7 +324,7 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
       const param=target?.localParameters?.find(p=>p.key===action.key);
       const index=ids.indexOf(action.fieldId);
       const raw=row[index];
-      if(!param || !target || target.outputRestricted || target.id===id || index<0 ||
+      if(!param || !target || target.queryOnly || target.outputRestricted || target.id===id || index<0 ||
          !['string','number','boolean'].includes(typeof raw) || typeof raw==='number' && !Number.isFinite(raw))return false;
       const value=String(raw);
       if(!value.trim() || value.length>256)return false;
@@ -347,7 +357,7 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     restoreLinks(); reset(); const snapshot = sanitize(parameters); state.parameters = { ...snapshot };
     state.missingRequired = missing(snapshot);
     if (state.missingRequired) return;
-    await Promise.all(page.components.map((component) => replace(component, snapshot)));
+    await Promise.all(visible.map((component) => replace(component, snapshot)));
   }
   async function applyFilters(changes:Record<string,string>){
     if(disposed)return;
@@ -383,14 +393,13 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
       || page.components.some((item) => item.parameterKeys == null)) return refresh(snapshot);
     state.parameters = { ...snapshot };
     const affected = page.components.filter((item) => item.parameterKeys?.includes(key));
-    await Promise.all(affected.map((component) => replace(component, snapshot)));
+    await reloadTargets(new Set(affected.map(c=>c.id)));
   }
   async function refreshComponent(id: string) {
     const component = page.components.find((item) => item.id === id);
     if (disposed || state.missingRequired || !component || state.components[id]?.loading) return;
     if(reader)refreshId=readId();
-    const needed=combinationInputs(page,new Set([id]));
-    await Promise.all(page.components.filter(c=>needed.has(c.id)).map(c=>replace(c,state.parameters,true)));
+    if(!component.queryOnly)await replace(component,state.parameters,true);
   }
   async function changeLocalParameter(id: string, key: string, value: string) {
     const component = page.components.find((item) => item.id === id);
@@ -435,10 +444,9 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
   async function refreshVisible(ids:ReadonlySet<string>) {
     if(disposed || state.linked || state.missingRequired || Object.values(state.components).some(item=>item.loading || item.versionMismatch))return;
     if(reader)refreshId=readId();
-    const needed=combinationInputs(page,ids);
-    await Promise.all(page.components.filter(c=>needed.has(c.id) && !c.outputRestricted && c.type!=='DECORATION').map(c=>replace(c,state.parameters,true)));
+    await Promise.all(visible.filter(c=>ids.has(c.id) && !c.outputRestricted && c.type!=='DECORATION').map(c=>replace(c,state.parameters,true)));
   }
   function dispose() { state.linked=undefined;state.history=[];reset(); disposed = true; state.parameters = {}; state.localParameters = {}; state.selections = {}; state.sorting = {}; state.missingRequired = false; }
   reset();
-  return { state, displayComponents, applyFilters, applyPreset, interact, previousLevel, refreshVisible, clearLinks, turn,cancel,componentParameters, schedule, refresh, changeParameter, refreshComponent, changeLocalParameter, changeSelection, changeSort, requestSelection, dispose };
+  return { state, canQuery, displayComponents, applyFilters, applyPreset, interact, previousLevel, refreshVisible, clearLinks, turn,cancel,componentParameters, schedule, refresh, changeParameter, refreshComponent, changeLocalParameter, changeSelection, changeSort, requestSelection, dispose };
 }

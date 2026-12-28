@@ -18,19 +18,20 @@ const sheet: Sheet = [
     { id: 'd', kind: 'RATE', left: 'c', right: 'a', style: 'TOTAL', span: 1 },
   ],
 ];
-it('按已授权字段顺序计算，零分母为空，禁止循环和缺列', () => {
-  expect(sheetValues(sheet, ['cost', 'revenue'], ['860', '1000'])[2]).toEqual([
+it('按已授权字段展示服务端计算，零分母为空，禁止循环和缺列', () => {
+  expect(sheetValues(sheet, ['cost', 'revenue'], ['860', '1000'], {s3:'140',s4:'14%'})[2]).toEqual([
     '140',
     '14%',
   ]);
-  expect(sheetValues(sheet, ['cost', 'revenue'], ['0.2', '0.3'])[2]).toEqual([
+  expect(sheetValues(sheet, ['cost', 'revenue'], ['0.2', '0.3'], {s3:'0.1',s4:'33.33%'})[2]).toEqual([
     '0.1',
     '33.33%',
   ]);
-  expect(sheetValues(sheet, ['cost', 'revenue'], ['1', '0'])[2]).toEqual([
+  expect(sheetValues(sheet, ['cost', 'revenue'], ['1', '0'], {s3:'-1',s4:''})[2]).toEqual([
     '-1',
     '',
   ]);
+  expect(()=>sheetValues(sheet,['cost','revenue'],['860','1000'])).toThrow('数据库');
   expect(sheetError(sheet, ['cost'])).toBeTruthy();
   expect(sheetError([...sheet].reverse(), ['cost', 'revenue'])).toBeTruthy();
 });
@@ -77,6 +78,7 @@ it('助手生成、人工编辑、重新渲染合并表头', async () => {
       sheet: JSON.parse(JSON.stringify(component.sheet)),
       fields: ['revenue', 'cost'],
       rows: [[1000, 860]],
+      cells: [{s3:"140",s4:"14%"}],
     },
   });
   expect(view.get('td[colspan="2"]').text()).toBe('经营利润');
@@ -102,6 +104,7 @@ it('多条记录独立输出合并范围，缺失授权列即拒绝', async () =
       [860, 1000],
       [10, 20],
     ],
+    [{s3:'140',s4:'14%'},{s3:'10',s4:'50%'}],
   );
   expect(grid.merges.map((m) => m.r)).toEqual([0, 3]);
   expect(grid.lines[5]?.[1]?.text).toBe('50%');

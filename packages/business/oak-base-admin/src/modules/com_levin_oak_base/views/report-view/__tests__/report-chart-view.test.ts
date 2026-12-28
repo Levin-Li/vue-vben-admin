@@ -139,14 +139,14 @@ describe('报表图表', () => {
 
   it('环形图显示安全的分类与占比标签', async () => {
     const wrapper = mount(ReportChart, {
-      props: { type: 'PIE', columns: ['分类', '数量'], rows: [['甲', 12]] },
+      props: { type: 'PIE', columns: ['分类', '数量'], rows: [['甲', 12]], cells:[{percent1:'29.81'}] },
     });
     await flushPromises();
     const option = chart.renderEcharts.mock.calls.at(-1)?.[0];
     const label = option?.series?.[0]?.label;
     expect(label?.show).toBe(true);
     expect(label?.position).toBe('outside');
-    expect(label?.formatter({ name: '甲{恶意|内容}', percent: 29.81 })).toBe('甲 恶意 内容 \n29.81%');
+    expect(label?.formatter({ name: '甲{恶意|内容}', dataIndex:0, percent: 100 })).toBe('甲 恶意 内容 \n29.81%');
     expect(option?.series?.[0]?.labelLayout?.hideOverlap).toBe(true);
     wrapper.unmount();
   });
@@ -233,9 +233,9 @@ it('切换双轴、堆叠百分比、横向条形和面积',async()=>{
   const latest=()=>chart.renderEcharts.mock.calls.at(-1)?.[0];
   expect(latest().yAxis).toHaveLength(2);
   expect(latest().series[1]).toMatchObject({type:'line',yAxisIndex:1});
-  await wrapper.setProps({plotMode:'PERCENT',rows:[['甲',2,6]]});
+  await wrapper.setProps({plotMode:'PERCENT',rows:[['甲',2,6]],cells:[{percent1:'20',percent2:'80'}]});
   await flushPromises();
-  expect(latest().series[1]).toMatchObject({type:'bar',stack:'total',data:[75]});
+  expect(latest().series[1]).toMatchObject({type:'bar',stack:'total',data:[80]});
   await wrapper.setProps({plotMode:'HORIZONTAL'});
   await flushPromises();
   expect(latest().yAxis.type).toBe('category');
@@ -268,5 +268,24 @@ it('参考线切换坐标方向且零值有效',async()=>{
  expect(chart.renderEcharts.mock.calls.at(-1)?.[0].series[0].markLine.data).toEqual([{yAxis:0}]);
  await wrapper.setProps({plotMode:'HORIZONTAL',referenceLine:-10});
  expect(chart.renderEcharts.mock.calls.at(-1)?.[0].series[0].markLine.data).toEqual([{xAxis:-10}]);
+ wrapper.unmount();
+});
+
+it('百分比拒绝局部结果或缺失的服务器计算值',async()=>{
+ const wrapper=mount(ReportChart,{props:{type:'BAR',plotMode:'PERCENT',columns:['类别','指标'],rows:[['甲',1]]}});
+ await flushPromises();
+ expect(wrapper.text()).toContain('数据库');
+ await wrapper.setProps({partial:true,cells:[{percent1:'1'}]});
+ expect(wrapper.text()).toContain('完整');
+ wrapper.unmount();
+});
+
+it('多维堆叠按服务器返回位置映射比率，缺项及零分母留空',async()=>{
+ const wrapper=mount(ReportChart,{props:{type:'BAR',plotMode:'PERCENT',dimensionCount:2,columns:['日期','渠道','销量'],
+ rows:[['周一','甲',12],['周二','甲',0],['周一','乙',16]],cells:[{percent2:'42.86'},{percent2:''},{percent2:'57.14'}]}});
+ await flushPromises();
+ const option=chart.renderEcharts.mock.calls.at(-1)?.[0];
+ expect(option.series[0].data).toEqual([42.86,null]);
+ expect(option.series[1].data).toEqual([57.14,null]);
  wrapper.unmount();
 });

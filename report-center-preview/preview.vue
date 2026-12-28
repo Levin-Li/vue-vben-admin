@@ -121,6 +121,10 @@ const design = ref<ReportPageDesign>({
 function applyLayout() {
   const errors = validateReportDesign(design.value, catalog);
   if (errors.length) { message.warning(errors[0]!); return; }
+  if (design.value.components.some(c=>c.combine||c.queryOnly)) {
+    message.warning('本地示例不执行组合和多步骤分析，请在报表管理中使用真实预览。');
+    return;
+  }
   if(design.value.datasets.some(ds=>ds.fields.some(f=>f.aggregation==='CALC'||f.formula||f.analysis||f.branches||f.reduce||f.coalesce)||ds.having?.length)){
     message.warning('本地示例仅支持基础聚合，高级分析请在报表管理中预览真实数据');return;
   }

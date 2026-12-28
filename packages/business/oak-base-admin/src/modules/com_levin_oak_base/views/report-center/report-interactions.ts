@@ -50,7 +50,7 @@ export function targets(
   mode: ReportInteraction['mode'],
 ) {
   return design.components.filter((item) => {
-    if (item.id === source.id || item.type === 'DECORATION') return false;
+    if (item.queryOnly || item.id === source.id || item.type === 'DECORATION') return false;
     const ds = design.datasets.find((d) => d.id === item.dataset);
     return (
       ds &&

@@ -6,88 +6,55 @@ import type { ReportPreviewService } from '../../api/report-preview-service';
 import { addComponent, addDataset, newReportDesign } from './report-design';
 
 function invalid(): never {
-  throw Error('明细、统计列或指标不一致，不能确认核对通过');
+  throw Error('基准汇总、统计列或指标不一致，不能确认核对通过');
 }
-// 只返回计数和数值核验结果，不把原始日志、IP 或请求参数传给模型。
-export function checkAccessRows(detail: unknown[][], actual: unknown[][]) {
-  if (!detail.length || !actual.length) throw Error('核对时间段内没有数据');
-  const groups = new Map<
-    string,
-    { count: number; sum: number; timed: number; errors: number }
-  >();
+// 两份数据均由数据库按授权范围完成统计。这里只对照返回值，不获取日志明细。
+export function checkAccessRows(baseline: unknown[][], actual: unknown[][]) {
+  if (!baseline.length || !actual.length) throw Error('核对时间段内没有数据');
+  const key = (row: unknown[]) => {
+    if (
+      row.length !== 5 ||
+      typeof row[0] !== 'string' ||
+      !/^\d{4}-\d\d-\d\d$/.test(row[0]) ||
+      (row[1] != null && typeof row[1] !== 'string')
+    )
+      invalid();
+    return JSON.stringify(row.slice(0, 2));
+  };
   const number = (value: unknown) => {
     if (
-      typeof value !== 'number' &&
-      (typeof value !== 'string' || !value.trim())
+      (typeof value !== 'number' &&
+        (typeof value !== 'string' || !value.trim())) ||
+      !Number.isFinite(Number(value))
     )
       invalid();
-    if (!Number.isFinite(Number(value))) invalid();
     return Number(value);
   };
-  let errors = 0,
-    total = 0,
-    timed = 0;
-  for (const row of detail) {
-    const [date, ip, elapsed, exception, status] = row;
-    if (
-      row.length !== 5 ||
-      typeof date !== 'string' ||
-      !/^\d{4}-\d\d-\d\d/.test(date) ||
-      (exception != null && typeof exception !== 'boolean')
-    )
-      invalid();
-    const key = JSON.stringify([date.slice(0, 10), ip]);
-    const group = groups.get(key) ?? { count: 0, sum: 0, timed: 0, errors: 0 };
-    group.count++;
-    if (elapsed != null) {
-      const ms = number(elapsed);
-      group.sum += ms;
-      total += ms;
-      group.timed++;
-      timed++;
-    }
-    if (exception === true || (status != null && number(status) >= 400)) {
-      group.errors++;
-      errors++;
-    }
-    groups.set(key, group);
+  const expected = new Map<string, unknown[]>();
+  for (const row of baseline) {
+    const id = key(row);
+    if (expected.has(id)) invalid();
+    expected.set(id, row);
   }
   for (const row of actual) {
-    const [day, ip, count, avg, rate] = row;
-    const key = JSON.stringify([day, ip]);
-    const group = groups.get(key);
+    const id = key(row);
+    const match = expected.get(id);
     if (
-      row.length !== 5 ||
-      !group ||
-      number(count) !== group.count ||
-      (group.timed
-        ? Math.abs(number(avg) - group.sum / group.timed) > 1e-8
-        : avg !== null) ||
-      Math.abs(number(rate) - (100 * group.errors) / group.count) > 1e-8
+      !match ||
+      number(row[2]) !== number(match[2]) ||
+      (row[3] === null || match[3] === null
+        ? row[3] !== match[3]
+        : Math.abs(number(row[3]) - number(match[3])) > 1e-8) ||
+      Math.abs(number(row[4]) - number(match[4])) > 1e-8
     )
       invalid();
-    groups.delete(key);
+    expected.delete(id);
   }
-  if (groups.size) invalid();
-  return (
-    actual.length +
-    ' 组全部一致，访问 ' +
-    detail.length +
-    ' 次，有效耗时 ' +
-    timed +
-    ' 条，共 ' +
-    total +
-    ' 毫秒，平均 ' +
-    (timed ? (total / timed).toFixed(4) + ' 毫秒' : '无有效数据') +
-    '，错误 ' +
-    errors +
-    ' 次，错误率 ' +
-    ((100 * errors) / detail.length).toFixed(4) +
-    '%'
-  );
+  if (expected.size) invalid();
+  return actual.length + ' 组访问次数、平均耗时和错误率均与数据库基准汇总一致';
 }
 
-// 在同一授权版本上对照保存的汇总与未聚合明细，固定截止时间避开核对本身产生的请求。
+// 两次读取使用相同的时间边界、报表版本和授权范围。
 export async function checkSavedReport(
   info: ReportManagementInfo,
   version: ReportVersion,
@@ -101,6 +68,13 @@ export async function checkSavedReport(
     !d ||
     !source ||
     !component ||
+    component.queryOnly ||
+    component.combine ||
+    component.chartSelection ||
+    component.pivot ||
+    component.sheet ||
+    source.limit ||
+    source.having?.length ||
     info.reportId !== version.reportId ||
     info.optimisticLock !== version.expectedLock ||
     info.definitionVersion !== version.expectedDefinitionVersion ||
@@ -149,18 +123,53 @@ export async function checkSavedReport(
   const dataset = addDataset(design, source.root);
   dataset.scopeConditions = source.scopeConditions;
   dataset.filters = source.filters;
+  dataset.filterMatch = source.filterMatch;
+  dataset.parameterBindings = source.parameterBindings;
+  const root = source.root;
   dataset.fields = [
-    'createTime',
-    'remoteAddr',
-    'executeTime',
-    'isException',
-    'responseStatus',
-  ].map((name) => ({ source: source.root, name, aggregation: 'NONE' }));
+    {
+      source: root,
+      name: 'createTime',
+      aggregation: 'NONE',
+      grain: 'DAY',
+      sort: 'ASC',
+    },
+    { source: root, name: 'remoteAddr', aggregation: 'NONE' },
+    { source: root, name: 'id', aggregation: 'COUNT' },
+    { source: root, name: 'executeTime', aggregation: 'AVG' },
+    {
+      source: root,
+      name: 'responseStatus',
+      aggregation: 'AVG',
+      branches: [
+        {
+          match: 'ANY',
+          conditions: [
+            {
+              source: root,
+              name: 'responseStatus',
+              operator: 'GE',
+              literal: '400',
+            },
+            {
+              source: root,
+              name: 'isException',
+              operator: 'EQ',
+              literal: 'true',
+            },
+          ],
+          result: { mode: 'VALUE', value: '100' },
+        },
+      ],
+      otherwise: { mode: 'VALUE', value: '0' },
+    },
+  ];
   design.parameters = d.parameters;
   const table = addComponent(design, dataset.id);
+  table.id = component.id;
   table.bindings = component.bindings;
   guard();
-  const raw = await preview.workingQuery(
+  const baseline = await preview.workingQuery(
     { ...version, design },
     table.id,
     params,
@@ -168,7 +177,9 @@ export async function checkSavedReport(
   guard();
   const actual = await preview.query(version, component.id, params);
   guard();
-  if (raw.hasMore || actual.hasMore)
+  if (baseline.hasMore || actual.hasMore)
     throw Error('核对窗口的数据超出单次预览范围，不能按部分数据判定一致');
-  return from + ' 至 ' + to + '，' + checkAccessRows(raw.rows, actual.rows);
+  return (
+    from + ' 至 ' + to + '，' + checkAccessRows(baseline.rows, actual.rows)
+  );
 }

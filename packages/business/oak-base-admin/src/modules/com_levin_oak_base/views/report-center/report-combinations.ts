@@ -1,14 +1,8 @@
-import { runSteps, stepError, type BusinessStep } from './report-business';
+import { stepError, type BusinessStep } from './report-business';
 import type {
   ReportComponent,
   ReportPageDesign,
 } from '../../api/report-definition-management-service';
-import type {
-  ReportRuntimeResult,
-  ReportComponentState,
-  ReportRuntimePage,
-} from '../report-view/report-runtime';
-
 export interface ColumnPair {
   left: number;
   right: number;
@@ -91,22 +85,11 @@ export function combinationErrors(design: ReportPageDesign) {
     const pairs = [...spec.keys, ...spec.columns];
     const membership = ['INTERSECT', 'EXCLUDE'].includes(spec.mode);
     const local = spec.mode === 'LOCAL';
-    if (spec.steps || membership || local) {
-      const base = design.datasets.find((d) => d.id === c.dataset);
-      for (const id of path) {
-        const upstream = byId.get(byId.get(id)?.combine?.source ?? '');
-        const data = design.datasets.find((d) => d.id === upstream?.dataset);
-        if (!data || data.limit || data.dataSourceId !== base?.dataSourceId) {
-          errors.push(c.title + ' 的上游结果必须同源且未限榜');
-          break;
-        }
-      }
-      const a = design.datasets.find((d) => d.id === c.dataset);
-      const b = design.datasets.find((d) => d.id === source.dataset);
-      if (!a || !b || a.dataSourceId !== b.dataSourceId || a.limit || b.limit)
-        errors.push(c.title + ' 请使用同一数据源，并取消限榜');
+    if (!sameReportSource(design, c.dataset, source.dataset))
+      errors.push(c.title + ' 请使用同一数据源中的报表数据');
+    if (spec.steps || local) {
       const issue = stepError(spec.steps ?? [], left);
-      if ((spec.steps || local) && issue) errors.push(c.title + ' ' + issue);
+      if (issue) errors.push(c.title + ' ' + issue);
       if (local && (source !== c || spec.keys.length || spec.columns.length))
         errors.push('当前结果不能引用其他表格');
       if (local) continue;
@@ -152,276 +135,34 @@ export function combinationErrors(design: ReportPageDesign) {
   return errors;
 }
 
-const incomplete = '请缩小两张表的筛选范围，组合仅支持完整的第一页结果';
-function check(result: ReportRuntimeResult, width: number) {
-  if (
-    result.hasMore ||
-    result.rows.length >= 2000 ||
-    (result.stats &&
-      (result.stats.pageIndex !== 1 ||
-        result.stats.total !== result.rows.length))
-  )
-    throw new Error(incomplete);
-  if (
-    result.rows.some(
-      (row) =>
-        row.length !== width ||
-        row.some(
-          (v) =>
-            v !== null &&
-            typeof v !== 'string' &&
-            typeof v !== 'boolean' &&
-            !(typeof v === 'number' && Number.isFinite(v)),
-        ),
-    )
-  )
-    throw new Error('组合列发生变化或类型不受支持');
-}
-
-function key(row: unknown[], keys: ColumnPair[], side: 'left' | 'right') {
-  const tuple = keys.map((pair) => row[pair[side]]);
-  return tuple.some((value) => value == null)
-    ? undefined
-    : JSON.stringify(tuple);
-}
-
-// 以十进制整数对齐小数位，避免财务值出现二进制浮点累加误差。
-function aggregate(group: unknown[][], pair: ColumnPair) {
-  const values = group.map((row) => row[pair.right]).filter((v) => v != null);
-  if (!pair.aggregate) {
-    if (group.length > 1)
-      throw new Error('匹配到多行，请在来源表上先汇总，或为填充列选择统计方式');
-    return values[0] ?? null;
-  }
-  if (pair.aggregate === 'COUNT') return values.length;
-  if (!values.length) return null;
-  const decimals = values.map((v) => {
-    const raw = String(v);
-    if (!/^-?\d{1,38}(?:\.\d{1,20})?$/.test(raw))
-      throw new Error('汇总列必须是未脱敏的有效数值');
-    return {
-      amount: BigInt(raw.replace('.', '')),
-      scale: raw.split('.')[1]?.length ?? 0,
-    };
-  });
-  const scale = Math.max(...decimals.map((d) => d.scale));
-  const scaled = decimals.map((d) => d.amount * 10n ** BigInt(scale - d.scale));
-  const value = scaled.reduce((a, b) =>
-    pair.aggregate === 'SUM'
-      ? a + b
-      : pair.aggregate === 'MAX'
-        ? a > b
-          ? a
-          : b
-        : a < b
-          ? a
-          : b,
-  );
-  const digits = (value < 0n ? -value : value)
-    .toString()
-    .padStart(scale + 1, '0');
+// 旧报表未保存系统来源标识，仍按同一内置来源处理。
+export function sameReportSource(
+  design: ReportPageDesign,
+  left: string,
+  right: string,
+) {
+  const a = design.datasets.find((d) => d.id === left);
+  const b = design.datasets.find((d) => d.id === right);
   return (
-    (value < 0n ? '-' : '') +
-    (scale ? digits.slice(0, -scale) + '.' + digits.slice(-scale) : digits)
+    !!a &&
+    !!b &&
+    (a.dataSourceId ?? '__system__') === (b.dataSourceId ?? '__system__')
   );
 }
 
-export function combineRows(
-  left: ReportRuntimeResult,
-  right: ReportRuntimeResult,
-  spec: ReportCombination,
-  leftWidth: number,
-  rightWidth: number,
-  trace?: (name: string, before: number, after: number) => void,
-) {
-  const rows = mergeRows(left, right, spec, leftWidth, rightWidth);
-  if (spec.mode !== 'LOCAL')
-    trace?.(combinationModes[spec.mode], left.rows.length, rows.length);
-  return spec.steps ? runSteps(rows, spec.steps, leftWidth, trace) : rows;
-}
-
-function mergeRows(
-  left: ReportRuntimeResult,
-  right: ReportRuntimeResult,
-  spec: ReportCombination,
-  leftWidth: number,
-  rightWidth: number,
-) {
-  check(left, leftWidth);
-  check(right, rightWidth);
-  if (left.snapshotId !== right.snapshotId)
-    throw new Error('报表版本已变化，请刷新');
-  const rows: unknown[][] = [];
-  function push(row: unknown[]) {
-    if (rows.length >= 1999) throw new Error(incomplete);
-    rows.push(row);
-  }
-  if (spec.mode === 'LOCAL') return left.rows;
-  if (spec.mode === 'EXCLUDE' || spec.mode === 'INTERSECT') {
-    const ids = new Set(right.rows.map((r) => key(r, spec.keys, 'right')));
-    if (ids.has(undefined)) throw Error('来源标识为空，无法确定是否匹配');
-    return left.rows.filter((r) => {
-      const id = key(r, spec.keys, 'left');
-      if (!id) throw Error('当前标识为空，无法确定是否匹配');
-      return ids.has(id) === (spec.mode === 'INTERSECT');
-    });
-  }
-  if (spec.mode === 'DESCENDANTS') {
-    const keyPair = spec.keys[0];
-    if (!spec.tree || !keyPair) throw new Error('请先配置组织和上级标识');
-    const children = new Map<string, string[]>(),
-      seen = new Set<string>();
-    for (const row of right.rows) {
-      const id = String(row[keyPair.right] ?? ''),
-        parent = String(row[spec.tree.parent] ?? '');
-      if (!id || seen.has(id)) throw new Error('组织标识为空或重复');
-      seen.add(id);
-      if (!children.has(parent)) children.set(parent, []);
-      children.get(parent)!.push(id);
+// 只删除由设计器创建且不再被任何最终图表引用的查询节点。
+export function pruneQueryInputs(design: ReportPageDesign) {
+  const used = new Set<string>();
+  const index = new Map(design.components.map((c) => [c.id, c]));
+  for (const chart of design.components) {
+    if (chart.queryOnly) continue;
+    let item: ReportComponent | undefined = chart;
+    while (item?.combine && !used.has(item.combine.source)) {
+      used.add(item.combine.source);
+      item = index.get(item.combine.source);
     }
-    if (!seen.has(spec.tree.root))
-      throw new Error('当前授权结果中未找到根组织');
-    const allowed = new Set([spec.tree.root]);
-    for (const id of allowed)
-      for (const child of children.get(id) ?? []) {
-        if (allowed.has(child)) throw new Error('组织关系存在循环');
-        allowed.add(child);
-      }
-    return left.rows.filter((row) =>
-      allowed.has(String(row[keyPair.left] ?? '')),
-    );
   }
-  if (spec.mode.startsWith('UNION')) {
-    const unique = new Set<string>();
-    const append = (row: unknown[]) => {
-      if (spec.mode === 'UNION') {
-        const id = JSON.stringify(row);
-        if (unique.has(id)) return;
-        unique.add(id);
-      }
-      push(row);
-    };
-    left.rows.forEach(append);
-    for (const row of right.rows) {
-      const out = Array<unknown>(leftWidth).fill(null);
-      for (const p of spec.columns) out[p.left] = row[p.right];
-      append(out);
-    }
-    return rows;
-  }
-  const groups = new Map<string, unknown[][]>();
-  for (const row of right.rows) {
-    const id = key(row, spec.keys, 'right');
-    if (!id) continue;
-    if (!groups.has(id)) groups.set(id, []);
-    groups.get(id)!.push(row);
-  }
-  const summaries = new Map(
-    [...groups].map(([id, group]) => [
-      id,
-      spec.columns.map((p) => aggregate(group, p)),
-    ]),
+  design.components = design.components.filter(
+    (c) => !c.queryOnly || used.has(c.id),
   );
-  for (const row of left.rows) {
-    const id = key(row, spec.keys, 'left');
-    const values = id ? summaries.get(id) : undefined;
-    if (!values && spec.mode === 'INNER') continue;
-    const out = [...row];
-    spec.columns.forEach((p, i) => {
-      out[p.left] = values?.[i] ?? null;
-    });
-    push(out);
-  }
-  return rows;
-}
-
-// 组合只消费同一页面已返回的授权结果。依赖变化时重新计算，绝不展示失败前的原表数据。
-export function combinationView(
-  page: ReportRuntimePage,
-  raw: Record<string, ReportComponentState>,
-) {
-  if (!page.combinations) return raw;
-  const output = { ...raw };
-  const done = new Set<string>(),
-    path = new Set<string>();
-  const byId = new Map(page.components.map((c) => [c.id, c]));
-  function visit(id: string): ReportComponentState | undefined {
-    if (done.has(id)) return output[id];
-    const spec = page.combinations?.[id];
-    if (!spec) return raw[id];
-    const left = raw[id];
-    if (!left) return;
-    if (path.has(id) || path.size >= 8) throw new Error('组合依赖无效');
-    path.add(id);
-    let view: ReportComponentState = { ...left, result: null };
-    try {
-      const right = spec.mode === 'LOCAL' ? left : visit(spec.source);
-      const a = byId.get(id),
-        b = byId.get(spec.source);
-      if (
-        !a ||
-        !b ||
-        spec.restricted ||
-        a.outputRestricted ||
-        b.outputRestricted
-      )
-        throw new Error('组合所需的表格或列不可用');
-      if (left.loading || right?.loading) view.loading = true;
-      else if (left.result && right?.result) {
-        const changes: string[] = [];
-        view.result = {
-          ...left.result,
-          rows: combineRows(
-            left.result,
-            right.result,
-            spec,
-            a.columns.length,
-            b.columns.length,
-            (name, before, after) =>
-              changes.push(name + ' · ' + before + ' 行 → ' + after + ' 行'),
-          ),
-          changes,
-          stats: undefined,
-        };
-      } else if (
-        !left.missingRequired &&
-        !left.versionMismatch &&
-        !left.cancelled &&
-        !left.error
-      )
-        throw new Error('组合来源不可用，请先检查来源表格');
-    } catch (error) {
-      view = {
-        ...view,
-        loading: false,
-        error: true,
-        hint: error instanceof Error ? error.message : '组合失败',
-      };
-    } finally {
-      path.delete(id);
-    }
-    done.add(id);
-    output[id] = view;
-    return view;
-  }
-  for (const id of Object.keys(page.combinations)) visit(id);
-  return output;
-}
-
-// 模拟、预览、运行和导出共用依赖顺序，不按数据行补查来源。
-export function combinationInputs(
-  page: ReportRuntimePage,
-  targets: ReadonlySet<string>,
-) {
-  const ids = new Set(targets);
-  for (const id of targets) {
-    let key = id;
-    for (let depth = 0; depth < 8; depth++) {
-      const source = page.combinations?.[key]?.source;
-      if (!source || ids.has(source)) break;
-      ids.add(source);
-      key = source;
-    }
-  }
-  return ids;
 }

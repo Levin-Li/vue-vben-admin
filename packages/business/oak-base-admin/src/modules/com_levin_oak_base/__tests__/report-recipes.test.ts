@@ -60,12 +60,15 @@ it.each(recipes.map((r) => ({ name: r[0], r })))(
 it('同比以绝对值为分母，缺期与零分母均为空', () => {
   const { design } = planReport(request(recipes[0]), catalog);
   const sheet = design.components[0]!.sheet!;
-  const growth = (row: unknown[]) =>
-    sheetValues(sheet, ['g', 'm1', 'm2'], row).at(-1)?.at(-1);
-  expect(growth([800, 1000, 800])).toBe('25%');
-  expect(growth([-100, -50, 100])).toBe('50%');
-  expect(growth([0, 500, 0])).toBe('');
-  expect(growth([null, 500, null])).toBe('');
+  expect(design.datasets[0]!.fields[2]!.formula).toMatchObject({op:'ABS'});
+  expect(sheet[2]![2]).toMatchObject({kind:'RATE',left:'c',right:'den'});
+  const growth = (row:unknown[],s3:string,s6:string) =>
+    sheetValues(sheet,['g','m1','m2'],row,{s3,s6}).at(-1)?.at(-1);
+  expect(growth([800,1000,800],'200','25%')).toBe('25%');
+  expect(growth([-100,-50,100],'50','50%')).toBe('50%');
+  expect(growth([0,500,0],'500','')).toBe('');
+  expect(growth([null,500,null],'','')).toBe('');
+  expect(()=>sheetValues(sheet,['g','m1','m2'],[800,1000,800])).toThrow('数据库');
 });
 it('跨年留存、失效字段和错误期间', () => {
   const { design } = planReport(request(recipes[8], 2026, 12), catalog);

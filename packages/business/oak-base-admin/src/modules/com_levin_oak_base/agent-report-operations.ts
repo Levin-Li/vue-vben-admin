@@ -36,7 +36,7 @@ function inspect(value: unknown, depth = 0) {
   else if (object(value))
     for (const [k, v] of Object.entries(value)) {
       if (
-        /^(?:__proto__|prototype|constructor|script|sql|scopeConditions|tenantId|dataSourceId|sharedDatasetId|sharedDatasetVersion|authorizedOrgIds|unsafeContext|requestContext|isSuperAdmin)$/i.test(
+        /^(?:__proto__|prototype|constructor|script|sql|queryOnly|scopeConditions|tenantId|dataSourceId|sharedDatasetId|sharedDatasetVersion|authorizedOrgIds|unsafeContext|requestContext|isSuperAdmin)$/i.test(
           k,
         )
       )
@@ -167,6 +167,7 @@ export function applyReportOperations(
       target = field;
     } else if (kind === 'component') {
       let component = design.components.find((c) => c.id === id);
+      if(component?.queryOnly)throw new Error('查询依赖由设计器管理，请操作展示图表');
       if (!component) {
         if (set.type === 'DECORATION') set.dataset = '';
         if (

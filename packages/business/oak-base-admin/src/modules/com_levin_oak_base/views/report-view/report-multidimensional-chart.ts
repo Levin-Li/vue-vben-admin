@@ -52,3 +52,25 @@ export function multidimensionalChartData(columns: string[], rows: unknown[][], 
     metricIndex: item.metricIndex, values: categories.map((_, index) => item.values.get(index) ?? null),
     rawValues: categories.map((_, index) => item.rawValues.get(index) ?? null) })) } as const;
 }
+
+// 数据库按横轴分类计算每个指标的比率。此处仅把每行的指标值映射到相应图形位置。
+export function percentageSeries(
+  rows: unknown[][], cells: Record<string,string>[] | undefined,
+  dimensions:number, metrics:number[], multi?: MultidimensionalChartResult,
+) {
+  if(!cells || cells.length!==rows.length || multi&&'error' in multi)return;
+  const positions=new Map<string,number>();
+  if(multi)rows.forEach((row,i)=>positions.set(JSON.stringify([categoryLabel(row[0]),row.slice(1,dimensions)]),i));
+  function value(row:number,index:number){
+    const text=cells?.[row]?.['percent'+index];
+    if(text==='')return null;
+    if(typeof text!=='string'||!/^\d+(?:\.\d+)?$/.test(text)||Number(text)>100)throw Error('数据库占比不可用');
+    return Number(text);
+  }
+  try{
+    return multi ? multi.series.map(s=>multi.categories.map(label=>{
+      const row=positions.get(JSON.stringify([label,JSON.parse(s.key)[0]]));
+      return row===undefined?null:value(row,metrics[s.metricIndex]!);
+    })) : metrics.map(index=>rows.map((_,i)=>value(i,index)));
+  }catch{return;}
+}

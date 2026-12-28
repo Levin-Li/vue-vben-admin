@@ -1,5 +1,5 @@
 import {
-  crossRegion, sheetGrid,
+  sheetGrid,
   sheetGroups,
   sheetPaint,
 } from '../../report-center/report-sheet';
@@ -11,7 +11,7 @@ import {
 } from '../../report-center/report-formats';
 import { formatReportNumber } from '../report-number-format';
 import { chartData } from '../report-chart';
-import { multidimensionalChartData } from '../report-multidimensional-chart';
+import { multidimensionalChartData, percentageSeries } from '../report-multidimensional-chart';
 import { defaultAxes, pivotGrid } from '../report-pivot';
 
 function positions(job: Job) {
@@ -75,6 +75,11 @@ function graph(item: SourceData, indices: number[], paints: Paint[][]): Chart {
     throw Error(c.title + ' 缺少图形必需的打印列，请选择只打印数据');
   if (file.rows.length > 2000)
     throw Error(c.title + ' 超过 2000 个绘图分组，请改用数据表或缩小筛选范围');
+  if (item.current && item.total !== file.rows.length)
+    throw Error(c.title+' 需要完整分类，请选择全部结果或只打印数据');
+  const stacked=c.plotMode==='PERCENT';
+  if(stacked && metrics.length!==file.columns.length-count)
+    throw Error('百分比堆叠需要所有指标，请改为只打印数据');
   const chosen = [...dims, ...metrics],
     titles = chosen.map((i) => file.columns[i]!);
   const rows = file.rows.map((row) => chosen.map((i) => row[i]));
@@ -85,24 +90,28 @@ function graph(item: SourceData, indices: number[], paints: Paint[][]): Chart {
   if (count > 1) {
     const result = multidimensionalChartData(titles, rows, count);
     if ('error' in result) throw Error(c.title + ' 分组无法绘图，请选择数据表');
+    const shares=stacked?percentageSeries(file.rows,file.cells,count,metrics,result):undefined;
+    if(stacked&&!shares)throw Error('缺少数据库占比');
     return {
-      kind,
+      kind,stacked,
       labels: result.categories,
-      series: result.series.map((s) => ({
+      series: result.series.map((s,k) => ({
         name: s.name,
-        values: s.values,
+        values: shares?.[k]??s.values,
         colors: [],
       })),
     };
   }
   const data = chartData(kind, titles, rows);
   if ('error' in data) throw Error(c.title + ' 无法完整绘制，请选择数据表');
+  const shares=stacked?percentageSeries(file.rows,file.cells,count,metrics):undefined;
+  if(stacked&&!shares)throw Error('缺少数据库占比');
   return {
-    kind,
+    kind,stacked,
     labels: data.categories,
     series: data.series.map((values, k) => ({
       name: titles[k + 1]!,
-      values,
+      values:shares?.[k]??values,
       colors: values.map((_, r) => color(r, metrics[k]!)),
     })),
   };
@@ -150,8 +159,7 @@ export function prepare(job: Job): Part[] {
     );
     // 将授权列展开为独立区域，正文跨列与分页由打印布局统一处理。
     if (c.sheet) {
-      if(crossRegion(c.sheet)&&item.current&&(item.total==null||file.rows.length!==item.total))throw Error('跨区域引用需要打印全部授权结果');
-      const grid = sheetGrid(c.sheet, ids, indices, file.rows);
+      const grid = sheetGrid(c.sheet, ids, indices, file.rows, file.cells);
       const breaks = sheetGroups(options.groupBy, ids, indices, file.rows, 600)
         .slice(1)
         .map((i) => i * c.sheet!.length);

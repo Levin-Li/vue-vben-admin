@@ -6,6 +6,7 @@ import type { PrintOptions } from './printing/print-types';
 import type { Paint } from '../report-center/report-formats';
 const cellStyles: Paint[][] = [];
 const sheetRows: unknown[][] = [];
+const sheetCells:Record<string,string>[]=[];
 const records: Record<string, string>[] = [];
 let cells = 0,
   characters = 0;
@@ -22,6 +23,7 @@ function checked(value: string) {
 self.onmessage = (
   event: MessageEvent<{
     sheetRows?: unknown[][];
+    sheetCells?: Record<string,string>[];
     ids?: string[];
     sheet?: Sheet;
     printOptions?: PrintOptions;
@@ -34,6 +36,13 @@ self.onmessage = (
   try {
     const { rows, title, columns } = event.data;
     if (event.data.sheetRows) {
+      if(event.data.sheetCells){
+        if(event.data.sheetCells.length!==event.data.sheetRows.length)throw Error('数据库单元格与表格行数不一致');
+        for(const item of event.data.sheetCells){
+          for(const value of Object.values(item))checked(value);
+          sheetCells.push(item);
+        }
+      }
       for (const row of event.data.sheetRows) {
         for (const value of row) checked(String(value ?? ''));
         sheetRows.push(row);
@@ -60,9 +69,11 @@ self.onmessage = (
           title,
           event.data.printOptions,
           checked,
+          sheetCells.length?sheetCells:undefined,
         ),
       );
       sheetRows.length = 0;
+      sheetCells.length = 0;
       self.postMessage({ bytes }, { transfer: [bytes.buffer] });
       return;
     }

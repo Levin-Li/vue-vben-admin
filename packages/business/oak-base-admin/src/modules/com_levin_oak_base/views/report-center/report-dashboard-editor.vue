@@ -20,7 +20,7 @@ const warning = computed(
     board.value &&
     dashboardError(
       board.value,
-      new Set(props.design.components.map((c) => c.id)),
+      new Set(props.design.components.filter(c=>!c.queryOnly).map((c) => c.id)),
     ),
 );
 function enable() {
@@ -94,7 +94,7 @@ function remove(index: number) {
             maxlength="30"
             :aria-label="'页签名称 ' + (i + 1)"
           />
-          <label v-for="item in design.components" :key="item.id"
+          <label v-for="item in design.components.filter(c=>!c.queryOnly)" :key="item.id"
             ><input
               v-model="tab.componentIds"
               type="checkbox"

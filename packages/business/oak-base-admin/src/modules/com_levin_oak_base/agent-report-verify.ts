@@ -1,3 +1,4 @@
+import {queryInputs} from './views/report-view/report-query-inputs';
 import type {
   ReportPageDesign,
   ReportVersion,
@@ -19,13 +20,15 @@ export async function verifyReportDesign(
   const page = await viewer.workingPage(input);
   check();
   const target = page.components.find(
-    (c) => c.type !== 'DECORATION' && (!componentId || c.id === componentId),
+    (c) => !c.queryOnly && c.type !== 'DECORATION' && (!componentId || c.id === componentId),
   );
   if (!target || target.outputRestricted)
     throw new Error('预览组件不存在或输出受限');
+  const plan=queryInputs(page,target);
+  if(plan.error)throw new Error(plan.error);
   const required = [
     ...page.parameters,
-    ...(target.localParameters ?? []),
+    ...plan.inputs.flatMap(c=>c.localParameters??[]),
   ].filter((p) => p.required || p.requiredForAll);
   if (required.length) {
     if (requireQuery) throw new Error('需在已有草稿中填写必填项后核对');

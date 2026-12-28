@@ -45,6 +45,7 @@ export function graphSvg(data: Chart, w: number, h: number, gray: boolean) {
       name: s.name,
       type: data.kind.toLowerCase(),
       symbolSize: 5,
+      ...(data.stacked?{stack:'total'}:{}),
       ...(pie
         ? {
             radius: ['24%', '60%'],

@@ -28,7 +28,8 @@ function properties(name: string): string[] {
 }
 const dedicated = {
   page: ['title', 'version', 'datasets', 'components', 'parameters'],
-  component: ['id'],
+  // queryOnly 仅由编辑器选择报表数据时产生，助手不允许隐藏展示组件。
+  component: ['id', 'queryOnly'],
   dataset: [
     'id',
     'root',
@@ -72,6 +73,8 @@ it('助手的嵌套说明与公开设计类型一致，隐藏授权和连接属�
     keyword: 'SheetCell',
   });
   expect(selected.some((v) => 'key' in v && v.key === 'span')).toBe(true);
+  expect(reportDirectory(catalog, {section:'schema',keyword:'queryOnly'})).toHaveLength(0);
+  expect(reportDirectory(catalog, {section:'schema',keyword:'BusinessStep'}).some(v=>'key' in v && v.key==='op')).toBe(true);
   expect(
     reportDirectory(catalog, { section: 'schema', keyword: 'scopeConditions' }),
   ).toHaveLength(0);

@@ -11,6 +11,8 @@ import {
   combinationModes,
   eligibleTable,
   outputColumns,
+  sameReportSource,
+  pruneQueryInputs,
 } from './report-combinations';
 const emit = defineEmits<{ preview: [number] }>();
 const props = defineProps<{
@@ -22,7 +24,18 @@ const props = defineProps<{
 }>();
 const choices = computed(() =>
   props.design.components.filter(
-    (item) => item.id !== props.component.id && eligibleTable(item),
+    (item) =>
+      item.id !== props.component.id &&
+      eligibleTable(item) &&
+      (!item.queryOnly || item.id === props.component.combine?.source) &&
+      sameReportSource(props.design, props.component.dataset, item.dataset),
+  ),
+);
+const datasets = computed(() =>
+  props.design.datasets.filter(
+    (d) =>
+      d.fields.length > 0 &&
+      sameReportSource(props.design, props.component.dataset, d.id),
   ),
 );
 const spec = computed(() => props.component.combine);
@@ -60,11 +73,62 @@ const right = computed(() => {
   const c = choices.value.find((item) => item.id === spec.value?.source);
   return c ? labels(c) : [];
 });
+// 纯查询来源只引用数据集和共享筛选绑定，不创建可请求明细的图表。
+function chooseSource(value: string) {
+  if (props.disabled) return;
+  let id = value;
+  if (value.startsWith('dataset:')) {
+    const d = datasets.value.find((item) => item.id === value.slice(8));
+    if (!d || props.design.components.length >= 100) return;
+    let n = 1;
+    while (props.design.components.some((c) => c.id === 'query' + n)) n++;
+    id = 'query' + n;
+    // 旧版本的共享绑定保存在图表，禁止继承任一图表的私有条件。
+    const bindings = { ...d.parameterBindings };
+    if (!d.parameterBindings) {
+      const charts = props.design.components.filter(
+        (c) => c.dataset === d.id && !c.queryOnly,
+      );
+      for (const [key, value] of Object.entries(charts[0]?.bindings ?? {})) {
+        if (
+          charts.every((c) => c.bindings[key] === value) &&
+          props.design.parameters.some((p) => p.key === value && !p.owner)
+        )
+          bindings[key] = value;
+      }
+    }
+    props.design.components.push({
+      id,
+      queryOnly: true,
+      dataset: d.id,
+      type: 'TABLE',
+      bindings,
+      title: (d.title || d.id).slice(0, 128),
+      position: { x: 0, y: 0, width: 1, height: 1 },
+    });
+  }
+  const mode = spec.value?.mode;
+  reset(
+    id,
+    !mode || mode === 'LOCAL'
+      ? left.value.length < 2
+        ? 'INTERSECT'
+        : 'LEFT'
+      : mode,
+  );
+  pruneQueryInputs(props.design);
+}
 function reset(id: string, mode: ReportCombination['mode']) {
   if (props.disabled) return;
   const steps = spec.value?.steps;
   if (mode === 'LOCAL') mode = 'LEFT';
-  const source = choices.value.find((c) => c.id === id);
+  const source = props.design.components.find(
+    (c) =>
+      c.id === id &&
+      c.id !== props.component.id &&
+      eligibleTable(c) &&
+      sameReportSource(props.design, props.component.dataset, c.dataset),
+  );
   if (!source) {
     if (steps)
       props.component.combine = {
@@ -123,30 +187,38 @@ function add(which: 'keys' | 'columns') {
   <details
     v-if="
       (component.combine && !local) ||
-      (eligibleTable(component) && choices.length)
+      (eligibleTable(component) && (choices.length || datasets.length))
     "
     class="mt-3 rounded border p-3"
   >
-    <summary>组合其他图表的数据</summary>
+    <summary>组合报表数据或其他图表</summary>
     <fieldset class="mt-2 grid gap-2" :disabled="disabled">
       <label
-        >来源表格
+        >选择来源
         <select
-          aria-label="来源表格"
+          aria-label="组合数据来源"
           :value="local ? '' : spec?.source || ''"
-          @change="
-            reset(
-              ($event.target as HTMLSelectElement).value,
-              spec?.mode || 'LEFT',
-            )
-          "
+          @change="chooseSource(($event.target as HTMLSelectElement).value)"
         >
           <option value="">不组合</option>
+          <optgroup label="报表数据（无需单独展示）">
+            <option
+              v-for="d in datasets"
+              :key="d.id"
+              :value="'dataset:' + d.id"
+              :disabled="design.components.length >= 100"
+            >
+              {{ d.title || d.id }}
+            </option>
+          </optgroup>
           <option v-for="item in choices" :key="item.id" :value="item.id">
-            {{ item.title }}
+            {{ item.queryOnly ? '报表数据' : '图表' }} · {{ item.title }}
           </option>
         </select>
       </label>
+      <small class="text-muted-foreground"
+        >选择报表数据时，只使用其查询条件和统计结果，不在页面添加图表。只列出同一数据源的选项。</small
+      >
       <template v-if="spec && !local">
         <label
           >组合方式
@@ -172,7 +244,7 @@ function add(which: 'keys' | 'columns') {
           </select>
         </label>
         <p class="text-muted-foreground text-sm">
-          参与的图表必须完整返回，超过一页请先分组或缩小范围。{{
+          在同一数据源内组合全部结果。配置的前几名仍按原统计范围生效。{{
             union
               ? '逐列指定追加内容。'
               : membership

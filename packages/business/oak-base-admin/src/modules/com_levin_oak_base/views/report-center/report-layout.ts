@@ -1,5 +1,6 @@
 import type { ReportComponent, ReportLayoutNode, ReportPageDesign } from '../../api/report-definition-management-service';
 
+import { pruneQueryInputs } from './report-combinations';
 import { autoColumns, validSizing } from './report-responsive';
 
 type Container = Extract<ReportLayoutNode, { children: ReportLayoutNode[] }>;
@@ -10,6 +11,7 @@ export function layoutRowsForDesign(design: ReportPageDesign): Container[] {
   if (design.layout !== 'GRID') return [];
   const groups = new Map<number, ReportComponent[]>();
   for (const component of design.components) {
+    if (component.queryOnly) continue;
     const row = groups.get(component.position.y) || [];
     row.push(component);
     groups.set(component.position.y, row);
@@ -54,7 +56,7 @@ export function appendLayoutItem(design: ReportPageDesign, item: ReportLayoutNod
       ? { ...autoColumns, type: 'HORIZONTAL', id: nextId('row', containers(rows).map((node) => node.id)), children: [item] }
       : item);
   }
-  if (!validateLayoutRows(rows, new Set([...design.components.map((c) => c.id), ...(item.type === 'CHART' ? [item.componentId] : [])]))) return false;
+  if (!validateLayoutRows(rows, new Set([...design.components.filter(c=>!c.queryOnly).map((c) => c.id), ...(item.type === 'CHART' ? [item.componentId] : [])]))) return false;
   design.layoutRows = rows;
   return true;
 }
@@ -69,7 +71,7 @@ export function setLayoutDirection(design: ReportPageDesign, id: string, directi
   const target = containers(rows).find((item) => item.id === id);
   if (!target) return false;
   target.type = direction;
-  if (!validateLayoutRows(rows, new Set(design.components.map((item) => item.id)))) return false;
+  if (!validateLayoutRows(rows, new Set(design.components.filter(c=>!c.queryOnly).map((item) => item.id)))) return false;
   design.layoutRows = rows;
   return true;
 }
@@ -80,7 +82,7 @@ export function setLayoutPadding(design: ReportPageDesign, id: string, side: 'to
   const target = containers(rows).find((item) => item.id === id);
   if (!target) return false;
   target.padding = { top: 0, right: 0, bottom: 0, left: 0, ...design.styleDefaults?.layout?.padding, ...target.padding, [side]: value };
-  if (!validateLayoutRows(rows, new Set(design.components.map((item) => item.id)))) return false;
+  if (!validateLayoutRows(rows, new Set(design.components.filter(c=>!c.queryOnly).map((item) => item.id)))) return false;
   design.layoutRows = rows;
   return true;
 }
@@ -91,7 +93,7 @@ export function setLayoutRadius(design: ReportPageDesign, id: string, value: num
   const target = containers(rows).find((item) => item.id === id);
   if (!target) return false;
   target.radius = value;
-  if (!validateLayoutRows(rows, new Set(design.components.map((item) => item.id)))) return false;
+  if (!validateLayoutRows(rows, new Set(design.components.filter(c=>!c.queryOnly).map((item) => item.id)))) return false;
   design.layoutRows = rows;
   return true;
 }
@@ -121,6 +123,7 @@ export function removeLayoutItem(design: ReportPageDesign, target: ReportLayoutN
   }
   design.parameters = design.parameters.filter((parameter) => !parameter.owner || !removed.includes(parameter.owner));
   if (design.layoutRows.length === 0) delete design.layoutRows;
+  pruneQueryInputs(design);
   return removed;
 }
 

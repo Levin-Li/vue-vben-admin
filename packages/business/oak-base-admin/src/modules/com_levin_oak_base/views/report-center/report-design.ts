@@ -150,6 +150,7 @@ export function addComponent(
 ): ReportComponent {
   let bottom = 0;
   for (const item of design.components) {
+    if(item.queryOnly)continue;
     bottom = Math.max(bottom, item.position.y + item.position.height);
   }
   const component: ReportComponent = {
@@ -181,11 +182,11 @@ export function addComponent(
 /** 复制组件外观及条件绑定，数据集仍由原组件和副本共享。 */
 export function duplicateComponent(design: ReportPageDesign, index: number): ReportComponent | undefined {
   const source = design.components[index];
-  if (!source || design.components.length >= 100) return undefined;
-  const bottom = Math.max(0, ...design.components.map((item) => item.position.y + item.position.height));
+  if (!source || source.queryOnly || design.components.length >= 100) return undefined;
+  const bottom = Math.max(0, ...design.components.filter(c=>!c.queryOnly).map((item) => item.position.y + item.position.height));
   const position = { ...source.position, y: bottom };
   if (design.layout === 'GRID') {
-    if (!validGridPosition(position) || design.components.some((item) => !validGridPosition(item.position) || overlaps(position, item.position))) return undefined;
+    if (!validGridPosition(position) || design.components.some((item) => !item.queryOnly && (!validGridPosition(item.position) || overlaps(position, item.position)))) return undefined;
   } else if (![position.x, position.y, position.width, position.height].every(Number.isSafeInteger)
       || position.x < 0 || position.y < 0 || position.width < 1 || position.height < 1
       || position.x > 10_000 || position.y > 10_000 || position.width > 10_000 || position.height > 10_000) return undefined;
@@ -206,7 +207,8 @@ export function changeLayout(
   if (design.layout === layout) return true;
   const factor = layout === 'CANVAS' ? 40 : 1 / 40;
   // 先在副本上完成转换，任何组件越界时保留整页原布局。
-  const positions = design.components.map(({ position }) => ({
+  const visible=design.components.filter(c=>!c.queryOnly);
+  const positions = visible.map(({ position }) => ({
     x: Math.round(position.x * factor),
     y: Math.round(position.y * factor),
     width: Math.max(1, Math.round(position.width * factor)),
@@ -235,7 +237,7 @@ export function changeLayout(
       placed.push(position);
     }
   }
-  design.components.forEach((component, index) => Object.assign(component.position, positions[index]));
+  visible.forEach((component, index) => Object.assign(component.position, positions[index]));
   design.layout = layout;
   return true;
 }
@@ -279,7 +281,7 @@ export function setGridComponentColumns(design: ReportPageDesign, index: number,
   const width = 12 / columns;
   const slots = Array.from({ length: columns }, (_, slot) => slot * width)
     .sort((a, b) => Math.abs(a - component.position.x) - Math.abs(b - component.position.x));
-  const others = design.components.filter((_, itemIndex) => itemIndex !== index).map((item) => item.position);
+  const others = design.components.filter((c, itemIndex) => !c.queryOnly && itemIndex !== index).map((item) => item.position);
   // 新增组件默认位于上一行下方，改成窄卡片时先尝试并入紧邻的上一行。
   const previousRows = [...new Set(others.filter((other) => other.y + other.height === component.position.y)
     .map((other) => other.y))].sort((a, b) => b - a);
@@ -314,7 +316,7 @@ export function moveGridComponent(design: ReportPageDesign, index: number, x: nu
   const component = design.components[index];
   if (design.layout !== 'GRID' || !component) return false;
   const next = { ...component.position, x, y };
-  if (!validGridPosition(next) || design.components.some((other, i) => i !== index && overlaps(next, other.position))) return false;
+  if (!validGridPosition(next) || design.components.some((other, i) => !other.queryOnly && i !== index && overlaps(next, other.position))) return false;
   component.position.x = x;
   component.position.y = y;
   return true;
@@ -340,7 +342,7 @@ export function swapGridComponents(
   const a = { ...first.position, x: second.position.x, y: second.position.y };
   const b = { ...second.position, x: first.position.x, y: first.position.y };
   if (!validGridPosition(a) || !validGridPosition(b) || overlaps(a, b)
-      || design.components.some((other, index) => index !== from && index !== to && (overlaps(a, other.position) || overlaps(b, other.position)))) return false;
+      || design.components.some((other, index) => !other.queryOnly && index !== from && index !== to && (overlaps(a, other.position) || overlaps(b, other.position)))) return false;
   first.position.x = a.x; first.position.y = a.y;
   second.position.x = b.x; second.position.y = b.y;
   return true;
@@ -377,11 +379,12 @@ export function validateReportDesign(
   if (design.background.gradient && !isReportGradient(design.background.gradient)) errors.push('页面渐变配置不受支持');
   if (design.components.some((component) => (component.background?.color && !isReportColor(component.background.color))
     || (component.background?.gradient && !isReportGradient(component.background.gradient)))) errors.push('图表背景配置不受支持');
-  if (design.components.length === 0 && !design.layoutRows?.length) errors.push('请至少添加一个报表组件或布局');
-  if (design.layoutRows && (design.layout !== 'GRID' || !validateLayoutRows(design.layoutRows, new Set(design.components.map((item) => item.id)))))
+  const visible=design.components.filter(c=>!c.queryOnly);
+  if (visible.length === 0 && !design.layoutRows?.length) errors.push('请至少添加一个报表组件或布局');
+  if (design.layoutRows && (design.layout !== 'GRID' || !validateLayoutRows(design.layoutRows, new Set(visible.map((item) => item.id)))))
     errors.push('图表布局无效，请检查容器和图表');
-  if (!design.layoutRows && design.layout === 'GRID' && design.components.some((component, index) =>
-    design.components.slice(index + 1).some((other) => overlaps(component.position, other.position)))) {
+  if (!design.layoutRows && design.layout === 'GRID' && visible.some((component, index) =>
+    visible.slice(index + 1).some((other) => overlaps(component.position, other.position)))) {
     errors.push('网格组件位置重叠，请调整布局');
   }
   if (
@@ -686,6 +689,8 @@ export function validateReportDesign(
     if (!keyPattern.test(component.id) || componentKeys.has(component.id))
       errors.push('组件标识无效或重复');
     componentKeys.add(component.id);
+    if(component.queryOnly && (component.type!=='TABLE'||!design.components.some(c=>c!==component && c.combine?.source===component.id)))
+      errors.push('查询来源必须是参与组合的报表数据');
     for (const rule of component.formatRules??[]) {
       const visible=component.selectedFields??design.datasets.find(ds=>ds.id===component.dataset)?.fields.map(f=>f.fieldId)??[];
       const error=ruleError(rule);
@@ -778,7 +783,7 @@ export function validateReportDesign(
     else if (['DATE_RANGE', 'DATETIME_RANGE'].includes(parameter.type) && !usedRanges.has(parameter.key))
       errors.push(`时间范围条件 ${parameter.title || parameter.key} 尚未绑定筛选项`);
   if(design.dashboard){
-    const problem=dashboardError(design.dashboard,new Set(design.components.map(item=>item.id)));
+    const problem=dashboardError(design.dashboard,new Set(visible.map(item=>item.id)));
     if(problem)errors.push(problem);
   }
   if(design.filterLayout?.cascades?.length){
