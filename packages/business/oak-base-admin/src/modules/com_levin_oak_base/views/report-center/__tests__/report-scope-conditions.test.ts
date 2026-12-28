@@ -46,3 +46,18 @@ describe('数据集默认范围条件', () => {
     expect(dataset.scopeConditions).toHaveLength(1);
   });
 });
+
+it('按后端默认项使用授权范围，保留旧所属组织及关闭选择',()=>{
+  const data:ReportDataset={id:'d',root:'a',relations:[],filters:[],fields:[]};
+  const catalog:ReportSourceCatalog={sources:[{id:'a',title:'订单',fields:[],scopeCapabilities:{
+    tenant:true,organization:true,personal:true,confidential:true,
+    defaultKinds:['TENANT','ORG_ACCESS','PERSONAL','CONFIDENTIAL'],
+  }}],relations:[]};
+  syncScopeConditions(data,catalog);
+  expect(data.scopeConditions?.map(c=>c.kind)).toEqual(['TENANT','ORG_ACCESS','PERSONAL','CONFIDENTIAL']);
+  data.scopeConditions![1]!.kind='ORGANIZATION';
+  data.scopeConditions![2]!.enabled=false;
+  syncScopeConditions(data,catalog);
+  expect(data.scopeConditions![1]!.kind).toBe('ORGANIZATION');
+  expect(data.scopeConditions![2]!.enabled).toBe(false);
+});

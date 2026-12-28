@@ -1,3 +1,4 @@
+import { contextTitle } from './report-context-options';
 import type { ReportDataset,ReportDatasetField,ReportJoinRule,ReportSourceCatalog } from '../../api/report-definition-management-service';
 import { analysisTitle } from './report-analysis';
 import { logicText,periods } from './report-formula';
@@ -104,9 +105,9 @@ export function describeReport(d:ReportDataset,c:ReportSourceCatalog){
     const matching=rule?.conditions?.map(item=>title(edge?.rightSource??'',item.name)+cmp(item.operator)+display(edge?.rightSource??'',item.name,item.literal??'')).join(' 且 ');
     parts.push(roleName(d,c,id)+'采用“'+joinModes[mode]+'”'+(matching?'，匹配'+matching:'')+(['SUMMARY','JOIN'].includes(mode)&&d.leftRelations?.includes(id)?'，保留无匹配记录':''));
   }
-  const active=d.filters.filter(f=>!f.context);
+  const active=d.filters.filter(f=>!f.context||!!f.groupPath);
   const combine=(items:{groupPath?:string}[],any:boolean,labels:string[])=>logicText(items,any).replace(/\d+/g,i=>labels[Number(i)-1]??'失效条件');
-  const condition=(f:ReportDataset['filters'][number])=>title(f.source,f.name)+(f.period?f.period==='COMPLETE'?'过去'+f.days+'个完整自然日（不含今天）':f.period==='RECENT'?'最近'+f.days+'天':periods[f.period]:cmp(f.operator)+(f.compareField?title(f.source,f.compareField):f.parameter?'输入参数':(f.literal!=null?[f.literal]:f.literals??[]).map(value=>display(f.source,f.name,value)).join('、')));
+  const condition=(f:ReportDataset['filters'][number])=>title(f.source,f.name)+(f.context?cmp(f.operator)+(contextTitle(f.context,c)):f.period?f.period==='COMPLETE'?'过去'+f.days+'个完整自然日（不含今天）':f.period==='RECENT'?'最近'+f.days+'天':periods[f.period]:cmp(f.operator)+(f.compareField?title(f.source,f.compareField):f.parameter?'输入参数':(f.literal!=null?[f.literal]:f.literals??[]).map(value=>display(f.source,f.name,value)).join('、')));
   if(active.length)parts.push('筛选'+combine(active,d.filterMatch==='ANY',active.map(condition)));
   const metricText=fields.map((name,i)=>{
     const f=d.fields[i]!;
@@ -115,7 +116,8 @@ export function describeReport(d:ReportDataset,c:ReportSourceCatalog){
       return name+'（仅统计'+combine(b.conditions,b.match==='ANY',b.conditions.map(condition))+'的记录）';
     return name;
   });
-  if(d.filters.some(f=>f.context))parts.push('同时应用身份条件');
+  const identities=d.filters.filter(f=>f.context && !f.groupPath);
+  if(identities.length)parts.push('同时应用身份条件：'+identities.map(condition).join(' 且 '));
   const groups=fields.filter((_,i)=>d.fields[i]?.aggregation==='NONE'),metrics=metricText.filter((_,i)=>d.fields[i]?.aggregation!=='NONE');
   if(groups.length)parts.push(metrics.length?'按'+groups.join('、')+(groups.at(-1)?.endsWith('分组')?'汇总':'分组'):'展示'+metricText.join('、'));
   if(metrics.length)parts.push('统计'+metrics.join('、'));

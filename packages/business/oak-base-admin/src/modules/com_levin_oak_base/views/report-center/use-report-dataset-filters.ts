@@ -14,7 +14,7 @@ export function useReportDatasetFilters(
   cleanBindings: (dataset: ReportDataset) => void,
 ) {
   function filterOperatorOptions(dataset: ReportDataset, filter: ReportDatasetFilter) {
-    if (filter.context === 'AUTHORIZED_ORG_IDS') return [{ label: '属于授权组织', value: 'IN' }];
+    if (filter.context === 'AUTHORIZED_ORG_IDS' || filter.context === 'AUTHORIZED_USER_IDS') return [{ label: '属于', value: 'IN' }];
     return operators(filterFieldType(dataset, filter), isExternalReportDataSource(dataset.dataSourceId))
       .filter(o=>filter.compareField==null || ['EQ','NE','LT','LE','GT','GE'].includes(o.value));
   }
@@ -51,6 +51,8 @@ export function useReportDatasetFilters(
     const field = datasetConditionFields(dataset, catalogFor(dataset)).find(
       (item) => item.source === filter.source && item.id === filter.name,
     );
+    const variables = !isExternalReportDataSource(dataset.dataSourceId) && dataset.root!=='dailyAccess'
+      ? catalogFor(dataset).filterVariables : undefined;
     if (field?.type === 'ENUM') return [
       { label: '页面共享条件', value: 'PARAMETER' },
       ...(field.choices || []).map((choice) => ({ label: choice.label, value: `LITERAL:${choice.value}` })),
@@ -63,19 +65,20 @@ export function useReportDatasetFilters(
         ? [{label:'另一个字段',value:'FIELD'}]:[]),
       ...(['STRING', 'INTEGER', 'DECIMAL', 'DATE', 'DATETIME', 'BOOLEAN'].includes(field?.type || '')
         ? [{ label: '固定值', value: 'FIXED' }] : []),
-      ...(field?.type === 'STRING'
+      ...(variables?.length ? variables.filter(v=>v.type===field?.type).map(v=>({label:v.title,value:v.id})) : []),
+      ...(!variables?.length && field?.type === 'STRING'
         ? [
             ...reportTextContextOptions,
             ...(isExternalReportDataSource(dataset.dataSourceId) ? [
-              { label: '当前用户组织', value: 'CURRENT_ORG_ID' },
-              { label: '当前授权组织列表', value: 'AUTHORIZED_ORG_IDS' },
+              { label: '我的组织', value: 'CURRENT_ORG_ID' },
+              { label: '我有权限的组织', value: 'AUTHORIZED_ORG_IDS' },
             ] : []),
           ]
         : []),
-      ...(field?.type === 'ORGANIZATION'
+      ...(!variables?.length && field?.type === 'ORGANIZATION'
         ? [
-            { label: '当前用户组织', value: 'CURRENT_ORG_ID' },
-            { label: '当前授权组织列表', value: 'AUTHORIZED_ORG_IDS' },
+            { label: '我的组织', value: 'CURRENT_ORG_ID' },
+            { label: '我有权限的组织', value: 'AUTHORIZED_ORG_IDS' },
           ]
         : []),
     ];
@@ -103,14 +106,15 @@ export function useReportDatasetFilters(
       while (used.has(`condition${index}`)) index += 1;
       filter.parameter = `condition${index}`;
     } else if (
-      isReportTextContext(value) || ['CURRENT_ORG_ID', 'AUTHORIZED_ORG_IDS'].includes(value)
+      isReportTextContext(value) || ['CURRENT_ORG_ID', 'AUTHORIZED_ORG_IDS'].includes(value) || catalogFor(dataset).filterVariables?.some(v=>v.id===value)
     ) {
       delete filter.parameter;
       delete filter.literal;
       delete filter.boundary;
-      delete filter.groupPath;
+      const variable=catalogFor(dataset).filterVariables?.find(v=>v.id===value);
+      if (!variable?.groupable || isExternalReportDataSource(dataset.dataSourceId)) delete filter.groupPath;
       filter.context = value as NonNullable<ReportDatasetFilter['context']>;
-      filter.operator = value === 'AUTHORIZED_ORG_IDS' ? 'IN' : 'EQ';
+      filter.operator = variable?.operator ?? (value === 'AUTHORIZED_ORG_IDS' ? 'IN' : 'EQ');
     } else if (value === 'FIXED') {
       delete filter.parameter;
       delete filter.context;

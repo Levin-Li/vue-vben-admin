@@ -4,7 +4,7 @@ import { operators } from './report-operators';
 import { groupItems,logicText,periods } from './report-formula';
 const props=defineProps<{ append?:()=>void; labels?:string[]; rows:{groupPath?:string;context?:string}[]; any:boolean; disabled?:boolean }>();
 const from=ref(0), to=ref(1), error=ref('');
-const items=computed(()=>props.rows.filter(r=>!r.context));
+const items=computed(()=>props.rows.filter(r=>!r.context||!!r.groupPath));
 function group(mode:'A'|'O') {
   if(props.disabled) return;
   if(from.value>=to.value || to.value>=items.value.length){
@@ -99,7 +99,7 @@ function clear() {
       <button type="button" class="text-primary" @click="group('O')">合为一组（或）</button>
       <button type="button" @click="clear">清除分组</button>
     </div>
-    <small class="text-muted-foreground">按条件顺序编号，先选外层，再选内层。身份条件独立生效，不参与编号。</small></details>
+    <small class="text-muted-foreground">按条件顺序编号，先选外层，再选内层。未入组的身份条件独立生效。选择“任一满足”子组后可在组内设置组织或人员变量。</small></details>
     <span v-if="error" role="alert">{{ error }}</span>
   </fieldset>
 </template>

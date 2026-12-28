@@ -1,6 +1,25 @@
 import type { ReportDataset, ReportPageDesign, ReportSourceCatalog } from '../../api/report-definition-management-service';
 import { hasInvalidLocalExternalRelations, isExternalReportDataSource } from './report-source-kind';
 
+type Kind=NonNullable<ReportDataset['scopeConditions']>[number]['kind'];
+export const scopeNames:Record<Kind,string>={
+  TENANT:'当前租户', ORGANIZATION:'我的组织（仅所属组织）', ORG_ACCESS:'我有权限的组织',
+  PERSONAL:'我的个人数据权限', CONFIDENTIAL:'我的机密访问等级',
+};
+export const scopeShort:Record<Kind,string>={
+  TENANT:'租户', ORGANIZATION:'组织', ORG_ACCESS:'组织', PERSONAL:'个人', CONFIDENTIAL:'机密等级',
+};
+export function canDisableScope(kind:Kind,catalog:ReportSourceCatalog){
+  const permissions=catalog.scopeConditionPermissions;
+  switch(kind){
+    case 'TENANT':return !!permissions?.canDisableTenant;
+    case 'ORG_ACCESS':case 'ORGANIZATION':return !!permissions?.canDisableOrganization;
+    case 'PERSONAL':return !!permissions?.canDisablePersonal;
+    case 'CONFIDENTIAL':return !!permissions?.canDisableConfidential;
+    default:return false;
+  }
+}
+
 /** 只依据服务端可信目录补齐范围条件，保留已有的管理员选择。 */
 export function syncScopeConditions(dataset: ReportDataset, catalog: ReportSourceCatalog): void {
   if (isExternalReportDataSource(dataset.dataSourceId) || hasInvalidLocalExternalRelations(dataset)) return;
@@ -15,8 +34,16 @@ export function syncScopeConditions(dataset: ReportDataset, catalog: ReportSourc
   const conditions: NonNullable<ReportDataset['scopeConditions']> = [];
   for (const id of sourceIds) {
     const capability = catalog.sources.find((source) => source.id === id)!.scopeCapabilities!;
-    for (const [kind, enabled] of [['TENANT', capability.tenant], ['ORGANIZATION', capability.organization]] as const) {
-      if (enabled) conditions.push(existing.find((item) => item.source === id && item.kind === kind) || { source: id, kind, enabled: true });
+    // 新版直接消费服务端默认项；旧目录仍使用旧的当前组织语义。
+    const kinds:Kind[]=capability.defaultKinds??[];
+    if(!capability.defaultKinds){
+      if(capability.tenant)kinds.push('TENANT');
+      if(capability.organization)kinds.push('ORGANIZATION');
+    }
+    for (const kind of kinds) {
+      const stored=existing.find(item=>item.source===id &&
+        (item.kind===kind || kind==='ORG_ACCESS' && item.kind==='ORGANIZATION'));
+      conditions.push(stored??{source:id,kind,enabled:true});
     }
   }
   if (conditions.length || dataset.scopeConditions) dataset.scopeConditions = conditions;
