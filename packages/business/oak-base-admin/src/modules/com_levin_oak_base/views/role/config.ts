@@ -5,7 +5,7 @@ import type { ScopeKind } from './scope-display';
 import { computed, ref, watch } from 'vue';
 
 import { rbacService } from '@levin/admin-framework/framework-commons/app/api/rbac-service';
-import { buildCrudOperationPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
+import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
 
 import { roleService, RoleService } from '../../api/role-service';
 import { standardCrudDataAttrTargets, fixedCrudDataAttrTargets } from '../../api/standard-crud-data-attr-targets';
@@ -468,7 +468,7 @@ export const rolePageCrudConfig: CrudPageConfig = {
 };
 
 export function useRolePageConfig(entry?: {
-  canOpen(kind: 'resources' | 'scope', record: Record<string, any>): boolean;
+  canEdit(kind: 'resources' | 'scope', record: Record<string, any>): boolean;
   check(kind: 'resources' | 'scope', record: Record<string, any>): Promise<void>;
 }) {
   const scopeNames = ref<Record<ScopeKind, Record<string, string>>>({
@@ -505,6 +505,15 @@ export function useRolePageConfig(entry?: {
       }),
     ]);
   }
+  // 只读查看仅使用维护列表实际返回的权限，不从缺失字段推断授权。
+  const canPreview = (kind: 'resources' | 'scope', row: Record<string, any>) =>
+    kind === 'resources'
+      ? Array.isArray(row.permissionList)
+      : ['tenantScopeList', 'deniedTenantScopeList', 'domainScopeList',
+          'deniedDomainScopeList', 'orgScopeList', 'deniedOrgScopeList']
+          .some((key) => Array.isArray(row[key]));
+  const resourceReadOnly = ref(true);
+  const dataReadOnly = ref(true);
   const dataPermissionDialogOpen = ref(false);
   const pageKey = ref(0);
   const resourcePermissionDialogOpen = ref(false);
@@ -512,6 +521,36 @@ export function useRolePageConfig(entry?: {
   const selectedResourcePermissionRecord = ref<null | Record<string, any>>(
     null,
   );
+
+  function permissionAction(kind: 'resources' | 'scope') {
+    const resources = kind === 'resources';
+    const label = resources ? '资源权限' : '数据权限';
+    const selected = resources ? selectedResourcePermissionRecord : selectedDataPermissionRecord;
+    const readOnly = resources ? resourceReadOnly : dataReadOnly;
+    const open = resources ? resourcePermissionDialogOpen : dataPermissionDialogOpen;
+    return {
+      allowTenantPublicReadonly: true,
+      badgeItems: resources ? getResourcePermissionBadgeItems : getDataPermissionBadgeItems,
+      label: label + '分配',
+      permission: buildApiMethodPermissions(roleMaintenanceService, 'maintenanceList'),
+      visible: (row: Record<string, any>) =>
+        Boolean(entry && (entry.canEdit(kind, row) || canPreview(kind, row))),
+      rowLabel: (row: Record<string, any>) =>
+        label + (entry?.canEdit(kind, row) ? '分配' : '查看'),
+      handler: async (row: Record<string, any>) => {
+        if (!entry) throw new Error('缺少分配入口权限配置');
+        const editable = entry.canEdit(kind, row);
+        if (editable) await entry.check(kind, row);
+        else if (!canPreview(kind, row)) throw new Error('无可查看的' + label);
+        // 打开时固定模式，避免字段策略刷新把列表快照提升为可编辑详情。
+        readOnly.value = !editable;
+        selected.value = row;
+        open.value = true;
+      },
+      reloadAfterAction: false,
+      successMessage: false as const,
+    };
+  }
 
   const profileEdit = useProfileAuthorizationEdit(roleService, roleAuthorizationFields);
   const config = computed(() => ({
@@ -538,40 +577,8 @@ export function useRolePageConfig(entry?: {
     }),
     rowActions: [
       ...(rolePageCrudConfig.rowActions || []),
-      {
-        allowTenantPublicReadonly: true,
-        badgeItems: getResourcePermissionBadgeItems,
-        visible: (record: Record<string, any>) => entry?.canOpen('resources', record) ?? false,
-        handler: async (record: Record<string, any>) => {
-          if (!entry) throw new Error('缺少分配入口权限配置');
-          await entry.check('resources', record);
-          selectedResourcePermissionRecord.value = record;
-          resourcePermissionDialogOpen.value = true;
-        },
-        label: '资源权限分配',
-        permission:
-          rolePageCrudConfig.editPermission ||
-          buildCrudOperationPermissions(rolePageCrudConfig, 'update'),
-        reloadAfterAction: false,
-        successMessage: false as const,
-      },
-      {
-        allowTenantPublicReadonly: true,
-        badgeItems: getDataPermissionBadgeItems,
-        visible: (record: Record<string, any>) => entry?.canOpen('scope', record) ?? false,
-        handler: async (record: Record<string, any>) => {
-          if (!entry) throw new Error('缺少分配入口权限配置');
-          await entry.check('scope', record);
-          selectedDataPermissionRecord.value = record;
-          dataPermissionDialogOpen.value = true;
-        },
-        label: '数据权限分配',
-        permission:
-          rolePageCrudConfig.editPermission ||
-          buildCrudOperationPermissions(rolePageCrudConfig, 'update'),
-        reloadAfterAction: false,
-        successMessage: false as const,
-      },
+      permissionAction('resources'),
+      permissionAction('scope'),
     ],
   }));
 
@@ -598,6 +605,8 @@ export function useRolePageConfig(entry?: {
     loadScopeNames,
     pageKey,
     resourcePermissionDialogOpen,
+    dataReadOnly,
+    resourceReadOnly,
     selectedDataPermissionRecord,
     selectedResourcePermissionRecord,
     scopeNames,

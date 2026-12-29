@@ -773,7 +773,7 @@ const LinkedResourceBadge = (badgeProps: {
             'data-test': `permission-linked-${badgeProps.id}`,
             'aria-label': `关联 ${resources.length} 个资源权限`,
             class:
-              'bg-primary text-primary-foreground relative -top-1.5 ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[0.625rem] font-medium leading-none',
+              'bg-primary text-primary-foreground ml-1 inline-flex h-4 min-w-4 shrink-0 self-start items-center justify-center rounded-full px-1 text-[0.625rem] font-medium leading-none',
             onClick(event: MouseEvent) {
               event.preventDefault();
               event.stopPropagation();
@@ -926,7 +926,7 @@ const SharedPermissionBadge = (badgeProps: { permissionExpr: string }) => {
     {
       type: 'button',
       class:
-        'text-primary bg-primary/10 relative -top-1.5 ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[0.625rem] font-medium leading-none',
+        'text-primary bg-primary/10 ml-1 inline-flex h-4 min-w-4 shrink-0 self-start items-center justify-center rounded-full px-1 text-[0.625rem] font-medium leading-none',
       'data-test': `permission-shared-${expression}`,
       'aria-label': `共享 ${locations.length} 处，查看同步位置`,
       title: `${locations.length}处共用权限`,

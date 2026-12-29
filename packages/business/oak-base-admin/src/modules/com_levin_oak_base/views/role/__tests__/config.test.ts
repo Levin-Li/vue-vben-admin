@@ -36,7 +36,7 @@ vi.mock('../../api-module', () => ({
 vi.mock(
   '@levin/admin-framework/framework-commons/shared/crud-permissions',
   () => ({
-    buildCrudOperationPermissions: () => 'Role:update',
+    buildApiMethodPermissions: () => ['Role:list'],
   }),
 );
 
@@ -198,4 +198,39 @@ describe('role page config', () => {
       exclusiveRoleList: ['R_CUSTOMER'],
     });
   });
+});
+
+describe('角色权限操作', () => {
+  it('按两类分配权限独立切换名称和打开方式，缺少快照时隐藏查看入口', async () => {
+    const check = vi.fn();
+    const page = useRolePageConfig({ canEdit: (kind) => kind === 'scope', check });
+    const [resource, data] = page.config.value.rowActions.slice(-2);
+    if (!resource?.visible || !resource.rowLabel || !data?.rowLabel) throw new Error('缺少角色权限入口');
+    const row = { id: 'role', permissionList: [] };
+    expect(resource.visible({ id: 'role' })).toBe(false);
+    expect(resource.visible(row)).toBe(true);
+    expect(resource.rowLabel(row)).toBe('资源权限查看');
+    expect(data.rowLabel(row)).toBe('数据权限分配');
+    await resource.handler(row);
+    expect(page.resourceReadOnly.value).toBe(true);
+    expect(check).not.toHaveBeenCalled();
+    await data.handler(row);
+    expect(page.dataReadOnly.value).toBe(false);
+    expect(check).toHaveBeenCalledWith('scope', row);
+  });
+});
+
+it('两项都只读时保留两个查看入口，缺失范围时拒绝打开数据权限', async () => {
+  const check = vi.fn();
+  const page = useRolePageConfig({ canEdit: () => false, check });
+  const row = { id: 'public', tenantId: null, permissionList: [], orgScopeList: [] };
+  const actions = page.config.value.rowActions.slice(-2);
+  expect(actions.map((item) => item.rowLabel?.(row))).toEqual(['资源权限查看', '数据权限查看']);
+  expect(actions.every((item) => item.visible?.(row))).toBe(true);
+  const data = actions[1]!;
+  await expect(data.handler({ id: 'public' })).rejects.toThrow('无可查看');
+  await data.handler(row);
+  expect(page.dataReadOnly.value).toBe(true);
+  expect(page.dataPermissionDialogOpen.value).toBe(true);
+  expect(check).not.toHaveBeenCalled();
 });

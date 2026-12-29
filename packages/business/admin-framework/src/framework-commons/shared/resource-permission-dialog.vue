@@ -34,6 +34,7 @@ const props = withDefaults(
     saveTarget: ResourcePermissionSaveTarget;
     autoIncludeMenuAncestors?: (menuPath: string) => boolean;
     readOnly?: boolean;
+    readOnlyMessage?: string;
     localSnapshot?: {
       code?: string;
       id: string;
@@ -260,7 +261,7 @@ watch(
     </template>
     <Alert v-if="staleMenus.length" class="mb-4" type="warning" show-icon
       :message="'以下菜单的读取依赖未同步或当前账号无法转授，请先核对页面路由：' + staleMenus.slice(0, 8).join('、') + (staleMenus.length > 8 ? '等' : '')" />
-    <Alert v-if="readOnly" class="mb-4" message="平台公共角色，不可编辑" show-icon type="info" />
+    <Alert v-if="readOnly" class="mb-4" :message="readOnlyMessage || '平台公共角色，不可编辑'" show-icon type="info" />
     <div
       class="space-y-4 overflow-y-auto pr-2"
       style="max-height: calc(var(--admin-interface-viewport-height, 100vh) - 13.75rem)"

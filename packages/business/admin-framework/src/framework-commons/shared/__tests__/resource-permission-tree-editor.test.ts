@@ -1717,6 +1717,7 @@ describe('权限表达式共享状态', () => {
     const selector = `[data-test="permission-shared-${sharedPermission}"]`;
     expect(wrapper.findAll(selector)).toHaveLength(2);
     expect(wrapper.get(selector).text()).toBe('3');
+    expect(wrapper.get(selector).classes()).toEqual(expect.arrayContaining(['self-start', 'shrink-0']));
     expect(wrapper.get(selector).attributes('title')).toBe('3处共用权限');
     expect(wrapper.get(selector).attributes('aria-label')).toBe(
       '共享 3 处，查看同步位置',
@@ -1892,6 +1893,7 @@ describe('操作权限关联资源权限', () => {
     );
     expect(badge.text()).toBe('3');
     expect(badge.classes()).toContain('bg-primary');
+    expect(badge.classes()).toEqual(expect.arrayContaining(['self-start', 'shrink-0']));
     expect(badge.attributes('aria-label')).toBe('关联 3 个资源权限');
     await badge.trigger('mouseenter');
     await expect

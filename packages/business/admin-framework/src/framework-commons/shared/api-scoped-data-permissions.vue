@@ -44,8 +44,7 @@ const supportedAttributes = computed(() =>
     (item) =>
       (item.sourceKind === 'enum' || item.sourceKind === 'dict') &&
       item.sourceKey &&
-      item.values.length > 0 &&
-      (!props.readOnly || item.values.some((value) => selectedValues(item).has(value.name))),
+      item.values.length > 0,
   ),
 );
 
@@ -100,7 +99,7 @@ function toggleValue(
   values: string[],
   checked: boolean,
 ) {
-  if (!props.enabled) return;
+  if (props.readOnly || !props.enabled) return;
   emit('toggleValues', fieldKey(attribute), values, checked);
 }
 
@@ -117,12 +116,12 @@ function displayName(group: RbacDataAttrGroup) {
   >
     <template #content>
       <div class="max-h-80 min-w-52 space-y-3 overflow-y-auto" @click.stop>
-        <div v-if="!enabled" class="text-muted-foreground text-xs">
+        <div v-if="!enabled && !readOnly" class="text-muted-foreground text-xs">
           请先勾选接口操作
         </div>
-        <div v-if="(readOnly ? groups.some((group) => selectedGroups.has(displayName(group))) : groups.length > 0)" class="space-y-2">
+        <div v-if="groups.length > 0" class="space-y-2">
           <div class="text-muted-foreground text-xs">信息组</div>
-          <div v-for="group in (readOnly ? groups.filter((item) => selectedGroups.has(displayName(item))) : groups)" :key="group.permissionExpr">
+          <div v-for="group in groups" :key="group.permissionExpr">
             <Checkbox
               :checked="
                 selectedGroups.has(displayName(group)) &&
@@ -134,7 +133,7 @@ function displayName(group: RbacDataAttrGroup) {
               "
               :data-test="`api-group-${operation}-${group.name}`"
               @change="
-                emit('toggleGroup', displayName(group), $event.target.checked)
+                !readOnly && emit('toggleGroup', displayName(group), $event.target.checked)
               "
             >
               <Tooltip :title="group.attributes.join('、') || undefined">
@@ -153,7 +152,7 @@ function displayName(group: RbacDataAttrGroup) {
           </div>
           <div class="flex flex-wrap gap-x-3 gap-y-1">
             <Checkbox
-              v-for="value in (readOnly ? attribute.values.filter((item) => selectedValues(attribute).has(item.name)) : attribute.values)"
+              v-for="value in attribute.values"
               :key="value.name"
               :checked="
                 selectedValues(attribute).has(value.name) &&

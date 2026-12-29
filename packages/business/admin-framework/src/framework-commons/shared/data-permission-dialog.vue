@@ -75,6 +75,7 @@ const props = defineProps<{
   previewPayload?: DataPermissionPreviewPayload;
   reloadKey?: unknown;
   readOnly?: boolean;
+  readOnlyMessage?: string;
   saveTarget?: DataPermissionSaveTarget;
 }>();
 const emit = defineEmits<{ saved: []; 'update:open': [boolean] }>();
@@ -179,8 +180,14 @@ function visibleScopeValues(field: ScopeField): string[] {
     ? inheritedRoleScopes.value[field]
     : own || [];
 }
+const incompletePreview = computed(() => {
+  const detail = props.previewPayload?.detail;
+  return props.readOnly && detail && scopeTabs.some((tab) =>
+    !Object.hasOwn(detail, tab.allowField) || !Object.hasOwn(detail, tab.denyField),
+  );
+});
 const modalTitle = computed(
-  () => `${loadedTarget.value?.label || '目标'}数据权限分配`,
+  () => `${loadedTarget.value?.label || '目标'}数据权限${props.readOnly ? '查看' : '分配'}`,
 );
 const isPlatformOperator = computed(() => {
   const user = userStore.userInfo as Record<string, unknown> | null;
@@ -1343,8 +1350,8 @@ watch(
       </div>
     </template>
     <div class="flex h-full min-h-0 flex-col">
-      <Alert v-if="readOnly" class="mb-2" message="平台公共角色，不可编辑" show-icon type="info" />
-      <Alert v-if="readOnly && previewPayload && scopeTabs.some((tab) => !Object.hasOwn(previewPayload.detail, tab.allowField) || !Object.hasOwn(previewPayload.detail, tab.denyField))" class="mb-2" message="列表未返回完整的数据权限，部分范围无法展示。" show-icon type="warning" />
+      <Alert v-if="readOnly" class="mb-2" :message="readOnlyMessage || '平台公共角色，不可编辑'" show-icon type="info" />
+      <Alert v-if="incompletePreview" class="mb-2" message="列表未返回完整的数据权限，部分范围无法展示。" show-icon type="warning" />
       <Alert
         v-if="errorMessage"
         :message="errorMessage"

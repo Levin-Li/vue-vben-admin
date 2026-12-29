@@ -7,6 +7,7 @@ vi.mock('../config', async () => {
   return { useRolePageConfig: () => ({
     loadScopeNames: vi.fn(), scopeNames: ref({}), config: ref({}), dataPermissionDialogOpen: ref(false), handleSaved: vi.fn(), pageKey: ref(1),
     resourcePermissionDialogOpen: ref(true), selectedDataPermissionRecord: ref(null),
+    resourceReadOnly: ref(false), dataReadOnly: ref(false),
     selectedResourcePermissionRecord: ref({ id: 'role-1' }),
   }) };
 });

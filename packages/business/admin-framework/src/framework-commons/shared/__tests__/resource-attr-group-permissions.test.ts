@@ -59,7 +59,7 @@ const settle = async () => {
 };
 
 describe('api 属性组授权', () => {
-  it('只读接口范围只展示已授权组及字段值', async () => {
+  it('只读信息权限展示目录内全部候选，按角色授权勾选且禁止修改', async () => {
     const other = { ...group, name: '未授权组', permissionExpr: 'example:group:other' };
     const wrapper = mount(ApiScopedDataPermissions, { attachTo: document.body, props: { operation: action, enabled: true, readOnly: true, groups: [group, other], selected: [`@${action}:@财务信息|enum#Example#kind@A`], attributes: [{ attribute: 'kind', name: '类型', entityClass: 'Contract', sourceKind: 'enum', sourceKey: 'Example', values: [{ name: 'A', label: '客户', permissionExpr: 'old:a' }, { name: 'B', label: '供应商', permissionExpr: 'old:b' }] }] } });
     await wrapper.get(`[data-test="api-data-trigger-${action}"]`).trigger('click');
@@ -67,8 +67,15 @@ describe('api 属性组授权', () => {
     const body = new DOMWrapper(document.body);
     expect(body.text()).toContain('财务信息');
     expect(body.text()).toContain('客户');
-    expect(body.text()).not.toContain('未授权组');
-    expect(body.text()).not.toContain('供应商');
+    expect(body.text()).toContain('未授权组');
+    expect(body.text()).toContain('供应商');
+    const boxes = () => body.findAll<HTMLInputElement>('input[data-test^="api-"]');
+    expect(boxes().map(({ element }) => element.checked)).toEqual([true, false, true, false]);
+    expect(boxes().every(({ element }) => element.disabled)).toBe(true);
+    await wrapper.setProps({ selected: [action] });
+    expect(boxes().map(({ element }) => element.checked)).toEqual([false, false, false, false]);
+    expect(wrapper.emitted('toggleGroup')).toBeUndefined();
+    expect(wrapper.emitted('toggleValues')).toBeUndefined();
     expect((body.get(`[data-test="api-group-${action}-财务信息"]`).element as HTMLInputElement).disabled).toBe(true);
   });
   it('只读时属性组只展示已授权项并禁用复选框', async () => {

@@ -7,6 +7,7 @@ import { useUserStore } from '@vben/runtime/stores';
 
 import DataPermissionDialog from '@levin/admin-framework/framework-commons/shared/data-permission-dialog.vue';
 import ResourcePermissionDialog from '@levin/admin-framework/framework-commons/shared/resource-permission-dialog.vue';
+import { canMutateCrudRecord } from '@levin/admin-framework/framework-commons/shared/crud-editable-access';
 import { isPlatformUser } from '@levin/admin-framework/framework-commons/shared/user-identity';
 
 import { userService } from '../../api/user-service';
@@ -15,14 +16,23 @@ import { roleService } from '../../api/role-service';
 import { createDataPermissionCallbacks } from '../../data-permission-adapter';
 import CrudPage from '../crud-page.vue';
 import { isGeneratedReportMenuPath } from '../report-center/report-menu-permission';
-import { useRolePageConfig } from './config';
+import { rolePageCrudConfig, useRolePageConfig } from './config';
 import OrgScopeCell from './org-scope-cell.vue';
 import { createDataPermissionSnapshot, createResourcePermissionSnapshot } from './permission-snapshot';
 
 const assignments = useAssignmentAccess(roleService, ['resources', 'scope']);
 const userStore = useUserStore();
+function isPublicRole(row: null | Record<string, any>) {
+  return !isPlatformUser(userStore.userInfo) && row?.tenantId === null;
+}
+function canEdit(kind: 'resources' | 'scope', row: Record<string, any>) {
+  return !isPublicRole(row) && canMutateCrudRecord(rolePageCrudConfig.fields, row, userStore.userInfo)
+    && assignments.canOpen(kind);
+}
 const {
   config,
+  resourceReadOnly,
+  dataReadOnly,
   dataPermissionDialogOpen,
   handleSaved,
   loadScopeNames,
@@ -32,15 +42,9 @@ const {
   selectedResourcePermissionRecord,
   scopeNames,
 } = useRolePageConfig({
-  canOpen: (kind, record) => (!isPlatformUser(userStore.userInfo) && record.tenantId === null)
-    || assignments.canOpen(kind),
-  check: async (kind, record) => {
-    if (!isPlatformUser(userStore.userInfo) && record.tenantId === null) return;
-    await assignments.require(kind);
-  },
+  canEdit,
+  check: (kind) => assignments.require(kind),
 });
-const resourceReadOnly = computed(() => !isPlatformUser(userStore.userInfo) && selectedResourcePermissionRecord.value?.tenantId === null);
-const dataReadOnly = computed(() => !isPlatformUser(userStore.userInfo) && selectedDataPermissionRecord.value?.tenantId === null);
 const resourceSnapshot = computed(() => {
   const row = selectedResourcePermissionRecord.value;
   if (!resourceReadOnly.value || !row) return undefined;
@@ -66,6 +70,7 @@ const loadDataPermissionTarget = () => dataPermissionCallbacks().loadTarget();
 const saveDataPermissionTarget = async (changes: Record<string, any>) => {
   await assignments.require('scope');
   if (dataReadOnly.value || !selectedDataPermissionRecord.value?.id ||
+      !canEdit('scope', selectedDataPermissionRecord.value) ||
       String(selectedDataPermissionRecord.value.id) !== changes.id)
     throw new Error('角色只读或已变化，请重新选择');
   return dataPermissionCallbacks().saveTarget(changes);
@@ -101,6 +106,7 @@ async function saveResourcePermissionTarget(
 ) {
   await assignments.require('resources');
   if (resourceReadOnly.value || !selectedResourcePermissionRecord.value?.id ||
+      !canEdit('resources', selectedResourcePermissionRecord.value) ||
       String(selectedResourcePermissionRecord.value.id) !== changes.id)
     throw new Error('角色只读或已变化，请重新选择');
   return roleService.update({
@@ -130,10 +136,11 @@ async function saveResourcePermissionTarget(
       :load-impact="loadRoleImpact"
       :save-target="saveResourcePermissionTarget"
       :read-only="resourceReadOnly"
+      :read-only-message="isPublicRole(selectedResourcePermissionRecord) ? '平台公共角色，不可编辑' : '当前角色权限仅可查看'"
       :local-snapshot="resourceSnapshot"
       :auto-include-menu-ancestors="isGeneratedReportMenuPath"
       subject-label="角色"
-      title="角色资源权限分配"
+      :title="resourceReadOnly ? '角色资源权限查看' : '角色资源权限分配'"
       @saved="handleSaved"
     />
     <DataPermissionDialog
@@ -143,6 +150,7 @@ async function saveResourcePermissionTarget(
       :load-target="loadDataPermissionTarget"
       :save-target="saveDataPermissionTarget"
       :read-only="dataReadOnly"
+      :read-only-message="isPublicRole(selectedDataPermissionRecord) ? '平台公共角色，不可编辑' : '当前角色权限仅可查看'"
       :preview-payload="dataSnapshot"
       @saved="handleSaved"
     />
