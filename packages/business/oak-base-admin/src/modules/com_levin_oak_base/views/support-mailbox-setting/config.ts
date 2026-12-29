@@ -25,6 +25,7 @@ export const pageOperations = [
 
 /** 受理范围和配置动作由页面服务适配；列表工具与字段展示使用公共 CRUD。 */
 export function createSupportMailboxSettingCrudConfig(options: {
+  channels: { label: string; value: string }[];
   channelLabel: (value: string) => string;
   list: NonNullable<CrudApiService['list']>;
 }): CrudPageConfig {
@@ -89,6 +90,7 @@ export function createSupportMailboxSettingCrudConfig(options: {
       },
       {
         key: 'inboundChannel',
+        options: options.channels,
         label: '收件方式',
         table: true,
         form: false,

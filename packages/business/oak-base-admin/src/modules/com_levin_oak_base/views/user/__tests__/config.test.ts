@@ -13,6 +13,9 @@ vi.mock('../../../api/user-service', () => ({
 
 vi.mock('../../api-module', () => ({
   tenantOptionsLoader: async () => [],
+  buildModuleEnumOptionsLoader: () => async () => [],
+  buildModuleDictOptionsLoader: () => async () => [],
+  confidentialLevelOptionsLoader: async () => [],
 }));
 
 describe('user page config', () => {

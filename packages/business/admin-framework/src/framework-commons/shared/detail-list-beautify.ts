@@ -7,7 +7,7 @@ import type {
 } from './list-beautify';
 
 import { formatDetailDisplayValue } from './detail-display';
-import { isListBeautifyCellEligible } from './list-beautify';
+import { getListBeautifyColumnType, isListBeautifyCellEligible } from './list-beautify';
 
 /**
  * 按字段键继承列表元数据，详情标题别名不改变预设。
@@ -21,6 +21,7 @@ export function resolveDetailListBeautifyConfig(
   column?: { title?: string; taggingDisplay?: ColumnBeautifyDisplay },
   listDisplay?: ListBeautifyDisplay,
   loading = false,
+  listOptions?: CrudFieldConfig['options'],
 ): ListBeautifyCellConfig | undefined {
   if (!listField) return;
 
@@ -33,6 +34,7 @@ export function resolveDetailListBeautifyConfig(
     return;
   const config: ListBeautifyCellConfig = {
     field: listField,
+    columnType: getListBeautifyColumnType(listField, listOptions),
     options: entry.field?.options ?? listField.options,
     title: column?.title || listField.label || entry.label,
     value: entry.value,

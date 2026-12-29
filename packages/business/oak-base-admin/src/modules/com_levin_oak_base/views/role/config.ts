@@ -13,7 +13,7 @@ import { useProfileAuthorizationEdit, roleAuthorizationFields } from '../../prof
 import {
   confidentialLevelOptionsLoader,
   DEFAULT_CRUD_MODAL_WIDTH,
-  moduleFetchDictOptions,
+  buildModuleDictOptionsLoader,
   roleOptionsLoader,
   tenantOptionsLoader,
 } from '../api-module';
@@ -27,8 +27,9 @@ import { formatScope } from './scope-display';
 const roleMaintenanceService = new RoleService();
 roleMaintenanceService.list = roleMaintenanceService.maintenanceList;
 
-const roleTypeOptionsLoader = () =>
-  moduleFetchDictOptions('com.levin.oak.base.entities.Role.type');
+const roleTypeOptionsLoader = buildModuleDictOptionsLoader(
+  'com.levin.oak.base.entities.Role.type',
+);
 
 function normalizeRoleConstraintValues(value: unknown) {
   if (!Array.isArray(value)) {

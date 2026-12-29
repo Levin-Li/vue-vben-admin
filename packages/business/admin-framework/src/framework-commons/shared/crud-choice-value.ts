@@ -1,6 +1,8 @@
 import type { SelectOption } from '../api';
 import type { CrudFieldConfig } from './types';
 
+import { choiceSource, markChoiceOptions } from './choice-source';
+
 function isSelectField(field: CrudFieldConfig) {
   return field.type === 'role-select' || field.type === 'select';
 }
@@ -9,15 +11,15 @@ export function normalizeCrudChoiceOptions(
   field: Pick<CrudFieldConfig, 'valueType'>,
   options: readonly SelectOption[],
 ): SelectOption[] {
-  if (field.valueType !== 'number') {
-    return [...options];
-  }
-
-  return options.map((option) =>
-    typeof option.ordinal === 'number'
-      ? { ...option, value: option.ordinal }
-      : option,
-  );
+  const source = choiceSource(options);
+  const result = field.valueType === 'number'
+    ? options.map((option) =>
+        typeof option.ordinal === 'number'
+          ? { ...option, value: option.ordinal }
+          : option,
+      )
+    : [...options];
+  return source ? markChoiceOptions(result, source) : result;
 }
 
 export function findMatchingCrudChoiceOption(

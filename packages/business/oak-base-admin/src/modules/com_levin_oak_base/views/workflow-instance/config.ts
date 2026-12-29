@@ -45,6 +45,8 @@ const statusLabels: Record<string, string> = {
   Applied: '已应用',
   Failed: '处理失败',
 };
+// 展示候选覆盖已知状态，查询仍只使用服务端支持的筛选集合。
+const displayOptions = Object.entries(statusLabels).map(([value, label]) => ({ value, label }));
 export const workflowInstanceStatusLabel = (value?: string) =>
   value ? (statusLabels[value] ?? value) : '—';
 
@@ -183,6 +185,7 @@ export function createWorkflowInstanceCrudConfig(options: {
       },
       {
         key: 'executionStatus',
+        options: displayOptions,
         label: '执行状态',
         table: true,
         form: false,
@@ -193,6 +196,7 @@ export function createWorkflowInstanceCrudConfig(options: {
       },
       {
         key: 'outcome',
+        options: displayOptions,
         label: '审批结果',
         table: true,
         form: false,
@@ -202,6 +206,7 @@ export function createWorkflowInstanceCrudConfig(options: {
       },
       {
         key: 'effectStatus',
+        options: displayOptions,
         label: '业务交付',
         table: true,
         form: false,

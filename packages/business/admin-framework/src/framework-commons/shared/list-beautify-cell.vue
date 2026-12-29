@@ -26,7 +26,7 @@ const lineClamp = computed(() => {
 
 const mode = computed(() => resolveListBeautifyMode(props));
 const columnType = computed(
-  () => props.columnType ?? getListBeautifyColumnType(props.field),
+  () => props.columnType ?? getListBeautifyColumnType(props.field, props.options),
 );
 function text(value: unknown): string {
   if (isListBeautifyEmptyValue(value)) return '-';

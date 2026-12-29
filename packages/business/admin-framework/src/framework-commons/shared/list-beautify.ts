@@ -1,6 +1,7 @@
 import type { SelectOption } from '../api';
 import type { CrudFieldConfig } from './types';
 
+import { choiceSource } from './choice-source';
 import { isCrudBooleanField } from './crud-boolean-display';
 
 export type ListBeautifyDisplay = 'default' | 'off';
@@ -51,11 +52,18 @@ export interface ListBeautifyPreset {
 /** 枚举/字典来源优先，不能仅因两个选项或布尔编码误判成布尔列。 */
 export function getListBeautifyColumnType(
   field?: CrudFieldConfig,
+  options?: readonly SelectOption[],
 ): ListBeautifyColumnType {
-  const source = field?.loadOptions?.optionSource;
+  // 来源由加载器或当前结果携带，不能写回共享字段，避免跨页面、租户或请求串用。
+  const source = field?.loadOptions?.optionSource ??
+    choiceSource(options) ?? choiceSource(field?.options);
   if (source === 'enum' || source === 'dictionary') return source;
   if (isCrudBooleanField(field)) return 'boolean';
-  return isFiniteChoiceField(field) ? 'enum' : 'other';
+  if (!field || source === 'remote') return 'other';
+  if (Array.isArray(field.options) ||
+    (field.type === 'select' && !field.loadOptions && !field.remoteSearch))
+    return 'enum';
+  return 'other';
 }
 
 /** 顺序属于持久展示契约，不能按加载顺序重排或随意增删。 */
@@ -110,15 +118,11 @@ function statusTone(label: string): ListBeautifyTone {
     : 'normal';
 }
 
-export function isFiniteChoiceField(field?: CrudFieldConfig): boolean {
-  return Boolean(
-    field &&
-    (isCrudBooleanField(field) ||
-      field.loadOptions?.optionSource === 'enum' ||
-      field.loadOptions?.optionSource === 'dictionary' ||
-      Array.isArray(field.options) ||
-      (field.type === 'select' && !field.loadOptions && !field.remoteSearch)),
-  );
+export function isFiniteChoiceField(
+  field?: CrudFieldConfig,
+  options?: readonly SelectOption[],
+): boolean {
+  return getListBeautifyColumnType(field, options) !== 'other';
 }
 
 /** 标题以名称/姓名/用户名/组织/人员/部门/机构/公司/员工/成员结尾时默认启用首字名称样式，保留 xxx名称。 */
@@ -131,18 +135,20 @@ export function resolveListBeautifyMode({
   columnDisplay,
   columnType,
   field,
+  options,
   listDisplay,
   title,
 }: {
   columnDisplay?: ColumnBeautifyDisplay;
   columnType?: ListBeautifyColumnType;
   field?: CrudFieldConfig;
+  options?: readonly SelectOption[];
   listDisplay?: ListBeautifyDisplay;
   title: string;
 }): ListBeautifyMode {
   const forced = columnDisplay === 'on';
   if (listDisplay === 'off' && !forced) return 'none';
-  if ((columnType && columnType !== 'other') || isFiniteChoiceField(field))
+  if ((columnType ?? getListBeautifyColumnType(field, options)) !== 'other')
     return 'tag';
   if (isListNameTitle(title)) return 'name';
   return forced ? 'tag' : 'none';
@@ -167,7 +173,7 @@ export function isListBeautifyLinkField(
 /**
  * 列表和详情共用的可标签化资格。
  *
- * 资格只读取列表字段元数据与已生效的显示设置；详情附加的 options 仅用于文案，
+ * 资格只读取列表字段、已授权的列表选项来源与显示设置；详情附加的 options 仅用于文案，
  * 不能作为有限选项证据（普通详情字段也会携带空数组）。
  */
 export function isListBeautifyCellEligible(

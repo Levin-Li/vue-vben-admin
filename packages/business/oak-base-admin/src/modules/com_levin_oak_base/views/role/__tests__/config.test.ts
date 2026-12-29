@@ -28,7 +28,7 @@ vi.mock('../../../api/role-service', () => ({
 vi.mock('../../api-module', () => ({
   confidentialLevelOptionsLoader: async () => [],
   DEFAULT_CRUD_MODAL_WIDTH: 'min(80vw, 80rem)',
-  moduleFetchDictOptions: () => async () => [],
+  buildModuleDictOptionsLoader: () => async () => [],
   roleOptionsLoader: async () => [],
   tenantOptionsLoader: vi.fn(async () => []),
 }));

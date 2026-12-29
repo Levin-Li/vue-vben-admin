@@ -210,10 +210,12 @@ function scopeSelection(state: Record<string, unknown>) {
     ? record
     : undefined;
 }
+const channels = ref<{ label: string; value: NotificationChannel }[]>([]);
 const crudConfig = computed(() => ({
   ...createWorkflowNotificationRouteCrudConfig({
     apiService: { list: listRoutes },
     initialQuery: initialQuery.value,
+    channels: channels.value,
     loadChannels,
   }),
   rowActions: [
@@ -318,7 +320,6 @@ async function updateEnabled(
     enableBusy.value = next;
   }
 }
-const channels = ref<{ label: string; value: NotificationChannel }[]>([]);
 const current = ref<WorkflowNotificationRouteRecord>();
 const opened = ref(false);
 const busy = ref(false);

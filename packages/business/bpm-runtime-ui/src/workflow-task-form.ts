@@ -166,22 +166,26 @@ export function validateWorkflowAction(
   return errors;
 }
 
+const workflowLabels: Record<string, string> = {
+  Todo: '待处理',
+  Completed: '已结束',
+  Cancelled: '已取消',
+  Running: '运行中',
+  Suspended: '已挂起',
+  PendingEffects: '等待业务处理',
+  Approved: '通过',
+  Rejected: '拒绝',
+  Withdrawn: '已撤回',
+  Terminated: '已终止',
+  Pending: '待处理',
+  Applied: '已应用',
+  Failed: '处理失败',
+};
+export const workflowDisplayOptions = Object.entries(workflowLabels).map(
+  ([value, label]) => ({ value, label }),
+);
+
 /** 展示以服务端事实为准，未知状态保留原值以避免伪造成功。 */
 export function workflowStatusLabel(value?: string) {
-  const labels: Record<string, string> = {
-    Todo: '待处理',
-    Completed: '已结束',
-    Cancelled: '已取消',
-    Running: '运行中',
-    Suspended: '已挂起',
-    PendingEffects: '等待业务处理',
-    Approved: '通过',
-    Rejected: '拒绝',
-    Withdrawn: '已撤回',
-    Terminated: '已终止',
-    Pending: '待处理',
-    Applied: '已应用',
-    Failed: '处理失败',
-  };
-  return value ? (labels[value] ?? value) : '—';
+  return value ? (workflowLabels[value] ?? value) : '—';
 }

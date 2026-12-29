@@ -134,3 +134,55 @@ describe('列表 DOM 回归', () => {
     wrapper.unmount();
   });
 });
+
+it('下游 CRUD 无加载器标记时从项目 API 结果识别枚举和字典，不标记远程关联', async () => {
+  const { fetchDictOptions, fetchEnumOptions, fetchOptions } = await import('../../api');
+  const get = vi.mocked(mocks.get) as ReturnType<typeof vi.fn>;
+  get.mockImplementation(async (path: string) => {
+    if (path.endsWith('/Dict/retrieveByCode'))
+      return { status: 200, data: { itemList: [{ name: '投流', code: 'traffic' }] } };
+    if (path.includes('/enums/'))
+      return { options: [{ label: '正式员工（在职）', value: 'Staff', ordinal: 1 }] };
+    if (path.endsWith('/Owner/list')) return [{ name: '关联人', id: 'u1' }];
+    return { items: [], total: 0 };
+  });
+  const loaders = [
+    vi.fn(() => fetchDictOptions('example.type', '/custom')),
+    vi.fn(() => fetchEnumOptions('example.User$Category', '/custom')),
+    vi.fn(() => fetchOptions('/Owner/list')),
+  ];
+  const wrapper = mount(CrudPage, {
+    global: {
+      plugins: [createPinia()],
+      stubs: { Page: { template: '<div><slot /></div>' } },
+    },
+    props: {
+      config: {
+        title: '自定义页面',
+        apiBase: '/Sample',
+        fields: ['type', 'category', 'owner'].map((key, index) => ({
+          key, label: ['业务分类', '身份类别', '关联对象'][index]!,
+          type: 'select' as const, table: true, form: false,
+          ...(key === 'category' ? { valueType: 'number' as const } : {}),
+          loadOptions: loaders[index],
+        })),
+        apiService: { list: async () => ({
+          items: [{ id: 'a', type: 'traffic', category: 1, owner: 'u1' }], totals: 1,
+        }) },
+      },
+    },
+  });
+  try {
+    await vi.waitFor(() => {
+      const tags = wrapper.findAll('.list-beautify-tag').map((tag) => tag.text());
+      expect(tags).toContain('投流');
+      expect(tags).toContain('正式员工');
+      expect(tags).not.toContain('关联人');
+      expect(wrapper.text()).toContain('关联人');
+    });
+    for (const loader of loaders) expect(loader).not.toHaveProperty('optionSource');
+  } finally {
+    wrapper.unmount();
+    get.mockReset();
+  }
+});

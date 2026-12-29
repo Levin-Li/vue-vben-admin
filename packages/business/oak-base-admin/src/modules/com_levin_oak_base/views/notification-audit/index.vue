@@ -14,6 +14,7 @@ import { useUserStore } from '@vben/runtime/stores';
 import { notifyApiErrorOnce } from '@levin/admin-framework/framework-commons/app/api';
 import { useRbacAccess } from '@levin/admin-framework/framework-commons/rbac-access';
 import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
+import ListBeautifyCell from '@levin/admin-framework/framework-commons/shared/list-beautify-cell.vue';
 import CrudPage from '@levin/admin-framework/framework-commons/shared/dynamic-crud-page.vue';
 import { isPlatformUser } from '@levin/admin-framework/framework-commons/shared/user-identity';
 import {
@@ -60,7 +61,7 @@ const statusLabel = (value: string) =>
   statuses.value.find((item) => item.value === value)?.label || '状态不可用';
 const channelLabel = (value: string) =>
   channels.value.find((item) => item.value === value)?.label || '渠道不可用';
-const outcomeLabel = (value: string) =>
+const outcomeLabel = (value: unknown) =>
   outcomes.value.find((item) => item.value === value)?.label || '结果不可用';
 const detail = ref<AuditDetail>();
 const detailTenantId = ref<string>();
@@ -106,6 +107,7 @@ const crudConfig = computed(() =>
     initialQuery: initialQuery.value,
     statuses: statuses.value,
     statusLabel,
+    channels: channels.value,
     channelLabel,
   }),
 );
@@ -340,7 +342,13 @@ onMounted(async () => {
         >
           <template #bodyCell="{ column, record }">
             <div v-if="column.key === 'outcome'">
-              {{ outcomeLabel(record.outcome) }}
+              <ListBeautifyCell
+                title="结果"
+                column-type="enum"
+                :value="record.outcome"
+                :options="outcomes"
+                :format-value="outcomeLabel"
+              />
             </div>
           </template>
         </Table>

@@ -9485,6 +9485,7 @@ function getDetailBeautifyConfig(entry: DetailDisplayEntry) {
     getPageDisplayHeader(entry.key),
     pageDisplayConfig.value.list?.taggingDisplay,
     isTableDisplayOptionLoading(field),
+    getTableDisplayFieldOptions(field),
   );
 }
 

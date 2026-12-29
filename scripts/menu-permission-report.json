@@ -6914,7 +6914,7 @@
     "triggers": [
       {
         "ref": "/NotificationAudit/list",
-        "at": "views/notification-audit/index.vue:163",
+        "at": "views/notification-audit/index.vue:165",
         "actionName": "查看通知投递审计",
         "uses": [],
         "issues": [],
@@ -6923,18 +6923,18 @@
         "chain": [
           "listRecords"
         ],
-        "entry": "views/notification-audit/index.vue:102"
+        "entry": "views/notification-audit/index.vue:103"
       }
     ],
     "shared": [],
     "unresolved": [
       {
         "ref": "/NotificationAudit/retrieve",
-        "at": "views/notification-audit/index.vue:197",
+        "at": "views/notification-audit/index.vue:199",
         "actionName": "查看通知投递审计",
         "uses": [],
         "issues": [
-          "views/notification-audit/index.vue:197 /NotificationAudit/retrieve 未定位到唯一触发操作"
+          "views/notification-audit/index.vue:199 /NotificationAudit/retrieve 未定位到唯一触发操作"
         ],
         "request": {
           "kind": "read",
@@ -6947,7 +6947,7 @@
         "paths": [
           {
             "action": "row-actions · Button · 查看详情 · @click · open",
-            "at": "views/notification-audit/index.vue:293",
+            "at": "views/notification-audit/index.vue:295",
             "type": "模板事件",
             "chain": [
               "open"
@@ -6956,7 +6956,7 @@
           },
           {
             "action": "Modal · @ok · submit",
-            "at": "views/notification-audit/index.vue:367",
+            "at": "views/notification-audit/index.vue:375",
             "type": "模板事件",
             "chain": [
               "submit",
@@ -6971,7 +6971,7 @@
     "declaredActions": {},
     "conditional": [
       {
-        "at": "views/notification-audit/config.ts:58",
+        "at": "views/notification-audit/config.ts:59",
         "endpoint": "/Tenant/list",
         "condition": "下拉 tenantId · 仅平台用户可见 · 表单",
         "operation": "com.levin.oak.base:平台数据-平台租户::查询列表"
@@ -6995,20 +6995,20 @@
     },
     "repeated": {
       "basic /NotificationAudit/list": [
-        "views/notification-audit/config.ts:27",
-        "views/notification-audit/index.vue:163"
+        "views/notification-audit/config.ts:28",
+        "views/notification-audit/index.vue:165"
       ]
     },
     "evidence": [
-      "basic · /NotificationAudit/list · 适配器列表 notificationAuditService.list · views/notification-audit/index.vue:163",
-      "basic · /NotificationAudit/list · 页面查询声明 · views/notification-audit/config.ts:27"
+      "basic · /NotificationAudit/list · 适配器列表 notificationAuditService.list · views/notification-audit/index.vue:165",
+      "basic · /NotificationAudit/list · 页面查询声明 · views/notification-audit/config.ts:28"
     ],
     "authenticatedOnly": [
       "/rbac/fetchAuthorizedOrgTree",
       "EnumController"
     ],
     "review": [
-      "views/notification-audit/index.vue:197 /NotificationAudit/retrieve 未定位到唯一触发操作"
+      "views/notification-audit/index.vue:199 /NotificationAudit/retrieve 未定位到唯一触发操作"
     ]
   },
   "modules/com_levin_oak_base/views/online-code-gen/index.vue": {
@@ -9235,7 +9235,7 @@
     "declaredActions": {},
     "conditional": [
       {
-        "at": "views/role/config.ts:163",
+        "at": "views/role/config.ts:164",
         "endpoint": "/Tenant/list",
         "condition": "下拉 tenantId · 仅平台用户可见 · 查询",
         "operation": "com.levin.oak.base:平台数据-平台租户::查询列表"
@@ -9262,16 +9262,16 @@
     },
     "repeated": {
       "basic /Role/list": [
-        "views/role/config.ts:556",
-        "views/role/config.ts:72"
+        "views/role/config.ts:557",
+        "views/role/config.ts:73"
       ]
     },
     "evidence": [
-      "basic · /Dict/retrieveByCode · 下拉 inType 字典选项 · views/role/config.ts:31",
-      "basic · /Role/list · CRUD 列表 · views/role/config.ts:556",
-      "basic · /Role/list · CRUD 列表 · views/role/config.ts:72",
-      "create · /Dict/retrieveByCode · 下拉 type 字典选项 · views/role/config.ts:31",
-      "update · /Dict/retrieveByCode · 下拉 type 字典选项 · views/role/config.ts:31"
+      "basic · /Dict/retrieveByCode · 下拉 inType 字典选项 · views/role/config.ts:30",
+      "basic · /Role/list · CRUD 列表 · views/role/config.ts:557",
+      "basic · /Role/list · CRUD 列表 · views/role/config.ts:73",
+      "create · /Dict/retrieveByCode · 下拉 type 字典选项 · views/role/config.ts:30",
+      "update · /Dict/retrieveByCode · 下拉 type 字典选项 · views/role/config.ts:30"
     ],
     "authenticatedOnly": [
       "/Role/listUserRoleCode",
@@ -10485,11 +10485,11 @@
     "triggers": [
       {
         "ref": "/SupportMailboxSettingAction/retrieve",
-        "at": "views/support-mailbox-setting/index.vue:178",
+        "at": "views/support-mailbox-setting/index.vue:179",
         "actionName": "查看客服邮箱设置",
         "uses": [],
         "issues": [
-          "views/support-mailbox-setting/index.vue:178 /SupportMailboxSettingAction/retrieve 未定位到唯一触发操作"
+          "views/support-mailbox-setting/index.vue:179 /SupportMailboxSettingAction/retrieve 未定位到唯一触发操作"
         ],
         "requires": "record",
         "action": "row-actions · Button · 修改 · @click · open",
@@ -10497,14 +10497,14 @@
         "chain": [
           "open"
         ],
-        "entry": "views/support-mailbox-setting/index.vue:385"
+        "entry": "views/support-mailbox-setting/index.vue:386"
       },
       {
         "ref": "/User/list",
         "at": "views/support-user-selector.vue:45",
         "actionName": "查询列表",
         "uses": [
-          "views/support-mailbox-setting/index.vue:531 SupportUserSelector"
+          "views/support-mailbox-setting/index.vue:532 SupportUserSelector"
         ],
         "issues": [],
         "action": "UserOrgSelector · :user-load-api · loadUsers",
@@ -10518,11 +10518,11 @@
     "shared": [
       {
         "ref": "/TicketQueueAction/list",
-        "at": "views/support-mailbox-setting/index.vue:213",
+        "at": "views/support-mailbox-setting/index.vue:214",
         "actionName": "查询工单受理队列",
         "uses": [],
         "issues": [
-          "views/support-mailbox-setting/index.vue:213 /TicketQueueAction/list 未定位到唯一触发操作"
+          "views/support-mailbox-setting/index.vue:214 /TicketQueueAction/list 未定位到唯一触发操作"
         ],
         "request": {
           "kind": "read",
@@ -10535,7 +10535,7 @@
         "paths": [
           {
             "action": "Select · @search · searchQueues",
-            "at": "views/support-mailbox-setting/index.vue:526",
+            "at": "views/support-mailbox-setting/index.vue:527",
             "type": "模板事件",
             "chain": [
               "searchQueues"
@@ -10544,7 +10544,7 @@
           },
           {
             "action": "Select · @focus · searchQueues",
-            "at": "views/support-mailbox-setting/index.vue:527",
+            "at": "views/support-mailbox-setting/index.vue:528",
             "type": "模板事件",
             "emptyCall": true,
             "chain": [
@@ -10572,7 +10572,7 @@
       }
     ],
     "selectorBindings": [
-      "views/support-mailbox-setting/index.vue:446 · \n            () => rbacService.fetchAuthorizedOrgTreeByTenant(formTenantId!)\n           · 仅组织",
+      "views/support-mailbox-setting/index.vue:447 · \n            () => rbacService.fetchAuthorizedOrgTreeByTenant(formTenantId!)\n           · 仅组织",
       "views/support-scope-selector.vue:42 · loadTree · 列表路径",
       "views/support-user-selector.vue:95 · loadOrganizations · loadUsers"
     ],
@@ -10585,7 +10585,7 @@
     },
     "repeated": {},
     "evidence": [
-      "basic · /SupportMailboxSettingAction/list · 页面查询声明 · views/support-mailbox-setting/config.ts:31"
+      "basic · /SupportMailboxSettingAction/list · 页面查询声明 · views/support-mailbox-setting/config.ts:32"
     ],
     "authenticatedOnly": [
       "/rbac/fetchAuthorizedOrgTree",
@@ -11602,7 +11602,7 @@
     "triggers": [
       {
         "ref": "/JobPost/list",
-        "at": "views/user/config.ts:67",
+        "at": "views/user/config.ts:70",
         "actionName": "查询列表",
         "uses": [],
         "issues": [],
@@ -11611,7 +11611,7 @@
         "chain": [
           "jobPostOptionsLoader"
         ],
-        "entry": "views/user/config.ts:422"
+        "entry": "views/user/config.ts:425"
       },
       {
         "ref": "/User/retrieve",
@@ -11694,19 +11694,19 @@
     },
     "conditional": [
       {
-        "at": "views/user/config.ts:186",
+        "at": "views/user/config.ts:189",
         "endpoint": "/Tenant/list",
         "condition": "下拉 tenantId · 仅平台用户可见 · 查询",
         "operation": "com.levin.oak.base:平台数据-平台租户::查询列表"
       },
       {
-        "at": "views/user/config.ts:700",
+        "at": "views/user/config.ts:703",
         "endpoint": "/User/list",
         "condition": "referrerId · 表单用户 · 未指定租户",
         "operation": "com.levin.oak.base:系统数据-用户::查询列表"
       },
       {
-        "at": "views/user/config.ts:700",
+        "at": "views/user/config.ts:703",
         "endpoint": "/User/selectorCandidates",
         "condition": "referrerId · 表单用户 · 已指定租户",
         "operation": "com.levin.oak.base:系统数据-用户::查询列表"
@@ -11762,26 +11762,26 @@
     "repeated": {
       "basic /Dict/retrieveByCode": [
         "views/user/config.ts:61",
-        "views/user/config.ts:64"
+        "views/user/config.ts:65"
       ],
       "update /Dict/retrieveByCode": [
         "views/user/config.ts:61",
-        "views/user/config.ts:64"
+        "views/user/config.ts:65"
       ],
       "create /Dict/retrieveByCode": [
         "views/user/config.ts:61",
-        "views/user/config.ts:64"
+        "views/user/config.ts:65"
       ]
     },
     "evidence": [
       "basic · /Dict/retrieveByCode · 下拉 inLevel 字典选项 · views/user/config.ts:61",
-      "basic · /Dict/retrieveByCode · 下拉 inType 字典选项 · views/user/config.ts:64",
-      "basic · /JobPost/list · 下拉 jobPostCode /JobPost/list · views/user/config.ts:67",
-      "basic · /User/list · CRUD 列表 · views/user/config.ts:97",
+      "basic · /Dict/retrieveByCode · 下拉 inType 字典选项 · views/user/config.ts:65",
+      "basic · /JobPost/list · 下拉 jobPostCode /JobPost/list · views/user/config.ts:70",
+      "basic · /User/list · CRUD 列表 · views/user/config.ts:100",
       "create · /Dict/retrieveByCode · 下拉 level 字典选项 · views/user/config.ts:61",
-      "create · /Dict/retrieveByCode · 下拉 type 字典选项 · views/user/config.ts:64",
+      "create · /Dict/retrieveByCode · 下拉 type 字典选项 · views/user/config.ts:65",
       "update · /Dict/retrieveByCode · 下拉 level 字典选项 · views/user/config.ts:61",
-      "update · /Dict/retrieveByCode · 下拉 type 字典选项 · views/user/config.ts:64"
+      "update · /Dict/retrieveByCode · 下拉 type 字典选项 · views/user/config.ts:65"
     ],
     "authenticatedOnly": [
       "/Role/listUserRoleCode",
@@ -12014,13 +12014,13 @@
     },
     "repeated": {
       "basic /workflow-management/instances": [
-        "views/workflow-instance/config.ts:59",
+        "views/workflow-instance/config.ts:61",
         "views/workflow-instance/index.vue:240"
       ]
     },
     "evidence": [
       "basic · /workflow-management/instances · 适配器列表 workflowManagementService.instances · views/workflow-instance/index.vue:240",
-      "basic · /workflow-management/instances · 页面查询声明 · views/workflow-instance/config.ts:59"
+      "basic · /workflow-management/instances · 页面查询声明 · views/workflow-instance/config.ts:61"
     ],
     "authenticatedOnly": [
       "/rbac/fetchAuthorizedOrgTree"
@@ -12038,7 +12038,7 @@
     "triggers": [
       {
         "ref": "/WorkflowNotificationRoute/list",
-        "at": "views/workflow-notification-route/index.vue:1077",
+        "at": "views/workflow-notification-route/index.vue:1078",
         "actionName": "查询列表",
         "uses": [],
         "issues": [],
@@ -12047,33 +12047,33 @@
         "chain": [
           "listRoutes"
         ],
-        "entry": "views/workflow-notification-route/index.vue:215"
+        "entry": "views/workflow-notification-route/index.vue:216"
       },
       {
         "ref": "/WorkflowNotificationRoute/create",
-        "at": "views/workflow-notification-route/index.vue:1396",
+        "at": "views/workflow-notification-route/index.vue:1397",
         "actionName": "新增",
         "uses": [],
         "issues": [
-          "views/workflow-notification-route/index.vue:1396 /WorkflowNotificationRoute/create 未定位到唯一触发操作"
+          "views/workflow-notification-route/index.vue:1397 /WorkflowNotificationRoute/create 未定位到唯一触发操作"
         ],
         "action": "Modal · @ok · save",
         "type": "模板事件",
         "chain": [
           "save"
         ],
-        "entry": "views/workflow-notification-route/index.vue:1529"
+        "entry": "views/workflow-notification-route/index.vue:1530"
       }
     ],
     "shared": [],
     "unresolved": [
       {
         "ref": "/WorkflowDefinition/list",
-        "at": "views/workflow-notification-route/index.vue:635",
+        "at": "views/workflow-notification-route/index.vue:636",
         "actionName": "查询列表",
         "uses": [],
         "issues": [
-          "views/workflow-notification-route/index.vue:635 /WorkflowDefinition/list 未定位到唯一触发操作"
+          "views/workflow-notification-route/index.vue:636 /WorkflowDefinition/list 未定位到唯一触发操作"
         ],
         "request": {
           "kind": "read",
@@ -12086,7 +12086,7 @@
         "paths": [
           {
             "action": "toolbar-extra · Button · 新增通知渠道 · @click · open",
-            "at": "views/workflow-notification-route/index.vue:1487",
+            "at": "views/workflow-notification-route/index.vue:1488",
             "type": "模板事件",
             "emptyCall": true,
             "chain": [
@@ -12097,7 +12097,7 @@
           },
           {
             "action": "查看",
-            "at": "views/workflow-notification-route/index.vue:223",
+            "at": "views/workflow-notification-route/index.vue:225",
             "type": "页面动作",
             "chain": [
               "handler",
@@ -12108,7 +12108,7 @@
           },
           {
             "action": "编辑",
-            "at": "views/workflow-notification-route/index.vue:232",
+            "at": "views/workflow-notification-route/index.vue:234",
             "type": "页面动作",
             "chain": [
               "handler",
@@ -12122,11 +12122,11 @@
       },
       {
         "ref": "/WorkflowNotificationRoute/retrieve",
-        "at": "views/workflow-notification-route/index.vue:1151",
+        "at": "views/workflow-notification-route/index.vue:1152",
         "actionName": "查看详情",
         "uses": [],
         "issues": [
-          "views/workflow-notification-route/index.vue:1151 /WorkflowNotificationRoute/retrieve 未定位到唯一触发操作"
+          "views/workflow-notification-route/index.vue:1152 /WorkflowNotificationRoute/retrieve 未定位到唯一触发操作"
         ],
         "requires": "record",
         "request": {
@@ -12140,7 +12140,7 @@
         "paths": [
           {
             "action": "查看",
-            "at": "views/workflow-notification-route/index.vue:223",
+            "at": "views/workflow-notification-route/index.vue:225",
             "type": "页面动作",
             "chain": [
               "handler",
@@ -12150,7 +12150,7 @@
           },
           {
             "action": "编辑",
-            "at": "views/workflow-notification-route/index.vue:232",
+            "at": "views/workflow-notification-route/index.vue:234",
             "type": "页面动作",
             "chain": [
               "handler",
@@ -12165,13 +12165,13 @@
     "declaredActions": {},
     "conditional": [
       {
-        "at": "views/workflow-notification-route/config.ts:143",
+        "at": "views/workflow-notification-route/config.ts:144",
         "endpoint": "/Tenant/list",
         "condition": "下拉 tenantId · 仅平台用户可见 · 查询",
         "operation": "com.levin.oak.base:平台数据-平台租户::查询列表"
       },
       {
-        "at": "views/workflow-notification-route/index.vue:1085",
+        "at": "views/workflow-notification-route/index.vue:1086",
         "endpoint": "/WorkflowNotificationRoute/list",
         "condition": "适配器列表 · 条件分支 version === listVersion",
         "operation": "com.levin.oak.base:业务数据-工作流通知路由::查询列表"
@@ -12185,8 +12185,8 @@
     ],
     "selectorBindings": [
       "views/support-scope-selector.vue:42 · loadTree · 列表路径",
-      "views/workflow-notification-route/index.vue:1453 · \n            () =>\n              rbacService.fetchAuthorizedOrgTreeByTenant(\n                String(searchScopeState(slot).tenantId),\n              )\n           · 仅组织",
-      "views/workflow-notification-route/index.vue:1617 · loadFormOrgTree · 仅组织"
+      "views/workflow-notification-route/index.vue:1454 · \n            () =>\n              rbacService.fetchAuthorizedOrgTreeByTenant(\n                String(searchScopeState(slot).tenantId),\n              )\n           · 仅组织",
+      "views/workflow-notification-route/index.vue:1618 · loadFormOrgTree · 仅组织"
     ],
     "modelOperations": [],
     "contracts": {
@@ -12197,13 +12197,13 @@
     },
     "repeated": {
       "basic /WorkflowNotificationRoute/list": [
-        "views/workflow-notification-route/config.ts:96",
-        "views/workflow-notification-route/index.vue:1077"
+        "views/workflow-notification-route/config.ts:97",
+        "views/workflow-notification-route/index.vue:1078"
       ]
     },
     "evidence": [
-      "basic · /WorkflowNotificationRoute/list · 适配器列表 workflowNotificationRouteService.list · views/workflow-notification-route/index.vue:1077",
-      "basic · /WorkflowNotificationRoute/list · 页面查询声明 · views/workflow-notification-route/config.ts:96"
+      "basic · /WorkflowNotificationRoute/list · 适配器列表 workflowNotificationRouteService.list · views/workflow-notification-route/index.vue:1078",
+      "basic · /WorkflowNotificationRoute/list · 页面查询声明 · views/workflow-notification-route/config.ts:97"
     ],
     "authenticatedOnly": [
       "/rbac/fetchAuthorizedOrgTree",
@@ -12211,8 +12211,8 @@
       "EnumController"
     ],
     "review": [
-      "views/workflow-notification-route/index.vue:1151 /WorkflowNotificationRoute/retrieve 未定位到唯一触发操作",
-      "views/workflow-notification-route/index.vue:635 /WorkflowDefinition/list 未定位到唯一触发操作"
+      "views/workflow-notification-route/index.vue:1152 /WorkflowNotificationRoute/retrieve 未定位到唯一触发操作",
+      "views/workflow-notification-route/index.vue:636 /WorkflowDefinition/list 未定位到唯一触发操作"
     ]
   },
   "modules/com_levin_oak_base/views/workflow-request/index.vue": {

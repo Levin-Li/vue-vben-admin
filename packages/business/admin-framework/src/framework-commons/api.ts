@@ -1,3 +1,4 @@
+import { markChoiceOptions } from './shared/choice-source';
 import { normalizeEnumOption } from './shared/enum-option-presentation';
 import { requestClient } from './runtime';
 import { encodeUrlParamValue } from './url-encoding';
@@ -262,7 +263,10 @@ export async function fetchOptions(
     },
   );
 
-  return normalizeOptions(data?.items || data, labelKey, valueKey);
+  return markChoiceOptions(
+    normalizeOptions(data?.items || data, labelKey, valueKey),
+    'remote',
+  );
 }
 
 /**
@@ -284,7 +288,10 @@ export async function fetchTreeOptions(
     },
   );
 
-  return normalizeTreeOptions(data?.items || data, labelKey, valueKey);
+  return markChoiceOptions(
+    normalizeTreeOptions(data?.items || data, labelKey, valueKey),
+    'remote',
+  );
 }
 
 async function fetchSingleEnumInfo(enumName: string, moduleBase?: string) {
@@ -322,7 +329,10 @@ export async function fetchEnumOptions(enumName: string, moduleBase?: string) {
   const enumInfo =
     cachedEnumInfo || (await fetchSingleEnumInfo(enumName, moduleBase));
 
-  return normalizeOptions(enumInfo?.options || [], 'label', 'value').map(normalizeEnumOption);
+  return markChoiceOptions(
+    normalizeOptions(enumInfo?.options || [], 'label', 'value').map(normalizeEnumOption),
+    'enum',
+  );
 }
 
 /**
@@ -346,7 +356,10 @@ export async function fetchDictOptions(dictCode: string, moduleBase?: string) {
     .then((response: any) => {
       if (response.status === 304 && cached) return cached.options;
       const payload = response.data?.data ?? response.data;
-      const options = normalizeOptions(payload?.itemList || [], 'name', 'code');
+      const options = markChoiceOptions(
+        normalizeOptions(payload?.itemList || [], 'name', 'code'),
+        'dictionary',
+      );
       dictOptionCacheMap.set(cacheKey, {
         eTag: response.headers?.etag || response.headers?.ETag,
         options,

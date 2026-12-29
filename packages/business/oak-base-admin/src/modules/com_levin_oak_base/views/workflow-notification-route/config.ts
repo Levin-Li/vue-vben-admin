@@ -91,6 +91,7 @@ export function validRobotConfigRef(value: string, tenantId?: string) {
 export function createWorkflowNotificationRouteCrudConfig(options: {
   apiService: CrudApiService;
   initialQuery?: Record<string, unknown>;
+  channels: { label: string; value: string }[];
   loadChannels: () => Promise<SelectOption[]>;
 }): CrudPageConfig {
   return {
@@ -173,6 +174,7 @@ export function createWorkflowNotificationRouteCrudConfig(options: {
       },
       {
         key: 'channel',
+        options: options.channels,
         label: '通知渠道',
         type: 'select',
         search: true,

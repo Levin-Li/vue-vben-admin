@@ -7,7 +7,7 @@ import type {
 } from './types';
 
 import { workflowTitle } from './workflow-display';
-import { workflowStatusLabel } from './workflow-task-form';
+import { workflowDisplayOptions, workflowStatusLabel } from './workflow-task-form';
 
 type PersonalTab = 'copied' | 'done' | 'started' | 'todo';
 
@@ -142,6 +142,7 @@ export function createPersonalWorkflowCrudConfig(
         : []),
       {
         key: taskList ? 'status' : 'executionStatus',
+        options: workflowDisplayOptions,
         label: taskList ? '任务状态' : '执行状态',
         table: true,
         form: false,
@@ -177,6 +178,7 @@ export function createPersonalWorkflowCrudConfig(
         : [
             {
               key: 'outcome',
+              options: workflowDisplayOptions,
               label: '审批结果',
               table: true,
               form: false,
@@ -187,6 +189,7 @@ export function createPersonalWorkflowCrudConfig(
             },
             {
               key: 'effectStatus',
+              options: workflowDisplayOptions,
               label: '业务处理',
               table: true,
               form: false,

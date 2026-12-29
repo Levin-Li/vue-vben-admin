@@ -1,20 +1,29 @@
 import { strict as assert } from 'node:assert';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { businessActions } from '../packages/business/admin-framework/scripts/business-actions.mjs';
 import { transformOptionSources } from '../packages/business/admin-framework/scripts/option-sources.mjs';
 
-test('原有业务加载器经过开发插件自动获得四个枚举与三个字典来源', () => {
+test('历史直接调用的四个枚举与三个字典仍能自动识别', () => {
   const plugin = businessActions(() => true);
-  for (const [page, enums, dictionaries] of [['user', 4, 2], ['role', 0, 1]]) {
-    const file = 'packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/' + page + '/config.ts';
-    const source = readFileSync(file, 'utf8');
-    const { code } = plugin.transform(source, file);
-    assert.equal(code.match(/optionSource: "enum"/g)?.length ?? 0, enums);
-    assert.equal(code.match(/optionSource: "dictionary"/g)?.length, dictionaries);
-    assert.equal(plugin.transform(code, file), undefined);
-  }
+  const source = `
+    import { moduleFetchEnumOptions, moduleFetchDictOptions } from '../api-module';
+    const sex = () => moduleFetchEnumOptions('app.User$Sex');
+    const category = () => moduleFetchEnumOptions('app.User$Category');
+    const state = () => moduleFetchEnumOptions('app.User$State');
+    const confidential = () => moduleFetchEnumOptions('app.ConfidentialLevel');
+    const level = () => moduleFetchDictOptions('app.User.level');
+    const type = () => moduleFetchDictOptions('app.User.type');
+    const roleType = () => moduleFetchDictOptions('app.Role.type');
+    const fields = [
+      {loadOptions: sex}, {loadOptions: category}, {loadOptions: state},
+      {loadOptions: confidential}, {loadOptions: level}, {loadOptions: type},
+      {loadOptions: roleType},
+    ];`;
+  const { code } = plugin.transform(source, 'config.ts');
+  assert.equal(code.match(/optionSource: "enum"/g)?.length, 4);
+  assert.equal(code.match(/optionSource: "dictionary"/g)?.length, 3);
+  assert.equal(plugin.transform(code, 'config.ts'), undefined);
 });
 
 test('导入别名、固定候选和 Vue 脚本可识别，模板保持不变', () => {
@@ -44,5 +53,43 @@ test('保留显式定义，未知接口、远程关联选择和动态返回不�
       {loadOptions: () => roles.list()},
     ]`;
   assert.equal(transformOptionSources(source, 'query.mjs'), undefined);
-  assert.equal(businessActions(() => false).transform('const field={loadOptions:()=>[]}', 'outside.ts'), undefined);
+  assert.equal(
+    businessActions(() => false).transform(
+      'const field={loadOptions:()=>[]}',
+      'outside.ts',
+    ),
+    undefined,
+  );
+});
+
+test('下游包入口、命名空间、常量包装和过滤保留来源，不执行请求', () => {
+  const source = `
+    import * as sdk from '@levin/admin-framework';
+    import { fetchDictOptions as fetchDict } from '@levin/admin-framework/framework-commons';
+    const load = () => fetchDict('custom.region');
+    const fields = [
+      { loadOptions: async () => {
+        const values = await sdk.fetchEnumOptions('custom.Order$Status');
+        return values.filter(allowed);
+      }},
+      { loadOptions: () => load() },
+      { loadOptions: () => sdk.fetchOptions('/User/list') },
+      { loadOptions: () => sdk.fetchTreeOptions('/Org/tree') },
+    ];`;
+  const { code } = transformOptionSources(source, 'downstream.ts');
+  assert.equal(code.match(/optionSource: "enum"/g).length, 1);
+  assert.equal(code.match(/optionSource: "dictionary"/g).length, 1);
+  assert.equal(transformOptionSources(code, 'downstream.ts'), undefined);
+});
+
+test('动态分支、作用域遮蔽、递归及不明映射不强制打标', () => {
+  const source = `
+    import { fetchDictOptions } from '@levin/admin-framework';
+    const loop = () => loop();
+    const fields = [
+      { loadOptions: () => { const fetchDictOptions = local; return fetchDictOptions('x') } },
+      { loadOptions: loop },
+      { loadOptions: async () => (await fetchDictOptions('x')).map(transform) },
+    ];`;
+  assert.equal(transformOptionSources(source, 'unknown.ts'), undefined);
 });

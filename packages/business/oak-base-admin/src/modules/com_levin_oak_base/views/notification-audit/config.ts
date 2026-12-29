@@ -19,6 +19,7 @@ export const pageMeta = {
 export function createNotificationAuditCrudConfig(options: {
   apiService: CrudApiService;
   canQueryTenant: boolean;
+  channels: { label: string; value: string }[];
   channelLabel: (value: string) => string;
   initialQuery?: Record<string, unknown>;
   statuses: { label: string; value: string }[];
@@ -94,6 +95,7 @@ export function createNotificationAuditCrudConfig(options: {
       },
       {
         key: 'channel',
+        options: options.channels,
         label: '渠道',
         table: true,
         form: false,

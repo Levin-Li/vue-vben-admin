@@ -111,6 +111,7 @@ const canSave = computed(() =>
 const pageConfig = computed(() => ({
   ...createSupportMailboxSettingCrudConfig({
     list: listRules,
+    channels: channels.value,
     channelLabel: (value) =>
       channels.value.find((item) => item.value === value)?.label ||
       '通道不可用',

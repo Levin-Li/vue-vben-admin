@@ -7,8 +7,9 @@ import { OAK_BASE_API_MODULE } from '../../api/_module';
 import { standardCrudDataAttrTargets } from '../../api/standard-crud-data-attr-targets';
 import { userService } from '../../api/user-service';
 import {
-  moduleFetchDictOptions,
-  moduleFetchEnumOptions,
+  buildModuleDictOptionsLoader,
+  buildModuleEnumOptionsLoader,
+  confidentialLevelOptionsLoader,
   moduleFetchOptions,
 } from '../api-module';
 import { askBeforeDisabling, confirmDisableReview } from './disable-review';
@@ -45,23 +46,25 @@ const tenantOptionsLoader = (keyword?: string) =>
     ),
   );
 
-const userSexOptionsLoader = () =>
-  moduleFetchEnumOptions('com.levin.oak.base.entities.User$Sex');
+const userSexOptionsLoader = buildModuleEnumOptionsLoader(
+  'com.levin.oak.base.entities.User$Sex',
+);
 
-const userCategoryOptionsLoader = () =>
-  moduleFetchEnumOptions('com.levin.oak.base.entities.User$Category');
+const userCategoryOptionsLoader = buildModuleEnumOptionsLoader(
+  'com.levin.oak.base.entities.User$Category',
+);
 
-const userStateOptionsLoader = () =>
-  moduleFetchEnumOptions('com.levin.oak.base.entities.User$State');
+const userStateOptionsLoader = buildModuleEnumOptionsLoader(
+  'com.levin.oak.base.entities.User$State',
+);
 
-const confidentialLevelOptionsLoader = () =>
-  moduleFetchEnumOptions('com.levin.commons.rbac.ConfidentialLevel');
+const userLevelOptionsLoader = buildModuleDictOptionsLoader(
+  'com.levin.oak.base.entities.User.level',
+);
 
-const userLevelOptionsLoader = () =>
-  moduleFetchDictOptions('com.levin.oak.base.entities.User.level');
-
-const userTypeOptionsLoader = () =>
-  moduleFetchDictOptions('com.levin.oak.base.entities.User.type');
+const userTypeOptionsLoader = buildModuleDictOptionsLoader(
+  'com.levin.oak.base.entities.User.type',
+);
 
 const jobPostOptionsLoader = (keyword?: string) =>
   moduleFetchOptions(
