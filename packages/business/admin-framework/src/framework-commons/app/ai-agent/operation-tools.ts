@@ -882,7 +882,6 @@ export function operationTools(ctx: Context) {
   ctx.provideContinuity?.(
     () => ({
       work: workStatus(true),
-      drafts: drafts.list().slice(-12),
       documentRefs: [...docs].slice(-8),
       fieldRefs: [...fields]
         .filter(([, f]) => current.some((item) => item.label === f.label))
@@ -951,10 +950,12 @@ export function operationTools(ctx: Context) {
     saved.sourceKey = undefined;
   }
   function workStatus(handoff = false) {
-    if (!goal?.outcomes.hasDraft() && !drafts.list().length) return;
+    const pendingDrafts = drafts.list().slice(-12);
+    if (!goal?.outcomes.hasDraft() && !pendingDrafts.length) return;
     const references = [...configurations].slice(-12).map(([ref, saved]) => {
       const field = liveField(saved);
       if (!field) return { ref, availableHere: false };
+      const preview = handoff ? JSON.stringify(saved.items) : '';
       return {
         ref,
         availableHere: true,
@@ -962,11 +963,11 @@ export function operationTools(ctx: Context) {
         count: saved.items.length,
         ...(handoff
           ? {
-              inputPreview: JSON.stringify(saved.items).slice(0, 96),
+              inputPreview: preview.slice(0, 96),
               historicalFeedback: retainedFeedback(saved)?.slice(0, 360),
               source: saved.source,
               partial:
-                (saved.feedback?.length ?? 0) > 360 || JSON.stringify(saved.items).length > 96,
+                (saved.feedback?.length ?? 0) > 360 || preview.length > 96,
             }
           : {}),
       };
@@ -974,7 +975,7 @@ export function operationTools(ctx: Context) {
     return {
       persistence: 'unverified',
       references,
-      drafts: drafts.list().slice(-12),
+      drafts: pendingDrafts,
       notice:
         '历史配置可用 observe 的 refs 只读核对。临时反馈不证明已保存或仍是最新。离开前请核对当前成果。',
     };
@@ -1011,7 +1012,7 @@ export function operationTools(ctx: Context) {
   async function localSteps(ids: string[]) {
     const initialView = lastView, initialSurface = surface;
     const completed: string[] = [];
-    let result: unknown;
+    let result: Awaited<ReturnType<typeof perform>> | undefined;
     for (const id of ids) {
       await checkpoint();
       if (lastView !== initialView || surface !== initialSurface) fail('组合在第'+(completed.length+1)+'项前停止：页面范围已变化；已完成 '+completed.join('、'));
@@ -1021,7 +1022,7 @@ export function operationTools(ctx: Context) {
       catch (e) { fail('组合在第'+(completed.length+1)+'项停止；已完成 '+completed.join('、')+'。'+(e instanceof AgentPlanError ? e.message : '请复核最新状态'), e instanceof OperationFailure ? e.stage : 'control'); }
       completed.push(item.label);
     }
-    return {completed, ...(result as object)};
+    return { completed, ...result };
   }
   function inputHelp(toolName:'act'|'structured_input') {
     const nav=authorized();
@@ -1091,7 +1092,7 @@ export function operationTools(ctx: Context) {
       items = decodeItems(data.items);
     }
     activeInput=undefined;
-    let result: unknown = await perform(item, JSON.stringify(items));
+    const filled = await perform(item, JSON.stringify(items));
     let configurationRef: string | undefined;
     const live = current.find((a) => identity(a) === identity(item)),
       target = live && binding(live.id);
@@ -1129,8 +1130,10 @@ export function operationTools(ctx: Context) {
       if (configurations.size > 64)
         configurations.delete(configurations.keys().next().value!);
     }
-    if (data.then?.length) result = await localSteps(data.then);
-    return { ...(result as object), configurationRef,work:workStatus() };
+    const result = data.then?.length ? await localSteps(data.then) : filled;
+    // 页面快照早于新引用登记，仅保留顶层最新状态。
+    if (result.page && 'work' in result.page) result.page.work = undefined;
+    return { ...result, configurationRef, work: workStatus() };
   }
   const structuredDescription =
     '外层传 id 和 items（对象数组、单对象或对应 JSON 文本），也可用同页同版本的 ref 代替 items，overrides 按 index 局部覆盖。then 可用 @完整唯一名称组合 composable 本地或只读按钮。仅填写，不代表保存。';
@@ -1420,29 +1423,20 @@ export function operationTools(ctx: Context) {
     )
       fail('只有本地结构化输入可组合后续只读操作');
     const value = input(item, data.value);
-    if (data.value && typeof data.value === 'object') {
-      const items = Array.isArray(data.value) ? data.value : [data.value];
-      return project(
-        await fillStructured({ id: data.id, items, then: data.then }),
-      );
+    if (item.structured && (value.startsWith('cfg-') ||
+        (!item.confirmation && (ctx.decisions || typeof data.value === 'object')))) {
+      const source = value.startsWith('cfg-') ? { ref: value } : { items: value };
+      return project(await fillStructured({ id: data.id, ...source, then: data.then }));
     }
-
-    if (item.structured===true && !item.confirmation && !value.startsWith('cfg-') && ctx.decisions)
-      return project(await fillStructured({id:data.id,items:value,then:data.then}));
-    if (item.structured === true && value.startsWith('cfg-'))
-      return project(
-        await fillStructured({ id: data.id, ref: value, then: data.then }),
-      );
     const result = await perform(item, value);
     return project(data.then?.length ? await localSteps(data.then) : result);
   }
   // DOM 原生字段逐项经过原确认和现场校验。元数据中的需确认动作不能混入组合。
-  function batchAllowed(item: Item) {
-    return (
-      !item.confirmation ||
-      (references.get(item.id)?.startsWith('ui') &&
-        ['输入', '选择'].includes(item.kind))
-    );
+  function batchAllowed(item: Item, last: boolean, value: unknown) {
+    if (['输入', '选择'].includes(item.kind))
+      return !item.confirmation || references.get(item.id)?.startsWith('ui');
+    return last && item.kind === '按钮' && item.composable === true &&
+      !item.confirmation && value === '';
   }
   async function batch(items: Step[]) {
     const initialView = lastView,
@@ -1456,19 +1450,8 @@ export function operationTools(ctx: Context) {
           ? undefined
           : locate(id);
       const value = item ? input(item, raw) : raw;
-      if (item && !batchAllowed(item)) fail('组合不允许需确认的操作');
-      if (
-        item &&
-        !['输入', '选择'].includes(item.kind) &&
-        !(
-          index === items.length - 1 &&
-          item.composable === true &&
-          !item.confirmation &&
-          item.kind === '按钮' &&
-          value === ''
-        )
-      )
-        fail('批量只允许输入和选择');
+      if (item && !batchAllowed(item, index === items.length - 1, value))
+        fail(item.confirmation ? '组合不允许需确认的操作' : '批量只允许输入和选择');
       return {
         id,
         item,
@@ -1492,15 +1475,7 @@ export function operationTools(ctx: Context) {
         matches.length !== 1 ||
         !live ||
         !target ||
-        !batchAllowed(live) ||
-        (!['输入', '选择'].includes(live.kind) &&
-          !(
-            done === plan.length - 1 &&
-            live.composable === true &&
-            !live.confirmation &&
-            live.kind === '按钮' &&
-            value === ''
-          )) ||
+        !batchAllowed(live, done === plan.length - 1, value) ||
         used.has(identity(live))
       )
         break;
@@ -1556,7 +1531,7 @@ export function operationTools(ctx: Context) {
   }
   const executeTool = protocolTool(
     'execute',
-    'draft 可在任务内分段构造 JSON。create:true 和 value 创建，随后 ref 用 draftRef，path 为键或下标数组。read/set/append/remove/validate 只编辑临时数据，fill 才填写明确授权的结构化 target，不保存。menu 打开唯一菜单。target 点击或填 value，选择用选项全文，结构化支持 JSON 或 ref 配 overrides。actions 顺序填写，可末尾组合 composable 只读按钮，local 组合本地按钮，then 仅用于结构化填写。组合禁止提交。图片识字仅本地，分享或分享文字须本人确认。滚动传上或下，拖拽传目标编号。触发不代表成功。',
+    'menu 打开唯一菜单；target 点击或填写，选项传全文。结构化可用 configurationRef 作 ref 配 overrides。draft 分段编辑临时 JSON，ref 用 draftRef，path 为键或下标数组，仅 fill 填写授权目标，不保存。actions 顺序填写，末项可用 composable 按钮；local 组合本地按钮，then 仅接结构化填写。组合禁止提交。识字仅本地，分享图片或文字须本人确认。滚动传上或下，拖拽传目标编号。',
     (args) => {
       if ('draft' in args)
         return guarded('编辑临时结构', async () => {

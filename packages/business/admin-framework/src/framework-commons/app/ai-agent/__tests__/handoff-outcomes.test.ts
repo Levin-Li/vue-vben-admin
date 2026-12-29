@@ -114,13 +114,19 @@ it('临时输入在交接时可区分，真实反馈可只读核对，切换版�
     const reply = (await t.invoke({} as any, JSON.stringify(args))) as string;
     return reply.startsWith('{') ? JSON.parse(reply) : reply;
   }
+  const draft = await call('execute', { draft: { create: true, value: [{ n: 0 }] } });
+  expect(draft.draftRef).toBeTruthy();
   const refs = [];
   for (const n of [1, 2, 3]) {
     const r = await call('execute', { target: '配置', value: { n } });
     refs.push(r.configurationRef);
+    expect(r.work.references.at(-1).ref).toBe(r.configurationRef);
+    expect.soft(r.page.work).toBeUndefined();
     if (n !== 2) await call('execute', { target: '核对' });
   }
   const current = handoff();
+  expect(current.work.drafts[0].draftRef).toBe(draft.draftRef);
+  expect.soft(JSON.stringify(current).split(draft.draftRef)).toHaveLength(2);
   expect(JSON.stringify(current)).toContain('已核对两项');
   const projection = await call('observe', { refs });
   expect(projection.details.map((d: any) => d.items[0].n)).toEqual([1, 2, 3]);

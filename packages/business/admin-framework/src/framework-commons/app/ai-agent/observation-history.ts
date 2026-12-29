@@ -2,8 +2,8 @@ import type { AgentInputItem } from '@openai/agents-core';
 
 // 引用在下一次观察时已失效。只改本次模型输入，不改 SDK 会话、调用编号或用户消息。
 export function compactObservations(input: AgentInputItem[]): AgentInputItem[] {
-  const documents = new Set<string>();
-  const details = new Map<string, string>();
+  const readings = new Map<string, string>();
+  let latestWork: string | undefined;
   const evidence = new Set<string>();
   const summaries = new Set<string>();
   const notices = new Set<string>();
@@ -12,8 +12,8 @@ export function compactObservations(input: AgentInputItem[]): AgentInputItem[] {
   for (let i = input.length - 1; i >= 0; i--) {
     const item = input[i];
     if (item?.type === 'message' && item.role === 'user') {
-      details.clear();
-      documents.clear();
+      readings.clear();
+      latestWork = undefined;
       notices.clear();
       summaries.clear();
       evidence.clear();
@@ -45,62 +45,41 @@ export function compactObservations(input: AgentInputItem[]): AgentInputItem[] {
             : undefined;
       if (!raw) continue;
       const value = JSON.parse(raw);
-      if (
-        item.name === 'observe' &&
-        (value?.detail || value?.details) &&
-        !value.pending &&
-        !value.errors?.length &&
-        !value.error
-      ) {
-        // 只折叠同一指令内、编号和内容逐字一致的成功详情，不复用授权。
-        const ref = details.get(raw);
-        if (
-          ref &&
-          !value.details?.some?.((x: { error?: unknown }) => x.error)
-        ) {
-          const text = JSON.stringify({ duplicate: true, sameAsCall: ref });
-          if (text.length < raw.length)
-            result[i] = {
-              ...item,
-              output:
-                typeof output === 'string'
-                  ? text
-                  : { type: 'text' as const, text },
-            };
-        } else details.set(raw, item.callId);
-        continue;
-      }
-      if (
-        item.name === 'discover' ||
-        item.name === 'lookup' ||
-        item.name === 'lookup_many'
-      ) {
-        // 只折叠完全相同的成功结果。不同片段、续读与错误必须保留。
-        if (!value?.content && !Array.isArray(value?.items)) continue;
-        if (
-          value.error ||
-          value.items?.some?.((entry: { error?: unknown }) => entry?.error)
-        )
+      const replace = (text: string) => {
+        result[i] = {
+          ...item,
+          output: typeof output === 'string' ? text : { type: 'text' as const, text },
+        };
+      };
+      const detail = item.name === 'observe' && (value?.detail || value?.details);
+      if (detail || ['discover', 'lookup', 'lookup_many'].includes(item.name)) {
+        // 只折叠同一指令内逐字相同的成功读取，保留配对、错误和续读。
+        if ((!detail && !value?.content && !Array.isArray(value?.items)) ||
+            value.pending || value.error || value.errors?.length ||
+            (detail ? value.details : value.items)?.some?.((x: { error?: unknown }) => x?.error))
           continue;
-        if (documents.has(raw)) {
-          const text = JSON.stringify({
-            duplicate: true,
-            source: value.source,
-            next: value.next,
-          });
-          result[i] = {
-            ...item,
-            output:
-              typeof output === 'string'
-                ? text
-                : { type: 'text' as const, text },
-          };
+        const key = item.name + raw;
+        const ref = readings.get(key);
+        if (!ref) readings.set(key, item.callId);
+        else {
+          const text = JSON.stringify(detail
+            ? { duplicate: true, sameAsCall: ref }
+            : { duplicate: true, source: value.source, next: value.next });
+          if (!detail || text.length < raw.length) replace(text);
         }
-        documents.add(raw);
         continue;
       }
       const page = value?.page ?? value;
       if (!Array.isArray(page?.actions)) continue;
+      // 只在当前模型副本内去掉连续相同的状态。保留原始回执和全部差异。
+      if (page.pending || value.pending || page.errors?.length || value.error || value.errors?.length)
+        latestWork = undefined;
+      else if (value.work || page.work) {
+        const holder = value.work ? value : page;
+        const key = JSON.stringify(holder.work);
+        if (key === latestWork) delete holder.work;
+        latestWork = key;
+      }
       // 控件编号会失效，已授权的字段说明和操作结果不随编号一起截断。
       const feedback =
         typeof page.feedback === 'string' && !evidence.has(page.feedback)
@@ -138,14 +117,7 @@ export function compactObservations(input: AgentInputItem[]): AgentInputItem[] {
           typeof summary === 'string' ? summary.slice(0, 230) : undefined,
         messages: messages?.length ? messages : undefined,
       };
-      const text = JSON.stringify(
-        value.page ? { ...value, page: status } : status,
-      );
-      result[i] = {
-        ...item,
-        output:
-          typeof output === 'string' ? text : { type: 'text' as const, text },
-      };
+      replace(JSON.stringify(value.page ? { ...value, page: status } : status));
     } catch {
       // 失败与取消等纯文字结果必须完整保留。
     }

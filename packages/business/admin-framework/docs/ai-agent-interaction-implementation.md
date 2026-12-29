@@ -88,3 +88,6 @@ structured-draft 只编辑 JSON 自有节点，检查深度、索引、大小、
 operation-tools 按提供方及控件绑定复核短引用，反馈来源失效时丢弃反馈。mission 汇总实际查询结果，context-handoff 检查整段是否重复而无新增成果。outcome-evidence 在临时编辑后暂停保存凭据，仅可信的同对象同版本完整组件回读能恢复对应凭据，不证明新输入已提交。错误类别不能替代核验。
 
 编译插件仅识别严格静态提示与无动作的原生非提交按钮，运行时读取说明不派发事件。可运行 handoff-outcomes.test.ts、工作区 check:shared-actions 和 scripts/verify-agent-stop.mjs 核对撤权、回执和零点击。无需迁移，未覆盖动态提示。
+
+## 工作状态去重
+结构化填写以回复顶层 work 和 configurationRef 为准，普通 observe 仍可查看工作状态。会话交接的临时草稿仅取 work.drafts。相同工作状态在同一指令的历史副本中保留最近一份，保持调用配对和真实回执。预检和派发复用同一批量准入条件，联动后仍逐项重验。无需页面或宿主改造。可运行 handoff-outcomes.test.ts 和 request-budget.test.ts 核对。

@@ -119,3 +119,25 @@ it('大上下文不得删除结构化配置引用、未决写入证据或首个�
   });
   expect(JSON.stringify(compressed)).not.toContain('expired0');
 });
+
+it('同一指令只保留最新相同工作摘要，跨指令、待确认、失败和差异均保留', async () => {
+  const { compactObservations } = await import('../observation-history');
+  const reply = (callId: string, page = {}, version = 1) => ({
+    type: 'function_call_result' as const,
+    callId, name: 'execute', status: 'completed' as const,
+    output: JSON.stringify({
+      work: { drafts: [{ draftRef: 'draft-A', version }] },
+      page: { actions: [], ...page },
+    }),
+  });
+  const messages = [
+    reply('a'), { type: 'message' as const, role: 'user' as const, content: '继续' },
+    reply('b', { pending: true }), reply('c', { errors: ['未完成'] }),
+    reply('d', {}, 2), reply('e'), reply('f'),
+  ];
+  const before = JSON.stringify(messages);
+  const compact = compactObservations(messages);
+  expect(JSON.stringify(messages)).toBe(before);
+  expect(compact.map(m => JSON.stringify(m).includes('draft-A')))
+    .toEqual([true, false, true, true, true, false, true]);
+});

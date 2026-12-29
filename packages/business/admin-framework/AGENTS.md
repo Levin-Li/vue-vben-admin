@@ -87,3 +87,5 @@ JSON Schema 编辑器见 [编辑器使用指南](docs/json-schema-editor-referen
 网页助手[自动续办](docs/ai-agent.md#上下文不足时自动续办)、[会话边界](docs/ai-agent-interaction-design.md#模型会话和任务的边界)和[交接实现](docs/ai-agent-interaction-implementation.md#上下文交接与参数恢复)。
 
 - [核对交接成果](docs/ai-agent.md#核对交接成果) · [成果与工作副本](docs/ai-agent-interaction-design.md#成果与工作副本) · [交接证据验证](docs/ai-agent-interaction-implementation.md#交接证据验证)
+
+- [工作状态去重与兼容性](docs/ai-agent-interaction-implementation.md#工作状态去重)
