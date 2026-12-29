@@ -212,9 +212,40 @@ export function syncPackageDocuments(
     manifest.name === '@levin/oak-base-admin'
       ? '\n[模块文档索引（用户与开发者）](docs/modules/README.md)\n'
       : '';
+  const deliveryLinks =
+    manifest.name === '@levin/admin-framework' ? `
+网页助手[最小参数与续读](docs/ai-agent.md#网页助手工具协议)、[设计](docs/ai-agent-interaction-design.md#模型可见协议)和[实现](docs/ai-agent-interaction-implementation.md#工具契约和局部观察)。
+
+网页助手[待确认事项与未完成成果](docs/ai-agent.md#待确认事项与未完成成果)、[人工决定与成果边界](docs/ai-agent-interaction-design.md#人工决定与成果边界)及[续办机制](docs/ai-agent-interaction-implementation.md#续办机制)。
+
+网页助手[自动续办](docs/ai-agent.md#上下文不足时自动续办)、[会话边界](docs/ai-agent-interaction-design.md#模型会话和任务的边界)和[交接实现](docs/ai-agent-interaction-implementation.md#上下文交接与参数恢复)。
+
+- [核对交接成果](docs/ai-agent.md#核对交接成果) · [成果与工作副本](docs/ai-agent-interaction-design.md#成果与工作副本) · [交接证据验证](docs/ai-agent-interaction-implementation.md#交接证据验证)
+
+- [工作状态去重与兼容性](docs/ai-agent-interaction-implementation.md#工作状态去重)
+
+- [保护停止后的结果](docs/ai-agent.md#保护停止后的结果) · [换段与保护答复](docs/ai-agent-interaction-implementation.md#换段与保护答复)
+
+- [敏感字段设置](docs/ai-agent.md#敏感字段设置) · [字段规则实现](docs/ai-agent-interaction-implementation.md#字段规则)
+
+- [本地编辑器取消与重开](docs/ai-agent-interaction-implementation.md#本地编辑器取消与重开)
+` :
+    manifest.name === '@levin/oak-base-admin' ? `
+[成员管理用户手册](docs/modules/member-management-user.md#核对结果与排错)说明如何核对成员资料、排查查询范围和区分只读权限。
+
+[网页模型上下文不足](docs/ai-agent-business.md#网页模型上下文不足)说明长任务续办与安全限制。
+
+- [助手字段可见性](docs/report-center.md#助手字段可见性)
+
+- [多维统计与排行](docs/report-center.md#多维统计与排行) · [报表管理用户指南](docs/modules/report-definition-user.md#多维统计与排行)
+
+- [快捷统计与编辑边界](docs/report-center-development.md#快捷统计与编辑边界)
+` :
+    '';
   const manualEntry =
     manifest.name === '@levin/oak-base-admin'
-      ? '报表前端必须遵守[统计计算边界](docs/report-center-development.md#统计计算边界强制)。\n\n' +
+      ? '[组织机构操作](src/modules/com_levin_oak_base/help-content/guide-org-structure-user.md)和[开发说明](src/modules/com_levin_oak_base/help-content/guide-org-structure-dev.md)覆盖简版表单、组织归属和成员导航。\n\n' +
+        '报表前端必须遵守[统计计算边界](docs/report-center-development.md#统计计算边界强制)。\n\n' +
         '[服务插件配置和分步检查](docs/服务插件配置指南使用说明.md)\n\n' +
         '[工作流草稿、节点通知与审批](docs/ai-agent-business.md#用对话设计流程和节点通知)\n\n' +
         '[AI 助手业务指南](docs/ai-agent-business.md#通过助手配置服务插件)说明服务插件的目录查询、范围选择和表单保存。\n\n' +
@@ -304,7 +335,7 @@ export function syncPackageDocuments(
   );
   output(
     resolve(packageRoot, 'AGENTS.md'),
-    `# Published Package AGENTS.md\n\n${manualEntry}<INSTRUCTIONS>${frameworkGuides}\n本文件随 ${manifest.name} npm 发布包分发。\n\n${workflow}\n\n${indexedUsageDocument}${interfaceScaleDocument}${profileDocument}${roleAssignmentDocument}${selectorDocument}${summaryEditorDocuments}${invitationDocument}${reportDocument}${helpCenterDocument}\n\n[项目设计和开发参考资料](docs/project-reference/INDEX.md) 为非规范性参考，不构成下游项目的强制要求。\n</INSTRUCTIONS>\n${moduleGuide}`,
+    `# Published Package AGENTS.md\n\n${manualEntry}<INSTRUCTIONS>${frameworkGuides}\n本文件随 ${manifest.name} npm 发布包分发。\n\n${workflow}\n\n${indexedUsageDocument}${interfaceScaleDocument}${profileDocument}${roleAssignmentDocument}${selectorDocument}${summaryEditorDocuments}${invitationDocument}${reportDocument}${helpCenterDocument}\n\n[项目设计和开发参考资料](docs/project-reference/INDEX.md) 为非规范性参考，不构成下游项目的强制要求。\n</INSTRUCTIONS>\n${moduleGuide}${deliveryLinks}`,
   );
   const readmePath = resolve(packageRoot, 'README.md');
   let readme = existsSync(readmePath)

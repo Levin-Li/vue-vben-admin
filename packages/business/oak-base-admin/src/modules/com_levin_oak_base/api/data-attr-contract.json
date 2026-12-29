@@ -395842,7 +395842,7 @@
         "locale" : "und",
         "fields" : [ ],
         "elementNodeId" : null,
-        "valueNodeId" : "n4",
+        "valueNodeId" : "n3",
         "selectorNodeId" : null
       },
       "n14" : {
@@ -396324,6 +396324,13 @@
           "nodeId" : "n1",
           "caseInsensitive" : null
         }, {
+          "name" : "agentSensitiveFields",
+          "wireName" : "agentSensitiveFields",
+          "aliases" : [ ],
+          "groupIds" : [ ],
+          "nodeId" : "n3",
+          "caseInsensitive" : null
+        }, {
           "name" : "aliOpenId",
           "wireName" : "aliOpenId",
           "aliases" : [ ],
@@ -396398,21 +396405,21 @@
           "wireName" : "deniedDomainScopeList",
           "aliases" : [ ],
           "groupIds" : [ "com.levin.oak.base.entities.User#用户数据权限范围" ],
-          "nodeId" : "n3",
+          "nodeId" : "n4",
           "caseInsensitive" : null
         }, {
           "name" : "deniedOrgScopeList",
           "wireName" : "deniedOrgScopeList",
           "aliases" : [ ],
           "groupIds" : [ "com.levin.oak.base.entities.User#用户数据权限范围" ],
-          "nodeId" : "n3",
+          "nodeId" : "n4",
           "caseInsensitive" : null
         }, {
           "name" : "deniedTenantScopeList",
           "wireName" : "deniedTenantScopeList",
           "aliases" : [ ],
           "groupIds" : [ "com.levin.oak.base.entities.User#用户数据权限范围" ],
-          "nodeId" : "n3",
+          "nodeId" : "n4",
           "caseInsensitive" : null
         }, {
           "name" : "domainId",
@@ -396426,14 +396433,14 @@
           "wireName" : "domainList",
           "aliases" : [ ],
           "groupIds" : [ ],
-          "nodeId" : "n4",
+          "nodeId" : "n3",
           "caseInsensitive" : null
         }, {
           "name" : "domainScopeList",
           "wireName" : "domainScopeList",
           "aliases" : [ ],
           "groupIds" : [ "com.levin.oak.base.entities.User#用户数据权限范围" ],
-          "nodeId" : "n3",
+          "nodeId" : "n4",
           "caseInsensitive" : null
         }, {
           "name" : "editable",
@@ -396608,7 +396615,7 @@
           "wireName" : "orgScopeList",
           "aliases" : [ ],
           "groupIds" : [ "com.levin.oak.base.entities.User#用户数据权限范围" ],
-          "nodeId" : "n3",
+          "nodeId" : "n4",
           "caseInsensitive" : null
         }, {
           "name" : "platformAdmin",
@@ -396664,7 +396671,7 @@
           "wireName" : "roleList",
           "aliases" : [ ],
           "groupIds" : [ "com.levin.oak.base.entities.User#用户角色配置" ],
-          "nodeId" : "n4",
+          "nodeId" : "n3",
           "caseInsensitive" : null
         }, {
           "name" : "sex",
@@ -396706,7 +396713,7 @@
           "wireName" : "tagList",
           "aliases" : [ ],
           "groupIds" : [ ],
-          "nodeId" : "n4",
+          "nodeId" : "n3",
           "caseInsensitive" : null
         }, {
           "name" : "telephone",
@@ -396741,7 +396748,7 @@
           "wireName" : "tenantScopeList",
           "aliases" : [ ],
           "groupIds" : [ "com.levin.oak.base.entities.User#用户数据权限范围" ],
-          "nodeId" : "n3",
+          "nodeId" : "n4",
           "caseInsensitive" : null
         }, {
           "name" : "tenantUser",
@@ -396855,21 +396862,21 @@
           "wireName" : "deniedDomainScopeList",
           "aliases" : [ ],
           "groupIds" : [ "com.levin.oak.base.entities.User#用户数据权限范围" ],
-          "nodeId" : "n3",
+          "nodeId" : "n4",
           "caseInsensitive" : null
         }, {
           "name" : "deniedOrgScopeList",
           "wireName" : "deniedOrgScopeList",
           "aliases" : [ ],
           "groupIds" : [ "com.levin.oak.base.entities.User#用户数据权限范围" ],
-          "nodeId" : "n3",
+          "nodeId" : "n4",
           "caseInsensitive" : null
         }, {
           "name" : "deniedTenantScopeList",
           "wireName" : "deniedTenantScopeList",
           "aliases" : [ ],
           "groupIds" : [ "com.levin.oak.base.entities.User#用户数据权限范围" ],
-          "nodeId" : "n3",
+          "nodeId" : "n4",
           "caseInsensitive" : null
         }, {
           "name" : "domainId",
@@ -396883,14 +396890,14 @@
           "wireName" : "domainList",
           "aliases" : [ ],
           "groupIds" : [ ],
-          "nodeId" : "n4",
+          "nodeId" : "n3",
           "caseInsensitive" : null
         }, {
           "name" : "domainScopeList",
           "wireName" : "domainScopeList",
           "aliases" : [ ],
           "groupIds" : [ "com.levin.oak.base.entities.User#用户数据权限范围" ],
-          "nodeId" : "n3",
+          "nodeId" : "n4",
           "caseInsensitive" : null
         }, {
           "name" : "editable",
@@ -397044,7 +397051,7 @@
           "wireName" : "orgScopeList",
           "aliases" : [ ],
           "groupIds" : [ "com.levin.oak.base.entities.User#用户数据权限范围" ],
-          "nodeId" : "n3",
+          "nodeId" : "n4",
           "caseInsensitive" : null
         }, {
           "name" : "platformAdmin",
@@ -397100,7 +397107,7 @@
           "wireName" : "roleList",
           "aliases" : [ ],
           "groupIds" : [ "com.levin.oak.base.entities.User#用户角色配置" ],
-          "nodeId" : "n4",
+          "nodeId" : "n3",
           "caseInsensitive" : null
         }, {
           "name" : "sex",
@@ -397142,7 +397149,7 @@
           "wireName" : "tagList",
           "aliases" : [ ],
           "groupIds" : [ ],
-          "nodeId" : "n4",
+          "nodeId" : "n3",
           "caseInsensitive" : null
         }, {
           "name" : "telephone",
@@ -397177,7 +397184,7 @@
           "wireName" : "tenantScopeList",
           "aliases" : [ ],
           "groupIds" : [ "com.levin.oak.base.entities.User#用户数据权限范围" ],
-          "nodeId" : "n3",
+          "nodeId" : "n4",
           "caseInsensitive" : null
         }, {
           "name" : "tenantUser",
@@ -397372,7 +397379,7 @@
           "wireName" : "groupKeys",
           "aliases" : [ ],
           "groupIds" : [ ],
-          "nodeId" : "n4",
+          "nodeId" : "n3",
           "caseInsensitive" : null
         }, {
           "name" : "operation",
