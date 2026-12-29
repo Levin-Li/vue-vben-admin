@@ -30,6 +30,8 @@ export interface OperationSurface {
   revision: string;
   dialog?: boolean;
   controls?: boolean;
+  /** 来源于已加载的版本化记录，仅用于加强回执检查，不授予操作权限。 */
+  versioned?: boolean;
   /** 当前授权页面允许分享的操作反馈，与临时控件引用分开。 */
   feedback?: string;
   summary?: string;
@@ -109,6 +111,7 @@ export function operationSession(
   confirm: Confirm,
   beforeRun?: (action: PageOperation) => void,
 ) {
+  let versioned = false;
   let sequence = 0,
     busy = false;
   const pending = new Map<string, (value?: string) => Promise<string>>();
@@ -133,6 +136,7 @@ export function operationSession(
   function inspect(offset = 0, request = ''): OperationObservation {
     pending.clear();
     bindings.clear();
+    versioned = false;
     covered.clear();
     labels.clear();
     const nav = navigate();
@@ -142,6 +146,7 @@ export function operationSession(
     if (!nav || !current || !nav.captureSessionGuard)
       return { title: '暂无可用页面操作', actions: [] };
     const { provider, view } = current;
+    versioned = view.versioned === true;
     const scope = nav.scope?.();
     for (const a of view.actions) {
       const name = a.label.slice(0, 100);
@@ -190,6 +195,7 @@ export function operationSession(
           !next ||
           next.provider !== provider ||
           next.view.purpose !== view.purpose ||
+          next.view.versioned !== view.versioned ||
           next.view.revision !== view.revision
         )
           throw changed();
@@ -294,6 +300,7 @@ export function operationSession(
   }
   return {
     inspect,
+    versioned: () => versioned,
     execute,
     binding: (id: string) => bindings.get(id),
     covered: (el: HTMLElement) => covered.has(el),

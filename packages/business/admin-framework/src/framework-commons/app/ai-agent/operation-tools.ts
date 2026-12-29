@@ -101,6 +101,8 @@ async function confirmOperation(
 export function operationTools(ctx: Context) {
   const goal = ctx.goal;
   let receipts: ReturnType<typeof observeReceipts> | undefined;
+  const versioned = new Set<string>();
+  let lastVerified: ReturnType<NonNullable<Context['goal']>['forResource']> | undefined;
   let surface = '';
   let editRevision = 0,
     visit = 0;
@@ -248,6 +250,8 @@ export function operationTools(ctx: Context) {
       try{return await work()}catch(e){failed=true;throw e}
     }), nav?.resolve?.(nav.path)?.resource || nav?.path, ctx.signal(), evidence=>{
       if(receipts)receipts.read().confirmed=evidence;
+    }, () => {
+      if (receipts) receipts.read().expectsVersion = true;
     });
     }catch(e){
       failed=true;
@@ -290,7 +294,7 @@ export function operationTools(ctx: Context) {
                   ? '已点击侧栏并核对页面'
                   : '已读取当前页面状态';
           ctx.trace(action || origin, true, false, note);
-          if (lastAction) goal?.note(safeLabel(lastAction), String(revision));
+
           return ctx.redact(JSON.stringify(value));
         } catch (error) {
           // 定位失败没有触发控件，保留仍然有效的本轮选项。执行时仍逐项校验。
@@ -385,7 +389,7 @@ export function operationTools(ctx: Context) {
     ctx.onErrors?.(dom.errors);
     if(ui.blocked?.()){
       current=[];references.clear();reusable=[];
-      return {revision,title:'当前前景不可安全操作',actions:[],messages:undefined,summary:undefined,pending:journal.pending(),scopeNotice:'请处理当前确认层或重新观察，不能穿透操作背景界面。'};
+      return {revision,title:'当前前景不可安全操作',actions:[],messages:undefined,summary:undefined,errors:undefined,sections:undefined,feedback:undefined,pending:journal.pending(),scopeNotice:'请处理当前确认层或重新观察，不能穿透操作背景界面。'};
     }
     const overlay=ui.overlayRoot?.();
     const items: Item[] = page.actions.filter(item=>!overlay || !!session.binding(item.id)?.element && overlay.contains(session.binding(item.id)!.element!));
@@ -462,6 +466,7 @@ export function operationTools(ctx: Context) {
         revision,
         unchanged: true,
         sections: data.sections,
+        summary: undefined,
         feedback: data.feedback,
         errors: data.errors,
         ids: current.map((a) => a.id),
@@ -472,7 +477,7 @@ export function operationTools(ctx: Context) {
   async function perform(
     item: Item,
     value: string,
-  ): Promise<{ result: string; evidence?: string[]; page: Awaited<ReturnType<typeof snapshot>> }> {
+  ): Promise<{ result: string; effect: string; evidence?: string[]; page: Awaited<ReturnType<typeof snapshot>> }> {
     const nav = authorized() ?? fail('当前页面已变化');
     if (lastView !== nav.viewKey || journal.pending())
       fail('页面已改变或存在未核实操作，请先 verify');
@@ -500,11 +505,12 @@ export function operationTools(ctx: Context) {
         .join(' '),
     );
     actions.push(lastAction);
-    // 只有报表编辑上下文使用定义版本保护，不能把上一个页面的回执套给其他模块。
-    const reportContext = nav.resolve?.(nav.path)?.resource === 'ReportDefinition' ||
-      /\/(ReportDefinition|ReportDesigner|report-center)$/.test(nav.path);
+    // 路由仅用于隔离不同资源，不能以页面名决定核验流程。
+    const resource = nav.resolve?.(nav.path)?.resource || nav.path;
+    const record = goal?.forResource(resource);
+    if (session.versioned()) versioned.add(resource);
     const preflight = () => {
-      if (reportContext) goal?.before(item.label, item.target);
+      record?.before(item.label, item.target);
       if (item.confirmation) journal.check(signature);
     };
     // 有些模型会把按钮原文也填入 value。只能在引用已定位且文案完全一致时按空值处理。
@@ -530,8 +536,7 @@ export function operationTools(ctx: Context) {
       throw error;
     }
     current = [];
-    const before = previous,
-      fromPage = !dialogTitle;
+    const before = previous;
     if (item.kind === '按钮' && value)
       fail('按钮只能传空字符串，请重新观察后按最新 id 点击');
     const argument =
@@ -575,10 +580,21 @@ export function operationTools(ctx: Context) {
     }
     await settle();
     let page = await snapshot();
-    const stage = receiptKind(item.label);
-    const evaluate = () => reportContext ? goal?.evaluate(item.label, receipts!.read(), page as ObservedPage) : undefined;
+    const facts = receipts!.read();
+    const requiresVersion = () => {
+      if (facts.expectsVersion || facts.confirmed || facts.records.length || facts.view)
+        versioned.add(resource);
+      return versioned.has(resource);
+    };
+    const stage = facts.expectsVersion ? '保存' : receiptKind(item.label);
+    const evaluate = () => {
+      if (!requiresVersion()) return;
+      const proof = record?.evaluate(item.label, facts, page as ObservedPage);
+      if (proof?.verified) lastVerified = record;
+      return proof;
+    };
     let proof = evaluate();
-    if (goal && reportContext && stage && !proof?.verified && !receipts?.read().error) {
+    if (goal && requiresVersion() && stage && !proof?.verified && !facts.error) {
       // 初次进入编辑器、列表刷新与组件查询可能晚于按钮恢复。
       const deadline = Date.now() + 12000;
       while (
@@ -622,7 +638,7 @@ export function operationTools(ctx: Context) {
       }
       if (decision?.cancelled()) fail('原页面确认未完成');
       if (
-        goal && reportContext &&
+        goal && requiresVersion() &&
         stage &&
         stage !== '预览' &&
         stage !== '审核预览' &&
@@ -630,30 +646,29 @@ export function operationTools(ctx: Context) {
       )
         fail('未读回对应业务版本，暂停写入以防重复');
 
-      // 工作副本的重复行编辑只有在界面确实变化且无请求时，才允许下一次重新确认。
-      const localEdit =
-        !stage &&
-        surface.includes('弹窗') &&
-        !receipts?.read().events &&
-        previous !== before &&
-        ((fromPage &&
-          !!dialogTitle &&
-          nav.viewKey === lastView &&
-          (/^[＋+]/.test(item.label) || /^(使用数据集|添加图表|高级编辑|展开|查看数据)$/.test(item.label))) ||
-          /^(添加|增加|新增)(字段|行|列|筛选|条件|分组|选项|规则)$/.test(
-            item.label,
-          ));
-      journal.finish(localEdit || toggled ? signature : undefined);
+      // 未知按钮即使打开弹窗也不能凭文案解除防重。纯本地操作由公共组件声明。
+      journal.finish(toggled ? signature : undefined);
       page.pending = false;
     }
     if (['输入', '选择'].includes(item.kind) && previous !== before) {
       editRevision++;
-      goal?.field(item.label, value);
+      record?.field(item.label, value);
     }
     decision?.close();
     decision = undefined;
-    return { result: proof?.verified ? '已核实本次业务回读' : page.feedback ? '请读取 feedback 中的实际反馈，工作副本修改不代表保存' : result, page,
-      evidence: proof?.verified ? goal?.summary().verified : undefined };
+    const field = item.kind === '输入' || item.kind === '选择';
+    const effect = proof?.verified ? 'verified' : facts.error || page.errors?.length ? 'error'
+      : item.structured && !item.confirmation ? 'working-copy'
+      : field && !item.confirmation ? 'field' : previous !== before ? 'view' : 'triggered';
+    // 只在本轮比较不同的字段和结果，恢复提示只保留脱敏操作名称。
+    const state = effect === 'error' || effect === 'triggered' ? undefined : effect === 'field' || effect === 'working-copy'
+      ? JSON.stringify([resource, identity(item), value])
+      : page.feedback || page.summary || page.sections?.length
+        ? JSON.stringify([resource, page.feedback, page.summary, page.sections])
+        : undefined;
+    goal?.note(safeLabel(lastAction), state);
+    return { effect, result: proof?.verified ? '已核实本次业务回读' : page.feedback ? '请读取 feedback 中的实际反馈，工作副本修改不代表保存' : result, page,
+      evidence: proof?.verified ? record?.summary().verified : undefined };
   }
   const step = z.object({
     id: z.string().min(1).max(155),
@@ -709,7 +724,7 @@ export function operationTools(ctx: Context) {
       await pause(160);
       page = await snapshot();
     }
-    const proof = goal?.evaluate('打开菜单',receipts!.read(),page as ObservedPage,title);
+    const proof = lastVerified?.evaluate('打开菜单',receipts!.read(),page as ObservedPage,title);
     return { result, page, verified: proof?.verified || undefined };
   }
   ctx.provideObservation?.(async () => {

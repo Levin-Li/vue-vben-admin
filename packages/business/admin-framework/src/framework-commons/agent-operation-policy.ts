@@ -46,6 +46,7 @@ function protectedFamily(resource: string) {
 }
 export interface WriteEvidence { id: string; version: number }
 type Dispatch = {
+  expectReadback?: () => void;
   readback?: (evidence: WriteEvidence) => void;
   resource: string;
   manualDelete: Set<string>;
@@ -57,6 +58,7 @@ const executing = new Set<Dispatch>();
 export function captureWriteEvidence(){
   const [scope]=executing;
   if(!scope?.readback)return;
+  scope.expectReadback?.();
   return (id:string,version:number)=>{
     if(executing.has(scope)&&!scope.signal?.aborted&&id&&Number.isSafeInteger(version)&&version>0)
       scope.readback?.({id,version});
@@ -71,6 +73,7 @@ export async function withAgentOperation<T>(
   resource = '',
   signal?: AbortSignal,
   readback?: (evidence: WriteEvidence)=>void,
+  expectReadback?: () => void,
 ) {
   if (executing.size)
     throw new Error('另一项 AI 操作尚未结束，请等待后重新观察');
@@ -78,6 +81,7 @@ export async function withAgentOperation<T>(
   markAiOperation();
   const scope: Dispatch = {
     readback,
+    expectReadback,
     resource,
     manualDelete: new Set(),
     manualWrite: new Set(),

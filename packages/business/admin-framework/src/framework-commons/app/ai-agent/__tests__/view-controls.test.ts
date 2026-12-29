@@ -1,47 +1,59 @@
-import { PageController } from '@page-agent/page-controller';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-
-import { operateView } from '../page-agent';
+import { operateView } from '../view-executor';
 import { findViewControl } from '../view-controls';
-
-// 模拟 Chrome 的 Navigation API，避免 SDK 为旧浏览器启动跨用例轮询。
-vi.hoisted(()=>{Object.defineProperty(window,'navigation',{configurable:true,value:new EventTarget()})});
 
 const request = { kind: 'expand' as const, label: '业务说明' };
 const guard = async () => {};
-const controller = new AbortController();
-const choose = async (index: number) => index;
+const signal = new AbortController().signal;
+const hit = vi.fn(() => document.querySelector('summary'));
 
 beforeEach(() => {
   document.body.innerHTML = '<main id="__vben_main_content"><details><summary style="visibility:visible">业务说明</summary>摘要</details></main>';
-  vi.spyOn(HTMLElement.prototype,'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
-  // DOM 布局和命中编号由真实浏览器提供，单元测试仅替代这一层。
-  vi.spyOn(PageController.prototype,'updateTree').mockImplementation(async()=>{
-    const marker = document.querySelector('summary')?.getAttribute('data-oak-view-index');
-    return '[17]<summary data-oak-view-index='+marker+'>业务说明 />';
-  });
+  vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
+  Object.defineProperty(document, 'elementFromPoint', {configurable:true,value:hit});
 });
-afterEach(()=>{vi.restoreAllMocks();document.body.replaceChildren()});
-it('复用 SDK 点击与状态复核，只传递控件编号，重复操作不触发模型',async()=>{
- const select=vi.fn(choose);
- const signal=controller.signal;
- await expect(operateView(request,guard,signal,select)).resolves.toContain('已展开');
- expect(select.mock.calls).toEqual([[17]]);
- expect(findViewControl(request)?.ready).toBe(true);
- expect(document.querySelector('[data-oak-view-index]')).toBeNull();
- await expect(operateView(request,guard,signal,select)).resolves.toContain('无需重复');
- expect(select).toHaveBeenCalledTimes(1);
- await expect(operateView({...request,kind:'collapse'},guard,signal,select)).resolves.toContain('已收起');
- expect(findViewControl(request)?.ready).toBe(false);
+afterEach(() => {
+  vi.restoreAllMocks();
+  Reflect.deleteProperty(document, 'elementFromPoint');
+  document.body.replaceChildren();
 });
-it('模型选择错误编号时保持关闭',async()=>{
- await expect(operateView(request,guard,controller.signal,async()=>11)).rejects.toThrow();
- expect(findViewControl(request)?.ready).toBe(false);
+it('复核状态，目标已达成时不再触发', async () => {
+  const click = vi.fn();
+  document.querySelector('summary')!.addEventListener('click',click);
+  await expect(operateView(request,guard,signal)).resolves.toContain('已展开');
+  expect(findViewControl(request)?.ready).toBe(true);
+  await expect(operateView(request,guard,signal)).resolves.toContain('无需重复');
+  expect(click).toHaveBeenCalledTimes(1);
+  await expect(operateView({...request,kind:'collapse'},guard,signal,'human')).resolves.toContain('已收起');
+  expect(findViewControl(request)?.ready).toBe(false);
+});
+it('遮挡时保持关闭',async()=>{
+  hit.mockReturnValueOnce(null);
+  await expect(operateView(request,guard,signal)).rejects.toThrow();
+  expect(findViewControl(request)?.ready).toBe(false);
 });
 it('同名节点被替换后不能继续点击',async()=>{
- await expect(operateView(request,guard,controller.signal,async(index)=>{
- const node=document.querySelector('summary')!;
- node.replaceWith(node.cloneNode(true));return index;
- })).rejects.toThrow();
- expect(findViewControl(request)?.ready).toBe(false);
+  const check = vi.fn(guard).mockResolvedValueOnce(undefined).mockImplementationOnce(async()=>{
+    const node=document.querySelector('summary')!;
+    node.replaceWith(node.cloneNode(true));
+  });
+  await expect(operateView(request,check,signal)).rejects.toThrow();
+  expect(findViewControl(request)?.ready).toBe(false);
+});
+it('执行前撤销共享，不触发原控件',async()=>{
+  const check=vi.fn(guard).mockResolvedValueOnce(undefined).mockRejectedValueOnce(Error('撤销共享'));
+  await expect(operateView(request,check,signal)).rejects.toThrow('撤销共享');
+  expect(findViewControl(request)?.ready).toBe(false);
+});
+
+it('排序只执行一次，按表头状态复核', async () => {
+  document.querySelector('main')!.innerHTML = '<table><thead><tr><th class="ant-table-column-has-sorters" style="visibility:visible"><span class="ant-table-column-title">时长</span></th></tr></thead></table>';
+  const th = document.querySelector('th')!;
+  const click = vi.fn(() => th.setAttribute('aria-sort','ascending'));
+  th.addEventListener('click',click);
+  Object.defineProperty(document,'elementFromPoint',{configurable:true,value:()=>th});
+  const order = {kind:'sort' as const,label:'时长',value:'升序'};
+  await expect(operateView(order,guard,signal)).resolves.toContain('已排序');
+  await expect(operateView(order,guard,signal)).resolves.toContain('无需重复');
+  expect(click).toHaveBeenCalledTimes(1);
 });

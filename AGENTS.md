@@ -128,7 +128,6 @@
 
 - 墨韵青系统主题的[使用说明](packages/effects/layouts/docs/sidebar-interactions.md#墨韵青)与[偏好兼容指南](packages/@core/foundation/docs/聚合包使用与迁移指南.md#墨韵青偏好兼容)。
 
-- [Page Agent 独立对照试验](scripts/page-agent-pilot/README.md)
 
 - [2026-12-22 子项目统一规范与九包版本](docs/releases/20261222-downstream-standards.md)
 

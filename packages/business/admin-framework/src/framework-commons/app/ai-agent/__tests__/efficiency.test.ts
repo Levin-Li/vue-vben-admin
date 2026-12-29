@@ -138,3 +138,20 @@ it('act 的原生对象输入复用配置校验和只读组合，普通输入与
   await turn();expect(fill).toHaveBeenCalledTimes(2);expect(fill.mock.calls[0]?.[0]).toBe('[{"count":1}]');expect(read).toHaveBeenCalledOnce();expect(plain).not.toHaveBeenCalled();expect(save).not.toHaveBeenCalled();
  }finally{off();}
 });
+
+it('控制器的实际回读决定核验结果，界面变化和工作副本单独反馈', async () => {
+  const {captureWriteEvidence}=await import('../../../agent-operation-policy');
+  let revision=0;
+  const off=registerOperationSurface(()=>({title:'工作台',path:'/form',revision:String(revision),summary:revision>=3?'已显示第二组':'第一组',actions:[
+    {key:'run',label:'触发',readOnly:true,run:()=>{revision++;}},
+    {key:'field',label:'草案',kind:'输入',structured:true,readOnly:true,run:()=>{revision++;}},
+    {key:'show',label:'展示',readOnly:true,run:()=>{revision++;}},
+    {key:'read',label:'取回',readOnly:true,run:()=>{captureWriteEvidence()?.('a',1);}},
+  ]}));
+  try {
+    const requests=connection([['observe',{offset:0}]],[['act',{id:'@草案',value:[{name:'示例'}]}]],[['act',{id:'@触发',value:''}]],[['act',{id:'@展示',value:''}]],[['act',{id:'@取回',value:''}]],'已核对');
+    await turn();
+    const effects=requests.at(-1).messages.filter((m:any)=>m.role==='tool').map((m:any)=>JSON.parse(m.content).effect).filter(Boolean);
+    expect(effects).toEqual(['working-copy','triggered','view','verified']);
+  } finally { off(); }
+});

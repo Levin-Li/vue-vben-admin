@@ -6,7 +6,7 @@ import { observePageAction } from '../../../page-action-scope';
 let root: HTMLElement;
 beforeEach(() => {
   document.body.innerHTML =
-    '<div id="app" data-page-agent-not-interactive="true"><main id="__vben_main_content"></main></div>';
+    '<div id="app"><main id="__vben_main_content"></main></div>';
   root = document.querySelector('main')!;
   vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([
     {},

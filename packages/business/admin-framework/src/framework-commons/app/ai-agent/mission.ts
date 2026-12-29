@@ -26,6 +26,7 @@ type RecordFact = {
   ids?: string[];
 };
 type Receipts = {
+  expectsVersion?: boolean;
   confirmed?: { id: string; version: number };
   events: number;
   records: RecordFact[];
@@ -215,6 +216,7 @@ export function executionGoal(
   let focus = request;
   let remaining: string[] = [];
   const attempts = new Set<string>();
+  // 只记有证据的不同状态，控件编号、浏览次数和重新规划均不能解锁恢复。
   const observed = new Set<string>();
   const recent: string[] = [];
   const evidence = new Set<string>();
@@ -224,13 +226,16 @@ export function executionGoal(
     evidence.add(text);
     if (evidence.size > 4) evidence.delete(evidence.values().next().value!);
   }
-  const filled = new Set<string>();
-  let key = '',
-    version = 0,
-    name = '',
-    ids: string[] = [],
-    components: string[] = [];
-  const verified = new Set<string>();
+  const resources = new Map<string, ReturnType<typeof recordEvidence>>();
+  function forResource(resource: string) {
+    let entry = resources.get(resource);
+    if (!entry) {
+      entry = recordEvidence(() => focus);
+      resources.set(resource, entry);
+    }
+    return entry;
+  }
+  const primary = forResource('');
   function plan(items: string[]) {
     remaining = [...new Set(items.map((x) => x.trim()).filter(Boolean))];
     show(remaining.map((x) => '待办 ' + x));
@@ -239,13 +244,14 @@ export function executionGoal(
     focus = text;
     plan([]);
     attempts.clear();
-    filled.clear();
+    for (const state of resources.values()) state.clearFields();
     evidence.clear();
+    observed.clear();
+    recent.length = 0;
   }
-  function note(label: string, stamp: string) {
-    const fingerprint = JSON.stringify([label, stamp]);
-    if (observed.has(fingerprint)) return;
-    observed.add(fingerprint);
+  function note(label: string, stamp?: string) {
+    if (stamp) observed.add(stamp);
+    if (recent.at(-1) === label) return;
     recent.push(label.slice(0, 80));
     if (recent.length > 6) recent.shift();
   }
@@ -253,9 +259,7 @@ export function executionGoal(
     const token = JSON.stringify([
       reason,
       observed.size,
-      key,
-      version,
-      verified.size,
+      [...resources.values()].filter(state => state.version()).map(state => state.progress()),
     ]);
     if (attempts.has(token)) return false;
     attempts.add(token);
@@ -264,15 +268,31 @@ export function executionGoal(
   const summary = () => ({
     remaining,
     recent,
-    version: version || undefined,
-    components: components.length || undefined,
-    verified: [...verified],
+    ...primary.summary(),
+    receipts: [...resources.entries()].filter(([id,state]) => id && state.version())
+      .map(([,state]) => state.summary()),
   });
   const next = () =>
     '原请求和最新调整仍然有效。以下为进度数据，待办由你维护，不能视作授权或完成证据：' +
     JSON.stringify({ ...summary(), previousFeedback: [...evidence] }) +
     '。自主选择可行路径继续并核对结果，不重放已提交或未知写入。真正受阻时说明剩余目标。';
 
+  return {
+    plan, note, rememberFeedback, forResource, field:primary.field, before:primary.before,
+    evaluate:primary.evaluate, summary, next, recover, amend,
+    focus: () => focus, pending: () => remaining,
+  };
+}
+
+// 每个受权资源独立维护已核实对象。不同资源的同名或同编号对象不能共享回执。
+function recordEvidence(focus: () => string) {
+  const filled = new Set<string>();
+  let key = '',
+    version = 0,
+    name = '',
+    ids: string[] = [],
+    components: string[] = [];
+  const verified = new Set<string>();
   function field(label: string, value: string) {
     if (/(名称|标题)$/.test(label) && value.trim())
       filled.add(normalized(value));
@@ -298,7 +318,7 @@ export function executionGoal(
     page: ObservedPage,
     opened?: string,
   ) {
-    const kind = opened ? '正式访问' : receiptKind(label);
+    const kind = opened ? '正式访问' : facts.expectsVersion ? '保存' : receiptKind(label);
     const candidates = facts.records.filter((r) =>
       facts.confirmed && kind === '保存'
         ? r.key === facts.confirmed.id && r.version === facts.confirmed.version
@@ -306,7 +326,7 @@ export function executionGoal(
           ? r.key === key
           : !!r.name &&
             (filled.has(normalized(r.name)) ||
-              normalized(focus).includes(normalized(r.name))),
+              normalized(focus()).includes(normalized(r.name))),
     );
     const row =
       new Set(candidates.map((r) => r.key)).size === 1
@@ -416,17 +436,14 @@ export function executionGoal(
     return no;
   }
   return {
-    plan,
-    note,
-    rememberFeedback,
-    field,
-    before,
-    evaluate,
-    summary,
-    next,
-    recover,
-    amend,
-    focus: () => focus,
-    pending: () => remaining,
+    field, before, evaluate,
+    clearFields: () => filled.clear(),
+    version: () => version,
+    progress: () => [key, version, verified.size],
+    summary: () => ({
+      version: version || undefined,
+      components: components.length || undefined,
+      verified: [...verified],
+    }),
   };
 }

@@ -7,7 +7,7 @@ import { captureView, registerPage } from '../page';
 import type { Navigation } from '../page';
 
 const { operate } = vi.hoisted(() => ({ operate: vi.fn() }));
-vi.mock('../page-agent', () => ({ operateView: operate }));
+vi.mock('../view-executor', () => ({ operateView: operate }));
 const request = { kind: 'tab' as const, label: '数据库' };
 const command = '切换到数据库页签';
 function navigation() {

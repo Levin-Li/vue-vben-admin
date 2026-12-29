@@ -403,3 +403,32 @@ it('恢复上下文只保留近期不重复的反馈，任务变更丢弃过期�
   state.amend('改查数量');
   expect(state.next()).not.toContain('["一","二","三","四"]');
 });
+
+it('重复浏览和同一证据不能无限重置恢复，新的实际证据才允许继续', () => {
+  const task = executionGoal('复核两项状态',vi.fn());
+  expect(task.recover('断流')).toBe(true);
+  task.note('展开');
+  task.note('收起');
+  expect(task.recover('断流')).toBe(false);
+  task.note('读到甲','甲=1');
+  expect(task.recover('断流')).toBe(true);
+  task.note('重新查看甲','甲=1');
+  expect(task.recover('断流')).toBe(false);
+  task.note('读到乙','乙=2');
+  expect(task.recover('断流')).toBe(true);
+});
+
+it('不同资源的版本回执隔离，原控件声明的写入回读不依赖按钮名称', () => {
+  const task = executionGoal('核对记录',vi.fn());
+  const left = task.forResource('a'), right = task.forResource('b');
+  const receipt = observeReceipts(() => nav);
+  try {
+    receipt.read().expectsVersion = true;
+    expect(left.evaluate('应用',receipt.read(),{}).verified).toBe(false);
+    receipt.read().confirmed = {id:'7',version:2};
+    expect(left.evaluate('应用',receipt.read(),{}).verified).toBe(true);
+    expect(right.summary().verified).toEqual([]);
+    expect(right.evaluate('写入',receipt.read(),{}).verified).toBe(true);
+    expect(left.evaluate('应用',receipt.read(),{}).verified).toBe(false);
+  } finally {receipt.close();}
+});

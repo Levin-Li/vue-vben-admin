@@ -19,7 +19,6 @@ const norm = (s: string) => s.replace(/\s+/g, '');
 
 function visible(el: HTMLElement) {
   if (
-    el.hasAttribute('data-page-agent-not-interactive') ||
     !el.isConnected ||
     !el.getClientRects().length ||
     el.closest(denied)

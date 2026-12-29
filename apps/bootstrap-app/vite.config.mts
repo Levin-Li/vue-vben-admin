@@ -35,10 +35,6 @@ export default defineConfig(async (env) => {
   return {
     application: {},
     vite: {
-      // 仅开发时预构建依赖，防止在首个操作中途触发 Vite 整页重载。
-      optimizeDeps: {
-        include: ['@levin/admin-framework > @page-agent/core','@levin/admin-framework > @page-agent/page-controller'],
-      },
       build: {
         target: 'esnext',
       },

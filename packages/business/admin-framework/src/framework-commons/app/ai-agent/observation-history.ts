@@ -5,6 +5,7 @@ export function compactObservations(input: AgentInputItem[]): AgentInputItem[] {
   const documents = new Set<string>();
   const evidence = new Set<string>();
   const summaries = new Set<string>();
+  const notices = new Set<string>();
   let hasNewer = false;
   const result = input.slice();
   for (let i = input.length - 1; i >= 0; i--) {
@@ -29,6 +30,7 @@ export function compactObservations(input: AgentInputItem[]): AgentInputItem[] {
       if (item.name === 'lookup' || item.name === 'lookup_many') {
         // 只折叠完全相同的成功结果。不同片段、续读与错误必须保留。
         if (!value?.content && !Array.isArray(value?.items)) continue;
+        if (value.error || value.items?.some?.((entry: {error?: unknown}) => entry?.error)) continue;
         if (documents.has(raw)) {
           const text = JSON.stringify({
             duplicate: true,
@@ -54,6 +56,12 @@ export function compactObservations(input: AgentInputItem[]): AgentInputItem[] {
           ? page.feedback
           : undefined;
       if (feedback) evidence.add(feedback);
+      const messages = Array.isArray(page.messages) ? page.messages.filter((message: unknown) => {
+        if (typeof message !== 'string' || page.errors?.length) return true;
+        if (notices.has(message)) return false;
+        notices.add(message);
+        return true;
+      }) : undefined;
       if (!hasNewer) {
         hasNewer = true;
         if (typeof page.summary === 'string') summaries.add(page.summary);
@@ -72,7 +80,7 @@ export function compactObservations(input: AgentInputItem[]): AgentInputItem[] {
           typeof summary === 'string'
             ? summary.slice(0, 230)
             : undefined,
-        messages: page.messages?.slice?.(0, 3),
+        messages: messages?.length ? messages : undefined,
       };
       const text = JSON.stringify(
         value.page ? { ...value, page: status } : status,
@@ -110,6 +118,7 @@ function fitObservations(input: AgentInputItem[]) {
       if (!page.previousControlIdsOmitted) continue;
       const { errors, pending, feedback, messages } = page;
       const summary = {
+        effect: data.effect,
         feedback,
         errors,
         pending: pending || undefined,

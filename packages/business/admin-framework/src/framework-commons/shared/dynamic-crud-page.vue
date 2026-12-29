@@ -10907,6 +10907,7 @@ if (!props.embedded) usePageOperations(()=>{
     actions.unshift(...search);
   }
   return {path:pageEntryPath,title:props.config.title,dialog:detail,
+    versioned: rows.some(row => Number.isSafeInteger(row.definitionVersion)),
     revision:JSON.stringify([agentRevision(),searchState,rows.map(row=>[rowLoadingScope(row),row.tenantId,row.optimisticLock,row.definitionVersion]),selectedRows.value.map(row=>[rowLoadingScope(row),row.tenantId,row.optimisticLock])]),
     summary:(detail?'详情':'当前页记录数 '+visibleDataSource.value.length+'，展示前 '+rows.length+' 条')+JSON.stringify(rows.map((r,i)=>({row:i+1,...agentSummary(orderedVisibleTableFields.value.filter(f=>!hasTableCellSlot(f.key)),r)}))),
     actions};

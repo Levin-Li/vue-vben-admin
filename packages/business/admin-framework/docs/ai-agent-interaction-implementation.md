@@ -31,3 +31,9 @@ interface-fallback 保留 DOM 和像素观察，可选调用浏览器原生 Text
 模型耗时、完成率和用量受模型决策及供应商可用性影响，功能存在不能证明节省已达到某一比例。TextDetector 为可选浏览器能力，无识字准确率保证。数据完整性和真实业务口径须独立核对。
 
 目标与取舍见[设计](ai-agent-interaction-design.md)，操作与错误语义见[使用指南](ai-agent.md#可组合操作与配置复用)。
+
+## 兼容通道与回执
+
+view-executor 直接复用 view-controls 的选中、排序、分页、查询和详情核验。control-hit 供两条通道共用。兼容入口继续检查共享、原指令范围、身份、稳定行和前景遮挡，触发前重查，原生查询仍通过 observePageAction。无须独立页面代理运行时。
+
+operationSession 采集已加载控件与版本属性，原执行栈的 captureWriteEvidence 声明需要回读。operation-tools 只根据本轮执行事实、受权资源与操作效果进行核验，不按具体路由选择步骤。mission 按资源隔离回执，既有版本、审批、菜单绑定和展示完整性保护仍然有效。只有不同的字段状态、结果或版本证据才增加恢复机会。旧动作和已验证事实分别保存，重写计划或反复浏览不会被当成完成。结果标志见[使用指南](ai-agent.md#开发边界)。

@@ -1197,12 +1197,6 @@ importers:
       '@openai/agents-openai':
         specifier: 0.25.0
         version: 0.25.0(undici@7.21.0)(zod@4.6.7)
-      '@page-agent/core':
-        specifier: 1.12.4
-        version: 1.12.4(zod@4.6.7)
-      '@page-agent/page-controller':
-        specifier: 1.12.4
-        version: 1.12.4
       go-captcha-vue:
         specifier: ^2.0.7
         version: 2.0.7(vue@3.5.27(typescript@5.9.3))
@@ -1544,15 +1538,6 @@ importers:
       '@types/json-bigint':
         specifier: 'catalog:'
         version: 1.0.4
-
-  scripts/page-agent-pilot:
-    dependencies:
-      '@page-agent/core':
-        specifier: 1.12.4
-        version: 1.12.4(zod@4.6.7)
-      '@page-agent/page-controller':
-        specifier: 1.12.4
-        version: 1.12.4
 
   scripts/turbo-run:
     dependencies:
@@ -3690,19 +3675,6 @@ packages:
     resolution: {integrity: sha512-gLyJlPHPZYdAk1JENA9LeHejZe1Ti77/pTeFm/nMXmQH/HFZlcS/O2XJB+L8fkbrNSqhdtlvjBVjxwUYanNH5Q==}
     engines: {node: '>=8.0.0'}
 
-  '@page-agent/core@1.12.4':
-    resolution: {integrity: sha512-Ixiv3xtjBF9ystUadNtHcmt4DDPbIis9gphxe3DB36a3Kt93K8lxDMyVltIJx986KkBJ4RGjNZ4/Dv63hJdDlg==}
-    peerDependencies:
-      zod: ^3.25.0 || ^4.0.0
-
-  '@page-agent/llms@1.12.4':
-    resolution: {integrity: sha512-EAzXCaZErNlceTYvKJeAnDHurk6hHFoSejc4jv2I2HQoL0IF2o6mV2lB7hCn4X6D+UOw14dkIjzQhcUpySn/Lg==}
-    peerDependencies:
-      zod: ^3.25.0 || ^4.0.0
-
-  '@page-agent/page-controller@1.12.4':
-    resolution: {integrity: sha512-I8se6/QMhg1wMZp52fkX37xbv/lkUnBihtadcoZKOQ9xvL562/sd141mu5ANPGvaCosPlXxJQ3HGIwA2VM4bwQ==}
-
   '@parcel/watcher-android-arm64@2.5.6':
     resolution: {integrity: sha512-YQxSS34tPF/6ZG7r/Ih9xy+kP/WwediEUsqmtf0cuCV5TPPKw/PQHRhueUo6JdeFJaqV3pyjm0GdYjZotbRt/A==}
     engines: {node: '>= 10.0.0'}
@@ -4953,9 +4925,6 @@ packages:
     resolution: {integrity: sha512-MnA+YT8fwfJPgBx3m60MNqakm30XOkyIoH1y6huTQvC0PwZG7ki8NacLBcrPbNoo8vEZy7Jpuk7+jMO+CUovTQ==}
     engines: {node: '>= 14'}
 
-  ai-motion@0.4.8:
-    resolution: {integrity: sha512-9nQVjf8lrYQWSW0sZdb9bES4x8Ei1w9C0S62po2KvRbMjslmjm0WMeszyW771SEauDnu4YGWqurLZ/gCkCTosQ==}
-
   ajv-draft-04@1.0.0:
     resolution: {integrity: sha512-mv00Te6nmYbRp5DCwclxtt7yV/joXJPGS7nM+97GdxvuttCOfgI3K4U25zboyeX0O+myI8ERluxQe5wljMmVIw==}
     peerDependencies:
@@ -5346,10 +5315,6 @@ packages:
   chalk@5.6.2:
     resolution: {integrity: sha512-7NzBL0rN6fMUW+f7A6Io4h40qQlG+xGmtMxfbnH/K7TAtt8JQWVQK+6g0UXKMeVJoyV5EkkNsErQ8pVD3bLHbA==}
     engines: {node: ^12.17.0 || ^14.13 || >=16.0.0}
-
-  chalk@6.0.1:
-    resolution: {integrity: sha512-/Ce6KNm3vIbWdMlNna6RVIZ/ICQxnJxCicet5LBKK9ZffBkqzDw0xh9EiKSljdRtiIQ1S1z4YgcscUUGzNCWrA==}
-    engines: {node: '>=22'}
 
   change-case@5.4.4:
     resolution: {integrity: sha512-HRQyTk2/YPEkt9TnUPbOpr64Uw3KOicFWPVBb+xiHvd6eBx/qPr9xqfBFDT8P2vWsvvz4jbEkfDe71W3VyNu2w==}
@@ -13629,22 +13594,6 @@ snapshots:
   '@opentelemetry/api@1.9.1':
     optional: true
 
-  '@page-agent/core@1.12.4(zod@4.6.7)':
-    dependencies:
-      '@page-agent/llms': 1.12.4(zod@4.6.7)
-      '@page-agent/page-controller': 1.12.4
-      chalk: 6.0.1
-      zod: 4.6.7
-
-  '@page-agent/llms@1.12.4(zod@4.6.7)':
-    dependencies:
-      chalk: 6.0.1
-      zod: 4.6.7
-
-  '@page-agent/page-controller@1.12.4':
-    dependencies:
-      ai-motion: 0.4.8
-
   '@parcel/watcher-android-arm64@2.5.6':
     optional: true
 
@@ -14905,8 +14854,6 @@ snapshots:
 
   agent-base@7.1.4: {}
 
-  ai-motion@0.4.8: {}
-
   ajv-draft-04@1.0.0(ajv@8.13.0):
     optionalDependencies:
       ajv: 8.13.0
@@ -15356,8 +15303,6 @@ snapshots:
       supports-color: 7.2.0
 
   chalk@5.6.2: {}
-
-  chalk@6.0.1: {}
 
   change-case@5.4.4: {}
 
