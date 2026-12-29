@@ -40,13 +40,43 @@ function find<T extends { id: string; title: string }>(
   );
   return hits[0]!;
 }
+function aggregates(type: string) {
+  const options = ['COUNT', 'UNIQUE'];
+  if (!['ENUM', 'BOOLEAN'].includes(type)) options.push('MIN', 'MAX');
+  if (['DECIMAL', 'INTEGER'].includes(type)) options.push('SUM', 'AVG');
+  return options;
+}
+function portion(items: string[], page: number, size: number) {
+  const start = (page - 1) * size;
+  if (!items.length) return '未匹配可用项';
+  if (start >= items.length) return '已无更多结果';
+  const lines = items.slice(start, start + size);
+  return (
+    lines.join('，') +
+    (start + size < items.length
+      ? '（续读在原检索词末尾加 #' + (page + 1) + '）'
+      : '')
+  );
+}
 export function describeSources(catalog: ReportSourceCatalog, query: string) {
   const terms = query
     .trim()
     .split(/[,，、\s]+/)
     .filter(Boolean);
+  const page = /^#[1-9]\d{0,4}$/.test(terms.at(-1) ?? '')
+    ? Number(terms.pop()!.slice(1))
+    : 1;
   if (!terms.length) terms.push('');
   const search = terms[0]!.toLowerCase();
+  if (!search)
+    return (
+      '匹配来源（输入唯一标识查字段） ' +
+      portion(
+        catalog.sources.filter(allowed).map((s) => s.title + '=' + s.id),
+        page,
+        15,
+      )
+    );
   const hits = catalog.sources.filter(
     (s) => allowed(s) && (s.title + s.id).toLowerCase().includes(search),
   );
@@ -66,70 +96,98 @@ export function describeSources(catalog: ReportSourceCatalog, query: string) {
         near.map(({ s }) => s.title + '=' + s.id).join('，')
       );
   }
-  const exact = hits.find((s) => s.id === terms[0] || s.title === terms[0]);
-  if (!exact && hits.length !== 1)
+  const exact = hits.find((s) => s.id === terms[0]);
+  const named = hits.filter((s) => s.title === terms[0]);
+  const s =
+    exact ??
+    (named.length === 1 ? named[0] : hits.length === 1 ? hits[0] : undefined);
+  if (!s)
     return hits.length
-      ? '匹配来源（可输入标识查看字段） ' +
-          hits
-            .slice(0, 15)
-            .map((s) => s.title + '=' + s.id)
-            .join('，') +
-          (hits.length > 15 ? '，请缩小检索范围' : '')
+      ? '匹配来源（输入唯一标识查字段） ' +
+          portion(
+            hits.map((x) => x.title + '=' + x.id),
+            page,
+            15,
+          )
       : '未找到可用来源，请换短词';
-  const s = exact ?? hits[0]!;
-  const wanted = terms.slice(1);
-  const all = s.fields
-    .filter((f) => !sensitive.test(f.id + f.title))
-    .sort((a, b) => Number(b.id === 'id') - Number(a.id === 'id'));
-  const matches = all.filter((f) =>
-    wanted.some((q) =>
-      (f.title + f.id).toLowerCase().includes(q.toLowerCase()),
-    ),
+  const opts = terms.slice(1);
+  const option = (key: string) =>
+    opts.find((t) => t.startsWith(key + ':'))?.slice(key.length + 1);
+  const type = option('type')?.toUpperCase(),
+    use = option('use')?.toUpperCase(),
+    enumeration = option('enum');
+  const words = opts.filter((t) => !/^(type:|use:|enum:|relations$)/.test(t));
+  const header = s.title + '=' + s.id + ' ';
+  const fields = s.fields.filter(
+    (f) =>
+      publicField(f) &&
+      (!type || f.type === type) &&
+      (!use || use === 'GROUP' || aggregates(f.type).includes(use)) &&
+      (!words.length ||
+        words.some((q) =>
+          (f.title + f.id).toLowerCase().includes(q.toLowerCase()),
+        )),
   );
-  const fields = matches.length ? matches : all;
-  const links = catalog.relations.filter(
-    (r) =>
-      r.leftSource === s.id &&
-      catalog.sources.some((t) => t.id === r.rightSource && allowed(t)),
+  if (enumeration) {
+    const field = fields.find((f) => f.id === enumeration);
+    return (
+      header +
+      portion(
+        (field?.choices ?? []).map((c) => c.label + '=' + c.value),
+        page,
+        20,
+      )
+    );
+  }
+  const links = catalog.relations
+    .filter(
+      (r) =>
+        r.leftSource === s.id &&
+        publicField({ id: r.leftField, title: r.rightField }) &&
+        catalog.sources.some((t) => t.id === r.rightSource && allowed(t)),
+    )
+    .map(
+      (r) =>
+        r.id +
+        '→' +
+        r.rightSource +
+        '(' +
+        r.leftField +
+        '→' +
+        r.rightField +
+        (r.multipliesLeft ? '，多条，注意重复统计' : '') +
+        ')',
+    );
+  if (opts.includes('relations'))
+    return header + '关联 ' + portion(links, page, 12);
+  const text = fields.map(
+    (f) =>
+      f.id +
+      '=' +
+      f.title +
+      ':' +
+      f.type +
+      (f.choices?.length
+        ? '[' +
+          f.choices
+            .slice(0, 6)
+            .map((c) => c.label + '=' + c.value)
+            .join(',') +
+          (f.choices.length > 6 ? '…用 enum:' + f.id + ' 查全' : '') +
+          ']'
+        : ''),
   );
-  return [
-    s.title + '=' + s.id,
-    '关联 join：' +
-      links
-        .slice(0, 16)
-        .map(
-          (r) =>
-            r.id +
-            '→' +
-            r.rightSource +
-            '(' +
-            r.leftField +
-            (r.multipliesLeft ? '，多条' : '') +
-            ')',
-        )
-        .join('，'),
-    '字段（标识=名称:类型[枚举]）：' +
-      fields
-        .slice(0, 45)
-        .map(
-          (f) =>
-            f.id +
-            '=' +
-            f.title +
-            ':' +
-            f.type +
-            (f.choices?.length
-              ? '[' +
-                f.choices
-                  .slice(0, 12)
-                  .map((v) => v.label + '=' + v.value)
-                  .join(',') +
-                ']'
-              : ''),
-        )
-        .join('，'),
-    fields.length > 45 ? '更多字段请用“来源标识 字段词”检索' : '',
-  ].join('\n');
+  return (
+    header +
+    (!opts.length && page === 1 && links.length
+      ? '关联 join：' +
+        links.slice(0, 6).join('，') +
+        (links.length > 6 ? '（更多用 relations）' : '') +
+        '\n'
+      : '') +
+    '字段 ' +
+    portion(text, page, 20)
+  );
 }
 
 export const format =
@@ -221,7 +279,7 @@ export function buildCharts(
       );
       check(
         rel && !scope.some((s) => s.id === rel.rightSource),
-        '关联无效或顺序错误，请查目录',
+        '关联无效或顺序错误。可从当前来源用 relations 检索可用关系',
       );
       scope.push(find(sources, rel.rightSource));
       dataset.relations.push(rel.id);
@@ -240,7 +298,19 @@ export function buildCharts(
           ['SUM', 'AVG', 'MIN', 'MAX', 'COUNT', 'UNIQUE'].includes(op),
         '统计方式无效',
       );
-      const { ref } = field(key);
+      const { ref, meta } = field(key);
+      const available = aggregates(meta.type);
+      check(
+        available.includes(op),
+        '指标 ' +
+          meta.title +
+          ' 类型 ' +
+          meta.type +
+          ' 不支持 ' +
+          op +
+          '，可选 ' +
+          available.join('、'),
+      );
       const prior = dataset.fields.find(
         (f) =>
           f.aggregation === op &&

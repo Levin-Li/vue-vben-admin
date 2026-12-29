@@ -12,6 +12,8 @@ export function inspectButtons(source, filename = 'view.vue') {
       for (const child of node.children ?? []) walk(child, node);
       return;
     }
+    // 静态隔离区域没有可用操作。动态绑定仍由运行时逐次检查。
+    if (node.props.some((p) => p.type === 6 && p.name === 'data-agent-exclude')) return;
     const prop = (n, arg) =>
       node.props.find(
         (p) =>

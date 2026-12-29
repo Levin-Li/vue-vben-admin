@@ -135,15 +135,73 @@ it('自然日范围与 OR 分组同时使用仍为交集，末日下一天零点
   expect(d.filters.slice(2).map((f) => f.groupPath)).toEqual(['O1', 'O1']);
 });
 
-it('条件失败指出字段、运算和类型，固定值不进入诊断文本',()=>{
- const secret='private-diagnostic-value';
- try{
-  buildCharts(newReportDesign('测试'),catalog,JSON.stringify({...query,where:['kind','GE',secret]}));
-  throw new Error('expected validation rejection');
- }catch(error){
-  const message=(error as Error).message;
-  expect(message).toContain('orders.kind GE');
-  expect(message).toContain('STRING');
-  expect(message).not.toContain(secret);
- }
+it('条件失败指出字段、运算和类型，固定值不进入诊断文本', () => {
+  const secret = 'private-diagnostic-value';
+  try {
+    buildCharts(
+      newReportDesign('测试'),
+      catalog,
+      JSON.stringify({ ...query, where: ['kind', 'GE', secret] }),
+    );
+    throw new Error('expected validation rejection');
+  } catch (error) {
+    const message = (error as Error).message;
+    expect(message).toContain('orders.kind GE');
+    expect(message).toContain('STRING');
+    expect(message).not.toContain(secret);
+  }
+});
+
+it('按字段、用途和类型检索，不把未命中伪装成全量目录', () => {
+  expect(describeSources(catalog, 'orders missing')).toContain('未匹配');
+  expect(describeSources(catalog, 'orders missing')).not.toContain('price=');
+  expect(describeSources(catalog, 'orders type:DECIMAL')).toContain('price=');
+  expect(describeSources(catalog, 'orders use:SUM')).not.toContain('kind=');
+  expect(
+    describeSources(
+      {
+        ...catalog,
+        sources: [...catalog.sources, { ...catalog.sources[0], id: 'other' }],
+      },
+      '订单',
+    ),
+  ).toContain('匹配来源');
+});
+it('可续读枚举、字段及多条关联，不披露受限字段', () => {
+  const fields = Array.from({ length: 30 }, (_, i) => ({
+    id: 'k' + i,
+    title: '维度' + i,
+    type: 'STRING',
+  }));
+  const c: any = {
+    sources: [
+      {
+        id: 'x',
+        title: '样本',
+        fields: [
+          ...fields,
+          { id: 'secret', title: '密码', type: 'STRING' },
+          {
+            id: 'mode',
+            title: '模式',
+            type: 'ENUM',
+            choices: fields.map((f) => ({ label: f.title, value: f.id })),
+          },
+        ],
+      },
+    ],
+    relations: [],
+  };
+  expect(describeSources(c, 'x #2')).toContain('k29=');
+  expect(describeSources(c, 'x #2')).not.toContain('secret');
+  expect(describeSources(c, 'x enum:mode #2')).toContain('维度29=k29');
+  expect(
+    describeSources(
+      {
+        ...catalog,
+        relations: [{ ...catalog.relations[0], multipliesLeft: true }],
+      },
+      'orders',
+    ),
+  ).toContain('重复统计');
 });

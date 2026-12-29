@@ -17,13 +17,13 @@ import {
 } from 'vue';
 import { useRoute } from 'vue-router';
 import {
-  buildCharts,
   describeSources,
   format,
   previewSummary,
   publicField,
   timeBounds,
 } from '../report-center/quick-chart';
+import { destructive, editCharts, entries } from '../report-center/quick-edit';
 import { newReportDesign } from '../report-center/report-design';
 import { tenantReportSource } from '../../report-agent-boundary';
 
@@ -42,40 +42,63 @@ const emit = defineEmits<{ replace: [value: ReportPageDesign] }>();
 const route = useRoute(),
   active = ref(true),
   busy = ref(false);
+const selected = ref(''),
+  cached = ref('');
 const query = ref(''),
   json = ref(''),
   status = ref(''),
   expanded = ref(false);
-const boundary = computed(() =>
-  JSON.stringify([
-    props.context,
-    props.draft.reportId,
-    props.draft.definitionVersion,
-    props.tenant,
-  ]),
+// 目录和设计都留在组件内。引用只携带当前实例和修订号，避免把整份目录串入每个控件。
+const instance = crypto.randomUUID();
+const generation = ref(0);
+const revision = computed(() => instance + '-' + generation.value);
+// 切换核对对象或修改待应用输入后，旧的操作编号不可再操作新的内容。
+const operationEpoch = ref(0);
+watch(
+  [json, selected],
+  () => {
+    operationEpoch.value++;
+  },
+  { flush: 'sync' },
 );
-const revision = computed(() =>
-  JSON.stringify([boundary.value, props.design, props.enabled, props.canRead]),
+const operationScope = computed(
+  () => revision.value + '-' + operationEpoch.value,
 );
+const boundary = () => [
+  props.context,
+  props.draft.reportId,
+  props.draft.definitionVersion,
+  props.draft.optimisticLock,
+  props.tenant,
+  props.catalog,
+];
 let serial = 0;
 function clear() {
   serial++;
   status.value = '';
   json.value = '';
   query.value = '';
+  selected.value = cached.value = '';
   busy.value = false;
 }
-watch(boundary, clear, { flush: 'sync' });
 watch(
-  revision,
+  boundary,
   () => {
-    serial++;
-    status.value = '';
-    busy.value = false;
+    generation.value++;
+    clear();
   },
-  { flush: 'sync' },
+  { deep: true, flush: 'sync' },
+);
+watch(
+  () => [props.design, props.enabled, props.canRead, props.dirty],
+  () => {
+    generation.value++;
+    clear();
+  },
+  { deep: true, flush: 'sync' },
 );
 onDeactivated(() => {
+  generation.value++;
   active.value = false;
   clear();
 });
@@ -91,15 +114,53 @@ const available = () =>
 function lookup(value: string) {
   query.value = value;
   expanded.value = true;
-  const queries = value.split(/[;；]/).map(v => v.trim()).filter(Boolean);
-  if (queries.length > 6) { status.value = '最多同时检索6个来源'; return false; }
-  status.value = (queries.length ? queries : ['']).map(q => describeSources(props.catalog, q)).join('\n');
+  const queries = value
+    .split(/[;；]/)
+    .map((v) => v.trim())
+    .filter(Boolean);
+  if (queries.length > 6) {
+    status.value = '最多同时检索6个来源';
+    return false;
+  }
+  status.value = (queries.length ? queries : [''])
+    .map((q) => describeSources(props.catalog, q))
+    .join('\n');
 }
-function apply() {
-  if (!available()) return false;
+const deletes = computed(() => destructive(json.value));
+const editing = computed(() => {
+  try {
+    return entries(json.value).some((item) => 'operation' in item);
+  } catch {
+    return false;
+  }
+});
+const applyLabel = computed(() =>
+  deletes.value
+    ? '删除并应用工作副本修改'
+    : editing.value
+      ? '应用工作副本修改'
+      : '追加图表到工作副本',
+);
+function deletionMessage() {
+  return (
+    '确认删除工作副本中的目标？' +
+    JSON.stringify(
+      entries(json.value)
+        .filter(
+          (x) => x.operation === 'delete' || x.operation === 'deleteDataset',
+        )
+        .map((x) => x.source),
+    )
+  );
+}
+function confirmDelete() {
+  return window.confirm(deletionMessage());
+}
+function apply(confirmed = false) {
+  if (!available() || (deletes.value && !confirmed)) return false;
   expanded.value = true;
   try {
-    const next = buildCharts(props.design, props.catalog, json.value);
+    const next = editCharts(props.design, props.catalog, json.value);
     emit('replace', next);
     json.value = '';
     status.value = '已更新本地工作副本，请核实后使用原“保存设计”。';
@@ -108,15 +169,85 @@ function apply() {
     return false;
   }
 }
+function selectChart(value: string) {
+  expanded.value = true;
+  selected.value = value.trim();
+  cached.value = '';
+  const hits = selectedCharts();
+  if (!hits.length) {
+    status.value = '图表不存在或重名，请用当前工作副本中的唯一标识';
+    return false;
+  }
+  return inspectDesign();
+}
+function selectedCharts(design = props.design) {
+  const charts = design.components.filter(
+    (c) => !c.queryOnly && c.type !== 'DECORATION',
+  );
+  if (!selected.value) return charts;
+  const exact = charts.filter((c) => c.id === selected.value);
+  const matches = exact.length
+    ? exact
+    : charts.filter((c) => c.title === selected.value);
+  return matches.length === 1 ? matches : [];
+}
+function inspectDesign() {
+  if (!available()) return false;
+  expanded.value = true;
+  const charts = selectedCharts();
+  status.value =
+    JSON.stringify(configuration()) +
+    (charts.length > 12 ? ' 仅前12张，可指定图表查看' : '');
+  if (selected.value && !charts.length) {
+    status.value = '目标图表不存在或不唯一，请重新选择';
+    return false;
+  }
+}
+const summary = computed(() => {
+  const charts = props.design.components.filter(
+    (c) => !c.queryOnly && c.type !== 'DECORATION',
+  );
+  const list = charts
+    .slice(0, 12)
+    .map((c) => [c.id, c.title, c.type, c.dataset]);
+  const other = props.design.datasets
+    .filter((d) => !charts.some((c) => c.dataset === d.id))
+    .map((d) => d.id);
+  return (
+    '版本 ' +
+    props.draft.definitionVersion +
+    (props.dirty ? ' 有未保存修改' : ' 已保存') +
+    '，图表 ' +
+    charts.length +
+    '，数据集 ' +
+    props.design.datasets.length +
+    (list.length ? '，图表标识/标题/类型/数据集 ' + JSON.stringify(list) : '') +
+    (charts.length > 12 ? '，其余按名称查看' : '') +
+    (other.length ? '，其他数据集 ' + other.join('、') : '') +
+    (selected.value ? '，当前选择 ' + selected.value : '')
+  );
+});
 function configuration() {
-  return props.design.components
-    .filter((c) => !c.queryOnly)
+  return selectedCharts()
     .slice(0, 12)
     .map((c) => {
       const d = props.design.datasets.find((item) => item.id === c.dataset);
       if (!d || d.dataSourceId || d.sharedDatasetId) return c.title;
+      if (
+        [...d.fields, ...d.filters].some(
+          (f) =>
+            !props.catalog.sources
+              .find((s) => s.id === f.source)
+              ?.fields.some((m) => m.id === f.name && publicField(m)),
+        )
+      )
+        return [c.id, '部分字段受限，未展开'];
       return [
+        c.id,
         c.title,
+        c.type,
+        c.position,
+        d.id,
         d.root,
         d.relations,
         d.fields.map((f) => [f.source + '.' + f.name, f.aggregation]),
@@ -147,11 +278,24 @@ function configuration() {
               ? f.literal
               : '受限或其他值'),
         ]),
-        d.having?.map((h) => [h.fieldId, h.operator, h.literal]),
+        d.having?.map((h) => [
+          h.fieldId,
+          h.operator,
+          h.literal && /^-?\d{1,8}(?:\.\d{1,8})?$/.test(h.literal)
+            ? h.literal
+            : '受限或其他值',
+        ]),
       ];
     });
 }
-async function preview(checkOnly: boolean, guard?: () => void) {
+async function preview(
+  checkOnly: boolean,
+  guard?: () => void,
+  working = false,
+) {
+  const chosen = selected.value;
+  const originalInput = json.value;
+  cached.value = '';
   if (!available() || !props.canRead || (!checkOnly && props.dirty))
     return false;
   const token = ++serial,
@@ -164,6 +308,8 @@ async function preview(checkOnly: boolean, guard?: () => void) {
       !active.value ||
       token !== serial ||
       revision.value !== current ||
+      selected.value !== chosen ||
+      (checkOnly && !working && json.value !== originalInput) ||
       !props.canRead ||
       !props.enabled
     )
@@ -181,17 +327,21 @@ async function preview(checkOnly: boolean, guard?: () => void) {
     let design = draft.draft;
     if (checkOnly) {
       try {
-        design = buildCharts(
-          newReportDesign(draft.name),
-          props.catalog,
-          json.value,
-        );
+        design = working
+          ? props.design
+          : editCharts(
+              editing.value ? props.design : newReportDesign(draft.name),
+              props.catalog,
+              json.value,
+            );
       } catch (e) {
         reason = e instanceof Error ? e.message : '配置不符';
         throw e;
       }
     }
     if (!design || tenantReportSource(design)) throw Error('不可用');
+    if (checkOnly)
+      design = JSON.parse(JSON.stringify(design)) as ReportPageDesign;
     const request = { ...version, design };
     const page = checkOnly
       ? await props.viewer.workingPage(request)
@@ -208,9 +358,28 @@ async function preview(checkOnly: boolean, guard?: () => void) {
       throw Error('缺少参数');
     }
     const out: string[] = [];
-    for (const c of page.components
-      .filter((c) => !c.queryOnly && c.type !== 'DECORATION')
-      .slice(0, 12)) {
+    let complete = true;
+    const visible = page.components.filter(
+      (c) => !c.queryOnly && c.type !== 'DECORATION',
+    );
+    const targets =
+      checkOnly && !working
+        ? design.components.filter(
+            (c) => !c.queryOnly && c.type !== 'DECORATION',
+          )
+        : selectedCharts(design);
+    const requested = targets.slice(0, 12);
+    const selectedIds = new Set(requested.map((c) => c.id));
+    const matched = visible.filter((c) => selectedIds.has(c.id));
+    if (
+      !requested.length ||
+      matched.length !== requested.length ||
+      new Set(matched.map((c) => c.id)).size !== requested.length
+    ) {
+      reason = '组件缺失、重复或不可见，请刷新工作副本';
+      throw Error(reason);
+    }
+    for (const c of matched) {
       const chart = design.components.find(
         (x) => x.id === c.id && !x.queryOnly,
       );
@@ -234,6 +403,7 @@ async function preview(checkOnly: boolean, guard?: () => void) {
         !c.outputFieldIds?.length ||
         !['BAR', 'LINE', 'PIE', 'TABLE'].includes(c.type)
       ) {
+        complete = false;
         out.push(c.title + '：不支持快捷核对，未验证');
         continue;
       }
@@ -262,29 +432,41 @@ async function preview(checkOnly: boolean, guard?: () => void) {
           stats.pageIndex !== 1 ||
           stats.pageSize !== 100 ||
           !Number.isSafeInteger(stats.total) ||
-          stats.total < 0 ||
+          stats.total < r.rows.length ||
           r.snapshotId !== String(version.expectedDefinitionVersion) ||
           JSON.stringify(c.outputFieldIds) !==
             JSON.stringify(r.outputFieldIds) ||
           r.pivot
         )
           throw Error('输出版本或列变化');
-        out.push(c.title + ' ' + previewSummary({ ...r, stats }, c.columns));
+        const line = previewSummary({ ...r, stats }, c.columns);
+        if (!line.startsWith('完整查询结果')) complete = false;
+        out.push(c.title + ' ' + line);
       } catch {
         check();
+        complete = false;
         out.push(c.title + '：结果受限、查询失败或版本不符，未验证');
       }
     }
     check();
     status.value =
       (checkOnly
-        ? '独立试算（不保存）'
+        ? working
+          ? '工作副本试算（不保存）'
+          : '独立试算（不保存）'
         : '已保存版本 ' + draft.definitionVersion) +
       ' ' +
-      timeBounds(design) +
+      timeBounds({
+        ...design,
+        datasets: design.datasets.filter((d) =>
+          requested.some((c) => c.dataset === d.id),
+        ),
+      }) +
       '\n' +
       (out.join('\n') || '无可核对组件') +
-      (page.components.length > 12 ? '\n仅前12张，其他未验证' : '');
+      (targets.length > 12 ? '\n仅前12张，其他未验证' : '');
+    if (!checkOnly && complete && targets.length <= 12)
+      cached.value = status.value;
   } catch {
     if (token === serial) status.value = '未核实。' + reason;
     return false;
@@ -293,7 +475,9 @@ async function preview(checkOnly: boolean, guard?: () => void) {
   }
 }
 const hint =
-  '快捷制图支持多图、嵌套条件、关联和汇总后筛选。检索来源和字段输入业务词或来源标识即可得到字段、枚举和可用关联，同一来源无需逐列查询。填写图表配置 JSON 后，追加图表到工作副本才改变设计。独立试算只读，可用不同口径交叉核验。保存设计后可读取已保存图表实际汇总。';
+  '名称或标识检索，空格加字段词、type:类型、use:SUM、relations 或 enum:字段，#2 续读。指定图表后检查和试算只看该图，留空查看全部。应用只改变工作副本，保存沿用原入口。';
+const editFormat =
+  '编辑项 {operation:update|duplicate|reference|delete|deleteDataset,source:图表标识或数据集标识,changes:{title,type,group,metric,where,dateRange,having,columns,position,showTable}}。reference 引用已有数据集。where 和 dateRange 一起替换全部记录条件，having 单独替换。删除须确认。';
 usePageOperations(() => {
   if (
     [
@@ -319,7 +503,7 @@ usePageOperations(() => {
       label: '检索来源和字段',
       kind: '输入',
       format:
-        '填业务名称或来源标识，关联字段可另查目标来源；来源标识 空格 字段词可缩小范围；分号分隔可同时检索多个来源',
+        '名称或标识，空格加字段词、type:类型、use:SUM、relations 或 enum:字段，#2 续读。分号可并查多个来源',
       readOnly: true,
       run: (v) => lookup(v ?? ''),
     },
@@ -327,7 +511,7 @@ usePageOperations(() => {
       key: 'spec',
       label: '图表配置 JSON',
       kind: '输入',
-      format,
+      format: format + editFormat,
       maxLength: 12000,
       structured: true,
       structuredScope: revision.value,
@@ -336,15 +520,17 @@ usePageOperations(() => {
         json.value = v ?? '';
         expanded.value = true;
         try {
-          const trial = buildCharts(
-            newReportDesign(props.draft.name),
+          const trial = editCharts(
+            editing.value ? props.design : newReportDesign(props.draft.name),
             props.catalog,
             json.value,
           );
           status.value =
             '已校验 ' +
-            trial.components.length +
-            ' 张图的输入格式。还未改变设计。可追加图表或独立试算。生效时间条件：' +
+            entries(json.value).length +
+            ' 项，尚未改变设计。可用“' +
+            applyLabel.value +
+            '”或独立试算。生效时间条件：' +
             (timeBounds(trial) || '无固定日期');
         } catch (e) {
           status.value =
@@ -358,24 +544,50 @@ usePageOperations(() => {
       composable: true,
       label: '检查工作副本',
       readOnly: true,
-      run: () => {
-        expanded.value = true;
-        status.value = JSON.stringify(configuration());
-      },
+      run: inspectDesign,
     },
   ];
+  if (selectedCharts(props.design).length || selected.value) {
+    actions.push({
+      key: 'chart',
+      kind: '输入',
+      label: '指定核对图表',
+      format: '图表标识或唯一标题，留空重置',
+      display: selected.value,
+      readOnly: true,
+      run: (v) => selectChart(v ?? ''),
+    });
+    if (props.canRead)
+      actions.push({
+        key: 'working',
+        label: '试算当前工作副本',
+        composable: true,
+        readOnly: true,
+        run: (_, guard) => preview(true, guard, true),
+      });
+    if (cached.value && props.canRead && !props.dirty)
+      actions.push({
+        key: 'cached',
+        label: '查看上次汇总快照',
+        readOnly: true,
+        run: () => {
+          status.value = '历史快照，实时核对请重新查询。' + cached.value;
+        },
+      });
+  }
   if (json.value) {
     actions.push({
       key: 'append',
-      composable: true,
-      label: '追加图表到工作副本',
-      readOnly: true,
-      run: apply,
+      composable: !deletes.value,
+      label: applyLabel.value,
+      confirm: deletes.value ? deletionMessage() : undefined,
+      readOnly: !deletes.value,
+      run: () => apply(true),
     });
     if (props.canRead)
       actions.push({
         key: 'trial',
-      composable: true,
+        composable: true,
         label: '独立试算配置（不保存）',
         readOnly: true,
         run: (_, guard) => preview(true, guard),
@@ -392,16 +604,13 @@ usePageOperations(() => {
   return {
     path: route.path,
     title: props.draft.name,
-    revision: JSON.stringify([revision.value, json.value]),
-    actions: actions.map(action=>({...action,referenceScope:revision.value})),
+    revision: operationScope.value,
+    actions: actions.map((action) => ({
+      ...action,
+      referenceScope: operationScope.value,
+    })),
     feedback: status.value,
-    summary: [
-      '版本 ' +
-        props.draft.definitionVersion +
-        (props.dirty ? ' 有未保存修改' : ' 已保存'),
-      hint,
-      JSON.stringify(configuration()),
-    ].join('\n'),
+    summary: summary.value,
   };
 });
 </script>
@@ -430,23 +639,24 @@ usePageOperations(() => {
       </button>
       <details>
         <summary>配置格式</summary>
-        {{ format }}
+        {{ format }} {{ editFormat }}
       </details>
       <textarea
         v-model="json"
+        :disabled="!available()"
         aria-label="图表配置 JSON"
         rows="4"
         maxlength="12000"
         placeholder="填写一张图或多张图的 JSON 数组"
       />
-      <button type="button" :disabled="!available() || !json" @click="apply">
-        追加图表到工作副本
-      </button>
       <button
         type="button"
-        :disabled="!available()"
-        @click="status = JSON.stringify(configuration())"
+        :disabled="!available() || !json"
+        @click="apply(!deletes || confirmDelete())"
       >
+        {{ applyLabel }}
+      </button>
+      <button type="button" :disabled="!available()" @click="inspectDesign">
         检查工作副本
       </button>
       <button
@@ -462,6 +672,29 @@ usePageOperations(() => {
         @click="preview(false)"
       >
         读取已保存图表实际汇总
+      </button>
+      <p>{{ summary }}</p>
+      <input
+        :value="selected"
+        aria-label="指定核对图表"
+        placeholder="图表标识或标题，留空全部"
+        :disabled="!available()"
+        @change="selectChart(($event.target as HTMLInputElement).value)"
+      />
+      <button
+        type="button"
+        :disabled="!available() || !canRead"
+        @click="preview(true, undefined, true)"
+      >
+        试算当前工作副本
+      </button>
+      <button
+        v-if="cached && canRead && !dirty"
+        type="button"
+        :disabled="!available()"
+        @click="status = '历史快照，实时核对请重新查询。' + cached"
+      >
+        查看上次汇总快照
       </button>
       <pre aria-live="polite">{{ busy ? '正在查询…' : status }}</pre>
     </div>

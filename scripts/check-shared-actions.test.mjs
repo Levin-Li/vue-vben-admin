@@ -103,3 +103,9 @@ test('分组页签和展开开关可重复操作，具有调用副作用的按�
   assert.equal(compiled.match(/v-business-action:local/g)?.length, 2);
   assert.equal(compiled.match(/v-business-action:button/g)?.length, 1);
 });
+
+test('静态隔离区域不注入，动态授权区域保留运行时判断', () => {
+  const code = '<template><div data-agent-exclude="private"><button @click="hide">甲</button></div><div :data-agent-exclude="blocked"><button @click="show">乙</button></div></template>';
+  const next = connectButtons(code, 'Demo.vue');
+  assert.equal(next,code.replace('<button @click="show"', '<button v-business-action:button @click="show"'));
+});
