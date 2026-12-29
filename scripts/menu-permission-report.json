@@ -1465,7 +1465,7 @@
     "declaredActions": {},
     "conditional": [],
     "selectorBindings": [
-      "framework/shared/data-permission-dialog.vue:1608 · loadOrgTreeForSelector · 仅组织"
+      "framework/shared/data-permission-dialog.vue:1615 · loadOrgTreeForSelector · 仅组织"
     ],
     "modelOperations": [],
     "contracts": {},
@@ -7082,8 +7082,8 @@
       }
     ],
     "selectorBindings": [
-      "views/org/index.vue:132 · () => loadParentFilter(searchState.tenantId) · 仅组织",
-      "views/org/index.vue:161 · \n          () => loadParentOptions(formState.tenantId, editingRecord?.id)\n         · 仅组织"
+      "views/org/index.vue:128 · () => loadParentFilter(searchState.tenantId) · 仅组织",
+      "views/org/index.vue:157 · \n          () => loadParentOptions(formState.tenantId, editingRecord?.id)\n         · 仅组织"
     ],
     "modelOperations": [],
     "contracts": {
@@ -7178,8 +7178,8 @@
       }
     ],
     "selectorBindings": [
-      "views/org/index.vue:132 · () => loadParentFilter(searchState.tenantId) · 仅组织",
-      "views/org/index.vue:161 · \n          () => loadParentOptions(formState.tenantId, editingRecord?.id)\n         · 仅组织"
+      "views/org/index.vue:128 · () => loadParentFilter(searchState.tenantId) · 仅组织",
+      "views/org/index.vue:157 · \n          () => loadParentOptions(formState.tenantId, editingRecord?.id)\n         · 仅组织"
     ],
     "modelOperations": [],
     "contracts": {
@@ -7315,7 +7315,7 @@
       }
     ],
     "selectorBindings": [
-      "framework/shared/data-permission-dialog.vue:1608 · loadOrgTreeForSelector · 仅组织",
+      "framework/shared/data-permission-dialog.vue:1615 · loadOrgTreeForSelector · 仅组织",
       "views/org-user/index.vue:1196 · \n              async () =>\n                tenantOrgChoices(orgTreeData, String(formState.tenantId || ''))\n             · 仅组织",
       "views/org-user/index.vue:1327 · async () => orgParentTreeData · 仅组织",
       "views/org-user/index.vue:319 · org-load-api · orgParentTreeData"
@@ -9102,50 +9102,50 @@
     "triggers": [
       {
         "ref": "/Role/retrieve",
-        "at": "views/role/index.vue:77",
+        "at": "views/role/index.vue:82",
         "actionName": "查看详情",
         "uses": [],
         "issues": [
-          "views/role/index.vue:77 组件 load-target roleService.retrieve /Role/retrieve 需确认归属或动作",
-          "views/role/index.vue:77 /Role/retrieve 未定位到唯一触发操作"
+          "views/role/index.vue:82 组件 load-target roleService.retrieve /Role/retrieve 需确认归属或动作",
+          "views/role/index.vue:82 /Role/retrieve 未定位到唯一触发操作"
         ],
         "action": "ResourcePermissionDialog · :load-target · loadResourcePermissionTarget",
         "type": "组件回调",
         "chain": [
           "loadResourcePermissionTarget"
         ],
-        "entry": "views/role/index.vue:129"
+        "entry": "views/role/index.vue:135"
       },
       {
         "ref": "/User/list",
-        "at": "views/role/index.vue:93",
+        "at": "views/role/index.vue:98",
         "actionName": "查询列表",
         "uses": [],
         "issues": [
-          "views/role/index.vue:93 组件 load-impact userService.list /User/list 需确认归属或动作",
-          "views/role/index.vue:93 /User/list 未定位到唯一触发操作"
+          "views/role/index.vue:98 组件 load-impact userService.list /User/list 需确认归属或动作",
+          "views/role/index.vue:98 /User/list 未定位到唯一触发操作"
         ],
         "action": "ResourcePermissionDialog · :load-impact · loadRoleImpact",
         "type": "组件回调",
         "chain": [
           "loadRoleImpact"
         ],
-        "entry": "views/role/index.vue:130"
+        "entry": "views/role/index.vue:136"
       },
       {
         "ref": "/Role/update",
-        "at": "views/role/index.vue:106",
+        "at": "views/role/index.vue:112",
         "actionName": "更新",
         "uses": [],
         "issues": [
-          "views/role/index.vue:106 组件 save-target roleService.update /Role/update 需确认归属或动作"
+          "views/role/index.vue:112 组件 save-target roleService.update /Role/update 需确认归属或动作"
         ],
         "action": "ResourcePermissionDialog · :save-target · saveResourcePermissionTarget",
         "type": "组件回调",
         "chain": [
           "saveResourcePermissionTarget"
         ],
-        "entry": "views/role/index.vue:131"
+        "entry": "views/role/index.vue:137"
       },
       {
         "ref": "/Role/retrieve",
@@ -9161,7 +9161,7 @@
           "loadDataPermissionTarget",
           "loadTarget"
         ],
-        "entry": "views/role/index.vue:143"
+        "entry": "views/role/index.vue:150"
       },
       {
         "ref": "/Role/update",
@@ -9177,7 +9177,7 @@
           "saveDataPermissionTarget",
           "saveTarget"
         ],
-        "entry": "views/role/index.vue:144"
+        "entry": "views/role/index.vue:151"
       }
     ],
     "shared": [],
@@ -9192,7 +9192,7 @@
       }
     ],
     "selectorBindings": [
-      "framework/shared/data-permission-dialog.vue:1608 · loadOrgTreeForSelector · 仅组织"
+      "framework/shared/data-permission-dialog.vue:1615 · loadOrgTreeForSelector · 仅组织"
     ],
     "modelOperations": [],
     "contracts": {
@@ -9212,13 +9212,13 @@
     },
     "repeated": {
       "basic /Role/list": [
-        "views/role/config.ts:517",
+        "views/role/config.ts:556",
         "views/role/config.ts:72"
       ]
     },
     "evidence": [
       "basic · /Dict/retrieveByCode · 下拉 inType 字典选项 · views/role/config.ts:31",
-      "basic · /Role/list · CRUD 列表 · views/role/config.ts:517",
+      "basic · /Role/list · CRUD 列表 · views/role/config.ts:556",
       "basic · /Role/list · CRUD 列表 · views/role/config.ts:72",
       "create · /Dict/retrieveByCode · 下拉 type 字典选项 · views/role/config.ts:31",
       "update · /Dict/retrieveByCode · 下拉 type 字典选项 · views/role/config.ts:31"
@@ -11663,7 +11663,7 @@
       }
     ],
     "selectorBindings": [
-      "framework/shared/data-permission-dialog.vue:1608 · loadOrgTreeForSelector · 仅组织",
+      "framework/shared/data-permission-dialog.vue:1615 · loadOrgTreeForSelector · 仅组织",
       "views/user/index.vue:471 · () => loadAuthorizedOrganizations(searchState) · 仅组织",
       "views/user/password-reset-field-access.ts:19 · 校验字段策略 /User/resetPassword"
     ],
@@ -12445,7 +12445,7 @@
     "declaredActions": {},
     "conditional": [],
     "selectorBindings": [
-      "framework/shared/data-permission-dialog.vue:1608 · loadOrgTreeForSelector · 仅组织"
+      "framework/shared/data-permission-dialog.vue:1615 · loadOrgTreeForSelector · 仅组织"
     ],
     "modelOperations": [],
     "contracts": {},

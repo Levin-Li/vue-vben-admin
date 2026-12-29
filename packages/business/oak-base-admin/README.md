@@ -22,7 +22,7 @@
 
 [组织与用户简要表单使用指南](docs/组织与用户简要表单使用指南.md)说明组织树和用户列表的重点字段填写、完整表单切换及角色失败后的重试。
 
-组织职能字典与机构管理页面的使用方式见 [组织职能使用指南](docs/组织职能使用指南.md)。
+组织职能字典与组织管理页面的使用方式见 [组织职能使用指南](docs/组织职能使用指南.md)。
 
 客户、供应伙伴与渠道伙伴页面的[快捷新增使用指南](docs/快捷添加客户与伙伴使用指南.md)说明主体查询、人工补录、管理员账号与整单失败语义。
 
@@ -61,7 +61,7 @@ export const enabledFrontendModules: AdminFrontendModule[] = [
 两方电子合同模板与签署入口见[电子合同模板使用指南](docs/electronic-contract-template.md)。
 业务处理与超级管理员故障诊断见[AI 网页 Agent 使用指南](docs/ai-agent-business.md)。
 
-基础组件项目第三方使用手册见 `@levin/admin-framework` 包内的 `src/framework-commons/docs/第三方用户手册.md`；本模块补充手册见 `src/modules/com_levin_oak_base/docs/第三方用户手册.md`。具名范围变量的非生产验收入口、页面和后端集成边界见[具名数据范围变量验收与使用说明](docs/named-scope-variable-acceptance.md)，界面设置管理、历史与租户站点覆盖见[界面设置管理](docs/ui-setting-management.md)。发布包会携带 `src`，构建后的 `dist/modules/com_levin_oak_base/docs/第三方用户手册.md` 也会包含同一份手册，第三方项目可在安装后的 `node_modules/@levin/oak-base-admin` 下查看。
+基础组件项目第三方使用手册见 `@levin/admin-framework` 包内的 `src/framework-commons/docs/第三方用户手册.md`；本模块补充手册见[第三方用户手册](src/modules/com_levin_oak_base/docs/第三方用户手册.md)。具名范围变量的非生产验收入口、页面和后端集成边界见[具名数据范围变量验收与使用说明](docs/named-scope-variable-acceptance.md)，界面设置管理、历史与租户站点覆盖见[界面设置管理](docs/ui-setting-management.md)。发布包会携带 `src`，构建后的 `dist/modules/com_levin_oak_base/docs/第三方用户手册.md` 也会包含同一份手册，第三方项目可在安装后的 `node_modules/@levin/oak-base-admin` 下查看。
 
 ## 子项目开发规范
 

@@ -1527,6 +1527,7 @@ function requiresFormTenant(field: CrudFieldConfig) {
 
 function isFormFieldInteractionDisabled(field: CrudFieldConfig) {
   return (
+    (!editingRecord.value && Object.hasOwn(lockedCreateValues.value, field.key)) ||
     (requiresFormTenant(field) && !formTenantId(field)) ||
     (!editingRecord.value && isFixedCrudFormField(field, menuFixedQuery)) ||
     isFieldDisabledOnEdit(field) ||
@@ -2224,14 +2225,31 @@ const initialFormFields = computed(() =>
       })),
   ),
 );
-const activeFormFields = computed(() =>
-  applyPageDisplayFields(
+const singlePageForm = computed(() =>
+  focusedJsonFieldKey.value ? undefined : props.config.singlePageForm,
+);
+const lockedCreateValues = ref<GenericRecord>({});
+const activeFormFields = computed(() => {
+  const fields = applyPageDisplayFields(
     initialFormFields.value,
     editingRecord.value ? 'edit' : 'create',
     true,
-  ),
-);
-
+  );
+  const layout = singlePageForm.value;
+  if (!layout) return fields;
+  // 先执行授权与展示规则，再按单页顺序排列。缺少权限的字段不能从配置补回。
+  const byKey = new Map(fields.map((field) => [field.key, field]));
+  return layout.fields.flatMap((key) => {
+    const field = byKey.get(key);
+    return field ? [{
+      ...field,
+      displayGroup: undefined,
+      layoutGroup: undefined,
+      layoutGroupTitle: undefined,
+      layoutNewRow: false,
+    }] : [];
+  });
+});
 const visibleFormFields = computed(() =>
   activeFormFields.value.filter(
     (field) =>
@@ -2351,7 +2369,10 @@ const displayedFormFields = computed(() => {
 
 /** 初始模式只在打开表单时选择；手动切换不写回展示设置。 */
 function initializeFormMode(view: 'create' | 'edit') {
-  const plan = resolveCrudFormMode(pageDisplayConfig.value[view], {
+  const settings = singlePageForm.value
+    ? { initialMode: 'normal' as const }
+    : pageDisplayConfig.value[view];
+  const plan = resolveCrudFormMode(settings, {
     view,
     brief: briefPlan.value.eligible,
     wizard: wizardSteps.value.length >= 3,
@@ -3779,7 +3800,8 @@ const formColumnCount = computed(() => {
   const normalWidth = getModalAvailableWidth() / designScale.value;
   const availableWidth = viewportWidth.value / designScale.value;
   const normalColumns = resolveFormColumnCount({
-    configuredMaxColumns: props.config.formMaxColumns,
+    configuredMaxColumns: singlePageForm.value?.columns ?? props.config.formMaxColumns,
+    minimumItemCount: singlePageForm.value?.fields.length,
     fields: visibleFormFields.value,
     modalAvailableWidth: normalWidth,
     viewportHeight: viewportHeight.value / designScale.value,
@@ -6845,10 +6867,18 @@ async function handleCreate() {
   focusedJsonFieldKey.value = undefined;
   editingRecord.value = null;
   resetForm();
+  lockedCreateValues.value = {};
   if (defaults) {
     for (const field of initialFormFields.value) {
       if (Object.hasOwn(defaults, field.key))
         formState[field.key] = normalizeFormValue(field, defaults[field.key]);
+    }
+  }
+  if (defaults && singlePageForm.value?.lockPreparedFields) {
+    const prepared = omitNonPlatformTenantId(defaults, isPlatformUser.value);
+    for (const key of singlePageForm.value.lockPreparedFields) {
+      if (Object.hasOwn(prepared, key) && prepared[key] != null)
+        lockedCreateValues.value[key] = prepared[key];
     }
   }
   initializeFormMode('create');
@@ -7344,6 +7374,12 @@ async function handleSubmit(approval?:SubmitGuard) {
       finalPayload,
       initialFieldValuePaths,
     );
+    // 继承字段不能被展示设置、字段权限变化或转换静默丢弃。
+    if (isCreating) {
+      for (const [key, value] of Object.entries(lockedCreateValues.value)) {
+        if (finalPayload[key] !== value) throw new Error('新增归属信息不可用，请重新选择');
+      }
+    }
     // 最终载荷在转换及权限投影后重验，不能把已验证的必填值改成空值再发送。
     for (const field of allowedFields) {
       const source = effectiveFields.value.find(item => item.key === field.key);
@@ -12535,7 +12571,7 @@ watch(
             简要表单
           </Checkbox>
           <Checkbox
-            v-if="!focusedJsonFieldKey"
+            v-if="!focusedJsonFieldKey && !singlePageForm"
             class="shrink-0 whitespace-nowrap font-normal"
             :checked="quickFillActive"
             :disabled="submitting || !quickFillPlan.eligible"

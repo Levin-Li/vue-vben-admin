@@ -3581,3 +3581,56 @@ it('配置已写入后撤权时停止回读应用，不把旧账号配置带到�
   expect(mocks.saveSettings).toHaveBeenCalledOnce();
   expect(vm.pageDisplayTitleRecord?.id).not.toBe('saved-before-revoke');
 });
+
+describe('单页新增', () => {
+  it('锁定本次带入的归属，阻止改写和丢失，普通新增清除归属，编辑仅提交精简资料', async () => {
+    const create = vi.fn().mockResolvedValue({});
+    const update = vi.fn().mockResolvedValue({});
+    const prepareCreate = vi.fn().mockResolvedValueOnce({ parentId: 'parent' });
+    const wrapper = shallowMount(CrudPage, {
+      global: { config: { errorHandler: () => {} } },
+      props: { config: config({
+        apiService: { create, update },
+        prepareCreate,
+        fields: [
+          { key: 'code', label: '编码' },
+          { key: 'parentId', label: '上级' },
+          { key: 'name', label: '名称', required: true },
+        ],
+        singlePageForm: { fields: ['name', 'parentId'], columns: 2, lockPreparedFields: ['parentId'] },
+        dataAttrPolicyProvider: () => ({ ...policy(), restricted: false, groups: [], nodes: {},
+          requestRoots: [], responseRoot: null, viewRoots: { request: [], response: [] } }),
+      }) },
+    });
+    await flushPromises();
+    const vm = setupState(wrapper);
+    await vm.handleCreate();
+    const keys = () => vm.visibleFormFields.map((field: { key: string }) => field.key);
+    expect(keys()).toEqual(['name', 'parentId']);
+    expect(vm.isFormFieldInteractionDisabled(vm.visibleFormFields[1])).toBe(true);
+    vm.updateFormFieldInput(vm.visibleFormFields[1], 'other');
+    expect(vm.formState.parentId).toBe('parent');
+    vm.formState.name = '新组织';
+    vm.formState.parentId = undefined;
+    await vm.handleSubmit();
+    expect(create).not.toHaveBeenCalled();
+    vm.formState.parentId = 'parent';
+    await vm.handleSubmit();
+    expect(create).toHaveBeenCalledOnce();
+    expect(create.mock.calls[0]?.[0]).toMatchObject({ parentId: 'parent', name: '新组织' });
+    await vm.handleCreate();
+    expect(vm.formState.parentId).toBeFalsy();
+    expect(vm.isFormFieldInteractionDisabled(vm.visibleFormFields[1])).toBe(false);
+    await vm.handleEdit({ id: '1', code: 'old', name: '原名称', tenantId: 't', optimisticLock: 2 });
+    expect(keys()).toEqual(['name', 'parentId']);
+    expect(vm.isFormFieldInteractionDisabled(vm.visibleFormFields[1])).toBe(false);
+    vm.formState.name = '修改名称';
+    await vm.handleSubmit();
+    expect(update).toHaveBeenCalledOnce();
+    const payload = update.mock.calls[0]?.[0];
+    expect(payload).toMatchObject({ id: '1', optimisticLock: 2, name: '修改名称', tenantId: 't' });
+    expect(payload).not.toHaveProperty('code');
+    expect(payload.forceUpdateFields || []).not.toContain('code');
+    wrapper.unmount();
+  });
+});

@@ -22,7 +22,7 @@ import { disableParentSubtree } from './parent-options';
 
 const props = defineProps<{ flat?: boolean }>();
 const permission = usePermission();
-const structure = useStructure(() => permission.canCall(userService, 'list'));
+const structure = useStructure();
 let parent: { parentId: string; tenantId: string } | undefined;
 const config: CrudPageConfig = {
   ...(props.flat ? structure.config : orgPageCrudConfig),
@@ -56,10 +56,6 @@ const memberConfig: CrudPageConfig = {
   allowRetrieve: false,
   allowDelete: false,
   prepareCreate: async () => target,
-  afterSave: async () => {
-    structure.refresh();
-    return undefined;
-  },
 };
 let opening = false;
 async function addMember(row: Record<string, any>) {

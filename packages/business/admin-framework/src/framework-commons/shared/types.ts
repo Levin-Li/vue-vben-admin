@@ -671,6 +671,13 @@ export interface CrudPageConfig {
   autoQuickFill?: boolean;
   /** 多个专用新增入口共用页面时，可覆盖新增弹窗标题而不改变列表标题。 */
   createFormTitle?: string;
+  /** 新增与编辑使用同一有序字段集，保留授权过滤，不影响批量导入。 */
+  singlePageForm?: {
+    fields: string[];
+    columns: number;
+    /** 仅锁定本次 prepareCreate 明确带入的值。 */
+    lockPreparedFields?: string[];
+  };
   createPath?: CrudPathConfig;
   createPermission?: string | string[];
   /** 新增时允许页面转换器补入的隐藏必需字段；未列出的隐藏字段仍被最终提交白名单排除。 */

@@ -551,3 +551,78 @@ test('工作流表格与机构抽屉使用公共布局', async ({ page, baseURL 
     await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   }
 });
+
+test('组织精简表单与原组织管理分离', async ({ page, baseURL }) => {
+  test.skip(
+    !baseURL?.startsWith('http://127.0.0.1:') || !process.env.INTERFACE_SCALE_ORIGIN,
+    '本地验收库，需要有组织维护权限的平台账号及组织数据',
+  );
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await loginViaCurrentPasswordChallenge(page, { timeout: 60_000 });
+  const dismissSync = () => page.getByRole('button', { name: '稍后处理' })
+    .click({ timeout: 3000 }).catch(() => {});
+  await dismissSync();
+  let counts = 0;
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.pathname.endsWith('/User/list') && url.searchParams.get('requireResultList') === 'false') counts++;
+  });
+  const main = page.locator('#__vben_main_content');
+  const row = main.locator('tbody tr.ant-table-row').first();
+  const create = main.getByRole('button', { name: /^新\s*增(组织机构|组织)?$/ }).first();
+  const modal = page.locator('.ant-modal:visible').last();
+  const labels = modal.locator('.ant-form-item-label label');
+  const items = modal.locator('.ant-form-item');
+  const close = async () => {
+    await modal.getByRole('button', { name: /取\s*消/ }).click();
+    await expect(modal).toBeHidden();
+  };
+  async function checkCompact() {
+    await expect(labels).toHaveText([
+      '归属租户', '组织名称', '上级组织', '组织类型', '组织类别', '负责人', '备注',
+    ]);
+    await expect(modal).not.toContainText('分步填写');
+    const widths = await items.evaluateAll((nodes) => nodes.map((node) => node.clientWidth));
+    expect(widths[1]).toBe(widths[0]);
+    expect(widths[6]).toBeGreaterThan(widths[0]! * 1.9);
+  }
+  await page.goto('/clob/V1/OrgStructure', { waitUntil: 'domcontentloaded' });
+  await expect(row).toBeVisible();
+  await dismissSync();
+  const headers = await main.locator('thead th').allTextContents();
+  expect(headers).not.toContain('成员数');
+  const start = headers.indexOf('组织名称');
+  expect(headers.slice(start, start + 4)).toEqual(['组织名称', '组织类型', '组织类别', '上级组织']);
+  const child = main.getByRole('button', { name: '新建下级' }).first();
+  if (!(await child.isVisible())) await main.getByRole('button', { name: '更多操作' }).first().click();
+  await page.getByText('新建下级', { exact: true }).first().click();
+  await checkCompact();
+  await expect(items.nth(0).getByRole('combobox')).toBeDisabled();
+  await expect(items.nth(2).locator('[inert]')).toHaveCount(1);
+  await close();
+  await create.click();
+  await checkCompact();
+  await expect(items.nth(0).getByRole('combobox')).toBeEnabled();
+  await expect(items.nth(0)).toContainText('请选择归属租户');
+  await expect(items.nth(2)).toContainText('请选择上级组织');
+  await expect(items.nth(3)).toContainText('部门');
+  await close();
+  await row.getByRole('button', { name: '编辑' }).click();
+  await checkCompact();
+  await expect(items.nth(0).getByRole('combobox')).toBeDisabled();
+  await close();
+  expect(counts).toBe(0);
+
+  await page.goto('/clob/V1/Org', { waitUntil: 'domcontentloaded' });
+  await expect(row).toBeVisible();
+  await dismissSync();
+  for (const trigger of [create, row.getByRole('button', { name: '编辑' })]) {
+    await trigger.click();
+    await expect(modal).toContainText('组织级别');
+    await expect(modal).toContainText('组织类别');
+    await expect(modal).toContainText('编码');
+    await close();
+  }
+  expect(errors).toHaveLength(0);
+});

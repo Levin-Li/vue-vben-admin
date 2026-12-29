@@ -13,13 +13,9 @@ export const pageMeta = {
 } as const;
 
 export function createStructureCrudConfig({
-  counts = ref(new Map<string, number>()),
   depths = ref(new Map<string, number>()),
-  canReadMembers = () => false,
 }: {
-  counts?: Ref<Map<string, number>>;
   depths?: Ref<Map<string, number>>;
-  canReadMembers?: () => boolean;
 } = {}): CrudPageConfig {
   const fields = orgPageCrudConfig.fields.map<CrudFieldConfig>((field) => ({
     ...field,
@@ -49,6 +45,8 @@ export function createStructureCrudConfig({
   }
   column('__tenant');
   column('name', { label: '组织名称', width: 190, sortable: true });
+  column('type');
+  column('category', { width: 130, sortable: false });
   column('parent.name', { sortable: false });
   columns.push({
     key: 'structureDepth',
@@ -71,18 +69,6 @@ export function createStructureCrudConfig({
     sortable: false,
     tableValue: (row) => row.responsibleUser?.name || '—',
   });
-  columns.push({
-    key: 'directMembers',
-    export: false,
-    label: '成员数',
-    width: 100,
-    table: true,
-    form: false,
-    detail: false,
-    sortable: false,
-    tableValue: (row) =>
-      canReadMembers() ? (counts.value.get(row.id) ?? '—') : '—',
-  });
   column('enable', { label: '状态', sortable: true });
   return {
     ...orgPageCrudConfig,
@@ -90,6 +76,11 @@ export function createStructureCrudConfig({
     defaultQueryAutoSearch: true,
     title: '组织机构',
     createFormTitle: '新建组织',
+    singlePageForm: {
+      fields: ['tenantId', 'name', 'parentId', 'type', 'category', 'responsibleUserId', 'remark'],
+      columns: 2,
+      lockPreparedFields: ['tenantId', 'parentId'],
+    },
     description: '按上级组织查看各级组织和直属成员。',
     allowDelete: false,
     fields: [...columns, ...fields],

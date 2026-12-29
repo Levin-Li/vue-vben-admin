@@ -972,8 +972,8 @@ function orgAdapter(): CrudLifecycleAdapter {
       const value = run.value('验收组织');
       const modal = await openCreateModal(page);
       await selectFirstFormOption(page, modal, '请选择归属租户');
-      await fillFormText(modal, '请输入机构名称', value);
-      await selectFirstFormOption(page, modal, '请选择机构类别');
+      await fillFormText(modal, '请输入组织名称', value);
+      await selectFirstFormOption(page, modal, '请选择组织类别');
       await submitModal(page, modal, '创建成功');
       await expect(rowContainingRunValue(page, value)).toBeVisible();
       return { key: value, label: value };
@@ -982,7 +982,7 @@ function orgAdapter(): CrudLifecycleAdapter {
     async update(page, record, run) {
       const modal = await editRow(page, record);
       const updated = run.value('验收组织已更新');
-      await fillFormText(modal, '请输入机构名称', updated);
+      await fillFormText(modal, '请输入组织名称', updated);
       await submitModal(page, modal, '更新成功');
       await expect(rowContainingRunValue(page, updated)).toBeVisible();
       record.label = updated;

@@ -1,12 +1,11 @@
 import type { RequestOptions } from '@levin/admin-framework';
 import { OrgService } from '../../api/org-service';
-import { flatRows } from './structure';
 import { onActivated, onBeforeUnmount, onDeactivated, ref } from 'vue';
 import { rbacService } from '@levin/admin-framework/framework-commons/app/api/rbac-service';
 
-import { UserService } from '../../api/user-service';
 import { createStructureCrudConfig } from './config';
 import {
+  flatRows,
   hierarchyDepths,
   memberScope,
   pathDepth,
@@ -34,17 +33,14 @@ class StructureService extends OrgService {
   }
 }
 
-export function useStructure(canReadMembers: () => boolean) {
-  const counts = ref(new Map<string, number>());
+export function useStructure() {
   const depths = ref(new Map<string, number>());
   let generation = 0;
   let visible = true;
   let current: Row[] = [];
-  let controller: AbortController | undefined;
 
   function stop() {
     generation++;
-    controller?.abort();
   }
   function load(rows: Row[]) {
     stop();
@@ -52,8 +48,6 @@ export function useStructure(canReadMembers: () => boolean) {
     if (!visible) return;
     const version = generation;
     const active = () => version === generation;
-    const { signal } = (controller = new AbortController());
-    counts.value.clear();
     depths.value.clear();
     const tenants = new Set<string>();
     const jobs: Array<() => Promise<void>> = [];
@@ -62,7 +56,7 @@ export function useStructure(canReadMembers: () => boolean) {
       if (depth) depths.value.set(row.id, depth);
       const scope = memberScope(row);
       if (!scope) continue;
-      const { orgId, tenantId } = scope;
+      const { tenantId } = scope;
       if (!depth && !tenants.has(tenantId)) {
         tenants.add(tenantId);
         jobs.push(async () => {
@@ -73,27 +67,6 @@ export function useStructure(canReadMembers: () => boolean) {
               if (!depths.value.has(id)) depths.value.set(id, depth);
         });
       }
-      if (canReadMembers())
-        jobs.push(async () => {
-          if (!canReadMembers()) return;
-          // 与成员管理使用相同的授权范围，只取分页总数。
-          const result = (await new UserService(() => scope).list(
-            {
-              pageIndex: 1,
-              pageSize: 1,
-              requireTotals: true,
-              requireResultList: false,
-            },
-            { signal },
-          )) as { totals?: number };
-          if (
-            active() &&
-            typeof result?.totals === 'number' &&
-            Number.isSafeInteger(result.totals) &&
-            result.totals >= 0
-          )
-            counts.value.set(orgId, result.totals);
-        });
     }
     void runLimited(
       jobs,
@@ -118,11 +91,7 @@ export function useStructure(canReadMembers: () => boolean) {
     if (current.length) load(current);
   });
 
-  const config = createStructureCrudConfig({
-    counts,
-    depths,
-    canReadMembers,
-  });
+  const config = createStructureCrudConfig({ depths });
   config.apiService = new StructureService(load);
-  return { config, refresh: () => load(current) };
+  return { config };
 }

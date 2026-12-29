@@ -15,7 +15,7 @@ import {
 
 export const pageMeta = {
   name: 'Org',
-  title: '机构管理',
+  title: '组织管理',
   description: '维护组织机构信息。',
 } as const;
 
@@ -143,7 +143,7 @@ export const orgPageCrudConfig: CrudPageConfig = {
     { key: 'containsName', label: '名称', form: false, search: true },
     {
       key: 'name',
-      label: '名称',
+      label: '组织名称',
       layoutGroup: 'basic',
       layoutGroupOrder: 10,
       layoutGroupTitle: '基础信息',
@@ -245,7 +245,7 @@ export const orgPageCrudConfig: CrudPageConfig = {
     },
     {
       key: 'inLevel',
-      label: '机构级别',
+      label: '组织级别',
       form: false,
       loadOptions: orgLevelOptionsLoader,
       multiple: true,
@@ -254,7 +254,7 @@ export const orgPageCrudConfig: CrudPageConfig = {
     },
     {
       key: 'level',
-      label: '机构级别',
+      label: '组织级别',
       layoutGroup: 'basic',
       layoutGroupOrder: 10,
       layoutOrder: 110,
@@ -264,7 +264,7 @@ export const orgPageCrudConfig: CrudPageConfig = {
     },
     {
       key: 'inCategory',
-      label: '机构类别',
+      label: '组织类别',
       form: false,
       loadOptions: orgCategoryOptionsLoader,
       multiple: true,
@@ -273,7 +273,7 @@ export const orgPageCrudConfig: CrudPageConfig = {
     },
     {
       key: 'category',
-      label: '机构类别',
+      label: '组织类别',
       layoutGroup: 'basic',
       layoutGroupOrder: 10,
       layoutOrder: 90,
@@ -542,5 +542,5 @@ export const orgPageCrudConfig: CrudPageConfig = {
   ],
   formMaxColumns: 3,
   modalWidth: '70rem',
-  title: '机构管理',
+  title: '组织管理',
 };

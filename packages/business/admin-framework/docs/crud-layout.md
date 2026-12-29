@@ -28,6 +28,12 @@ import { Button, Form, Input, Table } from 'ant-design-vue';
 
 最小验证：在宽/窄容器下检查查询换行及表头间距；执行查询、重置、分页和范围切换，核对实际请求及权限；卸载页面时观察器会释放。
 
+## 单页新增与编辑
+
+当同一业务提供精简入口和完整入口时，仅在精简入口的 `CrudPageConfig` 上设置 `singlePageForm`。例如 `{ fields: ['name', 'parentId', 'remark'], columns: 2, lockPreparedFields: ['parentId'] }`。按实际字段键排列，包含所需必填项。列数是响应式上限，整行字段继续使用 `fullRow`。授权与展示规则仍能收窄字段。单页模式不显示分步和快捷填写，详情、导入和未配置的页面保持原行为。
+
+`lockPreparedFields` 仅锁定本次 `prepareCreate` 带入的非空值。提交时归属值缺失或发生变化会阻止保存，租户账号仍由服务端确定租户。验证时分别打开带默认值的新增、普通新增和编辑，核对锁定状态不会残留，编辑载荷不包含布局外的业务字段。
+
 ## 页面专用表单接入展示设置
 
 与 `DynamicCrudPage` 同级的业务弹窗可通过组件引用调用 `registerExternalFormElements`，按 `formId`、`formName`、`view`、字段 `key`、`label` 和实际接口字段 `fieldKeys` 声明字段；设置 `isolateDisplay: true` 后，同一视图中不同 `formId` 的同名字段分别保存。页面实例更换或重新挂载后需要重新登记。未启用该属性的既有表单继续使用原有字段键。

@@ -10,8 +10,8 @@ import { OAK_BASE_API_MODULE } from './_module';
 @Service({
   basePath: '/Org',
   controllerClass: 'com.levin.oak.base.controller.BizOrgController',
-  description: '机构管理',
-  title: '机构',
+  description: '组织管理',
+  title: '组织',
   type: '系统数据-组织机构',
 })
 export class OrgService extends RequestService {
