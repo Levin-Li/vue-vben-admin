@@ -7,7 +7,7 @@ import type {
 import { roleService } from './api/role-service';
 import { userService } from './api/user-service';
 
-const scopeFields: DataPermissionScopeField[] = [
+export const scopeFields: DataPermissionScopeField[] = [
   'domainScopeList',
   'deniedDomainScopeList',
   'tenantScopeList',
@@ -21,13 +21,16 @@ export function createDataPermissionCallbacks(
   record: Record<string, any>,
   type: DataPermissionSubjectType,
   getRoleRecords: () => Array<Record<string, any>> = () => [],
+  scopedUserService?: typeof userService,
 ) {
   const id = String(record.id);
   return {
     loadTarget: async (): Promise<DataPermissionLoadedTarget> => {
       const detail = (
         type === 'user'
-          ? await userService.retrieve({ id })
+          ? await userService.retrieve(
+              scopedUserService?.bindPageScope({ path: 'retrieve', params: { id } }).params ?? { id },
+            )
           : await roleService.retrieve({ id })
       ) as Record<string, any>;
       const normalizedDetail: Record<string, any> = {
@@ -70,7 +73,9 @@ export function createDataPermissionCallbacks(
     },
     saveTarget: async (changes: Record<string, any>) =>
       (type === 'user'
-        ? userService.update(changes)
+        ? userService.update(
+            scopedUserService?.bindPageScope({ path: 'update', data: changes }).data ?? changes,
+          )
         : roleService.update(changes)) as Promise<Record<string, any>>,
   };
 }

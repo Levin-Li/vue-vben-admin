@@ -119,6 +119,10 @@
   "modules/com_levin_oak_base/views/legal-subject/index.vue": {
     "按条件读取": 7
   },
+  "modules/com_levin_oak_base/views/member-management/index.vue": {
+    "动态接口": 2,
+    "服务声明待核对": 1
+  },
   "modules/com_levin_oak_base/views/member-user/index.vue": {
     "按条件读取": 3
   },
@@ -163,6 +167,7 @@
     "按条件读取": 4
   },
   "modules/com_levin_oak_base/views/org-user/index.vue": {
+    "动态接口": 2,
     "按条件读取": 1
   },
   "modules/com_levin_oak_base/views/pay-channel/index.vue": {
@@ -260,6 +265,8 @@
     "按条件读取": 2
   },
   "modules/com_levin_oak_base/views/user/index.vue": {
+    "动态接口": 2,
+    "服务声明待核对": 1,
     "按条件读取": 3
   },
   "modules/com_levin_oak_base/views/workflow-definition/index.vue": {

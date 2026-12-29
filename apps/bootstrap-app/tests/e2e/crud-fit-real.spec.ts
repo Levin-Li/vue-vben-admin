@@ -357,7 +357,7 @@ test('布尔筛选不加全部，标签栏开关刷新后保留选中样式', as
     '本地验收库',
   );
   await loginViaCurrentPasswordChallenge(page, { timeout: 60000 });
-  await page.goto('/clob/V1/OrgStructure', { waitUntil: 'domcontentloaded' });
+  await page.goto('/clob/V1/OrgSimple', { waitUntil: 'domcontentloaded' });
   const toggle = page.getByRole('button', { name: '标签栏', exact: true });
   const read = () =>
     toggle.evaluate((el) => {
@@ -587,7 +587,7 @@ test('组织精简表单与原组织管理分离', async ({ page, baseURL }) => 
     expect(widths[1]).toBe(widths[0]);
     expect(widths[6]).toBeGreaterThan(widths[0]! * 1.9);
   }
-  await page.goto('/clob/V1/OrgStructure', { waitUntil: 'domcontentloaded' });
+  await page.goto('/clob/V1/OrgSimple', { waitUntil: 'domcontentloaded' });
   await expect(row).toBeVisible();
   await dismissSync();
   const headers = await main.locator('thead th').allTextContents();
@@ -595,7 +595,7 @@ test('组织精简表单与原组织管理分离', async ({ page, baseURL }) => 
   const start = headers.indexOf('组织名称');
   expect(headers.slice(start, start + 4)).toEqual(['组织名称', '组织类型', '组织类别', '上级组织']);
   const child = main.getByRole('button', { name: '新建下级' }).first();
-  if (!(await child.isVisible())) await main.getByRole('button', { name: '更多操作' }).first().click();
+  if (!(await child.isVisible())) await main.getByRole('button', { name: '更多操作' }).first().hover();
   await page.getByText('新建下级', { exact: true }).first().click();
   await checkCompact();
   await expect(items.nth(0).getByRole('combobox')).toBeDisabled();
@@ -623,6 +623,94 @@ test('组织精简表单与原组织管理分离', async ({ page, baseURL }) => 
     await expect(modal).toContainText('组织类别');
     await expect(modal).toContainText('编码');
     await close();
+  }
+  expect(errors).toHaveLength(0);
+});
+
+test('成员简版兼容旧链接，新增与编辑使用相同登录标识规则', async ({ page, baseURL }) => {
+  test.skip(
+    !baseURL?.startsWith('http://127.0.0.1:') || !process.env.INTERFACE_SCALE_ORIGIN,
+    '本地有组织成员且已授权的平台账号',
+  );
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await loginViaCurrentPasswordChallenge(page, { timeout: 60_000 });
+  const dismiss = () => page.getByRole('button', { name: '稍后处理' })
+    .click({ timeout: 3000 }).catch(() => {});
+  await dismiss();
+  const main = page.locator('#__vben_main_content');
+  const row = main.locator('tbody tr.ant-table-row').first();
+  const modal = page.locator('.ant-modal:visible').last();
+  const hint = '手机号、邮箱、登录名至少填写一项';
+  const fields = ['归属租户', '所属组织', '姓名', '用户类型', '账号类别', '手机号', '邮箱', '登录名'];
+  async function checkFields() {
+    await expect(modal.locator('.ant-form-item-label label')).toHaveText(fields);
+    await expect(modal).not.toContainText('分步填写');
+    for (const field of ['telephone', 'email', 'loginName']) {
+      const item = modal.locator('[data-crud-form-field="' + field + '"]');
+      await expect(item.locator('input')).toHaveAttribute('title', hint);
+      await item.locator('.ant-form-item-tooltip').hover();
+      await expect(page.locator('.ant-tooltip:visible').last()).toContainText(hint);
+    }
+  }
+  await page.goto('/clob/V1/MemberManagement', { waitUntil: 'domcontentloaded' });
+  await expect(row).toBeVisible();
+  await expect(page).toHaveURL(/\/UserSimple$/);
+  await dismiss();
+  await main.getByRole('button', { name: '新增成员' }).click();
+  await checkFields();
+  await modal.getByRole('button', { name: /取\s*消/ }).click();
+  await expect(modal).toBeHidden();
+  await row.getByRole('button', { name: '编辑' }).click();
+  await checkFields();
+  await modal.getByRole('button', { name: /取\s*消/ }).click();
+  await expect(modal).toBeHidden();
+  await row.getByRole('button', { name: '更多操作' }).hover();
+  await expect(page.getByRole('button', { name: '角色分配' }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /数据权限分配/ }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: '重置密码' }).first()).toBeVisible();
+
+  await page.goto('/clob/V1/OrgStructure', { waitUntil: 'domcontentloaded' });
+  await expect(row).toBeVisible();
+  await expect(page).toHaveURL(/\/OrgSimple$/);
+  await dismiss();
+  await row.getByRole('button', { name: '更多操作' }).hover();
+  await page.getByRole('button', { name: '添加成员' }).first().click();
+  await checkFields();
+  await expect(modal.locator('[data-crud-form-field="tenantId"] input')).toBeDisabled();
+  await expect(modal.locator('[data-crud-form-field="orgId"] input')).toBeDisabled();
+  expect(errors).toHaveLength(0);
+});
+
+test('用户选项标签从原始配置自动识别', async ({ page, baseURL }) => {
+  test.skip(!baseURL?.startsWith('http://127.0.0.1:') || !process.env.INTERFACE_SCALE_ORIGIN, '本地有用户数据的验收库');
+  await loginViaCurrentPasswordChallenge(page, { timeout: 60_000 });
+  await page.getByRole('button', { name: '稍后处理' }).click({ timeout: 3000 }).catch(() => {});
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  const main = page.locator('#__vben_main_content');
+  for (const path of ['User', 'OrgUser']) {
+    await page.goto('/clob/V1/' + path, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: '稍后处理' }).click({ timeout: 3000 }).catch(() => {});
+    const rows = main.locator('tbody tr.ant-table-row');
+    if (path === 'OrgUser') {
+      const firstOrg = main.locator('.user-org-tree-node').filter({ has: page.locator('.user-org-tree-actions') }).first();
+      await firstOrg.click();
+    } else {
+      await main.getByRole('button', {name:'刷新', exact:true}).first().click();
+    }
+    await expect(rows.first()).toBeVisible({timeout:12000});
+    const headers = await main.locator('thead th').allTextContents();
+    for (const name of ['用户类型', '帐号类别']) {
+      const index = headers.findIndex((header) => header.trim() === name);
+      expect(index).toBeGreaterThan(-1);
+      const cells = rows.locator('td:nth-child(' + (index + 1) + ')');
+      const choices = cells.filter({ hasText: /[^\s—-]/ });
+      if (name === '帐号类别') await expect(choices.first()).toBeVisible();
+      await expect.poll(async () => choices.evaluateAll((items) =>
+        items.filter((item) => !item.querySelector('[data-beautify-mode="tag"]')).length,
+      )).toBe(0);
+    }
   }
   expect(errors).toHaveLength(0);
 });

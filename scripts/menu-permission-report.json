@@ -3436,13 +3436,49 @@
         "/User/list"
       ]
     },
-    "triggers": [],
+    "triggers": [
+      {
+        "ref": "/User/retrieve",
+        "at": "data-permission-adapter.ts:31",
+        "actionName": "查看详情",
+        "uses": [],
+        "issues": [
+          "data-permission-adapter.ts:31 组件 load-target userService.retrieve /User/retrieve 需确认归属或动作"
+        ],
+        "action": "DataPermissionDialog · :load-target · loadDataPermissionTarget",
+        "type": "组件回调",
+        "chain": [
+          "loadDataPermissionTarget",
+          "loadTarget"
+        ],
+        "entry": "views/user/user-page.vue:514"
+      },
+      {
+        "ref": "/User/update",
+        "at": "data-permission-adapter.ts:76",
+        "actionName": "更新",
+        "uses": [],
+        "issues": [
+          "data-permission-adapter.ts:76 组件 save-target userService.update /User/update 需确认归属或动作"
+        ],
+        "action": "DataPermissionDialog · :save-target · saveDataPermissionTarget",
+        "type": "组件回调",
+        "chain": [
+          "saveDataPermissionTarget",
+          "saveTarget"
+        ],
+        "entry": "views/user/user-page.vue:516"
+      }
+    ],
     "shared": [],
     "unresolved": [],
     "declaredActions": {},
     "conditional": [],
     "selectorBindings": [
-      "views/member-management/index.vue:114 · () => loadOrgs(searchState.tenantId) · 仅组织"
+      "framework/shared/data-permission-dialog.vue:1615 · loadOrgTreeForSelector · 仅组织",
+      "views/member-management/index.vue:114 · () => loadOrgs(searchState.tenantId) · 仅组织",
+      "views/user/password-reset-field-access.ts:19 · 校验字段策略 /User/resetPassword",
+      "views/user/user-page.vue:488 · () => loadAuthorizedOrganizations(searchState) · 仅组织"
     ],
     "modelOperations": [],
     "contracts": {
@@ -3457,6 +3493,13 @@
           "com.levin.oak.base.entities.User#用户联系方式",
           "com.levin.oak.base.entities.User#用户角色配置"
         ]
+      },
+      "/User/resetPassword": {
+        "operation": "com.levin.oak.base:系统数据-用户::重置密码",
+        "fieldGroups": [
+          "com.levin.oak.base.entities.User#用户登录凭据",
+          "com.levin.oak.base.entities.User#用户组织归属"
+        ]
       }
     },
     "repeated": {},
@@ -3467,7 +3510,11 @@
       "/rbac/fetchAuthorizedOrgTree",
       "/rbac/fetchAuthorizedOrgTreeByTenant"
     ],
-    "review": []
+    "review": [
+      "data-permission-adapter.ts:32 组件 load-target scopedUserService?.bindPageScope 动态服务",
+      "data-permission-adapter.ts:77 组件 save-target scopedUserService?.bindPageScope 动态服务",
+      "views/user/user-page.vue:135 CRUD 未解析列表适配器"
+    ]
   },
   "modules/com_levin_oak_base/views/member-user/index.vue": {
     "dependencies": {
@@ -7272,11 +7319,11 @@
       },
       {
         "ref": "/User/retrieve",
-        "at": "data-permission-adapter.ts:30",
+        "at": "data-permission-adapter.ts:31",
         "actionName": "查看详情",
         "uses": [],
         "issues": [
-          "data-permission-adapter.ts:30 组件 load-target userService.retrieve /User/retrieve 需确认归属或动作"
+          "data-permission-adapter.ts:31 组件 load-target userService.retrieve /User/retrieve 需确认归属或动作"
         ],
         "action": "DataPermissionDialog · :load-target · loadDataPermissionTarget",
         "type": "组件回调",
@@ -7288,11 +7335,11 @@
       },
       {
         "ref": "/User/update",
-        "at": "data-permission-adapter.ts:73",
+        "at": "data-permission-adapter.ts:76",
         "actionName": "更新",
         "uses": [],
         "issues": [
-          "data-permission-adapter.ts:73 组件 save-target userService.update /User/update 需确认归属或动作"
+          "data-permission-adapter.ts:76 组件 save-target userService.update /User/update 需确认归属或动作"
         ],
         "action": "DataPermissionDialog · :save-target · saveDataPermissionTarget",
         "type": "组件回调",
@@ -7349,7 +7396,10 @@
       "/rbac/fetchAuthorizedOrgOptions",
       "EnumController"
     ],
-    "review": []
+    "review": [
+      "data-permission-adapter.ts:32 组件 load-target scopedUserService?.bindPageScope 动态服务",
+      "data-permission-adapter.ts:77 组件 save-target scopedUserService?.bindPageScope 动态服务"
+    ]
   },
   "modules/com_levin_oak_base/views/pay-channel/index.vue": {
     "dependencies": {
@@ -9149,11 +9199,11 @@
       },
       {
         "ref": "/Role/retrieve",
-        "at": "data-permission-adapter.ts:31",
+        "at": "data-permission-adapter.ts:34",
         "actionName": "查看详情",
         "uses": [],
         "issues": [
-          "data-permission-adapter.ts:31 组件 load-target roleService.retrieve /Role/retrieve 需确认归属或动作"
+          "data-permission-adapter.ts:34 组件 load-target roleService.retrieve /Role/retrieve 需确认归属或动作"
         ],
         "action": "DataPermissionDialog · :load-target · loadDataPermissionTarget",
         "type": "组件回调",
@@ -9165,11 +9215,11 @@
       },
       {
         "ref": "/Role/update",
-        "at": "data-permission-adapter.ts:74",
+        "at": "data-permission-adapter.ts:79",
         "actionName": "更新",
         "uses": [],
         "issues": [
-          "data-permission-adapter.ts:74 组件 save-target roleService.update /Role/update 需确认归属或动作"
+          "data-permission-adapter.ts:79 组件 save-target roleService.update /Role/update 需确认归属或动作"
         ],
         "action": "DataPermissionDialog · :save-target · saveDataPermissionTarget",
         "type": "组件回调",
@@ -11565,11 +11615,11 @@
       },
       {
         "ref": "/User/retrieve",
-        "at": "data-permission-adapter.ts:30",
+        "at": "data-permission-adapter.ts:31",
         "actionName": "查看详情",
         "uses": [],
         "issues": [
-          "data-permission-adapter.ts:30 组件 load-target userService.retrieve /User/retrieve 需确认归属或动作"
+          "data-permission-adapter.ts:31 组件 load-target userService.retrieve /User/retrieve 需确认归属或动作"
         ],
         "action": "DataPermissionDialog · :load-target · loadDataPermissionTarget",
         "type": "组件回调",
@@ -11577,15 +11627,15 @@
           "loadDataPermissionTarget",
           "loadTarget"
         ],
-        "entry": "views/user/index.vue:506"
+        "entry": "views/user/user-page.vue:514"
       },
       {
         "ref": "/User/update",
-        "at": "data-permission-adapter.ts:73",
+        "at": "data-permission-adapter.ts:76",
         "actionName": "更新",
         "uses": [],
         "issues": [
-          "data-permission-adapter.ts:73 组件 save-target userService.update /User/update 需确认归属或动作"
+          "data-permission-adapter.ts:76 组件 save-target userService.update /User/update 需确认归属或动作"
         ],
         "action": "DataPermissionDialog · :save-target · saveDataPermissionTarget",
         "type": "组件回调",
@@ -11593,7 +11643,7 @@
           "saveDataPermissionTarget",
           "saveTarget"
         ],
-        "entry": "views/user/index.vue:508"
+        "entry": "views/user/user-page.vue:516"
       }
     ],
     "shared": [
@@ -11602,7 +11652,7 @@
         "at": "views/user/approval-arrangements.vue:41",
         "actionName": "查看详情",
         "uses": [
-          "views/user/index.vue:496 ApprovalArrangements"
+          "views/user/index.vue:62 ApprovalArrangements"
         ],
         "issues": [
           "views/user/approval-arrangements.vue:41 /workflow-staff/employee 未定位到唯一触发操作"
@@ -11664,8 +11714,8 @@
     ],
     "selectorBindings": [
       "framework/shared/data-permission-dialog.vue:1615 · loadOrgTreeForSelector · 仅组织",
-      "views/user/index.vue:471 · () => loadAuthorizedOrganizations(searchState) · 仅组织",
-      "views/user/password-reset-field-access.ts:19 · 校验字段策略 /User/resetPassword"
+      "views/user/password-reset-field-access.ts:19 · 校验字段策略 /User/resetPassword",
+      "views/user/user-page.vue:488 · () => loadAuthorizedOrganizations(searchState) · 仅组织"
     ],
     "modelOperations": [],
     "contracts": {
@@ -11710,10 +11760,6 @@
       }
     },
     "repeated": {
-      "basic /User/list": [
-        "views/user/config.ts:97",
-        "views/user/index.vue:132"
-      ],
       "basic /Dict/retrieveByCode": [
         "views/user/config.ts:61",
         "views/user/config.ts:64"
@@ -11732,7 +11778,6 @@
       "basic · /Dict/retrieveByCode · 下拉 inType 字典选项 · views/user/config.ts:64",
       "basic · /JobPost/list · 下拉 jobPostCode /JobPost/list · views/user/config.ts:67",
       "basic · /User/list · CRUD 列表 · views/user/config.ts:97",
-      "basic · /User/list · CRUD 列表 · views/user/index.vue:132",
       "create · /Dict/retrieveByCode · 下拉 level 字典选项 · views/user/config.ts:61",
       "create · /Dict/retrieveByCode · 下拉 type 字典选项 · views/user/config.ts:64",
       "update · /Dict/retrieveByCode · 下拉 level 字典选项 · views/user/config.ts:61",
@@ -11744,7 +11789,11 @@
       "/rbac/fetchAuthorizedOrgTreeByTenant",
       "EnumController"
     ],
-    "review": []
+    "review": [
+      "data-permission-adapter.ts:32 组件 load-target scopedUserService?.bindPageScope 动态服务",
+      "data-permission-adapter.ts:77 组件 save-target scopedUserService?.bindPageScope 动态服务",
+      "views/user/user-page.vue:135 CRUD 未解析列表适配器"
+    ]
   },
   "modules/com_levin_oak_base/views/user-setting/index.vue": {
     "dependencies": {},

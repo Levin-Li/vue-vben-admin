@@ -7,7 +7,7 @@ import { defineBuildConfig } from 'unbuild';
 
 import { verifyBrowserRuntime } from '../../../scripts/ai-browser-consumer-gate.mjs';
 
-import { convertPackageStyles } from '../../../scripts/build-design-rem.mjs';
+import { prepareBusinessPackage } from '../../../scripts/build-business-package.mjs';
 
 export default defineBuildConfig({
   clean: true,
@@ -44,7 +44,7 @@ export default defineBuildConfig({
   hooks: {
     // 每次构建即阻断不自包含的浏览器入口，发布前不能漏过裸依赖或 Node 导入。
     'build:done': async function (context) {
-      await convertPackageStyles(context);
+      await prepareBusinessPackage(context);
       verifyBrowserRuntime(
         context.pkg,
         readFileSync(

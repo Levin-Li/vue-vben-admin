@@ -453,6 +453,24 @@
       "total": 1
     }
   ],
+  "modules/com_levin_oak_base/views/member-management/index.vue": [
+    {
+      "ref": "/User/retrieve",
+      "status": "已定位",
+      "entries": [
+        "DataPermissionDialog · :load-target · loadDataPermissionTarget"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/User/update",
+      "status": "已定位",
+      "entries": [
+        "DataPermissionDialog · :save-target · saveDataPermissionTarget"
+      ],
+      "total": 1
+    }
+  ],
   "modules/com_levin_oak_base/views/menu/index.vue": [
     {
       "ref": "/Menu/create",

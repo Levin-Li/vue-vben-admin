@@ -2,7 +2,7 @@ import { prepareLibrary } from './scripts/agency-zh.mjs';
 import { syncExperts } from './scripts/experts.mjs';
 import { defineBuildConfig } from 'unbuild';
 
-import { convertPackageStyles } from '../../../scripts/build-design-rem.mjs';
+import { prepareBusinessPackage } from '../../../scripts/build-business-package.mjs';
 
 export default defineBuildConfig({
   clean: true,
@@ -11,7 +11,7 @@ export default defineBuildConfig({
       syncExperts(ctx.options.rootDir);
       await prepareLibrary(ctx.options.rootDir, { production: true });
     },
-    'build:done': convertPackageStyles,
+    'build:done': prepareBusinessPackage,
   },
   declaration: true,
   entries: [

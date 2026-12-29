@@ -12783,6 +12783,7 @@ watch(
                         (briefActive && field.briefRequired)) &&
                       isComplexGroupEnabled(field)
                     "
+                    :tooltip="field.formTooltip"
                     :extra="getFormFieldHelp(field)"
                     class="mb-0 w-full"
                     :class="{
@@ -13286,6 +13287,8 @@ watch(
                     />
                     <Input
                       v-else
+                      :aria-label="field.formTooltip ? getFormFieldLabel(field) : undefined"
+                      :title="field.formTooltip"
                       :value="
                         getInteractionModelValue(
                           formState[field.key],

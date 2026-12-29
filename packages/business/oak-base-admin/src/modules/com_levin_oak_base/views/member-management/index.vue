@@ -13,7 +13,7 @@ import { useUserStore } from '@vben/runtime/stores';
 import { rbacService, UserOrgSelector } from '@levin/admin-framework';
 import { message } from 'ant-design-vue';
 import { UserService } from '../../api/user-service';
-import CrudPage from '../crud-page.vue';
+import UserPage from '../user/user-page.vue';
 import { takeMemberFilter } from '../org-structure/member-navigation';
 import { memberPageCrudConfig } from './config';
 
@@ -109,7 +109,7 @@ function loadOrgs(tenantId?: string) {
 </script>
 
 <template>
-  <CrudPage :key="revision" :config="config" @vue:mounted="consumeInitialQuery">
+  <UserPage :key="revision" simple :config="config" @vue:mounted="consumeInitialQuery">
     <template #search-field-orgId="{ disabled, searchState }">
       <UserOrgSelector
         :key="searchState.tenantId"
@@ -124,5 +124,5 @@ function loadOrgs(tenantId?: string) {
         @update:selected-records="!disabled && change($event, searchState)"
       />
     </template>
-  </CrudPage>
+  </UserPage>
 </template>

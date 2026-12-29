@@ -1,4 +1,5 @@
 import { parse } from 'vue/compiler-sfc';
+import { transformOptionSources } from './option-sources.mjs';
 
 // 仅增强宿主白名单内的受信任 Vue 源码，不解析运行时 HTML 或业务数据。
 export function inspectButtons(source, filename = 'view.vue') {
@@ -151,13 +152,14 @@ export function businessActions(include) {
     name: 'levin-business-actions',
     enforce: 'pre',
     transform(source, id) {
+      if (!include(id)) return;
+      const options = transformOptionSources(source, id);
       if (
         !id.endsWith('.vue') ||
-        !include(id) ||
         !/@click|v-on:click|v-model|@change|v-on:change/.test(source)
       )
-        return;
-      const code = connectButtons(source, id);
+        return options;
+      const code = connectButtons(options?.code ?? source, id);
       if (code !== source) return { code, map: null };
     },
   };

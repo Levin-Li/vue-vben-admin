@@ -2,12 +2,20 @@ import Vue from '@vitejs/plugin-vue';
 import VueJsx from '@vitejs/plugin-vue-jsx';
 import { configDefaults, defineConfig } from 'vitest/config';
 
+import { transformOptionSources } from './packages/business/admin-framework/scripts/option-sources.mjs';
 import { prepareLibrary } from './packages/business/admin-framework/scripts/agency-zh.mjs';
 
 export default defineConfig(async () => {
   await prepareLibrary('packages/business/admin-framework');
   return {
-    plugins: [Vue(), VueJsx()],
+    plugins: [{
+      name: 'levin-option-sources',
+      enforce: 'pre',
+      transform(code, id) {
+        if (id.includes('/packages/business/') && !id.includes('/node_modules/'))
+          return transformOptionSources(code, id);
+      },
+    }, Vue(), VueJsx()],
     test: {
       environment: 'happy-dom',
       setupFiles: ['./vitest.setup.ts'],

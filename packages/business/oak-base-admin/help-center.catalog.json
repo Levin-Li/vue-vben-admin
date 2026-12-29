@@ -3022,7 +3022,7 @@
     "resource": "MemberManagement",
     "pages": [
       {
-        "path": "/clob/V1/MemberManagement",
+        "path": "/clob/V1/UserSimple",
         "view": "member-management"
       }
     ],
@@ -3037,7 +3037,7 @@
     "resource": "MemberManagement",
     "pages": [
       {
-        "path": "/clob/V1/MemberManagement",
+        "path": "/clob/V1/UserSimple",
         "view": "member-management"
       }
     ],
@@ -3052,7 +3052,7 @@
     "resource": "OrgStructure",
     "pages": [
       {
-        "path": "/clob/V1/OrgStructure",
+        "path": "/clob/V1/OrgSimple",
         "view": "org-structure"
       }
     ],
@@ -3067,7 +3067,7 @@
     "resource": "OrgStructure",
     "pages": [
       {
-        "path": "/clob/V1/OrgStructure",
+        "path": "/clob/V1/OrgSimple",
         "view": "org-structure"
       }
     ],

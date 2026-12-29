@@ -989,3 +989,22 @@ describe('自定义菜单入口替换', () => {
     expect(route?.meta?.displayBaseSettingCode).toBe('/clob/V1/Role');
   });
 });
+
+describe('标准菜单更名', () => {
+  const mapping = { ...testBackendRouteMappings[0]!, previousPath: '/clob/V1/OldRole' };
+  it.each([mapping.path, mapping.previousPath])('已授权菜单 %s 使用新路径，并保留旧链接', (path) => {
+    const routes = buildMenuRoutes([{ id: 'r', path, viewPath: mapping.viewPath }], [mapping]);
+    expect(routes.find((route) => route.path === mapping.path)?.component).toBe(mapping.viewPath);
+    expect(routes.find((route) => route.path === mapping.previousPath)).toMatchObject({ redirect: mapping.path });
+  });
+  it('新旧标准菜单并存时使用新菜单的授权和标识，不重复挂载', () => {
+    const routes = buildMenuRoutes([
+      { id: 'old', path: mapping.previousPath, viewPath: mapping.viewPath },
+      { id: 'new', path: mapping.path, viewPath: mapping.viewPath },
+    ], [mapping]);
+    expect(routes.filter((r) => r.path === mapping.path).map((r) => r.meta?.pageMenuId)).toEqual(['new']);
+  });
+  it('没有授权菜单时旧路径不增加授权入口', () => {
+    expect(buildMenuRoutes([], [mapping]).some((route) => route.path === mapping.previousPath)).toBe(false);
+  });
+});

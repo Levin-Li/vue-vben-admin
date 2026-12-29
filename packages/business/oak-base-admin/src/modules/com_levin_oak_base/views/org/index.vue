@@ -48,7 +48,7 @@ let target: ReturnType<typeof memberScope>;
 const memberConfig: CrudPageConfig = {
   ...memberPageCrudConfig,
   pageDisplaySettingCode: resolvePageDisplaySettingCode(
-    '/clob/V1/MemberManagement',
+    '/clob/V1/UserSimple',
   ),
   tenantObject: true,
   allowQuery: false,

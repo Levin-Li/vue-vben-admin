@@ -11,7 +11,7 @@ vi.mock('../../api/user-service', () => ({ userService: {} }));
 vi.mock('vue-router', () => ({
   useRouter: () => ({
     push: access.push,
-    currentRoute: { value: { path: '/clob/V1/MemberManagement' } },
+    currentRoute: { value: { path: '/clob/V1/UserSimple' } },
   }),
 }));
 
@@ -49,7 +49,7 @@ describe('组织行操作', () => {
   });
   it('查看成员导航只消费一次，取消导航不留下筛选', async () => {
     await actions().click('查看成员');
-    expect(access.push).toHaveBeenCalledWith('/clob/V1/MemberManagement');
+    expect(access.push).toHaveBeenCalledWith('/clob/V1/UserSimple');
     expect(takeMemberFilter()).toMatchObject(record);
     expect(takeMemberFilter()).toBeUndefined();
     access.push.mockResolvedValueOnce(new Error('cancelled'));

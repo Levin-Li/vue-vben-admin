@@ -34,6 +34,7 @@ export interface BackendMenuInfo {
 
 interface RouteMappingLookup {
   byPath: Map<string, AdminBackendRouteMapping>;
+  currentPaths: Set<string>;
   byResource: Map<string, AdminBackendRouteMapping>;
   byViewPath: Map<string, AdminBackendRouteMapping>;
 }
@@ -53,11 +54,13 @@ function createRouteMappingLookup(
   const byPath = new Map<string, AdminBackendRouteMapping>();
 
   routeMappings.forEach((item) => {
+    if (item.previousPath) byPath.set(item.previousPath, item);
     byPath.set(item.path, item);
   });
 
   return {
     byPath,
+    currentPaths: new Set<string>(),
     byViewPath: new Map(routeMappings.map((item) => [item.viewPath, item])),
     byResource: new Map(
       routeMappings.map((item) => [item.resource.toLowerCase(), item]),
@@ -232,7 +235,7 @@ function convertLeafRoute(
     ? lookup.byViewPath.get(item.viewPath)
     : findRouteMapping(lookup, normalizedPath);
   const isSeparatePageEntry = Boolean(
-    item.viewPath && mapping && normalizedPath !== mapping.path,
+    item.viewPath && mapping && normalizedPath !== mapping.path && normalizedPath !== mapping.previousPath,
   );
   let fixedQuery;
   let fixedQueryError = '';
@@ -403,6 +406,10 @@ export function convertMenuNode(
   depth = 0,
 ): null | RouteRecordStringComponent {
   const normalizedPath = normalizePath(item.path);
+  const mapping = lookup.byPath.get(normalizedPath);
+  if (mapping?.previousPath === normalizedPath && lookup.currentPaths.has(mapping.path)
+      && !item.children?.length && !item.params && (!item.viewPath || item.viewPath === mapping.viewPath)
+      && normalizePageType(item.pageType) === 'LocalPage') return null;
   const children = (item.children || [])
     .map((child) => convertMenuNode(child, lookup, depth + 1))
     .filter(Boolean) as RouteRecordStringComponent[];
@@ -490,19 +497,24 @@ export function buildMenuRoutes(
   routeMappings: AdminBackendRouteMapping[] = [],
 ) {
   const lookup = createRouteMappingLookup(routeMappings);
-  const routes = backendMenus
-    .map((item) => convertMenuNode(item, lookup))
-    .filter(Boolean) as RouteRecordStringComponent[];
-
   // 菜单拥有自己的展示设置；繁衍页面以最原始页面为系统级基础。
   const menuById = new Map<string, BackendMenuInfo>();
   const collectMenus = (items: BackendMenuInfo[]) => {
     for (const item of items) {
+      const path = normalizePath(item.path);
+      const mapping = lookup.byPath.get(path);
+      if (mapping?.previousPath && path === mapping.path && !item.params &&
+          (!item.viewPath || item.viewPath === mapping.viewPath) && normalizePageType(item.pageType) === 'LocalPage')
+        lookup.currentPaths.add(path);
       if (item.id) menuById.set(String(item.id), item);
       if (item.children) collectMenus(item.children);
     }
   };
   collectMenus(backendMenus);
+  const routes = backendMenus
+    .map((item) => convertMenuNode(item, lookup))
+    .filter(Boolean) as RouteRecordStringComponent[];
+
   const attachDisplaySettings = (items: RouteRecordStringComponent[]) => {
     for (const route of items) {
       const menu = route.meta?.pageMenuId
@@ -513,7 +525,7 @@ export function buildMenuRoutes(
         : undefined;
       const menuPath = normalizePath(menu?.path);
       const derived = Boolean(
-        menu && baseMapping && menuPath && menuPath !== normalizePath(baseMapping.path)
+        menu && baseMapping && menuPath && menuPath !== normalizePath(baseMapping.path) && menuPath !== baseMapping.previousPath
         && (menu.displayBaseSettingId || (menu.displaySettings !== undefined && menu.displaySettings !== null)),
       );
       if (menu && derived) {
@@ -549,6 +561,18 @@ export function buildMenuRoutes(
   }
 
   const existingPaths = collectRoutePaths(routes);
+
+  // 旧地址不单独授予访问权，也不覆盖仍在使用的独立菜单。
+  for (const { path, previousPath } of routeMappings) {
+    if (!previousPath || !existingPaths.has(path) || existingPaths.has(previousPath)) continue;
+    routes.push({
+      path: previousPath,
+      name: toRouteName(previousPath),
+      redirect: path,
+      meta: { hideInMenu: true, title: '旧页面地址' },
+    } as unknown as RouteRecordStringComponent);
+    existingPaths.add(previousPath);
+  }
 
   // 替换入口必须先注册，防止后续缺省禁止路由占用同一个系统路径。
   collectRouteEntryReplacements(routes).forEach(

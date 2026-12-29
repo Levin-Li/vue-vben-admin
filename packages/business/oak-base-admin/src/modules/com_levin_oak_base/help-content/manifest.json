@@ -46,7 +46,7 @@
           "view": "rbac-permission-item"
         }
       ],
-      "sha256": "096793795bfd6bff8f1abf7b61193b3381965f2d4b0abe6356b4b4d534a5ea03"
+      "sha256": "1506353d5d69643368c12f6a8986b65a903327d180584bce56acf3c78bcf3d01"
     },
     {
       "id": "role-assignment-refresh",
@@ -3247,12 +3247,12 @@
       "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/member-management-user.md",
       "pages": [
         {
-          "path": "/clob/V1/MemberManagement",
+          "path": "/clob/V1/UserSimple",
           "view": "member-management"
         }
       ],
       "resource": "MemberManagement",
-      "sha256": "05b700f495d2f935018dbcfcc715bd34e3efa5881fc39e783f75734516993688"
+      "sha256": "10c2dfe95469aef30b63b6db0185369627d451a3f411edf5f39a86d30c921502"
     },
     {
       "id": "guide-member-management-dev",
@@ -3263,12 +3263,12 @@
       "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/member-management-dev.md",
       "pages": [
         {
-          "path": "/clob/V1/MemberManagement",
+          "path": "/clob/V1/UserSimple",
           "view": "member-management"
         }
       ],
       "resource": "MemberManagement",
-      "sha256": "d1bacd4aa396f13e9eac6e1fc67fdfd8dddc443be82c15ed3c70109f5e81c124"
+      "sha256": "22680078e166c609c4680386b21b30235fa58220ebde01da0cbfdc25ba25b2da"
     },
     {
       "id": "guide-org-structure-user",
@@ -3279,12 +3279,12 @@
       "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/org-structure-user.md",
       "pages": [
         {
-          "path": "/clob/V1/OrgStructure",
+          "path": "/clob/V1/OrgSimple",
           "view": "org-structure"
         }
       ],
       "resource": "OrgStructure",
-      "sha256": "fbbcd981279c14c66e18692ed4b1d3455c42f9d35b06314af9405a8b12a2e60e"
+      "sha256": "2453f20f06e1db2cb78fe73e5b742b9b4abb48f382940abf8dac4bdf9efd9a3f"
     },
     {
       "id": "guide-org-structure-dev",
@@ -3295,12 +3295,12 @@
       "source": "frontend/admin/packages/business/oak-base-admin/docs/modules/org-structure-dev.md",
       "pages": [
         {
-          "path": "/clob/V1/OrgStructure",
+          "path": "/clob/V1/OrgSimple",
           "view": "org-structure"
         }
       ],
       "resource": "OrgStructure",
-      "sha256": "6646d06dddb2462422dc84c271985fb94e81407fa43a73dcc1124b27141eb681"
+      "sha256": "2f5947130a442ad5b0b5ccab564ee9a2840e1bd1b3f624335df2bc9ccd23f581"
     }
   ]
 }

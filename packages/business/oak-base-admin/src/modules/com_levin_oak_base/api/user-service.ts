@@ -207,11 +207,13 @@ export class UserService extends RequestService {
   }
 
   // 同一个服务类型保留原方法授权/字段策略元数据，只在传输前绑定本页选中的范围。
-  protected override request<T>(options: RequestOptions) {
+  bindPageScope(options: RequestOptions) {
     const scope = this.pageScope?.();
-    return super.request<T>(
-      withUserPageScope(options, scope, scope ? this.actor() : {}),
-    );
+    return withUserPageScope(options, scope, scope ? this.actor() : {});
+  }
+
+  protected override request<T>(options: RequestOptions) {
+    return super.request<T>(this.bindPageScope(options));
   }
 }
 

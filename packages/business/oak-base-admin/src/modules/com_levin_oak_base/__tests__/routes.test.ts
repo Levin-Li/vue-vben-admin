@@ -950,7 +950,7 @@ describe('oak base admin routes', () => {
 });
 
 it('组织机构独立分组入口与组织管理共用操作，成员权限单独分配', () => {
-  const structure = oakBaseAdminBackendRouteMappings.find(m=>m.path==='/clob/V1/OrgStructure')!;
+  const structure = oakBaseAdminBackendRouteMappings.find(m=>m.path==='/clob/V1/OrgSimple')!;
   expect(structure.title).toBe('组织机构');
   expect(structure.menuGroup?.title).toBe('用户&权限');
   expect(structure.operations?.map(op=>op.opName)).toContain('export');
@@ -961,10 +961,10 @@ it('组织机构独立分组入口与组织管理共用操作，成员权限单�
 });
 
 it('成员管理单独登记且只使用已有用户维护接口',()=>{
-  const page=oakBaseAdminBackendRouteMappings.find(m=>m.path==='/clob/V1/MemberManagement')!;
+  const page=oakBaseAdminBackendRouteMappings.find(m=>m.path==='/clob/V1/UserSimple')!;
   expect(page.title).toBe('成员管理');
   expect(page.menuGroup?.title).toBe('用户&权限');
-  expect(page.operations?.map(op=>op.opName).sort()).toEqual(['create','export','retrieve','update']);
+  expect(page.operations?.map(op=>op.opName).sort()).toEqual(['assignRoles','create','export','resetPassword','retrieve','update']);
   expect(page.requireAuthorizations?.join()).toContain('系统数据-用户:');
   expect(oakBaseAdminBackendRouteMappings.some(m=>m.path==='/clob/V1/User')).toBe(true);
 });

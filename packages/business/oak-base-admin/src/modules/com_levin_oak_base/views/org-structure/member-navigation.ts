@@ -17,10 +17,10 @@ export async function viewMembers(router: Router, row: Record<string, any>) {
   };
   pending = target;
   try {
-    const failure = await router.push('/clob/V1/MemberManagement');
+    const failure = await router.push('/clob/V1/UserSimple');
     if (
       (failure ||
-        router.currentRoute.value.path !== '/clob/V1/MemberManagement') &&
+        router.currentRoute.value.path !== '/clob/V1/UserSimple') &&
       pending === target
     )
       pending = undefined;

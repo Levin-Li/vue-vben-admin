@@ -13,6 +13,7 @@ export interface OakBaseAdminCrudResource {
   resource: string;
   /** 路由路径末段；缺省时使用 resource。 */
   routePath?: string;
+  previousPath?: string;
   /** 上传页面路由时使用的源码位置；缺省时由资源名推导。 */
   sourceFilePath?: string;
   title: string;
@@ -342,12 +343,16 @@ export const oakBaseAdminCrudResources: OakBaseAdminCrudResource[] = [
     icon: 'lucide:network',
     name: 'OrgStructure',
     resource: 'OrgStructure',
+    routePath: 'OrgSimple',
+    previousPath: '/clob/V1/OrgStructure',
     title: '组织机构',
   },
   {
     icon: 'lucide:contact-round',
     name: 'MemberManagement',
     resource: 'MemberManagement',
+    routePath: 'UserSimple',
+    previousPath: '/clob/V1/MemberManagement',
     title: '成员管理',
   },
   {
@@ -726,7 +731,7 @@ export function createOakBaseAdminCrudRoutes(
             alias:
               item.resource === 'UserPersonalSetting'
                 ? '/clob/V1/UserSetting'
-                : undefined,
+                : item.previousPath,
             component,
             meta: {
               crudResource: item.permissionResource || item.resource,

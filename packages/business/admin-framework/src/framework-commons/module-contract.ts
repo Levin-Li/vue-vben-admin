@@ -34,6 +34,8 @@ export interface AdminModuleContext<
 }
 
 export interface AdminBackendRouteMapping {
+  /** 旧标准菜单路径。仅在新页面已授权时提供旧链接跳转。 */
+  previousPath?: string;
   description: string;
   /** false 表示同一页面的不同查询参数共用一个顶部页签。 */
   fullPathKey?: boolean;

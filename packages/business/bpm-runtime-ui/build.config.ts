@@ -1,10 +1,10 @@
 import { defineBuildConfig } from 'unbuild';
 
-import { convertPackageStyles } from '../../../scripts/build-design-rem.mjs';
+import { prepareBusinessPackage } from '../../../scripts/build-business-package.mjs';
 
 export default defineBuildConfig({
   clean: true,
-  hooks: { 'build:done': convertPackageStyles },
+  hooks: { 'build:done': prepareBusinessPackage },
   declaration: true,
   entries: [
     {

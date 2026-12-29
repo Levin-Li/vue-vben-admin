@@ -136,6 +136,7 @@ export interface CrudFieldConfig {
   formVisibleForSuperAdmin?: boolean;
   fullRow?: boolean;
   help?: CrudDynamicText;
+  formTooltip?: string;
   key: string;
   label: string;
   JsonSchema?: Record<string, any> | string;

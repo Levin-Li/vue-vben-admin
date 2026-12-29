@@ -120,7 +120,7 @@ function toKebabCase(value: string) {
 function getPageOperations(resource: string) {
   if (resource === 'MemberManagement')
     return buildAdminPageOperations(oakBaseApi.userService)
-      .filter(op => ['create', 'retrieve', 'update'].includes(op.opName));
+      .filter(op => ['create', 'retrieve', 'update', 'assignRoles', 'resetPassword'].includes(op.opName));
   // 两个组织页单独登记成员操作，组织查询不附带用户读取或写入权。
   if (resource === 'OrgStructure' || resource === 'Org') {
     return [
@@ -129,7 +129,7 @@ function getPageOperations(resource: string) {
       ...(['list', 'create'] as const).map(method => ({
         apiMethods: [method === 'list' ? 'viewMembers' : 'addMember'],
         label: method === 'list' ? '查看成员' : '添加成员',
-        description: method === 'list' ? '查询组织成员和人数' : '在组织内新增用户',
+        description: method === 'list' ? '查询组织成员' : '在组织内新增用户',
         opName: method === 'list' ? 'viewMembers' : 'addMember',
         requireAuthorizations: buildApiMethodPermissions(oakBaseApi.userService, method),
       })),
@@ -294,6 +294,7 @@ function createCrudBackendRouteMapping(
       ? { onlyRequireAuthenticated: true }
       : {}),
     path: `${CRUD_ROUTE_PATH_PREFIX}/${item.routePath || item.resource}`,
+    ...(item.previousPath ? { previousPath: item.previousPath } : {}),
     resource: item.permissionResource || item.resource,
     sourceFilePath,
     title: pageMeta.title,

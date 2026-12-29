@@ -136,14 +136,14 @@ describe('普通用户原页面选择授权组织', () => {
   it('查看成员首次加载即限定来源组织，清除后不重复带入', async () => {
     const router = {
       push: vi.fn(),
-      currentRoute: { value: { path: '/clob/V1/MemberManagement' } },
+      currentRoute: { value: { path: '/clob/V1/UserSimple' } },
     };
     await viewMembers(router as unknown as import('vue-router').Router, {
       id: 'child',
       tenantId: 'tenant',
       name: '研发',
     });
-    expect(router.push).toHaveBeenCalledWith('/clob/V1/MemberManagement');
+    expect(router.push).toHaveBeenCalledWith('/clob/V1/UserSimple');
     const wrapper = mount(MemberPage);
     const page = () =>
       wrapper.findComponent({ name: 'CrudPage' }).props('config');
@@ -168,7 +168,7 @@ describe('普通用户原页面选择授权组织', () => {
   it('缓存的成员管理接收新组织并可重置，不影响独立用户管理', async () => {
     const router = {
       push: vi.fn(),
-      currentRoute: { value: { path: '/clob/V1/MemberManagement' } },
+      currentRoute: { value: { path: '/clob/V1/UserSimple' } },
     };
     const wrapper = mount({
       components: { MemberPage },
@@ -338,4 +338,27 @@ describe('普通用户原页面选择授权组织', () => {
     resolve({ items: [], totals: 0 });
     await pending;
   });
+});
+
+it('成员无分配权限时只能查看可读快照，不增加重置权限或完整用户动作', async () => {
+  const wrapper = mount(MemberPage);
+  const config = wrapper.findComponent({ name: 'CrudPage' }).props('config');
+  const [reset, roles, data] = config.rowActions;
+  expect(config.rowActions.map((action: { label: string }) => action.label))
+    .toEqual(['重置密码', '分配角色', '数据权限分配']);
+  const row = { id: 'u', tenantId: 't', roleList: ['R_ONE'], orgScopeList: [] };
+  expect(reset.visible({ id: calls.actor.id })).toBe(false);
+  expect(roles.rowLabel(row)).toBe('角色查看');
+  expect(data.rowLabel(row)).toBe('数据权限查看');
+  for (const action of [roles, data]) {
+    expect(action.visible(row)).toBe(true);
+    expect(action.visible({ id: 'u' })).toBe(false);
+    await expect(action.handler({ id: 'u' })).rejects.toThrow();
+  }
+  calls.request.mockClear();
+  await roles.handler(row);
+  await data.handler(row);
+  await flushPromises();
+  expect(calls.request).not.toHaveBeenCalled();
+  wrapper.unmount();
 });
