@@ -29,6 +29,7 @@ const labels = {
   transport_abort: '传输取消',
 } as const;
 const names = [
+  'discover','execute','plan',
   'observe',
   'context',
   'navigate',

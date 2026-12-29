@@ -1,3 +1,4 @@
+import { schemas } from './tool-protocol';
 import type { AgentInputItem } from '@openai/agents-core';
 import type { CostSample, DiagnosticSample } from './turn-cost';
 import { diagnosticTool, formatDiagnostic } from './task-diagnostics';
@@ -70,17 +71,57 @@ function fingerprint(value: string) {
 }
 function identity(name: string, args: unknown) {
   if (!object(args)) return name;
-  const id = typeof args.id === 'string' ? args.id : '';
+  const id = args.target ?? args.detail ?? args.id ?? args.menu ?? args.query;
+  const label = typeof id === 'string' ? id.trim().replace(/^@/, '') : '';
   return (
-    name + '|' + id.replace(/^[a-f0-9]+-(?:ui|op)\d+ /, '').replace(/^@/, '')
+    name +
+    '|' +
+    (name === 'act' || name === 'execute' || name === 'structured_input'
+      ? label.replace(/^[a-f0-9]+-(?:ui|op)\d+ /, '')
+      : label)
   );
 }
 function signature(name: string, args: unknown) {
   if (!object(args)) return fingerprint(name + '|' + canonical(args));
-  const { id, since, ...rest } = args;
+  let rest = { ...args };
+  // 错误参数保留完整形态，避免把缺项或互斥冲突的锁套到修正后的调用。
+  if (Object.hasOwn(schemas, name)) {
+    const result = schemas[name as keyof typeof schemas].safeParse(args);
+    if (!result.success)
+      return fingerprint(name + '|invalid|' + canonical(args));
+    rest = { ...result.data };
+  }
+  if (name === 'observe') {
+    delete rest.detail;
+    delete rest.target;
+  }
+  if (name === 'verify') delete rest.target;
+  // 同名行可能具有不同的有效编号。失效编号的拒绝不能冻结另一个编号或更正后的唯一名称。
+  // 持久化防重仍由执行器按真实对象和动作签名处理，证据判断也不把编号变化当作进展。
+  if (name === 'execute' && typeof rest.target === 'string')
+    rest.target = rest.target.replace(/^@/, '');
+  if (name === 'act' || name === 'structured_input') delete rest.id;
+  // 有效回执基线不改变动作语义。观察则必须区分不同基线和完整读取。
+  if (
+    name === 'execute' ||
+    (name === 'act' &&
+      typeof rest.since === 'number' &&
+      Number.isSafeInteger(rest.since) &&
+      rest.since >= 0)
+  )
+    delete rest.since;
+  if (name === 'execute' && Array.isArray(rest.actions)) {
+    rest.actions = rest.actions.map((item) =>
+      object(item) && typeof item.target === 'string'
+        ? { ...item, target: item.target.replace(/^@/, '') }
+        : item,
+    );
+  }
   return fingerprint(identity(name, args) + '|' + canonical(rest));
 }
 const watched = new Set([
+  'discover',
+  'execute',
   'act',
   'structured_input',
   'batch',
@@ -101,7 +142,7 @@ function evidence(name: string, data: unknown, args: unknown) {
   )
     return;
   if (!watched.has(name)) {
-    if (name === 'progress' || name === 'show_plan') return;
+    if (name === 'plan' || name === 'progress' || name === 'show_plan') return;
     // 兼容工具的不同有效查询可以得到同一个空结果。只在实际返回后区分检索目标。
     return canonical([args, data]);
   }
@@ -113,6 +154,11 @@ function evidence(name: string, data: unknown, args: unknown) {
       return;
     return JSON.stringify(data, (key, v) => (key === 'ref' ? undefined : v));
   }
+  if (name === 'discover')
+    return JSON.stringify(
+      [data.menus, data.capabilities, data.items, data.content],
+      (key, v) => (key === 'ref' || key === 'cursor' ? undefined : v),
+    );
   if (name === 'context')
     return canonical([data.menus, data.capabilities, data.total]);
   if (data.effect === 'field' || data.effect === 'working-copy') {
@@ -208,12 +254,23 @@ export function executionProtection(measure?: (sample: CostSample) => void) {
   const known = new Set<string>();
   const failures = new Map<string, number>();
   const blocked = new Map<string, string>();
-  const queuedFailures = new Map<string, number>();
+  const queuedFailures = new Map<string, { issue: string; count: number }>();
   function observeDispatch(name: string, raw: string, reply: unknown) {
     if (!watched.has(name) || typeof reply !== 'string') return;
     const key = signature(name, parse(raw));
-    if (/^\[(validation|control|target):/.test(reply)) {
-      queuedFailures.set(key, (queuedFailures.get(key) ?? 0) + 1);
+    const data = parse(reply);
+    if (
+      /^\[(validation|control|target):/.test(reply) ||
+      (object(data) && data.error)
+    ) {
+      const issue = fingerprint(
+        object(data) ? canonical([data.error, data.field, data.reason]) : reply,
+      );
+      const prior = queuedFailures.get(key);
+      queuedFailures.set(key, {
+        issue,
+        count: prior?.issue === issue ? prior.count + 1 : 1,
+      });
     } else queuedFailures.delete(key);
   }
   let consumed = 0,
@@ -234,7 +291,17 @@ export function executionProtection(measure?: (sample: CostSample) => void) {
     const args = parse(raw);
     if (args === undefined) return false;
     const key = signature(name, args);
-    return blocked.has(key) || (queuedFailures.get(key) ?? 0) >= 3;
+    if (name === 'observe') {
+      const read = schemas.observe.safeParse(args);
+      if (
+        read.success &&
+        Object.keys(read.data).length === 1 &&
+        'offset' in read.data &&
+        read.data.offset === 0
+      )
+        return false;
+    }
+    return blocked.has(key) || (queuedFailures.get(key)?.count ?? 0) >= 3;
   }
   function review(input: AgentInputItem[]) {
     queuedFailures.clear();
@@ -291,6 +358,7 @@ export function executionProtection(measure?: (sample: CostSample) => void) {
         const stamp =
           evidence(name, data, args) ??
           (!watched.has(name) &&
+          name !== 'plan' &&
           name !== 'progress' &&
           name !== 'show_plan' &&
           text
@@ -327,7 +395,18 @@ export function executionProtection(measure?: (sample: CostSample) => void) {
           advanced = true;
         }
       }
-      const key = fingerprint(target) + ':' + reason;
+      const key =
+        fingerprint(target) +
+        ':' +
+        signature(name, args) +
+        ':' +
+        reason +
+        ':' +
+        fingerprint(
+          object(data)
+            ? canonical([data.error, data.field, data.reason])
+            : text,
+        );
       const attempt = (failures.get(key) ?? 0) + 1;
       failures.set(key, attempt);
       if (syntax) {

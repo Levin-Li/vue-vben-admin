@@ -79,3 +79,5 @@ JSON Schema 编辑器见 [编辑器使用指南](docs/json-schema-editor-referen
 
 [项目设计和开发参考资料](docs/project-reference/INDEX.md) 为非规范性参考，不构成下游项目的强制要求。
 </INSTRUCTIONS>
+
+网页助手[最小参数与续读](docs/ai-agent.md#网页助手工具协议)、[设计](docs/ai-agent-interaction-design.md#模型可见协议)和[实现](docs/ai-agent-interaction-implementation.md#工具契约和局部观察)。

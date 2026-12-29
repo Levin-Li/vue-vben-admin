@@ -92,9 +92,8 @@ it('仅依据当前前景结构化输入契约动态提供可选目标与格式�
     { navigation: () => nav },
   );
   const schema = (i: number) =>
-    calls[i].tools.find((t: any) => t.function.name === 'structured_input')
-      ?.function;
-  expect(schema(0)).toBeUndefined();
+    calls[i].tools.find((t: any) => t.function.name === 'execute')?.function;
+  expect(JSON.stringify(schema(0))).not.toContain('坐标序列');
   const current = schema(1);
   expect(JSON.stringify(current)).toContain('@坐标序列');
   expect(JSON.stringify(current)).toContain('每项含 x 和 y 两个数值');
@@ -210,4 +209,23 @@ it('页面变更后不再暴露旧结构化工具描述，也不派发旧输入'
   } finally {
     nav.path = '/work';
   }
+});
+
+it('工具说明使用的全部示例均能通过自身契约，互斥和无效组合不能执行', async () => {
+  const { schemas, examples } = await import('../tool-protocol');
+  for (const key of Object.keys(schemas) as (keyof typeof schemas)[])
+    for (const example of examples[key])
+      expect(schemas[key].safeParse(example).success).toBe(true);
+  expect(schemas.observe.parse({ offset: '0' })).toEqual({ offset: 0 });
+  expect(schemas.observe.safeParse({ detail: '字段', since: 1 }).success).toBe(
+    false,
+  );
+  expect(
+    schemas.execute.safeParse({ target: '列', actions: [{ target: '查询' }] })
+      .success,
+  ).toBe(false);
+  expect(
+    schemas.execute.safeParse({ actions: [{ target: '列', value: 123 }] })
+      .success,
+  ).toBe(false);
 });

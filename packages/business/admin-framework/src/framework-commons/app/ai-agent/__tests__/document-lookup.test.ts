@@ -110,10 +110,10 @@ it('网页通道只发送匹配摘要和选中片段，保留观察工具', asyn
   configureAdminApplication({ modules });
   try {
     const calls: any[] = connection(
-      [['lookup', { ...empty, query: '开闸' }]],
+      [['discover', { query: '开闸' }]],
       () => {
         const output = JSON.parse(calls.at(-1).messages.at(-1).content);
-        return [['lookup', { ...empty, ref: output.items[0].ref }]];
+        return [['discover', { ref: output.items[0].ref }]];
       },
       '已阅读',
     );
@@ -130,7 +130,7 @@ it('网页通道只发送匹配摘要和选中片段，保留观察工具', asyn
       { navigation: () => nav },
     );
     expect(calls[0].tools.map((t: any) => t.function.name)).toEqual(
-      expect.arrayContaining(['lookup', 'observe', 'act']),
+      expect.arrayContaining(['discover', 'observe', 'execute']),
     );
     expect(JSON.stringify(calls[1].messages)).not.toContain('水水水');
     expect(read).toHaveBeenCalledWith('water');

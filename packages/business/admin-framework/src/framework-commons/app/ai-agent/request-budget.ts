@@ -36,7 +36,7 @@ function compactReplies(messages: WireMessage[]) {
     if (!name || typeof text !== 'string') continue;
     if (
       ![
-        'observe',
+        'observe','discover',
         'context',
         'lookup',
         'lookup_many',

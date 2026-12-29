@@ -12,7 +12,7 @@ export function compactObservations(input: AgentInputItem[]): AgentInputItem[] {
     const item = input[i];
     if (
       item?.type !== 'function_call_result' ||
-      !['act', 'observe', 'batch', 'verify', 'navigate', 'lookup', 'lookup_many', 'structured_input', 'local_operations'].includes(
+      !['execute','discover','act', 'observe', 'batch', 'verify', 'navigate', 'lookup', 'lookup_many', 'structured_input', 'local_operations'].includes(
         item.name,
       )
     )
@@ -27,7 +27,7 @@ export function compactObservations(input: AgentInputItem[]): AgentInputItem[] {
             : undefined;
       if (!raw) continue;
       const value = JSON.parse(raw);
-      if (item.name === 'lookup' || item.name === 'lookup_many') {
+      if (item.name === 'discover'||item.name === 'lookup' || item.name === 'lookup_many') {
         // 只折叠完全相同的成功结果。不同片段、续读与错误必须保留。
         if (!value?.content && !Array.isArray(value?.items)) continue;
         if (value.error || value.items?.some?.((entry: {error?: unknown}) => entry?.error)) continue;

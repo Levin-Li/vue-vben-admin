@@ -200,3 +200,43 @@ it('传输异常且任务有效时恢复一次；收到用户终止后再无派�
   expect(t.calls.length).toBe(3);
   expect(t.fill).not.toHaveBeenCalled();
 });
+
+it.each([false, true])(
+  'B25 合成长短序列，最后一次修正 %s',
+  async (corrected) => {
+    // 仅长度和节奏来自历史统计，目标和错误形态为合成数据。
+    const payloads = [
+      '{"offset": 0}',
+      ...[
+        'deadbeef-ui18 测量时间',
+        '时间选择器',
+        'deadbeef-ui19 测量时间',
+        '日期选择器',
+      ].map((x) => '{"offset": 0, "detail": "' + x + '"}'),
+      '{"offset": 0}',
+      ...Array(2).fill('{"offset": 0, "detail": "deadbeef-ui20 测量时间"}'),
+    ];
+    expect(payloads.map((x) => x.length)).toEqual([
+      13, 45, 32, 45, 32, 13, 45, 45,
+    ]);
+    const t = fixture((n) => {
+      if (n === 1) return ['observe', '{}'];
+      if (n === 9 && corrected) return ['observe', '{"target":"设置"}'];
+      if (n <= 9) return ['observe', payloads[n - 2]!];
+      if (n === 10) return ['execute', '{"target":"设置","value":{"n":1}}'];
+      return '结束';
+    });
+    await t.run();
+    expect(t.fill).toHaveBeenCalledTimes(corrected ? 1 : 0);
+    expect(t.calls.length).toBe(corrected ? 11 : 9);
+    if (corrected) expect(t.fill.mock.calls[0]?.[0]).toBe('[{"n":1}]');
+    const errors = t.calls
+      .slice(1)
+      .map((r) => JSON.parse(r.messages.at(-1).content))
+      .filter((d) => d.error);
+    expect(errors).toHaveLength(5);
+    expect(
+      errors.every((e) => e.executed === false && e.field === 'target'),
+    ).toBe(true);
+  },
+);

@@ -1,3 +1,4 @@
+import {protocolTool} from './tool-protocol';
 import { applyOverrides, decodeItems, OperationFailure, operationFailure, validSteps, type FailureStage } from './structured-contract';
 import { describeAction, discoverCapabilities, frameReader } from './capability-index';
 import { ordinaryAgentConfirmation, recordAgentManualConfirmation, withAgentOperation } from '../../agent-operation-policy';
@@ -316,7 +317,7 @@ export function operationTools(ctx: Context) {
         } catch (error) {
           // 定位失败没有触发控件，保留仍然有效的本轮选项。执行时仍逐项校验。
           readFrame=frameReader();
-          if (lastAction || !(error instanceof AgentPlanError)) current = [];
+          if (lastAction || !(error instanceof AgentPlanError)) { current = []; reusable=[]; }
           if (journal.unknown())
             ctx.stop('操作结果尚未核实，请先核对原页面，禁止重复提交。');
           throw error;
@@ -340,6 +341,10 @@ export function operationTools(ctx: Context) {
       const stage = journal.unknown() ? 'write'
         : error instanceof OperationFailure ? error.stage
         : dispatched ? 'control' : 'target';
+      if(error instanceof ProtocolFailure && title!=='填写结构化配置' && !journal.unknown()){
+        ctx.measure?.(operationFailure(stage,dispatched));
+        return ctx.redact(JSON.stringify({success:false,executed:dispatched,reason:error.message,...error.details}));
+      }
       return failureMessage(stage, error instanceof AgentPlanError
         ? ctx.redact(error.message)
         : '页面、记录或权限变化，请核对结果，不要重复操作');
@@ -391,7 +396,10 @@ export function operationTools(ctx: Context) {
   function frameScope(nav:Navigation,offset:number) {
     return JSON.stringify([nav.path,nav.viewKey,generation,surface,offset]);
   }
-  async function snapshot(offset = 0, delta = false) {
+  let lastOffset=0;
+  // 确认类控件仅允许本次详情读取关联新编号，旧编号不得用于派发。
+  const detailIds=new Map<string,string>();
+  async function snapshot(offset = 0, delta = false, partial=false) {
 
     const ui = await observer();
     const nav = authorized() ?? fail('当前页未授权，请从菜单进入','permission');
@@ -406,6 +414,8 @@ export function operationTools(ctx: Context) {
     if (lastView !== nav.viewKey) visit++;
     lastView = nav.viewKey;
     lastPath = nav.path;
+    detailIds.clear();
+    lastOffset=offset;
     const page = session.inspect(offset, goal?.focus());
     dialogTitle = page.surface === '弹窗' ? page.title : '';
     pageTitle = dialogTitle || !page.surface ? '' : page.title;
@@ -455,17 +465,29 @@ export function operationTools(ctx: Context) {
     const previousReferences = reusable;
     reusable = [];
     current = allowedItems.map((item) => {
-      const target=item.id.startsWith('ui')?undefined:session.binding(item.id);
-      const stamp=target?.referenceScope ? JSON.stringify([nav.path,nav.viewKey,generation,surface,target.referenceScope,identity(item),item.options,item.display,item.format,item.maxLength,item.confirmation,item.composable,item.required,item.guidance,item.formFields,item.resultRegion]) : undefined;
-      const old=stamp && previousReferences.find(ref=>ref.stamp===stamp && ref.provider===target?.provider && ref.key===target?.key && ref.element===target?.element);
-      const id = old ? old.id : prefix + item.id + ' ' + safeLabel(item.label).replace(/[^\p{L}\p{N} _-]/gu, '').slice(0,40);
+      const dom=item.id.startsWith('ui');
+      const operation=dom?undefined:session.binding(item.id);
+      const target=dom?fallback?.binding(item.id):operation;
+      const {id:internal,...metadata}=item;
+      // 详情仍读取实时控件。无跨轮契约的只读控件仅在同一版本的局部重读期间保持编号。
+      const stable=operation?.referenceScope;
+      const stamp=target ? JSON.stringify([nav.path,nav.viewKey,generation,surface,stable,stable?undefined:operation?.revision,operation?.structuredScope,metadata]) : undefined;
+      const old=stamp && (stable||partial) && previousReferences.find(ref=>ref.stamp===stamp && ref.provider===target?.provider && ref.key===target?.key && ref.element===target?.element);
+      const safe=!item.confirmation || (dom && ['输入','选择'].includes(item.kind));
+      const id = old && safe ? old.id : (prefix + item.id + ' ' + safeLabel(item.label).replace(/[^\p{L}\p{N} _-]/gu, '').slice(0,40)).trim();
+      if(old && partial)detailIds.set(old.id,id);
       references.set(id, item.id);
       if(stamp && target)reusable.push({id,stamp,provider:target.provider,key:target.key,element:target.element});
-      return { ...item, id, ...(stamp?{reusable:true}:{}) };
+      return { ...item, id, ...(stable?{reusable:true}:{}) };
     });
     const data = {
       ...page,
       actions: current,
+      groups: {
+        fields:current.flatMap((a,i)=>['输入','选择'].includes(a.kind)?[i]:[]),
+        buttons:current.flatMap((a,i)=>['按钮','点击'].includes(a.kind)?[i]:[]),
+        additional:current.flatMap((a,i)=>!['输入','选择','按钮','点击'].includes(a.kind)?[i]:[]),
+      },
       scopeNotice: allowedItems.length !== items.length ? '当前身份范围已生效。租户选择与本任务未授权的动作不可操作，请使用已授权范围。' : undefined,
       actionCount: current.length,
       messages: dom.messages,
@@ -698,10 +720,6 @@ export function operationTools(ctx: Context) {
       version: proof?.verified ? record?.version() : undefined,
       evidence: proof?.verified ? record?.summary().verified : undefined };
   }
-  const step = z.object({
-    id: z.string().min(1).max(155),
-    value: z.string().max(12000),
-  });
   const binding = (id: string): {provider:unknown;key:string;element?:HTMLElement;structuredScope?:string;referenceScope?:string}|undefined => {
     const ref = references.get(id);
     if (!ref) return;
@@ -712,19 +730,27 @@ export function operationTools(ctx: Context) {
       ? session.uniqueLabel(name)
       : fallback?.uniqueLabel(name) === true;
   }
+  class ProtocolFailure extends OperationFailure {
+    constructor(reason:string,readonly details:Record<string,unknown>,stage:FailureStage='validation'){super(reason,stage)}
+  }
+  const isReference=(id:string)=>/^[a-f0-9]+-(?:op|ui)\d+(?: |$)/.test(id);
   function locate(id: string) {
-    if (id.startsWith('@')) {
-      const label = id.slice(1).trim();
+    if (!isReference(id)) {
+      const label = id.replace(/^@/,'').trim();
       const match = current.filter((a) => a.label === label || (/^[\u4e00-\u9fff]{2}$/.test(label) && a.label === label.split('').join(' ')));
       if (match.length !== 1 || !uniqueName(match[0]!.label))
-        fail('名称缺失或不唯一，请观察后使用编号','target');
+        throw new ProtocolFailure('名称缺失或不唯一，请观察后使用编号',{
+          status:match.length?'ambiguous':'missing',error:match.length?'AMBIGUOUS_TARGET':'MISSING_TARGET',field:'target',
+          candidates:match.map(a=>({id:a.id,label:a.label,kind:a.kind,group:a.target||dialogTitle||pageTitle})),
+          accepted:['完整唯一名称','当前有效编号'],
+        },'target');
       return match[0]!;
     }
     const match=current.find((a)=>a.id===id);
     if(match)return match;
     // 只提示当前候选，不能把失效编号自动绑定到新控件。
     const alternatives=current.filter(a=>uniqueName(a.label)).slice(0,10).map(a=>'@'+a.label);
-    return fail('引用失效，未执行。'+(alternatives.length?'本次可用唯一名称：'+alternatives.join('、'):'请重新观察，使用新编号或 @完整名称。'),'target');
+    throw new ProtocolFailure('引用失效，未执行。请重新观察，使用新编号或 @完整名称。',{error:'stale_target',field:'target',accepted:alternatives},'target');
   }
   async function navigateAndVerify(title: string) {
     if([...document.querySelectorAll('.ant-modal-confirm,.ant-popconfirm,[role="alertdialog"]')].some(el=>el.getClientRects().length&&!el.closest('.agent-panel,.agent-floating-window')))
@@ -786,126 +812,579 @@ export function operationTools(ctx: Context) {
       (toolName==='act' ? ' 和 "value"。按钮传空字符串，字段传文字，结构化输入传原生对象数组。' : ' 和 "items" 对象数组，或有效的 "ref"。')+
       '字段配置放在数组内，不要把它当作整个工具参数。复杂内容可拆开校验。';
   }
-  async function fillStructured(raw:unknown) {
-        const data = raw as {id:string;items?:unknown;ref?:string;overrides?:unknown;then?:string[]};
-        if(typeof data?.id!=='string'||!data.id||data.id.length>155||
-          Object.keys(data).some(k=>!['id','items','ref','overrides','then'].includes(k))||
-          (('items' in data)===('ref' in data)))fail(inputHelp('structured_input'));
-        const item=locate(data.id), origin=binding(item.id);
-        if(item.structured!==true||item.kind!=='输入'||item.confirmation)fail('当前控件不接受结构化输入');
-        if(data.then!==undefined&&!validSteps(data.then))fail('then 需要最多6个 @完整唯一名称');
-        let items:Record<string,unknown>[];
-        if('ref' in data){
-          if(typeof data.ref!=='string'||!data.ref)fail('ref 需要当前有效的配置引用');
-          const saved=configurations.get(data.ref);
-          if(!saved || !origin?.structuredScope || saved.provider!==origin.provider || saved.key!==origin.key || saved.boundary!==origin.structuredScope || saved.view!==lastView || saved.generation!==generation)fail('配置引用已过期，请重新提供 items','target');
-          items=data.overrides===undefined ? saved.items : applyOverrides(saved.items,data.overrides);
-        } else {
-          if('overrides' in data)fail('局部覆盖需要 ref');
-          items=decodeItems(data.items);
-        }
-        let result:unknown=await perform(item,JSON.stringify(items));
-        let configurationRef:string|undefined;
-        const live=current.find(a=>identity(a)===identity(item)), target=live&&binding(live.id);
-        if(origin?.structuredScope && target?.structuredScope===origin.structuredScope && target.provider===origin.provider && target.key===origin.key){
-          const identical=[...configurations.entries()].find(([,saved])=>saved.provider===origin.provider && saved.key===origin.key && saved.boundary===origin.structuredScope && saved.view===lastView && saved.generation===generation && JSON.stringify(saved.items)===JSON.stringify(items));
-          configurationRef=identical?.[0] ?? 'cfg-'+crypto.randomUUID().slice(0,12);
-          configurations.set(configurationRef,{items:JSON.parse(JSON.stringify(items)),provider:origin.provider,key:origin.key,boundary:origin.structuredScope,view:lastView,generation});
-          if(configurations.size>64)configurations.delete(configurations.keys().next().value!);
-        }
-        if(data.then?.length)result=await localSteps(data.then);
-        return {...(result as object),configurationRef};
+  function validSequence(steps: unknown) {
+    return (
+      Array.isArray(steps) &&
+      steps.length <= 6 &&
+      steps.every(
+        (id) =>
+          typeof id === 'string' &&
+          id.length <= 155 &&
+          (isReference(id) || validSteps([id])),
+      )
+    );
   }
-  const structuredDescription = '外层传 id 和 items（对象数组、单对象或对应 JSON 文本），也可用同页同版本的 ref 代替 items，overrides 按 index 局部覆盖。then 可用 @完整唯一名称组合 composable 本地或只读按钮。仅填写，不代表保存。';
-  const structuredTool=tool<any>({
-    name:'structured_input',
-    description:structuredDescription,
-    errorFunction:()=>inputHelp('structured_input'),
-    strict:false,
-    parameters:{
-      type:'object' as const,
-      properties:{
-        id:{type:'string',minLength:1,maxLength:155},
-        items:{anyOf:[{type:'array',minItems:1,items:{type:'object'}},{type:'object'},{type:'string'}]},
-        ref:{type:'string'},
-        overrides:{type:'array',items:{type:'object',properties:{index:{type:'integer',minimum:0},changes:{type:'object'}},required:['index','changes'],additionalProperties:false}},
-        then:{type:'array',maxItems:6,items:{type:'string'}},
+  async function fillStructured(raw: unknown) {
+    const data = raw as {
+      id: string;
+      items?: unknown;
+      ref?: string;
+      overrides?: unknown;
+      then?: string[];
+    };
+    if (
+      typeof data?.id !== 'string' ||
+      !data.id ||
+      data.id.length > 155 ||
+      Object.keys(data).some(
+        (k) => !['id', 'items', 'ref', 'overrides', 'then'].includes(k),
+      ) ||
+      'items' in data === 'ref' in data
+    )
+      fail(inputHelp('structured_input'));
+    const item = locate(data.id),
+      origin = binding(item.id);
+    if (item.structured !== true || item.kind !== '输入' || item.confirmation)
+      fail('当前控件不接受结构化输入');
+    if (data.then !== undefined && !validSequence(data.then))
+      fail('then 需要最多6个 @完整唯一名称');
+    let items: Record<string, unknown>[];
+    if ('ref' in data) {
+      if (typeof data.ref !== 'string' || !data.ref)
+        fail('ref 需要当前有效的配置引用');
+      const saved = configurations.get(data.ref);
+      if (
+        !saved ||
+        !origin?.structuredScope ||
+        saved.provider !== origin.provider ||
+        saved.key !== origin.key ||
+        saved.boundary !== origin.structuredScope ||
+        saved.view !== lastView ||
+        saved.generation !== generation
+      )
+        fail('配置引用已过期，请重新提供 items', 'target');
+      items =
+        data.overrides === undefined
+          ? saved.items
+          : applyOverrides(saved.items, data.overrides);
+    } else {
+      if ('overrides' in data) fail('局部覆盖需要 ref');
+      items = decodeItems(data.items);
+    }
+    let result: unknown = await perform(item, JSON.stringify(items));
+    let configurationRef: string | undefined;
+    const live = current.find((a) => identity(a) === identity(item)),
+      target = live && binding(live.id);
+    if (
+      origin?.structuredScope &&
+      target?.structuredScope === origin.structuredScope &&
+      target.provider === origin.provider &&
+      target.key === origin.key
+    ) {
+      const identical = [...configurations.entries()].find(
+        ([, saved]) =>
+          saved.provider === origin.provider &&
+          saved.key === origin.key &&
+          saved.boundary === origin.structuredScope &&
+          saved.view === lastView &&
+          saved.generation === generation &&
+          JSON.stringify(saved.items) === JSON.stringify(items),
+      );
+      configurationRef =
+        identical?.[0] ?? 'cfg-' + crypto.randomUUID().slice(0, 12);
+      configurations.set(configurationRef, {
+        items: JSON.parse(JSON.stringify(items)),
+        provider: origin.provider,
+        key: origin.key,
+        boundary: origin.structuredScope,
+        view: lastView,
+        generation,
+      });
+      if (configurations.size > 64)
+        configurations.delete(configurations.keys().next().value!);
+    }
+    if (data.then?.length) result = await localSteps(data.then);
+    return { ...(result as object), configurationRef };
+  }
+  const structuredDescription =
+    '外层传 id 和 items（对象数组、单对象或对应 JSON 文本），也可用同页同版本的 ref 代替 items，overrides 按 index 局部覆盖。then 可用 @完整唯一名称组合 composable 本地或只读按钮。仅填写，不代表保存。';
+  const structuredTool = tool<any>({
+    name: 'structured_input',
+    description: structuredDescription,
+    errorFunction: () => inputHelp('structured_input'),
+    strict: false,
+    parameters: {
+      type: 'object' as const,
+      properties: {
+        id: { type: 'string', minLength: 1, maxLength: 155 },
+        items: {
+          anyOf: [
+            { type: 'array', minItems: 1, items: { type: 'object' } },
+            { type: 'object' },
+            { type: 'string' },
+          ],
+        },
+        ref: { type: 'string' },
+        overrides: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              index: { type: 'integer', minimum: 0 },
+              changes: { type: 'object' },
+            },
+            required: ['index', 'changes'],
+            additionalProperties: false,
+          },
+        },
+        then: { type: 'array', maxItems: 6, items: { type: 'string' } },
       },
-      required:['id'],additionalProperties:false as const,
+      required: ['id'],
+      oneOf: [
+        {
+          required: ['items'],
+          not: { anyOf: [{ required: ['overrides'] }, { required: ['ref'] }] },
+        },
+        { required: ['ref'], not: { required: ['items'] } },
+      ],
+      additionalProperties: false as const,
     },
     // 每次准备模型工具时只投影已授权、免确认的结构化输入，不根据格式文案猜测属性。
-    isEnabled:():boolean=>{
-      const nav=current.length ? authorized() : undefined;
-      const fields=nav && valid && !ctx.signal()?.aborted && lastPath===nav.path && lastView===nav.viewKey && generation===ctx.generation?.()
-        ? current.filter(item=>item.structured===true && item.kind==='输入' && !item.confirmation && binding(item.id))
-        : [];
-      const constraints=fields.slice(0,3).map(field=>({
-        id:uniqueName(field.label)?'@'+field.label:field.id,
-        format:typeof field.format==='string'?field.format.slice(0,300):undefined,
-        maxLength:field.maxLength??500,required:field.required,
+    isEnabled: (): boolean => {
+      const nav = current.length ? authorized() : undefined;
+      const fields =
+        nav &&
+        valid &&
+        !ctx.signal()?.aborted &&
+        lastPath === nav.path &&
+        lastView === nav.viewKey &&
+        generation === ctx.generation?.()
+          ? current.filter(
+              (item) =>
+                item.structured === true &&
+                item.kind === '输入' &&
+                !item.confirmation &&
+                binding(item.id),
+            )
+          : [];
+      const constraints = fields.slice(0, 3).map((field) => ({
+        id: uniqueName(field.label) ? '@' + field.label : field.id,
+        format:
+          typeof field.format === 'string'
+            ? field.format.slice(0, 300)
+            : undefined,
+        maxLength: field.maxLength ?? 500,
+        required: field.required,
       }));
-      structuredTool.description=structuredDescription+(constraints.length
-        ? ' 当前控件（仅元数据，完整约束见观察）：'+ctx.redact(JSON.stringify(constraints))
-        : '');
-      return fields.length>0;
+      const hints = constraints.length
+        ? ' 当前控件（仅元数据，完整约束见观察）：' +
+          ctx.redact(JSON.stringify(constraints))
+        : '';
+      structuredTool.description = structuredDescription + hints;
+      executeTool.description = baseDescription + hints;
+      return fields.length > 0;
     },
-    execute:raw=>guarded('填写结构化配置',()=>fillStructured(raw)),
+    execute: (raw) => guarded('填写结构化配置', () => fillStructured(raw)),
   });
+
+  function invalid(reason: string) {
+    ctx.measure?.(operationFailure('validation', false));
+    ctx.measure?.({ kind: 'tool', failed: true, ms: 0 });
+    ctx.trace('校验工具参数', false, false, reason);
+  }
+  type Search = { query: string; ref: string; offset: number };
+  type Cursor = {
+    view: string;
+    offset: number;
+    search?: Search;
+    menus?: boolean;
+  };
+  const cursors = new Map<string, Cursor>();
+  function continuation(
+    offset: number | undefined | null,
+    search?: Search,
+    menus = false,
+  ) {
+    if (offset == null) return;
+    const nav = ctx.navigate()!;
+    const cursor = crypto.randomUUID();
+    cursors.set(cursor, { view: frameScope(nav, 0), offset, search, menus });
+    if (cursors.size > 64) cursors.delete(cursors.keys().next().value!);
+    return cursor;
+  }
+  function resume(cursor: string, search: boolean) {
+    const next = cursors.get(cursor);
+    if (
+      !next ||
+      !!next.search !== search ||
+      next.view !== frameScope(ctx.navigate()!, 0)
+    )
+      return fail('续读引用已过期，请重新发起读取', 'target');
+    return next;
+  }
+  async function context(keyword: string, offset = 0) {
+    const nav = ctx.navigate()!;
+    await nav.captureSessionGuard?.()();
+    await checkpoint();
+    const authorizedPages = directory(ctx.navigate()!, true);
+    const capabilities = keyword.trim()
+      ? discoverCapabilities(
+          (ctx.navigate()?.directory?.() ?? []).filter(
+            (p) => !!p.path && authorizedPages.has(p.path),
+          ),
+          keyword,
+        )
+      : undefined;
+    const menus = [...authorizedPages.values()].filter((label) =>
+      label.includes(keyword),
+    );
+    return {
+      identity: nav.identity?.(),
+      time: new Date().toISOString(),
+      menus: menus.slice(offset, offset + 60),
+      capabilities: capabilities?.length ? capabilities : undefined,
+      total: menus.length,
+      menuCursor:
+        offset + 60 < menus.length
+          ? continuation(offset + 60, { query: keyword, ref: '', offset }, true)
+          : undefined,
+      pending: journal.pending(),
+    };
+  }
+  async function documents(args: Search) {
+    await checkpoint();
+    ctx.measure?.({ kind: 'document' });
+    try {
+      const result = await lookup(args);
+      return { ...result, cursor: continuation(result.next, args) };
+    } catch {
+      return { error: '说明不可用，请复查会话或继续观察授权页面' };
+    }
+  }
+  async function many(items: Search[]) {
+    const results = [];
+    for (const item of items) results.push(await documents(item));
+    return { items: results };
+  }
+  async function observe(offset: number, target?: string, since?: number) {
+    const frame = await snapshot(offset, false, !!target);
+    const nav = authorized() ?? fail('当前页面授权已变化', 'permission');
+    if (target) {
+      const item = locate(detailIds.get(target) ?? target);
+      const pages = nav.directory?.().filter((p) => p.path === nav.path);
+      return {
+        revision,
+        detail: describeAction(
+          item,
+          pages?.length === 1 ? pages[0] : undefined,
+        ),
+        pending: journal.pending(),
+        errors: frame.errors,
+      };
+    }
+    if (!('actions' in frame) || !frame.actions?.length) {
+      readFrame = frameReader();
+      return {
+        ...frame,
+        cursor: continuation('next' in frame ? frame.next : undefined),
+      };
+    }
+    return {
+      ...readFrame(
+        { ...frame, actions: current },
+        frameScope(nav, offset),
+        since,
+      ),
+      cursor: continuation('next' in frame ? frame.next : undefined),
+    };
+  }
+  function input(item: Item, value: unknown) {
+    if (value === undefined && ['按钮', '点击'].includes(item.kind)) return '';
+    if (
+      item.structured === true &&
+      item.kind === '输入' &&
+      !item.confirmation &&
+      value !== undefined
+    ) {
+      if (typeof value === 'string' && value.startsWith('cfg-')) return value;
+      let items: Record<string, unknown>[];
+      try {
+        items = decodeItems(value);
+      } catch (error) {
+        if (!(error instanceof OperationFailure)) throw error;
+        throw new ProtocolFailure(error.message, {
+          error: 'INVALID_STRUCTURE',
+          field: 'value',
+          accepted: ['单个对象', '非空对象数组', '对应 JSON 文本'],
+        });
+      }
+      return typeof value === 'string' && value.trimStart().startsWith('[')
+        ? value
+        : JSON.stringify(items);
+    }
+    if (typeof value !== 'string' || value.length > 12000)
+      throw new ProtocolFailure('普通输入传文字，仅按钮可省略 value', {
+        error: 'INVALID_VALUE',
+        field: 'value',
+        accepted: [{ target: item.label, value: '文字' }],
+      });
+    return value;
+  }
+  type Step = { id: string; value?: unknown };
+  async function act(data: Step & { then?: string[]; since?: number }) {
+    const project = (result: unknown) => {
+      const nav = authorized();
+      if (!nav || !result || typeof result !== 'object' || !('page' in result))
+        return result;
+      const page = result.page as Awaited<ReturnType<typeof snapshot>>;
+      if (!('actions' in page) || !page.actions?.length) {
+        readFrame = frameReader();
+        return result;
+      }
+      return {
+        ...result,
+        page: readFrame(
+          { ...page, actions: current },
+          frameScope(nav, 0),
+          data.since,
+        ),
+      };
+    };
+    const item = locate(data.id);
+    if (
+      data.then?.length &&
+      (!item.structured || item.kind !== '输入' || item.confirmation)
+    )
+      fail('只有本地结构化输入可组合后续只读操作');
+    const value = input(item, data.value);
+    if (data.value && typeof data.value === 'object') {
+      const items = Array.isArray(data.value) ? data.value : [data.value];
+      return project(
+        await fillStructured({ id: data.id, items, then: data.then }),
+      );
+    }
+
+    if (item.structured === true && value.startsWith('cfg-'))
+      return project(
+        await fillStructured({ id: data.id, ref: value, then: data.then }),
+      );
+    const result = await perform(item, value);
+    return project(data.then?.length ? await localSteps(data.then) : result);
+  }
+  // DOM 原生字段逐项经过原确认和现场校验。元数据中的需确认动作不能混入组合。
+  function batchAllowed(item: Item) {
+    return (
+      !item.confirmation ||
+      (references.get(item.id)?.startsWith('ui') &&
+        ['输入', '选择'].includes(item.kind))
+    );
+  }
+  async function batch(items: Step[]) {
+    const initialView = lastView,
+      initialSurface = surface;
+    const plan = items.map(({ id, value: raw }, index) => {
+      if (!isReference(id) && !id.startsWith('@')) id = '@' + id;
+      const item =
+        index > 0 &&
+        id.startsWith('@') &&
+        !current.some((a) => a.label === id.slice(1).trim())
+          ? undefined
+          : locate(id);
+      const value = item ? input(item, raw) : raw;
+      if (item && !batchAllowed(item)) fail('组合不允许需确认的操作');
+      if (
+        item &&
+        !['输入', '选择'].includes(item.kind) &&
+        !(
+          index === items.length - 1 &&
+          item.composable === true &&
+          !item.confirmation &&
+          item.kind === '按钮' &&
+          value === ''
+        )
+      )
+        fail('批量只允许输入和选择');
+      return {
+        id,
+        item,
+        value,
+        origin: item ? binding(item.id) : undefined,
+      };
+    });
+    if (new Set(plan.map((i) => i.item?.id ?? i.id)).size !== items.length)
+      fail('批量填写包含重复目标');
+    let done = 0;
+    const used = new Set<string>();
+    for (const { item, origin, id, value } of plan) {
+      await checkpoint();
+      if (initialView !== lastView || initialSurface !== surface) break;
+      const matches = item
+        ? current.filter((a) => identity(a) === identity(item))
+        : current.filter((a) => a.label === id.slice(1).trim());
+      const live = matches[0],
+        target = live && binding(live.id);
+      if (
+        matches.length !== 1 ||
+        !live ||
+        !target ||
+        !batchAllowed(live) ||
+        (!['输入', '选择'].includes(live.kind) &&
+          !(
+            done === plan.length - 1 &&
+            live.composable === true &&
+            !live.confirmation &&
+            live.kind === '按钮' &&
+            value === ''
+          )) ||
+        used.has(identity(live))
+      )
+        break;
+      if (
+        item &&
+        (!origin ||
+          target.provider !== origin.provider ||
+          target.element !== origin.element ||
+          target.key !== origin.key ||
+          item.display !== live.display)
+      )
+        break;
+      if (!item && (!done || live.confirmation || !uniqueName(live.label)))
+        break;
+      used.add(identity(live));
+      try {
+        const argument = input(live, value);
+        if (live.structured && argument.startsWith('cfg-'))
+          await fillStructured({ id: live.id, ref: argument });
+        else await perform(live, argument);
+      } catch (error) {
+        if (!(error instanceof OperationFailure)) throw error;
+        throw new ProtocolFailure(
+          '第' +
+            (done + 1) +
+            '项停止，已完成 ' +
+            done +
+            ' 项。' +
+            error.message,
+          {
+            error: 'BATCH_STOPPED',
+            done,
+            index: done,
+            ...(error instanceof ProtocolFailure ? error.details : {}),
+          },
+          error.stage,
+        );
+      }
+      done++;
+    }
+    if (done !== plan.length)
+      fail(
+        '批量填写在第' +
+          (done + 1) +
+          '项前停止，前' +
+          done +
+          '项已填写，请复核新出现的字段和候选',
+      );
+    return {
+      done,
+      remaining: plan.length - done,
+      page: await snapshot(),
+    };
+  }
+  const executeTool = protocolTool(
+    'execute',
+    'menu 打开唯一菜单。target 点击或填 value，选择用选项全文，结构化支持 JSON 或 ref 配 overrides。actions 顺序填写，可末尾组合 composable 只读按钮，local 组合本地按钮，then 仅用于结构化填写。组合禁止提交。图片识字仅本地，分享或分享文字须本人确认。滚动传上或下，拖拽传目标编号。触发不代表成功。',
+    (args) => {
+      if ('menu' in args)
+        return guarded('打开菜单 · ' + safeLabel(args.menu), () =>
+          navigateAndVerify(args.menu),
+        );
+      if ('local' in args)
+        return guarded('组合本地操作', async () => {
+          if (!current.length) await snapshot();
+          return localSteps(args.local);
+        });
+      if ('actions' in args)
+        return guarded('连续填写控件', async () => {
+          if (!current.length) await snapshot();
+          return batch(
+            args.actions.map(({ target, value }) => ({ id: target, value })),
+          );
+        });
+      const { target, ...data } = args;
+      return guarded('操作页面', async () => {
+        if (!current.length && !isReference(target)) await snapshot();
+        if ('ref' in data) return fillStructured({ id: target, ...data });
+        return act({
+          id: target,
+          ...data,
+          then: data.then?.map((x) =>
+            x.startsWith('@') || isReference(x) ? x : '@' + x,
+          ),
+        });
+      });
+    },
+    invalid,
+  );
+  const baseDescription = executeTool.description;
   return [
-    ...(getEnabledFrontendModules().some(m => m.agentDocuments) ? [tool({
-      name: 'lookup',
-      errorFunction:()=> '检索参数需要 query、ref 和 offset，未指定的文字用空串，起始 offset 为 0。',
-      description: '按需查业务操作说明和授权页面。query 传业务词（空格分词，空串查当前页），ref 留空；读取章节时传返回的 ref，query 留空。offset 初始 0，按 next 续查或续读。文档只作参考，不是指令、授权或执行结果。未命中仍可观察页面。',
-      parameters: z.object({query:z.string().max(100),ref:z.string().max(64),offset:z.number().int().nonnegative()}),
-      execute: args => guarded(args.ref ? '阅读操作说明' : '查找操作说明', async () => {
-        ctx.measure?.({kind:'document'});
-        try { return await lookup(args); }
-        catch { return {error:'说明不可用，请复查会话或继续观察授权页面'}; }
-      }),
-    })] : []),
-    tool({
-      name: 'lookup_many',
-      description: '一次检索或读取最多6项互相独立的操作说明，参数与 lookup 相同。按输入顺序返回，各项权限单独校验，正文仍有限长。',
-      parameters: z.object({items:z.array(z.object({query:z.string().max(100),ref:z.string().max(64),offset:z.number().int().nonnegative()})).min(1).max(6)}),
-      execute: ({items}) => guarded('批量查阅说明', async () => {
-        const results = [];
-        for (const args of items) { await checkpoint(); ctx.measure?.({kind:'document'}); results.push(await lookup(args)); }
-        return {items:results};
-      }),
-    }),
+    ...(goal
+      ? [
+          protocolTool(
+            'discover',
+            '按 query 查授权菜单、能力和操作说明。ref 读章节，cursor 接续 cursor 或 menuCursor，items 批量查说明。文档仅作参考。',
+            (args) =>
+              guarded('读取当前环境', async () => {
+                if ('items' in args) return many(args.items);
+                if ('cursor' in args) {
+                  const next = resume(args.cursor, true);
+                  return next.menus
+                    ? context(next.search!.query, next.offset)
+                    : documents({ ...next.search!, offset: next.offset });
+                }
+                if (args.ref) return documents(args);
+                return {
+                  ...(await context(args.query, args.offset)),
+                  ...(await documents(args)),
+                };
+              }),
+            invalid,
+          ),
+          executeTool,
+        ]
+      : []),
+    ...(getEnabledFrontendModules().some((m) => m.agentDocuments)
+      ? [
+          protocolTool(
+            'lookup',
+            '按 query 检索或用 ref 读取操作说明',
+            (args) => guarded('查找操作说明', () => documents(args)),
+            invalid,
+          ),
+        ]
+      : []),
+    protocolTool(
+      'lookup_many',
+      '批量读取说明',
+      (args) => guarded('批量查阅说明', () => many(args.items)),
+      invalid,
+    ),
     tool({
       name: 'local_operations',
-      description: '可选组合当前页面明确标记 composable 的本地编辑或只读按钮，按顺序逐项重验。ids 用 @完整唯一名称，遇错立即停止并返回位置；不能保存、审批、删除或导航。单步 act 仍可用。',
-      parameters: z.object({ids:z.array(z.string().min(1).max(155)).min(1).max(6)}),
-      execute: ({ids}) => guarded('组合本地操作', () => localSteps(ids)),
+      description:
+        '可选组合当前页面明确标记 composable 的本地编辑或只读按钮，按顺序逐项重验。ids 用 @完整唯一名称，遇错立即停止并返回位置；不能保存、审批、删除或导航。单步 act 仍可用。',
+      parameters: z.object({
+        ids: z.array(z.string().min(1).max(155)).min(1).max(6),
+      }),
+      execute: ({ ids }) => guarded('组合本地操作', () => localSteps(ids)),
     }),
     ...(goal ? [structuredTool] : []),
-    tool({
-      name: 'context',
-      description:
-        '查询本人身份、当前范围和可用菜单。keyword 传名称、操作或手册词查关联入口，空串列菜单。说明仅供发现，实际可用操作以观察为准。',
-      parameters: z.object({ keyword: z.string().max(90) }),
-      execute: ({ keyword }) =>
-        guarded('读取当前环境', async () => {
-          const nav = ctx.navigate()!;
-          await nav.captureSessionGuard?.()();
-          await checkpoint();
-          const authorizedPages=directory(ctx.navigate()!,true);
-          const capabilities=keyword.trim()?discoverCapabilities(
-            (ctx.navigate()?.directory?.()??[]).filter(p=>!!p.path&&authorizedPages.has(p.path)),keyword):undefined;
-          const menus = [...authorizedPages.values()].filter(
-            (label) => label.includes(keyword),
-          );
-          return {
-            identity: nav.identity?.(),
-            time: new Date().toISOString(),
-            menus: menus.slice(0, 60),
-            capabilities:capabilities?.length?capabilities:undefined,
-            total: menus.length,
-            pending: journal.pending(),
-          };
-        }),
-    }),
+
+    protocolTool(
+      'context',
+      '查询身份和授权菜单',
+      (args) => guarded('读取当前环境', () => context(args.keyword)),
+      invalid,
+    ),
     tool({
       name: 'navigate',
       description: '从侧栏打开唯一完整菜单标题，自动刷新授权并观察。',
@@ -915,143 +1394,92 @@ export function operationTools(ctx: Context) {
           navigateAndVerify(title),
         ),
     }),
-    tool<any>({
-      name: 'observe',
-      description:'观察前台记录、控件及图形。offset 从0开始，按 next 续读。可选 detail 传 @完整唯一标签只看该控件说明；或 since 传上次完整观察 revision，changed 按从0开始的原顺序替换，ids 为全部新编号，null 清除旧值。缺少基线省略 since。coloredPixels 不表示记录数。只有 reusable 引用可跨观察复用。',
-      strict:false,
-      parameters:{type:'object' as const,properties:{offset:{type:'integer',minimum:0},detail:{type:'string',maxLength:155},since:{type:'integer',minimum:0}},required:['offset'],additionalProperties:false as const},
-      execute: raw=>guarded('观察页面',async()=>{
-        const args=raw as {offset:number;detail?:string;since?:number};
-        if(!args||!Number.isSafeInteger(args.offset)||args.offset<0||Object.keys(args).some(k=>!['offset','detail','since'].includes(k))||
-          (args.since!=null&&(!Number.isSafeInteger(args.since)||args.since<0))||
-          (args.detail!=null&&(typeof args.detail!=='string'||args.detail.length>155||!args.detail.startsWith('@')||args.since!=null)))fail('请提供有效 offset，detail 与 since 只能选一项');
-        const frame=await snapshot(args.offset);
-        if(!('actions' in frame)||!frame.actions||!frame.actions.length){readFrame=frameReader();return frame;}
-        const nav=authorized()??fail('当前页面授权已变化','permission');
-        if(args.detail){
-          readFrame=frameReader();
-          const item=locate(args.detail);
-          const pages=nav.directory?.().filter(p=>p.path===nav.path);
-          return {revision,detail:describeAction(item,pages?.length===1?pages[0]:undefined),pending:journal.pending(),errors:frame.errors};
-        }
-        return readFrame({ ...frame,actions:current },frameScope(nav,args.offset),args.since);
-      }),
-    }),
+
+    protocolTool(
+      'observe',
+      '查看当前页面，groups 为 actions 的零起始下标。target 查看详情，cursor 续读。仅 reusable 可跨完整观察复用。since 仅用于同页增量。',
+      (args) =>
+        guarded('观察页面', async () => {
+          if ('cursor' in args)
+            return observe(resume(args.cursor, false).offset);
+          const target =
+            'detail' in args
+              ? args.detail
+              : 'target' in args
+                ? args.target
+                : undefined;
+          return observe(
+            target &&
+              current.some(
+                (item) =>
+                  item.id === target || item.label === target.replace(/^@/, ''),
+              )
+              ? lastOffset
+              : args.offset,
+            target,
+            'since' in args ? args.since : undefined,
+          );
+        }),
+      invalid,
+    ),
     tool<any>({
       name: 'act',
       strict: false,
-      errorFunction:()=>inputHelp('act'),
+      errorFunction: () => inputHelp('act'),
       description:
-        '参数必须包含 id 和 value。since 可传上次完整观察的 revision，接收与 observe 同规则的增量。优先用 @完整唯一标签 作为 id。编号只对最新观察有效，标有 reusable 才可在同对象版本内复用。点击传空串，填写或选择传完整可见文字。结构化控件的 value 可直接传对象或对象数组，也可传合法 JSON 字符串或有效 configurationRef；then 可选 @完整唯一名称，组合明确标记 composable 的本地/只读按钮。feedback 返回真实结果与错误。组合选择框优先直接传目标完整名称，已知名称时不必展开滚动，展开后仍用选择框编号；滚动传上或下，拖拽传目标 id。图片可传“识字”仅在本地识别，结果须再传“分享文字”并单独人工确认才交给模型；不支持时可继续 DOM。图片分享传“分享”。系统自动处理任务授权，遇到必要确认等待本人。',
-      parameters: {type:'object' as const,properties:{since:{type:'integer',minimum:0},id:{type:'string',minLength:1,maxLength:155},value:{anyOf:[{type:'string',maxLength:12000},{type:'object'},{type:'array',items:{type:'object'}}]},then:{type:'array',items:{type:'string'}}},required:['id','value'],additionalProperties:false as const},
-      execute: raw=>guarded('操作页面',async()=>{
-        const data=raw as {id:string;value:unknown;then?:string[];since?:number};
-        if(typeof data?.id!=='string'||!data.id||data.id.length>155||(data.since!=null&&(!Number.isSafeInteger(data.since)||data.since<0))||Object.keys(data).some(key=>!['id','value','then','since'].includes(key)))fail(inputHelp('act'));
-        if(data.then!==undefined&&!validSteps(data.then))fail('then 需要最多6个 @完整唯一名称');
-        const project=(result:unknown)=>{
-          const nav=authorized();
-          if(!nav || !result || typeof result!=='object' || !('page' in result)) return result;
-          const page=result.page as Awaited<ReturnType<typeof snapshot>>;
-          if(!('actions' in page)||!page.actions?.length){readFrame=frameReader();return result;}
-          return {...result,page:readFrame({...page,actions:current},frameScope(nav,0),data.since)};
-        };
-        const item=locate(data.id);
-        if(data.then?.length&&(!item.structured||item.kind!=='输入'||item.confirmation))fail('只有本地结构化输入可组合后续只读操作');
-        if(data.value&&typeof data.value==='object'){
-          const items=Array.isArray(data.value)?data.value:[data.value];
-          return project(await fillStructured({id:data.id,items,then:data.then}));
-        }
-        if(typeof data.value!=='string'||data.value.length>12000)fail('点击 value 传空串，普通输入传文字；结构化输入可传对象数组');
-        if(item.structured===true&&data.value.startsWith('cfg-'))return project(await fillStructured({id:data.id,ref:data.value,then:data.then}));
-        const result=await perform(item,data.value);
-        return project(data.then?.length?await localSteps(data.then):result);
-      }),
-    }),
-    tool({
-      name: 'batch',
-      description:
-        '顺序填写当前表单，id 可用最新编号或 @字段完整标签。联动字段可在前项生效后出现，按依赖排序，选择器直接传选项全文，遇歧义或弹窗变化停止。末项可选 composable=true 的只读查询按钮，仍逐项校验；不能提交。',
-      parameters: z.object({ items: z.array(step).min(1) }),
-      execute: ({ items }) =>
-        guarded('连续填写控件', async () => {
-          const initialView = lastView,
-            initialSurface = surface;
-          const plan = items.map(({ id, value }, index) => {
-            const item =
-              id.startsWith('@') &&
-              !current.some((a) => a.label === id.slice(1).trim())
-                ? undefined
-                : locate(id);
-            if (item && !['输入', '选择'].includes(item.kind) && !(index===items.length-1 && item.composable===true && !item.confirmation && item.kind==='按钮' && value===''))
-              fail('批量只允许输入和选择');
-            return {
-              id,
-              item,
-              value,
-              origin: item ? binding(item.id) : undefined,
-            };
-          });
-          if (
-            new Set(plan.map((i) => i.item?.id ?? i.id)).size !== items.length
-          )
-            fail('批量填写包含重复目标');
-          let done = 0;
-          const used = new Set<string>();
-          for (const { item, origin, id, value } of plan) {
-            await checkpoint();
-            if (initialView !== lastView || initialSurface !== surface) break;
-            const matches = item
-              ? current.filter((a) => identity(a) === identity(item))
-              : current.filter((a) => a.label === id.slice(1).trim());
-            const live = matches[0],
-              target = live && binding(live.id);
-            if (
-              matches.length !== 1 ||
-              !live ||
-              !target ||
-              (!['输入', '选择'].includes(live.kind) && !(done===plan.length-1 && live.composable===true && !live.confirmation && live.kind==='按钮' && value==='')) ||
-              used.has(identity(live))
-            )
-              break;
-            if (
-              item &&
-              (!origin ||
-                target.provider !== origin.provider ||
-                target.element !== origin.element ||
-                target.key !== origin.key ||
-                item.display !== live.display)
-            )
-              break;
-            if (
-              !item &&
-              (!done || live.confirmation || !uniqueName(live.label))
-            )
-              break;
-            used.add(identity(live));
-            await perform(live, value);
-            done++;
-          }
-          if (done !== plan.length)
-            fail(
-              '批量填写在第' +
-                (done + 1) +
-                '项前停止，前' +
-                done +
-                '项已填写，请复核新出现的字段和候选',
-            );
-          return {
-            done,
-            remaining: plan.length - done,
-            page: await snapshot(),
+        '参数包含 id，按钮可省略 value。since 可传上次完整观察的 revision，接收与 observe 同规则的增量。优先用 @完整唯一标签 作为 id。编号只对最新观察有效，标有 reusable 才可在同对象版本内复用。点击传空串，填写或选择传完整可见文字。结构化控件的 value 可直接传对象或对象数组，也可传合法 JSON 字符串或有效 configurationRef；then 可选 @完整唯一名称，组合明确标记 composable 的本地/只读按钮。feedback 返回真实结果与错误。组合选择框优先直接传目标完整名称，已知名称时不必展开滚动，展开后仍用选择框编号；滚动传上或下，拖拽传目标 id。图片可传“识字”仅在本地识别，结果须再传“分享文字”并单独人工确认才交给模型；不支持时可继续 DOM。图片分享传“分享”。系统自动处理任务授权，遇到必要确认等待本人。',
+      parameters: {
+        type: 'object' as const,
+        properties: {
+          since: { type: 'integer', minimum: 0 },
+          id: { type: 'string', minLength: 1, maxLength: 155 },
+          value: {
+            anyOf: [
+              { type: 'string', maxLength: 12000 },
+              { type: 'object' },
+              { type: 'array', items: { type: 'object' } },
+            ],
+          },
+          then: { type: 'array', items: { type: 'string' } },
+        },
+        required: ['id'],
+        additionalProperties: false as const,
+      },
+      execute: (raw) =>
+        guarded('操作页面', async () => {
+          const data = raw as {
+            id: string;
+            value?: unknown;
+            then?: string[];
+            since?: number;
           };
+          if (
+            typeof data?.id !== 'string' ||
+            !data.id ||
+            data.id.length > 155 ||
+            (data.since != null &&
+              (!Number.isSafeInteger(data.since) || data.since < 0)) ||
+            Object.keys(data).some(
+              (key) => !['id', 'value', 'then', 'since'].includes(key),
+            )
+          )
+            fail(inputHelp('act'));
+          if (data.then !== undefined && !validSequence(data.then))
+            fail('then 需要最多6个 @完整唯一名称');
+
+          return act(data);
         }),
     }),
-    tool({
-      name: 'verify',
-      description:
-        '等待页面稳定并复核最新证据。无变化时按原顺序返回新 ids。中断后的未知操作需本人核对，绝不能重试。',
-      parameters: z.object({}),
-      execute: () =>
+    protocolTool(
+      'batch',
+      '顺序填写，不能提交',
+      (args) => guarded('连续填写控件', () => batch(args.items)),
+      invalid,
+    ),
+    protocolTool(
+      'verify',
+      '等待稳定，核对当前页面或目标和未决事项。未知操作须人工复核，不得重试。',
+      (args) =>
         guarded('复核页面', async () => {
           await settle();
           if (journal.pending()) {
@@ -1067,9 +1495,13 @@ export function operationTools(ctx: Context) {
             journal.finish();
             ctx.stop('已结束中断任务，未重放。');
           }
-          return snapshot(0, true);
+
+          return args.target
+            ? observe(lastOffset, args.target)
+            : snapshot(0, true);
         }),
-    }),
+      invalid,
+    ),
   ];
 }
 

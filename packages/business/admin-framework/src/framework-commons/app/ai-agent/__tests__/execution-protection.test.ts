@@ -208,3 +208,31 @@ it('当前目标出现新的控件校验原因可供纠正，重复原因不会�
     ).stop;
   expect(stopped).toBe(true);
 });
+
+it('观察修正与首页恢复不受错误目标影响，动作不因 since 改写绕过判重', () => {
+  const { step, p } = fixture();
+  for (let i = 0; i < 3; i++)
+    step(
+      'observe',
+      '{"detail":"@甲","since":1}',
+      '[validation:invalid_arguments] 冲突',
+    );
+  expect(p.paused('observe', '{"detail":"@甲"}')).toBe(false);
+  expect(p.paused('observe', '{"target":"乙"}')).toBe(false);
+  for (let i = 0; i < 3; i++)
+    step('observe', '{"since":-1}', '[validation:invalid_arguments] 负数');
+  expect(p.paused('observe', '{}')).toBe(false);
+  for (let i = 0; i < 3; i++)
+    step('act', '{"id":"@甲","value":"错"}', '[control:control_rejected] 拒绝');
+  expect(p.paused('act', '{"id":"@甲","value":"错","since":2}')).toBe(true);
+});
+
+it('失效的执行编号不会冻结同名的其他行或修正后的名称', () => {
+  const { step, p } = fixture();
+  const stale = '{"target":"deadbeef-op1 金额","value":"1"}';
+  for (let i = 0; i < 3; i++)
+    step('execute', stale, '{"executed":false,"error":"stale_target"}');
+  expect(p.paused('execute', stale)).toBe(true);
+  expect(p.paused('execute', stale.replace('op1', 'op2'))).toBe(false);
+  expect(p.paused('execute', '{"target":"金额","value":"1"}')).toBe(false);
+});

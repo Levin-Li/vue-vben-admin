@@ -121,12 +121,8 @@ it('实际管理端的模型请求只含通用入口，读取当前可见授权�
     { navigation: () => nav },
   );
   expect(requests[0].tools.map((t: any) => t.function.name).sort()).toEqual([
-    'act',
-    'batch',
-    'context',
-    'local_operations',
-    'lookup_many',
-    'navigate',
+    'discover',
+    'execute',
     'observe',
     'verify',
   ]);

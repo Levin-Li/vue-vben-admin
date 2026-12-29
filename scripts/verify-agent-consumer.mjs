@@ -60,22 +60,23 @@ const name=ref(''),unit=ref('米'),result=ref('未查询');
   writeFileSync(
     join(root, 'probe.js'),
     `
+import {executionGoal} from '@levin/admin-framework/framework-commons/app/ai-agent/mission';
 import {operationTools} from '@levin/admin-framework/framework-commons/app/ai-agent/operation-tools';
 import {createTaskAuthorization} from '@levin/admin-framework/framework-commons/app/ai-agent/authorization';
 import {registerBusinessButtons} from '@levin/admin-framework/framework-commons/shared/business-action';
 const nav={path:'/sample',viewKey:'v1',menus:[{path:'/sample',name:'监测'}],captureSessionGuard:()=>async()=>{},scope:()=>scope};
 let scope='user';
 const close=registerBusinessButtons(()=>nav.path);
-const tools=operationTools({navigate:()=>nav,redact:s=>s,signal:()=>undefined,checkpoint:async()=>true,trace:()=>{},stop:()=>{},authorization:createTaskAuthorization({request:'按站点查看读数',scope:nav.scope,global:()=>true,signal:new AbortController().signal})});
+const tools=operationTools({goal:executionGoal('查看读数',()=>{}),navigate:()=>nav,redact:s=>s,signal:()=>undefined,checkpoint:async()=>true,trace:()=>{},stop:()=>{},authorization:createTaskAuthorization({request:'按站点查看读数',scope:nav.scope,global:()=>true,signal:new AbortController().signal})});
 const invoke=async(name,args)=>{const raw=await tools.find(x=>x.name===name).invoke({},JSON.stringify(args));try{return JSON.parse(raw)}catch{return raw}};
 export async function run(){
- const first=await invoke('observe',{offset:0});
- const detail=await invoke('observe',{offset:0,detail:'@查看'});
- const batch=await invoke('batch',{items:[{id:'@站点',value:'北站'},{id:'@单位',value:'厘米'}]});
- const view=await invoke('observe',{offset:0});
- const action=await invoke('act',{id:'@查看',value:'',since:view.revision});
- const now=await invoke('observe',{offset:0});
- const revoked=await (async()=>{scope='changed';return invoke('act',{id:'@站点',value:'拒绝'})})();
+ const first=await invoke('observe',{});
+ const detail=await invoke('observe',{target:'查看'});
+ const batch=await invoke('execute',{actions:[{target:first.actions[0].id,value:'北站'},{target:'单位',value:'厘米'}]});
+ const view=await invoke('observe',{});
+ const action=await invoke('execute',{target:'@查看',since:view.revision});
+ const now=await invoke('observe',{});
+ const revoked=await (async()=>{scope='changed';return invoke('execute',{target:'站点',value:'拒绝'})})();
  close();
  return {first,detail,batch,action,now,revoked,viewRevision:view.revision};
 }`,
