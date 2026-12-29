@@ -1,3 +1,4 @@
+import { protectedInput } from '../../shared/agent-field-policy';
 import type { ViewRequest } from './view-request';
 import { observePageAction } from '../../page-action-scope';
 import { nextTick } from 'vue';
@@ -119,6 +120,7 @@ function fieldMatches(el: HTMLElement, label: string) {
     ...names,
   ].join(' ');
   return (
+    !protectedInput(control, ...names) &&
     !unsafe.test(hints) && names.some((name) => norm(name) === norm(label))
   );
 }

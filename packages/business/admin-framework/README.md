@@ -177,3 +177,5 @@ AI 助手调整页面展示配置见[使用说明](docs/page-display-setting-rec
 - [工作状态去重与兼容性](docs/ai-agent-interaction-implementation.md#工作状态去重)
 
 - [保护停止后的结果](docs/ai-agent.md#保护停止后的结果) · [换段与保护答复](docs/ai-agent-interaction-implementation.md#换段与保护答复)
+
+- [敏感字段设置](docs/ai-agent.md#敏感字段设置) · [字段规则实现](docs/ai-agent-interaction-implementation.md#字段规则)

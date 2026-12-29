@@ -29,6 +29,7 @@ import {
   initializeDataAttrFieldGrants,
   suspendDataAttrPolicies,
 } from '../../data-attr-policy';
+import { initializeAgentSensitiveFields } from '../../shared/agent-field-policy';
 import { initializeFieldValueGrants } from '../../shared/crud-field-value-scope';
 import {
   INITIAL_PASSWORD_CHANGE_PATH,
@@ -67,6 +68,7 @@ export const useAuthStore = defineStore('auth', () => {
     initializationGeneration++;
     initializationToken = undefined;
     accessInitialization = undefined;
+    initializeAgentSensitiveFields();
     clearAdminSession();
     suspendDataAttrPolicies();
   }
@@ -197,6 +199,7 @@ export const useAuthStore = defineStore('auth', () => {
     initializeDataAttrFieldGrants(
       userStore.userInfo?.fieldGroupGrants ?? { version: 1, allowed: [] },
     );
+    initializeAgentSensitiveFields(userStore.userInfo?.agentSensitiveFields);
     initializeFieldValueGrants(userStore.userInfo?.fieldValueGrants);
   }
 
@@ -353,6 +356,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   function $reset() {
+    initializeAgentSensitiveFields();
     menuCheckPending.value = false;
     revisions.clear();
     loginLoading.value = false;

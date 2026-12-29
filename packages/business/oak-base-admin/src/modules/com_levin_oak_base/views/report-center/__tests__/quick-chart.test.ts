@@ -205,3 +205,43 @@ it('可续读枚举、字段及多条关联，不披露受限字段', () => {
     ),
   ).toContain('重复统计');
 });
+
+it('B32 测试用户按账号类别分组，保留创建期，名称和字段标识分别检查', () => {
+  const users = {
+    id: 'users', title: '用户', fields: [
+      { id: 'id', title: '用户标识', type: 'STRING' },
+      { id: 'createTime', title: '创建时间', type: 'DATETIME' },
+      { id: 'category', title: '账号类别', type: 'ENUM', choices: [
+        {value:'Staff', label:'正式员工'}, {value:'TmpStaff',label:'非正式员工'},
+        {value:'OutsourcingStaff',label:'外包员工'},
+      ] },
+      { id: 'type', title: '用户类型', type: 'STRING' },
+      { id: 'loginPassword', title: '登录参数', type: 'STRING' },
+      { id: 'x', title: '银行账号', type: 'STRING' },
+    ],
+  };
+  const source = { sources: [users], relations: [] } as any;
+  const build = (group: string) => buildCharts(newReportDesign('用户统计'), source,
+    JSON.stringify({title:'类别占比',type:'PIE',source:'users',group,metric:['UNIQUE','id'],
+      dateRange:['createTime','2026-11-01','2026-11-30']}));
+  expect(describeSources(source,'users 账号类别')).toContain('category=账号类别');
+  const data = build('账号类别').datasets[0]!;
+  expect(data.fields.map(f=>[f.name,f.aggregation])).toEqual([['category','NONE'],['id','UNIQUE']]);
+  expect(data.filters.map(f=>f.literal)).toEqual(['2026-11-01T00:00:00','2026-12-01T00:00:00']);
+  expect(previewSummary({rows:[['正式员工',10],['非正式员工',5],['外包员工',3]]},['账号类别','人数'])).toContain('正式员工');
+  for (const id of ['loginPassword','x']) expect(()=>build(id)).toThrow(/敏感/);
+});
+
+it('平台规则同时约束字段检索、直接配置与关联键，不允许配置替代值检测', async()=>{
+  const {initializeAgentSensitiveFields} = await import('@levin/admin-framework/framework-commons/shared/agent-field-policy');
+  try {
+    initializeAgentSensitiveFields(['owner*', '金额']);
+    expect(describeSources(catalog,'orders relations')).not.toContain('partner→');
+    expect(describeSources(catalog,'orders price')).not.toContain('price=金额');
+    expect(()=>buildCharts(newReportDesign('受限'),catalog,JSON.stringify(query))).toThrow(/关联/);
+    expect(()=>buildCharts(newReportDesign('受限'),catalog,JSON.stringify({
+      title:'受限统计',source:'orders',group:'kind',metric:['SUM','price'],
+    }))).toThrow(/敏感/);
+    expect(()=>previewSummary({ rows:[['凭据内容',1]] },['说明','计数'])).toThrow(/分享/);
+  } finally { initializeAgentSensitiveFields() }
+});

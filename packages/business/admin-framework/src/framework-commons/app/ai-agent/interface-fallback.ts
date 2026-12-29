@@ -5,6 +5,7 @@ import { AgentPlanError } from './skills';
 import { imageRegions } from './image-regions';
 import { localText } from './local-text';
 import {isLocalUiControl} from '../../shared/ui-semantics';
+import { isSensitiveField, protectedInput } from '../../shared/agent-field-policy';
 import type { Navigation } from './page';
 
 const deny =
@@ -105,8 +106,7 @@ function label(el: HTMLElement) {
       )
       .join(' ')
       .trim();
-  return short(
-    (el.matches('.ant-tree-switcher')
+  const raw = (el.matches('.ant-tree-switcher')
       ? '展开或折叠 ' +
         (el.parentElement?.querySelector('.ant-tree-title')?.textContent ?? '')
       : '') ||
@@ -118,23 +118,16 @@ function label(el: HTMLElement) {
       el.getAttribute('placeholder') ||
       (el.matches('button,[role=button]') ? el.innerText?.trim() : '') ||
       el.getAttribute('title') ||
-      (el.tagName === 'INPUT' ? '' : el.innerText),
-  );
+      (el.tagName === 'INPUT' ? '' : el.innerText);
+  if (!el.matches('input,textarea,select')) return short(raw);
+  const name = raw?.trim().replace(/\s+/g, ' ') ?? '';
+  return name.length > 180 || protectedInput(el, name) ? '' : name;
 }
 function description(el: HTMLElement) {
-  if (
-    !visible(el) ||
-    sensitive.test(
-      [
-        el.id,
-        el.getAttribute('name'),
-        el.getAttribute('autocomplete'),
-        el.getAttribute('placeholder'),
-        el.getAttribute('aria-label'),
-      ].join(' '),
-    )
-  )
-    return;
+  if (!visible(el) || protectedInput(el)) return;
+  if (!el.matches('input,textarea,select') &&
+      sensitive.test([el.id, el.getAttribute('name'), el.getAttribute('aria-label'),
+        el.getAttribute('autocomplete'), el.getAttribute('placeholder')].join(' '))) return;
   if (
     el.matches('.rc-virtual-list-holder,[role=listbox]') &&
     el.scrollHeight > el.clientHeight
@@ -145,6 +138,7 @@ function description(el: HTMLElement) {
       position: el.scrollTop,
     };
   const name = label(el);
+  if (isSensitiveField(name)) return;
   if (name && el.getAttribute('draggable') === 'true' && el.tagName !== 'IMG')
     return { name, kind: '拖拽' };
   if (!name) return;
@@ -394,7 +388,7 @@ export function interfaceSession(ctx: Context) {
           const name = short(key.innerText || key.textContent);
           if (
             !/(状态|版本|版本号|进度|阶段)$/.test(name) ||
-            !visible(key) ||
+            isSensitiveField(name) || !visible(key) ||
             !visible(value) ||
             !point(area, value)
           )
@@ -423,7 +417,7 @@ export function interfaceSession(ctx: Context) {
           )
             continue;
           const name = short(owner.innerText || owner.textContent);
-          if (name) choices.push({ label: name, checked: box.checked });
+          if (name && !isSensitiveField(name, box.id, box.name)) choices.push({ label: name, checked: box.checked });
         }
         for (const label of area.root.querySelectorAll<HTMLElement>(
           '.ant-form-item-label,label[for]',
@@ -436,7 +430,7 @@ export function interfaceSession(ctx: Context) {
           )
             continue;
           const name = short(label.innerText || label.textContent);
-          if (name) fields.add(name);
+          if (name && !isSensitiveField(name)) fields.add(name);
         }
       }
       for (const el of area.root.querySelectorAll<HTMLElement>(

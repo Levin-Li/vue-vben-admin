@@ -1,3 +1,4 @@
+import { isSensitiveField, protectedFieldMetadata, protectedReportValue } from '@levin/admin-framework/framework-commons/shared/agent-field-policy';
 import { validReportLiteral } from './report-literal';
 import type {
   ReportSourceCatalog,
@@ -21,10 +22,15 @@ function check(value: unknown, message: string): asserts value {
 }
 const allowed = (s: ReportSource) =>
   s.id !== 'tenants' && !tenantReportSource(s);
-const sensitive =
-  /密码|口令|密钥|令牌|验证码|手机|电话|邮箱|证件|身份证|银行卡|密码|地址|账号|银行|token|passwd|password|secret|credential|hash|email|phone/i;
 export function publicField(field: { id: string; title: string }) {
-  return !sensitive.test(field.id + field.title);
+  return !protectedFieldMetadata(field) && !isSensitiveField(field.id, field.title);
+}
+function publicRelation(catalog: ReportSourceCatalog, relation: ReportSourceCatalog['relations'][number]) {
+  return [[relation.leftSource, relation.leftField], [relation.rightSource, relation.rightField]]
+    .every(([source, id]) => {
+      const field = catalog.sources.find(s => s.id === source)?.fields.find(f => f.id === id);
+      return field ? publicField(field) : !isSensitiveField(id);
+    });
 }
 function find<T extends { id: string; title: string }>(
   items: T[],
@@ -143,7 +149,7 @@ export function describeSources(catalog: ReportSourceCatalog, query: string) {
     .filter(
       (r) =>
         r.leftSource === s.id &&
-        publicField({ id: r.leftField, title: r.rightField }) &&
+        publicRelation(catalog, r) &&
         catalog.sources.some((t) => t.id === r.rightSource && allowed(t)),
     )
     .map(
@@ -278,7 +284,7 @@ export function buildCharts(
         (r) => r.id === id && scope.some((s) => s.id === r.leftSource),
       );
       check(
-        rel && !scope.some((s) => s.id === rel.rightSource),
+        rel && publicRelation(catalog, rel) && !scope.some((s) => s.id === rel.rightSource),
         '关联无效或顺序错误。可从当前来源用 relations 检索可用关系',
       );
       scope.push(find(sources, rel.rightSource));
@@ -289,7 +295,7 @@ export function buildCharts(
       const dot = raw.lastIndexOf('.');
       const origin = dot < 0 ? root : find(scope, raw.slice(0, dot));
       const meta = find(origin.fields, raw.slice(dot + 1));
-      check(!sensitive.test(meta.title + meta.id), '请勿使用敏感字段');
+      check(publicField(meta), '请勿使用敏感字段');
       return { ref: { source: origin.id, name: meta.id }, meta };
     }
     function measure(op: unknown, key: unknown) {
@@ -454,8 +460,7 @@ export function previewSummary(
       check(
         typeof value === 'string' &&
           value.length <= 80 &&
-          !sensitive.test(value) &&
-          !/@|\d{9}|https?:|<|sk-/i.test(value),
+          !protectedReportValue.test(value),
         '内容不适合分享，请在原页面查看',
       );
       return value;

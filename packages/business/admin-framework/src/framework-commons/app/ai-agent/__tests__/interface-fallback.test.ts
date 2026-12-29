@@ -323,3 +323,35 @@ it('表格窗口、虚拟渲染与滚动只表示观察事实，不推算总数'
  hit.mockReturnValue(wrapper);
  expect(ui.inspect().regions[0]).toEqual({kind:'table',rendered:1,virtual:true,scrollable:true,next:true});
 });
+
+it('页面兜底按标识或标题命中平台规则，普通分类不受影响', async () => {
+  const {initializeAgentSensitiveFields} = await import('../../../shared/agent-field-policy');
+  const { ui, hit } = setup();
+  const field = document.createElement('input');
+  document.querySelector('main')!.replaceChildren(field);
+  hit.mockReturnValue(field);
+  field.setAttribute('aria-label','账号类别');
+  field.name='category';
+  expect(ui.inspect().controls.map(c=>c.label)).toContain('账号类别');
+  try {
+    initializeAgentSensitiveFields(['cat*']);
+    expect(ui.inspect().controls).toHaveLength(0);
+    initializeAgentSensitiveFields(['账号类别']);
+    expect(ui.inspect().controls).toHaveLength(0);
+  } finally { initializeAgentSensitiveFields() }
+});
+
+it('字段名按字面匹配，浏览器声明的密码和一次性验证码始终受保护', () => {
+  const { ui, hit } = setup();
+  const field = document.createElement('input');
+  document.querySelector('main')!.replaceChildren(field);
+  hit.mockReturnValue(field);
+  field.setAttribute('aria-label','密码错误次数');
+  field.name='passwordErrorCount';
+  expect(ui.inspect().controls.map(c=>c.label)).toEqual(['密码错误次数']);
+  field.type='password';
+  expect(ui.inspect().controls).toHaveLength(0);
+  field.type='text';
+  field.setAttribute('autocomplete','one-time-code');
+  expect(ui.inspect().controls).toHaveLength(0);
+});

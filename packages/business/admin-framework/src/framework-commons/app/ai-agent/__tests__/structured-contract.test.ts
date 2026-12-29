@@ -48,7 +48,7 @@ const fixture = (fill = vi.fn()) => {
           run: plain,
         },
         {
-          key: 'secret',
+          key: 'requiresDecision',
           label: '确认项',
           kind: '输入',
           structured: true,

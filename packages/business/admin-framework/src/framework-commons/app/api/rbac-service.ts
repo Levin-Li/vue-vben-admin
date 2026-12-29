@@ -10,6 +10,7 @@ import { baseRequestClient, requestClient } from './request';
 
 export type AuthorizedUserInfo = UserInfo & {
   canAccessAllOrg?: boolean;
+  agentSensitiveFields?: string[];
   fieldGroupGrants?: DataAttrFieldGrants;
   fieldValueGrants?: FieldValueGrants;
 };
@@ -82,6 +83,7 @@ export namespace RbacApi {
     avatar?: string;
     canAccessAllOrg?: boolean;
     email?: string;
+    agentSensitiveFields?: string[];
     fieldGroupGrants?: DataAttrFieldGrants;
     fieldValueGrants?: FieldValueGrants;
     id?: string;

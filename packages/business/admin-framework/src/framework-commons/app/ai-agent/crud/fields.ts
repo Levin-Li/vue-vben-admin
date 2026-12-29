@@ -1,16 +1,15 @@
+import { isSensitiveField, protectedFieldMetadata } from '../../../shared/agent-field-policy';
 import type { CrudFieldConfig as Field } from '../../../shared/types';
 import dayjs from 'dayjs';
 
 // 可见不代表适合发给模型。凭据不外发，字段名不作为普通业务文本的白名单。
-const privateField =
-  /password|pwd|secret|credential|token|api.?key|access.?key|private.?key|authorization|cookie|signature|certificat|encryptKey|authCode|securityCode|pinCode|session|contact|address|mobile|phone|email|idcard|bank|salt|captcha|密钥|口令|密码|令牌|凭据|证件|身份证|手机号|电话|邮箱|银行卡|签名|验证码|密文/i;
 const unsafe = /^(?:__proto__|constructor|prototype)$/i;
 export function publicField(f: Field) {
   return (
     /^[\w$-]{1,100}$/.test(f.key) &&
     !unsafe.test(f.key) &&
-    !privateField.test(f.key + ' ' + f.label) &&
-    f.type !== 'password'
+    !isSensitiveField(f.key, f.label) &&
+    !protectedFieldMetadata(f)
   );
 }
 export function canInput(f: Field, query = false) {
@@ -218,15 +217,13 @@ export function schemaFields(schema: any): Field[] {
     if (
       !item ||
       item.readOnly ||
-      item.writeOnly ||
-      item.hidden ||
+      protectedFieldMetadata(item) ||
       item.format ||
       item.$ref ||
       item.const !== undefined ||
       item.oneOf ||
       item.anyOf ||
       item.allOf ||
-      item['x-hidden'] ||
       !['string', 'boolean', 'number', 'integer'].includes(item.type)
     )
       return [];

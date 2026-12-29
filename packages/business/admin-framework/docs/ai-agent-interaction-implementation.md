@@ -94,3 +94,6 @@ operation-tools 按提供方及控件绑定复核短引用，反馈来源失效�
 
 ## 换段与保护答复
 交接不强制重新观察。SDK 复用原任务回执，按资源、对象及版本配对保存和完整回读。最近一份受控反馈通过原只读控件的会话和绑定检查后才可展示。保护答复不重放工具，不自动关闭未完成目标。用 context-continuity.test.ts 的 B30 用例验证继续、直接答复及保护分支。
+
+## 字段规则
+平台规则通过本人信息 agentSensitiveFields 传入，auth 与同一身份的字段许可一起安装，账号切换时清空。shared/agent-field-policy 统一匹配平台字面规则及内置基线，原始数据、凭据控件及高风险操作继续独立保护。无须业务注册。用 field-filter.test.ts 和 data-attr-auth-cache.test.ts 验证精确、前缀和跨身份失效。

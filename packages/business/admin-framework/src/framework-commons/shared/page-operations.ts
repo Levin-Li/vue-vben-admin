@@ -1,4 +1,5 @@
 import { nextTick, onBeforeUnmount } from 'vue';
+import { isSensitiveField, protectedFieldMetadata } from './agent-field-policy';
 import { isAgentTenant } from '../agent-operation-policy';
 
 /** 已经按当前页面、对象和权限过滤的操作。key 和 revision 只留在浏览器内。 */
@@ -141,7 +142,8 @@ export function operationSession(
     const seen = new Map<string, number>();
     for (const item of actions)
       seen.set(signature(item), (seen.get(signature(item)) ?? 0) + 1);
-    return actions.filter((item) => seen.get(signature(item)) === 1);
+    return actions.filter(item => seen.get(signature(item)) === 1 &&
+      (!item.kind || (!protectedFieldMetadata(item) && !isSensitiveField(item.key, item.label))));
   }
   function inspect(offset = 0, request = ''): OperationObservation {
     pending.clear();

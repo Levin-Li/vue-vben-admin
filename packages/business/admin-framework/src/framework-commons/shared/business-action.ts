@@ -1,3 +1,4 @@
+import { protectedInput } from './agent-field-policy';
 import { describeRenderedControls } from './control-metadata';
 import { browserValue } from './control-value';
 import type { ObjectDirective } from 'vue';
@@ -121,7 +122,7 @@ function field(el: HTMLElement, state: State): PageOperation | undefined {
     );
     if (
       !label ||
-      sensitive.test(label) ||
+      protectedInput(toggle, label) ||
       toggle.matches(':disabled,[aria-disabled="true"]')
     )
       return;
@@ -178,8 +179,7 @@ function field(el: HTMLElement, state: State): PageOperation | undefined {
       selector?.querySelector('.ant-select-selection-item')?.textContent,
   );
   if (
-    !title ||
-    sensitive.test([title, input.name, input.id, input.autocomplete].join(' '))
+    !title || protectedInput(input, title, state.fieldLabel)
   )
     return;
 

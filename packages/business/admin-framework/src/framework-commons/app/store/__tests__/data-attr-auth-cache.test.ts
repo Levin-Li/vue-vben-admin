@@ -300,3 +300,16 @@ describe('登录后的系统菜单检查', () => {
     expect(auth.menuCheckPending).toBe(false);
   });
 });
+
+it('系统敏感规则随本人信息安装，旧服务和退出不沿用上个会话', async()=>{
+  const {isSensitiveField} = await import('../../../shared/agent-field-policy');
+  const auth = useAuthStore();
+  mocks.currentUser = {agentSensitiveFields:['定制*']};
+  await auth.ensureAccessCodesLoaded();
+  expect(isSensitiveField('定制值')).toBe(true);
+  mocks.token = 'new-identity';
+  mocks.currentUser = {id:'legacy'};
+  await auth.ensureAccessCodesLoaded();
+  expect(isSensitiveField('定制值')).toBe(false);
+  expect(isSensitiveField('accessToken')).toBe(true);
+});
