@@ -120,3 +120,5 @@ export const enabledFrontendModules: AdminFrontendModule[] = [
 [菜单管理、标题和描述](docs/menu-page-copy.md)
 
 - [用户与角色普通资料编辑指南](docs/profile-authorization-edit.md)
+
+[成员管理用户手册](docs/modules/member-management-user.md#核对结果与排错)说明如何核对成员资料、排查查询范围和区分只读权限。

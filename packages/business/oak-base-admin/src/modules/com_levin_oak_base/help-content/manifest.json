@@ -3252,7 +3252,7 @@
         }
       ],
       "resource": "MemberManagement",
-      "sha256": "10c2dfe95469aef30b63b6db0185369627d451a3f411edf5f39a86d30c921502"
+      "sha256": "32d7fc5e2d1090234ff8055caad84a125aa65bd28ad4767c13f25640af3d3ab0"
     },
     {
       "id": "guide-member-management-dev",
