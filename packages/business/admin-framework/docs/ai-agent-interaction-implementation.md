@@ -83,3 +83,8 @@ request-budget 在内置传输序列化后按 UTF-8 字节核对请求。达到�
 context-handoff 和 sdk-runner 在原任务闭包内更换 MemorySession，不调用旧模型生成摘要。交接先检查停止、身份、确认、未核实写入及授权，再核对当前页，发送原始目标、用户调整和有界事实。原工具队列、decision-queue、taskJournal 与执行保护仍由同一任务持有。失败分支、历史证据和无进展窗口继续累计。旧会话的原始调用及图片不会作为下一段执行指令。不能容纳必要信息或同一进度已换段时报告未完成。
 
 structured-draft 只编辑 JSON 自有节点，检查深度、索引、大小、敏感属性和版本。填写必须显式指定当前控件并重新校验。operation-tools 为详情和说明提供任务内引用，重读时核对身份及实时绑定。旧详情不可拿来执行。execution-protection 把重复语法错误及回显与可核实的结果变化分开，observation-history 仅压缩模型输入副本。用法见[续办与分段输入](ai-agent.md#上下文不足时自动续办)。
+
+## 交接证据验证
+operation-tools 按提供方及控件绑定复核短引用，反馈来源失效时丢弃反馈。mission 汇总实际查询结果，context-handoff 检查整段是否重复而无新增成果。outcome-evidence 在临时编辑后暂停保存凭据，仅可信的同对象同版本完整组件回读能恢复对应凭据，不证明新输入已提交。错误类别不能替代核验。
+
+编译插件仅识别严格静态提示与无动作的原生非提交按钮，运行时读取说明不派发事件。可运行 handoff-outcomes.test.ts、工作区 check:shared-actions 和 scripts/verify-agent-stop.mjs 核对撤权、回执和零点击。无需迁移，未覆盖动态提示。

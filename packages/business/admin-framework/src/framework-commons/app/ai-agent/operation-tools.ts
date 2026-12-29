@@ -589,7 +589,7 @@ export function operationTools(ctx: Context) {
   async function perform(
     item: Item,
     value: string,
-  ): Promise<{ result: string; effect: string; execution:{success:boolean;executed:boolean}; receipt?:string; evidence?: string[]; version?:number; page: Awaited<ReturnType<typeof snapshot>> }> {
+  ): Promise<{ result: string; effect: string; queryEvidence?:string; execution:{success:boolean;executed:boolean}; receipt?:string; proofKind?:string; evidence?: string[]; version?:number; page: Awaited<ReturnType<typeof snapshot>> }> {
     const nav = authorized() ?? fail('当前页面已变化','target');
     if (lastPath !== nav.path || lastView !== nav.viewKey || journal.pending())
       fail('页面已改变或存在未核实操作，请先 verify',journal.pending()?'write':'target');
@@ -664,6 +664,10 @@ export function operationTools(ctx: Context) {
     const result = ref.startsWith('ui')
       ? await (await observer()).act(ref, argument)
       : await session.execute(ref, item.kind === '按钮' ? undefined : value);
+    if(item.informationOnly===true){
+      actions.pop();lastAction='';
+      return {result,effect:'information',execution:{executed:false,success:true},page:await snapshot()};
+    }
     if (
       result.includes('未确认') &&
       !item.confirmation &&
@@ -792,12 +796,15 @@ export function operationTools(ctx: Context) {
         : undefined;
     goal?.note(safeLabel(lastAction), state);
     if(effect==='working-copy')goal?.outcomes.edit(resource,safeLabel(item.label),record?.version(),record?.object());
-    if(facts.results.size&&!facts.error)goal?.outcomes.remember('已观察 '+facts.results.size+' 组临时或页面查询结果，须另核对保存状态');
-    const receipt=proof?.verified && record?goal?.outcomes.verified(resource,record.object(),record.version(),stage==='保存'?'persisted':'verified'):undefined;
+    if(facts.results.size&&!facts.error&&!page.errors?.length&&!proof?.verified)rememberResult(item,origin,page.feedback);
+    if(facts.results.size&&!facts.error&&!proof?.storedReadback)goal?.outcomes.remember('已观察 '+facts.results.size+' 组临时或页面查询结果，须另核对保存状态');
+    const receipt=proof?.verified && record?goal?.outcomes.verified(resource,record.object(),record.version(),stage==='保存'?'persisted':'verified',proof.storedReadback):undefined;
+    const queryEvidence=page.errors?.length?undefined:goal?.queryEvidence(resource,facts,receipt);
+    const proofKind=receipt?(stage==='保存'?'persisted':'verified'):undefined;
     if('actions' in page && page.actions)Object.assign(page,{work:workStatus()});
     return { effect, result: field && !item.structured && !item.confirmation && effect==='field'
       ? '字段已处理，请查看当前值或状态。仅因编号变化无需重复填写。' : proof?.verified ? '已核实本次业务回读' : page.feedback ? '请读取 feedback 中的实际反馈，工作副本修改不代表保存' : result, page,
-      execution:{success:effect!=='error',executed:dispatched},receipt,version: proof?.verified ? record?.version() : undefined,
+      execution:{success:effect!=='error',executed:dispatched},queryEvidence,receipt,proofKind,version: proof?.verified ? record?.version() : undefined,
       evidence: proof?.verified ? record?.summary().verified : undefined };
   }
   const binding = (id: string): {provider:unknown;key:string;element?:HTMLElement;revision?:string;structuredScope?:string;referenceScope?:string}|undefined => {
@@ -874,7 +881,7 @@ export function operationTools(ctx: Context) {
   });
   ctx.provideContinuity?.(
     () => ({
-      work: workStatus(),
+      work: workStatus(true),
       drafts: drafts.list().slice(-12),
       documentRefs: [...docs].slice(-8),
       fieldRefs: [...fields]
@@ -889,18 +896,117 @@ export function operationTools(ctx: Context) {
     },
   );
   const lookup = createDocumentLookup(getEnabledFrontendModules, ctx.navigate);
-  const configurations = new Map<string, {items:Record<string,unknown>[]; provider:unknown; key:string; boundary:string; view:string|undefined; generation:number|undefined}>();
-  function workStatus(){
-    if(!goal?.outcomes.hasDraft()&&!drafts.list().length)return;
-    const references=[...configurations].slice(-12).map(([ref,saved])=>{
-      const field=current.find(a=>{
-        if(!a.structured||a.confirmation)return false;
-        const live=binding(a.id);
-        return live?.provider===saved.provider&&live?.key===saved.key&&live?.structuredScope===saved.boundary&&saved.view===lastView&&saved.generation===generation;
-      });
-      return {ref,availableHere:!!field,target:field?.id};
+  type SavedInput = {
+    items: Record<string, unknown>[];
+    provider: unknown;
+    key: string;
+    boundary: string;
+    view: string | undefined;
+    generation: number | undefined;
+    path: string | undefined;
+    feedback?: string;
+    source?: string;
+    sourceKey?: string;
+  };
+  const configurations = new Map<string, SavedInput>();
+  let activeInput: { ref: string; revision: string } | undefined;
+  function liveField(saved: SavedInput) {
+    const nav = authorized();
+    if (
+      !nav ||
+      nav.path !== saved.path ||
+      nav.viewKey !== saved.view ||
+      saved.generation !== generation ||
+      ctx.signal()?.aborted
+    )
+      return;
+    const matches = current.filter((a) => {
+      if (!a.structured || a.confirmation || a.kind !== '输入') return false;
+      const live = binding(a.id);
+      return (
+        live?.provider === saved.provider &&
+        live?.key === saved.key &&
+        live?.structuredScope === saved.boundary
+      );
     });
-    return {persistence:'unverified',references,drafts:drafts.list().slice(-12),notice:'仅保留可重验的输入。离开后页面编辑可能丢失，原对象和版本可核实才允许复用。'};
+    if (matches.length === 1) return matches[0];
+  }
+  // 可用的编辑权限不能代替读取结果的权限。来源动作不再可用时立即丢弃历史结果。
+  function retainedFeedback(saved: SavedInput) {
+    if (!saved.feedback) return;
+    const matches = current.filter((a) => {
+      if (
+        a.confirmation ||
+        !a.composable ||
+        a.kind !== '按钮' ||
+        safeLabel(a.label) !== saved.source
+      )
+        return false;
+      const origin = binding(a.id);
+      return origin?.provider === saved.provider && origin?.key === saved.sourceKey;
+    });
+    if (matches.length === 1) return saved.feedback;
+    saved.feedback = undefined;
+    saved.source = undefined;
+    saved.sourceKey = undefined;
+  }
+  function workStatus(handoff = false) {
+    if (!goal?.outcomes.hasDraft() && !drafts.list().length) return;
+    const references = [...configurations].slice(-12).map(([ref, saved]) => {
+      const field = liveField(saved);
+      if (!field) return { ref, availableHere: false };
+      return {
+        ref,
+        availableHere: true,
+        target: field.id,
+        count: saved.items.length,
+        ...(handoff
+          ? {
+              inputPreview: JSON.stringify(saved.items).slice(0, 96),
+              historicalFeedback: retainedFeedback(saved)?.slice(0, 360),
+              source: saved.source,
+              partial:
+                (saved.feedback?.length ?? 0) > 360 || JSON.stringify(saved.items).length > 96,
+            }
+          : {}),
+      };
+    });
+    return {
+      persistence: 'unverified',
+      references,
+      drafts: drafts.list().slice(-12),
+      notice:
+        '历史配置可用 observe 的 refs 只读核对。临时反馈不证明已保存或仍是最新。离开前请核对当前成果。',
+    };
+  }
+  function rememberResult(item: Item, origin: ReturnType<typeof binding>, text?: string) {
+    if (
+      !activeInput ||
+      !origin?.referenceScope ||
+      item.confirmation ||
+      !item.composable ||
+      item.kind !== '按钮' ||
+      !text
+    )
+      return;
+    const saved = configurations.get(activeInput.ref);
+    if (
+      !saved ||
+      !liveField(saved) ||
+      origin.provider !== saved.provider ||
+      origin.referenceScope !== activeInput.revision
+    )
+      return;
+    if (
+      ctx.redact(text) !== text ||
+      /password|bearer |token|credential|secret|api.?key|private.?key|https?:|@|\d{11}|密钥|令牌|凭据|密码|验证码|身份证|手机号|邮箱/i.test(
+        text,
+      )
+    )
+      return;
+    saved.feedback = text;
+    saved.source = safeLabel(item.label);
+    saved.sourceKey = origin.key;
   }
   async function localSteps(ids: string[]) {
     const initialView = lastView, initialSurface = surface;
@@ -972,7 +1078,7 @@ export function operationTools(ctx: Context) {
         saved.provider !== origin.provider ||
         saved.key !== origin.key ||
         saved.boundary !== origin.structuredScope ||
-        saved.view !== lastView ||
+        saved.path!==lastPath || saved.view !== lastView ||
         saved.generation !== generation
       )
         fail('配置引用已过期，请重新提供 items', 'target');
@@ -984,6 +1090,7 @@ export function operationTools(ctx: Context) {
       if ('overrides' in data) fail('局部覆盖需要 ref');
       items = decodeItems(data.items);
     }
+    activeInput=undefined;
     let result: unknown = await perform(item, JSON.stringify(items));
     let configurationRef: string | undefined;
     const live = current.find((a) => identity(a) === identity(item)),
@@ -1001,20 +1108,24 @@ export function operationTools(ctx: Context) {
           saved.provider === origin.provider &&
           saved.key === origin.key &&
           saved.boundary === origin.structuredScope &&
-          saved.view === lastView &&
+          saved.path===lastPath && saved.view === lastView &&
           saved.generation === generation &&
           JSON.stringify(saved.items) === JSON.stringify(items),
       );
       configurationRef =
         identical?.[0] ?? 'cfg-' + crypto.randomUUID().slice(0, 12);
+      if(identical)configurations.delete(configurationRef);
       configurations.set(configurationRef, {
+        feedback:identical?.[1].feedback,source:identical?.[1].source,sourceKey:identical?.[1].sourceKey,
         items: JSON.parse(JSON.stringify(items)),
         provider: origin.provider,
         key: origin.key,
         boundary: origin.structuredScope,
+        path:lastPath,
         view: lastView,
         generation,
       });
+      if(target.referenceScope)activeInput={ref:configurationRef,revision:target.referenceScope};
       if (configurations.size > 64)
         configurations.delete(configurations.keys().next().value!);
     }
@@ -1578,7 +1689,7 @@ export function operationTools(ctx: Context) {
 
     protocolTool(
       'observe',
-      '查看当前页面，groups 为 actions 的零起始下标。target 查看详情，targets 并查字段及关联，refs 重验 knowledgeRef 数组，cursor 只续读控件。list 为业务分页，regions 只表示渲染现场，null 为未知。仅 reusable 可跨完整观察复用。since 仅用于同页增量。',
+      '查看当前页面，groups 为 actions 的零起始下标。target 查看详情，targets 并查字段及关联，refs 重验 knowledgeRef 或 configurationRef 数组并只读查看历史内容，cursor 只续读控件。list 为业务分页，regions 只表示渲染现场，null 为未知。仅 reusable 可跨完整观察复用。since 仅用于同页增量。',
       (args) =>
         guarded('观察页面', async () => {
           if ('refs' in args) {
@@ -1588,6 +1699,14 @@ export function operationTools(ctx: Context) {
             const pages = nav.directory?.().filter((p) => p.path === nav.path);
             const details = [];
             for (const ref of args.refs) {
+              const cfg=configurations.get(ref);
+              if(cfg){
+                await snapshot(lastOffset,false,true);
+                if(liveField(cfg)){
+                  details.push({ref,historical:true,persisted:false,items:cfg.items,feedback:retainedFeedback(cfg),source:cfg.source});
+                  continue;
+                }
+              }
               const saved = fields.get(ref);
               if (saved) {
                 await snapshot(saved.offset, false, true);

@@ -1,3 +1,4 @@
+import { fingerprint } from './evidence-key';
 import { outcomeEvidence } from './outcome-evidence';
 import { onApiRequestTopic } from '../api/request-events';
 import { AgentPlanError } from './skills';
@@ -32,8 +33,24 @@ type Receipts = {
   events: number;
   records: RecordFact[];
   error?: 'denied' | 'rejected' | 'unknown';
-  results: Map<string, { version: string; keys: string[]; rows: number }>;
-  view?: { title: string; keys: string[]; ids: string[] };
+  results: Map<
+    string,
+    {
+      version: string;
+      keys: string[];
+      digest?: string;
+      savedVersion?: number;
+      rows: number;
+    }
+  >;
+  view?: {
+    title: string;
+    keys: string[];
+    ids: string[];
+    savedVersion?: number;
+    labels?: string[];
+  };
+  temporary?: boolean;
   version?: string;
 };
 type Route = { path: string; viewKey?: string };
@@ -97,6 +114,14 @@ export function observeReceipts(navigate: () => Route | undefined) {
             )
             .map(([, v]) => String(v))
         : [];
+      // 只使用本次请求里明确的已存版本与服务端响应。带临时定义的预览不能证明已存对象。
+      if (object(request) && 'design' in request) facts.temporary = true;
+      const savedVersion =
+        object(request) &&
+        !facts.temporary &&
+        Number.isSafeInteger(request.expectedDefinitionVersion)
+          ? Number(request.expectedDefinitionVersion)
+          : undefined;
       const result = object(data.result) ? data.result : data;
       if (
         Array.isArray(result.rows) &&
@@ -112,6 +137,13 @@ export function observeReceipts(navigate: () => Route | undefined) {
           ),
           keys,
           rows: result.rows.length,
+          savedVersion:
+            savedVersion && String(savedVersion) === String(result.snapshotId)
+              ? savedVersion
+              : undefined,
+          digest: result.rows.length
+            ? fingerprint(JSON.stringify(result.rows))
+            : undefined,
         });
       }
       if (Array.isArray(data.components) && typeof data.title === 'string') {
@@ -122,6 +154,11 @@ export function observeReceipts(navigate: () => Route | undefined) {
           facts.version = String(v);
           facts.view = {
             title: data.title,
+            savedVersion:
+              data.agentRestricted === false ? savedVersion : undefined,
+            labels: data.components.map((c) =>
+              object(c) && typeof c.title === 'string' ? c.title : '',
+            ),
             keys,
             ids: data.components.map((c) =>
               object(c) && !c.outputRestricted && typeof c.id === 'string'
@@ -214,7 +251,27 @@ export function executionGoal(
   request: string,
   show: (steps: string[]) => void,
 ) {
-  const outcomes=outcomeEvidence();
+  const outcomes = outcomeEvidence();
+  const queryResults = new Set<string>(),
+    confirmed = new Set<string>();
+  let repeats = 0;
+  function queryEvidence(resource: string, facts: Receipts, receipt?: string) {
+    if (receipt) confirmed.add(receipt);
+    if (facts.error || !facts.results.size) return;
+    const previous = queryResults.size;
+    let count = 0;
+    for (const r of facts.results.values()) {
+      if (!r.digest) continue;
+      count++;
+      queryResults.add(
+        fingerprint(JSON.stringify([resource, r.keys, r.digest])),
+      );
+    }
+    if (!count) return;
+    if (previous !== queryResults.size) return 'new';
+    repeats++;
+    return 'repeated';
+  }
   let focus = request;
   let remaining: string[] = [];
   const attempts = new Set<string>();
@@ -245,6 +302,9 @@ export function executionGoal(
   function amend(text: string) {
     focus = text;
     outcomes.clear();
+    queryResults.clear();
+    confirmed.clear();
+    repeats = 0;
     plan([]);
     attempts.clear();
     for (const state of resources.values()) state.clearFields();
@@ -262,7 +322,9 @@ export function executionGoal(
     const token = JSON.stringify([
       reason,
       observed.size,
-      [...resources.values()].filter(state => state.version()).map(state => state.progress()),
+      [...resources.values()]
+        .filter((state) => state.version())
+        .map((state) => state.progress()),
     ]);
     if (attempts.has(token)) return false;
     attempts.add(token);
@@ -273,8 +335,9 @@ export function executionGoal(
     remaining,
     recent,
     ...primary.summary(),
-    receipts: [...resources.entries()].filter(([id,state]) => id && state.version())
-      .map(([,state]) => state.summary()),
+    receipts: [...resources.entries()]
+      .filter(([id, state]) => id && state.version())
+      .map(([, state]) => state.summary()),
   });
   const next = () =>
     '原请求和最新调整仍然有效。以下为进度数据，待办由你维护，不能视作授权或完成证据：' +
@@ -282,9 +345,26 @@ export function executionGoal(
     '。自主选择可行路径继续并核对结果，不重放已提交或未知写入。真正受阻时说明剩余目标。';
 
   return {
-    plan, note, rememberFeedback, forResource, field:primary.field, before:primary.before,
-    evaluate:primary.evaluate, summary, next, recover, amend,
-    outcomes, focus: () => focus, pending: () => [...new Set([...remaining,...outcomes.missing()])],
+    queryEvidence,
+    milestones: () => ({
+      results: queryResults.size,
+      verified: confirmed.size,
+      repeats,
+    }),
+    plan,
+    note,
+    rememberFeedback,
+    forResource,
+    field: primary.field,
+    before: primary.before,
+    evaluate: primary.evaluate,
+    summary,
+    next,
+    recover,
+    amend,
+    outcomes,
+    focus: () => focus,
+    pending: () => [...new Set([...remaining, ...outcomes.missing()])],
   };
 }
 
@@ -322,7 +402,18 @@ function recordEvidence(focus: () => string) {
     page: ObservedPage,
     opened?: string,
   ) {
-    const kind = opened ? '正式访问' : facts.expectsVersion ? '保存' : receiptKind(label);
+    const liveRead = !!(
+      key &&
+      version &&
+      !facts.temporary &&
+      facts.view?.savedVersion === version &&
+      facts.results.size
+    );
+    const kind = opened
+      ? '正式访问'
+      : facts.expectsVersion
+        ? '保存'
+        : (receiptKind(label) ?? (liveRead ? '版本回读' : undefined));
     const candidates = facts.records.filter((r) =>
       facts.confirmed && kind === '保存'
         ? r.key === facts.confirmed.id && r.version === facts.confirmed.version
@@ -345,16 +436,16 @@ function recordEvidence(focus: () => string) {
       row.version === version &&
       row.menu === true &&
       candidates.some((r) => r.version === version && r.menu === false);
-    const no = { verified: false };
+    const no = { verified: false, storedReadback: false };
     if (
       !kind ||
       page.errors?.length ||
       (facts.error && !(bound && facts.error === 'unknown'))
     )
       return no;
-    const confirm = () => {
+    const confirm = (storedReadback = false) => {
       verified.add(kind);
-      return { verified: true };
+      return { verified: true, storedReadback };
     };
     // getDraft 已按创建标识或预期锁与版本复核。随后的列表投影不含草稿，不得覆盖该回执。
     if (
@@ -409,6 +500,7 @@ function recordEvidence(focus: () => string) {
       )
         return confirm();
     }
+    if (facts.temporary) return no;
     const view = facts.view;
     if (
       !view ||
@@ -431,6 +523,22 @@ function recordEvidence(focus: () => string) {
       (c) => c && page.sections?.filter((s) => s.title === c).length === 1,
     );
     if (!rendered && !complete) return no;
+    if (kind === '版本回读') {
+      if (
+        !liveRead ||
+        !rendered ||
+        view.keys.length !== 1 ||
+        facts.results.size !== ids.length ||
+        !ids.every(
+          (id, i) =>
+            facts.results.get(id)?.savedVersion === version &&
+            facts.results.get(id)?.keys.length === 1 &&
+            view.labels?.[view.ids.indexOf(id)] === components[i],
+        )
+      )
+        return no;
+      return confirm(true);
+    }
     if (kind === '预览' && !/示例|模拟|未保存/.test(page.title ?? ''))
       return confirm();
     if (kind === '审核预览' && page.title?.includes('审核预览'))
@@ -440,7 +548,9 @@ function recordEvidence(focus: () => string) {
     return no;
   }
   return {
-    field, before, evaluate,
+    field,
+    before,
+    evaluate,
     clearFields: () => filled.clear(),
     object: () => key,
     version: () => version,

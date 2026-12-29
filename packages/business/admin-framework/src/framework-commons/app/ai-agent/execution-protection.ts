@@ -1,3 +1,4 @@
+import { fingerprint } from './evidence-key';
 import { schemas } from './tool-protocol';
 import type { AgentInputItem } from '@openai/agents-core';
 import type { CostSample, DiagnosticSample } from './turn-cost';
@@ -64,16 +65,6 @@ function canonical(value: unknown): string {
         )
       : item,
   );
-}
-// 仅用于本轮判重，不进入日志或对话，不用于权限、版本或对象校验。
-function fingerprint(value: string) {
-  let left = 0,
-    right = 1;
-  for (let i = 0; i < value.length; i++) {
-    left = Math.imul(left ^ value.charCodeAt(i), 16777619);
-    right = (Math.imul(right, 31) + value.charCodeAt(i)) | 0;
-  }
-  return [value.length, left, right].join('/');
 }
 function identity(name: string, args: unknown) {
   if (!object(args)) return name;
@@ -153,6 +144,7 @@ function evidence(name: string, data: unknown, args: unknown) {
     data.effect === 'triggered'
   )
     return;
+  if (data.queryEvidence === 'repeated' && !data.receipt) return;
   if (!watched.has(name)) {
     if (name === 'plan' || name === 'progress' || name === 'show_plan') return;
     // 兼容工具的不同有效查询可以得到同一个空结果。只在实际返回后区分检索目标。
@@ -520,6 +512,11 @@ export function executionProtection(measure?: (sample: CostSample) => void) {
             for (const failure of failures.keys())
               if (failure.startsWith(target + ':')) failures.delete(failure);
           }
+        } else if (object(data) && data.queryEvidence === 'repeated') {
+          result[i] = withNotice(
+            item,
+            '返回的数据在当前对象的历史查询中已经出现。相同结果不能证明保存成功。请对照原目标核对未完成项，不要重复无变化的探索。',
+          );
         } else if (object(data) && data.effect === 'field') {
           result[i] = withNotice(
             feedback(

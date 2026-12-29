@@ -66,26 +66,47 @@ export function inspectButtons(source, filename = 'view.vue') {
         ['type', 'html-type', 'htmlType'].includes(p.name) &&
         ['submit', 'password', 'file', 'hidden'].includes(p.value?.content),
     );
+    // 静态说明走只读元数据通路，绝不调用 DOM 点击。只识别受信任模板，不执行绑定表达式。
+    const tooltip =
+      parent && ['Tooltip', 'ATooltip', 'a-tooltip'].includes(parent.tag)
+        ? parent.props.find((p) => p.type === 6 && p.name === 'title')?.value
+            ?.content
+        : undefined;
+    const info =
+      !!tooltip &&
+      tooltip.length <= 100 &&
+      node.tag === 'button' &&
+      node.props.every(
+        (p) => p.type === 6 && ['type', 'aria-label', 'class'].includes(p.name),
+      ) &&
+      parent.props.every((p) => p.type === 6 && p.name === 'title') &&
+      node.props.some(
+        (p) => p.name === 'type' && p.value?.content === 'button',
+      ) &&
+      node.props.some((p) => p.name === 'aria-label' && p.value?.content) &&
+      node.children.every((c) => c.type === 2);
     if (marker) invalid.push(node.loc.start.line);
-    if (!marker && !forbidden && ((button && click?.exp) || field || choice)) {
+    if (
+      !marker &&
+      !forbidden &&
+      ((button && click?.exp) || field || choice || info)
+    ) {
       const handler = click?.exp?.content?.trim() || '';
-      const mode = choice
-        ? 'choice'
-        : field
-          ? 'field'
-          : /^(?:[a-zA-Z_$][\w$]*\[[a-zA-Z_$][\w$]*\.id\]\s*=\s*[a-zA-Z_$][\w$]*\.value|[a-zA-Z_$][\w$]*\s*=\s*![a-zA-Z_$][\w$]*)$/.test(
-                handler,
-              ) &&
-              (prop('bind', 'aria-pressed') || prop('bind', 'aria-expanded'))
-            ? 'local'
-            : /^[a-zA-Z_$][\w$]*\s*=\s*(true|false|item)$/.test(handler)
+      const mode = info
+        ? 'hint'
+        : choice
+          ? 'choice'
+          : field
+            ? 'field'
+            : /^(?:[a-zA-Z_$][\w$]*\[[a-zA-Z_$][\w$]*\.id\]\s*=\s*[a-zA-Z_$][\w$]*\.value|[a-zA-Z_$][\w$]*\s*=\s*![a-zA-Z_$][\w$]*)$/.test(
+                  handler,
+                ) &&
+                (prop('bind', 'aria-pressed') || prop('bind', 'aria-expanded'))
               ? 'local'
-              : 'button';
-      const hint =
-        parent && ['Tooltip', 'ATooltip', 'a-tooltip'].includes(parent.tag)
-          ? parent.props.find((p) => p.type === 6 && p.name === 'title')?.value
-              ?.content
-          : undefined;
+              : /^[a-zA-Z_$][\w$]*\s*=\s*(true|false|item)$/.test(handler)
+                ? 'local'
+                : 'button';
+      const hint = tooltip;
       // 只取直接所属表单项的静态文案，绑定表达式与处理器均不复制。
       const formItem =
         (field || choice) &&
@@ -156,7 +177,9 @@ export function businessActions(include) {
       const options = transformOptionSources(source, id);
       if (
         !id.endsWith('.vue') ||
-        !/@click|v-on:click|v-model|@change|v-on:change/.test(source)
+        !/@click|v-on:click|v-model|@change|v-on:change|<Tooltip|<ATooltip|<a-tooltip/.test(
+          source,
+        )
       )
         return options;
       const code = connectButtons(options?.code ?? source, id);

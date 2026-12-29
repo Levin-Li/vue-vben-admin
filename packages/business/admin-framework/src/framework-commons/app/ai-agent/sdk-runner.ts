@@ -558,7 +558,8 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
       const reply=await updatePlan(args);
       if(reply===rejectStale)return reply;
       if(args.outcomes)goal.outcomes.requireGoals(args.outcomes.map(o=>({...o,description:connection.redact(o.description)})));
-      return JSON.stringify({notice:reply,...goal.outcomes.summary()});
+      const summary=goal.outcomes.summary();
+      return JSON.stringify({notice:reply,...summary,correction:summary.outcomes.some(o=>!o.matched)?'请按对象及版本核对 proofs，按实际类别重提对应目标。临时输入不能作提交依据。':undefined});
     },()=>control.measure?.({kind:'tool',failed:true,ms:0})),
       tool({name:'progress',description:'更新待办',parameters:z.object({remaining:z.array(z.string().min(1).max(160)).max(24)}),execute:updatePlan}));
   }
@@ -983,8 +984,10 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
           req.onText?.('');
           return submit([assistant(goal.next())]);
         }
+        const confirmed=goal.outcomes.summary().proofs.map(p=>(p.kind==='persisted'?'已保存':'已核验')+'版本 '+p.version);
         return {
           message: message(
+            (confirmed.length?'本轮已有回执：'+confirmed.join('、')+'。':'')+
             '任务未全部核实。剩余：' +
               goal.pending().join('、') +
               '。' +
@@ -1079,7 +1082,7 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
         if (stopped || uncertain || prepared.size || !nav || nav.scope?.() !== startScope)
           return blocked('原授权或未决操作需要本人核对');
         const state = protection.checkpoint();
-        const segment = handoff.next(updates.length, state.evidence, code);
+        const segment = handoff.next(updates.length, state.evidence, code,goal.milestones());
         if (!segment) return blocked('同一进度已经换过会话，不能重复发送');
         try {
           await nav.captureSessionGuard?.()();
@@ -1119,6 +1122,7 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
             work: facts.workingCopies,
             proofs: facts.proofs,
             verified: facts.receipts,
+            resultProgress:goal.milestones(),
             issues: state.failures,
             blocked: state.blocked,
             denied: decisions?.denialCount(),

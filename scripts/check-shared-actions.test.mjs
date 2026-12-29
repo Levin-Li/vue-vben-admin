@@ -118,3 +118,11 @@ test('自动关联静态表单约束，不重放绑定、动态说明或业务�
   for (const text of ['form.level','describe()','explain()','save(form)']) assert.equal(compiled.split(text).length,2);
   assert.equal(connectButtons(compiled),compiled);
 });
+
+test('静态工具提示的无事件普通按钮可以读取，不为真实点击、动态属性或提交按钮开放此能力',()=>{
+ const source='<template><Tooltip title="说明"><button aria-label="字段说明" type="button">?</button></Tooltip><Tooltip title="说明"><button type="button" aria-label="甲" @click="go">?</button><button type="submit" aria-label="乙">?</button><button type="button" aria-label="丙" v-bind="attrs">?</button></Tooltip><Tooltip :title="hint"><button type="button" aria-label="丁">?</button></Tooltip></template>';
+ const code=connectButtons(source,'Fixture.vue');
+ assert.equal(code.match(/v-business-action:hint/g)?.length,1);
+ assert.equal(code.match(/v-business-action:button/g)?.length,1);
+ assert.equal(code.match(/@click="go"/g)?.length,1);
+});

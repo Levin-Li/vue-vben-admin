@@ -1,3 +1,4 @@
+import { businessActions } from '../packages/business/admin-framework/scripts/business-actions.mjs';
 import assert from 'node:assert/strict';
 import vue from '@vitejs/plugin-vue';
 import vueJsx from '@vitejs/plugin-vue-jsx';
@@ -9,6 +10,7 @@ const server = await createServer({
   logLevel: 'error',
   server: { host: '127.0.0.1', port: 18667, hmr: false },
   plugins: [
+    businessActions((id) => id.endsWith('/scripts/agent-replay/info.vue')),
     {
       name: 'offline-provider',
       enforce: 'pre',
@@ -26,6 +28,29 @@ try {
   await server.listen();
   const base = server.resolvedUrls.local[0];
   browser = await chromium.launch({ channel: 'chrome', headless: true });
+  {
+    const probe = await browser.newPage();
+    await probe.route('**/*', (r) => {
+      if (new URL(r.request().url()).origin !== new URL(base).origin)
+        return r.abort();
+      if (r.request().isNavigationRequest())
+        return r.fulfill({ contentType: 'text/html', body: '<main></main>' });
+      return r.continue();
+    });
+    await probe.goto(base);
+    const info = await probe.evaluate(async () =>
+      (await import('/scripts/agent-replay/info.mjs')).readInfo(),
+    );
+    assert.deepEqual(info, {
+      clicks: 0,
+      actions: ['按自然日查看'],
+      effect: 'information',
+      result: '按自然日查看',
+      pending: false,
+    });
+    console.log('static-tooltip', JSON.stringify(info));
+    await probe.close();
+  }
   for (const mode of [
     'continuity',
     'click',

@@ -16,6 +16,7 @@ export interface PageOperation {
   maxLength?: number;
   required?: boolean;
   guidance?: string;
+  informationOnly?: boolean;
   formFields?: string[];
   resultRegion?: string;
   structured?: boolean;
@@ -223,6 +224,7 @@ export function operationSession(
           found.maxLength !== action.maxLength ||
           found.required !== action.required ||
           found.guidance !== action.guidance ||
+          found.informationOnly!==action.informationOnly ||
           found.resultRegion !== action.resultRegion ||
           JSON.stringify(found.formFields) !== JSON.stringify(action.formFields) ||
           found.structured !== action.structured ||
@@ -249,6 +251,7 @@ export function operationSession(
           return '用户取消，未执行，停止该操作';
         await guard();
         const live = resolve();
+        if(live.informationOnly)return live.guidance||'说明不可用';
         beforeRun?.(live);
         const result = await live.run(value, () => {
           const now = navigate();
@@ -277,6 +280,7 @@ export function operationSession(
         maxLength: action.maxLength,
         required: action.required,
         guidance: action.guidance,
+        informationOnly:action.informationOnly,
         formFields: action.formFields,
         resultRegion: action.resultRegion,
         structured: action.structured,

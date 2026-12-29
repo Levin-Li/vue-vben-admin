@@ -4,7 +4,25 @@ import { maxRequestBytes, type RequestWindow } from './request-budget';
 export function contextHandoff(window?: RequestWindow) {
   const switched = new Set<string>();
   let segment = 1;
-  function next(userRevision: number, evidence: number, cause: string) {
+  let previous:
+    | { revision: number; results: number; repeats: number; verified: number }
+    | undefined;
+  function next(
+    userRevision: number,
+    evidence: number,
+    cause: string,
+    progress?: { results: number; repeats: number; verified: number },
+  ) {
+    // 完整一段内只重复已有查询，既没有新结果也没有新回执，不能靠输入文本变化无限重开。
+    if (
+      progress &&
+      previous?.revision === userRevision &&
+      progress.results === previous.results &&
+      progress.verified === previous.verified &&
+      progress.repeats - previous.repeats >= 2
+    )
+      return;
+    if (progress) previous = { revision: userRevision, ...progress };
     const key = JSON.stringify([userRevision, evidence]);
     if (switched.has(key)) return;
     switched.add(key);

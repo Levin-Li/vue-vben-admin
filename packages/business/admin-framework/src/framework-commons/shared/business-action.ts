@@ -67,7 +67,8 @@ export function createBusinessAction(
       !owner ||
       !path ||
       !el.tagName ||
-      (mode !== 'field' &&
+      (mode==='hint'&&(!(el instanceof HTMLButtonElement)||el.type!=='button'))||
+      (mode !== 'hint' && mode !== 'field' &&
         mode !== 'choice' &&
         (el.tagName !== 'BUTTON' || typeof vnode.props?.onClick !== 'function'))
     ) {
@@ -508,6 +509,11 @@ export function registerBusinessButtons(current: () => string) {
         el.getAttribute('aria-label') || el.innerText || el.textContent,
       );
       if (!label || sensitive.test(label)) continue;
+      if(state.mode==='hint'){
+        actions.push({element:el,key:'hint:'+state.id,label,target:rowCaption(el),readOnly:true,
+          guidance:publicHint(state.hint)??'此说明不支持自动读取',informationOnly:true,run:()=>false});
+        continue;
+      }
       const row = el.closest('tr');
       const target = text(
         row

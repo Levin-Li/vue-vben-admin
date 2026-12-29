@@ -614,11 +614,21 @@ export async function openSidebar(
     key !== nav.viewKey
   )
     throw new AgentPlanError('页面已变化');
-  const matches = [...directory(nav, true)].filter(
-    ([, label]) => label === title.trim(),
-  );
-  const dest = matches[0]?.[0];
-  if (!dest || matches.length !== 1)
+  // 仅匹配当前授权目录产生的完整标题或原始层级名。不能截取路径尾段猜测目标。
+  function match(active:Navigation){
+    const paths=new Map<string,string>();
+    const matches=[...directory(active,true,paths)].filter(([key,label])=>
+      label===title.trim()||paths.get(key)===title.trim());
+    const entry=matches.length===1?matches[0]:undefined;
+    return entry&&{path:entry[0],label:entry[1],breadcrumb:paths.get(entry[0])};
+  }
+  const initial=match(nav);
+  const dest=initial?.path;
+  function unchanged(active:Navigation){
+    const found=match(active);
+    return !!found&&found.path===dest&&found.label===initial?.label&&found.breadcrumb===initial?.breadcrumb;
+  }
+  if (!dest)
     throw new AgentPlanError(
       '未找到唯一的已授权菜单，请核对完整标题和发布状态',
     );
@@ -632,7 +642,7 @@ export async function openSidebar(
       current.path !== path ||
       current.viewKey !== key ||
       current.scope?.() !== scope ||
-      directory(current, true).get(dest) !== title.trim()
+      !unchanged(current)
     )
       throw new AgentPlanError('菜单或当前授权已经变化');
   });
@@ -640,7 +650,7 @@ export async function openSidebar(
     signal?.throwIfAborted();
     const now = navigate();
     if (!now) break;
-    if (now.path === dest && directory(now, true).get(dest) === title.trim()) {
+    if (now.path === dest && unchanged(now)) {
       await guard();
       await nextTick();
       return '已从侧栏选择并进入' + title + '，请核对当前页面结果';

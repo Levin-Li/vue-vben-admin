@@ -15,6 +15,8 @@ type Proof = {
 export function outcomeEvidence() {
   const goals = new Map<string, Outcome>();
   const receipts = new Map<string, Proof>();
+  // 暂时移出可匹配集合。只有原对象原版本的完整回读才能重新提供历史保存依据。
+  const suspended = new Map<string, Proof>();
   const drafts = new Map<
     string,
     { label: string; version?: number; object?: string }
@@ -42,15 +44,35 @@ export function outcomeEvidence() {
   ) {
     drafts.set(resource, { label, version, object });
     for (const [id, p] of receipts)
-      if (p.resource === resource) receipts.delete(id);
+      if (p.resource === resource) {
+        if (
+          p.kind === 'persisted' &&
+          object &&
+          p.object === object &&
+          p.version === version
+        )
+          suspended.set(id, p);
+        receipts.delete(id);
+        for (const goal of goals.values())
+          if (goal.receipt === id) goal.receipt = undefined;
+      }
   }
   function verified(
     resource: string,
     object: string,
     version: number,
     kind: Proof['kind'],
+    storedReadback = false,
   ) {
     if (!object || !version) return;
+    for (const [id, p] of suspended) {
+      if (p.resource !== resource || p.object !== object) continue;
+      if (p.version < version) suspended.delete(id);
+      else if (storedReadback && kind === 'verified' && p.version === version) {
+        receipts.set(id, p);
+        suspended.delete(id);
+      }
+    }
     for (const [id, p] of receipts)
       if (
         p.object === object &&
@@ -91,6 +113,12 @@ export function outcomeEvidence() {
     outcomes: [...goals.values()].map((g) => ({
       ...g,
       matched: !!g.receipt && receipts.has(g.receipt),
+      missing:
+        g.receipt && receipts.has(g.receipt)
+          ? undefined
+          : '未关联有效的 ' +
+            g.needs +
+            ' 回执。仅按下方 proofs 的实际对象和版本核对，不能混用类别。',
     })),
     workingCopies: [...drafts.values()].map((d) => ({
       label: d.label,
@@ -113,6 +141,7 @@ export function outcomeEvidence() {
     clear() {
       goals.clear();
       receipts.clear();
+      suspended.clear();
       drafts.clear();
       recent.length = 0;
     },
