@@ -26,7 +26,16 @@ try {
   await server.listen();
   const base = server.resolvedUrls.local[0];
   browser = await chromium.launch({ channel: 'chrome', headless: true });
-  for (const mode of ['click', 'body', 'during', 'loop']) {
+  for (const mode of [
+    'click',
+    'body',
+    'during',
+    'loop',
+    'gate-approve',
+    'gate-reject',
+    'gate-sensitive',
+    'gate-stop',
+  ]) {
     const page = await browser.newPage({
       viewport: { width: 1750, height: 1060 },
       locale: 'zh-CN',
@@ -41,11 +50,43 @@ try {
       waitUntil: 'domcontentloaded',
     });
     const button = (name) => page.getByRole('button', { name, exact: true });
-    await page.getByRole('switch', { name: '授权所有操作' }).setChecked(true);
+    await page
+      .getByRole('switch', { name: '授权所有操作' })
+      .setChecked(mode === 'gate-sensitive' || !mode.startsWith('gate-'));
     await page
       .locator('[aria-label="输入任务"]')
       .fill('请在实验台填写设置并核对');
     await button('发送').click();
+    if (mode.startsWith('gate-')) {
+      await page
+        .getByText('等待你的决定，模型已暂停', { exact: true })
+        .waitFor();
+      if (mode === 'gate-sensitive') {
+        assert.equal(await button('允许并授权本任务普通操作').count(), 0);
+        assert.match(await page.locator('.decision-list').innerText(), /刷新/);
+      }
+      await button('允许本次').evaluate((el) => el.click());
+      await button('稍后处理').click();
+      await page.waitForTimeout(550);
+      const pending = await page.evaluate(() => window.record);
+      assert.equal(pending.calls, 3);
+      assert.equal(pending.executions, 0);
+      assert.deepEqual(
+        pending.events.map((x) => x.kind),
+        ['deferred', 'independent'],
+      );
+      if (mode === 'gate-stop') await button('停止当前任务').click();
+      else await button(mode === 'gate-approve' ? '允许本次' : '拒绝').click();
+      await page.locator('.agent-stop').waitFor({ state: 'hidden' });
+      const done = await page.evaluate(() => window.record);
+      assert.equal(done.calls, mode === 'gate-stop' ? 3 : 5);
+      assert.equal(done.executions, mode === 'gate-approve' ? 1 : 0);
+      if (mode === 'gate-approve')
+        assert(done.events.some((e) => e.kind === 'approval'));
+      console.log(mode, JSON.stringify(done));
+      await page.close();
+      continue;
+    }
     if (mode !== 'loop') {
       await page.waitForFunction(() =>
         window.record?.events.some((x) =>

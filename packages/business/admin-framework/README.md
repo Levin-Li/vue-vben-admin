@@ -167,3 +167,5 @@ AI 助手调整页面展示配置见[使用说明](docs/page-display-setting-rec
 网页助手通用交互：[使用指南](docs/ai-agent.md)、[设计](docs/ai-agent-interaction-design.md)、[实现说明](docs/ai-agent-interaction-implementation.md)。
 
 网页助手[最小参数与续读](docs/ai-agent.md#网页助手工具协议)、[设计](docs/ai-agent-interaction-design.md#模型可见协议)和[实现](docs/ai-agent-interaction-implementation.md#工具契约和局部观察)。
+
+网页助手[待确认事项与未完成成果](docs/ai-agent.md#待确认事项与未完成成果)、[人工决定与成果边界](docs/ai-agent-interaction-design.md#人工决定与成果边界)及[续办机制](docs/ai-agent-interaction-implementation.md#续办机制)。

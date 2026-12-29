@@ -11,7 +11,18 @@ const record = (window.record = { calls: 0, events: [], executions: 0 });
 function event(kind) {
   record.events.push({ kind, request: record.calls });
 }
+const sensitive = mode === 'gate-sensitive';
+const action = sensitive ? '刷新' : '操作甲';
 const nav = {
+  ...(sensitive
+    ? {
+        resolve: () => ({
+          path: '/demo',
+          resource: 'Invoice',
+          title: '实验台',
+        }),
+      }
+    : {}),
   path: '/demo',
   viewKey: 'one',
   scope: () => 'local',
@@ -28,6 +39,42 @@ window.fetch = async (url, init) => {
     return baseFetch(url, init);
   }
   const n = ++record.calls;
+  if (mode.startsWith('gate-')) {
+    const body = JSON.parse(init.body);
+    const outputs = body.messages.filter((m) => m.role === 'tool');
+    if (n === 2 && outputs.at(-1)?.content.includes('confirmation_required'))
+      event('deferred');
+    if (n === 4 && JSON.stringify(body.messages).includes('approved_once'))
+      event('approval');
+    const step = [
+      ['execute', { target: action }],
+      ['execute', { target: '核对乙' }],
+      ['plan', { waitForConfirmation: true }],
+      ['execute', { target: '@' + action }],
+    ][n - 1];
+    const message = step
+      ? {
+          role: 'assistant',
+          content: null,
+          tool_calls: [
+            {
+              id: 'g' + n,
+              type: 'function',
+              function: { name: step[0], arguments: JSON.stringify(step[1]) },
+            },
+          ],
+        }
+      : { role: 'assistant', content: '已结束本地回放' };
+    return Response.json({
+      id: 'r' + n,
+      object: 'chat.completion',
+      created: 1,
+      model: 'offline',
+      choices: [
+        { index: 0, message, finish_reason: step ? 'tool_calls' : 'stop' },
+      ],
+    });
+  }
   if (n > 25) throw Error('夹具异常');
   if (mode === 'body' && n === 4) {
     const body = new ReadableStream({
@@ -100,8 +147,29 @@ window.fetch = async (url, init) => {
 registerOperationSurface(() => ({
   path: '/demo',
   title: '实验台',
-  revision: 'v1',
+  revision: 'v' + record.executions,
+  summary: '次数' + record.executions,
   actions: [
+    ...(mode.startsWith('gate-')
+      ? [
+          {
+            key: 'manual',
+            label: action,
+            confirm: '核对当前对象',
+            run: () => {
+              record.executions++;
+            },
+          },
+          {
+            key: 'read',
+            label: '核对乙',
+            readOnly: true,
+            run: () => {
+              event('independent');
+            },
+          },
+        ]
+      : []),
     {
       label: '设置',
       key: 'setup',

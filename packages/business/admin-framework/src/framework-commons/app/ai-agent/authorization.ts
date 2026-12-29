@@ -9,6 +9,7 @@ export interface TaskAuthorization {
   automatic(resource: string, text: string): boolean;
   grant(): void;
   revoke(): void;
+  onInvalidated?(listener: () => void): () => void;
   finish(): void;
 }
 export const authorizationStorageKey = (user: string) =>
@@ -20,6 +21,8 @@ export function createTaskAuthorization(options: {
   request?: string;
   changed?: (enabled: boolean) => void;
 }): TaskAuthorization {
+  const listeners = new Set<() => void>();
+  const invalidate = () => listeners.forEach((fn) => fn());
   const identity = options.scope();
   let override: boolean | undefined;
   let finished = false;
@@ -32,6 +35,8 @@ export function createTaskAuthorization(options: {
     options.changed?.(live() && (override ?? options.global()));
   const stop = () => {
     finished = true;
+    invalidate();
+    listeners.clear();
     update();
   };
   options.signal.addEventListener('abort', stop, { once: true });
@@ -40,8 +45,12 @@ export function createTaskAuthorization(options: {
     if (!live()) throw new Error('本任务授权已失效，请重新发起任务');
     assertAgentResource(resource);
     // 财务动作必须有明确授权，提及禁止事项或只读上下文不构成授权。
-    if (/申请红冲|红字冲销|发起退款|确认付款/.test(text) && (!request ||
-      /只读|仅查|禁止|严禁|不得|不要|不修改|仅修改|只操作/.test(request) || !request.includes(text.trim())))
+    if (
+      /申请红冲|红字冲销|发起退款|确认付款/.test(text) &&
+      (!request ||
+        /只读|仅查|禁止|严禁|不得|不要|不修改|仅修改|只操作/.test(request) ||
+        !request.includes(text.trim()))
+    )
       throw new Error('该操作会改变业务数据，超出本任务授权，仅可查看');
     if (
       saving(text) &&
@@ -62,6 +71,7 @@ export function createTaskAuthorization(options: {
     assert,
     amend(value) {
       request = value;
+      invalidate();
     },
     automatic(resource, text) {
       if (!live()) return false;
@@ -83,7 +93,12 @@ export function createTaskAuthorization(options: {
         update();
       }
     },
+    onInvalidated(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
     revoke() {
+      invalidate();
       override = false;
       update();
     },

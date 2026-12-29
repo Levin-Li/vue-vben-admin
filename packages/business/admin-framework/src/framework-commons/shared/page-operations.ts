@@ -27,7 +27,11 @@ export interface PageOperation {
   referenceScope?: string;
   run: (value?: string, check?: () => void) => unknown;
 }
+export interface ListObservation {
+  page:number;pageSize:number;records:number;sample:number;total:number|null;hasNext:boolean|null;mode:'cursor'|'page';
+}
 export interface OperationSurface {
+  list?:ListObservation;
   purpose?: 'page-display-settings';
   path: string;
   title: string;
@@ -92,6 +96,7 @@ export function activePageOperationPurpose(path: string) {
 }
 
 interface OperationObservation {
+  list?:ListObservation;
   feedback?: string;
   title: string;
   purpose?: 'page-display-settings';
@@ -283,6 +288,7 @@ export function operationSession(
     });
     return {
       title: view.title,
+      list:view.list,
       ...(view.purpose ? { purpose: view.purpose } : {}),
       surface: view.dialog ? '弹窗' : '当前页面',
       ...(view.feedback ? {feedback:view.feedback.length<=2400?view.feedback:'结果过长，未完整展示，需缩小范围后复查'}:{}),

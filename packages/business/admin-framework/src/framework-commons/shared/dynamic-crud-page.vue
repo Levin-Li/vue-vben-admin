@@ -10949,7 +10949,13 @@ if (!props.embedded) usePageOperations(()=>{
     ? '第'+(activeCursorState.value.index+1)+'页，'+(activeCursorState.value.hasMore?'有下一页':'无下一页')
     : '第'+pagination.current+'页，每页 '+pagination.pageSize+' 条，'+
       (pagination.total>0 ? '共 '+pagination.total+' 条，'+(pagination.current*pagination.pageSize<pagination.total?'有下一页':'无下一页') : '总数未核实');
+  const total=!cursorMode.value && Number.isSafeInteger(pagination.total) && pagination.total>0 ? pagination.total : null;
   return {path:pageEntryPath,title:props.config.title,dialog:detail,
+    list:detail?undefined:{
+      mode:cursorMode.value?'cursor':'page',page:cursorMode.value?activeCursorState.value.index+1:pagination.current,
+      pageSize:pagination.pageSize,records:visibleDataSource.value.length,sample:rows.length,total,
+      hasNext:cursorMode.value?activeCursorState.value.hasMore:total===null?null:pagination.current*pagination.pageSize<total,
+    },
     versioned: rows.some(row => Number.isSafeInteger(row.definitionVersion)),
     revision:JSON.stringify([agentRevision(),searchState,rows.map(row=>[rowLoadingScope(row),row.tenantId,row.optimisticLock,row.definitionVersion]),selectedRows.value.map(row=>[rowLoadingScope(row),row.tenantId,row.optimisticLock])]),
     summary:(detail?'详情':'当前页记录数 '+visibleDataSource.value.length+'，展示前 '+rows.length+' 条，'+paginationText)+JSON.stringify(rows.map((r,i)=>({row:i+1,...agentSummary(orderedVisibleTableFields.value.filter(f=>!hasTableCellSlot(f.key)),r)}))),

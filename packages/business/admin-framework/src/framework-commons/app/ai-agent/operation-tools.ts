@@ -7,7 +7,7 @@ import { createDocumentLookup } from './document-lookup';
 import type { TaskAuthorization } from './authorization';
 import { h } from 'vue';
 import { tool } from '@openai/agents-core';
-import { z } from 'zod';
+import { z } from 'zod/v4';
 import { operationSession } from '../../shared/page-operations';
 import type { Navigation } from './page';
 import { exclusive, taskJournal, watchDecision } from './action-task';
@@ -21,6 +21,7 @@ import {
 import { AgentPlanError } from './skills';
 
 interface Context {
+  decisions?:import('./decision-queue').Decisions;
   measure?:(sample:import('./turn-cost').CostSample)=>void;
   authorization?: TaskAuthorization;
   provideObservation?: (observe: () => Promise<string>) => void;
@@ -41,13 +42,23 @@ interface Context {
   redact: (value: string) => string;
 }
 
-// 等待真正的用户确认。模型不能传入“已同意”，也不能操作此弹窗。
+// 派发前中断仅返回状态，不把控件闭包和参数交给模型。
+class AwaitingDecision extends OperationFailure {
+  constructor(readonly result:{status:string;confirmationId?:string}){
+    super(result.status==='denied'?'用户已拒绝，禁止以其他方式执行相同操作':result.status==='expired'?'确认已失效，请复查当前对象':'等待本人决定，尚未执行。可继续独立目标。','permission');
+  }
+}
+function ordinaryOperation(resource:string,label:string){
+  return !/红冲|冲红|作废|撤销申请|确认开票|退款|付款/.test(label)
+    && receiptKind(label)!=='生成菜单' && ordinaryAgentConfirmation(resource,label);
+}
 async function confirmOperation(
   ctx: Context,
   label: string,
   reason: string,
   image?: string,
   forceManual = false,
+  bound?:{binding:string;scope:string},
 ) {
   const nav = ctx.navigate();
   const resource = nav?.resolve?.(nav.path)?.resource || nav?.path || '';
@@ -56,8 +67,18 @@ async function confirmOperation(
   } catch {
     throw new OperationFailure('当前任务未授权此操作，请核对权限与用户要求','permission');
   }
-  const ordinary = !forceManual && !image && !/红冲|冲红|作废|撤销申请|确认开票|退款|付款/.test(label) && receiptKind(label) !== '生成菜单' && ordinaryAgentConfirmation(resource, label);
-  if (ordinary && ctx.authorization?.automatic(resource, label)) {
+  const ordinary = !forceManual && !image && ordinaryOperation(resource,label);
+  const automatic=ordinary && !!ctx.authorization?.automatic(resource,label);
+  // 视觉分享和未知写入复核仍走本人核验专用入口。
+  if(ctx.decisions && bound && !image && !forceManual){
+    const result=ctx.decisions.check({...bound,resource,label,description:reason,ordinary},automatic);
+    if(result.status==='approved'){
+      recordAgentManualConfirmation(label+' '+reason,resource);
+      return ctx.checkpoint();
+    }
+    if(result.status!=='automatic')throw new AwaitingDecision(result);
+  }
+  if (automatic) {
     return ctx.checkpoint();
   }
   const { Modal } = await import('ant-design-vue');
@@ -146,6 +167,13 @@ export function operationTools(ctx: Context) {
     const nav = ctx.navigate();
     if (nav && scope === nav.scope?.() && canOperateCurrent(nav)) return nav;
   }
+  let approvalTarget:{binding:string;scope:string}|undefined;
+  const localIds=new WeakMap<object,number>();
+  function localId(obj:unknown){
+    if(!obj || !['object','function'].includes(typeof obj))return;
+    if(!localIds.has(obj as object))localIds.set(obj as object,++serial);
+    return localIds.get(obj as object);
+  }
   const session = operationSession(
     () => (valid && !ctx.signal()?.aborted ? authorized() : undefined),
     async (label, target, reason) => {
@@ -153,7 +181,7 @@ export function operationTools(ctx: Context) {
         !(await confirmOperation(
           ctx,
           label,
-          [target, reason].filter(Boolean).join(' · '),
+          [target, reason].filter(Boolean).join(' · '),undefined,false,approvalTarget,
         ))
       )
         return false;
@@ -172,7 +200,7 @@ export function operationTools(ctx: Context) {
       covered: session.covered,
       beforeRun: (kind,readOnly) => start(!readOnly && !['输入', '选择'].includes(kind)),
       ready: async () => !ctx.signal()?.aborted && (await ctx.checkpoint()),
-      confirm: (name, reason) => confirmOperation(ctx, name, reason),
+      confirm: (name, reason) => confirmOperation(ctx, name, reason,undefined,false,approvalTarget),
       shareText: (text) => confirmOperation(ctx, '分享本地识字结果', text, undefined, true),
       share: (uri) =>
         confirmOperation(
@@ -210,11 +238,13 @@ export function operationTools(ctx: Context) {
     if (generation !== ctx.generation?.()) {
       current = [];
       reusable = [];
+      configurations.clear();cursors.clear();lastRegions=undefined;
       generation = ctx.generation?.();
       previous = '';
       readFrame=frameReader();
     }
     if (!valid || !ctx.navigate() || ctx.navigate()?.scope?.() !== scope) {
+      ctx.decisions?.invalidate();configurations.clear();
       current = [];
       fail('指令或授权已变化，请按最新要求重新观察','permission');
     }
@@ -259,6 +289,7 @@ export function operationTools(ctx: Context) {
   }
   async function guardedNow(title: string, work: () => Promise<unknown>) {
     dispatched = false;
+    approvalTarget=undefined;
     const nav = ctx.navigate();
     const started=performance.now();
     let failed=false;
@@ -338,6 +369,11 @@ export function operationTools(ctx: Context) {
           : '请核对页面、权限或当前目标',
       );
       ctx.signal()?.throwIfAborted();
+      if(error instanceof AwaitingDecision && !journal.unknown()){
+        return ctx.redact(JSON.stringify({success:false,executed:false,...error.result,reason:error.message,
+          completed:actions.slice(0,-1),retryAllowed:false,otherActionsAllowed:true}));
+      }
+      if(!(error instanceof AgentPlanError))ctx.decisions?.invalidate();
       const stage = journal.unknown() ? 'write'
         : error instanceof OperationFailure ? error.stage
         : dispatched ? 'control' : 'target';
@@ -397,6 +433,7 @@ export function operationTools(ctx: Context) {
     return JSON.stringify([nav.path,nav.viewKey,generation,surface,offset]);
   }
   let lastOffset=0;
+  let lastRegions:unknown;
   // 确认类控件仅允许本次详情读取关联新编号，旧编号不得用于派发。
   const detailIds=new Map<string,string>();
   async function snapshot(offset = 0, delta = false, partial=false) {
@@ -411,6 +448,7 @@ export function operationTools(ctx: Context) {
       if (live?.path !== nav.path || live.viewKey !== nav.viewKey)
         fail('页面已切换，请重新观察');
     }
+    if(lastPath!==undefined&&(lastView!==nav.viewKey||lastPath!==nav.path))ctx.decisions?.invalidate();
     if (lastView !== nav.viewKey) visit++;
     lastView = nav.viewKey;
     lastPath = nav.path;
@@ -424,6 +462,7 @@ export function operationTools(ctx: Context) {
     ctx.measure?.({kind:'dom'});
     if(page.actions.length)ctx.measure?.({kind:'metadata'});
     ctx.onErrors?.(dom.errors);
+    lastRegions=undefined;
     if(ui.blocked?.()){
       readFrame=frameReader();previous="";current=[];references.clear();reusable=[];
       return {revision,title:'当前前景不可安全操作',actions:[],messages:undefined,summary:undefined,errors:undefined,sections:undefined,feedback:undefined,pending:journal.pending(),scopeNotice:'请处理当前确认层或重新观察，不能穿透操作背景界面。'};
@@ -478,10 +517,17 @@ export function operationTools(ctx: Context) {
       if(old && partial)detailIds.set(old.id,id);
       references.set(id, item.id);
       if(stamp && target)reusable.push({id,stamp,provider:target.provider,key:target.key,element:target.element});
-      return { ...item, id, ...(stable?{reusable:true}:{}) };
+      const policy=item.confirmation
+        ? item.kind!=='图像' && ordinaryOperation(nav.resolve?.(nav.path)?.resource||nav.path,item.label)?'check_on_dispatch':'manual'
+        : operation?'declared_read_only':item.readOnly?'local':'check_on_dispatch';
+      return { ...item, id, policy, ...(stable?{reusable:true}:{}) };
     });
+    const regions=dom.regions?.length?dom.regions:undefined;
+    lastRegions={list:page.list,regions,moreControls:page.next!=null||dom.next!=null};
     const data = {
       ...page,
+      regions,
+      work:workStatus(),
       actions: current,
       groups: {
         fields:current.flatMap((a,i)=>['输入','选择'].includes(a.kind)?[i]:[]),
@@ -503,7 +549,7 @@ export function operationTools(ctx: Context) {
     };
     const normalized = JSON.stringify({
       ...data,
-      pending: undefined,
+      pending: undefined, work:undefined,
       actions: current.map(({ id, ...rest }) => rest),
       view: [nav.path,nav.viewKey,offset,generation],
     });
@@ -527,10 +573,12 @@ export function operationTools(ctx: Context) {
   async function perform(
     item: Item,
     value: string,
-  ): Promise<{ result: string; effect: string; evidence?: string[]; version?:number; page: Awaited<ReturnType<typeof snapshot>> }> {
+  ): Promise<{ result: string; effect: string; receipt?:string; evidence?: string[]; version?:number; page: Awaited<ReturnType<typeof snapshot>> }> {
     const nav = authorized() ?? fail('当前页面已变化','target');
     if (lastPath !== nav.path || lastView !== nav.viewKey || journal.pending())
       fail('页面已改变或存在未核实操作，请先 verify',journal.pending()?'write':'target');
+    if([...document.querySelectorAll('.ant-modal-confirm,.ant-popconfirm,[role="alertdialog"]')].some(el=>el.getClientRects().length&&!el.closest('.agent-panel,.agent-floating-window')))
+      fail('请处理原页面确认，不能穿透操作背景控件','permission');
     const limit=typeof item.maxLength==='number'?item.maxLength:500;
     if(value.length>limit)fail('该控件输入上限为'+limit+'字符');
     if(item.structured===true && item.kind==='输入' && !item.confirmation){
@@ -569,6 +617,16 @@ export function operationTools(ctx: Context) {
       value,
       interactionKey(item, ref),
     ]);
+    const origin=binding(item.id);
+    const {id:temporary,...metadata}=item;
+    const destination=item.kind==='拖拽'?binding(value):undefined;
+    approvalTarget=origin?{
+      binding:JSON.stringify([localId(origin.provider),localId(origin.element),ref.startsWith('ui')?undefined:origin.key]),
+      scope:JSON.stringify([generation,nav.path,nav.viewKey,surface,origin.key,origin.revision,origin.structuredScope,origin.referenceScope,metadata,value,destination?.key,localId(destination?.element)]),
+    }:undefined;
+    if(ctx.decisions && item.confirmation && !approvalTarget)fail('当前目标失效','target');
+    if(approvalTarget && ctx.decisions?.refused(resource,approvalTarget.binding,item.label))
+      throw new AwaitingDecision({status:'denied'});
     record?.before(item.label, item.target);
     if (item.confirmation) {
       try {
@@ -705,6 +763,8 @@ export function operationTools(ctx: Context) {
     decision?.close();
     decision = undefined;
     const field = item.kind === '输入' || item.kind === '选择';
+    // 已派发的编辑或需确认的操作可能改变其他待确认项的作用对象。
+    if(field||item.confirmation)ctx.decisions?.invalidate();
     const effect = proof?.verified ? 'verified' : facts.error || page.errors?.length ? 'error'
       : item.structured && !item.confirmation ? 'working-copy'
       : field && !item.confirmation ? 'field' : previous !== before ? 'view' : 'triggered';
@@ -715,12 +775,16 @@ export function operationTools(ctx: Context) {
         ? JSON.stringify([resource, page.feedback, page.summary, page.sections])
         : undefined;
     goal?.note(safeLabel(lastAction), state);
+    if(effect==='working-copy')goal?.outcomes.edit(resource,safeLabel(item.label),record?.version(),record?.object());
+    if(facts.results.size&&!facts.error)goal?.outcomes.remember('已观察 '+facts.results.size+' 组临时或页面查询结果，须另核对保存状态');
+    const receipt=proof?.verified && record?goal?.outcomes.verified(resource,record.object(),record.version(),stage==='保存'?'persisted':'verified'):undefined;
+    if('actions' in page && page.actions)Object.assign(page,{work:workStatus()});
     return { effect, result: field && !item.structured && !item.confirmation && effect==='field'
       ? '字段已处理，请查看当前值或状态。仅因编号变化无需重复填写。' : proof?.verified ? '已核实本次业务回读' : page.feedback ? '请读取 feedback 中的实际反馈，工作副本修改不代表保存' : result, page,
-      version: proof?.verified ? record?.version() : undefined,
+      receipt,version: proof?.verified ? record?.version() : undefined,
       evidence: proof?.verified ? record?.summary().verified : undefined };
   }
-  const binding = (id: string): {provider:unknown;key:string;element?:HTMLElement;structuredScope?:string;referenceScope?:string}|undefined => {
+  const binding = (id: string): {provider:unknown;key:string;element?:HTMLElement;revision?:string;structuredScope?:string;referenceScope?:string}|undefined => {
     const ref = references.get(id);
     if (!ref) return;
     return ref.startsWith('ui') ? fallback?.binding(ref) : session.binding(ref);
@@ -735,12 +799,17 @@ export function operationTools(ctx: Context) {
   }
   const isReference=(id:string)=>/^[a-f0-9]+-(?:op|ui)\d+(?: |$)/.test(id);
   function locate(id: string) {
+    const active=authorized();
+    if(!active||active.path!==lastPath||active.viewKey!==lastView)
+      return fail('页面或授权已变化，请重新观察','target');
     if (!isReference(id)) {
       const label = id.replace(/^@/,'').trim();
       const match = current.filter((a) => a.label === label || (/^[\u4e00-\u9fff]{2}$/.test(label) && a.label === label.split('').join(' ')));
       if (match.length !== 1 || !uniqueName(match[0]!.label))
         throw new ProtocolFailure('名称缺失或不唯一，请观察后使用编号',{
           status:match.length?'ambiguous':'missing',error:match.length?'AMBIGUOUS_TARGET':'MISSING_TARGET',field:'target',
+          context:lastRegions,
+          available:current.slice(0,12).map(a=>({id:a.id,kind:a.kind,label:a.label})),
           candidates:match.map(a=>({id:a.id,label:a.label,kind:a.kind,group:a.target||dialogTitle||pageTitle})),
           accepted:['完整唯一名称','当前有效编号'],
         },'target');
@@ -789,6 +858,18 @@ export function operationTools(ctx: Context) {
   });
   const lookup = createDocumentLookup(getEnabledFrontendModules, ctx.navigate);
   const configurations = new Map<string, {items:Record<string,unknown>[]; provider:unknown; key:string; boundary:string; view:string|undefined; generation:number|undefined}>();
+  function workStatus(){
+    if(!goal?.outcomes.hasDraft())return;
+    const references=[...configurations].slice(-12).map(([ref,saved])=>{
+      const field=current.find(a=>{
+        if(!a.structured||a.confirmation)return false;
+        const live=binding(a.id);
+        return live?.provider===saved.provider&&live?.key===saved.key&&live?.structuredScope===saved.boundary&&saved.view===lastView&&saved.generation===generation;
+      });
+      return {ref,availableHere:!!field,target:field?.id};
+    });
+    return {persistence:'unverified',references,notice:'仅保留可重验的输入。离开后页面编辑可能丢失，原对象和版本可核实才允许复用。'};
+  }
   async function localSteps(ids: string[]) {
     const initialView = lastView, initialSurface = surface;
     const completed: string[] = [];
@@ -879,7 +960,9 @@ export function operationTools(ctx: Context) {
       origin?.structuredScope &&
       target?.structuredScope === origin.structuredScope &&
       target.provider === origin.provider &&
-      target.key === origin.key
+      target.key === origin.key &&
+      ctx.redact(JSON.stringify(items))===JSON.stringify(items) &&
+      !/(?:password|private.?key|api.?key|bearer |secret|credential|token|密钥|令牌|凭据|密码)/i.test(JSON.stringify(items))
     ) {
       const identical = [...configurations.entries()].find(
         ([, saved]) =>
@@ -904,7 +987,7 @@ export function operationTools(ctx: Context) {
         configurations.delete(configurations.keys().next().value!);
     }
     if (data.then?.length) result = await localSteps(data.then);
-    return { ...(result as object), configurationRef };
+    return { ...(result as object), configurationRef,work:workStatus() };
   }
   const structuredDescription =
     '外层传 id 和 items（对象数组、单对象或对应 JSON 文本），也可用同页同版本的 ref 代替 items，overrides 按 index 局部覆盖。then 可用 @完整唯一名称组合 composable 本地或只读按钮。仅填写，不代表保存。';
@@ -1061,9 +1144,14 @@ export function operationTools(ctx: Context) {
       return { error: '说明不可用，请复查会话或继续观察授权页面' };
     }
   }
-  async function many(items: Search[]) {
+  async function many(items: Search[],includeCapabilities=false) {
     const results = [];
-    for (const item of items) results.push(await documents(item));
+    for(const item of items){
+      if(includeCapabilities && item.query && !item.ref){
+        const {menus,menuCursor,capabilities,total}=await context(item.query,item.offset);
+        results.push({menus,menuCursor,capabilities,total,...await documents(item)});
+      }else results.push(await documents(item));
+    }
     return { items: results };
   }
   async function observe(offset: number, target?: string, since?: number) {
@@ -1164,6 +1252,8 @@ export function operationTools(ctx: Context) {
       );
     }
 
+    if (item.structured===true && !item.confirmation && !value.startsWith('cfg-') && ctx.decisions)
+      return project(await fillStructured({id:data.id,items:value,then:data.then}));
     if (item.structured === true && value.startsWith('cfg-'))
       return project(
         await fillStructured({ id: data.id, ref: value, then: data.then }),
@@ -1253,11 +1343,10 @@ export function operationTools(ctx: Context) {
       used.add(identity(live));
       try {
         const argument = input(live, value);
-        if (live.structured && argument.startsWith('cfg-'))
-          await fillStructured({ id: live.id, ref: argument });
+        if(live.structured)await fillStructured(argument.startsWith('cfg-')?{id:live.id,ref:argument}:{id:live.id,items:argument});
         else await perform(live, argument);
       } catch (error) {
-        if (!(error instanceof OperationFailure)) throw error;
+        if (error instanceof AwaitingDecision || !(error instanceof OperationFailure)) throw error;
         throw new ProtocolFailure(
           '第' +
             (done + 1) +
@@ -1331,10 +1420,10 @@ export function operationTools(ctx: Context) {
       ? [
           protocolTool(
             'discover',
-            '按 query 查授权菜单、能力和操作说明。ref 读章节，cursor 接续 cursor 或 menuCursor，items 批量查说明。文档仅作参考。',
+            '按 query 查授权菜单、能力和操作说明。ref 读章节，cursor 接续 cursor 或 menuCursor，items 批量查能力和说明。文档仅作参考。',
             (args) =>
               guarded('读取当前环境', async () => {
-                if ('items' in args) return many(args.items);
+                if ('items' in args) return many(args.items,true);
                 if ('cursor' in args) {
                   const next = resume(args.cursor, true);
                   return next.menus
@@ -1397,9 +1486,18 @@ export function operationTools(ctx: Context) {
 
     protocolTool(
       'observe',
-      '查看当前页面，groups 为 actions 的零起始下标。target 查看详情，cursor 续读。仅 reusable 可跨完整观察复用。since 仅用于同页增量。',
+      '查看当前页面，groups 为 actions 的零起始下标。target 查看详情，targets 并查字段及关联，cursor 只续读控件。list 为业务分页，regions 只表示渲染现场，null 为未知。仅 reusable 可跨完整观察复用。since 仅用于同页增量。',
       (args) =>
         guarded('观察页面', async () => {
+          if('targets' in args){
+            const frame=await snapshot(args.offset,false,true);
+            const nav=authorized()??fail('授权已变化','permission');
+            const pages=nav.directory?.().filter(p=>p.path===nav.path);
+            return {revision,errors:frame.errors,pending:journal.pending(),details:args.targets.map(t=>{
+              try{return describeAction(locate(detailIds.get(t)??t),pages?.length===1?pages[0]:undefined)}
+              catch(error){if(error instanceof ProtocolFailure)return {...error.details,reason:error.message};throw error}
+            })};
+          }
           if ('cursor' in args)
             return observe(resume(args.cursor, false).offset);
           const target =
