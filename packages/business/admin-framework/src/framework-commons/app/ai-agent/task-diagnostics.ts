@@ -17,6 +17,10 @@ const labels = {
   advanced: '新证据',
   compressed: '已压缩',
   over_limit: '请求超限',
+  context_limit: '供应商上下文超限',
+  reserve: '为下一次回执预留空间',
+  handoff: '切换模型会话',
+  intercepted: '已拦截重复输入',
   response_over_limit: '响应超限',
   interrupted: '连接中断',
   timeout: '请求超时',
@@ -29,7 +33,9 @@ const labels = {
   transport_abort: '传输取消',
 } as const;
 const names = [
-  'discover','execute','plan',
+  'discover',
+  'execute',
+  'plan',
   'observe',
   'context',
   'navigate',

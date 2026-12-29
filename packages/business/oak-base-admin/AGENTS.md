@@ -69,3 +69,5 @@
 [模块文档索引（用户与开发者）](docs/modules/README.md)
 
 [成员管理用户手册](docs/modules/member-management-user.md#核对结果与排错)说明如何核对成员资料、排查查询范围和区分只读权限。
+
+[网页模型上下文不足](docs/ai-agent-business.md#网页模型上下文不足)说明长任务续办与安全限制。

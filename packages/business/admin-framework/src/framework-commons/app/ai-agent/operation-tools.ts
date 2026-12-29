@@ -1,3 +1,4 @@
+import {structuredDrafts} from './structured-draft';
 import {protocolTool} from './tool-protocol';
 import { applyOverrides, decodeItems, OperationFailure, operationFailure, validSteps, type FailureStage } from './structured-contract';
 import { describeAction, discoverCapabilities, frameReader } from './capability-index';
@@ -24,6 +25,7 @@ interface Context {
   decisions?:import('./decision-queue').Decisions;
   measure?:(sample:import('./turn-cost').CostSample)=>void;
   authorization?: TaskAuthorization;
+  provideContinuity?:(read:()=>unknown,dispose:()=>void)=>void;
   provideObservation?: (observe: () => Promise<string>) => void;
   goal?: ReturnType<typeof executionGoal>;
   generation?: () => number;
@@ -128,6 +130,20 @@ async function confirmOperation(
 
 export function operationTools(ctx: Context) {
   const goal = ctx.goal;
+  const drafts = structuredDrafts(ctx.redact);
+  // 引用只记录重验所需的本地绑定；不通过缓存提供过期字段或写入句柄。
+  const fields = new Map<string, { label: string; stamp: string; offset: number }>();
+  const docs = new Set<string>();
+  const draftTargets = new Map<string, string>();
+  function clearTemporary() {
+    fields.clear();
+    docs.clear();
+    drafts.clear();
+    draftTargets.clear();
+    configurations.clear();
+    cursors.clear();
+  }
+  ctx.signal()?.addEventListener('abort', clearTemporary, { once: true });
   let receipts: ReturnType<typeof observeReceipts> | undefined;
   const versioned = new Set<string>();
   let lastVerified: ReturnType<NonNullable<Context['goal']>['forResource']> | undefined;
@@ -238,13 +254,13 @@ export function operationTools(ctx: Context) {
     if (generation !== ctx.generation?.()) {
       current = [];
       reusable = [];
-      configurations.clear();cursors.clear();lastRegions=undefined;
+      clearTemporary();lastRegions=undefined;
       generation = ctx.generation?.();
       previous = '';
       readFrame=frameReader();
     }
     if (!valid || !ctx.navigate() || ctx.navigate()?.scope?.() !== scope) {
-      ctx.decisions?.invalidate();configurations.clear();
+      ctx.decisions?.invalidate();clearTemporary();
       current = [];
       fail('指令或授权已变化，请按最新要求重新观察','permission');
     }
@@ -573,7 +589,7 @@ export function operationTools(ctx: Context) {
   async function perform(
     item: Item,
     value: string,
-  ): Promise<{ result: string; effect: string; receipt?:string; evidence?: string[]; version?:number; page: Awaited<ReturnType<typeof snapshot>> }> {
+  ): Promise<{ result: string; effect: string; execution:{success:boolean;executed:boolean}; receipt?:string; evidence?: string[]; version?:number; page: Awaited<ReturnType<typeof snapshot>> }> {
     const nav = authorized() ?? fail('当前页面已变化','target');
     if (lastPath !== nav.path || lastView !== nav.viewKey || journal.pending())
       fail('页面已改变或存在未核实操作，请先 verify',journal.pending()?'write':'target');
@@ -769,7 +785,7 @@ export function operationTools(ctx: Context) {
       : item.structured && !item.confirmation ? 'working-copy'
       : field && !item.confirmation ? 'field' : previous !== before ? 'view' : 'triggered';
     // 只在本轮比较不同的字段和结果，恢复提示只保留脱敏操作名称。
-    const state = effect === 'error' || effect === 'triggered' ? undefined : effect === 'field' || effect === 'working-copy'
+    const state = effect === 'error' || effect === 'triggered' ? undefined : effect === 'working-copy'
       ? JSON.stringify([resource, identity(item), value])
       : page.feedback || page.summary || page.sections?.length
         ? JSON.stringify([resource, page.feedback, page.summary, page.sections])
@@ -781,7 +797,7 @@ export function operationTools(ctx: Context) {
     if('actions' in page && page.actions)Object.assign(page,{work:workStatus()});
     return { effect, result: field && !item.structured && !item.confirmation && effect==='field'
       ? '字段已处理，请查看当前值或状态。仅因编号变化无需重复填写。' : proof?.verified ? '已核实本次业务回读' : page.feedback ? '请读取 feedback 中的实际反馈，工作副本修改不代表保存' : result, page,
-      receipt,version: proof?.verified ? record?.version() : undefined,
+      execution:{success:effect!=='error',executed:dispatched},receipt,version: proof?.verified ? record?.version() : undefined,
       evidence: proof?.verified ? record?.summary().verified : undefined };
   }
   const binding = (id: string): {provider:unknown;key:string;element?:HTMLElement;revision?:string;structuredScope?:string;referenceScope?:string}|undefined => {
@@ -856,10 +872,26 @@ export function operationTools(ctx: Context) {
       throw new AgentPlanError('仍有未核实的写入，不能自动继续');
     return guarded('恢复前观察', () => snapshot());
   });
+  ctx.provideContinuity?.(
+    () => ({
+      work: workStatus(),
+      drafts: drafts.list().slice(-12),
+      documentRefs: [...docs].slice(-8),
+      fieldRefs: [...fields]
+        .filter(([, f]) => current.some((item) => item.label === f.label))
+        .slice(-12)
+        .map(([ref, f]) => ({ ref, label: f.label })),
+      pendingWrite: journal.pending(),
+    }),
+    () => {
+      ctx.signal()?.removeEventListener('abort', clearTemporary);
+      clearTemporary();
+    },
+  );
   const lookup = createDocumentLookup(getEnabledFrontendModules, ctx.navigate);
   const configurations = new Map<string, {items:Record<string,unknown>[]; provider:unknown; key:string; boundary:string; view:string|undefined; generation:number|undefined}>();
   function workStatus(){
-    if(!goal?.outcomes.hasDraft())return;
+    if(!goal?.outcomes.hasDraft()&&!drafts.list().length)return;
     const references=[...configurations].slice(-12).map(([ref,saved])=>{
       const field=current.find(a=>{
         if(!a.structured||a.confirmation)return false;
@@ -868,7 +900,7 @@ export function operationTools(ctx: Context) {
       });
       return {ref,availableHere:!!field,target:field?.id};
     });
-    return {persistence:'unverified',references,notice:'仅保留可重验的输入。离开后页面编辑可能丢失，原对象和版本可核实才允许复用。'};
+    return {persistence:'unverified',references,drafts:drafts.list().slice(-12),notice:'仅保留可重验的输入。离开后页面编辑可能丢失，原对象和版本可核实才允许复用。'};
   }
   async function localSteps(ids: string[]) {
     const initialView = lastView, initialSurface = surface;
@@ -1139,6 +1171,11 @@ export function operationTools(ctx: Context) {
     ctx.measure?.({ kind: 'document' });
     try {
       const result = await lookup(args);
+      if(!result.error){
+        for(const hit of result.items??[])docs.add(hit.ref);
+        if(args.ref)docs.add(args.ref);
+        while(docs.size>128)docs.delete(docs.values().next().value!);
+      }
       return { ...result, cursor: continuation(result.next, args) };
     } catch {
       return { error: '说明不可用，请复查会话或继续观察授权页面' };
@@ -1154,6 +1191,33 @@ export function operationTools(ctx: Context) {
     }
     return { items: results };
   }
+  function describeField(item: Item, page?: Parameters<typeof describeAction>[1]) {
+    const detail = describeAction(item, page);
+    const origin = binding(item.id);
+    if (!origin || !uniqueName(item.label) || item.confirmation) return detail;
+    const stamp = JSON.stringify([
+      generation,
+      lastPath,
+      lastView,
+      surface,
+      localId(origin.provider),
+      localId(origin.element),
+      origin.key,
+      origin.revision,
+      origin.structuredScope,
+      origin.referenceScope,
+      identity(item),
+      item.format,
+      item.options,
+      item.required,
+      item.maxLength,
+    ]);
+    const old = [...fields].find(([, value]) => value.stamp === stamp);
+    const ref = old?.[0] ?? 'field-' + crypto.randomUUID();
+    fields.set(ref, { label: item.label, stamp, offset: lastOffset });
+    if (fields.size > 128) fields.delete(fields.keys().next().value!);
+    return { ...detail, knowledgeRef: ref };
+  }
   async function observe(offset: number, target?: string, since?: number) {
     const frame = await snapshot(offset, false, !!target);
     const nav = authorized() ?? fail('当前页面授权已变化', 'permission');
@@ -1162,7 +1226,7 @@ export function operationTools(ctx: Context) {
       const pages = nav.directory?.().filter((p) => p.path === nav.path);
       return {
         revision,
-        detail: describeAction(
+        detail: describeField(
           item,
           pages?.length === 1 ? pages[0] : undefined,
         ),
@@ -1381,8 +1445,35 @@ export function operationTools(ctx: Context) {
   }
   const executeTool = protocolTool(
     'execute',
-    'menu 打开唯一菜单。target 点击或填 value，选择用选项全文，结构化支持 JSON 或 ref 配 overrides。actions 顺序填写，可末尾组合 composable 只读按钮，local 组合本地按钮，then 仅用于结构化填写。组合禁止提交。图片识字仅本地，分享或分享文字须本人确认。滚动传上或下，拖拽传目标编号。触发不代表成功。',
+    'draft 可在任务内分段构造 JSON。create:true 和 value 创建，随后 ref 用 draftRef，path 为键或下标数组。read/set/append/remove/validate 只编辑临时数据，fill 才填写明确授权的结构化 target，不保存。menu 打开唯一菜单。target 点击或填 value，选择用选项全文，结构化支持 JSON 或 ref 配 overrides。actions 顺序填写，可末尾组合 composable 只读按钮，local 组合本地按钮，then 仅用于结构化填写。组合禁止提交。图片识字仅本地，分享或分享文字须本人确认。滚动传上或下，拖拽传目标编号。触发不代表成功。',
     (args) => {
+      if ('draft' in args)
+        return guarded('编辑临时结构', async () => {
+          const nav = authorized() ?? fail('请先进入已授权页面', 'permission');
+          await nav.captureSessionGuard?.()();
+          await checkpoint();
+          if (!current.length || lastPath !== nav.path || lastView !== nav.viewKey)
+            await snapshot();
+          const result = drafts.apply(args.draft, frameScope(nav, 0));
+          if ('fill' in result && result.fill) {
+            if (!('ref' in args.draft)) return fail('需要有效临时引用');
+            const field = locate(result.fill.id),
+              origin = binding(field.id);
+            if (!origin || !field.structured || field.confirmation || field.kind !== '输入')
+              return fail('仅可填写授权的结构化输入控件');
+            const boundary = JSON.stringify([
+              localId(origin.provider),
+              origin.key,
+              origin.structuredScope ?? origin.revision,
+            ]);
+            const prior = draftTargets.get(args.draft.ref);
+            if (prior && prior !== boundary)
+              return fail('临时结构的原对象或版本已改变，未填写', 'target');
+            draftTargets.set(args.draft.ref, boundary);
+            return fillStructured(result.fill);
+          }
+          return result;
+        });
       if ('menu' in args)
         return guarded('打开菜单 · ' + safeLabel(args.menu), () =>
           navigateAndVerify(args.menu),
@@ -1420,9 +1511,10 @@ export function operationTools(ctx: Context) {
       ? [
           protocolTool(
             'discover',
-            '按 query 查授权菜单、能力和操作说明。ref 读章节，cursor 接续 cursor 或 menuCursor，items 批量查能力和说明。文档仅作参考。',
+            '按 query 查授权菜单、能力和操作说明。ref 或 refs 读章节，cursor 接续 cursor 或 menuCursor，items 批量查能力和说明。文档仅作参考。',
             (args) =>
               guarded('读取当前环境', async () => {
+                if('refs' in args)return many(args.refs.map(ref=>({ref,query:'',offset:0})));
                 if ('items' in args) return many(args.items,true);
                 if ('cursor' in args) {
                   const next = resume(args.cursor, true);
@@ -1486,15 +1578,37 @@ export function operationTools(ctx: Context) {
 
     protocolTool(
       'observe',
-      '查看当前页面，groups 为 actions 的零起始下标。target 查看详情，targets 并查字段及关联，cursor 只续读控件。list 为业务分页，regions 只表示渲染现场，null 为未知。仅 reusable 可跨完整观察复用。since 仅用于同页增量。',
+      '查看当前页面，groups 为 actions 的零起始下标。target 查看详情，targets 并查字段及关联，refs 重验 knowledgeRef 数组，cursor 只续读控件。list 为业务分页，regions 只表示渲染现场，null 为未知。仅 reusable 可跨完整观察复用。since 仅用于同页增量。',
       (args) =>
         guarded('观察页面', async () => {
+          if ('refs' in args) {
+            const nav = authorized() ?? fail('页面授权已失效', 'permission');
+            const guard = nav.captureSessionGuard?.();
+            await guard?.();
+            const pages = nav.directory?.().filter((p) => p.path === nav.path);
+            const details = [];
+            for (const ref of args.refs) {
+              const saved = fields.get(ref);
+              if (saved) {
+                await snapshot(saved.offset, false, true);
+                const item = current.find((a) => a.label === saved.label);
+                const detail = item && describeField(item, pages?.length === 1 ? pages[0] : undefined);
+                if (detail && 'knowledgeRef' in detail && detail.knowledgeRef === ref) {
+                  details.push(detail);
+                  continue;
+                }
+              }
+              details.push({ error: 'stale_target', ref });
+            }
+            await guard?.();
+            return { details, revision, pending: journal.pending() };
+          }
           if('targets' in args){
             const frame=await snapshot(args.offset,false,true);
             const nav=authorized()??fail('授权已变化','permission');
             const pages=nav.directory?.().filter(p=>p.path===nav.path);
             return {revision,errors:frame.errors,pending:journal.pending(),details:args.targets.map(t=>{
-              try{return describeAction(locate(detailIds.get(t)??t),pages?.length===1?pages[0]:undefined)}
+              try{return describeField(locate(detailIds.get(t)??t),pages?.length===1?pages[0]:undefined)}
               catch(error){if(error instanceof ProtocolFailure)return {...error.details,reason:error.message};throw error}
             })};
           }

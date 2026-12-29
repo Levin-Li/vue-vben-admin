@@ -1,3 +1,4 @@
+import { answer, surface } from './continuity.mjs';
 // 仅本地浏览器回放。真实面板、任务控制和 SDK，无业务账号和真实模型请求。
 import { createApp, h } from 'vue';
 import AgentPanel from '../../packages/business/admin-framework/src/framework-commons/app/ai-agent/agent-panel.vue';
@@ -39,6 +40,7 @@ window.fetch = async (url, init) => {
     return baseFetch(url, init);
   }
   const n = ++record.calls;
+  if (mode === 'continuity') return answer(JSON.parse(init.body), n, record);
   if (mode.startsWith('gate-')) {
     const body = JSON.parse(init.body);
     const outputs = body.messages.filter((m) => m.role === 'tool');
@@ -144,44 +146,48 @@ window.fetch = async (url, init) => {
     ],
   });
 };
-registerOperationSurface(() => ({
-  path: '/demo',
-  title: '实验台',
-  revision: 'v' + record.executions,
-  summary: '次数' + record.executions,
-  actions: [
-    ...(mode.startsWith('gate-')
-      ? [
+registerOperationSurface(() =>
+  mode === 'continuity'
+    ? surface(record)
+    : {
+        path: '/demo',
+        title: '实验台',
+        revision: 'v' + record.executions,
+        summary: '次数' + record.executions,
+        actions: [
+          ...(mode.startsWith('gate-')
+            ? [
+                {
+                  key: 'manual',
+                  label: action,
+                  confirm: '核对当前对象',
+                  run: () => {
+                    record.executions++;
+                  },
+                },
+                {
+                  key: 'read',
+                  label: '核对乙',
+                  readOnly: true,
+                  run: () => {
+                    event('independent');
+                  },
+                },
+              ]
+            : []),
           {
-            key: 'manual',
-            label: action,
-            confirm: '核对当前对象',
+            label: '设置',
+            key: 'setup',
+            readOnly: true,
+            structured: true,
+            kind: '输入',
             run: () => {
               record.executions++;
             },
           },
-          {
-            key: 'read',
-            label: '核对乙',
-            readOnly: true,
-            run: () => {
-              event('independent');
-            },
-          },
-        ]
-      : []),
-    {
-      label: '设置',
-      key: 'setup',
-      readOnly: true,
-      structured: true,
-      kind: '输入',
-      run: () => {
-        record.executions++;
+        ],
       },
-    },
-  ],
-}));
+);
 registerAdminAgentModelTransport({
   ...transport,
   connect: async (provider, signal, choice, measure) => {

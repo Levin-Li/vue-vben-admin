@@ -13,6 +13,12 @@ export function transportFailure(error: unknown) {
   let timeout = false,
     abort = false;
   for (let i = 0; i < 8 && object(error); i++, error = error.cause) {
+    if (
+      error.code === 'AGENT_CONTEXT_WINDOW' ||
+      (error.status === 400 && error.code === 'context_length_exceeded')
+    )
+      return 'context_limit';
+    if (error.code === 'AGENT_CONTEXT_RESERVE') return 'reserve';
     if (error.code === 'AGENT_RESPONSE_BUDGET') return 'response_over_limit';
     if (error.code === 'AGENT_REQUEST_BUDGET') return 'over_limit';
     if (
@@ -119,6 +125,11 @@ function signature(name: string, args: unknown) {
   }
   return fingerprint(identity(name, args) + '|' + canonical(rest));
 }
+function attemptKey(name: string, raw: string, args: unknown) {
+  return args === undefined
+    ? 'syntax:' + name + ':' + fingerprint(raw)
+    : signature(name, args);
+}
 const watched = new Set([
   'discover',
   'execute',
@@ -158,11 +169,40 @@ function evidence(name: string, data: unknown, args: unknown) {
   if (name === 'discover')
     return JSON.stringify(
       [data.menus, data.capabilities, data.items, data.content],
-      (key, v) => (key === 'ref' || key === 'cursor' ? undefined : v),
+      (key, v) =>
+        [
+          'ref',
+          'cursor',
+          'menuCursor',
+          'matchedTerms',
+          'matchedBy',
+          'exact',
+        ].includes(key)
+          ? undefined
+          : v,
     );
   if (name === 'context')
     return canonical([data.menus, data.capabilities, data.total]);
-  if (data.effect === 'field' || data.effect === 'working-copy') {
+  if (data.draftChanged === true && object(args) && object(args.draft)) {
+    const { ref, version, ...change } = args.draft;
+    return canonical(['draft', change]);
+  }
+  if (data.effect === 'field') {
+    // 控件接受输入不是业务结果。排除自身回显，保留联动字段、结果区和查询证据。
+    const display = object(args) ? args.value : undefined;
+    const facts = [page.feedback, page.summary, page.sections, page.list].map(
+      (x) => (x === display ? undefined : x),
+    );
+    const related = Array.isArray(page.actions)
+      ? page.actions
+          .filter(object)
+          .filter((a) => a.display !== display && a.options)
+          .map((a) => [a.label, a.options])
+      : [];
+    if (!facts.some(Boolean) && !related.length) return;
+    return canonical([identity(name, args), ...facts, related]);
+  }
+  if (data.effect === 'working-copy') {
     if (object(args)) {
       const value =
         typeof args.value === 'string' && args.value.startsWith('cfg-')
@@ -219,7 +259,10 @@ function evidence(name: string, data: unknown, args: unknown) {
       page.regions,
       page.changed,
     ],
-    (k, v) => (k === 'id' || k === 'revision' || k === 'ids' ? undefined : v),
+    (k, v) =>
+      k === 'id' || k === 'revision' || k === 'ids' || k === 'knowledgeRef'
+        ? undefined
+        : v,
   );
 }
 
@@ -238,6 +281,38 @@ function withNotice(item: Output, notice: string) {
   if (Array.isArray(data)) return item;
   return feedback(item, raw + ' ' + notice);
 }
+// 只报告字符串之外能够确定的层级冲突，不修复或执行输入。
+function delimiterIssue(raw: string, position: number) {
+  const stack: string[] = [];
+  let string = false,
+    escaped = false;
+  for (let i = 0; i <= position; i++) {
+    const ch = raw[i];
+    if (string) {
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === '"') string = false;
+      continue;
+    }
+    if (ch === '"') {
+      string = true;
+      continue;
+    }
+    if (ch === '[' || ch === '{') stack.push(ch === '[' ? ']' : '}');
+    if (ch === ']' || ch === '}') {
+      const expected = stack.pop();
+      if (ch !== expected)
+        return i === position
+          ? '，遇到 ' +
+              ch +
+              (expected
+                ? '，当前层闭合符应为 ' + expected
+                : '，当前无可闭合的外层')
+          : '';
+    }
+  }
+  return '';
+}
 function parseReason(raw: string) {
   try {
     JSON.parse(raw);
@@ -249,7 +324,9 @@ function parseReason(raw: string) {
         : undefined;
     return (
       '[protocol:invalid_json] 参数不是合法 JSON' +
-      (position ? '，错误位置 ' + position : '') +
+      (position
+        ? '，错误位置 ' + position + delimiterIssue(raw, Number(position))
+        : '') +
       '。未执行。检查双引号、括号和逗号；按本轮工具定义发送完整对象，不要嵌套转义。'
     );
   }
@@ -259,13 +336,17 @@ function parseReason(raw: string) {
 export function executionProtection(measure?: (sample: CostSample) => void) {
   const known = new Set<string>();
   const failures = new Map<string, number>();
+  const observations = new Map<string, number>();
+  const recentIssues: string[] = [];
   const blocked = new Map<string, string>();
   const queuedFailures = new Map<string, { issue: string; count: number }>();
   function observeDispatch(name: string, raw: string, reply: unknown) {
     if (!watched.has(name) || typeof reply !== 'string') return;
-    const key = signature(name, parse(raw));
+    const parsed = parse(raw);
+    const key = attemptKey(name, raw, parsed);
     const data = parse(reply);
     if (
+      parsed === undefined ||
       /^\[(validation|control|target):/.test(reply) ||
       (object(data) && data.error)
     ) {
@@ -286,6 +367,8 @@ export function executionProtection(measure?: (sample: CostSample) => void) {
   function reset() {
     known.clear();
     failures.clear();
+    observations.clear();
+    recentIssues.length = 0;
     blocked.clear();
     queuedFailures.clear();
     quiet = 0;
@@ -295,8 +378,7 @@ export function executionProtection(measure?: (sample: CostSample) => void) {
   function paused(name: string, raw: string) {
     if (!blocked.size && !queuedFailures.size) return false;
     const args = parse(raw);
-    if (args === undefined) return false;
-    const key = signature(name, args);
+    const key = attemptKey(name, raw, args);
     if (name === 'observe') {
       const read = schemas.observe.safeParse(args);
       if (
@@ -313,6 +395,7 @@ export function executionProtection(measure?: (sample: CostSample) => void) {
     queuedFailures.clear();
     const result = input.slice();
     const calls = new Map<string, Call>();
+    const positions = new Map<string, number>();
     let count = 0,
       advanced = false,
       latest = -1,
@@ -322,6 +405,7 @@ export function executionProtection(measure?: (sample: CostSample) => void) {
       const item = input[i]!;
       if (item.type === 'function_call') {
         calls.set(item.callId, item);
+        positions.set(item.callId, i);
         continue;
       }
       if (item.type !== 'function_call_result' || ++count <= consumed) continue;
@@ -331,6 +415,32 @@ export function executionProtection(measure?: (sample: CostSample) => void) {
       const raw = call.arguments,
         name = call.name,
         tool = diagnosticTool(name);
+      // SDK 对无效 JSON 在 invoke 前就已拒绝。按原文指纹拦下重复回执，不再把相同坏参数灌入下一轮。
+      if (
+        blocked.has('syntax:' + name + ':' + fingerprint(raw)) &&
+        parse(raw) === undefined
+      ) {
+        failed = true;
+        measure?.({ kind: 'tool', failed: true, ms: 0 });
+        measure?.({
+          kind: 'diagnostic',
+          stage: 'protocol',
+          tool,
+          code: 'intercepted',
+          shape: 'invalid',
+          executed: false,
+        });
+        result[i] = feedback(
+          item,
+          '[progress:branch_paused] 相同无效 JSON 已拦截，未执行。请改正嵌套结构或用 draft 分段编辑。',
+        );
+        const pos = positions.get(item.callId)!;
+        result[pos] = {
+          ...call,
+          arguments: JSON.stringify({ invalidInputOmitted: true }),
+        };
+        continue;
+      }
       const text = textOf(item),
         args = parse(raw),
         data = parse(text);
@@ -372,6 +482,35 @@ export function executionProtection(measure?: (sample: CostSample) => void) {
             : undefined);
         if (stamp) {
           const key = fingerprint(stamp);
+          if (object(data) && data.effect === 'field' && !known.has(key)) {
+            result[i] = feedback(
+              item,
+              JSON.stringify({
+                ...data,
+                progress: { newEvidence: true, repeated: false },
+              }),
+            );
+          }
+          if (known.has(key) && object(data) && data.effect === 'field') {
+            const repeated = (observations.get(key) ?? 1) + 1;
+            observations.set(key, repeated);
+            result[i] = withNotice(
+              feedback(
+                item,
+                JSON.stringify({
+                  ...data,
+                  progress: {
+                    newEvidence: false,
+                    repeated: true,
+                    count: repeated,
+                  },
+                }),
+              ),
+              '已触发控件，同一目标的相同结果已出现 ' +
+                repeated +
+                ' 次，未取得新证据。请核对约束或探索其他合法能力。',
+            );
+          }
           if (!known.has(key)) {
             known.add(key);
             advanced = true;
@@ -381,6 +520,17 @@ export function executionProtection(measure?: (sample: CostSample) => void) {
             for (const failure of failures.keys())
               if (failure.startsWith(target + ':')) failures.delete(failure);
           }
+        } else if (object(data) && data.effect === 'field') {
+          result[i] = withNotice(
+            feedback(
+              item,
+              JSON.stringify({
+                ...data,
+                progress: { newEvidence: false, repeated: false },
+              }),
+            ),
+            '仅观察到输入回显，未核实业务结果。',
+          );
         }
         continue;
       }
@@ -392,7 +542,13 @@ export function executionProtection(measure?: (sample: CostSample) => void) {
         tool,
         code: reason as DiagnosticSample['code'],
       });
-      const target = identity(name, args);
+      const target = syntax ? 'syntax:' + name : identity(name, args);
+      const branch = attemptKey(name, raw, args);
+      const note = tool + ' ' + reason + (syntax ? ' ' + syntax : '');
+      if (recentIssues.at(-1) !== note) {
+        recentIssues.push(note);
+        if (recentIssues.length > 4) recentIssues.shift();
+      }
       // 只有控件返回的不同校验事实可作为新的纠错依据。编号和参数错误本身无此作用。
       if (reason === 'control_rejected') {
         const issue = fingerprint('control:' + target + ':' + text);
@@ -404,14 +560,16 @@ export function executionProtection(measure?: (sample: CostSample) => void) {
       const key =
         fingerprint(target) +
         ':' +
-        signature(name, args) +
+        branch +
         ':' +
         reason +
         ':' +
         fingerprint(
-          object(data)
-            ? canonical([data.error, data.field, data.reason])
-            : text,
+          syntax
+            ? syntax
+            : object(data)
+              ? canonical([data.error, data.field, data.reason])
+              : text,
         );
       const attempt = (failures.get(key) ?? 0) + 1;
       failures.set(key, attempt);
@@ -436,9 +594,8 @@ export function executionProtection(measure?: (sample: CostSample) => void) {
           attempt,
         });
       }
-      const locked = attempt >= 3 || reason === 'branch_paused';
-      if (locked && args !== undefined && watched.has(name))
-        blocked.set(signature(name, args), fingerprint(target));
+      const locked = attempt >= (syntax ? 2 : 3) || reason === 'branch_paused';
+      if (locked && watched.has(name)) blocked.set(branch, fingerprint(target));
       const hint = locked
         ? '当前分支无新进展，暂停相同失败输入。请修正参数、获取新证据或继续其他独立目标。'
         : attempt === 2
@@ -454,7 +611,19 @@ export function executionProtection(measure?: (sample: CostSample) => void) {
           attempt,
         });
       if (syntax)
-        result[i] = feedback(item, [syntax, hint].filter(Boolean).join(' '));
+        result[i] = feedback(
+          item,
+          [
+            tagged?.[2] === 'branch_paused'
+              ? '[progress:branch_paused] 已在派发前拦截。'
+              : '',
+            syntax,
+            hint,
+            attempt >= 2 ? '可按契约分段构造临时 draft，切勿原样重发。' : '',
+          ]
+            .filter(Boolean)
+            .join(' '),
+        );
       else if (hint) result[i] = withNotice(item, hint);
     }
     consumed = count;
@@ -503,6 +672,12 @@ export function executionProtection(measure?: (sample: CostSample) => void) {
     reset,
     paused,
     observeDispatch,
+    checkpoint: () => ({
+      evidence: known.size,
+      quiet,
+      failures: recentIssues.slice(),
+      blocked: blocked.size,
+    }),
     newSession: () => {
       consumed = 0;
       queuedFailures.clear();

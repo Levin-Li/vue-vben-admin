@@ -163,52 +163,110 @@ it('只折叠重复正文，保留最新片段、其他章节、出错信息和�
   expect(result.slice(1)).toEqual(entries.slice(1));
 });
 
-it('同轮多个独立说明查询按序完成，不把互斥冲突误报为参数错误',async()=>{
- const {modules,nav}=fixture();
- configureAdminApplication({modules});
- try{
-  const requests:any[]=connection([
-   ['context',{keyword:''}],
-   ['lookup',{query:'测流',ref:'',offset:0}],
-   ['lookup',{query:'没有相关章节',ref:'',offset:0}],
-  ],'已完成查询');
-  await runAgentTurn([{role:'User',content:'查阅当前页面操作说明'}],'/gauge',false,'test',vi.fn(),undefined,undefined,undefined,undefined,{navigation:()=>nav});
-  const outputs=requests.at(-1).messages.filter((message:any)=>message.role==='tool').map((message:any)=>message.content);
-  expect(outputs.filter((value:string)=>value.includes('"items"'))).toHaveLength(2);
-  expect(outputs.join('')).not.toContain('检索参数需要');
- }finally{configureAdminApplication({});}
+it('同轮多个独立说明查询按序完成，不把互斥冲突误报为参数错误', async () => {
+  const { modules, nav } = fixture();
+  configureAdminApplication({ modules });
+  try {
+    const requests: any[] = connection(
+      [
+        ['context', { keyword: '' }],
+        ['lookup', { query: '测流', ref: '', offset: 0 }],
+        ['lookup', { query: '没有相关章节', ref: '', offset: 0 }],
+      ],
+      '已完成查询',
+    );
+    await runAgentTurn(
+      [{ role: 'User', content: '查阅当前页面操作说明' }],
+      '/gauge',
+      false,
+      'test',
+      vi.fn(),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { navigation: () => nav },
+    );
+    const outputs = requests
+      .at(-1)
+      .messages.filter((message: any) => message.role === 'tool')
+      .map((message: any) => message.content);
+    expect(
+      outputs.filter((value: string) => value.includes('"items"')),
+    ).toHaveLength(2);
+    expect(outputs.join('')).not.toContain('检索参数需要');
+  } finally {
+    configureAdminApplication({});
+  }
 });
 
 it('按授权操作说明检索，续读直接定位来源，其他模块故障不阻断', async () => {
   const { lookup, modules, pages } = fixture();
-  Object.assign(pages[0]!, { operations: [{ label: '刷新', description: '仅计算选中时段' }] });
-  const other=vi.fn(async()=>{throw Error('其它模块载入失败');});
-  modules.push({name:'other',title:'另一模块',agentDocuments:other});
-  const hit=await lookup({...empty,query:'选中时段'});
+  Object.assign(pages[0]!, {
+    operations: [{ label: '刷新', description: '仅计算选中时段' }],
+  });
+  const other = vi.fn(async () => {
+    throw Error('其它模块载入失败');
+  });
+  modules.push({ name: 'other', title: '另一模块', agentDocuments: other });
+  const hit = await lookup({ ...empty, query: '选中时段' });
   expect(hit.items).toHaveLength(1);
-  const ref=hit.items![0]!.ref;
-  expect(await lookup({...empty,ref})).toMatchObject({next:1200});
+  const ref = hit.items![0]!.ref;
+  expect(await lookup({ ...empty, ref })).toMatchObject({ next: 1200 });
   expect(other).toHaveBeenCalledTimes(1);
-  pages.length=0;
-  expect((await lookup({...empty,ref})).error).toBeTruthy();
+  pages.length = 0;
+  expect((await lookup({ ...empty, ref })).error).toBeTruthy();
 });
-it('正文读取中发生版本变化时丢弃旧章节',async()=>{
- const {lookup,doc,read}=fixture();
- const ref=(await lookup(empty)).items![0]!.ref;
- read.mockImplementationOnce(async()=>{doc.sha256='changed';return '受限'.repeat(1000);});
- expect((await lookup({...empty,ref})).error).toBeTruthy();
+it('正文读取中发生版本变化时丢弃旧章节', async () => {
+  const { lookup, doc, read } = fixture();
+  const ref = (await lookup(empty)).items![0]!.ref;
+  read.mockImplementationOnce(async () => {
+    doc.sha256 = 'changed';
+    return '受限'.repeat(1000);
+  });
+  expect((await lookup({ ...empty, ref })).error).toBeTruthy();
 });
 
-it('批量发现同时返回授权能力和说明摘要，不预读正文',async()=>{
- const {nav,modules,read}=fixture();
- configureAdminApplication({modules});
- try{
-  const calls=connection([['discover',{items:[{query:'水位'},{query:'开闸'}]}]],'读取完成');
-  await runAgentTurn([{role:'User',content:'了解水位和开闸'}],nav.path,false,'test',vi.fn(),undefined,undefined,undefined,undefined,{navigation:()=>nav});
-  const {items}=JSON.parse(calls[1].messages.at(-1).content);
-  expect(items[0].menus).toEqual(['水位']);
-  expect(items[0].capabilities[0].page).toBe('站点 → 水位');
-  expect(items[1].items[0].id).toBe('water');
+it('批量发现同时返回授权能力和说明摘要，不预读正文', async () => {
+  const { nav, modules, read } = fixture();
+  configureAdminApplication({ modules });
+  try {
+    const calls = connection(
+      [['discover', { items: [{ query: '水位' }, { query: '开闸' }] }]],
+      '读取完成',
+    );
+    await runAgentTurn(
+      [{ role: 'User', content: '了解水位和开闸' }],
+      nav.path,
+      false,
+      'test',
+      vi.fn(),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { navigation: () => nav },
+    );
+    const { items } = JSON.parse(calls[1].messages.at(-1).content);
+    expect(items[0].menus).toEqual(['水位']);
+    expect(items[0].capabilities[0].page).toBe('站点 → 水位');
+    expect(items[1].items[0].id).toBe('water');
+    expect(read).not.toHaveBeenCalled();
+  } finally {
+    configureAdminApplication({});
+    vi.restoreAllMocks();
+    sessionStorage.clear();
+  }
+});
+
+it('多词部分召回仅提供授权候选且不直接加载正文', async () => {
+  const { lookup, read, pages } = fixture();
+  const result = await lookup({ ...empty, query: '开闸 不存在的别名' });
+  expect(result.items).toHaveLength(1);
+  expect(result.items?.[0]?.matchedTerms).toEqual(['开闸']);
+  pages.length = 0;
+  expect(
+    (await lookup({ ...empty, query: '开闸 不存在的别名' })).items,
+  ).toEqual([]);
   expect(read).not.toHaveBeenCalled();
- }finally{configureAdminApplication({});vi.restoreAllMocks();sessionStorage.clear()}
 });

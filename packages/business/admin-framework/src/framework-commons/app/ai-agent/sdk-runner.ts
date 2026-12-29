@@ -1,3 +1,5 @@
+import {contextHandoff,handoffText} from './context-handoff';
+import {maxRequestBytes} from './request-budget';
 import { decisionQueue } from './decision-queue';
 import { pageModel,protocolTool } from './tool-protocol';
 import { executionProtection, transportFailure } from './execution-protection';
@@ -162,10 +164,16 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
   const decisions = goal && control.decisions
     ? decisionQueue(control.decisions,signal,()=>control.authorization?.grant())
     : undefined;
+  const budget = 'requestWindow' in connection ? connection.requestWindow : undefined;
+  if (budget) budget.enabled = !!goal;
+  const handoff = contextHandoff(budget);
+  const startScope = control.navigation?.()?.scope?.();
+  let disposeSession: (() => void) | undefined;
+  let describeSession: (() => unknown) | undefined;
   const unsubscribe = decisions && control.authorization?.onInvalidated?.(decisions.invalidate);
-  let waitRequested=false;
-  async function waitForUser(){
-    if(!decisions?.hasPending()||decisions.changed())return;
+  let waitRequested = false;
+  async function waitForUser() {
+    if (!decisions?.hasPending() || decisions.changed()) return;
     req.onText?.('');
     onProgress('等待本人决定，模型已暂停');
     await decisions.wait();
@@ -563,6 +571,7 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
         authorization: control.authorization,
         navigate: control.navigation,
         signal: () => signal,
+        provideContinuity:(read,dispose)=>{describeSession=read;disposeSession=dispose},
         provideObservation: (read) => {
           reread = read;
         },
@@ -713,11 +722,14 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
     guardedTools.add(candidate);
     const invoke = candidate.invoke;
     candidate.invoke = async (context, raw, details) => {
+      const sourceSegment=handoff.segment();
       const dispatch = async () => {
+        if(sourceSegment!==handoff.segment())return rejectStale;
         assertRunning();
         if (stopped) return stopped;
         if (protection.paused(candidate.name,raw)) {
           control.measure?.({kind:'tool',ms:0,failed:true});
+          control.measure?.({kind:'diagnostic',stage:'progress',code:'intercepted',executed:false});
           return '[progress:branch_paused] 此输入已连续失败，未重复执行。请修正参数、核对新状态或继续其他目标。';
         }
         const output=await invoke(context,raw,details);
@@ -783,6 +795,7 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
           (uncertain ? '写入结果未知，先复查，禁止重放。' : '') +
           (reviewed.reason || '') +
           (pending ? '剩余：' + pending : '') +
+          (goal?.outcomes.hasDraft()?'工作副本尚未取得对应的持久化回执。':'') +
           (observedErrors.length ? '。'+observedErrors.join('、') : '');
         throw new Error('no_progress');
       }
@@ -808,10 +821,12 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
           );
       }
       assertRunning();
-      return {
-        ...modelData,
-        input: unified ? compactObservations(input) : input,
-      };
+      const projected=unified?compactObservations(input):input;
+      // 非内置网页连接也在调用前检查，内置通道再按完整线上字节计量。
+      if(goal&&!budget&&projected.some(x=>x.type==='function_call_result')&&
+        new TextEncoder().encode(JSON.stringify(projected)).length>maxRequestBytes*0.95)
+        throw Object.assign(Error('模型上下文接近限制'),{code:'AGENT_CONTEXT_RESERVE'});
+      return {...modelData,input:projected};
     },
   });
   const input: AgentInputItem[] = [
@@ -1037,9 +1052,113 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
         timeout:'模型连接超时',
         interrupted:'模型或工具执行中断',
         transport_abort:'传输已取消',
-        over_limit:'模型请求超过大小限制，请缩小单次读取或输入范围',
+        over_limit:'模型请求超过大小限制',
+        context_limit:'供应商上下文长度不足',
+        reserve:'当前会话没有足够的回执空间',
         response_over_limit:'模型回复超过大小限制，请缩小单次输出范围',
       }[code];
+      if (goal && (code === 'over_limit' || code === 'context_limit' || code === 'reserve')) {
+        // 旧 Runner 已退出。工具、待确认请求、授权撤销、防重日志、草稿和总计均留在任务中。
+        await dispatchQueue;
+        await checkpoint();
+        assertRunning();
+        const nav = control.navigation?.();
+        const blocked = (why: string) => ({
+          message: message(
+            [
+              reason + '。' + why + '，未确认完成。',
+              uncertain ? '写入结果未知，禁止重放。' : '',
+              ...receipts,
+              goal.pending().length ? '未完成：' + goal.pending().join('、') : '',
+              goal.outcomes.hasDraft() ? '工作副本没有对应保存回执。' : '',
+            ]
+              .filter(Boolean)
+              .join(' '),
+          ),
+        });
+        if (stopped || uncertain || prepared.size || !nav || nav.scope?.() !== startScope)
+          return blocked('原授权或未决操作需要本人核对');
+        const state = protection.checkpoint();
+        const segment = handoff.next(updates.length, state.evidence, code);
+        if (!segment) return blocked('同一进度已经换过会话，不能重复发送');
+        try {
+          await nav.captureSessionGuard?.()();
+        } catch {
+          return blocked('原授权无法重验');
+        }
+        assertRunning();
+        const original = [...input, ...updates.map((t) => user(t))];
+        const available =
+          Math.min(maxRequestBytes, budget?.rejectedBytes ?? maxRequestBytes) -
+          new TextEncoder().encode(JSON.stringify(original)).length -
+          (budget?.overhead ?? 16000) -
+          256;
+        if (available <= 0) return blocked('最小安全输入无法容纳');
+        let snapshot: string | undefined;
+        try {
+          snapshot = await reread?.();
+        } catch {
+          if (cancelled()) return { message: message('任务已停止，已发出的请求不会被撤销。') };
+          return blocked('存在未核实操作或无法重验当前会话，请先复查');
+        }
+        await checkpoint();
+        assertRunning();
+        if (stopped || !control.navigation?.() || control.navigation()?.scope?.() !== startScope)
+          return blocked('身份或权限已变化');
+        let page: Record<string, unknown> = {};
+        try {
+          page = JSON.parse(snapshot || '{}');
+        } catch {
+          /* 无有效页面时只带任务事实 */
+        }
+        const facts = goal.summary();
+        const text = handoffText(
+          {
+            segment,
+            remaining: goal.pending(),
+            work: facts.workingCopies,
+            proofs: facts.proofs,
+            verified: facts.receipts,
+            issues: state.failures,
+            blocked: state.blocked,
+            denied: decisions?.denialCount(),
+            confirmations: decisions?.summary(),
+            pending: page.pending ?? 'unverified',
+            page: page.title,
+            requiresRefresh: true,
+          },
+          [
+            { references: describeSession?.() },
+            { recent: facts.recent, observations: facts.observations },
+            { errors: observedErrors },
+            { feedback: page.feedback, summary: page.summary },
+          ],
+          available,
+        );
+        if (!text) return blocked('必要的任务及安全信息无法容纳');
+        session = new MemorySession();
+        protection.newSession();
+        pendingImage = undefined;
+        additions.length = 0;
+        admitted = updates.length;
+        changed = false;
+        control.measure?.({ kind: 'segment', number: segment });
+        control.measure?.({
+          kind: 'diagnostic',
+          stage: 'recovery',
+          code: 'handoff',
+          attempt: segment,
+        });
+        control.measure?.({ kind: 'resume' });
+        req.onText?.('');
+        onProgress('上下文空间不足，已自动开启第 ' + segment + ' 个模型会话继续原任务…');
+        assertRunning();
+        return submit([
+          ...input,
+          ...updates.map((t) => user(t)),
+          assistant(connection.redact(text)),
+        ]);
+      }
       if (receipts.length && !uncertain)
         return { message: message([...receipts,reason+'，后续步骤未确认完成。'].join('\n')) };
       if (
@@ -1054,7 +1173,7 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
           // 不携带未配对的调用，不把中间输出当作新授权或再次派发。
           protection.newSession();
           session = new MemorySession({
-            initialItems: history.slice(0, -1).map(sessionMessage),
+            initialItems: handoff.segment()>1?[]:history.slice(0, -1).map(sessionMessage),
           });
           pendingImage = undefined;
           additions.length = 0;
@@ -1087,6 +1206,7 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
   try {
     return await submit(input);
   } finally {
+    disposeSession?.();
     unsubscribe?.();
     decisions?.close();
     goal?.outcomes.clear();

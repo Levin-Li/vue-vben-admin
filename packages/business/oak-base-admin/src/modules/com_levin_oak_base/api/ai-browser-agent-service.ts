@@ -1,4 +1,7 @@
-import { prepareModelRequest } from '@levin/admin-framework/framework-commons/app/ai-agent/request-budget';
+import {
+  prepareModelRequest,
+  type RequestWindow,
+} from '@levin/admin-framework/framework-commons/app/ai-agent/request-budget';
 import { readUsage } from '@levin/admin-framework/framework-commons/app/ai-agent/turn-cost';
 import type { AgentModelTransport } from '@levin/admin-framework';
 
@@ -111,12 +114,15 @@ export const oakBrowserAgentTransport: AgentModelTransport = {
 
   async connect(providerCode, signal, choice, measure) {
     const { config, model } = await selectedModel(providerCode, signal, choice);
+    const requestWindow: RequestWindow = {};
     const client = await browserClient(
       config,
       signal ?? new AbortController().signal,
       measure,
+      requestWindow,
     );
     return {
+      requestWindow,
       client,
       model,
       compactToolReplies: config.vendor === 'deepseek',
@@ -180,10 +186,49 @@ type Endpoint = Pick<
   BrowserProviderConfig,
   'apiKey' | 'baseUrl' | 'vendor' | 'timeoutSeconds'
 >;
+// 只从有界的错误响应识别明确的上下文错误，不把供应商正文带入异常、诊断或新会话。
+async function rejectedContext(response: Response, signal: AbortSignal) {
+  const reader = response.body!.getReader();
+  let bytes = 0,
+    text = '';
+  const decoder = new TextDecoder();
+  try {
+    for (;;) {
+      signal.throwIfAborted();
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      bytes += chunk.value.byteLength;
+      if (bytes > 8192) return false;
+      text += decoder.decode(chunk.value, { stream: true });
+    }
+    const error = JSON.parse(text + decoder.decode())?.error;
+    if (!error || typeof error !== 'object') return false;
+    return (
+      [
+        'context_length_exceeded',
+        'context_window_exceeded',
+        'prompt_too_long',
+        'input_length_exceeded',
+      ].includes(error.code) ||
+      error.type === 'context_length_exceeded' ||
+      (typeof error.message === 'string' &&
+        /maximum context length|exceeds (?:the )?(?:model.s )?context window|上下文长度超限/i.test(
+          error.message,
+        ))
+    );
+  } catch {
+    signal.throwIfAborted();
+    return false;
+  } finally {
+    await reader.cancel().catch(() => undefined);
+  }
+}
+
 async function browserClient(
   config: Endpoint,
   signal: AbortSignal,
   measure?: Parameters<NonNullable<AgentModelTransport['connect']>>[3],
+  requestWindow?: RequestWindow,
 ) {
   const url = completionUrl(config.baseUrl);
   const { OpenAI } = await loadBrowserRuntime(signal);
@@ -213,6 +258,7 @@ async function browserClient(
         init.body,
         requestSignal,
         measure,
+        requestWindow,
       );
       const send = () => {
         requestSignal.throwIfAborted();
@@ -240,6 +286,11 @@ async function browserClient(
       const done = (failed: boolean, usage?: unknown) => {
         if (reported) return;
         reported = true;
+        const actual = readUsage(usage) ?? streamedUsage;
+        if (requestWindow && actual) {
+          requestWindow.inputTokens = actual.input;
+          requestWindow.outputTokens = actual.output;
+        }
         measure?.({
           kind: 'request',
           ms: Math.round(performance.now() - started),
@@ -251,6 +302,20 @@ async function browserClient(
       };
       try {
         const response = await send();
+        if (
+          !response.redirected &&
+          [400, 413, 422].includes(response.status) &&
+          response.body
+        ) {
+          if (await rejectedContext(response, requestSignal))
+            throw Object.assign(Error('模型上下文超限'), {
+              code: 'AGENT_CONTEXT_WINDOW',
+              status: response.status,
+            });
+          throw Object.assign(Error('网页模型响应无效'), {
+            status: response.status,
+          });
+        }
         if (!response.ok || response.redirected) {
           await response.body?.cancel().catch(() => undefined);
           throw Object.assign(new Error('网页模型响应无效'), {

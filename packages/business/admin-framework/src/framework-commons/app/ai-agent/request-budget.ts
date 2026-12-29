@@ -1,9 +1,20 @@
 import type { CostSample } from './turn-cost';
 
 const encoder = new TextEncoder();
-const maxRequestBytes = 128_000;
+export const maxRequestBytes = 128_000;
+export type RequestWindow = {
+  enabled?: boolean;
+  bytes?: number;
+  ceiling?: number;
+  rejectedBytes?: number;
+  previous?: number;
+  overhead?: number;
+  tokenLimit?: number;
+  inputTokens?: number;
+  outputTokens?: number;
+};
 // 接近请求上限时提前检查，给下一次真实反馈留出空间。
-const compactAt = 112_000;
+const compactAt = maxRequestBytes * 0.7;
 
 type WireMessage = {
   role: string;
@@ -23,12 +34,28 @@ function compactReplies(messages: WireMessage[]) {
     }
   }
   const seen = new Map<string, Map<string, number>>();
+  const notes = new Set<string>();
   let changed = false;
   for (let i = messages.length - 1; i >= 0; i--) {
     const message = messages[i]!;
-    if (message.role === 'assistant') continue;
+    if (message.role === 'assistant') {
+      // 仅对含调用的助手重复说明去重，不改变调用、参数、工具结果及无工具的最终回答。
+      const text = message.content;
+      if (
+        message.tool_calls?.length &&
+        typeof text === 'string' &&
+        text.length > 128
+      ) {
+        if (notes.has(text)) {
+          message.content = null;
+          changed = true;
+        } else notes.add(text);
+      }
+      continue;
+    }
     if (message.role !== 'tool') {
       seen.clear();
+      notes.clear();
       continue;
     }
     const name = names.get(message.tool_call_id ?? '');
@@ -36,7 +63,8 @@ function compactReplies(messages: WireMessage[]) {
     if (!name || typeof text !== 'string') continue;
     if (
       ![
-        'observe','discover',
+        'observe',
+        'discover',
         'context',
         'lookup',
         'lookup_many',
@@ -83,6 +111,7 @@ export function prepareModelRequest(
   raw: string,
   signal: AbortSignal,
   measure?: (event: CostSample) => void,
+  window?: RequestWindow,
 ) {
   signal.throwIfAborted();
   const beforeBytes = encoder.encode(raw).byteLength;
@@ -104,7 +133,50 @@ export function prepareModelRequest(
       afterBytes = bytes;
     }
   }
-  const over = afterBytes > maxRequestBytes;
+  const limit = Math.min(maxRequestBytes, window?.ceiling ?? maxRequestBytes);
+  const over =
+    afterBytes > maxRequestBytes ||
+    !!(
+      window?.enabled &&
+      window.rejectedBytes &&
+      afterBytes >= window.rejectedBytes
+    );
+  if (window?.enabled) {
+    const last = window.previous ?? 0;
+    window.bytes = afterBytes;
+    const { messages, ...fixed } = request;
+    window.overhead = encoder.encode(
+      JSON.stringify({
+        ...fixed,
+        messages: messages?.filter(
+          (m) => m.role === 'system' || m.role === 'developer',
+        ),
+      }),
+    ).length;
+    const remaining = limit - afterBytes;
+    const reserve = Math.min(
+      limit * 0.15,
+      Math.max(limit * 0.05, afterBytes - last),
+    );
+    const tokens =
+      window.inputTokens && last
+        ? Math.ceil((window.inputTokens * afterBytes) / last)
+        : 0;
+    const nearTokens =
+      window.tokenLimit &&
+      tokens + Math.max(1024, window.outputTokens ?? 0) >= window.tokenLimit;
+    if (
+      !over &&
+      request.messages?.some((m) => m.role === 'tool') &&
+      (nearTokens || (afterBytes >= limit * 0.85 && remaining <= reserve))
+    ) {
+      signal.throwIfAborted();
+      throw Object.assign(Error('模型会话需要预留工具回执空间'), {
+        code: 'AGENT_CONTEXT_RESERVE',
+      });
+    }
+    if (!over) window.previous = afterBytes;
+  }
   if (over || beforeBytes !== afterBytes) {
     measure?.({
       kind: 'diagnostic',

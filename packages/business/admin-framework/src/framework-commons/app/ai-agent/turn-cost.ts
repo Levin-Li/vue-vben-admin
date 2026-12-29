@@ -3,6 +3,7 @@ export { formatDiagnostic, type DiagnosticSample } from './task-diagnostics';
 // 仅保留本轮数值，不保存提示词、参数、密钥、页面原文或响应。
 export type Usage = { input: number; output: number; hit?: number };
 export type CostSample =
+  | { kind: 'segment'; number: number }
   | DiagnosticSample
   | {
       kind: 'request';
@@ -55,7 +56,7 @@ export function summarizeCost(events: CostSample[]) {
     local: 0,
   };
   for (const e of events) {
-    if (e.kind === 'diagnostic') continue;
+    if (e.kind === 'diagnostic' || e.kind === 'segment') continue;
     if (e.kind === 'request') {
       sum.requests++;
       sum.modelMs += e.ms;
@@ -79,4 +80,13 @@ export function summarizeCost(events: CostSample[]) {
     else sum[e.kind]++;
   }
   return sum;
+}
+
+export function segmentCosts(events: CostSample[]) {
+  const parts: CostSample[][] = [[]];
+  for (const event of events) {
+    if (event.kind === 'segment') parts.push([]);
+    else parts.at(-1)!.push(event);
+  }
+  return parts.map(summarizeCost);
 }

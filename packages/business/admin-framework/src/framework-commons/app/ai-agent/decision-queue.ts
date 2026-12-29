@@ -173,6 +173,7 @@ export function decisionQueue(
       notices.some(
         (n) => n.status === 'approved_once' || n.status === 'denied',
       ),
+    denialCount: () => denied.length,
     hasPending: () => pending().length > 0,
     changed: () => !!notices.length,
     updates: () => notices.splice(0),

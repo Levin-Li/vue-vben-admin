@@ -160,8 +160,30 @@ function fitObservations(input: AgentInputItem[]) {
   if (encoder.encode(JSON.stringify(input)).byteLength < 64000) return input;
 
   const result = input.slice();
+  // 仅替换发送副本中已经被 SDK 拒绝的旧语法错误；保留调用配对和最近一次失败供纠错。
+  const rejected = new Set<string>();
   for (let i = result.length - 1; i >= 0; i--) {
     const item = result[i];
+    if (item?.type === 'function_call_result' && item.status === 'completed')
+      rejected.add(item.callId);
+    if (
+      item?.type === 'function_call' &&
+      i < result.length - 4 &&
+      rejected.has(item.callId) &&
+      item.arguments.length > 96
+    ) {
+      try {
+        JSON.parse(item.arguments);
+      } catch {
+        result[i] = {
+          ...item,
+          arguments: JSON.stringify({
+            invalidInputOmitted: true,
+            originalLength: item.arguments.length,
+          }),
+        };
+      }
+    }
     if (
       i >= result.length - 10 ||
       item?.type !== 'function_call_result' ||

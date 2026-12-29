@@ -33,10 +33,32 @@ export function discoverCapabilities(pages: BusinessPage[], query: string) {
         .join(' ')
         .normalize('NFKC')
         .toLowerCase();
-      if (!words.every((word) => searchable.includes(word))) return [];
+      const matchedTerms = [
+        ...new Set(words.filter((word) => searchable.includes(word))),
+      ];
+      if (!matchedTerms.length) return [];
+      const matchedBy = [
+        ['页面', [page.breadcrumb, ...page.names]],
+        ['操作', page.actions],
+        ['帮助', docs],
+        ['说明', operations.map((op) => op.description)],
+      ] as const;
+      const reasons = matchedBy
+        .filter(([, values]) =>
+          matchedTerms.some((word) =>
+            values.join(' ').normalize('NFKC').toLowerCase().includes(word),
+          ),
+        )
+        .map(([label]) => label);
+      const exact = [page.breadcrumb, ...page.names].some(
+        (name) => name.normalize('NFKC').toLowerCase() === words.join(' '),
+      );
       return [
         {
           page: page.breadcrumb,
+          matchedTerms,
+          matchedBy: reasons,
+          exact,
           actions: page.actions.slice(0, 8),
           help: docs.slice(0, 3),
           notes: operations
@@ -49,6 +71,12 @@ export function discoverCapabilities(pages: BusinessPage[], query: string) {
         },
       ];
     })
+    .sort(
+      (a, b) =>
+        Number(b.exact) - Number(a.exact) ||
+        b.matchedTerms.length - a.matchedTerms.length ||
+        b.matchedBy.length - a.matchedBy.length,
+    )
     .slice(0, 6);
 }
 

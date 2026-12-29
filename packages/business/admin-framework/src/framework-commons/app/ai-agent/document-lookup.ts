@@ -31,6 +31,7 @@ interface LookupResult {
     audience: string;
     page?: string;
     actions?: string[];
+    matchedTerms?: string[];
   }>;
   next?: number | null;
   content?: string;
@@ -215,13 +216,15 @@ export function createDocumentLookup(
             terms.set(section, tokens);
           }
           const { title, hints } = tokens;
-          if (
-            !words.every(
-              (w) =>
-                labels.includes(w) || title.includes(w) || hints.includes(w),
-            )
-          )
-            continue;
+          const matchedTerms = [
+            ...new Set(
+              words.filter(
+                (w) =>
+                  labels.includes(w) || title.includes(w) || hints.includes(w),
+              ),
+            ),
+          ];
+          if (words.length && !matchedTerms.length) continue;
           const score = words.reduce(
             (n, w) => n + (title.includes(w) ? 6 : hints.includes(w) ? 3 : 0),
             (here ? 2 : 0) + (doc.audience === '开发者' ? 0 : 1),
@@ -229,6 +232,7 @@ export function createDocumentLookup(
           hits.push({
             key,
             score,
+            matchedTerms,
             doc,
             owner: module.name,
             index,
@@ -239,15 +243,19 @@ export function createDocumentLookup(
       }
     }
     if (ref) return { error: '文档引用无效或已过期，请重新检索' };
-    hits.sort((a, b) => b.score - a.score);
+    hits.sort(
+      (a, b) =>
+        b.matchedTerms.length - a.matchedTerms.length || b.score - a.score,
+    );
     const items = hits
       .slice(offset, offset + 6)
-      .map(({ key, doc, section, page, owner, index }) => {
+      .map(({ key, doc, section, page, owner, index, matchedTerms }) => {
         const ref = known.get(key) ?? crypto.randomUUID();
         known.set(key, ref);
         refs.set(ref, { key, module: owner, doc: doc.id, section: index });
         return {
           ref,
+          matchedTerms,
           id: doc.id,
           module: doc.module,
           title: doc.title,

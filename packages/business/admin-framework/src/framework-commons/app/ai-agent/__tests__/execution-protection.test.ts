@@ -236,3 +236,33 @@ it('失效的执行编号不会冻结同名的其他行或修正后的名称', (
   expect(p.paused('execute', stale.replace('op1', 'op2'))).toBe(false);
   expect(p.paused('execute', '{"target":"金额","value":"1"}')).toBe(false);
 });
+
+it('B27 不可解析输入按原文隔离，跨执行会话拦截，合法修正放行', () => {
+  const { step, p } = fixture();
+  const raw = '{"target":"示例","value":[1]]}';
+  for (let i = 0; i < 3; i++) step('execute', raw, 'bad JSON');
+  expect(p.paused('execute', raw)).toBe(true);
+  p.newSession();
+  expect(p.paused('execute', raw)).toBe(true);
+  expect(p.paused('execute', raw.replace('示例', '另一项'))).toBe(false);
+  expect(p.paused('execute', '{"target":"示例","value":"1"}')).toBe(false);
+});
+it('不断改变输入回显而没有新结果不会无限续跑', () => {
+  const { step } = fixture();
+  let stop = false;
+  for (let i = 0; i < 12 && !stop; i++) {
+    const value = '条件' + i;
+    stop = step(
+      'execute',
+      JSON.stringify({ target: '检索', value }),
+      JSON.stringify({
+        effect: 'field',
+        page: {
+          feedback: '未匹配',
+          actions: [{ label: '检索', display: value }],
+        },
+      }),
+    ).stop;
+  }
+  expect(stop).toBe(true);
+});

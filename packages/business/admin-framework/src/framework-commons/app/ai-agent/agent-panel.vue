@@ -2,7 +2,7 @@
 import type { DecisionCard } from './decision-queue';
 import {
   formatDiagnostic,
-  summarizeCost,
+  summarizeCost,segmentCosts,
   type CostSample,
   type DiagnosticSample,
 } from './turn-cost';
@@ -309,6 +309,7 @@ const pendingWrite = shallowRef<AgentTurnResult['pendingWrite']>();
 const approval = shallowRef<AgentTurnResult>();
 const traces = ref<AgentExecutionTrace[]>([]);
 const costEvents=ref<CostSample[]>([]);
+const segments=computed(()=>segmentCosts(costEvents.value));
 const cost=computed(()=>summarizeCost(costEvents.value));
 // 只保留白名单格式化结果，未识别的输入、正文和额外属性不进入会话历史。
 const diagnostics = ref<string[]>([]);
@@ -1593,9 +1594,13 @@ async function send(answering = false) {
               :retry-at="retryAt"
               :waiting="waiting"
             />
+            <small v-if="segments.length>1" data-agent-exclude role="status">已自动续办 · 第 {{segments.length}} 个模型会话，原任务与安全状态保留</small>
             <details v-if="cost.requests || diagnostics.length" class="text-muted-foreground text-xs" data-agent-exclude="cost">
               <summary>本轮 {{cost.requests}} 次请求 · {{(cost.modelMs/1000).toFixed(1)}} 秒模型耗时 · {{cost.measured ? (cost.input+cost.output).toLocaleString()+' Token' : '用量未返回'}}</summary>
               <div>已计量 {{cost.measured}}/{{cost.requests}}，输入 {{cost.input}}（缓存命中 {{cost.hitSamples ? cost.hit : '未知'}}），输出 {{cost.output}}，请求 {{cost.bytes}} 字节。工具 {{cost.tools}} 次，耗时 {{(cost.toolMs/1000).toFixed(1)}} 秒，失败 {{cost.failedTools}} 次，恢复 {{cost.recoveries}} 次。</div>
+              <ol v-if="segments.length>1" aria-label="模型会话用量">
+                <li v-for="(part,index) in segments" :key="index">第 {{index+1}} 段 · {{part.requests}} 次请求 · {{(part.modelMs/1000).toFixed(1)}} 秒模型耗时 · {{part.measured ? (part.input+part.output).toLocaleString()+' Token' : '用量未返回'}}</li>
+              </ol>
               <ol v-if="diagnostics.length" aria-label="本轮诊断">
                 <li v-for="(entry, index) in diagnostics" :key="index">{{ entry }}</li>
               </ol>

@@ -29,7 +29,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
-type Answer = [string, string] | string;
+type Answer = [string, string] | string | Response;
 const observe: Answer = ['observe', '{"offset":0}'];
 const valid: Answer = ['structured_input', '{"id":"@设置","items":[{"n":1}]}'];
 function fixture(
@@ -74,6 +74,7 @@ function fixture(
     const n = calls.length;
     if (n > 28) throw Error('夹具响应耗尽');
     const reply = await answer(n, init.signal!);
+    if (reply instanceof Response) return reply;
     const message =
       typeof reply === 'string'
         ? { role: 'assistant', content: reply }
@@ -170,18 +171,25 @@ it('重复错误被暂停后仍可纠正，模型收到提示，合法操作只�
   expect(t.fill).toHaveBeenCalledOnce();
 });
 
-it('预算拒绝未出网且不以缩短历史的方式盲目恢复', async () => {
+it('超限请求不出网，新模型会话交接原任务，合法修正仅执行一次', async () => {
   const t = fixture((n) =>
     n === 1
       ? observe
       : n === 2
         ? ['structured_input', JSON.stringify({ bad: 'x'.repeat(121000) })]
-        : '意外恢复',
+        : n === 3
+          ? valid
+          : '已完成',
   );
-  await expect(t.run()).rejects.toThrow('大小限制');
-  expect(t.calls.length).toBe(2);
-  expect(t.events.filter((e) => e.kind === 'request')).toHaveLength(2);
-  expect(t.events.filter((e) => e.kind === 'resume')).toHaveLength(0);
+  await t.run();
+  expect(t.calls.length).toBe(4);
+  expect(t.events.filter((e) => e.kind === 'request')).toHaveLength(4);
+  expect(t.events.filter((e) => e.kind === 'resume')).toHaveLength(1);
+  expect(JSON.stringify(t.calls[2].messages)).toContain(
+    '在实验台填写设置并核对',
+  );
+  expect(JSON.stringify(t.calls[2].messages)).not.toContain('xxxxxxxx');
+  expect(t.fill).toHaveBeenCalledOnce();
 });
 it('传输异常且任务有效时恢复一次；收到用户终止后再无派发', async () => {
   const t = fixture((n, signal) => {
@@ -240,3 +248,121 @@ it.each([false, true])(
     ).toBe(true);
   },
 );
+
+const overflow: Answer = [
+  'execute',
+  JSON.stringify({ bad: 'x'.repeat(121000) }),
+];
+it('不同真实结果可跨多个会话，重复超限不盲目重开', async () => {
+  const t = fixture((n) =>
+    n === 1
+      ? observe
+      : n === 2 || n === 4 || n === 5
+        ? overflow
+        : n === 3
+          ? valid
+          : '不应出现',
+  );
+  const result = await t.run();
+  expect(t.calls).toHaveLength(5);
+  expect(t.events.filter((e) => e.kind === 'segment')).toHaveLength(2);
+  expect(t.fill).toHaveBeenCalledOnce();
+  expect(JSON.stringify(t.calls[4].messages)).toContain('cfg-');
+  expect(result.message.content).toContain('同一进度');
+});
+it('供应商明确上下文拒绝可续办，拒绝正文不进上下文', async () => {
+  const t = fixture((n) =>
+    n === 1
+      ? observe
+      : n === 2
+        ? ['execute', JSON.stringify({ unknown: 'z'.repeat(28000) })]
+        : n === 3
+          ? observe
+          : n === 4
+            ? new Response(
+                JSON.stringify({
+                  error: {
+                    code: 'context_length_exceeded',
+                    message: 'private-marker',
+                  },
+                }),
+                { status: 400 },
+              )
+            : n === 5
+              ? valid
+              : '结束',
+  );
+  await t.run();
+  expect(t.events.filter((e) => e.kind === 'segment')).toHaveLength(1);
+  expect(t.fill).toHaveBeenCalledOnce();
+  expect(JSON.stringify([t.calls, t.events])).not.toContain('private-marker');
+});
+it('B27 同一无效输入在新会话仍然被拦截，修正后继续', async () => {
+  const bad: Answer = ['execute', '{"target":"设置","value":[{"n":1}]]}'];
+  const t = fixture((n) =>
+    n === 1
+      ? observe
+      : n === 5
+        ? overflow
+        : n <= 6
+          ? bad
+          : n === 7
+            ? valid
+            : '结束',
+  );
+  await t.run();
+  expect(
+    t.events.some((e) => e.kind === 'diagnostic' && e.code === 'intercepted'),
+  ).toBe(true);
+  expect(JSON.stringify(t.calls[6].messages)).toContain('branch_paused');
+  expect(t.fill).toHaveBeenCalledOnce();
+});
+
+it('B27 同长度六次括号错误、包装错误、局部纠正和超限续办', async () => {
+  // 使用合成结构，只匹配脱敏长度、位置及重复关系。
+  const malformed = (length: number, position: number): Answer => {
+    const prefix = '{"target":"设置","value":[{"x":"';
+    const suffix = '"}]';
+    const raw = (
+      prefix +
+      'x'.repeat(position - prefix.length - suffix.length) +
+      suffix +
+      ']}'
+    ).padEnd(length);
+    expect(raw.length).toBe(length);
+    expect(raw[position]).toBe(']');
+    return ['execute', raw];
+  };
+  const first = malformed(1137, 363),
+    second = malformed(408, 348);
+  const entries: Answer[] = [
+    observe,
+    first,
+    first,
+    second,
+    ['execute', '{"arguments":{"target":"设置"}}'.padEnd(312)],
+    ['execute', '{"target":"设置","value":[{"n":1}]}'.padEnd(249)],
+    malformed(1123, 349),
+    second,
+    second,
+    overflow,
+    ['execute', '{"target":"设置","value":[{"n":2}]}'],
+    '已复核',
+  ];
+  const t = fixture((n) => entries[n - 1]!);
+  await t.run();
+  expect(
+    t.events.some((e) => e.kind === 'diagnostic' && e.code === 'intercepted'),
+  ).toBe(true);
+  expect(t.events.filter((e) => e.kind === 'segment')).toHaveLength(1);
+  expect(t.fill.mock.calls.map((c) => c[0])).toEqual([
+    '[{"n":1}]',
+    '[{"n":2}]',
+  ]);
+  expect(
+    t.calls.every(
+      (c) => new TextEncoder().encode(JSON.stringify(c)).length <= 128000,
+    ),
+  ).toBe(true);
+  expect(JSON.stringify(t.calls[10].messages)).toContain('未执行');
+});

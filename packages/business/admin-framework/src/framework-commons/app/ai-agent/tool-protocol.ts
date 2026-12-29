@@ -1,3 +1,5 @@
+import { checkStructure } from './structured-contract';
+import { draftInput } from './structured-draft';
 import { tool, type Model } from '@openai/agents-core';
 import { z } from 'zod/v4';
 
@@ -63,6 +65,7 @@ const action = step.extend({
 });
 export const schemas = {
   observe: z.union([
+    z.strictObject({ refs: z.array(z.string().min(1).max(64)).min(1).max(12) }),
     z.strictObject({ ...page, since: index.optional() }),
     detail,
     z.strictObject({ ...page, targets: z.array(target).min(1).max(12) }),
@@ -71,11 +74,13 @@ export const schemas = {
   ]),
   verify: z.strictObject({ target: target.optional() }),
   discover: z.union([
+    z.strictObject({ refs: z.array(z.string().min(1).max(64)).min(1).max(6) }),
     lookup,
     cursor,
     z.strictObject({ items: z.array(lookup).min(1).max(6) }),
   ]),
   execute: z.union([
+    z.strictObject({ draft: draftInput }),
     action,
     z.strictObject({ actions: z.array(step).min(1) }),
     z.strictObject({ menu: z.string().trim().min(1).max(128) }),
@@ -121,6 +126,7 @@ export const examples: Record<keyof typeof schemas, object[]> = {
   discover: [{ query: '功能名' }],
   execute: [
     { target: '按钮名' },
+    { draft: { create: true, value: [] } },
     { target: '字段名', value: '文字' },
     { actions: [{ target: '字段名', value: '文字' }] },
   ],
@@ -154,6 +160,24 @@ export function protocolTool<K extends keyof typeof schemas>(
       accepted.map((v) => JSON.stringify(v)).join(' 或 '),
     parameters: { type: 'object', ...json } as any,
     execute: async (raw) => {
+      if (
+        name === 'execute' &&
+        raw &&
+        typeof raw === 'object' &&
+        'draft' in raw
+      ) {
+        try {
+          checkStructure(raw.draft);
+        } catch {
+          invalid('临时结构无效');
+          return JSON.stringify({
+            error: 'INVALID_STRUCTURE',
+            executed: false,
+            field: 'draft',
+            reason: '存在危险属性、数字越界或嵌套过深',
+          });
+        }
+      }
       const parsed = schema.safeParse(raw);
       if (parsed.success)
         return run(parsed.data as z.output<(typeof schemas)[K]>);

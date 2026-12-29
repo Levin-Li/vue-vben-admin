@@ -29,7 +29,7 @@ function record(value: unknown): value is RecordValue {
 }
 
 // 对表示形式做无损转换，不解释业务字段。配置内任意层都不可携带原型路径。
-function checkStructure(value: unknown, depth = 0): void {
+export function checkStructure(value: unknown, depth = 0): void {
   if (depth > 64) throw new OperationFailure('配置嵌套过深，请拆分输入');
   if (
     typeof value === 'number' &&
