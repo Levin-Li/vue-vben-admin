@@ -1,3 +1,4 @@
+import { describeAction, discoverCapabilities, frameReader } from './capability-index';
 import { ordinaryAgentConfirmation, recordAgentManualConfirmation, withAgentOperation } from '../../agent-operation-policy';
 import { getEnabledFrontendModules } from '../options';
 import { createDocumentLookup } from './document-lookup';
@@ -202,6 +203,7 @@ export function operationTools(ctx: Context) {
       reusable = [];
       generation = ctx.generation?.();
       previous = '';
+      readFrame=frameReader();
     }
     if (!valid || !ctx.navigate() || ctx.navigate()?.scope?.() !== scope) {
       current = [];
@@ -268,6 +270,7 @@ export function operationTools(ctx: Context) {
       return await exclusive(async () => {
         try {
           await checkpoint();
+          if(title!=='操作页面'&&title!=='观察页面')readFrame=frameReader();
           lastAction = '';
           actions = [];
           executing = true;
@@ -298,6 +301,7 @@ export function operationTools(ctx: Context) {
           return ctx.redact(JSON.stringify(value));
         } catch (error) {
           // 定位失败没有触发控件，保留仍然有效的本轮选项。执行时仍逐项校验。
+          readFrame=frameReader();
           if (lastAction || !(error instanceof AgentPlanError)) current = [];
           if (journal.unknown())
             ctx.stop('操作结果尚未核实，请先核对原页面，禁止重复提交。');
@@ -366,7 +370,12 @@ export function operationTools(ctx: Context) {
       item.leftPercent,
       item.topPercent,
     ]);
+  let readFrame=frameReader();
+  function frameScope(nav:Navigation,offset:number) {
+    return JSON.stringify([nav.path,nav.viewKey,generation,surface,offset]);
+  }
   async function snapshot(offset = 0, delta = false) {
+
     const ui = await observer();
     const nav = authorized() ?? fail('当前页未授权，请从菜单进入');
     const deadline = Date.now() + 12000;
@@ -388,7 +397,7 @@ export function operationTools(ctx: Context) {
     if(page.actions.length)ctx.measure?.({kind:'metadata'});
     ctx.onErrors?.(dom.errors);
     if(ui.blocked?.()){
-      current=[];references.clear();reusable=[];
+      readFrame=frameReader();previous="";current=[];references.clear();reusable=[];
       return {revision,title:'当前前景不可安全操作',actions:[],messages:undefined,summary:undefined,errors:undefined,sections:undefined,feedback:undefined,pending:journal.pending(),scopeNotice:'请处理当前确认层或重新观察，不能穿透操作背景界面。'};
     }
     const overlay=ui.overlayRoot?.();
@@ -429,7 +438,7 @@ export function operationTools(ctx: Context) {
     reusable = [];
     current = allowedItems.map((item) => {
       const target=item.id.startsWith('ui')?undefined:session.binding(item.id);
-      const stamp=target?.referenceScope ? JSON.stringify([nav.path,nav.viewKey,generation,surface,target.referenceScope,identity(item),item.options,item.display,item.format,item.maxLength,item.confirmation,item.composable]) : undefined;
+      const stamp=target?.referenceScope ? JSON.stringify([nav.path,nav.viewKey,generation,surface,target.referenceScope,identity(item),item.options,item.display,item.format,item.maxLength,item.confirmation,item.composable,item.required,item.guidance,item.formFields,item.resultRegion]) : undefined;
       const old=stamp && previousReferences.find(ref=>ref.stamp===stamp && ref.provider===target?.provider && ref.key===target?.key && ref.element===target?.element);
       const id = old ? old.id : prefix + item.id + ' ' + safeLabel(item.label).replace(/[^\p{L}\p{N} _-]/gu, '').slice(0,40);
       references.set(id, item.id);
@@ -455,7 +464,8 @@ export function operationTools(ctx: Context) {
     const normalized = JSON.stringify({
       ...data,
       pending: undefined,
-      actions: items.map(({ id, ...rest }) => rest),
+      actions: current.map(({ id, ...rest }) => rest),
+      view: [nav.path,nav.viewKey,offset,generation],
     });
     const unchanged = normalized === previous;
     if (!unchanged) revision++;
@@ -838,20 +848,24 @@ export function operationTools(ctx: Context) {
     tool({
       name: 'context',
       description:
-        '查询本人身份、当前范围和可用菜单。keyword 传名称片段或空串。',
+        '查询本人身份、当前范围和可用菜单。keyword 传名称、操作或手册词查关联入口，空串列菜单。说明仅供发现，实际可用操作以观察为准。',
       parameters: z.object({ keyword: z.string().max(90) }),
       execute: ({ keyword }) =>
         guarded('读取当前环境', async () => {
           const nav = ctx.navigate()!;
           await nav.captureSessionGuard?.()();
           await checkpoint();
-          const menus = [...directory(ctx.navigate()!, true).values()].filter(
+          const authorizedPages=directory(ctx.navigate()!,true);
+          const capabilities=keyword.trim()?discoverCapabilities(
+            (ctx.navigate()?.directory?.()??[]).filter(p=>!!p.path&&authorizedPages.has(p.path)),keyword):undefined;
+          const menus = [...authorizedPages.values()].filter(
             (label) => label.includes(keyword),
           );
           return {
             identity: nav.identity?.(),
             time: new Date().toISOString(),
             menus: menus.slice(0, 60),
+            capabilities:capabilities?.length?capabilities:undefined,
             total: menus.length,
             pending: journal.pending(),
           };
@@ -866,34 +880,56 @@ export function operationTools(ctx: Context) {
           navigateAndVerify(title),
         ),
     }),
-    tool({
+    tool<any>({
       name: 'observe',
-      description:
-        '观察前台内容、记录、可用操作、选项与图形。coloredPixels 是缩放图中彩色像素数量，仅作绘制证据，点状图可能没有独立形状编号。空结果不同于错误。offset 从 0 开始，按 next 续查。仅当前观察可用引用有效，标记 reusable 的只读引用可在同一对象版本内复用。',
-      parameters: z.object({ offset: z.number().int().nonnegative() }),
-      execute: ({ offset }) => guarded('观察页面', () => snapshot(offset)),
+      description:'观察前台记录、控件及图形。offset 从0开始，按 next 续读。可选 detail 传 @完整唯一标签只看该控件说明；或 since 传上次完整观察 revision，changed 按从0开始的原顺序替换，ids 为全部新编号，null 清除旧值。缺少基线省略 since。coloredPixels 不表示记录数。只有 reusable 引用可跨观察复用。',
+      strict:false,
+      parameters:{type:'object' as const,properties:{offset:{type:'integer',minimum:0},detail:{type:'string',maxLength:155},since:{type:'integer',minimum:0}},required:['offset'],additionalProperties:false as const},
+      execute: raw=>guarded('观察页面',async()=>{
+        const args=raw as {offset:number;detail?:string;since?:number};
+        if(!args||!Number.isSafeInteger(args.offset)||args.offset<0||Object.keys(args).some(k=>!['offset','detail','since'].includes(k))||
+          (args.since!=null&&(!Number.isSafeInteger(args.since)||args.since<0))||
+          (args.detail!=null&&(typeof args.detail!=='string'||args.detail.length>155||!args.detail.startsWith('@')||args.since!=null)))fail('请提供有效 offset，detail 与 since 只能选一项');
+        const frame=await snapshot(args.offset);
+        if(!('actions' in frame)||!frame.actions||!frame.actions.length){readFrame=frameReader();return frame;}
+        const nav=authorized()??fail('当前页面授权已变化');
+        if(args.detail){
+          readFrame=frameReader();
+          const item=locate(args.detail);
+          const pages=nav.directory?.().filter(p=>p.path===nav.path);
+          return {revision,detail:describeAction(item,pages?.length===1?pages[0]:undefined),pending:journal.pending(),errors:frame.errors};
+        }
+        return readFrame({ ...frame,actions:current },frameScope(nav,args.offset),args.since);
+      }),
     }),
     tool<any>({
       name: 'act',
       strict: false,
       errorFunction:()=>inputHelp('act'),
       description:
-        '参数必须包含 id 和 value，优先用 @完整唯一标签 作为 id。编号只对最新观察有效，标有 reusable 才可在同对象版本内复用。点击传空串，填写或选择传完整可见文字。结构化控件的 value 可直接传对象或对象数组，也可传合法 JSON 字符串或有效 configurationRef；then 可选 @完整唯一名称，组合明确标记 composable 的本地/只读按钮。feedback 返回真实结果与错误。组合选择框优先直接传目标完整名称，已知名称时不必展开滚动，展开后仍用选择框编号；滚动传上或下，拖拽传目标 id。图片可传“识字”仅在本地识别，结果须再传“分享文字”并单独人工确认才交给模型；不支持时可继续 DOM。图片分享传“分享”。系统自动处理任务授权，遇到必要确认等待本人。',
-      parameters: {type:'object' as const,properties:{id:{type:'string',minLength:1,maxLength:155},value:{anyOf:[{type:'string',maxLength:12000},{type:'object'},{type:'array',items:{type:'object'}}]},then:{type:'array',items:{type:'string'}}},required:['id','value'],additionalProperties:false as const},
+        '参数必须包含 id 和 value。since 可传上次完整观察的 revision，接收与 observe 同规则的增量。优先用 @完整唯一标签 作为 id。编号只对最新观察有效，标有 reusable 才可在同对象版本内复用。点击传空串，填写或选择传完整可见文字。结构化控件的 value 可直接传对象或对象数组，也可传合法 JSON 字符串或有效 configurationRef；then 可选 @完整唯一名称，组合明确标记 composable 的本地/只读按钮。feedback 返回真实结果与错误。组合选择框优先直接传目标完整名称，已知名称时不必展开滚动，展开后仍用选择框编号；滚动传上或下，拖拽传目标 id。图片可传“识字”仅在本地识别，结果须再传“分享文字”并单独人工确认才交给模型；不支持时可继续 DOM。图片分享传“分享”。系统自动处理任务授权，遇到必要确认等待本人。',
+      parameters: {type:'object' as const,properties:{since:{type:'integer',minimum:0},id:{type:'string',minLength:1,maxLength:155},value:{anyOf:[{type:'string',maxLength:12000},{type:'object'},{type:'array',items:{type:'object'}}]},then:{type:'array',items:{type:'string'}}},required:['id','value'],additionalProperties:false as const},
       execute: raw=>guarded('操作页面',async()=>{
-        const data=raw as {id:string;value:unknown;then?:string[]};
-        if(typeof data?.id!=='string'||!data.id||data.id.length>155||Object.keys(data).some(key=>!['id','value','then'].includes(key)))fail(inputHelp('act'));
+        const data=raw as {id:string;value:unknown;then?:string[];since?:number};
+        if(typeof data?.id!=='string'||!data.id||data.id.length>155||(data.since!=null&&(!Number.isSafeInteger(data.since)||data.since<0))||Object.keys(data).some(key=>!['id','value','then','since'].includes(key)))fail(inputHelp('act'));
         if(data.then!=null&&(!Array.isArray(data.then)||data.then.length>6||!data.then.every(v=>typeof v==='string'&&v.startsWith('@')&&v.length<=155)))fail('then 需要最多6个 @完整唯一名称');
+        const project=(result:unknown)=>{
+          const nav=authorized();
+          if(!nav || !result || typeof result!=='object' || !('page' in result)) return result;
+          const page=result.page as Awaited<ReturnType<typeof snapshot>>;
+          if(!('actions' in page)||!page.actions?.length){readFrame=frameReader();return result;}
+          return {...result,page:readFrame({...page,actions:current},frameScope(nav,0),data.since)};
+        };
         const item=locate(data.id);
         if(data.then?.length&&(!item.structured||item.kind!=='输入'||item.confirmation))fail('只有本地结构化输入可组合后续只读操作');
         if(data.value&&typeof data.value==='object'){
           const items=Array.isArray(data.value)?data.value:[data.value];
-          return fillStructured({id:data.id,items,then:data.then});
+          return project(await fillStructured({id:data.id,items,then:data.then}));
         }
         if(typeof data.value!=='string'||data.value.length>12000)fail('点击 value 传空串，普通输入传文字；结构化输入可传对象数组');
-        if(item.structured===true&&data.value.startsWith('cfg-'))return fillStructured({id:data.id,ref:data.value,then:data.then});
+        if(item.structured===true&&data.value.startsWith('cfg-'))return project(await fillStructured({id:data.id,ref:data.value,then:data.then}));
         const result=await perform(item,data.value);
-        return data.then?.length?localSteps(data.then):result;
+        return project(data.then?.length?await localSteps(data.then):result);
       }),
     }),
     tool({

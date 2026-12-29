@@ -133,7 +133,7 @@
 
 ## 页面操作
 
-业务页面只需正常编写控件、事件和权限，不手写助手标记或注册业务工具。参阅[共用界面操作](packages/business/admin-framework/docs/ai-agent.md#共用界面操作)及[覆盖检查](scripts/check-shared-actions.mjs)。
+业务页面只需正常编写控件、事件和权限，不手写助手标记或注册业务工具。参阅[共用界面操作](packages/business/admin-framework/docs/ai-agent.md#共用界面操作)及[覆盖检查](scripts/check-shared-actions.mjs)。 下游无插件验证见[独立消费者检查](scripts/verify-agent-consumer.mjs)，仅由框架维护者执行。
 
 ## 独立 SDK 兼容资料（助手面板不加载）
 

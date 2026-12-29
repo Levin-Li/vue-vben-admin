@@ -109,3 +109,12 @@ test('静态隔离区域不注入，动态授权区域保留运行时判断', ()
   const next = connectButtons(code, 'Demo.vue');
   assert.equal(next,code.replace('<button @click="show"', '<button v-business-action:button @click="show"'));
 });
+
+test('自动关联静态表单约束，不重放绑定、动态说明或业务处理器', () => {
+  const source='<template><FormItem label="水位" required help="只接受厘米"><Input v-model:value="form.level" :placeholder="describe()"/></FormItem><Button @click="save(form)" :title="explain()">确认</Button></template>';
+  const compiled=connectButtons(source);
+  assert.match(compiled,/v-business-action:field=.*只接受厘米/);
+  assert.match(compiled,/required.*true/);
+  for (const text of ['form.level','describe()','explain()','save(form)']) assert.equal(compiled.split(text).length,2);
+  assert.equal(connectButtons(compiled),compiled);
+});

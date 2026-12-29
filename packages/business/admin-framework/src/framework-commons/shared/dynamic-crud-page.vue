@@ -10892,17 +10892,20 @@ if (!props.embedded) usePageOperations(()=>{
       run:handleCreate,
     });
     if(!slots['list-query'] && searchFieldItems.value.length) {
+      const queryScope=agentRevision();
       for(const item of visibleSearchFieldItems.value){
         if(!agentSearchable(item) || (item.kind!=='range' && !publicField(item.field)))continue;
         const options=item.kind==='range'?undefined:agentDescribe(item.field).options;
         search.push({
-          key:'query:'+item.key, label:searchFieldName(item), target:'查询条件', readOnly:true,
+          key:'query:'+item.key, label:searchFieldName(item), target:'查询条件', readOnly:true,referenceScope:queryScope,
           kind:options?'选择':'输入', options,
           display:item.kind==='range'?undefined:String(summary(item.field,searchState[item.key])??''),
           run:(value,check)=>agentQuery({values:JSON.stringify({[item.key]:value})},check!),
         });
       }
-      search.push({key:'list:query',label:'查询',readOnly:true,composable:true,run:(_,check)=>agentAct({action:'query'},check!)});
+      search.push({key:'list:query',label:'查询',readOnly:true,composable:true,
+        formFields:search.map(field=>field.label).slice(0,12),resultRegion:'当前列表',
+        guidance:'按当前条件查询，核对返回记录、分页和实际生效的条件。',run:(_,check)=>agentAct({action:'query'},check!)});
     }
     actions.unshift(...search);
   }

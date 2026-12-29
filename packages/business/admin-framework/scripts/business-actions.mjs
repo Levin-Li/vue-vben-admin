@@ -13,7 +13,8 @@ export function inspectButtons(source, filename = 'view.vue') {
       return;
     }
     // 静态隔离区域没有可用操作。动态绑定仍由运行时逐次检查。
-    if (node.props.some((p) => p.type === 6 && p.name === 'data-agent-exclude')) return;
+    if (node.props.some((p) => p.type === 6 && p.name === 'data-agent-exclude'))
+      return;
     const prop = (n, arg) =>
       node.props.find(
         (p) =>
@@ -71,18 +72,44 @@ export function inspectButtons(source, filename = 'view.vue') {
         ? 'choice'
         : field
           ? 'field'
-          : /^(?:[a-zA-Z_$][\w$]*\[[a-zA-Z_$][\w$]*\.id\]\s*=\s*[a-zA-Z_$][\w$]*\.value|[a-zA-Z_$][\w$]*\s*=\s*![a-zA-Z_$][\w$]*)$/.test(handler) &&
-            (prop('bind','aria-pressed') || prop('bind','aria-expanded'))
+          : /^(?:[a-zA-Z_$][\w$]*\[[a-zA-Z_$][\w$]*\.id\]\s*=\s*[a-zA-Z_$][\w$]*\.value|[a-zA-Z_$][\w$]*\s*=\s*![a-zA-Z_$][\w$]*)$/.test(
+                handler,
+              ) &&
+              (prop('bind', 'aria-pressed') || prop('bind', 'aria-expanded'))
             ? 'local'
-          : /^[a-zA-Z_$][\w$]*\s*=\s*(true|false|item)$/.test(handler)
-            ? 'local'
-            : 'button';
+            : /^[a-zA-Z_$][\w$]*\s*=\s*(true|false|item)$/.test(handler)
+              ? 'local'
+              : 'button';
       const hint =
         parent && ['Tooltip', 'ATooltip', 'a-tooltip'].includes(parent.tag)
           ? parent.props.find((p) => p.type === 6 && p.name === 'title')?.value
               ?.content
           : undefined;
+      // 只取直接所属表单项的静态文案，绑定表达式与处理器均不复制。
+      const formItem =
+        (field || choice) &&
+        ['FormItem', 'AFormItem', 'a-form-item', 'Form.Item'].includes(
+          parent?.tag,
+        );
+      const attribute = (name) =>
+        formItem && parent.props.find((p) => p.type === 6 && p.name === name);
+      const fieldLabel = attribute('label')?.value?.content;
+      const help = attribute('help')?.value?.content;
+      const required = attribute('required');
+      const metadata =
+        formItem && (fieldLabel || help || required)
+          ? {
+              fieldLabel: fieldLabel?.slice(0, 100),
+              help: help?.slice(0, 120),
+              required:
+                required &&
+                (!required.value || required.value.content === 'true')
+                  ? true
+                  : undefined,
+            }
+          : undefined;
       controls.push({
+        metadata,
         hint,
         line: node.loc.start.line,
         offset: node.loc.start.offset + 1 + node.tag.length,
@@ -101,14 +128,14 @@ export function inspectButtons(source, filename = 'view.vue') {
 }
 export function connectButtons(source, filename) {
   const { controls } = inspectButtons(source, filename);
-  for (const { offset, mode, hint } of controls.reverse()) {
+  for (const { offset, mode, hint, metadata } of controls.reverse()) {
     source =
       source.slice(0, offset) +
       ' v-business-action:' +
       mode +
-      (hint && hint.length <= 100
+      (metadata || (hint && hint.length <= 100)
         ? '="' +
-          JSON.stringify(hint)
+          JSON.stringify(metadata ?? hint)
             .replaceAll('&', '&amp;')
             .replaceAll('"', '&quot;')
             .replaceAll('<', '&lt;')

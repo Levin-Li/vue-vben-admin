@@ -320,3 +320,23 @@ it('排除标记阻止默认值和原生上传暴露，动态加标记后旧引�
     expect(click).not.toHaveBeenCalled();
   } finally { off(); wrapper.unmount(); vi.restoreAllMocks(); }
 });
+
+it('已授权字段展示约束和前景结果区域，仅本地提示不能免除确认', async()=>{
+ const directive=createBusinessAction(()=>'/sheet');
+ const wrapper=mount(defineComponent({setup:()=>()=>h('form',[
+   withDirectives(h('input',{type:'text',maxlength:18}),[[directive,{fieldLabel:'水位',help:'只接受厘米',required:true},'field']]),
+   withDirectives(h('button',{type:'button','aria-controls':'output',onClick:vi.fn()},'计算'),[[directive,undefined,'button']]),
+   h('div',{id:'output','aria-label':'测量结果',role:'region'})
+ ])}),{attachTo:document.body});
+ const off=registerBusinessButtons(()=>'/sheet');
+ try{
+   vi.spyOn(HTMLElement.prototype,'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
+   wrapper.element.querySelectorAll('*').forEach((el:HTMLElement)=>el.style.visibility='visible');
+   const session=operationSession(()=>({path:'/sheet',captureSessionGuard:()=>async()=>{}}),async()=>false);
+   const items=session.inspect().actions;
+   expect(items.find(i=>i.label==='水位')).toMatchObject({required:true,maxLength:18,guidance:'只接受厘米'});
+   expect(items.find(i=>i.label==='计算')).toMatchObject({formFields:['水位'],resultRegion:'测量结果',confirmation:true});
+   wrapper.get('#output').element.setAttribute('hidden','');
+   expect(session.inspect().actions.find(i=>i.label==='计算')).not.toHaveProperty('resultRegion','测量结果');
+ }finally{off();wrapper.unmount();vi.restoreAllMocks();}
+});

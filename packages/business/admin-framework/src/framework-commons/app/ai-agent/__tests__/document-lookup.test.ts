@@ -178,3 +178,23 @@ it('同轮多个独立说明查询按序完成，不把互斥冲突误报为参�
   expect(outputs.join('')).not.toContain('检索参数需要');
  }finally{configureAdminApplication({});}
 });
+
+it('按授权操作说明检索，续读直接定位来源，其他模块故障不阻断', async () => {
+  const { lookup, modules, pages } = fixture();
+  Object.assign(pages[0]!, { operations: [{ label: '刷新', description: '仅计算选中时段' }] });
+  const other=vi.fn(async()=>{throw Error('其它模块载入失败');});
+  modules.push({name:'other',title:'另一模块',agentDocuments:other});
+  const hit=await lookup({...empty,query:'选中时段'});
+  expect(hit.items).toHaveLength(1);
+  const ref=hit.items![0]!.ref;
+  expect(await lookup({...empty,ref})).toMatchObject({next:1200});
+  expect(other).toHaveBeenCalledTimes(1);
+  pages.length=0;
+  expect((await lookup({...empty,ref})).error).toBeTruthy();
+});
+it('正文读取中发生版本变化时丢弃旧章节',async()=>{
+ const {lookup,doc,read}=fixture();
+ const ref=(await lookup(empty)).items![0]!.ref;
+ read.mockImplementationOnce(async()=>{doc.sha256='changed';return '受限'.repeat(1000);});
+ expect((await lookup({...empty,ref})).error).toBeTruthy();
+});

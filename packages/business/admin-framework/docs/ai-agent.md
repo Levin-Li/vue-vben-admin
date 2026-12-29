@@ -65,18 +65,11 @@
 
 ### 框架维护
 
-宿主由框架维护者在 Vite 的 plugins 中配置：
+使用标准公共框架启动的子项目只需升级配套公共包。无需改 Vite、应用入口、页面或依赖清单以外的配置，无需注册指令、扫描或编写适配器。框架自己的构建可用 businessActions 优化受信任模板，子项目没有这个插件时，原有页面由运行时自动发现。
 
-```ts
-import { businessActions } from '@levin/admin-framework/business-actions';
-businessActions(id => id.includes('/src/views/'));
-```
+打开已授权页面，允许助手查看当前页，尝试“查看当前查询条件和可用操作，按名称查询并核对结果”。核对普通控件能被识别，隐藏、受限和被遮挡控件不能被执行。关闭页面共享后，旧编号不得继续使用。字段和结果关系来自实际可见的标签、表单、约束及明确关联，不推断隐藏业务逻辑。不具备可读名称或关系的控件仍能按原有授权进行 DOM 探索。
 
-仅选择可信业务源码。使用框架启动入口注册运行时，组件按原有方式编写，例如：
-
-```vue
-<Button v-if="canEdit" :disabled="busy" @click="edit(row)">编辑</Button>
-```
+context 的 keyword 可检索本人目录中的操作说明和手册。observe 传 offset，detail 可指定 @完整唯一名称获取当前操作详情。同一页面收到完整观察后，可给下一次 observe 或 act 传 since 版本。增量 changed 使用从零开始的原顺序，ids 是最新全部编号，null 表示已清除。缺少基线或访问范围改变时应重新完整观察。formFields 仅表示可见的相关字段，resultRegion 是可供检查的区域，不能当作成功回执。
 
 运行时按挂载、更新和卸载维护引用，结合当前授权、记录及可见性再次判定。框架仓库通过 pnpm run check:shared-actions 检查模板增强，执行 node scripts/check-shared-actions.mjs --json 查看未识别的控件。第三方组件和无可靠目标的交互须先由框架维护者验证，不保证全部可用。表单仅传递允许的简短内容，勿将凭据或个人隐私粘贴给模型。
 

@@ -292,3 +292,24 @@ it('共用本地列选框的原生输入继承已登记控件语义，普通业�
  unregister();const ordinary=ui.inspect().controls.find(x=>x.label==='示例列')!;
  expect(ordinary.readOnly).toBeUndefined();await ui.act(String(ordinary.id));expect(confirm).toHaveBeenCalledOnce();expect(input.checked).toBe(true);
 });
+
+it('无编译插件的子项目从现有表单和前景结果区发现约束，隐藏字段不出现，按钮保留确认', async()=>{
+ const confirm=vi.fn(async()=>false);
+ const {ui,hit}=setup(confirm);
+ document.querySelector('main')!.innerHTML='<form><input required maxlength="16" aria-label="温度"><input aria-label="密钥"><button type="button" title="按当前时间范围读取" aria-controls="result" aria-label="读取">读取</button></form><section role="region" aria-label="本期结果" id="result"></section>';
+ const input=document.querySelector('input')!;
+ const button=document.querySelector('button')!;
+ const click=vi.fn();
+ button.onclick=click;
+ vi.spyOn(input,'getBoundingClientRect').mockReturnValue(new DOMRect(100,4,50,50));
+ hit.mockImplementation(x=>x>=100?input:button);
+ const page=ui.inspect();
+ expect(page.controls).toHaveLength(2);
+ expect(page.controls[0]).toMatchObject({required:true,maxLength:16});
+ expect(page.controls[1]).toMatchObject({formFields:['温度'],resultRegion:'本期结果',guidance:'按当前时间范围读取'});
+ await ui.act(String(page.controls[1]!.id),'');
+ expect(confirm).toHaveBeenCalledOnce();
+ expect(click).not.toHaveBeenCalled();
+ document.querySelector('#result')!.setAttribute('hidden','');
+ expect(ui.inspect().controls[1]?.resultRegion).toBeUndefined();
+});

@@ -1,3 +1,4 @@
+import { describeRenderedControls } from '../../shared/control-metadata';
 import { point } from './control-hit';
 import { browserValue } from '../../shared/control-value';
 import { AgentPlanError } from './skills';
@@ -115,6 +116,7 @@ function label(el: HTMLElement) {
       el.closest('[role=group]')?.getAttribute('aria-label') ||
       el.closest('.ant-form-item')?.querySelector('label')?.textContent ||
       el.getAttribute('placeholder') ||
+      (el.matches('button,[role=button]') ? el.innerText?.trim() : '') ||
       el.getAttribute('title') ||
       (el.tagName === 'INPUT' ? '' : el.innerText),
   );
@@ -248,6 +250,11 @@ function stamp(el: HTMLElement) {
     r.y,
     r.width,
     r.height,
+    el.getAttribute('aria-controls'),
+    el.getAttribute('aria-required'),
+    el.hasAttribute('required'),
+    el.getAttribute('maxlength'),
+    el.getAttribute('title'),
     el.getAttribute('aria-checked'),
     el.getAttribute('aria-expanded'),
     localDisclosure(el),
@@ -293,7 +300,7 @@ export function interfaceSession(ctx: Context) {
     const sections: { title: string; rows: number; state: string }[] = [];
     const fields = new Set<string>();
     const errors = new Set<string>();
-    const controls: Record<string, unknown>[] = [],
+    const controls: Array<Record<string, unknown> & {id:string;label:string;kind:string}> = [],
       messages: string[] = [];
     const register = (
       candidate: Candidate,
@@ -514,8 +521,7 @@ export function interfaceSession(ctx: Context) {
         }
       }
     }
-    return {
-      controls: controls.filter((c) => {
+    const available=controls.filter((c) => {
         const key = signature(
           String(c.label),
           String(c.kind),
@@ -524,7 +530,11 @@ export function interfaceSession(ctx: Context) {
         if ((counts.get(key) ?? 0) < 2) return true;
         pending.delete(String(c.id));
         return false;
-      }),
+      });
+    describeRenderedControls(available,
+      item=>pending.get(item.id)?.el,item=>pending.get(item.id)?.area.root,visible,short);
+    return {
+      controls:available,
       messages,
       sections,
       errors: [...errors],

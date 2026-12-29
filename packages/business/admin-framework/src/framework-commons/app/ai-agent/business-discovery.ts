@@ -5,6 +5,7 @@ import type { Navigation } from './page';
 export interface BusinessPage {
   path?: string;
   actions: string[];
+  operations?: Array<{ label: string; description: string }>;
   breadcrumb: string;
   help: string[];
   names: string[];
@@ -41,7 +42,11 @@ export function localBusinessPages(
       const route = nav.resolve?.(node.path) ?? nav.resolveView?.(node.path);
       if (!route && (nav.resolve || nav.resolveView)) continue;
       const path = route?.path ?? node.path;
-      if (!internal(path) || isAgentTenant((route as { resource?: string })?.resource || path)) continue;
+      if (
+        !internal(path) ||
+        isAgentTenant((route as { resource?: string })?.resource || path)
+      )
+        continue;
       const title = route?.title || label;
       if (!title) continue;
       const matches = mappings.filter((m) => m.path === path && !m.hideInMenu);
@@ -58,13 +63,24 @@ export function localBusinessPages(
           ),
         ),
       ];
-      const actions = (mapping?.operations ?? [])
-        .filter(
-          (op) =>
-            op.requireAuthorizations?.length &&
-            allows(op.requireAuthorizations),
+      const allowedOps = (mapping?.operations ?? []).filter(
+        (op) =>
+          op.requireAuthorizations?.length && allows(op.requireAuthorizations),
+      );
+      const actions = allowedOps.map((op) => op.label);
+      const operations = allowedOps.flatMap(({ label, description }) => {
+        const note = description?.trim();
+        if (
+          !note ||
+          note === label ||
+          note.length > 180 ||
+          /https?:|[<>@]|[\r\n]|Bearer |sk-|password|secret|token|[a-z0-9_-]{32,}/i.test(
+            note,
+          )
         )
-        .map((op) => op.label);
+          return [];
+        return [{ label, description: note }];
+      });
       const docs = help.filter(
         (doc) =>
           doc.pages.some((p) => p.path === path) ||
@@ -76,6 +92,7 @@ export function localBusinessPages(
         title,
         names,
         actions: [...new Set(actions)],
+        ...(operations.length ? { operations } : {}),
         breadcrumb: [...parents, label || title].join(' → '),
         help: docs.map((doc) => doc.title).slice(0, 3),
       });

@@ -133,3 +133,13 @@ it('撤权后不再提供对应函数，统计时只传总数', async () => {
     registerAdminAgentSkills('newModule', []);
   }
 });
+
+it('操作说明来自已授权接口声明，去除私有实现、受限动作和内部地址',()=>{
+ const operations=['刷新','隐藏动作','下载'].map((label,i)=>({
+  label,description:['仅计算可见范围','机密范围','https://internal.example'][i],
+  requireAuthorizations:[i===1?'admin':'read'],apiMethods:['privateHandler'],opName:'privateMethod'
+ }));
+ const result=localBusinessPages(nav,[{backendRouteMappings:[{...page,resource:'Gauge',operations}]}] as any,c=>c.includes('read'));
+ expect(result[0]).toMatchObject({operations:[{label:'刷新',description:'仅计算可见范围'}]});
+ expect(JSON.stringify(result)).not.toMatch(/机密范围|privateHandler|internal.example/);
+});

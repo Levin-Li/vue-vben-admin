@@ -14,6 +14,10 @@ export interface PageOperation {
   display?: string;
   format?: string;
   maxLength?: number;
+  required?: boolean;
+  guidance?: string;
+  formFields?: string[];
+  resultRegion?: string;
   structured?: boolean;
   /** 公共组件明确支持的本地编辑或只读查询，可逐项组合，不包含持久化写入。 */
   composable?: boolean;
@@ -212,6 +216,10 @@ export function operationSession(
           JSON.stringify(found.options) !== JSON.stringify(action.options) ||
           found.format !== action.format ||
           found.maxLength !== action.maxLength ||
+          found.required !== action.required ||
+          found.guidance !== action.guidance ||
+          found.resultRegion !== action.resultRegion ||
+          JSON.stringify(found.formFields) !== JSON.stringify(action.formFields) ||
           found.structured !== action.structured ||
           found.composable !== action.composable ||
           found.structuredScope !== action.structuredScope ||
@@ -262,6 +270,10 @@ export function operationSession(
         display: action.display,
         format: action.format,
         maxLength: action.maxLength,
+        required: action.required,
+        guidance: action.guidance,
+        formFields: action.formFields,
+        resultRegion: action.resultRegion,
         structured: action.structured,
         composable: action.composable === true && readOnly === true && !reason,
         label: label.slice(0, 100),

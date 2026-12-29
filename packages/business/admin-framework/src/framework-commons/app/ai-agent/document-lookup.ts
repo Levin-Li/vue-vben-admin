@@ -20,6 +20,29 @@ export interface DocumentSource {
   read: (id: string) => Promise<string>;
 }
 
+interface LookupResult {
+  error?: string;
+  items?: Array<{
+    ref: string;
+    id: string;
+    module: string;
+    title: string;
+    section: string;
+    audience: string;
+    page?: string;
+    actions?: string[];
+  }>;
+  next?: number | null;
+  content?: string;
+  source?: string;
+  id?: string;
+  version?: string;
+  section?: string;
+  partial?: boolean;
+  warning?: string;
+  hint?: string;
+}
+
 const normalize = (s: string) =>
   s.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
 const fallback = '可继续观察授权页面，使用实时控件、DOM 或经批准的图像。';
@@ -29,7 +52,15 @@ export function createDocumentLookup(
   modules: () => AdminFrontendModule[],
   navigate: () => Navigation | undefined,
 ) {
-  const refs = new Map<string, string>();
+  const refs = new Map<
+    string,
+    { key: string; module: string; doc: string; section: number }
+  >();
+  // 仅复用静态检索词，授权、页面归属和正文版本仍逐次读取。
+  const terms = new WeakMap<
+    DocumentSource['sections'][string][number],
+    { title: string; hints: string; version: string }
+  >();
   const known = new Map<string, string>();
   const scope = navigate()?.scope?.();
   return async ({
@@ -40,22 +71,38 @@ export function createDocumentLookup(
     query: string;
     ref: string;
     offset: number;
-  }) => {
+  }): Promise<LookupResult> => {
     const nav = navigate();
     if (!nav || nav.scope?.() !== scope) return { error: '身份已变化' };
     const guard = nav.captureSessionGuard?.();
     await guard?.();
-    const sources = await Promise.all(
-      modules().map(async (m) => ({
-        module: m,
-        source: await m.agentDocuments?.(),
+    const pointer = ref ? refs.get(ref) : undefined;
+    if (ref && !pointer) return { error: '文档引用无效或已过期，请重新检索' };
+    const available = modules().filter(
+      (m) => m.agentDocuments && (!pointer || m.name === pointer.module),
+    );
+    const loaded = await Promise.allSettled(
+      available.map(async (module) => ({
+        module,
+        source: await module.agentDocuments?.(),
       })),
     );
+    const sources = loaded.flatMap((result) =>
+      result.status === 'fulfilled' ? [result.value] : [],
+    );
+    const partial = loaded.length !== sources.length;
     await guard?.();
     if (!navigate() || navigate()?.scope?.() !== scope)
       return { error: '身份已变化' };
     const pages = () => navigate()?.directory?.() ?? [];
     const current = pages();
+    const byPath = new Map<string, typeof current>();
+    for (const page of current)
+      if (page.path) {
+        const bucket = byPath.get(page.path) ?? [];
+        bucket.push(page);
+        byPath.set(page.path, bucket);
+      }
     const route = nav.resolve?.(nav.path);
     const active = route?.path ?? nav.path;
     const words = query
@@ -77,13 +124,17 @@ export function createDocumentLookup(
       return { error: '位置无效' };
     for (const { module, source } of sources) {
       if (!source) continue;
+      if (!modules().includes(module)) continue;
       for (const doc of source.documents) {
+        if (pointer && doc.id !== pointer.doc) continue;
         if (
           isAgentTenant(doc.resource) ||
           doc.pages.some((p) => isAgentTenant(p.path))
         )
           continue;
-        const linked = visible(doc, current);
+        const linked = doc.pages.length
+          ? doc.pages.flatMap((link) => byPath.get(link.path) ?? [])
+          : visible(doc, current);
         if (doc.pages.length && !linked.length) continue;
         const here = linked.some(
           (p) =>
@@ -97,13 +148,22 @@ export function createDocumentLookup(
           doc.module,
           doc.resource ?? '',
           doc.audience,
-          ...linked.flatMap((p) => [p.breadcrumb, ...p.actions]),
+          ...linked.flatMap((p) => [
+            p.breadcrumb,
+            ...p.actions,
+            ...(p.operations ?? []).map((op) => op.description),
+          ]),
         ]
           .map(normalize)
           .join(' ');
-        for (const [index, section] of (
-          source.sections[doc.id] ?? []
-        ).entries()) {
+        const sections = source.sections[doc.id] ?? [];
+        for (
+          let index = pointer?.section ?? 0;
+          index < sections.length;
+          index++
+        ) {
+          if (pointer && index !== pointer.section) break;
+          const section = sections[index]!;
           const key = JSON.stringify([
             module.name,
             source.version,
@@ -112,7 +172,7 @@ export function createDocumentLookup(
             index,
           ]);
           if (ref) {
-            if (refs.get(ref) !== key) continue;
+            if (pointer?.key !== key) continue;
             if (offset >= section.end - section.start)
               return { error: '章节位置无效' };
             const text = await source.read(doc.id);
@@ -121,6 +181,15 @@ export function createDocumentLookup(
               !navigate() ||
               navigate()?.scope?.() !== scope ||
               !modules().includes(module) ||
+              !source.documents.includes(doc) ||
+              source.sections[doc.id]?.[index] !== section ||
+              JSON.stringify([
+                module.name,
+                source.version,
+                doc.id,
+                doc.sha256,
+                index,
+              ]) !== key ||
               (doc.pages.length && !visible(doc, pages()).length)
             )
               return { error: '文档范围已变化，请重新检索' };
@@ -136,8 +205,16 @@ export function createDocumentLookup(
               next: end < section.end ? end - section.start : null,
             };
           }
-          const title = normalize(section.title);
-          const hints = section.keywords.map(normalize).join(' ');
+          let tokens = terms.get(section);
+          if (!tokens || tokens.version !== doc.sha256) {
+            tokens = {
+              title: normalize(section.title),
+              hints: section.keywords.map(normalize).join(' '),
+              version: doc.sha256,
+            };
+            terms.set(section, tokens);
+          }
+          const { title, hints } = tokens;
           if (
             !words.every(
               (w) =>
@@ -153,6 +230,8 @@ export function createDocumentLookup(
             key,
             score,
             doc,
+            owner: module.name,
+            index,
             section,
             page: linked.find((p) => p.path === active) ?? linked[0],
           });
@@ -163,10 +242,10 @@ export function createDocumentLookup(
     hits.sort((a, b) => b.score - a.score);
     const items = hits
       .slice(offset, offset + 6)
-      .map(({ key, doc, section, page }) => {
+      .map(({ key, doc, section, page, owner, index }) => {
         const ref = known.get(key) ?? crypto.randomUUID();
         known.set(key, ref);
-        refs.set(ref, key);
+        refs.set(ref, { key, module: owner, doc: doc.id, section: index });
         return {
           ref,
           id: doc.id,
@@ -180,6 +259,9 @@ export function createDocumentLookup(
       });
     return {
       items,
+      ...(partial
+        ? { partial: true, warning: '部分说明目录不可用，可继续观察授权页面' }
+        : {}),
       next: offset + items.length < hits.length ? offset + items.length : null,
       hint: items.length ? undefined : fallback,
     };

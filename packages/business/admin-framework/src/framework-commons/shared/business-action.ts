@@ -1,3 +1,4 @@
+import { describeRenderedControls } from './control-metadata';
 import { browserValue } from './control-value';
 import type { ObjectDirective } from 'vue';
 import {
@@ -12,12 +13,19 @@ type State = {
   mode: string;
   version: unknown;
   hint?: string;
+  fieldLabel?: string;
+  help?: string;
+  required?: boolean;
 };
 const sensitive =
   /Bearer |sk-[a-z0-9]|[A-Za-z\d_-]{32}|\d{11}|[<>@]|密码|口令|验证码|证件|令牌|密钥|手机|邮箱|身份证|银行卡|password|passcode|token|credential|secret|private.?key|api.?key|authorization|captcha|cookie|pinCode|otp|session/i;
 const text = (s: string | null | undefined) =>
   s?.trim().replace(/\s+/g, ' ').slice(0, 120) || '';
 // 完整传递数值结果。过长的片段明确标记，绝不在数字中间截断后仍当作完整结果。
+function publicHint(value: unknown) {
+  return typeof value==='string' && value.length<=120 && !sensitive.test(value) &&
+    !/https?:|[\r\n]/i.test(value) ? text(value) || undefined : undefined;
+}
 function notice(node: HTMLElement) {
   const content = node.innerText?.trim().replace(/\s+/g, ' ') ?? '';
   if (!content || sensitive.test(content)) return '';
@@ -75,7 +83,11 @@ export function createBusinessAction(
       prev.path === path &&
       prev.version === version &&
       prev.mode === mode;
+    const meta = binding.value && typeof binding.value === 'object' ? binding.value : {};
     registry.set(el, {
+      fieldLabel: publicHint(meta.fieldLabel),
+      help: publicHint(meta.help),
+      required: meta.required === true || undefined,
       owner,
       path,
       version,
@@ -158,6 +170,7 @@ function field(el: HTMLElement, state: State): PageOperation | undefined {
       el.closest('label')?.firstChild?.textContent?.trim() ||
       input.labels?.[0]?.innerText ||
       el.closest('.ant-form-item')?.querySelector('label')?.textContent ||
+      state.fieldLabel ||
       input.getAttribute('placeholder') ||
       selector?.querySelector('.ant-select-selection-placeholder')
         ?.textContent ||
@@ -227,6 +240,10 @@ function field(el: HTMLElement, state: State): PageOperation | undefined {
   return {
     element: input,
     key: 'field:' + state.id,
+    required: input.required || input.getAttribute('aria-required')==='true' || state.required,
+    maxLength: !selector && !(input instanceof HTMLSelectElement) && input.maxLength>0
+      ? Math.min(500,input.maxLength) : undefined,
+    guidance:state.help,
     label: title,
     format:
       input.type === 'datetime-local'
@@ -503,6 +520,7 @@ export function registerBusinessButtons(current: () => string) {
       actions.push({
         element: el,
         key: 'button:' + state.id,
+        guidance: publicHint(el.getAttribute('title')) ?? publicHint(state.hint),
         display: el.hasAttribute('aria-pressed') ? (el.getAttribute('aria-pressed') === 'true' ? '已选中' : '未选中') :
           el.getAttribute('aria-expanded') === 'true'
             ? '已展开'
@@ -523,6 +541,9 @@ export function registerBusinessButtons(current: () => string) {
         },
       });
     }
+    describeRenderedControls(actions,item=>item.element,
+      ()=>top??document.querySelector('main'),
+      target=>eligible(target)&&dialogFor(target)===(top??null),publicHint);
     // 先呈现选择器和表单，再列举大量重复项，保留原顺序以便分页。
     if (top) {
       const frequency = new Map<string, number>();
