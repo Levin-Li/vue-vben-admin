@@ -89,3 +89,5 @@ JSON Schema 编辑器见 [编辑器使用指南](docs/json-schema-editor-referen
 - [核对交接成果](docs/ai-agent.md#核对交接成果) · [成果与工作副本](docs/ai-agent-interaction-design.md#成果与工作副本) · [交接证据验证](docs/ai-agent-interaction-implementation.md#交接证据验证)
 
 - [工作状态去重与兼容性](docs/ai-agent-interaction-implementation.md#工作状态去重)
+
+- [保护停止后的结果](docs/ai-agent.md#保护停止后的结果) · [换段与保护答复](docs/ai-agent-interaction-implementation.md#换段与保护答复)

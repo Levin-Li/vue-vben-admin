@@ -127,7 +127,7 @@ export function operationSession(
   const pending = new Map<string, (value?: string) => Promise<string>>();
   const bindings = new Map<
     string,
-    { provider: Provider; revision:string; key: string; element?: HTMLElement; structuredScope?: string; referenceScope?: string }
+    { provider: Provider; revision:string; key: string; element?: HTMLElement; structuredScope?: string; referenceScope?: string; recheck?: () => Promise<void> }
   >();
   const labels = new Map<string, number>();
   const covered = new Set<HTMLElement>();
@@ -190,7 +190,6 @@ export function operationSession(
     const actions = available.slice(start, start + 32).map((action) => {
       const id = 'op' + ++sequence;
       const { key, label, target, readOnly, confirm: reason } = action;
-      bindings.set(id, { provider, revision:view.revision, key, element: action.element, structuredScope: action.structuredScope, referenceScope: readOnly && !reason ? action.referenceScope : undefined });
       const resolve = () => {
         const now = navigate();
         if (
@@ -236,6 +235,10 @@ export function operationSession(
           throw changed();
         return found;
       };
+      // 历史反馈只复用原绑定的只读校验，不持有派发入口。
+      const recheck = readOnly && !reason && action.composable && action.referenceScope
+        ? async () => { await guard(); resolve(); } : undefined;
+      bindings.set(id, { provider, recheck, revision:view.revision, key, element: action.element, structuredScope: action.structuredScope, referenceScope: readOnly && !reason ? action.referenceScope : undefined });
       pending.set(id, async (value) => {
         if (Boolean(action.kind) !== (value !== undefined)) throw changed();
         await guard();

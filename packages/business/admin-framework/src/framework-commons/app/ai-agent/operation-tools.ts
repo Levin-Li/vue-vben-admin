@@ -40,7 +40,7 @@ interface Context {
     uncertain?: boolean,
     detail?: string,
   ) => void;
-  stop: (reason: string) => void;
+  stop: (reason: string, unknownWrite?: boolean) => void;
   redact: (value: string) => string;
 }
 
@@ -366,7 +366,7 @@ export function operationTools(ctx: Context) {
           readFrame=frameReader();
           if (lastAction || !(error instanceof AgentPlanError)) { current = []; reusable=[]; }
           if (journal.unknown())
-            ctx.stop('操作结果尚未核实，请先核对原页面，禁止重复提交。');
+            ctx.stop('操作结果尚未核实，请先核对原页面，禁止重复提交。', true);
           throw error;
         } finally {
           receipts?.close();
@@ -634,6 +634,7 @@ export function operationTools(ctx: Context) {
       interactionKey(item, ref),
     ]);
     const origin=binding(item.id);
+    const recheck = session.binding(ref)?.recheck;
     const {id:temporary,...metadata}=item;
     const destination=item.kind==='拖拽'?binding(value):undefined;
     approvalTarget=origin?{
@@ -798,7 +799,10 @@ export function operationTools(ctx: Context) {
     if(effect==='working-copy')goal?.outcomes.edit(resource,safeLabel(item.label),record?.version(),record?.object());
     if(facts.results.size&&!facts.error&&!page.errors?.length&&!proof?.verified)rememberResult(item,origin,page.feedback);
     if(facts.results.size&&!facts.error&&!proof?.storedReadback)goal?.outcomes.remember('已观察 '+facts.results.size+' 组临时或页面查询结果，须另核对保存状态');
-    const receipt=proof?.verified && record?goal?.outcomes.verified(resource,record.object(),record.version(),stage==='保存'?'persisted':'verified',proof.storedReadback):undefined;
+    const receipt = proof?.verified && record ? goal?.outcomes.verified(
+      resource, record.object(), record.version(), stage === '保存' ? 'persisted' : 'verified',
+      proof.storedReadback, proof.storedReadback ? safeFeedback(page.feedback) : undefined, recheck,
+    ) : undefined;
     const queryEvidence=page.errors?.length?undefined:goal?.queryEvidence(resource,facts,receipt);
     const proofKind=receipt?(stage==='保存'?'persisted':'verified'):undefined;
     if('actions' in page && page.actions)Object.assign(page,{work:workStatus()});
@@ -877,7 +881,10 @@ export function operationTools(ctx: Context) {
   ctx.provideObservation?.(async () => {
     if (journal.pending())
       throw new AgentPlanError('仍有未核实的写入，不能自动继续');
-    return guarded('恢复前观察', () => snapshot());
+    return guarded('恢复前观察', async () => {
+      const page = await snapshot();
+      return { ...page, feedback: safeFeedback(page.feedback) };
+    });
   });
   ctx.provideContinuity?.(
     () => ({
@@ -980,6 +987,17 @@ export function operationTools(ctx: Context) {
         '历史配置可用 observe 的 refs 只读核对。临时反馈不证明已保存或仍是最新。离开前请核对当前成果。',
     };
   }
+  function safeFeedback(text?: string) {
+    if (!text) return;
+    if (
+      ctx.redact(text) !== text ||
+      /password|bearer |token|credential|secret|api.?key|private.?key|https?:|sk-|[<>]|@|\d{11}|密钥|令牌|凭据|密码|验证码|身份证|手机号|邮箱/i.test(
+        text,
+      )
+    )
+      return;
+    return text;
+  }
   function rememberResult(item: Item, origin: ReturnType<typeof binding>, text?: string) {
     if (
       !activeInput ||
@@ -998,14 +1016,8 @@ export function operationTools(ctx: Context) {
       origin.referenceScope !== activeInput.revision
     )
       return;
-    if (
-      ctx.redact(text) !== text ||
-      /password|bearer |token|credential|secret|api.?key|private.?key|https?:|@|\d{11}|密钥|令牌|凭据|密码|验证码|身份证|手机号|邮箱/i.test(
-        text,
-      )
-    )
-      return;
-    saved.feedback = text;
+    saved.feedback = safeFeedback(text);
+    if (!saved.feedback) return;
     saved.source = safeLabel(item.label);
     saved.sourceKey = origin.key;
   }

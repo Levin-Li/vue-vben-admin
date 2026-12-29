@@ -331,3 +331,64 @@ it('首个动作直接建立临时结构时，换段后仍能读取和填写，�
   ]);
   expect(fill).toHaveBeenCalledOnce();
 });
+
+it.each(['交付', '防重', '失效', '敏感'])('B30 保存并完整回读后换段，保留有效成果且不重派：%s', async mode => {
+  const { emitApiRequestEvent } = await import('../../api/request-events');
+  const { createTaskAuthorization } = await import('../authorization');
+  const emit = (data: object, params: object) => emitApiRequestEvent({
+    config: { url: '/fixture', data: params }, data, response: { status: 200 },
+  });
+  const components = ['甲', '乙', '丙'].map((title, i) => ({ title, id: 'part' + i }));
+  const item = { itemId: '7' };
+  let feedback = '';
+  const save = vi.fn(() => {
+    emit({ name: '样本', ...item, definitionVersion: 2, draft: { components } }, item);
+    feedback = '已提交';
+  });
+  const read = vi.fn(() => {
+    const request = { ...item, expectedDefinitionVersion: 2 };
+    emit({ title: '样本', agentRestricted: false, components }, request);
+    components.forEach(({id},i) => emit({ result: { rows: [[i+1]], snapshotId: '2' } },
+      { ...request, componentId: id }));
+    feedback = mode === '敏感' ? '密码：不能泄漏' : '甲 1、乙 2、丙 3';
+  });
+  const other = vi.fn(() => { feedback = '其他操作'; });
+  cleanup.push(registerOperationSurface(() => ({
+    title: '样本', path: nav.path, revision: mode === '失效' && feedback === '其他操作' ? 'new' : 'same', feedback,
+    actions: [
+      { key: 's', label: '保存', run: save },
+      { key: 'v', label: '读取结果', readOnly: true, composable: true, referenceScope: 'same', run: read },
+      { key: 'o', label: '关闭面板', run: other },
+    ],
+  })));
+  const action = (target: string): [string, object][] => [['execute', { target }]];
+  const calls = connection(action('保存'), action('读取结果'), [huge],
+    mode === '交付' ? '核对结果为甲 1、乙 2、丙 3' : action('关闭面板'),
+    action('关闭面板'), [['observe', {}]], action('关闭面板'));
+  const controller = new AbortController();
+  const result = await turn({
+    authorization: createTaskAuthorization({ global: () => true, scope: nav.scope, signal: controller.signal }),
+    plan: vi.fn(), decisions: vi.fn(),
+  }, controller.signal);
+  expect(save).toHaveBeenCalledOnce();
+  expect(read).toHaveBeenCalledOnce();
+  const resumed = JSON.stringify(calls[3].messages);
+  expect(resumed).toContain('可直接答复');
+  expect(resumed).not.toContain('requiresRefresh');
+  expect(resumed).not.toContain('不能泄漏');
+  if (mode !== '敏感') expect(resumed.split('甲 1、乙 2、丙 3')).toHaveLength(2);
+  if (mode === '交付') {
+    expect(other).not.toHaveBeenCalled();
+    expect(calls).toHaveLength(4);
+    expect(result.message.content).toContain('甲 1、乙 2、丙 3');
+    return;
+  }
+  expect(other).toHaveBeenCalledOnce();
+  expect(calls).toHaveLength(7);
+  expect(result.message.content).toContain('相同写入已被阻止');
+  expect(result.message.content).toContain('已保存');
+  expect(result.message.content).toContain('已核验');
+  expect(result.message.content.includes('甲 1、乙 2、丙 3')).toBe(mode === '防重');
+  expect(result.message.content).not.toContain('不能泄漏');
+  expect(result.message.content).not.toContain('全部完成');
+});

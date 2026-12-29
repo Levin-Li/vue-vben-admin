@@ -273,3 +273,24 @@ it('独立试算后重验已存版本可恢复原保存依据，错误版本和�
   expect(ledger.missing()).toEqual([]);
   expect(ledger.hasDraft()).toBe(true);
 });
+
+it('B30 只有匹配的回读可用于交付，未完成目标不被清空，撤权后摘要失效',async()=>{
+  const { outcomeEvidence } = await import('../outcome-evidence');
+  const ledger = outcomeEvidence();
+  const check = vi.fn(async () => {});
+  ledger.requireGoals([{id:'later',needs:'verified',description:'仍需核对的另一项'}]);
+  ledger.verified('a','x',2,'persisted');
+  for (const [resource, id] of [['b','x'],['a','y']] as const) {
+    ledger.verified(resource,id,2,'verified',true,'错配',check);
+    expect(await ledger.readback()).toBeUndefined();
+  }
+  ledger.verified('a','x',2,'verified',true,'原结果',check);
+  expect(await ledger.readback()).toBe('原结果');
+  expect(ledger.missing()).toEqual(['仍需核对的另一项']);
+  check.mockRejectedValueOnce(Error('授权失效'));
+  expect(await ledger.readback()).toBeUndefined();
+  expect(await ledger.readback()).toBeUndefined();
+  ledger.verified('a','x',2,'verified',true,'旧结果',check);
+  ledger.verified('a','x',3,'persisted');
+  expect(await ledger.readback()).toBeUndefined();
+});
