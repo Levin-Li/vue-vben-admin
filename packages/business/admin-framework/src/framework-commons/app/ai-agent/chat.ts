@@ -118,7 +118,9 @@ export function safeAgentRouteHint(_path: string): string {
 }
 
 export interface TurnControl {
-  measure?: (event:import('./turn-cost').CostSample)=>void;
+  /** 同一任务的终止锁跨确认、排队及恢复过程生效。 */
+  isStopped?: () => boolean;
+  measure?: (event: import('./turn-cost').CostSample) => void;
   authorization?: import('./authorization').TaskAuthorization;
   navigationOnly?: boolean;
   planPage?: import('./codex-page-model').PagePlanner;
@@ -148,16 +150,26 @@ export async function runAgentTurn(
   transport?: AgentModelTransport['chat'],
   control: TurnControl = {},
 ): Promise<AgentTurnResult> {
-  signal?.throwIfAborted();
+  function assertRunning() {
+    signal?.throwIfAborted();
+    if (control.isStopped?.())
+      throw new DOMException('任务已停止', 'AbortError');
+  }
+  assertRunning();
   if (control.navigation && !control.answering && !control.image) {
     const { openRequestedPage } = await import('./page');
+    assertRunning();
     await control.checkpoint?.(signal);
-    signal?.throwIfAborted();
+    assertRunning();
     const content = await openRequestedPage(
-      control.navigation,
+      () => {
+        assertRunning();
+        return control.navigation?.();
+      },
       history.at(-1)?.content ?? '',
       control.mode,
     );
+    assertRunning();
     if (content) return { message: { role: 'Assistant', content } };
   }
   // 无模型时只能执行本机菜单匹配。失败、撤权或重名都不回退到供应商。
@@ -180,6 +192,7 @@ export async function runAgentTurn(
       import('./sdk-runner'),
       import('./codex-page-model'),
     ]);
+    assertRunning();
     const plan = control.planPage;
     return runBrowserAgent({
       history,
@@ -191,6 +204,7 @@ export async function runAgentTurn(
       onTrace,
       connection: {
         adapter: codexPageModel(async (input, cancel) => {
+          assertRunning();
           if (!control.navigation?.()) throw Error('已关闭页面操作');
           return plan(input, cancel);
         }),
@@ -205,16 +219,19 @@ export async function runAgentTurn(
       control.images && control.images.length > 1
         ? await (await import('./screenshots')).combineImages(control.images)
         : control.image;
-    signal?.throwIfAborted();
+    assertRunning();
     const content = await transport(
       history.map(({ role, content }) => ({ role, content })),
       providerCode,
       signal,
-      onText,
+      onText &&
+        ((text) => {
+          if (!signal?.aborted && !control.isStopped?.()) onText(text);
+        }),
       control.choice,
       attachment,
     );
-    signal?.throwIfAborted();
+    assertRunning();
     return { message: { role: 'Assistant', content } };
   }
   const connect = requireTransport().connect;
@@ -223,6 +240,7 @@ export async function runAgentTurn(
     import('./sdk-runner'),
     connect(providerCode, signal, control.choice, control.measure),
   ]);
+  assertRunning();
   return runBrowserAgent({
     history,
     connection,

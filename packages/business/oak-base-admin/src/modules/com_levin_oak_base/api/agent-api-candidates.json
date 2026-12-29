@@ -4995,7 +4995,7 @@
       "controllerClass": null,
       "method": "listProviders",
       "action": null,
-      "line": 92,
+      "line": 97,
       "parameters": [
         {
           "name": "signal",
@@ -5014,7 +5014,7 @@
       "controllerClass": null,
       "method": "connect",
       "action": null,
-      "line": 107,
+      "line": 112,
       "parameters": [
         {
           "name": "providerCode",
@@ -5048,7 +5048,7 @@
       "controllerClass": null,
       "method": "chat",
       "action": null,
-      "line": 132,
+      "line": 137,
       "parameters": [
         {
           "name": "messages",
@@ -5092,7 +5092,7 @@
       "controllerClass": null,
       "method": "configuredModels",
       "action": null,
-      "line": 427,
+      "line": 497,
       "parameters": [
         {
           "name": "input",
@@ -5116,7 +5116,7 @@
       "controllerClass": null,
       "method": "checkAgentModel",
       "action": null,
-      "line": 434,
+      "line": 504,
       "parameters": [
         {
           "name": "input",

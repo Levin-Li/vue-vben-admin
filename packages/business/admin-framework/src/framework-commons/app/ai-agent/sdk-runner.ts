@@ -1,3 +1,4 @@
+import { executionProtection, transportFailure } from './execution-protection';
 import { recordAgentManualConfirmation, withAgentOperation } from '../../agent-operation-policy';
 import type { AgentInputItem, RunState, Tool } from '@openai/agents-core';
 import {
@@ -88,6 +89,11 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
   });
   const experts = expertLibrary(onProgress);
   let signal = req.signal;
+  const cancelled = () => !!(req.signal?.aborted || signal?.aborted || control.isStopped?.());
+  function assertRunning() {
+    if (cancelled()) throw new DOMException('任务已停止', 'AbortError');
+  }
+  const protection = executionProtection(control.measure);
   let trace = req.onTrace;
   let seq = 0;
   const sources = new Set<string>();
@@ -128,11 +134,12 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
 
   let changed = false;
   async function checkpoint() {
-    signal?.throwIfAborted();
+    assertRunning();
     await control.checkpoint?.(signal);
-    signal?.throwIfAborted();
+    assertRunning();
     const additions = control.takeAdjustments?.() ?? [];
     if (additions.length) {
+      protection.reset();
       updates.push(...additions);
       for (const text of additions) goal?.amend(text);
       for (const text of additions) control.authorization?.amend(text);
@@ -172,6 +179,8 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
   const directory = createToolDirectory();
   const available = (s: AgentSkill) => !panel && skillAvailable(s, superAdmin);
   const tools: Tool[] = [];
+  const guardedTools = new WeakSet<Tool>();
+  let dispatchQueue = Promise.resolve();
   const names = new Set<string>();
 
   const rejectStale = '用户已调整任务，未执行旧建议，请按最新要求继续。';
@@ -179,9 +188,14 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
   let tail = Promise.resolve();
   function scopedOperation<T>(run: () => Promise<T>, resource: string, active?: AbortSignal) {
     if (panel) return withAgentOperation(run, resource, active);
-    const result = tail.then(() => withAgentOperation(run, resource, active));
+    const result = tail.then(() => {assertRunning();return withAgentOperation(run, resource, active);});
     tail = result.then(() => undefined, () => undefined);
     return result;
+  }
+  function skillFailure(reason:string, invalid=false){
+    control.measure?.({kind:'diagnostic',stage:invalid?'validation':'control',
+      code:invalid?'invalid_arguments':'control_rejected',...(invalid?{executed:false}:{})});
+    return (invalid?'[validation:invalid_arguments] ':'[control:control_rejected] ')+connection.redact(reason);
   }
   function bind(skill: AgentSkill, discovered = false) {
     const name = toolName(skill.id);
@@ -260,7 +274,7 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
           prepared.set(id, { write, entry, manual });
           return manual;
         } catch (error) {
-          signal?.throwIfAborted();
+          assertRunning();
           failures.set(
             id,
             error instanceof AgentPlanError
@@ -274,7 +288,7 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
         }
       }, currentResource(), signal),
       errorFunction: () =>
-        '调用失败，未取得有效结果。核对参数或用户权限，不得宣称完成。',
+        skillFailure('调用失败，未取得有效结果。核对参数或用户权限，不得宣称完成。'),
       execute: async (raw, _, details) => scopedOperation(async () => {
         await checkpoint();
         if (changed) return rejectStale;
@@ -294,16 +308,14 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
             ? JSON.stringify([control.navigation?.()?.path, raw])
             : '';
         if (keyForRead && lastFailure?.key === keyForRead) {
-          stopped =
-            lastFailure.reason + '。相同操作已失败，请补充目标或调整参数。';
           trace?.({ ...entry, status: 'failed', source: lastFailure.reason });
-          return stopped;
+          return skillFailure(lastFailure.reason+'。相同操作已失败，请补充目标或调整参数。');
         }
         let validated = false;
         try {
           if (failures.has(id)) {
             trace?.({ ...entry, status: 'failed', source: failures.get(id) });
-            return failures.get(id)!;
+            return skillFailure(failures.get(id)!);
           }
           const args = validateAgentSkillArguments(skill, raw);
           validated = true;
@@ -326,7 +338,9 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
               return submitted.get(key) || '操作已提交或待复查，不可重复写入。';
             }
             submitted.set(key, '操作正在提交，不重复执行');
+            assertRunning();
             const verified = await approved.write.execute();
+            assertRunning();
             if (page && !verified.startsWith('本次任务已完成')) {
               throw new PageSubmissionStopped(
                 verified,
@@ -354,7 +368,7 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
                   superAdmin,
                   skill,
                 );
-          signal?.throwIfAborted();
+          assertRunning();
           if (page && args.action === 'open' && control.navigation)
             view = captureView(control.navigation);
           if (!page && !available(skill)) throw Error('权限已改变');
@@ -383,7 +397,7 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
           });
           return connection.redact(json);
         } catch (error) {
-          signal?.throwIfAborted();
+          assertRunning();
           if (keyForRead) {
             const reason = !validated
               ? '页面参数无效，请按工具字段修正'
@@ -392,7 +406,7 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
                 : '页面操作失败，请核对页面状态与访问权限';
             lastFailure = { key: keyForRead, reason };
             trace?.({ ...entry, status: 'failed', source: reason });
-            return reason;
+            return skillFailure(reason,!validated);
           }
           if (page && error instanceof PageSubmissionStopped) {
             stopped = connection.redact(error.message);
@@ -410,9 +424,9 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
             uncertain = true;
             return '本次写入未通过核验，结果不确定，禁止重试写入。';
           }
-          return error instanceof AgentPlanError
+          return skillFailure(error instanceof AgentPlanError
             ? error.message.slice(0, 250)
-            : '没有取得有效数据。请检查参数、数据范围或权限，不允许通过其他入口绕过拒绝。';
+            : '没有取得有效数据。请检查参数、数据范围或权限，不允许通过其他入口绕过拒绝。',!validated);
         }
       }, currentResource(), signal),
     });
@@ -428,7 +442,7 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
         skill.description,
       ].join(' '),
       available: () => (page ? !!control.navigation?.() : available(skill)),
-      install: () => tools.push(bind(skill, true)),
+      install: () => tools.push(guardTool(bind(skill, true))),
     });
   }
   for (const skill of registry) offer(skill);
@@ -480,7 +494,7 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
       description,
       available: () => true,
       install: () => {
-        tools.push({ ...item, isEnabled: async () => directory.enabled(name) });
+        tools.push(guardTool({ ...item, isEnabled: async () => directory.enabled(name) }));
       },
     });
   }
@@ -489,7 +503,7 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
     ? []
     : await sessionSkills(superAdmin, signal, (items) => {
         for (const item of items)
-          if (!names.has(toolName(item.id))) tools.push(bind(item));
+          if (!names.has(toolName(item.id))) tools.push(guardTool(bind(item)));
       });
   for (const skill of runtime) {
     if (skill.discovery && skill.risk === 'read') tools.push(bind(skill));
@@ -664,6 +678,32 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
       }),
     );
   }
+  // 在 SDK 调用入口阻止同一失败分支的等价重放。不能改变其他目标的权限或代填参数。
+  function guardTool(candidate:Tool):Tool {
+    if (candidate.type !== 'function' || guardedTools.has(candidate)) return candidate;
+    guardedTools.add(candidate);
+    const invoke = candidate.invoke;
+    candidate.invoke = async (context, raw, details) => {
+      const dispatch = async () => {
+        assertRunning();
+        if (stopped) return stopped;
+        if (protection.paused(candidate.name,raw)) {
+          control.measure?.({kind:'tool',ms:0,failed:true});
+          return '[progress:branch_paused] 此输入已连续失败，未重复执行。请修正参数、核对新状态或继续其他目标。';
+        }
+        const output=await invoke(context,raw,details);
+        assertRunning();
+        protection.observeDispatch(candidate.name,raw,output);
+        return output;
+      };
+      if (!goal) return dispatch();
+      const result=dispatchQueue.then(dispatch);
+      dispatchQueue=result.then(()=>undefined,()=>undefined);
+      return result;
+    };
+    return candidate;
+  }
+  tools.forEach(guardTool);
   const agent = new Agent({
     name: 'AdminAssistant',
     instructions: panel
@@ -703,7 +743,17 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
         });
         admitted = updates.length;
       }
-      const input = [...modelData.input];
+      const reviewed = protection.review(modelData.input);
+      if (reviewed.stop) {
+        const pending = goal?.pending().join('、');
+        stopped = '多轮未取得新的执行或核验依据，已停止重复尝试，任务未全部核实。' +
+          (uncertain ? '写入结果未知，先复查，禁止重放。' : '') +
+          (reviewed.reason || '') +
+          (pending ? '剩余：' + pending : '') +
+          (observedErrors.length ? '。'+observedErrors.join('、') : '');
+        throw new Error('no_progress');
+      }
+      const input = reviewed.input;
       for (const addition of additions.toReversed())
         input.splice(addition.index, 0, ...addition.items);
       if (pendingImage) {
@@ -721,6 +771,7 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
             ]),
           );
       }
+      assertRunning();
       return {
         ...modelData,
         input: unified ? compactObservations(input) : input,
@@ -750,6 +801,7 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
       action,
     });
     try {
+      assertRunning();
       onProgress('正在处理任务…');
       const compact = !!goal && 'compactToolReplies' in connection && connection.compactToolReplies;
       const options = { signal, session, maxTurns:null };
@@ -758,6 +810,7 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
         : await runner.run(agent, value, { ...options, stream:true });
       if ('completed' in result) {
       for await (const event of result) {
+        assertRunning();
         if (
           event.type === 'raw_model_stream_event' &&
           event.data.type === 'output_text_delta'
@@ -840,6 +893,8 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
             }
           },
           approve: async (nextSignal, nextTrace) => {
+            assertRunning();
+            nextSignal?.throwIfAborted();
             if (consumed) throw Error('确认已使用');
             consumed = true;
             signal = nextSignal;
@@ -916,31 +971,30 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
         };
       return {
         message: message(
-          [...receipts, result.finalOutput].filter(Boolean).join('\n') ||
+          [...receipts, lastFailure && connection.redact(lastFailure.reason), result.finalOutput].filter(Boolean).join('\n') ||
             '模型未返回内容',
         ),
       };
     } catch (error) {
       for (const record of prepared.values()) record.write.dismiss?.();
-      if (signal?.aborted)
+      if (cancelled())
         return { message: message('任务已停止，已发出的请求不会被撤销。') };
       if (stopped) return { message: message(stopped) };
+      const code=transportFailure(error);
+      if(code!=='over_limit')control.measure?.({kind:'diagnostic',stage:code==='response_over_limit'?'budget':'transport',code});
+      const reason = {
+        refused:'模型服务拒绝请求，请检查权限、参数或可用额度',
+        timeout:'模型连接超时',
+        interrupted:'模型或工具执行中断',
+        transport_abort:'传输已取消',
+        over_limit:'模型请求超过大小限制，请缩小单次读取或输入范围',
+        response_over_limit:'模型回复超过大小限制，请缩小单次输出范围',
+      }[code];
       if (receipts.length && !uncertain)
-        return { message: message(receipts.join('\n')) };
-      const status = (error as { status?: number })?.status;
-      const reason =
-        status === 401 || status === 403
-          ? '模型服务拒绝授权'
-          : status === 429
-            ? '模型服务限流或额度不足'
-            : error instanceof Error && /Timeout|Connection/.test(error.name)
-              ? '模型连接失败或超时'
-              : '模型或工具执行中断';
+        return { message: message([...receipts,reason+'，后续步骤未确认完成。'].join('\n')) };
       if (
-        goal &&
-        !prepared.size &&
-        !uncertain &&
-        ![401, 403, 429].includes(status ?? 0) &&
+        goal && !prepared.size && !uncertain &&
+        (code==='interrupted'||code==='timeout') &&
         goal.recover('interrupted')
       ) {
         await checkpoint();
@@ -948,18 +1002,21 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
           req.onText?.('');
           // SDK 仅在一次 run 正常结束后持久化完整输入。恢复时从原始指令和已验证进度重建，
           // 不携带未配对的调用，不把中间输出当作新授权或再次派发。
+          protection.newSession();
           session = new MemorySession({
             initialItems: history.slice(0, -1).map(sessionMessage),
           });
           pendingImage = undefined;
           additions.length = 0;
           admitted = updates.length;
-          control.measure?.({kind:'resume'});
+          control.measure?.({kind:'diagnostic',stage:'recovery',code:'recovering'});
           onProgress('模型中断，正在按原任务重新核对当前页面…');
+          assertRunning();
           const observed = await reread?.();
           await checkpoint();
           if (changed || stopped || !control.navigation?.())
             throw Error('任务发生变化');
+          control.measure?.({kind:'resume'});
           return submit([
             ...input,
             ...updates.map((t) => user(t)),

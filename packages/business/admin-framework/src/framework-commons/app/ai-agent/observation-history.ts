@@ -116,16 +116,13 @@ function fitObservations(input: AgentInputItem[]) {
       const data = JSON.parse(item.output),
         page = data.page ?? data;
       if (!page.previousControlIdsOmitted) continue;
-      const { errors, pending, feedback, messages } = page;
-      const summary = {
-        effect: data.effect,
-        feedback,
-        errors,
-        pending: pending || undefined,
-        messages: messages?.length ? messages : undefined,
-        result: data.result,
-        evidence: data.evidence,
-      };
+      // 仅删去已过期的页面外壳。配置引用和核验状态属于回执，不能用字段白名单重建。
+      if (page.pending || data.pending || page.errors?.length || data.error || data.errors?.length)
+        continue;
+      const { feedback, messages } = page;
+      const summary = data.page
+        ? { ...data, page: { feedback, messages } }
+        : { feedback, messages };
       if (
         typeof data.result === 'string' &&
         data.result.startsWith('请读取 feedback')

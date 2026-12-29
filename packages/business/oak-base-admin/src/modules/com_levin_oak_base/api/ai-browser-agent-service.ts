@@ -1,3 +1,4 @@
+import { prepareModelRequest } from '@levin/admin-framework/framework-commons/app/ai-agent/request-budget';
 import { readUsage } from '@levin/admin-framework/framework-commons/app/ai-agent/turn-cost';
 import type { AgentModelTransport } from '@levin/admin-framework';
 
@@ -23,8 +24,12 @@ const PROVIDERS = new Set([
   'minimax',
   'openai',
 ]);
-const MAX_REQUEST_BYTES = 128_000;
 const MAX_RESPONSE_BYTES = 128_000;
+function responseBudgetError() {
+  return Object.assign(new Error('模型回复超过大小限制'), {
+    code: 'AGENT_RESPONSE_BUDGET',
+  });
+}
 
 // 动态模块下载本身不可取消；等待须受会话取消和总超时约束，迟到的模块不得继续请求。
 async function loadBrowserRuntime(signal: AbortSignal) {
@@ -175,7 +180,11 @@ type Endpoint = Pick<
   BrowserProviderConfig,
   'apiKey' | 'baseUrl' | 'vendor' | 'timeoutSeconds'
 >;
-async function browserClient(config: Endpoint, signal: AbortSignal,measure?:Parameters<NonNullable<AgentModelTransport['connect']>>[3]) {
+async function browserClient(
+  config: Endpoint,
+  signal: AbortSignal,
+  measure?: Parameters<NonNullable<AgentModelTransport['connect']>>[3],
+) {
   const url = completionUrl(config.baseUrl);
   const { OpenAI } = await loadBrowserRuntime(signal);
   signal.throwIfAborted();
@@ -198,16 +207,16 @@ async function browserClient(config: Endpoint, signal: AbortSignal,measure?:Para
       if (String(input) !== url || init?.method !== 'POST') {
         throw new Error('网页模型端点不匹配');
       }
-      const body = init.body;
-      if (
-        typeof body !== 'string' ||
-        new TextEncoder().encode(body).byteLength > MAX_REQUEST_BYTES
-      ) {
-        throw new Error('请求超过大小限制');
-      }
-      requestSignal.throwIfAborted();
-      const send = (body: string) =>
-        fetch(url, {
+      if (typeof init.body !== 'string')
+        throw new Error('网页模型请求格式无效');
+      const { body, bytes, streaming } = prepareModelRequest(
+        init.body,
+        requestSignal,
+        measure,
+      );
+      const send = () => {
+        requestSignal.throwIfAborted();
+        return fetch(url, {
           method: 'POST',
           mode: 'cors',
           credentials: 'omit',
@@ -221,78 +230,139 @@ async function browserClient(config: Endpoint, signal: AbortSignal,measure?:Para
           body,
           signal: requestSignal,
         });
-      const started=performance.now();
-      let total=0, reported=false;
-      const streaming=JSON.parse(body).stream===true;
-      let streamedUsage:ReturnType<typeof readUsage>;
-      const decoder=new TextDecoder();
-      let pending='';
-      const done=(failed:boolean,usage?:unknown)=>{
-        if(reported)return;reported=true;
-        measure?.({kind:'request',ms:Math.round(performance.now()-started),bytes:new TextEncoder().encode(body).byteLength,received:total,failed,usage:readUsage(usage)??streamedUsage});
+      };
+      const started = performance.now();
+      let total = 0,
+        reported = false;
+      let streamedUsage: ReturnType<typeof readUsage>;
+      const decoder = new TextDecoder();
+      let pending = '';
+      const done = (failed: boolean, usage?: unknown) => {
+        if (reported) return;
+        reported = true;
+        measure?.({
+          kind: 'request',
+          ms: Math.round(performance.now() - started),
+          bytes,
+          received: total,
+          failed,
+          usage: readUsage(usage) ?? streamedUsage,
+        });
       };
       try {
-      const response = await send(body);
-      if (!response.ok || response.redirected) {
-        await response.body?.cancel().catch(() => undefined);
-        throw new Error('网页模型响应无效');
-      }
-      if (Number(response.headers.get('content-length')) > MAX_RESPONSE_BYTES) {
-        await response.body?.cancel().catch(() => undefined);
-        throw new Error('模型回复超过大小限制');
-      }
-      // SDK 直接消费响应流；解压后的字节仍须在每个分片上限流。
-      if (!response.body) throw new Error('模型未返回有效回复');
-      const bounded = response.body.pipeThrough(
-        new TransformStream({
-          transform(chunk, stream) {
-            total += chunk.byteLength;
-            if (total > MAX_RESPONSE_BYTES)
-              throw new Error('模型回复超过大小限制');
-            if(measure && streaming){
-              pending+=decoder.decode(chunk,{stream:true});
-              pending=pending.replace(/\r\n/g,'\n');
-              let end:number;
-              while((end=pending.indexOf('\n\n'))>=0){
-                const event=pending.slice(0,end);pending=pending.slice(end+2);
-                const data=event.split(/\r?\n/).filter(line=>line.startsWith('data:')).map(line=>line.slice(5).trim()).join('\n');
-                if(data==='[DONE]'){done(false);continue;}
-                try{const value=JSON.parse(data);const usage=readUsage(value.usage);if(usage)streamedUsage=usage;}catch{}
-              }
-            }
-            stream.enqueue(chunk);
-          },
-        }),
-        { signal: requestSignal },
-      );
-      let observed:ReadableStream<Uint8Array>=bounded;
-      if(measure){
-        const reader=bounded.getReader();
-        observed=new ReadableStream<Uint8Array>({
-          async pull(controller){
-            try{
-              const part=await reader.read();
-              if(part.done){if(streaming)done(false);controller.close();}
-              else controller.enqueue(part.value);
-            }catch(error){done(true);controller.error(error);}
-          },
-          async cancel(reason){done(true);await reader.cancel(reason);}
-        });
-      }
-      const checked = new Response(observed, {
-        status: response.status,
-        headers: response.headers,
-      });
-      // 只观察已有边界后的响应，不二次请求；缺失 usage 时不按字符估算。
-      if(measure){
-        if(!streaming){
-          const copy=checked.clone();
-          const usage=await copy.json().then(v=>v?.usage).catch(()=>undefined);
-          done(false,usage);
+        const response = await send();
+        if (!response.ok || response.redirected) {
+          await response.body?.cancel().catch(() => undefined);
+          throw Object.assign(new Error('网页模型响应无效'), {
+            status: response.status,
+          });
         }
+        if (
+          Number(response.headers.get('content-length')) > MAX_RESPONSE_BYTES
+        ) {
+          await response.body?.cancel().catch(() => undefined);
+          throw responseBudgetError();
+        }
+        // SDK 直接消费响应流；解压后的字节仍须在每个分片上限流。
+        if (!response.body) throw new Error('模型未返回有效回复');
+        const bounded = response.body.pipeThrough(
+          new TransformStream({
+            transform(chunk, stream) {
+              total += chunk.byteLength;
+              if (total > MAX_RESPONSE_BYTES) throw responseBudgetError();
+              if (measure && streaming) {
+                pending += decoder.decode(chunk, { stream: true });
+                pending = pending.replace(/\r\n/g, '\n');
+                let end: number;
+                while ((end = pending.indexOf('\n\n')) >= 0) {
+                  const event = pending.slice(0, end);
+                  pending = pending.slice(end + 2);
+                  const data = event
+                    .split(/\r?\n/)
+                    .filter((line) => line.startsWith('data:'))
+                    .map((line) => line.slice(5).trim())
+                    .join('\n');
+                  if (data === '[DONE]') {
+                    done(false);
+                    continue;
+                  }
+                  try {
+                    const value = JSON.parse(data);
+                    const usage = readUsage(value.usage);
+                    if (usage) streamedUsage = usage;
+                  } catch {}
+                }
+              }
+              stream.enqueue(chunk);
+            },
+          }),
+          { signal: requestSignal },
+        );
+        // 非流式正文只有一个读取者。直接消费限流后的字节，避免 clone 或
+        // Response.json() 把超限错误包装为没有原因代码的 EncodingError。
+        if (!streaming) {
+          const reader = bounded.getReader();
+          const chunks: Uint8Array[] = [];
+          try {
+            for (;;) {
+              const part = await reader.read();
+              if (part.done) break;
+              chunks.push(part.value);
+            }
+          } finally {
+            reader.releaseLock();
+          }
+          requestSignal.throwIfAborted();
+          const data = new Uint8Array(total);
+          let cursor = 0;
+          for (const chunk of chunks) {
+            data.set(chunk, cursor);
+            cursor += chunk.byteLength;
+          }
+          let usage: unknown;
+          if (measure) {
+            try {
+              usage = JSON.parse(decoder.decode(data))?.usage;
+            } catch {
+              // 原始字节仍交由 SDK 校验，缺失的使用量不估算。
+            }
+          }
+          done(false, usage);
+          return new Response(data, {
+            status: response.status,
+            headers: response.headers,
+          });
+        }
+        let observed: ReadableStream<Uint8Array> = bounded;
+        if (measure) {
+          const reader = bounded.getReader();
+          observed = new ReadableStream<Uint8Array>({
+            async pull(controller) {
+              try {
+                const part = await reader.read();
+                if (part.done) {
+                  done(false);
+                  controller.close();
+                } else controller.enqueue(part.value);
+              } catch (error) {
+                done(true);
+                controller.error(error);
+              }
+            },
+            async cancel(reason) {
+              done(true);
+              await reader.cancel(reason);
+            },
+          });
+        }
+        return new Response(observed, {
+          status: response.status,
+          headers: response.headers,
+        });
+      } catch (e) {
+        done(true);
+        throw e;
       }
-      return checked;
-      } catch(e){done(true);throw e}
     },
   });
 }
@@ -370,7 +440,7 @@ async function streamChat(
       const chunk = choice.delta.content ?? '';
       if (!chunk) continue;
       raw += chunk;
-      if (raw.length > 24_000) throw new Error('模型回复超过大小限制');
+      if (raw.length > 24_000) throw responseBudgetError();
       pending += chunk;
       let match = pending.indexOf(config.apiKey);
       while (match !== -1) {

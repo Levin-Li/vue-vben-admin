@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict';
+import vue from '@vitejs/plugin-vue';
+import vueJsx from '@vitejs/plugin-vue-jsx';
+import { chromium } from '@playwright/test';
+import { createServer } from 'vite';
+
+const server = await createServer({
+  configFile: false,
+  logLevel: 'error',
+  server: { host: '127.0.0.1', port: 18667, hmr: false },
+  plugins: [
+    {
+      name: 'offline-provider',
+      enforce: 'pre',
+      transform(_, id) {
+        if (id.endsWith('/api/ai-model-configuration-service.ts'))
+          return "export async function providerDirectory(){return [{vendor:'deepseek',providerCode:'offline',providerName:'offline',baseUrl:'https://model.invalid/v1',apiKey:'local-test-only',defaultModelAlias:'test',modelAliases:[{alias:'test',providerModelId:'offline'}],timeoutSeconds:10}]};export async function syncHistory(){}";
+      },
+    },
+    vue(),
+    vueJsx(),
+  ],
+});
+let browser;
+try {
+  await server.listen();
+  const base = server.resolvedUrls.local[0];
+  browser = await chromium.launch({ channel: 'chrome', headless: true });
+  for (const mode of ['click', 'body', 'during', 'loop']) {
+    const page = await browser.newPage({
+      viewport: { width: 1750, height: 1060 },
+      locale: 'zh-CN',
+    });
+    await page.route('**/*', (r) =>
+      new URL(r.request().url()).origin === new URL(base).origin
+        ? r.continue()
+        : r.abort(),
+    );
+    page.setDefaultTimeout(20000);
+    await page.goto(base + 'scripts/agent-replay/index.html?mode=' + mode, {
+      waitUntil: 'domcontentloaded',
+    });
+    const button = (name) => page.getByRole('button', { name, exact: true });
+    await page.getByRole('switch', { name: '授权所有操作' }).setChecked(true);
+    await page
+      .locator('[aria-label="输入任务"]')
+      .fill('请在实验台填写设置并核对');
+    await button('发送').click();
+    if (mode !== 'loop') {
+      await page.waitForFunction(() =>
+        window.record?.events.some((x) =>
+          ['in-flight', 'headers-only'].includes(x.kind),
+        ),
+      );
+      await button('停止当前任务').click();
+      await page.waitForFunction(() =>
+        window.record?.events.some((x) => x.kind === 'turn-aborted'),
+      );
+      // 等待模拟供应商迟到响应的最后期限，确保没有新一轮请求。
+      await page.waitForTimeout(1200);
+    } else {
+      await page
+        .locator('.agent-panel')
+        .getByText(/多轮未取得新的执行或核验依据/)
+        .filter({ visible: true })
+        .first()
+        .waitFor();
+    }
+    const log = await page.evaluate(() => window.record);
+    const events = log.events.map((e) => e.kind);
+    assert.equal(log.executions, 0);
+    if (mode === 'loop') {
+      assert(log.calls < 21 && log.calls > 3);
+    } else {
+      const click = log.events.find((e) => e.kind === 'clicked');
+      assert(click, '必须记录真实按钮点击');
+      assert.equal(click.request, log.calls);
+      assert(events.indexOf('clicked') < events.indexOf('turn-aborted'));
+      assert(
+        events.includes(
+          mode === 'body' ? 'response-aborted' : 'transport-aborted',
+        ),
+      );
+      assert.equal(log.calls, mode === 'during' ? 5 : 4);
+      assert.match(await page.locator('.agent-panel').innerText(), /已停止/);
+    }
+    console.log(mode, JSON.stringify(log));
+    await page.close();
+  }
+} finally {
+  await browser?.close();
+  await server.close();
+}

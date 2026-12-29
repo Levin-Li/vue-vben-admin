@@ -546,3 +546,160 @@ it('非流式使用供应商实际用量，失败请求只记一次且不估算 
  expect(measure.mock.calls[1]?.[0]).toMatchObject({kind:'request',failed:true});
  expect(measure.mock.calls[1]?.[0].usage).toBeUndefined();
 });
+
+describe('本地协议回放：最终请求大小与工具配对', () => {
+  const make = (text: string, repetitions: number) => {
+    const history: any[] = [
+      { role: 'user', content: '原始目标，敏感样本不进诊断' },
+    ];
+    for (let index = 0; index < repetitions; index++) {
+      const id = 'sample_' + index;
+      history.push(
+        {
+          role: 'assistant',
+          content: null,
+          tool_calls: [
+            {
+              type: 'function',
+              id,
+              function: {
+                name: 'structured_input',
+                arguments: JSON.stringify({
+                  id: '@设置',
+                  items: [{ level: index }],
+                }),
+              },
+            },
+          ],
+        },
+        { role: 'tool', tool_call_id: id, content: text },
+      );
+    }
+    return { model: 'test', messages: history, stream: false as const };
+  };
+  const completion = () =>
+    Response.json({
+      id: 'ok',
+      object: 'chat.completion',
+      model: 'test',
+      created: 1,
+      choices: [
+        {
+          index: 0,
+          message: { role: 'assistant', content: '完成' },
+          finish_reason: 'stop',
+        },
+      ],
+    });
+
+  it('调用参数、用户要求和最新失败不变，重复回执可在 HTTP 前压缩，统计按最终 UTF-8 字节', async () => {
+    const measure = vi.fn();
+    const request = make('未执行，输入参数不合法。'.repeat(700), 6);
+    const before = JSON.stringify(request);
+    const connection = await oakBrowserAgentTransport.connect!(
+      'deepseek',
+      undefined,
+      undefined,
+      measure,
+    );
+    fetchMock.mockResolvedValueOnce(completion());
+    await connection.client.chat.completions.create(request);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const data = fetchMock.mock.calls[0]![1].body;
+    const sent = JSON.parse(data);
+    expect(JSON.stringify(request)).toBe(before);
+    expect(
+      sent.messages.map(
+        (item: any) => item.tool_calls ?? item.tool_call_id ?? item.content,
+      ),
+    ).toEqual(
+      request.messages.map(
+        (item) => item.tool_calls ?? item.tool_call_id ?? item.content,
+      ),
+    );
+    expect(sent.messages.at(-1)).toEqual(request.messages.at(-1));
+    const bytes = new TextEncoder().encode(data).byteLength;
+    expect(bytes).toBeLessThanOrEqual(128000);
+    expect(measure).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'diagnostic',
+        stage: 'budget',
+        code: 'compressed',
+        afterBytes: bytes,
+      }),
+    );
+    expect(measure).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'request', bytes }),
+    );
+    expect(JSON.stringify(measure.mock.calls)).not.toContain('敏感样本');
+  });
+
+  it('无法安全缩减的超限请求在发送前终止，SDK 错误链保留明确原因，不计为供应商请求', async () => {
+    const measure = vi.fn();
+    const connection = await oakBrowserAgentTransport.connect!(
+      'deepseek',
+      undefined,
+      undefined,
+      measure,
+    );
+    const error = await connection.client.chat.completions
+      .create(make('证'.repeat(43000), 1))
+      .catch((e: unknown) => e);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(error).toMatchObject({ cause: { code: 'AGENT_REQUEST_BUDGET' } });
+    expect(
+      measure.mock.calls.map(([event]) => [event.kind, event.code]),
+    ).toEqual([['diagnostic', 'over_limit']]);
+  });
+});
+
+it('HTTP 拒绝与响应超限区分原因，保留安全状态而不传递正文', async () => {
+  const connection = await oakBrowserAgentTransport.connect!('deepseek');
+  const ask = () =>
+    connection.client.chat.completions
+      .create({ model: 'test', messages: [{ role: 'user', content: 'hello' }] })
+      .catch((e: unknown) => e);
+  fetchMock.mockResolvedValueOnce(
+    new Response('错误正文不可披露', { status: 403 }),
+  );
+  const error = await ask();
+  expect(error).toMatchObject({ cause: { status: 403 } });
+  expect(JSON.stringify(error)).not.toContain('错误正文');
+  fetchMock.mockResolvedValueOnce(
+    new Response('', { headers: { 'Content-Length': '128001' } }),
+  );
+  expect(await ask()).toMatchObject({
+    cause: { code: 'AGENT_RESPONSE_BUDGET' },
+  });
+  fetchMock.mockResolvedValueOnce(new Response('x'.repeat(128001)));
+  expect(await ask()).toMatchObject({
+    cause: { code: 'AGENT_RESPONSE_BUDGET' },
+  });
+  expect(fetchMock).toHaveBeenCalledTimes(3);
+});
+
+it('流式解压后超限即停，SDK 能区分回复上限和可恢复传输故障', async () => {
+  const measure = vi.fn();
+  const connection = await oakBrowserAgentTransport.connect!(
+    'deepseek',
+    undefined,
+    undefined,
+    measure,
+  );
+  fetchMock.mockResolvedValueOnce(
+    new Response('x'.repeat(128001), {
+      headers: { 'Content-Type': 'text/event-stream' },
+    }),
+  );
+  const stream = await connection.client.chat.completions.create({
+    model: 'test',
+    messages: [{ role: 'user', content: 'hello' }],
+    stream: true,
+  });
+  await expect(stream[Symbol.asyncIterator]().next()).rejects.toMatchObject({
+    code: 'AGENT_RESPONSE_BUDGET',
+  });
+  expect(
+    measure.mock.calls.map(([sample]) => [sample.kind, sample.failed]),
+  ).toEqual([['request', true]]);
+});

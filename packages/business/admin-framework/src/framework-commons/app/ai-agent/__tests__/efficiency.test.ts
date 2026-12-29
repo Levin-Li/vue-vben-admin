@@ -183,3 +183,18 @@ it('无效参数提供明确的外层写法，不发送用户参数，不执行�
   expect(replies).not.toContain('hidden-arg');
  }finally{off();}
 });
+
+it('同轮并发等价失败在队列出队前拦截，仍允许不同目标',async()=>{
+ const run=vi.fn();
+ const off=registerOperationSurface(()=>({title:'演示',path:'/form',revision:'a',actions:[
+  {key:'field',label:'设置',kind:'输入',structured:true,readOnly:true,run},
+ ]}));
+ try{
+  const calls=connection([['observe',{offset:0}]],
+    [...Array.from({length:8},()=>['structured_input',{wrong:true}] as [string,object]),['act',{id:'@设置',value:[{a:2}]}]],'完成');
+  await turn();
+  const errors=calls.at(-1).messages.filter((x:any)=>x.role==='tool'&&x.content.includes('branch_paused'));
+  expect(errors).toHaveLength(5);
+  expect(run).toHaveBeenCalledOnce();
+ }finally{off();}
+});

@@ -1,5 +1,10 @@
 <script lang="ts" setup>
-import {summarizeCost,type CostSample} from './turn-cost';
+import {
+  formatDiagnostic,
+  summarizeCost,
+  type CostSample,
+  type DiagnosticSample,
+} from './turn-cost';
 import type {
   AgentAvailableProvider,
   AgentExecutionTrace,
@@ -298,6 +303,19 @@ const approval = shallowRef<AgentTurnResult>();
 const traces = ref<AgentExecutionTrace[]>([]);
 const costEvents=ref<CostSample[]>([]);
 const cost=computed(()=>summarizeCost(costEvents.value));
+// 只保留白名单格式化结果，未识别的输入、正文和额外属性不进入会话历史。
+const diagnostics = ref<string[]>([]);
+let taskStarted = 0;
+function recordDiagnostic(event: DiagnosticSample) {
+  const at = Math.max(0, Math.round(performance.now() - taskStarted));
+  const label = formatDiagnostic({ ...event, generation: turnSequence, at });
+  diagnostics.value = [...diagnostics.value.slice(-23), label];
+}
+function lifecycle(
+  code: 'started' | 'stop_requested' | 'aborted' | 'settled' | 'late_result',
+) {
+  recordDiagnostic({ kind: 'diagnostic', stage: 'lifecycle', code });
+}
 const history = useHistory(messages, traces, local, {
   storageKey: () =>
     props.userId
@@ -621,29 +639,61 @@ let turnController: AbortController | undefined;
 const pendingWriteStatus = ref<'preview' | 'uncertain'>('preview');
 const scrollArea = ref<HTMLElement>();
 let turnSequence = 0;
+let stoppedTurn = -1;
 let contextController = new AbortController();
 
 onBeforeUnmount(() => {
-  activeAuthorization?.finish();
   turnSequence += 1;
+  turnController?.abort();
+  activeAuthorization?.finish();
   history.reset();
   approval.value?.reject?.();
   disconnect();
   contextController.abort();
-  turnController?.abort();
 });
 
-// 停止只阻止模型和后续技能，不宣称撤销已发出的业务请求。
-function stop() {
+// 先锁住本代，再通知取消及释放暂停。操作已派发时仅允许本人复查。
+function stop(event?: Event) {
+  event?.preventDefault();
+  if (!busy.value || stoppedTurn === turnSequence) return;
+  stoppedTurn = turnSequence;
+  lifecycle('stop_requested');
+  turnController?.abort();
+  lifecycle('aborted');
   activeAuthorization?.finish();
   clearAdjustments();
   unpause();
-  turnController?.abort();
-  progress.value = '已请求停止，正在收拢已完成结果…';
+  retry.value = '';
+  const uncertain = pendingWriteStatus.value === 'uncertain';
+  if (!uncertain) {
+    const pending = approval.value;
+    approval.value = undefined;
+    pendingWrite.value = undefined;
+    pending?.reject?.();
+  }
+  traces.value = traces.value.map((entry) =>
+    entry.status === 'running' || entry.status === 'preview'
+      ? { ...entry, status: uncertain ? 'uncertain' : 'stopped' }
+      : entry,
+  );
+  streamingText.value = '';
+  progress.value = '';
+  busy.value = false;
+  messages.value.push({
+    role: 'Assistant',
+    content: uncertain
+      ? '已停止后续处理，提交结果尚未核实，不会重发。请复查当前状态。'
+      : '已停止后续处理，已发出的请求不会撤销。',
+  });
+  void history.capture();
+  void scrollToLatest();
 }
 
 function clearConversation() {
-  costEvents.value=[];
+  turnSequence += 1;
+  turnController?.abort();
+  diagnostics.value = [];
+  costEvents.value = [];
   activeAuthorization?.finish();
   clearAdjustments();
   unpause();
@@ -656,9 +706,7 @@ function clearConversation() {
   disconnect();
   address.value = localAddress;
   contextController.abort();
-  turnController?.abort();
   contextController = new AbortController();
-  turnSequence += 1;
   messages.value = [];
   traces.value = [];
   approval.value?.reject?.();
@@ -820,7 +868,7 @@ async function send(answering = false) {
     if (anchor.value >= 0)
       past.value[anchor.value] = { plan: plan.value, entries: traces.value };
     anchor.value = messages.value.length;
-    costEvents.value=[];
+    costEvents.value = [];
     plan.value = [];
     traces.value = [];
   }
@@ -829,9 +877,19 @@ async function send(answering = false) {
   busy.value = true;
   const startingIdentity = activeContextKey();
   // 批准是对同一任务的续办，原页面守卫仍须核对身份、授权与最新取消信号。
-  const currentTurn = pendingWrite.value ? turnSequence : ++turnSequence;
-  turnController = new AbortController();
+  if (!pendingWrite.value || !turnController || stoppedTurn === turnSequence) {
+    turnSequence++;
+    turnController = new AbortController();
+    taskStarted = performance.now();
+    diagnostics.value = [];
+    lifecycle('started');
+  }
+  const currentTurn = turnSequence;
   const signal = turnController.signal;
+  const sameTurn = () =>
+    currentTurn === turnSequence && startingIdentity === activeContextKey();
+  const isStopped = () =>
+    !sameTurn() || stoppedTurn === currentTurn || signal.aborted;
   if (!pendingWrite.value || !activeAuthorization) {
     activeAuthorization?.finish();
     activeAuthorization = createTaskAuthorization({
@@ -843,11 +901,11 @@ async function send(answering = false) {
     });
   }
   const reportProgress = (value: string) => {
-    if (currentTurn === turnSequence && !adjustments.length)
+    if (!isStopped() && !adjustments.length)
       progress.value = value;
   };
   const reportTrace = (entry: AgentExecutionTrace) => {
-    if (currentTurn !== turnSequence) return;
+    if (isStopped()) return;
     const previous = traces.value.findIndex(
       (item) => item.id === entry.id && item.skill === entry.skill,
     );
@@ -859,23 +917,20 @@ async function send(answering = false) {
     traces.value = traces.value.slice(-24);
   };
   const acceptResult = (result: AgentTurnResult) => {
-    if (currentTurn !== turnSequence || startingIdentity !== activeContextKey())
+    if (isStopped()) {
+      if (sameTurn()) lifecycle('late_result');
+      result.reject?.();
       return;
+    }
     pendingWrite.value = result.pendingWrite;
     approval.value = result.pendingWrite ? result : undefined;
     pendingWriteStatus.value = 'preview';
     streamingText.value = '';
     messages.value.push(result.message);
   };
-  await scrollToLatest(true);
-
   try {
-    if (
-      signal.aborted ||
-      currentTurn !== turnSequence ||
-      startingIdentity !== activeContextKey()
-    )
-      return;
+    await scrollToLatest(true);
+    if (isStopped()) return;
     if (pendingWrite.value) {
       const pending = pendingWrite.value;
       if (content === '取消') {
@@ -897,10 +952,7 @@ async function send(answering = false) {
       ) {
         progress.value = '正在只读复查当前状态…';
         const verified = await pending.recheck();
-        if (
-          currentTurn === turnSequence &&
-          startingIdentity === activeContextKey()
-        ) {
+        if (!isStopped()) {
           if (verified) {
             approval.value?.reject?.();
             approval.value = undefined;
@@ -925,12 +977,7 @@ async function send(answering = false) {
         // 发出请求前即锁定为不确定态；异常可能发生在提交前或提交后，均禁止自动重发。
         if (pending.confirmRemoval) {
           const approved = await pending.confirmRemoval();
-          if (
-            signal.aborted ||
-            currentTurn !== turnSequence ||
-            startingIdentity !== activeContextKey()
-          )
-            return;
+          if (isStopped()) return;
           if (!approved) {
             approval.value?.reject?.();
             pendingWrite.value = undefined;
@@ -947,12 +994,7 @@ async function send(answering = false) {
         const approve = approval.value?.approve;
         if (!approve) throw Error('当前审批已失效');
         const result = await approve(signal, reportTrace);
-        if (
-          currentTurn === turnSequence &&
-          startingIdentity === activeContextKey()
-        ) {
-          acceptResult(result);
-        }
+        acceptResult(result);
       } else {
         messages.value.push({
           content:
@@ -965,15 +1007,7 @@ async function send(answering = false) {
     } else {
       progress.value = '正在保存问题…';
       await history.capture(true);
-      if (
-        currentTurn !== turnSequence ||
-        startingIdentity !== activeContextKey()
-      )
-        return;
-      if (signal.aborted) {
-        messages.value.push({ role: 'Assistant', content: '任务已停止' });
-        return;
-      }
+      if (isStopped()) return;
       acceptingChanges.value = !local.value && !attachment && !answering;
       const result = await runAgentTurn(
         messages.value,
@@ -984,17 +1018,15 @@ async function send(answering = false) {
         signal,
         reportTrace,
         (text) => {
-          if (
-            currentTurn === turnSequence &&
-            startingIdentity === activeContextKey()
-          ) {
-            if (!adjustments.length) streamingText.value = text;
-          }
+          if (!isStopped() && !adjustments.length) streamingText.value = text;
         },
         local.value ? localChat : undefined,
         {
+          isStopped,
           measure: (sample) => {
-            if (currentTurn===turnSequence && startingIdentity===activeContextKey())costEvents.value.push(sample);
+            if (!sameTurn()) return;
+            if (sample.kind === 'diagnostic') recordDiagnostic(sample);
+            else costEvents.value.push(sample);
           },
           authorization: activeAuthorization,
           answering,
@@ -1004,59 +1036,50 @@ async function send(answering = false) {
             chosen.value ??
             groups.value.find((group) => group.provider !== localCode)
               ?.options[0]?.choice,
-          checkpoint,
-          takeAdjustments: () =>
-            currentTurn === turnSequence &&
-            startingIdentity === activeContextKey() &&
-            !signal.aborted
-              ? adjustments.splice(0)
-              : [],
+          checkpoint: async (cancel) => {
+            if (isStopped()) throw new DOMException('任务已停止', 'AbortError');
+            await checkpoint(cancel ?? signal);
+            if (isStopped()) throw new DOMException('任务已停止', 'AbortError');
+          },
+          takeAdjustments: () => isStopped() ? [] : adjustments.splice(0),
           navigationOnly,
           planPage:
             local.value && localPageTools.value && shared.value
-              ? (input, signal) => planPage(input, signal, chosen.value)
+              ? (input, cancel) => {
+                  if (isStopped()) throw new DOMException('任务已停止', 'AbortError');
+                  return planPage(input, cancel, chosen.value);
+                }
               : undefined,
           mode: mode.value,
           directory: () =>
-            currentTurn === turnSequence &&
-            !signal.aborted &&
-            startingIdentity === activeContextKey()
+            !isStopped()
               ? (props.navigation?.directory?.() ?? [])
               : [],
           navigation: shared.value
             ? () =>
-                shared.value &&
-                !turnController?.signal.aborted &&
-                currentTurn === turnSequence &&
-                !signal.aborted &&
-                startingIdentity === activeContextKey()
+                shared.value && !isStopped()
                   ? props.navigation
                   : undefined
             : undefined,
           plan: (steps) => {
-            if (currentTurn !== turnSequence || startingIdentity !== activeContextKey()) return;
+            if (isStopped()) return;
             if (plan.value.join('\n')===steps.join('\n')) return;
             plan.value = steps;
             if (steps.some(step=>step.startsWith('已核实 ')) && !syncing.value)
               void history.capture(true, steps);
           },
           retry: () => {
-            if (currentTurn === turnSequence) retry.value = content;
+            if (!isStopped()) retry.value = content;
           },
         },
       );
       acceptResult(result);
     }
   } catch (error) {
-    if (
-      currentTurn === turnSequence &&
-      startingIdentity === activeContextKey()
-    ) {
-      let errorMessage = signal.aborted
-        ? '已停止后续处理，已完成的操作不会撤销。'
-        : error instanceof Error
-          ? error.message
-          : '任务执行失败，请稍后重试';
+    if (!isStopped()) {
+      let errorMessage = error instanceof Error
+        ? error.message
+        : '任务执行失败，请稍后重试';
       if (!local.value && /所选.*模型.*(变化|失效|未启用)/.test(errorMessage))
         void refreshProviders();
       if (pendingWrite.value && pendingWriteStatus.value === 'uncertain') {
@@ -1073,8 +1096,11 @@ async function send(answering = false) {
       });
     }
   } finally {
-    if (currentTurn === turnSequence) {
-      if (!pendingWrite.value || pendingWriteStatus.value === 'uncertain') activeAuthorization?.finish();
+    if (!isStopped()) {
+      if (!pendingWrite.value || pendingWriteStatus.value === 'uncertain') {
+        lifecycle('settled');
+        activeAuthorization?.finish();
+      }
       clearAdjustments();
       busy.value = false;
       unpause();
@@ -1535,9 +1561,12 @@ async function send(answering = false) {
               :retry-at="retryAt"
               :waiting="waiting"
             />
-            <details v-if="cost.requests" class="text-muted-foreground text-xs" data-agent-exclude="cost">
+            <details v-if="cost.requests || diagnostics.length" class="text-muted-foreground text-xs" data-agent-exclude="cost">
               <summary>本轮 {{cost.requests}} 次请求 · {{(cost.modelMs/1000).toFixed(1)}} 秒模型耗时 · {{cost.measured ? (cost.input+cost.output).toLocaleString()+' Token' : '用量未返回'}}</summary>
               <div>已计量 {{cost.measured}}/{{cost.requests}}，输入 {{cost.input}}（缓存命中 {{cost.hitSamples ? cost.hit : '未知'}}），输出 {{cost.output}}，请求 {{cost.bytes}} 字节。工具 {{cost.tools}} 次，耗时 {{(cost.toolMs/1000).toFixed(1)}} 秒，失败 {{cost.failedTools}} 次，恢复 {{cost.recoveries}} 次。</div>
+              <ol v-if="diagnostics.length" aria-label="本轮诊断">
+                <li v-for="(entry, index) in diagnostics" :key="index">{{ entry }}</li>
+              </ol>
             </details>
             <p
               v-if="busy && !streamingText"
@@ -1871,7 +1900,7 @@ async function send(answering = false) {
                     (!draft.trim() && !image) ||
                     (!pendingWrite && !canChat && !localNavigation))
                 "
-                @click="busy && stop()"
+                @click="busy && stop($event)"
               >
                 <span v-if="busy" class="stop-square" aria-hidden="true"></span>
                 <IconifyIcon v-else icon="lucide:arrow-up" aria-hidden="true" />

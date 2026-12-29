@@ -1,3 +1,4 @@
+import { applyOverrides, decodeItems, OperationFailure, operationFailure, validSteps, type FailureStage } from './structured-contract';
 import { describeAction, discoverCapabilities, frameReader } from './capability-index';
 import { ordinaryAgentConfirmation, recordAgentManualConfirmation, withAgentOperation } from '../../agent-operation-policy';
 import { getEnabledFrontendModules } from '../options';
@@ -49,7 +50,11 @@ async function confirmOperation(
 ) {
   const nav = ctx.navigate();
   const resource = nav?.resolve?.(nav.path)?.resource || nav?.path || '';
-  ctx.authorization?.assert(resource, label);
+  try {
+    ctx.authorization?.assert(resource, label);
+  } catch {
+    throw new OperationFailure('当前任务未授权此操作，请核对权限与用户要求','permission');
+  }
   const ordinary = !forceManual && !image && !/红冲|冲红|作废|撤销申请|确认开票|退款|付款/.test(label) && receiptKind(label) !== '生成菜单' && ordinaryAgentConfirmation(resource, label);
   if (ordinary && ctx.authorization?.automatic(resource, label)) {
     return ctx.checkpoint();
@@ -107,7 +112,8 @@ export function operationTools(ctx: Context) {
   let surface = '';
   let editRevision = 0,
     visit = 0;
-  const stalled = new Set<string>();
+  const blockedWrites = new Set<string>();
+  let dispatched = false;
   const dialogs = new WeakMap<Element, number>();
   let serial = 0;
   function interactionKey(item: Item, ref: string) {
@@ -129,8 +135,9 @@ export function operationTools(ctx: Context) {
   let signature = '';
   const start = (write: boolean) => {
     if (!valid || ctx.signal()?.aborted || !authorized())
-      throw new AgentPlanError('页面授权失效');
+      throw new OperationFailure('页面授权失效','permission');
     if (write) journal.begin(signature);
+    dispatched = true;
     decision = watchDecision();
   };
   const scope = ctx.navigate()?.scope?.();
@@ -191,9 +198,10 @@ export function operationTools(ctx: Context) {
   let generation = ctx.generation?.();
   let previous = '',
     revision = 0,
-    lastView: string | undefined;
-  const fail: (reason:string)=>never = (reason) => {
-    throw new AgentPlanError(reason);
+    lastView: string | undefined,
+    lastPath: string | undefined;
+  const fail: (reason:string, stage?:FailureStage)=>never = (reason,stage) => {
+    throw new OperationFailure(reason,stage);
   };
   async function checkpoint() {
     ctx.signal()?.throwIfAborted();
@@ -207,7 +215,7 @@ export function operationTools(ctx: Context) {
     }
     if (!valid || !ctx.navigate() || ctx.navigate()?.scope?.() !== scope) {
       current = [];
-      fail('指令或授权已变化，请按最新要求重新观察');
+      fail('指令或授权已变化，请按最新要求重新观察','permission');
     }
   }
   let lastAction = '',
@@ -243,7 +251,13 @@ export function operationTools(ctx: Context) {
     toolQueue=result.catch(()=>undefined);
     return result;
   }
+  function failureMessage(stage: FailureStage, message: string) {
+    const event = operationFailure(stage,dispatched);
+    ctx.measure?.(event);
+    return '['+event.stage+':'+event.code+'] '+message;
+  }
   async function guardedNow(title: string, work: () => Promise<unknown>) {
+    dispatched = false;
     const nav = ctx.navigate();
     const started=performance.now();
     let failed=false;
@@ -260,7 +274,7 @@ export function operationTools(ctx: Context) {
       ctx.signal()?.throwIfAborted();
       const reason=e instanceof Error?ctx.redact(e.message):'操作上下文暂未就绪，请重新观察';
       ctx.trace(describe(title),false,false,reason);
-      return reason;
+      return failureMessage('control',reason);
     }finally{ctx.measure?.({kind:'tool',failed,ms:Math.round(performance.now()-started)})}
   }
   async function guardedOperation(title: string, work: () => Promise<unknown>) {
@@ -323,9 +337,12 @@ export function operationTools(ctx: Context) {
           : '请核对页面、权限或当前目标',
       );
       ctx.signal()?.throwIfAborted();
-      return error instanceof AgentPlanError
-        ? error.message
-        : '页面、记录或权限变化，请核对结果，不要重复操作';
+      const stage = journal.unknown() ? 'write'
+        : error instanceof OperationFailure ? error.stage
+        : dispatched ? 'control' : 'target';
+      return failureMessage(stage, error instanceof AgentPlanError
+        ? ctx.redact(error.message)
+        : '页面、记录或权限变化，请核对结果，不要重复操作');
     }
   }
   const pause = async (ms: number) => {
@@ -377,7 +394,7 @@ export function operationTools(ctx: Context) {
   async function snapshot(offset = 0, delta = false) {
 
     const ui = await observer();
-    const nav = authorized() ?? fail('当前页未授权，请从菜单进入');
+    const nav = authorized() ?? fail('当前页未授权，请从菜单进入','permission');
     const deadline = Date.now() + 12000;
     while (pageLoading(nav.path)) {
       if (Date.now() > deadline) fail('列表尚未就绪，无法判断记录数，请复查');
@@ -388,6 +405,7 @@ export function operationTools(ctx: Context) {
     }
     if (lastView !== nav.viewKey) visit++;
     lastView = nav.viewKey;
+    lastPath = nav.path;
     const page = session.inspect(offset, goal?.focus());
     dialogTitle = page.surface === '弹窗' ? page.title : '';
     pageTitle = dialogTitle || !page.surface ? '' : page.title;
@@ -487,16 +505,15 @@ export function operationTools(ctx: Context) {
   async function perform(
     item: Item,
     value: string,
-  ): Promise<{ result: string; effect: string; evidence?: string[]; page: Awaited<ReturnType<typeof snapshot>> }> {
-    const nav = authorized() ?? fail('当前页面已变化');
-    if (lastView !== nav.viewKey || journal.pending())
-      fail('页面已改变或存在未核实操作，请先 verify');
+  ): Promise<{ result: string; effect: string; evidence?: string[]; version?:number; page: Awaited<ReturnType<typeof snapshot>> }> {
+    const nav = authorized() ?? fail('当前页面已变化','target');
+    if (lastPath !== nav.path || lastView !== nav.viewKey || journal.pending())
+      fail('页面已改变或存在未核实操作，请先 verify',journal.pending()?'write':'target');
     const limit=typeof item.maxLength==='number'?item.maxLength:500;
     if(value.length>limit)fail('该控件输入上限为'+limit+'字符');
     if(item.structured===true && item.kind==='输入' && !item.confirmation){
-      try{JSON.parse(value)}catch{
-        fail('尚未填写：需要有效 JSON，当前引用仍可用。可改用 structured_input 工具，id 为 '+item.id+'，items 直接传对象数组，不要将对象再次编码成字符串或加 Markdown 围栏。');
-      }
+      // 字符串校验后原样交给原控件，避免重写有效的历史配置。
+      decodeItems(value);
     }
     const toggle = binding(item.id)?.element;
     const expanded = toggle?.getAttribute('aria-expanded');
@@ -519,14 +536,10 @@ export function operationTools(ctx: Context) {
     const resource = nav.resolve?.(nav.path)?.resource || nav.path;
     const record = goal?.forResource(resource);
     if (session.versioned()) versioned.add(resource);
-    const preflight = () => {
-      record?.before(item.label, item.target);
-      if (item.confirmation) journal.check(signature);
-    };
     // 有些模型会把按钮原文也填入 value。只能在引用已定位且文案完全一致时按空值处理。
     if ((item.kind === '按钮' || item.kind === '点击') && value === item.label)
       value = '';
-    const ref = references.get(item.id) ?? fail('目标已过期');
+    const ref = references.get(item.id) ?? fail('目标已过期','target');
     signature = JSON.stringify([
       nav.viewKey,
       nav.path,
@@ -534,16 +547,15 @@ export function operationTools(ctx: Context) {
       value,
       interactionKey(item, ref),
     ]);
-    try {
-      preflight();
-    } catch (error) {
-      const reason =
-        error instanceof AgentPlanError ? error.message : '目标已过期';
-      const failure = JSON.stringify([signature, revision, reason]);
-      if (stalled.has(failure))
-        ctx.stop(reason + '。相同状态下重复尝试未取得进展，已停止。');
-      stalled.add(failure);
-      throw error;
+    record?.before(item.label, item.target);
+    if (item.confirmation) {
+      try {
+        journal.check(signature);
+      } catch (error) {
+        if (blockedWrites.has(signature)) ctx.stop('相同写入已被阻止，请复核后再操作。');
+        blockedWrites.add(signature);
+        throw error;
+      }
     }
     current = [];
     const before = previous;
@@ -551,7 +563,7 @@ export function operationTools(ctx: Context) {
       fail('按钮只能传空字符串，请重新观察后按最新 id 点击');
     const argument =
       item.kind === '拖拽'
-        ? (references.get(value) ?? fail('目标已过期'))
+        ? (references.get(value) ?? fail('目标已过期','target'))
         : value;
     const result = ref.startsWith('ui')
       ? await (await observer()).act(ref, argument)
@@ -569,31 +581,28 @@ export function operationTools(ctx: Context) {
                 ?.options
             : undefined;
         const reason = '未选中，请改用可见候选的完整名称，不能重复相同选择。';
-        const token = JSON.stringify([signature, options, revision]);
-        if (stalled.has(token)) ctx.stop(reason);
-        stalled.add(token);
-        fail(reason + (Array.isArray(options) ? JSON.stringify(options) : ''));
+        fail(reason + (Array.isArray(options) ? JSON.stringify(options) : ''),'control');
       }
       if (item.structured) {
         const latest=await snapshot();
-        if(latest.feedback)fail('字段未完成：'+ctx.redact(latest.feedback));
+        if(latest.feedback)fail('字段未完成：'+ctx.redact(latest.feedback),'control');
       }
-      fail('未能读回字段，请重新观察当前候选项或校验提示。不要重复提交。');
+      fail('未能读回字段，请重新观察当前候选项或校验提示。不要重复提交。','control');
     }
     if (item.composable && !item.confirmation && result.includes('未确认')) {
       const latest = await snapshot();
-      fail('本地或只读操作未完成：'+ctx.redact(latest.feedback || '请复查当前页面'));
+      fail('本地或只读操作未完成：'+ctx.redact(latest.feedback || '请复查当前页面'),'control');
     }
     if (!item.confirmation && !journal.pending() && item.kind === '按钮' &&
         result.startsWith('操作未确认完成') && !receipts?.read().error) {
       const latest = await snapshot();
       const reason = latest.feedback || latest.errors?.join('、') || latest.messages?.join('、');
       fail('只读操作未完成，未取得核验依据。旧编号已失效，请重新观察或换用其他授权能力。' +
-        (reason ? ctx.redact(reason).slice(0,400) : ''));
+        (reason ? ctx.redact(reason).slice(0,400) : ''),'control');
     }
     if (/取消|未确认|未执行/.test(result)) {
       if (valid && !result.includes('取消')) ctx.stop(result);
-      fail(result);
+      fail(result,'control');
     }
     await settle();
     let page = await snapshot();
@@ -631,13 +640,13 @@ export function operationTools(ctx: Context) {
       if (failure === 'denied') {
         journal.finish();
         ctx.stop('原操作没有权限，已停止');
-        fail('权限不足');
+        fail('权限不足','permission');
       }
       if (failure === 'unknown' && !proof?.verified)
         fail('请求结果未知，不得重放');
       if (failure === 'rejected') {
         journal.finish();
-        fail('操作被拒绝，请观察错误和校验条件，不要重复提交相同内容');
+        fail('操作被拒绝，请观察错误和校验条件，不要重复提交相同内容','control');
       }
       // 按同一真实控件的状态变化识别折叠和展开，不能用按钮文案替代写入回执。
       const toggled = !stage && !receipts?.read().events && toggle?.isConnected &&
@@ -686,6 +695,7 @@ export function operationTools(ctx: Context) {
     goal?.note(safeLabel(lastAction), state);
     return { effect, result: field && !item.structured && !item.confirmation && effect==='field'
       ? '字段已处理，请查看当前值或状态。仅因编号变化无需重复填写。' : proof?.verified ? '已核实本次业务回读' : page.feedback ? '请读取 feedback 中的实际反馈，工作副本修改不代表保存' : result, page,
+      version: proof?.verified ? record?.version() : undefined,
       evidence: proof?.verified ? record?.summary().verified : undefined };
   }
   const step = z.object({
@@ -707,14 +717,14 @@ export function operationTools(ctx: Context) {
       const label = id.slice(1).trim();
       const match = current.filter((a) => a.label === label || (/^[\u4e00-\u9fff]{2}$/.test(label) && a.label === label.split('').join(' ')));
       if (match.length !== 1 || !uniqueName(match[0]!.label))
-        fail('名称缺失或不唯一，请观察后使用编号');
+        fail('名称缺失或不唯一，请观察后使用编号','target');
       return match[0]!;
     }
     const match=current.find((a)=>a.id===id);
     if(match)return match;
     // 只提示当前候选，不能把失效编号自动绑定到新控件。
     const alternatives=current.filter(a=>uniqueName(a.label)).slice(0,10).map(a=>'@'+a.label);
-    return fail('引用失效，未执行。'+(alternatives.length?'本次可用唯一名称：'+alternatives.join('、'):'请重新观察，使用新编号或 @完整名称。'));
+    return fail('引用失效，未执行。'+(alternatives.length?'本次可用唯一名称：'+alternatives.join('、'):'请重新观察，使用新编号或 @完整名称。'),'target');
   }
   async function navigateAndVerify(title: string) {
     if([...document.querySelectorAll('.ant-modal-confirm,.ant-popconfirm,[role="alertdialog"]')].some(el=>el.getClientRects().length&&!el.closest('.agent-panel,.agent-floating-window')))
@@ -752,7 +762,7 @@ export function operationTools(ctx: Context) {
     return guarded('恢复前观察', () => snapshot());
   });
   const lookup = createDocumentLookup(getEnabledFrontendModules, ctx.navigate);
-  const configurations = new Map<string, {items:unknown[]; provider:unknown; key:string; boundary:string; view:string|undefined; generation:number|undefined}>();
+  const configurations = new Map<string, {items:Record<string,unknown>[]; provider:unknown; key:string; boundary:string; view:string|undefined; generation:number|undefined}>();
   async function localSteps(ids: string[]) {
     const initialView = lastView, initialSurface = surface;
     const completed: string[] = [];
@@ -763,38 +773,37 @@ export function operationTools(ctx: Context) {
       const item = locate(id);
       if (!item.composable || item.confirmation || item.kind !== '按钮' || !binding(item.id)) fail('组合在第'+(completed.length+1)+'项前停止：仅支持当前公共组件明确允许的本地或只读操作；已完成 '+completed.join('、'));
       try { result = await perform(item, ''); }
-      catch (e) { fail('组合在第'+(completed.length+1)+'项停止；已完成 '+completed.join('、')+'。'+(e instanceof Error ? e.message : '请复核最新状态')); }
+      catch (e) { fail('组合在第'+(completed.length+1)+'项停止；已完成 '+completed.join('、')+'。'+(e instanceof AgentPlanError ? e.message : '请复核最新状态'), e instanceof OperationFailure ? e.stage : 'control'); }
       completed.push(item.label);
     }
     return {completed, ...(result as object)};
   }
   function inputHelp(toolName:'act'|'structured_input') {
-    const fields=current.filter(item=>item.structured && item.kind==='输入' && !item.confirmation && uniqueName(item.label));
+    const nav=authorized();
+    const fields=nav && lastPath===nav.path && lastView===nav.viewKey ? current.filter(item=>item.structured && item.kind==='输入' && !item.confirmation && uniqueName(item.label)) : [];
     const target=fields.length===1 ? '@'+fields[0]!.label : '@完整唯一标签';
     return '未执行。外层必须是对象，包含 "id":'+JSON.stringify(target)+
       (toolName==='act' ? ' 和 "value"。按钮传空字符串，字段传文字，结构化输入传原生对象数组。' : ' 和 "items" 对象数组，或有效的 "ref"。')+
       '字段配置放在数组内，不要把它当作整个工具参数。复杂内容可拆开校验。';
   }
   async function fillStructured(raw:unknown) {
-        const data = raw as {id:string;items?:unknown[];ref?:string;overrides?:Array<{index:number;changes:Record<string,unknown>}>;then?:string[]};
-        if(typeof data?.id!=='string'||Object.keys(data).some(k=>!['id','items','ref','overrides','then'].includes(k)))fail(inputHelp('structured_input'));
+        const data = raw as {id:string;items?:unknown;ref?:string;overrides?:unknown;then?:string[]};
+        if(typeof data?.id!=='string'||!data.id||data.id.length>155||
+          Object.keys(data).some(k=>!['id','items','ref','overrides','then'].includes(k))||
+          (('items' in data)===('ref' in data)))fail(inputHelp('structured_input'));
         const item=locate(data.id), origin=binding(item.id);
         if(item.structured!==true||item.kind!=='输入'||item.confirmation)fail('当前控件不接受结构化输入');
-        let items=data.items;
-        if(data.ref){
+        if(data.then!==undefined&&!validSteps(data.then))fail('then 需要最多6个 @完整唯一名称');
+        let items:Record<string,unknown>[];
+        if('ref' in data){
+          if(typeof data.ref!=='string'||!data.ref)fail('ref 需要当前有效的配置引用');
           const saved=configurations.get(data.ref);
-          if(items || !saved || !origin?.structuredScope || saved.provider!==origin.provider || saved.key!==origin.key || saved.boundary!==origin.structuredScope || saved.view!==lastView || saved.generation!==generation)fail('配置引用已过期，请重新提供 items');
-          items=JSON.parse(JSON.stringify(saved.items));
-        } else if(data.overrides) fail('局部覆盖需要 ref');
-        if(!Array.isArray(items)||!items.length||!items.every(v=>v&&typeof v==='object'&&!Array.isArray(v)))fail('请提供非空对象数组');
-        if(data.overrides){
-          if(!Array.isArray(data.overrides)||data.overrides.length>items.length)fail('覆盖数组无效');
-          for(const patch of data.overrides){
-            if(!Number.isSafeInteger(patch.index)||patch.index<0||patch.index>=items.length||!patch.changes||typeof patch.changes!=='object'||Array.isArray(patch.changes)||Object.keys(patch.changes).some(k=>['__proto__','prototype','constructor'].includes(k)))fail('覆盖项需要有效 index 和 changes');
-            items[patch.index]={...(items[patch.index] as object),...patch.changes};
-          }
+          if(!saved || !origin?.structuredScope || saved.provider!==origin.provider || saved.key!==origin.key || saved.boundary!==origin.structuredScope || saved.view!==lastView || saved.generation!==generation)fail('配置引用已过期，请重新提供 items','target');
+          items=data.overrides===undefined ? saved.items : applyOverrides(saved.items,data.overrides);
+        } else {
+          if('overrides' in data)fail('局部覆盖需要 ref');
+          items=decodeItems(data.items);
         }
-        if(data.then && (!Array.isArray(data.then)||data.then.length>6||!data.then.every(v=>typeof v==='string'&&v.startsWith('@')&&v.length<=155)))fail('then 需要最多6个 @完整唯一名称');
         let result:unknown=await perform(item,JSON.stringify(items));
         let configurationRef:string|undefined;
         const live=current.find(a=>identity(a)===identity(item)), target=live&&binding(live.id);
@@ -807,6 +816,41 @@ export function operationTools(ctx: Context) {
         if(data.then?.length)result=await localSteps(data.then);
         return {...(result as object),configurationRef};
   }
+  const structuredDescription = '外层传 id 和 items（对象数组、单对象或对应 JSON 文本），也可用同页同版本的 ref 代替 items，overrides 按 index 局部覆盖。then 可用 @完整唯一名称组合 composable 本地或只读按钮。仅填写，不代表保存。';
+  const structuredTool=tool<any>({
+    name:'structured_input',
+    description:structuredDescription,
+    errorFunction:()=>inputHelp('structured_input'),
+    strict:false,
+    parameters:{
+      type:'object' as const,
+      properties:{
+        id:{type:'string',minLength:1,maxLength:155},
+        items:{anyOf:[{type:'array',minItems:1,items:{type:'object'}},{type:'object'},{type:'string'}]},
+        ref:{type:'string'},
+        overrides:{type:'array',items:{type:'object',properties:{index:{type:'integer',minimum:0},changes:{type:'object'}},required:['index','changes'],additionalProperties:false}},
+        then:{type:'array',maxItems:6,items:{type:'string'}},
+      },
+      required:['id'],additionalProperties:false as const,
+    },
+    // 每次准备模型工具时只投影已授权、免确认的结构化输入，不根据格式文案猜测属性。
+    isEnabled:():boolean=>{
+      const nav=current.length ? authorized() : undefined;
+      const fields=nav && valid && !ctx.signal()?.aborted && lastPath===nav.path && lastView===nav.viewKey && generation===ctx.generation?.()
+        ? current.filter(item=>item.structured===true && item.kind==='输入' && !item.confirmation && binding(item.id))
+        : [];
+      const constraints=fields.slice(0,3).map(field=>({
+        id:uniqueName(field.label)?'@'+field.label:field.id,
+        format:typeof field.format==='string'?field.format.slice(0,300):undefined,
+        maxLength:field.maxLength??500,required:field.required,
+      }));
+      structuredTool.description=structuredDescription+(constraints.length
+        ? ' 当前控件（仅元数据，完整约束见观察）：'+ctx.redact(JSON.stringify(constraints))
+        : '');
+      return fields.length>0;
+    },
+    execute:raw=>guarded('填写结构化配置',()=>fillStructured(raw)),
+  });
   return [
     ...(getEnabledFrontendModules().some(m => m.agentDocuments) ? [tool({
       name: 'lookup',
@@ -835,16 +879,7 @@ export function operationTools(ctx: Context) {
       parameters: z.object({ids:z.array(z.string().min(1).max(155)).min(1).max(6)}),
       execute: ({ids}) => guarded('组合本地操作', () => localSteps(ids)),
     }),
-    // SDK 的非严格 Schema 类型只允许开放属性；闭合 Schema 仍由执行入口完整白名单校验。
-    ...(goal ? [tool<any>({
-      name: 'structured_input',
-      errorFunction:()=>inputHelp('structured_input'),
-      description: '填写当前结构化输入。传 items 对象数组；成功返回 configurationRef，可用 ref 复用并用 overrides 数组局部覆盖（每项 index 和 changes，顶层属性覆盖）。引用仅在同页、同对象、版本和权限有效。可选 then 传 @完整唯一名称，连续执行 composable 本地或只读按钮，例如试算、追加工作副本，遇错即停。不代表保存。',
-      strict: false,
-      parameters: {type:'object' as const,properties:{id:{type:'string'},items:{type:'array',items:{type:'object'}},ref:{type:'string'},overrides:{type:'array',items:{type:'object',properties:{index:{type:'integer'},changes:{type:'object'}}}},then:{type:'array',items:{type:'string'}}},required:['id'],additionalProperties:false as const},
-      isEnabled:()=>current.some(item=>item.structured===true),
-      execute: raw=>guarded('填写结构化配置',()=>fillStructured(raw)),
-    })]:[]),
+    ...(goal ? [structuredTool] : []),
     tool({
       name: 'context',
       description:
@@ -892,7 +927,7 @@ export function operationTools(ctx: Context) {
           (args.detail!=null&&(typeof args.detail!=='string'||args.detail.length>155||!args.detail.startsWith('@')||args.since!=null)))fail('请提供有效 offset，detail 与 since 只能选一项');
         const frame=await snapshot(args.offset);
         if(!('actions' in frame)||!frame.actions||!frame.actions.length){readFrame=frameReader();return frame;}
-        const nav=authorized()??fail('当前页面授权已变化');
+        const nav=authorized()??fail('当前页面授权已变化','permission');
         if(args.detail){
           readFrame=frameReader();
           const item=locate(args.detail);
@@ -912,7 +947,7 @@ export function operationTools(ctx: Context) {
       execute: raw=>guarded('操作页面',async()=>{
         const data=raw as {id:string;value:unknown;then?:string[];since?:number};
         if(typeof data?.id!=='string'||!data.id||data.id.length>155||(data.since!=null&&(!Number.isSafeInteger(data.since)||data.since<0))||Object.keys(data).some(key=>!['id','value','then','since'].includes(key)))fail(inputHelp('act'));
-        if(data.then!=null&&(!Array.isArray(data.then)||data.then.length>6||!data.then.every(v=>typeof v==='string'&&v.startsWith('@')&&v.length<=155)))fail('then 需要最多6个 @完整唯一名称');
+        if(data.then!==undefined&&!validSteps(data.then))fail('then 需要最多6个 @完整唯一名称');
         const project=(result:unknown)=>{
           const nav=authorized();
           if(!nav || !result || typeof result!=='object' || !('page' in result)) return result;
