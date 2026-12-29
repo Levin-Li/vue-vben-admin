@@ -10906,10 +10906,14 @@ if (!props.embedded) usePageOperations(()=>{
     }
     actions.unshift(...search);
   }
+  const paginationText = cursorMode.value
+    ? '第'+(activeCursorState.value.index+1)+'页，'+(activeCursorState.value.hasMore?'有下一页':'无下一页')
+    : '第'+pagination.current+'页，每页 '+pagination.pageSize+' 条，'+
+      (pagination.total>0 ? '共 '+pagination.total+' 条，'+(pagination.current*pagination.pageSize<pagination.total?'有下一页':'无下一页') : '总数未核实');
   return {path:pageEntryPath,title:props.config.title,dialog:detail,
     versioned: rows.some(row => Number.isSafeInteger(row.definitionVersion)),
     revision:JSON.stringify([agentRevision(),searchState,rows.map(row=>[rowLoadingScope(row),row.tenantId,row.optimisticLock,row.definitionVersion]),selectedRows.value.map(row=>[rowLoadingScope(row),row.tenantId,row.optimisticLock])]),
-    summary:(detail?'详情':'当前页记录数 '+visibleDataSource.value.length+'，展示前 '+rows.length+' 条')+JSON.stringify(rows.map((r,i)=>({row:i+1,...agentSummary(orderedVisibleTableFields.value.filter(f=>!hasTableCellSlot(f.key)),r)}))),
+    summary:(detail?'详情':'当前页记录数 '+visibleDataSource.value.length+'，展示前 '+rows.length+' 条，'+paginationText)+JSON.stringify(rows.map((r,i)=>({row:i+1,...agentSummary(orderedVisibleTableFields.value.filter(f=>!hasTableCellSlot(f.key)),r)}))),
     actions};
 });
 const detachAgentPage = props.embedded
@@ -13303,7 +13307,7 @@ watch(
     >
       <template #title><div class="flex flex-wrap items-center justify-between gap-2">
         <span>{{ actionResultTitle }}</span>
-        <Checkbox v-if="actionResultEntries.length>10" v-model:checked="actionResultHideEmptyValues">不展示空值</Checkbox>
+        <Checkbox v-ui-local v-if="actionResultEntries.length>10" v-model:checked="actionResultHideEmptyValues">不展示空值</Checkbox>
       </div></template>
       <DetailDisplayPanel
         ref="drawerPanel"
@@ -13351,6 +13355,7 @@ watch(
             v-if="
               actionResultMode === 'showForm' && actionResultEntries.length > 10
             "
+            v-ui-local
             v-model:checked="actionResultHideEmptyValues"
           >
             不展示空值

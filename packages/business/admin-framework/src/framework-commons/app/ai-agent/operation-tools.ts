@@ -574,6 +574,13 @@ export function operationTools(ctx: Context) {
       const latest = await snapshot();
       fail('本地或只读操作未完成：'+ctx.redact(latest.feedback || '请复查当前页面'));
     }
+    if (!item.confirmation && !journal.pending() && item.kind === '按钮' &&
+        result.startsWith('操作未确认完成') && !receipts?.read().error) {
+      const latest = await snapshot();
+      const reason = latest.feedback || latest.errors?.join('、') || latest.messages?.join('、');
+      fail('只读操作未完成，未取得核验依据。旧编号已失效，请重新观察或换用其他授权能力。' +
+        (reason ? ctx.redact(reason).slice(0,400) : ''));
+    }
     if (/取消|未确认|未执行/.test(result)) {
       if (valid && !result.includes('取消')) ctx.stop(result);
       fail(result);
@@ -667,7 +674,8 @@ export function operationTools(ctx: Context) {
         ? JSON.stringify([resource, page.feedback, page.summary, page.sections])
         : undefined;
     goal?.note(safeLabel(lastAction), state);
-    return { effect, result: proof?.verified ? '已核实本次业务回读' : page.feedback ? '请读取 feedback 中的实际反馈，工作副本修改不代表保存' : result, page,
+    return { effect, result: field && !item.structured && !item.confirmation && effect==='field'
+      ? '字段已处理，请查看当前值或状态。仅因编号变化无需重复填写。' : proof?.verified ? '已核实本次业务回读' : page.feedback ? '请读取 feedback 中的实际反馈，工作副本修改不代表保存' : result, page,
       evidence: proof?.verified ? record?.summary().verified : undefined };
   }
   const step = z.object({
@@ -694,6 +702,7 @@ export function operationTools(ctx: Context) {
     }
     const match=current.find((a)=>a.id===id);
     if(match)return match;
+    // 只提示当前候选，不能把失效编号自动绑定到新控件。
     const alternatives=current.filter(a=>uniqueName(a.label)).slice(0,10).map(a=>'@'+a.label);
     return fail('引用失效，未执行。'+(alternatives.length?'本次可用唯一名称：'+alternatives.join('、'):'请重新观察，使用新编号或 @完整名称。'));
   }
@@ -749,9 +758,16 @@ export function operationTools(ctx: Context) {
     }
     return {completed, ...(result as object)};
   }
+  function inputHelp(toolName:'act'|'structured_input') {
+    const fields=current.filter(item=>item.structured && item.kind==='输入' && !item.confirmation && uniqueName(item.label));
+    const target=fields.length===1 ? '@'+fields[0]!.label : '@完整唯一标签';
+    return '未执行。外层必须是对象，包含 "id":'+JSON.stringify(target)+
+      (toolName==='act' ? ' 和 "value"。按钮传空字符串，字段传文字，结构化输入传原生对象数组。' : ' 和 "items" 对象数组，或有效的 "ref"。')+
+      '字段配置放在数组内，不要把它当作整个工具参数。复杂内容可拆开校验。';
+  }
   async function fillStructured(raw:unknown) {
         const data = raw as {id:string;items?:unknown[];ref?:string;overrides?:Array<{index:number;changes:Record<string,unknown>}>;then?:string[]};
-        if(typeof data?.id!=='string'||Object.keys(data).some(k=>!['id','items','ref','overrides','then'].includes(k)))fail('请按当前字段格式提供对象数组或有效引用');
+        if(typeof data?.id!=='string'||Object.keys(data).some(k=>!['id','items','ref','overrides','then'].includes(k)))fail(inputHelp('structured_input'));
         const item=locate(data.id), origin=binding(item.id);
         if(item.structured!==true||item.kind!=='输入'||item.confirmation)fail('当前控件不接受结构化输入');
         let items=data.items;
@@ -812,7 +828,7 @@ export function operationTools(ctx: Context) {
     // SDK 的非严格 Schema 类型只允许开放属性；闭合 Schema 仍由执行入口完整白名单校验。
     ...(goal ? [tool<any>({
       name: 'structured_input',
-      errorFunction:()=> '请检查当前控件 format，items 传对象数组，id 使用最新编号。',
+      errorFunction:()=>inputHelp('structured_input'),
       description: '填写当前结构化输入。传 items 对象数组；成功返回 configurationRef，可用 ref 复用并用 overrides 数组局部覆盖（每项 index 和 changes，顶层属性覆盖）。引用仅在同页、同对象、版本和权限有效。可选 then 传 @完整唯一名称，连续执行 composable 本地或只读按钮，例如试算、追加工作副本，遇错即停。不代表保存。',
       strict: false,
       parameters: {type:'object' as const,properties:{id:{type:'string'},items:{type:'array',items:{type:'object'}},ref:{type:'string'},overrides:{type:'array',items:{type:'object',properties:{index:{type:'integer'},changes:{type:'object'}}}},then:{type:'array',items:{type:'string'}}},required:['id'],additionalProperties:false as const},
@@ -860,13 +876,13 @@ export function operationTools(ctx: Context) {
     tool<any>({
       name: 'act',
       strict: false,
-      errorFunction:()=> '请用当前编号或 @完整标签。点击 value 传空串；普通输入传文字，结构化配置可传原生对象或数组。',
+      errorFunction:()=>inputHelp('act'),
       description:
-        '按当前可用 id 执行，reusable 引用可在同对象版本内复用。也可用 @完整文案 指定本次观察内唯一目标。点击传空串，填写或选择传完整可见文字。结构化控件的 value 可直接传对象或对象数组，也可传合法 JSON 字符串或有效 configurationRef；then 可选 @完整唯一名称，组合明确标记 composable 的本地/只读按钮。feedback 返回真实结果与错误。组合选择框优先直接传目标完整名称，已知名称时不必展开滚动，展开后仍用选择框编号；滚动传上或下，拖拽传目标 id。图片可传“识字”仅在本地识别，结果须再传“分享文字”并单独人工确认才交给模型；不支持时可继续 DOM。图片分享传“分享”。系统自动处理任务授权，遇到必要确认等待本人。',
+        '参数必须包含 id 和 value，优先用 @完整唯一标签 作为 id。编号只对最新观察有效，标有 reusable 才可在同对象版本内复用。点击传空串，填写或选择传完整可见文字。结构化控件的 value 可直接传对象或对象数组，也可传合法 JSON 字符串或有效 configurationRef；then 可选 @完整唯一名称，组合明确标记 composable 的本地/只读按钮。feedback 返回真实结果与错误。组合选择框优先直接传目标完整名称，已知名称时不必展开滚动，展开后仍用选择框编号；滚动传上或下，拖拽传目标 id。图片可传“识字”仅在本地识别，结果须再传“分享文字”并单独人工确认才交给模型；不支持时可继续 DOM。图片分享传“分享”。系统自动处理任务授权，遇到必要确认等待本人。',
       parameters: {type:'object' as const,properties:{id:{type:'string',minLength:1,maxLength:155},value:{anyOf:[{type:'string',maxLength:12000},{type:'object'},{type:'array',items:{type:'object'}}]},then:{type:'array',items:{type:'string'}}},required:['id','value'],additionalProperties:false as const},
       execute: raw=>guarded('操作页面',async()=>{
         const data=raw as {id:string;value:unknown;then?:string[]};
-        if(typeof data?.id!=='string'||!data.id||data.id.length>155||Object.keys(data).some(key=>!['id','value','then'].includes(key)))fail('请提供当前 id 和 value');
+        if(typeof data?.id!=='string'||!data.id||data.id.length>155||Object.keys(data).some(key=>!['id','value','then'].includes(key)))fail(inputHelp('act'));
         if(data.then!=null&&(!Array.isArray(data.then)||data.then.length>6||!data.then.every(v=>typeof v==='string'&&v.startsWith('@')&&v.length<=155)))fail('then 需要最多6个 @完整唯一名称');
         const item=locate(data.id);
         if(data.then?.length&&(!item.structured||item.kind!=='输入'||item.confirmation))fail('只有本地结构化输入可组合后续只读操作');

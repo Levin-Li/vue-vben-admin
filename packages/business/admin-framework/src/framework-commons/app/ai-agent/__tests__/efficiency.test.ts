@@ -155,3 +155,31 @@ it('控制器的实际回读决定核验结果，界面变化和工作副本单�
     expect(effects).toEqual(['working-copy','triggered','view','verified']);
   } finally { off(); }
 });
+
+it('普通只读失败能继续核对其它结果，不能当作成功或直接结束任务',async()=>{
+ const next=vi.fn();
+ const off=registerOperationSurface(()=>({title:'观察',path:'/form',revision:'a',actions:[
+  {key:'bad',label:'检查',readOnly:true,run:()=>false},
+  {key:'next',label:'读取',readOnly:true,run:next},
+ ]}));
+ try {
+  const requests=connection([['observe',{offset:0}]],[['act',{id:'@检查',value:''}]],[['observe',{offset:0}]],[['act',{id:'@读取',value:''}]],'已复查');
+  await turn();
+  expect(next).toHaveBeenCalledOnce();
+  expect(JSON.stringify(requests.at(-1).messages)).toContain('只读操作未完成');
+ }finally{off();}
+});
+it('无效参数提供明确的外层写法，不发送用户参数，不执行错误调用',async()=>{
+ const fill=vi.fn();
+ const off=registerOperationSurface(()=>({title:'编辑',path:'/form',revision:'a',actions:[
+  {key:'field',label:'设置项',kind:'输入',structured:true,readOnly:true,run:fill},
+ ]}));
+ try {
+  const requests=connection([['observe',{offset:0}]],[['act',{invalid:'hidden-arg'}]],[['act',{id:'@设置项',value:[{valid:true}]}]],'完成');
+  await turn();
+  expect(fill).toHaveBeenCalledOnce();
+  const replies=requests.at(-1).messages.filter((x:any)=>x.role==='tool').map((x:any)=>x.content).join(' ');
+  expect(replies).toContain('"id":"@设置项"');
+  expect(replies).not.toContain('hidden-arg');
+ }finally{off();}
+});
