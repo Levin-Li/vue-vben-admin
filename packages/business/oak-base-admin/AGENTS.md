@@ -73,3 +73,7 @@
 [网页模型上下文不足](docs/ai-agent-business.md#网页模型上下文不足)说明长任务续办与安全限制。
 
 - [助手字段可见性](docs/report-center.md#助手字段可见性)
+
+- [多维统计与排行](docs/report-center.md#多维统计与排行) · [报表管理用户指南](docs/modules/report-definition-user.md#多维统计与排行)
+
+- [快捷统计与编辑边界](docs/report-center-development.md#快捷统计与编辑边界)

@@ -1,3 +1,4 @@
+import { localEditorCycle } from '@levin/admin-framework/framework-commons/shared/ui-semantics';
 import { validHeight } from './report-size';
 import { interactionError } from './report-interactions';
 import type { Ref } from 'vue';
@@ -21,6 +22,8 @@ export function useReportEditorSession(
   externalEnabled: Readonly<Ref<boolean>>, externalPickerDataset: Ref<string>,
   loadExternalMetadata: (id: string, refresh?: boolean) => Promise<void>,
 ) {
+  const chartCycle = localEditorCycle(() => design.value);
+  const datasetCycle = localEditorCycle(() => design.value);
   const editingDataset = ref('');
   const editingChart = ref('');
   const editingFilter = ref(false);
@@ -57,6 +60,7 @@ export function useReportEditorSession(
   function newDataset(fromChart = false) {
     if (props.disabled || (!props.catalog.sources.length && !externalEnabled.value)) return;
     if (design.value.datasets.length >= 32) { message.warning('最多可使用 32 个数据集'); return; }
+    datasetCycle.open();
     datasetSnapshot.value = copyDesign(); nestedDataset.value = fromChart;
     const item = addDataset(design.value, props.catalog.sources[0]?.id || '');
     syncScopeConditions(item, props.catalog);
@@ -95,6 +99,7 @@ export function useReportEditorSession(
     }
     // 数据集页面以 v-model 持有草稿；完成时显式提交最新快照。
     if (save && props.datasetOnly) design.value = copyDesign();
+    datasetCycle.close(save);
     externalPickerDataset.value = '';
     editingDataset.value = ''; datasetSnapshot.value = undefined; nestedDataset.value = false;
   }
@@ -108,6 +113,7 @@ export function useReportEditorSession(
   function beginAddChart(parentId?: string) {
     if (props.disabled) return;
     if (design.value.layout !== 'GRID') { message.warning('请先将旧自由画布转换为按行布局'); return; }
+    chartCycle.open();
     quickChart.value = !design.value.datasets.length && props.catalog.sources.some(source => !!source.fields.length);
     choice.value = emptyQuickChart();
     chartSnapshot.value = copyDesign(); chartParent.value = parentId; chartIsNew.value = true;
@@ -221,6 +227,7 @@ export function useReportEditorSession(
       }
       design.value.components.push(chart);
     }
+    chartCycle.close(save);
     quickChart.value = false;
     editingChart.value = ''; chartSnapshot.value = undefined; chartIsNew.value = false; chartParent.value = undefined;
   }
@@ -275,6 +282,7 @@ export function useReportEditorSession(
   }
 
   return {
+    chartCycle, datasetCycle,
     editingDataset,
     editingChart,
     editingFilter,

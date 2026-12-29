@@ -75,7 +75,16 @@ function editable(data: ReportDataset, catalog: ReportSourceCatalog) {
       data.fields.every(
         (f) =>
           Object.keys(f).every((k) =>
-            ['name', 'source', 'fieldId', 'aggregation'].includes(k),
+            [
+              'name',
+              'source',
+              'fieldId',
+              'aggregation',
+              'sort',
+              'sortPriority',
+              'nulls',
+              'grain',
+            ].includes(k),
           ) &&
           catalog.sources
             .find((s) => s.id === f.source)
@@ -84,6 +93,23 @@ function editable(data: ReportDataset, catalog: ReportSourceCatalog) {
     '含受限字段或高级查询设置，请使用原编辑器',
   );
 }
+const queryKeys = [
+  'group',
+  'grain',
+  'metric',
+  'metrics',
+  'sort',
+  'limit',
+  'having',
+  'pivotRows',
+  'plotMode',
+  'where',
+  'dateRange',
+  'addWhere',
+  'replaceFilter',
+  'removeFilter',
+];
+
 function patchQuery(
   data: ReportDataset,
   chart: ReportComponent,
@@ -91,59 +117,261 @@ function patchQuery(
   catalog: ReportSourceCatalog,
 ) {
   editable(data, catalog);
-  const [dim, value] = data.fields;
+  const fields = data.fields;
+  const selected = fields.slice(0, chart.selectedFields?.length ?? 0);
+  const dims = selected.filter((f) => f.aggregation === 'NONE');
+  const measures = selected.slice(dims.length);
+  const keys = (items: typeof fields) => items.map((f) => f.fieldId);
+  const selection = chart.chartSelection;
   ensure(
-    dim &&
-      value &&
-      dim.aggregation === 'NONE' &&
-      value.aggregation !== 'NONE' &&
-      dim.fieldId === 'field1' &&
-      value.fieldId === 'field2' &&
-      chart.selectedFields?.join(',') === 'field1,field2' &&
+    dims.length &&
+      measures.length &&
+      measures.every((f) => f.aggregation !== 'NONE') &&
+      fields.every((f, i) => f.fieldId === 'field' + (i + 1)) &&
+      JSON.stringify(chart.selectedFields) === JSON.stringify(keys(selected)) &&
       !chart.combine &&
-      !chart.pivot &&
       !chart.sheet &&
-      !chart.chartSelection,
-    '仅支持快捷创建的单分组单指标查询，复杂图表请使用原编辑器',
+      (!chart.pivot ||
+        (!chart.pivot.interactive &&
+          !chart.pivot.rowTotal &&
+          !chart.pivot.columnTotal &&
+          !chart.pivot.rowSubtotals &&
+          !chart.pivot.columnSubtotals)) &&
+      (!selection ||
+        ([selection.defaultDimensions, selection.dimensionCandidates].every(
+          (ids) => JSON.stringify(ids) === JSON.stringify(keys(dims)),
+        ) &&
+          [selection.defaultMetrics, selection.metricCandidates].every(
+            (ids) => JSON.stringify(ids) === JSON.stringify(keys(measures)),
+          ))),
+    '仅支持快捷创建的查询，复杂图表请使用原编辑器',
   );
-  // 复用原字段、关联、枚举和时间编译逻辑。未指定的条件及其它字段不重建。
-  const draft = buildCharts(
+  const name = (f: (typeof fields)[number]) => f.source + '.' + f.name;
+  const operation = [
+    'where',
+    'addWhere',
+    'replaceFilter',
+    'removeFilter',
+  ].filter((k) => k in changes);
+  ensure(
+    operation.length <= 1 &&
+      !(operation.length && operation[0] !== 'where' && 'dateRange' in changes),
+    '条件修改方式冲突，请分项提交',
+  );
+  const [from, to] = data.filters;
+  // 只识别快捷入口保存在顶层开头的整日区间，不按字段名称猜测业务意义。
+  const range = !!(
+    from &&
+    to &&
+    data.filterMatch !== 'ANY' &&
+    !from.groupPath &&
+    !to.groupPath &&
+    from.name === to.name &&
+    from.source === to.source &&
+    catalog.sources
+      .find((s) => s.id === from.source)
+      ?.fields.some(
+        (f) => f.id === from.name && ['DATE', 'DATETIME'].includes(f.type),
+      ) &&
+    from.operator === 'GE' &&
+    ['LE', 'LT'].includes(to.operator) &&
+    /^\d{4}-\d{2}-\d{2}(T00:00:00)?$/.test(from.literal ?? '') &&
+    /^\d{4}-\d{2}-\d{2}(T00:00:00)?$/.test(to.literal ?? '')
+  );
+  const oldRange = range ? data.filters.slice(0, 2) : [];
+  const rest = data.filters.slice(oldRange.length);
+  let condition = changes.where;
+  let index = -1;
+  if ('replaceFilter' in changes || 'removeFilter' in changes) {
+    const patch = changes.replaceFilter;
+    if ('replaceFilter' in changes) {
+      object(patch);
+      ensure(
+        Object.keys(patch).every((k) => ['index', 'condition'].includes(k)) &&
+          'condition' in patch,
+        'replaceFilter 需要 index 和 condition',
+      );
+      condition = patch.condition;
+    }
+    const at = patch ? (patch as Entry).index : changes.removeFilter;
+    ensure(
+      typeof at === 'number' &&
+        Number.isSafeInteger(at) &&
+        at >= 0 &&
+        at < data.filters.length,
+      '记录条件下标不存在',
+    );
+    index = at;
+  }
+  ensure(
+    !('metric' in changes && 'metrics' in changes),
+    'metric 和 metrics 不能同时提供',
+  );
+  const group =
+    'group' in changes
+      ? changes.group
+      : dims.map((f) => ({
+          field: name(f),
+          grain: 'grain' in changes ? undefined : f.grain,
+        }));
+  ensure(
+    !(
+      'grain' in changes &&
+      changes.grain !== null &&
+      'group' in changes &&
+      typeof changes.group === 'object' &&
+      changes.group !== null &&
+      'grain' in changes.group
+    ),
+    '请只在一个位置指定 grain',
+  );
+  const priorHaving = data.having?.[0];
+  const havingField = fields.find((f) => f.fieldId === priorHaving?.fieldId);
+  ensure(
+    !priorHaving ||
+      (data.having?.length === 1 &&
+        !priorHaving.groupPath &&
+        havingField &&
+        priorHaving.literal !== undefined),
+    '复杂汇总筛选请使用原编辑器',
+  );
+  const having =
+    'having' in changes
+      ? changes.having
+      : priorHaving && havingField
+        ? [
+            havingField.aggregation,
+            name(havingField),
+            priorHaving.operator,
+            priorHaving.literal,
+          ]
+        : undefined;
+  const priorSort = selected
+    .filter((f) => f.sort)
+    .sort((a, b) => (a.sortPriority ?? 65) - (b.sortPriority ?? 65));
+  const preserveOrder = !('sort' in changes) && priorSort.length > 0;
+  const limit = ('limit' in changes ? changes.limit : data.limit) ?? undefined;
+  if (limit !== undefined)
+    ensure(
+      typeof limit === 'number' &&
+        Number.isInteger(limit) &&
+        limit >= 1 &&
+        limit <= 100,
+      'limit 须为 1 至 100 的整数',
+    );
+  const result = buildCharts(
     newReportDesign('校验'),
     catalog,
     JSON.stringify({
       title: chart.title,
+      type: chart.type,
       source: data.root,
       join: data.relations,
-      group:
-        changes.group === undefined
-          ? dim.source + '.' + dim.name
-          : changes.group,
-      metric:
-        changes.metric === undefined
-          ? [value.aggregation, value.source + '.' + value.name]
-          : changes.metric,
-      where: changes.where === null ? undefined : changes.where,
-      dateRange: changes.dateRange,
-      having: changes.having === null ? undefined : changes.having,
+      group,
+      grain: changes.grain ?? undefined,
+      pivotRows:
+        ('pivotRows' in changes
+          ? changes.pivotRows
+          : chart.pivot?.rowIds.length) ?? undefined,
+      plotMode:
+        ('plotMode' in changes ? changes.plotMode : chart.plotMode) ??
+        undefined,
+      ...('metric' in changes
+        ? { metric: changes.metric }
+        : {
+            metrics:
+              'metrics' in changes
+                ? changes.metrics
+                : measures.map((f) => [f.aggregation, name(f)]),
+          }),
+      where:
+        'addWhere' in changes
+          ? changes.addWhere
+          : condition === null
+            ? undefined
+            : condition,
+      dateRange: changes.dateRange ?? undefined,
+      having: having ?? undefined,
+      sort: changes.sort ?? undefined,
+      limit: preserveOrder ? undefined : limit,
     }),
-  ).datasets[0]!;
-  if (
-    changes.metric !== undefined &&
-    changes.having === undefined &&
-    data.having?.some((h) => h.fieldId === value.fieldId)
-  )
-    throw Error('当前汇总筛选使用此指标，请同时明确 having 或用 null 清除');
-  data.fields[0] = draft.fields[0]!;
-  data.fields[1] = draft.fields[1]!;
-  if ('where' in changes || 'dateRange' in changes) {
-    data.filters = draft.filters;
-    data.filterMatch = draft.filterMatch;
+  );
+  const draft = result.datasets[0]!;
+  const output = result.components[0]!;
+  // 用原字段语义重绑排序，禁止因插入维度将排序悄悄移到别的指标。
+  if (preserveOrder) {
+    ensure(!output.pivot, '交叉表请明确清除原排序');
+    draft.limit = limit;
+    for (const f of priorSort) {
+      const next = draft.fields.find(
+        (n) =>
+          output.selectedFields?.includes(n.fieldId!) &&
+          n.source === f.source &&
+          n.name === f.name &&
+          n.aggregation === f.aggregation &&
+          n.grain === f.grain,
+      );
+      ensure(next, '原排序字段已变化，请明确 sort 或用 null 清除');
+      next.sort = f.sort;
+      next.sortPriority = f.sortPriority;
+      next.nulls = f.nulls;
+    }
   }
-  if ('having' in changes) {
-    data.fields = draft.fields;
-    data.having = draft.having;
-    delete data.havingMatch;
+  const append = (filters: ReportDataset['filters'], match?: string) => {
+    if (!filters.length) return;
+    const prefix = match === 'ANY' ? 'O' : 'A';
+    const used = new Set(data.filters.map((f) => f.groupPath?.split('/')[0]));
+    let n = 1;
+    while (used.has(prefix + n)) n++;
+    for (const f of filters) {
+      if (match === 'ANY' || f.groupPath) {
+        f.groupPath = prefix + n + (f.groupPath ? '/' + f.groupPath : '');
+        ensure(
+          f.groupPath.length <= 32 && f.groupPath.split('/').length <= 6,
+          '条件嵌套过深',
+        );
+      }
+      data.filters.push(f);
+    }
+  };
+  if (index >= 0) {
+    if ('removeFilter' in changes) data.filters.splice(index, 1);
+    else {
+      ensure(draft.filters.length === 1, 'replaceFilter 需要单个条件');
+      data.filters[index] = {
+        ...draft.filters[0]!,
+        groupPath: data.filters[index]!.groupPath,
+      };
+    }
+  } else if (
+    'addWhere' in changes ||
+    ('dateRange' in changes && !('where' in changes))
+  ) {
+    const prior = 'addWhere' in changes ? data.filters : rest;
+    data.filters = [];
+    if (data.filterMatch === 'ANY') append(prior, 'ANY');
+    else data.filters = prior;
+    data.filterMatch = 'ALL';
+    if ('addWhere' in changes) append(draft.filters, draft.filterMatch);
+    else data.filters.unshift(...draft.filters);
+  } else if ('where' in changes) {
+    if (range && !('dateRange' in changes)) {
+      data.filters = oldRange;
+      data.filterMatch = 'ALL';
+      append(draft.filters, draft.filterMatch);
+    } else {
+      data.filters = draft.filters;
+      data.filterMatch = draft.filterMatch;
+    }
   }
+  data.fields = draft.fields;
+  data.limit = draft.limit;
+  data.having = draft.having;
+  if ('having' in changes) delete data.havingMatch;
+  chart.selectedFields = output.selectedFields;
+  chart.chartSelection = output.chartSelection;
+  chart.plotMode = output.plotMode;
+  chart.pivot = output.pivot;
 }
 function edit(
   design: ReportPageDesign,
@@ -163,11 +391,7 @@ function edit(
       [
         'title',
         'type',
-        'group',
-        'metric',
-        'where',
-        'dateRange',
-        'having',
+        ...queryKeys,
         'columns',
         'position',
         'showTable',
@@ -269,6 +493,37 @@ function edit(
       t === 'BAR' || t === 'LINE' || t === 'PIE' || t === 'TABLE',
       '图表类型可用 BAR、LINE、PIE、TABLE',
     );
+    if (!queryKeys.some((k) => k in changes) && chart.type !== t) {
+      const data = unique(design.datasets, chart.dataset);
+      const columns = chart.selectedFields ?? [];
+      const dims = columns.filter((id) =>
+        data.fields.some((f) => f.fieldId === id && f.aggregation === 'NONE'),
+      );
+      const metrics = columns.filter((id) => !dims.includes(id));
+      ensure(
+        t !== 'PIE' || (dims.length === 1 && metrics.length === 1),
+        '饼图只支持一个维度和一个指标',
+      );
+      if (t === 'TABLE') {
+        ensure(
+          !chart.chartSelection ||
+            (JSON.stringify(chart.chartSelection.dimensionCandidates) ===
+              JSON.stringify(dims) &&
+              JSON.stringify(chart.chartSelection.metricCandidates) ===
+                JSON.stringify(metrics)),
+          '请用原编辑器保留可切换字段',
+        );
+        delete chart.chartSelection;
+      } else if (dims.length > 1 && !chart.chartSelection) {
+        chart.chartSelection = {
+          multiDimension: true,
+          dimensionCandidates: dims,
+          metricCandidates: metrics,
+          defaultDimensions: [...dims],
+          defaultMetrics: [...metrics],
+        };
+      }
+    }
     chart.type = t;
   }
   if ('showTable' in changes) {
@@ -310,11 +565,7 @@ function edit(
       '超出网格边界',
     );
   }
-  if (
-    ['group', 'metric', 'where', 'dateRange', 'having'].some(
-      (k) => k in changes,
-    )
-  ) {
+  if (queryKeys.some((k) => k in changes)) {
     let data = unique(design.datasets, chart.dataset);
     if (design.components.some((c) => c !== chart && c.dataset === data.id)) {
       editable(data, catalog);
@@ -343,12 +594,16 @@ export function editCharts(
     }
   }
   let design: ReportPageDesign = JSON.parse(JSON.stringify(original));
+  const failures: string[] = [];
   for (const [i, item] of items.entries()) {
     try {
-      if ('operation' in item) edit(design, catalog, item);
-      else design = buildCharts(design, catalog, JSON.stringify(item));
+      if ('operation' in item) {
+        const next = JSON.parse(JSON.stringify(design));
+        edit(next, catalog, item);
+        design = next;
+      } else design = buildCharts(design, catalog, JSON.stringify(item));
     } catch (e) {
-      throw Error(
+      failures.push(
         '第' +
           (i + 1) +
           '项：' +
@@ -356,6 +611,13 @@ export function editCharts(
       );
     }
   }
+  if (failures.length)
+    throw Error(
+      failures.join('；') +
+        '。其余 ' +
+        (items.length - failures.length) +
+        ' 项通过单项检查，整批未应用',
+    );
   const issues = validateReportDesign(design, catalog);
   ensure(!issues.length, '整批未应用：' + issues.slice(0, 3).join('；'));
   return design;

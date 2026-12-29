@@ -163,7 +163,7 @@ function apply(confirmed = false) {
     const next = editCharts(props.design, props.catalog, json.value);
     emit('replace', next);
     json.value = '';
-    status.value = '已更新本地工作副本，请核实后使用原“保存设计”。';
+    status.value = '已更新本地工作副本，未写入服务端。';
   } catch (e) {
     status.value = e instanceof Error ? e.message : '请检查输入格式';
     return false;
@@ -217,6 +217,7 @@ const summary = computed(() => {
     '版本 ' +
     props.draft.definitionVersion +
     (props.dirty ? ' 有未保存修改' : ' 已保存') +
+    (props.draft.draft ? '，已存图表 ' + props.draft.draft.components.filter(c=>!c.queryOnly&&c.type!=='DECORATION').length : '') +
     '，图表 ' +
     charts.length +
     '，数据集 ' +
@@ -250,7 +251,8 @@ function configuration() {
         d.id,
         d.root,
         d.relations,
-        d.fields.map((f) => [f.source + '.' + f.name, f.aggregation]),
+        d.fields.map((f) => [f.source + '.' + f.name, f.aggregation,
+          f.grain, f.sort, f.sortPriority, f.nulls]),
         d.filterMatch ?? 'ALL',
         d.filters.map((f) => [
           f.groupPath,
@@ -278,6 +280,7 @@ function configuration() {
               ? f.literal
               : '受限或其他值'),
         ]),
+        { limit:d.limit, selected:c.selectedFields, pivotRows:c.pivot?.rowIds.length, plotMode:c.plotMode },
         d.having?.map((h) => [
           h.fieldId,
           h.operator,
@@ -436,12 +439,23 @@ async function preview(
           r.snapshotId !== String(version.expectedDefinitionVersion) ||
           JSON.stringify(c.outputFieldIds) !==
             JSON.stringify(r.outputFieldIds) ||
-          r.pivot
+          !!r.pivot !== !!chart.pivot
         )
           throw Error('输出版本或列变化');
-        const line = previewSummary({ ...r, stats }, c.columns);
+        // 交叉表只取后端已经计算的完整维度层，不在页面归并或补零。
+        const levels = r.pivot?.levels.filter(level =>
+          level.axes.length===r.pivot!.rowCount+r.pivot!.columnCount &&
+          level.axes.every((axis,i)=>axis===i));
+        if (r.pivot && (levels?.length!==1 || r.pivot.rowCount!==chart.pivot?.rowIds.length ||
+            r.pivot.columnCount!==chart.pivot?.columnIds.length)) throw Error('交叉表维度不完整');
+        const rows = levels?.[0]?.values ?? r.rows;
+        const line = previewSummary({ ...r, rows, stats }, c.columns);
         if (!line.startsWith('完整查询结果')) complete = false;
-        out.push(c.title + ' ' + line);
+        const ranking = dataset.fields.filter(f=>f.sort)
+          .sort((a,b)=>(a.sortPriority??65)-(b.sortPriority??65))
+          .map(f=>[f.fieldId,f.sort,f.nulls].filter(Boolean).join(' '));
+        const order = ranking.length?' 排序 '+ranking.join('、')+(dataset.limit?' 前 '+dataset.limit+' 项':''):'';
+        out.push(c.title + order + ' ' + line);
       } catch {
         check();
         complete = false;
@@ -477,7 +491,7 @@ async function preview(
 const hint =
   '名称或标识检索，空格加字段词、type:类型、use:SUM、relations 或 enum:字段，#2 续读。指定图表后检查和试算只看该图，留空查看全部。应用只改变工作副本，保存沿用原入口。';
 const editFormat =
-  '编辑项 {operation:update|duplicate|reference|delete|deleteDataset,source:图表标识或数据集标识,changes:{title,type,group,metric,where,dateRange,having,columns,position,showTable}}。reference 引用已有数据集。where 和 dateRange 一起替换全部记录条件，having 单独替换。删除须确认。';
+  '编辑项 {operation:update|duplicate|reference|delete|deleteDataset,source:图表标识或数据集标识,changes:{title,type,group,grain,metric,metrics,sort,limit,where,dateRange,having,columns,position,showTable}}。reference 引用已有数据集。where 替换开头整日范围以外的条件，dateRange 替换开头整日范围；addWhere 追加且条件，replaceFilter:{index,condition} 修改单项，removeFilter 传从零起的下标。sort、limit、having 用 null 清除。删除须确认。';
 usePageOperations(() => {
   if (
     [

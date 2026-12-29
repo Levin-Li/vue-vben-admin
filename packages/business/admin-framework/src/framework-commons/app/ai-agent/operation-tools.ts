@@ -1,3 +1,4 @@
+import { captureEditorOpen } from '../../shared/ui-semantics';
 import {structuredDrafts} from './structured-draft';
 import {protocolTool} from './tool-protocol';
 import { applyOverrides, decodeItems, OperationFailure, operationFailure, validSteps, type FailureStage } from './structured-contract';
@@ -171,10 +172,12 @@ export function operationTools(ctx: Context) {
   const journal = taskJournal();
   let decision: ReturnType<typeof watchDecision> | undefined;
   let signature = '';
-  const start = (write: boolean) => {
+  let editorOpen: ReturnType<typeof captureEditorOpen>;
+  const start = (write: boolean, element?: HTMLElement) => {
     if (!valid || ctx.signal()?.aborted || !authorized())
       throw new OperationFailure('页面授权失效','permission');
-    if (write) journal.begin(signature);
+    editorOpen = write ? captureEditorOpen(element) : undefined;
+    if (write) journal.begin(signature, element);
     dispatched = true;
     decision = watchDecision();
   };
@@ -204,7 +207,7 @@ export function operationTools(ctx: Context) {
       valid = await ctx.checkpoint();
       return valid;
     },
-    (a) => start(!a.readOnly || !!a.confirm),
+    (a) => start(!a.readOnly || !!a.confirm, a.element),
   );
   let fallback:
     | ReturnType<typeof import('./interface-fallback').interfaceSession>
@@ -647,7 +650,7 @@ export function operationTools(ctx: Context) {
     record?.before(item.label, item.target);
     if (item.confirmation) {
       try {
-        journal.check(signature);
+        journal.check(signature, origin?.element);
       } catch (error) {
         if (blockedWrites.has(signature)) ctx.stop('相同写入已被阻止，请复核后再操作。');
         blockedWrites.add(signature);
@@ -774,7 +777,9 @@ export function operationTools(ctx: Context) {
         fail('未读回对应业务版本，暂停写入以防重复');
 
       // 未知按钮即使打开弹窗也不能凭文案解除防重。纯本地操作由公共组件声明。
-      journal.finish(toggled ? signature : undefined);
+      const restored = !stage && !facts.nonReadEvent && !facts.error && !page.errors?.length && dialogTitle
+        ? editorOpen?.() : undefined;
+      journal.finish(toggled ? signature : undefined, restored && { signature, restored });
       page.pending = false;
     }
     if (['输入', '选择'].includes(item.kind) && previous !== before) {

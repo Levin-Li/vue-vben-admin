@@ -1,4 +1,9 @@
-import { isSensitiveField, protectedFieldMetadata, protectedReportValue } from '@levin/admin-framework/framework-commons/shared/agent-field-policy';
+import {
+  isSensitiveField,
+  protectedFieldMetadata,
+  protectedReportValue,
+} from '@levin/admin-framework/framework-commons/shared/agent-field-policy';
+import { projectionError } from './report-projection';
 import { validReportLiteral } from './report-literal';
 import type {
   ReportSourceCatalog,
@@ -23,14 +28,23 @@ function check(value: unknown, message: string): asserts value {
 const allowed = (s: ReportSource) =>
   s.id !== 'tenants' && !tenantReportSource(s);
 export function publicField(field: { id: string; title: string }) {
-  return !protectedFieldMetadata(field) && !isSensitiveField(field.id, field.title);
+  return (
+    !protectedFieldMetadata(field) && !isSensitiveField(field.id, field.title)
+  );
 }
-function publicRelation(catalog: ReportSourceCatalog, relation: ReportSourceCatalog['relations'][number]) {
-  return [[relation.leftSource, relation.leftField], [relation.rightSource, relation.rightField]]
-    .every(([source, id]) => {
-      const field = catalog.sources.find(s => s.id === source)?.fields.find(f => f.id === id);
-      return field ? publicField(field) : !isSensitiveField(id);
-    });
+function publicRelation(
+  catalog: ReportSourceCatalog,
+  relation: ReportSourceCatalog['relations'][number],
+) {
+  return [
+    [relation.leftSource, relation.leftField],
+    [relation.rightSource, relation.rightField],
+  ].every(([source, id]) => {
+    const field = catalog.sources
+      .find((s) => s.id === source)
+      ?.fields.find((f) => f.id === id);
+    return field ? publicField(field) : !isSensitiveField(id);
+  });
 }
 function find<T extends { id: string; title: string }>(
   items: T[],
@@ -64,6 +78,9 @@ function portion(items: string[], page: number, size: number) {
       : '')
   );
 }
+const grains = ['DAY', 'WEEK', 'MONTH', 'QUARTER', 'YEAR'] as const;
+const temporal = (type: string) => type === 'DATE' || type === 'DATETIME';
+
 export function describeSources(catalog: ReportSourceCatalog, query: string) {
   const terms = query
     .trim()
@@ -173,6 +190,10 @@ export function describeSources(catalog: ReportSourceCatalog, query: string) {
       f.title +
       ':' +
       f.type +
+      (temporal(f.type) ? ' grain:' + grains.join('/') : '') +
+      (words.length || type || use
+        ? ' 聚合:' + aggregates(f.type).join('/') + ' 可分组、排序'
+        : '') +
       (f.choices?.length
         ? '[' +
           f.choices
@@ -197,7 +218,7 @@ export function describeSources(catalog: ReportSourceCatalog, query: string) {
 }
 
 export const format =
-  '快捷制图 JSON，可一次输入一张或数组多张。完整自然日用 dateRange:[时间字段,首日,末日]，两端均含；不要同时在 where 重复时间。{ "title":"标题","source":"来源标识","join":["关系标识"],"group":"分组字段","metric":["SUM","金额字段"],"dateRange":["时间字段","YYYY-MM-DD","YYYY-MM-DD"],"where":["AND",["字段","EQ","值"],["OR",["字段","GE","10"],["字段","LT","5"]]],"having":["COUNT","主键字段","GE","2"] }。join、dateRange、where、having 均可省略。关联字段写 来源标识.字段。where 可多层嵌套 AND/OR，比较 EQ NE GE GT LE LT。时间用 YYYY-MM-DD 或 ISO 本地时间。metric 可 COUNT UNIQUE SUM AVG MIN MAX。type 可 BAR LINE PIE TABLE，默认 BAR。';
+  '快捷制图 JSON，单张或数组，每项 title、source、group、metric 或 metrics。group 为字段或字段数组，可用 {field,grain:"DAY"}，单维也可顶层 grain。metric:[统计,字段] 或 metrics:[[统计,字段],…]。sort:[{field:"metric1",direction:"DESC"}] 按数组顺序，direction 为 ASC 或 DESC，可选 nulls:FIRST/LAST，分组用字段名或 group1，指标用 metric1 起，唯一指标可用 metric。limit 需排序。TABLE 多维表可用 pivotRows 指定前几个维度为行，其余为列；BAR 可设 plotMode:"STACK"。完整自然日用 dateRange:[时间字段,首日,末日]，两端均含；不要同时在 where 重复时间。{ "title":"标题","source":"来源标识","join":["关系标识"],"group":"分组字段","metric":["SUM","金额字段"],"dateRange":["时间字段","YYYY-MM-DD","YYYY-MM-DD"],"where":["AND",["字段","EQ","值"],["OR",["字段","GE","10"],["字段","LT","5"]]],"having":["COUNT","主键字段","GE","2"] }。join、dateRange、where、having 均可省略。关联字段写 来源标识.字段。where 可多层嵌套 AND/OR，比较 EQ NE GE GT LE LT。时间用 YYYY-MM-DD 或 ISO 本地时间。metric 可 COUNT UNIQUE SUM AVG MIN MAX。type 可 BAR LINE PIE TABLE，默认 BAR。';
 type Spec = Record<string, unknown>;
 function tuple(v: unknown, n: number): unknown[] {
   check(Array.isArray(v) && v.length === n, '条件或指标数组长度错误');
@@ -244,6 +265,12 @@ export function buildCharts(
           'join',
           'group',
           'metric',
+          'metrics',
+          'grain',
+          'sort',
+          'limit',
+          'pivotRows',
+          'plotMode',
           'dateRange',
           'where',
           'having',
@@ -284,7 +311,9 @@ export function buildCharts(
         (r) => r.id === id && scope.some((s) => s.id === r.leftSource),
       );
       check(
-        rel && publicRelation(catalog, rel) && !scope.some((s) => s.id === rel.rightSource),
+        rel &&
+          publicRelation(catalog, rel) &&
+          !scope.some((s) => s.id === rel.rightSource),
         '关联无效或顺序错误。可从当前来源用 relations 检索可用关系',
       );
       scope.push(find(sources, rel.rightSource));
@@ -332,14 +361,145 @@ export function buildCharts(
       });
       return fieldId;
     }
-    const dimension = field(group);
-    dataset.fields.push({
-      ...dimension.ref,
-      fieldId: 'field1',
-      aggregation: 'NONE',
+    const groups = Array.isArray(group) ? group : [group];
+    check(groups.length > 0, 'group 需要至少一个分组字段');
+    check(
+      spec.grain === undefined || groups.length === 1,
+      'group 多维时须在时间字段上指定 grain',
+    );
+    const dimensions = groups.map((value, index) => {
+      try {
+        const entry: Spec =
+          typeof value === 'string' ? { field: value } : value;
+        check(
+          entry &&
+            typeof entry === 'object' &&
+            !Array.isArray(entry) &&
+            Object.keys(entry).every((k) => k === 'field' || k === 'grain'),
+          '需要字段或 {field,grain}',
+        );
+        const { ref, meta } = field(entry.field);
+        check(
+          entry.grain === undefined || spec.grain === undefined,
+          'grain 不能重复设置',
+        );
+        const grain = entry.grain === undefined ? spec.grain : entry.grain;
+        check(
+          grain === undefined ||
+            (temporal(meta.type) && grains.some((g) => g === grain)),
+          'grain 仅支持日期时间字段：' + grains.join('/'),
+        );
+        check(
+          !dataset.fields.some(
+            (f) =>
+              f.name === ref.name &&
+              f.source === ref.source &&
+              f.grain === grain,
+          ),
+          '重复分组',
+        );
+        const fieldId = 'field' + (index + 1);
+        dataset.fields.push({
+          ...ref,
+          fieldId,
+          aggregation: 'NONE',
+          ...(grain ? { grain: grain as ReportDatasetField['grain'] } : {}),
+        });
+        return fieldId;
+      } catch (error) {
+        throw Error(
+          'group[' +
+            index +
+            ']：' +
+            (error instanceof Error ? error.message : '字段无效'),
+        );
+      }
     });
-    const [op, key] = tuple(metric, 2);
-    const metricId = measure(op, key);
+    check(
+      (metric === undefined) !== (spec.metrics === undefined),
+      'metric 与 metrics 必须且只能指定一个',
+    );
+    const list = metric === undefined ? spec.metrics : [metric];
+    check(Array.isArray(list) && list.length, 'metrics 需要非空指标数组');
+    const metrics = list.map((m, i) => {
+      try {
+        const [op, key] = tuple(m, 2);
+        return measure(op, key);
+      } catch (error) {
+        throw Error(
+          'metrics[' +
+            i +
+            ']：' +
+            (error instanceof Error ? error.message : '无效指标'),
+        );
+      }
+    });
+    check(new Set(metrics).size === metrics.length, 'metrics 存在重复指标');
+    check(
+      type !== 'PIE' || (metrics.length === 1 && dimensions.length === 1),
+      '饼图只支持一个维度和一个指标，可用 TABLE',
+    );
+    if (spec.sort !== undefined) {
+      check(
+        Array.isArray(spec.sort) && spec.sort.length,
+        'sort 需要非空排序数组',
+      );
+      spec.sort.forEach((rule, i) => {
+        const at = 'sort[' + i + ']';
+        check(
+          rule &&
+            typeof rule === 'object' &&
+            !Array.isArray(rule) &&
+            Object.keys(rule).every((k) =>
+              ['field', 'direction', 'nulls'].includes(k),
+            ) &&
+            typeof rule.field === 'string' &&
+            ['ASC', 'DESC'].includes(rule.direction) &&
+            (rule.nulls === undefined ||
+              ['FIRST', 'LAST'].includes(rule.nulls)),
+          at + ' 需要 field、direction: ASC/DESC，可选 nulls: FIRST/LAST',
+        );
+        const key = rule.field;
+        const matches = dataset.fields.filter((f, j) => {
+          const alias =
+            j < dimensions.length
+              ? 'group' + (j + 1)
+              : 'metric' + (j - dimensions.length + 1);
+          return (
+            key === alias ||
+            key === f.fieldId ||
+            key === f.name ||
+            key === f.source + '.' + f.name ||
+            (key === 'metric' &&
+              metrics.length === 1 &&
+              f.fieldId === metrics[0])
+          );
+        });
+        check(
+          key !== 'metric' || metrics.length === 1,
+          at + ' 多指标请指定 metric1、metric2 等',
+        );
+        const selected = matches[0];
+        check(
+          matches.length === 1 && selected && !selected.sort,
+          at + ' 字段不存在、重复或有歧义，请按 group1、metric1 等定位',
+        );
+        selected.sort = rule.direction;
+        selected.sortPriority = i + 1;
+        if (rule.nulls) selected.nulls = rule.nulls;
+      });
+    }
+    if (spec.limit !== undefined) {
+      check(
+        typeof spec.limit === 'number' &&
+          Number.isSafeInteger(spec.limit) &&
+          spec.limit >= 1 &&
+          spec.limit <= 100,
+        'limit 须为 1 至 100 的整数',
+      );
+      check(spec.sort !== undefined, 'limit 需要先设置排序 sort');
+      dataset.limit = spec.limit;
+    }
     let serial = 0;
     function addFilter(item: unknown, path: string[] = [], top = false) {
       check(
@@ -420,7 +580,54 @@ export function buildCharts(
     const chart = addComponent(design, dataset.id);
     chart.title = title;
     chart.type = type;
-    chart.selectedFields = ['field1', metricId];
+    chart.selectedFields = [...dimensions, ...metrics];
+    if (type !== 'TABLE' && dimensions.length > 1) {
+      chart.chartSelection = {
+        multiDimension: true,
+        dimensionCandidates: dimensions,
+        metricCandidates: metrics,
+        defaultDimensions: [...dimensions],
+        defaultMetrics: [...metrics],
+      };
+    }
+    if (spec.plotMode !== undefined) {
+      check(
+        type === 'BAR' && spec.plotMode === 'STACK' && metrics.length > 1,
+        'plotMode: STACK 需要 BAR 及多个数值指标',
+      );
+      chart.plotMode = 'STACK';
+    }
+    if (spec.pivotRows !== undefined) {
+      const n = spec.pivotRows;
+      check(
+        type === 'TABLE' &&
+          typeof n === 'number' &&
+          Number.isInteger(n) &&
+          n > 0 &&
+          n < dimensions.length &&
+          !dataset.limit &&
+          !spec.sort,
+        'pivotRows 需要 TABLE，行列维度均非空，不与 sort 或 limit 组合',
+      );
+      chart.pivot = {
+        rowIds: dimensions.slice(0, n),
+        columnIds: dimensions.slice(n),
+        metricIds: metrics,
+        interactive: false,
+        rowTotal: false,
+        columnTotal: false,
+        rowSubtotals: false,
+        columnSubtotals: false,
+        position: 'END',
+        subtotalLabel: '小计',
+        totalLabel: '总计',
+        emptyText: '—',
+        rowSort: 'ASC',
+        columnSort: 'ASC',
+      };
+    }
+    const issue = projectionError(chart, dataset, catalog);
+    check(!issue, issue || '展示字段无效');
     if (design.layoutRows?.length)
       check(
         appendLayoutItem(design, { type: 'CHART', componentId: chart.id }),

@@ -44,6 +44,29 @@ join 是从主对象出发的有序关联标识数组，关联字段写成 来�
 {"operation":"duplicate","source":"component1","changes":{"title":"另一视图","type":"LINE","showTable":true}}
 ```
 
-update 修改现有图，duplicate 复制图，reference 以已有数据集标识新建图，受控共享数据请先通过原页面引用。delete 和 deleteDataset 分别删除图及无引用的数据集，需明确确认。changes 可指定 title、type、showTable、普通网格 columns 或 position 的 x、y、width、height。单分组单指标快捷图支持 group、metric、where、dateRange、having。where 与 dateRange 共同替换整组明细条件，需保留的时间条件也要传入。having 单独替换。where 或 having 传 null 清除相应条件。高级计算及共享定义请用原编辑器。
+update 修改现有图，duplicate 复制图，reference 以已有数据集标识新建图，受控共享数据请先通过原页面引用。delete 和 deleteDataset 分别删除图及无引用的数据集，需明确确认。changes 可指定 title、type、showTable、普通网格 columns 或 position 的 x、y、width、height。快捷图可以单独修改分组、指标、粒度、明细条件、汇总条件、排序和限榜。只传要修改的项目，完整替换明细条件时请一并给出 where 和 dateRange。高级计算及共享定义请用原编辑器。
 
 可传数组，每批最多 12 项。校验失败按项号修正，整批不应用。成功应用后可撤销或重做，仍须另行保存。最小验证可复制一张图，核对原图未变化，指定副本标识试算当前工作副本，再保存并读取已保存图表实际汇总。清空指定图表恢复全部。独立试算使用输入配置，不保存。历史快照只供回看，实时核对请重新查询。部分、空、受限或版本不一致的结果均须进一步核实，保存结果未知时请先回读，勿重复提交。
+
+## 多维统计与排行
+
+在报表设计页展开「快捷制图与数据核对」。以下示例把两种分组和两个指标放入一个表格。来源、字段和关联标识以当前账号的实际授权目录为准。先检查关联是否会产生重复记录，再根据统计口径选择 COUNT 或 UNIQUE。
+
+```json
+{
+  "title":"分组统计",
+  "source":"来源标识",
+  "type":"TABLE",
+  "group":[{"field":"时间字段","grain":"DAY"},"分类字段"],
+  "metrics":[["UNIQUE","编号字段"],["AVG","数值字段"]],
+  "sort":[{"field":"metric2","direction":"DESC"},{"field":"group1","direction":"ASC"}],
+  "limit":10
+}
+```
+
+- group 仍可用单个字段。日期或日期时间字段支持 DAY、WEEK、MONTH、QUARTER、YEAR，单维也可在顶层指定 grain。不传则按原值分组。dateRange 只限定日期范围，不设置分组粒度，也不补零。
+- metric 与 metrics 二选一。多维 TABLE 展示组合明细。需要交叉表时传 pivotRows 指定排在前面的行维度个数，剩余为列，行列各一至三级，不与 sort、limit 同用。BAR 多指标可以指定 plotMode 为 STACK。PIE 仅支持一维一指标。选择不合适时不会自动删列。
+- 排序按数组顺序生效，字段可以用唯一标识、来源标识.字段、group1、metric1 等，编号从 1 开始。唯一指标可简写 metric。direction 为 ASC 或 DESC，可选 nulls 为 FIRST 或 LAST。limit 为排序后的前 1 至 100 项，独立于展示分页。并列需要稳定顺序时指定第二排序键。
+- 修改用 operation 为 update 的对象。比如 `{"operation":"update","source":"图表标识","changes":{"addWhere":["数值字段","GE","5"]}}` 在原条件外增加“且”。原来的“或”组整体保留。replaceFilter 用 `{"index":0,"condition":["数值字段","GT","8"]}` 替换条件，removeFilter 传下标。下标从 0 开始，按工作副本实际条件列表计算，包括日期边界。单次只选择一种记录条件编辑方式。
+- 开头同一时间字段的两个顶层完整日期边界作为日期范围；仅传 where 时保留该范围，仅传 dateRange 时保留其余条件。精确时刻与其他组合条件按实际下标核对。where、having、dateRange、排序 sort 或限榜 limit 可分别用 null 清除。仍有限榜时不能清空排序。复杂查询使用完整编辑器。
+- 「检查工作副本」显示分组、粒度、排序和条件。批次报错时按项号修正，整批没有应用。可单独应用通过校验的配置，只有明确保存后才写入服务端。核对保存版本、完整结果和数据范围，不能用临时试算代替回读。

@@ -35,6 +35,7 @@ import type { ReportExternalSourceProvider } from './report-external-provider';
 import { useReportLayoutEditor } from './use-report-layout-editor';
 import { useReportDatasetFields } from './use-report-dataset-fields';
 import { useReportDatasetFilters } from './use-report-dataset-filters';
+import { vLocalEditor } from '@levin/admin-framework/framework-commons/shared/ui-semantics';
 import { useReportEditorSession } from './use-report-editor-session';
 
 import ReportDesignPreviewCard from './report-design-preview-card.vue';
@@ -240,6 +241,7 @@ const {
   setBoundary,
 } = useReportDatasetFilters(design, props, catalogFor, changeField, removeBinding, cleanBindings);
 const {
+  chartCycle, datasetCycle,
   editingDataset,
   editingChart,
   editingFilter,
@@ -690,7 +692,7 @@ function copyDataset(index: number) {
       :provider="externalSourceProvider" :queue-metadata="queueMetadata" :metadata="externalMetadata"
       :context-key="externalContextKey||''" @directory="m=>externalMetadata={...externalMetadata,[m.dataSourceId]:m}"/>
     <section v-if="!datasetOnly && !visibleCharts.length && design.layout === 'GRID'" class="bg-card flex flex-wrap items-center gap-3 rounded-lg border p-3">
-      <Button type="primary" :disabled="disabled" @click="beginAddChart()">添加图表</Button>
+      <Button type="primary" :disabled="disabled" v-local-editor="chartCycle" @click="beginAddChart()">添加图表</Button>
       <span class="text-muted-foreground">先选图表和业务数据，再设置分组与统计。已有数据可以直接使用。</span>
     </section>
     <!-- 页面名称由报表管理维护；这里仅配置页面背景。 -->
@@ -730,7 +732,7 @@ function copyDataset(index: number) {
         <strong>{{ datasetOnly ? '数据集' : '报表数据' }}</strong>
         <ReportTemplatePicker v-if="!datasetOnly && design.layout === 'GRID' && !design.layoutRows?.length" v-model="design" :catalog="catalog" :disabled="disabled" />
         <Button v-if="allowSharedDatasets" size="small" :disabled="disabled || externalPending > 0" @click="emit('copy-shared-dataset')">使用数据集</Button>
-        <Tooltip v-if="!datasetOnly" title="添加报表数据"><Button class="dataset-add-button" :disabled="disabled || (sources.length === 0 && !externalEnabled)" aria-label="添加数据集" @click="newDataset(false)"><IconifyIcon icon="lucide:plus" aria-hidden="true" /></Button></Tooltip>
+        <Tooltip v-if="!datasetOnly" title="添加报表数据"><Button class="dataset-add-button" :disabled="disabled || (sources.length === 0 && !externalEnabled)" aria-label="添加数据集" v-local-editor="datasetCycle" @click="newDataset(false)"><IconifyIcon icon="lucide:plus" aria-hidden="true" /></Button></Tooltip>
         <Button v-if="datasetOverflow" class="dataset-scroll-arrow" type="text" :disabled="!datasetCanScrollLeft" aria-label="向左滚动数据集" @click="scrollDatasets(-1)"><IconifyIcon icon="lucide:chevron-left" aria-hidden="true" /></Button>
         <div ref="datasetScroll" class="dataset-scroll" tabindex="0" aria-label="数据集列表" @scroll="updateDatasetScroll">
         <div v-for="(dataset, index) in design.datasets" :key="dataset.id" class="dataset-card" :title="`${dataset.title || `报表数据 ${index + 1}`}\n${dataset.remark || '暂无备注'}`">
@@ -1317,7 +1319,7 @@ function copyDataset(index: number) {
       <div v-else class="design-rows">
         <ReportDesignBranch v-for="row in visibleRows" :key="row.id" :node="row" :components="visibleCharts" :datasets="design.datasets" :parameters="design.parameters" :catalog="catalog" :catalog-for-dataset="catalogFor" :disabled="disabled" :layout-defaults="design.styleDefaults?.layout" :chart-defaults="design.styleDefaults?.chart" root @edit="openChart" @remove="removeNode" @add-chart="beginAddChart" @add-container="(id, type) => addContainer(type, id)" @direction="(id, direction) => !disabled && setLayoutDirection(design, id, direction)" @padding="(id, side, value) => !disabled && setLayoutPadding(design, id, side, value)" @radius="(id, value) => !disabled && setLayoutRadius(design, id, value)" @chart-spacing="changeChartSpacing" @image-pending="(value) => emit('image-pending', value)" @prepare="(id, type) => !design.layoutRows && setLayoutDirection(design, id, type)" />
         <div v-if="!visibleRows.length" class="design-empty-page">从添加图表开始设计报表</div>
-        <div class="flex flex-wrap gap-2"><Tooltip title="新建一行横向布局并添加图表"><Button :disabled="disabled" @click="beginAddChart()">＋ 图表</Button></Tooltip><Button :disabled="disabled" @click="addContainer('HORIZONTAL')">＋ 布局</Button></div>
+        <div class="flex flex-wrap gap-2"><Tooltip title="新建一行横向布局并添加图表"><Button :disabled="disabled" v-local-editor="chartCycle" @click="beginAddChart()">＋ 图表</Button></Tooltip><Button :disabled="disabled" @click="addContainer('HORIZONTAL')">＋ 布局</Button></div>
       </div>
     </section>
     </div>

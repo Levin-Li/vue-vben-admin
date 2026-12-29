@@ -31,6 +31,7 @@ type Receipts = {
   expectsVersion?: boolean;
   confirmed?: { id: string; version: number };
   events: number;
+  nonReadEvent?: boolean;
   records: RecordFact[];
   error?: 'denied' | 'rejected' | 'unknown';
   results: Map<
@@ -66,6 +67,10 @@ export function observeReceipts(navigate: () => Route | undefined) {
     '*',
     ({ data: event }) => {
       const nav = navigate();
+      // 允许受控编辑器加载只读选项。未能确定性质的请求不得放行。
+      if (!['GET', 'HEAD'].includes(String(event.config?.method ?? '').toUpperCase()) ||
+          event.error || event.config?.__sensitiveResponse || event.config?.responseReturn === 'raw')
+        facts.nonReadEvent = true;
       if (
         !nav ||
         event.config?.__sensitiveResponse ||

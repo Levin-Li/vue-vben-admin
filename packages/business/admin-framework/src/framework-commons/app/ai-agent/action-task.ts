@@ -14,33 +14,38 @@ export async function exclusive<T>(work: () => Promise<T>) {
 }
 
 export function taskJournal() {
-  const attempted = new Set<string>();
-  let dispatched = false,
-    offline = false;
+  type Reopen = (el?: HTMLElement) => boolean;
+  const attempted = new Map<string, Reopen | undefined>();
+  let dispatched: string | undefined;
+  let offline = false;
   const interrupted = () => {
     offline = true;
   };
   const pending = () => sessionStorage.getItem(key) !== null;
-  function check(signature: string) {
-    if (pending() || attempted.has(signature) || navigator.onLine === false)
+  function check(signature: string, el?: HTMLElement) {
+    if (pending() || offline || navigator.onLine === false ||
+        (attempted.has(signature) && !attempted.get(signature)?.(el)))
       throw new AgentPlanError('上次操作未核实或已执行，请复核，禁止重放');
   }
-  function begin(signature: string) {
-    check(signature);
+  function begin(signature: string, el?: HTMLElement) {
+    check(signature, el);
     sessionStorage.setItem(key, 'pending');
-    attempted.add(signature);
-    dispatched = true;
+    attempted.set(signature, undefined);
+    dispatched = signature;
     window.addEventListener('offline', interrupted);
   }
-  function finish(localEdit?: string) {
-    if (localEdit && dispatched && !offline) attempted.delete(localEdit);
+  function finish(localEdit?: string, editor?: { signature: string; restored: Reopen }) {
+    if (dispatched !== undefined && !offline) {
+      if (localEdit === dispatched) attempted.delete(dispatched);
+      else if (editor?.signature === dispatched) attempted.set(dispatched, editor.restored);
+    }
     window.removeEventListener('offline', interrupted);
-    dispatched = false;
+    dispatched = undefined;
     sessionStorage.removeItem(key);
   }
   function unknown() {
     window.removeEventListener('offline', interrupted);
-    return dispatched;
+    return dispatched !== undefined;
   }
   return {
     pending,

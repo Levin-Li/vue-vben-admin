@@ -10,7 +10,7 @@ const server = await createServer({
   logLevel: 'error',
   server: { host: '127.0.0.1', port: 18667, hmr: false },
   plugins: [
-    businessActions((id) => id.endsWith('/scripts/agent-replay/info.vue')),
+    businessActions((id) => /\/scripts\/agent-replay\/(info|editor)\.vue$/.test(id)),
     {
       name: 'offline-provider',
       enforce: 'pre',
@@ -49,6 +49,11 @@ try {
       pending: false,
     });
     console.log('static-tooltip', JSON.stringify(info));
+    const reopened = await probe.evaluate(async () =>
+      (await import('/scripts/agent-replay/info.mjs')).readInfo(true),
+    );
+    assert.deepEqual(reopened, {clicks:3,dialog:true});
+    console.log('local-editor', JSON.stringify(reopened));
     await probe.close();
   }
   for (const mode of [
