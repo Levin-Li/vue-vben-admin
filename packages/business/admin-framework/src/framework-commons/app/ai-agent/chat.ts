@@ -118,6 +118,7 @@ export function safeAgentRouteHint(_path: string): string {
 }
 
 export interface TurnControl {
+  decisions?: import('./decision-queue').DecisionView;
   /** 同一任务的终止锁跨确认、排队及恢复过程生效。 */
   isStopped?: () => boolean;
   measure?: (event: import('./turn-cost').CostSample) => void;

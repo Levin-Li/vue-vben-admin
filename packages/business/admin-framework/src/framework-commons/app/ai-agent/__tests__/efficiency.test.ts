@@ -198,3 +198,16 @@ it('同轮并发等价失败在队列出队前拦截，仍允许不同目标',as
   expect(run).toHaveBeenCalledOnce();
  }finally{off();}
 });
+
+it('重复详情按调用编号缩减，不跨最新用户指令，不丢失工作引用或分页证据',()=>{
+ const detail={detail:{id:'c1',label:'示例',format:'约束'.repeat(120)}};
+ const result=(callId:string,data:unknown)=>({type:'function_call_result',name:'observe',callId,status:'completed',output:JSON.stringify(data)});
+ const page={actions:[],work:{references:[{ref:'cfg-sample'}]},list:{page:2,total:null}};
+ const input:any[]=[result('a',detail),{type:'message',role:'user',content:'继续'},result('b',detail),result('c',page),result('d',detail),result('e',{actions:[]})];
+ const compact=compactObservations(input);
+ expect(compact[0]).toEqual(input[0]);
+ expect(JSON.stringify(compact[2])).toContain('sameAsCall');
+ expect(compact[4]).toEqual(input[4]);
+ expect(JSON.stringify(compact[3])).toContain('cfg-sample');
+ expect(JSON.stringify(compact[3])).toContain('total');
+});

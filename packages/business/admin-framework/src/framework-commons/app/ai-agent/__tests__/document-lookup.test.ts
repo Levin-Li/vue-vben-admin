@@ -198,3 +198,17 @@ it('正文读取中发生版本变化时丢弃旧章节',async()=>{
  read.mockImplementationOnce(async()=>{doc.sha256='changed';return '受限'.repeat(1000);});
  expect((await lookup({...empty,ref})).error).toBeTruthy();
 });
+
+it('批量发现同时返回授权能力和说明摘要，不预读正文',async()=>{
+ const {nav,modules,read}=fixture();
+ configureAdminApplication({modules});
+ try{
+  const calls=connection([['discover',{items:[{query:'水位'},{query:'开闸'}]}]],'读取完成');
+  await runAgentTurn([{role:'User',content:'了解水位和开闸'}],nav.path,false,'test',vi.fn(),undefined,undefined,undefined,undefined,{navigation:()=>nav});
+  const {items}=JSON.parse(calls[1].messages.at(-1).content);
+  expect(items[0].menus).toEqual(['水位']);
+  expect(items[0].capabilities[0].page).toBe('站点 → 水位');
+  expect(items[1].items[0].id).toBe('water');
+  expect(read).not.toHaveBeenCalled();
+ }finally{configureAdminApplication({});vi.restoreAllMocks();sessionStorage.clear()}
+});

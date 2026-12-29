@@ -1,3 +1,4 @@
+import { outcomeEvidence } from './outcome-evidence';
 import { onApiRequestTopic } from '../api/request-events';
 import { AgentPlanError } from './skills';
 
@@ -213,6 +214,7 @@ export function executionGoal(
   request: string,
   show: (steps: string[]) => void,
 ) {
+  const outcomes=outcomeEvidence();
   let focus = request;
   let remaining: string[] = [];
   const attempts = new Set<string>();
@@ -242,6 +244,7 @@ export function executionGoal(
   }
   function amend(text: string) {
     focus = text;
+    outcomes.clear();
     plan([]);
     attempts.clear();
     for (const state of resources.values()) state.clearFields();
@@ -266,6 +269,7 @@ export function executionGoal(
     return true;
   }
   const summary = () => ({
+    ...outcomes.summary(),
     remaining,
     recent,
     ...primary.summary(),
@@ -280,7 +284,7 @@ export function executionGoal(
   return {
     plan, note, rememberFeedback, forResource, field:primary.field, before:primary.before,
     evaluate:primary.evaluate, summary, next, recover, amend,
-    focus: () => focus, pending: () => remaining,
+    outcomes, focus: () => focus, pending: () => [...new Set([...remaining,...outcomes.missing()])],
   };
 }
 
@@ -438,6 +442,7 @@ function recordEvidence(focus: () => string) {
   return {
     field, before, evaluate,
     clearFields: () => filled.clear(),
+    object: () => key,
     version: () => version,
     progress: () => [key, version, verified.size],
     summary: () => ({

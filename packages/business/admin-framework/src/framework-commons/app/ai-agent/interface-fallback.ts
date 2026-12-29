@@ -296,6 +296,7 @@ export function interfaceSession(ctx: Context) {
     path = nav.path;
     view = nav.viewKey;
     guard = nav.captureSessionGuard();
+    const regions:Array<{kind:string;rendered:number;virtual:boolean|null;scrollable:boolean;next:boolean|null}>=[];
     const choices: { label: string; checked: boolean }[] = [];
     const sections: { title: string; rows: number; state: string }[] = [];
     const fields = new Set<string>();
@@ -322,6 +323,18 @@ export function interfaceSession(ctx: Context) {
       images = 0,
       next: number | undefined;
     for (const area of activeAreas) {
+      // DOM 只提供渲染证据，不从行数、分页控件缺失推断总数。
+      for(const el of area.root.querySelectorAll<HTMLElement>('.ant-table-wrapper,table,[role=grid],[role=listbox],.rc-virtual-list-holder')){
+        if(regions.length>=8)break;
+        if(!visible(el)||!point(area,el)||el.parentElement?.closest('.ant-table-wrapper,[role=grid],table'))continue;
+        const scroll=el.querySelector<HTMLElement>('.ant-table-body,.rc-virtual-list-holder,.ant-table-tbody-virtual-holder')??el;
+        const next=el.querySelector<HTMLElement>('.ant-pagination-next');
+        const rendered=[...el.querySelectorAll<HTMLElement>('tbody > tr:not(.ant-table-measure-row,.ant-table-placeholder),[role=row]:not(:has([role=columnheader])),[role=option]')].filter(visible).length;
+        regions.push({kind:el.matches('[role=listbox],.rc-virtual-list-holder')?'list':'table',rendered,
+          virtual:scroll.matches('.rc-virtual-list-holder,.ant-table-tbody-virtual-holder')?true:null,
+          scrollable:scroll.scrollHeight>scroll.clientHeight&&scroll.clientHeight>0,
+          next:next&&visible(next)&&next.hasAttribute('aria-disabled')?next.getAttribute('aria-disabled')==='false':null});
+      }
       // 非标准空态和行数只读取完全匹配的短文本，不采集相邻业务值。
       for (const hint of area.root.querySelectorAll<HTMLElement>(
         'div,span,p,small',
@@ -534,7 +547,7 @@ export function interfaceSession(ctx: Context) {
     describeRenderedControls(available,
       item=>pending.get(item.id)?.el,item=>pending.get(item.id)?.area.root,visible,short);
     return {
-      controls:available,
+      controls:available,regions,
       messages,
       sections,
       errors: [...errors],

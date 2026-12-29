@@ -1,5 +1,5 @@
 import { tool, type Model } from '@openai/agents-core';
-import { z } from 'zod';
+import { z } from 'zod/v4';
 
 // SDK 保留历史调用分派。仅统一界面的模型请求收起已由新协议覆盖的别名。
 const aliases = new Set([
@@ -65,6 +65,7 @@ export const schemas = {
   observe: z.union([
     z.strictObject({ ...page, since: index.optional() }),
     detail,
+    z.strictObject({ ...page, targets: z.array(target).min(1).max(12) }),
     z.strictObject({ ...page, detail: target }),
     cursor,
   ]),
@@ -85,9 +86,26 @@ export const schemas = {
     }),
     z.strictObject({ local: z.array(target).min(1).max(6) }),
   ]),
-  plan: z.strictObject({
-    remaining: z.array(z.string().min(1).max(160)).max(24),
-  }),
+  plan: z.union([
+    z.strictObject({
+      remaining: z.array(z.string().min(1).max(160)).max(24),
+      outcomes: z
+        .array(
+          z.strictObject({
+            id: z.string().min(1).max(48),
+            description: z.string().min(1).max(160),
+            needs: z.enum(['persisted', 'verified']),
+            receipt: z.string().max(64).optional(),
+          }),
+        )
+        .max(24)
+        .optional(),
+    }),
+    z.strictObject({ waitForConfirmation: z.literal(true) }),
+    z.strictObject({
+      withdraw: z.array(z.string().min(1).max(64)).min(1).max(24),
+    }),
+  ]),
   lookup,
   lookup_many: z.strictObject({ items: z.array(lookup).min(1).max(6) }),
   context: z.strictObject({ keyword: z.string().max(90).default('') }),
@@ -120,6 +138,8 @@ export function protocolTool<K extends keyof typeof schemas>(
   invalid: (message: string) => void,
 ) {
   const schema = schemas[name];
+  if (typeof z.toJSONSchema !== 'function')
+    throw Error('助手工具契约需要 Zod 4，请检查框架的运行时依赖。');
   const { $schema, ...json } = z.toJSONSchema(schema, {
     io: 'input',
     target: 'draft-7',

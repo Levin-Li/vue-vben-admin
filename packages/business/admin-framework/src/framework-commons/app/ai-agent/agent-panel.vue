@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import type { DecisionCard } from './decision-queue';
 import {
   formatDiagnostic,
   summarizeCost,
@@ -67,6 +68,12 @@ const props = defineProps<{
   superAdmin?: boolean;
   userId?: string;
 }>();
+const decisions = shallowRef<DecisionCard[]>([]);
+const awaitingDecision = ref(false);
+let invalidateDecisions: (() => void) | undefined;
+function decide(event: MouseEvent, item: DecisionCard, choice: Parameters<DecisionCard['decide']>[0]) {
+  if (event.isTrusted && busy.value && !turnController?.signal.aborted) item.decide(choice);
+}
 const globalAuthorization = ref(false);
 const taskAutomatic = ref(false);
 let activeAuthorization: TaskAuthorization | undefined;
@@ -586,6 +593,7 @@ function adjustTask() {
   )
     return;
   adjustments.push(content);
+  invalidateDecisions?.();
   messages.value.push({ role: 'User', content });
   draft.value = '';
   streamingText.value = '';
@@ -594,6 +602,9 @@ function adjustTask() {
   void scrollToLatest(true);
 }
 function clearAdjustments() {
+  decisions.value = [];
+  awaitingDecision.value = false;
+  invalidateDecisions = undefined;
   acceptingChanges.value = false;
   adjustments = [];
 }
@@ -1029,6 +1040,12 @@ async function send(answering = false) {
             else costEvents.value.push(sample);
           },
           authorization: activeAuthorization,
+          decisions:(items,waiting,invalidate)=>{
+            if(!sameTurn())return;
+            decisions.value=items;
+            awaitingDecision.value=waiting;
+            invalidateDecisions=invalidate;
+          },
           answering,
           image: attachment || undefined,
           images: attachments,
@@ -1258,6 +1275,21 @@ async function send(answering = false) {
         </button>
       </div>
       <div v-if="notice" role="status">{{ notice }}</div>
+      <section v-if="decisions.length" data-agent-exclude class="decision-list" aria-label="待确认事项">
+        <strong>{{ awaitingDecision ? '等待你的决定，模型已暂停' : '有操作待确认，其他工作可继续' }}</strong>
+        <article v-for="item in decisions" :key="item.id">
+          <b>{{ item.label }} · 尚未执行</b>
+          <p>{{ item.description }}</p>
+          <small>只允许当前对象和内容。状态改变后需要重新确认。</small>
+          <div>
+            <button type="button" @click="decide($event,item,'allow')">允许本次</button>
+            <button type="button" @click="decide($event,item,'deny')">拒绝</button>
+            <button v-if="!item.later" type="button" @click="decide($event,item,'later')">稍后处理</button>
+            <span v-else>已暂缓</span>
+            <button v-if="item.ordinary" type="button" @click="decide($event,item,'task')">允许并授权本任务普通操作</button>
+          </div>
+        </article>
+      </section>
       <div class="agent-workspace">
         <button
           v-if="expanded"
@@ -1941,6 +1973,16 @@ async function send(answering = false) {
   box-shadow: 0 0.375rem 1.25rem #0003;
   cursor: pointer;
 }
+.decision-list {
+  max-height: 32vh;
+  overflow: auto;
+  padding: .75rem;
+  border-block: thin solid hsl(var(--border));
+  overflow-wrap: anywhere;
+  background: hsl(var(--card));
+}
+.decision-list article { padding-block: .5rem; white-space: pre-wrap; }
+.decision-list button { padding: .3rem .55rem; margin: .35rem .35rem 0 0; border: 1px solid currentColor; border-radius: .35rem; }
 .agent-panel {
   container: assistant / inline-size;
   font-size: 0.8125rem;

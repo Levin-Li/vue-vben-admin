@@ -313,3 +313,13 @@ it('无编译插件的子项目从现有表单和前景结果区发现约束，�
  document.querySelector('#result')!.setAttribute('hidden','');
  expect(ui.inspect().controls[1]?.resultRegion).toBeUndefined();
 });
+
+it('表格窗口、虚拟渲染与滚动只表示观察事实，不推算总数',()=>{
+ const {ui,hit}=setup();
+ document.querySelector('main')!.innerHTML='<div class="ant-table-wrapper"><div class="rc-virtual-list-holder"><div role="row">数据行</div></div><button class="ant-pagination-next" aria-disabled="false">下一页</button></div>';
+ const wrapper=document.querySelector('.ant-table-wrapper') as HTMLElement;
+ const scroll=wrapper.firstElementChild!;
+ Object.defineProperties(scroll,{clientHeight:{value:50},scrollHeight:{value:500}});
+ hit.mockReturnValue(wrapper);
+ expect(ui.inspect().regions[0]).toEqual({kind:'table',rendered:1,virtual:true,scrollable:true,next:true});
+});

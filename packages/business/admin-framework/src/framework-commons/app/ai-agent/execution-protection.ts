@@ -137,6 +137,7 @@ function evidence(name: string, data: unknown, args: unknown) {
   if (
     !object(data) ||
     data.error ||
+    data.executed === false ||
     data.effect === 'error' ||
     data.effect === 'triggered'
   )
@@ -198,6 +199,8 @@ function evidence(name: string, data: unknown, args: unknown) {
     !data.evidence &&
     !fields?.length &&
     !page.detail &&
+    !page.details &&
+    !page.list &&
     !page.changed
   )
     return;
@@ -211,6 +214,9 @@ function evidence(name: string, data: unknown, args: unknown) {
       data.version,
       fields,
       page.detail,
+      page.details,
+      page.list,
+      page.regions,
       page.changed,
     ],
     (k, v) => (k === 'id' || k === 'revision' || k === 'ids' ? undefined : v),
@@ -490,6 +496,10 @@ export function executionProtection(measure?: (sample: CostSample) => void) {
   }
   return {
     review,
+    decision: () => {
+      quiet = 0;
+      idleReads = 0;
+    },
     reset,
     paused,
     observeDispatch,
