@@ -609,6 +609,7 @@ describe('平台租户与组织查询联动', () => {
               visibleForPlatformUser: true,
             },
             orgField,
+            { key: 'userId', label: '用户', type: 'user-tree-select', search: true },
           ],
         }),
       },
@@ -617,11 +618,14 @@ describe('平台租户与组织查询联动', () => {
     const vm = setupState(wrapper);
     vm.searchState.tenantId = 'tenant-a';
     vm.searchState.orgIdList = ['org-a'];
+    vm.searchState.userId = 'user-a';
+    expect(vm.queryTenantId({ type: 'user-tree-select' })).toBe('tenant-a');
     expect(vm.queryTenantId(orgField)).toBe('tenant-a');
 
     vm.updateSearchFieldInput({ key: 'tenantId' }, 'tenant-b');
     expect(vm.searchState.tenantId).toBe('tenant-b');
     expect(vm.searchState.orgIdList).toBeUndefined();
+    expect(vm.searchState.userId).toBeUndefined();
     expect(vm.queryTenantId(orgField)).toBe('tenant-b');
   });
 });

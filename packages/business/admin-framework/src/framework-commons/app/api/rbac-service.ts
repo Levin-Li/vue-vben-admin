@@ -159,6 +159,8 @@ export namespace RbacApi {
   }
 
   export interface AuthorizedOrgListParams {
+    inType?: string[];
+    inCategory?: string[];
     assembleTree?: boolean;
     rootOrgIdList?: string[];
   }
@@ -334,9 +336,9 @@ export class RbacService extends RequestService {
     action: '获取指定租户授权组织列表',
     onlyRequireAuthenticated: true,
   })
-  async fetchAuthorizedOrgTreeByTenant(tenantId: string) {
+  async fetchAuthorizedOrgTreeByTenant(tenantId: string, filters: RbacApi.AuthorizedOrgListParams = {}) {
     const options = {
-      params: { tenantId, assembleTree: true },
+      params: { ...filters, tenantId, assembleTree: true },
       __skipGlobalUserOrgContext: true,
     };
     return requestClient.get<any[]>(this.buildRequestPath('authorizedOrgListByTenant'), options);

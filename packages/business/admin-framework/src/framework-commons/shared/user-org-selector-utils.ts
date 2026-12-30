@@ -79,7 +79,7 @@ function getRawChildren(item: Record<string, any>) {
 }
 
 function getRawOrgType(item: Record<string, any>) {
-  return item.type ?? item.orgType ?? item.typeCode ?? item.category;
+  return item.type ?? item.orgType ?? item.typeCode;
 }
 
 function getRawHasChildren(item: Record<string, any>, childrenLength: number) {
@@ -190,26 +190,34 @@ export function buildUserOrgSelectorOrgTree(
     selectableTypes?: UserOrgSelectorKind[];
     onlyLeafNode?: boolean;
     onlyNotLeafNode?: boolean;
+    /** @deprecated 传入组织条件后始终递归剪枝。 */
     onlyShowTypeMatchNode?: boolean;
     orgLoadMode?: UserOrgSelectorOrgLoadMode;
     orgTypes: string[];
     orgCategories?: string[];
   },
   seen = new Set<string>(),
+  shared = new Set<string>(),
 ): UserOrgTreeSelectNode[] {
   const depth = options.depth ?? 1;
   const maxLoadDeep = options.maxLoadDeep ?? 0;
 
   // 授权接口可能同时返回树根和它的平铺后代，优先保留树中的父子关系。
   const nestedIds = new Set<string>();
-  if (depth === 1) {
+  if (seen.size === 0) {
+    const parents = new Map<string, string>();
     const visited = new WeakSet<object>();
     const collect = (item: Record<string, any>) => {
       if (visited.has(item)) return;
       visited.add(item);
       for (const child of getRawChildren(item)) {
         const id = normalizeOrgSelectorRecord(child).id;
-        if (id) nestedIds.add(id);
+        if (id) {
+          nestedIds.add(id);
+          const parent = normalizeOrgSelectorRecord(item).id;
+          if (parents.has(id) && parents.get(id) !== parent) shared.add(id);
+          parents.set(id, parent);
+        }
         collect(child);
       }
     };
@@ -217,17 +225,16 @@ export function buildUserOrgSelectorOrgTree(
   }
 
   // 先处理真实根节点，再补充因深度限制未被构建的平铺节点。
-  const orderedItems =
-    depth === 1
-      ? [
-          ...items.filter(
-            (item) => !nestedIds.has(normalizeOrgSelectorRecord(item).id),
-          ),
-          ...items.filter((item) =>
-            nestedIds.has(normalizeOrgSelectorRecord(item).id),
-          ),
-        ]
-      : items;
+  const orderedItems = nestedIds.size
+    ? [
+        ...items.filter(
+          (item) => !nestedIds.has(normalizeOrgSelectorRecord(item).id),
+        ),
+        ...items.filter((item) =>
+          nestedIds.has(normalizeOrgSelectorRecord(item).id),
+        ),
+      ]
+    : items;
   return orderedItems.reduce<UserOrgTreeSelectNode[]>((result, item) => {
     const record = normalizeOrgSelectorRecord(item);
 
@@ -246,27 +253,27 @@ export function buildUserOrgSelectorOrgTree(
             depth: depth + 1,
           },
           seen,
+          shared,
         )
       : [];
-    const orgTypeMatched = isUserOrgSelectorTypeMatched(
-      record.type,
-      options.orgTypes,
-    ) && isUserOrgSelectorTypeMatched(item.category, options.orgCategories || []);
+    const orgTypeMatched =
+      isUserOrgSelectorTypeMatched(record.type, options.orgTypes) &&
+      isUserOrgSelectorTypeMatched(
+        item.category ?? item.orgCategory,
+        options.orgCategories || [],
+      );
 
-    if (
-      options.onlyShowTypeMatchNode &&
-      !orgTypeMatched &&
-      children.length > 0
-    ) {
-      result.push(...children);
-      return result;
-    }
-
-    if (
-      options.onlyShowTypeMatchNode &&
-      !orgTypeMatched &&
-      children.length === 0
-    ) {
+    // 非匹配父级仍承载路径，懒加载时不能提前删除尚未展开的分支。
+    const knownLeaf =
+      item.isLeaf === true ||
+      item.hasChildren === false ||
+      item.childrenCount === 0;
+    const pendingChildren =
+      options.orgLoadMode === 'lazy' &&
+      canBuildChildren &&
+      rawChildren.length === 0 &&
+      !knownLeaf;
+    if (!orgTypeMatched && !children.length && !pendingChildren) {
       return result;
     }
 
@@ -276,8 +283,7 @@ export function buildUserOrgSelectorOrgTree(
     const allowSelectUser =
       options.allowSelectUser ?? canSelectKind(options.selectableTypes, 'user');
     const canAttemptLazyLoad =
-      options.orgLoadMode === 'lazy' &&
-      (maxLoadDeep <= 0 || depth < maxLoadDeep);
+      options.orgLoadMode === 'lazy' && canBuildChildren && !knownLeaf;
     const isLeaf =
       options.orgLoadMode === 'lazy' && canAttemptLazyLoad
         ? false
@@ -295,6 +301,9 @@ export function buildUserOrgSelectorOrgTree(
     result.push(
       toUserOrgTreeSelectNode(record, {
         canLoadUsers,
+        pathOnly: !orgTypeMatched,
+        sharedPath: shared.has(record.id),
+        pendingChildren,
         children,
         depth,
         disabled: !orgSelectable,
@@ -310,6 +319,27 @@ export function buildUserOrgSelectorOrgTree(
 
     return result;
   }, []);
+}
+
+/** 子树异步加载完才可判空。原位更新父子关系，保留其它并行加载任务持有的节点引用。 */
+export function pruneSelectorPaths(
+  nodes: UserOrgTreeSelectNode[],
+  userOnly = false,
+): UserOrgTreeSelectNode[] {
+  return nodes.filter((node) => {
+    if (node.children?.length)
+      node.children = pruneSelectorPaths(node.children, userOnly);
+    if (node.kind === 'tenant' && !node.selectable)
+      return !!node.children?.length;
+    if (
+      userOnly &&
+      node.kind === 'org' &&
+      node.loadAttempted &&
+      !node.children?.length
+    )
+      return false;
+    return !node.pathOnly || !!node.children?.length || !!node.pendingChildren;
+  });
 }
 
 export function flattenUserOrgTreeNodes(nodes: UserOrgTreeSelectNode[]) {
@@ -380,4 +410,146 @@ export function limitUserOrgSelectorRecords(
 
 export function getSelectedGroupKey() {
   return SELECTED_GROUP_KEY;
+}
+
+export interface SelectorFilters {
+  inType?: string[];
+  inCategory?: string[];
+}
+
+export function selectorFilters(
+  types?: string[],
+  categories?: string[],
+): SelectorFilters {
+  return {
+    ...(types?.length ? { inType: types } : {}),
+    ...(categories?.length ? { inCategory: categories } : {}),
+  };
+}
+
+// undefined 表示该维度不限；两个非空集合无交集时整个查询无解，禁止退化为不传条件。
+export function intersectFilters(
+  ...conditions: (SelectorFilters | undefined)[]
+) {
+  const result: SelectorFilters = {};
+  for (const key of ['inType', 'inCategory'] as const) {
+    for (const condition of conditions) {
+      const values = normalizeSelectorTypes(condition?.[key]);
+      if (!values.length) continue;
+      const previous = result[key];
+      result[key] = previous
+        ? previous.filter((value) => values.includes(value))
+        : [...new Set(values)];
+      if (!result[key]?.length) return null;
+    }
+  }
+  return result;
+}
+
+type LoaderScope = { filters?: SelectorFilters | null; tenantId?: string };
+const loaderScopes = new WeakMap<object, LoaderScope>();
+
+// 让同一选择器的展示、展开和搜索共用固定条件；按值监听，避免父级重绘创建新函数时重复加载。
+export function scopedLoader<T extends object>(
+  loader: T,
+  scope: LoaderScope,
+): T {
+  loaderScopes.set(loader, scope);
+  return loader;
+}
+
+export function selectorScope(loader?: object): LoaderScope {
+  return (loader && loaderScopes.get(loader)) || {};
+}
+
+// 仅授信框架最小投影加载器已提交的精确过滤范围，不能把缺失字段当作通配符。
+export const filteredCandidate = Symbol('filteredCandidate');
+export function matchesSelectorUser(
+  record: UserOrgSelectorRecord,
+  types: string[],
+  categories: string[],
+) {
+  const raw = record.raw ?? {};
+  const checked = Reflect.get(raw, filteredCandidate) as
+    | SelectorFilters
+    | undefined;
+  const matches = (actual: unknown, allowed: string[], verified?: string[]) =>
+    isUserOrgSelectorTypeMatched(actual, allowed) ||
+    (actual == null &&
+      !!verified?.length &&
+      verified.every((value) => allowed.includes(value)));
+  return (
+    matches(record.type, types, checked?.inType) &&
+    matches(raw.category ?? raw.userCategory, categories, checked?.inCategory)
+  );
+}
+
+export interface SelectorLabels {
+  orgTypes?: Record<string, string>;
+  orgCategories?: Record<string, string>;
+  userTypes?: Record<string, string>;
+  userCategories?: Record<string, string>;
+}
+
+export function selectorMatchHint(
+  orgTypes: string[],
+  orgCategories: string[],
+  userTypes?: string[],
+  userCategories: string[] = [],
+  labels: SelectorLabels = {},
+) {
+  const lines: string[] = [];
+  const add = (
+    field: string,
+    values: string[],
+    names?: Record<string, string>,
+  ) => {
+    if (!values.length) return;
+    const namesOrCodes = [
+      ...new Set(values.map((value) => names?.[value] || value)),
+    ];
+    lines.push(field + ' = ' + namesOrCodes.join(' 或 '));
+  };
+  add('组织类型', orgTypes, labels.orgTypes);
+  add('组织类别', orgCategories, labels.orgCategories);
+  if (userTypes) {
+    add('用户类型', userTypes, labels.userTypes);
+    add('账号类别', userCategories, labels.userCategories);
+  }
+  return lines.join('\n');
+}
+
+/** 在已剪枝的树上分段。只跳过同租户的中间单路节点，保留每段首节点及其真实键。 */
+export function compressSelectorPaths(
+  nodes: UserOrgTreeSelectNode[],
+): UserOrgTreeSelectNode[] {
+  function singlePath(node: UserOrgTreeSelectNode) {
+    return (
+      node.kind === 'org' &&
+      node.pathOnly &&
+      !node.pendingChildren &&
+      !node.sharedPath &&
+      node.children?.length === 1 &&
+      node.children[0]?.tenantId === node.tenantId
+    );
+  }
+  return nodes.map((head) => {
+    let tail = head;
+    const titles = [head.title];
+    const keys: string[] = [];
+    while (singlePath(tail)) {
+      const next = tail.children![0]!;
+      if (!singlePath(next)) break;
+      titles.push(next.title);
+      keys.push(next.key);
+      tail = next;
+    }
+    return {
+      ...head,
+      ...(keys.length
+        ? { pathTitle: titles.join(' → '), collapsedKeys: keys }
+        : {}),
+      children: compressSelectorPaths(tail.children || []),
+    };
+  });
 }

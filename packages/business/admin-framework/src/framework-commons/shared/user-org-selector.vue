@@ -15,17 +15,29 @@ import type {
 
 import { useEffectiveRootFontSize } from '@vben-core/foundation/composables';
 import { interfaceZoom, viewportToLayout } from './design-scale';
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, h, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import { IconifyIcon } from '@vben/runtime/icons';
 
-import { message, Tree, TreeSelect } from 'ant-design-vue';
+import {
+  message,
+  Tree,
+  TreeSelect,
+  type TreeSelectProps,
+} from 'ant-design-vue';
 
-import { fetchCrudList } from '../api';
+import { fetchCrudList, fetchDictOptions, fetchEnumOptions } from '../api';
+import type { SelectorLabels } from './user-org-selector-utils';
 import { notifyApiErrorOnce } from '../app/api/api-error-message';
 import { rbacService } from '../app/api/rbac-service';
 import { matchesPinyinFuzzySearch } from './pinyin-fuzzy-search';
 import {
+  compressSelectorPaths,
+  matchesSelectorUser,
+  selectorFilters,
+  selectorMatchHint,
+  selectorScope,
+  intersectFilters,
   buildSelectedRecordGroupNode,
   buildUserOrgSelectorOrgTree,
   decodeUserOrgSelectorKey,
@@ -33,8 +45,8 @@ import {
   flattenUserOrgTreeNodes,
   getUserOrgSelectorNodeIcon,
   limitUserOrgSelectorRecords,
-  normalizeSelectorTypes,
   normalizeUserSelectorRecord,
+  pruneSelectorPaths,
   toUserOrgTreeSelectNode,
 } from './user-org-selector-utils';
 import { useSelectViewport } from './select-viewport';
@@ -86,6 +98,8 @@ const props = defineProps({
     default: undefined,
     type: Function as PropType<
       (context: {
+        userTypes?: string[];
+        userCategories?: string[];
         keyword: string;
         orgId: string;
       }) => Promise<Record<string, any>[]>
@@ -121,6 +135,8 @@ const props = defineProps({
     default: false,
     type: Boolean,
   },
+  compressUnmatchedNodes: { default: true, type: Boolean },
+  /** @deprecated 指定筛选条件时始终剪枝。 */
   onlyShowTypeMatchNode: {
     default: false,
     type: Boolean,
@@ -174,6 +190,11 @@ const props = defineProps({
     default: 500,
     type: Number,
   },
+  showMatchHint: Boolean,
+  userCategories: {
+    default: () => [],
+    type: Array as PropType<string[]>,
+  },
   userTypes: {
     default: () => [],
     type: Array as PropType<string[]>,
@@ -202,13 +223,21 @@ let popupResizeObserver: ResizeObserver | undefined;
 let popupFrame = 0;
 let popupOpen = false;
 const rootSize = useEffectiveRootFontSize();
-watch(rootSize, () => { if (popupOpen) updatePopupPosition(); }, {flush:'post'});
+watch(
+  rootSize,
+  () => {
+    if (popupOpen) updatePopupPosition();
+  },
+  { flush: 'post' },
+);
 
 function updatePopupPosition() {
   cancelAnimationFrame(popupFrame);
   popupFrame = requestAnimationFrame(() => {
     const root = selectorRoot.value;
-    const trigger = (root?.querySelector('.ant-select-selector') || root)?.getBoundingClientRect();
+    const trigger = (
+      root?.querySelector('.ant-select-selector') || root
+    )?.getBoundingClientRect();
     const popup = document.querySelector<HTMLElement>(`.${dropdownClass}`);
     if (!popupOpen || !trigger || !popup) return;
     popupObserver?.disconnect();
@@ -226,8 +255,14 @@ function updatePopupPosition() {
     const unit = rootSize.value * interfaceZoom();
     const margin = Math.min(3.75 * unit, width * 0.1, height * 0.15);
     const gap = Math.min(unit / 4, height * 0.02);
-    const above = Math.max(0, Math.min(trigger.top - gap,y + height - margin) - y - margin);
-    const below = Math.max(0, y + height - margin - Math.max(y + margin, trigger.bottom + gap));
+    const above = Math.max(
+      0,
+      Math.min(trigger.top - gap, y + height - margin) - y - margin,
+    );
+    const below = Math.max(
+      0,
+      y + height - margin - Math.max(y + margin, trigger.bottom + gap),
+    );
     const up = below < 22.5 * unit && above > below;
     const available = up ? above : below;
     // 公共 Ant 浮层已抵消根 zoom，再用 transform 放大。定位保留视口坐标，
@@ -235,9 +270,21 @@ function updatePopupPosition() {
     popup.style.setProperty('transform-origin', 'top left', 'important');
     popup.style.setProperty('position', 'fixed', 'important');
     const widthLimit = Math.max(0, width - margin * 2);
-    popup.style.setProperty('max-width', `${viewportToLayout(widthLimit)}px`, 'important');
-    popup.style.setProperty('min-width', `${viewportToLayout(Math.min(trigger.width, widthLimit))}px`, 'important');
-    popup.style.setProperty('max-height', `${viewportToLayout(available)}px`, 'important');
+    popup.style.setProperty(
+      'max-width',
+      `${viewportToLayout(widthLimit)}px`,
+      'important',
+    );
+    popup.style.setProperty(
+      'min-width',
+      `${viewportToLayout(Math.min(trigger.width, widthLimit))}px`,
+      'important',
+    );
+    popup.style.setProperty(
+      'max-height',
+      `${viewportToLayout(available)}px`,
+      'important',
+    );
     popup.style.setProperty('overflow', 'auto');
     const rect = popup.getBoundingClientRect();
     const left = Math.max(
@@ -262,7 +309,10 @@ function setPopupTracking(visible: boolean) {
   window.removeEventListener('resize', updatePopupPosition);
   window.visualViewport?.removeEventListener('resize', updatePopupPosition);
   window.visualViewport?.removeEventListener('scroll', updatePopupPosition);
-  window.removeEventListener('admin-interface-scale-change', updatePopupPosition);
+  window.removeEventListener(
+    'admin-interface-scale-change',
+    updatePopupPosition,
+  );
   window.removeEventListener('scroll', updatePopupPosition, true);
   cancelAnimationFrame(popupFrame);
   if (!visible) return;
@@ -290,12 +340,87 @@ let searchTimer: ReturnType<typeof setTimeout> | undefined;
 let searchGeneration = 0;
 let orgTreeLoadPromise: Promise<void> | undefined;
 let orgTreeGeneration = 0;
+let resolveGeneration = 0;
 
-const normalizedOrgTypes = computed(() =>
-  normalizeSelectorTypes(props.orgTypes),
+const activeOrgLoadApi = computed(() => props.orgLoadApi || props.loadOrgTree);
+const activeUserLoadApi = computed(() => props.userLoadApi || props.loadUsers);
+const userFilters = computed(() => {
+  const fixed = [
+    selectorScope(activeUserLoadApi.value).filters,
+    selectorScope(props.userSearchApi).filters,
+  ];
+  if (fixed.includes(null)) return null;
+  return intersectFilters(
+    ...fixed.map((item) => item ?? undefined),
+    selectorFilters(props.userTypes, props.userCategories),
+  );
+});
+const normalizedUserTypes = computed(() => userFilters.value?.inType || []);
+const normalizedUserCategories = computed(
+  () => userFilters.value?.inCategory || [],
 );
-const normalizedUserTypes = computed(() =>
-  normalizeSelectorTypes(props.userTypes),
+const orgFilters = computed(() =>
+  intersectFilters(
+    selectorScope(activeOrgLoadApi.value).filters ?? undefined,
+    selectorFilters(props.orgTypes, props.orgCategories),
+  ),
+);
+const normalizedOrgTypes = computed(() => orgFilters.value?.inType || []);
+const normalizedOrgCategories = computed(
+  () => orgFilters.value?.inCategory || [],
+);
+const hasOrgFilters = computed(
+  () =>
+    !orgFilters.value ||
+    !!(orgFilters.value.inType || orgFilters.value.inCategory),
+);
+const hasUserFilters = computed(
+  () =>
+    allowSelectUserByMode.value &&
+    (!userFilters.value ||
+      !!(
+        normalizedUserTypes.value.length ||
+        normalizedUserCategories.value.length
+      )),
+);
+const hasFilters = computed(() => hasOrgFilters.value || hasUserFilters.value);
+const compressed = ref(props.compressUnmatchedNodes);
+watch(
+  () => props.compressUnmatchedNodes,
+  (value) => {
+    compressed.value = value;
+  },
+);
+const loadFailed = ref(false);
+const searching = ref(false);
+const searchFailed = ref(false);
+const labels = ref<SelectorLabels>({});
+const conditionsHint = computed(() => {
+  const hint = selectorMatchHint(
+    normalizedOrgTypes.value,
+    normalizedOrgCategories.value,
+    allowSelectUserByMode.value ? normalizedUserTypes.value : undefined,
+    normalizedUserCategories.value,
+    labels.value,
+  );
+  if (!orgFilters.value)
+    return [hint, '组织筛选条件无交集'].filter(Boolean).join('\n');
+  return allowSelectUserByMode.value && !userFilters.value
+    ? [hint, '用户筛选条件无交集'].filter(Boolean).join('\n')
+    : hint || undefined;
+});
+function matchesUser(record: UserOrgSelectorRecord) {
+  return (
+    !!userFilters.value &&
+    matchesSelectorUser(
+      record,
+      normalizedUserTypes.value,
+      normalizedUserCategories.value,
+    )
+  );
+}
+const matchHint = computed(() =>
+  props.showMatchHint ? conditionsHint.value : undefined,
 );
 const normalizedRootOrgIds = computed(() => props.rootOrgIdList);
 const allowSelectUserByMode = computed(() =>
@@ -304,11 +429,95 @@ const allowSelectUserByMode = computed(() =>
 const effectiveMultiple = computed(() =>
   props.maxSelectCount === 1 ? false : props.multiple,
 );
-const independentOrgChecks = computed(() =>
-  props.orgCheckStrictly && effectiveMultiple.value && !allowSelectUserByMode.value,
+const independentOrgChecks = computed(
+  () =>
+    props.orgCheckStrictly &&
+    effectiveMultiple.value &&
+    !allowSelectUserByMode.value,
 );
-const activeOrgLoadApi = computed(() => props.orgLoadApi || props.loadOrgTree);
-const activeUserLoadApi = computed(() => props.userLoadApi || props.loadUsers);
+const noMatches = computed(
+  () => hasFilters.value && hasLoadedOrgTree.value && !orgTreeData.value.length,
+);
+const needLabels = computed(() => props.showMatchHint || noMatches.value);
+const emptyText = computed(() => {
+  if (loading.value || searching.value) return '正在加载…';
+  if (loadFailed.value || searchFailed.value) return '加载失败，请重试';
+  if (searchValue.value.trim()) return '无搜索结果';
+  return noMatches.value ? '没有匹配的数据' : undefined;
+});
+const emptyHint = computed(() =>
+  emptyText.value === '没有匹配的数据' ? conditionsHint.value : undefined,
+);
+function renderEmpty() {
+  return h(
+    'span',
+    {
+      role: 'status',
+      title: emptyHint.value,
+      class: 'user-org-selector__empty',
+    },
+    emptyText.value,
+  );
+}
+// 类型取自枚举，类别取自字典（用户侧相反）。只加载当前需要展示的选项。
+watch(
+  () =>
+    JSON.stringify([
+      needLabels.value,
+      normalizedOrgTypes.value,
+      normalizedOrgCategories.value,
+      normalizedUserTypes.value,
+      normalizedUserCategories.value,
+      allowSelectUserByMode.value,
+      selectorScope(activeOrgLoadApi.value).tenantId,
+    ]),
+  (_, __, cleanup) => {
+    let valid = true;
+    cleanup(() => {
+      valid = false;
+    });
+    labels.value = {};
+    if (!needLabels.value) return;
+    const base = '/com.levin.oak.base/V1/api';
+    const load = async (
+      field: keyof SelectorLabels,
+      values: string[],
+      code: string,
+      isEnum: boolean,
+    ) => {
+      if (!values.length) return;
+      try {
+        const rows = await (isEnum ? fetchEnumOptions : fetchDictOptions)(
+          'com.levin.oak.base.entities.' + code,
+          base,
+        );
+        if (valid)
+          labels.value[field] = Object.fromEntries(
+            rows.map((row) => [String(row.value), String(row.label)]),
+          );
+      } catch {
+        // 字典服务暂不可用不阻断候选请求，保留真实编码。
+      }
+    };
+    void load('orgTypes', normalizedOrgTypes.value, 'Org$Type', true);
+    void load(
+      'orgCategories',
+      normalizedOrgCategories.value,
+      'Org.category',
+      false,
+    );
+    if (allowSelectUserByMode.value) {
+      void load('userTypes', normalizedUserTypes.value, 'User.type', false);
+      void load(
+        'userCategories',
+        normalizedUserCategories.value,
+        'User$Category',
+        true,
+      );
+    }
+  },
+  { immediate: true },
+);
 
 const nodeMap = computed(() => {
   const map = new Map<string, UserOrgTreeSelectNode>();
@@ -336,7 +545,7 @@ const treeValue = computed(() => {
   return selectedKeys.value[0];
 });
 
-const displayTreeData = computed(() => {
+const validTreeData = computed(() => {
   const existingKeys = new Set(nodeMap.value.keys());
   const selectedGroup = buildSelectedRecordGroupNode(
     [...selectedRecordMap.value.values()],
@@ -357,6 +566,58 @@ const displayTreeData = computed(() => {
   const nodes = addSearchUsers(orgTreeData.value);
   return selectedGroup ? [selectedGroup, ...nodes] : nodes;
 });
+
+const displayTreeData = computed(() =>
+  compressed.value && hasOrgFilters.value
+    ? compressSelectorPaths(validTreeData.value)
+    : validTreeData.value,
+);
+
+function toggleCompression() {
+  // 展开压缩段后恢复其内部层级，不改变真实树或触发加载器。
+  if (compressed.value) {
+    const expanded = new Set(treeExpandedKeys.value);
+    for (const node of flattenUserOrgTreeNodes(displayTreeData.value)) {
+      if (expanded.has(node.key))
+        node.collapsedKeys?.forEach((key) => expanded.add(key));
+    }
+    treeExpandedKeys.value = [...expanded];
+  }
+  compressed.value = !compressed.value;
+}
+const renderDropdown: NonNullable<TreeSelectProps['dropdownRender']> = ({
+  menuNode,
+} = {}) => {
+  return h('div', [
+    hasOrgFilters.value &&
+      h('div', { class: 'user-org-selector__tools' }, [
+        h(
+          'button',
+          {
+            type: 'button',
+            'aria-label': '压缩路径',
+            'aria-pressed': compressed.value,
+            class: 'user-org-selector__compress',
+            onMousedown: (e: MouseEvent) => {
+              e.preventDefault();
+              e.stopPropagation();
+            },
+            onClick: (e: MouseEvent) => {
+              e.stopPropagation();
+              toggleCompression();
+            },
+          },
+          [h('span', { 'aria-hidden': true }), '压缩路径'],
+        ),
+      ]),
+    // “全部”和已选回显可能让树组件跳过空状态。
+    noMatches.value &&
+      dropdownTreeData.value.length > 0 &&
+      !searchValue.value &&
+      renderEmpty(),
+    menuNode,
+  ]);
+};
 
 // 仅下拉查询使用。清空节点不加入业务节点索引或已选记录。
 const clearKey = 'query:clear';
@@ -381,7 +642,7 @@ const inlineTreeData = computed(() => {
       const children = filterNodes(node.children || []);
       const matches = matchesPinyinFuzzySearch(
         keyword,
-        String(node.title || ''),
+        String(node.pathTitle || node.title || ''),
       );
       return matches || children.length > 0
         ? [{ ...node, children: matches ? node.children : children }]
@@ -400,6 +661,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   setPopupTracking(false);
+  orgTreeGeneration++;
+  resolveGeneration++;
   searchGeneration++;
   clearTimeout(searchTimer);
 });
@@ -448,33 +711,46 @@ watch(
 );
 
 watch(
-  () => [
-    props.maxLoadDeep,
-    props.onlyLeafNode,
-    props.onlyNotLeafNode,
-    props.onlyShowTypeMatchNode,
-    props.orgLoadMode,
-    props.orgTypes,
-    props.orgCategories,
-    props.rootOrgIdList,
-    props.selectableTypes,
-    props.tenantOptions,
-    props.showTenantNodes,
-  ],
+  // 只比较序列化后的条件值。深度监听会在父组件重新创建同值数组时循环请求。
+  () =>
+    JSON.stringify([
+      props.maxLoadDeep,
+      props.onlyLeafNode,
+      props.onlyNotLeafNode,
+      props.orgLoadMode,
+      orgFilters.value,
+      userFilters.value,
+      selectorScope(activeOrgLoadApi.value).tenantId,
+      selectorScope(activeUserLoadApi.value).tenantId,
+      props.userApiModuleBase,
+      props.userListPath,
+      props.rootOrgIdList,
+      props.selectableTypes,
+      props.tenantOptions,
+      props.showTenantNodes,
+    ]),
   () => {
     orgTreeGeneration++;
+    resolveGeneration++;
+    selectedRecordMap.value = new Map();
+    mergeSelectedRecords(props.selectedRecords);
+    loadedOrgNodeKeys.value = new Set();
+    treeExpandedKeys.value = [];
+    expandedKeysBeforeSearch.value = undefined;
+    loadingOrgNodeKeys.value = new Set();
     searchGeneration++;
+    searching.value = false;
+    searchFailed.value = false;
     clearTimeout(searchTimer);
     searchUsersByOrg.value = new Map();
     // 首次进入保持空候选，只有已打开过选择器时才随配置变化刷新。
     if (hasLoadedOrgTree.value || orgTreeLoadPromise) {
       hasLoadedOrgTree.value = false;
       orgTreeData.value = [];
-      void loadOrgTree();
+      orgTreeLoadPromise = undefined;
+      void loadOrgTree().catch(() => undefined);
+      if (searchValue.value.trim()) handleSearch(searchValue.value);
     }
-  },
-  {
-    deep: true,
   },
 );
 
@@ -492,13 +768,7 @@ async function handleDropdownVisibleChange(visible: boolean) {
 
 function loadOrgTree() {
   if (orgTreeLoadPromise) return orgTreeLoadPromise;
-  const pending = (async () => {
-    let generation: number;
-    do {
-      generation = orgTreeGeneration;
-      await performLoadOrgTree(generation);
-    } while (generation !== orgTreeGeneration);
-  })().finally(() => {
+  const pending = performLoadOrgTree(orgTreeGeneration).finally(() => {
     if (orgTreeLoadPromise === pending) orgTreeLoadPromise = undefined;
   });
   orgTreeLoadPromise = pending;
@@ -507,14 +777,22 @@ function loadOrgTree() {
 
 async function performLoadOrgTree(generation: number) {
   loading.value = true;
+  loadFailed.value = false;
 
   try {
-    const data = activeOrgLoadApi.value
-      ? await activeOrgLoadApi.value(buildOrgLoadContext())
-      : await rbacService.fetchAuthorizedOrgTree({
-          assembleTree: true,
-          rootOrgIdList: normalizedRootOrgIds.value,
-        });
+    const noCandidates =
+      !orgFilters.value ||
+      (!userFilters.value &&
+        props.selectableTypes.every((kind) => kind === 'user'));
+    const data = noCandidates
+      ? []
+      : activeOrgLoadApi.value
+        ? await activeOrgLoadApi.value(buildOrgLoadContext())
+        : await rbacService.fetchAuthorizedOrgTree({
+            ...orgFilters.value,
+            assembleTree: true,
+            rootOrgIdList: normalizedRootOrgIds.value,
+          });
 
     if (generation !== orgTreeGeneration) return;
 
@@ -522,10 +800,10 @@ async function performLoadOrgTree(generation: number) {
       maxLoadDeep: props.maxLoadDeep,
       onlyLeafNode: props.onlyLeafNode,
       onlyNotLeafNode: props.onlyNotLeafNode,
-      onlyShowTypeMatchNode: props.onlyShowTypeMatchNode,
+      onlyShowTypeMatchNode: hasOrgFilters.value,
       orgLoadMode: props.orgLoadMode,
       orgTypes: normalizedOrgTypes.value,
-      orgCategories: props.orgCategories,
+      orgCategories: normalizedOrgCategories.value,
       selectableTypes: props.selectableTypes,
     });
     // 平台用户才按租户包装组织根；租户名称优先取组织返回值，缺失时使用授权租户候选补齐。
@@ -573,11 +851,14 @@ async function performLoadOrgTree(generation: number) {
   } catch (error) {
     if (generation !== orgTreeGeneration) return;
     orgTreeData.value = [];
+    loadFailed.value = true;
     notifyApiErrorOnce(error);
     throw error;
   } finally {
-    loading.value = false;
-    await resolveMissingSelectedRecords();
+    if (generation === orgTreeGeneration) {
+      loading.value = false;
+      await resolveMissingSelectedRecords();
+    }
   }
 }
 
@@ -593,6 +874,7 @@ async function handleLoadData(treeNode: Record<string, any>) {
     return;
   }
 
+  const generation = orgTreeGeneration;
   const nextLoadingKeys = new Set(loadingOrgNodeKeys.value);
   nextLoadingKeys.add(key);
   loadingOrgNodeKeys.value = nextLoadingKeys;
@@ -602,15 +884,15 @@ async function handleLoadData(treeNode: Record<string, any>) {
       props.orgLoadMode === 'lazy' && !node.loadAttempted && !node.isLeaf
         ? await loadOrgChildren(node)
         : [];
-    const users = node.canLoadUsers ? await loadUsersForOrg(node) : [];
+    if (generation !== orgTreeGeneration) return;
+    const users =
+      node.canLoadUsers && userFilters.value ? await loadUsersForOrg(node) : [];
+    if (generation !== orgTreeGeneration) return;
     const userNodes = users
+      .filter((item) => !item.orgId || String(item.orgId) === node.id)
       .map((item) => normalizeUserSelectorRecord(item, node))
       .filter((record) => record.id)
-      .filter((record) =>
-        normalizedUserTypes.value.length === 0
-          ? true
-          : normalizedUserTypes.value.includes(String(record.type || '')),
-      )
+      .filter(matchesUser)
       .map((record) =>
         toUserOrgTreeSelectNode(record, {
           isLeaf: true,
@@ -623,18 +905,26 @@ async function handleLoadData(treeNode: Record<string, any>) {
       ...userNodes,
     ]);
     node.loadAttempted = true;
+    node.pendingChildren = false;
     node.hasChildren = node.children.length > 0;
     node.isLeaf = node.children.length === 0;
-    orgTreeData.value = [...orgTreeData.value];
+    orgTreeData.value = hasFilters.value
+      ? pruneSelectorPaths(
+          orgTreeData.value,
+          hasUserFilters.value && !props.selectableTypes.includes('org'),
+        )
+      : [...orgTreeData.value];
     mergeSelectedRecords(userNodes);
     loadedOrgNodeKeys.value = new Set([key, ...loadedOrgNodeKeys.value]);
   } catch (error) {
+    if (generation !== orgTreeGeneration) return;
     notifyApiErrorOnce(error);
     throw error;
   } finally {
     const nextLoadingKeys = new Set(loadingOrgNodeKeys.value);
     nextLoadingKeys.delete(key);
-    loadingOrgNodeKeys.value = nextLoadingKeys;
+    if (generation === orgTreeGeneration)
+      loadingOrgNodeKeys.value = nextLoadingKeys;
   }
 }
 
@@ -644,6 +934,7 @@ async function loadUsersForOrg(org: UserOrgSelectorRecord) {
       org,
       orgId: org.id,
       userTypes: normalizedUserTypes.value,
+      userCategories: normalizedUserCategories.value,
     });
   }
 
@@ -651,10 +942,10 @@ async function loadUsersForOrg(org: UserOrgSelectorRecord) {
     props.userListPath,
     {
       enable: true,
-      inType:
-        normalizedUserTypes.value.length > 0
-          ? normalizedUserTypes.value
-          : undefined,
+      ...selectorFilters(
+        normalizedUserTypes.value,
+        normalizedUserCategories.value,
+      ),
       loadOrg: true,
       orgId: org.id,
       pageIndex: 1,
@@ -680,6 +971,7 @@ async function loadOrgChildren(org: UserOrgTreeSelectNode) {
         }),
       )
     : await rbacService.fetchAuthorizedOrgTree({
+        ...orgFilters.value,
         assembleTree: true,
         rootOrgIdList: [org.id],
       });
@@ -691,10 +983,11 @@ async function loadOrgChildren(org: UserOrgTreeSelectNode) {
     maxLoadDeep: props.maxLoadDeep,
     onlyLeafNode: props.onlyLeafNode,
     onlyNotLeafNode: props.onlyNotLeafNode,
-    onlyShowTypeMatchNode: props.onlyShowTypeMatchNode,
+    onlyShowTypeMatchNode: hasOrgFilters.value,
     orgLoadMode: props.orgLoadMode,
     orgTypes: normalizedOrgTypes.value,
-    orgCategories: props.orgCategories,
+    orgCategories: normalizedOrgCategories.value,
+    selectableTypes: props.selectableTypes,
   });
 }
 
@@ -731,9 +1024,10 @@ function buildOrgLoadContext(
     selectableTypes: props.selectableTypes,
     onlyLeafNode: props.onlyLeafNode,
     onlyNotLeafNode: props.onlyNotLeafNode,
-    onlyShowTypeMatchNode: props.onlyShowTypeMatchNode,
+    onlyShowTypeMatchNode: hasOrgFilters.value,
     orgLoadMode: props.orgLoadMode,
     orgTypes: normalizedOrgTypes.value,
+    orgCategories: normalizedOrgCategories.value,
     parentOrg: extra.parentOrg,
     parentOrgId: extra.parentOrgId,
     rootOrgIdList,
@@ -743,12 +1037,16 @@ function buildOrgLoadContext(
 // TreeSelect 独立勾选时返回带标签的对象；对外仍只按受信节点键解析记录。
 function handleChange(value?: string | Array<string | { value: string }>) {
   const values = Array.isArray(value) ? value : value ? [value] : [];
-  const clear = props.allLabel && values.some(
-    (item) => (typeof item === 'string' ? item : item.value) === clearKey,
-  );
+  const clear =
+    props.allLabel &&
+    values.some(
+      (item) => (typeof item === 'string' ? item : item.value) === clearKey,
+    );
   const records = enforceSelectionLimit(
     (clear ? [] : values)
-      .map((item) => getRecordByKey(typeof item === 'string' ? item : item.value))
+      .map((item) =>
+        getRecordByKey(typeof item === 'string' ? item : item.value),
+      )
       .filter(Boolean) as UserOrgSelectorRecord[],
   );
 
@@ -841,6 +1139,7 @@ function getRecordByKey(key: string) {
   const node = nodeMap.value.get(key);
 
   if (node) {
+    if (node.disabled || node.selectable === false) return;
     return toRecord(node);
   }
 
@@ -922,6 +1221,7 @@ function mergeSelectedRecords(records: UserOrgSelectorRecord[]) {
 }
 
 async function resolveMissingSelectedRecords() {
+  const generation = ++resolveGeneration;
   if (!props.resolveRecords) {
     return;
   }
@@ -936,7 +1236,7 @@ async function resolveMissingSelectedRecords() {
   }
 
   const records = await props.resolveRecords([...new Set(unresolvedIds)]);
-  mergeSelectedRecords(records || []);
+  if (generation === resolveGeneration) mergeSelectedRecords(records || []);
 }
 
 function mergeChildrenByKey(
@@ -1036,10 +1336,43 @@ function getNodeTitleParts(title: string) {
   return parts.length > 0 ? parts : [{ highlighted: false, text: title }];
 }
 
+const activeUserSearchApi = computed(() => {
+  if (props.userSearchApi) return props.userSearchApi;
+  // 自定义人员加载器可能另有限制，不能切换到不带范围的默认搜索。
+  if (
+    activeUserLoadApi.value ||
+    !(
+      normalizedUserTypes.value.length ||
+      normalizedUserCategories.value.length ||
+      normalizedOrgTypes.value.length ||
+      normalizedOrgCategories.value.length
+    )
+  )
+    return;
+  return async ({ orgId, keyword }: { orgId: string; keyword: string }) => {
+    const result = await fetchCrudList<Record<string, any>>(
+      props.userListPath,
+      {
+        enable: true,
+        orgId,
+        containsName: keyword,
+        ...userFilters.value,
+        pageIndex: 1,
+        pageSize: props.userPageSize,
+      },
+      props.userApiModuleBase,
+      { globalUserOrgContext: { orgIds: [orgId] } },
+    );
+    return result.items || [];
+  };
+});
+
 function handleSearch(value: string) {
   const query = value.trim();
   const keyword = query.toLocaleLowerCase();
   const generation = ++searchGeneration;
+  searching.value = false;
+  searchFailed.value = false;
   clearTimeout(searchTimer);
   searchUsersByOrg.value = new Map();
 
@@ -1057,10 +1390,12 @@ function handleSearch(value: string) {
   searchValue.value = value;
   treeExpandedKeys.value = getSearchExpandedKeys(orgTreeData.value, keyword);
   if (
-    props.userSearchApi &&
+    activeUserSearchApi.value &&
+    userFilters.value &&
     allowSelectUserByMode.value &&
     keyword.length <= 128
   ) {
+    searching.value = true;
     searchTimer = setTimeout(() => void searchUsers(query, generation), 300);
   }
 }
@@ -1081,7 +1416,16 @@ async function searchUsers(
       throw new Error('组织过多，请先缩小范围或手动选择');
     for (const org of orgs) {
       guard?.();
-      const users = await props.userSearchApi!({ orgId: org.id, keyword });
+      const users = await activeUserSearchApi.value!({
+        orgId: org.id,
+        keyword,
+        ...(normalizedUserTypes.value.length
+          ? { userTypes: normalizedUserTypes.value }
+          : {}),
+        ...(normalizedUserCategories.value.length
+          ? { userCategories: normalizedUserCategories.value }
+          : {}),
+      });
       if (generation !== searchGeneration) return;
       results.set(
         org.key,
@@ -1089,11 +1433,7 @@ async function searchUsers(
           .filter((item) => !item.orgId || String(item.orgId) === org.id)
           .map((item) => normalizeUserSelectorRecord(item, org))
           .filter((item) => item.id)
-          .filter(
-            (item) =>
-              normalizedUserTypes.value.length === 0 ||
-              normalizedUserTypes.value.includes(String(item.type || '')),
-          )
+          .filter(matchesUser)
           .map((item) =>
             toUserOrgTreeSelectNode(item, { isLeaf: true, selectable: true }),
           ),
@@ -1103,12 +1443,17 @@ async function searchUsers(
     if (generation !== searchGeneration) return;
     searchUsersByOrg.value = results;
     treeExpandedKeys.value = getSearchExpandedKeys(
-      displayTreeData.value,
+      validTreeData.value,
       keyword,
     );
   } catch (error) {
     if (guard) throw new Error('候选加载未完成，请手动选择');
-    if (generation === searchGeneration) notifyApiErrorOnce(error);
+    if (generation === searchGeneration) {
+      searchFailed.value = true;
+      notifyApiErrorOnce(error);
+    }
+  } finally {
+    if (generation === searchGeneration) searching.value = false;
   }
 }
 
@@ -1117,12 +1462,18 @@ async function resolveVisibleNames(names: string[], check: () => void) {
   if (props.disabled || (!effectiveMultiple.value && names.length !== 1))
     throw new Error('选择器当前不可用');
   const generation = ++searchGeneration;
+  searching.value = false;
+  searchFailed.value = false;
   clearTimeout(searchTimer);
   if (!hasLoadedOrgTree.value) await loadOrgTree();
   const ids = [];
   for (const name of names) {
     check();
-    if (allowSelectUserByMode.value && props.userSearchApi)
+    if (
+      allowSelectUserByMode.value &&
+      activeUserSearchApi.value &&
+      userFilters.value
+    )
       await searchUsers(name, generation, check);
     check();
     if (props.disabled || generation !== searchGeneration)
@@ -1151,7 +1502,10 @@ async function resolveVisibleNames(names: string[], check: () => void) {
 }
 defineExpose({ resolveVisibleNames });
 function filterTreeNode(input: string, node: Record<string, any>) {
-  return matchesPinyinFuzzySearch(input, String(node.title || ''));
+  return matchesPinyinFuzzySearch(
+    input,
+    String(node.pathTitle || node.title || ''),
+  );
 }
 
 function handleInlineSelect(keys: Array<number | string>) {
@@ -1173,6 +1527,7 @@ function handleInlineExpand(keys: Array<number | string>) {
   <!-- 手机抽屉直接展示搜索和候选树，避免键盘出现时第二层浮动列表盖住输入框。 -->
   <div
     v-if="inline"
+    :title="matchHint"
     class="user-org-selector__inline"
     :class="{ 'user-org-selector__action-only': actionOnly }"
   >
@@ -1185,10 +1540,27 @@ function handleInlineExpand(keys: Array<number | string>) {
       type="search"
       @input="handleSearch(($event.target as HTMLInputElement).value)"
     />
+    <button
+      v-if="hasOrgFilters"
+      type="button"
+      aria-label="压缩路径"
+      :aria-pressed="compressed"
+      class="user-org-selector__compress"
+      @click="toggleCompression"
+    >
+      <span aria-hidden="true"></span>压缩路径
+    </button>
     <div
       class="user-org-selector__inline-tree"
       data-testid="user-org-selector-inline-tree"
     >
+      <span
+        v-if="emptyText && (!inlineTreeData.length || noMatches)"
+        role="status"
+        class="user-org-selector__empty"
+        :title="emptyHint"
+        >{{ emptyText }}</span
+      >
       <Tree
         :checkable="effectiveMultiple && !actionOnly"
         :check-strictly="independentOrgChecks"
@@ -1206,6 +1578,7 @@ function handleInlineExpand(keys: Array<number | string>) {
         <template #title="node">
           <span
             class="user-org-selector__node-title"
+            :title="node.pathTitle"
             :class="[
               {
                 'user-org-selector__disabled-org-title':
@@ -1247,68 +1620,118 @@ function handleInlineExpand(keys: Array<number | string>) {
       </Tree>
     </div>
   </div>
-  <div v-else ref="selectorRoot" class="w-full">
-  <TreeSelect
-    v-bind="selectViewport.tree"
-    :allow-clear="allowClear"
-    :disabled="disabled"
-    :filter-tree-node="filterTreeNode"
-    :load-data="handleLoadData"
-    :loading="loading"
-    :multiple="effectiveMultiple"
-    :dropdown-match-select-width="false"
-    :data-query-all="allLabel ? true : undefined"
-    :placeholder="placeholder"
-    :popup-class-name="`user-org-selector__dropdown ${dropdownClass}`"
-    :show-search="showSearch"
-    :tree-checkable="effectiveMultiple"
-    :tree-check-strictly="independentOrgChecks"
-    :tree-data="dropdownTreeData"
-    :value="treeValue"
-    :virtual="false"
-    class="w-full"
-    tree-node-filter-prop="title"
-    v-model:tree-expanded-keys="treeExpandedKeys"
-    @change="handleChange"
-    @dropdown-visible-change="handleDropdownVisibleChange"
-    @search="handleSearch"
-  >
-    <template #title="node">
-      <span
-        class="user-org-selector__node-title"
-        :class="[
-          {
-            'user-org-selector__disabled-org-title':
-              node.kind === 'org' && node.disabled,
-          },
-        ]"
-      >
-        <IconifyIcon
-          v-if="showNodeIcons && node.key !== clearKey"
-          :icon="getUserOrgSelectorNodeIcon(node)"
-          class="user-org-selector__node-icon"
-        />
-        <span>
-          <template
-            v-for="(part, index) in getNodeTitleParts(String(node.title || ''))"
-            :key="`${node.key}-${index}`"
-          >
-            <mark
-              v-if="part.highlighted"
-              class="user-org-selector__node-highlight"
+  <div v-else ref="selectorRoot" :title="matchHint" class="w-full">
+    <TreeSelect
+      v-bind="selectViewport.tree"
+      :allow-clear="allowClear"
+      :disabled="disabled"
+      :filter-tree-node="filterTreeNode"
+      :load-data="handleLoadData"
+      :loading="loading"
+      :multiple="effectiveMultiple"
+      :dropdown-match-select-width="false"
+      :dropdown-render="hasFilters ? renderDropdown : undefined"
+      :not-found-content="emptyText ? renderEmpty() : undefined"
+      :data-query-all="allLabel ? true : undefined"
+      :placeholder="placeholder"
+      :popup-class-name="`user-org-selector__dropdown ${dropdownClass}`"
+      :show-search="showSearch"
+      :tree-checkable="effectiveMultiple"
+      :tree-check-strictly="independentOrgChecks"
+      :tree-data="dropdownTreeData"
+      :value="treeValue"
+      :virtual="false"
+      class="w-full"
+      tree-node-filter-prop="title"
+      v-model:tree-expanded-keys="treeExpandedKeys"
+      @change="handleChange"
+      @dropdown-visible-change="handleDropdownVisibleChange"
+      @search="handleSearch"
+    >
+      <template #title="node">
+        <span
+          class="user-org-selector__node-title"
+          :title="node.pathTitle"
+          :class="[
+            {
+              'user-org-selector__disabled-org-title':
+                node.kind === 'org' && node.disabled,
+            },
+          ]"
+        >
+          <IconifyIcon
+            v-if="showNodeIcons && node.key !== clearKey"
+            :icon="getUserOrgSelectorNodeIcon(node)"
+            class="user-org-selector__node-icon"
+          />
+          <span>
+            <template
+              v-for="(part, index) in getNodeTitleParts(
+                String(node.title || ''),
+              )"
+              :key="`${node.key}-${index}`"
             >
-              {{ part.text }}
-            </mark>
-            <template v-else>{{ part.text }}</template>
-          </template>
+              <mark
+                v-if="part.highlighted"
+                class="user-org-selector__node-highlight"
+              >
+                {{ part.text }}
+              </mark>
+              <template v-else>{{ part.text }}</template>
+            </template>
+          </span>
         </span>
-      </span>
-    </template>
-  </TreeSelect>
+      </template>
+    </TreeSelect>
   </div>
 </template>
 
 <style>
+.user-org-selector__tools {
+  display: flex;
+  justify-content: flex-end;
+  border-bottom: 1px solid hsl(var(--border));
+  padding: 0.25rem 0.5rem;
+}
+.user-org-selector__compress {
+  display: inline-flex;
+  align-self: flex-end;
+  align-items: center;
+  gap: 0.375rem;
+  color: hsl(var(--foreground));
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  padding: 0.25rem;
+  font-size: 0.8125rem;
+}
+.user-org-selector__compress span {
+  display: flex;
+  align-items: center;
+  padding: 0.125rem;
+  width: 1.75rem;
+  height: 1rem;
+  background: hsl(var(--muted-foreground));
+  border-radius: 1rem;
+}
+.user-org-selector__compress span::before {
+  content: '';
+  background: hsl(var(--background));
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+}
+.user-org-selector__compress[aria-pressed='true'] span {
+  justify-content: flex-end;
+  background: hsl(var(--primary));
+}
+.user-org-selector__empty {
+  display: block;
+  padding: 0.75rem;
+  text-align: center;
+  color: hsl(var(--muted-foreground));
+}
+
 .user-org-selector__inline {
   display: flex;
   flex: 1 1 auto;
@@ -1434,7 +1857,9 @@ function handleInlineExpand(keys: Array<number | string>) {
 </style>
 
 <style scoped>
-:deep([data-query-all]:not(.ant-select-disabled) .ant-select-selection-placeholder) {
+:deep(
+  [data-query-all]:not(.ant-select-disabled) .ant-select-selection-placeholder
+) {
   color: hsl(var(--foreground));
   opacity: 1;
 }

@@ -1,3 +1,12 @@
+import type { SelectorFilters } from './user-org-selector-utils';
+import {
+  filteredCandidate,
+  intersectFilters,
+  matchesSelectorUser,
+  normalizeUserSelectorRecord,
+  scopedLoader,
+  selectorFilters,
+} from './user-org-selector-utils';
 import type { CrudFieldConfig } from './types';
 import type {
   UserOrgSelectorLoadUsers,
@@ -8,60 +17,137 @@ import { fetchCrudList } from '../api';
 import { rbacService } from '../app/api/rbac-service';
 import { filterTenantOrganizations } from './crud-org-selector';
 
-/** 默认按当前组织逐页读取启用的可访问用户。 */
-export function getCrudUserLoadApi(
+type UserConditions = { userTypes?: string[]; userCategories?: string[] };
+function userLoader(
   field: CrudFieldConfig,
   apiModuleBase: string,
   tenantId?: string,
-  filters?: {inType?:string[]; inCategory?:string[]},
-): UserOrgSelectorLoadUsers {
-  const userLoadApi = field.userLoadApi;
-  if (userLoadApi && !tenantId) return userLoadApi;
-  if (userLoadApi && tenantId)
-    return async (context) => {
-      const users = await userLoadApi(context);
-      return users.filter(
-        (item) =>
-          String(item.tenantId || '') === tenantId &&
-          String(item.orgId || '') === context.orgId,
-      );
-    };
-  return async ({ orgId }) => {
+  filters?: SelectorFilters,
+) {
+  const fixed = intersectFilters(
+    selectorFilters(field.userTypes, field.userCategories),
+    filters,
+  );
+  const scope = { tenantId, filters: fixed };
+  function conditions(context: UserConditions) {
+    return (
+      fixed &&
+      intersectFilters(
+        fixed,
+        selectorFilters(context.userTypes, context.userCategories),
+      )
+    );
+  }
+
+  async function read(
+    context: UserConditions & { orgId: string; keyword?: string },
+  ) {
+    const where = conditions(context);
+    if (!where) return [];
+    const { orgId, keyword } = context;
     const users: Record<string, any>[] = [];
-    let pageIndex = 1;
-    const seenIds = new Set<string>();
-    for (;;) {
+    const seen = new Set<string>();
+    const search = keyword !== undefined;
+    for (let pageIndex = 1; ; pageIndex++) {
       const page = await fetchCrudList<Record<string, any>>(
         tenantId ? '/User/selectorCandidates' : '/User/list',
         {
           ...(tenantId ? { tenantId } : {}),
+          ...(search
+            ? tenantId
+              ? { keyword }
+              : { containsName: keyword }
+            : { loadOrg: true }),
           orgId,
-          loadOrg: true,
-          ...filters,
+          ...where,
           enable: field.userEnable ?? true,
           pageIndex,
           pageSize: 500,
         },
         apiModuleBase,
-        tenantId
-          ? { globalUserOrgContext: { tenantId, orgIds: [orgId] } }
-          : { globalUserOrgContext: { orgIds: [orgId] } },
+        {
+          globalUserOrgContext: tenantId
+            ? { tenantId, orgIds: [orgId] }
+            : { orgIds: [orgId] },
+        },
       );
-      if (page.items.length === 0) {
-        if (seenIds.size < page.totals) throw new Error('用户列表未完整加载');
+      if (!page.items.length) {
+        if (seen.size < page.totals)
+          throw new Error(
+            search ? '用户搜索结果未完整加载' : '用户列表未完整加载',
+          );
         return users;
       }
-      if (page.totals <= 0) throw new Error('用户列表缺少有效总数');
+      if (page.totals <= 0)
+        throw new Error(
+          search ? '用户搜索结果缺少有效总数' : '用户列表缺少有效总数',
+        );
       for (const user of page.items) {
         const id = String(user.id ?? '');
-        if (!id || seenIds.has(id)) throw new Error('用户列表分页数据不完整');
-        seenIds.add(id);
-        users.push(user);
+        if (!id || seen.has(id))
+          throw new Error(
+            search ? '用户搜索分页数据不完整' : '用户列表分页数据不完整',
+          );
+        seen.add(id);
+        if (user.orgId != null && String(user.orgId) !== orgId) continue;
+        if (
+          tenantId &&
+          user.tenantId != null &&
+          String(user.tenantId) !== tenantId
+        )
+          continue;
+        users.push(
+          tenantId && (where.inType || where.inCategory)
+            ? { ...user, [filteredCandidate]: where }
+            : user,
+        );
       }
-      if (seenIds.size >= page.totals) return users;
-      pageIndex++;
+      if (seen.size >= page.totals) return users;
     }
+  }
+  return { conditions, read, scope };
+}
+
+export function getCrudUserLoadApi(
+  field: CrudFieldConfig,
+  apiModuleBase: string,
+  tenantId?: string,
+  filters?: SelectorFilters,
+): UserOrgSelectorLoadUsers {
+  const { conditions, read, scope } = userLoader(
+    field,
+    apiModuleBase,
+    tenantId,
+    filters,
+  );
+  const custom = field.userLoadApi;
+  if (!custom) return scopedLoader(read, scope);
+  if (
+    !tenantId &&
+    scope.filters &&
+    !scope.filters.inType &&
+    !scope.filters.inCategory
+  )
+    return custom;
+  const load: UserOrgSelectorLoadUsers = async (context) => {
+    const where = conditions(context);
+    if (!where) return [];
+    const userTypes = where.inType ?? [],
+      userCategories = where.inCategory ?? [];
+    const users = await custom({ ...context, userTypes, userCategories });
+    return users.filter(
+      (item) =>
+        (!tenantId ||
+          (String(item.tenantId || '') === tenantId &&
+            String(item.orgId || '') === context.orgId)) &&
+        matchesSelectorUser(
+          normalizeUserSelectorRecord(item),
+          userTypes,
+          userCategories,
+        ),
+    );
   };
+  return scopedLoader(load, scope);
 }
 
 /** 搜索只使用公共授权接口；自定义候选必须自行提供安全搜索。 */
@@ -69,40 +155,15 @@ export function getCrudUserSearchApi(
   field: CrudFieldConfig,
   apiModuleBase: string,
   tenantId?: string,
-  filters?: {inType?:string[]; inCategory?:string[]},
+  filters?: SelectorFilters,
 ) {
   if (field.userLoadApi) return undefined;
-  return async ({ orgId, keyword }: { keyword: string; orgId: string }) => {
-    const users: Record<string, any>[] = [];
-    const seen = new Set<string>();
-    let pageIndex = 1;
-    for (;;) {
-      const page = await fetchCrudList<Record<string, any>>(
-        tenantId ? '/User/selectorCandidates' : '/User/list',
-        {
-          ...(tenantId ? { tenantId, keyword } : { containsName: keyword }),
-          orgId,
-          ...filters,
-          enable: field.userEnable ?? true,
-          pageIndex,
-          pageSize: 500,
-        },
-        apiModuleBase,
-        tenantId
-          ? { globalUserOrgContext: { tenantId, orgIds: [orgId] } }
-          : { globalUserOrgContext: { orgIds: [orgId] } },
-      );
-      for (const user of page.items) {
-        const id = String(user.id || '');
-        if (!id || seen.has(id)) throw new Error('用户搜索分页数据不完整');
-        seen.add(id);
-        users.push(user);
-      }
-      if (users.length >= page.totals) return users;
-      if (page.items.length === 0) throw new Error('用户搜索结果未完整加载');
-      pageIndex++;
-    }
-  };
+  const { read, scope } = userLoader(field, apiModuleBase, tenantId, filters);
+  return scopedLoader(
+    (context: UserConditions & { orgId: string; keyword: string }) =>
+      read(context),
+    scope,
+  );
 }
 
 /** 读取已有 ID 的名称，特殊候选范围由页面提供对应解析器。 */

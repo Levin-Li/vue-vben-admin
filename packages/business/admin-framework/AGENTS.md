@@ -71,7 +71,7 @@ API 方法权限的服务级默认值与覆盖规则见 [服务权限默认值�
 
 个人中心手机布局与操作见 [使用指南](docs/profile-mobile.md)。
 
-标准 CRUD 租户与组织选择及查询联动见 [用户与组织选择器使用指南](docs/components/user-org-selector.md)。
+标准 CRUD 租户与组织选择及查询联动见 [用户与组织选择器使用指南](docs/components/user-org-selector.md) 和 [第三方用户手册](src/framework-commons/docs/第三方用户手册.md)。
 
 页面组织和用户摘要见 [页面摘要指南](docs/page-user-org-summary.md)。
 

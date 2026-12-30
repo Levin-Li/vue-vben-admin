@@ -262,3 +262,68 @@ describe('公共 CRUD 用户选择器数据加载', () => {
     });
   });
 });
+
+it('静态条件与动态条件按字段求交，空交集禁止请求', async () => {
+  fetchList.mockReset().mockResolvedValue({ items: [], totals: 0 });
+  const config = { key: 'owner', label: '负责人' };
+  const filters = { inType: ['A', 'B'], inCategory: ['Staff', 'TmpStaff'] };
+  const dynamic = {
+    orgId: 'org',
+    userTypes: ['B', 'C'],
+    userCategories: ['Staff', 'ExternalStaff'],
+  };
+  const load = getCrudUserLoadApi(config, '/api', 'tenant', filters);
+  const search = getCrudUserSearchApi(config, '/api', 'tenant', filters)!;
+  await load({ ...dynamic, org: {} as never });
+  await search({ ...dynamic, keyword: '姓名' });
+  expect(fetchList).toHaveBeenCalledTimes(2);
+  for (const [, params] of fetchList.mock.calls)
+    expect(params).toMatchObject({
+      inType: ['B'],
+      inCategory: ['Staff'],
+      tenantId: 'tenant',
+      orgId: 'org',
+    });
+  expect(
+    await load({ ...dynamic, userTypes: ['C'], org: {} as never }),
+  ).toEqual([]);
+  expect(
+    await search({
+      ...dynamic,
+      userCategories: ['VipVisitor'],
+      keyword: '姓名',
+    }),
+  ).toEqual([]);
+  expect(fetchList).toHaveBeenCalledTimes(2);
+  expect(filters.inType).toEqual(['A', 'B']);
+});
+
+it('自定义候选同样收到收窄条件，不能扩大租户或组织', async () => {
+  const custom = vi.fn(async () => [
+    { id: 'ok', orgId: 'org', tenantId: 't', type: 'A', category: 'Staff' },
+    {
+      id: 'outside',
+      orgId: 'other',
+      tenantId: 't',
+      type: 'A',
+      category: 'Staff',
+    },
+    { id: 'type', orgId: 'org', tenantId: 't', type: 'B', category: 'Staff' },
+  ]);
+  const load = getCrudUserLoadApi(
+    { key: 'id', label: '用户', userLoadApi: custom },
+    '/api',
+    't',
+    { inType: ['A'] },
+  );
+  const rows = await load({
+    org: {} as never,
+    orgId: 'org',
+    userTypes: ['A', 'B'],
+    userCategories: ['Staff'],
+  });
+  expect(custom).toHaveBeenCalledWith(
+    expect.objectContaining({ userTypes: ['A'], userCategories: ['Staff'] }),
+  );
+  expect(rows.map((row) => row.id)).toEqual(['ok']);
+});

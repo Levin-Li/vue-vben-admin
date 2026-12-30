@@ -150,30 +150,34 @@ interface UserOrgSelectorRecord {
 | `rootOrgIdList` | `[]` | 限定授权组织树根节点；空数组使用默认授权根。 |
 | `onlyLeafNode` | `false` | 仅叶子组织可选，树形路径仍可展示。 |
 | `onlyNotLeafNode` | `false` | 仅非叶子组织可选，树形路径仍可展示。 |
-| `onlyShowTypeMatchNode` | `false` | 是否隐藏类型不匹配的组织并压缩可见层级。 |
+| `orgCategories` | `[]` | 组织类别字典编码，限制组织选择和人员来源。 |
+| `userCategories` | `[]` | 账号类别枚举名，应用于人员展开和搜索。 |
+| `compressUnmatchedNodes` | `true` | 设置面板“压缩路径”开关的初始值。 |
+| `showMatchHint` | `false` | 悬停输入框显示生效条件。剪空时提示不受此参数限制。 |
+| `onlyShowTypeMatchNode` | 已废弃 | 保留旧参数声明，传入 `false` 也不能关闭剪枝。 |
 | `maxLoadDeep` | `0` | 最大组织加载深度；`0` 不限制，根组织按第 1 层计算。 |
 
-### `orgTypes` 与 `onlyShowTypeMatchNode` 的区别
+### 按条件选取组织或人员
 
-只配置 `orgTypes` 时，类型不匹配的组织仍会作为树形路径显示，但不可选择、也不会作为用户加载入口。这适合需要理解真实组织归属关系的页面。
+使用配套的授权接口。标准 CRUD 的 `org-tree-select` 与 `user-tree-select` 字段以及独立组件均可直接传入下列条件。下例只限制人员来源组织，用户类型及账号类别不限。
 
-配置 `onlyShowTypeMatchNode=true` 后，类型不匹配的节点会从可见树中移除；若该节点已有匹配的子节点，子节点会被提升到上一层。因此它既是过滤，也是层级压缩，适合快速选择可操作组织的筛选场景。
-
-例如，只允许选择门店时：
-
-```text
-集团（不匹配）
-└─ 华东大区（不匹配）
-   └─ 上海门店（匹配）
+```vue
+<UserOrgSelector
+  v-model="userId"
+  :selectable-types="['user']"
+  :org-types="['ChannelPartner']"
+  :org-categories="['Distributor']"
+  show-match-hint
+/>
 ```
 
-开启 `onlyShowTypeMatchNode` 后可见树为：
+组织请求（含指定租户）和用户请求（含展开、搜索）分别传递本对象的 `inType` 与 `inCategory`。同字段多值用“或”，不同字段同时满足。固定与动态条件求交集，无交集时不放宽查询。只在授权范围内显示候选。指定租户的人员接口仍只返回 ID 和名称。改动租户或条件会刷新已打开的候选并丢弃旧请求结果。
 
-```text
-上海门店
-```
+指定组织条件后，前后端均从叶子向上递归剪掉无匹配的分支。后端保留有效路径的全部层级。未查明的懒加载分支在确认前保留。非匹配上级只能展开，不可选择或加载本级人员。仅选用户且限定用户条件时，展开后确认没有候选和有效后代的组织也会移除。
 
-注意：该上提逻辑依赖已加载到当前树的数据。不要将 `onlyShowTypeMatchNode=true` 与 `orgLoadMode="lazy"` 直接组合用于“匹配节点可能位于不匹配祖先下”的树：祖先被隐藏后无法展开，潜在的匹配后代也就无法触发加载。此类场景应保留路径（关闭该参数），或使用全量组织树加载。
+打开面板，在顶部切换“压缩路径”。例如华东、销售部、上海组之下只有甲分销商匹配，开启后保留华东和甲分销商，悬停华东可见“华东 → 销售部 → 上海组”。每个连续非匹配的单路区间保留首节点，遇到匹配节点、有效分叉、共享引用、租户边界或未知分支即停止。关闭后检查完整有效路径，无效叶子不会恢复。开关只作用于当前组件，重开沿用，搜索、选择和展开路径保留，无需重新查询。
+
+剪空显示“没有匹配的数据”。悬停可见逐行的“组织类型 = 渠道伙伴”“组织类别 = 分销商”等条件。组织类型、账号类别用枚举，组织类别、用户类型用数据字典。无法取得标签时回退原始编码。加载中、加载失败和无搜索结果有独立提示。验证时可在两种模式下分别测试有匹配和无匹配的组织，再检查返回的 ID 一致。
 
 ## 组织和用户加载
 
@@ -197,9 +201,9 @@ const orgLoadApi = async ({
   selectableTypes,
   onlyLeafNode,
   onlyNotLeafNode,
-  onlyShowTypeMatchNode,
   orgLoadMode,
   orgTypes,
+  orgCategories,
   parentOrg,
   parentOrgId,
   rootOrgIdList,
@@ -211,10 +215,11 @@ const orgLoadApi = async ({
 自定义用户加载器接收当前展开组织和用户类型：
 
 ```ts
-const userLoadApi = async ({ org, orgId, userTypes }) => {
+const userLoadApi = async ({ org, orgId, userTypes, userCategories }) => {
   const result = await userService.list({
     enable: true,
     inType: userTypes.length > 0 ? userTypes : undefined,
+    inCategory: userCategories?.length ? userCategories : undefined,
     loadOrg: true,
     orgId,
     pageIndex: 1,
@@ -245,9 +250,9 @@ const userLoadApi = async ({ org, orgId, userTypes }) => {
 
 公共 CRUD 用户字段配置 `type: 'user-tree-select'`，查询和表单只允许选择用户，默认单选并提交用户 ID；业务明确需要多选时配置 `multiple: true`。组织节点用于浏览，不作为用户字段的选中值。配置 `apiModuleBase` 指向用户接口所属模块，例如 `/com.levin.oak.base/V1/api`；默认用户请求及已有 ID 的名称回显均使用该前缀。
 
-租户用户默认按展开的授权组织逐页请求 `/User/list` 的全部用户，不额外过滤启用状态；可通过 `userEnable` 显式筛选。若业务有更窄的用户候选范围，配置 `userLoadApi`，按传入的组织加载该范围内的用户，并配置 `userResolveRecords` 安全解析已有 ID。自定义加载器负责完整分页与授权范围，不能把只返回第一页的通用选项加载器直接用作白名单。服务端仍须校验最终提交的用户和组织范围。
+租户用户默认按展开的授权组织逐页请求 `/User/list` 的可用用户，默认只查询启用用户。可通过 `userEnable` 显式筛选。若业务有更窄的用户候选范围，配置 `userLoadApi`，按传入的组织加载该范围内的用户，并配置 `userResolveRecords` 安全解析已有 ID。自定义加载器负责完整分页与授权范围，不能把只返回第一页的通用选项加载器直接用作白名单。服务端仍须校验最终提交的用户和组织范围。
 
-平台用户操作声明了 `tenantId` 的 CRUD 表单时，组织和用户字段依照所选租户加载，未选租户时不可选择；切换租户会清除组织、用户及声明 `tenantDependent: true` 的关联字段，并使旧候选请求失效。授权组织使用 `authorizedOrgListByTenant`；用户候选使用受控 `User/selectorCandidates` 接口，服务端校验资源权限、租户、授权组织、领域和密级，输出仅含用户 ID 与名称；用户回显也使用目标租户授权组织范围。需要按租户获取自定义候选的字段提供 `tenantLoadOptions(tenantId, keyword)`，组织候选须包含 `tenantId`；普通关联候选加载器须自行核验租户归属与授权。
+平台用户在查询区选择租户时，会清除旧组织和用户条件，使用所选租户的授权目录及人员候选。平台用户操作声明了 `tenantId` 的 CRUD 表单时，组织和用户字段依照所选租户加载，未选租户时不可选择；切换租户会清除组织、用户及声明 `tenantDependent: true` 的关联字段，并使旧候选请求失效。授权组织使用 `authorizedOrgListByTenant`；用户候选使用受控 `User/selectorCandidates` 接口，服务端校验资源权限、租户、授权组织、领域和密级，输出仅含用户 ID 与名称；用户回显也使用目标租户授权组织范围。需要按租户获取自定义候选的字段提供 `tenantLoadOptions(tenantId, keyword)`，组织候选须包含 `tenantId`；普通关联候选加载器须自行核验租户归属与授权。
 
 普通下拉字段配置 `tenantDependent: true` 和 `allowWithoutTenant: true` 后，未选择租户时使用 `loadOptions(keyword)`，已选时使用 `tenantLoadOptions(tenantId, keyword)`。两个加载器都应遵循当前用户的数据权限。以租户站点的完整域名为例，切换租户应清空旧值，重新打开下拉时只列出新租户的域名。清空租户后请求应省略 `tenantId`。
 

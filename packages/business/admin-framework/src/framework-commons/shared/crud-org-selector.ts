@@ -1,3 +1,8 @@
+import {
+  intersectFilters,
+  scopedLoader,
+  selectorFilters,
+} from './user-org-selector-utils';
 import type { CrudFieldConfig } from './types';
 import type { UserOrgSelectorLoadOrgTree } from './user-org-selector-types';
 
@@ -16,13 +21,15 @@ export async function getAuthorizedOrgTenantId(orgId: string): Promise<string> {
       visited.add(node);
       if (String(node.id || '') === orgId) {
         const tenant = String(node.tenantId || '').trim();
-        if (tenant) matches.add(tenant); else missingTenant = true;
+        if (tenant) matches.add(tenant);
+        else missingTenant = true;
       }
       if (Array.isArray(node.children)) visit(node.children);
     }
   };
   visit(tree || []);
-  if (missingTenant || matches.size !== 1) throw new Error('所选组织的授权租户不可确定');
+  if (missingTenant || matches.size !== 1)
+    throw new Error('所选组织的授权租户不可确定');
   return [...matches][0]!;
 }
 
@@ -43,19 +50,40 @@ export function getCrudOrgLoadApi(
   field: CrudFieldConfig,
   tenantId?: string,
 ): undefined | UserOrgSelectorLoadOrgTree {
-  if (tenantId)
-    return async () => {
+  const fixed = selectorFilters(field.orgTypes, field.orgCategories);
+  const scope = { tenantId, filters: fixed };
+  if (tenantId) {
+    const load: UserOrgSelectorLoadOrgTree = async (context) => {
+      const filters = intersectFilters(
+        fixed,
+        selectorFilters(context?.orgTypes, context?.orgCategories),
+      );
+      if (!filters) return [];
       let data: Record<string, any>[];
       if (field.tenantLoadOptions)
         data = await field.tenantLoadOptions(tenantId, '');
       else if (field.loadOptions) data = await field.loadOptions('');
       else if (field.options) data = field.options;
-      else data = await rbacService.fetchAuthorizedOrgTreeByTenant(tenantId);
+      else {
+        const roots = context?.parentOrgId
+          ? [context.parentOrgId]
+          : context?.rootOrgIdList;
+        const filtered = filters.inType || filters.inCategory;
+        data =
+          filtered || roots?.length
+            ? await rbacService.fetchAuthorizedOrgTreeByTenant(tenantId, {
+                ...filters,
+                ...(roots?.length ? { rootOrgIdList: roots } : {}),
+              })
+            : await rbacService.fetchAuthorizedOrgTreeByTenant(tenantId);
+      }
       return filterTenantOrganizations(data, tenantId);
     };
+    return scopedLoader(load, scope);
+  }
   const loader = field.loadOptions;
-  if (loader) return () => loader('');
+  if (loader) return scopedLoader(() => loader(''), scope);
   const options = field.options;
-  if (options) return async () => options;
+  if (options) return scopedLoader(async () => options, scope);
   return undefined;
 }

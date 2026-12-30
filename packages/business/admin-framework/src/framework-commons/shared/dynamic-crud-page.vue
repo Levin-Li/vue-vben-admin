@@ -1513,7 +1513,7 @@ function formTenantId(field: CrudFieldConfig): string | undefined {
 function queryTenantId(field: CrudFieldConfig): string | undefined {
   if (
     !isPlatformUser.value ||
-    field.type !== 'org-tree-select' ||
+    (field.type !== 'org-tree-select' && field.type !== 'user-tree-select') ||
     !props.config.fields.some((item) => item.key === 'tenantId' && item.search)
   ) {
     return undefined;
@@ -1582,7 +1582,7 @@ function updateSearchFieldInput(field: CrudFieldConfig, value: any) {
     !isSearchFieldInteractionDisabled(field)
   ) {
     for (const dependent of props.config.fields.filter(
-      (item) => item.search && item.type === 'org-tree-select',
+      (item) => item.search && (item.type === 'org-tree-select' || item.type === 'user-tree-select'),
     )) {
       searchState[dependent.key] = undefined;
     }
@@ -11463,14 +11463,22 @@ watch(
                 :org-check-strictly="item.field.type === 'org-tree-select' && item.field.orgCheckStrictly === true"
                 load-on-initial-value
                 :max-select-count="item.field.multiple ? 0 : 1"
+                :org-types="item.field.orgTypes"
+                :org-categories="item.field.orgCategories"
+                :user-types="item.field.userTypes"
+                :user-categories="item.field.userCategories"
+                :compress-unmatched-nodes="item.field.compressUnmatchedNodes"
+                :show-match-hint="item.field.showMatchHint"
                 :org-load-api="
                   item.field.type === 'org-tree-select'
                     ? getCrudOrgLoadApi(item.field, queryTenantId(item.field))
-                    : undefined
+                    : queryTenantId(item.field)
+                      ? getCrudOrgLoadApi({ ...item.field, loadOptions: undefined, tenantLoadOptions: undefined, options: undefined }, queryTenantId(item.field))
+                      : undefined
                 "
                 :user-load-api="
                   item.field.type === 'user-tree-select'
-                    ? getCrudUserLoadApi(item.field, config.apiModuleBase ?? '')
+                    ? getCrudUserLoadApi(item.field, config.apiModuleBase ?? '', queryTenantId(item.field))
                     : undefined
                 "
                 :user-search-api="
@@ -11478,6 +11486,7 @@ watch(
                     ? getCrudUserSearchApi(
                         item.field,
                         config.apiModuleBase ?? '',
+                        queryTenantId(item.field),
                       )
                     : undefined
                 "
@@ -11486,6 +11495,7 @@ watch(
                     ? getCrudUserResolveRecords(
                         item.field,
                         config.apiModuleBase ?? '',
+                        queryTenantId(item.field),
                       )
                     : undefined
                 "
@@ -12886,6 +12896,12 @@ watch(
                       :multiple="Boolean(field.multiple)"
                       load-on-initial-value
                       :max-select-count="field.multiple ? 0 : 1"
+                      :org-types="field.orgTypes"
+                      :org-categories="field.orgCategories"
+                      :user-types="field.userTypes"
+                      :user-categories="field.userCategories"
+                      :compress-unmatched-nodes="field.compressUnmatchedNodes"
+                      :show-match-hint="field.showMatchHint"
                       :org-load-api="
                         field.type === 'org-tree-select' || formTenantId(field)
                           ? getCrudOrgLoadApi(

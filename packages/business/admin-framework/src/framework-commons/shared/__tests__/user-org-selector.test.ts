@@ -56,6 +56,17 @@ vi.mock('ant-design-vue', () => ({
 }));
 
 vi.mock('../../api', () => ({
+  fetchEnumOptions: async (name: string) =>
+    name.endsWith('Org$Type')
+      ? [{ value: 'ChannelPartner', label: '渠道伙伴' }]
+      : [{ value: 'Staff', label: '正式员工' }],
+  fetchDictOptions: async (name: string) =>
+    name.endsWith('Org.category')
+      ? [{ value: 'Distributor', label: '分销商' }]
+      : [
+          { value: 'mediaBuyer', label: '投流' },
+          { value: 'content', label: '内容运营' },
+        ],
   fetchCrudList,
 }));
 
@@ -71,6 +82,8 @@ const treeSelectStub = {
     'allowClear',
     'disabled',
     'filterTreeNode',
+    'dropdownRender',
+    'notFoundContent',
     'dropdownMatchSelectWidth',
     'loadData',
     'loading',
@@ -87,7 +100,7 @@ const treeSelectStub = {
     'virtual',
   ],
   template:
-    '<div data-test="tree-select"><slot name="title" v-bind="treeData[0] || {}" /></div>',
+    '<div data-test="tree-select"><component v-if="dropdownRender" :is="dropdownRender" /><slot name="title" v-bind="treeData[0] || {}" /></div>',
 };
 
 const iconifyIconStub = {
@@ -426,17 +439,32 @@ describe('userOrgSelector', () => {
 
   it('组织独立勾选保留父级，处理带标签的多选、取消和清空', async () => {
     const wrapper = mountSelector({
-      selectableTypes: ['org'], multiple: true, maxSelectCount: 0, orgCheckStrictly: true,
-      orgLoadApi: vi.fn(async () => [{ id: 'root', name: '公司' }, { id: 'child', name: '部门', parentId: 'root' }]),
+      selectableTypes: ['org'],
+      multiple: true,
+      maxSelectCount: 0,
+      orgCheckStrictly: true,
+      orgLoadApi: vi.fn(async () => [
+        { id: 'root', name: '公司' },
+        { id: 'child', name: '部门', parentId: 'root' },
+      ]),
     });
     await openSelector(wrapper);
     const tree = wrapper.findComponent(treeSelectStub);
     expect(tree.props('treeCheckStrictly')).toBe(true);
-    const parent = { value: encodeUserOrgSelectorKey('org', 'root'), label: '公司' };
-    const child = { value: encodeUserOrgSelectorKey('org', 'child'), label: '部门' };
+    const parent = {
+      value: encodeUserOrgSelectorKey('org', 'root'),
+      label: '公司',
+    };
+    const child = {
+      value: encodeUserOrgSelectorKey('org', 'child'),
+      label: '部门',
+    };
     for (const [values, ids] of [
       [[parent], ['root']],
-      [[parent, child], ['root', 'child']],
+      [
+        [parent, child],
+        ['root', 'child'],
+      ],
       [[child], ['child']],
       [[], []],
     ]) {
@@ -802,8 +830,310 @@ describe('userOrgSelector', () => {
       'utf8',
     );
 
-    expect(source).toContain(
-      "popup.style.setProperty('min-width', `${viewportToLayout(Math.min(trigger.width, widthLimit))}px`, 'important');",
+    expect(source.replace(/\s+/g, '').replaceAll(',)', ')')).toContain(
+      "popup.style.setProperty('min-width',`${viewportToLayout(Math.min(trigger.width,widthLimit))}px`,'important');",
     );
   });
+});
+
+it('四类筛选提示各自使用真实枚举或字典，清除后不再显示旧条件', async () => {
+  const wrapper = mountSelector({
+    orgTypes: ['ChannelPartner'],
+    orgCategories: ['Distributor'],
+    userTypes: ['mediaBuyer'],
+    userCategories: ['Staff'],
+    showMatchHint: true,
+  });
+  await flushPromises();
+  expect(wrapper.find('div.w-full').attributes('title')).toBe(
+    '组织类型 = 渠道伙伴\n组织类别 = 分销商\n用户类型 = 投流\n账号类别 = 正式员工',
+  );
+  await wrapper.setProps({ userTypes: [], userCategories: [] });
+  await flushPromises();
+  expect(wrapper.find('div.w-full').attributes('title')).toBe(
+    '组织类型 = 渠道伙伴\n组织类别 = 分销商',
+  );
+  await wrapper.setProps({ showMatchHint: false });
+  expect(wrapper.find('div.w-full').attributes('title')).toBeUndefined();
+});
+
+it('新范围不等待旧目录，迟到结果不覆盖新树', async () => {
+  let finish!: (data: Record<string, any>[]) => void;
+  const orgLoadApi = vi
+    .fn()
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    )
+    .mockResolvedValueOnce([{ id: 'new', type: 'B', name: '新范围' }]);
+  const wrapper = mountSelector({
+    orgLoadApi,
+    orgTypes: ['A'],
+    onlyShowTypeMatchNode: true,
+  });
+  await openSelector(wrapper);
+  await wrapper.setProps({ orgTypes: ['B'] });
+  await flushPromises();
+  const items = () =>
+    wrapper.findComponent(treeSelectStub).props('treeData') as any[];
+  expect(items().map((n) => n.id)).toEqual(['new']);
+  finish([{ id: 'old', type: 'A', name: '旧范围' }]);
+  await flushPromises();
+  expect(items().map((n) => n.id)).toEqual(['new']);
+});
+
+it('保留组织路径，只有类型和类别均匹配的组织能加载人员', async () => {
+  const userLoadApi = vi.fn(async () => [{ id: 'p', name: '成员' }]);
+  const wrapper = mountSelector({
+    orgTypes: ['ChannelPartner'],
+    orgCategories: ['Distributor'],
+    onlyShowTypeMatchNode: true,
+    selectableTypes: ['user'],
+    userLoadApi,
+    orgLoadApi: async () => [
+      {
+        id: 'root',
+        type: 'Company',
+        children: [
+          { id: 'op', type: 'ChannelPartner', category: 'Distributor' },
+          { id: 'other', type: 'ChannelPartner', category: 'Other' },
+        ],
+      },
+    ],
+  });
+  await openSelector(wrapper);
+  const tree = wrapper.findComponent(treeSelectStub);
+  expect(tree.props('treeData')[0].children.map((v: any) => v.id)).toEqual([
+    'op',
+  ]);
+  await tree.props('loadData')({ key: 'org:root' });
+  expect(userLoadApi).not.toHaveBeenCalled();
+  await tree.props('loadData')({ key: 'org:op' });
+  expect(userLoadApi).toHaveBeenCalledWith(
+    expect.objectContaining({ orgId: 'op', userTypes: [], userCategories: [] }),
+  );
+  expect(tree.props('treeData')[0].children[0].children[0].id).toBe('p');
+});
+
+it('逐层剪掉已确认无匹配后代的懒加载分支，保留尚未核实的同级', async () => {
+  const wrapper = mountSelector({
+    selectableTypes: ['org'],
+    orgLoadMode: 'lazy',
+    orgTypes: ['Team'],
+    onlyShowTypeMatchNode: true,
+    orgLoadApi: async ({ parentOrgId }: { parentOrgId?: string }) => {
+      if (!parentOrgId)
+        return [
+          { id: 'root', type: 'Company' },
+          { id: 'other', type: 'Company', hasChildren: true },
+        ];
+      if (parentOrgId === 'root') return [{ id: 'child', type: 'Department' }];
+      if (parentOrgId === 'other')
+        return [{ id: 'team', type: 'Team', isLeaf: true }];
+      return [{ id: 'leaf', type: 'Branch', isLeaf: true }];
+    },
+  });
+  await openSelector(wrapper);
+  const tree = wrapper.findComponent(treeSelectStub);
+  const ids = () => tree.props('treeData').map((item: any) => item.id);
+  expect(ids()).toEqual(['root', 'other']);
+  for (const id of ['root', 'child'])
+    await tree.props('loadData')({ key: 'org:' + id });
+  await flushPromises();
+  expect(ids()).toEqual(['other']);
+  await tree.props('loadData')({ key: 'org:other' });
+  await flushPromises();
+  expect(tree.props('treeData')[0].children[0]).toMatchObject({
+    id: 'team',
+    selectable: true,
+    canLoadUsers: false,
+  });
+});
+
+it('切换条件后丢弃旧人员请求及失效的展开标记', async () => {
+  let resolve!: (items: any[]) => void;
+  const userLoadApi = vi
+    .fn()
+    .mockImplementationOnce(
+      () =>
+        new Promise((done) => {
+          resolve = done;
+        }),
+    )
+    .mockResolvedValueOnce([{ id: 'new', type: 'B' }]);
+  const wrapper = mountSelector({
+    orgLoadApi: async () => [{ id: 'org' }],
+    selectableTypes: ['user'],
+    userLoadApi,
+    userTypes: ['A'],
+  });
+  await openSelector(wrapper);
+  const tree = wrapper.findComponent(treeSelectStub);
+  const stale = tree.props('loadData')({ key: 'org:org' });
+  await wrapper.setProps({ userTypes: ['B'] });
+  await flushPromises();
+  await tree.props('loadData')({ key: 'org:org' });
+  resolve([{ id: 'old', type: 'B' }]);
+  await stale;
+  await flushPromises();
+  expect(
+    tree.props('treeData')[0].children.map((item: any) => item.id),
+  ).toEqual(['new']);
+});
+
+it('默认分段压缩，切换时保留展开、搜索和选中，重开沿用且不恢复无效分支', async () => {
+  const chain: Record<string, any>[] = [];
+  for (let i = 11; i > 0; --i)
+    chain.unshift({
+      id: String(i),
+      name: '层' + i,
+      type: [2, 7, 11].includes(i) ? 'ok' : 'other',
+      children: chain.slice(0, 1),
+    });
+  const orgLoadApi = vi.fn(async () => [
+    chain[0],
+    { id: 'empty', children: [{ id: 'branch', children: [{ id: 'bad' }] }] },
+  ]);
+  const wrapper = mountSelector({
+    orgLoadApi,
+    orgTypes: ['ok'],
+    selectableTypes: ['org'],
+    onlyShowTypeMatchNode: false,
+    modelValue: '7',
+  });
+  await openSelector(wrapper);
+  const tree = wrapper.findComponent(treeSelectStub);
+  function path() {
+    const nodes = [];
+    let level = tree.props('treeData');
+    while (level?.length) {
+      expect(level).toHaveLength(1);
+      nodes.push(level[0]);
+      level = level[0].children;
+    }
+    return nodes;
+  }
+  expect(path().map((n) => n.id)).toEqual(['1', '2', '3', '7', '8', '11']);
+  expect(
+    path()
+      .filter((n) => n.selectable)
+      .map((n) => n.id),
+  ).toEqual(['2', '7', '11']);
+  expect(path()[2].pathTitle).toBe('层3 → 层4 → 层5 → 层6');
+  tree.vm.$emit('search', '层11');
+  await flushPromises();
+  const toggle = () => wrapper.get('[aria-label="压缩路径"]');
+  await toggle().trigger('click');
+  expect(path()).toHaveLength(11);
+  expect(tree.props('treeExpandedKeys')).toContain('org:5');
+  expect(tree.props('value')).toBe('org:7');
+  tree.vm.$emit('dropdown-visible-change', false);
+  await openSelector(wrapper);
+  expect(toggle().attributes('aria-pressed')).toBe('false');
+  await toggle().trigger('click');
+  expect(path()).toHaveLength(6);
+  expect(orgLoadApi).toHaveBeenCalledTimes(1);
+});
+
+it('保留有效分叉和共享引用，悬停可查看被压缩的层级', async () => {
+  const hit = { id: 'hit', type: 'ok' };
+  const wrapper = mountSelector({
+    orgTypes: ['ok'],
+    selectableTypes: ['org'],
+    orgLoadApi: async () => [
+      {
+        id: 'a',
+        name: '华东',
+        children: [
+          {
+            id: 'b',
+            name: '销售部',
+            children: [
+              {
+                id: 'branch',
+                children: [
+                  { id: 'c', children: [{ id: 'shared', children: [hit] }] },
+                  {
+                    id: 'd',
+                    children: [
+                      { id: 'shared', children: [hit] },
+                      { id: 'alt', type: 'ok' },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+  await openSelector(wrapper);
+  const root = wrapper.findComponent(treeSelectStub).props('treeData')[0];
+  expect(
+    wrapper.get('.user-org-selector__node-title').attributes('title'),
+  ).toBe('华东 → 销售部');
+  expect(root.children[0].id).toBe('branch');
+  expect(root.children[0].children.map((n: any) => n.id)).toEqual(['c', 'd']);
+  expect(root.children[0].children[0].children[0].id).toBe('shared');
+});
+
+it.each([true, false])(
+  '两种初始模式始终递归剪枝，全空时显示实际条件 %s',
+  async (compressUnmatchedNodes) => {
+    const wrapper = mountSelector({
+      orgTypes: ['ChannelPartner'],
+      orgCategories: ['Distributor'],
+      selectableTypes: ['org'],
+      compressUnmatchedNodes,
+      onlyShowTypeMatchNode: false,
+      orgLoadApi: async () => [
+        { id: 'a', children: [{ id: 'b', children: [{ id: 'c' }] }] },
+      ],
+    });
+    await openSelector(wrapper);
+    const tree = wrapper.findComponent(treeSelectStub);
+    expect(tree.props('treeData')).toEqual([]);
+    expect(tree.props('notFoundContent').children).toBe('没有匹配的数据');
+    expect(tree.props('notFoundContent').props.title).toBe(
+      '组织类型 = 渠道伙伴\n组织类别 = 分销商',
+    );
+    tree.vm.$emit('search', '不存在');
+    await flushPromises();
+    expect(tree.props('notFoundContent').children).toBe('无搜索结果');
+  },
+);
+
+it('仅选人员时剪掉已加载且无匹配用户的组织，空提示逐行列出条件', async () => {
+  const wrapper = mountSelector({
+    selectableTypes: ['user'],
+    userTypes: ['mediaBuyer', 'content'],
+    userCategories: ['Staff'],
+    orgLoadApi: async () => [{ id: 'a', children: [{ id: 'b' }] }],
+    userLoadApi: async () => [{ id: 'bad', type: 'Other' }],
+  });
+  await openSelector(wrapper);
+  const tree = wrapper.findComponent(treeSelectStub);
+  for (const key of ['org:a', 'org:b']) await tree.props('loadData')({ key });
+  await flushPromises();
+  expect(tree.props('treeData')).toEqual([]);
+  expect(tree.props('notFoundContent').props.title).toBe(
+    '用户类型 = 投流 或 内容运营\n账号类别 = 正式员工',
+  );
+});
+
+it('父组件重新创建同值条件数组不会重复请求', async () => {
+  const orgLoadApi = vi.fn(async () => [{ id: 'a', type: 'Company' }]);
+  const conditions = () => ({
+    orgTypes: ['Company'],
+    selectableTypes: ['org' as const],
+    rootOrgIdList: ['root'],
+  });
+  const wrapper = mountSelector({ ...conditions(), orgLoadApi });
+  await openSelector(wrapper);
+  await wrapper.setProps(conditions());
+  await flushPromises();
+  expect(orgLoadApi).toHaveBeenCalledTimes(1);
 });

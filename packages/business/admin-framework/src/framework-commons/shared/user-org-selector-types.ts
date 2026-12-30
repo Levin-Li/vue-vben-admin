@@ -32,6 +32,7 @@ export interface UserOrgSelectorLoadUsersContext {
   org: UserOrgSelectorRecord;
   orgId: string;
   userTypes: string[];
+  userCategories?: string[];
 }
 
 export type UserOrgSelectorLoadUsers = (
@@ -44,12 +45,14 @@ export interface UserOrgSelectorLoadOrgTreeContext {
   maxLoadDeep: number;
   onlyLeafNode: boolean;
   onlyNotLeafNode: boolean;
+  /** @deprecated 有组织条件时始终为 true。 */
   onlyShowTypeMatchNode: boolean;
   orgLoadMode: UserOrgSelectorOrgLoadMode;
   parentOrg?: UserOrgSelectorRecord;
   parentOrgId?: string;
   rootOrgIdList: string[];
   orgTypes: string[];
+  orgCategories?: string[];
 }
 
 export type UserOrgSelectorLoadOrgTree = (
@@ -67,6 +70,11 @@ export interface UserOrgTreeSelectNode extends UserOrgSelectorRecord {
   disabled?: boolean;
   hasChildren?: boolean;
   loadAttempted?: boolean;
+  pathOnly?: boolean;
+  sharedPath?: boolean;
+  pathTitle?: string;
+  collapsedKeys?: string[];
+  pendingChildren?: boolean;
   isLeaf?: boolean;
   key: string;
   label: string;

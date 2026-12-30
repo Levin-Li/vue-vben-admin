@@ -167,6 +167,16 @@ export interface CrudFieldConfig {
   allowWithoutTenant?: boolean;
   /** 查询组织树多选时，只提交明确勾选的节点。 */
   orgCheckStrictly?: boolean;
+  /** 组织和用户选择器的候选范围。 */
+  orgTypes?: string[];
+  orgCategories?: string[];
+  userTypes?: string[];
+  userCategories?: string[];
+  /** @deprecated 指定条件后始终递归剪枝。 */
+  onlyShowTypeMatchNode?: boolean;
+  /** 初始是否压缩非匹配路径，默认开启。 */
+  compressUnmatchedNodes?: boolean;
+  showMatchHint?: boolean;
   tenantLoadOptions?: (
     tenantId: string,
     keyword?: string,

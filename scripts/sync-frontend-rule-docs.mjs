@@ -274,7 +274,7 @@ export function syncPackageDocuments(
       : '';
   const selectorDocument =
     manifest.name === '@levin/admin-framework'
-      ? '\n\n标准 CRUD 租户与组织选择及查询联动见 [用户与组织选择器使用指南](docs/components/user-org-selector.md)。'
+      ? '\n\n标准 CRUD 租户与组织选择及查询联动见 [用户与组织选择器使用指南](docs/components/user-org-selector.md) 和 [第三方用户手册](src/framework-commons/docs/第三方用户手册.md)。'
       : '';
   const summaryEditorDocuments =
     manifest.name === '@levin/admin-framework'

@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   getCrudUserLoadApi,
+  getCrudUserSearchApi,
   getCrudUserResolveRecords,
 } from '../crud-user-selector';
 
@@ -80,4 +81,28 @@ describe('公共用户选择器请求路径', () => {
       '/com.levin.oak.base/V1/api/User/selectorCandidates',
     ]);
   });
+});
+
+it('展开和搜索使用相同用户类型及类别参数', async () => {
+  request.mockResolvedValue({ items: [], totals: 0 });
+  const field = { key: 'user', label: '用户' };
+  const context = { orgId: 'org', userTypes: ['A'], userCategories: ['B'] };
+  await getCrudUserLoadApi(
+    field,
+    '/base',
+    't',
+  )({ ...context, org: {} as never });
+  await getCrudUserSearchApi(
+    field,
+    '/base',
+    't',
+  )?.({ ...context, keyword: '王' });
+  for (const [, options] of request.mock.calls.slice(-2)) {
+    expect(options.params).toMatchObject({
+      tenantId: 't',
+      orgId: 'org',
+      inType: ['A'],
+      inCategory: ['B'],
+    });
+  }
 });

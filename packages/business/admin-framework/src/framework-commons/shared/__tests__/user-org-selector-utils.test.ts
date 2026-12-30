@@ -9,18 +9,41 @@ import {
   flattenUserOrgTreeNodes,
   getUserOrgSelectorNodeIcon,
   limitUserOrgSelectorRecords,
+  matchesSelectorUser,
+  selectorMatchHint,
+  filteredCandidate,
   normalizeSelectorTypes,
 } from '../user-org-selector-utils';
 
 describe('组织树重复节点', () => {
   it('按组织类型及类别筛选分销节点，并保留其嵌套后代', () => {
-    const tree = buildUserOrgSelectorOrgTree([{ id: 'root', type: 'Team', children: [
-      { id: 'distributor', type: 'ChannelPartner', category: 'Distributor' },
-      { id: 'other-channel', type: 'ChannelPartner', category: 'Other' },
-      { id: 'missing-category', type: 'ChannelPartner' },
-    ] }], { orgTypes: ['ChannelPartner'], orgCategories: ['Distributor'], onlyShowTypeMatchNode: true, selectableTypes: ['org', 'user'] });
-    expect(tree.map((node) => node.id)).toEqual(['distributor']);
-    expect(tree[0]?.canLoadUsers).toBe(true);
+    const tree = buildUserOrgSelectorOrgTree(
+      [
+        {
+          id: 'root',
+          type: 'Team',
+          children: [
+            {
+              id: 'distributor',
+              type: 'ChannelPartner',
+              category: 'Distributor',
+            },
+            { id: 'other-channel', type: 'ChannelPartner', category: 'Other' },
+            { id: 'missing-category', type: 'ChannelPartner' },
+          ],
+        },
+      ],
+      {
+        orgTypes: ['ChannelPartner'],
+        orgCategories: ['Distributor'],
+        onlyShowTypeMatchNode: true,
+        selectableTypes: ['org', 'user'],
+      },
+    );
+    expect(tree[0]?.id).toBe('root');
+    expect(tree[0]?.canLoadUsers).toBe(false);
+    expect(tree[0]?.children?.map((node) => node.id)).toEqual(['distributor']);
+    expect(tree[0]?.children?.[0]?.canLoadUsers).toBe(true);
   });
   it('平铺后代与嵌套后代同时返回时只保留树中的一份', () => {
     const child = { id: 'child', name: '子部门' };
@@ -53,7 +76,7 @@ describe('组织树重复节点', () => {
     expect(depthTwo[0]?.children?.map((node) => node.id)).toEqual(['child']);
   });
 
-  it('类型过滤提升匹配子节点且不会重复显示', () => {
+  it('类型过滤保留父级且不会重复显示', () => {
     const child = { id: 'child', name: '部门', orgType: 'Department' };
     const parent = {
       id: 'parent',
@@ -65,7 +88,8 @@ describe('组织树重复节点', () => {
       orgTypes: ['Department'],
       onlyShowTypeMatchNode: true,
     });
-    expect(tree.map((node) => node.id)).toEqual(['child']);
+    expect(tree.map((node) => node.id)).toEqual(['parent']);
+    expect(tree[0]?.children?.map((node) => node.id)).toEqual(['child']);
   });
 });
 
@@ -90,22 +114,20 @@ describe('user-org-selector-utils', () => {
 
   it('exposes a mockable org tree loader contract for public component demos', async () => {
     const loadOrgTree: UserOrgSelectorLoadOrgTree = async ({
-      mode,
+      selectableTypes,
       orgTypes,
     }) => [
       {
-        id: `${mode}-${orgTypes.join('-') || 'all'}`,
+        id: `${selectableTypes?.join('-')}-${orgTypes.join('-') || 'all'}`,
         name: '测试组织',
       },
     ];
 
     await expect(
       loadOrgTree({
-        allowSelectOrg: true,
-        allowSelectUser: true,
         depth: 1,
         maxLoadDeep: 0,
-        mode: 'both',
+        selectableTypes: ['org', 'user'],
         onlyLeafNode: false,
         onlyNotLeafNode: false,
         onlyShowTypeMatchNode: false,
@@ -115,7 +137,7 @@ describe('user-org-selector-utils', () => {
       }),
     ).resolves.toEqual([
       {
-        id: 'both-Dept',
+        id: 'org-user-Dept',
         name: '测试组织',
       },
     ]);
@@ -145,7 +167,7 @@ describe('user-org-selector-utils', () => {
     });
   });
 
-  it('keeps type-mismatched org nodes visible but disabled by default', () => {
+  it('prunes non-matching leaves by default and keeps their useful ancestors disabled', () => {
     const tree = buildUserOrgSelectorOrgTree(
       [
         {
@@ -167,18 +189,16 @@ describe('user-org-selector-utils', () => {
         },
       ],
       {
-        mode: 'org',
+        selectableTypes: ['org'],
         orgTypes: ['Department'],
       },
     );
 
-    expect(tree).toHaveLength(2);
+    expect(tree).toHaveLength(1);
     expect(tree[0]?.id).toBe('root');
     expect(tree[0]?.disabled).toBe(true);
     expect(tree[0]?.children?.[0]?.id).toBe('dept');
     expect(tree[0]?.children?.[0]?.disabled).toBe(false);
-    expect(tree[1]?.id).toBe('other');
-    expect(tree[1]?.disabled).toBe(true);
   });
 
   it('only shows type-matched nodes when onlyShowTypeMatchNode is enabled', () => {
@@ -203,14 +223,16 @@ describe('user-org-selector-utils', () => {
         },
       ],
       {
-        mode: 'org',
+        selectableTypes: ['org'],
         onlyShowTypeMatchNode: true,
         orgTypes: ['Department'],
       },
     );
 
-    expect(tree.map((item) => item.id)).toEqual(['dept']);
-    expect(tree[0]?.disabled).toBe(false);
+    expect(tree.map((item) => item.id)).toEqual(['root']);
+    expect(tree[0]?.disabled).toBe(true);
+    expect(tree[0]?.children?.[0]?.id).toBe('dept');
+    expect(tree[0]?.children?.[0]?.disabled).toBe(false);
   });
 
   it('applies leaf and non-leaf organization selection constraints', () => {
@@ -223,7 +245,7 @@ describe('user-org-selector-utils', () => {
         },
       ],
       {
-        mode: 'org',
+        selectableTypes: ['org'],
         onlyLeafNode: true,
         orgTypes: [],
       },
@@ -241,7 +263,7 @@ describe('user-org-selector-utils', () => {
         },
       ],
       {
-        mode: 'org',
+        selectableTypes: ['org'],
         onlyNotLeafNode: true,
         orgTypes: [],
       },
@@ -270,7 +292,7 @@ describe('user-org-selector-utils', () => {
       ],
       {
         maxLoadDeep: 1,
-        mode: 'org',
+        selectableTypes: ['org'],
         onlyLeafNode: true,
         orgTypes: [],
       },
@@ -292,7 +314,7 @@ describe('user-org-selector-utils', () => {
       {
         allowSelectOrg: true,
         allowSelectUser: false,
-        mode: 'org',
+        selectableTypes: ['org'],
         orgLoadMode: 'lazy',
         orgTypes: [],
       },
@@ -315,7 +337,7 @@ describe('user-org-selector-utils', () => {
       {
         allowSelectOrg: true,
         allowSelectUser: false,
-        mode: 'org',
+        selectableTypes: ['org'],
         onlyLeafNode: true,
         orgLoadMode: 'lazy',
         orgTypes: [],
@@ -387,7 +409,7 @@ describe('user-org-selector-utils', () => {
         },
       ],
       {
-        mode: 'both',
+        selectableTypes: ['org', 'user'],
         orgTypes: [],
       },
     );
@@ -397,4 +419,35 @@ describe('user-org-selector-utils', () => {
       'dept',
     ]);
   });
+});
+
+it('同时校验用户类型和类别，兼容按条件查询的最小投影', () => {
+  const user = {
+    id: 'u',
+    kind: 'user' as const,
+    name: 'U',
+    type: 'A',
+    raw: { category: 'B' },
+  };
+  expect(matchesSelectorUser(user, ['A'], ['B'])).toBe(true);
+  expect(matchesSelectorUser(user, ['A'], ['C'])).toBe(false);
+  expect(matchesSelectorUser(user, ['D'], ['B'])).toBe(false);
+  expect(matchesSelectorUser({ ...user, raw: {} }, ['A'], ['B'])).toBe(false);
+  expect(
+    matchesSelectorUser(
+      {
+        ...user,
+        type: undefined,
+        raw: { [filteredCandidate]: { inType: ['A'], inCategory: ['B'] } },
+      },
+      ['A'],
+      ['B'],
+    ),
+  ).toBe(true);
+  expect(
+    selectorMatchHint(['ChannelPartner'], ['Distributor'], [], [], {
+      orgTypes: { ChannelPartner: '渠道伙伴' },
+      orgCategories: { Distributor: '分销商' },
+    }),
+  ).toBe('组织类型 = 渠道伙伴\n组织类别 = 分销商');
 });
