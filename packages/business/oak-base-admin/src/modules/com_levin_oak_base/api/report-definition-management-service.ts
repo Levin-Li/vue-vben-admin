@@ -103,7 +103,8 @@ export interface ReportDatasetField {
   via?: string;
   reduce?: 'COUNT'|'UNIQUE'|'SUM'|'AVG'|'MIN'|'MAX';
   formula?: ReportFormula;
-  formulaType?: 'DECIMAL' | 'STRING';
+  formulaType?: 'DECIMAL' | 'STRING' | 'DATE' | 'DATETIME' | 'BOOLEAN' | 'ORGANIZATION';
+  attributeGroups?: string[];
   coalesce?: string[];
   branches?: { match: 'ALL' | 'ANY'; conditions: ReportDatasetFilter[]; result: ReportCaseResult }[];
   otherwise?: ReportCaseResult;
@@ -145,11 +146,15 @@ export interface ReportHaving {
 }
 
 export interface ReportJoinRule {
+  expression?: ReportFormula;
   title?: string;
   mode:'JOIN'|'SUMMARY'|'EXISTS'|'NOT_EXISTS';
   conditions?: Array<{name:string; operator:ReportDatasetFilter['operator']; literal:string}>;
 }
 export interface ReportDataset {
+  permissionModel?: 'DATASET';
+  whereExpression?: ReportFormula;
+  havingExpression?: ReportFormula;
   joinRules?: Record<string,ReportJoinRule>;
   filterMatch?: 'ALL' | 'ANY';
   having?: ReportHaving[];

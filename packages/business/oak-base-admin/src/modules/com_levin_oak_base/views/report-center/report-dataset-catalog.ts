@@ -15,6 +15,7 @@ export function setExternalDatasetSource(dataset: ReportDataset, metadata: Repor
   delete dataset.externalRelations;
   delete dataset.scopeConditions;
   delete dataset.parameterBindings;
+  delete dataset.whereExpression;delete dataset.havingExpression;
   delete dataset.joinRules; delete dataset.having; delete dataset.havingMatch; delete dataset.filterMatch;
   delete dataset.limit;
   delete dataset.aggregationMode;

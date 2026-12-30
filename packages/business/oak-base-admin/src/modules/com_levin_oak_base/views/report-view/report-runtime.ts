@@ -6,7 +6,7 @@ import type {
   ReportSpacing,
 } from '../../api/report-definition-management-service';
 
-import { computed, reactive } from 'vue';
+import { computed, reactive, watch } from 'vue';
 import { queryInputs } from './report-query-inputs';
 import { reportHint } from './report-errors';
 
@@ -108,6 +108,7 @@ export interface ReportFieldSelection { dimensions: string[]; metrics: string[];
 export interface ReportSort { sortBy: string; sortDirection: 'ASC' | 'DESC' }
 
 export interface ReportComponentState {
+  restricted?:boolean;
   sortFailed?: boolean;
   cancelled?:boolean;
   error: boolean;
@@ -126,6 +127,10 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
   function abort(id:string) {
     const work=pending.get(id);
     if(work){pending.delete(id);work.controller.abort();void reader?.cancel(work.requestId).catch(()=>{});}
+  }
+  function restrict(id:string){
+    const target=state.components[id];if(!target)return;
+    revisions.set(id,(revisions.get(id)??0)+1);abort(id);target.result=null;target.loading=false;target.error=true;target.restricted=true;
   }
   function cancel(id:string) {
     const target=state.components[id];
@@ -153,10 +158,26 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     selections: {} as Record<string, ReportFieldSelection>,
     sorting: {} as Record<string, ReportSort>,
   });
+  // 撤权和可见列变化均立即清掉旧结果，取消的请求不能恢复过期数据。
+  const permissionKey=(component:ReportRuntimePage['components'][number])=>JSON.stringify([
+    !!component.outputRestricted,component.outputFieldIds,
+    component.chartSelection?.dimensions.map(field=>field.id),component.chartSelection?.metrics.map(field=>field.id),
+  ]);
+  let permissionKeys=new Map(page.components.map(component=>[component.id,permissionKey(component)]));
+  const stopPermissionWatch = watch(() => page.components.map(component=>component.id+permissionKey(component)).join('|'), () => {
+    for (const component of page.components) if ((component.outputRestricted||permissionKeys.get(component.id)!==permissionKey(component))&&state.components[component.id]) {
+      revisions.set(component.id, (revisions.get(component.id) ?? 0) + 1);
+      abort(component.id);
+      state.components[component.id]!.result = null;
+      state.components[component.id]!.loading = false;
+      delete state.selections[component.id];
+    }
+    permissionKeys=new Map(page.components.map(component=>[component.id,permissionKey(component)]));
+  },{flush:'sync'});
   const displayComponents = computed(()=>state.components);
   const visible=page.components.filter(c=>!c.queryOnly);
   const plans=new Map(visible.map(c=>[c.id,queryInputs(page,c)]));
-  function canQuery(id:string){const plan=plans.get(id);return !!plan&&!plan.error;}
+  function canQuery(id:string){const plan=plans.get(id);return !!plan&&!plan.error&&!state.components[id]?.restricted;}
   const allowed = new Set(page.parameters.map((parameter) => parameter.key));
   const globalKeys = new Set(page.parameters.filter((item) => item.requiredForAll).map((item) => item.key));
   // 查询与导出只提交当前组件使用的值。旧页面缺少依赖清单时继续传递整页输入。
@@ -287,6 +308,7 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
           return;
         }
         target.result = null;
+        if(status===403)restrict(component.id);
         if (status === 400 || status === 401 || status === 403) delete state.sorting[component.id];
         target.error=true;
         const hint=reportHint(error);
@@ -465,7 +487,7 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     if(reader)refreshId=readId();
     await Promise.all(visible.filter(c=>ids.has(c.id) && !c.outputRestricted && c.type!=='DECORATION').map(c=>replace(c,state.parameters,true)));
   }
-  function dispose() { state.linked=undefined;state.history=[];reset(); disposed = true; state.parameters = {}; state.localParameters = {}; state.selections = {}; state.sorting = {}; state.missingRequired = false; }
+  function dispose() { stopPermissionWatch(); state.linked=undefined;state.history=[];reset(); disposed = true; state.parameters = {}; state.localParameters = {}; state.selections = {}; state.sorting = {}; state.missingRequired = false; }
   reset();
-  return { state, canQuery, displayComponents, applyFilters, applyPreset, interact, previousLevel, refreshVisible, clearLinks, turn,cancel,componentParameters, schedule, refresh, changeParameter, refreshComponent, changeLocalParameter, changeSelection, changeSort, requestSelection, dispose };
+  return { state, canQuery, displayComponents, applyFilters, applyPreset, interact, previousLevel, refreshVisible, clearLinks, turn,cancel,restrict,componentParameters, schedule, refresh, changeParameter, refreshComponent, changeLocalParameter, changeSelection, changeSort, requestSelection, dispose };
 }

@@ -1,5 +1,7 @@
 let token = '';
 let header = '';
+let localPermissionTree:unknown[]|undefined;
+export function setLocalPermissionTree(tree:unknown[]){localPermissionTree=tree;}
 
 export function setRoleFixtureSession(name: string, value: string) {
   header = name;
@@ -8,6 +10,7 @@ export function setRoleFixtureSession(name: string, value: string) {
 
 export const rbacService = {
   async fetchAuthorizedPermissionTree() {
+    if(localPermissionTree)return localPermissionTree;
     const response = await fetch('/isolated-api/com.levin.oak.base/V1/api/fixture/tree', {
       headers: { [header]: token }, credentials: 'omit',
     });

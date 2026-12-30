@@ -1,5 +1,22 @@
 # 报表中心前端实现说明
 
+## 查询定义与权限实现
+
+report-query-dataset.vue 组织四页签及独立连接/表达式弹窗。report-condition-tree-editor/node 是公共树控件，report-query-boolean 是 op/args 适配器，report-query-value 和 report-query-case 递归编辑取值、函数及分支。旧 groupPath/negated 路径由 report-logic-editor 适配同一树；未分组的历史身份条件仍独立相与。新增条件自动编辑，取消恢复添加前快照。图表、数据集、页面变量各有取消快照，数据集独立确认后同步图表会话，取消图表不丢数据集。
+
+ReportQueryExpressions 收集/校验输出、WHERE、HAVING 和 ON 的受控表达式与变量。ReportFormula 统一 op/args 语义、参数化常量和类型校验；结构化表达式上限 32 层、512 节点。ReportQueryProjection/Joins 生成 JPQL，ReportExternalQueryCompiler 生成绑定 SQL，HAVING 展开输出表达式及其参数而非依赖数据库 SELECT 别名。日期范围变量选择开始/结束端点，集合变量在 IN 内绑定；空集合与授权“全部”有不同语义。无业务条数限制不取消传输页和执行超时保护。
+
+ReportTrustedDesign 保存不能由客户端 JSON 构造的报表归属证明，ReportDatasetPermissionSession 将权限范围绑定当前请求作用域。ReportDatasetPermissions 以 reportId+datasetId 创建查询动作，属性组标识包含报表、数据集、组名和输出成员 ID，避免组成员变化沿用旧授权。ReportPermissionModuleProvider 经标准 ReportDefinitionService 分页加载受当前分配人租户/组织/领域范围约束的元数据，不逐报表补查业务数据。
+
+基础 services 的 VirtualPermissionModuleProvider 是动态模块 SPI，VirtualPermissionActions 与严格权限目录共用版本锁。RbacResServiceImpl 并入统一资源模块和属性分组，BizRoleServiceImpl 在保存前重新加载并核验同角色查询+字段组、数据范围、机密等级和现时可分配目录。客户端不能注册动作或指定可信报表归属。完整目录刷新可替换，运行查询闭包只合并，避免部分数据集读取撤销其他数据集动作声明。
+
+ReportDatasetRuntime、ReportExternalRuntimeTarget/Plan 和运行编排器在真正查询前检查查询动作及输出分组。缺查询授权抛 ReportDatasetAccessDeniedException，HTTP 层固定返回 403、no-store、无权查看，不泄露数据或内部资源标识。页面生成受限标志，前端使用整卡遮罩；已有页面收到撤权响应也清空状态。源预览独立保留原来源 ACL，不以伪造报表 ID 绕过。
+
+ReportReadWindow 按同刷新、授权上下文、数据集版本、有效参数、业务条件及最终页窗复用数据库读取，最长 120 秒并受容量约束。新版查询固定数据集粒度并一次读取所需输出全集，再按图表授权/选择投影；不在浏览器二次计算。公共版本冻结和本地字段 ID 映射继续沿用原标准服务，复制重新校验关闭范围条件及参数类型。
+
+验证入口、隔离替身及证据见源码 OpenSpec 的 verification.md；生产部署、构件发布和真实业务库授权不属于本次验收。使用、扩展入口见同包使用及开发指南。
+
+
 ## 条件统计实现
 
 快捷入口与高级编辑共用 branches 和 otherwise。单分支命中返回原字段，否则为空。已有复杂判断按原定义回显。ReportCaseExpression 解析条件、候选字段和常量，ReportQueryProjection 在内置来源上先构建逐条表达式再放入关联子查询。ReportExternalPlanBuilder 从已保存字段模型构造执行计划，ReportExternalQueryCompiler 在 PostgreSQL 关联汇总内部生成相同计算。
@@ -163,3 +180,5 @@ report-event-template 生成可编辑条件统计。report-reuse 复制同对象
 report-center/quick-chart.ts 复用已授权目录，提供来源及类型、统计用途、枚举、关系和分页检索。quick-edit.ts 复用原设计函数并校验更新属性、复制权限、删除依赖和布局。批次全部通过才由 quick-chart-panel.vue 一次替换工作副本，原编辑历史可撤销。每次输入最多 12 项和 12,000 字符。不接受 SQL、脚本、任意属性或客户端自报权限。
 
 面板以当前组件实例和修订号绑定引用。使用原 workingPage、page 和 previewSlice，按组件标识过滤并核对版本、列、分页与完整性。单次最多核对 12 张图，每张最多分享 12 行，超过边界须另行核验。历史快照仅保留当前选择最近一次完整的已保存汇总，切换目标或授权后失效。再次核对始终重新取数。删除单独确认，持久化沿用原保存入口、编辑租约、乐观锁及保存后回读。最小验证见[操作指南](report-center.md#快捷编辑与局部核验)。
+
+后端读事务在业务取数前补齐动态动作，首次登记后重建权威权限快照。运行合并只补缺失动作，不用草稿名称覆盖完整目录元数据；业务查询期间目录变化仍失败关闭，不重放业务 SQL。

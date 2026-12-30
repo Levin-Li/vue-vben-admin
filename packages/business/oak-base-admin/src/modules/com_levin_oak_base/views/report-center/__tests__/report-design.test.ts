@@ -302,17 +302,12 @@ describe('报表设计草稿', () => {
     period.required = false;
     expect(validateReportDesign(design, timeCatalog)).toContain(`时间粒度条件 ${period.title} 必须为必填`);
   });
-  it('排行数量需要合法上限和明确排序', () => {
-    const design = newReportDesign('排行');
-    const dataset = addDataset(design, 'users');
-    dataset.fields.push({ source: 'users', name: 'name', aggregation: 'NONE' });
-    addComponent(design, dataset.id);
-    dataset.limit = 10;
-    expect(validateReportDesign(design, catalog)).toContain('数据集 dataset1 配置显示数量时须先设置排序');
-    dataset.fields[0]!.sort = 'DESC';
-    expect(validateReportDesign(design, catalog)).toEqual([]);
-    dataset.limit = 101;
-    expect(validateReportDesign(design, catalog)).toContain('数据集 dataset1 的显示数量须为 1 至 100');
+  it('新版记录数限制独立于排序，空白不限量，旧配置保留原来的排序约束', () => {
+    const design=newReportDesign('排行');const dataset=addDataset(design,'users');dataset.fields.push({source:'users',name:'name',aggregation:'NONE'});addComponent(design,dataset.id);
+    dataset.limit=101;expect(validateReportDesign(design,catalog)).toEqual([]);
+    dataset.limit=0;expect(validateReportDesign(design,catalog).length).toBeGreaterThan(0);
+    delete dataset.limit;expect(validateReportDesign(design,catalog)).toEqual([]);
+    delete dataset.permissionModel;dataset.limit=10;expect(validateReportDesign(design,catalog)).toContain('数据集 dataset1 配置显示数量时须先设置排序');
   });
   it('枚举共享条件必须绑定且选项保持一致', () => {
     const enumCatalog: ReportSourceCatalog = { sources: [{ id: 'items', title: '申请', fields: [

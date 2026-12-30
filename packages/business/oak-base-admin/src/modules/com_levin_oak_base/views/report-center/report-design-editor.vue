@@ -2,16 +2,16 @@
 import { tenantReportSource } from '../../report-agent-boundary';
 import { extendedPlots,allowsReference,isExtendedPlot } from './report-plot-modes';
 import ReportMetricEditor from './report-metric-editor.vue';
-import ReportRecipeEditor from './report-recipe-editor.vue';
-import ReportTemplatePicker from './report-template-picker.vue';
 import ReportPixels from './report-pixels.vue';
 import ReportDesignLength from './report-design-length.vue';
 import { designModalWidth, toDesignRem } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import type { ReportComponent, ReportDataset, ReportGradient, ReportPageDesign, ReportSourceCatalog } from '../../api/report-definition-management-service';
 import type { ReportDatabaseType, ReportExternalMetadata } from '../../api/report-data-source-service';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, provide, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { IconifyIcon } from '@vben/runtime/icons';
 import { Alert, Button, Input, InputNumber, message, Modal, Popconfirm, Popover, Select, Switch, Tag, Tooltip } from 'ant-design-vue';
+import ReportQueryDataset from './report-query-dataset.vue';
+import { reportQueryValidationKey, reportQueryDatasetScopeKey, type QueryEditorValidation } from './report-query-validation';
 import ReportHavingEditor from './report-having-editor.vue';
 import ReportAnalysisEditor from './report-analysis-editor.vue';
 import ReportJoinEditor from './report-join-editor.vue';
@@ -40,13 +40,13 @@ import { useReportEditorSession } from './use-report-editor-session';
 
 import ReportDesignPreviewCard from './report-design-preview-card.vue';
 import ReportChartSpacingControl from './report-chart-spacing-control.vue';
+import ReportDimensions from './report-dimensions.vue';
 import { changeHeight } from './report-size';
 import ReportFontScale from './report-font-scale.vue';
 import ReportDecorationEditor from './report-decoration-editor.vue';
 import ReportDesignBranch from './report-design-branch.vue';
 import ReportFilterManager from './report-filter-manager.vue';
 import ReportChartFilterEditor from './report-chart-filter-editor.vue';
-import ReportChartData from './report-chart-data.vue';
 import ReportPrintEditor from './report-print-editor.vue';
 import ReportFormatEditor from './report-format-editor.vue';
 import ReportDashboardEditor from './report-dashboard-editor.vue';
@@ -78,6 +78,9 @@ const props = defineProps<{
   externalDatabaseTypes?: ReportDatabaseType[];
   externalSourceProvider?: ReportExternalSourceProvider;
 }>();
+const queryValidations=new Map<symbol,QueryEditorValidation>();
+provide(reportQueryValidationKey,queryValidations);
+function finishDataset(save:boolean){if(save){for(const validation of queryValidations.values())if(validation.scope===editingDataset.value){const error=validation.validate();if(error){message.warning(error);return;}}}closeDataset(save);}
 const emit = defineEmits<{ 'preview-step':[string,boolean,string?,number?]; 'image-pending': [boolean]; 'external-loading': [boolean]; 'preview-saved-dataset': [string]; 'share-dataset': [string]; 'copy-shared-dataset': [] }>();
 // 页面草稿只在本地编辑；保存与发布由上层统一调用后端服务。
 const design = defineModel<ReportPageDesign>({ required: true });
@@ -248,7 +251,6 @@ const {
   datasetSnapshot,
   chartIsNew,
   quickChart,
-  choice,
   openDataset,
   openFilters,
   closeFilters,
@@ -257,21 +259,71 @@ const {
   openChart,
   beginAddChart,
   changeChartType,
-  advancedChart,
   closeChart,
   copyChart,
   setComponentDataset,
 } = useReportEditorSession(design, props, catalogFor, externalEnabled, externalPickerDataset, loadExternalMetadata);
+provide(reportQueryDatasetScopeKey,editingDataset);
+// 样式与数据引用使用独立会话；创建数据集复用报表级编辑器。
+const moreDatasetSettings=ref<Record<string,boolean>>({});
+const creationOpen=ref(false);
+const creationMode=ref('NEW');
+function startNewDataset(){if(!props.allowSharedDatasets){newDataset(false);return;}creationMode.value='NEW';creationOpen.value=true;}
+function createDataset(){creationOpen.value=false;if(creationMode.value==='NEW')newDataset(false);else emit('copy-shared-dataset');}
+const associatingChart = ref('');
+const associatedDataset = ref('');
+const associationCreating = ref(false);
+const chartLayoutNode = computed(() => {
+  const find = (nodes: import('../../api/report-definition-management-service').ReportLayoutNode[]): import('../../api/report-definition-management-service').ReportLayoutNode | undefined => {
+    for (const node of nodes) {
+      if (node.type === 'CHART' && node.componentId === editingChart.value) return node;
+      if (node.type !== 'CHART') { const child = find(node.children); if (child) return child; }
+    }
+    return undefined;
+  };
+  return find(design.value.layoutRows || []);
+});
+function openChartStyle(id: string) {
+  openChart(id);
+  if (design.value.layout === 'GRID' && !design.value.layoutRows) {
+    design.value.layoutRows = JSON.parse(JSON.stringify(layoutRowsForDesign(design.value)));
+  }
+}
+function openChartAssociation(id: string) {
+  const chart = design.value.components.find((item) => item.id === id);
+  if (!chart || chart.type === 'DECORATION') return;
+  associatingChart.value = id;
+  associatedDataset.value = chart.dataset;
+}
+function finishAssociation() {
+  const chart = design.value.components.find((item) => item.id === associatingChart.value);
+  if (!chart || !design.value.datasets.some((item) => item.id === associatedDataset.value)) {
+    message.warning('请选择报表数据集'); return;
+  }
+  setComponentDataset(chart, associatedDataset.value);
+  associatingChart.value = '';
+}
+function createAssociationDataset() {
+  associationCreating.value = true;
+  startNewDataset();
+}
+watch(editingDataset, (current, previous) => {
+  if (current || !previous || !associationCreating.value) return;
+  if (design.value.datasets.some((item) => item.id === previous)) associatedDataset.value = previous;
+  associationCreating.value = false;
+});
+
 const visibleCharts=computed(()=>design.value.components.filter(c=>!c.queryOnly));
 const visibleRows = computed(() => layoutRowsForDesign(design.value));
 const pageParameters = computed(() => design.value.parameters.filter((item) => !item.owner));
 function makeDatasetLocal(dataset: ReportDataset) {
   if (props.disabled) return;
   if (!canCopyScopeConditions(dataset, props.catalog)) {
-    message.warning('数据集关闭了部分范围条件，当前账号无权转为本报表数据集'); return;
+    message.warning('数据集关闭了部分范围条件，当前账号无权复制到本报表'); return;
   }
-  delete dataset.sharedDatasetId; delete dataset.sharedDatasetVersion;
+  delete dataset.sharedDatasetId; delete dataset.sharedDatasetVersion; dataset.permissionModel='DATASET';
 }
+watch(()=>design.value.datasets.map(item=>item.id).join('|'),(_current,previous)=>{if(!associationCreating.value)return;const added=design.value.datasets.find(item=>!(previous??'').split('|').includes(item.id));if(added&&!editingDataset.value){associatedDataset.value=added.id;associationCreating.value=false;}});
 const openSelectEscapeEvents = new WeakSet<Event>();
 function rememberOpenSelectEscape(event: KeyboardEvent) {
   // 捕获阶段记录展开状态，选择控件处理事件时可能立即移除展开标记。
@@ -563,7 +615,7 @@ function resetRoot(dataset: ReportDataset, root: string) {
   delete dataset.scopeConditions;
   delete dataset.externalRelations;
   delete dataset.parameterBindings;
-  delete dataset.limit; delete dataset.filterMatch; delete dataset.having; delete dataset.havingMatch;
+  delete dataset.limit; delete dataset.filterMatch; delete dataset.having; delete dataset.havingMatch; delete dataset.whereExpression; delete dataset.havingExpression;
   delete dataset.aggregationMode;
   dataset.root = root;
   dataset.relations = [];
@@ -687,10 +739,6 @@ function copyDataset(index: number) {
       <button :aria-expanded="panel==='style'" @click="panel=panel==='style'?undefined:'style'">样式与打印</button>
     </nav>
     <div class="report-design-controls space-y-3">
-    <ReportRecipeEditor v-if="!datasetOnly && design.layout==='GRID' && !design.layoutRows?.length && !design.dashboard"
-      v-model="design" :catalog="catalog" :disabled="disabled" :external="externalEnabled" :types="externalDatabaseTypes"
-      :provider="externalSourceProvider" :queue-metadata="queueMetadata" :metadata="externalMetadata"
-      :context-key="externalContextKey||''" @directory="m=>externalMetadata={...externalMetadata,[m.dataSourceId]:m}"/>
     <section v-if="!datasetOnly && !visibleCharts.length && design.layout === 'GRID'" class="bg-card flex flex-wrap items-center gap-3 rounded-lg border p-3">
       <Button type="primary" :disabled="disabled" v-local-editor="chartCycle" @click="beginAddChart()">添加图表</Button>
       <span class="text-muted-foreground">先选图表和业务数据，再设置分组与统计。已有数据可以直接使用。</span>
@@ -729,44 +777,44 @@ function copyDataset(index: number) {
     <!-- 数据集按受信目录逐步选择主来源、关联数据、字段和筛选项。 -->
     <section class="design-sources bg-card rounded-lg border p-3">
       <div class="dataset-strip">
-        <strong>{{ datasetOnly ? '数据集' : '报表数据' }}</strong>
-        <ReportTemplatePicker v-if="!datasetOnly && design.layout === 'GRID' && !design.layoutRows?.length" v-model="design" :catalog="catalog" :disabled="disabled" />
-        <Button v-if="allowSharedDatasets" size="small" :disabled="disabled || externalPending > 0" @click="emit('copy-shared-dataset')">使用数据集</Button>
-        <Tooltip v-if="!datasetOnly" title="添加报表数据"><Button class="dataset-add-button" :disabled="disabled || (sources.length === 0 && !externalEnabled)" aria-label="添加数据集" v-local-editor="datasetCycle" @click="newDataset(false)"><IconifyIcon icon="lucide:plus" aria-hidden="true" /></Button></Tooltip>
+        <strong>{{ datasetOnly ? '数据集' : '报表数据集' }}</strong>
+        <Tooltip v-if="!datasetOnly" title="创建报表数据集"><Button class="dataset-add-button" :disabled="disabled || (sources.length === 0 && !externalEnabled)" aria-label="添加数据集" v-local-editor="datasetCycle" @click="startNewDataset"><IconifyIcon icon="lucide:plus" aria-hidden="true" /></Button></Tooltip>
         <Button v-if="datasetOverflow" class="dataset-scroll-arrow" type="text" :disabled="!datasetCanScrollLeft" aria-label="向左滚动数据集" @click="scrollDatasets(-1)"><IconifyIcon icon="lucide:chevron-left" aria-hidden="true" /></Button>
         <div ref="datasetScroll" class="dataset-scroll" tabindex="0" aria-label="数据集列表" @scroll="updateDatasetScroll">
         <div v-for="(dataset, index) in design.datasets" :key="dataset.id" class="dataset-card" :title="`${dataset.title || `报表数据 ${index + 1}`}\n${dataset.remark || '暂无备注'}`">
           <div class="dataset-card-copy"><strong>{{ dataset.title || `报表数据 ${index + 1}` }}</strong><span>{{ dataset.sharedDatasetId ? `引用 · 版本 ${dataset.sharedDatasetVersion}` : (dataset.remark || '暂无备注') }}</span></div>
           <div class="dataset-card-actions">
-            <Tooltip v-if="!dataset.sharedDatasetId" :title="disabled ? '查看' : '编辑'"><Button size="small" type="text" :aria-label="`${disabled ? '查看' : '编辑'}数据集 ${index + 1}`" @click="openDataset(index)"><IconifyIcon :icon="disabled ? 'lucide:eye' : 'lucide:pencil'" aria-hidden="true" /></Button></Tooltip>
-            <Tooltip v-if="dataset.sharedDatasetId" title="转为本报表数据集"><Button size="small" type="text" :disabled="disabled" :aria-label="`转为本报表数据集 ${index + 1}`" @click="makeDatasetLocal(dataset)"><IconifyIcon icon="lucide:copy" aria-hidden="true" /></Button></Tooltip>
+            <Tooltip :title="disabled || dataset.sharedDatasetId ? '查看' : '编辑'"><Button size="small" type="text" :aria-label="`${disabled || dataset.sharedDatasetId ? '查看' : '编辑'}数据集 ${index + 1}`" @click="openDataset(index)"><IconifyIcon :icon="disabled || dataset.sharedDatasetId ? 'lucide:eye' : 'lucide:pencil'" aria-hidden="true" /></Button></Tooltip>
+            <Tooltip v-if="dataset.sharedDatasetId" title="复制到本报表"><Button size="small" type="text" :disabled="disabled" :aria-label="`复制到本报表 ${index + 1}`" @click="makeDatasetLocal(dataset)"><IconifyIcon icon="lucide:copy" aria-hidden="true" /></Button></Tooltip>
             <Popconfirm v-if="!datasetOnly" title="删除报表数据及使用它的图表？" @confirm="removeDataset(index)"><Tooltip title="删除"><Button size="small" danger type="text" :disabled="disabled" :aria-label="`删除数据集 ${index + 1}`"><IconifyIcon icon="lucide:trash-2" aria-hidden="true" /></Button></Tooltip></Popconfirm>
           </div>
         </div>
         <Button v-if="datasetOverflow" class="dataset-scroll-arrow" type="text" :disabled="!datasetCanScrollRight" aria-label="向右滚动数据集" @click="scrollDatasets(1)"><IconifyIcon icon="lucide:chevron-right" aria-hidden="true" /></Button>
         </div>
       </div>
-      <Modal v-for="(dataset, index) in design.datasets" :key="dataset.id" :open="editingDataset === dataset.id" :title="`编辑报表数据 ${index + 1}`" :width="designModalWidth('62.5rem')" :get-container="false" ok-text="完成" cancel-text="取消" @ok="closeDataset(true)" @cancel="closeDataset(false)">
+      <Modal v-for="(dataset, index) in design.datasets" :key="dataset.id" :open="editingDataset === dataset.id" :title="`${dataset.sharedDatasetId ? '查看' : '编辑'}数据集 · ${dataset.title || index + 1}`" :width="designModalWidth('62.5rem')" :get-container="false" ok-text="完成" cancel-text="取消" @ok="finishDataset(true)" @cancel="finishDataset(false)">
+      <ReportQueryDataset @keydown.capture="rememberOpenSelectEscape" @keydown="keepEditorOnOpenSelect" v-if="dataset.permissionModel==='DATASET'" :dataset="dataset" :design="design" :catalog="catalogFor(dataset)" :disabled="disabled||externalPending>0" :allow-external="externalEnabled" :metadata="externalMetadata[dataset.dataSourceId??'']" @select-source="externalPickerDataset=dataset.id" :standalone="datasetOnly" :external="isExternalReportDataSource(dataset.dataSourceId)" @change="cleanBindings(dataset)" @legacy-field="moreDatasetSettings[dataset.id]=true" @change-root="root=>confirmRootChange(dataset,root)" @remove-relation="id=>{removeDatasetBranch(dataset,catalogFor(dataset),id);cleanBindings(dataset)}"/>
+      <details :open="moreDatasetSettings[dataset.id]" @toggle="moreDatasetSettings[dataset.id]=($event.target as HTMLDetailsElement).open"><summary>更多设置</summary>
       <div :data-report-dataset="dataset.id" class="space-y-3 p-1" @keydown.capture="rememberOpenSelectEscape" @keydown="keepEditorOnOpenSelect">
         <div class="flex flex-wrap items-center gap-2">
           <Tag>报表数据 {{ index + 1 }}</Tag
           ><Input
             :value="dataset.title || ''"
-            :disabled="disabled"
+            :disabled="disabled || !!dataset.sharedDatasetId"
             :maxlength="128"
             class="w-44"
             aria-label="数据集名称"
             placeholder="报表数据名称（可选）"
             @update:value="(value) => setDatasetTitle(dataset, String(value))"
           />
-          <Input :value="dataset.remark || ''" :disabled="disabled" :maxlength="256" class="w-52" aria-label="数据集备注" placeholder="备注（可选）" @update:value="(value) => { if (String(value).trim()) dataset.remark = String(value); else delete dataset.remark; }" />
+          <Input :value="dataset.remark || ''" :disabled="disabled || !!dataset.sharedDatasetId" :maxlength="256" class="w-52" aria-label="数据集备注" placeholder="备注（可选）" @update:value="(value) => { if (String(value).trim()) dataset.remark = String(value); else delete dataset.remark; }" />
           <span>主要业务对象</span>
-          <Button v-if="externalEnabled" size="small" :disabled="disabled" @click="externalPickerDataset = dataset.id">选择外部数据源</Button>
+          <Button v-if="externalEnabled" size="small" :disabled="disabled || !!dataset.sharedDatasetId" @click="externalPickerDataset = dataset.id">选择外部数据源</Button>
           <Button v-if="externalEnabled && isExternalReportDataSource(dataset.dataSourceId)" size="small" :disabled="disabled || !sources.length" @click="useLocalSource(dataset)">切换到本项目</Button>
           <Select
             v-bind="selectViewport.select"
             :value="dataset.root"
-            :disabled="disabled"
+            :disabled="disabled || !!dataset.sharedDatasetId"
             aria-label="主要业务对象"
             show-search
             :filter-option="filterCatalogOption"
@@ -775,11 +823,11 @@ function copyDataset(index: number) {
             @change="(value) => confirmRootChange(dataset, String(value))"
           />
           <span>只显示前</span>
-          <InputNumber :value="dataset.limit" :min="1" :max="100" :precision="0"
-            :disabled="disabled" class="w-24" aria-label="显示数量" placeholder="100"
+          <InputNumber :value="dataset.limit" :min="1" :max="2147483646" :precision="0"
+            :disabled="disabled || !!dataset.sharedDatasetId" class="w-24" aria-label="显示数量" placeholder="无限制"
             @change="(value) => setDatasetLimit(dataset, value)" />
           <span>条</span>
-          <Button v-if="!datasetOnly" size="small" :disabled="disabled" :aria-label="`复制数据集 ${index + 1}`"
+          <Button v-if="!datasetOnly" size="small" :disabled="disabled || !!dataset.sharedDatasetId" :aria-label="`复制数据集 ${index + 1}`"
             @click="copyDataset(index)">复制报表数据</Button>
           <Button v-if="allowShareDataset" size="small" :disabled="disabled || externalPending > 0" @click="emit('share-dataset', dataset.id)">另存为数据集</Button>
           <Button v-if="allowSavedDataPreview" size="small" :disabled="disabled || externalPending > 0"
@@ -789,13 +837,13 @@ function copyDataset(index: number) {
             title="移除这份报表数据和关联的所有图表？"
             @confirm="removeDataset(index)"
           >
-            <Button danger type="link" :disabled="disabled">
+            <Button danger type="link" :disabled="disabled || !!dataset.sharedDatasetId">
               移除报表数据及其图表
             </Button>
           </Popconfirm>
         </div>
-        <ReportReuse v-if="!datasetOnly" :design="design" :dataset="dataset" :catalog="catalogFor(dataset)" :disabled="disabled"/>
-        <ReportEventTemplate v-if="!isExternalReportDataSource(dataset.dataSourceId)" :key="dataset.root" :design="design" :dataset="dataset" :catalog="catalogFor(dataset)" :disabled="disabled"/>
+        <ReportReuse v-if="!datasetOnly" :design="design" :dataset="dataset" :catalog="catalogFor(dataset)" :disabled="disabled || !!dataset.sharedDatasetId"/>
+        <ReportEventTemplate v-if="dataset.permissionModel!=='DATASET'&&!isExternalReportDataSource(dataset.dataSourceId)" :key="dataset.root" :design="design" :dataset="dataset" :catalog="catalogFor(dataset)" :disabled="disabled || !!dataset.sharedDatasetId"/>
         <!-- 每个数据集可独立切换编辑步骤；示例预览始终保留。 -->
         <nav class="flex flex-wrap gap-2" :aria-label="`数据集 ${index + 1} 编辑步骤`">
           <Button v-for="step in datasetStepOptions" :key="step.value" size="small"
@@ -822,7 +870,7 @@ function copyDataset(index: number) {
             {{ relationLabel(relation, dataset.leftRelations?.includes(relation), dataset) }} </Tag>
           <Select v-bind="selectViewport.select" v-if="['JOIN','SUMMARY'].includes(modeOf(dataset,relation))"
             :value="dataset.leftRelations?.includes(relation) ? 'LEFT' : 'INNER'"
-            :disabled="disabled"
+            :disabled="disabled || !!dataset.sharedDatasetId"
             :aria-label="`关联 ${relation} 的连接方式`"
             class="w-56"
             :options="[{ label: '只保留有关联数据的记录', value: 'INNER' }, { label: '保留没有关联数据的记录', value: 'LEFT' }]"
@@ -840,21 +888,21 @@ function copyDataset(index: number) {
             @change="(value) => { dataset.relations.push(String(value)); syncScopeConditions(dataset, catalog); }"
           />
           <Alert v-if="hasInvalidLocalExternalRelations(dataset)" type="warning" show-icon message="本地数据集不能包含外部关联。" />
-          <ReportExternalRelationEditor v-else-if="isExternalReportDataSource(dataset.dataSourceId) && externalMetadata[dataset.dataSourceId || '']" :dataset="dataset" :metadata="externalMetadata[dataset.dataSourceId || '']!" :disabled="disabled" />
+          <ReportExternalRelationEditor v-else-if="isExternalReportDataSource(dataset.dataSourceId) && externalMetadata[dataset.dataSourceId || '']" :dataset="dataset" :metadata="externalMetadata[dataset.dataSourceId || '']!" :disabled="disabled || !!dataset.sharedDatasetId" />
           <Alert v-else-if="isExternalReportDataSource(dataset.dataSourceId)" type="warning" show-icon message="外部数据源目录不可用，无法配置字段。" />
 
         </div>
-        <ReportJoinEditor :catalog="catalogFor(dataset)" :dataset="dataset" :disabled="disabled" />
+        <ReportJoinEditor :catalog="catalogFor(dataset)" :dataset="dataset" :disabled="disabled || !!dataset.sharedDatasetId" />
         </div>
         <div v-show="showDatasetStep(dataset.id, 'FIELDS')" :data-report-step="'fields'">
         <div class="flex flex-wrap items-center gap-2">
           <ReportMetricEditor v-if="!datasetOnly&&!dataset.sharedDatasetId&&!dataset.aggregationMode&&dataset.root!=='dailyAccess'"
-            :dataset="dataset" :design="design" :disabled="disabled" :catalog="catalogFor(dataset)"/>
+            :dataset="dataset" :design="design" :disabled="disabled || !!dataset.sharedDatasetId" :catalog="catalogFor(dataset)"/>
           <span>汇总方式</span>
           <Select
             v-bind="selectViewport.select"
             :value="dataset.aggregationMode || 'STANDARD'"
-            :disabled="disabled"
+            :disabled="disabled || !!dataset.sharedDatasetId"
             :aria-label="`数据集 ${index + 1} 的汇总方式`"
             class="w-44"
             :options="isExternalReportDataSource(dataset.dataSourceId) ? [{ label: '普通汇总', value: 'STANDARD' }] : [{ label: '普通汇总', value: 'STANDARD' }, { label: '按事实去重汇总', value: 'FACT_DISTINCT' }]"
@@ -906,25 +954,25 @@ function copyDataset(index: number) {
               aria-label="展示字段"
               show-search
               :filter-option="filterCatalogOption"
-              :disabled="disabled"
+              :disabled="disabled || !!dataset.sharedDatasetId"
               class="w-56"
               :options="fieldOptions(dataset)"
               @change="(value) => changeProjectionField(dataset, field, String(value))"
             />
-            <select v-if="roles(dataset,catalogFor(dataset),field.source).length>1" :disabled="disabled" aria-label="字段关联角色"
+            <select v-if="roles(dataset,catalogFor(dataset),field.source).length>1" :disabled="disabled || !!dataset.sharedDatasetId" aria-label="字段关联角色"
               class="bg-background rounded border px-2" :value="field.via || ''"
               @change="e=>{assignRole(dataset,field,(e.target as HTMLSelectElement).value);aggregationChanged(dataset,field)}">
               <option value="" disabled>选择关联角色</option>
               <option v-for="r in roles(dataset,catalogFor(dataset),field.source).filter(r=>['JOIN','SUMMARY'].includes(modeOf(dataset,r.id)))" :key="r.id" :value="r.id">{{roleName(dataset,catalogFor(dataset),r.id)}}</option>
             </select>
             <label v-if="field.reduce">先对关联数据
-              <select v-model="field.reduce" :disabled="disabled" aria-label="关联数据的统计方式" class="bg-background rounded border px-2" @change="aggregationChanged(dataset,field)">
+              <select v-model="field.reduce" :disabled="disabled || !!dataset.sharedDatasetId" aria-label="关联数据的统计方式" class="bg-background rounded border px-2" @change="aggregationChanged(dataset,field)">
                 <option v-for="op in reductions(dataset,field)" :value="op" :key="op">{{stats[op]}}</option>
               </select>再
             </label>
             <Input
               :value="field.title || ''"
-              :disabled="disabled"
+              :disabled="disabled || !!dataset.sharedDatasetId"
               :maxlength="128"
               class="w-40"
               aria-label="字段显示名称"
@@ -933,7 +981,7 @@ function copyDataset(index: number) {
             /><Select
               v-bind="selectViewport.select"
               v-model:value="field.aggregation"
-              :disabled="disabled"
+              :disabled="disabled || !!dataset.sharedDatasetId"
               class="w-40"
               :options="aggregationOptions(dataset, field)"
               @change="aggregationChanged(dataset, field)"
@@ -941,7 +989,7 @@ function copyDataset(index: number) {
               v-bind="selectViewport.select"
               v-if="isDateField(dataset, field)"
               :value="field.grainParameter ? 'PARAMETER' : field.grain || 'NONE'"
-              :disabled="disabled"
+              :disabled="disabled || !!dataset.sharedDatasetId"
               class="w-36"
               aria-label="时间分组"
               :options="[
@@ -957,7 +1005,7 @@ function copyDataset(index: number) {
             /><Select
               v-bind="selectViewport.select"
               :value="field.sort || 'NONE'"
-              :disabled="disabled"
+              :disabled="disabled || !!dataset.sharedDatasetId"
               class="w-32"
               aria-label="字段排序"
               :options="[
@@ -991,7 +1039,7 @@ function copyDataset(index: number) {
                 field.display === 'QUANTITY'
               "
               v-model:value="field.unit"
-              :disabled="disabled"
+              :disabled="disabled || !!dataset.sharedDatasetId"
               :maxlength="12"
               class="w-28"
               placeholder="单位（可选）"
@@ -1008,19 +1056,19 @@ function copyDataset(index: number) {
             >↓</Button><Button
               danger
               type="link"
-              :disabled="disabled"
+              :disabled="disabled || !!dataset.sharedDatasetId"
               @click="dataset.fields.splice(fieldIndex, 1); cleanBindings(dataset)"
             >
               移除
             </Button>
             <ReportAnalysisEditor v-if="field.aggregation!=='NONE' && isNumericField(dataset,field) && !dataset.aggregationMode && dataset.root!=='dailyAccess'"
-              :design="design" :field="field" :dataset="dataset" :catalog="catalogFor(dataset)" :disabled="disabled" />
+              :design="design" :field="field" :dataset="dataset" :catalog="catalogFor(dataset)" :disabled="disabled || !!dataset.sharedDatasetId" />
             <ReportFormulaEditor :choices="formulaFields(dataset,catalogFor(dataset),field.source).filter(f=>!field.reduce || !f.id.includes(':'))" v-if="dataset.root !== 'dailyAccess' && !dataset.aggregationMode"
-              :source="catalogFor(dataset).sources.find(s => s.id === field.source)" :field="field" :disabled="disabled"
+              :source="catalogFor(dataset).sources.find(s => s.id === field.source)" :field="field" :disabled="disabled || !!dataset.sharedDatasetId"
               :scalar-only="!!field.reduce || isExternalReportDataSource(dataset.dataSourceId) && field.source !== dataset.root"
               @changed="aggregationChanged(dataset,field)" />
             <ReportExpressionEditor v-if="!dataset.aggregationMode && dataset.root !== 'dailyAccess' && !field.grain && !field.grainParameter"
-              :source="catalogFor(dataset).sources.find(s => s.id === field.source)" :field="field" :disabled="disabled" />
+              :source="catalogFor(dataset).sources.find(s => s.id === field.source)" :field="field" :disabled="disabled || !!dataset.sharedDatasetId" />
           </div>
         </div>
         </div>
@@ -1049,13 +1097,13 @@ function copyDataset(index: number) {
           </div>
           <div v-if="dataset.root !== 'dailyAccess'" class="mb-2 grid gap-2">
             <label>明细条件组合
-              <select class="bg-background rounded border p-1" aria-label="明细条件组合" :disabled="disabled" :value="dataset.filterMatch ?? 'ALL'"
+              <select class="bg-background rounded border p-1" aria-label="明细条件组合" :disabled="disabled || !!dataset.sharedDatasetId" :value="dataset.filterMatch ?? 'ALL'"
                 @change="e=>dataset.filterMatch=(e.target as HTMLSelectElement).value as 'ALL'|'ANY'">
                 <option value="ALL">全部满足</option><option value="ANY">任一满足</option>
               </select>
             </label>
             <small v-if="catalog.filterVariables?.length && !isExternalReportDataSource(dataset.dataSourceId)" class="text-muted-foreground">多个组织或人员满足其一时，先添加“任一满足”条件组，再为组内各行选择变量。未入组的身份条件始终单独生效。</small>
-            <ReportLogicEditor :append="()=>appendFilter(dataset)" :rows="dataset.filters" :labels="dataset.filters.filter(f=>!f.context||!!f.groupPath).map(f=>(datasetConditionFields(dataset,catalogFor(dataset)).find(meta=>meta.source===f.source && meta.id===f.name)?.title??'失效字段')+(f.context?' · '+(contextTitle(f.context,catalog)):''))" :disabled="disabled" :any="dataset.filterMatch==='ANY'" />
+            <ReportLogicEditor :append="()=>appendFilter(dataset)" :rows="dataset.filters" :labels="dataset.filters.filter(f=>!f.context||!!f.groupPath).map(f=>(datasetConditionFields(dataset,catalogFor(dataset)).find(meta=>meta.source===f.source && meta.id===f.name)?.title??'失效字段')+(f.context?' · '+(contextTitle(f.context,catalog)):''))" :disabled="disabled || !!dataset.sharedDatasetId" :any="dataset.filterMatch==='ANY'" />
           </div>
           <div
             v-for="(filter, filterIndex) in dataset.filters"
@@ -1069,7 +1117,7 @@ function copyDataset(index: number) {
               aria-label="筛选字段"
               show-search
               :filter-option="filterCatalogOption"
-              :disabled="disabled"
+              :disabled="disabled || !!dataset.sharedDatasetId"
               class="w-56"
               :options="conditionFieldOptions(dataset)"
               @change="(value) => changeFilterField(dataset, filter, String(value))"
@@ -1098,7 +1146,7 @@ function copyDataset(index: number) {
               v-bind="selectViewport.select"
               v-if="!noValue(filter.operator) && !manyValues(filter.operator)"
               :value="filter.compareField != null ? 'FIELD' : filter.period ? 'PERIOD' : filter.literal !== undefined ? (filterFieldType(dataset, filter) === 'ENUM' ? `LITERAL:${filter.literal}` : 'FIXED') : filter.context || 'PARAMETER'"
-              :disabled="disabled"
+              :disabled="disabled || !!dataset.sharedDatasetId"
               aria-label="筛选值来源"
               show-search
               :filter-option="filterCatalogOption"
@@ -1111,32 +1159,32 @@ function copyDataset(index: number) {
             <small v-if="filter.context" class="text-muted-foreground">{{ catalog.filterVariables?.find(v=>v.id===filter.context)?.description }}</small>
             <Select
               v-bind="selectViewport.select"
-              v-if="filter.compareField != null" v-model:value="filter.compareField" aria-label="比较字段" class="w-52" :disabled="disabled"
+              v-if="filter.compareField != null" v-model:value="filter.compareField" aria-label="比较字段" class="w-52" :disabled="disabled || !!dataset.sharedDatasetId"
               :options="catalogFor(dataset).sources.find(s=>s.id===filter.source)?.fields.filter(f=>f.id!==filter.name && f.type===filterFieldType(dataset,filter)).map(f=>({label:f.title,value:f.id}))" />
-            <select v-if="filter.period" aria-label="动态日期" v-model="filter.period" class="bg-background rounded border p-1" :disabled="disabled"
+            <select v-if="filter.period" aria-label="动态日期" v-model="filter.period" class="bg-background rounded border p-1" :disabled="disabled || !!dataset.sharedDatasetId"
               @change="['RECENT','COMPLETE'].includes(filter.period??'') ? filter.days=7 : delete filter.days">
               <option v-for="(title,key) in periods" :key="key" :value="key">{{ title }}</option>
             </select>
-            <input v-if="['RECENT','COMPLETE'].includes(filter.period??'')" v-model.number="filter.days" aria-label="最近天数" type="number" min="1" max="36500" :disabled="disabled" class="bg-background w-24 rounded border p-1" />
+            <input v-if="['RECENT','COMPLETE'].includes(filter.period??'')" v-model.number="filter.days" aria-label="最近天数" type="number" min="1" max="36500" :disabled="disabled || !!dataset.sharedDatasetId" class="bg-background w-24 rounded border p-1" />
             <Select
               v-bind="selectViewport.select"
-              v-if="manyValues(filter.operator)" aria-label="多选筛选值" :disabled="disabled" class="min-w-52"
+              v-if="manyValues(filter.operator)" aria-label="多选筛选值" :disabled="disabled || !!dataset.sharedDatasetId" class="min-w-52"
               :mode="['BOOLEAN','ENUM'].includes(filterFieldType(dataset,filter) || '') ? 'multiple' : 'tags'"
               :options="valueOptions(datasetConditionFields(dataset,catalogFor(dataset)).find(f => f.id === filter.name && f.source === filter.source))"
               v-model:value="filter.literals" placeholder="逐项选择或输入后按回车"
             /><Select
               v-bind="selectViewport.select"
               v-if="filter.literal !== undefined && filterFieldType(dataset, filter) === 'BOOLEAN'"
-              :value="filter.literal" @update:value="(value) => setFilterLiteral(filter, value)" :disabled="disabled" aria-label="筛选固定值" class="w-36" placeholder="请选择"
+              :value="filter.literal" @update:value="(value) => setFilterLiteral(filter, value)" :disabled="disabled || !!dataset.sharedDatasetId" aria-label="筛选固定值" class="w-36" placeholder="请选择"
               :options="[{ label: '是', value: 'true' }, { label: '否', value: 'false' }]"
             /><Input
               v-else-if="filter.literal !== undefined && filterFieldType(dataset, filter) !== 'ENUM'"
-              :value="filter.literal" @update:value="(value) => setFilterLiteral(filter, value)" :disabled="disabled" aria-label="筛选固定值" class="w-48"
+              :value="filter.literal" @update:value="(value) => setFilterLiteral(filter, value)" :disabled="disabled || !!dataset.sharedDatasetId" aria-label="筛选固定值" class="w-48"
               :maxlength="256" :placeholder="literalPlaceholder(dataset, filter)"
             /><Tooltip :title="filter.parameter ? '在页面筛选条件中绑定此字段，访问者可输入或修改查询值。' : '由服务端根据当前登录上下文或固定选项决定，访问者无法覆盖。'"><Tag :color="filter.parameter ? 'blue' : 'purple'">{{ filter.parameter ? '页面查询条件' : '固定条件' }}</Tag></Tooltip><Button
               danger
               type="link"
-              :disabled="disabled"
+              :disabled="disabled || !!dataset.sharedDatasetId"
               @click="
                 dataset.filters.splice(filterIndex, 1);
                 cleanBindings(dataset);
@@ -1147,7 +1195,7 @@ function copyDataset(index: number) {
           </div>
         </div>
         <ReportHavingEditor v-show="showDatasetStep(dataset.id, 'RESULT')" :dataset="dataset" :design="design"
-          :catalog="catalogFor(dataset)" :disabled="disabled" />
+          :catalog="catalogFor(dataset)" :disabled="disabled || !!dataset.sharedDatasetId" />
         <!-- 数据集预览只演示所选列，不运行未保存的查询。 -->
         <details class="rounded border p-2" :data-dataset-preview="dataset.id">
           <summary class="cursor-pointer text-sm">预览已选字段（示例数据）</summary>
@@ -1155,15 +1203,26 @@ function copyDataset(index: number) {
             :component="{ id: `preview_${dataset.id}`, title: dataset.title || '数据集预览', type: 'TABLE', dataset: dataset.id, bindings: {}, position: { x: 0, y: 0, width: 12, height: 4 } }" />
         </details>
       </div>
+      </details>
       </Modal>
       <ReportExternalDatasetPicker v-if="externalEnabled" :open="!!externalPickerDataset"
         :current-source-id="isExternalReportDataSource(pickerTarget?.dataSourceId) ? pickerTarget?.dataSourceId || undefined : undefined"
         :current-root="pickerTarget?.root" :allow-create="!!allowCreateDataSource" :context-key="externalContextKey || ''" :supported-types="externalDatabaseTypes || []" :provider="externalSourceProvider" :queue-metadata="queueMetadata" @cancel="externalPickerDataset = ''" @select="applyExternalSource" />
     </section>
 
+    <Modal :open="creationOpen" title="创建报表数据集" width="34rem" :get-container="false" ok-text="继续" cancel-text="取消" @ok="createDataset" @cancel="creationOpen=false">
+      <div class="grid gap-3"><label><input v-model="creationMode" type="radio" value="NEW"/> 新建定义</label><label v-if="allowSharedDatasets"><input v-model="creationMode" type="radio" value="PUBLIC"/> 使用公共数据集 <span class="text-muted-foreground text-xs">下一步选择引用或复制</span></label></div>
+    </Modal>
+    <Modal :open="!!associatingChart && !editingDataset && !creationOpen" title="关联数据集" :width="designModalWidth('48rem')" :get-container="false" ok-text="确认关联" cancel-text="取消" @ok="finishAssociation" @cancel="associatingChart = ''">
+      <div class="dataset-association-row">
+        <label>报表数据集<Select v-bind="selectViewport.select" v-model:value="associatedDataset" show-search :filter-option="filterCatalogOption" :disabled="disabled" placeholder="选择本报表数据集" aria-label="关联报表数据集" :options="design.datasets.map(item => ({value:item.id,label:datasetName(item.id)}))" /></label>
+        <Button :disabled="disabled" @click="createAssociationDataset">＋ 创建新数据集</Button>
+      </div>
+    </Modal>
+
     <!-- 每个组件明确选择数据集并绑定页面共享参数。 -->
     <div>
-      <Modal v-for="(component, index) in design.components" :key="component.id" :open="editingChart === component.id && !editingDataset" :title="chartIsNew ? '添加图表' : '编辑图表'" :width="designModalWidth('56.25rem')" :get-container="false" ok-text="完成" cancel-text="取消" @ok="closeChart(true)" @cancel="closeChart(false)">
+      <Modal v-for="(component, index) in design.components" :key="component.id" :open="editingChart === component.id && !editingDataset" :title="chartIsNew ? '添加图表 · 样式设置' : '设置图表样式'" :width="designModalWidth('56.25rem')" :get-container="false" ok-text="完成" cancel-text="取消" @ok="closeChart(true)" @cancel="closeChart(false)">
       <div :data-report-component-editor="component.id" class="space-y-3 p-1" @keydown.capture="rememberOpenSelectEscape" @keydown="keepEditorOnOpenSelect">
         <div class="flex flex-wrap items-center gap-2">
           <Tag>报表 {{ index + 1 }}</Tag
@@ -1208,27 +1267,15 @@ function copyDataset(index: number) {
               { label: '暖金渐变', value: 'AMBER' },
             ]"
             @change="(value) => setComponentTone(component, value)"
-          /><Select
-            v-bind="selectViewport.select"
-            v-if="component.type !== 'DECORATION' && !quickChart"
-            :value="component.dataset" show-search :filter-option="filterCatalogOption"
-            :disabled="disabled"
-            aria-label="组件数据集"
-            class="w-44"
-            :options="
-              design.datasets.map((item) => ({
-                label: datasetName(item.id),
-                value: item.id,
-              }))
-            "
-            @change="(value) => setComponentDataset(component, String(value))"
-          /><Button v-if="component.type !== 'DECORATION'" size="small" :disabled="disabled || (sources.length === 0 && !externalEnabled)" @click="advancedChart(component)">高级编辑 · 新建报表数据</Button>
-          <Button v-if="chartIsNew && design.datasets.length && sources.length && component.type !== 'DECORATION'" :disabled="disabled" size="small"
-            @click="quickChart = !quickChart">{{ quickChart ? '使用已有数据' : '选择业务数据' }}</Button>
+          />
           <Button v-if="!chartIsNew" size="small" :disabled="disabled" :aria-label="`复制报表 ${index + 1}`" @click="copyChart(index)">复制图表</Button>
         </div>
-        <ReportChartData v-if="quickChart && component.id === editingChart && component.type !== 'DECORATION'"
-          v-model="choice" :type="component.type" :catalog="catalog" :disabled="disabled" />
+        <section class="chart-style-dimensions">
+          <strong>尺寸与边距</strong>
+          <ReportDimensions v-if="chartLayoutNode" :node="chartLayoutNode" :disabled="disabled" />
+          <label v-else-if="design.layout === 'CANVAS'">宽度 <InputNumber v-model:value="component.position.width" :min="1" :disabled="disabled" aria-label="图表画布宽度" /></label>
+          <ReportChartSpacingControl inline :value="component.spacing" :defaults="design.styleDefaults?.chart" :disabled="disabled" @change="(side, value) => setChartSpacing(component, side, value)" />
+        </section>
         <!-- 自定义背景仅影响当前报表组件，不改变页面背景。 -->
         <div class="flex flex-wrap items-center gap-2">
           <span>图表背景</span>
@@ -1296,6 +1343,7 @@ function copyDataset(index: number) {
           <label>饼图样式 <Select v-bind="selectViewport.select" :value="component.pieStyle?.type??'DONUT'" class="w-28" aria-label="饼图样式" :disabled="disabled" :options="[{label:'普通饼图',value:'PIE'},{label:'环形图',value:'DONUT'}]" @change="v=>component.pieStyle={type:v==='PIE'?'PIE':'DONUT'}"/></label>
           <label v-if="component.pieStyle?.type!=='PIE'">空心比例 (%) <InputNumber :value="component.pieStyle?.holePercent??60" aria-label="空心比例" :min="0" :max="90" :disabled="disabled" @change="v=>component.pieStyle={type:'DONUT',holePercent:typeof v==='number'?v:60}"/></label>
         </div>
+        <details class="style-live-preview" open><summary>样式实时预览 · 示例数据</summary><ReportDesignPreviewCard :component="component" :dataset="design.datasets.find(item => item.id === component.dataset)" :catalog="catalogFor(design.datasets.find(item => item.id === component.dataset))" :spacing-defaults="design.styleDefaults?.chart" /></details>
       </div>
       </Modal>
     </div>
@@ -1311,13 +1359,13 @@ function copyDataset(index: number) {
           <div class="legacy-canvas-content" :style="{ width: `${Math.max(800, ...visibleCharts.map((item) => item.position.x + item.position.width))}px`, height: `${Math.max(384, ...visibleCharts.map((item) => item.position.y + item.position.height))}px` }">
             <div v-for="component in visibleCharts" :key="component.id" class="legacy-canvas-chart" :style="{ left: `${component.position.x}px`, top: `${component.position.y}px`, width: `${component.position.width}px`, height: `${component.position.height}px` }">
               <ReportDesignPreviewCard :spacing-defaults="design.styleDefaults?.chart" :component="component" :dataset="design.datasets.find((item) => item.id === component.dataset)" :catalog="catalogFor(design.datasets.find((item) => item.id === component.dataset))" />
-              <div class="legacy-chart-actions"><ReportChartSpacingControl :value="component.spacing" :defaults="design.styleDefaults?.chart" :disabled="disabled" @change="(side, value) => setChartSpacing(component, side, value)" /><Button size="small" :disabled="disabled" @click="openChart(component.id)">编辑</Button></div>
+              <div class="legacy-chart-actions"><Tooltip title="图表样式设置：调整当前图表的宽度、边距、颜色、字号和展示样式"><Button size="small" :disabled="disabled" @click="openChartStyle(component.id)">设置图表样式</Button></Tooltip><Button v-if="component.type !== 'DECORATION'" size="small" :disabled="disabled" @click="openChartAssociation(component.id)">关联数据集</Button></div>
             </div>
           </div>
         </div>
       </div>
       <div v-else class="design-rows">
-        <ReportDesignBranch v-for="row in visibleRows" :key="row.id" :node="row" :components="visibleCharts" :datasets="design.datasets" :parameters="design.parameters" :catalog="catalog" :catalog-for-dataset="catalogFor" :disabled="disabled" :layout-defaults="design.styleDefaults?.layout" :chart-defaults="design.styleDefaults?.chart" root @edit="openChart" @remove="removeNode" @add-chart="beginAddChart" @add-container="(id, type) => addContainer(type, id)" @direction="(id, direction) => !disabled && setLayoutDirection(design, id, direction)" @padding="(id, side, value) => !disabled && setLayoutPadding(design, id, side, value)" @radius="(id, value) => !disabled && setLayoutRadius(design, id, value)" @chart-spacing="changeChartSpacing" @image-pending="(value) => emit('image-pending', value)" @prepare="(id, type) => !design.layoutRows && setLayoutDirection(design, id, type)" />
+        <ReportDesignBranch v-for="row in visibleRows" :key="row.id" :node="row" :components="visibleCharts" :datasets="design.datasets" :parameters="design.parameters" :catalog="catalog" :catalog-for-dataset="catalogFor" :disabled="disabled" :layout-defaults="design.styleDefaults?.layout" :chart-defaults="design.styleDefaults?.chart" root @edit-style="openChartStyle" @edit-dataset="openChartAssociation" @remove="removeNode" @add-chart="beginAddChart" @add-container="(id, type) => addContainer(type, id)" @direction="(id, direction) => !disabled && setLayoutDirection(design, id, direction)" @padding="(id, side, value) => !disabled && setLayoutPadding(design, id, side, value)" @radius="(id, value) => !disabled && setLayoutRadius(design, id, value)" @chart-spacing="changeChartSpacing" @image-pending="(value) => emit('image-pending', value)" @prepare="(id, type) => !design.layoutRows && setLayoutDirection(design, id, type)" />
         <div v-if="!visibleRows.length" class="design-empty-page">从添加图表开始设计报表</div>
         <div class="flex flex-wrap gap-2"><Tooltip title="新建一行横向布局并添加图表"><Button :disabled="disabled" v-local-editor="chartCycle" @click="beginAddChart()">＋ 图表</Button></Tooltip><Button :disabled="disabled" @click="addContainer('HORIZONTAL')">＋ 布局</Button></div>
       </div>
@@ -1438,4 +1486,12 @@ function copyDataset(index: number) {
 }
 .report-screen-fit{height:var(--admin-interface-viewport-height,100dvh);display:flex;flex-direction:column;overflow:auto}
 .report-screen-fit>*{flex-shrink:0}
+
+/* 图表样式和数据关联各自独立布局，修改响应式草稿即刻预览。 */
+.dataset-association-row { display: flex; align-items: end; gap: .75rem; flex-wrap: wrap; }
+.dataset-association-row label { display: grid; gap: .5rem; flex: 1; min-width: 14rem; }
+.chart-style-dimensions { display: grid; gap: .75rem; padding: .75rem 0; border-block: 1px solid hsl(var(--border)); }
+.style-live-preview { min-width: 0; max-height: 26rem; overflow: auto; }
+.style-live-preview summary { cursor: pointer; margin-bottom: .75rem; color: hsl(var(--muted-foreground)); }
+
 </style>

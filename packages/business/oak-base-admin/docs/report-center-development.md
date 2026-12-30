@@ -1,5 +1,24 @@
 # 报表中心前端开发指南
 
+## 新版查询模型及公共组件
+
+设计面向开发人员，使用主对象、关联对象、左连接、输出字段、筛选条件、汇总后过滤条件及排序等词。四个主要条件位置必须复用同一树和值编辑组件，禁止为 ON、HAVING 或 CASE 单独实现不同交互。旧业务用语仅适用于保留的兼容编辑器，不约束新版查询入口。
+
+受控表达式采用 `{op,args}`，叶子 FIELD 使用稳定来源字段引用，重复来源使用 `via:relationId:field`；HAVING FIELD 仅引用输出 fieldId。PARAM 的 name 是报表页面变量标识，value 只允许可信类型提示（日期范围带 :START/:END）；ENV 从查看者上下文解析。CASE 的 args 为“条件、返回值”序列和最后默认值，可选 name 是短名称。LIST 表示集合，NULL 与 0 不混淆。禁止接受任意 SQL、脚本或未登记字段。保存前后必须核对类型、聚合上下文、节点规模及失效引用。
+
+新增数据集使用 permissionModel=DATASET；不可通过改变 JSON 中 reportId 取得查询资格。ReportTrustedDesign 的不可序列化归属证明只在受信读取路径建立。为新读取路径提供有效 Scope 后打开 ReportDatasetPermissionSession 并执行查询/输出授权，预览与导出同样处理。服务端新增 ReportDatasetAccessDeniedException 表示权限撤销，HTTP 403 固定文案无权查看且不缓存。下游不要将其转换为成功空数据。
+
+输出字段 fieldId 是授权和 HAVING 的稳定键。公共定义语义变化要更新对应字段身份并重映射依赖；仅短名变化不改变语义身份。属性组成员变化产生新的权限表达式，旧组授权不能扩大到新列。新系统按固定数据集粒度复用查询，图表仅投影；不要为了图表选字段而重复执行同一查询或在应用层重新分组。
+
+后端基础 RBAC 扩展实现 VirtualPermissionModuleProvider 并作为受信 Spring Bean。domains 返回独立命名空间；modules 和 attributeGroups 按传入真实主体的租户、管理范围和现时权限返回候选。动作通过 VirtualPermissionActions 登记后并入严格目录，不能从客户端声明。转授仍须同有效角色覆盖查询和属性组，并检查机密等级。公共 SPI 的契约详见包内 docs/虚拟查询权限模块接入指南.md；源码索引可从 services 资源 README 进入。
+
+测试至少覆盖：单子项组/嵌套取反/提升级删除；SUM(CASE)、CASE WHEN SUM、空值平均；连接右侧固定范围；日期端点、组织集合与必填页面变量；HAVING 失效 ID；公共引用/复制/转本地；同一查询复用及跨报表隔离；页面、查询、导出撤权与迟到响应清理。受信来源和权限能力不足时拒绝，不回退内存计算。
+
+### 组件复用入口
+
+组件位于 oak-base-admin 报表模块 report-center 目录，通过包发布的业务模块源码在内部复用，不宣称新的独立 npm 导出。ReportConditionTreeEditor 接收 rows/create/summary，发出 change 和 edit(row, rollback?)；新增编辑取消需调用 rollback。ReportQueryBoolean 接收 modelValue/fields/variables/scope，发出 update:modelValue；字段目录决定可读取值类型和显示名称。ReportQueryValue 使用同样字段和变量目录，ReportQueryCase 在已有弹窗中嵌入，不新建第二层根分支弹窗。只读引用传 disabled，不得保存变更。验证注册在 report-query-validation 的当前数据集作用域，弹窗销毁时卸载，避免未显示草稿阻止保存。最小用法是 ReportQueryBoolean v-model="dataset.whereExpression"，传入字段类型目录和页面变量目录；不要传可执行文本。
+
+
 ## 统计计算边界（强制）
 
 设计器只提交结构化字段、条件、步骤及其依赖，禁止提交任意 SQL。数据库完成全部业务运算和最终排序后才分页。不得在浏览器执行集合运算、分组、业务比例、套打合计、二次排序或翻页拼接。图表只用完整统计结果，禁止局部重算分母。预览、运行、导出须使用同一后端计划；来源、能力或权限不足时显示拒绝原因，严禁展示未完成计算的原表。允许标题排版、坐标映射、颜色、精度显示及文件编码。

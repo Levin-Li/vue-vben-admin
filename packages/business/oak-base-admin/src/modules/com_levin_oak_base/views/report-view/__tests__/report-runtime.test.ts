@@ -1,6 +1,7 @@
 import type { ReportRuntimePage, ReportRuntimeResult } from '../report-runtime';
 
 import { describe, expect, it, vi } from 'vitest';
+import { reactive } from 'vue';
 
 import { createReportRuntime, datasetPreviewPage } from '../report-runtime';
 
@@ -93,6 +94,19 @@ describe('报表运行时共享参数', () => {
     await runtime.refresh({});
     expect(query).toHaveBeenCalledTimes(1);
     expect(query).toHaveBeenCalledWith('second', {});
+  });
+  it('可见列变化立即清除旧数据，撤权后到达的响应不能恢复图表',async()=>{
+    const controlled=reactive<ReportRuntimePage>({...page,parameters:[],components:[{...page.components[0]!,parameterKeys:[],outputFieldIds:['field-0']}]});
+    let finish!:(result:ReportRuntimeResult)=>void;
+    const query=vi.fn().mockResolvedValueOnce({rows:[['旧数据']],hasMore:false,outputFieldIds:['field-0']})
+      .mockImplementationOnce(()=>new Promise<ReportRuntimeResult>(resolve=>finish=resolve));
+    const runtime=createReportRuntime(controlled,query);await runtime.refresh({});
+    expect(runtime.state.components.first?.result?.rows).toEqual([['旧数据']]);
+    controlled.components[0]!.outputFieldIds=['field-1'];
+    expect(runtime.state.components.first?.result).toBeNull();
+    const pending=runtime.refresh({});controlled.components[0]!.outputRestricted=true;
+    finish({rows:[['不应展示']],hasMore:false,outputFieldIds:['field-1']});await pending;
+    expect(runtime.state.components.first?.result).toBeNull();runtime.dispose();
   });
   it('切换维度和指标仅重新查询所属图表，并拒绝无效选择', async () => {
     const format = { kind: 'PLAIN' as const };

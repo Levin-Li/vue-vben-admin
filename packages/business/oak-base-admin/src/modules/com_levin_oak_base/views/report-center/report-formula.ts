@@ -1,3 +1,4 @@
+import { queryExpressionInfo } from './report-query-expression';
 import type { ReportDatasetFilter, ReportFormula, ReportSourceField } from '../../api/report-definition-management-service';
 
 export const functions: Record<string,string> = {
@@ -17,6 +18,8 @@ export function crossesSources(node:ReportFormula):boolean {
   return node.op==='FIELD' ? !!node.name?.includes(':') : !!node.args?.some(crossesSources);
 }
 export function formulaInfo(root: ReportFormula, fields: ReportSourceField[], base:string) {
+  const extended=(node:ReportFormula):boolean=>['CASE','NULL','ENV','PARAM','BOOLEAN','DATE','DATETIME'].includes(node.op)||!!node.args?.some(extended);
+  if(extended(root))return queryExpressionInfo(root,fields.map(f=>({key:f.id,title:f.title,type:f.type})),[],base,true);
   let size = 0;
   function visit(node:ReportFormula, depth=0):Info {
     if (++size>64 || depth>8) throw new Error('公式最多 64 项、8 层嵌套');

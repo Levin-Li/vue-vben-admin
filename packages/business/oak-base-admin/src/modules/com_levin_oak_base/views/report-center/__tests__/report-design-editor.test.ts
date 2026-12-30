@@ -41,7 +41,7 @@ const stubs = {
     props: ['value', 'options', 'filterOption'],
     emits: ['change', 'update:value'],
     template:
-      '<select :value="value" @change="$emit(\'change\', $event.target.value)"><option v-for="item in options" :key="item.value" :value="item.value">{{ item.label }}</option></select>',
+      '<select :value="value" @change="$emit(\'update:value\', $event.target.value); $emit(\'change\', $event.target.value)"><option v-for="item in options" :key="item.value" :value="item.value">{{ item.label }}</option></select>',
   },
   ASwitch: { inheritAttrs: false, template: '<span />' },
   ATag: { template: '<span><slot /></span>' },
@@ -492,7 +492,7 @@ describe('报表可视化设计器', () => {
     expect(dataset.scopeConditions).toBeUndefined();
     const editor = wrapper.vm as unknown as { catalogFor: (value: typeof dataset) => ReportSourceCatalog; closeDataset: (save: boolean) => void };
     expect(editor.catalogFor(dataset).sources[0]).toMatchObject({ title: '订单', description: '订单表' });
-    await wrapper.findAll('button').find((item) => item.text() === '添加字段')!.trigger('click');
+    await wrapper.findAll('[data-report-dataset] button').find((item) => item.text() === '添加字段')!.trigger('click');
     editor.closeDataset(true);
     expect(dataset.fields[0]?.fieldId).toBe('field1');
     wrapper.unmount();
@@ -612,7 +612,7 @@ describe('报表可视化设计器', () => {
     const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
     expect(wrapper.text()).toContain('引用 · 版本 3');
     expect(wrapper.find('[aria-label="编辑数据集 1"]').exists()).toBe(false);
-    await wrapper.get('[aria-label="转为本报表数据集 1"]').trigger('click');
+    await wrapper.get('[aria-label="复制到本报表 1"]').trigger('click');
     expect(dataset.sharedDatasetId).toBeUndefined();
     expect(dataset.sharedDatasetVersion).toBeUndefined();
     expect(wrapper.find('[aria-label="编辑数据集 1"]').exists()).toBe(true);
@@ -702,60 +702,39 @@ describe('报表可视化设计器', () => {
     wrapper.unmount();
   });
 
-  it('空报表先添加图表，取消不生成数据，完成只生成一份可编辑数据', async () => {
+  it('空报表可以先设置图表样式，完成和取消都不会隐式创建数据集', async () => {
     const design = reactive(newReportDesign('业务图表'));
     const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
     const editor = wrapper.vm as unknown as { beginAddChart: () => void; closeChart: (save: boolean) => void };
     try {
-      for (const save of [false, true]) {
-        editor.beginAddChart(); await flushPromises();
-        await wrapper.get('[data-object="users"]').trigger('click');
-        await wrapper.get('select[aria-label="图表类型"]').setValue('BAR');
-        await wrapper.get('select[aria-label="按什么分组"]').setValue('name');
-        await wrapper.get('select[aria-label="统计字段"]').setValue('name');
-        editor.closeChart(save); await flushPromises();
-        expect(design.datasets.length).toBe(save ? 1 : 0);
-        expect(design.components.length).toBe(save ? 1 : 0);
-      }
-      expect(design.datasets[0]?.fields.map(f => f.aggregation)).toEqual(['NONE', 'COUNT']);
-      expect(design.components[0]?.dataset).toBe(design.datasets[0]?.id);
-      expect(design.components[0]?.selectedFields).toEqual(['field1', 'field2']);
+      editor.beginAddChart(); await flushPromises(); editor.closeChart(false);
+      expect(design.components).toHaveLength(0); expect(design.datasets).toHaveLength(0);
+      editor.beginAddChart(); await flushPromises(); editor.closeChart(true); await flushPromises();
+      expect(design.components).toHaveLength(1); expect(design.datasets).toHaveLength(0);
+      expect(design.components[0]?.dataset).toBe('');
+      expect(wrapper.findAll('button').some(button=>button.text()==='关联数据集')).toBe(true);
     } finally { wrapper.unmount(); }
   });
 
-  it('文本字段返回空枚举数组时仍能输入常量，高级编辑带入筛选，取消不留草稿', async () => {
-    const design = reactive(newReportDesign('试用'));
-    const source: ReportSourceCatalog = { relations: [], sources: [{ id: 'users', title: '用户',
-      fields: [{ id: 'name', title: '姓名', type: 'STRING', choices: [] }] }] };
-    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog: source }, global: { stubs } });
-    const vm = wrapper.vm as unknown as { beginAddChart: () => void; closeChart: (save: boolean) => void;
-      advancedChart: (item: typeof design.components[number]) => void; closeDataset: (save: boolean) => void };
-    try {
-      vm.beginAddChart(); await flushPromises();
-      await wrapper.get('[data-object="users"]').trigger('click');
-      await wrapper.get('select[aria-label="图表筛选字段"]').setValue('name');
-      await wrapper.get('input[aria-label="图表筛选值"]').setValue('张三');
-      vm.advancedChart(design.components[0]!);
-      expect(design.datasets[0]?.filters[0]?.literal).toBe('张三');
-      vm.closeDataset(false); await flushPromises();
-      expect(design.datasets).toHaveLength(0);
-      expect((wrapper.get('input[aria-label="图表筛选值"]').element as HTMLInputElement).value).toBe('张三');
-      vm.closeChart(false);
-      expect(design.components).toHaveLength(0);
-    } finally { wrapper.unmount(); }
-  });
-
-  it('取消新图表及其新建数据集不留下组件、行或数据集', () => {
-    const design = reactive(newReportDesign('取消图表'));
-    const before = JSON.stringify(design);
-    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
-    const editor = wrapper.vm as unknown as { beginAddChart: () => void; newDataset: (fromChart: boolean) => void;
-      closeDataset: (save: boolean) => void; closeChart: (save: boolean) => void };
-    editor.beginAddChart(); editor.newDataset(true);
-    design.datasets[0]!.fields.push({ source: 'users', name: 'name', aggregation: 'NONE' });
-    editor.closeDataset(true); editor.closeChart(false);
-    expect(JSON.stringify(design)).toBe(before);
+  it('数据集条件与图表样式独立编辑，取消条件编辑不留下草稿', async () => {
+    const design = reactive(newReportDesign('试用')); const dataset=addDataset(design,'users');
+    dataset.fields.push({source:'users',name:'name',aggregation:'NONE'});
+    const wrapper=mount(ReportDesignEditor,{props:{modelValue:design,catalog},global:{stubs}});
+    const editor=wrapper.vm as unknown as {openDataset:(index:number)=>void;closeDataset:(save:boolean)=>void};
+    editor.openDataset(0); await flushPromises();
+    dataset.whereExpression={op:'EQ',args:[{op:'FIELD',value:'users:name'},{op:'TEXT',value:'张三'}]};
+    editor.closeDataset(false); await flushPromises();
+    expect(design.datasets[0]?.whereExpression).toBeUndefined(); expect(design.components).toHaveLength(0);
     wrapper.unmount();
+  });
+
+  it('取消新图表保留已经独立确认的新建报表数据集', () => {
+    const design=reactive(newReportDesign('取消图表'));
+    const wrapper=mount(ReportDesignEditor,{props:{modelValue:design,catalog},global:{stubs}});
+    const editor=wrapper.vm as unknown as {beginAddChart:()=>void;newDataset:(fromChart:boolean)=>void;closeDataset:(save:boolean)=>void;closeChart:(save:boolean)=>void};
+    editor.beginAddChart();editor.newDataset(true);design.datasets[0]!.fields.push({source:'users',name:'name',aggregation:'NONE'});
+    editor.closeDataset(true);editor.closeChart(false);
+    expect(design.components).toHaveLength(0);expect(design.layoutRows).toBeUndefined();expect(design.datasets).toHaveLength(1);expect(design.datasets[0]?.fields[0]?.name).toBe('name');wrapper.unmount();
   });
 
   it('删除数据集仅移除其嵌套图表和私有条件，保留其他图表及共享条件', () => {
@@ -858,32 +837,15 @@ describe('报表可视化设计器', () => {
     wrapper.unmount();
   });
 
-  it('数据集独立切换编辑步骤并在重用标识时恢复全部配置', async () => {
-    const design = reactive(newReportDesign('分步'));
-    const first = addDataset(design, 'users');
-    const second = addDataset(design, 'users');
-    first.fields.push({ source: 'users', name: 'name', aggregation: 'COUNT' });
-    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
-    const firstPanel = () => wrapper.get(`[data-report-dataset="${first.id}"]`);
-    const secondPanel = () => wrapper.get(`[data-report-dataset="${second.id}"]`);
-    await wrapper.get('button[aria-label="数据集 1 1 关联来源"]').trigger('click');
-    expect(wrapper.get('button[aria-label="数据集 1 1 关联来源"]').attributes('aria-pressed')).toBe('true');
-    expect(firstPanel().get('[data-report-step="relations"]').isVisible()).toBe(true);
-    expect(firstPanel().get('[data-report-step="fields"]').attributes('style')).toContain('display: none');
-    expect(firstPanel().get('[data-report-step="filters"]').attributes('style')).toContain('display: none');
-    expect(secondPanel().get('[data-report-step="fields"]').isVisible()).toBe(true);
-    expect(firstPanel().find('[data-dataset-preview]').exists()).toBe(true);
-    await wrapper.get('button[aria-label="数据集 1 2 字段与统计"]').trigger('click');
-    expect(firstPanel().get('[data-report-step="fields"]').isVisible()).toBe(true);
-    expect(first.fields[0]?.aggregation).toBe('COUNT');
-    const confirm = firstPanel().findAllComponents(stubs.APopconfirm).find((item: VueWrapper) => item.attributes('title') === '移除这份报表数据和关联的所有图表？')!;
-    confirm.vm.$emit('confirm');
-    addDataset(design, 'users');
-    await flushPromises();
-    expect(firstPanel().get('[data-report-step="relations"]').isVisible()).toBe(true);
-    expect(firstPanel().get('[data-report-step="fields"]').isVisible()).toBe(true);
-    expect(firstPanel().get('[data-report-step="filters"]').isVisible()).toBe(true);
-    wrapper.unmount();
+  it('数据集提供四个独立页签并保持统计字段配置', async () => {
+    const design=reactive(newReportDesign('分步'));const first=addDataset(design,'users');first.fields.push({source:'users',name:'name',aggregation:'COUNT'});
+    const wrapper=mount(ReportDesignEditor,{props:{modelValue:design,catalog},global:{stubs}});
+    (wrapper.vm as unknown as {openDataset:(index:number)=>void}).openDataset(0);await flushPromises();
+    const panel=wrapper.get('[data-query-dataset]');
+    for(const title of ['输出字段','筛选条件','汇总后过滤条件','排序']){
+      const button=panel.findAll('nav button').find(item=>item.text()===title)!;await button.trigger('click');expect(button.attributes('aria-current')).toBe('page');
+    }
+    expect(first.fields[0]?.aggregation).toBe('COUNT');expect(first.fields[0]?.fieldId).toBeTruthy();wrapper.unmount();
   });
 
   it('浏览器拦截预览窗口时提示用户', async () => {
@@ -1335,7 +1297,7 @@ describe('报表可视化设计器', () => {
     const select = wrapper.findAllComponents(stubs.ASelect).find((item) => item.attributes('aria-label') === '批量选择数据集 1 的字段')!;
     select.vm.$emit('update:value', ['users:name']);
     await flushPromises();
-    await wrapper.findAll('button').find((item) => item.text() === '添加字段')!.trigger('click');
+    await wrapper.findAll('[data-report-dataset] button').find((item) => item.text() === '添加字段')!.trigger('click');
     expect(select.props('value')).toEqual([]);
     expect(design.datasets[0]?.fields[0]?.name).toBe('name');
     wrapper.unmount();
@@ -1363,7 +1325,8 @@ describe('报表可视化设计器', () => {
       global: { stubs: { ...stubs, AInput: input } } });
     const name = wrapper.get(`[data-report-dataset="${first.id}"] input[aria-label="数据集名称"]`);
     await name.setValue('本月收入');
-    const select = wrapper.get(`[data-report-component-editor="${component.id}"] select[aria-label="组件数据集"]`);
+    (wrapper.vm as any).openChartAssociation(component.id); await flushPromises();
+    const select = wrapper.get('select[aria-label="关联报表数据集"]');
     expect(select.findAll('option').map((item) => item.text())).toEqual(['报表数据 1 · 本月收入（用户）', '报表数据 2 · 用户']);
     await name.setValue('   ');
     expect(validateReportDesign(design, catalog)).toContain(`数据集 ${first.id} 的名称无效`);
@@ -1383,8 +1346,9 @@ describe('报表可视化设计器', () => {
     component.bindings.filter1 = 'parameter1';
     const confirm = vi.spyOn(Modal, 'confirm').mockReturnValue({ destroy: vi.fn(), update: vi.fn() } as never);
     const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
-    const area = wrapper.get(`[data-report-component-editor="${component.id}"]`);
-    await area.get('select[aria-label="组件数据集"]').setValue(second.id);
+    (wrapper.vm as any).openChartAssociation(component.id); await flushPromises();
+    await wrapper.get('select[aria-label="关联报表数据集"]').setValue(second.id);
+    (wrapper.vm as any).finishAssociation();
     expect(component.dataset).toBe(first.id);
     expect(component.bindings).toEqual({ filter1: 'parameter1' });
     expect(confirm).toHaveBeenCalledOnce();
@@ -1405,7 +1369,9 @@ describe('报表可视化设计器', () => {
     const confirm = vi.spyOn(Modal, 'confirm').mockReturnValue({ destroy: vi.fn(), update: vi.fn() } as never);
     const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
     try {
-      await wrapper.get(`[data-report-component-editor="${component.id}"]`).get('select[aria-label="组件数据集"]').setValue(second.id);
+      (wrapper.vm as any).openChartAssociation(component.id); await flushPromises();
+      await wrapper.get('select[aria-label="关联报表数据集"]').setValue(second.id);
+      (wrapper.vm as any).finishAssociation();
       const options = confirm.mock.calls[0]![0] as { onOk: () => void };
       await wrapper.setProps({ disabled: true });
       options.onOk();
@@ -1437,10 +1403,13 @@ describe('报表可视化设计器', () => {
     const component = addComponent(design, first.id);
     const confirm = vi.spyOn(Modal, 'confirm');
     const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
-    const select = wrapper.get(`[data-report-component-editor="${component.id}"] select[aria-label="组件数据集"]`);
+    (wrapper.vm as any).openChartAssociation(component.id); await flushPromises();
+    const select = wrapper.get('select[aria-label="关联报表数据集"]');
     expect(select.findAll('option').map((item) => item.text())).toEqual(['报表数据 1 · 用户', '报表数据 2 · 用户']);
     await select.setValue(second.id);
+    (wrapper.vm as any).finishAssociation();
     expect(component.dataset).toBe(second.id);
+    await flushPromises();
     expect(wrapper.get(`[data-report-component="${component.id}"]`).text()).toContain('报表数据 2 · 用户');
     expect(confirm).not.toHaveBeenCalled();
     confirm.mockRestore(); wrapper.unmount();
@@ -1521,7 +1490,7 @@ describe('报表可视化设计器', () => {
       { id: 'name', title: '姓名', type: 'STRING' }, { id: 'id', title: '标识', type: 'STRING' },
     ] }] };
     const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog: extended }, global: { stubs } });
-    const add = wrapper.findAll('button').find((item) => item.text() === '添加字段')!;
+    const add = wrapper.findAll('[data-report-dataset] button').find((item) => item.text() === '添加字段')!;
     await add.trigger('click');
     expect(dataset.fields[1]).toEqual({ source: 'users', name: 'id', aggregation: 'NONE' });
     await add.trigger('click');
@@ -1738,42 +1707,21 @@ describe('报表可视化设计器', () => {
     expect(component.bindings).toEqual({});
     wrapper.unmount();
   });
-  it('通过画布和弹窗添加数据集、筛选参数和图表', async () => {
-    const design = reactive(newReportDesign('用户分析'));
-    const wrapper = mount(ReportDesignEditor, {
-      props: { modelValue: design, catalog },
-      global: { stubs },
-    });
-    async function click(label: string) {
-      const target = wrapper
-        .findAll('button')
-        .find((item) => item.text() === label);
-      expect(target, label).toBeDefined();
-      if (!target) throw new Error(`找不到按钮: ${label}`);
-      await target.trigger('click');
-    }
+  it('通过报表数据集独立创建，再关联到新增图表并配置页面条件', async () => {
+    const design=reactive(newReportDesign('用户分析'));
+    const wrapper=mount(ReportDesignEditor,{props:{modelValue:design,catalog},global:{stubs}});
     await wrapper.get('button[aria-label="添加数据集"]').trigger('click');
-    await click('添加字段');
-    await click('添加筛选');
-    (wrapper.vm as unknown as { closeDataset: (save: boolean) => void }).closeDataset(true);
-    await flushPromises();
-    await click('＋ 图表');
-    const warning = vi.spyOn(message, 'warning').mockImplementation(() => undefined as any);
-    (wrapper.vm as unknown as { closeChart: (save: boolean) => void }).closeChart(true);
-    expect(warning).toHaveBeenCalledWith('请至少选择一个表格展示字段');
-    expect(design.layoutRows).toBeUndefined();
-    await wrapper.get('.projection-options input[type="checkbox"]').setValue(true);
-    (wrapper.vm as unknown as { closeChart: (save: boolean) => void }).closeChart(true);
-    warning.mockRestore();
-    await flushPromises();
-    const choice = datasetParameterChoices(design.datasets[0]!, catalog)[0]!;
-    const parameter = addParameter(design); parameter.title = '姓名';
-    expect(bindDatasetParameter(design, choice, parameter, true)).toBe(true);
-    expect(design.datasets[0]?.fields[0]).toMatchObject({ source: 'users', name: 'name', aggregation: 'NONE' });
-    expect(design.components[0]?.dataset).toBe(design.datasets[0]?.id);
-    expect(design.components[0]?.bindings[choice.localKey]).toBe(parameter.key);
-    await flushPromises();
-    expect(wrapper.get('[aria-label="页面筛选条件预览"]').text()).toContain('姓名');
+    await wrapper.findAll('[data-report-dataset] button').find(item=>item.text()==='添加字段')!.trigger('click');
+    await wrapper.findAll('[data-report-dataset] button').find(item=>item.text()==='添加筛选')!.trigger('click');
+    (wrapper.vm as any).closeDataset(true);await flushPromises();
+    (wrapper.vm as any).beginAddChart();await flushPromises();
+    design.components[0]!.selectedFields=[design.datasets[0]!.fields[0]!.fieldId!];
+    (wrapper.vm as any).closeChart(true);await flushPromises();
+    const choice=datasetParameterChoices(design.datasets[0]!,catalog)[0]!;const parameter=addParameter(design);parameter.title='姓名';
+    expect(bindDatasetParameter(design,choice,parameter,true)).toBe(true);
+    expect(design.datasets[0]?.fields[0]).toMatchObject({source:'users',name:'name',aggregation:'NONE'});
+    expect(design.components[0]?.dataset).toBe(design.datasets[0]?.id);expect(design.components[0]?.bindings[choice.localKey]).toBe(parameter.key);
+    await flushPromises();expect(wrapper.get('[aria-label="页面筛选条件预览"]').text()).toContain('姓名');wrapper.unmount();
   });
 
   it('选择合规背景图片并可移除，处理期间通知父页面禁止保存', async () => {

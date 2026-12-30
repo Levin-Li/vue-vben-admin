@@ -6,7 +6,7 @@ import { ensureFieldIds } from './report-projection';
 import { noValue } from './report-operators';
 import { resultErrors, resultOperators, resultType } from './report-result-rules';
 
-const props = defineProps<{ dataset: ReportDataset; design: ReportPageDesign; catalog: ReportSourceCatalog; disabled?: boolean }>();
+const props = defineProps<{ dataset: ReportDataset; design: ReportPageDesign; catalog: ReportSourceCatalog; disabled?: boolean; sortOnly?:boolean }>();
 const statistics = { NONE: '', COUNT: '计数', UNIQUE: '去重计数', CALC: '汇总公式', SUM: '求和', AVG: '平均值', MIN: '最小值', MAX: '最大值' };
 const options = computed(() => props.dataset.fields.map((field, index) => {
   const source = props.catalog.sources.find(s => s.id === field.source);
@@ -14,7 +14,7 @@ const options = computed(() => props.dataset.fields.map((field, index) => {
   const label = field.title || (metadata ? source!.title + ' / ' + metadata.title : '字段不可用');
   return { field, index, label: (index + 1) + '. ' + label + (field.aggregation === 'NONE' ? '' : '（' + statistics[field.aggregation] + '）') };
 }));
-const metrics = computed(() => options.value.filter(o => o.field.aggregation !== 'NONE'));
+const metrics = computed(() => options.value);
 const sorted = computed(() => options.value.filter(o => o.field.sort)
   .sort((a,b) => (a.field.sortPriority ?? 65) - (b.field.sortPriority ?? 65)));
 const available = computed(() => options.value.filter(o => !o.field.sort));
@@ -81,15 +81,16 @@ function move(from: number | undefined, to: number) {
 </script>
 <template>
   <fieldset data-report-step="result" :disabled="disabled" class="grid gap-3 rounded border p-3">
+    <template v-if="!sortOnly">
     <div class="flex flex-wrap items-center gap-3">
-      <strong>统计后筛选</strong>
+      <strong>汇总后过滤条件</strong>
       <select v-if="dataset.having?.length" aria-label="统计条件组合" :value="dataset.havingMatch ?? 'ALL'"
         @change="event => dataset.havingMatch = (event.target as HTMLSelectElement).value as 'ALL' | 'ANY'">
         <option value="ALL">全部满足</option><option value="ANY">任一满足</option>
       </select>
       <button type="button" data-add-having :disabled="!metrics.length || needsDatabase || (dataset.having?.length ?? 0) >= 32" @click="addCondition">＋ 添加统计条件</button>
     </div>
-    <small class="text-muted-foreground">{{ needsDatabase ? '当前汇总方式不支持统计后筛选' : metrics.length ? '先按明细条件过滤，汇总后再筛选。例如只看订单数超过 10 的部门。' : '先在字段与统计中添加计数、求和等指标。' }}</small>
+    <small class="text-muted-foreground">{{ needsDatabase ? '当前汇总方式不支持汇总后过滤条件' : metrics.length ? '先按明细条件过滤，汇总后再筛选。例如只看订单数超过 10 的部门。' : '先在字段与统计中添加计数、求和等指标。' }}</small>
     <ReportLogicEditor :append="addCondition" v-if="dataset.having" :rows="dataset.having" :labels="dataset.having.map(h=>metrics.find(o=>o.field.fieldId===h.fieldId)?.label??'失效指标')" :disabled="disabled" :any="dataset.havingMatch==='ANY'" />
     <div v-for="(item,i) in dataset.having" :key="i" class="flex flex-wrap items-center gap-2">
       <span>{{i+1}}</span><select :aria-label="'统计指标 ' + (i+1)" :value="metrics.find(o => o.field.fieldId === item.fieldId)?.index ?? -1"
@@ -105,6 +106,7 @@ function move(from: number | undefined, to: number) {
         :type="typeOf(item) === 'DATE' ? 'date' : typeOf(item) === 'DATETIME' ? 'datetime-local' : 'text'" step="1" placeholder="输入比较值" />
       <button type="button" @click="removeCondition(i)">移除统计条件</button>
     </div>
+    </template>
     <div class="flex flex-wrap items-center gap-3">
       <strong>排序设置</strong>
       <select aria-label="添加排序字段" value="" :disabled="!available.length" @change="addSort">

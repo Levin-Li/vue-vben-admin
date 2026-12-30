@@ -18,7 +18,7 @@ import ReportDesignEditor from '../report-center/report-design-editor.vue';
 import { addDataset, newReportDesign } from '../report-center/report-design';
 import { isExternalReportDataSource } from '../report-center/report-source-kind';
 import { ensureFieldIds } from '../report-center/report-projection';
-import { cloneReportDatasetDefinition } from '../report-designer/shared-dataset-copy';
+import { cloneReportDatasetDefinition, renewSharedDatasetFields, sharedDatasetParameters } from '../report-designer/shared-dataset-copy';
 import { reportDataSourceService } from '../../api/report-data-source-service';
 import type { ReportExternalSourceProvider } from '../report-center/report-external-provider';
 import { moduleFetchEnumOptions, buildEnumOptionsLoader, tenantOptionsLoader } from '../api-module';
@@ -297,6 +297,7 @@ async function editDraft(draft: SharedDatasetDraft) {
       }
       addDataset(design, root ?? '');
     }
+    if(design.datasets[0])design.parameters.push(...sharedDatasetParameters(design.datasets[0],design.parameters));
     editDesign.value = design; editName.value = draft.name; editing.value = true;
     await nextTick();
     if (serial === generation && request === editRequest && revision === selectionRevision && editing.value && hasSharedOperationPermission()) editor.value?.openDataset(0);
@@ -318,6 +319,7 @@ async function saveDraft() {
   if (!definition.fields.length) { message.warning('请先完成数据集配置并选择展示字段'); return; }
   const name = editName.value.trim();
   if (!name) { message.warning('请填写数据集名称'); return; }
+  renewSharedDatasetFields(draft.definition??undefined,definition);
   if (editDesign.value) ensureFieldIds(editDesign.value, definition);
   try {
     await service.save({ id: draft.id, expectedLock: draft.optimisticLock, expectedDefinitionVersion: draft.definitionVersion, name, definition, tenantId: draft.tenantId });

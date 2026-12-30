@@ -95,6 +95,13 @@ const stubs = {
 };
 
 describe('报表运行页面', () => {
+  it('查询收到权限拒绝后显示整图门板并移除图表操作入口',async()=>{
+    const restricted:ReportRuntimePage={...page,parameters:[],components:[{...page.components[0]!,parameterKeys:[]}]};
+    const query=vi.fn(async()=>{throw {status:403};});
+    const wrapper=mount(ReportRuntimeView,{props:{page:restricted,query,contextKey:'revoked'},global:{stubs}});await flushPromises();
+    expect(wrapper.get('.report-access-mask').text()).toBe('无权查看');
+    expect(wrapper.find('.report-card-header').exists()).toBe(false);expect(query).toHaveBeenCalledTimes(1);wrapper.unmount();
+  });
   it('只在缺少必要字段的图表中展示权限提示', async () => {
     const restricted: ReportRuntimePage = { ...page, parameters: [], components: [
       { ...page.components[0]!, type: 'LINE', outputRestricted: true, parameterKeys: [] },
@@ -103,7 +110,8 @@ describe('报表运行页面', () => {
     const query = vi.fn(async () => ({ rows: [['正常数据']], hasMore: false }));
     const wrapper = mount(ReportRuntimeView, { props: { page: restricted, query, contextKey: 'user' }, global: { stubs } });
     await flushPromises();
-    expect(wrapper.text()).toContain('无权查看此图表所需的字段');
+    expect(wrapper.text()).toContain('无权查看');
+    expect(wrapper.findAll('.report-access-mask')).toHaveLength(1);
     expect(wrapper.text()).toContain('正常数据');
     expect(query).toHaveBeenCalledTimes(1);
     expect(query).toHaveBeenCalledWith('two', {});

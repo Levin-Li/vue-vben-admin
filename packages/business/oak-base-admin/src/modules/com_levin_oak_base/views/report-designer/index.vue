@@ -29,7 +29,7 @@ import ReportDesignEditor from '../report-center/report-design-editor.vue';
 import {appendLayoutItem} from '../report-center/report-layout';
 import { addComponent, newReportDesign, validateReportDesign } from '../report-center/report-design';
 import { reconcileSavedScopeConditions, syncScopeConditions } from '../report-center/report-scope-conditions';
-import { canCopyScopeConditions, copySharedDataset, referenceSharedDataset } from './shared-dataset-copy';
+import { canCopyScopeConditions, copySharedDataset, referenceSharedDataset, sharedDatasetParameters } from './shared-dataset-copy';
 import { datasetPreviewPage } from '../report-view/report-runtime';
 import { isReportWriteRejected } from '../report-center/report-write-rejection';
 import ReportRuntimeView from '../report-view/report-runtime-view.vue';
@@ -197,6 +197,8 @@ async function copyShared(id: string, reference = false) {
     const dataset = reference ? referenceSharedDataset(published.definition, design.value.datasets, published.id, published.publishedVersion)
       : copySharedDataset(published.definition, design.value.datasets);
     if (!dataset.title?.trim()) dataset.title = published.name;
+    const importedParameters=sharedDatasetParameters(dataset,design.value.parameters??[]);
+    (design.value.parameters??=[]).push(...importedParameters);
     design.value.datasets.push(dataset);
     sharedOpen.value = false; message.success(reference ? '已引用数据集，请保存设计' : '已复制到本报表，请保存设计');
   } catch (cause) { if (currentSelection()) notifyApiErrorOnce(cause); }

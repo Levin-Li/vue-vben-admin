@@ -283,6 +283,8 @@ async function exportReport(pivotComponent?:ReportRuntimePage['components'][numb
     exportTarget.value = undefined;
     message.success('报表导出成功');
   } catch (error) {
+    const status=(error as {response?:{status?:number};status?:number})?.response?.status??(error as {status?:number})?.status;
+    if(serial===exportGeneration&&status===403){runtime.value.restrict(component.id);exportTarget.value=undefined;exportFields.value=[];}
     if (serial === exportGeneration) message.error(error instanceof ReportExportTextError || error instanceof Error && error.message === '报表已更新，请重新打开报表后再导出'
       ? error.message : reportHint(error)??'发生服务器异常');
   } finally {

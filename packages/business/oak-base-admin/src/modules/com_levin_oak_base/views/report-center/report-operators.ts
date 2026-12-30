@@ -4,8 +4,8 @@ import { validReportLiteral } from './report-literal';
 export type Operator = ReportDatasetFilter['operator'];
 const labels: Record<Operator, string> = {
   EQ: '等于', NE: '不等于', GT: '大于', GE: '大于等于', LT: '小于', LE: '小于等于',
-  PREFIX: '开头是', SUFFIX: '结尾是', CONTAINS: '包含', IS_NULL: '为空', NOT_NULL: '非空',
-  ONE_OF: '属于其中之一', NOT_IN: '不属于其中任何一个', IN: '属于授权组织',
+  PREFIX: '以此开头', SUFFIX: '以此结尾', CONTAINS: '包含', IS_NULL: '为空', NOT_NULL: '不为空',
+  ONE_OF: '在集合内', NOT_IN: '不在集合内', IN: '在授权组织内',
 };
 export const noValue = (op?: string) => op === 'IS_NULL' || op === 'NOT_NULL';
 export const manyValues = (op?: string) => op === 'ONE_OF' || op === 'NOT_IN';

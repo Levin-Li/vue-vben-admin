@@ -23,6 +23,7 @@ it('独立调整多列顺序，保留原列位置，按指标结果处理统计�
   await w.get('[aria-label="空值位置 1"]').setValue('FIRST');
   expect(data.fields[1]?.nulls).toBe('FIRST');
   await w.get('[data-add-having]').trigger('click');
+  await w.get('[aria-label="统计指标 1"]').setValue('1');
   await w.get('[aria-label="统计比较值 1"]').setValue('10.55');
   expect(data.having?.[0]?.fieldId).toBe(data.fields[1]?.fieldId);
   expect(resultErrors(data,catalog)).toEqual([]);

@@ -29,7 +29,7 @@ export function resultErrors(dataset: ReportDataset, catalog: ReportSourceCatalo
   if (dataset.having?.length && (dataset.aggregationMode || dataset.root === 'dailyAccess' || dataset.having.length > 32))
     errors.push('统计后筛选最多 32 条，且需要数据库直接汇总');
   dataset.having?.forEach((condition,i) => {
-    const field = dataset.fields.find(f => f.fieldId && f.fieldId === condition.fieldId && f.aggregation !== 'NONE');
+    const field = dataset.fields.find(f => f.fieldId && f.fieldId === condition.fieldId);
     const type = field && resultType(field, catalog);
     if (!type) errors.push(`统计后筛选第 ${i+1} 条请重新选择指标`);
     else if (!resultOperators(type).some(o => o.value === condition.operator) ||

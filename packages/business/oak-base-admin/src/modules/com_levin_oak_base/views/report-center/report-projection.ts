@@ -76,6 +76,7 @@ export function projectionError(component: ReportComponent, dataset: ReportDatas
       return '请将排行排序字段加入默认维度或指标';
   }
   if (!dimensions.length || !dimensions.every(hasDimension)) return '请选择分类维度';
+  if (component.type==='PIE' && metrics.length!==1) return '饼图只能展示一个指标';
   if (!metrics.length || !metrics.every(numeric)) return '请至少选择一个数值指标';
   return '';
 }

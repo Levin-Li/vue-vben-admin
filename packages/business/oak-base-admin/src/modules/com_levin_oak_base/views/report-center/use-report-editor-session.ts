@@ -53,7 +53,7 @@ export function useReportEditorSession(
       externalPickerDataset.value = item.id;
     }
     if (isExternalReportDataSource(item.dataSourceId) && item.dataSourceId) void loadExternalMetadata(item.dataSourceId, true);
-    if (!props.disabled) syncScopeConditions(item, props.catalog);
+    if (!props.disabled && !item.sharedDatasetId) { item.permissionModel='DATASET'; ensureFieldIds(design.value,item); syncScopeConditions(item, props.catalog); }
   }
   function openFilters() { filterSnapshot.value = copyDesign(); editingFilter.value = true; }
   function closeFilters(save: boolean) { if (save && props.disabled) return; if (!save) restoreDesign(filterSnapshot.value); filterSnapshot.value = undefined; editingFilter.value = false; }
@@ -80,7 +80,7 @@ export function useReportEditorSession(
       const errors = resultErrors(dataset, catalogFor(dataset));
       if (errors.length) { message.warning(errors[0]!); return; }
     }
-    if (save && dataset && isExternalReportDataSource(dataset.dataSourceId)) ensureFieldIds(design.value, dataset);
+    if (save && dataset) ensureFieldIds(design.value, dataset);
     if (!save) restoreDesign(datasetSnapshot.value);
     else if (nestedDataset.value && dataset) {
       const chart = design.value.components.find((item) => item.id === editingChart.value);
@@ -96,6 +96,18 @@ export function useReportEditorSession(
           quickChart.value = false;
         } else setComponentDataset(chart, dataset.id);
       }
+    }
+    if (save && chartSnapshot.value) {
+      const current = copyDesign();
+      chartSnapshot.value.datasets = current.datasets;
+      chartSnapshot.value.parameters = current.parameters;
+      chartSnapshot.value.components = chartSnapshot.value.components.map((previous) => {
+        const latest = current.components.find((item) => item.id === previous.id);
+        if (!latest) return previous;
+        if (previous.id !== editingChart.value) return latest;
+        return { ...previous, dataset: latest.dataset, bindings: latest.bindings,
+          selectedFields: latest.selectedFields, chartSelection: latest.chartSelection };
+      });
     }
     // 数据集页面以 v-model 持有草稿；完成时显式提交最新快照。
     if (save && props.datasetOnly) design.value = copyDesign();
@@ -114,7 +126,7 @@ export function useReportEditorSession(
     if (props.disabled) return;
     if (design.value.layout !== 'GRID') { message.warning('请先将旧自由画布转换为按行布局'); return; }
     chartCycle.open();
-    quickChart.value = !design.value.datasets.length && props.catalog.sources.some(source => !!source.fields.length);
+    quickChart.value = false;
     choice.value = emptyQuickChart();
     chartSnapshot.value = copyDesign(); chartParent.value = parentId; chartIsNew.value = true;
     const chart = addComponent(design.value, design.value.datasets[0]?.id || '');
@@ -199,7 +211,7 @@ export function useReportEditorSession(
       } catch (error) { message.warning((error as Error).message); return; }
     }
     if (save && chart?.type === 'DECORATION' && (!chart.decoration?.items.length || chart.decoration.items.some((item) => !item.value.trim() || (item.type === 'IMAGE' && !backgroundImage(item.value))))) { message.warning('请添加并填写装饰内容'); return; }
-    if (save && chart && chart.type !== 'DECORATION') {
+    if (save && chart && chart.type !== 'DECORATION' && (chart.dataset || generated)) {
       const dataset = generated ?? design.value.datasets.find((item) => item.id === chart.dataset);
       if (!dataset) { message.warning('请选择图表使用的数据'); return; }
       if (generated) {

@@ -1,3 +1,4 @@
+import { expressionParameters, expressionEnumParameters, queryExpressionInfo } from './report-query-expression';
 import { allowsReference,barPlotModes } from './report-plot-modes';
 import { ruleError } from './report-formats';
 import { interactionError } from './report-interactions';
@@ -56,6 +57,7 @@ export function addDataset(
   root: string,
 ): ReportDataset {
   const dataset: ReportDataset = {
+    permissionModel: 'DATASET',
     fields: [],
     filters: [],
     id: nextKey(
@@ -455,9 +457,9 @@ export function validateReportDesign(
     if (dataset.fields.length === 0)
       errors.push(`数据集 ${dataset.id} 尚未选择字段`);
     if (dataset.limit !== undefined) {
-      if (!Number.isInteger(dataset.limit) || dataset.limit < 1 || dataset.limit > 100)
-        errors.push(`数据集 ${dataset.id} 的显示数量须为 1 至 100`);
-      if (!dataset.fields.some((field) => field.sort))
+      if (!Number.isInteger(dataset.limit) || dataset.limit < 1 || dataset.limit > 2147483646)
+        errors.push(`数据集 ${dataset.id} 的记录数限制须为正整数`);
+      if (dataset.permissionModel!=='DATASET' && !dataset.fields.some((field) => field.sort))
         errors.push(`数据集 ${dataset.id} 配置显示数量时须先设置排序`);
     }
     if (
@@ -497,7 +499,10 @@ export function validateReportDesign(
       if (metadata) {
         if (field.formula) {
           try {
-            const info=formulaInfo(field.formula,formulaFields(dataset,datasetCatalog,field.source),metadata.type);
+            const info=dataset.permissionModel==='DATASET' ? queryExpressionInfo(field.formula,
+              [...formulaFields(dataset,datasetCatalog,field.source).map(f=>({key:f.id,title:f.title,type:f.type})),...datasetConditionFields(dataset,datasetCatalog).flatMap(f=>[{key:f.source+':'+f.id,title:f.title,type:f.type},...datasetCatalog.relations.filter(edge=>dataset.relations.includes(edge.id)&&edge.rightSource===f.source).map(edge=>({key:'via:'+edge.id+':'+f.id,title:f.title,type:f.type}))])],
+              design.parameters.map(p=>({id:p.key,title:p.title??p.key,type:p.type,page:true})),metadata.type)
+              : formulaInfo(field.formula,formulaFields(dataset,datasetCatalog,field.source),metadata.type);
             if (multiplying.length && field.aggregation!=='NONE' && crossesSources(field.formula))
               errors.push('先按关联键汇总或移除多条明细，再使用跨表统计');
             if (info.type!==field.formulaType || info.aggregate!==(field.aggregation==='CALC') || field.grain || field.grainParameter || dataset.aggregationMode)
@@ -778,7 +783,9 @@ export function validateReportDesign(
       continue;
     }
     validateBindings(dataset, component.bindings, component);
-    const values = new Set(Object.values(component.bindings));
+    const expressionKeys=expressionParameters(dataset);
+    for(const key of expressionKeys){const type=design.parameters.find(parameter=>parameter.key===key)?.type;if(type==='TIME_GRAIN')usedTimeGrains.add(key);if(type==='DATE_RANGE'||type==='DATETIME_RANGE')usedRanges.add(key);}
+    const values = new Set([...Object.values(component.bindings),...expressionKeys]);
     if (
       design.parameters.some(
         (parameter) => parameter.requiredForAll && !values.has(parameter.key),
@@ -787,6 +794,7 @@ export function validateReportDesign(
       errors.push(`组件 ${component.title} 未绑定所有要求联动的条件`);
     }
   }
+  for(const dataset of design.datasets)try{for(const [key,choices] of expressionEnumParameters(dataset,catalog,design.parameters)){const signature=enumSignature(choices);const previous=enumChoices.get(key);if(previous&&previous!==signature)errors.push(`页面变量 ${key} 的枚举选项不一致`);enumChoices.set(key,signature);}}catch(error){errors.push((error as Error).message);}
   for (const parameter of design.parameters)
     if (parameter.type === 'ENUM' && !enumChoices.has(parameter.key))
       errors.push(`枚举共享条件 ${parameter.title || parameter.key} 尚未绑定筛选字段`);

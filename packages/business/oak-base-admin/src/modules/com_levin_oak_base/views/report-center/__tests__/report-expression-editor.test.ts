@@ -50,7 +50,8 @@ it('分支条件定位错误，比较字段只提供可用同类型候选，分�
   await w.get('[aria-label="分支比较值"]').setValue('0');
   expect(w.find('[role="alert"]').exists()).toBe(false);
   await click('＋ 条件');
-  expect(w.get('[aria-label="组合起点"]').text()).toContain('年龄');
+  expect(w.find('[data-condition-tree]').exists()).toBe(true);
+  expect(w.get('[data-condition-tree]').text()).toContain('年龄');
 });
 
 it('关联统计只选条件，默认关闭，重开和关闭都保留统计方式',async()=>{

@@ -28,7 +28,7 @@ it('公式只允许当前路径上有权且未被预聚合的字段',()=>{
 it('角色的匹配条件和关联保留方式在中文统计口径中可读',()=>{
   const d:ReportDataset={id:'d',root:'a',relations:['members'],leftRelations:['members'],fields:[{source:'a',name:'name',aggregation:'NONE'}],
     filters:[],joinRules:{members:{title:'在职人员',mode:'JOIN',conditions:[{name:'id',operator:'PREFIX',literal:'A'}]}}};
-  expect(describeReport(d,catalog)).toContain('匹配编号开头是A');
+  expect(describeReport(d,catalog)).toContain('匹配编号以此开头A');
   expect(describeReport(d,catalog)).toContain('保留无匹配记录');
 });
 
@@ -52,6 +52,6 @@ it('关联计数的说明包括实际参与的条件',()=>{
       {source:'b',name:'id',operator:'PREFIX',literal:'A'}]}],otherwise:{mode:'NULL'}}],filters:[],relations:['members']};
   switchMode(d,catalog,'members','SUMMARY');
   expect(d.fields[1]).toMatchObject({reduce:'COUNT',aggregation:'SUM'});
-  expect(describeReport(d,catalog)).toContain('编号开头是A');
+  expect(describeReport(d,catalog)).toContain('编号以此开头A');
   expect(describeReport(d,catalog)).toContain('计数合计');
 });
