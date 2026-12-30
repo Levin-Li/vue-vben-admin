@@ -398,3 +398,77 @@ it('即使开启总授权，敏感资源同名按钮也不能只凭刷新文案�
   expect(auth.automatic('Invoice', '刷新')).toBe(false);
   expect(auth.automatic('WorkArea', '刷新')).toBe(true);
 });
+
+it('偏好等待满 180 秒仅通知模型，不能放行同轮审批', async () => {
+  vi.useFakeTimers();
+  const {queue,first,target}=fixture();
+  try {
+    const inquiry=queue.ask('希望哪种呈现？',['图形','文字']);
+    const stale=first();
+    const approval=queue.check(target,false);
+    const resumed=vi.fn();
+    const waiting=queue.wait().then(resumed);
+    await vi.advanceTimersByTimeAsync(179999);
+    expect(resumed).not.toHaveBeenCalled();
+    expect(queue.ask('希望哪种呈现？',['图形','文字'])).toEqual(inquiry);
+    await vi.advanceTimersByTimeAsync(1);
+    await waiting;
+    stale.preference!.choose('文字');
+    expect(queue.updates()).toEqual([expect.objectContaining({status:'unanswered',question:'希望哪种呈现？',options:['图形','文字']})]);
+    expect(queue.userDecided()).toBe(false);
+    expect(queue.check(target,false)).toEqual(approval);
+    expect(queue.hasPending()).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {queue.close();vi.useRealTimers()}
+});
+it('独立导航不丢偏好，过期回调与重复点击不能改变结果', async ()=>{
+  const {queue,first,signal}=fixture();
+  try {
+    queue.ask('哪种？',['甲','乙']);
+    const choose=first().preference!.choose;
+    queue.invalidateApprovals();
+    choose('无效');
+    expect(queue.changed()).toBe(false);
+    const wait=queue.wait();
+    choose('乙'); choose('甲');
+    await wait;
+    expect(queue.updates()).toEqual([expect.objectContaining({status:'selected',selection:'乙'})]);
+    queue.ask('第二次',['丙','丁']);
+    const item=first();
+    queue.withdraw([item.id]);
+    item.preference!.choose('丙');
+    expect(queue.changed()).toBe(false);
+    queue.ask('第三次',['丙','丁']);
+    const last=first();
+    signal.abort();
+    last.preference!.choose('丙');
+    expect(queue.hasPending()).toBe(false);
+    expect(queue.changed()).toBe(false);
+  } finally {queue.close()}
+});
+
+it('偏好只作数据，模型可先执行独立操作，选择保留到后续轮次', async () => {
+  const read=vi.fn();
+  cleanup.push(registerOperationSurface(()=>({
+    path:'/unit',title:'陌生模块',summary:'可查询',revision:'1',
+    actions:[{key:'lookup',label:'预览库存',readOnly:true,run:read}],
+  })));
+  const calls=connection(
+    [['plan',{question:'想看哪种视图？',options:['汇总视图','逐项视图']}]],
+    [['execute',{target:'预览库存'}]],
+    [['plan',{waitForConfirmation:true}]],
+    [['observe',{}]],
+    '已查看',
+  );
+  const turn=runAgentTurn([{role:'User',content:'查看当前库存并征询视图偏好'}],nav.path,
+    false,'test',vi.fn(),new AbortController().signal,undefined,undefined,undefined,
+    {navigation:()=>nav,plan:vi.fn(),decisions:(cards,waiting)=>{
+      if(waiting) queueMicrotask(()=>cards[0]?.preference?.choose('逐项视图'));
+    }});
+  await turn;
+  expect(read).toHaveBeenCalledOnce();
+  for(const index of [3,4]) {
+    expect(JSON.stringify(calls[index].messages)).toContain('selected');
+    expect(JSON.stringify(calls[index].messages)).not.toContain('approved_once');
+  }
+});

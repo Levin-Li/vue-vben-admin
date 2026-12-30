@@ -149,3 +149,12 @@ it('自然语言分开提及多个对象时，复合入口不能被两个单项�
   expect(matchPages('我想按仓库找设备',pages).map(p=>p.title)).toContain('设备与仓库');
   expect(matchPages('查看设备管理',pages).map(p=>p.title)).toEqual(['设备管理']);
 });
+
+it('简称唯一时保留覆盖更多词的入口，也能按多词前缀发现陌生页面', () => {
+  const pages = ['码头管理','开放码头','气象仪表演示'].map(title => ({
+    title, breadcrumb: '站点 → ' + title, names:[title], actions:[], help:[],
+  }));
+  expect(matchPages('我想看看开放的码头',pages).map(p=>p.title)).toEqual(['开放码头','码头管理']);
+  expect(matchPages('介绍气象仪表',pages).map(p=>p.title)).toEqual(['气象仪表演示']);
+  expect(matchPages('码头管理',pages).map(p=>p.title)).toEqual(['码头管理']);
+});

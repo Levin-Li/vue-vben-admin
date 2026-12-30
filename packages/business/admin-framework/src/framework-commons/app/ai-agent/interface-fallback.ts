@@ -27,7 +27,7 @@ const localDisclosure = (el:HTMLElement) =>
 const stale = () =>
   new AgentPlanError('当前目标、画面或权限已变化，请重新观察。');
 const passiveDeny = deny.split(',').filter(s => ![':disabled','[aria-disabled=true]'].includes(s)).join(',');
-function visible(el: HTMLElement, passive = false) {
+function visible(el: HTMLElement, passive = false, tooltipChild = false) {
   if (!el.isConnected || el.closest(passive ? passiveDeny : deny) || !el.getClientRects().length)
     return false;
   const rect = el.getBoundingClientRect();
@@ -39,7 +39,7 @@ function visible(el: HTMLElement, passive = false) {
     if (
       style.visibility !== 'visible' ||
       style.display === 'none' ||
-      (n === el && style.pointerEvents === 'none') ||
+      (n === el && !tooltipChild && style.pointerEvents === 'none') ||
       (style.opacity === '0' && !(n===el && localDisclosure(el) && el.matches('input[type=checkbox],input[type=radio]')))
     )
       return false;
@@ -597,6 +597,26 @@ export function interfaceSession(ctx: Context) {
             continue;
           }
           const { name, kind, ...more } = info;
+          // 仅描述同一小组中实际可见的禁用按钮。相邻不证明依赖，不注册操作。
+          const nearbyDisabled: string[] = [];
+          if (kind === '输入' || kind === '选择') {
+            const wrapper = el.closest('.ant-select,.ant-picker,.ant-input-affix-wrapper') ?? el;
+            const group = wrapper.parentElement;
+            if (group && area.root.contains(group) && group.children.length <= 8 &&
+                group.querySelectorAll('input:not([type=hidden]),textarea,select').length === 1) {
+              for (const button of group.querySelectorAll<HTMLElement>('button:disabled,[role=button][aria-disabled=true],button[aria-disabled=true]')) {
+                // Ant Tooltip 让禁用按钮不接收指针，浏览器命中其独占外壳。
+                const shell = button.parentElement;
+                const wrapped = !!shell?.matches('.ant-tooltip-disabled-compatible-wrapper') &&
+                  shell.childElementCount === 1 && getComputedStyle(button).pointerEvents === 'none';
+                if (!visible(button, true, wrapped) || !point(area, wrapped ? shell! : button) ||
+                    ctx.covered?.(button)) continue;
+                const caption = short(button.getAttribute('aria-label') || button.innerText || button.title);
+                if (caption && !isSensitiveField(caption)) nearbyDisabled.push(caption);
+                if (nearbyDisabled.length === 4) break;
+              }
+            }
+          }
           const row = el.closest('tr,[role=row]');
           const record =
             row && short(row.querySelector('td,[role=cell]')?.textContent);
@@ -614,7 +634,7 @@ export function interfaceSession(ctx: Context) {
           }
           register(
             { area, el, stamp: stamp(el), name, kind, record: target },
-            { ...more, target },
+            { ...more, target, ...(nearbyDisabled.length ? {nearbyDisabled} : {}) },
           );
         }
       }
@@ -822,6 +842,7 @@ export function interfaceSession(ctx: Context) {
           : input.value) !== value
       )
         throw stale();
+      return '派发后已即时读回控件值，与本次输入一致。请按目标核对最新页面变化，不代表已保存。';
     } else if (bitmap) {
       for (const type of [
         'pointerdown',
@@ -866,6 +887,19 @@ export function interfaceSession(ctx: Context) {
     foreground:()=>foregroundRoot,
     blocked:()=>blocked,
     uniqueLabel:(name:string)=>names.get(name)===1,
+    // 占位符随输入消失时仍可核对原节点。仅返回比对结果，不返回输入内容或恢复失效编号。
+    matchesInput(el: HTMLElement, expected: string, name: string) {
+      if (!el.matches('input[type=text],input[type=search],input:not([type]),textarea') ||
+          !visible(el) || restrictedField(el, name) || ctx.covered?.(el)) return;
+      // 自动完成控件在填写后可能由选择器外壳接收命中。只核对同一节点的值，
+      // 不改变执行时的命中要求，不把已失效的占位符当作新控件的名称。
+      const shell = el.closest<HTMLElement>('.ant-select-auto-complete > .ant-select-selector');
+      const shown = areas().some(area => area.root.contains(el) && (
+        point(area, el) ||
+        (shell && shell.querySelectorAll('input').length === 1 && visible(shell) && point(area, shell))
+      ));
+      if (shown) return (el as HTMLInputElement).value === expected;
+    },
     binding: (id: string) => {
       const item = pending.get(id);
       return (

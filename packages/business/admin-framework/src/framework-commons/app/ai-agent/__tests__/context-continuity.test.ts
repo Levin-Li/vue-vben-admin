@@ -392,3 +392,8 @@ it.each(['交付', '防重', '失效', '敏感'])('B30 保存并完整回读后�
   expect(result.message.content).not.toContain('不能泄漏');
   expect(result.message.content).not.toContain('全部完成');
 });
+
+it('连续中文的能力检索优先提供覆盖多个标题词的页面', () => {
+ const pages=['容器管理','仓库管理','容器与仓库'].map(title=>({title,names:[title],actions:[],help:[],breadcrumb:'物资 → '+title}));
+ expect(discoverCapabilities(pages,'按仓库查容器')?.[0]?.page).toBe('物资 → 容器与仓库');
+});

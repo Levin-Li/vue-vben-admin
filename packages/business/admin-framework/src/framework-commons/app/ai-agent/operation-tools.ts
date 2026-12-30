@@ -396,7 +396,7 @@ export function operationTools(ctx: Context) {
         return ctx.redact(JSON.stringify({success:false,executed:false,...error.result,reason:error.message,
           completed:actions.slice(0,-1),retryAllowed:false,otherActionsAllowed:true}));
       }
-      if(!(error instanceof AgentPlanError))ctx.decisions?.invalidate();
+      if(!(error instanceof AgentPlanError))ctx.decisions?.invalidateApprovals();
       const stage = journal.unknown() ? 'write'
         : error instanceof OperationFailure ? error.stage
         : dispatched ? 'control' : 'target';
@@ -471,7 +471,7 @@ export function operationTools(ctx: Context) {
       if (live?.path !== nav.path || live.viewKey !== nav.viewKey)
         fail('页面已切换，请重新观察');
     }
-    if(lastPath!==undefined&&(lastView!==nav.viewKey||lastPath!==nav.path))ctx.decisions?.invalidate();
+    if(lastPath!==undefined&&(lastView!==nav.viewKey||lastPath!==nav.path))ctx.decisions?.invalidateApprovals();
     if (lastView !== nav.viewKey) visit++;
     lastView = nav.viewKey;
     lastPath = nav.path;
@@ -627,7 +627,7 @@ export function operationTools(ctx: Context) {
   async function perform(
     item: Item,
     value: string,
-  ): Promise<{ result: string; effect: string; queryEvidence?:string; execution:{success:boolean;executed:boolean}; receipt?:string; proofKind?:string; evidence?: string[]; version?:number; page: Awaited<ReturnType<typeof snapshot>> }> {
+  ): Promise<{ result: string; effect: string; queryEvidence?:string; execution:{success:boolean;executed:boolean;control?:string;newMessages?:string[];inputMatches?:boolean;nowAvailable?:string[]}; receipt?:string; proofKind?:string; evidence?: string[]; version?:number; page: Awaited<ReturnType<typeof snapshot>> }> {
     const nav = authorized() ?? fail('当前页面已变化','target');
     if (lastPath !== nav.path || lastView !== nav.viewKey || journal.pending())
       fail('页面已改变或存在未核实操作，请先 verify',journal.pending()?'write':'target');
@@ -825,7 +825,7 @@ export function operationTools(ctx: Context) {
     decision = undefined;
     const field = item.kind === '输入' || item.kind === '选择';
     // 已派发的编辑或需确认的操作可能改变其他待确认项的作用对象。
-    if(field||item.confirmation)ctx.decisions?.invalidate();
+    if(field||item.confirmation)ctx.decisions?.invalidateApprovals();
     const effect = proof?.verified ? 'verified' : facts.error || page.errors?.length ? 'error'
       : item.structured && !item.confirmation ? 'working-copy'
       : field && !item.confirmation ? 'field' : previous !== before ? 'view' : 'triggered';
@@ -846,9 +846,18 @@ export function operationTools(ctx: Context) {
     const queryEvidence=page.errors?.length?undefined:goal?.queryEvidence(resource,facts,receipt);
     const proofKind=receipt?(stage==='保存'?'persisted':'verified'):undefined;
     if('actions' in page && page.actions)Object.assign(page,{work:workStatus()});
+    // 保留操作前后消息差异，后续观察折叠重复消息时仍能关联原控件。不同页面不推断因果。
+    const priorMessages: string[] = before ? JSON.parse(before).messages ?? [] : [];
+    const inputMatches = dispatched && ref.startsWith('ui') && item.kind === '输入' && origin?.element
+      ? fallback?.matchesInput(origin.element, value, item.label) : undefined;
+    const disabled = item.nearbyDisabled;
+    const available = Array.isArray(disabled) ? current.filter(action =>
+      disabled.includes(action.label) && action.kind === '点击').map(action => action.label) : [];
+    const fresh = dispatched && before && 'messages' in page
+      ? page.messages?.filter(message => !priorMessages.includes(message)) : undefined;
     return { effect, result: field && !item.structured && !item.confirmation && effect==='field'
       ? '字段已处理，请查看当前值或状态。仅因编号变化无需重复填写。' : proof?.verified ? '已核实本次业务回读' : page.feedback ? '请读取 feedback 中的实际反馈，工作副本修改不代表保存' : result, page,
-      execution:{success:effect!=='error',executed:dispatched},queryEvidence,receipt,proofKind,version: proof?.verified ? record?.version() : undefined,
+      execution:{success:effect!=='error',executed:dispatched,control:safeLabel(item.label),inputMatches,nowAvailable:available.length ? available : undefined,newMessages:fresh?.length ? fresh : undefined},queryEvidence,receipt,proofKind,version: proof?.verified ? record?.version() : undefined,
       evidence: proof?.verified ? record?.summary().verified : undefined };
   }
   const binding = (id: string): {provider:unknown;key:string;element?:HTMLElement;revision?:string;structuredScope?:string;referenceScope?:string}|undefined => {

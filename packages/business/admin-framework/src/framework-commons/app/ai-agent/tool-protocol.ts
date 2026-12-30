@@ -107,6 +107,10 @@ export const schemas = {
         .max(24)
         .optional(),
     }),
+    z.strictObject({
+      question: z.string().trim().min(1).max(160),
+      options: z.array(z.string().trim().min(1).max(96)).min(2).max(6),
+    }),
     z.strictObject({ waitForConfirmation: z.literal(true) }),
     z.strictObject({
       withdraw: z.array(z.string().min(1).max(64)).min(1).max(24),

@@ -19,6 +19,14 @@ export function discoverCapabilities(pages: BusinessPage[], query: string) {
     .split(/\s+/)
     .filter(Boolean);
   if (!words.length) return undefined;
+  // 词组只用空格切分会漏掉连续中文。保留原词，增加标题中实际出现的独立检索词。
+  const terms = new Set(words);
+  if (typeof Intl.Segmenter === 'function') {
+    const segmenter = new Intl.Segmenter('zh', {granularity: 'word'});
+    for (const {segment, isWordLike} of segmenter.segment(words.join(' '))) {
+      if (isWordLike && segment.length >= 2 && pages.some(p => p.title.includes(segment))) terms.add(segment);
+    }
+  }
   return pages
     .flatMap((page) => {
       const docs = page.help;
@@ -34,7 +42,7 @@ export function discoverCapabilities(pages: BusinessPage[], query: string) {
         .normalize('NFKC')
         .toLowerCase();
       const matchedTerms = [
-        ...new Set(words.filter((word) => searchable.includes(word))),
+        ...new Set([...terms].filter((word) => searchable.includes(word))),
       ];
       if (!matchedTerms.length) return [];
       const matchedBy = [
@@ -57,6 +65,7 @@ export function discoverCapabilities(pages: BusinessPage[], query: string) {
         {
           page: page.breadcrumb,
           matchedTerms,
+          titleTerms: matchedTerms.filter(term => page.title.normalize('NFKC').toLowerCase().includes(term)),
           matchedBy: reasons,
           exact,
           actions: page.actions.slice(0, 8),
@@ -74,6 +83,7 @@ export function discoverCapabilities(pages: BusinessPage[], query: string) {
     .sort(
       (a, b) =>
         Number(b.exact) - Number(a.exact) ||
+        b.titleTerms.length - a.titleTerms.length ||
         b.matchedTerms.length - a.matchedTerms.length ||
         b.matchedBy.length - a.matchedBy.length,
     )
@@ -85,8 +95,10 @@ export function describeAction(action: Action, page?: BusinessPage) {
   return {
     ...action,
     description: notes?.length === 1 ? notes[0]?.description : undefined,
-    verification: action.confirmation
-      ? '须按实际回执核验，触发不代表完成'
+    verification: action.display !== undefined
+      ? 'display 是当前页面回显，结合执行回执核对，不能据此推断已保存'
+      : action.confirmation
+      ? '控件策略不代表操作历史，核对 execution 及触发后反馈'
       : action.resultRegion
         ? '复核结果区域及实际数据'
         : action.kind === '输入' || action.kind === '选择'

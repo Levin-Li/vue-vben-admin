@@ -71,6 +71,10 @@ const props = defineProps<{
 const decisions = shallowRef<DecisionCard[]>([]);
 const awaitingDecision = ref(false);
 let invalidateDecisions: (() => void) | undefined;
+function choosePreference(event: MouseEvent, item: DecisionCard, choice: string) {
+  if (event.isTrusted && busy.value && !turnController?.signal.aborted)
+    item.preference?.choose(choice);
+}
 function decide(event: MouseEvent, item: DecisionCard, choice: Parameters<DecisionCard['decide']>[0]) {
   if (event.isTrusted && busy.value && !turnController?.signal.aborted) item.decide(choice);
 }
@@ -1277,8 +1281,15 @@ async function send(answering = false) {
       </div>
       <div v-if="notice" role="status">{{ notice }}</div>
       <section v-if="decisions.length" data-agent-exclude class="decision-list" aria-label="待确认事项">
-        <strong>{{ awaitingDecision ? '等待你的决定，模型已暂停' : '有操作待确认，其他工作可继续' }}</strong>
+        <strong>{{ awaitingDecision ? '等待你的决定，模型已暂停' : decisions.some(item => item.preference) ? '有选择待回复，其他工作可继续' : '有操作待确认，其他工作可继续' }}</strong>
         <article v-for="item in decisions" :key="item.id">
+          <template v-if="item.preference">
+            <b>{{ item.label }}</b>
+            <p>3 分钟未回复，助手将自行判断下一步。选择仅表达偏好，不授予操作权限。</p>
+            <button v-for="option in item.preference.options" :key="option" type="button"
+              data-preference-option @click="choosePreference($event,item,option)">{{ option }}</button>
+          </template>
+          <template v-else>
           <b>{{ item.label }} · 尚未执行</b>
           <p>{{ item.description }}</p>
           <small>只允许当前对象和内容。状态改变后需要重新确认。</small>
@@ -1289,6 +1300,7 @@ async function send(answering = false) {
             <span v-else>已暂缓</span>
             <button v-if="item.ordinary" type="button" @click="decide($event,item,'task')">允许并授权本任务普通操作</button>
           </div>
+          </template>
         </article>
       </section>
       <div class="agent-workspace">

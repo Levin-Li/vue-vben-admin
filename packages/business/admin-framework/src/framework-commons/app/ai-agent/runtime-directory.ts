@@ -48,6 +48,10 @@ export function menuOverview(nav: Navigation, request: string) {
       s,
     );
   const labels = pages.map((p) => p.title).filter(safe);
+  const segments = typeof Intl.Segmenter === 'function'
+    ? [...new Intl.Segmenter('zh', {granularity:'word'}).segment(request)]
+      .filter(t => t.isWordLike && t.segment.length >= 2).map(t => t.segment)
+    : [];
   const current = pages.find((p) => p.path === nav.path)?.title;
   const matches = matchPages(request, pages).filter((p) => safe(p.title));
   return {
@@ -55,9 +59,11 @@ export function menuOverview(nav: Navigation, request: string) {
     total: pages.length,
     candidates: matches.slice(0, 6).map((p) => ({
       menu: p.title,
+      titleTerms: [...new Set(segments.filter(term => p.title.includes(term)))],
+      group: safe(p.breadcrumb) && p.breadcrumb !== p.title ? p.breadcrumb : undefined,
       actions: p.actions.filter(safe).slice(0, 5),
     })),
     candidateCount: matches.length,
-    sample: labels.slice(0, 12),
+    sample: matches.length ? undefined : labels.slice(0, 12),
   };
 }

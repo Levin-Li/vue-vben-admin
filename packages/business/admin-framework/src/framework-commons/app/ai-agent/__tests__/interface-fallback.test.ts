@@ -73,7 +73,7 @@ it('原生日期和树节点按可见名称操作，日期回读', async () => {
   hit.mockReturnValue(input);
   const field = ui.inspect().controls[0]!;
   expect(field.label).toBe('日期');
-  await ui.act(String(field.id), '2026-12-24');
+  expect(await ui.act(String(field.id), '2026-12-24')).toContain('即时读回');
   expect(input.value).toBe('2026-12-24');
   const tree = document.querySelector('[role=treeitem]') as HTMLElement;
   hit.mockReturnValue(tree);
@@ -542,4 +542,46 @@ it('动态切换为拖拽模式后保留原有拖拽，不再执行旧点击',as
    await expect(ui.act(first.id)).rejects.toThrow();
    expect(ui.inspect().controls[0]?.kind).toBe('拖拽');
  }finally{bindActivation(item)}
+});
+
+it('同组禁用操作只提供状态，不创建点击引用，过滤敏感与遮挡内容', () => {
+  const {ui,button,hit}=setup();
+  button.parentElement!.innerHTML='<div><input placeholder="原料"><button disabled aria-label="入篮"></button><button disabled aria-label="密钥"></button><button disabled hidden>不展示</button></div>';
+  const input=document.querySelector('input')!;
+  const add=document.querySelector('button')!;
+  hit.mockReturnValueOnce(input).mockReturnValue(add);
+  const controls=ui.inspect().controls;
+  expect(controls).toHaveLength(1);
+  expect(controls[0]).toMatchObject({label:'原料',nearbyDisabled:['入篮']});
+  hit.mockReturnValue(input);
+  expect(ui.inspect().controls[0]).not.toHaveProperty('nearbyDisabled');
+});
+
+it('禁用提示框只读命中独占外壳，按钮仍不可操作', () => {
+  const {ui,button,hit}=setup();
+  button.parentElement!.innerHTML='<div><input placeholder="原料"><span class="ant-tooltip-disabled-compatible-wrapper"><button style="pointer-events:none" disabled aria-label="入篮"></button></span></div>';
+  const input=document.querySelector('input')!;
+  const shell=document.querySelector('span')!;
+  vi.mocked(getComputedStyle).mockImplementation(el=>({
+    visibility:'visible',display:'block',opacity:'1',
+    pointerEvents:el.tagName==='BUTTON'?'none':'auto',
+  } as CSSStyleDeclaration));
+  hit.mockReturnValueOnce(input).mockReturnValue(shell);
+  expect(ui.inspect().controls).toMatchObject([{label:'原料',nearbyDisabled:['入篮']}]);
+  shell.appendChild(document.createElement('i'));
+  hit.mockReturnValueOnce(input).mockReturnValue(shell);
+  expect(ui.inspect().controls[0]).not.toHaveProperty('nearbyDisabled');
+});
+
+it('自动完成的输入消失占位符时可核对原节点，遮挡和敏感内容不读回', () => {
+  const {ui,button,hit}=setup();
+  button.parentElement!.innerHTML='<div class="ant-select-auto-complete"><div class="ant-select-selector"><input type="search" value="海棠"></div></div>';
+  const input=document.querySelector('input')!;
+  hit.mockReturnValue(input.parentElement);
+  expect(ui.matchesInput(input,'海棠','树种')).toBe(true);
+  expect(ui.matchesInput(input,'松树','树种')).toBe(false);
+  expect(ui.matchesInput(input,'海棠','口令')).toBeUndefined();
+  hit.mockReturnValue(document.body);
+  expect(ui.matchesInput(input,'海棠','树种')).toBeUndefined();
+  expect(ui.inspect().controls).toHaveLength(0);
 });

@@ -128,15 +128,20 @@ export function matchPages(text: string, pages: BusinessPage[]) {
     .filter((item) => item.score);
   const max = Math.max(...ranked.map((r) => r.score));
   const best = ranked.filter((r) => r.score === max).map((r) => r.page);
-  if (best.length === 1 || best.some(p => query.includes(normalize(p.title))) ||
+  if (best.some(p => query.includes(normalize(p.title))) ||
       typeof Intl.Segmenter !== 'function') return best;
   // 只补充检索候选。保留并列结果，不按词派发操作或代选业务对象。
   const words = new Intl.Segmenter('zh', { granularity: 'word' });
   const combined = pages.filter(page => {
-    const terms = new Set([...words.segment(shortName(page.title))]
+    const title = shortName(page.title);
+    const terms = new Set([...words.segment(title)]
       .filter(t => t.isWordLike && t.segment.length >= 2)
       .map(t => t.segment));
-    return terms.size >= 2 && [...terms].every(term => query.includes(term));
+    if (terms.size >= 2 && [...terms].every(term => query.includes(term))) return true;
+    // 仅在完整名称未命中时补充至少四字的词边界前缀，避免单个短词扩散。
+    return !best.length && [...words.segment(title)].some(({ index }) =>
+      index >= 4 && query.includes(title.slice(0, index)),
+    );
   });
   return [...new Set([...combined, ...best])];
 }
