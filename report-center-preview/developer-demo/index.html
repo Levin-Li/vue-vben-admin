@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <link rel="icon" href="data:,">
+    <title>报表设计 · 开发配置 Demo</title>
+    <link rel="stylesheet" href="./style.css">
+  </head>
+  <body>
+    <!-- 页面只有对象、配置和预览三个工作区域。 -->
+    <header class="app-header">
+      <div class="brand-icon" aria-hidden="true">▥</div>
+      <h1>报表设计</h1><span class="header-divider"></span><span class="header-label">开发配置</span>
+      <span class="demo-label">交互 Demo · 模拟数据</span>
+      <button class="button" id="reset">重置示例</button>
+    </header>
+    <div class="workspace-container">
+    <main class="workspace">
+      <aside class="objects-panel" aria-label="业务对象">
+        <div class="panel-caption">业务对象 <span id="object-count"></span></div>
+        <div id="object-list"></div>
+        <button class="add-object" id="add-object">＋ 添加关联对象</button>
+        <div class="sidebar-bottom"><span class="status-dot"></span>本地演示，无数据库连接</div>
+      </aside>
+      <section class="editor-panel" aria-label="报表配置">
+        <div class="editor-heading"><div><div class="eyebrow">QUERY BUILDER</div><h2 id="editor-title">数据关联</h2></div><span id="context-label" class="context-label">FROM / JOIN</span></div>
+        <nav class="tabs" aria-label="配置区域">
+          <button data-tab="join" class="active">数据关联</button>
+          <button data-tab="where">WHERE</button>
+          <button data-tab="having">HAVING</button>
+          <button data-tab="case">CASE WHEN</button>
+        </nav>
+        <div id="editor-content"></div>
+      </section>
+      <aside class="sql-panel" aria-label="查询预览">
+        <div class="sql-heading"><h2>查询预览</h2><select id="query-language" aria-label="查询语言"><option value="sql">SQL</option><option value="jpql">JPQL</option></select><button class="text-button" id="copy-sql">复制</button></div>
+        <div class="sql-description">随配置实时更新</div>
+        <pre id="sql-output" tabindex="0" aria-label="生成的查询语句"></pre>
+        <div id="validation" role="status"></div>
+        <div class="preview-footer"><span class="status-dot"></span>仅预览查询结构</div>
+      </aside>
+    </main>
+    </div>
+    <!-- 选择器仅展示模拟对象，不读取业务目录或敏感信息。 -->
+    <dialog id="object-dialog" aria-labelledby="dialog-title">
+      <form method="dialog"><div class="dialog-heading"><h2 id="dialog-title">添加关联对象</h2><button class="icon-button" aria-label="关闭">×</button></div></form>
+      <div class="dialog-options" id="dialog-options"></div>
+    </dialog>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="./app.mjs"></script>
+  </body>
+</html>

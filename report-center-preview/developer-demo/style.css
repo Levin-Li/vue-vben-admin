@@ -1,0 +1,162 @@
+/* 基础样式和所有设计尺寸使用 rem，控件保持键盘可访问。 */
+:root { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; color: #243047; background: #fff; font-size: 100%; --accent: #4f5ed7; --border: #e6e9f0; --muted: #8490a3; }
+* { box-sizing: border-box; }
+body { margin: 0; font-size: .875rem; }
+button, input, select { font: inherit; }
+button { cursor: pointer; }
+button:disabled { opacity: .35; cursor: default; }
+button, input, select { transition: border-color .15s, background .15s; }
+button:focus-visible, input:focus-visible, select:focus-visible, pre:focus-visible { outline: 2px solid var(--accent); outline-offset: .125rem; }
+button { color: inherit; }
+input, select { height: 2.25rem; min-width: 0; border: 1px solid #dce1eb; border-radius: .375rem; padding: 0 .625rem; background: #fff; color: #34425b; }
+input:hover, select:hover { border-color: #a8b1c8; }
+input::placeholder { color: #a1a9b8; }
+h1, h2, h3, p { margin: 0; }
+.app-header { display: flex; flex-wrap: wrap; align-items: center; gap: .875rem; min-height: 4.5rem; border-bottom: 1px solid var(--border); padding: .75rem 1.5rem; }
+.brand-icon { display: grid; place-items: center; background: var(--accent); color: white; width: 2rem; height: 2rem; border-radius: .5rem; font-size: 1.375rem; }
+h1 { font-size: 1.125rem; font-weight: 650; }
+.header-divider { --divider-line-width: 1px; width: var(--divider-line-width); height: 1rem; background: #dce1eb; }
+.header-label { color: #66728a; }
+.demo-label { margin-left: auto; font-size: .75rem; color: #7b8597; background: #f5f6f9; padding: .375rem .625rem; border-radius: .3rem; }
+.button { border: 1px solid #dce1eb; background: white; border-radius: .375rem; padding: .5rem .875rem; }
+.button:hover { background: #f7f8fb; }
+.button.primary { color: white; background: var(--accent); border-color: var(--accent); }
+.text-button { background: none; border: 0; color: var(--accent); font-size: .8125rem; padding: .375rem .5rem; border-radius: .25rem; white-space: nowrap; }
+.text-button:hover { background: #eef0fd; }
+.icon-button { display: inline-grid; place-items: center; border: 0; background: transparent; color: #8e98aa; width: 1.875rem; height: 1.875rem; border-radius: .25rem; flex-shrink: 0; font-size: 1rem; }
+.icon-button:hover { color: #d3495f; background: #fff1f3; }
+.status-dot { display: inline-block; width: .375rem; height: .375rem; background: #43aa87; border-radius: 50%; margin-right: .375rem; }
+
+/* 三栏工作台：对象列表、条件编辑和只读 SQL。 */
+.workspace-container { container: workspace / inline-size; }
+.workspace { display: grid; grid-template-columns: 13.5rem minmax(0, 1fr) 23rem; min-height: calc(100vh - 4.5rem); }
+.objects-panel { background: #f9fafc; border-right: 1px solid var(--border); padding: 1.75rem .875rem; display: flex; flex-direction: column; }
+.panel-caption { display: flex; align-items: center; justify-content: space-between; font-weight: 600; margin: 0 .5rem 1.25rem; }
+.panel-caption span { color: #9aa4b5; font-size: .75rem; }
+.object-item { display: flex; width: 100%; text-align: left; align-items: center; gap: .625rem; padding: .875rem .75rem; border-radius: .5rem; border: 1px solid transparent; background: transparent; margin-bottom: .5rem; }
+.object-item:hover { background: #eff1f6; }
+.object-item.selected { border-color: #d9ddf9; background: #edf0ff; }
+.table-icon { font-family: monospace; color: #8591ac; font-size: 1.125rem; }
+.object-item.selected .table-icon { color: var(--accent); }
+.object-name { display: block; font-weight: 600; margin-bottom: .25rem; }
+.object-table { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; color: #8a94a8; font-size: .6875rem; overflow-wrap: anywhere; }
+.object-tag { margin-left: auto; font-size: .625rem; color: #8992a6; white-space: nowrap; }
+.add-object { margin: .5rem .25rem; padding: .75rem .375rem; background: white; border: 1px dashed #cbd2e2; border-radius: .375rem; color: var(--accent); }
+.add-object:hover { border-color: var(--accent); }
+.sidebar-bottom { margin: auto .5rem 0; padding-top: 3rem; color: #9ba4b4; font-size: .6875rem; line-height: 1.6; }
+.editor-panel { padding: 1.875rem 2rem 3rem; min-width: 0; }
+.editor-heading { display: flex; justify-content: space-between; align-items: center; }
+.eyebrow { letter-spacing: .1em; color: #9aa3b4; font-size: .625rem; margin-bottom: .5rem; }
+.editor-heading h2 { font-size: 1.375rem; font-weight: 650; }
+.context-label { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .6875rem; color: #8d97aa; }
+.tabs { display: flex; gap: 1.5rem; border-bottom: 1px solid var(--border); margin: 1.625rem 0 1.75rem; overflow-x: auto; }
+.tabs button { padding: 0 0 .875rem; border: 0; border-bottom: 2px solid transparent; background: none; color: #7c879b; white-space: nowrap; font-size: .8125rem; }
+.tabs button.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+.section-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; gap: .5rem; }
+.section-heading h3 { font-size: .9375rem; font-weight: 600; }
+.section-label { font-size: .75rem; color: #8994a8; margin-bottom: .5rem; }
+.object-form { display: grid; grid-template-columns: minmax(0, 1fr) 5rem 8rem; gap: .75rem; margin-bottom: 1.875rem; }
+.object-form label { display: flex; flex-direction: column; gap: .5rem; color: #7d889b; font-size: .75rem; }
+.object-form input, .object-form select { width: 100%; font-size: .8125rem; }
+.field-list { display: flex; flex-wrap: wrap; gap: .5rem; padding: 1rem 0; }
+.field-chip { font-size: .75rem; color: #68758c; background: #f5f6fa; padding: .375rem .625rem; border-radius: .25rem; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.muted-note { color: #8d96a6; font-size: .75rem; line-height: 1.6; }
+.section-divider { border-top: 1px solid var(--border); margin: 1.75rem 0; }
+.switch-label { display: flex; align-items: center; gap: .5rem; color: #68758c; font-size: .75rem; }
+.switch-label input { accent-color: var(--accent); width: 1rem; height: 1rem; }
+.group-settings { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem; }
+.group-settings label { display: flex; flex-direction: column; gap: .5rem; color: #7d889b; font-size: .75rem; }
+
+/* 统一组合条件样式：每层括号只用一条边线，避免面板套面板。 */
+.builder-scroll { overflow-x: auto; padding: .125rem .125rem .5rem; }
+condition-builder { display: block; min-width: 32rem; }
+.condition-group { border-left: 2px solid #dce2f2; padding: .625rem 0 .125rem .875rem; margin: .375rem 0; }
+.condition-group.negated { border-left-color: #cf9d6c; }
+condition-builder > .condition-group { background: #fafbfe; border: 1px solid #e6e9f2; border-left: 2px solid #cdd5f2; border-radius: .5rem; padding: .875rem .75rem .625rem; }
+.group-toolbar, .group-footer { display: flex; align-items: center; gap: .5rem; }
+.group-toolbar { margin-bottom: .625rem; }
+.paren { color: #a0abc0; font-family: monospace; font-size: 1.125rem; }
+.toolbar-space { flex: 1; }
+.logic-switch { display: inline-flex; border: 1px solid #dfe4f0; border-radius: .3rem; padding: .125rem; background: white; }
+.logic-switch button { border: 0; border-radius: .2rem; font-size: .6875rem; padding: .3rem .5rem; background: white; color: #8b95a9; }
+.logic-switch button.active { background: #e9ecfe; color: var(--accent); font-weight: 600; }
+.not-button { border: 1px solid #e0e4ee; color: #9aa3b5; border-radius: .3rem; background: white; font: .625rem ui-monospace, SFMono-Regular, Consolas, monospace; padding: .35rem .375rem; flex-shrink: 0; }
+.not-button.is-not { background: #fff3e7; border-color: #ead0b6; color: #ac7035; }
+.condition-row { display: flex; align-items: center; gap: .375rem; margin-bottom: .625rem; }
+.condition-row select, .condition-row input { font-size: .75rem; height: 2.125rem; flex: 1; width: 0; min-width: 5.5rem; padding: 0 .375rem; }
+.condition-row select.operator { flex: 0 0 4.25rem; min-width: 4.25rem; }
+.condition-row select.value-kind { flex: 0 0 3.75rem; min-width: 3.75rem; }
+.condition-row .not-button { min-width: 2.25rem; }
+.unary-placeholder { flex: 1; }
+.group-footer { margin-top: .25rem; }
+.group-footer .text-button { font-size: .75rem; }
+.empty-condition { font-size: .75rem; color: #b08b61; padding: .5rem; }
+
+/* CASE 按执行优先级排列分支，THEN 与默认值都使用同一个结果编辑方式。 */
+.case-name { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin-bottom: 1.5rem; }
+.case-name label { color: #7d889b; font-size: .75rem; }
+.case-name input { width: 12rem; }
+.case-branch { margin-bottom: 1.5rem; }
+.branch-heading { display: flex; align-items: center; gap: .5rem; margin-bottom: .5rem; }
+.sql-key { font: 600 .75rem ui-monospace, SFMono-Regular, Consolas, monospace; color: var(--accent); }
+.branch-number { display: inline-grid; place-items: center; width: 1.25rem; height: 1.25rem; color: #8792a8; background: #f0f2f8; border-radius: .25rem; font-size: .6875rem; }
+.branch-actions { display: flex; margin-left: auto; }
+.then-row, .else-row { display: flex; align-items: center; gap: .625rem; padding: .625rem 0 .125rem 1rem; }
+.then-row select, .else-row select { width: 6rem; }
+.then-row input, .else-row input { width: 100%; max-width: 20rem; }
+.then-row select.result-field, .else-row select.result-field { flex: 1; max-width: 20rem; }
+.else-row { border-top: 1px solid var(--border); padding: 1.125rem 0; margin-top: 1rem; }
+.else-row .muted-note { white-space: nowrap; }
+
+/* SQL 单独滚动，保留完整换行及未完成状态。 */
+.sql-panel { min-width: 0; padding: 2rem 1.5rem 1.5rem; background: #f8f9fc; border-left: 1px solid var(--border); display: flex; flex-direction: column; }
+.sql-heading { display: flex; align-items: center; justify-content: space-between; }
+.sql-heading h2 { font-size: .875rem; font-weight: 600; }
+.sql-heading select { margin-left: auto; margin-right: .5rem; height: 1.875rem; font-size: .6875rem; width: 5rem; }
+.sql-description { color: #9aa3b4; font-size: .6875rem; margin: .5rem 0 1.5rem; }
+#sql-output { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.9; font-size: .75rem; color: #4f5c75; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; tab-size: 2; }
+.sql-keyword { color: #6a5ac9; font-weight: 600; }
+.sql-string { color: #3b8e77; }
+#validation { color: #b47742; font-size: .75rem; line-height: 1.7; margin-top: 1.25rem; }
+.preview-footer { margin-top: auto; padding-top: 2rem; color: #9aa3b4; font-size: .6875rem; }
+dialog { border: 1px solid var(--border); border-radius: .75rem; padding: 1.5rem; width: min(29rem, 90vw); box-shadow: 0 1rem 4rem #1b23452b; }
+dialog::backdrop { background: #1e29454d; }
+.dialog-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+.dialog-heading h2 { font-size: 1rem; }
+.dialog-options { display: grid; gap: .625rem; }
+.dialog-object { text-align: left; display: flex; justify-content: space-between; gap: 1rem; align-items: center; padding: .875rem 1rem; border: 1px solid var(--border); border-radius: .375rem; background: white; }
+.dialog-object:hover { border-color: var(--accent); background: #f8f9ff; }
+.dialog-object small { color: #909caf; font-family: monospace; }
+#toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); background: #27334b; color: #fff; border-radius: .5rem; padding: .75rem 1.125rem; font-size: .8125rem; display: none; z-index: 10; max-width: 90vw; }
+#toast.visible { display: block; }
+
+/* 容器不足时预览移到下方，深层条件在自己的区域内滚动。 */
+@container workspace (max-width: 82rem) {
+  .workspace { grid-template-columns: 12.5rem minmax(0, 1fr) 19rem; }
+  .editor-panel { padding-left: 1.25rem; padding-right: 1.25rem; }
+  .sql-panel { padding-left: 1rem; padding-right: 1rem; }
+}
+@container workspace (max-width: 68rem) {
+  .workspace { grid-template-columns: 12rem minmax(0, 1fr); }
+  .sql-panel { grid-column: 2; border-top: 1px solid var(--border); }
+  .objects-panel { grid-row: span 2; }
+}
+@media (max-width: 43rem) {
+  .app-header { padding: 0 1rem; gap: .5rem; flex-wrap: wrap; height: auto; min-height: 4.5rem; padding-top: .75rem; padding-bottom: .75rem; }
+  .header-label, .header-divider, .demo-label { display: none; }
+  #reset { margin-left: auto; }
+}
+@container workspace (max-width: 43rem) {
+  .workspace { display: flex; flex-direction: column; }
+  .objects-panel { border-right: 0; border-bottom: 1px solid var(--border); padding: 1rem; }
+  #object-list { display: flex; gap: .375rem; flex-wrap: wrap; }
+  .object-item { width: auto; flex: 1 1 8rem; }
+  .sidebar-bottom { display: none; }
+  .add-object { margin: 0; }
+  .editor-panel { padding: 1.25rem 1rem; }
+  .object-form { grid-template-columns: minmax(0, 1fr) 4rem; }
+  .object-form label:last-child { grid-column: 1 / -1; }
+  .tabs { gap: 1.25rem; }
+  .sql-panel { border-left: 0; }
+  .group-settings { grid-template-columns: 1fr; }
+}
