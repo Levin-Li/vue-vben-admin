@@ -140,7 +140,7 @@ export const menuPageCrudConfig: CrudPageConfig = {
       table: true,
       width: 180,
     },
-    { key: 'containsName', label: '菜单名称', form: false, search: true },
+    { key: 'containsName', label: '内部标识', form: false, search: true },
     { key: 'name', label: '内部标识', required: true, table: true, width: 150 },
     { key: 'containsPath', label: '路径', form: false, search: true },
     { key: 'path', label: '路径', required: true, table: true, width: 220 },
@@ -196,7 +196,7 @@ export const menuPageCrudConfig: CrudPageConfig = {
       type: 'select',
       width: 130,
     },
-    { key: 'label', label: '菜单名称', table: true, width: 160 },
+    { key: 'label', label: '菜单标签', table: true, width: 160 },
     { key: 'target', label: '目标', table: true, width: 120 },
     { key: 'icon', label: '图标', table: true, type: 'image', width: 90 },
     {

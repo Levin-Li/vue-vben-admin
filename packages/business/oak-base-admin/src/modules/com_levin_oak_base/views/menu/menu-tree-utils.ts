@@ -167,11 +167,15 @@ export function copyMenuFormRecord(row: MenuRecord): MenuRecord {
     optimisticLock: _lock,
     ...record
   } = toMenuFormRecord(row);
+  const suffix = `C${Date.now()}`;
   return {
     ...record,
+    displaySettings: record.displaySettings == null
+      ? record.displaySettings
+      : JSON.parse(JSON.stringify(record.displaySettings)),
     params: parseMenuFixedQuery(record.params),
-    name: `${row.name || '菜单'}（副本）`,
-    path: `/menu-entry/${crypto.randomUUID()}`,
+    name: `${row.name || '菜单'}${suffix}`,
+    path: row.path ? `${row.path}${suffix}` : `/menu-entry/${crypto.randomUUID()}`,
     requireAuthorizations: record.requireAuthorizations
       ? [...record.requireAuthorizations]
       : [],

@@ -6,7 +6,7 @@ describe('menu table columns', () => {
   it('places localized view and source path columns at the end of data columns', () => {
     const columns = useColumns() || [];
     const fields = columns.map((column) => column.field);
-
+    expect(columns.find((column) => column.field === 'name')?.title).toBe('菜单标签');
     expect(columns).toEqual(
       expect.arrayContaining([
         expect.objectContaining({

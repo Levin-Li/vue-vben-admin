@@ -13,6 +13,7 @@ export interface MenuRecord {
   alwaysShow?: boolean;
   children?: MenuRecord[];
   createTime?: string;
+  displaySettings?: Record<string, unknown> | null;
   domain?: string;
   editable?: boolean;
   enable?: boolean;

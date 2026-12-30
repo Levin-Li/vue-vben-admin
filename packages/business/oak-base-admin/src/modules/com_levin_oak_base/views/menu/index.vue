@@ -907,8 +907,8 @@ function renderIcon(row: MenuRecord) {
               v-model:value="menuNameKeyword"
               allow-clear
               class="w-56 max-w-full"
-              aria-label="菜单名称或 ID"
-              placeholder="名称、标题、拼音或 ID"
+              aria-label="菜单标签、内部标识、页面标题或 ID"
+              placeholder="标签、内部标识、标题、拼音或 ID"
               @update:value="filterLoadedMenus"
             />
           </template>

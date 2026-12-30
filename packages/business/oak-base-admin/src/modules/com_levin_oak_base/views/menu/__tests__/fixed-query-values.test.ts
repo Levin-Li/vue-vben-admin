@@ -1,5 +1,5 @@
 import { buildCrudQueryItems } from '@levin/admin-framework/framework-commons/shared/crud-query-items';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   getFixedQueryAreaControl,
@@ -42,11 +42,34 @@ describe('菜单固定查询条件', () => {
     );
     expect(serializeFixedQueryItems(items, [], { count: 7 })).toEqual({});
   });
+  it('每次复制只取一次时间戳，使用来源的完整路径和内部标识', () => {
+    const now = vi.spyOn(Date, 'now')
+      .mockReturnValueOnce(1798595400123)
+      .mockReturnValueOnce(1798595400124);
+    try {
+      const source = { path: '/users', name: '_users' };
+      const first = copyMenuFormRecord(source);
+      expect(first.path).toBe('/usersC1798595400123');
+      expect(first.name).toBe('_usersC1798595400123');
+      const second = copyMenuFormRecord(first);
+      expect(second.path).toBe('/usersC1798595400123C1798595400124');
+      expect(second.name).toBe('_usersC1798595400123C1798595400124');
+      expect(source).toEqual({ path: '/users', name: '_users' });
+    } finally {
+      now.mockRestore();
+    }
+  });
+  it('缺少路径和标识时保留随机入口并提供内部标识', () => {
+    const copy = copyMenuFormRecord({});
+    expect(copy.path).toMatch(/^\/menu-entry\//);
+    expect(copy.name).toMatch(/^菜单C\d{13}$/);
+  });
   it('复制菜单保留条件与目标页面，不复制标识和子树', () => {
     const source = {
       id: 'old',
       path: '/old',
-      name: '成功调用',
+      name: 'success',
+      label: '成功调用',
       params: { success: true },
       paramsEditor: '{"type":"object"}',
       viewPath: '/page.vue',
@@ -61,9 +84,10 @@ describe('菜单固定查询条件', () => {
       paramsEditor: source.paramsEditor,
       viewPath: source.viewPath,
       parentId: 'parent',
-      name: '成功调用（副本）',
+      label: '成功调用',
     });
-    expect(copy.path).toMatch(/^\/menu-entry\//);
+    expect(copy.path).toMatch(/^\/oldC\d{13}$/);
+    expect(copy.name).toBe('success' + copy.path!.slice('/old'.length));
     expect(copy.id).toBeUndefined();
     expect(copy.children).toBeUndefined();
     expect(copy.optimisticLock).toBeUndefined();

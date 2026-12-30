@@ -57,7 +57,7 @@ export function useColumns(
       fixed: pinColumns ? 'left' : undefined,
       minWidth: tablePx(260),
       slots: { default: 'title' },
-      title: '菜单名称',
+      title: '菜单标签',
       treeNode: true,
     },
     {

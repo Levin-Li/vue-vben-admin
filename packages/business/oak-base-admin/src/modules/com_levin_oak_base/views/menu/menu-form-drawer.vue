@@ -219,6 +219,9 @@ function buildPayload() {
   };
 
   if (!isEdit.value) {
+    if (props.record?.displaySettings != null) {
+      payload.displaySettings = props.record.displaySettings;
+    }
     payload.requireAuthorizations = [
       ...(formState.requireAuthorizations || []),
     ];
@@ -280,7 +283,7 @@ async function submit() {
     return;
   }
   if (!String(formState.label || '').trim()) {
-    message.warning('请输入菜单名称');
+    message.warning('请输入菜单标签');
     return;
   }
   if (!formState.pageType) {
@@ -355,8 +358,8 @@ function filterTreeNode(input: string, node: Record<string, any>) {
             :tree-data="parentTreeData"
           />
         </Form.Item>
-        <Form.Item label="菜单名称" required>
-          <Input v-model:value="formState.label" placeholder="请输入菜单名称" />
+        <Form.Item label="菜单标签" required>
+          <Input v-model:value="formState.label" placeholder="请输入菜单标签" />
         </Form.Item>
         <Form.Item label="内部标识">
           <Input v-model:value="formState.name" placeholder="系统内部标识" />
