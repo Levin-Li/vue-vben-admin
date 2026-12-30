@@ -420,7 +420,7 @@ function matchesUser(record: UserOrgSelectorRecord) {
   );
 }
 const matchHint = computed(() =>
-  props.showMatchHint ? conditionsHint.value : undefined,
+  props.showMatchHint && !emptyText.value ? conditionsHint.value : undefined,
 );
 const normalizedRootOrgIds = computed(() => props.rootOrgIdList);
 const allowSelectUserByMode = computed(() =>
@@ -443,21 +443,25 @@ const emptyText = computed(() => {
   if (loading.value || searching.value) return '正在加载…';
   if (loadFailed.value || searchFailed.value) return '加载失败，请重试';
   if (searchValue.value.trim()) return '无搜索结果';
-  return noMatches.value ? '没有匹配的数据' : undefined;
+  return noMatches.value ? '无匹配的数据' : undefined;
 });
 const emptyHint = computed(() =>
-  emptyText.value === '没有匹配的数据' ? conditionsHint.value : undefined,
+  emptyText.value === '无匹配的数据'
+    ? conditionsHint.value.replaceAll('\n', '；')
+    : undefined,
 );
+// 空状态直接展示原因，避免原生悬停提示隐藏筛选条件。
 function renderEmpty() {
-  return h(
-    'span',
-    {
-      role: 'status',
-      title: emptyHint.value,
-      class: 'user-org-selector__empty',
-    },
-    emptyText.value,
-  );
+  return h('span', { role: 'status', class: 'user-org-selector__empty' }, [
+    h('span', { class: 'user-org-selector__empty-text' }, emptyText.value),
+    emptyHint.value
+      ? h(
+          'span',
+          { class: 'user-org-selector__empty-conditions' },
+          `匹配条件：${emptyHint.value}`,
+        )
+      : undefined,
+  ]);
 }
 // 类型取自枚举，类别取自字典（用户侧相反）。只加载当前需要展示的选项。
 watch(
@@ -589,13 +593,13 @@ const renderDropdown: NonNullable<TreeSelectProps['dropdownRender']> = ({
   menuNode,
 } = {}) => {
   return h('div', [
-    hasOrgFilters.value &&
+    showCompression.value &&
       h('div', { class: 'user-org-selector__tools' }, [
         h(
           'button',
           {
             type: 'button',
-            'aria-label': '压缩路径',
+            'aria-label': '压缩层级',
             'aria-pressed': compressed.value,
             class: 'user-org-selector__compress',
             onMousedown: (e: MouseEvent) => {
@@ -607,7 +611,7 @@ const renderDropdown: NonNullable<TreeSelectProps['dropdownRender']> = ({
               toggleCompression();
             },
           },
-          [h('span', { 'aria-hidden': true }), '压缩路径'],
+          [h('span', { 'aria-hidden': true }), '压缩层级'],
         ),
       ]),
     // “全部”和已选回显可能让树组件跳过空状态。
@@ -652,6 +656,20 @@ const inlineTreeData = computed(() => {
 
   return filterNodes(displayTreeData.value);
 });
+
+// 只有当前候选可见且加载成功时才提供压缩层级，空状态不保留工具栏。
+const showCompression = computed(
+  () =>
+    hasOrgFilters.value &&
+    hasLoadedOrgTree.value &&
+    !loading.value &&
+    !searching.value &&
+    !loadFailed.value &&
+    !searchFailed.value &&
+    !noMatches.value &&
+    orgTreeData.value.length > 0 &&
+    inlineTreeData.value.length > 0,
+);
 
 onMounted(() => {
   // 内嵌树随手机抽屉挂载，打开后才读取授权候选，不再依赖第二层下拉事件。
@@ -1541,26 +1559,23 @@ function handleInlineExpand(keys: Array<number | string>) {
       @input="handleSearch(($event.target as HTMLInputElement).value)"
     />
     <button
-      v-if="hasOrgFilters"
+      v-if="showCompression"
       type="button"
-      aria-label="压缩路径"
+      aria-label="压缩层级"
       :aria-pressed="compressed"
       class="user-org-selector__compress"
       @click="toggleCompression"
     >
-      <span aria-hidden="true"></span>压缩路径
+      <span aria-hidden="true"></span>压缩层级
     </button>
     <div
       class="user-org-selector__inline-tree"
       data-testid="user-org-selector-inline-tree"
     >
-      <span
+      <component
+        :is="renderEmpty"
         v-if="emptyText && (!inlineTreeData.length || noMatches)"
-        role="status"
-        class="user-org-selector__empty"
-        :title="emptyHint"
-        >{{ emptyText }}</span
-      >
+      />
       <Tree
         :checkable="effectiveMultiple && !actionOnly"
         :check-strictly="independentOrgChecks"
@@ -1730,6 +1745,18 @@ function handleInlineExpand(keys: Array<number | string>) {
   padding: 0.75rem;
   text-align: center;
   color: hsl(var(--muted-foreground));
+}
+
+/* 空状态分成结果与原因两行，长条件在窄面板内自然换行。 */
+.user-org-selector__empty-text,
+.user-org-selector__empty-conditions {
+  display: block;
+}
+.user-org-selector__empty-conditions {
+  margin-top: 0.375rem;
+  font-size: 0.8125rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .user-org-selector__inline {

@@ -1024,7 +1024,7 @@ it('默认分段压缩，切换时保留展开、搜索和选中，重开沿用�
   expect(path()[2].pathTitle).toBe('层3 → 层4 → 层5 → 层6');
   tree.vm.$emit('search', '层11');
   await flushPromises();
-  const toggle = () => wrapper.get('[aria-label="压缩路径"]');
+  const toggle = () => wrapper.get('[aria-label="压缩层级"]');
   await toggle().trigger('click');
   expect(path()).toHaveLength(11);
   expect(tree.props('treeExpandedKeys')).toContain('org:5');
@@ -1096,13 +1096,15 @@ it.each([true, false])(
     await openSelector(wrapper);
     const tree = wrapper.findComponent(treeSelectStub);
     expect(tree.props('treeData')).toEqual([]);
-    expect(tree.props('notFoundContent').children).toBe('没有匹配的数据');
-    expect(tree.props('notFoundContent').props.title).toBe(
-      '组织类型 = 渠道伙伴\n组织类别 = 分销商',
+    expect(tree.props('notFoundContent').children[0].children).toBe('无匹配的数据');
+    expect(tree.props('notFoundContent').props.title).toBeUndefined();
+    expect(wrapper.find('.user-org-selector__tools').exists()).toBe(false);
+    expect(tree.props('notFoundContent').children[1].children).toBe(
+      '匹配条件：组织类型 = 渠道伙伴；组织类别 = 分销商',
     );
     tree.vm.$emit('search', '不存在');
     await flushPromises();
-    expect(tree.props('notFoundContent').children).toBe('无搜索结果');
+    expect(tree.props('notFoundContent').children[0].children).toBe('无搜索结果');
   },
 );
 
@@ -1119,8 +1121,8 @@ it('仅选人员时剪掉已加载且无匹配用户的组织，空提示逐行�
   for (const key of ['org:a', 'org:b']) await tree.props('loadData')({ key });
   await flushPromises();
   expect(tree.props('treeData')).toEqual([]);
-  expect(tree.props('notFoundContent').props.title).toBe(
-    '用户类型 = 投流 或 内容运营\n账号类别 = 正式员工',
+  expect(tree.props('notFoundContent').children[1].children).toBe(
+    '匹配条件：用户类型 = 投流 或 内容运营；账号类别 = 正式员工',
   );
 });
 
@@ -1136,4 +1138,79 @@ it('父组件重新创建同值条件数组不会重复请求', async () => {
   await wrapper.setProps(conditions());
   await flushPromises();
   expect(orgLoadApi).toHaveBeenCalledTimes(1);
+});
+
+// 两种呈现共用空状态，已选回显和“全部”不能使压缩工具栏重新出现。
+it.each([false, true])('空候选直接显示原因且没有条件悬停，内嵌模式 %s', async (inline) => {
+  const wrapper = mountSelector({
+    inline,
+    showMatchHint: true,
+    allLabel: '全部',
+    modelValue: 'old',
+    orgTypes: ['ChannelPartner'],
+    orgCategories: ['Distributor'],
+    selectableTypes: ['org'],
+    orgLoadApi: async () => [],
+  });
+  if (inline) await flushPromises();
+  else await openSelector(wrapper);
+  const empty = wrapper.get('[role="status"]');
+  expect(empty.get('.user-org-selector__empty-text').text()).toBe('无匹配的数据');
+  expect(empty.get('.user-org-selector__empty-conditions').text()).toBe(
+    '匹配条件：组织类型 = 渠道伙伴；组织类别 = 分销商',
+  );
+  expect(empty.attributes('title')).toBeUndefined();
+  expect(wrapper.find('[title*="组织类型"]').exists()).toBe(false);
+  expect(wrapper.find('[aria-label="压缩层级"]').exists()).toBe(false);
+  expect(wrapper.find('.user-org-selector__tools').exists()).toBe(false);
+});
+
+// 搜索没有结果时隐藏开关，清空搜索后恢复，原压缩设置不丢失。
+it.each([false, true])('当前搜索无结果隐藏压缩层级，内嵌模式 %s', async (inline) => {
+  const wrapper = mountSelector({
+    inline,
+    orgTypes: ['ChannelPartner'],
+    selectableTypes: ['org'],
+    orgLoadApi: async () => [{ id: 'hit', name: '渠道甲', type: 'ChannelPartner' }],
+  });
+  if (inline) await flushPromises();
+  else await openSelector(wrapper);
+  const search = async (value: string) => {
+    if (inline) await wrapper.get('input[type="search"]').setValue(value);
+    else wrapper.findComponent(treeSelectStub).vm.$emit('search', value);
+    await flushPromises();
+  };
+  expect(wrapper.get('[aria-label="压缩层级"]').text()).toBe('压缩层级');
+  await search('不存在');
+  expect(wrapper.find('[aria-label="压缩层级"]').exists()).toBe(false);
+  expect(wrapper.find('.user-org-selector__tools').exists()).toBe(false);
+  await search('');
+  expect(wrapper.get('[aria-label="压缩层级"]').attributes('aria-pressed')).toBe('true');
+});
+
+// 尚未完成或失败的请求不能被解释成“无匹配”，也不提供无用的压缩操作。
+it.each([false, true])('加载中和失败保持独立状态，内嵌模式 %s', async (inline) => {
+  let rejectLoad!: (error: Error) => void;
+  const wrapper = mountSelector({
+    inline,
+    orgTypes: ['ChannelPartner'],
+    selectableTypes: ['org'],
+    orgLoadApi: () => new Promise((_, reject) => { rejectLoad = reject; }),
+  });
+  if (inline) await flushPromises();
+  else await openSelector(wrapper);
+  const emptyNode = () => wrapper.findComponent(treeSelectStub).props('notFoundContent');
+  if (inline) expect(wrapper.get('[role="status"]').text()).toBe('正在加载…');
+  else expect(emptyNode().children[0].children).toBe('正在加载…');
+  expect(wrapper.find('[aria-label="压缩层级"]').exists()).toBe(false);
+  // 下拉事件的既有 Promise 错误交由 Vue 错误处理器接收，断言其失败状态。
+  const onError = vi.fn();
+  wrapper.vm.$.appContext.config.errorHandler = onError;
+  rejectLoad(new Error('候选加载失败'));
+  await flushPromises();
+  if (inline) expect(wrapper.get('[role="status"]').text()).toBe('加载失败，请重试');
+  else expect(emptyNode().children[0].children).toBe('加载失败，请重试');
+  expect(wrapper.find('[aria-label="压缩层级"]').exists()).toBe(false);
+  expect(wrapper.find('.user-org-selector__empty-conditions').exists()).toBe(false);
+  expect(onError).toHaveBeenCalledTimes(inline ? 0 : 1);
 });
