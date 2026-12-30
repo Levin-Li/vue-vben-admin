@@ -9,6 +9,12 @@ describe('组织机构录入与列', () => {
     const fields = config.fields.map((field) => field.key);
     expect(fields).not.toContain('directMembers');
     const columns = config.fields.filter((field) => field.table);
+    expect(config.sortFieldPrefix).toBeUndefined();
+    for (const [key, label] of [['enable', '是否启用'], ['editable', '是否可编辑']]) {
+      const column = columns.find(field => field.key === key);
+      expect(column).toMatchObject({ label, search: true });
+      expect(column?.width).toBeGreaterThanOrEqual(130);
+    }
     const start = columns.findIndex((field) => field.key === 'name');
     expect(columns.slice(start, start + 4).map((field) => field.key)).toEqual([
       'name', 'type', 'category', 'parent.name',

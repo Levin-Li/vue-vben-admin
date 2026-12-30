@@ -44,8 +44,7 @@ export const orgPageCrudConfig: CrudPageConfig = {
     pageIndex: 1,
     pageSize: 10,
   },
-  // 加载父级组织会产生同实体 join，列表排序必须限定到当前组织别名。
-  sortFieldPrefix: '_org.',
+  // SimpleQueryOrgReq 已为主表排序字段添加别名，客户端只传属性名。
   complexGroups: [
     {
       key: 'bank-account',
@@ -204,8 +203,6 @@ export const orgPageCrudConfig: CrudPageConfig = {
       layoutGroupOrder: 10,
       layoutOrder: 80,
       loadOptions: orgTypeOptionsLoader,
-      // 父级组织 join 后 type 会重名，排序必须限定为当前组织别名。
-      sortField: '_org.type',
       table: true,
       type: 'select',
       width: 130,

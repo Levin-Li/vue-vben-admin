@@ -7,7 +7,7 @@ import './report-card-size.css';
 import { reportFontSize } from '../report-center/report-font';
 import type { UserOrgSelectorLoadOrgTree } from '@levin/admin-framework';
 import type { ReportComponentState, ReportRuntimePage, ReportFieldSelection, ReportSort } from './report-runtime';
-import { computed, h, ref } from 'vue';
+import { computed, h, ref, watch } from 'vue';
 import { Card, CardContent, CardHeader, CardTitle } from '@vben-core/ui/shadcn';
 import { effectiveSpacing, reportSpacing } from '../report-center/report-spacing';
 import { UserOrgSelector } from '@levin/admin-framework';
@@ -63,6 +63,9 @@ const indexes=computed(()=>actions.value.map(a=>result.value?.outputFieldIds?.in
 function pick(row:unknown[]) {
   if(actions.value.length && result.value && !props.componentState?.loading)emit('interact',props.component.id,row);
 }
+watch(() => props.componentState?.sortFailed, failed => {
+  if (failed) message.error('排序失败，已保留原结果，请重试。');
+});
 function sortTable(_page: unknown, _filters: unknown, sorter: any) {
   const item = Array.isArray(sorter) ? sorter.find((value) => value.order) : sorter;
   const match = /^c(\d+)$/.exec(String(item?.columnKey ?? ''));

@@ -714,3 +714,104 @@ test('用户选项标签从原始配置自动识别', async ({ page, baseURL }) 
   }
   expect(errors).toHaveLength(0);
 });
+
+test('组织列表排序失败保留结果并允许立即重试', async ({ page, baseURL }) => {
+  test.skip(!baseURL?.startsWith('http://127.0.0.1:') || !process.env.INTERFACE_SCALE_ORIGIN,
+    '本地验收库需要两张组织页面的查询权限');
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await loginViaCurrentPasswordChallenge(page, { timeout: 60_000 });
+  for (const path of ['OrgSimple', 'Org']) {
+    await page.goto('/clob/V1/' + path, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: '稍后处理' }).click({ timeout: 2500 }).catch(() => {});
+    const frame = page.locator('main .crud-list-frame:visible').first();
+    const label = frame.locator('th .vben-crud-table-header-title', { hasText: '组织类型' });
+    await expect(label).toBeVisible();
+    await expect(frame).toHaveAttribute('aria-busy', 'false');
+    await label.hover();
+    await expect(label).not.toHaveAttribute('title', '组织类型');
+    await expect(page.getByRole('tooltip', { name: '组织类型' })).toHaveCount(0);
+    const icon = label.locator('..').locator('.crud-sort-idle');
+    await icon.hover();
+    const tip = page.locator('.ant-tooltip:visible').filter({ hasText: '点击降序' });
+    await expect(tip).toBeVisible();
+    const center = (el: Element) => el.getBoundingClientRect().left + el.getBoundingClientRect().width / 2;
+    await expect.poll(async () => Math.abs(await tip.locator('.ant-tooltip-arrow').evaluate(center)
+      - await icon.evaluate(center))).toBeLessThan(4);
+    if (path === 'OrgSimple') {
+      for (const text of ['是否可编辑', '是否启用']) {
+        const title = frame.locator('th .vben-crud-table-header-title', { hasText: text });
+        await expect(title).toBeVisible();
+        expect(await title.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      }
+    }
+    const rows = frame.locator('tr.ant-table-row');
+    await expect(rows.first()).toBeVisible();
+    const sort = async (dir: string, fail = false) => {
+      const response = page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/Org/list')
+        && new URL(r.url()).searchParams.has('orderBy'), { timeout: 12000 });
+      await label.click();
+      const result = await response;
+      const params = new URL(result.url()).searchParams;
+      expect(params.get('orderBy')).toBe('type');
+      expect(params.get('orderDir')).toBe(dir);
+      expect(result.status()).toBe(fail ? 500 : 200);
+      if (!fail) expect((await result.json()).successful).not.toBe(false);
+      await expect(frame).toHaveAttribute('aria-busy', 'false');
+      await expect(frame).not.toHaveAttribute('inert');
+    };
+    await sort('Desc');
+    const arrow = label.locator('..').locator('.crud-sort-arrow');
+    await expect(arrow).toHaveText('↓');
+    // 层级名称和字典可能异步回填，按行主键和顺序核对上一份结果。
+    const order = () => rows.evaluateAll(items => items.map(row => row.getAttribute('data-row-key')));
+    const before = await order();
+    expect(before.every(Boolean)).toBe(true);
+    await page.route(/\/Org\/list\?/, route => route.fulfill({ status: 500, json: { msg: '模拟排序失败' } }), { times: 1 });
+    await sort('Asc', true);
+    await expect(arrow).toHaveText('↓');
+    expect(await order()).toEqual(before);
+    await sort('Asc');
+    await expect(arrow).toHaveText('↑');
+    // 其余已授权字段也应使用查询模型接受的属性名。
+    for (const heading of await frame.locator('th.ant-table-column-has-sorters').all()) {
+      if ((await heading.innerText()).includes('组织类型')) continue;
+      const done = page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/Org/list')
+        && new URL(r.url()).searchParams.has('orderBy'), { timeout: 12000 });
+      await heading.click();
+      const response = await done;
+      expect(new URL(response.url()).searchParams.get('orderBy')).not.toContain('_org.');
+      expect(response.ok()).toBe(true);
+      expect((await response.json()).successful).not.toBe(false);
+      await expect(heading).toHaveAttribute('aria-sort', 'descending');
+    }
+  }
+  expect(errors).toEqual([]);
+});
+
+test('四类列表排序失败后保留原顺序并恢复操作', async ({ page }) => {
+  const origin = process.env.SORT_FIXTURE_ORIGIN;
+  test.skip(!origin?.startsWith('http://127.0.0.1:'), '需要本地 common-search 排序夹具');
+  await page.goto(origin + '/common-search?fixture=list-sort');
+  for (const name of ['普通列表', '自定义查询', '动态模型', '统计指标']) {
+    await test.step(name, async () => {
+      await page.getByRole('button', { name, exact: true }).click();
+      const first = page.locator('tr.ant-table-row:visible').first();
+      await expect(first).toContainText('样例1');
+      const header = page.locator('th:visible').filter({ hasText: '金额' }).first();
+      const sort = async (status: number) => {
+        const done = page.waitForResponse(r => r.url().endsWith('/__fixture__/sorting'), { timeout: 10000 });
+        await header.click();
+        expect((await done).status()).toBe(status);
+        await expect(page.locator('.crud-list-frame[inert]')).toHaveCount(0);
+      };
+      await sort(200);
+      await expect(first).toContainText('样例2');
+      await page.route('**/__fixture__/sorting', route => route.fulfill({ status: 500 }), { times: 1 });
+      await sort(500);
+      await expect(first).toContainText('样例2');
+      await sort(200);
+      await expect(first).toContainText('样例3');
+    });
+  }
+});

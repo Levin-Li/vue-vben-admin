@@ -561,7 +561,7 @@ watch(dialogOpen, (open) => {
         />
       </Button>
     </div>
-    <details v-if="roleModalOpen && roleFormState.roleList.length" class="mt-3 text-sm"
+    <details v-if="roleReadOnly && roleModalOpen && roleFormState.roleList.length" class="mt-3 text-sm"
       @toggle="sourcesOpen = ($event.target as HTMLDetailsElement).open">
       <summary class="cursor-pointer">查看已选角色的权限来源</summary>
       <p class="text-muted-foreground">仅列出当前可见的角色声明，实际使用还受数据范围和机密等级限制。</p>

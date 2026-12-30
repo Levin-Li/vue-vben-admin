@@ -1365,7 +1365,7 @@ describe('标准 crud 的属性组策略', () => {
       global: {
         config: { errorHandler: () => {} },
         renderStubDefaultSlot: true,
-        stubs: { ATable: Table },
+        stubs: { ATable: Table, ListBeautifyCell: false, ATag: false },
       },
       props: {
         config: config({
@@ -2777,6 +2777,59 @@ describe('标准 CRUD 游标与默认分页兼容', () => {
     await flushPromises();
     return wrapper;
   }
+  it('排序失败保留第二页、方向和数据，继续排序成功后才回首页', async () => {
+    const list = vi.fn().mockResolvedValue({ items: [{ id: 'old' }], totals: 300 });
+    const wrapper = await mountList({ apiService: { list }, sortFields: { name: {} } });
+    const vm = setupState(wrapper);
+    vm.pagination.current = 2;
+    Object.assign(vm.tableSorterState, { field: 'name', order: 'ascend' });
+    await vm.loadList();
+    const sort = () => vm.handleTableChange({}, {}, { columnKey: 'name', order: 'descend' }, { action: 'sort' });
+    list.mockRejectedValueOnce(new Error('查询失败'));
+    sort();
+    await flushPromises();
+    expect(list.mock.lastCall?.[0]).toMatchObject({ orderBy: 'name', orderDir: 'Desc', pageIndex: 1 });
+    expect(vm.pagination.current).toBe(2);
+    expect(vm.tableSorterState.order).toBe('ascend');
+    expect(vm.dataSource).toEqual([{ id: 'old' }]);
+    expect(vm.listLocked).toBe(false);
+    expect(wrapper.find('.crud-list-frame').element.hasAttribute('inert')).toBe(false);
+    sort();
+    await flushPromises();
+    expect(vm.pagination.current).toBe(1);
+    expect(vm.tableSorterState.order).toBe('descend');
+    wrapper.unmount();
+  });
+
+  it('游标排序失败保留续页，过期响应不能覆盖新排序', async () => {
+    const list = vi.fn().mockResolvedValue({ items: [{ id: 'old' }], hasMore: true, nextCursor: 'next' });
+    const wrapper = await mountList({ paginationMode: 'cursor', apiService: { list }, sortFields: { name: {} } });
+    const vm = setupState(wrapper);
+    vm.changeCursorPage('next');
+    await flushPromises();
+    const sort = (order: string) => vm.handleTableChange({}, {}, { columnKey: 'name', order }, { action: 'sort' });
+    list.mockRejectedValueOnce(new Error('查询失败'));
+    sort('ascend');
+    await flushPromises();
+    expect(vm.activeCursorState.index).toBe(1);
+    expect(vm.listLocked).toBe(false);
+    await vm.loadList();
+    expect(list.mock.lastCall?.[0].cursor).toBe('next');
+    let late!: (result: unknown) => void;
+    list.mockImplementationOnce(() => new Promise(resolve => { late = resolve; }));
+    sort('ascend');
+    await flushPromises();
+    list.mockResolvedValueOnce({ items: [{ id: 'new' }] });
+    sort('descend');
+    await flushPromises();
+    late({ items: [{ id: 'late' }] });
+    await flushPromises();
+    expect(vm.activeCursorState.index).toBe(0);
+    expect(vm.tableSorterState.order).toBe('descend');
+    expect(vm.dataSource).toEqual([{ id: 'new' }]);
+    wrapper.unmount();
+  });
+
   it('单列表配置重算时保留第五页和查询状态', async () => {
     let resolvePage!: (result: {
       items: { id: string }[];

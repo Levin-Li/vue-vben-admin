@@ -20,7 +20,7 @@ export function createStructureCrudConfig({
   const fields = orgPageCrudConfig.fields.map<CrudFieldConfig>((field) => ({
     ...field,
 
-    search: ['tenantId', 'containsName', 'parentId', 'enable'].includes(
+    search: ['tenantId', 'containsName', 'parentId', 'enable', 'editable'].includes(
       field.key,
     ),
     table: false,
@@ -69,7 +69,8 @@ export function createStructureCrudConfig({
     sortable: false,
     tableValue: (row) => row.responsibleUser?.name || '—',
   });
-  column('enable', { label: '状态', sortable: true });
+  column('enable', { width: 130, sortable: true });
+  column('editable', { width: 150 });
   return {
     ...orgPageCrudConfig,
     autoQuickFill: false,

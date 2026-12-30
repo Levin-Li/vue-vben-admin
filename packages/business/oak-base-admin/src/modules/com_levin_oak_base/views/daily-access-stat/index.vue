@@ -74,8 +74,10 @@ function sortableColumns<T extends { key: string }>(items: T[], section: string)
 function changeSort(section: string, sorter: any) {
   const item = Array.isArray(sorter) ? sorter.find((value) => value.order) : sorter;
   if (!item?.columnKey || !item.order) return;
-  sorting.value[section] = { orderBy: item.columnKey, orderDir: item.order === 'ascend' ? 'Asc' : 'Desc' };
-  void load();
+  void load(false, {
+    ...sorting.value,
+    [section]: { orderBy: item.columnKey, orderDir: item.order === 'ascend' ? 'Asc' : 'Desc' },
+  });
 }
 const columns = computed(() => [
   { title: '排名', key: 'rank', width: 80 },
@@ -148,14 +150,16 @@ let loadVersion = 0;
 const LIVE_REFRESH_MILLIS = 5000;
 let refreshTimer: ReturnType<typeof setInterval> | undefined;
 
-async function load(periodic = false) {
+async function load(periodic = false, attempt?: typeof sorting.value) {
   if (periodic === true && loading.value) return;
   const current = ++loadVersion;
-  if (periodic !== true) {
+  const requested = attempt ?? sorting.value;
+  if ((!periodic && !attempt) || !allowed()) {
     rows.value = { Ip: [], User: [] };
     overview.value = undefined;
   }
   error.value = '';
+  loading.value = false;
   if (!allowed()) {
     error.value = '没有性能监控查询权限';
     return;
@@ -169,26 +173,34 @@ async function load(periodic = false) {
         statDate: statDate.value,
         accessSide: accessSide.value,
         dimensionType: 'Ip',
-        ...sorting.value.Ip as any,
+        ...requested.Ip as any,
       }),
       dailyAccessStatService.top20({
         statDate: statDate.value,
         accessSide: accessSide.value,
         dimensionType: 'User',
-        ...sorting.value.User as any,
+        ...requested.User as any,
       }),
       dailyAccessStatService.overview({
-        ...sorting.value.slowUrls as any,
+        ...requested.slowUrls as any,
         statDate: statDate.value,
         accessSide: accessSide.value,
       }),
     ]);
     if (current === loadVersion) {
+      if (attempt) sorting.value = attempt;
       rows.value = { Ip: ipRows, User: userRows };
       overview.value = currentOverview;
     }
-  } catch {
-    if (current === loadVersion) error.value = '访问统计查询失败，请稍后重试';
+  } catch (failure) {
+    if (current !== loadVersion) return;
+    const err = failure as { response?: { status?: number }; status?: number };
+    const status = err?.response?.status ?? err?.status;
+    if (status === 401 || status === 403 || !allowed()) {
+      rows.value = { Ip: [], User: [] };
+      overview.value = undefined;
+    }
+    error.value = attempt ? '排序失败，请重试' : '访问统计查询失败，请稍后重试';
   } finally {
     if (current === loadVersion) loading.value = false;
   }

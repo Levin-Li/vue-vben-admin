@@ -108,6 +108,7 @@ export interface ReportFieldSelection { dimensions: string[]; metrics: string[];
 export interface ReportSort { sortBy: string; sortDirection: 'ASC' | 'DESC' }
 
 export interface ReportComponentState {
+  sortFailed?: boolean;
   cancelled?:boolean;
   error: boolean;
   hint?:string;
@@ -219,7 +220,8 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     return refresh(params);
   }
 
-  async function load(component: ReportRuntimePage['components'][number], parameters: Readonly<Record<string, string>>, current: number, ticket: number) {
+  type SortAttempt = { sort?: ReportSort };
+  async function load(component: ReportRuntimePage['components'][number], parameters: Readonly<Record<string, string>>, current: number, ticket: number, attempt?: SortAttempt) {
     // 缺少图表必要输出权限时不发起查询，其他组件仍正常运行。
     const target = state.components[component.id];
     if (!target || component.type === 'DECORATION' || component.outputRestricted) return;
@@ -241,10 +243,13 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     const valid = () => !disposed && current === generation && revisions.get(component.id) === ticket;
     try {
       const selection = state.selections[component.id];
-      const requested = requestSelection(component.id);
+      const requested = requestSelection(component.id, attempt);
       const result = await schedule<ReportRuntimeResult>(plan.inputs.some(c=>c.serialQuery), valid, async () => {
         if(!reader)return requested ? query(component.id, snapshot, requested) : query(component.id, snapshot);
-        const input=paging.get(component.id)??{pageIndex:1,pageSize:component.type==='TABLE'?50:100};
+        const previous=paging.get(component.id);
+        const input = previous
+          ? { ...previous, pageIndex: attempt ? 1 : previous.pageIndex }
+          : { pageIndex: 1, pageSize: component.type === 'TABLE' ? 50 : 100 };
         const requestId=readId(),controller=new AbortController();
         pending.set(component.id,{requestId,controller});
         try {
@@ -261,14 +266,28 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
         || JSON.stringify(result.outputFieldIds) !== JSON.stringify(expectedFields)
         || result.rows.some((row) => !Array.isArray(row) || row.length !== result.outputFieldIds!.length));
       if ((page.snapshotId && result.snapshotId !== page.snapshotId) || fieldsChanged) {
+        target.result = null;
         target.versionMismatch = true;
         delete state.sorting[component.id];
       }
-      else target.result = result;
+      else {
+        if (attempt) {
+          if (attempt.sort) state.sorting[component.id] = attempt.sort;
+          else delete state.sorting[component.id];
+          const previous = paging.get(component.id);
+          if (previous) paging.set(component.id, { ...previous, pageIndex: 1 });
+        }
+        target.result = result;
+      }
     } catch (error) {
       if(valid()){
         const status = (error as any)?.response?.status ?? (error as any)?.status;
-        if (status === 400 || status === 403) delete state.sorting[component.id];
+        if (attempt && target.result && status !== 401 && status !== 403) {
+          target.sortFailed = true;
+          return;
+        }
+        target.result = null;
+        if (status === 400 || status === 401 || status === 403) delete state.sorting[component.id];
         target.error=true;
         const hint=reportHint(error);
         if(hint)target.hint=hint;
@@ -276,12 +295,15 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     }
     finally { if (valid()) target.loading = false; }
   }
-  function replace(component: ReportRuntimePage['components'][number], parameters: Readonly<Record<string, string>>,keepPage=false) {
+  function replace(component: ReportRuntimePage['components'][number], parameters: Readonly<Record<string, string>>,keepPage=false, attempt?: SortAttempt) {
     abort(component.id);
     if(!keepPage)paging.delete(component.id);
     const ticket = (revisions.get(component.id) || 0) + 1;
-    revisions.set(component.id, ticket); state.components[component.id] = empty(); wake();
-    return load(component, parameters, generation, ticket);
+    revisions.set(component.id, ticket);
+    const result = attempt ? state.components[component.id]?.result : null;
+    state.components[component.id] = { ...empty(), result: result ?? null };
+    wake();
+    return load(component, parameters, generation, ticket, attempt);
   }
   function popLinks() {
     const ids = new Set<string>();
@@ -413,8 +435,8 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     await reloadTargets(affected);
   }
   // 排序状态按组件保存，传输时合并到既有选择协议，导出复用同一快照。
-  function requestSelection(id: string): ReportFieldSelection | undefined {
-    const selected = state.selections[id], sorting = state.sorting[id];
+  function requestSelection(id: string, attempt?: SortAttempt): ReportFieldSelection | undefined {
+    const selected = state.selections[id], sorting = attempt ? attempt.sort : state.sorting[id];
     return selected || sorting ? { dimensions: [...(selected?.dimensions ?? [])], metrics: [...(selected?.metrics ?? [])], ...sorting } : undefined;
   }
   async function changeSort(id: string, sorting?: ReportSort) {
@@ -422,10 +444,7 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     const ids = component?.chartSelection && state.selections[id]
       ? [...state.selections[id]!.dimensions, ...state.selections[id]!.metrics] : component?.outputFieldIds;
     if (disposed || !component || component.outputRestricted || (sorting && (!component.sortableFields?.includes(sorting.sortBy) || !ids?.includes(sorting.sortBy) || !['ASC', 'DESC'].includes(sorting.sortDirection)))) return;
-    if (sorting) state.sorting[id] = { ...sorting }; else delete state.sorting[id];
-    const previous = paging.get(id);
-    if (previous) paging.set(id, { ...previous, pageIndex: 1 });
-    if (!state.missingRequired) await replace(component, state.parameters, true);
+    if (!state.missingRequired) await replace(component, state.parameters, true, { sort: sorting });
   }
   async function changeSelection(id: string, value: ReportFieldSelection) {
     const component = page.components.find((item) => item.id === id); const config = component?.chartSelection;

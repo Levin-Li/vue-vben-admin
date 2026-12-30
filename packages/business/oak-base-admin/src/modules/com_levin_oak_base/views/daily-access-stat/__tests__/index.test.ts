@@ -27,6 +27,7 @@ vi.mock('@vben/common-ui', () => ({
   Page: { props: ['title'], template: '<div>{{ title }}<slot /></div>' },
 }));
 vi.mock('ant-design-vue', () => ({
+  message: { error: vi.fn() },
   Alert: {
     props: ['message', 'description'],
     template: '<div>{{ message }} {{ description }}</div>',
@@ -69,6 +70,29 @@ describe('性能监控页面', () => {
   });
 
   afterEach(() => vi.useRealTimers());
+
+  it('榜单排序失败不清空其他榜单，重试成功才更新箭头', async () => {
+    const row = { visitCount: 17 };
+    top20.mockResolvedValue([row]);
+    overview.mockResolvedValue({ slowUrls: [], hosts: [] });
+    const wrapper = mount(DailyAccessStatPage);
+    try {
+      await flushPromises();
+      const vm = wrapper.vm as any;
+      const sort = () => vm.changeSort('Ip', { columnKey: 'visitCount', order: 'descend' });
+      top20.mockRejectedValueOnce(new Error('查询失败'));
+      sort();
+      await flushPromises();
+      expect(vm.sorting).toEqual({});
+      expect(vm.loading).toBe(false);
+      expect(vm.rows).toEqual({ Ip: [row], User: [row] });
+      sort();
+      await flushPromises();
+      expect(vm.sorting).toEqual({ Ip: { orderBy: 'visitCount', orderDir: 'Desc' } });
+    } finally {
+      wrapper.unmount();
+    }
+  });
 
   it.each([false, true])('按平台身份 %s 控制排名中的租户列', async (platformUser) => {
     user.userInfo.platformUser = platformUser;

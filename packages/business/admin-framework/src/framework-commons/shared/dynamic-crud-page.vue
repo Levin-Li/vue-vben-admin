@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import CrudHeaderLabel from './crud-header-label.vue';
 import { useCrudRowBackground } from './crud-row-background';
 import { surfaceGradientValue, surfaceBackgroundImage } from '@vben-core/foundation/preferences';
 import type { TaskAuthorization } from '../app/ai-agent/authorization';
@@ -1330,6 +1331,7 @@ const activeListTableStateKey = computed(
 const cursorMode = computed(() => props.config.paginationMode === 'cursor');
 const cursorStates = reactive<Record<string, CrudCursorState>>({});
 const listError = ref('');
+const sortFailed = ref(false);
 let listRequestGeneration = 0;
 let listUnmounted = false;
 let listRefreshOnActivate = false;
@@ -1810,13 +1812,12 @@ function getPageDisplayHeader(
   key: string,
 ): CrudPageDisplayHeaderConfig | undefined {
   const configured = pageDisplayHeaderMap.value.get(key);
-  if (
-    key === 'editable' &&
-    effectiveFields.value.some((field) => field.key === key)
-  ) {
+  const editable = key === 'editable' && effectiveFields.value.find(field => field.key === key);
+  if (editable) {
     return resolveRuntimeDisplayHeader({
       ...configured,
       key,
+      width: configured?.width ?? resolveDefaultTableColumnWidth(editable) * designScale.value,
       visible: {
         mode: isSuperAdminUser(userStore.userInfo) ? 'always' : 'hidden',
       },
@@ -3245,31 +3246,24 @@ const tableColumns = computed<TableColumnsType>(() => {
         minWidth: Math.min(configuredMinimum, width),
         resizable: index < orderedVisibleTableFields.value.length - 1,
         sorter: sortable,
+        showSorterTooltip: false,
         sortField,
         sortOrder,
         // 重复首项让 Ant 按降序和升序循环，重置操作负责清除排序。
         sortDirections: sortable ? ['descend', 'ascend', 'descend'] as TableSortOrder[] : undefined,
         title: () =>
           h('span', { class: 'vben-crud-table-header-content' }, [
-            h(
-              Tooltip,
-              { title: field.label },
-              {
-                default: () =>
-                  h(
-                    'span',
-                    {
-                      'aria-label': field.label,
-                      class: 'vben-crud-table-header-title',
-                      title: field.label,
-                    },
-                    getPageDisplayHeader(field.key)?.title || field.label,
-                  ),
-              },
-            ),
-            sortable && (sortOrder
-              ? h('span', { class: 'crud-sort-arrow', 'aria-hidden': true }, sortOrder === 'ascend' ? '↑' : '↓')
-              : h(IconifyIcon, { icon: 'lucide:arrow-up-down', class: 'crud-sort-idle', 'aria-hidden': true })),
+            h(CrudHeaderLabel, {
+              label: field.label,
+              text: getPageDisplayHeader(field.key)?.title || field.label,
+            }),
+            sortable && h(Tooltip, { title: sortOrder === 'descend' ? '点击升序' : '点击降序' }, {
+              default: () => h('span', { class: 'inline-flex shrink-0 items-center', 'aria-hidden': true }, [
+                sortOrder
+                  ? h('span', { class: 'crud-sort-arrow' }, sortOrder === 'ascend' ? '↑' : '↓')
+                  : h(IconifyIcon, { icon: 'lucide:arrow-up-down', class: 'crud-sort-idle' }),
+              ]),
+            }),
             renderFieldFixedToggle(field),
           ]),
         width,
@@ -3452,7 +3446,8 @@ const canQuery = computed(
 
 const loadedTables = reactive(new Set<string>());
 const listPending = computed(() => pageActive.value && canQuery.value && (loading.value || !autoSearchReady.value));
-const listLocked = computed(() => listPending.value || !!listError.value);
+// 普通查询失败时限制旧行操作，允许通过表头、分页或刷新恢复。
+const listLocked = computed(() => listPending.value || (!!listError.value && !sortFailed.value));
 const showListLoading = ref(false);
 watch(listPending, (pending, _, cleanup) => {
   showListLoading.value = false;
@@ -5290,8 +5285,8 @@ async function loadTableDisplayOptions(field: CrudFieldConfig) {
   }
 }
 
-function buildSortParams() {
-  if (!tableSorterState.field || !tableSorterState.order) {
+function buildSortParams(sorter = tableSorterState) {
+  if (!sorter.field || !sorter.order) {
     return {};
   }
 
@@ -5299,8 +5294,8 @@ function buildSortParams() {
   if (
     !tableFields.value.some(
       (field) =>
-        (tableSorterState.columnKey === undefined || tableSorterState.columnKey === field.key) &&
-        getTableSortField(field) === tableSorterState.field &&
+        (sorter.columnKey === undefined || sorter.columnKey === field.key) &&
+        getTableSortField(field) === sorter.field &&
         isTableFieldSortable(field),
     )
   ) {
@@ -5308,8 +5303,8 @@ function buildSortParams() {
   }
 
   return {
-    orderBy: tableSorterState.field,
-    orderDir: tableSorterState.order === 'ascend' ? 'Asc' : 'Desc',
+    orderBy: sorter.field,
+    orderDir: sorter.order === 'ascend' ? 'Asc' : 'Desc',
   };
 }
 
@@ -5954,24 +5949,27 @@ function formatExportCellValue(field: CrudFieldConfig, record: GenericRecord) {
   );
 }
 
-function buildListQueryParams(pageIndex: number, pageSize: number) {
+function buildListQueryParams(
+  pageIndex: number, pageSize: number, sorter = tableSorterState,
+  cursorState = activeCursorState.value,
+) {
   const params = mergeFixedQuery(
     {
       ...buildSearchParams(),
-      ...buildSortParams(),
+      ...buildSortParams(sorter),
       pageIndex,
       pageSize,
     },
     menuFixedQuery,
   );
   if (cursorMode.value) {
-    const cursor = prepareCrudCursor(activeCursorState.value, params);
+    const cursor = prepareCrudCursor(cursorState, params);
     delete params.pageIndex;
     delete params.pageSize;
     delete params.cursor;
     params.size = getInitialListTablePageSize();
     if (cursor !== undefined) params.cursor = cursor;
-    pagination.current = activeCursorState.value.index + 1;
+    if (cursorState === activeCursorState.value) pagination.current = cursorState.index + 1;
   }
   dataAttrAccess.assertInput('list', params);
   return params;
@@ -6654,7 +6652,7 @@ async function loadList() {
   return loadListWithRetry(0);
 }
 
-async function loadListWithRetry(contextRetryCount: number) {
+async function loadListWithRetry(contextRetryCount: number, requestedSort?: TableSorterState) {
   if (!pageActive.value) {
     listRefreshOnActivate = true;
     return;
@@ -6666,6 +6664,7 @@ async function loadListWithRetry(contextRetryCount: number) {
     generation === listRequestGeneration &&
     tableKey === activeListTableStateKey.value;
   listError.value = '';
+  sortFailed.value = false;
   if (!canQuery.value) {
     dataSource.value = [];
     pagination.total = 0;
@@ -6704,18 +6703,28 @@ async function loadListWithRetry(contextRetryCount: number) {
         throw new CanceledError('列表字段权限已变化');
     };
     checkListPolicy();
+    // 排序只试算首页参数，在当前请求成功前不改动已展示的方向、页码和游标。
+    const cursor = requestedSort && cursorMode.value
+      ? createCrudCursorState()
+      : activeCursorState.value;
     const listParams = buildListQueryParams(
-      pagination.current,
-      pagination.pageSize,
+      requestedSort ? 1 : pagination.current,
+      pagination.pageSize, requestedSort, cursor,
     );
     const result = await requestList(listParams);
     if (!isCurrent()) return;
     // 即使新策略已就绪，也不能用它接收旧策略下查询的结果。
     checkListPolicy();
-    dataSource.value = dataAttrAccess.pruneOutput('list', result.items || []);
+    const items = dataAttrAccess.pruneOutput('list', result.items || []);
+    if (cursorMode.value) acceptCrudCursor(cursor, result);
+    if (requestedSort) {
+      copyReactiveRecord<any>(tableSorterState, requestedSort);
+      pagination.current = 1;
+      if (cursorMode.value) cursorStates[tableKey] = cursor;
+    }
+    dataSource.value = items;
     loadedTables.add(tableKey);
     if (cursorMode.value) {
-      acceptCrudCursor(activeCursorState.value, result);
       pagination.total = 0;
     } else {
       pagination.total = result.totals || 0;
@@ -6730,7 +6739,7 @@ async function loadListWithRetry(contextRetryCount: number) {
     }
     if (error instanceof CanceledError) {
       if (contextRetryCount < 1) {
-        await loadListWithRetry(contextRetryCount + 1);
+        await loadListWithRetry(contextRetryCount + 1, requestedSort);
       } else {
         dataSource.value = [];
         pagination.total = 0;
@@ -6741,7 +6750,7 @@ async function loadListWithRetry(contextRetryCount: number) {
     const failure = error as { response?: { status?: number }; status?: number };
     const status = failure?.response?.status ?? failure?.status;
     if (status === 401 || status === 403 || props.clearOnListError) clearListContext();
-    // 普通列表在相同权限范围保留上次结果，失败后只允许重新查询。
+    sortFailed.value = !!requestedSort && !props.clearOnListError && status !== 401 && status !== 403;
     selectedRowKeys.value = [];
     selectedRows.value = [];
     listError.value =
@@ -7558,13 +7567,11 @@ function normalizeTableSorter(sorter: any): TableSorterState {
 }
 
 function handleTableChange(page: any, _filters: any, sorter: any, extra?: { action?: string }) {
-  if (cursorMode.value) {
-    copyReactiveRecord<any>(tableSorterState, normalizeTableSorter(sorter));
-    resetCursorPage();
-    void loadList();
+  if (extra?.action === 'sort' || cursorMode.value) {
+    void loadListWithRetry(0, normalizeTableSorter(sorter));
     return;
   }
-  pagination.current = extra?.action === 'sort' ? 1 : page.current || 1;
+  pagination.current = page.current || 1;
   if (CRUD_PAGE_SIZES.includes(String(page.pageSize))) {
     pagination.pageSize = Number(page.pageSize);
   }
@@ -10310,18 +10317,18 @@ async function agentAct(args: GenericRecord, check: () => void) {
       action,
     )
   ) {
+    let requestedSort: TableSorterState | undefined;
     if (action === 'sort') {
       const field = orderedVisibleTableFields.value.find(
         (f) =>
           f.key === args.field && publicField(f) && isTableFieldSortable(f),
       );
       if (!field || !args.order) throw new Error('请指定可排序的列和方向');
-      copyReactiveRecord<any>(tableSorterState, {
+      requestedSort = {
         columnKey: field.key,
         field: getTableSortField(field),
         order: args.order === 'asc' ? 'ascend' : 'descend',
-      });
-      resetCursorPage();
+      };
     } else if (action === 'nextPage' || action === 'previousPage') {
       const forward = action === 'nextPage';
       if (cursorMode.value) {
@@ -10348,7 +10355,7 @@ async function agentAct(args: GenericRecord, check: () => void) {
       resetCursorPage();
     }
     check();
-    await loadList();
+    await loadListWithRetry(0, requestedSort);
     check();
     if (listError.value || loading.value)
       throw new Error('查询未完成，请检查页面');
@@ -12013,7 +12020,7 @@ watch(
         <div
           class="crud-list-frame"
           :class="{ 'crud-cursor-frame': cursorMode }"
-          :inert="listLocked"
+          :inert="listPending"
           :aria-busy="listPending"
           @mouseenter="handleCrudTableMouseEnter"
           @mouseleave="handleCrudTableMouseLeave"
@@ -12444,7 +12451,7 @@ watch(
         </div>
         <Space v-if="cursorMode" class="crud-cursor-footer mt-2 flex shrink-0 flex-wrap justify-end" aria-label="游标分页">
           <Button
-            :disabled="listLocked || activeCursorState.index === 0"
+            :disabled="listPending || activeCursorState.index === 0"
             @click="changeCursorPage('previous')"
           >
             上一页
@@ -12454,7 +12461,7 @@ watch(
             {{ dataSource.length }} 条
           </span>
           <Button
-            :disabled="listLocked || !activeCursorState.hasMore"
+            :disabled="listPending || !activeCursorState.hasMore"
             @click="changeCursorPage('next')"
           >
             下一页

@@ -70,16 +70,9 @@ describe('orgPageCrudConfig', () => {
     ).not.toHaveProperty('required', true);
   });
 
-  it('qualifies the organization type sort field after loading parents', () => {
-    expect(orgPageCrudConfig.fields).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ key: 'type', sortField: '_org.type' }),
-      ]),
-    );
-  });
-
-  it('uses the current organization alias for all default table sort fields', () => {
-    expect(orgPageCrudConfig.sortFieldPrefix).toBe('_org.');
+  it('由查询模型统一添加组织别名，避免重复限定', () => {
+    expect(orgPageCrudConfig.sortFieldPrefix).toBeUndefined();
+    expect(orgPageCrudConfig.fields.find(field => field.key === 'type')?.sortField).toBeUndefined();
   });
 
   it('supports organization contact information', () => {

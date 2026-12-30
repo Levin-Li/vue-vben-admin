@@ -464,6 +464,11 @@ it('表头排序只改变所属组件，分页刷新和文件请求复用同一�
   expect(read.mock.lastCall![0]).toMatchObject({ pageIndex: 2, selection: { sortBy: 'field-0', sortDirection: 'DESC' } });
   expect(runtime.requestSelection('first')).toEqual({ dimensions: [], metrics: [], sortBy: 'field-0', sortDirection: 'DESC' });
   expect(runtime.requestSelection('second')).toBeUndefined();
+  read.mockRejectedValueOnce(new Error('排序失败'));
+  await runtime.changeSort('first', { sortBy: 'field-0', sortDirection: 'ASC' });
+  expect(runtime.state.components.first?.result?.stats?.pageIndex).toBe(2);
+  expect(runtime.state.components.first?.loading).toBe(false);
+  expect(runtime.requestSelection('first')?.sortDirection).toBe('DESC');
   await runtime.changeSort('first', { sortBy: 'field-0', sortDirection: 'ASC' });
   expect(read.mock.lastCall![0]).toMatchObject({ pageIndex: 1, pageSize: 20, selection: { sortDirection: 'ASC' } });
   const calls = read.mock.calls.length;
@@ -471,6 +476,11 @@ it('表头排序只改变所属组件，分页刷新和文件请求复用同一�
   expect(read).toHaveBeenCalledTimes(calls);
   await runtime.refreshComponent('first');
   expect(read.mock.lastCall![0].selection.sortBy).toBe('field-0');
+  read.mockRejectedValueOnce({ response: { status: 403 } });
+  await runtime.changeSort('first', { sortBy: 'field-0', sortDirection: 'DESC' });
+  expect(runtime.state.components.first?.result).toBeNull();
+  expect(runtime.state.components.first?.loading).toBe(false);
+  expect(runtime.requestSelection('first')).toBeUndefined();
   runtime.dispose();
 });
 
