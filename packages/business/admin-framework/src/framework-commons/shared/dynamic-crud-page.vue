@@ -12579,6 +12579,7 @@ watch(
           <Checkbox
             v-if="wizardSteps.length >= 3 && !focusedJsonFieldKey"
             class="shrink-0 whitespace-nowrap font-normal"
+            v-ui-local="!briefActive || !config.briefOnExit"
             :checked="wizardActive"
             :disabled="submitting"
             @update:checked="setWizardRequested($event)"
@@ -12597,6 +12598,7 @@ watch(
           <Checkbox
             v-if="!focusedJsonFieldKey && !singlePageForm"
             class="shrink-0 whitespace-nowrap font-normal"
+            v-ui-local="!briefActive || !config.briefOnExit"
             :checked="quickFillActive"
             :disabled="submitting || !quickFillPlan.eligible"
             :title="quickFillPlan.eligible ? undefined : '没有可填写的必填字段'"
@@ -12626,6 +12628,7 @@ watch(
                 type="button"
                 :aria-current="index === wizardStep ? 'step' : undefined"
                 :disabled="submitting"
+                v-ui-local
                 @click="selectWizardStep(index)"
               >
                 <span class="vben-crud-step-number" aria-hidden="true">{{
@@ -12720,7 +12723,7 @@ watch(
                     "
                     class="vben-crud-quick-fill-divider"
                   >
-                    <Button type="link" @click="showCompleteForm">
+                    <Button v-ui-local="!briefActive || !config.briefOnExit" type="link" @click="showCompleteForm">
                       <template #icon>
                         <ChevronDown
                           class="vben-crud-toggle-icon"
@@ -13344,7 +13347,7 @@ watch(
               "
               class="vben-crud-quick-fill-divider"
             >
-              <Button type="link" @click="showCompleteForm">更多</Button>
+              <Button v-ui-local="!briefActive || !config.briefOnExit" type="link" @click="showCompleteForm">更多</Button>
             </div>
             <slot
               v-if="briefActive"

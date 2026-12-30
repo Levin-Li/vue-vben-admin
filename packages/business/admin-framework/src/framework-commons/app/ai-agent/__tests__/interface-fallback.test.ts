@@ -355,3 +355,47 @@ it('字段名按字面匹配，浏览器声明的密码和一次性验证码始�
   field.setAttribute('autocomplete','one-time-code');
   expect(ui.inspect().controls).toHaveLength(0);
 });
+
+it('助手悬浮窗可以暂时让位，但只有重新命中的按钮才能执行，结束时恢复位置', async () => {
+  const { ui, button, hit, click } = setup();
+  const panel = document.createElement('div');
+  panel.className = 'vben-draggable-floating-panel agent-floating-window';
+  panel.innerHTML = '<section class="agent-panel page-sharing"></section>';
+  document.body.append(panel);
+  vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(900);
+  hit.mockReturnValue(panel);
+  expect(ui.inspect()).toMatchObject({ controls: [], panelObstruction: true });
+  expect(ui.uncover()).toBe(true);
+  expect(panel.style.translate).toBe('828px');
+  hit.mockReturnValue(document.body);
+  expect(ui.inspect().controls).toEqual([]);
+  expect(click).not.toHaveBeenCalled();
+  hit.mockReturnValue(button);
+  const [item] = ui.inspect().controls;
+  await ui.act(item!.id);
+  expect(click).toHaveBeenCalledTimes(1);
+  ui.restorePanel();
+  expect(panel.style.translate).toBe('');
+  panel.remove();
+});
+
+it('重叠窗口只提供实际命中的前景，切换、并列和确认层均不能穿透', async () => {
+  const { ui, hit } = setup();
+  document.body.innerHTML = '<div role="dialog"><button>底层</button></div><div role="dialog"><button>前景</button></div>';
+  const [back, front] = document.querySelectorAll('button');
+  hit.mockReturnValue(front!);
+  const reading = ui.inspect();
+  expect(reading.dialogCount).toBe(2);
+  expect(reading.controls.map(c => c.label)).toEqual(['前景']);
+  hit.mockReturnValue(back!);
+  await expect(ui.act(reading.controls[0]!.id)).rejects.toThrow();
+  hit.mockReturnValue(document.body);
+  expect(ui.inspect().controls).toEqual([]);
+  expect(ui.blocked()).toBe(true);
+  hit.mockReturnValue(front!);
+  back!.parentElement!.remove();
+  expect(ui.inspect().dialogCount).toBe(1);
+  document.body.insertAdjacentHTML('beforeend', '<div role="alertdialog">确认</div>');
+  expect(ui.inspect().controls).toEqual([]);
+  expect(ui.blocked()).toBe(true);
+});
