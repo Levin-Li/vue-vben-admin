@@ -970,7 +970,7 @@
     "title": "菜单",
     "labels": {
       "id": "菜单ID",
-      "containsName": "菜单名称",
+      "containsName": "内部标识",
       "enable": "是否启用"
     },
     "ops": {

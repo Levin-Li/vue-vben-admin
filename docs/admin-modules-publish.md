@@ -1,5 +1,7 @@
 # 后台前端模块发布说明
 
+[2026-12-30 AI 助手与菜单展示设置发布](releases/20261230-assistant-runtime.md) · [变更清单](releases/20261230-assistant-runtime-files.json)
+
 [2026-12-30 组织与用户选择器 6.1.34 发布记录](releases/20261230-selector.md)
 
 [2026-12-30 助手、报表和流程组件发布记录](releases/20261230-agent-reports.md)

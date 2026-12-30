@@ -1,5 +1,5 @@
 {
-  "version": "6.1.27",
+  "version": "6.1.28",
   "documents": [
     {
       "id": "system-user-manual",
@@ -46,7 +46,7 @@
           "view": "rbac-permission-item"
         }
       ],
-      "sha256": "1506353d5d69643368c12f6a8986b65a903327d180584bce56acf3c78bcf3d01"
+      "sha256": "b40d8269a212577ba285ab5ebc0b7a4d4d901e23595e4dfd02f75943e346b6fc"
     },
     {
       "id": "role-assignment-refresh",
@@ -66,7 +66,7 @@
       "type": "使用指南",
       "source": "frontend/admin/packages/business/oak-base-admin/docs/role-permission-preview.md",
       "pages": [],
-      "sha256": "01c248b167dafbfb034ced3e874fee1e64eee161ae158ee99883b8a7fd5bd202"
+      "sha256": "8782834e2aa37eb20ddc4e9020a05978db58dfee4b173b54ea62a4913ef68acf"
     },
     {
       "id": "mail-ticket-guide",
