@@ -202152,9 +202152,6 @@
       "creator" : {
         "stringLength" : 128
       },
-      "displayBaseSettingId" : {
-        "stringLength" : 64
-      },
       "domain" : {
         "stringLength" : null
       },
@@ -370623,20 +370620,6 @@
     },
     "nodes" : { }
   }, {
-    "id" : "4b4faa02-8f4a-35b9-b08c-64b141b7789f",
-    "operation" : null,
-    "methods" : [ "GET" ],
-    "pathPatterns" : [ "/com.levin.oak.base/V1/api/UiSetting/use/base" ],
-    "restricted" : false,
-    "groups" : [ ],
-    "requestRoots" : [ ],
-    "responseRoot" : null,
-    "viewRoots" : {
-      "request" : [ ],
-      "response" : [ ]
-    },
-    "nodes" : { }
-  }, {
     "id" : "dc8991e4-3375-3f71-9c7d-c1c99ff49833",
     "operation" : null,
     "methods" : [ "GET" ],
@@ -389865,7 +389848,7 @@
     },
     "nodes" : { }
   }, {
-    "id" : "afa9bb2a-05c1-3ed1-a9e7-d841676dd113",
+    "id" : "9f5b68eb-ad24-3618-8a48-b357f8409131",
     "operation" : "com.levin.oak.base:通用数据-权限控制::获取授权的组织列表",
     "methods" : [ "GET" ],
     "pathPatterns" : [ "/com.levin.oak.base/V1/api/rbac/authorizedOrgList" ],
@@ -391051,7 +391034,7 @@
       }
     }
   }, {
-    "id" : "8cd2e648-ecf0-37d4-8cf3-c70e20e5a8fd",
+    "id" : "5b1b6c34-d8b7-39ad-868b-e3ab8368505d",
     "operation" : "com.levin.oak.base:通用数据-权限控制::获取指定租户的授权组织列表",
     "methods" : [ "GET" ],
     "pathPatterns" : [ "/com.levin.oak.base/V1/api/rbac/authorizedOrgListByTenant" ],

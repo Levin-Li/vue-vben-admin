@@ -28,7 +28,6 @@ export interface BackendMenuInfo {
   replacePath?: null | string;
   requireAuthorizations?: null | string[];
   viewPath?: null | string;
-  displayBaseSettingId?: null | string;
   displaySettings?: Record<string, any> | null;
 }
 
@@ -276,7 +275,7 @@ function convertLeafRoute(
   const routePath =
     independentEntry || fixedQueryError
       ? instancePath || (
-          !fixedQueryError && isSeparatePageEntry && (item.displayBaseSettingId || (item.displaySettings !== undefined && item.displaySettings !== null)) && normalizedPath.startsWith('/')
+          !fixedQueryError && isSeparatePageEntry && (item.displaySettings !== undefined && item.displaySettings !== null) && normalizedPath.startsWith('/')
             ? normalizedPath
             : `/menu/${encodeURIComponent(item.id || normalizedPath)}`
         )
@@ -526,13 +525,12 @@ export function buildMenuRoutes(
       const menuPath = normalizePath(menu?.path);
       const derived = Boolean(
         menu && baseMapping && menuPath && menuPath !== normalizePath(baseMapping.path) && menuPath !== baseMapping.previousPath
-        && (menu.displayBaseSettingId || (menu.displaySettings !== undefined && menu.displaySettings !== null)),
+        && (menu.displaySettings !== undefined && menu.displaySettings !== null),
       );
       if (menu && derived) {
         route.meta = {
           ...route.meta,
           displayBaseSettingCode: baseMapping?.path,
-          displayBaseSettingId: menu.displayBaseSettingId ?? undefined,
           displayDerived: true,
           displaySettings: menu.displaySettings ?? {},
         };

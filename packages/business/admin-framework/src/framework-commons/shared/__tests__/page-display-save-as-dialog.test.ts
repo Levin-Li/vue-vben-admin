@@ -35,7 +35,7 @@ beforeEach(() => {
   get.mockImplementation(async (url, options) => {
     if (url === '/Menu/retrieve') return (options?.params as any)?.id === 'group'
       ? { id: 'group', label: '组织管理' }
-      : { id: 'org-menu', label: '组织机构', parentId: 'group', viewPath: 'org/index', requireAuthorizations: ['org:view'], opButtonList: ['edit'], displayBaseSettingId: 'old-base' };
+      : { id: 'org-menu', label: '组织机构', parentId: 'group', viewPath: 'org/index', requireAuthorizations: ['org:view'], opButtonList: ['edit'], displaySettings: { query: { autoSearch: true } } };
     return { items: [] };
   });
   post.mockResolvedValue({ id: 'new-menu' });
@@ -59,7 +59,6 @@ describe('另存为新页面', () => {
     expect(payload).toMatchObject({ label: '组织机构（副本）', parentId: 'group', displaySettings: { query: { autoSearch: false } }, requireAuthorizations: ['org:view'], opButtonList: ['edit'] });
     expect(payload.path).toMatch(/^\/clob\/V1\/Org_page_[a-f0-9]{12}$/);
     expect(payload.name).toBe(payload.path.replaceAll('/', '_'));
-    expect(payload).not.toHaveProperty('displayBaseSettingId');
     expect(payload).not.toHaveProperty('id');
     expect(get).toHaveBeenCalledWith('/Menu/clearCache');
     expect(assign).toHaveBeenCalledWith(payload.path);

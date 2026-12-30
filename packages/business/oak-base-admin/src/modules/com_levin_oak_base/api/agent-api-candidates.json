@@ -566,7 +566,7 @@
       "controllerClass": null,
       "method": "convertMenuNode",
       "action": null,
-      "line": 403,
+      "line": 402,
       "parameters": [
         {
           "name": "item",
@@ -595,7 +595,7 @@
       "controllerClass": null,
       "method": "buildMenuRoutes",
       "action": null,
-      "line": 495,
+      "line": 494,
       "parameters": [
         {
           "name": "backendMenus",
@@ -619,7 +619,7 @@
       "controllerClass": null,
       "method": "convertMenuNodeForTest",
       "action": null,
-      "line": 642,
+      "line": 640,
       "parameters": [
         {
           "name": "item",
@@ -1584,7 +1584,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "authorizedControllerPathList",
       "action": "查询授权的控制器路径",
-      "line": 253,
+      "line": 255,
       "parameters": [
         {
           "name": "params",
@@ -1603,7 +1603,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "completeInitialPasswordChange",
       "action": "完成初始密码修改",
-      "line": 270,
+      "line": 272,
       "parameters": [
         {
           "name": "data",
@@ -1622,7 +1622,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "completePasswordLogin",
       "action": "完成密码登录验证码挑战",
-      "line": 285,
+      "line": 287,
       "parameters": [
         {
           "name": "data",
@@ -1641,7 +1641,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "fetchAuthorizedOrgOptions",
       "action": "获取授权的组织选项",
-      "line": 298,
+      "line": 300,
       "parameters": [
         {
           "name": "params",
@@ -1660,7 +1660,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "fetchAuthorizedOrgTree",
       "action": "获取授权的组织列表",
-      "line": 311,
+      "line": 313,
       "parameters": [
         {
           "name": "params",
@@ -1679,12 +1679,17 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "fetchAuthorizedOrgTreeByTenant",
       "action": "获取指定租户授权组织列表",
-      "line": 331,
+      "line": 333,
       "parameters": [
         {
           "name": "tenantId",
           "type": "string",
           "optional": false
+        },
+        {
+          "name": "filters",
+          "type": "RbacApi.AuthorizedOrgListParams",
+          "optional": true
         }
       ],
       "permissionMetadata": true,
@@ -1698,7 +1703,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "fetchAuthorizedPermissionTree",
       "action": "获取授权的纯树形资源权限",
-      "line": 345,
+      "line": 347,
       "parameters": [
         {
           "name": "params",
@@ -1717,7 +1722,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "fetchAuthorizedPlatformDomainOptions",
       "action": "获取当前用户可选的平台领域",
-      "line": 362,
+      "line": 364,
       "parameters": [
         {
           "name": "keyword",
@@ -1736,7 +1741,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "fetchAuthorizedResourceModules",
       "action": "获取授权的树形资源权限",
-      "line": 382,
+      "line": 384,
       "parameters": [
         {
           "name": "params",
@@ -1755,7 +1760,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "getAccessCodes",
       "action": "获取授权的资源权限列表",
-      "line": 402,
+      "line": 404,
       "parameters": [],
       "permissionMetadata": true,
       "dynamic": false,
@@ -1768,7 +1773,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "getAuthorizedMenuList",
       "action": "获取授权的菜单列表",
-      "line": 414,
+      "line": 416,
       "parameters": [
         {
           "name": "params",
@@ -1787,7 +1792,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "getCaptchaUrl",
       "action": "验证码图片链接",
-      "line": 432,
+      "line": 434,
       "parameters": [
         {
           "name": "params",
@@ -1806,7 +1811,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "getLoginOptions",
       "action": "获取公开登录选项",
-      "line": 450,
+      "line": 452,
       "parameters": [],
       "permissionMetadata": true,
       "dynamic": false,
@@ -1819,7 +1824,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "getTenantInfo",
       "action": "获取租户信息",
-      "line": 462,
+      "line": 464,
       "parameters": [],
       "permissionMetadata": true,
       "dynamic": false,
@@ -1832,7 +1837,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "getTenantSiteInfo",
       "action": "获取租户站点信息",
-      "line": 477,
+      "line": 479,
       "parameters": [],
       "permissionMetadata": true,
       "dynamic": false,
@@ -1845,7 +1850,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "getUserInfo",
       "action": "用户信息",
-      "line": 492,
+      "line": 494,
       "parameters": [],
       "permissionMetadata": true,
       "dynamic": false,
@@ -1858,7 +1863,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "getVerifyCode",
       "action": "获取验证码",
-      "line": 505,
+      "line": 507,
       "parameters": [
         {
           "name": "params",
@@ -1877,7 +1882,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "login",
       "action": "用户登录",
-      "line": 518,
+      "line": 520,
       "parameters": [
         {
           "name": "data",
@@ -1896,7 +1901,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "logout",
       "action": "用户登出",
-      "line": 531,
+      "line": 533,
       "parameters": [],
       "permissionMetadata": true,
       "dynamic": false,
@@ -1909,7 +1914,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "register",
       "action": "用户注册并登录",
-      "line": 543,
+      "line": 545,
       "parameters": [
         {
           "name": "data",
@@ -1928,7 +1933,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "startPasswordLogin",
       "action": "创建密码登录验证码挑战",
-      "line": 556,
+      "line": 558,
       "parameters": [
         {
           "name": "data",
@@ -1947,7 +1952,7 @@
       "controllerClass": "com.levin.oak.base.web.controller.rbac.RbacController",
       "method": "updateLoginInfo",
       "action": "修改登录信息",
-      "line": 569,
+      "line": 571,
       "parameters": [
         {
           "name": "data",

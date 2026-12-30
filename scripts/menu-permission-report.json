@@ -3630,7 +3630,7 @@
         "chain": [
           "menuOptionsLoader"
         ],
-        "entry": "views/menu/config.ts:151"
+        "entry": "views/menu/config.ts:150"
       }
     ],
     "shared": [],
@@ -3638,7 +3638,7 @@
     "declaredActions": {},
     "conditional": [
       {
-        "at": "views/menu/config.ts:118",
+        "at": "views/menu/config.ts:117",
         "endpoint": "/Tenant/list",
         "condition": "下拉 tenantId · 仅平台用户可见 · 查询",
         "operation": "com.levin.oak.base:平台数据-平台租户::查询列表"

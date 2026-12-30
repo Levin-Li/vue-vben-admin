@@ -50,7 +50,6 @@ export const menuPageCrudConfig: CrudPageConfig = {
     { key: 'pageTitle', label: '页面标题' },
     { key: 'pageDescription', label: '页面描述' },
     { key: 'displaySettings', label: '展示设置', detail: false },
-    { key: 'displayBaseSettingId', label: '展示基础配置', detail: false },
     {
       visibleForPlatformUser: true,
       key: 'tenantName',

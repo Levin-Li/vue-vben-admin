@@ -97,7 +97,7 @@ async function saveAndOpen() {
       const {
         id: _id, createTime: _created, lastUpdateTime: _updated,
         optimisticLock: _lock, children: _children, parent: _parent,
-        displaySettings: _settings, displayBaseSettingId: _base,
+        displaySettings: _settings,
         ...menu
       } = source.value;
       const target = path.value;
