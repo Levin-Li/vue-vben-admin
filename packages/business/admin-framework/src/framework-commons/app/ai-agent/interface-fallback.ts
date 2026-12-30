@@ -41,7 +41,7 @@ function visible(el: HTMLElement) {
 }
 const dialogSelector =
   'dialog[open],[role=dialog],.ant-modal,.ant-drawer-content';
-function rootOf(doc: Document, main: HTMLElement | null) {
+function rootOf(doc: Document, main: HTMLElement | null, onStack?: (count: number) => void) {
   const shown = (s: string) =>
     [...doc.querySelectorAll<HTMLElement>(s)].filter(
       (el) =>
@@ -56,7 +56,18 @@ function rootOf(doc: Document, main: HTMLElement | null) {
   const top = dialogs.filter(
     (el) => !dialogs.some((other) => other !== el && el.contains(other)),
   );
-  return top.length === 0 ? main : top.length === 1 ? top[0]! : null;
+  if (top.length < 2) return top[0] ?? main;
+  // DOM 顺序和 z-index 均不能证明前景。只认重叠区域中浏览器实际命中的唯一窗口。
+  onStack?.(top.length);
+  if (doc !== document) return null;
+  const rects = top.map(el => el.getBoundingClientRect());
+  const left = Math.max(0, ...rects.map(r => r.left));
+  const right = Math.min(innerWidth, ...rects.map(r => r.right));
+  const upper = Math.max(0, ...rects.map(r => r.top));
+  const lower = Math.min(innerHeight, ...rects.map(r => r.bottom));
+  if (right <= left || lower <= upper) return null;
+  const hit = doc.elementFromPoint((left + right) / 2, (upper + lower) / 2);
+  return top.find(el => el.contains(hit)) ?? null;
 }
 type Area = { root: HTMLElement; frame?: HTMLIFrameElement };
 function areas() {
@@ -280,12 +291,38 @@ export function interfaceSession(ctx: Context) {
     path = '',
     view: string | undefined,
     guard: (() => Promise<void>) | undefined;
+  let obstruction: HTMLElement | undefined;
+  let shifted: { panel: HTMLElement; previous: string } | undefined;
+  let movedView: string | undefined;
+  function restorePanel() {
+    if (shifted) shifted.panel.style.translate = shifted.previous;
+    shifted = undefined;
+    movedView = undefined;
+  }
+  function uncover() {
+    const panel = obstruction;
+    if (!panel?.isConnected || !panel.querySelector('.agent-panel.page-sharing')) return false;
+    const rect = panel.getBoundingClientRect();
+    const width = document.documentElement.clientWidth;
+    if (rect.width >= width - 36) return false;
+    const right = rect.left + rect.width / 2 < width / 2;
+    restorePanel();
+    const origin = panel.getBoundingClientRect();
+    movedView = JSON.stringify([path, view]);
+    shifted = { panel, previous: panel.style.translate ?? '' };
+    panel.style.translate = (right ? width - origin.width - 18 : 18) - origin.left + 'px';
+    return true;
+  }
   function inspect(offset = 0) {
+    obstruction = undefined;
     const nav = ctx.navigate();
     if (!nav?.captureSessionGuard) throw stale();
     pending.clear();names.clear();
     const activeAreas=areas();
-    blocked=rootOf(document,document.body)===null;
+    let dialogCount = 0;
+    const foreground = rootOf(document, document.body, count => { dialogCount = count; });
+    if (foreground?.matches(dialogSelector) && !dialogCount) dialogCount = 1;
+    blocked = !foreground;
     overlay=activeAreas.length===1 && activeAreas[0]!.root.matches('.ant-select-dropdown,.ant-picker-dropdown,.ant-popover')?activeAreas[0]!.root:undefined;
     path = nav.path;
     view = nav.viewKey;
@@ -507,7 +544,16 @@ export function interfaceSession(ctx: Context) {
           }
         } else {
           const info = description(el);
-          if (!info || !point(area, el)) continue;
+          if (!info) continue;
+          if (!point(area, el)) {
+            // 只识别自有浮窗。移开后必须重新命中，不读出被盖住的控件信息。
+            if (!area.frame && !obstruction) {
+              const rect = el.getBoundingClientRect();
+              obstruction = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
+                ?.closest<HTMLElement>('.vben-draggable-floating-panel.agent-floating-window') ?? undefined;
+            }
+            continue;
+          }
           const { name, kind, ...more } = info;
           const row = el.closest('tr,[role=row]');
           const record =
@@ -541,6 +587,9 @@ export function interfaceSession(ctx: Context) {
     describeRenderedControls(available,
       item=>pending.get(item.id)?.el,item=>pending.get(item.id)?.area.root,visible,short);
     return {
+      dialogCount,
+      panelObstruction: !!obstruction,
+      panelMoved: movedView === JSON.stringify([path, view]),
       controls:available,regions,
       messages,
       sections,
@@ -764,6 +813,7 @@ export function interfaceSession(ctx: Context) {
   return {
     inspect,
     act,
+    uncover, restorePanel,
     overlayRoot:()=>overlay,
     blocked:()=>blocked,
     uniqueLabel:(name:string)=>names.get(name)===1,

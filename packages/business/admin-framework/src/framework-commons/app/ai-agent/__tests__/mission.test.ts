@@ -432,3 +432,19 @@ it('不同资源的版本回执隔离，原控件声明的写入回读不依赖�
     expect(left.evaluate('应用',receipt.read(),{}).verified).toBe(false);
   } finally {receipt.close();}
 });
+
+it.each([['7', 2, true], ['8', 2, false], ['7', 3, false]] as const)(
+  '真实新增回执 %s 和列表版本 %i 与完整读回一致才保留核验',
+  (created, version, verified) => {
+    const state = executionGoal('保存样例', vi.fn());
+    const receipt = observeReceipts(() => ({path:'/list'}));
+    try {
+      event(created, {method:'POST', data:{ name:'样例', design:record.draft }});
+      event(record, {method:'POST', data:{itemId:'7'}});
+      event({items:[{...record, draft:undefined, definitionVersion:version}]});
+      expect(state.evaluate('保存', receipt.read(), {}).verified).toBe(verified);
+    } finally {
+      receipt.close();
+    }
+  },
+);

@@ -120,7 +120,10 @@ export function matchPages(text: string, pages: BusinessPage[]) {
           .filter((h) => query.includes(normalize(h)))
           .map((h) => h.length),
       );
-      return { page, score: exact ? 1000 + page.breadcrumb.length : score };
+      // 同长度别名或简称不能盖过实际菜单全名。只影响检索，不替模型决定入口。
+      const title = normalize(page.title);
+      const fullTitle = title.length >= 2 && query.includes(title);
+      return { page, score: exact ? 1000 + page.breadcrumb.length : score + (fullTitle ? 0.5 : 0) };
     })
     .filter((item) => item.score);
   const max = Math.max(...ranked.map((r) => r.score));

@@ -65,6 +65,7 @@ const action = step.extend({
 });
 export const schemas = {
   observe: z.union([
+    z.strictObject({ uncover: z.literal(true) }),
     z.strictObject({ refs: z.array(z.string().min(1).max(64)).min(1).max(12) }),
     z.strictObject({ ...page, since: index.optional() }),
     detail,

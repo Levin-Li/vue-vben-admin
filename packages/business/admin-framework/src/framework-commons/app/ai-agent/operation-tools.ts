@@ -1,3 +1,4 @@
+import { runtimeDirectory, searchMenus } from './runtime-directory';
 import { captureEditorOpen } from '../../shared/ui-semantics';
 import {structuredDrafts} from './structured-draft';
 import {protocolTool} from './tool-protocol';
@@ -137,6 +138,7 @@ export function operationTools(ctx: Context) {
   const docs = new Set<string>();
   const draftTargets = new Map<string, string>();
   function clearTemporary() {
+    fallback?.restorePanel();
     fields.clear();
     docs.clear();
     drafts.clear();
@@ -358,6 +360,8 @@ export function operationTools(ctx: Context) {
                   value.result === '已核实本次业务回读'
                   ? '已核实本次业务回读'
                   : '已触发原控件并重新观察'
+                : value && typeof value === 'object' && 'menus' in value && 'total' in value
+                  ? '授权菜单命中 ' + value.total + ' 项'
                 : title.startsWith('打开菜单')
                   ? '已点击侧栏并核对页面'
                   : '已读取当前页面状态';
@@ -473,11 +477,19 @@ export function operationTools(ctx: Context) {
     lastPath = nav.path;
     detailIds.clear();
     lastOffset=offset;
-    const page = session.inspect(offset, goal?.focus());
+    let page = session.inspect(offset, goal?.focus());
+    let dom = ui.inspect(offset);
+    // 多层窗口只消费当前前景实际命中的 DOM，不混入后台操作面或摘要。
+    if (dom.dialogCount > 1 || (dom.dialogCount && !page.surface)) {
+      page = { title: '前景对话框', surface: '弹窗', actions: [] };
+    }
     dialogTitle = page.surface === '弹窗' ? page.title : '';
     pageTitle = dialogTitle || !page.surface ? '' : page.title;
     surface = JSON.stringify([page.title, page.surface]);
-    const dom = ui.inspect(offset);
+    if (dom.panelObstruction && !dom.panelMoved && !dom.controls.length && !page.actions.length &&
+        !offset && !ui.blocked() && ui.uncover()) {
+      dom = ui.inspect(offset);
+    }
     ctx.measure?.({kind:'dom'});
     if(page.actions.length)ctx.measure?.({kind:'metadata'});
     ctx.onErrors?.(dom.errors);
@@ -545,6 +557,13 @@ export function operationTools(ctx: Context) {
     lastRegions={list:page.list,regions,moreControls:page.next!=null||dom.next!=null};
     const data = {
       ...page,
+      title: page.surface ? page.title : directory(nav, true).get(nav.path) || page.title,
+      openDialogs: dom.dialogCount || undefined,
+      obstruction: dom.panelObstruction
+        ? dom.panelMoved
+          ? '浮窗已移过。对照两次结果，只有目标确实在另一侧时再用 uncover，勿来回移动查找相同内容。'
+          : '助手浮窗遮住部分控件。需要时用 observe({uncover:true}) 将浮窗移到另一侧后重新观察。'
+        : undefined,
       regions,
       work:workStatus(),
       actions: current,
@@ -1272,24 +1291,18 @@ export function operationTools(ctx: Context) {
     const nav = ctx.navigate()!;
     await nav.captureSessionGuard?.()();
     await checkpoint();
-    const authorizedPages = directory(ctx.navigate()!, true);
-    const capabilities = keyword.trim()
-      ? discoverCapabilities(
-          (ctx.navigate()?.directory?.() ?? []).filter(
-            (p) => !!p.path && authorizedPages.has(p.path),
-          ),
-          keyword,
-        )
-      : undefined;
-    const menus = [...authorizedPages.values()].filter((label) =>
-      label.includes(keyword),
-    );
+    const pages = runtimeDirectory(ctx.navigate()!);
+    const capabilities = keyword.trim() ? discoverCapabilities(pages, keyword) : undefined;
+    const menus = searchMenus(pages, keyword).map(page => page.title);
     return {
       identity: nav.identity?.(),
       time: new Date().toISOString(),
       menus: menus.slice(offset, offset + 60),
       capabilities: capabilities?.length ? capabilities : undefined,
       total: menus.length,
+      guidance: menus.length === 0 && pages.length
+        ? '未命中菜单标题，可换短词或用空 query 浏览全部授权菜单，也可核对能力和说明。'
+        : undefined,
       menuCursor:
         offset + 60 < menus.length
           ? continuation(offset + 60, { query: keyword, ref: '', offset }, true)
@@ -1614,9 +1627,9 @@ export function operationTools(ctx: Context) {
       ? [
           protocolTool(
             'discover',
-            '按 query 查授权菜单、能力和操作说明。ref 或 refs 读章节，cursor 接续 cursor 或 menuCursor，items 批量查能力和说明。文档仅作参考。',
+            '按 query 跨页面查授权菜单、能力和说明。空 query 列菜单，可换短词。唯一明确时用 execute 的 menu 传返回的完整标题或层级名。ref 或 refs 读章节，cursor 接续 cursor 或 menuCursor，items 批量查能力和说明。文档仅作参考。',
             (args) =>
-              guarded('读取当前环境', async () => {
+              guarded(('ref' in args && args.ref) || 'refs' in args ? '查阅操作说明' : '查找授权菜单与能力', async () => {
                 if('refs' in args)return many(args.refs.map(ref=>({ref,query:'',offset:0})));
                 if ('items' in args) return many(args.items,true);
                 if ('cursor' in args) {
@@ -1684,6 +1697,10 @@ export function operationTools(ctx: Context) {
       '查看当前页面，groups 为 actions 的零起始下标。target 查看详情，targets 并查字段及关联，refs 重验 knowledgeRef 或 configurationRef 数组并只读查看历史内容，cursor 只续读控件。list 为业务分页，regions 只表示渲染现场，null 为未知。仅 reusable 可跨完整观察复用。since 仅用于同页增量。',
       (args) =>
         guarded('观察页面', async () => {
+          if ('uncover' in args) {
+            if (authorized() && !fallback?.blocked()) fallback?.uncover();
+            return observe(0);
+          }
           if ('refs' in args) {
             const nav = authorized() ?? fail('页面授权已失效', 'permission');
             const guard = nav.captureSessionGuard?.();

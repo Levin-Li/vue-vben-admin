@@ -17,6 +17,7 @@ export type ObservedPage = {
   }>;
 };
 type RecordFact = {
+  correlatedRead?: boolean;
   key: string;
   name: string;
   version: number;
@@ -63,6 +64,8 @@ const normalized = (text: string) => text.replace(/\s+/g, '');
 // 只在前台动作期间监听已解包的正常页面事件。不发请求，不向模型传递原始载荷、标识或字段值。
 export function observeReceipts(navigate: () => Route | undefined) {
   const facts: Receipts = { events: 0, records: [], results: new Map() };
+  // 只在本次控件派发期间关联创建响应和后续明确按标识发起的版本回读。
+  let created: { id: string; name: string; service: string } | undefined;
   const close = onApiRequestTopic(
     '*',
     ({ data: event }) => {
@@ -86,7 +89,6 @@ export function observeReceipts(navigate: () => Route | undefined) {
         return;
       }
       const data: unknown = event.data;
-      if (!object(data)) return;
       let request: unknown = event.config?.data ?? event.config?.params;
       if (
         typeof request === 'string' &&
@@ -98,6 +100,15 @@ export function observeReceipts(navigate: () => Route | undefined) {
         } catch {
           return;
         }
+      }
+      const service = String(event.config?.url ?? '').split('?')[0]!.split('/').slice(0, -1).join('/');
+      if (!object(data)) {
+        if (String(event.config?.method).toUpperCase() === 'POST' &&
+            status >= 200 && status < 300 && validId(data) && String(data) &&
+            object(request) && typeof request.name === 'string' && object(request.design)) {
+          created = { id: String(data), name: request.name, service };
+        }
+        return;
       }
       // 仅关联当前对象的组件标识和快照，不将明细、请求参数、路径传入任务计划。
       const keys = object(request)
@@ -213,6 +224,9 @@ export function observeReceipts(navigate: () => Route | undefined) {
             ? row.draft.components
             : undefined;
         facts.records.push({
+          correlatedRead: !!created && !!components && row === data &&
+            service === created.service && row.name === created.name &&
+            String(row[keyField]) === created.id && keys.includes(created.id),
           key: String(row[keyField]),
           name: row.name,
           version: Number(row.definitionVersion),
@@ -428,11 +442,15 @@ function recordEvidence(focus: () => string) {
             (filled.has(normalized(r.name)) ||
               normalized(focus()).includes(normalized(r.name))),
     );
+    const latest = candidates.at(-1);
     const row =
       new Set(candidates.map((r) => r.key)).size === 1
         ? ((kind === '保存' && facts.confirmed
             ? candidates.find((r) => r.components)
-            : undefined) ?? candidates.at(-1))
+            : kind === '保存' && latest && !latest.components
+              ? candidates.findLast(r => r.correlatedRead && r.version === latest.version &&
+                  r.name === latest.name && r.key === latest.key)
+              : undefined) ?? latest)
         : undefined;
     const bound =
       kind === '生成菜单' &&
