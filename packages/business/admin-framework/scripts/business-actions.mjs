@@ -33,6 +33,9 @@ export function inspectButtons(source, filename = 'view.vue') {
       'AInput',
       'a-input',
       'Input.TextArea',
+      'Input.Search',
+      'AInputSearch',
+      'a-input-search',
       'InputNumber',
       'AInputNumber',
       'a-input-number',
@@ -85,6 +88,25 @@ export function inspectButtons(source, filename = 'view.vue') {
       ) &&
       node.props.some((p) => p.name === 'aria-label' && p.value?.content) &&
       node.children.every((c) => c.type === 2);
+    // 跨包装层保留字段归属。只关联表单项静态文本，不给未知子组件添加操作。
+    const container = ['FormItem', 'AFormItem', 'a-form-item', 'Form.Item'].includes(node.tag);
+    const attr = (key) => node.props.find(p => p.type === 6 && p.name === key);
+    if (container && !marker && !forbidden && !click) {
+      const label = attr('label')?.value?.content;
+      const name = attr('name')?.value?.content;
+      const help = attr('help')?.value?.content;
+      const required = attr('required');
+      if (label || name || help || required) controls.push({
+        mode: 'context', marker, line: node.loc.start.line,
+        offset: node.loc.start.offset + 1 + node.tag.length,
+        metadata: {
+          fieldLabel: label?.slice(0, 100),
+          fieldKey: name?.slice(0, 100),
+          help: help?.slice(0, 120),
+          required: required && (!required.value || required.value.content === 'true') ? true : undefined,
+        },
+      });
+    }
     if (marker) invalid.push(node.loc.start.line);
     if (
       !marker &&
@@ -118,9 +140,14 @@ export function inspectButtons(source, filename = 'view.vue') {
       const fieldLabel = attribute('label')?.value?.content;
       const help = attribute('help')?.value?.content;
       const required = attribute('required');
+      // 仅取普通成员路径的末段供敏感字段检查，不执行表达式或收集模型值。
+      const model = prop('model')?.exp?.content?.trim();
+      const fieldKey = field && model && /^[a-zA-Z_$][\w$]*(?:\.[a-zA-Z_$][\w$]*)*$/.test(model)
+        ? model.split('.').at(-1) : undefined;
       const metadata =
-        formItem && (fieldLabel || help || required)
+        fieldKey || (formItem && (fieldLabel || help || required))
           ? {
+              fieldKey,
               fieldLabel: fieldLabel?.slice(0, 100),
               help: help?.slice(0, 120),
               required:
@@ -177,7 +204,7 @@ export function businessActions(include) {
       const options = transformOptionSources(source, id);
       if (
         !id.endsWith('.vue') ||
-        !/@click|v-on:click|v-model|@change|v-on:change|<Tooltip|<ATooltip|<a-tooltip/.test(
+        !/<(?:FormItem|AFormItem|a-form-item|Form\.Item)\b|@click|v-on:click|v-model|@change|v-on:change|<Tooltip|<ATooltip|<a-tooltip/.test(
           source,
         )
       )

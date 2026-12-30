@@ -2,6 +2,8 @@
 
 <INSTRUCTIONS>
 
+[AI 助手核心设计思路](docs/ai-agent-interaction-design.md#ai-助手核心设计思路)　静态扫描负责建立业务知识，编译时注入负责建立控件关联，运行时负责提供真实状态，DOM 和视觉识别负责兜底，由模型自主决定如何使用。
+
 [表头排序与虚拟列映射](docs/crud-sort-settings.md)
 
 [公共 CRUD 耗时操作与按钮防重](docs/crud-layout.md#耗时操作的防重与进度条)

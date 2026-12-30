@@ -126,3 +126,13 @@ test('静态工具提示的无事件普通按钮可以读取，不为真实点�
  assert.equal(code.match(/v-business-action:button/g)?.length,1);
  assert.equal(code.match(/@click="go"/g)?.length,1);
 });
+
+test('表单项为嵌套控件提供静态上下文，不把自定义组件变成可执行操作', () => {
+  const input = '<template><FormItem label="规格" name="size" help="单位厘米" required><section><MySelector v-model="x"/></section></FormItem><FormItem :label="lookup()"><Input.Search v-model="y"/></FormItem></template>';
+  const code = connectButtons(input);
+  assert.match(code, /FormItem v-business-action:context=.*单位厘米/);
+  assert.match(code, /Input.Search v-business-action:field/);
+  assert.doesNotMatch(code, /MySelector v-business-action/);
+  assert.equal(code.split('lookup()').length, 2);
+  assert.equal(connectButtons(code), code);
+});

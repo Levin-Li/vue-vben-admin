@@ -1,3 +1,4 @@
+import {fieldHints,safeControlText} from './control-state';
 // 只补充已发现控件的可见关系，不登记控件、不推断副作用，也不能改变授权。
 interface Control {
   label: string;
@@ -6,6 +7,10 @@ interface Control {
   resultRegion?: string;
   guidance?: string;
   required?: boolean;
+  missing?: boolean;
+  invalid?: boolean;
+  validation?: string;
+  display?: string;
   maxLength?: number;
 }
 export function describeRenderedControls<T extends Control>(
@@ -35,6 +40,14 @@ export function describeRenderedControls<T extends Control>(
           ?.querySelector('.ant-form-item-required')
       )
         item.required = true;
+      const hints = fieldHints(element);
+      if (hints?.required) item.required = true;
+      if (!item.guidance && hints?.help) item.guidance = safeControlText(hints.help);
+      if (item.required && item.display === '') item.missing = true;
+      const wrapper = element.closest('.ant-form-item');
+      const error = wrapper?.querySelector<HTMLElement>('.ant-form-item-explain-error');
+      if (element.getAttribute('aria-invalid') === 'true' || (error && visible(error))) item.invalid = true;
+      if (error && visible(error)) item.validation = safeControlText(error.innerText?.trim());
       const limit = element.getAttribute('maxlength');
       if (limit && /^\d{1,6}$/.test(limit))
         item.maxLength = Math.min(item.maxLength ?? 500, Number(limit));

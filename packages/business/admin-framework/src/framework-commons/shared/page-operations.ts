@@ -12,10 +12,15 @@ export interface PageOperation {
   confirm?: string;
   kind?: '输入' | '选择';
   options?: string[];
+  /** 仅本地复核完整候选；不能将模型参数当作当前可选范围。 */
+  accepts?: (value: string) => boolean;
   display?: string;
   format?: string;
   maxLength?: number;
   required?: boolean;
+  missing?: boolean;
+  invalid?: boolean;
+  validation?: string;
   guidance?: string;
   informationOnly?: boolean;
   formFields?: string[];
@@ -224,6 +229,9 @@ export function operationSession(
           found.format !== action.format ||
           found.maxLength !== action.maxLength ||
           found.required !== action.required ||
+          found.missing !== action.missing ||
+          found.invalid !== action.invalid ||
+          found.validation !== action.validation ||
           found.guidance !== action.guidance ||
           found.informationOnly!==action.informationOnly ||
           found.resultRegion !== action.resultRegion ||
@@ -244,7 +252,8 @@ export function operationSession(
       pending.set(id, async (value) => {
         if (Boolean(action.kind) !== (value !== undefined)) throw changed();
         await guard();
-        resolve();
+        const initial = resolve();
+        if (initial.accepts && !initial.accepts(value ?? '')) throw changed();
         if (
           (!readOnly || reason) &&
           !(await confirm(
@@ -256,6 +265,7 @@ export function operationSession(
           return '用户取消，未执行，停止该操作';
         await guard();
         const live = resolve();
+        if (live.accepts && !live.accepts(value ?? '')) throw changed();
         if(live.informationOnly)return live.guidance||'说明不可用';
         beforeRun?.(live);
         const result = await live.run(value, () => {
@@ -284,6 +294,9 @@ export function operationSession(
         format: action.format,
         maxLength: action.maxLength,
         required: action.required,
+        missing: action.missing,
+        invalid: action.invalid,
+        validation: action.validation,
         guidance: action.guidance,
         informationOnly:action.informationOnly,
         formFields: action.formFields,

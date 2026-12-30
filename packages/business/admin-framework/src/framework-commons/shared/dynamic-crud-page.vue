@@ -85,6 +85,10 @@ import { canInput, convert, mergeSchema, parseValues, publicField, rangeValue, s
 import { ordinaryResource, runApprovedTask, type PageWrite, type SubmitGuard } from '../app/ai-agent/crud/approval';
 import { usePageOperations, type PageOperation } from './page-operations';
 import {vUiLocal} from './ui-semantics';
+import { point as agentControlPoint } from '../app/ai-agent/control-hit';
+import { fieldDisplay, formElements, pageWindow, type ObservedField } from '../app/ai-agent/crud/page-state';
+import { safeControlText } from './control-state';
+import { isSensitiveField } from './agent-field-policy';
 import { registerPage } from '../app/ai-agent/page';
 import { useEffectiveRootFontSize } from '@vben-core/foundation/composables';
 import { CSS_VARIABLE_LAYOUT_CONTENT_HEIGHT } from '@vben-core/foundation/shared/constants';
@@ -9991,6 +9995,62 @@ function agentFormFieldRendered(field: CrudFieldConfig) {
   }
   return wizardActive.value || isPageDisplayGroupFieldVisible(field);
 }
+function agentFormMode() {
+  return briefActive.value ? 'brief' : quickFillActive.value ? 'quick' : wizardActive.value ? 'wizard' : 'normal';
+}
+
+// 统一通道和传统页面操作共用实际字段来源。知识与可执行控件分离，不把隐藏值投影给模型。
+function agentMetadata(root: HTMLElement, offset: number) {
+  if (listLocked.value || !autoSearchReady.value || exportModalOpen.value) return;
+  if (modalOpen.value) {
+    const container = formFieldsContainer.value;
+    const owners = container && formElements(container, root);
+    if (!owners) return;
+    const fields: ObservedField[] = [];
+    for (const field of visibleFormFields.value) {
+      const label = getFormFieldLabel(field);
+      if (!publicField(field) || isSensitiveField(label) || !safeControlText(label)) continue;
+      const box = owners.get(field.key);
+      const rendered = !!box && agentFormFieldRendered(field);
+      const required = !!(field.required || (briefActive.value && field.briefRequired)) && isComplexGroupEnabled(field);
+      const item: ObservedField = { key: field.key, label, type: field.type || 'text', rendered, required };
+      fields.push(item);
+      if (!rendered || hasFormFieldSlot(field)) continue;
+      const value = formState[field.key];
+      const options = field.type === 'select' ? getFormFieldOptions(field) : [];
+      item.writable = agentWritable(field);
+      item.missing = required && isEmptyChoiceValue(value) || undefined;
+      item.maxLength = field.maxLength;
+      item.guidance = safeControlText(getFormFieldHelp(field)) || undefined;
+      item.display = fieldDisplay(field, value, options);
+      if (editingRecord.value && item.display !== undefined) {
+        const before = fieldDisplay(field, editingRecord.value[field.key], options);
+        if (before !== item.display) item.previous = before;
+      }
+      if (options.length) {
+        const labels = options.flatMap(o => !o.disabled && safeControlText(o.label) ? [o.label as string] : []);
+        item.options = labels.slice(0, 12);
+        item.moreOptions = labels.length > 12 || undefined;
+      }
+    }
+    return { ...pageWindow(editingRecord.value ? 'edit' : 'create', fields, offset),
+      mode: agentFormMode(), step: wizardActive.value ? wizardStep.value + 1 : undefined,
+      steps: wizardActive.value ? wizardSteps.value.length : undefined };
+  }
+  const detail = actionResultOpen.value;
+  if (detail) {
+    const panel = drawerPanel.value?.element;
+    if (!actionResultUsesRetrievePolicy.value || !(panel instanceof HTMLElement) || !root.contains(panel)) return;
+  } else if (root.matches('[role=dialog],dialog,.ant-modal,.ant-drawer-content') || !root.matches('main,#__vben_main_content')) return;
+  const fields = detail ? getDetailDisplayFields() : orderedVisibleTableFields.value;
+  return pageWindow(detail ? 'detail' : 'list', fields.flatMap(f => {
+    if (!publicField(f) || !safeControlText(f.label) || hasTableCellSlot(f.key)) return [];
+    return [{key:f.key,label:f.label,type:f.type || 'text',
+      sortable: !detail && isTableFieldSortable(f) || undefined,
+      display: detail ? fieldDisplay(f, (flattenedDetailData.value as GenericRecord | undefined)?.[f.key], f.type === 'select' ? getTableDisplayFieldOptions(f) : []) : undefined}];
+  }), offset);
+}
+
 function agentContext(offset = 0) {
   const title = props.config.title;
   if (listLocked.value || !autoSearchReady.value) return { title, loading: true };
@@ -10013,13 +10073,7 @@ function agentContext(offset = 0) {
       title,
       view: editingRecord.value ? 'edit' : 'create',
       fieldCount: fields.length,
-      formMode: briefActive.value
-        ? 'brief'
-        : quickFillActive.value
-          ? 'quick'
-          : wizardActive.value
-            ? 'wizard'
-            : 'normal',
+      formMode: agentFormMode(),
       observedRenderedFieldCount: fields.filter(agentFormFieldRendered).length,
       values: agentSummary(windowFields(fields), formState),
       observationGuide: 'fields lists authorized available fields; rendered means displayed in the current mode and step. values may include fields currently hidden by the mode. Counts cover only these safe authorized fields and exclude protected controls such as passwords; never describe them as the total form count. Do not claim rendered visibility from availability or values.',
@@ -10905,13 +10959,59 @@ function sharedListButtons(scope:'toolbar'|'batch'):PageOperation[] {
         run:()=>runRowAction(action,records,batch?undefined:'toolbar')};
     });
 }
+// 复用原表单的选项和值范围，内部搜索框不代表选择器本身。仅修改当前工作副本。
+function visibleFormChoices(container: HTMLElement) {
+  const modal = container.closest<HTMLElement>('[role=dialog],.ant-modal,.ant-drawer-content');
+  if (!modal || submitting.value || (editingRecord.value ? !canEdit.value : !canCreate.value)) return;
+  const owners = formElements(container, modal);
+  const actions: PageOperation[] = [];
+  const revision = agentRevision();
+  const choices: unknown[] = [];
+  for (const field of displayedFormFields.value) {
+    if (field.type !== 'select' || field.multiple || field.allowInput || !agentWritable(field)) continue;
+    const box = owners?.get(field.key);
+    const selects = box?.querySelectorAll<HTMLElement>('.ant-select');
+    const element = selects?.length === 1 ? selects[0] : undefined;
+    const label = getFormFieldLabel(field);
+    if (!element || !safeControlText(label) || isSensitiveField(label) ||
+        element.matches('.ant-select-disabled,.ant-select-loading,[aria-disabled=true]') ||
+        element.querySelector('input:disabled,[aria-expanded=true]') ||
+        !agentControlPoint({ root: modal }, element)) continue;
+    const available = getFormFieldOptions(field);
+    const labels = available.flatMap(o => !o.disabled && safeControlText(o.label) ? [o.label as string] : []);
+    if (!labels.length || available.some(o => !['string','number','boolean'].includes(typeof o.value))) continue;
+    choices.push([field.key, available.map(o => [o.value, o.label, !!o.disabled])]);
+    actions.push({
+      accepts: value => labels.filter(label => label === value).length === 1,
+      element, key: 'form:' + field.key, kind: '选择', label,
+      options: labels.slice(0, 12), required: field.required,
+      display: fieldDisplay(field, formState[field.key], available)?.toString(),
+      run: (value, check) => {
+        check?.();
+        if (!value || revision !== agentRevision() || !modalOpen.value || !agentWritable(field) ||
+            !element.isConnected || !agentControlPoint({root: modal},element)) throw new Error('表单现场已变化');
+        const resolved = convert(field, value, getFormFieldOptions(field));
+        updateFormFieldInput(field, resolved);
+        handleSelectChange(field, resolved);
+        return formState[field.key] === resolved;
+      },
+    });
+  }
+  if (!actions.length) return;
+  return { path: pageEntryPath, title: props.config.title,
+    revision: JSON.stringify([revision, choices]), dialog:true, actions };
+}
+
 if (!props.embedded) usePageOperations(()=>{
   if (!pageActive.value || !canQuery.value || listLocked.value || !autoSearchReady.value ||
-      (route.matched?.at(-1)?.aliasOf?.path || route.path)!==pageEntryPath || modalOpen.value || exportModalOpen.value) return;
+      (route.matched?.at(-1)?.aliasOf?.path || route.path)!==pageEntryPath || exportModalOpen.value) return;
+  if (modalOpen.value) return formFieldsContainer.value ? visibleFormChoices(formFieldsContainer.value) : undefined;
   const detail=actionResultOpen.value;
   const source=activeDetailSource.value;
   if(detail && (!source || !actionResultUsesRetrievePolicy.value)) return;
   const rows=detail ? [source!] : agentRows();
+  const summaryFields = (detail ? getDetailDisplayFields() : orderedVisibleTableFields.value)
+    .filter(field => publicField(field) && !hasTableCellSlot(field.key));
   const actions=rows.flatMap((row,i)=>sharedButtons(row,detail?-1:i,detail));
   if(columnSettingsOpen.value && canCustomizeTableColumnsLocally.value){
     const popups=[...document.querySelectorAll<HTMLElement>('.vben-crud-column-popover')].filter(element=>element.getClientRects().length&&getComputedStyle(element).visibility!=='hidden');
@@ -10943,7 +11043,7 @@ if (!props.embedded) usePageOperations(()=>{
         search.push({
           key:'query:'+item.key, label:searchFieldName(item), target:'查询条件', readOnly:true,referenceScope:queryScope,
           kind:options?'选择':'输入', options,
-          display:item.kind==='range'?undefined:String(summary(item.field,searchState[item.key])??''),
+          display:item.kind==='range'?undefined:fieldDisplay(item.field,searchState[item.key],item.field.type === 'select' ? getFieldOptions(item.field,searchState) : [])?.toString(),
           run:(value,check)=>agentQuery({values:JSON.stringify({[item.key]:value})},check!),
         });
       }
@@ -10966,7 +11066,7 @@ if (!props.embedded) usePageOperations(()=>{
     },
     versioned: rows.some(row => Number.isSafeInteger(row.definitionVersion)),
     revision:JSON.stringify([agentRevision(),searchState,rows.map(row=>[rowLoadingScope(row),row.tenantId,row.optimisticLock,row.definitionVersion]),selectedRows.value.map(row=>[rowLoadingScope(row),row.tenantId,row.optimisticLock])]),
-    summary:(detail?'详情':'当前页记录数 '+visibleDataSource.value.length+'，展示前 '+rows.length+' 条，'+paginationText)+JSON.stringify(rows.map((r,i)=>({row:i+1,...agentSummary(orderedVisibleTableFields.value.filter(f=>!hasTableCellSlot(f.key)),r)}))),
+    summary:(detail?'详情':'当前页记录数 '+visibleDataSource.value.length+'，展示前 '+rows.length+' 条，'+paginationText)+JSON.stringify(rows.map((r,i)=>({row:i+1,...agentSummary(summaryFields,r)}))),
     actions};
 });
 const detachAgentPage = props.embedded
@@ -10986,6 +11086,7 @@ const detachAgentPage = props.embedded
       },
       revision: agentRevision,
       context: agentContext,
+      metadata: agentMetadata,
       act: agentAct,
       commit: agentCommit,
     });
@@ -12803,6 +12904,7 @@ watch(
                     "
                     :data-agent-focus="agentHighlight === 'form:' + field.key"
                     :data-crud-form-field="field.key"
+                    :data-sensitive="!publicField(field) || isSensitiveField(getFormFieldLabel(field)) || undefined"
                     :data-control-placeholder="getPlaceholder(field)"
                     :label="getFormFieldLabel(field)"
                     :required="

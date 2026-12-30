@@ -1,3 +1,4 @@
+import { fieldHints, ordinaryDisplay, restrictedField } from '../../shared/control-state';
 import { describeRenderedControls } from '../../shared/control-metadata';
 import { point } from './control-hit';
 import { browserValue } from '../../shared/control-value';
@@ -22,8 +23,9 @@ const localDisclosure = (el:HTMLElement) =>
   !el.matches('button[type=submit]');
 const stale = () =>
   new AgentPlanError('当前目标、画面或权限已变化，请重新观察。');
-function visible(el: HTMLElement) {
-  if (!el.isConnected || el.closest(deny) || !el.getClientRects().length)
+const passiveDeny = deny.split(',').filter(s => ![':disabled','[aria-disabled=true]'].includes(s)).join(',');
+function visible(el: HTMLElement, passive = false) {
+  if (!el.isConnected || el.closest(passive ? passiveDeny : deny) || !el.getClientRects().length)
     return false;
   const rect = el.getBoundingClientRect();
   if (rect.width < 3 || rect.height < 3) return false;
@@ -126,13 +128,14 @@ function label(el: HTMLElement) {
       own ||
       el.closest('[role=group]')?.getAttribute('aria-label') ||
       el.closest('.ant-form-item')?.querySelector('label')?.textContent ||
+      fieldHints(el)?.fieldLabel ||
       el.getAttribute('placeholder') ||
       (el.matches('button,[role=button]') ? el.innerText?.trim() : '') ||
       el.getAttribute('title') ||
       (el.tagName === 'INPUT' ? '' : el.innerText);
   if (!el.matches('input,textarea,select')) return short(raw);
   const name = raw?.trim().replace(/\s+/g, ' ') ?? '';
-  return name.length > 180 || protectedInput(el, name) ? '' : name;
+  return name.length > 180 || restrictedField(el, name) ? '' : name;
 }
 function description(el: HTMLElement) {
   if (!visible(el) || protectedInput(el)) return;
@@ -176,7 +179,8 @@ function description(el: HTMLElement) {
       ].includes(input.type)
     )
       return;
-    return { name, kind: '输入', filled: !!input.value, format: input.type };
+    return { name, kind: '输入', filled: !!input.value, format: input.type,
+      display: ordinaryDisplay(el, name) };
   }
   if (el.tagName === 'SELECT') {
     const select = el as HTMLSelectElement;
@@ -255,7 +259,8 @@ function stamp(el: HTMLElement) {
     r.y,
     r.width,
     r.height,
-    el.getAttribute('aria-controls'),
+    el.closest('[data-crud-form-field]')?.getAttribute('data-crud-form-field'),
+    el.getAttribute('aria-invalid'), fieldHints(el), el.getAttribute('aria-controls'),
     el.getAttribute('aria-required'),
     el.hasAttribute('required'),
     el.getAttribute('maxlength'),
@@ -286,6 +291,7 @@ export function interfaceSession(ctx: Context) {
   const pending = new Map<string, Candidate>();
   const names=new Map<string,number>();
   let overlay:HTMLElement|undefined;
+  let foregroundRoot: HTMLElement | undefined;
   let blocked=false;
   let seq = 0,
     path = '',
@@ -323,11 +329,15 @@ export function interfaceSession(ctx: Context) {
     const foreground = rootOf(document, document.body, count => { dialogCount = count; });
     if (foreground?.matches(dialogSelector) && !dialogCount) dialogCount = 1;
     blocked = !foreground;
+    foregroundRoot = !blocked && !dialogCount ? activeAreas[0]?.root :
+      activeAreas[0]?.root === foreground ? foreground ?? undefined : undefined;
     overlay=activeAreas.length===1 && activeAreas[0]!.root.matches('.ant-select-dropdown,.ant-picker-dropdown,.ant-popover')?activeAreas[0]!.root:undefined;
     path = nav.path;
     view = nav.viewKey;
     guard = nav.captureSessionGuard();
     const regions:Array<{kind:string;rendered:number;virtual:boolean|null;scrollable:boolean;next:boolean|null}>=[];
+    let passiveCount = 0;
+    const passiveFields: Array<{label:string;display?:string;disabled:boolean;readOnly:boolean}> = [];
     const choices: { label: string; checked: boolean }[] = [];
     const sections: { title: string; rows: number; state: string }[] = [];
     const fields = new Set<string>();
@@ -360,7 +370,7 @@ export function interfaceSession(ctx: Context) {
         if(!visible(el)||!point(area,el)||el.parentElement?.closest('.ant-table-wrapper,[role=grid],table'))continue;
         const scroll=el.querySelector<HTMLElement>('.ant-table-body,.rc-virtual-list-holder,.ant-table-tbody-virtual-holder')??el;
         const next=el.querySelector<HTMLElement>('.ant-pagination-next');
-        const rendered=[...el.querySelectorAll<HTMLElement>('tbody > tr:not(.ant-table-measure-row,.ant-table-placeholder),[role=row]:not(:has([role=columnheader])),[role=option]')].filter(visible).length;
+        const rendered=[...el.querySelectorAll<HTMLElement>('tbody > tr:not(.ant-table-measure-row,.ant-table-placeholder),[role=row]:not(:has([role=columnheader])),[role=option]')].filter(row => visible(row)).length;
         regions.push({kind:el.matches('[role=listbox],.rc-virtual-list-holder')?'list':'table',rendered,
           virtual:scroll.matches('.rc-virtual-list-holder,.ant-table-tbody-virtual-holder')?true:null,
           scrollable:scroll.scrollHeight>scroll.clientHeight&&scroll.clientHeight>0,
@@ -480,6 +490,17 @@ export function interfaceSession(ctx: Context) {
         }
       }
       for (const el of area.root.querySelectorAll<HTMLElement>(selectors)) {
+        if (el.matches('input:disabled,textarea:disabled,input[readonly],textarea[readonly],input[aria-disabled=true],textarea[aria-disabled=true]') &&
+            !el.closest('.ant-picker,.ant-select')) {
+          if (visible(el,true) && point(area,el) &&
+              !el.matches('input[type=hidden],input[type=password],input[type=file]')) {
+            const name = label(el);
+            if (name && !restrictedField(el,name) && passiveCount++ >= offset && passiveFields.length < 24)
+              passiveFields.push({ label:name,display:ordinaryDisplay(el,name),
+              disabled:el.matches(':disabled,[aria-disabled=true]'),readOnly:(el as HTMLInputElement).readOnly });
+          }
+          continue;
+        }
         if (!visible(el) || ctx.covered?.(el)) continue;
         const bitmap = el.tagName === 'CANVAS' || el.tagName === 'IMG';
         if (bitmap) {
@@ -587,7 +608,8 @@ export function interfaceSession(ctx: Context) {
     describeRenderedControls(available,
       item=>pending.get(item.id)?.el,item=>pending.get(item.id)?.area.root,visible,short);
     return {
-      dialogCount,
+      passiveFields, dialogCount,
+      passiveNext: passiveCount > offset + 24 ? offset + 24 : undefined,
       panelObstruction: !!obstruction,
       panelMoved: movedView === JSON.stringify([path, view]),
       controls:available,regions,
@@ -815,6 +837,7 @@ export function interfaceSession(ctx: Context) {
     act,
     uncover, restorePanel,
     overlayRoot:()=>overlay,
+    foreground:()=>foregroundRoot,
     blocked:()=>blocked,
     uniqueLabel:(name:string)=>names.get(name)===1,
     binding: (id: string) => {

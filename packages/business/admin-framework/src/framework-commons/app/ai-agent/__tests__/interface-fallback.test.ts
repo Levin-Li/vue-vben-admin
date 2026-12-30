@@ -399,3 +399,41 @@ it('重叠窗口只提供实际命中的前景，切换、并列和确认层均�
   expect(ui.inspect().controls).toEqual([]);
   expect(ui.blocked()).toBe(true);
 });
+
+it('普通输入返回实时显示、空值与约束，修改后旧引用失效，敏感和遮挡值不外发', async () => {
+  const { ui, hit } = setup();
+  document.querySelector('main')!.innerHTML =
+    '<form><input aria-label="观测点" required maxlength="24" value="南岸"><output role="status">待复核</output></form>';
+  const input = document.querySelector('input')!;
+  hit.mockReturnValue(input);
+  const [first] = ui.inspect().controls;
+  expect(first).toMatchObject({ display: '南岸', required: true, maxLength: 24 });
+  input.value = '';
+  await expect(ui.act(String(first!.id), '修改')).rejects.toThrow();
+  expect(ui.inspect().controls[0]).toMatchObject({ display: '', missing: true });
+  input.value = 'private@example.org';
+  expect(JSON.stringify(ui.inspect())).not.toContain('private@example');
+  input.value = '遮挡值';
+  hit.mockReturnValue(document.body);
+  expect(JSON.stringify(ui.inspect())).not.toContain('遮挡值');
+  hit.mockReturnValue(input);
+  input.setAttribute('autocomplete', 'one-time-code');
+  expect(ui.inspect().controls).toEqual([]);
+});
+
+it('只读输入与置灰字段提供状态而没有可执行引用，关联错误可区分', () => {
+  const { ui, hit } = setup();
+  document.querySelector('main')!.innerHTML =
+    '<input aria-label="版本说明" readonly value="一版">';
+  const input = document.querySelector('input')!;
+  hit.mockReturnValue(input);
+  const result = ui.inspect();
+  expect(result.controls).toHaveLength(0);
+  expect(result.passiveFields).toEqual([expect.objectContaining({label:'版本说明', display:'一版', readOnly:true})]);
+  input.readOnly = false;
+  input.disabled = true;
+  expect(ui.inspect().passiveFields[0]).toMatchObject({disabled:true});
+  input.disabled = false;
+  input.setAttribute('aria-invalid', 'true');
+  expect(ui.inspect().controls[0]).toMatchObject({invalid:true});
+});

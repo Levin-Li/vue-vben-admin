@@ -14,7 +14,7 @@ import { z } from 'zod/v4';
 import { operationSession } from '../../shared/page-operations';
 import type { Navigation } from './page';
 import { exclusive, taskJournal, watchDecision } from './action-task';
-import { canOperateCurrent, directory, openSidebar, pageLoading } from './page';
+import { canOperateCurrent, directory, openSidebar, pageLoading, pageMetadata } from './page';
 import {
   receiptKind,
   observeReceipts,
@@ -499,6 +499,10 @@ export function operationTools(ctx: Context) {
       return {revision,title:'当前前景不可安全操作',actions:[],messages:undefined,summary:undefined,errors:undefined,sections:undefined,feedback:undefined,pending:journal.pending(),scopeNotice:'请处理当前确认层或重新观察，不能穿透操作背景界面。'};
     }
     const overlay=ui.overlayRoot?.();
+    const knowledge = !overlay && dom.dialogCount < 2
+      ? pageMetadata(nav, ui.foreground(), offset)
+      : undefined;
+    if (knowledge) ctx.measure?.({kind:'metadata'});
     const items: Item[] = page.actions.filter(item=>!overlay || !!session.binding(item.id)?.element && overlay.contains(session.binding(item.id)!.element!));
     // 展开的候选项属于原选择器，单独点击会因确认框抢焦点导致候选关闭。
     const activeSelect = items.find(
@@ -538,6 +542,17 @@ export function operationTools(ctx: Context) {
       const dom=item.id.startsWith('ui');
       const operation=dom?undefined:session.binding(item.id);
       const target=dom?fallback?.binding(item.id):operation;
+      const key = target?.element?.closest('[data-crud-form-field]')?.getAttribute('data-crud-form-field');
+      if (key && knowledge && (['输入','选择'].includes(item.kind) || (item.kind === '点击' && target?.element?.matches('input,[role=combobox]')))) {
+        const matches = knowledge.fields.filter(f => f.rendered && f.key === key);
+        const field = matches.length === 1 ? matches[0] : undefined;
+        if (field) {
+          item = { ...item, field: key, display: field.display ?? item.display,
+            required: field.required ?? item.required, missing: field.missing,
+            guidance: field.guidance ?? item.guidance, options: item.options ?? field.options,
+            moreOptions: field.moreOptions, maxLength: field.maxLength ?? item.maxLength };
+        }
+      }
       const {id:internal,...metadata}=item;
       // 详情仍读取实时控件。无跨轮契约的只读控件仅在同一版本的局部重读期间保持编号。
       const stable=operation?.referenceScope;
@@ -559,6 +574,8 @@ export function operationTools(ctx: Context) {
       ...page,
       title: page.surface ? page.title : directory(nav, true).get(nav.path) || page.title,
       openDialogs: dom.dialogCount || undefined,
+      knowledge,
+      passiveFields: dom.passiveFields?.length ? dom.passiveFields : undefined,
       obstruction: dom.panelObstruction
         ? dom.panelMoved
           ? '浮窗已移过。对照两次结果，只有目标确实在另一侧时再用 uncover，勿来回移动查找相同内容。'
@@ -579,10 +596,9 @@ export function operationTools(ctx: Context) {
       errors: dom.errors.length ? dom.errors : undefined,
       visibleChoices: dom.choices.length ? dom.choices : undefined,
       visibleFieldLabels: dom.fields.length ? dom.fields : undefined,
-      next:
-        page.next == null
-          ? dom.next
-          : Math.min(page.next, dom.next ?? Infinity),
+      next: [page.next, dom.next, dom.passiveNext, knowledge?.next]
+        .filter((n): n is number => typeof n === 'number' && n > offset)
+        .sort((a,b) => a-b)[0],
       pending: journal.pending(),
     };
     const normalized = JSON.stringify({
@@ -1694,7 +1710,7 @@ export function operationTools(ctx: Context) {
 
     protocolTool(
       'observe',
-      '查看当前页面，groups 为 actions 的零起始下标。target 查看详情，targets 并查字段及关联，refs 重验 knowledgeRef 或 configurationRef 数组并只读查看历史内容，cursor 只续读控件。list 为业务分页，regions 只表示渲染现场，null 为未知。仅 reusable 可跨完整观察复用。since 仅用于同页增量。',
+      '查看当前页面。knowledge 给出当前业务字段、表单模式和原值变化，display 为当前展示值，缺省表示未知。仅 actions 是可派发控件，groups 为其零起始下标。target 查看详情，targets 并查字段及关联，refs 重验 knowledgeRef 或 configurationRef 数组并只读查看历史内容，cursor 续读字段和控件。list 为业务分页，regions 只表示渲染现场，null 为未知。仅 reusable 可跨完整观察复用。since 仅用于同页增量。',
       (args) =>
         guarded('观察页面', async () => {
           if ('uncover' in args) {

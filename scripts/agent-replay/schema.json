@@ -1,0 +1,10 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "tool": { "type": "string" },
+    "args": { "type": "string" },
+    "text": { "type": "string" }
+  },
+  "required": ["tool", "args", "text"]
+}

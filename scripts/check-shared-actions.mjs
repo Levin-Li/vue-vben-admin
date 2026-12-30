@@ -49,7 +49,7 @@ export function inspectPage(source, filename = 'sample.vue') {
     for (const child of node.children ?? []) walk(child);
   }
   if (descriptor.template?.ast) walk(descriptor.template.ast);
-  const buttons = controls.length;
+  const buttons = controls.filter(item => item.mode !== 'context').length;
   const transformed = inspectButtons(
     connectButtons(source, filename),
     filename,

@@ -1,4 +1,4 @@
-import { protectedInput } from './agent-field-policy';
+import { bindFieldHints, fieldHints, restrictedField, safeControlText } from './control-state';
 import { describeRenderedControls } from './control-metadata';
 import { browserValue } from './control-value';
 import type { ObjectDirective } from 'vue';
@@ -64,6 +64,22 @@ export function createBusinessAction(
     const owner = binding.instance,
       path = current() ?? owner?.$route?.path;
     const mode = binding.arg || 'button';
+    const context = binding.value;
+    if (mode === 'field' || mode === 'choice') {
+      bindFieldHints(el, typeof context?.fieldKey === 'string'
+        ? {fieldKey: context.fieldKey, fieldLabel: publicHint(context.fieldLabel),
+           help: publicHint(context.help), required: context.required === true || undefined}
+        : undefined);
+    }
+    if (mode === 'context') {
+      registry.delete(el);
+      bindFieldHints(el, owner && path && el.tagName && context && typeof context === 'object'
+        ? { fieldKey: typeof context.fieldKey === 'string' ? context.fieldKey : undefined,
+            fieldLabel: publicHint(context.fieldLabel), help: publicHint(context.help),
+            required: context.required === true || undefined }
+        : undefined);
+      return;
+    }
     if (
       !owner ||
       !path ||
@@ -105,6 +121,7 @@ export function createBusinessAction(
     mounted: bind,
     updated: (el, binding, node) => bind(el, binding, node, null),
     beforeUnmount(el) {
+      bindFieldHints(el);
       registry.delete(el);
     },
   };
@@ -122,7 +139,7 @@ function field(el: HTMLElement, state: State): PageOperation | undefined {
     );
     if (
       !label ||
-      protectedInput(toggle, label) ||
+      restrictedField(toggle, label) ||
       toggle.matches(':disabled,[aria-disabled="true"]')
     )
       return;
@@ -172,14 +189,14 @@ function field(el: HTMLElement, state: State): PageOperation | undefined {
       el.closest('label')?.firstChild?.textContent?.trim() ||
       input.labels?.[0]?.innerText ||
       el.closest('.ant-form-item')?.querySelector('label')?.textContent ||
-      state.fieldLabel ||
+      fieldHints(input)?.fieldLabel || state.fieldLabel ||
       input.getAttribute('placeholder') ||
       selector?.querySelector('.ant-select-selection-placeholder')
         ?.textContent ||
       selector?.querySelector('.ant-select-selection-item')?.textContent,
   );
   if (
-    !title || protectedInput(input, title, state.fieldLabel)
+    !title || restrictedField(input, title) || restrictedField(input, state.fieldLabel)
   )
     return;
 
@@ -256,7 +273,8 @@ function field(el: HTMLElement, state: State): PageOperation | undefined {
             ? input.placeholder
             : undefined,
     readOnly: state.mode !== 'choice',
-    display: !sensitive.test(display) ? text(display) : undefined,
+    display: !sensitive.test(display) && !input.closest('[data-crud-form-field],[data-query-item]')
+      ? safeControlText(display) : undefined,
     kind: selector || options ? '选择' : '输入',
     options: options?.slice(0, 30),
     run: async (value = '', check) => {

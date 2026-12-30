@@ -14,6 +14,7 @@ interface Menu {
   show?: boolean;
 }
 interface Page {
+  metadata?: (root: HTMLElement, offset: number) => import('./crud/page-state').PageState | undefined;
   resource?: string;
   demonstrate?: (action: string) => Promise<void>;
   title?: string;
@@ -127,6 +128,12 @@ export function directory(
   }
   visit(nav.menus);
   return entries;
+}
+export function pageMetadata(nav: Navigation, foreground: HTMLElement | undefined, offset: number) {
+  if (!foreground || !nav.captureSessionGuard || !canOperateCurrent(nav)) return;
+  const page = current(nav.path);
+  if (page?.ready?.() === false) return;
+  return page?.metadata?.(foreground, offset);
 }
 // 非 CRUD 路由仅用于本页视图操作，不能进入标准 CRUD 菜单或获得提交能力。
 export function viewTitle(nav?: Navigation) {
