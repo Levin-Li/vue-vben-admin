@@ -1,5 +1,7 @@
 # 后台前端模块发布说明
 
+[2026-12-30 组织与用户选择器 6.1.34 发布记录](releases/20261230-selector.md)
+
 [2026-12-30 助手、报表和流程组件发布记录](releases/20261230-agent-reports.md)
 
 [2026-12-27 菜单展示设置、详情操作与菜单表单修复发布](releases/20261227-menu-display-settings.md)
