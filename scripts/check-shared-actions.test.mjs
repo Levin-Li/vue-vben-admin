@@ -105,34 +105,103 @@ test('分组页签和展开开关可重复操作，具有调用副作用的按�
 });
 
 test('静态隔离区域不注入，动态授权区域保留运行时判断', () => {
-  const code = '<template><div data-agent-exclude="private"><button @click="hide">甲</button></div><div :data-agent-exclude="blocked"><button @click="show">乙</button></div></template>';
+  const code =
+    '<template><div data-agent-exclude="private"><button @click="hide">甲</button></div><div :data-agent-exclude="blocked"><button @click="show">乙</button></div></template>';
   const next = connectButtons(code, 'Demo.vue');
-  assert.equal(next,code.replace('<button @click="show"', '<button v-business-action:button @click="show"'));
+  assert.equal(
+    next,
+    code.replace(
+      '<button @click="show"',
+      '<button v-business-action:button @click="show"',
+    ),
+  );
 });
 
 test('自动关联静态表单约束，不重放绑定、动态说明或业务处理器', () => {
-  const source='<template><FormItem label="水位" required help="只接受厘米"><Input v-model:value="form.level" :placeholder="describe()"/></FormItem><Button @click="save(form)" :title="explain()">确认</Button></template>';
-  const compiled=connectButtons(source);
-  assert.match(compiled,/v-business-action:field=.*只接受厘米/);
-  assert.match(compiled,/required.*true/);
-  for (const text of ['form.level','describe()','explain()','save(form)']) assert.equal(compiled.split(text).length,2);
-  assert.equal(connectButtons(compiled),compiled);
+  const source =
+    '<template><FormItem label="水位" required help="只接受厘米"><Input v-model:value="form.level" :placeholder="describe()"/></FormItem><Button @click="save(form)" :title="explain()">确认</Button></template>';
+  const compiled = connectButtons(source);
+  assert.match(compiled, /v-business-action:field=.*只接受厘米/);
+  assert.match(compiled, /required.*true/);
+  for (const text of ['form.level', 'describe()', 'explain()', 'save(form)'])
+    assert.equal(compiled.split(text).length, 2);
+  assert.equal(connectButtons(compiled), compiled);
 });
 
-test('静态工具提示的无事件普通按钮可以读取，不为真实点击、动态属性或提交按钮开放此能力',()=>{
- const source='<template><Tooltip title="说明"><button aria-label="字段说明" type="button">?</button></Tooltip><Tooltip title="说明"><button type="button" aria-label="甲" @click="go">?</button><button type="submit" aria-label="乙">?</button><button type="button" aria-label="丙" v-bind="attrs">?</button></Tooltip><Tooltip :title="hint"><button type="button" aria-label="丁">?</button></Tooltip></template>';
- const code=connectButtons(source,'Fixture.vue');
- assert.equal(code.match(/v-business-action:hint/g)?.length,1);
- assert.equal(code.match(/v-business-action:button/g)?.length,1);
- assert.equal(code.match(/@click="go"/g)?.length,1);
+test('静态工具提示的无事件普通按钮可以读取，不为真实点击、动态属性或提交按钮开放此能力', () => {
+  const source =
+    '<template><Tooltip title="说明"><button aria-label="字段说明" type="button">?</button></Tooltip><Tooltip title="说明"><button type="button" aria-label="甲" @click="go">?</button><button type="submit" aria-label="乙">?</button><button type="button" aria-label="丙" v-bind="attrs">?</button></Tooltip><Tooltip :title="hint"><button type="button" aria-label="丁">?</button></Tooltip></template>';
+  const code = connectButtons(source, 'Fixture.vue');
+  assert.equal(code.match(/v-business-action:hint/g)?.length, 1);
+  assert.equal(code.match(/v-business-action:button/g)?.length, 1);
+  assert.equal(code.match(/@click="go"/g)?.length, 1);
 });
 
 test('表单项为嵌套控件提供静态上下文，不把自定义组件变成可执行操作', () => {
-  const input = '<template><FormItem label="规格" name="size" help="单位厘米" required><section><MySelector v-model="x"/></section></FormItem><FormItem :label="lookup()"><Input.Search v-model="y"/></FormItem></template>';
+  const input =
+    '<template><FormItem label="规格" name="size" help="单位厘米" required><section><MySelector v-model="x"/></section></FormItem><FormItem :label="lookup()"><Input.Search v-model="y"/></FormItem></template>';
   const code = connectButtons(input);
   assert.match(code, /FormItem v-business-action:context=.*单位厘米/);
   assert.match(code, /Input.Search v-business-action:field/);
   assert.doesNotMatch(code, /MySelector v-business-action/);
   assert.equal(code.split('lookup()').length, 2);
   assert.equal(connectButtons(code), code);
+});
+
+test('挂载关系覆盖异步组件、组件别名和包导出，未挂载的导入不计入', () => {
+  const source = `<script setup>
+import { WorkflowRuntimeWorkbench as AliasBoard } from '@levin/bpm-runtime-ui'
+const FlightLog = defineAsyncComponent(() => import('./log.vue'))
+const NotMounted = defineAsyncComponent(() => import('./unused.vue'))
+</script><template><flight-log/><AliasBoard/></template>`;
+  assert.deepEqual(inspectPage(source).mounted, [
+    ['flight-log', './log.vue', 'default'],
+    ['AliasBoard', '@levin/bpm-runtime-ui', 'WorkflowRuntimeWorkbench'],
+  ]);
+});
+test('跨包挂载和异步页面组件与当前路由关联，报告保留静态未覆盖的项', () => {
+  const { pages } = checkRoutes([
+    { resource: 'flow', view: './views/workflow-definition/index.vue' },
+    { resource: 'ddl', view: './views/domain-data-dynamic-model/index.vue' },
+  ]);
+  assert.ok(
+    pages[0].dependencies.some((p) => p.endsWith('workflow-graph-canvas.vue')),
+  );
+  assert.ok(pages[1].dependencies.some((p) => p.endsWith('publish-roles.vue')));
+});
+
+test('只有具有点击处理的受信卡片或图形可关联，静态隔离、动态 HTML 和修饰事件不提升权限', () => {
+  const code =
+    '<template><article @click="show(item)"><strong>{{item.name}}</strong></article><div @click.stop/><div @click="toggle" v-html="text"/><svg><rect @click.stop="choose(item)"><title>{{item.name}}</title></rect></svg><div data-agent-exclude><article @click="hide"/></div></template>';
+  const next = connectButtons(code);
+  assert.equal(next.split('v-business-action:activate').length - 1, 2);
+  assert.equal(connectButtons(next), next);
+  assert.equal(
+    inspectPage(code).unsupported.find((x) => x.tag === 'div').kind,
+    'modifier',
+  );
+});
+
+test('只有已导入组件库的开关且无处理器时使用实际事件，保留原监听和同名自定义控件', () => {
+  const source = `<script setup>import { Switch as Lamp } from 'ant-design-vue'</script>
+ <template><Lamp @click.stop @change="changed"/><Switch @click.stop/><Lamp @click.stop="run"/><div @click.stop/></template>`;
+  const code = connectButtons(source);
+  assert.match(code, /<Lamp @click="[^"]*stopPropagation/);
+  assert.ok(code.includes('@change="changed"'));
+  assert.ok(
+    code.includes(
+      '<Switch @click.stop/><Lamp @click.stop="run"/><div @click.stop/>',
+    ),
+  );
+  assert.equal(connectButtons(code), code);
+});
+
+test('按组件库导入识别局部别名，保留偏移、幂等和同名业务组件边界',()=>{
+ const code=`<script setup lang="ts">import {Input as Entry, Textarea as Note} from 'ant-design-vue';import FreeText from './free.vue'</script>
+ <template><Entry v-model:value="draft.subject"/><Note v-model:value="draft.note"/><FreeText v-model="other"/></template>`;
+ const compiled=connectButtons(code);
+ assert.match(compiled,/<Entry v-business-action:field/);
+ assert.match(compiled,/<Note v-business-action:field/);
+ assert.doesNotMatch(compiled,/<FreeText v-business-action/);
+ assert.equal(connectButtons(compiled),compiled);
 });

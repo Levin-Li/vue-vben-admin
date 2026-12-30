@@ -437,3 +437,109 @@ it('只读输入与置灰字段提供状态而没有可执行引用，关联错�
   input.setAttribute('aria-invalid', 'true');
   expect(ui.inspect().controls[0]).toMatchObject({invalid:true});
 });
+
+it('分页、单选和范围日期按当前可见状态补齐，禁用与遮挡不能操作',()=>{
+ const {ui,hit}=setup();
+ const main=document.querySelector('main')!;
+ main.innerHTML='<ul class="ant-pagination"><li class="ant-pagination-item ant-pagination-item-active">1</li><li class="ant-pagination-item">2</li></ul><label class="ant-radio-wrapper"><input type="radio" checked>蓝色</label><label class="ant-radio-wrapper ant-radio-wrapper-disabled"><input type="radio" disabled>红色</label><div class="ant-picker ant-picker-range"><input placeholder="起始" value="2025-06-10" readonly><input placeholder="结束" value="2025-06-13" readonly></div>';
+ const items=[...main.querySelectorAll<HTMLElement>('li,label,.ant-picker input')];
+ items.forEach((item,i)=>vi.spyOn(item,'getBoundingClientRect').mockReturnValue(new DOMRect(i*100,0,60,30)));
+ hit.mockImplementation(x=>items[Math.floor(x/100)]!);
+ const list=ui.inspect().controls;
+ expect(list).toEqual(expect.arrayContaining([expect.objectContaining({label:'第2页'}),expect.objectContaining({label:'蓝色',checked:true}),expect.objectContaining({display:'2025-06-10'})]));
+ expect(JSON.stringify(list)).not.toContain('红色');
+ hit.mockReturnValue(document.body);
+ expect(ui.inspect().controls).toEqual([]);
+});
+
+it('树选择器分开暴露展开和选择，禁用分支和背景不可触达',async()=>{
+ const {ui,hit}=setup();
+ const popup=document.createElement('div');
+ popup.className='ant-select-dropdown ant-tree-select-dropdown';
+ popup.innerHTML='<div class="ant-select-tree-treenode"><span class="ant-select-tree-switcher ant-select-tree-switcher_close"></span><span class="ant-select-tree-title">原料</span></div><div class="ant-select-tree-treenode-disabled"><span class="ant-select-tree-title">受限</span></div>';
+ document.body.append(popup);
+ const [toggle,node]=popup.querySelectorAll<HTMLElement>('span');
+ vi.spyOn(node!,'getBoundingClientRect').mockReturnValue(new DOMRect(120,0,50,50));
+ hit.mockImplementation(x=>x>100?node!:toggle!);
+ const {controls}=ui.inspect();
+ expect(controls.map(c=>c.label)).toEqual(['展开或折叠 原料','原料']);
+ const click=vi.fn();node!.onclick=click;
+ node!.parentElement!.classList.add('ant-select-tree-treenode-disabled');
+ await expect(ui.act(controls[1]!.id)).rejects.toThrow();
+ expect(click).not.toHaveBeenCalled();
+});
+
+it('未注入的卡片、越页、替换后的旧引用和独立子控件不会触发卡片',async()=>{
+ const {bindActivation}=await import('../../../shared/activation');
+ const {ui,hit}=setup();
+ const main=document.querySelector('main')!;
+ main.innerHTML='<article><strong>航拍记录</strong><button>收藏</button></article>';
+ const card=main.querySelector('article')!;
+ const click=vi.fn();card.onclick=click;
+ hit.mockReturnValue(card);
+ expect(ui.inspect().controls).toEqual([]);
+ bindActivation(card,'/other');
+ try{
+   expect(ui.inspect().controls).toEqual([]);
+   bindActivation(card,'/demo');
+   const [entry]=ui.inspect().controls;
+   expect(entry?.label).toBe('航拍记录');
+   bindActivation(card,'/demo');
+   await expect(ui.act(entry!.id)).rejects.toThrow();
+   hit.mockReturnValue(card.querySelector('button')!);
+   expect(ui.inspect().controls.map(x=>x.label)).toEqual(['收藏']);
+   hit.mockReturnValue(card);
+   card.setAttribute('aria-disabled','true');
+   expect(ui.inspect().controls).toEqual([]);
+   expect(click).not.toHaveBeenCalled();
+ }finally{bindActivation(card)}
+});
+
+it('外层规则阻止展示，范围日期和选项不泄露受保护字段',()=>{
+ const {ui,hit}=setup();
+ const main=document.querySelector('main')!;
+ main.innerHTML='<section data-sensitive="true"><div role="status">不可显示的值</div><label class="ant-checkbox-wrapper"><input type="checkbox">私密选择</label></section>';
+ hit.mockReturnValue(main.querySelector('div'));
+ const page=ui.inspect();
+ expect(page.messages).toEqual([]);
+ expect(page.controls).toEqual([]);
+});
+
+it('SVG 只有真实曲线命中才可操作，遮挡和空白不能触发',async()=>{
+ const {point}=await import('../control-hit');
+ const {hit}=setup();
+ const main=document.querySelector('main')!;
+ const curve=document.createElement('div');
+ main.append(curve);
+ vi.spyOn(curve,'matches').mockReturnValue(true);
+ Object.assign(curve,{getScreenCTM:()=>({}),getTotalLength:()=>100,getPointAtLength:(n:number)=>({matrixTransform:()=>({x:n,y:4})})});
+ hit.mockImplementation((x,y)=>x===25&&y===4?curve:document.body);
+ expect(point({root:main},curve)).toEqual({clientX:25,clientY:4});
+ hit.mockReturnValue(document.body);
+ expect(point({root:main},curve)).toBeUndefined();
+});
+
+it('前景排除区域不能通过另挂的下拉候选或背景继续交互',()=>{
+ const {ui,hit}=setup();
+ document.body.insertAdjacentHTML('beforeend','<div role="dialog" data-agent-exclude><input value="私密" /></div><div class="ant-select-dropdown"><div role="option">不公开</div></div>');
+ hit.mockReturnValue(document.querySelector('[role=option]')!);
+ expect(ui.inspect().controls).toEqual([]);
+ expect(ui.blocked()).toBe(true);
+});
+
+it('动态切换为拖拽模式后保留原有拖拽，不再执行旧点击',async()=>{
+ const {bindActivation}=await import('../../../shared/activation');
+ const {ui,hit}=setup();
+ const main=document.querySelector('main')!;
+ main.innerHTML='<div aria-label="项目甲"><span>项目甲</span></div>';
+ const item=main.firstElementChild as HTMLElement;
+ hit.mockReturnValue(item);
+ bindActivation(item,'/demo');
+ try {
+   const first=ui.inspect().controls[0]!;
+   expect(first.kind).toBe('点击');
+   item.setAttribute('draggable','true');
+   await expect(ui.act(first.id)).rejects.toThrow();
+   expect(ui.inspect().controls[0]?.kind).toBe('拖拽');
+ }finally{bindActivation(item)}
+});

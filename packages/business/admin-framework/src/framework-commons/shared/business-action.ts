@@ -1,3 +1,4 @@
+import {bindActivation} from './activation';
 import { bindFieldHints, fieldHints, restrictedField, safeControlText } from './control-state';
 import { describeRenderedControls } from './control-metadata';
 import { browserValue } from './control-value';
@@ -35,7 +36,7 @@ function notice(node: HTMLElement) {
     : content;
 }
 const blocked =
-  '[data-agent-exclude],[hidden],[inert],[aria-hidden="true"],[aria-disabled="true"],[aria-busy="true"],.ant-btn-loading,.ant-modal-confirm,.ant-popconfirm,.ant-select-disabled,.agent-panel';
+  '[data-sensitive=true],[data-encrypted=true],[data-agent-exclude],[hidden],[inert],[aria-hidden="true"],[aria-disabled="true"],[aria-busy="true"],.ant-btn-loading,.ant-modal-confirm,.ant-popconfirm,.ant-select-disabled,.agent-panel';
 function eligible(el: HTMLElement) {
   if (
     !el.isConnected ||
@@ -64,6 +65,11 @@ export function createBusinessAction(
     const owner = binding.instance,
       path = current() ?? owner?.$route?.path;
     const mode = binding.arg || 'button';
+    if (mode === 'activate') {
+      bindActivation(el, owner && path && typeof vnode.props?.onClick === 'function' &&
+        el.matches?.('article,section,li,div,span,rect') ? path : undefined);
+      return;
+    }
     const context = binding.value;
     if (mode === 'field' || mode === 'choice') {
       bindFieldHints(el, typeof context?.fieldKey === 'string'
@@ -121,6 +127,7 @@ export function createBusinessAction(
     mounted: bind,
     updated: (el, binding, node) => bind(el, binding, node, null),
     beforeUnmount(el) {
+      bindActivation(el);
       bindFieldHints(el);
       registry.delete(el);
     },

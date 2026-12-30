@@ -6,7 +6,7 @@ import type { TaskAuthorization } from '../app/ai-agent/authorization';
 import { verifySavedPageDisplay } from './page-display-verification';
 import { applyCrudFieldForceUpdates } from './crud-submit-fields';
 import { isRequiredSubmitField, requiredSubmitModeError, requiredSubmitValueError, requiredSubmitHidden } from './crud-required-submit';
-import { queryPanelLayout, inlineQueryVisibleCount, singleRowQueryScale, naturalQueryRangeWidth, naturalQuerySingleWidth, defaultCrudKeepAlive, inlineQueryRectsSpanMultipleRows, inlineQueryRectsOverflowHorizontally } from './crud-query-layout';
+import { queryActionSizes, queryPanelLayout, inlineQueryVisibleCount, singleRowQueryScale, naturalQueryRangeWidth, naturalQuerySingleWidth, defaultCrudKeepAlive, inlineQueryRectsSpanMultipleRows, inlineQueryRectsOverflowHorizontally } from './crud-query-layout';
 import type { QueryRowRect } from './crud-query-layout';
 import { isCrudSingleLineTextInputField, isCrudTextValueField, resolveCrudTextInputSetting, trimCrudSingleLineInputValue } from './crud-input-normalization';
 import { crudQueryFieldHoverTitle } from './crud-query-field-hint';
@@ -4050,16 +4050,21 @@ function updateSearchPanelWidth() {
     }
     if(JSON.stringify(measured)!==JSON.stringify(queryNativeWidths.value))queryNativeWidths.value=measured;
   }
-  const controls=searchActionsRef.value;
-  if(controls){
-    const toggle=controls.querySelector('.crud-query-toggle');
-    const total=controls.firstElementChild?.getBoundingClientRect().width??controls.getBoundingClientRect().width;
-    const toggleStyle=toggle?getComputedStyle(toggle):undefined;
-    const margins=(parseFloat(toggleStyle?.marginLeft||'0')+parseFloat(toggleStyle?.marginRight||'0'));
-    const extra=toggle?toggle.getBoundingClientRect().width+(margins+8*designScale.value)*interfaceZoom():0;
-    const width=(total-extra)/(interfaceZoom()*designScale.value);
-    if(toggle)queryDisclosureWidth.value=extra/(interfaceZoom()*designScale.value);
-    if(Math.abs(queryActionWidth.value-width)>.5)queryActionWidth.value=Math.max(0,width);
+  const controls = searchActionsRef.value?.firstElementChild;
+  if (controls) {
+    const style = getComputedStyle(controls);
+    const gap = /flex|grid/.test(style.display) ? Number.parseFloat(style.columnGap) || 0 : 0;
+    const buttons = [...controls.children].filter(el => el.getClientRects().length).map(el => {
+      const css = getComputedStyle(el);
+      return {
+        width: el.getBoundingClientRect().width,
+        margin: (Number.parseFloat(css.marginLeft) || 0) + (Number.parseFloat(css.marginRight) || 0),
+        toggle: el.classList.contains('crud-query-toggle'),
+      };
+    });
+    const sizes = queryActionSizes(buttons, gap, interfaceZoom(), designScale.value);
+    if (sizes.disclosure !== undefined) queryDisclosureWidth.value = sizes.disclosure;
+    if (Math.abs(queryActionWidth.value - sizes.base) > 0.5) queryActionWidth.value = sizes.base;
   }
   if (inlineQuery.value) scheduleInlineQueryFitCheck();
 }

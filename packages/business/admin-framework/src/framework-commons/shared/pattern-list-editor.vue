@@ -282,6 +282,7 @@ function updateTestValue(value: string) {
             <Button
               :disabled="disabled || !draftValue.trim()"
               class="shrink-0"
+              aria-label="加入"
               data-test="pattern-list-add"
               size="small"
               type="default"
@@ -304,6 +305,7 @@ function updateTestValue(value: string) {
               v-model:value="editingValue"
               :disabled="disabled"
               class="min-w-0 flex-1"
+              :aria-label="`编辑内容第${index + 1}项`"
               data-test="pattern-list-edit-input"
               size="small"
               @keydown="handleEditKeydown"
@@ -311,6 +313,8 @@ function updateTestValue(value: string) {
             <Tooltip v-else :mouse-enter-delay="0.8" :title="pattern">
               <div
                 class="min-w-0 flex-1 truncate font-mono text-sm"
+                role="status"
+                :aria-label="`列表第${index + 1}项，共${patterns.length}项`"
                 data-test="pattern-list-row-value"
               >
                 {{ pattern }}
@@ -324,6 +328,7 @@ function updateTestValue(value: string) {
                 <Tooltip title="保存">
                   <Button
                     :disabled="disabled"
+                    :aria-label="`保存第${index + 1}项`"
                     data-test="pattern-list-save"
                     size="small"
                     type="text"
@@ -335,6 +340,7 @@ function updateTestValue(value: string) {
                 <Tooltip title="取消">
                   <Button
                     :disabled="disabled"
+                    :aria-label="`取消第${index + 1}项`"
                     data-test="pattern-list-cancel"
                     size="small"
                     type="text"
@@ -347,6 +353,7 @@ function updateTestValue(value: string) {
               <template v-else>
                 <Tooltip title="复制">
                   <Button
+                    :aria-label="`复制第${index + 1}项`"
                     data-test="pattern-list-copy-item"
                     size="small"
                     type="text"
@@ -358,6 +365,7 @@ function updateTestValue(value: string) {
                 <Tooltip title="编辑">
                   <Button
                     :disabled="disabled"
+                    :aria-label="`编辑第${index + 1}项`"
                     data-test="pattern-list-edit"
                     size="small"
                     type="text"
@@ -370,6 +378,7 @@ function updateTestValue(value: string) {
                   <Button
                     :disabled="disabled"
                     danger
+                    :aria-label="`删除第${index + 1}项`"
                     data-test="pattern-list-delete"
                     size="small"
                     type="text"
@@ -414,6 +423,7 @@ function updateTestValue(value: string) {
       <Tooltip v-if="testable" :title="`测试匹配（${matchModeLabel}）`">
         <Button
           :disabled="disabled"
+          aria-label="测试匹配"
           data-test="pattern-list-test"
           shape="circle"
           size="small"
@@ -426,6 +436,7 @@ function updateTestValue(value: string) {
       <Tooltip title="复制 JSON 数组">
         <Button
           :disabled="patterns.length === 0"
+          aria-label="复制 JSON 数组"
           data-test="pattern-list-copy-json"
           shape="circle"
           size="small"

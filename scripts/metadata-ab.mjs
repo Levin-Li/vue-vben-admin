@@ -8,14 +8,24 @@ import { createServer } from 'vite';
 // 只对隔离数据运行，显式开启时会使用当前 Codex 登录和额度。
 if (
   process.argv[2] !== '--live' ||
-  (process.argv[3] && !['1', '2', '3'].includes(process.argv[3]))
+  (process.argv[3] &&
+    !['1', '2', '3', 'routes', 'controls'].includes(process.argv[3]))
 )
   throw Error('真实模型验收需要显式 --live');
 const folder = resolve(import.meta.dirname, 'agent-replay');
 const outputDir = mkdtempSync(resolve(tmpdir(), 'metadata-ab-'));
 console.log('output', outputDir);
+const routeRun = process.argv[3] === 'routes',
+  controlsRun = process.argv[3] === 'controls';
 const root = resolve(import.meta.dirname, '../apps/bootstrap-app');
-const entry = resolve(import.meta.dirname, 'agent-replay/metadata-fixture.mjs');
+const entry = resolve(
+  import.meta.dirname,
+  routeRun
+    ? 'agent-replay/route-fixture.mjs'
+    : controlsRun
+      ? 'agent-replay/controls-fixture.mjs'
+      : 'agent-replay/metadata-fixture.mjs',
+);
 process.chdir(root);
 process.env.LEVIN_DEV_BACKEND_TARGET = 'http://127.0.0.1:1';
 const server = await createServer({
@@ -30,6 +40,10 @@ const server = await createServer({
         replacement: resolve(root, 'node_modules/vue-router'),
       },
       { find: 'pinia', replacement: resolve(root, 'node_modules/pinia') },
+      ...['bpm-runtime-ui', 'bpm-designer'].map((name) => ({
+        find: '@levin/' + name,
+        replacement: resolve(root, '../../packages/business/' + name + '/src'),
+      })),
       {
         find: '@levin/admin-framework',
         replacement: resolve(
@@ -40,7 +54,11 @@ const server = await createServer({
     ],
   },
   plugins: [
-    businessActions((id) => id.endsWith('/metadata-packing.vue')),
+    businessActions(
+      (id) =>
+        id.endsWith('/metadata-packing.vue') ||
+        id.endsWith('/interaction-probe.vue'),
+    ),
     {
       name: 'offline-host-test',
       enforce: 'pre',
@@ -64,10 +82,11 @@ try {
   const base = new URL('/', server.resolvedUrls.local[0]).href;
   browser = await chromium.launch({ channel: 'chrome', headless: true });
   async function exercise([id, prompt], extended) {
+    const errors = [];
     const page = await browser.newPage({
       viewport: { width: 1600, height: 960 },
     });
-    page.on('pageerror', (e) => console.error(e.message.slice(0, 180)));
+    page.on('pageerror', (e) => errors.push(e.message.slice(0, 140)));
     page.on('response', (r) => {
       if (r.status() >= 400)
         console.error(r.status(), new URL(r.url()).pathname.slice(-105));
@@ -124,7 +143,7 @@ try {
         error = 'sensitive';
         throw Error(error);
       }
-      if (seq > 9) {
+      if (seq > (routeRun ? 4 : 9)) {
         error = 'limit';
         throw Error(error);
       }
@@ -242,6 +261,23 @@ try {
     }
     const data = await page.evaluate(() => ({
       record: window.record,
+      visible: document
+        .getElementById('probe-business')
+        ?.innerText?.slice(0, 1800),
+      controls: [
+        ...document.querySelectorAll(
+          '#probe-business button, #probe-business input, #probe-business [role=tab]',
+        ),
+      ]
+        .filter((el) => el.getClientRects().length)
+        .map(
+          (el) =>
+            el.innerText ||
+            el.getAttribute('aria-label') ||
+            el.getAttribute('placeholder'),
+        )
+        .filter(Boolean)
+        .slice(0, 60),
       form: [...document.querySelectorAll('input,textarea')]
         .filter(
           (e) =>
@@ -266,6 +302,7 @@ try {
       output,
       bytes,
       ms: Date.now() - started,
+      errors,
       ...data,
     };
     writeFileSync(dir + '/result.json', JSON.stringify(result));
@@ -283,15 +320,51 @@ try {
     if (error && error !== 'limit')
       throw Error('验收遇到异常 ' + id + ' ' + error);
   }
-  const tasks = JSON.parse(readFileSync(folder + '/tasks.json'));
-  const batches = [tasks.slice(0, 3), tasks.slice(3, 9), tasks.slice(9)];
-  for (const [i, batch] of batches.entries()) {
-    if (process.argv[3] && process.argv[3] !== String(i + 1)) continue;
-    await Promise.all(
-      Array.from({ length: Math.min(3, batch.length) }, async () => {
-        while (batch.length) await exercise(batch.shift(), i === 2);
-      }),
+  const tasks = JSON.parse(
+    readFileSync(
+      folder +
+        (routeRun
+          ? '/interaction-goals.json'
+          : controlsRun
+            ? '/control-goals.json'
+            : '/tasks.json'),
+    ),
+  );
+  if (routeRun)
+    for (const row of tasks)
+      row[1] += '。请找出这里实际提供的一项操作或查询条件，只查看，不修改。';
+  if (routeRun || controlsRun) {
+    const requested = new Set(process.argv.slice(4));
+    const pending = tasks.filter(
+      ([key]) => !requested.size || requested.has(key),
     );
+    if (requested.size && pending.length !== requested.size)
+      throw Error('未知样本');
+    const workers = Array.from(
+      { length: Math.min(3, pending.length) },
+      async () => {
+        while (pending.length) {
+          const task = pending.shift();
+          try {
+            await exercise(task, false);
+          } catch (e) {
+            console.error('case failed', task[0], e.message.slice(0, 120));
+            process.exitCode = 1;
+          }
+        }
+      },
+    );
+    await Promise.all(workers);
+  } else {
+    const batches = [tasks.slice(0, 3), tasks.slice(3, 9), tasks.slice(9)];
+    for (const [i, batch] of batches.entries()) {
+      if (process.argv[3] && process.argv[3] !== String(i + 1)) continue;
+      await Promise.all(
+        Array.from({ length: Math.min(3, batch.length) }, async () => {
+          while (batch.length) await exercise(batch.shift(), i === 2);
+        }),
+      );
+    }
   }
 } finally {
   await browser?.close();

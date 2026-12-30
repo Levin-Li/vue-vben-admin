@@ -143,3 +143,9 @@ it('操作说明来自已授权接口声明，去除私有实现、受限动作�
  expect(result[0]).toMatchObject({operations:[{label:'刷新',description:'仅计算可见范围'}]});
  expect(JSON.stringify(result)).not.toMatch(/机密范围|privateHandler|internal.example/);
 });
+
+it('自然语言分开提及多个对象时，复合入口不能被两个单项入口挤掉', () => {
+  const pages=['设备管理','仓库管理','设备与仓库'].map(title=>({title,breadcrumb:'现场 → '+title,names:[title],actions:[],help:[]}));
+  expect(matchPages('我想按仓库找设备',pages).map(p=>p.title)).toContain('设备与仓库');
+  expect(matchPages('查看设备管理',pages).map(p=>p.title)).toEqual(['设备管理']);
+});

@@ -140,3 +140,22 @@ export function inlineQueryRectsOverflowHorizontally(
       rect.right > bounds.right + tolerance,
   );
 }
+
+// 分开测量常驻操作和可选的展开控件。不能从整组宽度中扣除假定的间距，
+// 边界上会让同一排字段在显示和隐藏展开控件之间往复切换。
+export function queryActionSizes(
+  buttons: Array<{width: number; margin: number; toggle?: boolean}>,
+  columnGap: number,
+  zoom: number,
+  scale: number,
+) {
+  const fixed = buttons.filter(b => !b.toggle);
+  const toggle = buttons.find(b => b.toggle);
+  const width = (b: typeof buttons[number]) => b.width / zoom + b.margin;
+  const base = fixed.reduce((sum,b) => sum + width(b),0) +
+    Math.max(0, fixed.length - 1) * columnGap;
+  return {
+    base: Math.max(0, base / scale),
+    disclosure: toggle ? Math.max(0,(width(toggle)+(fixed.length?columnGap:0))/scale) : undefined,
+  };
+}

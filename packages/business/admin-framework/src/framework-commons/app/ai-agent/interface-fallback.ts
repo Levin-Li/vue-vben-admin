@@ -1,3 +1,6 @@
+import { activationsIn } from '../../shared/activation';
+import { widgets,widgetState,widgetStamp } from './rendered-widget';
+import { safeControlText } from '../../shared/control-state';
 import { fieldHints, ordinaryDisplay, restrictedField } from '../../shared/control-state';
 import { describeRenderedControls } from '../../shared/control-metadata';
 import { point } from './control-hit';
@@ -10,7 +13,7 @@ import { isSensitiveField, protectedInput } from '../../shared/agent-field-polic
 import type { Navigation } from './page';
 
 const deny =
-  '[data-agent-exclude],.agent-panel,.agent-floating-window,.vben-draggable-floating-panel,[inert],[hidden],[aria-disabled=true],[aria-hidden=true],[aria-busy=true],:disabled,[contenteditable],.ant-modal-confirm,.ant-popconfirm,[role=alertdialog],a[href],.ant-select-disabled,.ant-select-item-option-disabled,.ant-tree-treenode-disabled,.ant-picker-cell-disabled';
+  '[data-sensitive=true],[data-encrypted=true],[data-agent-exclude],.agent-panel,.agent-floating-window,.vben-draggable-floating-panel,[inert],[hidden],[aria-disabled=true],[aria-hidden=true],[aria-busy=true],:disabled,[contenteditable],.ant-modal-confirm,.ant-popconfirm,[role=alertdialog],a[href],.ant-select-disabled,.ant-select-item-option-disabled,.ant-tree-treenode-disabled,.ant-select-tree-treenode-disabled,.ant-cascader-menu-item-disabled,.ant-picker-cell-disabled';
 const sensitive =
   /密码|口令|密钥|令牌|验证码|验证挑战|签名|银行卡|身份证|手机号|邮箱|password|passcode|captcha|token|secret|api.?key|credential|private.?key|authorization|cookie|session|one-time-code|cc-number|bearer |sk-[a-z0-9]|[\w-]{32}|\d{11}|@/i;
 const short = (value?: string | null) => {
@@ -28,7 +31,9 @@ function visible(el: HTMLElement, passive = false) {
   if (!el.isConnected || el.closest(passive ? passiveDeny : deny) || !el.getClientRects().length)
     return false;
   const rect = el.getBoundingClientRect();
-  if (rect.width < 3 || rect.height < 3) return false;
+  if (rect.width < 3 || rect.height < 3) {
+    if (!el.matches('path[role=button],line[role=button],polyline[role=button]') || Math.max(rect.width,rect.height)<3) return false;
+  }
   for (let n: HTMLElement | null = el; n; n = n.parentElement) {
     const style = getComputedStyle(n);
     if (
@@ -55,6 +60,8 @@ function rootOf(doc: Document, main: HTMLElement | null, onStack?: (count: numbe
   const dialogs = shown(dialogSelector).filter(
     (el) => !el.closest('.agent-floating-window'),
   );
+  // 排除前景也要挡住其下层页面和门户候选，不能只过滤弹窗内部元素。
+  if (dialogs.some(el => el.closest('[data-agent-exclude]'))) return null;
   const top = dialogs.filter(
     (el) => !dialogs.some((other) => other !== el && el.contains(other)),
   );
@@ -81,7 +88,7 @@ function areas() {
   if (!root) return [];
   const popups = [
     ...document.querySelectorAll<HTMLElement>(
-      '.ant-select-dropdown,.ant-picker-dropdown,.ant-popover',
+      '.ant-select-dropdown,.ant-select-tree-dropdown,.ant-cascader-dropdown,.ant-picker-dropdown,.ant-popover',
     ),
   ].filter((el) => visible(el) && !el.closest('.agent-panel'));
   if (popups.length) return popups.length === 1 ? [{ root: popups[0]! }] : [];
@@ -119,9 +126,9 @@ function label(el: HTMLElement) {
       )
       .join(' ')
       .trim();
-  const raw = (el.matches('.ant-tree-switcher')
+  const raw = (el.matches('.ant-tree-switcher,.ant-select-tree-switcher')
       ? '展开或折叠 ' +
-        (el.parentElement?.querySelector('.ant-tree-title')?.textContent ?? '')
+        (el.parentElement?.querySelector('.ant-tree-title,.ant-select-tree-title')?.textContent ?? '')
       : '') ||
       el.getAttribute('aria-label') ||
       by ||
@@ -130,6 +137,7 @@ function label(el: HTMLElement) {
       el.closest('.ant-form-item')?.querySelector('label')?.textContent ||
       fieldHints(el)?.fieldLabel ||
       el.getAttribute('placeholder') ||
+      el.closest('.ant-select-auto-complete')?.querySelector('.ant-select-selection-placeholder')?.textContent ||
       (el.matches('button,[role=button]') ? el.innerText?.trim() : '') ||
       el.getAttribute('title') ||
       (el.tagName === 'INPUT' ? '' : el.innerText);
@@ -151,6 +159,9 @@ function description(el: HTMLElement) {
       kind: '滚动',
       position: el.scrollTop,
     };
+  if (el.matches('[role=treeitem]') && el.querySelector('.ant-select-tree-title,.ant-tree-title')) return;
+  const widget = widgetState(el);
+  if (widget !== undefined) return widget ?? undefined;
   const name = label(el);
   if (isSensitiveField(name)) return;
   if (name && el.getAttribute('draggable') === 'true' && el.tagName !== 'IMG')
@@ -159,10 +170,12 @@ function description(el: HTMLElement) {
   if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
     const input = el as HTMLInputElement;
     if (
-      input.closest('.ant-picker,.ant-select') &&
+      input.closest('.ant-picker,.ant-select:not(.ant-select-auto-complete)') &&
       input.getAttribute('aria-expanded') !== 'true'
     )
-      return { name, kind: '点击', expanded: false };
+      return { name, kind: '点击', expanded: false,
+        display: input.closest('.ant-picker') && !input.type.includes('password') && !restrictedField(input,name) ?
+          safeControlText(input.value) : undefined };
     if (input.readOnly) return;
     if (['checkbox', 'radio'].includes(input.type))
       return { name, kind: '点击', checked: input.checked, readOnly:localDisclosure(el)||undefined };
@@ -251,10 +264,11 @@ type Context = {
   send?: (uri: string, verify: () => Promise<void>) => void;
 };
 const selectors =
-  'button,input,select,textarea,summary,[role=button],[role=tab],[role=checkbox],[role=radio],[role=switch],[role=option],[role=treeitem],[role=listbox],.rc-virtual-list-holder,[draggable=true],.ant-tree-switcher:not(.ant-tree-switcher-noop),.ant-tree-title,.ant-select-item-option,.ant-picker-cell-in-view[title],canvas,img';
+  'button,input,select,textarea,summary,[role=button],[role=tab],[role=checkbox],[role=radio],[role=switch],[role=option],[role=treeitem],[role=listbox],.rc-virtual-list-holder,[draggable=true],.ant-tree-switcher:not(.ant-tree-switcher-noop),.ant-tree-title,.ant-select-tree-switcher:not(.ant-select-tree-switcher-noop),.ant-select-tree-title,.ant-cascader-menu-item,.ant-select-item-option,.ant-picker-cell-in-view[title],canvas,img';
 function stamp(el: HTMLElement) {
   const r = el.getBoundingClientRect();
   return JSON.stringify([
+    widgetStamp(el), el.closest('.ant-form-item')?.querySelector('label')?.textContent,
     r.x,
     r.y,
     r.width,
@@ -267,6 +281,7 @@ function stamp(el: HTMLElement) {
     el.getAttribute('title'),
     el.getAttribute('aria-checked'),
     el.getAttribute('aria-expanded'),
+    el.closest('.ant-select-tree-treenode,.ant-tree-treenode,.ant-cascader-menu-item')?.className,
     localDisclosure(el),
     el.getAttribute('aria-selected'),
     el.scrollTop,
@@ -331,7 +346,7 @@ export function interfaceSession(ctx: Context) {
     blocked = !foreground;
     foregroundRoot = !blocked && !dialogCount ? activeAreas[0]?.root :
       activeAreas[0]?.root === foreground ? foreground ?? undefined : undefined;
-    overlay=activeAreas.length===1 && activeAreas[0]!.root.matches('.ant-select-dropdown,.ant-picker-dropdown,.ant-popover')?activeAreas[0]!.root:undefined;
+    overlay=activeAreas.length===1 && activeAreas[0]!.root.matches('.ant-select-dropdown,.ant-select-tree-dropdown,.ant-cascader-dropdown,.ant-picker-dropdown,.ant-popover')?activeAreas[0]!.root:undefined;
     path = nav.path;
     view = nav.viewKey;
     guard = nav.captureSessionGuard();
@@ -485,11 +500,17 @@ export function interfaceSession(ctx: Context) {
       )) {
         if (messages.length >= 12) break;
         if (visible(el) && point(area, el)) {
-          const msg = short(el.innerText);
+          const heading = short(el.getAttribute('aria-label'));
+          const content = short(el.innerText);
+          const msg = content && !restrictedField(el,heading) && short(heading && heading!==content ? heading+'：'+content : content);
           if (msg && !messages.includes(msg)) messages.push(msg);
         }
       }
-      for (const el of area.root.querySelectorAll<HTMLElement>(selectors)) {
+      const nodes = new Set(area.root.querySelectorAll<HTMLElement>(selectors + ',' + widgets));
+      for (const node of activationsIn(area.root, nav.path)) nodes.add(node);
+      for (const el of nodes) {
+        if (el.matches('input') && el.parentElement?.closest(widgets) && !localDisclosure(el)) continue;
+        if (el.matches('.ant-radio-wrapper,.ant-radio-button-wrapper,.ant-checkbox-wrapper') && isLocalUiControl(el)) continue;
         if (el.matches('input:disabled,textarea:disabled,input[readonly],textarea[readonly],input[aria-disabled=true],textarea[aria-disabled=true]') &&
             !el.closest('.ant-picker,.ant-select')) {
           if (visible(el,true) && point(area,el) &&
@@ -579,7 +600,10 @@ export function interfaceSession(ctx: Context) {
           const row = el.closest('tr,[role=row]');
           const record =
             row && short(row.querySelector('td,[role=cell]')?.textContent);
-          const target = record || undefined;
+          const group = el.closest('.ant-form-item')?.querySelector('label');
+          const field = group && visible(group as HTMLElement) && point(area,group as HTMLElement)
+            ? short(group.innerText || group.textContent) : undefined;
+          const target = record || (field && field !== name && !isSensitiveField(field) ? field : undefined);
           names.set(name,(names.get(name)??0)+1);
           const key = signature(name, kind, target);
           counts.set(key, (counts.get(key) ?? 0) + 1);
@@ -821,7 +845,9 @@ export function interfaceSession(ctx: Context) {
         );
       }
     } else {
-      if (el.closest('.ant-select'))
+      if (el.namespaceURI === 'http://www.w3.org/2000/svg') {
+        el.dispatchEvent(new win.MouseEvent('click', {bubbles:true,cancelable:true,view:win,...at,button:0}));
+      } else if (el.closest('.ant-select'))
         el.dispatchEvent(
           new win.MouseEvent('mousedown', { bubbles: true, ...at }),
         );

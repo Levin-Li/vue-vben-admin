@@ -127,7 +127,18 @@ export function matchPages(text: string, pages: BusinessPage[]) {
     })
     .filter((item) => item.score);
   const max = Math.max(...ranked.map((r) => r.score));
-  return ranked.filter((r) => r.score === max).map((r) => r.page);
+  const best = ranked.filter((r) => r.score === max).map((r) => r.page);
+  if (best.length === 1 || best.some(p => query.includes(normalize(p.title))) ||
+      typeof Intl.Segmenter !== 'function') return best;
+  // 只补充检索候选。保留并列结果，不按词派发操作或代选业务对象。
+  const words = new Intl.Segmenter('zh', { granularity: 'word' });
+  const combined = pages.filter(page => {
+    const terms = new Set([...words.segment(shortName(page.title))]
+      .filter(t => t.isWordLike && t.segment.length >= 2)
+      .map(t => t.segment));
+    return terms.size >= 2 && [...terms].every(term => query.includes(term));
+  });
+  return [...new Set([...combined, ...best])];
 }
 
 export function pageGuide(page: BusinessPage) {

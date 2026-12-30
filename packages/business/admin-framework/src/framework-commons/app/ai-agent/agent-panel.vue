@@ -1962,6 +1962,7 @@ async function send(answering = false) {
   <component
     v-if="settingsOpen && configurationComponent"
     :is="configurationComponent"
+    data-agent-exclude="model-settings"
     @close="settingsOpen = false"
     @saved="refreshProviders"
   />

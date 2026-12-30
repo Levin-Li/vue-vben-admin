@@ -133,3 +133,13 @@ it('表头查询可见控件越过容器左右边界时判定越界', () => {
   ).toBe(true);
   expect(inlineQueryRectsOverflowHorizontally([], bounds)).toBe(false);
 });
+
+it('切换展开按钮不改变其他按钮的真实宽度基准，支持无间距、缩放和单独展开', async () => {
+ const {queryActionSizes}=await import('../crud-query-layout');
+ const actions=[{width:63.796875,margin:0}];
+ const disclosure={width:24,margin:0,toggle:true};
+ expect(queryActionSizes(actions,0,1,1).base).toBe(63.796875);
+ expect(queryActionSizes([...actions,disclosure],0,1,1)).toEqual({base:63.796875,disclosure:24});
+ expect(queryActionSizes([disclosure],8,1,1)).toEqual({base:0,disclosure:24});
+ expect(queryActionSizes([{width:128,margin:4},{width:48,margin:2,toggle:true}],8,2,1)).toEqual({base:68,disclosure:34});
+});
