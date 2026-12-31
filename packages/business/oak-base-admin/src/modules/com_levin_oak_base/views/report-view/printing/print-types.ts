@@ -121,14 +121,9 @@ export type Cell = {
   depth?: number;
 };
 export type Chart = {
-  stacked?: boolean;
-  kind: 'BAR' | 'LINE' | 'PIE';
-  labels: string[];
-  series: {
-    name: string;
-    values: (number | null)[];
-    colors: (string | undefined)[];
-  }[];
+  props: import('../report-chart-option').ChartProps;
+  multi?: import('../report-multidimensional-chart').MultidimensionalChartResult;
+  value: {categories:string[];series:(number|null)[][]};
 };
 export type Part = {
   breaks?: number[];

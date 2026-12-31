@@ -1,3 +1,4 @@
+import { chartOption } from '../report-chart-option';
 import { linePositions, tint } from './print-paint';
 import type { Chart, PrintTemplate, Sheet } from './print-types';
 import { init, use } from 'echarts/core';
@@ -27,77 +28,50 @@ export function graphSvg(data: Chart, w: number, h: number, gray: boolean) {
     height: h,
   });
   try {
-    const pie = data.kind === 'PIE';
-    const labels = data.labels.map((v) => v.replace(/[{}|\r\n]/g, ' '));
-    const color = [
-      '#5468c6',
-      '#22987d',
-      '#d78923',
-      '#b85673',
-      '#1d86a7',
-      '#8156b3',
-    ].map((x, i) =>
-      gray
-        ? ['#222222', '#777777', '#444444', '#aaaaaa', '#555555', '#888888'][i]!
-        : x,
+    // PDF 使用磅，按 96 CSS px = 72 pt 换算页面的 1rem。
+    const option = chartOption(
+      data.props,
+      data.value,
+      data.multi,
+      1,
+      w,
+      h,
+      12,
+      document.documentElement,
     );
-    const series = data.series.map((s) => ({
-      name: s.name,
-      type: data.kind.toLowerCase(),
-      symbolSize: 5,
-      ...(data.stacked?{stack:'total'}:{}),
-      ...(pie
-        ? {
-            radius: ['24%', '60%'],
-            center: ['50%', '58%'],
-            label: { fontSize: 8, overflow: 'truncate', width: w * 0.16 },
-          }
-        : {}),
-      data: s.values.map((value, i) => ({
-        value,
-        ...(pie ? { name: labels[i] } : {}),
-        itemStyle: s.colors[i]
-          ? { color: tint(s.colors[i]!, gray) }
-          : undefined,
-      })),
-    }));
+    const { tooltip, dataZoom, ...drawing } = option;
     chart.setOption({
+      ...drawing,
       animation: false,
-      color,
-      textStyle: { fontSize: 9, fontFamily: 'NotoSC' },
-      legend: {
-        top: 0,
-        textStyle: { fontSize: 9 },
-        itemWidth: 12,
-        itemHeight: 7,
-      },
-      ...(pie
-        ? {}
-        : {
-            grid: {
-              top: 30,
-              bottom: 12,
-              left: 10,
-              right: 15,
-              containLabel: true,
-            },
-            xAxis: {
-              type: 'category',
-              data: labels,
-              axisLabel: { fontSize: 8, hideOverlap: true },
-            },
-            yAxis: { type: 'value', axisLabel: { fontSize: 8 } },
-          }),
-      series,
+      textStyle: { fontFamily: 'NotoSC', fontSize: 9 },
     });
     const xml = new DOMParser().parseFromString(
-      chart.renderToSVGString({ useViewBox: true }),
+      // 静态输出不使用悬停样式，解析前移除渲染器的 CSS CDATA。
+      chart
+        .renderToSVGString({ useViewBox: true })
+        .replace(/<style *>[\s\S]*?<\/style>/g, ''),
       'image/svg+xml',
     );
     if (xml.querySelector('parsererror,script,foreignObject,image,use'))
       throw Error('图表无法安全输出');
     const svg = xml.documentElement;
     svg.querySelectorAll('style').forEach((el) => el.remove());
+    if (gray)
+      for (const el of svg.querySelectorAll('[fill],[stroke],[stop-color]')) {
+        for (const attr of ['fill', 'stroke', 'stop-color']) {
+          const color = el.getAttribute(attr);
+          if (!color || color === 'none' || color.startsWith('url(')) continue;
+          const rgb = color.match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/);
+          const hex = rgb
+            ? '#' +
+              rgb
+                .slice(1)
+                .map((x) => Number(x).toString(16).padStart(2, '0'))
+                .join('')
+            : color.replace(/^#(.)(.)(.)$/, '#$1$1$2$2$3$3');
+          if (hex.startsWith('#')) el.setAttribute(attr, tint(hex, true));
+        }
+      }
     svg.querySelectorAll('text').forEach((el) => {
       el.style.fontFamily = 'NotoSC, sans-serif';
       el.setAttribute('font-family', 'NotoSC');

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { isExtendedPlot } from '../report-center/report-plot-modes';
-import { extendedError, extendedOption, referenceMark } from './report-extended-chart';
+import { extendedError } from './report-extended-chart';
 import type { ReportPieStyle } from '../../api/report-definition-management-service';
-import { chartDensity,pieGeometry } from './report-chart-geometry';
+import { chartOption,safeLabel } from './report-chart-option';
 import type { EchartsUIType } from '@vben/runtime/plugins/echarts';
 
 import type { ReportNumberFormat } from './report-number-format';
@@ -14,7 +14,7 @@ import { EchartsUI, useEcharts } from '@vben/runtime/plugins/echarts';
 
 import { categoryLabel, chartData } from './report-chart';
 import { multidimensionalChartData, percentageSeries } from './report-multidimensional-chart';
-import { formatReportAxis, formatReportNumber } from './report-number-format';
+import { formatReportNumber } from './report-number-format';
 
 const props = withDefaults(
   defineProps<{
@@ -116,23 +116,9 @@ const data=computed(()=>{
   return {categories:raw.categories,series};
 });
 const failed = ref(false);
-const colors = [
-  '#6d5df5',
-  '#ec5c9b',
-  '#18a67a',
-  '#f5a12b',
-  '#4387f2',
-  '#9162e9',
-];
 let revision = 0;
 let userZoom=false;
 function rememberZoom(){userZoom=true}
-
-function safeLabel(value: unknown, limit = 128) {
-  return String(value ?? '')
-    .replaceAll(/[{}|\r\n]/g, ' ')
-    .slice(0, limit);
-}
 
 function tooltip(input: unknown) {
   const values = (Array.isArray(input) ? input : [input]).filter(
@@ -185,140 +171,11 @@ watch(
       clearEcharts();
       return;
     }
-    const categories=value.categories;
-    const multi=multiData.value;
-    const byGroup=new Map<string,number>();
-    if(multi && !('error' in multi) && props.paints?.some(row=>row.length))
-      props.rows.forEach((row,i)=>byGroup.set(JSON.stringify([categoryLabel(row[0]),row.slice(1,props.dimensionCount)]),i));
-    const legendSize = { itemWidth: root * 1.5, itemHeight: root * 0.875, itemGap: root * 0.625 };
-    const textStyle = { fontSize: root * 0.75 };
-    const tooltipStyle = { fontSize: root * 0.875 };
-    function pointStyle(index:number,metric:number) {
-      if(!props.paints?.length)return;
-      const series=multi && !('error' in multi)?multi.series[metric]:undefined;
-      const r=series ? byGroup.get(JSON.stringify([categories[index],JSON.parse(series.key)[0]]))??-1 : index;
-      const column=props.type==='PIE'?pieMetric.value:props.dimensionCount+(series?.metricIndex??metric);
-      const paint=props.paints?.[r]?.[column]??props.paints?.[r]?.[0];
-      if(!paint)return;
-      const color=paint.fill||paint.background||paint.color;
-      return {itemStyle:{color},label:{...textStyle,show:true,color:paint.color||undefined,fontWeight:paint.bold?700:400,
-        formatter:(point:{value?:unknown;name?:string})=>(paint.icon||'')+(props.type==='PIE'?safeLabel(point.name)+' ':'')+safeLabel(point.value)}};
-    }
-    const width=plotWidth.value||root*32;
-    const availableHeight=height||root*16.25;
-    const probe=remProbe.value;
-    const view=probe?.ownerDocument.defaultView;
-    const context=view?.CanvasRenderingContext2D && probe?.ownerDocument.createElement('canvas').getContext('2d');
-    if(context && probe) context.font=`${view.getComputedStyle(probe).fontSize} sans-serif`;
-    const label=categories.reduce((max,name)=>Math.max(max,context?.measureText(safeLabel(name,20)).width??String(name).length*textStyle.fontSize),0);
-    const pie=pieGeometry(width,availableHeight,root,label,categories.length,props.pieStyle?.type==='PIE'?0:props.pieStyle?.holePercent??60);
-    const density=chartDensity(width,availableHeight,root,categories.length,label,value.series.length);
-    const zoomHeight=Math.min(1.35*root,availableHeight*.14);
     // 尺寸重排时保留用户框选区间；新数据仍按密度选择初始窗口。
     const resizing = previous?.[0] === value && previous[1] === target && previous[2] === paints;
     const saved = resizing && userZoom ? (getChartInstance?.()?.getOption()?.dataZoom as Array<{start:number;end:number}> | undefined)?.[0] : undefined;
     if (!resizing) userZoom=false;
-    const showZoom = density.zoom || !!saved;
-    // 多维系列按指标序号选轴，避免分组顺序改变后错轴。
-    const horizontal=props.plotMode==='HORIZONTAL';
-    const dual=props.plotMode==='DUAL';
-    const line=(i:number)=>props.type==='LINE'||((dual||props.plotMode==='COMBO')&&
-      (multi&&!('error' in multi)?multi.series[i]?.metricIndex??0:i)>0);
-    const categoryAxis={type:'category' as const,data:value.categories,boundaryGap:props.type==='BAR',
-      axisLabel:{...textStyle,hideOverlap:true,rotate:horizontal?0:density.rotate,interval:density.interval,width:density.textWidth,overflow:'truncate' as const}};
-    const numericAxis={type:'value' as const,splitNumber:height<root*12?3:5,
-      ...(props.plotMode==='PERCENT'?{min:0,max:100}:{}),
-      axisLabel:{...textStyle,hideOverlap:true,formatter:props.plotMode==='PERCENT'?' {value}%':formatReportAxis}};
-    const option = isExtendedPlot(props.plotMode) ? {
-      color:colors,
-      tooltip:{trigger:'item' as const,renderMode:'richText' as const,textStyle:tooltipStyle,formatter:(event:unknown)=>{
-        const item=event as {data?:{categoryIndex?:number;metricIndex?:number;rowIndex?:number};dataIndex:number};
-        const n=item.data?.categoryIndex??item.data?.rowIndex??item.dataIndex;
-        if(props.plotMode==='HEATMAP')return tooltip({axisValueLabel:categories[n],seriesName:multi&&!('error' in multi)?multi.series[item.data?.metricIndex??0]?.name:props.columns[1],dataIndex:n,seriesIndex:item.data?.metricIndex??0});
-        const row=props.rows[n]??[];
-        return [safeLabel(categories[n]),...row.slice(1).map((v,i)=>safeLabel(props.columns[i+1])+': '+safeLabel(formatReportNumber(v,props.formats?.[i+1]).text))].join('\n');
-      }},
-      ...extendedOption(props.plotMode,value,multi&&!('error' in multi)?multi.series.map(s=>s.name):props.columns.slice(1),props.referenceLine,root),
-    } :
-      props.type === 'PIE'
-        ? {
-            color: colors,
-            tooltip: {
-              trigger: 'item' as const,
-              renderMode: 'richText' as const,
-              textStyle: tooltipStyle,
-              formatter: tooltip,
-            },
-            legend: { ...legendSize, textStyle, type:'scroll' as const,bottom: 0, left: 'center', width:'94%' },
-            series: [
-              {
-                type: 'pie' as const,
-                stillShowZeroSum: false,
-                radius: [pie.inner,pie.outer],
-                center:['50%',pie.center],
-                avoidLabelOverlap: true,
-                itemStyle: { borderRadius: root / 2, borderWidth: 2 },
-                // 标签只使用清理后的纯文本，长名称和拥挤标签保持可读。
-                label: {
-                  ...textStyle,
-                  show: true,
-                  position: 'outside' as const,
-                  width:pie.labelWidth,overflow:'truncate' as const,
-                  formatter: (item: { name?: unknown; dataIndex: number }) => {
-                    const percent = props.cells?.[item.dataIndex]?.['percent'+pieMetric.value];
-                    const label=safeLabel(item.name,20);
-                    return percent&&/^\d+(?:\.\d+)?$/.test(percent)&&Number(percent)<=100 ? label+'\n'+percent+'%' : label;
-                  },
-                },
-                labelLine: { length: root / 2, length2: root / 2 },
-                labelLayout: { hideOverlap: true },
-                data: value.categories.map((name, index) => ({
-                  name,
-                  ...pointStyle(index,0),
-                  value: value.series[0]?.[index] ?? undefined,
-                })),
-              },
-            ],
-          }
-        : {
-            color: colors,
-            tooltip: {
-              trigger: 'axis' as const,
-              renderMode: 'richText' as const,
-              textStyle: tooltipStyle,
-              formatter: tooltip,
-            },
-            legend: { ...legendSize, textStyle, top: 0, left: 0, type: 'scroll' as const },
-            dataZoom: [
-              {type:'inside' as const,...(horizontal?{yAxisIndex:0}:{}),disabled:!showZoom,zoomOnMouseWheel:'ctrl' as const,moveOnMouseMove:true,...(saved?{start:saved.start,end:saved.end}:{startValue:0,endValue:Math.max(0,density.visible-1)})},
-              {type:'slider' as const,...(horizontal?{yAxisIndex:0,orient:'vertical' as const}:{}),show:showZoom,bottom:0,height:zoomHeight,showDetail:false,brushSelect:false},
-            ],
-            grid: {
-              left: '3%',
-              right: '3%',
-              top: Math.max(2 * root, height * 0.16),
-              bottom: showZoom?zoomHeight+root*.5:'6%',
-              containLabel: true,
-            },
-            xAxis:horizontal?numericAxis:categoryAxis,
-            yAxis:horizontal?categoryAxis:dual?[numericAxis,{...numericAxis,position:'right' as const}]:numericAxis,
-            series: value.series.map((values, index) => ({
-              name: multiData.value && !('error' in multiData.value) ? multiData.value.series[index]?.name : props.columns[index + 1],
-              type: line(index)?('line' as const):('bar' as const),
-              ...(index===0?referenceMark(props.referenceLine,horizontal):{}),
-              ...(dual?{yAxisIndex:line(index)?1:0}:{}),
-              ...(props.plotMode==='AREA'?{areaStyle:{opacity:0.25}}:{}),
-              ...(props.plotMode==='STACK'||props.plotMode==='PERCENT'?{stack:'total'}:{}),
-              ...(line(index)
-                ? { smooth: true, symbolSize: density.symbol }
-                : { barMaxWidth: density.barWidth }),
-              data: values.map((v,i)=>{
-                const paint=pointStyle(i,index);
-                return paint && v!=null ? {value:v,...paint}:v;
-              }),
-            })),
-          };
-
+    const option=chartOption(props,value,multiData.value,pieMetric.value,plotWidth.value||root*32,height,root,remProbe.value,tooltip,saved);
     const rendered = resizing ? renderEcharts(option, false) : renderEcharts(option);
     void rendered.then(instance=>{
       if(instance && current===revision) {
