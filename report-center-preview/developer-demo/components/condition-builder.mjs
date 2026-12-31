@@ -8,6 +8,13 @@ const h = escapeHTML;
 const option = (value, label, selected) =>
   `<option value="${h(value)}" ${value === selected ? 'selected' : ''}>${h(label)}</option>`;
 
+// 控件以中文表达比较含义，内部代码继续交给查询语言层处理。
+const operatorLabels = {
+  '=': '等于', '<>': '不等于', '>': '大于', '>=': '大于或等于',
+  '<': '小于', '<=': '小于或等于', LIKE: '匹配文本', IN: '属于列表',
+  'IS NULL': '为空', 'IS NOT NULL': '不为空',
+};
+
 export class ConditionBuilder extends HTMLElement {
   #value = group();
   #fields = [];
@@ -48,7 +55,6 @@ export class ConditionBuilder extends HTMLElement {
     const node = findNode(this.#value, id);
     if (!node) return;
     if (action === 'not') node.not = !node.not;
-    if (action === 'logic') node.logic = button.dataset.value;
     if (action === 'add-rule') node.children.push(rule(this.#fields[0]?.value || '', '', 'text'));
     if (action === 'add-group') node.children.push(group([rule(this.#fields[0]?.value || '', '', 'text')]));
     if (action === 'remove') removeNode(this.#value, id);
@@ -66,7 +72,7 @@ export class ConditionBuilder extends HTMLElement {
       node.right = control.value === 'field' ? this.#fields[0]?.value || '' : '';
     }
     // 文本输入保持节点及焦点，结构变化才重新绘制。
-    if (['rightKind', 'op'].includes(control.dataset.prop)) this.render();
+    if (['rightKind', 'op', 'logic'].includes(control.dataset.prop)) this.render();
     this.notify();
   };
 
@@ -87,36 +93,47 @@ export class ConditionBuilder extends HTMLElement {
     </select>`;
   }
 
-  // 行级否定和组级否定分别展示，视觉缩进对应真实括号。
+  // NOT 作为可见的一元父节点，实际数据仍复用原来的 not 标记。
   nodeMarkup(node, root = false) {
-    const negation = `<button type="button" class="not-button ${node.not ? 'is-not' : ''}" data-action="not" data-id="${node.id}" aria-label="${node.type === 'group' ? '否定此条件组' : '否定此条件'}" aria-pressed="${node.not}" title="非 NOT">NOT</button>`;
+    const content = this.expressionMarkup(node, root);
+    if (!node.not) return content;
+    return `<section class="tree-node not-node" aria-label="非节点" data-not-node="${node.id}">
+      <div class="node-header"><span class="logic-node not-label"><strong>非</strong></span>
+        <span class="node-meaning">不满足</span>
+        <button type="button" class="node-action" data-action="not" data-id="${node.id}" aria-label="取消取反">取消取反</button>
+      </div>
+      <ul class="tree-children"><li class="tree-child">${content}</li></ul>
+    </section>`;
+  }
+
+  // 逻辑节点与条件叶子分开绘制，缩进和连接线由嵌套列表统一承担。
+  expressionMarkup(node, root = false) {
+    const negation = node.not ? '' : `<button type="button" class="node-action negate-action" data-action="not" data-id="${node.id}" aria-label="${node.type === 'group' ? '对逻辑组取反' : '对条件取反'}" title="添加非节点">取反</button>`;
     const remove = root ? '' : `<button type="button" class="icon-button remove" data-action="remove" data-id="${node.id}" aria-label="${node.type === 'group' ? '删除条件组' : '删除条件'}" title="删除">×</button>`;
     if (node.type === 'group') {
-      return `<section class="condition-group ${node.not ? 'negated' : ''}" data-node="${node.id}">
-        <div class="group-toolbar">
-          <span class="paren">(</span>
-          <div class="logic-switch" role="group" aria-label="条件关系">
-            <button type="button" data-action="logic" data-value="AND" data-id="${node.id}" class="${node.logic === 'AND' ? 'active' : ''}" aria-pressed="${node.logic === 'AND'}">与 AND</button>
-            <button type="button" data-action="logic" data-value="OR" data-id="${node.id}" class="${node.logic === 'OR' ? 'active' : ''}" aria-pressed="${node.logic === 'OR'}">或 OR</button>
-          </div>${negation}<span class="toolbar-space"></span>${remove}
+      return `<section class="tree-node ${node.logic === 'OR' ? 'or-node' : 'and-node'}" data-node="${node.id}" aria-label="${node.logic === 'OR' ? '或' : '与'}节点">
+        <div class="node-header">
+          <select class="logic-node" aria-label="逻辑节点类型" data-id="${node.id}" data-prop="logic">${option('AND', '与', node.logic)}${option('OR', '或', node.logic)}</select>
+          <span class="node-meaning">${node.logic === 'AND' ? '全部满足' : '任一满足'}</span>
+          <div class="node-actions">
+            <button type="button" class="node-action" data-action="add-rule" data-id="${node.id}">＋ 条件</button>
+            <button type="button" class="node-action" data-action="add-group" data-id="${node.id}">＋ 节点</button>
+            ${negation}${remove}
+          </div>
         </div>
-        <div class="group-children">${node.children.map((child) => this.nodeMarkup(child)).join('')}
-          ${node.children.length ? '' : '<div class="empty-condition">尚无条件</div>'}
-        </div>
-        <div class="group-footer"><span class="paren">)</span>
-          <button type="button" class="text-button" data-action="add-rule" data-id="${node.id}">＋ 条件</button>
-          <button type="button" class="text-button" data-action="add-group" data-id="${node.id}">＋ 条件组</button>
-        </div>
+        <ul class="tree-children">${node.children.map((child) => `<li class="tree-child">${this.nodeMarkup(child)}</li>`).join('')}
+          ${node.children.length ? '' : '<li class="tree-child"><div class="empty-condition">添加条件或子节点</div></li>'}
+        </ul>
       </section>`;
     }
     const unary = ['IS NULL', 'IS NOT NULL'].includes(node.op);
     const right = node.rightKind === 'field' ? this.fieldsSelect(node, 'right') :
       `<input aria-label="比较值" data-id="${node.id}" data-prop="right" value="${h(node.right)}" placeholder="${node.op === 'IN' ? '逗号分隔多个值' : '输入值'}" ${node.rightKind === 'number' ? 'inputmode="decimal"' : ''}>`;
-    return `<div class="condition-row" data-node="${node.id}">
-      ${negation}${this.fieldsSelect(node, 'left')}
-      <select class="operator" aria-label="比较运算符" data-id="${node.id}" data-prop="op">${operators.map((op) => option(op, op, node.op)).join('')}</select>
+    return `<div class="condition-row" data-node="${node.id}" aria-label="条件叶节点">
+      <span class="leaf-dot" aria-hidden="true"></span>${this.fieldsSelect(node, 'left')}
+      <select class="operator" aria-label="比较操作符" data-id="${node.id}" data-prop="op">${operators.map((op) => option(op, operatorLabels[op], node.op)).join('')}</select>
       ${unary ? '<span class="unary-placeholder"></span>' : `<select class="value-kind" aria-label="比较值类型" data-id="${node.id}" data-prop="rightKind">${option('field', '字段', node.rightKind)}${option('text', '文本', node.rightKind)}${option('number', '数字', node.rightKind)}</select>${right}`}
-      ${remove}
+      <div class="leaf-actions">${negation}${remove}</div>
     </div>`;
   }
 
