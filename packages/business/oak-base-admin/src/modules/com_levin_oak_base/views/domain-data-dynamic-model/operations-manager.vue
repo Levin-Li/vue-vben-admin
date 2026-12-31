@@ -9,7 +9,9 @@ import type {
 } from '../../api/data-model-service';
 import type { EditableConditionNode } from '../data-model-record/condition-tree';
 
-import { computed, ref, watch } from 'vue';
+import { computed, ref, watch,defineAsyncComponent } from 'vue';
+const ModelQueryEditor=defineAsyncComponent(()=>import('./model-query-editor.vue'));
+const queryEditor=ref<{validate:()=>string|undefined}>();
 
 import { notifyApiErrorOnce } from '@levin/admin-framework/framework-commons/app/api';
 import JsonEditorField from '@levin/admin-framework/framework-commons/shared/json-editor-field.vue';
@@ -29,7 +31,7 @@ import {
 } from 'ant-design-vue';
 
 import { dataModelService } from '../../api/data-model-service';
-import ConditionNodeEditor from '../data-model-record/condition-node-editor.vue';
+import StandardQueryEditor from './standard-query-editor.vue';
 import {
   buildConditionDefinition,
   newCondition,
@@ -201,6 +203,7 @@ const actionTypeLabels: Record<DataModelActionType, string> = {
   UPDATE: '修改',
   DELETE: '删除',
   SET_ENABLED: '启停',
+  EXTENSION_QUERY: '独立查询',
   EXTENSION_CREATE: '按预设新增',
   EXTENSION_UPDATE: '按预设修改',
   EXECUTE: '旧扩展动作',
@@ -210,6 +213,7 @@ function actionType(
 ): DataModelActionType {
   // 旧扩展接口可能仍返回 CREATE、UPDATE 或 EXECUTE；按执行目标归一到新契约。
   if (isCustom(operation)) {
+    if(operation.executionType==='QUERY_DATASET')return 'EXTENSION_QUERY';
     return operation.executionType === 'CREATE_RECORD' ||
       operation.target === 'OBJECT'
       ? 'EXTENSION_CREATE'
@@ -362,6 +366,14 @@ function addCustom() {
   assignments.value = [];
   invalidJson.value = {};
   editorOpen.value = true;
+}
+function addQueryOperation(){
+  addCustom();
+  if(!draft.value||!props.editable)return;
+  draft.value.target='OBJECT';
+  draft.value.executionType='QUERY_DATASET';
+  draft.value.actionType='EXTENSION_QUERY';
+  draft.value.queryPlan=undefined;
 }
 function changeTarget(target: unknown) {
   if (target !== 'OBJECT' && target !== 'RECORD') return;
@@ -570,7 +582,10 @@ function apply() {
       delete operation.requestDefinition.conditionTree;
     }
   }
-  if (isCustom(operation)) {
+  if (operation.executionType==='QUERY_DATASET'){
+    const error=queryEditor.value?.validate();
+    if(!queryEditor.value||!operation.queryPlan||error){message.warning(error||'请先完成查询配置');return}
+  } else if (isCustom(operation)) {
     if (assignments.value.length === 0) {
       message.error('请至少选择一项要自动填写的内容');
       return;
@@ -651,6 +666,7 @@ async function save() {
   />
   <div v-if="editable" class="mb-3 flex gap-2">
     <Button @click="addCustom">新增操作</Button>
+    <Button :disabled="!model.syncedVersion" @click="addQueryOperation">新增查询接口</Button>
     <Button type="primary" :loading="saving" @click="save">
       保存操作设置
     </Button>
@@ -713,8 +729,8 @@ async function save() {
   </Table>
   <Modal
     v-model:open="editorOpen"
-    :title="editingIndex < 0 ? '新增操作' : '设置操作'"
-    :width="designModalWidth('62.5rem')"
+    :title="draft?.executionType==='QUERY_DATASET'?'独立查询接口':editingIndex < 0 ? '新增操作' : '设置操作'"
+    :width="designModalWidth(draft?.executionType==='QUERY_DATASET'?'82rem':'62.5rem')"
     @ok="apply"
   >
     <Form
@@ -740,7 +756,8 @@ async function save() {
           addon-before="CUSTOM_"
         />
       </Form.Item>
-      <Form.Item v-if="isCustom(draft) || editingIndex < 0" label="执行方式">
+      <Form.Item v-if="draft.executionType==='QUERY_DATASET'" label="执行方式">只读查询 · 按接口授权</Form.Item>
+      <Form.Item v-else-if="isCustom(draft) || editingIndex < 0" label="执行方式">
         <Select
           v-bind="selectViewport.select"
           :value="draft.target"
@@ -755,6 +772,8 @@ async function save() {
       <Form.Item label="是否启用">
         <Switch v-model:checked="draft.enabled" />
       </Form.Item>
+      <ModelQueryEditor v-if="draft.executionType==='QUERY_DATASET' && editorOpen" ref="queryEditor" v-model="draft.queryPlan" :model-key="model.key" class="col-span-full"/>
+      <template v-else>
       <Form.Item label="确认提示">
         <Input v-model:value="draft.confirmText" />
       </Form.Item>
@@ -999,14 +1018,7 @@ async function save() {
             show-icon
             message="保存为简单查询会移除原组合规则，独立设置的隐藏条件仍生效。"
           />
-          <ConditionNodeEditor
-            v-if="conditionEnabled"
-            :node="conditionDraft"
-            :root="conditionDraft"
-            :depth="1"
-            :inputs="visibleInputs"
-            @update="conditionDraft = $event"
-          />
+          <StandardQueryEditor v-model="conditionDraft" :inputs="visibleInputs" :combined="conditionEnabled" />
         </div>
       </template>
       <template v-if="isCustom(draft) || editingIndex < 0">
@@ -1098,6 +1110,7 @@ async function save() {
             </Button>
           </template>
         </Table>
+      </template>
       </template>
     </Form>
   </Modal>

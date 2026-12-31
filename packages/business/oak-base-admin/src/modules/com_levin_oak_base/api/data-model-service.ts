@@ -61,11 +61,11 @@ export interface DataModelFilter {
   value: boolean | number | string;
 }
 
-export type DataModelConditionDefinition =
+export type DataModelConditionDefinition = {enabledWhen?:import('./report-definition-management-service').ReportFormula} & (
   | { child: DataModelConditionDefinition; type: 'NOT' }
   | { children: DataModelConditionDefinition[]; type: 'AND' | 'OR' }
   | { key: string; type: 'PARAM' }
-  | { key: string; type: 'VARIABLE'; variable: DataModelContextVariable };
+  | { key: string; type: 'VARIABLE'; variable: DataModelContextVariable });
 
 export type DataModelContextVariable =
   | 'authorizedOrgIds'
@@ -159,7 +159,7 @@ export interface DataModelOperation {
   code: DataModelOperationCode;
   confirmText?: string;
   enabled?: boolean;
-  executionType?: 'CREATE_RECORD' | 'STANDARD' | 'UPDATE_FIELDS';
+  executionType?: 'CREATE_RECORD' | 'STANDARD' | 'UPDATE_FIELDS' | 'QUERY_DATASET';
   httpMethod?: string;
   method: string;
   path: string;
@@ -187,7 +187,12 @@ export interface DataModelQueryInput {
   type: string;
 }
 
+export interface DataModelQueryPlan {
+  dataset: import('./report-definition-management-service').ReportDataset;
+  parameters: import('./report-definition-management-service').ReportParameter[];
+}
 export interface DataModelOperationDefinition {
+  queryPlan?: DataModelQueryPlan;
   hiddenConditions?: Record<string, DataModelContextVariable>;
   actionType?: DataModelActionType;
   assignments?: Record<string, unknown>;
@@ -196,7 +201,7 @@ export interface DataModelOperationDefinition {
   conditionTree?: DataModelConditionDefinition;
   confirmText?: string;
   enabled: boolean;
-  executionType: 'CREATE_RECORD' | 'STANDARD' | 'UPDATE_FIELDS';
+  executionType: 'CREATE_RECORD' | 'STANDARD' | 'UPDATE_FIELDS' | 'QUERY_DATASET';
   httpMethod?: string;
   queryInputOptions?: DataModelQueryInput[];
   queryInputs?: DataModelQueryInput[];
@@ -218,6 +223,7 @@ export type DataModelActionType =
   | 'DETAIL'
   // 兼容旧目录中的动作类型；保存扩展接口时统一转换为新值。
   | 'EXECUTE'
+  | 'EXTENSION_QUERY'
   | 'EXTENSION_CREATE'
   | 'EXTENSION_UPDATE'
   | 'QUERY'
@@ -399,6 +405,16 @@ export class DataModelService extends RequestService {
   @ResAuthorize({ onlyRequireAuthenticated: true })
   async editRecord(key: string, id: string): Promise<DataModelRecord> {
     return this.get<DataModelRecord>('editRecord', { params: { key, id } });
+  }
+
+  @ResAuthorize({domain:'com.levin.oak.base', type:'系统数据-数据模型', action:'维护'})
+  async querySources(key:string){
+    return this.post<import('./report-definition-management-service').ReportSourceCatalog & {root:string}>('querySources',{data:{key}});
+  }
+
+  @ResAuthorize({onlyRequireAuthenticated:true})
+  async queryOperation(key:string,operationCode:string,queryValues:Record<string,string>,page=0,size=20){
+    return this.post<DataModelPage<Record<string,string|null>>>('queryOperation',{data:{key,operationCode,queryValues,page,size}});
   }
 
   @ResAuthorize({ onlyRequireAuthenticated: true })

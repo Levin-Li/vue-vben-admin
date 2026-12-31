@@ -138,3 +138,34 @@ describe('query 接口定义中的查询条件', () => {
     transport.mockRestore();
   });
 });
+
+it('组合和取反保留生效规则，固定身份不能被分组跳过', () => {
+  const enabledWhen = {
+    op: 'NOT_NULL',
+    args: [{ op: 'PARAM', name: 'status' }],
+  };
+  const tree = {
+    type: 'AND' as const,
+    enabledWhen,
+    children: [
+      param('amount'),
+      { type: 'NOT' as const, child: { ...param('status'), enabledWhen } },
+    ],
+  };
+  expect(buildConditionDefinition(tree, inputs.slice(0, 2))).toEqual(tree);
+  expect(() =>
+    buildConditionDefinition(
+      {
+        ...tree,
+        children: [
+          {
+            type: 'VARIABLE',
+            key: 'status',
+            variable: 'currentUserId',
+          },
+        ],
+      },
+      inputs.slice(1, 2),
+    ),
+  ).toThrow('固定身份条件');
+});

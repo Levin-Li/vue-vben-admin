@@ -27,17 +27,29 @@ export function buildConditionDefinition(
   function visit(
     current: EditableConditionNode,
     depth: number,
+    guarded = false,
   ): DataModelConditionDefinition {
     if (depth > 6 || ++nodes > 64)
       throw new Error('查询条件层级或数量超过限制');
+    guarded ||= !!current.enabledWhen;
+    const rule = current.enabledWhen
+      ? { enabledWhen: current.enabledWhen }
+      : {};
     if (current.type === 'NOT')
-      return { type: 'NOT', child: visit(current.child, depth + 1) };
+      return {
+        ...rule,
+        type: 'NOT',
+        child: visit(current.child, depth + 1, guarded),
+      };
     if (current.type === 'AND' || current.type === 'OR') {
       if (current.children.length === 0)
         throw new Error('条件分组至少包含一项');
       return {
+        ...rule,
         type: current.type,
-        children: current.children.map((child) => visit(child, depth + 1)),
+        children: current.children.map((child) =>
+          visit(child, depth + 1, guarded),
+        ),
       };
     }
     if (current.type !== 'PARAM' && current.type !== 'VARIABLE')
@@ -50,6 +62,7 @@ export function buildConditionDefinition(
       throw new Error('同一个查询参数不能同时由用户填写和使用当前用户变量');
     sources.set(current.key, current.type);
     if (current.type === 'VARIABLE') {
+      if (guarded) throw new Error('固定身份条件及其上级分组不能设置生效条件');
       const input = inputs.find((item) => item.key === current.key);
       if (input?.type !== 'STRING' || input.operator !== 'EQ')
         throw new Error('当前用户变量只支持字符串字段的等于条件');
@@ -64,7 +77,7 @@ export function buildConditionDefinition(
         throw new Error('请选择当前用户变量');
       return { type: 'VARIABLE', key: current.key, variable: current.variable };
     }
-    return { type: 'PARAM', key: current.key };
+    return { ...rule, type: 'PARAM', key: current.key };
   }
   const result = visit(node, 1);
   if (referenced.size !== known.size)

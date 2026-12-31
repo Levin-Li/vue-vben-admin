@@ -17,7 +17,7 @@ import {
 } from './report-activation';
 import ReportConditionTreeEditor from './report-condition-tree-editor.vue';
 const props = defineProps<{
-  node: ConditionNode;
+  node: Pick<ConditionNode,'enabledWhen'>;
   variables: ExpressionVariable[];
   label: string;
   disabled?: boolean;

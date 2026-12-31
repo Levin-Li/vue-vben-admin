@@ -13,6 +13,7 @@ import { Alert, Button } from 'ant-design-vue';
 
 import { useModelMetadataContext } from '../domain-data-dynamic-model/model-metadata';
 import WorkflowCrudEntry from '../workflow-crud-entry.vue';
+import ModelQueryRunner from './model-query-runner.vue';
 import RelationSelect from './relation-select.vue';
 import { clearRelated } from './relations';
 import ScopeFields from './scope-fields.vue';
@@ -24,6 +25,7 @@ const adapter = createDynamicCrudAdapter(
   props.model,
   () => metadataContext.value,
 );
+const queries=computed(()=>(props.model.operations??[]).filter(op=>op.executionType==='QUERY_DATASET'&&op.available&&op.authorized&&adapter.allowed(op.code)));
 const page = ref<{
   openCreate: () => Promise<void>;
   reload: () => Promise<void>;
@@ -138,6 +140,7 @@ async function openCreate(code: 'CREATE' | `CUSTOM_${string}`) {
         </Button>
       </template>
       <template #toolbar-extra>
+        <ModelQueryRunner v-if="queries.length" :context="String(metadataContext)" :model-key="model.key" :operations="queries"/>
         <Button
           v-if="adapter.allowed('CREATE')"
           type="primary"
